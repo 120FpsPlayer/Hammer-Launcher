@@ -46,7 +46,7 @@ async function call(method, path, body = null, { idempotencyKey } = {}) {
  * metadata is also put on the subscription, so every later invoice still says which order (and account) it is for.
  * Returns { id, url }.
  */
-function createCheckout({ order, user, lines, currency, idempotencyKey, returnPath = '/', message = null, monthly = false, metadata = {} }) {
+function createCheckout({ order, user, lines, currency, idempotencyKey, returnPath = '/', message = null, monthly = false, metadata = {}, until = null }) {
   const back = `${web().publicUrl}${returnPath}`; // "<site>/" – the store, "<site>/hammer-plus" – Hammer+
   const meta = { order_id: order.id, user_id: user.id, kind: order.kind, ...metadata };
   return call(
@@ -67,7 +67,8 @@ function createCheckout({ order, user, lines, currency, idempotencyKey, returnPa
       })),
       metadata: meta,
       ...(monthly ? { subscription_data: { metadata: meta } } : { payment_intent_data: { metadata: meta } }),
-      expires_at: Math.floor(Date.now() / 1000) + 3600, // the link works for an hour
+      // the link works for an hour – until (ms): not past this moment, as far as Stripe allows (half an hour at least)
+      expires_at: Math.floor(Date.now() / 1000) + (until ? Math.min(3600, Math.max(1860, Math.floor((until - Date.now()) / 1000))) : 3600),
     },
     { idempotencyKey },
   );

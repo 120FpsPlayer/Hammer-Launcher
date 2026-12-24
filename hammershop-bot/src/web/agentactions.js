@@ -16,6 +16,7 @@
  * itself: młotki, Hammer+, a look of the Sklep or an item on a code, the same for everyone or per place –, end it early,
  * reroll; "lista" and "nagrody" only read – ctx.giveaways, the bot's panelGiveaways; src/features/giveawayrewards.js),
  * and a gift code (kod_prezent → POST /api/admin/codes/gifts: młotki, Hammer+ and looks in one code – src/web/giftcodes.js).
+ * edycja_limitowana → PUT /api/admin/shop/limited: until when a thing of the Sklep can be got (src/web/limited.js).
  * What it cannot: upload files (the installer is uploaded in Panel admina → Wersje launchera) or change code (that is
  * a task for Claude Code – przygotuj_zadanie).
  *
@@ -26,6 +27,7 @@ const store = require('./store');
 const releases = require('./releases');
 const codes = require('./codes');
 const shop = require('./shop');
+const limited = require('./limited');
 const rewardsLib = require('../features/giveawayrewards');
 
 const MAX_ACTIONS = 3;
@@ -179,10 +181,25 @@ const TOOLS = [
       rodzaj: oneOf(['cape', 'wings', 'halo', 'hat', 'pet', 'trail', 'emote', ...codes.ITEM_SKIN_SLOTS, ...codes.STYLE_SLOTS, 'spray', ...codes.WARDROBE_SLOTS], 'cape = jedna z peleryn Hammer+, wings, halo, hat, pet, trail (smuga), emote, skórka przedmiotu: sword (miecz), pickaxe (kilof), bow (łuk), shield (tarcza), axe (siekiera), trident (trójząb), title (tytuł, „ranga” nad nickiem), entrance (wejście z efektem), spray (graffiti); garderoba: shirt (koszulka / bluza), pants (spodnie), shoes (buty), hands (na dłonie), neck (na szyję), face (na twarz), back (na plecy), aura'),
       ktory: str('Nazwa albo id rzeczy, np. „Król PvP”, „Anielskie”, crown, sword_fire – gdy nie wiesz, wpisz, co powiedział właściciel: w odpowiedzi dostaniesz listę'),
       ile_osob: int('Ile osób może go dostać (0 = bez limitu)'),
-      na_ile_dni: int('Na ile dni od wpisania kodu (0 = na zawsze)'),
+      na_ile_dni: int('Na ile dni od wpisania kodu gracz dostaje rzecz (0 = na zawsze)'),
+      kod_dziala_dni: int('Przez ile dni od teraz kod działa – potem nikt nowy go nie użyje, a kto zdążył, zatrzymuje rzecz (0 = bez końca)'),
       og: bool('Odznaka OG w launcherze (z numerem sztuki)'),
       tylko_hammer_plus: bool('Tylko dla graczy z Hammer+'),
       nicki: str('Tylko dla tych kont Minecraft (nicki po przecinku) albo "" = dla każdego'),
+    }),
+  },
+  {
+    name: 'edycja_limitowana',
+    description:
+      `Przygotuj edycję limitowaną rzeczy ze Sklepu w launcherze („dostępne tylko do 31 grudnia”): do tej daty można ją kupić, dostać na kod albo wygrać, a potem mają ją tylko ci, którzy zdążyli. ${CARD} ` +
+      'operacja "ustaw" ustawia edycję albo zmienia jej daty (też przedłuża), "zakoncz" kończy ją od razu. Kto ma rzecz, nigdy jej nie traci. Trwające edycje: dzial_panelu "sklep" → limitowane. Przedmiot na kod ma własną datę (przedmiot_na_kod → kod_dziala_dni).',
+    strict: true,
+    input_schema: object({
+      operacja: oneOf(['ustaw', 'zakoncz'], 'ustaw albo zakoncz'),
+      rodzaj: oneOf(['cape', 'wings', 'halo', 'hat', 'pet', 'trail', 'emote', ...codes.ITEM_SKIN_SLOTS, ...codes.STYLE_SLOTS, 'spray', ...codes.WARDROBE_SLOTS], 'Rodzaj rzeczy – jak w przedmiot_na_kod'),
+      ktory: str('Nazwa albo id rzeczy, np. „Galaktyczne”, pirate – gdy nie wiesz, wpisz, co powiedział właściciel: w odpowiedzi dostaniesz listę'),
+      do_kiedy: str('Koniec w polskim czasie: RRRR-MM-DD GG:MM, np. „2026-12-31 18:00”; przy "zakoncz": ""'),
+      od_kiedy: str('Początek w polskim czasie: RRRR-MM-DD GG:MM albo "" = od zaraz'),
     }),
   },
   {
@@ -302,9 +319,19 @@ function byPrice(things) {
   return out;
 }
 
+/** The limited editions that run or wait, in one short line („Skrzydła: Galaktyczne do 31.12, 18:00 (ma 12) · … i 3 inne”) – null: none. */
+function limitedLine(rows, most = 4) {
+  const short = (ms) => require('../lib/intl').dateText(ms, 'pl-PL', { timeZone: 'Europe/Warsaw', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  const list = rows.filter((r) => r.state !== 'over');
+  if (!list.length) return null;
+  const said = list.slice(0, most).map((r) => `${r.name} ${r.state === 'waits' ? `od ${short(r.from)} ` : ''}do ${short(r.until)} (ma ${r.owners})`).join(' · ');
+  return `${said}${list.length > most ? ` · i ${list.length - most} ${list.length - most === 1 ? 'inna' : 'innych'}` : ''}`;
+}
+
 function shopState(currency, { full = false } = {}) {
   const a = shop.adminJson(currency);
   const own = a.things.filter((t) => t.own);
+  const editions = full ? limitedLine(a.limited) : null;
   return {
     paczki_mlotkow: a.packs.map((p) => ({ mlotki: p.hammers, cena: p.price / 100, bonus_procent: p.bonus })),
     mlotki_dziennie_z_hammer_plus: a.daily,
@@ -319,6 +346,7 @@ function shopState(currency, { full = false } = {}) {
     za_darmo_z_hammer_plus: full
       ? 'rzeczy z gwiazdką * w ceny_rzeczy'
       : `${a.things.filter((t) => t.plus).length} rzeczy – które: dzial_panelu "sklep" (z gwiazdką *)`,
+    ...(editions && { limitowane: editions }),
     znizka_z_hammer_plus_procent: a.plusPercent,
     // „Wspieraj twórcę” in the launcher's Sklep: a typed creator code gives its creator this part of every purchase
     wspieraj_tworce: a.supportPercent ? { procent_dla_tworcy: a.supportPercent, dni_dzialania_kodu: a.supportDays } : 'wyłączone',
@@ -530,7 +558,7 @@ async function prepareGiveaway(input, ctx) {
     if (places.error) return `${places.error}${places.candidates.length ? ` Może chodzi o: ${places.candidates.join(', ')}.` : ''} Użyj operacji nagrody albo zapytaj właściciela.`;
     const spec = { all: [...all.parts, ...(hammers ? [{ type: 'hammers', amount: hammers }] : []), ...(plusDays !== null ? [{ type: 'plus', days: plusDays }] : [])], ...(places.places.length && { places: places.places }) };
     try {
-      picked = rewardsLib.clean(spec, { winners });
+      picked = rewardsLib.clean(spec, { winners, at: Date.now() + durationMs });
     } catch (err) {
       if (!(err instanceof require('../lib/utils').UserError)) throw err;
       return `${err.message} Zapytaj właściciela.`;
@@ -829,10 +857,40 @@ function prepare(name, input, ctx) {
       if (codes.findPromo(code) || codes.itemByCode(code)) return `Kod ${code} już jest – zaproponuj inny.`;
       push(ctx, {
         type: 'codeitem',
-        fields: { name, code, slot, id, label: `${slot === 'emote' ? 'Emotka' : codes.SLOT_NAMES[slot]}: ${codes.NAMES[slot]?.[id] ?? id}`, maxPeople: input.ile_osob > 0 ? input.ile_osob : '', days: input.na_ile_dni > 0 ? input.na_ile_dni : '', og: input.og === true, plusOnly: input.tylko_hammer_plus === true, nicks: oneLine(input.nicki, 400) },
+        fields: { name, code, slot, id, label: `${slot === 'emote' ? 'Emotka' : codes.SLOT_NAMES[slot]}: ${codes.NAMES[slot]?.[id] ?? id}`, maxPeople: input.ile_osob > 0 ? input.ile_osob : '', days: input.na_ile_dni > 0 ? input.na_ile_dni : '', og: input.og === true, plusOnly: input.tylko_hammer_plus === true, nicks: oneLine(input.nicki, 400), validDays: input.kod_dziala_dni > 0 ? Math.min(input.kod_dziala_dni, 1000) : '' },
       });
+      const over = limited.refusal(limited.editionOf(`${slot}/${id}`), name);
+      if (over) return `${READY(`Przedmiot na kod ${code}: ${name}`)} Powiedz właścicielowi: ${over}`;
       const waits = shop.waitsFor(shop.BUILT_IN.find((e) => e.kind === slot && e.id === id));
       return READY(`Przedmiot na kod ${code}: ${name}`) + (waits ? ` Powiedz właścicielowi: tę rzecz ma dopiero Hammer Launcher ${waits} – trzeba go opublikować, zanim rozda kod.` : '');
+    }
+
+    case 'edycja_limitowana': {
+      const slot = input.rodzaj;
+      const allowed = shop.FOR_SALE.filter((e) => e.kind === slot && !require('./plusset').FEATURES.includes(e.key)).map((e) => e.id);
+      if (!allowed.length) return `Rodzaj: emote, ${Object.keys(codes.UNLOCKS).join(', ')}.`;
+      const id = thingId(slot, input.ktory, allowed);
+      if (!allowed.includes(id)) return `Nie ma takiego w Sklepie (${slot}: „${oneLine(id, 30)}”). Do wyboru: ${allowed.map((x) => `${x} (${codes.NAMES[slot]?.[x] ?? x})`).join(', ')}.`;
+      const key = `${slot}/${id}`;
+      const label = shop.labelOf(shop.FOR_SALE.find((e) => e.key === key));
+      const now = limited.editionOf(key);
+      if (input.operacja === 'zakoncz') {
+        if (!['runs', 'waits'].includes(limited.stateOf(now))) return `„${label}” nie jest teraz edycją limitowaną – nie ma czego kończyć.`;
+        push(ctx, { type: 'limited', op: 'end', fields: { key, label, owners: shop.ownersOf(key), until: now.until } });
+        return READY(`Zakończenie edycji limitowanej: ${label}`);
+      }
+      const until = limited.polishTime(input.do_kiedy);
+      if (!until) return 'Do kiedy? Podaj datę jako RRRR-MM-DD GG:MM w polskim czasie (np. 2026-12-31 18:00) – gdy właściciel jej nie podał, zapytaj.';
+      const from = String(input.od_kiedy ?? '').trim() ? limited.polishTime(input.od_kiedy) : null;
+      if (String(input.od_kiedy ?? '').trim() && !from) return 'Od kiedy: data jako RRRR-MM-DD GG:MM albo "" = od zaraz.';
+      try {
+        limited.cleanWindow({ from, until }, { before: now });
+      } catch (err) {
+        return `${err.message} Zapytaj właściciela.`;
+      }
+      const inPlus = require('./plusset').covers(key);
+      push(ctx, { type: 'limited', op: 'set', fields: { key, label, from, until, inPlus, owners: shop.ownersOf(key), price: shop.basePrice(shop.FOR_SALE.find((e) => e.key === key)) } });
+      return READY(`Edycja limitowana: ${label} do ${limited.moment(until)}`) + (inPlus ? ' Powiedz właścicielowi: ta rzecz jest teraz w zestawie Hammer+ – karta wyjmie ją z niego, bo limitowanej nie może w nim być.' : '');
     }
 
     case 'powiadomienia_na_priv':

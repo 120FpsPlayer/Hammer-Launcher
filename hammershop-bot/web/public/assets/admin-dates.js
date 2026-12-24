@@ -45,6 +45,7 @@
     var hours = Math.floor((left % DAY) / HOUR);
     var minutes = Math.round((left % HOUR) / MINUTE);
     if (minutes === 60) { hours += 1; minutes = 0; }
+    if (hours === 24) { days += 1; hours = 0; }
     if (days) return 'za ' + days + ' ' + (days === 1 ? 'dzień' : 'dni') + (hours ? ' i ' + hours + ' godz.' : '');
     if (hours) return 'za ' + hours + ' godz.' + (minutes ? ' i ' + minutes + ' min' : '');
     return 'za ' + minutes + ' min';

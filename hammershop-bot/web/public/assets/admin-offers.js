@@ -160,7 +160,7 @@
   function fillThingPicker() {
     var pick = $('offer-thing-pick');
     pick.textContent = '';
-    (state.offers.things || []).forEach(function (t) { pick.appendChild(el('option', { value: t.key, text: t.name })); });
+    (state.offers.things || []).filter(function (t) { return !t.over; }).forEach(function (t) { pick.appendChild(el('option', { value: t.key, text: t.name + (t.limited ? ' – ⏳ do ' + new Date(t.limited.until).toLocaleDateString('pl-PL', { timeZone: 'Europe/Warsaw' }) : '') })); });
     $('offer-things-max').textContent = String(state.offers.maxThings);
   }
   function openForm(o) {
@@ -302,7 +302,8 @@
         el('div', { class: 'offer-row-head' }, [
           el('b', { text: o.name }),
           el('span', { class: 'pill ' + (o.billing === 'month' ? 'gold' : ''), text: o.billing === 'month' ? 'Subskrypcja' : 'Jednorazowa' }),
-          o.active ? el('span', { class: 'pill ok', text: 'W sprzedaży' }) : el('span', { class: 'pill', text: 'Wyłączona' }),
+          o.active && o.blocked ? el('span', { class: 'pill bad', title: o.blocked, text: 'Zdjęta – edycja limitowana' }) : o.active ? el('span', { class: 'pill ok', text: 'W sprzedaży' }) : el('span', { class: 'pill', text: 'Wyłączona' }),
+          o.endsAt && !o.blocked ? el('span', { class: 'pill gold', title: 'Ma w sobie edycję limitowaną – znika razem z nią', text: '⏳ do ' + A.when(o.endsAt) }) : null,
           o.featured ? el('span', { class: 'pill warn', text: 'Na banerze' }) : null,
         ]),
         el('span', { class: 'muted small', text: 'Daje: ' + o.gives }),

@@ -170,6 +170,7 @@ const REPORT_WHY = {
   'rerolled-unclear': 'giveaway był losowany ponownie i nie wiadomo, kto jest teraz zwycięzcą',
   'no-key': 'bot nie może teraz wystawiać kodów Hammer+ (brak klucza)',
   'no-shop': 'bot nie może teraz wpłacić młotków (portfele są przy stronie launchera, a ta jest wyłączona)',
+  limited: 'ta rzecz to edycja limitowana, która skończyła się przed losowaniem',
   gift: 'nie udało się zrobić kodu-prezentu z tą nagrodą (np. skończyły się sztuki przedmiotu)',
 };
 

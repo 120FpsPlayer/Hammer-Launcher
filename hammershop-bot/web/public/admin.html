@@ -443,11 +443,15 @@
             </div>
           </fieldset>
           <fieldset class="code-who"><legend>Kto i ile</legend>
-            <div class="fields three">
+            <div class="fields two">
               <label>Ile osób może go dostać<input type="number" id="item-max" min="1" step="1" placeholder="bez limitu"></label>
-              <label>Kod działa do<input type="datetime-local" id="item-until"></label>
               <label>Na ile dni po wpisaniu<input type="number" id="item-days" min="1" step="1" placeholder="na zawsze"></label>
             </div>
+            <div class="fields two">
+              <label>Od kiedy można go zdobyć<input type="datetime-local" id="item-from" data-dt-future data-dt-quick><span class="hint">Puste = od zaraz</span></label>
+              <label>Do kiedy można go zdobyć<input type="datetime-local" id="item-until" data-dt-quick><span class="hint">Puste = bez końca</span></label>
+            </div>
+            <p class="notice small item-window" id="item-window" hidden></p>
             <label>Cena w Sklepie launchera (młotki 🔨)<input type="number" id="item-price" min="1" max="1000000" step="1" placeholder="puste = tylko na kod"><span class="hint">Z ceną przedmiot stoi też w Sklepie w launcherze: gracz kupuje go za młotki (limit osób, „do kiedy” i OG działają tak samo). Hammer+ go nie odblokowuje.</span></label>
             <label class="check"><input type="checkbox" id="item-og"> <span><b class="og-badge">OG</b> – odznaka OG w launcherze (z numerem sztuki, np. #3 z 50)</span></label>
             <label class="check"><input type="checkbox" id="item-plus"> Tylko dla graczy z Hammer+</label>
@@ -468,6 +472,7 @@
           <div><h2>🎁 Kod-prezent</h2><p class="muted small">Jeden kod, a w nim cały pakiet: <strong>młotki 🔨</strong>, <strong>Hammer+</strong> na ileś dni albo na zawsze, <strong>rzeczy z launchera</strong> (tytuły, wejścia, graffiti, ubrania, peleryny, emotki…) i <strong>przedmioty na kod</strong>. Gracz wpisuje go w Hammer Launcherze: <b>Skórka → „Mam kod”</b> – wszystko trafia od razu na konto Minecraft, na którym jest zalogowany. Jedno konto może użyć kodu raz. Kody-prezenty robią 👑 CEO i 🔱 Co-CEO – jak giveawaye.</p></div>
           <fieldset class="gw-prizes"><legend>Co jest w kodzie</legend>
             <div class="gw-sets" id="gift-set"></div>
+            <p class="notice warn small" id="gift-limited" hidden></p>
             <div class="gw-add">
               <div class="fields two">
                 <div class="gw-quick"><label>🔨 Młotki<input type="number" id="gift-hammers" min="1" max="100000" step="1" inputmode="numeric" placeholder="np. 500"></label><button class="btn small" type="button" id="gift-add-hammers">Dodaj</button></div>
@@ -835,6 +840,29 @@
           <div class="row"><button class="btn primary" type="submit">Zapisz</button></div>
         </form>
       </div>
+      <!-- Edycje limitowane: a thing that can be got only until a date (src/web/limited.js, web/public/assets/admin-limited.js) -->
+      <div class="card stack limited-card" id="limited-card">
+        <div class="row"><h2>⏳ Edycje limitowane</h2><span class="muted small" id="limited-count"></span><button class="btn small primary right" type="button" id="limited-new" hidden>Dodaj edycję limitowaną</button></div>
+        <p class="muted small">Rzecz ze Sklepu, którą można zdobyć <b>tylko do wybranej daty</b>. Potem nikt nowy jej nie dostanie – mają ją już tylko ci, którzy zdążyli. W launcherze ma znaczek „LIMITOWANA”, odliczanie i własną półkę na górze Sklepu. Peleryny z obrazka, skiny i OG z zakładki „Kody” mają własną datę – ustawisz ją przy przedmiocie.</p>
+        <form class="fields limited-form" id="limited-form" hidden novalidate>
+          <h3 id="limited-form-title">Nowa edycja limitowana</h3>
+          <div class="item-picked" id="limited-picked" aria-live="polite"></div>
+          <div class="stack" id="limited-pick">
+            <label>Szukaj<input type="search" id="limited-search" maxlength="60" placeholder="np. skrzydła, korona, pizza…" autocomplete="off" spellcheck="false"></label>
+            <div class="seg gw-kinds" id="limited-shelves" role="group" aria-label="Rodzaj rzeczy"></div>
+            <div class="gw-things" id="limited-things" role="group" aria-label="Rzeczy ze Sklepu"></div>
+          </div>
+          <div class="fields two">
+            <label>Od kiedy (opcjonalnie)<input type="datetime-local" id="limited-from" data-dt-future data-dt-quick><span class="hint">Puste = od zaraz</span></label>
+            <label>Do kiedy<input type="datetime-local" id="limited-until" required data-dt-future data-dt-quick data-dt-said="limited-until-said"><span class="hint" id="limited-until-said"></span></label>
+          </div>
+          <label class="check" id="limited-plus-row" hidden><input type="checkbox" id="limited-plus" checked> <span><b>Wyjmij z zestawu Hammer+</b> – limitowana rzecz nie może w nim być</span></label>
+          <ul class="limited-effect" id="limited-effect" aria-live="polite" aria-label="Co się stanie" hidden></ul>
+          <p class="notice bad small" id="limited-error" role="alert" hidden></p>
+          <div class="row"><button class="btn primary" type="submit">Zapisz edycję</button><button class="btn" type="button" id="limited-cancel">Anuluj</button></div>
+        </form>
+        <div class="list" id="limited-list"></div>
+      </div>
       <form class="card fields" id="shop-prices-form">
         <div><h2>Cennik rzeczy (młotki) i zestaw Hammer+</h2><p class="muted small">Każda rzecz ma swoją cenę – kupiona jest na zawsze, także bez Hammer+. Wpisz cenę przy rzeczy; <b>puste pole</b> = cena standardowa (szara liczba w polu), <b>0</b> = nie sprzedawaj. Przełącznik „W Hammer+”: gracz z aktywnym Hammer+ ma tę rzecz za darmo, dopóki Hammer+ działa – bez niego jest w Sklepie. Domyślnie w Hammer+ są 4 nieruchome peleryny i pierwsze 4 rzeczy każdego rodzaju (także 4 z każdej skórki przedmiotu).</p></div>
         <p class="shop-plus-sum small" id="shop-plus-sum"></p>
@@ -845,7 +873,7 @@
           <span class="muted small" id="shop-things-count"></span>
         </div>
         <div class="shop-things" id="shop-things"></div>
-        <div class="row"><button class="btn primary" type="submit">Zapisz ceny</button><span class="muted small" id="shop-prices-note">Zmiany działają po „Zapisz ceny”.</span></div>
+        <div class="row"><button class="btn primary" type="submit">Zapisz ceny</button><span class="muted small" id="shop-prices-note">Ceny i „W Hammer+” działają po „Zapisz ceny”. ⏳ otwiera edycję limitowaną.</span></div>
       </form>
       <div class="grid-2">
         <form class="card fields" id="shop-grant-form">
@@ -946,6 +974,6 @@
 <div class="toast" id="toast" role="status" hidden></div>
 <script src="/assets/admin-dates.js"></script>
 <script src="/assets/admin.js"></script>
-<!--launcher--><script src="/assets/admin-offers.js"></script><script src="/assets/admin-media.js"></script><script src="/assets/admin-votes.js"></script><!--/launcher-->
+<!--launcher--><script src="/assets/admin-offers.js"></script><script src="/assets/admin-media.js"></script><script src="/assets/admin-votes.js"></script><script src="/assets/admin-limited.js"></script><!--/launcher-->
 </body>
 </html>

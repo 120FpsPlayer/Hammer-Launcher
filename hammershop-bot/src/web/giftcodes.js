@@ -17,13 +17,17 @@
  *     that failed (Hammer+ while the bot is away from Discord, a sold-out item) is tried again when the same account
  *     enters the code again;
  *   - a look the account already owns for good is not doubled (`had`), Hammer+ forever gets nothing added;
+ *   - a limited edition (src/web/limited.js) is given only while it runs: after its end the code still gives everything
+ *     else and says about that one part why not; a code with nothing left to give is refused before its use is written
+ *     down. A winner's code (forWinner – wonAt: when the prize was won) still gives a thing won in time, for LATE_DAYS after
+ *     its end;
  *   - nothing here is ever exchanged for money, and nothing a player sends picks what the code gives.
  *
  * Kept in data/web.json → codes.gifts (src/web/store.js codes – the namespace of promo codes and items on a code is
  * shared, so one code is never two things):
  *   [{ id (10 hex), code, name, note, parts [part] (src/features/giveawayrewards.js – { type: 'hammers', amount } |
  *      { type: 'plus', days } | { type: 'thing', key, name }), maxUses, expiresAt | null, active,
- *      source { kind: 'panel' | 'agent' | 'giveaway' | 'contest', key?, label? }, createdAt, createdBy,
+ *      source { kind: 'panel' | 'agent' | 'giveaway' | 'contest', key?, label? }, wonAt? (a winner's code), createdAt, createdBy,
  *      uses [{ mc, nick, at, done, parts { <part key>: { status: 'granted' | 'had' | 'failed', name, amount?, days?,
  *              until?, codeId?, n?, reason? } } }] }]
  */
@@ -32,6 +36,7 @@ const crypto = require('node:crypto');
 const store = require('./store');
 const shop = require('./shop');
 const codes = require('./codes');
+const limited = require('./limited');
 
 const rewardsLib = () => require('../features/giveawayrewards');
 
@@ -39,6 +44,7 @@ const MAX_GIFTS = 5000; // over it the oldest used-up or switched-off codes go
 const MAX_PARTS = 12; // a pack of looks can be bigger than a giveaway's prize
 const MAX_USES = 10_000;
 const MAX_DAYS = 3650; // a code's own validity
+const LATE_DAYS = 7; // a winner's code: how long after the end of an edition it still gives a thing won before that end
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0 / O / 1 / I – read aloud and typed by hand
 const KINDS = ['panel', 'agent', 'giveaway', 'contest', 'media'];
 const SOURCE_NAMES = { panel: 'panel admina', agent: 'Hammer AI', giveaway: 'giveaway na Discordzie', contest: 'konkurs na stronie', media: 'program Media' };
@@ -88,11 +94,14 @@ const partsWords = (parts) => parts.map((p) => rewardsLib().partWords(p)).join('
 /** A name when nobody gave one. */
 const nameOf = (parts) => line(`Prezent: ${partsWords(parts)}`, 60);
 
-/** What a code gives, checked: the giveaway's rules for each part (src/features/giveawayrewards.js), up to MAX_PARTS. */
-function cleanParts(raw) {
+/**
+ * What a code gives, checked: the giveaway's rules for each part (src/features/giveawayrewards.js), up to MAX_PARTS.
+ * won: a winner's code – its prize was checked when the giveaway started, so an edition that has ended since is no error.
+ */
+function cleanParts(raw, { won = false } = {}) {
   const { UserError } = require('../lib/utils');
   try {
-    const parts = rewardsLib().cleanSet(raw, 'Kod-prezent', undefined, MAX_PARTS);
+    const parts = rewardsLib().cleanSet(raw, 'Kod-prezent', rewardsLib().things({ withOver: won }), MAX_PARTS);
     if (!parts.length) throw problem(400, 'Wybierz, co daje kod: młotki, Hammer+ albo rzeczy ze Sklepu i „Kodów”.');
     return parts;
   } catch (err) {
@@ -117,13 +126,13 @@ function checkPieces(parts, maxUses) {
  * kind: who makes it (KINDS); key: what it is for, when one thing may have only one code (a giveaway win, a contest
  * place) – then asking again returns the same code.
  */
-function create(body, { by = null, kind = 'panel', key = null, label = null, now = Date.now() } = {}) {
+function create(body, { by = null, kind = 'panel', key = null, label = null, wonAt = null, now = Date.now() } = {}) {
   const b = Object(body);
   if (key) {
     const had = bySource(key);
     if (had) return had;
   }
-  const parts = cleanParts(b.parts);
+  const parts = cleanParts(b.parts, { won: wonAt !== null });
   const maxUses = b.maxUses === undefined || b.maxUses === null || b.maxUses === '' ? 1 : Number(b.maxUses);
   if (!Number.isInteger(maxUses) || maxUses < 1 || maxUses > MAX_USES) throw problem(400, `Ile osób może użyć kodu: od 1 do ${MAX_USES}.`);
   checkPieces(parts, maxUses);
@@ -151,6 +160,7 @@ function create(body, { by = null, kind = 'panel', key = null, label = null, now
     expiresAt,
     active: true,
     source: { kind: KINDS.includes(kind) ? kind : 'panel', ...(key && { key: line(key, 160) }), ...(label && { label: line(label, 120) }) },
+    ...(Number.isFinite(wonAt) && wonAt > 0 && { wonAt }),
     createdAt: now,
     createdBy: by ? String(by) : null,
     uses: [],
@@ -167,10 +177,32 @@ function create(body, { by = null, kind = 'panel', key = null, label = null, now
   return gift;
 }
 
-/** One code per winner (a giveaway win, a contest place): the same code when asked again for the same key. */
-function forWinner({ key, parts, name, kind = 'giveaway', label = null, by = null, now = Date.now() }) {
+/**
+ * One code per winner (a giveaway win, a contest place): the same code when asked again for the same key. wonAt: when it
+ * was won – a limited edition that ran at that moment is given even when the winner types the code after its end.
+ */
+function forWinner({ key, parts, name, kind = 'giveaway', label = null, by = null, wonAt = null, now = Date.now() }) {
   if (!key) throw problem(400, 'Kod dla zwycięzcy potrzebuje klucza.');
-  return create({ parts, name, maxUses: 1 }, { by, kind, key, label, now });
+  return create({ parts, name, maxUses: 1 }, { by, kind, key, label, wonAt, now });
+}
+
+/** When the right to a thing of this code arose, for shop.prizeThing: a win counts until LATE_DAYS after the thing's end. */
+function wonAtOf(g, key, now) {
+  const until = shop.editionOf(key)?.until;
+  return g.wonAt && (!until || now < until + LATE_DAYS * 86_400_000) ? g.wonAt : null;
+}
+/**
+ * Until when a winner's code gives its limited things (ms) – null when it has none with an end. Said beside the code, so
+ * nobody keeps it in a drawer until the prize is gone.
+ */
+function typeBy(g) {
+  const ends = g.parts.filter((p) => p.type === 'thing').map((p) => shop.editionOf(p.key)?.until).filter(Boolean).map((until) => until + (g.wonAt ? LATE_DAYS * 86_400_000 : 0));
+  return ends.length ? Math.min(...ends) : null;
+}
+/** Why this code would give nothing at all now – every part is a limited edition that cannot be got – or null. */
+function nothingLeft(g, now) {
+  const why = g.parts.map((p) => (p.type === 'thing' ? limited.refusal(shop.editionOf(p.key), p.name, { now, wonAt: wonAtOf(g, p.key, now), after: 'Kod nie został zużyty.' }) : null));
+  return why.every(Boolean) ? why[0] : null;
 }
 
 /** Can it be used (by an account that has not used it yet)? → null | the reason. */
@@ -224,7 +256,7 @@ async function redeem(codeRaw, account, { grantPlus = null, now = Date.now() } =
   let use = g.uses.find((u) => u.mc === mc);
   if (use?.done) return { gift: g, use, result: resultOf(g, use, { already: true, balance: shop.balanceOf(mc) }) };
   if (!use) {
-    const why = closed(g, now);
+    const why = closed(g, now) ?? nothingLeft(g, now);
     if (why) throw problem(410, why);
   }
   const lock = `${g.id}:${mc}`;
@@ -257,7 +289,7 @@ async function redeem(codeRaw, account, { grantPlus = null, now = Date.now() } =
           use.parts[k] = { status: 'granted', name, amount: paid.amount };
           fresh ||= !paid.already;
         } else if (p.type === 'thing') {
-          const given = shop.prizeThing(key, who, p.key, { now });
+          const given = shop.prizeThing(key, who, p.key, { now, wonAt: wonAtOf(g, p.key, now) });
           use.parts[k] = { status: given.had ? 'had' : 'granted', name: given.name || p.name, ...(given.n && { n: given.n }) };
           fresh ||= !given.already;
         } else {
@@ -358,6 +390,6 @@ function usedBy(id, { code = false } = {}) {
 }
 
 module.exports = {
-  MAX_PARTS, MAX_USES, MAX_GIFTS, MAX_DAYS, KINDS, SOURCE_NAMES,
-  list, byId, byCode, bySource, isGift, givesMoney, placeOf, freshCode, cleanParts, create, forWinner, redeem, resultOf, usedLine, partsLabel, partsWords, row, rows, useRow, setActive, remove, usedBy, stateOf,
+  MAX_PARTS, MAX_USES, MAX_GIFTS, MAX_DAYS, LATE_DAYS, KINDS, SOURCE_NAMES,
+  list, byId, byCode, bySource, isGift, givesMoney, placeOf, typeBy, freshCode, cleanParts, create, forWinner, redeem, resultOf, usedLine, partsLabel, partsWords, row, rows, useRow, setActive, remove, usedBy, stateOf,
 };

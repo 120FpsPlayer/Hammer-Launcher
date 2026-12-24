@@ -6,7 +6,8 @@
    without it; „Tylko w Sklepie” are things Hammer+ has no part in), the window of one thing with a preview on the
    player's own skin – and, from views/shopplus.js, the offers' banner at the top and „Hammer+ i młotki”: Hammer+, the
    owner's offers and subscriptions and the packs, paid by card in the browser (a creator / promo code goes in the
-   window before paying), „Zaproś znajomego” and the wallet's history. HS.shopUi is what the other tabs use: the counter in the title bar, the price on a locked tile of
+   window before paying), „Zaproś znajomego” and the wallet's history. „Limitowane” (js/limited.js): things that can be got only
+   until a date – their own shelf at the top while something runs, a badge and a countdown. HS.shopUi is what the other tabs use: the counter in the title bar, the price on a locked tile of
    the Skórka page and the same buying window. */
 
 (() => {
@@ -14,6 +15,7 @@
 
   /** The kinds of things: [label of one, tab title, icon]. */
   const KINDS = {
+    limited: ['Edycja limitowana', 'Limitowane', 'clock'], // a shelf across the kinds – what can be got only until a date
     exclusive: ['Tylko w Sklepie', 'Tylko w Sklepie', 'gem'],
     cape: ['Peleryna', 'Peleryny', 'crown'],
     wings: ['Skrzydła', 'Skrzydła', 'feather'],
@@ -77,6 +79,7 @@
     spray_kitty: 'Kotek', spray_duck: 'Kaczka', spray_lol: 'LOL', spray_rip: 'RIP', spray_boom: 'BUM!',
   };
   const FRESH_MS = 60_000;
+  const SHELF = 6; // things on the shelf „Limitowane” at the top – the rest on its tab
 
   /* ── Skórki przedmiotów: the sword, the pickaxe, the bow, the shield, the axe and the trident in the hand ── */
   const ITEM_KINDS = ['sword', 'pickaxe', 'bow', 'shield', 'axe', 'trident'];
@@ -272,6 +275,24 @@
     return asking;
   }
   const entryOf = (key) => current()?.catalogue.find((e) => e.key === key) ?? null;
+  /** Edycje limitowane: where a thing's edition stands now – by the website's clock, so a page left open past the end knows. */
+  const lim = HS.limited;
+  const editionState = (e) => lim.stateOf(e?.limited);
+  /** Can the thing still be got (or has the player got it)? What is over leaves the shelves the very moment it ends. */
+  const onShelf = (e) => Boolean(e.owned || lim.open(e.limited));
+  /** What stands on the shelves now. */
+  const shelves = (st = current()) => (st?.catalogue ?? []).filter(onShelf);
+  /** The edition of a catalogue thing by its key, also of one the Sklep no longer sells: { until, from?, state } – null without one. */
+  function editionOf(key) {
+    const edition = entryOf(key)?.limited ?? current()?.limited?.[key] ?? null;
+    return edition ? { ...edition, state: lim.stateOf(edition) } : null;
+  }
+  /** A thing the player cannot get now, as the window shows it: no price, only what it is and until when it could be got. */
+  function goneEntry(key) {
+    const edition = current()?.limited?.[key];
+    const [kind, id] = String(key).split('/');
+    return edition && Object.hasOwn(KINDS, kind) ? { key, kind, id, name: id, price: 0, owned: false, plus: false, limited: edition } : null;
+  }
   /**
    * The account's running Hammer+ gives this thing now: it has it and there is nothing to buy (the owner, 19 December:
    * „jak już masz te rzeczy, to żeby pisało, że posiadasz już”). inPlus from a newer bot, else worked out the same way.
@@ -479,6 +500,35 @@
   /** How an emote is played in the game – the same words as in its Sklep window. */
   const emoteAbout = (id) => aboutOf({ kind: 'emote', id });
 
+  /**
+   * The dates of a limited edition, said plainly in the window of the thing: until when it can be bought and what happens
+   * then; over: that nobody new gets it; the player's own: since when it is theirs.
+   */
+  function editionBox(e, edition) {
+    const { from, until } = e.limited;
+    const small = (...text) => h('small', ...text);
+    if (e.owned) {
+      return h(
+        'div.lim-box.own',
+        icon('check-circle'),
+        h(
+          'div',
+          h('b', e.got ? `Twoja od ${fmt.date(e.got)}` : 'Jest Twoja na zawsze'),
+          edition === 'over' ? small(`Edycja skończyła się ${lim.moment(until)}. Nikt nowy już jej nie dostanie.`) : small(`Do zdobycia do ${lim.moment(until)} – potem mają ją tylko ci, którzy zdążyli.`),
+        ),
+      );
+    }
+    if (edition === 'over') return h('div.lim-box.over', icon('lock'), h('div', h('b', 'Już niedostępna'), small(`Była do zdobycia do ${lim.moment(until)}. Mają ją tylko ci, którzy zdążyli.`)));
+    if (edition === 'waits') return h('div.lim-box.waits', icon('clock'), h('div', h('b', `Wkrótce – od ${lim.moment(from)}`), small(`Do zdobycia do ${lim.moment(until)} – potem mają ją tylko ci, którzy zdążyli.`)));
+    const heat = lim.heat(until - lim.clock());
+    return h(
+      `div.lim-box${heat ? `.${heat}` : ''}`,
+      icon('clock'),
+      h('div', h('b', `Do kupienia do ${lim.moment(until)}`), small('Potem mają ją tylko ci, którzy zdążyli.')),
+      h('div.lim-box-left', h('small', 'Jeszcze'), lim.number(until)),
+    );
+  }
+
   /** „Kup młotki”: straight to the packs. */
   function openPacks() {
     tab = 'hammers';
@@ -491,19 +541,29 @@
    * designer – after the purchase „Wróć do projektu” leads back to it.
    */
   function itemDialog(key, { onDone = () => {}, within = false } = {}) {
-    let e = entryOf(key);
+    let e = entryOf(key) ?? goneEntry(key);
     if (!e) return HS.toast('warning', 'Tej rzeczy nie ma już w Sklepie – odśwież Sklep.');
     const body = h('div.shop-buy');
     const foot = h('div.shop-buy-foot');
-    const m = HS.modal({ title: nameText(e), icon: KINDS[e.kind][2], body, foot, wide: true });
+    const offs = [bus.on('limited', () => again()), bus.on('hammers', () => again())];
+    const m = HS.modal({ title: nameText(e), icon: KINDS[e.kind][2], body, foot, wide: true, onClose: () => offs.forEach((off) => off()) });
+    let drawn = null; // where the edition stood when the window was drawn – it is drawn again only when that changed
+    const again = () => {
+      const now = `${editionState(entryOf(key) ?? e)}|${Boolean(entryOf(key))}`;
+      if (m.box.isConnected && e.limited && drawn !== now) draw();
+    };
     const draw = (bought = null) => {
-      e = entryOf(key) ?? e;
+      e = entryOf(key) ?? (e.limited ? { ...e, limited: current()?.limited?.[key] ?? e.limited } : e);
+      const edition = editionState(e);
+      drawn = `${edition}|${Boolean(entryOf(key))}`;
+      if (edition && edition !== 'runs' && !e.owned) return drawGone(edition);
       const st = current();
       const have = st?.hammers ?? 0;
       const short = Math.max(0, e.price - have);
       const inPlus = inPlusOf(e, st);
       const chips = [
         HS.chip(kindLabel(e), 'accent', KINDS[e.kind][2]),
+        edition ? HS.chip('Edycja limitowana', 'gold', 'clock') : null,
         inPlus ? HS.chip('W Twoim Hammer+', 'gold', 'crown') : HS.chip('Na zawsze', null, 'check'),
         e.deal ? HS.chip('Okazja dnia', 'gold', 'percent') : null,
         e.og ? HS.chip(e.total ? `Edycja OG · ${e.total} szt.` : 'Edycja OG', 'gold', 'gem') : null,
@@ -530,6 +590,7 @@
           'div.shop-buy-info',
           nameEl(e, 'h3'),
           h('div.shop-buy-chips', chips),
+          edition ? editionBox(e, edition) : null,
           e.kind === 'exclusive' && e.description ? HS.raw(h('p.shop-buy-desc', e.description)) : null,
           h('p.hint', aboutOf(e)),
           price,
@@ -543,12 +604,14 @@
       buy.onclick = () =>
         HS.busy(buy, async () => {
           const res = await attempt(() => api.hammers.buy(key));
-          if (!res) return;
+          // (refused because the edition has just ended: the shelves are asked again, the window says it is over)
+          if (!res) return e.limited ? void load({ force: true }).catch(() => {}) : undefined;
           HS.sound?.play?.('success');
           const given = res.bought?.support;
           if (given?.amount) HS.toast('ok', `Twój zakup wsparł ${given.creator}: +${fmt.num(given.amount)} ${fmt.plural(given.amount, 'młotek', 'młotki', 'młotków')} dla twórcy.`, 5000);
           draw(true);
           onDone();
+          return undefined;
         });
       const maker = isMaker(e);
       const put = h('button.btn.primary', { type: 'button' }, icon(maker ? (e.id === 'design' ? 'brush' : 'upload') : 'check'), maker ? (within ? 'Wróć do projektu' : e.id === 'design' ? 'Otwórz Kreator' : 'Wgraj obrazek') : e.kind === 'pet' || e.slot === 'pet' ? 'Przywołaj' : 'Załóż teraz');
@@ -571,6 +634,21 @@
         e.owned || inPlus ? (wearable ? put : null) : short ? h('button.btn.primary', { type: 'button', onclick: () => (m.close(), openPacks()) }, coin(), h('span', 'Kup młotki')) : buy,
       );
     };
+    /** A thing nobody new can get (the edition is over) or not yet: what it is, the dates – no price and no „Kup”. */
+    function drawGone(edition) {
+      clear(
+        body,
+        stageOf(e),
+        h(
+          'div.shop-buy-info.gone',
+          nameEl(e, 'h3'),
+          h('div.shop-buy-chips', HS.chip(kindLabel(e), 'accent', KINDS[e.kind][2]), HS.chip('Edycja limitowana', 'gold', 'clock'), e.og ? HS.chip(e.total ? `Edycja OG · ${e.total} szt.` : 'Edycja OG', 'gold', 'gem') : null),
+          editionBox(e, edition),
+          h('p.hint', aboutOf(e)),
+        ),
+      );
+      clear(foot, h('button.btn.primary', { type: 'button', onclick: () => m.close() }, 'Zamknij'));
+    }
     loadLists().then(() => {
       if (!m.box.isConnected) return;
       m.box.querySelector('.modal-head h2').textContent = nameText(e); // (opened from another tab: the launcher's own name once the lists are there)
@@ -724,6 +802,7 @@
       const have = hasIt(e, st);
       const badges = [
         e.deal ? h('span.shop-badge.deal.fx-beat', `−${st.deal?.percent ?? 0}%`) : null,
+        editionState(e) ? lim.badge() : null,
         // in the set: free while Hammer+ runs („Hammer+” on the picture, with or without it)
         e.plus && !e.owned ? h('span.shop-badge.plus', { title: st.plus ? 'Masz to teraz w Hammer+' : 'W zestawie Hammer+' }, icon('crown'), 'Hammer+') : null,
         e.og ? h('span.shop-badge.og', icon('gem'), 'OG') : null,
@@ -734,20 +813,43 @@
       // without Hammer+: what a thing outside the set would cost with it („175 🔨 z Hammer+”) – one in the set comes with it
       const withPlus = !e.owned && !st.plus && !e.plus && e.plusPrice ? h('span.shop-plusprice', { title: 'Tyle zapłacisz z aktywnym Hammer+' }, coins(e.plusPrice), h('span', 'z Hammer+')) : null;
       return h(
-        `button.shop-item.k-${e.kind === 'exclusive' ? (e.type === 'cosmetic' ? e.slot : e.type) : e.kind}${have ? '.owned' : ''}${inPlusOf(e, st) ? '.inplus' : ''}${e.deal ? '.deal' : ''}${e.kind === 'exclusive' ? '.excl' : ''}`,
+        `button.shop-item.k-${e.kind === 'exclusive' ? (e.type === 'cosmetic' ? e.slot : e.type) : e.kind}${editionState(e) ? '.lim' : ''}${have ? '.owned' : ''}${inPlusOf(e, st) ? '.inplus' : ''}${e.deal ? '.deal' : ''}${e.kind === 'exclusive' ? '.excl' : ''}`,
         { type: 'button', 'data-key': e.key, title: have ? 'Masz to – kliknij, żeby zobaczyć' : 'Kliknij, żeby zobaczyć i kupić', onclick: () => itemDialog(e.key, { onDone: draw }) },
         h('div.shop-item-pic', h('span.shop-item-glow', { 'aria-hidden': 'true' }), pic(e), h('div.shop-badges', badges)),
         tileName(e),
         h('small', kindLabel(e)),
         foot,
         withPlus,
+        editionState(e) === 'runs' && !have ? lim.countdown(e.limited.until) : null,
+      );
+    }
+
+    /* „Limitowane”: what can be got only until a date, the nearest end first – at the top while there is something to catch */
+    const limitedNow = () => shelves().filter((e) => editionState(e) === 'runs').sort((a, b) => Number(hasIt(a)) - Number(hasIt(b)) || a.limited.until - b.limited.until);
+    function limitedShelf() {
+      const list = limitedNow();
+      const st = current();
+      if (tab === 'limited' || !list.some((e) => !hasIt(e, st))) return null; // (the player has them all: the tab still shows them)
+      const next = Math.min(...list.map((e) => e.limited.until));
+      return h(
+        'section.shop-limited',
+        fx.aurora('.limited'),
+        fx.embers(12, `limited-${next}`, 260),
+        h(
+          'div.shop-limited-head',
+          h('span.shop-limited-ico', icon('clock')),
+          h('div.grow', h('b', 'Limitowane'), h('small', 'Do zdobycia tylko do wyznaczonego dnia – potem mają je tylko ci, którzy zdążyli.')),
+          list.length > 1 ? h('span.shop-limited-next', h('small', 'Pierwsza znika za'), lim.number(next)) : null,
+          list.length > SHELF ? h('button.btn.sm', { type: 'button', onclick: () => ((tab = 'limited'), draw()) }, h('span', 'Zobacz wszystkie'), h('b', String(list.length)), icon('chevron-right')) : null,
+        ),
+        h('div.shop-items', list.slice(0, SHELF).map(tile)),
       );
     }
 
     /* „Okazja dnia” */
     function dealCard() {
       const st = current();
-      const e = st.deal && st.catalogue.find((x) => x.key === st.deal.key);
+      const e = st.deal && shelves(st).find((x) => x.key === st.deal.key);
       if (!e) return null;
       const have = hasIt(e, st);
       return h(
@@ -856,11 +958,13 @@
     /* „Polecane”: the shop-only things, the day's deal and a couple of each kind the player does not have yet */
     function featured() {
       const st = current();
-      const out = st.catalogue.filter((e) => e.kind === 'exclusive' && !e.owned);
-      const deal = st.deal && st.catalogue.find((e) => e.key === st.deal.key);
+      const all = shelves(st);
+      const out = all.filter((e) => e.kind === 'exclusive' && !e.owned);
+      const deal = st.deal && all.find((e) => e.key === st.deal.key);
       if (deal && !hasIt(deal, st)) out.push(deal);
       for (const kind of ['entrance', 'title', 'spray', 'clothes', 'pet', 'wings', 'gear', 'aura', 'cape', 'items', 'hat', 'halo', 'trail', 'emote']) {
-        const left = st.catalogue.filter((e) => shelfOf(e.kind) === kind && !hasIt(e, st) && !out.includes(e));
+        // (a limited thing stands on its own shelf above – here once more only among the shop-only things)
+        const left = all.filter((e) => shelfOf(e.kind) === kind && !hasIt(e, st) && !out.includes(e) && !editionState(e));
         if (kind === 'cape') out.push(...left.filter((e) => e.id === 'design')); // Kreator peleryny beside the moving capes
         out.push(...left.filter((e) => !isMaker(e)).sort((a, b) => Number(Boolean(b.moving)) - Number(Boolean(a.moving))).slice(0, 2));
       }
@@ -876,17 +980,21 @@
         if (failed) return clear(body, h('div.card', HS.empty('warning', 'Sklep jest teraz niedostępny', failed, h('button.btn', { onclick: () => reload(true) }, icon('refresh'), 'Spróbuj ponownie'))));
         return clear(body, h('div.shop-hero', h('div.skeleton', { style: { height: '212px' } }), h('div.skeleton', { style: { height: '212px' } })), h('div.skeleton', { style: { height: '320px', marginTop: '14px' } }));
       }
-      const kinds = ORDER.filter((k) => st.catalogue.some((e) => shelfOf(e.kind) === k));
+      const all = shelves(st);
+      const kinds = ORDER.filter((k) => all.some((e) => shelfOf(e.kind) === k));
+      if (limitedNow().length) kinds.unshift('limited');
+      const onTab = (e, id) => (id === 'limited' ? editionState(e) === 'runs' : shelfOf(e.kind) === id);
       // „Hammer+ i młotki” (views/shopplus.js) stands right after „Polecane”, in gold
       const tabs = [['featured', 'Polecane', 'star'], ['hammers', 'Hammer+ i młotki', 'crown'], ...kinds.map((k) => [k, KINDS[k][1], KINDS[k][2]])];
       if (!tabs.some((t) => t[0] === tab)) tab = 'featured';
-      const list = tab === 'hammers' ? [] : (tab === 'featured' ? featured() : st.catalogue.filter((e) => shelfOf(e.kind) === tab).sort((a, b) => Number(isMaker(b)) - Number(isMaker(a)))).filter((e) => !missingOnly || !hasIt(e, st) || tab === 'featured');
+      const list = tab === 'hammers' ? [] : (tab === 'featured' ? featured() : tab === 'limited' ? limitedNow() : all.filter((e) => onTab(e, tab)).sort((a, b) => Number(isMaker(b)) - Number(isMaker(a)))).filter((e) => !missingOnly || !hasIt(e, st) || tab === 'featured');
       const owned = st.catalogue.filter((e) => e.owned).length;
       const filter = h('label.shop-filter', HS.toggle(missingOnly, (v) => ((missingOnly = v), draw())), h('span', st.plus ? 'Ukryj to, co masz' : 'Ukryj kupione'));
       clear(
         body,
         supportEnded(),
         HS.shopPlus.banner({ draw, tabGo: () => ((tab = 'hammers'), draw(), body.querySelector('.shop-bar')?.scrollIntoView({ block: 'start', behavior: 'smooth' })) }),
+        limitedShelf(),
         hero(),
         h(
           'div.shop-bar',
@@ -894,7 +1002,7 @@
             'div.shop-tabs',
             { role: 'tablist' },
             tabs.map(([id, label, ic]) => {
-              const count = id === 'featured' || id === 'hammers' ? null : st.catalogue.filter((e) => shelfOf(e.kind) === id).length;
+              const count = id === 'featured' || id === 'hammers' ? null : all.filter((e) => onTab(e, id)).length;
               return h(`button.shop-tab${tab === id ? '.on' : ''}${id === 'hammers' ? '.coins.money' : ''}`, { type: 'button', role: 'tab', 'aria-selected': String(tab === id), 'data-tab': id, onclick: () => ((tab = id), draw()) }, id === 'hammers' ? h('span.shop-tab-duo', icon('crown'), coin()) : id === 'items' ? itemMark() : icon(ic), h('span', label), count ? h('i', String(count)) : null);
             }),
           ),
@@ -954,6 +1062,7 @@
 
     const offs = [
       bus.on('hammers', () => (drawWallet(), draw())),
+      bus.on('limited', draw), // an edition has just started or ended
       bus.on('accounts', () => (drawWallet(), draw())), // (app.js asks the website for the new account's wallet)
     ];
     return () => {
@@ -965,5 +1074,5 @@
   }
 
   HS.views.shop = { title: 'Sklep', icon: 'store', render };
-  HS.shopUi = { coin, coins, load, current, entryOf, itemDialog, openPacks, drawPill, nameText, kindLabel, EMOTES, SKIES, SPRAYS, FREE_SPRAYS, ITEM_KINDS, WORN_KINDS, KINDS_OF_STYLE, stylePic, titlePic, nameTag, entrancePic, sprayPic, styleStage, SPRAY_HOW, BACK_PICS, itemSkinPic, itemMark, DUO_EMOTES, duoMark, fx, supportDialog, supportOf, emoteStage, emoteAbout, mannequin };
+  HS.shopUi = { coin, coins, load, current, entryOf, editionOf, onShelf, itemDialog, openPacks, drawPill, nameText, kindLabel, EMOTES, SKIES, SPRAYS, FREE_SPRAYS, ITEM_KINDS, WORN_KINDS, KINDS_OF_STYLE, stylePic, titlePic, nameTag, entrancePic, sprayPic, styleStage, SPRAY_HOW, BACK_PICS, itemSkinPic, itemMark, DUO_EMOTES, duoMark, fx, supportDialog, supportOf, emoteStage, emoteAbout, mannequin };
 })();

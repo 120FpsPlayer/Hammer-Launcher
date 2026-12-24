@@ -62,6 +62,10 @@
     if (o.icon) return HS.raw(h(`span.offer-icon.emoji${bare}${cls}`, o.icon));
     return h(`span.offer-icon${cls}`, icon(o.plus ? 'crown' : 'gift'));
   }
+  /** The offers that can be bought now – one with a limited thing goes the moment that edition ends (js/limited.js). */
+  const offersOf = (st) => st.offers.filter((o) => HS.limited.open({ until: o.endsAt }));
+  /** „⏳ Jeszcze 2 dni 5 h” on such an offer. */
+  const offerLeft = (o) => (o.endsAt ? HS.limited.countdown(o.endsAt, '.on-offer') : null);
   /** The price of an offer (a code lowers it in the window before Stripe). */
   function offerPrice(o, cls = '', { long = false } = {}) {
     return h(
@@ -347,7 +351,7 @@
         offerIcon(o, '.lg'),
         h(
           'div.sb-text',
-          h('div.sb-eyebrow', o.badge ? HS.raw(h('span.sb-badge', o.badge)) : null, h('span', monthly(o) ? 'Subskrypcja' : 'Oferta')),
+          h('div.sb-eyebrow', o.badge ? HS.raw(h('span.sb-badge', o.badge)) : null, h('span', monthly(o) ? 'Subskrypcja' : 'Oferta'), offerLeft(o)),
           HS.raw(h('h2.sb-name', o.name)),
           o.line ? HS.raw(h('p.sb-line', o.line)) : null,
           h('div.sb-gives', givesChips(o)),
@@ -405,7 +409,7 @@
     stop();
     const st = current();
     if (!st) return null;
-    const featured = st.offers.filter((o) => o.featured);
+    const featured = offersOf(st).filter((o) => o.featured);
     if (!featured.length) return fallback(st, tabGo);
     slide %= featured.length;
     const slides = featured.map((o, i) => slideOf(o, i === slide, draw, tabGo));
@@ -595,7 +599,8 @@
 
   /** The owner's offers – once or every month. */
   function offersCard(st, draw) {
-    if (!st.offers.length) return null;
+    const offers = offersOf(st);
+    if (!offers.length) return null;
     const card = (o) => {
       const buy = o.subscribed
         ? HS.chip('Masz tę subskrypcję', 'ok', 'check')
@@ -612,6 +617,7 @@
           ui().fx.embers(o.featured ? 9 : 5, o.id, 120),
           offerIcon(o),
           o.badge ? HS.raw(h('span.sb-badge', o.badge)) : null,
+          offerLeft(o),
           monthly(o) ? h('span.sm-offer-kind', icon('calendar-check'), 'co miesiąc') : null,
         ),
         h(
@@ -626,7 +632,7 @@
     return h(
       'section.card.sm-offers-card',
       h('div.card-head', icon('gift'), h('h2.grow', 'Oferty'), h('span.dim', 'Zestawy od nas – płacisz raz albo co miesiąc')),
-      h('div.sm-offers', st.offers.map(card)),
+      h('div.sm-offers', offers.map(card)),
     );
   }
 

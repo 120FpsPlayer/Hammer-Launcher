@@ -36,6 +36,7 @@ const crypto = require('node:crypto');
 const store = require('./store');
 const codes = require('./codes');
 const shop = require('./shop');
+const limited = require('./limited');
 const db = require('../lib/db');
 
 const problem = (status, message) => Object.assign(new Error(message), { status });
@@ -63,7 +64,8 @@ const money = (units, currency) => codes.money(units, currency);
 // ───────────── The offers ─────────────
 const list = () => [...(data().list ?? [])].sort((a, b) => a.order - b.order || a.createdAt - b.createdAt);
 const find = (id) => (data().list ?? []).find((o) => o.id === String(id ?? '')) ?? null;
-const onSale = () => list().filter((o) => o.active);
+/** What can be bought now: switched on, and nothing in it outside its limited edition (src/web/limited.js). */
+const onSale = (now = Date.now()) => list().filter((o) => o.active && !blocked(o, now));
 
 /** What a catalogue key is called („Peleryna: Ognista”, an item's own name) – null when the Sklep has no such thing. */
 function thingName(key) {
@@ -77,6 +79,14 @@ function thingName(key) {
 function forSale(key) {
   if (/^item\/[0-9a-f]{10}$/.test(key)) return Boolean(thingName(key));
   return shop.FOR_SALE.some((e) => e.key === key);
+}
+
+/** The first thing of an offer nobody new can get now (its limited edition is over, or still to come) – its Polish sentence – or null. */
+const blocked = (o, now = Date.now()) => (o.things ?? []).map((k) => limited.refusal(shop.editionOf(k), thingName(k) ?? k, { now })).find(Boolean) ?? null;
+/** When the first limited thing of an offer stops being one can get (ms) – null when it has none. */
+function endOf(o) {
+  const ends = (o.things ?? []).map((k) => shop.editionOf(k)?.until ?? null).filter(Boolean);
+  return ends.length ? Math.min(...ends) : null;
 }
 
 /** „Hammer+ na 30 dni” / „Hammer+ na zawsze” / „Hammer+ co miesiąc” – '' without Hammer+. */
@@ -130,6 +140,8 @@ function offerFields(body, { existing = null, currency = 'pln' } = {}) {
   const things = [...new Set(rawThings.map((k) => String(k)))];
   if (things.length > MAX_THINGS) throw problem(400, `Rzeczy ze Sklepu w jednej ofercie: najwyżej ${MAX_THINGS}.`);
   for (const k of things) if (!forSale(k)) throw problem(400, `W Sklepie nie ma już rzeczy „${line(k, 40)}” – odśwież panel i wybierz ponownie.`);
+  // a limited edition that is over cannot be given any more (one still to come may: the offer waits for its start)
+  for (const k of things) if (limited.stateOf(shop.editionOf(k)) === 'over') throw problem(400, limited.refusal(shop.editionOf(k), thingName(k), { after: 'Wyjmij ją z oferty.' }));
   if (!plus && !hammers && !things.length) throw problem(400, 'Oferta musi coś dawać: Hammer+, młotki albo rzeczy ze Sklepu.');
   const icon = line(pick('icon'), 8).replace(/[<>&"'`]/g, '');
   const picture = (key, what) => {
@@ -265,6 +277,7 @@ function publicOffer(o, currency, { subscribed = false } = {}) {
     gives: givesText(givesOf(o)),
     icon: o.icon || '', iconPicture: pictureUrl(o.iconPic), iconBg: o.iconBg !== false, banner: pictureUrl(o.bannerPic), colors: o.colors ?? [...DEFAULT_COLORS],
     badge: o.badge || '', featured: Boolean(o.featured), ...(subscribed && { subscribed: true }),
+    ...(endOf(o) && { endsAt: endOf(o) }), // a limited thing in it: the offer goes with its edition
   };
 }
 /** The offers on sale for one account (mc may be null). */
@@ -276,7 +289,7 @@ function publicList(currency, mc = null) {
 /** The panel's row of an offer. */
 function adminRow(o, currency) {
   const subs = Object.values(data().subs ?? {}).filter((s) => s.offer === o.id);
-  return { ...o, text: money(o.price, currency), gives: givesText(givesOf(o)), iconUrl: pictureUrl(o.iconPic), bannerUrl: pictureUrl(o.bannerPic), subs: subs.filter(live).length };
+  return { ...o, text: money(o.price, currency), gives: givesText(givesOf(o)), iconUrl: pictureUrl(o.iconPic), bannerUrl: pictureUrl(o.bannerPic), subs: subs.filter(live).length, blocked: blocked(o), endsAt: endOf(o) };
 }
 
 // ───────────── Subscriptions ─────────────
@@ -377,9 +390,10 @@ function markCredited(key, record) {
 /**
  * Hands out one payment's worth: młotki into the wallet, things for good (only on the first payment), Hammer+ through
  * `give` (src/features/website.js panelPlus.give – a code for the account, picked up by the launcher by itself). Each
- * part is written under the payment's key, so nothing is ever given twice. → { hammers?, things, plus?, problems [] }
+ * part is written under the payment's key, so nothing is ever given twice. wonAt: when the payment page was opened – a
+ * limited thing whose edition ended while the buyer was paying is still theirs. → { hammers?, things, plus?, problems [] }
  */
-function handOut(key, gives, account, { first, note, give, plusUntil = null, plusDays = null, thingsKey }) {
+function handOut(key, gives, account, { first, note, give, plusUntil = null, plusDays = null, thingsKey, wonAt = null }) {
   const out = { things: [], problems: [] };
   if (gives.hammers > 0) {
     try {
@@ -391,7 +405,7 @@ function handOut(key, gives, account, { first, note, give, plusUntil = null, plu
   if (first) {
     for (const thing of gives.things ?? []) {
       try {
-        const got = shop.prizeThing(`offer:${thingsKey}:${thing}`, account, thing);
+        const got = shop.prizeThing(`offer:${thingsKey}:${thing}`, account, thing, { wonAt });
         out.things.push({ thing, name: got.name, had: got.had });
       } catch (err) {
         out.problems.push(`${thingName(thing) ?? thing}: ${err.message}`);
@@ -421,7 +435,7 @@ function creditOrder(order, { give, now = Date.now() } = {}) {
   const gives = o.gives ?? {};
   const account = { mc: o.mc, name: o.nick };
   const plus = gives.plus;
-  const out = handOut(key, gives, account, { first: true, note: `Oferta: ${o.name}`, give, plusDays: plus ? (plus.forever ? 0 : plus.days) : null, thingsKey: key });
+  const out = handOut(key, gives, account, { first: true, note: `Oferta: ${o.name}`, give, plusDays: plus ? (plus.forever ? 0 : plus.days) : null, thingsKey: key, wonAt: order.created * 1000 || null });
   markCredited(key, { at: now, order: order.id, mc: o.mc });
   const offer = find(o.id);
   if (offer) {
@@ -462,7 +476,7 @@ function creditInvoice(sub, inv, { give, until, now = Date.now() } = {}) {
   }
   const account = { mc: sub.mc, name: sub.nick };
   const month = new Date(periodEnd - DAY_MS).toLocaleDateString('pl-PL', { month: 'long', year: 'numeric', timeZone: 'Europe/Warsaw' });
-  const out = handOut(key, gives, account, { first, note: `Subskrypcja ${sub.name} – ${month}`, give, plusUntil: plusUntil != null && plusUntil > now ? plusUntil : null, thingsKey: `sub:${sub.id}` });
+  const out = handOut(key, gives, account, { first, note: `Subskrypcja ${sub.name} – ${month}`, give, plusUntil: plusUntil != null && plusUntil > now ? plusUntil : null, thingsKey: `sub:${sub.id}`, wonAt: store.getOrder(sub.order)?.created * 1000 || sub.startedAt || null });
   if (gives.plus?.monthly) {
     sub.lastTarget = Math.max(sub.lastTarget || 0, periodEnd + GRACE_MS); // the subscription's own end
     if (out.plus?.until != null) {
@@ -497,7 +511,7 @@ function forAgent(currency = 'pln', { full = false, now = Date.now() } = {}) {
   return {
     oferty: offersList.slice(0, full ? MAX_OFFERS : 8).map((o) => ({
       id: o.id, nazwa: o.name, cena: `${money(o.price, currency)}${o.billing === 'month' ? ' / miesiąc' : ''}`, rodzaj: o.billing === 'month' ? 'subskrypcja co miesiąc' : 'jednorazowa',
-      daje: givesText(givesOf(o)), w_sprzedazy: o.active, na_banerze: o.featured, kupione: o.sold ?? 0, ...(full && { opis: o.line, znaczek: o.badge || null }),
+      daje: givesText(givesOf(o)), w_sprzedazy: blocked(o, now) ? 'nie – ma w sobie rzecz z edycji limitowanej, której teraz nie można dostać' : o.active, na_banerze: o.featured, kupione: o.sold ?? 0, ...(full && { opis: o.line, znaczek: o.badge || null }),
     })),
     ile_ofert: offersList.length,
     subskrypcje: {
@@ -516,9 +530,9 @@ function forAgent(currency = 'pln', { full = false, now = Date.now() } = {}) {
 function adminJson(currency = 'pln', now = Date.now()) {
   const subs = allSubs();
   const things = [
-    ...codes.items().filter((i) => i.price != null).map((i) => ({ key: `item/${i.id}`, name: `${i.name} (Tylko w Sklepie)` })),
-    ...shop.FOR_SALE.map((e) => ({ key: e.key, name: shop.labelOf(e) })),
-  ];
+    ...codes.items().filter((i) => i.price != null).map((i) => ({ key: `item/${i.id}`, name: `${i.name} (Tylko w Sklepie)`, win: codes.editionOf(i) })),
+    ...shop.FOR_SALE.map((e) => ({ key: e.key, name: shop.labelOf(e), win: limited.editionOf(e.key) })),
+  ].map(({ win, ...t }) => ({ ...t, ...(win && { limited: limited.publicOf(win) }), ...(limited.stateOf(win, now) === 'over' && { over: true }) })); // (over: nobody new can get it – not picked any more, only named)
   return {
     offers: list().map((o) => adminRow(o, currency)),
     subs: subs.slice(0, 100).map((s) => subRow(s, now)),
@@ -534,7 +548,7 @@ function adminJson(currency = 'pln', now = Date.now()) {
 
 module.exports = {
   MAX_OFFERS, MAX_THINGS, MAX_PRICE, GRACE_MS, ID, PICTURE, PICTURE_LIMITS, DEFAULT_COLORS, LIVE,
-  list, find, onSale, offerFields, add, update, remove, thingName, givesText, givesOf, plusText,
+  list, find, onSale, blocked, endOf, offerFields, add, update, remove, thingName, givesText, givesOf, plusText,
   savePicture, pictureFile, pictureUrl, pictureSize, prunePictures,
   publicOffer, publicList, adminRow, adminJson, forAgent,
   subOf, subsOf, allSubs, live, subState, publicSub, launcherSubs, subRow, startSub, applyStripeSub,

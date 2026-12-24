@@ -13,6 +13,9 @@
  *     back on the shelf – or a price goes down (newsPayload). A change has to hold SETTLE_MS before it is told, so the
  *     owner editing price after price gives one card. The live card is then posted again under it. These cards are
  *     deleted after NEWS_DAYS (at most MAX_NEWS stay).
+ *   • limited editions (src/web/limited.js): the live card names each with its end (a Discord timestamp), a news card says
+ *     when one starts, and one „Ostatni dzień” card comes in the last 24 hours of an edition (lastDayPayload) – once per
+ *     edition, and not for one that lasts less than SHORT_MS from start to end.
  *
  * The banners move (GIF – Discord animates only GIF and WebP pictures; tools/render-offer-banners.js draws them). No
  * @everyone and no role pings on these cards (the one ping of the day, 12:00 for 🛒 Ping sklep, is its own message –
@@ -21,7 +24,7 @@
  *
  * db.guild(id).offersBoard = { board { id, day } (the live card and the Polish day it was posted for), snap (what the
  *   shop held when the last change was told – see snapshot), pending { hash, since } (a change waiting to settle),
- *   announced [offer ids told about once], news [{ id, at }] (the news cards still on the channel) }
+ *   announced [offer ids told about once], limitedTold / lastTold ['<key>@<edition>' – told that it started / ends], news [{ id, at }] (the news cards still on the channel) }
  */
 
 const crypto = require('node:crypto');
@@ -46,10 +49,12 @@ const MAX_OFFERS = 4; // offers on the live card – the rest „w launcherze”
 const MAX_NEW_OFFERS = 3; // offers described on one news card
 const MAX_LINES = 6; // lines of one list on a news card
 const MAX_ANNOUNCED = 200;
+const MAX_LIMITED = 5; // limited editions on the live card
+const SHORT_MS = 36 * 3600_000; // an edition shorter than this gets no „Ostatni dzień” card (its start was just told)
 
 /** The moving banners (assets/banners-launcher/*.gif). */
-const BANNERS = Object.freeze({ day: 'offers-day', new: 'offers-new', sale: 'offers-sale' });
-const BANNER_ALT = Object.freeze({ day: 'Oferty dnia', new: 'Nowość w Sklepie', sale: 'Przecena w Sklepie' });
+const BANNERS = Object.freeze({ day: 'offers-day', new: 'offers-new', sale: 'offers-sale', limited: 'offers-limited' });
+const BANNER_ALT = Object.freeze({ day: 'Oferty dnia', new: 'Nowość w Sklepie', sale: 'Przecena w Sklepie', limited: 'Edycja limitowana w Sklepie' });
 const bannerName = (kind) => `hammerlauncher-${BANNERS[kind]}.gif`;
 const bannerPath = (kind) => path.join(ASSETS, 'banners-launcher', `${BANNERS[kind]}.gif`);
 const bannerFile = (kind) => new AttachmentBuilder(bannerPath(kind), { name: bannerName(kind), description: `${config.brand.name} – ${BANNER_ALT[kind]}` });
@@ -84,6 +89,13 @@ function offerLines(o) {
   const second = [gives && escapeMarkdown(gives), o.line && `*${clean(o.line)}*`].filter(Boolean).join(' – ');
   return second ? `${head}\n> ${second}` : head;
 }
+
+/** Two Discord timestamps: „31 grudnia 2026 18:00 (za 2 dni)” in the reader's own time. */
+const ends = (ms) => `<t:${Math.floor(ms / 1000)}:f> (<t:${Math.floor(ms / 1000)}:R>)`;
+/** One limited edition in a line: what it is, its price, how many are left and when it ends. */
+const limitedLine = (x) => `> ⏳ **${escapeMarkdown(x.name)}** – **${num(x.price)} 🔨** · do ${ends(x.until)}${x.left != null ? ` · zostało **${num(x.left)}** szt.` : ''}`;
+const editionId = (x) => `${x.key}@${x.at}`;
+const KEPT = 'Potem nikt nowy już tego nie dostanie – zostaje tylko u tych, którzy zdążyli.';
 
 // ───────────── The live card ─────────────
 
@@ -122,6 +134,14 @@ function boardPayload(guild, now = Date.now()) {
     );
   } else {
     c.addTextDisplayComponents(T(`### ${E('clock')} Okazja dnia\n> Dziś bez okazji dnia – zajrzyj tu jutro.`));
+  }
+
+  // the limited editions that run now – the one that ends first is first
+  const editions = shop.limitedNow(now);
+  if (editions.length) {
+    c.addSeparatorComponents(divider());
+    const more = editions.length - MAX_LIMITED;
+    c.addTextDisplayComponents(T(`### ⏳ Edycje limitowane\n${editions.slice(0, MAX_LIMITED).map(limitedLine).join('\n')}${more > 0 ? `\n-# …i jeszcze ${more} w launcherze: **Sklep → „Limitowane”**` : ''}\n-# ${KEPT}`));
   }
 
   // the offers on sale – the featured ones first
@@ -207,7 +227,7 @@ const boardItem = (guild) => ({ payload: boardPayload(guild) });
 /**
  * What the shop sells now, in prices only – the base the news cards compare: { offers { id: price } (on sale), packs
  * { hammers: price }, plans { id: price }, things { '<kind>/<id>': price } (on the shelf – the deal of the day aside),
- * plusPercent, daily }.
+ * limited { key: which edition (when it was set) }, plusPercent, daily }.
  */
 function snapshot(now = Date.now()) {
   const shop = shopLib();
@@ -217,6 +237,7 @@ function snapshot(now = Date.now()) {
     plans: Object.fromEntries(webStore().plusPlans().map((p) => [p.id, p.price])),
     // (shelfPrice: what waits for a launcher that is not published yet is not on the shelf – it is news once it is)
     things: Object.fromEntries(shop.BUILT_IN.map((x) => [x.key, shop.shelfPrice(x)]).filter(([, price]) => price > 0)),
+    limited: Object.fromEntries(shop.limitedNow(now).map((x) => [x.key, x.at])), // the editions that run: key → which edition
     plusPercent: shop.plusPercent(),
     daily: shop.settingsJson(now).daily,
   };
@@ -225,10 +246,11 @@ function snapshot(now = Date.now()) {
 /**
  * What is worth a news card between two snapshots: offers on sale for the first time (never told before – one switched
  * off and on again is not new), new packs, plans and things on the shelf, and every price that went down. Prices that
- * went up are not told.
+ * went up are not told. A limited edition is told once, when it starts (limitedTold: the ones told before; a snapshot
+ * from before editions were kept tells nothing) – and not as a plain new thing too.
  */
-function changes(before, after, announced = []) {
-  const out = { offers: [], packs: [], plans: [], things: [], cheaper: [], plusPercent: null, daily: null };
+function changes(before, after, announced = [], limitedTold = []) {
+  const out = { offers: [], packs: [], plans: [], things: [], limited: [], cheaper: [], plusPercent: null, daily: null };
   const told = new Set(announced);
   for (const [id, price] of Object.entries(after.offers ?? {})) {
     if (!Object.hasOwn(before.offers ?? {}, id)) {
@@ -241,11 +263,16 @@ function changes(before, after, announced = []) {
       else if (price < before[list][id]) out.cheaper.push({ kind, id, was: before[list][id], price });
     }
   }
+  if (before.limited) {
+    const known = new Set(limitedTold);
+    out.limited = Object.entries(after.limited ?? {}).filter(([key, at]) => before.limited[key] !== at && !known.has(editionId({ key, at }))).map(([key]) => key);
+    out.things = out.things.filter((key) => !out.limited.includes(key));
+  }
   if ((after.plusPercent ?? 0) > (before.plusPercent ?? 0)) out.plusPercent = { was: before.plusPercent ?? 0, now: after.plusPercent };
   if ((after.daily ?? 0) > (before.daily ?? 0)) out.daily = { was: before.daily ?? 0, now: after.daily };
   return out;
 }
-const isNew = (ch) => Boolean(ch.offers.length || ch.packs.length || ch.plans.length || ch.things.length || ch.daily);
+const isNew = (ch) => Boolean(ch.offers.length || ch.packs.length || ch.plans.length || ch.things.length || ch.limited?.length || ch.daily);
 const isCheaper = (ch) => Boolean(ch.cheaper.length || ch.plusPercent);
 
 /** A list of lines, at most MAX_LINES, the rest counted. */
@@ -259,14 +286,17 @@ function newsPayload(guild, found, now = Date.now()) {
   const T = (value) => text(mlotki(guild, value));
   const fresh = isNew(found);
   const cheaper = isCheaper(found);
-  const kind = fresh ? 'new' : 'sale';
-  const count = found.offers.length + found.packs.length + found.plans.length + found.things.length;
-  const title = fresh && cheaper ? '🆕 Nowości i przeceny w Sklepie' : fresh ? (count > 1 ? '🆕 Nowości w Sklepie' : '🆕 Nowość w Sklepie') : '📉 Przecena w Sklepie';
+  const starts = (found.limited ?? []).map((key) => shop.limitedNow(now).find((x) => x.key === key)).filter(Boolean);
+  const count = found.offers.length + found.packs.length + found.plans.length + found.things.length + starts.length;
+  const onlyLimited = starts.length > 0 && starts.length === count && !found.daily && !cheaper;
+  const kind = onlyLimited ? 'limited' : fresh ? 'new' : 'sale';
+  const title = onlyLimited ? (count > 1 ? '⏳ Nowe edycje limitowane' : '⏳ Nowa edycja limitowana') : fresh && cheaper ? '🆕 Nowości i przeceny w Sklepie' : fresh ? (count > 1 ? '🆕 Nowości w Sklepie' : '🆕 Nowość w Sklepie') : '📉 Przecena w Sklepie';
   const c = container(fresh ? COLORS.deep : COLORS.success);
   c.addMediaGalleryComponents(gallery(`attachment://${bannerName(kind)}`));
   c.addTextDisplayComponents(T(`# ${title}\nWłaśnie w launcherze – zakładka **Sklep**.`));
 
   const parts = [];
+  if (starts.length) parts.push(`### ⏳ Tylko do wyznaczonego dnia\n${capped(starts.map(limitedLine)).join('\n')}\n-# ${KEPT}\n`);
   const newOffers = found.offers.map((id) => offers.find(id)).filter(Boolean);
   for (const o of newOffers.slice(0, MAX_NEW_OFFERS)) {
     const gives = offers.givesText(offers.givesOf(o));
@@ -313,6 +343,19 @@ function newsPayload(guild, found, now = Date.now()) {
   return v2(c, { files: [bannerFile(kind)] });
 }
 
+/** „Ostatni dzień”: the limited editions that end within a day (list: as shop.limitedNow gives them). */
+function lastDayPayload(guild, list, now = Date.now()) {
+  const T = (value) => text(mlotki(guild, value));
+  const c = container(COLORS.deep);
+  c.addMediaGalleryComponents(gallery(`attachment://${bannerName('limited')}`));
+  c.addTextDisplayComponents(T(`# ⏳ Ostatni dzień ${list.length > 1 ? 'edycji limitowanych' : 'edycji limitowanej'}\nPo tym czasie ${list.length > 1 ? 'tych rzeczy' : 'tej rzeczy'} nie da się już zdobyć.`));
+  c.addSeparatorComponents(divider());
+  c.addTextDisplayComponents(T(`${capped(list.map(limitedLine)).join('\n')}\n-# ${KEPT}`));
+  c.addSeparatorComponents(divider());
+  c.addTextDisplayComponents(T(`-# Kupujesz w launcherze: **Sklep → „Limitowane”** · <t:${Math.floor(now / 1000)}:f>`));
+  return v2(c, { files: [bannerFile('limited')] });
+}
+
 // ───────────── Keeping the channel ─────────────
 
 function record(guildId) {
@@ -337,8 +380,9 @@ function setPost(guildId, entry) {
  */
 async function announce(guild, channel, rec, now = Date.now()) {
   const snap = snapshot(now);
+  const told = () => Object.entries(snap.limited).map(([key, at]) => editionId({ key, at }));
   if (!rec.snap) {
-    Object.assign(rec, { snap, announced: Object.keys(snap.offers) });
+    Object.assign(rec, { snap, announced: Object.keys(snap.offers), limitedTold: told() });
     delete rec.pending;
     db.save();
     return 0;
@@ -357,7 +401,7 @@ async function announce(guild, channel, rec, now = Date.now()) {
     return 0;
   }
   if (now - rec.pending.since < SETTLE_MS) return 0;
-  const found = changes(rec.snap, snap, rec.announced ?? []);
+  const found = changes(rec.snap, snap, rec.announced ?? [], rec.limitedTold ?? []);
   let posted = 0;
   if (isNew(found) || isCheaper(found)) {
     const msg = await channel.send(newsPayload(guild, found, now)).catch(warn('karta z nowościami'));
@@ -367,9 +411,27 @@ async function announce(guild, channel, rec, now = Date.now()) {
   }
   rec.snap = snap;
   rec.announced = [...new Set([...(rec.announced ?? []), ...found.offers])].slice(-MAX_ANNOUNCED);
+  rec.limitedTold = [...new Set([...(rec.limitedTold ?? []), ...told()])].slice(-MAX_ANNOUNCED);
   delete rec.pending;
   db.save();
   return posted;
+}
+
+/**
+ * One „Ostatni dzień” card for the editions whose last 24 hours have come – once per edition, all that wait for it on one
+ * card. Not while a change of the shop is still settling (the owner may be moving that very date). → 0 | 1 card posted
+ */
+async function tellLastDay(guild, channel, rec, now = Date.now()) {
+  if (!rec.snap || rec.pending) return 0;
+  const told = new Set(rec.lastTold ?? []);
+  const list = shopLib().limitedNow(now).filter((x) => x.until - now <= DAY_MS && x.until - Math.max(x.from ?? 0, x.at ?? 0) >= SHORT_MS && !told.has(editionId(x)));
+  if (!list.length) return 0;
+  const msg = await channel.send(lastDayPayload(guild, list, now)).catch(warn('karta „Ostatni dzień”'));
+  if (!msg) return 0; // the next minute tries again
+  rec.news = [...(rec.news ?? []), { id: msg.id, at: now }];
+  rec.lastTold = [...told, ...list.map(editionId)].slice(-MAX_ANNOUNCED);
+  db.save();
+  return 1;
 }
 
 /**
@@ -439,6 +501,7 @@ async function sync(guild, now = Date.now()) {
   try {
     const rec = record(guild.id);
     done.posted = await announce(guild, channel, rec, now);
+    done.posted += await tellLastDay(guild, channel, rec, now);
     done.board = await keepBoard(guild, channel, rec, now, { toBottom: done.posted > 0 });
     done.removed = await tidy(channel, rec, now);
   } finally {
@@ -454,6 +517,6 @@ async function syncAll(client, now = Date.now()) {
 hooks.every('offersBoard', TICK_MS, (client) => (profile.launcher ? syncAll(client) : null), FIRST_TICK_MS);
 
 module.exports = {
-  KEY, BANNERS, SETTLE_MS, NEWS_DAYS, MAX_NEWS, MAX_OFFERS,
-  boardPayload, boardItem, newsPayload, snapshot, changes, announce, keepBoard, tidy, sync, syncAll, bannerPath, bannerName,
+  KEY, BANNERS, SETTLE_MS, NEWS_DAYS, MAX_NEWS, MAX_OFFERS, MAX_LIMITED, SHORT_MS,
+  boardPayload, boardItem, newsPayload, lastDayPayload, snapshot, changes, announce, tellLastDay, keepBoard, tidy, sync, syncAll, bannerPath, bannerName,
 };

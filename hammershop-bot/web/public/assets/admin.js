@@ -79,7 +79,7 @@
     var words = fold(query).trim().split(/\s+/).filter(Boolean);
     var fits = things.filter(function (t) {
       if (chosen && shelfOf(t).id !== chosen) return false;
-      var text = fold([t.label, t.groupName, shelfOf(t).name, t.key, t.earned ? 'zdobywa sie' : '', t.item && t.item.code, t.item && t.item.og ? 'og' : ''].join(' '));
+      var text = fold([t.label, t.groupName, shelfOf(t).name, t.key, t.earned ? 'zdobywa sie' : '', t.item && t.item.code, t.item && t.item.og ? 'og' : '', t.limited ? 'limitowane' : ''].join(' '));
       return words.every(function (w) { return text.indexOf(w) >= 0; });
     });
     return SHELVES.reduce(function (out, s) { return out.concat(fits.filter(function (t) { return shelfOf(t) === s; })); }, []);
@@ -92,9 +92,15 @@
     return el('img', { class: 'gw-pic' + (plate ? ' plate' : '') + (pixels ? '' : ' smooth') + (t.moving ? ' strip' : ''), src: t.picture, alt: '', loading: 'lazy', width: plate ? '104' : '44', height: '44' });
   }
   function thingMeta(t) {
-    if (t.item) return [t.item.typeName, t.item.og ? 'OG' : null, t.item.left !== null ? 'zostało ' + t.item.left : null, t.item.code].filter(Boolean).join(' · ');
+    if (t.item) return [t.item.typeName, t.item.og ? 'OG' : null, t.item.left !== null ? 'zostało ' + t.item.left : null, t.item.code, limitedText(t)].filter(Boolean).join(' · ');
     // (a title's plate says what it is – beside it only what is not on the plate)
-    return [t.group === 'title' ? null : t.groupName, t.moving ? 'ruchoma' : null, t.earned ? 'nie do kupienia' : null, t.price ? Number(t.price).toLocaleString('pl-PL') + ' 🔨' : null, t.waits ? 'od launchera ' + t.waits : null].filter(Boolean).join(' · ');
+    return [t.group === 'title' ? null : t.groupName, t.moving ? 'ruchoma' : null, t.earned ? 'nie do kupienia' : null, t.price ? Number(t.price).toLocaleString('pl-PL') + ' 🔨' : null, t.waits ? 'od launchera ' + t.waits : null, limitedText(t)].filter(Boolean).join(' · ');
+  }
+  /** „⏳ do 31.12.2026, 18:00” on a thing with a limited edition (src/web/limited.js) – null without one. */
+  function limitedText(t) {
+    if (!t.limited) return null;
+    var at = function (ms) { return new Date(ms).toLocaleString('pl-PL', { timeZone: 'Europe/Warsaw', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); };
+    return t.limited.state === 'over' ? '⏳ edycja zakończona' : '⏳ ' + (t.limited.state === 'waits' ? 'od ' + at(t.limited.from) + ' ' : '') + 'do ' + at(t.limited.until);
   }
   /** One thing to click. on: chosen already. */
   function thingTile(t, on, title, onclick) {
@@ -1486,7 +1492,7 @@
     }
     function plural(n, one, few, many) { var last = n % 10, tens = n % 100; return n + ' ' + (n === 1 ? one : last >= 2 && last <= 4 && (tens < 12 || tens > 14) ? few : many); }
     var day = function (ms) { return new Date(ms).toLocaleDateString('pl-PL'); };
-    var STATE = { on: ['Działa', 'ok'], off: ['Wyłączony', ''], expired: ['Wygasł', 'warn'], used: ['Wykorzystany', 'warn'], gone: ['Rozdane', 'warn'] };
+    var STATE = { on: ['Działa', 'ok'], off: ['Wyłączony', ''], expired: ['Zakończony', 'warn'], waits: ['Czeka na start', 'warn'], used: ['Wykorzystany', 'warn'], gone: ['Rozdane', 'warn'] };
     var statePill = function (state) { return el('span', { class: 'pill ' + (STATE[state] || ['', ''])[1], text: (STATE[state] || [state])[0] }); };
 
     // ── Kody z rabatem ──
@@ -1903,16 +1909,32 @@
     }
     function drawLooks() {
       drawPicked();
+      itemWindow();
       thingShelves($('item-shelves'), looks(), look.shelf, function (id) { look.shelf = id; drawLooks(); $('item-things').scrollTop = 0; });
       var box = $('item-things');
       var at = box.scrollTop;
-      var list = thingList(looks(), look.shelf, look.query);
+      // (a limited edition that is over cannot go on a new code – only the one picked already is still shown)
+      var list = thingList(looks().filter(function (t) { return !t.limited || t.limited.state !== 'over' || t.key === look.key; }), look.shelf, look.query);
       box.textContent = '';
       list.forEach(function (t) { box.appendChild(thingTile(t, t.key === look.key, 'Kod da: ' + t.label, function () { pickLook(t); })); });
       if (!list.length) box.appendChild(thingNone(look.query));
       box.scrollTop = at;
     }
+    /** What the date means for this very item, in words under the dates – before it is saved. */
+    function itemWindow() {
+      var until = fromInput('item-until');
+      var t = itemType() === 'thing' ? lookAt(look.key) : null;
+      var alone = itemType() !== 'thing' || $('item-og').checked || v('item-price') !== ''; // nobody else sells it: its own picture, an OG piece, „Tylko w Sklepie”
+      var own = t && t.limited;
+      say('item-window', [
+        !until ? '' : alone ? '⏳ Po tej dacie nikt nowy go nie dostanie – ani kodem, ani w Sklepie. Mają go już tylko ci, którzy zdążyli. W launcherze ma znaczek „LIMITOWANA” i odliczanie.'
+          : 'Po tej dacie kod przestanie działać, a kto zdążył, zatrzymuje rzecz.' + (own || (t && t.earned) ? '' : ' Sama rzecz dalej jest w Sklepie – żeby też była limitowana, ustaw jej datę w zakładce Sklep → „Edycje limitowane”.'),
+        own && t.limited.state !== 'over' ? '⏳ „' + t.name + '” ma edycję limitowaną do ' + window.HSLimited.moment(t.limited.until) + ' – po tej dacie kod nic już nie da.' : '',
+      ].filter(Boolean).join(' '));
+    }
+    ['item-until', 'item-from', 'item-price', 'item-og'].forEach(function (id) { $(id).addEventListener('input', itemWindow); $(id).addEventListener('change', itemWindow); });
     function itemBlocks() {
+      itemWindow();
       var t = itemType();
       var picture = t === 'cape' || t === 'skin';
       $('item-picture-block').hidden = !picture;
@@ -1958,6 +1980,7 @@
       drawLooks();
       if (i.variant) $('item-variant').value = i.variant;
       $('item-max').value = i.maxPeople || '';
+      $('item-from').value = localInput(i.startsAt);
       $('item-until').value = localInput(i.expiresAt);
       $('item-days').value = i.days || '';
       $('item-price').value = i.price || '';
@@ -2179,13 +2202,21 @@
       var t = lookAt(keyOfItem(i));
       return t ? el('span', { class: 'item-thumb look' }, [thingPicture(t)]) : el('span', { class: 'item-thumb icon', 'aria-hidden': 'true', text: '🎁' });
     }
+    /** Until when the item can be got: „⏳ edycja limitowana do …”, over: only who made it has it; a plain code only stops working. */
+    function windowText(i) {
+      if (!i.window) return '';
+      var from = i.state === 'waits' && i.window.from ? 'od ' + when(i.window.from) + ' ' : '';
+      if (!i.window.until) return from ? 'do zdobycia ' + from.trim() : '';
+      if (i.window.until <= Date.now()) return i.edition ? '⏳ edycja skończyła się ' + when(i.window.until) + ' – mają go tylko ci, którzy zdążyli' : 'kod działał do ' + when(i.window.until);
+      return i.edition ? '⏳ edycja limitowana ' + from + 'do ' + when(i.window.until) + ' – potem mają go tylko ci, którzy zdążyli' : 'kod ' + from + 'do ' + when(i.window.until);
+    }
     /** One item on a code: what it is, who may take it, who has it (opened: a page of them), what can be done. */
     function itemItem(i) {
       var title = el('div', { class: 'row' }, [el('span', { class: 'title', text: i.name }), i.og ? el('b', { class: 'og-badge', text: 'OG' }) : null, el('span', { class: 'pill', text: i.refName || TYPE_LABEL[i.type] }), statePill(i.state)]);
       var facts = [
         (i.maxPeople ? i.owners + ' z ' + i.maxPeople : String(i.owners)) + ' ' + (i.owners === 1 ? 'osoba ma' : 'osób ma'),
         i.days ? 'na ' + plural(i.days, 'dzień', 'dni', 'dni') : 'na zawsze',
-        i.expiresAt ? 'kod do ' + when(i.expiresAt) : '',
+        windowText(i),
         i.plusOnly ? 'tylko Hammer+' : '',
         i.nicks && i.nicks.length ? 'tylko: ' + i.nicks.join(', ') : '',
         i.size ? 'tekstura ' + i.size : '',
@@ -2211,12 +2242,18 @@
           },
         }).load().catch(oops);
       }
-      return el('div', { class: 'item code-item' + (k.itemEditing === i.id ? ' plan-editing' : '') + (i.state !== 'on' ? ' code-dim' : '') }, [
+      return el('div', { class: 'item code-item' + (k.itemEditing === i.id ? ' plan-editing' : '') + (i.state !== 'on' && i.state !== 'waits' ? ' code-dim' : '') }, [
         el('div', { class: 'partner-row' }, [thumb(i), el('div', { class: 'grow stack-tight' }, [title, el('div', { class: 'row' }, [el('code', { class: 'code-big', text: i.code })]), el('div', { class: 'muted small', text: facts }), i.description ? el('div', { class: 'small', text: i.description }) : null])]),
         el('div', { class: 'row' }, [
           el('button', { class: 'btn small', type: 'button', text: 'Kopiuj kod', onclick: function () { copy(i.code); } }),
           el('button', { class: 'btn small', type: 'button', text: 'Kto ma (' + i.owners + ')', 'aria-expanded': String(Boolean(k.open[i.id])), onclick: function () { k.open[i.id] = !k.open[i.id]; drawItems(); } }),
           el('button', { class: 'btn small', type: 'button', text: 'Edytuj', onclick: function () { itemEdit(i); } }),
+          i.active && i.expiresAt && (i.state === 'on' || i.state === 'waits') ? el('button', { class: 'btn small', type: 'button', text: 'Zakończ teraz', onclick: function () {
+            confirmBox('Zakończyć teraz „' + i.name + '”?', 'Od tej chwili nikt nowy go nie dostanie – ani kodem, ani w Sklepie. ' + (i.owners ? 'Kto go ma (' + plural(i.owners, 'osoba', 'osoby', 'osób') + '), ten go zachowuje.' : 'Nikt go jeszcze nie ma.'), 'Zakończ teraz').then(function (yes) {
+              if (!yes) return null;
+              return api('PUT', 'codes/items/' + i.id, { end: true }).then(function () { toast('Zakończone – mają go już tylko ci, którzy zdążyli.'); return loaders.kody(); });
+            }).catch(oops);
+          } }) : null,
           el('button', { class: 'btn small', type: 'button', text: i.active ? 'Wyłącz kod' : 'Włącz kod', onclick: function () {
             api('PUT', 'codes/items/' + i.id, { active: !i.active }).then(function () { toast(i.active ? 'Kod wyłączony – kto już ma przedmiot, ten go zachowa.' : 'Kod znowu działa.'); return loaders.kody(); }).catch(oops);
           } }),
@@ -2246,7 +2283,7 @@
       var chosen = lookAt(look.key);
       var f = {
         type: t !== 'thing' ? t : chosen && chosen.group === 'emote' ? 'emote' : 'cosmetic', name: v('item-name'), code: v('item-code'), description: v('item-description'),
-        maxPeople: num('item-max'), expiresAt: fromInput('item-until'), days: num('item-days'), price: num('item-price'),
+        maxPeople: num('item-max'), startsAt: fromInput('item-from'), expiresAt: fromInput('item-until'), days: num('item-days'), price: num('item-price'),
         og: $('item-og').checked, plusOnly: $('item-plus').checked, nicks: v('item-nicks'),
       };
       if (t === 'skin') f.variant = $('item-variant').value;
@@ -2337,7 +2374,12 @@
       $('gift-total').textContent = !gift.parts.length ? 'Dodaj przynajmniej jedną nagrodę.'
         : 'Każda osoba (najwyżej ' + plural(people, 'osoba', 'osoby', 'osób') + ') dostaje całość raz, na swoje konto Minecraft. Rzecz, którą konto już ma, nie dubluje się.' + (coinsAll ? ' Razem najwyżej ' + giftCoins(coinsAll) + '.' : '');
     }
-    function giftDraw() { giftDrawSet(); giftDrawThings(); giftTotal(); }
+    /** A limited edition in the code: until when it still gives it (everything else in it works on). */
+    function giftLimited() {
+      var ends = gift.parts.map(function (p) { return p.type === 'thing' ? giftThing(p.key) : null; }).filter(function (t) { return t && t.limited; });
+      say('gift-limited', ends.map(function (t) { return '⏳ „' + t.name + '” to edycja limitowana – ' + (t.limited.state === 'waits' ? 'kod da ją od ' + window.HSLimited.moment(t.limited.from) + ' do ' : 'kod da ją tylko do ') + window.HSLimited.moment(t.limited.until) + '.'; }).concat(ends.length ? ['Reszta kodu działa dalej.'] : []).join(' '));
+    }
+    function giftDraw() { giftDrawSet(); giftDrawThings(); giftLimited(); giftTotal(); }
     /** The code just made, big, with „Kopiuj” – to hand over right away. */
     function giftShowMade() {
       var box = $('gift-made');
@@ -2381,7 +2423,7 @@
         k.pages['gift:' + g.id] = k.pages['gift:' + g.id] || { q: '', page: 1 };
         pager({
           box: useRows, size: 20, searchFrom: 21, state: k.pages['gift:' + g.id], fetch: served('codes/gifts/' + encodeURIComponent(g.id) + '/uses'), emptyClass: 'muted small', empty: 'Nikt go jeszcze nie wpisał.',
-          row: function (u) { return el('div', { class: 'row' }, [el('span', { class: 'grow', text: u.nick + ' · ' + when(u.at) + (u.done ? ' · ✓ wszystko wydane' : u.failed.length ? ' · ⚠ nie wydano: ' + u.failed.join(', ') + ' (wyda się przy następnym wpisaniu)' : ' · w trakcie') })]); },
+          row: function (u) { return el('div', { class: 'row' }, [el('span', { class: 'grow', text: u.nick + ' · ' + when(u.at) + (u.done ? ' · ✓ wszystko wydane' : u.failed.length ? ' · ⚠ nie wydano: ' + u.failed.join(', ') + ' (bot spróbuje jeszcze raz, gdy gracz wpisze kod ponownie)' : ' · w trakcie') })]); },
         }).load().catch(oops);
       }
       return el('div', { class: 'item code-item' + (state !== 'on' ? ' code-dim' : '') }, [
@@ -3260,6 +3302,8 @@
         var wasKind = kindPick.value;
         kindPick.textContent = '';
         kindPick.appendChild(el('option', { value: '', text: 'Wszystkie rodzaje (' + r.things.length + ')' }));
+        var limitedCount = r.things.filter(function (t) { return t.limited; }).length;
+        if (limitedCount) kindPick.appendChild(el('option', { value: 'limited', text: '⏳ Limitowane (' + limitedCount + ')' }));
         r.kinds.forEach(function (k) {
           var list = r.things.filter(function (t) { return t.kind === k.id; });
           if (!list.length) return;
@@ -3269,12 +3313,14 @@
             // one thing: its name, the switch „W Hammer+” (free with Hammer+) and its price
             var plus = el('input', { type: 'checkbox', 'data-plus': t.key, 'data-default': t.plusDefault ? '1' : '' });
             plus.checked = t.plus;
-            if (t.plusFixed) plus.setAttribute('data-fixed', '1'); // always in Hammer+ (Kreator peleryny, własna peleryna)
+            if (t.plusFixed || t.limited) plus.setAttribute('data-fixed', '1'); // always in Hammer+ (Kreator peleryny, własna peleryna) – or never: a limited edition
             var price = el('input', { type: 'number', min: '0', max: '1000000', step: '1', value: t.own ? String(t.price) : '', placeholder: String(k.price), 'data-key': t.key, 'aria-label': 'Cena: ' + t.name });
-            var row = el('div', { class: 'shop-thing' + (t.plus !== t.plusDefault ? ' moved' : '') + (t.own && t.price === 0 ? ' off' : ''), 'data-name': t.name.toLowerCase() }, [
+            var edition = t.limited ? limitedText(t) : '';
+            var row = el('div', { class: 'shop-thing' + (t.plus !== t.plusDefault ? ' moved' : '') + (t.own && t.price === 0 ? ' off' : '') + (t.limited ? ' limited ' + t.limited.state : ''), 'data-name': t.name.toLowerCase(), 'data-limited': t.limited ? t.limited.state : '' }, [
               // (the kind is the group's heading – „Emotka: Machanie” reads „Machanie” here)
-              el('span', { class: 'shop-thing-name', title: t.name, text: t.name.indexOf(k.name + ': ') === 0 ? t.name.slice(k.name.length + 2) : t.name }),
-              el('label', { class: 'shop-inplus', title: t.plusFixed ? 'Zawsze w Hammer+ – tego przełącznika nie da się wyłączyć' : 'Gracz z aktywnym Hammer+ ma to za darmo' }, [plus, el('span', { text: 'W Hammer+' })]),
+              el('span', { class: 'shop-thing-name', title: t.name }, [t.name.indexOf(k.name + ': ') === 0 ? t.name.slice(k.name.length + 2) : t.name, edition ? el('small', { class: 'shop-thing-limited', text: edition }) : null]),
+              t.plusFixed ? el('span', { class: 'shop-limit-none' }) : el('button', { class: 'shop-limit' + (t.limited ? ' on' : ''), type: 'button', title: t.limited ? 'Edycja limitowana – kliknij, żeby zmienić datę' : 'Zrób z tego edycję limitowaną (tylko do wybranej daty)', 'aria-label': 'Edycja limitowana: ' + t.name, text: '⏳', onclick: function () { if (window.HSLimited) window.HSLimited.open(t.key); } }),
+              el('label', { class: 'shop-inplus', title: t.limited ? 'Limitowana rzecz nie może być w zestawie Hammer+' : t.plusFixed ? 'Zawsze w Hammer+ – tego przełącznika nie da się wyłączyć' : 'Gracz z aktywnym Hammer+ ma to za darmo' }, [plus, el('span', { text: 'W Hammer+' })]),
               price,
             ]);
             plus.addEventListener('change', function () { row.classList.toggle('moved', plus.checked !== Boolean(plus.dataset.default)); shopPlusSum(); });
@@ -3292,6 +3338,7 @@
         shopThingsFilter();
         shopPlusSum();
         document.querySelectorAll('#tab-sklep form input, #tab-sklep form button, #tab-sklep form select').forEach(function (n) { n.disabled = n.hasAttribute('data-fixed') || (!r.canEdit && n.id !== 'shop-things-find' && n.id !== 'shop-things-kind'); });
+        (extraLoaders.sklep || []).forEach(function (fn) { fn(r); });
         shopDealFor();
         return Promise.all([walletsPager.load(), movesPager.load()]);
       });
@@ -3331,12 +3378,13 @@
     function shopThingsFilter() {
       var find = $('shop-things-find').value.trim().toLowerCase();
       var kind = $('shop-things-kind').value;
+      var onlyLimited = kind === 'limited';
       var shown = 0;
       document.querySelectorAll('#shop-things .shop-kind').forEach(function (box) {
-        var inKind = !kind || box.dataset.kind === kind;
+        var inKind = !kind || onlyLimited || box.dataset.kind === kind;
         var any = 0;
         box.querySelectorAll('.shop-thing').forEach(function (row) {
-          var on = inKind && (!find || row.dataset.name.indexOf(find) !== -1);
+          var on = inKind && (!onlyLimited || row.dataset.limited) && (!find || row.dataset.name.indexOf(find) !== -1);
           row.hidden = !on;
           if (on) any++;
         });
@@ -3355,7 +3403,7 @@
       $('shop-plus-sum').textContent = 'Za darmo z Hammer+: ' + on.length + ' z ' + all + ' rzeczy katalogu' + (moved ? ' · ' + moved + ' inaczej niż domyślnie' : ' – zestaw domyślny') + '. Resztę gracz z Hammer+ kupuje ' + ($('shop-plus-percent').value > 0 ? 'o ' + $('shop-plus-percent').value + '% taniej.' : 'w normalnej cenie.');
     }
     $('shop-plus-default').addEventListener('click', function () {
-      document.querySelectorAll('#shop-things input[data-plus]').forEach(function (n) { n.checked = Boolean(n.dataset.default); n.closest('.shop-thing').classList.remove('moved'); });
+      document.querySelectorAll('#shop-things input[data-plus]').forEach(function (n) { if (n.hasAttribute('data-fixed')) return; n.checked = Boolean(n.dataset.default); n.closest('.shop-thing').classList.remove('moved'); });
       shopPlusSum();
     });
     $('shop-prices-form').addEventListener('submit', function (event) {
@@ -3934,6 +3982,10 @@
     me: function () { return me; },
     show: function (tab) { show(tab); },
     current: function () { return current; },
+    /** The tab's data again, as when it is opened. */
+    reload: function (tab) { return loaders[tab] ? loaders[tab]() : Promise.resolve(); },
+    /** The picker of things: shelves, the list that fits a shelf and a search, a tile, a picture, „nothing fits”. */
+    things: { shelves: thingShelves, list: thingList, tile: thingTile, picture: thingPicture, none: thingNone },
     on: function (tab, fn) { (extraLoaders[tab] = extraLoaders[tab] || []).push(fn); },
     /** A whole tab drawn by another file (admin-media.js): its loader, run each time the tab opens. */
     tab: function (tab, fn) { loaders[tab] = fn; },

@@ -957,6 +957,21 @@ AI panel („Jarvis”) begins with nothing else.
     takes a plain name („Król PvP”) and answers to „tytuł”, „ranga”, „graffiti”… A launcher older than the thing
     (`shop.needsLauncher`, 2.0.5 and a title) is told to update and the code is not used up – so publish 2.0.6 before
     handing out such codes; the panel says it too. Needs „Wdróż”.
+  - **Edycje limitowane** (the owner, 24 December: „jest przedmiot i daje mu czas, do którego można go dostać, później już
+    tylko ci, którzy go kupili … mogą go mieć i nie można go kupić”): any thing of the Sklep can get an end (and a start) in
+    /admin → „Sklep” → **„Edycje limitowane”** (also the ⏳ on a price row, or Hammer AI's card `edycja_limitowana`). One place
+    holds the rules: `hammershop-bot/src/web/limited.js` (`store.shop().limited['<kind>/<id>'] { from, until, at, by }`, states
+    waits / runs / over, always by the website's clock); items on a code use their own `startsAt` / `expiresAt`
+    (`codes.windowOf`). After the end **nobody new gets it by any way** – Sklep (410, no młotki taken), Okazja dnia, item and
+    gift codes, offers, giveaway and contest pickers – and **who has it keeps it for good**; nothing here is ever asked about
+    an owner. A right that arose in time still counts (`wonAt`: a giveaway drawn, an offer's payment page opened before the
+    end; a winner's gift code gives the thing for 7 more days). A limited thing is never in Hammer+'s set (the panel asks to
+    take it out: who wore it only through Hammer+ loses it) and never the random Okazja dnia; the two cape makers cannot be
+    limited. Launcher (`renderer/js/limited.js`): the shelf „Limitowane” first in the Sklep, a badge, countdowns by the
+    website's clock, „Już niedostępna” / „Wkrótce” in the wardrobe. #oferty-dnia: a card when an edition starts and one
+    „Ostatni dzień” (banner `offers-limited.gif`), no pings. Older launchers simply do not get such a thing to buy; a thing
+    only 2.0.6 has stays hidden until 2.0.6 is published. `test/limited.test.js`, `test/limited-admin.test.js`. No thing was
+    made limited by us – that is the owner's to do. Not run with a real Discord, Stripe or Windows. Needs „Wdróż”.
   - **Launcher**: Skórka has a tab **„Styl”** (Tytuł, Wejście, Graffiti; „Do zdobycia” with progress; the title over the
     figure), Przedmioty has six places, the Sklep three more shelves. Quick pictures without the whole preview: a small
     script over `test/renderer.test.js`'s way of loading the page.

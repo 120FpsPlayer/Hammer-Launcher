@@ -287,6 +287,14 @@ function fields(body, { partial = false, now = Date.now(), before = null } = {})
   if (end - start < MIN_LENGTH_MS) throw problem(400, 'Konkurs musi trwać co najmniej godzinę – koniec musi być po początku.');
   if (end - start > MAX_LENGTH_MS) throw problem(400, 'Konkurs może trwać najwyżej 60 dni.');
   if ((out.end !== undefined || !partial) && end <= now) throw problem(400, 'Koniec konkursu musi być w przyszłości.');
+  // a limited edition as a prize has to run until the contest is over (nobody could win it in time otherwise)
+  if (out.gifts !== undefined || out.end !== undefined) {
+    try {
+      rewardsLib().checkEnds((out.gifts ?? before?.gifts ?? []).flat(), end, 'konkurs kończy się');
+    } catch (err) {
+      throw problem(400, err.message);
+    }
+  }
   return out;
 }
 
@@ -404,7 +412,7 @@ async function settle(id, { by = null, grant, giftDm = async () => false, now = 
       const parts = gifts[w.place - 1];
       if (parts.length) {
         try {
-          const g = require('./giftcodes').forWinner({ key: `contest:${c.id}:${w.place}`, parts, name: `Konkurs: ${c.title}`.slice(0, 60), kind: 'contest', label: `konkurs „${c.title}”, ${w.place}. miejsce`, by, now });
+          const g = require('./giftcodes').forWinner({ key: `contest:${c.id}:${w.place}`, parts, name: `Konkurs: ${c.title}`.slice(0, 60), kind: 'contest', label: `konkurs „${c.title}”, ${w.place}. miejsce`, by, wonAt: Math.min(now, c.closedAt ?? c.end, c.end), now });
           w.giftId = g.id;
           store.communitySave();
           w.giftDm = Boolean(await Promise.resolve(giftDm({ discordId: w.discord, code: g.code, parts: g.parts, contest: c.title, place: w.place })).catch(() => false));

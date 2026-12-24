@@ -944,3 +944,38 @@ label.check.gw-premium b { color: #6ee7a7; }
   .votes-row { grid-template-columns: 58px minmax(0, 1fr) auto; }
   .votes-row select { grid-column: 1 / -1; grid-row: 2; }
 }
+
+/* ── Sklep → „Edycje limitowane” (admin-limited.js): the form, what will happen in words, the list with its states ── */
+.limited-card { border-color: #ffa94d3d; background: radial-gradient(90% 140px at 0% 0%, #ff8a3d17, transparent 70%), var(--panel-sheen), var(--card); }
+.limited-card > .row { gap: 8px 12px; }
+.limited-form { padding: 16px; border: 1px solid #ffd16633; border-radius: 14px; background: #0000002e; }
+.limited-form[hidden], #limited-pick[hidden], .limited-effect[hidden] { display: none; }
+.limited-form h3 { margin: 0; font-size: 15px; color: #fff3d6; }
+.limited-effect { display: grid; gap: 7px; margin: 0; padding: 12px 14px; list-style: none; border: 1px solid var(--line-2); border-radius: var(--radius-m); background: linear-gradient(180deg, #ffd1660f, #ffd16600 90px), #ffffff04; font-size: 13.5px; line-height: 1.5; }
+.limited-effect li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 8px; }
+.limited-effect li.warn { color: #ffcf7a; }
+.limited-row { display: grid; gap: 10px; }
+.limited-row.runs { border-color: #ffa94d55; background: linear-gradient(120deg, #ff8a3d14, transparent 55%), #ffffff04; }
+.limited-row.over { opacity: .78; }
+.limited-row.over .gw-pic { filter: saturate(.55); }
+.limited-when { color: #ffd9a8; }
+.limited-row.over .limited-when { color: var(--soft); }
+.limited-actions { gap: 8px; flex-wrap: wrap; }
+.item-window { border-color: #ffa94d55; background: #ffa94d0f; }
+/* …and in the price list: ⏳ opens the edition of that thing, its dates under the name */
+.shop-thing { grid-template-columns: minmax(0, 1fr) auto auto 84px; }
+.shop-thing.limited { border-left-color: #ff8a3d; }
+.shop-thing-limited { display: block; color: #ffb866; font-size: 11.5px; line-height: 1.35; white-space: normal; }
+.shop-thing.limited.over .shop-thing-limited { color: var(--muted); }
+.shop-limit { width: 28px; height: 28px; padding: 0; border: 1px solid var(--line-2); border-radius: 8px; background: #ffffff05; font-size: 13px; line-height: 1; cursor: pointer; filter: grayscale(1); opacity: .55; transition: filter .15s, opacity .15s, border-color .15s; }
+.shop-limit:hover, .shop-limit:focus-visible, .shop-limit.on { filter: none; opacity: 1; border-color: #ffa94d77; background: #ffa94d14; }
+.shop-limit:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.shop-limit:disabled { cursor: default; }
+.shop-limit-none { width: 28px; }
+@media (max-width: 520px) {
+  /* the name gets a line of its own – beside three controls only its first letters fitted */
+  .shop-thing { grid-template-columns: auto auto minmax(76px, 1fr); gap: 6px 10px; padding-bottom: 8px; }
+  .shop-thing-name { grid-column: 1 / -1; }
+  .limited-form { padding: 12px; }
+  .limited-card > .row .right { margin-left: 0; }
+}

@@ -11,7 +11,7 @@
  * round the whole frame and along the bottom line, and rising embers with trails. Everything is a function of the
  * loop's phase t ∈ [0, 1), so the last frame flows into the first.
  *
- *   node tools/render-offer-banners.js                 → assets/banners-launcher/offers-day.gif, offers-new.gif, offers-sale.gif
+ *   node tools/render-offer-banners.js                 → assets/banners-launcher/offers-day.gif, offers-new.gif, offers-sale.gif, offers-limited.gif
  *   node tools/render-offer-banners.js day             → just that one
  *   node tools/render-offer-banners.js day --frames D  → also keeps the PNG frames in D (to look at them)
  *
@@ -38,12 +38,13 @@ const MAX_BYTES = 4 * 1024 * 1024;
 const LOSSY = 35; // gifsicle --lossy: higher = smaller and grainier
 
 /**
- * The three banners: the title, the line under it (parts joined by a gold diamond), the badge on the coin and its
+ * The four banners: the title, the line under it (parts joined by a gold diamond), the badge on the coin and its
  * colours (hot = the badge's top, deep = its bottom), and the aurora's tint.
  */
 const BANNERS = {
   day: { title: 'OFERTY DNIA', sub: ['CODZIENNIE COŚ TANIEJ', 'SKLEP W LAUNCHERZE'], badge: 'DZIŚ', hot: '#ff7a2f', deep: '#d9370f', aurora: ['255,150,40', '255,90,30', '255,200,90'] },
   new: { title: 'NOWA OFERTA', sub: ['ŚWIEŻO W SKLEPIE', 'HAMMER LAUNCHER'], badge: 'NOWE', hot: '#ffb02e', deep: '#e0620c', aurora: ['255,170,60', '255,120,40', '255,225,140'] },
+  limited: { title: 'LIMITOWANE', sub: ['KTO ZDĄŻY, TEN MA', 'SKLEP W LAUNCHERZE'], badge: 'CZAS', hot: '#ff5a3c', deep: '#a3160c', aurora: ['255,120,50', '230,60,60', '255,205,110'] },
   sale: { title: 'PRZECENA', sub: ['TANIEJ W SKLEPIE', 'HAMMER LAUNCHER'], badge: '−%', hot: '#ff4d3a', deep: '#b3140c', aurora: ['255,110,40', '240,60,40', '255,190,90'] },
 };
 

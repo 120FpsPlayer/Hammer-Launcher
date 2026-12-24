@@ -18,6 +18,10 @@
  * of the catalogue (themes, own menu backgrounds…) stay Hammer+ features; Kreator peleryny and a cape from the player's
  * own picture are both: always in Hammer+, and sold for młotki to who has none (FEATURES).
  *
+ * A limited edition (src/web/limited.js) is never in the set, whatever the switches say: Hammer+ only lends its set, and
+ * a thing that can no longer be bought must not leave with it. The panel refuses the switch and offers to take a thing
+ * out when its edition is set (shop.setLimited).
+ *
  * Kept in the shop's data (store.shop()): plusSet { '<kind>/<id>': true | false } – only the things that differ from
  * the default, so a later default reaches every thing the owner never touched – and plusPercent, what a player with
  * Hammer+ saves on everything the catalogue sells (default 50, 0–90).
@@ -28,6 +32,7 @@
  */
 
 const store = require('./store');
+const limited = require('./limited');
 
 /** The default set: '<kind>/<id>' – kind as the catalogue names it (an item skin's kind is its slot). */
 const DEFAULT_KEYS = Object.freeze([
@@ -87,6 +92,7 @@ const overrides = () => {
 /** Is this thing ('<kind>/<id>') free with an active Hammer+ now? */
 function covers(key) {
   if (always(key)) return true;
+  if (limited.isLimited(key)) return false;
   const o = overrides();
   return Object.hasOwn(o, key) && typeof o[key] === 'boolean' ? o[key] : DEFAULT.has(key);
 }
@@ -128,6 +134,8 @@ function nextOverrides(changes, known) {
     }
     if (!known(key) || always(key)) throw Object.assign(new Error(`Nie ma takiej rzeczy w sklepie: ${String(key).slice(0, 40)}.`), { status: 400 });
     if (typeof value !== 'boolean') throw Object.assign(new Error('„W Hammer+”: true albo false.'), { status: 400 });
+    // (the price list sends every switch at once – a limited thing's stands off there; only turning it on is refused)
+    if (value && limited.isLimited(key)) throw Object.assign(new Error('Rzecz z edycją limitowaną nie może być w zestawie Hammer+ – usuń najpierw jej limit w „Edycje limitowane”.'), { status: 409 });
     if (value === DEFAULT.has(key)) delete next[key];
     else next[key] = value;
   }
@@ -140,6 +148,8 @@ function nextOverrides(changes, known) {
  */
 function refusal(key, name, plus) {
   const what = name ? `„${name}”` : 'To';
+  const late = limited.refusal(limited.editionOf(key), name || 'Ta rzecz'); // over, or still to come: not in the Sklep now
+  if (late) return late;
   if (plus) return `${what} nie wchodzi w Hammer+ – kupisz to w Sklepie Hammer Launchera za młotki (z Hammer+ taniej).`;
   if (covers(key)) return `${what} jest w Hammer+ – wpisz swój kod w Hammer Launcherze (Sklep → „Hammer+ i młotki” → „Mam kod”) albo kup to w Sklepie za młotki.`;
   return `${what} kupisz w Sklepie Hammer Launchera za młotki.`;

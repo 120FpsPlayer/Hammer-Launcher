@@ -17,6 +17,12 @@
  *             left?, endsAt?, locked?, slot?, ref?, emote?, sky?, cape?, variant?, picture?, image? }
  *                                                                          – a thing only the shop has (a priced item)
  *
+ * Limited editions (from 2.0.6 – hammershop-bot/src/web/limited.js): an entry of either kind may carry limited { until,
+ * from? } (it can be got only then) and got (when the account got it); state.limited { '<kind>/<id>': { until, from? } }
+ * names every edition of the catalogue, also those that are over – the entry of such a thing comes only to its owners,
+ * so an older launcher simply has nothing to sell. state.skew: the website's clock minus this computer's (ms) – the
+ * countdowns go by the website's (renderer/js/limited.js); an older website says no time: 0.
+ *
  * Every call goes with the launcher's community session (social.js → call), so the website knows which Minecraft
  * account asks – nobody types a nick, and a pack bought by card lands on the account that is signed in here. A pack is
  * paid in the system browser (Stripe Checkout): checkout() opens it, and refresh({ check: true }) asks the website to
@@ -79,6 +85,13 @@ const NO_ACCOUNT = 'Zaloguj się kontem Microsoft, żeby wejść do Sklepu.';
 const text = (v, max) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max) : '');
 const int = (v, max = 1e9) => (Number.isInteger(v) && v >= 0 && v <= max ? v : null);
 
+/** A limited edition of the website's answer: { until, from? } – null when it says none. */
+function cleanEdition(raw) {
+  const until = int(raw?.until, 1e14);
+  const from = int(raw?.from, 1e14);
+  return until ? { until, ...(from && from < until && { from }) } : null;
+}
+
 /** One catalogue entry of the website's answer, checked field by field – null when it is not usable. */
 function cleanEntry(raw) {
   if (!raw || typeof raw !== 'object' || typeof raw.key !== 'string' || !KEY.test(raw.key) || !KINDS.includes(raw.kind)) return null;
@@ -87,6 +100,9 @@ function cleanEntry(raw) {
   const [kind, id] = raw.key.split('/');
   if ((raw.kind === 'exclusive') !== (kind === 'item')) return null;
   const entry = { key: raw.key, kind: raw.kind, id, name: text(raw.name, 60) || 'Przedmiot', price, owned: raw.owned === true, plus: raw.plus === true };
+  const edition = cleanEdition(raw.limited);
+  if (edition) entry.limited = edition;
+  if (edition && entry.owned && int(raw.got, 1e14)) entry.got = int(raw.got, 1e14);
   if (raw.kind !== 'exclusive') {
     if (kind !== raw.kind || raw.id !== id) return null;
     // was: the price before the discounts – the day's deal (the website says its percent; true from older answers)
@@ -108,6 +124,8 @@ function cleanEntry(raw) {
   Object.assign(entry, { type: raw.type, description: text(raw.description, 200), og: raw.og === true, plusOnly: raw.plusOnly === true });
   for (const k of ['total', 'left', 'n']) if (int(raw[k]) != null) entry[k] = int(raw[k]);
   if (int(raw.endsAt, 1e14)) entry.endsAt = int(raw.endsAt, 1e14);
+  // (a website before 2.0.6 says only when the sale of such a thing ends – the same thing in other words)
+  if (entry.endsAt && !entry.limited) entry.limited = { until: entry.endsAt };
   if (text(raw.locked, 200)) entry.locked = text(raw.locked, 200);
   const picture = typeof raw.picture === 'string' && PICTURE.test(raw.picture) ? raw.picture : null;
   if (raw.type === 'cape') {
@@ -168,6 +186,7 @@ function cleanOffer(o) {
     iconBg: o.iconBg !== false, // false: the owner drew the icon bare (a see-through picture); an older bot sends nothing – a tile
     banner: typeof o.banner === 'string' && OFFER_PICTURE.test(o.banner) ? o.banner : null,
     colors, badge: text(o.badge, 18), featured: o.featured === true, ...(o.subscribed === true && { subscribed: true }),
+    ...(int(o.endsAt, 1e14) && { endsAt: int(o.endsAt, 1e14) }), // a limited thing in it: the offer goes with its edition
   };
 }
 
@@ -224,6 +243,13 @@ function cleanState(raw) {
     support: cleanSupport(raw.support),
     supportEnded: raw.support ? null : cleanSupport(raw.supportEnded, true),
     currency: /^[a-z]{3}$/.test(raw.currency ?? '') ? raw.currency : 'pln',
+    time: int(raw.now, 1e14) || null, // the website's clock when it answered – keep() makes `skew` of it
+    limited: Object.fromEntries(
+      Object.entries(raw.limited && typeof raw.limited === 'object' && !Array.isArray(raw.limited) ? raw.limited : {})
+        .slice(0, MAX_ENTRIES)
+        .map(([key, value]) => [key, KEY.test(key) ? cleanEdition(value) : null])
+        .filter(([, value]) => value),
+    ),
     deal: dealEntry ? { key: dealEntry.key, percent: int(raw.deal.percent, 99) ?? 0, endsIn: int(raw.deal.endsIn, 2 * 86_400_000) ?? 0 } : null,
     catalogue,
     history: (Array.isArray(raw.history) ? raw.history : [])
@@ -340,9 +366,11 @@ function createHammers({ call, account, codeItems = null, pictureOf = async () =
 
   /** Remembers the website's answer for the account and tells the window. */
   async function keep(a, raw) {
+    const got = now();
     const clean = cleanState(raw);
     if (!clean) throw new Error('Sklep odpowiedział inaczej, niż powinien – spróbuj za chwilę.');
-    const state = { ...(await withPictures(clean)), at: now(), account: { id: a.id, name: a.name ?? '' } };
+    const { time, ...rest } = clean;
+    const state = { ...(await withPictures(rest)), skew: time ? time - got : 0, at: now(), account: { id: a.id, name: a.name ?? '' } };
     known.set(a.id, state);
     emit('hammers:update', state);
     return state;
@@ -520,4 +548,4 @@ function createHammers({ call, account, codeItems = null, pictureOf = async () =
   return { state, refresh, buy, claim, promo, checkout, subscription, code, support, stopSupport };
 }
 
-module.exports = { createHammers, cleanState, cleanEntry, cleanPromo, cleanCode, cleanSupport, checkoutUrl, cleanOffer, cleanPlan, cleanSub, payTarget, KINDS };
+module.exports = { createHammers, cleanState, cleanEntry, cleanPromo, cleanCode, cleanSupport, checkoutUrl, cleanOffer, cleanPlan, cleanSub, cleanEdition, payTarget, KINDS };

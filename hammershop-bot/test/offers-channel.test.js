@@ -54,7 +54,7 @@ function order(g, catKey) {
 const versions = (value) => [...String(value).matchAll(/(?<![\d.])(\d+)\.(\d+)\.(\d+)(?![\d.])/g)].filter((m) => m[3].length !== 4 && !(Number(m[1]) === 1 && Number(m[2]) >= 7)).map((m) => m[0]);
 function resetShop() {
   const d = store.shop(true);
-  for (const key of ['packs', 'daily', 'deal', 'dealKey', 'dealDay', 'kinds', 'items', 'plusPercent', 'plusSet']) delete d[key];
+  for (const key of ['packs', 'daily', 'deal', 'dealKey', 'dealDay', 'kinds', 'items', 'plusPercent', 'plusSet', 'limited']) delete d[key];
   store.offers(true).list = [];
   store.setPlusPlans([]);
 }
@@ -438,4 +438,87 @@ test('#⭐ hammer-plus gets the new name a minute after the start – only while
   assert.match(limited.errors.join('\n'), /dwa razy na 10 minut/);
   plus.renameTimes = [];
   assert.equal(await refresh.syncNames(g), 1);
+});
+
+test('limited editions: named on the live card with their end, a news card when one starts, one „Ostatni dzień” card – no pings, no codes', async () => {
+  const codes = require('../src/web/codes');
+  resetShop();
+  const g = new FakeGuild({ ownerId: '1' });
+  await buildServer({ guild: g, mode: 'add', invokerId: g.ownerId });
+  const sent = () => channel('offers', g).messageList.map((m) => plain(bodyText(m)));
+  await board.sync(g, NOON); // the first look only takes note
+  const start = sent().length;
+
+  // an edition that runs, one that still waits, one that is for chosen accounts only
+  const until = NOON + 5 * DAY;
+  shop.setLimited({ key: 'wings/galaxy', until }, { now: NOON });
+  shop.setLimited({ key: 'hat/pirate', from: NOON + 2 * DAY, until }, { now: NOON });
+  const item = codes.addItem({ type: 'cosmetic', slot: 'cape', ref: 'galaxy', name: 'Peleryna OG', code: 'TAJNYKOD1', og: true, maxPeople: 50, price: 400 }, '1');
+  const hidden = codes.addItem({ type: 'cosmetic', slot: 'cape', ref: 'galaxy', name: 'Tylko dla ekipy', code: 'TAJNYKOD2', price: 400, nicks: 'Steve' }, '1');
+  Object.assign(item, { createdAt: NOON, expiresAt: until + DAY });
+  Object.assign(hidden, { createdAt: NOON, expiresAt: until });
+  const stamp = `do <t:${until / 1000}:f> (<t:${until / 1000}:R>)`;
+  const card = plain(textOf(board.boardPayload(g, NOON)));
+  assert.ok(card.includes(`### ⏳ Edycje limitowane\n> ⏳ **Skrzydła: Galaktyczne** – **700 🔨** · ${stamp}`), card);
+  assert.match(card, /\*\*Peleryna OG\*\* – \*\*400 🔨\*\* · do .+ · zostało \*\*50\*\* szt\./);
+  assert.doesNotMatch(card, /pirata|Tylko dla ekipy|TAJNYKOD/, 'not before its start, not one for chosen accounts, never a code');
+  assert.deepEqual(versions(card), []);
+
+  // told once, after the change has held for two minutes – as an edition, not as a plain new thing
+  assert.equal((await board.sync(g, NOON + MIN)).posted, 0);
+  assert.equal((await board.sync(g, NOON + 4 * MIN)).posted, 1);
+  const news = channel('offers', g).messageList.find((m) => /Nowe edycje limitowane/.test(bodyText(m)));
+  assert.deepEqual(news.files.map((f) => f.name), [board.bannerName('limited')]);
+  assert.ok(fs.existsSync(board.bannerPath('limited')));
+  assert.deepEqual(news.body.allowedMentions, { parse: [] });
+  assert.match(plain(bodyText(news)), /Skrzydła: Galaktyczne.+\n.+Peleryna OG/);
+  assert.doesNotMatch(plain(bodyText(news)), /Nowe w Sklepie|TAJNYKOD|@/);
+  // a longer date is no news
+  shop.setLimited({ key: 'wings/galaxy', until: until + DAY }, { now: NOON + 5 * MIN });
+  shop.setLimited({ key: 'wings/galaxy', until }, { now: NOON + 6 * MIN });
+  for (const m of [7, 8, 11, 12]) assert.equal((await board.sync(g, NOON + m * MIN)).posted, 0);
+
+  // the pirate hat starts: only it is told
+  const starts = NOON + 2 * DAY;
+  await board.sync(g, starts);
+  assert.equal((await board.sync(g, starts + 3 * MIN)).posted, 1);
+  assert.match(sent().find((x) => /Nowa edycja limitowana/.test(x)), /pirata/);
+
+  // the last 24 hours: one card for both that end then, once
+  assert.equal((await board.sync(g, until - DAY - MIN)).posted, 0);
+  assert.equal((await board.sync(g, until - DAY)).posted, 1);
+  const last = sent().filter((x) => /Ostatni dzień/.test(x));
+  assert.equal(last.length, 1);
+  assert.match(last[0], /# ⏳ Ostatni dzień edycji limitowanych/);
+  assert.ok(last[0].includes('Skrzydła: Galaktyczne') && /pirata/.test(last[0]) && !last[0].includes('Peleryna OG'), last[0]);
+  for (const h of [1, 5, 23]) assert.equal((await board.sync(g, until - DAY + h * 3600_000)).posted, 0);
+
+  // over: gone from the card, nothing posted about it
+  const after = plain(textOf(board.boardPayload(g, until)));
+  assert.doesNotMatch(after, /Skrzydła: Galaktyczne|pirata/);
+  await board.sync(g, until);
+  assert.equal((await board.sync(g, until + 3 * MIN)).posted, 1, 'only „Ostatni dzień” of the OG cape');
+  assert.equal(sent().filter((x) => /Ostatni dzień edycji limitowanej/.test(x)).length, 1);
+  assert.ok(sent().length > start);
+  for (const i of [item, hidden]) codes.removeItem(i.id);
+  resetShop();
+});
+
+test('a limited edition of a thing the published launcher does not have yet is told only once that launcher is out; a short one gets no „Ostatni dzień”', () => {
+  resetShop();
+  store.saveRelease({ version: '2.0.5', file: 'Hammer-Launcher-Setup-2.0.5.exe', at: NOON, size: 1 });
+  store.setCurrentRelease('2.0.5');
+  shop.setLimited({ key: 'wings/galaxy', until: NOON + 3 * DAY }, { now: NOON }); // from launcher 2.0.6
+  shop.setLimited({ key: 'cape/galaxy', until: NOON + 3 * DAY }, { now: NOON }); // every launcher has it
+  assert.deepEqual(shop.limitedNow(NOON).map((x) => x.key), ['cape/galaxy']);
+  assert.deepEqual(Object.keys(board.snapshot(NOON).limited), ['cape/galaxy']);
+  store.saveRelease({ version: '2.0.6', file: 'Hammer-Launcher-Setup-2.0.6.exe', at: NOON, size: 1 });
+  store.setCurrentRelease('2.0.6');
+  assert.equal(shop.limitedNow(NOON).length, 2);
+  // a snapshot kept before there were editions tells nothing about them
+  const old = board.snapshot(NOON);
+  delete old.limited;
+  assert.deepEqual(board.changes(old, board.snapshot(NOON)).limited, []);
+  assert.deepEqual(board.changes({ ...board.snapshot(NOON), limited: {} }, board.snapshot(NOON)).limited.sort(), ['cape/galaxy', 'wings/galaxy']);
+  resetShop();
 });

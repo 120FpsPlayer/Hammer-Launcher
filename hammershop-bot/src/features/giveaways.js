@@ -231,7 +231,7 @@ async function start(guild, host, { prize, durationMs = null, endsAt = null, win
     const spec = { ...Object(rewards), all: [...(Array.isArray(rewards.all) ? rewards.all : [])] };
     if (hammers) spec.all.push({ type: 'hammers', amount: hammers });
     if (Number.isInteger(plusDays) && plusDays >= 0) spec.all.push({ type: 'plus', days: plusDays });
-    picked = rewardsLib.clean(spec, { winners: winnersCount });
+    picked = rewardsLib.clean(spec, { winners: winnersCount, at: Date.now() + durationMs });
     if (picked) {
       if (!profile.launcher) throw new UserError('Nagrody, które bot wydaje sam (młotki, Hammer+, rzeczy ze Sklepu), są tylko na serwerze Hammer Launchera.');
       if (rewardsLib.needsShop(rewardsLib.allParts(picked)) && !hammersReady()) {
@@ -371,13 +371,15 @@ async function edit(guild, gw, wanted = {}, { by = null, now = Date.now() } = {}
   let legacy = !gw.rewards && Boolean(before); // młotki / Hammer+ of a /giveaway without „nagroda”
   const asCode = has('asCode') ? Boolean(wanted.asCode) : Boolean(gw.asCode);
   if (changedPrizes || (winnersCount !== gw.winnersCount && gw.rewards) || (asCode && legacy)) {
-    picked = rewardsLib.clean(spec, { winners: winnersCount });
+    picked = rewardsLib.clean(spec, { winners: winnersCount, at: next.endsAt ?? gw.endsAt });
     legacy = false;
     if (picked && !profile.launcher) throw new UserError('Nagrody, które bot wydaje sam (młotki, Hammer+, rzeczy ze Sklepu), są tylko na serwerze Hammer Launchera.');
     if (picked && rewardsLib.needsShop(rewardsLib.allParts(picked)) && !hammersReady()) {
       throw new UserError('Strona Hammer Launchera jest wyłączona, a portfele i rzeczy ze Sklepu są przy niej – tych nagród nie da się teraz ustawić.');
     }
   }
+  // a later end may pass the end of a limited edition that is a prize already
+  if (next.endsAt > gw.endsAt && picked) rewardsLib.checkEnds(rewardsLib.allParts(picked), next.endsAt, 'giveaway losuje zwycięzców');
   const giftCode = Boolean(asCode && picked);
   if (giftCode && !gw.asCode && !hammersReady()) throw new UserError('Strona Hammer Launchera jest wyłączona, a kody-prezenty są przy niej – wyłącz „Nagroda jako kod” albo spróbuj za chwilę.');
   if (has('prize')) {

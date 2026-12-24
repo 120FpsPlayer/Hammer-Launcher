@@ -351,7 +351,7 @@
         }),
     );
   }
-  const PANEL_TITLE = { plan: '💎 Hammer+ – cennik', release: '🚀 Publikacja wersji launchera', news: '📰 Aktualność w launcherze', announcement: '📢 Ogłoszenie na Discordzie', alert: '🔔 Komunikat w launcherze', grant: '🎁 Kod Hammer+', hammers: '🔨 Młotki dla gracza', promo: '🏷️ Kod z rabatem', codeitem: '🎁 Przedmiot na kod', gift: '🎁 Kod-prezent', pingsdm: '🔔 Powiadomienia na priv', pingspanel: '🔔 Przycisk „Wybierz powiadomienia”', giveaway: '🎉 Giveaway na Discordzie' };
+  const PANEL_TITLE = { plan: '💎 Hammer+ – cennik', release: '🚀 Publikacja wersji launchera', news: '📰 Aktualność w launcherze', announcement: '📢 Ogłoszenie na Discordzie', alert: '🔔 Komunikat w launcherze', grant: '🎁 Kod Hammer+', hammers: '🔨 Młotki dla gracza', promo: '🏷️ Kod z rabatem', codeitem: '🎁 Przedmiot na kod', limited: '⏳ Edycja limitowana', gift: '🎁 Kod-prezent', pingsdm: '🔔 Powiadomienia na priv', pingspanel: '🔔 Przycisk „Wybierz powiadomienia”', giveaway: '🎉 Giveaway na Discordzie' };
   const people = (n) => (Number(n) === 1 ? 'osoby' : 'osób'); // „do 1 osoby”, „do 5 osób”
   const ANN_KIND_LABEL = { ogloszenie: 'Ogłoszenie', aktualizacja: 'Aktualizacja', wydarzenie: 'Wydarzenie', wazne: 'Ważne' };
   const LEVEL_LABEL = { info: 'Informacja', warning: 'Ostrzeżenie', critical: 'Ważne' };
@@ -850,11 +850,42 @@
         run: () => adminApi('POST', 'giveaways', body()).then((r) => ({ note: 'Giveaway „' + r.started.prize + '” wystartował' + (r.started.url ? ' – ' + r.started.url : '') })),
       };
     }
+    if (a.type === 'limited') {
+      // („dostępne tylko do…” – src/web/limited.js; the same as /admin → Sklep → „Edycje limitowane”)
+      const nice = (ms) => new Intl.DateTimeFormat('pl-PL', { timeZone: 'Europe/Warsaw', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(ms);
+      const has = Number(f.owners) || 0;
+      const keep = has ? 'Kto ją ma (' + has + '), ten ją zachowuje.' : 'Nikt jej jeszcze nie ma.';
+      if (a.op === 'end') {
+        return {
+          body: [el('p', { class: 'small', text: f.label + ' – edycja miała trwać do ' + nice(f.until) + '. Po kliknięciu nikt nowy już jej nie dostanie. ' + keep })],
+          summary: () => 'Zakończyć teraz edycję limitowaną: ' + f.label + '?',
+          run: () => adminApi('PUT', 'shop/limited', { key: f.key, end: true }).then(() => ({ note: 'Edycja limitowana zakończona: ' + f.label })),
+        };
+      }
+      const out = checkbox('Wyjmij z zestawu Hammer+ (limitowana rzecz nie może w nim być)', true);
+      // (the dates can be put right here – in the time of the browser the owner sits at)
+      const local = (ms) => { if (!ms) return ''; const d = new Date(ms); return new Date(ms - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
+      const from = input('datetime-local', local(f.from));
+      const until = input('datetime-local', local(f.until));
+      const at = (node, given) => (node.value === local(given) ? given || null : node.value ? new Date(node.value).getTime() : null);
+      return {
+        body: [
+          el('p', { class: 'small', text: f.label + (f.price ? ' – ' + f.price + ' 🔨' : ' – cena 0, więc nie stoi w Sklepie') }),
+          el('div', { class: 'pf-grid' }, [field('Od kiedy (puste = od zaraz)', from), field('Do kiedy', until)]),
+          el('p', { class: 'small', text: 'Po tej dacie nikt nowy jej nie dostanie – ani w Sklepie, ani kodem, ani w giveawayu. ' + keep }),
+          f.inPlus ? out.row : null,
+          f.inPlus ? el('p', { class: 'small muted', text: 'Gracze, którzy noszą ją tylko dzięki Hammer+, przestaną ją mieć – muszą ją kupić.' }) : null,
+        ],
+        summary: () => 'Ustawić edycję limitowaną: ' + f.label + (at(until, f.until) ? ' do ' + nice(at(until, f.until)) : '') + '?',
+        run: () => adminApi('PUT', 'shop/limited', { key: f.key, from: at(from, f.from), until: at(until, f.until), outOfPlus: Boolean(f.inPlus) && out.box.checked }).then((r) => ({ note: 'Edycja limitowana: ' + f.label + ' do ' + nice(r.row.until) })),
+      };
+    }
     if (a.type === 'codeitem') {
       const name = input('text', f.name, { maxlength: '40' });
       const code = input('text', f.code, { maxlength: '24', autocomplete: 'off', spellcheck: 'false', class: 'mono' });
       const max = input('number', f.maxPeople, { min: '1', step: '1', placeholder: 'bez limitu' });
       const days = input('number', f.days, { min: '1', step: '1', placeholder: 'na zawsze' });
+      const valid = input('number', f.validDays, { min: '1', max: '1000', step: '1', placeholder: 'bez końca' });
       const og = checkbox('Odznaka OG w launcherze', f.og);
       const plusOnly = checkbox('Tylko dla graczy z Hammer+', f.plusOnly);
       const nicks = input('text', f.nicks, { maxlength: '2000', placeholder: 'puste = dla każdego' });
@@ -863,11 +894,12 @@
           el('p', { class: 'small muted', text: f.label + ' – gracz wpisuje kod w launcherze: Skórka → „Mam kod”.' }),
           el('div', { class: 'pf-grid' }, [field('Nazwa', name), field('Kod', code)]),
           el('div', { class: 'pf-grid' }, [field('Ile osób może go dostać', max), field('Na ile dni', days)]),
+          field('Przez ile dni działa kod', valid, 'Potem nikt nowy go nie użyje. Kto zdążył, zatrzymuje rzecz.'),
           og.row, plusOnly.row, field('Tylko dla tych kont Minecraft', nicks),
         ],
         summary: () => 'Dodać przedmiot „' + name.value.trim() + '” na kod ' + code.value.trim().toUpperCase() + '?',
         run: () => {
-          const body = { type: f.slot === 'emote' ? 'emote' : 'cosmetic', name: name.value.trim(), code: code.value.trim(), maxPeople: max.value, days: days.value, og: og.box.checked, plusOnly: plusOnly.box.checked, nicks: nicks.value };
+          const body = { type: f.slot === 'emote' ? 'emote' : 'cosmetic', name: name.value.trim(), code: code.value.trim(), maxPeople: max.value, days: days.value, expiresAt: Number(valid.value) > 0 ? Date.now() + Number(valid.value) * 86400000 : '', og: og.box.checked, plusOnly: plusOnly.box.checked, nicks: nicks.value };
           if (f.slot === 'emote') body.emote = f.id;
           else { body.slot = f.slot; body.ref = f.id; }
           return adminApi('POST', 'codes/items', body).then((r) => ({ note: 'Przedmiot „' + r.item.name + '” na kod ' + r.item.code + ' działa', copy: r.item.code, copyHint: 'Kod do wysłania graczom – wpisują go w launcherze: Skórka → „Mam kod”:' }));
@@ -909,7 +941,7 @@
     return null;
   }
   // The way back: each kind of card belongs to a tab of the admin panel – „Otwórz w panelu” leads there (/admin#kody).
-  const PANEL_TAB = { plan: 'plus', release: 'wersje', news: 'aktualnosci', announcement: 'ogloszenia', alert: 'komunikat', grant: 'plus', hammers: 'sklep', promo: 'kody', codeitem: 'kody', gift: 'kody', featured: 'serwery', season: 'komunikat' };
+  const PANEL_TAB = { plan: 'plus', release: 'wersje', news: 'aktualnosci', announcement: 'ogloszenia', alert: 'komunikat', grant: 'plus', hammers: 'sklep', promo: 'kody', codeitem: 'kody', limited: 'sklep', gift: 'kody', featured: 'serwery', season: 'komunikat' };
   const PANEL_TAB_NAME = { plus: 'Hammer+', wersje: 'Wersje launchera', aktualnosci: 'Aktualności', ogloszenia: 'Ogłoszenia', komunikat: 'Komunikat', sklep: 'Sklep', kody: 'Kody', serwery: 'Polecane serwery' };
   function panelLink(a, text) {
     const tab = PANEL_TAB[a.type];
@@ -1717,7 +1749,7 @@
     wersje: { title: 'Wersje launchera', can: 'Hammer AI pobierze instalator z GitHuba i przygotuje publikację wersji – publikujesz Ty, jednym kliknięciem.', asks: [['Czy coś czeka?', 'Czy na serwerze czeka instalator do publikacji? Jeśli tak, przygotuj publikację.'], ['Jaka wersja jest na stronie?', 'Jaka wersja launchera jest teraz opublikowana i ile było pobrań oraz uruchomień w tym tygodniu?']] },
     plus: { title: 'Hammer+', can: 'Hammer AI zmieni cennik Hammer+ i wystawi kod dla gracza.', asks: [['Cennik', 'Pokaż cennik Hammer+ i ile kont ma teraz aktywny Hammer+.'], ['Kod dla gracza', 'Wystaw kod Hammer+ na 30 dni dla gracza …']] },
     kody: { title: 'Kody', can: 'Hammer AI zrobi kod rabatowy, kod twórcy z nagrodą w młotkach i przedmiot na kod.', asks: [['Jak idą kody?', 'Jakie kody rabatowe i kody twórców są aktywne i ile było z nich zakupów?'], ['Kod twórcy', 'Zrób kod twórcy dla …'], ['Przedmiot na kod', 'Zrób przedmiot na kod: …']] },
-    sklep: { title: 'Sklep', can: 'Hammer AI da albo zabierze młotki graczowi i powie, jak idzie Sklep. Ceny, paczki i okazję dnia zmieniasz w panelu.', asks: [['Jak idzie Sklep?', 'Jak idzie Sklep w launcherze: ile młotków jest w portfelach, jaka jest okazja dnia i jakie są ceny paczek?'], ['Daj młotki', 'Daj młotki graczowi …']] },
+    sklep: { title: 'Sklep', can: 'Hammer AI da albo zabierze młotki graczowi, ustawi edycję limitowaną (rzecz tylko do daty) i powie, jak idzie Sklep. Ceny, paczki i okazję dnia zmieniasz w panelu.', asks: [['Jak idzie Sklep?', 'Jak idzie Sklep w launcherze: ile młotków jest w portfelach, jaka jest okazja dnia i jakie są ceny paczek?'], ['Daj młotki', 'Daj młotki graczowi …'], ['Edycja limitowana', 'Zrób edycję limitowaną: … do …']] },
     serwery: { title: 'Polecane serwery', can: 'Hammer AI doda albo zdejmie polecany serwer w launcherze – dostaniesz kartę do poprawienia.', asks: [['Lista', 'Jakie serwery są teraz polecane w launcherze?'], ['Dodaj serwer', 'Dodaj polecany serwer: …'], ['Zdejmij serwer', 'Zdejmij z polecanych serwer …']] },
     partnerstwa: { title: 'Partnerstwa', can: 'Hammer AI zna partnerów i streamerów (kto, od kiedy, jakie kanały). Dodajesz i zmieniasz ich w panelu – tam wgrywa się logo.', asks: [['Partnerzy i streamerzy', 'Ilu mamy partnerów i streamerów? Wypisz ich.']] },
     spolecznosc: { title: 'Społeczność', can: 'Hammer AI zna galerię graczy i zgłoszenia. Zdjęcia zatwierdzasz w panelu.', asks: [['Co czeka?', 'Co czeka w galerii graczy i co gracze zgłaszali w ostatnich 24 godzinach?']] },

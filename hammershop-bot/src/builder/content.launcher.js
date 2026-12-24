@@ -234,6 +234,7 @@ function shop(x) {
         `> ${x.E('sparkles')} Smugi za postacią, emotki (też **w duecie**) i skórki miecza, kilofa, łuku, tarczy, siekiery i trójzębu\n` +
         `> ${x.E('star')} **Tytuły** nad nickiem, **wejścia z efektem** i **graffiti** na ścianach\n` +
         `> ${x.E('diamond')} **Tylko w Sklepie** – peleryny z obrazka, skórki i limitowane sztuki z numerem\n` +
+        `> ${x.E('clock')} **Edycje limitowane** – do zdobycia tylko do podanej daty; potem mają je tylko ci, którzy zdążyli (co teraz trwa: ${x.ch('offers')})\n` +
         `> ${x.E('check')} Kupiona rzecz zostaje na Twoim koncie Minecraft na zawsze i działa bez Hammer+ – widzą ją gracze z Hammer Client\n` +
         `### ${x.E('mlotek')} Skąd wziąć młotki\n` +
         `> ${x.E('card')} **Paczki młotków** – w **Sklepie → „Hammer+ i młotki”**, płatność online przez Stripe; cenę widzisz przed zapłatą\n` +

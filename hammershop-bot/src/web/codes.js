@@ -46,8 +46,9 @@
  *      picture { file, hash, width, height } (cape, skin), variant ('classic' | 'slim', skin),
  *      ref { slot (a key of UNLOCKS: 'cape', 'wings', 'shirt', 'sword', 'title', 'entrance', 'spray'…), id } (cosmetic),
  *      emote (id, emote),
- *      og (an „OG” badge), maxPeople | null, plusOnly, nicks [only these Minecraft accounts, lower case] , expiresAt (ms:
- *      the code works until then) | null, days (how long the item stays after redeeming) | null = forever, active,
+ *      og (an „OG” badge), maxPeople | null, plusOnly, nicks [only these Minecraft accounts, lower case] , startsAt (ms:
+ *      nobody gets it before) | null, expiresAt (ms: the last moment it can be got, by the code and in the Sklep – after
+ *      it only who has it has it; src/web/limited.js) | null, days (how long the item stays after redeeming) | null = forever, active,
  *      price (młotki 🔨 – the item is also sold in the launcher's „Sklep”, src/web/shop.js) | null = only on the code,
  *      owners [{ mc, nick, at, n (the serial number), until (ms) | null, shop? (bought with młotki) }], createdAt,
  *      createdBy }
@@ -65,6 +66,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const db = require('../lib/db');
 const store = require('./store');
+const limited = require('./limited'); // „Edycja limitowana”: until when a thing can be got
 
 const CODE = /^[A-Z0-9_-]{4,24}$/;
 const PROMO_KINDS = ['promo', 'creator'];
@@ -304,7 +306,6 @@ function minimum(currency) {
   return Math.round((MINIMUM[cur] ?? 0.5) * 10 ** (DECIMALS[cur] ?? 2));
 }
 const money = (units, currency) => `${(units / 100).toFixed(2).replace('.', ',')} ${String(currency || '').toLowerCase() === 'pln' ? 'zł' : String(currency || '').toUpperCase()}`.trim();
-const date = (ms) => new Date(ms).toLocaleDateString('pl-PL', { timeZone: 'Europe/Warsaw' });
 
 // ── A product's own percent: percents { plans { id: n }, packs { id: n } } beside the code's main discount ──
 const GROUPS = { plus: 'plans', hammers: 'packs', offer: 'offers' };
@@ -770,6 +771,12 @@ function itemFields(body, { existing = null } = {}) {
     if (!UNLOCK_EMOTES.includes(id)) throw problem(400, 'Wybierz emotkę, którą kod ma dawać.');
     out.emote = id;
   }
+  // a limited edition that is over cannot be put on a new code (src/web/limited.js) – one that has it already may be edited
+  const gives = thingOf(out);
+  if (gives && gives !== (existing && thingOf(existing))) {
+    const late = limited.stateOf(limited.editionOf(gives)) === 'over' ? limited.refusal(limited.editionOf(gives), NAMES[out.ref?.slot ?? 'emote']?.[out.ref?.id ?? out.emote] ?? 'Ta rzecz', { after: 'Kod już nic by nie dał.' }) : null;
+    if (late) throw problem(400, late);
+  }
   const num = (value, fallback) => (value === undefined ? fallback : value === '' || value === null ? null : Number(value));
   out.maxPeople = num(body.maxPeople, existing?.maxPeople ?? null);
   if (out.maxPeople !== null && (!Number.isInteger(out.maxPeople) || out.maxPeople < 1 || out.maxPeople > MAX_OWNERS)) throw problem(400, 'Ile osób może go dostać: liczba od 1 (albo puste – bez limitu).');
@@ -777,7 +784,12 @@ function itemFields(body, { existing = null } = {}) {
   out.days = num(body.days, existing?.days ?? null);
   if (out.days !== null && (!Number.isInteger(out.days) || out.days < 1 || out.days > MAX_DAYS)) throw problem(400, 'Na ile dni: liczba od 1 (albo puste – na zawsze).');
   out.expiresAt = num(body.expiresAt, existing?.expiresAt ?? null);
-  if (out.expiresAt !== null && !(Number.isFinite(out.expiresAt) && (out.expiresAt > Date.now() || out.expiresAt === existing?.expiresAt))) throw problem(400, 'Kod działa do: data w przyszłości (albo puste – bez końca).');
+  if (out.expiresAt !== null && !(Number.isFinite(out.expiresAt) && (out.expiresAt > Date.now() || out.expiresAt === existing?.expiresAt))) throw problem(400, 'Do kiedy można go zdobyć: data w przyszłości (albo puste – bez końca).');
+  // a start that has passed already means „od zaraz”
+  out.startsAt = num(body.startsAt, existing?.startsAt ?? null);
+  if (out.startsAt !== null && !Number.isFinite(out.startsAt)) throw problem(400, 'Od kiedy: wybierz datę w kalendarzu (albo puste – od zaraz).');
+  if (out.startsAt !== null && out.startsAt <= Date.now() && out.startsAt !== existing?.startsAt) out.startsAt = null;
+  if (out.startsAt !== null && out.expiresAt !== null && out.expiresAt <= out.startsAt) throw problem(400, 'Koniec musi być po początku – popraw „Od kiedy” albo „Do kiedy”.');
   out.price = num(body.price, existing?.price ?? null);
   if (out.price !== null && (!Number.isInteger(out.price) || out.price < 1 || out.price > MAX_PRICE)) throw problem(400, `Cena w sklepie: liczba młotków od 1 do ${MAX_PRICE} (albo puste – przedmiot tylko na kod).`);
   out.og = body.og === undefined ? existing?.og ?? false : body.og === true;
@@ -814,7 +826,12 @@ function updateItem(id, body) {
   const item = findItem(id);
   if (!item) throw problem(404, 'Nie ma takiego przedmiotu.');
   if (Object.keys(body).length === 1 && body.active !== undefined) item.active = body.active !== false;
-  else {
+  else if (body.end === true) {
+    // „Zakończ teraz”: over from this moment – who has it keeps it, nobody new gets it
+    if (item.expiresAt && Date.now() >= item.expiresAt) throw problem(409, 'Ta edycja już się skończyła.');
+    item.expiresAt = Date.now();
+    if (item.startsAt > item.expiresAt) item.startsAt = null;
+  } else {
     const fields = itemFields(body, { existing: item });
     if (body.picture && (item.type === 'cape' || item.type === 'skin')) {
       const upload = pictureOf(body.picture, item.type);
@@ -852,17 +869,52 @@ function takeBack(id, mc) {
 
 const holds = (owner, now) => owner && (owner.until == null || owner.until > now);
 
+/** The catalogue's key of what an item gives ('<kind>/<id>') – null for one with its own picture (a cape, a skin). */
+const thingOf = (item) => (item.type === 'cosmetic' && item.ref ? `${item.ref.slot}/${item.ref.id}` : item.type === 'emote' ? `emote/${item.emote}` : null);
+/**
+ * When an item can be got: { from, until } – its own dates together with the limited edition of the catalogue thing it
+ * gives (the later start, the earlier end) – null: always.
+ */
+function windowOf(item) {
+  const key = thingOf(item);
+  return limited.both({ from: item.startsAt, until: item.expiresAt }, key ? limited.editionOf(key) : null);
+}
+/**
+ * The dates players are told as „Edycja limitowana” – null when there is no edition. An item's own date makes one when
+ * the item is something nobody else sells: its own picture, an OG piece, a thing on the Sklep's „Tylko w Sklepie”. A
+ * plain code for a thing the Sklep sells anyway only stops working – that is no edition, unless the thing itself has one.
+ */
+function editionOf(item) {
+  const key = thingOf(item);
+  const own = item.expiresAt && (!key || item.og || item.price != null) ? { from: item.startsAt, until: item.expiresAt } : null;
+  return limited.both(own, key ? limited.editionOf(key) : null);
+}
+/**
+ * Why nobody new can get the item now – a Polish sentence, or null when it can be got, as far as its dates go. An edition
+ * says so (limited.refusal); a plain code only says when it worked – and never stops a prize the owner picked himself.
+ */
+function lateFor(item, { now = Date.now(), wonAt = null, prize = false, after = '' } = {}) {
+  const edition = limited.refusal(editionOf(item), item.name, { now, wonAt, after });
+  if (edition || prize) return edition;
+  const win = windowOf(item);
+  const state = limited.stateOf(win, now);
+  if (state === 'over') return `Ten kod działał do ${limited.moment(win.until)}.`;
+  return state === 'waits' ? `Ten kod zacznie działać ${limited.moment(win.from)} – wpisz go wtedy jeszcze raz.` : null;
+}
+
 /**
  * The item becomes the account's (a code typed in, or bought in „Sklep”): the rules of who may have it, the piece's
  * number, how long it stays. prize: a prize the owner picked himself (a Discord giveaway – shop.prizeThing): the code
- * being off or over, its nick list and Hammer+ only do not stop it – the number of pieces does. → { item, owner, already }
+ * being switched off, its nick list and Hammer+ only do not stop it – the number of pieces and the end of its edition do
+ * (wonAt: when the right to it arose – a win before the end counts). → { item, owner, already }
  */
-function take(item, account, { plus = false, now = Date.now(), shop = false, prize = false } = {}) {
+function take(item, account, { plus = false, now = Date.now(), shop = false, prize = false, wonAt = null } = {}) {
   const mine = item.owners.find((o) => o.mc === account.mc);
   if (holds(mine, now)) return { item, owner: mine, already: true };
+  if (!prize && !item.active) throw problem(410, shop ? 'Tego przedmiotu nie ma już w sklepie.' : 'Ten kod już nie działa.');
+  const late = lateFor(item, { now, wonAt, prize, after: shop ? 'Nic nie zostało pobrane.' : prize ? '' : 'Kod nie został zużyty.' });
+  if (late) throw problem(410, late);
   if (!prize) {
-    if (!item.active) throw problem(410, shop ? 'Tego przedmiotu nie ma już w sklepie.' : 'Ten kod już nie działa.');
-    if (item.expiresAt && now > item.expiresAt) throw problem(410, shop ? `Ten przedmiot był w sklepie do ${date(item.expiresAt)}.` : `Ten kod działał do ${date(item.expiresAt)}.`);
     if (item.nicks?.length && !item.nicks.includes(String(account.name ?? '').toLowerCase())) throw problem(403, shop ? 'Ten przedmiot jest przypisany do innego konta Minecraft.' : 'Ten kod jest przypisany do innego konta Minecraft.');
     if (item.plusOnly && !plus) throw problem(403, 'Ten przedmiot jest tylko dla graczy z Hammer+ – wpisz najpierw swój kod Hammer+ (Sklep → „Hammer+ i młotki” → „Mam kod”).');
   }
@@ -898,7 +950,7 @@ function redeem(codeRaw, account, { plus = false, now = Date.now() } = {}) {
 
 /** Can this account still get the item (in „Sklep”)? → null, or the Polish sentence why not. */
 function unavailable(item, account, { plus = false, now = Date.now() } = {}) {
-  if (!item.active || (item.expiresAt && now > item.expiresAt)) return 'Nie ma go już w sklepie.';
+  if (!item.active || lateFor(item, { now })) return 'Nie ma go już w sklepie.';
   if (item.nicks?.length && !item.nicks.includes(String(account?.name ?? '').toLowerCase())) return 'Dla wybranych kont.';
   if (item.maxPeople != null && item.owners.length >= item.maxPeople) return 'Wyprzedane.';
   if (item.plusOnly && !plus) return 'Tylko dla graczy z Hammer+.';
@@ -952,9 +1004,10 @@ const isItemCape = (cape) => typeof cape === 'string' && /^item\/[0-9a-f]{16}$/.
 /** Is there an item behind this 'item/<key>' cape? */
 const itemCapeExists = (cape) => isItemCape(cape) && Boolean(itemOfCape(cape));
 
-/** An item as the launcher shows it (owner: what this account has of it). */
+/** An item as the launcher shows it (owner: what this account has of it). limited: { until, from? } – its limited edition. */
 function publicItem(item, owner = null) {
   const key = keyOf(item);
+  const edition = limited.publicOf(editionOf(item));
   return {
     id: item.id, name: item.name, description: item.description || '', type: item.type, og: Boolean(item.og), plusOnly: Boolean(item.plusOnly),
     ...(item.maxPeople != null && { total: item.maxPeople }),
@@ -966,6 +1019,7 @@ function publicItem(item, owner = null) {
     ...(item.type === 'sky' && { sky: item.sky }),
     ...((item.shop || owner?.shop) && { shop: true }), // bought with młotki in „Sklep”
     ...(item.earned && { earned: true }), // a title earned by playing (src/web/titles.js)
+    ...(edition && !item.earned && { limited: edition }),
   };
 }
 
@@ -994,11 +1048,14 @@ const ownerRow = (o, now = Date.now()) => ({ mc: o.mc, nick: o.nick, n: o.n, at:
 
 function itemRow(item, now = Date.now()) {
   const holding = item.owners.filter((o) => holds(o, now));
-  const state = !item.active ? 'off' : item.expiresAt && now > item.expiresAt ? 'expired' : item.maxPeople != null && item.owners.length >= item.maxPeople ? 'gone' : 'on';
+  const at = limited.stateOf(windowOf(item), now);
+  const state = !item.active ? 'off' : at === 'over' ? 'expired' : item.maxPeople != null && item.owners.length >= item.maxPeople ? 'gone' : at === 'waits' ? 'waits' : 'on';
   return {
     id: item.id, code: item.code, name: item.name, description: item.description, type: item.type, typeName: kindName(item),
     variant: item.variant ?? null, ref: item.ref ?? null, refName: item.ref ? `${SLOT_NAMES[item.ref.slot]}: ${NAMES[item.ref.slot]?.[item.ref.id] ?? item.ref.id}` : item.emote ? `Emotka: ${NAMES.emote[item.emote] ?? item.emote}` : null, emote: item.emote ?? null,
-    og: item.og, maxPeople: item.maxPeople, plusOnly: item.plusOnly, price: item.price ?? null, bought: item.owners.filter((o) => o.shop).length, nicks: item.nicks ?? [], expiresAt: item.expiresAt, days: item.days, active: item.active, state,
+    og: item.og, maxPeople: item.maxPeople, plusOnly: item.plusOnly, price: item.price ?? null, bought: item.owners.filter((o) => o.shop).length, nicks: item.nicks ?? [], startsAt: item.startsAt ?? null, expiresAt: item.expiresAt, days: item.days, active: item.active, state,
+    // window: when it can really be got (its own dates and the edition of the thing it gives); edition: players see „Edycja limitowana”
+    window: windowOf(item), edition: Boolean(editionOf(item)),
     picture: keyOf(item) ? `/api/launcher/items/${keyOf(item)}.png` : null, size: item.picture ? `${item.picture.width}×${item.picture.height}` : null,
     owners: item.owners.length, holding: holding.length,
     recent: item.owners.slice(-30).reverse().map((o) => ownerRow(o, now)),
@@ -1011,6 +1068,6 @@ module.exports = {
   normalize, taken, promos, findPromo, addPromo, updatePromo, removePromo, promoFields, quote, recordUse, promoRow, promoLabel, told, supported, heldBy, minimum, money,
   ownPercent, percentOf, discounts, spanLabel, discountList,
   REWARD_TYPES, MAX_REWARD, rewardOf, rewardLabel, rewarded,
-  items, findItem, itemByCode, addItem, updateItem, removeItem, takeBack, stagePicture, checkPicture, pngSize, redeem, take, unavailable, addSource, ownedBy, MAX_PRICE,
+  items, findItem, itemByCode, addItem, updateItem, removeItem, takeBack, stagePicture, checkPicture, pngSize, redeem, take, unavailable, thingOf, windowOf, editionOf, lateFor, addSource, ownedBy, MAX_PRICE,
   capeUntil, cosmeticUntil, emoteUntil, pictureFile, isItemCape, itemCapeExists, currentCape, itemOfCape, publicItem, unlocked, itemRow, ownerRow, keyOf, capeId,
 };

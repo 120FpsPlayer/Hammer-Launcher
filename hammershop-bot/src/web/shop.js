@@ -27,6 +27,10 @@
  * A thing can also be won (prizeThing – a Discord giveaway): it becomes the account's the very way a purchase makes it
  * (`owned` for the catalogue, codes.take for an item on a code), once per win, and nothing is taken for it.
  *
+ * A thing of the catalogue can be a limited edition (src/web/limited.js – the owner, 24 December): from a day, until a
+ * day. Then it is on the shelves only while the edition runs; after its end nobody new gets it by any way, and whoever has
+ * it keeps it (setLimited, limitedRows – /admin → „Sklep” → „Edycje limitowane”).
+ *
  * What an account bought counts wherever an item on a code counts (codes.ownedBy – this module is one of its sources):
  * wearing it, other players seeing it, Hammer Client's `unlocked` list – also in launchers that know nothing of a shop.
  *
@@ -43,6 +47,7 @@ const crypto = require('node:crypto');
 const store = require('./store');
 const codes = require('./codes');
 const plusset = require('./plusset'); // what Hammer+ gives for free, and its discount on the rest
+const limited = require('./limited'); // „Edycja limitowana”: until when a thing can be got
 
 const problem = (status, message) => Object.assign(new Error(message), { status });
 const line = (value, max) => String(value ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
@@ -163,6 +168,17 @@ function untilMidnight(now = Date.now()) {
   return Math.max(1000, (86_400 - (h * 3600 + m * 60 + s)) * 1000);
 }
 
+/**
+ * The limited edition of a thing by its key – a catalogue thing's own, or the one of an item on a code ('item/<id>') –
+ * { from, until } | null. What the pickers (giveaways, gift codes) and the offers ask.
+ */
+function editionOf(key) {
+  const id = /^item\/([0-9a-f]{10})$/.exec(String(key ?? ''))?.[1];
+  if (!id) return limited.editionOf(key);
+  const item = codes.findItem(id);
+  return item ? codes.editionOf(item) : null;
+}
+
 // ───────────── Settings ─────────────
 const data = (create = false) => store.shop(create);
 const whole = (value, min, max) => (Number.isInteger(value) && value >= min && value <= max ? value : null);
@@ -234,13 +250,13 @@ function needsLauncher(item, launcher) {
 }
 /** The version a thing waits for, while the published launcher is older (the pickers say it) – null: everybody has it. */
 const waitsFor = (entry) => (onShelf(entry) ? null : WAITS_FOR);
-/** The thing's price on the shelves: 0 while it waits for its launcher. */
-const shelfPrice = (entry, launcher = null) => (onShelf(entry, launcher) ? basePrice(entry) : 0);
+/** The thing's price on the shelves: 0 while it waits for its launcher, and outside its limited edition. */
+const shelfPrice = (entry, launcher = null, now = Date.now()) => (onShelf(entry, launcher) && limited.open(entry.key, now) ? basePrice(entry) : 0);
 
-function pickedDeal(day) {
+function pickedDeal(day, now = Date.now()) {
   const d = data();
   const entry = typeof d.dealKey === 'string' ? SALE.get(d.dealKey) : null;
-  if (!entry || (d.dealDay && d.dealDay !== day) || !(shelfPrice(entry) > 0)) return null;
+  if (!entry || (d.dealDay && d.dealDay !== day) || !(shelfPrice(entry, null, now) > 0)) return null;
   return entry;
 }
 /**
@@ -249,18 +265,20 @@ function pickedDeal(day) {
  */
 function dealOf(now = Date.now()) {
   const percent = dealPercent();
-  // (the random deal passes over the cape makers – everybody with Hammer+ has them; the owner can still pick one)
-  const list = percent ? FOR_SALE.filter((e) => shelfPrice(e) > 0 && e.priceKind !== 'capeMaker') : [];
+  // (the random deal passes over the cape makers – everybody with Hammer+ has them – and over every limited edition: one
+  // that ends at 18:00 would change everybody's deal in the middle of the day; the owner can still pick either)
+  const list = percent ? FOR_SALE.filter((e) => shelfPrice(e, null, now) > 0 && e.priceKind !== 'capeMaker' && !limited.isLimited(e.key)) : [];
   if (!list.length) return null;
   const day = dayOf(now);
-  const picked = pickedDeal(day);
+  const picked = pickedDeal(day, now);
   const entry = picked ?? list[crypto.createHash('sha1').update(`deal:${day}`).digest().readUInt32BE(0) % list.length];
   const was = basePrice(entry);
   const price = discounted(was, percent);
   return price < was ? { key: entry.key, percent, was, price, day, picked: Boolean(picked) } : null;
 }
-/** What a thing of the catalogue costs now – 0: not sold. */
+/** What a thing of the catalogue costs now – 0: not sold (also before and after its limited edition). */
 function priceOf(entry, now = Date.now()) {
+  if (!limited.open(entry.key, now)) return 0;
   const deal = dealOf(now);
   return deal?.key === entry.key ? deal.price : basePrice(entry);
 }
@@ -310,6 +328,16 @@ function boughtBy(mc) {
 }
 codes.addSource(boughtBy);
 
+/** When the account got each catalogue thing it holds: Map('<kind>/<id>' → ms) – the first time, whichever way. */
+function gotAt(mc, now = Date.now()) {
+  const out = new Map();
+  for (const { item, owner } of codes.ownedBy(mc, now)) {
+    const key = codes.thingOf(item);
+    if (key && Number.isFinite(owner?.at)) out.set(key, Math.min(out.get(key) ?? Infinity, owner.at));
+  }
+  return out;
+}
+
 /**
  * The catalogue keys an account holds whichever way – a code, the shop: Set('<kind>/<id>' | 'item/<id>').
  * forGood: only what stays (bought, won, or from a code without an end) – not what a code gave for some days.
@@ -346,6 +374,8 @@ function packsJson(currency) {
  * Hammer+, Hammer+'s own – plusOff: its percent); plusPrice: what an account without Hammer+ would pay with it.
  * moving (a moving cape), duo (an emote for two); left / total / endsAt / og / picture… on an exclusive one, locked
  * (why this account cannot buy it). An exclusive thing has its own price – Hammer+ takes nothing off it.
+ * limited: { until, from? } – a limited edition: outside it only its owners get the entry (got: when they got it), so a
+ * launcher that knows nothing of editions simply has no such thing to sell.
  */
 function catalogue(account, { plus = false, now = Date.now(), launcher = null } = {}) {
   const held = account?.mc ? codes.ownedBy(account.mc, now) : [];
@@ -356,20 +386,24 @@ function catalogue(account, { plus = false, now = Date.now(), launcher = null } 
     if (item.price == null) continue;
     const owner = held.find((h) => h.item === item)?.owner ?? null;
     const why = owner ? null : codes.unavailable(item, account, { plus, now });
-    const gone = !item.active || (item.expiresAt && now > item.expiresAt) || (item.nicks?.length && why);
+    const gone = !item.active || codes.lateFor(item, { now }) || (item.nicks?.length && why);
     if (gone && !owner) continue;
     out.push({
       ...codes.publicItem(item, owner),
       key: `item/${item.id}`, kind: 'exclusive', price: item.price, owned: Boolean(owner), plus: false,
       ...(item.maxPeople != null && { left: Math.max(0, item.maxPeople - item.owners.length) }),
       ...(item.expiresAt && { endsAt: item.expiresAt }),
+      ...(owner && { got: owner.at }),
       ...(why && { locked: why }),
     });
   }
+  const got = keys.size ? gotAt(account.mc, now) : new Map();
   for (const e of FOR_SALE) {
     const base = basePrice(e);
     const owned = keys.has(e.key);
     if ((!base || !onShelf(e, launcher)) && !owned) continue; // (launcher: the asking launcher's version – see NEW_IN_206)
+    const edition = limited.editionOf(e.key);
+    if (edition && !owned && limited.stateOf(edition, now) !== 'runs') continue;
     const today = deal?.key === e.key;
     const normal = today ? deal.price : base; // without Hammer+
     const cheaper = withPlus(normal); // with Hammer+
@@ -379,6 +413,7 @@ function catalogue(account, { plus = false, now = Date.now(), launcher = null } 
       ...(price < base && { was: base }), ...(today && { deal: deal.percent }),
       ...(cheaper < normal && e.priceKind !== 'capeMaker' && (plus ? { plusOff: plusset.percent() } : { plusPrice: cheaper })),
       ...(e.priceKind === 'capeMoving' && { moving: true }), ...(e.kind === 'emote' && codes.DUO_EMOTES.includes(e.id) && { duo: true }),
+      ...(edition && { limited: limited.publicOf(edition), ...(owned && got.has(e.key) && { got: got.get(e.key) }) }),
     });
   }
   return out;
@@ -400,14 +435,22 @@ function dailyOf(mc, { plus = false, now = Date.now() } = {}) {
   return { amount, available: Boolean(plus && amount > 0 && !claimed), claimed, resetsIn: untilMidnight(now) };
 }
 
+/**
+ * Every limited edition of the catalogue this launcher knows, running or not: { '<kind>/<id>': { until, from? } } – the
+ * launcher's wardrobe says „Już niedostępna” (or „Wkrótce”) on a thing the shelves no longer (or do not yet) have.
+ */
+const editionsFor = (launcher = null) => Object.fromEntries(limited.editions().filter((x) => SALE.has(x.key) && onShelf(SALE.get(x.key), launcher)).map((x) => [x.key, limited.publicOf(x)]));
+
 /** The whole shop for one account – what GET /api/launcher/shop answers. */
 function stateFor(account, { plus = false, now = Date.now(), currency = 'pln', payments = false, launcher = null } = {}) {
   const w = walletOf(account.mc);
   const deal = dealOf(now);
   return {
+    now, // the website's clock – the launcher counts the limited editions down by it, not by the computer's own
     hammers: w?.balance ?? 0,
     plus: Boolean(plus),
     plusPercent: plusset.percent(), // what Hammer+ takes off the catalogue
+    limited: editionsFor(launcher),
     daily: dailyOf(account.mc, { plus, now }),
     payments: Boolean(payments),
     packs: packsJson(currency),
@@ -434,6 +477,8 @@ function buy(account, keyRaw, { plus = false, now = Date.now() } = {}) {
     const item = codes.findItem(itemId);
     if (!item || item.price == null) throw problem(404, GONE);
     if (codes.ownedBy(account.mc, now).some((h) => h.item === item)) throw problem(409, 'Masz już ten przedmiot.');
+    const late = codes.lateFor(item, { now, after: 'Nic nie zostało pobrane.' });
+    if (late) throw problem(410, late); // (said before „brakuje Ci młotków” – more młotki would not help)
     if (balance < item.price) throw short(item.price);
     const got = codes.take(item, account, { plus, now, shop: true }); // says why not: sold out, Hammer+ only, gone
     const w = move(account.mc, -item.price, 'buy', item.name, { nick: account.name, now, key });
@@ -441,9 +486,12 @@ function buy(account, keyRaw, { plus = false, now = Date.now() } = {}) {
     return { key, name: item.name, price: item.price, hammers: w.balance, item: codes.publicItem(item, got.owner), ...(support && { support }) };
   }
   const entry = BY_KEY.get(key);
+  if (entry && heldKeys(account.mc, now).has(key)) throw problem(409, 'Masz już ten przedmiot.');
+  // A limited edition: the website's clock at this very moment decides – a page left open past the end buys nothing.
+  const late = entry ? limited.refusal(limited.editionOf(key), labelOf(entry), { now, after: 'Nic nie zostało pobrane.' }) : null;
+  if (late) throw problem(410, late);
   const price = entry ? priceFor(entry, now, plus) : 0;
   if (!price) throw problem(404, GONE);
-  if (heldKeys(account.mc, now).has(key)) throw problem(409, 'Masz już ten przedmiot.');
   // What the account's running Hammer+ already gives is theirs – nothing to buy (the owner, 19 December: „jak już masz te
   // rzeczy, to żeby pisało, że posiadasz już”); once Hammer+ ends it is on sale for them again.
   if (plus && plusset.covers(key)) throw problem(409, 'Masz to już w swoim Hammer+ – działa, dopóki masz Hammer+.');
@@ -655,9 +703,11 @@ function prize(keyRaw, account, amountRaw, { note = '', now = Date.now() } = {})
  * pieces still counts; the code being off or over does not, the owner picked it). Written under `key` in the same save,
  * so asking again – a second click, another route, a restart – gives the first answer back and hands nothing out.
  * An account that already holds it for good gets nothing new (had: true) – nothing is doubled and nothing paid instead.
+ * A limited edition that is over gives nothing any more (410 with the sentence, nothing written) – unless the right to the
+ * prize arose while it ran: wonAt (a giveaway drawn, a contest ended, an offer's payment page opened in time).
  * → { thing, name, mc, nick, at, had, n?, already }
  */
-function prizeThing(keyRaw, account, thingRaw, { now = Date.now() } = {}) {
+function prizeThing(keyRaw, account, thingRaw, { now = Date.now(), wonAt = null } = {}) {
   const key = line(keyRaw, 160);
   const thing = String(thingRaw ?? '');
   if (!key) throw problem(400, 'Nagroda bez klucza – nie wiadomo, za co jest.');
@@ -671,12 +721,14 @@ function prizeThing(keyRaw, account, thingRaw, { now = Date.now() } = {}) {
   if (itemId) {
     const item = codes.findItem(itemId);
     if (!item) throw problem(404, 'Tego przedmiotu już nie ma – zespół wyda nagrodę ręcznie.');
-    const got = codes.take(item, { mc: account.mc, name }, { now, prize: true });
+    const got = codes.take(item, { mc: account.mc, name }, { now, prize: true, wonAt });
     record = { thing, name: item.name, mc: account.mc, nick: got.owner.nick || name, at: now, had: got.already, ...(Number.isInteger(got.owner.n) && { n: got.owner.n }) };
   } else {
     const entry = BY_KEY.get(thing);
     if (!entry) throw problem(404, 'Tej rzeczy nie ma już w Sklepie – zespół wyda nagrodę ręcznie.');
     const had = heldKeys(account.mc, now, { forGood: true }).has(thing);
+    const late = had ? null : limited.refusal(limited.editionOf(thing), labelOf(entry), { now, wonAt });
+    if (late) throw problem(410, late);
     if (!had) own(account.mc, thing, now);
     const w = walletOf(account.mc, true);
     if (name) w.nick = name;
@@ -773,6 +825,7 @@ function setSettings(body = {}, now = Date.now()) {
     const entry = SALE.get(next.dealKey);
     const price = whole(next.items[entry.key], 0, codes.MAX_PRICE) ?? whole(next.kinds[entry.priceKind], 1, codes.MAX_PRICE) ?? KINDS[entry.priceKind].price;
     if (!price) throw problem(400, `Okazja dnia: „${labelOf(entry)}” nie jest w sprzedaży (cena 0) – wybierz inną rzecz albo „Losowa”.`);
+    if (!limited.open(entry.key, now) && next.dealKey !== d.dealKey) throw problem(400, `Okazja dnia: „${labelOf(entry)}” to edycja limitowana, której teraz nie można kupić – wybierz inną rzecz albo „Losowa”.`);
   }
   Object.assign(d, next);
   if (!d.dealKey) {
@@ -795,8 +848,81 @@ function settingsJson(now = Date.now()) {
       : null,
     kinds: Object.entries(KINDS).map(([id, k]) => ({ id, name: k.name, price: kindPrice(id), standard: k.price, things: FOR_SALE.filter((e) => e.priceKind === id).length })),
     // plus: free with Hammer+ now, plusDefault: in the set as the code has it
-    things: FOR_SALE.map((e) => ({ key: e.key, kind: e.priceKind, name: labelOf(e), price: basePrice(e), own: Number.isInteger(data().items?.[e.key]), plus: plusset.covers(e.key), plusDefault: plusset.byDefault(e.key), ...(plusset.FEATURES.includes(e.key) && { plusFixed: true }) })),
+    things: FOR_SALE.map((e) => ({ key: e.key, kind: e.priceKind, name: labelOf(e), price: basePrice(e), own: Number.isInteger(data().items?.[e.key]), plus: plusset.covers(e.key), plusDefault: plusset.byDefault(e.key), ...(plusset.FEATURES.includes(e.key) && { plusFixed: true }), ...(limited.isLimited(e.key) && { limited: { ...limited.publicOf(limited.editionOf(e.key)), state: limited.stateOf(limited.editionOf(e.key), now) } }) })),
   };
+}
+
+// ───────────── „Edycje limitowane” – the owner's side ─────────────
+/** How many accounts have a catalogue thing now, whichever way: bought, won, or from an item on a code that gives it. */
+function ownersOf(key, now = Date.now()) {
+  const who = new Set();
+  for (const [mc, w] of Object.entries(data().wallets ?? {})) if (w.owned && Object.hasOwn(w.owned, key)) who.add(mc);
+  for (const item of codes.items()) if (codes.thingOf(item) === key) for (const o of item.owners) if (o.until == null || o.until > now) who.add(o.mc);
+  return who.size;
+}
+/** The editions as the panel lists them: what runs (the nearest end first), what waits, what is over (the newest first). */
+function limitedRows(now = Date.now()) {
+  const ORDER = { runs: 0, waits: 1, over: 2 };
+  return limited
+    .editions()
+    .filter((x) => SALE.has(x.key))
+    .map((x) => {
+      const e = SALE.get(x.key);
+      return { key: x.key, name: labelOf(e), kind: e.kind, from: x.from, until: x.until, at: x.at, state: limited.stateOf(x, now), price: basePrice(e), owners: ownersOf(x.key, now), ...(waitsFor(e) && { waits: waitsFor(e) }) };
+    })
+    .sort((a, b) => ORDER[a.state] - ORDER[b.state] || (a.state === 'over' ? b.until - a.until : a.state === 'waits' ? a.from - b.from : a.until - b.until));
+}
+/**
+ * The limited editions anybody can buy in the Sklep right now, the nearest end first – what #🔥 oferty-dnia tells: things
+ * of the catalogue and priced items on a code (not one for chosen accounts, nor one that is sold out), only what the
+ * PUBLISHED launcher has (onShelf). → [{ key, name, price, until, from | null, at (names the edition), left | null }]
+ */
+function limitedNow(now = Date.now()) {
+  const out = [];
+  for (const x of limited.editions()) {
+    const e = SALE.get(x.key);
+    const price = e ? shelfPrice(e, null, now) : 0;
+    if (price > 0) out.push({ key: x.key, name: labelOf(e), price, until: x.until, from: x.from, at: x.at, left: null });
+  }
+  for (const item of codes.items()) {
+    const win = item.price != null && item.active ? codes.editionOf(item) : null;
+    const thing = BY_KEY.get(codes.thingOf(item) ?? '');
+    const left = item.maxPeople != null ? Math.max(0, item.maxPeople - item.owners.length) : null;
+    if (!win || limited.stateOf(win, now) !== 'runs' || item.nicks?.length || left === 0 || (thing && !onShelf(thing))) continue;
+    out.push({ key: `item/${item.id}`, name: item.name, price: item.price, until: win.until, from: win.from, at: item.createdAt, left });
+  }
+  return out.sort((a, b) => a.until - b.until);
+}
+/**
+ * Sets, changes, ends or takes off the limited edition of a catalogue thing: { key, from (ms | null – from now), until
+ * (ms), outOfPlus (true: take it out of Hammer+'s set too) } | { key, end: true } | { key, clear: true }.
+ * A thing in the Hammer+ set is refused with inPlus: true until the owner says to take it out: Hammer+ only lends its
+ * set, so after the end the thing would go away with Hammer+ and could never be bought. → { change: 'set' | 'changed' |
+ * 'ended' | 'cleared', row (as limitedRows – null after clear), outOfPlus }
+ */
+function setLimited(body = {}, { by = null, now = Date.now() } = {}) {
+  const key = String(body.key ?? '');
+  const entry = SALE.get(key);
+  if (!entry) throw problem(400, 'Wybierz rzecz ze Sklepu.');
+  if (plusset.FEATURES.includes(key)) throw problem(400, 'Kreator peleryny i własna peleryna są zawsze w Hammer+ – nie mogą być edycją limitowaną.');
+  const rowOf = () => limitedRows(now).find((r) => r.key === key) ?? null;
+  if (body.clear === true) {
+    if (!limited.clear(key)) throw problem(404, 'Ta rzecz nie jest limitowana – odśwież stronę.');
+    return { change: 'cleared', row: null, name: labelOf(entry), outOfPlus: false };
+  }
+  if (body.end === true) {
+    limited.end(key, now);
+    return { change: 'ended', row: rowOf(), name: labelOf(entry), outOfPlus: false };
+  }
+  const before = limited.editionOf(key);
+  const win = limited.cleanWindow({ from: body.from, until: body.until }, { before, now });
+  const inPlus = plusset.covers(key);
+  if (inPlus && body.outOfPlus !== true) {
+    throw Object.assign(problem(409, `„${labelOf(entry)}” jest teraz w zestawie Hammer+ – a rzecz z zestawu nie może być limitowana. Zaznacz „Wyjmij z zestawu Hammer+” i zapisz jeszcze raz.`), { inPlus: true });
+  }
+  if (inPlus) data(true).plusSet = plusset.nextOverrides({ [key]: false }, (k) => SALE.has(k));
+  limited.set(key, win, { by, now });
+  return { change: before ? 'changed' : 'set', row: rowOf(), name: labelOf(entry), outOfPlus: inPlus };
 }
 
 /** One wallet as the panel shows it – null when the account never had one. */
@@ -835,6 +961,7 @@ function adminJson(currency = 'pln', now = Date.now()) {
   return {
     packs: packsJson(currency), standardPacks: !Array.isArray(data().packs), maxPacks: MAX_PACKS,
     ...settingsJson(now),
+    limited: limitedRows(now), now,
     currency, minimum: codes.minimum(currency),
     stats: { wallets: all.length, hammers: sum((w) => w.balance), got: sum((w) => w.got), spent: sum((w) => w.spent), things: sum((w) => Object.keys(w.owned ?? {}).length) },
     top, recent,
@@ -845,5 +972,5 @@ module.exports = {
   HAMMER, KINDS, SKIES, MOVING_CAPES, CAPE_MAKERS, DEFAULT_PACKS, BUILT_IN, FOR_SALE, NEW_IN_206, NEW_KINDS_IN_206, onShelf, waitsFor, needsLauncher, shelfPrice, olderThan, DAILY, DEAL, MAX_PACKS, MAX_PRIZE, SUPPORT_PERCENT, SUPPORT_DAYS,
   support, stopSupport, supportJson, supportReward, supportersOf, supportTerms,
   dayOf, untilMidnight, dealOf, priceOf, priceFor, withPlus, plusUnlocked, plusPercent, basePrice, packs, packsJson, catalogue, dailyOf, stateFor, balanceOf, walletOf, walletRow,
-  buy, claim, packOrder, promoFor, rewardCreator, creditOrder, grant, prize, prizeThing, prizePaid, heldKeys, setPacks, setSettings, settingsJson, adminJson, walletRows, moveRows, virtualId, labelOf,
+  buy, claim, packOrder, promoFor, rewardCreator, creditOrder, grant, prize, prizeThing, prizePaid, heldKeys, setPacks, setSettings, settingsJson, setLimited, limitedRows, limitedNow, ownersOf, editionsFor, editionOf, adminJson, walletRows, moveRows, virtualId, labelOf,
 };

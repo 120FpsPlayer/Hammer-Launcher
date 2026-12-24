@@ -326,6 +326,10 @@ textarea:focus { outline: none; border-color: #ffa94d99; box-shadow: 0 0 0 3px #
 .pf { display: grid; gap: 4px; font-size: 13px; }
 .pf-label { color: var(--soft); font-size: 12px; }
 .pf input, .pf textarea, .pf select { width: 100%; }
+/* a date with its hour („Edycja limitowana”): the page's own look for the browser's field, one under the other where two do not fit */
+.pf input[type="datetime-local"] { min-width: 0; color-scheme: dark; background: rgba(10, 7, 5, .55); color: inherit; border: 1px solid rgba(255, 214, 160, .2); border-radius: 10px; padding: 9px 11px; font: inherit; }
+.pf input[type="datetime-local"]:focus { outline: none; border-color: var(--accent); }
+.pf-grid:has(input[type="datetime-local"]) { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
 .pf .hint { color: var(--muted, var(--soft)); font-size: 12px; }
 .pf-grid { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
 /* giveaway_discord: the prizes the bot hands out, one chip each (✕ takes it out) */

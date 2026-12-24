@@ -68,6 +68,9 @@ async function withLauncher({ patch = null, arg = null, width = 1240, height = 7
   }
 }
 
+/** The page is translated in the frame after it changed (js/i18n.js) – on a busy computer the Polish text can be read before that. */
+const translated = (page) => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
+
 /** A click with one progress event of a downloading game between the press and the release of the mouse button. */
 async function clickDuringDownload(page, locator) {
   await locator.first().scrollIntoViewIfNeeded();
@@ -1660,14 +1663,125 @@ ui('Sklep: the wardrobe stands on three shelves – Ubrania, Akcesoria, Aury; a 
     await nav('Shop');
     await page.locator('.shop-tab[data-tab="clothes"]').click();
     await until(() => document.querySelectorAll('.shop-item').length === 64);
+    await translated(page);
     assert.match(await page.locator('.shop-item[data-key="shirt/leather"]').innerText(), /Leather jacket[\s\S]*Shirt \/ hoodie/);
     assert.match(await page.locator('.shop-tab[data-tab="gear"]').innerText(), /Accessories/);
     await nav('Skin');
     await page.locator('.wr-tab[data-tab="extras"]').click();
     await until(() => document.querySelectorAll('.hcos-group').length === 3);
+    await translated(page);
     assert.deepEqual(await page.locator('.hcos-group b').allInnerTexts(), ['Clothes', 'Cosmetics', 'Glow']);
     assert.deepEqual(await page.locator('.hcos-slot b').allInnerTexts(), ['Shirt', 'Trousers', 'Shoes', 'On the hands']);
     assert.equal(await page.locator('.hcos[data-cosmetic="spacesuit"] > b').innerText(), 'Space suit');
+  });
+});
+
+/* ── „Edycja limitowana” (js/limited.js) ── */
+ui('Edycje limitowane: the countdown in words – days and hours, hours and minutes, the last hour in minutes; warmer on the last day; Polish plurals and English', async () => {
+  const said = async (lang) => {
+    let out = null;
+    await withLauncher({ lang }, async ({ page }) => {
+      out = await page.evaluate(() => {
+        const [M, H, D] = [60_000, 3_600_000, 86_400_000];
+        const L = window.HS.limited;
+        const times = [30 * D, 5 * D + 3 * H, 2 * D + 5 * H, 2 * D, D + H, D, 23 * H + 59 * M, 5 * H, H + M, H, 59 * M, 1 * M, 5_000, -5];
+        return {
+          words: times.map((t) => L.words(t)),
+          short: times.slice(0, 9).map((t) => L.words(t, true)),
+          heat: times.map((t) => L.heat(t)),
+          states: [L.stateOf(null), L.stateOf({ until: 10 }, 9), L.stateOf({ until: 10 }, 10), L.stateOf({ until: 10, from: 5 }, 4), L.stateOf({ until: 10, from: 5 }, 5)],
+          open: [L.open(null), L.open({ until: Date.now() + D }), L.open({ until: Date.now() - 1 }), L.open({ from: Date.now() + H, until: Date.now() + D })],
+        };
+      });
+      const shown = await page.evaluate(async () => {
+        const el = window.HS.limited.countdown(Date.now() + 2 * 86_400_000 + 5 * 3_600_000 + 20_000);
+        document.body.append(el);
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); // (translated in the frame after it was added)
+        const text = el.innerText.replace(/\s+/g, ' ').trim();
+        el.remove();
+        return text;
+      });
+      out.shown = shown;
+    });
+    return out;
+  };
+  const pl = await said('pl');
+  assert.deepEqual(pl.words, ['30 dni', '5 dni 3 h', '2 dni 5 h', '2 dni', '1 dzień 1 h', '1 dzień', '23 h 59 min', '5 h', '1 h 1 min', '1 h', '59 min', '1 min', '1 min', '1 min']);
+  assert.deepEqual(pl.short, ['30 dni', '5 dni', '2 dni', '2 dni', '1 dzień', '1 dzień', '23 h', '5 h', '1 h']);
+  assert.deepEqual(pl.heat, ['', '', '', '', '', 'warm', 'warm', 'warm', 'warm', 'hot', 'hot', 'hot', 'hot', 'hot']);
+  assert.deepEqual(pl.states, [null, 'runs', 'over', 'waits', 'runs']);
+  assert.deepEqual(pl.open, [true, true, false, false]);
+  assert.equal(pl.shown, 'Jeszcze 2 dni 5 h');
+  assert.equal((await said('en')).shown, 'Ends in 2 days 5 h');
+});
+
+ui('Sklep → „Limitowane”: the shelf at the top, the window says until when, bought it is „Twoja od…”; nothing limited – no shelf and no tab', async () => {
+  const HOUR = 3_600_000;
+  await withLauncher({}, async ({ page, nav, until }) => {
+    await nav('Sklep');
+    await page.locator('.shop-items .shop-item').first().waitFor();
+    assert.equal(await page.locator('.shop-limited, .shop-tab[data-tab="limited"], .shop-badge.lim').count(), 0, 'as before while nothing is limited');
+    await page.evaluate((H) => window.__limited({ 'wings/galaxy': { until: Date.now() + 53 * H + 30_000 }, 'hat/pirate': { from: Date.now() + H, until: Date.now() + 80 * H }, 'pet/unicorn': { until: Date.now() - H } }), HOUR);
+    const shelf = page.locator('.shop-limited');
+    await shelf.waitFor();
+    assert.deepEqual(await shelf.locator('.shop-item').evaluateAll((x) => x.map((e) => e.dataset.key)), ['wings/galaxy'], 'only what can be got now');
+    assert.match(await shelf.innerText(), /Limitowane[\s\S]*LIMITOWANA[\s\S]*Galaktyczne skrzydła[\s\S]*700[\s\S]*Jeszcze\s+2 dni 5 h/i);
+    await page.locator('.shop-tab[data-tab="pet"]').click();
+    assert.equal(await page.locator('.shop-item[data-key="pet/unicorn"]').count(), 0, 'what is over is on no shelf');
+    await page.locator('.shop-tab[data-tab="limited"]').click();
+    assert.equal(await page.locator('.shop-items .shop-item').count(), 1);
+    await page.locator('.shop-item[data-key="wings/galaxy"]').click();
+    const box = page.locator('.modal .lim-box');
+    assert.match(await box.innerText(), /Do kupienia do \d+ \p{L}+( \d{4})?, \d\d:\d\d[\s\S]*Potem mają ją tylko ci, którzy zdążyli\.[\s\S]*2 dni 5 h/u);
+    await page.locator('.modal .btn.primary', { hasText: 'Kup za' }).click();
+    await page.locator('.modal .lim-box.own').waitFor();
+    assert.match(await page.locator('.modal .lim-box.own').innerText(), /Twoja od \d+ \p{L}+ \d{4}/u);
+    await page.locator('.modal-head button').click();
+    // the wardrobe: the player's own says so with the day; one that is over has no price and no „Kup”; one to come waits
+    await page.evaluate(() => window.HS.skinUi.open('extras', 'wings'));
+    const mine = page.locator('.hcos[data-cosmetic="galaxy"]');
+    await mine.waitFor();
+    await until(() => document.querySelector('.hcos[data-cosmetic="galaxy"] .lim-mark.own'));
+    assert.match(await mine.innerText(), /Od \d+ \p{L}+\s+Limitowana/u);
+    assert.match(await mine.getAttribute('title'), /^Edycja limitowana – masz ją od /);
+    await page.evaluate(() => window.HS.skinUi.open('extras', 'pet'));
+    const gone = page.locator('.hcos[data-cosmetic="unicorn"]');
+    await until(() => /Już niedostępna/.test(document.querySelector('.hcos[data-cosmetic="unicorn"]')?.innerText ?? ''));
+    assert.doesNotMatch(await gone.innerText(), /800|Hammer\+/);
+    await gone.click();
+    await page.locator('.modal .lim-box.over').waitFor();
+    assert.match(await page.locator('.modal').innerText(), /Już niedostępna[\s\S]*Mają ją tylko ci, którzy zdążyli\./);
+    assert.deepEqual(await page.locator('.modal-foot button').allInnerTexts(), ['Zamknij'], 'no dead „Kup”');
+    await page.locator('.modal-head button').click();
+    await page.evaluate(() => window.HS.skinUi.open('extras', 'hat'));
+    await until(() => /Wkrótce/.test(document.querySelector('.hcos[data-cosmetic="pirate"]')?.innerText ?? ''));
+    await page.locator('.hcos[data-cosmetic="pirate"]').click();
+    assert.match(await page.locator('.modal .lim-box.waits').innerText(), /Wkrótce – od /);
+  });
+});
+
+ui('A page left open past the end: the shelf and the open window change by themselves, by the website\'s clock, and the Sklep is asked again', async () => {
+  await withLauncher({}, async ({ page, nav, until }) => {
+    await nav('Sklep');
+    await page.locator('.shop-items .shop-item').first().waitFor();
+    // this computer's clock is an hour behind: the website's end is an hour and two seconds ahead of it
+    await page.evaluate(() => {
+      const st = window.__limited({ 'wings/galaxy': { until: Date.now() + 3_602_000 } });
+      const send = (skew) => window.__emit('hammers:update', { ...st, skew });
+      send(3_600_000);
+      window.__asked = 0;
+      const refresh = window.hs.hammers.refresh;
+      window.hs.hammers.refresh = async (...args) => ((window.__asked += 1), window.__limited({ 'wings/galaxy': { until: Date.now() - 1 } }), refresh(...args));
+    });
+    await page.locator('.shop-limited .shop-item[data-key="wings/galaxy"]').click();
+    await page.locator('.modal .btn.primary', { hasText: 'Kup za' }).waitFor();
+    assert.match(await page.locator('.modal .lim-box-left').innerText(), /1 min/);
+    await page.locator('.modal .lim-box.over').waitFor();
+    assert.equal(await page.locator('.modal .btn', { hasText: 'Kup za' }).count(), 0);
+    assert.equal(await page.locator('.shop-limited').count(), 0, 'the shelf is gone too');
+    assert.equal(await page.evaluate(() => window.__asked), 0, 'before the Sklep was asked');
+    await page.waitForFunction(() => window.__asked >= 1, null, { timeout: 30_000 });
+    await until(() => document.querySelector('.modal .lim-box.over'));
   });
 });
 

@@ -99,7 +99,7 @@ const HOW_TO_GIFT = 'Wpisz go w Hammer Launcherze: **Skórka → „Mam kod”**
 function giftText(guild, r, { dm = null } = {}) {
   const parts = r.gift.parts.map(rewardsLib.partWords).join(', ');
   const copy = dm === null ? '' : dm ? '\n-# Kod wysłaliśmy Ci też w wiadomości prywatnej.' : '\n-# ⚠️ Wiadomość prywatna z kodem nie doszła (zamknięte DM) – skopiuj kod stąd.';
-  return mlotki(guild, `🎁 Twój **kod-prezent**:\n\`\`\`\n${r.gift.code}\n\`\`\`\n**Co w nim jest:** ${parts}.${r.plusSkipped ? `\n${PLUS_SKIPPED}` : ''}\n${HOW_TO_GIFT}${copy}`);
+  return mlotki(guild, `🎁 Twój **kod-prezent**:\n\`\`\`\n${r.gift.code}\n\`\`\`\n**Co w nim jest:** ${parts}.${r.plusSkipped ? `\n${PLUS_SKIPPED}` : ''}\n${HOW_TO_GIFT}${r.gift.typeBy ? `\n⏳ W kodzie jest **edycja limitowana** – wpisz go najpóźniej <t:${Math.floor(r.gift.typeBy / 1000)}:f>, potem kod już jej nie da.` : ''}${copy}`);
 }
 
 /** The gift code by DM (the button's answer is gone when the window closes). → DM delivered */
