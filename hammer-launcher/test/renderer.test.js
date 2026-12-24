@@ -68,6 +68,9 @@ async function withLauncher({ patch = null, arg = null, width = 1240, height = 7
   }
 }
 
+/** The page is translated in the frame after it changed (js/i18n.js) – on a busy computer the Polish text can be read before that. */
+const translated = (page) => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
+
 /** A click with one progress event of a downloading game between the press and the release of the mouse button. */
 async function clickDuringDownload(page, locator) {
   await locator.first().scrollIntoViewIfNeeded();
@@ -1659,13 +1662,14 @@ ui('Sklep: the wardrobe stands on three shelves – Ubrania, Akcesoria, Aury; a 
   await withLauncher({ lang: 'en' }, async ({ page, nav, until }) => {
     await nav('Shop');
     await page.locator('.shop-tab[data-tab="clothes"]').click();
-    // (the page is translated just before it is painted – on a busy computer the tiles are there a moment earlier)
-    await until(() => document.querySelectorAll('.shop-item').length === 64 && /Leather/.test(document.querySelector('.shop-item[data-key="shirt/leather"]').textContent));
+    await until(() => document.querySelectorAll('.shop-item').length === 64);
+    await translated(page);
     assert.match(await page.locator('.shop-item[data-key="shirt/leather"]').innerText(), /Leather jacket[\s\S]*Shirt \/ hoodie/);
     assert.match(await page.locator('.shop-tab[data-tab="gear"]').innerText(), /Accessories/);
     await nav('Skin');
     await page.locator('.wr-tab[data-tab="extras"]').click();
     await until(() => document.querySelectorAll('.hcos-group').length === 3);
+    await translated(page);
     assert.deepEqual(await page.locator('.hcos-group b').allInnerTexts(), ['Clothes', 'Cosmetics', 'Glow']);
     assert.deepEqual(await page.locator('.hcos-slot b').allInnerTexts(), ['Shirt', 'Trousers', 'Shoes', 'On the hands']);
     assert.equal(await page.locator('.hcos[data-cosmetic="spacesuit"] > b').innerText(), 'Space suit');
@@ -1692,7 +1696,7 @@ ui('Edycje limitowane: the countdown in words – days and hours, hours and minu
       const shown = await page.evaluate(async () => {
         const el = window.HS.limited.countdown(Date.now() + 2 * 86_400_000 + 5 * 3_600_000 + 20_000);
         document.body.append(el);
-        await new Promise((r) => setTimeout(r, 60));
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); // (translated in the frame after it was added)
         const text = el.innerText.replace(/\s+/g, ' ').trim();
         el.remove();
         return text;
