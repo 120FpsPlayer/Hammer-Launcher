@@ -1659,7 +1659,8 @@ ui('Sklep: the wardrobe stands on three shelves – Ubrania, Akcesoria, Aury; a 
   await withLauncher({ lang: 'en' }, async ({ page, nav, until }) => {
     await nav('Shop');
     await page.locator('.shop-tab[data-tab="clothes"]').click();
-    await until(() => document.querySelectorAll('.shop-item').length === 64);
+    // (the page is translated just before it is painted – on a busy computer the tiles are there a moment earlier)
+    await until(() => document.querySelectorAll('.shop-item').length === 64 && /Leather/.test(document.querySelector('.shop-item[data-key="shirt/leather"]').textContent));
     assert.match(await page.locator('.shop-item[data-key="shirt/leather"]').innerText(), /Leather jacket[\s\S]*Shirt \/ hoodie/);
     assert.match(await page.locator('.shop-tab[data-tab="gear"]').innerText(), /Accessories/);
     await nav('Skin');
