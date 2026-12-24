@@ -73,7 +73,7 @@
   const STYLE_SLOTS = [
     ['title', 'Tytuł', 'Bez tytułu', 'medal', 'Tytuł stoi nad Twoim nickiem. U siebie zobaczysz go w widoku F5.'],
     ['entrance', 'Wejście', 'Zwykłe wejście', 'bolt', 'Efekt odpala się tam, gdzie stoisz, sekundę po wejściu na serwer.'],
-    ['spray', 'Graffiti', '', 'brush', 'W grze spójrz na ścianę i wciśnij V albo otwórz koło emotek (H) i wejdź na stronę „Graffiti”.'],
+    ['spray', 'Graffiti', '', 'brush', 'W grze spójrz na ścianę albo pod siebie i wciśnij V albo otwórz koło emotek (H) i wejdź na stronę „Graffiti”.'],
   ];
   let styleSlot = 'title';
 
@@ -1194,7 +1194,7 @@
                 const act = item.type === 'emote'
                   ? h('span.code-key', { title: 'Koło emotek w grze' }, 'H')
                   : item.slot === 'spray'
-                    ? h('span.code-key', { title: 'Malujesz w grze – spójrz na ścianę i wciśnij V albo H → „Graffiti”' }, 'V')
+                    ? h('span.code-key', { title: 'Malujesz w grze – spójrz na ścianę albo pod siebie i wciśnij V albo H → „Graffiti”' }, 'V')
                   : item.type === 'sky'
                     ? h('span.code-key', { title: 'Wybierasz w grze: Hammer Client → Świat → Niebo' }, icon('cloud-sun'))
                   : on

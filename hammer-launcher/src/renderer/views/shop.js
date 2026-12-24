@@ -307,7 +307,7 @@
   bus.on('hammers', drawPill);
 
   /* ── putting a bought thing on ── */
-  const SPRAY_HOW = 'Graffiti malujesz w grze: spójrz na ścianę i wciśnij V albo H → „Graffiti”.';
+  const SPRAY_HOW = 'Graffiti malujesz w grze: spójrz na ścianę albo pod siebie i wciśnij V albo H → „Graffiti”.';
   const WORN_SAYS = { pet: 'Zwierzak jest przy Tobie.', title: 'Tytuł jest nad Twoim nickiem – zobaczysz go w grze w widoku F5.', entrance: 'Gotowe – odpali się, gdy wejdziesz na serwer.' };
   /** onDone(): the look changed later – in the designer that „Otwórz Kreator” opens. */
   async function wear(e, onDone = () => {}) {
@@ -471,7 +471,7 @@
     if (kind === 'trident') return 'Tak wygląda trójząb w Twojej ręce – także przed rzutem. Na pasku i w ekwipunku zostaje zwykły. Widzisz to Ty i gracze, którzy też mają Hammer Client 3.0.3 albo nowszy.';
     if (kind === 'title') return 'Stoi nad Twoim nickiem. Widzisz go Ty (w widoku F5) i gracze, którzy też mają Hammer Client 3.0.3 albo nowszy.';
     if (kind === 'entrance') return 'Odpala się tam, gdzie stoisz, kiedy wchodzisz na serwer. Widzisz je Ty i gracze obok, którzy też mają Hammer Client 3.0.3 albo nowszy.';
-    if (kind === 'spray') return 'Malujesz je w grze: spójrz na ścianę i wciśnij V albo wybierz wzór z koła emotek (H, strona „Graffiti”). Widzisz je Ty i gracze, którzy też mają Hammer Client 3.0.3 albo nowszy – bloki na serwerze się nie zmieniają.';
+    if (kind === 'spray') return 'Malujesz je w grze: spójrz na ścianę albo pod siebie i wciśnij V albo wybierz wzór z koła emotek (H, strona „Graffiti”). Widzisz je Ty i gracze, którzy też mają Hammer Client 3.0.3 albo nowszy – bloki na serwerze się nie zmieniają.';
     if (kind === 'bow') return 'Tak wygląda łuk w Twojej ręce – także naciągnięty. Na pasku i w ekwipunku zostaje zwykły. Widzisz to Ty i gracze, którzy też mają Hammer Client 2.9 albo nowszy.';
     return 'Rysuje to Hammer Client – widzisz to Ty i gracze, którzy też mają Hammer Client.';
   }
