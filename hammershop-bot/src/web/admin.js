@@ -62,7 +62,8 @@
  *                                its size in pixels) → { upload (a token for the form), type, width, height, size }
  *   POST   partners              { name, kind, description, icon?, invite?, address?, mc?, mcTo? (a range: from–to),
  *                                loader?, pack?, tags?, streamer? (the add-on, with Discord), twitch?, youtube?, kick?,
- *                                tiktok?, logo?, announce? } → { partner, warning, announced } – the channel, the card,
+ *                                tiktok?, ownChannel? („Własny kanał” – else a post on the
+ *                                forum), logo?, announce? } → { partner, warning, announced } – the place, the card,
  *                                the featured server (src/features/partners.js, streamers.js); announce: a card on
  *                                #📢 ogłoszenia, no ping. kind 'streamer': a channel under 🎥 STREAMERZY – at least one
  *                                of twitch / youtube / kick / tiktok, the invite and the Minecraft fields optional
@@ -1372,8 +1373,8 @@ async function api(req, res, url, h) {
     }
   }
 
-  // ── „Partnerstwa” (Hammer Launcher's site): a Discord channel, a featured server in the launcher, or both – and
-  // streamers (kind 'streamer': a channel in their own category); the log lines say which of the two it is ──
+  // ── „Partnerstwa” (Hammer Launcher's site): a post on the Discord forum (or „Własny kanał”), a featured server in
+  // the launcher, or both – and streamers (kind 'streamer': their own forum); the log lines say which of the two it is ──
   if (head === 'partners') {
     if (!profile.launcher) return h.fail(res, 404, 'Nie znaleziono');
     if (h.limited(req, 'partners', 20)) return h.fail(res, 429, 'Za dużo zmian naraz – odczekaj minutę.');
@@ -1381,6 +1382,7 @@ async function api(req, res, url, h) {
       name: line(b.name, 200), kind: b.kind, description: block(b.description, 4000), icon: line(b.icon, 1000) || null, invite: line(b.invite, 1000) || null,
       address: line(b.address, 200) || null, mc: line(b.mc, 40) || null, mcTo: line(b.mcTo, 40) || null, loader: line(b.loader, 40) || null, pack: line(b.pack, 300) || null, tags: line(b.tags, 300) || null,
       streamer: b.streamer === true, twitch: line(b.twitch, 200) || null, youtube: line(b.youtube, 200) || null, kick: line(b.kick, 200) || null, tiktok: line(b.tiktok, 200) || null,
+      ownChannel: typeof b.ownChannel === 'boolean' ? b.ownChannel : undefined, // „Własny kanał” – left out: as it was
     });
     /** A card on #📢 ogłoszenia (kept in the „Ogłoszenia” tab's history) → { ok, url } | { ok: false, error } – never fails the change itself. */
     const announced = async (partner, what) => {

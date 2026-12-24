@@ -1,14 +1,14 @@
 'use strict';
 
 /**
- * The partner ping on the partners' and streamers' channels (the Hammer Launcher server): once a day, at 18:00 Polish
- * time, the bot pings the 🤝 Ping partnerski role (key pingPartners – members pick it in #role or right after verifying,
- * src/features/selfroles.js) once on every partner's channel under 🤝 PARTNERSTWA and every streamer's channel under
- * 🎥 STREAMERZY (src/features/partners.js) – a streamer's ping says „Poznaj streamera” (the owner, 19 December: „dlaczego
- * ping partnerski nie działa na kanałach streamerów?”). Never @everyone: only the members who want these pings get
- * them; with no role on the server there is no ping. Before the new ping the one before is deleted: a channel never
- * holds more than one ping and nothing piles up. A channel whose kind changes (partner ↔ streamer) keeps its one ping
- * of the day – the next day's ping has the new words.
+ * The partner ping for the partners and streamers (the Hammer Launcher server): once a day, at 18:00 Polish time, the bot
+ * pings the 🤝 Ping partnerski role (key pingPartners – members pick it in #role or right after verifying,
+ * src/features/selfroles.js) once in every partner's and streamer's place – their post on the forum, or their own channel
+ * (src/features/partners.js) – a streamer's ping says „Poznaj streamera” (the owner, 19 December: „dlaczego ping
+ * partnerski nie działa na kanałach streamerów?”). Never @everyone: only the members who want these pings get them; with
+ * no role on the server there is no ping. Before the new ping the one before is deleted: a place never holds more than
+ * one ping and nothing piles up. A place whose kind changes (partner ↔ streamer), or a partner who moves between a
+ * channel and a post, has had its one ping of the day – the next day's ping has the new words.
  *
  * A look every minute: between 18:00 and 18:59 every channel not pinged that day yet gets its ping – so a bot that was
  * restarted around 18:00 (a deploy) catches up, and one that comes up later waits for the next day's 18:00 instead of
@@ -22,6 +22,7 @@ const { escapeMarkdown } = require('discord.js');
 const config = require('../lib/config');
 const db = require('../lib/db');
 const hooks = require('../lib/hooks');
+const { gone, spot, awake } = require('../lib/posts');
 
 const HOUR = 18; // the one ping of the day, Polish time
 const ZONE = 'Europe/Warsaw';
@@ -53,11 +54,10 @@ const pingBody = (p, roleId, rolesChannelId = null) => ({
   allowedMentions: { roles: [roleId] },
 });
 
-const gone = (err) => err?.code === 10003 || err?.code === 10008 || err?.status === 404;
-
 /** Deletes the partner's previous ping → true when it is gone (also when someone deleted it by hand), false when Discord did not answer. */
 async function dropPrevious(channel, ping) {
   if (!ping?.messageId) return true;
+  await awake(channel); // (no message of an archived post can be deleted)
   const old = await channel.messages.fetch(ping.messageId).catch((err) => (gone(err) ? null : undefined));
   if (old === undefined) return false;
   if (!old) return true;
@@ -65,7 +65,7 @@ async function dropPrevious(channel, ping) {
 }
 
 /**
- * One look at the server: in the ping hour (18:xx), pings every partner's and streamer's channel that has no ping of
+ * One look at the server: in the ping hour (18:xx), pings every partner's and streamer's place that has no ping of
  * this day yet (the old ping deleted first). → { pinged, skipped }
  */
 async function round(guild, now = Date.now()) {
@@ -77,8 +77,8 @@ async function round(guild, now = Date.now()) {
   let changed = false;
   for (const p of db.guild(guild.id).partners ?? []) {
     if (!p.discord?.channelId || p.discord.ping?.slot === slot) continue;
-    const channel = guild.channels.cache.get(p.discord.channelId);
-    if (!channel?.isTextBased?.()) continue; // the channel was deleted by hand – the next save in the panel makes it again
+    const channel = await spot(guild, p.discord.channelId);
+    if (!channel?.isTextBased?.()) continue; // deleted by hand – the next save in the panel makes it again
     if (!(await dropPrevious(channel, p.discord.ping))) {
       result.skipped += 1;
       continue;

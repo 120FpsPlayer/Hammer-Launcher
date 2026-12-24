@@ -292,7 +292,7 @@ function faq(x) {
       'Jak dostać pingi?',
       `Wybierz role na ${x.ch('roles')} albo z listy, którą bot wysyła na priv zaraz po weryfikacji. ${x.role('pingAnnouncements', '📢 Ogłoszenia')} – ważne ogłoszenia, ` +
         `${x.role('pingGiveaways', '🎉 Ping giveaway')} – każdy nowy giveaway na ${x.ch('giveaways')}, ${x.role('pingUpdates', '🚀 Aktualizacje')} – każda nowa wersja na ${x.ch('updates')}, ` +
-        `${x.role('pingPartners', '🤝 Ping partnerski')} – codziennie o 18:00 na kanałach partnerów i streamerów, ${x.role('pingShop', '🛒 Ping sklep')} – codziennie o 12:00 na ${x.ch('offers')}. Kliknij rolę jeszcze raz, żeby ją zdjąć.`,
+        `${x.role('pingPartners', '🤝 Ping partnerski')} – codziennie o 18:00 w postach partnerów i streamerów, ${x.role('pingShop', '🛒 Ping sklep')} – codziennie o 12:00 na ${x.ch('offers')}. Kliknij rolę jeszcze raz, żeby ją zdjąć.`,
     ],
     [
       'Skąd się biorą inne role?',
@@ -494,14 +494,15 @@ function hammershop(x) {
 
 /**
  * #współpraca – the start of the 🤝 PARTNERSTWA category: what a partnership is and how to ask for one. The partners'
- * own channels follow it (src/features/partners.js makes them from the admin panel's „Partnerstwa” tab).
+ * posts are on the forum right under it, a few big ones have a channel of their own (src/features/partners.js makes
+ * them from the admin panel's „Partnerstwa” tab).
  */
 function partnerships(x) {
   const c = container(COLORS.brand);
   header(
     c,
     `# 🤝 Partnerstwa\nWspółpracujemy z serwerami, które lubimy – na Discordzie i w Minecrafcie. ` +
-      'Każdy partner z serwerem Discord ma w tej kategorii swój kanał z przyciskiem „Dołącz do serwera”, a serwery Minecraft naszych partnerów znajdziesz też w launcherze, w **Polecanych serwerach**.',
+      `Każdy partner z serwerem Discord ma swój post na ${x.ch('partnersForum', 'forum partnerów')} z przyciskiem „Dołącz do serwera” – największe serwery mają w tej kategorii własny kanał. Serwery Minecraft naszych partnerów znajdziesz też w launcherze, w **Polecanych serwerach**.`,
     x.icon,
   );
   c.addSeparatorComponents(divider());
@@ -511,9 +512,9 @@ function partnerships(x) {
         `> **1.** Napisz do nas – ${site() && config.contact?.email ? 'przez formularz kontaktowy na stronie (temat **Współpraca**) albo ' : ''}ticketem **🤝 Partnerstwo** na ${x.ch('tickets')}\n` +
         '> **2.** Opowiedz o swoim serwerze: link do Discorda albo adres serwera Minecraft i ilu macie graczy\n' +
         `> **3.** Odpiszemy – a gdy się dogadamy, Twój serwer pojawi się tutaj i w launcherze, a Ty dostaniesz rangę ${x.role('partner', '🤝 Partner')}\n` +
-        `> 🎥 **Streamujesz?** Podaj w tickecie swój Twitch, YouTube, Kick albo TikTok – dostaniesz rangę ${x.role('streamer', '🎥 Streamer')} i własny kanał w kategorii 🎥 STREAMERZY, a gdy wejdziesz na live, bot da znać na Twoim kanale (więcej na ${x.ch('streamers', '#o-streamerach')})\n` +
+        `> 🎥 **Streamujesz?** Podaj w tickecie swój Twitch, YouTube, Kick albo TikTok – dostaniesz rangę ${x.role('streamer', '🎥 Streamer')} i swój post na ${x.ch('streamersForum', 'forum streamerów')}, a gdy wejdziesz na live, bot da w nim znać (więcej na ${x.ch('streamers', '#o-streamerach')})\n` +
         `### ${x.E('bell')} Ping partnerski\n` +
-        `> Codziennie o **18:00** bot przypomina na kanałach partnerów i streamerów o ich serwerach i streamach – pinguje tylko rolę ${x.role('pingPartners', '🤝 Ping partnerski')}, **nigdy @everyone**. Chcesz te pingi? Wybierz rolę na ${x.ch('roles')}.\n` +
+        `> Codziennie o **18:00** bot przypomina w postach partnerów i streamerów o ich serwerach i streamach – pinguje tylko rolę ${x.role('pingPartners', '🤝 Ping partnerski')}, **nigdy @everyone**. Chcesz te pingi? Wybierz rolę na ${x.ch('roles')}.\n` +
         `-# Nowe partnerstwa ogłaszamy na ${x.ch('announcements')}.`,
     ),
   );
@@ -528,7 +529,7 @@ function partnerships(x) {
 
 /**
  * #o-streamerach – the start of the 🎥 STREAMERZY category: who the streamers are, what their channels show and how
- * to become one. The streamers' own channels follow it (src/features/partners.js makes them from the admin panel's
+ * to become one. The streamers' posts are on the forum right under it (src/features/partners.js makes them from the admin panel's
  * „Partnerstwa” tab, the kind „Streamer”).
  */
 function streamersInfo(x) {
@@ -536,21 +537,21 @@ function streamersInfo(x) {
   header(
     c,
     `# 🎥 Streamerzy\nTwórcy, u których zobaczysz **${x.brand}** na żywo. ` +
-      'Każdy streamer ma w tej kategorii swój kanał: linki do streamów, a jeśli ma własny serwer Discord albo Minecraft – także zaproszenie i adres.',
+      `Każdy streamer ma swój post na ${x.ch('streamersForum', 'forum streamerów')}: linki do streamów, a jeśli ma własny serwer Discord albo Minecraft – także zaproszenie i adres.`,
     x.icon,
   );
   c.addSeparatorComponents(divider());
   c.addTextDisplayComponents(
     text(
       '### 🔴 Na żywo\n' +
-        '> Gdy streamer zacznie stream na Twitchu, YouTubie albo Kicku, na jego kanale pojawi się informacja **„🔴 na żywo”** z linkiem do streama\n' +
+        '> Gdy streamer zacznie stream na Twitchu, YouTubie albo Kicku, w jego poście pojawi się informacja **„🔴 na żywo”** z linkiem do streama\n' +
         '> Gdy stream się skończy, bot sam ją usunie – na kanale zawsze widać, kto gra właśnie teraz\n' +
-        `> Codziennie o **18:00** bot pinguje na kanałach streamerów rolę ${x.role('pingPartners', '🤝 Ping partnerski')} – **nigdy @everyone**. Chcesz te pingi? Wybierz rolę na ${x.ch('roles')}\n` +
+        `> Codziennie o **18:00** bot pinguje w postach streamerów rolę ${x.role('pingPartners', '🤝 Ping partnerski')} – **nigdy @everyone**. Chcesz te pingi? Wybierz rolę na ${x.ch('roles')}\n` +
         `### ${x.E('pencil')} Jak zostać streamerem?\n` +
         `> **1.** Napisz do nas – ${site() && config.contact?.email ? 'przez formularz kontaktowy na stronie (temat **Współpraca**) albo ' : ''}ticketem **🤝 Partnerstwo** na ${x.ch('tickets')}\n` +
         '> **2.** Podaj linki do swoich kanałów: Twitch, YouTube, Kick albo TikTok – wystarczy jeden\n' +
-        '> **3.** Masz własny serwer Discord albo Minecraft? Dopisz zaproszenie i adres – pokażemy je na Twoim kanale, a serwer Minecraft także w launcherze, w **Polecanych serwerach** (z tagiem „streamer”)\n' +
-        `> **4.** Odpiszemy – a gdy się dogadamy, dostaniesz tu swój kanał i rangę ${x.role('streamer', '🎥 Streamer')}\n` +
+        '> **3.** Masz własny serwer Discord albo Minecraft? Dopisz zaproszenie i adres – pokażemy je w Twoim poście, a serwer Minecraft także w launcherze, w **Polecanych serwerach** (z tagiem „streamer”)\n' +
+        `> **4.** Odpiszemy – a gdy się dogadamy, dostaniesz swój post na forum i rangę ${x.role('streamer', '🎥 Streamer')}\n` +
         `-# Nowych streamerów ogłaszamy na ${x.ch('announcements')}.`,
     ),
   );
@@ -685,7 +686,7 @@ function staff(x) {
         '> Hammer+ i młotki z launchera (Sklep → „Hammer+ i młotki”) trafiają na konto same. Złe konto albo kod nie działa → sprawdź kod, w razie potrzeby wystaw nowy\n' +
         `### ${x.E('rocket')} Launcher i strona\n> Panel admina na stronie${site() ? ` (${site()}/admin)` : ''}: **aktualności** i **komunikat** widoczne w launcherze, **wersje launchera**, **Sklep** (ceny, paczki młotków, prezent dzienny, Okazja dnia), **Kody**, **Konkursy**, polecane serwery\n` +
         `> Nowe wersje i aktualności z panelu pojawiają się same na ${x.ch('updates')} i ${x.ch('news')} · \`${slash('launcher')}\` pokazuje aktualną wersję · \`${slash('featured add')}\` – polecane serwery\n` +
-        `> **Partnerstwa** – zakładka w panelu: wpisujesz Discord i/lub serwer Minecraft partnera, bot robi mu kanał w 🤝 PARTNERSTWA i dodaje serwer do polecanych w launcherze · rodzaj **Streamer** – kanał w 🎥 STREAMERZY z linkami do streamów\n` +
+        `> **Partnerstwa** – zakładka w panelu: wpisujesz Discord i/lub serwer Minecraft partnera, bot robi mu post na forum partnerów i dodaje serwer do polecanych w launcherze · rodzaj **Streamer** – post na forum streamerów z linkami do streamów · duży serwer: zaznacz **Własny kanał**\n` +
         `### ${x.E('gift')} Giveawaye (tylko ${x.role('founder', 'CEO')} i ${x.role('coowner', 'Co-CEO')})\n> \`${slash('giveaway start')}\` · \`${slash('giveaway end')}\` · \`${slash('giveaway reroll')}\` albo panel → Konkursy – nagrody wydaje bot: młotki, Hammer+, rzeczy ze Sklepu i przedmioty na kod\n` +
         `### ${x.E('shield')} Społeczność i bezpieczeństwo\n> \`${slash('announce')}\` – ładne ogłoszenie z opcjonalnym banerem i pingiem · \`${slash('lockdown')}\` / \`${slash('unlock')}\` – blokada serwera przy raidzie\n` +
         `### ${x.E('refresh')} Zmiana tekstów\n> Karty bota poprawiają się same: po „Wdróż” bot przy starcie edytuje na miejscu każdą kartę, której tekst się zmienił · ręcznie: \`${slash('build')} tylko:panels\`\n` +

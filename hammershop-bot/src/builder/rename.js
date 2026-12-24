@@ -14,7 +14,7 @@ const { statNames } = require('../features/stats');
 const { CATEGORIES } = require('./layout');
 const style = require('./style');
 
-const TEXT_TYPES = new Set([ChannelType.GuildText, ChannelType.GuildAnnouncement]);
+const TEXT_TYPES = new Set([ChannelType.GuildText, ChannelType.GuildAnnouncement, ChannelType.GuildForum]);
 
 /**
  * Whether a ticket channel still has a name the bot gave it – old style ("🔴order-0001") or new

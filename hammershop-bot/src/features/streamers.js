@@ -1,12 +1,11 @@
 'use strict';
 
 /**
- * 🎥 Streamer – an add-on to a partnership with Discord, or a streamer of their own (the kind „streamer”, a channel
- * under 🎥 STREAMERZY – src/features/partners.js): their channels on Twitch, YouTube, Kick and TikTok. Every POLL_MS
- * the bot asks the platforms' official APIs whether they are live. When a stream starts it posts „🔴 … jest teraz na
- * żywo” with a link on their own Discord channel on our server (the partner's under 🤝 PARTNERSTWA, the streamer's under
- * 🎥 STREAMERZY); when it ends the post is deleted, so the channel never fills up (two rounds in a row without the
- * stream – one hiccup deletes nothing).
+ * 🎥 Streamer – an add-on to a partnership with Discord, or a streamer of their own (the kind „streamer” –
+ * src/features/partners.js): their channels on Twitch, YouTube, Kick and TikTok. Every POLL_MS the bot asks the
+ * platforms' official APIs whether they are live. When a stream starts it posts „🔴 … jest teraz na żywo” with a link in
+ * their place on our server (their post on the forum 🤝 partnerzy / 🎥 streamerzy, or their own channel); when it ends the
+ * message is deleted, so the place never fills up (two rounds in a row without the stream – one hiccup deletes nothing).
  *
  *   Twitch   Helix /streams – TWITCH_CLIENT_ID + TWITCH_CLIENT_SECRET (a free app at dev.twitch.tv/console)
  *   YouTube  the channel's public feed (the newest videos) + Data API v3 videos.list (1 unit a round for up to 50
@@ -26,6 +25,7 @@ const db = require('../lib/db');
 const hooks = require('../lib/hooks');
 const { UserError, truncate, ts } = require('../lib/utils');
 const { container, text, header, linkBtn, row, v2, gallery } = require('../lib/v2');
+const { gone, spot, awake } = require('../lib/posts');
 
 const PLATFORMS = ['twitch', 'youtube', 'kick', 'tiktok'];
 /** The platforms the bot can follow by itself (TikTok gives bots no way to see a live). */
@@ -256,13 +256,13 @@ function liveCard(partner, platform, live) {
   return v2(c);
 }
 
-const gone = (err) => err?.code === 10003 || err?.code === 10008 || err?.status === 404;
-
 /** Deletes one live post – a post or channel that is gone already is what we wanted. → true when it is gone. */
 async function deletePost(guild, state) {
   if (!state?.messageId) return true;
-  const channel = guild.channels.cache.get(state.channelId ?? '');
+  const channel = await spot(guild, state.channelId);
+  if (channel === undefined) return false;
   if (!channel) return true;
+  await awake(channel);
   const message = await channel.messages.fetch(state.messageId).catch((err) => (gone(err) ? null : undefined));
   if (message === undefined) return false;
   if (!message) return true;
@@ -284,7 +284,7 @@ function warn(platform, err, now = Date.now()) {
   console.warn(`🎥 Streamerzy: nie udało się sprawdzić, kto ma live ${ON[platform]} (${err?.message ?? err})${hint}. Spróbuję ponownie za ${POLL_MS / 60_000} min.`);
 }
 
-/** Whose streams are followed: the add-on or a streamer of their own, with a channel of ours to post on (p.discord.channelId – a streamer has one also without a Discord server of their own). */
+/** Whose streams are followed: the add-on or a streamer of their own, with a place of ours to post in (p.discord.channelId – a streamer has one also without a Discord server of their own). */
 const followed = (guildId) => db.guild(guildId).partners.filter((p) => p.streamer && p.discord?.channelId);
 
 /**
@@ -344,7 +344,7 @@ async function round(guild, now = Date.now()) {
       if (!answer || !key) continue;
       const live = answer.get(key);
       if (live && !state) {
-        const channel = guild.channels.cache.get(p.discord.channelId);
+        const channel = await spot(guild, p.discord.channelId);
         if (!channel?.isTextBased?.()) continue;
         const sent = await channel.send(liveCard(p, platform, live)).catch((err) => (console.warn(`🎥 Streamerzy: nie udało się wysłać informacji o live ${p.name} na Discordzie:`, err?.message ?? err), null));
         if (!sent) continue;

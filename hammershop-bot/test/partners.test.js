@@ -6,7 +6,9 @@
 // „Partnerzy” page. And the streamers: the 🎥 STREAMERZY category right above it (both under 💬 SPOŁECZNOŚĆ – moved there
 // once on a server built before, src/features/layoutsync.js), a channel per streamer (the kind
 // „Streamer”: stream channels required, their own Discord and Minecraft server optional), the kind change that moves
-// the channel between the two categories, the two lists counted apart, the page's section „Streamerzy”. Over real HTTP
+// the channel between the two categories, the two lists counted apart, the page's section „Streamerzy”. The partners here
+// have „Własny kanał” ticked (`api` adds it) – the posts on the forums, what everybody gets without it, are in
+// partner-forum.test.js. Over real HTTP
 // against a local copy of the website with a fake Discord server; at the end the tab and the page in a real browser.
 process.env.HS_TEST_PROFILE = 'launcher';
 
@@ -111,7 +113,11 @@ async function call(method, pathname, { who = 'owner', body, raw, type, origin =
   }
   return { status: res.status, body: parsed, headers: res.headers, raw: bytes };
 }
-const api = (method, route, opts) => call(method, `/api/admin/${route}`, opts);
+const api = (method, route, opts) => {
+  const body = opts?.body;
+  const wantsOwn = ((method === 'POST' && route === 'partners') || (method === 'PUT' && /^partners\/[^/]+$/.test(route))) && body && typeof body === 'object' && !Array.isArray(body) && !('ownChannel' in body);
+  return call(method, `/api/admin/${route}`, wantsOwn ? { ...opts, body: { ...body, ownChannel: true } } : opts);
+};
 const channel = (key) => guild.channels.cache.get(db.channelId(guild.id, key));
 const text = (ch) => ch.messageList.map((m) => textOf(m.body)).join('\n');
 const logText = () => text(channel('serverLogs'));
@@ -312,7 +318,7 @@ test('a Discord partnership: the invite is checked, a read-only channel under PA
   // The panel's list.
   const list = await api('GET', 'partners');
   assert.deepEqual(list.body.partners.map((x) => [x.name, x.kindLabel, x.discord.channel.id, x.image]), [['Kraina Craftu', 'Discord', ch.id, 'https://cdn.discordapp.com/icons/9/kraina.png']]);
-  assert.deepEqual([list.body.info.category.id, list.body.info.max, list.body.info.featured.max], [category().id, 45, 25]);
+  assert.deepEqual([list.body.info.category.id, list.body.info.max, list.body.info.featured.max], [category().id, partners.MAX_PARTNERS, 25]);
   // The same server twice, or the same name: refused.
   const again = await add(discordPartner({ name: 'Inna nazwa', invite: `https://discord.com/invite/${p.discord.code}` }));
   assert.deepEqual([again.status, again.body.error], [400, 'Serwer Discord z tego zaproszenia jest już partnerem jako „Kraina Craftu”.']);
@@ -499,7 +505,7 @@ test('🎥 Streamer: an add-on to Discord (Discord + Streamer, Discord + Minecra
     const ch = guild.channels.cache.get(p.discord.channelId);
     const card = textOf(ch.messageList[0].body);
     assert.match(card, /> 🎥 \*\*Streamy:\*\* \[Twitch\]\(https:\/\/www\.twitch\.tv\/streamik\) · \[YouTube\]\(https:\/\/www\.youtube\.com\/@streamik\) · \[TikTok\]\(https:\/\/www\.tiktok\.com\/@streamik\)/);
-    assert.match(card, /-# Gdy Streamik zacznie stream na Twitchu, damy znać na tym kanale\./, 'only the platforms the bot follows (Twitch has keys, YouTube not)');
+    assert.match(card, /-# Gdy Streamik zacznie stream na Twitchu, damy znać tutaj\./, 'only the platforms the bot follows (Twitch has keys, YouTube not)');
     assert.match(card, /Discord \+ Streamer · partner Hammer Launcher/);
     const json = JSON.stringify(ch.messageList[0].body.components.map((c) => c.toJSON()));
     for (const url of ['https://www.twitch.tv/streamik', 'https://www.youtube.com/@streamik', 'https://www.tiktok.com/@streamik']) assert.ok(json.includes(`"url":"${url}"`), url);
@@ -559,12 +565,12 @@ test('/build: 🎥 STREAMERZY right under 💬 SPOŁECZNOŚĆ, above 🤝 PARTNE
   assert.equal(info.parentId, cat.id);
   assert.equal(info.name, '🎬┃ᴏ-ꜱᴛʀᴇᴀᴍᴇʀᴀᴄʜ');
   assert.equal(info.topic, 'Nasi streamerzy – i jak zostać jednym z nich. Ping partnerski codziennie o 18:00 – rola na #role.');
-  assert.deepEqual(childrenOf(cat), [info.id], 'nothing else in it before the first streamer');
+  assert.deepEqual(childrenOf(cat), [info.id, channel('streamersForum').id], 'the forum under it, nothing else before the first streamer');
   const post = text(info);
-  assert.match(post, /^# 🎥 Streamerzy\nTwórcy, u których zobaczysz \*\*Hammer Launcher\*\* na żywo\. Każdy streamer ma w tej kategorii swój kanał/);
-  assert.match(post, /### 🔴 Na żywo\n> Gdy streamer zacznie stream na Twitchu, YouTubie albo Kicku, na jego kanale pojawi się informacja \*\*„🔴 na żywo”\*\*/);
+  assert.match(post, /^# 🎥 Streamerzy\nTwórcy, u których zobaczysz \*\*Hammer Launcher\*\* na żywo\. Każdy streamer ma swój post na <#\d+>: linki do streamów/);
+  assert.match(post, /### 🔴 Na żywo\n> Gdy streamer zacznie stream na Twitchu, YouTubie albo Kicku, w jego poście pojawi się informacja \*\*„🔴 na żywo”\*\*/);
   // the daily partner ping lands on the streamers' channels too – the role, never @everyone
-  assert.match(post, new RegExp(`> Codziennie o \\*\\*18:00\\*\\* bot pinguje na kanałach streamerów rolę <@&${db.roleId(guild.id, 'pingPartners')}> – \\*\\*nigdy @everyone\\*\\*\\. Chcesz te pingi\\? Wybierz rolę na <#${channel('roles').id}>`));
+  assert.match(post, new RegExp(`> Codziennie o \\*\\*18:00\\*\\* bot pinguje w postach streamerów rolę <@&${db.roleId(guild.id, 'pingPartners')}> – \\*\\*nigdy @everyone\\*\\*\\. Chcesz te pingi\\? Wybierz rolę na <#${channel('roles').id}>`));
   assert.match(post, new RegExp(`Jak zostać streamerem\\?\\n> \\*\\*1\\.\\*\\* Napisz do nas – ticketem \\*\\*🤝 Partnerstwo\\*\\* na <#${channel('tickets').id}>[\\s\\S]*rangę <@&${db.roleId(guild.id, 'streamer')}>[\\s\\S]*ogłaszamy na <#${channel('announcements').id}>`));
   // With the website's address set: the contact form (topic „Współpraca”) and the page's section.
   const { postsFor } = require('../src/builder/content.launcher');
@@ -579,7 +585,7 @@ test('/build: 🎥 STREAMERZY right under 💬 SPOŁECZNOŚĆ, above 🤝 PARTNE
   assert.equal(info.permissionsFor(support).has(PermissionFlagsBits.SendMessages), true, 'Support writes');
   // The channel guide in #informacje and the staff guide name it.
   assert.match(text(channel('information')), new RegExp(`### 🎥 Streamerzy\\n> <#${info.id}> – nasi streamerzy i jak zostać jednym z nich`));
-  assert.match(text(channel('staffChat')), /rodzaj \*\*Streamer\*\* – kanał w 🎥 STREAMERZY/);
+  assert.match(text(channel('staffChat')), /rodzaj \*\*Streamer\*\* – post na forum streamerów[^\n]*duży serwer: zaznacz \*\*Własny kanał\*\*/);
 
   // A server built before the streamers: /build only:update puts the category in its place, with the channel and its post.
   const g = new FakeGuild({ ownerId: OWNER.id });
@@ -611,7 +617,7 @@ test('/build: 🎥 STREAMERZY right under 💬 SPOŁECZNOŚĆ, above 🤝 PARTNE
   await made.delete();
   const { streamers: _gone, ...left } = db.build(g.id).channels;
   db.setBuild(g.id, { ...db.build(g.id), channels: left });
-  const { partner } = await partners.add(g, streamer(), OWNER.id);
+  const { partner } = await partners.add(g, streamer({ ownChannel: true }), OWNER.id);
   const own = g.channels.cache.get(partner.discord.channelId);
   assert.equal(own.parentId, db.build(g.id).categories.catStreamers);
   assert.match(await run(), /Serwer zaktualizowany/);
@@ -630,7 +636,8 @@ test('a streamer with only a Twitch channel: a read-only channel 🎥┃nick und
   const p = partners.list(guild.id)[0];
   assert.deepEqual([p.id, p.kind, p.minecraft], ['streamik', 'streamer', null]);
   // Our channel is kept in p.discord – what would describe a server of their own is all null.
-  const { channelId, messageId, look, ...server } = p.discord;
+  const { channelId, messageId, look, post, ...server } = p.discord;
+  assert.equal(post, false, 'a channel of its own – not a post');
   assert.deepEqual(server, { invite: null, code: null, guildId: null, guildName: null, guildIcon: null, memberCount: null });
   assert.ok(channelId && messageId && Number.isInteger(look));
   assert.deepEqual([p.streamer.twitch, p.streamer.youtube, p.streamer.kick, p.streamer.tiktok], ['streamik', null, null, null]);
@@ -662,11 +669,11 @@ test('a streamer with only a Twitch channel: a read-only channel 🎥┃nick und
   const list = await api('GET', 'partners');
   const row = list.body.partners[0];
   assert.deepEqual([row.name, row.kind, row.kindLabel, row.discord.invite, row.discord.guildName, row.discord.memberCount, row.minecraft], ['Streamik', 'streamer', 'Streamer', null, null, null, null]);
-  assert.deepEqual(row.discord.channel, { id: ch.id, name: ch.name, url: `https://discord.com/channels/${guild.id}/${ch.id}`, category: '〔 🎥 STREAMERZY 〕' });
+  assert.deepEqual(row.discord.channel, { id: ch.id, name: ch.name, url: `https://discord.com/channels/${guild.id}/${ch.id}`, category: '〔 🎥 STREAMERZY 〕', post: false });
   assert.deepEqual(row.streamer.links.map((l) => l.url), ['https://www.twitch.tv/streamik']);
   const info = list.body.info;
-  assert.deepEqual([info.category.id, info.count, info.max], [category().id, 0, 45], 'no partner');
-  assert.deepEqual(info.streamers, { category: { id: streamersCategory().id, name: '〔 🎥 STREAMERZY 〕' }, count: 1, max: 45 }, 'one streamer');
+  assert.deepEqual([info.category.id, info.count, info.max], [category().id, 0, partners.MAX_PARTNERS], 'no partner');
+  assert.deepEqual(info.streamers, { category: { id: streamersCategory().id, name: '〔 🎥 STREAMERZY 〕' }, forum: { id: channel('streamersForum').id, name: channel('streamersForum').name }, count: 1, max: partners.MAX_STREAMERS }, 'one streamer');
   // The form's checks speak of a streamer: a stream channel is the one thing they must have.
   const wrong = async (fields, message) => {
     const r = await add(streamer({ name: 'Inny Streamer', ...fields }));
@@ -680,7 +687,7 @@ test('a streamer with only a Twitch channel: a read-only channel 🎥┃nick und
   await wrong({ invite: 'https://discord.gg/nie-ma-takiego' }, 'To zaproszenie nie działa – wygasło albo zostało usunięte. Poproś streamera o nowe, bezterminowe zaproszenie (przy tworzeniu zaproszenia: „Wygasa po: Nigdy”).');
   await wrong({ name: 'streamik' }, 'Streamer o nazwie „Streamik” jest już na liście – wybierz inną nazwę albo edytuj tamtego streamera.');
   assert.equal(partners.list(guild.id).length, 1, 'nothing kept from the refused forms');
-  assert.equal(childrenOf(streamersCategory()).length, 2, '#o-streamerach and the one streamer – no channel left behind');
+  assert.equal(childrenOf(streamersCategory()).length, 3, '#o-streamerach, the forum and the one streamer – no channel left behind');
   // Taking the streamer off removes the channel.
   const gone = await api('DELETE', `partners/${p.id}`);
   assert.deepEqual([gone.status, gone.body], [200, { ok: true, announced: null }]);
@@ -839,29 +846,30 @@ test('changing the kind between a partner and a streamer moves the channel to th
   await cleanUp();
 });
 
-test('the two lists are counted apart – at most 45 partners and 45 streamers; each sentence says which list is full', async () => {
-  assert.deepEqual([partners.MAX_PARTNERS, partners.MAX_STREAMERS], [45, 45]);
-  // (records put straight into the list: 45 real channels would not fit the server's category next to the other tests)
+test('the two lists are counted apart – at most 300 partners and 300 streamers; each sentence says which list is full', async () => {
+  const MAX = partners.MAX_PARTNERS;
+  assert.deepEqual([MAX, partners.MAX_STREAMERS], [300, 300]);
+  // (records put straight into the list – no channels are made)
   const fake = (i, kind) => ({ id: `${kind}-${i}`, name: `${kind} ${i}`, kind, description: 'x', icon: null, logo: null, discord: null, minecraft: null, streamer: null, addedBy: OWNER.id, addedAt: Date.now() });
   const list = partners.list(guild.id);
-  for (let i = 0; i < 45; i += 1) list.push(fake(i, 'minecraft'));
+  for (let i = 0; i < MAX; i += 1) list.push(fake(i, 'minecraft'));
   // Partners full: no new partner of any kind – a streamer still fits.
-  const fullPartners = 'Na liście może być najwyżej 45 partnerów – zakończ któreś partnerstwo, żeby dodać nowe.';
+  const fullPartners = 'Na liście może być najwyżej 300 partnerów – zakończ któreś partnerstwo, żeby dodać nowe.';
   assert.deepEqual([(await add(mcPartner())).status, (await add(mcPartner())).body.error], [400, fullPartners]);
   assert.equal((await add(discordPartner())).body.error, fullPartners);
   const s = await add(streamer());
   assert.equal(s.status, 200, JSON.stringify(s.body));
   const p = partners.find(guild.id, 'streamik');
   const info = (await api('GET', 'partners')).body.info;
-  assert.deepEqual([info.count, info.max, info.streamers.count, info.streamers.max], [45, 45, 1, 45]);
+  assert.deepEqual([info.count, info.max, info.streamers.count, info.streamers.max], [MAX, MAX, 1, MAX]);
   // …but it cannot become a partner while that list is full (its channel stays where it is).
   const invite = addRemoteInvite({ name: 'Serwer Streamika' });
   const swap = await api('PUT', `partners/${p.id}`, { body: discordPartner({ name: 'Streamik', invite: invite.url }) });
   assert.deepEqual([swap.status, swap.body.error], [400, fullPartners]);
   assert.deepEqual([p.kind, guild.channels.cache.get(p.discord.channelId).parentId], ['streamer', streamersCategory().id]);
   // Streamers full: no new streamer, and no partner may become one – editing a streamer that is on the list still works.
-  for (let i = 0; i < 44; i += 1) list.push(fake(i, 'streamer'));
-  const fullStreamers = 'Na liście może być najwyżej 45 streamerów – usuń któregoś streamera, żeby dodać nowego.';
+  for (let i = 0; i < MAX - 1; i += 1) list.push(fake(i, 'streamer'));
+  const fullStreamers = 'Na liście może być najwyżej 300 streamerów – usuń któregoś streamera, żeby dodać nowego.';
   const more = await add(streamer({ name: 'Za dużo', twitch: 'zaduzo' }));
   assert.deepEqual([more.status, more.body.error], [400, fullStreamers]);
   assert.equal((await api('PUT', 'partners/minecraft-0', { body: streamer({ name: 'minecraft 0', twitch: 'mczero' }) })).body.error, fullStreamers);
@@ -1252,6 +1260,7 @@ test('the tab in a real browser: the kind chips switch the blocks, a logo goes u
       await page.locator('#partner-mc-to').fill('26.3');
       await page.locator('#partner-loader').selectOption('fabric');
       await page.locator('#partner-tags').fill('survival, eventy');
+      await page.locator('#partner-own').check(); // „Własny kanał” – a post on the forum without it (partner-forum.test.js)
       await page.locator('#partner-announce').check();
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, 'no sideways scrolling');
       if (shots) await page.screenshot({ path: `${shots}/partnerstwa-formularz-${w}.png`, fullPage: true });
@@ -1398,7 +1407,7 @@ test('the tab in a real browser, the kind „Streamer”: the stream channels fi
       await page.goto(`${base}/api/shop/auth/start?next=admin`);
       await page.goto(`${base}/admin#partnerstwa`);
       await page.locator('#partner-list .partner-item').first().waitFor();
-      assert.equal(await page.locator('#partner-count').textContent(), '1 z 45 partnerów · 0 z 45 streamerów');
+      assert.equal(await page.locator('#partner-count').textContent(), 'partnerzy: 1 · streamerzy: 0 · własny kanał: 1');
       assert.deepEqual(await page.locator('#partner-kinds .ann-kind').allTextContents(), ['Discord', 'Minecraft', 'Discord + Minecraft', 'Streamer']);
       // The fourth chip: the channels (required) first; Discord and Minecraft only when their button is clicked; no add-on tick.
       await page.locator('#partner-kinds .ann-kind', { hasText: /^Streamer$/ }).click();
@@ -1447,18 +1456,19 @@ test('the tab in a real browser, the kind „Streamer”: the stream channels fi
       assert.match(await page.locator('#toast').textContent(), /Streamer dodany\./);
       const p = partners.list(guild.id).find((x) => x.name === name);
       assert.deepEqual([p.kind, p.discord.invite, p.minecraft, p.streamer.twitch, p.streamer.youtube], ['streamer', null, null, `streamik${w}`, `@streamik${w}`]);
-      assert.equal(guild.channels.cache.get(p.discord.channelId).parentId, streamersCategory().id);
-      // The list: the pill, the channel with its category, the streams – no invite, no address.
+      const forum = channel('streamersForum');
+      assert.deepEqual([guild.channels.cache.get(p.discord.channelId).parentId, p.ownChannel], [forum.id, false], 'nothing ticked: a post on the forum');
+      // The list: the pill, the post with its forum, the streams – no invite, no address.
       assert.equal(await item.locator('.partner-kind').textContent(), 'Streamer');
       assert.ok(await item.locator('.partner-kind.kind-streamer').count(), 'the pill has the streamer colour');
-      assert.match(await item.locator('a.btn').first().textContent(), /^#🎥┃/);
-      assert.equal(await item.locator('.partner-where').textContent(), 'w 〔 🎥 STREAMERZY 〕');
+      assert.equal(await item.locator('a.btn').first().textContent(), 'Post na forum');
+      assert.equal(await item.locator('.partner-where').textContent(), `#${forum.name}`);
       assert.equal(await item.locator('.partner-links a', { hasText: 'Twitch' }).getAttribute('href'), `https://www.twitch.tv/streamik${w}`);
       assert.equal(await item.locator('a[href*="discord.gg"]').count(), 0);
       assert.equal(await item.locator('code.partner-ip').count(), 0);
       const other = page.locator('#partner-list .partner-item', { hasText: `Serwer ${w}` });
       assert.equal(await other.locator('.partner-where').textContent(), 'w 〔 🤝 PARTNERSTWA 〕');
-      assert.equal(await page.locator('#partner-count').textContent(), '1 z 45 partnerów · 1 z 45 streamerów');
+      assert.equal(await page.locator('#partner-count').textContent(), 'partnerzy: 1 · streamerzy: 1 · własny kanał: 1');
       // The cleared form is the partner one again.
       assert.deepEqual(await page.locator('#partner-form-title, #partner-save, #partner-name-label').allTextContents(), ['Nowe partnerstwo', 'Nazwa partnera', 'Dodaj partnera']);
       assert.deepEqual(await shown('partner-discord', 'partner-streams', 'partner-minecraft', 'partner-streamer-row', 'partner-has'), [true, false, false, false, false]);
@@ -1509,7 +1519,7 @@ test('the tab in a real browser, the kind „Streamer”: the stream channels fi
       await page.locator('#partner-delete[open]').waitFor();
       assert.equal(await page.locator('#partner-delete-title').textContent(), `Usunąć streamera ${name}?`);
       assert.equal(await page.locator('#partner-delete-yes').textContent(), 'Usuń streamera');
-      assert.match(await page.locator('#partner-delete-text').textContent(), new RegExp(`Bot usunie kanał #🎥┃\\S+ z Discorda i serwer mc\\.streamik${w}\\.pl z polecanych w launcherze, kartę ze strony „Partnerzy”\\.`));
+      assert.match(await page.locator('#partner-delete-text').textContent(), new RegExp(`Bot usunie post z forum na Discordzie i serwer mc\\.streamik${w}\\.pl z polecanych w launcherze, kartę ze strony „Partnerzy”\\.`));
       if (shots) await page.screenshot({ path: `${shots}/panel-streamer-usun-${w}.png` });
       await page.locator('#partner-delete-announce').uncheck();
       await page.locator('#partner-delete-yes').click();

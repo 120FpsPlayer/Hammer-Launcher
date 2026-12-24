@@ -538,8 +538,8 @@
       <div class="notice warn" id="partner-setup" hidden></div>
       <div class="grid-2 wide-left">
         <form class="card fields" id="partner-form" novalidate>
-          <div><h2 id="partner-form-title">Nowe partnerstwo</h2><p class="muted small"><b>Discord</b> – bot sprawdzi zaproszenie i zrobi partnerowi kanał w kategorii <b>🤝 PARTNERSTWA</b>, z kartą i przyciskiem „Dołącz do serwera”; codziennie o 18:00 bot pinguje tam rolę <b>🤝 Ping partnerski</b> (nie @everyone – dostają go tylko ci, którzy wybrali tę rolę po weryfikacji albo na #role) – raz, a wczorajszy ping usuwa przed nowym, więc nie ma spamu. <b>Minecraft</b> – serwer trafi do „Polecanych serwerów” w launcherze. Każdy partner jest też na stronie <a href="/partnerzy" target="_blank" rel="noopener">Partnerzy</a>.</p>
-          <p class="muted small partner-streamer-note"><b>🎥 Streamer</b> – bot zrobi mu własny kanał w kategorii <b>🎥 STREAMERZY</b> (🎥┃nick), nie w partnerstwach: z kartą „Streamer”, linkami do streamów i informacją <b>🔴 na żywo</b>, gdy streamuje. Jeśli streamer ma własny serwer Discord albo Minecraft, kliknij pod rodzajem <b>Discord</b> i&nbsp;/&nbsp;albo <b>Minecraft</b> – pokażą się zwykłe pola. Codziennie o 18:00 trafia tam też ping partnerski (rola <b>🤝 Ping partnerski</b>, nie @everyone) – „Poznaj streamera …”. Na stronie ma osobną sekcję „Streamerzy”.</p></div>
+          <div><h2 id="partner-form-title">Nowe partnerstwo</h2><p class="muted small"><b>Discord</b> – bot sprawdzi zaproszenie i zrobi partnerowi post na forum <b>🤝 partnerzy</b>, z kartą i przyciskiem „Dołącz do serwera” (duży serwer: zaznacz <b>Własny kanał</b>); codziennie o 18:00 bot pinguje tam rolę <b>🤝 Ping partnerski</b> (nie @everyone – dostają go tylko ci, którzy wybrali tę rolę po weryfikacji albo na #role) – raz, a wczorajszy ping usuwa przed nowym, więc nie ma spamu. <b>Minecraft</b> – serwer trafi do „Polecanych serwerów” w launcherze. Każdy partner jest też na stronie <a href="/partnerzy" target="_blank" rel="noopener">Partnerzy</a>.</p>
+          <p class="muted small partner-streamer-note"><b>🎥 Streamer</b> – bot zrobi mu post na forum <b>🎥 streamerzy</b>, nie w partnerstwach: z kartą „Streamer”, linkami do streamów i informacją <b>🔴 na żywo</b>, gdy streamuje. Jeśli streamer ma własny serwer Discord albo Minecraft, kliknij pod rodzajem <b>Discord</b> i&nbsp;/&nbsp;albo <b>Minecraft</b> – pokażą się zwykłe pola. Codziennie o 18:00 trafia tam też ping partnerski (rola <b>🤝 Ping partnerski</b>, nie @everyone) – „Poznaj streamera …”. Na stronie ma osobną sekcję „Streamerzy”.</p></div>
           <fieldset><legend>Rodzaj współpracy</legend><div class="ann-chips" id="partner-kinds">
             <label class="ann-kind kind-discord"><input type="radio" name="partner-kind" value="discord" checked><i class="ann-dot"></i>Discord</label>
             <label class="ann-kind kind-minecraft"><input type="radio" name="partner-kind" value="minecraft"><i class="ann-dot"></i>Minecraft</label>
@@ -549,7 +549,7 @@
           <fieldset id="partner-has" hidden><legend>Co jeszcze ma streamer? (opcjonalnie)</legend><div class="ann-chips">
             <label class="ann-kind kind-discord"><input type="checkbox" id="partner-has-discord"><i class="ann-dot"></i>Discord</label>
             <label class="ann-kind kind-minecraft"><input type="checkbox" id="partner-has-mc"><i class="ann-dot"></i>Minecraft</label>
-          </div><span class="hint">Kliknij, jeśli streamer ma własny serwer Discord albo serwer Minecraft – pokażą się pola jak przy partnerstwie. Nic nie klikniesz – sam streamer, bez serwerów. Zawsze trafia do 🎥 STREAMERZY.</span></fieldset>
+          </div><span class="hint">Kliknij, jeśli streamer ma własny serwer Discord albo serwer Minecraft – pokażą się pola jak przy partnerstwie. Nic nie klikniesz – sam streamer, bez serwerów. Zawsze trafia do streamerów.</span></fieldset>
           <div class="fields two">
             <label><span id="partner-name-label">Nazwa partnera</span><input type="text" id="partner-name" maxlength="40" placeholder="np. Kraina Craftu" autocomplete="off"><span class="hint"><span id="partner-name-count">0</span>/40</span></label>
             <label>Ikona – adres obrazka (opcjonalnie)<input type="url" id="partner-icon" maxlength="300" placeholder="https://…/ikona.png" autocomplete="off"></label>
@@ -565,7 +565,7 @@
           </div>
           <fieldset class="partner-block" id="partner-discord"><legend id="partner-discord-legend">Discord</legend>
             <label><span id="partner-invite-label">Link zaproszenia na serwer partnera</span><input type="url" id="partner-invite" maxlength="200" placeholder="https://discord.gg/…" autocomplete="off" spellcheck="false"><span class="hint" id="partner-invite-hint">Bez terminu ważności („Wygasa po: Nigdy”) – bot sprawdzi je w Discordzie i weźmie z niego nazwę, ikonę i liczbę osób.</span></label>
-            <label class="check partner-streamer-row" id="partner-streamer-row" hidden><input type="checkbox" id="partner-streamer"><span>🎥 <b>Stary dodatek „Streamer”</b> tego partnera – kanały streamów i informacja o live na jego kanale. Nowych już się nie dodaje (streamer to osobny rodzaj); odznacz, żeby go zdjąć.</span></label>
+            <label class="check partner-streamer-row" id="partner-streamer-row" hidden><input type="checkbox" id="partner-streamer"><span>🎥 <b>Stary dodatek „Streamer”</b> tego partnera – kanały streamów i informacja o live u niego. Nowych już się nie dodaje (streamer to osobny rodzaj); odznacz, żeby go zdjąć.</span></label>
           </fieldset>
           <fieldset class="partner-block" id="partner-streams" hidden><legend id="partner-streams-legend">🎥 Streamer</legend>
             <div class="fields two">
@@ -591,6 +591,7 @@
             <label>Tagi (opcjonalnie)<input type="text" id="partner-tags" maxlength="120" placeholder="survival, pvp" autocomplete="off"><span class="hint" id="partner-tags-hint">Do 5 – tag „partner” bot dodaje sam.</span></label>
             <label>Paczka modów z Modrinth (opcjonalnie)<input type="text" id="partner-pack" maxlength="120" placeholder="link z Modrinth albo skrót, np. fabulously-optimized" autocomplete="off" spellcheck="false"></label>
           </fieldset>
+          <label class="check partner-own-row" id="partner-own-row"><input type="checkbox" id="partner-own"><span><b>Własny kanał</b> – dla dużych, znanych serwerów. Zamiast posta na forum bot zrobi osobny kanał w kategorii, jak dawniej. Ping, karta i „na żywo” działają tak samo.<span class="hint" id="partner-own-hint" hidden></span></span></label>
           <label class="check" id="partner-announce-row"><input type="checkbox" id="partner-announce"> <span id="partner-announce-label">Ogłoś nowe partnerstwo na #📢 ogłoszenia (bez pingu)</span></label>
           <p class="notice bad small" id="partner-error" role="alert" hidden></p>
           <p class="notice warn small" id="partner-warning" role="status" hidden></p>

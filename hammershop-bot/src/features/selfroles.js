@@ -18,7 +18,7 @@ const SELF_ROLES = [
   // The third one is the server's own: the shop pings for restocks, the launcher's server for new versions.
   profile.launcher ? { key: 'pingUpdates', label: 'Aktualizacje', icon: 'rocket', description: 'każda nowa wersja launchera', channel: 'updates' } : { key: 'pingRestocks', label: 'Dostawy', icon: 'box', description: 'nowe produkty i dostawy' },
   // The launcher's server has partners: their channels get one ping a day at 18:00 – for this role, not @everyone.
-  ...(profile.launcher ? [{ key: 'pingPartners', label: 'Ping partnerski', icon: 'group', description: 'codziennie o 18:00 – nasi partnerzy, streamerzy i ich serwery', where: 'na kanałach partnerów i streamerów' }] : []),
+  ...(profile.launcher ? [{ key: 'pingPartners', label: 'Ping partnerski', icon: 'group', description: 'codziennie o 18:00 – nasi partnerzy, streamerzy i ich serwery', where: 'w postach partnerów i streamerów' }] : []),
   // …and the Sklep: one ping a day at 12:00 on #🔥 oferty-dnia (src/features/offersping.js).
   ...(profile.launcher ? [{ key: 'pingShop', label: 'Ping sklep', icon: 'cart', description: 'codziennie o 12:00 – oferty dnia w Sklepie', channel: 'offers' }] : []),
 ];
@@ -74,13 +74,13 @@ function rolesPanels(guild) {
           [
             'partner',
             profile.launcher
-              ? `osoby z serwerów, z którymi współpracujemy – nadaje ją zespół; każdy partner ma swój kanał w kategorii 🤝 PARTNERSTWA${ch('partnerships') ? `, a jak nim zostać, przeczytasz na ${ch('partnerships')}` : ''}`
+              ? `osoby z serwerów, z którymi współpracujemy – nadaje ją zespół; każdy partner ma swój post na ${ch('partnersForum') || 'forum w kategorii 🤝 PARTNERSTWA'}${ch('partnerships') ? `, a jak nim zostać, przeczytasz na ${ch('partnerships')}` : ''}`
               : 'osoby z serwerów, z którymi współpracujemy – nadaje ją zespół',
           ],
           [
             'streamer',
             profile.launcher
-              ? `nasi streamerzy – nadaje ją zespół; każdy ma swój kanał w kategorii 🎥 STREAMERZY, a gdy wejdzie na live, bot da tam znać${ch('streamers') ? ` (więcej na ${ch('streamers')})` : ''}`
+              ? `nasi streamerzy – nadaje ją zespół; każdy ma swój post na ${ch('streamersForum') || 'forum w kategorii 🎥 STREAMERZY'}, a gdy wejdzie na live, bot da tam znać${ch('streamers') ? ` (więcej na ${ch('streamers')})` : ''}`
               : 'nasi streamerzy i partnerzy, którzy streamują – gdy wejdą na live, damy znać na ich kanale; nadaje ją zespół',
           ],
           [

@@ -77,13 +77,13 @@ function partnersState(h, full) {
   return {
     partnerzy: info?.count ?? rows.filter((p) => p.kind !== 'streamer').length,
     streamerzy: info?.streamers?.count ?? rows.filter((p) => p.kind === 'streamer').length,
-    ...(info && { limit: `${info.max} partnerów i ${info.streamers?.max ?? info.max} streamerów` }),
+    ...(info && { miejsce_na_discordzie: `posty na forum (partnerzy i streamerzy osobno); własny kanał ma ${info.ownChannels ?? 0} – ustawia się go w Panel admina → Partnerstwa → Edytuj → „Własny kanał”` }),
     lista: shown.map((p) => ({
       nazwa: p.name,
       rodzaj: p.kindLabel ?? p.kind,
       ...(p.discord?.guildName && { discord: p.discord.guildName, ...(p.discord.memberCount && { osob: p.discord.memberCount }) }),
-      // (a partner with a Minecraft server only has no channel of its own on our server)
-      ...(p.discord && { kanal: p.discord.channel ? `#${p.discord.channel.name}` : 'brak – usunięty ręcznie, zapis partnera w panelu zrobi go od nowa' }),
+      // (a partner with a Minecraft server only has no place of its own on our server)
+      ...(p.discord && { na_discordzie: p.discord.channel ? (p.discord.channel.post ? 'post na forum' : `własny kanał #${p.discord.channel.name}`) : 'brak – usunięty ręcznie, zapis partnera w panelu zrobi go od nowa' }),
       ...(p.minecraft && { serwer_minecraft: p.minecraft.address, w_polecanych: Boolean(p.minecraft.featured) }),
       ...(p.streamer?.links?.length && { streamy: p.streamer.links.map((l) => l.label ?? l.platform) }),
       ...(p.streamer?.live?.length && { na_zywo_teraz: p.streamer.live }),
@@ -290,7 +290,7 @@ function prepareFeatured(input, ctx) {
     const [hit] = close;
     const partner = (hit.tags ?? []).some((t) => t === 'partner' || t === 'streamer');
     if (!push(ctx, { type: 'featured', op: 'remove', refresh, fields: { id: hit.id, name: hit.name, address: hit.address, partner } })) return FULL;
-    return READY(`Zdejmij polecany serwer ${hit.name}`) + (partner ? ' To serwer partnera albo streamera: z listy w launcherze zniknie, jego karta i kanał na Discordzie zostają (Panel admina → Partnerstwa).' : '');
+    return READY(`Zdejmij polecany serwer ${hit.name}`) + (partner ? ' To serwer partnera albo streamera: z listy w launcherze zniknie, jego karta na Discordzie zostaje (Panel admina → Partnerstwa).' : '');
   }
   const name = oneLine(input.nazwa, 80);
   const description = oneLine(input.opis, 400);

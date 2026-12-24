@@ -7,11 +7,14 @@ const {
   AutoModerationRuleKeywordPresetType,
   AutoModerationRuleTriggerType,
   ChannelType,
+  ForumLayoutType,
   GuildDefaultMessageNotifications,
   GuildSystemChannelFlags,
   Locale,
   OverwriteType,
   PermissionFlagsBits,
+  SortOrderType,
+  ThreadAutoArchiveDuration,
 } = require('discord.js');
 const config = require('../lib/config');
 const db = require('../lib/db');
@@ -274,10 +277,13 @@ function channelOptions(cat, ch, { parentId, resolve, communityOn, reason }) {
   let type = ch.kind === 'voice' ? ChannelType.GuildVoice : ChannelType.GuildText;
   const convert = ch.kind === 'announcement' && !communityOn;
   if (ch.kind === 'announcement' && communityOn) type = ChannelType.GuildAnnouncement;
+  if (ch.kind === 'forum') type = ChannelType.GuildForum;
   const opts = { name: style.channelName(ch.name), type, parent: parentId, permissionOverwrites: resolve(channelOverwrites(cat, ch)), reason };
   if (type !== ChannelType.GuildVoice) {
     if (ch.topic) opts.topic = ch.topic;
     if (ch.slowmode && type === ChannelType.GuildText) opts.rateLimitPerUser = ch.slowmode;
+    // The newest post on top, whatever was written in the others; a post nobody writes in is archived after a week.
+    if (type === ChannelType.GuildForum) Object.assign(opts, { defaultSortOrder: SortOrderType.CreationDate, defaultForumLayout: ForumLayoutType.ListView, defaultAutoArchiveDuration: ThreadAutoArchiveDuration.OneWeek });
   } else if (ch.userLimit) {
     opts.userLimit = ch.userLimit;
   }
@@ -487,6 +493,9 @@ async function buildServer({ guild, mode = 'add', invokerId, keepChannelIds = []
         if (convert) toConvert.push(ch.key);
         const channel = await attempt(`Kanał ${opts.name}`, () =>
           guild.channels.create(opts).catch((err) => {
+            // A forum Discord does not take yet (the server is no Community server so far): made by itself at the bot's
+            // next start (src/features/layoutsync.js) or with the first partner – no error of the build.
+            if (opts.type === ChannelType.GuildForum && [50024, 50035].includes(err.code)) return null;
             // Discord only takes announcement channels in Community servers – it's off: a text channel now, converted later.
             if (opts.type !== ChannelType.GuildAnnouncement || ![50024, 50035].includes(err.code)) throw err;
             communityOn = false;

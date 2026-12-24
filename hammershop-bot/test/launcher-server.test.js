@@ -133,7 +133,7 @@ test('/build only:update on a server that already has #hammershop in LAUNCHER: t
   assert.match(out, /Przeniesione do właściwej kategorii:\*\* # 🤝/);
   const b = db.build(guild.id);
   assert.equal(ch.parentId, b.categories.catPartner, 'moved – not created a second time');
-  assert.equal(guild.channels.cache.filter((c) => /^🤝/.test(c.name)).size, 1);
+  assert.equal(guild.channels.cache.filter((c) => /^🤝/.test(c.name) && c.type !== ChannelType.GuildForum).size, 1);
   assert.deepEqual(ch.messageList.map((m) => m.id), messages, 'the banner and the card are the same messages');
   assert.deepEqual(categoryOrder(guild), ['catStats', 'catWelcome', 'catLauncher', 'catPartner', 'catSupport', 'catCommunity', 'catStreamers', 'catPartnerships', 'catStaff', 'catLogs', 'catTickets', 'catClosed', own.name]);
   // The channel guide in #informacje lists it under its own heading now.

@@ -22,6 +22,10 @@
  * nad partnerstwami”): 🎥 STREAMERZY and then 🤝 PARTNERSTWA go right under 💬 SPOŁECZNOŚĆ, where layout.launcher.js
  * has them now – once (marker `creatorsPlaced`): categories the owner moves by hand later stay where he puts them.
  * A category the server does not have yet is made in that place by itself (update.placeCategory).
+ *
+ * And of 24 December (the owner: „wszystkie partnerstwa … kanał forum, bo inaczej tych kanałów się tyle narobi”): the
+ * forums 🤝 partnerzy and 🎥 streamerzy, and then every partner and streamer without „Własny kanał” moves from a channel
+ * of their own to a post there (src/features/partners.js moveToForums).
  */
 
 const db = require('../lib/db');
@@ -35,6 +39,8 @@ const ADDED = [
   // The Media programme of 20 December: its role first, so #📹 filmy-media lets 🎬 Media post (posters).
   { key: 'media', reason: 'Nowy kanał: Program Media', log: '[media]', role: 'media' },
   { key: 'mediaVideos', reason: 'Nowy kanał: Filmy twórców Media', log: '[media]', role: 'media' },
+  { key: 'streamersForum', reason: 'Nowe forum: streamerzy', log: '[partnerstwa]' },
+  { key: 'partnersForum', reason: 'Nowe forum: partnerzy', log: '[partnerstwa]' },
 ];
 
 /** Deletes the bot's #🎮 serwery on every server built before, once. → how many channels were deleted. */
@@ -146,6 +152,7 @@ async function syncLayout(client) {
   await addNewChannels(client).catch((err) => console.warn('[nowe kanały]', err?.message ?? err));
   await openVerification(client).catch((err) => console.warn('[weryfikacja]', err?.message ?? err));
   await placeCreatorCategories(client).catch((err) => console.warn('[kategorie]', err?.message ?? err));
+  await require('./partners').moveAllToForums(client).catch((err) => console.warn('[partnerstwa]', err?.message ?? err));
 }
 
 hooks.on('ready', (client) => (profile.launcher ? syncLayout(client) : null));

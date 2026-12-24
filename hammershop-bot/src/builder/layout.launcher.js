@@ -53,6 +53,8 @@ const ROLES = [
 const text = (key, name, opts = {}) => ({ key, name, kind: 'text', profile: 'public', ...opts });
 const news = (key, name, opts = {}) => ({ key, name, kind: 'announcement', profile: 'readonly', ...opts });
 const voice = (key, name, opts = {}) => ({ key, name, kind: 'voice', profile: 'public', ...opts });
+/** A forum: the topic is its „wskazówki”, one post per thing – only the team and the bot add posts (readonly). */
+const forum = (key, name, opts = {}) => ({ key, name, kind: 'forum', profile: 'readonly', ...opts });
 
 const CATEGORIES = [
   {
@@ -147,10 +149,11 @@ const CATEGORIES = [
     ],
   },
   {
-    // Streamers from the same tab (the kind „Streamer”, src/features/partners.js): each streamer gets a read-only
-    // channel here, made by the bot (not part of this layout – /build only:update never removes them), with their
-    // stream channels, their own Discord and Minecraft server when they have them, and a „🔴 na żywo” post while they
-    // stream (src/features/streamers.js). Members read; the team and the bot post. Under 💬 SPOŁECZNOŚĆ, above the
+    // Streamers from the same tab (the kind „Streamer”, src/features/partners.js): each streamer gets a post on the
+    // forum (the owner, 24 December: „kanał forum, bo inaczej tych kanałów się tyle narobi”) – or, when „Własny kanał”
+    // is ticked, a read-only channel here, made by the bot (not part of this layout – /build only:update never removes
+    // them) – with their stream channels, their own Discord and Minecraft server when they have them, and a „🔴 na
+    // żywo” message while they stream (src/features/streamers.js). Members read; the team and the bot post. Under 💬 SPOŁECZNOŚĆ, above the
     // partners' category (the owner, 19 December: „daj kategorie partnerstw i streamerów pod kategorię społeczność, i
     // żeby streamer był nad partnerstwami” – src/features/layoutsync.js moves them once on a server built before).
     key: 'catStreamers',
@@ -158,17 +161,19 @@ const CATEGORIES = [
     profile: 'public',
     channels: [
       text('streamers', '🎬 o-streamerach', { profile: 'readonly', posters: ['support'], topic: 'Nasi streamerzy – i jak zostać jednym z nich. Ping partnerski codziennie o 18:00 – rola na #role.', topicWas: ['Nasi streamerzy – i jak zostać jednym z nich.'], post: 'streamers' }),
+      forum('streamersForum', '🎥 streamerzy', { posters: ['support'], topic: 'Nasi streamerzy – każdy ma tu swój post: linki do streamów i informacja „🔴 na żywo”, gdy streamuje. Posty dodaje zespół. Chcesz dołączyć? Napisz ticket „Partnerstwo”.' }),
     ],
   },
   {
     // Partnerships from the admin panel's „Partnerstwa” tab (src/features/partners.js): each partner with a Discord
-    // server gets a read-only channel here, made by the bot (not part of this layout – /build only:update never
-    // removes them). Members read; the team and the bot post. Right under 🎥 STREAMERZY.
+    // server gets a post on the forum – the big ones, with „Własny kanał” ticked, a read-only channel here, made by the
+    // bot (not part of this layout – /build only:update never removes them). Members read; the team and the bot post. Right under 🎥 STREAMERZY.
     key: 'catPartnerships',
     name: '🤝 PARTNERSTWA',
     profile: 'public',
     channels: [
       text('partnerships', '📋 współpraca', { profile: 'readonly', posters: ['support'], topic: 'Nasi partnerzy – i jak zostać jednym z nich. Ping partnerski codziennie o 18:00 – rola na #role.', topicWas: ['Nasi partnerzy – i jak zostać jednym z nich.'], post: 'partnerships' }),
+      forum('partnersForum', '🤝 partnerzy', { posters: ['support'], topic: 'Nasi partnerzy – każdy ma tu swój post z zaproszeniem na serwer. Posty dodaje zespół. Chcesz dołączyć? Napisz ticket „Partnerstwo”.' }),
     ],
   },
   {

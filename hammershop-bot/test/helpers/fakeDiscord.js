@@ -341,6 +341,7 @@ class FakeMessage {
 
   async edit(body) {
     if (this.deleted) throw apiError(10008, 'Unknown Message');
+    if (this.channel.archived) throw apiError(50083, 'Thread is archived');
     const merged = { ...body };
     if (merged.files === undefined && this.files.length && !('attachments' in body)) merged.files = this.files;
     if (((this.flags & MessageFlags.IsComponentsV2) !== 0) && merged.flags === undefined) merged.flags = this.flags;
@@ -358,6 +359,7 @@ class FakeMessage {
   }
 
   async delete() {
+    if (this.channel.archived) throw apiError(50083, 'Thread is archived');
     this.deleted = true;
     this.channel.messageList = this.channel.messageList.filter((m) => m !== this);
     return this;
@@ -387,6 +389,7 @@ class FakeChannel {
     this.id = nextId();
     this.name = discordName(data.name, data.type ?? ChannelType.GuildText);
     this.type = data.type ?? ChannelType.GuildText;
+    this.data = data; // what it was made with
     this.topic = data.topic ?? null;
     this.parentId = data.parent ?? null;
     this.rateLimitPerUser = data.rateLimitPerUser ?? 0;
@@ -472,6 +475,31 @@ class FakeChannel {
 
   isTextBased() {
     return [ChannelType.GuildText, ChannelType.GuildAnnouncement, ChannelType.GuildVoice].includes(this.type);
+  }
+
+  /** A forum's posts (GuildForumThreadManager.create): a thread whose first message has the thread's own id. */
+  get threads() {
+    if (this.type !== ChannelType.GuildForum) return undefined;
+    const forum = this;
+    return {
+      get cache() {
+        return forum.guild.channels.cache.filter((c) => c.parentId === forum.id);
+      },
+      async create({ name, message, autoArchiveDuration = 1440, appliedTags = [] } = {}) {
+        if (!message) throw new TypeError('You must provide a message to create a guild forum thread');
+        if (!name || name.length > 100) throw apiError(50035, 'thread name');
+        if (![60, 1440, 4320, 10080].includes(autoArchiveDuration)) throw apiError(50035, 'auto_archive_duration');
+        if (forum.guild.refusePosts) throw apiError(50001, 'Missing Access');
+        validateMessage(message, forum.guild);
+        const post = new FakePost(forum, { name, autoArchiveDuration, appliedTags });
+        const first = new FakeMessage(post, message);
+        first.id = post.id;
+        post.messageList.push(first);
+        forum.guild.channels.cache.set(post.id, post);
+        forum.guild.log.push(['threadCreate', post.name]);
+        return post;
+      },
+    };
   }
 
   toString() {
@@ -586,6 +614,67 @@ class FakeChannel {
   }
 }
 
+/**
+ * A post on a forum (a public thread). Like Discord: an archived one takes no edits and deletions of messages (50083),
+ * writing in it opens it again; discord.js forgets old archived ones (sweep) – channels.fetch(id) still finds them.
+ */
+class FakePost extends FakeChannel {
+  constructor(forum, { name, autoArchiveDuration, appliedTags }) {
+    super(forum.guild, { name, type: ChannelType.PublicThread, parent: forum.id });
+    this.name = name; // (a post's name stays as typed)
+    this.autoArchiveDuration = autoArchiveDuration;
+    this.appliedTags = appliedTags;
+    this.archived = false;
+    this.locked = false;
+  }
+
+  isThread() {
+    return true;
+  }
+
+  isTextBased() {
+    return true;
+  }
+
+  async setArchived(archived = true) {
+    this.archived = archived;
+    return this;
+  }
+
+  async setName(name) {
+    if (!name || name.length > 100) throw apiError(50035, 'thread name');
+    if (this.archived) throw apiError(50083, 'Thread is archived');
+    this.assertRenameAllowed();
+    this.renames += 1;
+    this.name = name;
+    return this;
+  }
+
+  /** discord.js drops an archived thread nobody wrote in for hours. */
+  sweep() {
+    this.archived = true;
+    this.guild.channels.cache.delete(this.id);
+    this.guild.sweptPosts.set(this.id, this);
+  }
+
+  async delete() {
+    this.guild.channels.cache.delete(this.id);
+    this.guild.sweptPosts.delete(this.id);
+    this.guild.log.push(['threadDelete', this.name]);
+    return this;
+  }
+
+  async send(body) {
+    if (this.locked) throw apiError(50083, 'Thread is archived');
+    if (typeof body === 'string') body = { content: body };
+    validateMessage(body, this.guild);
+    this.archived = false;
+    const msg = new FakeMessage(this, body);
+    this.messageList.push(msg);
+    return msg;
+  }
+}
+
 class FakeMember {
   constructor(guild, id, { roles = [], permissions = 0n, bot = false, createdTimestamp = Date.now() - 400 * 86_400_000 } = {}) {
     this.guild = guild;
@@ -693,6 +782,7 @@ class FakeGuild {
     this.iconSet = null;
     this.bannerSet = null;
     this.settings = {};
+    this.sweptPosts = new Map(); // archived posts discord.js does not remember any more
     this.rejectOnRateLimit = require('../../src/lib/ratelimit').rejectOnRateLimit; // same predicate as the bot's client
     const guild = this;
 
@@ -765,15 +855,16 @@ class FakeGuild {
       cache: new Collection(),
       async fetch(id) {
         if (typeof id === 'string') {
-          const c = this.cache.get(id);
+          const c = this.cache.get(id) ?? guild.sweptPosts.get(id);
           if (!c) throw apiError(10003, 'Unknown Channel');
+          if (guild.sweptPosts.delete(id)) this.cache.set(id, c); // (discord.js keeps what it fetched)
           return c;
         }
         return this.cache;
       },
       async create(data) {
         if (!data.name || data.name.length > 100) throw apiError(50035, `channel name invalid: ${data.name}`);
-        if (this.cache.size >= 500) throw apiError(30013, 'Maximum number of guild channels reached (500)');
+        if (this.cache.filter((c) => !c.isThread()).size >= 500) throw apiError(30013, 'Maximum number of guild channels reached (500)');
         const community = guild.features.includes('COMMUNITY');
         if ([ChannelType.GuildAnnouncement, ChannelType.GuildStageVoice].includes(data.type) && !community) throw apiError(50024, 'Community required');
         if (data.parent) {
@@ -782,7 +873,7 @@ class FakeGuild {
           if (this.cache.filter((c) => c.parentId === data.parent).size >= 50) throw apiError(50035, 'Invalid Form Body\nparent_id[CHANNEL_PARENT_MAX_CHANNELS]: Maximum number of channels in category reached (50)');
         }
         if (data.type === ChannelType.GuildCategory && data.parent) throw apiError(50035, 'categories cannot have a parent');
-        if (data.topic && data.topic.length > 1024) throw apiError(50035, 'topic too long');
+        if (data.topic && data.topic.length > (data.type === ChannelType.GuildForum ? 4096 : 1024)) throw apiError(50035, 'topic too long');
         if ((data.rateLimitPerUser ?? 0) > 21600) throw apiError(50035, 'slowmode too long');
         if ((data.userLimit ?? 0) > 99) throw apiError(50035, 'user limit too high');
         if ((data.permissionOverwrites || []).length > 100) throw apiError(50035, 'too many overwrites');

@@ -6,7 +6,7 @@
  * website's hooks in src/features/website.js → here):
  *
  *   discord     the invite is checked with Discord (the server's name, icon and member count come from it) and the
- *               partner gets a read-only channel of its own under 🤝 PARTNERSTWA, with a card: who they are, how many
+ *               partner gets a post on the forum 🤝 partnerzy under 🤝 PARTNERSTWA, with a card: who they are, how many
  *               people, „Dołącz do serwera” – and, for both, the Minecraft address. The member count is asked again
  *               every two hours and the card edited in place (refreshCounts)
  *   minecraft   the server goes on the launcher's featured list (src/features/featured.js – its checks, plus the tag
@@ -15,14 +15,21 @@
  *   + Streamer  an add-on to a partnership with Discord (src/features/streamers.js): the partner's Twitch, YouTube, Kick
  *               and TikTok – buttons on the card, and a „🔴 na żywo” post on the partner's channel while a stream is on
  *               (deleted when it ends)
- *   streamer    a streamer of their own (not an add-on): always a read-only channel under 🎥 STREAMERZY – the category
- *               right above 🤝 PARTNERSTWA, both under 💬 SPOŁECZNOŚĆ – named 🎥┃nick, with a card that says „Streamer”: the stream channels (at
- *               least one), and – only when they have them – their own Discord server (the invite is optional) and
- *               their Minecraft server (optional; on the launcher's featured list with the tag „streamer”: the launcher
- *               shows tags to players as they are). The „🔴 na żywo” posts go to that channel, and so does the daily
- *               partner ping at 18:00, in its streamer words (src/features/partnerpings.js). The two lists are counted apart (a category holds 50 channels).
- *               Changing the kind between a partner kind and streamer moves the channel to the other category and
- *               renames it (🤝 ↔ 🎥); nothing moves by itself
+ *   streamer    a streamer of their own (not an add-on): a post on the forum 🎥 streamerzy under 🎥 STREAMERZY – the
+ *               category right above 🤝 PARTNERSTWA, both under 💬 SPOŁECZNOŚĆ – with a card that says „Streamer”: the
+ *               stream channels (at least one), and – only when they have them – their own Discord server (the invite is
+ *               optional) and their Minecraft server (optional; on the launcher's featured list with the tag
+ *               „streamer”: the launcher shows tags to players as they are). The „🔴 na żywo” messages go to that
+ *               place, and so does the daily partner ping at 18:00, in its streamer words (src/features/partnerpings.js)
+ *
+ * A post or a channel of their own (the owner, 24 December: „wszystkie partnerstwa … kanał forum, bo inaczej tych
+ * kanałów się tyle narobi … a jak jest znany serwer, to opcja własny kanał”): everybody gets a post on their list's
+ * forum (the layout's partnersForum / streamersForum). „Własny kanał” in the panel (p.ownChannel) gives a big server a
+ * read-only channel of its own in the category instead – 🤝┃name, 🎥┃nick, as everybody had before. Ticking or unticking
+ * it later moves them: the new place is made first, then the old one goes. Changing the kind between a partner kind and
+ * streamer moves them too: a channel to the other category (renamed 🤝 ↔ 🎥), a post to the other forum (made anew –
+ * Discord cannot move a post). Those who had a channel before the forums move by themselves at the bot's start
+ * (moveToForums, src/features/layoutsync.js). Everything else – the card, the ping, „🔴 na żywo” – is the same in both.
  *
  * The Minecraft version may be one („1.21.4”) or a range („1.21.4 – 26.3”: mc and mcTo); the launcher's featured entry
  * gets the newest one – a new instance made from the invitation should run the newest version the server takes.
@@ -30,26 +37,29 @@
  * The website lists them on its „Partnerzy” page (src/web/pages.js – publicList). A logo uploaded in the panel
  * (src/lib/partnerLogo.js) shows there, in the panel, on the Discord card and in the announcements – not in the
  * launcher: the owner wants no partner pictures there, so its featured server has no icon. A category is made here
- * too when /build has not made it yet; the partners' and streamers' channels are not in the layout, so /build
- * only:update leaves them.
+ * too when /build has not made it yet, and so is a forum; the partners' and streamers' own channels are not in the
+ * layout, so /build only:update leaves them.
  *
  *   db.guild(id).partners = [{ id, name, kind ('discord' | 'minecraft' | 'both' | 'streamer'), description, icon (https |
  *     null), logo (a file in data/partners | null), discord: { invite, code, guildId, guildName, guildIcon, memberCount,
- *     channelId, messageId, look (the CARD_LOOK the card was drawn with) } | null, minecraft: { address, mc, mcTo (the
+ *     channelId, messageId, post (true: channelId is a post on the forum), look (the CARD_LOOK the card was drawn with),
+ *     leaving (the old place, still to be deleted), missing (the post was deleted by hand) } | null, ownChannel (true:
+ *     „Własny kanał”), minecraft: { address, mc, mcTo (the
  *     newest version of a range | null), loader, pack, tags (without „partner” / „streamer”), featuredId } | null,
  *     streamer (src/features/streamers.js) | null, addedBy, addedAt, updatedBy, updatedAt }] – in the order they were added
  *
- * p.discord holds OUR channel for every kind that has one – also for a streamer without a Discord server of their own:
+ * p.discord holds OUR channel or post for every kind that has one – also for a streamer without a Discord server of their own:
  *   { invite: null, code: null, guildId: null, guildName: null, guildIcon: null, memberCount: null, channelId, messageId, look }
  * so whoever reads p.discord asks for `invite` / `code` before using the server's fields (the card, the announcement,
  * the panel's row, the page's list, the refresh round).
  */
 
-const { ChannelType, escapeMarkdown } = require('discord.js');
+const { ChannelType, ThreadAutoArchiveDuration, escapeMarkdown } = require('discord.js');
 const config = require('../lib/config');
 const db = require('../lib/db');
 const panels = require('../lib/panels');
 const logos = require('../lib/partnerLogo');
+const { gone, spot, isPost, awake } = require('../lib/posts');
 const { COLORS, e, ce } = require('../lib/theme');
 const { UserError, truncate, ts } = require('../lib/utils');
 const { container, text, divider, header, linkBtn, row, v2, channelUrl } = require('../lib/v2');
@@ -65,8 +75,9 @@ const STREAMER = 'streamer';
 const isStreamer = (x) => (x?.kind ?? x) === STREAMER;
 /** „Discord + Minecraft + Streamer” – and just „Streamer” for a streamer of their own. */
 const kindLabel = (p) => (isStreamer(p) ? KIND_LABELS.streamer : `${KIND_LABELS[p.kind] ?? p.kind}${p.streamer ? ' + Streamer' : ''}`);
-const MAX_PARTNERS = 45; // a Discord category holds 50 channels – #współpraca and some room left
-const MAX_STREAMERS = 45; // the same under 🎥 STREAMERZY – the two lists are counted apart
+const MAX_PARTNERS = 300; // posts on a forum – Discord has room for more, this is a sensible end of the list
+const MAX_STREAMERS = 300; // the two lists are counted apart
+const MAX_OWN = 45; // „Własny kanał” on each list: a Discord category holds 50 channels – #współpraca, the forum and some room left
 /** The Polish words of the two lists: every sentence the panel shows says whether it is about a partner or a streamer. */
 const WORDS = { partner: { nom: 'partner', gen: 'partnera', loc: 'partnerze', many: 'partnerów' }, streamer: { nom: 'streamer', gen: 'streamera', loc: 'streamerze', many: 'streamerów' } };
 const words = (x) => (isStreamer(x) ? WORDS.streamer : WORDS.partner);
@@ -75,11 +86,15 @@ const LIMITS = { name: 40, description: 2000, invite: 200, tags: featured.MAX_TA
 /** How much of the description a Discord message shows – a message holds 4000 characters with everything else. */
 const CARD_DESCRIPTION = 3200;
 const ANNOUNCED_DESCRIPTION = 3000;
-/** The card's layout: a card drawn with an older one is drawn again at the next refresh round (now: markdown in the description). */
-const CARD_LOOK = 2;
+/** The card's layout: a card drawn with an older one is drawn again at the next refresh round (2: markdown in the description, 3: „damy znać tutaj” – a post is no channel). */
+const CARD_LOOK = 3;
 const CATEGORY = 'catPartnerships';
 const STREAMER_CATEGORY = 'catStreamers';
 const categoryOf = (x) => (isStreamer(x) ? STREAMER_CATEGORY : CATEGORY);
+/** The forums the posts are on (layout.launcher.js). */
+const FORUM = 'partnersForum';
+const STREAMER_FORUM = 'streamersForum';
+const forumOf = (x) => (isStreamer(x) ? STREAMER_FORUM : FORUM);
 const PARTNER_TAG = 'partner';
 const STREAMER_TAG = 'streamer';
 /** The tag the bot adds to the launcher's featured entry – players see tags as plain words, so a streamer's server says „streamer”. */
@@ -208,11 +223,13 @@ function fieldsOf(body) {
     // Half a server (a version or tags without an address) is a slip, not „no server” – said instead of dropped quietly.
     throw new UserError('Wpisz adres serwera Minecraft streamera – albo wyczyść pozostałe pola serwera, jeśli streamer nie ma własnego.');
   }
-  if (own) return { name, kind: body.kind, description, icon, invite, minecraft, streamer: channels };
+  // „Własny kanał” – undefined: not said (a change keeps what it was); a Minecraft server alone has no place on Discord
+  const ownChannel = typeof body.ownChannel === 'boolean' ? body.ownChannel && body.kind !== 'minecraft' : undefined;
+  if (own) return { name, kind: body.kind, description, icon, invite, minecraft, streamer: channels, ownChannel };
   const wantsStreamer = body.streamer === true || body.streamer === 'true' || body.streamer === '1' || body.streamer === 'on';
-  if (wantsStreamer && !hasDiscord(body.kind)) throw new UserError('Streamer działa razem z Discordem – informacja o live idzie na kanał partnera. Wybierz „Discord” albo „Discord + Minecraft”.');
+  if (wantsStreamer && !hasDiscord(body.kind)) throw new UserError('Streamer działa razem z Discordem – informacja o live idzie do posta partnera. Wybierz „Discord” albo „Discord + Minecraft”.');
   const streamer = wantsStreamer ? streamers.fieldsOf(body) : null;
-  return { name, kind: body.kind, description, icon, invite, minecraft, streamer };
+  return { name, kind: body.kind, description, icon, invite, minecraft, streamer, ownChannel };
 }
 
 /** The partner's (or streamer's) entry on the launcher's featured list – no picture: partner logos stay on the website and Discord. */
@@ -241,9 +258,11 @@ function checkUnique(guildId, { name, guildId: discordId }, except = null) {
   if (server) throw new UserError(isStreamer(server) ? `Serwer Discord z tego zaproszenia jest już na liście – to serwer streamera „${server.name}”.` : `Serwer Discord z tego zaproszenia jest już partnerem jako „${server.name}”.`);
 }
 
-/** Room on the right list: partners and streamers are counted apart – each list has its own category of 50 channels. */
-function checkRoom(guildId, kind, except = null) {
+/** Room on the right list: partners and streamers are counted apart – and so are the channels of their own in each category. */
+function checkRoom(guildId, kind, ownChannel, except = null) {
   const own = isStreamer(kind);
+  const channels = list(guildId).filter((p) => p.id !== except && isStreamer(p) === own && p.ownChannel).length;
+  if (ownChannel && channels >= MAX_OWN) throw new UserError(`Własny kanał ma już ${MAX_OWN} ${words(kind).many} – więcej kanałów Discord nie zmieści w jednej kategorii. Odznacz „Własny kanał”, a bot zrobi post na forum.`);
   const count = list(guildId).filter((p) => p.id !== except && isStreamer(p) === own).length;
   if (own && count >= MAX_STREAMERS) throw new UserError(`Na liście może być najwyżej ${MAX_STREAMERS} streamerów – usuń któregoś streamera, żeby dodać nowego.`);
   if (!own && count >= MAX_PARTNERS) throw new UserError(`Na liście może być najwyżej ${MAX_PARTNERS} partnerów – zakończ któreś partnerstwo, żeby dodać nowe.`);
@@ -325,7 +344,7 @@ function card(guild, p) {
   const notes = [];
   if (p.minecraft) notes.push('-# Ten serwer Minecraft znajdziesz też w Hammer Launcherze, w „Polecanych serwerach”.');
   const told = streamers.FOLLOWED.filter((x) => p.streamer?.[x] && streamers.configured(x));
-  if (told.length) notes.push(`-# Gdy ${plain(p.name)} zacznie stream ${told.map((x) => streamers.ON[x]).join(' albo ')}, damy znać na tym kanale.`);
+  if (told.length) notes.push(`-# Gdy ${plain(p.name)} zacznie stream ${told.map((x) => streamers.ON[x]).join(' albo ')}, damy znać tutaj.`);
   if (facts.length) {
     c.addSeparatorComponents(divider());
     c.addTextDisplayComponents(text([...facts, ...notes].join('\n')));
@@ -339,23 +358,85 @@ function card(guild, p) {
   return v2(c, { files: pic?.file ? [pic.file] : [] });
 }
 
-const gone = (err) => err?.code === 10003 || err?.code === 10008 || err?.status === 404;
 const describe = (err) => require('../builder/executor').describeError(err);
 
+/** The forum of a list – made (with its category) when the server does not have it yet, or when someone deleted it. */
+async function ensureForum(guild, kind) {
+  const key = forumOf(kind);
+  await ensureCategory(guild, categoryOf(kind));
+  const build = db.build(guild.id);
+  const known = guild.channels.cache.get(build.channels?.[key] ?? '');
+  if (known?.type === ChannelType.GuildForum) return known;
+  if (Object.hasOwn(build.channels ?? {}, key)) {
+    const { [key]: _gone, ...channels } = build.channels; // (addChannel makes only what the server has never had)
+    db.setBuild(guild.id, { ...build, channels });
+  }
+  const made = await require('../builder/update').addChannel(guild, key, { reason: REASON }).catch((err) => {
+    throw problem(502, `Nie udało się utworzyć forum ${isStreamer(kind) ? 'streamerów' : 'partnerów'} na Discordzie: ${describe(err)}. Możesz zaznaczyć „Własny kanał” – wtedy forum nie jest potrzebne.`);
+  });
+  if (!made) throw problem(409, 'Serwer Discord nie ma forum dla partnerów – użyj na nim /zbuduj tylko:update.');
+  return made;
+}
+
+/** Discord answered nothing where the answer decides what is done next: nothing is done. */
+const silent = (w, what) => problem(502, `Discord nie odpowiada – nie udało się ${what} ${w.gen}. Spróbuj ponownie za chwilę.`);
+const renameLater = (what, w) => `${what} na Discordzie zostaje na razie stara – Discord pozwala zmienić ją tylko 2 razy na 10 minut. Zapisz ${w.gen} ponownie za kilka minut.`;
+
+/** The card's message → it | null (someone deleted it). */
+async function cardOf(channel, messageId, w) {
+  if (!messageId) return null;
+  const message = await channel.messages.fetch(messageId).catch((err) => (gone(err) ? null : undefined));
+  if (message === undefined) throw silent(w, 'zmienić karty');
+  return message;
+}
+const redraw = (message, payload, w) =>
+  message.edit(panels.forEdit(payload)).then(() => message).catch((err) => {
+    throw problem(502, `Discord nie przyjął karty ${w.gen}: ${describe(err)}`);
+  });
+
+/** A new post on the forum – its first message is the card, and Discord gives both the same id. */
+const createPost = async (guild, p) => {
+  const w = words(p);
+  const forum = await ensureForum(guild, p.kind);
+  return forum.threads.create({ name: p.name, message: card(guild, p), autoArchiveDuration: ThreadAutoArchiveDuration.OneWeek, reason: REASON }).catch((err) => {
+    throw problem(502, `Nie udało się dodać posta ${w.gen} na forum: ${describe(err)}`);
+  });
+};
+
 /**
- * The partner's (or streamer's) channel and card as they should be now: made when missing (also when someone deleted
- * the channel by hand), moved to the other list's category when the kind changed, renamed and edited when it is there
- * → { channelId, messageId, warning }.
+ * The partner's (or streamer's) post as it should be now: renamed and edited in place – or made anew when it is
+ * missing, when its card was deleted by hand (a post without its first message is an empty shell) or when it is on the
+ * other list's forum (the kind changed; Discord cannot move a post).
  */
-async function placeOnDiscord(guild, p, previous) {
+async function placePost(guild, p, previous, post) {
+  const w = words(p);
+  const forum = await ensureForum(guild, p.kind);
+  const message = post?.parentId === forum.id ? await cardOf(post, previous.messageId, w) : null;
+  if (!message) {
+    const made = await createPost(guild, p);
+    return { channelId: made.id, messageId: made.id, warning: null };
+  }
+  await awake(post);
+  let warning = null;
+  if (post.name !== p.name) await post.setName(p.name, REASON).catch(() => (warning = renameLater('Nazwa posta', w)));
+  await redraw(message, card(guild, p), w);
+  return { channelId: post.id, messageId: message.id, warning };
+}
+
+/**
+ * „Własny kanał”: the partner's (or streamer's) own channel and card as they should be now: made when missing (also when
+ * someone deleted the channel by hand), moved to the other list's category when the kind changed, renamed and edited
+ * when it is there.
+ */
+async function placeChannel(guild, p, previous, existing) {
   const key = categoryOf(p);
   const w = words(p);
   const category = await ensureCategory(guild, key);
   const style = require('../builder/style');
   const name = channelName(p.name, p.kind);
-  let channel = guild.channels.cache.get(previous?.channelId ?? '') ?? null;
+  let channel = existing;
   let warning = null;
-  const full = `W kategorii ${categoryLayout(key).name} jest już 50 kanałów – tyle mieści Discord. ${isStreamer(p) ? 'Usuń któregoś streamera' : 'Zakończ któreś partnerstwo'} albo przenieś kanały, które nie są ${w.many}.`;
+  const full = `W kategorii ${categoryLayout(key).name} jest już 50 kanałów – tyle mieści Discord. Odznacz „Własny kanał” (post na forum zmieści się zawsze) albo przenieś kanały, które nie są ${w.many}.`;
   const isFull = (err) => /CHANNEL_PARENT_MAX_CHANNELS/.test(String(err?.message));
   if (!channel) {
     const { overwriteResolver, channelOverwrites } = require('../builder/executor');
@@ -375,33 +456,62 @@ async function placeOnDiscord(guild, p, previous) {
       });
     }
     // Discord lets a channel be renamed twice in 10 minutes – a third change waits for the next save (the card is updated anyway).
-    if (!style.sameChannelName(channel.name, style.textChannelName(name))) {
-      await channel.setName(name, REASON).catch(() => {
-        warning = `Nazwa kanału na Discordzie zostaje na razie stara – Discord pozwala zmienić ją tylko 2 razy na 10 minut. Zapisz ${w.gen} ponownie za kilka minut.`;
-      });
-    }
+    if (!style.sameChannelName(channel.name, style.textChannelName(name))) await channel.setName(name, REASON).catch(() => (warning = renameLater('Nazwa kanału', w)));
     if (channel.topic !== topicOf(p)) await channel.edit({ topic: topicOf(p), reason: REASON }).catch(() => null);
   }
   const payload = card(guild, p);
-  const old = previous?.channelId === channel.id && previous.messageId ? await channel.messages.fetch(previous.messageId).catch((err) => (gone(err) ? null : undefined)) : null;
-  if (old === undefined) throw problem(502, `Discord nie odpowiada – nie udało się zmienić karty ${w.gen}. Spróbuj ponownie za chwilę.`);
+  const old = existing ? await cardOf(channel, previous?.messageId, w) : null;
   const message = old
-    ? await old.edit(panels.forEdit(payload)).then(() => old).catch((err) => {
-        throw problem(502, `Discord nie przyjął karty ${w.gen}: ${describe(err)}`);
-      })
-    : await channel.send(payload).catch((err) => {
+    ? await redraw(old, payload, w)
+    : await channel.send(payload).catch(async (err) => {
+        if (!existing) await channel.delete(REASON).catch(() => null); // (an empty channel nobody asked for)
         throw problem(502, `Nie udało się wysłać karty na kanał ${w.gen}: ${describe(err)}`);
       });
   return { channelId: channel.id, messageId: message.id, warning };
 }
 
+/**
+ * The partner's (or streamer's) place on Discord as it should be now – a post on the forum, or a channel with „Własny
+ * kanał” → { channelId, messageId, post, warning, leaving: the old place's id when it is another one now (deleted by the
+ * caller once the change is kept – clearOld) | null }. A step that fails leaves the old place as it was.
+ */
+async function placeOnDiscord(guild, p, previous) {
+  const old = await spot(guild, previous?.channelId);
+  if (old === undefined) throw silent(words(p), 'sprawdzić miejsca');
+  const post = !p.ownChannel;
+  const same = old && isPost(old) === post ? old : null;
+  const placed = post ? await placePost(guild, p, previous, same) : await placeChannel(guild, p, previous, same);
+  return { ...placed, post, leaving: old && old.id !== placed.channelId ? old.id : null };
+}
+
 async function deleteChannel(guild, channelId, w = WORDS.partner) {
-  const channel = guild.channels.cache.get(channelId ?? '');
+  const channel = await spot(guild, channelId);
+  if (channel === undefined) throw silent(w, 'usunąć z Discorda');
   if (!channel) return false; // deleted by hand already – that is what we wanted
   await channel.delete(REASON).catch((err) => {
-    if (!gone(err)) throw problem(502, `Nie udało się usunąć kanału ${w.gen} z Discorda: ${describe(err)}`);
+    if (!gone(err)) throw problem(502, `Nie udało się usunąć ${isPost(channel) ? 'posta' : 'kanału'} ${w.gen} z Discorda: ${describe(err)}`);
   });
   return true;
+}
+
+/** Deletes the place a partner moved out of (p.discord.leaving) – not now, then at the next refresh round. */
+async function clearOld(guild, p) {
+  if (!p.discord?.leaving) return;
+  const left = await deleteChannel(guild, p.discord.leaving, words(p)).then(() => true, (err) => (console.warn(`🤝 Partnerzy: stare miejsce ${p.name} zostaje na razie na Discordzie:`, err?.message ?? err), false));
+  if (!left) return;
+  delete p.discord.leaving;
+  db.save();
+}
+
+/** What placeOnDiscord made → the fields of p.discord. */
+const placeFields = (placed) => ({ channelId: placed.channelId, messageId: placed.messageId, post: placed.post, look: CARD_LOOK, ...(placed.leaving && { leaving: placed.leaving }) });
+
+/** One change at a time per server: the panel's save, an ending and the move to the forums never cross. */
+const lines = new Map(); // guild id → the last change
+function inLine(guild, work) {
+  const turn = (lines.get(guild.id) ?? Promise.resolve()).then(work, work);
+  lines.set(guild.id, turn.catch(() => null));
+  return turn;
 }
 
 // ───────────── Adding, changing, ending ─────────────
@@ -414,10 +524,10 @@ const serverOf = (invite) => ({ invite: invite ? `https://discord.gg/${invite.co
 const wantsChannel = (kind, invite) => Boolean(invite) || isStreamer(kind);
 
 /** Adds a partner or a streamer → { partner, warning }. Nothing is kept or left on Discord when a step fails. */
-async function add(guild, body, by, { logo } = {}) {
+async function addNow(guild, body, by, { logo } = {}) {
   const f = fieldsOf(body);
   const w = words(f.kind);
-  checkRoom(guild.id, f.kind);
+  checkRoom(guild.id, f.kind, f.ownChannel);
   checkUnique(guild.id, { name: f.name });
   const invite = f.invite ? await resolveInvite(guild, f.invite, w) : null;
   checkUnique(guild.id, { name: f.name, guildId: invite?.guildId });
@@ -425,7 +535,7 @@ async function add(guild, body, by, { logo } = {}) {
   const now = Date.now();
   const p = {
     id: newId(guild.id, f.name, f.kind), name: f.name, kind: f.kind, description: f.description, icon: f.icon, logo: null,
-    discord: null, minecraft: null, streamer: f.streamer ? streamers.carry(null, f.streamer).streamer : null, addedBy: by, addedAt: now, updatedBy: by, updatedAt: now,
+    discord: null, ownChannel: Boolean(f.ownChannel), minecraft: null, streamer: f.streamer ? streamers.carry(null, f.streamer).streamer : null, addedBy: by, addedAt: now, updatedBy: by, updatedAt: now,
   };
   if (logo) p.logo = logos.save(p.id, logo);
   let placed = null;
@@ -434,7 +544,7 @@ async function add(guild, body, by, { logo } = {}) {
       p.discord = { ...serverOf(invite), channelId: null, messageId: null };
       if (f.minecraft) p.minecraft = { ...f.minecraft, featuredId: null }; // (the card shows the address)
       placed = await placeOnDiscord(guild, p, null);
-      Object.assign(p.discord, { channelId: placed.channelId, messageId: placed.messageId, look: CARD_LOOK });
+      Object.assign(p.discord, placeFields(placed));
     }
     if (f.minecraft) p.minecraft = { ...f.minecraft, featuredId: featured.add(guild.id, featuredFields(f, invite, by)).id };
   } catch (err) {
@@ -448,16 +558,18 @@ async function add(guild, body, by, { logo } = {}) {
 }
 
 /**
- * Changes a partner or a streamer: the channel's name and card, the featured server; a new kind adds or takes away the
- * channel and the featured server – and between a partner kind and „streamer” the channel moves to the other category
- * (placeOnDiscord) → { partner, warning }.
+ * Changes a partner or a streamer: the post's (or channel's) name and card, the featured server; a new kind adds or
+ * takes away the place on Discord and the featured server; „Własny kanał” ticked or unticked, or a change between a
+ * partner kind and „streamer”, moves them (placeOnDiscord) → { partner, warning }.
  */
-async function update(guild, id, body, by, { logo } = {}) {
+async function updateNow(guild, id, body, by, { logo } = {}) {
   const p = find(guild.id, id);
   if (!p) throw problem(404, 'Nie ma takiego partnera – może ktoś go właśnie usunął. Odśwież stronę.');
   const f = fieldsOf(body);
   const w = words(f.kind);
-  if (isStreamer(p) !== isStreamer(f.kind)) checkRoom(guild.id, f.kind, p.id); // it changes lists: the other one needs room
+  const ownChannel = f.ownChannel ?? Boolean(p.ownChannel && f.kind !== 'minecraft');
+  // it changes lists, or wants a channel of its own: there needs to be room
+  if (isStreamer(p) !== isStreamer(f.kind) || (ownChannel && !p.ownChannel)) checkRoom(guild.id, f.kind, ownChannel, p.id);
   checkUnique(guild.id, { name: f.name }, p.id);
   // The invite again every time: a dead one is said now, and the name, icon and member count are fresh on the card.
   const invite = f.invite ? await resolveInvite(guild, f.invite, w) : null;
@@ -471,6 +583,7 @@ async function update(guild, id, body, by, { logo } = {}) {
   const next = {
     ...p, name: f.name, kind: f.kind, description: f.description, icon: f.icon, logo: newLogo, updatedBy: by, updatedAt: Date.now(),
     discord: channel ? { ...(p.discord ?? {}), ...serverOf(invite) } : null,
+    ownChannel,
     minecraft: f.minecraft ? { ...f.minecraft, featuredId } : null,
     streamer: carried.streamer,
   };
@@ -478,9 +591,10 @@ async function update(guild, id, body, by, { logo } = {}) {
   try {
     if (channel) {
       const placed = await placeOnDiscord(guild, next, p.discord);
-      Object.assign(next.discord, { channelId: placed.channelId, messageId: placed.messageId, look: CARD_LOOK });
+      Object.assign(next.discord, placeFields(placed));
+      delete next.discord.missing;
       warning = placed.warning;
-      // A channel made anew (the old one was deleted by hand): its live posts went with it – the next round posts again.
+      // A new place (moved, or the old one was deleted by hand): its live posts go with the old one – the next round posts again.
       if (next.streamer && placed.channelId !== p.discord?.channelId) next.streamer.live = {};
     }
   } catch (err) {
@@ -488,7 +602,10 @@ async function update(guild, id, body, by, { logo } = {}) {
     throw err;
   }
   // From here nothing waits for Discord: the old channel (Discord dropped), the featured server, the logo file.
-  if (!channel && p.discord?.channelId) await deleteChannel(guild, p.discord.channelId, words(p)).catch(() => null);
+  if (!channel && p.discord?.channelId) {
+    await clearOld(guild, p);
+    await deleteChannel(guild, p.discord.channelId, words(p)).catch(() => null);
+  }
   if (f.minecraft) {
     const fields = featuredFields(f, invite, by);
     next.minecraft.featuredId = featuredId ? featured.update(guild.id, featuredId, fields).id : featured.add(guild.id, fields).id;
@@ -497,23 +614,89 @@ async function update(guild, id, body, by, { logo } = {}) {
   await streamers.dropPosts(guild, carried.dropped);
   Object.assign(p, next);
   db.save();
+  await clearOld(guild, p);
   return { partner: p, warning };
 }
 
 /**
- * Ends a partnership (or takes a streamer off): its channel (if still there), its featured server and its logo go → the removed partner | null.
+ * Ends a partnership (or takes a streamer off): its post or channel (if still there), its featured server and its logo go → the removed partner | null.
  * keepLogo: the file stays for now – the goodbye announcement still shows it (then dropLogo).
  */
-async function remove(guild, id, { keepLogo = false } = {}) {
+async function removeNow(guild, id, { keepLogo = false } = {}) {
   const p = find(guild.id, id);
   if (!p) return null;
   if (p.discord?.channelId) await deleteChannel(guild, p.discord.channelId, words(p));
+  await clearOld(guild, p);
   if (p.minecraft?.featuredId) featured.remove(guild.id, p.minecraft.featuredId);
   if (!keepLogo) logos.remove(p.logo);
   const g = db.guild(guild.id);
   g.partners = g.partners.filter((x) => x !== p);
   db.save();
   return p;
+}
+
+const add = (guild, ...rest) => inLine(guild, () => addNow(guild, ...rest));
+const update = (guild, ...rest) => inLine(guild, () => updateNow(guild, ...rest));
+const remove = (guild, ...rest) => inLine(guild, () => removeNow(guild, ...rest));
+
+// ───────────── From channels to the forums (24 December) ─────────────
+/** Did anyone but the bot write on this channel → true | false | undefined (Discord did not answer). */
+const othersWrote = (guild, channel) =>
+  channel.messages.fetch({ limit: 100 }).then((all) => all.some((m) => m.author?.id !== guild.client.user.id && !m.system), () => undefined);
+
+/**
+ * Everybody who still has a channel from before the forums and no „Własny kanał” gets a post on their list's forum –
+ * the oldest partner first, so the newest is on top – and the channel goes. A channel someone from the team wrote on
+ * stays (nothing a person wrote is ever deleted): the log says which, and the team decides. Whoever cannot be moved now
+ * keeps the channel and is tried again at the next round. Today's ping counts as done (one ping a day, wherever), and
+ * a „🔴 na żywo” is posted again in the new place by the next look at the streams.
+ * → { moved: [names], kept: [channels], failed }
+ */
+const moveToForums = (guild) =>
+  inLine(guild, async () => {
+    const result = { moved: [], kept: [], failed: 0 };
+    for (const p of [...list(guild.id)]) {
+      if (!p.discord?.channelId || p.discord.post || p.ownChannel) continue;
+      const channel = await spot(guild, p.discord.channelId);
+      if (!channel) {
+        if (channel === undefined) result.failed += 1;
+        continue; // (deleted by hand: the next save in the panel makes the post)
+      }
+      const others = await othersWrote(guild, channel);
+      if (others === undefined) {
+        result.failed += 1;
+        continue;
+      }
+      const made = await createPost(guild, p).catch((err) => (console.warn(`🤝 Partnerzy: ${p.name} zostaje na razie na swoim kanale:`, err?.message ?? err), null));
+      if (!made) {
+        result.failed += 1;
+        continue;
+      }
+      // A channel that stays keeps what people wrote and the old card – not a ping or a „🔴 na żywo” nobody would take off.
+      if (others) await streamers.dropPosts(guild, [...Object.values(p.streamer?.live ?? {}), { channelId: channel.id, messageId: p.discord.ping?.messageId }]);
+      const slot = p.discord.ping?.slot;
+      Object.assign(p.discord, placeFields({ channelId: made.id, messageId: made.id, post: true, leaving: others ? null : channel.id }));
+      if (slot) p.discord.ping = { messageId: null, slot };
+      else delete p.discord.ping;
+      if (p.streamer) p.streamer.live = {};
+      db.save(); // before the old channel goes: a bot stopped here finds the post, and `leaving` says what is left to do
+      result.moved.push(p.name);
+      if (others) result.kept.push(channel);
+      else await clearOld(guild, p);
+    }
+    if (result.moved.length) {
+      const { sendLog, logEmbed } = require('../lib/utils');
+      const kept = result.kept.length ? `\n\nTe stare kanały zostały, bo ktoś z zespołu na nich pisał – usuń je, gdy nie są już potrzebne: ${result.kept.map((c) => `<#${c.id}>`).join(', ')}` : '';
+      await sendLog(guild, { embeds: [logEmbed(COLORS.brand, '🤝 Partnerstwa na forum', guild.client.user).setDescription(truncate(`Partnerzy i streamerzy mają teraz posty na forum: **${result.moved.map(plain).join('**, **')}**. Duży serwer może dostać własny kanał: /admin → „Partnerstwa” → „Edytuj” → „Własny kanał”.${kept}`, 3500))] }).catch(() => null);
+    }
+    return result;
+  });
+
+async function moveAllToForums(client) {
+  for (const guild of client?.guilds?.cache?.values?.() ?? []) {
+    if (guild.available === false || !db.build(guild.id) || !db.guild(guild.id).partners?.length || require('../builder/session').running.has(guild.id)) continue;
+    await moveToForums(guild).catch((err) => console.warn('🤝 Partnerzy – przenoszenie na forum:', err?.message ?? err));
+  }
 }
 
 // ───────────── #📢 ogłoszenia ─────────────
@@ -541,12 +724,13 @@ async function announce(guild, p, what, by) {
   } else {
     title = own ? `🎥 Nowy streamer: ${p.name}` : `🤝 Nowe partnerstwo: ${p.name}`;
     lines.push(own ? `Z radością ogłaszamy, że **${name}** dołącza do naszych streamerów! 🧡` : `Z radością ogłaszamy, że **${name}** zostaje naszym partnerem! 🧡`, markdown.forDiscord(truncate(p.description, ANNOUNCED_DESCRIPTION)).split('\n').map((l) => `> ${l}`).join('\n'), '');
-    const channelId = p.discord?.channelId && guild.channels.cache.has(p.discord.channelId) ? p.discord.channelId : null;
+    const place = await spot(guild, p.discord?.channelId);
+    const channelId = place?.id ?? null;
     const channels = streamers.links(p.streamer);
     const streams = channels.length ? `> 🎥 Streamy: ${channels.map((l) => `[${l.label}](${l.url})`).join(' · ')}` : null;
     // A streamer: the streams first, then where they are on our server (the channel is ours – their own server is the button).
     if (own && streams) lines.push(streams);
-    if (channelId) lines.push(own ? `> 🎥 Ich kanał u nas: <#${channelId}>` : `> ${e(guild, 'group')} Ich serwer Discord: <#${channelId}>`);
+    if (channelId) lines.push(own ? `> 🎥 ${isPost(place) ? 'Ich post' : 'Ich kanał'} u nas: <#${channelId}>` : `> ${e(guild, 'group')} Ich serwer Discord: <#${channelId}>`);
     if (p.minecraft) lines.push(`> 🎮 Serwer Minecraft: \`${p.minecraft.address}\`${versionText(p.minecraft) ? ` (${versionText(p.minecraft)})` : ''} – znajdziesz go też w launcherze, w „Polecanych serwerach”`);
     if (!own && streams) lines.push(streams);
     if (p.discord?.invite) button = { label: 'Dołącz do serwera', url: p.discord.invite };
@@ -568,16 +752,21 @@ async function announce(guild, p, what, by) {
 const imageOf = (p) => (logos.file(p.logo) ? logos.url(p.logo) : p.icon || p.discord?.guildIcon || null);
 
 /**
- * A partner or a streamer as the panel lists it – with where it is now (its channel and the category the channel sits
- * in, a channel deleted by hand, a featured server removed). discord.invite is null for a streamer without a server.
+ * A partner or a streamer as the panel lists it – with where it is now (its post and the forum it is on, or its own
+ * channel and the category the channel sits in; one deleted by hand, a featured server removed). discord.invite is null
+ * for a streamer without a server. A post missing from the cache is an archived one, not a deleted one – `missing` says
+ * that (refreshCounts asks Discord).
  */
 function panelRow(guild, p) {
   const channel = guild && p.discord?.channelId ? guild.channels.cache.get(p.discord.channelId) : null;
+  const post = Boolean(p.discord?.post);
   const category = channel?.parentId ? guild.channels.cache.get(channel.parentId)?.name ?? null : null;
+  const there = channel || (guild && post && p.discord.channelId && !p.discord.missing);
   return {
     id: p.id, name: p.name, kind: p.kind, kindLabel: kindLabel(p), description: p.description, icon: p.icon ?? null,
     logo: logos.file(p.logo) ? logos.url(p.logo) : null, image: imageOf(p),
-    discord: p.discord ? { invite: p.discord.invite ?? null, guildName: p.discord.guildName ?? null, memberCount: p.discord.memberCount ?? null, channel: channel ? { id: channel.id, name: channel.name, url: channelUrl(guild.id, channel.id), category } : null } : null,
+    discord: p.discord ? { invite: p.discord.invite ?? null, guildName: p.discord.guildName ?? null, memberCount: p.discord.memberCount ?? null, channel: there ? { id: p.discord.channelId, name: channel?.name ?? p.name, url: channelUrl(guild.id, p.discord.channelId), category, post } : null } : null,
+    ownChannel: Boolean(p.ownChannel),
     minecraft: p.minecraft ? { address: p.minecraft.address, mc: p.minecraft.mc, mcTo: p.minecraft.mcTo ?? null, version: versionText(p.minecraft), loader: p.minecraft.loader, pack: p.minecraft.pack, tags: p.minecraft.tags, featured: Boolean(guild && p.minecraft.featuredId && featured.find(guild.id, p.minecraft.featuredId)) } : null,
     streamer: p.streamer ? { ...Object.fromEntries(streamers.PLATFORMS.map((x) => [x, p.streamer[x] ?? null])), links: streamers.links(p.streamer), live: streamers.liveNow(p.streamer) } : null,
     addedBy: p.addedBy ?? null, addedAt: p.addedAt, updatedAt: p.updatedAt ?? p.addedAt,
@@ -619,6 +808,16 @@ async function refreshCounts(guild) {
       changed = true;
     }
     if (!p.discord) continue;
+    await clearOld(guild, p);
+    // A post that is not in the cache: archived (still there), or deleted by hand – the panel says so then.
+    if (p.discord.post && !guild.channels.cache.has(p.discord.channelId ?? '')) {
+      const there = await spot(guild, p.discord.channelId);
+      if (there !== undefined && Boolean(p.discord.missing) !== (there === null)) {
+        if (there) delete p.discord.missing;
+        else p.discord.missing = true;
+        changed = true;
+      }
+    }
     let same = true;
     // (a streamer without a server of their own has no invite to ask about – only the card's layout is looked at)
     if (p.discord.code) {
@@ -634,10 +833,11 @@ async function refreshCounts(guild) {
     }
     const oldLook = p.discord.look !== CARD_LOOK;
     if (same && !oldLook) continue;
-    const channel = guild.channels.cache.get(p.discord.channelId ?? '');
-    if (oldLook && channel && channel.topic !== topicOf(p)) await channel.edit({ topic: topicOf(p), reason: REASON }).catch(() => null);
+    const channel = await spot(guild, p.discord.channelId);
+    if (oldLook && channel && !isPost(channel) && channel.topic !== topicOf(p)) await channel.edit({ topic: topicOf(p), reason: REASON }).catch(() => null);
     const message = channel?.messages && p.discord.messageId ? await channel.messages.fetch(p.discord.messageId).catch(() => null) : null;
     if (!message) continue; // the card was deleted by hand – the next save in the panel puts it back
+    await awake(channel);
     const edited = await message.edit(panels.forEdit(card(guild, p))).then(() => true, (err) => (console.warn(`🤝 Partnerzy: nie udało się odświeżyć karty ${p.name}:`, err?.message ?? err), false));
     if (!edited) continue;
     result.updated += 1;
@@ -658,6 +858,7 @@ async function refreshAll(client) {
   try {
     for (const guild of client?.guilds?.cache?.values?.() ?? []) {
       if (!db.guild(guild.id).partners?.length) continue;
+      if (db.build(guild.id)) await moveToForums(guild).catch((err) => console.warn('🤝 Partnerzy – przenoszenie na forum:', err?.message ?? err)); // whoever could not be moved at the start
       await refreshCounts(guild).catch((err) => console.warn('🤝 Partnerzy – odświeżanie liczby osób:', err?.message ?? err));
     }
   } finally {
@@ -678,6 +879,10 @@ function status(guild) {
     const c = guild ? guild.channels.cache.get(db.build(guild.id)?.categories?.[key] ?? '') : null;
     return c ? { id: c.id, name: c.name } : null;
   };
+  const forumAt = (key) => {
+    const c = guild ? guild.channels.cache.get(db.build(guild.id)?.channels?.[key] ?? '') : null;
+    return c ? { id: c.id, name: c.name } : null;
+  };
   const all = guild ? list(guild.id) : [];
   const own = all.filter((p) => isStreamer(p)).length;
   return {
@@ -686,7 +891,10 @@ function status(guild) {
     announcements: guild && announcementsChannel(guild) ? { name: announcementsChannel(guild).name } : null,
     count: all.length - own,
     max: MAX_PARTNERS,
-    streamers: { category: categoryAt(STREAMER_CATEGORY), count: own, max: MAX_STREAMERS },
+    forum: forumAt(FORUM),
+    ownChannels: all.filter((p) => p.ownChannel).length,
+    maxOwn: MAX_OWN,
+    streamers: { category: categoryAt(STREAMER_CATEGORY), forum: forumAt(STREAMER_FORUM), count: own, max: MAX_STREAMERS },
     featured: { count: guild ? featured.list(guild.id).length : 0, max: featured.MAX_SERVERS },
     limits: { ...LIMITS, logoMb: logos.MAX_BYTES / 1024 / 1024 },
     loaders: featured.LOADERS,
@@ -695,7 +903,7 @@ function status(guild) {
 }
 
 module.exports = {
-  KINDS, KIND_LABELS, MAX_PARTNERS, MAX_STREAMERS, LIMITS, CATEGORY, STREAMER_CATEGORY, PARTNER_TAG, STREAMER_TAG, isStreamer,
-  list, find, parseInvite, resolveInvite, fieldsOf, versionRange, versionText, kindLabel, channelName, card, ensureCategory,
+  KINDS, KIND_LABELS, MAX_PARTNERS, MAX_STREAMERS, MAX_OWN, LIMITS, CATEGORY, STREAMER_CATEGORY, FORUM, STREAMER_FORUM, PARTNER_TAG, STREAMER_TAG, isStreamer,
+  list, find, parseInvite, resolveInvite, fieldsOf, versionRange, versionText, kindLabel, channelName, card, ensureCategory, ensureForum, moveToForums, moveAllToForums,
   add, update, remove, announce, panelList, panelRow, publicList, status, refreshCounts, REFRESH_MS, dropLogo: (name) => logos.remove(name),
 };

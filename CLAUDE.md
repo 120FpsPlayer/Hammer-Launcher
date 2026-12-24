@@ -1073,6 +1073,22 @@ AI panel („Jarvis”) begins with nothing else.
   and claimed prizes stay. While the website's data is away a premium-only draw waits (`premiumReady`). The
   #giveawaye card and regulamin §7 say the rule. `test/giveaway-premium.test.js` (fake Discord, the admin API, the
   form in a browser at 1366 / 390). Ran only against the fake Discord.
+- **Partners and streamers on forums** (bot only, live after „Wdróż”; the owner, 24 December, with a screenshot of
+  another server's forum: „żeby wszystkie partnerstwa były takie … kanał forum, bo inaczej tych kanałów się tyle narobi …
+  codziennie normalnie ping … wszystkie aktualne partnerstwa przetransformować tam … ze streamerami też … a jak jest
+  znany serwer, to opcja własny kanał”): every partner with a Discord server is **a post on the forum 🤝 partnerzy** (under
+  🤝 PARTNERSTWA), every streamer a post on 🎥 streamerzy (under 🎥 STREAMERZY) – layout kind `forum` (`partnersForum`,
+  `streamersForum`; read-only: only the team and the bot post, newest on top, archived after a week). The same card, the
+  daily 18:00 ping and „🔴 na żywo” as before, now inside the post. **„Własny kanał”** in /admin → Partnerstwa
+  (`p.ownChannel`, 45 per list) gives a channel of its own in the category exactly as before; ticking or unticking it
+  later moves the partner (new place first, then the old one goes – `placeOnDiscord`, `leaving`, `clearOld`). Limits: 300
+  partners and 300 streamers. **After „Wdróż” everybody without „Własny kanał” moves by itself** (`partners.moveToForums`,
+  from `layoutsync.syncLayout`, tried again every two hours): forums made, a post each, the old channel deleted – except
+  one a person from the team wrote on: it stays and the log on #📋 logi-serwera names it. Old announcements that linked a
+  deleted channel show an unknown channel. Posts are threads: `src/lib/posts.js` (`spot` – archived ones fall out of
+  discord.js's cache and are asked from Discord; `awake` – an archived post takes no edits or deletions). Texts above and
+  below that say „channel” for a partner or streamer mean the post now. `test/partner-forum.test.js` (forums, moving,
+  ping, live), `test/partners.test.js` runs with „Własny kanał”. Ran only against the fake Discord.
 - **🎬 Media** (bot only, live after „Wdróż”; the owner, 20 December: „media dostaje hammer+ i 1000 młotków
   miesięcznie, role media i kanał, gdzie może wysyłać swoje video, ale za to musi najmniej 2-3 video wysłać na
   tiktoka/instagrama … z hashtagiem #hammerclient i tagiem @hammerlauncherclient”): the role **🎬 Media** (key `media`,
