@@ -21,6 +21,8 @@ import java.util.Map;
  */
 public final class Draw {
     private static final int UI = 256; // ui.png size
+    private static final int DISC_U = 160; // the disc in it, 64×64: whole it is a dot, its quarters are round corners
+    private static final int DISC_V = 104;
     private static final Map<String, Integer> ICONS = new HashMap<>();
     private static int iconCell = 64;
     private static int iconCols = 8;
@@ -226,10 +228,10 @@ public final class Draw {
         int x1 = Math.round(x + w);
         int y1 = Math.round(y + h);
         // corners (quarters of the disc sprite), then the cross in between
-        g.image("ui", x0, y0, ri, ri, 0, 0, 32, 32, UI, UI, argb);
-        g.image("ui", x1 - ri, y0, ri, ri, 32, 0, 32, 32, UI, UI, argb);
-        g.image("ui", x0, y1 - ri, ri, ri, 0, 32, 32, 32, UI, UI, argb);
-        g.image("ui", x1 - ri, y1 - ri, ri, ri, 32, 32, 32, 32, UI, UI, argb);
+        g.image("ui", x0, y0, ri, ri, DISC_U, DISC_V, 32, 32, UI, UI, argb);
+        g.image("ui", x1 - ri, y0, ri, ri, DISC_U + 32, DISC_V, 32, 32, UI, UI, argb);
+        g.image("ui", x0, y1 - ri, ri, ri, DISC_U, DISC_V + 32, 32, 32, UI, UI, argb);
+        g.image("ui", x1 - ri, y1 - ri, ri, ri, DISC_U + 32, DISC_V + 32, 32, 32, UI, UI, argb);
         if (x1 - ri > x0 + ri) g.fill(x0 + ri, y0, x1 - ri, y1, argb);
         if (y1 - ri > y0 + ri) {
             g.fill(x0, y0 + ri, x0 + ri, y1 - ri, argb);
@@ -265,10 +267,10 @@ public final class Draw {
         int y0 = Math.round(y);
         int x1 = Math.round(x + w);
         int y1 = Math.round(y + h);
-        g.image("ui", x0, y0, ri, ri, 0, 0, 32, 32, UI, UI, top);
-        g.image("ui", x1 - ri, y0, ri, ri, 32, 0, 32, 32, UI, UI, top);
-        g.image("ui", x0, y1 - ri, ri, ri, 0, 32, 32, 32, UI, UI, bottom);
-        g.image("ui", x1 - ri, y1 - ri, ri, ri, 32, 32, 32, 32, UI, UI, bottom);
+        g.image("ui", x0, y0, ri, ri, DISC_U, DISC_V, 32, 32, UI, UI, top);
+        g.image("ui", x1 - ri, y0, ri, ri, DISC_U + 32, DISC_V, 32, 32, UI, UI, top);
+        g.image("ui", x0, y1 - ri, ri, ri, DISC_U, DISC_V + 32, 32, 32, UI, UI, bottom);
+        g.image("ui", x1 - ri, y1 - ri, ri, ri, DISC_U + 32, DISC_V + 32, 32, 32, UI, UI, bottom);
         g.fill(x0 + ri, y0, x1 - ri, y0 + ri, top);
         g.fill(x0 + ri, y1 - ri, x1 - ri, y1, bottom);
         g.gradient(x0, y0 + ri, x1, y1 - ri, top, bottom);
@@ -293,7 +295,7 @@ public final class Draw {
     }
 
     public void circle(float cx, float cy, float r, int argb) {
-        sprite(cx - r, cy - r, r * 2, r * 2, 0, 0, 64, 64, argb);
+        sprite(cx - r, cy - r, r * 2, r * 2, DISC_U, DISC_V, 64, 64, argb);
     }
 
     public void ring(float cx, float cy, float r, int argb) {
@@ -311,12 +313,12 @@ public final class Draw {
 
     /** Horizontal fade: opaque at the left, transparent at the right (flip = the other way round). */
     public void fade(float x, float y, float w, float h, int argb, boolean flip) {
-        sprite(x, y, w, h, flip ? 128.5f : 0.5f, flip ? 98 : 66, 63, 12, argb);
+        sprite(x, y, w, h, flip ? 128.5f : 0.5f, 178, 63, 12, argb);
     }
 
     /** The hue spectrum (for colour sliders). */
     public void hueBar(float x, float y, float w, float h) {
-        sprite(x, y, w, h, 0.5f, 82, 63, 12, 0xFFFFFFFF);
+        sprite(x, y, w, h, 0.5f, 210, 63, 12, 0xFFFFFFFF);
     }
 
     public void icon(String name, float x, float y, float size, int argb) {

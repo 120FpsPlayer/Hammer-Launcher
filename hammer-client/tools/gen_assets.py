@@ -97,14 +97,18 @@ def write_mcmeta(png):
 
 def ui_sheet():
     """ui.png 256x256 (white + alpha, tinted when drawn):
-       circle  (0,0)   64x64   disc, radius 32 – rounded corners, knobs, dots
        shadow  (64,0)  96x96   soft shadow, 9-slice with 40 px corners
        glow    (160,0) 96x96   radial glow
-       fade    (0,64)  64x16   horizontal fade, opaque left → transparent right
-       hue     (0,80)  64x16   hue spectrum (coloured, draw untinted)
        ring    (0,96)  64x64   circle outline, 5 px
        check   (64,96) 64x64   check mark
-       fadeR   (128,96) 64x16  horizontal fade, transparent left → opaque right
+       circle  (160,104) 64x64 disc, radius 32 – rounded corners, knobs, dots
+       fade    (0,176)   64x16 horizontal fade, opaque left → transparent right
+       hue     (0,208)   64x16 hue spectrum (coloured, draw untinted)
+       fadeR   (128,176) 64x16 horizontal fade, transparent left → opaque right
+
+    The texture is drawn smoothed: the last row of a sprite takes half of the row beside it. So what is full to its very
+    edge (the disc, the fades, the hues) stands alone – with a fade right under the disc there was a thin line at the lower
+    corners of every rounded panel (UiSheetTest).
     """
     S = 4  # supersampling
     sheet = Image.new('RGBA', (256, 256), (255, 255, 255, 0))
@@ -119,7 +123,7 @@ def ui_sheet():
         tile.putalpha(alpha)
         sheet.paste(tile, xy)
 
-    put(aa((64, 64), lambda d, s: d.ellipse([0, 0, 64 * s - 1, 64 * s - 1], fill=255)), (0, 0))
+    put(aa((64, 64), lambda d, s: d.ellipse([0, 0, 64 * s - 1, 64 * s - 1], fill=255)), (160, 104))
 
     shadow = Image.new('L', (96, 96), 0)
     ImageDraw.Draw(shadow).rounded_rectangle([24, 24, 71, 71], radius=10, fill=255)
@@ -136,9 +140,9 @@ def ui_sheet():
     for xx in range(64):
         for yy in range(16):
             fade.putpixel((xx, yy), int(255 * (1 - xx / 63)))
-    put(fade, (0, 64))
+    put(fade, (0, 176))
 
-    put(fade.transpose(Image.FLIP_LEFT_RIGHT), (128, 96))  # fade, transparent left → opaque right
+    put(fade.transpose(Image.FLIP_LEFT_RIGHT), (128, 176))  # fade, transparent left → opaque right
 
     hue = Image.new('RGBA', (64, 16))
     for xx in range(64):
@@ -146,7 +150,7 @@ def ui_sheet():
         r, g, b = colorsys.hsv_to_rgb(xx / 63, 1, 1)
         for yy in range(16):
             hue.putpixel((xx, yy), (int(r * 255), int(g * 255), int(b * 255), 255))
-    sheet.paste(hue, (0, 80))
+    sheet.paste(hue, (0, 208))
 
     put(aa((64, 64), lambda d, s: d.ellipse([3 * s, 3 * s, 61 * s - 1, 61 * s - 1], outline=255, width=5 * s)), (0, 96))
     put(aa((64, 64), lambda d, s: d.line([(14 * s, 34 * s), (27 * s, 46 * s), (50 * s, 19 * s)], fill=255, width=8 * s, joint='curve')), (64, 96))
