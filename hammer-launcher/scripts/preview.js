@@ -2332,7 +2332,7 @@ async function main() {
     lockedItems += await page.locator('.hcos.locked').count();
   }
   if (lockedItems !== 36) errors.push(`Skórka → Przedmioty bez Hammer+: ${lockedItems} zamkniętych kafelków zamiast 36`);
-  await count('.worn-row.worn-items:not(.on)', 2); // Przedmioty and Styl
+  await count('.worn-row.worn-items:not(.on)', 3); // Przedmioty, Styl and Efekty
   await count('.worn-row.worn-styles:not(.on)', 1);
   await wardrobe('items', 'sword');
   await count('.items-card .isk-pic.moving', 2); // the fire and the cosmic sword move
@@ -2374,6 +2374,14 @@ async function main() {
   await wardrobe('effects', 'glintcolor');
   await count('.hcos.fxt.locked', 9);
   await shot('48b7d-skorka-efekty-polysk');
+  // … and off again: the steps below count what is worn
+  await count('.worn-row.worn-effects.on', 1);
+  for (const id of ['killfx', 'swordtrail']) {
+    await wardrobe('effects', id);
+    await page.locator(`[data-effect="${id}:none"]`).click();
+    await page.waitForTimeout(300);
+  }
+  await count('.worn-row.worn-effects:not(.on)', 1);
   // Styl without Hammer+: 20 titles for sale and 8 to earn (two are done), 12 entrances, 24 graffiti (four are free).
   await nav('Skórka');
   await page.waitForTimeout(600);
