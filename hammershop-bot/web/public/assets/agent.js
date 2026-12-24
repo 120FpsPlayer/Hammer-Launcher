@@ -863,15 +863,21 @@
         };
       }
       const out = checkbox('Wyjmij z zestawu Hammer+ (limitowana rzecz nie może w nim być)', true);
+      // (the dates can be put right here – in the time of the browser the owner sits at)
+      const local = (ms) => { if (!ms) return ''; const d = new Date(ms); return new Date(ms - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
+      const from = input('datetime-local', local(f.from));
+      const until = input('datetime-local', local(f.until));
+      const at = (node, given) => (node.value === local(given) ? given || null : node.value ? new Date(node.value).getTime() : null);
       return {
         body: [
           el('p', { class: 'small', text: f.label + (f.price ? ' – ' + f.price + ' 🔨' : ' – cena 0, więc nie stoi w Sklepie') }),
-          el('p', { class: 'small', text: (f.from ? 'Od ' + nice(f.from) + ' do ' : 'Od zaraz do ') + nice(f.until) + ' (czas polski). Potem nikt nowy jej nie dostanie – ani w Sklepie, ani kodem, ani w giveawayu. ' + keep }),
+          el('div', { class: 'pf-grid' }, [field('Od kiedy (puste = od zaraz)', from), field('Do kiedy', until)]),
+          el('p', { class: 'small', text: 'Po tej dacie nikt nowy jej nie dostanie – ani w Sklepie, ani kodem, ani w giveawayu. ' + keep }),
           f.inPlus ? out.row : null,
           f.inPlus ? el('p', { class: 'small muted', text: 'Gracze, którzy noszą ją tylko dzięki Hammer+, przestaną ją mieć – muszą ją kupić.' }) : null,
         ],
-        summary: () => 'Ustawić edycję limitowaną: ' + f.label + ' do ' + nice(f.until) + '?',
-        run: () => adminApi('PUT', 'shop/limited', { key: f.key, from: f.from || null, until: f.until, outOfPlus: Boolean(f.inPlus) && out.box.checked }).then(() => ({ note: 'Edycja limitowana: ' + f.label + ' do ' + nice(f.until) })),
+        summary: () => 'Ustawić edycję limitowaną: ' + f.label + (at(until, f.until) ? ' do ' + nice(at(until, f.until)) : '') + '?',
+        run: () => adminApi('PUT', 'shop/limited', { key: f.key, from: at(from, f.from), until: at(until, f.until), outOfPlus: Boolean(f.inPlus) && out.box.checked }).then((r) => ({ note: 'Edycja limitowana: ' + f.label + ' do ' + nice(r.row.until) })),
       };
     }
     if (a.type === 'codeitem') {

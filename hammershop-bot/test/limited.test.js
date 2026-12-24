@@ -249,7 +249,9 @@ test('Hammer+: a limited thing is never in the free set – the panel takes it o
   refused(await call('PUT', '/api/launcher/cape', { headers: mcToken('Notch'), body: { cape: null, cosmetics: { wings: 'dragon' } } }), 403, /edycja limitowana – można ją było zdobyć do/);
   // Kreator peleryny is always in Hammer+: it cannot be limited
   refused(await panel({ key: 'cape/design', until, outOfPlus: true }), 400, /zawsze w Hammer\+/);
-  shop.setSettings({ plus: {} });
+  limited.clear(key);
+  shop.setSettings({ plus: { [key]: true } });
+  assert.ok(plusset.covers(key), 'without the limit it can be in the set again');
 });
 
 test('the panel: only the owner, sensible dates, one edition through its changes, „Zakończ teraz” and „Usuń limit”', async () => {
@@ -464,4 +466,41 @@ test('Hammer AI: the running editions in „sklep”, and the whole answer stays
   assert.ok(JSON.stringify(state).length < 6000, String(JSON.stringify(state).length));
   reset();
   assert.equal(panelState({ currency: () => 'pln' }, { full: true }).sklep.limitowane, undefined);
+});
+
+test('Hammer AI: „edycja_limitowana” prepares the card – plain names, Polish time, the Hammer+ set said; „przedmiot_na_kod” takes how long the code works', () => {
+  reset();
+  const actions = require('../src/web/agentactions');
+  const panelTools = require('../src/web/agentpanel');
+  const ctx = { currency: () => 'pln', actions: [] };
+  const ask = (input) => actions.prepare('edycja_limitowana', { operacja: 'ustaw', rodzaj: 'wings', ktory: 'Galaktyczne', do_kiedy: '', od_kiedy: '', ...input }, ctx);
+  const year = new Date().getUTCFullYear() + 1;
+
+  // Polish wall clocks → ms, winter and summer, and what is no date
+  assert.equal(limited.polishTime('2026-12-31 18:00'), Date.UTC(2026, 11, 31, 17, 0));
+  assert.equal(limited.polishTime('2027-07-01T18:00'), Date.UTC(2027, 6, 1, 16, 0));
+  assert.equal(limited.polishTime('31.12.2026 18:00'), Date.UTC(2026, 11, 31, 17, 0));
+  assert.equal(limited.polishTime('2026-12-31'), Date.UTC(2026, 11, 31, 22, 59), 'a day alone: its last minute');
+  for (const bad of ['', 'jutro', '2026-02-30 10:00', '2026-13-01 10:00', '2026-12-31 25:00']) assert.equal(limited.polishTime(bad), null, bad);
+
+  assert.match(ask({}), /Do kiedy\? Podaj datę/);
+  assert.match(ask({ do_kiedy: '2020-01-01 10:00' }), /datę w przyszłości/);
+  assert.match(ask({ ktory: 'nie ma takich', do_kiedy: `${year}-03-01 18:00` }), /Nie ma takiego w Sklepie/);
+  assert.match(ask({ rodzaj: 'cape', ktory: 'design', do_kiedy: `${year}-03-01 18:00` }), /Nie ma takiego w Sklepie/, 'Kreator peleryny cannot be limited');
+  assert.match(ask({ operacja: 'zakoncz' }), /nie jest teraz edycją limitowaną/);
+  assert.equal(ctx.actions.length, 0, 'no card for any of these');
+  assert.match(ask({ do_kiedy: `${year}-03-01 18:00` }), /Skrzydła: Galaktyczne do 1 marca/);
+  assert.deepEqual([ctx.actions[0].type, ctx.actions[0].op, ctx.actions[0].fields.key, ctx.actions[0].fields.until, ctx.actions[0].fields.inPlus], ['limited', 'set', WINGS, limited.polishTime(`${year}-03-01 18:00`), false]);
+  assert.match(ask({ ktory: 'Smocze', do_kiedy: `${year}-03-01 18:00` }), /jest teraz w zestawie Hammer\+/);
+  shop.setLimited({ key: WINGS, until: Date.now() + DAY });
+  ctx.actions.length = 0;
+  assert.match(ask({ operacja: 'zakoncz' }), /Zakończenie edycji limitowanej/);
+  assert.equal(ctx.actions[0].op, 'end');
+
+  ctx.actions.length = 0;
+  actions.prepare('przedmiot_na_kod', { nazwa: 'Kapelusz', kod: '', rodzaj: 'hat', ktory: 'pirate', ile_osob: 0, na_ile_dni: 0, kod_dziala_dni: 14, og: false, tylko_hammer_plus: false, nicki: '' }, ctx);
+  assert.equal(ctx.actions[0].fields.validDays, 14);
+  // on the free models the words bring the tool
+  assert.ok(panelTools.toolNamesFor('zrób te skrzydła limitowane do końca roku').has('edycja_limitowana'));
+  reset();
 });
