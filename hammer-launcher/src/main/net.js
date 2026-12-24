@@ -77,10 +77,10 @@ function sha1File(file) {
 }
 
 /**
- * Downloads `url` to `dest` (temp file + rename). Verifies sha1 when given.
+ * Downloads `url` to `dest` (temp file + rename). Verifies sha1 / sha256 when given.
  * onProgress(bytes, total) is optional.
  */
-async function download(url, dest, { sha1, fetchFn = fetch, maxBytes = 1024 * 1024 * 1024, onProgress, hosts } = {}) {
+async function download(url, dest, { sha1, sha256, fetchFn = fetch, maxBytes = 1024 * 1024 * 1024, onProgress, hosts } = {}) {
   checkUrl(url, hosts);
   // No connection, or one that drops in the middle of the file: fetch only says "fetch failed" / "terminated".
   const lost = (err) => new Error(`Nie udało się pobrać pliku ${path.basename(dest)} – połączenie z internetem nie działa albo zostało przerwane. Sprawdź internet i spróbuj ponownie.`, { cause: err });
@@ -96,6 +96,7 @@ async function download(url, dest, { sha1, fetchFn = fetch, maxBytes = 1024 * 10
   fs.mkdirSync(path.dirname(dest), { recursive: true });
   const tmp = `${dest}.part`;
   const hash = crypto.createHash('sha1');
+  const strong = sha256 ? crypto.createHash('sha256') : null; // (Paper and playit.gg name their files by SHA-256)
   const out = fs.createWriteStream(tmp);
   // A file that cannot be written (a full disk, an antivirus holding it, a folder in its place) is an error of this
   // download – never an uncaught exception of the launcher, and never a wait for 'drain' that does not come.
@@ -130,6 +131,7 @@ async function download(url, dest, { sha1, fetchFn = fetch, maxBytes = 1024 * 10
         bytes += value.length;
         if (bytes > maxBytes) throw new Error(`Plik jest za duży: ${path.basename(dest)}`);
         hash.update(value);
+        strong?.update(value);
         await write(value);
         onProgress?.(bytes, total);
       }
@@ -141,12 +143,13 @@ async function download(url, dest, { sha1, fetchFn = fetch, maxBytes = 1024 * 10
       );
       bytes = buf.length;
       hash.update(buf);
+      strong?.update(buf);
       await write(buf);
       onProgress?.(bytes, total);
     }
     await Promise.race([new Promise((resolve, reject) => out.end((err) => (err ? reject(err) : resolve()))), failed]);
     const got = hash.digest('hex');
-    if (sha1 && got !== sha1.toLowerCase()) throw new Error(`Uszkodzony plik (zła suma kontrolna): ${path.basename(dest)}`);
+    if ((sha1 && got !== sha1.toLowerCase()) || (strong && strong.digest('hex') !== String(sha256).toLowerCase())) throw new Error(`Uszkodzony plik (zła suma kontrolna): ${path.basename(dest)}`);
     // (tried again a few times: an antivirus looks at every new .jar the moment it is written, and Windows refuses
     // the rename meanwhile – one such moment used to fail the whole download, and with it a whole modpack)
     await move(tmp, dest);

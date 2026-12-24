@@ -33,6 +33,11 @@ test('server status: a real Server List Ping exchange with a local fake server',
   assert.equal(status.online, true);
   assert.deepEqual([status.version, status.players.online, status.players.max, status.players.sample], ['Paper 1.21.1', 42, 500, ['Gracz']]);
   assert.equal(status.motd, 'HammerShop – zapraszamy!');
+  // a server that is just starting: it takes the connection and hangs up without a word – the ping must end too
+  const silent = net.createServer((s) => s.end());
+  await new Promise((r) => silent.listen(0, '127.0.0.1', r));
+  assert.equal((await ping(`127.0.0.1:${silent.address().port}`)).online, false);
+  silent.close();
   const offline = await ping('127.0.0.1:1', { timeout: 1000 });
   assert.equal(offline.online, false);
   assert.equal(readVarInt(varInt(300)).value, 300);

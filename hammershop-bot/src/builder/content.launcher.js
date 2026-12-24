@@ -51,6 +51,7 @@ function information(x, build) {
         `> ${x.E('box')} **Ponad tysiąc modów** – mody, paczki, tekstury i shadery z Modrinth\n` +
         `> ${x.E('sparkles')} **Hammer Client w grze** – ponad 120 darmowych modułów: **Klimaty**, efekty, własne niebo i świat, tryb foto, emotki i edytor HUD\n` +
         `> ${x.E('group')} **Znajomi i wspólna gra** – widać, kto gra, dołączasz jednym kliknięciem, a swój świat otwierasz znajomym bez serwera\n` +
+        `> ${x.E('home')} **Mój serwer** – własny serwer Minecraft za darmo, na Twoim komputerze: pluginy, mody i stały adres dla znajomych\n` +
         `> ${x.E('mlotek')} **Sklep z młotkami** – ubrania, peleryny, skrzydła, zwierzaki, aury i emotki kupujesz po jednej rzeczy, na zawsze\n` +
         `> ${x.E('refresh')} **Aktualizuje się sam** – o nowej wersji powie Ci sam launcher, a listę zmian znajdziesz na ${x.ch('updates')}\n` +
         '-# Za darmo · Windows 10 i 11 · potrzebny oryginalny Minecraft: Java Edition',
@@ -269,7 +270,7 @@ function faq(x) {
       'Jak zwiększyć FPS?',
       'Zakładka **Optymalizacja** → **Zoptymalizuj wszystko**. Launcher dobierze pamięć, ustawienia Javy i mody wydajnościowe i pokaże raport, co zrobił, a wynik sprawdzisz **Testem FPS**. Dalej się tnie? **Słaby komp / laptop** ustawia wszystko pod najwyższy FPS, a **Potato graphics** daje tekstury z kilku pikseli – oba wyłączysz jednym kliknięciem i wracają Twoje ustawienia. **Kontrola modów** naprawi mody, które się gryzą. W grze pomoże zakładka **Wydajność** w panelu Hammer Client (np. **Tryb turbo**). Na laptopie włącz **Tryb laptopa**: na baterii gra dostaje lżejszą grafikę (**Lekki**, **Oszczędny** albo **Maks. bateria**), a na zasilaczu wracają Twoje ustawienia.',
     ],
-    ['Jak zagrać ze znajomym bez serwera?', 'Kliknij **Graj ze znajomymi** obok przycisku GRAJ – launcher otworzy Twój świat i da Ci link zaproszenia dla znajomych. W zakładce **Znajomi** widać, kto teraz gra, a do jego gry dołączasz jednym kliknięciem.'],
+    ['Jak zagrać ze znajomym bez serwera?', 'Kliknij **Graj ze znajomymi** obok przycisku GRAJ – launcher otworzy Twój świat i da Ci link zaproszenia dla znajomych. W zakładce **Znajomi** widać, kto teraz gra, a do jego gry dołączasz jednym kliknięciem. Chcesz stały serwer z pluginami? Zakładka **Mój serwer** – za darmo, na Twoim komputerze.'],
     ['Mam instancje w innym launcherze', '**Instancje → Z innego launchera** – CurseForge, Prism Launcher albo MultiMC. Mody, ustawienia, światy i serwery przejdą razem z instancją. Każdą instancję odpalisz też **skrótem na pulpicie** (menu instancji).'],
     [
       'Co to jest Hammer Client?',

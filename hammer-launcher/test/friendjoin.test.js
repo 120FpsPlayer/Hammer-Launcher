@@ -20,7 +20,7 @@ test('parsePlace: the lines the game really writes – from 1.8.9 to 26.x', () =
 
 test('parsePlace: a home network has no address for friends; chat, junk and look-alikes are nothing', () => {
   for (const host of ['192.168.1.5', '10.0.0.2', '127.0.0.1', '172.20.1.1', '100.100.1.1', 'localhost', 'serwer.local', 'nas.lan']) {
-    assert.deepEqual(parsePlace(`[14:05:12] [Server Connector #1/INFO]: Connecting to ${host}, 25565`), { server: null }, host);
+    assert.deepEqual(parsePlace(`[14:05:12] [Server Connector #1/INFO]: Connecting to ${host}, 25565`), { server: null, port: 25565 }, host);
     assert.equal(isLocal(host), true, host);
   }
   assert.equal(isLocal('172.32.0.1'), false);
@@ -65,7 +65,7 @@ test('createGamePlaces: per game – a server, a world, the menu again; FPS test
   log('a', '[14:30:00] [Server thread/INFO]: Stopping server');
   assert.equal(places.get('a'), null, 'back in the menu');
   log('a', '[14:31:00] [Server Connector #2/INFO]: Connecting to 192.168.0.10, 25565');
-  assert.deepEqual(places.get('a'), { kind: 'server', address: null });
+  assert.deepEqual(places.get('a'), { kind: 'server', address: null, port: 25565 });
   games.emit('state', { instanceId: 'a', state: 'exited', code: 0 });
   assert.equal(places.get('a'), null);
   log('a', '[14:32:00] [Server Connector #3/INFO]: Connecting to mc.hypixel.net, 25565');

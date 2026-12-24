@@ -42,6 +42,7 @@ function card(guild, { live = false } = {}) {
         `> ${E('box')} **Ponad tysiąc modów** z Modrinth – zależności instalują się same\n` +
         `> ${E('sparkles')} **Hammer Client w grze** – ponad 120 darmowych modułów: Klimaty, efekty, własne niebo, tryb foto, emotki i edytor HUD\n` +
         `> ${E('group')} **Znajomi** – widać, kto gra, dołączasz jednym kliknięciem, a swój świat otwierasz znajomym bez serwera\n` +
+        `> ${E('home')} **Mój serwer** – własny serwer Minecraft za darmo, na Twoim komputerze: pluginy, mody i stały adres dla znajomych\n` +
         `> ${E('camera')} **Galeria** – zrzuty ekranu z gry, edytor i Galeria graczy na stronie\n` +
         `> ${E('mlotek')} **Sklep** – ubrania, zwierzaki i reszta wyglądu postaci za młotki, po jednej rzeczy i na zawsze\n` +
         `> ${E('refresh')} **Aktualizuje się sam** – o nowej wersji powie Ci sam launcher, a listę zmian publikujemy na ${channel(guild, 'updates', channel(guild, 'launcher', 'tym serwerze'))}`,

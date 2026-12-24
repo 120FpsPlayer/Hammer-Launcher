@@ -84,6 +84,10 @@ const modCheck = require('./modcheck');
 const preflight = require('./preflight');
 const { createPotato } = require('./potato');
 const { createMaxFps, RENDER_SCALE } = require('./maxfps');
+const { createHost } = require('./host');
+const { createPlayit } = require('./playit');
+const { ensureJava } = require('./java');
+const { createDispatcher } = require('./installer');
 
 /**
  * `trash(path)` moves a file or folder to the system trash (Electron's shell.trashItem in main.js). Without it –
@@ -103,8 +107,9 @@ const { createMaxFps, RENDER_SCALE } = require('./maxfps');
  * `openUrl(url)` opens an https address in the system browser (main.js) – the payment page of a pack of młotki.
  * `mediaSource` reads the song that plays on the computer (mediasource.js) and `squarePicture(bytes)` makes its cover a
  * square PNG – „Co teraz gra” in the game; without them the game hears nothing about music.
+ * `hostParts` replaces pieces of „Mój serwer” in the tests (host.js, playit.js).
  */
-function createServices({ root, config, accounts, emit = () => {}, fetchFn = (...a) => fetch(...a), presence = null, gpuInfo = () => null, display = () => null, launchFn, clientDir = null, clientJar = null, trash = null, versionsApi = versions, officialDir = null, pickFile = null, saveFile = null, convertImage = null, copyImage = null, capes = loadCapes(), now = () => Date.now(), prepareFn = prepareInstance, t = (text) => text, gameLanguage = () => 'pl_pl', appVersion = APP_VERSION, updater = null, updateSupport = { supported: false, reason: 'dev' }, updateLog = () => {}, downloadKey = () => null, medalRunning = async () => false, onBattery = () => false, importDirs = null, openUrl = null, powerRun = null, powerPlatform = process.platform, pingFn = ping, mediaSource = null, squarePicture = null }) {
+function createServices({ root, config, accounts, emit = () => {}, fetchFn = (...a) => fetch(...a), presence = null, gpuInfo = () => null, display = () => null, launchFn, clientDir = null, clientJar = null, trash = null, versionsApi = versions, officialDir = null, pickFile = null, saveFile = null, convertImage = null, copyImage = null, capes = loadCapes(), now = () => Date.now(), prepareFn = prepareInstance, t = (text) => text, gameLanguage = () => 'pl_pl', appVersion = APP_VERSION, updater = null, updateSupport = { supported: false, reason: 'dev' }, updateLog = () => {}, downloadKey = () => null, medalRunning = async () => false, onBattery = () => false, importDirs = null, openUrl = null, powerRun = null, powerPlatform = process.platform, pingFn = ping, mediaSource = null, squarePicture = null, hostParts = {} }) {
   const paths = createPaths(root);
   fs.mkdirSync(paths.instances, { recursive: true });
   // A launcher that has been used before (it has its settings) – told apart from a fresh install for „Co nowego”.
@@ -2208,10 +2213,11 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
   }
 
   /**
-   * What quitting right now would cut off: 'backup' (a world backup or restore – automatic after a game, or one the
+   * What quitting right now would cut off: 'server' („Mój serwer” runs: it saves the world and stops first), 'backup' (a world backup or restore – automatic after a game, or one the
    * player started), 'cloud' (only the cloud copy after a game is still being sent) or null. main.js asks before it quits.
    */
   function quitWork() {
+    if (host.busy()) return 'server';
     if (worldWork.size || [...sessionWork.values()].includes('backup')) return 'backup';
     return sessionWork.size ? 'cloud' : null;
   }
@@ -2227,6 +2233,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     let timer = null;
     const cap = new Promise((resolve) => (timer = setTimeout(resolve, maxMs, false)));
     const done = (async () => {
+      await host.close();
       await afterSessions();
       await Promise.allSettled([...worldWork]);
       return true;
@@ -2568,7 +2575,71 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     }
   }
 
-  const cleanupOptions = () => ({ javaPaths: [settings.get().javaPath] });
+  const cleanupOptions = () => ({ javaPaths: [settings.get().javaPath], runtimes: host.runtimes() });
+  /** Restarting the launcher would throw everybody off „Mój serwer”: the player stops it first. */
+  const noServer = () => {
+    const s = host.active();
+    if (s) throw new Error(`Najpierw zatrzymaj „${s.name}” (Mój serwer) – aktualizacja uruchamia launcher od nowa.`);
+  };
+
+  /* ── „Mój serwer” (host.js): a real server on this computer, its public address from playit.gg (playit.js) ── */
+  const hostDir = path.join(root, 'hosting');
+  const tunnel = createPlayit({
+    dir: hostDir,
+    fetchFn,
+    version: appVersion,
+    openUrl: async (url) => {
+      if (!openUrl) throw new Error('Nie udało się otworzyć przeglądarki.');
+      await openUrl(url);
+    },
+    onChange: (state) => {
+      emit('host:tunnel', state);
+      social.friends.beat(); // friends get (or lose) the address at once
+    },
+    now,
+    ...hostParts.tunnel,
+  });
+  const host = createHost({
+    dir: hostDir,
+    content,
+    modrinth,
+    instances,
+    versionsApi,
+    fetchFn,
+    emit,
+    trash,
+    now,
+    tunnel,
+    website: config.website,
+    buildInvite: invites.buildInvite,
+    t,
+    owner: () => selectedAccount(),
+    isPlaying: (id) => games.isRunning(id) || busy.has(id),
+    icon: path.join(__dirname, '..', 'renderer', 'assets', 'server-icon.png'),
+    /** Mojang's own Java for the server's game version, in the launcher's runtime/ like the games' – java.exe, whose console the launcher reads. */
+    prepareJava: async (component, report) => {
+      const dispatcher = createDispatcher(settings.get().concurrentDownloads);
+      try {
+        const java = await ensureJava(paths, component, { dispatcher, fetchFn, progress: createProgress((e) => report(e.label, e.done, e.total)) });
+        const plain = java.replace(/javaw\.exe$/i, 'java.exe');
+        return fs.existsSync(plain) ? plain : java;
+      } finally {
+        dispatcher.close().catch(() => null);
+      }
+    },
+    ...hostParts.host,
+  });
+  /** Your own server as the friends' launchers know a hosted world – only with an address they can use, and unless it is switched off. */
+  const hostedServer = () => {
+    const s = host.active();
+    const t = tunnel.view();
+    return s?.state === 'running' && s.showFriends && t.phase === 'online' && t.address ? { domain: t.address, mc: s.mcVersion, loader: s.kind === 'fabric' ? 'fabric' : '', name: s.name } : null;
+  };
+  /** The window „Wejdź na swój serwer”: like an invitation – which instance, or a new one of that version. */
+  const joinHost = (id) => {
+    const s = host.get(id);
+    return describeInvite(invites.cleanInvite({ server: s.address.local, name: s.name, mc: s.mcVersion, loader: s.kind === 'fabric' ? 'fabric' : null }));
+  };
 
   /**
    * Skins and capes of the selected account. Each change answers with the new state; the account's head in the
@@ -2588,7 +2659,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
   /** A world this computer opened for friends right now ({ domain, mc, loader, name }) – „Graj ze znajomymi” (lan.js). */
   const hostingNow = () => {
     const open = lan.current();
-    return open ? { domain: open.domain, mc: open.mc ?? '', loader: open.loader ?? '', name: open.name ?? '' } : null;
+    return open ? { domain: open.domain, mc: open.mc ?? '', loader: open.loader ?? '', name: open.name ?? '' } : hostedServer();
   };
   /**
    * What friends may see of this computer: a game runs (an FPS test does not count), its Minecraft version and loader,
@@ -2601,7 +2672,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     const id = ids.find((i) => gamePlaces.get(i)) ?? ids.find((i) => gameServers.has(i)) ?? ids[0];
     const instance = instances.get(id);
     const place = gamePlaces.get(id);
-    const server = place ? (place.kind === 'server' ? (place.address ?? '') : '') : (gameServers.get(id) ?? '');
+    const server = place ? (place.kind === 'server' ? (place.address ?? (place.port ? host.publicAddress(place.port) : null) ?? '') : '') : (gameServers.get(id) ?? '');
     return { playing: true, server, hosting: hostingNow() ?? null, version: instance?.mcVersion ?? '', loader: instance?.loader ?? '', place: place?.kind ?? (gameServers.has(id) ? 'server' : '') };
   }
   /** The newest FPS test of an instance as the ranking takes it – with this computer's card, processor and memory. */
@@ -2854,16 +2925,19 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       download: () => selfUpdate.download(),
       /** Restarting waits for what the last game session left running (automatic backups, the cloud copy). */
       install: async () => {
+        noServer();
         await afterSessions();
         return selfUpdate.install();
       },
       update: async () => {
+        noServer();
         await afterSessions();
         return selfUpdate.update();
       },
       installOnQuit: (exitCode) => selfUpdate.installOnQuit(exitCode),
       /** The launcher sits in the tray with no window: the update installs quietly – after what the last game session left running. */
       installQuietly: async () => {
+        if (host.busy()) return false; // friends play on „Mój serwer” – the update waits
         await afterSessions();
         return selfUpdate.installQuietly();
       },
@@ -3088,6 +3162,9 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       /** The pick in „Dołącz do gry” → { instance, server, added, created }. */
       acceptFriend: (token, choice) => acceptFriend(String(token), { instanceId: choice?.instanceId ? String(choice.instanceId) : null, server: typeof choice?.server === 'string' ? choice.server.slice(0, 300) : '' }),
     },
+    /** „Mój serwer” – see host.js; tunnel: the public address (playit.js). join(id) answers what „Wejdź na serwer” shows. */
+    host: { ...host, join: joinHost, tunnel },
+    owner: () => (selectedAccount() ? { name: selectedAccount().name } : null),
     /** „Graj ze znajomymi” (e4mc): current() → { domain, instanceId, mc, loader, since, name, link, web } | null – also sent as 'lan:state'. */
     lan: { current: () => lan.current(), status: (id) => lan.status(complete(need(String(id)))), prepare: (id) => lanPrepare(String(id)) },
     /** Polecane serwery: [{ id, name, address, description, tags, icon, mc, loader, pack }] – [] when there is nothing to show. */

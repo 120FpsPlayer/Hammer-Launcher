@@ -87,7 +87,8 @@ async function ping(address, { timeout = 5000, protocol = 767 } = {}) {
     socket.setTimeout(timeout, () => done({ online: false, error: 'Serwer nie odpowiada.' }));
     // A server that answers a byte at a time never goes quiet: the whole ping has its own limit, and so has the answer.
     const whole = setTimeout(() => done({ online: false, error: 'Serwer nie odpowiada.' }), timeout * 3);
-    socket.once('close', () => clearTimeout(whole));
+    // (a server that is just starting takes the connection and hangs up without a word)
+    socket.once('close', () => (clearTimeout(whole), resolve({ online: false, error: 'Serwer nie odpowiada.' })));
     socket.on('error', () => done({ online: false, error: 'Serwer jest offline.' }));
     socket.on('connect', () => {
       const port = Buffer.alloc(2);

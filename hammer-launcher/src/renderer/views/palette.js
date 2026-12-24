@@ -15,6 +15,7 @@
     home: 'start glowna play home',
     instances: 'wersje minecraft profile paczki instances',
     servers: 'ip multiplayer serwer adres servers',
+    host: 'hosting wlasny serwer postaw serwer aternos playit pluginy paper host',
     friends: 'znajomy zaproszenia kumple friends',
     mods: 'modrinth mod paczki tekstur shadery resource pack mods',
     worlds: 'swiat save kopie backup mapy worlds',
@@ -123,12 +124,16 @@
       add('share', 'share', 'Udostępnij instancję', 'wyslij paczke kod eksport', () => HS.shareUi.exportDialog(i), i.name);
       add('folder', 'folder', 'Otwórz folder instancji', 'pliki katalog', () => HS.attempt(() => api.app.openFolder(i.id)), i.name);
     }
+    const mine = HS.hostUi.active() ?? HS.hostUi.list()[0];
+    if (!mine) add('host-new', 'tower', 'Stwórz własny serwer', 'postaw serwer hosting host paper pluginy', () => (HS.go('host'), afterPage('host', '[data-act=create]')));
+    else if (mine.state === 'stopped') add('host-start', 'power', 'Uruchom serwer', 'wlacz moj serwer start hosting', () => (HS.hostUi.open(mine.id, 'overview'), HS.attempt(() => api.host.start(mine.id))), mine.name);
+    else if (mine.state !== 'stopping') list.push({ kind: 'action', id: 'action:host-stop', icon: 'stop', title: 'Zatrzymaj serwer', sub: mine.name, subRaw: true, words: 'wylacz moj serwer stop hosting', now: true, run: () => HS.hostUi.stop(mine) });
     add('account', 'user-plus', 'Dodaj konto', 'zaloguj microsoft logowanie', () => HS.login());
     add('sound', 'volume', 'Wycisz albo włącz dźwięk', 'muzyka glosnik mute', () => document.getElementById('tb-sound')?.click());
     add('report', 'bullhorn', 'Zgłoś błąd', 'problem nie dziala pomoc', () => HS.reportUi.open());
     add('tour', 'compass', 'Pokaż samouczek', 'tutorial pomoc jak', () => HS.tourUi.replay());
     add('keys', 'keyboard', 'Skróty klawiszowe', 'klawisze skroty keyboard', () => shortcuts());
-    for (const item of list) if (item.sub && !item.subRaw && item.sub === i?.name) item.subRaw = true;
+    for (const item of list) if (item.sub && !item.subRaw && [i?.name, mine?.name].includes(item.sub)) item.subRaw = true;
     return list;
   };
   /** „Zoptymalizuj wszystko”: the Optymalizacja page and its big button, pressed once it is there and free. */

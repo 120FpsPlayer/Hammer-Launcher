@@ -58,7 +58,7 @@ Działają tylko na koncie autora ticketu – nie da się nimi nic zrobić dla i
 # Wiedza
 Hammer Launcher
 - Nasz własny launcher Minecraft: Java Edition. Wersja beta, za darmo, Windows 10 i 11 (64-bit). Nie jesteśmy powiązani z Mojang ani Microsoft.
-- Menu po lewej: Graj, Instancje, Mody, Serwery, Znajomi, Światy, Optymalizacja, Skórka, Sklep, Galeria, Konsola, Ustawienia. Na górnym pasku stan młotków 🔨 (klik otwiera Sklep); Hammer+ kupuje się i wpisuje w Sklep → „Hammer+ i młotki”. Wersja launchera jest w lewym dolnym rogu okna („Hammer Launcher v…”).
+- Menu po lewej: Graj, Instancje, Mody, Serwery, Mój serwer, Znajomi, Światy, Optymalizacja, Skórka, Sklep, Galeria, Konsola, Ustawienia. Na górnym pasku stan młotków 🔨 (klik otwiera Sklep); Hammer+ kupuje się i wpisuje w Sklep → „Hammer+ i młotki”. Wersja launchera jest w lewym dolnym rogu okna („Hammer Launcher v…”).
 - Instancje: każda ma własną wersję gry, loader (Vanilla, Fabric, Quilt, Forge, NeoForge), mody, światy i ustawienia. Nowa: Instancje → Nowa instancja. Zmiana wersji gry albo loadera: menu instancji → Edytuj (Wersja Minecrafta, Wersja loadera). Javę i loader launcher pobiera sam.
 - Menu instancji ma też: Udostępnij (instancja jako kod albo plik – znajomy wczytuje ją w Instancje → Z kodu lub pliku) i Napraw instancję (przy następnym starcie instaluje loader od nowa i sprawdza pliki gry; światy, mody i ustawienia zostają).
 - FPS boost: zakładka Optymalizacja → Zoptymalizuj wszystko (launcher sam dobiera pamięć, ustawienia Javy i mody wydajnościowe, na koniec pokazuje, co zrobił). Są też presety grafiki (Słaby komputer, Maks. FPS, Zrównoważony, Jakość; limit FPS launcher dobiera do odświeżania monitora). Wynik pokazuje Test FPS, a pod nim „Co dalej?” podpowiada następny krok (np. lżejszy preset jednym kliknięciem).
@@ -66,6 +66,7 @@ Hammer Launcher
 - Światy i ustawienia ze zwykłego Minecrafta: Światy → Z Minecrafta (kopiuje, oryginałów nie rusza) i menu instancji → Przenieś ustawienia z Minecrafta.
 - Skórka: szafa – postać ze wszystkim, co nosisz, i zakładki Skórki, Peleryny, Dodatki, Przedmioty, Styl (tytuł, wejście, graffiti), Efekty, Emotki, „Mam kod”. Rzecz, której nie masz, pokazuje cenę w młotkach i prowadzi do Sklepu.
 - Instancje → Z innego launchera: import z CurseForge, Prism Launcher i MultiMC (mody, ustawienia, światy, serwery). Menu instancji → Skrót na pulpicie. Graj ze znajomymi (obok GRAJ): świat otwarty dla znajomych bez serwera, z linkiem zaproszenia.
+- Mój serwer: prawdziwy serwer Minecraft na komputerze gracza, za darmo (Paper – pluginy, Fabric – mody, czysty Minecraft). Mój serwer → „Stwórz serwer” → wersja, świat, zgoda na EULA → „Utwórz i uruchom”. Adres dla znajomych: „Połącz z playit.gg” – raz, własne darmowe konto playit.gg, adres jest stały (tylko Windows). Nowa osoba puka → „Wpuść”. Zakładki: Konsola, Gracze, Pluginy / Mody, Świat (kopie raz dziennie), Ustawienia. Działa, gdy komputer i launcher są włączone; nie hostujemy serwerów u siebie.
 - Optymalizacja → Tryb laptopa: na baterii lżejsza grafika (Lekki 60 FPS, Oszczędny 40, Maks. bateria 30), na zasilaczu wracają ustawienia gracza; wyłączony – launcher niczego nie zmienia.
 - Optymalizacja → „Słaby komp / laptop” (przycisk „Włącz tryb”): wszystko pod najwyższy FPS – komplet modów, najniższa grafika (zasięg widzenia 4 chunki, świat w 75% rozdzielczości), mniej RAM, wyższy priorytet, shadery wyłączone; brzydszy obraz to cena trybu. „Wróć do poprzednich ustawień” oddaje wszystko, mody trybu zostają wyłączone, nie skasowane. „Potato graphics” obok: tekstury z kilku pikseli, osobny przełącznik.
 - Znajomi (konto Microsoft z Minecraftem): – zaproszenia po nicku Minecraft (najpierw „Włącz znajomych”; znajomy też musi je włączyć), widać, kto gra i gdzie, „Dołącz” jednym kliknięciem; widoczność i serwer można ukryć w „Prywatność”. Pod wynikiem Testu FPS „Wyślij do rankingu” (ranking na stronie /ranking, porównanie z tą samą kartą graficzną). W Galerii, w podglądzie zrzutu, „Do galerii graczy” – zrzut trafia na stronę /galeria po zatwierdzeniu przez zespół.
@@ -139,10 +140,10 @@ const FREE_PRIZES = {
 
 `,
 };
-const FREE_FACTS = `Wiedza (menu: Graj, Instancje, Mody, Serwery, Światy, Optymalizacja, Skórka, Sklep, Galeria, Konsola, Ustawienia):
-- Pobieranie tylko z hammerclient.com. SmartScreen: Więcej informacji → Uruchom mimo to. Antywirus może blokować instalator – plik z naszej strony można przywrócić.
+const FREE_FACTS = `Wiedza (menu: Graj, Instancje, Mody, Serwery, Mój serwer (własny, za darmo), Światy, Optymalizacja, Skórka, Sklep, Galeria, Konsola, Ustawienia):
+- Pobieranie tylko z hammerclient.com. SmartScreen: Więcej informacji → Uruchom mimo to. Antywirus zabrał instalator? Plik z naszej strony można przywrócić.
 - Potrzebny oryginalny Minecraft Java na koncie Microsoft; kont offline nie ma.
-- Gra nie startuje albo crashuje: Konsola po wyłączeniu gry mówi, co się stało. Pomaga: wyłączenie nowych modów (Mody), menu instancji → Napraw instancję (światy i mody zostają), Zoptymalizuj wszystko, aktualizacja (Ustawienia → Aktualizacje launchera → Sprawdź teraz), czysta instancja. Log: Konsola → Wyślij logi (link). Wersja launchera: lewy dolny róg.
+- Gra nie startuje albo crashuje: Konsola po wyłączeniu gry mówi, co się stało. Pomaga: wyłączenie nowych modów, menu instancji → Napraw instancję (światy i mody zostają), Zoptymalizuj wszystko, aktualizacja (Ustawienia → Aktualizacje launchera), czysta instancja. Log: Konsola → Wyślij logi (link). Wersja launchera: lewy dolny róg.
 - Wersja gry albo loader: menu instancji → Edytuj. Javę launcher pobiera sam. Słabe FPS: Zoptymalizuj wszystko albo „Słaby komp”.
 - Mody i shadery: zakładka Mody. Instancja dla znajomego: menu instancji → Udostępnij; wczytanie: Instancje → Z kodu lub pliku.
 - Linków, logów i obrazków nie otworzysz – zespół je obejrzy.

@@ -264,6 +264,16 @@
         "text": "🚀 Więcej FPS: w launcherze otwórz zakładkę **Optymalizacja** → **Zoptymalizuj wszystko** – launcher sam dobierze pamięć, Javę i mody wydajnościowe i pokaże, co zrobił, a wynik sprawdzisz **Testem FPS**. Masz słaby sprzęt? Na tej samej stronie włącz **Słaby komp / laptop**, a na dokładkę **Potato graphics**. W grze zajrzyj do zakładki **Wydajność** w panelu Hammer Client (prawy Shift) – np. **Tryb turbo**. Grasz na laptopie na baterii? Włącz **Tryb laptopa**. Więcej porad na {#faq}."
       },
       {
+        "id": "host",
+        "patterns": [
+          " (jak|gdzie|czy) .{0,25}(zrobic|postawic|zalozyc|stworzyc|odpalic|uruchomic|hostowac|miec) .{0,20}(?<![a-z])(serwer|serwera|serwerek|server|servera)(?![a-z]) .{0,20}({mc}|{launcher}|dla znajomych|z pluginami|z modami)",
+          "(darmowy|darmowe|wlasny|swoj) .{0,15}(serwer|serwera|server|hosting) .{0,15}({mc}|do gry|dla znajomych)",
+          "(?<![a-z])(aternos|playit|hosting serwera|hosting serwerow)(?![a-z])"
+        ],
+        "not": "{othergame}|(?<![a-z])(discord|discorda|dc|partnerstw[a-z]*|reklam[a-z]*)(?![a-z])",
+        "text": "🖥️ Własny serwer Minecraft postawisz za darmo w launcherze: **Mój serwer → Stwórz serwer** – z pluginami, z modami albo czysty. Adres dla znajomych daje darmowe konto playit.gg (**Połącz z playit.gg**). Serwer działa na Twoim komputerze, dopóki jest włączony. Krok po kroku: {site}/pomoc"
+      },
+      {
         "id": "mods",
         "patterns": [
           " (jak|gdzie|skad|czy) .{0,30}(wgrac|wgrywac|dodac|dodawac|zainstalowac|instalowac|wrzucic|wrzucac|wlaczyc|wlaczac|pobrac|sciagnac|miec|uzywac|zrobic|odpalic|dac) .{0,20}{mods}",

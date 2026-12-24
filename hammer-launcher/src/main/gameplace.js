@@ -38,7 +38,7 @@ function isLocal(host) {
 
 /**
  * One line of the game's output → { server: 'host' | 'host:port' | null } (connecting to a server; null = a local
- * one), { world: true } (a singleplayer world starts), { left: true } (the singleplayer world stopped) – else null.
+ * one, its `port` beside it – „Mój serwer” of this very computer has a public address for friends), { world: true } (a singleplayer world starts), { left: true } (the singleplayer world stopped) – else null.
  */
 function parsePlace(line) {
   const text = String(line ?? '').replace(ANSI, '');
@@ -48,7 +48,7 @@ function parsePlace(line) {
     const host = m[1].toLowerCase().replace(/\.$/, '');
     const port = Number(m[2]);
     if (!HOST.test(host) || host.includes('..') || !(port >= 1 && port <= 65535)) return null;
-    if (isLocal(host)) return { server: null };
+    if (isLocal(host)) return { server: null, port };
     return { server: port === 25565 ? host : `${host}:${port}` };
   }
   if (SINGLEPLAYER.test(text)) return { world: true };
@@ -59,7 +59,7 @@ function parsePlace(line) {
 /**
  * games: the GameManager ('log' and 'state' events) · onChange(instanceId, place): called when a game's place changes
  * (friends hear it at once). get(instanceId) → { kind: 'server', address } (address null for a local server) |
- * { kind: 'world' } | null (not known yet, or back in the menu after a world). FPS tests are left out.
+ * (with its port) | { kind: 'world' } | null (not known yet, or back in the menu after a world). FPS tests are left out.
  */
 function createGamePlaces({ games, onChange = () => {} }) {
   const places = new Map(); // instance id → the place
@@ -67,7 +67,7 @@ function createGamePlaces({ games, onChange = () => {} }) {
 
   function set(instanceId, place) {
     const old = places.get(instanceId) ?? null;
-    if (old?.kind === place?.kind && old?.address === place?.address) return;
+    if (old?.kind === place?.kind && old?.address === place?.address && old?.port === place?.port) return;
     if (place) places.set(instanceId, place);
     else places.delete(instanceId);
     onChange(instanceId, place);
@@ -89,7 +89,7 @@ function createGamePlaces({ games, onChange = () => {} }) {
     if (!e?.instanceId || e.more || !watched.has(e.instanceId)) return;
     const hit = parsePlace(e.line);
     if (!hit) return;
-    if ('server' in hit) set(e.instanceId, { kind: 'server', address: hit.server });
+    if ('server' in hit) set(e.instanceId, { kind: 'server', address: hit.server, ...(hit.port ? { port: hit.port } : {}) });
     else if (hit.world) set(e.instanceId, { kind: 'world', address: null });
     else if (hit.left && places.get(e.instanceId)?.kind === 'world') set(e.instanceId, null);
   });

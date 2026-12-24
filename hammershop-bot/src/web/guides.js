@@ -110,12 +110,12 @@ const GUIDES = [
     next: ['jak-zwiekszyc-fps-w-minecrafcie', 'najlepsze-mody-na-fps', 'jak-zainstalowac-mody-do-minecrafta'],
   },
   {
-    slug: 'jak-grac-ze-znajomymi-bez-serwera', group: 'granie', icon: 'users', updated: '2026-12-23',
+    slug: 'jak-grac-ze-znajomymi-bez-serwera', group: 'granie', icon: 'users', updated: '2026-12-24',
     title: 'Jak grać ze znajomymi w Minecrafta bez serwera?',
-    description: 'Cztery sposoby na wspólną grę w Minecrafta: sieć domowa (LAN), otwarcie świata przez internet bez przekierowania portów, Realms i własny serwer. Co jest darmowe i co wybrać.',
-    lead: 'Cztery sposoby na wspólny świat – od darmowych po płatne – i który wybrać.',
-    card: 'Cztery sposoby – od darmowych po płatne.',
-    short: ['Ten sam dom i Wi-Fi: <b>Esc → „Udostępnij w LAN”</b>.', 'Przez internet za darmo: mod <b>e4mc</b> – bez serwera i bez portów.', 'Świat ma działać też wtedy, gdy Cię nie ma: <b>Realms</b> albo wynajęty serwer.'],
+    description: 'Pięć sposobów na wspólną grę w Minecrafta: sieć domowa (LAN), otwarcie świata przez internet, darmowy serwer na własnym komputerze, Realms i wynajęty serwer. Co wybrać.',
+    lead: 'Pięć sposobów na wspólny świat – od darmowych po płatne – i który wybrać.',
+    card: 'Pięć sposobów – od darmowych po płatne.',
+    short: ['Ten sam dom i Wi-Fi: <b>Esc → „Udostępnij w LAN”</b>.', 'Przez internet za darmo: mod <b>e4mc</b> – bez serwera i bez portów.', 'Pluginy, stały adres i większa ekipa za darmo: <b>serwer na własnym komputerze</b>.', 'Świat ma działać też wtedy, gdy Cię nie ma: <b>Realms</b> albo wynajęty serwer.'],
     next: ['jak-zainstalowac-mody-do-minecrafta', 'lagi-w-minecrafcie', 'jak-zmienic-skorke-i-peleryne'],
   },
   {

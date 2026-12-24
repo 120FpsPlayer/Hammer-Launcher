@@ -41,8 +41,9 @@ const LIBRARIES = {
   collective: 'collective',
 };
 
-const DIRS = { mod: 'mods', resourcepack: 'resourcepacks', shader: 'shaderpacks' };
-const EXT = { mod: ['.jar'], resourcepack: ['.zip'], shader: ['.zip'] };
+// (plugins/ is a folder of „Mój serwer” on Paper – host.js hands its server over as if it were an instance)
+const DIRS = { mod: 'mods', resourcepack: 'resourcepacks', shader: 'shaderpacks', plugin: 'plugins' };
+const EXT = { mod: ['.jar'], resourcepack: ['.zip'], shader: ['.zip'], plugin: ['.jar'] };
 
 function createContent({ modrinth, fetchFn }) {
   const indexFile = (instance) => path.join(instance.dir, '.hammer', 'content.json');
@@ -190,10 +191,12 @@ function createContent({ modrinth, fetchFn }) {
     const loaders = loadersFor(type, instance.loader, instance.mcVersion);
     if (type === 'mod' && instance.loader === 'vanilla') throw new Error('Mody wymagają loadera (Fabric, Quilt, NeoForge albo Forge) – zmień go w ustawieniach instancji.');
     const seen = new Set();
+    const library = type === 'plugin' ? 'plugin' : 'mod'; // what the things it requires are
+    const libraryLoaders = loadersFor(library, instance.loader, instance.mcVersion);
 
     async function one(pid, vid, depType, depth) {
       if (depth > 6 || (!pid && !vid)) return;
-      const version = vid ? await modrinth.version(vid) : pickVersion(await modrinth.versions(pid, { loaders: depType === 'mod' ? loadersFor('mod', instance.loader, instance.mcVersion) : loaders, gameVersions: [instance.mcVersion] }), { mcVersion: instance.mcVersion, loaders: depType === 'mod' ? loadersFor('mod', instance.loader, instance.mcVersion) : loaders });
+      const version = vid ? await modrinth.version(vid) : pickVersion(await modrinth.versions(pid, { loaders: depType === library ? libraryLoaders : loaders, gameVersions: [instance.mcVersion] }), { mcVersion: instance.mcVersion, loaders: depType === library ? libraryLoaders : loaders });
       const project = await modrinth.project(version?.project_id ?? pid);
       if (!version) {
         const msg = `${project?.title ?? pid}: brak wersji dla Minecrafta ${instance.mcVersion}${loaders.length ? ` (${loaders.join('/')})` : ''}.`;
@@ -215,7 +218,7 @@ function createContent({ modrinth, fetchFn }) {
           wake(have.get(dep.project_id));
           continue;
         }
-        await one(dep.project_id, dep.version_id && !dep.project_id ? dep.version_id : null, 'mod', depth + 1);
+        await one(dep.project_id, dep.version_id && !dep.project_id ? dep.version_id : null, library, depth + 1);
       }
       const existing = have.get(version.project_id);
       if (existing && (depth > 0 || existing.versionId === version.id)) {
@@ -236,8 +239,8 @@ function createContent({ modrinth, fetchFn }) {
 
     /** A library that is here but switched off (its mods were switched off once) would stop the start: on again. */
     function wake(item) {
-      if (!item?.file || fs.existsSync(path.join(folder(instance, 'mod'), safeName(item.file)))) return;
-      setEnabled(instance, 'mod', item.file, true);
+      if (!item?.file || fs.existsSync(path.join(folder(instance, library), safeName(item.file)))) return;
+      setEnabled(instance, library, item.file, true);
       result.enabled.push(item.title ?? item.file);
     }
 

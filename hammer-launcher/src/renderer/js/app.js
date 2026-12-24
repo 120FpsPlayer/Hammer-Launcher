@@ -10,7 +10,7 @@
    * use them). Ctrl+1…9 and Ctrl+0 follow this order.
    */
   const GROUPS = [
-    { id: 'play', label: 'Gra', pages: ['home', 'instances', 'servers', 'friends'] },
+    { id: 'play', label: 'Gra', pages: ['home', 'instances', 'servers', 'host', 'friends'] },
     { id: 'content', label: 'Zawartość', pages: ['mods', 'worlds', 'gallery'] },
     { id: 'fps', label: 'Więcej FPS', pages: ['optimize'] },
     { id: 'look', label: 'Wygląd', pages: ['skin', 'shop'] },
@@ -80,6 +80,7 @@
         h('span.nav-text', v.title),
         id === 'home' && live ? h('span.nav-live', { title: 'Gra działa', 'aria-label': 'Gra działa' }) : null,
         id === 'console' && running ? h('span.nav-badge', { title: 'Gra działa' }, String(running)) : null,
+        id === 'host' && HS.hostUi.active() ? h('span.nav-live', { title: 'Twój serwer działa', 'aria-label': 'Twój serwer działa' }) : null,
         id === 'friends' && state.friendsIncoming ? h('span.nav-badge', { title: 'Zaproszenia do znajomych' }, String(state.friendsIncoming)) : null,
         id === 'shop' && HS.shopUi.current()?.plus && HS.shopUi.current().daily.available ? h('span.nav-badge.gift', { title: 'Twoje codzienne młotki czekają' }, icon('gift')) : null,
       );
@@ -133,6 +134,19 @@
         run === 'preparing' ? h(`div.progress${pct == null ? '.indeterminate' : ''}`, h('i', { style: { '--w': `${pct ?? 0}%` } })) : null,
       );
     });
+    const server = HS.hostUi.active();
+    if (server) {
+      const words = { preparing: server.progress?.label ?? 'Przygotowanie…', starting: 'Uruchamia się…', running: server.players.length ? `Graczy: ${server.players.length}` : 'Serwer działa', stopping: 'Zamykam serwer…' };
+      const pct = server.state === 'preparing' ? server.progress?.percent : null;
+      rows.push(
+        h(
+          `div.act-row.game.${server.state === 'preparing' ? 'preparing' : 'running'}`,
+          { dataset: { act: 'host' } },
+          h('button.act-main', { type: 'button', title: 'Pokaż Twój serwer', onclick: () => HS.hostUi.open(server.id) }, h('span.act-tile', h('span.tile', { style: { '--s': '26px' } }, icon('server')), h('i.act-dot', { 'aria-hidden': 'true' })), h('span.act-txt', HS.raw(h('b.ellipsis', server.name)), h('small.ellipsis', words[server.state]))),
+          pct != null ? h('span.act-pct', `${pct}%`) : server.state === 'running' ? h('button.btn.ghost.sm.icon.act-stop', { type: 'button', title: 'Zatrzymaj serwer', 'aria-label': 'Zatrzymaj serwer', onclick: () => HS.hostUi.stop(server) }, icon('stop')) : null,
+        ),
+      );
+    }
     if (task) {
       rows.push(
         h(
@@ -510,6 +524,8 @@
   bus.on('friends', () => drawNav()); // Znajomi: the badge with the invitations waiting (views/friends.js)
   // A game started or ended (the launcher said so, or GRAJ was pressed): the menu's marks and „Teraz” follow.
   bus.on('game', () => (drawNav(), drawActivity()));
+  // „Mój serwer”: its light in the menu and its row in „Teraz” (views/host.js)
+  bus.on('host', () => HS.afterPress(() => (drawNav(), drawActivity())));
   bus.on('instances', () => state.running.size && drawActivity()); // (a running instance renamed)
 
   bus.on('accounts', drawFoot);
@@ -551,6 +567,7 @@
       .catch(() => {});
     drawFoot();
     drawSpeaker();
+    HS.hostUi.load().catch(() => null); // Mój serwer: a server may be running since before the window was opened
     loadWallet();
     setInterval(() => document.hidden || loadWallet(), 30 * 60_000); // a new day: the daily młotki wait again
     HS.sound.start(); // the launcher's music, quietly (Ustawienia → Dźwięk i powiadomienia)

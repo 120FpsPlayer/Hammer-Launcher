@@ -10,12 +10,13 @@ const { isLegacy } = require('./legacyfabric');
 
 const API = 'https://api.modrinth.com/v2';
 const SORTS = ['relevance', 'downloads', 'follows', 'newest', 'updated'];
-const TYPES = ['mod', 'resourcepack', 'shader', 'modpack'];
+const TYPES = ['mod', 'resourcepack', 'shader', 'modpack', 'plugin']; // (plugin: „Mój serwer” on Paper – hostcontent)
 const BATCH = 100; // ids per request of the "many at once" endpoints (they travel in the address)
 
 /** Which Modrinth loaders an instance can use: Quilt runs Fabric mods; resource packs are "minecraft". */
 function loadersFor(type, loader, mcVersion = null) {
   if (type === 'resourcepack') return ['minecraft'];
+  if (type === 'plugin') return ['paper', 'purpur', 'spigot', 'bukkit'];
   // Fabric mods for the old games (1.8.9 …) are listed on Modrinth under Legacy Fabric
   if (loader === 'fabric' && (type === 'mod' || type === 'modpack') && isLegacy(mcVersion)) return ['legacy-fabric'];
   if (type === 'shader') return ['iris', 'optifine'];
@@ -59,16 +60,17 @@ function createModrinth({ fetchFn = (...a) => fetch(...a), userAgent = USER_AGEN
   return {
     /**
      * Search: { hits: [{ project_id, slug, title, description, icon_url, downloads, follows, categories, author, … }], total_hits }.
-     * Filters by type, Minecraft version and the instance's loader; mods that only work on servers are hidden.
+     * Filters by type, Minecraft version and the instance's loader; mods that only work on servers are hidden –
+     * `side: 'server'` („Mój serwer”) hides the ones that only work in the game instead.
      */
-    async search({ query = '', type = 'mod', mcVersion, loader, categories = [], sort = 'relevance', offset = 0, limit = 20 } = {}) {
+    async search({ query = '', type = 'mod', mcVersion, loader, categories = [], sort = 'relevance', offset = 0, limit = 20, side = 'client' } = {}) {
       const t = TYPES.includes(type) ? type : 'mod';
       const facets = [[`project_type:${t}`]];
       if (mcVersion) facets.push([`versions:${mcVersion}`]);
-      const loaders = t === 'mod' || t === 'modpack' ? loadersFor(t, loader, mcVersion) : [];
+      const loaders = t === 'mod' || t === 'modpack' || t === 'plugin' ? loadersFor(t, loader, mcVersion) : [];
       if (loaders.length) facets.push(loaders.map((l) => `categories:${l}`));
       for (const c of categories) if (/^[\w-]{1,40}$/.test(c)) facets.push([`categories:${c}`]);
-      if (t === 'mod') facets.push(['client_side:required', 'client_side:optional']);
+      if (t === 'mod') facets.push(side === 'server' ? ['server_side:required', 'server_side:optional'] : ['client_side:required', 'client_side:optional']);
       return request('/search', { query: { query: String(query).slice(0, 200), facets, index: SORTS.includes(sort) ? sort : 'relevance', offset: Math.max(0, offset | 0), limit: Math.min(100, Math.max(1, limit | 0)) } });
     },
     project: (idOrSlug) => request(`/project/${encodeURIComponent(idOrSlug)}`),

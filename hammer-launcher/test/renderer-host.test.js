@@ -1,0 +1,187 @@
+'use strict';
+
+/* „Mój serwer” (src/renderer/views/host.js) in Chromium on the fake launcher of scripts/preview.js: making a server, its
+   address through playit.gg, people who knock, the console, plugins, the world and the settings – and what the rest of
+   the window shows of it. Needs Playwright's Chromium – without it the tests are skipped. */
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const ROOT = path.join(__dirname, '..');
+let chromium = null;
+let mock = null;
+let PAGE = null;
+let available = false;
+try {
+  ({ chromium } = require('playwright'));
+  ({ mock, PAGE } = require('../scripts/preview'));
+  available = fs.existsSync(chromium.executablePath());
+} catch {
+  // Playwright is a development tool – a machine without it still runs every other test
+}
+const skip = available ? false : 'Chromium (Playwright) is not installed here – npx playwright install chromium';
+const asset = (file) => JSON.parse(fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'assets', file), 'utf8'));
+const DICTIONARY = JSON.parse(fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'i18n', 'en.json'), 'utf8'));
+
+const SERVER = { id: 'ekipa', name: 'Survival z ekipą', kind: 'paper', kindName: 'Paper', mcVersion: '1.21.8', beta: false, memoryMb: 4096, port: 25565, autoAddress: true, showFriends: true, instanceId: null, state: 'running', progress: null, working: null, startedAt: Date.now() - 60e3, stoppingSince: null, lastStarted: 1, players: [{ name: 'Kowal', since: Date.now() - 60e3 }], knocking: [{ name: 'Marek2012', at: 1 }], maxPlayers: 10, whitelist: true, onlineMode: true, error: null, restart: false, address: { local: 'localhost', lan: '192.168.1.14' }, world: true };
+const LINKED = { linked: true, phase: 'online', address: 'ekipa.gl.joinmc.link' };
+
+let browser = null;
+async function withLauncher({ hosts = [], tunnel = null, width = 1240, height = 780, lang = 'pl' } = {}, walk) {
+  const page = await browser.newPage({ viewport: { width, height } });
+  page.setDefaultTimeout(10000);
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  try {
+    await page.addInitScript(
+      ([capes, cosmetics, itemskins, styles, h, t]) => Object.assign(window, { __capes: capes, __cosmetics: cosmetics, __itemskins: itemskins, __styles: styles, __hosts: h, __tunnel: t }),
+      [asset('capes/capes.json'), asset('cosmetics/cosmetics.json'), asset('itemskins/itemskins.json').items, asset('styles/styles.json'), hosts, tunnel],
+    );
+    await page.addInitScript(mock);
+    if (lang === 'en') await page.addInitScript((dict) => (window.hs.i18n = { ...window.hs.i18n, lang: 'en', dict }), DICTIONARY);
+    await page.goto(PAGE);
+    await page.waitForSelector('#app:not(.booting)');
+    await page.locator('.nav-item[data-page="host"]').click();
+    const until = (fn, value) => page.waitForFunction(fn, value, { timeout: 10000 });
+    const tab = (id) => page.locator(`.hub-tab[data-tab="${id}"]`).click();
+    await walk({ page, until, tab });
+    assert.deepEqual(errors, [], 'no errors in the page');
+  } finally {
+    await page.close();
+  }
+}
+
+const walks = [];
+const ui = (name, walk) => walks.push([name, walk]);
+
+ui('the first server: the window asks for the EULA, offers the version played now, and starts it', async () => {
+  await withLauncher({}, async ({ page, until }) => {
+    await page.locator('[data-act="create"]').click();
+    const go = page.locator('.modal-foot .btn.primary');
+    await until(() => document.querySelector('.host-form .select')?.value);
+    assert.equal(await page.locator('.host-form .select').first().inputValue(), await page.evaluate(() => HS.state.instance.mcVersion), 'friends and the player can come in at once');
+    assert.equal(await go.isDisabled(), true, 'not without the player’s own tick');
+    await page.locator('.host-eula input').check();
+    assert.equal(await go.isDisabled(), false);
+    await page.locator('.host-form .input').first().fill('  ');
+    assert.equal(await go.isDisabled(), true, 'a server needs a name');
+    await page.locator('.host-form .input').first().fill('Nasz serwer');
+    await page.locator('[data-kind="vanilla"]').click();
+    await until(() => !document.querySelector('.modal-foot .btn.primary').disabled);
+    await go.click();
+    await until(() => document.querySelector('.hub-name h1')?.textContent === 'Nasz serwer');
+    await until(() => document.querySelector('.host-state')?.classList.contains('running'));
+    const made = await page.evaluate(() => window.__hostCreated);
+    assert.deepEqual([made.kind, made.eula, made.fields, made.world], ['vanilla', true, { 'white-list': true }, null]);
+    assert.equal(await page.locator('.hub-tab[data-tab="addons"]').count(), 0, 'plain Minecraft has no plugins');
+    // the rest of the window knows about it
+    assert.equal(await page.locator('.nav-item[data-page="host"] .nav-live').count(), 1);
+    assert.equal(await page.locator('.act-row[data-act="host"] b').textContent(), 'Nasz serwer');
+    // the address: the page of playit.gg opens once, and the address comes by itself
+    await page.locator('[data-act="link"]').click();
+    await until(() => document.querySelector('.host-address.on code')?.textContent.includes('.joinmc.link'));
+    await page.locator('.host-acts .btn.primary').click();
+    await until(() => /^https:\/\/hammerclient\.com\/join\?server=/.test(window.__clipboard ?? ''));
+  });
+});
+
+ui('a running server: a knock is let in, the console takes commands, plugins are added, stopping asks when someone plays', async () => {
+  await withLauncher({ hosts: [SERVER], tunnel: LINKED }, async ({ page, until, tab }) => {
+    await page.locator('.host-knock .btn.primary').click();
+    await until(() => !document.querySelector('.host-knock') && window.__host.people.whitelist.includes('Marek2012'));
+
+    await tab('console');
+    await until(() => document.querySelector('.host-console')?.textContent.includes('Kowal joined the game'));
+    await page.locator('.host-command .input').fill('say hej');
+    await page.keyboard.press('Enter');
+    await until(() => document.querySelector('.host-console').lastElementChild.textContent === '> say hej');
+    await page.keyboard.press('ArrowUp');
+    assert.equal(await page.locator('.host-command .input').inputValue(), 'say hej', 'the last command comes back');
+
+    await tab('addons');
+    const pick = page.locator('.host-pick', { hasText: 'ViaVersion' }).first();
+    await pick.locator('.btn').click();
+    await until(() => window.__host.addons.some((a) => a.projectId === 'viaversion'));
+    await until(() => ![...document.querySelectorAll('.host-pick b')].some((b) => b.textContent === 'ViaVersion'));
+
+    await tab('players');
+    await page.locator('.host-person', { hasText: 'Kowal' }).first().locator('.btn', { hasText: 'Zbanuj' }).click();
+    await until(() => window.__host.people.banned.includes('Kowal'));
+
+    await tab('settings');
+    const premium = page.locator('.set-row', { hasText: 'Tylko konta premium' }).locator('input');
+    await premium.click({ force: true });
+    await page.locator('.modal-foot .btn.ghost').click();
+    await until(() => !document.querySelector('.modal'));
+    assert.equal(await page.evaluate(() => window.__host.fields['online-mode']), true, 'the warning was read and nothing changed');
+    assert.equal(await page.locator('.set-row', { hasText: 'Tylko konta premium' }).locator('input').isChecked(), true);
+
+    await page.evaluate(() => window.__emit('host:state', { ...window.__host.servers[0], players: [{ name: 'Ola', since: 1 }] }));
+    await page.locator('[data-act="stop"]').click();
+    await until(() => document.querySelector('.modal')?.textContent.includes('Ola'));
+    await page.locator('.modal-foot .btn').last().click();
+    await until(() => document.querySelector('.host-state')?.classList.contains('stopped'));
+  });
+});
+
+ui('a server that stopped by itself says why; its world comes back from a copy; deleting leaves the welcome', async () => {
+  await withLauncher({ hosts: [{ ...SERVER, state: 'stopped', players: [], knocking: [], error: 'Serwerowi skończyła się pamięć. Ustaw mu więcej pamięci w Ustawieniach serwera.' }] }, async ({ page, until, tab }) => {
+    assert.match(await page.locator('.hub-note.err').textContent(), /skończyła się pamięć/);
+    await tab('world');
+    await page.locator('.installed-row .btn', { hasText: 'Przywróć' }).first().click();
+    await page.locator('.modal .btn.primary').click();
+    await until(() => [...document.querySelectorAll('.toast')].some((t) => t.textContent.includes('Świat przywrócony')));
+    await tab('settings');
+    await page.locator('.set-row', { hasText: 'Razem ze światem' }).locator('.btn').click();
+    await page.locator('.modal .btn.danger').click();
+    await until(() => document.querySelector('.host-hero'));
+    assert.equal(await page.locator('.act-row[data-act="host"]').count(), 0);
+  });
+});
+
+ui('English: no Polish is left on any tab', async () => {
+  await withLauncher({ hosts: [{ ...SERVER, name: 'Test' }], lang: 'en' }, async ({ page, until, tab }) => {
+    for (const id of ['overview', 'console', 'players', 'addons', 'world', 'settings']) {
+      await tab(id);
+      await until(() => !document.querySelector('.hub-pane .skeleton'));
+      const polish = await page.evaluate(() => {
+        const out = [];
+        const walk = document.createTreeWalker(document.getElementById('view'), NodeFilter.SHOW_TEXT);
+        while (walk.nextNode()) if (/[ąćęłńśźż]|(?<!\p{L})(z|w|i|kopie|pluginy|listy|nick|serwer)(?!\p{L})/iu.test(walk.currentNode.data) && !walk.currentNode.parentElement.closest('[data-no-i18n],.console')) out.push(walk.currentNode.data);
+        return out;
+      });
+      polish.push(...(await page.evaluate(() => [...document.querySelectorAll('#view [placeholder], #view [title], #view [aria-label]')].flatMap((el) => ['placeholder', 'title', 'aria-label'].map((a) => el.getAttribute(a) ?? '')).filter((x) => /[ąćęłńśźż]|nick/i.test(x) && !/Survival/.test(x)))));
+      assert.deepEqual(polish, [], id);
+    }
+  });
+});
+
+ui('a small window: nothing is wider than the page and the menu does not scroll', async () => {
+  await withLauncher({ hosts: [SERVER], tunnel: LINKED, width: 1040, height: 660 }, async ({ page, until, tab }) => {
+    for (const id of ['overview', 'console', 'players', 'addons', 'world', 'settings']) {
+      await tab(id);
+      await until(() => !document.querySelector('.hub-pane .skeleton'));
+      assert.ok(await page.evaluate(() => document.getElementById('view').scrollWidth <= document.getElementById('view').clientWidth), id);
+    }
+    assert.ok(await page.evaluate(() => { const nav = document.getElementById('nav'); return nav.scrollHeight <= nav.clientHeight + 1; }), 'the menu fits with the server under it');
+  });
+});
+
+test('„Mój serwer” in the window', { skip }, async (t) => {
+  browser = await chromium.launch();
+  try {
+    // each walk has its own page – three at a time
+    const queue = [...walks];
+    await Promise.all([1, 2, 3].map(async () => {
+      while (queue.length) {
+        const [name, walk] = queue.shift();
+        await t.test(name, walk);
+      }
+    }));
+  } finally {
+    await browser.close();
+  }
+});

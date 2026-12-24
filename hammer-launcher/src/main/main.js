@@ -8,7 +8,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { execFile } = require('node:child_process');
-const { app, BrowserWindow, ipcMain, shell, safeStorage, dialog, Menu, Tray, nativeImage, utilityProcess, clipboard, ClipboardItem, Notification, screen, powerMonitor } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, safeStorage, dialog, Menu, Tray, nativeImage, utilityProcess, clipboard, ClipboardItem, Notification, screen, powerMonitor, powerSaveBlocker } = require('electron');
 const { loadConfig } = require('./config');
 const { defaultRoot } = require('./paths');
 const { findDownloadKey } = require('./referral');
@@ -80,8 +80,10 @@ if (!app.requestSingleInstanceLock()) {
   const TRAY_OS = process.platform === 'win32';
   // Starting with the system: only the installed build – the portable exe unpacks itself into a temporary folder.
   const loginItems = () => TRAY_OS && app.isPackaged && !process.env.PORTABLE_EXECUTABLE_FILE;
-  /** The close button leaves the launcher in the tray (Ustawienia → „Zamknięcie okna zostawia launcher w tle”). */
-  const residentTray = () => TRAY_OS && services?.settings.get().closeToTray !== false;
+  /** „Mój serwer” (host.js) runs: friends may be on it. */
+  const serverRunning = () => Boolean(services?.host.active());
+  /** The close button leaves the launcher in the tray (Ustawienia → „Zamknięcie okna zostawia launcher w tle”) – and always while „Mój serwer” runs. */
+  const residentTray = () => TRAY_OS && (services?.settings.get().closeToTray !== false || serverRunning());
   const gameRunning = () => Boolean(services?.games.running.size);
   let gameHidden = false; // the window steps aside while the game runs (Ustawienia → „Po uruchomieniu gry”)
   let quitting = false;
@@ -144,6 +146,9 @@ if (!app.requestSingleInstanceLock()) {
     tray.setContextMenu(
       Menu.buildFromTemplate([
         { label: T('Pokaż launcher'), click: showWindow },
+        // „Mój serwer”: its address for friends and the way to stop it, without the window
+        ...(serverRunning() && services.host.tunnel.view().phase === 'online' ? [{ label: T('Kopiuj adres serwera'), click: () => clipboard.writeText(services.host.tunnel.view().address ?? '') }] : []),
+        ...(serverRunning() ? [{ label: T('Zatrzymaj serwer'), click: () => services.host.stop(services.host.active()?.id).catch(() => null) }] : []),
         ...(gameRunning() ? [{ label: T('Zatrzymaj grę'), click: () => [...(services?.games.running.keys() ?? [])].forEach((id) => services.games.stop(id)) }] : []),
         // „Graj ze znajomymi”: while a world is open through e4mc its invitation is one click away, without the window.
         ...(lanNow() ? [{ label: T('Kopiuj link zaproszenia'), click: () => clipboard.writeText(lanNow()?.link ?? lanNow()?.domain ?? '') }, { label: T('Kopiuj adres świata'), click: () => clipboard.writeText(lanNow()?.domain ?? '') }] : []),
@@ -253,6 +258,38 @@ if (!app.requestSingleInstanceLock()) {
     else pendingGpu = { instanceId };
   }
 
+  /* ── „Mój serwer” (host.js) ── */
+  let awake = null; // the computer does not go to sleep while friends can be on the server
+  let hostSeen = false;
+  function hostChanged() {
+    const on = serverRunning();
+    if (on && awake == null) awake = powerSaveBlocker.start('prevent-app-suspension');
+    else if (!on && awake != null) {
+      powerSaveBlocker.stop(awake);
+      awake = null;
+    }
+    syncTray();
+    // The server has just stopped and the launcher has neither a window nor the tray: nothing would ever close it.
+    if (hostSeen && !on && !quitting && (!win || win.isDestroyed()) && !residentTray() && !gameRunning()) app.quit();
+    hostSeen = on;
+  }
+  /** Somebody who is not on the white list tried to come in: a note above the game, a click opens the server's page. */
+  function hostKnock({ name } = {}) {
+    if (!name || (win && !win.isDestroyed() && win.isFocused())) return; // the page shows it itself
+    const title = T('Ktoś chce wejść na Twój serwer');
+    const body = `${name} – ${T('kliknij, żeby go wpuścić.')}`;
+    const open = () => {
+      showWindow();
+      if (windowReady && win && !win.isDestroyed()) send('host:open', {});
+    };
+    if (overlayNotes.show({ title, body, sound: services?.settings.get().soundMuted !== true, onClick: open })) return;
+    try {
+      if (tray && process.platform === 'win32') balloon({ title, content: body }, open);
+    } catch {
+      // no note on this system – the server's page still shows who knocks
+    }
+  }
+
   /* ── things the window does once it is up: a shortcut's game, Znajomi from a friend's note ── */
   let windowReady = false; // the window has asked for what waits (launch:pending) and takes the rest as events
   let pendingShortcut = shortcutFromArgs(process.argv); // „Skrót na pulpicie” / the Jump List: the game to start
@@ -359,7 +396,7 @@ if (!app.requestSingleInstanceLock()) {
     clearTimeout(quietTimer);
     if (!services || quitting) return;
     quietTimer = setTimeout(async () => {
-      if (quitting || (win && !win.isDestroyed()) || gameRunning()) return;
+      if (quitting || (win && !win.isDestroyed()) || gameRunning() || serverRunning()) return;
       if (services.selfUpdate.status().status !== 'ready') return;
       try {
         fs.writeFileSync(hiddenNote(), String(Date.now()));
@@ -451,7 +488,11 @@ if (!app.requestSingleInstanceLock()) {
       return { action: 'deny' };
     });
     // Windows ends the session: it gives a few seconds, so quitting does not wait for a backup (its .part is cleared later).
-    win.on('session-end', () => (sessionEnding = true));
+    // („Mój serwer” hears „stop” at once: the world is saved in those seconds.)
+    win.on('session-end', () => {
+      sessionEnding = true;
+      services?.host.close({ ms: 4000 }).catch(() => null);
+    });
     win.on('maximize', () => send('window:state', { maximized: true }));
     win.on('unmaximize', () => send('window:state', { maximized: false }));
     // Muzyka w launcherze pauses while nobody sees the window (minimised, hidden in the tray).
@@ -545,6 +586,8 @@ if (!app.requestSingleInstanceLock()) {
         if (channel === 'selfupdate:state' && payload?.status === 'ready') quietInstall();
         if (channel === 'lan:state') lanChanged(payload);
         if (channel === 'update:notify') updateNotify(payload);
+        if (channel === 'host:state' || channel === 'host:tunnel' || channel === 'host:removed') hostChanged();
+        if (channel === 'host:knock') hostKnock(payload);
         if (channel === 'look:festive') setFestive(payload);
         if (channel === 'friends:update') friendWatch(payload);
         if (channel === 'game:gpu') gpuNote(payload);
@@ -633,7 +676,7 @@ if (!app.requestSingleInstanceLock()) {
       if (!ended) return;
       // Automatic world backups and the cloud copy finish first – quitting would cut them off.
       // (Not after an FPS test: its result is what the player is waiting for.)
-      const closeAfter = state === 'exited' && !benchmark && services.settings.get().closeOnExit;
+      const closeAfter = state === 'exited' && !benchmark && services.settings.get().closeOnExit && !serverRunning();
       if (!hasWindow) {
         // The window was closed while the game ran. In the tray: an update waiting for the game can install now.
         // Without the tray nothing would ever close the launcher – it goes once the session's work is done.
@@ -1048,6 +1091,60 @@ if (!app.requestSingleInstanceLock()) {
       return out;
     });
 
+    // „Mój serwer” (host.js) and its public address (playit.js).
+    const H = () => s().host;
+    const id_ = (id) => String(id ?? '');
+    const flat = (o) => (o && typeof o === 'object' && !Array.isArray(o) ? o : {});
+    const worldOf = (w) => (w && typeof w === 'object' ? { instanceId: str(w.instanceId), folder: str(w.folder) } : null);
+    handle('host:info', () => ({ servers: H().list(), tunnel: H().tunnel.view(), defaults: H().defaults(), kinds: H().kinds(), owner: s().owner() }));
+    handle('host:versions', (kind) => H().versions(id_(kind)));
+    handle('host:create', (d) => H().create({ name: str(d?.name), kind: str(d?.kind), mcVersion: str(d?.mcVersion), memoryMb: Number(d?.memoryMb), eula: d?.eula === true, seed: str(d?.seed) ?? '', fields: flat(d?.fields), world: worldOf(d?.world), instanceId: str(d?.instanceId) ?? null }));
+    handle('host:start', (id, opts) => H().start(id_(id), { repair: opts?.repair === true }));
+    handle('host:stop', (id) => H().stop(id_(id)));
+    handle('host:kill', (id) => H().kill(id_(id)));
+    handle('host:restart', (id) => H().restart(id_(id)));
+    handle('host:remove', (id) => H().remove(id_(id)));
+    handle('host:command', (id, line) => H().command(id_(id), id_(line)));
+    handle('host:log', (id) => H().log(id_(id)));
+    handle('host:people', (id) => H().people(id_(id)));
+    handle('host:person', (id, action, name) => H().person(id_(id), id_(action), id_(name)));
+    handle('host:settings', (id) => H().settings(id_(id)));
+    handle('host:set', (id, patch) => H().setSettings(id_(id), flat(patch)));
+    handle('host:rules', (id) => H().rules(id_(id)));
+    handle('host:rule', (id, key, on) => H().setRule(id_(id), id_(key), on === true));
+    handle('host:version', (id, mc) => H().changeVersion(id_(id), id_(mc)));
+    handle('host:usage', (id) => H().usage(id_(id)));
+    handle('host:backup', (id) => H().backup(id_(id)));
+    handle('host:backups', (id) => H().backups(id_(id)));
+    handle('host:backup-remove', (id, file) => H().removeBackup(id_(id), id_(file)));
+    handle('host:backup-restore', (id, file) => H().restoreBackup(id_(id), id_(file)));
+    handle('host:world', (id, d) => H().replaceWorld(id_(id), { seed: str(d?.seed) ?? '', world: worldOf(d?.world) }));
+    handle('host:world-export', (id, instanceId) => H().exportWorld(id_(id), id_(instanceId)));
+    handle('host:addons', (id) => H().addons.list(id_(id)));
+    handle('host:addon-search', (id, q) => H().addons.search(id_(id), { query: str(q?.query) ?? '', sort: str(q?.sort), offset: Number(q?.offset) || 0 }));
+    handle('host:addon-install', (id, what) => H().addons.install(id_(id), { projectId: str(what?.projectId), versionId: str(what?.versionId) }));
+    handle('host:addon-toggle', (id, file, on) => H().addons.toggle(id_(id), id_(file), on === true));
+    handle('host:addon-remove', (id, file) => H().addons.remove(id_(id), id_(file)));
+    handle('host:addon-update', (id) => H().addons.update(id_(id)));
+    handle('host:addon-import', async (id, paths) => {
+      let list = Array.isArray(paths) ? paths.filter((p) => typeof p === 'string').slice(0, 200) : null;
+      if (!list) {
+        const res = await dialog.showOpenDialog(win, { title: T('Wybierz pliki .jar'), properties: ['openFile', 'multiSelections'], filters: filtersIn([{ name: 'Pliki .jar', extensions: ['jar'] }]) });
+        if (res.canceled) return null;
+        list = res.filePaths;
+      }
+      return H().addons.importFiles(id_(id), list);
+    });
+    handle('host:invite', (id) => H().invite(id_(id)));
+    handle('host:join', (id) => H().join(id_(id)));
+    handle('host:folder', (id, what) => shell.openPath(H().dir(id_(id), id_(what))));
+    handle('host:tunnel', (what) => {
+      const t = H().tunnel;
+      const act = { link: t.link, cancel: t.cancelLink, unlink: t.unlink, retry: t.retry, view: t.view }[id_(what)];
+      if (!act) throw new Error('Nieznana czynność.');
+      return act();
+    });
+
     // „Szybkie ustawienia gry”: options.txt of an instance without the game – the values are checked in gameoptions.js.
     handle('gameoptions:read', (id) => s().gameOptions.read(id));
     handle('gameoptions:write', (id, input) => {
@@ -1127,8 +1224,8 @@ if (!app.requestSingleInstanceLock()) {
     event.preventDefault();
     quitWaited = true;
     if (win && !win.isDestroyed()) win.hide();
-    if (work === 'backup') {
-      const content = T('Kończę kopię zapasową świata – launcher zamknie się sam, gdy skończy.');
+    if (work === 'backup' || work === 'server') {
+      const content = work === 'server' ? T('Zapisuję świat i zamykam Twój serwer – launcher zamknie się sam, gdy skończy.') : T('Kończę kopię zapasową świata – launcher zamknie się sam, gdy skończy.');
       try {
         if (tray && process.platform === 'win32') tray.displayBalloon({ title: config.name, content, iconType: 'info' });
         else if (Notification.isSupported()) new Notification({ title: config.name, body: content, icon: appIcon(), silent: true }).show();
@@ -1149,8 +1246,8 @@ if (!app.requestSingleInstanceLock()) {
       quietInstall();
       return;
     }
-    // A running game keeps the launcher alive (play time, logs); it quits when the game ends.
-    if (services?.games.running.size) return;
+    // A running game keeps the launcher alive (play time, logs); it quits when the game ends. So does „Mój serwer”.
+    if (services?.games.running.size || serverRunning()) return;
     // An automatic world backup that is still being packed is finished first – before-quit waits for it.
     presence?.close();
     app.quit();

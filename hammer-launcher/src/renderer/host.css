@@ -1,0 +1,122 @@
+/* Mój serwer (views/host.js) – the page of a server on the player's own computer. Built from the launcher's own pieces
+   (cards, chips, the hub of an instance's page); here is only what is new. */
+
+/* ── no server yet ── */
+.host-hero{position:relative;overflow:hidden;display:flex;flex-direction:column;align-items:center;gap:12px;padding:46px 32px 26px;text-align:center;border-color:rgba(var(--glow),.24);
+  background:radial-gradient(60% 70% at 50% 0%,rgba(var(--glow),.2),transparent 72%),linear-gradient(180deg,rgba(var(--glow),.05),transparent 46%),var(--panel)}
+.host-hero>*{position:relative}
+.host-aura{position:absolute!important;inset:-40% 20% auto;height:420px;pointer-events:none;background:conic-gradient(from 0deg at 50% 50%,transparent 0 8%,rgba(var(--glow),.13) 12%,transparent 17% 33%,rgba(255,220,150,.1) 38%,transparent 44% 62%,rgba(var(--glow),.12) 68%,transparent 74%);
+  -webkit-mask:radial-gradient(closest-side,#000 10%,transparent 78%);mask:radial-gradient(closest-side,#000 10%,transparent 78%);animation:host-turn 38s linear infinite}
+@keyframes host-turn{to{transform:rotate(360deg)}}
+.host-emblem{width:84px;height:84px;border-radius:26px;display:grid;place-items:center;color:var(--accent-ink);background:linear-gradient(160deg,var(--accent-hi),var(--accent) 45%,var(--accent3));box-shadow:0 0 0 1px rgba(255,255,255,.22) inset,0 18px 50px rgba(var(--glow),.42),0 0 0 9px rgba(var(--glow),.09),0 0 0 20px rgba(var(--glow),.045)}
+.host-emblem svg.i{width:36px;height:36px}
+.host-hero h2{margin-top:14px;font-size:27px;font-weight:800;letter-spacing:-.6px}
+.host-hero>p:not(.hint){max-width:520px;color:var(--muted);font-size:14.5px}
+.host-hero .btn.big{margin:8px 0 6px;min-width:200px}
+.host-points{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:100%;max-width:760px;margin-top:12px;text-align:left}
+.host-point{display:flex;gap:12px;align-items:center;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:rgba(10,8,6,.42)}
+.host-point b,.host-point small{display:block}
+.host-point b{font-size:13.5px}
+.host-point small{color:var(--dim);font-size:12px;line-height:1.4}
+.host-hero>.hint{margin-top:8px}
+
+/* ── the window that makes one ── */
+.host-form{gap:16px}
+.host-kinds{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.host-kind{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:5px;padding:14px;border-radius:14px;text-align:left;border:1px solid var(--line2);background:var(--bg2);transition:border-color .15s,background .15s,transform .15s}
+.host-kind:hover{border-color:rgba(var(--glow),.4);transform:translateY(-1px)}
+.host-kind.on{border-color:rgba(var(--glow),.75);background:linear-gradient(180deg,rgba(var(--glow),.17),rgba(var(--glow),.04)),var(--bg2);box-shadow:0 0 0 1px rgba(var(--glow),.35),0 12px 30px rgba(var(--glow),.13)}
+.host-kind-ico{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;color:var(--accent2);background:rgba(var(--glow),.12);margin-bottom:3px}
+.host-kind-ico svg.i{width:16px;height:16px}
+.host-kind b{font-size:14.5px}
+.host-kind small{color:var(--muted);font-size:12px;line-height:1.45}
+.host-kind .chip{position:absolute;right:12px;top:14px}
+.host-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+.host-two .select{width:100%}
+.host-two .seg{justify-self:start;align-self:flex-start}
+.host-world{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+.host-mem-row{display:flex;align-items:center;gap:14px;min-width:0}
+.host-mem-row input[type=range]{flex:1;min-width:120px}
+.host-mem{flex:none;min-width:58px;text-align:right;font-variant-numeric:tabular-nums}
+.host-eula{margin-right:auto;min-width:0;font-size:13px;white-space:normal}
+.host-eula input{flex:none;width:17px;height:17px}
+.host-eula:has(input:not(:checked)) span{color:var(--text)}
+
+/* ── the head of a server ── */
+.host-tile .tile{--c1:var(--accent2);--c2:var(--accent3);color:var(--accent-ink)}
+.act-row .act-tile>.tile{--c1:var(--accent2);--c2:var(--accent3);color:var(--accent-ink);font-size:12px}
+.host-tile .tile svg.i{width:26px;height:26px}
+.host-chips{align-items:center}
+.host-state{display:inline-flex;align-items:center;gap:9px;height:26px;padding:0 12px 0 10px;border-radius:13px;font-size:12.5px;color:var(--muted);background:var(--bg2);border:1px solid var(--line2)}
+.host-state.running{color:#c9f7da;border-color:rgba(94,224,141,.4);background:rgba(94,224,141,.1)}
+.host-state.starting,.host-state.preparing,.host-state.stopping{color:#ffe2a8;border-color:rgba(255,200,87,.36);background:rgba(255,200,87,.08)}
+.host-dot{width:9px;height:9px;border-radius:50%;background:var(--dim)}
+.host-dot.running{background:var(--ok);box-shadow:0 0 0 0 rgba(94,224,141,.6);animation:host-beat 2.2s ease-out infinite}
+.host-dot.starting,.host-dot.preparing,.host-dot.stopping{background:var(--warn);box-shadow:0 0 9px rgba(255,200,87,.8)}
+@keyframes host-beat{to{box-shadow:0 0 0 9px rgba(94,224,141,0)}}
+.host-progress{display:inline-flex;gap:8px;font-size:12.5px;color:var(--muted)}
+.host-progress b{color:var(--text);font-variant-numeric:tabular-nums}
+.hub-head>.progress{margin-top:12px}
+
+/* ── Przegląd ── */
+.host-cols{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(260px,1fr);gap:14px;align-items:start}
+.host-main,.host-side{display:flex;flex-direction:column;gap:14px;min-width:0}
+.host-address-card{display:flex;flex-direction:column;gap:12px}
+.host-address-card>.card-head{margin-bottom:0}
+.host-address-card.live{border-color:rgba(var(--glow),.34);background:radial-gradient(90% 120% at 0% 0%,rgba(var(--glow),.13),transparent 62%),var(--panel)}
+.host-address{display:flex;align-items:center;gap:12px;min-width:0;padding:14px 16px;border-radius:14px;border:1px solid var(--line2);background:var(--bg2)}
+.host-address code{flex:1;min-width:0;overflow-wrap:anywhere;font-size:19px;font-weight:700;letter-spacing:-.2px;color:var(--muted);user-select:text}
+.host-address.on{border-color:rgba(var(--glow),.5);box-shadow:inset 0 0 0 1px rgba(var(--glow),.14),0 0 34px rgba(var(--glow),.12)}
+.host-address.on code{color:var(--accent-hi);text-shadow:0 0 22px rgba(var(--glow),.45)}
+.host-address .chip{flex:none}
+.host-acts{display:flex;flex-wrap:wrap;gap:8px}
+.host-wait{display:flex;align-items:center;gap:14px;padding:13px 15px;border-radius:12px;border:1px solid var(--line2);background:var(--bg2)}
+.host-wait b,.host-wait small{display:block}
+.host-wait small{color:var(--muted);font-size:12.5px;line-height:1.45}
+.host-lans{display:flex;flex-wrap:wrap;gap:8px;padding-top:12px;border-top:1px solid var(--line)}
+.host-lan{display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 12px;border-radius:10px;font-size:12px;color:var(--muted);background:rgba(255,255,255,.025);border:1px solid var(--line);transition:border-color .15s,color .15s}
+.host-lan:hover{color:var(--text);border-color:rgba(var(--glow),.4)}
+.host-lan code{color:var(--text)}
+.host-lan svg.i{width:12px;height:12px;color:var(--dim)}
+.host-knock{border-color:rgba(255,200,87,.42);background:linear-gradient(90deg,rgba(255,200,87,.12),rgba(255,200,87,.02)),var(--panel)}
+.host-knock .card-head svg.i{color:var(--warn)}
+.host-person{display:flex;align-items:center;gap:10px;min-width:0;padding:8px 0}
+.host-person+.host-person{border-top:1px solid var(--line)}
+.host-person b{display:block;font-size:13.5px}
+.host-person small{color:var(--dim);font-size:11.5px}
+.host-head{flex:none;width:32px;height:32px;border-radius:9px;display:grid;place-items:center;font-weight:800;color:var(--accent2);background:rgba(var(--glow),.13);box-shadow:inset 0 0 0 1px rgba(var(--glow),.22)}
+.host-facts .set-row{padding:9px 0}
+.host-facts .set-row small{display:block}
+.host-facts .hint{margin-top:10px}
+
+/* „Teraz” with three things at once – the server, a game and a download: one line each, or the menu would have to scroll */
+.act-card:has(.act-row:nth-child(3)) .act-row{padding-top:3px;padding-bottom:3px}
+.act-card:has(.act-row:nth-child(3)) .act-tile{transform:scale(.8);margin:-4px 0}
+.act-card:has(.act-row:nth-child(3)) .act-txt small{display:none}
+.act-card:has(.act-row:nth-child(3)) .act-stop{height:20px}
+
+/* ── the other tabs ── */
+.host-console-tab{display:flex;flex-direction:column;gap:10px}
+.host-console-tab .console{height:calc(100vh - 400px);min-height:240px}
+.host-console .l-mine{color:var(--accent2);font-weight:700}
+.host-quick,.host-command{display:flex;flex-wrap:wrap;gap:8px}
+.host-command .input{flex:1;min-width:200px}
+.host-add{margin:12px 0 6px;max-width:460px}
+.host-picks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.host-pick{display:flex;align-items:center;gap:12px;min-width:0;padding:11px 12px 11px 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg2)}
+.host-pick .grow{min-width:0}
+.host-pick b,.host-pick small{display:block}
+.host-pick small{color:var(--dim);font-size:12px;line-height:1.4}
+.host-main .results:not(:empty){margin-top:12px;display:flex;flex-direction:column;gap:8px}
+.host-main .search{max-width:none}
+.host-settings{display:flex;flex-direction:column;gap:14px}
+.host-settings .ctl .input:not(.host-num){width:250px}
+.host-settings .host-num{width:96px;text-align:center}
+.host-settings .host-mem-row{width:290px}
+.host-motd{display:flex;flex-direction:column;gap:6px}
+
+@media (max-width:1140px){.host-cols{grid-template-columns:minmax(0,1fr)}.host-side{flex-direction:row}.host-side>.card{flex:1;min-width:0}}
+@media (max-height:720px){.host-hero{padding-top:26px}.host-emblem{width:62px;height:62px;border-radius:20px}.host-emblem svg.i{width:27px;height:27px}.host-hero h2{margin-top:8px;font-size:23px}}
+.hub-pane.same,.hub-pane.same *{animation-duration:.01s!important}
+:root.fx-hold .host-aura,:root.fx-hold .host-dot{animation-play-state:paused}
+@media (prefers-reduced-motion:reduce){.host-aura,.host-dot.running{animation:none}}

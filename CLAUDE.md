@@ -897,7 +897,7 @@ AI panel („Jarvis”) begins with nothing else.
   - **`ui.png` is drawn smoothed, so a sprite's edge takes half of what lies beside it**: the fade strip right under the disc
     left a thin line at the lower corners of every rounded Hammer panel (since the first versions; seen on 24 December).
     In `tools/gen_assets.py` `ui_sheet` the disc, the fades and the hues stand alone now; `UiSheetTest` watches it.
-  - **Samouczek**: 40 steps (Start 4, Granie 7, Więcej FPS 17, Wygląd i Sklep 4, Na koniec 8); a step may have an
+  - **Samouczek**: 41 steps (Start 4, Granie 8, Więcej FPS 17, Wygląd i Sklep 4, Na koniec 8); a step may have an
     async `open` that opens its section / category / tab first. It is not shown again by itself for 2.0.6.
   - Hammer Client's „Co nowego” lists Klimaty, the effects and filters, the wardrobe, the HUD editor, „Wydajność”
     and the new game screens.
@@ -1022,6 +1022,37 @@ AI panel („Jarvis”) begins with nothing else.
     A CSS mask from a `file://` picture is refused by Chromium – put it into the style as a data URL.
   - 128 modules now. Seen live by the helpers on 26.4.1 and 1.21.1 with stand-in players and a fake media player;
     the other targets only compile. **Not run on Windows by hand.**
+- **Also in 2.0.6 – „Mój serwer”** (the owner, 24 December: „chcę, aby launcher miał taką funkcję hosting serwera … za darmo
+  … żeby jakby nie ściągało z mojego komputera ani z serwera”; of three ways he chose „opcja jeden”: the server runs on the
+  **player's own PC**, the address comes from the **player's own free playit.gg account** – nothing costs him anything and
+  nothing goes through his server). Page `host` in the menu's group „Gra” (`src/renderer/views/host.js`, `host.css`):
+  - **Main process**: `host.js` (create / start / stop / console / people / settings / copies / world / addons; one server at a
+    time; `<launcher folder>/hosting/<id>/`), `hostfiles.js` (Paper – plugins, Fabric – mods, vanilla; every file checked by
+    its checksum; versions before 1.17 always with Mojang's Log4Shell settings), `hostprops.js` (server.properties, only the
+    lines that change), `hostlog.js` (what the console means – a chat line can never pass for the game's own sentence).
+    Java is the version's own (`ensureJava`, `java.exe` – not `javaw`). The EULA needs the player's own tick, never set for
+    them. **The white list is on by default** and the owner is on it and an operator from the start; a stranger „puka” → a
+    note / card with „Wpuść”. The white list is edited in its file + `whitelist reload` (the game's own command writes wrong
+    ids without premium accounts). „Tylko konta premium” off changes everybody's id – `samePeople` rewrites the lists.
+    Stopping is always „stop” in the console (the world is saved); quitting the launcher waits for it, an update waits too,
+    the window can be closed (tray) and the PC does not sleep while it runs. A copy of the world once a day before a start
+    (5 kept) and before every change that could lose it; the version only goes up.
+  - **`playit.js`**: playit's own program `playitd` (BSD-2, `--ipc stdio`, the mode they document for other programs) is
+    downloaded from its GitHub release at the first use, **never shipped in the installer**, and runs only with the checksums
+    in `AGENT.files` (compared on 24 December with the signed file inside their official MSI – signer Developed Methods LLC).
+    A newer version goes in only with its own checksums checked the same way. Windows only. Pairing: `/claim/setup` →
+    `https://playit.gg/claim/<code>` → the player signs in and accepts → a key that can only run this tunnel, kept in
+    `hosting/playit.toml`, never shown to the window, a log or the command line. The owner has **nothing to set up at
+    playit.gg** and nobody ever sends him or us a key.
+  - Friends in the launcher see „Dołącz” for a server with a public address (`hostedServer`, switch „Pokazuj znajomym z
+    launchera”); „Kopiuj link zaproszenia” prepares the right version. No non-premium talk in texts – the rules forbid it.
+  - `scripts/check-host.js` starts **real** servers and the real playit program with the launcher's code – CI runs it on
+    Windows for information (Paper newest / 1.16.5 / 1.8.8, Fabric newest, the pairing page); locally `node
+    scripts/check-host.js fabric:newest vanilla:1.16.5` (`NODE_USE_ENV_PROXY=1`). Tests: `host`, `playit`, `renderer-host`.
+    It also found a real bug: a ping to a server that hangs up at once never ended (`serverping.js`).
+  - **Never seen**: a whole tunnel with a real playit.gg account and a friend from another network – that needs the owner's
+    (or a player's) account on Windows. Site: Funkcje `#moj-serwer`, two questions on Pomoc, privacy, regulamin, the guide
+    „jak grać ze znajomymi”; labels tied by `launcher-contracts.test.js`.
 - **„Ping sklep”** (bot only, live after „Wdróż”; the owner, 18 December: „ping sklep, który o 12:00 … pinguje
   wszystkich z rolą ping sklep codziennie o 12 na kanale oferty dnia”): a new notification role **🛒 Ping sklep**
   (`pingShop`, layout after 🤝 Ping partnerski; in #role, the „Powiadomienia” DM list and Hammer AI's

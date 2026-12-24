@@ -146,3 +146,21 @@ test('the website describes the wardrobe, the Hammer+ set and the moods as the s
     for (const [url] of html.matchAll(/\/assets\/launcher\/[A-Za-z0-9._/-]+\.(?:webp|jpg|png|mp4|webm)/g)) assert.ok(fs.existsSync(path.join(__dirname, '..', 'web', 'public', url)), url);
   }
 });
+
+test('„Mój serwer”: the site, the help, the Discord and the assistant name the launcher’s own buttons', () => {
+  const at = (...parts) => fs.readFileSync(path.join(__dirname, '..', ...parts), 'utf8').replace(/&nbsp;/g, ' ');
+  const view = at('..', 'hammer-launcher', 'src', 'renderer', 'views', 'host.js');
+  const help = at('web', 'pages', 'pomoc.html');
+  for (const label of ['Stwórz serwer', 'Utwórz i uruchom', 'Połącz z playit.gg', 'Wpuść', 'W tej samej sieci Wi-Fi']) {
+    assert.ok(view.includes(`'${label}'`), `the launcher has „${label}”`);
+    assert.ok(help.includes(`„${label}”`), `/pomoc says „${label}”`);
+  }
+  const features = at('web', 'pages', 'funkcje.html');
+  assert.match(features, /id="moj-serwer"/);
+  assert.ok(features.includes('„Utwórz i uruchom”'));
+  for (const text of [at('web', 'pages', 'prywatnosc.html'), at('web', 'pages', 'regulamin.html'), at('src', 'features', 'ai', 'prompt.js'), at('src', 'builder', 'content.launcher.js'), at('config.launcher.json')]) assert.match(text, /Mój serwer/);
+  // once a day and the last five – as the launcher does it
+  const host = at('..', 'hammer-launcher', 'src', 'main', 'host.js');
+  assert.match(host, /AUTO_BACKUP_EVERY = 20 \* 3600_000/);
+  assert.match(features, /kopie robią się same raz dziennie/);
+});

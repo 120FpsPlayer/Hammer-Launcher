@@ -72,7 +72,7 @@ ui('the menu: five named groups, every page under the same id as before, Ctrl+di
   await withLauncher({}, async ({ page, until }) => {
     const groups = await page.evaluate(() => [...document.querySelectorAll('#nav .nav-group')].map((g) => [g.querySelector('.nav-label').textContent.trim(), [...g.querySelectorAll('.nav-item')].map((b) => b.dataset.page)]));
     assert.deepEqual(groups, [
-      ['Gra', ['home', 'instances', 'servers', 'friends']],
+      ['Gra', ['home', 'instances', 'servers', 'host', 'friends']],
       ['Zawartość', ['mods', 'worlds', 'gallery']],
       ['Więcej FPS', ['optimize']],
       ['Wygląd', ['skin', 'shop']],
@@ -86,17 +86,17 @@ ui('the menu: five named groups, every page under the same id as before, Ctrl+di
       assert.equal(await page.locator('.nav-item.active').getAttribute('data-page'), id);
       assert.equal(await page.locator('.nav-group:has(.nav-item.active)').count(), 1);
     }
-    // the keyboard: Ctrl+1 is the first row, Ctrl+5 the fifth, Ctrl+0 the tenth, Ctrl+, Ustawienia, Alt+← the page before
+    // the keyboard: Ctrl+1 is the first row, Ctrl+6 the sixth, Ctrl+0 the tenth, Ctrl+, Ustawienia, Alt+← the page before
     await page.keyboard.press('Control+1');
     assert.equal(await activePage(page), 'home');
-    await page.keyboard.press('Control+5');
+    await page.keyboard.press('Control+6');
     assert.equal(await activePage(page), 'mods');
     await page.keyboard.press('Control+0');
-    assert.equal(await activePage(page), 'shop');
+    assert.equal(await activePage(page), 'skin');
     await page.keyboard.press('Control+,');
     assert.equal(await activePage(page), 'settings');
     await page.keyboard.press('Alt+ArrowLeft');
-    assert.equal(await activePage(page), 'shop');
+    assert.equal(await activePage(page), 'skin');
     await page.keyboard.press('Alt+ArrowLeft');
     assert.equal(await activePage(page), 'mods');
     // a page that is not in the menu lights the row it belongs to
@@ -129,6 +129,10 @@ for (const [width, height] of [[1040, 660], [1240, 780], [1366, 768]]) {
       await page.locator('.act-row.task').waitFor();
       await check('a game and a download');
       await until(() => document.querySelectorAll('#activity .act-row').length === 2);
+      // …and the player's own server beside them (Mój serwer)
+      await page.evaluate(() => window.__emit('host:state', { id: 'ekipa', name: 'Survival z ekipą', state: 'running', players: [], knocking: [] }));
+      await page.locator('.act-row[data-act="host"]').waitFor();
+      await check('a server, a game and a download');
     });
   });
 }

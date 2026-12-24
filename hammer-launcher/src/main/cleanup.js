@@ -49,9 +49,9 @@ async function usage(paths, instances) {
  * version (versionId); a version JSON can inherit from another one and names its Java in javaVersion.component.
  * `certain` is false when a used version JSON cannot be read – then nobody knows which Java it needs.
  */
-function referenced(paths, instances, { javaPaths = [] } = {}) {
+function referenced(paths, instances, { javaPaths = [], runtimes: more = [] } = {}) {
   const versions = new Set();
-  const runtimes = new Set();
+  const runtimes = new Set(more.map((name) => path.basename(runtimeDir(paths, name)))); // („Mój serwer” starts on them)
   let certain = true;
   const visit = (id, depth = 0) => {
     if (typeof id !== 'string' || !id || versions.has(id) || depth > 10) return;
@@ -84,7 +84,7 @@ function referenced(paths, instances, { javaPaths = [] } = {}) {
 }
 
 /** The groups with what exactly would be deleted: [{ key, size, count, items: [{ name, size }], targets: [{ path, size }] }]. */
-async function scan(paths, instances, { now = Date.now(), javaPaths } = {}) {
+async function scan(paths, instances, { now = Date.now(), javaPaths, runtimes } = {}) {
   const groups = [];
   const add = (key, targets, items = []) => {
     if (targets.length) groups.push({ key, size: targets.reduce((sum, t) => sum + t.size, 0), count: targets.length, items, targets });
@@ -109,7 +109,7 @@ async function scan(paths, instances, { now = Date.now(), javaPaths } = {}) {
   }
   add('cache', cached);
 
-  const used = referenced(paths, instances, { javaPaths });
+  const used = referenced(paths, instances, { javaPaths, runtimes });
   const unusedVersions = [];
   for (const name of await folders(paths.versions)) if (!used.versions.has(name)) unusedVersions.push({ name, path: path.join(paths.versions, name), size: await size(path.join(paths.versions, name)) });
   add('versions', unusedVersions, unusedVersions.map(({ name, size: bytes }) => ({ name, size: bytes })));

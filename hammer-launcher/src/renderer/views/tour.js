@@ -15,7 +15,7 @@
   const { h, clear, icon, bus, state } = HS;
 
   // (the instance's own page lights „Instancje” in the menu)
-  const NAV_PAGES = new Set(['home', 'instances', 'instance', 'mods', 'servers', 'friends', 'worlds', 'optimize', 'skin', 'shop', 'gallery', 'console', 'settings']);
+  const NAV_PAGES = new Set(['home', 'instances', 'instance', 'mods', 'servers', 'host', 'friends', 'worlds', 'optimize', 'skin', 'shop', 'gallery', 'console', 'settings']);
   const TITLEBAR = 38; // the card never covers the title bar
   const MARGIN = 14; // the card's distance from the window's edges
   const GAP = 16; // …and from what it explains
@@ -61,6 +61,7 @@
     { part: 'Granie', icon: 'layers', title: 'Strona instancji', text: 'Strzałka na karcie instancji otwiera jej własną stronę: mody, światy, serwery, zrzuty, konsola i ustawienia tej jednej instancji – wszystko w jednym miejscu, w zakładkach.', tip: 'Klikając nazwę instancji na górze, przełączysz się na inną.', view: 'instance', open: () => HS.instanceUi.open(state.instance?.id, 'overview'), spot: ['#view .hub-tabs', '#view .hub-top'], fallback: '#view .hub-head' },
     { part: 'Granie', icon: 'puzzle', title: 'Mody i dodatki', text: 'Szukaj modów, paczek tekstur i shaderów z Modrinth i klikaj Zainstaluj – potrzebne dodatki doinstalują się same. W „Zainstalowane” zaktualizujesz albo wyłączysz mody.', view: 'mods', spot: [['#view .page > .toolbar', '#view .toolbar .search']], fallback: '#view .page-head' },
     { part: 'Granie', icon: 'server', title: 'Serwery', text: 'Twoja lista serwerów – ta sama co w grze – z pingiem i liczbą graczy na żywo. Dodaj serwer albo wklej zaproszenie od znajomego i dołączaj jednym kliknięciem.', tip: 'Niżej są polecane serwery – co 2 godziny inny trafia na samą górę.', view: 'servers', spot: [{ find: '#view .server-row', clip: 72 }, '#view .page-head .actions'], fallback: '#view .page-head' },
+    { part: 'Granie', icon: 'tower', title: 'Mój serwer', text: 'Postaw własny serwer Minecraft za darmo: wybierz wersję, pluginy albo mody i kliknij „Utwórz i uruchom”. Launcher poda adres, który wysyłasz znajomym, a Ty decydujesz, kto wejdzie.', tip: 'Serwer działa na Twoim komputerze – jest dostępny, gdy komputer i launcher są włączone.', view: 'host', spot: ['#view .host-hero', '#view .hub-top'], fallback: '#view .page-head' },
     { part: 'Granie', icon: 'users', title: 'Znajomi', text: 'Dodaj znajomych po nicku z Minecrafta i zobacz, kto gra i na jakim serwerze. Do ich świata dołączysz jednym kliknięciem, a Ty decydujesz, co widzą o Tobie.', view: 'friends', spot: [cardTitled('Dodaj znajomego'), cardTitled('Prywatność')], fallback: '#view .page-head' },
     { part: 'Granie', icon: 'globe', title: 'Światy', text: 'Światy z wybranej instancji: wejdź prosto do świata, zmień nazwę albo zrób kopię zapasową. Z Hammer+ launcher sam robi kopie po każdej grze.', view: 'worlds', spot: ['#view .world-row'], fallback: '#view .page-head' },
     // ── Więcej FPS: the Optymalizacja tab – „Szybko” on top, then section by section (`open` switches the section) ──

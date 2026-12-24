@@ -1286,6 +1286,123 @@ function mock() {
         return { ...before, ready: true, adds: [], installed: before.adds, enabled: [], warnings: [] };
       },
     },
+    // „Mój serwer” (views/host.js): servers that „run” here – window.__hosts sets them, window.__tunnel the address.
+    host: (() => {
+      const H = {
+        servers: structuredClone(window.__hosts ?? []),
+        tunnel: { supported: true, linked: false, claim: null, phase: 'off', address: null, message: null, help: null, progress: null, ...(window.__tunnel ?? {}) },
+        people: { ops: ['HammerGracz'], whitelist: ['HammerGracz', 'Kowal'], banned: ['Psuj_99'], owner: 'HammerGracz' },
+        rules: { keepInventory: true, mobGriefing: true, daylight: true, weather: true, pvp: true },
+        addons: [
+          { file: 'EssentialsX.jar', enabled: true, title: 'EssentialsX', versionNumber: '2.22.0', projectId: 'essentialsx', slug: 'essentialsx', iconUrl: logo('E', '#8fd3ff', '#2b6cb0') },
+          { file: 'GriefPrevention.jar', enabled: true, title: 'GriefPrevention', versionNumber: '16.18.5', projectId: 'griefprevention', slug: 'griefprevention', iconUrl: logo('G', '#ffd27a', '#b7791f') },
+          { file: 'VeinMiner.jar', enabled: false, title: 'VeinMiner', versionNumber: '2.4.1', projectId: 'veinminer', slug: 'veinminer', iconUrl: logo('V', '#b5e48c', '#4f8f2f') },
+        ],
+        backups: [
+          { file: 'a.zip', size: 214e6, createdAt: Date.now() - 5 * 3600e3, auto: true, before: false },
+          { file: 'b.zip', size: 209e6, createdAt: Date.now() - 29 * 3600e3, auto: true, before: false },
+          { file: 'c.zip', size: 187e6, createdAt: Date.now() - 4 * 864e5, auto: false, before: true },
+        ],
+        log: ['[18:02:11 INFO]: Starting minecraft server version 26.4.1', '[18:02:12 INFO]: Preparing level "world"', '[18:02:19 INFO]: Done (8.214s)! For help, type "help"', '[18:04:40 INFO]: Kowal joined the game', '[18:05:02 INFO]: <Kowal> hej, gdzie baza?', "[18:07:31 WARN]: Can't keep up! Is the server overloaded? Running 2140ms or 42 ticks behind", '[18:09:12 INFO]: Ola_xd joined the game'].map((line) => ({ line, level: / WARN\]/.test(line) ? 'warn' : null, at: Date.now() })),
+        fields: { motd: '§6§lSurvival z ekipą\n§7Postawiony w Hammer Launcherze', 'max-players': 10, gamemode: 'survival', difficulty: 'normal', hardcore: false, 'white-list': true, 'online-mode': true, 'view-distance': 8, 'simulation-distance': 6, 'spawn-protection': 0, 'allow-flight': true },
+      };
+      window.__host = H;
+      const find = (id) => H.servers.find((s) => s.id === id);
+      const tell = (s) => window.__emit('host:state', structuredClone(s));
+      const change = (id, patch) => (Object.assign(find(id), patch), tell(find(id)), structuredClone(find(id)));
+      const road = (patch) => (Object.assign(H.tunnel, patch), window.__emit('host:tunnel', structuredClone(H.tunnel)), structuredClone(H.tunnel));
+      const people = (id) => ({ online: find(id).players, knocking: find(id).knocking, ...structuredClone(H.people) });
+      const blank = { beta: false, memoryMb: 4096, port: 25565, autoAddress: true, showFriends: true, instanceId: null, state: 'stopped', progress: null, working: null, startedAt: null, stoppingSince: null, lastStarted: null, players: [], knocking: [], maxPlayers: 10, whitelist: true, onlineMode: true, error: null, restart: false, address: { local: 'localhost', lan: '192.168.1.14' }, world: false };
+      const NAMES = { paper: 'Paper', fabric: 'Fabric', vanilla: 'Vanilla' };
+      return {
+        info: async () => (await wait(60), { servers: structuredClone(H.servers), tunnel: structuredClone(H.tunnel), defaults: { memoryMb: 4096, maxMemory: 12288, totalMb: 16384 }, kinds: [], owner: { name: 'HammerGracz' } }),
+        versions: async (kind) => (await wait(120), { paper: ['26.4', '26.3', '1.21.11', '1.21.8', '1.21.1', '1.20.1', '1.8.8'], fabric: ['26.4.1', '26.4', '26.3', '1.21.11', '1.21.8', '1.21.1', '1.20.1'], vanilla: ['26.4.1', '26.4', '26.3', '1.21.11', '1.21.8', '1.21.1', '1.20.1', '1.8.9'] }[kind]),
+        create: async (d) => {
+          await wait(150);
+          if (!d.eula) throw new Error('Serwer Minecrafta można postawić dopiero po zgodzie na regulamin Minecrafta (EULA).');
+          window.__hostCreated = d;
+          const s = { ...structuredClone(blank), id: `serwer-${H.servers.length + 1}`, name: d.name, kind: d.kind, kindName: NAMES[d.kind], mcVersion: d.mcVersion, memoryMb: d.memoryMb, whitelist: d.fields?.['white-list'] !== false };
+          H.servers.unshift(s);
+          tell(s);
+          return structuredClone(s);
+        },
+        start: async (id) => {
+          change(id, { state: 'preparing', error: null, progress: { label: 'Pobieram pliki serwera', percent: 40 } });
+          await wait(150);
+          await gate(100);
+          change(id, { state: 'starting', progress: { label: 'Serwer się uruchamia', percent: null } });
+          await wait(150);
+          if (H.tunnel.linked) road({ phase: 'online', address: 'hammer-ekipa.gl.joinmc.link' });
+          return change(id, { state: 'running', progress: null, startedAt: Date.now(), world: true });
+        },
+        stop: async (id) => {
+          change(id, { state: 'stopping', stoppingSince: Date.now() });
+          await wait(150);
+          road({ phase: 'off' });
+          change(id, { state: 'stopped', players: [], startedAt: null, stoppingSince: null, restart: false });
+          return true;
+        },
+        kill: async (id) => (change(id, { state: 'stopped' }), true),
+        restart: async (id) => change(id, { restart: false }),
+        remove: async (id) => ((H.servers = H.servers.filter((s) => s.id !== id)), window.__emit('host:removed', { id }), true),
+        command: async (id, line) => (window.__emit('host:log', { id, lines: [{ line: `> ${line}`, level: null, at: Date.now() }] }), true),
+        log: async () => structuredClone(H.log),
+        people: async (id) => (await wait(60), people(id)),
+        person: async (id, action, name) => {
+          await wait(80);
+          const P = H.people;
+          const drop = (list) => list.filter((x) => x !== name);
+          if (action === 'allow') P.whitelist = [...drop(P.whitelist), name].sort();
+          if (action === 'deny') P.whitelist = drop(P.whitelist);
+          if (action === 'op') P.ops = [...drop(P.ops), name];
+          if (action === 'deop') P.ops = drop(P.ops);
+          if (action === 'ban') P.banned = [...drop(P.banned), name];
+          if (action === 'pardon') P.banned = drop(P.banned);
+          const s = find(id);
+          change(id, { knocking: s.knocking.filter((k) => k.name !== name), players: ['kick', 'ban'].includes(action) ? s.players.filter((p) => p.name !== name) : s.players });
+          return people(id);
+        },
+        settings: async (id) => (await wait(60), { ...structuredClone(find(id)), fields: structuredClone(H.fields), maxMemory: 12288, recommended: 4096 }),
+        set: async (id, patch) => {
+          await wait(40);
+          const { fields, ...rest } = patch;
+          Object.assign(H.fields, fields ?? {});
+          const s = change(id, { ...rest, ...(fields && 'white-list' in fields ? { whitelist: fields['white-list'] } : {}), restart: find(id).state === 'running' && Boolean(fields && !('white-list' in fields)) });
+          return { ...s, fields: structuredClone(H.fields), maxMemory: 12288, recommended: 4096 };
+        },
+        rules: async () => (await wait(60), structuredClone(H.rules)),
+        setRule: async (_id, key, on) => ((H.rules[key] = on), structuredClone(H.rules)),
+        changeVersion: async (id, mc) => (change(id, { mcVersion: mc }), {}),
+        usage: async () => (await wait(60), { world: 512e6, backups: 610e6, total: 1.4e9 }),
+        backup: async () => (await wait(150), H.backups.unshift({ file: `n${H.backups.length}.zip`, size: 215e6, createdAt: Date.now(), auto: false, before: false }), { file: 'n.zip', backups: structuredClone(H.backups) }),
+        backups: async () => (await wait(40), structuredClone(H.backups)),
+        removeBackup: async (_id, file) => ((H.backups = H.backups.filter((b) => b.file !== file)), structuredClone(H.backups)),
+        restoreBackup: async () => (await wait(150), structuredClone(H.backups)),
+        replaceWorld: async (id, d) => ((window.__hostWorld = d), change(id, { world: Boolean(d.world) })),
+        exportWorld: async (id, instanceId) => ({ folder: find(id).name, instance: instances.find((i) => i.id === instanceId).name }),
+        addons: async () => (await wait(60), structuredClone(H.addons)),
+        searchAddons: async (_id, { query }) => (await wait(80), { total_hits: 2, hits: [hit(['TabTPS', 'jmp', 'Lista graczy z opóźnieniem i obciążeniem serwera.', 361686, 900, 'T', '#8be3ff', '#2a86c9', ['utility']], 90), hit(['Maintenance', 'kennytv', 'Tryb przerwy technicznej – na serwer wejdzie tylko obsługa.', 156511, 400, 'M', '#ff8f8f', '#c0392b', ['utility']], 91)].filter((h) => query !== 'nic') }),
+        installAddon: async (_id, what) => (await wait(120), H.addons.push({ file: `${what.projectId}.jar`, enabled: true, title: what.projectId, versionNumber: '1.0.0', projectId: what.projectId, slug: what.projectId, iconUrl: null }), { installed: [what.projectId], warnings: [], items: structuredClone(H.addons) }),
+        toggleAddon: async (_id, file, on) => ((H.addons.find((a) => a.file === file).enabled = on), structuredClone(H.addons)),
+        removeAddon: async (_id, file) => ((H.addons = H.addons.filter((a) => a.file !== file)), structuredClone(H.addons)),
+        updateAddons: async () => (await wait(150), { updated: ['EssentialsX'], items: structuredClone(H.addons) }),
+        importAddons: async () => ({ added: [], items: structuredClone(H.addons) }),
+        invite: async (id) => ({ address: H.tunnel.address, link: `https://hammerclient.com/join?server=${H.tunnel.address}&mc=${find(id).mcVersion}` }),
+        join: async (id) => window.hs.invite.read(`hammer://join?server=localhost:25565&name=Test&mc=${find(id).mcVersion}`),
+        folder: async () => '',
+        tunnel: async (what) => {
+          await wait(40);
+          if (what === 'link') {
+            setTimeout(() => H.tunnel.claim && !window.__claimWaits && road({ linked: true, claim: null, phase: H.servers.some((s) => s.state === 'running') ? 'online' : 'off', address: 'hammer-ekipa.gl.joinmc.link' }), 500);
+            return road({ claim: { url: 'https://playit.gg/claim/0123456789', opened: false }, message: null });
+          }
+          if (what === 'cancel') return road({ claim: null });
+          if (what === 'unlink') return road({ linked: false, address: null, phase: 'off' });
+          if (what === 'retry') return road({ phase: 'online', message: null, address: 'hammer-ekipa.gl.joinmc.link' });
+          return structuredClone(H.tunnel);
+        },
+      };
+    })(),
     clipboard: { read: async () => window.__clipboard ?? '', write: async (text) => ((window.__clipboard = String(text)), true) },
     cleanup: {
       usage: async () => (await wait(150), {
@@ -4890,6 +5007,41 @@ async function main() {
   await shot('320-galeria-z-edytowanym');
   await noToasts();
 
+  // Mój serwer: the welcome, the window that makes one, its page tab by tab, the address through playit.gg
+  await nav('Mój serwer');
+  await count('.host-hero', 1);
+  await shot('330-moj-serwer');
+  await page.locator('[data-act="create"]').click();
+  await page.locator('.host-form .select').first().waitFor();
+  await shot('331-moj-serwer-nowy');
+  await modalFits('Nowy serwer');
+  await page.locator('.host-eula input').check();
+  await page.locator('.modal-foot .btn.primary').click();
+  await page.locator('.host-state.running').waitFor();
+  await noToasts();
+  await shot('332-moj-serwer-dziala');
+  await page.evaluate(() => {
+    window.__claimWaits = true;
+    window.__emit('host:state', { ...window.__host.servers[0], players: [{ name: 'Kowal', since: Date.now() - 24e5 }, { name: 'Ola_xd', since: Date.now() - 6e5 }], knocking: [{ name: 'Marek2012', at: Date.now() }] });
+  });
+  await page.locator('[data-act="link"]').click();
+  await page.locator('.host-wait').waitFor();
+  await shot('333-moj-serwer-lacze-playit');
+  await page.evaluate(() => ((window.__claimWaits = false), window.__emit('host:tunnel', { supported: true, linked: true, claim: null, phase: 'online', address: 'hammer-ekipa.gl.joinmc.link', message: null, help: null, progress: null })));
+  await page.locator('.host-address.on').waitFor();
+  await noToasts();
+  await shot('334-moj-serwer-adres');
+  for (const [tab, name] of [['console', '335-moj-serwer-konsola'], ['players', '336-moj-serwer-gracze'], ['addons', '337-moj-serwer-pluginy'], ['world', '338-moj-serwer-swiat'], ['settings', '339-moj-serwer-ustawienia']]) {
+    await page.locator(`.hub-tab[data-tab="${tab}"]`).click();
+    await page.waitForFunction(() => !document.querySelector('.hub-pane .skeleton'));
+    await shot(name);
+  }
+  await page.evaluate(() => window.__emit('host:state', { ...window.__host.servers[0], state: 'stopped', players: [], error: 'Port 25565 jest zajęty przez inny program – pewnie działa już drugi serwer Minecrafta. Zamknij go albo ustaw tu inny port.' }));
+  await page.locator('.hub-tab[data-tab="overview"]').click();
+  await count('.hub-note.err', 1);
+  await noToasts();
+  await shot('340-moj-serwer-blad');
+
   // „Znajomy wszedł do gry” with the launcher in front: a toast with „Dołącz”
   await page.evaluate(() => window.__emit('friends:started', { title: 'Ola gra teraz', body: 'Gra na skyblock.example.net. Kliknij, żeby dołączyć.', join: 'Ola' }));
   await page.waitForTimeout(300);
@@ -4916,7 +5068,7 @@ async function main() {
     await page.evaluate(() => window.HS.go('home'));
     await count('.nav-group', 5);
     await count('.nav-label', 5);
-    await count('.nav-item', 12);
+    await count('.nav-item', 13);
     await count('#tb-search', 1);
     // Szukaj: nothing typed, a word, a setting, nothing found
     await page.keyboard.press('Control+k');
