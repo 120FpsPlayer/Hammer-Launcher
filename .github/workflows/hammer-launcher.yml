@@ -246,12 +246,6 @@ jobs:
       # „Co teraz gra”: the two native modules that ask Windows about the song – nothing plays here, and they have to say so.
       - name: Muzyka w grze – moduły Windows odpowiadają
         run: node scripts/check-music.js
-      # „Mój serwer”: real servers and the playit.gg program, with the launcher's own code. Information only – it needs
-      # PaperMC, Fabric and playit.gg to be up, and their break must not stop a release.
-      - name: Mój serwer – prawdziwe serwery i program playit.gg (tylko do wglądu)
-        continue-on-error: true
-        timeout-minutes: 12
-        run: node scripts/check-host.js
       - run: node scripts/live-check.js --no-game
         env:
           HAMMER_CLIENT_DIR: resources/hammer-client

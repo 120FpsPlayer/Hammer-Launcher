@@ -1,0 +1,42 @@
+name: Mój serwer (Windows)
+
+# „Mój serwer” with real servers and the real playit.gg program, on Windows, with the launcher's own code
+# (hammer-launcher/scripts/check-host.js). On its own, not a part of the installer's build: it needs PaperMC, Fabric and
+# playit.gg to be up, and their break must not stop a release.
+on:
+  push:
+    paths:
+      - 'hammer-launcher/src/main/host*.js'
+      - 'hammer-launcher/src/main/playit.js'
+      - 'hammer-launcher/src/main/java.js'
+      - 'hammer-launcher/scripts/check-host.js'
+      - '.github/workflows/moj-serwer.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: moj-serwer-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: hammer-launcher
+
+jobs:
+  servers:
+    name: Prawdziwe serwery i program playit.gg
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: hammer-launcher/package-lock.json
+      - run: npm ci
+      - run: node scripts/check-host.js

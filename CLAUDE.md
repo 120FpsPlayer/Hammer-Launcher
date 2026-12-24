@@ -1046,8 +1046,8 @@ AI panel („Jarvis”) begins with nothing else.
     playit.gg** and nobody ever sends him or us a key.
   - Friends in the launcher see „Dołącz” for a server with a public address (`hostedServer`, switch „Pokazuj znajomym z
     launchera”); „Kopiuj link zaproszenia” prepares the right version. No non-premium talk in texts – the rules forbid it.
-  - `scripts/check-host.js` starts **real** servers and the real playit program with the launcher's code – CI runs it on
-    Windows for information (Paper newest / 1.16.5 / 1.8.8, Fabric newest, the pairing page); locally `node
+  - `scripts/check-host.js` starts **real** servers and the real playit program with the launcher's code – the workflow
+    `moj-serwer.yml` runs it on Windows, apart from the installer's build (Paper newest / 1.16.5 / 1.8.8, Fabric newest, the pairing page); locally `node
     scripts/check-host.js fabric:newest vanilla:1.16.5` (`NODE_USE_ENV_PROXY=1`). Tests: `host`, `playit`, `renderer-host`.
     It also found a real bug: a ping to a server that hangs up at once never ended (`serverping.js`).
   - **Never seen**: a whole tunnel with a real playit.gg account and a friend from another network – that needs the owner's

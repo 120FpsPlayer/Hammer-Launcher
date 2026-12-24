@@ -6,7 +6,7 @@
  * console, makes a copy of the world and stops it. Then the playit.gg program: downloaded, checked by its checksum, run
  * once, and playit.gg asked for a pairing page – nobody accepts it, nothing is left there.
  *
- *   node scripts/check-host.js                      what CI runs on Windows
+ *   node scripts/check-host.js                      what the workflow moj-serwer.yml runs on Windows
  *   node scripts/check-host.js fabric:1.21.11 …     single servers (kind:version, „newest” for the version)
  *   node scripts/check-host.js playit               only playit.gg
  */
