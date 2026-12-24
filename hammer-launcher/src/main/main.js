@@ -962,6 +962,8 @@ if (!app.requestSingleInstanceLock()) {
     handle('plus:cape-design', (code) => s().plus.saveDesign(typeof code === 'string' ? code.slice(0, 64) : ''));
     handle('plus:cosmetics', () => s().plus.cosmetics());
     handle('plus:cosmetic', (slot, value) => s().plus.setCosmetic(typeof slot === 'string' ? slot : '', typeof value === 'string' || typeof value === 'boolean' ? value : null));
+    handle('effects:state', () => s().effects.state());
+    handle('effects:set', (id, patch) => s().effects.set(typeof id === 'string' ? id : '', patch && typeof patch === 'object' ? { ...(typeof patch.on === 'boolean' && { on: patch.on }), ...(patch.set && typeof patch.set === 'object' && { set: patch.set }) } : {}));
     handle('theme:background', () => s().theme.background());
     handle('theme:pick-background', () => s().theme.pickBackground());
     handle('theme:clear-background', () => s().theme.clearBackground());

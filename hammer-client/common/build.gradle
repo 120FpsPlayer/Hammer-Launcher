@@ -79,6 +79,17 @@ tasks.register('entrancePictures', JavaExec) {
     args rootProject.file('../hammer-launcher/src/renderer/assets/entrances').absolutePath, file('src/main/resources/assets/hammerclient/textures/entrances.png').absolutePath
 }
 
+// The moving pictures of the launcher's „Efekty” (Skórka → Efekty) – strips of frames drawn by the effects' own code; then
+// python3 ../tools/effects_webp.py puts them into the launcher.
+//   ./gradlew :common:effectPictures
+tasks.register('effectPictures', JavaExec) {
+    dependsOn 'testClasses'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'pl.hammershop.client.preview.EffectPictures'
+    systemProperty 'java.awt.headless', 'true'
+    args layout.buildDirectory.dir('effects').get().asFile.absolutePath
+}
+
 // The post effects of „Filtr kolorów”: one file per look and strength, written from core/ColorGrade.
 //   ./gradlew :common:gradeEffects
 tasks.register('gradeEffects', JavaExec) {

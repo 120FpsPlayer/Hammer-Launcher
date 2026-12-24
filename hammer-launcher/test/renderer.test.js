@@ -28,6 +28,8 @@ const DICTIONARY = JSON.parse(fs.readFileSync(path.join(ROOT, 'src', 'renderer',
 const COSMETICS = JSON.parse(fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'assets', 'cosmetics', 'cosmetics.json'), 'utf8'));
 const CAPES = JSON.parse(fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'assets', 'capes', 'capes.json'), 'utf8'));
 const ITEM_SKINS = JSON.parse(fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'assets', 'itemskins', 'itemskins.json'), 'utf8')).items;
+const EFFECTS = Object.fromEntries(['effects', 'pictures'].map((f) => [f, JSON.parse(fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'assets', 'effects', `${f}.json`), 'utf8'))]));
+EFFECTS.effects = EFFECTS.effects.effects;
 const STYLES = JSON.parse(fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'assets', 'styles', 'styles.json'), 'utf8'));
 
 let browser = null;
@@ -50,6 +52,7 @@ async function withLauncher({ patch = null, arg = null, width = 1240, height = 7
     await page.addInitScript((list) => (window.__cosmetics = list), COSMETICS);
     await page.addInitScript((list) => (window.__itemskins = list), ITEM_SKINS);
     await page.addInitScript((list) => (window.__styles = list), STYLES);
+    await page.addInitScript((d) => (window.__effects = d), EFFECTS);
     await page.addInitScript(mock);
     if (lang === 'en') await page.addInitScript((dict) => (window.hs.i18n = { ...window.hs.i18n, lang: 'en', dict }), DICTIONARY);
     for (const fn of [patch].flat().filter(Boolean)) await page.addInitScript(fn, arg);
@@ -89,6 +92,56 @@ function slowForge() {
       else answer();
     });
 }
+
+ui('Skórka → Efekty: every effect with its tiles and options, picked, set, switched off – and changed in the game while the page is open', async () => {
+  await withLauncher({ width: 1366, height: 768 }, async ({ page, until }) => {
+    await page.evaluate(() => HS.skinUi.open('effects', 'killfx'));
+    await page.locator('.effects-card').waitFor();
+    const tiles = () => page.locator('.hcos.fxt').count();
+    const picked = (id) => page.evaluate((i) => window.__effectsPicked?.[i] ?? null, id);
+    assert.equal(await tiles(), 10, '„Bez efektu” and nine kill effects');
+    assert.equal(await page.locator('.hcos.fxt.on[data-effect="killfx:none"]').count(), 1);
+    assert.equal(await page.locator('.fxo').count(), 0, 'nothing to set while it is off');
+    // the whole bar of tabs fits: no name is cut
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.wr-tab span')].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent)), []);
+    // every picture is there and moves (a transform by whole frames)
+    assert.deepEqual(await page.evaluate(() => Promise.all([...document.querySelectorAll('.fxp>i')].map((e) => new Promise((r) => { const i = new Image(); i.onload = () => r(i.naturalWidth === i.naturalHeight * Number(e.parentElement.style.getPropertyValue('--frames')) && getComputedStyle(e).animationName === 'fxp-play'); i.onerror = () => r(false); i.src = e.style.backgroundImage.slice(5, -2); })))), Array(9).fill(true));
+    await page.locator('[data-effect="kill_cards"]').click();
+    await page.locator('.hcos.fxt.on[data-effect="kill_cards"]').waitFor();
+    assert.deepEqual((({ on, set }) => ({ on, set }))(await picked('killfx')), { on: true, set: { kill_style: 'kill_cards' } });
+    await page.locator('.worn-effects.on', { hasText: 'Zabójstwo' }).waitFor();
+    // its options: the colour comes with „Własny kolor”, the slider is saved when it is let go
+    assert.equal(await page.locator('[data-option="kill_color"]').count(), 0);
+    await page.locator('[data-option="kill_own_color"] input').evaluate((e) => e.click());
+    await page.locator('[data-option="kill_color"] .swatch[title="Błękitny"]').click();
+    await until(() => window.__effectsPicked.killfx.set.kill_color === 0xff38d8ff);
+    await page.locator('[data-option="kill_color"] .swatch.rainbow').click();
+    await until(() => window.__effectsPicked.killfx.set['kill_color.chroma'] === true);
+    await page.locator('[data-option="kill_amount"] input').evaluate((e) => ((e.value = '2'), e.dispatchEvent(new Event('input')), e.dispatchEvent(new Event('change'))));
+    await until(() => window.__effectsPicked.killfx.set.kill_amount === 2);
+    await page.locator('.fxo-head .btn').click();
+    await until(() => window.__effectsPicked.killfx.set.kill_amount === 1 && window.__effectsPicked.killfx.set['kill_color.chroma'] === false);
+    assert.equal((await picked('killfx')).set.kill_style, 'kill_cards', '„Przywróć domyślne” keeps the picked effect');
+    // the other places open one by one, each with „bez …” and its own tiles
+    for (const [id, n] of [['hitfx', 9], ['swordtrail', 7], ['aura', 5], ['jumpring', 5], ['dissolve', 3], ['glintcolor', 10]]) {
+      await page.locator(`.hcos-slot[data-slot="${id}"]`).click();
+      await until((i) => document.querySelector('.effects-card')?.dataset.effectCard === i, id);
+      assert.equal(await tiles(), n, id);
+    }
+    // the glint is Hammer+: locked without it, and a click leads there
+    assert.equal(await page.locator('.hcos.fxt.locked').count(), 9);
+    // changed in the game's panel meanwhile: the open page shows it by itself
+    await page.locator('.hcos-slot[data-slot="hitfx"]').click();
+    await page.evaluate(async () => {
+      window.__effectsPicked.hitfx = { at: 9, on: true, set: { hit_style: 'hit_notes', hit_sound: 'snd_ding' } };
+      window.__emit('effects:changed', await window.hs.effects.state());
+    });
+    await page.locator('.hcos.fxt.on[data-effect="hit_notes"]').waitFor();
+    assert.equal(await page.locator('[data-option="hit_volume"]').count(), 1, 'a sound has its volume');
+    await page.locator('[data-effect="hitfx:none"]').click();
+    await until(() => window.__effectsPicked.hitfx.on === false && !document.querySelector('.fxo'));
+  });
+});
 
 ui('a download in progress does not eat clicks: progress moves only the progress bar, the lists stay as they are', async () => {
   await withLauncher({}, async ({ page, nav, until }) => {
@@ -1583,7 +1636,7 @@ ui('Sklep: the wardrobe stands on three shelves – Ubrania, Akcesoria, Aury; a 
     await nav('Skin');
     await page.locator('.wr-tab[data-tab="extras"]').click();
     await until(() => document.querySelectorAll('.hcos-group').length === 3);
-    assert.deepEqual(await page.locator('.hcos-group b').allInnerTexts(), ['Clothes', 'Cosmetics', 'Effects']);
+    assert.deepEqual(await page.locator('.hcos-group b').allInnerTexts(), ['Clothes', 'Cosmetics', 'Glow']);
     assert.deepEqual(await page.locator('.hcos-slot b').allInnerTexts(), ['Shirt', 'Trousers', 'Shoes', 'On the hands']);
     assert.equal(await page.locator('.hcos[data-cosmetic="spacesuit"] > b').innerText(), 'Space suit');
   });

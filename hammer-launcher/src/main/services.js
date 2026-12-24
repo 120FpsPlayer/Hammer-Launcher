@@ -34,6 +34,7 @@ const { listScreenshots, removeScreenshot, screenshotPath, readScreenshot, saveE
 const { loadHammerClient, syncHammerClient, rewriteLauncherFile, plusPage, javaNeed } = require('./hammerclient');
 const { updateNotice, writeGameNotice } = require('./updatenotice');
 const gameShare = require('./gameshare');
+const gameEffects = require('./gameeffects');
 const { createNowPlaying } = require('./nowplaying');
 const { createLyrics } = require('./lyrics');
 const serverList = require('./servers');
@@ -507,6 +508,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     if (e.state === 'exited' || e.state === 'crashed') {
       gameServers.delete(e.instanceId);
       stopShare(e.instanceId);
+      stopEffects(e.instanceId);
       music?.stopped(e.instanceId);
     }
     if (e.state === 'running' || e.state === 'exited' || e.state === 'crashed') social.friends.beat();
@@ -1018,6 +1020,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       }
       if (benchmark) return { ok: true, memoryMb: options.maxMemory, versionId: prepared.versionId, worldOpened: true, benchmark: true };
       if (clientActive) startShare(instance);
+      if (clientActive) watchEffects(instance);
       if (clientActive) music?.started(instance.id, instance.dir);
       if (joinAddress) {
         gameServers.set(instance.id, joinAddress);
@@ -1067,7 +1070,8 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     const cape = wornCape();
     // a game started while an update waits hears about it in its chat; after the update the old note goes
     writeGameNotice(instance.dir, updateNotice(selfUpdate.status()));
-    const args = { links: { discordUrl: invite ? `https://discord.gg/${invite}` : '', shopUrl: config.shopUrl, plusUrl: plusPage(config), brand: config.brand }, plus: { active: st.active, until: st.until }, cape, capeDesign: cape === DESIGN_CAPE ? savedDesign() : '', api: shop.base(), cosmetics: wornCosmetics(), season: seasonForGame(), unlocked: codeItems.unlocked(), plusSet: codeItems.plusSet(), graphics: graphicsPreset(instance) };
+    effectsFromGame(instance); // changed in this game's panel while the launcher was closed
+    const args = { links: { discordUrl: invite ? `https://discord.gg/${invite}` : '', shopUrl: config.shopUrl, plusUrl: plusPage(config), brand: config.brand }, plus: { active: st.active, until: st.until }, cape, capeDesign: cape === DESIGN_CAPE ? savedDesign() : '', api: shop.base(), cosmetics: wornCosmetics(), season: seasonForGame(), unlocked: codeItems.unlocked(), plusSet: codeItems.plusSet(), graphics: graphicsPreset(instance), effects: settings.get().gameEffects };
     const res = await syncHammerClient({ instance, client: hammerClient(), content, ...args });
     if (res.active) launchedWith.set(instance.id, { args, account: settings.get().selectedAccount });
     else launchedWith.delete(instance.id);
@@ -2075,7 +2079,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
         if (!started || started.account !== settings.get().selectedAccount) continue;
         const st = plus.status();
         const cape = wornCape();
-        writeGameFile(id, { plus: { active: st.active, until: st.until }, cape, capeDesign: cape === DESIGN_CAPE ? savedDesign() : '', cosmetics: wornCosmetics(), unlocked: codeItems.unlocked(), plusSet: codeItems.plusSet() });
+        writeGameFile(id, { plus: { active: st.active, until: st.until }, cape, capeDesign: cape === DESIGN_CAPE ? savedDesign() : '', cosmetics: wornCosmetics(), unlocked: codeItems.unlocked(), plusSet: codeItems.plusSet(), effects: settings.get().gameEffects });
       }
     } catch {
       // the next start writes the file anyway
@@ -2382,6 +2386,54 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
    * „Zrzut → link w grze” (gameshare.js): while a game with Hammer Client runs, its chat buttons under „Zrzut zapisany”
    * copy the picture to the clipboard or send it to Galeria graczy – the same jobs as the launcher's Galeria tab.
    */
+  /*
+   * ── „Efekty” (gameeffects.js): the same options here and in the game's module panel – what was touched last counts ──
+   */
+  const effectPictures = gameEffects.loadPictures();
+  const effectWatchers = new Map(); // instance id → the timer that looks for a change made in its panel
+  /** Takes what was changed in this instance's game panel; true when the launcher learned something new. Never throws. */
+  function effectsFromGame(instance) {
+    try {
+      const next = gameEffects.mergeTold(settings.get().gameEffects, gameEffects.readTold(instance.dir), now());
+      if (!next) return false;
+      settings.set({ gameEffects: next });
+      emit('effects:changed', effectState());
+      return true;
+    } catch {
+      return false; // (the game writes it again with the next change)
+    }
+  }
+  function watchEffects(instance) {
+    stopEffects(instance.id, { look: false });
+    let seen = gameEffects.toldAt(instance.dir);
+    const timer = setInterval(() => {
+      const at = gameEffects.toldAt(instance.dir);
+      if (at === seen) return;
+      seen = at;
+      if (effectsFromGame(instance)) lookToGames(); // another game that runs shows the same
+    }, 2000);
+    timer.unref?.();
+    effectWatchers.set(instance.id, timer);
+  }
+  function stopEffects(instanceId, { look = true } = {}) {
+    if (!effectWatchers.has(instanceId)) return;
+    clearInterval(effectWatchers.get(instanceId));
+    effectWatchers.delete(instanceId);
+    const instance = look ? instances.get(instanceId) : null; // changed in the last moment before the game closed
+    if (instance) effectsFromGame(instance);
+  }
+  /** What the „Efekty” tab shows: every effect with its options, the pictures and what is picked ({ id: { at, on, set } }). */
+  const effectState = () => ({ effects: gameEffects.LIST, pictures: effectPictures, picked: settings.get().gameEffects, plus: plus.status().active });
+  /** Switches an effect on or off and / or changes its options ({ on?, set? }) – a running game has it within two seconds. */
+  function setEffect(id, patch) {
+    const effect = gameEffects.LIST.find((e) => e.id === id);
+    // (an effect that is nothing but a Hammer+ option: the colour of the glint)
+    if (patch?.on === true && effect && effect.settings.every((s) => s.plus) && !plus.status().active) throw new Error(`„${effect.name}” to funkcja Hammer+.`);
+    settings.set({ gameEffects: gameEffects.pickEffect(settings.get().gameEffects, id, patch, now()) });
+    lookToGames();
+    return effectState();
+  }
+
   const shareWatchers = new Map();
   function startShare(instance) {
     stopShare(instance.id);
@@ -2892,6 +2944,11 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       /** Dodatki na postać: { items: [{ id, slot, name }], wings, halo, hat, plus } – setCosmetic answers the same (+ shared, note). */
       cosmetics: () => cosmeticState(),
       setCosmetic: (slot, value) => setCosmetic(slot, value),
+    },
+    /** „Efekty” (Skórka): { effects, pictures, picked, plus } – set answers the same. */
+    effects: {
+      state: () => effectState(),
+      set: (id, patch) => setEffect(id, patch),
     },
     theme: {
       /** The player's own background picture as a file:// address – null without one (or without Hammer+). */

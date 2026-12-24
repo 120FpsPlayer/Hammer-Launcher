@@ -1315,6 +1315,17 @@ function mock() {
         contest: async () => ({ id: 'c_podglad', title: 'Najpiękniejsza budowla', description: '', state: 'running', start: Date.now() - 86_400_000, ends: Date.now() + 9 * 86_400_000, prize: { first: 30, second: 14, third: 7 }, entries: 0, url: 'https://hammerclient.com/konkurs' }),
       };
     })(),
+    // „Efekty”: the real list and pictures; what is picked lives in the page
+    effects: {
+      state: async () => ({ ...window.__effects, picked: structuredClone(window.__effectsPicked ?? {}), plus: plus.active }),
+      set: async (id, patch) => {
+        await wait();
+        const all = (window.__effectsPicked ??= {});
+        const was = all[id] ?? { at: 0, on: false, set: {} };
+        all[id] = { at: Date.now(), on: patch.on ?? was.on, set: { ...was.set, ...patch.set } };
+        return { ...window.__effects, picked: structuredClone(all), plus: plus.active };
+      },
+    },
     plus: {
       status: async () => plusStatus(),
       activate: async (code) => {
@@ -1640,6 +1651,7 @@ async function main() {
   await page.addInitScript((list) => (window.__capes = list), CAPE_LIST);
   await page.addInitScript((list) => (window.__cosmetics = list), JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'assets', 'cosmetics', 'cosmetics.json'), 'utf8')));
   await page.addInitScript((list) => (window.__itemskins = list), JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'assets', 'itemskins', 'itemskins.json'), 'utf8')).items);
+  await page.addInitScript((d) => (window.__effects = d), Object.assign(...['effects', 'pictures'].map((f) => JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'assets', 'effects', `${f}.json`), 'utf8'))).map((d, i) => (i ? { pictures: d } : d))));
   await page.addInitScript((list) => (window.__styles = list), JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'assets', 'styles', 'styles.json'), 'utf8')));
   await page.addInitScript(mock);
   language.patch(page);
@@ -1896,7 +1908,7 @@ async function main() {
   /** Skórka: opens a tab of the wardrobe (and a place of Dodatki). */
   const wardrobe = async (tab, slot) => {
     await page.locator(`.wr-tab[data-tab="${tab}"]`).click();
-    // (a place of Dodatki stands in its group: Ubrania, Dodatki or Efekty)
+    // (a place of Dodatki stands in its group: Ubrania, Dodatki or Poświata)
     if (slot && tab === 'extras' && !(await page.locator(`.hcos-slot[data-slot="${slot}"]`).count())) await page.locator(`.hcos-group[data-slots~="${slot}"]`).click();
     if (slot) await page.locator(`.hcos-slot[data-slot="${slot}"]`).click();
     await page.waitForTimeout(150);
@@ -2335,6 +2347,33 @@ async function main() {
   await shot('48b6-skorka-przedmiot-w-sklepie');
   await page.locator('.shop-buy-plus').click();
   await count('.plus-page', 1);
+  // Efekty: free for everybody (the colour of the glint is Hammer+) – nine kill effects, their options once one is on.
+  await nav('Skórka');
+  await page.waitForTimeout(600);
+  await wardrobe('effects', 'killfx');
+  await count('.hcos.fxt', 10);
+  await count('.fxp', 9);
+  await page.locator('[data-effect="kill_cards"]').click();
+  await page.waitForTimeout(400);
+  await count('.fxo-row', 5);
+  await top();
+  await shot('48b7-skorka-efekty-zabojstwo');
+  await fits('Skórka → Efekty');
+  await wardrobe('effects', 'swordtrail');
+  await page.locator('[data-effect="trail_gradient"]').click();
+  await page.waitForTimeout(400);
+  await count('.fxo-row', 9);
+  await page.locator('.fxo').scrollIntoViewIfNeeded();
+  await page.waitForTimeout(300);
+  await shot('48b7b-skorka-efekty-slad-miecza');
+  await small('48b7c-skorka-efekty-male-okno', () => fits('Skórka → Efekty, małe okno'));
+  for (const id of ['hitfx', 'aura', 'jumpring', 'dissolve']) {
+    await wardrobe('effects', id);
+    await count('.hcos.fxt.locked', 0);
+  }
+  await wardrobe('effects', 'glintcolor');
+  await count('.hcos.fxt.locked', 9);
+  await shot('48b7d-skorka-efekty-polysk');
   // Styl without Hammer+: 20 titles for sale and 8 to earn (two are done), 12 entrances, 24 graffiti (four are free).
   await nav('Skórka');
   await page.waitForTimeout(600);

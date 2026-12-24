@@ -923,7 +923,7 @@ button.chip.plus-chip:hover{background:rgba(var(--gold-glow),.2);border-color:rg
 .code-got-pic .isk-pic{width:112px;height:112px}
 .wr-bar .wr-tab .isk-mark{width:15px;height:15px}
 /* six wardrobe tabs: every word whole – a narrower window drops their icons, a small one puts them in two rows of three */
-@media (max-width:1320px){.wardrobe>.wr-bar .wr-tab>svg.i,.wardrobe>.wr-bar .wr-tab>.isk-mark{display:none}}
+@media (max-width:1480px){.wardrobe>.wr-bar .wr-tab>svg.i,.wardrobe>.wr-bar .wr-tab>.isk-mark{display:none}} /* (eight tabs) */
 @media (max-width:1250px){.isk-slots .hcos-slot>i{display:none}}
 @media (max-width:1150px){.wardrobe>.wr-bar{border-radius:18px}.wardrobe>.wr-bar .wr-tabs{flex-wrap:wrap}.wardrobe>.wr-bar .wr-tab{flex:1 1 30%}.isk-slots .isk-pic{width:30px;height:30px}.isk-slots .hcos-slot>.isk-pic{grid-row:1}}
 @media (prefers-reduced-motion:reduce){.isk-pic.moving .isk-art,.hcos.isk.on .isk-pic:before,.shop-stage .isk-pic{animation:none}.isk-pic{transition:none}}
@@ -2580,3 +2580,49 @@ textarea.input.prose{font-family:inherit;font-size:13.5px;line-height:1.5}
 @media (prefers-reduced-motion:reduce){.shop-stage .sty-figure .ttl-img,.shop-stage.k-entrance .ent-pic,.hcos.sty .ttl-img,.shop-item:hover .ent-pic img,.hcos.ent:hover .ent-pic img,.skin-title:hover .ttl-img{animation:none!important}}
 :root.fx-hold .shop-stage .sty-figure .ttl-img,:root.fx-hold .shop-stage.k-entrance .ent-pic{animation-play-state:paused}
 /* ══ Styl – END ══ */
+/* ══ Efekty (Skórka → Efekty, views/effects.js) ══
+   .fxp: one frame of a strip in a round light; the strip slides by whole frames – only a transform, so nothing is
+   painted again; with reduced motion, a hidden window or a running game it stands on its best frame */
+.hcos-grid.effects{grid-template-columns:repeat(auto-fill,minmax(124px,1fr))}
+.hcos.fxt{height:auto;min-height:164px;padding:8px 6px 10px}
+.hcos.fxt b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;text-align:center;line-height:1.25;margin-bottom:auto}
+.hcos.fxt .hcos-frame{width:92px;height:92px}
+.fxp{position:relative;display:block;width:92px;height:92px;overflow:hidden;border-radius:14px;background:radial-gradient(90% 80% at 50% 62%,rgba(var(--glow),.2),rgba(10,7,5,.55) 78%);box-shadow:inset 0 0 0 1px rgba(255,255,255,.05)}
+.fxp>i{position:absolute;inset:0 auto 0 0;width:calc(var(--frames)*100%);background-size:100% 100%;background-repeat:no-repeat;will-change:transform;animation:fxp-play var(--dur) steps(var(--frames)) infinite}
+@keyframes fxp-play{to{transform:translateX(-100%)}}
+.fxp.none{display:grid;place-items:center;color:var(--dim)}
+.hcos.fxt.on .fxp{background:radial-gradient(90% 80% at 50% 62%,rgba(var(--gold-glow),.28),rgba(10,7,5,.5) 78%);box-shadow:inset 0 0 0 1px rgba(var(--gold-glow),.35),0 0 16px rgba(var(--gold-glow),.2)}
+.hcos.fxt:not(.locked):hover .fxp,.hcos.fxt:not(.locked):hover .fxg{transform:scale(1.05)}
+.fxp,.fxg{transition:transform .2s ease-out}
+/* „Połysk”: the shine runs over the sword's own shape (in the text itself: a mask from a file:// picture is refused) */
+.fxg{--sword:url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAQAAAC1+jfqAAAAVElEQVR42n3PQQLAMARE0T/uf2ddtCmSYOlNBNGWO4DN3AYWN4FgyWa+TKgMBu7R3Pmf8MLJoAo7X6/I/AVyq/J4RQqspi4bWRwpnR+A6uuzbGZ4APmSJBbP6ybVAAAAAElFTkSuQmCC");position:relative;display:grid;place-items:center;width:92px;height:92px;border-radius:14px;background:radial-gradient(70% 70% at 50% 50%,color-mix(in srgb,var(--c) 26%,transparent),rgba(10,7,5,.5) 80%);box-shadow:inset 0 0 0 1px rgba(255,255,255,.05);overflow:hidden}
+.fxg img,.fxg>i{grid-area:1/1;width:66px;height:66px}
+.fxg img{image-rendering:pixelated;filter:drop-shadow(0 4px 6px rgba(0,0,0,.5))}
+.fxg>i{position:relative;overflow:hidden;mix-blend-mode:screen;-webkit-mask:var(--sword) 0 0/100% 100% no-repeat;mask:var(--sword) 0 0/100% 100% no-repeat;mask-image:var(--sword);image-rendering:pixelated}
+.fxg>i:before{content:"";position:absolute;inset:-100% -200%;background:repeating-linear-gradient(115deg,transparent 0 10px,color-mix(in srgb,var(--c) 85%,transparent) 20px 26px,transparent 36px 46px);animation:fxg-run 3.2s linear infinite}
+.fxg.rainbow>i:before{background:repeating-linear-gradient(115deg,#ff4a5e 0 10px,#ffc83a 16px 24px,#3ae07a 32px 40px,#38d8ff 48px 56px,#a86bff 64px 72px,#ff4a5e 80px 92px);opacity:.85}
+@keyframes fxg-run{to{transform:translateX(92px)}}
+/* every option of the effect that is on */
+.fxo{margin-top:14px;padding:12px 14px 6px;border-radius:var(--r2);border:1px solid var(--line);background:linear-gradient(180deg,rgba(var(--glow),.07),transparent 46%),rgba(0,0,0,.2)}
+.fxo-head{display:flex;align-items:center;gap:9px;min-height:32px;margin-bottom:4px}
+.fxo-head>svg.i{width:14px;height:14px;color:var(--accent2)}
+.fxo-head b{font-size:13px}
+.fxo-rows{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:26px}
+.fxo-row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0;min-height:44px;padding:6px 0;border-top:1px solid var(--line)}
+.fxo-row.wide{grid-column:1/-1}
+.fxo-row.wide .fxo-name{flex:none}
+.fxo-name{display:flex;flex-direction:column;min-width:0;font-size:13px;line-height:1.3}
+.fxo-name small{font-size:11px;color:var(--dim)}
+.fxo-range{display:flex;align-items:center;gap:10px;flex:none}
+.fxo-range input{width:128px}
+.fxo-range output{min-width:42px;text-align:right;font-size:12px;font-weight:800;color:var(--accent2)}
+.fxo-row .select{max-width:150px}
+.fxo-colors{gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.fxo-colors .swatch{width:26px;height:26px}
+.swatch.rainbow{background:conic-gradient(#ff4a5e,#ffc83a,#3ae07a,#38d8ff,#a86bff,#ff4a5e)}
+.swatch.rainbow.on{box-shadow:0 0 0 2px var(--panel),0 0 0 4px #ffc83a}
+.fxo-colors .swatch.custom:not(.on){background:var(--panel3);color:var(--text);box-shadow:inset 0 0 0 1px var(--line2)}
+@media (max-width:1150px){.fxo-rows{grid-template-columns:minmax(0,1fr)}}
+@media (prefers-reduced-motion:reduce){.fxp>i{animation:none;transform:translateX(calc(-100%*var(--best)/var(--frames)))}.fxg>i:before{animation:none}.hcos.fxt:hover .fxp,.hcos.fxt:hover .fxg{transform:none!important}}
+:root.fx-hold .fxp>i,:root.fx-hold .fxg>i:before{animation-play-state:paused}
+/* ══ Efekty – END ══ */

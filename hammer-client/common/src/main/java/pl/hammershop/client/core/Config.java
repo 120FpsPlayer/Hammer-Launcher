@@ -65,6 +65,8 @@ public final class Config {
     public String worldsSort = "recent";
     /** Realms in the Hammer look (the game's Realms list behind it). */
     public boolean realmsScreen = true;
+    /** When each effect of the launcher's „Efekty” tab was last picked, here or in the launcher (ms) – see {@link EffectSync}. */
+    public Map<String, Long> effectsAt = new LinkedHashMap<>();
     /** Graffiti was moved off a key another mod uses (once: afterwards the key is the player's own business). */
     public boolean sprayKeyMoved = false;
     public boolean animations = true;
@@ -155,6 +157,8 @@ public final class Config {
     /** The launcher's last order for the game's own video options, and what of it still waits ({@link #takeOptions}). */
     private transient long optionsId;
     private transient Map<String, String> optionsWaiting;
+    /** The effects picked in the launcher, still to be put into the modules ({@link #takeEffects}). */
+    private transient JsonObject effectsWaiting;
     /** When this game started (ms): an order the launcher wrote before that was meant for an earlier game. */
     static long started = startTime();
 
@@ -195,6 +199,8 @@ public final class Config {
     private static Config tidy(Config c) {
         if (c == null) return null;
         if (c.profiles == null) c.profiles = new LinkedHashMap<>();
+        if (c.effectsAt == null) c.effectsAt = new LinkedHashMap<>();
+        c.effectsAt.values().removeIf(Objects::isNull);
         c.profiles.values().removeIf(Objects::isNull);
         if (c.accent == null) c.accent = "orange";
         if (c.hudFont == null) c.hudFont = "minecraft";
@@ -247,6 +253,7 @@ public final class Config {
             api = httpsOrEmpty(o.get("api")).replaceAll("/+$", "");
             readLook(o);
             readOptions(o.get("options"));
+            effectsWaiting = o.get("effects") instanceof JsonObject e ? e : null;
         } catch (Exception e) {
             Log.warn("Nieprawidłowy plik od launchera", e);
         }
@@ -285,6 +292,7 @@ public final class Config {
             plusSet = covered;
             readLook(o);
             readOptions(o.get("options"));
+            effectsWaiting = o.get("effects") instanceof JsonObject e ? e : null;
             launcherStamp = stamp;
             return true;
         } catch (Exception e) {
@@ -355,6 +363,24 @@ public final class Config {
         Map<String, String> order = optionsWaiting;
         optionsWaiting = null;
         return order;
+    }
+
+    /** The effects picked in the launcher as its file has them, handed over once – null when there are none. */
+    public JsonObject takeEffects() {
+        JsonObject effects = effectsWaiting;
+        effectsWaiting = null;
+        return effects;
+    }
+
+    /** When this effect was last picked, here or in the launcher (ms) – 0 = never. */
+    public long effectAt(String id) {
+        Long at = effectsAt.get(id);
+        return at == null ? 0 : at;
+    }
+
+    /** The folder the settings live in (config) – null for settings without a file. */
+    Path directory() {
+        return dir;
     }
 
     /** The page the Hammer+ button opens: Hammer+ on the website – the shop only when the launcher did not say. */

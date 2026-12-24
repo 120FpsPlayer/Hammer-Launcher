@@ -73,6 +73,7 @@
     inside('skin-capes', 'skin', 'crown', 'Peleryny', 'peleryna cape', () => HS.skinUi.open('capes'));
     inside('skin-extras', 'skin', 'sparkles', 'Dodatki', 'skrzydla aureola czapka zwierzak smuga kosmetyki', () => HS.skinUi.open('extras'));
     inside('skin-items', 'skin', 'hammer', 'Przedmioty', 'miecz kilof luk skorki przedmiotow', () => HS.skinUi.open('items'));
+    inside('skin-effects', 'skin', 'fire', 'Efekty', 'efekty zabojstwa trafienia slad miecza energia krag skoku rozpad polysk kill hit atak', () => HS.skinUi.open('effects'));
     inside('skin-emotes', 'skin', 'smile', 'Emotki', 'emotes taniec', () => HS.skinUi.open('emotes'));
     return list;
   }

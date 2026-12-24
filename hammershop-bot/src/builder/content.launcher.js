@@ -649,7 +649,7 @@ function client(x) {
         `> ${x.E('cloud')} **Mokry świat**, chmury, mgła, własna pogoda i pora dnia – także „jak na zegarku”\n` +
         `> ${x.E('sparkles')} Cząsteczki otoczenia, efekty na niebie, fala przy lądowaniu, animacje bloków, ślady stóp, oddech na mrozie i **Filtr kolorów**\n` +
         `### ${x.E('flame')} Efekty i wydajność\n` +
-        `> ${x.E('flame')} **Efekty zabójstwa** i **trafienia**, **Ślad miecza**, **Energia**, Krąg skoku, Rozpad i Siatka – widzisz je tylko Ty\n` +
+        `> ${x.E('flame')} **Efekty zabójstwa** i **trafienia**, **Ślad miecza**, **Energia**, Krąg skoku, Rozpad i Siatka – widzisz je tylko Ty, a wybierasz też w launcherze: **Skórka → Efekty**\n` +
         `> ${x.E('rocket')} Zakładka **Wydajność**: **Tryb turbo**, limity bytów, skrzyń i tabliczek oraz Statystyki FPS\n` +
         `### ${x.E('target')} Pod ręką\n` +
         `> ${x.E('camera')} **F6** – tryb foto · **J** – podsumowanie sesji · **K** – lista zadań · **M** – mapa świata · **C** – zoom\n` +

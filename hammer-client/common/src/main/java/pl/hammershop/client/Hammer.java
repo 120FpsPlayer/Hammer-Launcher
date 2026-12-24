@@ -75,6 +75,9 @@ public final class Hammer {
         // the launcher's „Słaby komputer” / „Maks. FPS” set the sky's quality low (once per preset picked)
         if (sky() != null) sky().launcherGraphics(config.graphics);
         if (Modules.wetWorld != null) Modules.wetWorld.launcherGraphics(config.graphics);
+        // the effects picked in the launcher (Skórka → „Efekty”), before the modules start
+        pl.hammershop.client.core.EffectSync.reset();
+        pl.hammershop.client.core.EffectSync.apply(config.takeEffects());
         Modules.apply(true);
         Log.info("Gotowe – wersja " + version + " dla Minecrafta " + p.minecraftVersion() + ", " + Modules.ALL.size() + " modułów, panel: " + p.keyName(Keys.MENU.id));
     }
@@ -161,7 +164,9 @@ public final class Hammer {
         Lang.load(platform.language());
         STATS.tick(platform);
         // a look picked in the launcher while playing (a trail, wings, a cape …) shows up within two seconds
-        if (config != null && ++lookTicks % 40 == 0) config.reloadLook();
+        if (config != null && ++lookTicks % 40 == 0 && config.reloadLook()) pl.hammershop.client.core.EffectSync.apply(config.takeEffects());
+        // an effect changed in the module panel: the launcher hears about it
+        if (config != null && lookTicks % 10 == 0) pl.hammershop.client.core.EffectSync.watch();
         // „Tryb laptopa” switched in the launcher while playing: the game's own video options follow at once
         if (config != null) {
             java.util.Map<String, String> order = config.takeOptions();

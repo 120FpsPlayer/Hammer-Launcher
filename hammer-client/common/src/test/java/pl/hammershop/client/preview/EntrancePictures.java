@@ -29,13 +29,21 @@ public final class EntrancePictures {
     /** The light each throws on the robot. */
     private static final int[] TINT = {0xBFD8FF, 0xD9A8FF, 0xFFE2B8, 0xFFF1DC, 0xFFC890, 0xFFB280, 0xB9AEE8, 0xFFEBB8, 0xFFD3E6, 0xC4ECFF, 0xFFB070, 0xA8F4FF};
     private static final int SS = 3;
+    private static final double FOV = Math.toRadians(42);
 
     private final int w, h;
     private final float[] r, g, b, a, z;
-    private final double[] eye = new double[3];
-    private final double yaw, pitch, scale;
+    final double[] eye = new double[3];
+    final double yaw, pitch;
+    private final double scale;
+    /** How the figure stands ({@link EffectPictures}): turned, fallen to its side (radians), off the ground, moved aside (blocks); its right arm swung forward (radians). */
+    double turn = Math.toRadians(-22), fall, lift, aside, arm;
 
-    private EntrancePictures(int w, int h, double lookY, double span, double up, double right) {
+    EntrancePictures(int w, int h, double lookY, double span, double up, double right) {
+        this(w, h, lookY, span, up, right, FOV, Double.NaN);
+    }
+
+    private EntrancePictures(int w, int h, double lookY, double span, double up, double right, double lens, double down) {
         this.w = w * SS;
         this.h = h * SS;
         int n = this.w * this.h;
@@ -45,14 +53,20 @@ public final class EntrancePictures {
         a = new float[n];
         z = new float[n];
         Arrays.fill(z, Float.MAX_VALUE);
-        double fov = Math.toRadians(42), dist = span / 2 / Math.tan(fov / 2);
+        double dist = span / 2 / Math.tan(lens / 2);
         // the camera stands to the south and looks north (the game's yaw 180), a little from above
         eye[0] = right;
         eye[1] = lookY + up;
         eye[2] = Math.sqrt(dist * dist - up * up);
         yaw = 180;
-        pitch = Math.toDegrees(Math.asin(up / dist));
-        scale = this.h / 2.0 / Math.tan(fov / 2);
+        pitch = down == down ? down : Math.toDegrees(Math.asin(up / dist));
+        scale = this.h / 2.0 / Math.tan(lens / 2);
+    }
+
+    /** Through a player's own eyes: standing `back` blocks south of the middle, looking at it, `fov` degrees high. */
+    EntrancePictures(int size, double back, double fov, double down) {
+        this(size, size, 1.62, 1, 0, 0, Math.toRadians(fov), down);
+        eye[2] = back;
     }
 
     public static void main(String[] args) throws IOException {
@@ -121,11 +135,70 @@ public final class EntrancePictures {
     }
 
     /** Our robot, two texels of its skin at a time, standing a little turned. */
-    private void robot(int tint) throws IOException {
-        File f = new File("../../hammer-launcher/src/renderer/assets/emotes/hammer-bot.png");
-        if (!f.isFile()) f = new File("../hammer-launcher/src/renderer/assets/emotes/hammer-bot.png");
-        if (!f.isFile()) f = new File("hammer-launcher/src/renderer/assets/emotes/hammer-bot.png");
-        BufferedImage skin = ImageIO.read(f);
+    void robot(int tint) throws IOException {
+        figure(asset("emotes/hammer-bot.png"), tint);
+    }
+
+    private static BufferedImage asset(String name) throws IOException {
+        File f = new File("../../hammer-launcher/src/renderer/assets/" + name);
+        if (!f.isFile()) f = new File("../hammer-launcher/src/renderer/assets/" + name);
+        if (!f.isFile()) f = new File("hammer-launcher/src/renderer/assets/" + name);
+        return ImageIO.read(f);
+    }
+
+    /** Our sword as one holds it: from the hand to the tip at (r, u, f) – right, up and forward of the eyes. */
+    void ownSword(double r, double u, double f) throws IOException {
+        BufferedImage sword = asset("itemskins/sword_hammer.png");
+        int k = sword.getHeight() / 16; // (the picture is drawn bigger than its 16 pixels)
+        double[] d = {r - 0.95, u + 1.25, f - 0.72};
+        double l = Math.sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]), px = 1.12 / 20;
+        for (int i = 0; i < 3; i++) d[i] /= l;
+        // across the blade, in the plane of the view
+        double al = Math.hypot(d[0], d[1]), ar = d[1] / al, au = -d[0] / al, r2 = Math.sqrt(0.5);
+        for (int i = 0; i < 16; i++) {
+            for (int j = 0; j < 16; j++) {
+                int rgb = sword.getRGB(i * k + k / 2, j * k + k / 2);
+                if (rgb >>> 24 < 128) continue;
+                double[][] q = new double[4][];
+                for (int n = 0; n < 4; n++) {
+                    double di = i + (n == 1 || n == 2 ? 1 : 0), dj = j + (n > 1 ? 1 : 0);
+                    double along = ((di + 16 - dj) * r2 - 22) * px, across = (di - 16 + dj) * r2 * px;
+                    double cr = r + d[0] * along + ar * across, cu = u + d[1] * along + au * across, cf = f + d[2] * along;
+                    q[n] = new double[] {eye[0] + rightX() * cr + upX() * cu + ahead(0) * cf, eye[1] + upY() * cu + ahead(1) * cf, eye[2] + rightZ() * cr + upZ() * cu + ahead(2) * cf};
+                }
+                float light = (i + j) % 2 == 0 ? 1f : 0.96f;
+                solid(q, (rgb >> 16 & 255) / 255f * light, (rgb >> 8 & 255) / 255f * light, (rgb & 255) / 255f * light);
+            }
+        }
+    }
+
+    private double ahead(int axis) {
+        double p = Math.toRadians(pitch), y = Math.toRadians(yaw);
+        return axis == 0 ? -Math.sin(y) * Math.cos(p) : axis == 1 ? -Math.sin(p) : Math.cos(y) * Math.cos(p);
+    }
+
+    private double rightX() {
+        return -Math.cos(Math.toRadians(yaw));
+    }
+
+    private double rightZ() {
+        return -Math.sin(Math.toRadians(yaw));
+    }
+
+    private double upX() {
+        return -rightZ() * ahead(1);
+    }
+
+    private double upY() {
+        return rightZ() * ahead(0) - rightX() * ahead(2);
+    }
+
+    private double upZ() {
+        return rightX() * ahead(1);
+    }
+
+    /** A figure with this skin, `turn`ed, `fall`en, `lift`ed; its right arm (to the picture's left) `arm` forward. */
+    void figure(BufferedImage skin, int tint) {
         part(skin, tint, 0, 0, 8, 8, 8, -4, 24, -4);
         part(skin, tint, 16, 16, 8, 12, 4, -4, 12, -2);
         part(skin, tint, 40, 16, 4, 12, 4, -8, 12, -2);
@@ -136,7 +209,6 @@ public final class EntrancePictures {
 
     /** One box of the model: its place in the skin, its size and its lower left front corner (model pixels, front = +z). */
     private void part(BufferedImage skin, int tint, int u, int v, int bw, int bh, int bd, int x0, int y0, int z0) {
-        double k = 0.9375 / 16, turn = Math.toRadians(-22), c = Math.cos(turn), s = Math.sin(turn);
         for (int side = 0; side < 5; side++) {
             int fw = side == 0 || side == 4 ? bw : side == 1 || side == 2 ? bd : bw, fh = side == 3 ? bd : bh;
             if (side == 4) continue; // the back is never seen
@@ -164,7 +236,7 @@ public final class EntrancePictures {
                             py = y0 + bh;
                             pz = z0 + dj;
                         }
-                        q[n] = new double[] {(px * c + pz * s) * k, py * k, (-px * s + pz * c) * k};
+                        q[n] = stand(px, py, pz, u == 40 && v == 16 ? arm : 0);
                     }
                     if (side == 0) {
                         tu = u + bd + i;
@@ -188,7 +260,20 @@ public final class EntrancePictures {
         }
     }
 
-    private void solid(double[][] q, float cr, float cg, float cb) {
+    /** A place of the model (pixels, front = +z) in the world: the arm's swing round its shoulder, then how the figure stands. */
+    double[] stand(double px, double py, double pz, double swing) {
+        if (swing != 0) {
+            double cs = Math.cos(swing), sn = Math.sin(swing), dy = py - 22;
+            double ny = dy * cs + pz * sn, nz = pz * cs - dy * sn;
+            py = 22 + ny;
+            pz = nz;
+        }
+        double k = 0.9375 / 16, c = Math.cos(turn), s = Math.sin(turn), x = (px * c + pz * s) * k, y = py * k, z = (-px * s + pz * c) * k;
+        double cf = Math.cos(fall), sf = Math.sin(fall);
+        return new double[] {x * cf + y * sf + aside, y * cf - x * sf + lift, z};
+    }
+
+    void solid(double[][] q, float cr, float cg, float cb) {
         float[][] s = new float[4][];
         for (int i = 0; i < 4; i++) {
             s[i] = project(q[i][0] - eye[0], q[i][1] - eye[1], q[i][2] - eye[2]);
@@ -201,7 +286,7 @@ public final class EntrancePictures {
 
     // ───────────── the light ─────────────
 
-    private void light(Fx.Pen pen) {
+    void light(Fx.Pen pen) {
         int n = pen.vertices / 4;
         Integer[] order = new Integer[n];
         float[] far = new float[n];
@@ -261,7 +346,7 @@ public final class EntrancePictures {
         }
     }
 
-    private BufferedImage image(int size, boolean opaque) {
+    BufferedImage image(int size, boolean opaque) {
         BufferedImage out = new BufferedImage(size, size, opaque ? BufferedImage.TYPE_INT_RGB : BufferedImage.TYPE_INT_ARGB);
         for (int y = 0; y < size; y++) {
             for (int x = 0; x < size; x++) {

@@ -21,6 +21,7 @@ const path = require('node:path');
 const { join } = require('./clientpack');
 const { cleanPlusSet, LISTS, WARDROBE_SLOTS, ITEM_SKIN_SLOTS, STYLE_SLOTS } = require('./plusset');
 const { isLegacy } = require('./legacyfabric');
+const { cleanEffects } = require('./gameeffects');
 
 const INDEX = 'versions.json';
 const FILE = 'hammer-client.jar';
@@ -151,10 +152,12 @@ function supports(instance, client = NONE) {
  *         (plusset.js – a starter set since 16 December, the rest is bought in the Sklep). Hammer Client 3.0.1 lets a
  *         running Hammer+ use just these (plus what `unlocked` lists) and marks the rest „Sklep” instead of „Hammer+”,
  *         with or without Hammer+; a file without it (an older launcher) keeps Hammer+ = every look, as before.
+ *   effects: { killfx: { at, on, set } … } – „Efekty” picked on the Skórka page (Hammer Client 3.0.3, gameeffects.js): the
+ *         mod takes each one that is newer than its own, at its start and in a running game.
  *   options: { id, set: { maxFps, renderDistance, … } } – only in a file written again for a running game: the
  *         game's own video options to set now (Hammer Client 2.8.1, „Tryb laptopa” – see orderOf below).
  */
-function launcherFile({ links = {}, plus = null, cape = '', capeDesign = '', api = '', cosmetics = null, season = null, unlocked = null, plusSet = null, options = null, graphics = null } = {}) {
+function launcherFile({ links = {}, plus = null, cape = '', capeDesign = '', api = '', cosmetics = null, season = null, unlocked = null, plusSet = null, options = null, graphics = null, effects = null } = {}) {
   const https = (u) => (typeof u === 'string' && u.startsWith('https://') ? u : '');
   const active = Boolean(plus?.active);
   const until = active && Number.isInteger(plus.until) && plus.until > 0 ? plus.until : 0;
@@ -174,6 +177,7 @@ function launcherFile({ links = {}, plus = null, cape = '', capeDesign = '', api
     // the game's graphics preset („Słaby komputer” …): Hammer Client 3.0.1 sets its own sky quality low for the light two
     ...(GRAPHICS.includes(graphics) && { graphics }),
     share: true,
+    ...(effects && Object.keys(cleanEffects(effects)).length && { effects: cleanEffects(effects) }),
     ...orderOf(options),
   };
 }
@@ -241,7 +245,7 @@ function lookOf(look) {
  * client: the result of loadHammerClient(). links, plus, cape and api go into config/hammerclient-launcher.json
  * (see launcherFile above).
  */
-async function syncHammerClient({ instance, client = NONE, content, links = {}, plus = null, cape = '', capeDesign = '', api = '', cosmetics = null, season = null, unlocked = null, plusSet = null, graphics = null }) {
+async function syncHammerClient({ instance, client = NONE, content, links = {}, plus = null, cape = '', capeDesign = '', api = '', cosmetics = null, season = null, unlocked = null, plusSet = null, graphics = null, effects = null }) {
   const mods = path.join(instance.dir, 'mods');
   const target = path.join(mods, FILE);
   const supported = supports(instance, client);
@@ -277,7 +281,7 @@ async function syncHammerClient({ instance, client = NONE, content, links = {}, 
   const file = path.join(configDir, 'hammerclient-launcher.json');
   try {
     fs.mkdirSync(configDir, { recursive: true });
-    fs.writeFileSync(file, JSON.stringify(launcherFile({ links, plus, cape, capeDesign, api, cosmetics, season, unlocked, plusSet, graphics }), null, 2));
+    fs.writeFileSync(file, JSON.stringify(launcherFile({ links, plus, cape, capeDesign, api, cosmetics, season, unlocked, plusSet, graphics, effects }), null, 2));
   } catch (err) {
     try {
       fs.rmSync(file, { force: true });

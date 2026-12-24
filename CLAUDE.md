@@ -935,6 +935,20 @@ AI panel („Jarvis”) begins with nothing else.
   - **Website**: Funkcje → „Styl” (`#styl`, tied to `styles.json` and `titles.js` by `launcher-contracts.test.js`; pictures by
     `tools/render-styles.py`, the game's own pictures by `tools/film/site-pictures.py --only style`), „Co teraz gra”
     (`#muzyka`), the privacy page §7 (graffiti, entrances, music, LRCLIB), regulamin §7.
+  - **„Efekty” in the launcher** (the owner, 24 December: „zrób że te rzeczy też w launcherze się zmienia, żeby wszystkie
+    takie customowe rzeczy związane z kosmetykami były wybierane w launcherze”): Skórka → tab **„Efekty”** – Zabójstwo, Trafienie,
+    Ślad miecza, Energia, Krąg skoku, Rozpad (free) and Połysk (`glintcolor`, Hammer+), each with moving tiles and every option of
+    the module. **The same settings as in the game's panel, the last touch wins, in both directions**: launcher → game `effects`
+    `{ killfx: { at, on, set } }` in `hammerclient-launcher.json` (`src/main/gameeffects.js`, setting `gameEffects`, for every
+    instance; a running game has it within two seconds), game → launcher `config/hammerclient-effects.json` (mod
+    `core/EffectSync`; read before a start, every two seconds while playing and when the game closes). A pick goes into every
+    profile; changing the profile is not a change. What the world looks like (Klimaty, Niebo, Siatka, Filtr kolorów, weather)
+    stays in the client only – his rule of 12 December. The group of Dodatki with aureola / aura / smuga is now called
+    **„Poświata”** (it was „Efekty”). The page's list `assets/effects/effects.json` is written from the modules: after a change to an option of
+    one of the seven run `HAMMER_BAKE_EFFECTS=1 HAMMER_TARGETS=26.4 ./gradlew :common:cleanTest :common:test --tests
+    '*EffectSyncTest*'`; the pictures (strips of frames from the game's own code) `./gradlew :common:effectPictures && python3
+    tools/effects_webp.py`. A new effect module that belongs there: `EffectSync.IDS`, `views/effects.js` `PLACES`, English names.
+    A CSS mask from a `file://` picture is refused by Chromium – put it into the style as a data URL.
   - 128 modules now. Seen live by the helpers on 26.4.1 and 1.21.1 with stand-in players and a fake media player;
     the other targets only compile. **Not run on Windows by hand.**
 - **„Ping sklep”** (bot only, live after „Wdróż”; the owner, 18 December: „ping sklep, który o 12:00 … pinguje

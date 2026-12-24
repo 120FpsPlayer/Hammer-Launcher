@@ -40,7 +40,7 @@ function fakeShop() {
   return shop;
 }
 
-function setup({ plus = false, copyImage = null } = {}) {
+function setup({ plus = false, copyImage = null, emit = undefined } = {}) {
   const keys = plusKeys();
   const shop = fakeShop();
   const clientDir = tmpDir('hc');
@@ -56,6 +56,7 @@ function setup({ plus = false, copyImage = null } = {}) {
     prepareFn: async () => ({ versionId: 'fabric-loader-0.16.10-1.21.1', javaPath: '/java/bin/java', javaMajor: 21 }),
     launchFn: async () => (child = fakeChild()),
     copyImage,
+    ...(emit && { emit }),
   });
   const code = keys.code({ mc: GRACZ.id });
   if (plus) s.plus.activate(code);
@@ -467,6 +468,42 @@ test('picked while the game runs: the running game\'s file is written again at o
   await s.afterSessions();
   await s.plus.setCosmetic('trail', 'snow');
   assert.equal(launcherFile().cosmetics.trail, 'hearts');
+});
+
+test('„Efekty”: a running game gets a pick at once, and a change made in its panel comes back to the launcher', async () => {
+  const events = [];
+  const { s, instance, launcherFile, child } = setup({ emit: (channel, payload) => events.push([channel, payload]) });
+  assert.deepEqual(s.effects.state().picked, {});
+  assert.equal(s.effects.state().effects.length, 7);
+  // free for everybody; the colour of the glint is Hammer+ (switching it off never is)
+  s.effects.set('killfx', { on: true, set: { kill_style: 'kill_hearts' } });
+  assert.throws(() => s.effects.set('glintcolor', { on: true }), /„Kolor połysku” to funkcja Hammer\+/);
+  assert.equal(s.effects.set('glintcolor', { on: false }).picked.glintcolor.on, false);
+  await s.launch(instance.id);
+  assert.equal(launcherFile().effects.killfx.set.kill_style, 'kill_hearts');
+  // picked while playing
+  const before = launcherFile().effects.killfx.at;
+  s.effects.set('hitfx', { on: true, set: { hit_style: 'hit_snow' } });
+  assert.deepEqual([launcherFile().effects.hitfx.on, launcherFile().effects.hitfx.set], [true, { hit_style: 'hit_snow' }]);
+  assert.equal(launcherFile().effects.killfx.at, before, 'the others are as they were');
+  // changed in the game's own panel: the launcher hears about it within two seconds, and its page is told
+  const told = path.join(instance.dir, 'config', 'hammerclient-effects.json');
+  const at = Date.now() + 5000;
+  fs.writeFileSync(told, JSON.stringify({ effects: { killfx: { at, on: true, set: { kill_style: 'kill_coins', kill_amount: 2 } } } }));
+  for (let i = 0; i < 60 && s.effects.state().picked.killfx.set.kill_style !== 'kill_coins'; i++) await new Promise((r) => setTimeout(r, 100));
+  assert.deepEqual(s.effects.state().picked.killfx, { at, on: true, set: { kill_style: 'kill_coins', kill_amount: 2 } });
+  assert.equal(events.filter(([c]) => c === 'effects:changed').at(-1)[1].picked.killfx.set.kill_style, 'kill_coins');
+  // … also what was changed in the last moment before the game closed
+  fs.writeFileSync(told, JSON.stringify({ effects: { hitfx: { at: at + 10, on: false, set: {} } } }));
+  child().emit('exit', 0, null);
+  await s.afterSessions();
+  assert.equal(s.effects.state().picked.hitfx.on, false);
+  // … and with the launcher closed meanwhile: read before the next start, so the file for the game says the same
+  fs.writeFileSync(told, JSON.stringify({ effects: { aura: { at: at + 20, on: true, set: { aura_style: 'aura_flame' } } } }));
+  await s.launch(instance.id);
+  assert.equal(launcherFile().effects.aura.set.aura_style, 'aura_flame');
+  child().emit('exit', 0, null);
+  await s.afterSessions();
 });
 
 test('„Kopiuj obrazek” in the game\'s chat: while the game runs the launcher copies the screenshot, after it closes nobody answers', async () => {

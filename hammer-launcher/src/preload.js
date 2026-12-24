@@ -189,6 +189,8 @@ const api = {
     cosmetics: () => call('plus:cosmetics'),
     setCosmetic: (slot, value) => call('plus:cosmetic', slot, value),
   },
+  // „Efekty” on the Skórka page: kill and hit effects, the sword trail … – the same options as in the game's panel
+  effects: { state: () => call('effects:state'), set: (id, patch) => call('effects:set', id, patch) },
   // „Mam kod” on the Skórka page: items on a code – capes from pictures, skins, cosmetics, emotes
   codes: {
     state: () => call('codes:state'),

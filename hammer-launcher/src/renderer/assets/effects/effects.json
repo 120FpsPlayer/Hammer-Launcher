@@ -1,0 +1,632 @@
+{
+  "effects": [
+    {
+      "id": "killfx",
+      "name": "Efekty zabójstwa",
+      "nameEn": "Kill effects",
+      "settings": [
+        {
+          "key": "kill_style",
+          "name": "Efekt",
+          "nameEn": "Effect",
+          "type": "choice",
+          "def": "kill_bolt",
+          "options": [
+            {
+              "id": "kill_bolt",
+              "name": "Piorun",
+              "nameEn": "Lightning"
+            },
+            {
+              "id": "kill_cards",
+              "name": "Talia kart",
+              "nameEn": "Deck of cards"
+            },
+            {
+              "id": "kill_hearts",
+              "name": "Serca",
+              "nameEn": "Hearts"
+            },
+            {
+              "id": "kill_party",
+              "name": "Konfetti i fajerwerki",
+              "nameEn": "Confetti and fireworks"
+            },
+            {
+              "id": "kill_soul",
+              "name": "Dusza",
+              "nameEn": "Soul"
+            },
+            {
+              "id": "kill_shock",
+              "name": "Fala uderzeniowa",
+              "nameEn": "Shock wave"
+            },
+            {
+              "id": "kill_pixels",
+              "name": "Piksele",
+              "nameEn": "Pixels"
+            },
+            {
+              "id": "kill_coins",
+              "name": "Fontanna monet",
+              "nameEn": "Fountain of coins"
+            },
+            {
+              "id": "kill_random",
+              "name": "Losowy",
+              "nameEn": "Random"
+            }
+          ]
+        },
+        {
+          "key": "kill_amount",
+          "name": "Ilość",
+          "nameEn": "Amount",
+          "type": "slider",
+          "def": 1.0,
+          "min": 0.5,
+          "max": 2.0,
+          "step": 0.25,
+          "suffix": "x"
+        },
+        {
+          "key": "kill_own_color",
+          "name": "Własny kolor",
+          "nameEn": "Own colour",
+          "type": "switch",
+          "def": false
+        },
+        {
+          "key": "kill_color",
+          "name": "Kolor",
+          "nameEn": "Colour",
+          "type": "color",
+          "def": 4294955578,
+          "rainbow": true,
+          "when": {
+            "key": "kill_own_color",
+            "in": [
+              true
+            ]
+          }
+        },
+        {
+          "key": "kill_mobs",
+          "name": "Moby",
+          "nameEn": "Mobs",
+          "section": "Kto się liczy",
+          "sectionEn": "Who counts",
+          "type": "switch",
+          "def": true
+        },
+        {
+          "key": "kill_players",
+          "name": "Gracze",
+          "nameEn": "Players",
+          "type": "switch",
+          "def": true
+        },
+        {
+          "key": "kill_sound",
+          "name": "Dźwięk efektu",
+          "nameEn": "Effect sound",
+          "section": "Dźwięk",
+          "sectionEn": "Sound",
+          "type": "switch",
+          "def": true
+        }
+      ]
+    },
+    {
+      "id": "hitfx",
+      "name": "Efekty trafienia",
+      "nameEn": "Hit effects",
+      "settings": [
+        {
+          "key": "hit_style",
+          "name": "Efekt",
+          "nameEn": "Effect",
+          "type": "choice",
+          "def": "hit_stars",
+          "options": [
+            {
+              "id": "hit_stars",
+              "name": "Gwiazdki",
+              "nameEn": "Stars"
+            },
+            {
+              "id": "hit_sparks",
+              "name": "Iskry",
+              "nameEn": "Sparks"
+            },
+            {
+              "id": "hit_slashes",
+              "name": "Cięcia",
+              "nameEn": "Slashes"
+            },
+            {
+              "id": "hit_hearts",
+              "name": "Serca",
+              "nameEn": "Hearts"
+            },
+            {
+              "id": "hit_snow",
+              "name": "Śnieg",
+              "nameEn": "Snow"
+            },
+            {
+              "id": "hit_notes",
+              "name": "Nuty",
+              "nameEn": "Notes"
+            },
+            {
+              "id": "hit_zaps",
+              "name": "Pioruny",
+              "nameEn": "Zaps"
+            },
+            {
+              "id": "hit_pixels",
+              "name": "Piksele",
+              "nameEn": "Pixels"
+            }
+          ]
+        },
+        {
+          "key": "hit_amount",
+          "name": "Ilość",
+          "nameEn": "Amount",
+          "type": "slider",
+          "def": 1.0,
+          "min": 0.5,
+          "max": 3.0,
+          "step": 0.25,
+          "suffix": "x"
+        },
+        {
+          "key": "hit_crit",
+          "name": "Mocniej przy krytyku",
+          "nameEn": "Stronger on a critical hit",
+          "type": "switch",
+          "def": true
+        },
+        {
+          "key": "hit_own_color",
+          "name": "Własny kolor",
+          "nameEn": "Own colour",
+          "type": "switch",
+          "def": false
+        },
+        {
+          "key": "hit_color",
+          "name": "Kolor",
+          "nameEn": "Colour",
+          "type": "color",
+          "def": 4294959738,
+          "rainbow": true,
+          "when": {
+            "key": "hit_own_color",
+            "in": [
+              true
+            ]
+          }
+        },
+        {
+          "key": "hit_sound",
+          "name": "Dźwięk",
+          "nameEn": "Sound",
+          "section": "Dźwięk trafienia",
+          "sectionEn": "Hit sound",
+          "type": "choice",
+          "def": "snd_none",
+          "options": [
+            {
+              "id": "snd_none",
+              "name": "Bez dźwięku",
+              "nameEn": "No sound"
+            },
+            {
+              "id": "snd_ding",
+              "name": "Dzyń",
+              "nameEn": "Ding"
+            },
+            {
+              "id": "snd_orb",
+              "name": "Kulka XP",
+              "nameEn": "XP orb"
+            },
+            {
+              "id": "snd_pop",
+              "name": "Pyk",
+              "nameEn": "Pop"
+            },
+            {
+              "id": "snd_glass",
+              "name": "Szkło",
+              "nameEn": "Glass"
+            },
+            {
+              "id": "snd_anvil",
+              "name": "Kowadło",
+              "nameEn": "Anvil"
+            },
+            {
+              "id": "snd_crit",
+              "name": "Krytyk",
+              "nameEn": "Crit"
+            },
+            {
+              "id": "snd_blast",
+              "name": "Fajerwerk",
+              "nameEn": "Firework"
+            }
+          ]
+        },
+        {
+          "key": "hit_volume",
+          "name": "Głośność",
+          "nameEn": "Volume",
+          "type": "slider",
+          "def": 0.6,
+          "min": 0.1,
+          "max": 1.0,
+          "step": 0.05,
+          "suffix": "%",
+          "when": {
+            "key": "hit_sound",
+            "in": [
+              "snd_ding",
+              "snd_orb",
+              "snd_pop",
+              "snd_glass",
+              "snd_anvil",
+              "snd_crit",
+              "snd_blast"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "swordtrail",
+      "name": "Ślad miecza",
+      "nameEn": "Sword trail",
+      "settings": [
+        {
+          "key": "trail_style",
+          "name": "Wygląd",
+          "nameEn": "Look",
+          "type": "choice",
+          "def": "trail_gradient",
+          "options": [
+            {
+              "id": "trail_solid",
+              "name": "Jeden kolor",
+              "nameEn": "One colour"
+            },
+            {
+              "id": "trail_gradient",
+              "name": "Gradient",
+              "nameEn": "Gradient"
+            },
+            {
+              "id": "trail_rainbow",
+              "name": "Tęcza",
+              "nameEn": "Rainbow"
+            },
+            {
+              "id": "trail_fire",
+              "name": "Ogień",
+              "nameEn": "Fire"
+            },
+            {
+              "id": "trail_ice",
+              "name": "Lód",
+              "nameEn": "Ice"
+            },
+            {
+              "id": "trail_storm",
+              "name": "Burza",
+              "nameEn": "Storm"
+            }
+          ]
+        },
+        {
+          "key": "trail_color",
+          "name": "Kolor",
+          "nameEn": "Colour",
+          "type": "color",
+          "def": 4294953018,
+          "rainbow": false,
+          "when": {
+            "key": "trail_style",
+            "in": [
+              "trail_solid",
+              "trail_gradient"
+            ]
+          }
+        },
+        {
+          "key": "trail_color2",
+          "name": "Drugi kolor",
+          "nameEn": "Second colour",
+          "type": "color",
+          "def": 4294916748,
+          "rainbow": false,
+          "when": {
+            "key": "trail_style",
+            "in": [
+              "trail_gradient"
+            ]
+          }
+        },
+        {
+          "key": "trail_length",
+          "name": "Długość",
+          "nameEn": "Length",
+          "type": "slider",
+          "def": 0.7,
+          "min": 0.3,
+          "max": 1.0,
+          "step": 0.05,
+          "suffix": "%"
+        },
+        {
+          "key": "trail_width",
+          "name": "Szerokość",
+          "nameEn": "Width",
+          "type": "slider",
+          "def": 1.0,
+          "min": 0.5,
+          "max": 2.0,
+          "step": 0.1,
+          "suffix": "x"
+        },
+        {
+          "key": "trail_glow",
+          "name": "Poświata",
+          "nameEn": "Glow",
+          "type": "switch",
+          "def": true
+        },
+        {
+          "key": "trail_sparks",
+          "name": "Iskry z ostrza",
+          "nameEn": "Sparks off the blade",
+          "type": "switch",
+          "def": true
+        },
+        {
+          "key": "trail_first",
+          "name": "W pierwszej osobie",
+          "nameEn": "In first person",
+          "section": "Kiedy",
+          "sectionEn": "When",
+          "type": "switch",
+          "def": true
+        },
+        {
+          "key": "trail_third",
+          "name": "W trzeciej osobie (F5)",
+          "nameEn": "In third person (F5)",
+          "type": "switch",
+          "def": true
+        },
+        {
+          "key": "trail_weapon",
+          "name": "Tylko z mieczem, toporem, trójzębem lub buławą",
+          "nameEn": "Only with a sword, an axe, a trident or a mace",
+          "type": "switch",
+          "def": false
+        }
+      ]
+    },
+    {
+      "id": "aura",
+      "name": "Energia",
+      "nameEn": "Energy",
+      "settings": [
+        {
+          "key": "aura_style",
+          "name": "Wygląd",
+          "nameEn": "Look",
+          "type": "choice",
+          "def": "aura_orbs",
+          "options": [
+            {
+              "id": "aura_orbs",
+              "name": "Krążące światła",
+              "nameEn": "Circling lights"
+            },
+            {
+              "id": "aura_rings",
+              "name": "Pierścienie energii",
+              "nameEn": "Rings of energy"
+            },
+            {
+              "id": "aura_circle",
+              "name": "Magiczny krąg",
+              "nameEn": "Magic circle"
+            },
+            {
+              "id": "aura_flame",
+              "name": "Płomień",
+              "nameEn": "Flame"
+            }
+          ]
+        },
+        {
+          "key": "aura_color",
+          "name": "Kolor",
+          "nameEn": "Colour",
+          "type": "color",
+          "def": 4294953018,
+          "rainbow": true
+        },
+        {
+          "key": "aura_color2",
+          "name": "Drugi kolor",
+          "nameEn": "Second colour",
+          "type": "color",
+          "def": 4294925480,
+          "rainbow": false
+        },
+        {
+          "key": "aura_amount",
+          "name": "Ilość",
+          "nameEn": "Amount",
+          "type": "slider",
+          "def": 1.0,
+          "min": 0.5,
+          "max": 2.0,
+          "step": 0.25,
+          "suffix": "x"
+        },
+        {
+          "key": "aura_first",
+          "name": "Także w pierwszej osobie",
+          "nameEn": "Also in first person",
+          "type": "switch",
+          "def": false
+        }
+      ]
+    },
+    {
+      "id": "jumpring",
+      "name": "Krąg skoku",
+      "nameEn": "Jump ring",
+      "settings": [
+        {
+          "key": "ring_style",
+          "name": "Wygląd",
+          "nameEn": "Look",
+          "type": "choice",
+          "def": "ring_double",
+          "options": [
+            {
+              "id": "ring_simple",
+              "name": "Krąg",
+              "nameEn": "Ring"
+            },
+            {
+              "id": "ring_double",
+              "name": "Podwójny krąg",
+              "nameEn": "Double ring"
+            },
+            {
+              "id": "ring_shock",
+              "name": "Fala",
+              "nameEn": "Shock wave"
+            },
+            {
+              "id": "ring_runes",
+              "name": "Magiczny krąg",
+              "nameEn": "Magic circle"
+            }
+          ]
+        },
+        {
+          "key": "ring_color",
+          "name": "Kolor",
+          "nameEn": "Colour",
+          "type": "color",
+          "def": 4283425791,
+          "rainbow": true
+        },
+        {
+          "key": "ring_color2",
+          "name": "Drugi kolor",
+          "nameEn": "Second colour",
+          "type": "color",
+          "def": 4294967295,
+          "rainbow": false
+        },
+        {
+          "key": "ring_size",
+          "name": "Rozmiar",
+          "nameEn": "Size",
+          "type": "slider",
+          "def": 1.0,
+          "min": 0.5,
+          "max": 2.0,
+          "step": 0.1,
+          "suffix": "x"
+        },
+        {
+          "key": "ring_sparks",
+          "name": "Iskry",
+          "nameEn": "Sparks",
+          "type": "switch",
+          "def": true
+        },
+        {
+          "key": "ring_land",
+          "name": "Także przy lądowaniu",
+          "nameEn": "Also on landing",
+          "type": "switch",
+          "def": true
+        }
+      ]
+    },
+    {
+      "id": "dissolve",
+      "name": "Rozpad",
+      "nameEn": "Dissolve",
+      "settings": [
+        {
+          "key": "dis_whom",
+          "name": "Kto się rozpada",
+          "nameEn": "Who dissolves",
+          "type": "choice",
+          "def": "dis_all",
+          "options": [
+            {
+              "id": "dis_mine",
+              "name": "Tylko pokonani przeze mnie",
+              "nameEn": "Only what I beat"
+            },
+            {
+              "id": "dis_all",
+              "name": "Wszystkie moby w pobliżu",
+              "nameEn": "Every mob nearby"
+            }
+          ]
+        },
+        {
+          "key": "dis_amount",
+          "name": "Ilość drobinek",
+          "nameEn": "Amount of specks",
+          "type": "slider",
+          "def": 1.0,
+          "min": 0.5,
+          "max": 2.0,
+          "step": 0.25,
+          "suffix": "x"
+        },
+        {
+          "key": "dis_smoke",
+          "name": "Bez dymu gry",
+          "nameEn": "Without the game's smoke",
+          "type": "switch",
+          "def": true
+        }
+      ]
+    },
+    {
+      "id": "glintcolor",
+      "name": "Kolor połysku",
+      "nameEn": "Glint colour",
+      "settings": [
+        {
+          "key": "glint_color",
+          "name": "Kolor połysku",
+          "nameEn": "Glint colour",
+          "plus": true,
+          "type": "color",
+          "def": 4281915647,
+          "rainbow": true
+        }
+      ]
+    }
+  ]
+}

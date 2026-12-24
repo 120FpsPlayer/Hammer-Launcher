@@ -52,6 +52,11 @@ public abstract class Setting<T> {
         return revision;
     }
 
+    /** Settings were written past this class (the launcher's effects – EffectSync): what is kept in one object is read again. */
+    public static void touched() {
+        revision++;
+    }
+
     public abstract T get();
 
     public abstract void set(T value);

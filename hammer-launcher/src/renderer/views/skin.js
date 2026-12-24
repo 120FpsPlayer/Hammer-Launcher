@@ -5,10 +5,11 @@
      Peleryny – one grid: the account's Mojang capes, the Hammer capes (two for everybody, Hammer+'s set with Hammer+,
                 the rest – the moving ones too – bought), the designer, one's own cape (Hammer+) and the on/off switch,
      Dodatki  – what Hammer Client draws on the player, in three groups – Ubrania (a shirt, trousers, shoes), Dodatki
-                (a hat, a thing on the face and on the back, wings, a pet) and Efekty (a halo, an aura, a trail): one place at a time,
+                (a hat, a thing on the face and on the back, wings, a pet) and Poświata (a halo, an aura, a trail): one place at a time,
      Przedmioty – how the sword, the pickaxe, the bow, the shield, the axe and the trident look in the hand: one at a time too,
      Styl     – what others notice first (Hammer Client 3.0.3): the title over the nickname (some are earned, not
                 bought), the entrance to a server, and the graffiti one has (picked in the game),
+     Efekty   – what one sees on one's own screen: kill and hit effects, the sword trail … (views/effects.js),
      Emotki   – the emotes of the wheel in the game (a few free, Hammer+'s set with Hammer+, the rest bought),
      Mam kod  – Przedmioty na kod: what the owner hands out with a code (codeitems.js), worn without Hammer+.
    An active Hammer+ gives only its set (the website's switches „W Hammer+” – `inPlus` / `plusSet` from the main
@@ -27,7 +28,7 @@
   /** On-screen pixels the two skin pictures share in a .skin-stage.wide (styles.css: the 372 px column of .skin-page). */
   const STAGE_FIT = 312;
   /** The wardrobe's tabs: [id, label, icon]. */
-  const TABS = [['skins', 'Skórki', 'shirt'], ['capes', 'Peleryny', 'crown'], ['extras', 'Dodatki', 'sparkles'], ['items', 'Przedmioty', 'hammer'], ['styles', 'Styl', 'medal'], ['emotes', 'Emotki', 'smile'], ['codes', 'Mam kod', 'key']];
+  const TABS = [['skins', 'Skórki', 'shirt'], ['capes', 'Peleryny', 'crown'], ['extras', 'Dodatki', 'sparkles'], ['items', 'Przedmioty', 'hammer'], ['styles', 'Styl', 'medal'], ['effects', 'Efekty', 'fire'], ['emotes', 'Emotki', 'smile'], ['codes', 'Mam kod', 'key']];
   /** Dodatki, one place on the figure each: [slot, title, „without” label, icon, group]. */
   const SLOTS = [
     ['shirt', 'Koszulka', 'Bez koszulki', 'shirt', 'clothes'], ['pants', 'Spodnie', 'Bez spodni', 'walk', 'clothes'], ['shoes', 'Buty', 'Bez butów', 'run', 'clothes'],
@@ -45,7 +46,7 @@
   const GROUPS = [
     ['clothes', 'Ubrania', 'shirt', 'Koszulki i bluzy, spodnie, buty, rękawiczki'],
     ['extras', 'Dodatki', 'hat-wizard', 'Czapki, okulary i maski, szaliki i łańcuchy, plecaki, skrzydła, zwierzaki'],
-    ['effects', 'Efekty', 'sparkles', 'Aureole, aury i smugi'],
+    ['effects', 'Poświata', 'sparkles', 'Aureole, aury i smugi'],
   ];
   const groupOf = (id) => SLOTS.find(([s]) => s === id)?.[4] ?? 'clothes';
   /** The order things are painted on the skin preview: clothes lie on the skin, the rest goes over them. */
@@ -293,7 +294,7 @@
     }
 
     /**
-     * „Na sobie”: one line per group (Ubrania, Dodatki, Efekty) – its name, how many places are taken, what is worn, and
+     * „Na sobie”: one line per group (Ubrania, Dodatki, Poświata) – its name, how many places are taken, what is worn, and
      * one small button per place (lit when something is worn there); a click opens the place where it is changed.
      */
     function wornList() {
@@ -317,7 +318,7 @@
           h(`div.worn-spots${spots.length > 6 ? '.many' : ''}`, spots.map((x) => spot(...x))),
         );
       };
-      return h('div.worn-list.grouped', { 'aria-label': 'Na sobie' }, GROUPS.map(line), heldRow(), styleRow());
+      return h('div.worn-list.grouped', { 'aria-label': 'Na sobie' }, GROUPS.map(line), heldRow(), styleRow(), effectRow());
     }
     /** „Na sobie” → Przedmioty: one row for the items in the hand – their small pictures on the right. */
     function heldRow() {
@@ -342,6 +343,18 @@
         h('span.worn-ico', icon('medal')),
         h('span.worn-txt', h('small', 'Styl'), names.length ? h('b.ellipsis', names.flatMap((n, i) => [i ? ' · ' : null, h('span', n)])) : h('b.ellipsis.none', 'Bez tytułu i efektu')),
         on[1] ? HS.shopUi.entrancePic(on[1].id) : null,
+      );
+    }
+
+    /** „Na sobie” → Efekty: which of the effects on one's own screen are on (views/effects.js). */
+    function effectRow() {
+      const { ready, names } = HS.effectsUi.summary();
+      if (!ready) return null;
+      return h(
+        `button.worn-row.worn-items.worn-effects${names.length ? '.on' : ''}${tab === 'effects' ? '.open' : ''}`,
+        { type: 'button', 'data-worn': 'effects', title: 'Kliknij, żeby zmienić', onclick: () => ((tab = 'effects'), draw()) },
+        h('span.worn-ico', icon('fire')),
+        h('span.worn-txt', h('small', 'Efekty'), names.length ? h('b.ellipsis', names.flatMap((n, i) => [i ? ' · ' : null, h('span', n)])) : h('b.ellipsis.none', 'Bez efektów')),
       );
     }
 
@@ -1217,7 +1230,7 @@
       );
       // The way to the Sklep (with the wallet) sits in the page's head, next to „Odśwież”.
       if (shopBtn) clear(shopBtn, icon('store'), h('span', 'Sklep'), wallet ? HS.shopUi.coins(wallet.hammers) : null, icon('chevron-right'));
-      const pane = tab === 'capes' ? [capesCard()] : tab === 'extras' ? [cosmeticsCard()] : tab === 'items' ? [itemsCard()] : tab === 'styles' ? [stylesCard()] : tab === 'emotes' ? [emotesCard()] : tab === 'codes' ? [codesCard()] : [libraryCard(), outfitsCard()];
+      const pane = tab === 'capes' ? [capesCard()] : tab === 'extras' ? [cosmeticsCard()] : tab === 'items' ? [itemsCard()] : tab === 'styles' ? [stylesCard()] : tab === 'effects' ? [HS.effectsUi.card(() => alive && draw())] : tab === 'emotes' ? [emotesCard()] : tab === 'codes' ? [codesCard()] : [libraryCard(), outfitsCard()];
       const wrap = h('div.skin-page', skinCard(), h('div.wardrobe', bar, h('div.grid.wr-pane', { 'data-pane': tab }, pane)));
       // A skin file dropped anywhere on the page.
       let depth = 0;
@@ -1250,7 +1263,7 @@
       if (account.needsLogin) return needLogin('Sesja wygasła', `Zaloguj się ponownie na konto ${account.name}, żeby zobaczyć i zmienić skórkę.`);
       clear(body, h('div.skin-page', h('div.skeleton', { style: { height: '470px' } }), h('div.grid', h('div.skeleton', { style: { height: '250px' } }), h('div.skeleton', { style: { height: '140px' } }))));
       try {
-        const [res, capes, cosmetics, held] = await Promise.all([api.skins.get(), api.plus.capes().catch(() => ({ capes: [], selected: '', on: true, lastMojang: '', custom: null, plus: false })), api.plus.cosmetics().catch(() => null), api.codes.state().catch(() => null)]);
+        const [res, capes, cosmetics, held] = await Promise.all([api.skins.get(), api.plus.capes().catch(() => ({ capes: [], selected: '', on: true, lastMojang: '', custom: null, plus: false })), api.plus.cosmetics().catch(() => null), api.codes.state().catch(() => null), HS.effectsUi.load()]);
         if (my !== run || !alive) return undefined;
         data = { outfits: [], ...res };
         hammer = { ...hammer, ...capes };
@@ -1285,7 +1298,7 @@
         'div.page',
         h(
           'div.page-head',
-          h('div', h('h1', HS.pageMark('shirt'), 'Skórka'), h('p', 'Skórka, peleryna, dodatki, przedmioty, styl i emotki Twojej postaci – wszystko w jednym miejscu.')),
+          h('div', h('h1', HS.pageMark('shirt'), 'Skórka'), h('p', 'Skórka, peleryna, dodatki, przedmioty, styl, efekty i emotki Twojej postaci – wszystko w jednym miejscu.')),
           h('div.actions', shopBtn, h('button.btn.icon', { title: 'Odśwież', 'aria-label': 'Odśwież skórkę', onclick: () => load() }, icon('refresh'))),
         ),
         body,
@@ -1301,15 +1314,18 @@
     const offShop = bus.on('hammers', () => {
       if (data && !body.contains(document.activeElement?.closest?.('input, textarea') ?? null)) draw();
     });
+    // An effect changed in the game's own panel while this page is open.
+    const offEffects = bus.on('effects', () => data && draw());
     return () => {
       alive = false;
       run += 1;
       off();
+      offEffects();
       offShop();
     };
   }
 
   HS.views.skin = { title: 'Skórka', icon: 'shirt', render };
   /** Opens the wardrobe on a tab (and a place of Dodatki, or an item of Przedmioty): HS.skinUi.open('extras', 'pet'), open('items', 'bow'). */
-  HS.skinUi = { open: (to, place) => ((tab = to), to === 'items' ? (itemSlot = place ?? itemSlot) : to === 'styles' ? (styleSlot = place ?? styleSlot) : (slot = place ?? slot), HS.go('skin')) };
+  HS.skinUi = { open: (to, place) => ((tab = to), to === 'items' ? (itemSlot = place ?? itemSlot) : to === 'styles' ? (styleSlot = place ?? styleSlot) : to === 'effects' ? HS.effectsUi.open(place) : (slot = place ?? slot), HS.go('skin')) };
 })();
