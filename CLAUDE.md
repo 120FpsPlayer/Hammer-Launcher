@@ -1028,9 +1028,12 @@ AI panel („Jarvis”) begins with nothing else.
   nothing goes through his server). Page `host` in the menu's group „Gra” (`src/renderer/views/host.js`, `host.css`):
   - **Main process**: `host.js` (create / start / stop / console / people / settings / copies / world / addons; one server at a
     time; `<launcher folder>/hosting/<id>/`), `hostfiles.js` (Paper – plugins, Fabric – mods, vanilla; every file checked by
-    its checksum; versions before 1.17 always with Mojang's Log4Shell settings), `hostprops.js` (server.properties, only the
+    its checksum; versions before 1.17 always with Mojang's Log4Shell
+    settings – except Paper below 1.12, whose console they silence and whose last builds carry the fix; the check script tries
+    the hole itself on every version), `hostprops.js` (server.properties, only the
     lines that change), `hostlog.js` (what the console means – a chat line can never pass for the game's own sentence).
-    Java is the version's own (`ensureJava`, `java.exe` – not `javaw`). The EULA needs the player's own tick, never set for
+    Java is the version's own (`ensureJava`, `java.exe` – not `javaw`), with `-Dstdin.encoding=UTF-8` (else Paper on Windows
+    reads „ż” wrongly). The EULA needs the player's own tick, never set for
     them. **The white list is on by default** and the owner is on it and an operator from the start; a stranger „puka” → a
     note / card with „Wpuść”. The white list is edited in its file + `whitelist reload` (the game's own command writes wrong
     ids without premium accounts). „Tylko konta premium” off changes everybody's id – `samePeople` rewrites the lists.
@@ -1047,7 +1050,8 @@ AI panel („Jarvis”) begins with nothing else.
   - Friends in the launcher see „Dołącz” for a server with a public address (`hostedServer`, switch „Pokazuj znajomym z
     launchera”); „Kopiuj link zaproszenia” prepares the right version. No non-premium talk in texts – the rules forbid it.
   - `scripts/check-host.js` starts **real** servers and the real playit program with the launcher's code – the workflow
-    `moj-serwer.yml` runs it on Windows, apart from the installer's build (Paper newest / 1.16.5 / 1.8.8, Fabric newest, the pairing page); locally `node
+    `moj-serwer.yml` runs it on Windows, apart from the installer's build (Paper newest / 1.16.5 / 1.12.2 / 1.8.8, Fabric newest, vanilla
+    1.8.9, the pairing page); locally `node
     scripts/check-host.js fabric:newest vanilla:1.16.5` (`NODE_USE_ENV_PROXY=1`). Tests: `host`, `playit`, `renderer-host`.
     It also found a real bug: a ping to a server that hangs up at once never ended (`serverping.js`).
   - **Never seen**: a whole tunnel with a real playit.gg account and a friend from another network – that needs the owner's
