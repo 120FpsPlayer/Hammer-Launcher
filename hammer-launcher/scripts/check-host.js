@@ -68,6 +68,15 @@ async function checkServer(spec) {
     await host.person(id, 'allow', 'Kowal');
     host.command(id, 'say Zażółć gęślą jaźń');
     await until('polskie litery w konsoli', () => host.log(id).some((l) => !l.line.startsWith('> ') && l.line.includes('Zażółć gęślą jaźń')), 8000);
+    // Log4Shell: a line of chat must come out as it was written or not at all (Mojang's settings for 1.7 – 1.11 drop it) –
+    // a server with the hole would print its Java version
+    host.command(id, 'say luka ${java:version} koniec');
+    host.command(id, 'say po luce');
+    const answers = () => host.log(id).filter((l) => !l.line.startsWith('> '));
+    await until('sprawdzenie Log4Shell', () => answers().some((l) => l.line.includes('po luce')), 8000);
+    const line = answers().find((l) => l.line.includes('luka '))?.line;
+    if (line && !line.includes('luka ${java:version} koniec')) throw new Error(`LUKA Log4Shell: ${line}`);
+    say(line ? 'Log4Shell: linia wypisana dosłownie – bezpiecznie' : 'Log4Shell: linia odrzucona – bezpiecznie');
     const rules = await host.rules(id);
     if (typeof rules.keepInventory !== 'boolean') throw new Error('serwer nie podał zasad gry');
     if ((await host.setRule(id, 'keepInventory', true)).keepInventory !== true) throw new Error('zasada gry się nie zmieniła');
@@ -117,7 +126,7 @@ async function checkPlayit() {
 
 async function main() {
   const asked = process.argv.slice(2);
-  const all = asked.length ? asked : ['playit', 'paper:newest', 'fabric:newest', 'paper:1.16.5', 'paper:1.8.8'];
+  const all = asked.length ? asked : ['playit', 'paper:newest', 'paper:1.8.8', 'fabric:newest', 'paper:1.12.2', 'paper:1.16.5', 'vanilla:1.8.9'];
   const failed = [];
   const rest = [...all];
   // two at a time: a server is mostly waiting for the disk and the network

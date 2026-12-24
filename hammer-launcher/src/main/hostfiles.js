@@ -33,7 +33,8 @@ const KINDS = {
 /**
  * Log4Shell (December 2021): a server of 1.7 – 1.18 can be taken over by a line of chat, unless it runs with the settings
  * Mojang published – a public server must never start without them. Paper fixed only the last build of some versions, so
- * its servers get them too.
+ * its servers get them too – but not below 1.12: there Paper offers nothing but the fixed last builds, and its console
+ * takes Mojang's settings for its own and says nothing at all (seen on 1.8.8). scripts/check-host.js tries the hole itself.
  */
 const LOG4J = {
   old: { file: 'log4j2_17-111.xml', sha1: 'dd2b723346a8dcd48e7f4d245f6bf09e98db9696' }, // 1.7 – 1.11.2
@@ -169,7 +170,7 @@ function createHostFiles({ fetchFn = (...a) => fetch(...a), versionsApi, now = (
 
     async function result(installed) {
       const args = [];
-      const fix = log4jOf(mc);
+      const fix = kind === 'paper' && compareVersions(mc, '1.12') < 0 ? null : log4jOf(mc);
       if (fix) {
         const target = path.join(dir, fix.file);
         if (sizeOf(target) <= 0 || sha1File(target) !== fix.sha1) await download(`https://launcher.mojang.com/v1/objects/${fix.sha1}/${fix.file}`, target, { sha1: fix.sha1, fetchFn, hosts: HOSTS.vanilla });

@@ -115,7 +115,7 @@ test('host: start → running → players → stop; the console, one server at a
   const other = await make({ name: 'Drugi' });
   const child = await run(s.id);
   assert.equal(child.java, '/java');
-  assert.ok(child.args.includes('-Dproba=1') && child.args.includes('-Dfile.encoding=UTF-8'));
+  assert.ok(child.args.includes('-Dproba=1') && child.args.includes('-Dfile.encoding=UTF-8') && child.args.includes('-Dstdin.encoding=UTF-8'), 'Polish letters both ways');
   assert.ok(child.args.includes('-Xmx4096M'), 'four of sixteen gigabytes');
   assert.deepEqual(child.args.slice(-3), ['-jar', 'server.jar', 'nogui']);
   await assert.rejects(host.start(other.id), /naraz może działać jeden/);
@@ -405,4 +405,12 @@ test('host files: Log4Shell – a server of 1.8 – 1.16 never starts without Mo
   const dir = tmpDir('log4j');
   await assert.rejects(createHostFiles({ fetchFn, versionsApi: {} }).install({ kind: 'vanilla', mc: '1.16.5', dir }), 'the settings are checked by their checksum');
   assert.ok(fetchFn.calls.some((c) => c.url.includes(LOG4J.mid.sha1)));
+  // Paper below 1.12: its console would fall silent, and its last builds carry their own fix
+  const old = await createHostFiles({ fetchFn: mockFetch([
+    { match: /version_manifest/, json: { versions: [{ id: '1.8.8', url: 'https://piston-meta.mojang.com/a.json' }] } },
+    { match: /a\.json$/, json: { downloads: { server: { url: 'https://piston-data.mojang.com/server.jar', sha1: sha1(jar), size: jar.length } }, javaVersion: { component: 'jre-legacy', majorVersion: 8 } } },
+    { match: /builds$/, json: [{ id: 445, channel: 'STABLE', downloads: { 'server:default': { url: 'https://fill-data.papermc.io/v1/objects/x/paper.jar', size: jar.length, checksums: { sha256: sha256(jar) } } } }] },
+    { match: /paper\.jar$/, body: jar },
+  ]), versionsApi: {} }).install({ kind: 'paper', mc: '1.8.8', dir: tmpDir('log4j') });
+  assert.deepEqual(old.args, ['-Dlog4j2.formatMsgNoLookups=true']);
 });

@@ -561,10 +561,12 @@ function createHost({ dir, content, modrinth, instances, prepareJava, owner = ()
       `-Xmx${s.memoryMb}M`,
       ...jvmArgs({ preset: 'recommended', custom: '', javaMajor: got.major, memoryMb: s.memoryMb, modCount: count }),
       ...got.args,
+      '-Dstdin.encoding=UTF-8', // (Java 25 reads the console in Windows' own code page otherwise: „ż” would come as „Å¼”)
       ...(s.kind === 'paper' ? ['-Dterminal.jline=false', '-Dterminal.ansi=false'] : []),
       '-jar',
       got.jar,
       'nogui',
+      ...(s.kind === 'paper' && compareVersions(s.mcVersion, '1.13') < 0 ? ['--nojline'] : []), // (the switch above is newer)
     ];
     const child = spawnFn(java, args, { cwd, env, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
     run.child = child;
