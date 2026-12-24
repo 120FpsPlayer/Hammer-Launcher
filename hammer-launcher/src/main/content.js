@@ -13,6 +13,7 @@ const { download, safeName, sha1File } = require('./net');
 const { pickVersion, primaryFile, loadersFor } = require('./modrinth');
 const { readJarMeta } = require('./jarmeta');
 const { fileReason } = require('./fsutil');
+const { PACK_FILE } = require('./potato');
 
 /**
  * Libraries a mod's own fabric.mod.json / quilt.mod.json can ask for, by mod id → their Modrinth project. Modrinth's
@@ -64,6 +65,7 @@ function createContent({ modrinth, fetchFn }) {
     for (const file of fs.readdirSync(dir)) {
       const base = baseName(file);
       if (!EXT[type].some((e) => base.toLowerCase().endsWith(e))) continue;
+      if (type === 'resourcepack' && base === PACK_FILE) continue; // „Potato graphics”: the launcher's own, switched in Optymalizacja
       const full = path.join(dir, file);
       const stat = fs.statSync(full);
       if (!stat.isFile()) continue;
