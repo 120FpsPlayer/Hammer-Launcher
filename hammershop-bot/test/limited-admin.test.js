@@ -179,6 +179,35 @@ test('/admin → „Edycje limitowane” in a real browser at 1366 and 390 px', 
     await page.locator('#gift-things .gw-thing[data-key="title/title_ninja"]').click();
     assert.match(await page.locator('#gift-limited').textContent(), /„Ninja” to edycja limitowana – kod da ją od .+ do .+ Reszta kodu działa dalej\./);
     assert.deepEqual(problems, [], `${w}: the panel`);
+
+    // Hammer AI: the card „Edycja limitowana” – the dates can still be moved on it, one click sets the edition
+    const ai = require('../src/features/ai/client');
+    const year = new Date().getFullYear() + 1;
+    const replies = [
+      { stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 't1', name: 'edycja_limitowana', input: { operacja: 'ustaw', rodzaj: 'halo', ktory: 'haloneon', do_kiedy: `${year}-03-01 18:00`, od_kiedy: '' } }] },
+      { stop_reason: 'end_turn', content: [{ type: 'text', text: 'Karta jest gotowa – sprawdź datę i kliknij „Zrób to”.' }] },
+    ];
+    ai.setClient({ beta: { messages: { create: async () => ({ model: 'fake', usage: {}, ...replies.shift() }) } } }, { provider: 'groq' });
+    try {
+      await page.goto(`${base}/agent`);
+      await page.locator('#ask').fill('Zrób neonową aureolę limitowaną do 1 marca');
+      await page.locator('#composer button[type="submit"]').click();
+      const card = page.locator('.pcard', { hasText: 'Edycja limitowana' }).last();
+      await card.waitFor();
+      assert.match(await card.textContent(), /Aureola: .+ 300 🔨.+Po tej dacie nikt nowy jej nie dostanie/s);
+      assert.equal(await card.locator('input[type="datetime-local"]').nth(1).inputValue(), `${year}-03-01T18:00`);
+      await narrow('Hammer AI');
+      if (shots) await card.screenshot({ path: path.join(shots, `hammer-ai-edycja-${w}.png`) });
+      let asked = '';
+      page.once('dialog', (d) => ((asked = d.message()), d.accept()));
+      await card.getByRole('button', { name: /Zrób to/ }).click();
+      await page.locator('.draft.action.done, .draft.action', { hasText: /Edycja limitowana: Aureola: .+ do 1 marca/ }).first().waitFor();
+      assert.match(asked, /Ustawić edycję limitowaną: Aureola: .+ do 1 marca/);
+      assert.equal(limited.editionOf('halo/haloneon').until, limited.polishTime(`${year}-03-01 18:00`));
+      assert.deepEqual(problems, [], `${w}: Hammer AI`);
+    } finally {
+      ai.setClient(null);
+    }
     await context.close();
   }
 });

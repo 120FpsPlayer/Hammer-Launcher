@@ -2668,6 +2668,49 @@ async function main() {
   await count('.hcos.on[data-cosmetic="sword_fire"]:not(.locked)', 1);
   await viewTop('h2', 'Przedmioty');
   await shot('48q2-skorka-przedmioty-z-zakupem');
+  // „Edycje limitowane” (js/limited.js): the shelf at the top with countdowns, the window of one that runs, the wardrobe – the
+  // player's own with its day, one that can still be got, one that is over, one still to come.
+  await page.evaluate(() => {
+    const [H, now] = [3600e3, Date.now()];
+    window.__limited({
+      'wings/angel': { until: now + 20 * 24 * H }, 'wings/galaxy': { until: now + 53 * H + 60e3 }, 'title/title_legend': { until: now + 7.2 * H }, 'entrance/entrance_meteor': { until: now + 42 * 60e3 },
+      'wings/fairy': { until: now - 24 * H }, 'wings/mech': { from: now + 48 * H, until: now + 200 * H },
+    });
+  });
+  await nav('Sklep');
+  await page.waitForTimeout(700);
+  await noToasts();
+  await count('.shop-limited .shop-item', 4);
+  await count('.shop-limited .lim-left', 3); // (the wings the player has: „Masz”, no countdown)
+  await count('.shop-limited .lim-left.hot', 1);
+  await shot('48q3-sklep-limitowane');
+  await fits('Sklep → Limitowane');
+  await small('48q4-sklep-limitowane-male-okno', () => fits('Sklep → Limitowane, małe okno'));
+  await page.locator('.shop-tab[data-tab="limited"]').click();
+  await count('.shop-items .shop-item', 4);
+  await count('.shop-limited', 0); // (on its own tab the shelf at the top would say the same twice)
+  await page.locator('.shop-item[data-key="wings/galaxy"]').click();
+  await page.waitForTimeout(500);
+  await count('.modal .lim-box .lim-num', 1);
+  await shot('48q5-sklep-limitowana-okno');
+  await closeModal();
+  await nav('Skórka');
+  await page.waitForTimeout(600);
+  await wardrobe('extras', 'wings');
+  await count('.hcos[data-cosmetic="angel"] .lim-mark.own', 1);
+  await count('.hcos[data-cosmetic="galaxy"] .lim-mark:not(.own)', 1);
+  await count('.hcos.closed', 2);
+  await viewTop('h2', 'Ubrania i dodatki');
+  await shot('48q6-skorka-limitowane');
+  await fits('Skórka → Limitowane');
+  await page.locator('.hcos[data-cosmetic="fairy"]').click();
+  await page.waitForTimeout(500);
+  await count('.modal .lim-box.over', 1);
+  await count('.modal .shop-buy-price', 0);
+  await count('.modal-foot button', 1);
+  await shot('48q7-skorka-juz-niedostepna');
+  await closeModal();
+  await page.evaluate(() => window.__limited({}));
   // Without the Sklep (no connection): the locks lead to Hammer+ as before, the Sklep page says so.
   await page.evaluate(() => {
     window.__clearCodes();

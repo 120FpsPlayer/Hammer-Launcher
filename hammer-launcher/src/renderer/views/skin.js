@@ -236,7 +236,8 @@
     /** The line under the player's own limited thing: since when it is theirs (instead of „Kupione” / „Z kodu”). */
     const ownSub = (key, sub) => {
       const mine = key ? myEdition(key) : null;
-      return mine?.at ? h('small.lim-since', { title: ownEdition(mine) }, `Od ${fmt.day(mine.at)}`) : h('small', sub);
+      // (a cape from a picture keeps its number under it: „OG #7 z 50” – the mark's title has the day)
+      return mine?.at && !(mine.og && mine.type === 'cape') ? h('small.lim-since', { title: ownEdition(mine) }, `Od ${fmt.day(mine.at)}`) : h('small', sub);
     };
     const editionOfTile = (key, own) => editionTitle(key, !own, null);
     /** The title of a tile: a limited thing says so first. */
