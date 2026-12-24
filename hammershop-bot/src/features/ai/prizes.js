@@ -185,6 +185,8 @@ function linkedNick(userId) {
 
 /** The shop's key of one win – the same for every route, so the młotki of a win are paid once. */
 const hammersKey = (guildId, gw, userId) => `giveaway:${guildId}:${gw.id}:${userId}`;
+/** When this winner won – what a limited edition is asked by: a win before its end still counts (src/web/limited.js). */
+const wonAtOf = (gw, userId) => gw.wonAt?.[userId] ?? gw.endsAt ?? null;
 /** The key of one part of a win with picked prizes: giveaway:<guild>:<giveaway>:<winner>:<hammers | plus | the thing's key>. */
 const partKey = (guildId, gw, userId, part) => `${hammersKey(guildId, gw, userId)}:${rewardsLib.partKey(part)}`;
 
@@ -435,7 +437,7 @@ async function claimRewards({ gw, guildId, userId, nick, botId, channelId, now, 
         const paid = shop.prize(key, who, part.amount, { note, now });
         done.push({ ...row, status: 'granted', amount: paid.amount, balance: paid.hammers, again: paid.already });
       } else {
-        const given = shop.prizeThing(key, who, part.key, { now });
+        const given = shop.prizeThing(key, who, part.key, { now, wonAt: wonAtOf(gw, userId) });
         done.push({ ...row, name: given.name || part.name, thing: part.key, status: given.had ? 'had' : 'granted', again: given.already, ...(given.n && { n: given.n }) });
       }
     } catch (err) {
@@ -490,11 +492,13 @@ function claimAsCode({ gw, guildId, userId, botId, channelId, now, direct: butto
   const mine = giveaways.rewardsFor(gw, userId);
   if (!mine.length) return report('other'); // nothing the bot gives for this place (a reroll past the listed places)
   if (!giveaways.hammersReady()) return report('no-shop');
+  // a limited edition the owner ended before the draw: nothing the code could give – the team talks to the winner
+  if (mine.every((p) => rewardsLib.overAt(p, wonAtOf(gw, userId)))) return report('limited');
   const giftcodes = require('../../web/giftcodes');
   let gift;
   try {
     gift = giftcodes.forWinner({
-      key: hammersKey(guildId, gw, userId), parts: mine, name: `Giveaway: ${gw.prize}`.slice(0, 60), kind: 'giveaway', by: botId, now,
+      key: hammersKey(guildId, gw, userId), parts: mine, name: `Giveaway: ${gw.prize}`.slice(0, 60), kind: 'giveaway', by: botId, now, wonAt: wonAtOf(gw, userId),
       label: `giveaway „${gw.prize}”${gw.rewards?.places?.length ? `, ${place}. miejsce` : ''}`,
     });
   } catch (err) {
@@ -504,7 +508,7 @@ function claimAsCode({ gw, guildId, userId, botId, channelId, now, direct: butto
   flushShop();
   const plusSkipped = giveaways.plusSkipped(gw, userId);
   recordClaim(gw, userId, { status: 'granted', at: now, ticket: channelId, place, giftId: gift.id, ...(plusSkipped && { plusSkipped: true }), ...(button && { route: 'button' }) });
-  return { result: 'granted', gw, place, gift: { id: gift.id, code: gift.code, parts: gift.parts }, ...(plusSkipped && { plusSkipped: true }) };
+  return { result: 'granted', gw, place, gift: { id: gift.id, code: gift.code, parts: gift.parts, ...(giftcodes.typeBy(gift) && { typeBy: giftcodes.typeBy(gift) }) }, ...(plusSkipped && { plusSkipped: true }) };
 }
 
 async function claim({ guildId, userId, giveawayId, nick, botId = null, channelId = null, now = Date.now(), direct: button = false }) {

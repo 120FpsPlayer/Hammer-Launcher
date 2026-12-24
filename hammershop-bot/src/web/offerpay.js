@@ -67,10 +67,10 @@ function create(deps) {
     return { requestId, open: open?.status === 'pending' && open.url ? { url: open.url, order: open.id } : null };
   }
 
-  async function openPage(order, { name, description, message, monthly = false, metadata = {} }) {
+  async function openPage(order, { name, description, message, monthly = false, metadata = {}, until = null }) {
     try {
       const session = await stripe.createCheckout({
-        order, user: { id: order.userId }, currency: order.currency, idempotencyKey: `hs-${order.id}`, returnPath: deps.returnPath(), monthly, metadata,
+        order, user: { id: order.userId }, currency: order.currency, idempotencyKey: `hs-${order.id}`, returnPath: deps.returnPath(), monthly, metadata, until,
         lines: [{ name: name.slice(0, 200), amount: order.amount, quantity: 1, description: description.slice(0, 500) }],
         message: consent.withNote(message), // „Produkt cyfrowy … zwrotów nie ma (regulamin §8).” first
       });
@@ -111,6 +111,8 @@ function create(deps) {
     if (!deps.paymentsReady()) throw problem(503, 'Płatności nie są jeszcze uruchomione. Nic nie zostało pobrane.');
     const offer = offers.find(body.offer);
     if (!offer?.active) throw problem(400, 'Tej oferty nie ma już w Sklepie – odśwież Sklep.');
+    const late = offers.blocked(offer);
+    if (late) throw problem(410, `${late} Tej oferty nie można już kupić – nic nie zostało pobrane.`);
     const monthly = offer.billing === 'month';
     if (monthly && offers.subsOf(who.mc).some((s) => s.offer === offer.id && offers.live(s))) throw problem(409, 'Masz już tę subskrypcję – znajdziesz ją niżej, w „Twoja subskrypcja”. Nic nie zostało pobrane.');
     const running = until(who.mc);
@@ -130,6 +132,7 @@ function create(deps) {
       name,
       monthly,
       metadata: { mc: who.mc, offer: offer.id },
+      until: offers.endOf(offer), // a limited thing inside: the payment page does not outlive its edition by more than Stripe's half an hour
       description: `${promoLine}${offers.givesText(gives)}${monthly ? ' – co miesiąc, dopóki nie anulujesz (w launcherze: Sklep → Hammer+ i młotki)' : ''}. Dla konta Minecraft ${nick}.`,
       message: monthly
         ? 'Subskrypcja odnawia się co miesiąc. Anulujesz ją w każdej chwili w Hammer Launcherze – działa wtedy do końca opłaconego miesiąca.'

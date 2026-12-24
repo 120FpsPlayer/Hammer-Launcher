@@ -38,6 +38,7 @@ const ITEM_SKIN_NAMES = { sword: 'Skórka miecza', pickaxe: 'Skórka kilofa', bo
 const ITEM_ICONS = { cape: '🖼️', skin: '👕', cosmetic: '🎁', emote: '💃' };
 const ITEM_GROUP = 'Przedmioty na kod';
 
+const limited = require('../web/limited');
 const shopLib = () => require('../web/shop');
 const codesLib = () => require('../web/codes');
 const numberPl = (n) => Number(n).toLocaleString('pl-PL');
@@ -71,6 +72,11 @@ function sitePicture(key) {
 // ───────────── The list to pick from ─────────────
 const kindName = (kind) => shopLib().KINDS[kind]?.name ?? ITEM_SKIN_NAMES[kind] ?? kind;
 
+/** A limited edition in a picker's row: { limited: { until, from?, state } } – nothing for a thing without one. */
+function editionPart(key, now = Date.now()) {
+  const win = shopLib().editionOf(key);
+  return win ? { limited: { ...limited.publicOf(win), state: limited.stateOf(win, now) } } : {};
+}
 /** One thing of the catalogue as the pickers show it. */
 function look(e) {
   const shop = shopLib();
@@ -80,6 +86,7 @@ function look(e) {
     price: shop.basePrice(e) || null, picture: sitePicture(e.key), ...(e.priceKind === 'capeMoving' && { moving: true }),
     ...(!e.sale && { earned: true }), // a title nobody sells: earned by playing – or given
     ...(waits && { waits }), // the launcher that brings it is not published yet
+    ...editionPart(e.key),
   };
 }
 /**
@@ -96,27 +103,29 @@ function looks() {
 /**
  * Every look a giveaway can give, now: [{ key, group, groupName, icon, name, label, price (młotki | null), picture |
  * null, moving?, earned?, waits? (a launcher version), item?: { type, typeName, code, og, left (pieces left | null),
- * active } }] – the catalogue first (looks), then the items on a code (newest first, as „Kody” lists them). Sold-out
- * items are left out.
+ * active }, limited?: { until, from?, state } }] – the catalogue first (looks), then the items on a code (newest first, as
+ * „Kody” lists them). Sold-out items are left out, and so is every limited edition that is over (src/web/limited.js) –
+ * unless withOver: a prize that was won already is still called by its name.
  */
-function things() {
+function things({ now = Date.now(), withOver = false } = {}) {
   const codes = codesLib();
-  const out = looks();
+  const over = (key) => !withOver && limited.stateOf(shopLib().editionOf(key), now) === 'over';
+  const out = looks().filter((t) => !t.limited || !over(t.key));
   for (const item of codes.items()) {
     const left = item.maxPeople != null ? Math.max(0, item.maxPeople - item.owners.length) : null;
-    if (left === 0) continue;
+    if (left === 0 || over(`item/${item.id}`)) continue;
     const key = codes.keyOf(item);
     out.push({
       key: `item/${item.id}`, group: 'item', groupName: ITEM_GROUP, icon: ITEM_ICONS[item.type] ?? '🎁', name: item.name, label: item.name, price: item.price ?? null,
       picture: key ? `/api/launcher/items/${key}.png` : thingOf(item) ? sitePicture(thingOf(item)) : null,
       ...(thingOf(item)?.startsWith('cape/') && shopLib().MOVING_CAPES.includes(item.ref.id) && { moving: true }),
       item: { type: item.type, typeName: codes.kindName(item), code: item.code, og: Boolean(item.og), left, active: item.active !== false },
+      ...editionPart(`item/${item.id}`),
     });
   }
   return out;
 }
-/** The catalogue's key of what an item on a code gives – null for one with its own picture (a cape, a skin). */
-const thingOf = (item) => (item.type === 'cosmetic' ? `${item.ref.slot}/${item.ref.id}` : item.type === 'emote' ? `emote/${item.emote}` : null);
+const thingOf = (item) => codesLib().thingOf(item);
 /** The groups of things() in their order: [{ id, name, icon, count }]. */
 function groups(list = things()) {
   const out = new Map();
@@ -250,6 +259,8 @@ function cleanPart(raw, where, list) {
   }
   if (type === 'thing') {
     const found = findThing(raw.key, list);
+    const gone = found ? null : limited.refusal(shopLib().editionOf(String(raw.key ?? '')), truncate(raw.name || raw.key || '?', 60));
+    if (gone) throw new UserError(`${where}: ${gone}`);
     if (!found) throw new UserError(`${where}: „${truncate(raw.name || raw.key || '?', 60)}” – tego nie ma już w Sklepie ani w „Kodach” (albo wszystkie sztuki są rozdane). Odśwież listę nagród.`);
     return { type, key: found.key, name: truncate(found.label, 60) };
   }
@@ -274,11 +285,27 @@ function cleanSet(raw, where, list = things(), max = MAX_PARTS) {
 }
 
 /**
+ * Is this part a limited thing nobody could get at that moment any more? at: when the winner won – a prize won in time is
+ * still theirs (shop.prizeThing).
+ */
+const overAt = (part, at) => part.type === 'thing' && limited.stateOf(shopLib().editionOf(part.key), at) === 'over';
+/** Every limited thing among the parts must still run at `at` (ms), when `what` („giveaway losuje zwycięzców”) – else a UserError. */
+function checkEnds(parts, at, what) {
+  if (!Number.isFinite(at)) return;
+  for (const p of parts) {
+    if (p.type !== 'thing') continue;
+    const win = shopLib().editionOf(p.key);
+    if (win?.until && win.until < at) throw new UserError(`„${p.name}” to edycja limitowana do ${limited.moment(win.until)}, a ${what} później (${limited.moment(at)}) – ustaw wcześniejszy koniec albo wybierz inną nagrodę.`);
+  }
+}
+
+/**
  * What the panel, /giveaway or Hammer AI sent ({ all, places }) → the rewards a giveaway keeps, or null (no prize the
  * bot hands out – a giveaway as before: the name says what it is and the team gives it). Throws a UserError with the
- * Polish sentence when something does not add up. winners: how many can win.
+ * Polish sentence when something does not add up. winners: how many can win. at: when they are drawn (ms) – a limited
+ * edition that ends before that cannot be a prize (nobody could win it in time).
  */
-function clean(spec, { winners = 1 } = {}) {
+function clean(spec, { winners = 1, at = null } = {}) {
   if (spec == null || spec === '') return null;
   if (typeof spec !== 'object' || Array.isArray(spec)) throw new UserError('Nagrody są nieczytelne – wybierz je jeszcze raz.');
   const list = things();
@@ -295,8 +322,9 @@ function clean(spec, { winners = 1 } = {}) {
   if (places.length && places.length < winners && !all.length) {
     throw new UserError(`Zwycięzcy od ${places.length + 1}. miejsca nie dostaliby niczego – dodaj nagrodę „Pozostali” albo zmniejsz liczbę zwycięzców do ${places.length}.`);
   }
-  // A numbered item has only so many pieces: enough for every winner who would get it?
   const rewards = { all, places };
+  checkEnds(allParts(rewards), at, 'giveaway losuje zwycięzców');
+  // A numbered item has only so many pieces: enough for every winner who would get it?
   const need = new Map();
   for (let i = 0; i < winners; i += 1) for (const p of forPlace(rewards, i + 1)) if (p.type === 'thing' && p.key.startsWith('item/')) need.set(p.key, (need.get(p.key) ?? 0) + 1);
   for (const [key, n] of need) {
@@ -371,7 +399,7 @@ function suggest(query, { hammers = false, limit = 25 } = {}) {
     if (out.length >= limit) break;
     const hay = fold([t.label, t.groupName, t.key, t.item?.code, t.item?.og ? 'og' : ''].join(' '));
     if (number !== null || !words.every((w) => hay.includes(w))) continue;
-    const extra = t.item ? [t.item.typeName, t.item.og ? 'OG' : null, t.item.left !== null ? `zostało ${t.item.left}` : null].filter(Boolean).join(' · ') : t.price ? `${numberPl(t.price)} 🔨 w Sklepie` : '';
+    const extra = t.item ? [t.item.typeName, t.item.og ? 'OG' : null, t.item.left !== null ? `zostało ${t.item.left}` : null, t.limited ? 'limitowane' : null].filter(Boolean).join(' · ') : t.price ? `${numberPl(t.price)} 🔨 w Sklepie` : '';
     out.push({ name: truncate(`${t.icon} ${t.label}${extra ? ` · ${extra}` : ''}`, 100), value: t.key });
   }
   return out.slice(0, limit);
@@ -415,5 +443,5 @@ module.exports = {
   looks, things, groups, findThing, plans, kindName, options,
   partLabel, partWords, partKey, plusText, forPlace, allParts, hasAny, paysHammers, needsShop, onlyHammers, onlyPlus,
   lines, discordLines, summary, nameOf, hammersTotal, medal,
-  clean, cleanSet, resolve, resolveList, resolvePlaces, suggest, fold,
+  clean, cleanSet, checkEnds, overAt, resolve, resolveList, resolvePlaces, suggest, fold,
 };

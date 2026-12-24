@@ -121,6 +121,10 @@
  *   PUT    shop/packs            (owner – it is money) { packs: [{ hammers, price, badge? }] } → { packs } ([]: the standard ones) – edited in the Hammer+ tab
  *   PUT    shop/settings         (owner) { daily?, deal?, dealPick? { key | null (random), today }, kinds? { kind: price }
  *                                  (the panel no longer sends them), items? { key: price | 0 | null }, plus?, plusPercent? }
+ *   PUT    shop/limited          (owner) „Edycje limitowane” (src/web/limited.js): { key, from (ms | null – od zaraz), until
+ *                                  (ms), outOfPlus? (take it out of the Hammer+ set) } | { key, end: true } | { key,
+ *                                  clear: true } → { change, row, outOfPlus, … GET shop }; 409 with inPlus: true while it is in
+ *                                  the set and outOfPlus was not said
  *   POST   shop/grant            (owner) { nick, amount (negative: take away), note? } → { amount, hammers, nick }
  *   GET    messages              → „Wiadomości”: { messages (the contact form's, newest first), unread, topics,
  *                                  mail { ready, to, from, host, port, address, last }, canDelete, canTest }
@@ -198,6 +202,7 @@ const contests = require('./contests');
 const contact = () => require('./contact'); // (it uses line / block from this file)
 const codes = require('./codes');
 const shop = require('./shop'); // „Sklep” – młotki
+const limited = require('./limited'); // „Edycja limitowana”: until when a thing can be got
 const giveawayRewardsLib = require('../features/giveawayrewards'); // the giveaway prize picker and its labels
 const giftcodes = require('./giftcodes'); // „Kod-prezent” – młotki, Hammer+ and looks in one code
 const paging = require('./paging'); // the lists that grow with time: a page at a time, searched by nick
@@ -643,6 +648,8 @@ function giftPrizes() {
   const things = giveawayRewardsLib.things();
   return { things, groups: giveawayRewardsLib.groups(things), plans: giveawayRewardsLib.plans(), maxParts: giftcodes.MAX_PARTS, maxUses: giftcodes.MAX_USES, maxHammers: giveawayRewardsLib.MAX_HAMMERS, maxDays: giftcodes.MAX_DAYS };
 }
+/** „Sklep” as the panel shows it – with the pictures of its things for the picker of „Edycje limitowane”. */
+const shopJson = (h, owner) => ({ ...shop.adminJson(h.currency()), looks: giveawayRewardsLib.looks().filter((t) => !t.earned), canEdit: owner });
 function codesJson(h, owner, canGift = owner) {
   const named = (id) => (id ? { id, name: store._state().users[id]?.name ?? null } : null);
   return {
@@ -841,7 +848,7 @@ async function api(req, res, url, h) {
     if (route === 'messages/count') return h.send(res, 200, { unread: store.unreadMessages(), total: store.messageList().length });
     if (route === 'partners' && profile.launcher) return h.send(res, 200, { partners: h.partners.list().map(partnerRow), info: h.partners.info() });
     if (route === 'codes' && profile.launcher) return h.send(res, 200, codesJson(h, owner, await giveawayLeader(user)));
-    if (route === 'shop' && profile.launcher) return h.send(res, 200, { ...shop.adminJson(h.currency()), canEdit: owner });
+    if (route === 'shop' && profile.launcher) return h.send(res, 200, shopJson(h, owner));
     if (route === 'shop/wallet' && profile.launcher) {
       const account = await h.plus.lookup(line(url.searchParams.get('nick'), 20));
       return h.send(res, 200, { account, wallet: shop.walletRow(account.mc) });
@@ -1437,6 +1444,19 @@ async function api(req, res, url, h) {
       await log(`🔨 Sklep launchera – ${parts.join(' · ') || 'ustawienia zapisane'}`, { coin: true });
       return h.send(res, 200, saved);
     }
+    if (method === 'PUT' && arg === 'limited') {
+      let done;
+      try {
+        done = shop.setLimited(body, { by: user.id });
+      } catch (err) {
+        if (err.inPlus) return h.send(res, 409, { error: err.message, inPlus: true });
+        throw err;
+      }
+      const dates = done.row ? `${done.row.from ? `od ${limited.moment(done.row.from)} ` : ''}do ${limited.moment(done.row.until)}` : '';
+      const said = { set: `ustawiona – ${dates}`, changed: `zmieniona – ${dates}`, ended: 'zakończona z panelu – kto ją ma, ten ją zachowuje', cleared: 'limit usunięty – to znowu zwykła rzecz ze Sklepu' }[done.change];
+      await log(`⏳ Edycja limitowana **${done.name}**: ${said}${done.outOfPlus ? ' · wyjęta z zestawu Hammer+' : ''}`);
+      return h.send(res, 200, { change: done.change, row: done.row, outOfPlus: done.outOfPlus, ...shopJson(h, true) });
+    }
     if (method === 'POST' && arg === 'grant') {
       const account = await h.plus.lookup(line(body.nick, 20));
       const done = shop.grant({ mc: account.mc, name: account.nick }, body.amount, { note: line(body.note, 80) });
@@ -1512,7 +1532,7 @@ async function api(req, res, url, h) {
     if (kind === 'items') {
       if (method === 'POST' && !key) {
         const item = codes.addItem(body, user.id);
-        await log(`🎁 Przedmiot na kod **${item.code}**: ${item.name} (${codes.kindName(item)}${item.og ? ', OG' : ''}${item.maxPeople ? `, ${item.maxPeople} szt.` : ''})`);
+        await log(`🎁 Przedmiot na kod **${item.code}**: ${item.name} (${codes.kindName(item)}${item.og ? ', OG' : ''}${item.maxPeople ? `, ${item.maxPeople} szt.` : ''})${item.expiresAt ? ` · do ${limited.moment(item.expiresAt)}` : ''}`);
         return h.send(res, 200, { item: codes.itemRow(item) });
       }
       if (method === 'DELETE' && key && sub === 'owners' && mc) {
@@ -1522,7 +1542,7 @@ async function api(req, res, url, h) {
       }
       if (method === 'PUT' && key && !sub) {
         const item = codes.updateItem(key, body);
-        await log(`🎁 Przedmiot **${item.name}** (\`${item.code}\`): ${Object.keys(body).length === 1 && body.active !== undefined ? (item.active ? 'kod włączony' : 'kod wyłączony') : 'zmieniony'}`);
+        await log(`🎁 Przedmiot **${item.name}** (\`${item.code}\`): ${Object.keys(body).length === 1 && body.active !== undefined ? (item.active ? 'kod włączony' : 'kod wyłączony') : body.end === true ? 'edycja zakończona z panelu – kto go ma, ten go zachowuje' : 'zmieniony'}`);
         return h.send(res, 200, { item: codes.itemRow(item) });
       }
       if (method === 'DELETE' && key && !sub) {

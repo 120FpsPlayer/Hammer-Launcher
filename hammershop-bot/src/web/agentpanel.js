@@ -491,6 +491,7 @@ const TOPIC_TOOLS = [
   [/prezent|nagrod|wygra|zwyciez/, ['kod_prezent', 'giveaway_discord']],
   [/giveaway|konkurs|losow|losuj/, ['giveaway_discord']],
   [/przedmiot|peleryn|skork|skin|kosmetyk|skrzydl|aureol|czapk|zwierzak|emotk|emote|\btytul|\brang[aeięy]|graffiti|\bwejsci|ubran|koszul|\bbluz|spodni|\bbut(y|ow)\b|\baur[aey]\b|\bsmug|tarcz|siekier|trojz|miecz|kilof|garderob/, ['przedmiot_na_kod']],
+  [/limit|do kiedy|do konca|zdaz/, ['edycja_limitowana', 'przedmiot_na_kod']],
   [/pakiet|zestaw/, ['kod_prezent']],
   [/hammer ?\+|hammer ?plus|\bplan|cennik|\bcen[aey]\b|subskryp|abonament/, ['plan_hammer_plus', 'kod_hammer_plus']],
   [/mlot/, ['daj_mlotki']],
