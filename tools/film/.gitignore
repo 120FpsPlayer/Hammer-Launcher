@@ -14,3 +14,9 @@ work/*
 *.wav
 *-okladka*.jpg
 *-telefon.jpg
+live/
+datapack16/
+remote16/out/
+mock16/*
+!mock16/emotemock.py
+out/

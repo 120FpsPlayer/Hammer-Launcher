@@ -1,0 +1,1 @@
+{"schemaVersion":1,"id":"filmremote","version":"1.0.0","name":"Film remote","environment":"client","entrypoints":{"client":["film.FilmRemote"]},"depends":{"hammerclient":"*"}}

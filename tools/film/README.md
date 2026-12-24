@@ -1035,3 +1035,61 @@ out/caption15.txt                   the caption
   small; the notes over „Taniec” pass partly behind the title (the coloured dust is what reads).
 * Nothing was uploaded or published; the repository was not touched.
 
+# TikTok #16 – „WEJŚCIE Z EFEKTEM” (Hammer Client: the twelve entrances, the camera, the titles)
+Brief: `briefs/tiktok-16-17.md`. 15 bars of 100 frames (BEAT = 25 frames, 144 BPM, half-time dubstep made in code) = 1500
+frames = 25.0 s. Frame 0 is the cover (the lightning over the player on the hub, „WEJŚCIE / Z EFEKTEM”). Bar 0: „TAK WCHODZI
+KAŻDY” – the empty hub, the player pops up; eight frames of silence. Bar 1: „A TY TAK!”, the lightning in the same place.
+Bars 2–6: ten entrances, half a bar each, with number, name and „👑 HAMMER+” / „W SKLEPIE”. Bar 7: „CYFROWY BŁĄD”, then the
+camera takes off; the strike of its way back is the second drop (frame 900). Bar 10: eight titles on the 8ths. Bar 11: three
+players enter at once. Bar 12: the launcher's real page with two real clicks. Bars 13–14: the end card, back into frame 0.
+
+# TikTok #17 – „KAŻDY KILL = EFEKT” (Hammer Client: the free „Efekty” modules and „Klimaty”)
+16 bars of 88 frames (BEAT = 22 frames, 163.6 BPM, chiptune made in code) = 1408 frames = 23.5 s. Bar 0: the game's own kill in
+grey; bars 1–4: the eight kill effects, two beats each; bar 5: the combo; bar 6: the hit effects; bar 7: the sword trails;
+bar 8: Energia, Krąg skoku, Siatka; bars 9–11: one place, ten moods, a beat each; bar 12: free and only a look, over the
+client's real panel; bars 13–15: the end card. Everything was filmed without Hammer+.
+
+```
+render/film16.js, film17.js     THE FILMS (one page each: film16.html, film17.html); render/pixelfont.js – #17's own letters
+render/timeline16.json, 17      per take: the clip frame a shot starts from, the frame an effect goes off („boom”), crops
+audio16.py, audio17.py          the soundtracks → work/audio/track16.wav, track17.wav
+gen_pack16.py → datapack16/     the two places, built with commands: film:hub (a spawn above the clouds: gold rings, pillars
+                                with fire, a gate the setting sun stands in) and film:arena0 … 8 (a dark arcade floor and a
+                                pixel wall with the picture of each kill effect)
+takes16.py, takes17.py          the takes (tables at the top); scout17.py – the first look, the panel's pictures
+mc16.py                         the game driver (display :97, 1080×2040; the film uses 1080×1920 of it – no hotbar)
+remote16/ + build_remote.sh     FilmRemote: a small client mod for filming only – a line in config/film.txt does what a click in
+                                the panel does (switch a module, pick an option or a mood, „Wypróbuj”), so no panel is on
+                                screen during a take. Never shipped, never in a build of the client
+prep16.sh                       once before the first session: the game, the packet list for the stand-in players, a throw-away
+                                certificate for the stand-in website (this machine only – never committed)
+look.py, st.py, bots.py, mock16/ the player's look; the stand-in website and the stand-in players of the live tests
+session16.sh, server16.sh, xvfb16.sh, convq16.sh   one session (server, stand-in website, game, takes) and the queue that turns
+                                a finished take into 60 fps frames and deletes the raw grab
+rec-launcher16.js               the launcher's page „Styl” in virtual time, two real clicks
+```
+
+## How #16 and #17 were recorded
+* Minecraft 1.21.11 + Hammer Client 3.0.3 through the launcher's own services, software OpenGL. The game **and the world
+  server** run on a 20× slower clock (libfaketime): with a server on the real clock a dying mob would be gone after one
+  frame. 15 grabs a real second = 300 a game second, five averaged into one film frame.
+* The player's file of the launcher is read again on command (`look` in FilmRemote), so an outfit changes in a second.
+* `CLOCK=0.05 ./session16.sh takes16.py all` (≈ 20 minutes), `PLUS=0 CLOCK=0.05 ./session16.sh takes17.py kills hits trails more
+  moods`; `./convq16.sh` runs beside it (`touch work/convq.stop` ends it).
+* A kill is filmed from creative flight (on the ground the game's own sweep covers the effect), with a pause after it so the
+  white puff of the last mob is gone; everything else is filmed standing (`land()` in takes17.py). The game's corner notice about
+  unsigned chat and the hotbar stay outside the cut (`y0`, zoom ≥ 1.06); the panel is cut so its version line is not in it.
+* The lightning and the shock wave are over in a third of a second: their clips play at half speed after the flash (`speed` in
+  timeline17.json).
+* In the camera's flight two or three frames at each end show the inside of the player's own wings: the film shows the view from
+  the eyes there.
+* Real: every game picture, the launcher's page, the client's panel. Drawn: the letters, plates, arcs, sparks, mosaic,
+  pointer, the end cards, the join line in #16's hook („NowyGracz dołączył do gry” is our type, not the game's chat).
+
+## Render and mix #16 / #17
+```
+python3 audio16.py && python3 audio-check.py work/audio/track16.wav 1.6666667      # #17: audio17.py, 1.4666667
+env -u DISPLAY node render.js --film=16                                            # → work/frames16; --cover → work/cover16.png
+CRF=20 ./build.sh hammer-launcher-tiktok-16 work/frames16 work/audio/track16.wav "Wejście z efektem"
+./review.sh work/frames16 1500 work/review16 && python3 cover-check.py hammer-launcher-tiktok-16 work/cover16.png
+```
