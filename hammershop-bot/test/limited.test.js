@@ -447,7 +447,7 @@ test('an offer for real money: off sale with its edition, never opened after it 
   assert.ok(offers.adminRow(offer, 'pln').blocked.includes('edycja limitowana'));
   refused(await pay('Alex'), 410, /edycja limitowana .+ Tej oferty nie można już kupić – nic nie zostało pobrane/);
   throws(() => offers.update(offer.id, { name: 'Inna nazwa' }), 400, /edycja limitowana .+ Wyjmij ją z oferty/);
-  assert.ok(!offers.adminJson('pln').things.some((x) => x.key === 'cape/portal'));
+  assert.equal(offers.adminJson('pln').things.find((x) => x.key === 'cape/portal').over, true, 'named, but not to pick any more');
   // paid a moment after the end, on a page opened before it
   webStore.updateOrder(order.id, { status: 'paid' });
   const out = offers.creditOrder(order, { give: () => null });

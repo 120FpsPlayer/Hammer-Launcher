@@ -532,9 +532,7 @@ function adminJson(currency = 'pln', now = Date.now()) {
   const things = [
     ...codes.items().filter((i) => i.price != null).map((i) => ({ key: `item/${i.id}`, name: `${i.name} (Tylko w Sklepie)`, win: codes.editionOf(i) })),
     ...shop.FOR_SALE.map((e) => ({ key: e.key, name: shop.labelOf(e), win: limited.editionOf(e.key) })),
-  ]
-    .filter((t) => limited.stateOf(t.win, now) !== 'over') // (nobody new can get it – an offer could not either)
-    .map(({ win, ...t }) => ({ ...t, ...(win && { limited: limited.publicOf(win) }) }));
+  ].map(({ win, ...t }) => ({ ...t, ...(win && { limited: limited.publicOf(win) }), ...(limited.stateOf(win, now) === 'over' && { over: true }) })); // (over: nobody new can get it – not picked any more, only named)
   return {
     offers: list().map((o) => adminRow(o, currency)),
     subs: subs.slice(0, 100).map((s) => subRow(s, now)),

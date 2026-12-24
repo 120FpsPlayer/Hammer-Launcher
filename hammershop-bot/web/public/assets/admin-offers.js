@@ -160,7 +160,7 @@
   function fillThingPicker() {
     var pick = $('offer-thing-pick');
     pick.textContent = '';
-    (state.offers.things || []).forEach(function (t) { pick.appendChild(el('option', { value: t.key, text: t.name + (t.limited ? ' – ⏳ do ' + new Date(t.limited.until).toLocaleDateString('pl-PL', { timeZone: 'Europe/Warsaw' }) : '') })); });
+    (state.offers.things || []).filter(function (t) { return !t.over; }).forEach(function (t) { pick.appendChild(el('option', { value: t.key, text: t.name + (t.limited ? ' – ⏳ do ' + new Date(t.limited.until).toLocaleDateString('pl-PL', { timeZone: 'Europe/Warsaw' }) : '') })); });
     $('offer-things-max').textContent = String(state.offers.maxThings);
   }
   function openForm(o) {

@@ -524,3 +524,54 @@ test('/giveaway start nagroda-bota: three prizes from the suggestions – młotk
   codes.removeItem(og.id);
   delete roles.moderator;
 });
+
+test('a limited edition as a prize: drawn before its end at the latest – a win in time is claimed after the end too, ended by hand before the draw it is the team\'s', async () => {
+  guild = await fakes.server({});
+  mojang();
+  const key = 'wings/galaxy';
+  const HOUR = 3_600_000;
+  const spec = { all: [{ type: 'thing', key }, { type: 'hammers', amount: 50 }] };
+  const start = (durationMs, more = {}) => giveaways.start(guild, owner(), { prize: '', durationMs, winners: 1, rewards: spec, ...more });
+  shop.setLimited({ key, until: Date.now() + 2 * HOUR });
+  await assert.rejects(start(3 * HOUR), /edycja limitowana do .+, a giveaway losuje zwycięzców później/);
+  const { gw } = await start(HOUR);
+  await assert.rejects(giveaways.edit(guild, gw, { endsAt: Date.now() + 4 * HOUR }), /edycja limitowana do .+, a giveaway losuje zwycięzców później/);
+  assert.equal((await giveaways.edit(guild, gw, { endsAt: Date.now() + 1.5 * HOUR })).changes.length, 1);
+
+  // won while it ran, claimed 20 hours later: the winner was in time
+  const [a, b] = [member(), member()];
+  const won = await finished(spec, [a], { winners: 1 });
+  const claim = (g, who, nick, now) => prizes.claim({ guildId: guild.id, userId: who.id, giveawayId: g.id, nick, now });
+  const late = await claim(won.gw, a, 'Zdazyl', Date.now() + 20 * HOUR);
+  assert.deepEqual([late.result, late.parts.map((p) => p.status)], ['granted', ['granted', 'granted']]);
+  assert.ok(codes.unlocked(mcOf('Zdazyl')).wings.includes('galaxy'));
+
+  // the owner ends the edition by hand while a giveaway still runs: the młotki are paid, the wings are the team's
+  const { gw: second } = await start(HOUR);
+  second.entries = [b.id];
+  shop.setLimited({ key, end: true });
+  await new Promise((r) => setTimeout(r, 5));
+  await giveaways.end(guild, second);
+  const after = await claim(second, b, 'Spozniony', Date.now() + HOUR);
+  assert.deepEqual(after.parts.map((p) => [p.type, p.status]).sort(), [['hammers', 'granted'], ['thing', 'team']]);
+  assert.match(after.team[0].reason, /edycja limitowana – można ją było zdobyć do/);
+  assert.ok(!codes.unlocked(mcOf('Spozniony')).wings.includes('galaxy'));
+
+  // „Nagroda jako kod”: the winner's code says until when to type it; nothing but an ended edition → the team
+  shop.setLimited({ key, until: Date.now() + 2 * HOUR });
+  const { gw: coded } = await start(HOUR, { asCode: true });
+  const only = (await start(HOUR, { asCode: true, rewards: { all: [{ type: 'thing', key }] } })).gw;
+  coded.entries = [a.id];
+  only.entries = [b.id];
+  const until = shop.editionOf(key).until;
+  await giveaways.end(guild, coded);
+  const given = await claim(coded, a);
+  assert.equal(given.gift.typeBy, until + 7 * 24 * HOUR);
+  assert.match(require('../src/features/giveawayprize').giftText(guild, given), /edycja limitowana\*\* – wpisz go najpóźniej <t:\d+:f>/);
+  shop.setLimited({ key, end: true });
+  await new Promise((r) => setTimeout(r, 5));
+  await giveaways.end(guild, only);
+  const dead = await claim(only, b);
+  assert.deepEqual([dead.result, dead.why], ['reported', 'limited']);
+  shop.setLimited({ key, clear: true });
+});
