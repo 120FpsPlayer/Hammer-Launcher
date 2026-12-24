@@ -1178,6 +1178,10 @@ async function api(req, res, url, { send, fail, limited, featured, publicUrl = (
     // A gift code first (młotki, Hammer+, looks and items in one code – src/web/giftcodes.js), else an item on a code.
     const gift = body ? await giftcodes.redeem(body.code, who, { grantPlus: giftPlus }) : null;
     if (gift && (gift.fresh || gift.first)) Promise.resolve(giftUsed(giftcodes.usedLine(gift.gift, gift.use, gift.result))).catch(() => null);
+    // a thing this launcher does not have yet (a title in launcher 2.0.5): said before anything is taken
+    const wanted = body && !gift ? codes.itemByCode(body.code) : null;
+    const newer = shop.needsLauncher(wanted, launcherVersion(req.headers['user-agent']));
+    if (newer) return fail(res, 409, `„${wanted.name}” działa od Hammer Launchera ${newer} – zaktualizuj launcher i wpisz ten kod jeszcze raz. Kod nie został zużyty.`);
     const result = body && !gift ? codes.redeem(body.code, who, { plus: plusOf(who.mc) }) : null;
     const items = codes.ownedBy(who.mc).map(({ item, owner }) => codes.publicItem(item, owner));
     const giftItem = gift?.result.things.find((t) => t.item)?.item ?? null; // what older launchers show

@@ -303,6 +303,11 @@ function mock() {
     TEST2026: () => ({ id: 'a1b2c3d4e5', name: 'Smocza peleryna', description: 'Edycja na start kodów – tylko 50 sztuk.', type: 'cape', og: true, plusOnly: false, total: 50, n: 7, until: null, at: Date.now(), cape: 'item/a1b2c3d4e5f6a7b8', picture: '/api/launcher/items/a1b2c3d4e5f6a7b8.png', image: itemCapeArt() }),
     KORONA: () => ({ id: 'b2c3d4e5f6', name: 'Korona z konkursu', description: '', type: 'cosmetic', og: false, plusOnly: false, n: 12, until: Date.now() + 30 * 86400e3, at: Date.now(), slot: 'hat', ref: 'crown' }),
     LUK: () => ({ id: 'c3d4e5f6a7', name: 'Neonowy łuk z turnieju', description: '', type: 'cosmetic', og: false, plusOnly: false, n: 3, until: null, at: Date.now(), slot: 'bow', ref: 'bow_neon' }),
+    // what came with 2.0.6: a title, clothes, an entrance, a graffiti (test/renderer.test.js)
+    TYTUL: () => ({ id: 'd1d2d3d4d5', name: 'Tytuł: Legenda', description: 'Dla zwycięzcy turnieju.', type: 'cosmetic', og: true, plusOnly: false, total: 10, n: 1, until: null, at: Date.now(), slot: 'title', ref: 'title_legend' }),
+    BLUZA: () => ({ id: 'd2d3d4d5d6', name: 'Bluza ze streama', description: '', type: 'cosmetic', og: false, plusOnly: false, n: 5, until: null, at: Date.now(), slot: 'shirt', ref: 'hoodie' }),
+    PORTAL: () => ({ id: 'd3d4d5d6d7', name: 'Wejście z portalu', description: '', type: 'cosmetic', og: false, plusOnly: false, n: 2, until: null, at: Date.now(), slot: 'entrance', ref: 'entrance_portal' }),
+    PIZZA: () => ({ id: 'd4d5d6d7d8', name: 'Graffiti z konkursu', description: '', type: 'cosmetic', og: false, plusOnly: false, n: 8, until: null, at: Date.now(), slot: 'spray', ref: 'spray_pizza' }),
   };
   // HG-ZIMA-2026-WYGR: a giveaway's gift code – 500 młotków, Hammer+ na 30 dni, the angel wings and a numbered OG cape.
   const GIFT_CODE = 'HG-ZIMA-2026-WYGR';
@@ -1563,6 +1568,7 @@ function mock() {
         if (item.type === 'cape') return (Object.assign(plus, { cape: item.cape, capeOn: true }), { kind: 'cape', res: { ...capeState(), shared: true, note: null } });
         if (item.type === 'skin') return { kind: 'skin', res: skinState() };
         if (item.type === 'emote' || item.type === 'sky') return { kind: 'emote', res: null };
+        if (item.slot === 'spray') return { kind: 'spray', res: null };
         if (item.slot === 'cape') return (Object.assign(plus, { cape: item.ref, capeOn: true }), { kind: 'cape', res: { ...capeState(), shared: true, note: null } });
         plus.look[item.slot] = item.ref;
         return { kind: 'cosmetic', res: { ...cosmeticState(), shared: true, note: null } };

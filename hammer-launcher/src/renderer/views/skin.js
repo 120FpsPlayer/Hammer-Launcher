@@ -1040,7 +1040,6 @@
     }
 
     /* ── „Mam kod”: Przedmioty na kod – what the owner hands out with a code (codeitems.js) ── */
-    const SLOT_LABEL = { cape: 'Peleryna', wings: 'Skrzydła', halo: 'Aureola', hat: 'Czapka', pet: 'Zwierzak', trail: 'Smuga' };
     /** „OG #3 z 50” – the number the account got (and of how many) of an OG item. */
     function ogLabel(item) {
       return item.n ? (item.total ? `OG #${item.n} z ${item.total}` : `OG #${item.n}`) : 'OG';
@@ -1061,12 +1060,12 @@
       if (item.type === 'sky') return h('div.none.code-emote', icon('cloud-sun'));
       return h('div.none.code-emote', icon(HS.shopUi.EMOTES[item.emote]?.[1] ?? 'smile'));
     }
-    /** What the item is: „Peleryna z obrazka”, „Skórka (smukła)”, „Dodatek: Czapka”, „Emotka”. */
+    /** What the item is: „Peleryna z obrazka”, „Skórka – smukła”, „Tytuł nad nickiem”, „Koszulka / bluza”, „Emotka”. */
     function itemKind(item) {
       if (item.type === 'cape') return 'Peleryna z obrazka';
       if (item.type === 'skin') return item.variant === 'slim' ? 'Skórka – smukła' : 'Skórka';
-      if (item.type === 'cosmetic' && (HS.shopUi.ITEM_KINDS.includes(item.slot) || HS.shopUi.KINDS_OF_STYLE.includes(item.slot))) return HS.shopUi.kindLabel({ kind: item.slot }); // „Skórka miecza”, „Graffiti”
-      if (item.type === 'cosmetic') return item.slot === 'cape' ? (HS.capeDesign.isMaker(item.ref) ? 'Twoja własna peleryna' : 'Peleryna Hammer+') : `Dodatek – ${SLOT_LABEL[item.slot] ?? ''}`.trim();
+      if (item.type === 'cosmetic' && item.slot === 'cape') return HS.capeDesign.isMaker(item.ref) ? 'Twoja własna peleryna' : 'Peleryna Hammer+';
+      if (item.type === 'cosmetic') return HS.shopUi.kindLabel({ kind: item.slot }); // the Sklep's own names, one for every place
       return item.type === 'sky' ? 'Niebo Hammer+' : 'Emotka Hammer+';
     }
     /** Is it on the player now? (A skin cannot be told apart once it is on the account – it always offers „Załóż”.) */
@@ -1186,7 +1185,7 @@
         h('div.card-head', icon('key'), h('h2.grow', 'Mam kod'), list.length ? h('span.dim', { style: { fontSize: '12.5px' } }, fmt.count(list.length, 'przedmiot', 'przedmioty', 'przedmiotów')) : null),
         h(
           'div.codes-body',
-          h('div.codes-enter', h('p.codes-lead', 'Kod od twórcy, z konkursu albo z Discorda? Wpisz go – peleryna, skórka, dodatek, emotka, a z kodu-prezentu też młotki i Hammer+ trafią prosto do Ciebie.'), form),
+          h('div.codes-enter', h('p.codes-lead', 'Kod od twórcy, z konkursu albo z Discorda? Wpisz go – tytuł, wejście, graffiti, ubranie, peleryna, skórka albo emotka trafią prosto do Ciebie. Kod-prezent daje też młotki i Hammer+.'), form),
           list.length
           ? h(
               'div.code-items',

@@ -412,19 +412,24 @@
 
       <div class="grid-2 wide-left">
         <form class="card fields" id="item-form" novalidate>
-          <div><h2 id="item-form-title">Przedmiot na kod</h2><p class="muted small">Gracz wpisuje kod w Hammer Launcherze: <b>Skórka → „Mam kod”</b> i dostaje przedmiot na swoje konto Minecraft – pelerynę z obrazka, skina albo dodatek / emotkę z Hammer+ bez Hammer+. Ty decydujesz, ile osób może go dostać, kto i na jak długo.</p></div>
+          <div><h2 id="item-form-title">Przedmiot na kod</h2><p class="muted small">Gracz wpisuje kod w Hammer Launcherze: <b>Skórka → „Mam kod”</b> i dostaje rzecz na swoje konto Minecraft – bez Hammer+ i bez młotków. Dasz tak wszystko, co jest w launcherze: <b>tytuł nad nickiem, wejście, graffiti, ubranie, skrzydła, zwierzaka, pelerynę, skórkę miecza, emotkę…</b> – albo własną pelerynę z obrazka i skina. Ty decydujesz, ile osób może to dostać, kto i na jak długo.</p></div>
           <fieldset><legend>Co daje kod</legend><div class="ann-chips" id="item-types">
-            <label class="ann-kind kind-discord"><input type="radio" name="item-type" value="cape" checked><i class="ann-dot"></i>Peleryna z obrazka</label>
+            <label class="ann-kind kind-gold"><input type="radio" name="item-type" value="thing" checked><i class="ann-dot"></i>Rzecz z launchera</label>
+            <label class="ann-kind kind-discord"><input type="radio" name="item-type" value="cape"><i class="ann-dot"></i>Peleryna z obrazka</label>
             <label class="ann-kind kind-minecraft"><input type="radio" name="item-type" value="skin"><i class="ann-dot"></i>Skin</label>
-            <label class="ann-kind kind-both"><input type="radio" name="item-type" value="cosmetic"><i class="ann-dot"></i>Dodatek z Hammer+</label>
-            <label class="ann-kind kind-gold"><input type="radio" name="item-type" value="emote"><i class="ann-dot"></i>Emotka z Hammer+</label>
           </div></fieldset>
+          <fieldset class="partner-block" id="item-ref-block"><legend>Która rzecz</legend>
+            <div class="item-picked" id="item-picked" aria-live="polite"></div>
+            <label>Szukaj<input type="search" id="item-search" maxlength="60" placeholder="np. król pvp, og, skrzydła, bluza, pizza…" autocomplete="off" spellcheck="false"></label>
+            <div class="seg gw-kinds" id="item-shelves" role="group" aria-label="Rodzaj rzeczy"></div>
+            <div class="gw-things" id="item-things" role="group" aria-label="Rzeczy z launchera"></div>
+          </fieldset>
           <div class="fields two">
             <label>Nazwa (widzą ją gracze)<input type="text" id="item-name" maxlength="40" placeholder="np. Peleryna Zima 2026" autocomplete="off"></label>
             <label>Kod<div class="code-row"><input type="text" id="item-code" class="mono code-input" maxlength="24" placeholder="np. TEST2026" autocomplete="off" spellcheck="false"><button class="btn small" type="button" id="item-random">Losuj</button></div></label>
           </div>
           <label>Opis (opcjonalnie)<input type="text" id="item-description" maxlength="140" placeholder="np. Za udział w zimowym evencie" autocomplete="off"></label>
-          <fieldset class="partner-block" id="item-picture-block"><legend id="item-picture-legend">Obrazek</legend>
+          <fieldset class="partner-block" id="item-picture-block" hidden><legend id="item-picture-legend">Obrazek</legend>
             <div class="item-picture">
               <div class="item-preview" id="item-preview"><canvas id="item-canvas" width="160" height="256" aria-label="Podgląd"></canvas><span id="item-preview-empty">Podgląd</span></div>
               <div class="stack">
@@ -436,15 +441,6 @@
                 <img id="item-texture" class="item-texture" alt="Tekstura" hidden>
               </div>
             </div>
-          </fieldset>
-          <fieldset class="partner-block" id="item-ref-block" hidden><legend>Dodatek</legend>
-            <div class="fields two">
-              <label>Rodzaj<select id="item-slot"></select></label>
-              <label>Który<select id="item-ref"></select></label>
-            </div>
-          </fieldset>
-          <fieldset class="partner-block" id="item-emote-block" hidden><legend>Emotka</legend>
-            <label>Która emotka<select id="item-emote"></select></label>
           </fieldset>
           <fieldset class="code-who"><legend>Kto i ile</legend>
             <div class="fields three">
@@ -469,7 +465,7 @@
       <!-- Kody-prezenty (src/web/giftcodes.js): a whole set in one code – młotki, Hammer+, Sklep things, items on a code -->
       <div class="grid-2 wide-left" id="gift-box" hidden>
         <form class="card fields" id="gift-form" novalidate>
-          <div><h2>🎁 Kod-prezent</h2><p class="muted small">Jeden kod, a w nim cały pakiet: <strong>młotki 🔨</strong>, <strong>Hammer+</strong> na ileś dni albo na zawsze, <strong>rzeczy ze Sklepu</strong> i <strong>przedmioty na kod</strong>. Gracz wpisuje go w Hammer Launcherze: <b>Skórka → „Mam kod”</b> – wszystko trafia od razu na konto Minecraft, na którym jest zalogowany. Jedno konto może użyć kodu raz. Kody-prezenty robią 👑 CEO i 🔱 Co-CEO – jak giveawaye.</p></div>
+          <div><h2>🎁 Kod-prezent</h2><p class="muted small">Jeden kod, a w nim cały pakiet: <strong>młotki 🔨</strong>, <strong>Hammer+</strong> na ileś dni albo na zawsze, <strong>rzeczy z launchera</strong> (tytuły, wejścia, graffiti, ubrania, peleryny, emotki…) i <strong>przedmioty na kod</strong>. Gracz wpisuje go w Hammer Launcherze: <b>Skórka → „Mam kod”</b> – wszystko trafia od razu na konto Minecraft, na którym jest zalogowany. Jedno konto może użyć kodu raz. Kody-prezenty robią 👑 CEO i 🔱 Co-CEO – jak giveawaye.</p></div>
           <fieldset class="gw-prizes"><legend>Co jest w kodzie</legend>
             <div class="gw-sets" id="gift-set"></div>
             <div class="gw-add">
@@ -478,9 +474,9 @@
                 <div class="gw-quick"><label>💎 Hammer+<select id="gift-plus"></select></label><button class="btn small" type="button" id="gift-add-plus">Dodaj</button></div>
               </div>
               <label class="gw-days" id="gift-days-box" hidden>Hammer+ – na ile dni (1–3650)<input type="number" id="gift-plus-days" min="1" max="3650" step="1" inputmode="numeric" placeholder="np. 45"></label>
-              <label>Rzecz ze Sklepu albo przedmiot na kod<input type="search" id="gift-search" maxlength="60" placeholder="Szukaj: złota, skrzydła, lisek, OG…" autocomplete="off" spellcheck="false"></label>
+              <label>Rzecz z launchera albo przedmiot na kod<input type="search" id="gift-search" maxlength="60" placeholder="Szukaj: król pvp, skrzydła, lisek, OG…" autocomplete="off" spellcheck="false"></label>
               <div class="seg gw-kinds" id="gift-kinds" role="group" aria-label="Rodzaj rzeczy"></div>
-              <div class="gw-things" id="gift-things" role="list"></div>
+              <div class="gw-things" id="gift-things" role="group" aria-label="Rzeczy do dodania"></div>
             </div>
           </fieldset>
           <div class="fields two">
@@ -736,10 +732,10 @@
             </div>
           </fieldset>
           <fieldset class="contest-gifts"><legend>🎁 Kod-prezent za miejsce (opcjonalnie)</legend>
-            <p class="hint">Zwycięzca dostaje swój jednorazowy kod z tym, co tu wpiszesz – w wiadomości prywatnej i tu, w panelu – i wpisuje go w Hammer Launcherze: Skórka → „Mam kod”. Pisz po przecinku: młotki, Hammer+ i rzeczy ze Sklepu albo przedmioty na kod. Ustawiają je 👑 CEO i 🔱 Co-CEO.</p>
+            <p class="hint">Zwycięzca dostaje swój jednorazowy kod z tym, co tu wpiszesz – w wiadomości prywatnej i tu, w panelu – i wpisuje go w Hammer Launcherze: Skórka → „Mam kod”. Pisz po przecinku: młotki, Hammer+, rzeczy z launchera (np. „Tytuł nad nickiem: Legenda”) albo przedmioty na kod. Ustawiają je 👑 CEO i 🔱 Co-CEO.</p>
             <label>1. miejsce<input type="text" id="contest-gift-1" maxlength="400" placeholder="np. 1000 młotków, Skrzydła: Anielskie" autocomplete="off" spellcheck="false"></label>
             <label>2. miejsce<input type="text" id="contest-gift-2" maxlength="400" placeholder="np. 500 młotków, Hammer+ 30 dni" autocomplete="off" spellcheck="false"></label>
-            <label>3. miejsce<input type="text" id="contest-gift-3" maxlength="400" placeholder="np. Aureola: Ognista" autocomplete="off" spellcheck="false"></label>
+            <label>3. miejsce<input type="text" id="contest-gift-3" maxlength="400" placeholder="np. Tytuł nad nickiem: Legenda" autocomplete="off" spellcheck="false"></label>
           </fieldset>
           <label class="check" id="contest-announce-row"><input type="checkbox" id="contest-announce"> Ogłoś konkurs na Discordzie (kanał #aktualności)</label>
           <p class="notice bad small" id="contest-error" role="alert" hidden></p>
@@ -776,9 +772,9 @@
                 <div class="gw-quick"><label>💎 Hammer+<select id="gw-plus"></select></label><button class="btn small" type="button" id="gw-add-plus">Dodaj</button></div>
               </div>
               <label class="gw-days" id="gw-days-box" hidden>Hammer+ – na ile dni (1–3650)<input type="number" id="gw-plus-days" min="1" max="3650" step="1" inputmode="numeric" placeholder="np. 45"></label>
-              <label>Rzecz ze Sklepu albo przedmiot na kod<input type="search" id="gw-search" maxlength="60" placeholder="Szukaj: złota, skrzydła, lisek, OG…" autocomplete="off" spellcheck="false"></label>
+              <label>Rzecz ze Sklepu albo przedmiot na kod<input type="search" id="gw-search" maxlength="60" placeholder="Szukaj: król pvp, skrzydła, lisek, OG…" autocomplete="off" spellcheck="false"></label>
               <div class="seg gw-kinds" id="gw-kinds" role="group" aria-label="Rodzaj rzeczy"></div>
-              <div class="gw-things" id="gw-things" role="list"></div>
+              <div class="gw-things" id="gw-things" role="group" aria-label="Rzeczy do dodania"></div>
             </div>
             <label class="check gw-as-code"><input type="checkbox" id="gw-as-code" checked> <span><b>🎁 Nagroda jako kod</b> – każdy zwycięzca dostaje swój kod-prezent z nagrodami swojego miejsca (na ekranie i w wiadomości prywatnej) i wpisuje go w Hammer Launcherze: Skórka → „Mam kod”. Bez podawania nicku. Odznacz, żeby zwycięzca podawał nick Minecraft jak dawniej.</span></label>
             <p class="muted small" id="gw-total"></p>

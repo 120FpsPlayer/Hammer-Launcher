@@ -129,7 +129,7 @@ const itemOf = (code) => call('GET', '/api/admin/codes', { who: OWNER }).then((r
 const mcToken = (nick) => ({ 'x-minecraft-token': `token-${nick}` });
 /** The items without the titles an account earned by itself (src/web/titles.js – its own test). */
 const notEarned = (items) => items.filter((i) => !i.earned);
-const redeem = (nick, code) => call('POST', '/api/launcher/items/redeem', { body: { code }, headers: mcToken(nick) });
+const redeem = (nick, code, headers = {}) => call('POST', '/api/launcher/items/redeem', { body: { code }, headers: { ...mcToken(nick), ...headers } });
 const wear = (nick, body) => call('PUT', '/api/launcher/cape', { body, headers: mcToken(nick) });
 const capesOf = (...nicks) => call('GET', `/api/launcher/capes?uuids=${nicks.map((n) => MC[n]).join(',')}`).then(ok);
 
@@ -759,7 +759,7 @@ test('who may get an item: only some nicks, Hammer+ only, until a date, for some
   assert.equal(off.state, 'off');
   refused(await redeem('Dinnerbone', 'DLAJEBA'), 410, /już nie działa/);
   // The panel's checks.
-  refused(await call('POST', '/api/admin/codes/items', { who: OWNER, body: { code: 'ZLYDODATEK', name: 'X', type: 'cosmetic', slot: 'hat', ref: 'nieznany' } }), 400, /Wybierz dodatek/);
+  refused(await call('POST', '/api/admin/codes/items', { who: OWNER, body: { code: 'ZLYDODATEK', name: 'X', type: 'cosmetic', slot: 'hat', ref: 'nieznany' } }), 400, /Wybierz rzecz, którą kod ma dawać/);
   refused(await call('POST', '/api/admin/codes/items', { who: OWNER, body: { code: 'BEZNAZWY2', type: 'emote', emote: 'dance' } }), 400, /Nazwij przedmiot/);
   refused(await call('POST', '/api/admin/codes/items', { who: OWNER, body: { code: 'ZLENICKI', name: 'X', type: 'emote', emote: 'dance', nicks: 'a b' } }), 400, /nicki Minecraft/);
   // A typo in the shop's window: the item code is pointed to the launcher.
@@ -772,7 +772,7 @@ test('cosmetics and emotes on a code are worn without Hammer+ – only those, an
   ok(await call('POST', '/api/admin/codes/items', { who: OWNER, body: { code: 'ZLOTA', name: 'Złota peleryna', type: 'cosmetic', slot: 'cape', ref: 'gold' } }));
   // an item skin on a code is a cosmetic of its slot, like the wings
   ok(await call('POST', '/api/admin/codes/items', { who: OWNER, body: { code: 'LUKOGNIA', name: 'Ognisty łuk', type: 'cosmetic', slot: 'bow', ref: 'bow_fire' } }));
-  refused(await call('POST', '/api/admin/codes/items', { who: OWNER, body: { code: 'ZLYLUK', name: 'X', type: 'cosmetic', slot: 'bow', ref: 'sword_fire' } }), 400, /Wybierz dodatek/);
+  refused(await call('POST', '/api/admin/codes/items', { who: OWNER, body: { code: 'ZLYLUK', name: 'X', type: 'cosmetic', slot: 'bow', ref: 'sword_fire' } }), 400, /Wybierz rzecz, którą kod ma dawać/);
   for (const code of ['SKRZYDLA', 'TANIEC', 'ZLOTA', 'LUKOGNIA']) ok(await redeem('Dinnerbone', code));
   const mine = ok(await call('GET', '/api/launcher/items', { headers: mcToken('Dinnerbone') }));
   delete mine.unlocked.title; // (the earned ones – test/titles.test.js)
@@ -805,9 +805,47 @@ test('cosmetics and emotes on a code are worn without Hammer+ – only those, an
   assert.equal(webStore.wornThroughCodes(MC.Dinnerbone).look, true);
 });
 
+test('everything the launcher has can be on a code: titles (also the ones to earn), entrances, graffiti, clothes, item skins, capes, emotes – never the owner’s own title', async () => {
+  const make = (code, slot, ref, more = {}) => call('POST', '/api/admin/codes/items', { who: OWNER, body: { code, name: `Z kodu ${code}`, type: 'cosmetic', slot, ref, ...more } });
+  // one of every kind there is: the panel takes it, the launcher gets it with its place, Hammer Client may use it
+  const kinds = Object.keys(codes.UNLOCKS);
+  assert.ok(['title', 'entrance', 'spray', 'shirt', 'pants', 'shoes', 'hands', 'neck', 'face', 'back', 'aura', 'shield', 'axe', 'trident', 'pet', 'trail'].every((kind) => kinds.includes(kind)));
+  for (const kind of kinds) {
+    const ref = codes.UNLOCKS[kind].at(-1);
+    const { item } = ok(await make(`RZECZ-${kind.toUpperCase()}`, kind, ref));
+    assert.deepEqual([item.typeName, item.refName.startsWith(`${codes.SLOT_NAMES[kind]}: `)], [codes.SLOT_NAMES[kind], true], kind);
+    const got = codes.redeem(item.code, { mc: MC.Dinnerbone, name: 'Dinnerbone' });
+    const sent = codes.publicItem(got.item, got.owner);
+    assert.deepEqual([sent.type, sent.slot, sent.ref], ['cosmetic', kind, ref]);
+    assert.ok(codes.unlocked(MC.Dinnerbone)[kind === 'cape' ? 'capes' : kind].includes(ref), `${kind} is usable without Hammer+`);
+    ok(await call('DELETE', `/api/admin/codes/items/${item.id}`, { who: OWNER }));
+  }
+  // a title that is only earned may be given; the owner's own one never
+  const og = ok(await make('RANGAOG', 'title', 'title_og', { og: true, maxPeople: 5 })).item;
+  assert.equal(og.refName, 'Tytuł nad nickiem: OG');
+  refused(await make('RANGACEO', 'title', 'title_ceo'), 400, /Wybierz rzecz, którą kod ma dawać/);
+  // the thing behind a code can be changed for another one, also for an emote; a picture stays a picture
+  const emote = ok(await call('PUT', `/api/admin/codes/items/${og.id}`, { who: OWNER, body: { type: 'emote', emote: 'dance' } })).item;
+  assert.deepEqual([emote.type, emote.ref, emote.emote, emote.typeName, emote.code, emote.og], ['emote', null, 'dance', 'Emotka', 'RANGAOG', true]);
+  const back = ok(await call('PUT', `/api/admin/codes/items/${og.id}`, { who: OWNER, body: { type: 'cosmetic', slot: 'entrance', ref: 'entrance_portal' } })).item;
+  assert.deepEqual([back.ref, back.emote], [{ slot: 'entrance', id: 'entrance_portal' }, null]);
+  assert.equal(codes.updateItem(og.id, { type: 'cape', slot: 'title', ref: 'title_legend' }).type, 'cosmetic', 'never into a cape from a picture');
+
+  // A launcher that does not know titles yet: told to update, nothing is taken – the newer one gets it.
+  const older = await redeem('Steve', 'RANGAOG', { 'user-agent': 'Hammer-Launcher/2.0.5 (hammerclient.com)' });
+  refused(older, 409, /„Z kodu RANGAOG” działa od Hammer Launchera 2\.0\.6 – zaktualizuj launcher.*Kod nie został zużyty/);
+  assert.equal(codes.findItem(og.id).owners.length, 0);
+  const got = ok(await redeem('Steve', 'RANGAOG', { 'user-agent': 'Hammer-Launcher/2.0.6 (hammerclient.com)' }));
+  assert.deepEqual([got.item.slot, got.item.ref, got.item.n, got.unlocked.title.includes('title_legend')], ['title', 'title_legend', 1, true]);
+  // an old thing still works in an old launcher
+  const crown = ok(await make('STARAKORONA', 'hat', 'crown')).item;
+  ok(await redeem('Steve', 'STARAKORONA', { 'user-agent': 'Hammer-Launcher/2.0.5 (hammerclient.com)' }));
+  for (const id of [og.id, crown.id]) ok(await call('DELETE', `/api/admin/codes/items/${id}`, { who: OWNER }));
+});
+
 test('the panel lists the codes with what they did; only the owner touches the money', async () => {
   const list = ok(await call('GET', '/api/admin/codes', { who: OWNER }));
-  assert.deepEqual(Object.keys(list).sort(), ['canGift', 'canPromo', 'currency', 'emotes', 'giftPrizes', 'gifts', 'items', 'maxReward', 'minimum', 'names', 'offers', 'packs', 'plans', 'promos', 'site', 'slots', 'support', 'unlocks']);
+  assert.deepEqual(Object.keys(list).sort(), ['canGift', 'canPromo', 'currency', 'giftPrizes', 'gifts', 'items', 'looks', 'maxReward', 'minimum', 'offers', 'packs', 'plans', 'promos', 'site', 'support']);
   assert.equal(list.canPromo, true);
   assert.deepEqual(list.offers, [], 'the offers a code can work on (none made here)');
   assert.equal(list.minimum, 200);
@@ -1012,6 +1050,7 @@ test('in a real browser at 1366 and 390 px: the „Kody” tab makes a code and 
       assert.deepEqual(codes.findPromo(`PROC${w}`).percents, { plans: { p7: 50, pinf: 25 }, packs: {} });
 
       // A cape from a photo: the panel makes the texture, shows it, sends it; the item is on the list with its picture.
+      await page.locator('.ann-kind', { hasText: 'Peleryna z obrazka' }).click();
       await page.locator('#item-name').fill(`Peleryna ${w}`);
       await page.locator('#item-code').fill(`foto${w}`);
       assert.equal(await page.locator('#item-code').inputValue(), `FOTO${w}`, 'written in capitals while typing');
@@ -1044,11 +1083,45 @@ test('in a real browser at 1366 and 390 px: the „Kody” tab makes a code and 
         await page.locator('#item-list .title', { hasText: `${name} ${w}` }).waitFor();
         check(codes.itemByCode(`${name.toUpperCase()}${w}`));
       }
-      // The other kinds: a hat from Hammer+.
-      await page.locator('.ann-kind', { hasText: 'Dodatek z Hammer+' }).click();
+      // „Rzecz z launchera”: everything there is, on shelves and by name, with pictures – a title, picked and saved.
+      assert.deepEqual([await page.locator('#item-picture-block').isVisible(), await page.locator('#item-ref-block').isVisible()], [true, false], 'the next one starts with the same kind');
+      await page.locator('.ann-kind', { hasText: 'Rzecz z launchera' }).click();
       assert.deepEqual([await page.locator('#item-picture-block').isVisible(), await page.locator('#item-ref-block').isVisible()], [false, true]);
-      await page.locator('#item-slot').selectOption('hat');
-      assert.match(await page.locator('#item-ref').textContent(), /Korona/);
+      const shelves = await page.locator('#item-shelves button').allTextContents();
+      assert.match(shelves.join(' '), /Wszystko \(\d+\) 🏷️ Tytuły \(28\) ⚡ Wejścia \(12\) 🎨 Graffiti \(20\) 🧣 Peleryny \(46\) 👕 Ubrania \(64\)/);
+      await page.locator('#item-code').fill(`tytul${w}`);
+      await page.locator('#item-save').click();
+      assert.match(await page.locator('#item-error').textContent(), /Wybierz z listy rzecz/);
+      await page.locator('#item-shelves button', { hasText: 'Tytuły' }).click();
+      await page.locator('#item-search').fill('krol pvp');
+      assert.equal(await page.locator('#item-things .gw-thing').count(), 1, 'found without Polish letters');
+      await page.locator('#item-things .gw-thing').click();
+      assert.equal(await page.locator('#item-name').inputValue(), 'Tytuł: Król PvP', 'named by itself');
+      await page.locator('#item-search').fill('');
+      await page.locator('#item-things .gw-thing', { hasText: 'Weteran' }).click();
+      assert.equal(await page.locator('#item-name').inputValue(), 'Tytuł: Weteran', 'the name follows the choice until it is written by hand');
+      assert.match(await page.locator('#item-picked').textContent(), /Kod daje: Tytuł nad nickiem\s*Weteran/);
+      await page.waitForFunction(() => [...document.querySelectorAll('#item-things img, #item-picked img')].slice(0, 12).every((img) => img.complete && img.naturalWidth > 0));
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, 'no sideways scrolling');
+      if (shots) {
+        await page.evaluate(() => (document.getElementById('toast').hidden = true));
+        await page.locator('#item-form').screenshot({ path: `${shots}/kody-rzecz-${w}.png` });
+      }
+      await page.locator('#item-save').click();
+      const title = page.locator('#item-list .code-item', { hasText: `TYTUL${w}` });
+      await title.waitFor();
+      assert.deepEqual(codes.itemByCode(`TYTUL${w}`).ref, { slot: 'title', id: 'title_veteran' });
+      assert.equal(await title.locator('.pill').first().textContent(), 'Tytuł nad nickiem: Weteran');
+      assert.equal(await title.locator('.item-thumb img').count(), 1);
+      // „Edytuj” brings the choice back; another thing – an emote – takes its place under the same code
+      await title.getByRole('button', { name: /Edytuj/ }).click();
+      assert.match(await page.locator('#item-picked').textContent(), /Weteran/);
+      await page.locator('#item-shelves button', { hasText: 'Emotki' }).click();
+      await page.locator('#item-things .gw-thing', { hasText: 'Dab' }).click();
+      if (shots) await page.locator('#item-ref-block').screenshot({ path: `${shots}/kody-rzecz-emotka-${w}.png` });
+      await page.locator('#item-save').click();
+      await page.locator('#item-list .pill', { hasText: 'Emotka: Dab' }).first().waitFor();
+      assert.deepEqual([codes.itemByCode(`TYTUL${w}`).emote, codes.itemByCode(`TYTUL${w}`).ref], ['dab', undefined]);
       // „Kto ma”: the list of owners opens.
       await page.locator('#item-list .code-item', { hasText: 'Peleryna Zima 2026' }).getByRole('button', { name: /Kto ma/ }).click();
       await page.locator('.code-owners').first().waitFor();

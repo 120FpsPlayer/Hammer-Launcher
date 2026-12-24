@@ -68,7 +68,8 @@ function item(fields) {
 test('the list is built from the catalogue each time: every look of the Sklep, the items on a code, a new kind by itself', async () => {
   guild = await fakes.server({});
   const list = rewards.things();
-  assert.deepEqual(list.filter((t) => t.group !== 'item').map((t) => t.key), shop.FOR_SALE.map((e) => e.key), 'every thing of the Sklep, in its order');
+  assert.deepEqual(list.filter((t) => t.group !== 'item' && !t.earned).map((t) => t.key), shop.FOR_SALE.map((e) => e.key), 'every thing of the Sklep, in its order');
+  assert.deepEqual(list.filter((t) => t.earned).map((t) => t.key), codes.EARNED_TITLES.map((id) => `title/${id}`), 'and the titles nobody sells – a prize may give one');
   assert.ok(!list.some((t) => t.key.startsWith('sky/')), 'skies are not sold – Hammer+ gives them');
   assert.ok(list.find((t) => t.key === 'cape/gold').picture.startsWith('/assets/launcher/cape-gold.png'), 'a picture where the website has one');
   assert.equal(list.find((t) => t.key === 'cape/galaxy').moving, true);
@@ -80,7 +81,7 @@ test('the list is built from the catalogue each time: every look of the Sklep, t
   const gone = item({ code: 'KORONA2', name: 'Pusta', maxPeople: 1 });
   gone.owners.push({ mc: mcOf('Ktos'), nick: 'Ktos', at: 1, n: 1, until: null });
   const now = rewards.things();
-  assert.deepEqual(now.find((t) => t.key === `item/${crown.id}`).item, { type: 'cosmetic', typeName: 'Dodatek z Hammer+', code: 'KORONA1', og: true, left: 2, active: true });
+  assert.deepEqual(now.find((t) => t.key === `item/${crown.id}`).item, { type: 'cosmetic', typeName: 'Czapka', code: 'KORONA1', og: true, left: 2, active: true });
   assert.equal(now.find((t) => t.key === `item/${gone.id}`), undefined, 'sold out – not offered');
   assert.equal(rewards.groups(now).at(-1).name, 'Przedmioty na kod');
 
@@ -476,7 +477,7 @@ test('/giveaway start nagroda-bota: three prizes from the suggestions – młotk
   assert.deepEqual((await suggest(owner(), 'zlota')).map((c) => c.value).slice(0, 2), ['cape/gold', 'halo/halo'], 'without Polish letters too');
   assert.match((await suggest(owner(), 'anielskie skrzy'))[0].name, /^🦋 Skrzydła: Anielskie · 700 🔨 w Sklepie$/);
   const og = item({ code: 'SLASHOG', maxPeople: 4 });
-  assert.deepEqual((await suggest(admin, 'slashog')).map((c) => [c.name, c.value]), [['🎁 Korona OG · Dodatek z Hammer+ · OG · zostało 4', `item/${og.id}`]]);
+  assert.deepEqual((await suggest(admin, 'slashog')).map((c) => [c.name, c.value]), [['🎁 Korona OG · Czapka · OG · zostało 4', `item/${og.id}`]]);
   // the giveaway picked in /giveaway end is still the giveaway list
   const ends = await suggest(owner(), '', 'giveaway');
   assert.ok(Array.isArray(ends));

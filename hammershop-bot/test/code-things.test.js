@@ -1,0 +1,95 @@
+'use strict';
+
+// What a code (and a giveaway) can give: the one list of everything the launcher has – its pictures on the website, the
+// panel's shelves, and Hammer AI finding a thing by the name the owner says.
+
+process.env.BOT_PROFILE = 'launcher';
+process.env.DATA_DIR = require('node:fs').mkdtempSync(require('node:path').join(require('node:os').tmpdir(), 'hs-things-'));
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const codes = require('../src/web/codes');
+const shop = require('../src/web/shop');
+const rewards = require('../src/features/giveawayrewards');
+const actions = require('../src/web/agentactions');
+
+const PUBLIC = path.join(__dirname, '..', 'web', 'public');
+const looks = rewards.looks();
+
+test('everything a code can unlock is on the list – the titles to earn too, never a sky or the owner’s title', () => {
+  const keys = looks.map((t) => t.key);
+  const every = [...Object.entries(codes.UNLOCKS).flatMap(([slot, ids]) => ids.map((id) => `${slot}/${id}`)), ...codes.UNLOCK_EMOTES.map((id) => `emote/${id}`)];
+  assert.deepEqual([...keys].sort(), every.sort());
+  assert.deepEqual(looks.filter((t) => t.earned).map((t) => t.key.slice('title/'.length)), [...codes.EARNED_TITLES]);
+  assert.ok(!keys.some((key) => key.startsWith('sky/') || key.includes('ceo')));
+  // a prize too: a giveaway or a gift code gives „OG” by name
+  assert.deepEqual(rewards.resolve('Tytuł nad nickiem: Weteran').part, { type: 'thing', key: 'title/title_veteran', name: 'Tytuł nad nickiem: Weteran' });
+});
+
+test('every thing has its small picture on the website (tools/render-things.js, render-styles.py, render-capes.py)', () => {
+  const none = looks.filter((t) => !t.picture).map((t) => t.key);
+  assert.deepEqual(none, ['cape/design', 'cape/custom'], 'only one’s own cape has no picture');
+  for (const t of looks) if (t.picture) assert.ok(fs.statSync(path.join(PUBLIC, t.picture)).size > 60, t.key);
+  // nothing left behind by a thing that is gone
+  const used = new Set(looks.map((t) => path.basename(t.picture ?? '')));
+  assert.deepEqual(fs.readdirSync(path.join(PUBLIC, 'assets', 'launcher', 'rzeczy')).filter((f) => !used.has(f)), []);
+});
+
+test('the panel has a shelf for every kind', () => {
+  const src = fs.readFileSync(path.join(PUBLIC, 'assets', 'admin.js'), 'utf8');
+  const block = src.slice(src.indexOf('var SHELVES = ['), src.indexOf('];', src.indexOf('var SHELVES = [')));
+  const onShelves = [...block.matchAll(/kinds: \[([^\]]*)\]/g)].flatMap((m) => [...m[1].matchAll(/'(\w+)'/g)].map((x) => x[1]));
+  assert.equal(new Set(onShelves).size, onShelves.length, 'no kind on two shelves');
+  assert.deepEqual([...new Set(looks.map((t) => t.group))].filter((kind) => !onShelves.includes(kind)), []);
+});
+
+test('Hammer AI: przedmiot_na_kod takes what the owner says – a title by its name, any kind; the owner’s own title is refused', async () => {
+  const ask = async (rodzaj, ktory) => {
+    const ctx = { actions: [] };
+    const said = await actions.prepare('przedmiot_na_kod', { nazwa: 'Nagroda', kod: 'NAGRODA1', rodzaj, ktory, ile_osob: 0, na_ile_dni: 0, og: false, tylko_hammer_plus: false, nicki: '' }, ctx);
+    return { said, card: ctx.actions.at(-1)?.fields ?? null };
+  };
+  for (const [kind, words, id] of [
+    ['title', 'Król PvP', 'title_pvpking'], ['title', 'tytuł legenda', 'title_legend'], ['title', 'og', 'title_og'], ['title', 'title_boss', 'title_boss'],
+    ['entrance', 'portal', 'entrance_portal'], ['spray', 'pizza', 'spray_pizza'], ['shield', 'ognista', 'shield_fire'], ['wings', 'anielskie skrzydła', 'angel'], ['shirt', 'hoodie', 'hoodie'], ['emote', 'Taniec we dwoje', 'duodance'],
+  ]) {
+    const { said, card } = await ask(kind, words);
+    assert.deepEqual([card?.slot, card?.id], [kind, id], `${kind} „${words}”: ${said}`);
+  }
+  assert.equal((await ask('title', 'Legenda')).card.label, 'Tytuł nad nickiem: Legenda');
+  const own = { actions: [] };
+  await actions.prepare('przedmiot_na_kod', { nazwa: 'Nagroda', kod: '', rodzaj: 'title', ktory: 'Król PvP', ile_osob: 1, na_ile_dni: 0, og: false, tylko_hammer_plus: false, nicki: '' }, own);
+  assert.match(own.actions[0].fields.code, /^KROLPVP\d{3}$/, 'a code made of the thing’s name');
+  const ceo = await ask('title', 'CEO');
+  assert.equal(ceo.card, null);
+  assert.match(ceo.said, /„CEO” ma tylko właściciel/);
+  const unknown = await ask('title', 'Admin');
+  assert.equal(unknown.card, null);
+  assert.match(unknown.said, /Do wyboru: .*title_pvpking \(Król PvP\)/);
+  assert.match((await ask('nic', 'x')).said, /Rodzaj: emote, cape, .*title, entrance, spray/);
+  // the kinds the model may name are all there are
+  const { enum: kinds } = actions.TOOLS.find((t) => t.name === 'przedmiot_na_kod').input_schema.properties.rodzaj;
+  assert.deepEqual([...kinds].sort(), ['emote', ...Object.keys(codes.UNLOCKS)].sort());
+});
+
+test('while the launcher that brings a thing is not published, the pickers say which one it needs', () => {
+  const store = require('../src/web/store');
+  const real = store.currentRelease;
+  try {
+    store.currentRelease = () => ({ version: '2.0.5' });
+    const now = rewards.looks();
+    assert.equal(now.find((t) => t.key === 'title/title_legend').waits, '2.0.6');
+    assert.equal(now.find((t) => t.key === 'cape/gold').waits, undefined);
+    store.currentRelease = () => ({ version: '2.0.6' });
+    assert.ok(rewards.looks().every((t) => !t.waits));
+  } finally {
+    store.currentRelease = real;
+  }
+  assert.equal(shop.needsLauncher({ type: 'cosmetic', ref: { slot: 'title', id: 'title_og' } }, '2.0.5'), '2.0.6');
+  assert.equal(shop.needsLauncher({ type: 'cosmetic', ref: { slot: 'title', id: 'title_og' } }, '2.0.10'), null);
+  assert.equal(shop.needsLauncher({ type: 'cosmetic', ref: { slot: 'hat', id: 'crown' } }, '2.0.1'), null);
+  assert.equal(shop.needsLauncher({ type: 'cape' }, '2.0.1'), null);
+});

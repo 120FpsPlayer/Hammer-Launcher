@@ -576,6 +576,16 @@ button.link:hover, .journal a:hover { text-decoration: underline; }
 .item-thumb { flex: none; border-radius: 8px; border: 1px solid var(--line); background: #0f0b08; }
 .item-thumb.pixel { image-rendering: pixelated; width: 40px; height: 64px; }
 canvas.item-thumb.pixel[width="64"] { width: 48px; height: 48px; }
+.item-thumb.look { display: grid; place-items: center; min-width: 48px; min-height: 48px; border: 0; background: none; }
+.item-thumb.look .gw-pic { width: 48px; height: 48px; }
+.item-thumb.look .gw-pic.plate { width: 112px; height: 40px; }
+/* „Przedmiot na kod” → „Która rzecz”: what is chosen, above the list */
+.item-picked { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; min-height: 48px; padding: 10px 12px; border: 1px dashed var(--line-2); border-radius: var(--radius-m); background: #ffffff04; }
+.item-picked.on { border: 1px solid #5fd08a66; background: radial-gradient(120% 160% at 0% 0%, #5fd08a1a, transparent 70%), #0f0b08; }
+.item-picked .gw-pic { width: 56px; height: 56px; }
+.item-picked .gw-pic.plate { width: 148px; }
+.item-picked .gw-thing-text b { font-size: 15px; }
+.item-picked .item-waits { flex: 1 1 100%; }
 .item-thumb.icon { display: grid; place-items: center; width: 48px; height: 48px; font-size: 24px; background: radial-gradient(80% 80% at 50% 30%, #ffa94d22, transparent 70%), #0f0b08; }
 @media (max-width: 560px) {
   .item-picture { grid-template-columns: 96px minmax(0, 1fr); }
@@ -585,6 +595,8 @@ canvas.item-thumb.pixel[width="64"] { width: 48px; height: 48px; }
 input[type="datetime-local"] { width: 100%; min-height: 40px; padding: 9px 12px; border-radius: var(--radius-s); border: 1px solid #ffffff1c; background: #0f0b08; color: var(--text); font: inherit; color-scheme: dark; }
 input[type="datetime-local"]:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px #ffa94d2b; }
 .code-who { display: grid; gap: 10px; }
+/* the date with its calendar button needs more room than the two numbers beside it */
+@media (min-width: 761px) { .code-who .fields.three { grid-template-columns: minmax(0, 1fr) minmax(236px, 1.3fr) minmax(0, 1fr); } }
 /* The promo discount is a percentage: the „%” sits on the field's right, like a unit. */
 .code-row.promo-percent { position: relative; }
 .code-row.promo-percent > input { padding-right: 38px; }
@@ -764,9 +776,14 @@ input[type="datetime-local"]:focus { outline: none; border-color: var(--accent);
 .gw-thing:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .gw-thing.on { border-color: #5fd08a80; background: #5fd08a12; }
 .gw-thing:disabled { opacity: .5; cursor: not-allowed; }
-.gw-pic { flex: none; width: 40px; height: 40px; border-radius: 8px; object-fit: contain; image-rendering: pixelated; background: #0f0b08; border: 1px solid var(--line); }
-.gw-pic.strip { box-sizing: border-box; padding: 0 7px; object-fit: cover; object-position: 50% 0; }
+.gw-pic { flex: none; box-sizing: border-box; width: 44px; height: 44px; border-radius: 8px; object-fit: contain; image-rendering: pixelated; background: #0f0b08; border: 1px solid var(--line); }
+.gw-pic.strip { padding: 0 8px; object-fit: cover; object-position: 50% 0; }
+.gw-pic.smooth { image-rendering: auto; padding: 2px; }
+.gw-pic.plate { width: 104px; padding: 2px 4px; background: radial-gradient(90% 120% at 50% 50%, #ffa94d14, transparent 75%), #0f0b08; }
 .gw-pic.icon { display: grid; place-items: center; font-size: 20px; }
+.gw-thing.plated { flex-direction: column; align-items: stretch; gap: 5px; padding: 6px 8px 8px; }
+.gw-thing.plated .gw-pic.plate { width: 100%; height: 40px; }
+.gw-thing.plated .gw-thing-text { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; padding: 0 2px; }
 .gw-thing-text { display: grid; min-width: 0; line-height: 1.3; }
 .gw-thing-text b { font-weight: 600; font-size: 13.5px; overflow-wrap: anywhere; }
 .gw-thing-text .small { overflow-wrap: anywhere; }

@@ -1436,7 +1436,7 @@ textarea.input.prose{font-family:inherit;font-size:13.5px;line-height:1.5}
 .codes-body{display:grid;grid-template-columns:minmax(200px,.8fr) minmax(0,1.2fr);gap:12px 18px;align-items:start}
 @container (max-width:520px){.codes-body{grid-template-columns:minmax(0,1fr)}}
 .codes-empty{margin:0;align-self:center;padding:12px 14px;border-radius:var(--r2);border:1px dashed rgba(var(--gold-glow),.28);background:rgba(var(--gold-glow),.04)}
-.code-items{display:grid;gap:8px;max-height:204px;overflow:auto;padding-right:2px}
+.code-items{display:grid;gap:8px;max-height:min(46vh,430px);overflow:auto;padding-right:2px}
 .code-item{display:grid;grid-template-columns:52px minmax(0,1fr) auto;align-items:center;gap:10px;padding:8px 10px 8px 8px;border-radius:var(--r2);background:var(--bg2);border:1px solid var(--line);min-width:0}
 .code-item.og{border-color:rgba(var(--gold-glow),.42);background:linear-gradient(100deg,rgba(var(--gold-glow),.10),transparent 70%),var(--bg2)}
 .code-item.on{border-color:rgba(var(--gold-glow),.6)}

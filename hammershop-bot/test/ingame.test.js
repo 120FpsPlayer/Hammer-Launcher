@@ -230,5 +230,5 @@ test('„CEO” is the title of one Minecraft account: nobody else can wear, buy
   assert.ok(!shop.BUILT_IN.some((e) => e.id === 'title_ceo'), 'not in the catalogue, so not in the deal, the prizes and the offers');
   assert.ok(!codes.UNLOCKS.title.includes('title_ceo'), 'a code cannot name it');
   assert.ok(!require('../src/web/plusset').coversSlot('title', 'title_ceo'));
-  assert.throws(() => codes.addItem({ code: 'CEODLAMNIE', name: 'CEO', type: 'cosmetic', slot: 'title', ref: 'title_ceo' }, null), /Wybierz dodatek/);
+  assert.throws(() => codes.addItem({ code: 'CEODLAMNIE', name: 'CEO', type: 'cosmetic', slot: 'title', ref: 'title_ceo' }, null), /Wybierz rzecz, którą kod ma dawać/);
 });

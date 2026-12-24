@@ -76,7 +76,8 @@
  *   POST   pings/panel           (owner) { channel (id or name), text? } → { url, channelId, channelName } – a card with
  *                                the „Wybierz powiadomienia” button (a click opens the member's own private list)
  *   GET    codes                 → „Kody” (Hammer Launcher's site – src/web/codes.js): { promos, items, plans, currency,
- *                                unlocks, emotes, canPromo, support ({ percent, days } | null), gifts (only for CEO /
+ *                                looks (what an item on a code can give: every thing of the launcher, also the titles
+ *                                to earn – src/features/giveawayrewards.js), canPromo, support ({ percent, days } | null), gifts (only for CEO /
  *                                Co-CEO), giftPrizes (the prize picker's things), canGift }
  *   POST   codes/promos          (owner – it is money) { code, kind: 'promo' | 'creator', discountType: 'amount' | 'percent',
  *                                amount (zł) | percent, maxUses?, oncePerPerson, firstOnly, expiresAt?, plus? (works on
@@ -654,10 +655,7 @@ function codesJson(h, owner, canGift = owner) {
     support: shop.supportTerms(), // „Wspieraj twórcę”: { percent, days } | null – said beside a creator code
     currency: h.currency(),
     minimum: codes.minimum(h.currency()),
-    unlocks: codes.UNLOCKS,
-    emotes: codes.UNLOCK_EMOTES,
-    slots: codes.SLOT_NAMES,
-    names: codes.NAMES,
+    looks: giveawayRewardsLib.looks(), // everything the launcher has that an item on a code can give, with pictures
     site: h.publicUrl?.() || '',
     canPromo: owner,
     // „Kody-prezenty” – real młotki and Hammer+: listed for the ones who may make them (as giveaways: CEO and Co-CEO)
@@ -1514,7 +1512,7 @@ async function api(req, res, url, h) {
     if (kind === 'items') {
       if (method === 'POST' && !key) {
         const item = codes.addItem(body, user.id);
-        await log(`🎁 Przedmiot na kod **${item.code}**: ${item.name} (${codes.TYPE_NAMES[item.type]}${item.og ? ', OG' : ''}${item.maxPeople ? `, ${item.maxPeople} szt.` : ''})`);
+        await log(`🎁 Przedmiot na kod **${item.code}**: ${item.name} (${codes.kindName(item)}${item.og ? ', OG' : ''}${item.maxPeople ? `, ${item.maxPeople} szt.` : ''})`);
         return h.send(res, 200, { item: codes.itemRow(item) });
       }
       if (method === 'DELETE' && key && sub === 'owners' && mc) {

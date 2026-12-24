@@ -170,14 +170,14 @@ const TOOLS = [
   {
     name: 'przedmiot_na_kod',
     description:
-      `Przygotuj przedmiot na kod: gracz wpisuje kod w Hammer Launcherze (Skórka → „Mam kod”) i dostaje dodatek, emotkę albo skórkę przedmiotu z Hammer+ na swoje konto – bez Hammer+. ${CARD} ` +
-      'Pelerynę albo skina z obrazka robi się w Panel admina → Kody (tam wgrywa się obrazek) – wtedy powiedz to właścicielowi zamiast przygotowywać kartę.',
+      `Przygotuj przedmiot na kod: gracz wpisuje kod w Hammer Launcherze (Skórka → „Mam kod”) i dostaje jedną rzecz na swoje konto – bez Hammer+: tytuł (rangę) nad nickiem, wejście z efektem, graffiti, ubranie, dodatek, pelerynę, skórkę przedmiotu albo emotkę. ${CARD} ` +
+      'Kilka rzeczy naraz, młotki albo Hammer+ → kod_prezent. Pelerynę albo skina z obrazka robi się w Panel admina → Kody (tam wgrywa się obrazek) – wtedy powiedz to właścicielowi zamiast przygotowywać kartę.',
     strict: true,
     input_schema: object({
       nazwa: str('Nazwa, którą zobaczą gracze, np. „Korona Zimy 2026”'),
       kod: str('Kod, np. KORONA2026 (4–24 znaki), albo "" = wymyśl sam'),
-      rodzaj: oneOf(['cape', 'wings', 'halo', 'hat', 'pet', 'trail', 'emote', ...codes.ITEM_SKIN_SLOTS, ...codes.STYLE_SLOTS, 'spray', ...codes.WARDROBE_SLOTS], 'cape = jedna z peleryn Hammer+, wings, halo, hat, pet, trail (smuga), emote, skórka przedmiotu: sword (miecz), pickaxe (kilof), bow (łuk), shield (tarcza), axe (siekiera), trident (trójząb), title (tytuł nad nickiem), entrance (wejście z efektem), spray (graffiti), albo garderoba: shirt (koszulka / bluza), pants (spodnie), shoes (buty), hands (na dłonie), neck (na szyję), face (na twarz), back (na plecy), aura'),
-      ktory: str('Id dodatku, emotki albo skórki (np. crown, angel, fox, dance, sword_fire) – lista w opisie błędu, gdy nie wiesz'),
+      rodzaj: oneOf(['cape', 'wings', 'halo', 'hat', 'pet', 'trail', 'emote', ...codes.ITEM_SKIN_SLOTS, ...codes.STYLE_SLOTS, 'spray', ...codes.WARDROBE_SLOTS], 'cape = jedna z peleryn Hammer+, wings, halo, hat, pet, trail (smuga), emote, skórka przedmiotu: sword (miecz), pickaxe (kilof), bow (łuk), shield (tarcza), axe (siekiera), trident (trójząb), title (tytuł, „ranga” nad nickiem), entrance (wejście z efektem), spray (graffiti); garderoba: shirt (koszulka / bluza), pants (spodnie), shoes (buty), hands (na dłonie), neck (na szyję), face (na twarz), back (na plecy), aura'),
+      ktory: str('Nazwa albo id rzeczy, np. „Król PvP”, „Anielskie”, crown, sword_fire – gdy nie wiesz, wpisz, co powiedział właściciel: w odpowiedzi dostaniesz listę'),
       ile_osob: int('Ile osób może go dostać (0 = bez limitu)'),
       na_ile_dni: int('Na ile dni od wpisania kodu (0 = na zawsze)'),
       og: bool('Odznaka OG w launcherze (z numerem sztuki)'),
@@ -242,11 +242,11 @@ const TOOLS = [
   {
     name: 'kod_prezent',
     description:
-      `Przygotuj kod-prezent: jeden kod, który daje naraz młotki 🔨, Hammer+ na dni albo na zawsze i rzeczy ze Sklepu (peleryny, skrzydła, emotki, skórki przedmiotów…) lub przedmioty na kod z „Kodów” – np. paczkę kosmetyków albo jedną kosmetykę. ${CARD} ` +
+      `Przygotuj kod-prezent: jeden kod, który daje naraz młotki 🔨, Hammer+ na dni albo na zawsze i rzeczy z launchera (tytuły nad nickiem, wejścia, graffiti, ubrania, peleryny, skrzydła, emotki, skórki przedmiotów…) lub przedmioty na kod z „Kodów” – np. paczkę kosmetyków albo jedną kosmetykę. ${CARD} ` +
       'Gracz wpisuje kod w Hammer Launcherze (Skórka → „Mam kod”) i wszystko trafia na konto Minecraft zalogowane w launcherze. Każde konto może użyć kodu raz; ile osób – ile_osob. Kod jest do rozdania (np. w konkursie, w nagrodę), nie zamienia się go na pieniądze. Nazwy rzeczy: giveaway_discord z operacją "nagrody".',
     strict: true,
     input_schema: object({
-      nagrody: str('Co daje kod, po przecinku – „1000 młotków”, „Hammer+ 30 dni” / „Hammer+ na zawsze”, rzeczy ze Sklepu po nazwie albo kluczu, przedmioty na kod po nazwie albo kodzie'),
+      nagrody: str('Co daje kod, po przecinku – „1000 młotków”, „Hammer+ 30 dni” / „Hammer+ na zawsze”, rzeczy z launchera jako „Rodzaj: Nazwa” (np. „Tytuł nad nickiem: Legenda”), przedmioty na kod po nazwie albo kodzie'),
       nazwa: str('Nazwa kodu widoczna w panelu i w launcherze, np. „Paczka świąteczna”, albo "" = z nagród'),
       kod: str('Własny kod (4–24 znaki: litery, cyfry, „-”, „_”) albo "" = losowy (HG-XXXX-XXXX-XXXX – najbezpieczniejszy)'),
       ile_osob: int('Ilu osobom (kontom Minecraft) kod może zadziałać – zwykle 1'),
@@ -350,7 +350,7 @@ function panelState(ctx, { full = false } = {}) {
         ...(row.reward && { nagroda_tworcy: row.rewardLabel, konto_minecraft_tworcy: row.creator?.nick ?? null, mlotki_dla_tworcy_dotad: row.rewarded }),
       };
     }),
-    przedmioty_na_kod: codes.items().slice(0, 15).map((i) => ({ kod: i.code, nazwa: i.name, rodzaj: codes.TYPE_NAMES[i.type], ma_go: i.owners.length, limit: i.maxPeople })),
+    przedmioty_na_kod: codes.items().slice(0, 15).map((i) => ({ kod: i.code, nazwa: i.name, rodzaj: codes.kindName(i), ma_go: i.owners.length, limit: i.maxPeople })),
     komunikat: alert ? { tekst: alert.text, poziom: alert.level } : null,
     sklep: shopState(currency, { full }),
     powiadomienia_na_priv: pingsJob(ctx),
@@ -590,6 +590,30 @@ function prepareGift(input, ctx) {
   return READY(`Kod-prezent: ${parts.map(rewardsLib.partWords).join(', ')} – dla ${people === 1 ? '1 osoby' : `${people} osób`}`);
 }
 
+/**
+ * The thing the owner (or the model) named, among those of its kind: an id („title_pvpking”, „pvpking”), its Polish name
+ * („Król PvP”, „tytuł Król PvP”) or the only one whose name has these words. Not found → what was typed, lower case.
+ */
+function thingId(slot, typed, allowed) {
+  const raw = String(typed ?? '').trim().toLowerCase();
+  const all = [...allowed, ...(slot === 'title' ? codes.OWNER_TITLES : [])];
+  if (all.includes(raw)) return raw;
+  if (all.includes(`${slot}_${raw}`)) return `${slot}_${raw}`;
+  const { fold } = rewardsLib;
+  const kind = fold(slot === 'emote' ? 'emotka' : codes.SLOT_NAMES[slot]).split(' ');
+  const words = fold(raw).split(/[\s:,.()–-]+/).filter(Boolean);
+  const own = words.filter((w) => !kind.includes(w)); // „tytuł Legenda” → „legenda”
+  const names = all.map((id) => ({ id, name: fold(codes.NAMES[slot]?.[id] ?? id) }));
+  for (const wanted of [words, own]) {
+    if (!wanted.length) continue;
+    const exact = names.filter((n) => n.name === wanted.join(' '));
+    if (exact.length === 1) return exact[0].id;
+    const loose = names.filter((n) => wanted.every((w) => n.name.split(' ').includes(w)));
+    if (loose.length === 1) return loose[0].id;
+  }
+  return raw;
+}
+
 function findPlan(wanted) {
   const w = String(wanted ?? '').trim().toLowerCase();
   if (!w) return null;
@@ -793,18 +817,22 @@ function prepare(name, input, ctx) {
       const name = oneLine(input.nazwa, 40);
       if (!name) return 'Przedmiot potrzebuje nazwy, którą zobaczą gracze.';
       const slot = input.rodzaj;
-      const id = String(input.ktory ?? '').trim().toLowerCase();
       const allowed = slot === 'emote' ? codes.UNLOCK_EMOTES : codes.UNLOCKS[slot];
-      if (!allowed) return 'Rodzaj: cape, wings, halo, hat, pet, trail, emote, sword, pickaxe, bow, shirt, pants, shoes, hands, neck, face, back albo aura.';
+      if (!allowed) return `Rodzaj: emote, ${Object.keys(codes.UNLOCKS).join(', ')}.`;
+      const id = thingId(slot, input.ktory, allowed);
+      if (slot === 'title' && codes.OWNER_TITLES.includes(id)) return 'Tytuł „CEO” ma tylko właściciel, na swoim koncie Minecraft – nie da się go dać na kod. Zaproponuj inny tytuł.';
       if (!allowed.includes(id)) return `Nie ma takiego (${slot}: „${oneLine(id, 30)}”). Do wyboru: ${allowed.map((x) => `${x} (${codes.NAMES[slot]?.[x] ?? x})`).join(', ')}.`;
-      const code = codes.normalize(input.kod) || `${id.toUpperCase().slice(0, 10)}${Math.floor(100 + Math.random() * 900)}`;
+      // a code of its own: the thing's name and three digits („KROLPVP482”)
+      const stem = rewardsLib.fold(codes.NAMES[slot]?.[id] ?? id).replace(/[^a-z0-9]/g, '').toUpperCase().slice(0, 12);
+      const code = codes.normalize(input.kod) || `${stem || 'KOD'}${Math.floor(100 + Math.random() * 900)}`;
       if (!codes.CODE.test(code)) return `Kod „${code}” nie pasuje: 4–24 znaki – litery, cyfry, „-” i „_”.`;
       if (codes.findPromo(code) || codes.itemByCode(code)) return `Kod ${code} już jest – zaproponuj inny.`;
       push(ctx, {
         type: 'codeitem',
         fields: { name, code, slot, id, label: `${slot === 'emote' ? 'Emotka' : codes.SLOT_NAMES[slot]}: ${codes.NAMES[slot]?.[id] ?? id}`, maxPeople: input.ile_osob > 0 ? input.ile_osob : '', days: input.na_ile_dni > 0 ? input.na_ile_dni : '', og: input.og === true, plusOnly: input.tylko_hammer_plus === true, nicks: oneLine(input.nicki, 400) },
       });
-      return READY(`Przedmiot na kod ${code}: ${name}`);
+      const waits = shop.waitsFor(shop.BUILT_IN.find((e) => e.kind === slot && e.id === id));
+      return READY(`Przedmiot na kod ${code}: ${name}`) + (waits ? ` Powiedz właścicielowi: tę rzecz ma dopiero Hammer Launcher ${waits} – trzeba go opublikować, zanim rozda kod.` : '');
     }
 
     case 'powiadomienia_na_priv':

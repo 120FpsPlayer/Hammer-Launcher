@@ -39,12 +39,13 @@
  *
  * 2. Przedmioty na kod – cosmetics a player gets by typing a code in Hammer Launcher (Skórka → „Mam kod”): a cape made
  *    from a picture (Hammer Client downloads it: GET /api/launcher/items/<key>.png), a skin (it goes into the launcher's
- *    skin library), or one of the Hammer+ cosmetics / emotes unlocked without Hammer+ – with limits on who and how many.
+ *    skin library), or anything the launcher has – a title over the nickname, an entrance, a graffiti, clothes, wings, a pet, an
+ *    item skin, a cape, an emote… (UNLOCKS, UNLOCK_EMOTES) – unlocked without Hammer+, with limits on who and how many.
  *
  *    item = { id (10 hex), code, name, description, type ('cape' | 'skin' | 'cosmetic' | 'emote'),
  *      picture { file, hash, width, height } (cape, skin), variant ('classic' | 'slim', skin),
- *      ref { slot ('cape' | 'wings' | 'halo' | 'hat' | 'pet' | 'trail' | 'sword' | 'pickaxe' | 'bow'), id } (cosmetic – the
- *      last three are item skins), emote (id, emote),
+ *      ref { slot (a key of UNLOCKS: 'cape', 'wings', 'shirt', 'sword', 'title', 'entrance', 'spray'…), id } (cosmetic),
+ *      emote (id, emote),
  *      og (an „OG” badge), maxPeople | null, plusOnly, nicks [only these Minecraft accounts, lower case] , expiresAt (ms:
  *      the code works until then) | null, days (how long the item stays after redeeming) | null = forever, active,
  *      price (młotki 🔨 – the item is also sold in the launcher's „Sklep”, src/web/shop.js) | null = only on the code,
@@ -70,6 +71,7 @@ const PROMO_KINDS = ['promo', 'creator'];
 /** A creator's channels, in the order the panel shows them. */
 const CREATOR_PLATFORMS = ['tiktok', 'twitch', 'kick', 'youtube'];
 const ITEM_TYPES = ['cape', 'skin', 'cosmetic', 'emote'];
+const THINGS = ['cosmetic', 'emote']; // what the launcher has already – picked from a list, no picture of one's own
 const MAX_PROMOS = 300;
 const MAX_ITEMS = 200;
 const MAX_OWNERS = 100_000;
@@ -255,7 +257,9 @@ const NAMES = Object.freeze({
   },
   emote: { wave: 'Machanie', dance: 'Taniec', clap: 'Oklaski', cheer: 'Radość', bow: 'Ukłon', facepalm: 'Facepalm', point: 'Tam!', dab: 'Dab', floss: 'Floss', robot: 'Robot', guitar: 'Gitara', zombie: 'Zombie', salute: 'Salut', tpose: 'T-pose', laugh: 'Beka', cry: 'Płacz', kick: 'Kopniak', think: 'Hmm…', boxing: 'Boks', jacks: 'Pajacyki', chicken: 'Kurczak', hug: 'Przytulas', duodance: 'Taniec we dwoje' },
 });
-const TYPE_NAMES = { cape: 'Peleryna z obrazka', skin: 'Skin', cosmetic: 'Dodatek z Hammer+', emote: 'Emotka z Hammer+' };
+const TYPE_NAMES = { cape: 'Peleryna z obrazka', skin: 'Skin', cosmetic: 'Rzecz z launchera', emote: 'Emotka' };
+/** What an item on a code is, in a word or three: „Tytuł nad nickiem”, „Skrzydła”, „Emotka”, „Peleryna z obrazka”. */
+const kindName = (item) => (item.type === 'cosmetic' ? SLOT_NAMES[item.ref?.slot] : null) ?? TYPE_NAMES[item.type] ?? item.type;
 
 const problem = (status, message) => Object.assign(new Error(message), { status });
 const normalize = (code) => String(code ?? '').trim().toUpperCase();
@@ -749,19 +753,21 @@ function itemFields(body, { existing = null } = {}) {
   if (taken(code, existing)) throw problem(409, `Kod ${code} już jest – wymyśl inny.`);
   const name = line(body.name ?? existing?.name, 40);
   if (!name) throw problem(400, 'Nazwij przedmiot – tak zobaczą go gracze w launcherze (np. „Peleryna Zima 2026”).');
-  const type = existing?.type ?? body.type;
-  if (!ITEM_TYPES.includes(type)) throw problem(400, 'Wybierz rodzaj: peleryna z obrazka, skin, dodatek albo emotka.');
+  // (a thing of the launcher may be swapped for another one, also an emote for a hat – a picture stays the picture it is)
+  const swap = existing && THINGS.includes(existing.type) && THINGS.includes(body.type);
+  const type = existing && !swap ? existing.type : body.type;
+  if (!ITEM_TYPES.includes(type)) throw problem(400, 'Wybierz, co daje kod: rzecz z launchera (tytuł, wejście, graffiti, ubranie…), peleryna z obrazka albo skin.');
   const out = { code, name, type, description: line(body.description ?? existing?.description, 140) };
   if (type === 'skin') out.variant = (body.variant ?? existing?.variant) === 'slim' ? 'slim' : 'classic';
   if (type === 'cosmetic') {
     const slot = body.slot ?? existing?.ref?.slot;
     const id = body.ref ?? body.id ?? existing?.ref?.id;
-    if (!UNLOCKS[slot]?.includes(id)) throw problem(400, 'Wybierz dodatek, który kod ma odblokować.');
+    if (!UNLOCKS[slot]?.includes(id)) throw problem(400, 'Wybierz rzecz, którą kod ma dawać.');
     out.ref = { slot, id };
   }
   if (type === 'emote') {
     const id = body.emote ?? existing?.emote;
-    if (!UNLOCK_EMOTES.includes(id)) throw problem(400, 'Wybierz emotkę, którą kod ma odblokować.');
+    if (!UNLOCK_EMOTES.includes(id)) throw problem(400, 'Wybierz emotkę, którą kod ma dawać.');
     out.emote = id;
   }
   const num = (value, fallback) => (value === undefined ? fallback : value === '' || value === null ? null : Number(value));
@@ -817,6 +823,8 @@ function updateItem(id, body) {
       uploads.delete(body.picture);
       if (old?.file !== item.picture.file) dropPicture(old);
     }
+    if (fields.type === 'emote') delete item.ref;
+    if (fields.type === 'cosmetic') delete item.emote;
     Object.assign(item, fields, { active: body.active === undefined ? item.active : body.active !== false });
   }
   store.saveCodes();
@@ -988,7 +996,7 @@ function itemRow(item, now = Date.now()) {
   const holding = item.owners.filter((o) => holds(o, now));
   const state = !item.active ? 'off' : item.expiresAt && now > item.expiresAt ? 'expired' : item.maxPeople != null && item.owners.length >= item.maxPeople ? 'gone' : 'on';
   return {
-    id: item.id, code: item.code, name: item.name, description: item.description, type: item.type, typeName: TYPE_NAMES[item.type],
+    id: item.id, code: item.code, name: item.name, description: item.description, type: item.type, typeName: kindName(item),
     variant: item.variant ?? null, ref: item.ref ?? null, refName: item.ref ? `${SLOT_NAMES[item.ref.slot]}: ${NAMES[item.ref.slot]?.[item.ref.id] ?? item.ref.id}` : item.emote ? `Emotka: ${NAMES.emote[item.emote] ?? item.emote}` : null, emote: item.emote ?? null,
     og: item.og, maxPeople: item.maxPeople, plusOnly: item.plusOnly, price: item.price ?? null, bought: item.owners.filter((o) => o.shop).length, nicks: item.nicks ?? [], expiresAt: item.expiresAt, days: item.days, active: item.active, state,
     picture: keyOf(item) ? `/api/launcher/items/${keyOf(item)}.png` : null, size: item.picture ? `${item.picture.width}×${item.picture.height}` : null,
@@ -999,7 +1007,7 @@ function itemRow(item, now = Date.now()) {
 }
 
 module.exports = {
-  CODE, PROMO_KINDS, CREATOR_PLATFORMS, ITEM_TYPES, UNLOCKS, ITEM_SKIN_SLOTS, WARDROBE_SLOTS, STYLE_SLOTS, FREE_SPRAYS, EARNED_TITLES, OWNER_TITLES, UNLOCK_EMOTES, DUO_EMOTES, SLOT_NAMES, TYPE_NAMES, NAMES, HOLD_MS, PICTURE_LIMIT,
+  CODE, PROMO_KINDS, CREATOR_PLATFORMS, ITEM_TYPES, UNLOCKS, ITEM_SKIN_SLOTS, WARDROBE_SLOTS, STYLE_SLOTS, FREE_SPRAYS, EARNED_TITLES, OWNER_TITLES, UNLOCK_EMOTES, DUO_EMOTES, SLOT_NAMES, TYPE_NAMES, kindName, NAMES, HOLD_MS, PICTURE_LIMIT,
   normalize, taken, promos, findPromo, addPromo, updatePromo, removePromo, promoFields, quote, recordUse, promoRow, promoLabel, told, supported, heldBy, minimum, money,
   ownPercent, percentOf, discounts, spanLabel, discountList,
   REWARD_TYPES, MAX_REWARD, rewardOf, rewardLabel, rewarded,

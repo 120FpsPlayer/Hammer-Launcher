@@ -50,6 +50,60 @@
     }
     window.scrollTo(0, 0);
   }
+  /* ── Things to give (src/features/giveawayrewards.js looks / things): one way to pick them in „Przedmiot na kod”,
+     „Kod-prezent” and the giveaways – shelves named like the launcher's own tabs, a search, small pictures ── */
+  var SHELVES = [
+    { id: 'title', icon: '🏷️', name: 'Tytuły', kinds: ['title'] },
+    { id: 'entrance', icon: '⚡', name: 'Wejścia', kinds: ['entrance'] },
+    { id: 'spray', icon: '🎨', name: 'Graffiti', kinds: ['spray'] },
+    { id: 'cape', icon: '🧣', name: 'Peleryny', kinds: ['cape'] },
+    { id: 'clothes', icon: '👕', name: 'Ubrania', kinds: ['shirt', 'pants', 'shoes', 'hands'] },
+    { id: 'extras', icon: '🎩', name: 'Dodatki', kinds: ['wings', 'hat', 'pet', 'face', 'neck', 'back'] },
+    { id: 'glow', icon: '✨', name: 'Poświata', kinds: ['halo', 'aura', 'trail'] },
+    { id: 'items', icon: '🗡️', name: 'Skórki przedmiotów', kinds: ['sword', 'pickaxe', 'bow', 'shield', 'axe', 'trident'] },
+    { id: 'emote', icon: '💃', name: 'Emotki', kinds: ['emote'] },
+    { id: 'other', icon: '🎁', name: 'Inne', kinds: [] }, // a kind added later, until it gets its shelf
+    { id: 'item', icon: '🎁', name: 'Przedmioty na kod', kinds: ['item'] },
+  ];
+  var shelfOf = function (t) { return SHELVES.find(function (s) { return s.kinds.indexOf(t.group) >= 0; }) || SHELVES.find(function (s) { return s.id === 'other'; }); };
+  /** The shelves that have something, as buttons with their numbers. */
+  function thingShelves(box, things, chosen, pick) {
+    box.textContent = '';
+    [{ id: '', icon: '', name: 'Wszystko' }].concat(SHELVES).forEach(function (s) {
+      var count = s.id ? things.filter(function (t) { return shelfOf(t) === s; }).length : things.length;
+      if (count) box.appendChild(el('button', { class: 'btn small', type: 'button', 'data-shelf': s.id, 'aria-pressed': chosen === s.id ? 'true' : 'false', text: (s.icon ? s.icon + ' ' : '') + s.name + ' (' + count + ')', onclick: function () { pick(s.id); } }));
+    });
+  }
+  /** What fits the shelf and every word typed, shelf by shelf. */
+  function thingList(things, chosen, query) {
+    var words = fold(query).trim().split(/\s+/).filter(Boolean);
+    var fits = things.filter(function (t) {
+      if (chosen && shelfOf(t).id !== chosen) return false;
+      var text = fold([t.label, t.groupName, shelfOf(t).name, t.key, t.earned ? 'zdobywa sie' : '', t.item && t.item.code, t.item && t.item.og ? 'og' : ''].join(' '));
+      return words.every(function (w) { return text.indexOf(w) >= 0; });
+    });
+    return SHELVES.reduce(function (out, s) { return out.concat(fits.filter(function (t) { return shelfOf(t) === s; })); }, []);
+  }
+  /** The picture of a thing – a title as its plate, a moving cape by its first frame; its icon when there is none. */
+  function thingPicture(t) {
+    if (!t.picture) return el('span', { class: 'gw-pic icon', 'aria-hidden': 'true', text: t.icon });
+    var plate = t.picture.indexOf('/styl/title_') >= 0;
+    var pixels = /\/cape-|\/items\//.test(t.picture);
+    return el('img', { class: 'gw-pic' + (plate ? ' plate' : '') + (pixels ? '' : ' smooth') + (t.moving ? ' strip' : ''), src: t.picture, alt: '', loading: 'lazy', width: plate ? '104' : '44', height: '44' });
+  }
+  function thingMeta(t) {
+    if (t.item) return [t.item.typeName, t.item.og ? 'OG' : null, t.item.left !== null ? 'zostało ' + t.item.left : null, t.item.code].filter(Boolean).join(' · ');
+    // (a title's plate says what it is – beside it only what is not on the plate)
+    return [t.group === 'title' ? null : t.groupName, t.moving ? 'ruchoma' : null, t.earned ? 'nie do kupienia' : null, t.price ? Number(t.price).toLocaleString('pl-PL') + ' 🔨' : null, t.waits ? 'od launchera ' + t.waits : null].filter(Boolean).join(' · ');
+  }
+  /** One thing to click. on: chosen already. */
+  function thingTile(t, on, title, onclick) {
+    return el('button', { class: 'gw-thing' + (t.group === 'title' ? ' plated' : '') + (on ? ' on' : ''), type: 'button', 'data-key': t.key, 'aria-pressed': on ? 'true' : 'false', title: title, onclick: onclick }, [
+      thingPicture(t), el('span', { class: 'gw-thing-text' }, [el('b', { text: t.name }), el('span', { class: 'muted small', text: thingMeta(t) })]),
+    ]);
+  }
+  function thingNone(query) { return el('p', { class: 'empty', text: query.trim() ? 'Nic nie pasuje do „' + query.trim() + '”.' : 'Brak rzeczy tego rodzaju.' }); }
+
   var toastTimer = null;
   function toast(text, bad) {
     var t = $('toast');
@@ -1821,26 +1875,48 @@
     });
 
     // ── Przedmioty na kod ──
-    var SLOT_ICON = { cape: '🧥', wings: '🪽', halo: '😇', hat: '🎩', pet: '🦊', trail: '✨', sword: '🗡️', pickaxe: '⛏️', bow: '🏹', shirt: '👕', pants: '👖', shoes: '👟', hands: '🧤', neck: '📿', face: '🕶️', back: '🎒', aura: '🔮' };
-    var TYPE_LABEL = { cape: 'Peleryna z obrazka', skin: 'Skin', cosmetic: 'Dodatek z Hammer+', emote: 'Emotka z Hammer+' };
-    function itemType() { return checked('item-type') || 'cape'; }
-    function fillSelect(select, ids, names, keep) {
-      var before = keep ? select.value : null;
-      select.textContent = '';
-      ids.forEach(function (id) { select.appendChild(el('option', { value: id, text: (names && names[id]) || id })); });
-      if (before && ids.indexOf(before) !== -1) select.value = before;
+    var TYPE_LABEL = { cape: 'Peleryna z obrazka', skin: 'Skin', cosmetic: 'Rzecz z launchera', emote: 'Emotka' };
+    var look = { key: null, shelf: '', query: '', name: '' }; // the thing the code gives, picked from everything the launcher has
+    var looks = function () { return (k.data && k.data.looks) || []; };
+    var lookAt = function (key) { return looks().find(function (t) { return t.key === key; }) || null; };
+    /** The catalogue's key of what an item on a code gives (null: it has a picture of its own). */
+    var keyOfItem = function (i) { return i.ref ? i.ref.slot + '/' + i.ref.id : i.emote ? 'emote/' + i.emote : null; };
+    function itemType() { return checked('item-type') || 'thing'; }
+    /** The name players see, until the owner writes another: „Tytuł: Król PvP”, „Skrzydła: Anielskie”. */
+    function lookName(t) { return (t.group === 'title' ? 'Tytuł: ' + t.name : t.label).slice(0, 40); }
+    function pickLook(t) {
+      look.key = t.key;
+      if (!v('item-name') || v('item-name') === look.name) $('item-name').value = lookName(t);
+      look.name = lookName(t);
+      say('item-error', '');
+      drawLooks();
     }
-    function refOptions(keep) {
-      if (!k.data) return;
-      var slot = $('item-slot').value || 'wings';
-      fillSelect($('item-ref'), k.data.unlocks[slot] || [], k.data.names[slot], keep);
+    function drawPicked() {
+      var box = $('item-picked');
+      var t = lookAt(look.key);
+      box.textContent = '';
+      box.className = 'item-picked' + (t ? ' on' : '');
+      if (!t) return void box.appendChild(el('span', { class: 'muted small', text: 'Kliknij rzecz na liście – jedną. Kilka naraz (albo z młotkami i Hammer+) daje „Kod-prezent” niżej.' }));
+      box.appendChild(thingPicture(t));
+      box.appendChild(el('span', { class: 'gw-thing-text' }, [el('span', { class: 'muted small', text: 'Kod daje: ' + t.groupName }), el('b', { text: t.name })]));
+      if (t.waits) box.appendChild(el('span', { class: 'notice warn small item-waits', text: 'Tę rzecz ma dopiero Hammer Launcher ' + t.waits + ', a on nie jest jeszcze opublikowany. Opublikuj go, zanim rozdasz kod – w starszym launcherze gracz zobaczy, że musi go zaktualizować.' }));
+    }
+    function drawLooks() {
+      drawPicked();
+      thingShelves($('item-shelves'), looks(), look.shelf, function (id) { look.shelf = id; drawLooks(); $('item-things').scrollTop = 0; });
+      var box = $('item-things');
+      var at = box.scrollTop;
+      var list = thingList(looks(), look.shelf, look.query);
+      box.textContent = '';
+      list.forEach(function (t) { box.appendChild(thingTile(t, t.key === look.key, 'Kod da: ' + t.label, function () { pickLook(t); })); });
+      if (!list.length) box.appendChild(thingNone(look.query));
+      box.scrollTop = at;
     }
     function itemBlocks() {
       var t = itemType();
       var picture = t === 'cape' || t === 'skin';
       $('item-picture-block').hidden = !picture;
-      $('item-ref-block').hidden = t !== 'cosmetic';
-      $('item-emote-block').hidden = t !== 'emote';
+      $('item-ref-block').hidden = t !== 'thing';
       $('item-picture-legend').textContent = t === 'skin' ? 'Skin' : 'Obrazek peleryny';
       $('item-file-label').textContent = t === 'skin' ? 'Plik skina (PNG 64×64)' : 'Obrazek z komputera';
       $('item-file-hint').textContent = t === 'skin' ? 'Skin z Minecrafta: PNG 64×64 (albo stary 64×32). Gracz dostanie go do swojej biblioteki skinów w launcherze.' : 'Dowolne zdjęcie albo grafika – panel sam zrobi z niego teksturę peleryny: przód z obrazka, środek przyciemniony, brzegi w jego kolorze. Skrzydła (elytra) też dostaną ten obrazek.';
@@ -1854,18 +1930,17 @@
       k.upload = null;
       k.source = null;
       k.sourceFile = null;
+      var kind = itemType(); // the next one is usually of the same kind
       $('item-form').reset();
-      pick('item-type', 'cape');
+      pick('item-type', kind);
       document.querySelectorAll('input[name="item-type"]').forEach(function (r) { r.disabled = false; });
       $('item-form-title').textContent = 'Przedmiot na kod';
       $('item-save').textContent = 'Dodaj przedmiot';
       $('item-cancel').hidden = true;
-      if (k.data) {
-        fillSelect($('item-slot'), Object.keys(k.data.unlocks), k.data.slots);
-        $('item-slot').value = 'wings';
-        refOptions();
-        fillSelect($('item-emote'), k.data.emotes, k.data.names.emote);
-      }
+      look.key = null;
+      look.name = '';
+      look.query = '';
+      drawLooks();
       clearPreview();
       itemBlocks();
       say('item-error', '');
@@ -1873,13 +1948,14 @@
     function itemEdit(i) {
       itemReset();
       k.itemEditing = i.id;
-      pick('item-type', i.type);
+      pick('item-type', keyOfItem(i) ? 'thing' : i.type);
       document.querySelectorAll('input[name="item-type"]').forEach(function (r) { r.disabled = true; });
       $('item-name').value = i.name;
       $('item-code').value = i.code;
       $('item-description').value = i.description || '';
-      if (i.ref) { $('item-slot').value = i.ref.slot; refOptions(); $('item-ref').value = i.ref.id; }
-      if (i.emote) $('item-emote').value = i.emote;
+      look.key = keyOfItem(i);
+      if (lookAt(look.key)) look.name = lookName(lookAt(look.key)); // the name follows a new choice only when it was the thing's own
+      drawLooks();
       if (i.variant) $('item-variant').value = i.variant;
       $('item-max').value = i.maxPeople || '';
       $('item-until').value = localInput(i.expiresAt);
@@ -2082,7 +2158,8 @@
     $('item-quality').addEventListener('change', function () { prepare(); });
     $('item-ready').addEventListener('change', function () { itemBlocks(); prepare(); });
     document.querySelectorAll('input[name="item-type"]').forEach(function (r) { r.addEventListener('change', function () { k.upload = null; k.source = null; k.sourceFile = null; $('item-file').value = ''; clearPreview(); itemBlocks(); }); });
-    $('item-slot').addEventListener('change', function () { refOptions(); });
+    $('item-search').addEventListener('input', function () { look.query = $('item-search').value; drawLooks(); $('item-things').scrollTop = 0; });
+    $('item-search').addEventListener('keydown', function (event) { if (event.key === 'Enter') event.preventDefault(); });
     $('item-code').addEventListener('input', function () { var c = codeOnly($('item-code').value); if (c !== $('item-code').value) $('item-code').value = c; });
     $('item-random').addEventListener('click', function () { $('item-code').value = randomCode(); });
     $('item-cancel').addEventListener('click', function () { itemReset(); drawItems(); });
@@ -2099,7 +2176,8 @@
         }).catch(function () { /* the list still reads */ });
         return c;
       }
-      return el('span', { class: 'item-thumb icon', 'aria-hidden': 'true', text: i.type === 'emote' ? '💃' : SLOT_ICON[i.ref && i.ref.slot] || '🎁' });
+      var t = lookAt(keyOfItem(i));
+      return t ? el('span', { class: 'item-thumb look' }, [thingPicture(t)]) : el('span', { class: 'item-thumb icon', 'aria-hidden': 'true', text: '🎁' });
     }
     /** One item on a code: what it is, who may take it, who has it (opened: a page of them), what can be done. */
     function itemItem(i) {
@@ -2165,17 +2243,22 @@
       event.preventDefault();
       if (k.uploading) return;
       var t = itemType();
+      var chosen = lookAt(look.key);
       var f = {
-        type: t, name: v('item-name'), code: v('item-code'), description: v('item-description'),
+        type: t !== 'thing' ? t : chosen && chosen.group === 'emote' ? 'emote' : 'cosmetic', name: v('item-name'), code: v('item-code'), description: v('item-description'),
         maxPeople: num('item-max'), expiresAt: fromInput('item-until'), days: num('item-days'), price: num('item-price'),
         og: $('item-og').checked, plusOnly: $('item-plus').checked, nicks: v('item-nicks'),
       };
       if (t === 'skin') f.variant = $('item-variant').value;
-      if (t === 'cosmetic') { f.slot = $('item-slot').value; f.ref = $('item-ref').value; }
-      if (t === 'emote') f.emote = $('item-emote').value;
+      if (t === 'thing' && chosen) {
+        var id = chosen.key.split('/')[1];
+        if (f.type === 'emote') f.emote = id;
+        else { f.slot = chosen.group; f.ref = id; }
+      }
       if (k.upload) f.picture = k.upload;
       var needs = (t === 'cape' || t === 'skin') && !k.itemEditing && !k.upload;
-      var wrong = !f.name ? ['Nazwij przedmiot – tak zobaczą go gracze w launcherze.', 'item-name']
+      var wrong = t === 'thing' && !chosen ? ['Wybierz z listy rzecz, którą ma dawać kod – kliknij ją.', 'item-search']
+        : !f.name ? ['Nazwij przedmiot – tak zobaczą go gracze w launcherze.', 'item-name']
         : !/^[A-Z0-9_-]{4,24}$/.test(f.code) ? ['Kod: od 4 do 24 znaków – litery, cyfry, „-” i „_”. Możesz kliknąć „Losuj”.', 'item-code']
           : needs ? [t === 'skin' ? 'Wybierz plik skina (PNG 64×64).' : 'Wybierz obrazek peleryny.', 'item-file'] : null;
       if (wrong) { say('item-error', wrong[0]); $(wrong[1]).focus(); return; }
@@ -2192,7 +2275,6 @@
     var gift = { parts: [], kind: '', query: '', made: null };
     var giftPrizes = function () { return (k.data && k.data.giftPrizes) || { things: [], groups: [], plans: [], maxParts: 12, maxUses: 10000, maxHammers: 100000, maxDays: 3650 }; };
     var giftThing = function (key) { return giftPrizes().things.find(function (t) { return t.key === key; }) || null; };
-    var giftFold = function (t) { return String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ł/g, 'l'); };
     var giftCoins = function (n) { var last = n % 10, tens = n % 100; return Number(n).toLocaleString('pl-PL') + ' ' + (n === 1 ? 'młotek' : last >= 2 && last <= 4 && (tens < 12 || tens > 14) ? 'młotki' : 'młotków'); };
     var giftPlus = function (d) { return 'Hammer+ ' + (d === 0 ? 'na zawsze' : 'na ' + plural(d, 'dzień', 'dni', 'dni')); };
     function giftPartText(p) {
@@ -2224,30 +2306,16 @@
     }
     function giftDrawThings() {
       var box = $('gift-things');
+      var list = thingList(giftPrizes().things, gift.kind, gift.query);
       box.textContent = '';
-      var q = giftFold(gift.query.trim());
-      var list = giftPrizes().things.filter(function (t) {
-        if (gift.kind && t.group !== gift.kind) return false;
-        return !q || q.split(/\s+/).every(function (w) { return giftFold([t.label, t.groupName, t.key, t.item && t.item.code, t.item && t.item.og ? 'og' : ''].join(' ')).indexOf(w) >= 0; });
-      });
       list.forEach(function (t) {
         var inSet = gift.parts.some(function (p) { return p.type === 'thing' && p.key === t.key; });
-        var picture = t.picture ? el('img', { class: 'gw-pic' + (t.moving ? ' strip' : ''), src: t.picture, alt: '', loading: 'lazy', width: '40', height: '40' }) : el('span', { class: 'gw-pic icon', 'aria-hidden': 'true', text: t.icon });
-        var meta = t.item
-          ? [t.item.typeName, t.item.og ? 'OG' : null, t.item.left !== null ? 'zostało ' + t.item.left : null, t.item.code].filter(Boolean).join(' · ')
-          : [t.groupName, t.moving ? 'ruchoma' : null, t.price ? Number(t.price).toLocaleString('pl-PL') + ' 🔨' : null].filter(Boolean).join(' · ');
-        box.appendChild(el('button', { class: 'gw-thing' + (inSet ? ' on' : ''), type: 'button', role: 'listitem', title: inSet ? 'Już jest w kodzie' : 'Dodaj do kodu', onclick: function () { giftAdd({ type: 'thing', key: t.key }); } }, [
-          picture, el('span', { class: 'gw-thing-text' }, [el('b', { text: t.name }), el('span', { class: 'muted small', text: meta })]),
-        ]));
+        box.appendChild(thingTile(t, inSet, inSet ? 'Już jest w kodzie' : 'Dodaj do kodu', function () { giftAdd({ type: 'thing', key: t.key }); }));
       });
-      if (!list.length) box.appendChild(el('p', { class: 'empty', text: q ? 'Nic nie pasuje do „' + gift.query.trim() + '”.' : 'Brak rzeczy tego rodzaju.' }));
+      if (!list.length) box.appendChild(thingNone(gift.query));
     }
     function giftDrawKinds() {
-      var box = $('gift-kinds');
-      box.textContent = '';
-      [{ id: '', name: 'Wszystko', icon: '', count: giftPrizes().things.length }].concat(giftPrizes().groups || []).forEach(function (g) {
-        box.appendChild(el('button', { class: 'btn small', type: 'button', 'aria-pressed': gift.kind === g.id ? 'true' : 'false', text: (g.icon ? g.icon + ' ' : '') + g.name + ' (' + g.count + ')', onclick: function () { gift.kind = g.id; giftDrawKinds(); giftDrawThings(); } }));
-      });
+      thingShelves($('gift-kinds'), giftPrizes().things, gift.kind, function (id) { gift.kind = id; giftDrawKinds(); giftDrawThings(); });
     }
     function giftDrawPlans() {
       var select = $('gift-plus');
@@ -2763,34 +2831,19 @@
     }
     function drawThings() {
       var box = $('gw-things');
-      box.textContent = '';
-      var q = fold(pick.query.trim());
-      var list = prizes().things.filter(function (t) {
-        if (pick.kind && t.group !== pick.kind) return false;
-        return !q || q.split(/\s+/).every(function (w) { return fold([t.label, t.groupName, t.key, t.item && t.item.code, t.item && t.item.og ? 'og' : ''].join(' ')).indexOf(w) >= 0; });
-      });
       var shopOff = data && data.canHammers === false;
+      var list = thingList(prizes().things, pick.kind, pick.query);
+      box.textContent = '';
       list.forEach(function (t) {
         var inSet = setOf(pick.target).some(function (p) { return p.type === 'thing' && p.key === t.key; });
-        // a moving cape's picture is its frames one under another – the first one is shown
-        var picture = t.picture ? el('img', { class: 'gw-pic' + (t.moving ? ' strip' : ''), src: t.picture, alt: '', loading: 'lazy', width: '40', height: '40' }) : el('span', { class: 'gw-pic icon', 'aria-hidden': 'true', text: t.icon });
-        var meta = t.item
-          ? [t.item.typeName, t.item.og ? 'OG' : null, t.item.left !== null ? 'zostało ' + t.item.left : null, t.item.code].filter(Boolean).join(' · ')
-          : [t.groupName, t.moving ? 'ruchoma' : null, t.price ? pl(t.price) + ' 🔨' : null].filter(Boolean).join(' · ');
-        var tile = el('button', { class: 'gw-thing' + (inSet ? ' on' : ''), type: 'button', role: 'listitem', title: inSet ? 'Już jest w tym zestawie' : 'Dodaj do: ' + setName(pick.target), onclick: function () { add({ type: 'thing', key: t.key }); } }, [
-          picture, el('span', { class: 'gw-thing-text' }, [el('b', { text: t.name }), el('span', { class: 'muted small', text: meta })]),
-        ]);
+        var tile = thingTile(t, inSet, inSet ? 'Już jest w tym zestawie' : 'Dodaj do: ' + setName(pick.target), function () { add({ type: 'thing', key: t.key }); });
         if (shopOff) tile.disabled = true;
         box.appendChild(tile);
       });
-      if (!list.length) box.appendChild(el('p', { class: 'empty', text: q ? 'Nic nie pasuje do „' + pick.query.trim() + '”.' : 'Brak rzeczy tego rodzaju.' }));
+      if (!list.length) box.appendChild(thingNone(pick.query));
     }
     function drawKinds() {
-      var box = $('gw-kinds');
-      box.textContent = '';
-      [{ id: '', name: 'Wszystko', icon: '', count: prizes().things.length }].concat(prizes().groups).forEach(function (g) {
-        box.appendChild(el('button', { class: 'btn small', type: 'button', 'aria-pressed': pick.kind === g.id ? 'true' : 'false', text: (g.icon ? g.icon + ' ' : '') + g.name + ' (' + g.count + ')', onclick: function () { pick.kind = g.id; drawKinds(); drawThings(); } }));
-      });
+      thingShelves($('gw-kinds'), prizes().things, pick.kind, function (id) { pick.kind = id; drawKinds(); drawThings(); });
     }
     function drawPlans() {
       var keep = $('gw-plus').value;

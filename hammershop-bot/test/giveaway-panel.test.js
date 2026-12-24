@@ -168,7 +168,8 @@ test('the panel’s prize picker: everything there is, combined and per place �
   assert.equal(list.status, 200);
   const { things, groups, limits } = list.body.prizes;
   assert.deepEqual(limits, { places: 10, parts: 5, hammers: 100_000, plusDays: 3650 });
-  assert.equal(things.filter((x) => x.group !== 'item').length, shop.FOR_SALE.length, 'every look of the Sklep');
+  assert.equal(things.filter((x) => x.group !== 'item' && !x.earned).length, shop.FOR_SALE.length, 'every look of the Sklep');
+  assert.equal(things.filter((x) => x.earned).length, codes.EARNED_TITLES.length, 'the titles to earn too');
   assert.ok(!things.some((x) => x.key.startsWith('sky/')), 'no sky – they are part of the client, not sold (18 December)');
   assert.ok(things.some((x) => x.key === `item/${crown.id}` && x.item.og && x.item.left === 3), 'the items on a code');
   assert.deepEqual(groups.map((g) => g.id), [...new Set(shop.FOR_SALE.map((e) => e.kind)), 'item']);
@@ -432,7 +433,7 @@ test('Hammer AI giveaway_discord with picked prizes: by name, per place, „nagr
   // the looks stand by name, one line per kind, every one of them – and the answer is whole JSON
   assert.match(choices.rzeczy.Peleryna, /(^|, )Złota, .*Kwitnąca wiśnia, .*Kreator peleryny, Własna peleryna z obrazka$/);
   assert.match(choices.rzeczy['Na dłonie'], /Zimowe rękawiczki/);
-  assert.equal(Object.values(choices.rzeczy).filter((x) => typeof x === 'string').join(', ').split(', ').length, shop.FOR_SALE.length);
+  assert.equal(Object.values(choices.rzeczy).filter((x) => typeof x === 'string').join(', ').split(', ').length, shop.FOR_SALE.length + require('../src/web/codes').EARNED_TITLES.length);
   assert.match(choices.jak_wpisac, /Peleryna: Złota/);
   assert.ok(choices.rzeczy['Przedmioty na kod'].some((x) => x.startsWith(`item/${crown.id} Korona AI (kod KORONAAI, OG, zostało 5)`)));
   assert.match(choices.hammer_plus, /Hammer\+ na zawsze/);

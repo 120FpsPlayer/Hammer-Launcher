@@ -1221,6 +1221,35 @@ ui('Skórka → „Mam kod” with a gift code: one window shows the młotki, Ha
   });
 });
 
+ui('Skórka → „Mam kod”: a title, clothes, an entrance and a graffiti on a code – each with its own name and picture, put on at once', async () => {
+  await withLauncher({}, async ({ page, nav, until }) => {
+    await nav('Skórka');
+    await page.locator('.wr-tab[data-tab="codes"]').click();
+    const redeem = async (code) => {
+      await page.locator('.code-input').fill(code);
+      await page.locator('.code-redeem button').click();
+      await page.locator('.modal .code-got').waitFor();
+    };
+    for (const [code, kind, slot, ref] of [['TYTUL', 'Tytuł nad nickiem', 'title', 'title_legend'], ['BLUZA', 'Koszulka / bluza', 'shirt', 'hoodie'], ['PORTAL', 'Wejście z efektem', 'entrance', 'entrance_portal']]) {
+      await redeem(code);
+      assert.equal(await page.locator('.modal .code-got-chips .chip').first().textContent(), kind);
+      assert.ok(await page.locator('.modal .code-got-pic img').first().evaluate((img) => img.complete && img.naturalWidth > 0), `${code}: its picture`);
+      await page.locator('.modal button', { hasText: 'Załóż teraz' }).click();
+      await until(() => !document.querySelector('.modal'));
+      assert.equal(await page.evaluate(async (place) => (await window.hs.plus.cosmetics())[place], slot), ref);
+    }
+    // a graffiti is picked in the game: nothing to put on
+    await redeem('PIZZA');
+    assert.equal(await page.locator('.modal .code-got-chips .chip').first().textContent(), 'Graffiti');
+    assert.equal(await page.locator('.modal button', { hasText: 'Załóż teraz' }).count(), 0);
+    await page.locator('.modal button', { hasText: 'Super!' }).click();
+    await until(() => !document.querySelector('.modal'));
+    const list = await page.locator('.codes-card .code-item small').allTextContents();
+    assert.deepEqual(list.map((t) => t.split(' · ')[0]), ['Graffiti', 'Wejście z efektem', 'Koszulka / bluza', 'Tytuł nad nickiem']);
+    assert.equal(await page.locator('.codes-card .code-item.on').count(), 3, 'worn: the title, the hoodie and the entrance');
+  });
+});
+
 /* Sklep → the offers' banner (views/shopplus.js): the 10 s of a turn are made 300 ms here, so the test sees it turn. */
 const quickTurns = () => {
   const every = window.setInterval;

@@ -54,14 +54,16 @@ const fold = (text) =>
 
 // ───────────── Pictures the website already has ─────────────
 const PUBLIC = path.join(__dirname, '..', '..', 'web', 'public');
-/** A few looks have a picture on the website's launcher page – the panel shows it beside the name. */
-const SITE_PICTURES = { 'wings/angel': 'kosm-anielskie.webp', 'wings/dragon': 'kosm-smocze.webp', 'halo/halo': 'kosm-aureola.webp', 'hat/tophat': 'kosm-cylinder.webp' };
+/**
+ * The small picture of a thing: a cape as the launcher page shows it, a title's plate (tools/render-styles.py), anything
+ * else from launcher/rzeczy (tools/render-things.js – the launcher's own pictures). null: none (Kreator peleryny).
+ */
 const pictures = new Map();
 function sitePicture(key) {
   if (pictures.has(key)) return pictures.get(key);
   const [kind, id] = key.split('/');
-  const file = SITE_PICTURES[key] ?? (kind === 'cape' ? `cape-${id}.png` : null);
-  const url = file && fs.existsSync(path.join(PUBLIC, 'assets', 'launcher', file)) ? `/assets/launcher/${file}` : null;
+  const file = kind === 'cape' ? `cape-${id}.png` : kind === 'title' ? `styl/${id}.webp` : `rzeczy/${kind}-${id}.webp`;
+  const url = fs.existsSync(path.join(PUBLIC, 'assets', 'launcher', file)) ? `/assets/launcher/${file}` : null;
   pictures.set(key, url);
   return url;
 }
@@ -69,33 +71,52 @@ function sitePicture(key) {
 // ───────────── The list to pick from ─────────────
 const kindName = (kind) => shopLib().KINDS[kind]?.name ?? ITEM_SKIN_NAMES[kind] ?? kind;
 
+/** One thing of the catalogue as the pickers show it. */
+function look(e) {
+  const shop = shopLib();
+  const waits = shop.waitsFor(e);
+  return {
+    key: e.key, group: e.kind, groupName: kindName(e.kind), icon: ICONS[e.kind] ?? '🎁', name: e.name, label: shop.labelOf(e),
+    price: shop.basePrice(e) || null, picture: sitePicture(e.key), ...(e.priceKind === 'capeMoving' && { moving: true }),
+    ...(!e.sale && { earned: true }), // a title nobody sells: earned by playing – or given
+    ...(waits && { waits }), // the launcher that brings it is not published yet
+  };
+}
+/**
+ * Everything the launcher has that can be given – what the Sklep sells, in its order, and after the titles it sells the
+ * ones to earn (OG, Weteran…). Never the skies (Hammer+ gives them) nor the owner's own title. The panel's „Przedmiot na
+ * kod” picks one of these.
+ */
+function looks() {
+  const { FOR_SALE, BUILT_IN } = shopLib();
+  const earned = BUILT_IN.filter((e) => e.kind === 'title' && !e.sale);
+  const at = FOR_SALE.findLastIndex((e) => e.kind === 'title') + 1 || FOR_SALE.length;
+  return [...FOR_SALE.slice(0, at), ...earned, ...FOR_SALE.slice(at)].map(look);
+}
 /**
  * Every look a giveaway can give, now: [{ key, group, groupName, icon, name, label, price (młotki | null), picture |
- * null, moving?, item?: { type, typeName, code, og, left (pieces left | null), active } }] – the catalogue first, in its
- * order, then the items on a code (newest first, as „Kody” lists them). Sold-out items are left out.
+ * null, moving?, earned?, waits? (a launcher version), item?: { type, typeName, code, og, left (pieces left | null),
+ * active } }] – the catalogue first (looks), then the items on a code (newest first, as „Kody” lists them). Sold-out
+ * items are left out.
  */
 function things() {
-  const shop = shopLib();
   const codes = codesLib();
-  const out = [];
-  for (const e of shop.FOR_SALE) {
-    out.push({
-      key: e.key, group: e.kind, groupName: kindName(e.kind), icon: ICONS[e.kind] ?? '🎁', name: e.name, label: shop.labelOf(e),
-      price: shop.basePrice(e) || null, picture: sitePicture(e.key), ...(e.priceKind === 'capeMoving' && { moving: true }),
-    });
-  }
+  const out = looks();
   for (const item of codes.items()) {
     const left = item.maxPeople != null ? Math.max(0, item.maxPeople - item.owners.length) : null;
     if (left === 0) continue;
     const key = codes.keyOf(item);
     out.push({
       key: `item/${item.id}`, group: 'item', groupName: ITEM_GROUP, icon: ITEM_ICONS[item.type] ?? '🎁', name: item.name, label: item.name, price: item.price ?? null,
-      picture: key ? `/api/launcher/items/${key}.png` : null,
-      item: { type: item.type, typeName: codes.TYPE_NAMES[item.type] ?? item.type, code: item.code, og: Boolean(item.og), left, active: item.active !== false },
+      picture: key ? `/api/launcher/items/${key}.png` : thingOf(item) ? sitePicture(thingOf(item)) : null,
+      ...(thingOf(item)?.startsWith('cape/') && shopLib().MOVING_CAPES.includes(item.ref.id) && { moving: true }),
+      item: { type: item.type, typeName: codes.kindName(item), code: item.code, og: Boolean(item.og), left, active: item.active !== false },
     });
   }
   return out;
 }
+/** The catalogue's key of what an item on a code gives – null for one with its own picture (a cape, a skin). */
+const thingOf = (item) => (item.type === 'cosmetic' ? `${item.ref.slot}/${item.ref.id}` : item.type === 'emote' ? `emote/${item.emote}` : null);
 /** The groups of things() in their order: [{ id, name, icon, count }]. */
 function groups(list = things()) {
   const out = new Map();
@@ -391,7 +412,7 @@ function resolvePlaces(text, list = things()) {
 
 module.exports = {
   MAX_PLACES, MAX_PARTS, MAX_HAMMERS, MAX_PLUS_DAYS, ICONS, ITEM_GROUP,
-  things, groups, findThing, plans, kindName, options,
+  looks, things, groups, findThing, plans, kindName, options,
   partLabel, partWords, partKey, plusText, forPlace, allParts, hasAny, paysHammers, needsShop, onlyHammers, onlyPlus,
   lines, discordLines, summary, nameOf, hammersTotal, medal,
   clean, cleanSet, resolve, resolveList, resolvePlaces, suggest, fold,

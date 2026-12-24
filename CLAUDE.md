@@ -929,6 +929,17 @@ AI panel („Jarvis”) begins with nothing else.
     `module/hud/MusicHuds`, `MusicStage`, `LyricsPainter`. CI proves it on Windows with `scripts/check-music.js` and
     `prove-music.js`. The sample song is our own („Neonowa noc”, „Hammer Beats”) – **never real lyrics, titles or artists**
     in the repository, tests or pictures. **Never tried with real Spotify or the real lrclib.net** – the owner has to.
+  - **Codes give everything** (the owner, 24 December: „zrób tam też, że można odebrać za kod te rangi, tytuły i resztę
+    rzeczy, które są”): /admin → „Kody” → „Przedmiot na kod” starts with **„Rzecz z launchera”** – one picker of all 377
+    things (search, shelves named like the launcher's tabs, small pictures; the name fills itself in), beside „Peleryna z
+    obrazka” and „Skin”. The list is `giveawayrewards.looks()`: `shop.FOR_SALE` + the 8 titles to earn (they may be given,
+    never sold; also as a prize and in a gift code), never a sky or „CEO”. The same picker (`admin.js` `SHELVES`,
+    `thingTile`) stands in „Kod-prezent” and the giveaways – a new kind needs a shelf there. Pictures:
+    `node tools/render-things.js` after a new cosmetic, item skin, entrance, graffiti or emote
+    (`web/public/assets/launcher/rzeczy/`); `test/code-things.test.js` says what is missing. Hammer AI `przedmiot_na_kod`
+    takes a plain name („Król PvP”) and answers to „tytuł”, „ranga”, „graffiti”… A launcher older than the thing
+    (`shop.needsLauncher`, 2.0.5 and a title) is told to update and the code is not used up – so publish 2.0.6 before
+    handing out such codes; the panel says it too. Needs „Wdróż”.
   - **Launcher**: Skórka has a tab **„Styl”** (Tytuł, Wejście, Graffiti; „Do zdobycia” with progress; the title over the
     figure), Przedmioty has six places, the Sklep three more shelves. Quick pictures without the whole preview: a small
     script over `test/renderer.test.js`'s way of loading the page.

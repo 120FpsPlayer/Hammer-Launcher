@@ -224,6 +224,16 @@ const waiting = () => {
 };
 /** Is the thing on the shelves – for everybody (the deal, the Discord cards), or for a launcher of this version? */
 const onShelf = (entry, launcher = null) => !cameWith206(entry) || !waiting() || Boolean(launcher && !olderThan(launcher, WAITS_FOR));
+/**
+ * An item on a code that the asking launcher does not know yet: the version that brought its thing – null when it does
+ * (or the launcher says no version). A launcher before 2.0.6 took such a code without a word and showed nothing.
+ */
+function needsLauncher(item, launcher) {
+  const entry = item?.type === 'cosmetic' ? BY_KEY.get(`${item.ref?.slot}/${item.ref?.id}`) : null;
+  return entry && launcher && cameWith206(entry) && olderThan(launcher, WAITS_FOR) ? WAITS_FOR : null;
+}
+/** The version a thing waits for, while the published launcher is older (the pickers say it) – null: everybody has it. */
+const waitsFor = (entry) => (onShelf(entry) ? null : WAITS_FOR);
 /** The thing's price on the shelves: 0 while it waits for its launcher. */
 const shelfPrice = (entry, launcher = null) => (onShelf(entry, launcher) ? basePrice(entry) : 0);
 
@@ -832,7 +842,7 @@ function adminJson(currency = 'pln', now = Date.now()) {
 }
 
 module.exports = {
-  HAMMER, KINDS, SKIES, MOVING_CAPES, CAPE_MAKERS, DEFAULT_PACKS, BUILT_IN, FOR_SALE, NEW_IN_206, NEW_KINDS_IN_206, onShelf, shelfPrice, olderThan, DAILY, DEAL, MAX_PACKS, MAX_PRIZE, SUPPORT_PERCENT, SUPPORT_DAYS,
+  HAMMER, KINDS, SKIES, MOVING_CAPES, CAPE_MAKERS, DEFAULT_PACKS, BUILT_IN, FOR_SALE, NEW_IN_206, NEW_KINDS_IN_206, onShelf, waitsFor, needsLauncher, shelfPrice, olderThan, DAILY, DEAL, MAX_PACKS, MAX_PRIZE, SUPPORT_PERCENT, SUPPORT_DAYS,
   support, stopSupport, supportJson, supportReward, supportersOf, supportTerms,
   dayOf, untilMidnight, dealOf, priceOf, priceFor, withPlus, plusUnlocked, plusPercent, basePrice, packs, packsJson, catalogue, dailyOf, stateFor, balanceOf, walletOf, walletRow,
   buy, claim, packOrder, promoFor, rewardCreator, creditOrder, grant, prize, prizeThing, prizePaid, heldKeys, setPacks, setSettings, settingsJson, adminJson, walletRows, moveRows, virtualId, labelOf,
