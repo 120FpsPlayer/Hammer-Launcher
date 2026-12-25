@@ -894,6 +894,20 @@ AI panel („Jarvis”) begins with nothing else.
     screens have depth** – the game's letters lie in front of the screen they are on and showed through ours, so
     `LoadingPainter.lift` moves ours up. Switches „Menu gry Hammer (Esc)” / „Ekrany ładowania Hammer” (`Config.pauseScreen` /
     `loadingScreens`), both on; a failure switches that one off until the game is closed.
+  - **What is drawn later must stay on top – also with ImmediatelyFast** (the owner, 25 December: „nie zawsze siebie tam
+    widać” on the minimap). Everyone who clicks „Zoptymalizuj wszystko” has that mod, and on 1.21.2 – 1.21.5 it collects the
+    HUD by kind and paints the kinds in the order of their first use: fills made after the map's picture went under it, so
+    the arrow and the „N” were gone. `ui/DrawOrder` (used by `GfxImpl` on those versions only) paints what waits before a
+    kind is used again. Look at the HUD with the launcher's mods in the folder, not only with Fabric API. The arrow itself is
+    drawn in real pixels now (`Minimap.arrowOf`: the client's colour, a white rim, a dark edge). `DrawOrderTest`,
+    `MinimapArrowTest`.
+  - **Found by joining real servers with every FPS mod on** (25 December): (1) 1.16.5 – 1.18.2 started straight onto a server
+    („Dołącz” in the launcher) connect before the block models are loaded, and Sodium then closes the game –
+    `EarlyConnectMixin` waits for the loading (1.19+ does it by itself; without Hammer Client in the instance the game still
+    has this fault). (2) **Legacy Fabric's profiles come without LWJGL since 25 December**; 1.8.9 then takes Mojang's build of
+    2015, which on Linux does not start on Java 17 (Windows not tried): `legacyfabric.withLwjgl` names their own build
+    (still in their repository), `repairLegacyFabric` does it for profiles saved meanwhile. Published 2.0.5 does not have
+    this. Live hint: 1.8.9 on Linux joins a server only with `useNativeTransport:false` in options.txt (old Netty, Java 17).
   - **`ui.png` is drawn smoothed, so a sprite's edge takes half of what lies beside it**: the fade strip right under the disc
     left a thin line at the lower corners of every rounded Hammer panel (since the first versions; seen on 24 December).
     In `tools/gen_assets.py` `ui_sheet` the disc, the fades and the hues stand alone now; `UiSheetTest` watches it.
@@ -1047,6 +1061,13 @@ AI panel („Jarvis”) begins with nothing else.
     `https://playit.gg/claim/<code>` → the player signs in and accepts → a key that can only run this tunnel, kept in
     `hosting/playit.toml`, never shown to the window, a log or the command line. The owner has **nothing to set up at
     playit.gg** and nobody ever sends him or us a key.
+    **The request for a tunnel** (the owner's own try, 25 December: paired, „odpowiedziało błędem”, no tunnel): the field
+    names are `protocol` and `endpoint`, as playit's own Minecraft plugin sends them (`createBodies`; the older `ports` /
+    `alloc` are tried only after a `validation` answer) – copy from what they use, not from their Rust client's unused code.
+    A refusal shows playit's own reason in a small line (`detail`, long hex cut out). By hand it works too: „Minecraft Java”,
+    agent Hammer Launcher, port 25565 – the launcher finds that tunnel itself, and says so when playit.gg takes neither form.
+    playit.gg looks at the key before the request, so CI (`check-host.js`) can prove only that the addresses exist – whether
+    a tunnel is made shows only with a real account.
   - Friends in the launcher see „Dołącz” for a server with a public address (`hostedServer`, switch „Pokazuj znajomym z
     launchera”); „Kopiuj link zaproszenia” prepares the right version. No non-premium talk in texts – the rules forbid it.
   - `scripts/check-host.js` starts **real** servers and the real playit program with the launcher's code – the workflow

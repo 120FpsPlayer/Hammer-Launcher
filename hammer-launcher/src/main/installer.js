@@ -175,6 +175,7 @@ async function prepareInstance({ paths, instance, settings, progress, instances,
     if (instance.loader !== 'vanilla') {
       if (instance.versionId && instance.installedFor === key && validVersionJson(versionJsonPath(paths, instance.versionId))) {
         versionId = instance.versionId;
+        if (instance.loader === 'fabric' && legacyFabric.isLegacy(instance.mcVersion)) legacyFabric.repairLegacyFabric({ minecraftVersion: instance.mcVersion, id: versionId, minecraft: paths.root });
         const resolved = await Version.parse(paths.root, versionId);
         const libs = installer.installLibrariesTask(resolved, { dispatcher });
         await libs.startAndWait(progress?.context('loader', libs, 'Sprawdzanie bibliotek loadera'));

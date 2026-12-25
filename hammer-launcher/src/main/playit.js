@@ -280,6 +280,10 @@ function createPlayit({ dir, fetchFn = (...a) => fetch(...a), spawnFn = spawn, o
     const { data: made, fail } = await call('/v1/tunnels/create', body).catch((err) => {
       if (err.kind !== 'validation') throw err;
       return call('/v1/tunnels/create', older).catch(() => Promise.reject(err)); // (the first answer is the one that tells)
+    }).catch((err) => {
+      // not taken in any shape: the player can make the tunnel on the site, the launcher finds it at the next try
+      if (err.kind !== 'validation' && err.kind !== 'path-not-found') throw err;
+      throw new PlayitError(`playit.gg nie zrobiło adresu samo. Zrób go na ich stronie: „Create your first tunnel”, typ „Minecraft Java”, port ${port}. Potem kliknij tu „Spróbuj ponownie”.`, `${SITE}/account/tunnels`, err.detail);
     });
     if (fail) {
       const [message, help] = CREATE_ERRORS[fail] ?? [`playit.gg nie dało adresu (${fail}). Zajrzyj na swoje konto na ich stronie.`, `${SITE}/account`];

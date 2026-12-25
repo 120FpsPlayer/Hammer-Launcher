@@ -126,8 +126,8 @@ async function checkPlayit() {
 }
 
 /**
- * The requests about the tunnel, sent with a key that belongs to nobody: playit.gg must refuse the key, not the shape of
- * the request (on 25 December a request with old field names came back as „validation”, and nobody got an address).
+ * The requests about the tunnel, sent with a key that belongs to nobody: the addresses must exist and refuse the key.
+ * playit.gg looks at the key first, so the shape of a request cannot be checked here – only with a real account.
  */
 async function checkRequests(say) {
   const ask = async (route, body) => {
@@ -141,16 +141,15 @@ async function checkRequests(say) {
     return { text: `${res.status} ${text.slice(0, 200)}`, shape: /"validation"|"path-not-found"/.test(text) };
   };
   const agent = '00000000-0000-4000-8000-000000000000';
-  const [now, older] = createBodies(agent, 25565);
+  const [body] = createBodies(agent, 25565);
   const refused = [];
-  for (const [name, route, body, must] of [
+  for (const [name, route, data, must] of [
     ['kto to', '/v1/agents/rundata', {}, true],
     ['lista tuneli', '/v1/tunnels/list', {}, true],
-    ['nowy tunel', '/v1/tunnels/create', now, true],
-    ['nowy tunel, stare nazwy', '/v1/tunnels/create', older, false],
-    ['nowy tunel, bzdura', '/v1/tunnels/create', { name: 1 }, false],
+    ['nowy tunel', '/v1/tunnels/create', body, true],
+    ['adres, którego nie ma', '/v1/tunnels/nic', {}, false],
   ]) {
-    const answer = await ask(route, body);
+    const answer = await ask(route, data);
     say(`${name}: ${answer.text}`);
     if (must && answer.shape) refused.push(name);
   }

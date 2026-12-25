@@ -5,6 +5,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import pl.hammershop.client.api.Gfx;
+import pl.hammershop.client.ui.DrawOrder;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -46,11 +47,13 @@ final class GfxImpl implements Gfx {
         g = old.aim(graphics);
         //#endif
         mc = Minecraft.getInstance();
+        paint();
     }
 
     /** Must be called when the frame's drawing is done. */
     void end() {
         flush();
+        paint();
         g = null;
     }
 
@@ -76,14 +79,38 @@ final class GfxImpl implements Gfx {
     @Override
     public void fill(int x1, int y1, int x2, int y2, int argb) {
         flush();
+        next(DrawOrder.FILL);
         g.fill(x1, y1, x2, y2, argb);
     }
 
     @Override
     public void gradient(int x1, int y1, int x2, int y2, int argbTop, int argbBottom) {
         flush();
+        next(DrawOrder.FILL);
         g.fillGradient(x1, y1, x2, y2, argbTop, argbBottom);
     }
+
+    // 1.21.2 – 1.21.5 collect the drawing by kind, and a mod like ImmediatelyFast keeps the kinds apart for the whole HUD:
+    // there what is drawn later must wait until what lies under it is painted (see DrawOrder). Older versions paint our
+    // pictures at once, newer ones put things that overlap into layers by themselves.
+    //#if MC >= 1.21.2 && MC < 1.21.6
+    private final DrawOrder order = new DrawOrder();
+
+    private void next(String kind) {
+        if (order.mustPaint(kind)) g.flush();
+    }
+
+    private void paint() {
+        g.flush();
+        order.painted();
+    }
+    //#else
+    private void next(String kind) {
+    }
+
+    private void paint() {
+    }
+    //#endif
 
     //#if MC >= 1.21.2
     private void flush() {
@@ -97,6 +124,7 @@ final class GfxImpl implements Gfx {
         //#elif MC >= 1.21.6
         g.blit(RenderPipelines.GUI_TEXTURED, id(texture), x, y, u, v, w, h, uw, vh, texW, texH, argb);
         //#else
+        next(texture);
         g.blit(RenderType::guiTextured, id(texture), x, y, u, v, w, h, uw, vh, texW, texH, argb);
         //#endif
     }
@@ -196,6 +224,7 @@ final class GfxImpl implements Gfx {
     @Override
     public void mcText(String text, int x, int y, int argb, boolean shadow) {
         flush();
+        next(DrawOrder.TEXT);
         //#if MC >= 26.1
         g.text(mc.font, text, x, y, argb, shadow);
         //#else
@@ -207,6 +236,7 @@ final class GfxImpl implements Gfx {
     public void item(Object stack, int x, int y) {
         if (!(stack instanceof ItemStack item)) return;
         flush();
+        next(DrawOrder.ITEM);
         //#if MC >= 26.1
         g.item(item, x, y);
         //#else
@@ -262,6 +292,7 @@ final class GfxImpl implements Gfx {
     @Override
     public void clip(int x1, int y1, int x2, int y2) {
         flush();
+        paint();
         // Our rectangle is already in screen space; newer versions would transform it once more.
         //#if MC >= 1.21.6
         g.pose().pushMatrix();
@@ -281,6 +312,7 @@ final class GfxImpl implements Gfx {
     @Override
     public void unclip() {
         flush();
+        paint();
         g.disableScissor();
     }
 }

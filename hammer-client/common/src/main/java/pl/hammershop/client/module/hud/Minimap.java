@@ -6,6 +6,7 @@ import pl.hammershop.client.module.HudCanvas;
 import pl.hammershop.client.module.HudModule;
 import pl.hammershop.client.module.Setting;
 import pl.hammershop.client.ui.Draw;
+import pl.hammershop.client.ui.Theme;
 
 import java.util.Arrays;
 
@@ -97,7 +98,7 @@ public final class Minimap extends HudModule {
         }
         String north = Lang.t("compass.n");
         c.text(north, s / 2f - c.textWidth(north) / 2f, inset + 2, 0xFFFFFFFF, true);
-        arrow(c, s / 2f, s / 2f, live ? c.game.yaw() : 180f);
+        arrow(c, s / 2f, s / 2f, live ? c.game.yaw() : 180f, Math.max(0.85f, Math.min(1.4f, s / 100f)));
         float h = s;
         if (coords.on()) {
             String text = live && pl.hammershop.client.Hammer.streamerCoords() ? pl.hammershop.client.core.Lang.t("streamer.hidden") : live ? (int) Math.floor(c.game.x()) + ", " + (int) Math.floor(c.game.y()) + ", " + (int) Math.floor(c.game.z()) : "120, 64, -340";
@@ -269,45 +270,79 @@ public final class Minimap extends HudModule {
         }
     }
 
-    /** The player's arrow pointing where they look (yaw: 0 = south): white with a dark edge, in whole real pixels. */
-    private static void arrow(HudCanvas c, float cx, float cy, float yaw) {
+    // The arrow as runs of pixels {x, y, width, colour} round its middle, kept until the view turns or the size changes.
+    private int[] arrow = new int[0];
+    private int arrowTurn = -1;
+    private float arrowUnit;
+    private int arrowAccent;
+
+    /**
+     * You: an arrow in the middle of the map pointing where you look (yaw: 0 = south), in the colour of the client with
+     * a white rim and a dark edge, so it stands out on snow, sand, water and forest alike.
+     */
+    private void arrow(HudCanvas c, float cx, float cy, float yaw, float grow) {
+        int turn = Math.floorMod(Math.round(yaw), 360);
+        // on a big screen one step is two or three real pixels: as sharp to the eye, and few pieces to draw
+        int step = Math.max(1, (int) Math.ceil(c.d.unit() * grow / 3.2f));
+        float unit = c.d.unit() * grow / step;
+        int accent = Theme.accent() | 0xFF000000;
+        if (turn != arrowTurn || unit != arrowUnit || accent != arrowAccent) {
+            arrow = arrowOf(turn, unit, accent);
+            arrowTurn = turn;
+            arrowUnit = unit;
+            arrowAccent = accent;
+        }
+        float[] o = c.d.pushRealPixels(cx, cy);
+        int x = Math.round(o[0]);
+        int y = Math.round(o[1]);
+        for (int i = 0; i < arrow.length; i += 4) {
+            c.d.fill(x + arrow[i] * step, y + arrow[i + 1] * step, arrow[i + 2] * step, step, arrow[i + 3]);
+        }
+        c.d.pop();
+    }
+
+    /** The runs of an arrow turned by `yaw` degrees; `unit` = pixels in one unit of its shape. */
+    static int[] arrowOf(int yaw, float unit, int accent) {
         double a = Math.toRadians(yaw);
         float fx = (float) -Math.sin(a);
         float fy = (float) Math.cos(a);
-        float sx = -fy;
-        float sy = fx;
         // an arrowhead: the tip ahead, two back corners, a notch in the middle of the back
-        float[][] poly = {
-            {cx + fx * 5f, cy + fy * 5f},
-            {cx - fx * 3.8f + sx * 3.6f, cy - fy * 3.8f + sy * 3.6f},
-            {cx - fx * 1.6f, cy - fy * 1.6f},
-            {cx - fx * 3.8f - sx * 3.6f, cy - fy * 3.8f - sy * 3.6f},
-        };
-        float unit = c.d.unit();
-        float px = (unit > 4 ? 2f : 1f) / unit;
-        shape(c, cx, cy, poly, px, Math.max(px, 0.75f), 0xFF151515);
-        shape(c, cx, cy, poly, px, 0, 0xFFFFFFFF);
-    }
-
-    /** The polygon (grown by `grow` on every side) filled row by row, one fill per run of pixels. */
-    private static void shape(HudCanvas c, float cx, float cy, float[][] poly, float px, float grow, int argb) {
-        float r = 6f + grow;
-        for (float y = cy - r; y <= cy + r; y += px) {
-            float start = Float.NaN;
-            for (float x = cx - r; x <= cx + r + px; x += px) {
-                boolean in = x <= cx + r && covers(x + px / 2f, y + px / 2f, poly, grow);
-                if (in && Float.isNaN(start)) start = x;
-                else if (!in && !Float.isNaN(start)) {
-                    c.d.fill(start, y, x - start, px, argb);
-                    start = Float.NaN;
+        float[][] poly = {point(fx, fy, 5.2f, 0), point(fx, fy, -4.2f, 3.9f), point(fx, fy, -2f, 0), point(fx, fy, -4.2f, -3.9f)};
+        float rim = 0.95f;
+        float edge = rim + 0.85f;
+        float soft = edge + 0.5f / unit; // half a real pixel more, half see-through: no steps on the slanted sides
+        int r = (int) Math.ceil((5.2f + soft) * unit) + 1;
+        int[] runs = new int[256];
+        int n = 0;
+        for (int y = -r; y < r; y++) {
+            int start = 0;
+            int colour = 0;
+            for (int x = -r; x <= r; x++) {
+                float d = x == r ? Float.MAX_VALUE : distance((x + 0.5f) / unit, (y + 0.5f) / unit, poly);
+                int next = d <= 0 ? accent : d <= rim ? 0xFFFFFFFF : d <= edge ? 0xFF151515 : d <= soft ? 0x80151515 : 0;
+                if (next == colour) continue;
+                if (colour != 0) {
+                    if (n + 4 > runs.length) runs = Arrays.copyOf(runs, runs.length * 2);
+                    runs[n++] = start;
+                    runs[n++] = y;
+                    runs[n++] = x - start;
+                    runs[n++] = colour;
                 }
+                start = x;
+                colour = next;
             }
         }
+        return Arrays.copyOf(runs, n);
     }
 
-    private static boolean covers(float x, float y, float[][] p, float grow) {
-        if (inside(x, y, p[0], p[1], p[2]) || inside(x, y, p[0], p[2], p[3])) return true;
-        if (grow <= 0) return false;
+    private static float[] point(float fx, float fy, float ahead, float aside) {
+        return new float[] {fx * ahead - fy * aside, fy * ahead + fx * aside};
+    }
+
+    /** How far a point lies outside the arrowhead (0 inside). */
+    private static float distance(float x, float y, float[][] p) {
+        if (inside(x, y, p[0], p[1], p[2]) || inside(x, y, p[0], p[2], p[3])) return 0;
+        float best = Float.MAX_VALUE;
         for (int i = 0; i < p.length; i++) {
             float[] a = p[i];
             float[] b = p[(i + 1) % p.length];
@@ -316,9 +351,9 @@ public final class Minimap extends HudModule {
             float t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy)));
             float ex = a[0] + t * dx - x;
             float ey = a[1] + t * dy - y;
-            if (ex * ex + ey * ey <= grow * grow) return true;
+            best = Math.min(best, ex * ex + ey * ey);
         }
-        return false;
+        return (float) Math.sqrt(best);
     }
 
     private static boolean inside(float x, float y, float[] a, float[] b, float[] c) {

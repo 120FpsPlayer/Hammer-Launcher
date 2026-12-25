@@ -14,6 +14,7 @@
     "CloudsMixin",
     "CommandMixin",
     "DeathPoofMixin",
+    "EarlyConnectMixin",
     "EmoteMixin",
     "EntityMixin",
     "FillMixin",

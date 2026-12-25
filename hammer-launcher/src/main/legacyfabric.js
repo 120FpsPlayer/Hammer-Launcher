@@ -63,6 +63,37 @@ function withNativeUrls(libraries) {
   });
 }
 
+/** The LWJGL 2 build of Legacy Fabric their profiles named until 25 December 2026 (the game was tested with it). */
+const LWJGL = '2.9.4+legacyfabric.18';
+
+/**
+ * Since 25 December 2026 the profiles come without LWJGL, and the game then starts with Mojang's build of 2015, which
+ * does not know the Java the mods need (on Linux it stops at once: „libjawt.so: version SUNWprivate_1.1 not found”).
+ * Their build is still in their repository, so it is named here. 1.13 has LWJGL 3 and needs none.
+ */
+function withLwjgl(mc, libraries) {
+  const list = Array.isArray(libraries) ? libraries : [];
+  const p = parts(mc);
+  if (!p || p[1] > 12 || list.some((lib) => /^org\.lwjgl(\.lwjgl)?:lwjgl:/.test(String(lib?.name)))) return list;
+  const url = 'https://maven.legacyfabric.net/';
+  return [
+    ...list,
+    { name: `org.lwjgl.lwjgl:lwjgl:${LWJGL}`, url },
+    { name: `org.lwjgl.lwjgl:lwjgl_util:${LWJGL}`, url },
+    { name: `org.lwjgl.lwjgl:lwjgl-platform:${LWJGL}`, url, extract: { exclude: ['META-INF/'] }, natives: { linux: 'natives-linux', osx: 'natives-osx', windows: 'natives-windows' } },
+  ];
+}
+
+/** A profile saved without LWJGL gets it (looked at before every start; writes only when something is missing). */
+function repairLegacyFabric({ minecraftVersion, id, minecraft }) {
+  const file = path.join(minecraft, 'versions', id, `${id}.json`);
+  const profile = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const libraries = withNativeUrls(withLwjgl(minecraftVersion, profile.libraries));
+  if (libraries.length === profile.libraries?.length) return false;
+  fs.writeFileSync(file, JSON.stringify({ ...profile, libraries }));
+  return true;
+}
+
 /**
  * Writes the Legacy Fabric profile of (mc, loader) into versions/<id>/<id>.json and returns the id. The libraries
  * it lists (the loader, ASM, LWJGL 2) are fetched afterwards like any version's.
@@ -77,11 +108,11 @@ async function installLegacyFabric({ minecraftVersion, version, minecraft, fetch
   }
   const id = versionIdOf(minecraftVersion, version);
   profile.id = id;
-  profile.libraries = withNativeUrls(profile.libraries);
+  profile.libraries = withNativeUrls(withLwjgl(minecraftVersion, profile.libraries));
   const dir = path.join(minecraft, 'versions', id);
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, `${id}.json`), JSON.stringify(profile));
   return id;
 }
 
-module.exports = { isLegacy, legacyVersions, installLegacyFabric, versionIdOf, withNativeUrls, mavenPath, META };
+module.exports = { isLegacy, legacyVersions, installLegacyFabric, repairLegacyFabric, versionIdOf, withLwjgl, withNativeUrls, mavenPath, META, LWJGL };

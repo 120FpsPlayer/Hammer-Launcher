@@ -193,6 +193,8 @@ test('playit: a request playit.gg does not take is told with its own words – a
   const v = odd.playit.view();
   assert.deepEqual([v.phase, odd.agent.children.length, v.linked], ['error', 0, true], 'the pairing stays');
   assert.equal(v.detail, 'tunnels/create: validation – missing field `something_new`');
+  assert.match(v.message, /Zrób go na ich stronie: .*„Minecraft Java”, port 25565/, 'and how to make it by hand');
+  assert.equal(v.help, 'https://playit.gg/account/tunnels');
 
   const mail = setup({ rundata: { status: 'error', data: { type: 'auth', message: 'EmailMustBeVerified' } } });
   mail.link();

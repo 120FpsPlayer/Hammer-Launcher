@@ -7,7 +7,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { isLegacy, legacyVersions, installLegacyFabric, versionIdOf, withNativeUrls, mavenPath, META } = require('../src/main/legacyfabric');
+const { isLegacy, legacyVersions, installLegacyFabric, repairLegacyFabric, versionIdOf, withLwjgl, withNativeUrls, mavenPath, META, LWJGL } = require('../src/main/legacyfabric');
 const { loadersFor } = require('../src/main/modrinth');
 const { tmpDir, mockFetch } = require('./helpers');
 
@@ -25,6 +25,7 @@ const PROFILE = {
       extract: { exclude: ['META-INF/'] },
       natives: { linux: 'natives-linux', osx: 'natives-osx', windows: 'natives-windows' },
     },
+    { name: 'org.lwjgl.lwjgl:lwjgl:2.9.4+legacyfabric.18', url: 'https://maven.legacyfabric.net/' },
   ],
 };
 
@@ -63,6 +64,28 @@ test('the profile is saved under its own id and LWJGL 2 natives get their downlo
   assert.ok(natives['natives-osx']);
   assert.deepEqual(saved.libraries[2].extract, { exclude: ['META-INF/'] }, 'the rest of the entry stays');
   assert.equal(saved.libraries[0].downloads, undefined, 'plain libraries keep their url');
+});
+
+test('a profile without LWJGL 2 gets Legacy Fabric’s own build, also one saved before', async () => {
+  const dir = tmpDir();
+  // what their server answers since 25 December
+  const bare = { ...PROFILE, libraries: PROFILE.libraries.slice(0, 2) };
+  const fetchFn = mockFetch([{ match: /\/profile\/json$/, json: bare }]);
+  const id = await installLegacyFabric({ minecraftVersion: '1.8.9', version: '0.20.1', minecraft: dir, fetchFn });
+  const file = path.join(dir, 'versions', id, `${id}.json`);
+  const saved = () => JSON.parse(fs.readFileSync(file, 'utf8')).libraries;
+  assert.deepEqual(saved().slice(2).map((l) => l.name), ['lwjgl', 'lwjgl_util', 'lwjgl-platform'].map((a) => `org.lwjgl.lwjgl:${a}:${LWJGL}`));
+  assert.match(saved()[4].downloads.classifiers['natives-windows'].url, /^https:\/\/maven\.legacyfabric\.net\/.*-natives-windows\.jar$/);
+
+  const args = { minecraftVersion: '1.8.9', id, minecraft: dir };
+  assert.equal(repairLegacyFabric(args), false, 'nothing is missing');
+  fs.writeFileSync(file, JSON.stringify({ ...bare, id }));
+  assert.equal(repairLegacyFabric(args), true);
+  assert.equal(saved().length, 5);
+
+  assert.equal(withLwjgl('1.12.2', bare.libraries).length, 5);
+  assert.equal(withLwjgl('1.13.2', bare.libraries).length, 2, '1.13 has LWJGL 3 of its own');
+  assert.equal(withLwjgl('1.8.9', PROFILE.libraries), PROFILE.libraries, 'a profile that names it stays as it is');
 });
 
 test('a wrong answer or a strange version is refused before anything is written', async () => {

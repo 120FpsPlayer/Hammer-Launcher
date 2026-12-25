@@ -3949,6 +3949,8 @@
     "Na Twoim koncie playit.gg jest już najwięcej komputerów, ile wolno za darmo.": "Your playit.gg account already has as many computers as the free plan allows.",
     "Usuń tam stary i poczekaj chwilę – launcher sam spróbuje ponownie.": "Remove an old one there and wait a moment – the launcher will try again by itself.",
     "playit.gg wymaga nowszej wersji swojego programu – zaktualizuj Hammer Launcher.": "playit.gg wants a newer version of its program – update Hammer Launcher.",
+    "playit.gg nie zrobiło adresu samo.": "playit.gg did not make the address by itself.",
+    "Potem kliknij tu „Spróbuj ponownie”.": "Then click “Try again” here.",
     "playit.gg nie daje adresu kontu gościa.": "playit.gg gives no address to a guest account.",
     "Załóż na ich stronie darmowe konto i kliknij „Spróbuj ponownie”.": "Make a free account on their site and click “Try again”.",
     "nick w Minecrafcie": "Minecraft name",
@@ -4053,6 +4055,7 @@
   "patterns": [
     { "re": "^(\\d+ (?:dzień|dni)) (\\d+ h)$", "en": "$1 $2", "as": { "1": "t" } },
     { "re": "^Do (\\d.*|\\p{Lu}.*\\d), (\\d{1,2}:\\d{2}.*)$", "en": "Until $1, $2", "as": { "1": "date" } },
+    { "re": "^Zrób go na ich stronie: „Create your first tunnel”, typ „Minecraft Java”, port (\\d+)\\.$", "en": "Make it on their site: “Create your first tunnel”, type “Minecraft Java”, port $1." },
     { "re": "^Twoja od (.+)$", "en": "Yours since $1", "as": { "1": "date" } },
     { "re": "^Od (\\d.*|\\p{Lu}\\p{L}+ \\d.*)$", "en": "Since $1", "as": { "1": "date" } },
     { "re": "^od (\\d.*|\\p{Lu}\\p{L}+ \\d.*)$", "en": "since $1", "as": { "1": "date" } },
