@@ -68,7 +68,12 @@ async function resolveTarget(address) {
   return { host, port: 25565, shownHost: host };
 }
 
-/** { online, players: { online, max, sample }, version, motd, favicon, latency } – online:false on failure. */
+/**
+ * { online, players: { online, max, sample }, version, motd, favicon, latency } – online:false on failure. An address DNS
+ * sends on to another one (an SRV record) is asked by the name the player typed, as the game's list does it, and when that
+ * gets no answer by the name it leads to, as joining does: playit.gg finds a server by its own name only, so „Mój serwer”
+ * under moj-survival.hammerclient.com looked offline.
+ */
 async function ping(address, { timeout = 5000, protocol = 767 } = {}) {
   let target;
   try {
@@ -76,6 +81,12 @@ async function ping(address, { timeout = 5000, protocol = 767 } = {}) {
   } catch (err) {
     return { online: false, error: err.message };
   }
+  const first = await ask(target, { timeout, protocol });
+  return first.online || target.shownHost === target.host ? first : ask({ ...target, shownHost: target.host }, { timeout, protocol });
+}
+
+/** One connection: the question and its answer. */
+function ask(target, { timeout, protocol }) {
   return new Promise((resolve) => {
     const started = Date.now();
     const socket = net.createConnection({ host: target.host, port: target.port });

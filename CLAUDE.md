@@ -317,7 +317,7 @@ AI panel („Jarvis”) begins with nothing else.
     button with the balance in the page head; a locked thing shows its price and leads to the shop, a bought one is
     worn without Hammer+. Skies and emotes are only bought in the launcher – they are still set in the client.
   - **Optimisation.** Five more mods in `optimizer.js` (Better Block Entities where Enhanced Block Entities does not
-    exist, Particle Core; turbo: Ixeris, AsyncParticles, FastQuit), new keys in the graphics presets
+    exist, Particle Core; turbo: AsyncParticles, FastQuit – and Ixeris until 26 December, see „Wyjdź” is no crash), new keys in the graphics presets
     (`chunkSectionFadeInTime`, `textureFiltering`, `cloudRange`, `inactivityFpsLimit`), **„Moc trybu laptopa”**
     (`laptopLevel`: Lekki 60 FPS / Oszczędny 40 / Maks. bateria 30 – `laptop.js` `PROFILES`; the two stronger ones
     also switch shaders off on battery and back on mains – `.hammer/laptop-shaders.json`; a change reaches a running
@@ -1098,10 +1098,23 @@ AI panel („Jarvis”) begins with nothing else.
     playit.gg address), `renderer/js/domainname.js` (name → address, the same on the bot, tied by a test), the pencil beside
     the address, Ustawienia → „Własny adres”, the preview in „Nowy serwer”. Anything the website answers with 5xx looks „offline” to a launcher, so refusals are 409.
     The mod's graffiti takes `.hammerclient.com` for a name that says nothing, like tunnels (`Sprays.NO_NAME`). Java 17, 21 and 25 were seen following
-    such an alias against a local DNS. **Never run against the real Cloudflare** (a stand-in in `serveraddress.test.js`) – the owner's key is the first time.
+    such an alias against a local DNS. The owner's key works live since 25 December (tests use a stand-in).
+    **The ping in the server list** (the owner, 26 December: „nie można połączyć”, though joining worked): playit.gg finds the server by the name
+    the game says at the start; joining says the resolved one, the list on 1.17 – 26.3 the typed one, and playit.gg hangs up. Hammer Client says the
+    resolved one there too (`core/PingName`, `PingNameMixin`, only for `*.hammerclient.com`; 1.8.9, 1.16.5 and 26.4+ do it by themselves), the
+    launcher's own ping asks twice (`serverping.js`). Without Hammer Client the game's list still says it – Pomoc explains.
   - **Seen by the owner on 25 December**: a real address from his own playit.gg account. **Never seen**: a friend from another
     network joining. Site: Funkcje `#moj-serwer`, two questions on Pomoc, privacy, regulamin, the guide
     „jak grać ze znajomymi”; labels tied by `launcher-contracts.test.js`.
+- **Also in 2.0.6 – „Wyjdź” is no crash** (the owner, 26 December, 1.21.4 on Windows with an AMD card: „normalnie quit nacisnąłem … pisze, że to
+  crash … gra ciągle była aktywna w tle”). Three things: (1) `launch.js` `createEnding`: once the game itself says „Stopping!” the player has quit –
+  whatever the exit code, the end is `exited`, never `crashed`; a process that stays after that is ended by the launcher after 12 s of silence, or
+  120 s while a world of that run may still be saving (**never cut a save**). (2) `crash.js` took „OpenGL 3.2.0 Core Profile” – a line of every
+  healthy game on AMD – for a driver problem; only a complaint counts now. (3) **Ixeris is out of the set** (`optimizer.js` `RETIRED_MODS`,
+  `retireMods` switches the jar off once; a player who switches it on again keeps it): the last word in his log is Ixeris', and their issue #159 says
+  the same of an NVIDIA card. **The hang itself was never reproduced** – without a real graphics card the game closes with Ixeris too.
+  `.github/quit/check-quit.js` (workflow `zamykanie-gry.yml`) closes the real game on Windows on every version with the whole FPS set: from a server,
+  from an own world (1.20+) and from the menu.
 - **„Ping sklep”** (bot only, live after „Wdróż”; the owner, 18 December: „ping sklep, który o 12:00 … pinguje
   wszystkich z rolą ping sklep codziennie o 12 na kanale oferty dnia”): a new notification role **🛒 Ping sklep**
   (`pingShop`, layout after 🤝 Ping partnerski; in #role, the „Powiadomienia” DM list and Hammer AI's

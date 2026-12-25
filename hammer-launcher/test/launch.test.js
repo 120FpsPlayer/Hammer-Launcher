@@ -7,7 +7,7 @@ const path = require('node:path');
 const { EventEmitter } = require('node:events');
 const { PassThrough } = require('node:stream');
 const { generateArguments } = require('@xmcl/core');
-const { buildLaunchOptions, GameManager, parseAddress, supportsQuickPlay, memoryFor } = require('../src/main/launch');
+const { buildLaunchOptions, GameManager, createEnding, QUITTING, parseAddress, supportsQuickPlay, memoryFor } = require('../src/main/launch');
 const { analyze } = require('../src/main/crash');
 const { createPaths } = require('../src/main/paths');
 const { DEFAULT_SETTINGS } = require('../src/main/settings');
@@ -146,7 +146,75 @@ test('ZATRZYMAJ: a game the player stopped ends normally – no crash, also with
   }
 });
 
+test('„Wyjdź” in the game: however its process ends after that, it is no crash; a crash before it stays one', async () => {
+  const play = async (text, end) => {
+    const child = fakeChild();
+    const games = new GameManager({ launchFn: async () => child });
+    const states = [];
+    games.on('state', (s) => states.push(s));
+    await games.start({ instance: { id: 'hs', dir: tmpDir() }, options: {} });
+    child.stdout.write(`${text}\n`);
+    await new Promise((r) => setTimeout(r, 20));
+    end(child);
+    await new Promise((r) => setTimeout(r, 20));
+    return states.at(-1);
+  };
+  for (const [code, signal] of [[1, null], [-1073740791, null], [null, 'SIGKILL'], [0, null]]) {
+    const end = await play('[Render thread/INFO]: Stopping!\njava.lang.NullPointerException: a mod while it is being closed', (c) => c.emit('exit', code, signal));
+    assert.deepEqual([end.state, end.code, end.crash], ['exited', 0, null], `${code} ${signal}`);
+  }
+  assert.equal((await play('[Render thread/INFO]: [System] [CHAT] <Psuj> Stopping!', (c) => c.emit('exit', 1, null))).state, 'crashed', 'a word in the chat ends nothing');
+  assert.equal((await play('#@!@# Game crashed! Crash report saved to: #@!@# C:/x.txt\n[Render thread/INFO]: Stopping!', (c) => c.emit('exit', -1, null))).state, 'crashed');
+  for (const line of ['[00:34:33] [Render thread/INFO]: Stopping!', '[12:00:00] [Client thread/INFO]: Stopping!', '[26Dec2026 00:34:33.123] [Render thread/INFO] [net.minecraft.client.Minecraft/]: Stopping!', '[main/INFO]: [net.minecraft.client.Minecraft]: Stopping!']) assert.match(line, QUITTING);
+  for (const line of ['[00:34:33] [Render thread/INFO]: [CHAT] Stopping!', '[00:34:33] [Server thread/INFO]: Stopping!', 'Stopping!', '[00:34:33] [Render thread/INFO]: [CHAT] [Render thread/INFO] Stopping!']) assert.doesNotMatch(line, QUITTING, line);
+});
+
+test('a game left in the background after „Wyjdź” is ended by the launcher – never while a world may be saving', async () => {
+  const child = fakeChild();
+  const killed = [];
+  child.kill = (signal) => (killed.push(signal), child.emit('exit', 1, null));
+  const games = new GameManager({ launchFn: async () => child, ending: { quietMs: 40, savingMs: 5000 } });
+  const states = [];
+  const lines = [];
+  games.on('state', (s) => states.push(s));
+  games.on('log', (l) => lines.push(l.line));
+  await games.start({ instance: { id: 'hs', dir: tmpDir() }, options: {} });
+  child.stdout.write('[Render thread/INFO]: Setting user: Gracz\n');
+  await new Promise((r) => setTimeout(r, 90));
+  assert.deepEqual(killed, [], 'a quiet game that nobody quit is left alone');
+  child.stdout.write('[Render thread/INFO]: Stopping!\n[Ixeris Event Polling Thread/INFO]: Exiting event polling thread.\n');
+  await new Promise((r) => setTimeout(r, 120));
+  assert.deepEqual([killed, states.at(-1).state, states.at(-1).crash], [['SIGKILL'], 'exited', null]);
+  assert.match(lines.at(-1), /proces został w tle – launcher go zamknął/);
+
+  // the same clock with a world: only once all of it is on the disk
+  let hang = 0;
+  let clock = null;
+  const ending = createEnding({ onHang: () => (hang += 1), quietMs: 10, savingMs: 1000, timer: (fn, ms) => (clock = { fn, ms }), clear: () => (clock = null) });
+  for (const [line, ms] of [
+    ['[Server thread/INFO]: Starting integrated minecraft server version 1.21.4', null],
+    ['[Server thread/INFO]: ThreadedAnvilChunkStorage: All dimensions are saved', null], // (somebody typed /save-all flush)
+    ['[Render thread/INFO]: Stopping!', 1000],
+    ['[Server thread/INFO]: Starting integrated minecraft server version 1.21.4', 1000], // (a second one, still open)
+    ['[Server thread/INFO]: Stopping server', 1000],
+    ['[Server thread/INFO]: Stopping server', 1000],
+    ['[Server thread/INFO]: ThreadedAnvilChunkStorage: All dimensions are saved', 1000],
+    ["[Server thread/INFO]: Saving chunks for level 'ServerLevel[World]'/minecraft:overworld", 1000],
+    ['[Server thread/INFO]: ThreadedAnvilChunkStorage (World): All chunks are saved', 1000],
+    ['[Server thread/INFO]: ThreadedAnvilChunkStorage: All dimensions are saved', 10],
+  ]) {
+    ending.line(line);
+    assert.equal(clock?.ms ?? null, ms, line);
+  }
+  assert.equal(hang, 0);
+  ending.over();
+  assert.equal(clock, null, 'the process has ended: nothing waits any more');
+});
+
 test('crash hints in Polish for the usual problems', () => {
+  // what every healthy game with an AMD card writes is no driver problem (the owner's log, 26 December)
+  assert.equal(analyze({ code: 1, log: '[Render thread/INFO]: OpenGL Version: 3.2.0 Core Profile Context 26.12.1.261116\n[Render thread/INFO]: GPU: AMD Radeon (TM) Graphics (Supports OpenGL 3.2.0 Core Profile Context 26.12.1.261116)\n[Render thread/INFO]: Initializing ImmediatelyFast on AMD Radeon (TM) Graphics (ATI Technologies Inc.) with OpenGL 3.2.0 Core Profile' }).title, 'Gra niespodziewanie się zamknęła');
+  assert.equal(analyze({ code: 1, log: 'This game requires OpenGL 3.2 or higher' }).title, 'Problem ze sterownikami karty graficznej');
   assert.equal(analyze({ code: 0 }), null);
   assert.equal(analyze({ code: 1, log: 'Exception in thread "main" java.lang.UnsupportedClassVersionError: x has been compiled by a more recent version of the Java Runtime' }).title, 'Zła wersja Javy');
   const mods = analyze({ code: 1, log: "Incompatible mods found!\n - Mod 'Iris' (iris) 1.8.0 requires any version of sodium, which is missing!\n - Install sodium, any version." });

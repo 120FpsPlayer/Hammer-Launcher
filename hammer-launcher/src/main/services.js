@@ -18,7 +18,7 @@ const { GameManager, buildLaunchOptions, countMods, memoryFor, priorityFor } = r
 const { createModrinth } = require('./modrinth');
 const { createContent } = require('./content');
 const { createModpacks } = require('./modpacks');
-const { createOptimizer, disableCrashing, writeOptionsPreset, readGraphics, setGpuPreference, recommend, performanceModsIn, maxFpsFor, presetOfOptions, presetValues, untouchedGraphics, autoPreset, weakComputer, OPTION_PRESETS, PERFORMANCE_MODS } = require('./optimizer');
+const { createOptimizer, disableCrashing, retireMods, writeOptionsPreset, readGraphics, setGpuPreference, recommend, performanceModsIn, maxFpsFor, presetOfOptions, presetValues, untouchedGraphics, autoPreset, weakComputer, OPTION_PRESETS, PERFORMANCE_MODS } = require('./optimizer');
 const { createShaders, readIrisConfig, writeIrisConfig } = require('./shaders');
 const { GAME_EXTRAS } = require('./extras');
 const { readJarMeta } = require('./jarmeta');
@@ -984,6 +984,11 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       // A performance mod an earlier launcher put in where its build crashes this game version is switched off.
       const crashing = disableCrashing(instance);
       if (crashing.length) emit('toast', { kind: 'info', text: `Wyłączono ${crashing.join(', ')} – ta wersja moda nie działa z Minecraftem ${instance.mcVersion} i psuła start gry.` });
+      // A mod the launcher gives no more, because the game did not close with it: off once, the player may switch it on
+      // again. (Not for an FPS test: it measures the instance as it is.)
+      const gone = benchmark ? null : retireMods(instance);
+      if (gone && gone.retired.length !== (instance.retired ?? []).length) instance = instances.patchInternal(instance.id, { retired: gone.retired });
+      if (gone?.off.length) emit('toast', { kind: 'info', text: `Wyłączono ${gone.off.join(', ')} – przez niego Minecraft mógł zostać w tle po wyjściu z gry.` });
       // „Potato graphics” and „Słaby komp / laptop”: the pack of this game version (the game is on the disk now) and
       // the options in its spelling. What goes wrong here never stands in the way of the start.
       try {

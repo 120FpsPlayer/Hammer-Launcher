@@ -38,6 +38,28 @@ test('server status: a real Server List Ping exchange with a local fake server',
   await new Promise((r) => silent.listen(0, '127.0.0.1', r));
   assert.equal((await ping(`127.0.0.1:${silent.address().port}`)).online, false);
   silent.close();
+  // „Mój serwer” under its own name: DNS leads to playit.gg, and playit.gg knows only its own name for that server
+  const heard = [];
+  const router = net.createServer((socket) => {
+    socket.on('error', () => {});
+    socket.once('data', (chunk) => {
+      const asked = ['moj-survival.hammerclient.com', '127.0.0.1'].find((name) => chunk.includes(Buffer.from(name)));
+      heard.push(asked);
+      if (asked !== '127.0.0.1') return socket.destroy();
+      return socket.write(packet(0x00, mcString(JSON.stringify({ version: { name: '1.21.4', protocol: 769 }, players: { online: 3, max: 10 }, description: 'Mój survival' }))));
+    });
+  });
+  await new Promise((r) => router.listen(0, '127.0.0.1', r));
+  const dns = require('node:dns').promises;
+  const { resolveSrv } = dns;
+  dns.resolveSrv = async (name) => (assert.equal(name, '_minecraft._tcp.moj-survival.hammerclient.com'), [{ name: '127.0.0.1', port: router.address().port }]);
+  try {
+    const own = await ping('moj-survival.hammerclient.com');
+    assert.deepEqual([own.online, own.players.online, heard], [true, 3, ['moj-survival.hammerclient.com', '127.0.0.1']]);
+  } finally {
+    dns.resolveSrv = resolveSrv;
+    router.close();
+  }
   const offline = await ping('127.0.0.1:1', { timeout: 1000 });
   assert.equal(offline.online, false);
   assert.equal(readVarInt(varInt(300)).value, 300);

@@ -4,8 +4,10 @@
  * Does the game close when the player quits? A real game, started by the launcher's own code with the mods of
  * „Zoptymalizuj wszystko” / „Słaby komp / laptop”, its window closed like a player does it – and how the process ends:
  * how long it takes, the exit code, what the launcher says of it. A process that stays gets its threads written down.
+ * Three times: out of a server the player is on, out of the player's own world (the game saves it first) and out of the
+ * main menu. The server is a real one of „Mój serwer”, its world is the player's afterwards.
  *
- *   MC=1.21.4 SET=turbo|plain WITHOUT=ixeris,fastquit node check-quit.js
+ *   MC=1.21.4 SET=turbo|plain WITHOUT=ixeris,fastquit FROM=server,world,menu node check-quit.js
  *   MESA=<folder with Mesa's opengl32.dll> – Windows without a graphics card (GitHub)
  */
 
@@ -29,13 +31,13 @@ const say = (...a) => console.log(...a);
 const lines = [];
 const states = [];
 let child = null;
-let java = null;
-let ready = null;
+const state = { ready: null, inside: null }; // since when the menu is open / the player stands in a world
 const emit = (ch, p) => {
   if (ch === 'game:log') {
     lines.push(p.line);
-    if (/Menu główne Hammer otwarte|Sound engine started|Created: \d+x\d+x\d+ minecraft:textures\/atlas\/gui/.test(p.line)) ready ??= Date.now();
-    if (/Menu główne Hammer otwarte/.test(p.line)) ready = Date.now();
+    if (/Menu główne Hammer otwarte/.test(p.line)) state.ready ??= Date.now();
+    // („Loaded 2 advancements” from 1.12, a line of chat – „HammerGracz joined the game” – before)
+    if (/Loaded \d+ advancements|\[CHAT\]/.test(p.line)) state.inside ??= Date.now();
   }
   if (ch === 'game:state') states.push(`${p.state}${p.code == null ? '' : ` code ${p.code}`}${p.crash ? ` „${p.crash.title}”` : ''}`);
   if (ch === 'toast') say(' ! ' + p.text);
@@ -45,9 +47,8 @@ const services = createServices({
   config: { ...loadConfig(path.join(L, 'launcher.config.json')), server: { address: '' } },
   accounts: { launchAuth: async () => ({ id: '0123456789abcdef0123456789abcdef', name: 'HammerGracz', accessToken: '0' }) },
   emit,
-  clientDir: path.join(L, 'resources', 'hammer-client'),
+  clientDir: process.env.CLIENT_DIR || path.join(L, 'resources', 'hammer-client'),
   launchFn: async (o) => {
-    java = o.javaPath;
     if (process.env.MESA) for (const f of fs.readdirSync(process.env.MESA)) if (/\.dll$/i.test(f)) fs.copyFileSync(path.join(process.env.MESA, f), path.join(path.dirname(o.javaPath), f));
     child = await launch({ ...o, resolution: { width: 1000, height: 640 } });
     return child;
@@ -66,6 +67,65 @@ function threads() {
   say(run(exe('jhsdb'), ['jstack', '--mixed', '--pid', String(child.pid)], 60_000).slice(0, 60_000));
 }
 
+const { createHost } = require(path.join(L, 'src/main/host'));
+const FROM = (process.env.FROM || 'server,world,menu').split(',');
+const results = [];
+
+/** A real server of this version for one player without a Microsoft account. → { address, world, stop } */
+async function server() {
+  const { ensureJava } = require(path.join(L, 'src/main/java'));
+  const { createProgress } = require(path.join(L, 'src/main/progress'));
+  const { createDispatcher } = require(path.join(L, 'src/main/installer'));
+  const dir = path.join(root, 'hosting');
+  const host = createHost({
+    dir, content: services.content, modrinth: services.modrinth, versionsApi: require(path.join(L, 'src/main/versions')),
+    instances: { list: () => [], get: () => null }, owner: () => ({ id: '0123456789abcdef0123456789abcdef', name: 'HammerGracz' }),
+    prepareJava: async (component) => (await ensureJava(services.paths, component, { dispatcher: createDispatcher(16), progress: createProgress(() => {}) })).replace(/javaw\.exe$/i, 'java.exe'),
+  });
+  const s = await host.create({ name: 'Test', kind: 'vanilla', mcVersion: MC, memoryMb: 1024, eula: true, seed: 'hammer', fields: { 'online-mode': false, 'white-list': false, 'view-distance': 5 } });
+  await host.start(s.id);
+  for (let i = 0; i < 240 && host.get(s.id).state !== 'running' && host.get(s.id).state !== 'stopped'; i += 1) await sleep(500);
+  if (host.get(s.id).state !== 'running') throw new Error(`the server did not start: ${host.get(s.id).error}`);
+  return { address: 'localhost:25565', world: path.join(dir, s.id, 'server', 'world'), stop: () => host.stop(s.id) };
+}
+
+async function play(inst, from, opts) {
+  const dir = services.instances.dir(inst.id);
+  Object.assign(state, { ready: null, inside: null });
+  child = null;
+  lines.length = 0;
+  states.length = 0;
+  await services.launch(inst.id, opts);
+  const t0 = Date.now();
+  const there = () => (from === 'menu' ? state.ready : state.inside);
+  while (Date.now() - t0 < 240_000 && alive() && !(there() && Date.now() - there() > 9000)) await sleep(300);
+  if (!alive() || !there()) {
+    say(lines.slice(-60).join('\n'));
+    if (alive()) child.kill('SIGKILL');
+    return results.push({ ok: false, text: `from the ${from}: the game did not get there (${states.join(', ')})` });
+  }
+  say(`there after ${Math.round((there() - t0) / 1000)} s; mods: ${fs.readdirSync(path.join(dir, 'mods')).filter((f) => f.endsWith('.jar')).length}; quitting from the ${from}`);
+  const asked = Date.now();
+  if (process.platform === 'win32') say(run('taskkill', ['/PID', String(child.pid)]).trim());
+  else {
+    const w = spawnSync('xdotool', ['search', '--onlyvisible', '--name', 'Minecraft'], { encoding: 'utf8' }).stdout.trim().split('\n').pop();
+    say(run('python3', [path.join(__dirname, 'close-window.py'), w]).trim());
+  }
+  while (Date.now() - asked < WAIT && alive()) await sleep(100);
+  const ms = Date.now() - asked;
+  const hung = alive();
+  if (hung) threads();
+  await sleep(1500);
+  const said = lines.some((l) => /Stopping!$/.test(l));
+  const saved = from !== 'world' || lines.some((l) => /All (?:dimensions|chunks) are saved|Saving chunks for level/.test(l));
+  const closed = lines.some((l) => /proces został w tle/.test(l)); // the launcher had to do it
+  const ok = !hung && said && saved && !closed && child.exitCode === 0 && states.at(-1) === 'exited code 0';
+  if (!ok) say('── last lines ──\n' + lines.slice(-40).join('\n'));
+  for (const f of fs.readdirSync(dir).filter((n) => /^hs_err/.test(n))) say(fs.readFileSync(path.join(dir, f), 'utf8').slice(0, 9000));
+  if (hung) child.kill('SIGKILL');
+  return results.push({ ok, text: `from the ${from}: ${hung ? `STILL RUNNING after ${ms} ms` : `closed after ${ms} ms, code ${child.exitCode}`}${said ? '' : ', never said „Stopping!”'}${saved ? '' : ', the world was not saved'}${closed ? ', the launcher had to end it' : ''}; the launcher: ${states.join(' → ')}` });
+}
+
 (async () => {
   services.settings.set({ gpuPreference: false, processPriority: 'normal', memoryMb: 2560, concurrentDownloads: 24 });
   const inst = services.instances.create({ name: 'Quit', mcVersion: MC, loader: 'fabric', optimized: false, hammerClient: true });
@@ -75,37 +135,20 @@ function threads() {
     if (process.env.IRIS !== '0') await services.content.install(services.instances.get(inst.id), { projectId: 'iris', type: 'mod' }).catch((e) => say(' ! iris:', e.message));
   }
   for (const f of fs.existsSync(path.join(dir, 'mods')) ? fs.readdirSync(path.join(dir, 'mods')) : []) if (WITHOUT.some((w) => f.toLowerCase().includes(w))) { fs.rmSync(path.join(dir, 'mods', f)); say(' – without', f); }
-  await services.launch(inst.id);
-  const t0 = Date.now();
-  while (Date.now() - t0 < 300_000 && alive() && !(ready && Date.now() - ready > 9000)) await sleep(500);
-  if (!alive() || !ready) {
-    say(lines.slice(-60).join('\n'));
-    say(`RESULT ${MC} ${SET}: the game did not open (${states.join(', ')})`);
-    process.exit(2);
+  let home = null;
+  if (FROM.includes('server') || FROM.includes('world')) home = await server();
+  if (FROM.includes('server')) await play(inst, 'server', { server: home.address });
+  if (home) await home.stop();
+  const { supportsQuickPlay } = require(path.join(L, 'src/main/launch'));
+  if (FROM.includes('world') && supportsQuickPlay(MC)) {
+    fs.cpSync(home.world, path.join(dir, 'saves', 'World'), { recursive: true });
+    await play(inst, 'world', { world: 'World' });
   }
-  say(`the menu is open after ${Math.round((Date.now() - t0) / 1000)} s; mods: ${fs.readdirSync(path.join(dir, 'mods')).length}; quitting`);
-  const asked = Date.now();
-  if (process.platform === 'win32') say(run('taskkill', ['/PID', String(child.pid)]).trim());
-  else {
-    const w = spawnSync('xdotool', ['search', '--onlyvisible', '--name', 'Minecraft'], { encoding: 'utf8' }).stdout.trim().split('\n').pop();
-    say(run('xdotool', ['windowquit', w]).trim());
-  }
-  let stopping = null;
-  while (Date.now() - asked < WAIT && alive()) {
-    stopping ??= lines.some((l) => /Stopping!$/.test(l)) ? Date.now() - asked : null;
-    await sleep(100);
-  }
-  const ms = Date.now() - asked;
-  const hung = alive();
-  if (hung) threads();
-  await sleep(1500);
-  say('── last lines ──\n' + lines.slice(-14).join('\n'));
-  for (const f of fs.readdirSync(dir).filter((n) => /^hs_err/.test(n))) say(fs.readFileSync(path.join(dir, f), 'utf8').slice(0, 9000));
-  const out = `RESULT ${MC} ${SET}${WITHOUT.length ? ` without ${WITHOUT.join(', ')}` : ''}: ${hung ? `STILL RUNNING ${ms} ms after quitting` : `closed after ${ms} ms, exit code ${child.exitCode}`} („Stopping!” after ${stopping} ms); the launcher: ${states.join(' → ')}`;
-  say(out);
-  if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${hung || child.exitCode ? '❌' : '✅'} ${out}\n\n`);
-  if (hung) child.kill('SIGKILL');
-  process.exit(hung || child.exitCode !== 0 || states.some((s) => /^crashed/.test(s)) ? 1 : 0);
+  if (FROM.includes('menu')) await play(inst, 'menu', {});
+  const bad = results.filter((r) => !r.ok);
+  for (const r of results) say(`RESULT ${r.ok ? 'ok ' : 'BAD'} ${MC} ${SET} ${r.text}`);
+  if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, results.map((r) => `${r.ok ? '✅' : '❌'} ${MC} ${SET} ${r.text}\n\n`).join(''));
+  process.exit(bad.length || !results.length ? 1 : 0);
 })().catch((e) => {
   console.error(e);
   process.exit(3);

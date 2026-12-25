@@ -6,6 +6,7 @@ on:
   push:
     paths:
       - '.github/quit/**'
+      - 'hammer-launcher/src/main/launch.js'
       - '.github/workflows/zamykanie-gry.yml'
   workflow_dispatch:
 
@@ -18,18 +19,25 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  versions:
+    name: Wersje gry
+    runs-on: ubuntu-latest
+    outputs:
+      list: ${{ steps.list.outputs.list }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: list
+        run: echo "list=$(jq -c '[.[].supports[]]' hammer-client/versions/targets.json)" >> "$GITHUB_OUTPUT"
+
   quit:
-    name: ${{ matrix.mc }} ${{ matrix.set }} ${{ matrix.without && format('bez {0}', matrix.without) }}
+    name: ${{ matrix.mc }}
+    needs: versions
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { mc: '1.21.4', set: 'turbo' }
-          - { mc: '1.21.4', set: 'plain' }
-          - { mc: '1.21.4', set: 'turbo', without: 'ixeris' }
-          - { mc: '26.4.1', set: 'turbo' }
+        mc: ${{ fromJSON(needs.versions.outputs.list) }}
     env:
       ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
       GH_TOKEN: ${{ github.token }}
@@ -59,6 +67,5 @@ jobs:
         run: MESA="$(cygpath -w "$PWD/mesa/x64")" node .github/quit/check-quit.js
         env:
           MC: ${{ matrix.mc }}
-          SET: ${{ matrix.set }}
-          WITHOUT: ${{ matrix.without }}
+          SET: turbo
           GALLIUM_DRIVER: llvmpipe

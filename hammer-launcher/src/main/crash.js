@@ -51,7 +51,8 @@ const RULES = [
     extract: (text) => [...text.matchAll(/(?:from mod|for mod)\s+([\w-]+)/gi)].map((m) => `Mod: ${m[1]}`).filter((v, i, a) => a.indexOf(v) === i).slice(0, 5),
   },
   {
-    test: /Pixel format not accelerated|WGL_ARB_create_context|GLFW error 65542|GLFW error 65543|Could not create context|OpenGL 3\.2|No OpenGL context/i,
+    // („OpenGL 3.2.0 Core Profile Context …” stands in the log of every healthy game with an AMD card: only a complaint counts)
+    test: /Pixel format not accelerated|WGL_ARB_create_context|GLFW error 65542|GLFW error 65543|Could not create context|does not appear to support OpenGL|(?:requires?|needs?|supports?) (?:at least )?OpenGL 3\.2 (?:or|and)|OpenGL 3\.2 (?:is )?(?:not|un)\s?(?:supported|available)|No OpenGL context/i,
     title: 'Problem ze sterownikami karty graficznej',
     hints: ['Zaktualizuj sterowniki karty graficznej (NVIDIA / AMD / Intel) ze strony producenta.', 'Na laptopie włącz w Optymalizacji „mocniejszą kartę graficzną”.'],
   },

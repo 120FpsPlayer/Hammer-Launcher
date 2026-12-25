@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { createOptimizer, disableCrashing, visibleMods, mergeOptions, writeOptionsPreset, readGraphics, presetValues, maxFpsFor, setGpuPreference, recommend, classifyGpu, PERFORMANCE_MODS, OPTION_PRESETS, TIERS } = require('../src/main/optimizer');
+const { createOptimizer, disableCrashing, retireMods, RETIRED_MODS, visibleMods, mergeOptions, writeOptionsPreset, readGraphics, presetValues, maxFpsFor, setGpuPreference, recommend, classifyGpu, PERFORMANCE_MODS, OPTION_PRESETS, TIERS } = require('../src/main/optimizer');
 const { recommendMemory, initialMemory, jvmArgs, effectivePreset, zgcSupported, memoryFromCustom, splitArgs, JIT } = require('../src/main/jvm');
 const { javaMajorFor, detectJavaMajor } = require('../src/main/java');
 const { createServices } = require('../src/main/services');
@@ -48,6 +48,20 @@ test('AsyncParticles stays out on 1.21.9 and 1.21.10, where it closes the game �
   assert.deepEqual(fs.readdirSync(path.join(dir, 'mods')), ['AsyncParticles-0.7.1-alpha+1.21.10.jar.disabled']);
 });
 
+test('Ixeris is not given any more, and one from an earlier launcher is switched off once – the player may switch it on again', () => {
+  assert.ok(!PERFORMANCE_MODS.some((m) => RETIRED_MODS.some((r) => r.slug === m.slug)));
+  const dir = tmpDir();
+  fs.mkdirSync(path.join(dir, 'mods'));
+  for (const f of ['Ixeris-4.7.1+1.21.8-fabric.jar', 'sodium-0.6.jar', 'ixerisowy.jar']) fs.writeFileSync(path.join(dir, 'mods', f), 'jar');
+  const first = retireMods({ dir });
+  assert.deepEqual(first, { off: ['Ixeris'], retired: ['ixeris'] });
+  assert.deepEqual(fs.readdirSync(path.join(dir, 'mods')).sort(), ['Ixeris-4.7.1+1.21.8-fabric.jar.disabled', 'ixerisowy.jar', 'sodium-0.6.jar']);
+  fs.renameSync(path.join(dir, 'mods', 'Ixeris-4.7.1+1.21.8-fabric.jar.disabled'), path.join(dir, 'mods', 'Ixeris-4.7.1+1.21.8-fabric.jar'));
+  assert.deepEqual(retireMods({ dir, retired: first.retired }), { off: [], retired: ['ixeris'] });
+  assert.ok(fs.existsSync(path.join(dir, 'mods', 'Ixeris-4.7.1+1.21.8-fabric.jar')));
+  assert.deepEqual(retireMods({ dir: path.join(dir, 'brak') }), { off: [], retired: ['ixeris'] }, 'nothing there: done');
+});
+
 test('plan: two tiers – Podstawowe by default, Turbo only on request', async () => {
   const everything = { versions: async (slug, { loaders }) => (loaders.includes('fabric') ? [version(slug, ['fabric'])] : []) };
   const { plan } = createOptimizer({ modrinth: everything, content: none });
@@ -56,7 +70,7 @@ test('plan: two tiers – Podstawowe by default, Turbo only on request', async (
   assert.ok(basic.mods.length >= 12 && basic.mods.every((m) => m.tier === 'core'), 'the default is the safe tier only');
   for (const slug of ['sodium', 'lithium', 'ferrite-core', 'modernfix', 'entityculling', 'immediatelyfast', 'moreculling', 'ebe', 'particle-core', 'clumps', 'dynamic-fps', 'krypton', 'badoptimizations']) assert.ok(basic.mods.some((m) => m.slug === slug), slug);
   const turbo = await plan(instance, { turbo: true });
-  assert.deepEqual(turbo.mods.filter((m) => m.tier === 'turbo').map((m) => m.slug), ['c2me-fabric', 'scalablelux', 'threadtweak', 'ksyxis', 'fast-ip-ping', 'ixeris', 'asyncparticles', 'fastquit', 'vmp-fabric', 'structure-layout-optimizer', 'servercore', 'cerulean-advancements', 'jasione']);
+  assert.deepEqual(turbo.mods.filter((m) => m.tier === 'turbo').map((m) => m.slug), ['c2me-fabric', 'scalablelux', 'threadtweak', 'ksyxis', 'fast-ip-ping', 'asyncparticles', 'fastquit', 'vmp-fabric', 'structure-layout-optimizer', 'servercore', 'cerulean-advancements', 'jasione']);
   assert.equal(turbo.mods.filter((m) => m.tier === 'core').length, basic.mods.length);
   const all = await plan(instance, { turbo: true, shaders: true });
   assert.deepEqual(all.mods.filter((m) => m.tier === 'shaders').map((m) => m.slug), ['iris']);

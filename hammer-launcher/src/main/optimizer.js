@@ -47,7 +47,7 @@ const GB = 1024 ** 3;
  * there), Moonrise (fights C2ME), VulkanMod (in place of Sodium), DashLoader (test builds from 2025, and a cache made
  * anew after every change of mods or packs), Exordium (no longer looked after – Gnetum does the same), Async Logger
  * (the launcher reads the game's log), Fast Server Pings (Hammer Client has its own server screen), Force Close
- * Loading Screen and Smooth Join (move the player or the view behind the game's back), FPS Plus for 1.8.9 (other
+ * Loading Screen and Smooth Join (move the player or the view behind the game's back), Ixeris (RETIRED_MODS below), FPS Plus for 1.8.9 (other
  * sines and cosines – a server may see other movement), Hydrogen (FerriteCore does it), Better Render Distance
  * (Sodium already cuts the corners off), Windows Priority Boost (works on Windows only – not started there yet).
  *   live       added later: offered only where the whole set was really started (LIVE_STARTS below; a list of versions
@@ -120,7 +120,6 @@ const PERFORMANCE_MODS = [
   { slug: 'smoothboot-fabric', name: 'Smooth Boot', why: 'Lepiej dzieli pracę gry między rdzenie procesora – dla Minecrafta 1.16–1.19.', tier: 'turbo', insteadOf: ['threadtweak'], live: true },
   { slug: 'ksyxis', name: 'Ksyxis', why: 'Świat otwiera się szybciej – gra nie czeka na chunki wokół spawnu.', tier: 'turbo' },
   { slug: 'fast-ip-ping', name: 'Fast IP Ping', why: 'Szybsze łączenie z serwerami podanymi jako adres IP.', tier: 'turbo' },
-  { slug: 'ixeris', name: 'Ixeris', why: 'Mysz i klawiatura obsługiwane poza wątkiem rysowania – równiejsze klatki i szybsza reakcja na ruch.', tier: 'turbo' },
   // On 1.21.9 and 1.21.10 there is only a test build (0.7.1-alpha): with Particle Core it closes the game as soon as
   // the first particles are drawn in a world (seen on 1.21.10 – the menu alone does not show it).
   { slug: 'asyncparticles', name: 'AsyncParticles', why: 'Cząsteczki liczone na innych rdzeniach procesora – FPS nie spada przy wielkich wybuchach i farmach.', tier: 'turbo', threads: 4, skip: [['1.21.9', '1.21.11']] },
@@ -208,6 +207,38 @@ function gameEra(mcVersion) {
   if (!m) return Infinity;
   const [a, b, c] = [Number(m[1]), Number(m[2]), Number(m[3] ?? 0)];
   return a === 1 ? b * 100 + c : a * 10000 + b * 100 + c;
+}
+
+/**
+ * Mods the launcher gave until 2.0.5 and gives no more; `folder` is how their files begin.
+ *   ixeris  keeps the window on one thread and draws on another. On Windows with a real graphics card the game then may
+ *           not come to its end: „Stopping!”, the window is gone and the process stays in the background or falls over
+ *           (the owner, 26 December: 1.21.4, an AMD Radeon, Ixeris 4.7.1 – the last word in the log is Ixeris'; their issue
+ *           #159 says the same of an NVIDIA card). Without a graphics card it does not happen, so no test of ours sees it.
+ */
+const RETIRED_MODS = [{ slug: 'ixeris', name: 'Ixeris', folder: 'ixeris' }];
+
+/**
+ * Switches such mods off in an instance (the jar gets ".disabled") → { off: [names], retired: [slugs] }. Once: a player who
+ * switches one on again keeps it – `retired` is remembered on the instance.
+ */
+function retireMods(instance) {
+  const before = Array.isArray(instance.retired) ? instance.retired : [];
+  const todo = RETIRED_MODS.filter((m) => !before.includes(m.slug));
+  const off = [];
+  const retired = [...before];
+  for (const m of todo) {
+    let files = [];
+    try {
+      files = fs.readdirSync(path.join(instance.dir, 'mods')).filter((f) => f.toLowerCase().startsWith(`${m.folder}-`) && f.toLowerCase().endsWith('.jar'));
+      for (const f of files) fs.renameSync(path.join(instance.dir, 'mods', f), path.join(instance.dir, 'mods', `${f}.disabled`));
+    } catch {
+      if (files.length) continue; // in use or read-only this moment – tried again at the next start
+    }
+    if (files.length) off.push(m.name);
+    retired.push(m.slug);
+  }
+  return { off, retired };
 }
 
 /** Is `mcVersion` in one of the entry's `skip` ranges [from, to)? */
@@ -733,4 +764,4 @@ function recommend({ totalMem, cpuCores = 4, javaMajor = 21, gpu = null, refresh
   return { memoryMb, jvmPreset: zgc ? 'zgc' : 'recommended', optionsPreset, turbo, gpuClass, reasons };
 }
 
-module.exports = { createOptimizer, resolveMods, disableCrashing, visibleMods, installPlanned, performanceModsIn, mergeOptions, writeOptionsPreset, readGraphics, presetOfOptions, untouchedGraphics, autoPreset, GAME_VIDEO_DEFAULTS, presetValues, forVersion, gameEra, maxFpsFor, refreshLimit, setGpuPreference, recommend, classifyGpu, hybridGpu, weakComputer, PERFORMANCE_MODS, OPTION_PRESETS, TIERS, LIVE_STARTS, startedLive };
+module.exports = { createOptimizer, resolveMods, disableCrashing, retireMods, RETIRED_MODS, visibleMods, installPlanned, performanceModsIn, mergeOptions, writeOptionsPreset, readGraphics, presetOfOptions, untouchedGraphics, autoPreset, GAME_VIDEO_DEFAULTS, presetValues, forVersion, gameEra, maxFpsFor, refreshLimit, setGpuPreference, recommend, classifyGpu, hybridGpu, weakComputer, PERFORMANCE_MODS, OPTION_PRESETS, TIERS, LIVE_STARTS, startedLive };

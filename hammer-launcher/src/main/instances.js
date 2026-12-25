@@ -165,7 +165,7 @@ function createInstances(paths, { t = (text) => text, lang = () => 'pl_pl' } = {
         done += f.size;
         onProgress?.({ done: Math.min(done, total), total });
       }
-      return patchInternal(copy.id, { versionId: current.versionId, installedFor: current.installedFor, optimized: current.optimized, unfinished: undefined });
+      return patchInternal(copy.id, { versionId: current.versionId, installedFor: current.installedFor, optimized: current.optimized, retired: current.retired, unfinished: undefined });
     } catch (err) {
       // Half a copy (the disk filled up, a file was held by another program) is not an instance – it goes again.
       await fsp.rm(dir(copy.id), { recursive: true, force: true, maxRetries: 3 }).catch(() => null);

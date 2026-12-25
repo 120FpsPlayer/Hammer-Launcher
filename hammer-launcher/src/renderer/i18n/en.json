@@ -4749,6 +4749,7 @@
     { "re": "^Możesz go zostawić albo zmienić na (\\S+)\\.$", "en": "You can keep it or change it to $1." },
     { "re": "^Ten adres ma już Twój serwer „(.+)”\\.$", "en": "Your server “$1” already has this address." },
     { "re": "^Adres (\\S+) jest już zajęty – wolny jest np\\. (\\S+)\\.$", "en": "The address $1 is taken – $2 is free, for example." },
-    { "re": "^Adres (\\S+) jest już zajęty\\.$", "en": "The address $1 is taken." }
+    { "re": "^Adres (\\S+) jest już zajęty\\.$", "en": "The address $1 is taken." },
+    { "re": "^Wyłączono (.+) – przez niego Minecraft mógł zostać w tle po wyjściu z gry\\.$", "en": "Switched off $1 – because of it Minecraft could stay in the background after you quit." }
   ]
 }

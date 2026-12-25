@@ -15,6 +15,7 @@
     "CommandMixin",
     "DeathPoofMixin",
     "EarlyConnectMixin",
+    "PingNameMixin",
     "EmoteMixin",
     "EntityMixin",
     "FillMixin",

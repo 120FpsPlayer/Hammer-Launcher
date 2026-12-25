@@ -158,18 +158,61 @@ function newestCrashReport(dir, since) {
 }
 
 /**
+ * The end of a game the player closed („Wyjdź” in the menu, the X of the window): the game says „Stopping!” when its main
+ * loop is over, and from then on it only puts things away. Whatever happens next – a mod that breaks while it is being
+ * closed, an exit code of 1 – the player has quit, and that is no crash. Some mods keep the process alive after that on
+ * Windows: the window is gone and Minecraft still sits in the background, so the launcher ends it – but only once the
+ * game has said nothing for a while, and a world that may still be saving gets much longer.
+ */
+const QUITTING = /\[(?:Render thread|Client thread|main)\/INFO\](?: \[[^\]]*\])?: (?:\[[^\]]*\]: )?Stopping!$/;
+const QUIET_MS = 12_000; // nothing left to save: the usual end takes a second or two
+const SAVING_MS = 120_000; // a world was open and nothing says that all of it is on the disk
+function createEnding({ onHang, quietMs = QUIET_MS, savingMs = SAVING_MS, timer = setTimeout, clear = clearTimeout }) {
+  let crashed = false;
+  let quitting = false;
+  // worlds of this run: opened, put away, on the disk (FastQuit saves in the background – two can be on their way at once)
+  const worlds = { opened: 0, closing: 0, saved: 0 };
+  const saving = () => worlds.opened > worlds.saved || worlds.closing > worlds.saved;
+  let waiting = null;
+  const wait = () => {
+    clear(waiting);
+    waiting = timer(onHang, saving() ? savingMs : quietMs);
+    waiting?.unref?.();
+  };
+  return {
+    /** Has the player quit this game? (what the game itself said – not a line of chat, see createLogParser's `more`) */
+    get quitting() {
+      return quitting;
+    },
+    line(line) {
+      if (/#@!@# Game crashed!/.test(line)) crashed = true;
+      else if (/Starting integrated minecraft server/.test(line)) worlds.opened += 1;
+      else if (/: Stopping server$/.test(line)) worlds.closing += 1;
+      else if (/All dimensions are saved/.test(line) && worlds.closing > worlds.saved) worlds.saved += 1; // („/save-all flush” says it too)
+      if (!crashed && QUITTING.test(line)) quitting = true;
+      if (quitting) wait();
+    },
+    over() {
+      clear(waiting);
+    },
+  };
+}
+
+/**
  * Keeps track of running games. Events:
  *   log    { instanceId, line, stream }
  *   state  { instanceId, state: 'starting' | 'running' | 'exited' | 'crashed', crash?, code?, playedMs?, benchmark?, stopped?, failed? }
- *          (stopped: true – the player closed the game with ZATRZYMAJ; that is an ordinary end, not a crash.
+ *          (stopped: true – the player closed the game with ZATRZYMAJ; that is an ordinary end, not a crash. So is a game the
+ *          player quit in the game, however its process ended – createEnding; its code is 0.
  *          failed: true – the game never started (Java could not be run…): 'exited' right after 'starting', and the
  *          error goes to the caller of start())
  */
 class GameManager extends EventEmitter {
-  constructor({ launchFn = launch, setPriority = os.setPriority } = {}) {
+  constructor({ launchFn = launch, setPriority = os.setPriority, ending = {} } = {}) {
     super();
     this.launchFn = launchFn;
     this.setPriority = setPriority;
+    this.ending = ending;
     this.running = new Map(); // instanceId → { process, startedAt, logs }
   }
 
@@ -190,8 +233,17 @@ class GameManager extends EventEmitter {
     const parsers = { stdout: createLogParser(), stderr: createLogParser() };
     // `more`: the second and later lines of one log message (a line break in it, a stack trace) – text that only
     // looks like a log header there may come from anyone (a chat message, a server's kick reason), lan.js ignores it.
+    const ending = createEnding({
+      ...this.ending,
+      onHang: () => {
+        if (!this.running.has(instance.id)) return;
+        push('[Hammer Launcher] Gra się wyłączyła, ale jej proces został w tle – launcher go zamknął.', 'stdout');
+        child.kill('SIGKILL');
+      },
+    });
     const push = (raw, stream) => {
       for (const [i, line] of (parsers[stream] ?? parsers.stdout)(raw).entries()) {
+        if (!i) ending.line(line);
         logs.push({ line, stream, at: Date.now() });
         if (logs.length > 3000) logs.splice(0, logs.length - 3000);
         this.emit('log', { instanceId: instance.id, line, stream, ...(i ? { more: true } : {}) });
@@ -226,9 +278,11 @@ class GameManager extends EventEmitter {
       this.running.delete(instance.id);
       this.lastLogs ??= new Map();
       this.lastLogs.set(instance.id, logs);
+      ending.over();
+      if (ending.quitting && !stopped) code = 0;
       const report = crashReport || (code !== 0 ? newestCrashReport(instance.dir, startedAt) : '');
       // A game the player stopped is killed (on Windows its exit code is 1): an ordinary end, not a crash.
-      const crash = stopped ? null : analyze({ code, signal, crashReport: report, log: logs.slice(-400).map((l) => l.line).join('\n') });
+      const crash = stopped || ending.quitting ? null : analyze({ code, signal, crashReport: report, log: logs.slice(-400).map((l) => l.line).join('\n') });
       const playedMs = Date.now() - startedAt;
       this.emit('state', { instanceId: instance.id, state: crash && code !== 0 ? 'crashed' : 'exited', code, crash, playedMs, ...(stopped ? { stopped: true } : {}), ...mark });
       onExit?.({ code, crash, playedMs });
@@ -250,4 +304,4 @@ class GameManager extends EventEmitter {
   }
 }
 
-module.exports = { GameManager, buildLaunchOptions, createLogParser, memoryFor, parseAddress, supportsQuickPlay, countMods, priorityFor, raisePriority, PRIORITY };
+module.exports = { GameManager, createEnding, QUITTING, buildLaunchOptions, createLogParser, memoryFor, parseAddress, supportsQuickPlay, countMods, priorityFor, raisePriority, PRIORITY };
