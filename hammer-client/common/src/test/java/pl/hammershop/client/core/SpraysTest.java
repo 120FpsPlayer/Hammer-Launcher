@@ -128,7 +128,7 @@ class SpraysTest {
         assertTrue(all.add(Sprays.cell(77, "play.example.com", "minecraft:overworld", -2, 3)));
         // a world opened to friends: its owner has no address, the friends have one that says nothing – the spawn does
         String b = Sprays.cell(4711, "", "minecraft:overworld", 0, 0);
-        for (String typed : List.of("tender-jazz.us.e4mc.link", "192.168.0.14:51234", "localhost", "[::1]:25565", "fe80::1", "moj-serwer.ddns.net", "komputer.local")) {
+        for (String typed : List.of("tender-jazz.us.e4mc.link", "wafelek.hammerclient.com", "happy-otter.tun.ply.gg", "192.168.0.14:51234", "localhost", "[::1]:25565", "fe80::1", "moj-serwer.ddns.net", "komputer.local")) {
             assertEquals(b, Sprays.cell(4711, typed, "minecraft:overworld", 0, 0), typed);
             assertNotEquals(b, Sprays.cell(4712, typed, "minecraft:overworld", 0, 0), typed);
         }

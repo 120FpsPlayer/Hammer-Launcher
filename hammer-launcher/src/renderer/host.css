@@ -74,6 +74,15 @@
 .host-wait b,.host-wait small{display:block}
 .host-wait small{color:var(--muted);font-size:12.5px;line-height:1.45}
 .host-detail{margin-top:-2px;font-family:var(--mono,ui-monospace,Consolas,monospace);font-size:11px;overflow-wrap:anywhere;user-select:text}
+.host-address .btn.icon{flex:none;color:var(--muted)}
+.host-address .btn.icon:hover{color:var(--accent-hi)}
+.host-soon b{color:var(--accent-hi);font-size:14.5px;overflow-wrap:anywhere}
+.host-domain{display:flex;align-items:center;min-width:0;border-radius:10px;border:1px solid var(--line2);background:var(--bg2);transition:border-color .15s,box-shadow .15s}
+.host-domain:focus-within{border-color:rgba(var(--glow),.55);box-shadow:0 0 0 3px rgba(var(--glow),.12)}
+.host-domain .input{flex:1;min-width:0;border:0;background:none;box-shadow:none;text-align:right;padding-right:0;font-weight:700;color:var(--accent-hi)}
+.host-domain span{flex:none;padding:0 12px 0 1px;color:var(--muted);font-family:var(--mono,ui-monospace,Consolas,monospace);font-size:13px}
+.host-nice{color:var(--accent-hi);overflow-wrap:anywhere}
+.host-own{color:var(--text);overflow-wrap:anywhere;user-select:text}
 .host-lans{display:flex;flex-wrap:wrap;gap:8px;padding-top:12px;border-top:1px solid var(--line)}
 .host-lan{display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 12px;border-radius:10px;font-size:12px;color:var(--muted);background:rgba(255,255,255,.025);border:1px solid var(--line);transition:border-color .15s,color .15s}
 .host-lan:hover{color:var(--text);border-color:rgba(var(--glow),.4)}

@@ -62,6 +62,7 @@
   /* ── what the launcher knows, for every place that shows it ── */
   let servers = null; // null until asked for the first time
   let tunnel = { supported: false, linked: false, claim: null, phase: 'off', address: null };
+  let zone = null; // 'hammerclient.com' – servers get a name of their own there (src/main/hostdomain.js); null: only playit.gg's
   let extra = { defaults: { memoryMb: 4096, maxMemory: 8192, totalMb: 16384 }, owner: null };
   const get = (id) => (servers ?? []).find((s) => s.id === id) ?? null;
   const active = () => (servers ?? []).find((s) => s.state !== 'stopped') ?? null;
@@ -71,6 +72,11 @@
     tunnel = info.tunnel;
     extra = { defaults: info.defaults, owner: info.owner };
     bus.emit('host');
+    api.host.site().then((site) => {
+      if ((site?.domain ?? null) === zone) return;
+      zone = site?.domain ?? null;
+      bus.emit('host');
+    }, () => null);
     return servers;
   }
   api.on('host:state', (s) => {
@@ -103,6 +109,46 @@
   const stateDot = (s) => h(`i.host-dot.${s.state}`, { 'aria-hidden': 'true' });
   const card = (ic, title, ...rest) => h('section.card', h('div.card-head', icon(ic), h('h2.grow', title)), ...rest);
   const setRow = (title, text, ...ctl) => h('div.set-row', h('div.txt', h('b', title), text ? h('small', text) : null), h('div.ctl', ...ctl));
+
+  /** The address friends get: the server's own name once it works, else the one from playit.gg. */
+  const addressOf = (s) => (tunnel.address && s.domain?.ready ? s.domain.address : tunnel.address);
+  const nameIn = (text) => window.HS_DOMAIN.clean(text);
+  /** „ekipa” with „.hammerclient.com” behind it – the field in which the player types the name. */
+  function nameField(value, oninput) {
+    const input = h('input.input.code', { value, maxLength: 40, spellcheck: false, autocomplete: 'off', 'aria-label': 'Adres serwera' });
+    input.addEventListener('input', () => oninput?.());
+    return { input, box: h('div.host-domain', input, HS.raw(h('span', `.${zone}`))) };
+  }
+  const CHANGED = 'Adres zmieniony – zadziała za kilkanaście sekund.';
+  /** Another name for a server: what is typed is shown as the address it becomes. */
+  function domainDialog(s, wish = null) {
+    const said = h('p.hint');
+    const go = h('button.btn.primary', { type: 'button' }, icon('check'), 'Ustaw adres');
+    const draw = () => {
+      const name = nameIn(field.input.value);
+      const ok = name.length >= window.HS_DOMAIN.MIN;
+      go.disabled = !ok || (name === s.domain?.name && s.domain.ready);
+      clear(said, ok ? ['Znajomi wpiszą: ', HS.raw(h('b', `${name}.${zone}`))] : 'Co najmniej 3 znaki: litery, cyfry i myślniki.');
+    };
+    const field = nameField(wish ?? s.domain?.name ?? nameIn(s.name), draw);
+    const m = HS.modal({
+      title: 'Adres serwera',
+      icon: 'globe',
+      body: h('div.form', h('div.field', h('span', 'Własny adres'), field.box, said), s.domain?.ready ? h('p.hint', 'Stary adres przestanie działać – wyślij znajomym nowy.') : null),
+      foot: [h('button.btn.ghost', { type: 'button', onclick: () => m.close() }, 'Anuluj'), go],
+    });
+    const send = () =>
+      go.disabled ||
+      HS.busy(go, async () => {
+        const res = await attempt(() => api.host.domain(s.id, field.input.value));
+        if (!res) return;
+        m.close();
+        HS.toast('ok', res.domain?.address ? CHANGED : 'Zapisane – serwer dostanie ten adres przy pierwszym uruchomieniu.');
+      });
+    go.onclick = send;
+    field.input.addEventListener('keydown', (e) => e.key === 'Enter' && send());
+    draw();
+  }
 
   const start = (s, opts) => attempt(() => api.host.start(s.id, opts));
   async function stop(s) {
@@ -172,7 +218,12 @@
     const go = h('button.btn.primary', { type: 'button', disabled: true }, icon('play'), 'Utwórz i uruchom');
     const cancel = h('button.btn.ghost', { type: 'button', onclick: () => m.close() }, 'Anuluj');
     const drawGo = () => (go.disabled = !(eula.checked && pick.mcVersion && name.value.trim()));
-    name.addEventListener('input', drawGo);
+    const nice = h('div.hint'); // the address the name gives – while typing
+    const drawNice = () => {
+      const word = nameIn(name.value);
+      clear(nice, zone && word.length >= window.HS_DOMAIN.MIN ? ['Adres dla znajomych: ', HS.raw(h('b.host-nice', `${word}.${zone}`)), h('span', ' – gdy będzie wolny')] : null);
+    };
+    name.addEventListener('input', () => (drawGo(), drawNice()));
 
     function drawKinds() {
       clear(
@@ -247,7 +298,7 @@
       body: h(
         'div.form.host-form',
         kinds,
-        h('div.host-two', HS.field('Nazwa serwera', name), h('div.field', h('span', 'Wersja Minecrafta'), versionBox, versionNote)),
+        h('div.host-two', h('label.field', h('span', 'Nazwa serwera'), name, nice), h('div.field', h('span', 'Wersja Minecrafta'), versionBox, versionNote)),
         modsBox,
         h('div.field', h('span', 'Świat'), worldBox),
         h(
@@ -277,6 +328,7 @@
     drawVersions();
     drawWorld();
     drawMem();
+    drawNice();
     setTimeout(() => name.select(), 30);
   }
 
@@ -295,6 +347,8 @@
     const t = tunnel;
     const live = s.state === 'running' || s.state === 'starting';
     const on = t.phase === 'online' && live;
+    const address = addressOf(s);
+    const own = Boolean(address) && address !== t.address;
     const link = (el) => HS.busy(el, () => attempt(() => api.host.tunnel('link')));
     // playit's own words under the note: for whoever helps the player from a screenshot
     const detail = t.detail ? HS.raw(h('p.hint.host-detail', t.detail)) : null;
@@ -316,10 +370,12 @@
       if (t.message) rows.unshift(h('div.cloud-note.warn', icon('warning'), h('span', t.message)));
     } else if (t.supported) {
       const wait = live && !on && t.phase !== 'error';
-      if (t.address) rows.push(h(`div.host-address${on ? '.on' : ''}`, HS.raw(h('code', { title: 'Adres serwera – znajomi wpisują go w grze: Tryb wieloosobowy → Dodaj serwer' }, t.address)), h('span.chip', { class: on ? 'ok' : '' }, on ? 'działa' : wait ? 'łączę…' : 'zadziała po uruchomieniu')));
+      if (t.address) rows.push(h(`div.host-address${on ? '.on' : ''}`, HS.raw(h('code', { title: 'Adres serwera – znajomi wpisują go w grze: Tryb wieloosobowy → Dodaj serwer' }, address)), zone && own ? h('button.btn.ghost.sm.icon', { type: 'button', title: 'Zmień adres', 'aria-label': 'Zmień adres', dataset: { act: 'domain' }, onclick: () => domainDialog(s) }, icon('pen')) : null, h('span.chip', { class: on ? 'ok' : '' }, on ? 'działa' : wait ? 'łączę…' : 'zadziała po uruchomieniu')));
       else if (wait) rows.push(h('div.host-wait', h('span.spinner'), h('div.grow', h('b', t.progress != null ? `Pobieram program playit.gg – ${t.progress}%` : 'Czekam na adres z playit.gg…'), h('small', 'Pierwszy raz trwa to chwilę.'))));
       else if (t.phase !== 'error') rows.push(h('p.muted', s.autoAddress ? 'Adres pojawi się tutaj, gdy uruchomisz serwer.' : 'Publiczny adres jest wyłączony w Ustawieniach serwera – wejdą tylko osoby z Twojej sieci.'));
       if (t.phase === 'error' && live) rows.push(h('div.cloud-note.warn', icon('warning'), h('span', t.message)), h('div.row.host-acts', h('button.btn.sm', { type: 'button', onclick: (e) => HS.busy(e.currentTarget, () => attempt(() => api.host.tunnel('retry'))) }, icon('refresh'), 'Spróbuj ponownie'), help), detail);
+      // its own name: on its way (DNS needs a while), or not taken yet
+      if (t.address && zone && !own && s.domain?.address && s.domain.waiting) rows.push(h('div.host-wait.host-soon', h('span.spinner'), h('div.grow', HS.raw(h('b', s.domain.address)), h('small', 'Własny adres Twojego serwera – zadziała za chwilę i pojawi się tutaj sam. Do tego czasu działa ten wyżej.'))));
       if (t.address)
         rows.push(
           h(
@@ -328,14 +384,14 @@
               const inv = await attempt(() => api.host.invite(s.id));
               if (inv) copy(inv.link, 'Link zaproszenia skopiowany – wyślij go znajomym.');
             } }, icon('invite'), 'Kopiuj link zaproszenia'),
-            h('button.btn', { type: 'button', onclick: () => copy(t.address, 'Adres serwera skopiowany.') }, icon('copy'), 'Kopiuj adres'),
+            h('button.btn', { type: 'button', onclick: () => copy(address, 'Adres serwera skopiowany.') }, icon('copy'), 'Kopiuj adres'),
           ),
           h('p.hint', 'Adres jest zawsze ten sam. Link zaproszenia sam przygotuje znajomemu grę w dobrej wersji w Hammer Launcherze; bez launchera wystarczy adres.'),
         );
     } else rows.push(h('p.muted', 'Publiczny adres działa na razie tylko w Windowsie. W domu wejdziecie adresem poniżej.'));
-    const small = (ic, label, address) => (address ? h('button.host-lan', { type: 'button', title: 'Kliknij, żeby skopiować', onclick: () => copy(address, 'Adres serwera skopiowany.') }, icon(ic), h('span', label), HS.raw(h('code', address)), icon('copy')) : null);
+    const small = (ic, label, at) => (at ? h('button.host-lan', { type: 'button', title: 'Kliknij, żeby skopiować', onclick: () => copy(at, 'Adres serwera skopiowany.') }, icon(ic), h('span', label), HS.raw(h('code', at)), icon('copy')) : null);
     if (s.state === 'preparing' || s.state === 'starting') rows.push(h('p.hint', 'Gdy Windows zapyta o zaporę dla Javy, kliknij „Zezwól” – inaczej nie wejdą osoby z Twojej sieci domowej.'));
-    rows.push(h('div.host-lans', small('wifi', 'W tej samej sieci Wi-Fi', s.address.lan), small('monitor', 'Na tym komputerze', s.address.local)));
+    rows.push(h('div.host-lans', own ? small('link', 'Zapasowy z playit.gg', t.address) : null, small('wifi', 'W tej samej sieci Wi-Fi', s.address.lan), small('monitor', 'Na tym komputerze', s.address.local)));
     return h(`section.card.host-address-card${on ? '.live' : ''}`, h('div.card-head', icon('invite'), h('h2.grow', 'Adres dla znajomych')), rows);
   }
 
@@ -678,6 +734,19 @@
       return Boolean(res);
     };
     const field = (key, value) => save({ fields: { [key]: value } });
+    /** Another name: the address stays (friends have it) unless the player wants it to follow. */
+    async function rename(value) {
+      const before = data.name;
+      const now = get(s.id);
+      if (!(await save({ name: value }))) return draw();
+      draw();
+      const next = nameIn(data.name);
+      if (!zone || !now?.domain?.address || next === now.domain.name || next.length < window.HS_DOMAIN.MIN || data.name === before) return undefined;
+      if (await HS.confirmDialog({ title: 'Zmienić też adres?', text: `Znajomi wchodzą teraz przez ${now.domain.address}. Możesz go zostawić albo zmienić na ${next}.${zone}.`, confirm: 'Zmień adres', cancel: 'Zostaw stary' })) {
+        if (!(await attempt(() => api.host.domain(s.id, next), CHANGED))) domainDialog(get(s.id), next); // (taken – another one can be typed)
+      }
+      return undefined;
+    }
     const text = (value, max, onSave, attrs = {}) => {
       const el2 = h('input.input', { value, maxLength: max, ...attrs });
       el2.addEventListener('change', () => onSave(el2.value));
@@ -714,7 +783,7 @@
         card(
           'sliders',
           'Gra',
-          setRow('Nazwa serwera', 'Tak nazywa się tutaj i w zaproszeniach.', text(data.name, 32, (v) => save({ name: v }).then(draw))),
+          setRow('Nazwa serwera', 'Tak nazywa się tutaj i w zaproszeniach.', text(data.name, 32, (v) => rename(v))),
           setRow('Opis na liście serwerów', 'Znak § zmienia kolory, np. §6 to złoty.', h('div.host-motd', line1, line2)),
           setRow('Tryb gry', 'Dla nowych graczy.', HS.select(MODES, f.gamemode, (v) => field('gamemode', v))),
           setRow('Poziom trudności', null, HS.select(LEVELS, f.difficulty, (v) => field('difficulty', v))),
@@ -735,6 +804,7 @@
             return draw();
           })),
           setRow('Adres dla znajomych (playit.gg)', 'Wyłączone: wejdą tylko osoby z Twojej sieci domowej.', HS.toggle(data.autoAddress, (v) => save({ autoAddress: v }))),
+          zone ? setRow('Własny adres', now.domain?.ready || now.domain?.waiting || !now.domain?.address ? 'Powstaje z nazwy serwera. Znajomi wpisują go w grze.' : 'Jeszcze nie działa – znajomi wchodzą adresem z playit.gg.', HS.raw(h('code.host-own', now.domain?.address ?? `${now.domain?.name ?? nameIn(data.name)}.${zone}`)), h('button.btn', { type: 'button', dataset: { act: 'domain' }, onclick: () => domainDialog(now) }, icon('pen'), 'Zmień')) : null,
           setRow('Pokazuj znajomym z launchera', 'Gdy grasz, znajomi widzą w zakładce Znajomi Twój serwer i przycisk „Dołącz”.', HS.toggle(data.showFriends, (v) => save({ showFriends: v }))),
           tunnel.linked ? setRow('Konto playit.gg', 'Połączone z tym launcherem.', h('button.btn', { type: 'button', onclick: async (e) => {
             const btn = e.currentTarget;
@@ -767,20 +837,21 @@
     const readRules = () => ((get(s.id) ?? s).state === 'running' ? api.host.rules(s.id).then((r) => ((rules = r), box.isConnected && draw()), () => null) : (rules = null));
     api.host.settings(s.id).then((d) => ((data = d), box.isConnected && draw()), () => null);
     readRules();
+    const rest = () => `${tunnel.linked} ${zone} ${JSON.stringify((get(s.id) ?? s).domain)}`; // the account and the address
     let last = s.state;
     let restart = s.restart;
-    let linked = tunnel.linked;
+    let before = rest();
     return bus.on('host', () => {
       const now = get(s.id);
-      if (!now || (now.state === last && now.restart === restart && tunnel.linked === linked)) return;
+      if (!now || (now.state === last && now.restart === restart && rest() === before)) return;
       if (now.state !== last) {
         rules = null;
         readRules();
       }
       last = now.state;
       restart = now.restart;
-      linked = tunnel.linked;
-      if (!box.contains(document.activeElement) || document.activeElement?.type === 'checkbox') draw();
+      before = rest();
+      if (!box.contains(document.activeElement) || !document.activeElement.matches('input:not([type=checkbox]),textarea')) draw();
     });
   }
 

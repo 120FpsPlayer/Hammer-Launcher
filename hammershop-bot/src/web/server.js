@@ -1071,7 +1071,8 @@ async function handle(req, res) {
   // Hammer Launcher: featured servers, Hammer+ cloud sync and capes (src/web/launcher.js).
   if (p.startsWith(launcher.PREFIX)) return launcher.api(req, res, url, { send, fail, limited, featured: () => hooks.featured(), publicUrl: () => web().publicUrl, ip: clientIp, plusOf: (mc) => Boolean(hooks.plus?.running?.(mc)), freshCode: (mc, exp) => hooks.plus?.freshCode?.(mc, exp) ?? null, plusHold: (payload, discord) => hooks.plus?.hold?.(payload, discord) ?? 'offline', plusRelease: (payload) => hooks.plus?.release?.(payload), welcome: launcherWelcome, shopPay, bugReport: (report, file) => hooks.bugReport?.(report, file) ?? null, galleryAdded: (picture) => hooks.galleryAdded?.(picture), profileChanged,
     // „Kod-prezent” (src/web/giftcodes.js): its Hammer+ from the bot's server, and one line for the log and the „Dziennik zmian”.
-    giftPlus: (args) => (hooks.plus?.gift ? hooks.plus.gift(args) : null), giftUsed: (text) => botLog(text, { coin: true }) });
+    giftPlus: (args) => (hooks.plus?.gift ? hooks.plus.gift(args) : null), giftUsed: (text) => botLog(text, { coin: true }),
+    serverNamed: (text) => botLog(text) }); // „Mój serwer” got its name (src/web/serveraddress.js)
   // The admin panel (src/web/admin.js).
   if (p.startsWith(admin.PREFIX)) {
     return admin.api(req, res, url, {

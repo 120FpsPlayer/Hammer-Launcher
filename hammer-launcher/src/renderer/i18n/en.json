@@ -3958,7 +3958,34 @@
     "Postawiony w Hammer Launcherze": "Made with Hammer Launcher",
     "Testowa wersja serwera": "Test version of the server",
     "Paper wydał na tę wersję gry dopiero wersje testowe – rób kopie świata.": "Paper has only test builds for this game version so far – keep world backups.",
-    "Świat z serwera": "Server world"
+    "Świat z serwera": "Server world",
+    "Ustaw adres": "Set address",
+    "Własny adres": "Own address",
+    "Znajomi wpiszą:": "Friends type:",
+    "Co najmniej 3 znaki: litery, cyfry i myślniki.": "At least 3 characters: letters, digits and dashes.",
+    "Stary adres przestanie działać – wyślij znajomym nowy.": "The old address will stop working – send your friends the new one.",
+    "Adres zmieniony – zadziała za kilkanaście sekund.": "Address changed – it will work in a few seconds.",
+    "Zapisane – serwer dostanie ten adres przy pierwszym uruchomieniu.": "Saved – the server gets this address at its first start.",
+    "Adres dla znajomych:": "Address for friends:",
+    "– gdy będzie wolny": "– if it is free",
+    "Zmień adres": "Change address",
+    "Własny adres Twojego serwera – zadziała za chwilę i pojawi się tutaj sam.": "Your server's own address – it will work in a moment and appear here by itself.",
+    "Do tego czasu działa ten wyżej.": "Until then the one above works.",
+    "Zapasowy z playit.gg": "Spare one from playit.gg",
+    "Powstaje z nazwy serwera.": "Made from the server's name.",
+    "Znajomi wpisują go w grze.": "Friends type it in the game.",
+    "Jeszcze nie działa – znajomi wchodzą adresem z playit.gg.": "Not working yet – friends join by the playit.gg address.",
+    "Zmienić też adres?": "Change the address too?",
+    "Zostaw stary": "Keep the old one",
+    "Adres musi mieć co najmniej 3 znaki: litery, cyfry i myślniki.": "The address needs at least 3 characters: letters, digits and dashes.",
+    "Tego adresu nie można użyć – wybierz inny.": "This address cannot be used – pick another one.",
+    "Ten adres jest zajęty przez stronę Hammer Launchera – wybierz inny.": "This address belongs to the Hammer Launcher website – pick another one.",
+    "Własne adresy serwerów nie są jeszcze włączone.": "Servers' own addresses are not switched on yet.",
+    "Nie udało się teraz ustawić tego adresu – launcher spróbuje ponownie.": "Could not set this address right now – the launcher will try again.",
+    "Wszystkie własne adresy są teraz rozdane – działa dalej adres z playit.gg.": "All own addresses are taken right now – the playit.gg address keeps working.",
+    "Twoje konto nie może mieć własnego adresu serwera.": "Your account cannot have its own server address.",
+    "To nie jest adres z playit.gg.": "This is not a playit.gg address.",
+    "Strona Hammer Launchera nie odpowiedziała poprawnie.": "The Hammer Launcher website did not answer correctly."
   },
   "contexts": [
     { "in": ".skin-page", "strings": { "Zestawy": "Outfits" } },
@@ -4717,6 +4744,11 @@
     { "re": "^Fabric nie ma serwera dla Minecrafta (.+)\\.$", "en": "Fabric has no server for Minecraft $1." },
     { "re": "^Port (\\d+) jest zajęty przez inny program – pewnie działa już drugi serwer Minecrafta\\.$", "en": "Port $1 is used by another program – another Minecraft server is probably running." },
     { "re": "^playit\\.gg nie dało adresu \\((.+)\\)\\.$", "en": "playit.gg gave no address ($1)." },
-    { "re": "^Najpierw zatrzymaj „(.+)” \\(Mój serwer\\) – aktualizacja uruchamia launcher od nowa\\.$", "en": "Stop “$1” (My server) first – the update restarts the launcher." }
+    { "re": "^Najpierw zatrzymaj „(.+)” \\(Mój serwer\\) – aktualizacja uruchamia launcher od nowa\\.$", "en": "Stop “$1” (My server) first – the update restarts the launcher." },
+    { "re": "^Znajomi wchodzą teraz przez (\\S+)\\.$", "en": "Friends join by $1 now." },
+    { "re": "^Możesz go zostawić albo zmienić na (\\S+)\\.$", "en": "You can keep it or change it to $1." },
+    { "re": "^Ten adres ma już Twój serwer „(.+)”\\.$", "en": "Your server “$1” already has this address." },
+    { "re": "^Adres (\\S+) jest już zajęty – wolny jest np\\. (\\S+)\\.$", "en": "The address $1 is taken – $2 is free, for example." },
+    { "re": "^Adres (\\S+) jest już zajęty\\.$", "en": "The address $1 is taken." }
   ]
 }

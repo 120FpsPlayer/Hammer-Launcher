@@ -2594,11 +2594,13 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     },
     onChange: (state) => {
       emit('host:tunnel', state);
+      host.tunnelChanged(); // the server's own name leads to this address (hostdomain.js)
       social.friends.beat(); // friends get (or lose) the address at once
     },
     now,
     ...hostParts.tunnel,
   });
+  let friendsKnow = null; // the address of „Mój serwer” friends were told last
   const host = createHost({
     dir: hostDir,
     content,
@@ -2606,12 +2608,20 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     instances,
     versionsApi,
     fetchFn,
-    emit,
+    emit: (channel, payload) => {
+      emit(channel, payload);
+      if (channel !== 'host:state') return;
+      const address = hostedServer()?.domain ?? null;
+      if (address === friendsKnow) return;
+      friendsKnow = address;
+      social.friends.beat(); // it runs now, or its own name works
+    },
     trash,
     now,
     tunnel,
     website: config.website,
     buildInvite: invites.buildInvite,
+    domains: { ask: (method, body) => social.call(method, '/server-address', body), about: () => shop.communityPublic('/server-address') },
     t,
     owner: () => selectedAccount(),
     isPlaying: (id) => games.isRunning(id) || busy.has(id),
@@ -2632,8 +2642,8 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
   /** Your own server as the friends' launchers know a hosted world – only with an address they can use, and unless it is switched off. */
   const hostedServer = () => {
     const s = host.active();
-    const t = tunnel.view();
-    return s?.state === 'running' && s.showFriends && t.phase === 'online' && t.address ? { domain: t.address, mc: s.mcVersion, loader: s.kind === 'fabric' ? 'fabric' : '', name: s.name } : null;
+    const address = s?.state === 'running' && s.showFriends ? host.publicAddress(s.port) : null;
+    return address ? { domain: address, mc: s.mcVersion, loader: s.kind === 'fabric' ? 'fabric' : '', name: s.name } : null;
   };
   /** The window „Wejdź na swój serwer”: like an invitation – which instance, or a new one of that version. */
   const joinHost = (id) => {

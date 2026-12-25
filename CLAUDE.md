@@ -1080,8 +1080,27 @@ AI panel („Jarvis”) begins with nothing else.
     1.8.9, the pairing page); locally `node
     scripts/check-host.js fabric:newest vanilla:1.16.5` (`NODE_USE_ENV_PROXY=1`). Tests: `host`, `playit`, `renderer-host`.
     It also found a real bug: a ping to a server that hangs up at once never ended (`serverping.js`).
-  - **Never seen**: a whole tunnel with a real playit.gg account and a friend from another network – that needs the owner's
-    (or a player's) account on Windows. Site: Funkcje `#moj-serwer`, two questions on Pomoc, privacy, regulamin, the guide
+  - **The server's own name – e.g. moj-survival.hammerclient.com** (the owner, 25 December, after his first real address from
+    playit.gg worked: „tam ma być nazwa serwera … z moją domeną, że na MC też działa, jak każdy zrobi serwer”). In public texts
+    only our own examples stand (`serveraddress.EXAMPLES` – given to nobody), never a real player's or the owner's address.
+    playit.gg gives only random words for free, so the name is a **signpost on his own domain**: one DNS record
+    `_minecraft._tcp.<name>.hammerclient.com` in Cloudflare (an alias of playit.gg's own SRV record, or an SRV with the host and
+    port when it has none); the game's traffic goes to playit.gg, never through the bot, and no web page can stand under such a
+    name. Bot: `hammershop-bot/src/web/serveraddress.js` (`GET|PUT|DELETE /api/launcher/server-address`, the launcher's session;
+    `store.serverAddresses`, kept by „Start od zera”): a taken name → a free one like it at the first start (`auto`), a refusal
+    with a suggestion when typed; reserved, official-looking („hammer…”, only the owner's own account may) and bad words refused; 3 names per
+    account, 150 in all (Cloudflare's free plan holds 200 records), free again after 30 days without a start; what is taken away in
+    /admin → „Polecane serwery” → „Adresy serwerów graczy” is blocked for good. **It works only with `CLOUDFLARE_DNS_TOKEN` in the bot's `.env`**
+    (Cloudflare → API Tokens → „Edit zone DNS” + a second permission Zone / Zone / Read, only hammerclient.com – the owner pastes it himself, never in chat); without it the
+    route answers 404 and everybody keeps playit.gg's address. State: Pulpit → „Połączenia” → „Adresy serwerów graczy” and a log line after the
+    `.env` is saved. Launcher: `src/main/hostdomain.js` (asks at every start and every 12 h; **a new name is looked up only after 8 s – DNS remembers
+    „no such name” for up to half an hour**; it is shown and given to friends only once DNS leads to playit.gg, till then and beside it the
+    playit.gg address), `renderer/js/domainname.js` (name → address, the same on the bot, tied by a test), the pencil beside
+    the address, Ustawienia → „Własny adres”, the preview in „Nowy serwer”. Anything the website answers with 5xx looks „offline” to a launcher, so refusals are 409.
+    The mod's graffiti takes `.hammerclient.com` for a name that says nothing, like tunnels (`Sprays.NO_NAME`). Java 17, 21 and 25 were seen following
+    such an alias against a local DNS. **Never run against the real Cloudflare** (a stand-in in `serveraddress.test.js`) – the owner's key is the first time.
+  - **Seen by the owner on 25 December**: a real address from his own playit.gg account. **Never seen**: a friend from another
+    network joining. Site: Funkcje `#moj-serwer`, two questions on Pomoc, privacy, regulamin, the guide
     „jak grać ze znajomymi”; labels tied by `launcher-contracts.test.js`.
 - **„Ping sklep”** (bot only, live after „Wdróż”; the owner, 18 December: „ping sklep, który o 12:00 … pinguje
   wszystkich z rolą ping sklep codziennie o 12 na kanale oferty dnia”): a new notification role **🛒 Ping sklep**

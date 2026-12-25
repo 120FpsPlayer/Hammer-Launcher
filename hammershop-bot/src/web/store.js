@@ -140,6 +140,7 @@ function load() {
     if (raw.codes && typeof raw.codes === 'object') state.codes = raw.codes; // „Kody” – promo codes and items on a code (src/web/codes.js)
     if (raw.shop && typeof raw.shop === 'object') state.shop = raw.shop; // „Sklep” – młotki, the wallets and the price list (src/web/shop.js)
     if (raw.offers && typeof raw.offers === 'object') state.offers = raw.offers; // „Oferty i subskrypcje” – offers for real money (src/web/offers.js)
+    if (raw.serverAddresses && typeof raw.serverAddresses === 'object') state.serverAddresses = raw.serverAddresses; // „Mój serwer” under its own name (src/web/serveraddress.js)
     if (raw.season && typeof raw.season === 'object') state.season = raw.season; // „Motyw sezonowy” – see getSeason
     if (raw.premiere && typeof raw.premiere === 'object') state.premiere = raw.premiere; // „Premiera” – see getPremiere
     if (raw.community && typeof raw.community === 'object') state.community = raw.community; // the launcher's community – see its block below
@@ -1001,6 +1002,19 @@ Object.assign(module.exports, { shop, saveShop: () => save(), saveShopLater: () 
  */
 const offers = (create = false) => state.offers ?? (create ? (state.offers = { list: [], subs: {}, credited: {} }) : { list: [], subs: {}, credited: {} });
 Object.assign(module.exports, { offers, saveOffers: () => save() });
+
+// ── „Mój serwer”: names of players' servers on this site's domain – the rules live in src/web/serveraddress.js ──
+/*
+ * serverAddresses = { names { <name>: { mc, nick, target, type, record, at, seen } }, blocked { <name>: at } } – every name
+ * is a DNS record in Cloudflare, so „Start od zera” keeps them: forgotten here, the records would stay there for good.
+ */
+const serverAddresses = () => {
+  const all = (state.serverAddresses ??= { names: {}, blocked: {} });
+  all.names ??= {};
+  all.blocked ??= {};
+  return all;
+};
+Object.assign(module.exports, { serverAddresses, saveServerAddresses: () => save() });
 /** Has web.json been read by this process? The bot's own features (a giveaway's młotki) ask before touching a wallet. */
 Object.assign(module.exports, { isLoaded: () => loaded });
 Object.assign(module.exports, { getPremiere, setPremiere });

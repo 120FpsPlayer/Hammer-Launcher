@@ -27,6 +27,7 @@ const { jvmArgs, initialMemory } = require('./jvm');
 const { slug } = require('./instances');
 const { createHostFiles, KINDS } = require('./hostfiles');
 const { parseProperties, readFields, cleanFields, writeFields } = require('./hostprops');
+const { createHostDomain } = require('./hostdomain');
 const { meaning, explain, levelOf, plain, split } = require('./hostlog');
 const { walk, dirSize, stamp, freeName, isPlainName, move, explained } = require('./fsutil');
 const { createZip, openZip } = require('./zipstream');
@@ -133,9 +134,9 @@ const readList = (file) => {
 /**
  * instances: { list(), get(id) } · prepareJava(component, onProgress) → the java program · owner() → { id, name } of the
  * selected account · tunnel: createPlayit(…) · emit(channel, payload): 'host:state' (a server's view), 'host:log'
- * ({ id, lines }) · trash(path) · isPlaying(instanceId) · icon: a 64×64 PNG for new servers (a path).
+ * ({ id, lines }) · domains: { ask, about } – the website that gives a server its own name (hostdomain.js; null: none) · trash(path) · isPlaying(instanceId) · icon: a 64×64 PNG for new servers (a path).
  */
-function createHost({ dir, content, modrinth, instances, prepareJava, owner = () => null, tunnel, versionsApi, fetchFn = (...a) => fetch(...a), spawnFn = spawn, emit = () => {}, trash = null, isPlaying = () => false, totalMem = os.totalmem(), icon = null, now = () => Date.now(), files = createHostFiles({ fetchFn, versionsApi, now }), freePort = portFree, isOurs = ourProcess, website = '', buildInvite = null, t = (text) => text }) {
+function createHost({ dir, content, modrinth, instances, prepareJava, owner = () => null, tunnel, versionsApi, fetchFn = (...a) => fetch(...a), spawnFn = spawn, emit = () => {}, trash = null, isPlaying = () => false, totalMem = os.totalmem(), icon = null, now = () => Date.now(), files = createHostFiles({ fetchFn, versionsApi, now }), freePort = portFree, isOurs = ourProcess, website = '', buildInvite = null, domains: domainParts = null, t = (text) => text }) {
   const home = (id) => path.join(dir, id);
   const serverDir = (id) => path.join(home(id), 'server');
   const backupsDir = (id) => path.join(home(id), 'backups');
@@ -172,6 +173,18 @@ function createHost({ dir, content, modrinth, instances, prepareJava, owner = ()
       .filter(Boolean)
       .sort((a, b) => (b.lastStarted ?? 0) - (a.lastStarted ?? 0) || (b.createdAt ?? 0) - (a.createdAt ?? 0));
   };
+
+  /** The server's own name, moj-survival.hammerclient.com – playit.gg's address stays beside it. */
+  const domains = domainParts && createHostDomain({ fetchFn, now, ...domainParts, server: read, others: (id) => all().filter((s) => s.id !== id), save: (id, domain) => patch(id, { domain }), changed: (id) => changed(id) });
+  const targetOf = () => tunnel?.view().address ?? null;
+  /** The address friends get: the server's own name once it leads here, else the one from playit.gg. */
+  const addressOf = (s) => (targetOf() && domains?.view(s, targetOf()).ready ? s.domain.address : targetOf());
+  /** Something changed with the server or its tunnel: is there an address that wants a name? */
+  function named() {
+    const id = active();
+    const on = id && runs.get(id)?.state === 'running' && read(id).autoAddress !== false && tunnel?.view().phase === 'online';
+    domains?.follow(on ? id : null, on ? targetOf() : null);
+  }
 
   /* ── what runs now ── */
   // id → { state: 'preparing' | 'starting' | 'running' | 'stopping', child, startedAt, progress, players: Map(name → since),
@@ -226,10 +239,12 @@ function createHost({ dir, content, modrinth, instances, prepareJava, owner = ()
       error: errors.get(s.id) ?? null,
       restart: Boolean(run?.restart), // something changed that only the next start brings
       address: { local: at('localhost'), lan: lan ? at(lan) : null },
+      domain: domains?.view(s, targetOf()) ?? { name: null, address: null, ready: false, waiting: false },
       world: fs.existsSync(path.join(serverDir(s.id), 'world', 'level.dat')),
     };
   }
   const changed = (id) => {
+    named();
     if (!exists(id)) return;
     emit('host:state', view(read(id)));
   };
@@ -818,10 +833,12 @@ function createHost({ dir, content, modrinth, instances, prepareJava, owner = ()
 
   async function remove(id) {
     needStopped(id);
+    const { domain } = read(id);
     logs.delete(id);
     errors.delete(id);
     if (trash) await trash(home(id));
     else await explained('Nie udało się usunąć serwera', () => fsp.rm(home(id), { recursive: true, force: true }));
+    domains?.release(domain, all()).catch(() => null);
     emit('host:removed', { id });
     return true;
   }
@@ -1066,7 +1083,7 @@ function createHost({ dir, content, modrinth, instances, prepareJava, owner = ()
   /** What a friend needs: the public address and the link that gets their launcher ready. */
   function invite(id) {
     const s = read(id);
-    const address = tunnel?.view().address ?? null;
+    const address = addressOf(s);
     if (!address || !buildInvite) return null;
     const link = buildInvite({ server: address, name: s.name, mc: s.mcVersion, loader: s.kind === 'fabric' ? 'fabric' : null, pack: s.instanceId ? (instances.get(s.instanceId)?.modpack?.projectId ?? null) : null }, { website });
     return { address, link };
@@ -1092,11 +1109,25 @@ function createHost({ dir, content, modrinth, instances, prepareJava, owner = ()
     publicAddress(port) {
       const id = active();
       const t = tunnel?.view();
-      return id && read(id).port === port && t?.phase === 'online' ? t.address : null;
+      return id && read(id).port === port && t?.phase === 'online' ? addressOf(read(id)) : null;
+    },
+    /** The own name (hostdomain.js): what the page may offer – { domain, max } | null – and the player's choice of another one. */
+    site: () => domains?.site() ?? Promise.resolve(null),
+    async setDomain(id, name) {
+      read(id);
+      if (!domains) throw new Error('Własne adresy serwerów nie są jeszcze włączone.');
+      await domains.choose(id, name, targetOf());
+      return settings(id);
+    },
+    tunnelChanged: () => {
+      const id = active();
+      if (id) changed(id);
+      else named();
     },
     /** Quitting: the server is stopped properly and a copy being packed is finished. → whether all of it ended in time. */
     async close({ ms = STOP_MS } = {}) {
       const id = active();
+      domains?.stop();
       const done = id ? await stop(id, { ms }) : true;
       if (!done) kill(id);
       await tunnel?.stop().catch(() => null);

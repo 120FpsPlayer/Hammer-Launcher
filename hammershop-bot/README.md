@@ -314,6 +314,10 @@ Bot prowadzi też stronę internetową Twojego sklepu HammerShop – w tym samym
 5. Strona odpowiada tylko pod swoją domeną: przy `PUBLIC_URL` z `https://` każdy inny adres (subdomena hostingu, gołe
    `IP:port`, `www.`) dostaje przekierowanie 308 na `PUBLIC_URL` z tą samą ścieżką (POST zostaje POST-em). `localhost` jest
    obsługiwany normalnie. Gdyby serwer stał za proxy, które podmienia nazwę hosta, ustaw `WEB_ANY_HOST=1`.
+6. **Własne adresy serwerów graczy** (Hammer Launcher, `moj-survival.hammerclient.com`): `CLOUDFLARE_DNS_TOKEN` w `.env` – token
+   Cloudflare z szablonu *Edit zone DNS* z dodanym *Zone / Zone / Read*, tylko dla tej domeny. Bot dopisuje w DNS jeden rekord `_minecraft._tcp.<nazwa>` na
+   serwer (najwyżej 150 naraz – darmowy plan Cloudflare mieści 200 rekordów), nieużywane przez 30 dni usuwa sam. Lista i
+   zabieranie adresów: `/admin` → *Polecane serwery*; stan klucza: Pulpit → *Połączenia*. Kod: `src/web/serveraddress.js`.
 
 Dopóki logowanie przez Discorda i Stripe nie są skonfigurowane, strona pokazuje wyraźnie oznaczony podgląd offline. Wygląd HammerShop (jasny pomarańcz, logo z młotkiem, nazwa i obrazki) pochodzi z `scripts/website-theme.js` – `node scripts/build-website.js design.html` sam nakłada go na nowy eksport z ChatGPT, a `npm run render-assets -- web` rysuje obrazki od nowa. Konta i zamówienia ze strony są zapisywane w `data/web.json`.
 

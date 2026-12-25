@@ -25,11 +25,12 @@ const skip = available ? false : 'Chromium (Playwright) is not installed here �
 const asset = (file) => JSON.parse(fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'assets', file), 'utf8'));
 const DICTIONARY = JSON.parse(fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'i18n', 'en.json'), 'utf8'));
 
-const SERVER = { id: 'ekipa', name: 'Survival z ekipą', kind: 'paper', kindName: 'Paper', mcVersion: '1.21.8', beta: false, memoryMb: 4096, port: 25565, autoAddress: true, showFriends: true, instanceId: null, state: 'running', progress: null, working: null, startedAt: Date.now() - 60e3, stoppingSince: null, lastStarted: 1, players: [{ name: 'Kowal', since: Date.now() - 60e3 }], knocking: [{ name: 'Marek2012', at: 1 }], maxPlayers: 10, whitelist: true, onlineMode: true, error: null, restart: false, address: { local: 'localhost', lan: '192.168.1.14' }, world: true };
+const SERVER = { id: 'ekipa', name: 'Survival z ekipą', kind: 'paper', kindName: 'Paper', mcVersion: '1.21.8', beta: false, memoryMb: 4096, port: 25565, autoAddress: true, showFriends: true, instanceId: null, state: 'running', progress: null, working: null, startedAt: Date.now() - 60e3, stoppingSince: null, lastStarted: 1, players: [{ name: 'Kowal', since: Date.now() - 60e3 }], knocking: [{ name: 'Marek2012', at: 1 }], maxPlayers: 10, whitelist: true, onlineMode: true, error: null, restart: false, address: { local: 'localhost', lan: '192.168.1.14' }, domain: { name: null, address: null, ready: false, waiting: false }, world: true };
+const OWN = { name: 'ekipa', address: 'ekipa.hammerclient.com', ready: true, waiting: false };
 const LINKED = { linked: true, phase: 'online', address: 'ekipa.gl.joinmc.link' };
 
 let browser = null;
-async function withLauncher({ hosts = [], tunnel = null, width = 1240, height = 780, lang = 'pl' } = {}, walk) {
+async function withLauncher({ hosts = [], tunnel = null, zone = 'hammerclient.com', width = 1240, height = 780, lang = 'pl' } = {}, walk) {
   const page = await browser.newPage({ viewport: { width, height } });
   page.setDefaultTimeout(10000);
   const errors = [];
@@ -37,8 +38,8 @@ async function withLauncher({ hosts = [], tunnel = null, width = 1240, height = 
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   try {
     await page.addInitScript(
-      ([capes, cosmetics, itemskins, styles, h, t]) => Object.assign(window, { __capes: capes, __cosmetics: cosmetics, __itemskins: itemskins, __styles: styles, __hosts: h, __tunnel: t }),
-      [asset('capes/capes.json'), asset('cosmetics/cosmetics.json'), asset('itemskins/itemskins.json').items, asset('styles/styles.json'), hosts, tunnel],
+      ([capes, cosmetics, itemskins, styles, h, t, z]) => Object.assign(window, { __zone: z, __capes: capes, __cosmetics: cosmetics, __itemskins: itemskins, __styles: styles, __hosts: h, __tunnel: t }),
+      [asset('capes/capes.json'), asset('cosmetics/cosmetics.json'), asset('itemskins/itemskins.json').items, asset('styles/styles.json'), hosts, tunnel, zone],
     );
     await page.addInitScript(mock);
     if (lang === 'en') await page.addInitScript((dict) => (window.hs.i18n = { ...window.hs.i18n, lang: 'en', dict }), DICTIONARY);
@@ -56,6 +57,55 @@ async function withLauncher({ hosts = [], tunnel = null, width = 1240, height = 
 
 const walks = [];
 const ui = (name, walk) => walks.push([name, walk]);
+
+ui('the server\'s own name: made from what is typed, copied and sent instead of the one from playit.gg, changed in one window', async () => {
+  await withLauncher({ hosts: [], tunnel: LINKED }, async ({ page }) => {
+    await page.locator('[data-act="create"]').click();
+    const name = page.locator('.host-form label.field input').first();
+    await name.fill('Żółty Smok!');
+    assert.equal(await page.locator('.host-nice').textContent(), 'zolty-smok.hammerclient.com');
+    await name.fill('☠');
+    assert.equal(await page.locator('.host-nice').count(), 0, 'no address can be made of it – none is promised');
+  });
+  await withLauncher({ hosts: [{ ...SERVER, name: 'Ekipa', domain: OWN }], tunnel: LINKED }, async ({ page, until, tab }) => {
+    assert.equal(await page.locator('.host-address code').textContent(), 'ekipa.hammerclient.com');
+    assert.deepEqual(await page.locator('.host-lan code').allTextContents(), ['ekipa.gl.joinmc.link', '192.168.1.14', 'localhost']);
+    await page.locator('.host-acts button', { hasText: 'Kopiuj adres' }).click();
+    await page.locator('#toasts .toast', { hasText: 'Adres serwera skopiowany.' }).waitFor();
+    // a taken name is refused in the window, the next one is on its way until DNS knows it
+    await page.locator('.host-address [data-act="domain"]').click();
+    const go = page.locator('.modal-foot .btn.primary');
+    assert.equal(await go.isDisabled(), true, 'the same name again');
+    await page.locator('.host-domain input').fill('zajęty');
+    await go.click();
+    await page.locator('#toasts .toast', { hasText: 'jest już zajęty – wolny jest np. zajety2' }).waitFor();
+    await page.locator('.host-domain input').fill('Nasz Świat');
+    await page.locator('.host-domain input').press('Enter');
+    await page.locator('.host-soon b', { hasText: 'nasz-swiat.hammerclient.com' }).waitFor();
+    assert.equal(await page.locator('.host-address code').textContent(), 'ekipa.gl.joinmc.link', 'the one that works stays on top');
+    // the settings; another name of the server: the address stays unless the player says so
+    await tab('settings');
+    await until(() => document.querySelector('.host-own')?.textContent === 'nasz-swiat.hammerclient.com');
+    const title = page.locator('.host-settings input').first();
+    await title.fill('Nowa Ekipa');
+    await title.press('Tab');
+    await page.locator('.modal', { hasText: 'Zmienić też adres?' }).getByRole('button', { name: 'Zostaw stary' }).click();
+    assert.equal(await page.locator('.host-own').textContent(), 'nasz-swiat.hammerclient.com');
+    await page.locator('.host-settings input').first().fill('Druga Ekipa');
+    await page.locator('.host-settings input').first().press('Tab');
+    await page.locator('.modal').getByRole('button', { name: 'Zmień adres' }).click();
+    await until(() => document.querySelector('.host-own')?.textContent === 'druga-ekipa.hammerclient.com');
+  });
+});
+
+ui('a website that gives no names: only the address from playit.gg, no word of another one', async () => {
+  await withLauncher({ hosts: [SERVER], tunnel: LINKED, zone: null }, async ({ page, tab }) => {
+    assert.equal(await page.locator('.host-address code').textContent(), 'ekipa.gl.joinmc.link');
+    await tab('settings');
+    await page.locator('.host-settings .set-row').first().waitFor();
+    assert.equal(await page.locator('.host-own, [data-act="domain"]').count(), 0);
+  });
+});
 
 ui('the first server: the window asks for the EULA, offers the version played now, and starts it', async () => {
   await withLauncher({}, async ({ page, until }) => {

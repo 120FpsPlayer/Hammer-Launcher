@@ -653,7 +653,7 @@
     return { close, box };
   }
 
-  function confirmDialog({ title, text, confirm = 'Potwierdź', danger = false }) {
+  function confirmDialog({ title, text, confirm = 'Potwierdź', cancel = 'Anuluj', danger = false }) {
     return new Promise((resolve) => {
       let done = false;
       const finish = (v) => {
@@ -666,7 +666,7 @@
         title,
         icon: danger ? 'warning' : 'info',
         body: h('p.muted', text),
-        foot: [h('button.btn.ghost', { onclick: () => finish(false) }, 'Anuluj'), h(`button.btn${danger ? '.danger' : '.primary'}`, { onclick: () => finish(true) }, confirm)],
+        foot: [h('button.btn.ghost', { onclick: () => finish(false) }, cancel), h(`button.btn${danger ? '.danger' : '.primary'}`, { onclick: () => finish(true) }, confirm)],
         onClose: () => finish(false),
       });
     });

@@ -195,6 +195,23 @@ function agentRow() {
   return row('agent', 'ok', title, 'Hammer AI działa i ma połączenie z Claude Code – co zmienisz tam, widać tutaj po kilku sekundach, i odwrotnie.', { notes: [deployed] });
 }
 
+// ───────────── „Mój serwer”: names on this domain (src/web/serveraddress.js) ─────────────
+function addressesRow() {
+  const title = 'Adresy serwerów graczy';
+  const a = require('./serveraddress').state();
+  const where = a.domain ?? 'twoja-domena';
+  if (!a.hasToken) {
+    return row('servers', 'off', title, `Serwery graczy mają losowe adresy z playit.gg. Własne, np. moj-survival.${where}, włączy klucz Cloudflare – linia CLOUDFLARE_DNS_TOKEN w pliku .env.`);
+  }
+  if (!a.domain) return row('servers', 'bad', title, 'Jest klucz Cloudflare, ale bot nie zna domeny – wpisz w pliku .env linię SERVER_DOMAIN, np. hammerclient.com.');
+  if (a.ok === false) return row('servers', 'bad', title, `${a.text} Do tego czasu serwery graczy mają adresy z playit.gg.`);
+  if (a.ok === null) return row('servers', 'off', title, 'Sprawdzam klucz Cloudflare – odśwież za chwilę.');
+  const count = `${a.used} z ${a.max}`;
+  const action = { label: 'Zobacz adresy', tab: 'serwery' };
+  if (a.used >= a.max * 0.9) return row('servers', 'warn', title, `Serwery graczy dostają adresy ….${where}, ale zajętych jest już ${count} – potem nowe zostaną przy playit.gg.`, { action });
+  return row('servers', 'ok', title, `Serwer z launchera dostaje swój adres, np. moj-survival.${where} – zajęte: ${count}.`, { action });
+}
+
 // ───────────── Stripe ─────────────
 function paymentsRow(h, { owner }) {
   const title = 'Płatności (Stripe)';
@@ -230,6 +247,7 @@ function overview(h, { owner = false, now = Date.now() } = {}) {
     safe(() => discordRow(h, { owner }), 'discord', 'Discord'),
     safe(() => launcherRow(h, { owner, now }), 'launcher', 'Launcher'),
     profile.launcher && owner ? safe(() => agentRow(), 'agent', 'Hammer AI') : null,
+    profile.launcher && owner ? safe(() => addressesRow(), 'servers', 'Adresy serwerów graczy') : null,
     safe(() => paymentsRow(h, { owner }), 'payments', 'Płatności (Stripe)'),
   ].filter(Boolean);
   return { at: now, rows, refresh: LAUNCHER_REFRESH };

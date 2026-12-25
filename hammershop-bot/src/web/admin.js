@@ -47,6 +47,8 @@
  *                                icon|banner (raw body) · POST subscriptions/<id>/cancel { now? } · POST subscriptions/<id>/
  *                                resume – owner only (src/web/offersadmin.js)
  *   GET    featured              POST featured        DELETE featured/<id>
+ *   GET    server-addresses      DELETE server-addresses/<name>   POST server-addresses/unblock { name } – names of players'
+ *                                servers on this domain (src/web/serveraddress.js)
  *   GET    orders                → the newest website orders ({ orders } – the newest 100; with ?q / ?page / ?limit a
  *                                page of all of them: { orders, items, total, page, pages, limit, q })
  *   GET    referrals             → „Zaproś znajomego”: the totals and the accounts that brought the most people (top 10;
@@ -199,6 +201,7 @@ const plusLib = require('../lib/plus');
 const mail = require('../lib/mail');
 const season = require('../lib/season');
 const community = require('./community');
+const serveraddress = require('./serveraddress');
 const contests = require('./contests');
 const contact = () => require('./contact'); // (it uses line / block from this file)
 const codes = require('./codes');
@@ -811,6 +814,8 @@ async function api(req, res, url, h) {
     }
     if (route === 'plus') return h.send(res, 200, { ready: plusLib.ready(), publicKey: plusLib.ready() ? plusLib.publicKey() : null, plans: store.plusPlans(), grants: h.plus.recent(), currency: h.currency(), canEdit: owner });
     if (route === 'featured') return h.send(res, 200, { servers: h.featured.list(), bump: h.featured.bump?.() ?? null });
+    // „Mój serwer” under its own name (src/web/serveraddress.js): the players' names on this domain, the taken-away ones
+    if (route === 'server-addresses' && profile.launcher) return h.send(res, 200, { ...serveraddress.state(), ...paging.pageOf(serveraddress.list(), paging.params(url, { limit: 15 }), { text: (a) => [a.name, a.nick, a.target] }) }, { 'cache-control': 'no-store' });
     if (route === 'orders') return h.send(res, 200, ordersJson(url));
     if (route === 'referrals') return h.send(res, 200, referralsJson(url));
     // ── The lists that grow with time, a page at a time and searched by nick (src/web/paging.js: ?q=&page=&limit= →
@@ -1576,6 +1581,22 @@ async function api(req, res, url, h) {
       const removed = await h.featured.remove(arg);
       if (!removed) return h.fail(res, 404, 'Nie ma takiego serwera na liście.');
       await log(`⭐ Usunięto polecany serwer: **${removed.name}**`);
+      return h.send(res, 200, { ok: true });
+    }
+  }
+
+  // ── Names of players' servers on this domain ──
+  if (head === 'server-addresses' && profile.launcher) {
+    if (method === 'DELETE' && arg) {
+      const gone = await serveraddress.remove(arg);
+      if (!gone) return h.fail(res, 404, 'Nie ma takiego adresu.');
+      await log(`🏰 Zabrany adres serwera: \`${gone.address}\` (gracz **${gone.nick || 'bez nicku'}**)`);
+      return h.send(res, 200, { ok: true });
+    }
+    if (route === 'server-addresses/unblock' && method === 'POST') {
+      const name = line(body.name, 40);
+      if (!serveraddress.unblock(name)) return h.fail(res, 404, 'Ten adres nie jest zablokowany.');
+      await log(`🏰 Adres serwera \`${name}\` można znowu zająć`);
       return h.send(res, 200, { ok: true });
     }
   }

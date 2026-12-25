@@ -55,6 +55,7 @@
  *                         hat, pet, trail, emotes, skies, sword, pickaxe, bow, … }, titles: [{ id, name, how, have, need,
  *                         done }] } – what the launcher shows on Skórka and writes for Hammer Client; titles: the ones to
  *                         earn (src/web/titles.js)
+ *   GET, PUT, DELETE server-address – „Mój serwer” under its own name on this domain: src/web/serveraddress.js
  *   POST spray, GET sprays, POST entrance, POST trick – graffiti, the entrance to a server, a pet's tricks: src/web/ingame.js
  *   GET items/<key>.png   an item's picture (a cape or a skin) – public; a new picture is a new key, so it never changes
  *   GET accounts?names=a,b  { accounts: { "<name as asked>": "<uuid>" } } – public, at most 100 nicknames, 300 calls a
@@ -202,6 +203,7 @@ const community = require('./community');
 const launcherSession = require('./launcherSession');
 const codes = require('./codes'); // „Mam kod” – items on a code (capes from a picture, skins, cosmetics, emotes)
 const giftcodes = require('./giftcodes'); // „Mam kod” – gift codes: młotki, Hammer+, looks and items in one code
+const serveraddress = require('./serveraddress'); // „Mój serwer” under its own name: moj-survival.hammerclient.com
 const ingame = require('./ingame'); // Graffiti, wejścia z efektem, sztuczki zwierzaka (Hammer Client 3.0.3)
 const titles = require('./titles'); // the titles to earn (a source of codes.ownedBy)
 const shop = require('./shop'); // „Sklep” – młotki, the wallets, what an account bought (a source of codes.ownedBy)
@@ -995,7 +997,7 @@ function feed(publicUrl, now = Date.now()) {
  * /api/launcher/… – h: { send, fail, limited } (the website's own helpers: security headers, per-IP limits) and
  * featured() → the featured servers: { servers, bumpedAt, nextBumpAt } (featured.launcherList), or a plain list.
  */
-async function api(req, res, url, { send, fail, limited, featured, publicUrl = () => '', ip = () => null, plusOf = () => false, freshCode = () => null, plusHold = null, plusRelease = null, welcome = () => ({ counted: false }), bugReport = null, galleryAdded = null, shopPay = null, profileChanged = () => null, giftPlus = null, giftUsed = () => null }) {
+async function api(req, res, url, { send, fail, limited, featured, publicUrl = () => '', ip = () => null, plusOf = () => false, freshCode = () => null, plusHold = null, plusRelease = null, welcome = () => ({ counted: false }), bugReport = null, galleryAdded = null, shopPay = null, profileChanged = () => null, giftPlus = null, giftUsed = () => null, serverNamed = () => null }) {
   const route = url.pathname.slice(PREFIX.length);
   const method = req.method === 'HEAD' ? 'GET' : req.method;
   // The launcher calls from its own window, not from a page of this site – and never with a cookie: the code is in a header.
@@ -1016,6 +1018,9 @@ async function api(req, res, url, { send, fail, limited, featured, publicUrl = (
   // What Hammer Client asks while playing (others' looks, the Tab badges, nicknames on non-premium servers): their own,
   // larger limits instead of the general one – many players can share one address (a mobile network, a school).
   if (Object.hasOwn(IN_GAME_LIMITS, route) ? limited(req, `launcher-${route}`, IN_GAME_LIMITS[route]) : limited(req, 'launcher', 120)) return fail(res, 429, SLOW_DOWN);
+  if (route === 'server-address' && profile.launcher) {
+    return serveraddress.api(req, res, method, { send, fail, limited, jsonBody, who: (r) => launcherSession.verify(r.headers[community.SESSION_HEADER]), blocked: community.blocked, log: serverNamed });
+  }
   // Friends, the FPS ranking, „Zgłoś błąd” and the gallery – with the launcher's session (src/web/community.js).
   if (await community.api(route, req, res, url, method, { send, fail, limited, jsonBody, minecraftProfile, bugReport, galleryAdded })) return;
   // Linking to Discord, play time and the screenshot contest (Hammer Launcher's own site – src/web/profiles.js, contests.js).

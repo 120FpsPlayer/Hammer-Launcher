@@ -1303,6 +1303,14 @@ function start(c) {
     const serviceStatus = require('../web/status');
     serviceStatus.start();
     server.on('close', () => serviceStatus.stop());
+    // names of players' servers (src/web/serveraddress.js): the forgotten ones go back, the panel learns whether the key works
+    const addresses = require('../web/serveraddress');
+    const look = () => addresses.sweep().catch((err) => console.warn('[adresy]', err.message));
+    const soon = setTimeout(look, 20_000);
+    const often = setInterval(look, 6 * 3_600_000);
+    soon.unref?.();
+    often.unref?.();
+    server.on('close', () => (clearTimeout(soon), clearInterval(often)));
     // the old „TikTok” tab of Hammer AI: its token goes, its films stay with a list (src/web/tiktokretired.js)
     try {
       const left = require('../web/tiktokretired').retireTikTok(db.dataDir);
@@ -1323,6 +1331,14 @@ function start(c) {
 // First of all: the other features' start may take minutes (24 December: every partner moved to the forum) – the site, the
 // launcher's backend and the numbers read from web.json must not wait for them.
 hooks.on('ready', start, { first: true });
+// The Cloudflare key was pasted into .env: tried at once, and the team's log says whether players get their names now.
+hooks.on('envReload', async ({ applied = [] } = {}) => {
+  if (!server || !require('../lib/profile').launcher || !applied.some((key) => /^(CLOUDFLARE_|SERVER_DOMAIN$)/.test(key))) return;
+  const addresses = require('../web/serveraddress');
+  await addresses.sweep().catch(() => null);
+  const a = addresses.state();
+  if (a.ready) await panelLog(a.ok ? `🏰 Klucz Cloudflare działa – serwery graczy dostają teraz adresy \`nazwa.${a.domain}\`` : `⚠️ Adresy serwerów graczy: ${a.text}`).catch(() => null);
+});
 hooks.on('discordLate', start); // Discord is not answering at the start – the site does not wait for it (src/index.js)
 hooks.on('orderPlaced', onOrderPlaced);
 hooks.on('memberAdd', (member) => onMemberAdd(member).catch((err) => console.warn('[website] dołączenie członka:', err.message)));

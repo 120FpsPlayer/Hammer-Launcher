@@ -1096,8 +1096,45 @@
     }).catch(oops);
   });
 
+  // ── Adresy serwerów graczy („Mój serwer” in the launcher – src/web/serveraddress.js) ──
+  var addressPager = pager({
+    box: $('addresses-list'), size: 15, placeholder: 'Szukaj po adresie albo nicku…', empty: 'Nikt nie ma jeszcze własnego adresu – pojawi się tutaj, gdy ktoś uruchomi swój serwer.',
+    fetch: function (q, page, size) {
+      return served('server-addresses')(q, page, size).then(function (r) { addressState(r); return r; });
+    },
+    row: function (a) {
+      return el('div', { class: 'item' }, [el('div', { class: 'row' }, [
+        el('span', { class: 'title mono', text: a.address }),
+        el('span', { class: 'grow small soft', text: (a.nick || 'bez nicku') + ' · ostatnio ' + new Date(a.seen).toLocaleDateString('pl-PL') }),
+        el('button', { class: 'btn small danger', type: 'button', text: 'Zabierz', onclick: function () {
+          confirmBox('Zabrać ten adres?', a.address + ' przestanie działać i nikt go już nie zajmie. Serwer gracza dostanie inny albo zostanie przy adresie z playit.gg.', 'Zabierz').then(function (yes) { if (yes) api('DELETE', 'server-addresses/' + encodeURIComponent(a.name)).then(function () { toast('Adres zabrany.'); return addressPager.load(); }).catch(oops); });
+        } }),
+      ])]);
+    },
+  });
+  /** Above the list: why it does not work (no key, a refused one) – and the names taken away for good. */
+  function addressState(r) {
+    var note = $('addresses-state');
+    var bad = r.hasToken && r.ok === false;
+    note.hidden = r.ready && !bad;
+    note.className = 'notice' + (bad ? ' warn' : '');
+    if (!r.hasToken) note.textContent = 'Wyłączone – serwery graczy mają adresy z playit.gg. Włączy je klucz Cloudflare w pliku .env na serwerze bota (linia CLOUDFLARE_DNS_TOKEN).';
+    else if (bad) note.textContent = r.text;
+    else if (!r.domain) note.textContent = 'Bot nie zna domeny – wpisz w pliku .env linię SERVER_DOMAIN.';
+    var box = $('addresses-blocked');
+    box.textContent = '';
+    box.hidden = !r.blocked.length;
+    if (r.blocked.length) box.appendChild(el('span', { class: 'muted small', text: 'Zablokowane:' }));
+    r.blocked.forEach(function (name) {
+      box.appendChild(el('button', { class: 'btn small', type: 'button', text: name + ' – odblokuj', onclick: function () {
+        confirmBox('Odblokować adres?', name + ' będzie można znowu zająć.', 'Odblokuj').then(function (yes) { if (yes) api('POST', 'server-addresses/unblock', { name: name }).then(function () { return addressPager.load(); }).catch(oops); });
+      } }));
+    });
+  }
+
   // ── Polecane serwery ──
   loaders.serwery = function () {
+    addressPager.load().catch(oops);
     return api('GET', 'featured').then(function (r) {
       var list = $('servers-list');
       list.textContent = '';

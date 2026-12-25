@@ -110,7 +110,7 @@ const GUIDES = [
     next: ['jak-zwiekszyc-fps-w-minecrafcie', 'najlepsze-mody-na-fps', 'jak-zainstalowac-mody-do-minecrafta'],
   },
   {
-    slug: 'jak-grac-ze-znajomymi-bez-serwera', group: 'granie', icon: 'users', updated: '2026-12-24',
+    slug: 'jak-grac-ze-znajomymi-bez-serwera', group: 'granie', icon: 'users', updated: '2026-12-25',
     title: 'Jak grać ze znajomymi w Minecrafta bez serwera?',
     description: 'Pięć sposobów na wspólną grę w Minecrafta: sieć domowa (LAN), otwarcie świata przez internet, darmowy serwer na własnym komputerze, Realms i wynajęty serwer. Co wybrać.',
     lead: 'Pięć sposobów na wspólny świat – od darmowych po płatne – i który wybrać.',

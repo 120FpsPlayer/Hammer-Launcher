@@ -529,6 +529,16 @@
         </form>
         <div class="card"><h2>Na liście</h2><p class="muted small" id="servers-bump" hidden></p><div class="list" id="servers-list"></div></div>
       </div>
+      <!--launcher-->
+      <!-- „Mój serwer”: a server made in the launcher under its own name on this domain (src/web/serveraddress.js) -->
+      <div class="card" id="addresses-card">
+        <h2>Adresy serwerów graczy</h2>
+        <p class="muted small">Kto postawi serwer w launcherze („Mój serwer”), dostaje adres z jego nazwą. Launcher zajmuje go sam przy uruchomieniu serwera, a nieużywany przez 30 dni wraca do puli.</p>
+        <p class="notice" id="addresses-state" hidden></p>
+        <div class="list" id="addresses-list"></div>
+        <div id="addresses-blocked" class="row" hidden></div>
+      </div>
+      <!--/launcher-->
     </section>
 
     <!--launcher-->

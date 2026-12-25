@@ -1312,7 +1312,10 @@ function mock() {
       const change = (id, patch) => (Object.assign(find(id), patch), tell(find(id)), structuredClone(find(id)));
       const road = (patch) => (Object.assign(H.tunnel, patch), window.__emit('host:tunnel', structuredClone(H.tunnel)), structuredClone(H.tunnel));
       const people = (id) => ({ online: find(id).players, knocking: find(id).knocking, ...structuredClone(H.people) });
-      const blank = { beta: false, memoryMb: 4096, port: 25565, autoAddress: true, showFriends: true, instanceId: null, state: 'stopped', progress: null, working: null, startedAt: null, stoppingSince: null, lastStarted: null, players: [], knocking: [], maxPlayers: 10, whitelist: true, onlineMode: true, error: null, restart: false, address: { local: 'localhost', lan: '192.168.1.14' }, world: false };
+      const blank = { beta: false, memoryMb: 4096, port: 25565, autoAddress: true, showFriends: true, instanceId: null, state: 'stopped', progress: null, working: null, startedAt: null, stoppingSince: null, lastStarted: null, players: [], knocking: [], maxPlayers: 10, whitelist: true, onlineMode: true, error: null, restart: false, address: { local: 'localhost', lan: '192.168.1.14' }, domain: { name: null, address: null, ready: false, waiting: false }, world: false };
+      // the server's own name (window.__zone: 'hammerclient.com' – null: the website gives none)
+      const zone = () => (window.__zone === undefined ? 'hammerclient.com' : window.__zone);
+      const nameIt = (id, name, ready = true) => zone() && change(id, { domain: { name, address: `${name}.${zone()}`, ready, waiting: !ready } });
       const NAMES = { paper: 'Paper', fabric: 'Fabric', vanilla: 'Vanilla' };
       return {
         info: async () => (await wait(60), { servers: structuredClone(H.servers), tunnel: structuredClone(H.tunnel), defaults: { memoryMb: 4096, maxMemory: 12288, totalMb: 16384 }, kinds: [], owner: { name: 'HammerGracz' } }),
@@ -1332,7 +1335,10 @@ function mock() {
           await gate(100);
           change(id, { state: 'starting', progress: { label: 'Serwer się uruchamia', percent: null } });
           await wait(150);
-          if (H.tunnel.linked) road({ phase: 'online', address: 'hammer-ekipa.gl.joinmc.link' });
+          if (H.tunnel.linked) {
+            road({ phase: 'online', address: 'hammer-ekipa.gl.joinmc.link' });
+            if (!find(id).domain.address) nameIt(id, window.HS_DOMAIN.clean(find(id).name));
+          }
           return change(id, { state: 'running', progress: null, startedAt: Date.now(), world: true });
         },
         stop: async (id) => {
@@ -1370,6 +1376,15 @@ function mock() {
           const s = change(id, { ...rest, ...(fields && 'white-list' in fields ? { whitelist: fields['white-list'] } : {}), restart: find(id).state === 'running' && Boolean(fields && !('white-list' in fields)) });
           return { ...s, fields: structuredClone(H.fields), maxMemory: 12288, recommended: 4096 };
         },
+        site: async () => (await wait(30), zone() ? { domain: zone(), max: 24 } : null),
+        domain: async (id, text) => {
+          await wait(80);
+          const name = window.HS_DOMAIN.clean(text);
+          if (name === 'zajety') throw new Error(`Adres zajety.${zone()} jest już zajęty – wolny jest np. zajety2.`);
+          if (H.tunnel.address) nameIt(id, name, false);
+          else change(id, { domain: { name, address: null, ready: false, waiting: false } });
+          return { ...structuredClone(find(id)), fields: structuredClone(H.fields), maxMemory: 12288, recommended: 4096 };
+        },
         rules: async () => (await wait(60), structuredClone(H.rules)),
         setRule: async (_id, key, on) => ((H.rules[key] = on), structuredClone(H.rules)),
         changeVersion: async (id, mc) => (change(id, { mcVersion: mc }), {}),
@@ -1387,7 +1402,10 @@ function mock() {
         removeAddon: async (_id, file) => ((H.addons = H.addons.filter((a) => a.file !== file)), structuredClone(H.addons)),
         updateAddons: async () => (await wait(150), { updated: ['EssentialsX'], items: structuredClone(H.addons) }),
         importAddons: async () => ({ added: [], items: structuredClone(H.addons) }),
-        invite: async (id) => ({ address: H.tunnel.address, link: `https://hammerclient.com/join?server=${H.tunnel.address}&mc=${find(id).mcVersion}` }),
+        invite: async (id) => {
+          const address = find(id).domain?.ready ? find(id).domain.address : H.tunnel.address;
+          return { address, link: `https://hammerclient.com/join?server=${address}&mc=${find(id).mcVersion}` };
+        },
         join: async (id) => window.hs.invite.read(`hammer://join?server=localhost:25565&name=Test&mc=${find(id).mcVersion}`),
         folder: async () => '',
         tunnel: async (what) => {
@@ -5031,6 +5049,14 @@ async function main() {
   await page.locator('.host-address.on').waitFor();
   await noToasts();
   await shot('334-moj-serwer-adres');
+  // the server's own name instead of playit.gg's words, and the window that changes it
+  await page.evaluate(() => window.__emit('host:state', { ...window.__host.servers[0], state: 'running', domain: { name: 'nasz-swiat', address: 'nasz-swiat.hammerclient.com', ready: true, waiting: false } }));
+  await page.locator('.host-address [data-act="domain"]').click();
+  await page.locator('.host-domain input').waitFor();
+  await shot('334b-moj-serwer-wlasny-adres');
+  await modalFits('Adres serwera');
+  await page.keyboard.press('Escape');
+  await count('.modal', 0);
   for (const [tab, name] of [['console', '335-moj-serwer-konsola'], ['players', '336-moj-serwer-gracze'], ['addons', '337-moj-serwer-pluginy'], ['world', '338-moj-serwer-swiat'], ['settings', '339-moj-serwer-ustawienia']]) {
     await page.locator(`.hub-tab[data-tab="${tab}"]`).click();
     await page.waitForFunction(() => !document.querySelector('.hub-pane .skeleton'));

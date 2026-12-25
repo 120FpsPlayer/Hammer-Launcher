@@ -159,6 +159,12 @@ test('„Mój serwer”: the site, the help, the Discord and the assistant name 
   assert.match(features, /id="moj-serwer"/);
   assert.ok(features.includes('„Utwórz i uruchom”'));
   for (const text of [at('web', 'pages', 'prywatnosc.html'), at('web', 'pages', 'regulamin.html'), at('src', 'features', 'ai', 'prompt.js'), at('src', 'builder', 'content.launcher.js'), at('config.launcher.json')]) assert.match(text, /Mój serwer/);
+  // the server's own name on this domain (src/web/serveraddress.js): a month without a start, said the same everywhere
+  assert.equal(require('../src/web/serveraddress').FREE_DAYS, 30);
+  for (const page of ['prywatnosc.html', 'regulamin.html']) assert.match(at('web', 'pages', page), /30 dni/);
+  for (const page of ['funkcje.html', 'pomoc.html', path.join('poradniki', 'jak-grac-ze-znajomymi-bez-serwera.html')]) assert.match(at('web', 'pages', page), /moj-survival\.hammerclient\.com/);
+  assert.ok(require('../src/web/serveraddress').EXAMPLES.includes('moj-survival'), 'the example is nobody\'s server');
+  assert.ok(view.includes("title: 'Zmień adres'") && help.includes('ołówkiem obok adresu') && view.includes("'Zapasowy z playit.gg'"));
   // once a day and the last five – as the launcher does it
   const host = at('..', 'hammer-launcher', 'src', 'main', 'host.js');
   assert.match(host, /AUTO_BACKUP_EVERY = 20 \* 3600_000/);

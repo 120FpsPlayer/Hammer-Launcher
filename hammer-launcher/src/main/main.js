@@ -1110,6 +1110,8 @@ if (!app.requestSingleInstanceLock()) {
     handle('host:person', (id, action, name) => H().person(id_(id), id_(action), id_(name)));
     handle('host:settings', (id) => H().settings(id_(id)));
     handle('host:set', (id, patch) => H().setSettings(id_(id), flat(patch)));
+    handle('host:site', () => H().site());
+    handle('host:domain', (id, name) => H().setDomain(id_(id), id_(name)));
     handle('host:rules', (id) => H().rules(id_(id)));
     handle('host:rule', (id, key, on) => H().setRule(id_(id), id_(key), on === true));
     handle('host:version', (id, mc) => H().changeVersion(id_(id), id_(mc)));

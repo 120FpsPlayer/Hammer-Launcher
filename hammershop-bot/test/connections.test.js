@@ -206,7 +206,7 @@ test('„Połączenia”: admins and the owner only; the owner gets all four row
   assert.equal((await admin('GET', 'connections', { who: null })).status, 401);
   assert.equal((await admin('GET', 'connections', { who: 'member' })).status, 403);
   const mine = await connections();
-  assert.deepEqual(mine.rows.map((r) => r.id), ['discord', 'launcher', 'agent', 'payments']);
+  assert.deepEqual(mine.rows.map((r) => r.id), ['discord', 'launcher', 'agent', 'servers', 'payments']);
   for (const r of mine.rows) {
     assert.ok(['ok', 'warn', 'bad', 'off'].includes(r.state), r.id);
     assert.ok(r.title && r.text.length > 20 && /[.!]$/.test(r.text), `${r.id}: one plain sentence`);
@@ -485,7 +485,7 @@ test('the Pulpit in a real browser: „Połączenia” with its dots, the button
       const { context, page, problems } = await openAs(browser, viewport);
       await page.goto(`${base}/admin`);
       await page.locator('#links .link-row').first().waitFor();
-      assert.deepEqual(await page.locator('#links .link-row').evaluateAll((rows) => rows.map((r) => r.dataset.id)), ['discord', 'launcher', 'agent', 'payments']);
+      assert.deepEqual(await page.locator('#links .link-row').evaluateAll((rows) => rows.map((r) => r.dataset.id)), ['discord', 'launcher', 'agent', 'servers', 'payments']);
       assert.match(await page.locator('#links-badge').textContent(), /^\d do sprawdzenia$/);
       const discord = page.locator('#links .link-row[data-id="discord"]');
       assert.equal(await discord.evaluate((n) => n.classList.contains('s-warn')), true);
@@ -722,7 +722,7 @@ test('Hammer AI knows the whole panel: connections, partners and streamers, cont
     if (process.env.HS_DEBUG) console.log(answers.a1.length, answers.a1);
     const state = JSON.parse(answers.a1);
     for (const key of ['waluta', 'plany_hammer_plus', 'kody_rabatowe', 'sklep', 'polaczenia', 'partnerstwa', 'konkursy', 'polecane_serwery', 'motyw_sezonowy', 'ostatnie_ogloszenia', 'zamowienia', 'wiadomosci', 'galeria', 'gdzie_kliknac']) assert.ok(key in state, key);
-    assert.deepEqual(state.polaczenia.map((r) => r.co), ['Discord', 'Launcher', 'Hammer AI', 'Płatności (Stripe)'], 'the very rows of the Pulpit\'s card');
+    assert.deepEqual(state.polaczenia.map((r) => r.co), ['Discord', 'Launcher', 'Hammer AI', 'Adresy serwerów graczy', 'Płatności (Stripe)'], 'the very rows of the Pulpit\'s card');
     assert.ok(state.polaczenia.every((r) => ['działa', 'działa, ale coś czeka', 'nie działa', 'nieużywane'].includes(r.stan) && r.opis));
     assert.deepEqual([state.partnerstwa.partnerzy, state.partnerstwa.streamerzy], [1, 1]);
     assert.match(state.partnerstwa.miejsce_na_discordzie, /posty na forum.*własny kanał ma 0.*Edytuj → „Własny kanał”/);

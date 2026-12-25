@@ -271,7 +271,7 @@
           "(?<![a-z])(aternos|playit|hosting serwera|hosting serwerow)(?![a-z])"
         ],
         "not": "{othergame}|(?<![a-z])(discord|discorda|dc|partnerstw[a-z]*|reklam[a-z]*)(?![a-z])",
-        "text": "🖥️ Własny serwer Minecraft postawisz za darmo w launcherze: **Mój serwer → Stwórz serwer** – z pluginami, z modami albo czysty. Adres dla znajomych daje darmowe konto playit.gg (**Połącz z playit.gg**). Serwer działa na Twoim komputerze, dopóki jest włączony. Krok po kroku: {site}/pomoc"
+        "text": "🖥️ Własny serwer Minecraft postawisz za darmo w launcherze: **Mój serwer → Stwórz serwer** – z pluginami, z modami albo czysty. Łączysz raz darmowe konto playit.gg (**Połącz z playit.gg**) i serwer dostaje adres ze swoją nazwą, np. moj-survival.hammerclient.com. Serwer działa na Twoim komputerze, dopóki jest włączony. Krok po kroku: {site}/pomoc"
       },
       {
         "id": "mods",

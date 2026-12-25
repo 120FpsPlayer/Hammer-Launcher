@@ -275,6 +275,47 @@ test('host: the public address follows the server, and quitting closes it proper
   assert.deepEqual([host.busy(), calls.at(-1)], [false, ['stop']]);
 });
 
+test('host: the server\'s own name goes to friends once it works – and back to the website with the server', async () => {
+  const asked = [];
+  const srv = { name: 'ekipa.gl.joinmc.link', port: 41234 };
+  let known = false;
+  let phase = 'online';
+  const tunnel = { start: async () => null, stop: async () => null, view: () => ({ phase, address: 'ekipa.gl.joinmc.link' }) };
+  const domains = {
+    about: async () => ({ domain: 'hammerclient.com', max: 24 }),
+    ask: async (method, body) => {
+      const fresh = !asked.some(([, name]) => name === body.name);
+      if (fresh || method === 'DELETE') asked.push([method, body.name, body.target]);
+      return { name: body.name, address: `${body.name}.hammerclient.com`, fresh };
+    },
+    resolveSrv: async (host) => {
+      if (/hammerclient/.test(host) && !known) throw Object.assign(new Error('none'), { code: 'ENOTFOUND' });
+      return [srv];
+    },
+    sleep: () => new Promise((r) => setTimeout(r, 5)),
+  };
+  const { host, make, run } = setup({ tunnel, extra: { domains } });
+  const s = await make({ name: 'Żółty Smok' });
+  assert.deepEqual(host.get(s.id).domain, { name: null, address: null, ready: false, waiting: false });
+  await run(s.id);
+  await until(() => host.get(s.id).domain.waiting);
+  assert.deepEqual(asked, [['PUT', 'zolty-smok', 'ekipa.gl.joinmc.link']]);
+  assert.equal(host.publicAddress(25565), 'ekipa.gl.joinmc.link', 'not in DNS yet');
+  known = true;
+  await until(() => host.get(s.id).domain.ready);
+  assert.equal(host.publicAddress(25565), 'zolty-smok.hammerclient.com');
+  assert.deepEqual(host.invite(s.id), { address: 'zolty-smok.hammerclient.com', link: `https://hammerclient.com/join?server=zolty-smok.hammerclient.com&mc=${s.mcVersion}` });
+  assert.equal((await host.setDomain(s.id, 'Nasz Smok')).domain.address, 'nasz-smok.hammerclient.com');
+  await until(() => host.get(s.id).domain.ready);
+  phase = 'off';
+  host.tunnelChanged();
+  assert.equal(host.publicAddress(25565), null);
+  await host.stop(s.id);
+  await host.remove(s.id);
+  assert.deepEqual(asked.at(-1), ['DELETE', 'nasz-smok', undefined]);
+  await host.close();
+});
+
 test('host: a world from a newer game is refused; ids from the window stay inside the folder', async () => {
   const { host, make } = setup();
   await assert.rejects(make({ world: { instanceId: 'brak', folder: 'Swiat' } }), /Wybierz świat z listy/);

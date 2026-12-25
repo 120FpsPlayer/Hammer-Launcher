@@ -82,9 +82,9 @@ public final class Sprays {
     private static final int[][] AHEAD = {{0, 0, 1}, {-1, 0, 0}, {0, 0, -1}, {1, 0, 0}};
     private static final int[][] ASIDE = {{-1, 0, 0}, {0, 0, -1}, {1, 0, 0}, {0, 0, 1}};
     private static final int[] YAXIS = {0, 1, 0};
-    /** Ends of addresses that say nothing: names of a home network, tunnels and home-made names (the owner has no address, or localhost). */
+    /** Ends of addresses that say nothing: names of a home network, tunnels, servers made in the launcher and home-made names (the owner has no address, or localhost). */
     private static final String[] NO_NAME = {".local", ".lan", ".home", ".internal", ".localdomain", ".e4mc.link", ".playit.gg", ".ply.gg", ".joinmc.link",
-            ".ngrok.io", ".essential.gg", ".ddns.net", ".duckdns.org", ".hopto.org", ".zapto.org", ".no-ip.org", ".no-ip.biz", ".sytes.net"};
+            ".hammerclient.com", ".ngrok.io", ".essential.gg", ".ddns.net", ".duckdns.org", ".hopto.org", ".zapto.org", ".no-ip.org", ".no-ip.biz", ".sytes.net"};
     private static final String[] FIRST_WORDS = {"play.", "mc.", "www.", "join.", "gra."};
     /** The light on a face, a little softer than the game's own shading of blocks. */
     private static final float[] SHADE = {0.74f, 1f, 0.92f, 0.92f, 0.85f, 0.85f};

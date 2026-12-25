@@ -155,6 +155,9 @@ const api = {
     person: (id, action, name) => call('host:person', id, action, name),
     settings: (id) => call('host:settings', id),
     set: (id, patch) => call('host:set', id, patch),
+    /** The server's own name (hostdomain.js): { domain, max } | null – and another one typed by the player. */
+    site: () => call('host:site'),
+    domain: (id, name) => call('host:domain', id, name),
     rules: (id) => call('host:rules', id),
     setRule: (id, key, on) => call('host:rule', id, key, on),
     changeVersion: (id, mc) => call('host:version', id, mc),
