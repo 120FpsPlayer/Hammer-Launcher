@@ -1,0 +1,64 @@
+name: Zamykanie gry (Windows)
+
+# Does the game really close on Windows when the player quits – with the mods the launcher gives, on every version?
+# (.github/quit/check-quit.js). On its own, not a part of the installer's build.
+on:
+  push:
+    paths:
+      - '.github/quit/**'
+      - '.github/workflows/zamykanie-gry.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: zamykanie-gry-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quit:
+    name: ${{ matrix.mc }} ${{ matrix.set }} ${{ matrix.without && format('bez {0}', matrix.without) }}
+    runs-on: windows-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { mc: '1.21.4', set: 'turbo' }
+          - { mc: '1.21.4', set: 'plain' }
+          - { mc: '1.21.4', set: 'turbo', without: 'ixeris' }
+          - { mc: '26.4.1', set: 'turbo' }
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: hammer-launcher/package-lock.json
+      - run: npm ci
+        working-directory: hammer-launcher
+      - name: Hammer Client (ostatnia udana budowa)
+        shell: bash
+        run: |
+          RUN=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/hammer-launcher.yml/runs?branch=$GITHUB_REF_NAME&status=success&per_page=1" --jq '.workflow_runs[0].id')
+          gh run download "$RUN" -n hammer-client -D hammer-launcher/resources/hammer-client
+          ls hammer-launcher/resources/hammer-client | head -3
+      - name: Mesa (OpenGL bez karty graficznej)
+        shell: bash
+        run: |
+          gh release download -R pal1000/mesa-dist-win -p '*-release-msvc.7z' -D mesa-dl
+          7z x mesa-dl/*.7z -omesa x64/ -y > /dev/null
+          ls mesa/x64 | head -40
+      - name: Gra się otwiera i zamyka
+        shell: bash
+        run: MESA="$(cygpath -w "$PWD/mesa/x64")" node .github/quit/check-quit.js
+        env:
+          MC: ${{ matrix.mc }}
+          SET: ${{ matrix.set }}
+          WITHOUT: ${{ matrix.without }}
+          GALLIUM_DRIVER: llvmpipe
