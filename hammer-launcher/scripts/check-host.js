@@ -22,7 +22,7 @@ const { createModrinth } = require('../src/main/modrinth');
 const { ensureJava } = require('../src/main/java');
 const { createProgress } = require('../src/main/progress');
 const { createDispatcher } = require('../src/main/installer');
-const { createPlayit } = require('../src/main/playit');
+const { createPlayit, createBodies } = require('../src/main/playit');
 const { ping } = require('../src/main/serverping');
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hammer-host-'));
@@ -121,7 +121,40 @@ async function checkPlayit() {
   await sleep(4000);
   if (!playit.view().claim) throw new Error(`playit.gg nie czeka na zgodę: ${playit.view().message}`);
   playit.cancelLink();
-  return say('playit.gg czeka na zgodę gracza – łączenie działa');
+  say('playit.gg czeka na zgodę gracza – łączenie działa');
+  await checkRequests(say);
+}
+
+/**
+ * The requests about the tunnel, sent with a key that belongs to nobody: playit.gg must refuse the key, not the shape of
+ * the request (on 25 December a request with old field names came back as „validation”, and nobody got an address).
+ */
+async function checkRequests(say) {
+  const ask = async (route, body) => {
+    const res = await fetch(`https://api.playit.gg${route}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', accept: 'application/json', authorization: `Agent-Key ${'0'.repeat(64)}` },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(20_000),
+    });
+    const text = await res.text();
+    return { text: `${res.status} ${text.slice(0, 200)}`, shape: /"validation"|"path-not-found"/.test(text) };
+  };
+  const agent = '00000000-0000-4000-8000-000000000000';
+  const [now, older] = createBodies(agent, 25565);
+  const refused = [];
+  for (const [name, route, body, must] of [
+    ['kto to', '/v1/agents/rundata', {}, true],
+    ['lista tuneli', '/v1/tunnels/list', {}, true],
+    ['nowy tunel', '/v1/tunnels/create', now, true],
+    ['nowy tunel, stare nazwy', '/v1/tunnels/create', older, false],
+    ['nowy tunel, bzdura', '/v1/tunnels/create', { name: 1 }, false],
+  ]) {
+    const answer = await ask(route, body);
+    say(`${name}: ${answer.text}`);
+    if (must && answer.shape) refused.push(name);
+  }
+  if (refused.length) throw new Error(`playit.gg nie rozumie prośby launchera: ${refused.join(', ')}`);
 }
 
 async function main() {

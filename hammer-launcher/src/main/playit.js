@@ -45,25 +45,52 @@ const TUNNEL_TYPE = 'minecraft-java';
 const TUNNEL_NAME = 'Hammer Launcher';
 const SECRET = /^[0-9a-f]{16,256}$/i;
 
-/** What went wrong at playit.gg, for the player: { message, help? } – help: a page of playit.gg that solves it. */
+/**
+ * What went wrong at playit.gg, for the player: { message, help?, detail? } – help: a page of playit.gg that solves it,
+ * detail: playit's own words („tunnels/create: validation – missing field …”), shown small so a screenshot tells it all.
+ */
 class PlayitError extends Error {
-  constructor(message, help = null) {
+  constructor(message, help = null, detail = null) {
     super(message);
     this.name = 'PlayitError';
     this.help = help;
+    this.detail = detail;
   }
 }
+/** playit's answer in one short line – without anything that could be a key. */
+const detailOf = (route, kind, what) => {
+  const words = typeof what === 'string' ? what : what ? JSON.stringify(what) : '';
+  return `${route.replace(/^\/(?:v1\/)?/, '')}: ${kind ?? 'error'}${words ? ` – ${words}` : ''}`.replace(/[0-9a-f]{16,}/gi, '…').replace(/[\x00-\x1f\x7f]+/g, ' ').slice(0, 180);
+};
 const CREATE_ERRORS = {
   RequiresVerifiedAccount: ['playit.gg prosi, żeby najpierw potwierdzić adres e-mail Twojego konta. Zrób to na ich stronie i kliknij „Spróbuj ponownie”.', `${SITE}/account`],
   AccountTunnelLimitReached: ['Na Twoim koncie playit.gg jest już najwięcej tuneli, ile wolno za darmo. Usuń tam niepotrzebny i kliknij „Spróbuj ponownie”.', `${SITE}/account/tunnels`],
   AccountUnassignedTunnelLimitReached: ['Na Twoim koncie playit.gg jest już najwięcej tuneli, ile wolno za darmo. Usuń tam niepotrzebny i kliknij „Spróbuj ponownie”.', `${SITE}/account/tunnels`],
   RequiresPlayitPremium: ['playit.gg nie daje tego adresu za darmo. Sprawdź swoje konto na ich stronie.', `${SITE}/account`],
+  RegionRequiresPlayitPremium: ['playit.gg nie daje tego adresu za darmo. Sprawdź swoje konto na ich stronie.', `${SITE}/account`],
   AgentVersionTooOld: ['playit.gg wymaga nowszej wersji swojego programu – zaktualizuj Hammer Launcher.', null],
 };
+/** Refusals of the account itself – the pairing is fine, the player has something to do on their page. */
+const AUTH_ERRORS = {
+  EmailMustBeVerified: CREATE_ERRORS.RequiresVerifiedAccount,
+  GuestAccountNotAllowed: ['playit.gg nie daje adresu kontu gościa. Załóż na ich stronie darmowe konto i kliknij „Spróbuj ponownie”.', `${SITE}/account`],
+};
+const BROKEN = 'playit.gg odpowiedziało błędem – spróbuj ponownie za chwilę.';
 const OFFLINE = 'Nie udało się połączyć z playit.gg – sprawdź internet i spróbuj ponownie.';
 
 const configOf = (port) => ({ fields: [{ name: 'local_ip', value: '127.0.0.1' }, { name: 'local_port', value: String(port) }] });
 const portOf = (config) => Number((config?.fields ?? []).find((f) => f?.name === 'local_port')?.value) || null;
+/**
+ * The request for a new „Minecraft Java” tunnel. playit's API calls the parts `protocol` and `endpoint`; its Rust client
+ * of 22 December still has `ports` and `alloc` there but never sends them – with those a real account got no address
+ * (25 December). The second form is kept only for the day a „validation” error says the names have changed back.
+ */
+const createBodies = (agentId, port) => {
+  const what = { type: 'tunnel-type', details: TUNNEL_TYPE };
+  const where = { type: 'region', details: { region: 'global', port: null } };
+  const rest = { name: TUNNEL_NAME, origin: { type: 'agent', data: { agent_id: agentId, config: configOf(port) } }, enabled: true, firewall_id: null };
+  return [{ ...rest, protocol: what, endpoint: where }, { ...rest, ports: what, alloc: where }];
+};
 /** An address as it may be shown and copied: a host name with an optional port. */
 const cleanAddress = (text) => (typeof text === 'string' && /^[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?(?::\d{1,5})?$/i.test(text.trim()) && text.includes('.') ? text.trim().toLowerCase() : null);
 
@@ -92,7 +119,7 @@ function createPlayit({ dir, fetchFn = (...a) => fetch(...a), spawnFn = spawn, o
   let claim = null; // { code, url, state: 'waiting' | 'open', until, cancelled }
   let run = null; // the agent that runs now: { child, port, stopping, requests }
   let phase = 'off'; // 'off' | 'starting' | 'online' | 'error'
-  let problem = null; // { message, help }
+  let problem = null; // { message, help, detail }
   let progress = null; // the agent's download: 0–100
   let stats = { players: 0 };
 
@@ -104,6 +131,7 @@ function createPlayit({ dir, fetchFn = (...a) => fetch(...a), spawnFn = spawn, o
     address: remembered().address ?? null,
     message: problem?.message ?? null,
     help: problem?.help ?? null,
+    detail: problem?.detail ?? null,
     progress,
   });
   let lastView = '';
@@ -140,8 +168,10 @@ function createPlayit({ dir, fetchFn = (...a) => fetch(...a), spawnFn = spawn, o
     if (json?.status === 'fail') return { fail: typeof json.data === 'string' ? json.data : (json.data?.error ?? 'Unknown') };
     const kind = json?.data?.type;
     const what = json?.data?.message;
-    if (kind === 'auth') throw Object.assign(new PlayitError('playit.gg nie rozpoznaje już tego połączenia (ktoś usunął je na ich stronie). Połącz launcher z playit.gg jeszcze raz.'), { unlinked: ['InvalidAgentKey', 'NoLongerValid', 'AuthRequired', 'AccountDoesNotExist'].includes(what) });
-    throw new PlayitError('playit.gg odpowiedziało błędem – spróbuj ponownie za chwilę.');
+    const detail = detailOf(route, kind, what);
+    if (kind === 'auth' && AUTH_ERRORS[what]) throw new PlayitError(...AUTH_ERRORS[what], detail);
+    if (kind === 'auth') throw Object.assign(new PlayitError('playit.gg nie rozpoznaje już tego połączenia (ktoś usunął je na ich stronie). Połącz launcher z playit.gg jeszcze raz.', null, detail), { unlinked: ['InvalidAgentKey', 'NoLongerValid', 'AuthRequired', 'AccountDoesNotExist'].includes(what) });
+    throw Object.assign(new PlayitError(BROKEN, null, detail), { kind });
   }
 
   /* ── pairing with the player's account ── */
@@ -233,7 +263,7 @@ function createPlayit({ dir, fetchFn = (...a) => fetch(...a), spawnFn = spawn, o
   /** The „Minecraft Java” tunnel of this agent that leads to `port` – found, pointed at the port or made. → its id. */
   async function ensureTunnel(port) {
     const { data: me } = await call('/v1/agents/rundata');
-    if (!me?.agent_id) throw new PlayitError('playit.gg odpowiedziało błędem – spróbuj ponownie za chwilę.');
+    if (!me?.agent_id) throw new PlayitError(BROKEN, null, 'agents/rundata: no agent_id');
     const { data: all } = await call('/v1/tunnels/list'); // (the run data is a little behind – the list is not)
     const mine = (all?.tunnels ?? []).filter((x) => x?.tunnel_type === TUNNEL_TYPE && (x.origin?.type !== 'agent' || x.origin?.details?.agent_id === me.agent_id));
     const known = remembered().tunnel;
@@ -246,17 +276,14 @@ function createPlayit({ dir, fetchFn = (...a) => fetch(...a), spawnFn = spawn, o
       }
       return tunnel.id;
     }
-    const { data: made, fail } = await call('/v1/tunnels/create', {
-      ports: { type: 'tunnel-type', details: TUNNEL_TYPE },
-      origin: { type: 'agent', data: { agent_id: me.agent_id, config: configOf(port) } },
-      enabled: true,
-      alloc: { type: 'region', details: { region: 'global', port: null } },
-      name: TUNNEL_NAME,
-      firewall_id: null,
+    const [body, older] = createBodies(me.agent_id, port);
+    const { data: made, fail } = await call('/v1/tunnels/create', body).catch((err) => {
+      if (err.kind !== 'validation') throw err;
+      return call('/v1/tunnels/create', older).catch(() => Promise.reject(err)); // (the first answer is the one that tells)
     });
     if (fail) {
       const [message, help] = CREATE_ERRORS[fail] ?? [`playit.gg nie dało adresu (${fail}). Zajrzyj na swoje konto na ich stronie.`, `${SITE}/account`];
-      throw new PlayitError(message, help);
+      throw new PlayitError(message, help, detailOf('tunnels/create', 'fail', fail));
     }
     remember({ tunnel: made?.id ?? null });
     return made?.id ?? null;
@@ -310,7 +337,7 @@ function createPlayit({ dir, fetchFn = (...a) => fetch(...a), spawnFn = spawn, o
       if (run !== mine) return view();
       run = null;
       if (err.unlinked) fs.rmSync(secretFile, { force: true });
-      setPhase('error', { message: err?.message ?? String(err), help: err?.help ?? null });
+      setPhase('error', { message: err?.message ?? String(err), help: err?.help ?? null, detail: err?.detail ?? null });
       // no connection for a moment: tried again by itself while the server runs
       if (err.message === OFFLINE) {
         again = setTimeout(() => wanted != null && start(wanted), 30_000);
@@ -417,4 +444,4 @@ function createPlayit({ dir, fetchFn = (...a) => fetch(...a), spawnFn = spawn, o
   return { view, link, cancelLink, unlink, start, stop, retry, ensureAgent, connections: () => stats.players };
 }
 
-module.exports = { createPlayit, AGENT, PlayitError, cleanAddress, platformKey, API, SITE };
+module.exports = { createPlayit, AGENT, PlayitError, cleanAddress, createBodies, platformKey, API, SITE };

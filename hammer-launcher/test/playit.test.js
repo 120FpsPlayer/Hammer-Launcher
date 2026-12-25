@@ -22,10 +22,18 @@ const until = async (fn, ms = 3000) => {
 };
 
 /** playit.gg as the launcher sees it: the pairing page, the account's tunnels. */
-function site({ claim = ['WaitingForUserVisit', 'WaitingForUser', 'UserAccepted'], tunnels = [], create = null, down = false } = {}) {
+function site({ claim = ['WaitingForUserVisit', 'WaitingForUser', 'UserAccepted'], tunnels = [], create = null, down = false, needs = ['protocol', 'endpoint'], rundata = null } = {}) {
   const calls = [];
   const state = { claim: [...claim], tunnels: [...tunnels], down };
   const ok = (data) => ({ status: 'success', data });
+  // like the real one: a request without a part it needs gets no tunnel, only a „validation” error (25 December)
+  const lacks = (body) => needs.find((key) => !(key in body));
+  const make = (body) => {
+    if (lacks(body)) return { status: 'error', data: { type: 'validation', message: `missing field \`${lacks(body)}\`` } };
+    if (create) return create;
+    state.tunnels.push({ id: 'tunel-1', tunnel_type: 'minecraft-java', origin: { type: 'agent', details: { agent_id: 'agent-1', config_data: body.origin.data.config } } });
+    return ok({ id: 'tunel-1' });
+  };
   const fetchFn = async (url, init) => {
     if (state.down) throw new TypeError('fetch failed');
     const route = new URL(url).pathname;
@@ -34,10 +42,10 @@ function site({ claim = ['WaitingForUserVisit', 'WaitingForUser', 'UserAccepted'
     const answer = {
       '/claim/setup': () => ok(state.claim.length > 1 ? state.claim.shift() : state.claim[0]),
       '/claim/exchange': () => ok({ secret_key: KEY }),
-      '/v1/agents/rundata': () => (state.revoked ? { status: 'error', data: { type: 'auth', message: 'InvalidAgentKey' } } : ok({ agent_id: 'agent-1', tunnels: [], pending: [] })),
+      '/v1/agents/rundata': () => (state.revoked ? { status: 'error', data: { type: 'auth', message: 'InvalidAgentKey' } } : (rundata ?? ok({ agent_id: 'agent-1', tunnels: [], pending: [] }))),
       '/v1/tunnels/list': () => ok({ tunnels: state.tunnels }),
       '/v1/tunnels/config': () => ok(null),
-      '/v1/tunnels/create': () => create ?? (state.tunnels.push({ id: 'tunel-1', tunnel_type: 'minecraft-java', origin: { type: 'agent', details: { agent_id: 'agent-1', config_data: body.origin.data.config } } }), ok({ id: 'tunel-1' })),
+      '/v1/tunnels/create': () => make(body),
     }[route]();
     return { status: 200, ok: true, json: async () => answer };
   };
@@ -112,7 +120,10 @@ test('playit: a server that starts gets its tunnel and address; stopping ends th
   await playit.start(25565);
   const create = web.calls.find((c) => c.route === '/v1/tunnels/create');
   assert.equal(create.auth, `Agent-Key ${KEY}`);
-  assert.deepEqual(create.body.ports, { type: 'tunnel-type', details: 'minecraft-java' });
+  // the names of playit's own plugin, which makes such tunnels every day
+  assert.deepEqual(create.body.protocol, { type: 'tunnel-type', details: 'minecraft-java' });
+  assert.deepEqual(create.body.endpoint, { type: 'region', details: { region: 'global', port: null } });
+  assert.equal(web.calls.filter((c) => c.route === '/v1/tunnels/create').length, 1, 'asked once');
   assert.equal(create.body.origin.data.agent_id, 'agent-1');
   assert.match(JSON.stringify(create.body.origin.data.config), /25565/);
   const child = agent.children[0];
@@ -167,6 +178,32 @@ test('playit: trouble at playit.gg is told in plain words', async () => {
   await net.playit.retry();
   assert.equal(net.agent.children.length, 1);
   await net.playit.stop();
+});
+
+test('playit: a request playit.gg does not take is told with its own words – and the other names of the parts are tried', async () => {
+  const back = setup({ needs: ['ports', 'alloc'] });
+  back.link();
+  await back.playit.start(25565);
+  assert.equal(back.agent.children.length, 1, 'the older names still make the tunnel');
+  await back.playit.stop();
+
+  const odd = setup({ needs: ['something_new'] });
+  odd.link();
+  await odd.playit.start(25565);
+  const v = odd.playit.view();
+  assert.deepEqual([v.phase, odd.agent.children.length, v.linked], ['error', 0, true], 'the pairing stays');
+  assert.equal(v.detail, 'tunnels/create: validation – missing field `something_new`');
+
+  const mail = setup({ rundata: { status: 'error', data: { type: 'auth', message: 'EmailMustBeVerified' } } });
+  mail.link();
+  await mail.playit.start(25565);
+  assert.match(mail.playit.view().message, /potwierdzić adres e-mail/);
+  assert.equal(mail.playit.view().linked, true);
+
+  const loud = setup({ rundata: { status: 'error', data: { type: 'internal', message: { trace_id: KEY } } } });
+  loud.link();
+  await loud.playit.start(25565);
+  assert.ok(!JSON.stringify(loud.playit.view()).includes(KEY.slice(0, 16)), 'nothing long and secret-looking is shown');
 });
 
 test('playit: the program is the official signed one, only for Windows, and a changed file never runs', async () => {

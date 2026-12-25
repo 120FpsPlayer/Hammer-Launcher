@@ -98,6 +98,8 @@
   const steps = (...items) => h('ol.lan-steps', items.map((x, i) => h('li', h('span.n', String(i + 1)), h('span', x))));
   const gameLine = (s) => `Minecraft ${s.mcVersion} · ${s.kindName}`;
   const copy = (text, done) => HS.copyText(text, done);
+  /** Why nobody is on it: it is off – or on its way (a server that starts must not read „wyłączony”). */
+  const offLine = (s) => (s.state === 'stopped' ? 'Serwer jest wyłączony.' : s.state === 'stopping' ? 'Serwer się zamyka.' : 'Serwer jeszcze się uruchamia.');
   const stateDot = (s) => h(`i.host-dot.${s.state}`, { 'aria-hidden': 'true' });
   const card = (ic, title, ...rest) => h('section.card', h('div.card-head', icon(ic), h('h2.grow', title)), ...rest);
   const setRow = (title, text, ...ctl) => h('div.set-row', h('div.txt', h('b', title), text ? h('small', text) : null), h('div.ctl', ...ctl));
@@ -294,6 +296,8 @@
     const live = s.state === 'running' || s.state === 'starting';
     const on = t.phase === 'online' && live;
     const link = (el) => HS.busy(el, () => attempt(() => api.host.tunnel('link')));
+    // playit's own words under the note: for whoever helps the player from a screenshot
+    const detail = t.detail ? HS.raw(h('p.hint.host-detail', t.detail)) : null;
     const help = t.help ? h('button.btn.sm', { type: 'button', onclick: () => HS.open(t.help) }, icon('external'), 'Otwórz playit.gg') : null;
     const rows = [];
     if (t.supported && !t.linked) {
@@ -315,7 +319,7 @@
       if (t.address) rows.push(h(`div.host-address${on ? '.on' : ''}`, HS.raw(h('code', { title: 'Adres serwera – znajomi wpisują go w grze: Tryb wieloosobowy → Dodaj serwer' }, t.address)), h('span.chip', { class: on ? 'ok' : '' }, on ? 'działa' : wait ? 'łączę…' : 'zadziała po uruchomieniu')));
       else if (wait) rows.push(h('div.host-wait', h('span.spinner'), h('div.grow', h('b', t.progress != null ? `Pobieram program playit.gg – ${t.progress}%` : 'Czekam na adres z playit.gg…'), h('small', 'Pierwszy raz trwa to chwilę.'))));
       else if (t.phase !== 'error') rows.push(h('p.muted', s.autoAddress ? 'Adres pojawi się tutaj, gdy uruchomisz serwer.' : 'Publiczny adres jest wyłączony w Ustawieniach serwera – wejdą tylko osoby z Twojej sieci.'));
-      if (t.phase === 'error' && live) rows.push(h('div.cloud-note.warn', icon('warning'), h('span', t.message)), h('div.row.host-acts', h('button.btn.sm', { type: 'button', onclick: (e) => HS.busy(e.currentTarget, () => attempt(() => api.host.tunnel('retry'))) }, icon('refresh'), 'Spróbuj ponownie'), help));
+      if (t.phase === 'error' && live) rows.push(h('div.cloud-note.warn', icon('warning'), h('span', t.message)), h('div.row.host-acts', h('button.btn.sm', { type: 'button', onclick: (e) => HS.busy(e.currentTarget, () => attempt(() => api.host.tunnel('retry'))) }, icon('refresh'), 'Spróbuj ponownie'), help), detail);
       if (t.address)
         rows.push(
           h(
@@ -370,7 +374,7 @@
             h('div.card-head', icon('users'), h('h2.grow', 'Na serwerze'), h('span.chip', `${s.players.length} / ${s.maxPlayers}`)),
             s.players.length
               ? s.players.map((p) => h('div.host-person', head(p.name), HS.raw(h('b.grow.ellipsis', p.name)), h('small.dim', fmt.duration(Date.now() - p.since))))
-              : h('p.muted', live ? 'Pusto. Wejdź pierwszy i wyślij adres znajomym.' : 'Serwer jest wyłączony.'),
+              : h('p.muted', live ? 'Pusto. Wejdź pierwszy i wyślij adres znajomym.' : offLine(s)),
           ),
           h(
             'section.card.host-facts',
@@ -481,7 +485,7 @@
         card(
           'users',
           'Teraz na serwerze',
-          on.length ? on.map((p) => row(p.name, isOp(p.name) ? 'operator' : null, opBtn(p.name), btn('Wyrzuć', 'logout', 'kick', p.name), btn('Zbanuj', 'ban', 'ban', p.name, { danger: true }))) : h('p.muted', now.state === 'running' ? 'Nikogo teraz nie ma.' : 'Serwer jest wyłączony.'),
+          on.length ? on.map((p) => row(p.name, isOp(p.name) ? 'operator' : null, opBtn(p.name), btn('Wyrzuć', 'logout', 'kick', p.name), btn('Zbanuj', 'ban', 'ban', p.name, { danger: true }))) : h('p.muted', now.state === 'running' ? 'Nikogo teraz nie ma.' : offLine(now)),
         ),
         card(
           'user-check',
