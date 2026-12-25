@@ -23,6 +23,7 @@ const { ensureJava } = require('../src/main/java');
 const { createProgress } = require('../src/main/progress');
 const { createDispatcher } = require('../src/main/installer');
 const { createPlayit, createBodies } = require('../src/main/playit');
+const { fakePlayit, ADDRESS } = require('./fake-playit');
 const { ping } = require('../src/main/serverping');
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hammer-host-'));
@@ -99,7 +100,8 @@ async function checkPlayit() {
   const dir = path.join(root, 'playit');
   const opened = [];
   const playit = createPlayit({ dir, openUrl: async (url) => opened.push(url), version: 'test' });
-  if (!playit.view().supported) return say('na tym systemie nie ma programu playit.gg – pominięte');
+  // (on another system: PLAYITD=<their program built from its source> – the way to an address only)
+  if (!playit.view().supported) return process.env.PLAYITD ? checkTunnel(say, process.env.PLAYITD) : say('na tym systemie nie ma programu playit.gg – pominięte');
   await playit.ensureAgent();
   const program = path.join(dir, 'playit', fs.readdirSync(path.join(dir, 'playit'))[0]);
   say(`pobrany, suma kontrolna się zgadza: ${path.basename(program)}`);
@@ -116,6 +118,7 @@ async function checkPlayit() {
   }
   await Promise.race([closed, sleep(5000).then(() => Promise.reject(new Error('program się nie zamknął')))]);
   say('program działa i zamyka się razem z launcherem');
+  await checkTunnel(say, program);
   const v = await playit.link();
   if (!/^https:\/\/playit\.gg\/claim\/[0-9a-f]{10}$/.test(v.claim?.url ?? '') || opened[0] !== v.claim.url) throw new Error('strona łączenia się nie otworzyła');
   await sleep(4000);
@@ -123,6 +126,39 @@ async function checkPlayit() {
   playit.cancelLink();
   say('playit.gg czeka na zgodę gracza – łączenie działa');
   await checkRequests(say);
+}
+
+/** The whole way to an address with playit's real program, against a stand-in playit.gg (fake-playit.js). */
+async function checkTunnel(say, program) {
+  const key = 'ab'.repeat(32);
+  const site = await fakePlayit({ key });
+  const dir = path.join(root, 'tunel');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'playit.toml'), `secret_key = "${key}"\n`);
+  const seen = [];
+  const spawnFn = (file, args, options) => spawn(file, args, { ...options, env: { ...process.env, API_BASE: site.api, NO_PROXY: '127.0.0.1', no_proxy: '127.0.0.1' } });
+  const playit = createPlayit({ dir, api: site.api, agentPath: program, spawnFn, version: 'test', onChange: (v) => seen.push(v) });
+  const online = (port) => until('adres z udawanego playit.gg', () => playit.view().phase === 'online' && JSON.stringify(site.state.tunnels).includes(String(port)), 40_000);
+  try {
+    await playit.start(25565);
+    await online(25565);
+    if (playit.view().address !== ADDRESS) throw new Error(`zły adres: ${playit.view().address}`);
+    if (!site.state.version) throw new Error('program nie podał swojej wersji');
+    say(`adres po kolei: program się zgłosił (wersja ${site.state.version}), potem powstał tunel`);
+    await playit.stop();
+    await playit.start(25570);
+    await online(25570);
+    if (site.state.tunnels.length !== 1) throw new Error('drugi start zrobił drugi tunel');
+    say('drugi start: ten sam adres, nowy port');
+    const trouble = seen.find((v) => v.phase === 'error');
+    if (trouble) throw new Error(`po drodze był błąd: ${trouble.message} ${trouble.detail ?? ''}`);
+  } catch (err) {
+    console.log(`    ${site.state.asked.slice(-15).join('\n    ')}\n    ${JSON.stringify(playit.view())}`);
+    throw err;
+  } finally {
+    await playit.stop();
+    await site.close();
+  }
 }
 
 /**

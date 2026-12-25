@@ -10,6 +10,7 @@ on:
       - 'hammer-launcher/src/main/playit.js'
       - 'hammer-launcher/src/main/java.js'
       - 'hammer-launcher/scripts/check-host.js'
+      - 'hammer-launcher/scripts/fake-playit.js'
       - '.github/workflows/moj-serwer.yml'
   workflow_dispatch:
 

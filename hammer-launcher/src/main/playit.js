@@ -8,9 +8,10 @@
  *   link()     asks playit.gg for a pairing („claim”): a random code, the page https://playit.gg/claim/<code> opens in the
  *              browser, the player signs in there and accepts. The launcher then gets a key that can only run tunnels of
  *              this one agent – never the player's password. It is kept in <folder>/playit.toml, the file the agent reads.
- *   start(port) makes sure the account has a „Minecraft Java” tunnel to this port, and runs the agent
- *              (playitd --ipc stdio …) – the mode playit describes for „Running playitd from another program”: it talks
- *              only with its parent, over stdin / stdout, one JSON per line, and stops when stdin closes.
+ *   start(port) runs the agent (playitd --ipc stdio …) – the mode playit describes for „Running playitd from another
+ *              program”: it talks only with its parent, over stdin / stdout, one JSON per line, and stops when stdin
+ *              closes. Only once the agent is connected the account gets its „Minecraft Java” tunnel to this port:
+ *              playit.gg learns the agent's version from that connection and gives no tunnel to a version it does not know.
  *   stop()     ends the agent. The address stays the account's and works again at the next start.
  *
  * The agent is playit's own program (BSD 2-Clause, https://github.com/playit-cloud/playit-agent), downloaded from its
@@ -39,6 +40,8 @@ const AGENT = {
 const RELEASES = 'https://github.com/playit-cloud/playit-agent/releases/download';
 const AGENT_HOSTS = ['github.com'];
 
+const TUNNEL_AGAIN_MS = 3000; // the agent is connected, its version may reach the site a moment later …
+const TUNNEL_TRIES = 20; // … so „AgentVersionTooOld” is an answer only after a minute
 const CLAIM_EVERY_MS = 2500;
 const CLAIM_FOR_MS = 15 * 60_000; // nobody accepted for this long: the pairing is given up
 const TUNNEL_TYPE = 'minecraft-java';
@@ -70,6 +73,8 @@ const CREATE_ERRORS = {
   RegionRequiresPlayitPremium: ['playit.gg nie daje tego adresu za darmo. Sprawdź swoje konto na ich stronie.', `${SITE}/account`],
   AgentVersionTooOld: ['playit.gg wymaga nowszej wersji swojego programu – zaktualizuj Hammer Launcher.', null],
 };
+/** What playit.gg says of an agent whose version it has not learned yet. */
+const NOT_YET = ['AgentVersionTooOld', 'AgentVersionUnknown'];
 /** Refusals of the account itself – the pairing is fine, the player has something to do on their page. */
 const AUTH_ERRORS = {
   EmailMustBeVerified: CREATE_ERRORS.RequiresVerifiedAccount,
@@ -117,7 +122,7 @@ function createPlayit({ dir, fetchFn = (...a) => fetch(...a), spawnFn = spawn, o
   }
 
   let claim = null; // { code, url, state: 'waiting' | 'open', until, cancelled }
-  let run = null; // the agent that runs now: { child, port, stopping, requests }
+  let run = null; // the agent that runs now: { child, port, stopping, asked, ready, issue, tunnels } – see settle()
   let phase = 'off'; // 'off' | 'starting' | 'online' | 'error'
   let problem = null; // { message, help, detail }
   let progress = null; // the agent's download: 0–100
@@ -272,6 +277,7 @@ function createPlayit({ dir, fetchFn = (...a) => fetch(...a), spawnFn = spawn, o
       remember({ tunnel: tunnel.id });
       if (portOf(tunnel.origin?.details?.config_data) !== port) {
         const { fail } = await call('/v1/tunnels/config', { tunnel_id: tunnel.id, new_agent_id: null, new_config: configOf(port) });
+        if (NOT_YET.includes(fail)) throw Object.assign(new PlayitError(...CREATE_ERRORS.AgentVersionTooOld, detailOf('tunnels/config', 'fail', fail)), { soon: true });
         if (fail && fail !== 'NothingToUpdate') throw new PlayitError('Nie udało się ustawić portu na playit.gg. Zmień go tam ręcznie albo wróć do portu 25565.', `${SITE}/account/tunnels`);
       }
       return tunnel.id;
@@ -287,7 +293,7 @@ function createPlayit({ dir, fetchFn = (...a) => fetch(...a), spawnFn = spawn, o
     });
     if (fail) {
       const [message, help] = CREATE_ERRORS[fail] ?? [`playit.gg nie dało adresu (${fail}). Zajrzyj na swoje konto na ich stronie.`, `${SITE}/account`];
-      throw new PlayitError(message, help, detailOf('tunnels/create', 'fail', fail));
+      throw Object.assign(new PlayitError(message, help, detailOf('tunnels/create', 'fail', fail)), { soon: NOT_YET.includes(fail) });
     }
     remember({ tunnel: made?.id ?? null });
     return made?.id ?? null;
@@ -329,26 +335,63 @@ function createPlayit({ dir, fetchFn = (...a) => fetch(...a), spawnFn = spawn, o
     wanted = port;
     clearTimeout(again);
     if (!program || !secret() || run) return view();
-    const mine = (run = { child: null, port, stopping: false });
+    const mine = (run = { child: null, port, stopping: false, asked: false, ready: false, issue: null, tunnels: [] });
     setPhase('starting');
     try {
       await ensureAgent();
-      if (run !== mine) return view();
-      await ensureTunnel(port);
       if (run !== mine) return view();
       launch(mine);
     } catch (err) {
       if (run !== mine) return view();
       run = null;
-      if (err.unlinked) fs.rmSync(secretFile, { force: true });
       setPhase('error', { message: err?.message ?? String(err), help: err?.help ?? null, detail: err?.detail ?? null });
-      // no connection for a moment: tried again by itself while the server runs
-      if (err.message === OFFLINE) {
-        again = setTimeout(() => wanted != null && start(wanted), 30_000);
-        again.unref?.();
-      }
     }
     return view();
+  }
+
+  /**
+   * The agent is connected (its first „running”): now the tunnel. When playit.gg says no, the agent stays connected – a
+   * tunnel the player makes on the site then shows up here by itself.
+   */
+  async function settle(mine) {
+    mine.asked = true;
+    for (let tries = 1; run === mine; tries += 1) {
+      try {
+        await ensureTunnel(mine.port);
+        if (run !== mine) return;
+        mine.ready = true;
+        mine.issue = null;
+        show(mine);
+        return;
+      } catch (err) {
+        if (run !== mine) return;
+        if (err.unlinked) {
+          await stop({ keep: true });
+          fs.rmSync(secretFile, { force: true });
+          setPhase('error', { message: err.message, help: null, detail: err.detail ?? null });
+          return;
+        }
+        const later = err.soon && tries < TUNNEL_TRIES;
+        if (!later) {
+          mine.issue = { message: err?.message ?? String(err), help: err?.help ?? null, detail: err?.detail ?? null };
+          show(mine);
+          if (err.message !== OFFLINE) return;
+        }
+        await sleep(later ? TUNNEL_AGAIN_MS : 30_000);
+      }
+    }
+  }
+
+  /** The address of this server among the agent's tunnels – or what stands in its way. */
+  function show(mine) {
+    const known = remembered().tunnel;
+    const here = (x) => String(x.destination).endsWith(`:${mine.port}`);
+    const tunnel = mine.tunnels.find((x) => x.id === known && (here(x) || mine.ready)) ?? mine.tunnels.find(here);
+    const address = cleanAddress(tunnel?.display_address);
+    if (tunnel?.is_disabled) return setPhase('error', { message: 'Ten adres jest wyłączony na Twoim koncie playit.gg. Włącz go na ich stronie.', help: `${SITE}/account/tunnels` });
+    if (!address) return mine.issue ? setPhase('error', mine.issue) : setPhase('starting'); // the address is still being given out
+    if (remembered().address !== address) remember({ address });
+    return setPhase('online');
   }
 
   function launch(mine) {
@@ -381,14 +424,10 @@ function createPlayit({ dir, fetchFn = (...a) => fetch(...a), spawnFn = spawn, o
     if (event?.type === 'stats') stats = { players: Number(event.data?.active_tcp) || 0 };
     if (!life?.state) return;
     if (life.state === 'running') {
-      const known = remembered().tunnel;
-      const tunnels = life.data?.tunnels ?? [];
-      const tunnel = tunnels.find((x) => x.id === known) ?? tunnels.find((x) => String(x.destination).endsWith(`:${mine.port}`));
-      const address = cleanAddress(tunnel?.display_address);
-      if (tunnel?.is_disabled) return setPhase('error', { message: 'Ten adres jest wyłączony na Twoim koncie playit.gg. Włącz go na ich stronie.', help: `${SITE}/account/tunnels` });
-      if (!address) return setPhase('starting'); // the address is still being given out
-      if (remembered().address !== address) remember({ address });
-      return setPhase('online');
+      mine.tunnels = Array.isArray(life.data?.tunnels) ? life.data.tunnels : [];
+      show(mine);
+      if (!mine.asked) settle(mine).catch(() => null);
+      return undefined;
     }
     if (life.state === 'waiting_for_secret' || life.state === 'has_invalid_secret') {
       fs.rmSync(secretFile, { force: true });

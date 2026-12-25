@@ -1066,8 +1066,13 @@ AI panel („Jarvis”) begins with nothing else.
     `alloc` are tried only after a `validation` answer) – copy from what they use, not from their Rust client's unused code.
     A refusal shows playit's own reason in a small line (`detail`, long hex cut out). By hand it works too: „Minecraft Java”,
     agent Hammer Launcher, port 25565 – the launcher finds that tunnel itself, and says so when playit.gg takes neither form.
-    playit.gg looks at the key before the request, so CI (`check-host.js`) can prove only that the addresses exist – whether
-    a tunnel is made shows only with a real account.
+    **The agent first, then the tunnel** (his second try the same evening: „AgentVersionTooOld”, the site said „playit an unknown
+    version”): playit.gg learns an agent's version only when the program connects (`/proto/register`) and gives no tunnel
+    before that. So `start()` runs the agent, its first „running” calls `settle()` (→ `ensureTunnel`; „too old” is believed
+    only after a minute) and the agent stays connected when playit.gg says no – a tunnel made by hand on the site then shows
+    up by itself. `scripts/fake-playit.js` is a stand-in playit.gg (API + UDP control channel) that refuses the same way; `check-host.js`
+    runs the real signed program against it on Windows, elsewhere with `PLAYITD=<built from their source>`. The real site
+    looks at the key before anything else, so only a real account shows its other rules.
   - Friends in the launcher see „Dołącz” for a server with a public address (`hostedServer`, switch „Pokazuj znajomym z
     launchera”); „Kopiuj link zaproszenia” prepares the right version. No non-premium talk in texts – the rules forbid it.
   - `scripts/check-host.js` starts **real** servers and the real playit program with the launcher's code – the workflow

@@ -22,14 +22,16 @@ const until = async (fn, ms = 3000) => {
 };
 
 /** playit.gg as the launcher sees it: the pairing page, the account's tunnels. */
-function site({ claim = ['WaitingForUserVisit', 'WaitingForUser', 'UserAccepted'], tunnels = [], create = null, down = false, needs = ['protocol', 'endpoint'], rundata = null } = {}) {
+function site({ claim = ['WaitingForUserVisit', 'WaitingForUser', 'UserAccepted'], tunnels = [], create = null, down = false, needs = ['protocol', 'endpoint'], rundata = null, learns = 0 } = {}) {
   const calls = [];
-  const state = { claim: [...claim], tunnels: [...tunnels], down };
+  // seen: the agent connected, so playit.gg knows its version – `learns` requests later (the owner's account, 25 December)
+  const state = { claim: [...claim], tunnels: [...tunnels], down, seen: false, learns };
   const ok = (data) => ({ status: 'success', data });
   // like the real one: a request without a part it needs gets no tunnel, only a „validation” error (25 December)
   const lacks = (body) => needs.find((key) => !(key in body));
   const make = (body) => {
     if (lacks(body)) return { status: 'error', data: { type: 'validation', message: `missing field \`${lacks(body)}\`` } };
+    if (!state.seen || state.learns-- > 0) return { status: 'fail', data: 'AgentVersionTooOld' };
     if (create) return create;
     state.tunnels.push({ id: 'tunel-1', tunnel_type: 'minecraft-java', origin: { type: 'agent', details: { agent_id: 'agent-1', config_data: body.origin.data.config } } });
     return ok({ id: 'tunel-1' });
@@ -52,7 +54,7 @@ function site({ claim = ['WaitingForUserVisit', 'WaitingForUser', 'UserAccepted'
   return { fetchFn, calls, state };
 }
 
-function fakeAgent() {
+function fakeAgent(web) {
   const children = [];
   const spawnFn = (program, args) => {
     const child = Object.assign(new EventEmitter(), { stdin: new PassThrough(), stdout: new PassThrough(), program, args, heard: '' });
@@ -60,6 +62,12 @@ function fakeAgent() {
     child.stdin.on('end', () => setImmediate(() => child.emit('exit', 0))); // „Closing stdin stops the daemon”
     child.kill = () => child.emit('exit', 1);
     child.life = (state, data = {}) => child.stdout.write(`${JSON.stringify({ message_kind: 'event', data: { seq: 1, event: { type: 'lifecycle', data: { state, data } } } })}\n`);
+    // connected, no tunnel yet: from now on playit.gg knows its version
+    child.connect = () => {
+      web.state.seen = true;
+      child.life('starting');
+      child.life('running', { tunnels: [] });
+    };
     children.push(child);
     return child;
   };
@@ -69,7 +77,7 @@ function fakeAgent() {
 function setup(options = {}) {
   const dir = tmpDir('playit');
   const web = site(options);
-  const agent = fakeAgent();
+  const agent = fakeAgent(web);
   const opened = [];
   const views = [];
   const playit = createPlayit({ dir, fetchFn: web.fetchFn, spawnFn: agent.spawnFn, openUrl: async (u) => opened.push(u), onChange: (v) => views.push(v), version: '2.0.6', agentPath: '/bin/playitd', sleep: () => new Promise((r) => setTimeout(r, 2)), ...(options.extra ?? {}) });
@@ -118,6 +126,13 @@ test('playit: a server that starts gets its tunnel and address; stopping ends th
   const { dir, playit, web, agent, link } = setup();
   link();
   await playit.start(25565);
+  const child = agent.children[0];
+  child.stdout.write('to nie jest wiadomość\n');
+  child.life('starting');
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(web.calls.length, 0, 'nothing is asked before the agent is connected – playit.gg does not know its version yet');
+  child.connect();
+  await until(() => web.calls.some((c) => c.route === '/v1/tunnels/create'));
   const create = web.calls.find((c) => c.route === '/v1/tunnels/create');
   assert.equal(create.auth, `Agent-Key ${KEY}`);
   // the names of playit's own plugin, which makes such tunnels every day
@@ -126,13 +141,9 @@ test('playit: a server that starts gets its tunnel and address; stopping ends th
   assert.equal(web.calls.filter((c) => c.route === '/v1/tunnels/create').length, 1, 'asked once');
   assert.equal(create.body.origin.data.agent_id, 'agent-1');
   assert.match(JSON.stringify(create.body.origin.data.config), /25565/);
-  const child = agent.children[0];
   assert.deepEqual(child.args.slice(0, 4), ['--ipc', 'stdio', '--secret-path', path.join(dir, 'playit.toml')]);
   assert.ok(!child.args.join(' ').includes(KEY), 'the key is never in the command line');
   await until(() => child.heard.includes('subscribe'));
-  child.stdout.write('to nie jest wiadomość\n');
-  child.life('starting');
-  child.life('running', { tunnels: [] });
   assert.equal(playit.view().phase, 'starting');
   child.life('running', RUNNING);
   await until(() => playit.view().phase === 'online');
@@ -143,6 +154,8 @@ test('playit: a server that starts gets its tunnel and address; stopping ends th
   // the next start finds the same tunnel, on another port it is pointed there
   web.calls.length = 0;
   await playit.start(25570);
+  agent.children[1].life('running', RUNNING);
+  await until(() => web.calls.some((c) => c.route === '/v1/tunnels/config'));
   assert.ok(!web.calls.some((c) => c.route === '/v1/tunnels/create'), 'never a second tunnel');
   assert.match(JSON.stringify(web.calls.find((c) => c.route === '/v1/tunnels/config').body), /25570/);
   await playit.stop();
@@ -152,13 +165,16 @@ test('playit: trouble at playit.gg is told in plain words', async () => {
   const mail = setup({ create: { status: 'fail', data: 'RequiresVerifiedAccount' } });
   mail.link();
   await mail.playit.start(25565);
-  assert.deepEqual([mail.playit.view().phase, mail.agent.children.length], ['error', 0]);
+  mail.agent.children[0].connect();
+  await until(() => mail.playit.view().phase === 'error');
   assert.ok(mail.playit.view().message && mail.playit.view().help.startsWith('https://playit.gg'));
 
   const gone = setup();
   gone.link();
   gone.web.state.revoked = true;
   await gone.playit.start(25565);
+  gone.agent.children[0].connect();
+  await until(() => gone.playit.view().phase === 'error');
   assert.equal(gone.playit.view().linked, false, 'a key playit.gg does not know any more is thrown away');
   assert.match(gone.playit.view().message, /Połącz launcher z playit\.gg jeszcze raz/);
 
@@ -173,38 +189,74 @@ test('playit: trouble at playit.gg is told in plain words', async () => {
   const net = setup({ down: true });
   net.link();
   await net.playit.start(25565);
-  assert.match(net.playit.view().message, /sprawdź internet/);
+  net.agent.children[0].connect();
+  await until(() => /sprawdź internet/.test(net.playit.view().message));
   net.web.state.down = false;
-  await net.playit.retry();
+  await until(() => net.web.state.tunnels.length === 1); // tried again by itself
   assert.equal(net.agent.children.length, 1);
   await net.playit.stop();
+});
+
+test('playit: the agent runs first; its version may reach the site a moment later, only a minute of „too old” is an answer', async () => {
+  const slow = setup({ learns: 3 });
+  slow.link();
+  await slow.playit.start(25565);
+  slow.agent.children[0].connect();
+  await until(() => slow.web.state.tunnels.length === 1);
+  assert.equal(slow.web.calls.filter((c) => c.route === '/v1/tunnels/create').length, 4);
+  assert.ok(slow.views.every((v) => v.phase !== 'error'), 'the player sees no trouble meanwhile');
+  slow.agent.children[0].life('running', RUNNING);
+  await until(() => slow.playit.view().phase === 'online');
+  await slow.playit.stop();
+
+  const old = setup({ learns: 1000 });
+  old.link();
+  await old.playit.start(25565);
+  old.agent.children[0].connect();
+  await until(() => old.playit.view().phase === 'error');
+  assert.match(old.playit.view().message, /nowszej wersji swojego programu/);
+  assert.equal(old.playit.view().detail, 'tunnels/create: fail – AgentVersionTooOld');
+  await old.playit.stop();
 });
 
 test('playit: a request playit.gg does not take is told with its own words – and the other names of the parts are tried', async () => {
   const back = setup({ needs: ['ports', 'alloc'] });
   back.link();
   await back.playit.start(25565);
-  assert.equal(back.agent.children.length, 1, 'the older names still make the tunnel');
+  back.agent.children[0].connect();
+  await until(() => back.web.state.tunnels.length === 1); // the older names still make the tunnel
   await back.playit.stop();
 
   const odd = setup({ needs: ['something_new'] });
   odd.link();
   await odd.playit.start(25565);
+  odd.agent.children[0].connect();
+  await until(() => odd.playit.view().phase === 'error');
   const v = odd.playit.view();
-  assert.deepEqual([v.phase, odd.agent.children.length, v.linked], ['error', 0, true], 'the pairing stays');
+  assert.equal(v.linked, true, 'the pairing stays');
   assert.equal(v.detail, 'tunnels/create: validation – missing field `something_new`');
   assert.match(v.message, /Zrób go na ich stronie: .*„Minecraft Java”, port 25565/, 'and how to make it by hand');
   assert.equal(v.help, 'https://playit.gg/account/tunnels');
+  odd.agent.children[0].life('running', { tunnels: [] });
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(odd.playit.view().phase, 'error', 'the note stays while there is no address');
+  // made by hand on the site: the agent is connected and sees it, nothing to click
+  odd.agent.children[0].life('running', { tunnels: [{ ...RUNNING.tunnels[0], id: 'reczny' }] });
+  await until(() => odd.playit.view().phase === 'online');
+  await odd.playit.stop();
 
   const mail = setup({ rundata: { status: 'error', data: { type: 'auth', message: 'EmailMustBeVerified' } } });
   mail.link();
   await mail.playit.start(25565);
-  assert.match(mail.playit.view().message, /potwierdzić adres e-mail/);
+  mail.agent.children[0].connect();
+  await until(() => /potwierdzić adres e-mail/.test(mail.playit.view().message));
   assert.equal(mail.playit.view().linked, true);
 
   const loud = setup({ rundata: { status: 'error', data: { type: 'internal', message: { trace_id: KEY } } } });
   loud.link();
   await loud.playit.start(25565);
+  loud.agent.children[0].connect();
+  await until(() => loud.playit.view().phase === 'error');
   assert.ok(!JSON.stringify(loud.playit.view()).includes(KEY.slice(0, 16)), 'nothing long and secret-looking is shown');
 });
 
