@@ -84,7 +84,8 @@ const PERFORMANCE_MODS = [
   { slug: 'modernfix-mvus', name: 'ModernFix (mVUS)', why: 'ModernFix dla najnowszych wersji gry – szybszy start, mniej pamięci.', tier: 'core', insteadOf: ['modernfix'] },
   { slug: 'entityculling', name: 'Entity Culling', why: 'Nie rysuje mobów i skrzyń, których nie widać.', tier: 'core' },
   { slug: 'immediatelyfast', name: 'ImmediatelyFast', why: 'Szybsze rysowanie tekstu, map i interfejsu.', tier: 'core' },
-  { slug: 'moreculling', name: 'More Culling', why: 'Pomija niewidoczne ściany bloków i liście.', tier: 'core' },
+  // (1.20: its newest build aims at the Sodium of 1.20.1 and closes the game with the 0.4.10 of 1.20 – and does not say so)
+  { slug: 'moreculling', name: 'More Culling', why: 'Pomija niewidoczne ściany bloków i liście.', tier: 'core', skip: [['1.20', '1.20.1']] },
   // Where More Culling is not out (1.16 – 1.17, the newest game versions): only its biggest part, the leaves.
   { slug: 'cull-leaves', name: 'Cull Leaves', why: 'Nie rysuje liści schowanych w środku koron drzew – zwykle wyraźnie więcej FPS w lasach.', tier: 'core', insteadOf: ['moreculling'], live: true },
   { slug: 'sodiumleafculling', name: 'Sodium Leaf Culling', why: 'Środek koron drzew rysowany jak pełne bloki – zwykle wyraźnie więcej FPS w lasach.', tier: 'core', insteadOf: ['moreculling', 'cull-leaves'], live: true },

@@ -48,6 +48,13 @@ test('AsyncParticles stays out on 1.21.9 and 1.21.10, where it closes the game �
   assert.deepEqual(fs.readdirSync(path.join(dir, 'mods')), ['AsyncParticles-0.7.1-alpha+1.21.10.jar.disabled']);
 });
 
+test('More Culling stays out on 1.20 alone – 1.20.1 and the rest keep it', async () => {
+  const everything = { versions: async (slug, { gameVersions }) => [{ ...version(slug, ['fabric']), game_versions: gameVersions }] };
+  const { plan } = createOptimizer({ modrinth: everything, content: none });
+  const has = async (mcVersion) => (await plan({ loader: 'fabric', mcVersion })).mods.some((m) => m.slug === 'moreculling' && m.available);
+  assert.deepEqual([await has('1.19.4'), await has('1.20'), await has('1.20.1'), await has('1.20.2')], [true, false, true, true]);
+});
+
 test('Ixeris is not given any more, and one from an earlier launcher is switched off once – the player may switch it on again', () => {
   assert.ok(!PERFORMANCE_MODS.some((m) => RETIRED_MODS.some((r) => r.slug === m.slug)));
   const dir = tmpDir();

@@ -1121,7 +1121,9 @@ AI panel („Jarvis”) begins with nothing else.
   mods/ has changed: another version of the mod that does not fit, else an older Sodium (it can refuse the newest Iris), else the mod goes off. Only
   the launcher's own mods (`optimizer.isOurs`) and libraries nobody else needs; a mod of the player is never touched. Fabric only. A library packed
   inside a mod is read too (Particle Core for 1.20 carries a Fzzy Config that wants 1.20.1). In the quit test: 1.16.5 only from the menu (that version
-  asks Microsoft whether the made-up test account may play online), 1.8.9 writes no chat into its log (the server is asked who joined).
+  asks Microsoft whether the made-up test account may play online), 1.8.9 writes no chat into its log (the server is asked who joined) and its
+  window hears only what a real click on the X sends (WM_SYSCOMMAND / SC_CLOSE), not `taskkill`. More Culling stays out on 1.20 (its build wants a newer
+  Sodium and does not say so).
 - **„Ping sklep”** (bot only, live after „Wdróż”; the owner, 18 December: „ping sklep, który o 12:00 … pinguje
   wszystkich z rolą ping sklep codziennie o 12 na kanale oferty dnia”): a new notification role **🛒 Ping sklep**
   (`pingShop`, layout after 🤝 Ping partnerski; in #role, the „Powiadomienia” DM list and Hammer AI's

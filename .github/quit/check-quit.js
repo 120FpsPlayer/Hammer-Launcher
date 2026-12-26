@@ -118,8 +118,11 @@ async function play(inst, from, opts) {
   const writtenAt = () => (fs.existsSync(level) ? fs.statSync(level).mtimeMs : 0);
   const before = writtenAt();
   const asked = Date.now();
-  if (process.platform === 'win32') say(run('powershell', ['-NoProfile', '-Command', `$p = Get-Process -Id ${child.pid}; Write-Output "window: $($p.MainWindowTitle) [$($p.MainWindowHandle)]"; $p.CloseMainWindow()`]).trim(), run('taskkill', ['/PID', String(child.pid)]).trim());
-  else {
+  if (process.platform === 'win32') {
+    // What a click on the X sends: WM_SYSCOMMAND with SC_CLOSE. (taskkill's bare WM_CLOSE never reaches a game on LWJGL 2.)
+    const ps = `$p = Get-Process -Id ${child.pid}; Add-Type 'using System; using System.Runtime.InteropServices; public class W { [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l); }'; Write-Output ('window: ' + $p.MainWindowTitle + ' ' + [W]::PostMessage($p.MainWindowHandle, 0x0112, [IntPtr]0xF060, [IntPtr]::Zero))`;
+    say(run('powershell', ['-NoProfile', '-EncodedCommand', Buffer.from(ps, 'utf16le').toString('base64')]).split('\n').slice(1).join(' ').trim());
+  } else {
     const w = spawnSync('xdotool', ['search', '--onlyvisible', '--name', 'Minecraft'], { encoding: 'utf8' }).stdout.trim().split('\n').pop();
     say(run('python3', [path.join(__dirname, 'close-window.py'), w]).trim());
   }
