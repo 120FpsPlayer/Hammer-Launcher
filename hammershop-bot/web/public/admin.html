@@ -43,7 +43,7 @@
       <button role="tab" data-tab="komunikat">Komunikat</button>
       <button role="tab" data-tab="wersje">Wersje<span class="tab-more">&nbsp;launchera</span></button>
       <button role="tab" data-tab="plus">Hammer+</button>
-      <!--launcher--><button role="tab" data-tab="kody">Kody</button><button role="tab" data-tab="sklep">Sklep</button><!--/launcher-->
+      <!--launcher--><button role="tab" data-tab="przedmioty">Przedmioty</button><button role="tab" data-tab="kody">Kody</button><button role="tab" data-tab="sklep">Sklep</button><!--/launcher-->
       <button role="tab" data-tab="serwery">Serwery<span class="tab-more">&nbsp;polecane</span></button>
       <!--launcher--><button role="tab" data-tab="partnerstwa">Partnerstwa</button><button role="tab" data-tab="media">Media<span class="count" id="media-count" hidden></span></button><!--/launcher-->
       <button role="tab" data-tab="spolecznosc">Społeczność<span class="count" id="community-count" hidden></span></button>
@@ -817,6 +817,75 @@
         </div>
       </div>
     </section>
+    <!-- Przedmioty: every thing of the launcher, „daj wszystkim”, titles to earn, one player (assets/admin-things.js) -->
+    <section class="tab" id="tab-przedmioty" role="tabpanel" hidden>
+      <p class="notice warn small" id="things-owner" hidden>Tu możesz tylko patrzeć – rozdaje i zmienia właściciel serwera.</p>
+
+      <form class="card fields things-give" id="things-give" novalidate>
+        <div class="row"><h2>🎁 Daj graczom</h2><span class="muted small" id="things-players"></span></div>
+        <p class="muted small">Wybierz, co i komu dać. Po kliknięciu <b>„Daj teraz”</b> rzecz jest od razu na koncie – gracz nic nie wpisuje. W launcherze zobaczy okienko „Prezent dla Ciebie!”.</p>
+        <fieldset class="stack">
+          <legend>Co dajesz</legend>
+          <div class="things-parts" id="things-parts" aria-live="polite"></div>
+          <div class="row things-add">
+            <button class="btn small" type="button" id="things-pick-open" aria-expanded="false" aria-controls="things-pick">+ Rzecz z launchera</button>
+            <label class="things-inline"><span>Młotki 🔨</span><input type="number" id="things-hammers" min="1" step="1" placeholder="0" inputmode="numeric"></label>
+            <label class="things-inline"><span>Hammer+</span><select id="things-plus"></select></label>
+          </div>
+          <div class="stack" id="things-pick" hidden>
+            <input type="search" id="things-pick-search" maxlength="60" placeholder="Szukaj: OG, skrzydła, korona…" aria-label="Szukaj rzeczy do rozdania" autocomplete="off" spellcheck="false">
+            <div class="seg gw-kinds" id="things-pick-shelves" role="group" aria-label="Rodzaj rzeczy"></div>
+            <div class="gw-things" id="things-pick-list" role="group" aria-label="Rzeczy do rozdania"></div>
+          </div>
+        </fieldset>
+        <fieldset class="stack">
+          <legend>Komu</legend>
+          <div class="things-who" id="things-who" role="radiogroup" aria-label="Komu dać">
+            <label class="check"><input type="radio" name="things-who" value="all" checked> <span><b>Wszystkim</b> <span class="muted small" id="things-n-all"></span></span></label>
+            <label class="check"><input type="radio" name="things-who" value="active"> <span><b>Kto grał ostatnio</b> <span class="muted small" id="things-n-active"></span></span></label>
+            <label class="check"><input type="radio" name="things-who" value="before"> <span><b>Kto jest z nami od dawna</b> <span class="muted small">zalogowani przed wybraną datą</span></span></label>
+            <label class="check"><input type="radio" name="things-who" value="plus"> <span><b>Kto ma Hammer+</b> <span class="muted small" id="things-n-plus"></span></span></label>
+            <label class="check"><input type="radio" name="things-who" value="nicks"> <span><b>Wybranym graczom</b> <span class="muted small">po nicku Minecraft</span></span></label>
+          </div>
+          <label id="things-days-row" hidden>Z ilu ostatnich dni<input type="number" id="things-days" min="1" max="365" step="1" value="30" inputmode="numeric"></label>
+          <label id="things-before-row" hidden>Pierwszy raz zalogowali się przed<input type="datetime-local" id="things-before"></label>
+          <label id="things-nicks-row" hidden>Nicki Minecraft<input type="text" id="things-nicks" maxlength="1700" placeholder="np. Steve, Alex" autocomplete="off" spellcheck="false"><span class="hint">Kilka nicków oddziel przecinkami.</span></label>
+          <label id="things-until-row">Nowi gracze też dostaną, do kiedy (opcjonalnie)<input type="datetime-local" id="things-until" data-dt-future data-dt-quick data-dt-said="things-until-said"><span class="hint" id="things-until-said">Puste = dostają tylko ci, którzy już są. Z datą: kto do tego dnia zaloguje się w launcherze, też to dostanie.</span></label>
+        </fieldset>
+        <div class="fields two">
+          <label>Nazwa prezentu (widzi ją gracz)<input type="text" id="things-name" maxlength="60" placeholder="Prezent od Hammer Launchera"></label>
+          <label>Kilka słów od Ciebie (opcjonalnie)<input type="text" id="things-text" maxlength="200" placeholder="np. Dzięki, że jesteście z nami!"></label>
+        </div>
+        <label class="check"><input type="checkbox" id="things-loud" checked> <span>Pokaż graczom okienko „Prezent dla Ciebie!” w launcherze</span></label>
+        <ul class="limited-effect" id="things-effect" aria-live="polite" aria-label="Co się stanie" hidden></ul>
+        <p class="notice bad small" id="things-error" role="alert" hidden></p>
+        <div class="row"><button class="btn primary" type="submit" id="things-send">🎁 Daj teraz</button><button class="btn" type="button" id="things-clear">Wyczyść</button></div>
+      </form>
+
+      <div class="card stack"><div class="row"><h2>📦 Co już rozdałeś</h2><span class="muted small" id="things-drops-count"></span></div><p class="muted small">Pomyłka? <b>„Cofnij”</b> zabiera tylko to, co dało to jedno rozdanie.</p><div class="list" id="things-drops"></div></div>
+
+      <div class="card stack"><div class="row"><h2>🏷️ Tytuły do zdobycia</h2></div><p class="muted small">Tych tytułów nie da się kupić – gracz dostaje je sam, gdy spełni warunek. Tu zmieniasz warunek i datę. Kto już ma tytuł, zatrzymuje go, chyba że odznaczysz to przy zapisie.</p><div class="list" id="things-titles"></div></div>
+
+      <div class="card stack" id="things-all">
+        <div class="row"><h2>🗂️ Wszystkie rzeczy</h2><span class="muted small" id="things-count"></span></div>
+        <p class="muted small">Kliknij rzecz, żeby zmienić jej cenę, datę albo Hammer+, zobaczyć, kto ją ma, i ją dać.</p>
+        <div class="things-editor" id="things-editor" hidden></div>
+        <div class="row things-tools">
+          <input type="search" id="things-search" maxlength="60" placeholder="Szukaj rzeczy…" aria-label="Szukaj rzeczy" autocomplete="off" spellcheck="false">
+          <select id="things-filter" aria-label="Pokaż"><option value="">Wszystkie</option><option value="limited">Limitowane</option><option value="plus">W zestawie Hammer+</option><option value="own">Z własną ceną</option><option value="off">Nie do kupienia</option><option value="none">Nikt nie ma</option></select>
+        </div>
+        <div class="seg gw-kinds" id="things-shelves" role="group" aria-label="Rodzaj rzeczy"></div>
+        <div class="gw-things things-grid" id="things-list" role="group" aria-label="Wszystkie rzeczy"></div>
+      </div>
+
+      <div class="card stack">
+        <h2>🔎 Sprawdź gracza</h2>
+        <p class="muted small">Wszystko, co ma jedno konto Minecraft. Możesz mu coś dać albo zabrać.</p>
+        <form class="row" id="things-player-form"><input type="text" id="things-player-nick" maxlength="16" placeholder="Nick Minecraft" aria-label="Nick Minecraft" autocomplete="off" spellcheck="false"><button class="btn primary" type="submit">Pokaż</button></form>
+        <div id="things-player" hidden></div>
+      </div>
+    </section>
+
     <!-- Sklep: młotki – the launcher's currency (src/web/shop.js): the packs, the prices, the daily gift, „Daj młotki” -->
     <section class="tab" id="tab-sklep" role="tabpanel" hidden>
       <div class="card">
@@ -985,6 +1054,6 @@
 <div class="toast" id="toast" role="status" hidden></div>
 <script src="/assets/admin-dates.js"></script>
 <script src="/assets/admin.js"></script>
-<!--launcher--><script src="/assets/admin-offers.js"></script><script src="/assets/admin-media.js"></script><script src="/assets/admin-votes.js"></script><script src="/assets/admin-limited.js"></script><!--/launcher-->
+<!--launcher--><script src="/assets/admin-offers.js"></script><script src="/assets/admin-media.js"></script><script src="/assets/admin-votes.js"></script><script src="/assets/admin-limited.js"></script><script src="/assets/admin-things.js"></script><!--/launcher-->
 </body>
 </html>

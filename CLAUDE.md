@@ -1143,6 +1143,28 @@ AI panel („Jarvis”) begins with nothing else.
   the chat says which (`Config.keysMoved`); right Shift never moves. Key numbers differ on 26.4 (no GLFW there) – take them from `InputConstants` by name. (3) A mod of
   somebody else can still break the game (Remove Reloading Screen + Inventory Profiles Next when the game starts straight into a world, 1.21.11): then the launcher names it.
   Never promise that every mod of Modrinth works.
+- **/admin → „Przedmioty”, „Daj graczom” and „Prezent dla Ciebie!”** (the owner, 26 December: „ta ranga OG … dodaj w admin panelu, że mogę zmieniać daty i
+  zmieniać wszystko w przedmiotach … przycisk, który daje ją każdemu jakby teraz po naciśnięciu … więcej takich funkcji”; bot after „Wdróż”, the window in
+  2.0.6). Everybody in the panel sees the tab, only the owner changes anything (`src/web/thingsadmin.js`, `web/public/assets/admin-things.js`):
+  - **„Daj graczom”** (`src/web/drops.js`, `store.shop().drops`): things, młotki, Hammer+ days → everybody who ever signed in to the launcher, who played in the last N
+    days, who came before a date, who has Hammer+, or chosen nicknames; with „nowi gracze też do …” whoever signs in until that day gets it too (`onPlayer`, at `GET
+    /api/launcher/items`). What will happen is said before the button. Each account once, a thing owned already is not doubled, a part that failed is tried again when
+    the player's launcher asks. **„Cofnij”** takes back only what that rozdanie gave (młotki as far as they are still there, never Hammer+). Never a sky, never „CEO”,
+    never a limited edition that is over.
+  - **Titles to earn** (`titles.js`, `store.shop().titleRules`): the owner changes the hours / friends / pictures, the date of OG, an end, or switches one off; who has a title keeps
+    it unless „Kto już go ma, zatrzymuje go” is unticked (`kept`, `settled`). OG as it stands in code: every Minecraft account that signed in before 1 January 2027 – new and
+    old players alike, nothing to click, seen from launcher 2.0.6 on. Funkcje follows a changed rule by itself (`publicHow`, `data-earn`).
+  - **Every thing**: price, „W Hammer+”, from – until (a limited edition), who has it, „Zabierz” (an earned title taken away does not come back by itself – `deny`), „Daj wszystkim”
+    / one player; an item on a code opens its form in „Kody” (`window.HSCodes.edit`). **„Sprawdź gracza”**: everything one account has.
+  - **Launcher**: the answer of `items` carries `gifts` (30 days), the public news feed `gifts` = when the last one was given – a running launcher asks for its own within its feed's ten
+    minutes (`services.checkGifts`, `codeitems.presents`), shows each present once and never over another window (`HS.codeGift.presents`). A launcher older than 2.0.6 gets the things too,
+    only without the window; what only 2.0.6 draws (titles) shows after the update. `test/things.test.js`, `things-admin.test.js`, the launcher's `codeitems.test.js`.
+- **The ticket panel with a dropdown and the new ticket channel** (bot only, live after „Wdróż”; the owner, 26 December: „dropdown, że wybierasz, jaki ticket chcesz otworzyć, i ulepsz ten wygląd
+  ticketa jakby kanał”; launcher server only, HammerShop unchanged): `config.launcher.json` → `panel.style: "select"` wins over what the panel was posted with, so the one on Discord
+  changes by itself; `steps`, `placeholder`. A ticket channel is „🧰┃pomoc-0128”; its card (`ui.js` `launcherTicketCard`) has the kind's picture (`assets/banners-launcher/tickets/<id>.jpg`, `node
+  tools/render-ticket-banners.js`), colour and hint (`color`, `hint` of the type), the form, „Otwarty ➜ Czeka na kogoś z zespołu ➜ Załatwione”, the author's two buttons, and the team's tools
+  under „Dla zespołu”. Tickets open at the deploy get the new card in place once (`tickets.js` `LOOK`, `redrawOpenTickets`). A new kind of ticket needs a line in the tool, a colour and a
+  hint – `test/ticket-look.test.js` says so. Seen only in the fake Discord and a look-alike picture.
 - **„Ping sklep”** (bot only, live after „Wdróż”; the owner, 18 December: „ping sklep, który o 12:00 … pinguje
   wszystkich z rolą ping sklep codziennie o 12 na kanale oferty dnia”): a new notification role **🛒 Ping sklep**
   (`pingShop`, layout after 🤝 Ping partnerski; in #role, the „Powiadomienia” DM list and Hammer AI's

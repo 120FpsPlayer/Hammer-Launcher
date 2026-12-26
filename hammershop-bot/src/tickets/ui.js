@@ -1,6 +1,9 @@
 'use strict';
 
+const fs = require('node:fs');
+const path = require('node:path');
 const {
+  AttachmentBuilder,
   ButtonBuilder,
   ButtonStyle,
   LabelBuilder,
@@ -14,20 +17,22 @@ const {
 } = require('discord.js');
 const config = require('../lib/config');
 const db = require('../lib/db');
-const { e, ce, COLORS } = require('../lib/theme');
+const { e, ce, ASSETS, COLORS } = require('../lib/theme');
 const { PRIORITIES, pad, ts, duration, workingStatus, avgResponseTime, money, count } = require('../lib/utils');
 const shop = require('../features/shop'); // used at render time – safe with circular requires
 const productImages = require('../lib/productImages');
 const { ORDER_STATUS, statusOf, statusLabel } = require('../lib/orderStatus');
 const { isCart } = require('../lib/orderItems');
-const { SPACER, text, divider, btn, linkBtn, row, section, buttonSection, container, header, v2, notice, channelUrl, subtext } = require('../lib/v2');
+const { SPACER, text, divider, gap, btn, linkBtn, row, section, buttonSection, container, gallery, header, v2, notice, channelUrl, subtext } = require('../lib/v2');
 
 /** Custom HammerShop emoji for a ticket type (falls back to the Unicode emoji from config.json). */
 const typeEmoji = (guild, type) => (type?.icon && guild ? ce(guild, type.icon) : type?.emoji ?? '🎫');
 const typeText = (guild, type) => (type?.icon && guild ? e(guild, type.icon) : type?.emoji ?? '🎫');
 
-function panelPayload(guild, style = 'buttons') {
+/** config.panel.style („select” on the launcher server) wins over what an older panel was posted with. */
+function panelPayload(guild, posted = 'buttons') {
   const p = config.panel;
+  const style = p.style ?? posted;
   // The Hammer Launcher server has no shop: the type that only the shop's Buy buttons open is not offered there.
   const types = config.ticketTypes.filter((t) => !(t.shopOnly && require('../lib/profile').launcher));
   const useSections = style !== 'select' && types.length <= 8;
@@ -36,11 +41,17 @@ function panelPayload(guild, style = 'buttons') {
   const head = `# ${e(guild, 'ticket')} ${p.title}\n${p.description}`;
   header(c, head, config.brand.logo ?? guild.iconURL?.({ size: 256 }));
 
-  if (p.rules.length) {
+  // The dropdown's card: three steps, the list right under them, the tips below – what one needs first stands first.
+  const tips = () => c.addTextDisplayComponents(text(`**${e(guild, 'pin')} ${p.steps ? 'Żeby poszło szybciej' : 'Zanim otworzysz ticket'}**\n${p.rules.map((r) => `> ${r}`).join('\n')}`));
+  const stepsFirst = !useSections && Boolean(p.steps?.length);
+  if (stepsFirst) {
     c.addSeparatorComponents(divider());
-    c.addTextDisplayComponents(text(`**${e(guild, 'pin')} Zanim otworzysz ticket**\n${p.rules.map((r) => `> ${r}`).join('\n')}`));
+    c.addTextDisplayComponents(text(`### Jak to działa\n${p.steps.map((s, i) => `${'①②③④⑤'[i]} ${s}`).join('\n')}`));
+  } else if (p.rules.length) {
+    c.addSeparatorComponents(divider());
+    tips();
   }
-  c.addSeparatorComponents(divider(true));
+  c.addSeparatorComponents(stepsFirst ? gap() : divider(true));
 
   if (useSections) {
     const shopId = db.channelId(guild.id, 'shop');
@@ -62,12 +73,12 @@ function panelPayload(guild, style = 'buttons') {
       );
     }
   } else {
-    c.addTextDisplayComponents(text(`**${e(guild, 'folder')} Wybierz kategorię z listy poniżej:**`));
+    if (!stepsFirst) c.addTextDisplayComponents(text(`**${e(guild, 'folder')} Wybierz kategorię z listy poniżej:**`));
     c.addActionRowComponents(
       row(
         new StringSelectMenuBuilder()
           .setCustomId('ticket:open')
-          .setPlaceholder('Wybierz kategorię ticketu…')
+          .setPlaceholder((p.placeholder ?? 'Wybierz kategorię ticketu…').slice(0, 150))
           .addOptions(
             types.map((t) =>
               require('./typestate').isOff(guild.id, t)
@@ -77,6 +88,10 @@ function panelPayload(guild, style = 'buttons') {
           ),
       ),
     );
+    if (stepsFirst && p.rules.length) {
+      c.addSeparatorComponents(divider());
+      tips();
+    }
   }
 
   const footer = [];
@@ -162,7 +177,75 @@ function answerRoom(values, total = ANSWERS_ROOM) {
   return room;
 }
 
+/** The picture on top of the ticket channel (tools/render-ticket-banners.js) – only where that server has pictures. */
+function ticketBanner(type) {
+  if (!require('../lib/profile').launcher || !type) return null;
+  const file = path.join(ASSETS, 'banners-launcher', 'tickets', `${type.id}.jpg`);
+  if (!fs.existsSync(file)) return null;
+  const name = `ticket-${type.id}.jpg`;
+  return { url: `attachment://${name}`, file: new AttachmentBuilder(file, { name, description: `Ticket – ${type.label}` }) };
+}
+
+const typeColor = (type) => (/^#[0-9a-f]{6}$/i.test(type?.color ?? '') ? parseInt(type.color.slice(1), 16) : null);
+
+/** Where the ticket is on its way: opened → somebody takes it → done. */
+function progressLine(ticket) {
+  const open = ticket.status === 'open';
+  const who = ticket.claimedBy ? `🟢 **Zajmuje się tym** <@${ticket.claimedBy}>` : open ? '🟡 **Czeka na kogoś z zespołu**' : '⚪ Nikt nie przejął';
+  return ['🟢 **Otwarty**', who, open ? '⚪ Załatwione' : '🔴 **Zamknięty**'].join('  ➜  ');
+}
+
+/** The answers of the form, as much of each as fits the card. */
+function answersText(ticket) {
+  const values = ticket.answers.map((a) => a.value || '*brak odpowiedzi*');
+  const room = answerRoom(values);
+  return ticket.answers
+    .map((a, i) => `**${a.label}**\n${(values[i].length > room[i] ? `${values[i].slice(0, room[i])}…` : values[i]).split('\n').map((l) => `> ${l}`).join('\n')}`)
+    .join('\n');
+}
+
+/**
+ * The card on top of a ticket of the Hammer Launcher server (the owner, 26 December: „ulepsz ten wygląd ticketa jakby
+ * kanał”): the kind's picture and colour, a short hello with what helps with this very kind, the form, where the ticket
+ * is on its way, the author's two buttons – and the team's tools apart, under their own line.
+ */
+function launcherTicketCard(ticket, type, banner, { guild, ownerUser, ownerMember, pingRoles, previousCount }) {
+  const p = PRIORITIES[ticket.priority] ?? PRIORITIES.normal;
+  const c = container(ticket.priority && ticket.priority !== 'normal' ? p.color : typeColor(type) ?? p.color);
+  const status = workingStatus(new Date(ticket.createdAt ?? Date.now()), guild?.id ?? ticket.guildId, 'ticket');
+  const closedNote = !status.open && !ticket.claimedBy && !ticket.firstResponseAt;
+  if (banner) c.addMediaGalleryComponents(gallery(banner.url));
+  const hello =
+    `## ${typeText(guild, type)} ${type?.label ?? 'Ticket'}${SPACER}\`#${pad(ticket.number)}\`\n` +
+    `Cześć <@${ticket.ownerId}>! 👋 Dzięki, że piszesz. Ten kanał widzisz tylko Ty i nasz zespół – odpiszemy najszybciej, jak się da.` +
+    (closedNote && status.text ? `\n-# ${status.text}` : '');
+  header(c, hello, ownerUser?.displayAvatarURL?.({ size: 128 }));
+  if (type?.hint && ticket.status === 'open') c.addTextDisplayComponents(text(`> 💡 ${type.hint}`));
+  if (ticket.answers?.length) {
+    c.addSeparatorComponents(divider());
+    c.addTextDisplayComponents(text(`### 📝 Twoje zgłoszenie\n${answersText(ticket)}`));
+  }
+  c.addSeparatorComponents(divider());
+  c.addTextDisplayComponents(text(progressLine(ticket)));
+  if (ticket.participants?.length) c.addTextDisplayComponents(text(`**Dodane osoby:** ${ticket.participants.map((id) => `<@${id}>`).join(', ')}`));
+
+  const meta = [`🕐 Otwarty ${ts(ticket.createdAt, 'R')}`, `${p.emoji} Priorytet: ${p.label}`, `🗂️ Poprzednie tickety: ${previousCount}`];
+  if (ownerUser?.createdAt) meta.push(`👤 Konto od ${ts(ownerUser.createdAt, 'D')}`);
+  if (ownerMember?.joinedAt) meta.push(`📥 Na serwerze od ${ts(ownerMember.joinedAt, 'D')}`);
+  if (ticket.status === 'open') {
+    c.addActionRowComponents(row(btn('ticket:ping', 'Wezwij pomoc', '🔔', ButtonStyle.Primary), btn('ticket:close', 'Zamknij ticket', '🔒', ButtonStyle.Danger)));
+    c.addSeparatorComponents(divider(true));
+    c.addTextDisplayComponents(text(`**🛠️ Dla zespołu**\n-# ${meta.join(' · ')}`));
+    c.addActionRowComponents(row(ticket.claimedBy ? btn('ticket:unclaim', 'Oddaj', '↩️') : btn('ticket:claim', 'Przejmij', '🙋', ButtonStyle.Success), btn('ticket:transcript', 'Transkrypcja', '📄')));
+    c.addActionRowComponents(row(manageSelect(ticket, guild)));
+    c.addActionRowComponents(row(new UserSelectMenuBuilder().setCustomId('ticket:adduser').setPlaceholder('➕ Dodaj kogoś do ticketu (zespół)').setMinValues(1).setMaxValues(5)));
+  } else c.addTextDisplayComponents(text(`-# ${meta.join(' · ')}`));
+  if (pingRoles.length) c.addTextDisplayComponents(text(`-# 🔔 ${pingRoles.map((id) => `<@&${id}>`).join(' ')}`));
+  return v2(c, { mentions: { users: [ticket.ownerId], roles: pingRoles }, files: banner ? [banner.file] : [] });
+}
+
 function ticketCard(ticket, type, { guild, ownerUser, ownerMember, pingRoles = [], previousCount = 0 } = {}) {
+  if (require('../lib/profile').launcher && type?.id !== 'order') return launcherTicketCard(ticket, type, ticketBanner(type), { guild, ownerUser, ownerMember, pingRoles, previousCount });
   const p = PRIORITIES[ticket.priority] ?? PRIORITIES.normal;
   const c = container(p.color);
 
@@ -184,14 +267,7 @@ function ticketCard(ticket, type, { guild, ownerUser, ownerMember, pingRoles = [
   const picture = product ? productImages.attachment(product) : null;
   if (ticket.answers?.length) {
     c.addSeparatorComponents(divider());
-    const room = answerRoom(ticket.answers.map((a) => a.value || '*brak odpowiedzi*'));
-    const answers = ticket.answers
-      .map((a, i) => {
-        const full = a.value || '*brak odpowiedzi*';
-        const value = full.length > room[i] ? `${full.slice(0, room[i])}…` : full;
-        return `**${a.label}**\n${value.split('\n').map((l) => `> ${l}`).join('\n')}`;
-      })
-      .join('\n');
+    const answers = answersText(ticket);
     if (picture) c.addSectionComponents(section(`### 📝 Formularz\n${answers}`, picture.url));
     else c.addTextDisplayComponents(text(`### 📝 Formularz\n${answers}`));
   }
@@ -400,6 +476,7 @@ module.exports = {
   takesPins,
   acceptsPayment,
   ticketCard,
+  ticketBanner,
   answerRoom,
   closedCard,
   closeRequestCard,

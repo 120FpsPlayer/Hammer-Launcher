@@ -101,10 +101,10 @@ function cleanRelease(raw) {
 /** The seasonal look the shop asks for: 'christmas' (snow and lights, the festive Hammer Client menu) or null. */
 const cleanSeason = (value) => (value === 'christmas' ? 'christmas' : null);
 
-/** The whole answer: { news, alert, release, season }. */
+/** The whole answer: { news, alert, release, season, gifts (when the team last gave something to players – ms, null = never) }. */
 function cleanFeed(body, now = Date.now()) {
   const list = Array.isArray(body?.news) ? body.news : [];
-  return { news: list.slice(0, MAX_NEWS * 3).map(cleanItem).filter(Boolean).slice(0, MAX_NEWS), alert: cleanAlert(body?.alert, now), release: cleanRelease(body?.release), season: cleanSeason(body?.season) };
+  return { news: list.slice(0, MAX_NEWS * 3).map(cleanItem).filter(Boolean).slice(0, MAX_NEWS), alert: cleanAlert(body?.alert, now), release: cleanRelease(body?.release), season: cleanSeason(body?.season), gifts: stamp(body?.gifts) };
 }
 
 /* ── which message the player has closed ── */
@@ -133,7 +133,7 @@ function newestAt(news) {
  * the settings), so the festive look is there from the first frame, not a second later.
  */
 function createNewsFeed({ api, config = {}, fetchFn = (...a) => fetch(...a), now = () => Date.now(), onChange = () => {}, minInterval = MIN_INTERVAL, every = REFRESH_EVERY, firstWait = FIRST_WAIT, season = null }) {
-  let state = { news: BUILT_IN.map((n) => ({ ...n })), source: 'builtin', alert: null, release: null, season: cleanSeason(season), ok: false, fetchedAt: null };
+  let state = { news: BUILT_IN.map((n) => ({ ...n })), source: 'builtin', alert: null, release: null, season: cleanSeason(season), gifts: null, ok: false, fetchedAt: null };
   let shopNews = null; // the last good list of the shop – it stays while the shop is away for a moment
   let askedAt = null;
   let running = null;
@@ -164,7 +164,7 @@ function createNewsFeed({ api, config = {}, fetchFn = (...a) => fetch(...a), now
     else if (shopNews) Object.assign(next, { news: shopNews, source: 'shop' });
     else Object.assign(next, { news: BUILT_IN.map((n) => ({ ...n })), source: 'builtin' });
     // The message and the release are the shop's last word; while it does not answer, the last known ones stay.
-    if (shop) Object.assign(next, { alert: shop.alert, release: shop.release, season: shop.season });
+    if (shop) Object.assign(next, { alert: shop.alert, release: shop.release, season: shop.season, gifts: shop.gifts });
     state = next;
     const text = JSON.stringify({ ...snapshot(), fetchedAt: null });
     if (text !== seen) {

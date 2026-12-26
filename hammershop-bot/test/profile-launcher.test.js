@@ -188,7 +188,7 @@ test('every card is the launcher\'s: its own banners, download, Hammer+, bug rep
   assert.match(channelText('information'), /O Hammer Launcher[\s\S]*Przewodnik po kanałach[\s\S]*tworzy launcher i Hammer Client/);
   assert.match(channelText('staffChat'), /Poradnik zespołu[\s\S]*hammerplus nadaj[\s\S]*Panel admina/);
   // The ticket panel: the launcher's categories, and not the shop's "Zakup".
-  const panel = channelText('tickets');
+  const panel = `${channelText('tickets')}\n${JSON.stringify(channel('tickets').messageList.map((m) => m.body.components?.map((c) => (c.toJSON ? c.toJSON() : c))))}`; // (the kinds are in the dropdown)
   assert.match(panel, /Pomoc z launcherem[\s\S]*Zgłoś błąd[\s\S]*Hammer\+ i płatności[\s\S]*Rekrutacja/);
   assert.doesNotMatch(panel, /Zakup w sklepie|Przejdź do sklepu|🛒/);
   // The notification roles: Ogłoszenia, Ping giveaway and – instead of the shop's Dostawy – Aktualizacje.

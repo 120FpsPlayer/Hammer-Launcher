@@ -1295,6 +1295,30 @@ ui('Skórka → „Mam kod” with a gift code: one window shows the młotki, Ha
   });
 });
 
+ui('„Prezent dla Ciebie!”: what the team gave comes up by itself, once, never over another window – and is on the shelves', async () => {
+  await withLauncher({}, async ({ page, nav, until }) => {
+    await nav('Skórka');
+    await page.evaluate(() => { window.HS.confirmDialog({ title: 'Pytanie', text: 'Coś ważnego' }); window.__present(); });
+    await page.waitForTimeout(400);
+    assert.equal(await page.locator('.modal').count(), 1, 'it waits for the window that is open');
+    await page.keyboard.press('Escape');
+    await page.locator('.modal .cg.present').waitFor();
+    assert.equal(await page.locator('.modal h2').textContent(), 'Prezent dla Ciebie!');
+    assert.match(await page.locator('.modal .cg-title').textContent(), /Prezent na święta„Dzięki, że jesteście z nami!”/);
+    assert.match(await page.locator('.modal .cg-row.coins').textContent(), /\+250 młotków/);
+    assert.match(await page.locator('.modal .cg-list').textContent(), /Tytuł: OG[\s\S]*Mikołaja[\s\S]*już to miałeś/);
+    assert.doesNotMatch(await page.locator('.modal').textContent(), /[Kk]od/, 'no code is spoken of – nothing was typed');
+    if (process.env.SHOTS) await page.locator('.modal').screenshot({ path: `${process.env.SHOTS}/prezent.png` });
+    assert.deepEqual(await page.evaluate(() => window.__presentsSeen), ['aa11bb22cc']);
+    await page.locator('.modal button', { hasText: 'Super!' }).click();
+    await until(() => !document.querySelector('.modal'));
+    // told again (the website asked twice): not shown a second time
+    await page.evaluate(() => window.__present());
+    await page.waitForTimeout(500);
+    assert.equal(await page.locator('.modal').count(), 0);
+  });
+});
+
 ui('Skórka → „Mam kod”: a title, clothes, an entrance and a graffiti on a code – each with its own name and picture, put on at once', async () => {
   await withLauncher({}, async ({ page, nav, until }) => {
     await nav('Skórka');

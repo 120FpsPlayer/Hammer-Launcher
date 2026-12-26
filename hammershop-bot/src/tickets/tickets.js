@@ -179,6 +179,24 @@ async function renderCard(guild, ticket, pingRoles = []) {
   return ui.ticketCard(ticket, config.getType(ticket.typeId), { guild, ownerUser, ownerMember, pingRoles, previousCount });
 }
 
+/**
+ * The look of the ticket card: a number that changes with it. Tickets open since before get the card redrawn in place
+ * once after the bot starts – one every two seconds, so a busy server is not hurried.
+ */
+const LOOK = 2;
+async function redrawOpenTickets(guild, { wait = 2000 } = {}) {
+  let done = 0;
+  for (const ticket of db.tickets((x) => x.guildId === guild.id && x.status === 'open' && (x.look ?? 1) !== LOOK)) {
+    const channel = guild.channels.cache.get(ticket.channelId);
+    if (!channel) continue;
+    if (done && wait) await new Promise((r) => setTimeout(r, wait));
+    await refreshControlMessage(channel, ticket);
+    db.updateTicket(channel.id, { look: LOOK });
+    done += 1;
+  }
+  return done;
+}
+
 async function refreshControlMessage(channel, ticket) {
   if (!ticket.controlMessageId) return;
   const msg = await channel.messages.fetch(ticket.controlMessageId).catch(() => null);
@@ -259,6 +277,7 @@ async function openTicket(member, type, answers = [], extra = {}, { force = fals
       rating: null,
       transcriptUrl: null,
       controlMessageId: null,
+      look: LOOK,
       ...extra,
     });
 
@@ -954,6 +973,7 @@ module.exports = {
   UserError,
   labeledInput,
   refreshControlMessage,
+  redrawOpenTickets,
   buildPanel,
   schedulePanelRefresh,
   buildForm,

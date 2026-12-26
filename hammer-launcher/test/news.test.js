@@ -63,7 +63,7 @@ test('news of the shop: every field checked – text only, lengths cut, links on
   const feed = cleanFeed({ news: [ITEM, null, 'x', OLD, ...Array.from({ length: 30 }, (_, i) => ({ title: `Nr ${i}` }))], alert: ALERT, release: RELEASE }, NOW);
   assert.equal(feed.news.length, MAX_NEWS);
   assert.deepEqual(feed.news.slice(0, 3).map((n) => n.title), ['Hammer+ taniej o 20%', 'Launcher 2.6.0', 'Nr 0'], 'the order of the shop is kept (pinned first, then newest)');
-  for (const junk of [null, undefined, 'x', [], { news: 'x' }, { news: null, alert: 'x', release: [] }]) assert.deepEqual(cleanFeed(junk, NOW), { news: [], alert: null, release: null, season: null });
+  for (const junk of [null, undefined, 'x', [], { news: 'x' }, { news: null, alert: 'x', release: [] }]) assert.deepEqual(cleanFeed(junk, NOW), { news: [], alert: null, release: null, season: null, gifts: null });
 });
 
 test('the message bar: level, text, link and end time; a message without an id still has one', () => {

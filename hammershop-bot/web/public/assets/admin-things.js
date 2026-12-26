@@ -1,0 +1,509 @@
+/* /admin → „Przedmioty” (src/web/thingsadmin.js): every thing of the launcher in one place. „Daj graczom” – a thing, młotki
+   or Hammer+ for everybody, for the ones who play, for chosen nicknames, also for whoever comes until a day; what was given,
+   with „Cofnij”; the titles to earn and what each asks for (OG: until when one has to sign in); every thing with its price,
+   its dates, Hammer+ and who has it; one player's things. Prices and dates are saved by the Sklep's own routes. Only the
+   owner changes anything – the server checks it too. Uses the helpers admin.js gives (window.HSAdmin). */
+(function () {
+  'use strict';
+  var A = window.HSAdmin;
+  var $ = function (id) { return document.getElementById(id); };
+  if (!A || !$('things-give')) return;
+  var el = A.el;
+  var T = A.things;
+  var D = window.HSDates;
+  var data = null;
+  var give = { keys: [], shelf: '', query: '', seq: 0, timer: null };
+  var all = { key: null, shelf: '', query: '', filter: '' };
+  var opened = {}; // „Kto dostał” of a rozdanie: open or not
+  var titleOpen = null;
+  var pl = function (n) { return Number(n).toLocaleString('pl-PL'); };
+  var word = function (n, one, few, many) { var last = n % 10, tens = n % 100; return n === 1 ? one : last >= 2 && last <= 4 && (tens < 12 || tens > 14) ? few : many; };
+  var people = function (n) { return pl(n) + ' ' + word(n, 'osoba', 'osoby', 'osób'); };
+  var moment = function (ms) {
+    return new Date(ms).toLocaleDateString('pl-PL', { timeZone: 'Europe/Warsaw', day: 'numeric', month: 'long', year: 'numeric' }) + ', ' + new Date(ms).toLocaleTimeString('pl-PL', { timeZone: 'Europe/Warsaw', hour: '2-digit', minute: '2-digit' });
+  };
+  var day = function (ms) { return new Date(ms).toLocaleDateString('pl-PL', { timeZone: 'Europe/Warsaw', day: 'numeric', month: 'long', year: 'numeric' }); };
+  var canEdit = function () { return Boolean(data && data.canEdit); };
+  var thingOf = function (key) { return ((data && data.things) || []).find(function (t) { return t.key === key; }) || null; };
+  var btn = function (text, onclick, cls) { return el('button', { class: 'btn small' + (cls ? ' ' + cls : ''), type: 'button', text: text, onclick: onclick }); };
+  /** A date field with the panel's calendar, made here. */
+  function dateField(label, value, opts) {
+    var input = el('input', { type: 'datetime-local' });
+    if (opts && opts.future) { input.setAttribute('data-dt-future', ''); input.setAttribute('data-dt-quick', ''); }
+    var box = el('label', {}, [label, input, opts && opts.hint ? el('span', { class: 'hint', text: opts.hint }) : null]);
+    var field = D.attach(input) || D.of(input);
+    field.set(value || null);
+    return { box: box, get: function () { return field.get(); }, set: function (v) { field.set(v); }, input: input };
+  }
+  /** Everything again after a change – the answer of a change carries it whole. */
+  function took(r) { data = r; draw(); return r; }
+  var reload = function () { return A.reload('przedmioty'); };
+
+  // ───────────── „Daj graczom” ─────────────
+  var who = function () { var r = document.querySelector('input[name="things-who"]:checked'); return r ? r.value : 'all'; };
+  var dt = function (id) { return D.of($(id)); };
+  function parts() {
+    var out = give.keys.map(function (key) { return { type: 'thing', key: key }; });
+    var hammers = Number($('things-hammers').value);
+    if (hammers > 0) out.push({ type: 'hammers', amount: hammers });
+    if ($('things-plus').value !== '') out.push({ type: 'plus', days: Number($('things-plus').value) });
+    return out;
+  }
+  function form() {
+    var type = who();
+    var w = { type: type };
+    if (type === 'active') w.days = Number($('things-days').value);
+    if (type === 'before') w.before = dt('things-before').get();
+    if (type === 'nicks') w.nicks = $('things-nicks').value;
+    return { parts: parts(), who: w, until: type === 'nicks' ? null : dt('things-until').get(), name: $('things-name').value.trim(), text: $('things-text').value.trim(), quiet: !$('things-loud').checked };
+  }
+  var fail = function (text) { $('things-error').textContent = text || ''; $('things-error').hidden = !text; };
+  /** What is missing in the form – or null. */
+  function wrong(f) {
+    if (!f.parts.length) return 'Wybierz, co chcesz dać: rzecz, młotki albo Hammer+.';
+    if (f.who.type === 'active' && !(f.who.days >= 1 && f.who.days <= data.limits.days)) return 'Wpisz, z ilu ostatnich dni (od 1 do ' + data.limits.days + ').';
+    if (f.who.type === 'before' && !f.who.before) return 'Wybierz datę, przed którą gracz musiał się zalogować.';
+    if (f.who.type === 'nicks' && !f.who.nicks.trim()) return 'Wpisz nick Minecraft.';
+    return null;
+  }
+  function drawParts() {
+    var box = $('things-parts');
+    box.textContent = '';
+    give.keys.forEach(function (key) {
+      var t = thingOf(key);
+      if (!t) return;
+      box.appendChild(el('span', { class: 'things-chip' }, [T.picture(t), el('b', { text: t.label }), el('button', { type: 'button', 'aria-label': 'Usuń: ' + t.label, title: 'Usuń', text: '×', onclick: function () { give.keys = give.keys.filter(function (k) { return k !== key; }); drawParts(); drawPick(); effect(); } })]));
+    });
+    if (!give.keys.length) box.appendChild(el('span', { class: 'muted small', text: 'Jeszcze nic. Dodaj rzecz, wpisz młotki albo wybierz Hammer+.' }));
+  }
+  function drawPick() {
+    if ($('things-pick').hidden) return;
+    var free = data.things.filter(function (t) { return !(t.limited && t.limited.state !== 'runs') && !(t.item && (t.item.left === 0 || t.item.state === 'expired')); });
+    T.shelves($('things-pick-shelves'), free, give.shelf, function (id) { give.shelf = id; drawPick(); $('things-pick-list').scrollTop = 0; });
+    var box = $('things-pick-list');
+    var at = box.scrollTop;
+    var list = T.list(free, give.shelf, give.query);
+    box.textContent = '';
+    list.forEach(function (t) {
+      var on = give.keys.indexOf(t.key) >= 0;
+      box.appendChild(T.tile(t, on, (on ? 'Usuń: ' : 'Dodaj: ') + t.label, function () {
+        if (on) give.keys = give.keys.filter(function (k) { return k !== t.key; });
+        else if (give.keys.length < data.limits.parts) give.keys.push(t.key);
+        else { A.toast('Najwyżej ' + data.limits.parts + ' rzeczy w jednym rozdaniu.', true); return; }
+        drawParts(); drawPick(); effect();
+      }));
+    });
+    if (!list.length) box.appendChild(T.none(give.query));
+    box.scrollTop = at;
+  }
+  function drawWho() {
+    var type = who();
+    $('things-days-row').hidden = type !== 'active';
+    $('things-before-row').hidden = type !== 'before';
+    $('things-nicks-row').hidden = type !== 'nicks';
+    $('things-until-row').hidden = type === 'nicks';
+  }
+  /** What will happen, said by the server before anything does – a moment after the last change. */
+  function effect() {
+    clearTimeout(give.timer);
+    fail('');
+    var out = $('things-effect');
+    var f = form();
+    if (!canEdit() || wrong(f)) { out.hidden = true; give.seq += 1; return; }
+    var seq = ++give.seq;
+    give.timer = setTimeout(function () {
+      A.api('POST', 'things/drops/preview', f).then(function (p) {
+        if (seq !== give.seq) return;
+        out.textContent = '';
+        var lines = [['🎁', p.people - p.had > 0 ? 'Od razu dostanie to ' + people(p.people - p.had) + ' (' + p.whoText + ').' : 'Teraz nikt nic nie dostanie' + (p.people ? ' – wszyscy już to mają.' : '.')]];
+        if (p.had && p.people > p.had) lines.push(['✅', people(p.had) + ' już to ma – nic się nie zdubluje.']);
+        if (p.hammers) lines.push(['🔨', 'Razem to ' + pl(p.hammers) + ' młotków.']);
+        if (p.until) lines.push(['🆕', 'Do ' + moment(p.until) + ' dostanie to też każdy nowy gracz, który pasuje do wyboru.']);
+        p.short.forEach(function (s) { lines.push(['⚠️', '„' + s.name + '” ma tylko ' + s.left + ' ' + word(s.left, 'sztukę', 'sztuki', 'sztuk') + ' – dostaną ją najstarsi gracze, dla reszty nie wystarczy.', 'warn']); });
+        if (p.missing.length) lines.push(['⚠️', 'Nie ma takich kont Minecraft: ' + p.missing.join(', ') + '.', 'warn']);
+        if (p.plus) lines.push(['💎', 'Dni Hammer+ doliczą się do tych, które ktoś już ma. Hammer+ nie zabierzesz potem przez „Cofnij”.']);
+        var late = give.keys.map(thingOf).filter(function (t) { return t && t.waits; });
+        if (late.length) lines.push(['🚀', 'Będzie to widać dopiero w Hammer Launcherze ' + late[0].waits + '. Na koncie zapisze się od razu.', 'warn']);
+        lines.forEach(function (l) { out.appendChild(el('li', { class: l[2] || '' }, [el('span', { 'aria-hidden': 'true', text: l[0] }), el('span', { text: l[1] })])); });
+        out.hidden = false;
+      }, function (err) { if (seq === give.seq) { out.hidden = true; fail(err.message); } });
+    }, 350);
+  }
+  function clear() {
+    give.keys = [];
+    $('things-give').reset();
+    dt('things-until').set(null);
+    dt('things-before').set(null);
+    $('things-pick').hidden = true;
+    $('things-pick-open').setAttribute('aria-expanded', 'false');
+    fail('');
+    drawParts(); drawWho(); effect();
+  }
+  /** Another part of the tab fills the form: „Daj wszystkim” at a thing, „Daj coś” at a player. */
+  function fill(keys, nick) {
+    clear();
+    give.keys = keys;
+    if (nick) {
+      document.querySelector('input[name="things-who"][value="nicks"]').checked = true;
+      $('things-nicks').value = nick;
+    }
+    drawParts(); drawWho(); effect();
+    if (!keys.length) openPick(true);
+    $('things-give').scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }
+  function openPick(on) {
+    $('things-pick').hidden = !on;
+    $('things-pick-open').setAttribute('aria-expanded', String(on));
+    drawPick();
+  }
+  $('things-pick-open').addEventListener('click', function () { openPick($('things-pick').hidden); });
+  $('things-pick-search').addEventListener('input', function () { give.query = $('things-pick-search').value; drawPick(); $('things-pick-list').scrollTop = 0; });
+  ['things-pick-search', 'things-search'].forEach(function (id) { $(id).addEventListener('keydown', function (event) { if (event.key === 'Enter') event.preventDefault(); }); });
+  $('things-who').addEventListener('change', function () { drawWho(); effect(); });
+  ['things-hammers', 'things-days', 'things-nicks'].forEach(function (id) { $(id).addEventListener('input', effect); });
+  ['things-plus', 'things-until', 'things-before'].forEach(function (id) { $(id).addEventListener('change', effect); $(id).addEventListener('input', effect); });
+  $('things-clear').addEventListener('click', clear);
+  $('things-give').addEventListener('submit', function (event) {
+    event.preventDefault();
+    var f = form();
+    var why = wrong(f);
+    if (why) { fail(why); return; }
+    fail('');
+    var target = event.target;
+    A.busy(target, A.api('POST', 'things/drops/preview', f).then(function (p) {
+      if (p.missing.length) throw new Error('Nie ma takich kont Minecraft: ' + p.missing.join(', ') + '. Popraw nicki.');
+      return A.confirmBox('Dać teraz: ' + p.words + '?', 'Dostanie to ' + people(p.people - p.had) + (p.until ? ', a do ' + moment(p.until) + ' także nowi gracze' : '') + '. Rzeczy i młotki możesz potem zabrać przyciskiem „Cofnij”.', 'Daj teraz').then(function (yes) {
+        if (!yes) return null;
+        return A.api('POST', 'things/drops', f).then(function (r) {
+          clear();
+          took(r);
+          A.toast(r.done.failed ? 'Dostało ' + people(r.done.people) + ', a u ' + r.done.failed + ' się nie udało: ' + (r.done.why || 'spróbujemy, gdy wejdą do launchera') + '.' : r.done.people ? 'Gotowe! Dostało ' + people(r.done.people) + '.' : 'Zapisane – dostaną nowi gracze.', Boolean(r.done.failed));
+          $('things-drops').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        });
+      });
+    })).catch(function (err) { fail(err.message); });
+  });
+
+  // ───────────── What was given ─────────────
+  var STATE = { done: ['Rozdane', 'ok'], open: ['Trwa', 'gold'], over: ['Zakończone', ''], undone: ['Cofnięte', 'bad'] };
+  function change(d, body, said) { return A.api('PUT', 'things/drops/' + d.id, body).then(function (r) { took(r); A.toast(said); }); }
+  function dropRow(d) {
+    var facts = ['dostało ' + people(d.people), d.had ? people(d.had) + ' już miało' : '', d.failed ? 'nie udało się: ' + d.failed : '', d.by && d.by.name ? d.by.name : '', A.when(d.at)].filter(Boolean).join(' · ');
+    var rows = null;
+    if (opened[d.id]) {
+      var list = el('div', { class: 'stack-tight' });
+      rows = el('div', { class: 'code-owners' }, [list]);
+      opened[d.id].state = opened[d.id].state || { q: '', page: 1 };
+      var LABEL = { given: 'dostał(a)', had: 'już miał(a)', failed: 'nie udało się', taken: 'zabrane' };
+      A.pager({ box: list, size: 20, searchFrom: 21, state: opened[d.id].state, fetch: A.served('things/drops/' + d.id + '/people'), emptyClass: 'muted small', empty: 'Nikt jeszcze tego nie dostał.',
+        row: function (p) { return el('div', { class: 'row' }, [el('b', { text: p.nick || p.mc.slice(0, 8) }), el('span', { class: 'grow muted small', text: LABEL[p.status] + ' · ' + A.when(p.at) + (p.why ? ' · ' + p.why : '') })]); } }).load().catch(A.oops);
+    }
+    var editor = null;
+    if (opened[d.id + ':edit'] && canEdit()) {
+      var until = dateField('Nowi gracze dostają do kiedy', d.state === 'open' ? d.until : null, { future: true, hint: 'Puste = nowi już nie dostają.' });
+      var name = el('input', { type: 'text', maxlength: '60', value: d.name });
+      var text = el('input', { type: 'text', maxlength: '200', value: d.text });
+      var loud = el('input', { type: 'checkbox' });
+      loud.checked = !d.quiet;
+      editor = el('div', { class: 'fields things-edit' }, [
+        el('div', { class: 'fields two' }, [el('label', {}, ['Nazwa prezentu', name]), el('label', {}, ['Kilka słów', text])]),
+        d.who.type === 'nicks' ? null : until.box,
+        el('label', { class: 'check' }, [loud, el('span', { text: ' Pokazuj okienko w launcherze' })]),
+        el('div', { class: 'row' }, [btn('Zapisz', function () {
+          var body = { name: name.value, text: text.value, quiet: !loud.checked };
+          if (d.who.type !== 'nicks') body.until = until.get();
+          opened[d.id + ':edit'] = false;
+          change(d, body, 'Zapisane.').catch(A.oops);
+        }, 'primary'), btn('Anuluj', function () { opened[d.id + ':edit'] = false; drawDrops(); })]),
+      ]);
+    }
+    return el('div', { class: 'item things-drop ' + d.state, 'data-id': d.id }, [
+      el('div', { class: 'row' }, [el('span', { class: 'title', text: d.name }), el('span', { class: 'pill ' + STATE[d.state][1], text: STATE[d.state][0] })]),
+      el('div', { class: 'things-gave' }, d.parts.map(function (p) { return el('span', { class: 'pill', text: p }); })),
+      el('div', { class: 'small', text: 'Dla: ' + d.whoText + (d.state === 'open' ? ' · nowi gracze do ' + moment(d.until) + ' (' + D.until(d.until) + ')' : '') }),
+      el('div', { class: 'muted small', text: facts }),
+      d.why ? el('div', { class: 'small things-why', text: '⚠️ ' + d.why + ' Spróbujemy jeszcze raz, gdy gracz wejdzie do launchera.' }) : null,
+      el('div', { class: 'row' }, [
+        btn('Kto dostał (' + (d.people + d.had + d.failed) + ')', function () { opened[d.id] = opened[d.id] ? null : {}; drawDrops(); }),
+        canEdit() && d.state !== 'undone' ? btn('Edytuj', function () { opened[d.id + ':edit'] = !opened[d.id + ':edit']; drawDrops(); }) : null,
+        canEdit() && d.state === 'open' ? btn('Zakończ teraz', function () { change(d, { end: true }, 'Nowi gracze już tego nie dostaną.').catch(A.oops); }) : null,
+        canEdit() && d.state !== 'undone' ? btn('Cofnij', function () {
+          A.confirmBox('Cofnąć „' + d.name + '”?', 'Zabierzemy to, co dało to rozdanie: ' + d.parts.join(', ') + '. ' + (d.hammers ? 'Z młotków wróci tyle, ile gracz jeszcze ma. ' : '') + (d.plus ? 'Hammer+ zostaje. ' : '') + 'Kto miał rzecz wcześniej, dalej ją ma.', 'Cofnij rozdanie').then(function (yes) {
+            if (!yes) return null;
+            return A.api('DELETE', 'things/drops/' + d.id).then(function (r) { took(r); A.toast('Cofnięte – zabrano od ' + r.undone.people + ' ' + (r.undone.people === 1 ? 'osoby' : 'osób') + '.'); });
+          }).catch(A.oops);
+        }, 'danger') : null,
+      ]),
+      editor, rows,
+    ]);
+  }
+  var dropPager = A.pager({ box: $('things-drops'), size: 6, row: dropRow, placeholder: 'Szukaj rozdania…', searchFrom: 7, empty: 'Jeszcze nic nie rozdałeś.', text: function (d) { return [d.name, d.text, d.parts, d.whoText]; } });
+  function drawDrops() {
+    dropPager.set(data.drops);
+    var open = data.drops.filter(function (d) { return d.state === 'open'; }).length;
+    $('things-drops-count').textContent = data.drops.length ? 'razem ' + data.drops.length + (open ? ' · trwa: ' + open : '') : '';
+  }
+
+  // ───────────── Titles to earn ─────────────
+  var TITLE_STATE = { on: ['Do zdobycia', 'ok'], over: ['Czas minął', ''], off: ['Wyłączony', ''] };
+  function titleForm(t) {
+    var need = t.unit ? el('input', { type: 'number', min: '1', max: String(t.max), step: '1', value: String(t.need), inputmode: 'numeric' }) : null;
+    var before = t.before ? dateField('Zalogowani w launcherze przed', t.before, { hint: 'Standardowo: ' + day(t.standardBefore) + '. Dostaje go każdy, kto pierwszy raz zalogował się przed tą datą.' }) : null;
+    var until = dateField('Do kiedy można go zdobyć (opcjonalnie)', t.until && t.state === 'on' ? t.until : null, { future: true, hint: 'Puste = bez końca. Po tej dacie mają go tylko ci, którzy zdążyli.' });
+    var off = el('input', { type: 'checkbox' });
+    off.checked = t.off;
+    var keep = el('input', { type: 'checkbox' });
+    keep.checked = true;
+    var said = el('p', { class: 'small things-said', 'aria-live': 'polite' });
+    var body = function () {
+      var b = { until: until.get(), off: off.checked, keep: keep.checked };
+      if (need) b.need = Number(need.value);
+      if (before) b.before = before.get();
+      return b;
+    };
+    var seq = 0, timer = null;
+    var look = function () {
+      clearTimeout(timer);
+      var mine = ++seq;
+      timer = setTimeout(function () {
+        A.api('POST', 'things/titles/' + t.id + '/preview', body()).then(function (r) {
+          if (mine !== seq) return;
+          said.textContent = 'Teraz ma go ' + people(r.had) + ', po zapisaniu: ' + people(r.after) + '.' + (r.lost ? ' Straci go ' + people(r.lost) + '!' : r.kept ? ' ' + people(r.kept) + ' nie spełnia nowego warunku, ale zatrzyma tytuł.' : '');
+          said.classList.toggle('bad', Boolean(r.lost));
+        }, function (err) { if (mine === seq) { said.textContent = err.message; said.classList.add('bad'); } });
+      }, 300);
+    };
+    var f = el('form', { class: 'fields things-edit', novalidate: '' }, [
+      need ? el('label', {}, ['Ile ' + t.unit, need, el('span', { class: 'hint', text: 'Standardowo: ' + pl(t.standard) })]) : null,
+      before ? before.box : null, until.box,
+      el('label', { class: 'check' }, [off, el('span', { text: ' Nikt nowy nie może go już zdobyć' })]),
+      el('label', { class: 'check' }, [keep, el('span', { text: ' Kto już go ma, zatrzymuje go' })]),
+      said,
+      el('div', { class: 'row' }, [el('button', { class: 'btn small primary', type: 'submit', text: 'Zapisz' }), btn('Anuluj', function () { titleOpen = null; drawTitles(); }), t.changed ? btn('Przywróć jak było na początku', function () { send({ reset: true, keep: keep.checked }); }) : null]),
+    ]);
+    function send(b) {
+      A.busy(f, A.api('PUT', 'things/titles/' + t.id, b)).then(function (r) { titleOpen = null; took(r); A.toast('Tytuł „' + t.name + '” zapisany – ma go ' + people(r.change.after) + '.'); }).catch(function (err) { said.textContent = err.message; said.classList.add('bad'); });
+    }
+    f.addEventListener('submit', function (event) { event.preventDefault(); send(body()); });
+    f.addEventListener('input', look);
+    f.addEventListener('change', look);
+    look();
+    return f;
+  }
+  function titleRow(t) {
+    var thing = thingOf(t.key);
+    return el('div', { class: 'item things-title ' + t.state, 'data-id': t.id }, [
+      el('div', { class: 'partner-row' }, [
+        el('span', { class: 'item-thumb look plate' }, [thing ? T.picture(thing) : el('span', { class: 'gw-pic icon', text: '🏷️' })]),
+        el('div', { class: 'grow stack-tight' }, [
+          el('div', { class: 'row' }, [el('span', { class: 'title', text: t.name }), el('span', { class: 'pill ' + TITLE_STATE[t.state][1], text: TITLE_STATE[t.state][0] }), t.changed ? el('span', { class: 'pill gold', text: 'zmieniony' }) : null]),
+          el('div', { class: 'small', text: t.how }),
+          el('div', { class: 'muted small', text: 'zdobyło ' + people(t.earned) + (t.denied ? ' · zabrany: ' + t.denied : '') }),
+        ]),
+      ]),
+      el('div', { class: 'row' }, [
+        canEdit() ? btn(titleOpen === t.id ? 'Zwiń' : 'Zmień warunek i datę', function () { titleOpen = titleOpen === t.id ? null : t.id; drawTitles(); }) : null,
+        canEdit() ? btn('🎁 Daj wszystkim', function () { fill([t.key]); }) : null,
+        btn('Kto ma', function () { openThing(t.key); }),
+      ]),
+      titleOpen === t.id && canEdit() ? titleForm(t) : null,
+    ]);
+  }
+  function drawTitles() {
+    var box = $('things-titles');
+    box.textContent = '';
+    data.titles.forEach(function (t) { box.appendChild(titleRow(t)); });
+  }
+
+  // ───────────── Every thing ─────────────
+  var FILTERS = {
+    limited: function (t) { return Boolean(t.limited); },
+    plus: function (t) { return t.plus; },
+    own: function (t) { return t.own; },
+    off: function (t) { return !t.price; },
+    none: function (t) { return !t.owners; },
+  };
+  function openThing(key) {
+    all.key = key;
+    drawAll();
+    $('things-all').scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }
+  var save = function (promise, said) { return promise.then(function () { return reload(); }).then(function () { A.toast(said); }); };
+  /** The dates of a thing: a limited edition of the Sklep's catalogue, or an item's own „od – do”. */
+  function dates(t) {
+    var item = t.item || null;
+    var now = Date.now();
+    var win = item ? { from: item.startsAt, until: item.expiresAt } : t.limited || {};
+    var from = dateField('Od kiedy (opcjonalnie)', win.from > now ? win.from : null, { future: true, hint: 'Puste = od zaraz' });
+    var until = dateField('Do kiedy można ją zdobyć', win.until > now ? win.until : null, { future: true, hint: item ? 'Puste = bez końca' : 'Puste = zawsze' });
+    var over = Boolean(win.until && win.until <= now);
+    var out = el('input', { type: 'checkbox' });
+    out.checked = true;
+    var plus = !item && t.plus ? el('label', { class: 'check' }, [out, el('span', { text: ' Wyjmij z zestawu Hammer+ (rzecz z datą nie może w nim być)' })]) : null;
+    var put = function (body) { return item ? A.api('PUT', 'codes/items/' + item.id, body) : A.api('PUT', 'shop/limited', Object.assign({ key: t.key }, body)); };
+    var set = function () {
+      if (!until.get() && !item) {
+        if (!t.limited) return Promise.reject(new Error('Wybierz, do kiedy można ją zdobyć.'));
+        return save(put({ clear: true }), 'Bez daty – to znowu zwykła rzecz.');
+      }
+      return save(put(item ? { startsAt: from.get(), expiresAt: until.get() } : { from: from.get(), until: until.get(), outOfPlus: Boolean(plus && out.checked) }), 'Data zapisana.');
+    };
+    return el('fieldset', { class: 'stack' }, [
+      el('legend', { text: 'Data' }),
+      over ? el('p', { class: 'small things-why', text: '⏳ Czas minął ' + moment(win.until) + ' – mają ją tylko ci, którzy zdążyli. Nowa data otworzy ją jeszcze raz.' }) : null,
+      el('div', { class: 'fields two' }, [from.box, until.box]), plus,
+      el('div', { class: 'row' }, [
+        btn('Zapisz datę', function () { set().catch(A.oops); }, 'primary'),
+        win.until && !over ? btn('Zakończ teraz', function () {
+          A.confirmBox('Zakończyć teraz „' + t.label + '”?', 'Od tej chwili nikt nowy jej nie dostanie. Kto ją ma, zatrzymuje ją.', 'Zakończ teraz').then(function (yes) { return yes ? save(put({ end: true }), 'Zakończone.') : null; }).catch(A.oops);
+        }) : null,
+        win.until ? btn('Usuń datę', function () { save(put(item ? { startsAt: null, expiresAt: null } : { clear: true }), 'Bez daty.').catch(A.oops); }) : null,
+      ]),
+    ]);
+  }
+  function money(t) {
+    var price = el('input', { type: 'number', min: '0', step: '1', value: t.own || t.item ? String(t.price == null ? '' : t.price) : '', placeholder: t.item ? 'tylko na kod' : pl(t.price), inputmode: 'numeric' });
+    var plus = el('input', { type: 'checkbox' });
+    plus.checked = t.plus;
+    plus.disabled = Boolean(t.plusFixed || t.limited);
+    return el('fieldset', { class: 'stack' }, [
+      el('legend', { text: 'Sklep' }),
+      el('label', {}, ['Cena w młotkach', price, el('span', { class: 'hint', text: t.item ? 'Puste = nie ma go w Sklepie, jest tylko na kod.' : 'Puste = cena standardowa, 0 = nie do kupienia.' })]),
+      t.item ? null : el('label', { class: 'check' }, [plus, el('span', { text: t.plusFixed ? ' Zawsze w Hammer+' : t.limited ? ' Rzecz z datą nie może być w Hammer+' : ' Za darmo z Hammer+' })]),
+      el('div', { class: 'row' }, [btn('Zapisz', function () {
+        var value = price.value.trim() === '' ? null : Number(price.value);
+        var body = { items: {}, plus: {} };
+        body.items[t.key] = value;
+        if (!plus.disabled && plus.checked !== t.plus) body.plus[t.key] = plus.checked;
+        save(t.item ? A.api('PUT', 'codes/items/' + t.item.id, { price: value }) : A.api('PUT', 'shop/settings', body), 'Zapisane.').catch(A.oops);
+      }, 'primary')]),
+    ]);
+  }
+  function owners(t) {
+    var list = el('div', { class: 'stack-tight' });
+    var box = el('fieldset', { class: 'stack' }, [el('legend', { text: 'Kto ma (' + pl(t.owners) + ')' }), list]); // (the pager puts its search and buttons around the list)
+    all.pages = all.pages || {};
+    all.pages[t.key] = all.pages[t.key] || { q: '', page: 1 };
+    A.pager({ box: list, size: 10, searchFrom: 11, state: all.pages[t.key], fetch: A.served('things/owners?key=' + encodeURIComponent(t.key)), emptyClass: 'muted small', empty: 'Nikt jej jeszcze nie ma.',
+      row: function (o) {
+        var via = o.via === 'earned' ? 'zdobyty' : o.via === 'item' && !t.item ? 'z kodu ' + o.item.code : '';
+        return el('div', { class: 'row' }, [el('b', { text: (o.n ? '#' + o.n + ' ' : '') + (o.nick || o.mc.slice(0, 8)) }), el('span', { class: 'grow muted small', text: [via, o.at ? A.when(o.at) : '', o.until ? 'do ' + A.when(o.until) : ''].filter(Boolean).join(' · ') }), canEdit() ? take(t.key, t.label, o.mc, o.nick, o.via === 'item' ? o.item.id : null, o.via === 'earned') : null]);
+      } }).load().catch(A.oops);
+    return box;
+  }
+  function take(key, label, mc, nick, item, earned, then) {
+    return btn('Zabierz', function () {
+      A.confirmBox('Zabrać „' + label + '” graczowi ' + (nick || mc.slice(0, 8)) + '?', (earned ? 'Straci tytuł i sam już go nie zdobędzie, dopóki mu go nie dasz.' : 'Zniknie z konta i z gry. Młotki za kupioną rzecz nie wracają same – możesz je oddać przez „Daj graczom”.'), 'Zabierz').then(function (yes) {
+        if (!yes) return null;
+        return A.api('POST', 'things/take', { key: key, mc: mc, item: item || undefined }).then(function () { A.toast('Zabrane.'); return then ? then() : reload(); });
+      }).catch(A.oops);
+    }, 'danger');
+  }
+  function drawEditor() {
+    var box = $('things-editor');
+    var t = thingOf(all.key);
+    box.textContent = '';
+    box.hidden = !t;
+    if (!t) return;
+    var ed = canEdit();
+    var plate = t.group === 'title';
+    box.appendChild(el('div', { class: 'things-head' }, [
+      el('div', { class: 'things-pic' + (plate ? ' plate' : '') }, [T.picture(t)]),
+      el('div', { class: 'grow stack-tight' }, [
+        el('span', { class: 'muted small', text: t.item ? 'Przedmiot na kod · ' + t.item.code : t.groupName }), el('b', { class: 'things-name', text: t.name }),
+        el('span', { class: 'small', text: ['ma ' + people(t.owners), t.earned ? 'nie do kupienia – trzeba go zdobyć' : t.price ? pl(t.price) + ' 🔨' : 'nie do kupienia', t.plus ? 'za darmo z Hammer+' : '', t.waits ? 'od launchera ' + t.waits : ''].filter(Boolean).join(' · ') }),
+      ]),
+      el('button', { class: 'btn small', type: 'button', 'aria-label': 'Zamknij', text: '×', onclick: function () { all.key = null; drawAll(); } }),
+    ]));
+    if (ed) {
+      var nick = el('input', { type: 'text', maxlength: '16', placeholder: 'Nick Minecraft', 'aria-label': 'Nick gracza, który ma to dostać', autocomplete: 'off', spellcheck: 'false' });
+      var one = el('form', { class: 'row' }, [nick, el('button', { class: 'btn small', type: 'submit', text: 'Daj temu graczowi' })]);
+      one.addEventListener('submit', function (event) {
+        event.preventDefault();
+        if (!nick.value.trim()) { nick.focus(); return; }
+        A.busy(event.target, A.api('POST', 'things/drops', { parts: [{ type: 'thing', key: t.key }], who: { type: 'nicks', nicks: nick.value } })).then(function (r) { took(r); A.toast(r.done.people ? 'Gotowe – ' + nick.value.trim() + ' ma „' + t.label + '”.' : r.done.had ? nick.value.trim() + ' już to ma.' : r.done.why || 'Nie udało się.', !r.done.people && !r.done.had); }).catch(A.oops);
+      });
+      box.appendChild(el('div', { class: 'row things-now' }, [
+        btn('🎁 Daj wszystkim', function () { fill([t.key]); }, 'primary'),
+        one,
+        t.item ? btn('Edytuj wszystko (nazwa, kod, limit…)', function () { window.HSCodes.edit(t.item.id).catch(A.oops); }) : null,
+        t.earned ? btn('Zmień warunek i datę', function () { titleOpen = t.key.split('/')[1]; drawTitles(); document.querySelector('.things-title[data-id="' + titleOpen + '"]').scrollIntoView({ block: 'center', behavior: 'smooth' }); }) : null,
+      ]));
+      if (!t.earned) box.appendChild(el('div', { class: 'things-sets' }, [t.plusFixed ? null : dates(t), money(t)]));
+    }
+    box.appendChild(owners(t));
+  }
+  function drawAll() {
+    var list = data.things.filter(function (t) { return !all.filter || FILTERS[all.filter](t); });
+    T.shelves($('things-shelves'), list, all.shelf, function (id) { all.shelf = id; drawAll(); $('things-list').scrollTop = 0; });
+    var box = $('things-list');
+    var at = box.scrollTop;
+    var shown = T.list(list, all.shelf, all.query);
+    box.textContent = '';
+    shown.forEach(function (t) {
+      var tile = T.tile(t, t.key === all.key, 'Otwórz: ' + t.label, function () { all.key = t.key; drawAll(); $('things-editor').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); });
+      tile.appendChild(el('span', { class: 'things-has', title: 'Tyle osób ma tę rzecz', text: '👤 ' + pl(t.owners) }));
+      box.appendChild(tile);
+    });
+    if (!shown.length) box.appendChild(T.none(all.query));
+    box.scrollTop = at;
+    $('things-count').textContent = shown.length === data.things.length ? pl(shown.length) + ' ' + word(shown.length, 'rzecz', 'rzeczy', 'rzeczy') : pl(shown.length) + ' z ' + pl(data.things.length);
+    drawEditor();
+  }
+  $('things-search').addEventListener('input', function () { all.query = $('things-search').value; drawAll(); $('things-list').scrollTop = 0; });
+  $('things-filter').addEventListener('change', function () { all.filter = $('things-filter').value; all.shelf = ''; drawAll(); });
+
+  // ───────────── One player ─────────────
+  function drawPlayer(p) {
+    var box = $('things-player');
+    box.textContent = '';
+    box.hidden = false;
+    var plus = p.plus === 0 ? 'Hammer+ na zawsze' : p.plus ? 'Hammer+ do ' + day(p.plus * 1000) : 'bez Hammer+';
+    box.appendChild(el('div', { class: 'things-head' }, [
+      el('div', { class: 'grow stack-tight' }, [
+        el('b', { class: 'things-name', text: p.account.nick }),
+        el('span', { class: 'small', text: [pl(p.hammers) + ' 🔨', plus, p.known ? 'w launcherze od ' + day(p.known.first) + ', ostatnio ' + A.when(p.known.seen) : 'nie logował(a) się jeszcze w launcherze'].join(' · ') }),
+      ]),
+      canEdit() ? btn('🎁 Daj coś temu graczowi', function () { fill([], p.account.nick); }, 'primary') : null,
+    ]));
+    var list = el('div', { class: 'things-owned' });
+    p.things.forEach(function (t) {
+      var VIA = { earned: 'zdobyty', item: 'z kodu', wallet: '' };
+      list.appendChild(el('div', { class: 'things-own' }, [T.picture(t), el('div', { class: 'grow stack-tight' }, [el('b', { class: 'small', text: t.name + (t.n ? ' #' + t.n : '') }), el('span', { class: 'muted small', text: [VIA[t.via], t.at ? A.when(t.at) : '', t.until ? 'do ' + A.when(t.until) : ''].filter(Boolean).join(' · ') })]),
+        canEdit() && !t.owner ? take(t.key, t.name, p.account.mc, p.account.nick, null, t.via === 'earned', function () { return check(p.account.nick).then(reload); }) : null]));
+    });
+    if (!p.things.length) list.appendChild(el('p', { class: 'empty', text: 'Nie ma jeszcze żadnej rzeczy.' }));
+    box.appendChild(list);
+    box.appendChild(el('ul', { class: 'things-goals' }, p.titles.filter(function (t) { return !t.done; }).map(function (t) { return el('li', { class: 'small' }, [el('b', { text: t.name }), el('span', { class: 'muted', text: ' ' + t.how + ' (' + pl(t.have) + ' z ' + pl(t.need) + ')' })]); })));
+  }
+  var check = function (nick) { return A.api('GET', 'things/player?nick=' + encodeURIComponent(nick)).then(drawPlayer); };
+  $('things-player-form').addEventListener('submit', function (event) {
+    event.preventDefault();
+    var nick = $('things-player-nick').value.trim();
+    if (!nick) { $('things-player-nick').focus(); return; }
+    A.busy(event.target, check(nick)).catch(function (err) { $('things-player').hidden = true; A.oops(err); });
+  });
+
+  // ───────────── The tab ─────────────
+  function draw() {
+    var ed = canEdit();
+    $('things-owner').hidden = ed;
+    $('things-give').hidden = !ed;
+    var p = data.players;
+    $('things-players').textContent = 'w launcherze: ' + people(p.all);
+    $('things-n-all').textContent = people(p.all);
+    $('things-n-active').textContent = '7 dni: ' + pl(p.week) + ' · 30 dni: ' + pl(p.month);
+    $('things-n-plus').textContent = people(p.plus);
+    $('things-hammers').max = String(data.limits.hammers);
+    var plus = $('things-plus');
+    if (!plus.options.length) {
+      plus.appendChild(el('option', { value: '', text: 'nie' }));
+      data.plusDays.forEach(function (d) { plus.appendChild(el('option', { value: String(d), text: d + ' ' + (d === 1 ? 'dzień' : 'dni') })); });
+      plus.appendChild(el('option', { value: '0', text: 'na zawsze' }));
+    }
+    give.keys = give.keys.filter(thingOf);
+    drawParts(); drawPick(); drawWho(); drawDrops(); drawTitles(); drawAll();
+  }
+  A.tab('przedmioty', function () { return A.api('GET', 'things').then(took); });
+  window.HSThings = { give: fill, open: openThing };
+})();

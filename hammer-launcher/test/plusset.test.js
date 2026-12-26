@@ -61,10 +61,10 @@ test('titles, entrances and graffiti: styles.json is the website\'s list, with i
   assert.deepEqual(listOf('FREE_SPRAYS'), Object.fromEntries(sprays.filter((i) => i.free).map((i) => [i.id, i.name])));
   assert.deepEqual(listOf('SPRAYS'), Object.fromEntries(sprays.filter((i) => !i.free).map((i) => [i.id, i.name])));
   const how = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'views', 'skin.js'), 'utf8');
-  const goals = fs.readFileSync(path.join(REPO, 'hammershop-bot', 'src', 'web', 'titles.js'), 'utf8');
+  const goals = require(path.join(REPO, 'hammershop-bot', 'src', 'web', 'titles.js')).EARNED; // (as the code has them – the owner may change a rule in the panel)
   for (const id of site.EARNED_TITLES) {
     const said = new RegExp(`${id}: '([^']+)'`).exec(how)?.[1];
-    assert.ok(said && goals.includes(said), `${id}: ${said}`);
+    assert.equal(said, goals.find((t) => t.id === id)?.how, id);
   }
 });
 

@@ -33,13 +33,12 @@ const tickety = async (guild, member, subcommand, options = {}) => {
   return textOf(lastResponse(i));
 };
 
-test('Rekrutacja starts switched off: grey „Wyłączona” in the panel, a closed card in #informacje, nobody can open one', async () => {
+test('Rekrutacja starts switched off: „wyłączona” in the list of the panel, a closed card in #informacje, nobody can open one', async () => {
   const guild = await built();
   const apply = config.getType('apply');
   assert.equal(apply.label, 'Rekrutacja');
-  // The panel lists it with a disabled button; the other categories open as before.
-  assert.match(text(guild, 'tickets'), /Rekrutacja[\s\S]*Tymczasowo wyłączona/);
-  assert.match(json(guild, 'tickets'), /"custom_id":"ticket:open:apply"[^}]*"disabled":true|"disabled":true[^}]*"custom_id":"ticket:open:apply"/);
+  // The panel lists it as switched off; the other categories open as before.
+  assert.match(json(guild, 'tickets'), /Rekrutacja \(wyłączona\)/);
   assert.match(text(guild, 'information'), /Rekrutacja jest teraz zamknięta/);
   // A click (from an old panel, say) or a direct open is refused with the reason.
   const member = guild.addMember('300000000000000101');
@@ -60,7 +59,7 @@ test('/tickety: admins switch a category on and off – the panels follow at onc
   assert.match(list, /✅ \*\*Pomoc z launcherem\*\* – włączona/);
 
   assert.match(await tickety(guild, owner, 'on', { type: 'apply' }), /Rekrutacja\*\* znowu działa/);
-  assert.doesNotMatch(text(guild, 'tickets'), /Tymczasowo wyłączona/);
+  assert.doesNotMatch(json(guild, 'tickets'), /Tymczasowo wyłączona/);
   assert.match(text(guild, 'information'), /Złóż podanie przyciskiem poniżej/);
   assert.match(text(guild, 'serverLogs'), /Kategoria ticketów włączona[\s\S]*Rekrutacja/);
   assert.doesNotMatch(text(guild, 'ticketLogs'), /Kategoria ticketów/, 'not a ticket event');
@@ -69,7 +68,7 @@ test('/tickety: admins switch a category on and off – the panels follow at onc
   assert.ok(ticket?.channelId ?? ticket, 'a recruitment ticket opens again');
 
   assert.match(await tickety(guild, owner, 'off', { type: 'bug' }), /Zgłoś błąd\*\* jest teraz wyłączona/);
-  assert.match(text(guild, 'tickets'), /Zgłoś błąd[\s\S]*Tymczasowo wyłączona/);
+  assert.match(json(guild, 'tickets'), /Zgłoś błąd \(wyłączona\)/);
   assert.match(await tickety(guild, owner, 'off', { type: 'bug' }), /jest już wyłączona/);
 });
 

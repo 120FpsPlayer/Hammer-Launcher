@@ -110,7 +110,7 @@ const { createDispatcher } = require('./installer');
  * square PNG – „Co teraz gra” in the game; without them the game hears nothing about music.
  * `hostParts` replaces pieces of „Mój serwer” in the tests (host.js, playit.js).
  */
-function createServices({ root, config, accounts, emit = () => {}, fetchFn = (...a) => fetch(...a), presence = null, gpuInfo = () => null, display = () => null, launchFn, clientDir = null, clientJar = null, trash = null, versionsApi = versions, officialDir = null, pickFile = null, saveFile = null, convertImage = null, copyImage = null, capes = loadCapes(), now = () => Date.now(), prepareFn = prepareInstance, t = (text) => text, gameLanguage = () => 'pl_pl', appVersion = APP_VERSION, updater = null, updateSupport = { supported: false, reason: 'dev' }, updateLog = () => {}, downloadKey = () => null, medalRunning = async () => false, onBattery = () => false, importDirs = null, openUrl = null, powerRun = null, powerPlatform = process.platform, pingFn = ping, mediaSource = null, squarePicture = null, hostParts = {} }) {
+function createServices({ root, config, accounts, emit = () => {}, fetchFn = (...a) => fetch(...a), presence = null, gpuInfo = () => null, display = () => null, launchFn, clientDir = null, clientJar = null, trash = null, versionsApi = versions, officialDir = null, pickFile = null, saveFile = null, convertImage = null, copyImage = null, capes = loadCapes(), now = () => Date.now(), prepareFn = prepareInstance, t = (text) => text, gameLanguage = () => 'pl_pl', appVersion = APP_VERSION, updater = null, updateSupport = { supported: false, reason: 'dev' }, updateLog = () => {}, downloadKey = () => null, medalRunning = async () => false, onBattery = () => false, importDirs = null, openUrl = null, powerRun = null, powerPlatform = process.platform, pingFn = ping, mediaSource = null, squarePicture = null, hostParts = {}, giftsSpread = 30_000 }) {
   const paths = createPaths(root);
   fs.mkdirSync(paths.instances, { recursive: true });
   // A launcher that has been used before (it has its settings) – told apart from a fresh install for „Co nowego”.
@@ -263,6 +263,42 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     lookToGames();
     return { ...gift, plus: gift.plus ? { ...plusRest, active: Boolean(st.active) } : null };
   }
+  /**
+   * „Prezent dla Ciebie!”: the team gave this account something without a code (codeitems.js presents). The website is asked
+   * at start, when an account is picked or signed in, every six hours – and within minutes of a new present, because the
+   * news feed says when the last one was given. What is new goes to the window ('gifts:new'), the wallet, Hammer+ and a
+   * game that runs follow by themselves. At most one question at a time; never throws. → the presents not shown yet
+   */
+  let giftsAsked = null;
+  function checkGifts() {
+    giftsAsked ??= (async () => {
+      const me = selectedAccount();
+      if (!me) return [];
+      await codeItems.refresh().catch(() => null); // offline, a sign-in to renew – the next time asks again
+      return tellGifts(me);
+    })().finally(() => (giftsAsked = null));
+    return giftsAsked;
+  }
+  async function tellGifts(me = selectedAccount()) {
+    const fresh = me && cleanUuid(selectedAccount()?.id ?? '') === cleanUuid(me.id) ? codeItems.presents(me.id) : [];
+    if (!fresh.length) return [];
+    if (fresh.some((g) => g.plus)) await refreshPlus({ force: true }).catch(() => null);
+    if (fresh.some((g) => g.hammers)) await hammers.refresh().catch(() => null);
+    lookToGames();
+    const list = presentsNow(fresh);
+    emit('gifts:new', list);
+    return list;
+  }
+  /** As the window shows them: Hammer+ as it runs now, the wallet as it is now. */
+  function presentsNow(list = codeItems.presents()) {
+    const st = plus.status();
+    const balance = hammers.state?.()?.balance;
+    return list.map((g) => ({
+      ...g,
+      hammers: g.hammers ? { ...g.hammers, balance: Number.isInteger(balance) ? balance : null } : null,
+      plus: g.plus ? { days: g.plus.days, had: g.plus.had, until: st.active ? st.until : 0, active: Boolean(st.active) } : null,
+    }));
+  }
   let codeItems = null; // Przedmioty na kod (codeitems.js) – made once the shop API is there (below)
   /**
    * What a code gives without Hammer+ (Przedmioty na kod): the selected account holds this cape (a picture on a code, or
@@ -315,6 +351,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       if (saved.selectedAccount !== before.selectedAccount) {
         plusChanged();
         restorePlus().catch(() => null); // Hammer+ follows the account: its code comes from the shop when it is not here
+        checkGifts().catch(() => null); // …and what the team gave it
       }
       // The background check for mod updates follows its switch at once.
       if (saved.modUpdateCheck && !before.modUpdateCheck) updateWatch.run().catch(() => null);
@@ -427,6 +464,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
   /* ── the shop's news and messages, and the launcher's own updates ── */
   /** The feed as the window gets it: without a message the player has closed, and with what „nowe” is measured against. */
   const feedView = (s) => ({ ...s, alert: alertVisible(s.alert, { closed: store.get().closedAlert, now: now() }) ? s.alert : null, seenAt: store.get().newsSeenAt });
+  let giftsHeard; // the feed's `gifts` heard last (undefined: no answer since the start – the start asks by itself)
   const feed = createNewsFeed({
     api: shop,
     config,
@@ -436,6 +474,11 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     onChange: (s) => {
       selfUpdate.setRelease(s.release, s.ok); // a newer version, and whether this one is still supported
       if (s.ok && s.season !== store.get().season) store.set({ season: s.season });
+      if (s.ok) {
+        // Something was given to players since the last look: this launcher asks for its own within half a minute – not all of them at once.
+        if (giftsHeard !== undefined && s.gifts && s.gifts !== giftsHeard) setTimeout(() => checkGifts().catch(() => null), Math.random() * giftsSpread).unref?.();
+        giftsHeard = s.gifts;
+      }
       emit('news:update', feedView(s));
       emit('look:festive', (store.get().seasonTheme !== false ? s.season : null) === 'christmas'); // the window's icon (main.js)
     },
@@ -3230,7 +3273,14 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
      */
     codes: {
       state: () => codeItems.state(),
-      refresh: () => codeItems.refresh(),
+      refresh: async () => {
+        const res = await codeItems.refresh();
+        tellGifts().catch(() => null); // a present may have come with it
+        return res;
+      },
+      /** „Prezent dla Ciebie!”: asks the website and answers what has not been shown yet; seen(id) – shown. */
+      presents: () => checkGifts(),
+      presentSeen: (id) => codeItems.presentSeen(id),
       redeem: async (code, opts) => {
         const res = await codeItems.redeem(code, { from: opts?.from === 'shop' ? 'shop' : null });
         return res.gift ? { ...res, gift: await giftTaken(res.gift) } : res;
@@ -3287,6 +3337,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       /** Looks again (an account was added or removed) and tells the window when something changed. */
       refresh: () => {
         restorePlus().catch(() => null); // a new sign-in: the account's Hammer+ comes with it
+        checkGifts().catch(() => null);
         return plusChanged();
       },
       /** Peleryny: { capes: [{ id, name, free }], selected, on, lastMojang, custom (data URL | null), plus }. */

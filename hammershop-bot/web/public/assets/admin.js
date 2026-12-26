@@ -302,7 +302,7 @@
   // ── „Dziennik zmian”: the panel and Hammer AI are one – a change made elsewhere (Hammer AI, another admin, Claude Code)
   // shows up here within seconds: a short note, the list on the Pulpit, and the open tab it touched loads again ──
   var SOURCE_LABEL = { panel: 'Panel', agent: 'Hammer AI', claude: 'Claude Code', bot: 'Bot' };
-  var AREA_TAB = { codes: 'kody', shop: 'sklep', offers: 'plus', orders: 'zamowienia', discord: 'pulpit', news: 'aktualnosci', alert: 'komunikat', season: 'komunikat', releases: 'wersje', plus: 'plus', announcements: 'ogloszenia', messages: 'wiadomosci', partners: 'partnerstwa', media: 'media', featured: 'serwery', community: 'spolecznosc', contests: 'konkursy', votes: 'glosowanie', stats: 'pulpit', premiere: 'pulpit', bot: 'pulpit', tasks: 'pulpit' };
+  var AREA_TAB = { things: 'przedmioty', codes: 'kody', shop: 'sklep', offers: 'plus', orders: 'zamowienia', discord: 'pulpit', news: 'aktualnosci', alert: 'komunikat', season: 'komunikat', releases: 'wersje', plus: 'plus', announcements: 'ogloszenia', messages: 'wiadomosci', partners: 'partnerstwa', media: 'media', featured: 'serwery', community: 'spolecznosc', contests: 'konkursy', votes: 'glosowanie', stats: 'pulpit', premiere: 'pulpit', bot: 'pulpit', tasks: 'pulpit' };
   // Where a line that lives in Hammer AI leads (the owner's page, Hammer Launcher's site): its part of /agent.
   var AREA_AGENT = { tasks: 'claude', bot: 'bot', pings: 'panel' };
   /** Hammer AI is there for this person: the owner, on Hammer Launcher's site. */
@@ -2238,6 +2238,11 @@
     $('item-code').addEventListener('input', function () { var c = codeOnly($('item-code').value); if (c !== $('item-code').value) $('item-code').value = c; });
     $('item-random').addEventListener('click', function () { $('item-code').value = randomCode(); });
     $('item-cancel').addEventListener('click', function () { itemReset(); drawItems(); });
+    /** „Przedmioty” opens an item's own form here (assets/admin-things.js). */
+    window.HSCodes = { edit: function (id) {
+      show('kody');
+      return loaders.kody().then(function () { var i = k.data.items.find(function (x) { return x.id === id; }); if (i) itemEdit(i); });
+    } };
 
     function thumb(i) {
       if (i.picture) {
@@ -4014,7 +4019,7 @@
   }
   // ── What the launcher gets, and when: beside the save button of everything the launcher shows (the times are the
   // launcher's own – src/web/connections.js LAUNCHER_REFRESH) ──
-  var NOTE_AT = { news: ['news-form'], alert: ['alert-form'], season: ['season-form'], featured: ['server-form'], releases: ['release-form'], shop: ['shop-packs-form', 'shop-gift-form', 'shop-prices-form'], contest: ['contest-form'] };
+  var NOTE_AT = { news: ['news-form'], alert: ['alert-form'], season: ['season-form'], featured: ['server-form'], releases: ['release-form'], shop: ['shop-packs-form', 'shop-gift-form', 'shop-prices-form'], contest: ['contest-form'], things: ['things-give'] };
   function launcherNotes(notes) {
     if (!notes) return;
     Object.keys(NOTE_AT).forEach(function (key) {

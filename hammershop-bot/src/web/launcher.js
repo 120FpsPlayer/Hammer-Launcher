@@ -54,7 +54,8 @@
  *   GET items             header X-Minecraft-Token → { items: [what the account holds], unlocked: { capes, wings, halo,
  *                         hat, pet, trail, emotes, skies, sword, pickaxe, bow, … }, titles: [{ id, name, how, have, need,
  *                         done }] } – what the launcher shows on Skórka and writes for Hammer Client; titles: the ones to
- *                         earn (src/web/titles.js)
+ *                         earn (src/web/titles.js); gifts: [{ id, name, text, at, hammers, plus, things }] – what the owner
+ *                         gave to everybody lately (src/web/drops.js), shown once by the launcher
  *   GET, PUT, DELETE server-address – „Mój serwer” under its own name on this domain: src/web/serveraddress.js
  *   POST spray, GET sprays, POST entrance, POST trick – graffiti, the entrance to a server, a pet's tricks: src/web/ingame.js
  *   GET items/<key>.png   an item's picture (a cape or a skin) – public; a new picture is a new key, so it never changes
@@ -205,6 +206,7 @@ const codes = require('./codes'); // „Mam kod” – items on a code (capes fr
 const giftcodes = require('./giftcodes'); // „Mam kod” – gift codes: młotki, Hammer+, looks and items in one code
 const serveraddress = require('./serveraddress'); // „Mój serwer” under its own name: moj-survival.hammerclient.com
 const ingame = require('./ingame'); // Graffiti, wejścia z efektem, sztuczki zwierzaka (Hammer Client 3.0.3)
+const drops = require('./drops'); // „Rozdania”: things the owner gave to everybody
 const titles = require('./titles'); // the titles to earn (a source of codes.ownedBy)
 const shop = require('./shop'); // „Sklep” – młotki, the wallets, what an account bought (a source of codes.ownedBy)
 const plusset = require('./plusset'); // what an active Hammer+ gives for free – the rest is bought in the Sklep
@@ -990,6 +992,7 @@ function feed(publicUrl, now = Date.now()) {
     release: releases.publicInfo(publicUrl),
     season: season.current(store.getSeason().mode, now), // 'christmas' | null – the panel's „Motyw sezonowy”
     premiere: require('./premiere').publicInfo(), // { locked, label } – the download button waits for the premiere
+    gifts: drops.newestAt(), // when something was last given to players („Daj teraz”) – a launcher then asks for its items at once
   };
 }
 
@@ -1189,6 +1192,8 @@ async function api(req, res, url, { send, fail, limited, featured, publicUrl = (
     const newer = wanted && codes.lateFor(wanted) ? null : shop.needsLauncher(wanted, launcherVersion(req.headers['user-agent']));
     if (newer) return fail(res, 409, `„${wanted.name}” działa od Hammer Launchera ${newer} – zaktualizuj launcher i wpisz ten kod jeszcze raz. Kod nie został zużyty.`);
     const result = body && !gift ? codes.redeem(body.code, who, { plus: plusOf(who.mc) }) : null;
+    // „Rozdania” that are for whoever comes until a day (src/web/drops.js) – and what could not be given the last time
+    await drops.onPlayer(who, { grantPlus: giftPlus, plusOf }).catch((err) => console.warn('[rozdania]', err.message));
     const items = codes.ownedBy(who.mc).map(({ item, owner }) => codes.publicItem(item, owner));
     const giftItem = gift?.result.things.find((t) => t.item)?.item ?? null; // what older launchers show
     return send(
@@ -1203,6 +1208,7 @@ async function api(req, res, url, { send, fail, limited, featured, publicUrl = (
         plusSet: shop.plusUnlocked(),
         plusPercent: plusset.percent(),
         titles: titles.progress(who.mc), // how far the account is with the titles to earn
+        gifts: drops.forAccount(who.mc), // what the owner gave („Prezent dla Ciebie!” – the launcher shows each once)
       },
       { 'cache-control': 'no-store' },
     );

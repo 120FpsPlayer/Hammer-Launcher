@@ -48,7 +48,10 @@
   },
   "panel": {
     "title": "Centrum pomocy",
-    "description": "Launcher nie działa jak trzeba, znalazłeś błąd albo masz pytanie o Hammer+ czy młotki? Wybierz kategorię poniżej – otworzymy **prywatny kanał**, który widzisz tylko Ty i nasz zespół.",
+    "style": "select",
+    "description": "Launcher nie działa jak trzeba, znalazłeś błąd albo masz pytanie o Hammer+ czy młotki? Otworzymy **prywatny kanał**, który widzisz tylko Ty i nasz zespół.",
+    "placeholder": "🎫 Kliknij i wybierz, w czym pomóc…",
+    "steps": ["**Wybierz z listy** poniżej, o co chodzi", "**Wypełnij krótki formularz** – to minuta", "**Pisz z nami** na swoim kanale, otworzy się od razu"],
     "rules": [
       "Podaj wersję launchera i wersję Minecrafta",
       "Opisz krok po kroku, co robisz i co się wtedy dzieje",
@@ -57,6 +60,7 @@
       "Jedna sprawa = jeden ticket"
     ]
   },
+  "channelNameFormat": "{prio}{emoji}┃{prefix}-{number}",
   "ticketTypes": [
     {
       "id": "order",
@@ -75,6 +79,8 @@
       "emoji": "🧰",
       "icon": "question",
       "description": "Instalacja, logowanie, mody, wydajność – pomożemy",
+      "color": "#FF9A3C",
+      "hint": "Wyślij tu zrzut ekranu i link do logu (**Konsola → Wyślij logi**) – znajdziemy przyczynę dużo szybciej.",
       "channelPrefix": "pomoc",
       "staffRoles": [],
       "questions": [
@@ -89,6 +95,8 @@
       "emoji": "🐛",
       "icon": "warning",
       "description": "Coś w launcherze albo Hammer Client działa źle",
+      "color": "#FF6854",
+      "hint": "Krótki film albo zrzut ekranu i link do logu (**Konsola → Wyślij logi**) bardzo pomogą. Im dokładniej, tym szybciej to poprawimy.",
       "channelPrefix": "blad",
       "staffRoles": [],
       "questions": [
@@ -104,6 +112,8 @@
       "emoji": "⭐",
       "icon": "star",
       "description": "Hammer+, młotki, Sklep, subskrypcja, kod, który nie działa, płatność",
+      "color": "#FFC84A",
+      "hint": "Napisz, kiedy była płatność i co się nie zgadza. **Nigdy nie wysyłaj nikomu kodu Hammer+ ani danych karty** – zespół o nie nie prosi.",
       "channelPrefix": "hammerplus",
       "staffRoles": [],
       "questions": [
@@ -117,6 +127,8 @@
       "emoji": "🎁",
       "icon": "gift",
       "description": "Wygrana w giveawayu? Odbierz nagrodę tutaj",
+      "color": "#FF78AA",
+      "hint": "Upewnij się, że nick Minecraft w zgłoszeniu jest Twój – na to konto trafi nagroda.",
       "channelPrefix": "nagroda",
       "staffRoles": [],
       "questions": [
@@ -130,6 +142,8 @@
       "emoji": "🤝",
       "icon": "group",
       "description": "Masz serwer Discord, Minecraft albo streamujesz? Zaproponuj współpracę",
+      "color": "#60BEFF",
+      "hint": "Wyślij tu zaproszenie na swój serwer albo link do kanału i napisz kilka słów o tym, co robicie.",
       "channelPrefix": "partnerstwo",
       "ai": false,
       "staffRoles": [],
@@ -148,6 +162,8 @@
       "emoji": "📝",
       "icon": "pencil",
       "description": "Chcesz dołączyć do zespołu Hammer Launchera? Aplikuj tutaj",
+      "color": "#78DC8C",
+      "hint": "Daj nam chwilę na przeczytanie. Jeśli mamy pytania, napiszemy tutaj.",
       "channelPrefix": "rekrutacja",
       "staffRoles": [],
       "questions": [
@@ -163,6 +179,8 @@
       "emoji": "🎬",
       "icon": "camera",
       "description": "Nagrywasz filmy o Hammer Launcher? Dołącz do programu Media",
+      "color": "#BE82FF",
+      "hint": "Wyślij tu linki do dwóch–trzech swoich filmów – zespół je obejrzy i odpisze.",
       "channelPrefix": "media",
       "ai": false,
       "staffRoles": [],
@@ -180,6 +198,8 @@
       "emoji": "💬",
       "icon": "chat",
       "description": "Masz coś innego do powiedzenia, pomysł albo propozycję? Napisz",
+      "color": "#5AD6C8",
+      "hint": "Napisz śmiało, co masz na myśli – czytamy wszystko.",
       "channelPrefix": "inne",
       "staffRoles": [],
       "questions": [

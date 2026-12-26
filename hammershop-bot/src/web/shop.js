@@ -697,6 +697,48 @@ function prize(keyRaw, account, amountRaw, { note = '', now = Date.now() } = {})
   return { ...d.prizes[key], hammers: w.balance, already: false };
 }
 /**
+ * A thing handed over, whatever for: `thing` is a key of the catalogue ('<kind>/<id>' – `owned` in the wallet) or an item
+ * on a code ('item/<id>' – the item's owners, with its piece number). Nothing here remembers what it was given for – who
+ * asks does (prizeThing by its key, a „rozdanie” by its list: src/web/drops.js). Throws the Polish sentence why not.
+ * → { thing, name, mc, nick, at, had (it was the account's for good already), n? }
+ */
+function giveThing(account, thing, { now = Date.now(), wonAt = null } = {}) {
+  const name = line(account.name ?? account.nick, 16);
+  const itemId = /^item\/([0-9a-f]{10})$/.exec(thing)?.[1];
+  if (itemId) {
+    const item = codes.findItem(itemId);
+    if (!item) throw problem(404, 'Tego przedmiotu już nie ma – zespół wyda nagrodę ręcznie.');
+    const got = codes.take(item, { mc: account.mc, name }, { now, prize: true, wonAt });
+    return { thing, name: item.name, mc: account.mc, nick: got.owner.nick || name, at: now, had: got.already, ...(Number.isInteger(got.owner.n) && { n: got.owner.n }) };
+  }
+  const entry = BY_KEY.get(thing);
+  if (!entry) throw problem(404, 'Tej rzeczy nie ma już w Sklepie – zespół wyda nagrodę ręcznie.');
+  const had = heldKeys(account.mc, now, { forGood: true }).has(thing);
+  const late = had ? null : limited.refusal(limited.editionOf(thing), labelOf(entry), { now, wonAt });
+  if (late) throw problem(410, late);
+  if (!had) own(account.mc, thing, now);
+  const w = walletOf(account.mc, true);
+  if (name) w.nick = name;
+  return { thing, name: labelOf(entry), mc: account.mc, nick: w.nick, at: now, had };
+}
+/** Młotki handed over (a „rozdanie”) – a line in the wallet's history, never refused for a full wallet. → the balance */
+function giveHammers(account, amount, text, { now = Date.now() } = {}) {
+  if (!Number.isInteger(amount) || amount < 1 || amount > MAX_PRIZE) throw problem(400, `Młotki: liczba całkowita od 1 do ${MAX_PRIZE}.`);
+  return move(account.mc, amount, 'gift', line(text, 80) || 'Prezent od Hammer Launchera', { nick: account.name ?? account.nick, now, capped: false }).balance;
+}
+/**
+ * A catalogue thing taken out of an account's wallet (the panel's „Zabierz”, „Cofnij rozdanie”). at: only the one got at
+ * that very moment – what the account had before or bought since stays. An item on a code: codes.takeBack. → was it there?
+ */
+function takeThing(mc, thing, { at = null } = {}) {
+  const owned = walletOf(mc)?.owned;
+  if (!owned || !Object.hasOwn(owned, thing) || (at !== null && owned[thing] !== at)) return false;
+  delete owned[thing];
+  store.saveShop();
+  return true;
+}
+
+/**
  * A thing as a prize, given once – the twin of prize() for a look instead of młotki. `thing`: a key of the catalogue
  * ('<kind>/<id>', whatever kinds BUILT_IN has) or an item on a code ('item/<id>'). It becomes the account's the very way
  * a purchase makes it: `owned` in the wallet, or the item's owners with its piece number (codes.take – the number of
@@ -715,25 +757,7 @@ function prizeThing(keyRaw, account, thingRaw, { now = Date.now(), wonAt = null 
   const d = data(true);
   d.prizes ??= {};
   if (Object.hasOwn(d.prizes, key)) return { ...d.prizes[key], already: true };
-  const name = line(account.name ?? account.nick, 16);
-  let record;
-  const itemId = /^item\/([0-9a-f]{10})$/.exec(thing)?.[1];
-  if (itemId) {
-    const item = codes.findItem(itemId);
-    if (!item) throw problem(404, 'Tego przedmiotu już nie ma – zespół wyda nagrodę ręcznie.');
-    const got = codes.take(item, { mc: account.mc, name }, { now, prize: true, wonAt });
-    record = { thing, name: item.name, mc: account.mc, nick: got.owner.nick || name, at: now, had: got.already, ...(Number.isInteger(got.owner.n) && { n: got.owner.n }) };
-  } else {
-    const entry = BY_KEY.get(thing);
-    if (!entry) throw problem(404, 'Tej rzeczy nie ma już w Sklepie – zespół wyda nagrodę ręcznie.');
-    const had = heldKeys(account.mc, now, { forGood: true }).has(thing);
-    const late = had ? null : limited.refusal(limited.editionOf(thing), labelOf(entry), { now, wonAt });
-    if (late) throw problem(410, late);
-    if (!had) own(account.mc, thing, now);
-    const w = walletOf(account.mc, true);
-    if (name) w.nick = name;
-    record = { thing, name: labelOf(entry), mc: account.mc, nick: w.nick, at: now, had };
-  }
+  const record = giveThing(account, thing, { now, wonAt });
   d.prizes[key] = record;
   store.saveShop();
   return { ...record, already: false };
@@ -860,6 +884,34 @@ function ownersOf(key, now = Date.now()) {
   for (const item of codes.items()) if (codes.thingOf(item) === key) for (const o of item.owners) if (o.until == null || o.until > now) who.add(o.mc);
   return who.size;
 }
+/** How many accounts have each thing, in one pass: Map('<kind>/<id>' | 'item/<id>' → number) – the panel's list of things. */
+function ownerCounts(now = Date.now()) {
+  const who = new Map();
+  const add = (key, mc) => (who.get(key) ?? who.set(key, new Set()).get(key)).add(mc);
+  for (const [mc, w] of Object.entries(data().wallets ?? {})) for (const key of Object.keys(w.owned ?? {})) add(key, mc);
+  for (const item of codes.items()) {
+    const key = codes.thingOf(item);
+    for (const o of item.owners) {
+      if (o.until != null && o.until <= now) continue;
+      add(`item/${item.id}`, o.mc);
+      if (key) add(key, o.mc);
+    }
+  }
+  return new Map([...who].map(([key, set]) => [key, set.size]));
+}
+/**
+ * Who has a catalogue thing, the newest first: [{ mc, nick, at, via: 'wallet' | 'item', item? { id, name, code }, until }] –
+ * from the wallet (bought, won, given) and through an item on a code that gives it.
+ */
+function ownerRows(key, now = Date.now()) {
+  const out = [];
+  for (const [mc, w] of Object.entries(data().wallets ?? {})) if (w.owned && Object.hasOwn(w.owned, key)) out.push({ mc, nick: w.nick, at: w.owned[key], via: 'wallet', until: null });
+  for (const item of codes.items()) {
+    if (codes.thingOf(item) !== key) continue;
+    for (const o of item.owners) if (o.until == null || o.until > now) out.push({ mc: o.mc, nick: o.nick, at: o.at, via: 'item', item: { id: item.id, name: item.name, code: item.code }, until: o.until ?? null });
+  }
+  return out.sort((a, b) => b.at - a.at);
+}
 /** The editions as the panel lists them: what runs (the nearest end first), what waits, what is over (the newest first). */
 function limitedRows(now = Date.now()) {
   const ORDER = { runs: 0, waits: 1, over: 2 };
@@ -972,5 +1024,5 @@ module.exports = {
   HAMMER, KINDS, SKIES, MOVING_CAPES, CAPE_MAKERS, DEFAULT_PACKS, BUILT_IN, FOR_SALE, NEW_IN_206, NEW_KINDS_IN_206, onShelf, waitsFor, needsLauncher, shelfPrice, olderThan, DAILY, DEAL, MAX_PACKS, MAX_PRIZE, SUPPORT_PERCENT, SUPPORT_DAYS,
   support, stopSupport, supportJson, supportReward, supportersOf, supportTerms,
   dayOf, untilMidnight, dealOf, priceOf, priceFor, withPlus, plusUnlocked, plusPercent, basePrice, packs, packsJson, catalogue, dailyOf, stateFor, balanceOf, walletOf, walletRow,
-  buy, claim, packOrder, promoFor, rewardCreator, creditOrder, grant, prize, prizeThing, prizePaid, heldKeys, setPacks, setSettings, settingsJson, setLimited, limitedRows, limitedNow, ownersOf, editionsFor, editionOf, adminJson, walletRows, moveRows, virtualId, labelOf,
+  buy, claim, packOrder, promoFor, rewardCreator, creditOrder, grant, prize, prizeThing, giveThing, giveHammers, takeThing, prizePaid, heldKeys, setPacks, setSettings, settingsJson, setLimited, limitedRows, limitedNow, ownersOf, ownerCounts, ownerRows, editionsFor, editionOf, adminJson, walletRows, moveRows, virtualId, labelOf,
 };

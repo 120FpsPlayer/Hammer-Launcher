@@ -3,6 +3,7 @@
    website: hammershop-bot/src/web/giftcodes.js). One code from a giveaway, a contest or the team gives młotki 🔨,
    Hammer+ and looks at once; this shows what came: „+500 młotków”, „Hammer+ na 30 dni”, every thing with its picture,
    and what is still to come (a part the website could not give now is given when the same code is entered again).
+   „Prezent dla Ciebie!” (presents) is the same window for what the team gave everybody without a code.
    HS.codeGift.show(gift, { picture, onWardrobe, inShop }) – the Skórka page's „Mam kod” and the Sklep's own „Mam kod”
    (views/shopplus.js – Hammer+ and młotki only) use it (api.codes.redeem answers { …, gift }). */
 
@@ -36,7 +37,7 @@
    * Shows what a gift code gave. gift: codeitems.js cleanGift, with `plus.active` from services.js. picture(thing) may
    * draw a thing itself (the Skórka page draws items on a code with their own pictures); onWardrobe opens the wardrobe.
    */
-  function show(gift, { picture = null, onWardrobe = null, inShop = false } = {}) {
+  function show(gift, { picture = null, onWardrobe = null, inShop = false, present = false, onClose = null } = {}) {
     if (!gift) return null;
     const rows = [];
     if (gift.hammers) {
@@ -48,11 +49,11 @@
       const sub = p.had
         ? 'Masz już Hammer+ na zawsze – nic się nie zmieniło.'
         : !p.active
-          ? 'Włączy się na koncie, na którym wpisałeś(-aś) kod – wybierz je w lewym dolnym rogu.'
+          ? (present ? 'Włączy się samo za kilka minut – nic nie wpisujesz.' : 'Włączy się na koncie, na którym wpisałeś(-aś) kod – wybierz je w lewym dolnym rogu.')
           : p.until
-            ? `Działa do ${fmt.date(p.until * 1000)}. Jeśli Hammer+ już działał, dni z kodu doszły na jego koniec.`
+            ? present ? `Działa do ${fmt.date(p.until * 1000)}. Jeśli Hammer+ już działał, te dni doszły na jego koniec.` : `Działa do ${fmt.date(p.until * 1000)}. Jeśli Hammer+ już działał, dni z kodu doszły na jego koniec.`
             : 'Działa na zawsze – bez odnawiania.';
-      rows.push(row('.plus', icon('crown'), plusText(p.days), sub, h(`span.cg-tag${p.had ? '' : '.gold'}`, icon(p.had ? 'info' : 'check'), p.had ? 'już masz' : 'włączony')));
+      rows.push(row('.plus', icon('crown'), plusText(p.days), sub, h(`span.cg-tag${p.had ? '' : '.gold'}`, icon(p.had ? 'info' : 'check'), p.had ? 'już masz' : p.active || !present ? 'włączony' : 'w drodze')));
     }
     for (const t of gift.things) {
       const pic = (picture && picture(t)) || thingPic(t);
@@ -68,19 +69,22 @@
     // (typed in the Sklep itself – inShop: the młotki are on the page already, no „Do Sklepu”)
     const shop = gift.hammers && HS.go && !inShop ? h('button.btn', { type: 'button', onclick: () => (m.close(), HS.go('shop')) }, icon('store'), 'Do Sklepu') : null;
     const m = HS.modal({
-      title: gift.already ? 'Ten kod już wpisałeś(-aś)' : 'Kod-prezent odebrany!',
+      title: present ? 'Prezent dla Ciebie!' : gift.already ? 'Ten kod już wpisałeś(-aś)' : 'Kod-prezent odebrany!',
       icon: 'gift',
       wide: true,
+      onClose,
       body: h(
-        'div.cg',
+        `div.cg${present ? '.present' : ''}`,
         h(
           'div.cg-head',
           h('span.cg-glow', { 'aria-hidden': 'true' }),
           h('div.cg-box', icon('gift')),
-          h('div.cg-title', h('b.cg-name', gift.name), h('span.cg-code', gift.code)),
+          h('div.cg-title', h('b.cg-name', gift.name), present ? h('span.cg-from', gift.text ? `„${gift.text}”` : 'od zespołu Hammer Launcher') : h('span.cg-code', gift.code)),
         ),
         h('div.cg-list', rows),
-        h('p.hint.cg-hint', gift.already
+        h('p.hint.cg-hint', present
+          ? 'Nic nie musisz wpisywać – wszystko jest już na Twoim koncie Minecraft. Rzeczy założysz w Skórce, a młotki wydasz w Sklepie.'
+          : gift.already
           ? 'Ten kod został już użyty na tym koncie – tu widzisz, co z niego masz. Każde konto może wpisać kod tylko raz.'
           : 'Wszystko jest już na Twoim koncie Minecraft. Rzeczy założysz w Skórce, a młotki wydasz w Sklepie.'),
       ),
@@ -99,5 +103,29 @@
     return `Kod-prezent: ${bits.join(', ') || gift.name}`;
   }
 
-  HS.codeGift = { show, summary };
+  /**
+   * „Prezent dla Ciebie!”: what the team gave without a code (services.js 'gifts:new') – one window after another, each
+   * once. It waits while another window is open or the launcher is hidden: a present never lies on top of something
+   * the player is doing.
+   */
+  const waiting = [];
+  const shown = new Set();
+  let open = false;
+  function presents(list) {
+    for (const g of Array.isArray(list) ? list : []) if (g?.id && !shown.has(g.id) && !waiting.some((w) => w.id === g.id)) waiting.push(g);
+    nextPresent();
+  }
+  function nextPresent() {
+    if (open || !waiting.length) return;
+    if (document.hidden || document.getElementById('modal-root')?.lastElementChild || document.querySelector('.tour')) return void setTimeout(nextPresent, 1500);
+    const gift = waiting.shift();
+    shown.add(gift.id);
+    open = true;
+    show(gift, { present: true, onWardrobe: () => HS.go('skin'), onClose: () => ((open = false), setTimeout(nextPresent, 250)) });
+    Promise.resolve(HS.api.codes.presentSeen?.(gift.id)).catch(() => null);
+    HS.sound?.play?.('success');
+    HS.bus.emit('codes'); // an open Skórka or Sklep draws the new things
+  }
+
+  HS.codeGift = { show, summary, presents };
 })();

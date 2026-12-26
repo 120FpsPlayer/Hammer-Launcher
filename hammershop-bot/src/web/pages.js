@@ -458,6 +458,8 @@ function render(page, origin = '', { now = Date.now(), partners = [], season = s
   html = html.replace(/\{\{([a-z_]+)\}\}/g, (token, name) => (name in values ? values[name] : token));
   html = html.replace(/ data-nav="([a-z0-9-]+)"/g, (attr, id) => (id === page.id ? ' aria-current="page"' : id === page.nav ? ' aria-current="true"' : ''));
   html = html.replace(ASSET_REF, (url) => stampAssets(url));
+  // „Do zdobycia”: a title whose rule the owner changed in /admin → „Przedmioty” says what it asks for now
+  if (page.id === 'funkcje' && profile.launcher) html = html.replace(/(<span data-earn="(title_[a-z]+)">)[^<]*/g, (all, tag, id) => { const how = require('./titles').publicHow(id, now); return how ? `${tag}${esc(how)}` : all; });
   // What people typed in the panel goes in last: nothing in it is taken for a page marker or an /assets/ address.
   if (page.id === 'gracz') return html.replace(PLAYER_PLACE, () => card);
   return page.id === 'partnerzy' ? html.replace(PLACE, () => partnerCards(partners)) : html;

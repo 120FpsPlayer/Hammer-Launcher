@@ -293,6 +293,12 @@
     await setPlus(st);
     plusRestored(st);
   });
+  /** „Prezent dla Ciebie!”: the team gave this account something without a code (views/codegift.js). */
+  api.on('gifts:new', (list) => HS.codeGift.presents(list));
+  const askPresents = () => api.codes.presents?.().catch(() => null);
+  setTimeout(askPresents, 7000);
+  setInterval(askPresents, 6 * 3600_000);
+
   HS.refreshPlus = refreshPlus;
   setTimeout(refreshPlus, 5000); // soon after start: on a second computer the account's Hammer+ comes back by itself
   setInterval(refreshPlus, 6 * 3600_000);

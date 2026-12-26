@@ -432,7 +432,7 @@ test('what the panel tells about the launcher is what the launcher really does: 
   assert.match(notes.news, /zwykle w ciągu 10 minut, a od razu, gdy gracz wróci do okna launchera\.$/);
   assert.match(notes.featured, /zwykle w ciągu 5 minut\.$/);
   assert.match(notes.shop, /gdy gracz otworzy Sklep/);
-  assert.deepEqual(Object.keys(notes).sort(), ['alert', 'contest', 'featured', 'news', 'releases', 'season', 'shop']);
+  assert.deepEqual(Object.keys(notes).sort(), ['alert', 'contest', 'featured', 'news', 'releases', 'season', 'shop', 'things']);
 });
 
 // ───────────── In a real browser (screenshots with HS_SHOTS=<dir>) ─────────────
@@ -567,7 +567,7 @@ test('ways across in a real browser: a tab → Hammer AI already on that subject
       assert.match(await eta('release-form'), /^Zainstalowane launchery sprawdzają nową wersję kilka sekund po starcie i potem co 60 minut/);
       assert.equal(await eta('contest-form'), 'Launcher zobaczy to przy następnym odświeżeniu banera konkursu – zwykle w ciągu 5 minut.');
       for (const form of ['shop-packs-form', 'shop-gift-form', 'shop-prices-form']) assert.match(await eta(form), /^Launcher zobaczy to, gdy gracz otworzy Sklep/);
-      assert.equal(await page.locator('.launcher-eta').count(), 9);
+      assert.equal(await page.locator('.launcher-eta').count(), 10);
       // a link from elsewhere into the open panel (/admin#sklep) opens that tab
       await page.evaluate(() => { location.hash = '#sklep'; });
       await page.locator('#tab-sklep:not([hidden])').waitFor();

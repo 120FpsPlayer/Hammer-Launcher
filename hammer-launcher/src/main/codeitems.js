@@ -23,6 +23,10 @@
  * A gift code („Kod-prezent”, hammershop-bot/src/web/giftcodes.js – a giveaway or contest prize, or one the owner made)
  * is entered in the same field and gives młotki, Hammer+ and looks at once; the answer then also carries `gift` (see
  * cleanGift), which redeem passes on checked. Older launchers simply ignore it.
+ *
+ * Presents („Daj teraz” in the website's panel – hammershop-bot/src/web/drops.js): what the team gave this account without
+ * any code. The answer lists them as `gifts` [{ id, text (the owner's words), at, …like a gift }]; each is shown once
+ * (presents / presentSeen – the ids seen are kept under "_seen" for each account).
  * The same answer says what an active Hammer+ gives for free now (`plusSet` – the owner's switches „W Hammer+”) and what
  * it takes off the rest of the Sklep (`plusPercent`); both are kept under "_plus" for every account (plusset.js has
  * the default for a launcher that never had an answer).
@@ -100,12 +104,12 @@ function cleanTitles(raw) {
  *     had (the account had Hammer+ forever already), code? (the Hammer+ code to store – services.js takes it and does
  *     not pass it to the window) } | null, things: [{ key, kind, id, name, had, n? }], failed: [{ name, reason }] }
  */
-function cleanGift(raw) {
+function cleanGift(raw, { codeless = false } = {}) {
   if (!raw || typeof raw !== 'object') return null;
   const text = (v, max) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max) : '');
   const int = (v, max = Number.MAX_SAFE_INTEGER) => (Number.isInteger(v) && v >= 0 && v <= max ? v : null);
   const code = text(raw.code, 24).toUpperCase();
-  if (!/^[A-Z0-9_-]{4,24}$/.test(code)) return null;
+  if (!codeless && !/^[A-Z0-9_-]{4,24}$/.test(code)) return null;
   const coins = raw.hammers && typeof raw.hammers === 'object' && int(raw.hammers.amount, 1e7) ? { amount: raw.hammers.amount, balance: int(raw.hammers.balance) } : null;
   const p = raw.plus && typeof raw.plus === 'object' ? raw.plus : null;
   const plus = p && int(p.days, 3650) !== null
@@ -118,6 +122,16 @@ function cleanGift(raw) {
   }).filter(Boolean);
   const failed = (Array.isArray(raw.failed) ? raw.failed : []).slice(0, 24).map((f) => (f && typeof f === 'object' && text(f.name, 60) ? { name: text(f.name, 60), reason: text(f.reason, 200) } : null)).filter(Boolean);
   return { code, name: text(raw.name, 60) || 'Kod-prezent', already: raw.already === true, hammers: coins, plus, things, failed };
+}
+
+/** The presents of an account, from the shop's answer: cleanGift's shape and { id, text, at } – what cannot be read is left out. */
+function cleanPresents(raw) {
+  return (Array.isArray(raw) ? raw : []).slice(0, 12).flatMap((p) => {
+    const gift = /^[a-z0-9]{6,20}$/.test(p?.id ?? '') ? cleanGift({ ...p, code: '' }, { codeless: true }) : null;
+    if (!gift || !(gift.hammers || gift.plus || gift.things.some((t) => !t.had))) return [];
+    const text = typeof p.text === 'string' ? p.text.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200) : '';
+    return [{ ...gift, id: p.id, text, at: Number.isInteger(p.at) && p.at > 0 ? p.at : null }];
+  });
 }
 
 /**
@@ -181,7 +195,8 @@ function createCodeItems({ dir, shop, auth, account, now = () => Date.now() }) {
   async function keep(mc, answer) {
     const items = (Array.isArray(answer?.items) ? answer.items : []).slice(0, MAX_ITEMS).map(cleanItem).filter(Boolean);
     const titles = cleanTitles(answer?.titles);
-    read()[uuid(mc)] = { at: now(), items, ...(titles && { titles }) };
+    const gifts = cleanPresents(answer?.gifts);
+    read()[uuid(mc)] = { at: now(), items, ...(titles && { titles }), ...(gifts.length && { gifts }) };
     const set = cleanPlusSet(answer?.plusSet); // (an older website says nothing: the last set stays)
     if (set) read()._plus = { at: now(), set, percent: cleanPlusPercent(answer.plusPercent) };
     write();
@@ -275,13 +290,27 @@ function createCodeItems({ dir, shop, auth, account, now = () => Date.now() }) {
     return { items: items.map(decorate), unlocked: unlockedOf(items), plusSet: plusSet(), plusPercent: plusPercent(), titles: cleanTitles(read()[uuid(mc)]?.titles) ?? [] };
   }
 
+  const seenOf = (mc) => (Array.isArray(read()._seen?.[uuid(mc)]) ? read()._seen[uuid(mc)] : []);
+  /** The presents this account has not been shown yet, the oldest first. */
+  function presents(mc = account()?.id) {
+    const seen = seenOf(mc);
+    return cleanPresents(read()[uuid(mc)]?.gifts).filter((p) => !seen.includes(p.id)).reverse();
+  }
+  /** Shown: never again on this computer. */
+  function presentSeen(id, mc = account()?.id) {
+    const key = uuid(mc);
+    if (!key || !/^[a-z0-9]{6,20}$/.test(id ?? '') || seenOf(mc).includes(id)) return;
+    read()._seen = { ...(read()._seen ?? {}), [key]: [...seenOf(mc), id].slice(-40) };
+    write();
+  }
+
   /** The item cape the account holds for this cape id now – matched by the item, so an older picture still counts. */
   function capeItem(id, mc = account()?.id) {
     const item = itemOfCape(id);
     return item ? (held(mc).find((i) => i.type === 'cape' && itemOfCape(i.cape) === item) ?? null) : null;
   }
 
-  return { held, state, refresh, redeem, capeItem, unlocked: (mc) => unlockedOf(held(mc)), plusSet, plusPercent, pictureBytes, pictureUrl };
+  return { held, state, refresh, redeem, capeItem, presents, presentSeen, unlocked: (mc) => unlockedOf(held(mc)), plusSet, plusPercent, pictureBytes, pictureUrl };
 }
 
-module.exports = { createCodeItems, cleanItem, cleanTitles, cleanGift, unlockedOf, isItemCape, itemOfCape };
+module.exports = { createCodeItems, cleanItem, cleanTitles, cleanGift, cleanPresents, unlockedOf, isItemCape, itemOfCape };

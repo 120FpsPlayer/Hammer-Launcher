@@ -47,6 +47,7 @@ function refreshNotes(r = LAUNCHER_REFRESH) {
     alert: `Launcher zobaczy to przy następnym odświeżeniu – ${feed}.`,
     season: `Launcher zobaczy to przy następnym odświeżeniu – ${feed}. Gra z Hammer Client dostaje motyw przy starcie.`,
     featured: `Launcher zobaczy to przy następnym odświeżeniu listy serwerów – zwykle w ciągu ${r.featured} minut.`,
+    things: `Rzecz jest na koncie od razu. Okienko we włączonym launcherze wyskoczy ${feed.replace('gdy gracz', 'gdy ktoś')}.`,
     contest: `Launcher zobaczy to przy następnym odświeżeniu banera konkursu – zwykle w ciągu ${r.contest} minut.`,
     shop: `Launcher zobaczy to, gdy gracz otworzy Sklep – otwarty Sklep odświeża się najpóźniej po ${r.shop === 1 ? 'minucie' : `${r.shop} minutach`}.`,
     releases: `Zainstalowane launchery sprawdzają nową wersję kilka sekund po starcie i potem co ${r.update} minut – aktualizacja dojdzie do każdego najpóźniej po godzinie od włączenia.`,

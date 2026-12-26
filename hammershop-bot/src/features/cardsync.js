@@ -37,6 +37,8 @@ async function syncAll(client) {
         changed.push({ guild, res });
       }
       if (res.errors?.length) console.warn(`🔄 ${guild.name}: nie wszystkie karty dało się odświeżyć – ${res.errors.slice(0, 3).join(' · ')}`);
+      // tickets open since before a new look of their card (tickets.js LOOK)
+      await require('../tickets/tickets').redrawOpenTickets(guild).catch((err) => console.warn(`🎫 ${guild.name}: karty otwartych ticketów –`, err?.message ?? err));
     }
   } finally {
     running = false;

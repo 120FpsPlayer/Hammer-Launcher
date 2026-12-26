@@ -335,6 +335,20 @@ function mock() {
     };
     return { item: plus.codeItems.find((i) => i.id === 'd4e5f6a7b8'), already, ...codesState(), gift };
   }
+  /** „Prezent dla Ciebie!”: window.__present() plays the team giving everybody something (services.js 'gifts:new'). */
+  const presentsSeen = [];
+  window.__presentsSeen = presentsSeen;
+  window.__present = (over = {}) => {
+    wallet.hammers += 250;
+    plus.codeItems.unshift({ id: '5000000902', name: 'Tytuł: OG', description: '', og: false, plusOnly: false, until: null, at: Date.now(), shop: true, shopKey: 'title/title_og', type: 'cosmetic', slot: 'title', ref: 'title_og' });
+    shopTell();
+    const gift = {
+      id: 'aa11bb22cc', text: 'Dzięki, że jesteście z nami!', at: Date.now(), code: '', name: 'Prezent na święta', already: false, hammers: { amount: 250, balance: wallet.hammers }, plus: null,
+      things: [{ key: 'title/title_og', kind: 'title', id: 'title_og', name: 'Tytuł: OG', had: false }, { key: 'hat/santa', kind: 'hat', id: 'santa', name: 'Czapka: Mikołaja', had: true }], failed: [], ...over,
+    };
+    window.__emit('gifts:new', [gift]);
+    return gift;
+  };
   const codeUnlocked = () => {
     const out = { capes: [], wings: [], halo: [], hat: [], pet: [], trail: [], sword: [], pickaxe: [], bow: [], shield: [], axe: [], trident: [], title: [...EARNED, ...(window.__ceo ? ['title_ceo'] : [])], entrance: [], spray: [], emotes: [], skies: [], ...Object.fromEntries(WARDROBE.map((slot) => [slot, []])) };
     for (const i of plus.codeItems) {
@@ -1728,6 +1742,8 @@ function mock() {
     codes: {
       state: async () => codesState(),
       refresh: async () => (await wait(200), codesState()),
+      presents: async () => [],
+      presentSeen: async (id) => void presentsSeen.push(id),
       redeem: async (code, opts) => {
         await wait(300);
         const typed = String(code).trim().toUpperCase();

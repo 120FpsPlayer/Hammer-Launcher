@@ -1479,6 +1479,12 @@ textarea.input.prose{font-family:inherit;font-size:13.5px;line-height:1.5}
 .cg-title{position:relative;display:grid;gap:6px;min-width:0}
 .cg-name{font-size:21px;line-height:1.2;overflow-wrap:anywhere;background:linear-gradient(90deg,var(--gold2),var(--gold));-webkit-background-clip:text;background-clip:text;color:transparent}
 .cg-code{justify-self:start;max-width:100%;padding:3px 9px;border-radius:8px;border:1px dashed rgba(var(--gold-glow),.5);background:rgba(0,0,0,.28);color:var(--gold2);font:700 12.5px/1.3 ui-monospace,Consolas,monospace;letter-spacing:.08em;overflow-wrap:anywhere}
+.cg-from{color:var(--fg2,var(--muted));font-size:14px;line-height:1.45;overflow-wrap:anywhere}
+.cg.present .cg-head{border-color:rgba(var(--gold-glow),.7);box-shadow:0 0 44px rgba(var(--gold-glow),.28),inset 0 1px rgba(255,255,255,.1)}
+.cg.present .cg-box{animation:cgBox 2.6s ease-in-out infinite}
+@keyframes cgBox{0%,64%,100%{transform:none}70%{transform:rotate(-7deg) scale(1.05)}77%{transform:rotate(6deg) scale(1.07)}84%{transform:rotate(-3deg) scale(1.03)}}
+:root.fx-hold .cg.present .cg-box{animation:none}
+@media (prefers-reduced-motion:reduce){.cg.present .cg-box{animation:none}}
 .cg-list{display:grid;gap:8px}
 .cg-row{display:flex;align-items:center;gap:14px;min-width:0;padding:10px 14px 10px 10px;border-radius:14px;border:1px solid var(--line2);background:linear-gradient(180deg,rgba(255,255,255,.035),rgba(255,255,255,.01)),var(--panel2);box-shadow:inset 0 1px rgba(255,255,255,.05)}
 .cg-row.coins,.cg-row.plus{border-color:rgba(var(--gold-glow),.4);background:radial-gradient(120% 180% at 0% 50%,rgba(var(--gold-glow),.14),transparent 60%),var(--panel2)}
@@ -1509,7 +1515,7 @@ textarea.input.prose{font-family:inherit;font-size:13.5px;line-height:1.5}
 .cg-tag.ok{color:var(--ok);border-color:color-mix(in srgb,var(--ok) 50%,transparent);background:color-mix(in srgb,var(--ok) 10%,transparent)}
 .cg-tag.bad{color:var(--warn);border-color:color-mix(in srgb,var(--warn) 50%,transparent)}
 .cg-hint{margin:0}
-@media (max-width:620px){.cg-head{flex-direction:column;text-align:center}.cg-code{justify-self:center}.cg-row{flex-wrap:wrap}.cg-text{flex:1 1 160px}.cg-tag{margin-left:72px}}
+@media (max-width:620px){.cg-head{flex-direction:column;text-align:center}.cg-code,.cg-from{justify-self:center}.cg-row{flex-wrap:wrap}.cg-text{flex:1 1 160px}.cg-tag{margin-left:72px}}
 @media (prefers-reduced-motion:reduce){.cg-glow{animation:none}}
 
 /* ── Muzyka w launcherze: the speaker next to Hammer+ in the title bar (js/sound.js) ── */

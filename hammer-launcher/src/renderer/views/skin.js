@@ -1355,6 +1355,14 @@
     const offShop = bus.on('hammers', () => {
       if (data && !body.contains(document.activeElement?.closest?.('input, textarea') ?? null)) draw();
     });
+    // „Prezent dla Ciebie!” (views/codegift.js): what the team gave is on the shelves at once.
+    const offCodes = bus.on('codes', async () => {
+      const held = data && (await api.codes.state().catch(() => null));
+      if (!held || !alive) return;
+      codes = held;
+      await reloadLooks();
+      if (alive) draw();
+    });
     // A limited edition has just started or ended (js/limited.js): its tile says so at once.
     const offLimited = bus.on('limited', () => {
       if (data && !body.contains(document.activeElement?.closest?.('input, textarea') ?? null)) draw();
@@ -1368,6 +1376,7 @@
       offEffects();
       offShop();
       offLimited();
+      offCodes();
     };
   }
 

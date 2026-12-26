@@ -35,6 +35,7 @@ const AREAS = [
   [/^🎥 (?:Nowy streamer|Zmieniono streamera|Usunięto streamera)/, 'partners', 'streamers'], // (a streamer is added, changed and removed in the same tab)
   [/^🤝/, 'partners'],
   [/^🎬 (?:Nowy twórca Media|Zmienione dane twórcy Media|Usunięty twórca Media)/, 'media'], // /admin → „Media” (src/web/mediaadmin.js)
+  [/^🎀/, 'things'], // /admin → „Przedmioty” (src/web/thingsadmin.js)
   [/^🏷️|^🎬|^🎁/, 'codes'],
   [/^⭐/, 'featured'],
   [/^🖼️|^📊|^⛔|^✅/, 'community'],
@@ -69,6 +70,7 @@ const LOOKS = {
   partners: ['🤝', 'Partnerstwa', 'partnerstwa'],
   streamers: ['🎥', 'Streamerzy', 'partnerstwa'],
   codes: ['🏷️', 'Kody', 'kody'],
+  things: ['🎀', 'Przedmioty', 'przedmioty'],
   media: ['🎬', 'Media', 'media'],
   featured: ['⭐', 'Polecane serwery', 'serwery'],
   community: ['🖼️', 'Społeczność', 'spolecznosc'],

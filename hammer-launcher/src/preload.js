@@ -236,6 +236,8 @@ const api = {
   codes: {
     state: () => call('codes:state'),
     refresh: () => call('codes:refresh'),
+    presents: () => call('codes:presents'),
+    presentSeen: (id) => call('codes:present-seen', id),
     redeem: (code, opts) => call('codes:redeem', code, opts?.from === 'shop' ? { from: 'shop' } : undefined),
     wear: (id) => call('codes:wear', id),
   },

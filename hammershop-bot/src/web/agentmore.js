@@ -53,6 +53,8 @@ const WHERE = Object.freeze({
   'konkurs na zrzut (nowy, zamknięcie, zwycięzcy)': 'Panel admina → Konkursy',
   'ceny w Sklepie, dzienny prezent, okazja dnia, co jest w Hammer+ i zniżka z Hammer+': 'Panel admina → Sklep',
   'cennik Hammer+, paczki młotków (ile i za ile), oferty za prawdziwe pieniądze i subskrypcje (anulowanie)': 'Panel admina → Hammer+',
+  'danie rzeczy, młotków albo Hammer+ wszystkim graczom naraz (też nowym do wybranej daty) i cofnięcie tego': 'Panel admina → Przedmioty → „Daj graczom”',
+  'zmiana warunku albo daty tytułu do zdobycia (OG, Weteran…), kto ma daną rzecz, zabranie rzeczy graczowi': 'Panel admina → Przedmioty',
   'peleryna z obrazka albo skórka na kod (wgranie pliku), zmiana i usunięcie kodu': 'Panel admina → Kody',
   'wgranie instalatora launchera z komputera': 'Panel admina → Wersje launchera → „1. Wgraj instalator”',
   'powrót do starszej wersji launchera, usunięcie wersji': 'Panel admina → Wersje launchera',

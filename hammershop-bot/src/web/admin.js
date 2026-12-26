@@ -116,6 +116,7 @@
  *                                n, at, until, holds }], … }
  *   GET    shop                  → „Sklep” (Hammer Launcher's site – src/web/shop.js): { packs, standardPacks, daily, deal,
  *                                  today, dealPick, kinds, things, stats, top, recent, currency, minimum, canEdit }
+ *   …      things…               „Przedmioty”: every thing, rozdania („daj wszystkim”), titles to earn – src/web/thingsadmin.js
  *   GET    shop/wallet?nick=     → { wallet | null, account { mc, nick } } – one account's młotki, purchases and history
  *   GET    shop/wallets?q=&page=&limit=  → „Najbogatsze portfele”: every wallet, the most młotki first – { items: [{ mc,
  *                                  nick, hammers, things, spent }], total, page, pages, limit, q }
@@ -892,6 +893,8 @@ async function api(req, res, url, h) {
     if ((route === 'offers' || route === 'subscriptions') && profile.launcher) return require('./offersadmin').handle(req, res, url, h, { head: route, arg: null, method, owner, ownerOnly, log, user, readBytes });
     // „Media” – creators of the 🎬 Media programme and their films for the team (src/web/mediaadmin.js)
     if (head === 'votes' && profile.launcher) return require('./polls').admin(req, res, h, { arg, method });
+    // „Przedmioty”: every thing of the launcher, rozdania, titles to earn, one player (src/web/thingsadmin.js)
+    if (head === 'things' && profile.launcher) return require('./thingsadmin').handle(req, res, url, h, { arg, method, owner, log, user });
     if (head === 'media' && profile.launcher) return require('./mediaadmin').handle(req, res, url, h, { head, arg, method, owner, log, user });
     return h.fail(res, 404, 'Nie znaleziono');
   }
@@ -969,6 +972,7 @@ async function api(req, res, url, h) {
   }
 
   if (head === 'media' && profile.launcher) return require('./mediaadmin').handle(req, res, url, h, { head, arg, method, owner, log, user });
+  if (head === 'things' && profile.launcher) return require('./thingsadmin').handle(req, res, url, h, { arg, method, owner, log, user });
 
   const body = method === 'DELETE' ? {} : await h.jsonBody(req);
 

@@ -10,7 +10,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { tmpDir, plusKeys } = require('./helpers');
 const { DEFAULT_PLUS_SET } = require('../src/main/plusset');
-const { createCodeItems, cleanItem, cleanGift, unlockedOf, isItemCape, itemOfCape } = require('../src/main/codeitems');
+const { createCodeItems, cleanItem, cleanGift, cleanPresents, unlockedOf, isItemCape, itemOfCape } = require('../src/main/codeitems');
 const { launcherFile } = require('../src/main/hammerclient');
 const { createServices } = require('../src/main/services');
 const { sanitize, plusOnly, DEFAULT_SETTINGS } = require('../src/main/settings');
@@ -40,7 +40,7 @@ function fakeShop(start = []) {
     if (shop.mode === 'down') throw new Error('ECONNREFUSED');
     if (/^\/api\/launcher\/items\/[0-9a-f]{16}\.png$/.test(u.pathname)) return { status: 200, arrayBuffer: async () => PNG.buffer.slice(PNG.byteOffset, PNG.byteOffset + PNG.length) };
     // plusSet / plusPercent: what an active Hammer+ gives now (the owner's switches „W Hammer+”) – an older website says nothing
-    if (u.pathname === '/api/launcher/items') return answer(200, { items: shop.held, unlocked: {}, ...(shop.plusSet && { plusSet: shop.plusSet, plusPercent: shop.plusPercent }), ...(shop.titles && { titles: shop.titles }) });
+    if (u.pathname === '/api/launcher/items') return answer(200, { items: shop.held, unlocked: {}, ...(shop.plusSet && { plusSet: shop.plusSet, plusPercent: shop.plusPercent }), ...(shop.titles && { titles: shop.titles }), ...(shop.presents && { gifts: shop.presents }) });
     if (u.pathname === '/api/launcher/items/redeem' && shop.gifts[String(body.code).toUpperCase()]) {
       // a gift code (hammershop-bot/src/web/giftcodes.js): what it gave, and the first item on a code for older launchers
       const code = String(body.code).toUpperCase();
@@ -200,6 +200,67 @@ test('services: a gift code stores its Hammer+ code for the account, asks for th
   await s.codes.redeem('HG-ABCD-EFGH-JKLM', { from: 'elsewhere' });
   const sent = shop.calls.filter((c) => c.path === '/api/launcher/items/redeem').map((c) => c.body.from ?? null);
   assert.deepEqual(sent, [null, null, 'shop', null]);
+});
+
+test('presents: what the team gave without a code is told once per account – the feed makes the launcher ask within minutes', async () => {
+  const keys = plusKeys();
+  const shop = fakeShop();
+  const events = [];
+  const account = { id: MC, name: 'Gracz', addedAt: 1 };
+  const until = Math.floor(Date.now() / 1000) + 7 * 86400;
+  let feedAt = 1000; // the last present the website knows of
+  let plusReady = false;
+  const root = tmpDir();
+  const make = () => createServices({
+    root,
+    config: { brand: 'HammerShop', website: 'https://hammerclient.com', plusPublicKey: keys.publicKey, server: { address: '' } },
+    accounts: { list: () => [account], launchAuth: async () => ({ id: MC, name: 'Gracz', accessToken: 'mc-token' }) },
+    fetchFn: async (url, opts = {}) => {
+      const { pathname } = new URL(url);
+      const json = (body) => ({ status: 200, ok: true, text: async () => JSON.stringify(body), json: async () => body });
+      if (pathname === '/api/launcher/news') return json({ news: [], alert: null, release: null, season: null, gifts: feedAt });
+      if (pathname === '/api/launcher/plus' && opts.headers?.['x-minecraft-token'] && plusReady) return json({ code: keys.code({ mc: MC, exp: until, id: 'a1a2a3a4a5a6a7a8' }), until });
+      return shop.fetch(url, opts);
+    },
+    emit: (channel, payload) => events.push([channel, payload]),
+    giftsSpread: 0,
+  });
+  const told = () => events.filter(([c]) => c === 'gifts:new').map(([, p]) => p);
+  let s = make();
+  s.settings.set({ selectedAccount: MC });
+  assert.deepEqual(await s.codes.presents(), []);
+  await s.news.get?.();
+  await s.news.refresh({ force: true });
+
+  // the owner clicks „Daj teraz”: the crown, 100 młotków and a week of Hammer+
+  const gift = { id: 'aa11bb22cc', text: 'Dzięki!', at: 5, code: '', name: 'Prezent na święta', hammers: { amount: 100 }, plus: { days: 7, until: null, had: false }, things: [{ key: 'hat/crown', kind: 'hat', id: 'crown', name: 'Czapka: Korona', had: false }], failed: [] };
+  shop.presents = [gift];
+  shop.held.unshift({ ...CROWN, shop: true });
+  plusReady = true;
+  feedAt = 2000;
+  await s.news.refresh({ force: true });
+  for (let i = 0; i < 100 && !told().length; i += 1) await new Promise((r) => setTimeout(r, 10));
+  assert.equal(told().length, 1, 'asked by itself after the feed');
+  assert.deepEqual(told()[0].map((g) => [g.id, g.name, g.text, g.hammers.amount, g.things[0].key]), [['aa11bb22cc', 'Prezent na święta', 'Dzięki!', 100, 'hat/crown']]);
+  assert.deepEqual(told()[0][0].plus, { days: 7, had: false, until, active: true }, 'Hammer+ came with it by itself');
+  assert.deepEqual(s.plus.cosmetics().owned.hat, ['crown']);
+
+  // until the window has shown it, it is told again – after that never, also after a restart
+  assert.equal((await s.codes.presents()).length, 1);
+  s.codes.presentSeen('aa11bb22cc');
+  assert.deepEqual(await s.codes.presents(), []);
+  s = make();
+  assert.deepEqual(await s.codes.presents(), []);
+  // the same feed again: nothing is asked
+  const calls = shop.calls.length;
+  await s.news.refresh({ force: true });
+  await s.news.refresh({ force: true });
+  await new Promise((r) => setTimeout(r, 30));
+  assert.equal(shop.calls.slice(calls).filter((c) => c.path === '/api/launcher/items').length, 0);
+
+  // what cannot be read, and what gave nothing new, is no present
+  assert.deepEqual(cleanPresents([{ id: '../x', name: 'a', hammers: { amount: 5 } }, { id: 'aabbccddee', name: 'b' }, { id: 'aabbccddff', name: 'c', things: [{ key: 'hat/crown', name: 'x', had: true }] }, null]), []);
+  assert.equal(cleanGift({ name: 'x', hammers: { amount: 5 } }), null, 'a gift code still needs its code');
 });
 
 test('Hammer Client gets "unlocked" only when something is held – and may wear an item cape', () => {

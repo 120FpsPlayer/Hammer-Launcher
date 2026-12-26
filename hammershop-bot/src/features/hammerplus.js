@@ -85,7 +85,7 @@ async function lookup(nick, fetchFn = fetcher ?? globalThis.fetch) {
   } catch {
     throw new UserError(NO_CONNECTION);
   }
-  if (res.status === 404 || res.status === 204) throw new UserError(unknownNick(name));
+  if (res.status === 404 || res.status === 204) throw Object.assign(new UserError(unknownNick(name)), { missing: true }); // (missing: nobody has this nick – not „Mojang is away”)
   if (res.status === 429) throw new UserError('Mojang chwilowo ogranicza liczbę zapytań – żaden kod nie został wystawiony. Spróbuj ponownie za minutę.');
   if (!res.ok) throw new UserError(NO_CONNECTION);
   const body = await res.json().catch(() => null);
