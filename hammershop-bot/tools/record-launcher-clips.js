@@ -636,7 +636,8 @@ async function record(browser, mock, page0, name, clip, version) {
  * The page's screenshots of the launcher, from the same interface and data as the clips (1240×780 window, drawn at 2×):
  * the hero (hero-1400.webp, hero-820.webp, graj.jpg), the feature tabs (instancje / mody / optymalizacja / sklep /
  * skorka / znajomi – .webp + .jpg, 1100 px), the theme deck (motyw-*.webp – the top 372 px of Graj in every theme,
- * Hammer+ on) and the picture for sharing (og.jpg, 1200×630: the Graj screen).
+ * Hammer+ on). The picture for sharing (og.jpg) is not one of them: it is a drawing with words of its own, made by
+ * render-og-image.js from the new hero – the last step here. (A plain screenshot stood in its place from 22 to 26 December.)
  */
 const STILLS = [
   { name: 'graj', files: [['hero-1400.webp', 1400], ['hero-820.webp', 820], ['graj.jpg', 1400]], async before() {} },
@@ -667,10 +668,10 @@ const STILLS = [
 ];
 const THEME_STILLS = [['default', 'motyw-domyslny'], ['nether', 'motyw-nether'], ['end', 'motyw-end'], ['ocean', 'motyw-ocean'], ['cherry', 'motyw-wisnia'], ['deepdark', 'motyw-mrok']];
 
-/** One PNG → the page's files: WebP (quality 78) or JPEG, scaled to the width given (or cut to w×h). */
-function encodeStill(png, file, width, height = null) {
+/** One PNG → the page's files: WebP (quality 78) or JPEG, scaled to the width given. */
+function encodeStill(png, file, width) {
   const out = path.join(SHOTS, file);
-  const scale = height ? `scale=${width}:${height}:force_original_aspect_ratio=increase:flags=lanczos,crop=${width}:${height}:0:0` : `scale=${width}:-2:flags=lanczos`;
+  const scale = `scale=${width}:-2:flags=lanczos`;
   if (file.endsWith('.webp')) ffmpeg(['-i', png, '-vf', scale, '-c:v', 'libwebp', '-quality', '78', '-compression_level', '6', out]);
   else ffmpeg(['-i', png, '-vf', scale, '-q:v', '4', out]);
   return `${file} ${Math.round(fs.statSync(out).size / 1024)} KB`;
@@ -696,7 +697,6 @@ async function stills(browser, mock, page0, version) {
       await noToasts(page);
       const png = path.join(dir, `${still.name}.png`);
       await page.screenshot({ path: png });
-      if (still.name === 'graj') console.log(`✓ ${encodeStill(png, 'og.jpg', 1200, 630)}`);
       await context.close();
       if (errors.length) console.warn(`  ${still.name}: błędy na stronie launchera: ${errors.join(' | ')}`);
       console.log(`✓ ${still.files.map(([file, width]) => encodeStill(png, file, width)).join(', ')}`);
@@ -718,6 +718,7 @@ async function stills(browser, mock, page0, version) {
       console.log(`✓ ${encodeStill(png, `${file}.webp`, 1240)}`);
     }
     await context.close();
+    execFileSync(process.execPath, [path.join(__dirname, 'render-og-image.js')], { stdio: 'inherit' });
   } finally {
     if (KEEP) console.log(`  zrzuty PNG: ${dir}`);
     else fs.rmSync(dir, { recursive: true, force: true });
