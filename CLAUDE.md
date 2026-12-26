@@ -1128,6 +1128,11 @@ AI panel („Jarvis”) begins with nothing else.
   Also there: one of the few thousand files of a new version arriving damaged stopped the start – `installer.healing` fetches it again by itself.
   And once in a few hundred starts C2ME's threads run into Mixin while it is still setting up („Konflikt modów (Mixin)”, `ConcurrentModificationException`
   in `MixinCoprocessors`, 26.4.1): `launch.js` `STUMBLED` starts the game once more by itself (event `again`), never after three minutes, never twice.
+  **The launcher names the guilty mod** (the owner, 26 December, a player's recording: „pisze, że jakieś problemy z kartą graficzną” after `/totemTweaks` on
+  1.21.4): 2.0.5 took „GL Caps: Using framebuffer using OpenGL 3.2” – a line of **every** crash report of that game – for a driver problem, so any crash read so.
+  `src/main/crashmod.js` reads the stack of the crash report (root cause first), finds the jar in mods/ that holds the class (or the mixin's mod id) and the
+  Konsola says „Zawinił mod „X”” / „Najpewniej zawinił …” with what to click; only for a crash no rule of `crash.js` knows. The mod itself: Totem Tweaks 1.3.0
+  calls a method 1.21.4 does not have – with and without Hammer Client; its 1.0.1 (for 1.21.4) works (both seen live).
 - **„Ping sklep”** (bot only, live after „Wdróż”; the owner, 18 December: „ping sklep, który o 12:00 … pinguje
   wszystkich z rolą ping sklep codziennie o 12 na kanale oferty dnia”): a new notification role **🛒 Ping sklep**
   (`pingShop`, layout after 🤝 Ping partnerski; in #role, the „Powiadomienia” DM list and Hammer AI's

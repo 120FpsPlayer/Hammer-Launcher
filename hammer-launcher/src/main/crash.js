@@ -83,6 +83,7 @@ function analyze({ code, signal, crashReport = '', log = '' } = {}) {
   }
   const reason = /^Description: (.+)$/m.exec(crashReport)?.[1];
   return {
+    unknown: true, // no rule knows it: launch.js asks crashmod.js which mod it was
     title: 'Gra niespodziewanie się zamknęła',
     hints: ['Otwórz konsolę, żeby zobaczyć szczegóły, albo wyślij nam log na Discordzie.', 'Jeśli dodano nowe mody, spróbuj je wyłączyć.'],
     details: reason ? [reason] : code != null ? [`Kod wyjścia: ${code}`] : [],

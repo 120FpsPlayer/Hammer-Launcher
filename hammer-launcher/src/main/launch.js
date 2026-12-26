@@ -12,6 +12,7 @@ const { EventEmitter } = require('node:events');
 const { launch, createMinecraftProcessWatcher } = require('@xmcl/core');
 const { recommendMemory, initialMemory, effectivePreset, jvmArgs, memoryFromCustom } = require('./jvm');
 const { analyze } = require('./crash');
+const { culprit, explain } = require('./crashmod');
 
 const PRIORITY = { normal: os.constants.priority.PRIORITY_NORMAL, above_normal: os.constants.priority.PRIORITY_ABOVE_NORMAL, high: os.constants.priority.PRIORITY_HIGH };
 
@@ -320,9 +321,14 @@ class GameManager extends EventEmitter {
       this.lastLogs.set(instance.id, logs);
       ending.over();
       if (ending.quitting && !stopped) code = 0;
-      const report = crashReport || (code !== 0 ? newestCrashReport(instance.dir, startedAt) : '');
+      const report = (code !== 0 ? newestCrashReport(instance.dir, startedAt) : '') || crashReport; // (the file is whole, what the game printed comes in pieces)
       // A game the player stopped is killed (on Windows its exit code is 1): an ordinary end, not a crash.
-      const crash = stopped || ending.quitting ? null : analyze({ code, signal, crashReport: report, log: logs.slice(-400).map((l) => l.line).join('\n') });
+      let crash = stopped || ending.quitting ? null : analyze({ code, signal, crashReport: report, log: logs.slice(-400).map((l) => l.line).join('\n') });
+      if (crash?.unknown) {
+        const mod = report ? culprit(instance.dir, report) : null;
+        crash = mod ? explain(crash, mod, instance.mcVersion) : crash;
+        delete crash.unknown;
+      }
       const playedMs = Date.now() - startedAt;
       this.emit('state', { instanceId: instance.id, state: crash && code !== 0 ? 'crashed' : 'exited', code, crash, playedMs, ...(stopped ? { stopped: true } : {}), ...mark });
       onExit?.({ code, crash, playedMs });
