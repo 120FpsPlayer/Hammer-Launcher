@@ -67,6 +67,22 @@ function threads() {
   say(run(exe('jhsdb'), ['jstack', '--mixed', '--pid', String(child.pid)], 60_000).slice(0, 60_000));
 }
 
+/**
+ * What clicks the window's X on Windows: WM_SYSCOMMAND with SC_CLOSE, as a real click does (taskkill's bare WM_CLOSE never reaches a
+ * game on LWJGL 2). A small program made once, before a game runs: PowerShell compiling it beside a game that eats every core took
+ * longer than half a minute, and then nobody had asked the game to close at all.
+ */
+let closerExe = null;
+function closer() {
+  if (closerExe) return closerExe;
+  const exe = path.join(os.tmpdir(), `hammer-close-${process.pid}.exe`);
+  const cs = `using System; using System.Diagnostics; using System.Runtime.InteropServices; public class W { [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l); public static void Main(string[] a) { Process p = Process.GetProcessById(int.Parse(a[0])); Console.WriteLine("window: " + p.MainWindowTitle + " " + (p.MainWindowHandle != IntPtr.Zero && PostMessage(p.MainWindowHandle, 0x0112, new IntPtr(0xF060), IntPtr.Zero))); } }`;
+  const ps = `$ProgressPreference = 'SilentlyContinue'; Add-Type -TypeDefinition '${cs}' -OutputAssembly '${exe}' -OutputType ConsoleApplication`;
+  const out = run('powershell', ['-NoProfile', '-EncodedCommand', Buffer.from(ps, 'utf16le').toString('base64')], 180_000);
+  if (!fs.existsSync(exe)) throw new Error(`the program that clicks the X was not made: ${out.split('\n').slice(1).join(' ')}`);
+  return (closerExe = exe);
+}
+
 const { createHost } = require(path.join(L, 'src/main/host'));
 // (1.16.4 – 1.16.5 ask Microsoft whether the account may play online and leave --server alone when it may not: the made-up
 // account of this test ends in the menu there; with no connection to Microsoft – on our own machine – they do join.)
@@ -117,11 +133,16 @@ async function play(inst, from, opts) {
   const level = path.join(dir, 'saves', 'World', 'level.dat');
   const writtenAt = () => (fs.existsSync(level) ? fs.statSync(level).mtimeMs : 0);
   const before = writtenAt();
+  let clicked = true;
   const asked = Date.now();
   if (process.platform === 'win32') {
-    // What a click on the X sends: WM_SYSCOMMAND with SC_CLOSE. (taskkill's bare WM_CLOSE never reaches a game on LWJGL 2.)
-    const ps = `$p = Get-Process -Id ${child.pid}; Add-Type 'using System; using System.Runtime.InteropServices; public class W { [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l); }'; Write-Output ('window: ' + $p.MainWindowTitle + ' ' + [W]::PostMessage($p.MainWindowHandle, 0x0112, [IntPtr]0xF060, [IntPtr]::Zero))`;
-    say(run('powershell', ['-NoProfile', '-EncodedCommand', Buffer.from(ps, 'utf16le').toString('base64')]).split('\n').slice(1).join(' ').trim());
+    for (let i = 0; i < 4 && alive(); i += 1) {
+      const r = spawnSync(closer(), [String(child.pid)], { encoding: 'utf8', timeout: 15_000 });
+      clicked = /True/.test(r.stdout ?? '');
+      say((r.stdout ?? '').trim() || `window: no answer (${r.status ?? r.signal ?? r.error?.message}) ${r.stderr ?? ''}`);
+      if (clicked) break;
+      await sleep(1500);
+    }
   } else {
     const w = spawnSync('xdotool', ['search', '--onlyvisible', '--name', 'Minecraft'], { encoding: 'utf8' }).stdout.trim().split('\n').pop();
     say(run('python3', [path.join(__dirname, 'close-window.py'), w]).trim());
@@ -140,10 +161,11 @@ async function play(inst, from, opts) {
   for (const f of fs.readdirSync(dir).filter((n) => /^hs_err/.test(n))) say(fs.readFileSync(path.join(dir, f), 'utf8').slice(0, 9000));
   if (hung) child.kill('SIGKILL');
   for (let i = 0; i < 50 && services.games.isRunning(inst.id); i += 1) await sleep(200);
-  return results.push({ ok, text: `from the ${from}: ${hung ? `STILL RUNNING after ${ms} ms` : `closed after ${ms} ms, code ${child.exitCode}`}${said ? '' : ', never said „Stopping!”'}${saved ? '' : ', the world was not saved'}${closed ? ', the launcher had to end it' : ''}; the launcher: ${states.join(' → ')}` });
+  return results.push({ ok, text: `from the ${from}: ${hung ? `STILL RUNNING after ${ms} ms` : `closed after ${ms} ms, code ${child.exitCode}`}${said ? '' : ', never said „Stopping!”'}${saved ? '' : ', the world was not saved'}${closed ? ', the launcher had to end it' : ''}${clicked ? '' : ' (THE TEST could not click the X)'}; the launcher: ${states.join(' → ')}` });
 }
 
 (async () => {
+  if (process.platform === 'win32') closer();
   services.settings.set({ gpuPreference: false, processPriority: 'normal', memoryMb: 2560, concurrentDownloads: 24 });
   const inst = services.instances.create({ name: 'Quit', mcVersion: MC, loader: 'fabric', optimized: false, hammerClient: true });
   const dir = services.instances.dir(inst.id);

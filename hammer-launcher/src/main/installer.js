@@ -58,11 +58,29 @@ const NET_CODES = {
   EBUSY: 'Plik jest używany przez inny program',
 };
 
+/** The single errors of one download round (hundreds of files fail together as one AggregateError). */
+const flatErrors = (e) => (e instanceof AggregateError || Array.isArray(e?.errors) ? e.errors.flatMap(flatErrors) : [e]);
+
+/**
+ * Runs a download round again when all that went wrong is a file that arrived damaged: one of the few thousand of a new game version
+ * is enough to stop the start, and the next round fetches just that one. Anything else (no internet, no room on the disk) is an error
+ * at once – broken connections were tried again already, by the dispatcher.
+ */
+async function healing(round, tries = 2) {
+  for (let left = tries; ; left -= 1) {
+    try {
+      return await round();
+    } catch (err) {
+      const all = flatErrors(err);
+      if (left <= 0 || !all.length || !all.every((e) => /Checksum/i.test(e?.name ?? ''))) throw err;
+    }
+  }
+}
+
 /** One readable Polish sentence for download / install errors (AggregateError has no message of its own). */
 function describeError(err) {
-  const flat = (e) => (e instanceof AggregateError || Array.isArray(e?.errors) ? e.errors.flatMap(flat) : [e]);
   const parts = new Set();
-  for (const e of flat(err)) {
+  for (const e of flatErrors(err)) {
     const inner = e?.cause ?? e?.error ?? e;
     const code = inner?.code ?? e?.code;
     const url = e?.url ?? e?.urls?.[0] ?? inner?.url;
@@ -161,14 +179,14 @@ async function prepareInstance({ paths, instance, settings, progress, instances,
   try {
     // "Napraw instancję" sets verifyFiles: one start that checks every file again and installs the loader anew.
     const full = Boolean(instance.verifyFiles);
-    const vanilla = await ensureMinecraft(paths, instance.mcVersion, { progress, dispatcher, full });
+    const vanilla = await healing(() => ensureMinecraft(paths, instance.mcVersion, { progress, dispatcher, full }));
     const gameMajor = majorOf(vanilla);
     const raised = Number.isInteger(minJava) && minJava > gameMajor;
     const component = raised ? componentFor(minJava) : componentOf(vanilla);
     const custom = instance.javaPath || settings.javaPath;
     const ownJava = Boolean(custom && fs.existsSync(custom));
     if (full && !ownJava) fs.rmSync(path.join(runtimeDir(paths, component), '.hammer-ok'), { force: true }); // Java is checked again too
-    const javaPath = ownJava ? custom : await ensureJava(paths, component, { progress, dispatcher });
+    const javaPath = ownJava ? custom : await healing(() => ensureJava(paths, component, { progress, dispatcher }));
     let versionId = instance.mcVersion;
     let loaderVersion = instance.loaderVersion;
     const key = `${instance.mcVersion}|${instance.loader}|${instance.loaderVersion ?? ''}`;
@@ -177,10 +195,12 @@ async function prepareInstance({ paths, instance, settings, progress, instances,
         versionId = instance.versionId;
         if (instance.loader === 'fabric' && legacyFabric.isLegacy(instance.mcVersion)) legacyFabric.repairLegacyFabric({ minecraftVersion: instance.mcVersion, id: versionId, minecraft: paths.root });
         const resolved = await Version.parse(paths.root, versionId);
-        const libs = installer.installLibrariesTask(resolved, { dispatcher });
-        await libs.startAndWait(progress?.context('loader', libs, 'Sprawdzanie bibliotek loadera'));
+        await healing(() => {
+          const libs = installer.installLibrariesTask(resolved, { dispatcher });
+          return libs.startAndWait(progress?.context('loader', libs, 'Sprawdzanie bibliotek loadera'));
+        });
       } else {
-        const res = await ensureLoader(paths, instance, { java: javaPath, progress, dispatcher });
+        const res = await healing(() => ensureLoader(paths, instance, { java: javaPath, progress, dispatcher }));
         versionId = res.id;
         loaderVersion = res.version;
       }
@@ -195,4 +215,4 @@ async function prepareInstance({ paths, instance, settings, progress, instances,
   }
 }
 
-module.exports = { prepareInstance, ensureMinecraft, ensureLoader, createDispatcher, describeError, validVersionJson, gameJarOk, LOADER_NAMES, versionJsonPath };
+module.exports = { healing, prepareInstance, ensureMinecraft, ensureLoader, createDispatcher, describeError, validVersionJson, gameJarOk, LOADER_NAMES, versionJsonPath };

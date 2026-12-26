@@ -1,0 +1,155 @@
+{
+ "total": 1399,
+ "at": {
+  "cover": 8,
+  "bez": 64,
+  "plis": 122,
+  "ok": 146,
+  "nie": 212,
+  "bum": 249,
+  "why": 307,
+  "rules": 400,
+  "gone": 486,
+  "dust": 535,
+  "ale": 617,
+  "free": 687,
+  "l1": 747,
+  "l2": 789,
+  "l3": 829,
+  "l4": 867,
+  "fake": 913,
+  "dont": 953,
+  "real": 993,
+  "end": 1092,
+  "vs": 1144,
+  "card": 1251,
+  "loop": 1367
+ },
+ "lines": [
+  {
+   "f": 12,
+   "t": "*KIEDY* *NON* *PREMIUM?!*",
+   "fill": "red",
+   "who": "crowd",
+   "until": 63
+  },
+  {
+   "f": 64,
+   "t": "*BEZ* *PREMKI* *NIE* *GRAM!*",
+   "fill": "red",
+   "who": "crowd",
+   "until": 121
+  },
+  {
+   "f": 122,
+   "t": "*PLIS!*",
+   "fill": "red",
+   "who": "crowd",
+   "until": 145
+  },
+  {
+   "f": 154,
+   "t": "OK.",
+   "until": 175
+  },
+  {
+   "f": 176,
+   "t": "SŁUCHAJCIE.",
+   "until": 211
+  },
+  {
+   "f": 220,
+   "t": "NON PREMIUM",
+   "until": 248
+  },
+  {
+   "f": 249,
+   "t": "*NIE* *BĘDZIE.*",
+   "fill": "red",
+   "until": 306
+  },
+  {
+   "f": 315,
+   "t": "ZA MINECRAFTA TRZEBA *ZAPŁACIĆ.*",
+   "until": 399
+  },
+  {
+   "f": 400,
+   "t": "TAKIE SĄ ZASADY *MOJANGU.*",
+   "until": 485
+  },
+  {
+   "f": 494,
+   "t": "ZŁAMIEMY JE?",
+   "until": 534
+  },
+  {
+   "f": 535,
+   "t": "LAUNCHER *MOŻE* *ZNIKNĄĆ.*",
+   "fill": "red",
+   "until": 616
+  },
+  {
+   "f": 625,
+   "t": "ALE MASZ MINECRAFTA?",
+   "until": 686
+  },
+  {
+   "f": 687,
+   "t": "TO RESZTA *ZA* *DARMO:*",
+   "fill": "green",
+   "until": 746
+  },
+  {
+   "f": 747,
+   "t": "*MODY* *NA* *FPS*",
+   "until": 788
+  },
+  {
+   "f": 789,
+   "t": "*100+* *MODUŁÓW*",
+   "until": 828
+  },
+  {
+   "f": 829,
+   "t": "*OD* *1.8.9*",
+   "until": 866
+  },
+  {
+   "f": 867,
+   "t": "*ZERO* *REKLAM*",
+   "until": 912
+  },
+  {
+   "f": 923,
+   "t": "PODRÓBKI?",
+   "until": 952
+  },
+  {
+   "f": 953,
+   "t": "*NIE* *KLIKAJ.*",
+   "fill": "red",
+   "until": 992
+  },
+  {
+   "f": 993,
+   "t": "PRAWDZIWY JEST *TYLKO* *JEDEN.*",
+   "until": 1091
+  },
+  {
+   "f": 1100,
+   "t": "NA CZYM GRASZ?",
+   "until": 1143
+  },
+  {
+   "f": 1144,
+   "t": "*1.8* CZY *26?*",
+   "until": 1187
+  },
+  {
+   "f": 1188,
+   "t": "PISZ W *KOMENTARZU.*",
+   "until": 1250
+  }
+ ]
+}

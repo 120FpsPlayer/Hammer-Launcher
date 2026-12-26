@@ -1,0 +1,104 @@
+{
+ "total": 1128,
+ "at": {
+  "cover": 8,
+  "jasne": 62,
+  "cost": 89,
+  "no": 159,
+  "ui": 214,
+  "make": 287,
+  "pick": 329,
+  "run": 441,
+  "addr": 509,
+  "join": 597,
+  "inside": 641,
+  "true": 731,
+  "zero": 807,
+  "end": 877,
+  "dzis": 939,
+  "card": 980,
+  "loop": 1096
+ },
+ "lines": [
+  {
+   "f": 14,
+   "t": "ZAGRAMY RAZEM?",
+   "who": "friend",
+   "until": 61
+  },
+  {
+   "f": 62,
+   "t": "JASNE!",
+   "until": 88
+  },
+  {
+   "f": 89,
+   "t": "TYLKO SERWER *KOSZTUJE…*",
+   "fill": "red",
+   "until": 158
+  },
+  {
+   "f": 165,
+   "t": "*JUŻ* *NIE.*",
+   "until": 213
+  },
+  {
+   "f": 222,
+   "t": "WCHODZISZ W *MÓJ* *SERWER.*",
+   "until": 286
+  },
+  {
+   "f": 287,
+   "t": "KLIKASZ *STWÓRZ.*",
+   "until": 328
+  },
+  {
+   "f": 329,
+   "t": "PLUGINY, MODY ALBO CZYSTY MINECRAFT.",
+   "until": 440
+  },
+  {
+   "f": 441,
+   "t": "I SERWER *DZIAŁA.*",
+   "fill": "green",
+   "until": 508
+  },
+  {
+   "f": 517,
+   "t": "DOSTAJESZ *WŁASNY* *ADRES.*",
+   "until": 596
+  },
+  {
+   "f": 605,
+   "t": "WYSYŁASZ LINK",
+   "until": 640
+  },
+  {
+   "f": 641,
+   "t": "I KUMPLE *SĄ* *W* *ŚRODKU.*",
+   "fill": "green",
+   "until": 730
+  },
+  {
+   "f": 739,
+   "t": "STOI NA *TWOIM* *KOMPIE,*",
+   "until": 806
+  },
+  {
+   "f": 807,
+   "t": "WIĘC *NIE* *PŁACISZ* *NIC.*",
+   "fill": "green",
+   "until": 876
+  },
+  {
+   "f": 885,
+   "t": "HOSTUJ SWÓJ SERWER.",
+   "until": 938
+  },
+  {
+   "f": 939,
+   "t": "*JUŻ* *DZIŚ.*",
+   "until": 979
+  }
+ ]
+}

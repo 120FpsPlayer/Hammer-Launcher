@@ -1106,3 +1106,16 @@ audio21.py               → work/audio/track21.wav; audio-check.py … 1.6
 env -u DISPLAY node render.js --film=21 && CRF=19 ./build.sh hammer-launcher-tiktok-21 work/frames21 work/audio/track21.wav "Jak ty to masz?!"
 ```
 Never committed: the recordings, the pictures, the frames, the film.
+
+# TikTok #18 – #20 – the talking films (Hammer Bot, a block world of our own)
+Brief: `briefs/tiktok-18-20.md`.
+```
+render/voxel.js          the world: textures drawn in code, `plain()` (grass, village, clouds), `mood()` day / sunset / red / night, `Player` with
+                         joints and a face (`look(eyes, talk)`), `thing()` pixel props, `board()` signs, `burst()` flying cubes
+render/talk.js           captions word by word, the comment card with its stamp, plates, cuts;  render/cast.js  the cast, the camera, the end card
+gen_timelines.py         the scripts of #19 / #20 → render/timeline19.json, timeline20.json (#18's is written by hand)
+audiotalk.py             the voices;  audio18.py → track18.wav;  audio19.py 19|20 → track19.wav, track20.wav
+rec-launcher20.js        the launcher's „Mój serwer” → takes/launcher20/*.png + places.json
+env -u DISPLAY node render.js --film=18 --workers=3 && CRF=19 ./build.sh hammer-launcher-tiktok-18 work/frames18 work/audio/track18.wav "Odpowiadam hejterom"
+```
+An instanced mesh of three.js is measured once: a burst that starts with nothing in it was never drawn (`frustumCulled = false`).

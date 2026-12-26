@@ -1,0 +1,12 @@
+{ "total": 1560,
+  "at": { "cover": 8, "zlo": 44, "che": 80, "dobra": 122, "slam": 158, "c1": 214, "c1b": 404, "c2": 476, "c2b": 560, "c2c": 632, "c3": 732, "no1": 762, "no2": 816, "no3": 876, "legit": 914, "c4": 980, "c4b": 1056, "c5": 1174, "c5b": 1246, "end": 1312, "card": 1410, "loop": 1528 },
+  "lines": [
+    { "f": 12, "t": "*WIRUS?!*", "fill": "red", "who": "crowd", "until": 43 }, { "f": 48, "t": "*ZŁODZIEJ?!*", "fill": "red", "who": "crowd", "until": 79 }, { "f": 84, "t": "*CHEATY?!*", "fill": "red", "who": "crowd", "until": 120 },
+    { "f": 128, "t": "DOBRA.", "until": 156 }, { "f": 162, "t": "*ODPOWIADAM.*", "until": 208 },
+    { "f": 222, "t": "WINDOWS OSTRZEGA, BO INSTALATOR NIE MA JESZCZE *PŁATNEGO* *CERTYFIKATU.*", "until": 403 }, { "f": 408, "t": "ALE PLIK *SPRAWDZISZ* *SAM.*", "fill": "green", "until": 470 },
+    { "f": 486, "t": "LOGUJESZ SIĘ U *MICROSOFTU.*", "until": 559 }, { "f": 562, "t": "HASŁA NAWET *NIE* *WIDZIMY.*", "until": 631 }, { "f": 634, "t": "KLUCZ DO GRY ZOSTAJE *U* *CIEBIE.*", "fill": "green", "until": 726 },
+    { "f": 740, "t": "X-RAY?", "until": 761 }, { "f": 762, "t": "*NIE* *MA.*", "fill": "red", "until": 788 }, { "f": 790, "t": "KILLAURA?", "until": 815 }, { "f": 816, "t": "*NIE* *MA.*", "fill": "red", "until": 842 }, { "f": 844, "t": "AUTOCLICKER?", "until": 875 }, { "f": 876, "t": "*NIE* *MA.*", "fill": "red", "until": 908 }, { "f": 916, "t": "WSZYSTKO *LEGIT.*", "fill": "green", "until": 974 },
+    { "f": 990, "t": "LAUNCHER: *ZERO* *ZŁOTYCH.*", "until": 1055 }, { "f": 1060, "t": "HAMMER+ TO DODATKI. PRZEWAGI *NIE* *DAJE.*", "until": 1168 },
+    { "f": 1184, "t": "KOD JEST *NA* *GITHUBIE.*", "until": 1245 }, { "f": 1250, "t": "KAŻDY MOŻE *ZAJRZEĆ.*", "until": 1306 },
+    { "f": 1320, "t": "MASZ PYTANIE?", "until": 1358 }, { "f": 1360, "t": "PISZ *W* *KOMENTARZU.*", "until": 1409 }
+  ] }

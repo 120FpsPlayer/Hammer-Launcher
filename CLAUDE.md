@@ -1123,7 +1123,9 @@ AI panel („Jarvis”) begins with nothing else.
   inside a mod is read too (Particle Core for 1.20 carries a Fzzy Config that wants 1.20.1). In the quit test: 1.16.5 only from the menu (that version
   asks Microsoft whether the made-up test account may play online), 1.8.9 writes no chat into its log (the server is asked who joined) and its
   window hears only what a real click on the X sends (WM_SYSCOMMAND / SC_CLOSE), not `taskkill`. More Culling stays out on 1.20 (its build wants a newer
-  Sodium and does not say so).
+  Sodium and does not say so). On Windows the test clicks the X through a small program compiled before the first game (PowerShell beside a running
+  game needed half a minute and the click was never sent – „STILL RUNNING … THE TEST could not click the X” is the test's fault, not the game's).
+  Also there: one of the few thousand files of a new version arriving damaged stopped the start – `installer.healing` fetches it again by itself.
 - **„Ping sklep”** (bot only, live after „Wdróż”; the owner, 18 December: „ping sklep, który o 12:00 … pinguje
   wszystkich z rolą ping sklep codziennie o 12 na kanale oferty dnia”): a new notification role **🛒 Ping sklep**
   (`pingShop`, layout after 🤝 Ping partnerski; in #role, the „Powiadomienia” DM list and Hammer AI's

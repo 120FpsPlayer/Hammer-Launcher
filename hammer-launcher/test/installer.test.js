@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const http = require('node:http');
 const { download } = require('@xmcl/file-transfer');
-const { createDispatcher, describeError, validVersionJson, gameJarOk } = require('../src/main/installer');
+const { createDispatcher, describeError, healing, validVersionJson, gameJarOk } = require('../src/main/installer');
 const versions = require('../src/main/versions');
 const { fetchRuntimeManifest, runtimePlatform } = require('../src/main/java');
 const { tmpDir, mockFetch } = require('./helpers');
@@ -104,4 +104,43 @@ test('Java runtime manifest is fetched from Mojang for this platform', async () 
   assert.deepEqual([m.target, m.version.name, Object.keys(m.files)], ['java-runtime-delta', '21.0.7', ['bin/javaw.exe']]);
   await assert.rejects(fetchRuntimeManifest('jre-legacy', { fetchFn, platform: 'win32', arch: 'x64' }), /nie udostępnia Javy/);
   await assert.rejects(fetchRuntimeManifest('java-runtime-delta', { fetchFn: mockFetch([]), platform: 'win32', arch: 'x64' }), /błąd 404/);
+});
+
+test('a file that arrives damaged is fetched again by itself; any other trouble is an error at once', async () => {
+  const good = Buffer.from('dzwiek '.repeat(4000));
+  const hash = require('node:crypto').createHash('sha1').update(good).digest('hex');
+  let asked = 0;
+  let damaged = 1; // how many answers come damaged: the right length, one byte wrong
+  const { srv, base } = await serve((req, res) => {
+    asked += 1;
+    const body = Buffer.from(good);
+    if (asked <= damaged) body[100] ^= 1;
+    res.writeHead(200, { 'content-length': body.length }).end(body);
+  });
+  const dir = tmpDir();
+  const dispatcher = createDispatcher(4);
+  const file = path.join(dir, 'a.ogg');
+  const round = () => download({ url: `${base}/a.ogg`, destination: file, dispatcher, validator: { algorithm: 'sha1', hash } });
+  try {
+    await healing(round);
+    assert.equal(asked, 2);
+    assert.deepEqual(fs.readFileSync(file), good);
+    // damaged every time: three rounds, then the player reads why
+    fs.rmSync(file);
+    asked = 0;
+    damaged = 99;
+    await assert.rejects(healing(round), (e) => /^Pobrany plik jest uszkodzony/.test(describeError(e)));
+    assert.equal(asked, 3);
+    // one damaged file among errors of another kind is not tried again
+    let rounds = 0;
+    const checksum = Object.assign(new Error('x'), { name: 'ChecksumNotMatchError' });
+    await assert.rejects(healing(async () => { rounds += 1; throw new AggregateError([checksum, Object.assign(new Error('full'), { code: 'ENOSPC' })]); }), (e) => /Brak miejsca na dysku/.test(describeError(e)));
+    assert.equal(rounds, 1);
+    rounds = 0;
+    await healing(async () => { rounds += 1; if (rounds < 3) throw new AggregateError([checksum, new AggregateError([checksum])]); });
+    assert.equal(rounds, 3);
+  } finally {
+    srv.close();
+    await dispatcher.close();
+  }
 });
