@@ -514,6 +514,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     }
   });
   games.on('state', (e) => emit('game:state', e));
+  games.on('again', () => emit('toast', { kind: 'info', text: 'Mody potknęły się o siebie przy wczytywaniu, więc launcher uruchomił grę jeszcze raz.' }));
   games.on('state', () => selfUpdate.refresh()); // „Uruchom ponownie i zaktualizuj” is off while a game runs
   // Friends see „w grze” / „w launcherze” at once, not a minute later.
   games.on('state', (e) => {

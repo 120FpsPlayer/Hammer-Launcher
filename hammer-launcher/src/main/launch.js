@@ -199,8 +199,17 @@ function createEnding({ onHang, quietMs = QUIET_MS, savingMs = SAVING_MS, timer 
 }
 
 /**
+ * Mods that trip over each other while they are being loaded: C2ME starts its threads while Mixin is still putting its own things in order
+ * on the main one, and once in a few hundred starts a thread reads a list that is just being written. Nothing is wrong with the instance –
+ * the next start goes through. (seen on Windows, 26.4.1)
+ */
+const STUMBLED = /ConcurrentModificationException\n(?:\s+at .*\n){1,6}?\s+at org\.spongepowered\.asm\.mixin\.transformer\.MixinCoprocessors\./;
+const STUMBLE_MS = 180_000; // only a game that is still starting: nobody has played yet
+
+/**
  * Keeps track of running games. Events:
  *   log    { instanceId, line, stream }
+ *   again  { instanceId } – the game stumbled at its start (STUMBLED) and was started once more, by itself
  *   state  { instanceId, state: 'starting' | 'running' | 'exited' | 'crashed', crash?, code?, playedMs?, benchmark?, stopped?, failed? }
  *          (stopped: true – the player closed the game with ZATRZYMAJ; that is an ordinary end, not a crash. So is a game the
  *          player quit in the game, however its process ended – createEnding; its code is 0.
@@ -251,6 +260,8 @@ class GameManager extends EventEmitter {
     };
     this.emit('state', { instanceId: instance.id, state: 'starting', ...mark });
     let child;
+    let shown = false; // „running” is said once, however many processes it took
+    let again = false;
     try {
       child = await this.launchFn(options);
     } catch (err) {
@@ -260,20 +271,49 @@ class GameManager extends EventEmitter {
       throw err;
     }
     this.running.set(instance.id, { process: child, startedAt, logs });
-    raisePriority(child.pid, priority, { setPriority: this.setPriority }); // not allowed on this system → the game still runs
-    for (const [stream, src] of [['stdout', child.stdout], ['stderr', child.stderr]]) {
-      let rest = '';
-      src?.setEncoding?.('utf8');
-      src?.on('data', (chunk) => {
-        const lines = (rest + chunk).split(/\r?\n/);
-        rest = lines.pop();
-        for (const line of lines) if (line) push(line, stream);
+    const watch = () => {
+      const own = child; // (a process that is gone has no say in the one after it)
+      raisePriority(own.pid, priority, { setPriority: this.setPriority }); // not allowed on this system → the game still runs
+      for (const [stream, src] of [['stdout', own.stdout], ['stderr', own.stderr]]) {
+        let rest = '';
+        src?.setEncoding?.('utf8');
+        src?.on('data', (chunk) => {
+          const lines = (rest + chunk).split(/\r?\n/);
+          rest = lines.pop();
+          for (const line of lines) if (line) push(line, stream);
+        });
+      }
+      const watcher = createMinecraftProcessWatcher(own);
+      watcher.on('minecraft-window-ready', () => {
+        if (!shown) this.emit('state', { instanceId: instance.id, state: 'running', ...mark });
+        shown = true;
       });
-    }
-    const watcher = createMinecraftProcessWatcher(child);
-    watcher.on('minecraft-window-ready', () => this.emit('state', { instanceId: instance.id, state: 'running', ...mark }));
-    const finish = (code, signal, crashReport = '') => {
+      watcher.on('minecraft-exit', ({ code, signal, crashReport }) => own === child && finish(code, signal, crashReport));
+      watcher.on('error', (err) => {
+        if (own !== child) return;
+        push(String(err?.message ?? err), 'stderr');
+        finish(-1, null, '');
+      });
+    };
+    /** The same start once more, after a stumble; true when a new process is there. */
+    const restart = async () => {
+      push('[Hammer Launcher] Mody potknęły się o siebie przy wczytywaniu – launcher uruchamia grę jeszcze raz.', 'stdout');
+      const next = await this.launchFn(options).catch(() => null);
+      if (!next) return false;
+      child = next;
+      const run = this.running.get(instance.id);
+      run.process = child;
+      watch();
+      this.emit('again', { instanceId: instance.id });
+      if (run.stopping) this.stop(instance.id); // ZATRZYMAJ in between
+      return true;
+    };
+    const finish = async (code, signal, crashReport = '') => {
       if (!this.running.has(instance.id)) return;
+      if (!again && code !== 0 && !this.running.get(instance.id).stopping && !ending.quitting && Date.now() - startedAt < STUMBLE_MS && STUMBLED.test(logs.map((l) => l.line).join('\n'))) {
+        again = true;
+        if (await restart()) return;
+      }
       const stopped = Boolean(this.running.get(instance.id).stopping);
       this.running.delete(instance.id);
       this.lastLogs ??= new Map();
@@ -287,11 +327,7 @@ class GameManager extends EventEmitter {
       this.emit('state', { instanceId: instance.id, state: crash && code !== 0 ? 'crashed' : 'exited', code, crash, playedMs, ...(stopped ? { stopped: true } : {}), ...mark });
       onExit?.({ code, crash, playedMs });
     };
-    watcher.on('minecraft-exit', ({ code, signal, crashReport }) => finish(code, signal, crashReport));
-    watcher.on('error', (err) => {
-      push(String(err?.message ?? err), 'stderr');
-      finish(-1, null, '');
-    });
+    watch();
     return child;
   }
 

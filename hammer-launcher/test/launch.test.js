@@ -327,3 +327,51 @@ test('launch options carry flags for the Java, the heap and the number of mods o
   assert.ok(old.extraJVMArgs.includes('-XX:+UseG1GC') && old.extraJVMArgs.includes('-XX:G1HeapRegionSize=8M'), 'Java 8, small heap: G1 with smaller regions');
   assert.ok(!old.extraJVMArgs.some((f) => /ZGC|CompactObjectHeaders|ReservedCodeCache|FastUnordered/.test(f)));
 });
+
+test('mods that stumble over each other at the start get one more start by themselves; nothing else does', async () => {
+  const stumble = [
+    '[01:12:53] [c2me-worker-0/ERROR]: Error in threadPrologue',
+    'java.lang.ExceptionInInitializerError',
+    '\tat knot//com.ishland.c2me.base.common.threadpriority.bindings.WindowsKernel32Extras.setCurrentThreadPriority(WindowsKernel32Extras.java:38)',
+    'Caused by: java.lang.RuntimeException: Mixin transformation of com.sun.jna.internal.Cleaner$CleanerThread failed',
+    '\tat net.fabricmc.loader.impl.launch.knot.KnotClassDelegate.getPostMixinClassByteArray(KnotClassDelegate.java:441)',
+    'Caused by: java.util.ConcurrentModificationException',
+    '\tat java.base/java.util.ArrayList$Itr.checkForComodification(ArrayList.java:1096)',
+    '\tat java.base/java.util.ArrayList$Itr.next(ArrayList.java:1050)',
+    '\tat org.spongepowered.asm.mixin.transformer.MixinCoprocessors.processingCouldTransform(MixinCoprocessors.java:77)',
+    '\tat org.spongepowered.asm.mixin.transformer.MixinProcessor.couldTransformClass(MixinProcessor.java:400)',
+  ].join('\n');
+  const wait = (ms = 20) => new Promise((r) => setTimeout(r, ms));
+  /** Every process says one text and ends with its code; `play` returns what the launcher heard. */
+  async function play(...runs) {
+    const children = [];
+    const games = new GameManager({ launchFn: async () => {
+      if (!runs[children.length]) throw new Error('spawn java ENOENT');
+      children.push(fakeChild());
+      return children.at(-1);
+    } });
+    const heard = [];
+    games.on('state', (e) => heard.push(e.state));
+    games.on('again', () => heard.push('again'));
+    let ends = 0;
+    await games.start({ instance: { id: 'hs', dir: tmpDir() }, options: {}, onExit: () => (ends += 1) });
+    for (let i = 0; i < children.length; i += 1) {
+      const { say, code, stop } = runs[i];
+      children[i].stdout.write(`[Render thread/INFO]: Reloading ResourceManager: vanilla\n${say}\n`);
+      await wait();
+      if (stop) games.stop('hs');
+      else children[i].emit('exit', code, null);
+      await wait();
+    }
+    assert.equal(ends, games.isRunning('hs') ? 0 : 1, 'the end is said once');
+    return { heard, started: children.length, games };
+  }
+  const fine = { say: '[Render thread/INFO]: Stopping!', code: 0 };
+  assert.deepEqual((await play({ say: stumble, code: 1 }, fine)).heard, ['starting', 'running', 'again', 'exited']);
+  const twice = await play({ say: stumble, code: 1 }, { say: stumble, code: 1 }, fine);
+  assert.deepEqual([twice.heard, twice.started], [['starting', 'running', 'again', 'crashed'], 2], 'only once');
+  assert.deepEqual((await play({ say: stumble, code: 1 })).heard, ['starting', 'running', 'crashed'], 'it could not be started again: the crash is told');
+  assert.equal((await play({ say: stumble, code: 0 }, fine)).started, 1, 'the game lived with it and was closed');
+  assert.deepEqual((await play({ say: stumble, stop: true }, fine)).heard, ['starting', 'running', 'exited'], 'ZATRZYMAJ is no crash');
+  assert.deepEqual((await play({ say: 'Caused by: java.util.ConcurrentModificationException\n\tat java.base/java.util.ArrayDeque.nonNullElementAt(ArrayDeque.java:269)\n\tat knot//net.minecraft.class_702.method_3048(class_702.java:1301)', code: 1 }, fine)).heard, ['starting', 'running', 'crashed'], 'an error of the same kind elsewhere');
+});

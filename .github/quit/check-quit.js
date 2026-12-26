@@ -31,13 +31,14 @@ const say = (...a) => console.log(...a);
 const lines = [];
 const states = [];
 let child = null;
-const state = { ready: null, inside: null }; // since when the menu is open / the player stands in a world
+const state = { ready: null, inside: null, from: null }; // since when the menu is open / the player stands in a world
 const emit = (ch, p) => {
   if (ch === 'game:log') {
     lines.push(p.line);
     if (/Menu główne Hammer otwarte/.test(p.line)) state.ready ??= Date.now();
     // („Loaded 2 advancements” from 1.12, a line of chat – „HammerGracz joined the game” – before)
-    if (/Loaded \d+ advancements|\[CHAT\]/.test(p.line)) state.inside ??= Date.now();
+    // (an own world: „Loaded … advancements” is only its data – a slow machine still had the loading screen open ten seconds later)
+    if (state.from === 'world' ? /logged in with entity id/.test(p.line) : /Loaded \d+ advancements|\[CHAT\]/.test(p.line)) state.inside ??= Date.now();
   }
   if (ch === 'game:state') states.push(`${p.state}${p.code == null ? '' : ` code ${p.code}`}${p.crash ? ` „${p.crash.title}”` : ''}`);
   if (ch === 'toast') say(' ! ' + p.text);
@@ -50,6 +51,7 @@ const services = createServices({
   clientDir: process.env.CLIENT_DIR || path.join(L, 'resources', 'hammer-client'),
   launchFn: async (o) => {
     if (process.env.MESA) for (const f of fs.readdirSync(process.env.MESA)) if (/\.dll$/i.test(f)) fs.copyFileSync(path.join(process.env.MESA, f), path.join(path.dirname(o.javaPath), f));
+    Object.assign(state, { ready: null, inside: null }); // (the launcher may start a game that stumbled once more by itself)
     child = await launch({ ...o, resolution: { width: 1000, height: 640 } });
     return child;
   },
@@ -109,7 +111,7 @@ async function server() {
 
 async function play(inst, from, opts) {
   const dir = services.instances.dir(inst.id);
-  Object.assign(state, { ready: null, inside: null });
+  Object.assign(state, { ready: null, inside: null, from });
   child = null;
   lines.length = 0;
   states.length = 0;

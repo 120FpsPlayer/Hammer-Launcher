@@ -1126,6 +1126,8 @@ AI panel („Jarvis”) begins with nothing else.
   Sodium and does not say so). On Windows the test clicks the X through a small program compiled before the first game (PowerShell beside a running
   game needed half a minute and the click was never sent – „STILL RUNNING … THE TEST could not click the X” is the test's fault, not the game's).
   Also there: one of the few thousand files of a new version arriving damaged stopped the start – `installer.healing` fetches it again by itself.
+  And once in a few hundred starts C2ME's threads run into Mixin while it is still setting up („Konflikt modów (Mixin)”, `ConcurrentModificationException`
+  in `MixinCoprocessors`, 26.4.1): `launch.js` `STUMBLED` starts the game once more by itself (event `again`), never after three minutes, never twice.
 - **„Ping sklep”** (bot only, live after „Wdróż”; the owner, 18 December: „ping sklep, który o 12:00 … pinguje
   wszystkich z rolą ping sklep codziennie o 12 na kanale oferty dnia”): a new notification role **🛒 Ping sklep**
   (`pingShop`, layout after 🤝 Ping partnerski; in #role, the „Powiadomienia” DM list and Hammer AI's
