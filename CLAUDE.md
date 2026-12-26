@@ -1133,6 +1133,16 @@ AI panel („Jarvis”) begins with nothing else.
   `src/main/crashmod.js` reads the stack of the crash report (root cause first), finds the jar in mods/ that holds the class (or the mixin's mod id) and the
   Konsola says „Zawinił mod „X”” / „Najpewniej zawinił …” with what to click; only for a crash no rule of `crash.js` knows. The mod itself: Totem Tweaks 1.3.0
   calls a method 1.21.4 does not have – with and without Hammer Client; its 1.0.1 (for 1.21.4) works (both seen live).
+  **„Czy każdy mod będzie działał?”** (the owner, 26 December): sixty of the most downloaded mods at once, with the whole FPS set and Hammer Client, in a world on
+  1.21.4, 1.21.11 and 26.4.1 (one group for looks, one for the HUD and inventory, one for PvP and network). Three things came out. (1) **Krypton + e4mc: no world of one's
+  own opened** („Nie udało się połączyć z serwerem”) – both replace the same call in the login, e4mc since 6.0.0; the launcher itself installs both (Krypton with
+  „Zoptymalizuj wszystko”, e4mc with „Graj ze znajomymi”), so it was in the published 2.0.5 too. `modfit.js` `QUARRELS`: Krypton rests while e4mc is there and comes
+  back by itself after it (`rested` in `.hammer/modfit.json`); the rules are part of the stamp, so a new rule is looked for in every instance again. A pair like that is
+  added there. (2) **Keys**: ours read the keyboard themselves, so a key two mods want did both things (F6 with Zoomify: photo mode and the HUD gone; M with voice chat:
+  the map and the microphone muted; Xaero's Minimap: seven keys). `core/SharedKeys` moves ours to a free key once per key, only while the player has not changed it, and
+  the chat says which (`Config.keysMoved`); right Shift never moves. Key numbers differ on 26.4 (no GLFW there) – take them from `InputConstants` by name. (3) A mod of
+  somebody else can still break the game (Remove Reloading Screen + Inventory Profiles Next when the game starts straight into a world, 1.21.11): then the launcher names it.
+  Never promise that every mod of Modrinth works.
 - **„Ping sklep”** (bot only, live after „Wdróż”; the owner, 18 December: „ping sklep, który o 12:00 … pinguje
   wszystkich z rolą ping sklep codziennie o 12 na kanale oferty dnia”): a new notification role **🛒 Ping sklep**
   (`pingShop`, layout after 🤝 Ping partnerski; in #role, the „Powiadomienia” DM list and Hammer AI's

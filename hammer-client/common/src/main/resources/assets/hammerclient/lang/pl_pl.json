@@ -624,6 +624,8 @@
   "hammerclient.emotes.spray.release": "Puść %s, żeby namalować",
   "hammerclient.emotes.spray.click": "Kliknij, żeby namalować",
   "hammerclient.spray.key_moved": "Graffiti malujesz teraz klawiszem %s, bo %s zajmuje „%s”. Masz je też w kole pod %s. Klawisz zmienisz w panelu Hammer: Ustawienia → Klawisze.",
+  "hammerclient.keys.moved": "Inne mody używają tych samych klawiszy, więc nasze mają teraz nowe – %s. Zmienisz je w panelu Hammer: Ustawienia → Klawisze.",
+  "hammerclient.keys.moved.one": "%s: [%s] → [%s]",
   "hammerclient.spray.spray_hammer": "Młotek",
   "hammerclient.spray.spray_gg": "GG",
   "hammerclient.spray.spray_smile": "Uśmiech",

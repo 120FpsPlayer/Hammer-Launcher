@@ -2401,29 +2401,66 @@ public final class FabricPlatform implements Platform, Game {
     private static final int[] SPARE_KEYS = {
         InputConstants.KEY_N, InputConstants.KEY_R, InputConstants.KEY_G, InputConstants.KEY_X, InputConstants.KEY_I, InputConstants.KEY_O, InputConstants.KEY_COMMA, InputConstants.KEY_PERIOD,
         InputConstants.KEY_SEMICOLON, InputConstants.KEY_BACKSLASH, InputConstants.KEY_F7, InputConstants.KEY_F9, InputConstants.KEY_F10,
+        // (with sixty mods the ones above ran out)
+        InputConstants.KEY_LBRACKET, InputConstants.KEY_RBRACKET, InputConstants.KEY_APOSTROPHE, InputConstants.KEY_MINUS, InputConstants.KEY_EQUALS, InputConstants.KEY_HOME, InputConstants.KEY_END, InputConstants.KEY_INSERT,
     };
 
     @Override
-    public String[] freeKey(String id) {
+    public String[] freeKey(String id, boolean modsOnly) {
         KeyMapping m = KEYS.get(id);
         if (m == null || m.isUnbound() || !m.isDefault()) return null;
-        KeyMapping other = sharing(m);
+        KeyMapping other = sharing(m, modsOnly);
         if (other == null) return null;
         String old = keyName(id);
         for (int code : SPARE_KEYS) {
             m.setKey(InputConstants.Type.KEYSYM.getOrCreate(code));
-            if (sharing(m) != null) continue;
+            if (sharing(m, false) != null) continue;
             KeyMapping.resetMapping();
             mc().options.save();
-            return new String[] {Component.translatable(other.getName()).getString(), old, keyName(id)};
+            return new String[] {Component.translatable(other.getName()).getString(), old, keyName(id), Component.translatable(m.getName()).getString()};
         }
         m.setKey(m.getDefaultKey());
         return null;
     }
 
     /** Another binding on the same key (the F3 shortcuts do not count: they need F3 held). */
-    private static KeyMapping sharing(KeyMapping m) {
-        for (KeyMapping o : mc().options.keyMappings) if (o != m && m.same(o) && !debug(o)) return o;
+    private static KeyMapping sharing(KeyMapping m, boolean modsOnly) {
+        for (KeyMapping o : mc().options.keyMappings) if (o != m && m.same(o) && !debug(o) && !(modsOnly && (KEYS.containsValue(o) || games().contains(o)))) return o;
+        return null;
+    }
+
+    /** The game's own bindings: they are fields of its options, whatever they are called in this version – a mod's are only in the list. */
+    private static java.util.Set<KeyMapping> gameKeys;
+
+    private static java.util.Set<KeyMapping> games() {
+        if (gameKeys != null) return gameKeys;
+        java.util.Set<KeyMapping> found = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        net.minecraft.client.Options options = mc().options;
+        for (java.lang.reflect.Field f : net.minecraft.client.Options.class.getDeclaredFields()) {
+            if (java.lang.reflect.Modifier.isStatic(f.getModifiers()) || f.getName().equals(allKeys(options))) continue;
+            try {
+                f.setAccessible(true);
+                Object v = f.get(options);
+                if (v instanceof KeyMapping k) found.add(k);
+                else if (v instanceof KeyMapping[] many) found.addAll(java.util.Arrays.asList(many));
+            } catch (ReflectiveOperationException | RuntimeException e) {
+                // (a field that cannot be read: its key counts as another mod's)
+            }
+        }
+        return gameKeys = found;
+    }
+
+    /** The name of the field that holds every binding, the mods' too. */
+    private static String allKeys(net.minecraft.client.Options options) {
+        for (java.lang.reflect.Field f : net.minecraft.client.Options.class.getDeclaredFields()) {
+            if (f.getType() != KeyMapping[].class) continue;
+            try {
+                f.setAccessible(true);
+                if (f.get(options) == options.keyMappings) return f.getName();
+            } catch (ReflectiveOperationException | RuntimeException e) {
+                return f.getName();
+            }
+        }
         return null;
     }
 

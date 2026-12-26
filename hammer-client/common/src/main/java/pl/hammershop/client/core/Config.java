@@ -12,6 +12,7 @@ import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -73,6 +74,8 @@ public final class Config {
     public Map<String, Long> effectsAt = new LinkedHashMap<>();
     /** Graffiti was moved off a key another mod uses (once: afterwards the key is the player's own business). */
     public boolean sprayKeyMoved = false;
+    /** The other keys of ours that were moved like that ({@link SharedKeys}): ids of {@link pl.hammershop.client.api.Keys}. */
+    public List<String> keysMoved = new ArrayList<>();
     public boolean animations = true;
     public boolean hudVisible = true;
     public boolean welcomed = false;

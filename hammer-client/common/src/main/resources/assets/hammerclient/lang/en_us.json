@@ -624,6 +624,8 @@
   "hammerclient.emotes.spray.release": "Let go of %s to spray it",
   "hammerclient.emotes.spray.click": "Click to spray it",
   "hammerclient.spray.key_moved": "You now spray graffiti with %s: the key %s is taken by “%s”. It is also on the wheel under %s. Change the key in the Hammer panel: Settings → Keys.",
+  "hammerclient.keys.moved": "Other mods use the same keys, so ours have new ones now – %s. Change them in the Hammer panel: Settings → Keys.",
+  "hammerclient.keys.moved.one": "%s: [%s] → [%s]",
   "hammerclient.spray.spray_hammer": "Hammer",
   "hammerclient.spray.spray_gg": "GG",
   "hammerclient.spray.spray_smile": "Smile",

@@ -995,8 +995,10 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       // else it goes off. Only the launcher's own mods, and only when mods/ has changed since the last look.
       const fitted = await modFit.beforeStart(instance, { content, modrinth, may: isOurs }).catch(() => null);
       if (fitted?.changed.length) emit('toast', { kind: 'info', text: `Dopasowano ${fitted.changed.join(', ')} do reszty modów w Minecrafcie ${instance.mcVersion}.` });
-      if (fitted?.off.length) emit('toast', { kind: 'warning', text: `Wyłączono ${fitted.off.join(', ')} – nie pasuje do reszty modów w Minecrafcie ${instance.mcVersion} i gra by się nie uruchomiła.` });
-      if (fitted?.changed.length || fitted?.off.length) emit('instances:changed', { instanceId: instance.id });
+      const misfits = fitted?.off.filter((name) => !fitted.why[name]) ?? [];
+      if (misfits.length) emit('toast', { kind: 'warning', text: `Wyłączono ${misfits.join(', ')} – nie pasuje do reszty modów w Minecrafcie ${instance.mcVersion} i gra by się nie uruchomiła.` });
+      for (const [name, why] of Object.entries(fitted?.why ?? {})) emit('toast', { kind: 'info', text: `Wyłączono ${name}, bo ${why}. Wróci sam, gdy usuniesz tamten mod.` });
+      if (fitted?.changed.length || fitted?.off.length || fitted?.back.length) emit('instances:changed', { instanceId: instance.id });
       // „Potato graphics” and „Słaby komp / laptop”: the pack of this game version (the game is on the disk now) and
       // the options in its spelling. What goes wrong here never stands in the way of the start.
       try {

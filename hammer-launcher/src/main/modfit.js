@@ -128,10 +128,29 @@ function carried(instance, mod) {
 }
 
 /**
+ * Two mods that both load and still do not work together – neither says so, and the loader does not notice. `gives` is
+ * the launcher's own mod that goes off, for as long as `keeps` is there.
+ *
+ *   Krypton + e4mc: both replace the very same call in the login of the game's server (@Redirect on the cipher), Krypton
+ *   is skipped, its „required” change is missing and the login ends: „Nie udało się połączyć z serwerem” in EVERY world
+ *   of one's own. e4mc does it since 6.0.0 (February 2026), Krypton always has – and the launcher installs both, Krypton
+ *   with „Zoptymalizuj wszystko”, e4mc with „Graj ze znajomymi”. Found on 26 December with sixty popular mods in one game.
+ */
+const QUARRELS = [{ keeps: 'e4mc', since: '>=6.0.0', gives: 'krypton', why: 'z modem e4mc („Graj ze znajomymi”) nie otwierałyby się Twoje światy' }];
+
+function quarrels(mods) {
+  return QUARRELS.flatMap((q) => {
+    const [mod, other] = [q.keeps, q.gives].map((id) => mods.find((m) => low(m.id) === id));
+    return mod && other && matches(mod.version, q.since) ? [{ mod, other, id: q.gives, range: '*', have: other.version, breaks: true, why: q.why }] : [];
+  });
+}
+
+/**
  * What the loader would refuse: [{ mod, other, id, range, have, breaks }] – `mod` says no; `other` is the mod it says it
  * of (null: the game itself). A mod that is missing altogether is not this file's business (content.js brings libraries).
  */
 function conflicts(instance, mods = readMods(instance)) {
+  if (instance.loader === 'quilt') return quarrels(mods); // (Quilt has rules of its own – its loader judges the rest)
   const byId = new Map();
   for (const m of mods) for (const id of [m.id, ...(m.provides ?? [])]) if (!byId.has(low(id))) byId.set(low(id), m);
   let inside = null; // the mods packed inside other mods – read only when something seems not to fit
@@ -164,7 +183,7 @@ function conflicts(instance, mods = readMods(instance)) {
       out.push({ mod, other, id, range, have: other.version, breaks: true });
     }
   }
-  return out;
+  return [...out, ...quarrels(mods)];
 }
 
 /**
@@ -178,12 +197,13 @@ const TRIES = 6;
 
 /**
  * Repairs the conflicts of an instance. `may(item)`: may the launcher change this mod (an entry of content.list)?
- * → { changed: [names], off: [names], left: conflicts it could not or may not repair }
+ * → { changed: [names], off: [names], why: { name: the reason, when the game would have started }, left: conflicts it could not or may not repair }
  */
 async function fit(instance, { content, modrinth, may }) {
   const cache = new Map();
   const changed = new Set();
   const off = new Set();
+  const why = {};
   const given = new Set(); // files looked at in vain
   const moved = new Set(); // what others stand on moves once at most
   const nameOf = (file, fallback) => content.list(instance, 'mod').find((m) => m.file === file)?.title ?? fallback;
@@ -208,12 +228,12 @@ async function fit(instance, { content, modrinth, may }) {
     const title = item.title ?? mod.name;
     const base = [c.mod, c.other].find((m) => m && m !== mod) ?? null;
     const clean = (list, mine) => !list.some((x) => x.mod.file === mine || x.other?.file === mine);
-    const good = await another(instance, item, { content, modrinth, cache, prefer: items.get(base?.file)?.versionId, fits: clean });
+    const good = c.why ? null : await another(instance, item, { content, modrinth, cache, prefer: items.get(base?.file)?.versionId, fits: clean });
     if (good) {
       changed.add(nameOf(good, title));
       continue;
     }
-    const under = base && GROUND_MOVES.includes(low(base.id)) && !moved.has(low(base.id)) ? items.get(base.file) : null;
+    const under = !c.why && base && GROUND_MOVES.includes(low(base.id)) && !moved.has(low(base.id)) ? items.get(base.file) : null;
     if (under && may(under)) {
       moved.add(low(base.id));
       // enough that these two are at peace, and that nobody is left unhappy who cannot be changed after it
@@ -241,10 +261,15 @@ async function fit(instance, { content, modrinth, may }) {
       const name = nameOf(m.file, m.name);
       content.setEnabled(instance, 'mod', m.file, false);
       off.add(name);
+      if (c.why && m === here) {
+        why[name] = c.why;
+        const last = readJson(stampFile(instance), {});
+        writeJson(stampFile(instance), { ...last, rested: [...new Set([...(Array.isArray(last.rested) ? last.rested : []), low(m.id)])] });
+      }
       changed.delete(name);
     }
   }
-  return { changed: [...changed], off: [...off], left: conflicts(instance, readMods(instance, cache)) };
+  return { changed: [...changed], off: [...off], why, left: conflicts(instance, readMods(instance, cache)) };
 }
 
 /** Another version of `item` for this game with which `fits(conflicts, file)` → its file name; none → null (the old file is back). */
@@ -288,16 +313,39 @@ function stampOf(instance) {
   } catch {
     // no folder, or a file that has just gone
   }
-  return crypto.createHash('sha1').update([instance.mcVersion, instance.loader, ...files].join('\n')).digest('hex');
+  // The rules are part of it: a pair a newer launcher knows of is looked for in the instances that were fine before.
+  return crypto.createHash('sha1').update([instance.mcVersion, instance.loader, JSON.stringify(QUARRELS), ...files].join('\n')).digest('hex');
+}
+
+/** The mods fit() switched off because of a quarrel (`rested`): back on once the other one is gone. → [names] */
+function wakeRested(instance, rested, content) {
+  const here = readMods(instance);
+  const back = [];
+  const still = rested.filter((id) => {
+    const q = QUARRELS.find((x) => x.gives === id);
+    if (!q || here.some((m) => low(m.id) === id)) return false; // the player switched it on again, or there is no such rule any more
+    if (here.some((m) => low(m.id) === q.keeps && matches(m.version, q.since))) return true;
+    const item = content.list(instance, 'mod').find((m) => !m.enabled && [m.modId, m.slug].map(low).includes(id));
+    if (item) {
+      content.setEnabled(instance, 'mod', item.file, true);
+      back.push(item.title ?? id);
+    }
+    return false;
+  });
+  return { back, still };
 }
 
 /** Before a start: nothing changed in mods/ since the last look → nothing is read again (null). Else what fit() did. */
 async function beforeStart(instance, tools) {
-  if (instance.loader !== 'fabric') return null;
-  if (readJson(stampFile(instance), {}).ok === stampOf(instance)) return null;
-  const done = conflicts(instance).length ? await fit(instance, tools) : { changed: [], off: [], left: [] };
-  writeJson(stampFile(instance), { ok: stampOf(instance) });
-  return done;
+  if (!['fabric', 'quilt'].includes(instance.loader)) return null;
+  const last = readJson(stampFile(instance), {});
+  if (last.ok === stampOf(instance)) return null;
+  const { back, still } = wakeRested(instance, Array.isArray(last.rested) ? last.rested : [], tools.content);
+  writeJson(stampFile(instance), { rested: still }); // (fit adds to it)
+  const done = conflicts(instance).length ? await fit(instance, tools) : { changed: [], off: [], why: {}, left: [] };
+  const { rested } = readJson(stampFile(instance), {});
+  writeJson(stampFile(instance), { ok: stampOf(instance), ...(rested?.length ? { rested } : {}) });
+  return { ...done, back };
 }
 
-module.exports = { parseVersion, compareVersions, matches, readMods, conflicts, fit, beforeStart };
+module.exports = { parseVersion, compareVersions, matches, readMods, conflicts, QUARRELS, fit, beforeStart };

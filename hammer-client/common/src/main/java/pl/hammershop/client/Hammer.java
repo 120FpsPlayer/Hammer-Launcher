@@ -179,6 +179,7 @@ public final class Hammer {
         pl.hammershop.client.core.Friends.tick();
         pl.hammershop.client.core.Emotes.tick();
         pl.hammershop.client.core.Duo.tick();
+        pl.hammershop.client.core.SharedKeys.tick(platform);
         pl.hammershop.client.core.Sprays.tick();
         pl.hammershop.client.core.Entrances.tick();
         pl.hammershop.client.core.UpdateNotice.tick(platform);

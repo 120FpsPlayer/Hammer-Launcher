@@ -208,9 +208,10 @@ public interface Platform {
 
     /**
      * When this binding of {@link Keys} still has its default key and another binding has that key too: gives it the first
-     * key no binding uses → {who else has the old key, the old key, the new key}. Null = nothing to do, or no free key.
+     * key no binding uses → {who else has the old key, the old key, the new key, what our key does}. `modsOnly`: a key the
+     * game itself uses as well does not count. Null = nothing to do, or no free key.
      */
-    default String[] freeKey(String id) {
+    default String[] freeKey(String id, boolean modsOnly) {
         return null;
     }
 

@@ -43,6 +43,14 @@ public final class OldKeys {
     public static final int KEY_I = GLFW.GLFW_KEY_I;
     public static final int KEY_O = GLFW.GLFW_KEY_O;
     public static final int KEY_COMMA = GLFW.GLFW_KEY_COMMA;
+    public static final int KEY_LBRACKET = GLFW.GLFW_KEY_LEFT_BRACKET;
+    public static final int KEY_RBRACKET = GLFW.GLFW_KEY_RIGHT_BRACKET;
+    public static final int KEY_APOSTROPHE = GLFW.GLFW_KEY_APOSTROPHE;
+    public static final int KEY_MINUS = GLFW.GLFW_KEY_MINUS;
+    public static final int KEY_EQUALS = GLFW.GLFW_KEY_EQUAL;
+    public static final int KEY_HOME = GLFW.GLFW_KEY_HOME;
+    public static final int KEY_END = GLFW.GLFW_KEY_END;
+    public static final int KEY_INSERT = GLFW.GLFW_KEY_INSERT;
     public static final int KEY_PERIOD = GLFW.GLFW_KEY_PERIOD;
     public static final int KEY_SEMICOLON = GLFW.GLFW_KEY_SEMICOLON;
     public static final int KEY_BACKSLASH = GLFW.GLFW_KEY_BACKSLASH;

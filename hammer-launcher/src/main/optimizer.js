@@ -563,11 +563,11 @@ async function installPlanned({ content, modrinth, instance, mods, onProgress })
     onProgress?.({ label: `Instalacja: ${m.name}`, done: n, total: todo.length });
   }
   // Modrinth knows for which game a mod is, not which Sodium it wants: what the loader would refuse is matched now.
-  if (modrinth && instance.loader === 'fabric') {
+  if (modrinth && ['fabric', 'quilt'].includes(instance.loader)) {
     const ours = new Set(mods.map((m) => m.slug));
     const fitted = await fit(instance, { content, modrinth, may: (item) => ours.has(item.slug) || isOurs(item) }).catch(() => null);
     for (const name of fitted?.off ?? []) {
-      result.warnings.push(`${name}: wyłączony, bo żadne wydanie nie pasuje do reszty modów w Minecrafcie ${instance.mcVersion}.`);
+      result.warnings.push(fitted.why[name] ? `Wyłączono ${name}, bo ${fitted.why[name]}. Wróci sam, gdy usuniesz tamten mod.` : `${name}: wyłączony, bo żadne wydanie nie pasuje do reszty modów w Minecrafcie ${instance.mcVersion}.`);
       result.installed = result.installed.filter((t) => t !== name);
       result.added = result.added.filter((m) => m.name !== name);
     }

@@ -596,7 +596,7 @@ public final class Sprays {
     private static void freeKey(Platform p, String id) {
         Config c = Hammer.config();
         if (c == null || c.sprayKeyMoved) return;
-        String[] moved = p.freeKey(id);
+        String[] moved = p.freeKey(id, false);
         if (moved == null) return;
         c.sprayKeyMoved = true;
         c.markDirty();

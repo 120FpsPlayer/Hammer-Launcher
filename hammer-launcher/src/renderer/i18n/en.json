@@ -4761,6 +4761,7 @@
     { "re": "^Adres (\\S+) jest już zajęty\\.$", "en": "The address $1 is taken." },
     { "re": "^Dopasowano (.+) do reszty modów w Minecrafcie (\\S+)\\.$", "en": "Matched $1 to the other mods on Minecraft $2." },
     { "re": "^Wyłączono (.+) – nie pasuje do reszty modów w Minecrafcie (\\S+) i gra by się nie uruchomiła\\.$", "en": "Switched off $1 – it does not fit the other mods on Minecraft $2 and the game would not start." },
+    { "re": "^Wyłączono (.+), bo z modem e4mc \\(„Graj ze znajomymi”\\) nie otwierałyby się Twoje światy\\. Wróci sam, gdy usuniesz tamten mod\\.$", "en": "Switched off $1: with the mod e4mc (“Play with friends”) your worlds would not open. It comes back by itself once you remove that mod." },
     { "re": "^(.+): wyłączony, bo żadne wydanie nie pasuje do reszty modów w Minecrafcie (\\S+)\\.$", "en": "$1: switched off, no release of it fits the other mods on Minecraft $2." },
     { "re": "^Wyłączono (.+) – przez niego Minecraft mógł zostać w tle po wyjściu z gry\\.$", "en": "Switched off $1 – because of it Minecraft could stay in the background after you quit." }
   ]

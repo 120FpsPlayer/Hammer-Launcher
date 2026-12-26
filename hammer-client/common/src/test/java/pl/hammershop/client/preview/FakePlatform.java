@@ -135,7 +135,14 @@ public final class FakePlatform implements Platform, Game {
     public boolean mouseHeld(int button) { return clicking; }
     /** Another mod has this key too: {who, the old key, the new key}, once. */
     public String[] takenKey;
-    public String[] freeKey(String id) { String[] t = takenKey; takenKey = null; return t; }
+    /** Keys of ours other mods have as well: id → {who, the old key, the new key, what ours does}. */
+    public final java.util.Map<String, String[]> sharedKeys = new java.util.HashMap<>();
+    public String[] freeKey(String id, boolean modsOnly) {
+        if (modsOnly) return sharedKeys.remove(id);
+        String[] t = takenKey;
+        takenKey = null;
+        return t;
+    }
     public boolean toggleSprint() { return Boolean.TRUE.equals(options.get("sprint")); }
     public void setToggleSprint(boolean on) { options.put("sprint", on); }
     public boolean toggleSneak() { return Boolean.TRUE.equals(options.get("sneak")); }

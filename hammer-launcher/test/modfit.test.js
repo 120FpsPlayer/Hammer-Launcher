@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const AdmZip = require('adm-zip');
-const { parseVersion, compareVersions, matches, conflicts, fit, beforeStart } = require('../src/main/modfit');
+const { parseVersion, compareVersions, matches, conflicts, QUARRELS, fit, beforeStart } = require('../src/main/modfit');
 const { createContent } = require('../src/main/content');
 const { tmpDir } = require('./helpers');
 
@@ -140,4 +140,45 @@ test('without a connection the start is still saved: the mod that does not fit g
   const done = await beforeStart(w.instance, { ...w, modrinth: { versions: async () => { throw new Error('offline'); } }, may: () => true });
   assert.deepEqual([done.off, w.files()], [['iris'], ['iris-1.7.2.jar.disabled', 'sodium-0.5.8.jar']]);
   assert.equal(await beforeStart({ ...w.instance, loader: 'forge' }, w), null, 'only Fabric mods say it in a way that is read here');
+});
+
+test('Krypton and e4mc: with both no world of one\'s own opens – Krypton rests while e4mc is there and comes back after it', async () => {
+  const mods = { krypton: [['0.2.8', {}], ['0.2.7', {}]], e4mc: [['6.2.3', {}], ['5.5.4', {}]], sodium: [['0.6.13', {}]] };
+  const w = world('1.21.4', mods);
+  for (const m of ['krypton', 'e4mc', 'sodium']) await w.put(m);
+  const tools = { ...w, may: (item) => item.slug !== 'e4mc' };
+  const done = await beforeStart(w.instance, tools);
+  assert.deepEqual([done.off, done.changed, Object.keys(done.why)], [['krypton'], [], ['krypton']]);
+  assert.match(done.why.krypton, /e4mc/);
+  assert.deepEqual(w.files(), ['e4mc-6.2.3.jar', 'krypton-0.2.8.jar.disabled', 'sodium-0.6.13.jar']);
+  assert.deepEqual(w.asked, [], 'no other version is looked for – none helps');
+  assert.equal(await beforeStart(w.instance, tools), null);
+
+  w.content.setEnabled(w.instance, 'mod', 'sodium-0.6.13.jar', false); // something else changes: it goes on resting
+  assert.deepEqual((await beforeStart(w.instance, tools)).back, []);
+  assert.ok(w.files().includes('krypton-0.2.8.jar.disabled'));
+
+  w.content.setEnabled(w.instance, 'mod', 'e4mc-6.2.3.jar', false);
+  assert.deepEqual((await beforeStart(w.instance, tools)).back, ['krypton']);
+  assert.ok(w.files().includes('krypton-0.2.8.jar'));
+  w.content.setEnabled(w.instance, 'mod', 'krypton-0.2.8.jar', false); // now the player's own choice: it stays off
+  assert.deepEqual((await beforeStart(w.instance, tools)).back, []);
+  assert.ok(w.files().includes('krypton-0.2.8.jar.disabled'));
+
+  const seen = world('1.21.4', mods); // looked at by a launcher that did not know this pair yet: looked at again
+  for (const m of ['krypton', 'e4mc']) await seen.put(m);
+  const known = QUARRELS.splice(0);
+  assert.deepEqual((await beforeStart(seen.instance, { ...seen, may: tools.may })).off, []);
+  assert.equal(await beforeStart(seen.instance, { ...seen, may: tools.may }), null);
+  QUARRELS.push(...known);
+  assert.deepEqual((await beforeStart(seen.instance, { ...seen, may: tools.may })).off, ['krypton']);
+
+  const old = world('1.21.4', mods); // e4mc before 6.0 leaves the login alone
+  await old.put('krypton');
+  await old.put('e4mc', '5.5.4');
+  assert.deepEqual(conflicts(old.instance), []);
+  const quilt = { ...w.instance, loader: 'quilt' };
+  w.content.setEnabled(w.instance, 'mod', 'krypton-0.2.8.jar', true);
+  w.content.setEnabled(w.instance, 'mod', 'e4mc-6.2.3.jar', true);
+  assert.deepEqual(conflicts(quilt).map((c) => c.other.id), ['krypton'], 'the same on Quilt');
 });
