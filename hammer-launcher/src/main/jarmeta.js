@@ -44,7 +44,7 @@ function readModsToml(text) {
 
 const object = (x) => (x && typeof x === 'object' && !Array.isArray(x) ? x : {});
 
-/** The Fabric mods packed inside a mod („jars” in its fabric.mod.json): [{ id, version }] – theirs inside too. */
+/** The Fabric mods packed inside a mod („jars” in its fabric.mod.json): [{ id, version, needs }] – theirs inside too. */
 function readNested(file, depth = 0) {
   try {
     const zip = new AdmZip(file);
@@ -56,7 +56,7 @@ function readNested(file, depth = 0) {
       if (!entry) return [];
       const data = entry.getData();
       const meta = readJarMeta(data);
-      return [...(meta?.id ? [meta.id, ...(meta.provides ?? [])].map((id) => ({ id, version: meta.version })) : []), ...readNested(data, depth + 1)];
+      return [...(meta?.id ? [meta.id, ...(meta.provides ?? [])].map((id) => ({ id, version: meta.version, needs: meta.needs ?? {} })) : []), ...readNested(data, depth + 1)];
     });
   } catch {
     return [];

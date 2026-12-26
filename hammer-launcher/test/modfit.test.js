@@ -119,6 +119,21 @@ test('„does not work with”: the mod that is named gives way, Sodium and Fabr
   assert.ok(w.files().includes('extra-1.jar') && w.files().includes('mixinextras-0.3.jar'));
 });
 
+test('a library inside a mod that wants another game: the mod is exchanged, or goes off', async () => {
+  const inside = [{ id: 'fzzy_config', version: '0.2.2+1.20.1', depends: { minecraft: '>=1.20.1' } }];
+  const w = world('1.20', {
+    particle: [['0.2.0', { depends: { minecraft: '>=1.20', fzzy_config: '>=0.2.2' } }, { inside }], ['0.1.9', { depends: { minecraft: '>=1.20' } }]],
+    other: [['1', { depends: { minecraft: '>=1.20' } }, { inside }]], // it carries one but does not need it: the loader leaves it out
+  });
+  for (const m of ['particle', 'other']) await w.put(m);
+  assert.deepEqual(conflicts(w.instance).map((c) => [c.mod.id, c.id]), [['particle', 'fzzy_config']]);
+  assert.deepEqual((await fit(w.instance, { ...w, may: () => true })).changed, ['particle']);
+  assert.deepEqual(w.files(), ['other-1.jar', 'particle-0.1.9.jar']);
+  const fine = world('1.20.1', { particle: [['0.2.0', { depends: { fzzy_config: '*' } }, { inside }]] });
+  await fine.put('particle');
+  assert.deepEqual(conflicts(fine.instance), []);
+});
+
 test('without a connection the start is still saved: the mod that does not fit goes off', async () => {
   const w = world('1.20.5', { sodium: [['0.5.8', {}]], iris: [['1.7.2', { depends: { sodium: ['0.5.9', '0.5.11'] } }]] });
   for (const m of ['sodium', 'iris']) await w.put(m);

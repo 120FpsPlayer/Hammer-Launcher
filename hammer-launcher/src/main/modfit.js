@@ -110,6 +110,23 @@ function readMods(instance, cache = new Map()) {
   });
 }
 
+const inner = new Map(); // file:size → { id: the game versions it wants }, read once
+/** The libraries inside `mod` of which no copy accepts this game version: { id: range }. */
+function carried(instance, mod) {
+  const file = path.join(instance.dir, 'mods', mod.file);
+  let key;
+  try {
+    key = `${file}:${fs.statSync(file).size}`;
+  } catch {
+    return {};
+  }
+  if (!inner.has(key)) inner.set(key, readNested(file));
+  const out = {};
+  const list = inner.get(key);
+  for (const lib of list) if (lib.needs.minecraft && !list.some((x) => x.id === lib.id && matches(instance.mcVersion, x.needs.minecraft ?? '*'))) out[lib.id] = lib.needs.minecraft;
+  return out;
+}
+
 /**
  * What the loader would refuse: [{ mod, other, id, range, have, breaks }] – `mod` says no; `other` is the mod it says it
  * of (null: the game itself). A mod that is missing altogether is not this file's business (content.js brings libraries).
@@ -124,6 +141,14 @@ function conflicts(instance, mods = readMods(instance)) {
   };
   const out = [];
   for (const mod of mods) {
+    // A library a mod carries inside itself can refuse this game although the mod does not (Particle Core for 1.20 brings a
+    // Fzzy Config that wants 1.20.1). Read only where a library is needed and not lying in the folder.
+    if (Object.keys(mod.needs ?? {}).some((id) => !byId.has(low(id)) && !/^(?:minecraft|java|fabricloader|fabric-.*)$/i.test(id))) {
+      for (const [id, range] of Object.entries(carried(instance, mod))) {
+        if (byId.has(low(id)) || !(id in mod.needs)) continue;
+        out.push({ mod, other: null, id, range, have: instance.mcVersion, breaks: false });
+      }
+    }
     for (const [id, range] of Object.entries(mod.needs ?? {})) {
       if (low(id) === 'minecraft') {
         if (!matches(instance.mcVersion, range)) out.push({ mod, other: null, id, range, have: instance.mcVersion, breaks: false });

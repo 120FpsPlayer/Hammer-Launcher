@@ -68,7 +68,9 @@ function threads() {
 }
 
 const { createHost } = require(path.join(L, 'src/main/host'));
-const FROM = (process.env.FROM || 'server,world,menu').split(',');
+// (1.16.4 – 1.16.5 ask Microsoft whether the account may play online and leave --server alone when it may not: the made-up
+// account of this test ends in the menu there; with no connection to Microsoft – on our own machine – they do join.)
+const FROM = (process.env.FROM || (/^1\.16\.[45]$/.test(MC) ? 'menu' : 'server,world,menu')).split(',');
 const results = [];
 
 /** A real server of this version for one player without a Microsoft account. → { address, world, stop } */
@@ -86,7 +88,7 @@ async function server() {
   await host.start(s.id);
   for (let i = 0; i < 240 && host.get(s.id).state !== 'running' && host.get(s.id).state !== 'stopped'; i += 1) await sleep(500);
   if (host.get(s.id).state !== 'running') throw new Error(`the server did not start: ${host.get(s.id).error}`);
-  return { address: 'localhost:25565', world: path.join(dir, s.id, 'server', 'world'), stop: () => host.stop(s.id) };
+  return { said: () => host.log(s.id).slice(-25).map((l) => l.line ?? l).join('\n'), joined: () => host.log(s.id).some((l) => /HammerGracz joined the game/.test(l.line ?? l)), address: 'localhost:25565', world: path.join(dir, s.id, 'server', 'world'), stop: () => host.stop(s.id) };
 }
 
 async function play(inst, from, opts) {
@@ -95,9 +97,12 @@ async function play(inst, from, opts) {
   child = null;
   lines.length = 0;
   states.length = 0;
-  await services.launch(inst.id, opts);
+  await services.launch(inst.id, { server: opts.server, world: opts.world });
   const t0 = Date.now();
-  const there = () => (from === 'menu' ? state.ready : state.inside);
+  const there = () => {
+    if (from === 'server' && !state.inside && opts.joined?.()) state.inside = Date.now(); // (1.8.9 does not write the chat into its log)
+    return from === 'menu' ? state.ready : state.inside;
+  };
   while (Date.now() - t0 < 240_000 && alive() && !(there() && Date.now() - there() > 9000)) await sleep(300);
   if (!alive() || !there()) {
     const args = child?.spawnargs ?? [];
@@ -108,8 +113,12 @@ async function play(inst, from, opts) {
     return results.push({ ok: false, text: `from the ${from}: the game did not get there (${states.join(', ')})` });
   }
   say(`there after ${Math.round((there() - t0) / 1000)} s; mods: ${fs.readdirSync(path.join(dir, 'mods')).filter((f) => f.endsWith('.jar')).length}; quitting from the ${from}`);
+  // what the player just did in the world has to be on the disk afterwards: level.dat is written last
+  const level = path.join(dir, 'saves', 'World', 'level.dat');
+  const writtenAt = () => (fs.existsSync(level) ? fs.statSync(level).mtimeMs : 0);
+  const before = writtenAt();
   const asked = Date.now();
-  if (process.platform === 'win32') say(run('taskkill', ['/PID', String(child.pid)]).trim());
+  if (process.platform === 'win32') say(run('powershell', ['-NoProfile', '-Command', `$p = Get-Process -Id ${child.pid}; Write-Output "window: $($p.MainWindowTitle) [$($p.MainWindowHandle)]"; $p.CloseMainWindow()`]).trim(), run('taskkill', ['/PID', String(child.pid)]).trim());
   else {
     const w = spawnSync('xdotool', ['search', '--onlyvisible', '--name', 'Minecraft'], { encoding: 'utf8' }).stdout.trim().split('\n').pop();
     say(run('python3', [path.join(__dirname, 'close-window.py'), w]).trim());
@@ -120,7 +129,8 @@ async function play(inst, from, opts) {
   if (hung) threads();
   await sleep(1500);
   const said = lines.some((l) => /Stopping!$/.test(l));
-  const saved = from !== 'world' || lines.some((l) => /All (?:dimensions|chunks) are saved|Saving chunks for level/.test(l));
+  const saved = from !== 'world' || writtenAt() > Math.max(before, asked - 2000);
+  if (from === 'world') say(`level.dat: ${new Date(before).toISOString()} → ${new Date(writtenAt()).toISOString()}, asked to close at ${new Date(asked).toISOString()}; the log ${lines.some((l) => /All (?:dimensions|chunks) are saved|Saving chunks for level/.test(l)) ? 'says it was saved' : 'does not say it was saved'}`);
   const closed = lines.some((l) => /proces został w tle/.test(l)); // the launcher had to do it
   const ok = !hung && said && saved && !closed && child.exitCode === 0 && states.at(-1) === 'exited code 0';
   if (!ok) say('── last lines ──\n' + lines.slice(-40).join('\n'));
@@ -139,9 +149,12 @@ async function play(inst, from, opts) {
     if (process.env.IRIS !== '0') await services.content.install(services.instances.get(inst.id), { projectId: 'iris', type: 'mod' }).catch((e) => say(' ! iris:', e.message));
   }
   for (const f of fs.existsSync(path.join(dir, 'mods')) ? fs.readdirSync(path.join(dir, 'mods')) : []) if (WITHOUT.some((w) => f.toLowerCase().includes(w))) { fs.rmSync(path.join(dir, 'mods', f)); say(' – without', f); }
+  // (1.8.9 on Linux: the network code of 2015 breaks its own native transport on Java 17 – Windows has none)
+  if (process.platform === 'linux' && MC === '1.8.9') fs.appendFileSync(path.join(dir, 'options.txt'), 'useNativeTransport:false\n');
   let home = null;
   if (FROM.includes('server') || FROM.includes('world')) home = await server();
-  if (FROM.includes('server')) await play(inst, 'server', { server: home.address });
+  if (FROM.includes('server')) await play(inst, 'server', { server: home.address, joined: home.joined });
+  if (results.some((x) => !x.ok)) say('── the server ──\n' + home.said());
   if (home) await home.stop();
   const { supportsQuickPlay } = require(path.join(L, 'src/main/launch'));
   if (FROM.includes('world') && supportsQuickPlay(MC)) {

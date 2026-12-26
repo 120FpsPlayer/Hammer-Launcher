@@ -1119,7 +1119,9 @@ AI panel („Jarvis”) begins with nothing else.
   nie zgadzają”; in the published 2.0.5 too): Modrinth says for which game a mod is, not which Sodium it wants. `src/main/modfit.js` reads what the jars
   themselves demand (`needs` / `breaks` from `jarmeta.js`, compared as Fabric Loader does) after every installation of a set and before a start when
   mods/ has changed: another version of the mod that does not fit, else an older Sodium (it can refuse the newest Iris), else the mod goes off. Only
-  the launcher's own mods (`optimizer.isOurs`) and libraries nobody else needs; a mod of the player is never touched. Fabric only.
+  the launcher's own mods (`optimizer.isOurs`) and libraries nobody else needs; a mod of the player is never touched. Fabric only. A library packed
+  inside a mod is read too (Particle Core for 1.20 carries a Fzzy Config that wants 1.20.1). In the quit test: 1.16.5 only from the menu (that version
+  asks Microsoft whether the made-up test account may play online), 1.8.9 writes no chat into its log (the server is asked who joined).
 - **„Ping sklep”** (bot only, live after „Wdróż”; the owner, 18 December: „ping sklep, który o 12:00 … pinguje
   wszystkich z rolą ping sklep codziennie o 12 na kanale oferty dnia”): a new notification role **🛒 Ping sklep**
   (`pingShop`, layout after 🤝 Ping partnerski; in #role, the „Powiadomienia” DM list and Hammer AI's

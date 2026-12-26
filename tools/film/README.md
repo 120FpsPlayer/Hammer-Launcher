@@ -1093,3 +1093,16 @@ env -u DISPLAY node render.js --film=16                                         
 CRF=20 ./build.sh hammer-launcher-tiktok-16 work/frames16 work/audio/track16.wav "Wejście z efektem"
 ./review.sh work/frames16 1500 work/review16 && python3 cover-check.py hammer-launcher-tiktok-16 work/cover16.png
 ```
+
+# TikTok #21 – „JAK TY TO MASZ?!” (a montage of the owner's own recordings)
+Brief: `briefs/tiktok-21.md`. 13 bars of 96 frames (BEAT = 24 frames, 150 BPM, club music made in code) = 1248 frames = 20.8 s.
+```
+cut21.sh <folder>        a.mp4, b.mp4, c.mp4 (his recordings) → takes/clips/*21 – upright crops without the HUD's corners, 30 → 60 fps by motion
+                         interpolation; the two panel takes stay whole (the version line is painted over)
+takes/still21/           space.png, desert.png – his two pictures of the photo mode (1920×1080 with the cinema bars)
+render/film21.js         the film: `velo()` = a velocity edit (every beat starts fast and brakes), `still()` = a wide photo on an upright picture (its
+                         sky and ground go on, blurred), `coverArt()` = the cover
+audio21.py               → work/audio/track21.wav; audio-check.py … 1.6
+env -u DISPLAY node render.js --film=21 && CRF=19 ./build.sh hammer-launcher-tiktok-21 work/frames21 work/audio/track21.wav "Jak ty to masz?!"
+```
+Never committed: the recordings, the pictures, the frames, the film.
