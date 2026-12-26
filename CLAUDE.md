@@ -1115,6 +1115,11 @@ AI panel („Jarvis”) begins with nothing else.
   the same of an NVIDIA card. **The hang itself was never reproduced** – without a real graphics card the game closes with Ixeris too.
   `.github/quit/check-quit.js` (workflow `zamykanie-gry.yml`) closes the real game on Windows on every version with the whole FPS set: from a server,
   from an own world (1.20+) and from the menu.
+  **That test found that the FPS set with Iris did not start at all on 1.20, 1.20.5, 1.21, 1.21.2, 1.21.3, 26.1, 26.1.1, 26.1.2 and 26.2** („Mody się
+  nie zgadzają”; in the published 2.0.5 too): Modrinth says for which game a mod is, not which Sodium it wants. `src/main/modfit.js` reads what the jars
+  themselves demand (`needs` / `breaks` from `jarmeta.js`, compared as Fabric Loader does) after every installation of a set and before a start when
+  mods/ has changed: another version of the mod that does not fit, else an older Sodium (it can refuse the newest Iris), else the mod goes off. Only
+  the launcher's own mods (`optimizer.isOurs`) and libraries nobody else needs; a mod of the player is never touched. Fabric only.
 - **„Ping sklep”** (bot only, live after „Wdróż”; the owner, 18 December: „ping sklep, który o 12:00 … pinguje
   wszystkich z rolą ping sklep codziennie o 12 na kanale oferty dnia”): a new notification role **🛒 Ping sklep**
   (`pingShop`, layout after 🤝 Ping partnerski; in #role, the „Powiadomienia” DM list and Hammer AI's

@@ -18,7 +18,7 @@ const { GameManager, buildLaunchOptions, countMods, memoryFor, priorityFor } = r
 const { createModrinth } = require('./modrinth');
 const { createContent } = require('./content');
 const { createModpacks } = require('./modpacks');
-const { createOptimizer, disableCrashing, retireMods, writeOptionsPreset, readGraphics, setGpuPreference, recommend, performanceModsIn, maxFpsFor, presetOfOptions, presetValues, untouchedGraphics, autoPreset, weakComputer, OPTION_PRESETS, PERFORMANCE_MODS } = require('./optimizer');
+const { createOptimizer, disableCrashing, retireMods, isOurs, writeOptionsPreset, readGraphics, setGpuPreference, recommend, performanceModsIn, maxFpsFor, presetOfOptions, presetValues, untouchedGraphics, autoPreset, weakComputer, OPTION_PRESETS, PERFORMANCE_MODS } = require('./optimizer');
 const { createShaders, readIrisConfig, writeIrisConfig } = require('./shaders');
 const { GAME_EXTRAS } = require('./extras');
 const { readJarMeta } = require('./jarmeta');
@@ -81,6 +81,7 @@ const { createImporter } = require('./importer');
 const { rememberServer } = require('./shortcuts');
 const gameGpu = require('./gamegpu');
 const modCheck = require('./modcheck');
+const modFit = require('./modfit');
 const preflight = require('./preflight');
 const { createPotato } = require('./potato');
 const { createMaxFps, RENDER_SCALE } = require('./maxfps');
@@ -989,6 +990,12 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       const gone = benchmark ? null : retireMods(instance);
       if (gone && gone.retired.length !== (instance.retired ?? []).length) instance = instances.patchInternal(instance.id, { retired: gone.retired });
       if (gone?.off.length) emit('toast', { kind: 'info', text: `Wyłączono ${gone.off.join(', ')} – przez niego Minecraft mógł zostać w tle po wyjściu z gry.` });
+      // A performance mod (or Iris) that wants another Sodium than the one here stops the whole game: another version of it,
+      // else it goes off. Only the launcher's own mods, and only when mods/ has changed since the last look.
+      const fitted = await modFit.beforeStart(instance, { content, modrinth, may: isOurs }).catch(() => null);
+      if (fitted?.changed.length) emit('toast', { kind: 'info', text: `Dopasowano ${fitted.changed.join(', ')} do reszty modów w Minecrafcie ${instance.mcVersion}.` });
+      if (fitted?.off.length) emit('toast', { kind: 'warning', text: `Wyłączono ${fitted.off.join(', ')} – nie pasuje do reszty modów w Minecrafcie ${instance.mcVersion} i gra by się nie uruchomiła.` });
+      if (fitted?.changed.length || fitted?.off.length) emit('instances:changed', { instanceId: instance.id });
       // „Potato graphics” and „Słaby komp / laptop”: the pack of this game version (the game is on the disk now) and
       // the options in its spelling. What goes wrong here never stands in the way of the start.
       try {

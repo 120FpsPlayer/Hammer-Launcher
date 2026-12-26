@@ -343,7 +343,7 @@ function createShaders({ modrinth, content }) {
     // 1. Iris and Sodium – exactly as „Zainstaluj” in the performance mods would put them in. Without either of them
     //    the pack is of no use (and Iris without Sodium stops the game from starting), so a failure ends here.
     const loaders = [iris, sodium].filter((m) => m.available);
-    const mods = await installPlanned({ content, instance, mods: loaders, onProgress });
+    const mods = await installPlanned({ content, modrinth, instance, mods: loaders, onProgress });
     if (mods.failed.length) throw new Error(mods.warnings.at(-1) ?? 'Nie udało się zainstalować Irisa.');
     for (const m of loaders) switchOn(instance, 'mod', m.version.projectId);
 

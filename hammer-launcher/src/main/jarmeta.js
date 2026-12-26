@@ -4,6 +4,7 @@
  * Reads what a mod is from inside its .jar: fabric.mod.json, quilt.mod.json, META-INF/neoforge.mods.toml or
  * META-INF/mods.toml (Forge). Returns { id, name, version, description, authors, loader, depends, provides } or null –
  * `depends`: the ids of the mods it needs, `provides`: other ids it answers to (Fabric / Quilt only, [] otherwise).
+ * A Fabric mod also has `needs` and `breaks`: { id: range } – which versions it wants and which it does not run with.
  */
 
 const AdmZip = require('adm-zip');
@@ -41,6 +42,27 @@ function readModsToml(text) {
   return out;
 }
 
+const object = (x) => (x && typeof x === 'object' && !Array.isArray(x) ? x : {});
+
+/** The Fabric mods packed inside a mod („jars” in its fabric.mod.json): [{ id, version }] – theirs inside too. */
+function readNested(file, depth = 0) {
+  try {
+    const zip = new AdmZip(file);
+    const own = zip.getEntry('fabric.mod.json');
+    if (!own || depth > 3) return [];
+    const j = JSON.parse(own.getData().toString('utf8').replace(/^\uFEFF/, '').replace(/[\u0000-\u0019]+/g, ' '));
+    return (Array.isArray(j.jars) ? j.jars : []).flatMap((x) => {
+      const entry = typeof x?.file === 'string' ? zip.getEntry(x.file) : null;
+      if (!entry) return [];
+      const data = entry.getData();
+      const meta = readJarMeta(data);
+      return [...(meta?.id ? [meta.id, ...(meta.provides ?? [])].map((id) => ({ id, version: meta.version })) : []), ...readNested(data, depth + 1)];
+    });
+  } catch {
+    return [];
+  }
+}
+
 function readJarMeta(file) {
   let zip;
   try {
@@ -56,7 +78,7 @@ function readJarMeta(file) {
     const fabric = text('fabric.mod.json');
     if (fabric) {
       const j = JSON.parse(fabric.replace(/^﻿/, '').replace(/[\u0000-\u0019]+/g, ' '));
-      return { id: j.id, name: j.name ?? j.id, version: j.version, description: j.description ?? '', authors: (j.authors ?? []).map((a) => (typeof a === 'string' ? a : a.name)).filter(Boolean), loader: 'fabric', depends: Object.keys(j.depends && typeof j.depends === 'object' ? j.depends : {}), provides: (Array.isArray(j.provides) ? j.provides : []).filter((x) => typeof x === 'string') };
+      return { id: j.id, name: j.name ?? j.id, version: j.version, description: j.description ?? '', authors: (j.authors ?? []).map((a) => (typeof a === 'string' ? a : a.name)).filter(Boolean), loader: 'fabric', depends: Object.keys(object(j.depends)), needs: object(j.depends), breaks: object(j.breaks), provides: (Array.isArray(j.provides) ? j.provides : []).filter((x) => typeof x === 'string') };
     }
     const quilt = text('quilt.mod.json');
     if (quilt) {
@@ -83,4 +105,4 @@ function readJarMeta(file) {
   return null;
 }
 
-module.exports = { readJarMeta, readModsToml };
+module.exports = { readJarMeta, readNested, readModsToml };

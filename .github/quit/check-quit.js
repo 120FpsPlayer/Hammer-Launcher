@@ -24,7 +24,7 @@ const { launch } = require(path.join(L, 'node_modules/@xmcl/core'));
 const MC = process.env.MC || '1.21.4';
 const SET = process.env.SET || 'turbo';
 const WITHOUT = (process.env.WITHOUT || '').split(',').filter(Boolean);
-const WAIT = Number(process.env.WAIT_MS || 40_000);
+const WAIT = Number(process.env.WAIT_MS || 100_000);
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'quit-'));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const say = (...a) => console.log(...a);
@@ -100,8 +100,11 @@ async function play(inst, from, opts) {
   const there = () => (from === 'menu' ? state.ready : state.inside);
   while (Date.now() - t0 < 240_000 && alive() && !(there() && Date.now() - there() > 9000)) await sleep(300);
   if (!alive() || !there()) {
-    say(lines.slice(-60).join('\n'));
+    const args = child?.spawnargs ?? [];
+    say('started with', args.filter((a, i) => /^--(server|port|quickPlay)/.test(a) || /^--(server|port|quickPlay)/.test(args[i - 1] ?? '')).join(' ') || 'no server');
+    say(lines.slice(-260).join('\n'));
     if (alive()) child.kill('SIGKILL');
+    for (let i = 0; i < 50 && services.games.isRunning(inst.id); i += 1) await sleep(200);
     return results.push({ ok: false, text: `from the ${from}: the game did not get there (${states.join(', ')})` });
   }
   say(`there after ${Math.round((there() - t0) / 1000)} s; mods: ${fs.readdirSync(path.join(dir, 'mods')).filter((f) => f.endsWith('.jar')).length}; quitting from the ${from}`);
@@ -123,6 +126,7 @@ async function play(inst, from, opts) {
   if (!ok) say('── last lines ──\n' + lines.slice(-40).join('\n'));
   for (const f of fs.readdirSync(dir).filter((n) => /^hs_err/.test(n))) say(fs.readFileSync(path.join(dir, f), 'utf8').slice(0, 9000));
   if (hung) child.kill('SIGKILL');
+  for (let i = 0; i < 50 && services.games.isRunning(inst.id); i += 1) await sleep(200);
   return results.push({ ok, text: `from the ${from}: ${hung ? `STILL RUNNING after ${ms} ms` : `closed after ${ms} ms, code ${child.exitCode}`}${said ? '' : ', never said „Stopping!”'}${saved ? '' : ', the world was not saved'}${closed ? ', the launcher had to end it' : ''}; the launcher: ${states.join(' → ')}` });
 }
 

@@ -123,7 +123,7 @@ function createBundles({ modrinth, content }) {
   async function install(instance, id, { onProgress } = {}) {
     const planned = await plan(instance, id);
     if (!planned.supported) throw new Error('Mody wymagają loadera (Fabric, Quilt, NeoForge albo Forge) – zmień go w ustawieniach instancji.');
-    return installPlanned({ content, instance, mods: planned.mods, onProgress });
+    return installPlanned({ content, modrinth, instance, mods: planned.mods, onProgress });
   }
 
   return { list, plan, install };

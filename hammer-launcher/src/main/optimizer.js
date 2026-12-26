@@ -19,6 +19,7 @@ const { pickVersion, loadersFor } = require('./modrinth');
 const { recommendMemory, zgcSupported } = require('./jvm');
 const { refreshRate } = require('./system');
 const { GAME_EXTRAS, EXTRA_GROUPS, COMPANIONS } = require('./extras');
+const { fit } = require('./modfit');
 
 const GB = 1024 ** 3;
 
@@ -539,7 +540,7 @@ function visibleMods(found) {
  * Installs the available entries of a plan; returns { installed, skipped, warnings, missing, failed } – failed: the
  * names of mods that exist but could not be downloaded or looked up this time (worth another try).
  */
-async function installPlanned({ content, instance, mods, onProgress }) {
+async function installPlanned({ content, modrinth, instance, mods, onProgress }) {
   const result = { installed: [], skipped: [], warnings: [], missing: [], failed: mods.filter((m) => m.error).map((m) => m.name), added: [] };
   // A mod's companions (Indium for Continuity on an older Sodium) go in right before it.
   const todo = mods.flatMap((m) => [...(m.companions ?? []), m]).filter((m) => m.available && !m.installed);
@@ -560,8 +561,26 @@ async function installPlanned({ content, instance, mods, onProgress }) {
     n += 1;
     onProgress?.({ label: `Instalacja: ${m.name}`, done: n, total: todo.length });
   }
+  // Modrinth knows for which game a mod is, not which Sodium it wants: what the loader would refuse is matched now.
+  if (modrinth && instance.loader === 'fabric') {
+    const ours = new Set(mods.map((m) => m.slug));
+    const fitted = await fit(instance, { content, modrinth, may: (item) => ours.has(item.slug) || isOurs(item) }).catch(() => null);
+    for (const name of fitted?.off ?? []) {
+      result.warnings.push(`${name}: wyłączony, bo żadne wydanie nie pasuje do reszty modów w Minecrafcie ${instance.mcVersion}.`);
+      result.installed = result.installed.filter((t) => t !== name);
+      result.added = result.added.filter((m) => m.name !== name);
+    }
+  }
   result.missing = mods.filter((m) => !m.available && !m.error).map((m) => m.name);
   return result;
+}
+
+const plainId = (s) => String(s ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
+let oursById = null;
+/** Is this installed mod one the launcher gives (the performance mods, Iris, „Ulepszenia gry”)? */
+function isOurs(item) {
+  oursById ??= new Set([...PERFORMANCE_MODS, ...GAME_EXTRAS, ...COMPANIONS].map((m) => plainId(m.slug)));
+  return [item.slug, item.modId].some((k) => k && oursById.has(plainId(k)));
 }
 
 /**
@@ -604,7 +623,7 @@ function createOptimizer({ modrinth, content }) {
   }
 
   /** Installs the available mods of a plan; returns { installed, skipped, warnings, missing }. */
-  const installMods = (instance, planned, { onProgress } = {}) => installPlanned({ content, instance, mods: planned.mods, onProgress });
+  const installMods = (instance, planned, { onProgress } = {}) => installPlanned({ content, modrinth, instance, mods: planned.mods, onProgress });
 
   /**
    * „Ulepszenia gry” for an instance (extras.js): { supported, groups: [{ key, title, text, mods: [{ slug, name, why,
@@ -641,7 +660,7 @@ function createOptimizer({ modrinth, content }) {
       const file = fileOf(m);
       if (file && content.setEnabled(instance, file.type ?? 'mod', file.file, true)) enabled.push(m.name);
     }
-    const result = await installPlanned({ content, instance, mods: pick(on).filter((m) => !m.installed), onProgress });
+    const result = await installPlanned({ content, modrinth, instance, mods: pick(on).filter((m) => !m.installed), onProgress });
     for (const m of pick(off).filter((x) => x.on)) {
       const file = fileOf(m);
       if (file && content.setEnabled(instance, file.type ?? 'mod', file.file, false)) disabled.push(m.name);
@@ -764,4 +783,4 @@ function recommend({ totalMem, cpuCores = 4, javaMajor = 21, gpu = null, refresh
   return { memoryMb, jvmPreset: zgc ? 'zgc' : 'recommended', optionsPreset, turbo, gpuClass, reasons };
 }
 
-module.exports = { createOptimizer, resolveMods, disableCrashing, retireMods, RETIRED_MODS, visibleMods, installPlanned, performanceModsIn, mergeOptions, writeOptionsPreset, readGraphics, presetOfOptions, untouchedGraphics, autoPreset, GAME_VIDEO_DEFAULTS, presetValues, forVersion, gameEra, maxFpsFor, refreshLimit, setGpuPreference, recommend, classifyGpu, hybridGpu, weakComputer, PERFORMANCE_MODS, OPTION_PRESETS, TIERS, LIVE_STARTS, startedLive };
+module.exports = { createOptimizer, resolveMods, disableCrashing, retireMods, RETIRED_MODS, isOurs, visibleMods, installPlanned, performanceModsIn, mergeOptions, writeOptionsPreset, readGraphics, presetOfOptions, untouchedGraphics, autoPreset, GAME_VIDEO_DEFAULTS, presetValues, forVersion, gameEra, maxFpsFor, refreshLimit, setGpuPreference, recommend, classifyGpu, hybridGpu, weakComputer, PERFORMANCE_MODS, OPTION_PRESETS, TIERS, LIVE_STARTS, startedLive };
