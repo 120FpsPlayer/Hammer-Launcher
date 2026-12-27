@@ -186,7 +186,7 @@ test('the panel in a real browser: no „Plany” tab, the other tabs work – o
       }
       await page.locator('.tabs button[data-tab="ogloszenia"]').click();
       if (shots) await page.screenshot({ path: `${shots}/panel-bez-planow-${w}.png`, fullPage: w > 500 });
-      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'nothing wider than the screen');
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1), 'nothing wider than the screen');
       assert.deepEqual(problems, []);
       await context.close();
     }

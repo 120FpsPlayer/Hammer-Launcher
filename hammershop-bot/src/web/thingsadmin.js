@@ -18,8 +18,9 @@
  *   GET    things/player?nick=           one account: { account, known { first, seen } | null, hammers, plus, things, titles }
  *   GET    things/drops/<id>/people      who got a „rozdanie”
  *   POST   things/drops/preview          what would happen: { people, had, short, hammers, words, whoText, missing [nick] }
- *   POST   things/drops                  „Daj teraz” { parts, who { type, days?, before?, nicks? }, until?, name?, text?, quiet? }
- *   PUT    things/drops/<id>             { name?, text?, quiet?, until? } | { end: true }
+ *   POST   things/drops                  „Daj teraz” { parts, who { type, days?, before?, nicks? }, until?, name?, text?, quiet?,
+ *                                        notify? { title, text } | null (the note on the player's screen) }
+ *   PUT    things/drops/<id>             { name?, text?, quiet?, notify?, until? } | { end: true }
  *   DELETE things/drops/<id>             „Cofnij”
  *   POST   things/take                   { key, mc, item? } – from one account
  *   POST   things/titles/<id>/preview    what a new rule would change: { had, after, lost, kept }
@@ -27,6 +28,7 @@
  */
 
 const drops = require('./drops');
+const chat = require('./chat');
 const titles = require('./titles');
 const shop = require('./shop');
 const codes = require('./codes');
@@ -85,7 +87,9 @@ function overview(h, { owner, now = Date.now() }) {
   return {
     things: thingsJson(now), titles: titles.rows(now), drops: drops.rows(now).map((d) => ({ ...d, by: named(d.by) })),
     players: { all: all.length, week: seen(7), month: seen(30), plus: all.filter((p) => has(p.mc)).length },
-    limits: { nicks: drops.MAX_NICKS, days: drops.MAX_ACTIVE_DAYS, hammers: shop.MAX_PRIZE, parts: giftcodes.MAX_PARTS },
+    limits: { nicks: drops.MAX_NICKS, days: drops.MAX_ACTIVE_DAYS, hammers: shop.MAX_PRIZE, parts: giftcodes.MAX_PARTS, notify: drops.NOTIFY },
+    // the note on the screen: the launcher that shows it, and whether the published one is still older
+    notifyFrom: drops.NOTIFY_FROM, notifyWaits: Boolean(store.currentRelease()?.version) && shop.olderThan(store.currentRelease().version, drops.NOTIFY_FROM),
     plusDays: [1, 3, 7, 14, 30, 90], canEdit: owner, now,
   };
 }
@@ -182,8 +186,9 @@ async function handle(req, res, url, h, { arg, method, owner, log, user }) {
       if (named_.missing.length) return h.fail(res, 400, `Nie ma takich kont Minecraft: ${named_.missing.join(', ')}. Popraw nicki.`);
       const done = await drops.create(body, { ...ctx, by: user.id, grantPlus: h.plus?.gift ?? null });
       const d = done.drop;
+      if (!d.quiet || d.notify) chat.nudge(Object.keys(d.got)); // who has the launcher on hears of it now, not with the next news feed
       const to = d.who.type === 'nicks' ? (named_.accounts.length === 1 ? `\`${named_.accounts[0].name}\`` : `${named_.accounts.length} wybrani gracze`) : drops.whoText(d.who);
-      await log(`🎀 Rozdanie „${d.name}”: ${partsLog(d)} – ${to} · dostało ${people(done.people)}${done.had ? `, ${people(done.had)} już to miało` : ''}${done.failed ? `, ⚠️ nie udało się: ${done.failed}` : ''}${d.until ? ` · nowi gracze do ${limited.moment(d.until)}` : ''}`, { coin: true });
+      await log(`🎀 Rozdanie „${d.name}”: ${partsLog(d)} – ${to} · dostało ${people(done.people)}${done.had ? `, ${people(done.had)} już to miało` : ''}${done.failed ? `, ⚠️ nie udało się: ${done.failed}` : ''}${d.until ? ` · nowi gracze do ${limited.moment(d.until)}` : ''}${d.notify ? ' · 🔔 z powiadomieniem na ekranie' : ''}`, { coin: true });
       return h.send(res, 200, { done: { people: done.people, had: done.had, failed: done.failed, why: done.why }, drop: drops.row(d, now), ...overview(h, { owner, now }) });
     }
     if (method === 'PUT' && id) {

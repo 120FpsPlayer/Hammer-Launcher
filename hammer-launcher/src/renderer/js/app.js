@@ -297,6 +297,12 @@
   /** „Prezent dla Ciebie!”: the team gave this account something without a code (views/codegift.js). */
   api.on('gifts:new', (list) => HS.codeGift.presents(list));
   const askPresents = () => api.codes.presents?.().catch(() => null);
+  /** Its note on the screen was clicked: the present's window comes by itself; with none, the page where it lies. */
+  function openGifts({ page } = {}) {
+    askPresents();
+    if (page === 'skin' || page === 'shop') HS.go(page);
+  }
+  api.on('gifts:open', openGifts);
   setTimeout(askPresents, 7000);
   setInterval(askPresents, 6 * 3600_000);
 
@@ -618,6 +624,7 @@
         else if (p?.friends) openFriends(p.friends);
         else if (p?.chat) HS.chatUi.openRoom(p.chat);
         else if (p?.gpu) openGpuHelp(p.gpu);
+        else if (p?.gifts) openGifts(p.gifts);
       })
       .catch(() => {});
     HS.tourUi.auto(); // Samouczek: once for a player who has not seen it, when no dialog is open (views/tour.js)

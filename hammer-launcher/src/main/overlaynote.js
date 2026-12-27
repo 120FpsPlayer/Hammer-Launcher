@@ -11,7 +11,10 @@
  * action (Znajomi). One note at a time – a new one replaces the one on the screen. The page (src/renderer/note.html)
  * gets the texts in its address and shows them as plain text; it plays a short chime unless the launcher is muted.
  *
- * createOverlayNotes({ BrowserWindow, screen, page, platform }) → { show({ title, body, sound, onClick }) → true | false,
+ * kind 'gift': a present from the team (giftnotice.js) – golden, with a gift in place of the hammer, a line taller and on the
+ * screen a little longer.
+ *
+ * createOverlayNotes({ BrowserWindow, screen, page, platform }) → { show({ title, body, sound, onClick, kind }) → true | false,
  * close() }. show() is false when no note could be made – the caller then uses the system notification instead.
  */
 
@@ -21,6 +24,7 @@ const WIDTH = 392;
 const HEIGHT = 108;
 const MARGIN = 18;
 const SHOW_MS = 7000;
+const KINDS = { gift: { ms: 10_000, height: 126 } }; // the kinds with a look of their own: how long they stay, how tall (three lines of words)
 const MAX_TEXT = 160;
 
 /** The place of the note: the bottom right corner of the screen's work area (above the taskbar), MARGIN from the edges. */
@@ -37,12 +41,13 @@ function notePlace(area, { width = WIDTH, height = HEIGHT, margin = MARGIN } = {
 const clip = (text) => String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, MAX_TEXT);
 
 /** The address of the page with the note's texts in it (a file: URL – never anything from the network). */
-function noteUrl(page, { title, body, sound = true, ms = SHOW_MS }) {
+function noteUrl(page, { title, body, sound = true, ms = SHOW_MS, kind = null }) {
   const url = pathToFileURL(page);
   url.searchParams.set('title', clip(title));
   url.searchParams.set('body', clip(body));
   url.searchParams.set('sound', sound ? '1' : '0');
   url.searchParams.set('ms', String(ms));
+  if (Object.hasOwn(KINDS, kind ?? '')) url.searchParams.set('kind', kind);
   return url.toString();
 }
 
@@ -61,14 +66,16 @@ function createOverlayNotes({ BrowserWindow, screen, page, platform = process.pl
     }
   }
 
-  function show({ title, body, sound = true, onClick = null } = {}) {
+  function show({ title, body, sound = true, onClick = null, kind = null } = {}) {
+    const own = Object.hasOwn(KINDS, kind ?? '') ? KINDS[kind] : null;
+    const ms = own ? Math.max(showMs, own.ms) : showMs;
     if (!BrowserWindow || !page || !clip(title)) return false;
     close();
     let win;
     try {
       // the screen the player looks at: where the mouse is (a game on the second monitor gets the note there)
       const display = screen?.getDisplayNearestPoint?.(screen.getCursorScreenPoint()) ?? screen?.getPrimaryDisplay?.();
-      const place = notePlace(display?.workArea);
+      const place = notePlace(display?.workArea, { height: own?.height ?? HEIGHT });
       win = new BrowserWindow({
         ...place,
         show: false,
@@ -119,8 +126,8 @@ function createOverlayNotes({ BrowserWindow, screen, page, platform = process.pl
       });
       note.timer = setTimer(() => {
         if (current === note) close();
-      }, showMs + 600); // (the page fades out by itself just before)
-      win.loadURL(noteUrl(page, { title, body, sound, ms: showMs })).catch(() => {
+      }, ms + 600); // (the page fades out by itself just before)
+      win.loadURL(noteUrl(page, { title, body, sound, ms, kind })).catch(() => {
         if (current === note) close();
       });
     } catch {
@@ -133,4 +140,4 @@ function createOverlayNotes({ BrowserWindow, screen, page, platform = process.pl
   return { show, close, isShowing: () => Boolean(current) };
 }
 
-module.exports = { createOverlayNotes, notePlace, noteUrl, WIDTH, HEIGHT, MARGIN, SHOW_MS, MAX_TEXT };
+module.exports = { createOverlayNotes, notePlace, noteUrl, KINDS, WIDTH, HEIGHT, MARGIN, SHOW_MS, MAX_TEXT };

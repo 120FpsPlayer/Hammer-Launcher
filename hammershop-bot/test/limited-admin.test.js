@@ -87,7 +87,7 @@ test('/admin → „Edycje limitowane” in a real browser at 1366 and 390 px', 
     const problems = [];
     page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
     page.on('console', (m) => m.type() === 'error' && !/Failed to load resource/.test(m.text()) && problems.push(`console: ${m.text()}`));
-    const narrow = async (what) => assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, `${w}: ${what} – no sideways scrolling`);
+    const narrow = async (what) => assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true, `${w}: ${what} – no sideways scrolling`);
     const shot = async (name, target = '#limited-card') => (shots ? page.locator(target).screenshot({ path: path.join(shots, `${name}-${w}.png`) }) : null);
     fakes.state.user = OWNER;
     await page.goto(`${base}/api/shop/auth/start?next=admin`);

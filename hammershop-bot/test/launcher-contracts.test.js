@@ -195,3 +195,13 @@ test('„Mój serwer”: the site, the help, the Discord and the assistant name 
   assert.match(host, /AUTO_BACKUP_EVERY = 20 \* 3600_000/);
   assert.match(features, /kopie robią się same raz dziennie/);
 });
+
+test('„Wyślij też powiadomienie na ekran”: the panel previews the note in the words the launcher uses, within what the note holds', () => {
+  const panel = fs.readFileSync(path.join(__dirname, '..', 'web', 'public', 'assets', 'admin-things.js'), 'utf8');
+  const notice = fs.readFileSync(path.join(__dirname, '..', '..', 'hammer-launcher', 'src', 'main', 'giftnotice.js'), 'utf8');
+  for (const words of ['Masz prezent!', 'Czeka na Ciebie:', 'Kliknij, żeby zobaczyć.', 'Kliknij, żeby zobaczyć, co dostałeś(-aś).', 'Hammer+ na zawsze']) assert.ok(panel.includes(words) && notice.includes(words), words);
+  const { NOTIFY, NOTIFY_FROM } = require('../src/web/drops');
+  assert.ok(NOTIFY.text <= require(path.join(__dirname, '..', '..', 'hammer-launcher', 'src', 'main', 'overlaynote')).MAX_TEXT);
+  const { version } = require(path.join(__dirname, '..', '..', 'hammer-launcher', 'package.json'));
+  assert.equal(require('../src/web/shop').olderThan(version, NOTIFY_FROM), false, 'the launcher here shows it');
+});

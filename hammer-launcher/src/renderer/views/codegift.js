@@ -106,13 +106,13 @@
   /**
    * „Prezent dla Ciebie!”: what the team gave without a code (services.js 'gifts:new') – one window after another, each
    * once. It waits while another window is open or the launcher is hidden: a present never lies on top of something
-   * the player is doing.
+   * the player is doing. (window: false – the team wanted only the note on the screen, main.js giftNotify.)
    */
   const waiting = [];
   const shown = new Set();
   let open = false;
   function presents(list) {
-    for (const g of Array.isArray(list) ? list : []) if (g?.id && !shown.has(g.id) && !waiting.some((w) => w.id === g.id)) waiting.push(g);
+    for (const g of Array.isArray(list) ? list : []) if (g?.id && g.window !== false && !shown.has(g.id) && !waiting.some((w) => w.id === g.id)) waiting.push(g);
     nextPresent();
   }
   function nextPresent() {

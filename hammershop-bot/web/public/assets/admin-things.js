@@ -35,6 +35,47 @@
     field.set(value || null);
     return { box: box, get: function () { return field.get(); }, set: function (v) { field.set(v); }, input: input };
   }
+  /**
+   * „Wyślij też powiadomienie na ekran”: the box, the owner's own title and words, and what the note will look like
+   * (as the launcher's src/renderer/note.html draws it). value: { title, text } | null; words(): what the present holds, for the
+   * note's own sentence when nothing is typed.
+   */
+  function noteField(value, words) {
+    var on = el('input', { type: 'checkbox', class: 'things-notify-on' });
+    var title = el('input', { type: 'text', class: 'things-notify-title', placeholder: 'Masz prezent!', autocomplete: 'off' });
+    var text = el('input', { type: 'text', class: 'things-notify-text', placeholder: 'np. Wesołych świąt! Kliknij i odbierz.', autocomplete: 'off' });
+    var t = el('b', { class: 'things-note-title' });
+    var b = el('span', { class: 'things-note-body' });
+    var late = el('p', { class: 'small things-why', hidden: '' });
+    var more = el('div', { class: 'things-notify-more' }, [
+      el('div', { class: 'fields two' }, [
+        el('label', {}, ['Tytuł powiadomienia', title, el('span', { class: 'hint', text: 'Do 30 znaków. Puste = „Masz prezent!”' })]),
+        el('label', {}, ['Wiadomość', text, el('span', { class: 'hint', text: 'Do 120 znaków. Puste = launcher sam napisze, co gracz dostał.' })]),
+      ]),
+      el('div', { class: 'things-note-stage' }, [
+        el('span', { class: 'muted small', text: 'Tak to zobaczy gracz – w rogu ekranu, także nad grą:' }),
+        el('div', { class: 'things-note', role: 'img' }, [el('span', { class: 'things-note-mark', 'aria-hidden': 'true', text: '🎁' }), el('span', { class: 'things-note-words' }, [el('span', { class: 'things-note-brand', text: 'Hammer Launcher' }), t, b])]),
+      ]),
+      el('p', { class: 'muted small', text: 'Dostanie je każdy, kto ma włączony launcher – także w tle i podczas gry. Kto ma włączonych Znajomych, zobaczy je w kilka sekund, reszta w ciągu 10 minut. Kto ma wyłączony komputer – gdy znów włączy launcher.' }),
+      late,
+    ]);
+    var look = function () {
+      var l = (data && data.limits.notify) || { title: 30, text: 120 };
+      title.maxLength = l.title;
+      text.maxLength = l.text;
+      more.hidden = !on.checked;
+      t.textContent = title.value.trim() || 'Masz prezent!';
+      var list = words();
+      b.textContent = text.value.trim() || (list.length ? 'Czeka na Ciebie: ' + list.slice(0, 2).join(', ') + (list.length > 2 ? ' i jeszcze ' + (list.length - 2) : '') + '. Kliknij, żeby zobaczyć.' : 'Kliknij, żeby zobaczyć, co dostałeś(-aś).');
+      late.hidden = !(data && data.notifyWaits);
+      late.textContent = data && data.notifyWaits ? '⚠️ Powiadomienie pokazuje dopiero Hammer Launcher ' + data.notifyFrom + ', a opublikowany jest starszy. Do tego czasu gracze zobaczą samo okienko w launcherze.' : '';
+    };
+    var set = function (v) { on.checked = Boolean(v); title.value = (v && v.title) || ''; text.value = (v && v.text) || ''; look(); };
+    [on, title, text].forEach(function (x) { x.addEventListener('input', look); x.addEventListener('change', look); });
+    var box = el('div', { class: 'stack-tight' }, [el('label', { class: 'check' }, [on, el('span', {}, [' Wyślij też powiadomienie na ekran ', el('span', { class: 'muted small', text: '– w tle i nad grą, z Twoją wiadomością' })])]), more]);
+    set(value);
+    return { box: box, look: look, set: set, get: function () { return on.checked ? { title: title.value.trim(), text: text.value.trim() } : null; } };
+  }
   /** Everything again after a change – the answer of a change carries it whole. */
   function took(r) { data = r; draw(); return r; }
   var reload = function () { return A.reload('przedmioty'); };
@@ -49,13 +90,22 @@
     if ($('things-plus').value !== '') out.push({ type: 'plus', days: Number($('things-plus').value) });
     return out;
   }
+  /** What the form gives, in words – as the launcher will say it. */
+  var note = noteField(null, function () {
+    return parts().map(function (p) {
+      if (p.type === 'hammers') return '+' + pl(p.amount) + ' ' + word(p.amount, 'młotek', 'młotki', 'młotków');
+      if (p.type === 'plus') return p.days ? 'Hammer+ na ' + pl(p.days) + ' ' + (p.days === 1 ? 'dzień' : 'dni') : 'Hammer+ na zawsze';
+      return (thingOf(p.key) || {}).label || '';
+    }).filter(Boolean);
+  });
+  $('things-notify').appendChild(note.box);
   function form() {
     var type = who();
     var w = { type: type };
     if (type === 'active') w.days = Number($('things-days').value);
     if (type === 'before') w.before = dt('things-before').get();
     if (type === 'nicks') w.nicks = $('things-nicks').value;
-    return { parts: parts(), who: w, until: type === 'nicks' ? null : dt('things-until').get(), name: $('things-name').value.trim(), text: $('things-text').value.trim(), quiet: !$('things-loud').checked };
+    return { parts: parts(), who: w, until: type === 'nicks' ? null : dt('things-until').get(), name: $('things-name').value.trim(), text: $('things-text').value.trim(), quiet: !$('things-loud').checked, notify: note.get() };
   }
   var fail = function (text) { $('things-error').textContent = text || ''; $('things-error').hidden = !text; };
   /** What is missing in the form – or null. */
@@ -107,6 +157,7 @@
   function effect() {
     clearTimeout(give.timer);
     fail('');
+    note.look();
     var out = $('things-effect');
     var f = form();
     if (!canEdit() || wrong(f)) { out.hidden = true; give.seq += 1; return; }
@@ -132,6 +183,7 @@
   function clear() {
     give.keys = [];
     $('things-give').reset();
+    note.set(null);
     dt('things-until').set(null);
     dt('things-before').set(null);
     $('things-pick').hidden = true;
@@ -172,7 +224,7 @@
     var target = event.target;
     A.busy(target, A.api('POST', 'things/drops/preview', f).then(function (p) {
       if (p.missing.length) throw new Error('Nie ma takich kont Minecraft: ' + p.missing.join(', ') + '. Popraw nicki.');
-      return A.confirmBox('Dać teraz: ' + p.words + '?', 'Dostanie to ' + people(p.people - p.had) + (p.until ? ', a do ' + moment(p.until) + ' także nowi gracze' : '') + '. Rzeczy i młotki możesz potem zabrać przyciskiem „Cofnij”.', 'Daj teraz').then(function (yes) {
+      return A.confirmBox('Dać teraz: ' + p.words + '?', 'Dostanie to ' + people(p.people - p.had) + (p.until ? ', a do ' + moment(p.until) + ' także nowi gracze' : '') + (f.notify ? '. Kto ma włączony launcher, dostanie też powiadomienie na ekran' : '') + '. Rzeczy i młotki możesz potem zabrać przyciskiem „Cofnij”.', 'Daj teraz').then(function (yes) {
         if (!yes) return null;
         return A.api('POST', 'things/drops', f).then(function (r) {
           clear();
@@ -188,7 +240,7 @@
   var STATE = { done: ['Rozdane', 'ok'], open: ['Trwa', 'gold'], over: ['Zakończone', ''], undone: ['Cofnięte', 'bad'] };
   function change(d, body, said) { return A.api('PUT', 'things/drops/' + d.id, body).then(function (r) { took(r); A.toast(said); }); }
   function dropRow(d) {
-    var facts = ['dostało ' + people(d.people), d.had ? people(d.had) + ' już miało' : '', d.failed ? 'nie udało się: ' + d.failed : '', d.by && d.by.name ? d.by.name : '', A.when(d.at)].filter(Boolean).join(' · ');
+    var facts = ['dostało ' + people(d.people), d.had ? people(d.had) + ' już miało' : '', d.failed ? 'nie udało się: ' + d.failed : '', d.notify ? '🔔 z powiadomieniem' : '', d.by && d.by.name ? d.by.name : '', A.when(d.at)].filter(Boolean).join(' · ');
     var rows = null;
     if (opened[d.id]) {
       var list = el('div', { class: 'stack-tight' });
@@ -205,12 +257,14 @@
       var text = el('input', { type: 'text', maxlength: '200', value: d.text });
       var loud = el('input', { type: 'checkbox' });
       loud.checked = !d.quiet;
+      var bell = noteField(d.notify, function () { return d.parts; });
       editor = el('div', { class: 'fields things-edit' }, [
         el('div', { class: 'fields two' }, [el('label', {}, ['Nazwa prezentu', name]), el('label', {}, ['Kilka słów', text])]),
         d.who.type === 'nicks' ? null : until.box,
         el('label', { class: 'check' }, [loud, el('span', { text: ' Pokazuj okienko w launcherze' })]),
+        bell.box,
         el('div', { class: 'row' }, [btn('Zapisz', function () {
-          var body = { name: name.value, text: text.value, quiet: !loud.checked };
+          var body = { name: name.value, text: text.value, quiet: !loud.checked, notify: bell.get() };
           if (d.who.type !== 'nicks') body.until = until.get();
           opened[d.id + ':edit'] = false;
           change(d, body, 'Zapisane.').catch(A.oops);
@@ -502,6 +556,7 @@
       plus.appendChild(el('option', { value: '0', text: 'na zawsze' }));
     }
     give.keys = give.keys.filter(thingOf);
+    note.look();
     drawParts(); drawPick(); drawWho(); drawDrops(); drawTitles(); drawAll();
   }
   A.tab('przedmioty', function () { return A.api('GET', 'things').then(took); });

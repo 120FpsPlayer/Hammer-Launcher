@@ -266,8 +266,9 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
   }
   /**
    * „Prezent dla Ciebie!”: the team gave this account something without a code (codeitems.js presents). The website is asked
-   * at start, when an account is picked or signed in, every six hours – and within minutes of a new present, because the
-   * news feed says when the last one was given. What is new goes to the window ('gifts:new'), the wallet, Hammer+ and a
+   * at start, when an account is picked or signed in, every six hours – and within seconds of a new present with Znajomi
+   * switched on (the chat's waiting question is answered – chat.js onGift), else within minutes: the news feed says when the
+   * last one was given. What is new goes to the window ('gifts:new'), the wallet, Hammer+ and a
    * game that runs follow by themselves. At most one question at a time; never throws. → the presents not shown yet
    */
   let giftsAsked = null;
@@ -414,7 +415,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
   const social = createSocial({ shop, accounts, account: () => selectedAccount(), settings: store, emit, now, activity: () => socialActivity() });
   // Czat (chat.js): messages between friends and in groups, with the same session.
   let chatting = false; // services.chat.start() was called (the launcher is up)
-  const chat = createChat({ call: social.call, account: () => selectedAccount(), settings: store, emit, now });
+  const chat = createChat({ call: social.call, account: () => selectedAccount(), settings: store, emit, now, onGift: () => setTimeout(() => checkGifts().catch(() => null), Math.random() * Math.min(giftsSpread, 4000)).unref?.() });
   // Sklep i młotki 🔨 (hammers.js): the website keeps the wallet; what was bought is held like an item on a code, so a
   // running game hears about it at once (lookToGames).
   const hammers = createHammers({
@@ -3318,6 +3319,8 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       /** „Prezent dla Ciebie!”: asks the website and answers what has not been shown yet; seen(id) – shown. */
       presents: () => checkGifts(),
       presentSeen: (id) => codeItems.presentSeen(id),
+      /** Told with the note on the screen (main.js giftNotify): not a second time. */
+      presentNoted: (id) => codeItems.presentNoted(id),
       redeem: async (code, opts) => {
         const res = await codeItems.redeem(code, { from: opts?.from === 'shop' ? 'shop' : null });
         return res.gift ? { ...res, gift: await giftTaken(res.gift) } : res;

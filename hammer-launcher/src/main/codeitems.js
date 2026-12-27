@@ -26,7 +26,8 @@
  *
  * Presents („Daj teraz” in the website's panel – hammershop-bot/src/web/drops.js): what the team gave this account without
  * any code. The answer lists them as `gifts` [{ id, text (the owner's words), at, …like a gift }]; each is shown once
- * (presents / presentSeen – the ids seen are kept under "_seen" for each account).
+ * (presents / presentSeen – the ids seen are kept under "_seen" for each account). `notify` { title, text }: a note in the
+ * corner of the screen goes with it, once (giftnotice.js; presentNoted, "_noted"); `window: false`: the note alone.
  * The same answer says what an active Hammer+ gives for free now (`plusSet` – the owner's switches „W Hammer+”) and what
  * it takes off the rest of the Sklep (`plusPercent`); both are kept under "_plus" for every account (plusset.js has
  * the default for a launcher that never had an answer).
@@ -124,13 +125,14 @@ function cleanGift(raw, { codeless = false } = {}) {
   return { code, name: text(raw.name, 60) || 'Kod-prezent', already: raw.already === true, hammers: coins, plus, things, failed };
 }
 
-/** The presents of an account, from the shop's answer: cleanGift's shape and { id, text, at } – what cannot be read is left out. */
+/** The presents of an account, from the shop's answer: cleanGift's shape and { id, text, at, notify? { title, text }, window? (false) } – what cannot be read is left out. */
 function cleanPresents(raw) {
   return (Array.isArray(raw) ? raw : []).slice(0, 12).flatMap((p) => {
     const gift = /^[a-z0-9]{6,20}$/.test(p?.id ?? '') ? cleanGift({ ...p, code: '' }, { codeless: true }) : null;
     if (!gift || !(gift.hammers || gift.plus || gift.things.some((t) => !t.had))) return [];
-    const text = typeof p.text === 'string' ? p.text.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200) : '';
-    return [{ ...gift, id: p.id, text, at: Number.isInteger(p.at) && p.at > 0 ? p.at : null }];
+    const words = (v, max) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max) : '');
+    const notify = p.notify && typeof p.notify === 'object' ? { title: words(p.notify.title, 60), text: words(p.notify.text, 160) } : null;
+    return [{ ...gift, id: p.id, text: words(p.text, 200), at: Number.isInteger(p.at) && p.at > 0 ? p.at : null, ...(notify && { notify }), ...(notify && p.window === false && { window: false }) }];
   });
 }
 
@@ -290,17 +292,21 @@ function createCodeItems({ dir, shop, auth, account, now = () => Date.now() }) {
     return { items: items.map(decorate), unlocked: unlockedOf(items), plusSet: plusSet(), plusPercent: plusPercent(), titles: cleanTitles(read()[uuid(mc)]?.titles) ?? [] };
   }
 
-  const seenOf = (mc) => (Array.isArray(read()._seen?.[uuid(mc)]) ? read()._seen[uuid(mc)] : []);
-  /** The presents this account has not been shown yet, the oldest first. */
+  const marked = (list, mc) => (Array.isArray(read()[list]?.[uuid(mc)]) ? read()[list][uuid(mc)] : []);
+  const seenOf = (mc) => marked('_seen', mc);
+  /** The presents this account has not been shown yet, the oldest first; noted: the note on the screen has told of it already. */
   function presents(mc = account()?.id) {
     const seen = seenOf(mc);
-    return cleanPresents(read()[uuid(mc)]?.gifts).filter((p) => !seen.includes(p.id)).reverse();
+    return cleanPresents(read()[uuid(mc)]?.gifts).filter((p) => !seen.includes(p.id)).map((p) => (p.notify && marked('_noted', mc).includes(p.id) ? { ...p, noted: true } : p)).reverse();
   }
   /** Shown: never again on this computer. */
-  function presentSeen(id, mc = account()?.id) {
+  const presentSeen = (id, mc = account()?.id) => mark('_seen', id, mc);
+  /** Told with a note on the screen: no second note. */
+  const presentNoted = (id, mc = account()?.id) => mark('_noted', id, mc);
+  function mark(list, id, mc) {
     const key = uuid(mc);
-    if (!key || !/^[a-z0-9]{6,20}$/.test(id ?? '') || seenOf(mc).includes(id)) return;
-    read()._seen = { ...(read()._seen ?? {}), [key]: [...seenOf(mc), id].slice(-40) };
+    if (!key || !/^[a-z0-9]{6,20}$/.test(id ?? '') || marked(list, mc).includes(id)) return;
+    read()[list] = { ...(read()[list] ?? {}), [key]: [...marked(list, mc), id].slice(-40) };
     write();
   }
 
@@ -310,7 +316,7 @@ function createCodeItems({ dir, shop, auth, account, now = () => Date.now() }) {
     return item ? (held(mc).find((i) => i.type === 'cape' && itemOfCape(i.cape) === item) ?? null) : null;
   }
 
-  return { held, state, refresh, redeem, capeItem, presents, presentSeen, unlocked: (mc) => unlockedOf(held(mc)), plusSet, plusPercent, pictureBytes, pictureUrl };
+  return { held, state, refresh, redeem, capeItem, presents, presentSeen, presentNoted, unlocked: (mc) => unlockedOf(held(mc)), plusSet, plusPercent, pictureBytes, pictureUrl };
 }
 
 module.exports = { createCodeItems, cleanItem, cleanTitles, cleanGift, cleanPresents, unlockedOf, isItemCape, itemOfCape };

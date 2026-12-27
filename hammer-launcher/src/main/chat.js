@@ -66,14 +66,15 @@ function cleanRoom(r) {
 
 /**
  * call: social.call (the website with the account's session) · account(): the playing account · settings: the launcher's ·
- * emit(channel, payload) · sleep(ms): for the tests.
+ * emit(channel, payload) · onGift(): the website says this account was given something since the last answer (services.js
+ * checkGifts – `gifts` in the answer: when that was) · sleep(ms): for the tests.
  */
-function createChat({ call, account, settings, emit = () => {}, now = () => Date.now(), sleep = (ms) => new Promise((r) => setTimeout(r, ms).unref?.()), wait = WAIT }) {
+function createChat({ call, account, settings, emit = () => {}, onGift = () => {}, now = () => Date.now(), sleep = (ms) => new Promise((r) => setTimeout(r, ms).unref?.()), wait = WAIT }) {
   let run = 0; // the loop that counts – a number behind this one is over
   let looping = false;
   let s = blank();
   function blank(mc = '') {
-    return { mc, rev: 0, status: 'off', rooms: new Map(), people: new Map(), blocks: [], ban: null, typing: [], off: false, limits: { ...LIMITS } };
+    return { mc, rev: 0, status: 'off', rooms: new Map(), people: new Map(), blocks: [], ban: null, typing: [], off: false, gifts: null, limits: { ...LIMITS } };
   }
   const on = () => settings.get().friendsOn === true && Boolean(account()?.id);
 
@@ -167,6 +168,11 @@ function createChat({ call, account, settings, emit = () => {}, now = () => Date
         const body = await call('GET', `/chat?since=${s.rev}&wait=${s.rev ? wait : 0}`, null, { timeoutMs: (wait + 15) * 1000 });
         if (mine !== run || clean(account()?.id) !== mc) continue;
         fails = 0;
+        if ('gifts' in body) {
+          const given = int(body.gifts);
+          if (s.gifts !== null && given > s.gifts) onGift(); // (the first answer only says how it stands – the start asks by itself)
+          s.gifts = given;
+        }
         const known = s.rev;
         // an answer at once with nothing in it (the website let us go for another game of this account): not in a circle
         if (!take(body) && known && now() - asked < 1000) await sleep(2000);

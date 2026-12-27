@@ -134,7 +134,7 @@ test('/admin → „Media” in a real browser at 1366 and 390 px', { skip: !pw 
       assert.equal(media.creatorOf(guild.id, '200000000000000404').accounts.tiktok, 'kreatywny_mc');
       assert.ok(guild.members.cache.get('200000000000000404').roles.cache.has(db.roleId(guild.id, 'media')), 'the role from the panel');
     }
-    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, `${w}: no sideways scrolling`);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true, `${w}: no sideways scrolling`);
     assert.deepEqual(problems, [], `${w}: the panel`);
     await context.close();
   }

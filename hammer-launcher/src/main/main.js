@@ -30,6 +30,7 @@ const { noticeText } = require('./updatenotice');
 const { shortcutFromArgs, shortcutArgs, joinArgs, launchTarget, shortcutName, jumpList } = require('./shortcuts');
 const { friendsStarted, friendNote } = require('./friendnotice');
 const { createOverlayNotes } = require('./overlaynote');
+const { plan: planGifts } = require('./giftnotice');
 const { freeName } = require('./fsutil');
 
 useSystemProxy(); // networks that require a proxy (HTTPS_PROXY) – without it the launcher would look offline there
@@ -261,6 +262,29 @@ if (!app.requestSingleInstanceLock()) {
     showWindow();
     if (windowReady && win && !win.isDestroyed()) send('chat:open', { room });
     else pendingChat = room;
+  }
+
+  /* ── „Masz prezent!” (giftnotice.js): the team gave this account something and wants it told at once – while the
+     launcher sits in the background or a game runs. One note for a present, ever; a click brings the launcher up. ── */
+  let pendingGifts = null; // { page } – the note was clicked before the window was there
+  function giftNotify(list) {
+    const { noted, seen, note } = planGifts(list, { on: services?.settings.get().giftNotify !== false, focused: Boolean(win && !win.isDestroyed() && win.isFocused()), t: T });
+    for (const id of noted) services?.codes.presentNoted(id);
+    for (const id of seen) services?.codes.presentSeen(id);
+    if (!note) return;
+    const { title, body, page } = note;
+    const open = () => openGifts(page);
+    if (overlayNotes.show({ title, body, kind: 'gift', sound: services?.settings.get().soundMuted !== true, onClick: open })) return;
+    try {
+      if (tray && process.platform === 'win32') balloon({ title, content: body }, open);
+    } catch {
+      // no note on this system – the window still shows the present
+    }
+  }
+  function openGifts(page) {
+    showWindow();
+    if (windowReady && win && !win.isDestroyed()) send('gifts:open', { page });
+    else pendingGifts = { page };
   }
 
   /* ── „Gra działa na słabszej karcie” (gamegpu.js): the game draws on the card built into the processor although the
@@ -623,6 +647,7 @@ if (!app.requestSingleInstanceLock()) {
         if (channel === 'look:festive') setFestive(payload);
         if (channel === 'friends:update') friendWatch(payload);
         if (channel === 'chat:note') chatNote(payload);
+        if (channel === 'gifts:new') giftNotify(payload);
         if (channel === 'game:gpu') gpuNote(payload);
         if (channel === 'instances:changed' || (channel === 'game:state' && payload?.state === 'running')) refreshJumpList();
       },
@@ -1131,8 +1156,9 @@ if (!app.requestSingleInstanceLock()) {
     // Skróty: the desktop shortcut of an instance (Windows), and what the window starts with (a shortcut, a friend's note).
     handle('shortcuts:desktop', (id) => desktopShortcut(inst(id)));
     handle('launch:pending', () => {
-      const out = { shortcut: pendingShortcut, friends: pendingFriends, gpu: pendingGpu, chat: pendingChat };
+      const out = { shortcut: pendingShortcut, friends: pendingFriends, gpu: pendingGpu, chat: pendingChat, gifts: pendingGifts };
       pendingChat = null;
+      pendingGifts = null;
       pendingShortcut = null;
       pendingFriends = null;
       pendingGpu = null;

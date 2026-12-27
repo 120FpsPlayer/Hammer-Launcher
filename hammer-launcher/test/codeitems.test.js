@@ -258,6 +258,16 @@ test('presents: what the team gave without a code is told once per account – t
   await new Promise((r) => setTimeout(r, 30));
   assert.equal(shop.calls.slice(calls).filter((c) => c.path === '/api/launcher/items').length, 0);
 
+  // „Wyślij też powiadomienie na ekran”: the note's words come along, told once – also after a restart
+  shop.presents = [{ ...gift, id: 'dd11bb22cc', notify: { title: 'Wesołych\nświąt!', text: 'Kliknij!' } }, { ...gift, id: 'ee11bb22cc', notify: { title: '', text: 5 }, window: false }, { ...gift, id: 'ff11bb22cc', window: false }];
+  let list = await s.codes.presents();
+  assert.deepEqual(list.map((g) => [g.id, g.notify ?? null, g.window ?? null, g.noted ?? null]), [['ff11bb22cc', null, null, null], ['ee11bb22cc', { title: '', text: '' }, false, null], ['dd11bb22cc', { title: 'Wesołych świąt!', text: 'Kliknij!' }, null, null]], 'without a note there is always the window');
+  s.codes.presentNoted('dd11bb22cc');
+  s.codes.presentNoted('../x');
+  s = make();
+  list = await s.codes.presents();
+  assert.deepEqual(list.map((g) => [g.id, g.noted ?? null]), [['ff11bb22cc', null], ['ee11bb22cc', null], ['dd11bb22cc', true]]);
+
   // what cannot be read, and what gave nothing new, is no present
   assert.deepEqual(cleanPresents([{ id: '../x', name: 'a', hammers: { amount: 5 } }, { id: 'aabbccddee', name: 'b' }, { id: 'aabbccddff', name: 'c', things: [{ key: 'hat/crown', name: 'x', had: true }] }, null]), []);
   assert.equal(cleanGift({ name: 'x', hammers: { amount: 5 } }), null, 'a gift code still needs its code');

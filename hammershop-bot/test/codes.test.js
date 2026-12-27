@@ -970,7 +970,7 @@ test('in a real browser at 1366 and 390 px: the „Kody” tab makes a code and 
       assert.match(withOwn, /Hammer\+ na 30 dni −40%: kupujący płaci 9,00\s?zł zamiast 15,00\s?zł, twórca dostaje 150/);
       assert.match(withOwn, /Paczka 1000 młotków −10%: kupujący płaci 9,00\s?zł zamiast 10,00\s?zł, twórca dostaje 150/);
       assert.equal(await page.locator('#promo-scope .code-product.own').count(), 2, 'a product with its own percent is lit');
-      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, 'no sideways scrolling');
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true, 'no sideways scrolling');
       if (shots) await page.locator('#promo-creator').screenshot({ path: `${shots}/kody-tworca-${w}.png` });
       if (shots) {
         // (the sticky top bar would be stitched over a tall element's picture)
@@ -1020,7 +1020,7 @@ test('in a real browser at 1366 and 390 px: the „Kody” tab makes a code and 
       assert.deepEqual([await own('plans', 'p7').getAttribute('placeholder'), await own('plans', 'pinf').inputValue()], ['20', '25']);
       assert.match(await page.locator('#promo-example').textContent(), /Hammer\+ na 7 dni −20%: kupujący płaci 6,40\s?zł.*Hammer\+ na zawsze −25%: kupujący płaci 59,25\s?zł/);
       await page.locator('#promo-value').fill('10');
-      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, 'no sideways scrolling');
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true, 'no sideways scrolling');
       assert.deepEqual(await page.locator('#promo-scope .code-product').evaluateAll((rows) => rows.filter((r) => r.scrollWidth > r.clientWidth + 1 || r.getBoundingClientRect().right > window.innerWidth).length), 0, 'no row of a product is cut off');
       if (shots) {
         // (the note about the code made a moment ago would cover the fields in the picture)
@@ -1037,7 +1037,7 @@ test('in a real browser at 1366 and 390 px: the „Kody” tab makes a code and 
       assert.deepEqual(await mixedCode.locator('.code-percent').allTextContents(), ['Hammer+ na 7 dni −10%', 'Hammer+ na 30 dni −10%', 'Hammer+ na zawsze −25%', 'paczka 1000 −10%', 'paczka 2500 −5%', 'paczka 5000 −10%']);
       assert.deepEqual(await mixedCode.locator('.code-percent.own').allTextContents(), ['Hammer+ na zawsze −25%', 'paczka 2500 −5%']);
       assert.equal(await mixedCode.evaluate((item) => [...item.querySelectorAll('.code-percent')].every((c) => c.getBoundingClientRect().right <= item.getBoundingClientRect().right + 1 && c.scrollWidth <= c.clientWidth + 1)), true, 'the percents fit in the card');
-      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, 'no sideways scrolling');
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true, 'no sideways scrolling');
       if (shots) await mixedCode.screenshot({ path: `${shots}/kody-procenty-lista-${w}.png` });
       // „Edytuj”: the own percents are back; an emptied field takes the product back to the main percent.
       await mixedCode.getByRole('button', { name: /Edytuj/ }).click();
@@ -1061,7 +1061,7 @@ test('in a real browser at 1366 and 390 px: the „Kody” tab makes a code and 
       assert.equal(await page.evaluate(() => document.getElementById('item-texture').naturalWidth / document.getElementById('item-texture').naturalHeight), 2, 'a 2:1 cape texture');
       await page.locator('#item-og').check();
       await page.locator('#item-max').fill('50');
-      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, 'no sideways scrolling');
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true, 'no sideways scrolling');
       if (shots) await page.screenshot({ path: `${shots}/kody-formularz-${w}.png`, fullPage: true });
       await page.locator('#item-save').click();
       await page.locator('#item-list .title', { hasText: `Peleryna ${w}` }).waitFor();
@@ -1102,7 +1102,7 @@ test('in a real browser at 1366 and 390 px: the „Kody” tab makes a code and 
       assert.equal(await page.locator('#item-name').inputValue(), 'Tytuł: Weteran', 'the name follows the choice until it is written by hand');
       assert.match(await page.locator('#item-picked').textContent(), /Kod daje: Tytuł nad nickiem\s*Weteran/);
       await page.waitForFunction(() => [...document.querySelectorAll('#item-things img, #item-picked img')].slice(0, 12).every((img) => img.complete && img.naturalWidth > 0));
-      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, 'no sideways scrolling');
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true, 'no sideways scrolling');
       if (shots) {
         await page.evaluate(() => (document.getElementById('toast').hidden = true));
         await page.locator('#item-form').screenshot({ path: `${shots}/kody-rzecz-${w}.png` });
@@ -1125,7 +1125,7 @@ test('in a real browser at 1366 and 390 px: the „Kody” tab makes a code and 
       // „Kto ma”: the list of owners opens.
       await page.locator('#item-list .code-item', { hasText: 'Peleryna Zima 2026' }).getByRole('button', { name: /Kto ma/ }).click();
       await page.locator('.code-owners').first().waitFor();
-      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, 'no sideways scrolling');
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true, 'no sideways scrolling');
       if (shots) {
         await page.locator('#promo-list').scrollIntoViewIfNeeded();
         await page.screenshot({ path: `${shots}/kody-lista-${w}.png`, fullPage: true });
@@ -1144,7 +1144,7 @@ test('in a real browser at 1366 and 390 px: the „Kody” tab makes a code and 
       assert.match(await page.locator('#promo-was').textContent(), /15,00\s?zł/);
       assert.match(await page.locator('#promo-msg').textContent(), /Kod działa/);
       await page.locator('#nick').fill('Steve');
-      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, 'no sideways scrolling');
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true, 'no sideways scrolling');
       if (shots) await page.locator('#nick-dialog').screenshot({ path: `${shots}/kod-w-okienku-${w}.png` });
       // „Usuń” takes it off; a wrong code says why, the price stays.
       await page.locator('#promo-apply').click();
@@ -1162,7 +1162,7 @@ test('in a real browser at 1366 and 390 px: the „Kody” tab makes a code and 
       await page.locator('#plans .plan', { hasText: 'Hammer+ na zawsze' }).getByRole('button', { name: 'Kup' }).click();
       await page.waitForFunction(() => !document.getElementById('promo-sum').hidden && /−25%/.test(document.getElementById('promo-what').textContent));
       assert.deepEqual([(await page.locator('#promo-what').textContent()), (await page.locator('#promo-was').textContent()).replace(/\u00a0/g, ' '), (await page.locator('#promo-total').textContent()).replace(/\u00a0/g, ' ')], [`Kod PROC${w} (−25%)`, '79,00 zł', '59,25 zł']);
-      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, 'no sideways scrolling');
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true, 'no sideways scrolling');
       if (shots) await page.locator('#nick-dialog').screenshot({ path: `${shots}/kod-procent-planu-${w}.png` });
       assert.deepEqual(problems, [], `${w}: the Hammer+ page`);
       await context.close();
@@ -1209,7 +1209,7 @@ test('Hammer AI in a real browser: the card of a creator code with młotki for t
       // Each plan and pack with its „%” field: what the AI set is filled in, the main percent is the placeholder.
       assert.deepEqual(await card.locator('.pf-own input').evaluateAll((all) => all.map((i) => `${i.value}|${i.placeholder}|${i.disabled ? 'off' : 'on'}`)), ['|15|on', '|15|on', '25|15|on', '|15|on', '5|15|on', '|15|on']);
       assert.equal(await card.evaluate((c) => [...c.querySelectorAll('.pf-product')].every((r) => r.getBoundingClientRect().right <= c.getBoundingClientRect().right + 1 && r.scrollWidth <= r.clientWidth + 1)), true, 'the rows fit in the card');
-      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, 'no sideways scrolling');
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true, 'no sideways scrolling');
       if (shots) {
         // (the chat scrolls inside itself and the bars above are sticky – opened up for the picture of the whole card)
         await page.evaluate(() => {

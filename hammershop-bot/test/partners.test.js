@@ -1262,7 +1262,7 @@ test('the tab in a real browser: the kind chips switch the blocks, a logo goes u
       await page.locator('#partner-tags').fill('survival, eventy');
       await page.locator('#partner-own').check(); // „Własny kanał” – a post on the forum without it (partner-forum.test.js)
       await page.locator('#partner-announce').check();
-      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, 'no sideways scrolling');
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true, 'no sideways scrolling');
       if (shots) await page.screenshot({ path: `${shots}/partnerstwa-formularz-${w}.png`, fullPage: true });
       await page.locator('#partner-save').click();
       const item = page.locator('#partner-list .partner-item', { hasText: name });
@@ -1278,7 +1278,7 @@ test('the tab in a real browser: the kind chips switch the blocks, a logo goes u
       assert.match(await page.locator('#toast').textContent(), /Partner dodany i ogłoszony na Discordzie\./);
       assert.equal(await page.locator('#partner-name').inputValue(), '', 'the form is ready for the next one');
       assert.match(await page.locator('#partner-logo-hint').textContent(), /^PNG, JPG, WebP albo GIF/, 'the logo hint is back to its first words');
-      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, 'no sideways scrolling');
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true, 'no sideways scrolling');
       if (shots) {
         await item.scrollIntoViewIfNeeded();
         await page.screenshot({ path: `${shots}/partnerstwa-lista-${w}.png` });
@@ -1328,7 +1328,7 @@ test('the „Partnerzy” page in a real browser at 1366 and 390 px: no console 
       page.on('console', (m) => m.type() === 'error' && problems.push(`console: ${m.text()}`));
       await page.goto(`${base}/partnerzy`);
       await page.locator('.empty-card').waitFor();
-      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, `${w}: empty – no sideways scrolling`);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true, `${w}: empty – no sideways scrolling`);
       if (shots) await page.screenshot({ path: `${shots}/strona-partnerzy-pusta-${w}.png`, fullPage: true });
       await context.close();
     }
@@ -1354,7 +1354,7 @@ test('the „Partnerzy” page in a real browser at 1366 and 390 px: no console 
       assert.equal(await page.locator('.partner-card.is-live .partner-stream.on-air').textContent(), 'Twitchna żywo');
       assert.equal(await page.locator('.partner-card.is-live .partner-stream').count(), 3, 'Twitch, YouTube, TikTok');
       await page.waitForFunction(() => [...document.querySelectorAll('img.partner-logo')].every((i) => i.complete && i.naturalWidth > 0));
-      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, `${w}: no sideways scrolling`);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true, `${w}: no sideways scrolling`);
       if (shots) await page.screenshot({ path: `${shots}/strona-partnerzy-${w}.png`, fullPage: true });
       const copy = page.locator('.partner-card', { hasText: 'Kraina Craftu' }).locator('[data-copy]');
       await copy.click();
@@ -1376,7 +1376,7 @@ test('the „Partnerzy” page in a real browser at 1366 and 390 px: no console 
       if (shots) await page.screenshot({ path: `${shots}/strona-partnerzy-dlugi-opis-${w}.png`, fullPage: true });
       await more.click();
       assert.equal(await desc.evaluate((d) => d.clientHeight), folded);
-      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, `${w}: no sideways scrolling`);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true, `${w}: no sideways scrolling`);
       assert.deepEqual(problems, []);
       await context.close();
     }
@@ -1399,7 +1399,7 @@ test('the tab in a real browser, the kind „Streamer”: the stream channels fi
       const problems = [];
       page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
       page.on('console', (m) => m.type() === 'error' && !/Failed to load resource/.test(m.text()) && problems.push(`console: ${m.text()}`));
-      const wide = () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+      const wide = () => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
       const shown = async (...ids) => Promise.all(ids.map((id) => page.locator(`#${id}`).isVisible()));
       fakes.state.user = OWNER;
       // A partner server already on the list: the streamer comes next to it.
@@ -1589,7 +1589,7 @@ test('the „Partnerzy” page with streamers in a real browser at 1366 and 390 
       assert.equal(await live.locator('.partner-members').textContent(), '842 osoby na serwerze');
       assert.equal(await live.locator('.partner-desc strong').textContent(), 'survival', 'the description keeps its formatting');
       await page.waitForFunction(() => [...document.querySelectorAll('img.partner-logo')].every((i) => i.complete && i.naturalWidth > 0));
-      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, `${w}: no sideways scrolling`);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true, `${w}: no sideways scrolling`);
       // Nothing of a card sticks out of it (long names, four stream buttons on a phone).
       assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.partner-card')].filter((c) => c.scrollWidth > c.clientWidth + 1).map((c) => c.querySelector('h2, h3').textContent)), []);
       if (shots) {

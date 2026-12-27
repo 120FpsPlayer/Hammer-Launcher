@@ -160,9 +160,10 @@ ui('an invitation to a game goes out with the server and its version, and the ot
 });
 
 ui('report, delete, mute, block – each says what it does and asks when it cannot be undone', async () => {
-  await withChat({}, async ({ page, acts, nav, open }) => {
+  await withChat({}, async ({ page, acts, nav, badge, open }) => {
     await nav('chat');
     await open(GROUP);
+    await badge.waitFor({ state: 'detached' }); // read first: a talk scrolled up at once stays unread, and shows its number, not the bell
     const more = async (text, item) => {
       const m = page.locator('.chat-msg', { hasText: text });
       await m.hover();
@@ -222,11 +223,13 @@ ui('fits the smallest window and a narrow one, and speaks English', async () => 
       await nav('chat');
       await open(GROUP);
       await page.locator('.chat-msg', { hasText: 'wbijajcie' }).waitFor();
-      const box = await page.evaluate(() => {
+      const measure = () => page.evaluate(() => {
         const v = document.getElementById('view');
         const w = document.querySelector('.chat-write').getBoundingClientRect();
         return { wide: v.scrollWidth > v.clientWidth, tall: v.scrollHeight > v.clientHeight + 1, inside: w.bottom <= innerHeight && w.width > 200 };
       });
+      let box = await measure();
+      for (let i = 0; i < 20 && box.tall; i += 1) box = (await page.waitForTimeout(100), await measure()); // (the page still slides in: that counts as height)
       assert.deepEqual(box, { wide: false, tall: false, inside: true }, `${width}×${height}`);
       if (width < 760) {
         await page.locator('.chat-back').click();

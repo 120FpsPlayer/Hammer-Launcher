@@ -325,7 +325,7 @@ test('the pager in a real browser at 1366 and 390 px: a page, „Starsze →”,
     await gw.locator('.pager-q').fill('McGracz17');
     await page.locator('#gw-list .item .title', { hasText: 'Nagroda nr 17' }).waitFor();
     assert.equal(await page.locator('#gw-list > .item').count(), 1);
-    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, `${w}: no sideways scrolling`);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true, `${w}: no sideways scrolling`);
     assert.deepEqual(problems, [], `${w}: the panel`);
     await context.close();
   }

@@ -149,11 +149,12 @@ test('„Nagroda jako kod” is the new default of /giveaway – as_code: false 
   guild = await fakes.server({});
   const started = await command(owner(), 'start', { prize: 'Paczka', duration: '1h', hammers: 300 });
   assert.match(textOf(lastResponse(started)), /Bot wyda sam – jako kod-prezent do wpisania w launcherze/);
-  const gw = giveaways.all(guild.id).sort((a, b) => b.createdAt - a.createdAt)[0];
+  const of = (prize) => giveaways.all(guild.id).find((g) => g.prize === prize); // (by the name: both can be made in one millisecond)
+  const gw = of('Paczka');
   assert.deepEqual([gw.asCode, gw.hammers, gw.rewards.all], [true, null, [{ type: 'hammers', amount: 300 }]]);
 
   await command(owner(), 'start', { prize: 'Stare zasady', duration: '1h', hammers: 300, as_code: false });
-  const plain = giveaways.all(guild.id).sort((a, b) => b.createdAt - a.createdAt)[0];
+  const plain = of('Stare zasady');
   assert.deepEqual([plain.asCode, plain.hammers], [undefined, 300], 'the nick, as before');
 
   // a giveaway made before (no asCode): the winner still names the account

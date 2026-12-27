@@ -169,7 +169,7 @@ test('in a real browser at 1366 and 390 px: the hammer emoji in the panel and on
       assert.match(await page.locator('#page-h .mlotek').evaluate((el) => getComputedStyle(el).backgroundImage), /\/assets\/(?:_v\/[0-9a-f]+\/)?mlotek\.svg/);
       assert.equal(await page.locator('#hammer-packs .pack-name .mlotek').count(), 3, 'a coin beside every pack');
       assert.equal(await page.evaluate(() => [...document.fonts].some((f) => f.family.replace(/"/g, '') === 'HammerMlotek' && f.status === 'loaded')), true, 'the młotek font is loaded on the website');
-      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, `/mlotki fits ${w} px`);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true, `/mlotki fits ${w} px`);
       if (shots) await page.screenshot({ path: `${shots}/mlotek-strona-${w}.png` });
       const nav = '.foot-links a[href$="/mlotki"]';
       assert.ok((await ours(nav)).includes('Hammer Mlotek'), `the footer's hammer is ours: ${await ours(nav)}`);
@@ -181,7 +181,7 @@ test('in a real browser at 1366 and 390 px: the hammer emoji in the panel and on
       await page.locator('#tab-sklep h2').first().waitFor();
       await page.evaluate(() => document.fonts.ready);
       assert.ok((await ours('#tab-sklep h2')).includes('Hammer Mlotek'), `the panel's hammer is ours: ${await ours('#tab-sklep h2')}`);
-      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, `the panel fits ${w} px`);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true, `the panel fits ${w} px`);
       if (shots) await page.screenshot({ path: `${shots}/mlotek-panel-sklep-${w}.png` });
 
       assert.deepEqual(failed, [], 'every młotek file answers');

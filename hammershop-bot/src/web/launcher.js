@@ -1214,7 +1214,7 @@ async function api(req, res, url, { send, fail, limited, featured, publicUrl = (
         plusSet: shop.plusUnlocked(),
         plusPercent: plusset.percent(),
         titles: titles.progress(who.mc), // how far the account is with the titles to earn
-        gifts: drops.forAccount(who.mc), // what the owner gave („Prezent dla Ciebie!” – the launcher shows each once)
+        gifts: drops.forAccount(who.mc, Date.now(), { launcher: launcherVersion(req.headers['user-agent']) }), // what the owner gave („Prezent dla Ciebie!” – the launcher shows each once)
       },
       { 'cache-control': 'no-store' },
     );

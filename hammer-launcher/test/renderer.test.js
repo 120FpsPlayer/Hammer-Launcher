@@ -1312,10 +1312,20 @@ ui('„Prezent dla Ciebie!”: what the team gave comes up by itself, once, neve
     assert.deepEqual(await page.evaluate(() => window.__presentsSeen), ['aa11bb22cc']);
     await page.locator('.modal button', { hasText: 'Super!' }).click();
     await until(() => !document.querySelector('.modal'));
-    // told again (the website asked twice): not shown a second time
-    await page.evaluate(() => window.__present());
+    // told again (the website asked twice): not shown a second time – nor is one the team told of with a note alone
+    await page.evaluate(() => { window.__present(); window.__present({ id: 'cc11bb22cc', notify: { title: 'Hej!', text: '' }, window: false }); });
     await page.waitForTimeout(500);
     assert.equal(await page.locator('.modal').count(), 0);
+    // its note on the screen was clicked: the page where the thing lies; with a window about it nothing is changed under it
+    await page.evaluate(() => window.__emit('gifts:open', { page: 'shop' }));
+    await until(() => document.querySelector('.nav-item.active')?.dataset.page === 'shop');
+    await page.evaluate(() => window.__emit('gifts:open', { page: null }));
+    assert.equal(await page.locator('.nav-item.active').getAttribute('data-page'), 'shop');
+    // Ustawienia: the player can switch these notes off
+    await page.evaluate(() => { HS.go('settings'); HS.settingsUi.show('all'); });
+    const row = page.locator('.set-row, .setting, .row', { hasText: 'Prezent od Hammer Launchera' }).last();
+    await row.locator('input[type="checkbox"], [role="switch"], .toggle').first().click();
+    await until(() => window.hs.settings.get().then((x) => x.giftNotify === false));
   });
 });
 

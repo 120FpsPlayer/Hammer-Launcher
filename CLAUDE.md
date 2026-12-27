@@ -11,8 +11,8 @@ AI panel („Jarvis”) begins with nothing else.
   390 px wide for UI), do not just describe it.
 
 ## What is in this repository (PUBLIC on GitHub – view only, see the licence note below)
-- `hammer-launcher/` – the Electron launcher for Windows (the branch is on **2.0.8**, nothing new in it yet; **2.0.7 is
-  published** – 27 December, 15:55 UTC, the 1a277f3 build with **Hammer Client 3.0.4**, the chat with friends, see „2.0.7 – published”
+- `hammer-launcher/` – the Electron launcher for Windows (the branch is on **2.0.8** with **Hammer Client 3.0.4** unchanged – the note
+  about a present, see „On the branch for 2.0.8” below; **2.0.7 is published** – 27 December, 15:55 UTC, the 1a277f3 build with **Hammer Client 3.0.4**, the chat with friends, see „2.0.7 – published”
   below, the bot deployed the same day; **2.0.6 was published** – 26 December, 17:50 UTC, the 33d12d2 build with
   **Hammer Client 3.0.3**, everything under „2.0.6 – published” and „Also in 2.0.6”; **2.0.5 was published** – 20 December, 16:52 UTC, with
   **Hammer Client 3.0.2**, described in „2.0.5 – published” below; **2.0.4 was published** – 19 December, 21:51 UTC,
@@ -1569,6 +1569,19 @@ AI panel („Jarvis”) begins with nothing else.
     in `SharedKeys` too), the card on the HUD `module/hud/FriendChat` (its seconds run only while the player really plays; streamer mode hides who and what), the number in the main
     menu and „Menu gry”. Friends switched on in the launcher are on in the game (`friends: true` in `hammerclient-launcher.json`, `Config.friendsOn`) until the player
     decides in the game. Our letters are pictures, so emoji are written out (`core/ChatText`: 😂 → xD). Nothing goes to the server one plays on.
+- **On the branch for 2.0.8** (launcher only; the bot side after „Wdróż”) – **„Wyślij też powiadomienie na ekran”** (the owner, 27 December, with a
+  screenshot of „Daj graczom”: „żeby przyszło powiadomienie … nawet w tle lub nawet gra … że możesz dodać wiadomość … box, którego klikasz, czy chcesz”):
+  - **Panel**: /admin → „Przedmioty” → „Daj graczom” has a box (off until ticked) with „Tytuł powiadomienia” (30 characters), „Wiadomość” (120) and the note drawn
+    as the player will see it; also in „Edytuj” of a rozdanie. Empty = the launcher's own words („Masz prezent!” – what it holds). `drops.js` `notify
+    { title, text } | null`, `NOTIFY` (measured in the launcher's `note.html`), `NOTIFY_FROM = '2.0.8'` – the panel says it while the published launcher is
+    older. With the window „Prezent dla Ciebie!” unticked and the note ticked, `forAccount` tells only a 2.0.8 launcher (`window: false`); an older one would open its window.
+  - **At once**: `chat.nudge` answers the waiting chat question of the accounts it is for, `gifts` in every answer of `GET chat` (`drops.lastFor`) → the
+    launcher's `createChat({ onGift })` → `checkGifts`. So whoever has Znajomi (and the chat) on hears of it within seconds, everybody else with the news feed (10 minutes).
+  - **Launcher**: `src/main/giftnotice.js` (`plan` – pure, tested) → `main.js` `giftNotify` → the note above everything (`overlaynote.js` kind `gift`: golden,
+    a hopping gift, 10 s, a line taller). Each present once (`owned.json` `_noted`), not while the launcher's window is in front (its own window says it). Setting
+    `giftNotify` („Prezent od Hammer Launchera”, on). Hammer Client is not needed and was not changed.
+  - **Not seen on Windows or above a real full-screen game** – the note is the same window as „Znajomy wszedł do gry”. A launcher closed for good shows nothing until its next start.
+  - **Phone tests**: with Playwright's `isMobile`, `window.innerWidth` grows with what sticks out – compare `scrollWidth` with `document.documentElement.clientWidth`.
 - **License: all rights reserved, repository stays public** (the owner's final decision, 9 December – MIT, GPL and a
   private repository were all tried that day and dropped; „nie można nic kopiować”). `LICENSE.md` (Polish, then
   English): the code is public for viewing only – no copying, use, changes, builds or distribution; ideas may inspire,

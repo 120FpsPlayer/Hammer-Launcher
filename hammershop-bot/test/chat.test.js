@@ -324,3 +324,21 @@ test('a launcher that goes away leaves nobody waiting; a session waits in at mos
   assert.ok(chat._waiters.get(MC.Ala).size <= 6);
   await Promise.all(many);
 });
+
+test('a present („Daj graczom”): the launcher that waits hears of it at once – and only the one it is for', async () => {
+  reset();
+  const drops = require('../src/web/drops');
+  delete require('../src/web/store').shop(true).drops;
+  const start = await sync('Ala');
+  assert.equal(start.gifts, null);
+  const asked = Date.now();
+  const waiting = [sync('Ala', start.rev, 20), sync('Bartek', start.rev, 1)];
+  await new Promise((r) => setTimeout(r, 80));
+  const { drop } = await drops.create({ parts: [{ type: 'hammers', amount: 10 }], who: { type: 'nicks' }, notify: { title: 'Hej!' } }, { accounts: [{ mc: MC.Ala, name: 'Ala' }] });
+  chat.nudge(Object.keys(drop.got));
+  const [ala, bartek] = await Promise.all(waiting);
+  assert.equal(ala.gifts, drop.got[MC.Ala].at);
+  assert.ok(Date.now() - asked < 5000, 'not after 20 seconds');
+  assert.deepEqual([ala.rev, ala.rooms, ala.reset], [start.rev, [], false], 'the conversations are as they were');
+  assert.equal(bartek.gifts, null);
+});

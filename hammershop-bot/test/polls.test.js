@@ -154,7 +154,7 @@ test('the voting from the panel to the page, in a browser', { skip: pw ? false :
       page.problems = [];
       page.on('pageerror', (e) => page.problems.push(`pageerror: ${e.message}`));
       page.on('console', (m) => m.type() === 'error' && !/Failed to load resource/.test(m.text()) && page.problems.push(`console: ${m.text()}`));
-      page.fits = async (what) => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${what} at ${w}px is not wider than the screen`);
+      page.fits = async (what) => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), `${what} at ${w}px is not wider than the screen`);
       page.shot = (name) => shots && page.screenshot({ path: path.join(shots, `${name}-${w}.png`), fullPage: true });
       return page;
     };

@@ -128,6 +128,8 @@ const waiters = new Map(); // mc → Set(wake)
 function wake(mcs) {
   for (const mc of mcs) for (const go of [...(waiters.get(mc) ?? [])]) go();
 }
+/** Something else came for these accounts (a present – src/web/drops.js): their launchers' waiting questions are answered now. */
+const nudge = (mcs) => wake(mcs);
 function waitFor(mc, ms, res) {
   return new Promise((resolve) => {
     const set = waiters.get(mc) ?? new Set();
@@ -469,7 +471,8 @@ async function api(route, req, res, url, method, ctx) {
     return ok({ id: room.id, messages, more: list.length > PAGE, people: names(people) });
   }
   if (method === 'GET') {
-    if (isOff(mc)) return ok({ rev: store.data().rev, reset: false, off: true, ids: [], rooms: [], people: {}, typing: [], blocks: [], ban: null });
+    const gifts = require('./drops').lastFor(mc); // („Daj graczom”: a present for this account – the launcher then asks for it at once)
+    if (isOff(mc)) return ok({ rev: store.data().rev, reset: false, off: true, ids: [], rooms: [], people: {}, typing: [], blocks: [], ban: null, gifts });
     const since = Math.max(0, Math.floor(Number(url.searchParams.get('since')) || 0));
     const wait = Math.min(WAIT_MAX, Math.max(0, Number(url.searchParams.get('wait')) || 0));
     let answer = news(mc, since);
@@ -478,7 +481,7 @@ async function api(route, req, res, url, method, ctx) {
       if (res.destroyed) return undefined;
       if (isOff(mc)) return api(route, req, res, url, method, ctx); // switched off meanwhile, on another device
     }
-    return ok(answer ?? news(mc, since, Date.now(), { always: true }));
+    return ok({ ...(answer ?? news(mc, since, Date.now(), { always: true })), gifts: require('./drops').lastFor(mc) });
   }
   const now = Date.now();
   const body = await ctx.jsonBody(req, 8 * 1024);
@@ -613,5 +616,5 @@ function _reset(opts) {
 
 module.exports = {
   ROUTES, api, start, news, send, createGroup, setBlock, hasBlocked, friendship, report, overview, reportList, banList, setBan, settle, dmId, cleanJoin, REPORT_REASONS, ICONS, TEXT_MAX, GROUP_MEMBERS, GROUPS_MAX, PAGE,
-  WAIT_MAX, _reset, _waiters: waiters,
+  WAIT_MAX, nudge, _reset, _waiters: waiters,
 };

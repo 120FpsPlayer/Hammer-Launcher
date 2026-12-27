@@ -19,7 +19,7 @@ const answer = (rev, more = {}) => ({ rev, reset: false, ids: [DM], rooms: [], p
 
 /** A website whose GET answers are given one by one – with none left the question waits, as the real one does. */
 function rig({ settings = { friendsOn: true }, account = { id: ME, name: 'Ja' } } = {}) {
-  const r = { calls: [], emitted: [], answers: [], waiting: null, slept: [], settings, account, post: async () => ({}) };
+  const r = { calls: [], emitted: [], answers: [], waiting: null, slept: [], gifts: 0, settings, account, post: async () => ({}) };
   r.give = async (a) => {
     if (r.waiting) {
       const go = r.waiting;
@@ -36,12 +36,38 @@ function rig({ settings = { friendsOn: true }, account = { id: ME, name: 'Ja' } 
     const take = (a) => (a instanceof Error ? Promise.reject(a) : a);
     return r.answers.length ? Promise.resolve(take(r.answers.shift())) : new Promise((res) => (r.waiting = (a) => res(take(a))));
   };
-  r.chat = createChat({ call, account: () => r.account, settings: { get: () => r.settings }, emit: (channel, payload) => r.emitted.push([channel, payload]), now: () => NOW, sleep: async (ms) => void r.slept.push(ms) });
+  r.chat = createChat({ call, account: () => r.account, settings: { get: () => r.settings }, emit: (channel, payload) => r.emitted.push([channel, payload]), now: () => NOW, sleep: async (ms) => void r.slept.push(ms), onGift: () => void (r.gifts += 1) });
   r.last = () => r.emitted.filter(([c]) => c === 'chat:update').at(-1)?.[1];
   r.notes = () => r.emitted.filter(([c]) => c === 'chat:note').map(([, p]) => p);
   r.gets = () => r.calls.filter((c) => c.method === 'GET');
   return r;
 }
+
+test('a present: the website answers the waiting question with when it was given – told once; an older website says nothing', async () => {
+  const r = rig();
+  const none = answer(10);
+  r.chat.start();
+  await r.give({ ...none, gifts: 500 }); // what was given before is known from the start
+  assert.equal(r.gifts, 0);
+  await r.give({ ...none, gifts: 900 });
+  assert.equal(r.gifts, 1);
+  await r.give({ ...none, gifts: 900 });
+  await r.give({ ...none, gifts: null });
+  assert.equal(r.gifts, 1);
+  await r.give({ ...none, gifts: 1200 });
+  assert.equal(r.gifts, 2);
+  // the very first present of an account that never had one
+  const fresh = rig();
+  fresh.chat.start();
+  await fresh.give({ ...none, gifts: null });
+  await fresh.give({ ...none, gifts: 7 });
+  assert.equal(fresh.gifts, 1);
+  const old = rig();
+  old.chat.start();
+  await old.give(none);
+  await old.give(answer(11));
+  assert.equal(old.gifts, 0);
+});
 
 test('the first answer is the list and tells about nothing; from then on the question waits at the website and a message is there with a note', async () => {
   const r = rig();

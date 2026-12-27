@@ -9,6 +9,12 @@
  * like a prize. Launcher 2.0.6 shows a window „Prezent dla Ciebie!” (forAccount → GET /api/launcher/items → `gifts`); an older
  * one simply has the thing in the wardrobe.
  *
+ * Notify (optional; the owner, 27 December: „żeby powiadomienie przyszło, że dostałeś prezent … nawet w tle lub nawet gra …
+ * i że możesz dodać wiadomość … box, którego klikasz, czy chcesz”) – a note in the corner of the player's screen while the
+ * launcher runs, also in the background and above a game (launcher 2.0.8, overlaynote.js), with the owner's title and words.
+ * Who has Znajomi switched on hears of it within seconds (chat.js answers their waiting question – lastFor), the rest with
+ * the news feed's ten minutes; whoever's computer is off sees it at the next start.
+ *
  * Until (optional) – „nowi też”: whoever comes to the launcher up to that moment gets it as well, by itself (onPlayer – the
  * launcher's own question for its items). That is „do którego dnia można go odebrać”.
  *
@@ -16,7 +22,7 @@
  *
  *   store.shop().drops = [{ id (10 hex), name (what the player reads), text, parts [part] (as a gift code's –
  *     src/web/giftcodes.js), who { type: 'all' | 'active' | 'before' | 'plus' | 'nicks', days?, before? (ms) }, until (ms) |
- *     null, quiet (no window in the launcher), at, by, got { mc: { at, r, nick?, why? } }, undone? (ms) }]
+ *     null, quiet (no window in the launcher), notify { title, text } | null, at, by, got { mc: { at, r, nick?, why? } }, undone? (ms) }]
  *   r: one letter per part, in their order – g given, h had it already, f failed (tried again when the player comes),
  *   x taken back („Cofnij”).
  */
@@ -38,6 +44,8 @@ const MAX_AHEAD_MS = 3 * 366 * 86_400_000;
 const SHOWN_MS = 30 * 86_400_000; // how long a launcher that comes back still shows the window
 const SHOWN = 5;
 const RETRY_MS = 30 * 86_400_000; // how long a part that failed is tried again
+const NOTIFY = Object.freeze({ title: 30, text: 120 }); // what the note has room for: one line and three (measured in the launcher's note.html)
+const NOTIFY_FROM = '2.0.8'; // the launcher that shows it
 
 const problem = (status, message) => Object.assign(new Error(message), { status });
 const line = (value, max) => String(value ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
@@ -100,7 +108,12 @@ function audience(who, { accounts = [], plusOf = null, now = Date.now() } = {}) 
   return players().filter((p) => fits(who, p, { at: now, plusOf }));
 }
 
-/** The form, checked → { name, text, parts, who, until, quiet } */
+/** The note above the player's windows: { title, text } – empty ones: the launcher says it in its own words · null: no note. */
+const cleanNotify = (raw) => (raw && typeof raw === 'object' ? { title: line(raw.title, NOTIFY.title), text: line(raw.text, NOTIFY.text) } : null);
+/** The player hears of it: a window, a note, or both. */
+const told = (drop) => !drop.quiet || Boolean(drop.notify);
+
+/** The form, checked → { name, text, parts, who, until, quiet, notify } */
 function clean(body, now) {
   const b = Object(body);
   const parts = giftcodes.cleanParts(b.parts);
@@ -112,7 +125,7 @@ function clean(body, now) {
     if (until > now + MAX_AHEAD_MS) throw problem(400, 'Nowi gracze do kiedy: najdalej za trzy lata.');
     until = Math.round(until);
   }
-  return { name: line(b.name, 60) || 'Prezent od Hammer Launchera', text: line(b.text, 200), parts, who, until, quiet: b.quiet === true };
+  return { name: line(b.name, 60) || 'Prezent od Hammer Launchera', text: line(b.text, 200), parts, who, until, quiet: b.quiet === true, notify: cleanNotify(b.notify) };
 }
 const itemOf = (part) => (part.type === 'thing' ? codes.findItem(/^item\/([0-9a-f]{10})$/.exec(part.key)?.[1] ?? '') : null);
 
@@ -227,13 +240,18 @@ async function onPlayer(account, { grantPlus = null, plusOf = null, now = Date.n
 }
 
 const RESULT = { g: 'granted', h: 'had' };
-/** What the launcher shows as „Prezent dla Ciebie!”: the account's newest drops that gave it something – in a gift code's shape. */
-function forAccount(mc, now = Date.now()) {
+/**
+ * What the launcher shows as „Prezent dla Ciebie!”: the account's newest drops that gave it something – in a gift code's shape,
+ * with notify { title, text } for the note, and window: false when there is only the note (a launcher that knows no notes
+ * would open its window instead, so it is not told).
+ */
+function forAccount(mc, now = Date.now(), { launcher = null } = {}) {
+  const notes = Boolean(launcher) && !shop.olderThan(launcher, NOTIFY_FROM);
   const out = [];
   for (const drop of list()) {
     if (out.length >= SHOWN) break;
     const rec = Object.hasOwn(drop.got, mc) ? drop.got[mc] : null;
-    if (!rec || drop.quiet || drop.undone || !rec.r.includes('g') || now - rec.at > SHOWN_MS) continue;
+    if (!rec || (drop.quiet && !(drop.notify && notes)) || drop.undone || !rec.r.includes('g') || now - rec.at > SHOWN_MS) continue;
     const parts = {};
     for (const [i, p] of drop.parts.entries()) {
       if (!RESULT[rec.r[i]]) continue;
@@ -241,13 +259,18 @@ function forAccount(mc, now = Date.now()) {
       parts[rewardsLib().partKey(p)] = { status: RESULT[rec.r[i]], name: rewardsLib().partWords(p), ...(p.type === 'hammers' && { amount: p.amount }), ...(n && { n }) };
     }
     const r = giftcodes.resultOf({ code: '', name: drop.name, parts: drop.parts }, { mc, parts }, { already: false });
-    out.push({ id: drop.id, text: drop.text, at: rec.at, ...r });
+    out.push({ id: drop.id, text: drop.text, at: rec.at, ...(drop.notify && { notify: { ...drop.notify } }), ...(drop.quiet && { window: false }), ...r });
   }
   return out;
 }
 
 /** When something was last given (ms; null = never) – public: it names nobody and nothing, the launcher only asks again. */
-const newestAt = () => list().reduce((max, d) => (!d.undone && !d.quiet && d.at > (max ?? 0) ? d.at : max), null);
+const newestAt = () => list().reduce((max, d) => (!d.undone && told(d) && d.at > (max ?? 0) ? d.at : max), null);
+/** When this very account was last given something it is told about (ms | null) – chat.js puts it into the answer the launcher waits for. */
+const lastFor = (mc) => list().reduce((max, d) => {
+  const rec = !d.undone && told(d) && Object.hasOwn(d.got, mc) ? d.got[mc] : null;
+  return rec?.r.includes('g') && rec.at > (max ?? 0) ? rec.at : max;
+}, null);
 
 function counts(drop) {
   const c = { people: 0, had: 0, failed: 0, why: null };
@@ -266,7 +289,7 @@ function row(drop, now = Date.now()) {
   const c = counts(drop);
   return {
     id: drop.id, name: drop.name, text: drop.text, parts: drop.parts.map((p) => rewardsLib().partLabel(p)), keys: drop.parts.filter((p) => p.type === 'thing').map((p) => p.key),
-    who: drop.who, whoText: whoText(drop.who, Object.keys(drop.got).length), until: drop.until, quiet: Boolean(drop.quiet), at: drop.at, by: drop.by ?? null, undone: drop.undone ?? null,
+    who: drop.who, whoText: whoText(drop.who, Object.keys(drop.got).length), until: drop.until, quiet: Boolean(drop.quiet), notify: drop.notify ? { ...drop.notify } : null, at: drop.at, by: drop.by ?? null, undone: drop.undone ?? null,
     state: drop.undone ? 'undone' : open(drop, now) ? 'open' : drop.until ? 'over' : 'done', ...c, plus: drop.parts.some((p) => p.type === 'plus'), hammers: drop.parts.some((p) => p.type === 'hammers'),
   };
 }
@@ -276,7 +299,7 @@ const peopleOf = (id) => Object.entries(byId(id)?.got ?? {})
   .map(([mc, rec]) => ({ mc, nick: rec.nick || store.communityPeek('players')?.[mc]?.name || '', at: rec.at, status: /[-f]/.test(rec.r) ? 'failed' : rec.r.includes('g') ? 'given' : rec.r.includes('h') ? 'had' : 'taken', why: rec.why ?? null }))
   .sort((a, b) => b.at - a.at);
 
-/** The panel's change of a drop: { name?, text?, quiet?, until? (ms | null) } or { end: true } (new players no more). */
+/** The panel's change of a drop: { name?, text?, quiet?, notify? ({ title, text } | null), until? (ms | null) } or { end: true } (new players no more). */
 function edit(id, body = {}, { now = Date.now() } = {}) {
   const drop = all().find((d) => d.id === String(id));
   if (!drop) throw problem(404, 'Nie ma takiego rozdania – odśwież stronę.');
@@ -294,6 +317,7 @@ function edit(id, body = {}, { now = Date.now() } = {}) {
     if (body.name !== undefined) drop.name = line(body.name, 60) || drop.name;
     if (body.text !== undefined) drop.text = line(body.text, 200);
     if (body.quiet !== undefined) drop.quiet = body.quiet === true;
+    if (body.notify !== undefined) drop.notify = cleanNotify(body.notify);
   }
   store.saveShop();
   return drop;
@@ -331,4 +355,4 @@ function undo(id, { now = Date.now() } = {}) {
   return { drop, ...taken };
 }
 
-module.exports = { TYPES, MAX_NICKS, MAX_ACTIVE_DAYS, SHOWN_MS, list, byId, open, players, audience, preview, create, onPlayer, forAccount, newestAt, counts, row, rows, peopleOf, edit, undo, whoText };
+module.exports = { NOTIFY, NOTIFY_FROM, lastFor, TYPES, MAX_NICKS, MAX_ACTIVE_DAYS, SHOWN_MS, list, byId, open, players, audience, preview, create, onPlayer, forAccount, newestAt, counts, row, rows, peopleOf, edit, undo, whoText };

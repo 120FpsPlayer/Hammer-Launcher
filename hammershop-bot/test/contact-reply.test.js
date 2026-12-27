@@ -335,7 +335,7 @@ test('in a real browser: „Odpowiedz” opens the form on the card, an error ke
       const sent = await arriving;
       assert.deepEqual(sent.to, [`kuba${w}@example.com`]);
       assert.equal(webStore.getMessage(m.id).replies.at(-1).ok, true);
-      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, 'no sideways scrolling');
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true, 'no sideways scrolling');
       if (shots) {
         await card.scrollIntoViewIfNeeded();
         await page.screenshot({ path: `${shots}/odpowiedz-wyslana-${w}.png` });

@@ -350,7 +350,7 @@ test('the dialog in a browser at 390 and 1366 px: what goes and what stays, PREM
       const fits = await tab.evaluate(() => {
         const d = document.getElementById('start-dialog');
         const r = d.getBoundingClientRect();
-        return { page: document.documentElement.scrollWidth <= window.innerWidth, inside: r.left >= 0 && r.right <= window.innerWidth && r.top >= 0 && r.bottom <= window.innerHeight, wide: d.scrollWidth <= d.clientWidth, nothingOut: [...d.querySelectorAll('*')].every((n) => n.getBoundingClientRect().right <= r.right + 0.5) };
+        return { page: document.documentElement.scrollWidth <= document.documentElement.clientWidth, inside: r.left >= 0 && r.right <= window.innerWidth && r.top >= 0 && r.bottom <= window.innerHeight, wide: d.scrollWidth <= d.clientWidth, nothingOut: [...d.querySelectorAll('*')].every((n) => n.getBoundingClientRect().right <= r.right + 0.5) };
       });
       assert.deepEqual(fits, { page: true, inside: true, wide: true, nothingOut: true }, `${viewport.width}: nothing wider than the screen`);
       const yes = tab.locator('#start-yes');
@@ -374,7 +374,7 @@ test('the dialog in a browser at 390 and 1366 px: what goes and what stays, PREM
       await tab.waitForTimeout(100);
       assert.equal(await tab.locator('#gate-done').innerText(), said);
       assert.equal(await tab.locator('#panel').isVisible(), false);
-      assert.ok(await tab.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+      assert.ok(await tab.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth));
       assert.deepEqual(problems, []);
       await context.close();
     }

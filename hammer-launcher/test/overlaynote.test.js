@@ -63,6 +63,23 @@ function fakeElectron() {
   return { BrowserWindow: FakeWindow, screen, made, timers, setTimer, clearTimer };
 }
 
+test('a present has a look of its own and stays longer; an unknown kind is a plain note', () => {
+  const e = fakeElectron();
+  const notes = createOverlayNotes({ BrowserWindow: e.BrowserWindow, screen: e.screen, page: PAGE, setTimer: e.setTimer, clearTimer: e.clearTimer });
+  assert.equal(notes.show({ title: 'Masz prezent!', body: 'Czeka na Ciebie: Czapka: Korona.', kind: 'gift' }), true);
+  let q = new URL(e.made[0].url).searchParams;
+  assert.deepEqual([q.get('kind'), q.get('ms'), e.timers.at(-1).ms], ['gift', '10000', 10_600]);
+  assert.deepEqual([e.made[0].opts.height, e.made[0].opts.y], [126, 1400 - 126 - MARGIN], 'a line taller, still above the taskbar');
+  notes.show({ title: 'Ala gra teraz', body: '', kind: '<script>' });
+  q = new URL(e.made[1].url).searchParams;
+  assert.deepEqual([q.get('kind'), q.get('ms'), e.timers.at(-1).ms], [null, '7000', 7600]);
+  // the page draws it: a gift in place of the hammer, golden
+  const read = (f) => fs.readFileSync(path.join(path.dirname(PAGE), f), 'utf8');
+  assert.match(read('note.html'), /class="note-gift"/);
+  assert.match(read('js/note.js'), /q\.get\('kind'\) === 'gift'/);
+  assert.match(read('note.css'), /\.note\.gift \.note-gift\{display:block/);
+});
+
 test('the note sits in the bottom right corner of the work area, above the taskbar', () => {
   assert.deepEqual(notePlace({ x: 0, y: 0, width: 1920, height: 1040 }), { x: 1920 - WIDTH - MARGIN, y: 1040 - HEIGHT - MARGIN, width: WIDTH, height: HEIGHT });
   assert.deepEqual(notePlace({ x: 1920, y: 0, width: 2560, height: 1400 }).x, 1920 + 2560 - WIDTH - MARGIN, 'a second monitor to the right');
