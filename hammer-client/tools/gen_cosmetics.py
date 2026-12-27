@@ -861,6 +861,7 @@ for _iid, _style in gen_wardrobe.WING_STYLES.items():
 # every kind together, in the order the launcher shows the kinds
 SLOT_ORDER = ('wings', 'halo', 'hat', 'pet', 'shirt', 'pants', 'shoes', 'hands', 'neck', 'face', 'back', 'aura')
 ITEMS = dict(sorted(ITEMS.items(), key=lambda kv: SLOT_ORDER.index(kv[1]['slot'])))
+import gen_season as SEASON  # noqa: E402 – the things of the seasons (after all others; loaded in main, painted there too)
 
 
 def paint_prop(iid, px, areas, k):
