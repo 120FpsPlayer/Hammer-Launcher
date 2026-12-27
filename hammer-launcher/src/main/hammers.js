@@ -10,9 +10,11 @@
  *             hammers, price, text, bonus }], currency, deal { key, percent, endsIn } | null, catalogue [entry],
  *             history [{ d, why, text, at, key? }], at, account }
  *   entry = { key: '<kind>/<id>', kind: cape | wings | halo | hat | pet | trail | emote | sky | sword | pickaxe | bow, id, name, price, owned,
- *             plus, was?, deal?, plusOff?, plusPrice?, moving?, duo? } – a look sold singly, for good. plus: an active
- *             Hammer+ gives it for free (its starter set – plusset.js); price: what this account pays (with Hammer+
- *             plusPercent less – plusOff); plusPrice: what it would pay with Hammer+; was: the price before discounts
+ *             plus, was?, deal?, plusOff?, plusPrice?, moving?, duo?, og?, season?, seasonName? } – a look sold singly, for
+ *             good. plus: an active Hammer+ wears it too, while it runs (plusset.js – nearly everything; bought during
+ *             Hammer+ it stays for good); price: what this account pays (with Hammer+ plusPercent less – plusOff);
+ *             plusPrice: what it would pay with Hammer+; was: the price before discounts; season: won in that season
+ *             („Sezon 1”), put into the Sklep by the owner once its month was over – og, Hammer+ has no part in it
  *         | { key: 'item/<id>', kind: 'exclusive', id, name, description, type, price, owned, plus: false, og, total?,
  *             left?, endsAt?, locked?, slot?, ref?, emote?, sky?, cape?, variant?, picture?, image? }
  *                                                                          – a thing only the shop has (a priced item)
@@ -65,7 +67,7 @@ const { cleanPlusPercent, WARDROBE_SLOTS, ITEM_SKIN_SLOTS, STYLE_SLOTS } = requi
 const KINDS = ['cape', 'wings', 'halo', 'hat', 'pet', 'trail', 'emote', 'sky', ...ITEM_SKIN_SLOTS, ...STYLE_SLOTS, 'spray', ...WARDROBE_SLOTS, 'exclusive'];
 const TYPES = ['cape', 'skin', 'cosmetic', 'emote', 'sky'];
 const SLOTS = ['cape', 'wings', 'halo', 'hat', 'pet', 'trail', ...ITEM_SKIN_SLOTS, ...STYLE_SLOTS, 'spray', ...WARDROBE_SLOTS];
-const WHY = ['pack', 'daily', 'buy', 'gift', 'taken', 'creator', 'support'];
+const WHY = ['pack', 'daily', 'buy', 'gift', 'taken', 'creator', 'support', 'season', 'reforge'];
 const PROMO_CODE = /^[A-Z0-9_-]{4,24}$/;
 const PACK = /^p\d{1,7}$/;
 const ID = /^[a-z0-9_-]{1,32}$/;
@@ -118,6 +120,7 @@ function cleanEntry(raw) {
     if (plusPrice && plusPrice < price) entry.plusPrice = plusPrice;
     if (raw.moving === true) entry.moving = true;
     if (raw.duo === true && raw.kind === 'emote') entry.duo = true;
+    if (int(raw.season, 9999)) Object.assign(entry, { og: true, season: raw.season, seasonName: text(raw.seasonName, 40) });
     return entry;
   }
   if (!TYPES.includes(raw.type)) return null;

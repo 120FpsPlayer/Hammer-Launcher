@@ -575,7 +575,7 @@
     /** Easy, the item at one's side, pointing up. */
     stand: (b, s) => ({ head: [0.02 + b * 0.012, 0, 0], body: [0, 0, 0], rightArm: [s.item ? -0.36 + b * 0.02 : b * 0.03, 0.1, 0.1 + b * 0.03], leftArm: [s.shield ? -0.42 : -b * 0.03, 0, -0.1 - b * 0.03], rightLeg: [0, 0.03, 0.02], leftLeg: [0, -0.03, -0.02], grip: [0.1, 0.3, 0.16] }),
     /** On the podium: the item raised high. */
-    hero: (b, s) => ({ head: [-0.06 + b * 0.015, 0.04, 0], body: [0, 0, 0], rightArm: s.item ? [-2.86 + b * 0.03, 0.1, 0.2] : [-0.1, 0, 0.32 + b * 0.03], leftArm: [0.1, 0, -0.34 - b * 0.03], rightLeg: [-0.05, 0.08, 0.05], leftLeg: [0.05, -0.1, -0.06], grip: [-2.3, 0.3, 0.12], raised: true }),
+    hero: (b, s) => ({ head: [-0.06 + b * 0.015, 0.04, 0], body: [0, 0, 0], rightArm: s.item ? [-2.86 + b * 0.03, 0.1, -0.3] : [-0.1, 0, 0.32 + b * 0.03], leftArm: [0.1, 0, -0.34 - b * 0.03], rightLeg: [-0.05, 0.08, 0.05], leftLeg: [0.05, -0.1, -0.06], grip: [-2.5, 0.3, 0.12], raised: true }),
     /** Arms a little open: clothes, gloves and what is on the back show. */
     show: (b, s) => ({ head: [0.01 + b * 0.012, 0, 0], body: [0, 0, 0], rightArm: [s.item ? -0.36 + b * 0.02 : 0.02, 0.05, 0.26 + b * 0.04], leftArm: [s.shield ? -0.42 : -0.02, -0.05, -0.26 - b * 0.04], rightLeg: [0, 0.05, 0.05], leftLeg: [0, -0.05, -0.05], grip: [0.1, 0.3, 0.16] }),
     /** A step forward, for Graj. */

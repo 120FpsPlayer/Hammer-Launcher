@@ -1,8 +1,8 @@
 'use strict';
 
-/* What an active Hammer+ gives for free (the owner's decision, 16 December): the launcher's default set
-   (src/main/plusset.js – used until the website first answered) is the website's (hammershop-bot/src/web/plusset.js),
-   and an answer from the website is checked list by list before it counts. */
+/* What an active Hammer+ gives (the owner's decision, 27 December: every look but titles, limited editions, items on a code
+   and what a season gives): the launcher's default set (src/main/plusset.js – used until the website first answered) is
+   everything the website sells, and an answer from the website is checked list by list before it counts. */
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -14,31 +14,32 @@ const { launcherFile } = require('../src/main/hammerclient');
 const REPO = path.join(__dirname, '..', '..');
 const SHAPE = { ...Object.fromEntries(LISTS.map((list) => [list, list])), cape: 'capes', emote: 'emotes', sky: 'skies' };
 
-test('the default set is the website\'s: four still capes and the first four of every kind – 50 % off the rest', () => {
-  const bot = fs.readFileSync(path.join(REPO, 'hammershop-bot', 'src', 'web', 'plusset.js'), 'utf8');
-  const keys = /const DEFAULT_KEYS = Object\.freeze\(\[([\s\S]*?)\]\);/.exec(bot)[1].match(/'[a-z]+\/[a-z0-9_-]+'/g).map((k) => k.slice(1, -1));
-  const fromBot = Object.fromEntries(LISTS.map((list) => [list, []]));
-  for (const key of keys) {
+test('the default set is everything the website sells – all kinds, moving capes, emotes for two – but no title; 50 % off', () => {
+  const shop = require(path.join(REPO, 'hammershop-bot', 'src', 'web', 'shop.js'));
+  const wants = Object.fromEntries(LISTS.map((list) => [list, []]));
+  for (const { key } of shop.FOR_SALE) {
     const [kind, id] = key.split('/');
-    fromBot[SHAPE[kind]].push(id);
+    // (one's own capes come with Hammer+ as a feature – services.js mayMake –, they are never listed)
+    if (kind !== 'title' && !['cape/design', 'cape/custom'].includes(key)) wants[SHAPE[kind]].push(id);
   }
   // skies are no thing of the Sklep (the owner, 18 December): Hammer+ gives every one – the mod's skies after its free ones
-  assert.deepEqual(fromBot.skies, [], 'the website\'s set has no sky – they are always all');
-  assert.match(bot, /const ALWAYS = Object\.freeze\(\['sky'\]\);/);
+  assert.deepEqual(wants.skies, []);
   const java = fs.readFileSync(path.join(REPO, 'hammer-client', 'common', 'src', 'main', 'java', 'pl', 'hammershop', 'client', 'core', 'Skies.java'), 'utf8');
   const ids = [...java.slice(java.indexOf('String[] IDS'), java.indexOf('};', java.indexOf('String[] IDS'))).matchAll(/"(sky_[a-z]+)"/g)].map((m) => m[1]);
-  fromBot.skies = ids.slice(Number(/int FREE = (\d+)/.exec(java)[1]));
-  assert.deepEqual([...PLUS_SKIES], fromBot.skies);
-  assert.deepEqual(structuredClone(DEFAULT_PLUS_SET), fromBot);
+  wants.skies = ids.slice(Number(/int FREE = (\d+)/.exec(java)[1]));
+  assert.deepEqual([...PLUS_SKIES], wants.skies);
+  for (const list of LISTS) assert.deepEqual([...DEFAULT_PLUS_SET[list]].sort(), [...wants[list]].sort(), list);
+  assert.deepEqual([DEFAULT_PLUS_SET.title, DEFAULT_PLUS_SET.spray.includes('spray_hammer')], [[], false], 'no title; what is free for all is not listed');
+  const bot = fs.readFileSync(path.join(REPO, 'hammershop-bot', 'src', 'web', 'plusset.js'), 'utf8');
   assert.equal(DEFAULT_PLUS_PERCENT, Number(/const PERCENT = (\d+);/.exec(bot)[1]));
-  assert.deepEqual(LISTS.map((list) => DEFAULT_PLUS_SET[list].length), LISTS.map((list) => (list === 'skies' ? 22 : 4)));
-  // the slots are named the same in the website's code and here, and every id of the set has its picture
+  // the slots are named the same in the website's code and here; every id fits the shape the game reads
   const site = require(path.join(REPO, 'hammershop-bot', 'src', 'web', 'codes.js'));
   assert.deepEqual([[...WARDROBE_SLOTS], [...ITEM_SKIN_SLOTS], [...STYLE_SLOTS]], [[...site.WARDROBE_SLOTS], [...site.ITEM_SKIN_SLOTS], [...site.STYLE_SLOTS]]);
-  for (const slot of WARDROBE_SLOTS) for (const id of DEFAULT_PLUS_SET[slot]) assert.ok(fs.existsSync(path.join(__dirname, '..', 'src', 'renderer', 'assets', 'cosmetics', `${id}-front.png`)), `${slot}/${id}`);
-  // no moving cape and no emote for two
-  for (const id of ['flame', 'sparks', 'waves', 'aurora', 'galaxy']) assert.equal(plusCovers(DEFAULT_PLUS_SET, 'cape', id), false, id);
-  for (const id of ['hug', 'duodance']) assert.equal(plusCovers(DEFAULT_PLUS_SET, 'emote', id), false, id);
+  assert.deepEqual(cleanPlusSet(DEFAULT_PLUS_SET), structuredClone(DEFAULT_PLUS_SET));
+  for (const id of ['flame', 'galaxy']) assert.equal(plusCovers(DEFAULT_PLUS_SET, 'cape', id), true, id);
+  for (const id of ['hug', 'duodance']) assert.equal(plusCovers(DEFAULT_PLUS_SET, 'emote', id), true, id);
+  // a season's thing is only won
+  assert.ok(![...DEFAULT_PLUS_SET.capes, ...DEFAULT_PLUS_SET.wings, ...DEFAULT_PLUS_SET.entrance].some((id) => /^(entrance_)?s\d/.test(id)));
   assert.ok(Object.isFrozen(DEFAULT_PLUS_SET) && Object.isFrozen(DEFAULT_PLUS_SET.capes));
 });
 

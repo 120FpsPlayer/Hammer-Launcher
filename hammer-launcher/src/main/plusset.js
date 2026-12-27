@@ -1,26 +1,30 @@
 'use strict';
 
 /**
- * What an active Hammer+ gives for free (the owner's decision, 16 December): a starter set of looks – the four still
- * Hammer+ capes and the first four of every other kind. Everything else of the Sklep is bought with młotki (with Hammer+
- * for less – hammers.js, the website's `plusPercent`), and what an account owns (bought, an item on a code, a prize –
- * codeitems.js) is worn with or without Hammer+. Hammer+ features that are no thing of the catalogue (themes,
- * backups…) stay Hammer+ features. Kreator peleryny and a cape from one's own picture are both: always in Hammer+, never
- * listed in the set, and sold for młotki to who has none (cape/design, cape/custom – services.js mayMake).
+ * What an active Hammer+ gives (the owner, 27 December: „Hammer+: do tego wszystkie kosmetyki, jakby wszystko, oprócz rzeczy
+ * z kodami i limitowanych rzeczy i tytułów”): EVERY look of the Sklep – every cape, wing, hat, pet, piece of clothes, item
+ * skin, entrance, graffiti and emote – for as long as it runs. Not in it:
+ *   – titles: they all cost młotki, also with Hammer+ (or are earned by playing),
+ *   – limited editions and items on a code: only who got one has it,
+ *   – the things of a season („Sezon”): only won, in their month.
+ * What an account owns (bought – also during Hammer+, „Zostaw na zawsze” –, an item on a code, a prize, a season) is worn
+ * with or without Hammer+. Kreator peleryny and a cape from one's own picture come with it too; they are never listed in
+ * the set and are sold for młotki to who has none (cape/design, cape/custom – services.js mayMake).
  *
  * The website decides the set (/admin → „Sklep”: the switch „W Hammer+” beside every thing) and sends it with the
- * account's items (GET /api/launcher/items → `plusSet`, codeitems.js keeps it). DEFAULT_PLUS_SET is the same set as the
- * website's default (hammershop-bot/src/web/plusset.js – test/plusset.test.js compares them) for a start before the
- * website ever answered.
+ * account's items (GET /api/launcher/items → `plusSet`, codeitems.js keeps it). DEFAULT_PLUS_SET – every thing of the
+ * launcher's own lists that is for sale, without the titles – is for a start before the website ever answered.
  *
  * Skies are no thing of the Sklep (the owner, 18 December: „niebo to jest część klienta, a nie kosmetyków”): Hammer+
  * gives every sky of the „Niebo” module (PLUS_SKIES – the skies after Hammer Client's free ones, Skies.java), whatever
  * the website's set says, so the game shows them all as Hammer+'s; a sky bought before stays in `unlocked`.
  *
  * Shape: the `unlocked` shape of Hammer Client – one list per LISTS below – and the launcher writes it into the game's file
- * as `plusSet` while Hammer+ runs (hammerclient.js), so Hammer Client 3.0.1 shows only these as Hammer+'s (older files
- * without it: Hammer+ = every look, as before).
+ * as `plusSet` (hammerclient.js), so Hammer Client shows these as Hammer+'s and the rest as the Sklep's.
  */
+
+const fs = require('node:fs');
+const path = require('node:path');
 
 /**
  * The wardrobe (22 December): clothes over the skin (shirt, pants, shoes), a thing on the face and on the back and an
@@ -40,34 +44,24 @@ const PLUS_SKIES = Object.freeze([
   'sky_space', 'sky_blackhole', 'sky_eclipse', 'sky_retro', 'sky_nebula', 'sky_bloodmoon', 'sky_golden', 'sky_dawn', 'sky_pastel', 'sky_icy', 'sky_storm',
   'sky_toxic', 'sky_ocean', 'sky_alien', 'sky_rainbow', 'sky_cherry', 'sky_amethyst', 'sky_neon', 'sky_ringworld', 'sky_moonrise', 'sky_comet', 'sky_violet',
 ]);
-const DEFAULT_PLUS_SET = Object.freeze({
-  capes: Object.freeze(['gold', 'royal', 'frost', 'crimson']),
-  wings: Object.freeze(['angel', 'dragon', 'butterfly', 'phoenix']),
-  halo: Object.freeze(['halo', 'halofrost', 'halofire', 'halorainbow']),
-  hat: Object.freeze(['crown', 'tophat', 'santa', 'wizard']),
-  pet: Object.freeze(['fox', 'babydragon', 'ghost', 'bee']),
-  trail: Object.freeze(['sparkle', 'flame', 'hearts', 'snow']),
-  emotes: Object.freeze(['wave', 'dance', 'clap', 'cheer']),
-  skies: PLUS_SKIES,
-  sword: Object.freeze(['sword_hammer', 'sword_fire', 'sword_ice', 'sword_neon']),
-  pickaxe: Object.freeze(['pickaxe_hammer', 'pickaxe_fire', 'pickaxe_ice', 'pickaxe_neon']),
-  bow: Object.freeze(['bow_hammer', 'bow_fire', 'bow_ice', 'bow_neon']),
-  shield: Object.freeze(['shield_hammer', 'shield_fire', 'shield_ice', 'shield_neon']),
-  axe: Object.freeze(['axe_hammer', 'axe_fire', 'axe_ice', 'axe_neon']),
-  trident: Object.freeze(['trident_hammer', 'trident_fire', 'trident_ice', 'trident_neon']),
-  title: Object.freeze(['title_pvpking', 'title_builder', 'title_legend', 'title_boss']),
-  entrance: Object.freeze(['entrance_lightning', 'entrance_portal', 'entrance_fireworks', 'entrance_confetti']),
-  spray: Object.freeze(['spray_crown', 'spray_flame', 'spray_skull', 'spray_dragon']),
-  // the wardrobe: the first four of each of its kinds
-  shirt: Object.freeze(['hoodie', 'suit', 'leather', 'tracksuit']),
-  pants: Object.freeze(['jeans', 'joggers', 'camo', 'shorts']),
-  shoes: Object.freeze(['sneakers', 'boots', 'goldshoes', 'neonkicks']),
-  hands: Object.freeze(['mittens', 'boxinggloves', 'goldbracelets', 'cybergauntlets']),
-  neck: Object.freeze(['scarf', 'goldchain', 'tie', 'bowtie']),
-  face: Object.freeze(['glasses', 'sunglasses', 'ninjamask', 'bandana']),
-  back: Object.freeze(['backpack', 'katana', 'jetpack', 'backguitar']),
-  aura: Object.freeze(['magiccircle', 'stars', 'planets', 'bubble']),
-});
+/** The emotes of the Sklep (Hammer Client's wheel; the last two are played by two) – named only in the pages otherwise. */
+const EMOTES = Object.freeze(['wave', 'dance', 'clap', 'cheer', 'bow', 'facepalm', 'point', 'dab', 'floss', 'robot', 'guitar', 'zombie', 'salute', 'tpose', 'laugh', 'cry', 'kick', 'think', 'boxing', 'jacks', 'chicken', 'hug', 'duodance']);
+/** Everything the launcher knows that is sold, by list – without titles, seasons' things and what is free or only earned. */
+function everything() {
+  const read = (...file) => {
+    try {
+      return JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'renderer', 'assets', ...file), 'utf8'));
+    } catch {
+      return null;
+    }
+  };
+  const list = (v) => (Array.isArray(v) ? v : []).filter((e) => e && typeof e.id === 'string' && !e.season && !e.free && !e.earned && !e.owner);
+  const styles = read('styles', 'styles.json');
+  const things = [...list(read('cosmetics', 'cosmetics.json')), ...list(read('itemskins', 'itemskins.json')?.items), ...list(styles?.items)];
+  const out = Object.fromEntries(LISTS.map((name) => [name, name === 'title' ? [] : things.filter((e) => e.slot === name).map((e) => e.id)]));
+  return { ...out, capes: list(read('capes', 'capes.json')).map((c) => c.id), emotes: [...EMOTES], skies: [...PLUS_SKIES], spray: list(styles?.sprays).map((c) => c.id) };
+}
+const DEFAULT_PLUS_SET = Object.freeze(Object.fromEntries(Object.entries(everything()).map(([name, ids]) => [name, Object.freeze(ids)])));
 /** What a player with Hammer+ saves in the Sklep until the website says another number (percent). */
 const DEFAULT_PLUS_PERCENT = 50;
 const ID = /^[a-z0-9_-]{1,32}$/;
@@ -92,4 +86,4 @@ const listOf = (slot) => ({ cape: 'capes', emote: 'emotes', sky: 'skies' })[slot
 /** Does this set give the thing (slot: cape, emote, sky or a list's own name)? */
 const plusCovers = (set, slot, id) => Boolean(id) && (set?.[listOf(slot)] ?? []).includes(id);
 
-module.exports = { PLUS_SKIES, DEFAULT_PLUS_SET, DEFAULT_PLUS_PERCENT, LISTS, WARDROBE_SLOTS, ITEM_SKIN_SLOTS, STYLE_SLOTS, cleanPlusSet, cleanPlusPercent, plusCovers, listOf };
+module.exports = { PLUS_SKIES, EMOTES, DEFAULT_PLUS_SET, DEFAULT_PLUS_PERCENT, LISTS, WARDROBE_SLOTS, ITEM_SKIN_SLOTS, STYLE_SLOTS, cleanPlusSet, cleanPlusPercent, plusCovers, listOf };

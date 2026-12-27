@@ -1062,6 +1062,14 @@ if (!app.requestSingleInstanceLock()) {
     handle('hammers:code', (code) => s().hammers.code(typeof code === 'string' ? code.slice(0, 64) : ''));
     // „Wspieraj twórcę”: a creator code to support (prices stay) – or { stop: true }
     handle('hammers:support', (code) => (code && typeof code === 'object' && code.stop === true ? s().hammers.stopSupport() : s().hammers.support(typeof code === 'string' ? code.slice(0, 40) : '')));
+    // Sezon (season.js) and Przekuwanie (reforge.js)
+    handle('season:state', () => s().season.state());
+    handle('season:refresh', () => s().season.refresh());
+    handle('season:claim', (what) => s().season.claim(what?.all === true ? { all: true } : { level: Number(what?.level), path: what?.path === 'plus' ? 'plus' : 'free' }));
+    handle('reforge:state', () => s().reforge.state());
+    handle('reforge:refresh', () => s().reforge.refresh());
+    handle('reforge:worn', () => s().reforge.worn());
+    handle('reforge:apply', (key, what) => s().reforge.apply(typeof key === 'string' ? key.slice(0, 60) : '', { buy: Array.isArray(what?.buy) ? what.buy.slice(0, 4).map(String) : [], set: what?.set && typeof what.set === 'object' ? what.set : {} }));
 
     // Hammer+: the code is checked here, in the main process – and so is every feature it unlocks.
     handle('plus:status', () => s().plus.status());

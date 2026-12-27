@@ -229,4 +229,4 @@ if (require.main === module) {
   console.log(`${Object.keys(files).length} files, ${Math.round(size / 1024)} KB → ${path.relative(process.cwd(), OUT)}`);
 }
 
-module.exports = { build, OUT, CAPE };
+module.exports = { build, OUT, MOD, CAPE };

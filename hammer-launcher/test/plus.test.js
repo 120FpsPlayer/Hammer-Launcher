@@ -208,15 +208,12 @@ test('services: every Hammer+ setting is refused in the main process until a cod
     [{ cosmeticFace: 'sunglasses' }, /Ubrania i dodatki to funkcja Hammer\+/],
     [{ cosmeticBack: 'backpack' }, /Ubrania i dodatki to funkcja Hammer\+/],
     [{ cosmeticAura: 'magiccircle' }, /Ubrania i dodatki to funkcja Hammer\+/],
-    [{ cosmeticTitle: 'title_boss' }, /Tytuły nad nickiem to funkcja Hammer\+/],
     [{ cosmeticEntrance: 'entrance_portal' }, /Wejścia z efektem to funkcja Hammer\+/],
   ];
   assert.deepEqual(Object.keys(PLUS_ONLY).sort(), ['accent', 'autoBackup', 'background', 'cloudAuto', 'cosmeticAura', 'cosmeticAxe', 'cosmeticBack', 'cosmeticBow', 'cosmeticEntrance', 'cosmeticFace', 'cosmeticHalo', 'cosmeticHands', 'cosmeticHat', 'cosmeticNeck', 'cosmeticPants', 'cosmeticPet', 'cosmeticPickaxe', 'cosmeticShield', 'cosmeticShirt', 'cosmeticShoes', 'cosmeticSword', 'cosmeticTitle', 'cosmeticTrail', 'cosmeticTrident', 'cosmeticWings', 'hammerCape', 'heroStyle', 'theme'], 'a new paid setting needs a line in this test');
   for (const [patch, error] of PAID) assert.throws(() => s.settings.set(patch), error);
-  // a look Hammer+'s set does not have (Tęcza, a moving cape): the Sklep sells it – with Hammer+ or without
-  assert.throws(() => s.settings.set({ cosmeticTrail: 'rainbow' }), /„Tęcza” kupisz w Sklepie za młotki\./);
-  assert.throws(() => s.settings.set({ hammerCape: 'galaxy' }), /„Galaktyka” kupisz w Sklepie za młotki\./);
-  assert.throws(() => s.settings.set({ cosmeticShirt: 'kimono' }), /„Kimono” kupisz w Sklepie za młotki\./);
+  // a title is no part of Hammer+: the Sklep sells it – with Hammer+ or without
+  assert.throws(() => s.settings.set({ cosmeticTitle: 'title_boss' }), /„Szef” kupisz w Sklepie za młotki\./);
   assert.throws(() => s.settings.set({ memoryMb: 4096, heroStyle: 'stars' }), /Animowane tło/, 'a paid key refuses the whole change');
   assert.equal(s.settings.get().memoryMb, null);
   // Free settings and the six free colours work as before.
@@ -235,7 +232,7 @@ test('services: every Hammer+ setting is refused in the main process until a cod
   const on = s.plus.activate(keys.code({ mc: GRACZ.id, exp: 0 }));
   assert.deepEqual([on.active, on.account.name], [true, 'HammerGracz']);
   for (const [patch] of PAID) s.settings.set(patch);
-  assert.throws(() => s.settings.set({ cosmeticTrail: 'rainbow' }), /„Tęcza” nie wchodzi w Hammer\+ – kupisz to w Sklepie za młotki \(z Hammer\+ taniej\)\./);
+  assert.throws(() => s.settings.set({ cosmeticTitle: 'title_boss' }), /„Szef” nie wchodzi w Hammer\+ – kupisz to w Sklepie za młotki \(z Hammer\+ taniej\)\./);
   const saved = s.settings.get();
   assert.deepEqual([saved.accent, saved.accentColor, saved.heroStyle, saved.autoBackup, saved.autoBackupKeep, saved.hammerCape, saved.cloudAuto], ['custom', '#12ab9f', 'aurora', true, 9, 'gold', true]);
 

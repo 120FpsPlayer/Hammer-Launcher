@@ -408,7 +408,7 @@ test('a game started six hours or more after the look was last told to the shop 
   assert.equal(puts(), told + 1);
 });
 
-test('Hammer+ gives the website\'s set only (the owner, 16 December): the set comes with the items, the game hears it while Hammer+ runs, a bought look stays', async () => {
+test('Hammer+ gives the website\'s set – every look but titles (the owner, 27 December): the set comes with the items, the game hears it while Hammer+ runs, a bought look stays', async () => {
   const keys = plusKeys();
   const shop = fakeShop();
   const root = tmpDir();
@@ -440,11 +440,13 @@ test('Hammer+ gives the website\'s set only (the owner, 16 December): the set co
 
   // Before the website ever answered: the default set (the same as the website's), 50 % off the rest.
   assert.deepEqual([s.codes.state().plusSet, s.codes.state().plusPercent], [structuredClone(DEFAULT_PLUS_SET), 50]);
-  await assert.rejects(s.plus.setCape('flame'), /„Płomień” nie wchodzi w Hammer\+/);
-  await assert.rejects(s.plus.setCosmetic('hat', 'viking'), /„Hełm wikinga” nie wchodzi w Hammer\+/);
+  assert.equal((await s.plus.setCape('flame')).selected, 'flame', 'a moving cape too');
+  assert.equal((await s.plus.setCosmetic('hat', 'viking')).hat, 'viking');
+  await s.plus.setCosmetic('hat', '');
+  await assert.rejects(s.plus.setCosmetic('title', 'title_boss'), /„Szef” nie wchodzi w Hammer\+/, 'titles cost młotki, also with Hammer+');
 
-  // The owner moved the switches: the moving Płomień is in, Złota is out, and Hammer+ takes 40 % off.
-  shop.plusSet = { ...DEFAULT_PLUS_SET, capes: ['royal', 'frost', 'crimson', 'flame'] };
+  // The owner moved the switches: four capes are left, Hełm wikinga is out, and Hammer+ takes 40 % off.
+  shop.plusSet = { ...DEFAULT_PLUS_SET, capes: ['royal', 'frost', 'crimson', 'flame'], hat: ['crown', 'tophat', 'santa', 'wizard'] };
   shop.plusPercent = 40;
   // and the account bought Hełm wikinga in the Sklep
   shop.held = [{ id: 'e5f6a7b8c9', name: 'Hełm wikinga', type: 'cosmetic', og: false, plusOnly: false, n: 1, until: null, at: 1, slot: 'hat', ref: 'viking', shop: true }];
@@ -460,7 +462,7 @@ test('Hammer+ gives the website\'s set only (the owner, 16 December): the set co
   // The game: the set goes along while Hammer+ runs (Hammer Client 3.0.1 lets Hammer+ use just these).
   let file = await play();
   assert.deepEqual([file.plus.active, file.cape, file.cosmetics.hat, file.cosmetics.wings], [true, 'flame', 'viking', 'angel']);
-  assert.deepEqual(file.plusSet, { ...structuredClone(DEFAULT_PLUS_SET), capes: ['royal', 'frost', 'crimson', 'flame'] });
+  assert.deepEqual(file.plusSet, { ...structuredClone(DEFAULT_PLUS_SET), capes: ['royal', 'frost', 'crimson', 'flame'], hat: ['crown', 'tophat', 'santa', 'wizard'] });
   assert.deepEqual(file.unlocked, { hat: ['viking'] });
 
   // A website that says nothing of a set keeps the last one (an older bot, or one that lost it).

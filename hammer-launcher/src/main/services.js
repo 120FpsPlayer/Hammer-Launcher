@@ -46,6 +46,8 @@ const { shareLog, redact, tail } = require('./logshare');
 const { createSocial } = require('./social');
 const { createChat, cleanJoin } = require('./chat');
 const { createHammers } = require('./hammers');
+const { createSeason } = require('./season');
+const { createReforge } = require('./reforge');
 const { createBundles } = require('./bundles');
 const { createSkins, MAX_LIBRARY, PLUS_LIBRARY } = require('./skins');
 const { createPlus, cleanUuid } = require('./plus');
@@ -331,7 +333,9 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       if (!id || id === lookId(before, key)) continue;
       if (key === 'hammerCape' && (isItemCape(id) || !capeInfo(id) || capeInfo(id).free)) continue;
       if (plusCovers(codeItems?.plusSet(), slot, id) || heldByCode(key, next[key], next)) continue;
-      return outsideText(nameOfLook(slot, id));
+      // a season's thing is only won („Sezon”) – unless the owner put it into the Sklep once its month was over
+      const season = slot === 'cape' ? capeInfo(id)?.season : cosmeticList.find((c) => c.slot === slot && c.id === id)?.season;
+      return season ? `„${nameOfLook(slot, id)}” to nagroda z sezonu – wbijasz ją, grając, w Sklepie → „Sezon”.` : outsideText(nameOfLook(slot, id));
     }
     return null;
   }
@@ -433,6 +437,24 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     onPlus: () => refreshPlus({ force: true }),
     now,
   });
+  // Przekuwanie (reforge.js): an own colour, a glow, specks and an engraved word on what one has for good.
+  const reforge = createReforge({ dir: path.join(root, 'items'), call: (...args) => social.call(...args), account: () => selectedAccount(), emit, onChange: () => lookToGames(), onPaid: () => hammers.refresh(), now });
+  // Sezon (season.js): 30 levels a month won by playing. What is taken is held like a bought thing.
+  const season = createSeason({
+    call: (...args) => social.call(...args),
+    account: () => selectedAccount(),
+    games,
+    emit,
+    pictureOf: (pathname) => shop.itemPicture(pathname),
+    onGot: async (got) => {
+      if (got.some((r) => r.type !== 'hammers')) await codeItems.refresh().catch(() => null);
+      if (got.some((r) => r.type === 'hammers')) await hammers.refresh().catch(() => null);
+      lookToGames();
+    },
+    now,
+  });
+  /** What the game draws, by slot, for the reforged extras – the cape too. */
+  const wornForge = (cape = wornCape(), look = wornCosmetics()) => reforge.worn({ ...look, cape: capeInfo(cape) ? cape : '' });
   const busy = new Set(); // instances being prepared
   let longTasks = 0; // tasks with a progress bar that are running now (withProgress / withSteps)
   const making = new Map(); // instance id → 'copy' | 'modpack': still being copied or installed – on the list, not usable yet
@@ -1165,13 +1187,13 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
   async function syncClient(instance) {
     const invite = await community.inviteSoon().catch(() => null); // never holds the start back for a slow site
     // what the account holds through codes, asked again – a slow site does not hold the start back (the copy from before counts)
-    await Promise.race([codeItems.refresh().catch(() => null), new Promise((r) => setTimeout(r, 1500).unref?.())]);
+    await Promise.race([Promise.all([codeItems.refresh().catch(() => null), reforge.refresh().catch(() => null)]), new Promise((r) => setTimeout(r, 1500).unref?.())]);
     const st = plus.status();
     const cape = wornCape();
     // a game started while an update waits hears about it in its chat; after the update the old note goes
     writeGameNotice(instance.dir, updateNotice(selfUpdate.status()));
     effectsFromGame(instance); // changed in this game's panel while the launcher was closed
-    const args = { links: { discordUrl: invite ? `https://discord.gg/${invite}` : '', shopUrl: config.shopUrl, plusUrl: plusPage(config), brand: config.brand }, plus: { active: st.active, until: st.until }, cape, capeDesign: cape === DESIGN_CAPE ? savedDesign() : '', api: shop.base(), cosmetics: wornCosmetics(), season: seasonForGame(), unlocked: codeItems.unlocked(), plusSet: codeItems.plusSet(), graphics: graphicsPreset(instance), turbo: maxFps.status(instance).weak.on, effects: settings.get().gameEffects, friends: settings.get().friendsOn };
+    const args = { links: { discordUrl: invite ? `https://discord.gg/${invite}` : '', shopUrl: config.shopUrl, plusUrl: plusPage(config), brand: config.brand }, plus: { active: st.active, until: st.until }, cape, capeDesign: cape === DESIGN_CAPE ? savedDesign() : '', api: shop.base(), cosmetics: wornCosmetics(), season: seasonForGame(), unlocked: codeItems.unlocked(), plusSet: codeItems.plusSet(), graphics: graphicsPreset(instance), turbo: maxFps.status(instance).weak.on, effects: settings.get().gameEffects, friends: settings.get().friendsOn, forge: wornForge(cape) };
     const res = await syncHammerClient({ instance, client: hammerClient(), content, ...args });
     if (res.active) launchedWith.set(instance.id, { args, account: settings.get().selectedAccount });
     else launchedWith.delete(instance.id);
@@ -2406,7 +2428,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
         if (!started || started.account !== settings.get().selectedAccount) continue;
         const st = plus.status();
         const cape = wornCape();
-        writeGameFile(id, { plus: { active: st.active, until: st.until }, cape, capeDesign: cape === DESIGN_CAPE ? savedDesign() : '', cosmetics: wornCosmetics(), unlocked: codeItems.unlocked(), plusSet: codeItems.plusSet(), effects: settings.get().gameEffects, friends: settings.get().friendsOn });
+        writeGameFile(id, { plus: { active: st.active, until: st.until }, cape, capeDesign: cape === DESIGN_CAPE ? savedDesign() : '', cosmetics: wornCosmetics(), unlocked: codeItems.unlocked(), plusSet: codeItems.plusSet(), effects: settings.get().gameEffects, friends: settings.get().friendsOn, forge: wornForge(cape) });
       }
     } catch {
       // the next start writes the file anyway
@@ -2497,7 +2519,8 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       }
       if (isItemCape(cape)) throw new Error('Tej peleryny z kodu już nie masz – odśwież zakładkę.');
       if (!capeInfo(cape)) throw new Error('Nie ma takiej peleryny – odśwież zakładkę.');
-      // a Hammer+ cape its set does not have: bought in the Sklep (Hammer+ alone does not give it)
+      // a cape Hammer+ does not give: a season's is only won, any other is bought in the Sklep
+      if (capeInfo(cape).season) throw new Error(`„${capeInfo(cape).name}” to nagroda z sezonu – wbijasz ją, grając, w Sklepie → „Sezon”.`);
       if (!plusCovers(codeItems.plusSet(), 'cape', cape)) throw new Error(outsideText(capeInfo(cape).name));
       plus.need('Peleryny Hammer+');
     }
@@ -3348,6 +3371,26 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       code: (code) => hammers.code(code),
       support: (code) => hammers.support(code),
       stopSupport: () => hammers.stopSupport(),
+    },
+    /**
+     * Sezon (season.js): state() – the website's last answer for the selected account (null before the first), refresh()
+     * asks it, claim({ level, path } | { all: true }) → { got, failed, state }. Events: 'season:update' (a new state) and
+     * 'season:level' (a level was reached while playing).
+     */
+    season: {
+      state: () => season.state(),
+      refresh: () => season.refresh(),
+      claim: (what) => season.claim(what),
+    },
+    /**
+     * Przekuwanie (reforge.js): state() – prices and what is reforged ('<kind>/<id>' → Forge), refresh(), apply(key, { buy,
+     * set }) → { forge, hammers, state }, worn() – the extras of what is worn now, by slot (the 3D figure). Event: 'reforge:update'.
+     */
+    reforge: {
+      state: () => reforge.state(),
+      refresh: () => reforge.refresh(),
+      apply: (key, what) => reforge.apply(key, what),
+      worn: () => wornForge(),
     },
     afterSessions,
     quitWork,

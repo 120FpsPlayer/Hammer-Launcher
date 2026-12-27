@@ -11,7 +11,7 @@
  *   owned.json = { "<mc uuid without dashes>": { at, items: [item], titles?: [title] }, "_plus": { at, set, percent } }
  *   item       = { id, name, description, type: cape | skin | cosmetic | emote | sky, og, plusOnly, total?, n, until, at,
  *                  cape?: "item/<key>", picture?: "/api/launcher/items/<key>.png", variant?, slot?, ref?, emote?, sky?,
- *                  shop?: true, earned?: true, limited?: { until, from? } }
+ *                  shop?: true, earned?: true, season?: n, limited?: { until, from? } }
  *   title      = { id, how, have, need, done } – how far the account is with the titles over the nickname nobody sells
  *                (hammershop-bot/src/web/titles.js); an earned one also comes as an item (`earned: true`)
  *
@@ -60,6 +60,7 @@ function cleanItem(raw) {
     ...(int(raw.total) && { total: int(raw.total) }),
     ...(raw.shop === true && { shop: true }), // bought with młotki in „Sklep”
     ...(raw.earned === true && { earned: true }), // a title the account earned by itself
+    ...(int(raw.season) && raw.season < 10_000 && { season: raw.season }), // won in that season („Sezon” – season.js), or its „OG” bought later
   };
   const end = int(raw.limited?.until);
   if (end) item.limited = { until: end, ...(int(raw.limited.from) && { from: int(raw.limited.from) }) }; // a limited edition

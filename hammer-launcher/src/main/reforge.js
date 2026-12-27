@@ -1,0 +1,141 @@
+'use strict';
+
+/**
+ * „Przekuwanie” – the launcher's part (the website's: hammershop-bot/src/web/reforge.js): an own colour, a glow, specks and an
+ * engraved word on a look one has for good. Each extra is paid once with młotki, then changed as often as one likes. The
+ * website keeps what is reforged; the launcher keeps its last answer per account in <launcher folder>/items/forge.json, so
+ * a game started without a connection looks the same.
+ *
+ *   state = { on, prices { color, glow, specks, text }, things { '<kind>/<id>': Forge }, at }
+ *   Forge = { has [extras paid for], color 'rrggbb' | null, glow 'rrggbb' | null, specks | null, text | null }
+ *
+ * The game gets only what is worn (hammerclient.js `forge`: { '<slot>': { color?, glow?, specks?, text? } }) – Hammer
+ * Client 3.0.5 draws it, an older one ignores it; other players' games get it from the website with the look.
+ */
+
+const fs = require('node:fs');
+const path = require('node:path');
+const FORGE = require('../renderer/js/forgecolor');
+
+const PRICES = Object.freeze({ color: 100, glow: 100, specks: 150, text: 50 });
+const KEY = /^([a-z]{2,16})\/([a-z0-9_-]{1,40})$/;
+const MAX_THINGS = 1000;
+const NO_ACCOUNT = 'Zaloguj się kontem Microsoft, żeby przekuwać swoje rzeczy.';
+/** The capes with a picture of their own: there is nothing to dye. */
+const OWN_CAPES = ['design', 'custom'];
+
+const uuid = (id) => String(id ?? '').replace(/-/g, '').toLowerCase();
+/** The kind of a thing that can be reforged – null for any other key. */
+function kindOf(key) {
+  const m = KEY.exec(typeof key === 'string' ? key : '');
+  return m && FORGE.KINDS.includes(m[1]) && !(m[1] === 'cape' && OWN_CAPES.includes(m[2])) ? m[1] : null;
+}
+const cleanThings = (raw) =>
+  Object.fromEntries(
+    Object.entries(raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {})
+      .slice(0, MAX_THINGS)
+      .map(([key, forge]) => [key, kindOf(key) ? FORGE.clean(forge, kindOf(key)) : null])
+      .filter(([, forge]) => forge),
+  );
+function cleanState(raw) {
+  if (!raw || typeof raw !== 'object' || !raw.prices || typeof raw.prices !== 'object') return null;
+  const price = (k) => (Number.isInteger(raw.prices[k]) && raw.prices[k] >= 0 && raw.prices[k] <= 1e6 ? raw.prices[k] : PRICES[k]);
+  return { on: raw.on !== false, prices: Object.fromEntries(FORGE.EXTRAS.map((k) => [k, price(k)])), things: cleanThings(raw.things) };
+}
+
+/**
+ * What of it the running game is told: for every slot that wears a reforged thing its extras. worn: { slot: id } (the
+ * cape's slot is 'cape'); null when nothing worn is reforged.
+ */
+function wornForge(things, worn) {
+  const out = {};
+  for (const [slot, id] of Object.entries(worn ?? {})) {
+    const f = id && typeof id === 'string' ? things?.[`${slot}/${id}`] : null;
+    if (!f || !FORGE.shows(f)) continue;
+    out[slot] = Object.fromEntries(FORGE.EXTRAS.filter((k) => f[k]).map((k) => [k, f[k]]));
+  }
+  return Object.keys(out).length ? out : null;
+}
+
+/** call: social.js (the community session). onChange(): something looks another way now – the running game hears it. onPaid(balance). */
+function createReforge({ dir, call, account, emit = () => {}, onChange = () => {}, onPaid = async () => {}, now = () => Date.now() }) {
+  const file = path.join(dir, 'forge.json');
+  let cache = null;
+  function read() {
+    if (cache) return cache;
+    try {
+      const raw = JSON.parse(fs.readFileSync(file, 'utf8'));
+      cache = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+    } catch {
+      cache = {};
+    }
+    return cache;
+  }
+  function write() {
+    try {
+      fs.mkdirSync(dir, { recursive: true });
+      const tmp = `${file}.tmp`;
+      fs.writeFileSync(tmp, JSON.stringify(cache));
+      fs.renameSync(tmp, file);
+    } catch {
+      // the website's next answer writes it again
+    }
+  }
+  const who = () => {
+    const a = account();
+    if (!a?.id) throw new Error(NO_ACCOUNT);
+    return a;
+  };
+  /** The last answer for the selected account – null before the first one. */
+  function state() {
+    const id = uuid(account()?.id);
+    const kept = id ? read()[id] : null;
+    const clean = cleanState(kept);
+    return clean ? { ...clean, at: Number.isInteger(kept.at) ? kept.at : 0 } : null;
+  }
+  const things = () => state()?.things ?? {};
+  function keep(id, clean) {
+    const before = JSON.stringify(read()[uuid(id)]?.things ?? {});
+    read()[uuid(id)] = { ...clean, at: now() };
+    write();
+    if (JSON.stringify(clean.things) !== before) onChange();
+    const st = state();
+    emit('reforge:update', st);
+    return st;
+  }
+  async function refresh() {
+    const a = who();
+    const clean = cleanState(await call('GET', '/reforge'));
+    if (!clean) throw new Error('Przekuwanie jest teraz niedostępne – spróbuj za chwilę.');
+    return keep(a.id, clean);
+  }
+  /**
+   * Pays for the extras in `buy` and sets the values in `set` (null switches one off) → { forge, hammers, state }. The
+   * website's refusals (not enough młotki, not one's own for good, a word that may not be used) are thrown as they are.
+   */
+  async function apply(key, { buy = [], set = {} } = {}) {
+    const a = who();
+    const kind = kindOf(key);
+    if (!kind) throw new Error('Tego nie da się przekuć.');
+    const may = FORGE.extrasOf(kind);
+    const wants = [...new Set(Array.isArray(buy) ? buy : [])].filter((k) => may.includes(k));
+    const values = {};
+    for (const k of may) {
+      if (!set || typeof set !== 'object' || !Object.hasOwn(set, k)) continue;
+      const v = set[k] === null || set[k] === '' ? null : k === 'specks' ? (FORGE.SPECKS.includes(set[k]) ? set[k] : undefined) : k === 'text' ? (FORGE.text(set[k]) ?? undefined) : (FORGE.hex(set[k]) ?? undefined);
+      if (v === undefined) throw new Error(k === 'text' ? 'Napis: od 1 do 12 znaków – litery (też polskie), cyfry, spacja i znaki - _ !' : 'Wybierz kolor albo cząsteczki z listy.');
+      values[k] = v;
+    }
+    const res = await call('POST', '/reforge', { key, buy: wants, set: values });
+    const forge = FORGE.clean(res?.forge, kind);
+    if (!forge) throw new Error('Kuźnia odpowiedziała inaczej, niż powinna – spróbuj za chwilę.');
+    const now2 = state() ?? { on: true, prices: { ...PRICES }, things: {} };
+    const st = keep(a.id, { on: now2.on, prices: now2.prices, things: { ...now2.things, [key]: forge } });
+    if (wants.length) await Promise.resolve(onPaid(res?.hammers)).catch(() => null);
+    return { forge, hammers: Number.isInteger(res?.hammers) ? res.hammers : null, state: st };
+  }
+
+  return { state, things, refresh, apply, worn: (worn) => wornForge(things(), worn) };
+}
+
+module.exports = { createReforge, cleanState, cleanThings, wornForge, kindOf, PRICES };

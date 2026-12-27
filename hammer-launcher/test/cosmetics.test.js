@@ -241,8 +241,8 @@ test('without Hammer+: the Dodatki are visible but locked – putting one on is 
   await assert.rejects(s.plus.setCosmetic('pet', 'fox'), /Dodatki na postać/);
   assert.deepEqual(look(await s.plus.setCosmetic('pet', null)), NONE, 'sending a pet away always works');
   await assert.rejects(s.plus.setCape('gold'), /Peleryny Hammer\+/, 'the still capes are Hammer+');
-  await assert.rejects(s.plus.setCape('flame'), /„Płomień” kupisz w Sklepie za młotki\./, 'the moving capes are bought in the Sklep');
-  await assert.rejects(s.plus.setCosmetic('wings', 'icewings'), /„Lodowe” kupisz w Sklepie za młotki\./, 'and so is what Hammer+ does not give');
+  await assert.rejects(s.plus.setCape('flame'), /Peleryny Hammer\+/, 'and so are the moving ones');
+  await assert.rejects(s.plus.setCosmetic('title', 'title_boss'), /„Szef” kupisz w Sklepie za młotki\./, 'a title is bought in the Sklep, whatever one has');
   assert.deepEqual(look(await s.plus.setCosmetic('hat', '')), NONE, 'taking one off always works');
   await play();
   assert.equal(launcherFile().cosmetics, undefined, 'the file stays as it was');
@@ -251,8 +251,7 @@ test('without Hammer+: the Dodatki are visible but locked – putting one on is 
 
 test('with Hammer+: one per slot – the game draws them, the shop shows them to others together with the cape', async () => {
   const { s, shop, code, play, launcherFile } = setup({ plus: true });
-  await assert.rejects(s.plus.setCape('flame'), /„Płomień” nie wchodzi w Hammer\+ – kupisz to w Sklepie za młotki \(z Hammer\+ taniej\)\./, 'a moving cape is not in the set');
-  await assert.rejects(s.plus.setCosmetic('hat', 'viking'), /„Hełm wikinga” nie wchodzi w Hammer\+/);
+  await assert.rejects(s.plus.setCosmetic('title', 'title_boss'), /„Szef” nie wchodzi w Hammer\+ – kupisz to w Sklepie za młotki \(z Hammer\+ taniej\)\./, 'titles are not in it');
   await s.plus.setCape('royal');
   assert.deepEqual(shop.last().body, { cape: 'royal' }, 'without cosmetics the shop hears what it always did');
   assert.equal(shop.last().code, `Bearer ${code}`);
@@ -320,13 +319,14 @@ test('the pet (Hammer+): one of the set follows the player – the game gets cos
   assert.equal(s.settings.get().cosmeticPet, 'fox');
   await play();
   assert.deepEqual(launcherFile().cosmetics, { wings: '', halo: false, hat: '', pet: 'fox' });
-  // One pet at a time: a new one replaces the old; only pets fit the slot. Hammer+ gives the first four – Młotek is bought.
+  // One pet at a time: a new one replaces the old; only pets fit the slot. Hammer+ gives every one.
   for (const pet of PETS.slice(0, 4)) {
     res = await s.plus.setCosmetic('pet', pet);
     assert.equal(res.pet, pet);
     assert.equal(shop.last().body.cosmetics.pet, pet);
   }
-  await assert.rejects(s.plus.setCosmetic('pet', 'minihammer'), /„Młotek” nie wchodzi w Hammer\+/);
+  assert.equal((await s.plus.setCosmetic('pet', 'jellyfish')).pet, 'jellyfish');
+  await s.plus.setCosmetic('pet', 'bee');
   await assert.rejects(s.plus.setCosmetic('pet', 'crown'), /Nie ma takiego dodatku/);
   await assert.rejects(s.plus.setCosmetic('hat', 'fox'), /Nie ma takiego dodatku/);
   await s.plus.setCosmetic('hat', 'crown');
@@ -354,9 +354,10 @@ test('the trail (Hammer+): particles behind the walking player – the game gets
   assert.equal(s.settings.get().cosmeticTrail, 'hearts');
   await play();
   assert.deepEqual(launcherFile().cosmetics, { wings: '', halo: false, hat: '', pet: '', trail: 'hearts' });
-  // the first four come with Hammer+; Tęcza is bought in the Sklep
+  // every one of them comes with Hammer+
   for (const trail of TRAILS.slice(0, 4)) assert.equal((await s.plus.setCosmetic('trail', trail)).trail, trail);
-  await assert.rejects(s.plus.setCosmetic('trail', 'rainbow'), /„Tęcza” nie wchodzi w Hammer\+/);
+  assert.equal((await s.plus.setCosmetic('trail', 'rainbow')).trail, 'rainbow');
+  await s.plus.setCosmetic('trail', 'snow');
   await assert.rejects(s.plus.setCosmetic('trail', 'fox'), /Nie ma takiego dodatku/);
   await assert.rejects(s.plus.setCosmetic('pet', 'rainbow'), /Nie ma takiego dodatku/);
   // Hammer+ ends: no trail in the game, the pick is kept for the next code
@@ -377,7 +378,7 @@ test('item skins (Hammer+): the sword, the pickaxe and the bow in the hand – t
   let res = await s.plus.setCosmetic('sword', 'sword_fire');
   assert.deepEqual([res.sword, res.pickaxe, res.bow, res.shared], ['sword_fire', '', '', true]);
   assert.deepEqual(shop.last().body, { cape: null, cosmetics: { wings: null, halo: false, haloStyle: null, hat: null, pet: null, trail: null, sword: 'sword_fire', pickaxe: null, bow: null } });
-  await assert.rejects(s.plus.setCosmetic('bow', 'bow_cosmic'), /„Kosmiczny” nie wchodzi w Hammer\+/, 'Szmaragdowy and Kosmiczny are bought');
+  assert.equal((await s.plus.setCosmetic('bow', 'bow_cosmic')).bow, 'bow_cosmic', 'all six looks come with it');
   await s.plus.setCosmetic('bow', 'bow_neon');
   assert.deepEqual([s.settings.get().cosmeticSword, s.settings.get().cosmeticBow], ['sword_fire', 'bow_neon']);
   await play();
@@ -411,10 +412,11 @@ test('the wardrobe (Hammer+): a shirt, trousers, shoes, a thing on the face and 
   assert.deepEqual([res.shirt, res.pants, res.shoes, res.face, res.back, res.aura, res.shared], ['hoodie', '', '', '', '', '', true]);
   // only what is worn goes to the shop – a slot left out is an empty one there
   assert.deepEqual(shop.last().body, { cape: null, cosmetics: { wings: null, halo: false, haloStyle: null, hat: null, pet: null, trail: null, sword: null, pickaxe: null, bow: null, shirt: 'hoodie' } });
-  // the set: the first four of each kind – the rest is bought
-  for (const [slot, id, name] of [['shirt', 'puffer', 'Puchówka'], ['pants', 'hakama', 'Hakama'], ['shoes', 'wingedshoes', 'Skrzydlate sandały'], ['face', 'cybervisor', 'Cyber wizjer'], ['back', 'quiver', 'Kołczan'], ['aura', 'firering', 'Krąg ognia']]) {
-    await assert.rejects(s.plus.setCosmetic(slot, id), new RegExp(`„${name}” nie wchodzi w Hammer\\+`), `${slot}/${id}`);
+  // everything of the wardrobe comes with Hammer+ (the owner, 27 December)
+  for (const [slot, id] of [['shirt', 'puffer', 'Puchówka'], ['pants', 'hakama', 'Hakama'], ['shoes', 'wingedshoes', 'Skrzydlate sandały'], ['face', 'cybervisor', 'Cyber wizjer'], ['back', 'quiver', 'Kołczan'], ['aura', 'firering', 'Krąg ognia']]) {
+    assert.equal((await s.plus.setCosmetic(slot, id))[slot], id, `${slot}/${id}`);
   }
+  await s.plus.setCosmetic('shirt', 'hoodie');
   await s.plus.setCosmetic('pants', 'jeans');
   await s.plus.setCosmetic('shoes', 'sneakers');
   await s.plus.setCosmetic('face', 'sunglasses');
@@ -426,7 +428,7 @@ test('the wardrobe (Hammer+): a shirt, trousers, shoes, a thing on the face and 
   await play();
   assert.deepEqual(launcherFile().cosmetics, { wings: '', halo: false, hat: '', pet: '', shirt: 'hoodie', pants: 'jeans', shoes: 'sneakers', face: 'sunglasses', back: 'backpack', aura: 'stars' });
   // the game learns what Hammer+ gives of each kind
-  assert.deepEqual([launcherFile().plusSet.shirt, launcherFile().plusSet.aura], [['hoodie', 'suit', 'leather', 'tracksuit'], ['magiccircle', 'stars', 'planets', 'bubble']]);
+  assert.deepEqual([launcherFile().plusSet.shirt, launcherFile().plusSet.aura, launcherFile().plusSet.title], [[...idsOf('shirt')], [...idsOf('aura')], []]);
   // only a thing of that slot fits it
   await assert.rejects(s.plus.setCosmetic('pants', 'hoodie'), /Nie ma takiego dodatku/);
   await assert.rejects(s.plus.setCosmetic('shirt', 'crown'), /Nie ma takiego dodatku/);
@@ -436,8 +438,7 @@ test('the wardrobe (Hammer+): a shirt, trousers, shoes, a thing on the face and 
   await s.plus.setCosmetic('shirt', 'suit');
   await s.plus.setCosmetic('aura', '');
   assert.deepEqual(launcherFile().cosmetics, { wings: '', halo: false, hat: '', pet: '', shirt: 'suit', pants: 'jeans', shoes: 'sneakers', face: 'sunglasses', back: 'backpack' });
-  // the hands and the neck are places of their own: worn like the rest, the first four of each are in the set
-  await assert.rejects(s.plus.setCosmetic('hands', 'watch'), /„Zegarek i bransoletka” nie wchodzi w Hammer\+/);
+  // the hands and the neck are places of their own: worn like the rest
   await assert.rejects(s.plus.setCosmetic('neck', 'mittens'), /Nie ma takiego dodatku/);
   await s.plus.setCosmetic('hands', 'mittens');
   res = await s.plus.setCosmetic('neck', 'scarf');

@@ -20,6 +20,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { join } = require('./clientpack');
 const { cleanPlusSet, LISTS, WARDROBE_SLOTS, ITEM_SKIN_SLOTS, STYLE_SLOTS } = require('./plusset');
+const FORGE = require('../renderer/js/forgecolor');
 const { isLegacy } = require('./legacyfabric');
 const { cleanEffects } = require('./gameeffects');
 
@@ -156,10 +157,12 @@ function supports(instance, client = NONE) {
  *         mod takes each one that is newer than its own, at its start and in a running game.
  *   turbo: true – „Słaby komp / laptop” is on in this instance (maxfps.js): Hammer Client 3.0.3 switches its „Tryb turbo” on
  *         by itself, and off again at the first start without it. Only there while the mode is on.
+ *   forge: { '<slot>': { color?, glow?, specks?, text? } } – „Przekuwanie” (reforge.js): the extras of what is worn, by its
+ *         slot (the cape's is 'cape'); colours as rrggbb. Hammer Client 3.0.5 draws them, an older one ignores them.
  *   options: { id, set: { maxFps, renderDistance, … } } – only in a file written again for a running game: the
  *         game's own video options to set now (Hammer Client 2.8.1, „Tryb laptopa” – see orderOf below).
  */
-function launcherFile({ links = {}, plus = null, cape = '', capeDesign = '', api = '', cosmetics = null, season = null, unlocked = null, plusSet = null, options = null, graphics = null, turbo = false, effects = null, friends = false } = {}) {
+function launcherFile({ links = {}, plus = null, cape = '', capeDesign = '', api = '', cosmetics = null, season = null, unlocked = null, plusSet = null, options = null, graphics = null, turbo = false, effects = null, friends = false, forge = null } = {}) {
   const https = (u) => (typeof u === 'string' && u.startsWith('https://') ? u : '');
   const active = Boolean(plus?.active);
   const until = active && Number.isInteger(plus.until) && plus.until > 0 ? plus.until : 0;
@@ -173,6 +176,7 @@ function launcherFile({ links = {}, plus = null, cape = '', capeDesign = '', api
     api: typeof api === 'string' && /^https?:\/\//.test(api) ? api : '',
     ...(https(links.plusUrl) && { plusUrl: https(links.plusUrl) }), // only with a website – the file stays as it was otherwise
     ...lookOf(cosmetics),
+    ...forgeOf(forge),
     ...(season === 'christmas' && { season: 'christmas' }),
     ...unlockedOf(unlocked),
     ...plusSetOf(plusSet),
@@ -217,6 +221,17 @@ function unlockedOf(unlocked) {
   return Object.keys(out).length ? { unlocked: out } : {};
 }
 
+/** { forge: { slot: { color?, glow?, specks?, text? } } } – only the slots that wear something reforged, every value checked; nothing otherwise. */
+function forgeOf(forge) {
+  const out = {};
+  for (const slot of FORGE.KINDS) {
+    const raw = forge && typeof forge === 'object' && Object.hasOwn(forge, slot) ? forge[slot] : null;
+    const f = raw ? FORGE.clean({ ...raw, has: FORGE.EXTRAS }, slot) : null;
+    if (f && FORGE.shows(f)) out[slot] = Object.fromEntries(FORGE.EXTRAS.filter((k) => f[k]).map((k) => [k, f[k]]));
+  }
+  return Object.keys(out).length ? { forge: out } : {};
+}
+
 /** { plusSet: {…} } – every list there, even an empty one (an empty list = nothing of that kind comes with Hammer+). */
 function plusSetOf(set) {
   const clean = cleanPlusSet(set);
@@ -249,7 +264,7 @@ function lookOf(look) {
  * client: the result of loadHammerClient(). links, plus, cape and api go into config/hammerclient-launcher.json
  * (see launcherFile above).
  */
-async function syncHammerClient({ instance, client = NONE, content, links = {}, plus = null, cape = '', capeDesign = '', api = '', cosmetics = null, season = null, unlocked = null, plusSet = null, graphics = null, turbo = false, effects = null, friends = false }) {
+async function syncHammerClient({ instance, client = NONE, content, links = {}, plus = null, cape = '', capeDesign = '', api = '', cosmetics = null, season = null, unlocked = null, plusSet = null, graphics = null, turbo = false, effects = null, friends = false, forge = null }) {
   const mods = path.join(instance.dir, 'mods');
   const target = path.join(mods, FILE);
   const supported = supports(instance, client);
@@ -285,7 +300,7 @@ async function syncHammerClient({ instance, client = NONE, content, links = {}, 
   const file = path.join(configDir, 'hammerclient-launcher.json');
   try {
     fs.mkdirSync(configDir, { recursive: true });
-    fs.writeFileSync(file, JSON.stringify(launcherFile({ links, plus, cape, capeDesign, api, cosmetics, season, unlocked, plusSet, graphics, turbo, effects, friends }), null, 2));
+    fs.writeFileSync(file, JSON.stringify(launcherFile({ links, plus, cape, capeDesign, api, cosmetics, season, unlocked, plusSet, graphics, turbo, effects, friends, forge }), null, 2));
   } catch (err) {
     try {
       fs.rmSync(file, { force: true });
