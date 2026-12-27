@@ -1052,3 +1052,10 @@ label.check.gw-premium b { color: #6ee7a7; }
   .things-title .partner-row { flex-wrap: wrap; }
   .things-inline { width: 100%; justify-content: space-between; }
 }
+
+/* ── „Zgłoszenia z czatu” (Społeczność) ── */
+.chat-lines { display: grid; gap: 6px; padding: 10px 12px; border-radius: 10px; background: #0000002e; border: 1px solid var(--line); }
+.chat-said { margin: 0; display: grid; gap: 1px; color: var(--soft); }
+.chat-said .chat-text { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text); }
+.chat-said.reported { padding: 8px 10px; margin: 2px -4px; border-radius: 9px; border: 1px solid #ff6b5e59; background: #ff6b5e14; }
+.chat-report.done { opacity: .72; }

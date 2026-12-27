@@ -10,7 +10,7 @@
    * use them). Ctrl+1…9 and Ctrl+0 follow this order.
    */
   const GROUPS = [
-    { id: 'play', label: 'Gra', pages: ['home', 'instances', 'servers', 'host', 'friends'] },
+    { id: 'play', label: 'Gra', pages: ['home', 'instances', 'servers', 'host', 'friends', 'chat'] },
     { id: 'content', label: 'Zawartość', pages: ['mods', 'worlds', 'gallery'] },
     { id: 'fps', label: 'Więcej FPS', pages: ['optimize'] },
     { id: 'look', label: 'Wygląd', pages: ['skin', 'shop'] },
@@ -82,6 +82,7 @@
         id === 'console' && running ? h('span.nav-badge', { title: 'Gra działa' }, String(running)) : null,
         id === 'host' && HS.hostUi.active() ? h('span.nav-live', { title: 'Twój serwer działa', 'aria-label': 'Twój serwer działa' }) : null,
         id === 'friends' && state.friendsIncoming ? h('span.nav-badge', { title: 'Zaproszenia do znajomych' }, String(state.friendsIncoming)) : null,
+        id === 'chat' && HS.chatUi.unread() ? h('span.nav-badge', { title: 'Nieprzeczytane wiadomości' }, HS.chatUi.unread() > 99 ? '99+' : String(HS.chatUi.unread())) : null,
         id === 'shop' && HS.shopUi.current()?.plus && HS.shopUi.current().daily.available ? h('span.nav-badge.gift', { title: 'Twoje codzienne młotki czekają' }, icon('gift')) : null,
       );
     };
@@ -527,6 +528,8 @@
 
   api.on('cloud:conflict', (c) => HS.plusUi.cloudConflict(c));
   api.on('cloud:synced', () => bus.emit('cloud'));
+  let unread = 0;
+  bus.on('chat', () => HS.chatUi.unread() !== unread && ((unread = HS.chatUi.unread()), drawNav())); // Czat: the messages not read yet (views/chat.js)
   bus.on('friends', () => drawNav()); // Znajomi: the badge with the invitations waiting (views/friends.js)
   // A game started or ended (the launcher said so, or GRAJ was pressed): the menu's marks and „Teraz” follow.
   bus.on('game', () => (drawNav(), drawActivity()));
@@ -576,6 +579,7 @@
     HS.hostUi.load().catch(() => null); // Mój serwer: a server may be running since before the window was opened
     loadWallet();
     setInterval(() => document.hidden || loadWallet(), 30 * 60_000); // a new day: the daily młotki wait again
+    HS.chatUi.start(); // Czat: the number of messages not read yet beside its name in the menu
     HS.sound.start(); // the launcher's music, quietly (Ustawienia → Dźwięk i powiadomienia)
     HS.community.discord().then(drawDiscordMini);
     setInterval(() => HS.community.discord().then(drawDiscordMini), 5 * 60_000);
@@ -612,6 +616,7 @@
       .then((p) => {
         if (p?.shortcut) playShortcut(p.shortcut);
         else if (p?.friends) openFriends(p.friends);
+        else if (p?.chat) HS.chatUi.openRoom(p.chat);
         else if (p?.gpu) openGpuHelp(p.gpu);
       })
       .catch(() => {});

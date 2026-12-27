@@ -161,6 +161,17 @@ async function galleryNotice(guild, picture) {
   }).catch(() => null);
 }
 
+/** Somebody reported a message of the launcher's chat: the team hears that one waits – what it says is in the panel only. */
+async function chatNotice(guild, entry) {
+  if (!guild) return;
+  await sendLog(guild, {
+    embeds: [
+      logEmbed(COLORS.warning, '🚩 Zgłoszona wiadomość na czacie')
+        .setDescription(`Powód: **${require('../web/chat').REPORT_REASONS[entry.reason] ?? entry.reason}**\nAutor wiadomości: \`${entry.message.name || '?'}\` · zgłasza: \`${entry.byName || '?'}\`\n\nTreść i decyzja: panel admina → **Społeczność** → „Zgłoszenia z czatu”.`),
+    ],
+  }).catch(() => null);
+}
+
 hooks.route(SCOPE, { button: onButton, dm: true });
 
-module.exports = { deliver, galleryNotice, findMember, reportEmbed, onButton, ticketType };
+module.exports = { deliver, galleryNotice, chatNotice, findMember, reportEmbed, onButton, ticketType };

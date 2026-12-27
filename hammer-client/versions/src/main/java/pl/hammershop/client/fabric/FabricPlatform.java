@@ -118,6 +118,7 @@ public final class FabricPlatform implements Platform, Game {
             case DUO -> InputConstants.KEY_U;
             case REACTIONS -> InputConstants.KEY_Z;
             case SPRAY -> InputConstants.KEY_V;
+            case CHAT -> InputConstants.KEY_N;
             default -> InputConstants.UNKNOWN.getValue();
         };
     }

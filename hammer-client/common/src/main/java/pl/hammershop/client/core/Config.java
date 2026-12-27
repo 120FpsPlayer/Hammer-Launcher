@@ -103,8 +103,12 @@ public final class Config {
     public boolean otherItemSkins = true;
     /** The launcher's friends in the game (switched on by the player on the friends screen – see Friends). */
     public boolean friends = false;
+    /** The player switched friends on or off here – until then the game does as the launcher ({@link #launcherFriends}). */
+    public boolean friendsDecided = false;
 
     // From the launcher – read on start, never saved here.
+    /** Friends are switched on in the launcher: the game does not ask a second time. */
+    public transient boolean launcherFriends;
     public transient String discordUrl = "";
     public transient String shopUrl = "";
     /** Where Hammer+ is bought (the launcher's website); "" from an older launcher – then the shop is used. */
@@ -270,6 +274,7 @@ public final class Config {
             plusUrl = httpsOrEmpty(o.get("plusUrl"));
             share = o.get("share") instanceof JsonPrimitive sh && sh.isBoolean() && sh.getAsBoolean();
             api = httpsOrEmpty(o.get("api")).replaceAll("/+$", "");
+            launcherFriends = friends(o);
             readLook(o);
             readOptions(o.get("options"));
             effectsWaiting = o.get("effects") instanceof JsonObject e ? e : null;
@@ -309,6 +314,7 @@ public final class Config {
             styles = Map.of();
             unlocked = owned;
             plusSet = covered;
+            launcherFriends = friends(o);
             readLook(o);
             readOptions(o.get("options"));
             effectsWaiting = o.get("effects") instanceof JsonObject e ? e : null;
@@ -317,6 +323,15 @@ public final class Config {
         } catch (Exception e) {
             return false; // half-written or held by the launcher this very moment: the next round reads it
         }
+    }
+
+    private static boolean friends(JsonObject o) {
+        return o.get("friends") instanceof JsonPrimitive f && f.isBoolean() && f.getAsBoolean();
+    }
+
+    /** Friends (and the chat with them) are on in this game. */
+    public boolean friendsOn() {
+        return friends || !friendsDecided && launcherFriends;
     }
 
     /** Hammer+, the cape and the cosmetics from the launcher's file (fields it leaves out keep their value). */

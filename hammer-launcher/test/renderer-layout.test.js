@@ -72,7 +72,7 @@ ui('the menu: five named groups, every page under the same id as before, Ctrl+di
   await withLauncher({}, async ({ page, until }) => {
     const groups = await page.evaluate(() => [...document.querySelectorAll('#nav .nav-group')].map((g) => [g.querySelector('.nav-label').textContent.trim(), [...g.querySelectorAll('.nav-item')].map((b) => b.dataset.page)]));
     assert.deepEqual(groups, [
-      ['Gra', ['home', 'instances', 'servers', 'host', 'friends']],
+      ['Gra', ['home', 'instances', 'servers', 'host', 'friends', 'chat']],
       ['Zawartość', ['mods', 'worlds', 'gallery']],
       ['Więcej FPS', ['optimize']],
       ['Wygląd', ['skin', 'shop']],
@@ -90,15 +90,15 @@ ui('the menu: five named groups, every page under the same id as before, Ctrl+di
     await page.keyboard.press('Control+1');
     assert.equal(await activePage(page), 'home');
     await page.keyboard.press('Control+6');
-    assert.equal(await activePage(page), 'mods');
+    assert.equal(await activePage(page), 'chat');
     await page.keyboard.press('Control+0');
-    assert.equal(await activePage(page), 'skin');
+    assert.equal(await activePage(page), 'optimize');
     await page.keyboard.press('Control+,');
     assert.equal(await activePage(page), 'settings');
     await page.keyboard.press('Alt+ArrowLeft');
-    assert.equal(await activePage(page), 'skin');
+    assert.equal(await activePage(page), 'optimize');
     await page.keyboard.press('Alt+ArrowLeft');
-    assert.equal(await activePage(page), 'mods');
+    assert.equal(await activePage(page), 'chat');
     // a page that is not in the menu lights the row it belongs to
     await page.evaluate(() => HS.go('plus'));
     await until(() => document.querySelector('.nav-item.active')?.dataset.page === 'shop');

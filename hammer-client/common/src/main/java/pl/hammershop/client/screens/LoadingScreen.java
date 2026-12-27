@@ -74,7 +74,7 @@ public final class LoadingScreen {
     /** The tips: null = no key in it, else the key it names (as the player has it now). */
     static final Keys[] TIP_KEYS = {
             Keys.MENU, Keys.ZOOM, Keys.FREELOOK, Keys.WAYPOINTS, Keys.EMOTES, Keys.AUTOWALK, Keys.MAP, Keys.PHOTO, Keys.SESSION, Keys.TODO, Keys.REACTIONS, Keys.SPRAY,
-            null, null, null, null, null, null, null, null, null, null, null, null,
+            null, null, null, null, null, null, null, null, null, null, null, null, Keys.CHAT,
     };
     private static final float TIP_SECONDS = 6.5f;
 
@@ -96,7 +96,7 @@ public final class LoadingScreen {
     }
 
     private String tipAt(float seconds) {
-        int step = firstTip + (int) (seconds / TIP_SECONDS) * 7; // (7 and 24 share no factor: every tip comes round)
+        int step = firstTip + (int) (seconds / TIP_SECONDS) * 7; // (7 and 25 share no factor: every tip comes round)
         for (int i = 0; i < TIP_KEYS.length; i++) {
             String t = tip((step + i) % TIP_KEYS.length);
             if (t != null) return t;

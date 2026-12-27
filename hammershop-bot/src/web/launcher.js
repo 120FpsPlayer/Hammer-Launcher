@@ -121,6 +121,7 @@
  *                         X-Discord-User = the Discord account of the Discord app beside the launcher (2.0.2 on).
  *                         `ticket`: nothing matched – a 2.0.2 launcher asks again later, an older one offers „Potwierdź”.
  *
+ * „Czat ze znajomymi” – GET chat, GET chat/room, POST chat: see src/web/chat.js.
  * And the community – session, friends, ranking, report, gallery: see src/web/community.js. Hammer Launcher's own site
  * also has (with the same X-Hammer-Session header):
  *
@@ -206,6 +207,7 @@ const codes = require('./codes'); // „Mam kod” – items on a code (capes fr
 const giftcodes = require('./giftcodes'); // „Mam kod” – gift codes: młotki, Hammer+, looks and items in one code
 const serveraddress = require('./serveraddress'); // „Mój serwer” under its own name: moj-survival.hammerclient.com
 const ingame = require('./ingame'); // Graffiti, wejścia z efektem, sztuczki zwierzaka (Hammer Client 3.0.3)
+const chat = require('./chat'); // „Czat ze znajomymi”
 const drops = require('./drops'); // „Rozdania”: things the owner gave to everybody
 const titles = require('./titles'); // the titles to earn (a source of codes.ownedBy)
 const shop = require('./shop'); // „Sklep” – młotki, the wallets, what an account bought (a source of codes.ownedBy)
@@ -1000,7 +1002,7 @@ function feed(publicUrl, now = Date.now()) {
  * /api/launcher/… – h: { send, fail, limited } (the website's own helpers: security headers, per-IP limits) and
  * featured() → the featured servers: { servers, bumpedAt, nextBumpAt } (featured.launcherList), or a plain list.
  */
-async function api(req, res, url, { send, fail, limited, featured, publicUrl = () => '', ip = () => null, plusOf = () => false, freshCode = () => null, plusHold = null, plusRelease = null, welcome = () => ({ counted: false }), bugReport = null, galleryAdded = null, shopPay = null, profileChanged = () => null, giftPlus = null, giftUsed = () => null, serverNamed = () => null }) {
+async function api(req, res, url, { send, fail, limited, featured, publicUrl = () => '', ip = () => null, plusOf = () => false, freshCode = () => null, plusHold = null, plusRelease = null, welcome = () => ({ counted: false }), bugReport = null, galleryAdded = null, chatReported = null, shopPay = null, profileChanged = () => null, giftPlus = null, giftUsed = () => null, serverNamed = () => null }) {
   const route = url.pathname.slice(PREFIX.length);
   const method = req.method === 'HEAD' ? 'GET' : req.method;
   // The launcher calls from its own window, not from a page of this site – and never with a cookie: the code is in a header.
@@ -1017,6 +1019,10 @@ async function api(req, res, url, { send, fail, limited, featured, publicUrl = (
       who: (r) => launcherSession.verify(r.headers[community.SESSION_HEADER]),
       playing: (mc) => announce(mc, ip(req), { proven: true }),
     });
+  }
+  // „Czat ze znajomymi” – its own limits, and answers that wait for something new (src/web/chat.js).
+  if (Object.hasOwn(chat.ROUTES, route) && profile.launcher) {
+    return chat.api(route, req, res, url, method, { send, fail, limited, jsonBody, who: (r) => launcherSession.verify(r.headers[community.SESSION_HEADER]), reported: chatReported });
   }
   // What Hammer Client asks while playing (others' looks, the Tab badges, nicknames on non-premium servers): their own,
   // larger limits instead of the general one – many players can share one address (a mobile network, a school).

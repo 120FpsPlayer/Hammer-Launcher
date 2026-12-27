@@ -61,7 +61,7 @@ const WHERE = Object.freeze({
   'poprawienie albo usunięcie aktualności': 'Panel admina → Aktualności',
   'usunięcie ogłoszenia z Discorda': 'Panel admina → Ogłoszenia',
   'sprawdzenie, czy kod Hammer+ jest prawdziwy': 'Panel admina → Hammer+ → „Sprawdź kod”',
-  'galeria graczy (akceptacja zrzutów), ranking, zablokowani': 'Panel admina → Społeczność',
+  'galeria graczy (akceptacja zrzutów), ranking, zablokowani, zgłoszenia z czatu i blokady pisania': 'Panel admina → Społeczność',
   'zamówienia i e-maile do kupujących': 'Panel admina → Zamówienia',
   'wiadomości z formularza kontaktowego (odpowiedź, usunięcie)': 'Panel admina → Wiadomości',
   'brakujące emotki serwera Discord': 'Panel admina → Pulpit → „Połączenia” → przycisk przy Discordzie (albo /zbuduj tylko:emojis)',

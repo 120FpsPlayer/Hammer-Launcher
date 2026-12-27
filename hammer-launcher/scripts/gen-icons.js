@@ -34,6 +34,8 @@ const ICONS = {
   volume: 'solid/volume-high', 'volume-low': 'solid/volume-low', 'volume-off': 'solid/volume-xmark', crop: 'solid/crop-simple', keyboard: 'solid/keyboard',
   battery: 'solid/battery-half', laptop: 'solid/laptop', font: 'solid/font', gamepad: 'solid/gamepad', mouse: 'solid/computer-mouse', bell: 'solid/bell',
   'arrow-right-in': 'solid/right-to-bracket', stamp: 'solid/stamp',
+  // Czat
+  chat: 'solid/comments', reply: 'solid/reply', flag: 'solid/flag', 'bell-off': 'solid/bell-slash', 'user-minus': 'solid/user-minus',
   // „Mój serwer”
   tower: 'solid/tower-broadcast', ban: 'solid/ban', 'user-check': 'solid/user-check', wifi: 'solid/wifi',
   // Sklep i młotki, and one picture per emote

@@ -147,6 +147,31 @@ test('the website describes the wardrobe, the Hammer+ set and the moods as the s
   }
 });
 
+test('„Czat”: the site, the help and the rules say what the launcher, the game and the website really do', () => {
+  const at = (...parts) => fs.readFileSync(path.join(__dirname, '..', ...parts), 'utf8').replace(/&nbsp;/g, ' ');
+  const chat = require('../src/web/chat');
+  const { KEEP_DAYS } = require('../src/web/chatstore');
+  const view = at('..', 'hammer-launcher', 'src', 'renderer', 'views', 'chat.js');
+  const help = at('web', 'pages', 'pomoc.html');
+  for (const label of ['Nowa grupa', 'Osoby', 'Dołącz', 'Zablokuj', 'Zgłoś wiadomość']) {
+    assert.ok(view.includes(`'${label}'`), `the launcher has „${label}”`);
+    assert.ok(help.includes(`„${label}”`), `/pomoc says „${label}”`);
+  }
+  assert.equal(KEEP_DAYS, 30);
+  for (const page of ['funkcje.html', 'regulamin.html', 'prywatnosc.html']) assert.match(at('web', 'pages', page), /(?:po|najwyżej) (?:<b>)?30 dni/);
+  for (const page of ['funkcje.html', 'pomoc.html']) assert.match(at('web', 'pages', page), new RegExp(`do ${chat.GROUP_MEMBERS} osób`));
+  // the game's key, its module's name, and the same pictures for groups everywhere
+  const mod = (...parts) => at('..', 'hammer-client', 'common', 'src', 'main', ...parts);
+  assert.match(mod('java', 'pl', 'hammershop', 'client', 'api', 'Keys.java'), /CHAT\("chat", 78\)/); // N
+  assert.match(at('web', 'pages', 'funkcje.html'), /pod klawiszem <b>N<\/b>/);
+  const lang = JSON.parse(mod('resources', 'assets', 'hammerclient', 'lang', 'pl_pl.json'));
+  assert.ok(help.includes(`„${lang['hammerclient.module.friendchat']}”`));
+  assert.deepEqual(require('../../hammer-launcher/src/main/chat').ICONS, chat.ICONS);
+  const icons = JSON.parse(mod('resources', 'assets', 'hammerclient', 'icons.json')).icons;
+  for (const icon of chat.ICONS) assert.ok((icon === 'bolt' ? 'sprint' : icon) in icons, icon);
+  assert.deepEqual(require('../../hammer-launcher/src/main/chat').REASONS, Object.keys(chat.REPORT_REASONS));
+});
+
 test('„Mój serwer”: the site, the help, the Discord and the assistant name the launcher’s own buttons', () => {
   const at = (...parts) => fs.readFileSync(path.join(__dirname, '..', ...parts), 'utf8').replace(/&nbsp;/g, ' ');
   const view = at('..', 'hammer-launcher', 'src', 'renderer', 'views', 'host.js');

@@ -38,6 +38,26 @@ public final class Java2DGfx implements Gfx {
     public final java.util.Set<String> used = new java.util.HashSet<>();
     /** What was written in the game's font (the HUD's texts), in the order drawn. */
     public final java.util.List<String> texts = new java.util.ArrayList<>();
+    /** What was written in our own smooth font, letter after letter (spaces are not drawn, so there are none). */
+    public final StringBuilder smooth = new StringBuilder();
+    private static final java.util.Map<String, java.util.Map<Long, Character>> LETTERS = new java.util.HashMap<>();
+
+    /** The letter at this place of a font's picture. */
+    private static char letter(String font, float u, float v) {
+        return LETTERS.computeIfAbsent(font, name -> {
+            java.util.Map<Long, Character> out = new java.util.HashMap<>();
+            try (var in = Java2DGfx.class.getResourceAsStream("/assets/hammerclient/glyphs/" + name + ".json")) {
+                var glyphs = pl.hammershop.client.core.Json.parse(new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject().getAsJsonObject("glyphs");
+                for (var e : glyphs.entrySet()) {
+                    var g = e.getValue().getAsJsonArray();
+                    out.put(Math.round((double) g.get(0).getAsFloat()) * 100_000 + Math.round((double) g.get(1).getAsFloat()), (char) Integer.parseInt(e.getKey()));
+                }
+            } catch (java.io.IOException e) {
+                throw new IllegalStateException(e);
+            }
+            return out;
+        }).getOrDefault(Math.round((double) u) * 100_000 + Math.round((double) v), '?');
+    }
 
     public Java2DGfx(int realW, int realH, double guiScale) {
         image = new BufferedImage(realW, realH, BufferedImage.TYPE_INT_ARGB);
@@ -148,6 +168,7 @@ public final class Java2DGfx implements Gfx {
 
     @Override
     public void image(String texture, int x, int y, int w, int h, float u, float v, int uw, int vh, int texW, int texH, int argb) {
+        if (texture.startsWith("font/")) smooth.append(letter(texture.substring(5), u, v));
         used.add(texture);
         BufferedImage tex = tinted(texture, argb);
         if (tex.getWidth() != texW || tex.getHeight() != texH) throw new IllegalStateException(texture + " is " + tex.getWidth() + "x" + tex.getHeight() + ", not " + texW + "x" + texH);

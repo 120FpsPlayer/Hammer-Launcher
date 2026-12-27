@@ -148,6 +148,10 @@
  *   PUT    community/picture/<id>  { state: 'approved' | 'rejected', note? } → the list again
  *   DELETE community/picture/<id>  → the list again (the file goes too)
  *   DELETE community/ranking/<id>  a result out of the FPS ranking
+ *   GET    community/chat?q=&page=&limit=            → { overview (numbers only), reports (paged), bans } – what players reported on the
+ *                                launcher's chat; nothing else of it can be read here (src/web/chat.js)
+ *   PUT    community/chat/<report id>  { remove?: true, ban?: days | 0 (for good) } – the report is settled
+ *   PUT    community/chatban/<mc>  { days: n | 0 | null } – a player off the chat, or back on it
  *   PUT    community/blocked/<mc>  { blocked: true | false, reason? } – shut an account out of uploads, reports and
  *                                invitations (or let it back in)
  *   GET    giveaways             → „Giveawaye na Discordzie” (Hammer Launcher's site – src/features/giveaways.js through
@@ -202,6 +206,7 @@ const plusLib = require('../lib/plus');
 const mail = require('../lib/mail');
 const season = require('../lib/season');
 const community = require('./community');
+const chat = require('./chat');
 const serveraddress = require('./serveraddress');
 const contests = require('./contests');
 const contact = () => require('./contact'); // (it uses line / block from this file)
@@ -525,6 +530,11 @@ const resultsNews = (c) =>
     'Gratulacje! Nagrody są już na kontach Minecraft zwycięzców. Dziękujemy wszystkim za zrzuty i głosy.',
   ].join('\n\n');
 
+/** „Zgłoszenia z czatu”: the reported messages (the waiting ones first), who is off the chat, and numbers. */
+function chatJson(url) {
+  const reports = [...chat.reportList()].sort((a, b) => (a.state === 'new' ? 0 : 1) - (b.state === 'new' ? 0 : 1) || b.at - a.at);
+  return { overview: chat.overview(), ...paging.pageOf(reports, paging.params(url, { limit: 10 }), { text: (r) => [r.name, r.byName, r.message.text, r.reasonText, r.group] }), bans: chat.banList() };
+}
 function communityJson(url) {
   const state = ['pending', 'approved', 'rejected'].includes(url.searchParams.get('state')) ? url.searchParams.get('state') : 'pending';
   return { overview: community.overview(), gallery: { state, ...community.adminGallery(state) }, ranking: community.adminRanking(url.searchParams.get('q') ?? ''), blocked: community.blockedList() };
@@ -843,7 +853,8 @@ async function api(req, res, url, h) {
       const now = Date.now();
       return h.send(res, 200, paging.pageOf([...item.owners].reverse(), paging.params(url, { limit: 20 }), { text: (o) => [o.nick, o.mc, `#${o.n}`], row: (o) => codes.ownerRow(o, now) }));
     }
-    if (route === 'community/summary') return h.send(res, 200, { overview: community.overview(), counts: community.adminGallery('pending', 0).counts, blocked: community.blockedList() });
+    if (route === 'community/summary') return h.send(res, 200, { overview: community.overview(), counts: community.adminGallery('pending', 0).counts, blocked: community.blockedList(), chat: chat.overview() });
+    if (route === 'community/chat') return h.send(res, 200, chatJson(url));
     if (route === 'community/gallery') {
       const state = ['pending', 'approved', 'rejected'].includes(url.searchParams.get('state')) ? url.searchParams.get('state') : 'pending';
       const { counts, pictures } = community.adminGallery(state, Infinity);
@@ -1080,6 +1091,20 @@ async function api(req, res, url, h) {
       if (!community.removeRanking(id)) return h.fail(res, 404, 'Tego wyniku już nie ma.');
       await log(`📊 Usunięto wynik z rankingu FPS (${id.split(':').slice(1).join(':') || id})`);
       return h.send(res, 200, communityJson(url));
+    }
+    if (kind === 'chat' && /^[0-9a-f]{10}$/.test(String(id)) && method === 'PUT') {
+      const ban = input.ban === undefined || input.ban === null ? null : Number(input.ban);
+      if (ban !== null && !(Number.isInteger(ban) && ban >= 0 && ban <= 365)) return h.fail(res, 400, 'Blokada może trwać od 1 do 365 dni albo na zawsze.');
+      const r = chat.settle(id, { remove: input.remove === true, ban, by: user.id });
+      await log(`🚩 Czat: zgłoszenie na \`${r.message.name || '?'}\` – ${[input.remove === true ? 'wiadomość usunięta' : '', ban === null ? '' : ban ? `blokada pisania na ${ban} dni` : 'blokada pisania na zawsze'].filter(Boolean).join(', ') || 'bez kary'}`);
+      return h.send(res, 200, chatJson(url));
+    }
+    if (kind === 'chatban' && /^[0-9a-f]{32}$/.test(String(id)) && method === 'PUT') {
+      const days = input.days === null ? null : Number(input.days);
+      if (days !== null && !(Number.isInteger(days) && days >= 0 && days <= 365)) return h.fail(res, 400, 'Blokada może trwać od 1 do 365 dni albo na zawsze.');
+      chat.setBan(id, days, { by: user.id });
+      await log(`${days === null ? '✅ Czat: może znowu pisać' : '🚩 Czat: blokada pisania'} – \`${chat.banList().find((b) => b.mc === id)?.name || community.friendsList(id).me.name || id}\``);
+      return h.send(res, 200, chatJson(url));
     }
     if (kind === 'blocked' && /^[0-9a-f]{32}$/.test(String(id)) && method === 'PUT') {
       community.setBlocked(id, input.blocked === true, { by: user.id, reason: input.reason });

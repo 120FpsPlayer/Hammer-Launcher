@@ -19,7 +19,7 @@ public final class SharedKeys {
      * the list of keys) and graffiti, which sees to itself ({@link Sprays}).
      */
     private static final Keys[] MOVABLE = {
-        Keys.EMOTES, Keys.MAP, Keys.WAYPOINTS, Keys.ZOOM, Keys.PHOTO, Keys.REACTIONS, Keys.FREELOOK, Keys.AUTOWALK, Keys.DUO, Keys.SESSION, Keys.TODO,
+        Keys.EMOTES, Keys.MAP, Keys.WAYPOINTS, Keys.ZOOM, Keys.PHOTO, Keys.REACTIONS, Keys.FREELOOK, Keys.AUTOWALK, Keys.DUO, Keys.SESSION, Keys.TODO, Keys.CHAT,
     };
 
     private static boolean checked;

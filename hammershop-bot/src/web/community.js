@@ -31,6 +31,8 @@
  * And for the website's pages, public:  GET /api/community/ranking?gpu=…   GET /api/community/gallery?before=…
  * and the gallery's pictures themselves under /galeria/img/<file> (approved ones only).
  *
+ * Friends also write to each other – „Czat ze znajomymi”: src/web/chat.js (`chat`, `chat/room`).
+ *
  * The team (the admin panel's „Społeczność” tab, src/web/admin.js) approves or rejects pictures, removes ranking
  * entries and shuts accounts out (`blocked`) – a blocked account can still play and see its friends, it just cannot
  * upload, report or invite. Everything is in data/web.json → community (src/web/store.js), the pictures in data/gallery/.
@@ -44,6 +46,7 @@ const store = require('./store');
 const sessions = require('./launcherSession');
 
 const SESSION_HEADER = 'x-hammer-session';
+const chat = () => require('./chat'); // „Czat ze znajomymi” – needs this file, so here only when used
 const ROUTES = { session: ['POST'], friends: ['GET', 'PUT', 'POST'], ranking: ['GET', 'POST', 'DELETE'], report: ['POST'], gallery: ['GET', 'POST', 'DELETE'] };
 const SLOW_DOWN = 'Zwolnij trochę i spróbuj ponownie.';
 const MC = /^[0-9a-f]{32}$/;
@@ -178,6 +181,8 @@ function invite(who, name, now = Date.now()) {
   const me = friendsOf(who.mc);
   const them = friendsOf(other.mc);
   if (Object.hasOwn(me.friends, other.mc)) return { state: 'already', name: other.name };
+  if (chat().hasBlocked(who.mc, other.mc)) throw problem(409, `${other.name} jest przez Ciebie zablokowany(-a). Najpierw odblokuj tę osobę w Czacie.`);
+  if (chat().hasBlocked(other.mc, who.mc)) throw problem(403, 'Tego gracza nie możesz teraz zaprosić.');
   if (Object.hasOwn(me.incoming, other.mc)) return accept(who, other.mc, now) && { state: 'friends', name: other.name }; // they asked first
   if (Object.hasOwn(me.outgoing, other.mc)) return { state: 'sent', name: other.name };
   if (Object.keys(me.friends).length >= MAX_FRIENDS) throw problem(400, `Masz już ${MAX_FRIENDS} znajomych – to limit.`);
@@ -204,6 +209,7 @@ function accept(who, other, now = Date.now()) {
   me.friends[other] = now;
   them.friends[who.mc] = now;
   store.communitySave();
+  chat().friendship(who.mc, other); // their old conversation takes messages again
   return true;
 }
 
@@ -216,7 +222,10 @@ function drop(who, other) {
   calls.get(who.mc)?.delete(other);
   calls.get(other)?.delete(who.mc);
   store.communitySave();
+  chat().friendship(who.mc, other);
 }
+/** No longer friends, no invitation either way – what blocking somebody does (src/web/chat.js). */
+const unfriend = (mc, other) => drop({ mc }, other);
 
 async function friendsRoute(req, res, method, ctx) {
   const who = signedIn(req);
@@ -649,7 +658,7 @@ async function api(route, req, res, url, method, ctx) {
 
 module.exports = {
   ROUTES, SESSION_HEADER, api, gpuKey, compare, publicRanking, adminRanking, removeRanking, publicGallery, publicPictureFile, pictureFile, pictureInfo,
-  adminGallery, setPictureState, removePicture, getPicture, setBlocked, blockedList, blocked, overview, getReport, updateReport, reportPath, reportList, linkOf, setLink, scrub, friendsList,
+  adminGallery, setPictureState, removePicture, getPicture, setBlocked, blockedList, blocked, unfriend, overview, getReport, updateReport, reportPath, reportList, linkOf, setLink, scrub, friendsList,
   bestResult, picturesOf, friendCount, pictureUrl, line, block,
   _activity: activity,
 };

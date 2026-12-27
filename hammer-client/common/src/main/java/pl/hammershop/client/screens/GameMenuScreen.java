@@ -356,6 +356,10 @@ public class GameMenuScreen extends UiScreen {
         out.add(new String[] {"hud", "hud", Hammer.t("gamemenu.hud")});
         if (Modules.photo != null && Modules.photo.enabled() && Hammer.platform().supports(Platform.Feature.PHOTO)) out.add(new String[] {"photo", "camera", Hammer.t("gamemenu.photo")});
         if (pl.hammershop.client.core.Friends.available()) out.add(new String[] {"friends", "users", Hammer.t("pause.friends")});
+        if (pl.hammershop.client.core.Friends.available()) {
+            int unread = pl.hammershop.client.core.Chats.unread();
+            out.add(new String[] {"chat", "chat", unread > 0 ? Hammer.t("chats.title_new", Math.min(99, unread)) : Hammer.t("chats.title")});
+        }
         if (Modules.summary != null && Modules.summary.enabled()) out.add(new String[] {"session", "session", Hammer.t("pause.card")});
         if (!Hammer.config().discordUrl.isEmpty()) out.add(new String[] {"discord", "discord", "Discord"});
         return out;
@@ -366,6 +370,7 @@ public class GameMenuScreen extends UiScreen {
             case "hud" -> Hammer.open(child(new HudEditorScreen()));
             case "photo" -> Hammer.open(new PhotoScreen()); // (its Esc goes back to the game, as with the key)
             case "friends" -> Hammer.open(child(new FriendsScreen()));
+            case "chat" -> Hammer.open(child(new ChatScreen()));
             case "session" -> Hammer.open(child(new SessionScreen()));
             default -> Hammer.platform().openUrl(Hammer.config().discordUrl);
         }

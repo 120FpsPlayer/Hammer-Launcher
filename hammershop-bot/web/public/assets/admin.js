@@ -2600,8 +2600,9 @@
     /** How many pictures wait / are on the site / were rejected – on the tab and on the three buttons. */
     function counts(c) {
       var count = $('community-count');
-      count.textContent = String(c.pending || '');
-      count.hidden = !c.pending;
+      var waiting = (c.pending || 0) + reportsNew; // pictures and reported messages
+      count.textContent = String(waiting || '');
+      count.hidden = !waiting;
       Array.prototype.forEach.call(document.querySelectorAll('#gallery-states button'), function (b) {
         var n = c[b.getAttribute('data-state')] || 0;
         b.setAttribute('aria-pressed', String(b.getAttribute('data-state') === view.state));
@@ -2615,11 +2616,53 @@
       [['Graczy w społeczności', o.players], ['Teraz w launcherze', o.online], ['Par znajomych', o.friendships], ['Wyników w rankingu', o.ranking], ['Zgłoszeń błędów', o.reports]].forEach(function (x) {
         stats.appendChild(el('span', { class: 'pill' }, [x[0] + ': ', el('b', { text: String(x[1]) })]));
       });
+      reportsNew = r.chat ? r.chat.reports : 0;
       counts(r.counts);
       blockedPager.set(r.blocked);
     }
+    // „Zgłoszenia z czatu”: what players reported on the launcher's chat – the message with the few before it, and a decision
+    var reportsNew = 0;
+    var REPORT_BANS = [['Na 1 dzień', 1], ['Na 7 dni', 7], ['Na 30 dni', 30], ['Na zawsze', 0]];
+    function chatTook(r) {
+      var o = r.overview;
+      $('chat-stats').textContent = 'rozmów: ' + o.talks + ' · grup: ' + o.groups + ' · aktywnych dziś: ' + o.active;
+      $('chat-bans-box').hidden = !r.bans.length;
+      $('chat-bans').textContent = '';
+      r.bans.forEach(function (b) {
+        $('chat-bans').appendChild(el('div', { class: 'item' }, [el('div', { class: 'row' }, [
+          el('span', { class: 'title grow', text: b.name || b.mc }), el('span', { class: 'small soft', text: (b.until ? 'do ' + when(b.until) : 'na zawsze') + (b.reason ? ' · ' + b.reason : '') }),
+          el('button', { class: 'btn small', type: 'button', text: 'Pozwól pisać', onclick: function () { api('PUT', 'community/chatban/' + b.mc, { days: null }).then(refresh).then(function () { toast('Może znowu pisać.'); }).catch(oops); } }),
+        ])]));
+      });
+      return r;
+    }
+    var chatPager = $('chat-reports') && pager({
+      box: $('chat-reports'), size: 10, placeholder: 'Szukaj po nicku albo treści…', empty: 'Nikt nic nie zgłosił.', searchFrom: 11,
+      fetch: function (q, page, size) { return api('GET', 'community/chat?' + pageQuery(q, page, size)).then(chatTook); },
+      row: function (r) {
+        var said = function (m, cls) { return el('p', { class: 'chat-said ' + (cls || '') }, [el('b', { text: (m.name || '?') + ' ' }), el('span', { class: 'small soft', text: when(m.at) }), el('span', { class: 'chat-text', text: m.deleted ? '(usunięta)' : m.text || (m.join ? 'Zaproszenie do gry: ' + m.join : '') })]); };
+        var settle = function (body, text) { return api('PUT', 'community/chat/' + r.id, body).then(refresh).then(function () { toast(text); }).catch(oops); };
+        var who = r.name || r.message.name || 'ten gracz';
+        var remove = el('input', { type: 'checkbox' });
+        remove.checked = true;
+        var done = r.state !== 'new';
+        return el('div', { class: 'item chat-report' + (done ? ' done' : '') }, [
+          el('div', { class: 'row' }, [el('span', { class: 'title grow', text: r.reasonText + ' · ' + who }), done ? el('span', { class: 'pill ok', text: 'załatwione' }) : el('span', { class: 'pill warn', text: 'czeka' })]),
+          el('div', { class: 'small soft', text: (r.kind === 'group' ? 'grupa „' + r.group + '”' : 'rozmowa dwóch osób') + ' · zgłasza ' + (r.byName || '?') + ' · ' + when(r.at) }),
+          el('div', { class: 'chat-lines' }, r.before.map(function (m) { return said(m); }).concat([said(r.message, 'reported')])),
+          r.note ? el('p', { class: 'small', text: 'Dopisek: ' + r.note }) : null,
+          done ? el('div', { class: 'small soft', text: [r.removed ? 'wiadomość usunięta' : '', r.banned === null || r.banned === undefined ? 'bez blokady' : r.banned ? 'blokada na ' + r.banned + ' dni' : 'blokada na zawsze'].filter(Boolean).join(' · ') }) : el('div', { class: 'row' }, [
+            el('label', { class: 'check' }, [remove, el('span', { text: ' Usuń wiadomość' })]),
+          ].concat(REPORT_BANS.map(function (b) {
+            return el('button', { class: 'btn small' + (b[1] === 0 ? ' danger' : ''), type: 'button', text: b[0], title: 'Zablokuj pisanie: ' + who, onclick: function () {
+              confirmBox('Zablokować pisanie: ' + who + '?', (b[1] ? 'Przez ' + b[1] + (b[1] === 1 ? ' dzień' : ' dni') : 'Na zawsze') + ' nie wyśle żadnej wiadomości na czacie. Możesz to cofnąć.', 'Zablokuj').then(function (yes) { if (yes) settle({ remove: remove.checked, ban: b[1] }, 'Zablokowane.'); });
+            } });
+          })).concat([el('button', { class: 'btn small', type: 'button', text: 'Bez kary', onclick: function () { settle({ remove: remove.checked }, 'Zgłoszenie załatwione.'); } })])),
+        ]);
+      },
+    });
     /** The whole tab again – after a change, each list stays on its page and keeps its search. */
-    function refresh() { return Promise.all([api('GET', 'community/summary').then(summary), galleryPager.load(), rankingPager.load()]); }
+    function refresh() { return Promise.all([api('GET', 'community/summary').then(summary), galleryPager.load(), rankingPager.load(), chatPager && chatPager.load()]); }
     var galleryPager = pager({
       box: $('gallery-list'), size: 12, placeholder: 'Szukaj po nicku albo tytule…',
       empty: function () { return view.state === 'pending' ? 'Nic nie czeka na sprawdzenie.' : 'Pusto.'; },

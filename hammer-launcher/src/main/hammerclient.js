@@ -159,7 +159,7 @@ function supports(instance, client = NONE) {
  *   options: { id, set: { maxFps, renderDistance, … } } – only in a file written again for a running game: the
  *         game's own video options to set now (Hammer Client 2.8.1, „Tryb laptopa” – see orderOf below).
  */
-function launcherFile({ links = {}, plus = null, cape = '', capeDesign = '', api = '', cosmetics = null, season = null, unlocked = null, plusSet = null, options = null, graphics = null, turbo = false, effects = null } = {}) {
+function launcherFile({ links = {}, plus = null, cape = '', capeDesign = '', api = '', cosmetics = null, season = null, unlocked = null, plusSet = null, options = null, graphics = null, turbo = false, effects = null, friends = false } = {}) {
   const https = (u) => (typeof u === 'string' && u.startsWith('https://') ? u : '');
   const active = Boolean(plus?.active);
   const until = active && Number.isInteger(plus.until) && plus.until > 0 ? plus.until : 0;
@@ -181,6 +181,7 @@ function launcherFile({ links = {}, plus = null, cape = '', capeDesign = '', api
     ...(turbo === true && { turbo: true }),
     share: true,
     ...(effects && Object.keys(cleanEffects(effects)).length && { effects: cleanEffects(effects) }),
+    ...(friends === true && { friends: true }), // Znajomi are switched on in the launcher: the game (Hammer Client 3.0.4) does not ask again
     ...orderOf(options),
   };
 }
@@ -248,7 +249,7 @@ function lookOf(look) {
  * client: the result of loadHammerClient(). links, plus, cape and api go into config/hammerclient-launcher.json
  * (see launcherFile above).
  */
-async function syncHammerClient({ instance, client = NONE, content, links = {}, plus = null, cape = '', capeDesign = '', api = '', cosmetics = null, season = null, unlocked = null, plusSet = null, graphics = null, turbo = false, effects = null }) {
+async function syncHammerClient({ instance, client = NONE, content, links = {}, plus = null, cape = '', capeDesign = '', api = '', cosmetics = null, season = null, unlocked = null, plusSet = null, graphics = null, turbo = false, effects = null, friends = false }) {
   const mods = path.join(instance.dir, 'mods');
   const target = path.join(mods, FILE);
   const supported = supports(instance, client);
@@ -284,7 +285,7 @@ async function syncHammerClient({ instance, client = NONE, content, links = {}, 
   const file = path.join(configDir, 'hammerclient-launcher.json');
   try {
     fs.mkdirSync(configDir, { recursive: true });
-    fs.writeFileSync(file, JSON.stringify(launcherFile({ links, plus, cape, capeDesign, api, cosmetics, season, unlocked, plusSet, graphics, turbo, effects }), null, 2));
+    fs.writeFileSync(file, JSON.stringify(launcherFile({ links, plus, cape, capeDesign, api, cosmetics, season, unlocked, plusSet, graphics, turbo, effects, friends }), null, 2));
   } catch (err) {
     try {
       fs.rmSync(file, { force: true });

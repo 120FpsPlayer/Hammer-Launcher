@@ -11,8 +11,9 @@ AI panel („Jarvis”) begins with nothing else.
   390 px wide for UI), do not just describe it.
 
 ## What is in this repository (PUBLIC on GitHub – view only, see the licence note below)
-- `hammer-launcher/` – the Electron launcher for Windows (the branch is on **2.0.6** with **Hammer Client 3.0.3** – the big
-  update of 22 December, see „On the branch for 2.0.6” below; **2.0.5 is published** – 20 December, 16:52 UTC, with
+- `hammer-launcher/` – the Electron launcher for Windows (the branch is on **2.0.7** with **Hammer Client 3.0.4** – the chat
+  with friends, see „On the branch for 2.0.7” below; **2.0.6 is published** – 26 December, 17:50 UTC, the 33d12d2 build with
+  **Hammer Client 3.0.3**, everything under „2.0.6 – published” and „Also in 2.0.6”; **2.0.5 was published** – 20 December, 16:52 UTC, with
   **Hammer Client 3.0.2**, described in „2.0.5 – published” below; **2.0.4 was published** – 19 December, 21:51 UTC,
   with **Hammer Client 3.0.2**, described in „2.0.4 – published” below; **2.0.3 was published** – 19 December, 12:46 UTC,
   the 87c262f build with **Hammer Client 3.0.2**, described in „2.0.3 – published” below; installer SHA-256
@@ -67,7 +68,7 @@ AI panel („Jarvis”) begins with nothing else.
   `%APPDATA%\.hammer-launcher`, install again; the owner reports each new version at microsoft.com/wdsi/filesubmission
   as „Incorrectly detected as malware” until there is a paid code-signing certificate). The live version is in
   `https://hammerclient.com/updates/latest.yml`, check it before saying what is published – its sha512 is printed in
-  the CI log of the build it came from. The owner publishes himself; once 2.0.6 is published move the branch to 2.0.7,
+  the CI log of the build it came from. The owner publishes himself; once 2.0.7 is published move the branch to 2.0.8,
   and bump Hammer Client only when the mod itself changed). **In 1.0.7** (the owner, 12 December: „nie działa smuga”
   on every version): Hammer+ trails show whatever the game's „Cząsteczki” setting is – „Minimalne” (the launcher's
   „Maks. FPS” and „Słaby komputer” presets) dropped every trail particle and „Zmniejszone” a third, so the trail now
@@ -636,7 +637,7 @@ AI panel („Jarvis”) begins with nothing else.
   the same. `crash.js` now names it „Karcie graficznej zabrakło pamięci (VRAM)” with hints (server resource packs off, a
   new driver, „UMA Frame Buffer Size” in the BIOS, lower settings or „Słaby komputer”); English in `en.json`, a test in
   `launch.test.js`.
-- **On the branch for 2.0.6** (launcher 2.0.6 + **Hammer Client 3.0.3** – the owner, 22 December: „Launcher jako 2.0.6 i
+- **2.0.6 – published** (26 December; launcher 2.0.6 + **Hammer Client 3.0.3** – the owner, 22 December: „Launcher jako 2.0.6 i
   client jako 3.0.3, bo inaczej nie mogę wgrać nowej wersji”): the big update he asked for the same day („popraw
   optymalizację jeszcze bardziej i dodaj więcej modów … ogarnij gui … żeby było bardziej poukładane … więcej visuali i
   crazy funkcji … więcej modułów … ten hud tam gdzie się zmienia wielkość … więcej kosmetyków … nawet spodnie, koszulki”;
@@ -1541,6 +1542,30 @@ AI panel („Jarvis”) begins with nothing else.
   in /admin, no `/api/admin/roadmap`; after „Wdróż” the bot deletes the old channel with its card once at start
   (`src/features/roadmap.js` `removeRetiredRoadmap`, like „Gra teraz”), `/zbuduj tylko:update` removes it too. The
   „kiedy update?” chat hint points to #aktualizacje and #aktualności. Do not bring it back.
+- **On the branch for 2.0.7** (launcher 2.0.7 + **Hammer Client 3.0.4**; the bot side needs „Wdróż” **together with publishing
+  2.0.7** – the site and the Discord texts describe it) – **„Czat”** (the owner, 26 December: „dodać czat między znajomymi i dodanie grupy …
+  żeby dało się pisać w launcherze i w kliencie”; asked about the hosting: his WispByte server is enough):
+  - **Rules** (`hammershop-bot/src/web/chat.js`, all routes in its head comment; storage `chatstore.js`): only friends write to each other
+    (`areFriends`), groups up to 20 people – the owner adds their own friends, removes, renames; the oldest member takes a group its owner left.
+    500 characters, text only. „Zaproś do gry” = a message with `join` (server + version). A person can block, report, take back an own
+    message, mute, hide, leave, or switch **the whole chat off for the account** (`off` – kept by the website, so it is off in the launcher,
+    in the game and on another computer; nobody can write to it). Scam links are refused (`SCAM`; discord.gift is the real one and passes).
+  - **No WebSocket: a question that waits.** `GET /api/launcher/chat?since=<rev>&wait=25` answers at once when something is new, else after 25 s.
+    One counter `rev` for the whole chat (messages, changes, one's own state); a client that knows a higher number than the website gets
+    `reset`. 6 waiting questions per account. After a restart `rev` jumps by 1000, so lost seconds never leave anybody waiting.
+  - **Kept in `data/chat/`** (index.json + a file per conversation), apart from web.json and **in no backup**: messages are deleted for good after
+    **30 days** by an hourly round, reports after 90. A deploy interrupts the chat for a moment; both sides ask again by themselves.
+  - **The team cannot read conversations** – there is no route for it. /admin → „Społeczność” → „Zgłoszenia z czatu” shows a reported message with
+    the five before it (as they were when reported), with „Usuń wiadomość”, a ban from writing (1 / 7 / 30 days, for good) and „Bez kary”; a note without the text goes to
+    #📋 logi-serwera. Regulamin §5 / §10 and the privacy page §6 / §7 / §11 promise exactly this – never add a way to read chats.
+  - **Launcher**: `src/main/chat.js` (the asking loop, only with Znajomi switched on), page „Czat” in the group „Gra” (`views/chat.js`, `chat.css`),
+    „Napisz” beside a friend, a toast with „Odpisz”; behind other windows the note above games (`overlaynote.js`) – **not** while a game with
+    Hammer Client runs, the game shows it itself (`services.chat.inGame`). Settings `chatNotify`, `chatPreview`. What others write is only ever
+    text; links ask first. The group pictures (`ICONS`) are the same list in the bot, the launcher and the mod – tied by `launcher-contracts.test.js`.
+  - **Hammer Client**: `core/Chats` (a thread of its own asks; everything else on the game's thread through `DONE`), `screens/ChatScreen` under **N** (`Keys.CHAT`,
+    in `SharedKeys` too), the card on the HUD `module/hud/FriendChat` (its seconds run only while the player really plays; streamer mode hides who and what), the number in the main
+    menu and „Menu gry”. Friends switched on in the launcher are on in the game (`friends: true` in `hammerclient-launcher.json`, `Config.friendsOn`) until the player
+    decides in the game. Our letters are pictures, so emoji are written out (`core/ChatText`: 😂 → xD). Nothing goes to the server one plays on.
 - **License: all rights reserved, repository stays public** (the owner's final decision, 9 December – MIT, GPL and a
   private repository were all tried that day and dropped; „nie można nic kopiować”). `LICENSE.md` (Polish, then
   English): the code is public for viewing only – no copying, use, changes, builds or distribution; ideas may inspire,

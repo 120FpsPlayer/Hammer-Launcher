@@ -15,7 +15,7 @@
   const { h, clear, icon, bus, state } = HS;
 
   // (the instance's own page lights „Instancje” in the menu)
-  const NAV_PAGES = new Set(['home', 'instances', 'instance', 'mods', 'servers', 'host', 'friends', 'worlds', 'optimize', 'skin', 'shop', 'gallery', 'console', 'settings']);
+  const NAV_PAGES = new Set(['home', 'instances', 'instance', 'mods', 'servers', 'host', 'friends', 'chat', 'worlds', 'optimize', 'skin', 'shop', 'gallery', 'console', 'settings']);
   const TITLEBAR = 38; // the card never covers the title bar
   const MARGIN = 14; // the card's distance from the window's edges
   const GAP = 16; // …and from what it explains

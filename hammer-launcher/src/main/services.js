@@ -44,6 +44,7 @@ const worldSaves = require('./worlds');
 const diskCleanup = require('./cleanup');
 const { shareLog, redact, tail } = require('./logshare');
 const { createSocial } = require('./social');
+const { createChat, cleanJoin } = require('./chat');
 const { createHammers } = require('./hammers');
 const { createBundles } = require('./bundles');
 const { createSkins, MAX_LIBRARY, PLUS_LIBRARY } = require('./skins');
@@ -353,6 +354,11 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
         restorePlus().catch(() => null); // Hammer+ follows the account: its code comes from the shop when it is not here
         checkGifts().catch(() => null); // …and what the team gave it
       }
+      // Czat: another account's conversations, or friends switched on or off (a running game hears of it too).
+      if (chatting && (saved.selectedAccount !== before.selectedAccount || saved.friendsOn !== before.friendsOn)) {
+        chat.start();
+        lookToGames();
+      }
       // The background check for mod updates follows its switch at once.
       if (saved.modUpdateCheck && !before.modUpdateCheck) updateWatch.run().catch(() => null);
       if (!saved.modUpdateCheck && before.modUpdateCheck) updateWatch.clear();
@@ -406,6 +412,9 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
   // a change reaches friends at once.
   const gamePlaces = createGamePlaces({ games, onChange: () => social.friends.beat() });
   const social = createSocial({ shop, accounts, account: () => selectedAccount(), settings: store, emit, now, activity: () => socialActivity() });
+  // Czat (chat.js): messages between friends and in groups, with the same session.
+  let chatting = false; // services.chat.start() was called (the launcher is up)
+  const chat = createChat({ call: social.call, account: () => selectedAccount(), settings: store, emit, now });
   // Sklep i młotki 🔨 (hammers.js): the website keeps the wallet; what was bought is held like an item on a code, so a
   // running game hears about it at once (lookToGames).
   const hammers = createHammers({
@@ -1161,7 +1170,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     // a game started while an update waits hears about it in its chat; after the update the old note goes
     writeGameNotice(instance.dir, updateNotice(selfUpdate.status()));
     effectsFromGame(instance); // changed in this game's panel while the launcher was closed
-    const args = { links: { discordUrl: invite ? `https://discord.gg/${invite}` : '', shopUrl: config.shopUrl, plusUrl: plusPage(config), brand: config.brand }, plus: { active: st.active, until: st.until }, cape, capeDesign: cape === DESIGN_CAPE ? savedDesign() : '', api: shop.base(), cosmetics: wornCosmetics(), season: seasonForGame(), unlocked: codeItems.unlocked(), plusSet: codeItems.plusSet(), graphics: graphicsPreset(instance), turbo: maxFps.status(instance).weak.on, effects: settings.get().gameEffects };
+    const args = { links: { discordUrl: invite ? `https://discord.gg/${invite}` : '', shopUrl: config.shopUrl, plusUrl: plusPage(config), brand: config.brand }, plus: { active: st.active, until: st.until }, cape, capeDesign: cape === DESIGN_CAPE ? savedDesign() : '', api: shop.base(), cosmetics: wornCosmetics(), season: seasonForGame(), unlocked: codeItems.unlocked(), plusSet: codeItems.plusSet(), graphics: graphicsPreset(instance), turbo: maxFps.status(instance).weak.on, effects: settings.get().gameEffects, friends: settings.get().friendsOn };
     const res = await syncHammerClient({ instance, client: hammerClient(), content, ...args });
     if (res.active) launchedWith.set(instance.id, { args, account: settings.get().selectedAccount });
     else launchedWith.delete(instance.id);
@@ -2396,7 +2405,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
         if (!started || started.account !== settings.get().selectedAccount) continue;
         const st = plus.status();
         const cape = wornCape();
-        writeGameFile(id, { plus: { active: st.active, until: st.until }, cape, capeDesign: cape === DESIGN_CAPE ? savedDesign() : '', cosmetics: wornCosmetics(), unlocked: codeItems.unlocked(), plusSet: codeItems.plusSet(), effects: settings.get().gameEffects });
+        writeGameFile(id, { plus: { active: st.active, until: st.until }, cape, capeDesign: cape === DESIGN_CAPE ? savedDesign() : '', cosmetics: wornCosmetics(), unlocked: codeItems.unlocked(), plusSet: codeItems.plusSet(), effects: settings.get().gameEffects, friends: settings.get().friendsOn });
       }
     } catch {
       // the next start writes the file anyway
@@ -2743,6 +2752,18 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     const server = place ? (place.kind === 'server' ? (place.address ?? (place.port ? host.publicAddress(place.port) : null) ?? '') : '') : (gameServers.get(id) ?? '');
     return { playing: true, server, hosting: hostingNow() ?? null, version: instance?.mcVersion ?? '', loader: instance?.loader ?? '', place: place?.kind ?? (gameServers.has(id) ? 'server' : '') };
   }
+  /**
+   * Where this player can be joined right now – what „Zaproś do gry” in Czat offers first: a world opened for friends or
+   * „Mój serwer”, and the server the game is on. → [{ server, version, loader, name, world }]
+   */
+  function chatPlaces() {
+    const out = [];
+    const hosting = hostingNow();
+    if (hosting?.domain) out.push({ server: hosting.domain, version: hosting.mc, loader: hosting.loader, name: hosting.name, world: true });
+    const a = socialActivity();
+    if (a.playing && a.server && !out.some((p) => p.server === a.server)) out.push({ server: a.server, version: a.version, loader: a.loader, name: '', world: false });
+    return out.filter((p) => cleanJoin(p));
+  }
   /** The newest FPS test of an instance as the ranking takes it – with this computer's card, processor and memory. */
   function rankingResult(instance) {
     const run = fpsTest.history(instance)[0];
@@ -2866,7 +2887,11 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     social: {
       status: () => social.status(),
       friends: () => social.friends.list(),
-      enableFriends: () => social.friends.enable(),
+      enableFriends: async () => {
+        const list = await social.friends.enable();
+        if (chatting) chat.start();
+        return list;
+      },
       invite: (name) => social.friends.invite(name),
       answer: (action, mc) => social.friends.act(action, mc),
       privacy: (opts) => social.friends.privacy(opts ?? {}),
@@ -2886,6 +2911,18 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       unlink: () => social.profile.unlink(),
       /** The screenshot contest for the banner – null when none runs. */
       contest: () => social.contest(),
+    },
+    /** Czat ze znajomymi (chat.js). inGame(): a game with Hammer Client runs – it tells about a new message itself. */
+    chat: {
+      state: () => chat.state(),
+      start: () => ((chatting = true), chat.start()),
+      wake: () => chatting && chat.wake(),
+      room: (id, before) => chat.room(id, before),
+      send: (input) => chat.send(input),
+      act: (action, input) => chat.act(action, input),
+      setOn: (on) => chat.setOn(on),
+      places: () => chatPlaces(),
+      inGame: () => [...games.running.keys()].some((id) => launchedWith.has(id) && !benchRuns.has(id)),
     },
     /**
      * „Zaproś znajomego”: signedIn(id) right after a Microsoft sign-in, retry() at start, watch() every few minutes

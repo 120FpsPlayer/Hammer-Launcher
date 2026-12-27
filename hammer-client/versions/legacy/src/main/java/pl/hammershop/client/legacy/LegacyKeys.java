@@ -22,6 +22,7 @@ final class LegacyKeys {
             case PHOTO -> Keyboard.KEY_F6;
             case SESSION -> Keyboard.KEY_J;
             case TODO -> Keyboard.KEY_K;
+            case CHAT -> Keyboard.KEY_N;
             case DUO -> Keyboard.KEY_U;
             case REACTIONS -> Keyboard.KEY_Z;
             default -> Keyboard.KEY_NONE;

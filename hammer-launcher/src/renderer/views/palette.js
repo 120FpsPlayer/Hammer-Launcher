@@ -17,6 +17,7 @@
     servers: 'ip multiplayer serwer adres servers',
     host: 'hosting wlasny serwer postaw serwer aternos playit pluginy paper host',
     friends: 'znajomy zaproszenia kumple friends',
+    chat: 'wiadomosci pisz napisz grupa rozmowa komunikator chat messages',
     mods: 'modrinth mod paczki tekstur shadery resource pack mods',
     worlds: 'swiat save kopie backup mapy worlds',
     gallery: 'zrzuty ekranu screenshot screeny zdjecia gallery',

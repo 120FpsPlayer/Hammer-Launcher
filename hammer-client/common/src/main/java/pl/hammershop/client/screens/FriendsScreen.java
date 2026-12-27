@@ -1,6 +1,7 @@
 package pl.hammershop.client.screens;
 
 import pl.hammershop.client.Hammer;
+import pl.hammershop.client.core.Chats;
 import pl.hammershop.client.core.Friends;
 import pl.hammershop.client.ui.Draw;
 import pl.hammershop.client.ui.Font;
@@ -215,6 +216,15 @@ public class FriendsScreen extends UiScreen {
                 removingAt = ui.time;
             }
             right -= 26;
+        }
+        if (Chats.status() == Chats.Status.ON) {
+            if (ui.iconButton("fr.chat." + f.mc(), "chat", right - 20, y + 3, 20, Hammer.t("chats.write"))) {
+                ChatScreen s = new ChatScreen(f.mc());
+                s.parent = this;
+                Hammer.open(s);
+                return;
+            }
+            right -= 24;
         }
         if (canCall && f.online()) {
             if (ui.button("fr.call." + f.mc(), Hammer.t("friends.call"), "invite", right - 100, y + 3, 100, h - 6, Ui.Style.SECONDARY, !Friends.busy())) Friends.call(f.mc(), here);

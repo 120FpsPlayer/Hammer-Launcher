@@ -141,7 +141,27 @@ public class MainMenuScreen extends UiScreen {
             d.circle(ux + 12, 25, 6.5f, Theme.accent());
             d.textCentered(user.substring(0, 1).toUpperCase(), ux + 12, 19.7f, 8.5f, Theme.INK, Font.BOLD);
             d.textIn(user, ux + 24, 14, 22, 8.5f, Theme.TEXT, Font.BOLD);
-            if (Hammer.plus()) PlusBadge.draw(d, ux - PlusBadge.width(d, 16) - 8, 17, 16, in);
+            if (Hammer.plus()) {
+                ux -= PlusBadge.width(d, 16) + 8;
+                PlusBadge.draw(d, ux, 17, 16, in);
+            }
+            // the chat with friends, with the number of messages not read yet
+            if (pl.hammershop.client.core.Friends.enabled()) {
+                int unread = Math.min(99, pl.hammershop.client.core.Chats.unread());
+                float cw = unread > 0 ? 40 : 24;
+                ux -= cw + 8;
+                boolean hot = ui.hover(ux, 14, cw, 22);
+                d.panel(ux, 14, cw, 22, 11, hot ? 0xE0241A10 : 0xB3140E08, unread > 0 || hot ? Draw.alpha(Theme.accent(), 0.6f) : Theme.LINE);
+                d.icon("chat", ux + 6.5f, 19.5f, 11, unread > 0 || hot ? Theme.accentLight() : Theme.MUTED);
+                if (unread > 0) d.textIn(String.valueOf(unread), ux + 22, 14, 22, 8.5f, Theme.TEXT, Font.BOLD);
+                if (hot) ui.tooltip(Hammer.t("chats.title"));
+                if (ui.click(ux, 14, cw, 22)) {
+                    p.clickSound();
+                    ChatScreen s = new ChatScreen();
+                    s.parent = this;
+                    Hammer.open(s);
+                }
+            }
         }
         d.text("Hammer Client " + Hammer.version() + "  ·  Minecraft " + p.minecraftVersion(), 12, ui.h - 15, 7.5f, Theme.DIM, Font.MEDIUM);
         d.textRight("Copyright Mojang AB. Do not distribute!", ui.w - 12, ui.h - 15, 7.5f, Theme.DIM, Font.MEDIUM);

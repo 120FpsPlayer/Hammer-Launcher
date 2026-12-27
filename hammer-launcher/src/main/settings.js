@@ -110,6 +110,10 @@ const DEFAULT_SETTINGS = Object.freeze({
   laptopCleaned: false, // battery values Hammer Launcher 1.0.5 left behind were looked for and taken off once (laptop.js planRepair)
   // „Znajomy wszedł do gry” (friendnotice.js): a note in the corner of the screen when a friend starts playing
   friendNotify: true,
+  // Czat (chat.js): messages between friends and in groups – with Znajomi switched on. (The chat itself is on or off for the
+  // account, kept by the website: the same in the game and on another computer.)
+  chatNotify: true, // a note about a new message
+  chatPreview: true, // …with what it says (off: only who wrote)
   // Muzyka w launcherze (js/sound.js): our own calm music and soft clicks – the top bar's button mutes everything
   soundMuted: false,
   musicOn: true,
@@ -228,7 +232,7 @@ function sanitize(patch, base = DEFAULT_SETTINGS) {
   if (THEMES.includes(patch.theme)) out.theme = patch.theme;
   if ('themeMotion' in patch) out.themeMotion = Boolean(patch.themeMotion);
   // Tryb laptopa, Znajomy wszedł do gry, Muzyka w launcherze
-  for (const key of ['laptopMode', 'laptopCleaned', 'powerPlan', 'friendNotify', 'soundMuted', 'musicOn', 'uiSounds']) if (key in patch) out[key] = Boolean(patch[key]);
+  for (const key of ['laptopMode', 'laptopCleaned', 'powerPlan', 'friendNotify', 'chatNotify', 'chatPreview', 'soundMuted', 'musicOn', 'uiSounds']) if (key in patch) out[key] = Boolean(patch[key]);
   if (['light', 'saver', 'max'].includes(patch.laptopLevel)) out.laptopLevel = patch.laptopLevel;
   if ('musicVolume' in patch) out.musicVolume = clampInt(patch.musicVolume, 0, 100, base.musicVolume);
   if ('recentServers' in patch) out.recentServers = cleanRecentServers(patch.recentServers);

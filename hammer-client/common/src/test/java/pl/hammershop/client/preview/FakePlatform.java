@@ -80,11 +80,16 @@ public final class FakePlatform implements Platform, Game {
     public String clipboard() { return "schowek"; }
     public String copied;
     public void setClipboard(String text) { copied = text; }
+    /** The game's sign-in (null: none) and the servers a click joined. */
+    public String token;
+    public String accessToken() { return token; }
+    public final List<String> joined = new ArrayList<>();
+    public void joinServer(String address) { joined.add(address); }
     public boolean keyHeld(String id) { return false; }
     /** Keys pressed once since the last tick – each press is read once, as the game's consumeClick(). */
     public final java.util.Set<String> pressed = new java.util.HashSet<>();
     public boolean keyPressed(String id) { return pressed.remove(id); }
-    public String keyName(String id) { return switch (id) { case "menu" -> "Prawy Shift"; case "zoom" -> "C"; case "freelook" -> "Lewy Alt"; case "waypoints" -> "B"; case "emotes" -> "H"; case "autowalk" -> "Y"; case "photo" -> "F6"; case "session" -> "J"; case "todo" -> "K"; case "duo" -> "U"; case "reactions" -> "Z"; case "spray" -> "V"; case "map" -> "M"; default -> "—"; }; }
+    public String keyName(String id) { return switch (id) { case "menu" -> "Prawy Shift"; case "zoom" -> "C"; case "freelook" -> "Lewy Alt"; case "waypoints" -> "B"; case "emotes" -> "H"; case "autowalk" -> "Y"; case "photo" -> "F6"; case "session" -> "J"; case "todo" -> "K"; case "duo" -> "U"; case "reactions" -> "Z"; case "spray" -> "V"; case "map" -> "M"; case "chat" -> "N"; default -> "—"; }; }
 
     /** A few of the game's keys and all of ours: {id, name, category, default key}; the keys now are in `bound`. */
     public static final String[][] BINDS = {
@@ -96,7 +101,7 @@ public final class FakePlatform implements Platform, Game {
         {"key.hammerclient.hud", "Pokaż / ukryj HUD", "Hammer Client", ""}, {"key.hammerclient.waypoints", "Waypointy", "Hammer Client", "B"},
         {"key.hammerclient.friends", "Znajomi", "Hammer Client", ""}, {"key.hammerclient.autowalk", "Auto chodzenie: start / stop", "Hammer Client", "Y"},
         {"key.hammerclient.photo", "Tryb foto", "Hammer Client", "F6"}, {"key.hammerclient.session", "Twoja sesja (podsumowanie)", "Hammer Client", "J"},
-        {"key.hammerclient.todo", "Lista zadań", "Hammer Client", "K"}, {"key.hammerclient.timer", "Minutnik: start / pauza", "Hammer Client", ""},
+        {"key.hammerclient.chat", "Czat ze znajomymi", "Hammer Client", "N"}, {"key.hammerclient.todo", "Lista zadań", "Hammer Client", "K"}, {"key.hammerclient.timer", "Minutnik: start / pauza", "Hammer Client", ""},
     };
     public final Map<String, String> bound = new HashMap<>();
     public String capturing;

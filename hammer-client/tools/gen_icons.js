@@ -50,6 +50,8 @@ const ICONS = {
   up: 'chevron-up', link: 'link', wifi: 'wifi', display: 'display', access: 'universal-access', language: 'language', shirt: 'shirt',
   mouse: 'computer-mouse', mic: 'microphone-lines',
   music: 'music', disc: 'compact-disc',
+  // the chat with friends
+  send: 'paper-plane', flag: 'flag',
 };
 
 (async () => {

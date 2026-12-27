@@ -43,6 +43,9 @@
     return lastFriends;
   }
 
+  /** The list again now – somebody was blocked in Czat. */
+  const reload = () => ((askedAt = 0), refresh());
+
   /** In a game: the version (when the friend's launcher says it) and where – „W grze · Minecraft 1.21.8 · mc.hypixel.net”. */
   function playingLine(f) {
     const version = f.version || f.hosting?.mc || '';
@@ -97,6 +100,7 @@
       `div.friend.${f.status}`,
       h('div.friend-head', HS.head({ name: f.name }, 38), dot),
       h('div.grow', { style: { minWidth: 0 } }, HS.raw(h('b.ellipsis', f.name || '?')), h('small.ellipsis', { title: STATUS[f.status](f) }, STATUS[f.status](f))),
+      HS.chatUi.enabled() ? h('button.btn.sm.icon.friend-write', { type: 'button', title: 'Napisz wiadomość', 'aria-label': `Napisz do: ${f.name}`, onclick: () => HS.chatUi.openFriend(f.mc) }, icon('chat')) : null,
       canJoin ? h('button.btn.sm.primary.join-game', { type: 'button', title: joinTitle, onclick: (e) => HS.busy(e.currentTarget, () => joinGame(f)) }, icon('play'), 'Dołącz do gry') : null,
       more,
     );
@@ -211,6 +215,7 @@
         h('div.card-head', icon('eye'), h('h2.grow', 'Prywatność')),
         row('Widoczny dla znajomych', 'Wyłącz, a znajomi zobaczą Cię jako offline – launcher nie wyśle wtedy nic o Tobie.', HS.toggle(status.visible, (v) => set({ visible: v }))),
         row('Pokazuj serwer, na którym grasz', 'Znajomi zobaczą adres serwera i dołączą jednym kliknięciem. Wyłączone: widzą tylko „W grze” i wersję Minecrafta.', HS.toggle(status.shareServer, (v) => set({ shareServer: v }))),
+        row('Czat ze znajomymi', 'Piszą do Ciebie tylko znajomi i osoby z Twoich grup. Wyłączone: nikt do Ciebie nie napisze.', HS.toggle(HS.chatUi.enabled(), (v) => attempt(() => api.chat.setOn(v)).then(draw))),
         // „Znajomy wszedł do gry” – the same switch as in Ustawienia → Dźwięk i powiadomienia
         row('Powiadamiaj, gdy znajomy zacznie grać', 'Okienko w rogu ekranu – także nad inną grą na pełnym ekranie (np. CS). Kliknij je, żeby dołączyć. Najwyżej raz na kilka minut o tej samej osobie.', HS.toggle(state.settings.friendNotify !== false, (v) => attempt(() => state.setSettings({ friendNotify: v })))),
       );
@@ -275,6 +280,7 @@
     joinGame,
     joinByMc,
     refresh,
+    reload,
     /** The friends of the last list the launcher got (Szukaj and the start screen show them without asking again). */
     known: () => lastFriends,
     /** „W grze · Minecraft 1.21.8 · mc.hypixel.net” / „W launcherze” / „Offline · …” */

@@ -38,7 +38,7 @@ const AREAS = [
   [/^🎀/, 'things'], // /admin → „Przedmioty” (src/web/thingsadmin.js)
   [/^🏷️|^🎬|^🎁/, 'codes'],
   [/^⭐/, 'featured'],
-  [/^🖼️|^📊|^⛔|^✅/, 'community'],
+  [/^🖼️|^📊|^⛔|^✅|^🚩/, 'community'],
   [/^🏆/, 'contests'],
   [/^🗳️|^🗑️ Usunięto głosowanie/, 'votes'], // /admin → „Głosowanie” (src/web/polls.js)
   [/^🎉/, 'contests'], // a Discord giveaway started, ended or rerolled from the panel – the same tab

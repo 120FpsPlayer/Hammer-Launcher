@@ -1519,6 +1519,91 @@ function mock() {
         contest: async () => ({ id: 'c_podglad', title: 'Najpiękniejsza budowla', description: '', state: 'running', start: Date.now() - 86_400_000, ends: Date.now() + 9 * 86_400_000, prize: { first: 30, second: 14, third: 7 }, entries: 0, url: 'https://hammerclient.com/konkurs' }),
       };
     })(),
+    // Czat (chat.js): two friends, a group and somebody who types; what is sent lands in the page's own list
+    chat: (() => {
+      const mc = friendId;
+      const me = mc('0');
+      const people = { [me]: 'HammerGracz', [mc('a')]: 'Ala_Buduje', [mc('b')]: 'Bartek2010', [mc('7')]: 'Kuba_Gra', [mc('c')]: 'CelinaPL', [mc('d')]: 'Dawid_Kopie' };
+      const DM = `d_${'1'.repeat(16)}`;
+      const GROUP = `g_${'2'.repeat(16)}`;
+      let next = 100;
+      const said = (by, min, text, more = {}) => ({ id: (next += 1), by: mc(by), at: ago(min), text, ...more });
+      const talks = {
+        [GROUP]: [said('0', 1500, '', { sys: { kind: 'create', who: null, name: 'Ekipa z survivala' } }), said('a', 1490, 'hej wszystkim!'), said('b', 1489, 'no siema 😄'), said('b', 1488, 'kto dziś buduje?'), said('0', 62, 'ja mogę po 18, mam nowy projekt zamku'), said('a', 60, 'pokażesz?'), said('a', 59, 'tu są plany: https://hammerclient.com/galeria', {}), said('b', 6, '', { join: { server: 'mc.hypixel.net', version: '1.21.1', loader: 'fabric', name: '', world: false } }), said('b', 5, 'wbijajcie, czekam na was przy spawnie')],
+        [DM]: [said('0', 200, 'masz może jeszcze te diamenty?'), said('c', 190, 'mam 12, dam Ci jak wejdę'), said('0', 189, 'dzięki!! 💎'), said('c', 40, 'będę za godzinę')],
+      };
+      const rooms = {
+        [GROUP]: { id: GROUP, kind: 'group', name: 'Ekipa z survivala', icon: 'fire', owner: me, members: [me, mc('a'), mc('b')], unread: 2, muted: false, can: true, why: '' },
+        [DM]: { id: DM, kind: 'dm', name: '', icon: 'users', owner: null, members: [me, mc('c')], unread: 0, muted: false, can: true, why: '' },
+      };
+      let blocks = [];
+      let off = false;
+      const out = (r) => ({ ...r, last: talks[r.id].at(-1) ?? null });
+      const state = () => {
+        const list = Object.values(rooms).map(out).sort((a, b) => (b.last?.at ?? 0) - (a.last?.at ?? 0));
+        const isOn = !off && window.__chatFriendsOn !== false;
+        return structuredClone({ on: isOn, friendsOn: window.__chatFriendsOn !== false, chatOn: !off, status: isOn ? (window.__chatStatus ?? 'on') : 'off', me, rooms: isOn ? list : [], people, blocks, ban: window.__chatBan ?? null, typing: window.__chatTyping ?? [], limits: { text: 500, members: 20, days: 30 }, unread: isOn ? list.reduce((n, r) => n + (r.muted ? 0 : r.unread), 0) : 0 });
+      };
+      const tell = (fresh = {}) => window.__emit('chat:update', { ...state(), fresh, stale: [] });
+      /** Somebody writes (the checks below): __chatSay(room, who, text). */
+      window.__chatSay = (id, by, text, more = {}) => {
+        const m = said(by, 0, text, more);
+        talks[id].push(m);
+        rooms[id].unread += 1;
+        tell({ [id]: [m] });
+        window.__emit('chat:toast', { room: id, mc: m.by, from: people[m.by], group: rooms[id].kind === 'group' ? rooms[id].name : '', text, join: more.join ?? null, count: 1 });
+      };
+      window.__chatTell = tell;
+      return {
+        state: async () => state(),
+        places: async () => [{ server: 'moj-survival.example.com', version: '1.21.8', loader: 'fabric', name: 'Mój survival', world: true }],
+        seen: async () => true,
+        setOn: async (on) => ((off = !on), tell(), state()),
+        room: async (id) => (await wait(80), structuredClone({ id, messages: talks[id], more: false, people })),
+        send: async (input) => {
+          await wait(120);
+          if (window.__chatFail) throw new Error('Ta funkcja zadziała, gdy strona Hammer Launchera będzie dostępna. Sprawdź internet i spróbuj ponownie.');
+          let id = input.room;
+          if (!id) {
+            id = `d_${input.to.slice(0, 16)}`;
+            rooms[id] ??= { id, kind: 'dm', name: '', icon: 'users', owner: null, members: [me, input.to], unread: 0, muted: false, can: true, why: '' };
+            talks[id] ??= [];
+          }
+          const m = said('0', 0, input.text, { nonce: input.nonce, ...(input.join && { join: input.join }) });
+          talks[id].push(m);
+          rooms[id].unread = 0;
+          tell({ [id]: [m] });
+          return { message: m, room: out(rooms[id]) };
+        },
+        act: async (action, input) => {
+          await wait(60);
+          (window.__chatActs ??= []).push([action, input]);
+          let r = rooms[input.room] ?? null;
+          let fresh = {};
+          if (action === 'group') {
+            const id = `g_${String(Object.keys(rooms).length).repeat(16).slice(0, 16)}`;
+            r = rooms[id] = { id, kind: 'group', name: input.name, icon: input.icon, owner: me, members: [me, ...input.members], unread: 0, muted: false, can: true, why: '' };
+            talks[id] = [said('0', 0, '', { sys: { kind: 'create', who: null, name: input.name } })];
+          }
+          if (action === 'read') r.unread = 0;
+          if (action === 'mute') r.muted = input.on;
+          if (action === 'edit') Object.assign(r, { name: input.name, icon: input.icon });
+          if (action === 'add') r.members.push(input.mc);
+          if (action === 'kick') r.members = r.members.filter((m) => m !== input.mc);
+          if (action === 'delete') {
+            const m = talks[r.id].find((x) => x.id === input.id);
+            Object.assign(m, { text: '', deleted: true });
+            delete m.join;
+            fresh = { [r.id]: [m] };
+          }
+          if (action === 'block') blocks = [...blocks, input.mc];
+          if (action === 'unblock') blocks = blocks.filter((m) => m !== input.mc);
+          if (['leave', 'close', 'hide'].includes(action)) delete rooms[input.room];
+          tell(fresh);
+          return { room: r && rooms[r.id] ? out(r) : null, ...(action === 'report' && { already: false }) };
+        },
+      };
+    })(),
     // „Efekty”: the real list and pictures; what is picked lives in the page
     effects: {
       state: async () => ({ ...window.__effects, picked: structuredClone(window.__effectsPicked ?? {}), plus: plus.active }),
@@ -4748,6 +4833,29 @@ async function main() {
   await shot('201-znajomi-dolacz');
   await closeModal();
   await page.waitForTimeout(300);
+
+  // Czat: the list, a group with an invitation to a game, somebody who types, the group's people, a new group.
+  await nav('Czat');
+  await page.waitForTimeout(400);
+  await count('.chat-room[data-room]', 2);
+  await page.locator('.chat-room[data-room^="g_"]').click();
+  await page.waitForTimeout(400);
+  await count('.chat-join button', 1);
+  await page.evaluate(() => ((window.__chatTyping = [{ room: `g_${'2'.repeat(16)}`, mc: 'a'.repeat(32), until: Date.now() + 60_000 }]), window.__chatTell()));
+  await shot('201h-czat');
+  await fits('Czat');
+  await small('201i-czat-male-okno', () => fits('Czat, małe okno'));
+  await page.evaluate(() => ((window.__chatTyping = []), window.__chatTell()));
+  await page.locator('.chat-head .btn', { hasText: LANG === 'en' ? 'People' : 'Osoby' }).click();
+  await shot('201j-czat-osoby');
+  await modalFits('Czat – osoby w grupie');
+  await closeModal();
+  await page.locator('.chat-new').click();
+  await shot('201k-czat-nowa-grupa');
+  await modalFits('Czat – nowa grupa');
+  await closeModal();
+  await nav('Znajomi');
+  await page.waitForTimeout(400);
 
   // „Dołącz do gry” to a friend on a server: the version like theirs, the instances with it first, a new one with it.
   await page.locator('.friend', { hasText: 'Bartek2010' }).locator('.join-game').click();

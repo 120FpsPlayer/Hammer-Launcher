@@ -215,6 +215,15 @@ const api = {
     unlink: () => call('social:unlink'),
     contest: () => call('social:contest'),
   },
+  chat: {
+    state: () => call('chat:state'),
+    room: (id, before) => call('chat:room', id, before),
+    send: (input) => call('chat:send', input),
+    act: (action, input) => call('chat:act', action, input),
+    places: () => call('chat:places'),
+    setOn: (on) => call('chat:set-on', on),
+    seen: (room) => call('chat:seen', room),
+  },
   plus: {
     status: () => call('plus:status'),
     renew: () => call('plus:renew'),

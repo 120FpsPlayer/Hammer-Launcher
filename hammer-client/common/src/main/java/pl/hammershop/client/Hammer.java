@@ -177,6 +177,7 @@ public final class Hammer {
         Capes.tick();
         Presence.tick();
         pl.hammershop.client.core.Friends.tick();
+        pl.hammershop.client.core.Chats.tick();
         pl.hammershop.client.core.Emotes.tick();
         pl.hammershop.client.core.Duo.tick();
         pl.hammershop.client.core.SharedKeys.tick(platform);
@@ -188,6 +189,7 @@ public final class Hammer {
         if (platform.keyPressed(Keys.EMOTES.id) && inWorld && platform.inGameFocus() && Modules.emotes != null && Modules.emotes.enabled()) open(new pl.hammershop.client.screens.EmotesScreen());
         if (platform.keyPressed(Keys.REACTIONS.id) && inWorld && platform.inGameFocus() && pl.hammershop.client.core.Reactions.on()) open(new pl.hammershop.client.screens.ReactionsScreen());
         if (platform.keyPressed(Keys.FRIENDS.id) && platform.inGameFocus()) open(new pl.hammershop.client.screens.FriendsScreen());
+        if (platform.keyPressed(Keys.CHAT.id) && inWorld && platform.inGameFocus()) open(new pl.hammershop.client.screens.ChatScreen());
         if (platform.keyPressed(Keys.WAYPOINTS.id) && inWorld && platform.inGameFocus() && Modules.waypoints != null && Modules.waypoints.enabled()) open(new WaypointsScreen());
         if (platform.keyPressed(Keys.MENU.id) && inWorld && platform.inGameFocus()) open(new ModMenuScreen());
         if (platform.keyPressed(Keys.MAP.id) && inWorld && platform.inGameFocus() && Modules.worldMap != null && Modules.worldMap.enabled()) open(new pl.hammershop.client.screens.WorldMapScreen());
@@ -432,6 +434,8 @@ public final class Hammer {
         Ui ui = new Ui(g, screen.state, INPUT, mouseX, mouseY);
         try {
             screen.render(ui);
+            // a friend writes while the player is in our main menu or „Menu gry”, where there is no HUD
+            if (Modules.friendChat != null && Modules.friendChat.enabled() && (screen instanceof MainMenuScreen || screen instanceof pl.hammershop.client.screens.GameMenuScreen)) Modules.friendChat.overMenu(ui.d, ui.w, screen instanceof MainMenuScreen ? 44 : 10);
             ui.end();
             return true;
         } catch (RuntimeException e) {

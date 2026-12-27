@@ -24,7 +24,7 @@ import java.util.regex.Pattern;
  * Hammer Launcher's friends inside the game: the same list as in the launcher (Hammer's website), invitations by nick,
  * and „come and play with me” – a friend gets a line in their chat with [Dołącz] that connects them to your server.
  *
- * <p>Nothing is sent until the player switches friends on in the game (the friends screen asks once). Then the client
+ * <p>Nothing is sent until the player switches friends on – in the launcher, or in the game (the friends screen asks once). Then the client
  * signs in the way the launcher does – the game's Minecraft sign-in goes to Hammer's website once, which checks it with
  * Mojang and forgets it, and answers with a session for a few days – and asks for the list every 45 seconds while the
  * player is in a world (every 10 s while the list is open). The session is kept in memory only.
@@ -60,6 +60,7 @@ public final class Friends {
     private static volatile boolean loaded;
     private static volatile String session = "";
     private static volatile long sessionUntil;
+    private static volatile String account = "";
     private static volatile boolean busy;
     private static volatile long nextAt;
     /** What the last action said ("Wysłano zaproszenie…", an error) and when. */
@@ -80,7 +81,7 @@ public final class Friends {
     /** The player switched friends on in the game, and the launcher gave the website's address. */
     public static boolean enabled() {
         Config c = Hammer.config();
-        return c != null && c.friends && !c.api.isEmpty();
+        return c != null && c.friendsOn() && !c.api.isEmpty();
     }
 
     public static boolean available() {
@@ -93,6 +94,7 @@ public final class Friends {
         Config c = Hammer.config();
         if (c == null) return;
         c.friends = true;
+        c.friendsDecided = true;
         c.markDirty();
         nextAt = 0;
     }
@@ -101,6 +103,7 @@ public final class Friends {
         Config c = Hammer.config();
         if (c == null) return;
         c.friends = false;
+        c.friendsDecided = true;
         c.markDirty();
         session = "";
         list = List_.EMPTY;
@@ -244,7 +247,7 @@ public final class Friends {
      * The website session for other things that need to say who the player is (the emotes): signs in the same way when
      * there is none yet (or it runs out soon). Blocking – call it off the game's thread. Throws when it cannot.
      */
-    static String session() throws Exception {
+    static synchronized String session() throws Exception {
         Config c = Hammer.config();
         if (c == null || c.api.isEmpty()) throw new IllegalStateException("no website");
         if (session.isEmpty() || System.currentTimeMillis() > sessionUntil - 3_600_000L) signIn(c);
@@ -254,6 +257,11 @@ public final class Friends {
     /** The session signed in already, or "" – never waits (the emote poll sends it along when there is one). */
     static String cachedSession() {
         return System.currentTimeMillis() < sessionUntil - 3_600_000L ? session : "";
+    }
+
+    /** The account the session is for (32 hex digits), "" before the first sign-in. */
+    static String account() {
+        return account;
     }
 
     /** The website did not take the session (401): the next {@link #session()} signs in again. */
@@ -275,6 +283,7 @@ public final class Friends {
             throw new SignInException(res.statusCode() == 401 ? Lang.t("friends.signin") : errorOf(o, res.statusCode()));
         }
         session = str(o, "session");
+        account = MC.matcher(str(o, "mc")).matches() ? str(o, "mc") : "";
         long until = o.has("until") && o.get("until").isJsonPrimitive() ? o.get("until").getAsLong() : 0;
         sessionUntil = until > 0 ? until : System.currentTimeMillis() + 86_400_000L;
     }
@@ -312,6 +321,12 @@ public final class Friends {
         list = next;
         loaded = true;
         fresh = true;
+    }
+
+    /** For the tests and their pictures: this answer as the list. */
+    static void set(String answer) {
+        list = read(json(answer));
+        loaded = true;
     }
 
     /** The website's friends answer, every field checked. */

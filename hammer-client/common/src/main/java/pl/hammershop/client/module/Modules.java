@@ -98,6 +98,8 @@ public final class Modules {
     public static pl.hammershop.client.module.feature.Extras.Calculator calculator;
     public static pl.hammershop.client.module.feature.Extras.PauseMenu pauseMenu;
     public static pl.hammershop.client.module.hud.ExtraHuds.TodoHud todo;
+    /** The card on the screen when a friend writes ({@link pl.hammershop.client.core.Chats}). */
+    public static pl.hammershop.client.module.hud.FriendChat friendChat;
     public static MusicHuds.NowPlaying nowPlaying;
     public static MusicHuds.Lyrics lyrics;
     public static pl.hammershop.client.module.hud.ExtraHuds.TimerHud timer;
@@ -220,6 +222,7 @@ public final class Modules {
         calculator = null;
         pauseMenu = null;
         todo = null;
+        friendChat = null;
         timer = null;
         lowFood = null;
         lowHealth = null;
@@ -302,6 +305,7 @@ public final class Modules {
         if (p.supports(Feature.WAYPOINTS)) add(deathPoint = new pl.hammershop.client.module.feature.Extras.DeathPoint());
         add(summary = new pl.hammershop.client.module.feature.Extras.Summary());
         add(todo = new pl.hammershop.client.module.hud.ExtraHuds.TodoHud());
+        add(friendChat = new pl.hammershop.client.module.hud.FriendChat());
         add(timer = new pl.hammershop.client.module.hud.ExtraHuds.TimerHud());
         if (p.supports(Feature.CHAT)) add(calculator = new pl.hammershop.client.module.feature.Extras.Calculator());
         add(afk = new pl.hammershop.client.module.feature.Extras.AfkMode());

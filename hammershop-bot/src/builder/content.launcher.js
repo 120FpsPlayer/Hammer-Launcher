@@ -50,7 +50,7 @@ function information(x, build) {
         `> ${x.E('flame')} **FPS boost jednym kliknięciem** – pamięć, Java i mody wydajnościowe dobrane pod Twój komputer z raportem, co się zmieniło; do tego **Ulepszenia gry**, **Kontrola modów**, **Test FPS** i **Tryb laptopa** na baterii\n` +
         `> ${x.E('box')} **Ponad tysiąc modów** – mody, paczki, tekstury i shadery z Modrinth\n` +
         `> ${x.E('sparkles')} **Hammer Client w grze** – ponad 120 darmowych modułów: **Klimaty**, efekty, własne niebo i świat, tryb foto, emotki i edytor HUD\n` +
-        `> ${x.E('group')} **Znajomi i wspólna gra** – widać, kto gra, dołączasz jednym kliknięciem, a swój świat otwierasz znajomym bez serwera\n` +
+        `> ${x.E('group')} **Znajomi, czat i wspólna gra** – piszesz ze znajomymi i w grupach, także w trakcie gry, dołączasz jednym kliknięciem, a swój świat otwierasz znajomym bez serwera\n` +
         `> ${x.E('home')} **Mój serwer** – własny serwer Minecraft za darmo, na Twoim komputerze: pluginy, mody i stały adres dla znajomych\n` +
         `> ${x.E('mlotek')} **Sklep z młotkami** – ubrania, peleryny, skrzydła, zwierzaki, aury i emotki kupujesz po jednej rzeczy, na zawsze\n` +
         `> ${x.E('refresh')} **Aktualizuje się sam** – o nowej wersji powie Ci sam launcher, a listę zmian znajdziesz na ${x.ch('updates')}\n` +

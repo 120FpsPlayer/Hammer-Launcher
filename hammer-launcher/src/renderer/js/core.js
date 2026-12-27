@@ -517,7 +517,7 @@
   }
 
   /* ── toasts ── */
-  const TOAST_ICONS = { ok: 'check-circle', err: 'x-circle', warning: 'warning', info: 'info' };
+  const TOAST_ICONS = { chat: 'chat', ok: 'check-circle', err: 'x-circle', warning: 'warning', info: 'info' };
   /** `action` ({ label, onClick }) adds one button to the message – an offer the player may take or let pass. */
   function toast(kind, text, ms = 4200, action = null) {
     const root = document.getElementById('toasts');

@@ -950,6 +950,7 @@ const statsReset = () => (client ? require('./stats').updateStatChannels(client,
 // „Zgłoś błąd” and the gallery from the launcher (src/web/community.js) → Discord (src/features/bugreports.js).
 const bugReport = (report, file) => require('./bugreports').deliver(guildOf(), report, file);
 const galleryAdded = (picture) => require('./bugreports').galleryNotice(guildOf(), picture);
+const chatReported = (entry) => require('./bugreports').chatNotice(guildOf(), entry);
 const seasonChanged = () => (guildOf() ? require('./season').syncAndLog(guildOf()) : null);
 const seasonDiscord = () => require('./season').discordInfo(guildOf());
 
@@ -1282,6 +1283,7 @@ function start(c) {
   }
   if (server) return;
   webStore.load();
+  if (require('../lib/profile').launcher) require('../web/chat').start(); // „Czat ze znajomymi”: messages older than 30 days go, every hour
   process.once('exit', () => {
     try {
       webStore.flush();
@@ -1290,7 +1292,7 @@ function start(c) {
     }
   });
   server = createWebServer({ catalog, info: () => ({ invite: inviteOf() }), invitesPaused: () => invitesPaused(), ownInviteFailing, onPaid, receipt: buyerMail, onLogin, isMember, currency, featured: featuredForLauncher, level: panelLevel, announce, log: panelLog, plus: panelPlus, featuredAdmin: panelFeatured, referrals: panelReferrals, profiles: panelProfiles, announcements: panelAnnouncements, partners: panelPartners, creators: panelCreators, pings: panelPings, media: panelMedia, discord: panelDiscord,
-    giveaways: panelGiveaways, contact: contactCard, statsReset, startOver, seasonChanged, seasonDiscord, bugReport, galleryAdded, shopBought });
+    giveaways: panelGiveaways, contact: contactCard, statsReset, startOver, seasonChanged, seasonDiscord, bugReport, galleryAdded, chatReported, shopBought });
   server.on('error', (err) => {
     console.warn(`🌐 Strona: nie można użyć portu ${env.web.port} (${err.code ?? err.message}) – bot działa dalej bez niej.`);
     server = null;

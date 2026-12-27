@@ -321,6 +321,45 @@ public final class Ui {
         return value;
     }
 
+    /**
+     * The line one writes a message in: up to `max` characters, the end of it in view, and Enter leaves the keyboard where
+     * it is ({@link #keyPressed} tells the screen to send).
+     */
+    public String messageField(String id, String value, String placeholder, float x, float y, float w, float h, int max) {
+        mark(id, x, y, w, h);
+        boolean focus = id.equals(st.focus);
+        if (pressed && d.visible(mx, my + offY) && !blocked() && hover(x, y, w, h)) {
+            st.focus = id;
+            focus = true;
+            pressed = false;
+        }
+        if (focus) {
+            if (!typed.isEmpty()) {
+                value = (value + typed).substring(0, Math.min(max, value.length() + typed.length()));
+                typed = "";
+            }
+            for (int[] k : keys) {
+                boolean ctrl = (k[1] & Input.MOD_CTRL) != 0;
+                if (k[0] == Input.KEY_BACKSPACE || k[0] == Input.KEY_DELETE) {
+                    if (ctrl || value.isEmpty()) value = value.contains(" ") ? value.substring(0, value.trim().lastIndexOf(' ') + 1) : ""; // a word
+                    else value = value.substring(0, value.offsetByCodePoints(value.length(), -1));
+                } else if (k[0] == Input.KEY_V && ctrl) {
+                    String clip = Hammer.platform().clipboard();
+                    if (clip != null) value = (value + clip.replaceAll("\\p{Cntrl}", " ")).substring(0, Math.min(max, value.length() + clip.length()));
+                }
+            }
+        }
+        float a = anim(id, focus ? 1f : 0f, 18f);
+        d.panel(x, y, w, h, 8, Theme.FIELD, Draw.mix(Theme.LINE, Theme.accent(), a));
+        float room = w - 20;
+        if (value.isEmpty()) d.textIn(d.ellipsis(placeholder, room, 8.5f, Font.MEDIUM), x + 10, y, h, 8.5f, Theme.DIM, Font.MEDIUM);
+        String shown = value;
+        while (shown.length() > 1 && d.textWidth(shown, 8.5f, Font.MEDIUM) > room) shown = shown.substring(Math.max(1, shown.length() / 24));
+        float end = value.isEmpty() ? x + 10 : d.textIn(shown, x + 10, y, h, 8.5f, Theme.TEXT, Font.MEDIUM);
+        if (focus && (time * 2) % 2 < 1.2f) d.fill(end + 1, y + h / 2f - 5, 1, 10, Theme.accent());
+        return value;
+    }
+
     /** Whether a key (its GLFW code) was pressed since the last frame. */
     public boolean keyPressed(int key) {
         for (int[] k : keys) if (k[0] == key) return true;
@@ -522,6 +561,22 @@ public final class Ui {
             float ty = s[1] + (s[3] - thumb) * (s[5] / max);
             d.rrect(s[0] + s[2] - 3, ty, 3, thumb, 1.5f, 0x50FFC27E);
         }
+    }
+
+    /** How far an area is scrolled right now. */
+    public float scrolled(String id) {
+        return st.scroll.getOrDefault(id, 0f);
+    }
+
+    /** Where an area is gliding to. */
+    public float scrollGoal(String id) {
+        return st.scrollTarget.getOrDefault(id, 0f);
+    }
+
+    /** Scrolls an area to `y` (held to its ends when it is drawn) – at once, or gliding there. */
+    public void scrollTo(String id, float y, boolean now) {
+        st.scrollTarget.put(id, Math.max(0, y));
+        if (now) st.scroll.put(id, Math.max(0, y));
     }
 
     public void resetScroll(String id) {

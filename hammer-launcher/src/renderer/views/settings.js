@@ -435,7 +435,7 @@
       }
       vol.disabled = s.musicOn === false;
       // the rows are drawn again only when a switch changed (a redraw would drop the slider out of the player's hand)
-      const look = JSON.stringify([muted, s.musicOn, s.uiSounds, s.friendNotify]);
+      const look = JSON.stringify([muted, s.musicOn, s.uiSounds, s.friendNotify, s.chatNotify, s.chatPreview]);
       if (look === drawn) return;
       drawn = look;
       clear(
@@ -450,6 +450,8 @@
           'Okienko w rogu ekranu z cichym dźwiękiem, gdy ktoś ze znajomych zacznie grać – także nad grą na pełnym ekranie (np. CS), bez zabierania jej myszki. Najwyżej raz na kilka minut od jednej osoby. Launcher musi działać w tle (zasobnik obok zegara).',
           HS.toggle(s.friendNotify !== false, (v) => set({ friendNotify: v })),
         ),
+        row('Nowa wiadomość na czacie', 'Okienko w rogu ekranu, gdy napisze do Ciebie znajomy albo ktoś z grupy. W grze z Hammer Client pokazuje ją sama gra. Pojedynczą rozmowę wyciszysz w Czacie.', HS.toggle(s.chatNotify !== false, (v) => set({ chatNotify: v }))),
+        s.chatNotify !== false ? row('Pokazuj treść wiadomości', 'Wyłącz, a powiadomienie powie tylko, kto napisał – przydatne, gdy nagrywasz albo streamujesz.', HS.toggle(s.chatPreview !== false, (v) => set({ chatPreview: v }))) : null,
       );
     };
     draw();
@@ -472,7 +474,7 @@
       rows: [['Rozdzielczość okna', 'rozmiar szerokosc wysokosc'], ['Pełny ekran', 'fullscreen'], ['Po uruchomieniu gry', 'ukryj zasobnik minimalizuj'], ['Zamknij launcher po wyjściu z gry'], ['Wersje snapshot', 'testowe wersje'], ['Muzyka w grze', 'spotify youtube piosenka tekst karaoke co teraz gra'], ['Status w Discordzie', 'rich presence rpc'], ['Tryb laptopa', 'bateria laptop'], ['Moc trybu laptopa', 'bateria oszczedzanie'], ['Podsumowanie po grze', 'sesja czas gry']],
     },
     { id: 'java', icon: 'java', title: 'Java i pamięć', words: 'ram jvm', rows: [['Domyślna pamięć RAM', 'ram pamiec'], ['Domyślne flagi Javy', 'g1gc zgc jvm'], ['Własne argumenty Javy', 'jvm args'], ['Własna Java', 'sciezka java path']] },
-    { id: 'sound', icon: 'volume', title: 'Dźwięk i powiadomienia', words: 'muzyka glosnosc sound', rows: [['Muzyka w launcherze'], ['Głośność muzyki'], ['Dźwięki przycisków', 'klikniecia'], ['Znajomy wszedł do gry', 'powiadomienie okienko']] },
+    { id: 'sound', icon: 'volume', title: 'Dźwięk i powiadomienia', words: 'muzyka glosnosc sound', rows: [['Muzyka w launcherze'], ['Głośność muzyki'], ['Dźwięki przycisków', 'klikniecia'], ['Znajomy wszedł do gry', 'powiadomienie okienko'], ['Nowa wiadomość na czacie', 'czat powiadomienie wycisz'], ['Pokazuj treść wiadomości', 'czat powiadomienie streamer']] },
     { id: 'files', icon: 'download', title: 'Pobieranie i pliki', words: 'folder dysk download', rows: [['Równoległe pobierania', 'szybkosc pobierania'], ['Sprawdzaj aktualizacje modów w tle'], ['Folder launchera', 'gdzie sa pliki'], ['Pytaj przed udostępnieniem zrzutu ekranu', 'link galeria']] },
     {
       id: 'look',

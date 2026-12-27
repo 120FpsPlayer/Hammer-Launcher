@@ -233,6 +233,36 @@ if (!app.requestSingleInstanceLock()) {
     }
   }
 
+  /* ── Czat (chat.js): a new message ── */
+  let chatOpen = null; // the conversation the window shows
+  let chatChimed = 0; // when a note last made a sound – a talk is not a row of bells
+  /** In front of the launcher a toast (the window's own); behind it the note above everything – unless the game shows it. */
+  function chatNote(note) {
+    if (!note?.room || services?.settings.get().chatNotify === false) return;
+    if (win && !win.isDestroyed() && win.isFocused()) {
+      if (chatOpen !== note.room) send('chat:toast', note);
+      return;
+    }
+    if (services?.chat.inGame()) return; // Hammer Client shows it in the game, where one can also answer
+    const title = note.group ? `${note.from} · ${note.group}` : note.from;
+    const preview = services?.settings.get().chatPreview !== false;
+    const body = note.join ? T('Zaprasza Cię do gry – kliknij, żeby zobaczyć.') : preview && note.text ? note.text : T('Napisał(a) do Ciebie wiadomość.');
+    const open = () => openChat(note.room);
+    const chime = Date.now() - chatChimed > 8000;
+    if (chime) chatChimed = Date.now();
+    if (overlayNotes.show({ title, body, sound: chime && services?.settings.get().soundMuted !== true, onClick: open })) return;
+    try {
+      if (tray && process.platform === 'win32') balloon({ title, content: body }, open);
+    } catch {
+      // no note on this system – the badge in the menu still counts it
+    }
+  }
+  function openChat(room) {
+    showWindow();
+    if (windowReady && win && !win.isDestroyed()) send('chat:open', { room });
+    else pendingChat = room;
+  }
+
   /* ── „Gra działa na słabszej karcie” (gamegpu.js): the game draws on the card built into the processor although the
      computer has a fast one – the usual reason for 20–30 FPS on a laptop. A note above the game, once per instance
      while the launcher runs; a click opens Optymalizacja, where the steps are. ── */
@@ -293,6 +323,7 @@ if (!app.requestSingleInstanceLock()) {
   /* ── things the window does once it is up: a shortcut's game, Znajomi from a friend's note ── */
   let windowReady = false; // the window has asked for what waits (launch:pending) and takes the rest as events
   let pendingShortcut = shortcutFromArgs(process.argv); // „Skrót na pulpicie” / the Jump List: the game to start
+  let pendingChat = null; // the conversation of a note that was clicked before the window was there
   let pendingFriends = null; // { join } – a friend's note was clicked before the window was there
   /** A click on a friend's note: Znajomi, and the question about joining when the friend plays somewhere one can join. */
   function openFriends(join) {
@@ -478,6 +509,7 @@ if (!app.requestSingleInstanceLock()) {
     });
     // Back in front of the player: a quiet look at the shop's news and messages (never more often than once a minute).
     win.on('focus', () => services?.news.refresh().catch(() => null));
+    win.on('focus', () => services?.chat.wake());
     win.webContents.on('will-navigate', (e) => e.preventDefault());
     win.webContents.setWindowOpenHandler(({ url }) => {
       try {
@@ -590,6 +622,7 @@ if (!app.requestSingleInstanceLock()) {
         if (channel === 'host:knock') hostKnock(payload);
         if (channel === 'look:festive') setFestive(payload);
         if (channel === 'friends:update') friendWatch(payload);
+        if (channel === 'chat:note') chatNote(payload);
         if (channel === 'game:gpu') gpuNote(payload);
         if (channel === 'instances:changed' || (channel === 'game:state' && payload?.state === 'running')) refreshJumpList();
       },
@@ -947,6 +980,19 @@ if (!app.requestSingleInstanceLock()) {
     handle('social:unlink', () => s().social.unlink());
     handle('social:contest', () => s().social.contest());
 
+    // Czat ze znajomymi (chat.js). chat:seen – the conversation the window shows (null: none): nothing to tell about it.
+    const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+    handle('chat:state', () => s().chat.state());
+    handle('chat:room', (id, before) => s().chat.room(str(id), Number(before) || 0));
+    handle('chat:send', (input) => s().chat.send(obj(input)));
+    handle('chat:act', (action, input) => s().chat.act(str(action), obj(input)));
+    handle('chat:set-on', (on) => s().chat.setOn(on === true));
+    handle('chat:places', () => s().chat.places());
+    handle('chat:seen', (room) => {
+      chatOpen = typeof room === 'string' ? room : null;
+      return true;
+    });
+
     handle('bundles:list', () => s().bundles.list());
     handle('bundles:plan', (id, bundleId) => s().bundles.plan(id, bundleId));
     handle('bundles:install', (id, bundleId) => s().bundles.install(id, bundleId));
@@ -1085,7 +1131,8 @@ if (!app.requestSingleInstanceLock()) {
     // Skróty: the desktop shortcut of an instance (Windows), and what the window starts with (a shortcut, a friend's note).
     handle('shortcuts:desktop', (id) => desktopShortcut(inst(id)));
     handle('launch:pending', () => {
-      const out = { shortcut: pendingShortcut, friends: pendingFriends, gpu: pendingGpu };
+      const out = { shortcut: pendingShortcut, friends: pendingFriends, gpu: pendingGpu, chat: pendingChat };
+      pendingChat = null;
       pendingShortcut = null;
       pendingFriends = null;
       pendingGpu = null;
@@ -1215,6 +1262,7 @@ if (!app.requestSingleInstanceLock()) {
     // Discord app names a new account (a look every five minutes, nothing sent when nothing is new) – no „Potwierdź”.
     setTimeout(() => services.referral.retry().catch(() => null), 20_000).unref?.();
     setInterval(() => services.referral.watch().catch(() => null), 5 * 60_000).unref?.();
+    services.chat.start(); // Czat: only with Znajomi switched on
     services.social.start(); // Znajomi: „jestem w launcherze” every minute – only once the player switched friends on
   });
 
