@@ -95,7 +95,8 @@ public final class PetRenderer {
                 double dz = v.z - camera.z;
                 if (dx * dx + dy * dy + dz * dz > RANGE * RANGE) continue;
                 int light = item.glow ? FULL_BRIGHT : light(level, v.x, v.y + (item.walks ? 0.3 : 0), v.z);
-                RenderType[] types = TYPES.computeIfAbsent(item.id, id -> new RenderType[Cosmetics.DRAWS]);
+                RenderType[] types = TYPES.computeIfAbsent(item.file, file -> new RenderType[Cosmetics.DRAWS * item.frames]);
+                int frame = item.frameAt(System.currentTimeMillis());
                 pose.pushPose();
                 // like the game's own mobs: turned to where it looks, the model upside down and mirrored (y grows downwards)
                 pose.translate(dx, dy, dz);
@@ -117,7 +118,8 @@ public final class PetRenderer {
                     Cosmetics.Part part = item.parts.get(i);
                     float[] quads = part.quads;
                     int draw = part.draw();
-                    RenderType type = types[draw] != null ? types[draw] : (types[draw] = CosmeticsLayer.renderType(item, draw));
+                    int way = frame * Cosmetics.DRAWS + draw;
+                    RenderType type = types[way] != null ? types[way] : (types[way] = CosmeticsLayer.renderType(item, draw, frame));
                     boolean lit = draw == Cosmetics.LIT;
                     // a part that glows by itself on a pet that does not (a robot's eyes, a flame): full brightness, and
                     // as solid as its animation says at this moment

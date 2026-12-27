@@ -66,7 +66,7 @@ public final class CosmeticsLayer extends RenderLayer<AbstractClientPlayer, Play
     /** For what is drawn without a player's own motion (an emote's prop). */
     private static final Cosmetics.Motion REST = new Cosmetics.Motion();
     private static boolean failed;
-    /** Per item, the ways its parts are drawn ({@link Cosmetics.Part#draw}) – each made once, when first needed. */
+    /** Per item, the ways its parts are drawn ({@link Cosmetics.Part#draw}), for every picture of a moving texture – each made once, when first needed. */
     private final Map<String, RenderType[]> types = new HashMap<>();
     /** This renderer's model has the slim arms (3 pixels, „Alex”): sleeves made for them are drawn instead of the wide ones. */
     private final boolean slim;
@@ -130,14 +130,14 @@ public final class CosmeticsLayer extends RenderLayer<AbstractClientPlayer, Play
                     if (Cosmetics.FACE.equals(slot) && (covered & Cosmetics.HIDE_HEAD) != 0) continue;
                     if (Cosmetics.BACK.equals(slot) && player.getItemBySlot(EquipmentSlot.CHEST).getItem() == Items.ELYTRA) continue;
                     if (Cosmetics.AURA.equals(slot) && !upright) continue;
-                    item(pose, out, light, model, Cosmetics.item(id), worn.motion(), 0);
+                    item(pose, out, light, model, Cosmetics.item(slot, id), worn.motion(), 0);
                 }
                 covered = 0;
-                if (look.wings() != null && player.getItemBySlot(EquipmentSlot.CHEST).getItem() != Items.ELYTRA) item(pose, out, light, model, Cosmetics.item(look.wings()), worn.motion(), 0);
-                Cosmetics.Item hat = look.hat() != null && player.getItemBySlot(EquipmentSlot.HEAD).isEmpty() ? Cosmetics.item(look.hat()) : null;
+                if (look.wings() != null && player.getItemBySlot(EquipmentSlot.CHEST).getItem() != Items.ELYTRA) item(pose, out, light, model, Cosmetics.item(Cosmetics.WINGS, look.wings()), worn.motion(), 0);
+                Cosmetics.Item hat = look.hat() != null && player.getItemBySlot(EquipmentSlot.HEAD).isEmpty() ? Cosmetics.item(Cosmetics.HAT, look.hat()) : null;
                 if (hat != null) item(pose, out, light, model, hat, worn.motion(), 0);
                 // the halo floats above the hat
-                Cosmetics.Item halo = Cosmetics.item(look.halo());
+                Cosmetics.Item halo = Cosmetics.item(Cosmetics.HALO, look.halo());
                 if (halo != null) item(pose, out, light, model, halo, worn.motion(), Cosmetics.haloLift(halo, hat));
             }
             // the prop of an emote (a guitar, boxing gloves) – for everybody who plays it, Hammer+ cosmetics or not
@@ -158,7 +158,8 @@ public final class CosmeticsLayer extends RenderLayer<AbstractClientPlayer, Play
     private void item(PoseStack pose, MultiBufferSource out, int light, HumanoidModel<?> model, Cosmetics.Item item, Cosmetics.Motion motion, float lift) {
     //#endif
         if (item == null) return;
-        RenderType[] types = this.types.computeIfAbsent(item.id, id -> new RenderType[Cosmetics.DRAWS]);
+        RenderType[] types = this.types.computeIfAbsent(item.file, file -> new RenderType[Cosmetics.DRAWS * item.frames]);
+        int frame = item.frameAt(System.currentTimeMillis());
         for (int i = 0; i < item.parts.size(); i++) {
             Cosmetics.Part part = item.parts.get(i);
             if (!part.fits(slim) || (part.hide & covered) != 0) continue;
@@ -184,7 +185,8 @@ public final class CosmeticsLayer extends RenderLayer<AbstractClientPlayer, Play
             int l = part.glow ? FULL_BRIGHT : light;
             int color = part.glow || part.clear ? (Math.round(Math.min(1, MOVE[7]) * 255) << 24) | 0xFFFFFF : -1;
             int draw = part.draw();
-            RenderType t = types[draw] != null ? types[draw] : (types[draw] = renderType(item, draw));
+            int way = frame * Cosmetics.DRAWS + draw;
+            RenderType t = types[way] != null ? types[way] : (types[way] = renderType(item, draw, frame));
             boolean lit = draw == Cosmetics.LIT;
             //#if MC >= 1.21.9
             out.submitCustomGeometry(pose, t, (p, vc) -> vertices(p, vc, quads, l, color, lit));
@@ -218,8 +220,8 @@ public final class CosmeticsLayer extends RenderLayer<AbstractClientPlayer, Play
      * under a halo, a glint) is only laid over the picture. {@link Cosmetics#CLEAR}: see-through like glass or jelly, but lit by
      * the world like its player.
      */
-    static RenderType renderType(Cosmetics.Item item, int draw) {
-        Identifier texture = Identifier.fromNamespaceAndPath("hammerclient", item.texture());
+    static RenderType renderType(Cosmetics.Item item, int draw, int frame) {
+        Identifier texture = Identifier.fromNamespaceAndPath("hammerclient", item.texture(frame));
         //#if MC >= 26.1
         return draw == Cosmetics.SOFT ? RenderTypes.entityTranslucentEmissive(texture) : draw == Cosmetics.LIT || draw == Cosmetics.CLEAR ? RenderTypes.entityTranslucent(texture) : RenderTypes.entityCutout(texture);
         //#elif MC >= 1.21.11
