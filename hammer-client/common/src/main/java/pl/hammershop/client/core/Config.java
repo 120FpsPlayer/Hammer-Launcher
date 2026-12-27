@@ -148,9 +148,9 @@ public final class Config {
     private transient Map<String, Set<String>> unlocked = Map.of();
     /**
      * What Hammer+ gives, per slot ({@link #UNLOCK_SLOTS}) – the launcher's "plusSet" (Hammer Launcher 2.0.1 on, with or
-     * without Hammer+, so the locks can say „Hammer+” or „Sklep”): a running Hammer+ covers exactly these ids, the rest
-     * is bought in the launcher's shop. null when the file has no such field (an older launcher): then Hammer+ covers
-     * everything, as before.
+     * without Hammer+, so the locks can say „Hammer+” or „Sklep”): a running Hammer+ covers exactly these ids – since
+     * 2.0.8 nearly every look –, the rest is bought in the launcher's shop. null when the file has no such field (an older
+     * launcher): then Hammer+ covers everything {@link #lent} allows.
      */
     private transient Map<String, Set<String>> plusSet = null;
     /**
@@ -512,11 +512,20 @@ public final class Config {
     }
 
     /**
+     * Hammer+ may lend this thing at all: a title is always bought or earned, also with Hammer+, and a season's thing is
+     * won in its month (the owner, 27 December) – those count only when the launcher lists them as the player's own.
+     */
+    static boolean lent(String slot, String id) {
+        return !Styles.TITLE.equals(slot) && Seasons.of(slot, id) == 0;
+    }
+
+    /**
      * Hammer+ covers this item of this slot: it is in the launcher's "plusSet" – or there is no such list (an older
-     * launcher), when Hammer+ covers everything. Says nothing about whether Hammer+ runs: see {@link #plusGives}.
+     * launcher), when Hammer+ covers everything it may lend ({@link #lent}). Says nothing about whether Hammer+ runs: see
+     * {@link #plusGives}.
      */
     public boolean plusCovers(String slot, String id) {
-        if (id == null) return false;
+        if (id == null || !lent(slot, id)) return false;
         if (plusSet == null) return true;
         Set<String> ids = plusSet.get(slot);
         return ids != null && ids.contains(id);

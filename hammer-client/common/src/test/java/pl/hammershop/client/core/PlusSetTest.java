@@ -15,13 +15,15 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * What Hammer+ gives (the owner's decision, 16 December): a set of looks – four still capes and the first four of every
- * kind – while the rest is bought in the launcher's shop. Skies are no look of the shop since 18 December: Hammer+ gives
- * every one (SkyModule), and the launcher writes them all. The launcher writes the set as "plusSet"; Hammer+ then covers
- * just those (and what the player owns), and a file without it (an older launcher) keeps Hammer+ = every look.
+ * What Hammer+ gives. The launcher writes the set as "plusSet"; Hammer+ then covers just those (and what the player owns),
+ * and a file without it (an older launcher) keeps Hammer+ = every look. Since 27 December (the owner's rules for 2.0.8) the
+ * website's set is every look of the shop – {@link #theWebsitesDefaultSetIsKnownHere} – and an active Hammer+ wears it
+ * all; what it never lends, whatever a file says: a title (bought or earned) and the things of a season (won in it). The
+ * small set below is what launchers before 2.0.8 write, and what the owner's switches can still make of it. Skies are no
+ * look of the shop since 18 December: Hammer+ gives every one (SkyModule).
  */
 class PlusSetTest {
-    /** The launcher's default set, as it writes it ({@code hammer-launcher/src/main/plusset.js}). */
+    /** A small set, as launchers 2.0.1 – 2.0.7 write it. */
     static final String SET = "{\"capes\":[\"gold\",\"royal\",\"frost\",\"crimson\"],\"wings\":[\"angel\",\"dragon\",\"butterfly\",\"phoenix\"],"
             + "\"halo\":[\"halo\",\"halofrost\",\"halofire\",\"halorainbow\"],\"hat\":[\"crown\",\"tophat\",\"santa\",\"wizard\"],"
             + "\"pet\":[\"fox\",\"babydragon\",\"ghost\",\"bee\"],\"trail\":[\"sparkle\",\"flame\",\"hearts\",\"snow\"],"
@@ -170,41 +172,111 @@ class PlusSetTest {
         assertFalse(Files.readString(d.resolve("hammerclient.json")).contains("plusSet"));
     }
 
-    /** Every id of the website's default set is one this client knows – a typo there would lock a look for good. */
+    /** Titles cost młotki (or are earned) also with Hammer+, a season's thing is won: only "unlocked" gives them, whatever the set says. */
     @Test
-    void theWebsitesDefaultSetIsKnownHere() throws Exception {
+    void titlesAndSeasonThingsAreNeverLent() throws Exception {
+        String worn = "\"cape\":\"s1phoenix\",\"cosmetics\":{\"title\":\"title_pvpking\",\"sword\":\"sword_phoenix\"}";
+        String wide = "\"plusSet\":{\"capes\":[\"s1phoenix\",\"gold\"],\"title\":[\"title_pvpking\"],\"sword\":[\"sword_phoenix\",\"sword_fire\"],\"emotes\":[\"s1forging\"],"
+                + "\"entrance\":[\"entrance_s1rebirth\"],\"spray\":[\"spray_s1forge\"],\"wings\":[\"phoenix\",\"s1phoenix\"]}";
+        for (String json : new String[] {"{" + PLUS + "," + worn + "}", "{" + PLUS + "," + worn + "," + wide + "}"}) {
+            Config c = launcher(json);
+            for (String[] never : new String[][] {{Styles.TITLE, "title_pvpking"}, {Config.UNLOCKED_CAPES, "s1phoenix"}, {ItemSkins.SWORD, "sword_phoenix"}, {Config.UNLOCKED_EMOTES, "s1forging"},
+                    {Styles.ENTRANCE, "entrance_s1rebirth"}, {Styles.SPRAY, "spray_s1forge"}, {Cosmetics.WINGS, "s1phoenix"}}) {
+                assertFalse(c.plusCovers(never[0], never[1]), json + " " + never[1]);
+                assertFalse(c.mayUse(true, never[0], never[1]), json + " " + never[1]);
+            }
+            assertTrue(c.plusCovers(Cosmetics.WINGS, "phoenix"), "the Sklep's own phoenix wings are no season's");
+            assertTrue(c.plusCovers(ItemSkins.SWORD, "sword_fire"));
+            assertTrue(c.plusCovers(Config.UNLOCKED_CAPES, "gold"));
+            assertNull(Styles.own(c, Styles.TITLE, true));
+        }
+        Config own = launcher("{" + worn + ",\"unlocked\":{\"title\":[\"title_pvpking\"],\"capes\":[\"s1phoenix\"],\"wings\":[\"s1phoenix\"],\"emotes\":[\"s1forging\"],\"sword\":[\"sword_phoenix\"]}}");
+        assertEquals("title_pvpking", Styles.own(own, Styles.TITLE, false), "bought");
+        for (String[] won : new String[][] {{Config.UNLOCKED_CAPES, "s1phoenix"}, {Cosmetics.WINGS, "s1phoenix"}, {Config.UNLOCKED_EMOTES, "s1forging"}, {ItemSkins.SWORD, "sword_phoenix"}}) {
+            assertTrue(own.mayUse(false, won[0], won[1]), "won for good: " + won[1]);
+        }
+    }
+
+    /** The website's list of season things (seasonthings.js) and what an id says here agree; nothing else counts as a season's. */
+    @Test
+    void anIdSaysItsSeason() throws Exception {
+        String bot = Files.readString(Path.of("..", "..", "hammershop-bot", "src", "web", "seasonthings.js"));
+        Matcher blocks = Pattern.compile("\\n  (\\d+): Object\\.freeze\\(\\{(.*?)\\n  \\}\\)", Pattern.DOTALL).matcher(bot);
+        int things = 0, seasons = 0;
+        while (blocks.find()) {
+            int season = Integer.parseInt(blocks.group(1));
+            seasons++;
+            Matcher key = Pattern.compile("'([a-z]+)/([a-z0-9_]+)'").matcher(blocks.group(2));
+            while (key.find()) {
+                things++;
+                assertEquals(season, Seasons.of(key.group(1), key.group(2)), key.group());
+            }
+            Matcher skin = Pattern.compile("skins\\('([a-z]+)'").matcher(blocks.group(2));
+            assertTrue(skin.find());
+            for (String slot : ItemSkins.SLOTS) assertEquals(season, Seasons.of(slot, slot + "_" + skin.group(1)));
+        }
+        assertEquals(3, seasons);
+        assertEquals(60, things, "twenty looks a season beside the six item skins");
+        for (String k : websitesSet()) assertEquals(0, Seasons.of(k.substring(0, k.indexOf('/')), k.substring(k.indexOf('/') + 1)), k);
+    }
+
+    private static List<String> websitesSet() throws Exception {
         String bot = Files.readString(Path.of("..", "..", "hammershop-bot", "src", "web", "plusset.js"));
         Matcher block = Pattern.compile("DEFAULT_KEYS = Object\\.freeze\\(\\[(.*?)\\]\\)", Pattern.DOTALL).matcher(bot);
         assertTrue(block.find());
-        Matcher key = Pattern.compile("'([a-z]+)/([a-z0-9_]+)'").matcher(block.group(1));
+        Matcher key = Pattern.compile("'([a-z]+/[a-z0-9_]+)'").matcher(block.group(1));
         List<String> keys = new ArrayList<>();
-        while (key.find()) {
-            String kind = key.group(1), id = key.group(2);
-            keys.add(kind + "/" + id);
+        while (key.find()) keys.add(key.group(1));
+        return keys;
+    }
+
+    /** The slot of the launcher's lists for the website's kind of a thing. */
+    private static String slot(String kind) {
+        return switch (kind) {
+            case "cape" -> Config.UNLOCKED_CAPES;
+            case "emote" -> Config.UNLOCKED_EMOTES;
+            case "sky" -> Config.UNLOCKED_SKIES;
+            default -> kind;
+        };
+    }
+
+    /** Every id of the website's default set is one this client knows – a typo there would lock a look for good – and none of the shop's looks is missing. */
+    @Test
+    void theWebsitesDefaultSetIsKnownHere() throws Exception {
+        List<String> keys = websitesSet();
+        java.util.Map<String, StringBuilder> lists = new java.util.TreeMap<>();
+        for (String k : keys) {
+            String kind = k.substring(0, k.indexOf('/')), id = k.substring(k.indexOf('/') + 1);
             boolean known = switch (kind) {
                 case "cape" -> Capes.known(id) && !Capes.FREE.contains(id);
                 case "wings", "halo", "hat", "pet", "shirt", "pants", "shoes", "hands", "neck", "face", "back", "aura" -> Cosmetics.valid(kind, id) != null;
                 case "trail" -> Cosmetics.trail(id) != null;
                 case "emote" -> Emotes.known(id) && !Emotes.free(id) && !Emotes.FREE_DUO.contains(id);
-                case "sky" -> Skies.index(id) >= Skies.FREE;
                 case "sword", "pickaxe", "bow", "shield", "axe", "trident" -> ItemSkins.valid(kind, id) != null;
-                case "title", "entrance", "spray" -> Styles.valid(kind, id) != null && !Styles.FREE_SPRAYS.contains(id) && !Styles.EARNED_TITLES.contains(id);
-                default -> false;
+                case "entrance", "spray" -> Styles.valid(kind, id) != null && !Styles.FREE_SPRAYS.contains(id);
+                default -> false; // no sky (Hammer+ gives every one by itself – SkyModule) and no title
             };
-            assertTrue(known, kind + "/" + id);
+            assertTrue(known, k);
+            StringBuilder list = lists.computeIfAbsent(slot(kind), x -> new StringBuilder());
+            list.append(list.length() == 0 ? "" : ",").append('"').append(id).append('"');
         }
-        assertEquals(96, keys.size(), keys.toString()); // skies are not in it – Hammer+ gives every one (SkyModule)
-        // and the launcher's copy of it is the same as the one written here
-        Config c = launcher("{\"plusSet\":" + SET + "}");
+        assertEquals(347, keys.size(), keys.toString());
+        assertEquals(keys.size(), new java.util.HashSet<>(keys).size());
+
+        // with it a running Hammer+ wears everything – and only while it runs
+        StringBuilder json = new StringBuilder("{" + PLUS + ",\"plusSet\":{");
+        for (java.util.Map.Entry<String, StringBuilder> e : lists.entrySet()) json.append(json.charAt(json.length() - 1) == '{' ? "" : ",").append('"').append(e.getKey()).append("\":[").append(e.getValue()).append(']');
+        Config c = launcher(json.append("}}").toString());
         for (String k : keys) {
             String kind = k.substring(0, k.indexOf('/')), id = k.substring(k.indexOf('/') + 1);
-            String slot = switch (kind) {
-                case "cape" -> Config.UNLOCKED_CAPES;
-                case "emote" -> Config.UNLOCKED_EMOTES;
-                case "sky" -> Config.UNLOCKED_SKIES;
-                default -> kind;
-            };
-            assertTrue(c.plusCovers(slot, id), k);
+            assertTrue(c.plusCovers(slot(kind), id), k);
+            assertTrue(c.mayUse(true, slot(kind), id), k);
+            assertFalse(c.mayUse(false, slot(kind), id), k);
         }
+        // … nothing the shop lends is forgotten: every emote and graffiti the wheel marks says „Hammer+” now, never „Sklep”
+        for (String id : Emotes.IDS) assertTrue(Emotes.free(id) || Seasons.of(Config.UNLOCKED_EMOTES, id) > 0 || Emotes.inPlus(id, c), id);
+        for (String id : Emotes.DUO) assertTrue(Emotes.FREE_DUO.contains(id) || Emotes.inPlus(id, c), id);
+        for (String id : Styles.SPRAYS) assertTrue(Styles.FREE_SPRAYS.contains(id) || Seasons.of(Styles.SPRAY, id) > 0 || c.plusCovers(Styles.SPRAY, id), id);
+        for (String id : Styles.TITLES) assertFalse(c.plusCovers(Styles.TITLE, id), id);
     }
 }
