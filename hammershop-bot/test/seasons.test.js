@@ -232,6 +232,14 @@ test('what was won is worn and seen by others; an older launcher and an older Ha
   assert.ok(ok(await items('Ola', '2.0.8')).unlocked.capes.includes('s1phoenix'));
 });
 
+test('„Sprawdź gracza” in the panel names what was won in a season, and „Zabierz” takes it', () => {
+  const player = require('../src/web/thingsadmin').playerJson({ plus: {} }, { mc: MC.Ola, nick: 'Ola' });
+  const pick = player.things.find((x) => x.key === 'pickaxe/pickaxe_phoenix');
+  assert.deepEqual([pick.name, pick.group, pick.via, pick.season], ['Kilof Feniksa', 'pickaxe', 'season', 1]);
+  assert.equal(shop.takeThing(MC.Ola, 'pickaxe/pickaxe_phoenix'), true);
+  assert.equal(codes.cosmeticUntil(MC.Ola, 'pickaxe', 'pickaxe_phoenix'), null);
+});
+
 test('the emote of a season: only who won it may start it', async () => {
   const emote = (nick) => call('POST', 'emote', { nick, body: { emote: 's1forging' } });
   plusUntil.set(MC.Kuba, 0);

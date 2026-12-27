@@ -111,7 +111,7 @@ test('/admin → „Edycje limitowane” in a real browser at 1366 and 390 px', 
     await page.locator('#shop-prices-form button[type="submit"]').click();
     await page.locator('#toast', { hasText: 'Ceny zapisane' }).waitFor();
 
-    // a new edition: nothing picked is said, the picker with a search, a thing from the Hammer+ set
+    // a new edition: nothing picked is said, the picker with a search, a thing Hammer+ lends now (nearly all of them)
     await page.locator('#limited-new').click();
     await page.locator('#limited-form button[type="submit"]').click();
     assert.match(await page.locator('#limited-error').textContent(), /Kliknij na liście rzecz/);
@@ -124,12 +124,12 @@ test('/admin → „Edycje limitowane” in a real browser at 1366 and 390 px', 
     assert.match(effect, /każdy może ją kupić w Sklepie za 700 🔨/);
     assert.match(effect, /Po tej dacie nikt nowy jej nie dostanie/);
     assert.match(effect, /zatrzymuje ją na zawsze/);
-    assert.match(effect, /Jest teraz w zestawie Hammer\+\. .+przestanie ją mieć i musi ją kupić/);
+    assert.match(effect, /Jest teraz w Hammer\+\. .+przestanie ją mieć i musi ją kupić/);
     await narrow('the form');
     await shot('admin-nowa-edycja');
     await page.locator('#limited-plus').uncheck();
     await page.locator('#limited-form button[type="submit"]').click();
-    assert.match(await page.locator('#limited-error').textContent(), /jest w zestawie Hammer\+/);
+    assert.match(await page.locator('#limited-error').textContent(), /jest w Hammer\+ – zaznacz/);
     assert.equal(limited.isLimited('wings/dragon'), false);
     await page.locator('#limited-plus').check();
     await page.locator('#limited-form button[type="submit"]').click();
