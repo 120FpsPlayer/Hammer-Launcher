@@ -1595,11 +1595,16 @@ AI panel („Jarvis”) begins with nothing else.
   - **Launcher rebuilt**: far less on every page, eight icons with a word instead of the long menu, glass over **rendered 3D scenes** (the flat first sketch was „trochę
     słabo”): Graj = the forge with the player's own figure, Instancje = every instance its own floating island, Sklep = a hall with things on pedestals. Pictures are
     rendered beforehand (Blender's `bpy` from PyPI, own 16×16 block textures), so they cost nothing while a game runs. Nothing may be lost, only moved; the gold credit stays.
-  - **Hammer+ and młotki** (today Hammer+ gives 96 of the 369 things; he finds a plain „Hammer+ = the whole wardrobe” still weak). Proposed on 27 December, he decides:
-    **a season every month** with 30 levels won by playing (the bot already counts play time), a free path (młotki and a few things for everybody) and a golden path with
-    Hammer+, what is won stays for good; **an active Hammer+ also wears the whole ordinary wardrobe**; **młotki reforge things** (own colour, glow, specks, an engraved nick on a
-    thing one has), buy a thing for good without Hammer+, and are given as presents; a shop window with a few things a day instead of 369 at once; Hammer+ for a group of four;
-    three days of Hammer+ to try. **Never paid random boxes** (gambling, minors, Stripe).
+  - **The figure in every scene is the player's own skin** (the owner, 27 December: „mam nadzieję, że ten bot, jak wejdzie prawdziwy gracz, to będzie jego skin” – the robot
+    stood only in the sketch); on Skórka too the own skin stands in a scene of its own with everything worn, the wardrobe in glass beside it.
+  - **Hammer+ and młotki – decided by the owner on 27 December** (he found „Hammer+ = a part, the rest for młotki” and a plain bigger set weak):
+    **a season every month**, 30 levels won by playing (the bot already counts play time); everybody gets some młotki and a few things on the free path; the golden path with
+    Hammer+ has a reward on every level and at the end something that cannot be bought; what is won stays for good. **An active Hammer+ wears every cosmetic** except things on
+    a code, limited editions and titles – only while it runs. **Titles all cost młotki, also with Hammer+**, except those one earns (OG, hours of play…) – the four titles in
+    today's set (`plusset.js`) leave it. Without Hammer+ a thing is bought with młotki; **what is bought with młotki stays for good, also when it was bought during Hammer+** –
+    so with Hammer+ a thing can again be bought („Zostaw na zawsze”; since 2.0.3 the bot refuses it with 409).
+    **Reforging** („przekuwanie”: own colour, glow, specks, an engraved word on a thing one owns for good, paid once per extra, looks only, seen by other Hammer Client
+    players) – explained to him, he has not said yes or no. Also offered, not answered: Hammer+ for a group of four, three days of Hammer+ to try. **Never paid random boxes**.
   - His first film (kjega16) is blocked in this container's country – he has to send it as a file.
 - **License: all rights reserved, repository stays public** (the owner's final decision, 9 December – MIT, GPL and a
   private repository were all tried that day and dropped; „nie można nic kopiować”). `LICENSE.md` (Polish, then
