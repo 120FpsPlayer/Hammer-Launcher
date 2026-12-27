@@ -87,5 +87,33 @@
     "flip",
     "dance",
     "love"
-  ]
+  ],
+  "season": {
+    "title": {
+      "title_s1phoenix": 1,
+      "title_s1smith": 1,
+      "title_s2winter": 2,
+      "title_s2heart": 2,
+      "title_s3abyss": 3,
+      "title_s3diver": 3
+    },
+    "entrance": {
+      "entrance_s1rebirth": 1,
+      "entrance_s2blizzard": 2,
+      "entrance_s3wave": 3
+    },
+    "spray": {
+      "spray_s1phoenix": 1,
+      "spray_s1forge": 1,
+      "spray_s2heart": 2,
+      "spray_s2wolf": 2,
+      "spray_s3kraken": 3,
+      "spray_s3shell": 3
+    },
+    "emote": {
+      "s1forging": 1,
+      "s2skate": 2,
+      "s3swim": 3
+    }
+  }
 }

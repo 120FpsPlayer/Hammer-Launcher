@@ -80,7 +80,11 @@ public final class Cosmetics {
     public record TrailParticle(String type, int every, int count, float size, int[] colors) {
     }
 
-    public record Trail(String id, List<TrailParticle> particles) {
+    public record Trail(String id, List<TrailParticle> particles, int season) {
+        /** A trail that no season gave. */
+        public Trail(String id, List<TrailParticle> particles) {
+            this(id, particles, 0);
+        }
     }
 
     /** Where a part hangs: on the player's head or body, or in a pet's own frame (a pet goes its own way). */
@@ -1130,7 +1134,7 @@ public final class Cosmetics {
                     particles.add(new TrailParticle(po.get("type").getAsString(), Math.max(1, po.get("every").getAsInt()), count, size, colors));
                 }
                 String id = o.get("id").getAsString();
-                trails.put(id, new Trail(id, List.copyOf(particles)));
+                trails.put(id, new Trail(id, List.copyOf(particles), (int) number(o, "season", 0)));
             }
         }
         return new Catalog(Collections.unmodifiableMap(items), Collections.unmodifiableMap(byId), Collections.unmodifiableMap(capes), Collections.unmodifiableMap(trails));
