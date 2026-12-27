@@ -103,7 +103,8 @@ const DEFAULT_SETTINGS = Object.freeze({
   cloudAuto: false, // cloud copy: fetch at start, send after each game session
   // Motywy launchera: the colours of the whole window and a moving background behind it (src/renderer/js/themes.js)
   theme: 'default', // default (the look above: accent + heroStyle) | nether | end | ocean | cherry | deepdark – Hammer+
-  themeMotion: true, // „Ruchome tło”: the theme's background moves (off = only its colours) – free, it only matters with a theme
+  glassBlur: true, // „Rozmycie szkła”: the panes of glass blur what is behind them (off = the same colours, more solid – for a weak computer)
+  themeMotion: true, // „Ruchome tło”: the scene follows the mouse, its embers rise, a theme's particles move (off = a still picture) – free
   // „Tryb laptopa” (laptop.js): a game started on battery gets lighter graphics for that session; mains power puts the player's back
   laptopMode: true,
   laptopLevel: 'light', // how strong on battery: 'light' (60 FPS) | 'saver' (40) | 'max' (30) – laptop.js PROFILES
@@ -235,6 +236,7 @@ function sanitize(patch, base = DEFAULT_SETTINGS) {
   for (const key of ['selectedInstance', 'selectedAccount']) if (key in patch) out[key] = patch[key] ? String(patch[key]) : null;
   // Motywy launchera
   if (THEMES.includes(patch.theme)) out.theme = patch.theme;
+  if ('glassBlur' in patch) out.glassBlur = Boolean(patch.glassBlur);
   if ('themeMotion' in patch) out.themeMotion = Boolean(patch.themeMotion);
   // Tryb laptopa, Znajomy wszedł do gry, Muzyka w launcherze
   for (const key of ['laptopMode', 'laptopCleaned', 'powerPlan', 'friendNotify', 'giftNotify', 'chatNotify', 'chatPreview', 'soundMuted', 'musicOn', 'uiSounds']) if (key in patch) out[key] = Boolean(patch[key]);

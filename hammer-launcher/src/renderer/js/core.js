@@ -464,6 +464,7 @@
       root.dataset.accent = 'custom';
       for (const [key, name] of Object.entries(ACCENT_VARS)) root.style.setProperty(name, colours[key]);
     } else applyAccent(s.accent);
+    root.classList.toggle('no-blur', s.glassBlur === false); // „Rozmycie szkła” off (glass.css)
     const fx = fxNow();
     if (fx) root.dataset.fx = fx;
     else delete root.dataset.fx;

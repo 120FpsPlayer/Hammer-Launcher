@@ -15,10 +15,11 @@ const ROOT = path.join(__dirname, '..');
 let chromium = null;
 let mock = null;
 let PAGE = null;
+let openPage = null;
 let available = false;
 try {
   ({ chromium } = require('playwright'));
-  ({ mock, PAGE } = require('../scripts/preview'));
+  ({ mock, PAGE, openPage } = require('../scripts/preview'));
   available = fs.existsSync(chromium.executablePath());
 } catch {
   // Playwright is a development tool – a machine without it still runs every other test
@@ -58,7 +59,7 @@ async function withLauncher({ patch = null, arg = null, width = 1240, height = 7
     for (const fn of [patch].flat().filter(Boolean)) await page.addInitScript(fn, arg);
     await page.goto(PAGE);
     await page.waitForSelector('#app:not(.booting)');
-    const nav = (title) => page.locator('.nav-item', { hasText: title }).click();
+    const nav = (title, opts) => openPage(page, title, opts);
     /** Waits until fn() – run in the page – answers something true, and returns it. */
     const until = (fn, value) => page.waitForFunction(fn, value, { timeout: 10000 }).then((handle) => handle.jsonValue());
     await walk({ page, nav, until });
@@ -224,7 +225,7 @@ ui('instance editor: a late answer for a loader the player has already left neve
     const pick = (name) => page.locator('.modal .seg button', { hasText: new RegExp(`^${name}$`) }).click();
     const settled = () => until(() => !document.querySelectorAll('.modal select')[1].disabled);
     await nav('Instancje');
-    await page.locator('.page-head .btn.primary').click();
+    await page.locator('.page-head .new-inst').click();
     await settled();
 
     // Forge (slow, and it has nothing for the newest game version), then straight back to Fabric.
@@ -268,7 +269,7 @@ ui('instance editor: „pokaż snapshoty” ticked while the first list is still
   };
   await withLauncher({ patch }, async ({ page, nav, until }) => {
     await nav('Instancje');
-    await page.locator('.page-head .btn.primary').click();
+    await page.locator('.page-head .new-inst').click();
     await page.locator('.modal label', { hasText: 'pokaż snapshoty' }).locator('input').check();
     await until(() => !document.querySelector('.modal select').disabled);
     await page.evaluate(() => window.__letGo());
@@ -417,6 +418,11 @@ ui('Optymalizacja: „Szybko” with the state of the instance and six sections 
         assert.equal(await page.evaluate(() => [...document.querySelectorAll('#view .card')].every((c) => c.getBoundingClientRect().right <= document.getElementById('view').getBoundingClientRect().right + 1)), true, `${key} at ${width} px: no card sticks out`);
       }
       // a tile of the state leads to its section; the section is remembered when the page is opened again
+      // (the six tiles and the computer are behind one line with six lights: it says at once how many are fine)
+      assert.equal(await page.locator('.opt-more').getAttribute('open'), null);
+      assert.equal(await page.locator('.opt-lights i').count(), 6);
+      assert.match(await page.locator('.opt-more-text').textContent(), /^(W porządku: \d z 6|Wszystko w porządku)$/);
+      await page.locator('.opt-more > summary').click();
       await page.locator('.opt-stat', { hasText: 'Grafika' }).click();
       await until(() => document.querySelector('.opt-tab.on')?.dataset.section === 'gfx');
       await nav('Graj');
@@ -453,6 +459,7 @@ ui('Optymalizacja: „Słaby komp / laptop” and „Potato graphics” – what
     assert.doesNotMatch(report, /\+\d+ FPS|\d+ FPS więcej/);
     await page.keyboard.press('Escape');
     await until(() => document.querySelector('.opt-boost.weak.on') && /Najniższa/.test(document.querySelector('.opt-stats').textContent));
+    await page.locator('.opt-more > summary').click();
     assert.match(await page.locator('.opt-stats').innerText(), /3 GB · z trybu/, 'the memory is the mode’s, not „ręcznie”');
     // Potato is a switch of its own; a refusal puts it back
     await page.evaluate(() => (window.__boostFails = true));
@@ -720,13 +727,15 @@ ui('a long instance name at the smallest window: the switcher is cut with „…
   await withLauncher({ patch, width: 1040, height: 660 }, async ({ page, nav, until }) => {
     for (const title of ['Graj', 'Mody', 'Serwery', 'Światy', 'Optymalizacja', 'Galeria', 'Konsola']) {
       await nav(title);
-      await page.locator(title === 'Galeria' ? '.page-head select' : '.instance-pick').first().waitFor();
-      const box = await page.evaluate(() => {
+      // (Mody, Światy and Galeria are tabs of the instance's own page: its name is the switcher there)
+      const own = ['Mody', 'Światy', 'Galeria'].includes(title) ? '.hub-switch' : '.instance-pick';
+      await page.locator(own).first().waitFor();
+      const box = await page.evaluate((sel) => {
         const view = document.getElementById('view').getBoundingClientRect();
-        const pick = document.querySelector('#view .instance-pick, #view .page-head select').getBoundingClientRect();
+        const pick = document.querySelector(`#view ${sel}`).getBoundingClientRect();
         const head = document.querySelector('#view .page-head h1')?.getBoundingClientRect();
-        return { scroll: document.getElementById('view').scrollWidth - document.getElementById('view').clientWidth, over: Math.round(pick.right - view.right), headWidth: head ? Math.round(head.width) : null };
-      });
+        return { scroll: document.getElementById('view').scrollWidth - document.getElementById('view').clientWidth, over: Math.round(pick.right - view.right), headWidth: head && head.width > 1 ? Math.round(head.width) : null };
+      }, own);
       assert.equal(box.scroll, 0, `${title}: the page does not scroll sideways`);
       assert.ok(box.over <= 0, `${title}: the instance switcher ends inside the page (${box.over}px over)`);
       if (box.headWidth != null) assert.ok(box.headWidth >= 120, `${title}: the heading keeps its room (${box.headWidth}px)`);
@@ -989,8 +998,8 @@ ui('Samouczek: once for a player who has not seen it – Enter / arrows go throu
     await page.keyboard.press('ArrowLeft');
     await step(2);
     await page.keyboard.press('ArrowRight');
-    await step(3); // the menu in groups
-    assert.equal(await page.locator('.tour-title').textContent(), 'Menu w grupach');
+    await step(3); // the rail
+    assert.equal(await page.locator('.tour-title').textContent(), 'Osiem miejsc');
     await page.keyboard.press('ArrowRight');
     await step(4); // Szukaj in the title bar
     assert.equal(await page.locator('.tour-title').textContent(), 'Szukaj – wszystko pod ręką');
@@ -999,7 +1008,7 @@ ui('Samouczek: once for a player who has not seen it – Enter / arrows go throu
     await step(6); // Instancje: the tour opened the tab
     await until(() => document.querySelector('.nav-item.active')?.textContent.includes('Instancje'));
     // the page behind does not take clicks while the tour is open – the card glows instead
-    const tab = await page.locator('.nav-item', { hasText: 'Galeria' }).boundingBox();
+    const tab = await page.locator('.nav-item', { hasText: 'Sklep' }).boundingBox();
     await page.mouse.click(tab.x + 30, tab.y + tab.height / 2);
     await until(() => document.querySelector('.tour-card.nudge') !== null);
     assert.match(await page.locator('.nav-item.active').textContent(), /Instancje/);
@@ -1029,7 +1038,7 @@ ui('Samouczek: „Pokaż samouczek” in Ustawienia plays it again, all the way 
       const card = document.querySelector('.tour-card');
       return { x: parseFloat(card.style.left), y: parseFloat(card.style.top), w: card.offsetWidth, h: card.offsetHeight };
     });
-    assert.ok(box.x >= 0 && box.y >= 38 && box.x + box.w <= 1040 && box.y + box.h <= 660, JSON.stringify(box));
+    assert.ok(box.x >= 0 && box.y >= 62 && box.x + box.w <= 1040 && box.y + box.h <= 660, JSON.stringify(box));
     await page.locator('.tour-next', { hasText: 'Zaczynamy!' }).click();
     await until(() => !document.querySelector('.tour'));
     assert.equal(await page.evaluate(() => window.hs.settings.get().then((s) => s.tutorialDone)), true);
@@ -1052,7 +1061,7 @@ ui('Samouczek after the update: once more, „nowy” on the first card – „W
     };
     while ((await part()) !== 'Więcej FPS') await next();
     assert.equal(await page.locator('.tour-title').textContent(), 'Więcej FPS – najprościej');
-    await until(() => document.querySelector('.nav-item.active')?.textContent.includes('Optymalizacja'));
+    await until(() => document.querySelector('.nav-item.active')?.textContent.includes('Więcej FPS'));
     assert.equal(await page.locator('.tour-skip-part').count(), 1, 'a long chapter can be skipped');
     // card by card – each step lights up its own part of the page
     const seen = [];

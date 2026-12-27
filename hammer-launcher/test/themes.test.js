@@ -91,14 +91,15 @@ test('themes: the list matches the setting, every colour is a real colour and ev
 });
 
 test('themes: the CSS a theme puts on the page – the variables of styles.css and nothing that could break out', () => {
-  const css = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'styles.css'), 'utf8');
-  const root = css.match(/:root\{([^}]*)\}/)[1];
+  const read = (name) => fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', name), 'utf8');
+  const css = read('styles.css') + read('glass.css');
+  const root = [...css.matchAll(/:root\{([^}]*)\}/g)].map((m) => m[1]).join(';');
   for (const t of ALL) {
     const vars = cssVars(t);
     assert.deepEqual(Object.keys(vars).sort(), [...VAR_NAMES].sort(), `${t.id}: the same variables for every theme`);
-    for (const name of Object.keys(vars).filter((n) => !n.startsWith('--theme-'))) assert.ok(root.includes(`${name}:`), `${name} is a variable of styles.css`);
-    for (const name of ['--theme-side', '--theme-card', '--theme-hero']) assert.ok(css.includes(`var(${name})`), `styles.css uses ${name}`);
-    assert.match(vars['--glow'], /^\d{1,3},\d{1,3},\d{1,3}$/);
+    for (const name of Object.keys(vars).filter((n) => !n.startsWith('--scene-'))) assert.ok(root.includes(`${name}:`), `${name} is a variable of styles.css or glass.css`);
+    for (const name of ['--scene-tint', '--scene-light-k', '--g-light', '--g-body', '--g-foot', '--g-edge']) assert.ok(css.includes(`var(${name}`), `glass.css uses ${name}`);
+    for (const name of ['--glow', '--g-light', '--g-body', '--g-foot', '--g-edge']) assert.match(vars[name], /^\d{1,3},\d{1,3},\d{1,3}$/, name);
     const all = [...Object.values(vars), ...Object.values(sceneCss(t)), previewCss(t)].join(' ');
     assert.doesNotMatch(all, /url\(|;|\}|NaN|undefined/, `${t.id}: plain gradients and colours`);
   }
@@ -198,9 +199,9 @@ test('seasonal looks: Święta is its own look – not in the picker, not a sett
   assert.ok(snow.filter((p, i) => p.y > before[i]).length >= snow.length * 0.9, 'the flakes fall down');
   for (let i = 0; i < 900; i += 1) sys.step(1 / 30);
   assert.ok(snow.every((p) => p.y >= -40 && p.y <= 790), 'and come back from the top');
-  const css = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'styles.css'), 'utf8');
-  assert.match(css, /:root\[data-theme=christmas\] \.hero::before/, 'the string of lights on the Graj banner');
-  assert.match(css, /prefers-reduced-motion:reduce\)\{:root\[data-theme=christmas\] \.hero::after\{animation:none\}/, 'the lights stand still for less motion');
+  const css = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'layout.css'), 'utf8');
+  assert.match(css, /:root\[data-theme=christmas\] \.home \.dock:before/, 'the string of lights along the dock of Graj');
+  assert.match(css, /prefers-reduced-motion:reduce\)\{:root\[data-theme=christmas\] \.home \.dock:after\{animation:none\}/, 'the lights stand still for less motion');
 });
 
 test('settings: the seasonal look is the shop\'s switch, the player\'s „Motyw świąteczny” is free and on by default', () => {

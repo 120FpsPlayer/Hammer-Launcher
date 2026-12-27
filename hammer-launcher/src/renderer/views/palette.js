@@ -67,6 +67,8 @@
   function pages() {
     const order = HS.nav.order();
     const list = order.map((id, n) => ({ kind: 'page', id: `page:${id}`, icon: HS.views[id].icon, title: HS.views[id].title, words: PAGE_WORDS[id] ?? '', keys: n < 10 ? ['Ctrl', String((n + 1) % 10)] : null, run: () => HS.go(id) }));
+    // the pages that are a tab of another place
+    for (const id of ['mods', 'worlds', 'gallery', 'host']) list.push({ kind: 'page', id: `page:${id}`, icon: HS.views[id].icon, title: HS.views[id].title, words: PAGE_WORDS[id] ?? '', run: () => HS.go(id) });
     const inside = (id, parent, ic, title, words, run) => list.push({ kind: 'page', id: `page:${id}`, icon: ic, title, sub: HS.views[parent].title, words, run });
     inside('plus', 'shop', 'crown', 'Hammer+', 'hammer plus premium', () => HS.go('plus'));
     inside('shop-packs', 'shop', 'coins', 'Hammer+ i młotki', 'kup mlotki paczki subskrypcja oferty', () => HS.shopUi.openPacks());

@@ -1965,7 +1965,7 @@ async function main() {
   // Ustawienia shows one category at a time; the walks below reach into every card, so they open „Wszystkie naraz”
   // (the categories themselves are walked and photographed in their own part, further down).
   const nav = async (title) => {
-    await page.locator('.nav-item', { hasText: title }).click();
+    await openPage(page, title);
     if (title === 'Ustawienia') await page.evaluate(() => window.HS.settingsUi.show('all'));
   };
   const closeModal = () => page.keyboard.press('Escape');
@@ -5335,7 +5335,26 @@ async function main() {
 }
 
 // The fake launcher is also used by the website's clip recorder (hammershop-bot/tools/record-launcher-clips.js).
-module.exports = { mock, PAGE };
+/**
+ * Opens a page of the launcher the way a player does – by the name the walks and the tests know it by: a place of the
+ * rail, a tab of a place (Mój serwer, Czat, Konsola), or a page that lives in the instance (Mody, Światy, Galeria:
+ * HS.go, what Szukaj calls). Instancje opens on its cards (every instance at once); `isles: true` leaves the islands.
+ */
+const PLACES = {
+  Graj: ['home'], Instancje: ['instances'], Serwery: ['servers'], 'Mój serwer': ['servers', 'host'], Znajomi: ['friends', 'friends'], Czat: ['friends', 'chat'],
+  Mody: ['', 'mods'], Światy: ['', 'worlds'], Galeria: ['', 'gallery'], Optymalizacja: ['optimize'], Skórka: ['skin'], Szafa: ['skin'], Sklep: ['shop'], Ustawienia: ['settings', 'settings'], Konsola: ['settings', 'console'],
+  Play: ['home'], Instances: ['instances'], Servers: ['servers'], Friends: ['friends', 'friends'], Optimization: ['optimize'], Skin: ['skin'], Shop: ['shop'], Settings: ['settings', 'settings'],
+};
+async function openPage(page, title, { isles = false } = {}) {
+  const [place, tab] = PLACES[title] ?? [title];
+  if (!place) return page.evaluate((id) => window.HS.go(id), tab);
+  await page.locator(`.nav-item[data-page="${place}"]`).click();
+  if (tab) await page.locator(`#subtabs .subtab[data-page="${tab}"]`).click();
+  if (place === 'instances' && !isles) await page.locator('[data-view="grid"]').click();
+  return undefined;
+}
+
+module.exports = { mock, PAGE, openPage };
 
 if (require.main === module) {
   main().catch(async (err) => {

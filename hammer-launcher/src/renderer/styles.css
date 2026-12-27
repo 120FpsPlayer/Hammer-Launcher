@@ -396,7 +396,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
 .shot img{width:100%;height:100%;object-fit:cover;display:block}
 .shot .meta{position:absolute;inset:auto 0 0 0;padding:22px 10px 8px;background:linear-gradient(180deg,transparent,rgba(0,0,0,.75));font-size:11.5px;color:#eee;display:flex;justify-content:space-between;opacity:0;transition:opacity .15s}
 .shot:hover .meta,.shot:focus-visible .meta{opacity:1}
-.lightbox{position:fixed;inset:38px 0 0 0;z-index:45;-webkit-app-region:no-drag;background:rgba(5,3,2,.95);backdrop-filter:blur(6px);display:flex;flex-direction:column;animation:fadein .15s}
+.lightbox{position:fixed;inset:var(--bar-h) 0 0 0;z-index:45;-webkit-app-region:no-drag;background:rgba(5,3,2,.95);backdrop-filter:blur(6px);display:flex;flex-direction:column;animation:fadein .15s}
 .lightbox .lb-top{display:flex;align-items:center;gap:10px;padding:14px 18px;color:var(--muted)}
 .lightbox .lb-top b{color:var(--text)}
 .lightbox .lb-img{flex:1;min-height:0;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);place-items:center;padding:0 70px 20px;position:relative}
@@ -1099,7 +1099,7 @@ button.link svg.i{width:12px;height:12px}
 .cloud-note.warn{background:rgba(255,200,87,.07);border-color:rgba(255,200,87,.26)}
 .cloud-note.warn svg.i{color:var(--warn)}
 /* „Wymagana aktualizacja”: above every other window, but the title bar stays free (minimise, close) */
-.overlay.must{top:38px;z-index:55}
+.overlay.must{top:var(--bar-h);z-index:55}
 .overlay.must .modal{max-height:calc(100vh - 118px)}
 .overlay.must .modal-body{display:flex;flex-direction:column;gap:10px}
 .overlay.must .modal-body>p:first-child{font-weight:700;font-size:14px}
@@ -1208,7 +1208,7 @@ textarea.input.prose{font-family:inherit;font-size:13.5px;line-height:1.5}
 .tour-shade{fill:rgba(6,4,3,.74)}
 .tour-halo-in{stop-color:rgb(var(--tg));stop-opacity:.2}
 .tour-halo-out{stop-color:rgb(var(--tg));stop-opacity:0}
-.tour-block{position:absolute;left:0;right:0;top:38px;bottom:0;pointer-events:auto;-webkit-app-region:no-drag}
+.tour-block{position:absolute;left:0;right:0;top:var(--bar-h);bottom:0;pointer-events:auto;-webkit-app-region:no-drag}
 .tour-rings{position:absolute;inset:0;pointer-events:none}
 .tour-ring{position:absolute;left:0;top:0;border:2px solid rgba(var(--tg),.95);border-radius:12px;box-shadow:0 0 0 4px rgba(var(--tg),.14),0 0 22px rgba(var(--tg),.45),inset 0 0 14px rgba(var(--tg),.18);transition:opacity .2s}
 .tour-ring:after{content:"";position:absolute;inset:-2px;border-radius:inherit;box-shadow:0 0 0 7px rgba(var(--tg),.1),0 0 44px rgba(var(--tg),.6);opacity:0;animation:tour-pulse 2.4s ease-in-out infinite}

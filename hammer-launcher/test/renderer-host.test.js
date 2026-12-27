@@ -45,7 +45,8 @@ async function withLauncher({ hosts = [], tunnel = null, zone = 'hammerclient.co
     if (lang === 'en') await page.addInitScript((dict) => (window.hs.i18n = { ...window.hs.i18n, lang: 'en', dict }), DICTIONARY);
     await page.goto(PAGE);
     await page.waitForSelector('#app:not(.booting)');
-    await page.locator('.nav-item[data-page="host"]').click();
+    await page.locator('.nav-item[data-page="servers"]').click();
+    await page.locator('#subtabs .subtab[data-page="host"]').click();
     const until = (fn, value) => page.waitForFunction(fn, value, { timeout: 10000 });
     const tab = (id) => page.locator(`.hub-tab[data-tab="${id}"]`).click();
     await walk({ page, until, tab });
@@ -128,7 +129,7 @@ ui('the first server: the window asks for the EULA, offers the version played no
     assert.deepEqual([made.kind, made.eula, made.fields, made.world], ['vanilla', true, { 'white-list': true }, null]);
     assert.equal(await page.locator('.hub-tab[data-tab="addons"]').count(), 0, 'plain Minecraft has no plugins');
     // the rest of the window knows about it
-    assert.equal(await page.locator('.nav-item[data-page="host"] .nav-live').count(), 1);
+    assert.equal(await page.locator('.nav-item[data-page="servers"] .nav-live').count(), 1);
     assert.equal(await page.locator('.act-row[data-act="host"] b').textContent(), 'Nasz serwer');
     // the address: the page of playit.gg opens once, and the address comes by itself
     await page.locator('[data-act="link"]').click();
