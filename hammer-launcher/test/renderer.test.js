@@ -1912,7 +1912,7 @@ ui('Polecane serwery: „Serwer specjalny” first in a golden frame with a ligh
     { id: 'zwykly', name: 'Zwykły', address: 'mc.zwykly.pl', description: 'Drugi na liście.', tags: ['partner'], icon: null, mc: '1.21.4', loader: null, pack: null, bumped: true, bumpedUntil: Date.now() + 3600e3 },
     { id: 'trzeci', name: 'Trzeci', address: 'mc.trzeci.pl', description: 'Trzeci na liście.', tags: ['partner'], icon: null, mc: null, loader: null, pack: null },
   ]);
-  await withLauncher({ patch: special }, async ({ page, nav }) => {
+  await withLauncher({ patch: special }, async ({ page, nav, until }) => {
     await nav('Serwery');
     const first = page.locator('.feat-grid .feat').first();
     await first.locator('.fx-ring i').waitFor({ state: 'attached' });
@@ -1923,10 +1923,9 @@ ui('Polecane serwery: „Serwer specjalny” first in a golden frame with a ligh
     const grid = await page.locator('.feat-grid').boundingBox();
     const box = await first.boundingBox();
     assert.ok(Math.abs(box.width - grid.width) < 2, 'it has the whole width');
-    const light = () => first.locator('.fx-ring i').evaluate((e) => getComputedStyle(e).transform);
-    const at = await light();
-    await page.waitForTimeout(250);
-    assert.notEqual(await light(), at, 'the light runs round');
+    // the light runs round (waited for, not measured: a busy machine draws few frames)
+    const at = await first.locator('.fx-ring i').evaluate((e) => getComputedStyle(e).transform);
+    await until((was) => getComputedStyle(document.querySelector('.feat.special .fx-ring i')).transform !== was, at);
     if (process.env.SHOTS) await page.locator('.featured').screenshot({ path: process.env.SHOTS });
   });
 });
