@@ -66,7 +66,8 @@ final class LegacyGfx implements Gfx {
     }
 
     static Identifier id(String texture) {
-        return TEXTURES.computeIfAbsent(texture, t -> new Identifier("hammerclient", "textures/" + t + ".png"));
+        // (a picture of the game's own is named in full: "minecraft:skins/…" – a player's face)
+        return TEXTURES.computeIfAbsent(texture, t -> t.indexOf(':') > 0 ? new Identifier(t) : new Identifier("hammerclient", "textures/" + t + ".png"));
     }
 
     @Override
@@ -117,6 +118,32 @@ final class LegacyGfx implements Gfx {
         b.vertex(x1, y1, 0).color(argbTop >> 16 & 255, argbTop >> 8 & 255, argbTop & 255, argbTop >>> 24).next();
         b.vertex(x1, y2, 0).color(argbBottom >> 16 & 255, argbBottom >> 8 & 255, argbBottom & 255, argbBottom >>> 24).next();
         b.vertex(x2, y2, 0).color(argbBottom >> 16 & 255, argbBottom >> 8 & 255, argbBottom & 255, argbBottom >>> 24).next();
+        t.draw();
+        GlStateManager.shadeModel(GL11.GL_FLAT);
+        GlStateManager.enableTexture();
+    }
+
+    @Override
+    public void mesh(String texture, float[] xy, float[] uv, int[] argb, int corners) {
+        if (corners <= 0) return;
+        flush();
+        if (texture == null) GlStateManager.disableTexture();
+        else {
+            mc.getTextureManager().bindTexture(id(texture));
+            GlStateManager.enableTexture();
+        }
+        GlStateManager.enableBlend();
+        GlStateManager.shadeModel(GL11.GL_SMOOTH);
+        GlStateManager.color(1f, 1f, 1f, 1f);
+        Tessellator t = Tessellator.getInstance();
+        BufferBuilder b = t.getBuffer();
+        b.begin(GL11.GL_QUADS, texture == null ? VertexFormats.POSITION_COLOR : VertexFormats.POSITION_TEXTURE_COLOR);
+        for (int i = 0; i < corners; i++) {
+            int c = argb[i];
+            b.vertex(xy[i * 2], xy[i * 2 + 1], 0);
+            if (texture != null) b.texture(uv[i * 2], uv[i * 2 + 1]);
+            b.color(c >> 16 & 255, c >> 8 & 255, c & 255, c >>> 24).next();
+        }
         t.draw();
         GlStateManager.shadeModel(GL11.GL_FLAT);
         GlStateManager.enableTexture();

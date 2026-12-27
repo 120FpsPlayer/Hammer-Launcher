@@ -40,7 +40,10 @@ final class GfxImpl implements Gfx {
     //#endif
     private Minecraft mc;
 
+    private GuiGraphicsExtractor raw;
+
     void begin(GuiGraphicsExtractor graphics) {
+        raw = graphics;
         //#if MC >= 1.20
         g = graphics;
         //#else
@@ -55,10 +58,15 @@ final class GfxImpl implements Gfx {
         flush();
         paint();
         g = null;
+        raw = null;
     }
 
     private static Identifier id(String texture) {
-        return TEXTURES.computeIfAbsent(texture, t -> Identifier.fromNamespaceAndPath("hammerclient", "textures/" + t + ".png"));
+        return TEXTURES.computeIfAbsent(texture, t -> {
+            // a picture of the game's own, named in full ("minecraft:skins/…" – a player's face)
+            int colon = t.indexOf(':');
+            return colon > 0 ? Identifier.fromNamespaceAndPath(t.substring(0, colon), t.substring(colon + 1)) : Identifier.fromNamespaceAndPath("hammerclient", "textures/" + t + ".png");
+        });
     }
 
     @Override
@@ -76,19 +84,176 @@ final class GfxImpl implements Gfx {
         return (double) mc.getWindow().getGuiScale();
     }
 
+    //#if MC >= 1.21.2
     @Override
     public void fill(int x1, int y1, int x2, int y2, int argb) {
-        flush();
         next(DrawOrder.FILL);
         g.fill(x1, y1, x2, y2, argb);
     }
 
     @Override
     public void gradient(int x1, int y1, int x2, int y2, int argbTop, int argbBottom) {
-        flush();
         next(DrawOrder.FILL);
         g.fillGradient(x1, y1, x2, y2, argbTop, argbBottom);
     }
+    //#else
+    // (plain areas go with the meshes: one draw for a whole panel, in the order they were asked for)
+    @Override
+    public void fill(int x1, int y1, int x2, int y2, int argb) {
+        gradient(x1, y1, x2, y2, argb, argb);
+    }
+
+    @Override
+    public void gradient(int x1, int y1, int x2, int y2, int argbTop, int argbBottom) {
+        float left = Math.min(x1, x2), right = Math.max(x1, x2), top = Math.min(y1, y2), bottom = Math.max(y1, y2);
+        colors();
+        Matrix4f m = g.pose().last().pose();
+        plain(m, left, top, argbTop);
+        plain(m, left, bottom, argbBottom);
+        plain(m, right, bottom, argbBottom);
+        plain(m, right, top, argbTop);
+    }
+    //#endif
+
+    // ───────────── the picture behind our glass ─────────────
+
+    @Override
+    public String glass() {
+        return GlassBlur.texture();
+    }
+
+    @Override
+    public boolean glassFlipped() {
+        return true; // a target of the game: its first line is the lowest one
+    }
+
+    @Override
+    public void glassBehind() {
+        flush();
+        paint();
+        GlassBlur.behind(raw);
+    }
+
+    //#if MC >= 1.21.6
+    @Override
+    public void mesh(String texture, float[] xy, float[] uv, int[] argb, int corners) {
+        if (corners <= 0) return;
+        net.minecraft.client.gui.render.TextureSetup setup;
+        if (texture == null) setup = net.minecraft.client.gui.render.TextureSetup.noTexture();
+        else if (texture.equals(GlassBlur.TEXTURE)) setup = GlassBlur.setup();
+        else {
+            //#if MC >= 26.4
+            net.minecraft.client.renderer.texture.TextureHandle t = mc.getTextureManager().getTexture(id(texture));
+            setup = net.minecraft.client.gui.render.TextureSetup.singleTexture(t.textureView(), t.sampler());
+            //#elif MC >= 1.21.11
+            net.minecraft.client.renderer.texture.AbstractTexture t = mc.getTextureManager().getTexture(id(texture));
+            setup = net.minecraft.client.gui.render.TextureSetup.singleTexture(t.getTextureView(), t.getSampler());
+            //#else
+            setup = net.minecraft.client.gui.render.TextureSetup.singleTexture(mc.getTextureManager().getTexture(id(texture)).getTextureView());
+            //#endif
+        }
+        if (setup == null) return;
+        // the game draws the whole frame later: the shape is kept until then
+        org.joml.Matrix3x2f pose = new org.joml.Matrix3x2f(g.pose());
+        float x0 = Float.MAX_VALUE, y0 = Float.MAX_VALUE, x1 = -Float.MAX_VALUE, y1 = -Float.MAX_VALUE;
+        for (int i = 0; i < corners; i++) {
+            float x = xy[i * 2], y = xy[i * 2 + 1];
+            float sx = pose.m00() * x + pose.m10() * y + pose.m20(), sy = pose.m01() * x + pose.m11() * y + pose.m21();
+            x0 = Math.min(x0, sx);
+            y0 = Math.min(y0, sy);
+            x1 = Math.max(x1, sx);
+            y1 = Math.max(y1, sy);
+        }
+        int left = (int) Math.floor(x0), top = (int) Math.floor(y0);
+        net.minecraft.client.gui.navigation.ScreenRectangle bounds = new net.minecraft.client.gui.navigation.ScreenRectangle(left, top, (int) Math.ceil(x1) - left, (int) Math.ceil(y1) - top);
+        net.minecraft.client.gui.navigation.ScreenRectangle clip = clips.peek();
+        if (clip != null) {
+            bounds = clip.intersection(bounds);
+            if (bounds == null) return; // scrolled out of sight
+        }
+        Shape shape = new Shape(setup, pose, java.util.Arrays.copyOf(xy, corners * 2), texture == null ? null : java.util.Arrays.copyOf(uv, corners * 2),
+                java.util.Arrays.copyOf(argb, corners), clip, bounds);
+        //#if MC >= 26.1
+        ((pl.hammershop.client.fabric.mixin.GuiGraphicsAccessor) g).getHammerState().addGuiElement(shape);
+        //#else
+        ((pl.hammershop.client.fabric.mixin.GuiGraphicsAccessor) g).getHammerState().submitGuiElement(shape);
+        //#endif
+    }
+
+    private final java.util.ArrayDeque<net.minecraft.client.gui.navigation.ScreenRectangle> clips = new java.util.ArrayDeque<>();
+
+    /** One mesh as the game's GUI keeps it until the frame is drawn. */
+    private record Shape(net.minecraft.client.gui.render.TextureSetup textureSetup, org.joml.Matrix3x2f pose, float[] xy, float[] uv, int[] argb,
+                         net.minecraft.client.gui.navigation.ScreenRectangle scissorArea, net.minecraft.client.gui.navigation.ScreenRectangle bounds)
+            implements net.minecraft.client.renderer.state.gui.GuiElementRenderState {
+        @Override
+        //#if MC >= 26.4
+        public GuiPipeline pipeline() {
+            return uv == null ? GuiPipeline.DEFAULT : GuiPipeline.TEXTURED;
+        }
+        //#elif MC >= 26.3
+        public com.mojang.renderpearl.api.pipeline.RenderPipeline pipeline() {
+            return uv == null ? RenderPipelines.GUI : RenderPipelines.GUI_TEXTURED;
+        }
+        //#else
+        public com.mojang.blaze3d.pipeline.RenderPipeline pipeline() {
+            return uv == null ? RenderPipelines.GUI : RenderPipelines.GUI_TEXTURED;
+        }
+        //#endif
+
+        @Override
+        //#if MC >= 1.21.9
+        public void buildVertices(com.mojang.blaze3d.vertex.VertexConsumer to) {
+        //#else
+        public void buildVertices(com.mojang.blaze3d.vertex.VertexConsumer to, float z) {
+        //#endif
+            for (int i = 0; i < argb.length; i++) {
+                //#if MC >= 1.21.9
+                com.mojang.blaze3d.vertex.VertexConsumer v = to.addVertexWith2DPose(pose, xy[i * 2], xy[i * 2 + 1]);
+                //#else
+                com.mojang.blaze3d.vertex.VertexConsumer v = to.addVertexWith2DPose(pose, xy[i * 2], xy[i * 2 + 1], z);
+                //#endif
+                if (uv != null) v.setUv(uv[i * 2], uv[i * 2 + 1]);
+                v.setColor(argb[i]);
+            }
+        }
+    }
+    //#elif MC >= 1.21.2
+    @Override
+    public void mesh(String texture, float[] xy, float[] uv, int[] argb, int corners) {
+        if (corners <= 0) return;
+        next(texture == null ? DrawOrder.FILL : texture);
+        com.mojang.blaze3d.vertex.VertexConsumer to = ((pl.hammershop.client.fabric.mixin.GuiGraphicsAccessor) g).getHammerSource()
+                .getBuffer(texture == null ? RenderType.gui() : RenderType.guiTextured(id(texture)));
+        org.joml.Matrix4f m = g.pose().last().pose();
+        for (int i = 0; i < corners; i++) {
+            com.mojang.blaze3d.vertex.VertexConsumer v = to.addVertex(m, xy[i * 2], xy[i * 2 + 1], 0f);
+            if (texture != null) v.setUv(uv[i * 2], uv[i * 2 + 1]);
+            v.setColor(argb[i]);
+        }
+    }
+    //#else
+    @Override
+    public void mesh(String texture, float[] xy, float[] uv, int[] argb, int corners) {
+        if (corners <= 0) return;
+        if (texture == null) colors();
+        else colored(id(texture));
+        Matrix4f m = g.pose().last().pose();
+        if (texture == null) {
+            for (int i = 0; i < corners; i++) plain(m, xy[i * 2], xy[i * 2 + 1], argb[i]);
+            return;
+        }
+        for (int i = 0; i < corners; i++) {
+            //#if MC >= 1.21
+            batch.addVertex(m, xy[i * 2], xy[i * 2 + 1], 0).setUv(uv[i * 2], uv[i * 2 + 1]).setColor(argb[i]);
+            //#elif MC >= 1.17
+            batch.vertex(m, xy[i * 2], xy[i * 2 + 1], 0).uv(uv[i * 2], uv[i * 2 + 1]).color((argb[i] >> 16) & 255, (argb[i] >> 8) & 255, argb[i] & 255, argb[i] >>> 24).endVertex();
+            //#else
+            batch.vertex(m, xy[i * 2], xy[i * 2 + 1], 0).color((argb[i] >> 16) & 255, (argb[i] >> 8) & 255, argb[i] & 255, argb[i] >>> 24).uv(uv[i * 2], uv[i * 2 + 1]).endVertex();
+            //#endif
+        }
+    }
+    //#endif
 
     // 1.21.2 – 1.21.5 collect the drawing by kind, and a mod like ImmediatelyFast keeps the kinds apart for the whole HUD:
     // there what is drawn later must wait until what lies under it is painted (see DrawOrder). Older versions paint our
@@ -138,6 +303,52 @@ final class GfxImpl implements Gfx {
     //#endif
     private Identifier batchTexture;
     private int batchColor;
+    /** What the open batch holds: pictures in one tint, plain colours, or pictures with a colour per corner. */
+    private static final int TINTED = 0, PLAIN = 1, COLORED = 2;
+    private int batchKind;
+
+    private void open(int kind) {
+        batchKind = kind;
+        //#if MC >= 1.17
+        VertexFormat format = kind == TINTED ? DefaultVertexFormat.POSITION_TEX : kind == PLAIN ? DefaultVertexFormat.POSITION_COLOR : DefaultVertexFormat.POSITION_TEX_COLOR;
+        //#else
+        VertexFormat format = kind == TINTED ? DefaultVertexFormat.POSITION_TEX : kind == PLAIN ? DefaultVertexFormat.POSITION_COLOR : DefaultVertexFormat.POSITION_COLOR_TEX;
+        //#endif
+        //#if MC >= 1.21
+        batch = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, format);
+        //#else
+        // our own builder: the game's shared one may be needed by a screen drawn while ours is still open
+        batch = OWN;
+        //#if MC >= 1.17
+        batch.begin(VertexFormat.Mode.QUADS, format);
+        //#else
+        batch.begin(org.lwjgl.opengl.GL11.GL_QUADS, format);
+        //#endif
+        //#endif
+    }
+
+    /** A batch of plain colours is open. */
+    private void colors() {
+        if (batch != null && batchKind == PLAIN) return;
+        flush();
+        open(PLAIN);
+    }
+
+    /** A batch of this picture with a colour per corner is open. */
+    private void colored(Identifier id) {
+        if (batch != null && batchKind == COLORED && id.equals(batchTexture)) return;
+        flush();
+        batchTexture = id;
+        open(COLORED);
+    }
+
+    private void plain(Matrix4f m, float x, float y, int c) {
+        //#if MC >= 1.21
+        batch.addVertex(m, x, y, 0).setColor(c);
+        //#else
+        batch.vertex(m, x, y, 0).color((c >> 16) & 255, (c >> 8) & 255, c & 255, c >>> 24).endVertex();
+        //#endif
+    }
 
     private void flush() {
         if (batch == null) return;
@@ -151,15 +362,24 @@ final class GfxImpl implements Gfx {
         //#endif
         batch = null;
         if (mesh == null) return;
-        int c = batchColor;
+        int c = batchKind == TINTED ? batchColor : -1;
         //#if MC >= 1.17
-        RenderSystem.setShaderTexture(0, batchTexture);
-        RenderSystem.setShader(GameRenderer::getPositionTexShader);
+        if (batchKind != PLAIN) RenderSystem.setShaderTexture(0, batchTexture);
+        if (batchKind == TINTED) RenderSystem.setShader(GameRenderer::getPositionTexShader);
+        else if (batchKind == PLAIN) RenderSystem.setShader(GameRenderer::getPositionColorShader);
+        else RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
+        //#if MC < 1.19.4
+        if (batchKind == PLAIN) RenderSystem.disableTexture();
+        //#endif
         RenderSystem.setShaderColor(((c >> 16) & 255) / 255f, ((c >> 8) & 255) / 255f, (c & 255) / 255f, (c >>> 24) / 255f);
         //#else
         // (1.16 and older draw with the fixed-function pipeline; its alpha test would cut soft edges the same way)
-        Minecraft.getInstance().getTextureManager().bind(batchTexture);
-        RenderSystem.enableTexture();
+        if (batchKind == PLAIN) RenderSystem.disableTexture();
+        else {
+            Minecraft.getInstance().getTextureManager().bind(batchTexture);
+            RenderSystem.enableTexture();
+        }
+        RenderSystem.shadeModel(org.lwjgl.opengl.GL11.GL_SMOOTH);
         RenderSystem.alphaFunc(org.lwjgl.opengl.GL11.GL_GREATER, 0f);
         RenderSystem.color4f(((c >> 16) & 255) / 255f, ((c >> 8) & 255) / 255f, (c & 255) / 255f, (c >>> 24) / 255f);
         //#endif
@@ -172,8 +392,13 @@ final class GfxImpl implements Gfx {
         //#endif
         //#if MC >= 1.17
         RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
+        //#if MC < 1.19.4
+        if (batchKind == PLAIN) RenderSystem.enableTexture();
+        //#endif
         //#else
         RenderSystem.color4f(1f, 1f, 1f, 1f);
+        RenderSystem.shadeModel(org.lwjgl.opengl.GL11.GL_FLAT);
+        RenderSystem.enableTexture();
         RenderSystem.defaultAlphaFunc();
         //#endif
     }
@@ -181,21 +406,11 @@ final class GfxImpl implements Gfx {
     @Override
     public void image(String texture, int x, int y, int w, int h, float u, float v, int uw, int vh, int texW, int texH, int argb) {
         Identifier id = id(texture);
-        if (batch == null || argb != batchColor || !id.equals(batchTexture)) {
+        if (batch == null || batchKind != TINTED || argb != batchColor || !id.equals(batchTexture)) {
             flush();
             batchTexture = id;
             batchColor = argb;
-            //#if MC >= 1.21
-            batch = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
-            //#else
-            // our own builder: the game's shared one may be needed by a screen drawn while ours is still open
-            batch = OWN;
-            //#if MC >= 1.17
-            batch.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
-            //#else
-            batch.begin(org.lwjgl.opengl.GL11.GL_QUADS, DefaultVertexFormat.POSITION_TEX);
-            //#endif
-            //#endif
+            open(TINTED);
         }
         Matrix4f m = g.pose().last().pose();
         float u0 = u / texW;
@@ -299,6 +514,7 @@ final class GfxImpl implements Gfx {
         g.pose().identity();
         g.enableScissor(x1, y1, x2, y2);
         g.pose().popMatrix();
+        clips.push(new net.minecraft.client.gui.navigation.ScreenRectangle(x1, y1, x2 - x1, y2 - y1)); // (already cut to the one around it, see Draw.clip)
         //#elif MC >= 1.21.2
         g.pose().pushPose();
         g.pose().setIdentity();
@@ -314,5 +530,8 @@ final class GfxImpl implements Gfx {
         flush();
         paint();
         g.disableScissor();
+        //#if MC >= 1.21.6
+        if (!clips.isEmpty()) clips.pop();
+        //#endif
     }
 }

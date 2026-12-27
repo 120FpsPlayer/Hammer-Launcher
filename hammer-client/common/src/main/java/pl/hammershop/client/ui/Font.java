@@ -36,8 +36,8 @@ public enum Font {
      * hold anything – those are drawn with the game's own font instead.
      */
     public boolean covers(String text) {
-        Atlas a = atlases[0];
-        for (int i = 0; i < text.length(); i++) if (!a.glyphs.containsKey((int) text.charAt(i))) return false;
+        java.util.BitSet has = atlases[0].has;
+        for (int i = 0; i < text.length(); i++) if (!has.get(text.charAt(i))) return false;
         return true;
     }
 
@@ -59,6 +59,8 @@ public enum Font {
         /** code point → x, y, w, h, xOffset, yOffset, advance (atlas pixels) */
         private final Map<Integer, float[]> glyphs = new HashMap<>();
         private final float[] fallback;
+        /** The characters there are, for a quick look (asked for every word of the HUD). */
+        private final java.util.BitSet has = new java.util.BitSet();
 
         private Atlas(String name, JsonObject json) {
             texture = "font/" + name;
@@ -71,6 +73,7 @@ public enum Font {
                 float[] g = new float[7];
                 for (int i = 0; i < 7; i++) g[i] = e.getValue().getAsJsonArray().get(i).getAsFloat();
                 glyphs.put(Integer.parseInt(e.getKey()), g);
+                has.set(Integer.parseInt(e.getKey()));
             }
             fallback = glyphs.getOrDefault((int) '?', new float[] {0, 0, 0, 0, 0, 0, size / 2f});
         }

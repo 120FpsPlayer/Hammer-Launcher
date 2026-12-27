@@ -41,6 +41,36 @@ public interface Gfx {
     /** Turns what follows round the origin, clockwise (radians). Inside a push / pop, and only for pictures and fills. */
     void rotate(float radians);
 
+    /**
+     * Quads with corners of their own – four after each other, in the order top-left, bottom-left, bottom-right, top-right
+     * (the other way round the game would take them for the back of something). `xy` holds x, y per corner in the current
+     * space, `uv` u, v per corner as shares (0–1) of the texture, `argb` one colour per corner; `corners` says how many of
+     * them count. Without a texture (null) the quads are plain colour and `uv` is not read. The arrays may be used again
+     * by the caller right after this call.
+     */
+    void mesh(String texture, float[] xy, float[] uv, int[] argb, int corners);
+
+    /**
+     * The blurred picture of what lies behind our glass, as a texture for {@link #mesh} that covers the whole screen –
+     * u to the right, v downwards when {@link #glassFlipped} is false. null when there is none (this game version cannot
+     * make one, it failed, or this is the first frame): glass is then only tinted.
+     */
+    default String glass() {
+        return null;
+    }
+
+    /** The blurred picture stands on its head (v = 0 is the bottom of the screen), as the game's own targets do. */
+    default boolean glassFlipped() {
+        return false;
+    }
+
+    /**
+     * Everything drawn until now – the world, the HUD, the picture of a menu – is what lies behind the glass drawn from now
+     * on. Only for our own screens, once per frame; without it the glass shows the world alone.
+     */
+    default void glassBehind() {
+    }
+
     /** Clips to a rectangle given in untransformed GUI-scaled pixels (the matrix stack does not apply). */
     void clip(int x1, int y1, int x2, int y2);
 

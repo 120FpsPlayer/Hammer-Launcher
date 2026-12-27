@@ -24,6 +24,8 @@
     "FramerateMixin",
     "GameModeMixin",
     "GameRendererAccessor",
+    "GlassBehindMixin",
+    "GuiGraphicsAccessor",
     "HandsMixin",
     "HudMixin",
     "ItemPhysicsMixin",
