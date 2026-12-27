@@ -1932,11 +1932,15 @@ ui('Polecane serwery: „Serwer specjalny” first in a golden frame with a ligh
     assert.equal(await page.locator('.feat-grid .feat').count(), 2, 'the others take turns under it');
     assert.equal(await page.locator('.feat-turns').count(), 1, 'the turns of the others are still said');
     // above everything else on the page – the player's own list and the other servers – and across its whole width
-    await page.locator('.server-row').first().waitFor();
-    const at0 = await page.evaluate(() => { const box = (q) => { const r = document.querySelector(q).getBoundingClientRect(); return [r.top, r.bottom, r.width]; }; return { gold: box('.feat.special'), grid: box('.feat-grid'), own: box('.server-row'), page: box('.split-page')[2] }; });
-    assert.ok(at0.gold[1] <= at0.grid[0] && at0.gold[1] <= at0.own[0] && Math.abs(at0.gold[2] - at0.page) < 2, JSON.stringify(at0));
+    // (measured inside the page in one go: the cards are drawn anew with every ping answer)
+    await until(() => {
+      const box = (q) => document.querySelector(q)?.getBoundingClientRect();
+      const [gold, grid, own, all] = ['.feat.special', '.feat-grid', '.server-row', '.split-page'].map(box);
+      return Boolean(gold && grid && own) && gold.bottom <= grid.top && gold.bottom <= own.top && Math.abs(gold.width - all.width) < 2;
+    });
     // the light runs round (waited for, not measured: a busy machine draws few frames)
-    const at = await first.locator('.fx-ring i').evaluate((e) => getComputedStyle(e).transform);
+    const turn = () => page.evaluate(() => getComputedStyle(document.querySelector('.feat.special .fx-ring i')).transform);
+    const at = await turn();
     await until((was) => getComputedStyle(document.querySelector('.feat.special .fx-ring i')).transform !== was, at);
     // on Graj it stands by itself too, small, with the same frame – not behind a tab
     await nav('Graj');

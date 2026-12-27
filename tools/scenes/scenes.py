@@ -374,36 +374,45 @@ def konsola():
 def _sezon(theme):
     fire = theme == 1; ice = theme == 2
     A1, A2, trim, glow, sky = (('dbrick', 'sbrick', 'gold', 'lava', DUSK) if fire else ('deep', 'dbrick', 'ice', 'ice', [(0, '101c3c'), (.24, '28508a'), (.29, '6ac8d8'), (.33, '58e0b8'), (.40, '3a70b8'), (.5, 'a060c8'), (.64, '2c2a70'), (1, '0c1034')]) if ice else ('deep', 'dbrick', 'white', 'purple', [(0, '04202c'), (.24, '0a4a5c'), (.30, '2a9aa0'), (.38, '1a7090'), (.55, '0c3a60'), (1, '04142c')]))
-    m = mats(lava=.95, lamp=2.0, win=1.6); w = {}; hall(w, 16, -11, 16, 17, (0, 12.6, 5.0), A1, A2)
+    m = mats(lava=.95, lamp=2.0, win=1.6); w = {}; hall(w, 16, -11, 16, 17, (0, 9.2, 5.8), A1, A2)
     for x in range(-16, 17):
         for y in range(-11, 17): w[(x, y, -1)] = A1 if (x//2+y//2) % 2 else A2
         for z in range(26):
             if w.get((x, 16, z)) == 'gold': w[(x, 16, z)] = trim
-    for i in range(10):
-        for x in range(-3-(9-i)//4, 4+(9-i)//4):
-            for y in range(1+i, 13):
-                w[(x, y, i)] = trim if abs(x) == 3+(9-i)//4 or y == 1+i and i % 3 == 2 else ('red' if fire else 'lp' if ice else 'blue') if abs(x) < 2 else 'snow' if ice else A2
-    podium_z = 10
-    for s in (-1, 1):
-        for i, (x, y, h) in enumerate(((7, 1, 3), (9, 6, 5), (11, 11, 7))):
-            for z in range(h): box(w, s*x-(1 if s < 0 else 0), y, z, s*x+(1 if s > 0 else 0), y+1, z, A1)
-            box(w, s*x-(1 if s < 0 else 0), y, h, s*x+(1 if s > 0 else 0), y+1, h, trim); w[(s*x, y, h+1)] = glow
-        for z in range(3, 13):
-            for y in (3, 4, 5): w[(s*15, y, z)] = 'red' if fire else 'lp' if ice else 'blue'
+    rug = 'red' if fire else 'lp' if ice else 'blue'
+    for i in range(4):                          # four broad steps up to the winner's place
+        for x in range(-4-(3-i), 5+(3-i)):
+            for y in range(1+i, 12): w[(x, y, i)] = rug if abs(x) < 2 else trim if abs(x) == 2 or abs(x) == 4+(3-i) or (i == 3 and y == 4) else 'snow' if ice else A2
+    for y in range(-11, 1):
+        for x in range(-1, 2): w[(x, y, -1)] = rug
+        for x in (-2, 2): w[(x, y, -1)] = trim
+    for s in (-1, 1):                           # two more prizes to its sides
+        for x in range(-2, 3):
+            for y in range(-2, 3):
+                r = abs(x)+abs(y)
+                if r < 4: w[(s*10+x, 5+y, 0)] = trim if r == 3 else A2
+                if r < 3:
+                    for z in (1, 2): w[(s*10+x, 5+y, z)] = A1 if z < 2 else trim
+        for y, h in ((11, 8), (14, 10)):
+            for z in range(h): box(w, s*7-(1 if s < 0 else 0), y, z, s*7+(1 if s > 0 else 0), y+1, z, A1 if z % 4 else trim)
+            w[(s*7, y, h)] = glow; w[(s*7+s, y, h)] = glow; w[(s*7, y+1, h)] = glow; w[(s*7+s, y+1, h)] = glow
+        for z in range(3, 14):
+            for y in (3, 4, 5): w[(s*15, y, z)] = rug
     mesh('hall', w, m)
     if not fire:
         q = random.Random(theme); c = {}
-        for i in range(26 if ice else 34):
-            bx, by = q.choice((-1, 1))*q.randint(8, 15), q.randint(-2, 14); h = q.randint(2, 7)
+        for i in range(22 if ice else 28):
+            bx, by = q.choice((-1, 1))*q.randint(12, 15), q.randint(-4, 14); h = q.randint(2, 8)
             for z in range(h): c[(bx, by, z)] = ('ice' if ice else q.choice(['purple', 'red', 'lp']))
         mesh('deco', c, m, 1, (0, 0, 0))
-    for x in (-5.4, 4.8): lantern(m, x, -1.5, 0, 2.2)
-    if fire: far_isles(m, ((4, 66, 12, 9, 22), (-16, 80, 16, 9, 25)))
+    for x in (-5.6, 5.0): lantern(m, x, -2.5, 0, 2.2)
+    if fire: far_isles(m, ((5, 66, 9, 9, 22), (-13, 84, 14, 9, 25)))
     world_sky(sky, 2.4 if fire else 1.5); col = 'ffb166' if fire else 'cfe8ff' if ice else '7fe0e0'
-    light('SUN', (0, 0, 0), col, 10 if not ice else 4, look=(.04, -1, -.52), angle=.03); light('AREA', (0, -9, 13), 'ffe2bd' if fire else 'cfe4ff', 1500 if not ice else 520, 4, (0, 9, 9)); light('POINT', (0, 13, 13), 'ff9a40' if fire else 'a8d8ff' if ice else '50e0d0', 1400 if fire else 700, 1)
-    light('AREA', (-13, -9, 10), '8fa6ff' if fire else 'ff9fd8' if ice else '6a7bff', 900, 7, (0, 5, 5)); light('AREA', (13, -9, 10), 'ffb36b' if fire else '9fe0ff' if ice else '50d8c8', 900, 7, (0, 5, 5))
-    camera((0, -15.5, 6.4), (0, 6, 7.0), 25, dof=26, fstop=4)
-    go({1: '#ffb878', 2: '#cfe8ff', 3: '#8fe8e0'}[theme], {'main': anchor((0, 11.4, 10), 1.9)}, exposure=.2, sun=(.5, .30) if fire else None, start=34, density=150., rays=.36, bloom=.42 if fire else .30, haze=None if fire else [[.26, .44, .66], [.10, .12, .30]] if ice else [[.10, .42, .48], [.02, .10, .22]], horizon=.36)
+    light('SUN', (0, 0, 0), col, 10 if not ice else 4, look=(.04, -1, -.52), angle=.03); light('AREA', (0, -7, 11), 'ffe2bd' if fire else 'cfe4ff', 1200 if not ice else 520, 4, (0, 6, 5)); light('POINT', (0, 12, 7), 'ff9a40' if fire else 'a8d8ff' if ice else '50e0d0', 1200 if fire else 600, 1)
+    for s in (-1, 1): light('AREA', (s*9, -5, 9), 'ffe2bd' if fire else 'cfe4ff', 420, 2, (s*10, 5, 4))
+    light('AREA', (-13, -9, 10), '8fa6ff' if fire else 'ff9fd8' if ice else '6a7bff', 700, 7, (0, 5, 4)); light('AREA', (13, -9, 10), 'ffb36b' if fire else '9fe0ff' if ice else '50d8c8', 700, 7, (0, 5, 4))
+    camera((0, -15.5, 6.2), (0, 5.5, 5.75), 27, dof=21, fstop=4)
+    go({1: '#ffb878', 2: '#cfe8ff', 3: '#8fe8e0'}[theme], {'main': anchor((.5, 6, 4), 1.9), 'left': anchor((-9.5, 5.5, 3), 1.25, R_(18)), 'right': anchor((10.5, 5.5, 3), 1.25, R_(-18))}, exposure=.2, sun=(.5, .34) if fire else None, start=34, density=150., rays=.36, bloom=.42 if fire else .30, haze=None if fire else [[.26, .44, .66], [.10, .12, .30]] if ice else [[.10, .42, .48], [.02, .10, .22]], horizon=.36)
 def sezon_1(): _sezon(1)
 def sezon_2(): _sezon(2)
 def sezon_3(): _sezon(3)

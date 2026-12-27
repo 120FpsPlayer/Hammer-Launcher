@@ -373,6 +373,7 @@
   var FILTERS = {
     limited: function (t) { return Boolean(t.limited); },
     plus: function (t) { return t.plus; },
+    noplus: function (t) { return !t.plus && !t.item; },
     own: function (t) { return t.own; },
     off: function (t) { return !t.price; },
     none: function (t) { return !t.owners; },
@@ -393,7 +394,7 @@
     var over = Boolean(win.until && win.until <= now);
     var out = el('input', { type: 'checkbox' });
     out.checked = true;
-    var plus = !item && t.plus ? el('label', { class: 'check' }, [out, el('span', { text: ' Wyjmij z zestawu Hammer+ (rzecz z datą nie może w nim być)' })]) : null;
+    var plus = !item && t.plus ? el('label', { class: 'check' }, [out, el('span', { text: ' Wyjmij z Hammer+ (rzeczy z datą Hammer+ nie pożycza – kto nosi ją dzięki Hammer+, będzie musiał ją kupić)' })]) : null;
     var put = function (body) { return item ? A.api('PUT', 'codes/items/' + item.id, body) : A.api('PUT', 'shop/limited', Object.assign({ key: t.key }, body)); };
     var set = function () {
       if (!until.get() && !item) {
@@ -419,11 +420,11 @@
     var price = el('input', { type: 'number', min: '0', step: '1', value: t.own || t.item ? String(t.price == null ? '' : t.price) : '', placeholder: t.item ? 'tylko na kod' : pl(t.price), inputmode: 'numeric' });
     var plus = el('input', { type: 'checkbox' });
     plus.checked = t.plus;
-    plus.disabled = Boolean(t.plusFixed || t.limited);
+    plus.disabled = Boolean(t.plusFixed || t.plusNever || t.limited);
     return el('fieldset', { class: 'stack' }, [
       el('legend', { text: 'Sklep' }),
       el('label', {}, ['Cena w młotkach', price, el('span', { class: 'hint', text: t.item ? 'Puste = nie ma go w Sklepie, jest tylko na kod.' : 'Puste = cena standardowa, 0 = nie do kupienia.' })]),
-      t.item ? null : el('label', { class: 'check' }, [plus, el('span', { text: t.plusFixed ? ' Zawsze w Hammer+' : t.limited ? ' Rzecz z datą nie może być w Hammer+' : ' Za darmo z Hammer+' })]),
+      t.item ? null : el('label', { class: 'check' }, [plus, el('span', { text: t.plusFixed ? ' Zawsze w Hammer+' : t.plusNever ? ' Tytuł kosztuje młotki także z Hammer+' : t.limited ? ' Rzeczy z datą Hammer+ nie pożycza' : ' W Hammer+ (dopóki działa)' })]),
       el('div', { class: 'row' }, [btn('Zapisz', function () {
         var value = price.value.trim() === '' ? null : Number(price.value);
         var body = { items: {}, plus: {} };
@@ -465,7 +466,7 @@
       el('div', { class: 'things-pic' + (plate ? ' plate' : '') }, [T.picture(t)]),
       el('div', { class: 'grow stack-tight' }, [
         el('span', { class: 'muted small', text: t.item ? 'Przedmiot na kod · ' + t.item.code : t.groupName }), el('b', { class: 'things-name', text: t.name }),
-        el('span', { class: 'small', text: ['ma ' + people(t.owners), t.earned ? 'nie do kupienia – trzeba go zdobyć' : t.price ? pl(t.price) + ' 🔨' : 'nie do kupienia', t.plus ? 'za darmo z Hammer+' : '', t.waits ? 'od launchera ' + t.waits : ''].filter(Boolean).join(' · ') }),
+        el('span', { class: 'small', text: ['ma ' + people(t.owners), t.earned ? 'nie do kupienia – trzeba go zdobyć' : t.price ? pl(t.price) + ' 🔨' : 'nie do kupienia', t.plus ? 'w Hammer+' : '', t.waits ? 'od launchera ' + t.waits : ''].filter(Boolean).join(' · ') }),
       ]),
       el('button', { class: 'btn small', type: 'button', 'aria-label': 'Zamknij', text: '×', onclick: function () { all.key = null; drawAll(); } }),
     ]));

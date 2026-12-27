@@ -122,7 +122,9 @@ function boardPayload(guild, now = Date.now()) {
   if (deal && entry) {
     const covered = require('../web/plusset').covers(deal.key);
     const plusPrice = shop.withPlus(deal.price);
-    const plusLine = covered ? '\n> ⭐ Z Hammer+ masz ją za darmo' : plusPrice < deal.price ? `\n> ⭐ Z Hammer+ jeszcze taniej: **${num(plusPrice)} 🔨**` : '';
+    // (Hammer+ lends it while it runs; bought – also cheaper with Hammer+ – it stays for good)
+    const cheaper = plusPrice < deal.price ? `kupisz ją na zawsze za **${num(plusPrice)} 🔨**` : '';
+    const plusLine = covered ? `\n> ⭐ Z Hammer+ nosisz ją od razu${cheaper ? `, a ${cheaper}` : ''}` : cheaper ? `\n> ⭐ Z Hammer+ ${cheaper}` : '';
     // the price as a big heading: the old one crossed out, the new one beside it
     c.addTextDisplayComponents(
       T(
@@ -180,8 +182,9 @@ function boardPayload(guild, now = Date.now()) {
   const percent = shop.plusPercent();
   const daily = shop.settingsJson(now).daily;
   const perks = [
-    '4 oryginalne peleryny i po 4 pierwsze rzeczy z każdego rodzaju',
-    percent ? `wszystko inne w Sklepie **${percent}% taniej**` : '',
+    'nosisz **wszystko ze Sklepu** – bez tytułów i edycji limitowanych',
+    '**złota ścieżka w Sezonie** – nagroda na każdym z 30 poziomów',
+    percent ? `na zawsze kupujesz **${percent}% taniej**` : '',
     daily ? `**${num(daily)} 🔨 codziennie** za darmo` : '',
   ].filter(Boolean);
   // one plan a line; „Hammer+ / 7 dni” reads „7 dni” under the Hammer+ heading; the forever plan is marked
@@ -315,7 +318,7 @@ function newsPayload(guild, found, now = Date.now()) {
   const planLines = found.plans.map((id) => plans.find((p) => p.id === id)).filter(Boolean).map((p) => `> **${clean(p.name, 40)}** – ${money(p.price)}`);
   const plusLines = [...planLines, ...(found.daily ? [`> Z Hammer+ dostajesz teraz **${num(found.daily.now)} 🔨 codziennie** za darmo (było ${num(found.daily.was)})`] : [])];
   if (plusLines.length) parts.push(`### ${E('star')} ${planLines.length ? 'Nowy Hammer+' : 'Hammer+'}\n${capped(plusLines).join('\n')}\n`);
-  const thingLines = found.things.map(entryOf).filter(Boolean).map((x) => `> ${escapeMarkdown(shop.labelOf(x))} – **${num(shop.basePrice(x))} 🔨**`);
+  const thingLines = found.things.map(entryOf).filter(Boolean).map((x) => `> ${escapeMarkdown(shop.titleOf(x))} – **${num(shop.basePrice(x))} 🔨**`);
   if (thingLines.length) parts.push(`### ${E('sparkles')} Nowe w Sklepie\n${capped(thingLines).join('\n')}\n`);
 
   const dropLines = found.cheaper

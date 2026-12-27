@@ -259,7 +259,7 @@ test('an item with a number of pieces: the longest here get them first, the rest
 
 test('a limited edition that is over is given to nobody new, and what the form lacks is said', async () => {
   seed();
-  shop.setLimited({ key: 'pet/unicorn', until: Date.now() + DAY });
+  shop.setLimited({ outOfPlus: true, key: 'pet/unicorn', until: Date.now() + DAY });
   shop.setLimited({ key: 'pet/unicorn', end: true });
   const late = await admin('POST', 'things/drops', { parts: [{ type: 'thing', key: 'pet/unicorn' }], who: { type: 'all' } });
   assert.equal(late.status, 400);

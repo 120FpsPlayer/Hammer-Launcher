@@ -6,6 +6,7 @@
 const { db } = require('./helpers/setup');
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const { isSeason } = require('./helpers/seasonIds');
 const fs = require('node:fs');
 const path = require('node:path');
 const { FakeGuild } = require('./helpers/fakeDiscord');
@@ -89,7 +90,8 @@ test('the website describes the wardrobe, the Hammer+ set and the moods as the s
   const funkcje = page('funkcje');
   const things = shop.FOR_SALE;
   const count = (kind) => things.filter((t) => t.kind === kind).length;
-  const capes = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'hammer-launcher', 'src', 'renderer', 'assets', 'capes', 'capes.json'), 'utf8'));
+  // (the seasons' things are none of what the page sells – they stand at the end of the launcher's lists)
+  const capes = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'hammer-launcher', 'src', 'renderer', 'assets', 'capes', 'capes.json'), 'utf8')).filter((c) => !isSeason('cape', c.id));
   // the cape wall: the numbers of its heading, real names, a picture of each – and moving where the cape moves
   assert.match(funkcje, new RegExp(`${capes.length} peleryn, w tym ${capes.filter((c) => c.frames).length} ruchomych`));
   const wall = [...funkcje.matchAll(/<li( class="moving")?><i aria-hidden="true"><img loading="lazy" src="\/assets\/launcher\/cape-([a-z]+)\.png"[^>]*><\/i><b>([^<]+)<\/b><\/li>/g)].map((m) => [m[2], m[3], Boolean(m[1])]);
@@ -105,6 +107,7 @@ test('the website describes the wardrobe, the Hammer+ set and the moods as the s
   });
   // Styl: every graffiti and every title of the launcher stands on the page with its picture, the earned ones apart
   const styles = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'hammer-launcher', 'src', 'renderer', 'assets', 'styles', 'styles.json'), 'utf8'));
+  styles.sprays = styles.sprays.filter((x) => !isSeason('spray', x.id));
   const earned = require('../src/web/titles').EARNED.map((t) => t.id);
   const styl = funkcje.slice(funkcje.indexOf('id="styl"'), funkcje.indexOf('</section>', funkcje.indexOf('id="styl"')));
   const sprayWall = [...styl.matchAll(/styl\/(spray_[a-z]+)\.webp"[^>]*><b>([^<]+)<\/b>/g)].map((m) => [m[1], m[2]]);

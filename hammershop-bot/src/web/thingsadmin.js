@@ -65,7 +65,7 @@ function thingsJson(now) {
   const looks = rewards().looks().map((t) => {
     const s = set.get(t.key);
     return {
-      ...t, price: s ? s.price : null, own: Boolean(s?.own), plus: Boolean(s?.plus), ...(s?.plusFixed && { plusFixed: true }),
+      ...t, price: s ? s.price : null, own: Boolean(s?.own), plus: Boolean(s?.plus), ...(s?.plusFixed && { plusFixed: true }), ...(s?.plusNever && { plusNever: true }),
       owners: (owners.get(t.key) ?? 0) + (byTitle.get(t.key)?.earned ?? 0),
     };
   });
@@ -97,7 +97,7 @@ function overview(h, { owner, now = Date.now() }) {
 /** Everything one account has: from the wallet, from items on a code, the titles it earned. */
 function playerJson(h, account, now = Date.now()) {
   const known = store.communityPeek('players')?.[account.mc] ?? null;
-  const looks = new Map(rewards().looks().map((t) => [t.key, t]));
+  const looks = new Map([...rewards().looks().map((t) => [t.key, t]), ...rewards().seasonLooks()]);
   const out = new Map();
   for (const { item, owner } of codes.ownedBy(account.mc, now)) {
     const thing = item.type === 'sky' ? `sky/${item.sky}` : codes.thingOf(item);
@@ -108,7 +108,7 @@ function playerJson(h, account, now = Date.now()) {
     const picture = onCode && codes.keyOf(item) ? `/api/launcher/items/${codes.keyOf(item)}.png` : look?.picture ?? null;
     out.set(key, {
       key, name: item.name, group: look?.group ?? 'item', icon: look?.icon ?? '🎁', picture, ...(look?.moving && { moving: true }), at: owner.at ?? null, until: owner.until ?? null, ...(owner.n && { n: owner.n }),
-      via: item.earned ? 'earned' : onCode ? 'item' : 'wallet', owner: item.ref?.id === titles.OWNER.title,
+      via: item.earned ? 'earned' : onCode ? 'item' : item.season ? 'season' : 'wallet', ...(item.season && { season: item.season }), owner: item.ref?.id === titles.OWNER.title,
     });
   }
   return {
@@ -209,7 +209,7 @@ async function handle(req, res, url, h, { arg, method, owner, log, user }) {
     const from = store.communityPeek('players')?.[mc]?.name || shop.walletOf(mc)?.nick || mc.slice(0, 8);
     const onCode = /^item\/([0-9a-f]{10})$/.exec(key)?.[1] ?? (/^[0-9a-f]{10}$/.test(String(body.item ?? '')) ? body.item : null);
     const title = EARNED_KEY.exec(key)?.[1];
-    const name = onCode ? codes.findItem(onCode)?.name : rewards().looks().find((t) => t.key === key)?.label;
+    const name = onCode ? codes.findItem(onCode)?.name : (rewards().looks().find((t) => t.key === key) ?? rewards().seasonLooks().get(key))?.label;
     let gone = false;
     if (onCode) gone = codes.takeBack(onCode, mc);
     else {
