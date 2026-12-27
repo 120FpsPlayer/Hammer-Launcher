@@ -223,3 +223,18 @@ test('featured: kept for 5 minutes – and asked again half a minute after the n
   // Spread over up to 25 seconds by default, so the launchers do not all ask in the same second.
   assert.equal(SPREAD, 25_000);
 });
+
+test('featured: „Serwer specjalny” stays above the server that has the turn, only on a true `special`', () => {
+  const next = 1_800_000_000_000 + HOUR;
+  const at = 1_800_000_000_000;
+  const GOLD = { ...SMP, id: 'zloty', name: 'Złoty', address: 'zloty.example.pl', special: true };
+  // Wherever the website puts it, and whatever it says about bumps:
+  for (const order of [[GOLD, SKY, SMP], [SKY, SMP, GOLD]]) {
+    const answer = cleanAnswer(turn(order, 'hammer-smp', next - 2 * HOUR, next), at);
+    assert.deepEqual(answer.servers.map((s) => [s.id, s.special ?? false, s.bumped ?? false]), [['zloty', true, false], ['hammer-smp', false, true], ['skyblock', false, false]]);
+    assert.equal(answer.until, next);
+  }
+  // A special server never has the turn; without a turn it is first all the same.
+  assert.deepEqual(cleanAnswer(turn([SKY, GOLD], 'zloty', next - 2 * HOUR, next), at).servers.map((s) => [s.id, s.bumped ?? false]), [['zloty', false], ['skyblock', false]]);
+  assert.equal(cleanServer({ ...SMP, special: 'true' }).special, undefined);
+});

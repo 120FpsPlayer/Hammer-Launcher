@@ -5,7 +5,8 @@
  *
  *   GET health            { ok: true, plus } – plus: the Hammer+ signing key is configured
  *   GET featured          { servers: [{ id, name, address, description, tags, icon, mc, loader, pack, bumped }],
- *                         bumpedAt, nextBumpAt } – the servers from /featured in the order of their turns at the top
+ *                         bumpedAt, nextBumpAt } – the servers from /featured in the order of their turns at the top,
+ *                         above them the special ones (`special: true` – „Serwer specjalny” at a partner, 2.0.8)
  *                         (src/features/featured.js launcherList: every 2 hours the next one is first, `bumped: true`
  *                         on it; bumpedAt / nextBumpAt – ISO 8601 times of this turn and the next one, null with fewer
  *                         than two servers); public, cacheable for 5 minutes – never past the next turn
@@ -984,6 +985,7 @@ const MAX_NEWS = 12;
 const SALT = crypto.randomBytes(16);
 const visitorKey = (ip) => crypto.createHash('sha256').update(SALT).update(String(ip ?? '')).digest('base64').slice(0, 16);
 /** "Hammer-Launcher/2.6.0 (…)" → "2.6.0"; anything else → null. */
+const SPECIAL_SINCE = '2.0.8'; // the first launcher that draws „Serwer specjalny”
 const launcherVersion = (ua) => /^Hammer-?Launcher\/(\d{1,4}\.\d{1,4}\.\d{1,4})\b/i.exec(String(ua ?? ''))?.[1] ?? null;
 
 /** What GET news answers. */
@@ -1064,11 +1066,13 @@ async function api(req, res, url, { send, fail, limited, featured, publicUrl = (
 
   if (route === 'health') return send(res, 200, { ok: true, plus: plus.ready() });
   if (route === 'featured') {
-    const answer = featured();
+    // (a launcher from before „Serwer specjalny” puts the bumped server first by itself – featured.launcherList)
+    const by = launcherVersion(req.headers['user-agent']);
+    const answer = featured({ knowsSpecial: !by || !shop.olderThan(by, SPECIAL_SINCE) });
     const body = Array.isArray(answer) ? { servers: answer } : { servers: answer?.servers ?? [], bumpedAt: answer?.bumpedAt ?? null, nextBumpAt: answer?.nextBumpAt ?? null };
     // Kept by a cache for 5 minutes at most – and never past the next bump, so the new server on top shows right away.
     const turn = body.nextBumpAt ? Math.ceil((Date.parse(body.nextBumpAt) - Date.now()) / 1000) : Infinity;
-    return send(res, 200, body, { 'cache-control': `public, max-age=${Math.max(1, Math.min(300, turn))}` });
+    return send(res, 200, body, { 'cache-control': `public, max-age=${Math.max(1, Math.min(300, turn))}`, vary: 'User-Agent' });
   }
   if (route === 'news') {
     const version = launcherVersion(req.headers['user-agent']);

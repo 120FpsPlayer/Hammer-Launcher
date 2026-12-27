@@ -1608,6 +1608,10 @@ AI panel („Jarvis”) begins with nothing else.
     miesiąc, to idą nowe 30 poziomów … te rzeczy z tych 30 poziomów nie można już dostać, kupić”): never in the Sklep, Hammer+'s wardrobe, Okazja dnia, codes or giveaways; every past
     season stays remembered in /admin („zapamiętaj wszystkie te battle passy”) and only the owner may one day put a thing of it into the Sklep by hand, „żeby ludzie myśleli, że są OG”.
     Offered, not answered – not built: Hammer+ for a group of four, three days of Hammer+ to try, a dearer Hammer+ forever (it stays 50 zł). **Never paid random boxes**.
+  - **„Serwer specjalny”** (his wish of 27 December: „takie premium złote coś, co naokoło chodzi … zawsze na górze … przycisk tak czy nie … bumpy innych pod ten serwer … automatycznie
+    dodany na listę serwerów”): a box at the Minecraft part of a partner in /admin → Partnerstwa (`minecraft.special` → `featured.special`). Such a server stands above the turns (`featured.launcherList`;
+    a launcher before 2.0.8 gets the order without a bump mark, because it puts the bumped one first by itself), a golden frame with a running light on Serwery and Graj (`.feat.special`), and it is
+    added to the game's server list before a start – **once per instance; deleted anywhere, it never comes back** (`src/main/specialservers.js`, switch „Serwer specjalny na liście” in Ustawienia → Gra).
   - His first film (kjega16) is blocked in this container's country – he has to send it as a file.
 - **License: all rights reserved, repository stays public** (the owner's final decision, 9 December – MIT, GPL and a
   private repository were all tried that day and dropped; „nie można nic kopiować”). `LICENSE.md` (Polish, then

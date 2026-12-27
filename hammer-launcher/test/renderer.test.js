@@ -1906,6 +1906,31 @@ ui('A page left open past the end: the shelf and the open window change by thems
   });
 });
 
+ui('Polecane serwery: „Serwer specjalny” first in a golden frame with a light, the bumped one right under it', async () => {
+  const special = () => (window.__featured = [
+    { id: 'zloty', name: 'Złota Kraina', address: 'mc.zlota-kraina.pl', description: 'Partner z ramką.', tags: ['partner'], icon: null, mc: '1.21.4', loader: 'fabric', pack: null, special: true },
+    { id: 'zwykly', name: 'Zwykły', address: 'mc.zwykly.pl', description: 'Drugi na liście.', tags: ['partner'], icon: null, mc: '1.21.4', loader: null, pack: null, bumped: true, bumpedUntil: Date.now() + 3600e3 },
+    { id: 'trzeci', name: 'Trzeci', address: 'mc.trzeci.pl', description: 'Trzeci na liście.', tags: ['partner'], icon: null, mc: null, loader: null, pack: null },
+  ]);
+  await withLauncher({ patch: special }, async ({ page, nav }) => {
+    await nav('Serwery');
+    const first = page.locator('.feat-grid .feat').first();
+    await first.locator('.fx-ring i').waitFor({ state: 'attached' });
+    assert.match(await first.innerText(), /Złota Kraina[\s\S]*Serwer specjalny/);
+    assert.equal(await page.locator('.feat-grid .feat.special').count(), 1);
+    assert.match(await page.locator('.feat-grid .feat').nth(1).innerText(), /Zwykły[\s\S]*Podbity/);
+    assert.equal(await page.locator('.feat-turns').count(), 1, 'the turns of the others are still said');
+    const grid = await page.locator('.feat-grid').boundingBox();
+    const box = await first.boundingBox();
+    assert.ok(Math.abs(box.width - grid.width) < 2, 'it has the whole width');
+    const light = () => first.locator('.fx-ring i').evaluate((e) => getComputedStyle(e).transform);
+    const at = await light();
+    await page.waitForTimeout(250);
+    assert.notEqual(await light(), at, 'the light runs round');
+    if (process.env.SHOTS) await page.locator('.featured').screenshot({ path: process.env.SHOTS });
+  });
+});
+
 /* One Chromium for the whole file; every test has a window (and a fake launcher) of its own. */
 test.describe('the interface in Chromium', { concurrency: 4 }, () => {
   test.before(async () => {

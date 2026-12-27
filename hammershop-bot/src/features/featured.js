@@ -9,6 +9,8 @@
  *     (a partner's Minecraft server – src/features/partners.js – is one of them, with the tag „partner”; a streamer's
  *     own server too, with the tag „streamer”)
  *     id – from the name ("hammer-smp") · address – host or host:port, lowercase · tags – up to 6 short words
+ *     special – „Serwer specjalny” (true | left out): ticked in the panel at a partner's Minecraft server – always above the
+ *     others, with a golden frame in the launcher; it takes no turns, the bumps go on under it
  *     icon – an https picture or null · mc – "1.21.4" or null · loader – one of LOADERS or null · pack – a Modrinth slug / id or null
  *
  * Bumps („podbicie”): the servers take turns at the top of the launcher's list, so every one of them gets its time
@@ -18,6 +20,8 @@
  * the one on top, the next one of the cycle takes over at once. Which server is on top is kept in
  *   db.guild(id).featuredBump = { id, addedAt, slot }   (slot = Math.floor(time / BUMP_MS) of the moment it got there)
  * and moved on lazily, when the list is asked for (bump()). With fewer than two servers there is no turn (null).
+ * Special servers are not in the cycle: they stand above it all the time (two or more of them change places among
+ * themselves every slot, so each is first equally often).
  */
 
 const db = require('../lib/db');
@@ -115,7 +119,7 @@ function newId(guildId, name) {
  * The fields, checked and tidied → the entry as it is stored (without its id and who added it) – a UserError says what
  * is wrong. except: the id of the entry being changed (its own address is no clash, and it needs no free place).
  */
-function check(guildId, { name, address, description, tags = null, icon = null, mc = null, loader = null, pack = null }, { except = null } = {}) {
+function check(guildId, { name, address, description, tags = null, icon = null, mc = null, loader = null, pack = null, special = false }, { except = null } = {}) {
   const servers = list(guildId);
   const entry = {
     name: clean(name),
@@ -126,6 +130,7 @@ function check(guildId, { name, address, description, tags = null, icon = null, 
     mc: clean(mc) || null,
     loader: clean(loader).toLowerCase() || null,
     pack: parsePack(pack),
+    special: special === true,
   };
   if (!entry.name || entry.name.length > LIMITS.name) throw new UserError(`Nazwa serwera musi mieć od 1 do ${LIMITS.name} znaków.`);
   if (!entry.description || entry.description.length > LIMITS.description) throw new UserError(`Opis musi mieć od 1 do ${LIMITS.description} znaków.`);
@@ -178,20 +183,27 @@ const publicList = (guildId) =>
     mc: s.mc ?? null,
     loader: s.loader ?? null,
     pack: s.pack ?? null,
+    ...(s.special === true && { special: true }),
   }));
 
 /* ── bumps: every BUMP_HOURS the next server of the cycle stands first ── */
 
 /** The order of the turns: the oldest server first (addedAt, then id – the same order however the list was edited). */
 const before = (a, b) => (a.addedAt ?? 0) - (b.addedAt ?? 0) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
-const cycle = (guildId) => [...list(guildId)].sort(before);
+const cycle = (guildId) => list(guildId).filter((s) => s.special !== true).sort(before);
+/** The special servers in the order they stand in now: the first place goes round among them, one per slot. */
+function specials(guildId, now = Date.now()) {
+  const all = list(guildId).filter((s) => s.special === true).sort(before);
+  const from = all.length ? ((slotOf(now) % all.length) + all.length) % all.length : 0;
+  return [...all.slice(from), ...all.slice(0, from)];
+}
 const slotOf = (time) => Math.floor(time / BUMP_MS);
 /** „co 2 godziny” – how often the server on top changes, in words (the panel, Hammer AI and /featured say it). */
 const BUMP_EVERY = BUMP_HOURS === 1 ? 'co godzinę' : `co ${BUMP_HOURS} ${BUMP_HOURS % 10 >= 2 && BUMP_HOURS % 10 <= 4 && (BUMP_HOURS % 100 < 12 || BUMP_HOURS % 100 > 14) ? 'godziny' : 'godzin'}`;
 
 /**
  * The server on top now: { server, at, next } (at / next – when this turn began and when the next one comes, ms) –
- * null when there are fewer than two servers. Moves the kept pointer on by the slots that passed since it was last
+ * null when there are fewer than two servers to take turns (special ones do not). Moves the kept pointer on by the slots that passed since it was last
  * asked; the very first turn starts at the server the slot number points to (not always the oldest one).
  */
 function bump(guildId, now = Date.now()) {
@@ -227,16 +239,22 @@ function bump(guildId, now = Date.now()) {
  * then the ones whose turn comes next – each with `bumped` (true only for the first), and when that turn began and
  * when the next one comes (ISO 8601; null without a turn, i.e. with fewer than two servers). A launcher that knows
  * nothing about bumps (1.0.9) still shows the servers in this order.
+ * Special servers („Serwer specjalny”) come before all of them, `special: true` on each.
+ * knowsSpecial: false – for a launcher older than that (2.0.7 and before), which puts the server marked `bumped` first by
+ * itself: with a special server on the list it gets no mark and no times, so it keeps the order as sent.
  */
-function launcherList(guildId, now = Date.now()) {
+function launcherList(guildId, now = Date.now(), { knowsSpecial = true } = {}) {
   const top = bump(guildId, now);
-  const servers = publicList(guildId);
-  if (!top) return { servers: servers.map((s) => ({ ...s, bumped: false })), bumpedAt: null, nextBumpAt: null };
+  const above = specials(guildId, now).map((s) => s.id);
   const order = cycle(guildId).map((s) => s.id);
-  const first = order.indexOf(top.server.id);
-  const rank = (id) => (order.indexOf(id) - first + order.length) % order.length;
+  const first = top ? order.indexOf(top.server.id) : 0;
+  const rank = (id) => (above.includes(id) ? above.indexOf(id) - above.length : (order.indexOf(id) - first + order.length) % order.length);
+  const mark = Boolean(top) && (knowsSpecial || !above.length);
+  // (without a turn and without a special one the order stays the one of the list)
+  const servers = top || above.length ? publicList(guildId).sort((a, b) => rank(a.id) - rank(b.id)) : publicList(guildId);
+  if (!mark) return { servers: servers.map((s) => ({ ...s, bumped: false })), bumpedAt: null, nextBumpAt: null };
   return {
-    servers: servers.sort((a, b) => rank(a.id) - rank(b.id)).map((s) => ({ ...s, bumped: s.id === top.server.id })),
+    servers: servers.map((s) => ({ ...s, bumped: s.id === top.server.id })),
     bumpedAt: new Date(top.at).toISOString(),
     nextBumpAt: new Date(top.next).toISOString(),
   };
