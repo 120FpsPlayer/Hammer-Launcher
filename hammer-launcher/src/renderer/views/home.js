@@ -1,10 +1,14 @@
 'use strict';
-/* Graj – start screen: big PLAY button, instance picker, install progress, news, server status – and, when there is
-   something to say, a new version of the launcher, the summary of the last game session and the mod updates found
-   in the background. Aktualności come from the shop (pinned items, tags, dates, a „nowe” mark) or are the built-in tips.
-   The order, top to bottom – what is needed first comes first: GRAJ (and what the game does right now) → what needs
-   the player's eye (an update, the summary of the last game, mod updates…) → „Wróć do gry” (the instances played
-   last) → friends who are playing → Polecane serwery → Aktualności and the rest. */
+/* Graj – the start screen: a rendered scene (js/scene.js „graj”) with the player's own figure standing in it, and on
+   it only what one needs to play:
+     · the dock along the bottom – the picked instance (a click changes it), the instances played last („Wróć do gry”),
+       the season (views/season.js, when it is there), „Graj ze znajomymi” and GRAJ; while the game is being prepared
+       the bar of the download takes the place of the season;
+     · top right: the friends who are playing now, and one calm card – „Nowości” (what needs the player's eye: a new
+       version of the launcher, a world open to friends, a newer Minecraft, the summary of the last game, mod updates,
+       the contest – then Aktualności), „Serwery” (Polecane serwery and the shop's own server) and „Więcej” (Hammer
+       Client in the game, Discord, links, the shop). The card can be folded to its head and stays that way.
+   Aktualności come from the shop (pinned items, tags, dates, a „nowe” mark) or are the built-in tips. */
 
 (() => {
   const { api, h, clear, icon, fmt, LOADERS, tile, bus, state, open } = HS;
@@ -13,6 +17,9 @@
     if (!i) return 'Brak instancji';
     return `Minecraft ${i.mcVersion}${i.loader !== 'vanilla' ? ` · ${LOADERS[i.loader]?.name ?? i.loader}` : ''}`;
   }
+
+  /** Played last first – the order of the picker and of „Wróć do gry”. */
+  const byPlayed = () => [...state.instances].sort((a, b) => new Date(b.lastPlayed ?? 0) - new Date(a.lastPlayed ?? 0));
 
   function pickInstance(anchor) {
     HS.menu(anchor, [
@@ -25,9 +32,17 @@
         onClick: () => state.selectInstance(i.id),
       })),
       '-',
+      ...(state.instance ? [{ icon: 'arrow-right', label: 'Otwórz stronę instancji', hint: 'mody, światy, konsola', onClick: () => HS.instanceUi.open(state.instance.id) }] : []),
       { icon: 'plus', label: 'Nowa instancja…', onClick: () => HS.editInstance() },
     ]);
   }
+
+  /** The tabs of the card on the right: [id, icon, label]. */
+  const BOARD = [
+    ['news', 'news', 'Nowości'],
+    ['servers', 'server', 'Serwery'],
+    ['more', 'grid', 'Więcej'],
+  ];
 
   // „nowe”: items newer than what the start screen showed the last time. The mark stays for the whole visit –
   // it is measured against the time remembered when the screen was opened, and that is forgotten on leaving it.
@@ -37,148 +52,203 @@
   });
 
   function render(root) {
-    const playArea = h('div');
-    const progressArea = h('div');
-    const newsList = h('div.news', [1, 2, 3].map(() => h('div.skeleton', { style: { height: '72px' } })));
-    const serverBody = h('div', h('div.skeleton', { style: { height: '90px' } }));
-    const statsBody = h('div');
+    const pickBox = h('div.dock-pick');
+    const midBox = h('div.dock-mid');
+    const actBox = h('div.dock-acts');
+    const newsList = h('div.news', [1, 2, 3].map(() => h('div.skeleton', { style: { height: '64px' } })));
+    const serverBody = h('div', h('div.skeleton', { style: { height: '60px' } }));
 
+    /* ── the dock: the instance, what it is doing (or the season), GRAJ ── */
     function drawPlay() {
       const i = state.instance;
       const run = i ? state.running.get(i.id) : null;
+      const live = run === 'running' || run === 'starting';
       const btn = h(
-        'button.play-btn',
+        `button.go.play-btn${live ? '.running' : ''}`,
         {
-          disabled: !i,
-          onclick: () => (run === 'running' || run === 'starting' ? HS.stop(i.id) : HS.play(i.id)),
+          type: 'button',
+          // (an instance still being copied or installed cannot be started yet – the launcher would refuse it too)
+          disabled: !i || run === 'preparing' || Boolean(!run && i?.pending),
+          onclick: () => (live ? HS.stop(i.id) : HS.play(i.id)),
         },
-        run === 'running' || run === 'starting'
-          ? [icon('stop'), 'ZATRZYMAJ']
+        live
+          ? [HS.line('stop'), 'ZATRZYMAJ']
           : run === 'preparing'
             ? [h('span.spinner'), 'PRZYGOTOWANIE']
             : i?.pending
               ? [h('span.spinner'), i.pending === 'copy' ? 'KOPIOWANIE' : 'INSTALOWANIE']
-              : [icon('play'), 'GRAJ'],
+              : [HS.line('play'), 'GRAJ'],
       );
-      if (run === 'running' || run === 'starting') btn.classList.add('running');
-      // (an instance still being copied or installed cannot be started yet – the launcher would refuse it too)
-      if (run === 'preparing' || (!run && i?.pending)) btn.disabled = true;
       clear(
-        playArea,
+        pickBox,
         h(
-          'div.play-bar',
-          h('button.instance-pick', { onclick: (e) => pickInstance(e.currentTarget), title: 'Zmień instancję' }, i ? tile(i, 40) : null, h('div', i ? HS.raw(h('b', i.name)) : h('b', 'Brak instancji'), h('small', i ? instanceLine(i) : 'Utwórz pierwszą instancję, aby zagrać.')), icon('chevron-down')),
-          btn,
-          i && !i.pending ? HS.lanUi.button(i) : null, // „Graj ze znajomymi” – a world for friends through e4mc (views/lan.js)
+          'button.instance-pick',
+          { type: 'button', onclick: (e) => pickInstance(e.currentTarget), title: 'Zmień instancję' },
+          i ? tile(i, 64) : h('div.tile', { style: { '--s': '64px', '--c1': '#ffc68a', '--c2': '#e8650e' } }, icon('cube')),
+          h('div', h('span.pick-name', i ? HS.raw(h('b', i.name)) : h('b', 'Brak instancji'), HS.line('down')), h('small', i ? instanceLine(i) : 'Utwórz pierwszą instancję, aby zagrać.')),
         ),
       );
-      drawProgress();
-      drawStats();
+      clear(actBox, i && !i.pending ? HS.lanUi.button(i) : null, btn); // „Graj ze znajomymi” – a world for friends through e4mc (views/lan.js)
+      drawMid();
     }
 
-    /** The line under the play bar: what is downloading, or that the game runs. Only this part follows the download's progress. */
+    /** What the middle of the dock says: the download, that the game runs – otherwise the season and „Wróć do gry”. */
+    const seasonBox = h('div.dock-season');
+    const recentBox = h('div.dock-recent');
+    const progressArea = h('div.dock-progress');
+    function drawMid() {
+      drawProgress();
+      const busy = progressArea.childNodes.length > 0;
+      midBox.classList.toggle('busy', busy);
+      if (!midBox.childNodes.length) midBox.append(progressArea, recentBox, seasonBox);
+    }
+
+    /** What is downloading, or that the game runs. Only this part follows the download's progress. */
     function drawProgress() {
       const i = state.instance;
       const run = i ? state.running.get(i.id) : null;
       const prog = i ? state.progress.get(i.id) : null;
+      const line = (label, text, bar, cls = '') => clear(progressArea, h('div.play-progress', h('div.label', h(`b${cls}`, label), text ? h('span', text) : null), bar));
+      const moving = () => h('div.progress.indeterminate', h('i'));
       if (prog && run === 'preparing') {
         const pct = prog.percent;
-        clear(
-          progressArea,
-          h(
-            'div.play-progress',
-            h('div.label', h('b', prog.label ?? 'Przygotowanie…'), h('span', pct == null ? '' : `${pct}%`)),
-            h(`div.progress${pct == null ? '.indeterminate' : ''}`, h('i', { style: { '--w': `${pct ?? 0}%` } })),
-          ),
-        );
-      } else if (run === 'starting') {
-        clear(progressArea, h('div.play-progress', h('div.label', h('b', 'Uruchamianie gry…'), h('span', 'okno Minecrafta zaraz się pojawi')), h('div.progress.indeterminate', h('i'))));
-      } else if (!run && i?.pending) {
-        clear(progressArea, h('div.play-progress', h('div.label', h('b', i.pending === 'copy' ? 'Launcher kopiuje tę instancję…' : 'Launcher instaluje tę paczkę modów…'), h('span', 'GRAJ zadziała, gdy skończy')), h('div.progress.indeterminate', h('i'))));
-      } else if (run === 'running') {
-        // An FPS test (Optymalizacja → Test FPS): the game measures and closes by itself.
+        line(prog.label ?? 'Przygotowanie…', pct == null ? '' : `${pct}%`, h(`div.progress${pct == null ? '.indeterminate' : ''}`, h('i', { style: { '--w': `${pct ?? 0}%` } })));
+      } else if (run === 'starting') line('Uruchamianie gry…', 'okno Minecrafta zaraz się pojawi', moving());
+      else if (!run && i?.pending) line(i.pending === 'copy' ? 'Launcher kopiuje tę instancję…' : 'Launcher instaluje tę paczkę modów…', 'GRAJ zadziała, gdy skończy', moving());
+      else if (run === 'running') {
+        // An FPS test (Więcej FPS → Test FPS): the game measures and closes by itself.
         const test = state.benchmarks.has(i.id);
-        clear(progressArea, h('div.play-progress', h('div.label', h('b.ok', 'Gra działa'), h('span', test ? 'Trwa test FPS – gra zamknie się sama' : 'miłej gry!'))));
+        line('Gra działa', test ? 'Trwa test FPS – gra zamknie się sama' : 'miłej gry!', h('div.progress.full', h('i', { style: { '--w': '100%' } })), '.ok');
       } else clear(progressArea);
     }
 
-    function drawStats() {
-      const i = state.instance;
-      if (!i) return clear(statsBody, HS.empty('cube', 'Brak instancji', 'Utwórz pierwszą instancję, aby zagrać.'));
-      clear(
-        statsBody,
-        h('div.row', { style: { marginBottom: '14px' } }, tile(i, 46), h('div.grow', HS.raw(h('h3.ellipsis', i.name)), h('div.dim', instanceLine(i)))),
+    /* ── „Wróć do gry”: the instances played last – one click plays, the right button shows everything else ── */
+    function drawRecent() {
+      // (the picked instance is the dock itself)
+      const list = byPlayed().filter((i) => !i.pending && i.id !== state.instance?.id).slice(0, 3);
+      if (!list.length) return clear(recentBox);
+      return clear(
+        recentBox,
+        h('span.dock-label', 'Wróć do gry'),
         h(
-          'div.grid.g2',
-          { style: { gap: '10px' } },
-          stat('clock', 'Czas gry', fmt.duration(i.playTimeMs)),
-          stat('signal', 'Ostatnio', fmt.ago(i.lastPlayed)),
-          stat('bolt', 'Optymalizacja', i.optimized && i.loader !== 'vanilla' ? 'włączona' : 'wyłączona'),
-          stat('memory', 'Pamięć RAM', i.memoryMb ? fmt.mb(i.memoryMb) : state.settings.memoryMb ? fmt.mb(state.settings.memoryMb) : 'automatycznie'),
+          'div.recent-row',
+          list.map((i) => {
+            const run = state.running.get(i.id);
+            const live = run === 'running' || run === 'starting';
+            const when = live ? 'W grze' : i.lastPlayed ? fmt.ago(i.lastPlayed) : 'jeszcze nie grano';
+            return h(
+              `button.recent${live ? '.live' : ''}`,
+              {
+                type: 'button',
+                disabled: run === 'preparing',
+                dataset: { id: i.id },
+                title: `${live ? 'Zatrzymaj grę' : 'Graj'}: ${i.name} · ${i.mcVersion} · ${when}`,
+                'aria-label': `${live ? 'Zatrzymaj grę' : 'Graj'}: ${i.name}`,
+                onclick: () => (live ? HS.stop(i.id) : HS.play(i.id)),
+                oncontextmenu: (e) => (e.preventDefault(), HS.instanceActions.menu(i, e.currentTarget)),
+              },
+              tile(i, 44),
+              h('i.recent-go', { 'aria-hidden': 'true' }, HS.line(live ? 'stop' : 'play')),
+            );
+          }),
         ),
       );
     }
-    const stat = (ic, label, value) => h('div.row', { style: { gap: '10px', padding: '10px', borderRadius: '10px', background: 'var(--bg2)', border: '1px solid var(--line)' } }, h('span', { style: { color: 'var(--accent)', display: 'grid' } }, icon(ic)), h('div', h('small.dim', { style: { display: 'block', fontSize: '11px' } }, label), h('b', { style: { fontSize: '13px' } }, value)));
 
-    /* ── „Wróć do gry”: the instances played last – one click plays, another opens the instance's own page ── */
-    const recentBox = h('div');
-    function drawRecent() {
-      // (one instance: the banner above is all of it)
-      const list = [...state.instances].filter((i) => !i.pending).sort((a, b) => new Date(b.lastPlayed ?? 0) - new Date(a.lastPlayed ?? 0)).slice(0, 4);
-      if (state.instances.length < 2 || !list.length) return clear(recentBox);
-      clear(
-        recentBox,
-        h(
-          'section.card.home-recent',
-          h('div.card-head', icon('history'), h('h2.grow', 'Wróć do gry'), h('button.btn.sm', { type: 'button', onclick: () => HS.go('instances') }, `Wszystkie (${state.instances.length})`, icon('chevron-right'))),
-          h(
-            'div.recent-grid',
-            list.map((i) => {
-              const run = state.running.get(i.id);
-              const live = run === 'running' || run === 'starting';
-              return h(
-                `div.recent${i.id === state.instance?.id ? '.selected' : ''}${live ? '.live' : ''}`,
-                h(
-                  'button.recent-main',
-                  { type: 'button', title: 'Otwórz stronę instancji – mody, światy, konsola', onclick: () => HS.instanceUi.open(i.id) },
-                  tile(i, 38),
-                  h('span.recent-txt', HS.raw(h('b.ellipsis', i.name)), h('small.ellipsis', live ? 'W grze' : run === 'preparing' ? 'Pobieranie' : i.lastPlayed ? `${i.mcVersion} · ${fmt.ago(i.lastPlayed)}` : `${i.mcVersion} · jeszcze nie grano`)),
-                ),
-                live
-                  ? h('button.btn.sm.icon.danger', { type: 'button', title: 'Zatrzymaj grę', 'aria-label': 'Zatrzymaj grę', onclick: () => HS.stop(i.id) }, icon('stop'))
-                  : h('button.btn.sm.icon.primary', { type: 'button', disabled: Boolean(run), title: 'Graj', 'aria-label': 'Graj', onclick: () => HS.play(i.id) }, icon('play')),
-              );
-            }),
-          ),
-        ),
-      );
+    /* ── the season's bar (views/season.js): HS.seasonUi.mini(host) draws itself into the dock and returns „stop” ── */
+    let stopSeason = null;
+    const drawSeason = () => {
+      stopSeason?.();
+      stopSeason = null;
+      clear(seasonBox);
+      const got = HS.seasonUi?.mini?.(seasonBox) ?? null;
+      if (got instanceof Node) seasonBox.append(got);
+      else if (got?.el instanceof Node) seasonBox.append(got.el);
+      stopSeason = typeof got === 'function' ? got : (got?.stop ?? null);
+    };
+
+    /* ── the player's own figure in the scene, the nickname and the title over it ── */
+    const figureBox = h('div.home-figure');
+    const plateBox = h('div.home-plate');
+    let stopFigure = null;
+    let figureFor = '';
+    function placeFigure() {
+      const at = HS.scene?.figure('graj');
+      if (!at || !figureBox.isConnected) return;
+      const stage = figureBox.offsetParent?.getBoundingClientRect() ?? { left: 0, top: 0 };
+      const height = at.h * 1.5; // (room over the head and at the sides: a hat, wings)
+      const width = at.h * 1.35;
+      Object.assign(figureBox.style, { left: `${at.x - stage.left - width / 2}px`, top: `${at.y - stage.top - height}px`, width: `${width}px`, height: `${height}px` });
+      Object.assign(plateBox.style, { left: `${at.x - stage.left}px`, top: `${at.y - stage.top - at.h * 1.08}px` });
+    }
+    async function drawFigure() {
+      const a = state.account;
+      const name = a?.name ?? null;
+      if (!plateBox.isConnected) return;
+      // the title worn over the nickname, as the game draws it (Szafa → Styl)
+      const title = name ? state.settings.cosmeticTitle : null;
+      clear(plateBox, title ? HS.shopUi.titlePic(title, '') : null, name ? HS.raw(h('b', name)) : null);
+      const key = `${a?.id ?? ''}|${a?.skinUrl ?? ''}|${a?.skinVariant ?? ''}`;
+      if (key === figureFor) return placeFigure();
+      figureFor = key;
+      stopFigure?.();
+      stopFigure = null;
+      clear(figureBox);
+      figureBox.hidden = !a;
+      placeFigure();
+      if (!a) return;
+      const at = HS.scene?.figure('graj');
+      if (HS.figure3d?.mount) {
+        const fig = await Promise.resolve(HS.figure3d.mount(figureBox, { yaw: at?.yaw ?? 0, pose: 'idle', drag: false, anchor: 'feet' })).catch(() => null);
+        if (figureFor !== key || !figureBox.isConnected) return void fig?.stop?.();
+        if (fig) return void (stopFigure = () => fig.stop?.());
+      }
+      // (without it: the player's skin on the standing figure of the emotes, else the flat picture of the skin)
+      const skin = a.skinUrl ? { src: a.skinUrl, slim: a.skinVariant === 'SLIM' } : null;
+      const size = Math.round((at?.h ?? 260) * 1.05);
+      const still = await Promise.resolve(HS.emoteFigure?.still('nod', { skin, width: Math.round(size * 0.8), height: size, at: 0, tall: 0.95, over: 0.02 })).catch(() => null);
+      if (figureFor !== key || !figureBox.isConnected) return;
+      figureBox.append(still ?? HS.skinView(a.skinUrl, { slim: skin?.slim, height: size }));
     }
 
     /* ── friends who are playing right now (from the list the launcher already has – nothing is asked for here) ── */
-    const friendsBox = h('div');
+    const friendsBox = h('div.home-friends-box');
     function drawFriends() {
       const playing = HS.friendsUi.known().filter((f) => f.status === 'playing');
       if (!playing.length) return clear(friendsBox);
       const online = HS.friendsUi.known().filter((f) => f.status !== 'offline').length;
-      clear(
+      return clear(
         friendsBox,
         h(
-          'section.card.home-friends',
-          h('div.card-head', icon('users'), h('h2.grow', 'Znajomi w grze'), h('span.dim.home-friends-n', `${online} online`), h('button.btn.sm', { type: 'button', onclick: () => HS.go('friends') }, 'Znajomi', icon('chevron-right'))),
+          'section.glass.home-friends',
+          h('button.home-friends-head', { type: 'button', title: 'Otwórz Znajomych', onclick: () => HS.go('friends') }, h('h2', 'Znajomi w grze'), h('i.dot.on', { 'aria-hidden': 'true' }), h('span.home-friends-n', { title: `${online} online` }, String(playing.length))),
           h(
             'div.home-friends-list',
             playing.slice(0, 6).map((f) =>
               h(
                 'div.home-friend',
-                h('span.home-friend-head', HS.head({ name: f.name }, 34), h('i.fdot.playing', { 'aria-hidden': 'true' })),
+                h('span.home-friend-head', HS.head({ name: f.name }, 36)),
                 h('span.home-friend-txt', HS.raw(h('b.ellipsis', f.name || '?')), h('small.ellipsis', { title: HS.friendsUi.statusLine(f) }, HS.friendsUi.statusLine(f))),
-                h('button.btn.sm.primary', { type: 'button', onclick: (e) => HS.busy(e.currentTarget, () => HS.friendsUi.joinGame(f)) }, icon('play'), 'Dołącz'),
+                h('button.btn.sm.primary', { type: 'button', onclick: (e) => HS.busy(e.currentTarget, () => HS.friendsUi.joinGame(f)) }, 'Dołącz'),
               ),
             ),
           ),
         ),
       );
     }
+
+    /** One line of „Nowości”: what it is, what it says, what to do about it – `onClose` puts it away. */
+    const note = (cls, ic, title, sub, actions = [], onClose = null) =>
+      h(
+        `div.note.${cls}`,
+        h('span.note-ico', icon(ic)),
+        h(
+          'div.note-body',
+          h('div.note-txt', h('b', title), sub ? h('small', sub) : null),
+          actions.length ? h('div.note-acts', actions) : null,
+        ),
+        onClose ? h('button.note-close', { type: 'button', title: onClose.title ?? 'Zamknij', 'aria-label': onClose.label ?? onClose.title ?? 'Zamknij', onclick: onClose.run }, icon('close')) : null,
+      );
 
     /* ── „Podsumowanie gry”: the session that just ended – until it is dismissed or the next game starts ── */
     const summaryBox = h('div');
@@ -192,29 +262,23 @@
       return clear(
         summaryBox,
         h(
-          'section.card.summary-card',
+          'div.note.summary-card',
+          h('span.note-ico', i ? tile(i, 34) : icon('clock')),
           h(
-            'div.card-head',
-            icon('clock'),
-            h('h2.grow', 'Podsumowanie gry'),
-            h('button.btn.ghost.sm.icon', { type: 'button', title: 'Zamknij', 'aria-label': 'Zamknij podsumowanie gry', onclick: () => ((state.playSummary = null), drawSummary(), api.play.dismiss().catch(() => {})) }, icon('close')),
-          ),
-          h(
-            'div.sum-top',
-            i ? tile(i, 44) : null,
-            h('div.grow', HS.raw(h('h3.ellipsis', s.name)), h('div.dim', `Sesja zakończona ${fmt.ago(s.endedAt)}`)),
+            'div.note-body',
+            h('div.note-txt', h('b', 'Podsumowanie gry'), HS.raw(h('small.sum-name.ellipsis', s.name))),
             h('div.sum-stats', part('Ta sesja', fmt.duration(s.playedMs)), part('Łącznie w tej instancji', fmt.duration(s.totalMs)), part('Zrzuty ekranu', shots.count ? fmt.num(shots.count) : 'brak')),
+            shots.count
+              ? h(
+                  'div.sum-shots',
+                  shots.shots.map((x) => h('button.sum-shot', { type: 'button', title: 'Otwórz w Galerii', 'aria-label': `Zrzut ekranu ${x.file} – otwórz Galerię`, onclick: gallery }, h('img', { src: x.url, alt: '', loading: 'lazy', decoding: 'async' }))),
+                  shots.count > shots.shots.length ? h('button.sum-shot.more', { type: 'button', title: 'Zobacz wszystkie w Galerii', onclick: gallery }, `+${shots.count - shots.shots.length}`) : null,
+                )
+              : null,
+            // Gentle: only where the FPS test can run and never has.
+            s.suggestBenchmark ? h('div.sum-hint', h('span.grow', 'Ciekawi Cię, ile masz FPS w tej instancji? Test trwa pół minuty.'), h('button.btn.sm', { type: 'button', onclick: () => HS.openBenchmark(s.instanceId) }, 'Test FPS', icon('chevron-right'))) : null,
           ),
-          shots.count
-            ? h(
-                'div.sum-shots',
-                shots.shots.map((x) => h('button.sum-shot', { type: 'button', title: 'Otwórz w Galerii', 'aria-label': `Zrzut ekranu ${x.file} – otwórz Galerię`, onclick: gallery }, h('img', { src: x.url, alt: '', loading: 'lazy', decoding: 'async' }))),
-                shots.count > shots.shots.length ? h('button.sum-shot.more', { type: 'button', title: 'Zobacz wszystkie w Galerii', onclick: gallery }, `+${shots.count - shots.shots.length}`) : null,
-                h('button.btn.ghost.sm', { type: 'button', onclick: gallery }, 'Galeria', icon('chevron-right')),
-              )
-            : null,
-          // Gentle: only where the FPS test can run and never has.
-          s.suggestBenchmark ? h('div.sum-hint', icon('heartbeat'), h('span.grow', 'Ciekawi Cię, ile masz FPS w tej instancji? Test trwa pół minuty.'), h('button.btn.sm', { type: 'button', onclick: () => HS.openBenchmark(s.instanceId) }, 'Test FPS', icon('chevron-right'))) : null,
+          h('button.note-close', { type: 'button', title: 'Zamknij', 'aria-label': 'Zamknij podsumowanie gry', onclick: () => ((state.playSummary = null), drawSummary(), api.play.dismiss().catch(() => {})) }, icon('close')),
         ),
       );
     }
@@ -269,13 +333,14 @@
       const many = u.instances.length > 1;
       return clear(
         updatesBox,
-        h(
-          'section.card.update-line',
-          icon('arrow-up'),
-          h('b.grow.ellipsis', many ? `Aktualizacje modów: ${u.total} w ${u.instances.length} instancjach` : `Aktualizacje modów: ${first.count} w „${first.name}”`),
+        note(
+          'update-line',
+          'arrow-up',
+          many ? `Aktualizacje modów: ${u.total} w ${u.instances.length} instancjach` : `Aktualizacje modów: ${first.count} w „${first.name}”`,
+          null,
           many
             ? u.instances.slice(0, 3).map((x) => h('button.chip.accent', { type: 'button', title: `Zobacz aktualizacje w „${x.name}”`, onclick: () => HS.openUpdates(x.id) }, HS.raw(h('span.ellipsis', `${x.count} · ${x.name}`))))
-            : h('button.btn.sm', { type: 'button', onclick: () => HS.openUpdates(first.id) }, 'Zobacz listę', icon('chevron-right')),
+            : [h('button.btn.sm', { type: 'button', onclick: () => HS.openUpdates(first.id) }, 'Zobacz listę', icon('chevron-right'))],
         ),
       );
     }
@@ -294,13 +359,13 @@
       else if (n > 1) sub = soon ? `Zgłoś swój zrzut z Galerii graczy – startuje ${day(c.start)} · 1. miejsce: ${n} dni Hammer+` : `Zgłoś swój zrzut z Galerii graczy – do ${day(c.ends)} · 1. miejsce: ${n} dni Hammer+`;
       return clear(
         contestBox,
-        h(
-          'section.card.contest-line',
-          icon('crown'),
-          h('div.grow', HS.raw(h('b.ellipsis', `Konkurs: ${c.title}`)), h('small.ellipsis', sub)),
-          h('button.btn.sm', { type: 'button', onclick: () => HS.go('gallery') }, icon('images'), 'Moje zrzuty'),
-          h('button.btn.sm.primary', { type: 'button', onclick: () => open(c.url) }, 'Zobacz konkurs', icon('external')),
-          h('button.btn.ghost.sm.icon', { type: 'button', title: 'Zamknij', 'aria-label': 'Zamknij', onclick: () => state.setSettings({ closedContest: c.id }).then(() => clear(contestBox), () => clear(contestBox)) }, icon('close')),
+        note(
+          'contest-line',
+          'crown',
+          HS.raw(h('span', `Konkurs: ${c.title}`)),
+          sub,
+          [h('button.btn.sm.primary', { type: 'button', onclick: () => open(c.url) }, 'Zobacz konkurs', icon('external')), h('button.btn.sm', { type: 'button', onclick: () => HS.go('gallery') }, icon('images'), 'Moje zrzuty')],
+          { run: () => state.setSettings({ closedContest: c.id }).then(() => clear(contestBox), () => clear(contestBox)) },
         ),
       );
     }
@@ -317,13 +382,10 @@
       if (!offer) return clear(newerBox);
       return clear(
         newerBox,
-        h(
-          'section.card.newer-line',
-          icon('arrow-up'),
-          h('b.grow.ellipsis', `Nowy Minecraft ${offer.newest} – Twoja instancja ma ${offer.current}`),
-          h('button.btn.sm.primary', { type: 'button', onclick: () => moveToNewest(i, offer) }, `Przenieś na ${offer.newest}`),
-          h('button.btn.ghost.sm.icon', { type: 'button', title: 'Nie teraz', 'aria-label': 'Nie teraz', onclick: () => api.instances.dismissNewer(i.id, offer.newest).then(() => clear(newerBox), () => clear(newerBox)) }, icon('close')),
-        ),
+        note('newer-line', 'cube', `Nowy Minecraft ${offer.newest}`, `Twoja instancja ma ${offer.current}`, [h('button.btn.sm.primary', { type: 'button', onclick: () => moveToNewest(i, offer) }, `Przenieś na ${offer.newest}`)], {
+          title: 'Nie teraz',
+          run: () => api.instances.dismissNewer(i.id, offer.newest).then(() => clear(newerBox), () => clear(newerBox)),
+        }),
       );
     }
     function moveToNewest(i, offer) {
@@ -360,7 +422,7 @@
     const loginCta = state.accounts.length
       ? null
       : h(
-          'div.login-cta',
+          'div.glass.login-cta',
           icon('microsoft'),
           h('div.grow', h('b', 'Zaloguj się kontem Microsoft'), h('div.muted', 'Potrzebujesz konta z kupionym Minecraftem: Java Edition. Hasło wpisujesz tylko na stronie Microsoftu.')),
           h('button.btn.primary', { onclick: () => HS.login() }, icon('user-plus'), 'Zaloguj się'),
@@ -394,58 +456,72 @@
     }
     drawClient();
     const shopBox = h('div');
-    // Polecane serwery: a compact strip under the two columns – only when the shop has a list.
+    // Polecane serwery: a compact list – only when the shop has one.
     const featured = HS.inviteUi.featuredStrip();
     // A new version of the launcher: found, downloading, ready to install (or, where it cannot update itself, where to get it).
     const selfUpdate = HS.updateUi.homeCard();
     // A world open to friends right now (e4mc): its address and the invitation link.
     const lanCard = HS.lanUi.homeCard();
     HS.updateUi.whatsNew(); // right after an update: „Co nowego” in a window, once
-    const hero = h(
-      'section.hero',
-      HS.fxLayer(), // the animated background picked in Ustawienia → Wygląd (Hammer+); empty for the classic look
-      h('canvas.embers', { 'aria-hidden': 'true' }),
-      h('div.grid-bg'),
-      h('div.aura', { 'aria-hidden': 'true' }),
-      h('img.mark', { src: 'assets/hammer-mark.png', alt: '' }),
-      h('div.eyebrow', icon('hammer'), 'Hammer Launcher', HS.betaPill()),
-      h('h1', 'Minecraft, który ', h('span', 'po prostu działa'), '.'),
-      h('p', 'Więcej FPS, mody w jednym kliknięciu i zero kombinowania z Javą. Wybierz instancję i graj.'),
-      playArea,
-      progressArea,
-      h('div.edge', { 'aria-hidden': 'true' }),
-    );
+
+    /* ── the card on the right: three tabs, folded to its head with one click (remembered: settings homeFolded) ── */
+    let tab = HS.remember('home.tab') ?? 'news';
+    let folded = state.settings.homeFolded === true;
+    const notes = h('div.home-notes', selfUpdate.el, lanCard.el, newerBox, summaryBox, updatesBox, contestBox);
+    const panes = {
+      news: h('div.board-pane', notes, h('h3.board-head', 'Aktualności'), newsList),
+      servers: h('div.board-pane', info.server?.address ? h('section.server-card', h('h3.board-head', info.server.name || 'Serwer'), serverBody) : null, featured.el, h('button.btn.sm.board-all', { type: 'button', onclick: () => HS.go('servers') }, 'Twoje serwery', icon('chevron-right'))),
+      more: h('div.board-pane', clientBox, discordBox, links.length ? h('div.links', links.map((l) => h('button.link-card', { onclick: () => open(l.url) }, icon(l.icon), h('b', l.title), h('small', l.sub)))) : null, shopBox),
+    };
+    const boardHead = h('div.board-top');
+    const boardBody = h('div.board-body.scroll');
+    const board = h('section.glass.home-board', { 'aria-label': 'Nowości i serwery' }, boardHead, boardBody);
+    function drawBoard() {
+      board.classList.toggle('folded', folded);
+      const waiting = [...notes.children].filter((el) => el.childNodes.length).length;
+      clear(
+        boardHead,
+        h(
+          'div.board-tabs',
+          { role: 'tablist' },
+          BOARD.map(([id, ic, label]) =>
+            h(
+              `button.board-tab${!folded && tab === id ? '.on' : ''}`,
+              { type: 'button', role: 'tab', 'aria-selected': String(!folded && tab === id), dataset: { board: id }, onclick: () => ((tab = HS.remember('home.tab', id)), folded && fold(false), drawBoard()) },
+              HS.line(ic),
+              h('span', label),
+              id === 'news' && waiting ? h('span.nav-badge', String(waiting)) : null,
+            ),
+          ),
+        ),
+        h('button.board-fold', { type: 'button', title: folded ? 'Rozwiń' : 'Zwiń', 'aria-label': folded ? 'Rozwiń' : 'Zwiń', 'aria-expanded': String(!folded), onclick: () => (fold(!folded), drawBoard()) }, HS.line('down')),
+      );
+      if (boardBody.firstElementChild !== panes[tab]) {
+        clear(boardBody, panes[tab]);
+        boardBody.scrollTop = 0;
+      }
+    }
+    const fold = (v) => {
+      folded = v;
+      state.settings.homeFolded = v;
+      api.settings.set({ homeFolded: v }).catch(() => {}); // (quietly: nothing on the page depends on it)
+    };
+    // (a note came or went: the number on „Nowości” follows)
+    const notesWatch = new MutationObserver(() => drawBoard());
+    for (const el of notes.children) notesWatch.observe(el, { childList: true });
 
     clear(
       root,
       h(
-        'div.page',
+        'div.page.stage-page.home',
+        figureBox,
+        plateBox,
+        h('div.home-side', friendsBox, board),
         loginCta,
-        hero,
-        h('div.home-notes', selfUpdate.el, lanCard.el, newerBox, summaryBox, updatesBox, contestBox),
-        h('div.home-now', recentBox, friendsBox),
-        featured.el,
-        h(
-          'div.home-grid',
-          h(
-            'div',
-            { style: { display: 'flex', flexDirection: 'column', gap: '16px' } },
-            h('section.card', h('div.card-head', icon('book'), h('h2', 'Aktualności')), newsList),
-            h('section.card', h('div.card-head', icon('cube'), h('h2.grow', 'Wybrana instancja'), h('button.btn.sm.home-open', { type: 'button', title: 'Otwórz stronę instancji – mody, światy, konsola', onclick: () => HS.instanceUi.open(state.instance?.id) }, 'Otwórz', icon('chevron-right'))), statsBody),
-          ),
-          h(
-            'div',
-            { style: { display: 'flex', flexDirection: 'column', gap: '16px' } },
-            discordBox,
-            clientBox,
-            info.server?.address ? h('section.card.server-card', h('div.card-head', icon('server'), h('h2', info.server.name || 'Serwer')), serverBody) : null,
-            links.length ? h('div.links', { style: { gridTemplateColumns: `repeat(${links.length}, minmax(0,1fr))`, marginTop: 0 } }, links.map((l) => h('button.link-card', { onclick: () => open(l.url) }, icon(l.icon), h('b', l.title), h('small', l.sub)))) : null,
-          ),
-        ),
-        shopBox,
+        h('div.dock.glass.play-bar', { role: 'group', 'aria-label': 'Graj' }, pickBox, h('i.dock-sep', { 'aria-hidden': 'true' }), midBox, actBox),
       ),
     );
-    const stopEmbers = HS.embers(hero.querySelector('canvas'));
+    drawBoard();
 
     HS.community.discord().then((d) => d && clear(discordBox, HS.discordCard(d)));
     HS.community.shop().then((shop) => {
@@ -472,6 +548,8 @@
 
     drawPlay();
     drawRecent();
+    drawSeason();
+    drawFigure();
     drawFriends();
     HS.friendsUi.refresh(); // (the card draws itself when the list comes – bus 'friends')
     drawSummary();
@@ -503,13 +581,15 @@
     ping();
     const timer = setInterval(ping, 60000);
 
-    const offs = [bus.on('instances', drawClient), bus.on('settings', drawClient), bus.on('instances', drawPlay), bus.on('settings', drawPlay), bus.on('game', drawPlay), bus.on('progress', (p) => p?.instanceId === state.instance?.id && drawProgress()), bus.on('accounts', () => HS.go('home')), bus.on('summary', drawSummary), bus.on('instances', drawSummary), bus.on('updates', drawUpdates), bus.on('instances', drawUpdates), bus.on('instances', drawNewer), bus.on('settings', drawNewer), bus.on('feed', drawNews), bus.on('lan', drawPlay), bus.on('instances', drawRecent), bus.on('settings', drawRecent), bus.on('game', drawRecent), bus.on('friends', drawFriends)];
+    const offs = [HS.scene?.onResize(placeFigure) ?? (() => {}), bus.on('settings', drawFigure), bus.on('season', drawSeason), bus.on('instances', drawClient), bus.on('settings', drawClient), bus.on('instances', drawPlay), bus.on('settings', drawPlay), bus.on('game', drawPlay), bus.on('progress', (p) => p?.instanceId === state.instance?.id && drawProgress()), bus.on('accounts', () => HS.go('home')), bus.on('summary', drawSummary), bus.on('instances', drawSummary), bus.on('updates', drawUpdates), bus.on('instances', drawUpdates), bus.on('instances', drawNewer), bus.on('settings', drawNewer), bus.on('feed', drawNews), bus.on('lan', drawPlay), bus.on('instances', drawRecent), bus.on('settings', drawRecent), bus.on('game', drawRecent), bus.on('friends', drawFriends)];
     return () => {
       clearInterval(timer);
       featured.stop();
       selfUpdate.stop();
       lanCard.stop();
-      stopEmbers();
+      notesWatch.disconnect();
+      stopSeason?.();
+      stopFigure?.();
       offs.forEach((f) => f());
     };
   }

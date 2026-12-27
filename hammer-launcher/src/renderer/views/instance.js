@@ -50,29 +50,19 @@
       const live = run === 'running' || run === 'starting';
       const making = i.pending ? (i.pending === 'copy' ? 'Kopiowanie…' : 'Instalowanie…') : null;
       const news = (state.updates?.instances ?? []).find((u) => u.id === i.id)?.count;
-      const play = live
-        ? h('button.btn.big.danger.hub-play', { type: 'button', onclick: () => HS.stop(i.id) }, icon('stop'), 'Zatrzymaj grę')
-        : h('button.btn.big.primary.hub-play', { type: 'button', disabled: Boolean(run || making), title: making ? 'Poczekaj, aż launcher skończy przygotowywać tę instancję.' : null, onclick: () => HS.play(i.id) }, run === 'preparing' ? h('span.spinner') : icon('play'), run === 'preparing' ? 'Przygotowanie…' : 'Graj');
-      const more = h('button.btn.big.icon', { type: 'button', title: 'Więcej – wszystko, co można zrobić z tą instancją', 'aria-label': 'Więcej opcji instancji', onclick: (e) => HS.instanceActions.menu(i, e.currentTarget, { page: false }) }, icon('ellipsis'));
+      const more = h('button.glass-btn.icon', { type: 'button', title: 'Więcej – wszystko, co można zrobić z tą instancją', 'aria-label': 'Więcej opcji instancji', onclick: (e) => HS.instanceActions.menu(i, e.currentTarget, { page: false }) }, icon('ellipsis'));
       clear(
         head,
         h(
-          'nav.crumbs',
-          { 'aria-label': 'Gdzie jesteś' },
-          h('button.crumb', { type: 'button', onclick: () => HS.go('instances') }, icon('cubes'), h('span', 'Instancje')),
-          icon('chevron-right'),
-          h('span.crumb.here', { 'aria-current': 'page' }, HS.raw(h('span.ellipsis', i.name))),
-        ),
-        h(
           'div.hub-top',
+          h('nav.crumbs', { 'aria-label': 'Gdzie jesteś' }, h('button.crumb.glass-btn.icon', { type: 'button', title: 'Wróć do Instancji', 'aria-label': 'Instancje', onclick: () => HS.go('instances') }, HS.line('left'))),
           h(
             'button.hub-switch',
             { type: 'button', title: 'Zmień instancję', 'aria-label': 'Zmień instancję', onclick: (e) => pickInstance(e.currentTarget) },
-            h(`span.hub-tile${live ? '.live' : ''}`, HS.tile(i, 60)),
-            h('span.hub-name', HS.raw(h('h1.ellipsis', i.name)), h('small', loaderLine(i))),
-            icon('chevron-down'),
+            h(`span.hub-tile${live ? '.live' : ''}`, HS.islePic(i)),
+            h('span.hub-name', h('span.pick-name', HS.raw(h('h1.ellipsis', i.name)), HS.line('down')), h('small', loaderLine(i))),
           ),
-          h('div.hub-actions', i.pending ? null : h('button.btn.big.hub-lan', { type: 'button', title: 'Otwórz swój świat dla znajomych – bez serwera', 'aria-label': 'Graj ze znajomymi', onclick: () => HS.lanUi.open(i) }, icon('users'), h('span', 'Graj ze znajomymi')), more, play),
+          h('div.hub-actions', i.pending ? null : h('button.glass-btn.hub-lan', { type: 'button', title: 'Otwórz swój świat dla znajomych – bez serwera', 'aria-label': 'Graj ze znajomymi', onclick: () => HS.lanUi.open(i) }, HS.line('people'), h('span', 'Graj ze znajomymi')), more, HS.goButton(i, '.hub-play')),
         ),
         h(
           'div.hub-chips',

@@ -145,33 +145,10 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
 .tile img{width:100%;height:100%;border-radius:inherit;object-fit:cover}
 .head{width:var(--s,36px);height:var(--s,36px);border-radius:8px;flex:none;image-rendering:pixelated;background-color:var(--panel3);background-repeat:no-repeat;box-shadow:0 3px 10px rgba(0,0,0,.35);display:grid;place-items:center;font-weight:800;color:var(--accent2)}
 
-/* ── home ── */
-.hero{position:relative;border-radius:20px;overflow:hidden;padding:30px 32px;min-height:270px;display:flex;flex-direction:column;justify-content:flex-end;background:
-  radial-gradient(ellipse 60% 90% at 85% 10%,rgba(var(--glow),.28),transparent 60%),
-  radial-gradient(ellipse 70% 60% at 0% 120%,rgba(var(--glow),.3),transparent 60%),
-  linear-gradient(135deg,#1d140d,#120d09 60%,#1c120b);border:1px solid var(--line2)}
-.hero .mark{position:absolute;right:34px;top:26px;width:220px;opacity:.97;filter:drop-shadow(0 0 36px rgba(255,200,40,.35)) drop-shadow(0 12px 24px rgba(0,0,0,.45))}
-.hero .grid-bg{position:absolute;inset:0;opacity:.06;background-image:linear-gradient(rgba(255,255,255,.7) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.7) 1px,transparent 1px);background-size:34px 34px;mask-image:radial-gradient(ellipse 80% 80% at 70% 30%,#000,transparent 75%)}
-.hero .eyebrow{display:flex;align-items:center;gap:8px;color:var(--accent2);font-size:11px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;margin-bottom:10px;position:relative}
-.hero h1{font-size:34px;line-height:1.08;font-weight:900;letter-spacing:-1.2px;max-width:560px;position:relative}
-.hero h1 span{background:linear-gradient(180deg,var(--accent2),var(--accent3));-webkit-background-clip:text;background-clip:text;color:transparent}
-.hero p{color:var(--muted);max-width:520px;margin-top:8px;position:relative}
-/* the aura: a halo that breathes behind the hammer, slow rays turning in it, the hammer floating, a light running
-   round the banner's edge – transforms and opacity only (the compositor moves them), still for less motion */
-.hero .aura{position:absolute;right:-70px;top:-110px;width:500px;height:500px;pointer-events:none}
-.hero .aura:before,.hero .aura:after{content:"";position:absolute;inset:0;border-radius:50%}
-.hero .aura:before{background:radial-gradient(closest-side,rgba(var(--glow),.42),rgba(var(--glow),.14) 45%,transparent 72%);animation:aura-breathe 5.5s ease-in-out infinite alternate}
-.hero .aura:after{inset:40px;background:repeating-conic-gradient(from 0deg,rgba(var(--glow),.16) 0 5deg,transparent 5deg 22deg);-webkit-mask-image:radial-gradient(closest-side,#000 18%,transparent 70%);mask-image:radial-gradient(closest-side,#000 18%,transparent 70%);animation:aura-spin 60s linear infinite}
+/* ── home (the page itself: layout.css „Graj”) ── */
 @keyframes aura-breathe{from{opacity:.65;transform:scale(.92)}to{opacity:1;transform:scale(1.06)}}
 @keyframes aura-spin{to{transform:rotate(360deg)}}
-.hero .mark{animation:mark-float 6s ease-in-out infinite alternate}
 @keyframes mark-float{from{transform:translateY(4px) rotate(.6deg)}to{transform:translateY(-8px) rotate(-1.2deg)}}
-.hero h1 span{filter:drop-shadow(0 0 22px rgba(var(--glow),.35))}
-.hero .edge{position:absolute;inset:0;border-radius:inherit;padding:1.5px;pointer-events:none;overflow:hidden;
-  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
-.hero .edge:before{content:"";position:absolute;left:50%;top:50%;width:160%;aspect-ratio:1;margin:-80% 0 0 -80%;background:conic-gradient(from 0deg,transparent 0 58%,rgba(var(--glow),.55) 68%,var(--accent-hi) 72%,rgba(var(--glow),.55) 76%,transparent 86%);animation:aura-spin 10s linear infinite}
-@media (prefers-reduced-motion:reduce){.hero .aura:before,.hero .aura:after,.hero .mark,.hero .edge:before{animation:none}}
-.play-bar{position:relative;margin-top:22px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
 .instance-pick{display:flex;align-items:center;gap:12px;padding:8px 14px 8px 8px;border-radius:14px;background:rgba(10,7,5,.55);border:1px solid var(--line2);backdrop-filter:blur(8px);min-width:260px;text-align:left;transition:border-color .15s}
 .instance-pick:hover{border-color:rgba(var(--glow),.4)}
 .instance-pick b{display:block;font-size:14px}
@@ -207,7 +184,6 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
 .play-progress{position:relative;margin-top:16px;max-width:560px}
 .play-progress .label{display:flex;justify-content:space-between;font-size:12.5px;color:var(--muted);margin-bottom:7px}
 .play-progress .label b{color:var(--text)}
-.home-grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px;margin-top:16px}
 .news{display:flex;flex-direction:column;gap:10px}
 .news-item{display:flex;gap:14px;padding:14px;border-radius:var(--r2);background:var(--bg2);border:1px solid var(--line);transition:border-color .15s}
 .news-item:hover{border-color:var(--line2)}
@@ -371,7 +347,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
 .menu button small{color:var(--dim);margin-left:auto;font-size:11.5px}
 .menu button:disabled{opacity:.4;cursor:default;background:none} /* waits for something (its title says what) */
 .booting .shell{opacity:0}
-@media (max-width:1150px){.home-grid{grid-template-columns:1fr}.sys{grid-template-columns:repeat(2,minmax(0,1fr))}.hero .mark{width:170px}}
+@media (max-width:1150px){.sys{grid-template-columns:repeat(2,minmax(0,1fr))}.hero .mark{width:170px}}
 
 /* ── community: Discord + shop ── */
 :root{--discord:#5865f2;--discord2:#7983f5}
@@ -412,8 +388,6 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
 .product small{color:var(--dim);font-size:12px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .product .price{margin-top:auto;padding-top:6px;display:flex;align-items:center;justify-content:space-between;font-weight:800;color:var(--accent2)}
 
-/* ── hero embers ── */
-.hero canvas.embers{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 
 /* ── gallery ── */
 .shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
@@ -712,12 +686,6 @@ button.chip.plus-chip:hover{background:rgba(var(--gold-glow),.2);border-color:rg
 @keyframes fx-stars-near{to{transform:translate3d(-210px,0,0)}}
 @keyframes fx-stars-far{to{transform:translate3d(-420px,0,0)}}
 @keyframes fx-twinkle{from{opacity:.4}to{opacity:1}}
-/* the hero wears the style: its own warm lights step back so the animated ones are seen */
-:root[data-fx=aurora] .hero{background:linear-gradient(150deg,#0c1716,#0d0f1a 60%,#151022)}
-:root[data-fx=stars] .hero{background:linear-gradient(160deg,#0d1126,#0a0b15 60%,#130e1f)}
-:root[data-fx=forge] .hero{background:linear-gradient(180deg,#120c09,#190f08 62%,#2a1306)}
-:root[data-fx=stars] .hero canvas.embers{display:none}
-:root[data-fx=aurora] .hero canvas.embers{opacity:.5}
 @media (prefers-reduced-motion:reduce){.fx:before,.fx:after{animation:none!important}}
 
 /* ── Motywy launchera (Hammer+): the whole window in a theme's colours (CSS variables set by js/themefx.js), with
@@ -732,24 +700,6 @@ button.chip.plus-chip:hover{background:rgba(var(--gold-glow),.2);border-color:rg
 :where(:root[data-theme]) .view::-webkit-scrollbar-thumb,:where(:root[data-theme]) .scroll::-webkit-scrollbar-thumb{background-color:var(--line2)}
 :where(:root[data-theme]) .play-btn.running{background:linear-gradient(180deg,var(--panel3),var(--panel2))}
 :where(:root[data-theme]) .product .img{background:linear-gradient(135deg,var(--panel3),var(--panel))}
-/* Święta (the seasonal look): a string of lights along the top of the Graj banner – red and green twinkle, and
-   stand still with the background (game running, window hidden, „Ruchome tło” off, less motion in the system) */
-:root[data-theme=christmas] .hero::before,:root[data-theme=christmas] .hero::after{content:'';position:absolute;left:0;right:0;top:0;pointer-events:none;z-index:1}
-:root[data-theme=christmas] .hero::before{height:30px;background:
-  radial-gradient(5px 6.5px at 24px 17px,#ff4d5a 90%,transparent) 0 0/192px 30px repeat-x,
-  radial-gradient(5px 6.5px at 24px 17px,#ffd166 90%,transparent) 48px 0/192px 30px repeat-x,
-  radial-gradient(5px 6.5px at 24px 17px,#4ade80 90%,transparent) 96px 0/192px 30px repeat-x,
-  radial-gradient(5px 6.5px at 24px 17px,#7cc4ff 90%,transparent) 144px 0/192px 30px repeat-x,
-  radial-gradient(13px 13px at 24px 17px,rgba(255,209,102,.4),transparent) 48px 0/192px 30px repeat-x,
-  radial-gradient(13px 13px at 24px 17px,rgba(124,196,255,.38),transparent) 144px 0/192px 30px repeat-x,
-  radial-gradient(28px 11px at 24px 0,transparent 88%,rgba(12,26,18,.95) 91%,rgba(12,26,18,.95) 98%,transparent 100%) 0 0/48px 30px repeat-x}
-:root[data-theme=christmas] .hero::after{height:34px;background:
-  radial-gradient(15px 15px at 24px 17px,rgba(255,77,90,.6),transparent) 0 0/192px 34px repeat-x,
-  radial-gradient(15px 15px at 24px 17px,rgba(74,222,128,.5),transparent) 96px 0/192px 34px repeat-x;
-  animation:xmas-lights 2.4s ease-in-out infinite alternate}
-@keyframes xmas-lights{0%{opacity:.3}100%{opacity:1}}
-:root[data-theme=christmas]:has(.theme-bg.still) .hero::after{animation:none}
-@media (prefers-reduced-motion:reduce){:root[data-theme=christmas] .hero::after{animation:none}}
 /* the picker in Ustawienia → Wygląd: tiles with a live preview, in the language of the cape grid */
 .theme-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:10px;padding:0 0 14px}
 .theme-tile{display:flex;flex-direction:column;align-items:stretch;gap:5px;padding:6px 6px 8px;border-radius:var(--r2);background:var(--bg2);border:1px solid var(--line);text-align:center;min-width:0;transition:border-color .15s,background .15s}
@@ -1066,13 +1016,6 @@ button.chip.plus-chip:hover{background:rgba(var(--gold-glow),.2);border-color:rg
 .bench-row.titles{border-top:0;position:sticky;top:0;background:var(--panel2);color:var(--dim);font-size:10.5px;font-weight:800;letter-spacing:.04em;text-transform:uppercase}
 
 /* ── start screen: the summary after a game, mod updates found in the background ── */
-.home-notes{display:flex;flex-direction:column;gap:12px}
-.home-notes>div{min-width:0}
-.home-notes>div:empty{display:none}
-.home-notes>div:not(:empty){margin-top:16px}
-.home-notes>div:not(:empty)~div:not(:empty){margin-top:0}
-.summary-card .sum-top{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
-.summary-card .sum-top>.grow{min-width:140px}
 .sum-stats{display:flex;gap:10px;flex-wrap:wrap}
 .sum-stat{padding:8px 14px;border-radius:var(--r2);background:var(--bg2);border:1px solid var(--line);min-width:118px}
 .sum-stat small{display:block;color:var(--dim);font-size:11px}
@@ -1083,16 +1026,7 @@ button.chip.plus-chip:hover{background:rgba(var(--gold-glow),.2);border-color:rg
 .sum-shot img{width:100%;height:100%;object-fit:cover}
 .sum-shot.more{display:grid;place-items:center;font-weight:800;color:var(--muted);font-size:14px}
 .sum-hint{display:flex;align-items:center;gap:10px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line);font-size:12.5px;color:var(--muted)}
-.sum-hint>svg.i{color:var(--accent);width:15px;height:15px}
-.update-line,.newer-line,.contest-line{display:flex;align-items:center;gap:12px;padding:12px 16px}
-.update-line>svg.i,.newer-line>svg.i{color:var(--accent);width:16px;height:16px}
-.update-line b,.newer-line b,.contest-line b{font-size:13.5px}
 .update-line .chip{max-width:220px;flex:none}
-.update-line .btn,.newer-line .btn{flex:none}
-.contest-line>svg.i{color:#f5c542;width:16px;height:16px;flex:none}
-.contest-line .btn{flex:none}
-.contest-line small{display:block;color:var(--dim);font-size:12px;margin-top:2px}
-.contest-line .grow{min-width:0}
 .update-badge{max-width:100%}
 .sum-shots .btn{flex:none}
 .installed-sum{display:flex;align-items:center;gap:10px;min-height:32px;margin:-4px 0 10px;font-size:12px}
@@ -1103,7 +1037,6 @@ button.chip.plus-chip:hover{background:rgba(var(--gold-glow),.2);border-color:rg
 /* ── „BETA” next to the launcher's name, the shop's message bar, shop news, the launcher's own updates ── */
 .beta-pill{display:inline-flex;align-items:center;height:16px;padding:0 6px;border-radius:8px;font-size:9.5px;font-weight:800;letter-spacing:.12em;line-height:1;text-transform:uppercase;white-space:nowrap;flex:none;vertical-align:middle;color:var(--accent-ink);background:linear-gradient(180deg,var(--accent2),var(--accent));box-shadow:0 0 10px rgba(var(--glow),.3)}
 .tb-brand .beta-pill{margin-left:-2px}
-.hero .eyebrow .beta-pill{letter-spacing:.12em}
 h3 .beta-pill{margin-left:8px;vertical-align:2px}
 .beta-note{margin-top:6px}
 button.link{display:inline-flex;align-items:center;gap:5px;color:var(--accent2);font-weight:700;font-size:inherit;vertical-align:baseline;border-radius:4px}

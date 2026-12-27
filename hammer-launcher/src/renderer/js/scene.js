@@ -9,8 +9,9 @@
 
      HS.scene.show(name)       the picture of that name ('graj', 'instancje', …; without one: 'graj')
      HS.scene.forPage(id)      the picture's name for a page of the launcher
-     HS.scene.figure(name?)    where the player's figure stands in the picture now, in window pixels:
-                               { x, y (the point between the feet), h (its height), yaw, light } – null when the picture has no place for one
+     HS.scene.figure(name?, who = 'main')   where a figure stands in the picture now, in window pixels:
+                               { x, y (the point between the feet), h (its height), yaw (radians), light } – null when
+                               the picture has no such place. `main` is the player's own; „znajomi” has a, b, c, d round the fire
      HS.scene.onResize(fn)     calls fn when that may have moved (the window's size, another picture) – returns „stop”
      HS.scene.isle(id)         the picture of a floating island, null while there is none */
 
@@ -20,9 +21,9 @@
   const FALLBACK = 'graj';
   const W = 1920;
   const H = 1080;
-  const PAGES = { home: 'graj', instances: 'instancje', instance: 'instancje', mods: 'mody', worlds: 'swiaty', gallery: 'galeria', servers: 'serwery', host: 'moj-serwer', friends: 'znajomi', chat: 'znajomi', skin: 'szafa', shop: 'sklep', plus: 'sklep', season: 'sezon', reforge: 'przekuwanie', optimize: 'fps', settings: 'ustawienia', console: 'konsola' };
+  const PAGES = { home: 'graj', instances: 'instancje', instance: 'instancje', mods: 'mody', worlds: 'swiaty', gallery: 'galeria', servers: 'serwery', host: 'moj-serwer', friends: 'znajomi', chat: 'znajomi', skin: 'szafa', shop: 'sklep', plus: 'sklep', season: 'sezon-1', reforge: 'przekuwanie', optimize: 'fps', settings: 'ustawienia', console: 'konsola' };
   // the scenes with room for the page's own things keep all their embers; behind big sheets of glass fewer are seen
-  const LIVELY = new Set(['graj', 'instancje', 'szafa', 'sklep', 'sezon', 'przekuwanie']);
+  const LIVELY = new Set(['graj', 'instancje', 'szafa', 'sklep', 'sezon-1', 'sezon-2', 'sezon-3', 'przekuwanie', 'znajomi']);
   const DRIFT = 12; // px – how far the picture follows the mouse, each way (glass.css: #scene .scene-pics is that much bigger)
 
   const root = document.getElementById('scene');
@@ -65,13 +66,13 @@
   }
 
   /** Where the figure stands, in window pixels (the picture covers the window: object-fit cover, a little bigger for the drift). */
-  function figure(name = shown) {
-    const f = META[known(name)]?.figure;
+  function figure(name = shown, who = 'main') {
+    const f = META[known(name ?? shown)]?.figures?.[who];
     if (!f) return null;
     const boxW = innerWidth + DRIFT * 2;
     const boxH = innerHeight + DRIFT * 2;
     const k = Math.max(boxW / W, boxH / H);
-    return { x: (boxW - W * k) / 2 - DRIFT + f.x * W * k, y: (boxH - H * k) / 2 - DRIFT + f.y * H * k, h: f.h * H * k, yaw: f.yaw ?? 0, light: META[known(name)].light ?? '#ffb066' };
+    return { x: (boxW - W * k) / 2 - DRIFT + f.x * W * k, y: (boxH - H * k) / 2 - DRIFT + f.y * H * k, h: f.h * H * k, yaw: f.yaw ?? 0, light: META[known(name ?? shown)].light ?? '#ffb066' };
   }
 
   /* ── standing still ── */
@@ -193,7 +194,11 @@
 
   HS.scene = {
     show,
-    forPage: (id) => HS.views[id]?.scene ?? PAGES[id] ?? FALLBACK,
+    /** (a view may name its own: `scene: 'sezon-2'`, or a function that says which now) */
+    forPage(id) {
+      const own = HS.views[id]?.scene;
+      return (typeof own === 'function' ? own() : own) ?? PAGES[id] ?? FALLBACK;
+    },
     current: () => ({ name: shown, wanted, still: still() }),
     figure,
     onResize(fn) {
