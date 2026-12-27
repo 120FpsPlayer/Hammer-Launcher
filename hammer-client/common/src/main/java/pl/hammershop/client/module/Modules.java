@@ -86,6 +86,8 @@ public final class Modules {
     public static Visuals.ItemPhysics itemPhysics;
     public static Visuals.MotionBlur motionBlur;
     public static Visuals.GlintColor glintColor;
+    /** „Kuźnia stylów”: the look of swords, tools, armour, crystals, blocks, fire … ({@link pl.hammershop.client.core.Styles208}). */
+    public static pl.hammershop.client.module.feature.StyleForge styleForge;
     public static pl.hammershop.client.module.feature.Sounds sounds;
     public static Visuals.Hands hands;
     public static Visuals.Particles particles;
@@ -210,6 +212,7 @@ public final class Modules {
         itemPhysics = null;
         motionBlur = null;
         glintColor = null;
+        styleForge = null;
         sounds = null;
         hands = null;
         particles = null;
@@ -312,6 +315,7 @@ public final class Modules {
         add(pauseMenu = new pl.hammershop.client.module.feature.Extras.PauseMenu());
         if (p.supports(Feature.SOUND_VOLUMES)) add(sounds = new pl.hammershop.client.module.feature.Sounds());
         // visual
+        if (p.supports(Feature.STYLES)) add(styleForge = new pl.hammershop.client.module.feature.StyleForge());
         if (p.supports(Feature.CROSSHAIR)) add(crosshair = new Crosshair());
         if (p.supports(Feature.PHOTO)) add(photo = new pl.hammershop.client.module.feature.Extras.Photo());
         if (p.supports(Feature.FULLBRIGHT)) add(new Tweaks.Fullbright());

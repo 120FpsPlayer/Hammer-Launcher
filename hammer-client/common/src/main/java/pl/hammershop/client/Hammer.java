@@ -459,6 +459,19 @@ public final class Hammer {
         platform.show(screen);
     }
 
+    /** „Kuźnia stylów”, over whatever screen of ours is open now (Esc leads back to it). */
+    public static void openStyleForge() {
+        openStyleForge(null);
+    }
+
+    /** … on this thing („crystal”, „hit” …; null = the swords). */
+    public static void openStyleForge(String thing) {
+        if (Modules.styleForge == null) return;
+        pl.hammershop.client.screens.StyleForgeScreen s = thing == null ? new pl.hammershop.client.screens.StyleForgeScreen() : new pl.hammershop.client.screens.StyleForgeScreen(thing);
+        s.parent = platform.shown();
+        open(s);
+    }
+
     /** Leaves a screen: to its parent, or back to the game / main menu. */
     public static void back(UiScreen screen) {
         config.saveIfDirty();
@@ -766,6 +779,12 @@ public final class Hammer {
     public static int hitTint(int vanilla) {
         var m = Modules.hitColor;
         return m != null && config != null && m.enabled() ? m.tint() : vanilla;
+    }
+
+    /** The style („Kuźnia stylów”) a thing wears – „sword”, „crystal” … – or null for as in the game. Asked while drawing: cheap. */
+    public static pl.hammershop.client.core.Styles208.Spec style(String thing) {
+        var m = Modules.styleForge;
+        return m == null || config == null || thing == null ? null : m.spec(thing);
     }
 
     /** {scale, sideways, up} for a first-person hand, or null to leave it as the game draws it. */

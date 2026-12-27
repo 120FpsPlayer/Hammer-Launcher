@@ -303,7 +303,8 @@ public class ModMenuScreen extends UiScreen {
         boolean now = ui.toggle("toggle." + m.id, on, x + w - Ui.TOGGLE_W - 10, y + 13);
         if (now != on) m.setEnabled(now);
         if (ui.iconButton("gear." + m.id, "gear", x + w - 27, y + h - 27, 19, Hammer.t("menu.options"))) {
-            editing = m;
+            if (m == Modules.styleForge) Hammer.openStyleForge(); // (its settings are a screen of their own)
+            else editing = m;
             ui.resetScroll("settings");
         }
         // the star: a quick switch for this module on the pause menu's Hammer panel
@@ -574,6 +575,12 @@ public class ModMenuScreen extends UiScreen {
         float y = top + 2;
 
         y = section(d, Hammer.t("settings.look"), x, y);
+        // „Kuźnia stylów” has a screen of its own
+        if (Modules.styleForge != null) {
+            row(ui, Hammer.t("forge.title"), x, y, w, rowH - 4);
+            if (ui.button("forge", Hammer.t("forge.open"), "wand", x + w - 172, y + 3, 160, rowH - 10, Ui.Style.PRIMARY)) Hammer.openStyleForge();
+            y += rowH;
+        }
         // accent colour
         row(ui, Hammer.t("settings.accent"), x, y, w, rowH - 4);
         float sx = x + w - 12 - Theme.ACCENT_IDS.length * 22 + 4;

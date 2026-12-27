@@ -77,7 +77,11 @@ public final class FakePlatform implements Platform, Game {
     public int pings;
     public void localChat(String text) { chat.add(text); }
     public void pingSound() { pings++; }
-    public String clipboard() { return "schowek"; }
+    public String clip = "schowek";
+    public String clipboard() { return clip; }
+    /** The game's pictures („Kuźnia stylów”); null = they cannot be reached. */
+    public Textures textures;
+    public Textures textures() { return textures; }
     public String copied;
     public void setClipboard(String text) { copied = text; }
     /** The game's sign-in (null: none) and the servers a click joined. */
@@ -178,7 +182,7 @@ public final class FakePlatform implements Platform, Game {
     /** The pictures the client paints itself („Co teraz gra”) reach the preview's painter. */
     @Override
     public boolean setImage(String name, int[] argb, int w, int h) {
-        if (!name.startsWith("baked/")) return false;
+        if (!name.startsWith("baked/") && !name.startsWith("forge/")) return false;
         java.awt.image.BufferedImage b = new java.awt.image.BufferedImage(w, h, java.awt.image.BufferedImage.TYPE_INT_ARGB);
         b.setRGB(0, 0, w, h, argb, 0, w);
         Java2DGfx.put(name, b);
