@@ -948,7 +948,7 @@
       'section.glass.shop-plus-card',
       h('b.shop-plus-title', h('img', { src: 'assets/hammer-mark-48.png', alt: '', width: '30', height: '30' }), 'Hammer+'),
       h('ul', ['Cała szafa od razu', 'Złota ścieżka sezonu', 'Rzeczy z sezonu na zawsze'].map((x) => h('li', icon('check'), h('span', x))), note ? h('li.note', icon('gift'), note) : null),
-      h('button.go.shop-plus-go', { type: 'button', onclick: openPacks }, cheapest && st.payments ? HS.raw(h('span', window.HS_I18N?.lang === 'en' ? `From ${cheapest.text}` : `Od ${cheapest.text.replace(/,00(?=\s)/, '')}`)) : h('span', 'Zobacz Hammer+')),
+      h('button.go.shop-plus-go', { type: 'button', onclick: openPacks }, cheapest && st.payments ? h('span', `Od ${cheapest.text.replace(/,00(?=\s)/, '')}`) : h('span', 'Zobacz Hammer+')),
     );
   }
 
@@ -1228,7 +1228,7 @@
   }
 
   HS.views.shop = {
-    title: 'Witryna', icon: 'store', scene: SCENE, lively: true, render,
+    title: 'Sklep', icon: 'store', scene: SCENE, lively: true, render,
     /** Which tab the rail's „Sklep” opens: the season – unless today's młotki wait here. */
     front: () => (current()?.plus && current().daily.available && !HS.seasonUi.waiting() ? 'shop' : HS.seasonUi.current()?.season || HS.seasonUi.upcoming() ? 'season' : 'shop'),
   };

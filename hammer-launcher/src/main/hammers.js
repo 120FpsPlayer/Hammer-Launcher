@@ -313,7 +313,7 @@ function payTarget(what) {
   return null;
 }
 const NO_CONSENT = 'Zaznacz zgodę na natychmiastowe dostarczenie, żeby przejść do płatności.';
-const NOT_PROMO = 'Nie ma takiego kodu twórcy ani promocyjnego – sprawdź pisownię. Kod na przedmiot albo kod-prezent wpiszesz w Skórka → „Mam kod”.';
+const NOT_PROMO = 'Nie ma takiego kodu twórcy ani promocyjnego – sprawdź pisownię. Kod na przedmiot albo kod-prezent wpiszesz w Szafie → „Mam kod”.';
 const NO_SUCH = { pack: 'Nie ma już takiej paczki – odśwież Sklep.', plan: 'Nie ma już takiego planu Hammer+ – odśwież Sklep.', offer: 'Tej oferty nie ma już w Sklepie – odśwież Sklep.' };
 
 /**
@@ -468,7 +468,7 @@ function createHammers({ call, account, codeItems = null, pictureOf = async () =
   /**
    * What a creator / promo code does to the packs → { code, label, creator, packs } – the website's refusal is thrown.
    * all: the code field of the pay window („Hammer+ i młotki”) – the answer also names the plans and the offers, and a
-   * code that is no promo / creator code at all is said so (items and gift codes go to Skórka → „Mam kod”).
+   * code that is no promo / creator code at all is said so (items and gift codes go to Szafa → „Mam kod”).
    */
   async function promo(codeRaw, { all = false } = {}) {
     who();

@@ -250,8 +250,8 @@ test('a file operation that failed: the reason that ends the sentence is transla
 
 test('a text that reads differently in another place has a context', () => {
   assert.equal(en.t('Zestawy'), 'Bundles');
-  assert.equal(en.t('Zestawy', '.skin-page'), 'Outfits');
-  assert.deepEqual(en.contextsOf('Zestawy').sort(), ['.plus-page', '.skin-page']);
+  assert.equal(en.t('Zestawy', '.wd-page'), 'Outfits');
+  assert.deepEqual(en.contextsOf('Zestawy').sort(), ['.plus-page', '.wd-page']);
   assert.deepEqual(en.variants('Zestawy').sort(), ['Bundles', 'Outfits']);
   assert.deepEqual(en.contextsOf('Graj'), []);
   assert.deepEqual(en.variants('Graj'), ['Play']);

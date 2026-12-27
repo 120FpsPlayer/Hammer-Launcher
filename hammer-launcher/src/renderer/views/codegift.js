@@ -4,7 +4,7 @@
    Hammer+ and looks at once; this shows what came: „+500 młotków”, „Hammer+ na 30 dni”, every thing with its picture,
    and what is still to come (a part the website could not give now is given when the same code is entered again).
    „Prezent dla Ciebie!” (presents) is the same window for what the team gave everybody without a code.
-   HS.codeGift.show(gift, { picture, onWardrobe, inShop }) – the Skórka page's „Mam kod” and the Sklep's own „Mam kod”
+   HS.codeGift.show(gift, { picture, onWardrobe, inShop }) – the Szafa's „Mam kod” and the Sklep's own „Mam kod”
    (views/shopplus.js – Hammer+ and młotki only) use it (api.codes.redeem answers { …, gift }). */
 
 (() => {
@@ -35,7 +35,7 @@
 
   /**
    * Shows what a gift code gave. gift: codeitems.js cleanGift, with `plus.active` from services.js. picture(thing) may
-   * draw a thing itself (the Skórka page draws items on a code with their own pictures); onWardrobe opens the wardrobe.
+   * draw a thing itself (the Szafa draws items on a code with their own pictures); onWardrobe opens the wardrobe.
    */
   function show(gift, { picture = null, onWardrobe = null, inShop = false, present = false, onClose = null } = {}) {
     if (!gift) return null;
@@ -57,14 +57,14 @@
     }
     for (const t of gift.things) {
       const pic = (picture && picture(t)) || thingPic(t);
-      const sub = [thingKind(t), t.had ? 'już to miałeś(-aś) – nic się nie dubluje' : 'czeka w Twojej szafie, działa bez Hammer+'].join(' · ');
+      const sub = [thingKind(t), t.had ? 'już to miałeś(-aś) – nic się nie dubluje' : 'czeka w Twojej Szafie, działa bez Hammer+'].join(' · ');
       rows.push(row(t.had ? '.had' : '', pic, t.n ? `${t.name} #${t.n}` : t.name, sub, h(`span.cg-tag${t.had ? '' : '.ok'}`, icon(t.had ? 'info' : 'check'), t.had ? 'już masz' : 'Twoje')));
     }
     for (const f of gift.failed) {
       rows.push(row('.bad', icon('warning'), f.name, `${f.reason ? `${f.reason} ` : ''}Wpisz ten sam kod jeszcze raz za chwilę – dokończymy, a to, co już masz, nie doliczy się drugi raz.`, h('span.cg-tag.bad', icon('clock'), 'czeka')));
     }
     const wardrobe = onWardrobe && gift.things.some((t) => !t.had)
-      ? h('button.btn.primary', { type: 'button', onclick: () => (m.close(), onWardrobe(gift.things.find((t) => !t.had))) }, icon('shirt'), 'Do szafy')
+      ? h('button.btn.primary', { type: 'button', onclick: () => (m.close(), onWardrobe(gift.things.find((t) => !t.had))) }, icon('shirt'), 'Do Szafy')
       : null;
     // (typed in the Sklep itself – inShop: the młotki are on the page already, no „Do Sklepu”)
     const shop = gift.hammers && HS.go && !inShop ? h('button.btn', { type: 'button', onclick: () => (m.close(), HS.go('shop')) }, icon('store'), 'Do Sklepu') : null;
@@ -83,10 +83,10 @@
         ),
         h('div.cg-list', rows),
         h('p.hint.cg-hint', present
-          ? 'Nic nie musisz wpisywać – wszystko jest już na Twoim koncie Minecraft. Rzeczy założysz w Skórce, a młotki wydasz w Sklepie.'
+          ? 'Nic nie musisz wpisywać – wszystko jest już na Twoim koncie Minecraft. Rzeczy założysz w Szafie, a młotki wydasz w Sklepie.'
           : gift.already
           ? 'Ten kod został już użyty na tym koncie – tu widzisz, co z niego masz. Każde konto może wpisać kod tylko raz.'
-          : 'Wszystko jest już na Twoim koncie Minecraft. Rzeczy założysz w Skórce, a młotki wydasz w Sklepie.'),
+          : 'Wszystko jest już na Twoim koncie Minecraft. Rzeczy założysz w Szafie, a młotki wydasz w Sklepie.'),
       ),
       foot: [h('button.btn.ghost', { type: 'button', onclick: () => m.close() }, 'Super!'), shop, wardrobe],
     });
@@ -124,7 +124,7 @@
     show(gift, { present: true, onWardrobe: () => HS.go('skin'), onClose: () => ((open = false), setTimeout(nextPresent, 250)) });
     Promise.resolve(HS.api.codes.presentSeen?.(gift.id)).catch(() => null);
     HS.sound?.play?.('success');
-    HS.bus.emit('codes'); // an open Skórka or Sklep draws the new things
+    HS.bus.emit('codes'); // an open Szafa or Sklep draws the new things
   }
 
   HS.codeGift = { show, summary, presents };

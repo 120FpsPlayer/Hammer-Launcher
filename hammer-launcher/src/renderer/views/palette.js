@@ -71,13 +71,19 @@
     for (const id of ['mods', 'worlds', 'gallery', 'host']) list.push({ kind: 'page', id: `page:${id}`, icon: HS.views[id].icon, title: HS.views[id].title, words: PAGE_WORDS[id] ?? '', run: () => HS.go(id) });
     const inside = (id, parent, ic, title, words, run) => list.push({ kind: 'page', id: `page:${id}`, icon: ic, title, sub: HS.views[parent].title, words, run });
     inside('plus', 'shop', 'crown', 'Hammer+', 'hammer plus premium', () => HS.go('plus'));
+    inside('season', 'shop', 'fire', 'Sezon', 'sezon battle pass poziomy nagrody zlota sciezka karnet', () => HS.go('season'));
+    inside('shop-catalog', 'shop', 'store', 'Cały katalog', 'katalog wszystkie rzeczy polki sklep', () => HS.shopUi.openCatalog());
+    inside('reforge', 'shop', 'hammer', 'Przekuwanie', 'przekuj kolor blask czasteczki napis kuznia wlasny kolor', () => HS.go('reforge'));
     inside('shop-packs', 'shop', 'coins', 'Hammer+ i młotki', 'kup mlotki paczki subskrypcja oferty', () => HS.shopUi.openPacks());
     inside('mods-installed', 'mods', 'check', 'Zainstalowane', 'zainstalowane mody aktualizuj wylacz usun', () => (HS.modsUi.open('installed'), HS.go('mods')));
     inside('mods-bundles', 'mods', 'layers', 'Zestawy', 'zestawy modow gotowe', () => (HS.modsUi.open('bundles'), HS.go('mods')));
     inside('skin-capes', 'skin', 'crown', 'Peleryny', 'peleryna cape', () => HS.skinUi.open('capes'));
-    inside('skin-extras', 'skin', 'sparkles', 'Dodatki', 'skrzydla aureola czapka zwierzak smuga kosmetyki', () => HS.skinUi.open('extras'));
+    inside('skin-clothes', 'skin', 'shirt', 'Ubrania', 'koszulka bluza spodnie buty rekawiczki ubranie', () => HS.skinUi.open('extras', 'shirt'));
+    inside('skin-extras', 'skin', 'feather', 'Dodatki', 'skrzydla czapka zwierzak okulary plecak kosmetyki', () => HS.skinUi.open('extras', 'wings'));
+    inside('skin-glow', 'skin', 'sparkles', 'Poświata', 'aureola aura smuga', () => HS.skinUi.open('extras', 'halo'));
     inside('skin-items', 'skin', 'hammer', 'Przedmioty', 'miecz kilof luk skorki przedmiotow', () => HS.skinUi.open('items'));
     inside('skin-effects', 'skin', 'fire', 'Efekty', 'efekty zabojstwa trafienia slad miecza energia krag skoku rozpad polysk kill hit atak', () => HS.skinUi.open('effects'));
+    inside('skin-outfits', 'skin', 'outfit', 'Moje zestawy', 'zestaw stroj outfit zapisz', () => HS.skinUi.open('outfits'));
     inside('skin-emotes', 'skin', 'smile', 'Emotki', 'emotes taniec', () => HS.skinUi.open('emotes'));
     return list;
   }
@@ -115,7 +121,7 @@
     add('optimize-all', 'magic', 'Zoptymalizuj wszystko', 'fps boost optymalizacja wiecej fps wydajnosc', optimizeAll);
     add('new-instance', 'plus', 'Nowa instancja', 'utworz dodaj instancje wersja', () => HS.editInstance());
     add('fps-test', 'heartbeat', 'Test FPS', 'benchmark sprawdz fps', () => HS.openBenchmark(i?.id));
-    add('code-shop', 'key', 'Wklej kod Hammer+ albo na młotki', 'mam kod hammer+ mlotki prezent giveaway', () => (HS.shopUi.openPacks(), afterPage('shop', '.sm-mycode-card input')));
+    add('code-shop', 'key', 'Wklej kod Hammer+ albo na młotki', 'mam kod hammer+ mlotki prezent giveaway', () => (HS.shopUi.openPacks(), afterPage('money', '.sm-mycode-card input')));
     add('code-item', 'gift', 'Wklej kod na przedmiot', 'mam kod peleryna skorka przedmiot giveaway', () => HS.skinUi.open('codes'));
     add('code-instance', 'paste', 'Wklej kod instancji', 'z kodu lub pliku import paczka znajomego', () => HS.shareUi.importDialog());
     add('invite', 'invite', 'Mam zaproszenie', 'wklej link zaproszenie serwer znajomy', () => HS.inviteUi.pasteDialog());
