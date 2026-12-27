@@ -49,6 +49,7 @@ class SceneTest {
         public void fill(int x1, int y1, int x2, int y2, int argb) { quads++; }
         public void gradient(int x1, int y1, int x2, int y2, int top, int bottom) { quads++; }
         public void image(String texture, int x, int y, int w, int h, float u, float v, int uw, int vh, int texW, int texH, int argb) { quads++; }
+        public void mesh(String texture, float[] xy, float[] uv, int[] argb, int corners) { quads += corners / 4; }
         public int mcTextWidth(String text) { return text.length() * 6; }
         public void mcText(String text, int x, int y, int argb, boolean shadow) { }
         public void item(Object stack, int x, int y) { }

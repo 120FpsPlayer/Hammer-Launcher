@@ -258,6 +258,189 @@ public final class Java2DGfx implements Gfx {
         g.rotate(radians);
     }
 
+    // ───────────── meshes and the glass ─────────────
+
+    /** The blurred picture behind the glass, made like the game's: the image so far, smaller, softened, its colours a little stronger. */
+    private BufferedImage behind;
+    /** No blurred picture in this image (as on 1.8.9 or when the game cannot make one): the glass is tinted. */
+    public boolean noGlass;
+
+    @Override
+    public String glass() {
+        if (noGlass) return null;
+        if (behind == null) glassBehind();
+        return "glass_behind";
+    }
+
+    @Override
+    public void glassBehind() {
+        int step = pl.hammershop.client.ui.Glass.blurStep();
+        if (noGlass || step == 0) return;
+        int w = 480, h = 270;
+        BufferedImage small = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
+        Graphics2D s = small.createGraphics();
+        s.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+        BufferedImage half = image;
+        while (half.getWidth() > w * 2) {
+            BufferedImage next = new BufferedImage(half.getWidth() / 2, half.getHeight() / 2, BufferedImage.TYPE_INT_RGB);
+            Graphics2D n = next.createGraphics();
+            n.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+            n.drawImage(half, 0, 0, next.getWidth(), next.getHeight(), null);
+            n.dispose();
+            half = next;
+        }
+        s.drawImage(half, 0, 0, w, h, null);
+        s.dispose();
+        float[][] c = new float[3][w * h];
+        for (int i = 0; i < w * h; i++) {
+            int p = small.getRGB(i % w, i / w);
+            for (int k = 0; k < 3; k++) c[k][i] = ((p >> (16 - 8 * k)) & 255) / 255f;
+        }
+        int radius = Math.max(1, Math.round(step * 0.62f));
+        for (int k = 0; k < 3; k++) for (int pass = 0; pass < 3; pass++) c[k] = box(box(c[k], w, h, radius, true), w, h, radius, false);
+        BufferedImage out = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+        for (int i = 0; i < w * h; i++) {
+            float r = c[0][i], g = c[1][i], b = c[2][i], l = 0.2126f * r + 0.7152f * g + 0.0722f * b;
+            float sat = 1.42f, tone = l <= 0.42f ? 1f : (0.42f + (l - 0.42f) * 0.52f) / l;
+            int rgb = 0xFF;
+            for (float v : new float[] {r, g, b}) rgb = (rgb << 8) | Math.max(0, Math.min(255, Math.round((l + (v - l) * sat) * tone * 255f)));
+            out.setRGB(i % w, i / w, rgb);
+        }
+        behind = out;
+    }
+
+    private static float[] box(float[] in, int w, int h, int r, boolean across) {
+        float[] out = new float[in.length];
+        int lines = across ? h : w, n = across ? w : h, step = across ? 1 : w, line = across ? w : 1;
+        for (int l = 0; l < lines; l++) {
+            float sum = 0;
+            for (int i = -r; i <= r; i++) sum += in[l * line + Math.max(0, Math.min(n - 1, i)) * step];
+            for (int i = 0; i < n; i++) {
+                out[l * line + i * step] = sum / (2 * r + 1);
+                sum += in[l * line + Math.min(n - 1, i + r + 1) * step] - in[l * line + Math.max(0, i - r) * step];
+            }
+        }
+        return out;
+    }
+
+    /** How many quads were drawn as meshes (tests that watch how much a frame costs). */
+    public int meshQuads;
+
+    @Override
+    public void mesh(String texture, float[] xy, float[] uv, int[] argb, int corners) {
+        if (corners % 4 != 0) throw new IllegalStateException(corners + " corners are no whole quads");
+        meshQuads += corners / 4;
+        BufferedImage tex = texture == null ? null : texture.equals("glass_behind") ? behind : texture(texture);
+        if (texture != null) used.add(texture);
+        int[] pixels = ((java.awt.image.DataBufferInt) image.getRaster().getDataBuffer()).getData();
+        java.awt.Shape clip = clips.peek() == null ? null : new Rectangle((int) Math.round(clips.peek()[0] * scale), (int) Math.round(clips.peek()[1] * scale),
+                (int) Math.round((clips.peek()[2] - clips.peek()[0]) * scale), (int) Math.round((clips.peek()[3] - clips.peek()[1]) * scale));
+        double[] m = new double[6];
+        g.getTransform().getMatrix(m);
+        float[] px = new float[4], py = new float[4];
+        for (int q = 0; q < corners; q += 4) {
+            for (int i = 0; i < 4; i++) {
+                float x = xy[(q + i) * 2], y = xy[(q + i) * 2 + 1];
+                if (!Float.isFinite(x) || !Float.isFinite(y)) throw new IllegalStateException("a corner at " + x + ", " + y);
+                px[i] = (float) (m[0] * x + m[2] * y + m[4]);
+                py[i] = (float) (m[1] * x + m[3] * y + m[5]);
+            }
+            triangle(pixels, clip, tex, px, py, uv, argb, q, 0, 1, 2);
+            triangle(pixels, clip, tex, px, py, uv, argb, q, 2, 3, 0);
+        }
+    }
+
+    /** One triangle, coloured and textured as the game would – and, like the game, not at all when it shows its back. */
+    private void triangle(int[] pixels, java.awt.Shape clip, BufferedImage tex, float[] px, float[] py, float[] uv, int[] argb, int q, int a, int b, int c) {
+        float area = (px[b] - px[a]) * (py[c] - py[a]) - (px[c] - px[a]) * (py[b] - py[a]);
+        if (area >= -1e-6f) {
+            if (area > 0.75f) throw new IllegalStateException("a mesh shows its back: " + area);
+            return;
+        }
+        int w = image.getWidth(), h = image.getHeight();
+        int x0 = 0, y0 = 0, x1 = w, y1 = h;
+        if (clip != null) {
+            Rectangle r = clip.getBounds();
+            x0 = Math.max(0, r.x);
+            y0 = Math.max(0, r.y);
+            x1 = Math.min(w, r.x + r.width);
+            y1 = Math.min(h, r.y + r.height);
+        }
+        x0 = Math.max(x0, (int) Math.floor(Math.min(px[a], Math.min(px[b], px[c])) - 0.5f));
+        y0 = Math.max(y0, (int) Math.floor(Math.min(py[a], Math.min(py[b], py[c])) - 0.5f));
+        x1 = Math.min(x1, (int) Math.ceil(Math.max(px[a], Math.max(px[b], px[c])) + 0.5f));
+        y1 = Math.min(y1, (int) Math.ceil(Math.max(py[a], Math.max(py[b], py[c])) + 0.5f));
+        int ca = argb[q + a], cb = argb[q + b], cc = argb[q + c];
+        for (int y = y0; y < y1; y++) {
+            for (int x = x0; x < x1; x++) {
+                float sx = x + 0.5f, sy = y + 0.5f;
+                double ea = -edge(px[b], py[b], px[c], py[c], sx, sy), eb = -edge(px[c], py[c], px[a], py[a], sx, sy), ec = -edge(px[a], py[a], px[b], py[b], sx, sy);
+                if (!inside(ea, px[b], py[b], px[c], py[c]) || !inside(eb, px[c], py[c], px[a], py[a]) || !inside(ec, px[a], py[a], px[b], py[b])) continue;
+                float wa = (float) (ea / -area), wb = (float) (eb / -area), wc = 1 - wa - wb;
+                float al = 0, r = 0, gg = 0, bl = 0;
+                for (int i = 0; i < 3; i++) {
+                    int col = i == 0 ? ca : i == 1 ? cb : cc;
+                    float k = i == 0 ? wa : i == 1 ? wb : wc;
+                    al += k * (col >>> 24);
+                    r += k * ((col >> 16) & 255);
+                    gg += k * ((col >> 8) & 255);
+                    bl += k * (col & 255);
+                }
+                al /= 255f;
+                if (tex != null) {
+                    float u = wa * uv[(q + a) * 2] + wb * uv[(q + b) * 2] + wc * uv[(q + c) * 2];
+                    float v = wa * uv[(q + a) * 2 + 1] + wb * uv[(q + b) * 2 + 1] + wc * uv[(q + c) * 2 + 1];
+                    int t = sample(tex, u, v);
+                    al *= (t >>> 24) / 255f;
+                    r *= ((t >> 16) & 255) / 255f;
+                    gg *= ((t >> 8) & 255) / 255f;
+                    bl *= (t & 255) / 255f;
+                }
+                if (al <= 0.001f) continue;
+                int p = pixels[y * w + x];
+                float da = (p >>> 24) / 255f, oa = al + da * (1 - al);
+                int or = Math.round((r * al + ((p >> 16) & 255) * da * (1 - al)) / oa), og = Math.round((gg * al + ((p >> 8) & 255) * da * (1 - al)) / oa);
+                int ob = Math.round((bl * al + (p & 255) * da * (1 - al)) / oa);
+                pixels[y * w + x] = Math.round(oa * 255f) << 24 | clamp(or) << 16 | clamp(og) << 8 | clamp(ob);
+            }
+        }
+    }
+
+    /** Which side of a line a point is on – worked out the same way from both ends, so two triangles agree about their edge. */
+    private static double edge(float ax, float ay, float bx, float by, float x, float y) {
+        if (ax > bx || ax == bx && ay > by) return -edge(bx, by, ax, ay, x, y);
+        return ((double) bx - ax) * ((double) y - ay) - ((double) by - ay) * ((double) x - ax);
+    }
+
+    /** The rule of every graphics card: a pixel on the edge of two triangles belongs to one of them. */
+    private static boolean inside(double weight, float ax, float ay, float bx, float by) {
+        if (weight > 0) return true;
+        if (weight < 0) return false;
+        float dx = bx - ax, dy = by - ay;
+        return dy > 0 || dy == 0 && dx < 0;
+    }
+
+    private static int clamp(int v) {
+        return Math.max(0, Math.min(255, v));
+    }
+
+    private static int sample(BufferedImage t, float u, float v) {
+        float x = u * t.getWidth() - 0.5f, y = v * t.getHeight() - 0.5f;
+        int x0 = (int) Math.floor(x), y0 = (int) Math.floor(y);
+        float fx = x - x0, fy = y - y0;
+        int out = 0;
+        int a = pixel(t, x0, y0), b = pixel(t, x0 + 1, y0), c = pixel(t, x0, y0 + 1), d = pixel(t, x0 + 1, y0 + 1);
+        for (int shift = 24; shift >= 0; shift -= 8) {
+            float top = ((a >>> shift) & 255) * (1 - fx) + ((b >>> shift) & 255) * fx, low = ((c >>> shift) & 255) * (1 - fx) + ((d >>> shift) & 255) * fx;
+            out |= clamp(Math.round(top * (1 - fy) + low * fy)) << shift;
+        }
+        return out;
+    }
+
+    private static int pixel(BufferedImage t, int x, int y) {
+        return t.getRGB(Math.max(0, Math.min(t.getWidth() - 1, x)), Math.max(0, Math.min(t.getHeight() - 1, y)));
+    }
+
     private void applyClip() {
         AffineTransform cur = g.getTransform();
         g.setTransform(base);

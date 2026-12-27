@@ -85,7 +85,7 @@ public final class FakePlatform implements Platform, Game {
     public String accessToken() { return token; }
     public final List<String> joined = new ArrayList<>();
     public void joinServer(String address) { joined.add(address); }
-    public boolean keyHeld(String id) { return false; }
+    public boolean keyHeld(String id) { return heldKeys.contains(id); }
     /** Keys pressed once since the last tick – each press is read once, as the game's consumeClick(). */
     public final java.util.Set<String> pressed = new java.util.HashSet<>();
     public boolean keyPressed(String id) { return pressed.remove(id); }
@@ -212,7 +212,9 @@ public final class FakePlatform implements Platform, Game {
     public boolean sprinting() { return true; }
     public boolean sneaking() { return false; }
     public int light() { return 12; }
-    public List<Effect> effects() { return List.of(new Effect("Szybkość", 1, 1820, false, 0x33EBFF, true), new Effect("Odporność na ogień", 0, 150, false, 0xFF9900, true)); }
+    public List<Effect> effects = List.of(new Effect("Szybkość", 1, 1820, false, 0x33EBFF, true), new Effect("Odporność na ogień", 0, 150, false, 0xFF9900, true));
+    public List<Effect> effects() { return effects; }
+    public Seen seen() { return new Seen(null, false, equipment()); }
     public List<Item> equipment() {
         return List.of(new Item("helmet", "minecraft:diamond_helmet", "Diamentowy hełm", 1, 40, 363), new Item("chest", "minecraft:diamond_chestplate", "Diamentowy napierśnik", 1, 300, 528),
                 new Item("legs", "minecraft:diamond_leggings", "Diamentowe nogawice", 1, 90, 495), new Item("boots", "minecraft:diamond_boots", "Diamentowe buty", 1, 400, 429),
