@@ -1582,8 +1582,8 @@ AI panel („Jarvis”) begins with nothing else.
     `giftNotify` („Prezent od Hammer Launchera”, on). Hammer Client is not needed and was not changed.
   - **Not seen on Windows or above a real full-screen game** – the note is the same window as „Znajomy wszedł do gry”. A launcher closed for good shows nothing until its next start.
   - **Phone tests**: with Playwright's `isMobile`, `window.innerWidth` grows with what sticks out – compare `scrollWidth` with `document.documentElement.clientWidth`.
-- **Plan for 2.0.8 – waiting for the owner's „zaczynaj”** (the owner, 27 December: „zanim zaczniesz to, zapisz jakby se to, i zrób plan … potem jak mi powiesz
-  to ja ci napiszę, czy możesz zacząć … to wszystko do wersji 2.0.8”). Nothing of it is built yet; the 2.0.8 installer that waits on CI must not be published before it.
+- **2.0.8 – being built since 27 December, 23:00 UTC** (the owner: „teraz rób wszystko to, co mówiliśmy, i zrób to dobrze i dowalone”; launcher 2.0.8 + **Hammer Client 3.0.5**; his list and
+  rules below). The 2.0.8 installer built from 9b0d051 must not be published – it has only the note about a present.
   - **Client** (he likes the sketches: „klient wygląda fajnie”): (1) **szklany wygląd** of the HUD and every Hammer screen, with settings (blur, see-through, rounding,
     edge shine, colour), a better organised Hammer Mody panel, a lot of detail, effects well visible; (2) the song's **words big on the screen** with the music („Tekst
     piosenki” and „Co teraz gra” exist since 2.0.6); (3) **„Mój nick pod F5” off must mean no nick** – today `Hammer.ownNameTag()` also says yes for „Mój nick pod
@@ -1603,8 +1603,11 @@ AI panel („Jarvis”) begins with nothing else.
     a code, limited editions and titles – only while it runs. **Titles all cost młotki, also with Hammer+**, except those one earns (OG, hours of play…) – the four titles in
     today's set (`plusset.js`) leave it. Without Hammer+ a thing is bought with młotki; **what is bought with młotki stays for good, also when it was bought during Hammer+** –
     so with Hammer+ a thing can again be bought („Zostaw na zawsze”; since 2.0.3 the bot refuses it with 409).
-    **Reforging** („przekuwanie”: own colour, glow, specks, an engraved word on a thing one owns for good, paid once per extra, looks only, seen by other Hammer Client
-    players) – explained to him, he has not said yes or no. Also offered, not answered: Hammer+ for a group of four, three days of Hammer+ to try. **Never paid random boxes**.
+    **Reforging** („przekuwanie” – he said yes on 27 December): own colour, glow, specks, an engraved word on a thing one owns for good, paid once per extra (100 / 100 / 150 / 50
+    młotków – the prices are the owner's to change), looks only, seen by other Hammer Client players. **What a season gives is only that season's** (the owner: „jak się skończy ten
+    miesiąc, to idą nowe 30 poziomów … te rzeczy z tych 30 poziomów nie można już dostać, kupić”): never in the Sklep, Hammer+'s wardrobe, Okazja dnia, codes or giveaways; every past
+    season stays remembered in /admin („zapamiętaj wszystkie te battle passy”) and only the owner may one day put a thing of it into the Sklep by hand, „żeby ludzie myśleli, że są OG”.
+    Offered, not answered – not built: Hammer+ for a group of four, three days of Hammer+ to try, a dearer Hammer+ forever (it stays 50 zł). **Never paid random boxes**.
   - His first film (kjega16) is blocked in this container's country – he has to send it as a file.
 - **License: all rights reserved, repository stays public** (the owner's final decision, 9 December – MIT, GPL and a
   private repository were all tried that day and dropped; „nie można nic kopiować”). `LICENSE.md` (Polish, then
