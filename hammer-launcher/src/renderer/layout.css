@@ -10,99 +10,133 @@
 .btn:focus-visible,.nav-item:focus-visible,.seg button:focus-visible,.account-chip:focus-visible,.inst-card:focus-visible,.instance-pick:focus-visible{outline:2px solid var(--accent-hi);outline-offset:2px;box-shadow:0 0 0 5px rgba(var(--glow),.18)}
 .input:focus-visible,.select:focus-visible{outline:none}
 
-/* ── Szukaj in the title bar (opens the palette – Ctrl+K) ── */
-.tb-search{-webkit-app-region:no-drag;flex:none;display:inline-flex;align-items:center;gap:8px;height:26px;margin-left:6px;padding:0 6px 0 10px;border-radius:13px;color:var(--muted);font-size:12px;font-weight:600;
-  border:1px solid var(--line2);background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.01)),rgba(10,7,5,.45);box-shadow:inset 0 1px rgba(255,236,214,.06);transition:border-color .15s,color .15s,box-shadow .15s,background .15s}
-.tb-search svg.i{width:12px;height:12px;color:var(--accent2);filter:drop-shadow(0 0 5px rgba(var(--glow),.55))}
-.tb-search span{min-width:96px;text-align:left}
-.tb-search kbd{font:800 10px/1 var(--font);letter-spacing:.04em;padding:4px 6px;border-radius:7px;color:var(--dim);background:rgba(255,255,255,.05);border:1px solid var(--line)}
-.tb-search:hover{color:var(--text);border-color:rgba(var(--glow),.55);box-shadow:0 0 14px rgba(var(--glow),.22),inset 0 1px rgba(255,236,214,.08)}
-.tb-search:hover kbd{color:var(--accent2);border-color:rgba(var(--glow),.3)}
-@media (max-width:1180px){.tb-search span{min-width:0}.tb-search kbd{display:none}.tb-search{padding-right:12px}}
-@media (max-width:860px){.tb-search span{display:none}.tb-search{padding:0 8px}}
+/* ── the window's frame (from 2.0.8: glass over a scene – the look itself is in glass.css) ──
+   The title bar lies on the scene; under it, on the left, the rail with the eight places; the rest is the stage: the
+   team's message, the tabs of a place that has more pages (#subtabs), the page (#view – the only thing that scrolls)
+   and „Teraz” (#now). Sizes are the tokens --bar-h, --rail-w, --edge, --stage-l, --stage-r of glass.css. */
+#app{position:relative;z-index:1;display:flex;flex-direction:column;height:100vh}
+.titlebar{position:relative;z-index:5;flex:none;display:flex;align-items:center;height:var(--bar-h);-webkit-app-region:drag;user-select:none;text-shadow:0 1px 6px rgba(0,0,0,.7)}
+.tb-brand{flex:none;display:flex;align-items:center;gap:10px;padding:0 8px 0 22px;font-weight:800;letter-spacing:-.2px;font-size:15.5px;white-space:nowrap}
+/* the logo: hand-drawn pixel art (nearest-neighbour, so it stays sharp at any zoom) */
+.tb-brand img{width:31px;height:31px;image-rendering:pixelated;filter:drop-shadow(0 0 10px rgba(var(--glow),.55)) drop-shadow(0 3px 5px rgba(0,0,0,.4))}
+.tb-brand b{font-weight:800}
+/* „BY HAMMERSHOP / DEVELOPED BY 120FPSPLAYER” – the gold credit */
+.tb-credit{display:inline-flex;align-items:center;gap:7px;margin-left:3px;font-style:normal;font-weight:600;font-size:10px;letter-spacing:.13em;text-transform:uppercase;color:var(--accent-hi)}
+.tb-credit em{font-style:normal}
+.tb-slash{width:1.5px;height:13px;border-radius:2px;transform:skewX(-18deg);background:linear-gradient(180deg,transparent,rgba(255,200,60,.95),transparent)}
+.tb-dev strong{font-weight:800;color:transparent;-webkit-background-clip:text;background-clip:text;
+  background-image:linear-gradient(100deg,#ffd84d 0%,#ffb300 30%,#ff9f0a 42%,#fff6c9 50%,#ff9f0a 58%,#ffb300 70%,#ffd84d 100%);background-size:260% 100%;background-position:100% 0;
+  filter:drop-shadow(0 0 7px rgba(255,186,0,.55));animation:tb-glint 6s ease-in-out infinite;text-shadow:none}
+:root.fx-hold .tb-dev strong{animation-play-state:paused}
+@media (prefers-reduced-motion:reduce){.tb-dev strong{animation:none}}
+.tb-drag{flex:1;height:100%;min-width:8px}
+.tb-extra{flex:none;display:flex;align-items:center;gap:9px;height:100%;-webkit-app-region:no-drag}
+.tb-extra .glass{--g-blur:14px;box-shadow:inset 0 1px 0 rgba(var(--g-light),.45),0 8px 22px rgba(10,3,0,.32);border-radius:13px;font-size:13px;font-weight:600;transition:border-color .15s,box-shadow .15s,color .15s}
+.tb-extra button.glass:hover{border-color:rgba(var(--g-edge),.62);box-shadow:inset 0 1px 0 rgba(var(--g-light),.6),0 8px 24px rgba(10,3,0,.36),0 0 18px rgba(var(--glow),.24)}
+.tb-round{position:relative;width:36px;height:36px;display:grid;place-items:center;color:var(--text)}
+.tb-round[hidden]{display:none}
+.tb-round svg.i{width:15px;height:15px}
+.tb-sound.off{color:var(--dim)}
+#tb-discord{color:#e3e6ff}
+#tb-discord .dot{position:absolute;right:-1px;top:-1px;width:9px;height:9px;background:var(--ok);box-shadow:0 0 0 2px rgba(20,9,5,.55),0 0 8px rgba(94,224,141,.8)}
+.tb-search{color:var(--muted)}
+.tb-search svg.i{width:14px;height:14px;color:var(--text)}
+.tb-search span{min-width:118px;text-align:left}
+.tb-search kbd{font:800 10px/1 var(--font);letter-spacing:.04em;padding:4px 6px;border-radius:7px;color:var(--muted);background:rgba(0,0,0,.2);border:1px solid var(--line)}
+.tb-hammers{position:relative;font-weight:800!important;font-variant-numeric:tabular-nums}
+.tb-hammers[hidden]{display:none}
+.tb-hammers .hm{width:19px;height:19px}
+.tb-hammers.gift{border-color:rgba(var(--gold-glow),.85);animation:hm-gift 2.4s ease-in-out infinite}
+.tb-hammers-dot{position:absolute;top:-3px;right:-3px;width:10px;height:10px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 2px rgba(20,9,5,.6),0 0 8px rgba(94,224,141,.8)}
+.account-chip{max-width:190px;padding-left:6px}
+.account-chip .head{border-radius:7px;box-shadow:0 0 0 1px rgba(var(--g-edge),.35)}
+.account-chip .name{display:flex;align-items:center;gap:6px;min-width:0}
+.account-chip .name b{min-width:0;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+.account-chip>svg.i:last-child{width:10px;height:10px;opacity:.75}
+.account-chip.warn{border-color:rgba(255,200,87,.7)}
+.tb-buttons{flex:none;display:flex;align-items:center;gap:2px;padding:0 var(--stage-r) 0 10px;-webkit-app-region:no-drag}
+.tb-btn{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;color:var(--muted);transition:background .15s,color .15s}
+.tb-btn:hover{background:rgba(var(--g-light),.16);color:var(--text)}
+.tb-close:hover{background:#d93a3a;color:#fff}
+.tb-btn svg.i{width:12px;height:12px}
+@media (max-width:1300px){.tb-search kbd{display:none}.tb-search span{min-width:0}}
+@media (max-width:1180px){.tb-brand{font-size:14px;padding-left:18px;gap:8px}.tb-brand img{width:27px;height:27px}.tb-credit{font-size:9px;letter-spacing:.09em;gap:5px}.tb-extra{gap:7px}.tb-search{width:36px;padding:0;justify-content:center}.tb-search span{display:none}.account-chip{max-width:148px}.tb-buttons{padding-left:6px;gap:0}.tb-btn{width:28px}}
+@media (max-width:940px){.tb-credit{display:none}}
+@media (max-width:760px){.account-chip .name,.account-chip>svg.i:last-child{display:none}.account-chip{padding:0 6px}}
 
-/* ── the menu in groups ──
-   The rows size themselves: each is 34 px where there is room and gives way evenly (down to 24 px; the group names
-   down to 12 px) when the window is low or „Teraz” under the menu needs the room – so nothing has to be counted here
-   when a tab is added. Only when even that is not enough does the menu scroll. */
-.sidebar{--nav-h:34px;--nav-label:24px;min-height:0}
-.nav{flex:1 1 auto;min-height:0;gap:2px;overflow-y:auto;overflow-x:hidden;margin:0 -12px;padding:0 12px;scrollbar-width:none}
+.shell{position:relative;flex:1;min-height:0}
+/* ── the rail: eight places, an icon and a word each ── */
+.sidebar{position:absolute;z-index:4;left:var(--edge);top:6px;bottom:var(--edge);width:var(--rail-w);display:flex;flex-direction:column;overflow:hidden}
+.nav{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;gap:3px;padding:9px 0;overflow-y:auto;overflow-x:hidden;scrollbar-width:none}
 .nav::-webkit-scrollbar{display:none}
 .nav-group{display:contents}
-.nav-label{flex:0 1 var(--nav-label);min-height:12px;display:flex;align-items:center;gap:8px;padding:0 6px 0 14px;color:var(--dim);font-size:9.5px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;white-space:nowrap;user-select:none;overflow:hidden}
-.nav-label:after{content:"";flex:1;height:1px;background:linear-gradient(90deg,rgba(var(--glow),.22),transparent)}
-.nav-group:first-child .nav-label{flex-basis:calc(var(--nav-label) - 6px)}
-.nav-group:has(.nav-item.active) .nav-label{color:var(--accent2)}
-.nav-group:has(.nav-item.active) .nav-label:after{background:linear-gradient(90deg,rgba(var(--glow),.5),transparent)}
-.nav-item{flex:0 1 var(--nav-h);min-height:24px;padding:0 14px;gap:11px;width:100%}
-.nav-item svg.i{width:16px;height:16px;flex:none}
-.nav-text{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.nav-item.active:before{top:24%;bottom:24%}
-.nav-item .nav-badge{height:18px;min-width:18px;font-size:10.5px}
-.nav-live{margin-left:auto;flex:none;width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 3px rgba(94,224,141,.16),0 0 10px rgba(94,224,141,.8);animation:live-dot 2s ease-in-out infinite}
+.nav-gap{flex:1 1 0;min-height:4px}
+.nav-item{position:relative;flex:0 1 58px;min-height:44px;width:62px;border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;font-size:10px;font-weight:600;line-height:1.1;color:var(--text);opacity:.88;transition:background .15s,opacity .15s,transform .12s,box-shadow .2s}
+.nav-item svg.i{width:21px;height:21px;transition:transform .15s}
+.nav-text{max-width:100%;text-align:center;white-space:nowrap}
+.nav-item:hover{opacity:1;background:rgba(var(--g-light),.12);box-shadow:inset 0 1px 0 rgba(var(--g-light),.2)}
+.nav-item:not(.active):hover svg.i{transform:translateY(-1px) scale(1.06)}
+.nav-item.active{opacity:1;font-weight:800;color:var(--accent-ink);text-shadow:none;background:linear-gradient(180deg,var(--accent-hi),var(--accent) 50%,var(--accent3));box-shadow:0 8px 26px rgba(var(--glow),.6),inset 0 1px 0 rgba(255,255,255,.75)}
+.nav-badge{min-width:18px;height:18px;padding:0 5px;border-radius:9px;display:grid;place-items:center;font-size:10px;font-weight:800;line-height:1;color:var(--accent-ink);background:linear-gradient(180deg,var(--accent-hi),var(--accent));text-shadow:none}
+.nav-item .nav-badge{position:absolute;right:5px;top:3px;box-shadow:0 0 0 2px rgba(30,13,7,.55),0 3px 8px rgba(0,0,0,.35)}
+.nav-item.active .nav-badge{color:#fff;background:#33170a}
+.nav-live{flex:none;width:9px;height:9px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 3px rgba(94,224,141,.16),0 0 10px rgba(94,224,141,.8);animation:live-dot 2s ease-in-out infinite}
+.nav-item .nav-live{position:absolute;right:9px;top:7px}
 @keyframes live-dot{50%{box-shadow:0 0 0 5px rgba(94,224,141,.05),0 0 14px rgba(94,224,141,.95)}}
-.sidebar-foot{flex:none;margin-top:10px}
-/* the Discord card is as wide as the cards around it, whatever the language */
-.sidebar-foot .discord-mini{width:100%;gap:8px;padding-left:10px;padding-right:10px}
-@media (max-height:720px){.nav-item{padding:0 14px}.sidebar-foot{margin-top:8px}}
-@media (max-height:680px){.nav{gap:1px}.nav-item{padding:0 14px}.nav-item svg.i{width:15px;height:15px}.sidebar-foot{margin-top:6px}}
-/* Too little height even for the smallest rows (a small window with „Teraz” under the menu, or a message above the page):
-   the pages stay, the group names give way. 5 names of 12 px, 14 rows of 24 px and the gaps between – more tabs, more height here. */
-.nav{container:menu/size}
-@container menu (max-height:431px){@media (min-height:681px){.nav-label{display:none}}}
-@container menu (max-height:413px){.nav-label{display:none}}
+@media (max-height:700px){.nav{padding:7px 0;gap:2px}.nav-item{gap:4px}.nav-item svg.i{width:19px;height:19px}}
 
-/* ── „Teraz”: the running game and the download, above the account ── */
+/* ── the stage: everything beside the rail ── */
+.stage{position:absolute;left:var(--stage-l);right:0;top:0;bottom:0;display:flex;flex-direction:column;min-width:0}
+/* the tabs of a place with more than one page: Serwery / Mój serwer, Znajomi / Czat, Sezon / Witryna / … */
+.subtabs{flex:none;display:flex;align-items:center;gap:7px;padding:6px var(--stage-r) 0 0;overflow-x:auto;scrollbar-width:none}
+.subtabs::-webkit-scrollbar{display:none}
+.subtabs[hidden]{display:none}
+.subtab{position:relative;flex:none;display:inline-flex;align-items:center;gap:8px;height:38px;padding:0 16px;border-radius:14px;font-size:13px;font-weight:700;color:var(--text);text-shadow:0 1px 3px rgba(0,0,0,.5);background:linear-gradient(160deg,rgba(var(--g-light),.16),rgba(var(--g-foot),.44));border:1px solid rgba(var(--g-edge),.24);box-shadow:inset 0 1px 0 rgba(var(--g-light),.3);transition:background .15s,border-color .15s,box-shadow .15s}
+.subtab svg.i{width:15px;height:15px}
+.subtab:hover{border-color:rgba(var(--g-edge),.55)}
+.subtab.on{color:var(--accent-ink);font-weight:800;text-shadow:none;border-color:transparent;background:linear-gradient(180deg,var(--accent-hi),var(--accent) 60%,var(--accent3));box-shadow:0 8px 24px rgba(var(--glow),.42),inset 0 1px 0 rgba(255,255,255,.7)}
+.subtab .nav-badge{margin-left:2px}
+.subtab.on .nav-badge{color:#fff;background:#33170a}
+
+/* ── „Teraz”: what the launcher is busy with – a small dock along the bottom, there only while something runs ── */
+.now{flex:none}
 .activity:empty{display:none}
-.act-card{position:relative;display:flex;flex-direction:column;border-radius:var(--r);overflow:hidden;border:1px solid rgba(var(--glow),.3);
-  background:radial-gradient(120% 140% at 0% 0%,rgba(var(--glow),.16),transparent 62%),var(--panel);box-shadow:inset 0 1px rgba(255,236,214,.08),0 8px 22px rgba(0,0,0,.24),0 0 22px rgba(var(--glow),.07)}
-.act-card:has(.act-row.running),.act-card:has(.act-row.starting){border-color:rgba(94,224,141,.36);background:radial-gradient(120% 140% at 0% 0%,rgba(94,224,141,.13),transparent 62%),var(--panel)}
-.act-row{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 6px;padding:7px 8px 7px 8px;min-width:0}
-.act-row+.act-row{border-top:1px solid var(--line)}
-.act-row.task{grid-template-columns:26px minmax(0,1fr) auto;gap:0 9px}
-.act-main{display:flex;align-items:center;gap:9px;min-width:0;text-align:left;border-radius:9px;padding:1px;transition:background .15s}
-.act-main:hover{background:rgba(255,255,255,.05)}
-.act-tile{position:relative;flex:none;width:26px;height:26px;display:grid;place-items:center}
-.act-tile .tile{border-radius:8px}
-.act-tile .spinner{width:15px;height:15px;border-width:2px}
-.act-dot{position:absolute;right:-3px;bottom:-3px;width:9px;height:9px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 2px var(--panel),0 0 8px rgba(94,224,141,.9);animation:live-dot 2s ease-in-out infinite}
-.act-row.starting .act-dot{background:var(--warn);box-shadow:0 0 0 2px var(--panel),0 0 8px rgba(255,200,87,.9);animation:none}
-.act-txt{min-width:0;display:flex;flex-direction:column;line-height:1.25}
+.act-card{display:flex;align-items:stretch;gap:0;margin:0 var(--stage-r) var(--edge) 0;padding:5px;border-radius:17px;width:fit-content;max-width:calc(100% - var(--stage-r))}
+.act-row{position:relative;flex:0 1 auto;display:flex;align-items:center;gap:8px;min-width:0;padding:2px 8px;height:40px}
+.act-row+.act-row{border-left:1px solid var(--line)}
+.act-row.game{min-width:170px;max-width:300px}
+.act-row.task{min-width:210px;max-width:380px}
+.act-main{flex:1;display:flex;align-items:center;gap:10px;min-width:0;text-align:left;border-radius:11px;padding:4px 8px 4px 4px;transition:background .15s}
+.act-main:hover{background:rgba(var(--g-light),.1)}
+.act-tile{position:relative;flex:none;width:28px;height:28px;display:grid;place-items:center}
+.act-tile .tile{border-radius:9px}
+.act-tile .spinner{width:16px;height:16px;border-width:2px}
+.act-dot{position:absolute;right:-3px;bottom:-3px;width:9px;height:9px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 2px rgba(30,13,7,.7),0 0 8px rgba(94,224,141,.9);animation:live-dot 2s ease-in-out infinite}
+.act-row.starting .act-dot{background:var(--warn);box-shadow:0 0 0 2px rgba(30,13,7,.7),0 0 8px rgba(255,200,87,.9);animation:none}
+.act-txt{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.25}
 .act-txt b{font-size:12.5px;display:block}
 .act-txt small{font-size:11px;color:var(--muted);display:block}
 .act-row.running .act-txt small{color:var(--ok)}
-.act-pct{font-size:11px;font-weight:800;color:var(--accent2);font-variant-numeric:tabular-nums;padding-right:2px}
-.act-stop{width:28px;height:28px;border-radius:9px;color:var(--muted)}
-.act-stop:hover{color:#ffb3b3;background:rgba(255,90,90,.16)}
+.act-pct{flex:none;font-size:11.5px;font-weight:800;color:var(--accent-hi);font-variant-numeric:tabular-nums}
+.act-stop{flex:none;width:30px!important;height:30px!important;border-radius:10px;color:var(--text)}
+.act-stop:hover{color:#fff;background:rgba(255,90,90,.34)}
 .act-stop svg.i{width:11px;height:11px}
-.act-row .progress{grid-column:1/-1;height:4px;margin-top:6px}
+.act-row .progress{position:absolute;left:10px;right:10px;bottom:0;height:3px}
+/* on Graj the dock with the big button says it all for the picked instance: the page keeps its own room under it */
 :root.fx-hold .nav-live,:root.fx-hold .act-dot{animation-play-state:paused}
 @media (prefers-reduced-motion:reduce){.nav-live,.act-dot{animation:none}}
-/* little room: with „Teraz” on, the Discord card keeps one line */
-@media (max-height:800px){
-  .sidebar-foot:has(.act-card) .discord-mini{padding-top:6px;padding-bottom:6px}
-  .sidebar-foot:has(.act-card) .discord-mini small{display:none}
-}
-@media (max-height:720px){.act-row{padding:5px 7px}.account-chip{padding:7px 9px}}
-/* the smallest window with a game and a download at once: everything under the menu sits a little closer */
-@media (max-height:700px){
-  .sidebar-foot:has(.act-row~.act-row){gap:4px;margin-top:4px}
-  .sidebar-foot:has(.act-row~.act-row) .act-row{padding:3px 7px}
-  .sidebar-foot:has(.act-row~.act-row) .discord-mini{padding-top:3px;padding-bottom:3px}
-  .sidebar-foot:has(.act-row~.act-row) .account-chip{padding:4px 9px}
-}
 
-/* ── the line under the account: the version, „Zgłoś błąd”, „Skróty” ── */
-.version-tag{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:1px 10px;line-height:17px}
+/* ── the account's window (a click on the account in the title bar): the accounts, then help, the version ── */
+.menu.account-menu{width:300px;padding:8px}
+.acc-foot{margin-top:6px;padding:10px 8px 4px;border-top:1px solid var(--line)}
+.acc-foot .discord-mini{width:100%}
+.version-tag{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 10px;margin-top:10px;padding:0 2px;line-height:17px;color:var(--dim);font-size:11px}
 .version-name{white-space:nowrap}
-.version-links{display:inline-flex;align-items:center;gap:10px}
-/* („Zgłoś błąd” stays the one .report-link – other code looks for it; „Skróty” beside it looks the same) */
-.version-tag .keys-link{display:inline-flex;align-items:center;gap:4px;padding:0;border:0;background:none;color:var(--dim);font:inherit;font-size:11px;cursor:pointer}
-.version-tag .keys-link:hover{color:var(--text)}
-.version-tag .report-link,.version-tag .keys-link{margin-left:0;border-radius:4px;transition:color .15s}
-.version-tag .keys-link svg.i{width:12px;height:12px}
-@media (max-height:720px){.version-tag .keys-link span{display:none}}
-@media (max-height:720px){.version-tag{flex-wrap:nowrap;gap:0 8px}.version-links{gap:8px}}
+.version-tag .beta-pill{margin-left:6px;height:14px;font-size:8.5px;vertical-align:1px}
+.acc-links{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
+.menu .acc-links button{justify-content:center;gap:8px;height:34px;padding:0 8px;border-radius:11px;font-size:12px;font-weight:700;border:1px solid var(--soft-line);background:var(--soft-bg)}
+.menu .acc-links button:hover{border-color:rgba(var(--g-edge),.5)}
+.acc-links svg.i{width:12px;height:12px;color:var(--accent-hi)}
 
 /* ── one page head everywhere: the lit sign and the title, one line of description, the actions, the way back ── */
 .page-head{min-width:0}
@@ -302,3 +336,6 @@ button.crumb:hover{background:rgba(var(--glow),.12);color:var(--accent2)}
 
 /* the menu from the keyboard */
 .menu button:focus-visible{outline:none;background:rgba(var(--glow),.16);box-shadow:inset 0 0 0 1px rgba(var(--glow),.4)}
+
+/* the line icons (HS.line) */
+svg.i.line{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}

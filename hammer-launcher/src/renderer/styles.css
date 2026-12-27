@@ -26,7 +26,8 @@
   color-scheme:dark;
 }
 *{box-sizing:border-box;margin:0;padding:0}
-html,body{height:100%;background:var(--bg);color:var(--text);font:500 13.5px/1.5 var(--font);-webkit-font-smoothing:antialiased;overflow:hidden}
+html{background:var(--bg)}
+html,body{height:100%;color:var(--text);font:500 13.5px/1.5 var(--font);-webkit-font-smoothing:antialiased;overflow:hidden}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer;border:0;background:none}
 a{color:var(--accent2);text-decoration:none}
@@ -35,53 +36,12 @@ a{color:var(--accent2);text-decoration:none}
 img{display:block}
 svg.i{width:1em;height:1em;fill:currentColor;flex:none}
 
-/* ── window frame ── */
-#app{display:flex;flex-direction:column;height:100vh}
-.titlebar{height:38px;display:flex;align-items:center;background:radial-gradient(44% 280% at 5% -60%,rgba(var(--glow),.14),transparent 70%),var(--side);border-bottom:1px solid var(--line);-webkit-app-region:drag;user-select:none;flex:none;position:relative;z-index:2}
-.titlebar:after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:1px;background:linear-gradient(90deg,rgba(var(--glow),.6),rgba(var(--glow),.14) 26%,transparent 58%);pointer-events:none}
-.tb-brand{display:flex;align-items:center;gap:9px;padding:0 16px;font-weight:800;letter-spacing:-.2px;font-size:13px}
-/* the logo: hand-drawn pixel art at 24 px (nearest-neighbour, so it stays sharp at any zoom) */
-.tb-brand img{width:24px;height:24px;image-rendering:pixelated;filter:drop-shadow(0 0 8px rgba(var(--glow),.4))}
-.tb-brand b{color:var(--accent)}
-.tb-brand em{font-style:normal;font-weight:600;color:var(--dim);font-size:11px;letter-spacing:.12em;text-transform:uppercase;margin-left:2px}
+/* (the window's frame – the title bar, the rail, the stage – is in layout.css) */
 /* "developed by 120FpsPlayer": the name in the gold of the logo, with a glint that runs across it now and then */
-.tb-slash{width:1.5px;height:15px;margin:0 3px 0 5px;border-radius:2px;transform:skewX(-18deg);background:linear-gradient(180deg,transparent,rgba(255,200,60,.85),transparent)}
-.tb-dev{display:inline-flex;align-items:baseline;gap:7px;font-weight:600;color:var(--dim);font-size:11px;letter-spacing:.12em;text-transform:uppercase;white-space:nowrap}
-.tb-dev strong{font-weight:800;letter-spacing:.15em;color:transparent;-webkit-background-clip:text;background-clip:text;
-  background-image:linear-gradient(100deg,#ffd84d 0%,#ffb300 30%,#ff9f0a 42%,#fff6c9 50%,#ff9f0a 58%,#ffb300 70%,#ffd84d 100%);background-size:260% 100%;background-position:100% 0;
-  filter:drop-shadow(0 0 7px rgba(255,186,0,.55));animation:tb-glint 6s ease-in-out infinite}
 @keyframes tb-glint{0%,62%{background-position:100% 0}100%{background-position:0 0}}
-@media (prefers-reduced-motion:reduce){.tb-dev strong{animation:none}}
-@media (max-width:860px){.tb-slash,.tb-dev{display:none}}
 .dev-credit{display:inline-flex;align-items:center;gap:8px;margin-top:8px;font-size:11px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
 .dev-credit strong{font-weight:800;letter-spacing:.15em;color:transparent;-webkit-background-clip:text;background-clip:text;background-image:linear-gradient(100deg,#ffd84d,#ff9f0a 55%,#ffd84d);filter:drop-shadow(0 0 7px rgba(255,186,0,.5))}
-.tb-drag{flex:1;height:100%}
-.tb-buttons{display:flex;height:100%;-webkit-app-region:no-drag}
-.tb-btn{width:46px;height:100%;display:grid;place-items:center;color:var(--muted);transition:background .15s,color .15s}
-.tb-btn:hover{background:rgba(255,255,255,.06);color:var(--text)}
-.tb-close:hover{background:#d93a3a;color:#fff}
-.tb-btn svg.i{width:12px;height:12px}
-
-.shell{flex:1;display:flex;min-height:0}
-.sidebar{width:232px;flex:none;background:radial-gradient(130% 34% at 0% 0%,rgba(var(--glow),.08),transparent 70%),var(--side);border-right:1px solid var(--line);display:flex;flex-direction:column;padding:14px 12px}
-.nav{display:flex;flex-direction:column;gap:3px}
-.nav-item{display:flex;align-items:center;gap:12px;padding:11px 14px;border-radius:var(--r2);color:var(--muted);font-weight:600;font-size:13.5px;transition:background .15s,color .15s,transform .15s;position:relative;text-align:left}
-.nav-item svg.i{width:17px;height:17px;opacity:.85}
-.nav-item:hover{background:rgba(255,255,255,.04);color:var(--text)}
-.nav-item:not(.active):hover{transform:translateX(2px)}
-.nav-item:not(.active):hover svg.i{color:var(--accent2);opacity:1}
-.nav-item.active{background:linear-gradient(90deg,rgba(var(--glow),.2),rgba(var(--glow),.045));color:var(--text);box-shadow:inset 0 0 0 1px rgba(var(--glow),.13),inset 0 1px rgba(255,255,255,.05),0 8px 22px rgba(0,0,0,.22)}
-.nav-item.active svg.i{color:var(--accent);opacity:1;filter:drop-shadow(0 0 6px rgba(var(--glow),.75))}
-.nav-item.active:before{content:"";position:absolute;left:-12px;top:9px;bottom:9px;width:3px;border-radius:0 3px 3px 0;background:var(--accent);box-shadow:0 0 12px rgba(var(--glow),.8)}
-.nav-badge{margin-left:auto;min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:var(--accent);color:var(--accent-ink);font-size:11px;font-weight:800;display:grid;place-items:center}
 .nav-sep{height:1px;background:var(--line);margin:10px 6px}
-.sidebar-foot{margin-top:auto;display:flex;flex-direction:column;gap:10px}
-.account-chip{display:flex;align-items:center;gap:11px;padding:10px;border-radius:var(--r);background:linear-gradient(180deg,rgba(255,255,255,.035),transparent 70%),var(--panel);border:1px solid var(--line);box-shadow:inset 0 1px rgba(255,236,214,.06),0 8px 22px rgba(0,0,0,.2);text-align:left;transition:border-color .15s,background .15s}
-.account-chip:hover{border-color:rgba(var(--glow),.3);background:linear-gradient(180deg,rgba(255,255,255,.045),transparent 70%),var(--panel2)}
-.account-chip .meta{min-width:0;flex:1}
-.account-chip b{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.account-chip small{display:block;color:var(--dim);font-size:11px}
-.version-tag{color:var(--dim);font-size:11px;text-align:center}
 
 .view{flex:1;overflow-y:auto;overflow-x:hidden;outline:none;position:relative;scroll-behavior:smooth}
 .view::-webkit-scrollbar,.scroll::-webkit-scrollbar{width:10px}
@@ -638,11 +598,6 @@ html[lang="en"] .skin-page.dragging:after{content:"Drop a PNG skin file"}
 
 /* ── Hammer+ ── */
 :root{--gold:#ffc83d;--gold2:#ffe39a;--gold3:#e59a12;--gold-ink:#2a1c02;--gold-glow:255,196,61}
-/* the title bar's right side: the sound switch and the młotki (Hammer+ is bought in Sklep → „Hammer+ i młotki”) */
-.tb-extra{display:flex;align-items:center;height:100%;padding:0 12px 0 8px;-webkit-app-region:no-drag;flex:none}
-.account-chip{gap:9px}
-.account-chip .name{display:flex;align-items:center;gap:5px;min-width:0}
-.account-chip .name b{min-width:0}
 .plus-badge{flex:none;width:14px;height:14px;border-radius:50%;display:grid;place-items:center;font:900 11.5px/1 var(--font);padding-bottom:1px;color:var(--gold-ink);background:linear-gradient(180deg,var(--gold2),var(--gold) 55%,var(--gold3));box-shadow:0 0 8px rgba(var(--gold-glow),.5)}
 .chip.gold{background:rgba(var(--gold-glow),.12);border-color:rgba(var(--gold-glow),.4);color:var(--gold2)}
 button.chip.plus-chip{height:21px;padding:0 8px;font-size:10.5px;background:rgba(var(--gold-glow),.1);border-color:rgba(var(--gold-glow),.42);color:var(--gold);flex:none}
@@ -724,8 +679,6 @@ button.chip.plus-chip:hover{background:rgba(var(--gold-glow),.2);border-color:rg
 
 /* the player's own picture (or the animated background, faintly) behind the pages */
 .shell{position:relative}
-.sidebar,.view{z-index:1}
-.sidebar{position:relative}
 .backdrop{position:absolute;inset:0 0 0 232px;z-index:0;pointer-events:none;background:center/cover no-repeat;overflow:hidden}
 .backdrop:not(.on){background:radial-gradient(55% 45% at 78% -8%,rgba(var(--glow),.13),transparent 70%),radial-gradient(40% 40% at 0% 105%,rgba(var(--glow),.075),transparent 70%),radial-gradient(34% 30% at 104% 88%,rgba(var(--glow),.05),transparent 70%)}
 .backdrop:before{content:"";position:absolute;inset:0;background:url(assets/grain.png);opacity:.055;mix-blend-mode:overlay;pointer-events:none;z-index:1}
@@ -774,14 +727,6 @@ button.chip.plus-chip:hover{background:rgba(var(--gold-glow),.2);border-color:rg
 .theme-bg .drift{inset:-12%;will-change:transform}
 .theme-bg .pulse{will-change:opacity}
 .theme-bg canvas{width:100%;height:100%}
-:root[data-theme] #app{position:relative;z-index:1}
-/* the side bar and the title bar let the background through a little, the cards just a touch (test/themes.test.js
-   checks the text on all of them against the brightest spot of the background) */
-:where(:root[data-theme]) .titlebar,:where(:root[data-theme]) .sidebar{background:var(--theme-side)}
-:where(:root[data-theme]) .card,:where(:root[data-theme]) .inst-card,:where(:root[data-theme]) .project{background:var(--theme-card)}
-:where(:root[data-theme]) .backdrop{display:none}
-:where(:root[data-theme]) .hero{background:var(--theme-hero)}
-:where(:root[data-theme]) .hero canvas.embers{display:none}
 /* the few warm colours written straight into the rules above follow the theme */
 :where(:root[data-theme]) .btn:hover,:where(:root[data-theme]) .fx-tile:hover{border-color:var(--line2)}
 :where(:root[data-theme]) .view::-webkit-scrollbar-thumb,:where(:root[data-theme]) .scroll::-webkit-scrollbar-thumb{background-color:var(--line2)}
@@ -1080,8 +1025,6 @@ button.chip.plus-chip:hover{background:rgba(var(--gold-glow),.2);border-color:rg
 /* …and the least used one shows its text only in a wide window */
 @media (max-width:1400px){.page-head .actions .wider{display:none}}
 
-/* ten tabs still fit when the window is at its smallest */
-@media (max-height:720px){.nav-item{padding:8px 14px}.sidebar{padding-top:10px;padding-bottom:10px}.sidebar-foot{gap:8px}}
 
 /* ── Test FPS (Optymalizacja) ── */
 .bench-intro{font-size:12.5px;margin:-6px 0 14px}
@@ -1160,7 +1103,6 @@ button.chip.plus-chip:hover{background:rgba(var(--gold-glow),.2);border-color:rg
 /* ── „BETA” next to the launcher's name, the shop's message bar, shop news, the launcher's own updates ── */
 .beta-pill{display:inline-flex;align-items:center;height:16px;padding:0 6px;border-radius:8px;font-size:9.5px;font-weight:800;letter-spacing:.12em;line-height:1;text-transform:uppercase;white-space:nowrap;flex:none;vertical-align:middle;color:var(--accent-ink);background:linear-gradient(180deg,var(--accent2),var(--accent));box-shadow:0 0 10px rgba(var(--glow),.3)}
 .tb-brand .beta-pill{margin-left:-2px}
-.version-tag .beta-pill{margin-left:6px;height:14px;font-size:8.5px;vertical-align:1px}
 .hero .eyebrow .beta-pill{letter-spacing:.12em}
 h3 .beta-pill{margin-left:8px;vertical-align:2px}
 .beta-note{margin-top:6px}
@@ -1308,13 +1250,7 @@ button.link svg.i{width:12px;height:12px}
 .bench-rank.done{border-color:rgba(94,224,141,.3);background:rgba(94,224,141,.06)}
 
 /* ── Zgłoś błąd (views/report.js) ── */
-.version-tag .report-link{display:inline-flex;align-items:center;gap:4px;margin-left:8px;padding:0;border:0;background:none;color:var(--dim);font:inherit;font-size:11px;cursor:pointer}
-.version-tag .report-link:hover{color:var(--text)}
-.version-tag .report-link svg.i{width:10px;height:10px}
 textarea.input.prose{font-family:inherit;font-size:13.5px;line-height:1.5}
-/* the smallest windows: „Zgłoś błąd” as its icon next to the version, the tabs a bit closer – everything still fits */
-@media (max-height:720px){.version-tag .report-link span{display:none}}
-@media (max-height:680px){.nav{gap:2px}.nav-item{padding:4px 14px}.sidebar-foot{gap:6px}}
 .report-id{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:var(--r2);background:var(--bg2);border:1px solid var(--line)}
 .report-id small{color:var(--dim)}
 .report-id b{flex:1;font-family:ui-monospace,Consolas,monospace;font-size:15px;letter-spacing:.04em}
@@ -1518,13 +1454,6 @@ textarea.input.prose{font-family:inherit;font-size:13.5px;line-height:1.5}
 @media (max-width:620px){.cg-head{flex-direction:column;text-align:center}.cg-code,.cg-from{justify-self:center}.cg-row{flex-wrap:wrap}.cg-text{flex:1 1 160px}.cg-tag{margin-left:72px}}
 @media (prefers-reduced-motion:reduce){.cg-glow{animation:none}}
 
-/* ── Muzyka w launcherze: the speaker next to Hammer+ in the title bar (js/sound.js) ── */
-.tb-sound{display:grid;place-items:center;width:30px;height:24px;margin-right:8px;border-radius:12px;color:var(--accent2);border:1px solid rgba(var(--glow),.38);background:radial-gradient(circle at 50% 60%,rgba(var(--glow),.16),rgba(var(--glow),.04) 70%);transition:background .15s,border-color .15s,box-shadow .15s,color .15s}
-.tb-sound:hover{border-color:rgba(var(--glow),.75);box-shadow:0 0 12px rgba(var(--glow),.32);background:rgba(var(--glow),.16)}
-.tb-sound svg.i{width:13px;height:13px;filter:drop-shadow(0 0 5px rgba(var(--glow),.6))}
-.tb-sound.off{color:var(--dim);border-color:var(--line2);background:transparent}
-.tb-sound.off svg.i{filter:none}
-.tb-sound.off:hover{color:var(--text);box-shadow:none}
 
 /* ── Ustawienia → Dźwięk i powiadomienia ── */
 .sound-muted{display:flex;align-items:center;gap:10px;margin:2px 0 8px;padding:10px 12px;border-radius:var(--r2);background:rgba(255,200,87,.07);border:1px solid rgba(255,200,87,.26);font-size:12.5px;color:var(--muted)}
@@ -1653,12 +1582,6 @@ textarea.input.prose{font-family:inherit;font-size:13.5px;line-height:1.5}
 .hm-amt.big .hm{width:24px;height:24px}
 .hm-amt.tile{display:inline-flex;width:auto;height:24px;font-size:12px;border-radius:0;background:none;box-shadow:none}
 .hm-amt.tile .hm{width:15px;height:15px}
-.tb-hammers{position:relative;display:inline-flex;align-items:center;gap:6px;height:24px;margin-right:8px;padding:0 10px 0 4px;border-radius:12px;font-weight:800;font-size:11.5px;color:var(--gold2);border:1px solid rgba(var(--gold-glow),.38);background:linear-gradient(180deg,rgba(var(--gold-glow),.13),rgba(var(--gold-glow),.04));font-variant-numeric:tabular-nums;transition:background .15s,border-color .15s,box-shadow .15s}
-.tb-hammers[hidden]{display:none}
-.tb-hammers:hover{border-color:rgba(var(--gold-glow),.8);box-shadow:0 0 12px rgba(var(--gold-glow),.3)}
-.tb-hammers .hm{width:16px;height:16px}
-.tb-hammers.gift{border-color:rgba(var(--gold-glow),.85);animation:hm-gift 2.4s ease-in-out infinite}
-.tb-hammers-dot{position:absolute;top:-3px;right:-3px;width:9px;height:9px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 2px var(--bg),0 0 8px rgba(94,224,141,.8)}
 @keyframes hm-gift{50%{box-shadow:0 0 16px rgba(var(--gold-glow),.55)}}
 .nav-badge.gift{min-width:22px;padding:0;color:var(--gold-ink);background:linear-gradient(180deg,var(--gold2),var(--gold) 55%,var(--gold3));box-shadow:0 0 10px rgba(var(--gold-glow),.5)}
 .nav-badge.gift svg.i{width:12px;height:12px}

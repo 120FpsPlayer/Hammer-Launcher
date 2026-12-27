@@ -3,7 +3,7 @@
    instance in one place – GRAJ and what the instance is, then tabs: Przegląd, Mody, Światy, Serwery, Zrzuty, Konsola
    and Ustawienia. The tabs with content are the launcher's own pages, drawn inside this one (HS.views.mods, worlds,
    servers, gallery, console – they all work on the selected instance, so the page selects its instance first); the
-   pages in the menu stay exactly as they are. Opened from an instance's card („Otwórz”, Enter, the „…” menu), from
+   pages keep their names – HS.go('mods'), 'worlds' and 'gallery' open this page on that tab (js/app.js IN_INSTANCE). Opened from an instance's card („Otwórz”, Enter, the „…” menu), from
    „Wybrana instancja” on Graj and from Szukaj: HS.instanceUi.open(id, tab). */
 
 (() => {
@@ -21,8 +21,14 @@
   ];
   const loaderLine = (i) => `Minecraft ${i.mcVersion}${i.loader !== 'vanilla' ? ` · ${LOADERS[i.loader]?.name ?? i.loader}` : ''}`;
 
-  function render(root) {
-    let tab = TABS.some((t) => t[0] === HS.remember('instance.tab')) ? HS.remember('instance.tab') : 'overview';
+  /** The page a tab is known by to the rail, the scene and HS.go: Mody, Światy and Zrzuty are pages of their own name. */
+  const addressOf = (tab) => ({ mods: 'mods', worlds: 'worlds', shots: 'gallery' })[tab] ?? 'instance';
+
+  /** `address`: the tab the page was opened on by the name of a page (HS.go('mods') – js/app.js IN_INSTANCE). */
+  function render(root, address = null) {
+    let tab = address ?? (TABS.some((t) => t[0] === HS.remember('instance.tab')) ? HS.remember('instance.tab') : 'overview');
+    if (address) HS.remember('instance.tab', address);
+    let byName = Boolean(address); // (the first drawing shows what that page would: every instance's screenshots, the shop of mods)
     let stopTab = null; // the cleanup of the page drawn inside
     let shownFor = null; // the instance the open tab was drawn for
     const head = h('div.hub-head');
@@ -190,16 +196,18 @@
       else if (tab === 'settings') stopTab = settingsTab(host);
       else {
         // (inside an instance the list of what is installed comes first – „Przeglądaj” is one click away)
-        if (tab === 'mods') HS.modsUi.open(HS.remember('instance.mods') ?? 'installed');
-        if (tab === 'shots') HS.galleryUi.only(i.id);
+        if (!byName && tab === 'mods') HS.modsUi.open(HS.remember('instance.mods') ?? 'installed');
+        if (!byName && tab === 'shots') HS.galleryUi.only(i.id);
         stopTab = HS.views[page].render(host) ?? null;
       }
+      byName = false;
     }
     function go(id) {
       if (!TABS.some((t) => t[0] === id)) return;
       tab = HS.remember('instance.tab', id);
       drawTabs();
       mount();
+      HS.nav.at(addressOf(id));
     }
 
     function draw() {
@@ -218,6 +226,7 @@
     HS.instanceActions.ready().then(() => tab === 'settings' && body.isConnected && mount());
     draw();
     live = { go };
+    if (!address) queueMicrotask(() => live && HS.nav.at(addressOf(tab))); // (opened on the tab it showed last)
     if (wantedTab) {
       const to = wantedTab;
       wantedTab = null;
@@ -240,11 +249,11 @@
   /** Opens the page of one instance (it becomes the selected one), on a tab when one is named. */
   async function open(id, tab = null) {
     if (id && state.instance?.id !== id) await state.selectInstance(id).catch(() => {});
-    if (live && HS.nav.current() === 'instance') return tab ? live.go(tab) : null;
+    if (live) return tab ? live.go(tab) : null;
     wantedTab = tab;
     HS.go('instance');
   }
 
-  HS.instanceUi = { open, TABS: TABS.map(([id, label]) => ({ id, label })) };
+  HS.instanceUi = { open, render, isOpen: () => Boolean(live), TABS: TABS.map(([id, label]) => ({ id, label })) };
   HS.views.instance = { title: 'Instancja', icon: 'cubes', render };
 })();

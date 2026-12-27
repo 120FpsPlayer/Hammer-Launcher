@@ -13,9 +13,9 @@
    *     pulse      one light that slowly breathes (its alpha is the brightest moment)
    *     drift      lights that slowly wander (Ocean: the caustics)
    *     rays       light falling in from above ({ color, alpha }) – Ocean
-   *     side       how solid the side bar and the title bar are over the background (0…1)
-   *     card       how solid the cards are (just below 1: the lights glow through a little, the text stays crisp)
-   *     hero       the banner of the Graj screen: two colours over the background and how solid they are
+   *     tint       the colour laid over the rendered scene behind the pages (js/scene.js): the picture takes its hue and
+   *                keeps its own light and shade; tintAlpha = how much of it, light = how bright the picture stays
+   *     side, card, hero, heroAlpha   the surfaces of the small previews in Ustawienia → Wygląd (and of the older look)
    *     particles  what moves: kind (see themefx.js), n = how many in a 1240×780 window, colours, size (px),
    *                speed (px per second), alpha, life (seconds an ember burns, optional)
    * 'default' is today's look: its scene only feeds the small preview in Ustawienia → Wygląd.
@@ -41,6 +41,9 @@
       hint: 'lawa, żar i popiół',
       colors: { bg: '#110708', bg2: '#160a0a', side: '#14080a', panel: '#1e0d0e', panel2: '#271213', panel3: '#321718', line: '#ff8466', text: '#fbeeea', muted: '#cfaba2', dim: '#ad867c', accent: '#ff7a3a', accent2: '#ffae80', accent3: '#e3581f', accentHi: '#ffd5bd', ink: '#2a0a02', glow: '#ff6a2a' },
       scene: {
+        tint: '#b8260f',
+        tintAlpha: 0.5,
+        light: 0.82,
         sky: ['#0d0506', '#240a06'],
         glows: [{ at: [6, -4], size: [62, 72], color: '#9a1622', alpha: 0.36 }, { at: [100, 46], size: [46, 62], color: '#c0301c', alpha: 0.17 }, { at: [78, 16], size: [42, 40], color: '#ff5a1e', alpha: 0.09 }],
         pulse: { at: [50, 110], size: [120, 76], color: '#ff4a12', alpha: 0.32 },
@@ -60,6 +63,9 @@
       hint: 'pustka i gwiazdy',
       colors: { bg: '#0a0810', bg2: '#0e0b16', side: '#0c0913', panel: '#15111f', panel2: '#1c1728', panel3: '#251f33', line: '#d6beff', text: '#f4f0fb', muted: '#b6acc9', dim: '#8f84a6', accent: '#e4df9f', accent2: '#f0edc6', accent3: '#c0ba6e', accentHi: '#f8f6e0', ink: '#1b1530', glow: '#a47cff' },
       scene: {
+        tint: '#7a52e0',
+        tintAlpha: 0.78,
+        light: 0.8,
         sky: ['#06050b', '#120b20'],
         glows: [{ at: [80, 10], size: [62, 72], color: '#7a4cff', alpha: 0.25 }, { at: [8, 92], size: [55, 55], color: '#b04cff', alpha: 0.15 }, { at: [40, 42], size: [52, 42], color: '#3d2a8a', alpha: 0.16 }],
         pulse: { at: [56, 58], size: [74, 62], color: '#5b33c9', alpha: 0.12 },
@@ -80,6 +86,9 @@
       hint: 'pryzmaryn i bąbelki',
       colors: { bg: '#06111a', bg2: '#081520', side: '#07131c', panel: '#0b1b26', panel2: '#10232f', panel3: '#162d3b', line: '#8cdcf0', text: '#eaf6fa', muted: '#a2c3cf', dim: '#80a3b0', accent: '#5ad8b8', accent2: '#9eeed8', accent3: '#25a888', accentHi: '#cdf7ea', ink: '#032119', glow: '#45cfa8' },
       scene: {
+        tint: '#1f9fb8',
+        tintAlpha: 0.76,
+        light: 0.84,
         sky: ['#08202c', '#030a10'],
         glows: [{ at: [28, -6], size: [62, 42], color: '#3fb4d8', alpha: 0.13 }, { at: [86, 0], size: [46, 36], color: '#46d0c0', alpha: 0.12 }, { at: [50, 116], size: [95, 42], color: '#04202c', alpha: 0.4 }],
         drift: [{ at: [25, 6], size: [40, 30], color: '#5fe0d8', alpha: 0.1 }, { at: [62, 12], size: [32, 26], color: '#8af0e6', alpha: 0.08 }, { at: [45, 2], size: [24, 16], color: '#c8fff6', alpha: 0.05 }],
@@ -100,6 +109,9 @@
       hint: 'spadające płatki',
       colors: { bg: '#120a0e', bg2: '#170d12', side: '#150b10', panel: '#1f1118', panel2: '#28161f', panel3: '#321c27', line: '#ffaad2', text: '#fdf0f5', muted: '#d2acbc', dim: '#a8828f', accent: '#ff8fc0', accent2: '#ffbdd9', accent3: '#e35f9b', accentHi: '#ffe0ee', ink: '#2c0a19', glow: '#ff86ba' },
       scene: {
+        tint: '#e0689e',
+        tintAlpha: 0.6,
+        light: 0.88,
         sky: ['#1c0d16', '#0e070b'],
         glows: [{ at: [88, 4], size: [62, 62], color: '#ff7eb6', alpha: 0.2 }, { at: [8, 96], size: [55, 45], color: '#ff9ec8', alpha: 0.1 }, { at: [46, 34], size: [60, 42], color: '#7a2a52', alpha: 0.15 }],
         side: 0.74,
@@ -118,6 +130,9 @@
       hint: 'pulsujący sculk',
       colors: { bg: '#040709', bg2: '#060a0d', side: '#05090b', panel: '#0a1114', panel2: '#0e171b', panel3: '#131f24', line: '#4fd6e6', text: '#e4f2f4', muted: '#93b3b8', dim: '#6a8a8f', accent: '#36d2e8', accent2: '#8be6f3', accent3: '#139fb4', accentHi: '#c4f3fa', ink: '#01161b', glow: '#1fc0dc' },
       scene: {
+        tint: '#138a99',
+        tintAlpha: 0.84,
+        light: 0.6,
         sky: ['#020405', '#05100f'],
         glows: [{ at: [15, -5], size: [58, 52], color: '#0b2633', alpha: 0.5 }, { at: [92, 70], size: [40, 50], color: '#06323a', alpha: 0.35 }],
         pulse: { at: [50, 112], size: [115, 62], color: '#0b8f9c', alpha: 0.28 },
@@ -147,6 +162,9 @@
       seasonal: true,
       colors: { bg: '#0a0f14', bg2: '#0c1218', side: '#0b1016', panel: '#121a22', panel2: '#18222c', panel3: '#1f2b37', line: '#cfe6ff', text: '#f3f7fb', muted: '#b4c2ce', dim: '#8a9bab', accent: '#ff6b6b', accent2: '#ffa8a8', accent3: '#f0525a', accentHi: '#ffd6d6', ink: '#2b0709', glow: '#ff4d5a' },
       scene: {
+        tint: '#4f86c4',
+        tintAlpha: 0.62,
+        light: 0.84,
         sky: ['#0c1724', '#06090d'],
         glows: [{ at: [86, 4], size: [58, 60], color: '#c8202e', alpha: 0.17 }, { at: [8, 98], size: [60, 50], color: '#1f7a4a', alpha: 0.15 }, { at: [46, 28], size: [64, 44], color: '#1b3352', alpha: 0.22 }],
         pulse: { at: [50, 114], size: [120, 66], color: '#ffb347', alpha: 0.11 },
@@ -232,17 +250,36 @@
   }
 
   const VARS = { bg: '--bg', bg2: '--bg2', side: '--side', panel: '--panel', panel2: '--panel2', panel3: '--panel3', text: '--text', muted: '--muted', dim: '--dim', accent: '--accent', accent2: '--accent2', accent3: '--accent3', accentHi: '--accent-hi', ink: '--accent-ink' };
-  /** The CSS variables a theme puts on the page: name → value (the palette, the lines, the glow, the side bar, the banner). */
+  /**
+   * The CSS variables a theme puts on the page: name → value – the palette, the lines, the glow, and the glass every
+   * page is made of (glass.css): the light on it, its body, foot and edge as "r,g,b", the colour that tints the
+   * rendered scene behind it (`--scene-tint`, laid over the picture as its hue) and how bright that picture stays.
+   * The surfaces (`--panel`, `--bg2`…) are see-through: they lie on glass. `--solid` is for what must hide what is under it.
+   */
   function cssVars(theme) {
     const c = theme.colors;
     const sc = theme.scene;
+    const triple = (hex) => rgb(hex).join(',');
     const out = Object.fromEntries(Object.entries(VARS).map(([key, name]) => [name, c[key]]));
-    out['--line'] = rgba(c.line, 0.09);
-    out['--line2'] = rgba(c.line, 0.16);
-    out['--glow'] = rgb(c.glow).join(',');
-    out['--theme-side'] = rgba(c.side, sc.side);
-    out['--theme-card'] = rgba(c.panel, sc.card ?? 1);
-    out['--theme-hero'] = `radial-gradient(ellipse 60% 90% at 85% 10%,${rgba(c.glow, HERO_LIGHT)},transparent 60%),linear-gradient(135deg,${rgba(sc.hero[0], sc.heroAlpha)},${rgba(sc.hero[1], sc.heroAlpha)})`;
+    // the quiet texts a step lighter than on the solid cards of old: the glass lets a bright spot of the picture through
+    out['--muted'] = over(c.muted, c.text, 0.45);
+    out['--dim'] = over(c.dim, c.text, 0.45);
+    out['--side'] = rgba(c.side, 0.6);
+    out['--panel'] = rgba(over(c.panel, c.glow, 0.05), 0.5);
+    out['--panel2'] = rgba(over(c.panel2, c.glow, 0.08), 0.54);
+    out['--panel3'] = rgba(c.line, 0.15);
+    out['--bg2'] = rgba(c.bg, 0.36);
+    out['--line'] = rgba(c.line, 0.15);
+    out['--line2'] = rgba(c.line, 0.27);
+    out['--glow'] = triple(c.glow);
+    out['--g-light'] = triple(over(c.line, '#ffffff', 0.55));
+    out['--g-body'] = triple(over(c.panel3, c.glow, 0.1));
+    out['--g-foot'] = triple(over(c.bg, '#000000', 0.15));
+    out['--g-edge'] = triple(over(c.line, '#ffffff', 0.4));
+    out['--solid'] = c.panel;
+    out['--solid2'] = c.panel2;
+    out['--scene-tint'] = rgba(sc.tint ?? c.glow, sc.tintAlpha ?? 0.62);
+    out['--scene-light-k'] = String(sc.light ?? 0.86);
     return out;
   }
   /** Every variable name cssVars() can set – taken off the page again when the theme goes back to 'default'. */
