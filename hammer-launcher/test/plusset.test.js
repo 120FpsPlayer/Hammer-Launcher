@@ -31,7 +31,7 @@ test('the default set is everything the website sells – all kinds, moving cape
   for (const list of LISTS) assert.deepEqual([...DEFAULT_PLUS_SET[list]].sort(), [...wants[list]].sort(), list);
   // … and just what the website itself says Hammer+ gives (written out there, key by key)
   const { DEFAULT_KEYS } = require(path.join(REPO, 'hammershop-bot', 'src', 'web', 'plusset.js'));
-  assert.deepEqual(LISTS.filter((l) => l !== 'skies').flatMap((l) => DEFAULT_PLUS_SET[l].map((id) => `${Object.keys(SHAPE).find((k) => SHAPE[k] === l) ?? l}/${id}`)).sort(), [...DEFAULT_KEYS].sort());
+  assert.deepEqual(LISTS.filter((l) => l !== 'skies').flatMap((l) => DEFAULT_PLUS_SET[l].map((id) => `${{ capes: 'cape', emotes: 'emote' }[l] ?? l}/${id}`)).sort(), [...DEFAULT_KEYS].sort());
   assert.deepEqual([DEFAULT_PLUS_SET.title, DEFAULT_PLUS_SET.spray.includes('spray_hammer')], [[], false], 'no title; what is free for all is not listed');
   const bot = fs.readFileSync(path.join(REPO, 'hammershop-bot', 'src', 'web', 'plusset.js'), 'utf8');
   assert.equal(DEFAULT_PLUS_PERCENT, Number(/const PERCENT = (\d+);/.exec(bot)[1]));
