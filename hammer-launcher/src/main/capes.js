@@ -2,7 +2,7 @@
 
 /**
  * Peleryny Hammer – the capes Hammer Client draws. The list and the pictures ship with the launcher
- * (src/renderer/assets/capes: capes.json = [{ id, name, nameEn, free, frames?, fps? }] and <id>.png, the standard cape
+ * (src/renderer/assets/capes: capes.json = [{ id, name, nameEn, free, frames?, fps?, season? }] and <id>.png, the standard cape
  * layout – for a moving cape a strip of `frames` such pictures, one under the other, made by
  * hammer-client/tools/gen_capes.py and gen_capes2.py); the mod carries the same ones. `free` capes are for everybody, four
  * come with Hammer+ and the rest is bought in the Sklep; a cape of one's own (a picture or Kreator peleryny) comes with
@@ -33,6 +33,8 @@ function loadCapes(file = FILE) {
     const cape = { id, name: typeof entry.name === 'string' && entry.name.trim() ? entry.name.trim().slice(0, 40) : id, free: entry.free === true };
     // A moving cape: its picture is a strip of `frames` cape pictures one under the other, shown `fps` per second.
     if (Number.isInteger(entry.frames) && entry.frames > 1 && entry.frames <= 64) Object.assign(cape, { frames: entry.frames, fps: Number.isInteger(entry.fps) && entry.fps >= 1 && entry.fps <= 30 ? entry.fps : 10 });
+    // a season's cape („Sezon”): never sold, shown to who has it and on the season's page
+    if (Number.isInteger(entry.season) && entry.season > 0) cape.season = entry.season;
     out.push(cape);
   }
   return out;
