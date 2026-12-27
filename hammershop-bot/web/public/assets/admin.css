@@ -18,6 +18,9 @@ main.wrap { padding: 28px 0 56px; }
 .top .wrap > .pill { color: var(--accent); border-color: #ffa94d4d; background: #ffa94d10; }
 .who > .pill { background: #ffffff06; }
 .who > .pill.gold { background: #ffd16612; }
+/* „Serwer specjalny” in the partner form: the same gold as its frame in the launcher */
+.check.partner-special { padding: 11px 13px; border: 1px solid #ffd16640; border-radius: 12px; background: linear-gradient(120deg, #ffd1661c, #ffd16608 60%); }
+.check.partner-special:has(input:checked) { border-color: #ffd166b3; box-shadow: 0 0 22px #ffd16626; }
 /* the name is the way out – it looks clickable once it is */
 #who[role="button"] { padding: 3px 4px 3px 12px; border: 1px solid transparent; border-radius: 999px; transition: background-color .15s, border-color .15s, color .15s; }
 #who[role="button"]:has(> img) { padding-left: 3px; }

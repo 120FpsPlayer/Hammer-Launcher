@@ -64,7 +64,8 @@
  *                                its size in pixels) → { upload (a token for the form), type, width, height, size }
  *   POST   partners              { name, kind, description, icon?, invite?, address?, mc?, mcTo? (a range: from–to),
  *                                loader?, pack?, tags?, streamer? (the add-on, with Discord), twitch?, youtube?, kick?,
- *                                tiktok?, ownChannel? („Własny kanał” – else a post on the
+ *                                tiktok?, special? („Serwer specjalny” – always at the top of the launcher's list, in a
+ *                                golden frame), ownChannel? („Własny kanał” – else a post on the
  *                                forum), logo?, announce? } → { partner, warning, announced } – the place, the card,
  *                                the featured server (src/features/partners.js, streamers.js); announce: a card on
  *                                #📢 ogłoszenia, no ping. kind 'streamer': a channel under 🎥 STREAMERZY – at least one
@@ -1417,6 +1418,7 @@ async function api(req, res, url, h) {
       address: line(b.address, 200) || null, mc: line(b.mc, 40) || null, mcTo: line(b.mcTo, 40) || null, loader: line(b.loader, 40) || null, pack: line(b.pack, 300) || null, tags: line(b.tags, 300) || null,
       streamer: b.streamer === true, twitch: line(b.twitch, 200) || null, youtube: line(b.youtube, 200) || null, kick: line(b.kick, 200) || null, tiktok: line(b.tiktok, 200) || null,
       ownChannel: typeof b.ownChannel === 'boolean' ? b.ownChannel : undefined, // „Własny kanał” – left out: as it was
+      special: typeof b.special === 'boolean' ? b.special : undefined, // „Serwer specjalny” – left out: as it was
     });
     /** A card on #📢 ogłoszenia (kept in the „Ogłoszenia” tab's history) → { ok, url } | { ok: false, error } – never fails the change itself. */
     const announced = async (partner, what) => {

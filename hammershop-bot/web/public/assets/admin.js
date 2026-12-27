@@ -1143,7 +1143,7 @@
           el('div', { class: 'row' }, [el('span', { class: 'title grow', text: s.name }), el('span', { class: 'mono small soft', text: s.address })]),
           el('div', { class: 'body', text: s.description }),
           el('div', { class: 'row' }, [].concat(
-            [s.mc ? el('span', { class: 'pill', text: s.mc }) : null, s.loader ? el('span', { class: 'pill', text: s.loader }) : null],
+            [s.special ? el('span', { class: 'pill gold', title: 'Ustawiasz to w „Partnerstwa” → „Edytuj”', text: '👑 specjalny – zawsze na górze' }) : null, s.mc ? el('span', { class: 'pill', text: s.mc }) : null, s.loader ? el('span', { class: 'pill', text: s.loader }) : null],
             (s.tags || []).map(function (t) { return el('span', { class: 'pill', text: t }); }),
             [el('button', { class: 'btn small danger right', type: 'button', text: 'Usuń', onclick: function () {
               confirmBox('Usunąć serwer z polecanych?', s.name + ' (' + s.address + ') zniknie z launchera.').then(function (yes) { if (yes) api('DELETE', 'featured/' + encodeURIComponent(s.id)).then(loaders.serwery).catch(oops); });
@@ -1157,7 +1157,7 @@
       var note = $('servers-bump');
       note.hidden = !bump;
       if (bump) {
-        note.textContent = 'Kolejność zmienia się ' + bump.every + ' – teraz na górze: ' + bump.name + ' (do ' + new Date(bump.next).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Warsaw' }) + ')';
+        note.textContent = 'Kolejność zmienia się ' + bump.every + (r.servers.some(function (s) { return s.special; }) ? ' – teraz pierwszy pod specjalnymi: ' : ' – teraz na górze: ') + bump.name + ' (do ' + new Date(bump.next).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Warsaw' }) + ')';
       }
     });
   };
@@ -1299,6 +1299,7 @@
       $('partner-loader').value = mc.loader || '';
       $('partner-tags').value = (mc.tags || []).join(', ');
       $('partner-pack').value = mc.pack || '';
+      $('partner-special').checked = mc.special === true;
       $('partner-form-title').textContent = 'Edycja: ' + p.name;
       $('partner-save').textContent = 'Zapisz zmiany';
       $('partner-cancel').hidden = false;
@@ -1387,6 +1388,7 @@
       }
       if (p.minecraft) {
         links.push(el('code', { class: 'partner-ip', text: p.minecraft.address + (p.minecraft.version ? ' · ' + p.minecraft.version : '') }));
+        if (p.minecraft.special) links.push(el('span', { class: 'pill gold', title: 'Zawsze na górze „Polecanych serwerów” w launcherze, w złotej ramce', text: '👑 serwer specjalny' }));
         if (!p.minecraft.featured) links.push(el('span', { class: 'pill warn', title: 'Ktoś usunął go z „Polecanych serwerów” – „Edytuj” i „Zapisz zmiany” doda go z powrotem.', text: 'nie ma go w polecanych' }));
       }
       var facts = [p.discord && p.discord.memberCount ? people(p.discord.memberCount) + ' na Discordzie' : '', 'dodany ' + when(p.addedAt) + (p.addedBy ? ' · ' + (p.addedBy.name || p.addedBy.id) : '')].filter(Boolean).join(' · ');
@@ -1478,7 +1480,7 @@
       var discord = own ? $('partner-has-discord').checked : k !== 'minecraft';
       var minecraft = own ? $('partner-has-mc').checked : k !== 'discord';
       var streamer = own || (discord && part.legacy && $('partner-streamer').checked);
-      var f = { name: v('partner-name'), kind: k, description: v('partner-description'), icon: v('partner-icon'), invite: discord ? v('partner-invite') : '', address: minecraft ? v('partner-address') : '', mc: minecraft ? v('partner-mc') : '', mcTo: minecraft ? v('partner-mc-to') : '', loader: minecraft ? $('partner-loader').value : '', tags: minecraft ? v('partner-tags') : '', pack: minecraft ? v('partner-pack') : '', streamer: streamer, ownChannel: k !== 'minecraft' && $('partner-own').checked };
+      var f = { name: v('partner-name'), kind: k, description: v('partner-description'), icon: v('partner-icon'), invite: discord ? v('partner-invite') : '', address: minecraft ? v('partner-address') : '', mc: minecraft ? v('partner-mc') : '', mcTo: minecraft ? v('partner-mc-to') : '', loader: minecraft ? $('partner-loader').value : '', tags: minecraft ? v('partner-tags') : '', pack: minecraft ? v('partner-pack') : '', special: minecraft && $('partner-special').checked, streamer: streamer, ownChannel: k !== 'minecraft' && $('partner-own').checked };
       STREAMS.forEach(function (key) { f[key] = streamer ? v('partner-' + key) : ''; });
       var noChannel = streamer && !STREAMS.some(function (key) { return f[key]; }) ? ['Wpisz przynajmniej jeden kanał streamera: Twitch, YouTube, Kick albo TikTok.', 'partner-twitch'] : null;
       var wrong = !f.name ? ['Wpisz nazwę ' + (own ? 'streamera' : 'partnera') + '.', 'partner-name'] : !f.description ? ['Napisz kilka słów o ' + (own ? 'streamerze' : 'partnerze') + ' – opis pokaże się na karcie.', 'partner-description']
