@@ -21,6 +21,8 @@ PLUME = ramp('#2a0508', '#520a0c', '#8a140e', '#c02a10', '#e84c12', '#ff7c1c', '
 RUBY = ramp('#3e0208', '#7c0612', '#c4101e', '#f5402e', '#ff8a5a', '#ffd9b0')
 ASH = ramp('#17130f', '#2a2420', '#413a35', '#5d5550', '#80776f', '#aaa198')
 
+EMBER_SKY = ramp('#140a12', '#3a0f12', '#7a1f0c', '#d8520e')
+
 WING_EDGES = (0, 7, 13, 19.5, 27)
 
 
@@ -40,7 +42,7 @@ def wings():
     # the arm: dark steel with golden joints, a claw at the wrist
     arm = [(0.2, 1.2, 7.4, -27, 2.0), (6.6, -3.6, 6.6, -30, 1.8), (12.3, -7.0, 7.4, -9, 1.6), (19.4, -8.4, 7.4, 21, 1.2)]
     for i, (x, y, ln, deg, thick) in enumerate(arm):
-        w.on(x, y, 0, box((0, -thick / 2, -thick / 2), (ln, thick, thick), f'arm{i}'), rot=(0, 0, deg))
+        w.on(x, y, 0, box((0, -thick / 2, -thick / 2), (ln, thick, thick), f'arm{i}'), rot=(0, 0, deg), piece=i)
     for x, y, s in ((6.8, -3.7, 2.6), (12.6, -7.2, 2.5), (19.5, -8.4, 2.0)):
         w.on(x, y, 0, box((-s / 2, -s / 2, -s / 2), (s, s, s), f'joint{s}'), rot=(0, 0, 45))
     w.on(12.8, -8.6, 0, box((-0.5, -4.2, -0.5), (1, 4.2, 1), 'claw'), rot=(0, 0, 24))
@@ -49,7 +51,7 @@ def wings():
     # little fires on the ends of every other feather and along the arm
     for i, (x, y, k_) in enumerate(((3.0, 9.0, 0.34), (8.6, 15.4, 0.40), (15.0, 19.0, 0.46), (21.4, 17.2, 0.46), (25.5, 10.6, 0.42), (15.8, -8.6, 0.42), (23.0, -7.6, 0.38))):
         w.on(x, y, 0, box((-2.5, -7, 0), (5, 7, 0), 'flame'), box((0, -7, -2.5), (0, 7, 5), 'flameside'), scale=k_, anim='flicker', glow=True, phase=round(i * 1.9, 3))
-    return {'slot': 'wings', 'name': 'Skrzydła Feniksa', 'nameEn': 'Phoenix Wings of the Forge', 'density': 4, 'frames': 8, 'fps': 9, 'parts': w.parts(),
+    return {'slot': 'wings', 'name': 'Skrzydła Feniksa', 'nameEn': 'Phoenix wings', 'density': 4, 'frames': 8, 'fps': 9, 'parts': w.parts(),
             'wing': {'rest': 27, 'spread': 4, 'idle': 5.5, 'beat': 32, 'tempo': 0.82, 'lag': 0.62, 'curl': 1.25, 'lift': 0.6, 'shape': 1, 'shiver': 0.7, 'tuck': 28}}
 
 
@@ -165,7 +167,7 @@ def shirt():
         part('body', (4.75, 9.6, 0.2), box((-0.1, -0.4, -0.4), (0.8, 5.0, 0.8), 'toolh'), box((-0.7, 3.2, -1.5), (2.0, 1.8, 3.0), 'toolhead'), anim='dangle', rate=0.35, hide='chest', phase=1.1),
     ]
     parts = base + plates + horns + extra + lit(base + plates + extra[1:2])
-    return {'slot': 'shirt', 'name': 'Fartuch mistrza', 'nameEn': 'Master Smith Apron', 'density': 4, 'parts': parts}
+    return {'slot': 'shirt', 'name': 'Fartuch mistrza', 'nameEn': 'Master smith apron', 'density': 4, 'parts': parts}
 
 
 def paint_shirt(s, t):
@@ -256,7 +258,7 @@ def pants():
     knee = W.both_legs(lambda bone, s: part(bone, (0, 5.6, -2.6), box((-1.9, -1.9, -0.75), (3.8, 3.6, 1.1), 'knee'), box((-0.8, -0.95, -1.3), (1.6, 1.7, 0.7), 'kneecap'), hide='legs', rot=[-6, 0, 0]))
     shin = W.both_legs(lambda bone, s: part(bone, (0, 0, 0), box((-1.7, 7.9, -2.75), (3.4, 3.3, 0.6), 'shin'), hide='legs'))
     pouch = [part('rightLeg', (0, 0, 0), box((-3.2, 1.6, -1.5), (1, 3.0, 3.0), 'bag'), hide='legs')]
-    return {'slot': 'pants', 'name': 'Spodnie kowala', 'nameEn': 'Smith Trousers', 'density': 4, 'parts': base + knee + shin + pouch + lit(base[1:] + knee)}
+    return {'slot': 'pants', 'name': 'Spodnie kowala', 'nameEn': 'Smith trousers', 'density': 4, 'parts': base + knee + shin + pouch + lit(base[1:] + knee)}
 
 
 def paint_pants(s, t):
@@ -304,7 +306,7 @@ def shoes():
     horns = [spike(bone, (sgn * 2.4, y, z), ln, 1.3, 'spike', rot=(0, 0, sgn * deg), hide='feet')
              for bone, sgn in (('rightLeg', -1), ('leftLeg', 1)) for i, (y, ln, deg, z) in enumerate(((7.2, 4.2, 26, -0.9), (9.0, 3.6, 40, 0.9)))]
     fire = [flames(bone, (sgn * 0.3, 10.2, 2.9), 0.52, phase, hide='feet') for bone, sgn, phase in (('rightLeg', -1, 0.0), ('leftLeg', 1, 2.2))]
-    return {'slot': 'shoes', 'name': 'Buty z magmy', 'nameEn': 'Magma Boots', 'density': 4, 'frames': 6, 'fps': 7, 'parts': base + toe + collar + horns + fire + lit(base + toe + collar)}
+    return {'slot': 'shoes', 'name': 'Buty z magmy', 'nameEn': 'Magma boots', 'density': 4, 'frames': 6, 'fps': 7, 'parts': base + toe + collar + horns + fire + lit(base + toe + collar)}
 
 
 def paint_shoes(s, t):
@@ -348,7 +350,7 @@ def hands():
         more.append(spike(b, (out + 0.65, 4.0, 0.4), 4.4, 1.3, 'thorn', rot=(-14, 0, sgn * 30), arms=arms, hide='chest'))
         more += [part(b, (x + w / 2 + (i - 1) * (w / 3.1), 9.0, -2.7), box((-0.4, -0.5, -1.2), (0.8, 1.0, 1.4), 'claw'), arms=arms, hide='chest', rot=[18, 0, 0]) for i in range(3)]
         more.append(flames(b, (out + 0.65 + sgn * 0.3, 7.6, 0), 0.42, 0.7 if sgn < 0 else 2.6, arms=arms, hide='chest'))
-    return {'slot': 'hands', 'name': 'Rękawice z lawy', 'nameEn': 'Lava Gauntlets', 'density': 4, 'frames': 6, 'fps': 7, 'parts': base + flare + more + lit(base + [p for p in more if p['boxes'][0]['tex'].startswith('hand')])}
+    return {'slot': 'hands', 'name': 'Rękawice z lawy', 'nameEn': 'Lava gauntlets', 'density': 4, 'frames': 6, 'fps': 7, 'parts': base + flare + more + lit(base + [p for p in more if p['boxes'][0]['tex'].startswith('hand')])}
 
 
 def paint_hands(s, t):
@@ -384,7 +386,7 @@ def neck():
              part('body', (0, 3.3, -2.95), box((-2.3, -1.3, -0.45), (4.6, 5.3, 0.45), 'bird'), box((-0.8, 0.1, -0.95), (1.6, 1.8, 0.8), 'socket'), anim='dangle', rate=0.12, hide='chest'),
              part('body', (0, 3.3, -2.95), box((-0.5, 0.45, -1.25), (1.0, 1.1, 0.5), 'stone'), anim='pulse', glow=True, hide='chest'),
              glint('body', (1.7, 3.4, -3.9), 0.6, 2.2, 0.34, hide='chest')]
-    return {'slot': 'neck', 'name': 'Amulet Feniksa', 'nameEn': 'Phoenix Amulet', 'density': 4, 'parts': parts}
+    return {'slot': 'neck', 'name': 'Amulet Feniksa', 'nameEn': 'Phoenix amulet', 'density': 4, 'parts': parts}
 
 
 def paint_neck(s, t):
@@ -407,7 +409,7 @@ def face():
         for i, (y, ln, deg, back) in enumerate(((-6.6, 5.2, -34, 18), (-5.2, 4.8, -14, 24), (-3.8, 4.0, 8, 30))):
             b = box((0, -0.85, 0), (ln, 1.7, 0), f'plume{i}') if sgn > 0 else box((-ln, -0.85, 0), (ln, 1.7, 0), f'plume{i}', mirror=True)
             parts.append(part('head', (sgn * 4.2, y, -4.3), b, rot=[0, -sgn * (40 + back), sgn * deg]))
-    return {'slot': 'face', 'name': 'Maska popiołu', 'nameEn': 'Ash Mask', 'density': 4, 'parts': parts + lit(parts)}
+    return {'slot': 'face', 'name': 'Maska popiołu', 'nameEn': 'Ash mask', 'density': 4, 'parts': parts + lit(parts)}
 
 
 def paint_face(s, t):
@@ -442,7 +444,7 @@ def back():
     parts = [part('body', (0, 6.2, 3.6), box((-0.65, -8.2, -0.65), (1.3, 19.2, 1.3), 'shaft'), box((-0.95, 0.4, -0.95), (1.9, 0.9, 1.9), 'ring'), box((-0.95, 6.6, -0.95), (1.9, 0.9, 1.9), 'ring'), box((-1.15, 10.4, -1.15), (2.3, 2.3, 2.3), 'pommel'),
                   box((-3.3, -13.4, -1.7), (6.6, 5.6, 3.6), 'head'), box((-5.1, -13.9, -2.1), (1.9, 6.6, 4.4), 'capL'), box((3.2, -13.9, -2.1), (1.9, 6.6, 4.4), 'capR'), box((-1.25, -14.5, -1.3), (2.5, 1.2, 2.8), 'crown'), box((-1.3, -7.9, -1.3), (2.6, 1.0, 2.6), 'ring2'), rot=[0, 0, 38]),
              part('body', (0, 0, 0), box((-4, 0, -2.55), (8, 12, 0), 'sash'), hide='chest')]
-    return {'slot': 'back', 'name': 'Młot na plecach', 'nameEn': 'War Hammer on the Back', 'density': 4, 'tall': True, 'parts': parts + lit(parts[:1])}
+    return {'slot': 'back', 'name': 'Młot na plecach', 'nameEn': 'War hammer on the back', 'density': 4, 'tall': True, 'parts': parts + lit(parts[:1])}
 
 
 def paint_back(s, t):
@@ -497,7 +499,7 @@ def hat():
     for i, (z, k_) in enumerate(((-2.0, 0.66), (-0.4, 0.84), (1.4, 0.9), (3.4, 0.76), (5.0, 0.52))):
         parts.append({'bone': 'head', 'pivot': [0, -9.4 + (0.8 if i == 4 else 0), z], 'scale': k_, 'anim': 'flicker', 'glow': True, 'phase': round(i * 1.45, 3), 'rot': [-14, 0, 0],
                       'boxes': [box((0, -7, -2.5), (0, 7, 5), 'flameside'), box((-1.8, -5, 0), (3.6, 5, 0), 'flamelet')]})
-    return {'slot': 'hat', 'name': 'Hełm kowala', 'nameEn': 'Smith Helmet', 'density': 4, 'parts': parts + lit(parts[:1])}
+    return {'slot': 'hat', 'name': 'Hełm kowala', 'nameEn': 'Smith helmet', 'density': 4, 'parts': parts + lit(parts[:1])}
 
 
 def paint_hat(s, t):
@@ -556,7 +558,7 @@ def halo():
              'boxes': [box((-2.5, -7, 0), (5, 7, 0), 'flame'), box((0, -7, -2.5), (0, 7, 5), 'flameside')]} for i in range(4)]
     glow = [{'bone': 'head', 'pivot': [0, y, 0], 'anim': 'glow', 'glow': True, 'boxes': [box((-7, 1.4, -7), (14, 0, 14), 'light')]}]
     spark = [{'bone': 'head', 'pivot': [0, y - 1.4 + (i % 2), 6.6], 'scale': 0.32, 'anim': 'orbit', 'glow': True, 'phase': round(i * math.tau / 5, 4), 'rate': (1.5, -1.1)[i % 2], 'boxes': [box((-3.5, -3.5, 0), (7, 7, 0), 'star'), box((0, -3.5, -3.5), (0, 7, 7), 'starside')]} for i in range(5)]
-    return {'slot': 'halo', 'name': 'Korona żaru', 'nameEn': 'Crown of Embers', 'density': 4, 'parts': parts + lit(parts) + core + fire + glow + spark}
+    return {'slot': 'halo', 'name': 'Korona żaru', 'nameEn': 'Crown of embers', 'density': 4, 'parts': parts + lit(parts) + core + fire + glow + spark}
 
 
 def paint_halo(s, t):
@@ -598,7 +600,7 @@ def aura():
         parts.append(root((12.8 * math.sin(a), GROUND, 12.8 * math.cos(a)), 'flicker', box((-2.5, -7, 0), (5, 7, 0), 'flame'), box((0, -7, -2.5), (0, 7, 5), 'flameside'), parent=0, phase=round(i * 1.7, 3), glow=True, scale=0.95 if i % 2 else 0.7, rot=[0, math.degrees(a), 0]))
     for i in range(7):
         parts.append(root((0, (19, 13, 7, 1, -5, 10, 16)[i], (10, 12, 11, 13, 10, 14, 9)[i]), 'orbit', box((-3.5, -3.5, 0), (7, 7, 0), 'star'), box((0, -3.5, -3.5), (0, 7, 7), 'starside'), scale=(0.34, 0.26, 0.4, 0.3, 0.26, 0.24, 0.3)[i], phase=round(i * 2.4, 4), rate=(0.9, -0.7, 1.1, -0.8, 1.0, -1.2, 0.8)[i], glow=True))
-    return {'slot': 'aura', 'name': 'Krąg kuźni', 'nameEn': 'Forge Circle', 'density': 4, 'parts': parts}
+    return {'slot': 'aura', 'name': 'Krąg kuźni', 'nameEn': 'Forge circle', 'density': 4, 'parts': parts}
 
 
 def rune(p, cx, cy, th, table, mat, v=0.86, size=0.42):
@@ -684,7 +686,7 @@ def pet():
     fire = [box((-2.5, -7, 0), (5, 7, 0), 'flame'), box((0, -7, -2.5), (0, 7, 5), 'flameside')]
     parts.append(pp((0, -8.4, -3.0), fire, 'flicker', 1, fine=2, glow=True, phase=0.4))
     parts.append(pp((0, 4.6, 16.5), fire, 'flicker', 7, fine=2, glow=True, phase=2.4))
-    return {'slot': 'pet', 'name': 'Mały feniks', 'nameEn': 'Little Phoenix', 'density': 2, 'move': 'fly', 'hover': 1.5, 'parts': parts}
+    return {'slot': 'pet', 'name': 'Mały feniks', 'nameEn': 'Little phoenix', 'density': 2, 'move': 'fly', 'hover': 1.5, 'parts': parts}
 
 
 def down(p, m, seed, v0=0.75, v1=0.4, mat=PLUME, size=1.3):
@@ -779,7 +781,7 @@ def paint_anvil(s, t):
 
 
 TRAILS = {
-    's1ash': {'name': 'Popiół i żar', 'nameEn': 'Ash and Embers', 'particles': [
+    's1ash': {'name': 'Popiół i żar', 'nameEn': 'Ash and embers', 'particles': [
         {'type': 'flame', 'every': 2, 'count': 1}, {'type': 'small_flame', 'every': 1, 'count': 2}, {'type': 'ash', 'every': 1, 'count': 3},
         {'type': 'dust', 'every': 1, 'count': 4, 'size': 1.5, 'colors': [0xFF7D14, 0xFFB02E, 0x3A3432, 0xE24A0A, 0x1E1A1A, 0xFFDD6A]}]},
 }

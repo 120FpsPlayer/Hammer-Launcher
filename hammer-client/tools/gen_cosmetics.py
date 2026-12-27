@@ -1863,6 +1863,13 @@ def main():
         strip = gen_capes2.moving_strip(cid)
         for out in cape_dirs:
             gen_capes2.save_palette(strip, os.path.join(out, cid + '.png'))
+    import gen_season_capes
+    import season_pictures
+    SEASON.load(sys.modules[__name__])
+    for cid in gen_season_capes.CAPES:
+        strip = gen_season_capes.strip(cid)
+        for out in cape_dirs:
+            gen_capes2.save_palette(strip, os.path.join(out, cid + '.png'))
 
     # cosmetics: textures and boxes for the mod, flat pictures for the launcher
     tex_dir = os.path.join(MOD, 'textures', 'cosmetics')
@@ -1953,8 +1960,30 @@ def main():
         pic.save(os.path.join(ui_dir, f'{tid}-front.png'), optimize=True)
         pic.save(os.path.join(ui_dir, f'{tid}-back.png'), optimize=True)
         ui_items.append({'id': tid, 'slot': 'trail', 'name': trail['name'], 'nameEn': trail['nameEn'], 'front': {**place, 'under': True}, 'back': place})
+    # what the seasons give: marked, after everything that is sold; the files by <slot>_<id>, one texture for every step of a moving light
+    for key in [*SEASON.ITEMS, *SEASON.PROPS]:
+        entry, texs = SEASON.made(key)
+        for f, tex in enumerate(texs):
+            season_pictures.save_png(Image.fromarray(tex, 'RGBA'), os.path.join(tex_dir, key + (f'_f{f}' if f else '') + '.png'))
+        mod_items.append(entry)
+        if entry['slot'] == 'prop':
+            continue
+        ui = {'id': entry['id'], 'slot': entry['slot'], 'file': key, 'season': entry['season'], 'name': SEASON.ITEMS[key]['name'], 'nameEn': SEASON.ITEMS[key]['nameEn']}
+        for view in ('front', 'back'):
+            pic, place = season_pictures.flat(entry, texs[0], view)
+            if pic is not None:
+                season_pictures.save_png(pic, os.path.join(ui_dir, f'{key}-{view}.png'))
+                ui[view] = place
+        ui_items.append(ui)
+    for tid, trail in SEASON.TRAILS.items():
+        mod_trails.append({'id': tid, 'season': trail['season'], 'particles': trail['particles']})
+        pic, place = season_pictures.flat_trail(tid)
+        for view in ('front', 'back'):
+            season_pictures.save_png(pic, os.path.join(ui_dir, f'trail_{tid}-{view}.png'))
+        ui_items.append({'id': tid, 'slot': 'trail', 'file': f'trail_{tid}', 'season': trail['season'], 'name': trail['name'], 'nameEn': trail['nameEn'], 'front': {**place, 'under': True}, 'back': place})
     capes = [{'id': cid, 'frames': FRAMES, 'fps': FPS, 'fallback': fallback} for cid, (_, _, fallback) in ANIMATED.items()]
     capes += [{'id': cid, 'frames': gen_capes2.FRAMES, 'fps': gen_capes2.FPS, 'fallback': c[4]} for cid, c in gen_capes2.MOVING.items()]
+    capes += [{'id': cid, 'frames': gen_season_capes.FRAMES, 'fps': gen_season_capes.FPS, 'fallback': c[4], 'season': c[5]} for cid, c in gen_season_capes.CAPES.items()]
     with open(os.path.join(MOD, 'cosmetics.json'), 'w', encoding='utf-8') as f:
         json.dump({'version': 1, 'capes': capes, 'items': mod_items, 'trails': mod_trails}, f, ensure_ascii=False, indent=1)
         f.write('\n')
@@ -1964,7 +1993,7 @@ def main():
     if MOD_ONLY:
         import shutil
         shutil.rmtree(ui_dir)
-    print(f'{len(ANIMATED) + len(gen_capes2.MOVING)} moving capes, {len(ITEMS)} cosmetics, {len(PROPS)} emote props, {len(TRAILS)} trails → mod' + ('' if MOD_ONLY else ' and launcher'))
+    print(f'{len(ANIMATED) + len(gen_capes2.MOVING)} moving capes, {len(ITEMS)} cosmetics, {len(PROPS)} emote props, {len(TRAILS)} trails, {len(SEASON.ITEMS) + len(SEASON.TRAILS) + len(gen_season_capes.CAPES)} things of the seasons → mod' + ('' if MOD_ONLY else ' and launcher'))
 
     # the cape lists (still and moving) for the mod and the launcher
     sys.dont_write_bytecode = True  # the two generators import each other – no __pycache__ in the repository

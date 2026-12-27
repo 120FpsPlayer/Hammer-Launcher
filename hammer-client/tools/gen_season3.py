@@ -170,7 +170,7 @@ def wings():
     w.on(1.0, 8.0, 0.6, box((0, 0, 0), (9, 9, 0), 'fin'), rot=(0, 10, 18), anim='dangle', rate=0.35, phase=0.6)
     # pearls set along the edge, bubbles that slip off it
     for x, y, d in ((5.8, -4.6, 1.7), (11.8, -7.6, 1.5), (18.2, -9.0, 1.3), (24.6, -7.7, 1.1)):
-        w.more.append((x, y, 0, ball((0, 0, 0), d + 1.0, 'pearl'), (0, 0, 0), {}))
+        w.more.append((x, y, 0, ball((0, 0, 0), d + 1.0, 'pearl'), (0, 0, 0), None, {}))
     for i, (x, y) in enumerate(((7.0, 14.0), (14.0, 12.0), (21.0, 7.0), (27.0, 0.0), (17.0, -2.0))):
         w.on(x, y, 0.8, box((-3.5, -3.5, 0), (7, 7, 0), 'bubble'), scale=0.34, anim='glint', glow=True, phase=round(i * 1.31, 3), rate=1.2 + 0.2 * i)
     parts = w.parts()
@@ -187,7 +187,7 @@ def wings():
     parts += lit(parts[first:first + 4])
     parts.append(part('body', (0, 3.6, 3.4), box((-2.6, -3.2, -0.9), (5.2, 8.6, 1.8), 'spine')))
     parts += lit(parts[-1:])
-    return {'slot': 'wings', 'name': 'Skrzydła manty', 'nameEn': 'Manta Wings', 'density': 4, 'frames': 8, 'fps': 7, 'parts': parts,
+    return {'slot': 'wings', 'name': 'Skrzydła manty', 'nameEn': 'Manta wings', 'density': 4, 'frames': 8, 'fps': 7, 'parts': parts,
             'wing': {'rest': 27, 'spread': 4, 'idle': 7, 'beat': 30, 'tempo': 0.62, 'lag': 0.85, 'curl': 1.15, 'lift': 0.75, 'shape': 0, 'shiver': 0, 'tuck': 27}}
 
 
@@ -324,7 +324,7 @@ def shirt():
     for sgn in (-1, 1):   # fins at the hips
         b = box((0, 0, 0), (4.4, 6.0, 0), 'hipfin') if sgn > 0 else box((-4.4, 0, 0), (4.4, 6.0, 0), 'hipfin', mirror=True)
         extra.append(part('body', (sgn * 4.2, 8.8, 0.6), b, anim='dangle', rate=0.3, phase=1.0 + sgn, clear=True, hide='chest', rot=[0, -sgn * 34, 0]))
-    return {'slot': 'shirt', 'name': 'Łuskowa zbroja', 'nameEn': 'Scale Armour', 'density': 4, 'parts': base + guard + extra + lit(base)}
+    return {'slot': 'shirt', 'name': 'Łuskowa zbroja', 'nameEn': 'Scale armour', 'density': 4, 'parts': base + guard + extra + lit(base)}
 
 
 def fin_pic(p, mat=SCALE, alpha=0.72, tip=BIO, root=(0.0, 0.5), n=6, a0=-0.5, a1=1.6, t=0.0):
@@ -395,7 +395,7 @@ def pants():
         more.append(part(bone, (0, 7.3, -2.8), *ball((0, 0, -0.3), 1.5, 'pearl'), hide='legs'))
         b = box((0, 0, 0), (3.6, 6.4, 0), 'fin') if sgn > 0 else box((-3.6, 0, 0), (3.6, 6.4, 0), 'fin', mirror=True)
         more.append(part(bone, (sgn * 2.3, 5.0, 0.8), b, anim='dangle', rate=0.25, phase=1.0 + sgn, clear=True, hide='legs', rot=[0, -sgn * 40, 0]))
-    return {'slot': 'pants', 'name': 'Łuskowe spodnie', 'nameEn': 'Scale Leggings', 'density': 4, 'parts': base + more + lit(base[1:])}
+    return {'slot': 'pants', 'name': 'Łuskowe spodnie', 'nameEn': 'Scale leggings', 'density': 4, 'parts': base + more + lit(base[1:])}
 
 
 def paint_pants(s, t):
@@ -478,7 +478,7 @@ def hands():
             more.append(coral(b, (ox, oy, oz), k, tex, rot=(rx, 0, rz), arms=arms, hide='chest'))
         for ox, oy, oz, d in ((mid + sgn * 0.6, 6.0, -2.7, 1.2), (mid - sgn * 0.9, 7.5, -2.7, 0.95), (out, 8.9, -0.8, 1.05)):
             more.append(part(b, (0, 0, 0), *ball((ox, oy, oz), d, 'pearl'), arms=arms, hide='chest'))
-    return {'slot': 'hands', 'name': 'Koralowe rękawice', 'nameEn': 'Coral Gauntlets', 'density': 4, 'parts': base + more + lit(base)}
+    return {'slot': 'hands', 'name': 'Koralowe rękawice', 'nameEn': 'Coral gauntlets', 'density': 4, 'parts': base + more + lit(base)}
 
 
 def paint_hands(s, t):
@@ -519,7 +519,7 @@ def neck():
     parts.append(part('body', (0, 0, 0), *pearls, hide='chest'))
     parts.append(part('body', (0, 5.2, -3.0), box((-1.6, 0.2, -0.35), (3.2, 2.4, 0.6), 'cup'), *ball((0, 1.1, -0.7), 2.3, 'big'), anim='dangle', rate=0.12, hide='chest'))
     parts.append(glint('body', (0.8, 5.7, -4.6), 0.4, 1.7, 0.4, hide='chest'))
-    return {'slot': 'neck', 'name': 'Naszyjnik z pereł', 'nameEn': 'Pearl Necklace', 'density': 4, 'parts': parts}
+    return {'slot': 'neck', 'name': 'Naszyjnik z pereł', 'nameEn': 'Pearl necklace', 'density': 4, 'parts': parts}
 
 
 def paint_neck(s, t):
@@ -545,7 +545,7 @@ def face():
              head(box((-6.25, -7.25, -5.68), (1.6, 1.6, 0), 'beam'), glow=True, anim='pulse')]
     for i, (dx, rise, k) in enumerate(((0.2, 1.2, 0.26), (-0.5, 3.0, 0.2), (0.6, 4.6, 0.15))):
         parts.append({'bone': 'head', 'pivot': [5.0 + dx, -10.8 - rise, -3.8], 'scale': k, 'anim': 'float', 'rate': 1.2, 'phase': round(i * 1.9, 2), 'glow': True, 'boxes': [box((-3.5, -3.5, 0), (7, 7, 0), 'bubble'), box((0, -3.5, -3.5), (0, 7, 7), 'bubbleside')]})
-    return {'slot': 'face', 'name': 'Maska nurka', 'nameEn': 'Diving Mask', 'density': 4, 'parts': parts}
+    return {'slot': 'face', 'name': 'Maska nurka', 'nameEn': 'Diving mask', 'density': 4, 'parts': parts}
 
 
 def paint_face(s, t):
@@ -600,7 +600,7 @@ def back():
         parts.append(coral('body', (x, y, z), k, tex, rot=(rx, 0, rz)))
     parts.append(part('body', (0, 0, 0), box((-4, 0, -2.55), (8, 12, 0), 'sash'), hide='chest'))
     parts.append(glint('body', (-1.4, 3.6, 7.6), 0.8, 1.6, 0.55))
-    return {'slot': 'back', 'name': 'Muszla na plecach', 'nameEn': 'Shell on the Back', 'density': 4, 'tall': True, 'parts': parts}
+    return {'slot': 'back', 'name': 'Muszla na plecach', 'nameEn': 'Shell on the back', 'density': 4, 'tall': True, 'parts': parts}
 
 
 def paint_back(s, t):
@@ -708,7 +708,7 @@ def halo():
         parts.append(coral('head', (round(5.0 * math.sin(rad), 4), y - 0.5, round(5.0 * math.cos(rad), 4)), 0.62, 'ca' if i % 2 else 'cb', rot=(0, a, 0), parent=0))
     glow = [{'bone': 'head', 'pivot': [0, y, 0], 'anim': 'glow', 'glow': True, 'boxes': [box((-7.5, 1.3, -7.5), (15, 0, 15), 'light')]}]
     bub = [{'bone': 'head', 'pivot': [0, y - 2.4 + 1.2 * (i % 3), 6.8 + 0.6 * (i % 2)], 'scale': (0.32, 0.22, 0.27)[i % 3], 'anim': 'orbit', 'glow': True, 'phase': round(i * math.tau / 7, 4), 'rate': (0.8, -0.65, 1.0)[i % 3], 'boxes': [box((-3.5, -3.5, 0), (7, 7, 0), 'bubble'), box((0, -3.5, -3.5), (0, 7, 7), 'bubbleside')]} for i in range(7)]
-    return {'slot': 'halo', 'name': 'Perłowa aureola', 'nameEn': 'Pearl Halo', 'density': 4, 'parts': parts + glow + bub}
+    return {'slot': 'halo', 'name': 'Perłowa aureola', 'nameEn': 'Pearl halo', 'density': 4, 'parts': parts + glow + bub}
 
 
 def paint_halo(s, t):
@@ -745,7 +745,7 @@ def aura():
         parts.append(root((r, y, 1.6), 'float', box((-0.2, -1.2, 0), (0.4, 2.4, 1.6), f'tail{i % 2}'), parent=me, rate=0.12, phase=i * 1.1))
     for i in range(9):
         parts.append(root((0, (20, 15, 9, 3, -3, -7, 12, 6, 18)[i], (10, 13, 11, 12, 10, 8, 14, 9, 15)[i]), 'orbit', box((-3.5, -3.5, 0), (7, 7, 0), 'bubble'), box((0, -3.5, -3.5), (0, 7, 7), 'bubbleside'), scale=(0.4, 0.28, 0.46, 0.34, 0.26, 0.38, 0.24, 0.3, 0.42)[i], phase=round(i * 2.2, 4), rate=(1.5, 1.2, 1.8, 1.4, 1.6, 1.9, 1.1, 2.0, 1.3)[i], glow=True))
-    return {'slot': 'aura', 'name': 'Wir głębin', 'nameEn': 'Whirl of the Deep', 'density': 3, 'parts': parts}
+    return {'slot': 'aura', 'name': 'Wir głębin', 'nameEn': 'Whirl of the deep', 'density': 3, 'parts': parts}
 
 
 def paint_aura(s, t):
@@ -897,7 +897,7 @@ def paint_pet(s, t):
 
 
 TRAILS = {
-    's3bubbles': {'name': 'Bąble głębin', 'nameEn': 'Bubbles of the Deep', 'particles': [
+    's3bubbles': {'name': 'Bąble głębin', 'nameEn': 'Bubbles of the deep', 'particles': [
         {'type': 'falling_water', 'every': 1, 'count': 2}, {'type': 'firefly', 'every': 2, 'count': 1}, {'type': 'end_rod', 'every': 4},
         {'type': 'dust', 'every': 1, 'count': 4, 'size': 1.5, 'colors': [0x24E0F4, 0xECFFFF, 0x0A9ED6, 0x6E4ABA, 0x92F8FF, 0x30C0A4]}]},
 }

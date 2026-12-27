@@ -37,6 +37,8 @@ public final class ItemSkins {
     public static final String NAMESPACE = "hammerclient";
 
     private static final String FILE = "/assets/hammerclient/itemskins.json";
+    /** The skins the seasons gave → their season („season” in the file); they stand in the slots' lists like the others. */
+    private static final Map<String, Integer> SEASONS = new LinkedHashMap<>();
     private static final Map<String, List<String>> SKINS = load();
     /** The slots, in the file's order (sword, pickaxe, bow, shield, axe, trident). */
     public static final List<String> SLOTS = List.copyOf(SKINS.keySet());
@@ -52,6 +54,7 @@ public final class ItemSkins {
         try (InputStream in = ItemSkins.class.getResourceAsStream(FILE)) {
             if (in != null) {
                 JsonObject root = pl.hammershop.client.core.Json.parse(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject();
+                if (root.get("season") instanceof JsonObject from) for (Map.Entry<String, JsonElement> e : from.entrySet()) SEASONS.put(e.getKey(), e.getValue().getAsInt());
                 for (Map.Entry<String, JsonElement> slot : root.entrySet()) {
                     if (!(slot.getValue() instanceof JsonArray list)) continue;
                     List<String> ids = new java.util.ArrayList<>();
@@ -76,6 +79,11 @@ public final class ItemSkins {
         List<String> out = new java.util.ArrayList<>();
         for (List<String> ids : SKINS.values()) out.addAll(ids);
         return out;
+    }
+
+    /** The season a skin comes from (nobody can buy it – only shown to who has it), 0 = none. */
+    public static int season(String id) {
+        return id == null ? 0 : SEASONS.getOrDefault(id, 0);
     }
 
     /** The id when it is a skin of this slot, else null. */

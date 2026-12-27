@@ -41,6 +41,11 @@ public final class Styles {
     /** Every graffiti, the free ones first; the free ones alone. */
     public static final List<String> SPRAYS = lists(SPRAY, "free", "sold");
     public static final List<String> FREE_SPRAYS = lists(SPRAY, "free");
+    /**
+     * What the seasons gave („Sezon”): slot → id → the season's number, also of the emotes ("emote"). Known like the others
+     * ({@link #ids}, {@link #valid}) but in none of the lists above: nobody can buy them, so they are only shown to who has them.
+     */
+    private static final Map<String, Map<String, Integer>> SEASONS = seasons();
     /** The tricks of a pet, in the order of the wheel (all free). */
     public static final List<String> TRICKS = lists("trick");
 
@@ -70,9 +75,35 @@ public final class Styles {
         return List.copyOf(out);
     }
 
-    /** The ids of a slot ({@link #TITLE}, {@link #ENTRANCE}, {@link #SPRAY}); empty for anything else. */
+    private static Map<String, Map<String, Integer>> seasons() {
+        Map<String, Map<String, Integer>> out = new LinkedHashMap<>();
+        if (FILE.get("season") instanceof JsonObject kinds) {
+            for (Map.Entry<String, JsonElement> kind : kinds.entrySet()) {
+                Map<String, Integer> ids = new LinkedHashMap<>();
+                if (kind.getValue() instanceof JsonObject o) for (Map.Entry<String, JsonElement> e : o.entrySet()) ids.put(e.getKey(), e.getValue().getAsInt());
+                out.put(kind.getKey(), Collections.unmodifiableMap(ids));
+            }
+        }
+        return Collections.unmodifiableMap(out);
+    }
+
+    /** The seasons' things of a slot ({@link #TITLE}, {@link #ENTRANCE}, {@link #SPRAY}, "emote") → their season; empty for a slot without any. */
+    public static Map<String, Integer> ofSeasons(String slot) {
+        return SEASONS.getOrDefault(slot, Map.of());
+    }
+
+    /** The season a thing of this slot comes from, 0 = none. */
+    public static int season(String slot, String id) {
+        return id == null ? 0 : ofSeasons(slot).getOrDefault(id, 0);
+    }
+
+    /** Every id of a slot ({@link #TITLE}, {@link #ENTRANCE}, {@link #SPRAY}), the seasons' own last; empty for anything else. */
     public static List<String> ids(String slot) {
-        return TITLE.equals(slot) ? TITLES : ENTRANCE.equals(slot) ? ENTRANCES : SPRAY.equals(slot) ? SPRAYS : List.of();
+        List<String> sold = TITLE.equals(slot) ? TITLES : ENTRANCE.equals(slot) ? ENTRANCES : SPRAY.equals(slot) ? SPRAYS : List.of();
+        if (sold.isEmpty() || ofSeasons(slot).isEmpty()) return sold;
+        List<String> all = new ArrayList<>(sold);
+        all.addAll(ofSeasons(slot).keySet());
+        return all;
     }
 
     /** The id when it is one of this slot, else null. */

@@ -25,6 +25,12 @@ import season_kit as kit  # noqa: E402
 import season_look as look  # noqa: E402
 
 ITEMS, PROPS, TRAILS, PAINT = {}, {}, {}, {}
+# what a season has beside these: titles (tools/titleicons.py, titles.json), entrances and emotes (the client's own code moves them)
+TITLES = {'title_s1phoenix': 1, 'title_s1smith': 1, 'title_s2winter': 2, 'title_s2heart': 2, 'title_s3abyss': 3, 'title_s3diver': 3}
+ENTRANCES = {'entrance_s1rebirth': ('Odrodzenie', 'Rebirth', 1), 'entrance_s2blizzard': ('Zamieć', 'Blizzard', 2), 'entrance_s3wave': ('Wielka fala', 'Big wave', 3)}
+EMOTES = {'s1forging': ('Kucie', 'Forging', 1), 's2skate': ('Jazda na lodzie', 'Ice skating', 2), 's3swim': ('Pływanie', 'Swimming', 3)}
+SPRAY_NAMES = {'spray_s1phoenix': ('Feniks w ogniu', 'Phoenix on fire'), 'spray_s1forge': ('Herb kuźni', 'Crest of the forge'), 'spray_s2heart': ('Serce w lodzie', 'Heart in ice'), 'spray_s2wolf': ('Biały wilk', 'White wolf'),
+               'spray_s3kraken': ('Kraken', 'Kraken'), 'spray_s3shell': ('Perła w muszli', 'Pearl in a shell')}
 SHADOWS = {1: (1.0, 1.35, 1.7), 2: (1.5, 1.15, 0.9), 3: (1.2, 1.08, 1.0)}
 WORN = ('shirt', 'pants', 'shoes', 'hands', 'neck', 'face', 'back')
 _G = None
@@ -88,9 +94,9 @@ class Wing:
         self.layers.append((tex, z, depth, inflate, glow, self.top if top is None else top, self.h if height is None else height, frm, self.n if to is None else to, more))
         return self
 
-    def on(self, x, y, z, *boxes, rot=(0, 0, 0), **more):
-        """Something that hangs on the piece it lies on: its pivot at (x, y) of the wing, `z` behind it."""
-        self.more.append((x, y, z, boxes, rot, more))
+    def on(self, x, y, z, *boxes, rot=(0, 0, 0), piece=None, **more):
+        """Something that hangs on the piece it lies on: its pivot at (x, y) of the wing, `z` behind it (`piece`: a bone that begins just before its own piece)."""
+        self.more.append((x, y, z, boxes, rot, piece, more))
         return self
 
     def parts(self):
@@ -111,8 +117,8 @@ class Wing:
                         out[first + i]['boxes'].append(piece)
                     else:
                         out.append({'bone': 'body', 'pivot': list(out[first + i]['pivot']), 'parent': first + i, 'boxes': [piece], **({'glow': True} if glow else {}), **more})
-            for x, y, z, boxes, rot, more in self.more:
-                i = max(j for j in range(self.n) if self.edges[j] <= x + 1e-6)
+            for x, y, z, boxes, rot, piece, more in self.more:
+                i = piece if piece is not None else max(j for j in range(self.n) if self.edges[j] <= x + 1e-6)
                 bs = [b if side > 0 else {**b, 'origin': [-(b['origin'][0] + b['size'][0]), *b['origin'][1:]], 'mirror': not b['mirror']} for b in boxes]
                 p = {'bone': 'body', 'pivot': [round(side * (self.root[0] + x), 4), round(self.root[1] + y, 4), round(self.root[2] + z, 4)], 'parent': first + i, 'boxes': bs, **more}
                 if 'phase' in more and side < 0:

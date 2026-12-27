@@ -12,14 +12,18 @@ import static org.junit.jupiter.api.Assertions.*;
 
 /** Tytuły nad nickiem: every title has its picture in both languages, and the quads lie where the game paints them right. */
 class TitlesTest {
-    /** The eight with a plate and sparks, and the owner's „CEO”. */
-    private static final List<String> BEST = List.of("title_legend", "title_boss", "title_dragonslayer", "title_nolife", "title_og", "title_champion", "title_creator", "title_millionaire", "title_ceo");
+    /** The eight with a plate and sparks, the owner's „CEO” and the seasons' own. */
+    private static final List<String> BEST = List.of("title_legend", "title_boss", "title_dragonslayer", "title_nolife", "title_og", "title_champion", "title_creator", "title_millionaire", "title_ceo",
+            "title_s1phoenix", "title_s1smith", "title_s2winter", "title_s2heart", "title_s3abyss", "title_s3diver");
+
+    private static final List<String> ALL = Styles.ids(Styles.TITLE);
 
     @Test
     void everyTitleOfTheListHasItsLook() {
         assertEquals(29, Styles.TITLES.size());
+        assertEquals(35, ALL.size(), "two a season beside them");
         Set<String> names = new HashSet<>(), icons = new HashSet<>(), colours = new HashSet<>();
-        for (String id : Styles.TITLES) {
+        for (String id : ALL) {
             Titles.Title t = Titles.title(id);
             assertNotNull(t, id);
             assertTrue(names.add(t.pl()), id);
@@ -42,8 +46,8 @@ class TitlesTest {
             BufferedImage im = ImageIO.read(TitlesTest.class.getResourceAsStream("/assets/hammerclient/textures/" + s.texture + ".png"));
             assertEquals(s.width, im.getWidth());
             assertEquals(s.height, im.getHeight());
-            assertEquals(Styles.TITLES.size(), s.rects.size());
-            for (String id : Styles.TITLES) {
+            assertEquals(ALL.size(), s.rects.size());
+            for (String id : ALL) {
                 int[] r = s.rects.get(id);
                 for (int[] l : s.levels) assertTrue(painted(im, l[0] + r[0] / l[2], l[1] + r[1] / l[2], r[2] / l[2], Titles.HEIGHT * Titles.UNIT / l[2]) > 0.2, id + " at " + l[2]);
                 assertTrue(painted(im, s.maskX + r[0] / 2, s.maskY + r[1] / 2, r[2] / 2, Titles.HEIGHT * Titles.UNIT / 2) > 0.1, id + ": the light's mask");
@@ -75,7 +79,7 @@ class TitlesTest {
         Titles.Sheet s = Titles.sheet(true);
         Titles.Shape shape = new Titles.Shape();
         int most = 0;
-        for (String id : Styles.TITLES) {
+        for (String id : ALL) {
             float half = Titles.half(s, id), top = Titles.HEIGHT * Titles.SCALE;
             for (int i = 0; i < 400; i++) {
                 assertTrue(Titles.build(shape, s, id, i * 0.031, 5, 1, 4, 2, true));

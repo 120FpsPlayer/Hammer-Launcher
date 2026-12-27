@@ -142,19 +142,19 @@ def wings():
     w.layer('c', depth=1.5, top=-14, height=19, inflate=0.04, glow=True)
     # the arm: silver, wound round with ice
     for i, (x, y, ln, deg, th) in enumerate(((0.2, 1.4, 7.6, -30, 1.7), (6.6, -4.2, 7.0, -33, 1.5), (13.2, -8.4, 7.6, -12, 1.3), (20.6, -10.0, 7.6, 16, 1.0))):
-        w.on(x, y, 0, box((0, -th / 2, -th / 2), (ln, th, th), f'arm{i}'), rot=(0, 0, deg))
+        w.on(x, y, 0, box((0, -th / 2, -th / 2), (ln, th, th), f'arm{i}'), rot=(0, 0, deg), piece=i)
     # a crown of crystals along it, the tallest over the wrist
     for x, y, ln, th, deg, tex in ((3.4, -1.2, 3.8, 1.2, -18, 'ca'), (6.8, -4.6, 6.0, 1.7, -8, 'cb'), (10.2, -7.0, 4.6, 1.3, 2, 'ca'), (13.4, -8.8, 8.4, 2.0, 12, 'cb'), (17.0, -9.6, 5.4, 1.4, 22, 'ca'), (20.6, -10.2, 6.6, 1.6, 32, 'cc'), (24.4, -9.4, 4.4, 1.2, 44, 'ca')):
-        w.more.append((x, y, 0, spike('body', (0, 0, 0), ln, th, tex)['boxes'], (0, 0, deg), {'clear': True}))
+        w.more.append((x, y, 0, spike('body', (0, 0, 0), ln, th, tex)['boxes'], (0, 0, deg), None, {'clear': True}))
     # the heart at the root, beating
     w.on(1.4, 1.4, 0, box((-1.9, -1.9, -1.2), (3.8, 3.8, 2.4), 'setting'), rot=(0, 0, 45))
-    w.more.append((1.4, 1.4, 0, heart3d((0, 0.1, 0), 3.0, 3.4, 'h'), (0, 0, 0), {'glow': True}))
+    w.more.append((1.4, 1.4, 0, heart3d((0, 0.1, 0), 3.0, 3.4, 'h'), (0, 0, 0), None, {'glow': True}))
     # icicles that hang from the joints and ring
     for x, y, ln in ((6.9, -2.8, 3.4), (13.6, -7.2, 4.2), (20.8, -8.8, 3.2)):
         w.on(x, y, 1.1, box((-0.45, 0, -0.45), (0.9, ln, 0.9), 'drop'), clear=True, anim='dangle', rate=0.5, phase=round(x, 2))
     for i, (x, y) in enumerate(((5.0, 12.0), (11.5, 17.0), (19.0, 15.0), (25.0, 4.0), (16.0, 3.0))):
         w.on(x, y, 0.5, box((-3.5, -3.5, 0), (7, 7, 0), 'flake'), scale=0.42, anim='glint', glow=True, phase=round(i * 1.27, 3), rate=1.3 + 0.2 * i)
-    return {'slot': 'wings', 'name': 'Skrzydła Królowej Lodu', 'nameEn': 'Ice Queen Wings', 'density': 4, 'frames': 8, 'fps': 8, 'parts': w.parts(),
+    return {'slot': 'wings', 'name': 'Skrzydła Królowej Lodu', 'nameEn': 'Ice Queen wings', 'density': 4, 'frames': 8, 'fps': 8, 'parts': w.parts(),
             'wing': {'rest': 29, 'spread': 6, 'idle': 4.5, 'beat': 27, 'tempo': 0.74, 'lag': 0.6, 'curl': 1.2, 'lift': 0.55, 'shape': 0, 'shiver': 0.35, 'tuck': 27}}
 
 
@@ -231,7 +231,7 @@ def shirt():
         mantle.append(part(b, (0, 0, 0), box((x, 5.6, -2), (w, 1.7, 4), 'cuff' + e, inflate=0.95), arms=arms, hide='chest'))
     skirt = [part(b, (0, 0, 0), box((-2, -0.4, -2), (4, 7.0, 4), 'skirt' + e, inflate=0.60 + g), box((-2, 5.4, -2), (4, 1.4, 4), 'hem' + e, inflate=0.98 + g), hide='legs') for b, e, g in (('rightLeg', 'R', 0.0), ('leftLeg', 'L', 0.02))]
     clasp = [part('body', (0, 1.6, -3.2), *heart3d((0, 0, 0), 2.6, 1.0, 'h'), hide='chest', glow=True, anim='pulse'), part('body', (0, 0, 0), box((-1.4, 8.6, -3.0), (2.8, 1.9, 0.6), 'buckle'), hide='chest')]
-    return {'slot': 'shirt', 'name': 'Płaszcz zimy', 'nameEn': 'Winter Coat', 'density': 4, 'parts': base + mantle + skirt + clasp + lit(base + skirt)}
+    return {'slot': 'shirt', 'name': 'Płaszcz zimy', 'nameEn': 'Winter coat', 'density': 4, 'parts': base + mantle + skirt + clasp + lit(base + skirt)}
 
 
 def paint_shirt(s, t):
@@ -295,7 +295,7 @@ def pants():
         for x, ln, th, rx, rz in ((0.0, 3.6, 1.3, 22, 0), (-1.1, 2.7, 1.0, 26, -26), (1.1, 2.7, 1.0, 26, 26)):
             knee.append(spike(bone, (x, 5.0, -2.9), ln, th, 'kc', rot=(rx, 0, rz), hide='legs', clear=True))
         knee.append(spike(bone, (sgn * 2.5, 9.4, 0.6), 3.4, 1.1, 'kc', rot=(-18, 0, sgn * 24), hide='legs', clear=True))
-    return {'slot': 'pants', 'name': 'Mroźne spodnie', 'nameEn': 'Frost Trousers', 'density': 4, 'parts': base + knee + lit(base[1:])}
+    return {'slot': 'pants', 'name': 'Mroźne spodnie', 'nameEn': 'Frost trousers', 'density': 4, 'parts': base + knee + lit(base[1:])}
 
 
 def paint_pants(s, t):
@@ -335,7 +335,7 @@ def shoes():
         more.append(part(bone, (0, 0, 0), box((-0.4, 11.2, -4.6), (0.8, 0.9, 8.2), 'runner'), box((-0.4, 9.9, -5.4), (0.8, 1.6, 0.9), 'curl'), box((-0.4, 8.9, -5.1), (0.8, 1.1, 0.8), 'curl2'), box((-0.7, 10.6, -2.9), (1.4, 0.9, 1.4), 'post'), box((-0.7, 10.6, 1.9), (1.4, 0.9, 1.4), 'post'), hide='feet'))
         more.append(part(bone, (0, 6.1, -2.75), *heart3d((0, 0, 0), 1.7, 0.7, 'h'), glow=True, anim='pulse', hide='feet', phase=1.0 + sgn))
         more.append(part(bone, (sgn * 2.6, 4.6, -0.4), box((-0.3, 0, -0.3), (0.6, 2.2, 0.6), 'cord'), box((-0.75, 2.0, -0.75), (1.5, 1.5, 1.5), 'pom'), anim='dangle', rate=0.9, phase=1.0 + sgn, hide='feet'))
-    return {'slot': 'shoes', 'name': 'Łyżwy', 'nameEn': 'Ice Skates', 'density': 4, 'parts': base + more + lit(base + [m for m in more if m['boxes'][0]['tex'] == 'runner'])}
+    return {'slot': 'shoes', 'name': 'Łyżwy', 'nameEn': 'Ice skates', 'density': 4, 'parts': base + more + lit(base + [m for m in more if m['boxes'][0]['tex'] == 'runner'])}
 
 
 def paint_shoes(s, t):
@@ -385,7 +385,7 @@ def hands():
             parts.append(spike(b, (ox, oy, oz), ln, th, tex, rot=(rx, 0, rz), arms=arms, hide='chest', clear=True))
         parts.append(part(b, (0, 0, 0), box((x + 0.35, 5.9, -1.65), (w - 0.7, 3.5, 3.3), 'core' + e, inflate=0.62), arms=arms, hide='chest', glow=True))
         parts.append(part(b, (mid, 4.9, -2.9), *heart3d((0, 0, 0), 1.6, 0.8, 'h'), arms=arms, hide='chest', glow=True))
-    return {'slot': 'hands', 'name': 'Lodowe pięści', 'nameEn': 'Fists of Ice', 'density': 4, 'parts': parts}
+    return {'slot': 'hands', 'name': 'Lodowe pięści', 'nameEn': 'Fists of ice', 'density': 4, 'parts': parts}
 
 
 def paint_hands(s, t):
@@ -417,7 +417,7 @@ def neck():
              part('body', (0, 3.6, -2.9), *heart3d((0, 0.98, -0.75), 3.7, 0.8, 'g'), anim='dangle', rate=0.1, clear=True, hide='chest'),
              part('body', (0, 3.6, -2.9), *heart3d((0, 1.0, -0.95), 2.5, 1.0, 'h'), anim='pulse', glow=True, hide='chest'),
              glint('body', (1.2, 3.4, -4.0), 0.5, 1.9, 0.36, hide='chest')]
-    return {'slot': 'neck', 'name': 'Serce z lodu', 'nameEn': 'Heart of Ice', 'density': 4, 'parts': parts}
+    return {'slot': 'neck', 'name': 'Serce z lodu', 'nameEn': 'Heart of ice', 'density': 4, 'parts': parts}
 
 
 def paint_neck(s, t):
@@ -446,7 +446,7 @@ def face():
     for sgn in (-1, 1):
         for y, z, ln, th, rz, ry, tex in ((-6.6, -4.4, 5.4, 1.3, 34, 26, 'ma'), (-5.6, -4.3, 4.6, 1.2, 58, 34, 'mb'), (-4.6, -4.2, 3.6, 1.0, 82, 40, 'ma'), (-7.2, -4.5, 3.8, 1.0, 12, 14, 'mb')):
             parts.append(spike('head', (sgn * (3.9 if rz > 20 else 2.4), y, z), ln, th, tex, rot=(-14, 0, sgn * rz), clear=True, hide='head'))
-    return {'slot': 'face', 'name': 'Maska szronu', 'nameEn': 'Frost Mask', 'density': 4, 'parts': parts + lit(parts[:1])}
+    return {'slot': 'face', 'name': 'Maska szronu', 'nameEn': 'Frost mask', 'density': 4, 'parts': parts + lit(parts[:1])}
 
 
 def paint_face(s, t):
@@ -488,7 +488,7 @@ def back():
         parts.append(spike('body', (x, y, 3.0 + 0.12 * (i % 3)), ln, th, tex, rot=(-14 if abs(rz) < 90 else 12, 0, rz), clear=True))
     for i, (x, y, z, sz, ph) in enumerate(((-7.0, -6.5, 5.6, 1.2, 0.0), (7.6, -7.4, 5.2, 1.4, 1.9), (9.4, 3.0, 5.0, 1.0, 3.3), (-9.6, 1.8, 5.4, 1.1, 4.6))):
         parts.append(part('body', (x, y, z), box((-sz / 2, -sz, -sz / 2), (sz, sz * 2, sz), f'loose{i % 2}'), anim='float', rate=0.9, phase=ph, clear=True, rot=[0, 30, 18]))
-    return {'slot': 'back', 'name': 'Kryształy na plecach', 'nameEn': 'Crystals on the Back', 'density': 4, 'tall': True, 'parts': parts + lit(parts[:1])}
+    return {'slot': 'back', 'name': 'Kryształy na plecach', 'nameEn': 'Crystals on the back', 'density': 4, 'tall': True, 'parts': parts + lit(parts[:1])}
 
 
 def paint_back(s, t):
@@ -517,7 +517,7 @@ def hat():
     parts.append(part('head', (0, -9.0, -6.5), *heart3d((0, 0, 0), 2.1, 0.9, 'h'), glow=True, anim='pulse'))
     for sgn in (-1, 1):
         parts.append({'bone': 'head', 'pivot': [sgn * 1.6, 0.6, -5.2], 'anim': 'dangle', 'rate': 0.9, 'phase': 1.0 + sgn, 'boxes': [box((-0.2, 0, -0.2), (0.4, 2.6 + 0.6 * sgn, 0.4), 'cord' + ('a' if sgn > 0 else 'b')), box((-0.85, 2.4 + 0.6 * sgn, -0.85), (1.7, 1.7, 1.7), 'pom')]})
-    return {'slot': 'hat', 'name': 'Śnieżny kaptur', 'nameEn': 'Snow Hood', 'density': 4, 'parts': parts + lit(parts[:1])}
+    return {'slot': 'hat', 'name': 'Śnieżny kaptur', 'nameEn': 'Snow hood', 'density': 4, 'parts': parts + lit(parts[:1])}
 
 
 def paint_hat(s, t):
@@ -567,7 +567,7 @@ def halo():
     hearts = [{'bone': 'head', 'pivot': [round(5.3 * math.sin(math.radians(a)), 4), y - 0.7, round(5.3 * math.cos(math.radians(a)), 4)], 'parent': 0, 'rot': [0, a, 0], 'glow': True, 'anim': 'pulse', 'phase': a / 90, 'boxes': heart3d((0, 0, 0.2), 1.9, 0.8, 'h')} for a in (0, 90, 180, 270)]
     glow = [{'bone': 'head', 'pivot': [0, y, 0], 'anim': 'glow', 'glow': True, 'boxes': [box((-7.5, 1.5, -7.5), (15, 0, 15), 'light')]}]
     snow = [{'bone': 'head', 'pivot': [0, y - 2.0 + (i % 3), 7.0], 'scale': 0.36, 'anim': 'orbit', 'glow': True, 'phase': round(i * math.tau / 6, 4), 'rate': (0.8, -0.6)[i % 2], 'boxes': [box((-3.5, -3.5, 0), (7, 7, 0), 'flake'), box((0, -3.5, -3.5), (0, 7, 7), 'flakeside')]} for i in range(6)]
-    return {'slot': 'halo', 'name': 'Lodowa korona', 'nameEn': 'Crown of Ice', 'density': 4, 'parts': parts + up + hearts + glow + snow}
+    return {'slot': 'halo', 'name': 'Lodowa korona', 'nameEn': 'Crown of ice', 'density': 4, 'parts': parts + up + hearts + glow + snow}
 
 
 def paint_halo(s, t):
@@ -598,7 +598,7 @@ def aura():
             parts.append(root((0, top, 0), 'spin', box((-wide / 2, 0, r), (wide, h, 0), f'veil{j}{i % 5}'), rate=rate, rot=[0, math.degrees(a), 0], glow=True, phase=0.3 * j))
     for i in range(8):
         parts.append(root((0, (20, 14, 7, 0, -6, 10, 17, 3)[i], (9, 12, 10, 12, 9, 14, 11, 13)[i]), 'orbit', box((-3.5, -3.5, 0), (7, 7, 0), 'flake'), box((0, -3.5, -3.5), (0, 7, 7), 'flakeside'), scale=(0.4, 0.3, 0.5, 0.36, 0.3, 0.28, 0.42, 0.34)[i], phase=round(i * 2.1, 4), rate=(0.6, -0.5, 0.75, -0.6, 0.7, -0.8, 0.5, 0.65)[i], glow=True))
-    return {'slot': 'aura', 'name': 'Krąg zorzy', 'nameEn': 'Aurora Circle', 'density': 3, 'frames': 8, 'fps': 7, 'parts': parts}
+    return {'slot': 'aura', 'name': 'Krąg zorzy', 'nameEn': 'Aurora circle', 'density': 3, 'frames': 8, 'fps': 7, 'parts': parts}
 
 
 def paint_aura(s, t):
@@ -671,7 +671,7 @@ def pet():
     for part_ in parts:
         part_['pivot'] = [round(v * 1.18, 4) for v in part_['pivot']]
         part_['scale'] = round(part_['scale'] * 1.18, 4)
-    return {'slot': 'pet', 'name': 'Śnieżny wilk', 'nameEn': 'Snow Wolf', 'density': 2, 'move': 'walk', 'parts': parts}
+    return {'slot': 'pet', 'name': 'Śnieżny wilk', 'nameEn': 'Snow wolf', 'density': 2, 'move': 'walk', 'parts': parts}
 
 
 COAT = ramp('#4e6492', '#6f88b6', '#97aed4', '#c0d2ea', '#e2ecf9', '#f8fbff', '#ffffff')
@@ -719,7 +719,7 @@ def paint_pet(s, t):
 
 
 TRAILS = {
-    's2hearts': {'name': 'Zmrożone serca', 'nameEn': 'Frozen Hearts', 'particles': [
+    's2hearts': {'name': 'Zmrożone serca', 'nameEn': 'Frozen hearts', 'particles': [
         {'type': 'heart', 'every': 4}, {'type': 'snowflake', 'every': 1, 'count': 2}, {'type': 'end_rod', 'every': 5},
         {'type': 'dust', 'every': 1, 'count': 4, 'size': 1.5, 'colors': [0xFF5FA4, 0xFFD8EA, 0x9AD8F8, 0xFFFFFF, 0xD62A80, 0x74CCFF]}]},
 }

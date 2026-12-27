@@ -1186,11 +1186,14 @@ def spray_boom():
 
 def ids():
     s = json.load(open(os.path.join(ASSETS, 'styles.json'), encoding='utf-8'))['spray']
-    return s['free'] + s['sold']
+    return s['free'] + s['sold'] + list(json.load(open(os.path.join(ASSETS, 'styles.json'), encoding='utf-8')).get('season', {}).get('spray', {}))
 
 
 def draw(sid):
-    return globals()[sid](), sid
+    if sid in globals():
+        return globals()[sid](), sid
+    import gen_season_sprays  # the seasons' own
+    return getattr(gen_season_sprays, sid)(), sid
 
 
 def main():
