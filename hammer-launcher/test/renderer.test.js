@@ -1920,11 +1920,15 @@ ui('Polecane serwery: „Serwer specjalny” first in a golden frame with a ligh
     assert.equal(await page.locator('.feat-grid .feat.special').count(), 1);
     assert.match(await page.locator('.feat-grid .feat').nth(1).innerText(), /Zwykły[\s\S]*Podbity/);
     assert.equal(await page.locator('.feat-turns').count(), 1, 'the turns of the others are still said');
-    const grid = await page.locator('.feat-grid').boundingBox();
-    const box = await first.boundingBox();
-    assert.ok(Math.abs(box.width - grid.width) < 2, 'it has the whole width');
-    // the light runs round (waited for, not measured: a busy machine draws few frames)
-    const at = await first.locator('.fx-ring i').evaluate((e) => getComputedStyle(e).transform);
+    // (measured inside the page in one go: the cards are drawn anew with every ping answer)
+    await until(() => {
+      const grid = document.querySelector('.feat-grid');
+      const card = grid?.querySelector('.feat.special');
+      return Boolean(card) && Math.abs(card.getBoundingClientRect().width - grid.getBoundingClientRect().width) < 2; // the whole width
+    });
+    // the light runs round
+    const turn = () => page.evaluate(() => getComputedStyle(document.querySelector('.feat.special .fx-ring i')).transform);
+    const at = await turn();
     await until((was) => getComputedStyle(document.querySelector('.feat.special .fx-ring i')).transform !== was, at);
     if (process.env.SHOTS) await page.locator('.featured').screenshot({ path: process.env.SHOTS });
   });
