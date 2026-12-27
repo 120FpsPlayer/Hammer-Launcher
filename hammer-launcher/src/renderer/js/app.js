@@ -5,20 +5,48 @@
   const { api, h, clear, icon, bus, state, toast, attempt } = HS;
 
   /*
-   * The menu on the left, in groups with a label each: what you play, what is in the game, more FPS, how you look,
-   * and the launcher's own tools. The ids of the pages are the same as ever (settings, links, tests and the tutorial
-   * use them). Ctrl+1…9 and Ctrl+0 follow this order.
+   * The rail on the left: eight places, an icon and a word each – what one plays with on top, more FPS and the settings
+   * at the bottom. A place can have more than one page: they are its tabs over the page (#subtabs) – Serwery / Mój
+   * serwer, Znajomi / Czat, Ustawienia / Konsola, the Sklep's own – and an instance has a page of its own
+   * (views/instance.js) whose tabs are Mody, Światy, Galeria… The ids of the pages are the same as ever: settings, links,
+   * the tutorial, Szukaj and tests use them, and HS.go(id) opens every one of them.
    */
-  const GROUPS = [
-    { id: 'play', label: 'Gra', pages: ['home', 'instances', 'servers', 'host', 'friends', 'chat'] },
-    { id: 'content', label: 'Zawartość', pages: ['mods', 'worlds', 'gallery'] },
-    { id: 'fps', label: 'Więcej FPS', pages: ['optimize'] },
-    { id: 'look', label: 'Wygląd', pages: ['skin', 'shop'] },
-    { id: 'tools', label: 'Launcher', pages: ['console', 'settings'] },
+  const RAIL = [
+    { id: 'home', label: 'Graj', icon: 'play' },
+    { id: 'instances', label: 'Instancje', icon: 'cube' },
+    { id: 'servers', label: 'Serwery', icon: 'server' },
+    { id: 'friends', label: 'Znajomi', icon: 'people' },
+    { id: 'skin', label: 'Szafa', icon: 'shirt' },
+    { id: 'shop', label: 'Sklep', icon: 'bag' },
+    { id: 'optimize', label: 'Więcej FPS', icon: 'bolt', low: true },
+    { id: 'settings', label: 'Ustawienia', icon: 'cog', low: true },
   ];
-  const NAV = GROUPS.flatMap((g) => g.pages);
-  // A page that lives inside another one lights up its parent in the menu (the instance's own page, Hammer+).
-  const PARENT = { instance: 'instances', plus: 'shop' };
+  // A page that lives in another place lights up that place in the rail.
+  const PARENT = { instance: 'instances', mods: 'instances', worlds: 'instances', gallery: 'instances', host: 'servers', chat: 'friends', plus: 'shop', season: 'shop', reforge: 'shop', console: 'settings' };
+  // Pages that are tabs of the instance's own page: HS.go('mods') opens that page on this tab.
+  const IN_INSTANCE = { mods: 'mods', worlds: 'worlds', gallery: 'shots' };
+  // Ctrl+1…9 and Ctrl+0: the eight places in their order, then the two pages opened most often besides them.
+  const KEYS = [...RAIL.map((r) => r.id), 'chat', 'console'];
+  /*
+   * The tabs of a place: { id, page, label, icon, order, badge(), live(), on(), go() } – `page` is the page the tab opens
+   * and is lit for; `on` / `go` replace that for a tab inside a page. HS.nav.addTab(place, tab) adds one (or replaces the
+   * one with the same id); a place with a single tab shows none.
+   */
+  const TABS = {
+    servers: [
+      { id: 'servers', page: 'servers', label: 'Serwery', icon: 'server', order: 1 },
+      { id: 'host', page: 'host', label: 'Mój serwer', icon: 'tower', order: 2, live: () => HS.hostUi.active() && 'Twój serwer działa' },
+    ],
+    friends: [
+      { id: 'friends', page: 'friends', label: 'Znajomi', icon: 'users', order: 1, badge: () => state.friendsIncoming || 0, badgeTitle: 'Zaproszenia do znajomych' },
+      { id: 'chat', page: 'chat', label: 'Czat', icon: 'chat', order: 2, badge: () => HS.chatUi.unread(), badgeTitle: 'Nieprzeczytane wiadomości' },
+    ],
+    settings: [
+      { id: 'settings', page: 'settings', label: 'Ustawienia', icon: 'sliders', order: 1 },
+      { id: 'console', page: 'console', label: 'Konsola', icon: 'terminal', order: 2, badge: () => state.running.size, badgeTitle: 'Gra działa' },
+    ],
+  };
+  const placeOf = (id) => HS.views[id]?.parent ?? PARENT[id] ?? id;
   let current = null;
   let cleanup = null;
   const trail = []; // the pages before this one – „Wróć” (Alt+←) walks back through them
@@ -64,41 +92,96 @@
   searchBtn.prepend(icon('search'));
   searchBtn.addEventListener('click', () => HS.paletteUi.open());
 
-  /* ── sidebar ── */
+  /* ── the rail ── */
   const nav = document.getElementById('nav');
-  const foot = document.getElementById('sidebar-foot');
+  const subtabs = document.getElementById('subtabs');
+  const count = (n) => (n > 99 ? '99+' : String(n));
   function drawNav() {
-    const running = state.running.size;
     const live = [...state.running.values()].some((v) => v === 'running' || v === 'starting');
-    const here = PARENT[current] ?? current;
-    const item = (id) => {
-      const v = HS.views[id];
-      return h(
-        `button.nav-item${here === id ? '.active' : ''}`,
-        { type: 'button', onclick: () => go(id), 'aria-current': here === id ? 'page' : null, dataset: { page: id } },
-        icon(v.icon),
-        h('span.nav-text', v.title),
-        id === 'home' && live ? h('span.nav-live', { title: 'Gra działa', 'aria-label': 'Gra działa' }) : null,
-        id === 'console' && running ? h('span.nav-badge', { title: 'Gra działa' }, String(running)) : null,
-        id === 'host' && HS.hostUi.active() ? h('span.nav-live', { title: 'Twój serwer działa', 'aria-label': 'Twój serwer działa' }) : null,
-        id === 'friends' && state.friendsIncoming ? h('span.nav-badge', { title: 'Zaproszenia do znajomych' }, String(state.friendsIncoming)) : null,
-        id === 'chat' && HS.chatUi.unread() ? h('span.nav-badge', { title: 'Nieprzeczytane wiadomości' }, HS.chatUi.unread() > 99 ? '99+' : String(HS.chatUi.unread())) : null,
-        id === 'shop' && HS.shopUi.current()?.plus && HS.shopUi.current().daily.available ? h('span.nav-badge.gift', { title: 'Twoje codzienne młotki czekają' }, icon('gift')) : null,
-      );
+    const here = placeOf(current);
+    const friends = (state.friendsIncoming || 0) + HS.chatUi.unread();
+    const mark = {
+      home: () => (live ? h('span.nav-live', { title: 'Gra działa', 'aria-label': 'Gra działa' }) : null),
+      servers: () => (HS.hostUi.active() ? h('span.nav-live', { title: 'Twój serwer działa', 'aria-label': 'Twój serwer działa' }) : null),
+      friends: () => (friends ? h('span.nav-badge', { title: HS.chatUi.unread() ? 'Nieprzeczytane wiadomości' : 'Zaproszenia do znajomych' }, count(friends)) : null),
+      shop: () => (HS.shopUi.current()?.plus && HS.shopUi.current().daily.available ? h('span.nav-badge.gift', { title: 'Twoje codzienne młotki czekają' }, icon('gift')) : null),
     };
-    clear(
-      nav,
-      GROUPS.map((g) => h('div.nav-group', { role: 'group', 'aria-label': g.label, dataset: { group: g.id } }, h('div.nav-label', { 'aria-hidden': 'true' }, h('span', g.label)), g.pages.map(item))),
+    const item = (r) =>
+      h(
+        `button.nav-item${here === r.id ? '.active' : ''}`,
+        { type: 'button', onclick: () => go(r.id), 'aria-current': here === r.id ? 'page' : null, dataset: { page: r.id } },
+        HS.line(r.icon),
+        h('span.nav-text', r.label),
+        mark[r.id]?.() ?? null,
+      );
+    clear(nav, RAIL.filter((r) => !r.low).map(item), h('div.nav-gap', { 'aria-hidden': 'true' }), RAIL.filter((r) => r.low).map(item));
+    drawTabs();
+  }
+  /** The tabs of the place that is open – nothing for a place with one page. */
+  function drawTabs() {
+    const list = (TABS[placeOf(current)] ?? []).filter((t) => !t.page || HS.views[t.page]).sort((a, b) => (a.order ?? 9) - (b.order ?? 9));
+    // (the instance's own page has tabs of its own)
+    subtabs.hidden = list.length < 2 || !list.some((t) => (t.on ? t.on() : t.page === current));
+    if (subtabs.hidden) return clear(subtabs);
+    return clear(
+      subtabs,
+      list.map((t) => {
+        const on = Boolean(t.on ? t.on() : t.page === current);
+        const n = t.badge?.() || 0;
+        const live = t.live?.() || null;
+        return h(
+          `button.subtab${on ? '.on' : ''}`,
+          { type: 'button', role: 'tab', 'aria-selected': String(on), dataset: { tab: t.id, page: t.page ?? null }, onclick: () => (t.go ? t.go() : go(t.page)) },
+          t.icon ? icon(t.icon) : null,
+          h('span', t.label),
+          n ? h('span.nav-badge', { title: t.badgeTitle ?? null }, typeof n === 'number' ? count(n) : n) : null,
+          live ? h('span.nav-live', { title: live, 'aria-label': live }) : null,
+        );
+      }),
     );
   }
-  HS.nav = { GROUPS, order: () => [...NAV], current: () => current };
+  // ← → walk the tabs (the usual keyboard of a row of tabs)
+  subtabs.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+    const all = [...subtabs.querySelectorAll('.subtab')];
+    const to = all[(all.indexOf(document.activeElement) + (e.key === 'ArrowRight' ? 1 : -1) + all.length) % all.length];
+    if (!to) return;
+    e.preventDefault();
+    const id = to.dataset.tab;
+    to.click();
+    subtabs.querySelector(`.subtab[data-tab="${CSS.escape(id)}"]`)?.focus();
+  });
+  HS.nav = {
+    RAIL,
+    PARENT,
+    order: () => [...KEYS],
+    current: () => current,
+    placeOf,
+    /** A tab for a place of the rail (see TABS above): HS.nav.addTab('shop', { id: 'season', page: 'season', label: 'Sezon', icon: 'fire', order: 1 }) */
+    addTab(place, tab) {
+      TABS[place] = [...(TABS[place] ?? []).filter((t) => t.id !== tab.id), tab];
+      if (current) drawTabs();
+    },
+    tabs: (place) => [...(TABS[place] ?? [])],
+    /** Something the tabs show changed (which one is on, a badge). */
+    drawTabs: () => current && drawTabs(),
+    /** The page inside the open one changed without drawing it again (a tab of the instance's own page): the rail, the scene and „Wróć” follow. */
+    at(id) {
+      if (id === current) return;
+      current = id;
+      drawNav();
+      HS.scene?.page(id);
+      bus.emit('view', id);
+    },
+  };
 
   /*
-   * „Teraz”: what the launcher is busy with, right above the account – a game that runs (how long, „Zatrzymaj”, a
-   * click opens its Konsola) and a download with its bar. A download's progress comes ten times a second: it only
+   * „Teraz”: what the launcher is busy with, in a small dock under the page – a game that runs (how long, „Zatrzymaj”, a
+   * click opens its Konsola), the player's own server and a download with its bar. A download's progress comes ten times a second: it only
    * moves the text and the bar of its row, the row itself stays (a button replaced under the mouse eats the click).
    */
   const activityBox = h('div.activity', { id: 'activity' });
+  document.getElementById('now').append(activityBox);
   const since = new Map(); // instance id → when its game was seen running (not known for a game older than this window)
   let task = null; // the launcher's own long job: { label, pct }
   const gameLine = (id) => {
@@ -159,7 +242,7 @@
         ),
       );
     }
-    clear(activityBox, rows.length ? h('div.act-card', { role: 'status', 'aria-label': 'Teraz' }, rows) : null);
+    clear(activityBox, rows.length ? h('div.act-card.glass', { role: 'status', 'aria-label': 'Teraz' }, rows) : null);
   }
   /** A download moved on: only the words and the bar of its row. */
   function moveActivity(p) {
@@ -180,56 +263,64 @@
       if (line && state.running.get(id) === 'running') line.textContent = gameLine(id);
     }
   }, 30_000);
-  const discordBox = h('div');
-  function drawDiscordMini(d) {
-    if (!d || d.invalid) return clear(discordBox);
-    clear(
-      discordBox,
-      h(
-        'button.discord-mini',
-        { onclick: () => HS.open(d.url), title: `Dołącz do ${d.name}` },
-        icon('discord'),
-        h('div.grow', { style: { minWidth: 0 } }, h('b.ellipsis', 'Dołącz do Discorda'), h('small', d.online != null ? [h('i.dot.discord', { style: { width: '7px', height: '7px' } }), `${HS.fmt.num(d.online)} online`] : 'Pomoc i społeczność')),
-        icon('chevron-right'),
-      ),
-    );
+  /* ── the community: a small round button in the title bar, and a line in the account's window ── */
+  const discordBtn = document.getElementById('tb-discord');
+  let discord = null;
+  const discordLine = () =>
+    discord && !discord.invalid
+      ? h(
+          'button.discord-mini',
+          { type: 'button', onclick: () => HS.open(discord.url), title: `Dołącz do ${discord.name}` },
+          icon('discord'),
+          h('div.grow', { style: { minWidth: 0 } }, h('b.ellipsis', 'Dołącz do Discorda'), h('small', discord.online != null ? [h('i.dot.discord', { style: { width: '7px', height: '7px' } }), `${HS.fmt.num(discord.online)} online`] : 'Pomoc i społeczność')),
+          icon('chevron-right'),
+        )
+      : null;
+  function setDiscord(d) {
+    discord = d;
+    discordBtn.hidden = !d || Boolean(d.invalid);
+    clear(discordBtn, icon('discord'), d?.online != null ? h('i.dot', { 'aria-hidden': 'true' }) : null);
+    discordBtn.title = d?.online != null ? `Dołącz do Discorda · ${HS.fmt.num(d.online)} online` : 'Dołącz do Discorda';
   }
-  function drawFoot() {
+  discordBtn.addEventListener('click', () => discord && HS.open(discord.url));
+
+  /* ── the account in the title bar: a click opens its window – the accounts, help, the version ── */
+  const accountBox = document.getElementById('tb-account');
+  function drawAccount() {
     const a = state.account;
     clear(
-      foot,
-      activityBox,
-      discordBox,
+      accountBox,
       h(
-        'button.account-chip',
-        { onclick: (e) => accountMenu(e.currentTarget), title: 'Konta' },
-        a ? HS.head(a, 36) : h('div.head', { style: { '--s': '36px' } }, icon('user')),
-        h(
-          'div.meta',
-          h('div.name', a ? HS.raw(h('b', a.name)) : h('b', 'Zaloguj się'), a && HS.plusOn() ? h('span.plus-badge', { title: 'Hammer+ jest aktywny na tym koncie', 'aria-label': 'Hammer+' }, '+') : null),
-          h('small', a ? (a.needsLogin ? 'Sesja wygasła' : 'Konto Microsoft') : 'Konto Microsoft'),
-        ),
+        `button.account-chip.pill.glass${a?.needsLogin ? '.warn' : ''}${a ? '' : '.login'}`,
+        { type: 'button', onclick: (e) => accountMenu(e.currentTarget), title: a?.needsLogin ? 'Sesja wygasła – zaloguj się ponownie' : 'Konta', 'aria-haspopup': 'menu' },
+        a ? HS.head(a, 24) : icon('user'),
+        h('span.name', a ? HS.raw(h('b', a.name)) : h('b', 'Zaloguj się'), a && HS.plusOn() ? h('span.plus-badge', { title: 'Hammer+ jest aktywny na tym koncie', 'aria-label': 'Hammer+' }, '+') : null),
         icon('chevron-down'),
-      ),
-      h(
-        'div.version-tag',
-        h('span.version-name', `Hammer Launcher v${state.info?.version ?? ''}`, HS.betaPill()),
-        h(
-          'span.version-links',
-          h('button.report-link', { type: 'button', title: 'Coś nie działa? Wyślij zgłoszenie do zespołu', 'aria-label': 'Zgłoś błąd', onclick: () => HS.reportUi.open() }, icon('bullhorn'), h('span', 'Zgłoś błąd')),
-          h('button.keys-link', { type: 'button', title: 'Skróty klawiszowe – zobacz wszystkie (klawisz ?)', 'aria-label': 'Skróty klawiszowe', onclick: () => HS.paletteUi.shortcuts() }, icon('keyboard'), h('span', 'Skróty')),
-        ),
       ),
     );
   }
   function accountMenu(anchor) {
-    if (!state.accounts.length) return login();
-    HS.menu(anchor, [
-      ...state.accounts.map((a) => ({ node: HS.head(a, 24), label: a.name, raw: true, hint: a.needsLogin ? 'wygasło' : null, on: a.id === state.account?.id, onClick: () => state.setSettings({ selectedAccount: a.id }).then(() => state.refreshAccounts()) })),
-      '-',
-      { icon: 'user-plus', label: 'Dodaj konto', onClick: login },
-      { icon: 'gear', label: 'Zarządzaj kontami', onClick: () => go('settings') },
-    ]);
+    const close = (fn) => () => (document.querySelector('.account-menu')?.remove(), fn());
+    HS.menu(
+      anchor,
+      [
+        ...state.accounts.map((a) => ({ node: HS.head(a, 24), label: a.name, raw: true, hint: a.needsLogin ? 'wygasło' : null, on: a.id === state.account?.id, onClick: () => state.setSettings({ selectedAccount: a.id }).then(() => state.refreshAccounts()) })),
+        ...(state.accounts.length ? ['-', { icon: 'user-plus', label: 'Dodaj konto', onClick: login }, { icon: 'gear', label: 'Zarządzaj kontami', onClick: () => (go('settings'), HS.settingsUi.show('accounts')) }] : [{ icon: 'microsoft', label: 'Zaloguj się kontem Microsoft', onClick: login }]),
+      ],
+      {
+        cls: 'account-menu',
+        foot: h(
+          'div.acc-foot',
+          discordLine(),
+          h(
+            'div.acc-links',
+            h('button.report-link', { type: 'button', title: 'Coś nie działa? Wyślij zgłoszenie do zespołu', onclick: close(() => HS.reportUi.open()) }, icon('bullhorn'), h('span', 'Zgłoś błąd')),
+            h('button.keys-link', { type: 'button', title: 'Skróty klawiszowe – zobacz wszystkie (klawisz ?)', onclick: close(() => HS.paletteUi.shortcuts()) }, icon('keyboard'), h('span', 'Skróty')),
+          ),
+          h('div.version-tag', h('span.version-name', `Hammer Launcher v${state.info?.version ?? ''}`, HS.betaPill())),
+        ),
+      },
+    );
   }
 
   /* ── router ── */
@@ -244,8 +335,10 @@
     current = id;
     const view = document.getElementById('view');
     view.scrollTop = 0;
+    view.dataset.page = id;
+    HS.scene?.page(id);
     try {
-      cleanup = HS.views[id].render(view) ?? null;
+      cleanup = (IN_INSTANCE[id] ? HS.instanceUi.render(view, IN_INSTANCE[id]) : HS.views[id].render(view)) ?? null;
     } catch (err) {
       console.error(err);
       clear(view, h('div.page', HS.empty('warning', 'Coś poszło nie tak', err.message)));
@@ -271,7 +364,7 @@
     // The player's own background is only handed out while Hammer+ is active.
     state.backgroundUrl = st?.active ? ((await api.theme.background().catch(() => null))?.url ?? null) : null;
     HS.applyTheme();
-    drawFoot();
+    drawAccount();
     bus.emit('plus', st);
     if (current && (was !== HS.plusOn() || current === 'plus')) HS.afterPress(HS.refreshView);
   }
@@ -543,11 +636,11 @@
   bus.on('host', () => HS.afterPress(() => (drawNav(), drawActivity())));
   bus.on('instances', () => state.running.size && drawActivity()); // (a running instance renamed)
 
-  bus.on('accounts', drawFoot);
+  bus.on('accounts', drawAccount);
   bus.on('accounts', () => loadWallet(true)); // młotki belong to the Minecraft account
   bus.on('plus', () => loadWallet(true)); // …and the daily ones come with Hammer+
   bus.on('hammers', () => drawNav()); // Sklep: the gift badge while the day's młotki wait
-  bus.on('settings', drawFoot);
+  bus.on('settings', drawAccount);
   bus.on('settings', drawSpeaker);
   bus.on('settings', () => HS.applyTheme());
 
@@ -580,15 +673,15 @@
       .feed()
       .then(setFeed)
       .catch(() => {});
-    drawFoot();
+    drawAccount();
     drawSpeaker();
     HS.hostUi.load().catch(() => null); // Mój serwer: a server may be running since before the window was opened
     loadWallet();
     setInterval(() => document.hidden || loadWallet(), 30 * 60_000); // a new day: the daily młotki wait again
     HS.chatUi.start(); // Czat: the number of messages not read yet beside its name in the menu
     HS.sound.start(); // the launcher's music, quietly (Ustawienia → Dźwięk i powiadomienia)
-    HS.community.discord().then(drawDiscordMini);
-    setInterval(() => HS.community.discord().then(drawDiscordMini), 5 * 60_000);
+    HS.community.discord().then(setDiscord);
+    setInterval(() => HS.community.discord().then(setDiscord), 5 * 60_000);
     go('home');
     document.getElementById('app').classList.remove('booting');
     HS.updateUi.syncRequired();
@@ -688,7 +781,7 @@
   );
 
   /*
-   * The keyboard: Ctrl+K – Szukaj (the palette), Ctrl+1…9 and Ctrl+0 – the pages in the menu's order, Ctrl+, –
+   * The keyboard: Ctrl+K – Szukaj (the palette), Ctrl+1…9 and Ctrl+0 – the places of the rail and two more (KEYS), Ctrl+, –
    * Ustawienia, Ctrl+N – a new instance, Alt+← – back, ? – the sheet with all of these (views/palette.js).
    */
   const typing = (el) => Boolean(el?.closest?.('input, textarea, select, [contenteditable]'));
@@ -703,7 +796,7 @@
       return;
     }
     if (covered) return;
-    const tab = /^[0-9]$/.test(e.key) ? NAV[(Number(e.key) + 9) % 10] : null;
+    const tab = /^[0-9]$/.test(e.key) ? KEYS[(Number(e.key) + 9) % 10] : null;
     if (mod && tab) {
       e.preventDefault();
       go(tab);

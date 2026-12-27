@@ -3,7 +3,7 @@
    instance in one place – GRAJ and what the instance is, then tabs: Przegląd, Mody, Światy, Serwery, Zrzuty, Konsola
    and Ustawienia. The tabs with content are the launcher's own pages, drawn inside this one (HS.views.mods, worlds,
    servers, gallery, console – they all work on the selected instance, so the page selects its instance first); the
-   pages in the menu stay exactly as they are. Opened from an instance's card („Otwórz”, Enter, the „…” menu), from
+   pages keep their names – HS.go('mods'), 'worlds' and 'gallery' open this page on that tab (js/app.js IN_INSTANCE). Opened from an instance's card („Otwórz”, Enter, the „…” menu), from
    „Wybrana instancja” on Graj and from Szukaj: HS.instanceUi.open(id, tab). */
 
 (() => {
@@ -21,8 +21,14 @@
   ];
   const loaderLine = (i) => `Minecraft ${i.mcVersion}${i.loader !== 'vanilla' ? ` · ${LOADERS[i.loader]?.name ?? i.loader}` : ''}`;
 
-  function render(root) {
-    let tab = TABS.some((t) => t[0] === HS.remember('instance.tab')) ? HS.remember('instance.tab') : 'overview';
+  /** The page a tab is known by to the rail, the scene and HS.go: Mody, Światy and Zrzuty are pages of their own name. */
+  const addressOf = (tab) => ({ mods: 'mods', worlds: 'worlds', shots: 'gallery' })[tab] ?? 'instance';
+
+  /** `address`: the tab the page was opened on by the name of a page (HS.go('mods') – js/app.js IN_INSTANCE). */
+  function render(root, address = null) {
+    let tab = address ?? (TABS.some((t) => t[0] === HS.remember('instance.tab')) ? HS.remember('instance.tab') : 'overview');
+    if (address) HS.remember('instance.tab', address);
+    let byName = Boolean(address); // (the first drawing shows what that page would: every instance's screenshots, the shop of mods)
     let stopTab = null; // the cleanup of the page drawn inside
     let shownFor = null; // the instance the open tab was drawn for
     const head = h('div.hub-head');
@@ -44,29 +50,19 @@
       const live = run === 'running' || run === 'starting';
       const making = i.pending ? (i.pending === 'copy' ? 'Kopiowanie…' : 'Instalowanie…') : null;
       const news = (state.updates?.instances ?? []).find((u) => u.id === i.id)?.count;
-      const play = live
-        ? h('button.btn.big.danger.hub-play', { type: 'button', onclick: () => HS.stop(i.id) }, icon('stop'), 'Zatrzymaj grę')
-        : h('button.btn.big.primary.hub-play', { type: 'button', disabled: Boolean(run || making), title: making ? 'Poczekaj, aż launcher skończy przygotowywać tę instancję.' : null, onclick: () => HS.play(i.id) }, run === 'preparing' ? h('span.spinner') : icon('play'), run === 'preparing' ? 'Przygotowanie…' : 'Graj');
-      const more = h('button.btn.big.icon', { type: 'button', title: 'Więcej – wszystko, co można zrobić z tą instancją', 'aria-label': 'Więcej opcji instancji', onclick: (e) => HS.instanceActions.menu(i, e.currentTarget, { page: false }) }, icon('ellipsis'));
+      const more = h('button.glass-btn.icon', { type: 'button', title: 'Więcej – wszystko, co można zrobić z tą instancją', 'aria-label': 'Więcej opcji instancji', onclick: (e) => HS.instanceActions.menu(i, e.currentTarget, { page: false }) }, icon('ellipsis'));
       clear(
         head,
         h(
-          'nav.crumbs',
-          { 'aria-label': 'Gdzie jesteś' },
-          h('button.crumb', { type: 'button', onclick: () => HS.go('instances') }, icon('cubes'), h('span', 'Instancje')),
-          icon('chevron-right'),
-          h('span.crumb.here', { 'aria-current': 'page' }, HS.raw(h('span.ellipsis', i.name))),
-        ),
-        h(
           'div.hub-top',
+          h('nav.crumbs', { 'aria-label': 'Gdzie jesteś' }, h('button.crumb.glass-btn.icon', { type: 'button', title: 'Wróć do Instancji', 'aria-label': 'Instancje', onclick: () => HS.go('instances') }, HS.line('left'))),
           h(
             'button.hub-switch',
             { type: 'button', title: 'Zmień instancję', 'aria-label': 'Zmień instancję', onclick: (e) => pickInstance(e.currentTarget) },
-            h(`span.hub-tile${live ? '.live' : ''}`, HS.tile(i, 60)),
-            h('span.hub-name', HS.raw(h('h1.ellipsis', i.name)), h('small', loaderLine(i))),
-            icon('chevron-down'),
+            h(`span.hub-tile${live ? '.live' : ''}`, HS.islePic(i)),
+            h('span.hub-name', h('span.pick-name', HS.raw(h('h1.ellipsis', i.name)), HS.line('down')), h('small', loaderLine(i))),
           ),
-          h('div.hub-actions', i.pending ? null : h('button.btn.big.hub-lan', { type: 'button', title: 'Otwórz swój świat dla znajomych – bez serwera', 'aria-label': 'Graj ze znajomymi', onclick: () => HS.lanUi.open(i) }, icon('users'), h('span', 'Graj ze znajomymi')), more, play),
+          h('div.hub-actions', i.pending ? null : h('button.glass-btn.hub-lan', { type: 'button', title: 'Otwórz swój świat dla znajomych – bez serwera', 'aria-label': 'Graj ze znajomymi', onclick: () => HS.lanUi.open(i) }, HS.line('people'), h('span', 'Graj ze znajomymi')), more, HS.goButton(i, '.hub-play')),
         ),
         h(
           'div.hub-chips',
@@ -115,6 +111,19 @@
       const link = (ic, title, text, onClick) => h('button.hub-link', { type: 'button', onclick: onClick }, h('span.hub-link-ico', icon(ic)), h('span.hub-link-txt', h('b', title), h('small', text)), icon('chevron-right'));
       const crash = state.crashes.get(i.id);
       const news = (state.updates?.instances ?? []).find((u) => u.id === i.id)?.count;
+      // the worlds played last and the newest screenshots – each leads to its tab
+      const worldsBox = h('section.card', h('div.card-head', icon('globe'), h('h2.grow', 'Ostatnie światy'), h('button.btn.sm', { type: 'button', onclick: () => go('worlds') }, 'Wszystkie', icon('chevron-right'))), h('div.hub-list', h('div.skeleton', { style: { height: '52px' } })));
+      const shotsBox = h('section.card', h('div.card-head', icon('image'), h('h2.grow', 'Ostatnie zrzuty'), h('button.btn.sm', { type: 'button', onclick: () => go('shots') }, 'Wszystkie', icon('chevron-right'))), h('div.hub-shots', h('div.skeleton', { style: { height: '78px' } })));
+      const none = (text) => h('p.muted.hub-none', text);
+      api.worlds.list(i.id).then((list) => {
+        const box = worldsBox.querySelector('.hub-list');
+        const last = [...(list ?? [])].sort((a, b) => new Date(b.lastPlayed ?? 0) - new Date(a.lastPlayed ?? 0)).slice(0, 3);
+        clear(box, last.length ? last.map((w) => h('div.hub-row', h('span.hub-pic', w.icon ? h('img', { src: w.icon, alt: '' }) : icon('globe')), h('div.grow', HS.raw(h('b.ellipsis', w.name)), h('small', fmt.ago(w.lastPlayed))), h('button.btn.sm.icon.primary', { type: 'button', title: 'Uruchom grę od razu w tym świecie', 'aria-label': 'Graj', disabled: Boolean(w.broken || state.running.has(i.id)), onclick: () => HS.play(i.id, { world: w.folder, worldName: w.name }) }, icon('play')))) : none('Nie ma tu jeszcze światów.'));
+      }).catch(() => clear(worldsBox.querySelector('.hub-list'), none('Nie ma tu jeszcze światów.')));
+      api.gallery.list(i.id).then((list) => {
+        const box = shotsBox.querySelector('.hub-shots');
+        clear(box, list?.length ? list.slice(0, 4).map((x) => h('button.sum-shot', { type: 'button', title: 'Otwórz w Galerii', onclick: () => go('shots') }, h('img', { src: x.url, alt: '', loading: 'lazy', decoding: 'async' }))) : none('Zrzuty z gry (klawisz F2) pojawią się tutaj.'));
+      }).catch(() => clear(shotsBox.querySelector('.hub-shots'), none('Zrzuty z gry (klawisz F2) pojawią się tutaj.')));
       clear(
         host,
         h(
@@ -128,19 +137,7 @@
             stat('bolt', 'Optymalizacja', i.optimized && i.loader !== 'vanilla' ? 'włączona' : 'wyłączona'),
             stat('memory', 'Pamięć RAM', i.memoryMb ? fmt.mb(i.memoryMb) : state.settings.memoryMb ? fmt.mb(state.settings.memoryMb) : 'automatycznie'),
           ),
-          h(
-            'section.card',
-            h('div.card-head', icon('cubes'), h('h2.grow', 'W tej instancji')),
-            h(
-              'div.hub-links',
-              link('puzzle', 'Mody', 'Zainstalowane mody, paczki tekstur i shadery.', () => go('mods')),
-              link('globe', 'Światy', 'Twoje światy i ich kopie zapasowe.', () => go('worlds')),
-              link('server', 'Serwery', 'Lista serwerów – ta sama, co w grze.', () => go('servers')),
-              link('image', 'Zrzuty', 'Zrzuty ekranu zrobione w tej instancji.', () => go('shots')),
-              link('terminal', 'Konsola', 'Logi gry i wyjaśnienie, gdy coś się wysypie.', () => go('console')),
-              link('sliders', 'Ustawienia', 'Nazwa, wersja, klawisze, naprawa i reszta.', () => go('settings')),
-            ),
-          ),
+          h('div.hub-two', worldsBox, shotsBox),
           h(
             'section.card',
             h('div.card-head', icon('bolt'), h('h2.grow', 'Szybkie akcje')),
@@ -190,16 +187,18 @@
       else if (tab === 'settings') stopTab = settingsTab(host);
       else {
         // (inside an instance the list of what is installed comes first – „Przeglądaj” is one click away)
-        if (tab === 'mods') HS.modsUi.open(HS.remember('instance.mods') ?? 'installed');
-        if (tab === 'shots') HS.galleryUi.only(i.id);
+        if (!byName && tab === 'mods') HS.modsUi.open(HS.remember('instance.mods') ?? 'installed');
+        if (!byName && tab === 'shots') HS.galleryUi.only(i.id);
         stopTab = HS.views[page].render(host) ?? null;
       }
+      byName = false;
     }
     function go(id) {
       if (!TABS.some((t) => t[0] === id)) return;
       tab = HS.remember('instance.tab', id);
       drawTabs();
       mount();
+      HS.nav.at(addressOf(id));
     }
 
     function draw() {
@@ -218,6 +217,7 @@
     HS.instanceActions.ready().then(() => tab === 'settings' && body.isConnected && mount());
     draw();
     live = { go };
+    if (!address) queueMicrotask(() => live && HS.nav.at(addressOf(tab))); // (opened on the tab it showed last)
     if (wantedTab) {
       const to = wantedTab;
       wantedTab = null;
@@ -240,11 +240,11 @@
   /** Opens the page of one instance (it becomes the selected one), on a tab when one is named. */
   async function open(id, tab = null) {
     if (id && state.instance?.id !== id) await state.selectInstance(id).catch(() => {});
-    if (live && HS.nav.current() === 'instance') return tab ? live.go(tab) : null;
+    if (live) return tab ? live.go(tab) : null;
     wantedTab = tab;
     HS.go('instance');
   }
 
-  HS.instanceUi = { open, TABS: TABS.map(([id, label]) => ({ id, label })) };
+  HS.instanceUi = { open, render, isOpen: () => Boolean(live), TABS: TABS.map(([id, label]) => ({ id, label })) };
   HS.views.instance = { title: 'Instancja', icon: 'cubes', render };
 })();

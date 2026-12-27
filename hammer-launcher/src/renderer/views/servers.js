@@ -161,7 +161,7 @@
           return el;
         }),
       );
-      return clear(body, h('div', { style: { margin: '-6px 0 10px', fontSize: '12px' } }, summary), list);
+      return clear(body, h('div.list-sum', summary), list);
     }
 
     /** Pings every address that has no answer yet – a few at a time, each row updates as its answer arrives. */
@@ -229,8 +229,7 @@
             picker.el,
           ],
         }),
-        body,
-        featured.el,
+        h('div.split-page', body, featured.el),
       ),
     );
     load();

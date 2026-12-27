@@ -63,6 +63,43 @@
     return svg;
   }
 
+  /*
+   * The line icons of the rail and the docks (24×24, drawn with a 2 px stroke) – lighter than the filled icons above,
+   * and only a few: HS.line('play').
+   */
+  const LINES = {
+    play: ['M7 4l13 8-13 8z'],
+    cube: ['M12 3l8 4.5v9L12 21l-8-4.5v-9z', 'M4 7.5l8 4.5 8-4.5M12 12v9'],
+    server: ['M6 4h12a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z', 'M6 13h12a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2z', 'M8 7.5h.01M8 16.5h.01'],
+    people: ['M9 4.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z', 'M3 20c0-4 3-6 6-6s6 2 6 6', 'M16 5a3.5 3.5 0 0 1 0 6.5M18 14c2 .8 3 3 3 6'],
+    shirt: ['M8 4l4 2 4-2 5 4-3 4-2-1v9H8v-9l-2 1-3-4z'],
+    bag: ['M5 8h14l-1 12H6z', 'M9 8a3 3 0 0 1 6 0'],
+    bolt: ['M13 3L5 14h6l-1 7 8-11h-6z'],
+    cog: ['M12 8.8a3.2 3.2 0 1 0 0 6.4 3.2 3.2 0 0 0 0-6.4z', 'M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1'],
+    left: ['M15 5l-7 7 7 7'],
+    right: ['M9 5l7 7-7 7'],
+    down: ['M6 9l6 6 6-6'],
+    plus: ['M12 5v14M5 12h14'],
+    stop: ['M7 6h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1z'],
+    globe: ['M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z', 'M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18'],
+    image: ['M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z', 'M3 16l5-5 4 4 3-3 6 6M15.5 8.5h.01'],
+    news: ['M5 4h11v16H6a2 2 0 0 1-2-2V5a1 1 0 0 1 1-1z', 'M16 9h3a1 1 0 0 1 1 1v8a2 2 0 0 1-2 2M8 8h4M8 12h4M8 16h4'],
+    grid: ['M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z'],
+    puzzle: ['M9 4a2 2 0 0 1 4 0v2h4a1 1 0 0 1 1 1v3h1a2 2 0 0 1 0 4h-1v5a1 1 0 0 1-1 1h-4v-1a2 2 0 0 0-4 0v1H5a1 1 0 0 1-1-1v-4h1a2 2 0 0 0 0-4H4V7a1 1 0 0 1 1-1h4z'],
+  };
+  function line(name, cls) {
+    const svg = document.createElementNS(SVG, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('class', `i line${cls ? ` ${cls}` : ''}`);
+    svg.setAttribute('aria-hidden', 'true');
+    for (const d of LINES[name] ?? LINES.cube) {
+      const p = document.createElementNS(SVG, 'path');
+      p.setAttribute('d', d);
+      svg.append(p);
+    }
+    return svg;
+  }
+
   /* ── formatting (Polish; numbers and dates follow the language – the words are translated by js/i18n.js) ── */
   const i18n = window.HS_I18N;
   /** 'pl-PL', or 'en-GB' when the launcher speaks English. */
@@ -672,17 +709,18 @@
     });
   }
 
-  /** A dropdown menu next to an element. items: [{ label, icon, hint, on, onClick, raw }] – raw: the label is a name, not the launcher's text. */
-  function menu(anchor, items) {
+  /** A dropdown menu next to an element. items: [{ label, icon, hint, on, onClick, raw }] – raw: the label is a name, not the launcher's text. `foot`: something under the items, `cls`: a class of its own. */
+  function menu(anchor, items, { foot = null, cls = '' } = {}) {
     document.querySelector('.menu')?.remove();
     const r = anchor.getBoundingClientRect();
     const el = h(
-      'div.menu',
+      `div.menu${cls ? `.${cls}` : ''}`,
       { role: 'menu' },
       items.map((it) => (it === '-' ? h('div.nav-sep') : h(`button${it.on ? '.on' : ''}`, { role: 'menuitem', disabled: Boolean(it.disabled), title: it.title, onclick: () => (el.remove(), it.onClick()) }, it.node ?? (it.icon ? icon(it.icon) : null), it.raw ? raw(h('span.ellipsis', it.label)) : h('span.ellipsis', it.label), it.hint ? h('small', it.hint) : null))),
+      foot,
     );
     document.body.append(el);
-    const w = Math.max(r.width, 240);
+    const w = Math.max(r.width, 240, el.offsetWidth);
     el.style.minWidth = `${w}px`;
     const top = r.bottom + 6 + el.offsetHeight > innerHeight ? Math.max(8, r.top - el.offsetHeight - 6) : r.bottom + 6;
     el.style.top = `${top}px`;
@@ -1039,6 +1077,6 @@
     sync();
   })();
 
-  window.HS = { views: {}, api, t: i18n.t, locale, h, append, clear, raw, icon, fmt, LOADERS, TILES, tile, head, bus, state, toast, copyText, taskBar, attempt, busy, afterPress, modal, confirmDialog, menu, toggle, select, seg, range, field, empty, pageMark, pageHead, remember, plain, fuzzy, chip, debounce, open, instancePicker, community, money, discordCard, embers, hammerClientOn, hammerClientFits, hammerClientRange, hammerClientVersions, pendingHint, skinView, lookRoom, capeView, paintSkin, looksSlim, ACCENTS, applyAccent, FX, plusOn, fxLayer, applyTheme, isBeta, betaPill };
+  window.HS = { views: {}, api, t: i18n.t, locale, h, append, clear, raw, icon, line, fmt, LOADERS, TILES, tile, head, bus, state, toast, copyText, taskBar, attempt, busy, afterPress, modal, confirmDialog, menu, toggle, select, seg, range, field, empty, pageMark, pageHead, remember, plain, fuzzy, chip, debounce, open, instancePicker, community, money, discordCard, embers, hammerClientOn, hammerClientFits, hammerClientRange, hammerClientVersions, pendingHint, skinView, lookRoom, capeView, paintSkin, looksSlim, ACCENTS, applyAccent, FX, plusOn, fxLayer, applyTheme, isBeta, betaPill };
   Object.assign(window.HS, { themeNow, themeChosen, seasonNow }); // Motywy launchera and the seasonal look
 })();

@@ -9,28 +9,44 @@
   <link rel="stylesheet" href="layout.css">
   <link rel="stylesheet" href="host.css">
   <link rel="stylesheet" href="chat.css">
+  <link rel="stylesheet" href="glass.css">
 </head>
 <body>
+  <!-- the rendered scene behind every page (js/scene.js, glass.css) -->
+  <div id="scene" class="embers" aria-hidden="true">
+    <div class="scene-pics"></div>
+    <div class="scene-tint"></div>
+    <div class="backdrop" id="backdrop"><div class="fx live"></div></div>
+    <canvas class="scene-embers"></canvas>
+    <div class="scene-veil"></div>
+  </div>
   <div id="app" class="booting">
     <header class="titlebar">
-      <div class="tb-brand"><img src="assets/hammer-mark-24.png" srcset="assets/hammer-mark-24.png 1x, assets/hammer-mark-48.png 2x" width="24" height="24" alt=""><span>Hammer <b>Launcher</b></span><em>by HammerShop</em><i class="tb-slash" aria-hidden="true"></i><span class="tb-dev">developed by <strong>120FpsPlayer</strong></span></div>
-      <button class="tb-search" id="tb-search" type="button" title="Szukaj w launcherze: strony, instancje, ustawienia i akcje (Ctrl+K)" aria-label="Szukaj w launcherze"><span>Szukaj…</span><kbd>Ctrl K</kbd></button>
+      <div class="tb-brand"><img src="assets/hammer-mark-48.png" width="30" height="30" alt=""><span>Hammer <b>Launcher</b></span><i class="tb-credit"><em>by HammerShop</em><i class="tb-slash" aria-hidden="true"></i><span class="tb-dev">developed by <strong>120FpsPlayer</strong></span></i></div>
       <div class="tb-drag"></div>
-      <div class="tb-extra"><button class="tb-sound" id="tb-sound" type="button" aria-label="Dźwięk"></button><button class="tb-hammers" id="tb-hammers" type="button" aria-label="Twoje młotki" hidden></button></div>
+      <div class="tb-extra">
+        <button class="tb-round glass" id="tb-discord" type="button" aria-label="Dołącz do Discorda" hidden></button>
+        <button class="tb-round tb-sound glass" id="tb-sound" type="button" aria-label="Dźwięk"></button>
+        <button class="tb-search pill glass" id="tb-search" type="button" title="Szukaj w launcherze: strony, instancje, ustawienia i akcje (Ctrl+K)" aria-label="Szukaj w launcherze"><span>Szukaj…</span><kbd>Ctrl K</kbd></button>
+        <button class="tb-hammers pill glass" id="tb-hammers" type="button" aria-label="Twoje młotki" hidden></button>
+        <div class="tb-account" id="tb-account"></div>
+      </div>
       <div class="tb-buttons">
         <button class="tb-btn" data-win="minimize" title="Minimalizuj" aria-label="Minimalizuj"></button>
         <button class="tb-btn" data-win="maximize" title="Maksymalizuj" aria-label="Maksymalizuj"></button>
         <button class="tb-btn tb-close" data-win="close" title="Zamknij" aria-label="Zamknij"></button>
       </div>
     </header>
-    <div class="alert-bar" id="alert-bar" role="status" hidden></div>
     <div class="shell">
-      <div class="backdrop" id="backdrop" aria-hidden="true"><div class="fx live"></div></div>
-      <nav class="sidebar" aria-label="Menu">
+      <nav class="sidebar glass" aria-label="Menu">
         <div class="nav" id="nav"></div>
-        <div class="sidebar-foot" id="sidebar-foot"></div>
       </nav>
-      <main id="view" class="view" tabindex="-1"></main>
+      <div class="stage">
+        <div class="alert-bar" id="alert-bar" role="status" hidden></div>
+        <div class="subtabs" id="subtabs" role="tablist" hidden></div>
+        <main id="view" class="view" tabindex="-1"></main>
+        <div class="now" id="now"></div>
+      </div>
     </div>
     <div id="toasts" class="toasts" aria-live="polite"></div>
     <div id="modal-root"></div>
@@ -41,6 +57,8 @@
   <script src="js/themefx.js"></script>
   <script src="js/i18n.js"></script>
   <script src="js/core.js"></script>
+  <script src="assets/scenes/scenes.js"></script>
+  <script src="js/scene.js"></script>
   <script src="js/domainname.js"></script>
   <script src="js/capedesign-data.js"></script>
   <script src="js/capedesign.js"></script>

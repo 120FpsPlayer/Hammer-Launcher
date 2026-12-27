@@ -15,6 +15,8 @@ const { langFor } = require('./gameoptions');
 
 const LOADERS = ['vanilla', 'fabric', 'quilt', 'forge', 'neoforge'];
 const ICONS = ['hammer', 'grass', 'diamond', 'sword', 'pickaxe', 'creeper', 'nether', 'end', 'rocket', 'star'];
+// The floating island an instance is shown on (Instancje, renderer/js/scene.js ISLES); null = the launcher picks one that fits its name.
+const ISLES = ['hammer', 'survival', 'pvp', 'creative', 'skyblock', 'tech', 'magic', 'nether', 'end', 'winter', 'desert', 'ocean'];
 const CONTENT_DIRS = { mod: 'mods', resourcepack: 'resourcepacks', shader: 'shaderpacks' };
 // What „Duplikuj” leaves with the original: it tells the story of the original, not of the copy – its logs and crash
 // reports, the zips of its worlds (often bigger than the worlds themselves), its screenshots (Galeria would show each
@@ -44,6 +46,7 @@ function clean(data, base = {}) {
   if (LOADERS.includes(data.loader)) out.loader = data.loader;
   if ('loaderVersion' in data) out.loaderVersion = data.loaderVersion ? String(data.loaderVersion).slice(0, 64) : null;
   if (ICONS.includes(data.icon)) out.icon = data.icon;
+  if ('isle' in data) out.isle = ISLES.includes(data.isle) ? data.isle : null;
   if ('memoryMb' in data) out.memoryMb = data.memoryMb == null || data.memoryMb === '' ? null : Math.min(65536, Math.max(1024, Math.round(Number(data.memoryMb)) || 1024));
   if ('jvmPreset' in data) out.jvmPreset = ['recommended', 'zgc', 'vanilla', 'custom'].includes(data.jvmPreset) ? data.jvmPreset : null;
   if (typeof data.customJvmArgs === 'string') out.customJvmArgs = data.customJvmArgs.slice(0, 2000);

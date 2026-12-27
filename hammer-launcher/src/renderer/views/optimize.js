@@ -27,9 +27,12 @@
    * For the rest of the launcher (the Samouczek, „Zobacz wynik” of an FPS test, „Jak naprawić” of the graphics card):
    * open(key) shows a section – at once on the open page, else when the page opens next.
    */
+  let showState = null; // unfolds „Stan tej instancji” on the open page
   HS.optimizeUi = {
     sections: () => SECTIONS.map((s) => s.key),
     section: () => section,
+    /** `state`: unfolds „Stan tej instancji” and the computer on top of the page. */
+    state: () => showState?.(),
     open(key) {
       if (!SECTIONS.some((s) => s.key === key) || key === section) return;
       section = key;
@@ -241,6 +244,11 @@
     const autoBox = h('div.opt-auto');
     const boostBox = h('div.opt-boosts');
     const stateBox = h('div.opt-state');
+    // „Stan tej instancji” and the computer: one line with six small lights – a click unfolds all of it
+    const lights = h('span.opt-lights', { 'aria-hidden': 'true' });
+    const stateText = h('span.opt-more-text');
+    const more = h('details.opt-more.glass-soft', { open: HS.remember('optimize.more') === true, ontoggle: () => HS.remember('optimize.more', more.open) }, h('summary', icon('check-circle'), h('b', 'Stan tej instancji i komputer'), lights, stateText, icon('chevron-down')), stateBox, sysBox);
+    showState = () => (more.open = true);
     const notesBox = h('div.opt-notes-host');
     const tabsBox = h('div.opt-tabs', { role: 'tablist', 'aria-label': 'Sekcje optymalizacji' });
     const host = h('div.opt-section', { role: 'tabpanel' });
@@ -370,7 +378,7 @@
       const i = inst();
       const r = info.recommendation;
       const modded = i.loader !== 'vanilla';
-      const btn = h('button.btn.primary.big', { 'data-install': 'all', disabled: working }, icon('magic'), 'Zoptymalizuj wszystko');
+      const btn = h('button.go', { type: 'button', 'data-install': 'all', disabled: working }, icon('magic'), 'Zoptymalizuj wszystko');
       const go = () =>
         install(btn, async () => {
           if (info.boost?.weak.on && !(await attempt(() => api.optimizer.boost(i.id, { weak: false })))) return;
@@ -390,14 +398,9 @@
         autoBox,
         h(
           'div.auto',
-          h('div.auto-icon', icon('rocket')),
-          h(
-            'div.grow',
-            h('h2', 'Jedno kliknięcie – więcej FPS'),
-            h('p.muted', { style: { marginTop: '2px' } }, `Dla Twojego komputera: ${fmt.mb(r.memoryMb)} RAM, flagi „${jvmTitle(r.jvmPreset)}”, grafika „${gfxTitle(r.optionsPreset)}”${modded ? ` i mody wydajnościowe${turbo ? ' z dodatkami Turbo' : ''}` : ''}.`),
-          ),
-          h('button.btn.ghost', { onclick: () => whyDialog(info) }, icon('info'), 'Dlaczego?'),
-          btn,
+          h('div.auto-head', h('span.over', 'Jeden przycisk robi wszystko'), h('h2', 'Jedno kliknięcie – więcej FPS')),
+          h('p.muted', `Dla Twojego komputera: ${fmt.mb(r.memoryMb)} RAM, flagi „${jvmTitle(r.jvmPreset)}”, grafika „${gfxTitle(r.optionsPreset)}”${modded ? ` i mody wydajnościowe${turbo ? ' z dodatkami Turbo' : ''}` : ''}.`),
+          h('div.auto-acts', btn, h('button.glass-btn', { type: 'button', onclick: () => whyDialog(info) }, icon('info'), 'Dlaczego?')),
         ),
       );
     }
@@ -494,6 +497,10 @@
       const conflicts = info.health?.conflicts ?? [];
       const warnings = (info.health?.warnings ?? []).filter((w) => w.level === 'warning');
       const notes = (info.health?.warnings ?? []).length;
+      const kinds = [mods[0], gfxNow[0], 'ok', 'ok', conflicts.length ? 'bad' : 'ok', warnings.length ? 'warn' : 'ok'];
+      const good = kinds.filter((k) => k === 'ok' || k === 'idle').length;
+      clear(lights, kinds.map((k) => h(`i.${k}`)));
+      stateText.textContent = good === kinds.length ? 'Wszystko w porządku' : `W porządku: ${good} z ${kinds.length}`;
       clear(
         stateBox,
         h('div.opt-state-head', h('b', 'Stan tej instancji'), h('span', `„${i.name}” · Minecraft ${i.mcVersion}`)),
@@ -940,7 +947,7 @@
       h(
         'div.page.opt-page',
         h('div.page-head', h('div', h('h1', HS.pageMark('gauge'), 'Optymalizacja'), h('p', 'Więcej FPS i mniej lagów – dobrane pod Twój komputer i tę instancję.')), h('div.actions', instBtn)),
-        h('section.opt-quick', { 'aria-label': 'Szybko' }, h('div.opt-quick-head', h('b', icon('bolt'), 'Szybko'), h('span', 'Jeden przycisk robi wszystko. Niżej zmienisz każdą rzecz osobno.')), autoBox, boostBox, stateBox, sysBox),
+        h('section.opt-quick', { 'aria-label': 'Szybko' }, h('div.opt-top', h('div.glass.opt-main', autoBox), boostBox), more),
         notesBox,
         tabsBox,
         host,
@@ -976,6 +983,7 @@
       planRun += 1;
       extrasRun += 1;
       showSection = null;
+      showState = null;
       bench.stop();
       shaderCard.stop();
       offs.forEach((f) => f());
