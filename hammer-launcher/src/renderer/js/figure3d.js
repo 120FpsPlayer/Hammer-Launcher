@@ -1,0 +1,1972 @@
+'use strict';
+/* HS.figure3d – the player, live in 3D: their own skin with everything they wear (Szafa, Sklep → Sezon / Witryna /
+   Przekuwanie, Graj), lit by the room of the picture behind it.
+
+     const view = HS.figure3d.mount(host, { skin, look, pose, yaw, drag, anchor, light, tag, fallback });
+     view.set(look) · view.skin(skin) · view.pose(name) · view.turn(yaw) · view.stop()
+
+   Without `skin` / `look` it shows the selected account as it is dressed now and follows every change (HS.figure3d.me).
+
+   What is worn is Hammer Client's own: the boxes, textures and movements come from the mod's files
+   (assets/figure/*.js, written by scripts/gen-figure.js) and are built and moved here the way core/Cosmetics.java does –
+   wings in three pieces, a halo that floats, a pom-pom that swings, a fox that looks round. An id is only one within its
+   slot (the cape, the wings and the pet of a season share theirs), so everything here goes by slot + id. y grows
+   downwards, the front is -z, one unit is one pixel of the skin; the player's right arm is on -x (our left when it faces us).
+
+   Drawn with WebGL: ONE context for every figure of the launcher, on a canvas that is never on the page – a finished
+   frame is copied to the plain canvas in the page (as js/emotefigure.js does). A frame is
+     1. the shadow the figure throws on the floor (small picture, blurred),
+     2. the shadows it throws on itself (a depth picture from the light),
+     3. the figure: lit from the upper left, the room's own light from behind, sharp skin pixels, smooth edges,
+     4. the light of what glows (a small picture of only that, blurred, laid over).
+   Slow computers lose 2, then the size, then every second frame – by themselves (see pace()).
+
+   It costs nothing while a game runs: the loop stops when the picture is gone from the page, the window is hidden or
+   :root has fx-hold, and the context is let go a moment later; with less motion asked for by the system there is one
+   still picture. No WebGL → `fallback()` (the flat figure) stands there instead. */
+(() => {
+  const HS = window.HS;
+  const { h } = HS;
+  const FORGE = window.HS_FORGE;
+
+  const MODELS = 'assets/figure/models.js';
+  const PICS = 'assets/figure/textures.js';
+  const CAPE = (id) => `assets/figure/capes/${id}.js`;
+  const RELEASE_MS = 1500;
+  const TAU = Math.PI * 2;
+  const DEG = Math.PI / 180;
+  /** The floor: the feet of a standing figure (below the neck). */
+  const FLOOR = 24;
+  const HEIGHT = 32;
+  /** How far the camera is (skin pixels) and how much it looks down – as in the rendered rooms. */
+  const FAR = 215;
+  const PITCH = 0.115;
+  /** The game's clock: 20 ticks a second. */
+  const TICK = 50;
+  /** The most pixels one figure is drawn with. */
+  const MOST = 1_500_000;
+  const ITEM_SLOTS = ['sword', 'pickaxe', 'axe', 'bow', 'shield', 'trident'];
+  /** What lies under comes first, as in the game (core/Cosmetics WORN_SLOTS, then wings, hat, halo). */
+  const ORDER = ['pants', 'shoes', 'shirt', 'hands', 'neck', 'face', 'back', 'aura', 'wings', 'hat', 'halo'];
+
+  /* ───────────── the mod's models and pictures ───────────── */
+
+  const asked = new Map();
+  /** Loads a script of ours once. */
+  function script(src) {
+    if (!asked.has(src))
+      asked.set(
+        src,
+        new Promise((resolve, reject) => {
+          const s = document.createElement('script');
+          s.src = src;
+          s.onload = resolve;
+          s.onerror = () => (asked.delete(src), reject(new Error(src)));
+          document.head.append(s);
+        }),
+      );
+    return asked.get(src);
+  }
+  /** The models and the small pictures – loaded when a figure is first wanted, never at the launcher's start. */
+  const load = () => Promise.all([window.HS_FIGURE ? null : script(MODELS), window.HS_FIGURE_PICS ? null : script(PICS)]).then(() => window.HS_FIGURE);
+
+  const keep = (map, key, value, most) => {
+    map.delete(key);
+    map.set(key, value);
+    while (map.size > most) map.delete(map.keys().next().value);
+    return value;
+  };
+  const picture = (src) =>
+    new Promise((resolve, reject) => {
+      const img = new Image();
+      if (/^https?:/.test(src)) img.crossOrigin = 'anonymous';
+      img.onload = () => resolve(img);
+      img.onerror = () => reject(new Error('picture'));
+      img.src = src;
+    });
+  const canvasOf = (w, hh) => Object.assign(document.createElement('canvas'), { width: w, height: hh });
+  /** A picture as pixels that WebGL may read: { canvas }. cut: only this part of it (in 64ths of its width). */
+  function pixels(img, cut = null) {
+    const k = img.naturalWidth / 64;
+    const [w, hh] = cut ? [Math.round(cut.w * k), Math.round(cut.h * k)] : [img.naturalWidth, img.naturalHeight];
+    const canvas = canvasOf(w, hh);
+    const g = canvas.getContext('2d', { willReadFrequently: true });
+    g.imageSmoothingEnabled = false;
+    g.drawImage(img, 0, 0);
+    g.getImageData(0, 0, 1, 1); // throws when the picture may not be read
+    return { canvas, smooth: w > 100 };
+  }
+
+  const pics = new Map();
+  /** The picture of a cosmetic ('c/<file>'), an item skin ('i/<id>') or a cape ('cape/<id>', or its own `src`) – null when there is none. */
+  function picOf(key, src = null) {
+    if (pics.has(key)) return keep(pics, key, pics.get(key), 90);
+    const asking = (async () => {
+      let url = src;
+      let cut = null;
+      if (key.startsWith('cape/')) {
+        const id = key.slice(5);
+        if (!src) {
+          await script(CAPE(id));
+          url = window.HS_FIGURE_CAPES?.[id];
+        } else cut = { w: 22, h: 17 }; // a cape in the game's own layout (Mojang's, one's own picture, a design, an item cape)
+      } else url = window.HS_FIGURE_PICS?.[key];
+      return url ? pixels(await picture(url), cut) : null;
+    })().catch(() => null);
+    keep(pics, key, asking, 90);
+    asking.then((p) => p || pics.delete(key));
+    return asking;
+  }
+  const painted = new Map();
+  /** The same picture in a reforged colour (js/forgecolor.js) – the last few are kept. */
+  function inColor(pic, key, color) {
+    if (!color || !pic) return pic;
+    const name = `${key}|${color}`;
+    const kept = painted.get(name);
+    if (kept?.of === pic) return keep(painted, name, kept, 24);
+    const canvas = canvasOf(pic.canvas.width, pic.canvas.height);
+    const g = canvas.getContext('2d', { willReadFrequently: true });
+    const data = pic.canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
+    FORGE.recolor(data.data, color);
+    g.putImageData(data, 0, 0);
+    return keep(painted, name, { canvas, of: pic, smooth: pic.smooth }, 24);
+  }
+
+  /* ───────────── skins ───────────── */
+
+  const skins = new Map();
+  /**
+   * A skin as a 64 × 64 picture ready for the model: { canvas } – null when it cannot be used. An old 64 × 32 skin has
+   * no left arm and leg of its own: they are the right ones mirrored. The first layer is never see-through (the game
+   * ignores its transparency too).
+   */
+  function skinOf(src) {
+    if (!src) return Promise.resolve(null);
+    if (skins.has(src)) return keep(skins, src, skins.get(src), 12);
+    const asking = picture(src)
+      .then((img) => {
+        const w = img.naturalWidth;
+        const k = w / 64;
+        const old = img.naturalHeight * 2 === w;
+        if (!(k >= 1) || (!old && img.naturalHeight !== w)) return null;
+        const canvas = canvasOf(w, w);
+        const g = canvas.getContext('2d', { willReadFrequently: true });
+        g.imageSmoothingEnabled = false;
+        g.drawImage(img, 0, 0);
+        if (old) {
+          for (const [sx, sy, dx, dy] of [[0, 16, 16, 48], [40, 16, 32, 48]]) {
+            for (const [x, y, ww, hh, tx, ty] of [[4, 0, 4, 4, 4, 0], [8, 0, 4, 4, 8, 0], [0, 4, 4, 12, 8, 4], [4, 4, 4, 12, 4, 4], [8, 4, 4, 12, 0, 4], [12, 4, 4, 12, 12, 4]]) {
+              g.save();
+              g.translate((dx + tx + ww) * k, (dy + ty) * k);
+              g.scale(-1, 1);
+              g.drawImage(img, (sx + x) * k, (sy + y) * k, ww * k, hh * k, 0, 0, ww * k, hh * k);
+              g.restore();
+            }
+          }
+        }
+        for (const [x, y, ww, hh] of [[0, 0, 32, 16], [0, 16, 56, 16], [16, 48, 32, 16]]) {
+          const part = g.getImageData(x * k, y * k, ww * k, hh * k);
+          for (let i = 3; i < part.data.length; i += 4) part.data[i] = 255;
+          g.putImageData(part, x * k, y * k);
+        }
+        return { canvas };
+      })
+      .catch(() => null);
+    keep(skins, src, asking, 12);
+    asking.then((s) => s || skins.delete(src));
+    return asking;
+  }
+
+  /* ───────────── matrices (column by column, as WebGL and the game's JOML keep them) ───────────── */
+
+  const M = {
+    id: (m) => (m.fill(0), (m[0] = m[5] = m[10] = m[15] = 1), m),
+    copy: (out, m) => (out.set(m), out),
+    /** out = a · b */
+    mul(out, a, b) {
+      for (let c = 0; c < 4; c++) {
+        const [x, y, z, w] = [b[c * 4], b[c * 4 + 1], b[c * 4 + 2], b[c * 4 + 3]];
+        for (let r = 0; r < 4; r++) out[c * 4 + r] = a[r] * x + a[4 + r] * y + a[8 + r] * z + a[12 + r] * w;
+      }
+      return out;
+    },
+    move(m, x, y, z) {
+      for (let r = 0; r < 4; r++) m[12 + r] += m[r] * x + m[4 + r] * y + m[8 + r] * z;
+      return m;
+    },
+    /** m · Rz · Ry · Rx – the order the game's model parts turn in. */
+    turn(m, rx, ry, rz) {
+      if (!rx && !ry && !rz) return m;
+      const [cx, sx, cy, sy, cz, sz] = [Math.cos(rx), Math.sin(rx), Math.cos(ry), Math.sin(ry), Math.cos(rz), Math.sin(rz)];
+      const [r00, r10, r20] = [cz * cy, sz * cy, -sy];
+      const [r01, r11, r21] = [cz * sy * sx - sz * cx, sz * sy * sx + cz * cx, cy * sx];
+      const [r02, r12, r22] = [cz * sy * cx + sz * sx, sz * sy * cx - cz * sx, cy * cx];
+      for (let r = 0; r < 4; r++) {
+        const [a, b, c] = [m[r], m[4 + r], m[8 + r]];
+        m[r] = a * r00 + b * r10 + c * r20;
+        m[4 + r] = a * r01 + b * r11 + c * r21;
+        m[8 + r] = a * r02 + b * r12 + c * r22;
+      }
+      return m;
+    },
+    size(m, kx, ky = kx, kz = kx) {
+      for (let r = 0; r < 4; r++) {
+        m[r] *= kx;
+        m[4 + r] *= ky;
+        m[8 + r] *= kz;
+      }
+      return m;
+    },
+  };
+  const at = (m, x, y, z) => [m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14]];
+
+  /* ───────────── cosmetics.json → sides (core/Cosmetics.java parse / box) ───────────── */
+
+  /** Numbers per corner of a prepared side: place (3), picture (2, 0–1), the side's direction (3). */
+  const RAW = 8;
+  /** Turns a point like the game's model parts: x first, then y, then z. */
+  function spun(x, y, z, rx, ry, rz) {
+    const y1 = y * Math.cos(rx) - z * Math.sin(rx);
+    const z1 = y * Math.sin(rx) + z * Math.cos(rx);
+    const x2 = x * Math.cos(ry) + z1 * Math.sin(ry);
+    const z2 = -x * Math.sin(ry) + z1 * Math.cos(ry);
+    return [x2 * Math.cos(rz) - y1 * Math.sin(rz), x2 * Math.sin(rz) + y1 * Math.cos(rz), z2];
+  }
+  /** The sides of one box – Minecraft's own unfolding, sides without an area left out: [[4 × (x, y, z, u, v)], direction]. */
+  function boxSides([ox, oy, oz], [w, hh, d], [u, v], grow, mirror) {
+    let [x0, x1] = [ox - grow, ox + w + grow];
+    const [y0, z0, y1, z1] = [oy - grow, oz - grow, oy + hh + grow, oz + d + grow];
+    if (mirror) [x0, x1] = [x1, x0];
+    const c = [[x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0], [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]];
+    const [j, k, l, m, n, o, p, q, r] = [u, u + d, u + d + w, u + d + w + w, u + d + w + d, u + d + w + d + w, v, v + d, v + d + hh];
+    const out = [];
+    const side = (corners, u1, v1, u2, v2, dir) => {
+      const uv = [[u2, v1], [u1, v1], [u1, v2], [u2, v2]];
+      const pts = [0, 1, 2, 3].map((i) => {
+        const s = mirror ? 3 - i : i;
+        return [...c[corners[s]], ...uv[s]];
+      });
+      out.push([pts, mirror ? [-dir[0], dir[1], dir[2]] : dir]);
+    };
+    if (w * d > 0) side([5, 4, 0, 1], k, p, l, q, [0, -1, 0]), side([2, 3, 7, 6], l, q, m, p, [0, 1, 0]);
+    if (d * hh > 0) side([0, 4, 7, 3], j, q, k, r, [-1, 0, 0]);
+    if (w * hh > 0) side([1, 0, 3, 2], k, q, l, r, [0, 0, -1]);
+    if (d * hh > 0) side([5, 1, 2, 6], l, q, n, r, [1, 0, 0]);
+    if (w * hh > 0) side([4, 5, 6, 7], n, q, o, r, [0, 0, 1]);
+    return out;
+  }
+  /** Packs sides into numbers, turned and sized the way a part is; ku, kv: skin units of the picture → 0–1. */
+  function pack(sides, { rot = [0, 0, 0], scale = 1, ku = 1, kv = 1 } = {}) {
+    const out = new Float32Array(sides.length * 4 * RAW);
+    const [rx, ry, rz] = rot.map((a) => a * DEG);
+    let i = 0;
+    for (const [pts, dir] of sides) {
+      const n = spun(...dir, rx, ry, rz);
+      // a hair inside the side's own pixels, so its neighbour on the picture never bleeds in at an edge
+      const cu = (pts[0][3] + pts[2][3]) / 2;
+      const cv = (pts[0][4] + pts[2][4]) / 2;
+      for (const [x, y, z, u, v] of pts) {
+        out.set(spun(x * scale, y * scale, z * scale, rx, ry, rz), i);
+        out[i + 3] = (u + Math.sign(cu - u) * 0.015) * ku;
+        out[i + 4] = (v + Math.sign(cv - v) * 0.015) * kv;
+        out.set(n, i + 5);
+        i += RAW;
+      }
+    }
+    return out;
+  }
+
+  const WING = { rest: 24, spread: 8, idle: 5, beat: 26, tempo: 1, lag: 0.55, curl: 1.2, lift: 0.5, shape: 0, shiver: 0, tuck: 26 };
+  const builtItems = new Map();
+  /** A cosmetic ready to be moved and drawn: { id, slot, file, frames, fps, parts, walks, hover, gait, wing, top, bottom } – null when unknown. */
+  function itemOf(slot, id) {
+    const key = `${slot}/${id}`;
+    if (builtItems.has(key)) return builtItems.get(key);
+    const raw = window.HS_FIGURE?.items?.[key];
+    if (!raw) return null;
+    const [ku, kv] = [raw.d / raw.t[0], raw.d / raw.t[1]];
+    const parts = raw.p.map((p) => ({
+      bone: p.b, x: p.o[0], y: p.o[1], z: p.o[2], anim: p.a ?? '', on: p.u ?? -1, phase: p.f ?? 0, rate: p.v ?? 1, glow: p.l !== undefined ? Boolean(p.l) : Boolean(raw.l), clear: Boolean(p.c), arms: p.w ?? '',
+      quads: pack(p.x.flatMap((b) => boxSides(b.slice(0, 3), b.slice(3, 6), b.slice(6, 8), b[8] ?? 0, Boolean(b[9]))), { rot: p.r, scale: p.s, ku, kv }),
+    }));
+    let [top, bottom] = [Infinity, -Infinity];
+    for (const p of parts) {
+      if (['orbit', 'glint', 'glow', 'flicker', 'blink', 'shimmer'].includes(p.anim)) continue; // (they come and go)
+      for (let i = 1; i < p.quads.length; i += RAW) {
+        top = Math.min(top, p.y + p.quads[i]);
+        bottom = Math.max(bottom, p.y + p.quads[i]);
+      }
+    }
+    const item = { id, slot, file: raw.f ?? id, frames: raw.n ?? 1, fps: raw.fps ?? 10, parts, walks: Boolean(raw.m), hover: raw.h ?? 1.5, gait: raw.g ?? 'trot', wing: { ...WING, ...raw.w }, top: Number.isFinite(top) ? top : 0, bottom: Number.isFinite(bottom) ? bottom : 0 };
+    builtItems.set(key, item);
+    return item;
+  }
+  /** How a part is drawn: 'solid' cut out and lit; 'lit' at its full colour and see-through; 'soft' only light laid over; 'clear' see-through but lit. */
+  const wayOf = (p) => (p.clear ? 'clear' : !p.glow ? 'solid' : ['glow', 'glint', 'pulse'].includes(p.anim) ? 'soft' : 'lit');
+
+  /* ───────────── how things move (core/Cosmetics.java animate / animatePet) ───────────── */
+
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const clamp = (v, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, v));
+  function wave(phase, shape) {
+    if (shape === 1) return Math.sin(phase + 0.55 * Math.sin(phase));
+    if (shape === 2) {
+      const rest = clamp(0.4 + 1.5 * Math.sin(phase / 3.5));
+      return Math.sin(phase) * rest + 0.6 * (1 - rest);
+    }
+    return Math.sin(phase);
+  }
+  const bob = (t) => Math.sin((t * TAU) / 64) * 0.7;
+  /** out: dx, dy, dz (pixels), rx, ry, rz, size, how solid. t: ticks. m: { flight (how far they beat), open (how far wings are spread), beat, swingX, swingZ }. */
+  function animate(item, p, m, t, out) {
+    out[0] = out[1] = out[2] = out[3] = out[4] = out[5] = 0;
+    out[6] = out[7] = 1;
+    switch (p.anim) {
+      case 'flapL': case 'flapR': case 'foldL': case 'foldR': {
+        const w = item.wing;
+        const left = p.anim.endsWith('L');
+        const root = p.anim.startsWith('flap');
+        const sign = left ? 1 : -1;
+        const f = m.flight;
+        const seg = root ? 0 : Math.max(1, p.phase);
+        const phase = m.beat * w.tempo;
+        const amp = lerp(w.idle, w.beat, f);
+        const here = wave(phase - w.lag * seg, w.shape);
+        const lift = wave(phase - w.lag * seg - 0.7, w.shape);
+        const shiver = w.shiver ? w.shiver * Math.sin(t * 1.7 + seg * 2.3 + (left ? 0 : 1.9)) * (0.5 + 0.5 * Math.sin(t * 0.23 + seg)) : 0;
+        if (root) {
+          const sweep = Math.max(lerp(w.rest, w.spread, m.open), amp - 3);
+          out[4] = -(sweep - amp * here + shiver) * sign * DEG;
+          out[5] = -(7 + 5 * f + w.lift * amp * lift) * sign * DEG;
+        } else {
+          const before = wave(phase - w.lag * (seg - 1), w.shape);
+          const liftBefore = wave(phase - w.lag * (seg - 1) - 0.7, w.shape);
+          out[4] = -(lerp(7, 2, m.open) - w.curl * amp * (here - before) + shiver) * sign * DEG;
+          out[5] = -(0.5 * w.curl * w.lift * amp * (lift - liftBefore)) * sign * DEG;
+        }
+        break;
+      }
+      case 'bob':
+        out[1] = bob(t);
+        if (p.rate !== 1 || p.phase !== 0) {
+          out[4] = ((t * TAU) / 220) * p.rate + p.phase;
+          out[3] = Math.sin((t * TAU) / 97) * 0.035;
+          out[5] = Math.cos((t * TAU) / 131) * 0.035;
+        }
+        break;
+      case 'glow': {
+        const breath = Math.sin((t * TAU) / 46 + p.phase);
+        out[1] = bob(t);
+        out[6] = 1 + 0.07 * breath;
+        out[7] = 0.8 + 0.2 * breath;
+        break;
+      }
+      case 'orbit': {
+        const round = ((t * TAU) / 110) * p.rate + p.phase;
+        const far = Math.hypot(p.x, p.z);
+        out[0] = Math.sin(round) * far - p.x;
+        out[2] = Math.cos(round) * far - p.z;
+        out[1] = bob(t) + Math.sin((t * TAU) / 37 + p.phase * 2) * 0.9;
+        out[4] = round;
+        const twinkle = Math.sin((t * TAU) / 17 + p.phase * 3);
+        out[6] = 0.75 + 0.35 * twinkle;
+        out[7] = 0.7 + 0.3 * twinkle;
+        break;
+      }
+      case 'dangle':
+        out[3] = (m.swingX + 0.05 * Math.sin(t * 0.071 + p.phase)) * p.rate;
+        out[5] = (m.swingZ + 0.04 * Math.sin(t * 0.053 + p.phase + 1)) * p.rate;
+        break;
+      case 'twitch': {
+        const u = (t + p.phase * 37) % (83 * p.rate);
+        const flick = u < 9 ? Math.sin((u / 9) * TAU) * (1 - u / 9) : 0;
+        out[5] = flick * 0.3 * (p.phase % 2 === 0 ? 1 : -1);
+        out[3] = Math.abs(flick) * 0.12 + m.swingX * 0.3;
+        break;
+      }
+      default:
+        shared(p, t, out);
+    }
+  }
+  function shared(p, t, out) {
+    switch (p.anim) {
+      case 'spin':
+        out[4] = ((t * TAU) / 220) * p.rate + p.phase;
+        return true;
+      case 'float':
+        out[1] = Math.sin((t * TAU) / 71 + p.phase) * 1.3 * p.rate;
+        out[5] = Math.sin((t * TAU) / 113 + p.phase * 1.7) * 0.07 * p.rate;
+        out[3] = Math.cos((t * TAU) / 97 + p.phase) * 0.05 * p.rate;
+        return true;
+      case 'shimmer': {
+        const breath = Math.sin((t * TAU) / 52 + p.phase);
+        out[6] = 1 + 0.025 * breath;
+        out[7] = 0.62 + 0.3 * breath * p.rate;
+        out[4] = ((t * TAU) / 400) * p.rate;
+        return true;
+      }
+      case 'rotor':
+        out[4] = t * 1.9 * p.rate + p.phase;
+        return true;
+      case 'flicker': {
+        const n = Math.sin(t * 0.9 + p.phase) * 0.5 + Math.sin(t * 1.63 + p.phase * 1.7) * 0.3 + Math.sin(t * 2.71 + p.phase * 0.6) * 0.2;
+        out[6] = 0.85 + 0.3 * n;
+        out[7] = clamp(0.8 + 0.35 * n, 0.35);
+        return true;
+      }
+      case 'pulse':
+        out[7] = 0.45 + 0.55 * Math.exp((-3.5 * ((t + p.phase) % 10)) / 10);
+        return true;
+      case 'glint': {
+        const g = Math.sin((t * TAU) / (64 * p.rate) + p.phase);
+        const k = g < 0.84 ? 0 : (g - 0.84) / 0.16;
+        out[6] = 0.3 + 0.9 * k;
+        out[7] = k;
+        out[5] = t * 0.12;
+        return true;
+      }
+      default:
+        return false;
+    }
+  }
+  /** A pet waiting beside its player: it breathes, looks round, wags, blinks (the game's own moves, standing still). */
+  function animatePet(item, p, t, out) {
+    out[0] = out[1] = out[2] = out[3] = out[4] = out[5] = 0;
+    out[6] = out[7] = 1;
+    if (shared(p, t, out)) return;
+    const on = p.on >= 0 ? item.parts[p.on] : null;
+    const sign = p.anim.endsWith('L') ? 1 : -1;
+    const lookYaw = 0.42 * Math.sin((t * TAU) / 150) + 0.16 * Math.sin((t * TAU) / 41);
+    const lookPitch = 0.13 * Math.sin((t * TAU) / 97);
+    const flap = t * 0.42;
+    switch (p.anim) {
+      case 'blink': {
+        const u = (t + p.phase) % 97;
+        const w = (t + p.phase) % 233;
+        out[7] = u < 3 || (w > 120 && w < 123) || (w > 127 && w < 129.5) ? 1 : 0;
+        break;
+      }
+      case 'ear': {
+        const u = (t + p.phase * 41) % (109 * p.rate);
+        const flick = u < 8 ? Math.sin((u / 8) * TAU) * (1 - u / 8) : 0;
+        out[5] = flick * 0.38 * (p.phase % 2 === 0 ? 1 : -1);
+        out[3] = Math.abs(flick) * 0.1;
+        break;
+      }
+      case 'wisp':
+        out[3] = Math.sin((t * TAU) / 34 + p.phase) * 0.22 * p.rate;
+        out[5] = Math.sin((t * TAU) / 47 + p.phase * 1.7) * 0.16 * p.rate;
+        break;
+      case 'tail': {
+        const period = item.walks ? 22 : 32;
+        if (on?.anim === 'tail') {
+          out[4] = Math.sin(((t - 3.2) * TAU) / period) * 0.26;
+          out[3] = 0.1 * Math.sin(((t - 3.2) * TAU) / (period * 2));
+        } else if (item.walks) out[4] = Math.sin((t * TAU) / period) * (item.gait === 'trot' ? 0.2 : 0.3);
+        else out[4] = Math.sin((t * TAU) / period) * 0.28;
+        break;
+      }
+      case 'beatL': case 'beatR':
+        if (item.gait === 'waddle') {
+          const u = (t + (sign > 0 ? 0 : 7)) % 140;
+          out[5] = -(0.1 + 0.7 * (u < 16 ? Math.abs(Math.sin((u / 16) * Math.PI * 3)) * (1 - u / 16) : 0)) * sign;
+        } else if (on && /^beat/.test(on.anim)) out[5] = (6 + 20 * (Math.sin(flap - 0.9) - Math.sin(flap))) * -sign * DEG;
+        else {
+          out[4] = -18 * sign * DEG;
+          out[5] = (12 + 24 * Math.sin(flap)) * -sign * DEG;
+        }
+        break;
+      case 'buzzL': case 'buzzR':
+        out[5] = (14 + 22 * Math.sin((t * TAU) / 2.6)) * -sign * DEG;
+        break;
+      case 'legFL': case 'legFR': case 'legBL': case 'legBR':
+        if (!item.walks) out[3] = Math.sin(t * 0.11 + (p.anim[3] === 'F' ? 0 : 1.3)) * 0.08;
+        break;
+      case 'head':
+        if (item.gait === 'hop') out[1] = Math.sin((t * TAU) / 33 + 1) * 0.13;
+        else {
+          out[3] = lookPitch;
+          out[4] = lookYaw;
+        }
+        break;
+      case 'body':
+        if (item.walks) {
+          if (item.gait === 'waddle') out[5] = Math.sin((t * TAU) / 90) * 0.02;
+          else if (item.gait === 'hop') {
+            out[6] = 1 + Math.sin((t * TAU) / 33) * 0.025;
+            out[4] = lookYaw * 0.6;
+          } else out[1] = Math.sin(t * 0.09) * 0.05;
+        } else {
+          out[1] = Math.sin((t * TAU) / 46) * 0.56;
+          if (item.id === 'ghost') {
+            out[5] = Math.sin((t * TAU) / 70) * 0.09;
+            out[4] = lookYaw;
+            out[3] = lookPitch;
+          } else if (item.id === 'minihammer') {
+            out[5] = Math.sin((t * TAU) / 58) * 0.14;
+            out[4] = lookYaw;
+            out[3] = lookPitch;
+          } else if (item.id === 'bee') {
+            out[5] = Math.sin((t * TAU) / 17) * 0.07;
+            out[1] += Math.sin((t * TAU) / 9) * 0.19;
+          } else if (item.gait === 'hover') {
+            out[5] = Math.sin((t * TAU) / 83) * 0.07;
+            out[4] = lookYaw;
+            out[3] = lookPitch * 0.6;
+          } else if (item.gait === 'flutter') {
+            out[1] += -Math.sin(flap) * 0.35;
+            out[5] = Math.sin((t * TAU) / 29) * 0.05;
+          }
+        }
+        break;
+      default:
+    }
+  }
+  const scratch = new Float32Array(8);
+  /** The matrix of part i of a thing on its bone at this moment (its pivot and movement on top of the part it hangs on); false: not there now. */
+  function partMatrix(item, i, move, lift, out) {
+    const p = item.parts[i];
+    let [px, py, pz] = [p.x, p.y + lift, p.z];
+    if (p.on >= 0 && p.on < i) {
+      if (!partMatrix(item, p.on, move, lift, out)) return false;
+      const q = item.parts[p.on];
+      px -= q.x;
+      py -= q.y + lift;
+      pz -= q.z;
+    } else M.id(out);
+    move(item, p, scratch);
+    if (scratch[7] <= 0.004 || scratch[6] <= 0.004) return false;
+    M.move(out, px + scratch[0], py + scratch[1], pz + scratch[2]);
+    M.turn(out, scratch[3], scratch[4], scratch[5]);
+    if (scratch[6] !== 1) M.size(out, scratch[6]);
+    return true;
+  }
+
+  /* ───────────── the player model and its poses ───────────── */
+
+  const JOINTS = { head: [0, 0, 0], body: [0, 0, 0], rightArm: [-5, 2, 0], leftArm: [5, 2, 0], rightLeg: [-1.9, 12, 0], leftLeg: [1.9, 12, 0], root: [0, 0, 0] };
+  const BONES = Object.keys(JOINTS);
+  const playerParts = new Map();
+  /** The skin's boxes on their bones, both layers (the second a little bigger). */
+  function playerOf(slim) {
+    const key = slim ? 'slim' : 'classic';
+    if (playerParts.has(key)) return playerParts.get(key);
+    const wide = slim ? 3 : 4;
+    const parts = [
+      ['head', [-4, -8, -4], [8, 8, 8], [0, 0], [32, 0], 0.5],
+      ['body', [-4, 0, -2], [8, 12, 4], [16, 16], [16, 32], 0.25],
+      ['rightArm', [slim ? -2 : -3, -2, -2], [wide, 12, 4], [40, 16], [40, 32], 0.25],
+      ['leftArm', [-1, -2, -2], [wide, 12, 4], [32, 48], [48, 48], 0.25],
+      ['rightLeg', [-2, 0, -2], [4, 12, 4], [0, 16], [0, 32], 0.25],
+      ['leftLeg', [-2, 0, -2], [4, 12, 4], [16, 48], [0, 48], 0.25],
+    ].flatMap(([bone, from, size, uv, over, grow]) => [
+      { bone, quads: pack(boxSides(from, size, uv, 0, false), { ku: 1 / 64, kv: 1 / 64 }) },
+      { bone, quads: pack(boxSides(from, size, over, grow, false), { ku: 1 / 64, kv: 1 / 64 }), over: true },
+    ]);
+    playerParts.set(key, parts);
+    return parts;
+  }
+
+  /**
+   * The ways the figure stands; every joint in radians, moved a little by the breath (b: slow −1…1). grip: how the item
+   * lies in the hand – [turn in its own plane, turn round the blade, tilt].
+   */
+  const POSES = {
+    /** Easy, the item at one's side, pointing up. */
+    stand: (b, s) => ({ head: [0.02 + b * 0.012, 0, 0], body: [0, 0, 0], rightArm: [s.item ? -0.36 + b * 0.02 : b * 0.03, 0.1, 0.1 + b * 0.03], leftArm: [s.shield ? -0.42 : -b * 0.03, 0, -0.1 - b * 0.03], rightLeg: [0, 0.03, 0.02], leftLeg: [0, -0.03, -0.02], grip: [0.1, 0.3, 0.16] }),
+    /** On the podium: the item raised high. */
+    hero: (b, s) => ({ head: [-0.06 + b * 0.015, 0.04, 0], body: [0, 0, 0], rightArm: s.item ? [-2.86 + b * 0.03, 0.1, 0.2] : [-0.1, 0, 0.32 + b * 0.03], leftArm: [0.1, 0, -0.34 - b * 0.03], rightLeg: [-0.05, 0.08, 0.05], leftLeg: [0.05, -0.1, -0.06], grip: [-2.3, 0.3, 0.12], raised: true }),
+    /** Arms a little open: clothes, gloves and what is on the back show. */
+    show: (b, s) => ({ head: [0.01 + b * 0.012, 0, 0], body: [0, 0, 0], rightArm: [s.item ? -0.36 + b * 0.02 : 0.02, 0.05, 0.26 + b * 0.04], leftArm: [s.shield ? -0.42 : -0.02, -0.05, -0.26 - b * 0.04], rightLeg: [0, 0.05, 0.05], leftLeg: [0, -0.05, -0.05], grip: [0.1, 0.3, 0.16] }),
+    /** A step forward, for Graj. */
+    walk: (b, s) => ({ head: [0, 0, 0], body: [0.02, 0, 0], rightArm: [s.item ? -0.5 + b * 0.02 : 0.35, 0, 0.08], leftArm: [-0.35, 0, -0.08], rightLeg: [-0.35, 0, 0], leftLeg: [0.35, 0, 0], grip: [0.1, 0.3, 0.16] }),
+  };
+
+  /* ───────────── the item in the hand ───────────── */
+
+  const builtSkins = new Map();
+  /** A 16 × 16 picture as a thing one pixel thick: both sides and every edge between a full and an empty pixel. */
+  function extrude(canvas, frames) {
+    const w = canvas.width;
+    const hh = Math.round(canvas.height / frames);
+    const data = canvas.getContext('2d').getImageData(0, 0, w, hh).data;
+    const full = (x, y) => x >= 0 && y >= 0 && x < w && y < hh && data[(y * w + x) * 4 + 3] > 25;
+    const k = 16 / w;
+    const sides = [];
+    const push = (pts, dir) => sides.push([pts, dir]);
+    // place: x to the right, y up, z towards us at 8.5 – as an item model of the game
+    const X = (x) => x * k;
+    const Y = (y) => 16 - y * k;
+    push([[16, 16, 8.5, w, 0], [0, 16, 8.5, 0, 0], [0, 0, 8.5, 0, hh], [16, 0, 8.5, w, hh]], [0, 0, 1]);
+    push([[0, 16, 7.5, 0, 0], [16, 16, 7.5, w, 0], [16, 0, 7.5, w, hh], [0, 0, 7.5, 0, hh]], [0, 0, -1]);
+    const run = (rows, cols, edge, make) => {
+      for (let a = 0; a < rows; a++) {
+        let from = -1;
+        for (let b = 0; b <= cols; b++) {
+          const on = b < cols && edge(a, b);
+          if (on && from < 0) from = b;
+          if (!on && from >= 0) {
+            make(a, from, b);
+            from = -1;
+          }
+        }
+      }
+    };
+    run(hh, w, (y, x) => full(x, y) && !full(x, y - 1), (y, a, b) => push([[X(b), Y(y), 7.5, b, y + 0.5], [X(a), Y(y), 7.5, a, y + 0.5], [X(a), Y(y), 8.5, a, y + 0.5], [X(b), Y(y), 8.5, b, y + 0.5]], [0, 1, 0]));
+    run(hh, w, (y, x) => full(x, y) && !full(x, y + 1), (y, a, b) => push([[X(a), Y(y + 1), 7.5, a, y + 0.5], [X(b), Y(y + 1), 7.5, b, y + 0.5], [X(b), Y(y + 1), 8.5, b, y + 0.5], [X(a), Y(y + 1), 8.5, a, y + 0.5]], [0, -1, 0]));
+    run(w, hh, (x, y) => full(x, y) && !full(x - 1, y), (x, a, b) => push([[X(x), Y(a), 7.5, x + 0.5, a], [X(x), Y(a), 8.5, x + 0.5, a], [X(x), Y(b), 8.5, x + 0.5, b], [X(x), Y(b), 7.5, x + 0.5, b]], [-1, 0, 0]));
+    run(w, hh, (x, y) => full(x, y) && !full(x + 1, y), (x, a, b) => push([[X(x + 1), Y(a), 8.5, x + 0.5, a], [X(x + 1), Y(a), 7.5, x + 0.5, a], [X(x + 1), Y(b), 7.5, x + 0.5, b], [X(x + 1), Y(b), 8.5, x + 0.5, b]], [1, 0, 0]));
+    return pack(sides, { ku: 1 / w, kv: 1 / (hh * frames) });
+  }
+  /** The boxes of a 3D item model (a shield, a trident) by picture and light: [{ quads, glow, lit }]. */
+  function modelSides(model, frames) {
+    const groups = new Map();
+    for (const b of model.boxes) {
+      const [x0, y0, z0] = b.f;
+      const [x1, y1, z1] = b.t;
+      const FACE = {
+        n: [[[x1, y1, z0], [x0, y1, z0], [x0, y0, z0], [x1, y0, z0]], [0, 0, -1]],
+        s: [[[x0, y1, z1], [x1, y1, z1], [x1, y0, z1], [x0, y0, z1]], [0, 0, 1]],
+        w: [[[x0, y1, z0], [x0, y1, z1], [x0, y0, z1], [x0, y0, z0]], [-1, 0, 0]],
+        e: [[[x1, y1, z1], [x1, y1, z0], [x1, y0, z0], [x1, y0, z1]], [1, 0, 0]],
+        u: [[[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]], [0, 1, 0]],
+        d: [[[x0, y0, z1], [x1, y0, z1], [x1, y0, z0], [x0, y0, z0]], [0, -1, 0]],
+      };
+      for (const [side, [u1, v1, u2, v2, glow]] of Object.entries(b.u)) {
+        const [pts, dir] = FACE[side];
+        const uv = [[u1, v1], [u2, v1], [u2, v2], [u1, v2]];
+        const turnBox = (p) => {
+          if (!b.r) return p;
+          const [axis, angle, ox, oy, oz] = b.r;
+          const q = spun(p[0] - ox, p[1] - oy, p[2] - oz, axis === 'x' ? angle * DEG : 0, axis === 'y' ? angle * DEG : 0, axis === 'z' ? angle * DEG : 0);
+          return [q[0] + ox, q[1] + oy, q[2] + oz];
+        };
+        const n = b.r ? turnBox([dir[0] + b.r[2], dir[1] + b.r[3], dir[2] + b.r[4]]).map((v, i) => v - b.r[2 + i]) : dir;
+        const key = `${glow ? 'glow' : 'main'}|${b.l ? 1 : 0}`;
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push([pts.map((p, i) => [...turnBox(p), ...uv[i]]), n]);
+      }
+    }
+    return [...groups].map(([key, sides]) => ({ glow: key.startsWith('glow'), lit: key.endsWith('1'), quads: pack(sides, { ku: 1 / 16, kv: 1 / (16 * frames) }) }));
+  }
+  /** An item skin ready to draw: { id, slot, frames, ms, parts, model, glowPic } – null when unknown. */
+  async function skinItem(id) {
+    if (builtSkins.has(id)) return builtSkins.get(id);
+    const raw = window.HS_FIGURE?.skins?.[id];
+    const pic = raw && (await picOf(`i/${id}`));
+    if (!pic) return null;
+    const frames = raw.n ?? 1;
+    const item = { id, slot: raw.slot, frames, ms: raw.ms ?? 100, model: raw.model ?? null, glowPic: raw.glow ? await picOf(`i/${id}_glow`) : null, parts: raw.model ? modelSides(raw.model, frames) : [{ glow: false, lit: false, quads: extrude(pic.canvas, frames) }] };
+    builtSkins.set(id, item);
+    return item;
+  }
+
+  /* ───────────── specks, trails, engraving ───────────── */
+
+  /** Small pictures of one or two shades each, 8 × 8, drawn big and sharp like the game's particles. */
+  const SPRITES = {
+    sparks: ['...1....', '...1....', '..121...', '1122211.', '..121...', '...1....', '...1....', '........'],
+    snow: ['...1....', '.1.1.1..', '..121...', '1122211.', '..121...', '.1.1.1..', '...1....', '........'],
+    hearts: ['........', '.11.11..', '1221221.', '1222221.', '.12221..', '..121...', '...1....', '........'],
+    stars: ['...1....', '..121...', '1112111.', '.12221..', '.12121..', '.1...1..', '........', '........'],
+    bubbles: ['..111...', '.1...1..', '1.22..1.', '1.2...1.', '1.....1.', '.1...1..', '..111...', '........'],
+    leaves: ['.....11.', '...1221.', '..12221.', '.122121.', '.12121..', '.1211...', '.21.....', '2.......'],
+    notes: ['...111..', '...1..1.', '...1..1.', '...1....', '.111....', '1221....', '1221....', '.11.....'],
+    embers: ['........', '..11....', '.1221...', '.1221...', '..11....', '........', '........', '........'],
+    flame: ['...1....', '..11....', '..121...', '.1221.1.', '.122211.', '.122221.', '..1221..', '...11...'],
+    dot: ['........', '..111...', '.12221..', '.12221..', '.12221..', '..111...', '........', '........'],
+    glyph: ['.1111...', '.1..1...', '.1..11..', '.1111...', '...1....', '.1.1.1..', '..111...', '........'],
+    petal: ['...11...', '..1221..', '.12221..', '.1221...', '..11....', '........', '........', '........'],
+  };
+  const SPRITE_IDS = Object.keys(SPRITES);
+  /** What each kind of speck looks like without a colour of its own, and how it moves (pixels a second). */
+  const SPECK = {
+    sparks: { colors: ['ffe9a8', 'ffc64d'], rise: 5, wide: 4, size: 2.3, glow: 0.9, spin: 0 },
+    snow: { colors: ['ffffff', 'd9f2ff'], rise: -4, wide: 2.5, size: 2.2, glow: 0.35, spin: 0.6 },
+    hearts: { colors: ['ff6b8b', 'ff9ab0'], rise: 5, wide: 2, size: 2.7, glow: 0.4, spin: 0 },
+    stars: { colors: ['fff2a8', 'ffd94d'], rise: 2.5, wide: 3, size: 2.5, glow: 0.8, spin: 0.8 },
+    bubbles: { colors: ['c9f1ff', '8fdcff'], rise: 6, wide: 2, size: 2.8, glow: 0.3, spin: 0 },
+    leaves: { colors: ['9be36b', '5fb344'], rise: -5, wide: 4, size: 2.7, glow: 0.05, spin: 1.6 },
+    notes: { colors: ['ff8ad8', '8ad0ff', 'b6ff8a', 'ffd98a'], rise: 5, wide: 3, size: 3, glow: 0.45, spin: 0 },
+    embers: { colors: ['ffb35c', 'ff7a2a'], rise: 7, wide: 3, size: 1.9, glow: 1, spin: 0 },
+  };
+  const TRAIL_SPRITE = { end_rod: ['stars', 'ffffff', 1], flame: ['flame', 'ffb14d', 1], small_flame: ['flame', 'ff9a3c', 0.8], heart: ['hearts', 'ff5c7c', 0.4], snowflake: ['snow', 'ffffff', 0.4], note: ['notes', '7df06b', 0.5], electric_spark: ['sparks', 'fff6c8', 1], enchant: ['glyph', 'c9b3ff', 0.7], firework: ['sparks', 'ffffff', 1], cherry: ['petal', 'ffb7d9', 0.1] };
+  let sheet = null;
+  function spriteSheet() {
+    if (sheet) return sheet;
+    const canvas = canvasOf(8 * SPRITE_IDS.length, 8);
+    const g = canvas.getContext('2d');
+    SPRITE_IDS.forEach((id, n) => SPRITES[id].forEach((row, y) => [...row].forEach((c, x) => {
+      if (c === '.') return;
+      g.fillStyle = c === '2' ? '#fff' : 'rgba(255,255,255,.72)';
+      g.fillRect(n * 8 + x, y, 1, 1);
+    })));
+    sheet = { canvas };
+    return sheet;
+  }
+  /** A number 0–1 that is always the same for the same speck (n) and its same life (life). */
+  const dice = (n, life, salt) => {
+    const x = Math.sin(n * 127.1 + life * 311.7 + salt * 74.7) * 43758.5453;
+    return x - Math.floor(x);
+  };
+  const rgbOf = (hexText) => [0, 2, 4].map((i) => parseInt(hexText.slice(i, i + 2), 16) / 255);
+
+  /** Where the letters lie on each item: from, to and their height on its 16 × 16 picture (a shield: across its front). */
+  const ENGRAVE = { sword: [[5.6, 11.4], [13.6, 3.4], 2.1], pickaxe: [[3.2, 13.4], [10.6, 6], 1.7], axe: [[3.2, 13.4], [10.2, 6.4], 1.7], bow: [[3.4, 11.6], [11.4, 3.6], 1.7] };
+  const words = new Map();
+  /** The letters as a picture: white with a soft light round them. */
+  function lettersOf(text) {
+    if (words.has(text)) return words.get(text);
+    const canvas = canvasOf(512, 96);
+    const g = canvas.getContext('2d');
+    g.font = '800 62px HammerMlotek, Montserrat, system-ui, sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    const wide = g.measureText(text).width;
+    const k = Math.min(1, 484 / wide);
+    g.translate(256, 50);
+    g.scale(k, 1);
+    g.lineJoin = 'round';
+    g.strokeStyle = 'rgba(10,14,34,.82)';
+    g.lineWidth = 15;
+    g.strokeText(text, 0, 2);
+    g.fillStyle = '#fff';
+    g.fillText(text, 0, 0);
+    return keep(words, text, { canvas, part: Math.min(1, (wide * k + 26) / 512), smooth: true }, 24);
+  }
+
+  /* ───────────── what a figure wears, ready to draw ───────────── */
+
+  const wornIds = (look) => ORDER.filter((slot) => look?.[slot]).map((slot) => [slot, look[slot]]);
+  /** Which item the hand holds: the one asked for (look.hold), else the first that is worn (a shield goes to the other arm). */
+  function heldIds(look) {
+    const has = (slot) => (look?.[slot] ? look[slot] : null);
+    const main = look?.hold && look.hold !== 'shield' && has(look.hold) ? look.hold : look?.hold === 'shield' ? null : ['sword', 'trident', 'axe', 'pickaxe', 'bow'].find(has);
+    return { main: main ? [main, look[main]] : null, off: has('shield') && (!look.hold || look.hold === 'shield') ? ['shield', look.shield] : null };
+  }
+  /**
+   * Everything a figure needs for its frames: { skin, slim, pieces: [{ slot, item, pics, forge }], main, off, cape, pet,
+   * trail } – every picture is loaded by then. look: ids by slot; cape: an id, or { id?, src, frames, fps }; forge:
+   * { slot: { color, glow, specks, text } }. What this launcher has no model for is left out.
+   */
+  async function dress(skin, slim, look) {
+    await load();
+    const forge = (slot) => (FORGE?.shows(look?.forge?.[slot]) ? look.forge[slot] : null);
+    const cosmetic = async (slot, id) => {
+      const item = itemOf(slot, id);
+      if (!item) return null;
+      const f = forge(slot);
+      const files = Array.from({ length: item.frames }, (_, n) => `c/${item.file}${n ? `_f${n}` : ''}`);
+      const loaded = (await Promise.all(files.map((file) => picOf(file)))).map((pic, n) => inColor(pic, files[n], f?.color)).filter(Boolean);
+      return loaded.length ? { slot, item, pics: loaded, forge: f } : null;
+    };
+    const held = heldIds(look);
+    const inHand = async (pair) => {
+      const item = pair ? await skinItem(pair[1]) : null;
+      if (!item) return null;
+      const f = forge(pair[0]);
+      return { slot: pair[0], item, pic: inColor(await picOf(`i/${item.id}`), `i/${item.id}`, f?.color), glowPic: item.glowPic ? inColor(item.glowPic, `i/${item.id}_glow`, f?.color) : null, forge: f };
+    };
+    const capeOf = async () => {
+      const c = typeof look?.cape === 'string' ? { id: look.cape } : look?.cape;
+      if (!c || (!c.id && !c.src)) return null;
+      const known = c.id && window.HS_FIGURE.capes?.[c.id];
+      const key = known ? `cape/${c.id}` : `cape/src:${c.src}`;
+      const pic = known || c.src ? await picOf(key, known ? null : c.src) : null;
+      const f = forge('cape');
+      return pic ? { slot: 'cape', pic: inColor(pic, key, f?.color), frames: known ? (known.n ?? 1) : (c.frames ?? 1), fps: known ? (known.fps ?? 10) : (c.fps ?? 10), forge: f } : null;
+    };
+    const [pieces, main, off, cape, pet] = await Promise.all([Promise.all(wornIds(look).map(([slot, id]) => cosmetic(slot, id))), inHand(held.main), inHand(held.off), capeOf(), look?.pet ? cosmetic('pet', look.pet) : null]);
+    const trail = window.HS_FIGURE.trails?.[look?.trail];
+    return { skin, slim, pieces: pieces.filter(Boolean), main, off, cape, pet, trail: trail ? { particles: trail, forge: forge('trail') } : null };
+  }
+
+  /* ───────────── a frame as triangles ───────────── */
+
+  /** Numbers per corner: place (3), picture (2), direction (3; 0 = always bright), colour (4), light it gives off (4). */
+  const STRIDE = 16;
+  /** Collects the sides of a frame in batches of one picture and one way of drawing. */
+  function collector() {
+    let data = new Float32Array(STRIDE * 6 * 1200);
+    let n = 0;
+    let batches = [];
+    let now = null;
+    return {
+      start: () => ((n = 0), (batches = []), (now = null)),
+      batch(pic, way) {
+        if (now && now.pic === pic && now.way === way) return;
+        now = { pic, way, from: n, count: 0 };
+        batches.push(now);
+      },
+      room(quads) {
+        if ((n + quads * 6) * STRIDE > data.length) {
+          const more = new Float32Array(Math.max(data.length * 2, (n + quads * 6) * STRIDE));
+          more.set(data);
+          data = more;
+        }
+      },
+      /** One corner. */
+      put(x, y, z, u, v, nx, ny, nz, c, g) {
+        const o = n * STRIDE;
+        data[o] = x; data[o + 1] = y; data[o + 2] = z; data[o + 3] = u; data[o + 4] = v; data[o + 5] = nx; data[o + 6] = ny; data[o + 7] = nz;
+        data[o + 8] = c[0]; data[o + 9] = c[1]; data[o + 10] = c[2]; data[o + 11] = c[3]; data[o + 12] = g[0]; data[o + 13] = g[1]; data[o + 14] = g[2]; data[o + 15] = g[3];
+        n += 1;
+        now.count += 1;
+      },
+      get data() { return data; },
+      get count() { return n; },
+      get batches() { return batches; },
+    };
+  }
+  const WHITE = [1, 1, 1, 1];
+  const DARK = [0, 0, 0, 0];
+  const corner = [0, 1, 2, 0, 2, 3];
+  /** Prepared sides (RAW numbers per corner) through a matrix into the frame. shade: darker towards the lower end. */
+  function putQuads(out, quads, m, { color = WHITE, glow = DARK, lit = false, dv = 0, shade = null } = {}) {
+    const count = quads.length / RAW / 4;
+    out.room(count);
+    for (let q = 0; q < count; q++) {
+      const base = q * 4 * RAW;
+      let [nx, ny, nz] = [0, 0, 0];
+      if (!lit) {
+        const [a, b, c] = [quads[base + 5], quads[base + 6], quads[base + 7]];
+        nx = m[0] * a + m[4] * b + m[8] * c;
+        ny = m[1] * a + m[5] * b + m[9] * c;
+        nz = m[2] * a + m[6] * b + m[10] * c;
+        const len = Math.hypot(nx, ny, nz) || 1;
+        nx /= len; ny /= len; nz /= len;
+      }
+      for (const i of corner) {
+        const o = base + i * RAW;
+        const [x, y, z] = [quads[o], quads[o + 1], quads[o + 2]];
+        let c = color;
+        if (shade) {
+          const k = 1 - shade[2] * clamp((y - shade[0]) / shade[1]);
+          c = [color[0] * k, color[1] * k, color[2] * k, color[3]];
+        }
+        out.put(m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14], quads[o + 3], quads[o + 4] + dv, nx, ny, nz, c, glow);
+      }
+    }
+  }
+  const SHADE = { head: [-8, 8, 0.1], body: [0, 12, 0.13], rightArm: [-2, 12, 0.12], leftArm: [-2, 12, 0.12], rightLeg: [0, 12, 0.2], leftLeg: [0, 12, 0.2] };
+  const breathing = (t) => Math.sin((t * TAU) / 72);
+
+  const bones = Object.fromEntries(BONES.map((b) => [b, new Float32Array(16)]));
+  const tmp = new Float32Array(16);
+  const tmp2 = new Float32Array(16);
+
+  /**
+   * Fills `out` with one moment of a figure (ms: the time). st: { pose, head: [yaw, pitch] on top of the pose, right and
+   * up: the camera's, as the figure sees them (for the specks), pet: where it waits }.
+   */
+  function build(fig, st, ms, out) {
+    const t = ms / TICK;
+    const b = breathing(t);
+    const pose = (POSES[st.pose] ?? POSES.stand)(b, { item: Boolean(fig.main), shield: Boolean(fig.off) });
+    for (const name of BONES) {
+      const [x, y, z] = JOINTS[name];
+      const r = pose[name] ?? [0, 0, 0];
+      const extra = name === 'head' ? st.head : [0, 0];
+      const slim = fig.slim && (name === 'rightArm' || name === 'leftArm') ? 0.5 : 0;
+      M.turn(M.move(M.id(bones[name]), x, y + slim, z), r[0] + extra[1], r[1] + extra[0], r[2]);
+    }
+    out.start();
+    const spots = []; // where specks may come from: { from, to } in the frame's corners
+    const soft = [];
+    const glass = [];
+
+    // the skin
+    out.batch(fig.skin, 'solid');
+    for (const p of playerOf(fig.slim)) putQuads(out, p.quads, bones[p.bone], { shade: SHADE[p.bone] });
+
+    // what is worn
+    const m = { flight: st.flight ?? 0.12, open: st.open ?? 1, beat: (t * TAU) / 62, swingX: 0.03 * Math.sin(t * 0.05) - st.head[1] * 0.4, swingZ: 0.05 * Math.sin(t * 0.043) - (st.swing ?? 0) };
+    const hat = fig.pieces.find((p) => p.slot === 'hat')?.item;
+    const move = (item, p, o) => animate(item, p, m, t, o);
+    const movePet = (item, p, o) => animatePet(item, p, t, o);
+    const piece = (one, matrixOf, lift = 0) => {
+      const f = one.forge;
+      const g = f?.glow ? [...rgbOf(f.glow), 1] : null;
+      const pic = one.pics[Math.floor((ms * one.item.fps) / 1000) % one.pics.length];
+      const from = out.count;
+      one.item.parts.forEach((p, i) => {
+        if ((p.arms === 'wide' && fig.slim) || (p.arms === 'slim' && !fig.slim)) return;
+        if (!partMatrix(one.item, i, one.slot === 'pet' ? movePet : move, lift, tmp)) return;
+        const alpha = Math.min(1, scratch[7]);
+        M.mul(tmp2, matrixOf(p.bone), tmp);
+        const way = wayOf(p);
+        const bright = way === 'lit' || way === 'soft';
+        const draw = { color: way === 'solid' ? WHITE : [1, 1, 1, alpha], lit: bright, glow: g ?? (bright ? [1, 1, 1, (one.slot === 'pet' ? -0.14 : -0.5) * alpha] : DARK) };
+        if (way === 'solid') {
+          out.batch(pic, 'solid');
+          putQuads(out, p.quads, tmp2, draw);
+        } else (way === 'soft' ? soft : glass).push([pic, p.quads, Float32Array.from(tmp2), draw, way]);
+      });
+      if (f?.specks) spots.push({ from, to: out.count, forge: f, n: 14, bone: matrixOf('root') });
+    };
+    for (const one of fig.pieces) piece(one, (bone) => bones[bone] ?? bones.body, one.slot === 'halo' && hat ? Math.min(0, hat.top - 1.5 - one.item.bottom) : 0);
+
+    // the pet, beside its player
+    if (fig.pet) {
+      const P = st.pet;
+      const place2 = M.turn(M.move(M.id(new Float32Array(16)), P.x, fig.pet.item.walks ? FLOOR + (P.y ?? 0) : FLOOR - fig.pet.item.hover * 16 + (P.y ?? 0) - 4, P.z), 0, P.yaw, 0);
+      M.size(place2, P.k ?? 1);
+      piece(fig.pet, () => place2);
+    }
+
+    if (fig.cape) putCape(out, fig.cape, t, ms, fig.pieces.some((p) => p.slot === 'wings'), spots);
+    for (const [one, arm, left] of [[fig.main, bones.rightArm, false], [fig.off, bones.leftArm, true]]) if (one) putHeld(out, one, arm, left, pose, ms, spots, soft);
+
+    // see-through things after everything solid, pure light last
+    for (const list of [glass, soft])
+      for (const [pic, quads, mat, draw, way] of list) {
+        out.batch(pic, way);
+        putQuads(out, quads, mat, draw);
+      }
+    const things = out.count;
+    putSpecks(out, spots, st, ms);
+    if (fig.trail) putTrail(out, fig.trail, st, ms);
+    return { things };
+  }
+
+  /** The cape: cloth in rows, hanging from the shoulders, moved by its own slow wind. */
+  function putCape(out, cape, t, ms, wings, spots) {
+    const f = cape.forge;
+    const glow = f?.glow ? [...rgbOf(f.glow), 0.8] : DARK;
+    const frame = cape.frames > 1 ? Math.floor((ms * cape.fps) / 1000) % cape.frames : 0;
+    const V = (v) => (frame + v / 17) / cape.frames;
+    const U = (u) => u / 22;
+    const ROWS = 8;
+    const step = 16 / ROWS;
+    const rows = [];
+    let [y, z] = [0.1, 2.05];
+    for (let i = 0; i <= ROWS; i++) {
+      const k = i / ROWS;
+      const a = (wings ? 0.05 : 0.11) + k * (wings ? 0.05 : 0.14) + Math.sin(t * 0.075 - k * 2.4) * 0.05 * (0.3 + k) + Math.sin(t * 0.031 + 1) * 0.03;
+      rows.push([y, z, Math.cos(a), Math.sin(a)]);
+      y += Math.cos(a) * step;
+      z += Math.sin(a) * step;
+    }
+    out.batch(cape.pic, 'solid');
+    const from = out.count;
+    out.room(ROWS * 4 + 2);
+    const B = bones.body;
+    const quad = (pts, n) => {
+      const N = [B[0] * n[0] + B[4] * n[1] + B[8] * n[2], B[1] * n[0] + B[5] * n[1] + B[9] * n[2], B[2] * n[0] + B[6] * n[1] + B[10] * n[2]];
+      for (const i of corner) {
+        const [px, py, pz, u, v] = pts[i];
+        const p = at(B, px, py, pz);
+        out.put(p[0], p[1], p[2], U(u), V(v), N[0], N[1], N[2], WHITE, glow);
+      }
+    };
+    for (let i = 0; i < ROWS; i++) {
+      const [ya, za, ca, sa] = rows[i];
+      const [yb, zb] = rows[i + 1];
+      const [va, vb] = [1 + i * step + 0.02, 1 + (i + 1) * step - 0.02];
+      // the outer side: seen from behind its picture reads left to right
+      quad([[-5, ya, za + 0.5, 10.98, va], [5, ya, za + 0.5, 1.02, va], [5, yb, zb + 0.5, 1.02, vb], [-5, yb, zb + 0.5, 10.98, vb]], [0, -sa, ca]);
+      quad([[5, ya, za - 0.5, 21.98, va], [-5, ya, za - 0.5, 12.02, va], [-5, yb, zb - 0.5, 12.02, vb], [5, yb, zb - 0.5, 21.98, vb]], [0, sa, -ca]);
+      quad([[5, ya, za + 0.5, 0.5, va], [5, ya, za - 0.5, 0.5, va], [5, yb, zb - 0.5, 0.5, vb], [5, yb, zb + 0.5, 0.5, vb]], [1, 0, 0]);
+      quad([[-5, ya, za - 0.5, 11.5, va], [-5, ya, za + 0.5, 11.5, va], [-5, yb, zb + 0.5, 11.5, vb], [-5, yb, zb - 0.5, 11.5, vb]], [-1, 0, 0]);
+    }
+    const [yl, zl] = rows[ROWS];
+    quad([[-5, yl, zl - 0.5, 11.02, 0.5], [5, yl, zl - 0.5, 20.98, 0.5], [5, yl, zl + 0.5, 20.98, 0.5], [-5, yl, zl + 0.5, 11.02, 0.5]], [0, 1, 0]);
+    quad([[-5, 0.1, 1.55, 1.02, 0.5], [5, 0.1, 1.55, 10.98, 0.5], [5, 0.1, 2.55, 10.98, 0.5], [-5, 0.1, 2.55, 1.02, 0.5]], [0, -1, 0]);
+    if (f?.specks) spots.push({ from, to: out.count, forge: f, n: 16 });
+  }
+
+  /** The item in the hand: a flat one shows its side to us (its own grip per pose); a shield on the arm, a trident upright in the fist. */
+  function putHeld(out, one, arm, left, { grip, raised }, ms, spots, soft) {
+    const item = one.item;
+    const f = one.forge;
+    const glow = f?.glow ? [...rgbOf(f.glow), 1] : DARK;
+    const dv = item.frames > 1 ? (Math.floor(ms / item.ms) % item.frames) / item.frames : 0;
+    const m = M.copy(new Float32Array(16), arm);
+    if (!item.model) {
+      // the grip lies in the fist; the picture's blade points up and away from the body
+      M.move(m, -1, 9.6, -0.4);
+      M.turn(m, grip[2], grip[1], grip[0]);
+      const k = 1.16; // (a little more than in the game: it is what one came to see)
+      M.size(m, -k, -k, k);
+      const [gx, gy] = one.slot === 'bow' ? [6.2, 6.2] : [3.4, 3.4];
+      M.move(m, -gx, -gy, -8);
+    } else if (one.slot === 'shield') {
+      // on the forearm, its front turned out and towards us (its own space is y up: Rx 180° sets it upright)
+      M.move(m, left ? 2.4 : -2.4, 5.6, -3.4);
+      M.turn(m, 0.34, left ? -0.62 : 0.62, 0);
+      M.turn(m, Math.PI, 0, 0);
+      M.move(m, 0, 0, -1.5);
+    } else {
+      // a trident: the shaft in the fist, upright (raised: held out over the head)
+      M.move(m, -1, 9.6, -0.4);
+      M.turn(m, raised ? 0.1 : 0.42, 0.5, raised ? -0.16 : -0.2);
+      M.turn(m, raised ? 0 : Math.PI, 0, 0);
+      M.move(m, 0, raised ? 4 : 6, 0);
+    }
+    const from = out.count;
+    for (const p of item.parts) {
+      if (p.glow) continue;
+      out.batch(one.pic, 'solid');
+      putQuads(out, p.quads, m, { dv, glow: p.lit && glow === DARK ? [1, 1, 1, -0.55] : glow, lit: p.lit });
+    }
+    for (const p of item.parts) if (p.glow && one.glowPic) soft.push([one.glowPic, p.quads, Float32Array.from(m), { dv, lit: true, glow: f?.glow ? glow : [1, 1, 1, -0.7] }, 'soft']);
+    if (f?.specks) spots.push({ from, to: out.count, forge: f, n: 14 });
+    if (f?.text) putLetters(one, m, f, soft);
+  }
+  /** The engraved words on both sides of the item, along its blade or handle (a shield: across its front; a trident: along the shaft). */
+  function putLetters(one, m, f, soft) {
+    const pic = lettersOf(f.text);
+    const [r, g, b] = rgbOf(f.glow ?? f.color ?? 'fff0d0');
+    const c = [0.78 + 0.22 * r, 0.78 + 0.22 * g, 0.78 + 0.22 * b, 1];
+    const sides = [];
+    const strip = (a, z, hh, flip, back) => {
+      const [p, q] = flip ? [a[1], a[0]] : a;
+      const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+      const [dx, dy] = [(q[0] - p[0]) / len, (q[1] - p[1]) / len];
+      // letters keep their shape: the strip is as long as they need (never longer than the blade)
+      const long = Math.min(len, (hh * 512 * pic.part) / 96);
+      const [mx, my] = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+      const [ux, uy] = back ? [dy, -dx] : [-dy, dx];
+      const P = (s, w) => [mx + dx * s * long * 0.5 + ux * w * hh * 0.5, my + dy * s * long * 0.5 + uy * w * hh * 0.5, z];
+      const [u0, u1] = [0.5 - pic.part / 2, 0.5 + pic.part / 2];
+      sides.push([[[...P(-1, 1), u0, 0], [...P(1, 1), u1, 0], [...P(1, -1), u1, 1], [...P(-1, -1), u0, 1]], [0, 0, back ? -1 : 1]]);
+    };
+    const E = ENGRAVE[one.slot];
+    if (E) {
+      const line = [E[0], E[1]].map(([x, y]) => [x, 16 - y]);
+      strip(line, 8.62, E[2], false, false);
+      strip(line, 7.38, E[2], true, true);
+    } else if (one.slot === 'shield') strip([[-5, 5.4], [5, 5.4]], 2.5, 2.6, false, false);
+    else {
+      strip([[0, -16], [0, 1]], 0.85, 1.5, false, false);
+      strip([[0, -16], [0, 1]], -0.85, 1.5, true, true);
+    }
+    soft.push([pic, pack(sides), Float32Array.from(m), { color: c, lit: true, glow: [r, g, b, 0.55] }, 'soft']);
+  }
+
+  /** One small picture that always faces us. */
+  function putSprite(out, sprite, x, y, z, size, turnBy, st, color, glow) {
+    const n = SPRITE_IDS.indexOf(sprite);
+    const [cs, sn] = [Math.cos(turnBy) * size * 0.5, Math.sin(turnBy) * size * 0.5];
+    const { right: R3, up: U3 } = st;
+    const P = (a, b) => [x + R3[0] * a + U3[0] * b, y + R3[1] * a + U3[1] * b, z + R3[2] * a + U3[2] * b];
+    const pts = [P(-cs - sn, -sn + cs), P(cs - sn, sn + cs), P(cs + sn, sn - cs), P(-cs + sn, -sn - cs)];
+    const uv = [[n + 0.002, 0], [n + 0.998, 0], [n + 0.998, 1], [n + 0.002, 1]];
+    out.room(1);
+    for (const i of corner) out.put(...pts[i], uv[i][0] / SPRITE_IDS.length, uv[i][1], 0, 0, 0, color, glow);
+  }
+  /** Specks given off by reforged things: each is born on the thing itself, drifts away and goes out. */
+  function putSpecks(out, spots, st, ms) {
+    if (!spots.length) return;
+    out.batch(spriteSheet(), 'soft');
+    spots.forEach((spot, s) => {
+      const kind = SPECK[spot.forge.specks];
+      const corners = spot.to - spot.from;
+      if (!kind || corners < 6) return;
+      const tint = spot.forge.glow ?? spot.forge.color;
+      const colors = tint && spot.forge.specks !== 'hearts' && spot.forge.specks !== 'leaves' ? [tint, kind.colors[0]] : kind.colors;
+      for (let i = 0; i < spot.n; i++) {
+        const life = 1500 + dice(i, 0, s) * 1500;
+        const clock = ms / life + dice(i, 1, s);
+        const turnNo = Math.floor(clock);
+        const age = clock - turnNo;
+        const o = (spot.from + Math.floor(dice(i, turnNo, s + 2) * corners)) * STRIDE;
+        const d = out.data;
+        const drift = (dice(i, turnNo, s + 3) - 0.5) * 2;
+        const far = age * (life / 1000);
+        const x = d[o] + drift * kind.wide * far + Math.sin(ms / 420 + i) * 0.7;
+        const y = d[o + 1] - kind.rise * far;
+        const z = d[o + 2] + (dice(i, turnNo, s + 4) - 0.5) * 2 * kind.wide * far - 0.6;
+        const fade = Math.min(1, age * 6) * (1 - age) ** 0.7;
+        const c = rgbOf(colors[Math.floor(dice(i, turnNo, s + 5) * colors.length)]);
+        putSprite(out, spot.forge.specks, x, y, z, kind.size * (0.7 + 0.6 * dice(i, turnNo, s + 6)), kind.spin * far * (drift > 0 ? 1 : -1), st, [...c, fade], [...c, kind.glow * fade]);
+      }
+    });
+  }
+  /** A hint of the trail: its own particles rising round and behind the feet, as if the player had just stopped. */
+  function putTrail(out, trail, st, ms) {
+    out.batch(spriteSheet(), 'soft');
+    let n = 0;
+    for (const p of trail.particles) {
+      const [sprite, plain, glow] = TRAIL_SPRITE[p.type] ?? ['dot', 'ffffff', 0.4];
+      const colors = trail.forge?.color ? [trail.forge.color] : p.colors?.length ? p.colors.map((c) => c.toString(16).padStart(6, '0')) : [plain];
+      const many = Math.min(16, 5 + (p.count ?? 1) * 4);
+      const falls = p.type === 'snowflake' || p.type === 'cherry';
+      for (let i = 0; i < many; i++, n++) {
+        const life = 1500 + dice(n, 0, 9) * 900;
+        const clock = ms / life + dice(n, 1, 9);
+        const turnNo = Math.floor(clock);
+        const age = clock - turnNo;
+        const a = dice(n, turnNo, 10) * TAU;
+        const r = 4 + dice(n, turnNo, 11) * 11;
+        const c = rgbOf(colors[(n + turnNo) % colors.length]);
+        const fade = Math.min(1, age * 5) * (1 - age);
+        const y = falls ? FLOOR - 7 * (1 - age) - 0.8 : FLOOR - 0.8 - dice(n, turnNo, 12) * 5 - age * 7;
+        putSprite(out, sprite, Math.cos(a) * r, y, 3 + Math.sin(a) * r * 0.7, (p.size ?? 1.2) * 1.5 * (0.7 + 0.5 * dice(n, turnNo, 13)), 0, st, [...c, fade], [...c, glow * fade]);
+      }
+    }
+  }
+
+  /* ───────────── the one WebGL context ───────────── */
+
+  const VERT = `
+attribute vec3 aPos; attribute vec2 aUv; attribute vec3 aNor; attribute vec4 aCol; attribute vec4 aGlow;
+uniform mat4 uView; uniform mat4 uPlace; uniform mat4 uLamp;
+varying vec2 vUv; varying vec3 vNor; varying vec4 vCol; varying vec4 vGlow; varying vec4 vLamp;
+void main() {
+  vec4 p = uPlace * vec4(aPos, 1.0);
+  vNor = (uPlace * vec4(aNor, 0.0)).xyz; vUv = aUv; vCol = aCol; vGlow = aGlow;
+  vLamp = uLamp * p;
+  gl_Position = uView * p;
+}`;
+  /* uWay 0: the picture · 1: only what gives light (for the glow) · 2: depth from the lamp · 3: the shadow on the floor */
+  const FRAG = `
+precision highp float;
+uniform sampler2D uPic; uniform sampler2D uDepth; uniform int uWay; uniform float uCut; uniform float uSelf;
+uniform vec3 uKeyDir; uniform vec3 uRimDir; uniform vec3 uSky; uniform vec3 uGround; uniform vec3 uKey; uniform vec3 uRim;
+varying vec2 vUv; varying vec3 vNor; varying vec4 vCol; varying vec4 vGlow; varying vec4 vLamp;
+vec4 deep(float d) { vec4 e = fract(d * vec4(1.0, 255.0, 65025.0, 16581375.0)); return e - e.yzww * vec4(1.0/255.0, 1.0/255.0, 1.0/255.0, 0.0); }
+float depthAt(vec2 at) { return dot(texture2D(uDepth, at), vec4(1.0, 1.0/255.0, 1.0/65025.0, 1.0/16581375.0)); }
+float inLight(float slope) {
+  vec3 p = vLamp.xyz * 0.5 + 0.5; float bias = 0.0035 + 0.006 * slope; float s = 0.0;
+  for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) s += step(p.z - bias, depthAt(p.xy + vec2(float(x), float(y)) * 0.0021));
+  return s / 9.0;
+}
+void main() {
+  vec4 c = texture2D(uPic, vUv) * vCol;
+  if (c.a < uCut) discard;
+  if (uWay == 2) { gl_FragColor = deep(gl_FragCoord.z); return; }
+  if (uWay == 3) { gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
+  float lum = dot(c.rgb, vec3(0.3, 0.55, 0.15));
+  bool own = vGlow.a < 0.0;
+  if (uWay == 1) {
+    vec3 e = own ? c.rgb * -vGlow.a : vGlow.rgb * vGlow.a * (0.22 + 0.5 * lum);
+    gl_FragColor = vec4(e * c.a, c.a); return;
+  }
+  vec3 light = vec3(1.0);
+  if (dot(vNor, vNor) > 0.1) {
+    vec3 n = normalize(vNor);
+    float k = max(0.0, dot(n, uKeyDir));
+    float s = uSelf > 0.5 ? mix(0.34, 1.0, inLight(1.0 - k)) : 1.0;
+    light = mix(uGround, uSky, 0.5 - 0.5 * n.y) * (0.6 + 0.4 * s) + uKey * k * s + uRim * max(0.0, dot(n, uRimDir));
+  }
+  vec3 rgb = c.rgb * light;
+  if (!own) rgb = mix(rgb, c.rgb * (0.8 + 0.25 * vGlow.rgb) + vGlow.rgb * 0.16 * lum, min(1.0, vGlow.a) * 0.8);
+  gl_FragColor = vec4(rgb * c.a, c.a);
+}`;
+  const FLAT_VERT = `
+attribute vec2 aCorner; uniform mat4 uAt; uniform vec4 uBox; varying vec2 vAt;
+void main() { vAt = aCorner * 0.5 + 0.5; gl_Position = uAt * vec4(uBox.x + aCorner.x * uBox.z, uBox.y, aCorner.y * uBox.w, 1.0); }`;
+  const SCREEN_VERT = `
+attribute vec2 aCorner; varying vec2 vAt; void main() { vAt = aCorner * 0.5 + 0.5; gl_Position = vec4(aCorner, 0.0, 1.0); }`;
+  const BLUR_FRAG = `
+precision mediump float; uniform sampler2D uPic; uniform vec2 uStep; varying vec2 vAt;
+void main() {
+  vec4 c = texture2D(uPic, vAt) * 0.227;
+  c += (texture2D(uPic, vAt + uStep * 1.385) + texture2D(uPic, vAt - uStep * 1.385)) * 0.316;
+  c += (texture2D(uPic, vAt + uStep * 3.231) + texture2D(uPic, vAt - uStep * 3.231)) * 0.0705;
+  gl_FragColor = c;
+}`;
+  const LAY_FRAG = `
+precision mediump float; uniform sampler2D uPic; uniform sampler2D uWide; uniform float uHow; varying vec2 vAt;
+void main() {
+  vec3 e = (texture2D(uPic, vAt).rgb * 0.75 + texture2D(uWide, vAt).rgb * 0.95) * uHow;
+  e = 1.0 - exp(-e * 1.25);
+  gl_FragColor = vec4(e, max(e.r, max(e.g, e.b)));
+}`;
+  const FLOOR_FRAG = `
+precision mediump float; uniform sampler2D uPic; uniform float uHow; uniform vec3 uBlob; varying vec2 vAt;
+void main() {
+  vec2 d = (vAt - 0.5) * 2.0;
+  float a = texture2D(uPic, vAt).a * uHow * smoothstep(1.0, 0.45, length(d));
+  float b = uBlob.z * smoothstep(1.0, 0.1, length(d * vec2(uBlob.x, uBlob.y)));
+  gl_FragColor = vec4(0.03, 0.01, 0.0, 1.0) * (1.0 - (1.0 - a) * (1.0 - b));
+}`;
+
+  let R = null;
+  let broken = 0;
+  let releaseTimer = 0;
+  const stats = { made: 0, freed: 0, frames: 0, build: 0, draw: 0 };
+  /** 2: everything · 1: no shadows on itself · 0: no glow round things either, one pixel per point. slow: every second frame. */
+  const tune = { quality: 2, slow: false, fixed: false };
+
+  function renderer() {
+    clearTimeout(releaseTimer);
+    releaseTimer = 0;
+    if (R) return R;
+    if (broken >= 3) return null;
+    try {
+      const canvas = canvasOf(16, 16);
+      const opts = { alpha: true, antialias: true, depth: true, stencil: false, premultipliedAlpha: true, preserveDrawingBuffer: false, powerPreference: 'low-power' };
+      const gl = canvas.getContext('webgl', opts) || canvas.getContext('experimental-webgl', opts);
+      if (!gl) throw new Error('no WebGL');
+      const make = (vs, fs) => {
+        const p = gl.createProgram();
+        for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
+          const s = gl.createShader(type);
+          gl.shaderSource(s, src);
+          gl.compileShader(s);
+          if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s) || 'shader');
+          gl.attachShader(p, s);
+        }
+        gl.linkProgram(p);
+        if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p) || 'program');
+        const out = { p, a: {}, u: {} };
+        for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_ATTRIBUTES); i++) out.a[gl.getActiveAttrib(p, i).name] = gl.getAttribLocation(p, gl.getActiveAttrib(p, i).name);
+        for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) out.u[gl.getActiveUniform(p, i).name] = gl.getUniformLocation(p, gl.getActiveUniform(p, i).name);
+        return out;
+      };
+      const target = (w, hh, smooth, depth) => {
+        const tex = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, hh, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+        for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, smooth ? gl.LINEAR : gl.NEAREST], [gl.TEXTURE_MAG_FILTER, smooth ? gl.LINEAR : gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+        const fb = gl.createFramebuffer();
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+        if (depth) {
+          const rb = gl.createRenderbuffer();
+          gl.bindRenderbuffer(gl.RENDERBUFFER, rb);
+          gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, w, hh);
+          gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, rb);
+        }
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        return { tex, fb, w, h: hh };
+      };
+      const r = { canvas, gl, textures: new Map(), main: make(VERT, FRAG), blur: make(SCREEN_VERT, BLUR_FRAG), lay: make(SCREEN_VERT, LAY_FRAG), floor: make(FLAT_VERT, FLOOR_FRAG) };
+      r.depth = target(512, 512, false, true);
+      r.shade = [target(128, 128, true, false), target(128, 128, true, false)];
+      r.glow = [target(256, 256, true, true), target(256, 256, true, false)];
+      r.wide = [target(96, 96, true, false), target(96, 96, true, false)];
+      // (what stands in for the depth picture while that very picture is being drawn)
+      r.none = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, r.none);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([255, 255, 255, 255]));
+      r.buf = gl.createBuffer();
+      r.quad = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, r.quad);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, 1, 1, -1, -1, 1, 1, -1, 1]), gl.STATIC_DRAW);
+      canvas.addEventListener('webglcontextlost', (e) => {
+        e.preventDefault();
+        if (R === r) R = null; // the next frame makes a new one
+      });
+      // a computer that draws without a graphics card: a calmer picture from the start
+      const info = gl.getExtension('WEBGL_debug_renderer_info');
+      r.name = String(info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : '');
+      if (!tune.fixed && /swiftshader|llvmpipe|softpipe|basic render/i.test(r.name)) Object.assign(tune, { quality: Math.min(tune.quality, 1), slow: true });
+      stats.made += 1;
+      R = r;
+      return r;
+    } catch (err) {
+      broken += 1;
+      if (broken >= 3) console.warn('figure3d', err?.message ?? err);
+      return null;
+    }
+  }
+  /** Lets the context go (Chromium keeps only a few) – the pictures on the page are copies and stay. */
+  function release() {
+    clearTimeout(releaseTimer);
+    releaseTimer = 0;
+    if (!R) return;
+    const r = R;
+    R = null;
+    stats.freed += 1;
+    r.gl.getExtension('WEBGL_lose_context')?.loseContext();
+    r.canvas.width = 1;
+    r.canvas.height = 1;
+  }
+  const releaseSoon = () => {
+    clearTimeout(releaseTimer);
+    releaseTimer = setTimeout(release, RELEASE_MS);
+  };
+  function textureOf(r, pic) {
+    const kept = r.textures.get(pic.canvas);
+    if (kept) return kept;
+    const gl = r.gl;
+    // pictures of a colour that is being picked come and go: the oldest make room
+    if (r.textures.size > 90) {
+      const [old, tex] = r.textures.entries().next().value;
+      gl.deleteTexture(tex);
+      r.textures.delete(old);
+    }
+    const tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, pic.canvas);
+    const f = pic.smooth ? gl.LINEAR : gl.NEAREST;
+    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, f], [gl.TEXTURE_MAG_FILTER, f], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+    r.textures.set(pic.canvas, tex);
+    return tex;
+  }
+
+  /* ───────────── the room's light ───────────── */
+
+  const norm = (v) => {
+    const n = Math.hypot(...v);
+    return v.map((x) => x / n);
+  };
+  /** Towards the light: from the upper left in front; the room's own light (a window, a fire) from behind on the right. */
+  const KEY = norm([-0.5, -0.78, -0.62]);
+  const RIM = norm([0.62, -0.42, 0.66]);
+  const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
+  const LIGHT = 'ffd2a0';
+  /** The colours of the light in a room whose picture is lit by `light` (a hex colour). */
+  function lightOf(light) {
+    const l = rgbOf(FORGE?.hex(light) ?? LIGHT);
+    const white = [1, 1, 1];
+    return { sky: mix(white, l, 0.28).map((v) => v * 0.63), ground: mix(l, [0.35, 0.14, 0.05], 0.35).map((v) => v * 0.36), key: mix(white, l, 0.24).map((v) => v * 0.78), rim: l.map((v) => v * 0.95) };
+  }
+
+  /* ───────────── one frame ───────────── */
+
+  const frameData = collector();
+  const place = new Float32Array(16);
+  const viewM = new Float32Array(16);
+  const lampM = new Float32Array(16);
+  const dropM = new Float32Array(16);
+
+  /** Draws a stage at a moment (ms) into the context's own canvas (its top left w × h pixels). False: no context. */
+  function render(st, w, hh, ms) {
+    const r = renderer();
+    if (!r) return false;
+    const gl = r.gl;
+    const t0 = performance.now();
+    const yaw = st.yaw + st.spin;
+    M.turn(M.id(place), 0, yaw, 0);
+    // the camera's right and up as the figure itself sees them (the specks turn to us)
+    const [cy, sy, cp, sp] = [Math.cos(yaw), Math.sin(yaw), Math.cos(st.pitch), Math.sin(st.pitch)];
+    st.right = [cy, 0, sy];
+    st.up = [-sp * sy, -cp, sp * cy];
+    build(st.fig, st, ms, frameData);
+    const t1 = performance.now();
+
+    if (r.canvas.width < w || r.canvas.height < hh) {
+      r.canvas.width = Math.max(r.canvas.width, w);
+      r.canvas.height = Math.max(r.canvas.height, hh);
+    }
+    const bottom = r.canvas.height - hh;
+    // the camera: tilted down a little, a real perspective, the feet where the layout wants them.
+    // X = x · Y = (y − FLOOR)·c − z·n · Z = (y − FLOOR)·n + z·c · W = 1 + Z / FAR
+    const s = st.s * (w / st.w);
+    const [kx, ky] = [(2 * s) / w, (2 * s) / hh];
+    const [fx, fy] = [(2 * st.fx) / st.w - 1, 1 - (2 * st.fy) / st.h];
+    const Y = [0, cp, -sp, -FLOOR * cp];
+    const Z = [0, sp, cp, -FLOOR * sp];
+    for (let i = 0; i < 4; i++) {
+      const W = Z[i] / FAR + (i === 3 ? 1 : 0);
+      viewM[i * 4] = (i === 0 ? kx : 0) + fx * W;
+      viewM[i * 4 + 1] = -Y[i] * ky + fy * W;
+      viewM[i * 4 + 2] = Z[i] / 150;
+      viewM[i * 4 + 3] = W;
+    }
+
+    gl.bindBuffer(gl.ARRAY_BUFFER, r.buf);
+    gl.bufferData(gl.ARRAY_BUFFER, frameData.data.subarray(0, frameData.count * STRIDE), gl.DYNAMIC_DRAW);
+    const P = r.main;
+    const figure = () => {
+      gl.useProgram(P.p);
+      gl.bindBuffer(gl.ARRAY_BUFFER, r.buf);
+      let off = 0;
+      for (const [name, size] of [['aPos', 3], ['aUv', 2], ['aNor', 3], ['aCol', 4], ['aGlow', 4]]) {
+        gl.enableVertexAttribArray(P.a[name]);
+        gl.vertexAttribPointer(P.a[name], size, gl.FLOAT, false, STRIDE * 4, off);
+        off += size * 4;
+      }
+      gl.uniform1i(P.u.uPic, 0);
+      gl.uniform1i(P.u.uDepth, 1);
+    };
+    const batches = (ways, before = null) => {
+      gl.activeTexture(gl.TEXTURE0);
+      for (const b of frameData.batches) {
+        if (!b.count || !ways.includes(b.way)) continue;
+        before?.(b);
+        gl.bindTexture(gl.TEXTURE_2D, textureOf(r, b.pic));
+        gl.drawArrays(gl.TRIANGLES, b.from, b.count);
+      }
+    };
+    const into = (t, x = 0, y = 0, ww = t?.w ?? w, wh = t?.h ?? hh) => {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, t?.fb ?? null);
+      gl.viewport(x, y, ww, wh);
+    };
+    const wipe = (depth = true) => {
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT | (depth ? gl.DEPTH_BUFFER_BIT : 0));
+    };
+    const screen = (prog) => {
+      gl.useProgram(prog.p);
+      gl.bindBuffer(gl.ARRAY_BUFFER, r.quad);
+      gl.enableVertexAttribArray(prog.a.aCorner);
+      gl.vertexAttribPointer(prog.a.aCorner, 2, gl.FLOAT, false, 0, 0);
+    };
+    const blur = (from, to, step) => {
+      screen(r.blur);
+      gl.uniform1i(r.blur.u.uPic, 0);
+      gl.activeTexture(gl.TEXTURE0);
+      for (const [a, b, x, y] of [[from, to, step, 0], [to, from, 0, step]]) {
+        into(b);
+        gl.bindTexture(gl.TEXTURE_2D, a.tex);
+        gl.uniform2f(r.blur.u.uStep, x / a.w, y / a.h);
+        gl.drawArrays(gl.TRIANGLES, 0, 6);
+      }
+    };
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, r.none);
+    gl.disable(gl.SCISSOR_TEST);
+    gl.disable(gl.CULL_FACE);
+    gl.depthFunc(gl.LEQUAL);
+    gl.clearDepth(1);
+    gl.depthMask(true);
+
+    // 1. the shadow on the floor: everything pressed flat along the room's light (it comes from behind: towards us)
+    const REACH = Math.max(18, st.reach + st.air);
+    if (st.shadow) {
+      const [lx, lz] = [RIM[0] / RIM[1], RIM[2] / RIM[1]].map((v, i) => v * (i ? 0.62 : 0.34));
+      gl.disable(gl.DEPTH_TEST);
+      gl.disable(gl.BLEND);
+      into(r.shade[0]);
+      wipe(false);
+      figure();
+      // x' = x + (FLOOR − y)·lx, z' = z + (FLOOR − y)·lz, seen from above
+      dropM.set([1 / REACH, 0, 0, 0, -lx / REACH, -lz / REACH, 0, 0, 0, 1 / REACH, 0, 0, (FLOOR * lx) / REACH, (FLOOR * lz) / REACH, 0, 1]);
+      gl.uniformMatrix4fv(P.u.uView, false, dropM);
+      gl.uniformMatrix4fv(P.u.uPlace, false, place);
+      gl.uniformMatrix4fv(P.u.uLamp, false, dropM);
+      gl.uniform1i(P.u.uWay, 3);
+      gl.uniform1f(P.u.uCut, 0.4);
+      gl.uniform1f(P.u.uSelf, 0);
+      batches(['solid']);
+      blur(r.shade[0], r.shade[1], 1.1);
+    }
+
+    // 2. what the figure's own parts hide from the light
+    const self = tune.quality >= 2;
+    if (self) {
+      // looking along the light: right, down and forward of the lamp
+      const f = KEY.map((v) => -v);
+      const right = norm([f[2], 0, -f[0]]);
+      const down = [f[1] * right[2] - f[2] * right[1], f[2] * right[0] - f[0] * right[2], f[0] * right[1] - f[1] * right[0]];
+      const [span, mid] = [st.reach + 6, 6];
+      for (const [i, v] of [[0, right], [1, down], [2, f]]) {
+        for (let c = 0; c < 3; c++) lampM[c * 4 + i] = v[c] / span;
+        lampM[12 + i] = (-v[1] * mid) / span;
+      }
+      lampM[3] = lampM[7] = lampM[11] = 0;
+      lampM[15] = 1;
+      gl.disable(gl.BLEND);
+      gl.enable(gl.DEPTH_TEST);
+      into(r.depth);
+      gl.clearColor(1, 1, 1, 1);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      figure();
+      gl.uniformMatrix4fv(P.u.uView, false, lampM);
+      gl.uniformMatrix4fv(P.u.uPlace, false, place);
+      gl.uniform1i(P.u.uWay, 2);
+      gl.uniform1f(P.u.uCut, 0.4);
+      batches(['solid']);
+    }
+
+    // 4a. only what gives light, small, then blurred (drawn before the picture – it needs its own frame)
+    const glowing = tune.quality >= 1 && st.fig.glows;
+    if (glowing) {
+      gl.enable(gl.DEPTH_TEST);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      into(r.glow[0]);
+      wipe();
+      figure();
+      gl.uniformMatrix4fv(P.u.uView, false, viewM);
+      gl.uniformMatrix4fv(P.u.uPlace, false, place);
+      gl.uniform1i(P.u.uWay, 1);
+      gl.uniform1f(P.u.uCut, 0.1);
+      batches(['solid', 'lit', 'clear', 'soft'], (b) => gl.depthMask(b.way !== 'soft'));
+      gl.depthMask(true);
+      gl.disable(gl.DEPTH_TEST);
+      gl.disable(gl.BLEND);
+      blur(r.glow[0], r.glow[1], 1);
+      blur(r.glow[0], r.glow[1], 1.8);
+      // wider and softer still, from the blurred one
+      into(r.wide[0]);
+      gl.bindTexture(gl.TEXTURE_2D, r.glow[0].tex);
+      gl.uniform2f(r.blur.u.uStep, 1 / 256, 1 / 256);
+      gl.drawArrays(gl.TRIANGLES, 0, 6);
+      blur(r.wide[0], r.wide[1], 1.4);
+      blur(r.wide[0], r.wide[1], 2.4);
+    }
+
+    // 3. the picture
+    into(null, 0, bottom, w, hh);
+    gl.enable(gl.SCISSOR_TEST);
+    gl.scissor(0, bottom, w, hh);
+    wipe();
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.disable(gl.DEPTH_TEST);
+    if (st.shadow) {
+      screen(r.floor);
+      gl.uniformMatrix4fv(r.floor.u.uAt, false, viewM);
+      gl.uniform4f(r.floor.u.uBox, 0, FLOOR, REACH, REACH);
+      gl.uniform1i(r.floor.u.uPic, 0);
+      gl.uniform1f(r.floor.u.uHow, 0.5 * st.shadow);
+      gl.uniform3f(r.floor.u.uBlob, REACH / 8.5, REACH / 6.2, 0.5 * st.shadow);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, r.shade[0].tex);
+      gl.drawArrays(gl.TRIANGLES, 0, 6);
+    }
+    gl.enable(gl.DEPTH_TEST);
+    figure();
+    gl.uniformMatrix4fv(P.u.uView, false, viewM);
+    gl.uniformMatrix4fv(P.u.uPlace, false, place);
+    gl.uniformMatrix4fv(P.u.uLamp, false, lampM);
+    gl.uniform1i(P.u.uWay, 0);
+    gl.uniform1f(P.u.uSelf, self ? 1 : 0);
+    gl.uniform3fv(P.u.uKeyDir, KEY);
+    gl.uniform3fv(P.u.uRimDir, RIM);
+    gl.uniform3fv(P.u.uSky, st.light.sky);
+    gl.uniform3fv(P.u.uGround, st.light.ground);
+    gl.uniform3fv(P.u.uKey, st.light.key);
+    gl.uniform3fv(P.u.uRim, st.light.rim);
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, r.depth.tex);
+    batches(['solid', 'lit', 'clear', 'soft'], (b) => {
+      gl.uniform1f(P.u.uCut, b.way === 'solid' ? 0.1 : 0.01);
+      gl.depthMask(b.way !== 'soft');
+    });
+    gl.depthMask(true);
+    // 4b. the light of what glows, laid over (as bright as it is solid: it reads the same over any room)
+    if (glowing) {
+      gl.disable(gl.DEPTH_TEST);
+      gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      screen(r.lay);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, r.glow[0].tex);
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, r.wide[0].tex);
+      gl.uniform1i(r.lay.u.uPic, 0);
+      gl.uniform1i(r.lay.u.uWide, 1);
+      gl.uniform1f(r.lay.u.uHow, 1.15);
+      gl.drawArrays(gl.TRIANGLES, 0, 6);
+      gl.activeTexture(gl.TEXTURE0);
+    }
+    gl.disable(gl.SCISSOR_TEST);
+    stats.frames += 1;
+    stats.build += t1 - t0;
+    stats.draw += performance.now() - t1;
+    return true;
+  }
+
+  /* ───────────── stages on the page ───────────── */
+
+  const held = () => document.hidden || document.documentElement.classList.contains('fx-hold');
+  const lessMotion = () => Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+  const dpr = () => (tune.quality < 1 ? 1 : Math.max(1, Math.min(2, window.devicePixelRatio || 1)));
+  const stages = new Set();
+  let raf = 0;
+  let watching = null;
+  let odd = false;
+  const mouse = { x: 0, y: 0, at: -1e9 };
+
+  /** How far the figure's things reach: round its middle and above its head (skin pixels) – measured from built frames. */
+  function measure(st) {
+    const probe = collector();
+    Object.assign(st, { right: [1, 0, 0], up: [0, -1, 0] });
+    let [reach, top, low] = [9, -9, FLOOR];
+    for (const ms of [0, 900, 1700]) {
+      const { things } = build(st.fig, st, ms, probe);
+      for (let i = 0; i < things * STRIDE; i += STRIDE) {
+        const [x, y, z] = [probe.data[i], probe.data[i + 1], probe.data[i + 2]];
+        reach = Math.max(reach, Math.hypot(x, z));
+        top = Math.min(top, y);
+        low = Math.max(low, y);
+      }
+    }
+    const worn = [...st.fig.pieces, st.fig.cape, st.fig.main, st.fig.off, st.fig.pet].filter(Boolean);
+    const glows = Boolean(st.fig.trail) || probe.batches.some((b) => b.way !== 'solid') || worn.some((p) => p.forge?.glow || p.forge?.specks || p.item?.parts.some((q) => q.lit));
+    st.fig.glows = glows;
+    Object.assign(st, { reach, top, low, air: glows ? 7 : 3 });
+    // over the head: the hat and the halo (the title stands above them)
+    const hat = st.fig.pieces.find((p) => p.slot === 'hat')?.item;
+    const halo = st.fig.pieces.find((p) => p.slot === 'halo')?.item;
+    const lift = hat && halo ? Math.min(0, hat.top - 1.5 - halo.bottom) : 0;
+    st.crown = Math.min(-8.5, hat ? hat.top : 0, halo ? halo.top + lift : 0);
+  }
+  /** The canvas and where the feet are in it, from the size of the figure: st.s = page pixels per skin pixel. */
+  function layout(st) {
+    if (!st.fig) return false;
+    const box = st.anchored ? anchorBox(st) : ownBox(st);
+    if (!box || !(box.s > 0.4)) return false;
+    const pad = st.air;
+    const x = (st.reach + pad) * box.s;
+    const above = (FLOOR - st.top + pad) * box.s;
+    const below = Math.max(9, 5 + st.reach * 0.3) * box.s;
+    const w = Math.ceil(x * 2);
+    const hh = Math.ceil(above + below);
+    if (st.w !== w || st.h !== hh || st.s !== box.s) {
+      Object.assign(st, { w, h: hh, s: box.s, fx: x, fy: above });
+      Object.assign(st.canvas.style, { width: `${w}px`, height: `${hh}px` });
+    }
+    const [left, topPx] = [Math.round(box.x - x), Math.round(box.y - above)];
+    if (st.left !== left || st.topPx !== topPx) {
+      Object.assign(st, { left, topPx });
+      Object.assign(st.canvas.style, { left: `${left}px`, top: `${topPx}px` });
+    }
+    const vars = `${Math.round(box.x)}|${Math.round(box.y)}|${Math.round(box.y - (FLOOR - st.crown) * box.s)}|${box.s.toFixed(3)}`;
+    if (st.vars !== vars) {
+      st.vars = vars;
+      ['--fig-x', '--fig-y', '--fig-head', '--fig-s'].forEach((name, i) => st.host.style.setProperty(name, `${vars.split('|')[i]}px`));
+    }
+    return true;
+  }
+  /** Without an anchor: the figure stands in its host – as big as fits (st.fill of its height for the body), feet near the bottom. */
+  function ownBox(st) {
+    const [w, hh] = [st.host.clientWidth, st.host.clientHeight];
+    if (!(w > 10 && hh > 10)) return null;
+    const s = Math.min((hh * st.fill) / HEIGHT, (hh * 0.93) / (FLOOR - st.top + 4), (w * 0.98) / (2 * (st.reach + (st.tight ? 0 : 2))));
+    return { s, x: w * (st.at?.[0] ?? 0.5), y: hh * (st.at?.[1] ?? 0.92) };
+  }
+  /** With an anchor (shares of the room's picture): where that spot is now, in the host. */
+  function anchorBox(st) {
+    const a = typeof st.anchor === 'function' ? st.anchor() : st.anchor;
+    const pic = a && pictureBox();
+    if (!pic) return null;
+    const host = st.host.getBoundingClientRect();
+    return { s: (a.h * pic.h) / HEIGHT, x: pic.x + a.x * pic.w - host.left, y: pic.y + a.y * pic.h - host.top };
+  }
+  /** Where the room's picture (16 : 9, object-fit: cover) lies in the window. */
+  function pictureBox() {
+    const el = document.querySelector('#scene .scene-pics') ?? document.getElementById('scene');
+    const box = el?.getBoundingClientRect() ?? { left: 0, top: 0, width: innerWidth, height: innerHeight };
+    if (!(box.width > 10)) return null;
+    const k = Math.max(box.width / 16, box.height / 9);
+    const [w, hh] = [k * 16, k * 9];
+    return { x: box.left + (box.width - w) / 2, y: box.top + (box.height - hh) / 2, w, h: hh };
+  }
+
+  /** One frame of a stage (now 0: the still picture). */
+  function paint(st, now) {
+    if (!st.fig || !layout(st)) return;
+    // (a figure drawn with more points than it needs is only slower)
+    const k = Math.min(dpr(), Math.sqrt(MOST / (st.w * st.h)));
+    const w = Math.max(2, Math.round(st.w * k));
+    const hh = Math.max(2, Math.round(st.h * k));
+    if (st.canvas.width !== w || st.canvas.height !== hh) Object.assign(st.canvas, { width: w, height: hh });
+    // the head follows the mouse a little
+    const sees = st.follow && now && now - mouse.at < 6000 && Math.cos(st.yaw + st.spin) > 0.2;
+    const to = sees ? [clamp((mouse.x - (st.hostX + st.left + st.fx)) / 700, -1, 1) * -0.42, clamp((mouse.y - (st.hostY + st.topPx + st.fy - 28 * st.s)) / 600, -1, 1) * 0.2] : [0, 0];
+    const ease = now ? 0.09 : 1;
+    st.head = [st.head[0] + (to[0] - st.head[0]) * ease, st.head[1] + (to[1] - st.head[1]) * ease];
+    if (!render(st, w, hh, now ? now - st.t0 : STILL)) return;
+    const g = st.canvas.getContext('2d');
+    g.clearRect(0, 0, w, hh);
+    g.drawImage(R.canvas, 0, 0, w, hh, 0, 0, w, hh);
+    st.painted += 1;
+    if (st.painted === 1) st.host.classList.add('figured');
+  }
+  const STILL = 640; // (a moment that looks good standing still)
+
+  let last = 0;
+  const gaps = [];
+  /** Too slow for this computer for a while: a step down in what is drawn. */
+  function pace(now) {
+    const gap = now - last;
+    last = now;
+    if (tune.fixed || gap > 250) return;
+    gaps.push(gap);
+    if (gaps.length < 50) return;
+    const mid = gaps.sort((a, b) => a - b)[25];
+    gaps.length = 0;
+    if (mid < 24) return;
+    if (tune.quality > 0) tune.quality -= 1;
+    else tune.slow = true;
+  }
+  function tick(now) {
+    raf = 0;
+    let moving = false;
+    odd = !odd;
+    pace(now);
+    for (const st of stages) {
+      if (!st.host.isConnected) {
+        if (st.seen || now - st.born > 10000) stages.delete(st);
+        else moving = true;
+        continue;
+      }
+      st.seen = true;
+      if (st.still) {
+        settle(st);
+        continue;
+      }
+      moving = true;
+      if (tune.slow && odd) continue;
+      st.t0 ||= now - STILL;
+      if (Math.abs(st.push) > 0.0004 && !st.dragging) {
+        st.spin += st.push;
+        st.push *= 0.93;
+      }
+      if (st.back && !st.dragging) {
+        st.spin += (0 - st.spin) * 0.12;
+        if (Math.abs(st.spin) < 0.004) Object.assign(st, { spin: 0, back: false });
+      }
+      paint(st, now);
+    }
+    if (moving && !held()) raf = requestAnimationFrame(tick);
+    else rest();
+  }
+  /** A picture that may not move gets its frame when something about it changed. */
+  function settle(st) {
+    if (!st.dirty || !st.host.isConnected || !st.fig) return;
+    st.dirty = false;
+    paint(st, 0);
+  }
+  function rest() {
+    if (R) releaseSoon();
+    if (stages.size || !watching) return;
+    watching.disconnect();
+    watching = null;
+    document.removeEventListener('visibilitychange', kick);
+    window.removeEventListener('resize', resized);
+    window.removeEventListener('pointermove', followMouse);
+  }
+  const followMouse = (e) => Object.assign(mouse, { x: e.clientX, y: e.clientY, at: performance.now() });
+  const placeHosts = () => {
+    for (const st of stages) {
+      const box = st.host.getBoundingClientRect();
+      Object.assign(st, { hostX: box.left, hostY: box.top, dirty: true });
+    }
+  };
+  const resized = () => (placeHosts(), kick());
+  /** Starts the loop when something on the page wants to move and nothing holds it. */
+  function kick() {
+    for (const st of stages) if (st.seen && !st.host.isConnected) stages.delete(st);
+    if (!stages.size) return rest();
+    if (!watching) {
+      watching = new MutationObserver(kick);
+      watching.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+      document.addEventListener('visibilitychange', kick);
+      window.addEventListener('resize', resized);
+      window.addEventListener('pointermove', followMouse, { passive: true });
+    }
+    if (held()) {
+      if (raf) cancelAnimationFrame(raf);
+      raf = 0;
+      for (const st of stages) settle(st);
+      return rest();
+    }
+    raf ||= requestAnimationFrame(tick);
+    return undefined;
+  }
+
+  /** Turning the figure with the mouse; a double click turns it back. */
+  function draggable(st) {
+    const c = st.canvas;
+    c.classList.add('drag');
+    c.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      st.dragging = { x: e.clientX, id: e.pointerId };
+      st.back = false;
+      st.push = 0;
+      c.setPointerCapture(e.pointerId);
+      c.classList.add('dragging');
+    });
+    c.addEventListener('pointermove', (e) => {
+      if (!st.dragging) return;
+      const by = (e.clientX - st.dragging.x) * 0.0105;
+      st.dragging.x = e.clientX;
+      st.spin -= by;
+      st.push = -by * 0.6;
+      st.swing = -by * 2;
+      st.dirty = true;
+      if (st.still || held()) kick();
+    });
+    const drop = () => {
+      st.dragging = null;
+      st.swing = 0;
+      c.classList.remove('dragging');
+    };
+    c.addEventListener('pointerup', drop);
+    c.addEventListener('pointercancel', drop);
+    c.addEventListener('dblclick', () => ((st.back = true), (st.push = 0), (st.dirty = true), kick()));
+  }
+
+  /**
+   * Puts a figure into `host` (an element with a place of its own on the page) – answers at once, the figure appears
+   * when its pictures are there.
+   *   skin     { src, slim, fallback } – the skin (https or data URL); left out: the selected account's own
+   *   look     { cape, wings, halo, hat, pet, trail, shirt …, sword …, hold, forge } – ids; left out: what is worn now
+   *   pose     'stand' | 'hero' | 'show' | 'walk'          yaw, pitch  radians (0 = facing us)
+   *   anchor   { x, y, h, yaw } (or a function) – shares of the room's picture: the feet and a standing figure's height
+   *   at, fill without an anchor: where the feet are in the host (shares) and how much of its height the body takes
+   *   pet      { x, z, yaw } where the pet waits           light  the room's light (hex)      shadow 0–1
+   *   drag     turn it with the mouse                      follow the head looks after the mouse
+   *   tag      an element placed over the head (it may use the host's --fig-x / --fig-head)
+   *   fallback () => an element for a computer without WebGL (default: the flat figure of the skin)
+   */
+  function mount(host, opts = {}) {
+    const canvas = h('canvas.fig3', { width: 2, height: 2, 'aria-hidden': 'true' });
+    const a = opts.anchor && typeof opts.anchor !== 'function' ? opts.anchor : null;
+    const st = {
+      host, canvas, anchor: opts.anchor ?? null, anchored: Boolean(opts.anchor), at: opts.at ?? null, fill: opts.fill ?? 0.8, tight: Boolean(opts.tight), pose: opts.pose ?? 'stand', yaw: opts.yaw ?? a?.yaw ?? 0, pitch: opts.pitch ?? PITCH, spin: 0, push: 0, swing: 0, head: [0, 0],
+      flight: opts.flight, open: opts.open, pet: { x: 15, z: -3, yaw: 0.35, ...opts.pet }, light: lightOf(opts.light), shadow: opts.shadow ?? 1, follow: opts.follow !== false, still: lessMotion() || Boolean(opts.still), dirty: true, fig: null, painted: 0, born: performance.now(), seen: false, t0: 0, hostX: 0, hostY: 0,
+      reach: 16, top: -10, low: FLOOR, air: 4, crown: -8.5,
+    };
+    host.classList.add('fig3-host');
+    host.prepend(canvas);
+    if (opts.tag) host.append(opts.tag);
+    if (opts.drag) draggable(st);
+    let mine = { skin: opts.skin ?? null, look: opts.look ?? null, fixed: false };
+    const following = !opts.skin || !opts.look;
+    let run = 0;
+    let gone = false;
+    const flat = () => {
+      if (gone || !host.isConnected || host.querySelector(':scope > .fig3-flat')) return;
+      const el = opts.fallback ? opts.fallback() : mine.skin?.src ? HS.skinView(mine.skin.src, { slim: mine.skin.slim, height: 220 }) : null;
+      if (!el) return;
+      canvas.remove();
+      host.classList.add('figured');
+      host.append(h('div.fig3-flat', el));
+    };
+    async function dressed() {
+      const my = ++run;
+      try {
+        if (following) {
+          const now = await me();
+          if (my !== run || gone) return;
+          mine = { skin: opts.skin ?? now.skin, look: mine.fixed ? mine.look : (opts.look ?? now.look), fixed: mine.fixed };
+        }
+        if (!renderer()) return flat();
+        const skin = (await skinOf(mine.skin?.src)) ?? (await skinOf(mine.skin?.fallback ?? HS.shopUi?.mannequin?.()));
+        if (!skin) return flat();
+        const fig = await dress(skin, Boolean(mine.skin?.slim), mine.look ?? {});
+        if (my !== run || gone) return;
+        st.fig = fig;
+        measure(st);
+        const box = host.getBoundingClientRect();
+        Object.assign(st, { hostX: box.left, hostY: box.top, dirty: true });
+        if (!raf || held()) paint(st, 0); // the first picture at once, also when nothing may move
+        kick();
+        opts.onReady?.();
+      } catch (err) {
+        console.warn('figure3d', err?.message ?? err);
+        flat();
+      }
+      return undefined;
+    }
+    const off = following ? HS.bus.on('looks', () => (forget(), dressed())) : null;
+    stages.add(st);
+    const ready = dressed();
+    queueMicrotask(() => setTimeout(kick, 0));
+    return {
+      el: canvas,
+      ready,
+      /** Another look (everything it wears); the skin stays. null: back to what the account wears. */
+      set(look) {
+        mine = { ...mine, look, fixed: Boolean(look) };
+        return dressed();
+      },
+      skin(skin) {
+        mine = { ...mine, skin };
+        return dressed();
+      },
+      pose(name) {
+        if (st.pose === name) return;
+        st.pose = name;
+        if (st.fig) measure(st);
+        st.dirty = true;
+        kick();
+      },
+      turn(yaw, { back = true } = {}) {
+        st.yaw = yaw;
+        if (back) st.spin = 0;
+        st.dirty = true;
+        kick();
+      },
+      light(color) {
+        st.light = lightOf(color);
+        st.dirty = true;
+        kick();
+      },
+      /** The page round it changed its size: where the feet are now. */
+      layout: () => (placeHosts(), kick()),
+      stop() {
+        gone = true;
+        run += 1;
+        off?.();
+        stages.delete(st);
+        canvas.remove();
+        if (!stages.size) rest();
+      },
+    };
+  }
+
+  /* ───────────── the selected account as it is dressed now ───────────── */
+
+  let mineAsked = null;
+  let mineAt = 0;
+  let mineFor = '';
+  const forget = () => (mineAsked = null);
+  /**
+   * { skin: { src, slim, fallback }, look, title: { id, name } | null, name } of the selected account: its own skin (the
+   * plain figure for a default one) and everything it wears – the cape that is seen (a Hammer one, else Mojang's).
+   * Kept half a minute; 'looks' on the bus (something was put on) asks again.
+   */
+  function me() {
+    const who = HS.state.account?.id ?? '';
+    if (mineAsked && mineFor === who && performance.now() - mineAt < 30_000) return mineAsked;
+    mineFor = who;
+    mineAt = performance.now();
+    const { api, state } = HS;
+    const quiet = (ask) => Promise.resolve().then(ask).catch(() => null);
+    mineAsked = (async () => {
+      const signed = state.account && !state.account.needsLogin;
+      const [skinsNow, capes, worn, forge] = await Promise.all([signed ? quiet(() => api.skins.get()) : null, quiet(() => api.plus.capes()), quiet(() => api.plus.cosmetics()), quiet(() => api.reforge?.worn())]);
+      const plain = HS.shopUi?.mannequin?.() ?? null;
+      const src = skinsNow?.skin?.dataUrl ?? skinsNow?.skin?.url ?? state.account?.skinUrl ?? null;
+      const look = lookFrom({ capes, worn, mojang: skinsNow?.capes ?? [], forge });
+      const title = worn?.items?.find((c) => c.slot === 'title' && c.id === worn.title) ?? null;
+      return { skin: { src: src ?? plain, slim: src ? skinsNow?.skin?.variant === 'slim' : false, fallback: plain }, look, title: title && { id: title.id, name: title.name }, name: state.account?.name ?? '' };
+    })();
+    mineAsked.catch(forget);
+    return mineAsked;
+  }
+  /** A look for mount() from what the main process says: capes (api.plus.capes), worn (api.plus.cosmetics), the account's Mojang capes, what is reforged. */
+  function lookFrom({ capes, worn, mojang = [], forge = null }) {
+    const look = {};
+    for (const slot of [...ORDER, 'pet', 'trail', ...ITEM_SLOTS]) if (worn?.[slot]) look[slot] = worn[slot];
+    if (capes?.on !== false) {
+      const id = capes?.selected;
+      const item = id && (capes.items ?? []).find((i) => i.cape === id);
+      const ours = id && (capes.capes ?? []).some((c) => c.id === id);
+      const other = mojang.find((c) => c.active && c.url);
+      if (id === 'custom' && capes.custom) look.cape = { src: capes.custom };
+      else if (id === 'design' && capes.design) look.cape = { src: HS.capeDesign.designUrl(capes.design) };
+      else if (item?.image) look.cape = { src: item.image };
+      else if (ours) look.cape = id;
+      else if (other) look.cape = { src: other.url };
+    }
+    if (forge) look.forge = forge;
+    return look;
+  }
+  HS.bus.on('accounts', forget);
+
+  const debug = () => ({
+    context: Boolean(R), made: stats.made, freed: stats.freed, frames: stats.frames, buildMs: stats.frames ? stats.build / stats.frames : 0, drawMs: stats.frames ? stats.draw / stats.frames : 0, card: R?.name ?? null, ...tune,
+    stages: [...stages].map((st) => ({ painted: st.painted, wears: st.fig ? [...st.fig.pieces.map((p) => `${p.slot}/${p.item.id}`), ...(st.fig.cape ? ['cape'] : []), ...(st.fig.pet ? [`pet/${st.fig.pet.item.id}`] : []), ...[st.fig.main, st.fig.off].filter(Boolean).map((i) => `${i.slot}/${i.item.id}`), ...(st.fig.trail ? ['trail'] : [])] : null, slim: st.fig?.slim ?? null, spin: st.spin, size: [st.w, st.h], corners: frameData.count })),
+    looping: Boolean(raf), held: held(),
+  });
+  HS.figure3d = {
+    mount, me, lookFrom, forget, release, load, pictureBox, debug, itemOf, POSES,
+    /** For the tests and the pictures: a fixed quality instead of the computer's own pace. */
+    tune: (o) => Object.assign(tune, o, { fixed: true }),
+    /** One frame's drawing measured to the end (the graphics card included): milliseconds. */
+    measure(n = 20) {
+      const st = [...stages].find((x) => x.fig);
+      const r = renderer();
+      if (!st || !r) return null;
+      const px = new Uint8Array(4);
+      const from = performance.now();
+      for (let i = 0; i < n; i++) {
+        render(st, st.canvas.width, st.canvas.height, i * 16);
+        r.gl.readPixels(0, 0, 1, 1, r.gl.RGBA, r.gl.UNSIGNED_BYTE, px);
+      }
+      return (performance.now() - from) / n;
+    },
+  };
+})();
