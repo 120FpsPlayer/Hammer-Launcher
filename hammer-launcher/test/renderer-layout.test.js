@@ -133,6 +133,10 @@ for (const [width, height] of [[1040, 660], [1240, 780], [1366, 768]]) {
       await page.evaluate(() => window.__emit('host:state', { id: 'ekipa', name: 'Survival z ekipą', state: 'running', players: [], knocking: [] }));
       await page.locator('.act-row[data-act="host"]').waitFor();
       await check('a server, a game and a download');
+      // …and a message of the team over the page (Komunikat), which takes its height from everything under it
+      await page.evaluate(() => window.__feed({ alert: { id: 'a_1', level: 'warning', text: 'Dziś między 22:00 a 23:30 przerwa techniczna: w tym czasie nie zadziała chmura Hammer+, polecane serwery ani aktualności. Granie działa normalnie – niczego nie musisz robić.', url: null, until: null } }));
+      await page.locator('.alert-bar').waitFor();
+      await check('a message, a server, a game and a download');
     });
   });
 }

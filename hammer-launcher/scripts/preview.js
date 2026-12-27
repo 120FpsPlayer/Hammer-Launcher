@@ -5217,7 +5217,7 @@ async function main() {
     await page.evaluate(() => window.HS.go('home'));
     await count('.nav-group', 5);
     await count('.nav-label', 5);
-    await count('.nav-item', 13);
+    await count('.nav-item', 14);
     await count('#tb-search', 1);
     // Szukaj: nothing typed, a word, a setting, nothing found
     await page.keyboard.press('Control+k');
