@@ -126,9 +126,23 @@
             icon('copy'),
             'Kopiuj',
           ),
-          h('button.btn', { onclick: () => attempt(() => api.app.openFolder(inst()?.id, 'logs')) }, icon('folder'), 'Folder logów'),
-          h('button.btn', { onclick: () => attempt(() => api.app.openFolder(inst()?.id, 'crash-reports')) }, icon('warning'), 'Raporty crashy'),
-          h('button.btn.ghost', { onclick: () => (state.logs.set(inst()?.id, []), draw()) }, icon('trash'), 'Wyczyść'),
+          // the rarer ones behind „…”
+          h(
+            'button.btn.icon',
+            {
+              type: 'button',
+              title: 'Więcej: folder logów, raporty crashy, wyczyść',
+              'aria-label': 'Więcej',
+              onclick: (e) =>
+                HS.menu(e.currentTarget, [
+                  { icon: 'folder', label: 'Folder logów', onClick: () => attempt(() => api.app.openFolder(inst()?.id, 'logs')) },
+                  { icon: 'warning', label: 'Raporty crashy', onClick: () => attempt(() => api.app.openFolder(inst()?.id, 'crash-reports')) },
+                  '-',
+                  { icon: 'trash', label: 'Wyczyść', hint: 'tylko to okno', onClick: () => (state.logs.set(inst()?.id, []), draw()) },
+                ]),
+            },
+            icon('ellipsis'),
+          ),
         ),
         box,
       ),

@@ -248,7 +248,7 @@ button.crumb:hover{background:rgba(var(--glow),.12);color:var(--accent2)}
 .hub-switch{display:flex;align-items:center;gap:14px;min-width:0;flex:0 1 auto;padding:2px 16px 2px 4px;border-radius:20px;text-align:left;border:1px solid transparent;transition:background .15s}
 .hub-switch:hover{background:rgba(var(--g-light),.1)}
 .hub-tile{position:relative;flex:none;width:92px;height:76px;display:grid;place-items:center}
-.hub-tile .isle-img{width:118px;height:118px;animation:none;pointer-events:none}
+.hub-tile .isle-img{position:absolute;left:50%;top:50%;width:122px;height:122px;margin:-61px 0 0 -61px;animation:none;pointer-events:none}
 .hub-tile .no-pic .tile{--s:64px!important}
 .hub-tile.live:after{content:"";position:absolute;right:8px;bottom:12px;width:13px;height:13px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 3px rgba(20,9,5,.6),0 0 14px rgba(94,224,141,.9)}
 .hub-name{min-width:0;display:flex;flex-direction:column}
@@ -468,7 +468,7 @@ button.crumb:hover{background:rgba(var(--glow),.12);color:var(--accent2)}
   .home .login-cta{width:calc(100% - 288px - var(--stage-r) - 14px)}
   .dock-mid:has(.dock-season:not(:empty)) .dock-recent{display:none}
 }
-@media (max-width:1240px),(max-height:720px){.home-friends-list{max-height:104px}}
+@media (max-width:1240px),(max-height:720px){.home-friends-list{max-height:84px}.board-tab:not(.on)>span:not(.nav-badge){display:none}}
 /* Święta: a string of lights along the dock – red and green twinkle, and stand still with everything else */
 :root[data-theme=christmas] .home .dock:before,:root[data-theme=christmas] .home .dock:after{content:"";position:absolute;left:14px;right:14px;top:-2px;pointer-events:none}
 :root[data-theme=christmas] .home .dock:before{height:30px;background:
@@ -588,3 +588,118 @@ svg.i.line{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;str
 .isle-pick .slot>svg.i{width:26px;height:26px;margin:26px 0}
 .isle-field summary{cursor:pointer;font-size:12px;font-weight:700;color:var(--muted)}
 .isle-field .isle-pick{margin-top:10px}
+/* ── the overview of an instance: the last worlds and screenshots ── */
+.hub-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.hub-list{display:flex;flex-direction:column;gap:8px}
+.hub-row{display:flex;align-items:center;gap:12px;min-width:0;padding:8px 10px;border-radius:14px;background:var(--soft-bg);border:1px solid var(--soft-line)}
+.hub-row b{display:block;font-size:13px}
+.hub-row small{display:block;font-size:11.5px;color:var(--dim)}
+.hub-pic{flex:none;width:36px;height:36px;border-radius:10px;overflow:hidden;display:grid;place-items:center;background:var(--panel3)}
+.hub-pic img{width:100%;height:100%;object-fit:cover;image-rendering:pixelated}
+.hub-shots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.hub-shots>.sum-shot{width:auto}
+.hub-shots>.hub-none,.hub-shots>.skeleton{grid-column:1/-1}
+.hub-none{font-size:12.5px}
+.hub-stat{background:var(--card-bg);border-color:rgba(var(--g-edge),.24);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:var(--soft-shadow),0 10px 26px rgba(10,3,0,.22)}
+.hub-link{background:var(--soft-bg);border-color:var(--soft-line)}
+.hub-link:hover{background:linear-gradient(160deg,rgba(var(--g-light),.24),rgba(var(--g-foot),.3))}
+.hub-note{background:linear-gradient(160deg,rgba(var(--glow),.3),rgba(var(--g-foot),.6));-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+.hub-note.err{background:linear-gradient(160deg,rgba(255,110,100,.3),rgba(var(--g-foot),.62))}
+/* ── Mody: the categories behind one button ── */
+.cats[hidden]{display:none}
+.cats-btn.on{border-color:rgba(var(--g-edge),.6)}
+.cats-n{font-style:normal;min-width:18px;height:18px;padding:0 5px;border-radius:9px;display:grid;place-items:center;font-size:10.5px;font-weight:800;color:var(--accent-ink);background:var(--accent)}
+.cats-n:empty{display:none}
+.cats .chip{background:rgba(var(--g-foot),.5)}
+
+/* ── a list on the left and a card beside it (Serwery) · the line over a list ── */
+.split-page{display:grid;grid-template-columns:minmax(0,1fr) 344px;gap:16px;align-items:start}
+.split-page:not(:has(>:nth-child(2):not(:empty))){grid-template-columns:minmax(0,1fr)}
+.split-page>*{min-width:0;margin-top:0!important}
+.split-page>:nth-child(2)>.card{margin-top:0}
+.split-page .feat-grid{grid-template-columns:minmax(0,1fr)}
+@media (max-width:1180px){.split-page{grid-template-columns:minmax(0,1fr)}}
+.list-sum{display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px;margin:-4px 0 10px;font-size:12px;text-shadow:0 1px 6px rgba(0,0,0,.7)}
+.list-sum .dim{color:var(--muted)}
+/* the small buttons of a row (move, edit, delete…) wait in the background until the mouse or the keyboard is on the row */
+.row-acts .btn.ghost.icon{opacity:.36;transition:opacity .15s,background .15s}
+:is(.server-row,.world-row,.installed-row):is(:hover,:focus-within) .row-acts .btn.ghost.icon{opacity:1}
+.row-acts .btn.ghost.icon:disabled{opacity:.2!important}
+/* ── Znajomi: Prywatność folded to one line ── */
+details.card>summary{list-style:none;cursor:pointer}
+details.card>summary::-webkit-details-marker{display:none}
+details.card:not([open])>summary{margin-bottom:0}
+summary .fold{color:var(--muted)!important;background:none!important;box-shadow:none!important;padding:0!important;width:12px!important;height:12px!important;transition:transform .2s}
+details[open]>summary .fold{transform:rotate(180deg)}
+.grid-friends{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}
+.friend{padding:10px 12px;border-radius:15px;background:var(--soft-bg);border-color:var(--soft-line)}
+.friend:hover{background:linear-gradient(160deg,rgba(var(--g-light),.2),rgba(var(--g-foot),.32));border-color:rgba(var(--g-edge),.36)}
+/* ── Czat: one pane of glass over the camp fire ── */
+.chat-shell{border-radius:var(--g-r);border-color:var(--glass-line);background:var(--card-bg);-webkit-backdrop-filter:blur(var(--g-blur)) saturate(1.35);backdrop-filter:blur(var(--g-blur)) saturate(1.35);box-shadow:var(--glass-shadow)}
+.page.chat-page{padding-top:12px;padding-bottom:var(--edge)}
+/* ── Więcej FPS: one big button, two ways for a weak computer beside it, the rest behind lines that unfold ── */
+.opt-top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);gap:14px}
+.opt-main{padding:22px 22px 20px;background:radial-gradient(420px 260px at 0 100%,rgba(var(--glow),.26),transparent 70%),var(--glass-bg)}
+.opt-main,.opt-boost,.opt-more{min-width:0}
+.opt-auto,.opt-auto>.auto{height:100%}
+.opt-auto:empty{min-height:170px}
+.auto{display:flex;flex-direction:column;gap:10px}
+.auto h2{font-size:23px;letter-spacing:-.02em;line-height:1.2;margin-top:5px}
+.auto p{font-size:13px;line-height:1.5}
+.auto-acts{display:flex;align-items:center;gap:10px;margin-top:auto;padding-top:8px}
+.auto-acts .go{flex:1 1 auto;height:60px;font-size:19px;padding:0 20px}
+.auto-acts .glass-btn{height:60px;border-radius:18px}
+.opt-boosts{display:grid;gap:14px;grid-template-rows:1fr 1fr}
+.opt-boosts:empty{display:none}
+.opt-boost{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px 14px;padding:13px 16px;border-radius:var(--g-r);background:var(--card-bg);border:1px solid var(--glass-line);box-shadow:var(--soft-shadow),0 14px 34px rgba(10,3,0,.26);-webkit-backdrop-filter:blur(var(--g-blur)) saturate(1.35);backdrop-filter:blur(var(--g-blur)) saturate(1.35);transition:border-color .15s}
+.opt-boost:hover{border-color:rgba(var(--g-edge),.5)}
+.opt-boost.on,.opt-boost.potato.on{background:radial-gradient(320px 150px at 0 0,rgba(var(--glow),.3),transparent 72%),var(--card-bg)}
+.opt-boost-acts{display:flex;justify-content:flex-end;align-items:center;gap:6px}
+.opt-boost-txt p{font-size:12px}
+.opt-more{margin-top:14px;padding:0;background:var(--card-bg);border-color:rgba(var(--g-edge),.24);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+.opt-more>summary{display:flex;align-items:center;gap:11px;padding:12px 16px;cursor:pointer;list-style:none;font-size:13px}
+.opt-more>summary::-webkit-details-marker{display:none}
+.opt-more>summary>svg.i:first-child{width:15px;height:15px;color:var(--accent-hi)}
+.opt-more>summary>svg.i:last-child{width:11px;height:11px;color:var(--muted);margin-left:auto;transition:transform .2s}
+.opt-more[open]>summary>svg.i:last-child{transform:rotate(180deg)}
+.opt-lights{display:inline-flex;gap:5px}
+.opt-lights i{width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:0 0 7px rgba(94,224,141,.55)}
+.opt-lights i.todo{background:var(--accent);box-shadow:0 0 7px rgba(var(--glow),.7)}
+.opt-lights i.warn{background:var(--warn);box-shadow:0 0 7px rgba(255,200,87,.7)}
+.opt-lights i.bad{background:var(--err);box-shadow:0 0 7px rgba(255,122,122,.7)}
+.opt-more-text{color:var(--muted);font-size:12.5px}
+.opt-more>.opt-state{padding:0 14px}
+.opt-more>.opt-state .opt-state-head b{display:none}
+.opt-more>.sys{padding:9px 14px 14px;margin:0;gap:8px}
+.opt-more .sys .card{padding:9px 11px;gap:10px;border-radius:14px}
+.opt-more .sys .card svg.i{width:16px;height:16px}
+.opt-more .sys b{font-size:13px}
+.opt-more .sys small{font-size:11px}
+.opt-stat{background:var(--soft-bg);border-color:var(--soft-line)}
+.opt-tabs{display:flex;flex-wrap:wrap;gap:7px;margin:16px 0 13px}
+.opt-tab{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:8px;flex:0 0 auto;height:38px;padding:0 15px;border-radius:14px;font-size:13px;font-weight:700;white-space:nowrap;text-shadow:0 1px 3px rgba(0,0,0,.5);background:linear-gradient(160deg,rgba(var(--g-light),.16),rgba(var(--g-foot),.5));border:1px solid rgba(var(--g-edge),.24);box-shadow:inset 0 1px 0 rgba(var(--g-light),.3);transition:border-color .15s}
+.opt-tab:hover{border-color:rgba(var(--g-edge),.55)}
+.opt-tab.on{color:var(--accent-ink);font-weight:800;text-shadow:none;border-color:transparent;background:linear-gradient(180deg,var(--accent-hi),var(--accent) 60%,var(--accent3));box-shadow:0 8px 24px rgba(var(--glow),.42),inset 0 1px 0 rgba(255,255,255,.7)}
+@media (max-width:1180px){.opt-top{grid-template-columns:minmax(0,1fr)}.opt-boosts{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:none}.opt-boost{grid-template-columns:auto minmax(0,1fr)}.opt-boost-acts{grid-column:1/-1}.opt-tab{padding:0 12px;font-size:12.5px}.auto-acts .go{flex:0 1 320px;height:54px;font-size:18px}.auto-acts .glass-btn{height:54px}}
+/* ── Konsola ── */
+.console{height:calc(100vh - 62px - 208px);min-height:220px;border-radius:var(--g-r);border-color:rgba(var(--g-edge),.24);background:linear-gradient(180deg,rgba(8,4,2,.72),rgba(8,4,2,.84));-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:inset 0 1px 0 rgba(var(--g-light),.2),0 18px 44px rgba(10,3,0,.4)}
+/* ── Ustawienia: the categories in a pane of their own ── */
+.set-cats{border-radius:var(--g-r);border-color:var(--glass-line);background:var(--card-bg);-webkit-backdrop-filter:blur(var(--g-blur)) saturate(1.35);backdrop-filter:blur(var(--g-blur)) saturate(1.35);box-shadow:var(--glass-shadow)}
+.set-cat{border-radius:12px}
+.set-cat.on{color:var(--accent-ink);font-weight:800;text-shadow:none;background:linear-gradient(180deg,var(--accent-hi),var(--accent) 65%,var(--accent3));box-shadow:0 6px 18px rgba(var(--glow),.36),inset 0 1px 0 rgba(255,255,255,.65)}
+.set-cat.on svg.i{color:inherit;filter:none}
+.set-cat.on:before{display:none}
+.set-search .input{-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+/* where the tabs over the page say its name already, the head keeps its line of help and its buttons */
+.stage:has(>.subtabs:not([hidden])) .page>.page-head h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.stage:has(>.subtabs:not([hidden])) .page>.page-head{align-items:center;margin-bottom:12px}
+.stage:has(>.subtabs:not([hidden])) .page>.page-head p{margin:0;font-size:12.5px}
+/* Polecane serwery in the narrow column beside the list */
+.split-page>:nth-child(2) .card-head{flex-wrap:wrap}
+.split-page>:nth-child(2) .card-head h2{font-size:15px;white-space:nowrap}
+.split-page>:nth-child(2) .card-head .dim{font-size:11px}
+.split-page .feat-line{flex-wrap:wrap;row-gap:3px}
+.split-page .feat-line>b{flex:1 1 100%}
+.toolbar .btn{-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.toolbar .input,.toolbar .select{-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+@media (max-width:1180px){.grid-friends>.col:nth-child(2) .friend{flex-wrap:wrap}.grid-friends>.col:nth-child(2) .friend>.grow{min-width:110px!important}}

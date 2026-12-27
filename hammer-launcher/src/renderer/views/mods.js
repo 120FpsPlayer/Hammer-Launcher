@@ -160,7 +160,17 @@
     function drawBrowse() {
       const results = h('div.results');
       const more = h('div', { style: { display: 'flex', justifyContent: 'center', marginTop: '14px' } });
+      // the categories are one click away („Kategorie”) – open by themselves while one of them is picked
       const cats = h('div.cats');
+      let catsOpen = ui.cats.size > 0 || HS.remember('mods.cats') === true;
+      const catsBtn = h('button.btn.cats-btn', { type: 'button', onclick: () => ((catsOpen = HS.remember('mods.cats', !catsOpen)), drawCats()) }, icon('filter'), h('span', 'Kategorie'), h('i.cats-n'));
+      const drawCats = () => {
+        cats.hidden = !catsOpen;
+        catsBtn.classList.toggle('on', catsOpen);
+        catsBtn.setAttribute('aria-expanded', String(catsOpen));
+        catsBtn.querySelector('.cats-n').textContent = ui.cats.size ? String(ui.cats.size) : '';
+      };
+      drawCats();
       const search = h('input.input', { placeholder: `Szukaj: ${TYPES[ui.type].label.toLowerCase()}…`, value: ui.query, type: 'search' });
       const run = HS.debounce(() => {
         ui.query = search.value.trim();
@@ -181,7 +191,7 @@
 
       clear(
         body,
-        h('div.toolbar', h('div.search.grow', icon('search'), search), HS.select(SORTS, ui.sort, (v) => ((ui.sort = v), (ui.offset = 0), load(false)))),
+        h('div.toolbar', h('div.search.grow', icon('search'), search), catsBtn, HS.select(SORTS, ui.sort, (v) => ((ui.sort = v), (ui.offset = 0), load(false)))),
         cats,
         ui.type === 'modpack' ? h('div.hint', { style: { marginBottom: '12px' } }, 'Paczka modów tworzy nową instancję z kompletem modów i ustawień.') : null,
         results,
@@ -201,6 +211,7 @@
                   onclick: (e) => {
                     ui.cats.has(c.name) ? ui.cats.delete(c.name) : ui.cats.add(c.name);
                     e.currentTarget.classList.toggle('on');
+                    drawCats();
                     ui.offset = 0;
                     load(false);
                   },

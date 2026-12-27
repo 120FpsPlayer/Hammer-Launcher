@@ -7,7 +7,8 @@
    are a small canvas at 24 frames a second, and all of it stands still while nobody looks: the window hidden or away,
    a game running (:root.fx-hold – core.js), „Ruchome tło” off, or less motion asked for by the system.
 
-     HS.scene.show(name)       the picture of that name ('graj', 'instancje', …; without one: 'graj')
+     HS.scene.show(name, { lively })   the picture of that name ('graj', 'instancje', …; without one: 'graj'); lively: not dimmed
+     HS.scene.page(id)         what js/app.js calls when a page opens: its picture, dimmed behind pages of text
      HS.scene.forPage(id)      the picture's name for a page of the launcher
      HS.scene.figure(name?, who = 'main')   where a figure stands in the picture now, in window pixels:
                                { x, y (the point between the feet), h (its height), yaw (radians), light } – null when
@@ -22,8 +23,8 @@
   const W = 1920;
   const H = 1080;
   const PAGES = { home: 'graj', instances: 'instancje', instance: 'instancje', mods: 'mody', worlds: 'swiaty', gallery: 'galeria', servers: 'serwery', host: 'moj-serwer', friends: 'znajomi', chat: 'znajomi', skin: 'szafa', shop: 'sklep', plus: 'sklep', season: 'sezon-1', reforge: 'przekuwanie', optimize: 'fps', settings: 'ustawienia', console: 'konsola' };
-  // the scenes with room for the page's own things keep all their embers; behind big sheets of glass fewer are seen
-  const LIVELY = new Set(['graj', 'instancje', 'szafa', 'sklep', 'sezon-1', 'sezon-2', 'sezon-3', 'przekuwanie', 'znajomi']);
+  // the pages with room for the scene itself; behind pages of text it steps back – dimmer, with fewer embers
+  const LIVELY = new Set(['home', 'instances', 'skin', 'shop', 'season', 'reforge']);
   const DRIFT = 12; // px – how far the picture follows the mouse, each way (glass.css: #scene .scene-pics is that much bigger)
 
   const root = document.getElementById('scene');
@@ -40,10 +41,10 @@
   const moved = () => listeners.forEach((fn) => fn());
 
   /** Cross-fades to a picture. The old one goes once the new one is there and has faded in. */
-  function show(name) {
+  function show(name, { lively = true } = {}) {
     wanted = name;
     root.dataset.scene = name ?? '';
-    root.classList.toggle('lively', LIVELY.has(name));
+    root.classList.toggle('lively', lively);
     const next = known(name);
     if (next === shown) return moved();
     shown = next;
@@ -192,13 +193,16 @@
     moved();
   });
 
+  /** (a view may name its own picture: `scene: 'sezon-2'`, or a function that says which now) */
+  function forPage(id) {
+    const own = HS.views[id]?.scene;
+    return (typeof own === 'function' ? own() : own) ?? PAGES[id] ?? FALLBACK;
+  }
+
   HS.scene = {
     show,
-    /** (a view may name its own: `scene: 'sezon-2'`, or a function that says which now) */
-    forPage(id) {
-      const own = HS.views[id]?.scene;
-      return (typeof own === 'function' ? own() : own) ?? PAGES[id] ?? FALLBACK;
-    },
+    page: (id) => show(forPage(id), { lively: HS.views[id]?.lively ?? LIVELY.has(id) }),
+    forPage,
     current: () => ({ name: shown, wanted, still: still() }),
     figure,
     onResize(fn) {

@@ -122,8 +122,9 @@ button.slot:hover{border-color:rgba(var(--g-edge),.5);transform:translateY(-1px)
 /* ══ the older parts in glass ══ */
 /* ── cards, tiles, rows ── */
 .card{background:radial-gradient(340px circle at var(--mx,-600px) var(--my,-600px),rgba(var(--glow),.12),transparent 72%),var(--card-bg);border:1px solid var(--glass-line);border-radius:var(--g-r);box-shadow:var(--glass-shadow);text-shadow:0 1px 3px rgba(0,0,0,.4)}
-.page>.card,.page>*>.card,.page>*>*>.card,.hub-body .card{-webkit-backdrop-filter:blur(var(--g-blur)) saturate(1.35);backdrop-filter:blur(var(--g-blur)) saturate(1.35)}
-.card .card{-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--soft-bg);border-color:var(--soft-line);box-shadow:var(--soft-shadow)}
+.card{-webkit-backdrop-filter:blur(var(--g-blur)) saturate(1.35);backdrop-filter:blur(var(--g-blur)) saturate(1.35)}
+/* (one blur is enough: a card inside another one, or in a window, is a tile on it) */
+:is(.card,.glass,.modal,.opt-more) .card{-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--soft-bg);border-color:var(--soft-line);box-shadow:var(--soft-shadow)}
 .card-head>svg.i{color:var(--accent-hi);background:linear-gradient(160deg,rgba(var(--g-light),.24),rgba(var(--glow),.16));box-shadow:inset 0 0 0 1px rgba(var(--g-edge),.26),inset 0 1px 0 rgba(var(--g-light),.4)}
 .inst-card,.project{background:radial-gradient(320px circle at var(--mx,-600px) var(--my,-600px),rgba(var(--glow),.13),transparent 72%),var(--soft-bg);border:1px solid var(--soft-line);box-shadow:var(--soft-shadow)}
 .page>.card.flat{background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none}
@@ -165,5 +166,6 @@ button.slot:hover{border-color:rgba(var(--g-edge),.5);transform:translateY(-1px)
 .page-head .btn:not(.primary){-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
 .page-head .instance-pick{-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);background:linear-gradient(160deg,rgba(var(--g-light),.17),rgba(var(--g-foot),.4))}
 /* rows that lie right on the scene (servers, worlds, mods in their lists): each is a pane of glass of its own */
-.rows>.project,.results>.project,.page>.project{-webkit-backdrop-filter:blur(14px) saturate(1.3);backdrop-filter:blur(14px) saturate(1.3);background:radial-gradient(320px circle at var(--mx,-600px) var(--my,-600px),rgba(var(--glow),.13),transparent 72%),var(--card-bg);border-color:rgba(var(--g-edge),.24)}
-.card .rows>.project,.card .results>.project,.card .project{-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--soft-bg);border-color:var(--soft-line)}
+.rows>.project,.results>.project,.page>.project,.server-row,.world-row{-webkit-backdrop-filter:blur(14px) saturate(1.3);backdrop-filter:blur(14px) saturate(1.3);background:radial-gradient(320px circle at var(--mx,-600px) var(--my,-600px),rgba(var(--glow),.13),transparent 72%),var(--card-bg);border-color:rgba(var(--g-edge),.24)}
+.card .rows>.project,.card .results>.project,.card .project,.card .server-row{-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--soft-bg);border-color:var(--soft-line)}
+.search svg.i{z-index:1}

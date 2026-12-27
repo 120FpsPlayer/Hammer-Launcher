@@ -111,6 +111,19 @@
       const link = (ic, title, text, onClick) => h('button.hub-link', { type: 'button', onclick: onClick }, h('span.hub-link-ico', icon(ic)), h('span.hub-link-txt', h('b', title), h('small', text)), icon('chevron-right'));
       const crash = state.crashes.get(i.id);
       const news = (state.updates?.instances ?? []).find((u) => u.id === i.id)?.count;
+      // the worlds played last and the newest screenshots – each leads to its tab
+      const worldsBox = h('section.card', h('div.card-head', icon('globe'), h('h2.grow', 'Ostatnie światy'), h('button.btn.sm', { type: 'button', onclick: () => go('worlds') }, 'Wszystkie', icon('chevron-right'))), h('div.hub-list', h('div.skeleton', { style: { height: '52px' } })));
+      const shotsBox = h('section.card', h('div.card-head', icon('image'), h('h2.grow', 'Ostatnie zrzuty'), h('button.btn.sm', { type: 'button', onclick: () => go('shots') }, 'Wszystkie', icon('chevron-right'))), h('div.hub-shots', h('div.skeleton', { style: { height: '78px' } })));
+      const none = (text) => h('p.muted.hub-none', text);
+      api.worlds.list(i.id).then((list) => {
+        const box = worldsBox.querySelector('.hub-list');
+        const last = [...(list ?? [])].sort((a, b) => new Date(b.lastPlayed ?? 0) - new Date(a.lastPlayed ?? 0)).slice(0, 3);
+        clear(box, last.length ? last.map((w) => h('div.hub-row', h('span.hub-pic', w.icon ? h('img', { src: w.icon, alt: '' }) : icon('globe')), h('div.grow', HS.raw(h('b.ellipsis', w.name)), h('small', fmt.ago(w.lastPlayed))), h('button.btn.sm.icon.primary', { type: 'button', title: 'Uruchom grę od razu w tym świecie', 'aria-label': 'Graj', disabled: Boolean(w.broken || state.running.has(i.id)), onclick: () => HS.play(i.id, { world: w.folder, worldName: w.name }) }, icon('play')))) : none('Nie ma tu jeszcze światów.'));
+      }).catch(() => clear(worldsBox.querySelector('.hub-list'), none('Nie ma tu jeszcze światów.')));
+      api.gallery.list(i.id).then((list) => {
+        const box = shotsBox.querySelector('.hub-shots');
+        clear(box, list?.length ? list.slice(0, 4).map((x) => h('button.sum-shot', { type: 'button', title: 'Otwórz w Galerii', onclick: () => go('shots') }, h('img', { src: x.url, alt: '', loading: 'lazy', decoding: 'async' }))) : none('Zrzuty z gry (klawisz F2) pojawią się tutaj.'));
+      }).catch(() => clear(shotsBox.querySelector('.hub-shots'), none('Zrzuty z gry (klawisz F2) pojawią się tutaj.')));
       clear(
         host,
         h(
@@ -124,19 +137,7 @@
             stat('bolt', 'Optymalizacja', i.optimized && i.loader !== 'vanilla' ? 'włączona' : 'wyłączona'),
             stat('memory', 'Pamięć RAM', i.memoryMb ? fmt.mb(i.memoryMb) : state.settings.memoryMb ? fmt.mb(state.settings.memoryMb) : 'automatycznie'),
           ),
-          h(
-            'section.card',
-            h('div.card-head', icon('cubes'), h('h2.grow', 'W tej instancji')),
-            h(
-              'div.hub-links',
-              link('puzzle', 'Mody', 'Zainstalowane mody, paczki tekstur i shadery.', () => go('mods')),
-              link('globe', 'Światy', 'Twoje światy i ich kopie zapasowe.', () => go('worlds')),
-              link('server', 'Serwery', 'Lista serwerów – ta sama, co w grze.', () => go('servers')),
-              link('image', 'Zrzuty', 'Zrzuty ekranu zrobione w tej instancji.', () => go('shots')),
-              link('terminal', 'Konsola', 'Logi gry i wyjaśnienie, gdy coś się wysypie.', () => go('console')),
-              link('sliders', 'Ustawienia', 'Nazwa, wersja, klawisze, naprawa i reszta.', () => go('settings')),
-            ),
-          ),
+          h('div.hub-two', worldsBox, shotsBox),
           h(
             'section.card',
             h('div.card-head', icon('bolt'), h('h2.grow', 'Szybkie akcje')),

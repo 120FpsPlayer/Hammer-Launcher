@@ -431,7 +431,10 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
 .world-versions{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:8px}
 .world-versions .btn.sm{height:28px;font-size:12px}
 .world-versions .plus-locked{display:inline-flex}
-.world-versions-hint{display:flex;align-items:center;gap:8px;margin-top:10px}
+.world-versions-hint{display:inline-flex;align-items:center;gap:8px;min-width:0;color:var(--muted);font-size:12px;text-align:left}
+.world-versions-hint:hover{color:var(--text);text-decoration:underline}
+/* (without Hammer+ one line over the list says it – not the same locked button under every world) */
+.world-versions:has(.plus-locked){display:none}
 .world-versions-hint svg.i{width:12px;height:12px;color:var(--gold);flex:none}
 .ver-day+.ver-day{margin-top:14px}
 .ver-day-head{display:flex;align-items:baseline;gap:8px;margin-bottom:6px;font-size:13px}
@@ -467,8 +470,6 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
 
 /* ── optimisation: one-click card, tiers, explanations ── */
 .btn.big{height:46px;padding:0 22px;font-size:14px}
-.auto{display:flex;align-items:center;gap:18px}
-.auto-icon{width:58px;height:58px;border-radius:16px;display:grid;place-items:center;background:linear-gradient(160deg,var(--accent2),var(--accent3));color:var(--accent-ink);font-size:26px;box-shadow:0 10px 30px rgba(var(--glow),.35);flex:none}
 .why{display:flex;flex-direction:column;gap:10px}
 .why-item{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border-radius:var(--r2);background:var(--bg2);border:1px solid var(--line)}
 .why-item>div{min-width:0}
@@ -487,7 +488,6 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
 .tier-head span{min-width:0}
 .tier-head .count{margin-left:auto;flex:none;font-weight:700}
 .preset.off{opacity:.6}
-@media (max-width:1150px){.auto-icon{display:none}}
 /* Shadery dopasowane do komputera: the card → the proposed pack, the packs, what Iris uses now */
 .shader-match{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:var(--r2);background:rgba(var(--glow),.07);border:1px solid rgba(var(--glow),.28)}
 .shader-side{display:flex;align-items:center;gap:10px;flex:1 1 0;min-width:0}
@@ -2211,29 +2211,14 @@ textarea.input.prose{font-family:inherit;font-size:13.5px;line-height:1.5}
 @media (max-width:1150px){.hcos-group{padding:7px 8px;gap:7px}.hcos-group-ico{width:26px;height:26px}.hcos-group-txt b{font-size:12.5px}.hcos-group>i{position:absolute;top:-8px;right:-3px;z-index:1;line-height:15px;padding:0 5px;font-size:10px;box-shadow:0 2px 6px rgba(0,0,0,.45)}.worn-line{padding-left:9px;gap:6px}.worn-row.mini{width:28px;height:28px}.worn-row.mini .worn-ico{width:26px;height:26px}.worn-spots{gap:2px}.worn-spots.many{gap:1px}.worn-spots.many .worn-row.mini{width:25px;height:25px}.worn-spots.many .worn-row.mini .worn-ico{width:23px;height:23px}}
 /* ══ koniec: Garderoba ══ */
 /* ══ Optymalizacja 2 – START (views/optimize.js): „Szybko” on top, „Do sprawdzenia”, the sections, „Ulepszenia gry” ══ */
-.opt-quick{position:relative;display:flex;flex-direction:column;gap:13px;padding:15px 18px 18px;border-radius:var(--r);border:1px solid rgba(var(--glow),.24);background:radial-gradient(560px 240px at 0 0,rgba(var(--glow),.17),transparent 70%),radial-gradient(460px 220px at 100% 100%,rgba(var(--glow),.08),transparent 70%),linear-gradient(180deg,rgba(255,255,255,.035),transparent 130px),var(--panel);box-shadow:inset 0 1px rgba(255,236,214,.1),0 18px 44px rgba(0,0,0,.26),0 0 60px -30px rgba(var(--glow),.55)}
-.opt-quick:before{content:"";position:absolute;left:22px;right:22px;top:-1px;height:1px;background:linear-gradient(90deg,transparent,rgba(var(--glow),.85),transparent);pointer-events:none}
-.opt-quick-head,.opt-state-head{display:flex;align-items:baseline;gap:10px;min-width:0;font-size:12px;color:var(--dim)}
-.opt-quick-head b,.opt-state-head b{display:inline-flex;align-items:center;gap:7px;flex:none;font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--accent2)}
-.opt-quick-head b svg.i{width:12px;height:12px;color:var(--accent)}
-.opt-quick-head span,.opt-state-head span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.opt-auto:empty{min-height:58px;border-radius:var(--r2);background:var(--bg2)}
-.opt-quick .auto{flex-wrap:wrap;row-gap:12px}
-.opt-quick .auto .grow{flex:1 1 300px;min-width:0}
-.opt-quick .auto h2{font-size:17px}
 /* „Słaby komp / laptop” and „Potato graphics”: two calm plates under the big button; a lit edge when one is on */
-.opt-boosts{display:grid;gap:8px}
 .opt-boosts:empty{display:none}
-.opt-boost{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px 14px;padding:11px 14px;border-radius:var(--r2);background:var(--bg2);border:1px solid var(--line);transition:border-color .15s,background .15s}
-.opt-boost:hover{border-color:var(--line2)}
 .opt-boost-icon{display:grid;place-items:center;width:42px;height:42px;border-radius:12px;font-size:18px;background:rgba(var(--glow),.13);color:var(--accent);box-shadow:inset 0 0 0 1px rgba(var(--glow),.24)}
 .opt-boost-icon.pic{background:rgba(196,146,82,.13);box-shadow:inset 0 0 0 1px rgba(196,146,82,.3)}
 .opt-boost-icon.pic img{width:32px;height:32px;image-rendering:pixelated;filter:drop-shadow(0 3px 6px rgba(0,0,0,.45))}
 .opt-boost-txt{min-width:0}
 .opt-boost-txt b{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;font-size:14px}
 .opt-boost-txt p{margin-top:3px;font-size:12.5px;line-height:1.45;color:var(--muted)}
-.opt-boost-acts{display:flex;justify-content:flex-end;align-items:center;gap:6px}
-@media (max-width:1150px){.opt-boost.weak.on{grid-template-columns:auto minmax(0,1fr)}.opt-boost.weak.on .opt-boost-acts{grid-column:1/-1}}
 .opt-boost.on{border-color:rgba(var(--glow),.42);background:radial-gradient(320px 150px at 0 0,rgba(var(--glow),.13),transparent 72%),var(--bg2);box-shadow:0 0 34px -16px rgba(var(--glow),.8)}
 .opt-boost.potato.on{border-color:rgba(214,164,98,.48);background:radial-gradient(320px 150px at 0 0,rgba(214,164,98,.16),transparent 72%),var(--bg2);box-shadow:0 0 34px -16px rgba(214,164,98,.8)}
 .opt-state{display:flex;flex-direction:column;gap:9px}
@@ -2276,12 +2261,7 @@ textarea.input.prose{font-family:inherit;font-size:13.5px;line-height:1.5}
 .opt-note-txt p{margin-top:2px;font-size:12.5px;line-height:1.45;color:var(--muted)}
 .opt-note-txt small{display:block;margin-top:4px;font-size:11px;color:var(--dim);font-family:var(--mono,ui-monospace,Consolas,monospace);overflow-wrap:anywhere}
 .opt-note>.btn{flex:none}
-.opt-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0 14px;padding:6px;border-radius:24px;background:rgba(0,0,0,.22);border:1px solid var(--line);box-shadow:inset 0 1px 6px rgba(0,0,0,.3)}
-.opt-tab{display:inline-flex;align-items:center;justify-content:center;gap:8px;flex:1 1 auto;height:38px;padding:0 14px;border-radius:19px;font-size:12.5px;font-weight:700;color:var(--muted);border:1px solid transparent;white-space:nowrap;transition:background .15s,border-color .15s,color .15s,box-shadow .15s}
 .opt-tab svg.i{width:13px;height:13px;color:var(--dim);transition:color .15s}
-.opt-tab:hover{color:var(--text);background:rgba(255,255,255,.04);border-color:var(--line2)}
-.opt-tab:hover svg.i{color:var(--accent)}
-.opt-tab.on{color:var(--accent-ink);background:linear-gradient(180deg,var(--accent2),var(--accent) 55%,var(--accent3));box-shadow:0 6px 18px rgba(var(--glow),.3),inset 0 1px rgba(255,255,255,.35)}
 .opt-tab.on svg.i{color:var(--accent-ink)}
 .opt-tab i{font-style:normal;font-size:10.5px;font-weight:800;min-width:18px;padding:1px 5px;border-radius:9px;text-align:center;color:var(--muted);background:rgba(255,255,255,.08)}
 .opt-tab i.todo{color:var(--accent-ink);background:var(--accent2)}

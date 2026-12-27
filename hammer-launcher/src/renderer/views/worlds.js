@@ -248,9 +248,8 @@
       }
       return clear(
         list,
-        h('div', { style: { margin: '-6px 0 10px', fontSize: '12px' } }, summary),
+        h('div.list-sum', summary, HS.plusOn() ? null : h('button.world-versions-hint', { type: 'button', onclick: () => HS.go('plus') }, icon('lock'), 'Kopie po każdej grze i powrót do wczorajszej wersji jednym kliknięciem odblokujesz z Hammer+.')),
         h('div.rows', worlds.map(worldRow)),
-        HS.plusOn() ? null : h('p.hint.world-versions-hint', icon('lock'), 'Kopie po każdej grze i powrót do wczorajszej wersji jednym kliknięciem odblokujesz z Hammer+.'),
       );
     }
 

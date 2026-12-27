@@ -170,7 +170,7 @@
       if (id === current) return;
       current = id;
       drawNav();
-      HS.scene?.show(HS.scene.forPage(id));
+      HS.scene?.page(id);
       bus.emit('view', id);
     },
   };
@@ -336,7 +336,7 @@
     const view = document.getElementById('view');
     view.scrollTop = 0;
     view.dataset.page = id;
-    HS.scene?.show(HS.scene.forPage(id));
+    HS.scene?.page(id);
     try {
       cleanup = (IN_INSTANCE[id] ? HS.instanceUi.render(view, IN_INSTANCE[id]) : HS.views[id].render(view)) ?? null;
     } catch (err) {
