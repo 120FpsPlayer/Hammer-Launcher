@@ -1584,14 +1584,23 @@ AI panel („Jarvis”) begins with nothing else.
   - **Phone tests**: with Playwright's `isMobile`, `window.innerWidth` grows with what sticks out – compare `scrollWidth` with `document.documentElement.clientWidth`.
 - **Plan for 2.0.8 – waiting for the owner's „zaczynaj”** (the owner, 27 December: „zanim zaczniesz to, zapisz jakby se to, i zrób plan … potem jak mi powiesz
   to ja ci napiszę, czy możesz zacząć … to wszystko do wersji 2.0.8”). Nothing of it is built yet; the 2.0.8 installer that waits on CI must not be published before it.
-  His list: (1) **szklany wygląd** of the HUD and every Hammer screen, with settings, a better organised Hammer Mody panel, a lot of detail, effects well visible;
-  (2) the song's **words big on the screen** with the music („Tekst piosenki” and „Co teraz gra” exist since 2.0.6); (3) **„Mój nick pod F5” off must mean no nick** –
-  today `Hammer.ownNameTag()` also says yes for „Mój nick pod tytułem” (on by default) whenever a title is worn – and **every function of the client checked**; (4) the
-  existing HUD „Cel” (`TargetHud`: name, HP, distance) also shows the player's head and the armour they visibly wear (L9rdHarib0's idea; what the game shows on them anyway,
-  never durability or the inventory); (5) **the launcher rebuilt**: far less on every page, icons instead of the long menu, real scenes like the client's loading and world
-  screens (`screens/Scene`), the player's figure in the middle – nothing may be lost, only moved, and the gold credit stays; (6) **Hammer+ and młotki** more inviting:
-  today Hammer+ gives 96 of the 369 things. Proposed, he chooses: A) an active Hammer+ wears the whole ordinary wardrobe, młotki buy a thing for good, limited editions and
-  gifts; B) every paid month a few things of one's own choice for good; C) only a bigger set. His first film (kjega16) is blocked in this container's country – he has to send it as a file.
+  - **Client** (he likes the sketches: „klient wygląda fajnie”): (1) **szklany wygląd** of the HUD and every Hammer screen, with settings (blur, see-through, rounding,
+    edge shine, colour), a better organised Hammer Mody panel, a lot of detail, effects well visible; (2) the song's **words big on the screen** with the music („Tekst
+    piosenki” and „Co teraz gra” exist since 2.0.6); (3) **„Mój nick pod F5” off must mean no nick** – today `Hammer.ownNameTag()` also says yes for „Mój nick pod
+    tytułem” (on by default) whenever a title is worn – and **every function of the client checked**; (4) the existing HUD „Cel” (`TargetHud`: name, HP, distance) also
+    shows the player's head and the armour they visibly wear (L9rdHarib0's idea; what the game shows on them anyway, never durability or the inventory); (5) **„Kuźnia
+    stylów”** (his film of a „styles” mod, idea only): one glass window where swords, tools, shield, totem, crystal, blocks, fire and particles, hit colour and hitboxes
+    get a ready look or an own colour, glow, size. Our own styles, made on the player's computer from the game's own textures – never anybody's texture pack; never
+    see-through blocks or brighter ores, hitboxes and reach stay the game's, only on the own screen.
+  - **Launcher rebuilt**: far less on every page, eight icons with a word instead of the long menu, glass over **rendered 3D scenes** (the flat first sketch was „trochę
+    słabo”): Graj = the forge with the player's own figure, Instancje = every instance its own floating island, Sklep = a hall with things on pedestals. Pictures are
+    rendered beforehand (Blender's `bpy` from PyPI, own 16×16 block textures), so they cost nothing while a game runs. Nothing may be lost, only moved; the gold credit stays.
+  - **Hammer+ and młotki** (today Hammer+ gives 96 of the 369 things; he finds a plain „Hammer+ = the whole wardrobe” still weak). Proposed on 27 December, he decides:
+    **a season every month** with 30 levels won by playing (the bot already counts play time), a free path (młotki and a few things for everybody) and a golden path with
+    Hammer+, what is won stays for good; **an active Hammer+ also wears the whole ordinary wardrobe**; **młotki reforge things** (own colour, glow, specks, an engraved nick on a
+    thing one has), buy a thing for good without Hammer+, and are given as presents; a shop window with a few things a day instead of 369 at once; Hammer+ for a group of four;
+    three days of Hammer+ to try. **Never paid random boxes** (gambling, minors, Stripe).
+  - His first film (kjega16) is blocked in this container's country – he has to send it as a file.
 - **License: all rights reserved, repository stays public** (the owner's final decision, 9 December – MIT, GPL and a
   private repository were all tried that day and dropped; „nie można nic kopiować”). `LICENSE.md` (Polish, then
   English): the code is public for viewing only – no copying, use, changes, builds or distribution; ideas may inspire,
