@@ -29,6 +29,9 @@ test('the default set is everything the website sells – all kinds, moving cape
   wants.skies = ids.slice(Number(/int FREE = (\d+)/.exec(java)[1]));
   assert.deepEqual([...PLUS_SKIES], wants.skies);
   for (const list of LISTS) assert.deepEqual([...DEFAULT_PLUS_SET[list]].sort(), [...wants[list]].sort(), list);
+  // … and just what the website itself says Hammer+ gives (written out there, key by key)
+  const { DEFAULT_KEYS } = require(path.join(REPO, 'hammershop-bot', 'src', 'web', 'plusset.js'));
+  assert.deepEqual(LISTS.filter((l) => l !== 'skies').flatMap((l) => DEFAULT_PLUS_SET[l].map((id) => `${Object.keys(SHAPE).find((k) => SHAPE[k] === l) ?? l}/${id}`)).sort(), [...DEFAULT_KEYS].sort());
   assert.deepEqual([DEFAULT_PLUS_SET.title, DEFAULT_PLUS_SET.spray.includes('spray_hammer')], [[], false], 'no title; what is free for all is not listed');
   const bot = fs.readFileSync(path.join(REPO, 'hammershop-bot', 'src', 'web', 'plusset.js'), 'utf8');
   assert.equal(DEFAULT_PLUS_PERCENT, Number(/const PERCENT = (\d+);/.exec(bot)[1]));
@@ -46,21 +49,23 @@ test('the default set is everything the website sells – all kinds, moving cape
 test('titles, entrances and graffiti: styles.json is the website\'s list, with its names', () => {
   const site = require(path.join(REPO, 'hammershop-bot', 'src', 'web', 'codes.js'));
   const { items, sprays } = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'assets', 'styles', 'styles.json'), 'utf8'));
+  // (a season's things stand in the website's lists before their pictures reach this copy of the launcher)
+  const here = (ids) => ids.filter((id) => !/_s\d+[a-z]/.test(id) || [...items, ...sprays].some((i) => i.id === id));
   for (const slot of STYLE_SLOTS) {
     const mine = items.filter((i) => i.slot === slot);
-    assert.deepEqual(mine.filter((i) => !i.owner).map((i) => i.id), [...site.UNLOCKS[slot]], slot);
+    assert.deepEqual(mine.filter((i) => !i.owner).map((i) => i.id), here([...site.UNLOCKS[slot]]), slot);
     assert.ok(mine.every((i) => i.name === site.NAMES[slot][i.id]), slot);
   }
   assert.deepEqual(items.filter((i) => i.earned && !i.owner).map((i) => i.id), [...site.EARNED_TITLES]);
   assert.deepEqual(items.filter((i) => i.owner).map((i) => [i.id, i.earned]), site.OWNER_TITLES.map((id) => [id, true]), '„CEO”: never for sale');
-  assert.deepEqual(sprays.map((i) => i.id), [...site.FREE_SPRAYS, ...site.UNLOCKS.spray]);
+  assert.deepEqual(sprays.map((i) => i.id), here([...site.FREE_SPRAYS, ...site.UNLOCKS.spray]));
   assert.deepEqual(sprays.filter((i) => i.free).map((i) => i.id), [...site.FREE_SPRAYS]);
   assert.ok(sprays.every((i) => i.name && (i.free || i.name === site.NAMES.spray[i.id])));
   // the pages' own lists (views/shop.js: the graffiti's names; views/skin.js: what a title asks for) say the same
   const page = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'views', 'shop.js'), 'utf8');
   const listOf = (name) => Object.fromEntries([...new RegExp(`const ${name} = \\{([^}]*)\\}`).exec(page)[1].matchAll(/(spray_\w+): '([^']*)'/g)].map((m) => [m[1], m[2]]));
   assert.deepEqual(listOf('FREE_SPRAYS'), Object.fromEntries(sprays.filter((i) => i.free).map((i) => [i.id, i.name])));
-  assert.deepEqual(listOf('SPRAYS'), Object.fromEntries(sprays.filter((i) => !i.free).map((i) => [i.id, i.name])));
+  assert.deepEqual(Object.fromEntries(Object.entries(listOf('SPRAYS')).filter(([id]) => here([id]).length)), Object.fromEntries(sprays.filter((i) => !i.free).map((i) => [i.id, i.name])));
   const how = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'views', 'skin.js'), 'utf8');
   const goals = require(path.join(REPO, 'hammershop-bot', 'src', 'web', 'titles.js')).EARNED; // (as the code has them – the owner may change a rule in the panel)
   for (const id of site.EARNED_TITLES) {
