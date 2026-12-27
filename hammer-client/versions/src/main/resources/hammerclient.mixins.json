@@ -81,7 +81,17 @@
     "LoadingOverlayMixin",
     "MessageScreenMixin",
     "PauseScreenAccessor",
-    "ProgressScreenAccessor"
+    "ProgressScreenAccessor",
+    "SpriteImagesAccessor",
+    "SpritePlaceAccessor",
+    "SpriteFramesAccessor",
+    "SpriteFramesMixin",
+    "HeldItemMixin",
+    "HeldLayerMixin",
+    "CrystalMixin",
+    "CrystalSpinMixin",
+    "ParticleStyleMixin",
+    "CapeGlowMixin"
   ],
   "injectors": {
     "defaultRequire": 1

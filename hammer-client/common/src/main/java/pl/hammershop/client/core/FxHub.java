@@ -101,7 +101,7 @@ public final class FxHub {
 
     /** Any module that needs the tick or the frame is on, or something is still fading. */
     public static boolean busy() {
-        return Fx.active() || kills() != null || hits() != null || swordTrail() != null || jumpRing() != null || dissolve() != null || grid() != null || aura() != null || moods() != null;
+        return Fx.active() || Styles208Live.lit() || kills() != null || hits() != null || swordTrail() != null || jumpRing() != null || dissolve() != null || grid() != null || aura() != null || moods() != null;
     }
 
     // ───────────── hits and kills ─────────────
@@ -262,6 +262,7 @@ public final class FxHub {
 
     /** The player left the world: nothing stays behind. */
     public static void leftWorld() {
+        Styles208Live.noLights();
         if (!Fx.active() && KILLS.count() == 0) return;
         Fx.clear();
         KILLS.clear();
@@ -287,6 +288,7 @@ public final class FxHub {
         Fx.Pen p = PEN;
         p.begin(camX, camY, camZ, yaw, pitch);
         Fx.step(now);
+        Styles208Live.lights(p, Hammer.style("crystal"), now);
         FxModules.NeonGridModule grid = grid();
         if (grid != null) NeonGrid.build(p, GROUND, px, py, pz, grid.color(), grid.color2(), grid.width(), grid.pulse(), grid.strength(), grid.glow(), now / 1000.0);
         FxModules.SwordTrailModule trail = swordTrail();

@@ -411,6 +411,7 @@ public final class FabricPlatform implements Platform, Game {
         Hammer.tick();
         HitTint.refresh();
         GlintTint.refresh();
+        ForgeTextures.tick();
         pets();
         trails();
         worldEffects();
@@ -826,14 +827,16 @@ public final class FabricPlatform implements Platform, Game {
             if (id.startsWith(pl.hammershop.client.core.CapeDesign.PREFIX) && !designCape(id)) return null;
             if (id.startsWith(pl.hammershop.client.core.ItemCapes.PREFIX) && !itemCape(id)) return null;
             int frame = moving != null ? moving.frameAt(System.currentTimeMillis()) : 0;
-            if (e.skin != skin || !id.equals(e.cape)) {
+            ForgeTextures.Made forged = forgedCape(e, player == mc().player, id);
+            String worn = forged == null ? id : id + '#' + forged.frames[0];
+            if (e.skin != skin || !worn.equals(e.cape)) {
                 e.skin = skin;
-                e.cape = id;
+                e.cape = worn;
                 e.results = new Object[moving != null ? moving.frames() : 1];
             }
             if (e.results[frame] == null) {
                 String name = moving != null ? "capes/" + id + "/" + frame : "capes/" + id;
-                Identifier texture = Identifier.fromNamespaceAndPath("hammerclient", "textures/" + name + ".png");
+                Identifier texture = forged != null ? forged.frames[Math.min(frame, forged.frames.length - 1)] : Identifier.fromNamespaceAndPath("hammerclient", "textures/" + name + ".png");
                 //#if MC >= 1.21.9
                 net.minecraft.core.ClientAsset.Texture asset = new net.minecraft.core.ClientAsset.ResourceTexture(Identifier.fromNamespaceAndPath("hammerclient", name), texture);
                 e.results[frame] = new net.minecraft.world.entity.player.PlayerSkin(skin.body(), asset, skin.elytra(), skin.model(), skin.secure());
@@ -863,13 +866,15 @@ public final class FabricPlatform implements Platform, Game {
             if (id.startsWith(pl.hammershop.client.core.CapeDesign.PREFIX) && !designCape(id)) return null;
             if (id.startsWith(pl.hammershop.client.core.ItemCapes.PREFIX) && !itemCape(id)) return null;
             int frame = moving != null ? moving.frameAt(System.currentTimeMillis()) : 0;
-            if (!id.equals(e.cape)) {
-                e.cape = id;
+            ForgeTextures.Made forged = forgedCape(e, player == mc().player, id);
+            String worn = forged == null ? id : id + '#' + forged.frames[0];
+            if (!worn.equals(e.cape)) {
+                e.cape = worn;
                 e.results = new Object[moving != null ? moving.frames() : 1];
             }
             if (e.results[frame] == null) {
                 String name = moving != null ? "capes/" + id + "/" + frame : "capes/" + id;
-                e.results[frame] = Identifier.fromNamespaceAndPath("hammerclient", "textures/" + name + ".png");
+                e.results[frame] = forged != null ? forged.frames[Math.min(frame, forged.frames.length - 1)] : Identifier.fromNamespaceAndPath("hammerclient", "textures/" + name + ".png");
             }
             return (Identifier) e.results[frame];
         } catch (RuntimeException e) {
@@ -1001,7 +1006,36 @@ public final class FabricPlatform implements Platform, Game {
     // ───────────── cosmetics (Dodatki) ─────────────
 
     /** What a player wears on the model now, and how they move (for the wings' beat and what swings on a hat). */
-    public record Worn(pl.hammershop.client.core.Cosmetics.Look look, pl.hammershop.client.core.Cosmetics.Motion motion) {
+    public record Worn(pl.hammershop.client.core.Cosmetics.Look look, pl.hammershop.client.core.Cosmetics.Motion motion, String account, boolean self) {
+        /** How the thing in this slot was reforged („Przekuwanie”), or null for as it was made. */
+        pl.hammershop.client.core.Forge.Mark forged(String slot) {
+            return pl.hammershop.client.core.Forge.of(account, self, slot);
+        }
+    }
+
+    /** How the pet of the player with this account was reforged, or null. */
+    static pl.hammershop.client.core.Forge.Mark petMark(String account) {
+        LocalPlayer me = mc().player;
+        return pl.hammershop.client.core.Forge.of(account, me != null && account != null && account.equals(entry(me).uuid), pl.hammershop.client.core.Cosmetics.PET);
+    }
+
+    /** The pictures of a player's cape reforged into another colour – null while it is as it was made (or not ready yet). */
+    private static ForgeTextures.Made forgedCape(CapeEntry e, boolean self, String id) {
+        pl.hammershop.client.core.Forge.Mark mark = pl.hammershop.client.core.Forge.of(e.uuid, self, pl.hammershop.client.core.Forge.CAPE);
+        return mark == null || !mark.colored() ? null : ForgeTextures.cape(id, mark.color());
+    }
+
+    /** The colour of the glow of a player's reforged cape (CapeGlowMixin), or -1 when it does not glow or none is worn. */
+    public static int capeGlow(net.minecraft.client.player.AbstractClientPlayer player) {
+        if (!ready || player == null) return -1;
+        try {
+            CapeEntry e = entry(player);
+            boolean self = player == mc().player;
+            pl.hammershop.client.core.Forge.Mark mark = pl.hammershop.client.core.Forge.of(e.uuid, self, pl.hammershop.client.core.Forge.CAPE);
+            return mark == null || !mark.glows() || Hammer.cape(e.uuid, self) == null ? -1 : mark.glow();
+        } catch (RuntimeException e) {
+            return -1;
+        }
     }
 
     /**
@@ -1019,7 +1053,7 @@ public final class FabricPlatform implements Platform, Game {
         double dx = player.getX() - player.xo;
         double dz = player.getZ() - player.zo;
         e.motion.advance(ticks, air, player.isCrouching(), Math.sqrt(dx * dx + dz * dz), player.getViewYRot(partial), player.yo + (player.getY() - player.yo) * partial);
-        return new Worn(look, e.motion);
+        return new Worn(look, e.motion, e.uuid, player == mc().player);
     }
 
     // ───────────── pets ─────────────
@@ -1104,8 +1138,11 @@ public final class FabricPlatform implements Platform, Game {
                 if (eye != null && eye.distanceToSqr(player.getX(), player.getY(), player.getZ()) > TRAIL_RANGE_SQ) continue;
                 pl.hammershop.client.core.Cosmetics.Look look = Hammer.look(entry(player).uuid, player == mc.player);
                 if (look != null && look.trail() != null) {
-                    pl.hammershop.client.core.Trails.tick(pl.hammershop.client.core.Cosmetics.trail(look.trail()), time, player.getX(), player.getY(), player.getZ(), player.xo, player.zo, TRAIL_RANDOM, SPAWN);
+                    pl.hammershop.client.core.Forge.Mark own = pl.hammershop.client.core.Forge.of(entry(player).uuid, player == mc.player, pl.hammershop.client.core.Cosmetics.TRAIL);
+                    pl.hammershop.client.core.Trails.tick(pl.hammershop.client.core.Cosmetics.trail(look.trail()), time, player.getX(), player.getY(), player.getZ(), player.xo, player.zo, TRAIL_RANDOM,
+                            own == null || !own.colored() ? SPAWN : pl.hammershop.client.core.ForgeSpecks.trail(own.color(), SPAWN));
                 }
+                forgeSpecks(player, look, time);
                 // the particles of an emote (notes from a guitar, confetti over a cheer …) – for everybody who plays one
                 pl.hammershop.client.core.Emotes.Playing emote = emoteOf(player);
                 if (emote != null && emote.duo()) {
@@ -1138,6 +1175,50 @@ public final class FabricPlatform implements Platform, Game {
      * under the game's "Cząsteczki: Minimalne" (the launcher's „Maks. FPS” preset) and a third under "Zmniejszone",
      * and a trail was picked to be seen – it is only a few specks a tick.
      */
+    /** „Przekuwanie”: what the reforged things of this player give off – round them on others, only the item in the hand in first person. */
+    private static void forgeSpecks(net.minecraft.client.player.AbstractClientPlayer player, pl.hammershop.client.core.Cosmetics.Look look, long time) {
+        boolean self = player == mc().player;
+        String uuid = entry(player).uuid;
+        if (!pl.hammershop.client.core.Forge.any(uuid, self)) return;
+        boolean first = self && mc().options.getCameraType().isFirstPerson();
+        double x = player.getX(), y = player.getY() - (player.isCrouching() ? 0.12 : 0), z = player.getZ();
+        if (!first && look != null) {
+            for (String slot : pl.hammershop.client.core.Cosmetics.WORN_SLOTS) {
+                if (look.worn(slot) != null) pl.hammershop.client.core.ForgeSpecks.worn(pl.hammershop.client.core.Forge.of(uuid, self, slot), slot, x, y, z, player.yBodyRot, false, time);
+            }
+            if (look.wings() != null) speck(uuid, self, pl.hammershop.client.core.Cosmetics.WINGS, x, y, z, player.yBodyRot, time);
+            if (look.halo() != null) speck(uuid, self, pl.hammershop.client.core.Cosmetics.HALO, x, y, z, player.yHeadRot, time);
+            if (look.hat() != null) speck(uuid, self, pl.hammershop.client.core.Cosmetics.HAT, x, y, z, player.yHeadRot, time);
+        }
+        if (look != null && look.pet() != null) {
+            for (pl.hammershop.client.core.Pets.Pet pet : pl.hammershop.client.core.Pets.all()) {
+                if (!pet.owner.equals(uuid) || pet.hidden()) continue;
+                pl.hammershop.client.core.Pets.View v = pet.view(1f, PET_VIEW);
+                speck(uuid, self, pl.hammershop.client.core.Cosmetics.PET, v.x, v.y, v.z, v.yaw, time);
+            }
+        }
+        if (!first && Hammer.cape(uuid, self) != null) speck(uuid, self, pl.hammershop.client.core.Forge.CAPE, x, y, z, player.yBodyRot, time);
+        // the item skins in either hand
+        for (int hand = 0; hand < 2; hand++) {
+            ItemStack stack = hand == 0 ? player.getMainHandItem() : player.getOffhandItem();
+            String slot = ItemSkinRenderer.skinned(stack, player);
+            if (slot == null) continue;
+            boolean left = hand == 0 == (player.getMainArm() == net.minecraft.world.entity.HumanoidArm.LEFT);
+            pl.hammershop.client.core.Forge.Mark mark = pl.hammershop.client.core.Forge.of(uuid, self, slot);
+            if (!first) pl.hammershop.client.core.ForgeSpecks.worn(mark, slot, x, y, z, player.yBodyRot, left, time);
+            else if (camera() != null) {
+                net.minecraft.world.phys.Vec3 eye = cameraPosition();
+                pl.hammershop.client.core.ForgeSpecks.firstPerson(mark, eye.x, eye.y, eye.z, player.getViewYRot(1f), player.getViewXRot(1f), left, time);
+            }
+        }
+    }
+
+    private static final pl.hammershop.client.core.Pets.View PET_VIEW = new pl.hammershop.client.core.Pets.View();
+
+    private static void speck(String uuid, boolean self, String slot, double x, double y, double z, float yaw, long time) {
+        pl.hammershop.client.core.ForgeSpecks.worn(pl.hammershop.client.core.Forge.of(uuid, self, slot), slot, x, y, z, yaw, false, time);
+    }
+
     private static final pl.hammershop.client.core.Trails.Spawner SPAWN = (type, x, y, z, color, size, vx, vy, vz) -> {
         net.minecraft.core.particles.ParticleOptions particle = trailParticle(type, color, size);
         if (particle == null) return;
@@ -1177,6 +1258,7 @@ public final class FabricPlatform implements Platform, Game {
                 pl.hammershop.client.core.FxHub.leftWorld();
                 return;
             }
+            crystalLights(level);
             if (!pl.hammershop.client.core.FxHub.busy()) return;
             long now = System.currentTimeMillis();
             // the entities the player hit a moment ago: where the game shows them, and whether it shows them dying
@@ -1206,6 +1288,41 @@ public final class FabricPlatform implements Platform, Game {
         } catch (RuntimeException e) {
             fxFailed = true;
             Log.warn("Efekty (trafienia, zabójstwa, siatka, klimaty) wyłączone do końca gry – coś poszło nie tak", e);
+        }
+    }
+
+    /** „Kuźnia stylów”: the End Crystals near the camera, for the soft light round them. */
+    private static void crystalLights(ClientLevel level) {
+        pl.hammershop.client.core.Styles208Live.noLights();
+        pl.hammershop.client.core.Styles208.Spec s = Hammer.style("crystal");
+        if (s == null || s.glow() <= 0 || camera() == null) return;
+        net.minecraft.world.phys.Vec3 eye = cameraPosition();
+        for (net.minecraft.world.entity.Entity e : level.entitiesForRendering()) {
+            if (e instanceof net.minecraft.world.entity.boss.enderdragon.EndCrystal && !e.isInvisible() && eye.distanceToSqr(e.getX(), e.getY(), e.getZ()) < 48 * 48) pl.hammershop.client.core.Styles208Live.light(e.getX(), e.getY() + 1, e.getZ());
+        }
+    }
+
+    private static final Map<Object, String> STYLED = new HashMap<>();
+
+    /** A particle the game has just made: hits, a totem and explosions in the colours and the size of their style (ParticleStyleMixin). */
+    public static void styleParticle(net.minecraft.core.particles.ParticleOptions options, net.minecraft.client.particle.Particle p) {
+        if (!ready) return;
+        try {
+            String kind = STYLED.computeIfAbsent(options.getType(), t -> String.valueOf(pl.hammershop.client.core.Styles208Live.particle(net.minecraft.core.registries.BuiltInRegistries.PARTICLE_TYPE.getKey(options.getType()).getPath())));
+            if (kind.equals("null")) return;
+            pl.hammershop.client.core.Styles208.Spec s = Hammer.style(kind);
+            if (s == null) return;
+            int c = pl.hammershop.client.core.Styles208Paint.speck(s, TRAIL_RANDOM.nextFloat());
+            if (c >= 0) {
+                //#if MC >= 1.21.9
+                if (p instanceof net.minecraft.client.particle.SingleQuadParticle q) q.setColor((c >> 16 & 255) / 255f, (c >> 8 & 255) / 255f, (c & 255) / 255f);
+                //#else
+                p.setColor((c >> 16 & 255) / 255f, (c >> 8 & 255) / 255f, (c & 255) / 255f);
+                //#endif
+            }
+            if (s.size() != 100) p.scale(s.size() / 100f);
+        } catch (RuntimeException e) {
+            // a particle in the game's own colour then
         }
     }
 
@@ -2852,6 +2969,27 @@ public final class FabricPlatform implements Platform, Game {
             Log.warn("Nie udało się zrobić obrazu " + name, e);
             return false;
         }
+    }
+
+    /** Lets go of a texture made by {@link #setImage} – nothing may draw with it any more. */
+    static void dropImage(String name) {
+        Identifier id = Identifier.fromNamespaceAndPath("hammerclient", "textures/" + name + ".png");
+        //#if MC >= 26.4
+        IMAGE_SIZES.remove(name);
+        mc().getTextureManager().release(id);
+        net.minecraft.client.renderer.texture.TextureResources old = OWN_TEXTURES.remove(id);
+        if (old != null) old.close();
+        //#else
+        IMAGES.remove(name);
+        mc().getTextureManager().release(id);
+        //#endif
+    }
+
+    private static final GameTextures TEXTURES = new GameTextures();
+
+    @Override
+    public Platform.Textures textures() {
+        return TEXTURES;
     }
 
     private static void fill(com.mojang.blaze3d.platform.NativeImage image, int[] argb, int w, int h) {

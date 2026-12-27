@@ -75,6 +75,25 @@ public final class ItemMesh {
         }
     }
 
+    /** Only where a hand holds this model (a shield or a trident of the game's own: its shape is in the game's code) – null when its file is not there. */
+    public static ItemMesh held(Platform.Textures files, String model) {
+        try {
+            Map<String, float[]> display = new HashMap<>();
+            String at = model;
+            for (int deep = 0; at != null && deep < 8; deep++) {
+                String[] id = split(at);
+                String text = id[1].startsWith("builtin/") ? null : files.text(id[0] + ":models/" + id[1] + ".json");
+                if (text == null) break;
+                JsonObject o = Json.parse(text).getAsJsonObject();
+                if (o.get("display") instanceof JsonObject d) for (Map.Entry<String, JsonElement> e : d.entrySet()) if (e.getValue() instanceof JsonObject t) display.putIfAbsent(e.getKey(), transform(t));
+                at = o.has("parent") ? o.get("parent").getAsString() : null;
+            }
+            return display.isEmpty() ? null : new ItemMesh(List.of(), display, false);
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
     private static String[] split(String id) {
         int c = id.indexOf(':');
         return c < 0 ? new String[] {"minecraft", id} : new String[] {id.substring(0, c), id.substring(c + 1)};
@@ -315,6 +334,33 @@ public final class ItemMesh {
         return out;
     }
 
+    /** The silhouettes of the two things that are models of the game's own code: {what of 32 × 32 is solid, the quad it lies on}. */
+    private static final int SIL = 32;
+
+    /**
+     * The light round a shield, a trident (its outline from the front, as the game holds it) or a cape: the picture – as from
+     * {@link #halo} – and the quad it is drawn on. null for any other slot.
+     */
+    public static Light outline(String slot, int size) {
+        int[] solid = new int[SIL * SIL];
+        float cy;
+        if (ItemSkins.SHIELD.equals(slot)) {
+            for (int y = 5; y < 27; y++) for (int x = 10; x < 22; x++) solid[y * SIL + x] = -1;
+            cy = 0;
+        } else if (ItemSkins.TRIDENT.equals(slot)) {
+            for (int y = 2; y < 31; y++) for (int x = 15; x < 17; x++) solid[y * SIL + x] = -1;
+            for (int y = 3; y < 9; y++) for (int x : new int[] {12, 13, 18, 19}) solid[y * SIL + x] = -1;
+            for (int x = 12; x < 20; x++) solid[8 * SIL + x] = solid[9 * SIL + x] = -1;
+            cy = -1.5f;
+        } else if (Forge.CAPE.equals(slot)) {
+            // a cape hangs down from its middle's top edge (y grows downwards there)
+            for (int y = 8; y < 24; y++) for (int x = 11; x < 21; x++) solid[y * SIL + x] = -1;
+            cy = 8;
+        } else return null;
+        float half = SIL / 32f * (1 + 2 * HALO), z = ItemSkins.SHIELD.equals(slot) ? 1.5f / 16 : Forge.CAPE.equals(slot) ? -0.5f / 16 : 0, y0 = cy / 16 - half, y1 = cy / 16 + half;
+        return new Light(halo(solid, SIL, SIL, size), new float[] {-half, y0, z, 0, 1, 0, 0, 1, half, y0, z, 1, 1, 0, 0, 1, half, y1, z, 1, 0, 0, 0, 1, -half, y1, z, 0, 0, 0, 0, 1});
+    }
+
     // ───────────── letters ─────────────
 
     /**
@@ -322,6 +368,10 @@ public final class ItemMesh {
      * and the same letters four times round about, a hair further in – drawn dark, they are the cut's edge.
      */
     public record Letters(String texture, float[] quads, float[] edge) {
+    }
+
+    /** A light round a thing: its picture (white, as strong as the light) and the quads it is drawn on. */
+    public record Light(int[] argb, float[] quads) {
     }
 
     /**

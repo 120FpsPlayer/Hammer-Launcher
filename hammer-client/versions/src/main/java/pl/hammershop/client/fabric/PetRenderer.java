@@ -97,6 +97,11 @@ public final class PetRenderer {
                 int light = item.glow ? FULL_BRIGHT : light(level, v.x, v.y + (item.walks ? 0.3 : 0), v.z);
                 RenderType[] types = TYPES.computeIfAbsent(item.file, file -> new RenderType[Cosmetics.DRAWS * item.frames]);
                 int frame = item.frameAt(System.currentTimeMillis());
+                // reforged („Przekuwanie”): in its player's colour, glowing
+                pl.hammershop.client.core.Forge.Mark mark = FabricPlatform.petMark(pet.owner);
+                ForgeTextures.Made made = mark != null && mark.colored() ? ForgeTextures.cosmetic(item, mark.color()) : null, glow = mark != null && mark.glows() ? ForgeTextures.glow(item) : null;
+                if (mark != null && mark.glows()) light = FULL_BRIGHT;
+                int shine = light;
                 pose.pushPose();
                 // like the game's own mobs: turned to where it looks, the model upside down and mirrored (y grows downwards)
                 pose.translate(dx, dy, dz);
@@ -119,17 +124,18 @@ public final class PetRenderer {
                     float[] quads = part.quads;
                     int draw = part.draw();
                     int way = frame * Cosmetics.DRAWS + draw;
-                    RenderType type = types[way] != null ? types[way] : (types[way] = CosmeticsLayer.renderType(item, draw, frame));
+                    RenderType type = made != null ? ForgeTextures.type(made, Math.min(frame, made.frames.length - 1), draw) : types[way] != null ? types[way] : (types[way] = CosmeticsLayer.renderType(item, draw, frame));
                     boolean lit = draw == Cosmetics.LIT;
                     // a part that glows by itself on a pet that does not (a robot's eyes, a flame): full brightness, and
                     // as solid as its animation says at this moment
-                    int l = part.glow ? FULL_BRIGHT : light;
+                    int l = part.glow ? FULL_BRIGHT : shine;
                     int color = part.glow && !item.glow || part.clear ? (Math.round(Math.min(1, SCRATCH[7]) * 255) << 24) | 0xFFFFFF : -1;
                     //#if MC >= 1.21.9
                     out.submitCustomGeometry(pose, type, (p, vc) -> CosmeticsLayer.vertices(p, vc, quads, l, color, lit));
                     //#else
                     CosmeticsLayer.vertices(pose.last(), out.getBuffer(type), quads, l, color, lit);
                     //#endif
+                    if (glow != null && !part.clear) CosmeticsLayer.shells(pose, out, part, glow, mark.glow(), Math.min(1, SCRATCH[7]));
                     pose.popPose();
                 }
                 pose.popPose();

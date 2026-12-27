@@ -179,6 +179,42 @@ public final class Styles208Live {
         };
     }
 
+    // ───────────── the light round End Crystals ─────────────
+
+    private static final int MAX_LIGHTS = 48;
+    private static final double[] LIGHTS = new double[MAX_LIGHTS * 3];
+    private static int lights;
+
+    /** Every tick, before the crystals near are told anew. */
+    public static void noLights() {
+        lights = 0;
+    }
+
+    /** An End Crystal near the player, by its middle. */
+    public static void light(double x, double y, double z) {
+        if (lights >= MAX_LIGHTS) return;
+        LIGHTS[lights * 3] = x;
+        LIGHTS[lights * 3 + 1] = y;
+        LIGHTS[lights * 3 + 2] = z;
+        lights++;
+    }
+
+    /** Something here has to be drawn this frame. */
+    public static boolean lit() {
+        return lights > 0;
+    }
+
+    /** The soft light behind and round every crystal in its style's colour; a block in front hides it like the crystal. */
+    public static void lights(Fx.Pen pen, Styles208.Spec s, long now) {
+        if (s == null || s.glow() <= 0) return;
+        float strong = s.glow() / 100f, k = s.size() / 100f, breath = 0.88f + 0.12f * (float) Math.sin(now % 100_000 / 1000.0 * 2.2);
+        for (int i = 0; i < lights; i++) {
+            float x = pen.relX(LIGHTS[i * 3]), y = pen.relY(LIGHTS[i * 3 + 1]), z = pen.relZ(LIGHTS[i * 3 + 2]);
+            pen.glow(x, y, z, 1.75f * k, s.light(), 0.34f * strong * breath);
+            pen.glow(x, y, z, 1.10f * k, Fx.mix(s.light(), 0xFFFFFF, 0.35f), 0.42f * strong * breath);
+        }
+    }
+
     /** For the tests: everything forgotten, as when the game starts. */
     static void reset() {
         JOBS.clear();
@@ -186,7 +222,7 @@ public final class Styles208Live {
         MOVING.clear();
         want = Map.of();
         version = generation = Integer.MIN_VALUE;
-        ticks = next = 0;
+        ticks = next = lights = 0;
         again = -1;
         broken = false;
     }

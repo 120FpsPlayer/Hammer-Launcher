@@ -119,6 +119,18 @@ public final class ItemSkinRenderer {
         }
     }
 
+    /** The slot („sword”, „bow” …) of a player's item that is drawn with a skin of theirs, or null – for what a reforged skin adds. */
+    static String skinned(ItemStack stack, AbstractClientPlayer player) {
+        try {
+            String slot = stack == null || stack.isEmpty() ? null : slot(stack);
+            if (slot == null || custom(stack)) return null;
+            String account = FabricPlatform.lookAccount(player);
+            return account != null && ItemSkins.of(account, player == Minecraft.getInstance().player, slot) != null ? slot : null;
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
     //#if MC < 1.21.4
     /** A model loaded by its name (register) – Fabric's own getModel(Identifier); null when it is not there. */
     private static net.minecraft.client.resources.model.BakedModel loaded(net.minecraft.client.resources.model.ModelManager models, String name) {
