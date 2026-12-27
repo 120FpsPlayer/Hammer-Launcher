@@ -105,7 +105,7 @@ test('/zbuduj posts the live card: the moving banner, the deal of the day, the p
   const midnight = Math.floor((NOON + shop.untilMidnight(NOON)) / 1000);
   assert.ok(text.includes(`<t:${midnight}:R>`), 'until midnight');
   assert.equal(midnight, Date.UTC(2026, 11, 17, 23, 0, 0) / 1000, 'Polish midnight');
-  for (const bit of ['**1\u00a0000 🔨** – 10,00 zł', '**2\u00a0500 🔨** – 22,00 zł · **+14%** młotków gratis', `**5\u00a0000 🔨** – 40,00 zł · **+25%** młotków gratis · ${emoji(guild, 'trophy')} **najlepsza cena**`, `${emoji(guild, 'check')} wszystko inne w Sklepie **50% taniej**`, '**10 🔨 codziennie**', 'Sklep → „Hammer+ i młotki”', 'żadnej przewagi w grze']) {
+  for (const bit of ['**1\u00a0000 🔨** – 10,00 zł', '**2\u00a0500 🔨** – 22,00 zł · **+14%** młotków gratis', `**5\u00a0000 🔨** – 40,00 zł · **+25%** młotków gratis · ${emoji(guild, 'trophy')} **najlepsza cena**`, `${emoji(guild, 'check')} nosisz **wszystko ze Sklepu**`, '**złota ścieżka w Sezonie**', 'na zawsze kupujesz **50% taniej**', '**10 🔨 codziennie**', 'Sklep → „Hammer+ i młotki”', 'żadnej przewagi w grze']) {
     assert.ok(text.includes(bit), `the card says ${bit}`);
   }
   assert.doesNotMatch(text, /\bkod|twórc|@everyone|@here|<@&/i, 'no codes, no pings');
@@ -134,7 +134,7 @@ test('the offers on sale are on the card – the featured ones first, with their
   assert.ok(plain(textOf(board.boardPayload(guild, NOON))).includes(`> **Miesiąc** – 8,00 zł\n> **Na zawsze** – 50,00 zł · ${emoji(guild, 'diamond')} **najbardziej się opłaca**`));
   // „Hammer+ / 7 dni” reads „7 dni” under the Hammer+ heading
   store.setPlusPlans([{ id: 'p7', name: 'Hammer+ / 7 dni', days: 7, price: 800 }]);
-  assert.ok(plain(textOf(board.boardPayload(guild, NOON))).includes(`> **7 dni** – 8,00 zł\n${emoji(guild, 'check')} 4 oryginalne peleryny`));
+  assert.ok(plain(textOf(board.boardPayload(guild, NOON))).includes(`> **7 dni** – 8,00 zł\n${emoji(guild, 'check')} nosisz **wszystko ze Sklepu**`));
   resetShop();
 });
 
@@ -451,8 +451,8 @@ test('limited editions: named on the live card with their end, a news card when 
 
   // an edition that runs, one that still waits, one that is for chosen accounts only
   const until = NOON + 5 * DAY;
-  shop.setLimited({ key: 'wings/galaxy', until }, { now: NOON });
-  shop.setLimited({ key: 'hat/pirate', from: NOON + 2 * DAY, until }, { now: NOON });
+  shop.setLimited({ outOfPlus: true, key: 'wings/galaxy', until }, { now: NOON });
+  shop.setLimited({ outOfPlus: true, key: 'hat/pirate', from: NOON + 2 * DAY, until }, { now: NOON });
   const item = codes.addItem({ type: 'cosmetic', slot: 'cape', ref: 'galaxy', name: 'Peleryna OG', code: 'TAJNYKOD1', og: true, maxPeople: 50, price: 400 }, '1');
   const hidden = codes.addItem({ type: 'cosmetic', slot: 'cape', ref: 'galaxy', name: 'Tylko dla ekipy', code: 'TAJNYKOD2', price: 400, nicks: 'Steve' }, '1');
   Object.assign(item, { createdAt: NOON, expiresAt: until + DAY });
@@ -474,8 +474,8 @@ test('limited editions: named on the live card with their end, a news card when 
   assert.match(plain(bodyText(news)), /Skrzydła: Galaktyczne.+\n.+Peleryna OG/);
   assert.doesNotMatch(plain(bodyText(news)), /Nowe w Sklepie|TAJNYKOD|@/);
   // a longer date is no news
-  shop.setLimited({ key: 'wings/galaxy', until: until + DAY }, { now: NOON + 5 * MIN });
-  shop.setLimited({ key: 'wings/galaxy', until }, { now: NOON + 6 * MIN });
+  shop.setLimited({ outOfPlus: true, key: 'wings/galaxy', until: until + DAY }, { now: NOON + 5 * MIN });
+  shop.setLimited({ outOfPlus: true, key: 'wings/galaxy', until }, { now: NOON + 6 * MIN });
   for (const m of [7, 8, 11, 12]) assert.equal((await board.sync(g, NOON + m * MIN)).posted, 0);
 
   // the pirate hat starts: only it is told
@@ -508,8 +508,8 @@ test('a limited edition of a thing the published launcher does not have yet is t
   resetShop();
   store.saveRelease({ version: '2.0.5', file: 'Hammer-Launcher-Setup-2.0.5.exe', at: NOON, size: 1 });
   store.setCurrentRelease('2.0.5');
-  shop.setLimited({ key: 'wings/galaxy', until: NOON + 3 * DAY }, { now: NOON }); // from launcher 2.0.6
-  shop.setLimited({ key: 'cape/galaxy', until: NOON + 3 * DAY }, { now: NOON }); // every launcher has it
+  shop.setLimited({ outOfPlus: true, key: 'wings/galaxy', until: NOON + 3 * DAY }, { now: NOON }); // from launcher 2.0.6
+  shop.setLimited({ outOfPlus: true, key: 'cape/galaxy', until: NOON + 3 * DAY }, { now: NOON }); // every launcher has it
   assert.deepEqual(shop.limitedNow(NOON).map((x) => x.key), ['cape/galaxy']);
   assert.deepEqual(Object.keys(board.snapshot(NOON).limited), ['cape/galaxy']);
   store.saveRelease({ version: '2.0.6', file: 'Hammer-Launcher-Setup-2.0.6.exe', at: NOON, size: 1 });

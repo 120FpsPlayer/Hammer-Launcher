@@ -90,7 +90,7 @@
     lines.push(['🛒', until ? (starts ? 'Potem, do ' : 'Do ') + moment(until) + (t.price ? ' każdy może ją kupić w Sklepie za ' + pl(t.price) + ' 🔨, dostać na kod albo wygrać.' : ' można ją dostać tylko na kod albo wygrać – cena to 0, więc nie stoi w Sklepie.') : 'Wybierz, do kiedy można ją zdobyć.']);
     if (until) lines.push(['🔒', 'Po tej dacie nikt nowy jej nie dostanie: ani w Sklepie, ani w okazji dnia, ani na kod, w kodzie-prezencie, w ofercie czy w giveawayu.']);
     lines.push(['🎒', (owners ? 'Ma ją już ' + people(owners) + '. ' : '') + 'Kto ją ma albo zdąży dostać, zatrzymuje ją na zawsze – zmiana daty nikomu niczego nie zabiera.']);
-    if (inPlus) lines.push(['💎', 'Jest teraz w zestawie Hammer+. Limitowana rzecz nie może w nim być, bo Hammer+ tylko ją pożycza: kto nosi ją dzięki Hammer+, przestanie ją mieć i musi ją kupić.', 'warn']);
+    if (inPlus) lines.push(['💎', 'Jest teraz w Hammer+. Limitowanej rzeczy Hammer+ nie pożycza: kto nosi ją dzięki Hammer+, przestanie ją mieć i musi ją kupić. Gdy usuniesz limit, wróci do Hammer+ sama.', 'warn']);
     if (t.waits) lines.push(['🚀', 'Tę rzecz ma dopiero Hammer Launcher ' + t.waits + ' – gracze zobaczą ją w Sklepie, gdy go opublikujesz. Ustaw datę tak, żeby zdążyli.', 'warn']);
     if (state.row && state.row.state === 'over') lines.push(['⚠️', 'Ta edycja już się skończyła. Otwierasz ją jeszcze raz – ci, którzy zdążyli, mogą liczyć na to, że nikt więcej jej nie dostanie.', 'warn']);
     if (t.price && !t.waits) lines.push(['📣', 'Bot sam napisze o niej na #oferty-dnia: gdy edycja się zacznie i w jej ostatni dzień (bez pingów).']);
@@ -118,11 +118,11 @@
       : !until ? ['Wybierz, do kiedy można ją zdobyć.', 'limited-until']
         : until <= Date.now() ? ['Koniec musi być w przyszłości. Żeby zakończyć edycję od razu, kliknij „Zakończ teraz” na liście.', 'limited-until']
           : from && from >= until ? ['Koniec musi być po początku.', 'limited-until']
-            : !$('limited-plus-row').hidden && !$('limited-plus').checked ? ['Ta rzecz jest w zestawie Hammer+ – zaznacz, że ma z niego wyjść, albo wybierz inną.', 'limited-plus'] : null;
+            : !$('limited-plus-row').hidden && !$('limited-plus').checked ? ['Ta rzecz jest w Hammer+ – zaznacz, że ma z niego wyjść, albo wybierz inną.', 'limited-plus'] : null;
     if (wrong) { fail(wrong[0]); $(wrong[1]).focus(); return; }
     fail('');
     A.busy(event.target, send({ key: t.key, from: from, until: until, outOfPlus: !$('limited-plus-row').hidden && $('limited-plus').checked }, function (r) {
-      return '„' + r.row.name + '” ' + (r.row.state === 'waits' ? 'będzie do zdobycia od ' + moment(r.row.from) : 'jest do zdobycia') + ' do ' + moment(r.row.until) + '.' + (r.outOfPlus ? ' Wyszła z zestawu Hammer+.' : '');
+      return '„' + r.row.name + '” ' + (r.row.state === 'waits' ? 'będzie do zdobycia od ' + moment(r.row.from) : 'jest do zdobycia') + ' do ' + moment(r.row.until) + '.' + (r.outOfPlus ? ' Do końca limitu nie ma jej w Hammer+.' : '');
     })).catch(function (err) { fail(err.message); });
   });
 

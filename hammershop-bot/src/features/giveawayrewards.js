@@ -63,8 +63,9 @@ const pictures = new Map();
 function sitePicture(key) {
   if (pictures.has(key)) return pictures.get(key);
   const [kind, id] = key.split('/');
-  const file = kind === 'cape' ? `cape-${id}.png` : kind === 'title' ? `styl/${id}.webp` : `rzeczy/${kind}-${id}.webp`;
-  const url = fs.existsSync(path.join(PUBLIC, 'assets', 'launcher', file)) ? `/assets/launcher/${file}` : null;
+  const files = [kind === 'cape' ? `cape-${id}.png` : kind === 'title' ? `styl/${id}.webp` : `rzeczy/${kind}-${id}.webp`, `rzeczy/${kind}-${id}.webp`]; // (a season's cape or title may stand with the rest)
+  const file = files.find((f) => fs.existsSync(path.join(PUBLIC, 'assets', 'launcher', f)));
+  const url = file ? `/assets/launcher/${file}` : null;
   pictures.set(key, url);
   return url;
 }
@@ -84,22 +85,25 @@ function look(e) {
   return {
     key: e.key, group: e.kind, groupName: kindName(e.kind), icon: ICONS[e.kind] ?? '🎁', name: e.name, label: shop.labelOf(e),
     price: shop.basePrice(e) || null, picture: sitePicture(e.key), ...(e.priceKind === 'capeMoving' && { moving: true }),
-    ...(!e.sale && { earned: true }), // a title nobody sells: earned by playing – or given
+    ...(!e.sale && !e.season && { earned: true }), // a title nobody sells: earned by playing – or given
+    ...(e.season && { season: e.season }), // won in that season only (seasonLooks – never on these lists)
     ...(waits && { waits }), // the launcher that brings it is not published yet
     ...editionPart(e.key),
   };
 }
 /**
  * Everything the launcher has that can be given – what the Sklep sells, in its order, and after the titles it sells the
- * ones to earn (OG, Weteran…). Never the skies (Hammer+ gives them) nor the owner's own title. The panel's „Przedmiot na
- * kod” picks one of these.
+ * ones to earn (OG, Weteran…). Never the skies (Hammer+ gives them), the owner's own title, nor a season's things (they
+ * are only won – src/web/seasons.js). The panel's „Przedmiot na kod” picks one of these.
  */
 function looks() {
   const { FOR_SALE, BUILT_IN } = shopLib();
-  const earned = BUILT_IN.filter((e) => e.kind === 'title' && !e.sale);
+  const earned = BUILT_IN.filter((e) => e.kind === 'title' && !e.sale && !e.season);
   const at = FOR_SALE.findLastIndex((e) => e.kind === 'title') + 1 || FOR_SALE.length;
   return [...FOR_SALE.slice(0, at), ...earned, ...FOR_SALE.slice(at)].map(look);
 }
+/** Every season's things with their pictures, by key – only for /admin → „Sezony” and the list of what a player has. */
+const seasonLooks = () => new Map(shopLib().BUILT_IN.filter((e) => e.season).map((e) => [e.key, look(e)]));
 /**
  * Every look a giveaway can give, now: [{ key, group, groupName, icon, name, label, price (młotki | null), picture |
  * null, moving?, earned?, waits? (a launcher version), item?: { type, typeName, code, og, left (pieces left | null),
@@ -440,7 +444,7 @@ function resolvePlaces(text, list = things()) {
 
 module.exports = {
   MAX_PLACES, MAX_PARTS, MAX_HAMMERS, MAX_PLUS_DAYS, ICONS, ITEM_GROUP,
-  looks, things, groups, findThing, plans, kindName, options,
+  looks, seasonLooks, things, groups, findThing, plans, kindName, options,
   partLabel, partWords, partKey, plusText, forPlace, allParts, hasAny, paysHammers, needsShop, onlyHammers, onlyPlus,
   lines, discordLines, summary, nameOf, hammersTotal, medal,
   clean, cleanSet, checkEnds, overAt, resolve, resolveList, resolvePlaces, suggest, fold,

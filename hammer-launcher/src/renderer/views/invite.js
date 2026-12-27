@@ -469,16 +469,23 @@
   /*
    * Bumps: the servers take turns at the top of the list – every 2 hours the website puts the next one first (main:
    * featured.js). The one on top carries `bumped` and `bumpedUntil`; the order is the website's and stays as it is.
+   * „Serwer specjalny” (`special`, a box at a partner in the website's panel) stands above the turns all the time: a
+   * golden frame with a light running round it, a crown, embers.
    */
   const BUMP_TITLE = 'Ten serwer jest teraz na górze listy – co 2 godziny na górę trafia kolejny polecany serwer.';
   /** The gold „Podbity” mark beside the name of the server on top. */
   const bumpMark = (s) => (s?.bumped ? h('span.feat-bump', { title: BUMP_TITLE }, icon('arrow-up'), h('span', 'Podbity')) : null);
+  const SPECIAL_TITLE = 'Serwer specjalny – partner Hammer Launchera, zawsze na górze listy.';
+  const specialMark = (s) => (s?.special ? h('span.feat-bump.feat-crown', { title: SPECIAL_TITLE }, icon('crown'), h('span', 'Serwer specjalny')) : null);
+  /** What the golden frame of a special server is made of (views/shop.js fx – the same light as round the best offers). */
+  const goldFrame = (s, embers) => (s?.special && HS.shopUi?.fx ? [HS.shopUi.fx.ring(), HS.shopUi.fx.embers(embers, `special-${s.id}`, 90)] : null);
+  const look = (s) => `${s.special ? '.special' : ''}${s.bumped ? '.bumped' : ''}`;
   /**
    * Calls again(list) with the list asked anew soon after the turn of the server on top ends (the launcher asks the
    * website again within half a minute of it) – while the page is open. → a function that stops it.
    */
   function afterBump(list, again) {
-    const until = list[0]?.bumped ? Number(list[0].bumpedUntil) : NaN;
+    const until = Number(list.find((s) => s.bumped)?.bumpedUntil ?? NaN);
     if (!Number.isFinite(until)) return () => {};
     const wait = Math.min(24 * 3600e3, Math.max(5000, until - Date.now() + 32_000));
     const timer = setTimeout(() => featuredList().then(again), wait);
@@ -509,11 +516,12 @@
       const listed = Boolean(instance) && has(s.address);
       const answer = status.get(s.address);
       return h(
-        `div.feat${s.bumped ? '.bumped' : ''}`,
+        `div.feat${look(s)}`,
+        goldFrame(s, 12),
         remotePic(s.icon, 'server', answer?.favicon),
         h(
           'div.grow',
-          h('div.row.title', HS.raw(h('b.ellipsis', { title: s.name }, s.name)), bumpMark(s), online(answer)),
+          h('div.row.title', HS.raw(h('b.ellipsis', { title: s.name }, s.name)), specialMark(s), bumpMark(s), online(answer)),
           s.description ? HS.raw(h('p', { title: s.description }, s.description)) : null,
           h('div.chip-row', gameLine(s.mc, s.loader) ? HS.chip(gameLine(s.mc, s.loader), 'accent') : null, s.pack ? HS.chip('paczka modów', null, 'box') : null, s.tags.map((t) => HS.raw(HS.chip(t)))),
           h(
@@ -560,7 +568,7 @@
 
     function draw() {
       if (!servers.length) return clear(el);
-      const top = servers[0]?.bumped ? servers[0] : null;
+      const top = servers.find((s) => s.bumped) ?? null;
       return clear(
         el,
         h(
@@ -621,9 +629,10 @@
       if (!servers.length) return clear(el);
       const item = (s) =>
         h(
-          `div.feat.compact${s.bumped ? '.bumped' : ''}`,
+          `div.feat.compact${look(s)}`,
+          goldFrame(s, 7),
           remotePic(s.icon, 'server', status.get(s.address)?.favicon),
-          h('div.grow', h('div.feat-line', HS.raw(h('b.ellipsis', { title: s.name }, s.name)), bumpMark(s)), online(status.get(s.address))),
+          h('div.grow', h('div.feat-line', HS.raw(h('b.ellipsis', { title: s.name }, s.name)), specialMark(s), bumpMark(s)), online(status.get(s.address))),
           h('button.btn.sm.primary', { type: 'button', title: `Wybierz instancję i wejdź na ${s.address}`, onclick: (e) => HS.busy(e.currentTarget, () => fromLink({ featured: s.id })) }, icon('play'), 'Graj'),
         );
       const draw = () =>

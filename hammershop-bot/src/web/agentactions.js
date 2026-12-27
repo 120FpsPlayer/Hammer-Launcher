@@ -308,10 +308,10 @@ function byKind(things, what) {
   return out;
 }
 
-/** Every thing by kind and price, a star on what Hammer+ gives: { 'Zwierzak': ['800: Lisek*, Smoczek*, Kotek', '0 (nie w sprzedaży): …'] }. */
+/** Every thing by kind and price, a star on what Hammer+ does not lend (titles, limited editions, what the owner took out): { 'Tytuł nad nickiem': ['200: Legenda*, …'] }. */
 function byPrice(things) {
   const out = {};
-  for (const [kind, list] of Object.entries(byKind(things, (t, name) => [t.price, t.plus ? `${name}*` : name]))) {
+  for (const [kind, list] of Object.entries(byKind(things, (t, name) => [t.price, t.plus ? name : `${name}*`]))) {
     const prices = new Map();
     for (const [price, name] of list) prices.set(price, [...(prices.get(price) || []), name]);
     out[kind] = [...prices].map(([price, names]) => `${price}${price === 0 ? ' (nie w sprzedaży)' : ''}: ${names.join(', ')}`);
@@ -342,12 +342,13 @@ function shopState(currency, { full = false } = {}) {
     ceny_standardowe: full ? 'widać w ceny_rzeczy' : a.kinds.map((k) => `${k.name} ${k.price}`).join(', '),
     // (in full: per kind one line per price – „500: Bluza Hammer, Garnitur, …” – so a few hundred things fit one answer)
     ceny_rzeczy: full ? byPrice(a.things) : 'cena każdej rzeczy: dzial_panelu "sklep"',
-    // what Hammer+ gives for free (the switches „W Hammer+”) and what it takes off the rest
-    za_darmo_z_hammer_plus: full
-      ? 'rzeczy z gwiazdką * w ceny_rzeczy'
-      : `${a.things.filter((t) => t.plus).length} rzeczy – które: dzial_panelu "sklep" (z gwiazdką *)`,
+    // what Hammer+ lends while it runs (the switches „W Hammer+”) and what it takes off when one buys
+    w_hammer_plus: full
+      ? 'wszystko bez gwiazdki * w ceny_rzeczy'
+      : `${a.things.filter((t) => t.plus).length} z ${a.things.length} rzeczy (bez tytułów i limitowanych)`,
     ...(editions && { limitowane: editions }),
     znizka_z_hammer_plus_procent: a.plusPercent,
+    ...(full && { przekuwanie: a.reforge.on ? `kolor ${a.reforge.color}, blask ${a.reforge.glow}, cząsteczki ${a.reforge.specks}, napis ${a.reforge.text}` : 'wyłączone' }),
     // „Wspieraj twórcę” in the launcher's Sklep: a typed creator code gives its creator this part of every purchase
     wspieraj_tworce: a.supportPercent ? { procent_dla_tworcy: a.supportPercent, dni_dzialania_kodu: a.supportDays } : 'wyłączone',
     portfele: a.stats.wallets, mlotki_w_portfelach: a.stats.hammers, wydane_mlotki: a.stats.spent,
@@ -845,8 +846,11 @@ function prepare(name, input, ctx) {
       const name = oneLine(input.nazwa, 40);
       if (!name) return 'Przedmiot potrzebuje nazwy, którą zobaczą gracze.';
       const slot = input.rodzaj;
-      const allowed = slot === 'emote' ? codes.UNLOCK_EMOTES : codes.UNLOCKS[slot];
+      const every = slot === 'emote' ? codes.UNLOCK_EMOTES : codes.UNLOCKS[slot];
+      const allowed = every?.filter((x) => !shop.seasonOf(`${slot}/${x}`)); // (a season's things are only won – src/web/seasons.js)
       if (!allowed) return `Rodzaj: emote, ${Object.keys(codes.UNLOCKS).join(', ')}.`;
+      const won = thingId(slot, input.ktory, every);
+      if (shop.seasonOf(`${slot}/${won}`)) return `${require('./seasons').refusal(`${slot}/${won}`)} Nie da się jej dać kodem ani kartą – powiedz to właścicielowi (rzeczy ze skończonych sezonów dodaje do Sklepu sam: Panel admina → „Sezony”).`;
       const id = thingId(slot, input.ktory, allowed);
       if (slot === 'title' && codes.OWNER_TITLES.includes(id)) return 'Tytuł „CEO” ma tylko właściciel, na swoim koncie Minecraft – nie da się go dać na kod. Zaproponuj inny tytuł.';
       if (!allowed.includes(id)) return `Nie ma takiego (${slot}: „${oneLine(id, 30)}”). Do wyboru: ${allowed.map((x) => `${x} (${codes.NAMES[slot]?.[x] ?? x})`).join(', ')}.`;
@@ -890,7 +894,7 @@ function prepare(name, input, ctx) {
       }
       const inPlus = require('./plusset').covers(key);
       push(ctx, { type: 'limited', op: 'set', fields: { key, label, from, until, inPlus, owners: shop.ownersOf(key), price: shop.basePrice(shop.FOR_SALE.find((e) => e.key === key)) } });
-      return READY(`Edycja limitowana: ${label} do ${limited.moment(until)}`) + (inPlus ? ' Powiedz właścicielowi: ta rzecz jest teraz w zestawie Hammer+ – karta wyjmie ją z niego, bo limitowanej nie może w nim być.' : '');
+      return READY(`Edycja limitowana: ${label} do ${limited.moment(until)}`) + (inPlus ? ' Powiedz właścicielowi: tę rzecz nosi teraz każdy z Hammer+ – limitowanej Hammer+ nie pożycza, więc kto jej nie kupi, przestanie ją mieć.' : '');
     }
 
     case 'powiadomienia_na_priv':

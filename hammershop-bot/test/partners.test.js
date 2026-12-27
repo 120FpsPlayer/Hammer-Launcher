@@ -62,7 +62,7 @@ test.before(async () => {
   webStore.load();
   site = createWebServer({
     catalog: website.catalog, info: () => ({ invite: 'https://discord.gg/hammerlauncher' }), onLogin: website.onLogin, isMember: website.isMember, currency: () => 'pln',
-    featured: website.featuredServers, level: website.panelLevel, log: website.panelLog, featuredAdmin: website.panelFeatured, announcements: website.panelAnnouncements, partners: website.panelPartners,
+    featured: website.featuredForLauncher, level: website.panelLevel, log: website.panelLog, featuredAdmin: website.panelFeatured, announcements: website.panelAnnouncements, partners: website.panelPartners,
   });
   await new Promise((r) => site.listen(0, '127.0.0.1', r));
   site.unref();
@@ -449,6 +449,28 @@ test('a Minecraft partnership: on the launcher\'s featured list with the tag „
   assert.equal(same.body.error, 'Serwer play.blokowo.pl jest już na liście polecanych jako Blokowo – usuń go najpierw, jeśli chcesz dodać go od nowa.');
   await cleanUp();
   assert.equal(featured.find(guild.id, server.id), null);
+});
+
+test('„Serwer specjalny”: a yes / no at the Minecraft part – first in the launcher whoever has the turn, kept by an edit that does not say it', async () => {
+  const seen = async (launcher) => (await (await fetch(`${base}/api/launcher/featured`, { headers: { 'user-agent': launcher } })).json());
+  for (const [i, name] of ['Pierwszy', 'Drugi'].entries()) await add(mcPartner({ name, address: `mc${i}.example.pl` }));
+  const res = await add(mcPartner({ name: 'Złota Kraina', address: 'mc.zlota.pl', special: true }));
+  assert.equal(res.status, 200, JSON.stringify(res.body));
+  assert.equal(res.body.partner.minecraft.special, true);
+  const now = await seen('Hammer-Launcher/2.0.8');
+  assert.deepEqual([now.servers[0].name, now.servers[0].special, now.servers[0].bumped, now.servers[1].bumped], ['Złota Kraina', true, false, true]);
+  assert.ok(now.nextBumpAt, 'the others go on taking turns');
+  // A launcher from before it would put the bumped one first by itself – it gets the order and no mark.
+  const old = await seen('Hammer-Launcher/2.0.7');
+  assert.deepEqual([old.servers[0].name, old.servers.some((x) => x.bumped), old.nextBumpAt], ['Złota Kraina', false, null]);
+  const id = res.body.partner.id;
+  const kept = await api('PUT', `partners/${id}`, { body: mcPartner({ name: 'Złota Kraina', address: 'mc.zlota.pl', description: 'Nowy opis.' }) });
+  assert.equal(kept.body.partner.minecraft.special, true, 'not said – as it was');
+  const off = await api('PUT', `partners/${id}`, { body: mcPartner({ name: 'Złota Kraina', address: 'mc.zlota.pl', special: false }) });
+  assert.equal(off.body.partner.minecraft.special, false);
+  assert.equal((await seen('Hammer-Launcher/2.0.8')).servers.some((x) => x.special), false);
+  assert.equal((await add(mcPartner({ name: 'Zwyczajny', address: 'mc.zwyczajny.pl' }))).body.partner.minecraft.special, false, 'nobody is special unless the box is ticked');
+  await cleanUp();
 });
 
 test('„Discord + Minecraft”: both – the card shows the address too; the featured list being full is said before anything is made', async () => {
@@ -1261,6 +1283,8 @@ test('the tab in a real browser: the kind chips switch the blocks, a logo goes u
       await page.locator('#partner-loader').selectOption('fabric');
       await page.locator('#partner-tags').fill('survival, eventy');
       await page.locator('#partner-own').check(); // „Własny kanał” – a post on the forum without it (partner-forum.test.js)
+      await page.locator('#partner-special').check(); // „Serwer specjalny” – the golden one in the launcher
+      if (process.env.SHOTS) await page.locator('#partner-minecraft').screenshot({ path: `${process.env.SHOTS}-${w}.png` });
       await page.locator('#partner-announce').check();
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true, 'no sideways scrolling');
       if (shots) await page.screenshot({ path: `${shots}/partnerstwa-formularz-${w}.png`, fullPage: true });
@@ -1271,6 +1295,8 @@ test('the tab in a real browser: the kind chips switch the blocks, a logo goes u
       assert.ok(p.logo && p.discord.channelId && p.minecraft.featuredId);
       assert.equal(await item.locator('.partner-kind').textContent(), 'Discord + Minecraft');
       assert.deepEqual([p.minecraft.mc, p.minecraft.mcTo, p.streamer], ['1.21.4', '26.3', null]);
+      assert.equal(p.minecraft.special, true);
+      assert.match(await item.textContent(), /👑 serwer specjalny/);
       assert.equal(await item.locator('img.partner-thumb').getAttribute('src'), `/partnerzy/logo/${p.logo}`);
       assert.match(await item.locator('a.btn').first().textContent(), /^#🤝┃/);
       assert.equal(await item.locator('code.partner-ip').textContent(), `mc${w}.partner.pl · 1.21.4 – 26.3`);
