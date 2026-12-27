@@ -1582,6 +1582,16 @@ AI panel („Jarvis”) begins with nothing else.
     `giftNotify` („Prezent od Hammer Launchera”, on). Hammer Client is not needed and was not changed.
   - **Not seen on Windows or above a real full-screen game** – the note is the same window as „Znajomy wszedł do gry”. A launcher closed for good shows nothing until its next start.
   - **Phone tests**: with Playwright's `isMobile`, `window.innerWidth` grows with what sticks out – compare `scrollWidth` with `document.documentElement.clientWidth`.
+- **Plan for 2.0.8 – waiting for the owner's „zaczynaj”** (the owner, 27 December: „zanim zaczniesz to, zapisz jakby se to, i zrób plan … potem jak mi powiesz
+  to ja ci napiszę, czy możesz zacząć … to wszystko do wersji 2.0.8”). Nothing of it is built yet; the 2.0.8 installer that waits on CI must not be published before it.
+  His list: (1) **szklany wygląd** of the HUD and every Hammer screen, with settings, a better organised Hammer Mody panel, a lot of detail, effects well visible;
+  (2) the song's **words big on the screen** with the music („Tekst piosenki” and „Co teraz gra” exist since 2.0.6); (3) **„Mój nick pod F5” off must mean no nick** –
+  today `Hammer.ownNameTag()` also says yes for „Mój nick pod tytułem” (on by default) whenever a title is worn – and **every function of the client checked**; (4) the
+  existing HUD „Cel” (`TargetHud`: name, HP, distance) also shows the player's head and the armour they visibly wear (L9rdHarib0's idea; what the game shows on them anyway,
+  never durability or the inventory); (5) **the launcher rebuilt**: far less on every page, icons instead of the long menu, real scenes like the client's loading and world
+  screens (`screens/Scene`), the player's figure in the middle – nothing may be lost, only moved, and the gold credit stays; (6) **Hammer+ and młotki** more inviting:
+  today Hammer+ gives 96 of the 369 things. Proposed, he chooses: A) an active Hammer+ wears the whole ordinary wardrobe, młotki buy a thing for good, limited editions and
+  gifts; B) every paid month a few things of one's own choice for good; C) only a bigger set. His first film (kjega16) is blocked in this container's country – he has to send it as a file.
 - **License: all rights reserved, repository stays public** (the owner's final decision, 9 December – MIT, GPL and a
   private repository were all tried that day and dropped; „nie można nic kopiować”). `LICENSE.md` (Polish, then
   English): the code is public for viewing only – no copying, use, changes, builds or distribution; ideas may inspire,
