@@ -40,8 +40,9 @@ async function withChat({ width = 1240, height = 780, lang = 'pl', before = {} }
     await page.goto(PAGE);
     await page.waitForSelector('#app:not(.booting)');
     const acts = () => page.evaluate(() => window.__chatActs ?? []);
-    const nav = (id) => page.locator(`.nav-item[data-page="${id}"]`).click();
-    await walk({ page, acts, nav, badge: page.locator('.nav-item[data-page="chat"] .nav-badge'), open: (id) => page.locator(`.chat-room[data-room="${id}"]`).click() });
+    // (Znajomi and Czat are the two tabs of one place)
+    const nav = async (id) => (await page.locator(`.nav-item[data-page="${['friends', 'chat'].includes(id) ? 'friends' : id}"]`).click(), ['friends', 'chat'].includes(id) && page.locator(`#subtabs .subtab[data-page="${id}"]`).click());
+    await walk({ page, acts, nav, badge: page.locator('.nav-item[data-page="friends"] .nav-badge'), open: (id) => page.locator(`.chat-room[data-room="${id}"]`).click() });
     assert.deepEqual(errors, [], 'no errors in the page');
   } finally {
     await page.close();
@@ -196,6 +197,7 @@ ui('report, delete, mute, block – each says what it does and asks when it cann
 ui('the chat off, a ban, no internet, a website without the chat, friends not switched on – each with its own words', async () => {
   await withChat({}, async ({ page, nav, open }) => {
     await nav('friends');
+    await page.locator('details.privacy > summary').click(); // (Prywatność is one folded line)
     const row = page.locator('.set-row', { hasText: 'Czat ze znajomymi' });
     await row.locator('label, .switch, input').first().click();
     await page.locator('.friend-write').first().waitFor({ state: 'detached' });

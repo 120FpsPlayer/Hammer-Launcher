@@ -24,11 +24,11 @@
   /* the glass itself: the light that falls on it, its body, its foot, its edge (r,g,b) */
   --g-light:255,238,214; --g-body:60,28,14; --g-foot:20,9,5; --g-edge:255,228,190;
   --g-blur:18px; --g-r:22px;
-  --glass-bg:linear-gradient(160deg,rgba(var(--g-light),.17),rgba(var(--g-body),.34) 45%,rgba(var(--g-foot),.5));
+  --glass-bg:linear-gradient(160deg,rgba(var(--g-light),.16),rgba(var(--g-body),.46) 42%,rgba(var(--g-foot),.6));
   --glass-shadow:inset 0 1.5px 0 rgba(var(--g-light),.5),inset 1px 0 0 rgba(var(--g-light),.12),0 20px 50px rgba(10,3,0,.5);
   --glass-line:rgba(var(--g-edge),.3);
   /* a card with text on it: the same glass, darker towards the foot, so a bright part of the picture never shows through the words */
-  --card-bg:linear-gradient(165deg,rgba(var(--g-light),.15),rgba(var(--g-body),.5) 34%,rgba(var(--g-foot),.68));
+  --card-bg:linear-gradient(165deg,rgba(var(--g-light),.1),transparent 30%),linear-gradient(165deg,rgba(var(--g-body),.62),rgba(var(--g-foot),.74) 60%);
   --soft-bg:linear-gradient(160deg,rgba(var(--g-light),.13),rgba(var(--g-foot),.34));
   --soft-line:rgba(var(--g-edge),.2);
   --soft-shadow:inset 0 1px 0 rgba(var(--g-light),.24);
@@ -92,7 +92,7 @@ button.slot:hover{border-color:rgba(var(--g-edge),.5);transform:translateY(-1px)
 .dock-sep{flex:none;align-self:stretch;width:1px;margin:6px 4px;background:rgba(var(--g-edge),.22)}
 
 /* ── the scene behind the pages ── */
-#scene{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;background:var(--bg)}
+#scene{position:fixed;inset:0;z-index:-2;overflow:hidden;pointer-events:none;background:var(--bg)}
 #scene>*{position:absolute;inset:0}
 #scene .scene-pics{inset:-12px;will-change:transform}
 .scene-pic{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .6s ease}
@@ -100,14 +100,14 @@ button.slot:hover{border-color:rgba(var(--g-edge),.5);transform:translateY(-1px)
 /* the veil: the title bar, the rail and the foot of the window a little darker, so the text on them always reads */
 #scene .scene-veil{background:linear-gradient(180deg,rgba(14,5,2,.66),rgba(14,5,2,.2) 13%,transparent 22%,transparent 62%,rgba(14,5,2,.62)),linear-gradient(90deg,rgba(14,5,2,.5),transparent 15%)}
 /* pages of text (lists, settings): the whole picture steps back a little – dimmer and calmer than behind Graj */
-#scene:not(.lively) .scene-veil{background:linear-gradient(180deg,rgba(14,5,2,.7),rgba(14,5,2,.4) 16%,rgba(14,5,2,.34) 62%,rgba(14,5,2,.66)),linear-gradient(90deg,rgba(14,5,2,.55),transparent 16%)}
+#scene:not(.lively) .scene-veil{background:linear-gradient(180deg,rgba(14,5,2,.76),rgba(14,5,2,.6) 20%,rgba(14,5,2,.42) 46%,rgba(14,5,2,.42) 66%,rgba(14,5,2,.68)),linear-gradient(90deg,rgba(14,5,2,.55),transparent 16%)}
 #scene .scene-embers{width:100%;height:100%}
 /* a theme's colour over the picture: its hue and saturation, the picture's own light and shade */
 #scene .scene-tint{display:none;background:var(--scene-tint,transparent);mix-blend-mode:color}
 :root[data-theme] #scene .scene-tint{display:block}
 :root[data-theme] #scene .scene-pics{filter:brightness(var(--scene-light-k,1)) saturate(.9)}
 /* the moving part of a theme lies over the tinted picture: its sky only as a breath of its colours */
-.theme-bg{z-index:0;background:none}
+.theme-bg{z-index:-1;background:none}
 .theme-bg .sky{opacity:.34}
 .theme-bg .pulse{opacity:.7}
 /* the player's own picture (Hammer+) instead of the scene, and the animated backgrounds (Hammer+) over it */
@@ -166,6 +166,18 @@ button.slot:hover{border-color:rgba(var(--g-edge),.5);transform:translateY(-1px)
 .page-head .btn:not(.primary){-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
 .page-head .instance-pick{-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);background:linear-gradient(160deg,rgba(var(--g-light),.17),rgba(var(--g-foot),.4))}
 /* rows that lie right on the scene (servers, worlds, mods in their lists): each is a pane of glass of its own */
-.rows>.project,.results>.project,.page>.project,.server-row,.world-row{-webkit-backdrop-filter:blur(14px) saturate(1.3);backdrop-filter:blur(14px) saturate(1.3);background:radial-gradient(320px circle at var(--mx,-600px) var(--my,-600px),rgba(var(--glow),.13),transparent 72%),var(--card-bg);border-color:rgba(var(--g-edge),.24)}
-.card .rows>.project,.card .results>.project,.card .project,.card .server-row{-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--soft-bg);border-color:var(--soft-line)}
+.rows>.project,.results>.project,.page>.project,.installed-row{-webkit-backdrop-filter:blur(14px) saturate(1.3);backdrop-filter:blur(14px) saturate(1.3);background:radial-gradient(320px circle at var(--mx,-600px) var(--my,-600px),rgba(var(--glow),.13),transparent 72%),var(--card-bg);border-color:rgba(var(--g-edge),.24)}
+.card .rows>.project,.card .results>.project,.card .project,:is(.card,.modal) .installed-row{-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--soft-bg);border-color:var(--soft-line)}
 .search svg.i{z-index:1}
+.tour-card{background:radial-gradient(90% 160px at 50% 0%,rgba(var(--glow),.16),transparent 72%),var(--sheet-bg)!important;-webkit-backdrop-filter:blur(24px) saturate(1.4);backdrop-filter:blur(24px) saturate(1.4);border-color:var(--glass-line)!important;border-radius:22px!important;box-shadow:inset 0 1.5px 0 rgba(var(--g-light),.44),0 30px 80px rgba(6,2,0,.62),0 0 60px rgba(var(--glow),.14)}
+/* the messages stand over the dock, never on its big button */
+.toasts{right:var(--stage-r);bottom:var(--edge)}
+#app:has(.stage-page .dock) .toasts{bottom:calc(var(--edge) + 104px + 12px)}
+#app:has(.act-card):has(.stage-page .dock) .toasts{bottom:calc(var(--edge)*2 + 104px + 52px + 12px)}
+/* „Rozmycie szkła” off, or Windows' own „Efekty przezroczystości” off: the same glass without the blur, more solid */
+:root.no-blur *,:root.no-blur *:before,:root.no-blur *:after{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+:root.no-blur{--glass-bg:linear-gradient(160deg,rgba(var(--g-light),.16),transparent 46%),rgba(var(--g-foot),.8);--card-bg:linear-gradient(165deg,rgba(var(--g-light),.12),transparent 40%),rgba(var(--g-foot),.84);--sheet-bg:linear-gradient(165deg,rgba(var(--g-light),.12),transparent 34%),rgba(var(--g-foot),.95)}
+@media (prefers-reduced-transparency:reduce){
+  *,*:before,*:after{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+  :root{--glass-bg:linear-gradient(160deg,rgba(var(--g-light),.16),transparent 46%),rgba(var(--g-foot),.86);--card-bg:linear-gradient(165deg,rgba(var(--g-light),.12),transparent 40%),rgba(var(--g-foot),.9);--sheet-bg:linear-gradient(165deg,rgba(var(--g-light),.12),transparent 34%),rgba(var(--g-foot),.97)}
+}

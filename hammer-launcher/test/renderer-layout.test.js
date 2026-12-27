@@ -1,7 +1,7 @@
 'use strict';
 
 /* How the launcher is organised, in Chromium on the fake launcher of scripts/preview.js (like renderer.test.js): the
-   menu in groups with „Teraz” under it, Szukaj (the palette – Ctrl+K), the instance's own page, Ustawienia in
+   rail with its eight places and their tabs, „Teraz” under the page, the scene behind it, the floating islands, Szukaj (the palette – Ctrl+K), the instance's own page, Ustawienia in
    categories with a search field, the order of the start screen, and the tutorial that walks through all of it.
    Needs Playwright's Chromium – without it the tests are skipped. */
 
@@ -14,10 +14,11 @@ const ROOT = path.join(__dirname, '..');
 let chromium = null;
 let mock = null;
 let PAGE = null;
+let openPage = null;
 let available = false;
 try {
   ({ chromium } = require('playwright'));
-  ({ mock, PAGE } = require('../scripts/preview'));
+  ({ mock, PAGE, openPage } = require('../scripts/preview'));
   available = fs.existsSync(chromium.executablePath());
 } catch {
   // Playwright is a development tool – a machine without it still runs every other test
@@ -50,7 +51,7 @@ async function withLauncher({ patch = null, width = 1240, height = 780, lang = '
     for (const fn of [patch].flat().filter(Boolean)) await page.addInitScript(fn);
     await page.goto(PAGE);
     await page.waitForSelector('#app:not(.booting)');
-    const nav = (title) => page.locator('.nav-item', { hasText: title }).click();
+    const nav = (title, opts) => openPage(page, title, opts);
     const until = (fn, value) => page.waitForFunction(fn, value, { timeout: 10000 }).then((handle) => handle.jsonValue());
     await walk({ page, nav, until });
     assert.deepEqual(errors, [], 'no errors in the page');
@@ -67,62 +68,87 @@ const recordGames = () => {
 };
 const activePage = (page) => page.evaluate(() => HS.nav.current());
 
-/* ── the menu ── */
-ui('the menu: five named groups, every page under the same id as before, Ctrl+digit in the order of the menu', async () => {
+/* ── the rail ── */
+ui('the rail: eight places, their tabs, every page under the same id as before, Ctrl+digit in the order of the places', async () => {
   await withLauncher({}, async ({ page, until }) => {
-    const groups = await page.evaluate(() => [...document.querySelectorAll('#nav .nav-group')].map((g) => [g.querySelector('.nav-label').textContent.trim(), [...g.querySelectorAll('.nav-item')].map((b) => b.dataset.page)]));
-    assert.deepEqual(groups, [
-      ['Gra', ['home', 'instances', 'servers', 'host', 'friends', 'chat']],
-      ['Zawartość', ['mods', 'worlds', 'gallery']],
-      ['Więcej FPS', ['optimize']],
-      ['Wygląd', ['skin', 'shop']],
-      ['Launcher', ['console', 'settings']],
-    ]);
-    assert.deepEqual(await page.evaluate(() => HS.nav.order()), groups.flatMap((g) => g[1]));
-    // every page of the menu opens, and its own row is the lit one
-    for (const id of groups.flatMap((g) => g[1])) {
+    const rail = await page.evaluate(() => [...document.querySelectorAll('#nav .nav-item')].map((b) => [b.dataset.page, b.textContent.trim().replace(/\d+$/, '')]));
+    assert.deepEqual(rail, [['home', 'Graj'], ['instances', 'Instancje'], ['servers', 'Serwery'], ['friends', 'Znajomi'], ['skin', 'Szafa'], ['shop', 'Sklep'], ['optimize', 'Więcej FPS'], ['settings', 'Ustawienia']]);
+    // every place opens, and its own icon is the lit one
+    for (const [id] of rail) {
       await page.locator(`.nav-item[data-page="${id}"]`).click();
       assert.equal(await activePage(page), id);
-      assert.equal(await page.locator('.nav-item.active').getAttribute('data-page'), id);
-      assert.equal(await page.locator('.nav-group:has(.nav-item.active)').count(), 1);
+      assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.nav-item.active')].map((x) => x.dataset.page)), [id]);
     }
-    // the keyboard: Ctrl+1 is the first row, Ctrl+6 the sixth, Ctrl+0 the tenth, Ctrl+, Ustawienia, Alt+← the page before
-    await page.keyboard.press('Control+1');
-    assert.equal(await activePage(page), 'home');
-    await page.keyboard.press('Control+6');
-    assert.equal(await activePage(page), 'chat');
-    await page.keyboard.press('Control+0');
-    assert.equal(await activePage(page), 'optimize');
-    await page.keyboard.press('Control+,');
-    assert.equal(await activePage(page), 'settings');
+    // the places with more than one page: tabs over the page, the open one lit; ← → walk them
+    const tabs = () => page.evaluate(() => (document.getElementById('subtabs').hidden ? [] : [...document.querySelectorAll('#subtabs .subtab')].map((t) => `${t.textContent.trim().replace(/\d+$/, '')}${t.classList.contains('on') ? '*' : ''}`)));
+    for (const [place, first, second, id] of [['servers', 'Serwery', 'Mój serwer', 'host'], ['friends', 'Znajomi', 'Czat', 'chat'], ['settings', 'Ustawienia', 'Konsola', 'console']]) {
+      await page.locator(`.nav-item[data-page="${place}"]`).click();
+      assert.deepEqual(await tabs(), [`${first}*`, second]);
+      await page.locator('#subtabs .subtab', { hasText: second }).click();
+      assert.equal(await activePage(page), id);
+      assert.deepEqual(await tabs(), [first, `${second}*`]);
+      assert.equal(await page.locator('.nav-item.active').getAttribute('data-page'), place, 'the place stays lit');
+      await page.locator('#subtabs .subtab.on').focus();
+      await page.keyboard.press('ArrowLeft');
+      assert.equal(await activePage(page), place);
+    }
+    await page.locator('.nav-item[data-page="home"]').click();
+    assert.deepEqual(await tabs(), [], 'a place with one page has no tabs');
+    // a helper adds a tab to a place – the way the Sklep gets its „Sezon”
+    await page.evaluate(() => (HS.nav.addTab('shop', { id: 'a', page: 'shop', label: 'Witryna', order: 2 }), HS.nav.addTab('shop', { id: 'b', label: 'Druga', order: 1, on: () => window.__second, go: () => ((window.__second = true), HS.nav.drawTabs()) }), HS.go('shop')));
+    assert.deepEqual(await tabs(), ['Druga', 'Witryna*']);
+    // every page of before opens under its id – the ones that moved into the instance as its tabs
+    for (const [id, tab] of [['mods', 'Mody'], ['worlds', 'Światy'], ['gallery', 'Zrzuty']]) {
+      await page.evaluate((x) => HS.go(x), id);
+      assert.equal(await activePage(page), id);
+      assert.equal(await page.locator('.hub-tab.on').textContent(), tab);
+      assert.equal(await page.locator('.nav-item.active').getAttribute('data-page'), 'instances');
+      assert.deepEqual(await tabs(), [], 'the instance has tabs of its own');
+    }
+    // …and a tab clicked there is that page too („Wróć” leaves the instance, it does not walk its tabs)
+    await page.locator('.hub-tab', { hasText: 'Światy' }).click();
+    assert.equal(await activePage(page), 'worlds');
+    // the keyboard: Ctrl+1 is the first place, Ctrl+6 the sixth, Ctrl+9 Czat, Ctrl+0 Konsola, Ctrl+, Ustawienia, Alt+← the page before
+    for (const [key, id] of [['1', 'home'], ['6', 'shop'], ['9', 'chat'], ['0', 'console'], [',', 'settings']]) {
+      await page.keyboard.press(`Control+${key}`);
+      assert.equal(await activePage(page), id, `Ctrl+${key}`);
+    }
     await page.keyboard.press('Alt+ArrowLeft');
-    assert.equal(await activePage(page), 'optimize');
+    assert.equal(await activePage(page), 'console');
     await page.keyboard.press('Alt+ArrowLeft');
     assert.equal(await activePage(page), 'chat');
-    // a page that is not in the menu lights the row it belongs to
+    // a page that is not in the rail lights the place it belongs to
     await page.evaluate(() => HS.go('plus'));
     await until(() => document.querySelector('.nav-item.active')?.dataset.page === 'shop');
   });
 });
 
 for (const [width, height] of [[1040, 660], [1240, 780], [1366, 768]]) {
-  ui(`the menu fits a ${width}×${height} window without scrolling – also with a game and a download under it`, async () => {
+  ui(`the frame fits a ${width}×${height} window – the rail, the title bar with its gold credit, also with everything running and a message over the page`, async () => {
     await withLauncher({ width, height }, async ({ page, until }) => {
       const fit = () =>
         page.evaluate(() => {
+          const box = (sel) => document.querySelector(sel).getBoundingClientRect();
           const nav = document.getElementById('nav');
           const side = document.querySelector('.sidebar');
           const rows = [...nav.querySelectorAll('.nav-item')].map((el) => el.getBoundingClientRect());
-          const foot = document.getElementById('sidebar-foot').getBoundingClientRect();
-          return { nav: nav.scrollHeight - nav.clientHeight, side: side.scrollHeight - side.clientHeight, row: Math.round(Math.min(...rows.map((r) => r.height))), over: Math.round(rows.at(-1).bottom - foot.top), wide: document.documentElement.scrollWidth - document.documentElement.clientWidth };
+          const words = [...nav.querySelectorAll('.nav-text')].filter((el) => el.scrollWidth > el.closest('.nav-item').clientWidth).map((el) => el.textContent);
+          const credit = box('.tb-dev');
+          const now = document.querySelector('.act-card')?.getBoundingClientRect() ?? null;
+          return {
+            nav: nav.scrollHeight - nav.clientHeight, side: side.scrollHeight - side.clientHeight, row: Math.round(Math.min(...rows.map((r) => r.height))), words,
+            wide: document.documentElement.scrollWidth - document.documentElement.clientWidth, bar: document.querySelector('.titlebar').scrollWidth - document.querySelector('.titlebar').clientWidth,
+            credit: credit.width > 60 && credit.right < box('.tb-extra').left, buttons: box('.tb-buttons').right <= innerWidth && box('.account-chip').right <= box('.tb-buttons').left + 1,
+            now: !now || (now.left >= box('.sidebar').right && now.right <= innerWidth && now.bottom <= innerHeight),
+          };
         });
       const check = async (what) => {
         const m = await fit();
-        assert.ok(m.nav <= 0 && m.side <= 0 && m.over <= 0 && m.wide <= 0, `${what}: ${JSON.stringify(m)}`);
-        assert.ok(m.row >= 24, `${what}: a row of the menu is ${m.row} px high`);
+        assert.ok(m.nav <= 0 && m.side <= 0 && m.wide <= 0 && m.bar <= 0 && !m.words.length && m.credit && m.buttons && m.now, `${what}: ${JSON.stringify(m)}`);
+        assert.ok(m.row >= 44, `${what}: a place of the rail is ${m.row} px high`);
       };
       await check('plain');
-      await page.evaluate(() => (HS.state.running.set('hammershop', 'running'), HS.bus.emit('game')));
+      await page.evaluate(() => (HS.state.running.set('survival', 'running'), HS.bus.emit('game')));
       await page.locator('.act-row.game').waitFor();
       await check('a game');
       await page.evaluate(() => window.__emit('task:progress', { label: 'Instalacja: Sodium', done: 3, total: 8 }));
@@ -137,11 +163,18 @@ for (const [width, height] of [[1040, 660], [1240, 780], [1366, 768]]) {
       await page.evaluate(() => window.__feed({ alert: { id: 'a_1', level: 'warning', text: 'Dziś między 22:00 a 23:30 przerwa techniczna: w tym czasie nie zadziała chmura Hammer+, polecane serwery ani aktualności. Granie działa normalnie – niczego nie musisz robić.', url: null, until: null } }));
       await page.locator('.alert-bar').waitFor();
       await check('a message, a server, a game and a download');
+      // Graj keeps its big button free: nothing lies over it – not „Teraz”, not the messages in the corner
+      await page.evaluate(() => (HS.toast('ok', 'Pierwsza wiadomość'), HS.toast('info', 'Druga wiadomość')));
+      const over = await page.evaluate(() => {
+        const go = document.querySelector('.home .play-btn').getBoundingClientRect();
+        return [...document.querySelectorAll('.act-card, .toast')].filter((el) => { const r = el.getBoundingClientRect(); return r.left < go.right && r.right > go.left && r.top < go.bottom && r.bottom > go.top; }).length;
+      });
+      assert.equal(over, 0, 'nothing over GRAJ');
     });
   });
 }
 
-ui('„Teraz” under the menu: the running game with its name, a way to its Konsola and „Zatrzymaj grę”; the download beside it', async () => {
+ui('„Teraz” under the page: the running game with its name, a way to its Konsola and „Zatrzymaj grę”; the download beside it', async () => {
   await withLauncher({ patch: recordGames }, async ({ page, until }) => {
     assert.equal(await page.locator('#activity .act-card').count(), 0, 'nothing runs: nothing is shown');
     assert.equal(await page.locator('.nav-live').count(), 0);
@@ -152,7 +185,6 @@ ui('„Teraz” under the menu: the running game with its name, a way to its Kon
     assert.equal(await page.locator('#activity .act-card').getAttribute('aria-label'), 'Teraz');
     assert.match(await row.innerText(), /Survival z ekipą\s+W grze/);
     assert.equal(await page.locator('.nav-item[data-page="home"] .nav-live').count(), 1, 'the dot on Graj');
-    assert.equal(await page.locator('.nav-item[data-page="console"] .nav-badge').innerText(), '1');
     // a download of the launcher's own: a second row, the game's row stays as it is
     await page.evaluate(() => window.__emit('task:progress', { label: 'Instalacja: Sodium', done: 3, total: 8 }));
     await page.locator('#activity .act-row.task').waitFor();
@@ -162,12 +194,146 @@ ui('„Teraz” under the menu: the running game with its name, a way to its Kon
     await row.locator('.act-main').click();
     await until(() => HS.nav.current() === 'console');
     assert.equal(await page.evaluate(() => HS.state.instance.id), 'survival');
+    assert.equal(await page.locator('#subtabs .subtab[data-page="console"] .nav-badge').innerText(), '1');
+    // on Graj the dock itself speaks for the picked instance: no second row about the same game
+    await page.evaluate(() => HS.go('home'));
+    await until(() => document.querySelector('.home .play-btn.running') && !document.querySelector('#activity .act-row.game'));
+    await page.evaluate(() => HS.go('servers'));
+    await row.waitFor();
     // …and its button stops the game
     await row.locator('.act-stop').click();
     assert.deepEqual(await until(() => window.__stopped.length && window.__stopped), ['survival']);
     await page.evaluate(() => window.__emit('game:state', { instanceId: 'survival', state: 'exited', code: 0 }));
     await until(() => !document.querySelector('#activity .act-row.game'));
     assert.equal(await page.locator('.nav-live').count(), 0);
+  });
+});
+
+ui('the account in the title bar opens its window: the accounts, Discord, „Zgłoś błąd”, the shortcuts and the version', async () => {
+  await withLauncher({}, async ({ page, until }) => {
+    await page.locator('.account-chip').click();
+    const menu = page.locator('.menu.account-menu');
+    await menu.waitFor();
+    const text = await menu.innerText();
+    for (const what of ['HammerGracz', 'Dodaj konto', 'Zarządzaj kontami', 'Dołącz do Discorda', 'Zgłoś błąd', 'Skróty', 'Hammer Launcher v']) assert.ok(text.includes(what), what);
+    const box = await menu.boundingBox();
+    assert.ok(box.x >= 0 && box.x + box.width <= 1240 && box.y + box.height <= 780, JSON.stringify(box));
+    await menu.locator('.keys-link').click();
+    await page.locator('.key-sheet').waitFor();
+    assert.equal(await menu.count(), 0, 'the menu went away');
+    await page.keyboard.press('Escape');
+    await page.locator('.account-chip').click();
+    await page.locator('.menu .report-link').click();
+    await page.locator('.modal h2', { hasText: 'Zgłoś błąd' }).waitFor();
+    await page.keyboard.press('Escape');
+    await until(() => !document.querySelector('.modal'));
+    // „Zarządzaj kontami” opens that very category
+    await page.locator('.account-chip').click();
+    await page.locator('.menu button', { hasText: 'Zarządzaj kontami' }).click();
+    await until(() => document.querySelector('.set-cat.on')?.dataset.cat === 'accounts');
+    // the round button beside the search leads to the Discord too
+    assert.match(await page.locator('#tb-discord').getAttribute('title'), /^Dołącz do Discorda/);
+  });
+});
+
+/* ── the scene behind the pages ── */
+ui('the scene: a picture of its own behind every page, „graj” where one is missing, dimmed behind pages of text, still while a game runs', async () => {
+  await withLauncher({}, async ({ page, until }) => {
+    const now = () => page.evaluate(() => ({ ...HS.scene.current(), lively: document.getElementById('scene').classList.contains('lively') }));
+    const names = await page.evaluate(() => Object.keys(window.HS_SCENES));
+    for (const id of ['home', 'instances', 'servers', 'host', 'friends', 'mods', 'worlds', 'gallery', 'skin', 'shop', 'optimize', 'settings', 'console']) {
+      await page.evaluate((x) => HS.go(x), id);
+      const want = await page.evaluate((x) => HS.scene.forPage(x), id);
+      const seen = await now();
+      assert.equal(seen.wanted, want, id);
+      assert.ok(names.includes(want), `${id}: the picture „${want}” is there`);
+      assert.equal(seen.name, want);
+      assert.equal(seen.lively, ['home', 'instances', 'skin', 'shop'].includes(id), `${id}: dimmed or not`);
+    }
+    // only one picture stays on the page once the fade is over, and every file of the list is there (a missing one would be an error in the console)
+    await until(() => document.querySelectorAll('.scene-pic').length === 1 && document.querySelector('.scene-pic.on')?.naturalWidth === 1920);
+    await page.evaluate(() => HS.scene.show('nie-ma-takiej'));
+    assert.deepEqual([(await now()).name, (await now()).wanted], ['graj', 'nie-ma-takiej']);
+    assert.deepEqual(await page.evaluate(async () => Promise.all([...Object.keys(window.HS_SCENES).map((n) => `assets/scenes/${n}.webp`), ...HS.scene.ISLES.map((i) => HS.scene.isle(i))].map((src) => new Promise((done) => { const img = new Image(); img.onload = () => done(null); img.onerror = () => done(src); img.src = src; }))).then((l) => l.filter(Boolean))), [], 'every picture and island loads');
+    // the figure's place follows the window
+    const at = await page.evaluate(() => HS.scene.figure('graj'));
+    assert.ok(at.x > 110 && at.x < 700 && at.y > 400 && at.h > 120, JSON.stringify(at));
+    assert.equal(await page.evaluate(() => HS.scene.figure('konsola')), null);
+    // a game: everything stands still; „Ruchome tło” off as well
+    assert.equal((await now()).still, false);
+    await page.evaluate(() => (HS.state.running.set('survival', 'running'), HS.bus.emit('game')));
+    await until(() => HS.scene.current().still && document.getElementById('scene').classList.contains('still'));
+    await page.evaluate(() => (HS.state.running.clear(), HS.bus.emit('game')));
+    await until(() => !HS.scene.current().still);
+    await page.evaluate(() => HS.state.setSettings({ themeMotion: false }));
+    await until(() => HS.scene.current().still && document.getElementById('scene').classList.contains('still'));
+    // „Rozmycie szkła” off: no blur anywhere
+    await page.evaluate(() => HS.state.setSettings({ glassBlur: false }));
+    await until(() => document.documentElement.classList.contains('no-blur') && getComputedStyle(document.querySelector('.sidebar')).backdropFilter === 'none');
+  });
+});
+
+/* ── Instancje ── */
+ui('Instancje: every instance is a floating island – the picked one in the middle; arrows, the wheel, ← → and a click bring another one; the dock belongs to it', async () => {
+  await withLauncher({ patch: recordGames }, async ({ page, nav, until }) => {
+    await nav('Instancje', { isles: true });
+    const middle = () => page.evaluate(() => document.querySelector('.isle[data-at="0"] .plate b')?.textContent);
+    assert.equal(await page.locator('.isle').count(), 4);
+    assert.equal(await middle(), 'Hammer');
+    assert.equal(await page.locator('.isle[aria-selected="true"]').count(), 1);
+    // four instances on four different islands, the names say which
+    assert.deepEqual(await page.evaluate(() => Object.fromEntries([...document.querySelectorAll('.isle')].map((el) => [el.dataset.id, el.dataset.isle]))), { hammershop: 'hammer', survival: 'survival', fo: await page.evaluate(() => HS.isleOf(HS.state.instances.find((i) => i.id === 'fo'))), pvp: 'pvp' });
+    // → and ←: the next island comes to the middle and is the selected instance a moment later
+    await page.locator('.isle-arrow.next').click();
+    await until(() => document.querySelector('.isle[data-at="0"] .plate b')?.textContent === 'Survival z ekipą' && HS.state.instance.id === 'survival');
+    await page.keyboard.press('ArrowLeft');
+    await until(() => HS.state.instance.id === 'hammershop');
+    await page.keyboard.press('ArrowLeft'); // (round: from the first to the last)
+    await until(() => HS.state.instance.id === 'pvp');
+    await page.mouse.move(700, 300);
+    await page.mouse.wheel(0, 120);
+    await until(() => HS.state.instance.id === 'hammershop');
+    // a neighbour clicked comes to the middle; the middle one clicked opens its page
+    await page.locator('.isle[data-id="survival"] .plate').click();
+    await until(() => HS.state.instance.id === 'survival');
+    // the dock: how much is in it, its parts, GRAJ
+    await until(() => /włączon|brak/.test(document.querySelector('.dock-tab[data-open="mods"] small')?.textContent ?? ''));
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.dock-tab b')].map((x) => x.textContent)), ['Mody', 'Światy', 'Zrzuty', 'Ustawienia']);
+    await page.locator('.isle-dock .play-btn').click();
+    assert.deepEqual(await until(() => window.__launched.length && window.__launched), [['survival', null]]);
+    await until(() => document.querySelector('.isle-dock .play-btn')?.disabled); // (being prepared)
+    await page.evaluate(() => (HS.state.running.clear(), HS.bus.emit('game')));
+    await page.locator('.dock-tab[data-open="worlds"]').click();
+    await until(() => HS.nav.current() === 'worlds' && document.querySelector('.hub-name h1')?.textContent === 'Survival z ekipą');
+    await page.keyboard.press('Alt+ArrowLeft');
+    await until(() => HS.nav.current() === 'instances');
+    await page.locator('.isle[data-at="0"] .isle-pic').click();
+    await until(() => HS.nav.current() === 'instance' || document.querySelector('.hub'));
+    // everything else that was on this page: the menu of an island, the other ways to get an instance
+    await nav('Instancje', { isles: true });
+    await page.locator('.isle-dock .more').click();
+    for (const what of ['Otwórz stronę instancji', 'Edytuj', 'Zmień wyspę', 'Otwórz folder', 'Duplikuj', 'Udostępnij', 'Napraw instancję', 'Usuń']) assert.equal(await page.locator('.menu button', { hasText: what }).count(), 1, what);
+    await page.keyboard.press('Escape');
+    await page.locator('.isle[data-at="0"] .plate').click({ button: 'right' });
+    await page.locator('.menu button', { hasText: 'Zmień wyspę' }).click();
+    // another island: saved at once, the picture changes behind the window
+    await page.evaluate(() => { const update = window.hs.instances.update; window.hs.instances.update = async (id, patch) => ((window.__patch = [id, patch]), update(id, patch)); });
+    await page.locator('.isle-pick [data-isle="winter"]').click();
+    assert.deepEqual(await until(() => window.__patch), ['survival', { isle: 'winter' }]);
+    await until(() => document.querySelector('.isle[data-id="survival"]')?.dataset.isle === 'winter');
+    await page.keyboard.press('Escape');
+    await page.locator('.more-ways').click();
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.menu button span')].map((x) => x.textContent)), ['Nowa instancja', 'Z kodu lub pliku', 'Z innego launchera', 'Importuj .mrpack', 'Otwórz folder instancji']);
+    await page.keyboard.press('Escape');
+    await page.locator('.new-inst').click();
+    await page.locator('.modal h2', { hasText: 'Nowa instancja' }).waitFor();
+    await page.keyboard.press('Escape');
+    // the other view: every instance at once – kept for the next visit
+    await page.locator('[data-view="grid"]').click();
+    assert.equal(await page.locator('.inst-card:not(.new-card)').count(), 4);
+    assert.equal(await page.evaluate(() => window.hs.settings.get().then((s) => s.instancesView)), 'grid');
+    await page.evaluate(() => (HS.go('home'), HS.go('instances')));
+    assert.equal(await page.locator('.inst-card:not(.new-card)').count(), 4);
   });
 });
 
@@ -332,7 +498,7 @@ ui('Szukaj finds every setting that Ustawienia shows, and the sheet with the sho
     await page.keyboard.type('?');
     assert.equal(await page.locator('.key-sheet').count(), 0);
     await page.locator('.set-search input').fill('');
-    await page.locator('.page-head h1').click();
+    await page.locator('.page-head p').click();
     await page.keyboard.press('?');
     await page.locator('.key-sheet').waitFor();
     assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.key-group h3')].map((g) => g.textContent)), ['Wszędzie w launcherze', 'Strony z menu', 'W wyszukiwarce', 'W grze z Hammer Client']);
@@ -341,7 +507,8 @@ ui('Szukaj finds every setting that Ustawienia shows, and the sheet with the sho
     assert.equal(await page.locator('.key-sheet').count(), 1, 'one sheet at a time');
     await page.locator('.modal-foot .btn.primary', { hasText: 'Gotowe' }).click();
     await until(() => !document.querySelector('.key-sheet'));
-    // the same sheet from the line under the account
+    // the same sheet from the account's window
+    await page.locator('.account-chip').click();
     await page.locator('.keys-link').click();
     await page.locator('.key-sheet').waitFor();
     await page.keyboard.press('Escape');
@@ -389,7 +556,8 @@ ui('an instance has a page of its own: tabs with its mods, worlds, servers, scre
     await page.locator('.hub-tab', { hasText: 'Zrzuty' }).click();
     await until(() => document.querySelector('.hub-pane .gallery-pick') !== null);
     assert.equal(await page.locator('.hub-pane .gallery-pick').inputValue(), 'survival', 'only this instance’s screenshots');
-    assert.deepEqual(await inside(), { tab: 'shots', embed: true, title: false, picker: false, wide: 0 });
+    // (this one picker stays: „Wszystkie instancje” is where the Galeria of every instance is now)
+    assert.deepEqual(await inside(), { tab: 'shots', embed: true, title: false, picker: true, wide: 0 });
     await page.locator('.hub-tab', { hasText: 'Konsola' }).click();
     await page.locator('.hub-pane .console').waitFor();
     assert.deepEqual(await inside(), { tab: 'console', embed: true, title: false, picker: false, wide: 0 });
@@ -415,7 +583,7 @@ ui('an instance has a page of its own: tabs with its mods, worlds, servers, scre
     assert.equal(await page.evaluate(() => HS.state.instance.id), 'hammershop');
     assert.equal(await page.locator('.hub-tab.on').textContent(), 'Ustawienia');
     // „…” is the same menu as on the card – without „Otwórz stronę instancji”
-    await page.locator('.hub-actions .btn.icon[aria-label="Więcej opcji instancji"]').click();
+    await page.locator('.hub-actions .glass-btn.icon[aria-label="Więcej opcji instancji"]').click();
     await page.locator('.menu').waitFor();
     assert.equal(await page.locator('.menu button', { hasText: 'Otwórz stronę instancji' }).count(), 0);
     assert.equal(await page.locator('.menu button', { hasText: 'Napraw instancję' }).count(), 1);
@@ -442,9 +610,9 @@ ui('an instance has a page of its own: tabs with its mods, worlds, servers, scre
 ui('the instance’s page keeps up: a running game shows „Zatrzymaj grę”, the Konsola tab gets a dot, a removed instance leaves no page behind', async () => {
   await withLauncher({ patch: recordGames, width: 1040, height: 660 }, async ({ page, until }) => {
     await page.evaluate(() => HS.instanceUi.open('hammershop', 'overview'));
-    await page.locator('.hub-play', { hasText: 'Graj' }).waitFor();
+    await page.locator('.hub-play', { hasText: 'GRAJ' }).waitFor();
     await page.evaluate(() => window.__emit('game:state', { instanceId: 'hammershop', state: 'running' }));
-    await page.locator('.hub-play', { hasText: 'Zatrzymaj grę' }).waitFor();
+    await page.locator('.hub-play', { hasText: 'ZATRZYMAJ' }).waitFor();
     assert.equal(await page.locator('.hub-tab[data-tab="console"] .hub-tab-dot').count(), 1);
     assert.equal(await page.locator('.hub-chips .chip', { hasText: 'W grze' }).count(), 1);
     await page.locator('.hub-play').click();
@@ -569,35 +737,56 @@ ui('Ustawienia keeps every setting under the name it is stored by: the switches 
 });
 
 /* ── Graj ── */
-ui('Graj in its order: GRAJ, what needs a look, „Wróć do gry”, friends in a game, Polecane serwery, Aktualności – and nothing is gone', async () => {
+ui('Graj: the dock with GRAJ, „Wróć do gry”, friends in a game and one card with everything else – and nothing is gone', async () => {
   await withLauncher({ patch: recordGames }, async ({ page, until }) => {
     await page.locator('.home-friends').waitFor();
-    await page.locator('.feat-strip, .feat-grid').first().waitFor();
-    const order = await page.evaluate(() => {
-      const top = (sel) => document.querySelector(`#view ${sel}`)?.getBoundingClientRect().top ?? null;
-      return ['.hero', '.home-notes', '.home-recent', '.home-friends', '.feat-strip, #view .feat-grid', '.home-grid'].map(top);
+    // the page is one picture: it does not scroll, and nothing lies over anything else
+    const boxes = await page.evaluate(() => {
+      const view = document.getElementById('view');
+      const box = (sel) => { const r = document.querySelector(`#view ${sel}`).getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; };
+      return { scroll: view.scrollHeight - view.clientHeight, dock: box('.dock'), board: box('.home-board'), friends: box('.home-friends'), figure: box('.home-figure'), plate: box('.home-plate') };
     });
-    assert.ok(order.every((y) => y != null), JSON.stringify(order));
-    assert.deepEqual([...order].sort((a, b) => a - b), order, 'top to bottom in this order');
-    // what was on the page before is still there
-    for (const sel of ['.play-bar .instance-pick', '.play-btn', '.newer-line', '.contest-line']) assert.equal(await page.locator(`#view ${sel}`).count(), 1, sel);
-    for (const title of ['Aktualności', 'Wybrana instancja', 'Hammer Client w grze', 'Polecane serwery']) assert.equal(await page.locator('#view .card-head h2', { hasText: title }).count(), 1, title);
+    assert.ok(boxes.scroll <= 0, `the page does not scroll (${boxes.scroll})`);
+    assert.ok(boxes.friends[3] <= boxes.board[1] && boxes.board[3] <= boxes.dock[1], JSON.stringify(boxes));
+    assert.ok(boxes.plate[3] <= boxes.figure[3] && boxes.figure[2] < boxes.board[0], 'the figure with its name stands beside the cards');
+    assert.equal(await page.locator('.home-plate b').textContent(), 'HammerGracz');
+    // „Nowości”: what needs the player's eye first, then Aktualności; the number says how many notes wait
+    for (const sel of ['.play-bar .instance-pick', '.play-btn', '.lan-btn', '.newer-line', '.contest-line']) assert.equal(await page.locator(`#view ${sel}`).count(), 1, sel);
+    await until(() => document.querySelector('[data-board="news"] .nav-badge')?.textContent === '2');
+    await page.locator('.home-board .news-item').first().waitFor();
+    // „Serwery” and „Więcej”
+    await page.locator('[data-board="servers"]').click();
+    await page.locator('.home-board .feat-strip').waitFor();
+    assert.equal(await page.locator('.home-board h2', { hasText: 'Polecane serwery' }).count(), 1);
+    await page.locator('[data-board="more"]').click();
+    assert.equal(await page.locator('.home-board h2', { hasText: 'Hammer Client w grze' }).count(), 1);
+    await page.locator('.home-board .discord-card').waitFor();
+    // folded to its head with one click, and it stays folded – a tab opens it again
+    await page.locator('.board-fold').click();
+    assert.equal(await page.locator('.home-board.folded .board-body').isVisible(), false);
+    assert.equal(await page.evaluate(() => window.hs.settings.get().then((s) => s.homeFolded)), true);
+    await page.evaluate(() => (HS.go('servers'), HS.go('home')));
+    assert.equal(await page.locator('.home-board.folded').count(), 1);
+    await page.locator('[data-board="news"]').click();
+    assert.equal(await page.locator('.home-board.folded').count(), 0);
 
-    // „Wróć do gry”: the instances played last come first; one click plays, the name opens the instance's page
-    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.recent b')].map((b) => b.textContent)), ['Hammer', 'Survival z ekipą', 'Fabulously Optimized', 'PvP 1.8.9']);
-    assert.equal(await page.locator('.recent.selected b').textContent(), 'Hammer');
-    await page.locator('.recent', { hasText: 'Survival z ekipą' }).locator('button[aria-label="Graj"]').click();
+    // „Wróć do gry”: the instances played last (the picked one is the dock itself); one click plays
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.recent')].map((b) => b.getAttribute('aria-label'))), ['Graj: Survival z ekipą', 'Graj: Fabulously Optimized', 'Graj: PvP 1.8.9']);
+    await page.locator('.recent[data-id="survival"]').click();
     assert.deepEqual(await until(() => window.__launched.length && window.__launched), [['survival', null]]);
     await page.evaluate(() => window.__emit('game:state', { instanceId: 'survival', state: 'running' }));
-    await page.locator('.recent.live', { hasText: 'Survival z ekipą' }).locator('button[aria-label="Zatrzymaj grę"]').waitFor();
+    // (the game that was started is the picked instance now: the dock says it runs and stops it)
+    await page.locator('.home .play-btn.running', { hasText: 'ZATRZYMAJ' }).waitFor();
+    assert.match(await page.locator('.dock-mid').innerText(), /Gra działa/);
+    assert.equal(await page.locator('.instance-pick b').textContent(), 'Survival z ekipą');
     // friends who play: a status line each and „Dołącz”
     assert.ok((await page.locator('.home-friend').count()) >= 1);
     assert.match(await page.locator('.home-friend small').first().textContent(), /^W grze/);
     assert.equal(await page.locator('.home-friend').first().locator('button', { hasText: 'Dołącz' }).count(), 1);
-    // „Wybrana instancja” leads to the instance's page (the game that was started is the selected instance now)
-    assert.equal(await page.evaluate(() => HS.state.instance.name), 'Survival z ekipą');
-    await page.locator('.home-open').click();
-    await until(() => HS.nav.current() === 'instance' && document.querySelector('.hub-name h1')?.textContent === 'Survival z ekipą');
+    // the picker leads to the instance's page and to a new one
+    await page.locator('.instance-pick').click();
+    await page.locator('.menu button', { hasText: 'Otwórz stronę instancji' }).click();
+    await until(() => document.querySelector('.hub-name h1')?.textContent === 'Survival z ekipą');
   });
 });
 
@@ -668,11 +857,11 @@ ui('Samouczek walks through everything that moved: the menu, Szukaj, the instanc
     const at = (title) => seen.find((s) => s.title === title);
     assert.equal(seen.at(-1).n, total);
     // the steps of the new places are shown (a step whose element is missing would be passed over), on the right page
-    assert.deepEqual([at('Menu w grupach')?.n, at('Szukaj – wszystko pod ręką')?.n], [3, 4]);
+    assert.deepEqual([at('Osiem miejsc')?.n, at('Szukaj – wszystko pod ręką')?.n], [3, 4]);
     assert.equal(at('Strona instancji')?.page, 'instance');
     assert.ok(at('Strona instancji').ring && at('Strona instancji').ring.w > 300, 'the tabs of the instance’s page are ringed');
     assert.deepEqual(['Ustawienia w kategoriach', 'Ustawienia gry', 'Wygląd i język', 'Aktualizacje'].map((t) => [at(t)?.page, at(t)?.cat]), [['settings', 'accounts'], ['settings', 'java'], ['settings', 'look'], ['settings', 'updates']]);
-    for (const t of ['Menu w grupach', 'Szukaj – wszystko pod ręką', 'Ustawienia w kategoriach', 'Ustawienia gry', 'Wygląd i język', 'Aktualizacje', 'Pomoc']) assert.ok(at(t)?.ring, `„${t}” points at something`);
+    for (const t of ['Osiem miejsc', 'Szukaj – wszystko pod ręką', 'Ustawienia w kategoriach', 'Ustawienia gry', 'Wygląd i język', 'Aktualizacje', 'Pomoc']) assert.ok(at(t)?.ring, `„${t}” points at something`);
     // on this fake launcher only the rows that exist on Windows alone are passed over
     assert.ok(seen.length >= total - 3, `${seen.length} of ${total} steps shown: ${seen.map((s) => s.title).join(' | ')}`);
     await page.locator('.tour-next', { hasText: 'Zaczynamy!' }).click();
@@ -684,11 +873,11 @@ ui('Samouczek walks through everything that moved: the menu, Szukaj, the instanc
 /* ── English ── */
 ui('in English the new places have no Polish left: the menu’s groups, Szukaj, the shortcut sheet, the instance’s page, Ustawienia', async () => {
   await withLauncher({ lang: 'en' }, async ({ page, until }) => {
-    const polish = (sel) => page.evaluate((s) => (window.HS_I18N.flush?.(), [...document.querySelectorAll(s)].flatMap((el) => [el.innerText, ...[...el.querySelectorAll('[title],[aria-label],[placeholder]')].flatMap((x) => [x.title, x.getAttribute('aria-label'), x.getAttribute('placeholder')])]).map((t) => (t ?? '').replaceAll('Survival z ekipą', '')).filter((t) => /[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]/.test(t))), sel);
+    const polish = (sel) => page.evaluate((s) => (window.HS_I18N.flush?.(), [...document.querySelectorAll(s)].flatMap((el) => [el.innerText, ...[...el.querySelectorAll('[title],[aria-label],[placeholder]')].flatMap((x) => [x.title, x.getAttribute('aria-label'), x.getAttribute('placeholder')])]).map((t) => (t ?? '').replaceAll('Survival z ekipą', '').replaceAll('Hardcore – podejście trzecie', '')).filter((t) => /[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]/.test(t))), sel);
     // (the English text is put in a moment after something is drawn – `settle` does it at once)
     const settle = () => page.evaluate(() => window.HS_I18N.flush());
-    await until(() => document.querySelector('.nav-label')?.textContent.trim() === 'Game');
-    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.nav-label')].map((l) => l.textContent.trim())), ['Game', 'Content', 'More FPS', 'Appearance', 'Launcher']);
+    await until(() => document.querySelector('.nav-text')?.textContent.trim() === 'Play');
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.nav-text')].map((l) => l.textContent.trim())), ['Play', 'Instances', 'Servers', 'Friends', 'Wardrobe', 'Shop', 'More FPS', 'Settings']);
     await settle();
     assert.equal(await page.locator('#tb-search span').textContent(), 'Search…');
     await page.keyboard.press('Control+k');
@@ -733,8 +922,11 @@ ui('in English the new places have no Polish left: the menu’s groups, Szukaj, 
     await page.locator('.set-search input').fill('fullscreen');
     await until(() => document.querySelector('.set-row.hit') !== null);
     await page.evaluate(() => HS.go('home'));
-    await page.locator('.home-recent').waitFor();
-    assert.deepEqual(await polish('.home-recent, .home-friends .card-head, #activity, .version-tag'), []);
+    await page.locator('.dock-recent .recent').first().waitFor();
+    assert.deepEqual(await polish('.dock, .home-friends-head, .board-top, #activity, .titlebar'), []);
+    await page.evaluate(() => HS.go('instances'));
+    await until(() => !(document.querySelector('.dock-tab[data-open="mods"] small')?.textContent ?? '…').includes('…'));
+    assert.deepEqual(await polish('.isles-page'), []);
   });
 });
 

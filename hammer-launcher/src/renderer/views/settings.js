@@ -142,7 +142,6 @@
   function themeRows(redraw) {
     const T = window.HS_THEMES;
     const on = HS.plusOn();
-    const now = HS.themeNow();
     const chosen = HS.themeChosen();
     const pick = (theme) => {
       if (theme.id !== 'default' && !on) return HS.go('plus');
@@ -168,9 +167,8 @@
       h('div.set-row', h('div.txt', h('b', 'Motyw', on ? null : HS.plusUi.lockChip()), h('small', 'Kolory całego launchera i ruchome tło za wszystkimi stronami. „Domyślny” to zwykły wygląd z Twoim kolorem.'))),
       h('div.theme-grid', T.THEMES.map(tile)),
       seasonRow(chosen, redraw),
-      now === 'default'
-        ? null
-        : row('Ruchome tło', 'Cząsteczki w tle motywu. Wyłącz, a zostaną same kolory. Tło stoi też samo, gdy grasz, gdy okno jest schowane i gdy system ma ograniczone animacje.', HS.toggle(state.settings.themeMotion !== false, (v) => attempt(() => state.setSettings({ themeMotion: v })))),
+      row('Ruchome tło', 'Tło idzie za myszką, unoszą się iskry i cząsteczki motywu. Tło stoi też samo, gdy grasz, gdy okno jest schowane i gdy system ma ograniczone animacje.', HS.toggle(state.settings.themeMotion !== false, (v) => attempt(() => state.setSettings({ themeMotion: v })))),
+      row('Rozmycie szkła', 'Matowe szkło na kartach i menu. Wyłącz na słabym komputerze – launcher będzie lżejszy, a wygląd prawie ten sam.', HS.toggle(state.settings.glassBlur !== false, (v) => attempt(() => state.setSettings({ glassBlur: v })))),
     ];
   }
 
@@ -482,7 +480,7 @@
       icon: 'palette',
       title: 'Wygląd',
       words: 'kolor motyw jezyk tlo look theme language',
-      rows: [['Język / Language', 'polski angielski english jezyk'], ['Motyw', 'theme nether ocean kolory'], ['Motyw świąteczny', 'swieta snieg'], ['Ruchome tło', 'czasteczki animacje'], ['Kolor launchera', 'akcent pomaranczowy niebieski'], ['Animowane tło', 'zorza kuznia gwiazdy'], ['Własne tło launchera', 'obrazek zdjecie'], ['Tło menu w grze', 'hammer client obraz']],
+      rows: [['Język / Language', 'polski angielski english jezyk'], ['Motyw', 'theme nether ocean kolory'], ['Motyw świąteczny', 'swieta snieg'], ['Ruchome tło', 'czasteczki animacje iskry scena'], ['Rozmycie szkła', 'blur przezroczystosc szklo glass lekki'], ['Kolor launchera', 'akcent pomaranczowy niebieski'], ['Animowane tło', 'zorza kuznia gwiazdy'], ['Własne tło launchera', 'obrazek zdjecie'], ['Tło menu w grze', 'hammer client obraz']],
     },
     { id: 'backup', icon: 'archive', title: 'Kopie światów i chmura', words: 'backup cloud', rows: [['Automatyczne kopie światów', 'backup kopia zapasowa'], ['Chmura', 'synchronizacja cloud']] },
     { id: 'disk', icon: 'disk', title: 'Miejsce na dysku', words: 'zwolnij miejsce cache', rows: [['Sprzątanie', 'usun stare logi cache zwolnij']] },

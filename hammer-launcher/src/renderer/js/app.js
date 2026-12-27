@@ -205,7 +205,8 @@
   }
   function drawActivity() {
     for (const id of since.keys()) if (state.running.get(id) !== 'running') since.delete(id);
-    const games = [...state.running.keys()].map((id) => state.instances.find((i) => i.id === id)).filter(Boolean);
+    // (on Graj the dock itself shows the picked instance – its download, that it runs, „Zatrzymaj”)
+    const games = [...state.running.keys()].filter((id) => !(current === 'home' && id === state.instance?.id)).map((id) => state.instances.find((i) => i.id === id)).filter(Boolean);
     const rows = games.map((i) => {
       const run = state.running.get(i.id);
       const pct = run === 'preparing' ? state.progress.get(i.id)?.percent : null;
@@ -640,7 +641,8 @@
   bus.on('game', () => (drawNav(), drawActivity()));
   // „Mój serwer”: its light in the menu and its row in „Teraz” (views/host.js)
   bus.on('host', () => HS.afterPress(() => (drawNav(), drawActivity())));
-  bus.on('instances', () => state.running.size && drawActivity()); // (a running instance renamed)
+  bus.on('instances', () => state.running.size && drawActivity()); // (a running instance renamed, another one picked)
+  bus.on('view', () => state.running.size && drawActivity());
 
   bus.on('accounts', drawAccount);
   bus.on('accounts', () => loadWallet(true)); // młotki belong to the Minecraft account

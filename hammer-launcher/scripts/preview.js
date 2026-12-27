@@ -2102,7 +2102,7 @@ async function main() {
   // Ustawienia shows one category at a time; the walks below reach into every card, so they open „Wszystkie naraz”
   // (the categories themselves are walked and photographed in their own part, further down).
   const nav = async (title) => {
-    await page.locator('.nav-item', { hasText: title }).click();
+    await openPage(page, title);
     if (title === 'Ustawienia') await page.evaluate(() => window.HS.settingsUi.show('all'));
   };
   const closeModal = () => page.keyboard.press('Escape');
@@ -2132,7 +2132,11 @@ async function main() {
 
   await nav('Instancje');
   await shot('03-instancje');
-  await page.locator('.page-head .btn.primary').click();
+  await page.locator('[data-view="isles"]').click();
+  await page.waitForTimeout(500);
+  await shot('03a-instancje-wyspy');
+  await page.locator('[data-view="grid"]').click();
+  await page.locator('.page-head .new-inst').click();
   await shot('04-nowa-instancja');
   await closeModal();
 
@@ -3905,6 +3909,7 @@ async function main() {
   // The start screen: the compact strip.
   await nav('Graj');
   await page.waitForTimeout(600);
+  await page.locator('[data-board="servers"]').click();
   await count('.featured-strip .feat', 3);
   await viewTop('h2', 'Polecane serwery');
   await shot('81-graj-polecane');
@@ -3995,7 +4000,9 @@ async function main() {
   await shot('92-udostepnij-tylko-plik');
   await closeModal();
   // Import: a wrong code, then a real one → the preview → the install with its progress → what is missing.
-  await page.locator('.page-head button', { hasText: 'Z kodu lub pliku' }).click();
+  await page.locator('.page-head .more-ways').click();
+  await shot('92b-instancje-wiecej-sposobow');
+  await page.locator('.menu button', { hasText: 'Z kodu lub pliku' }).click();
   await shot('93-z-kodu-lub-pliku');
   await modalFits('Z kodu lub pliku');
   await page.locator('.modal textarea').fill('moj-kod-od-kolegi');
@@ -4040,7 +4047,7 @@ async function main() {
   await noToasts();
   await page.waitForTimeout(1700); // the task card in the sidebar goes away by itself
   // A new instance: one quiet offer to bring the settings of the official Minecraft over.
-  await page.locator('.page-head .btn.primary').click();
+  await page.locator('.page-head .new-inst').click();
   await page.locator('.modal input').first().fill('Budowanie');
   await page.waitForTimeout(300);
   await confirm();
@@ -4520,10 +4527,12 @@ async function main() {
   await page.evaluate(() => window.hs.settings.set({ newsSeenAt: Date.now() - 30 * 3600e3 }).then((saved) => (HS.state.settings = saved)));
   await nav('Graj');
   await page.waitForTimeout(300);
-  // „BETA” right after the name: title bar, start screen, sidebar – and in the window's title.
+  // „BETA” right after the name: title bar, the account's window – and in the window's title.
   await count('.tb-brand .beta-pill', 1);
-  await count('.hero .eyebrow .beta-pill', 1);
+  await page.locator('.account-chip').click();
   await count('.version-tag .beta-pill', 1);
+  await shot('100b-konto');
+  await page.keyboard.press('Escape');
   if ((await page.title()) !== 'Hammer Launcher (beta)') errors.push(`BETA: tytuł okna to „${await page.title()}”`);
   const nameBox = await page.locator('.tb-brand span').first().boundingBox();
   const pillBox = await page.locator('.tb-brand .beta-pill').boundingBox();
@@ -5049,7 +5058,8 @@ async function main() {
   await noToasts();
   await page.waitForTimeout(300);
 
-  // „Zgłoś błąd” under the menu: the window, then the ticket on Discord.
+  // „Zgłoś błąd” in the account's window: the form, then the ticket on Discord.
+  await page.locator('.account-chip').click();
   await page.locator('.report-link').click();
   await page.waitForTimeout(400);
   await count('.modal textarea', 1);
@@ -5140,10 +5150,10 @@ async function main() {
   await nav('Instancje');
   await page.waitForTimeout(300);
   await top();
-  await count('.page-head button:has-text("Z innego launchera")', 1);
   await shot('303-instancje-z-innego-launchera');
   await fits('Instancje z importem');
-  await page.locator('.page-head button', { hasText: 'Z innego launchera' }).click();
+  await page.locator('.page-head .more-ways').click();
+  await page.locator('.menu button', { hasText: 'Z innego launchera' }).click();
   await page.waitForTimeout(600);
   await count('.import-item', 4);
   await count('.import-item.off', 1);
@@ -5352,9 +5362,7 @@ async function main() {
       for (const line of over) errors.push(`${where}: ${line}`);
     };
     await page.evaluate(() => window.HS.go('home'));
-    await count('.nav-group', 5);
-    await count('.nav-label', 5);
-    await count('.nav-item', 14);
+    await count('.nav-item', 8);
     await count('#tb-search', 1);
     // Szukaj: nothing typed, a word, a setting, nothing found
     await page.keyboard.press('Control+k');
@@ -5472,7 +5480,26 @@ async function main() {
 }
 
 // The fake launcher is also used by the website's clip recorder (hammershop-bot/tools/record-launcher-clips.js).
-module.exports = { mock, PAGE };
+/**
+ * Opens a page of the launcher the way a player does – by the name the walks and the tests know it by: a place of the
+ * rail, a tab of a place (Mój serwer, Czat, Konsola), or a page that lives in the instance (Mody, Światy, Galeria:
+ * HS.go, what Szukaj calls). Instancje opens on its cards (every instance at once); `isles: true` leaves the islands.
+ */
+const PLACES = {
+  Graj: ['home'], Instancje: ['instances'], Serwery: ['servers'], 'Mój serwer': ['servers', 'host'], Znajomi: ['friends', 'friends'], Czat: ['friends', 'chat'],
+  Mody: ['', 'mods'], Światy: ['', 'worlds'], Galeria: ['', 'gallery'], Optymalizacja: ['optimize'], Skórka: ['skin'], Szafa: ['skin'], Sklep: ['shop'], Ustawienia: ['settings', 'settings'], Konsola: ['settings', 'console'],
+  Play: ['home'], Instances: ['instances'], Servers: ['servers'], Friends: ['friends', 'friends'], Optimization: ['optimize'], Skin: ['skin'], Shop: ['shop'], Settings: ['settings', 'settings'],
+};
+async function openPage(page, title, { isles = false } = {}) {
+  const [place, tab] = PLACES[title] ?? [title];
+  if (!place) return page.evaluate((id) => window.HS.go(id), tab);
+  await page.locator(`.nav-item[data-page="${place}"]`).click();
+  if (tab) await page.locator(`#subtabs .subtab[data-page="${tab}"]`).click();
+  if (place === 'instances' && !isles) await page.locator('[data-view="grid"]').click();
+  return undefined;
+}
+
+module.exports = { mock, PAGE, openPage };
 
 if (require.main === module) {
   main().catch(async (err) => {

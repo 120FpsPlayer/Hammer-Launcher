@@ -229,6 +229,7 @@
             picker.el,
           ],
         }),
+        featured.gold,
         h('div.split-page', body, featured.el),
       ),
     );
