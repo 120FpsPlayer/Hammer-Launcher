@@ -2618,6 +2618,43 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     return { ...cosmeticState(), ...(await shareCape()) };
   }
 
+  /** Everything worn besides the skin, for an outfit: { cape (the Hammer one, '' = none), design?, cosmetics { slot: id } }. */
+  function outfitLook() {
+    const cape = wornCape();
+    const cosmetics = Object.fromEntries(Object.entries(wornCosmetics()).filter(([, id]) => id));
+    return { cape, ...(cape === DESIGN_CAPE && { design: savedDesign() }), cosmetics };
+  }
+  /**
+   * The rest of an outfit goes on after its skin: what it names and the account may wear now; places it leaves empty are
+   * emptied. What Hammer+ no longer gives, or the account no longer has, is left out – `warning` names it.
+   */
+  async function wearOutfit(id, res) {
+    const look = skinStore.outfits().find((o) => o.id === id)?.look;
+    if (!look) return res;
+    const open = codeItems.unlocked();
+    const set = plus.status().active ? codeItems.plusSet() : null;
+    const wanted = cleanLook(look.cosmetics, cosmeticList);
+    const missing = [];
+    const patch = {};
+    for (const slot of COSMETIC_SLOTS) {
+      let next = wanted[slot];
+      if (next && !plusCovers(set, slot, next) && !(open[slot] ?? []).includes(next)) {
+        missing.push(nameOfLook(slot, next));
+        next = '';
+      }
+      if (slot === 'halo') Object.assign(patch, { cosmeticHalo: Boolean(next), ...(next && { cosmeticHaloStyle: next }) });
+      else patch[COSMETIC_KEYS[slot]] = next;
+    }
+    const design = look.cape === DESIGN_CAPE ? capeDesigns.clean(look.design) : '';
+    if (design && mayMake(DESIGN_CAPE)) patch.capeDesign = design;
+    const cape = typeof look.cape === 'string' ? look.cape : '';
+    if (cape === DESIGN_CAPE ? Boolean(patch.capeDesign) : capeAllowed(cape)) Object.assign(patch, { hammerCape: cape, ...(cape && { capeOn: true }) });
+    else if (cape) missing.push(capeInfo(cape)?.name ?? 'Peleryna');
+    settings.set(patch);
+    await shareCape();
+    return missing.length ? { ...res, warning: `${res.warning ? `${res.warning} ` : ''}Bez: ${missing.join(', ')} – tego teraz nie możesz założyć.` } : res;
+  }
+
   /**
    * Puts on an item the account holds through a code: a cape (from a picture, or a Hammer+ cape), a cosmetic (its slot),
    * a skin (onto the Microsoft account – it lands in „Twoje skórki” too). An emote is used in the game (H).
@@ -3322,8 +3359,9 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       forget: (id) => skinStore.forget(id),
       inspect: (png, name) => skinStore.inspect(png, name),
       /** Zestawy (Hammer+). Removing one is always allowed. */
-      saveOutfit: (data) => (plus.need('Zestawy skórek'), skinStore.saveOutfit(data ?? {})),
-      applyOutfit: (id) => (plus.need('Zestawy skórek'), withSkins((auth) => skinStore.applyOutfit(auth, id))),
+      // (whole: with everything that is worn now, not only the skin – „Zapisz zestaw” in the Szafa)
+      saveOutfit: (data) => (plus.need('Zestawy skórek'), skinStore.saveOutfit({ ...data, look: data?.whole === true ? outfitLook() : null })),
+      applyOutfit: (id) => (plus.need('Zestawy skórek'), withSkins((auth) => skinStore.applyOutfit(auth, id)).then((res) => wearOutfit(id, res))),
       removeOutfit: (id) => skinStore.removeOutfit(id),
     },
     /**

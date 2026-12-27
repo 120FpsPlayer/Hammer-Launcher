@@ -1035,7 +1035,7 @@ if (!app.requestSingleInstanceLock()) {
     handle('skins:reset', () => s().skins.reset());
     handle('skins:cape', (capeId) => s().skins.cape(capeId));
     handle('skins:forget', (id) => s().skins.forget(id));
-    handle('skins:outfit-save', (data) => s().skins.saveOutfit({ name: data?.name, skin: data?.skin, variant: data?.variant, cape: data?.cape ?? null, capeName: data?.capeName }));
+    handle('skins:outfit-save', (data) => s().skins.saveOutfit({ name: data?.name, skin: data?.skin, variant: data?.variant, cape: data?.cape ?? null, capeName: data?.capeName, whole: data?.whole === true }));
     handle('skins:outfit-apply', (id) => s().skins.applyOutfit(id));
     handle('skins:outfit-remove', (id) => s().skins.removeOutfit(id));
     // „Mam kod”: items on a code (codeitems.js) – the shop checks the code and the account's own Minecraft sign-in.

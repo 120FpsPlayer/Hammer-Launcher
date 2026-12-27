@@ -855,6 +855,26 @@
   const tmp = new Float32Array(16);
   const tmp2 = new Float32Array(16);
 
+  /** The bones of a moment of an emote (js/emotefigure.js: the game's own motion, baked), in a loop with a short rest. */
+  function emoteBones(clip, ms) {
+    const fig = clip.figures[0];
+    const lead = 300;
+    const at = ms % (lead + clip.ms + 700);
+    const f = clamp(((at - lead) / 1000) * clip.fps, 0, fig.n - 1);
+    const f0 = Math.floor(f);
+    const f1 = Math.min(fig.n - 1, f0 + 1);
+    const k = f - f0;
+    ['head', 'body', 'rightArm', 'leftArm', 'rightLeg', 'leftLeg'].forEach((name, part) => {
+      const m = bones[name];
+      const q = [0, 1, 2, 3].map((i) => lerp(fig.quat[f0 * 24 + part * 4 + i], fig.quat[f1 * 24 + part * 4 + i], k));
+      const n = Math.hypot(...q) || 1;
+      const [x, y, z, w] = q.map((v) => v / n);
+      m.set([1 - 2 * (y * y + z * z), 2 * (x * y + w * z), 2 * (x * z - w * y), 0, 2 * (x * y - w * z), 1 - 2 * (x * x + z * z), 2 * (y * z + w * x), 0, 2 * (x * z + w * y), 2 * (y * z - w * x), 1 - 2 * (x * x + y * y), 0, 0, 0, 0, 1]);
+      for (let i = 0; i < 3; i++) m[12 + i] = lerp(fig.pos[f0 * 18 + part * 3 + i], fig.pos[f1 * 18 + part * 3 + i], k);
+    });
+    M.id(bones.root);
+  }
+
   /**
    * Fills `out` with one moment of a figure (ms: the time). st: { pose, head: [yaw, pitch] on top of the pose, right and
    * up: the camera's, as the figure sees them (for the specks), pet: where it waits }.
@@ -863,7 +883,8 @@
     const t = ms / TICK;
     const b = breathing(t);
     const pose = (POSES[st.pose] ?? POSES.stand)(b, { item: Boolean(fig.main), shield: Boolean(fig.off) });
-    for (const name of BONES) {
+    if (st.emote) emoteBones(st.emote.clip, ms - st.emote.from);
+    else for (const name of BONES) {
       const [x, y, z] = JOINTS[name];
       const r = pose[name] ?? [0, 0, 0];
       const extra = name === 'head' ? st.head : [0, 0];
@@ -915,7 +936,8 @@
     }
 
     if (fig.cape) putCape(out, fig.cape, t, ms, fig.pieces.some((p) => p.slot === 'wings'), spots);
-    for (const [one, arm, left] of [[fig.main, bones.rightArm, false], [fig.off, bones.leftArm, true]]) if (one) putHeld(out, one, arm, left, pose, ms, spots, soft);
+    // (hands are empty in an emote, as in the game)
+    if (!st.emote) for (const [one, arm, left] of [[fig.main, bones.rightArm, false], [fig.off, bones.leftArm, true]]) if (one) putHeld(out, one, arm, left, pose, ms, spots, soft);
 
     // see-through things after everything solid, pure light last
     for (const list of [glass, soft])
@@ -1570,7 +1592,7 @@ void main() {
     const probe = collector();
     Object.assign(st, { right: [1, 0, 0], up: [0, -1, 0] });
     let [reach, top, low] = [9, -9, FLOOR];
-    for (const ms of [0, 900, 1700]) {
+    for (const ms of st.emote ? [0, 400, 800, 1200, 1700, 2300].map((v) => st.emote.from + 300 + v) : [0, 900, 1700]) {
       const { things } = build(st.fig, st, ms, probe);
       for (let i = 0; i < things * STRIDE; i += STRIDE) {
         const [x, y, z] = [probe.data[i], probe.data[i + 1], probe.data[i + 2]];
@@ -1592,7 +1614,7 @@ void main() {
   /** The canvas and where the feet are in it, from the size of the figure: st.s = page pixels per skin pixel. */
   function layout(st) {
     if (!st.fig) return false;
-    const box = st.anchored ? anchorBox(st) : ownBox(st);
+    const box = st.feet ? feetBox(st) : st.anchored ? anchorBox(st) : ownBox(st);
     if (!box || !(box.s > 0.4)) return false;
     const pad = st.air;
     const x = (st.reach + pad) * box.s;
@@ -1623,6 +1645,8 @@ void main() {
     const s = Math.min((hh * st.fill) / HEIGHT, (hh * 0.93) / (FLOOR - st.top + 4), (w * 0.98) / (2 * (st.reach + (st.tight ? 0 : 2))));
     return { s, x: w * (st.at?.[0] ?? 0.5), y: hh * (st.at?.[1] ?? 0.92) };
   }
+  /** anchor 'feet': the host is a box round the figure – its feet at the middle of the lower edge, the body two thirds of it. */
+  const feetBox = (st) => (st.host.clientHeight > 10 ? { s: st.host.clientHeight / 1.5 / HEIGHT, x: st.host.clientWidth / 2, y: st.host.clientHeight } : null);
   /** With an anchor (shares of the room's picture): where that spot is now, in the host. */
   function anchorBox(st) {
     const a = typeof st.anchor === 'function' ? st.anchor() : st.anchor;
@@ -1630,6 +1654,12 @@ void main() {
     if (!pic) return null;
     const host = st.host.getBoundingClientRect();
     return { s: (a.h * pic.h) / HEIGHT, x: pic.x + a.x * pic.w - host.left, y: pic.y + a.y * pic.h - host.top };
+  }
+  /** A place for a figure in a rendered room (assets/scenes/scenes.js): { anchor, yaw, light } – the first of `names` it has; null: none. */
+  function spot(scene, ...names) {
+    const room = window.HS_SCENES?.[scene];
+    const at = names.map((n) => room?.figures?.[n]).find(Boolean) ?? (names.includes('main') ? room?.figure : null);
+    return at ? { anchor: at, yaw: at.yaw ?? 0, light: room.light ?? null } : null;
   }
   /** Where the room's picture (16 : 9, object-fit: cover) lies in the window. */
   function pictureBox() {
@@ -1793,6 +1823,7 @@ void main() {
    *   look     { cape, wings, halo, hat, pet, trail, shirt …, sword …, hold, forge } – ids; left out: what is worn now
    *   pose     'stand' | 'hero' | 'show' | 'walk'          yaw, pitch  radians (0 = facing us)
    *   anchor   { x, y, h, yaw } (or a function) – shares of the room's picture: the feet and a standing figure's height
+   *            (HS.figure3d.spot gives one); 'feet' – the host is a box round the figure, its feet at the lower edge
    *   at, fill without an anchor: where the feet are in the host (shares) and how much of its height the body takes
    *   pet      { x, z, yaw } where the pet waits           light  the room's light (hex)      shadow 0–1
    *   drag     turn it with the mouse                      follow the head looks after the mouse
@@ -1801,9 +1832,9 @@ void main() {
    */
   function mount(host, opts = {}) {
     const canvas = h('canvas.fig3', { width: 2, height: 2, 'aria-hidden': 'true' });
-    const a = opts.anchor && typeof opts.anchor !== 'function' ? opts.anchor : null;
+    const a = opts.anchor && typeof opts.anchor === 'object' ? opts.anchor : null;
     const st = {
-      host, canvas, anchor: opts.anchor ?? null, anchored: Boolean(opts.anchor), at: opts.at ?? null, fill: opts.fill ?? 0.8, tight: Boolean(opts.tight), pose: opts.pose ?? 'stand', yaw: opts.yaw ?? a?.yaw ?? 0, pitch: opts.pitch ?? PITCH, spin: 0, push: 0, swing: 0, head: [0, 0],
+      host, canvas, anchor: opts.anchor ?? null, anchored: Boolean(opts.anchor), feet: opts.anchor === 'feet', emote: null, at: opts.at ?? null, fill: opts.fill ?? 0.8, tight: Boolean(opts.tight), pose: opts.pose ?? 'stand', yaw: opts.yaw ?? a?.yaw ?? 0, pitch: opts.pitch ?? PITCH, spin: 0, push: 0, swing: 0, head: [0, 0],
       flight: opts.flight, open: opts.open, pet: { x: 15, z: -3, yaw: 0.35, ...opts.pet }, light: lightOf(opts.light), shadow: opts.shadow ?? 1, follow: opts.follow !== false, still: lessMotion() || Boolean(opts.still), dirty: true, fig: null, painted: 0, born: performance.now(), seen: false, t0: 0, hostX: 0, hostY: 0,
       reach: 16, top: -10, low: FLOOR, air: 4, crown: -8.5,
     };
@@ -1872,9 +1903,23 @@ void main() {
         st.dirty = true;
         kick();
       },
-      turn(yaw, { back = true } = {}) {
-        st.yaw = yaw;
-        if (back) st.spin = 0;
+      /** Turns to `yaw` (smoothly); whatever the player turned by hand goes back. */
+      turn(yaw) {
+        if (st.yaw === yaw && !st.spin) return;
+        st.spin += st.yaw - yaw;
+        // (the short way round)
+        st.spin = ((((st.spin + Math.PI) % TAU) + TAU) % TAU) - Math.PI;
+        Object.assign(st, { yaw, back: true, push: 0, dirty: true });
+        if (st.still) st.spin = 0;
+        kick();
+      },
+      /** Plays an emote in a loop (null: stands again). */
+      async emote(id) {
+        const my = (st.asked = id);
+        const clip = id && HS.emoteFigure ? await HS.emoteFigure.load().then(() => HS.emoteFigure.clipOf(id)).catch(() => null) : null;
+        if (st.asked !== my || gone) return;
+        st.emote = clip ? { clip, from: st.still ? STILL - clip.still * 1000 - 300 : Math.max(0, performance.now() - st.t0) } : null;
+        if (st.fig) measure(st);
         st.dirty = true;
         kick();
       },
@@ -1952,7 +1997,7 @@ void main() {
     looping: Boolean(raf), held: held(),
   });
   HS.figure3d = {
-    mount, me, lookFrom, forget, release, load, pictureBox, debug, itemOf, POSES,
+    mount, me, lookFrom, spot, forget, release, load, pictureBox, debug, itemOf, POSES,
     /** For the tests and the pictures: a fixed quality instead of the computer's own pace. */
     tune: (o) => Object.assign(tune, o, { fixed: true }),
     /** One frame's drawing measured to the end (the graphics card included): milliseconds. */

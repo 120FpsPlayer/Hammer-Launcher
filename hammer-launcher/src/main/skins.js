@@ -7,7 +7,8 @@
  *   skins/<sha1>.png      the skin files
  *   skins/library.json    [{ id, name, variant, addedAt, usedAt, texture }] – texture = its address at Mojang
  *   skins/outfits.json    [{ id, name, skin, variant, cape, capeName, createdAt }] – Zestawy (Hammer+): a named
- *                         look = a skin of the library + the arm model + a cape of the account (or none)
+ *                         look = a skin of the library + the arm model + a cape of the account (or none) – and, from
+ *                         2.0.8, everything else that was worn: look { cape, design, cosmetics } (services.js outfitLook)
  *
  * No Electron here: the network goes through `fetchFn`, the account through `auth(force)`, which resolves with
  * { id, name, accessToken } – with force = true after the server refused the token, to get a fresh one.
@@ -250,12 +251,12 @@ function createSkins({ dir, fetchFn = (...a) => fetch(...a), now = () => Date.no
     return loadOutfits()
       .map((o) => ({ outfit: o, entry: list.find((e) => e.id === o.skin) }))
       .filter((x) => x.entry)
-      .map(({ outfit: o, entry }) => ({ id: o.id, name: o.name, skin: o.skin, skinName: entry.name, variant: variantOf(o.variant), cape: o.cape ?? null, capeName: o.cape ? o.capeName || 'Peleryna' : null, createdAt: o.createdAt, dataUrl: dataUrl(fs.readFileSync(fileOf(entry.id))) }))
+      .map(({ outfit: o, entry }) => ({ id: o.id, name: o.name, skin: o.skin, skinName: entry.name, variant: variantOf(o.variant), cape: o.cape ?? null, capeName: o.cape ? o.capeName || 'Peleryna' : null, createdAt: o.createdAt, ...(o.look && typeof o.look === 'object' && { look: o.look }), dataUrl: dataUrl(fs.readFileSync(fileOf(entry.id))) }))
       .sort((a, b) => b.createdAt - a.createdAt);
   }
 
-  /** Saves a look under a name: a skin of the library, the arm model and a cape of the account (null = none). */
-  function saveOutfit({ name, skin, variant, cape = null, capeName = '' } = {}) {
+  /** Saves a look under a name: a skin of the library, the arm model, a cape of the account (null = none) and what else is worn (look). */
+  function saveOutfit({ name, skin, variant, cape = null, capeName = '', look = null } = {}) {
     const title = cleanName(name);
     if (!title) throw new Error('Podaj nazwę zestawu, np. „Na PvP”.');
     const entry = load().find((e) => e.id === skin);
@@ -264,7 +265,7 @@ function createSkins({ dir, fetchFn = (...a) => fetch(...a), now = () => Date.no
     const list = loadOutfits();
     if (list.length >= MAX_OUTFITS) throw new Error(`Masz już ${MAX_OUTFITS} zestawów – usuń któryś, żeby zapisać nowy.`);
     if (list.some((o) => o.name.toLowerCase() === title.toLowerCase())) throw new Error(`Masz już zestaw „${title}”. Wybierz inną nazwę.`);
-    list.push({ id: crypto.randomBytes(6).toString('hex'), name: title, skin: entry.id, variant: VARIANTS.includes(variant) ? variant : variantOf(entry.variant), cape: cape == null ? null : String(cape), capeName: cape == null ? '' : cleanName(capeName), createdAt: now() });
+    list.push({ id: crypto.randomBytes(6).toString('hex'), name: title, skin: entry.id, variant: VARIANTS.includes(variant) ? variant : variantOf(entry.variant), cape: cape == null ? null : String(cape), capeName: cape == null ? '' : cleanName(capeName), createdAt: now(), ...(look && typeof look === 'object' && !Array.isArray(look) && { look }) });
     fs.mkdirSync(dir, { recursive: true });
     writeJson(outfitsFile, list);
     return outfits();
