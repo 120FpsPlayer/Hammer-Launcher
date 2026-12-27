@@ -18,6 +18,7 @@ const launcher = require('../src/web/launcher');
 const sessions = require('../src/web/launcherSession');
 const shop = require('../src/web/shop');
 const plusset = require('../src/web/plusset');
+const { plain, theirs } = require('./helpers/seasonIds');
 const { createWebServer } = require('../src/web/server');
 
 const account = () => crypto.randomBytes(16).toString('hex'); // a Minecraft UUID nobody has used yet
@@ -72,12 +73,12 @@ function player({ plus = true } = {}) {
   return { mc, session, emote: (emote) => call('POST', '/api/launcher/emote', { session, body: { emote } }) };
 }
 const emotes = async (...who) => call('GET', `/api/launcher/emotes?uuids=${who.join(',')}`);
-/** The emotes Hammer+ gives (src/web/plusset.js) – the rest is bought in the Sklep. */
-const PLUS_EMOTES = ['wave', 'dance', 'clap', 'cheer'];
-/** Buys every emote Hammer+ does not give, with młotki – at the Hammer+ price. */
+/** The emotes a player needs Hammer+ or a purchase for: all but the free ones and the seasons'. Hammer+ lends every one (src/web/plusset.js). */
+const PLUS_EMOTES = plain('emote', launcher.EMOTES).filter((id) => !launcher.FREE_EMOTES.includes(id));
+/** Buys every one of them, with młotki – at the Hammer+ price. */
 function ownAll(p) {
   shop.grant({ mc: p.mc, name: 'Kolekcjoner' }, 100_000);
-  for (const id of launcher.EMOTES) if (!launcher.FREE_EMOTES.includes(id) && !plusset.coversSlot('emote', id)) shop.buy({ mc: p.mc, name: 'Kolekcjoner' }, `emote/${id}`, { plus: true });
+  for (const id of PLUS_EMOTES) shop.buy({ mc: p.mc, name: 'Kolekcjoner' }, `emote/${id}`, { plus: true });
 }
 
 /** Runs fn with Date.now moved ms ahead of the real clock. */
@@ -99,19 +100,20 @@ test('the emote lists: the free ones first, the first eight Hammer+ ones as they
   assert.deepEqual(launcher.EMOTES.slice(0, launcher.FREE_EMOTES.length), launcher.FREE_EMOTES, 'free first, as on the wheel');
   assert.deepEqual(launcher.EMOTES.slice(3, 11), OLD_EMOTES, 'older clients keep working');
   assert.equal(new Set(launcher.EMOTES).size, launcher.EMOTES.length, 'no emote twice');
-  assert.equal(launcher.EMOTES.length, 24, '3 free + 21 Hammer+ – three full pages of the wheel');
-  for (const id of launcher.EMOTES) assert.match(id, /^[a-z]{2,16}$/);
+  assert.equal(plain('emote', launcher.EMOTES).length, 24, '3 free + 21 Hammer+ – three full pages of the wheel');
+  assert.deepEqual(launcher.EMOTES.slice(24), ['s1forging', 's2skate', 's3swim'], 'then the seasons’');
+  for (const id of launcher.EMOTES) assert.match(id, /^[a-z0-9]{2,16}$/);
   // The mod's own lists (hammer-client/…/core/Emotes.java: FREE and IDS) – a new emote needs both sides.
   const mod = path.join(__dirname, '..', '..', 'hammer-client', 'common', 'src', 'main', 'java', 'pl', 'hammershop', 'client', 'core', 'Emotes.java');
   if (fs.existsSync(mod)) {
     const src = fs.readFileSync(mod, 'utf8');
-    const list = (name) => [...src.match(new RegExp(`List<String> ${name} = List\\.of\\(([^)]*)\\)`))[1].matchAll(/"([a-z]+)"/g)].map((m) => m[1]);
+    const list = (name) => [...src.match(new RegExp(`List<String> ${name} = List\\.of\\(([^)]*)\\)`))[1].matchAll(/"([a-z0-9]+)"/g)].map((m) => m[1]);
     assert.deepEqual(list('FREE'), launcher.FREE_EMOTES);
-    assert.deepEqual(list('IDS'), launcher.EMOTES);
+    assert.deepEqual(theirs('emote', list('IDS')), plain('emote', launcher.EMOTES));
   }
 });
 
-test('POST emote: a free emote needs only the session – without Hammer+ too; four need Hammer+, the rest the Sklep; an unknown one is refused', async () => {
+test('POST emote: a free emote needs only the session – without Hammer+ too; the rest need Hammer+ or the Sklep; an unknown one is refused', async (t) => {
   reset();
   const free = player({ plus: false });
   const other = player({ plus: false });
@@ -124,17 +126,19 @@ test('POST emote: a free emote needs only the session – without Hammer+ too; f
     });
   }
   await later(4000, async () => {
-    isError(await other.emote('floss'), 403, /„Floss” kupisz w Sklepie Hammer Launchera/);
+    isError(await other.emote('floss'), 403, /„Floss” jest w Hammer\+ .+ albo kup to w Sklepie/);
     isError(await other.emote('wave'), 403, /„Machanie” jest w Hammer\+/);
     assert.deepEqual((await emotes(other.mc)).body.emotes, {}, 'a refused one is not shown');
     isError(await other.emote('moonwalk'), 400, /Nieznana emotka/);
     assert.equal((await other.emote('shrug')).status, 200, 'a free one right after a refused one');
     isError(await call('POST', '/api/launcher/emote', { body: { emote: 'nod' } }), 401, /Sesja launchera wygasła/);
   });
-  // With Hammer+ its four play too – the rest only once bought (with Hammer+ for less).
-  assert.deepEqual(launcher.EMOTES.filter((id) => plusset.coversSlot('emote', id)), PLUS_EMOTES);
+  // With Hammer+ all of them play – but one the owner took out only once bought (with Hammer+ for less).
+  shop.setSettings({ plus: { 'emote/floss': false } });
+  t.after(() => shop.setSettings({ plus: { 'emote/floss': true } }));
+  assert.deepEqual(launcher.EMOTES.filter((id) => plusset.coversSlot('emote', id)), PLUS_EMOTES.filter((id) => id !== 'floss'));
   const plusPlayer = player();
-  for (const [n, id] of [...PLUS_EMOTES, 'nod'].entries()) {
+  for (const [n, id] of ['wave', 'chicken', 'nod'].entries()) {
     await later(n * 1300, async () => assert.equal((await plusPlayer.emote(id)).status, 200, id));
   }
   await later(7 * 1300, async () => isError(await plusPlayer.emote('floss'), 403, /„Floss” nie wchodzi w Hammer\+ – kupisz to w Sklepie/));
@@ -187,7 +191,7 @@ test('POST emote: a Hammer+ player starts one, others see it with how long ago i
     assert.equal((await b.emote(null)).status, 200);
     assert.deepEqual((await emotes(a.mc, b.mc)).body.emotes, {});
   });
-  for (const [n, id] of launcher.EMOTES.entries()) {
+  for (const [n, id] of plain('emote', launcher.EMOTES).entries()) {
     await later(4000 + n * 1300, async () => {
       assert.equal((await a.emote(id)).status, 200, id);
       assert.equal((await emotes(a.mc)).body.emotes[a.mc].emote, id);
@@ -318,5 +322,6 @@ test('emotes are never written down', async () => {
   assert.equal((await a.emote('cheer')).status, 200);
   webStore.flush();
   const file = JSON.parse(require('node:fs').readFileSync(require('node:path').join(process.env.HS_DATA_DIR, 'web.json'), 'utf8'));
+  delete file.shop; // (what was bought in the tests above)
   assert.ok(!JSON.stringify(file).includes('cheer'), 'nothing about emotes in data/web.json');
 });

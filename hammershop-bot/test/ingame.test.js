@@ -107,7 +107,9 @@ test('graffiti: a free one for everybody, the rest with Hammer+ or bought; other
   assert.deepEqual(await sprays(cell()), [], 'only who knows the place can ask for it');
   isError(await me.spray(place()), 429, /Zwolnij/);
 
-  // not free: a thing of Hammer+'s set with Hammer+, any other one only when it is held
+  // not free: with Hammer+, or when it is held; one the owner took out of Hammer+ only when it is held
+  shop.setSettings({ plus: { 'spray/spray_wolf': false } });
+  t.after(() => shop.setSettings({ plus: { 'spray/spray_wolf': true } }));
   isError(await me.spray(place({ spray: 'spray_crown' })), 403, /„Korona” jest w Hammer\+/);
   isError(await me.spray(place({ spray: 'spray_wolf' })), 403, /„Wilk”.*w Sklepie/);
   const plus = player({ plus: true });
@@ -154,7 +156,10 @@ test('„Wejście z efektem”: only one the account may use, seen by the player
   isError(await plain.enter({ entrance: 'entrance_lightning' }), 403, /„Piorun” jest w Hammer\+/);
   isError(await plain.enter({ entrance: 'entrance_boom' }), 400, /Nieznane wejście/);
   const me = player({ plus: true });
+  shop.setSettings({ plus: { 'entrance/entrance_glitch': false } });
+  t.after(() => shop.setSettings({ plus: { 'entrance/entrance_glitch': true } }));
   isError(await me.enter({ entrance: 'entrance_glitch' }), 403, /„Cyfrowy błąd” nie wchodzi w Hammer\+/);
+  isError(await me.enter({ entrance: 'entrance_s1rebirth' }), 403, /„Odrodzenie” to nagroda sezonu/);
   assert.equal((await me.enter({ entrance: 'entrance_portal' })).status, 200);
   const { entrances } = await emotes(me.mc, plain.mc);
   assert.deepEqual(Object.keys(entrances), [me.mc]);

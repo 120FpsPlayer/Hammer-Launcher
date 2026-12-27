@@ -1935,8 +1935,15 @@ ui('Polecane serwery: „Serwer specjalny” first in a golden frame with a ligh
     await page.locator('.server-row').first().waitFor();
     const at0 = await page.evaluate(() => { const box = (q) => { const r = document.querySelector(q).getBoundingClientRect(); return [r.top, r.bottom, r.width]; }; return { gold: box('.feat.special'), grid: box('.feat-grid'), own: box('.server-row'), page: box('.split-page')[2] }; });
     assert.ok(at0.gold[1] <= at0.grid[0] && at0.gold[1] <= at0.own[0] && Math.abs(at0.gold[2] - at0.page) < 2, JSON.stringify(at0));
-    // the light runs round (waited for, not measured: a busy machine draws few frames)
-    const at = await first.locator('.fx-ring i').evaluate((e) => getComputedStyle(e).transform);
+    // (measured inside the page in one go: the cards are drawn anew with every ping answer)
+    await until(() => {
+      const grid = document.querySelector('.feat-grid');
+      const card = grid?.querySelector('.feat.special');
+      return Boolean(card) && Math.abs(card.getBoundingClientRect().width - grid.getBoundingClientRect().width) < 2; // the whole width
+    });
+    // the light runs round
+    const turn = () => page.evaluate(() => getComputedStyle(document.querySelector('.feat.special .fx-ring i')).transform);
+    const at = await turn();
     await until((was) => getComputedStyle(document.querySelector('.feat.special .fx-ring i')).transform !== was, at);
     // on Graj it stands by itself too, small, with the same frame – not behind a tab
     await nav('Graj');

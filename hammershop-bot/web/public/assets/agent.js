@@ -862,7 +862,7 @@
           run: () => adminApi('PUT', 'shop/limited', { key: f.key, end: true }).then(() => ({ note: 'Edycja limitowana zakończona: ' + f.label })),
         };
       }
-      const out = checkbox('Wyjmij z zestawu Hammer+ (limitowana rzecz nie może w nim być)', true);
+      const out = checkbox('Wyjmij z Hammer+ (limitowanej rzeczy Hammer+ nie pożycza)', true);
       // (the dates can be put right here – in the time of the browser the owner sits at)
       const local = (ms) => { if (!ms) return ''; const d = new Date(ms); return new Date(ms - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
       const from = input('datetime-local', local(f.from));

@@ -25,6 +25,8 @@
  *                         moving one is answered with its still look-alike (MOVING_CAPES), a designed one with the Hammer
  *                         cape. `looks` – sent only when an account in the answer has a moving or designed cape or
  *                         cosmetics – tells newer clients everything; a designed cape is cape "design" + its capeDesign code.
+ *                         A look with a reforged thing (src/web/reforge.js) also has forge: { "<slot>": { c (colour), g
+ *                         (glow), s (specks), t (the engraved word) } } – only for what is worn, each left out when off.
  *                         A Hammer Client older than 2.6.0 (User-Agent) gets the still look-alike in `looks` too for a
  *                         cape it cannot draw (a design, an item cape, a moving cape newer than it) – it would draw none
  *   PUT cape              Bearer, { cape: "<capeId>" | "design" | null, design?: "<code>", cosmetics?: { wings, halo, haloStyle, hat, pet, trail,
@@ -56,7 +58,11 @@
  *                         hat, pet, trail, emotes, skies, sword, pickaxe, bow, … }, titles: [{ id, name, how, have, need,
  *                         done }] } – what the launcher shows on Skórka and writes for Hammer Client; titles: the ones to
  *                         earn (src/web/titles.js); gifts: [{ id, name, text, at, hammers, plus, things }] – what the owner
- *                         gave to everybody lately (src/web/drops.js), shown once by the launcher
+ *                         gave to everybody lately (src/web/drops.js), shown once by the launcher; season: { waiting } –
+ *                         how many rewards of the season wait for a click (left out while no season runs). A launcher from
+ *                         before the seasons is not told of their things – it has no pictures of them.
+ *   GET season, POST season/play, POST season/claim – „Sezon”: 30 levels a month (src/web/seasons.js – the whole API is there)
+ *   GET, POST reforge     „Przekuwanie”: an own colour, glow, specks, an engraved word (src/web/reforge.js)
  *   GET, PUT, DELETE server-address – „Mój serwer” under its own name on this domain: src/web/serveraddress.js
  *   POST spray, GET sprays, POST entrance, POST trick – graffiti, the entrance to a server, a pet's tricks: src/web/ingame.js
  *   GET items/<key>.png   an item's picture (a cape or a skin) – public; a new picture is a new key, so it never changes
@@ -160,7 +166,8 @@
  *                         null = none) }.
  *                         ?check=1: open card payments of the account are asked about at Stripe first (and its
  *                         running subscriptions read back).
- *   POST shop/buy         { key } → { bought { key, name, price, hammers }, shop }      402: not enough młotki
+ *   POST shop/buy         { key } → { bought { key, name, price, hammers }, shop }      402: not enough młotki, 409: the
+ *                         account has it for good already (what its Hammer+ only lends can be bought – „Zostaw na zawsze”)
  *   POST shop/claim       → { claimed, shop } – the daily młotki of an active Hammer+     403 without one, 409 twice a day
  *   POST shop/support     { code } | { stop: true } → { support, shop } – „Wspieraj twórcę”: for shop.supportDays the
  *                         creator of this code gets shop.supportPercent of every purchase with młotki (prices stay);
@@ -212,7 +219,10 @@ const chat = require('./chat'); // „Czat ze znajomymi”
 const drops = require('./drops'); // „Rozdania”: things the owner gave to everybody
 const titles = require('./titles'); // the titles to earn (a source of codes.ownedBy)
 const shop = require('./shop'); // „Sklep” – młotki, the wallets, what an account bought (a source of codes.ownedBy)
-const plusset = require('./plusset'); // what an active Hammer+ gives for free – the rest is bought in the Sklep
+const plusset = require('./plusset'); // what an active Hammer+ lends – the rest is bought in the Sklep
+const seasons = require('./seasons'); // „Sezon” – 30 levels a month, won by playing
+const seasonThings = require('./seasonthings'); // … and the looks each of them gives
+const reforge = require('./reforge'); // „Przekuwanie” – an own colour, glow, specks, an engraved word
 const offers = require('./offers'); // „Oferty i subskrypcje” – their icons and banners (the rest goes through shopPay)
 const consent = require('./consent'); // the box „Chcę dostać zakup od razu…” before a payment
 
@@ -234,8 +244,10 @@ const LATER_MOVING = Object.freeze({
   lava: 'ember', digital: 'frost', winternight: 'frost', storm: 'royal', portal: 'royal', rainbow: 'gold', neoncity: 'royal', reef: 'frost', equalizer: 'royal',
   fireworks: 'crimson',
 });
+/** The capes of the seasons (all moving – Hammer Client 3.0.5). One added to seasonthings.js without a line here gets the Hammer cape. */
+const SEASON_CAPES = Object.freeze({ ...Object.fromEntries(seasonThings.idsOf('cape').map((id) => [id, 'hammer'])), s1phoenix: 'ember', s2aurora: 'frost', s3tide: 'royal' });
 /** The moving capes and the still cape Hammer Clients older than 2.4 are told instead (they know only the still ones). */
-const MOVING_CAPES = Object.freeze({ flame: 'ember', sparks: 'royal', waves: 'frost', aurora: 'frost', galaxy: 'royal', ...LATER_MOVING });
+const MOVING_CAPES = Object.freeze({ flame: 'ember', sparks: 'royal', waves: 'frost', aurora: 'frost', galaxy: 'royal', ...LATER_MOVING, ...SEASON_CAPES });
 /**
  * Kreator peleryny (Hammer+, or bought in the Sklep as cape/design): a designed cape is a code – pattern-base-accent-emblem-emblemColour-trim – the mod and the
  * launcher draw from (hammer-client/tools/gen_capedesign.py; a test compares these lists with the mod's capedesign.json).
@@ -256,6 +268,8 @@ const DESIGN_FALLBACK = 'hammer';
 const MOVING_BEFORE_26 = new Set(['flame', 'sparks', 'waves']);
 /** The capes only Hammer Client 3.0.3 and newer can draw: the later still ones and the later moving ones. */
 const SINCE_303 = new Set([...Object.keys(LATER_CAPES), ...Object.keys(LATER_MOVING)]);
+/** … and only Hammer Client 3.0.5 and newer: the seasons' (it is also the first that reads `forge`). */
+const SINCE_305 = new Set(Object.keys(SEASON_CAPES));
 /** Is this a Hammer Client older than that version, '2.6.0' (its User-Agent: HammerClient/<version>)? Unknown – no. */
 function clientBefore(userAgent, version) {
   const m = /^HammerClient\/(\d+)\.(\d+)\.(\d+)/.exec(String(userAgent ?? ''));
@@ -335,8 +349,8 @@ function lookThroughCodes(mc, look) {
   return ends.length ? Math.min(...ends) : 0;
 }
 /**
- * May the account wear this thing of a slot? Hammer+ (plus: it runs) gives only its set (src/web/plusset.js); anything
- * else only who holds it – bought in the Sklep, an item on a code, a prize.
+ * May the account wear this thing of a slot? Hammer+ (plus: it runs) lends its set (src/web/plusset.js – everything but
+ * titles, limited editions and a season's things); anything else only who holds it – bought, on a code, a prize, a season.
  */
 const mayWear = (mc, slot, id, plus) => (plus && plusset.coversSlot(slot, id)) || codes.cosmeticUntil(mc, slot, id) !== null;
 /** The first thing of a look the account may not wear: [slot, id] | null. */
@@ -345,6 +359,14 @@ const notWearable = (mc, look, plus) => (look ? wornOf(look).find(([slot, id]) =
 const refusalOf = ([slot, id], plus) => plusset.refusal(`${slot}/${id}`, codes.NAMES[slot]?.[id], plus);
 /** A cape Hammer+ itself gives: the free ones, the designed one (Kreator peleryny – else bought) and the capes of its set. */
 const plusCape = (cape) => FREE_CAPES.includes(cape) || cape === DESIGN_CAPE || plusset.coversSlot('cape', cape);
+/**
+ * A launcher from before 2.0.8 may still put on a title its Hammer+ no longer lends (the owner, 27 December: titles are
+ * bought by everybody) – it goes without that title instead of being refused with the whole look.
+ */
+function withoutLentTitle(mc, look, launcher) {
+  if (!look?.title || (launcher && !shop.olderThan(launcher, seasonThings.LAUNCHER)) || mayWear(mc, 'title', look.title, true)) return look;
+  return { ...look, title: null };
+}
 /**
  * A stored look as others may see it now: the slots no longer held are left out. plus: stored with Hammer+ – a slot
  * of its set counts without a code (the store keeps such a look only while that Hammer+ runs).
@@ -644,6 +666,7 @@ const EMOTES = Object.freeze([
   ...FREE_EMOTES,
   'wave', 'dance', 'clap', 'cheer', 'bow', 'facepalm', 'point', 'dab',
   'floss', 'robot', 'guitar', 'zombie', 'salute', 'tpose', 'laugh', 'cry', 'kick', 'think', 'boxing', 'jacks', 'chicken',
+  ...seasonThings.idsOf('emote'), // the seasons' (Hammer Client 3.0.5)
 ]);
 const EMOTE_MS = 10_000; // an emote is shown to others for at most this long after it started
 const EMOTE_GAP_MS = 1200; // one change (start or stop) per account this often
@@ -1004,7 +1027,7 @@ function feed(publicUrl, now = Date.now()) {
  * /api/launcher/… – h: { send, fail, limited } (the website's own helpers: security headers, per-IP limits) and
  * featured() → the featured servers: { servers, bumpedAt, nextBumpAt } (featured.launcherList), or a plain list.
  */
-async function api(req, res, url, { send, fail, limited, featured, publicUrl = () => '', ip = () => null, plusOf = () => false, freshCode = () => null, plusHold = null, plusRelease = null, welcome = () => ({ counted: false }), bugReport = null, galleryAdded = null, chatReported = null, shopPay = null, profileChanged = () => null, giftPlus = null, giftUsed = () => null, serverNamed = () => null }) {
+async function api(req, res, url, { send, fail, limited, featured, publicUrl = () => '', ip = () => null, plusOf = () => false, plusUntil = () => null, freshCode = () => null, plusHold = null, plusRelease = null, welcome = () => ({ counted: false }), bugReport = null, galleryAdded = null, chatReported = null, shopPay = null, profileChanged = () => null, giftPlus = null, giftUsed = () => null, serverNamed = () => null }) {
   const route = url.pathname.slice(PREFIX.length);
   const method = req.method === 'HEAD' ? 'GET' : req.method;
   // The launcher calls from its own window, not from a page of this site – and never with a cookie: the code is in a header.
@@ -1022,6 +1045,12 @@ async function api(req, res, url, { send, fail, limited, featured, publicUrl = (
       playing: (mc) => announce(mc, ip(req), { proven: true }),
     });
   }
+  // „Sezon” and „Przekuwanie” – a launcher says „still playing” every five minutes, and many share one address (src/web/seasons.js).
+  const sessionOf = (r) => launcherSession.verify(r.headers[community.SESSION_HEADER]);
+  if (Object.hasOwn(seasons.ROUTES, route) && profile.launcher) {
+    return seasons.api(route, req, res, url, method, { send, fail, limited, jsonBody, plusOf, who: sessionOf, session: (r) => Boolean(r.headers[community.SESSION_HEADER]) });
+  }
+  if (route === 'reforge' && profile.launcher) return reforge.api(req, res, method, { send, fail, limited, jsonBody, who: sessionOf, plusUntil });
   // „Czat ze znajomymi” – its own limits, and answers that wait for something new (src/web/chat.js).
   if (Object.hasOwn(chat.ROUTES, route) && profile.launcher) {
     return chat.api(route, req, res, url, method, { send, fail, limited, jsonBody, who: (r) => launcherSession.verify(r.headers[community.SESSION_HEADER]), reported: chatReported });
@@ -1087,6 +1116,7 @@ async function api(req, res, url, { send, fail, limited, featured, publicUrl = (
     const looks = {};
     const before26 = clientBefore(req.headers['user-agent'], '2.6.0');
     const before303 = clientBefore(req.headers['user-agent'], '3.0.3');
+    const before305 = clientBefore(req.headers['user-agent'], '3.0.5');
     for (const uuid of asked) {
       // Answered under the spelling that was asked for (with or without dashes); anything that isn't a UUID has no cape.
       const mc = plus.normalizeUuid(uuid);
@@ -1105,13 +1135,15 @@ async function api(req, res, url, { send, fail, limited, featured, publicUrl = (
       const picture = codes.isItemCape(cape);
       if (cape === DESIGN_CAPE && !design) continue; // (a design that went missing: no cape)
       const special = Boolean(alike || design || picture); // more than an older Hammer Client can be told in `capes`
+      // „Przekuwanie”: the extras of what is worn (a Hammer Client before 3.0.5 knows nothing of them)
+      const forge = before305 ? null : reforge.wornBy(mc, [...(cape ? [['cape', cape]] : []), ...(look ? wornOf(look) : [])]);
       if (cape) capes[uuid] = alike ?? (design || picture ? DESIGN_FALLBACK : cape);
-      if ((before26 && (design || picture || (alike && !MOVING_BEFORE_26.has(cape)))) || (before303 && SINCE_303.has(cape))) {
+      if ((before26 && (design || picture || (alike && !MOVING_BEFORE_26.has(cape)))) || (before303 && SINCE_303.has(cape)) || (before305 && SINCE_305.has(cape))) {
         // an older Hammer Client cannot draw it: the still look-alike, so the player still has a cape there
         looks[uuid] = { cape: capes[uuid], ...look };
         continue;
       }
-      if (special || look) looks[uuid] = { ...(cape && { cape }), ...(design && { capeDesign: design }), ...look };
+      if (special || look || forge) looks[uuid] = { ...(cape && { cape }), ...(design && { capeDesign: design }), ...look, ...(forge && { forge }) };
     }
     return send(res, 200, Object.keys(looks).length ? { capes, looks } : { capes });
   }
@@ -1204,7 +1236,11 @@ async function api(req, res, url, { send, fail, limited, featured, publicUrl = (
     const result = body && !gift ? codes.redeem(body.code, who, { plus: plusOf(who.mc) }) : null;
     // „Rozdania” that are for whoever comes until a day (src/web/drops.js) – and what could not be given the last time
     await drops.onPlayer(who, { grantPlus: giftPlus, plusOf }).catch((err) => console.warn('[rozdania]', err.message));
-    const items = codes.ownedBy(who.mc).map(({ item, owner }) => codes.publicItem(item, owner));
+    // (a launcher that has no pictures of a season's things – and its Hammer Client no models – is not told of them)
+    const version = launcherVersion(req.headers['user-agent']);
+    const old = Boolean(version) && shop.olderThan(version, seasonThings.LAUNCHER);
+    const items = codes.ownedBy(who.mc).filter(({ item }) => !(old && item.season)).map(({ item, owner }) => codes.publicItem(item, owner));
+    const waiting = seasons.waitingFor(who.mc, { plus: Boolean(plusOf(who.mc)) });
     const giftItem = gift?.result.things.find((t) => t.item)?.item ?? null; // what older launchers show
     return send(
       res,
@@ -1214,10 +1250,11 @@ async function api(req, res, url, { send, fail, limited, featured, publicUrl = (
         ...(gift && { gift: gift.result, already: gift.result.already, ...(giftItem && { item: giftItem }) }),
         ...(result && { item: codes.publicItem(result.item, result.owner), already: result.already }),
         items,
-        unlocked: codes.unlocked(who.mc),
+        unlocked: codes.unlocked(who.mc, Date.now(), { season: !old }),
         plusSet: shop.plusUnlocked(),
         plusPercent: plusset.percent(),
         titles: titles.progress(who.mc), // how far the account is with the titles to earn
+        ...(waiting && { season: waiting }), // the rewards of the season that wait for a click
         gifts: drops.forAccount(who.mc, Date.now(), { launcher: launcherVersion(req.headers['user-agent']) }), // what the owner gave („Prezent dla Ciebie!” – the launcher shows each once)
       },
       { 'cache-control': 'no-store' },
@@ -1246,11 +1283,11 @@ async function api(req, res, url, { send, fail, limited, featured, publicUrl = (
     const body = await jsonBody(req, CAPE_LIMIT);
     const cape = capeBody(body.cape);
     const design = designBody(cape, body.design);
-    const look = cosmeticsBody(body.cosmetics); // checked before anything is stored
+    const look = withoutLentTitle(who.mc, cosmeticsBody(body.cosmetics), launcherVersion(req.headers['user-agent'])); // checked before anything is stored
     // An item cape (a picture on a code) is not part of Hammer+: only who holds it, for as long as they hold it.
     const itemUntil = codes.isItemCape(cape) ? codes.capeUntil(who.mc, cape) : null;
     if (codes.isItemCape(cape) && itemUntil === null) return fail(res, 403, 'Tę pelerynę dostaje się kodem – wpisz go na stronie Skórka → „Mam kod”.');
-    // Hammer+ gives only its set (src/web/plusset.js): any other cape or cosmetic only who holds it – bought, a code, a prize.
+    // Hammer+ lends its set (src/web/plusset.js): any other cape or cosmetic only who holds it – bought, a code, a prize.
     const ownUntil = cape !== null && !codes.isItemCape(cape) && !plusCape(cape) ? codes.capeUntil(who.mc, cape) : null;
     if (cape !== null && !codes.isItemCape(cape) && !plusCape(cape) && ownUntil === null) return fail(res, 403, refusalOf(['cape', cape], true));
     const missing = notWearable(who.mc, look, true);

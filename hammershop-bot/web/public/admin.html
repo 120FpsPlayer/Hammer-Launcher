@@ -43,7 +43,7 @@
       <button role="tab" data-tab="komunikat">Komunikat</button>
       <button role="tab" data-tab="wersje">Wersje<span class="tab-more">&nbsp;launchera</span></button>
       <button role="tab" data-tab="plus">Hammer+</button>
-      <!--launcher--><button role="tab" data-tab="przedmioty">Przedmioty</button><button role="tab" data-tab="kody">Kody</button><button role="tab" data-tab="sklep">Sklep</button><!--/launcher-->
+      <!--launcher--><button role="tab" data-tab="przedmioty">Przedmioty</button><button role="tab" data-tab="kody">Kody</button><button role="tab" data-tab="sklep">Sklep</button><button role="tab" data-tab="sezony">Sezony</button><!--/launcher-->
       <button role="tab" data-tab="serwery">Serwery<span class="tab-more">&nbsp;polecane</span></button>
       <!--launcher--><button role="tab" data-tab="partnerstwa">Partnerstwa</button><button role="tab" data-tab="media">Media<span class="count" id="media-count" hidden></span></button><!--/launcher-->
       <button role="tab" data-tab="spolecznosc">Społeczność<span class="count" id="community-count" hidden></span></button>
@@ -880,7 +880,7 @@
         <div class="things-editor" id="things-editor" hidden></div>
         <div class="row things-tools">
           <input type="search" id="things-search" maxlength="60" placeholder="Szukaj rzeczy…" aria-label="Szukaj rzeczy" autocomplete="off" spellcheck="false">
-          <select id="things-filter" aria-label="Pokaż"><option value="">Wszystkie</option><option value="limited">Limitowane</option><option value="plus">W zestawie Hammer+</option><option value="own">Z własną ceną</option><option value="off">Nie do kupienia</option><option value="none">Nikt nie ma</option></select>
+          <select id="things-filter" aria-label="Pokaż"><option value="">Wszystkie</option><option value="limited">Limitowane</option><option value="plus">W Hammer+</option><option value="noplus">Poza Hammer+</option><option value="own">Z własną ceną</option><option value="off">Nie do kupienia</option><option value="none">Nikt nie ma</option></select>
         </div>
         <div class="seg gw-kinds" id="things-shelves" role="group" aria-label="Rodzaj rzeczy"></div>
         <div class="gw-things things-grid" id="things-list" role="group" aria-label="Wszystkie rzeczy"></div>
@@ -894,11 +894,48 @@
       </div>
     </section>
 
+    <!-- Sezony: the season that runs, the coming ones, the archive of every past one (src/web/seasonsadmin.js, assets/admin-seasons.js) -->
+    <section class="tab" id="tab-sezony" role="tabpanel" hidden>
+      <div id="sezony-now" aria-live="off"></div>
+      <form class="card fields sz-editor" id="sezony-form" hidden novalidate>
+        <div class="row"><h2 id="sezony-form-title">Nowy sezon</h2><button class="btn small right" type="button" id="sezony-close">Zamknij</button></div>
+        <p class="notice small" id="sezony-form-note" hidden></p>
+        <div class="fields three">
+          <label id="sezony-month-row">Miesiąc<select id="sezony-month"></select><span class="hint">Sezon trwa od 1. dnia miesiąca do północy ostatniego dnia</span></label>
+          <label>Nazwa sezonu<input type="text" id="sezony-name" maxlength="40" placeholder="np. Kwitnąca Wiosna" autocomplete="off"></label>
+          <label>Wygląd<select id="sezony-theme"></select><span class="hint">Tło i cząsteczki strony sezonu w launcherze</span></label>
+        </div>
+        <label>Zdanie pod nazwą<input type="text" id="sezony-line" maxlength="120" placeholder="np. Zakwitły wiśnie, a w ogrodzie ktoś zgubił miecz." autocomplete="off"></label>
+        <div class="fields three sz-numbers">
+          <label class="sz-colors">Kolory<span class="row"><input type="color" id="sezony-color-a" aria-label="Pierwszy kolor"><input type="color" id="sezony-color-b" aria-label="Drugi kolor"></span></label>
+          <label>Minuty gry na poziom<input type="number" id="sezony-minutes" min="5" max="240" step="1" inputmode="numeric"></label>
+          <label>Najwyżej poziomów dziennie<input type="number" id="sezony-day" min="1" max="30" step="1" inputmode="numeric"></label>
+        </div>
+        <p class="muted small" id="sezony-math" aria-live="polite"></p>
+        <div class="sz-preview" id="sezony-preview" aria-hidden="true"></div>
+        <div class="row"><h3>30 poziomów</h3><span class="muted small" id="sezony-sum"></span></div>
+        <p class="muted small">Kliknij pole, żeby wybrać nagrodę. <b>Góra</b> – za darmo dla każdego (może być pusta), <b>dół</b> – złota ścieżka z Hammer+ (zawsze coś).</p>
+        <div class="sz-levels" id="sezony-levels"></div>
+        <p class="notice bad small" id="sezony-error" role="alert" hidden></p>
+        <div class="row"><button class="btn primary" type="submit" id="sezony-save">Zapisz sezon</button><button class="btn" type="button" id="sezony-hammers">Wypełnij młotkami</button></div>
+      </form>
+      <div class="card stack">
+        <div class="row"><h2>📅 Nadchodzące</h2><button class="btn small primary right" type="button" id="sezony-new" hidden>Nowy sezon</button></div>
+        <p class="muted small">Miesiąc, którego nikt nie przygotuje, zrobi się sam: „Sezon …”, same młotki na obu ścieżkach. Bot przypomni o tym na #📋 logi-serwera 7 dni wcześniej.</p>
+        <div class="sz-coming" id="sezony-coming"></div>
+      </div>
+      <div class="card stack">
+        <div class="row"><h2>🗄️ Archiwum</h2><span class="muted small" id="sezony-archive-count"></span></div>
+        <p class="muted small">Wszystkie sezony, które się skończyły – z każdą nagrodą i tym, ile osób ją wzięło. Nikt nowy już tych rzeczy nie dostanie. Kiedyś możesz pojedynczą rzecz <b>dodać do Sklepu</b>: będzie mieć znaczek „OG” z numerem sezonu, Twoją cenę i nie wejdzie do Hammer+. Sama nigdy tam nie trafi.</p>
+        <div class="list" id="sezony-archive"></div>
+      </div>
+    </section>
+
     <!-- Sklep: młotki – the launcher's currency (src/web/shop.js): the packs, the prices, the daily gift, „Daj młotki” -->
     <section class="tab" id="tab-sklep" role="tabpanel" hidden>
       <div class="card">
         <h2>Sklep w launcherze – młotki 🔨</h2>
-        <p class="muted small">Gracze kupują paczki młotków kartą (Stripe) prosto z launchera i wydają je w Sklepie: na pojedyncze rzeczy wyglądu (na zawsze, także bez Hammer+) i na przedmioty z ceną z zakładki „Kody” (peleryny z obrazka, skiny, limitowane OG). Hammer+ daje za darmo tylko swój zestaw (przełączniki „W Hammer+” niżej), a resztę katalogu taniej o zniżkę z Hammer+. Portfel jest przypisany do konta Minecraft.</p>
+        <p class="muted small">Gracze kupują paczki młotków kartą (Stripe) prosto z launchera i wydają je w Sklepie: na pojedyncze rzeczy wyglądu (na zawsze, także bez Hammer+) i na przedmioty z ceną z zakładki „Kody” (peleryny z obrazka, skiny, limitowane OG). Z aktywnym Hammer+ gracz nosi cały katalog oprócz tytułów, edycji limitowanych i rzeczy na kod – a na zawsze kupuje taniej o zniżkę z Hammer+. Portfel jest przypisany do konta Minecraft.</p>
         <p class="notice warn small" id="shop-owner" hidden>Ceny i młotki zmienia tylko właściciel – to pieniądze sklepu. Tu widzisz, jak są ustawione.</p>
         <div class="stats" id="shop-stats"></div>
       </div>
@@ -909,7 +946,7 @@
           <div class="row"><button class="btn primary" type="button" id="shop-packs-go">Paczki młotków ustawisz w zakładce Hammer+</button></div>
         </div>
         <form class="card fields" id="shop-gift-form">
-          <div><h2>Hammer+ w Sklepie, prezent, okazja dnia i twórcy</h2><p class="muted small">Gracz z aktywnym Hammer+ odbiera młotki raz dziennie w launcherze i płaci mniej za każdą rzecz z katalogu (poza przedmiotami z „Kodów”, które mają własną cenę). Okazja dnia: jedna rzecz ze sklepu jest tańsza – dla wszystkich ta sama; sam ją wybierasz albo zostawiasz „Losowa” (co dzień inna). Z Hammer+ obie zniżki się łączą.</p></div>
+          <div><h2>Hammer+ w Sklepie, prezent, okazja dnia i twórcy</h2><p class="muted small">Gracz z aktywnym Hammer+ odbiera młotki raz dziennie w launcherze i płaci mniej za każdą rzecz z katalogu, którą chce mieć na zawsze (poza przedmiotami z „Kodów” i rzeczami z sezonów, które mają własną cenę). Okazja dnia: jedna rzecz ze sklepu jest tańsza – dla wszystkich ta sama; sam ją wybierasz albo zostawiasz „Losowa” (co dzień inna). Z Hammer+ obie zniżki się łączą.</p></div>
           <div class="fields three">
             <label>Młotki dziennie z Hammer+<input type="number" id="shop-daily" min="0" max="1000" step="1" required><span class="hint">0 = wyłączone</span></label>
             <label>Zniżka z Hammer+ w %<input type="number" id="shop-plus-percent" min="0" max="90" step="1" required><span class="hint" id="shop-plus-percent-hint">0 = bez zniżki</span></label>
@@ -928,6 +965,18 @@
           <div class="row"><button class="btn primary" type="submit">Zapisz</button></div>
         </form>
       </div>
+      <!-- Przekuwanie: an own colour, glow, specks, an engraved word on a thing one has for good (src/web/reforge.js) -->
+      <form class="card fields shop-reforge" id="shop-reforge-form" novalidate>
+        <div class="row"><h2>⚒️ Przekuwanie</h2><label class="check right"><input type="checkbox" id="reforge-on"> <span>Włączone</span></label></div>
+        <p class="muted small">Gracz dokupuje do rzeczy, którą <b>ma na zawsze</b>, własny kolor, blask albo cząsteczki, a do skórki miecza, kilofa, siekiery, łuku, tarczy i trójzębu – napis do 12 znaków. Każdy dodatek płaci raz dla jednej rzeczy, potem zmienia go, ile chce. Widzą to inni gracze z Hammer Client. Zniżka z Hammer+ tu nie działa.</p>
+        <div class="shop-reforge-prices">
+          <label><span class="reforge-mark color" aria-hidden="true"></span>Kolor<input type="number" id="reforge-color" min="0" max="100000" step="1" inputmode="numeric"></label>
+          <label><span class="reforge-mark glow" aria-hidden="true"></span>Blask<input type="number" id="reforge-glow" min="0" max="100000" step="1" inputmode="numeric"></label>
+          <label><span class="reforge-mark specks" aria-hidden="true"></span>Cząsteczki<input type="number" id="reforge-specks" min="0" max="100000" step="1" inputmode="numeric"></label>
+          <label><span class="reforge-mark text" aria-hidden="true">Aa</span>Napis<input type="number" id="reforge-text" min="0" max="100000" step="1" inputmode="numeric"></label>
+        </div>
+        <div class="row"><button class="btn primary" type="submit">Zapisz ceny przekuwania</button><span class="muted small">Puste pole = cena standardowa, 0 = za darmo.</span></div>
+      </form>
       <!-- Edycje limitowane: a thing that can be got only until a date (src/web/limited.js, web/public/assets/admin-limited.js) -->
       <div class="card stack limited-card" id="limited-card">
         <div class="row"><h2>⏳ Edycje limitowane</h2><span class="muted small" id="limited-count"></span><button class="btn small primary right" type="button" id="limited-new" hidden>Dodaj edycję limitowaną</button></div>
@@ -944,7 +993,7 @@
             <label>Od kiedy (opcjonalnie)<input type="datetime-local" id="limited-from" data-dt-future data-dt-quick><span class="hint">Puste = od zaraz</span></label>
             <label>Do kiedy<input type="datetime-local" id="limited-until" required data-dt-future data-dt-quick data-dt-said="limited-until-said"><span class="hint" id="limited-until-said"></span></label>
           </div>
-          <label class="check" id="limited-plus-row" hidden><input type="checkbox" id="limited-plus" checked> <span><b>Wyjmij z zestawu Hammer+</b> – limitowana rzecz nie może w nim być</span></label>
+          <label class="check" id="limited-plus-row" hidden><input type="checkbox" id="limited-plus" checked> <span><b>Wyjmij z Hammer+</b> – limitowanej rzeczy Hammer+ nie pożycza</span></label>
           <ul class="limited-effect" id="limited-effect" aria-live="polite" aria-label="Co się stanie" hidden></ul>
           <p class="notice bad small" id="limited-error" role="alert" hidden></p>
           <div class="row"><button class="btn primary" type="submit">Zapisz edycję</button><button class="btn" type="button" id="limited-cancel">Anuluj</button></div>
@@ -952,12 +1001,12 @@
         <div class="list" id="limited-list"></div>
       </div>
       <form class="card fields" id="shop-prices-form">
-        <div><h2>Cennik rzeczy (młotki) i zestaw Hammer+</h2><p class="muted small">Każda rzecz ma swoją cenę – kupiona jest na zawsze, także bez Hammer+. Wpisz cenę przy rzeczy; <b>puste pole</b> = cena standardowa (szara liczba w polu), <b>0</b> = nie sprzedawaj. Przełącznik „W Hammer+”: gracz z aktywnym Hammer+ ma tę rzecz za darmo, dopóki Hammer+ działa – bez niego jest w Sklepie. Domyślnie w Hammer+ są 4 nieruchome peleryny i pierwsze 4 rzeczy każdego rodzaju (także 4 z każdej skórki przedmiotu).</p></div>
+        <div><h2>Cennik rzeczy (młotki) i Hammer+</h2><p class="muted small">Każda rzecz ma swoją cenę – kupiona jest na zawsze, także bez Hammer+. Wpisz cenę przy rzeczy; <b>puste pole</b> = cena standardowa (szara liczba w polu), <b>0</b> = nie sprzedawaj. Przełącznik „W Hammer+”: gracz z aktywnym Hammer+ nosi tę rzecz, dopóki Hammer+ działa, i może ją kupić taniej na zawsze. Domyślnie w Hammer+ jest wszystko oprócz tytułów (te zawsze kosztują młotki) i edycji limitowanych – możesz wyłączyć pojedynczą rzecz.</p></div>
         <p class="shop-plus-sum small" id="shop-plus-sum"></p>
         <div class="row shop-things-tools">
           <input type="search" id="shop-things-find" placeholder="Szukaj rzeczy…" aria-label="Szukaj rzeczy" autocomplete="off" spellcheck="false">
           <select id="shop-things-kind" aria-label="Rodzaj rzeczy"></select>
-          <button class="btn small" type="button" id="shop-plus-default">Przywróć domyślny zestaw Hammer+</button>
+          <button class="btn small" type="button" id="shop-plus-default">Wszystko z powrotem w Hammer+</button>
           <span class="muted small" id="shop-things-count"></span>
         </div>
         <div class="shop-things" id="shop-things"></div>
@@ -1059,9 +1108,32 @@
     <div class="actions"><button class="btn" type="button" id="partner-delete-no">Anuluj</button><button class="btn danger" type="submit" id="partner-delete-yes">Zakończ partnerstwo</button></div>
   </form>
 </dialog><!--/launcher-->
+<!--launcher--><dialog id="sezony-pick" class="sz-dialog" aria-labelledby="sezony-pick-title">
+  <div class="fields">
+    <div class="row"><h2 id="sezony-pick-title"></h2><button class="btn small right" type="button" id="sezony-pick-close">Zamknij</button></div>
+    <div class="seg" id="sezony-pick-kinds" role="group" aria-label="Rodzaj nagrody"></div>
+    <form class="row sz-pick-hammers" id="sezony-pick-hammers"><label class="things-inline"><span>Ile młotków</span><input type="number" id="sezony-pick-amount" min="1" max="5000" step="1" inputmode="numeric"></label><button class="btn primary" type="submit">Wstaw</button><span class="row" id="sezony-pick-quick"></span></form>
+    <div class="stack" id="sezony-pick-things" hidden>
+      <input type="search" id="sezony-pick-search" maxlength="60" placeholder="Szukaj…" aria-label="Szukaj nagrody" autocomplete="off" spellcheck="false">
+      <div class="seg gw-kinds" id="sezony-pick-shelves" role="group" aria-label="Rodzaj rzeczy"></div>
+      <div class="gw-things" id="sezony-pick-list" role="group" aria-label="Nagrody"></div>
+    </div>
+  </div>
+</dialog>
+<dialog id="sezony-shelf" aria-labelledby="sezony-shelf-title">
+  <form method="dialog" id="sezony-shelf-form" class="fields" novalidate>
+    <h2 id="sezony-shelf-title">Dodać do Sklepu?</h2>
+    <div class="item-picked" id="sezony-shelf-thing"></div>
+    <p class="muted small">Rzecz dostanie znaczek <b>OG</b> z numerem sezonu. Kto ją wbił, ma ją nadal. Hammer+ jej nie daje i nie obniża jej ceny, nie będzie też losową okazją dnia.</p>
+    <label>Cena w młotkach<input type="number" id="sezony-shelf-price" min="1" max="1000000" step="1" inputmode="numeric" required></label>
+    <label>Do kiedy (opcjonalnie)<input type="datetime-local" id="sezony-shelf-until" data-dt-future data-dt-quick data-dt-said="sezony-shelf-said"><span class="hint" id="sezony-shelf-said">Puste = aż ją zdejmiesz.</span></label>
+    <p class="notice bad small" id="sezony-shelf-error" role="alert" hidden></p>
+    <div class="actions"><button class="btn" type="button" id="sezony-shelf-no">Anuluj</button><button class="btn primary" type="submit" id="sezony-shelf-yes">Dodaj do Sklepu</button></div>
+  </form>
+</dialog><!--/launcher-->
 <div class="toast" id="toast" role="status" hidden></div>
 <script src="/assets/admin-dates.js"></script>
 <script src="/assets/admin.js"></script>
-<!--launcher--><script src="/assets/admin-offers.js"></script><script src="/assets/admin-media.js"></script><script src="/assets/admin-votes.js"></script><script src="/assets/admin-limited.js"></script><script src="/assets/admin-things.js"></script><!--/launcher-->
+<!--launcher--><script src="/assets/admin-offers.js"></script><script src="/assets/admin-media.js"></script><script src="/assets/admin-votes.js"></script><script src="/assets/admin-seasons.js"></script><script src="/assets/admin-limited.js"></script><script src="/assets/admin-things.js"></script><!--/launcher-->
 </body>
 </html>
