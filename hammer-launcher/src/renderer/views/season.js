@@ -244,7 +244,7 @@
       figureRoom = room;
       view = HS.figure3d.mount(figureBox, {
         skin: { src: skin.src, slim: skin.slim, fallback: ui().mannequin() }, look, yaw, pose: show?.pose ?? 'stand', drag: true, open: 0.85,
-        ...(spot ? { anchor: spot.anchor, light: spot.light } : { at: [0.5, 0.62], fill: 0.4 }), fallback: () => null,
+        ...(spot ? { anchor: spot.anchor, light: spot.light } : { at: [0.5, 0.62], fill: 0.4 }), fallback: ({ size, look: worn }) => ui().flatFigure(skin, worn, size),
       });
     }
     /** A reward under the mouse: on the figure; null: back to the prize of level 30 (a moment later). */

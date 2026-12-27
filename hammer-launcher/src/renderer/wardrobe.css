@@ -7,11 +7,13 @@
 .fig3-host canvas.fig3.drag{pointer-events:auto;cursor:grab;touch-action:none}
 .fig3-host canvas.fig3.dragging{cursor:grabbing}
 .fig3-flat{display:grid;place-items:center}
-/* a page that is one picture: the figures may reach under the rail and the tabs */
+.fig3-flat.placed{position:absolute;left:var(--fig-x);top:var(--fig-y);transform:translate(-50%,-100%)}
+.flat-held{position:relative}
+.flat-held>.isk-pic{position:absolute;right:62%;bottom:30%;width:46%;height:auto;aspect-ratio:1;transform:scaleX(-1)}
 .subtabs{position:relative;z-index:3;pointer-events:none}
 .subtabs>*{pointer-events:auto}
-.view:has(>:is(.wd-page,.shop-hall,.sn-page,.rf-page)){overflow:visible}
-.wd-figure,.sn-figure,.rf-figure,.shop-podiums{position:absolute;inset:0;pointer-events:none}
+/* the figures of a page that is one picture stand in the window, not in the page: they may reach under the rail and never make it wider */
+.wd-figure,.sn-figure,.rf-figure,.shop-podium{position:fixed;inset:0;pointer-events:none}
 
 /* ── Szafa ── */
 .wd-page{--dock-h:104px;--panel-w:clamp(560px,48.6vw,880px)}
@@ -170,7 +172,6 @@ button.wd-worn.add{color:var(--muted)}
 .shop-hero-text h1{margin:4px 0 0;font-size:35px;font-weight:800;letter-spacing:-.03em;line-height:1.08;text-shadow:0 3px 18px rgba(0,0,0,.7)}
 .shop-hero-text p{max-width:350px;margin:7px 0 0;line-height:1.45;font-size:13.5px;color:var(--muted);text-shadow:0 1px 6px rgba(0,0,0,.75)}
 .shop-hero-acts{display:flex;gap:8px;margin-top:13px}
-.stage:has(>.subtabs:not([hidden])) .shop-side{top:-38px}
 .shop-side{position:absolute;right:var(--stage-r);top:12px;width:250px;display:flex;flex-direction:column;gap:12px;z-index:2}
 .shop-plus-card{padding:16px 16px 17px}
 .shop-plus-title{display:flex;align-items:center;gap:9px;font-size:17px;font-weight:800;letter-spacing:-.02em}
@@ -185,8 +186,8 @@ button.wd-worn.add{color:var(--muted)}
 .shop-daily-card .shop-daily>:last-child{grid-column:1/-1;justify-self:stretch;justify-content:center}
 .shop-daily-card .shop-daily-txt b{font-size:13.5px}
 .shop-side .support-strip{margin:0;flex-wrap:wrap}
+.stage:has(>.subtabs:not([hidden])) .shop-side{position:fixed;top:calc(var(--bar-h) + 6px)}
 /* the three podiums */
-.shop-podiums .shop-podium{position:absolute;inset:0;pointer-events:none}
 .shop-plate{pointer-events:auto;left:var(--fig-x,50%);top:var(--fig-y,60%);display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 17px 11px;color:var(--text);cursor:pointer;transition:border-color .15s,box-shadow .15s}
 .shop-plate b{font-size:14px}
 .shop-plate small{margin:0;font-size:11px}
@@ -202,15 +203,7 @@ button.wd-worn.add{color:var(--muted)}
 .shop-podium.main .shop-plate .over{grid-column:1/-1;justify-content:center}
 .shop-podium.main .shop-plate>b{font-size:18px}
 .shop-podium.main .shop-plate small{display:none}
-.shop-podium-flat{position:absolute;display:flex;align-items:flex-end;gap:6px;transform:translate(-50%,-100%)}
-.shop-podium.main .fig3-flat{position:absolute;left:46%;top:58%}
-.shop-podium.left .fig3-flat{position:absolute;left:14%;top:62%}
-.shop-podium.right .fig3-flat{position:absolute;left:80%;top:62%}
 .shop-podium:not(.figured) .shop-plate{visibility:hidden}
-.shop-podium:has(.fig3-flat) .shop-plate{visibility:visible}
-.shop-podium.main:has(.fig3-flat){--fig-x:46%;--fig-y:58%}
-.shop-podium.left:has(.fig3-flat){--fig-x:14%;--fig-y:62%}
-.shop-podium.right:has(.fig3-flat){--fig-x:80%;--fig-y:62%}
 /* its dock */
 .shop-dock{align-items:stretch;gap:16px;padding:14px 16px;height:178px}
 .shop-dock-offers{flex:0 1 43%;min-width:0;display:flex}
@@ -219,7 +212,7 @@ button.wd-worn.add{color:var(--muted)}
 .shop-dock-head b{font-size:14.5px;font-weight:800;white-space:nowrap}
 .shop-dock-head small{font-size:11.3px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .shop-dock-head small b{font-size:11.3px}
-.shop-dock-items{flex:1;min-height:0;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:9px}
+.shop-dock-items{flex:1;min-height:0;display:grid;grid-template-rows:minmax(0,1fr);grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:9px}
 .shop-mini{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:7px 6px;color:var(--text);cursor:pointer}
 .shop-mini>b{width:100%;text-align:center;font-size:11.5px;font-weight:600}
 .shop-mini .hm-amt{font-size:11.5px}
@@ -286,6 +279,7 @@ button.shop-wallet{display:inline-flex;cursor:pointer;color:var(--text)}
 .shop-filter{margin:0;padding:0;background:none;border:0}
 .money-page .shop-wallet{padding:0 14px}
 .money-page>.shop-money{margin-top:0}
+@media (max-width:1150px){.money-page .shop-money{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(280px,1fr);align-items:start}.money-page :is(.sm-main,.sm-side){display:flex}.money-page .sm-plans{grid-template-columns:repeat(2,minmax(0,1fr))}.money-page .sm-side .sm-mycode-form{flex-wrap:wrap}}
 
 /* ── Sezon ── */
 .sn-page{--s1:#ffb45e;--s2:#ff6a2b}
@@ -504,44 +498,64 @@ button.sn-slot{cursor:pointer}
 .rf-list .wd-head h1{margin-right:auto}
 .rf-done{display:inline-flex;align-items:center;gap:4px;color:var(--accent-hi)}
 .rf-done svg.i{width:9px;height:9px}
-.rf-flat{position:absolute;left:8%;top:22%;display:flex;align-items:flex-end;gap:12px}
+.rf-figure.right .rf-flat{filter:drop-shadow(0 0 14px var(--rf))}
 .rf-strike{position:absolute;left:50%;top:46%;width:420px;height:260px;transform:translate(-50%,-50%);pointer-events:none}
 .rf-page.struck .rf-strike:before{content:"";position:absolute;inset:-60px;background:radial-gradient(closest-side,#fff3d0,color-mix(in srgb,var(--rf) 60%,transparent) 36%,transparent 72%);animation:sn-flash 1s ease-out both}
 .rf-page:not(.struck) .rf-strike>*{display:none}
-.rf-page.struck{animation:rf-shake .42s linear}
+.rf-page.struck>:is(.rf-dock,.rf-text){animation:rf-shake .42s linear}
 @keyframes rf-shake{0%,100%{transform:none}15%{transform:translate(-6px,4px)}30%{transform:translate(6px,-3px)}50%{transform:translate(-4px,-2px)}70%{transform:translate(3px,2px)}85%{transform:translate(-1px,1px)}}
 
 /* ── smaller windows ── */
 /* (nine tabs in one line: only the open one keeps its icon) */
 @media (max-width:1700px){.wd-panel .wd-tabs{flex-wrap:nowrap;gap:4px}.wd-panel .wd-tabs .wd-tab{flex:1 0 auto;justify-content:center;padding:0 7px;font-size:11.4px}.wd-panel .wd-tabs .wd-tab:not(.on)>:is(svg.i,.isk-mark){display:none}}
 @media (max-width:1240px){
-  .wd-page{--panel-w:clamp(480px,50vw,640px)}
+  .wd-page{--panel-w:clamp(556px,50vw,640px)}
+  .wd-panel .wd-tabs{gap:3px}
+  .wd-panel .wd-tabs .wd-tab{padding:0 5px;font-size:11px}
+  .wd-place{padding:0 6px;font-size:11.2px}
+  .wd-places{gap:2px}
+  .wd-mine{font-size:11.2px;gap:6px}
   .wd-grid{grid-template-columns:repeat(auto-fill,minmax(102px,1fr));gap:9px}
   .wd-status>span{display:none}
   button.wd-status>span,.wd-status.on>span{display:none}
   .wd-status{margin-right:auto}
   .wd-tab>svg.i,.wd-tab>.isk-mark{display:none}
-  .wd-tab{padding:0 10px}
   .wd-worn{width:52px;height:52px}
   .wd-sets span{display:none}
   .wd-save-btn{height:52px;font-size:15px;padding:0 18px}
   .shop-side{width:222px}
   .shop-dock-offers{flex-basis:40%}
-  .shop-dock .sb-gives,.shop-dock .offer-icon.lg{display:none}
+  .shop-dock .sb-gives,.shop-dock .offer-icon.lg,.shop-dock .sb-line{display:none}
+  .shop-dock .sb-name{white-space:normal;line-height:1.15}
   .shop-dock-items>:nth-child(n+5){display:none}
   .shop-dock-items>:nth-child(n+4){display:none}
   .shop-all{padding:0 16px;font-size:15px}
   .sn-legend,.sn-prize{display:none}
   .sn-col{width:84px}
   .rf-extra-head small{display:none}
-  .rf-extra{min-height:96px;padding:10px}
+  .rf-extras{grid-template-columns:1.1fr 1.1fr 1.1fr .74fr;gap:9px}
+  .rf-extra{padding:9px 10px;gap:8px}
+  .rf-swatches{gap:2px}
+  .rf-swatches .swatch{width:16px;height:16px;border-radius:5px}
+  .rf-specks{gap:2px}
+  .rf-speck{width:20px;height:20px;border-radius:7px}
+  .rf-speck svg.i{width:11px;height:11px}
+  .rf-engrave .btn{display:none}
+  .rf-word{height:28px}
   .rf-extra-ico{width:34px;height:34px;border-radius:11px}
 }
 @media (max-height:700px){
   .wd-page{--dock-h:86px}
   .shop-hero-text h1{font-size:28px}
   .rf-text h1{font-size:27px}
-  .shop-dock{height:154px;padding:11px 14px}
+  .shop-dock{height:142px;padding:10px 13px}
+  .shop-podium.main .shop-plate{transform:translate(-50%,3px);padding:6px 17px 7px}
+  .shop-podium.main .shop-plate>b{font-size:16px}
+  .shop-mini{padding:4px 5px;gap:0}
+  .shop-mini-pic>*,.shop-mini-pic img{max-height:46px}
+  .shop-mini-pic .shop-cos{height:46px}
+  .rf-dock{gap:7px;padding:10px 14px 9px}
+  .rf-go{height:42px;font-size:14.5px}
   .sn-how{display:none}
   .sn-count{min-width:64px;padding:8px 9px}
   .sn-count b{font-size:23px}
@@ -552,4 +566,4 @@ button.sn-slot{cursor:pointer}
   .shop-plus-go{height:41px}
 }
 :root.fx-hold :is(.sn-prize-pic,.sn-slot.open,.sn-got-rays,.sn-mini-wait){animation-play-state:paused}
-@media (prefers-reduced-motion:reduce){.sn-prize-pic,.sn-slot.open,.sn-got-rays,.sn-mini-wait,.rf-page.struck{animation:none}.sn-got-flash,.sn-page.took:after{display:none}}
+@media (prefers-reduced-motion:reduce){.sn-prize-pic,.sn-slot.open,.sn-got-rays,.sn-mini-wait,.rf-page.struck>*{animation:none}.sn-got-flash,.sn-page.took:after{display:none}}

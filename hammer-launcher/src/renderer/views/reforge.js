@@ -103,7 +103,8 @@
           views[where] = HS.figure3d.mount(boxes[where], {
             skin: { src: skinNow.src, slim: skinNow.slim, fallback: ui().mannequin() }, look, yaw, pose, drag: true, open: 0.75,
             ...(spot ? { anchor: spot.anchor, light: spot.light } : { at: [where === 'left' ? 0.17 : 0.85, 0.68], fill: 0.34 }),
-            fallback: () => (where === 'left' ? h('div.rf-flat', HS.skinView(skinNow.src, { slim: skinNow.slim, height: 190 }), ui().pic(entryOf(picked), 96)) : null),
+            // (no WebGL: the flat figure; the picked colours only as a light round it – the game shows the rest)
+            fallback: ({ size, look: worn }) => h('div.rf-flat', ui().flatFigure(skinNow, worn, size, worn.cape || worn.back ? 'back' : 'front')),
           });
       }
       const bits = extras().filter((k) => draft[k]);

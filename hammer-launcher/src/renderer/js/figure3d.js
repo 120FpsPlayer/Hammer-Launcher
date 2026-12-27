@@ -1659,7 +1659,16 @@ void main() {
   function spot(scene, ...names) {
     const room = window.HS_SCENES?.[scene];
     const at = names.map((n) => room?.figures?.[n]).find(Boolean) ?? (names.includes('main') ? room?.figure : null);
-    return at ? { anchor: at, yaw: at.yaw ?? 0, light: room.light ?? null } : null;
+    if (!at) return null;
+    // (a narrow window cuts the sides of the picture off: a figure at the side then stands a little further in, never under the rail)
+    const inside = () => {
+      const pic = pictureBox();
+      if (!pic) return at;
+      const half = (at.h * pic.h) / HEIGHT * 11;
+      const x = clamp(pic.x + at.x * pic.w, 104 + half, innerWidth - 22 - half);
+      return { ...at, x: (x - pic.x) / pic.w };
+    };
+    return { anchor: inside, yaw: at.yaw ?? 0, light: room.light ?? null };
   }
   /** Where the room's picture (16 : 9, object-fit: cover) lies in the window. */
   function pictureBox() {
@@ -1836,8 +1845,18 @@ void main() {
    *   pet      { x, z, yaw } where the pet waits           light  the room's light (hex)      shadow 0–1
    *   drag     turn it with the mouse                      follow the head looks after the mouse
    *   tag      an element placed over the head (it may use the host's --fig-x / --fig-head)
-   *   fallback () => an element for a computer without WebGL (default: the flat figure of the skin)
+   *   fallback ({ size, skin, look }) => an element for a computer without WebGL (default: the flat figure of the skin)
    */
+  /** Figures without WebGL: a flat picture on the spot where the live one would stand. */
+  const flats = new Set();
+  function placeFlat(st) {
+    const box = st.feet ? feetBox(st) : st.anchored ? anchorBox(st) : ownBox(st);
+    if (!box) return 220;
+    for (const [k, v] of [['--fig-x', box.x], ['--fig-y', box.y], ['--fig-head', box.y - HEIGHT * box.s], ['--fig-s', box.s]]) st.host.style.setProperty(k, `${v.toFixed(1)}px`);
+    return Math.round(HEIGHT * box.s * 1.06);
+  }
+  const placeFlats = () => flats.forEach((st) => (st.host.isConnected ? placeFlat(st) : flats.delete(st)));
+
   function mount(host, opts = {}) {
     const canvas = h('canvas.fig3', { width: 2, height: 2, 'aria-hidden': 'true' });
     const a = opts.anchor && typeof opts.anchor === 'object' ? opts.anchor : null;
@@ -1855,12 +1874,18 @@ void main() {
     let run = 0;
     let gone = false;
     const flat = () => {
-      if (gone || !host.isConnected || host.querySelector(':scope > .fig3-flat')) return;
-      const el = opts.fallback ? opts.fallback() : mine.skin?.src ? HS.skinView(mine.skin.src, { slim: mine.skin.slim, height: 220 }) : null;
-      if (!el) return;
+      if (gone || !host.isConnected) return;
+      // (it takes no part in the drawing any more: only its place follows the window)
+      stages.delete(st);
       canvas.remove();
+      flats.add(st);
+      window.addEventListener('resize', placeFlats);
+      const size = placeFlat(st);
+      const el = opts.fallback ? opts.fallback({ size, skin: mine.skin, look: mine.look ?? {} }) : mine.skin?.src ? HS.skinView(mine.skin.src, { slim: mine.skin.slim, height: size }) : null;
+      host.querySelector(':scope > .fig3-flat')?.remove();
+      if (!el) return;
       host.classList.add('figured');
-      host.append(h('div.fig3-flat', el));
+      host.append(h(`div.fig3-flat${st.anchored ? '.placed' : ''}`, el));
     };
     async function dressed() {
       const my = ++run;
@@ -1943,6 +1968,8 @@ void main() {
         run += 1;
         off?.();
         stages.delete(st);
+        flats.delete(st);
+        if (!flats.size) window.removeEventListener('resize', placeFlats);
         canvas.remove();
         if (!stages.size) rest();
       },

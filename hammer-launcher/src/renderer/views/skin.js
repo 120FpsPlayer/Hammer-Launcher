@@ -83,8 +83,6 @@
   };
   /** The three emotes everybody has: [name, icon] (the Hammer+ ones are in views/shop.js). */
   const FREE_EMOTES = { nod: ['Tak', 'check'], headshake: ['Nie', 'close'], shrug: ['Nie wiem', 'meh'], highfive: ['Piątka', 'hand'] };
-  /** The order things are painted on the flat figure (a computer without WebGL): clothes lie on the skin, the rest goes over them. */
-  const PAINT_ORDER = ['pants', 'shoes', 'shirt', 'hands', 'neck', 'aura', 'trail', 'back', 'wings', 'face', 'hat', 'halo', 'pet'];
   /** The places one sees from behind: the figure turns round for them. */
   const FROM_BEHIND = ['back'];
   const tabOfSlot = (id) => SLOTS.find(([s]) => s === id)?.[4] ?? (ITEM_SLOTS.some(([s]) => s === id) ? 'items' : STYLE_SLOTS.some(([s]) => s === id) ? 'styles' : id === 'cape' ? 'capes' : id === 'emote' ? 'emotes' : 'extras');
@@ -426,20 +424,8 @@
     }
     /** The flat figure of a computer without WebGL: the front and the back with the flat pictures of what is worn. */
     function drawFlat(look) {
-      const wide = (view) => {
-        const out = looks.items
-          .filter((c) => look[c.slot] === c.id && c[view])
-          .map((c) => ({ id: c.id, slot: c.slot, src: HS.shopUi.cosPic(c, view), ...c[view] }))
-          .sort((a, b) => PAINT_ORDER.indexOf(a.slot) - PAINT_ORDER.indexOf(b.slot));
-        const hat = out.find((o) => o.slot === 'hat');
-        const halo = out.find((o) => o.slot === 'halo');
-        if (hat && halo) halo.y = Math.min(halo.y, hat.y - 0.5 - halo.h * 0.75); // (the halo floats above the hat)
-        return out;
-      };
       const skin = flatSkin();
-      const c = typeof look.cape === 'string' ? hammer.capes.find((x) => x.id === look.cape) : null;
-      const cape = c ? `assets/capes/${c.id}.png` : (look.cape?.src ?? null);
-      clear(figureBox, h('div.wd-flat', HS.skinView(skin.src, { slim: skin.slim, height: 272, look: wide('front') }), HS.skinView(skin.src, { slim: skin.slim, back: true, height: 272, cape, capeFrames: c?.frames ?? 1, capeFps: c?.fps ?? 10, look: wide('back') })));
+      clear(figureBox, h('div.wd-flat', HS.shopUi.flatFigure(skin, look, 272), HS.shopUi.flatFigure(skin, look, 272, 'back')));
     }
     function drawFigure() {
       if (!figure && HS.figure3d.works()) {

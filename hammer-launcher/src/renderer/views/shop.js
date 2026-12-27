@@ -469,6 +469,23 @@
     if (!wearOf({ kind, id })) return null;
     return { look: { [kind]: id }, yaw: kind === 'back' ? Math.PI - 0.6 : 0.28, pose: 'stand' };
   }
+  /** The order things are painted on the flat figure: clothes lie on the skin, the rest goes over them. */
+  const PAINT_ORDER = ['pants', 'shoes', 'shirt', 'hands', 'neck', 'aura', 'trail', 'back', 'wings', 'face', 'hat', 'halo', 'pet'];
+  /** The flat figure of a computer without WebGL with the flat pictures of what it wears (look as js/figure3d.js takes it). */
+  function flatFigure(skin, look = {}, height = 200, view = 'front') {
+    const out = (lists?.cosmetics ?? [])
+      .filter((c) => look[c.slot] === c.id && c[view])
+      .map((c) => ({ id: c.id, slot: c.slot, src: cosPic(c, view), ...c[view] }))
+      .sort((a, b) => PAINT_ORDER.indexOf(a.slot) - PAINT_ORDER.indexOf(b.slot));
+    const hat = out.find((o) => o.slot === 'hat');
+    const halo = out.find((o) => o.slot === 'halo');
+    if (hat && halo) halo.y = Math.min(halo.y, hat.y - 0.5 - halo.h * 0.75); // (the halo floats above the hat)
+    const c = typeof look.cape === 'string' ? capeInfo(look.cape) : null;
+    const cape = view === 'back' ? (c ? `assets/capes/${c.id}.png` : (look.cape?.src ?? null)) : null;
+    const held = look.hold ?? ITEM_KINDS.find((k) => look[k]);
+    const figure = HS.skinView(skin.src, { slim: skin.slim, back: view === 'back', height, look: out, ...(view === 'back' && { cape, capeFrames: c?.frames ?? 1, capeFps: c?.fps ?? 10 }) });
+    return held && look[held] && view === 'front' ? h('div.flat-held', figure, itemSkinPic(cosInfo(held, look[held]) ?? { id: look[held] })) : figure;
+  }
   /** A thing on the player's own figure, live and turned with the mouse, in the window of the thing (flat() without WebGL). */
   function liveStage(e, kind, id, src, flat) {
     const show = figureOf(kind, id, src);
@@ -1001,7 +1018,7 @@
           const mounted = HS.figure3d.mount(box, {
             skin: { src: skin.src, slim: skin.slim, fallback: mannequin() }, look, yaw, pose: show.pose, drag: true,
             ...(spot ? { anchor: spot.anchor, light: spot.light } : { at: [where === 'main' ? 0.5 : where === 'left' ? 0.16 : 0.84, 0.66], fill: 0.34 }),
-            fallback: () => h('div.shop-podium-flat', HS.skinView(skin.src, { slim: skin.slim, height: where === 'main' ? 190 : 150 }), pic(e, 96)),
+            fallback: ({ size, look: worn }) => flatFigure(skin, worn, size, worn.cape || worn.back ? 'back' : 'front'),
           });
           own.view = mounted;
           return undefined;
@@ -1222,5 +1239,5 @@
     query = words;
     HS.go('catalog');
   }
-  HS.shopUi = { coin, coins, load, current, entryOf, editionOf, onShelf, hasIt, itemDialog, openPacks, openCatalog, plusCard, pic, cosPic, aboutOf, seasonOf, kindOf, figureOf, leaves, loadLists, skinForPreview, drawPill, nameText, kindLabel, EMOTES, SKIES, SPRAYS, FREE_SPRAYS, ITEM_KINDS, WORN_KINDS, KINDS_OF_STYLE, stylePic, titlePic, nameTag, entrancePic, sprayPic, styleStage, SPRAY_HOW, BACK_PICS, itemSkinPic, itemMark, DUO_EMOTES, duoMark, fx, supportDialog, supportOf, emoteStage, emoteAbout, mannequin };
+  HS.shopUi = { coin, coins, load, current, entryOf, editionOf, onShelf, hasIt, itemDialog, openPacks, openCatalog, plusCard, pic, cosPic, aboutOf, seasonOf, kindOf, figureOf, flatFigure, leaves, loadLists, skinForPreview, drawPill, nameText, kindLabel, EMOTES, SKIES, SPRAYS, FREE_SPRAYS, ITEM_KINDS, WORN_KINDS, KINDS_OF_STYLE, stylePic, titlePic, nameTag, entrancePic, sprayPic, styleStage, SPRAY_HOW, BACK_PICS, itemSkinPic, itemMark, DUO_EMOTES, duoMark, fx, supportDialog, supportOf, emoteStage, emoteAbout, mannequin };
 })();
