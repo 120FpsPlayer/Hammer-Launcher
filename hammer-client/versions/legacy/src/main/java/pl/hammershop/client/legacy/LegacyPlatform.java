@@ -422,6 +422,13 @@ public final class LegacyPlatform implements Platform, Game {
 
     private static final Map<String, Integer> sizes = new HashMap<>();
 
+    private static final LegacyTextures TEXTURES = new LegacyTextures();
+
+    @Override
+    public Textures textures() {
+        return TEXTURES;
+    }
+
     /** How deep the minimap looks for a block with a colour (glass, air above caves). */
     private static final int SURFACE_DEPTH = 96;
     private static final BlockPos.Mutable SURFACE_POS = new BlockPos.Mutable();
@@ -452,7 +459,7 @@ public final class LegacyPlatform implements Platform, Game {
     @Override
     public boolean supports(Feature feature) {
         return switch (feature) {
-            case ZOOM, CROSSHAIR, COMBO, FULLBRIGHT, CAPES, WAYPOINTS, SOUND_VOLUMES, PAUSE_SCREEN -> true;
+            case ZOOM, CROSSHAIR, COMBO, FULLBRIGHT, CAPES, WAYPOINTS, SOUND_VOLUMES, PAUSE_SCREEN, STYLES -> true;
             default -> false;
         };
     }
