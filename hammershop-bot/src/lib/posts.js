@@ -2,7 +2,7 @@
 
 /**
  * A place of ours on Discord that may be a channel or a post on a forum (a thread): the partners' and streamers' places
- * (src/features/partners.js), the daily ping and the „🔴 na żywo” posts on them. Two things are different with posts:
+ * (src/features/partners.js), the ping about a new one and the „🔴 na żywo” posts on them. Two things are different with posts:
  *
  *   • a post nobody writes in is archived by Discord after a week and later drops out of discord.js's cache – so a
  *     place is asked from Discord when the cache does not have it (spot);

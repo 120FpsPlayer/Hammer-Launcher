@@ -20,7 +20,10 @@
  *               stream channels (at least one), and – only when they have them – their own Discord server (the invite is
  *               optional) and their Minecraft server (optional; on the launcher's featured list with the tag
  *               „streamer”: the launcher shows tags to players as they are). The „🔴 na żywo” messages go to that
- *               place, and so does the daily partner ping at 18:00, in its streamer words (src/features/partnerpings.js)
+ *               place
+ *
+ * Whoever is added gets one ping for the 🤝 Ping partnerski role in their new place – once and never again
+ * (src/features/partnerpings.js).
  *
  * A post or a channel of their own (the owner, 24 December: „wszystkie partnerstwa … kanał forum, bo inaczej tych
  * kanałów się tyle narobi … a jak jest znany serwer, to opcja własny kanał”): everybody gets a post on their list's
@@ -46,7 +49,7 @@
  *     leaving (the old place, still to be deleted), missing (the post was deleted by hand) } | null, ownChannel (true:
  *     „Własny kanał”), minecraft: { address, mc, mcTo (the
  *     newest version of a range | null), loader, pack, tags (without „partner” / „streamer”), featuredId } | null,
- *     streamer (src/features/streamers.js) | null, addedBy, addedAt, updatedBy, updatedAt }] – in the order they were added
+ *     streamer (src/features/streamers.js) | null, pinged (when their one ping went | null: not yet), addedBy, addedAt, updatedBy, updatedAt }] – in the order they were added
  *
  * p.discord holds OUR channel or post for every kind that has one – also for a streamer without a Discord server of their own:
  *   { invite: null, code: null, guildId: null, guildName: null, guildIcon: null, memberCount: null, channelId, messageId, look }
@@ -67,6 +70,7 @@ const hooks = require('../lib/hooks');
 const markdown = require('../lib/discordMarkdown');
 const featured = require('./featured');
 const streamers = require('./streamers');
+const pings = require('./partnerpings');
 
 const KINDS = ['discord', 'minecraft', 'both', 'streamer'];
 const KIND_LABELS = { discord: 'Discord', minecraft: 'Minecraft', both: 'Discord + Minecraft', streamer: 'Streamer' };
@@ -523,7 +527,12 @@ const serverOf = (invite) => ({ invite: invite ? `https://discord.gg/${invite.co
 /** Who gets a channel of ours: a partner with a Discord server (an invite) – and every streamer, with or without one. */
 const wantsChannel = (kind, invite) => Boolean(invite) || isStreamer(kind);
 
-/** Adds a partner or a streamer → { partner, warning }. Nothing is kept or left on Discord when a step fails. */
+/** Two things to tell the panel at once → one text, or null. */
+const both = (...warnings) => warnings.filter(Boolean).join(' ') || null;
+/** When a partner's one ping went: whoever was added before 27 December and has a place here had the evening pings. */
+const pingedOf = (p) => (p.pinged !== undefined ? p.pinged : p.discord ? p.addedAt ?? 0 : null);
+
+/** Adds a partner or a streamer – and pings once in their new place → { partner, warning }. Nothing is kept or left on Discord when a step fails. */
 async function addNow(guild, body, by, { logo } = {}) {
   const f = fieldsOf(body);
   const w = words(f.kind);
@@ -535,7 +544,7 @@ async function addNow(guild, body, by, { logo } = {}) {
   const now = Date.now();
   const p = {
     id: newId(guild.id, f.name, f.kind), name: f.name, kind: f.kind, description: f.description, icon: f.icon, logo: null,
-    discord: null, ownChannel: Boolean(f.ownChannel), minecraft: null, streamer: f.streamer ? streamers.carry(null, f.streamer).streamer : null, addedBy: by, addedAt: now, updatedBy: by, updatedAt: now,
+    discord: null, ownChannel: Boolean(f.ownChannel), minecraft: null, streamer: f.streamer ? streamers.carry(null, f.streamer).streamer : null, pinged: null, addedBy: by, addedAt: now, updatedBy: by, updatedAt: now,
   };
   if (logo) p.logo = logos.save(p.id, logo);
   let placed = null;
@@ -554,7 +563,7 @@ async function addNow(guild, body, by, { logo } = {}) {
   }
   list(guild.id).push(p);
   db.save();
-  return { partner: p, warning: placed?.warning ?? null };
+  return { partner: p, warning: both(placed?.warning, await pings.welcome(guild, p)) };
 }
 
 /**
@@ -586,6 +595,7 @@ async function updateNow(guild, id, body, by, { logo } = {}) {
     ownChannel,
     minecraft: f.minecraft ? { ...f.minecraft, featuredId } : null,
     streamer: carried.streamer,
+    pinged: pingedOf(p),
   };
   let warning = null;
   try {
@@ -615,7 +625,7 @@ async function updateNow(guild, id, body, by, { logo } = {}) {
   Object.assign(p, next);
   db.save();
   await clearOld(guild, p);
-  return { partner: p, warning };
+  return { partner: p, warning: both(warning, await pings.welcome(guild, p)) }; // (their first place here, or a ping Discord did not take)
 }
 
 /**
@@ -648,8 +658,8 @@ const othersWrote = (guild, channel) =>
  * Everybody who still has a channel from before the forums and no „Własny kanał” gets a post on their list's forum –
  * the oldest partner first, so the newest is on top – and the channel goes. A channel someone from the team wrote on
  * stays (nothing a person wrote is ever deleted): the log says which, and the team decides. Whoever cannot be moved now
- * keeps the channel and is tried again at the next round. Today's ping counts as done (one ping a day, wherever), and
- * a „🔴 na żywo” is posted again in the new place by the next look at the streams.
+ * keeps the channel and is tried again at the next round. Nobody is pinged again for it, and a „🔴 na żywo” is posted
+ * again in the new place by the next look at the streams.
  * → { moved: [names], kept: [channels], failed }
  */
 const moveToForums = (guild) =>
@@ -674,10 +684,8 @@ const moveToForums = (guild) =>
       }
       // A channel that stays keeps what people wrote and the old card – not a ping or a „🔴 na żywo” nobody would take off.
       if (others) await streamers.dropPosts(guild, [...Object.values(p.streamer?.live ?? {}), { channelId: channel.id, messageId: p.discord.ping?.messageId }]);
-      const slot = p.discord.ping?.slot;
       Object.assign(p.discord, placeFields({ channelId: made.id, messageId: made.id, post: true, leaving: others ? null : channel.id }));
-      if (slot) p.discord.ping = { messageId: null, slot };
-      else delete p.discord.ping;
+      delete p.discord.ping; // (the evening ping of before 27 December, gone with the channel)
       if (p.streamer) p.streamer.live = {};
       db.save(); // before the old channel goes: a bot stopped here finds the post, and `leaving` says what is left to do
       result.moved.push(p.name);

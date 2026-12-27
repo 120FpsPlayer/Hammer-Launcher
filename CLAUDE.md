@@ -1224,7 +1224,7 @@ AI panel („Jarvis”) begins with nothing else.
   znany serwer, to opcja własny kanał”): every partner with a Discord server is **a post on the forum 🤝 partnerzy** (under
   🤝 PARTNERSTWA), every streamer a post on 🎥 streamerzy (under 🎥 STREAMERZY) – layout kind `forum` (`partnersForum`,
   `streamersForum`; read-only: only the team and the bot post, newest on top, archived after a week). The same card, the
-  daily 18:00 ping and „🔴 na żywo” as before, now inside the post. **„Własny kanał”** in /admin → Partnerstwa
+  partner ping (since 27 December only once, when they are added) and „🔴 na żywo”, now inside the post. **„Własny kanał”** in /admin → Partnerstwa
   (`p.ownChannel`, 45 per list) gives a channel of its own in the category exactly as before; ticking or unticking it
   later moves the partner (new place first, then the old one goes – `placeOnDiscord`, `leaving`, `clearOld`). Limits: 300
   partners and 300 streamers. **After „Wdróż” everybody without „Własny kanał” moves by itself** (`partners.moveToForums`,
@@ -1330,10 +1330,8 @@ AI panel („Jarvis”) begins with nothing else.
   the Minecraft server goes to the launcher's featured list with the tag **„streamer”**, a partner's keeps „partner”).
   The category starts with `🎬 o-streamerach` (`content.launcher.js` `streamersInfo`); on a server built before, the
   bot makes the category with the first streamer and `/zbuduj tylko:update` adds the info channel. „🔴 na żywo” posts
-  land on the streamer's channel, and **the daily partner ping at 18:00 too** (the owner, 19 December: „dlaczego ping
-  partnerski nie działa na kanałach streamerów?” – it was skipped there before): the same 🤝 Ping partnerski role, the
-  words „🎥 Poznaj streamera … – **nick**! Linki do streamów znajdziesz na karcie wyżej.” (`partnerpings.js` `pingBody`);
-  the role's descriptions, #role, #o-streamerach (card and topic) and /admin say so. Changing the kind partner ↔ streamer moves the same channel to the other category and
+  land on the streamer's channel, and the partner ping about a new one too (`partnerpings.js` `pingBody`, the same 🤝 Ping partnerski role –
+  see „The partner ping”). Changing the kind partner ↔ streamer moves the same channel to the other category and
   renames it (🤝 ↔ 🎥). Limits are counted apart: 45 partners and 45 streamers. Announcements „🎥 Nowy streamer: …”;
   the website's „Partnerzy” page has a section „Streamerzy” (`/partnerzy#streamerzy`). The old 🎥 Streamer add-on of a
   partnership is unchanged and nothing moves by itself. The 🤝 Partnerstwo ticket form asks for „Linki: Discord,
@@ -1506,11 +1504,12 @@ AI panel („Jarvis”) begins with nothing else.
   [link](https://…), lists): it works on the card and in the announcement, the website shows the same formatting, the
   launcher and the channel topic get the words without the markers (`src/lib/discordMarkdown.js`); cards drawn before
   are drawn again once by the next refresh round (`CARD_LOOK`).
-  **The partner ping** (`src/features/partnerpings.js`): once a day, at 18:00 Polish time (the owner's choice, 11
-  December – it was 0/8/16 before), the bot pings the **🤝 Ping partnerski** role (key `pingPartners`) – **never
-  @everyone**, no role → no ping – once on every partner channel and deletes the ping before it first, so a channel
-  holds one ping at most (`discord.ping = { messageId, slot: 'YYYY-MM-DD' }`); a bot restarted between 18:00 and 18:59
-  catches up, later it waits for the next day; when the old ping cannot be deleted, no new one is sent. Members pick
+  **The partner ping** (`src/features/partnerpings.js` `welcome`): **once, the moment a partner or a streamer is added, and never again** (the
+  owner, 27 December: „usuń tę funkcję ping partnerski każdego dnia o 18 … raz odrazu po dodaniu, bo inaczej duży spam jest” – it was
+  every day at 18:00 before; do not bring a daily one back). The **🤝 Ping partnerski** role (key `pingPartners`) – **never @everyone**, no
+  role → no ping – in their own post or channel, under the card: „🤝 Nowy partner … / 🎥 Nowy streamer …”. `p.pinged` keeps when (null: not yet – a
+  Minecraft server alone has no place, or Discord did not take it; the next save sends it); an edit, a move, a change of kind or a post made
+  again pings nobody, and whoever was added before gets nothing new (`partners.js` `pingedOf`). Members pick
   the role themselves: right after verifying the bot sends the „Powiadomienia” list **by DM** (`pings:pick:<guildId>`,
   every notification role at once, none ticked for a newcomer; only a verified member of that server, only notification
   roles; closed DMs → the list `sr:pick` stays on the verified card – the owner's wish, 12 December) or the buttons in

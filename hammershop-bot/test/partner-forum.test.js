@@ -2,7 +2,7 @@
 
 // Partners and streamers as posts on a forum (the owner, 24 December: „żeby wszystkie partnerstwa były … kanał forum, bo
 // inaczej tych kanałów się tyle narobi … a jak jest znany serwer, to opcja własny kanał”): everybody gets a post on 🤝
-// partnerzy / 🎥 streamerzy – card, daily ping and „🔴 na żywo” as before; „Własny kanał” gives a channel of its own; the
+// partnerzy / 🎥 streamerzy – card, the one ping and „🔴 na żywo” as before; „Własny kanał” gives a channel of its own; the
 // two can be swapped any time; and everybody who had a channel before the forums moves by itself at the bot's start –
 // nothing a person wrote is deleted on the way. (The channels themselves: partners.test.js.)
 process.env.HS_TEST_PROFILE = 'launcher';
@@ -15,13 +15,10 @@ const { FakeGuild, addRemoteInvite } = require('./helpers/fakeDiscord');
 const { textOf } = require('./helpers/fakeInteraction');
 const { buildServer } = require('../src/builder/executor');
 const partners = require('../src/features/partners');
-const pings = require('../src/features/partnerpings');
 const streamers = require('../src/features/streamers');
 const layoutsync = require('../src/features/layoutsync');
 
 const OWNER = '1';
-const EVENING = Date.parse('2026-12-24T17:05:00Z'); // 18:05 in Poland
-const NEXT = EVENING + 86_400_000;
 
 async function server() {
   const guild = new FakeGuild({ ownerId: OWNER, community: true });
@@ -48,7 +45,9 @@ async function before() {
   for (const p of list) {
     delete p.ownChannel;
     delete p.discord.post;
+    delete p.pinged;
     p.discord.look = 2;
+    p.discord.ping = { messageId: place(guild, p).messageList[1].id, slot: '2026-12-24' }; // (the evening ping they had then)
   }
   await forum(guild).delete();
   await streamersForum(guild).delete();
@@ -91,7 +90,7 @@ test('a new partner is a post on the forum with the same card – no channel; sa
   assert.deepEqual([row.ownChannel, row.discord.channel], [false, { id: post.id, name: 'Kraina Craftu', url: `https://discord.com/channels/${guild.id}/${post.id}`, category: forum(guild).name, post: true }]);
   // Renamed and changed: the same post, the same message.
   await partners.update(guild, p.id, discordPartner({ name: 'Kraina Craftu 2', invite: p.discord.invite, description: 'Nowy opis.' }), OWNER);
-  assert.deepEqual([p.discord.channelId, post.name, post.messageList.length], [post.id, 'Kraina Craftu 2', 1]);
+  assert.deepEqual([p.discord.channelId, post.name, post.messageList.length], [post.id, 'Kraina Craftu 2', 2], 'the card, edited, and the one ping under it');
   assert.match(words(post), /^# 🤝 Kraina Craftu 2\nNowy opis\./);
   // The announcement links the post.
   await partners.announce(guild, p, 'start', OWNER);
@@ -156,26 +155,20 @@ test('a partner who becomes a streamer gets a post on the other forum, the old o
   assert.deepEqual([p.discord, p.ownChannel, streamersForum(guild).threads.cache.size], [null, false, 0]);
 });
 
-test('the daily ping and „🔴 na żywo” work in posts – also in one Discord archived and the bot forgot', async () => {
+test('the ping about a new one and „🔴 na żywo” work in posts – also in one Discord archived and the bot forgot', async () => {
   const guild = await server();
   const p = await add(guild, discordPartner());
   const s = await add(guild, streamer());
   const [post, live] = [place(guild, p), place(guild, s)];
-  assert.deepEqual(await pings.round(guild, EVENING), { pinged: 2, skipped: 0 });
-  assert.match(post.messageList[1].body.content, new RegExp(`^<@&${db.roleId(guild.id, 'pingPartners')}> 🤝 Poznaj partnera`));
-  assert.match(live.messageList[1].body.content, /🎥 Poznaj streamera/);
-  assert.deepEqual(await pings.round(guild, EVENING + 60_000), { pinged: 0, skipped: 0 }, 'once a day');
-  // A quiet week: archived, out of discord.js's cache. The panel still has it, the next ping opens it again.
+  assert.match(post.messageList[1].body.content, new RegExp(`^<@&${db.roleId(guild.id, 'pingPartners')}> 🤝 Nowy partner`));
+  assert.match(live.messageList[1].body.content, /🎥 Nowy streamer/);
+  // A quiet week: archived, out of discord.js's cache. The panel still has it, and the card is refreshed there – opened again for it.
   post.sweep();
   assert.equal(partners.panelRow(guild, p).discord.channel.name, 'Kraina Craftu');
-  const yesterday = p.discord.ping.messageId;
-  assert.deepEqual(await pings.round(guild, NEXT), { pinged: 2, skipped: 0 });
-  assert.equal(post.archived, false);
-  assert.deepEqual([post.messageList.length, post.messageList.some((m) => m.id === yesterday)], [2, false], 'the card and one ping – never two');
-  // …and the card is refreshed there as well.
-  post.sweep();
   p.discord.look = 1;
   assert.equal((await partners.refreshCounts(guild)).updated, 1);
+  assert.equal(post.archived, false);
+  assert.equal(post.messageList.length, 2, 'the card and one ping – never two');
   // „🔴 na żywo”: posted in the streamer's post, deleted when the stream is over.
   process.env.TWITCH_CLIENT_ID = 'id';
   process.env.TWITCH_CLIENT_SECRET = 'tajny';
@@ -196,9 +189,8 @@ test('the daily ping and „🔴 na żywo” work in posts – also in one Disco
   }
 });
 
-test('after „Wdróż” everybody who had a channel moves to the forum by itself: the forums made, a post each (the newest on top), the channels gone, one log line, no second ping that day', async () => {
+test('after „Wdróż” everybody who had a channel moves to the forum by itself: the forums made, a post each (the newest on top), the channels gone, one log line, no new ping', async () => {
   const { guild, list, old } = await before();
-  await pings.round(guild, EVENING);
   await layoutsync.syncLayout(guild.client);
   assert.deepEqual([forum(guild).type, streamersForum(guild).type], [ChannelType.GuildForum, ChannelType.GuildForum]);
   assert.deepEqual(list.map((p) => [place(guild, p).parentId, place(guild, p).name, p.discord.post, Boolean(p.ownChannel)]), [[forum(guild).id, 'Kraina Craftu', true, false], [forum(guild).id, 'Wioska', true, false], [streamersForum(guild).id, 'Streamik', true, false]]);
@@ -206,8 +198,7 @@ test('after „Wdróż” everybody who had a channel moves to the forum by itse
   for (const p of list) assert.match(words(place(guild, p)), new RegExp(`^# (🤝|🎥) ${p.name}\\n`));
   assert.deepEqual(old.map((c) => guild.channels.cache.has(c.id)), [false, false, false]);
   assert.match(logs(guild), /Partnerzy i streamerzy mają teraz posty na forum: \*\*Kraina Craftu\*\*, \*\*Wioska\*\*, \*\*Streamik\*\*\. Duży serwer może dostać własny kanał: \/admin → „Partnerstwa”/);
-  assert.deepEqual(await pings.round(guild, EVENING + 120_000), { pinged: 0, skipped: 0 }, 'they had today\'s ping on the old channels');
-  assert.equal((await pings.round(guild, NEXT)).pinged, 3);
+  for (const p of list) assert.equal(place(guild, p).messageList.length, 1, 'the card alone – they had their pings on the old channels');
   // The next start: nothing left to do – and a channel of their own given later stays.
   const posts = list.map((p) => p.discord.channelId);
   await layoutsync.syncLayout(guild.client);
@@ -221,7 +212,6 @@ test('after „Wdróż” everybody who had a channel moves to the forum by itse
 
 test('the move never deletes what a person wrote, and nobody is lost when Discord fails halfway', async () => {
   const { guild, list, old } = await before();
-  await pings.round(guild, EVENING);
   old[0].userMessage('200000000000000777', 'Regulamin eventu: …');
   // Discord will not delete Wioska's channel right now.
   const remove = old[1].delete.bind(old[1]);
@@ -230,7 +220,7 @@ test('the move never deletes what a person wrote, and nobody is lost when Discor
   assert.ok(list.every((p) => p.discord.post), 'all three have their posts');
   assert.equal(guild.channels.cache.has(old[0].id), true, 'the channel someone wrote on stays');
   assert.match(words(old[0]), /Regulamin eventu/);
-  assert.doesNotMatch(words(old[0]), /Ping partnerski|Poznaj partnera/, 'without the ping nobody would take off any more');
+  assert.doesNotMatch(words(old[0]), /Ping partnerski|Nowy partner/, 'without the ping nobody would take off any more');
   assert.match(logs(guild), new RegExp(`Te stare kanały zostały, bo ktoś z zespołu na nich pisał – usuń je, gdy nie są już potrzebne: <#${old[0].id}>`));
   // The next round deletes what was left – once Discord answers.
   assert.equal(list[1].discord.leaving, old[1].id);

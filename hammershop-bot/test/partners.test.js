@@ -306,7 +306,7 @@ test('a Discord partnership: the invite is checked, a read-only channel under PA
   const member = guild.members.cache.get(MEMBER.id);
   assert.equal(ch.permissionsFor(member).has(PermissionFlagsBits.ViewChannel), true);
   assert.equal(ch.permissionsFor(member).has(PermissionFlagsBits.SendMessages), false, 'members cannot write');
-  assert.equal(ch.messageList.length, 1);
+  assert.equal(ch.messageList.length, 2, 'the card and the one ping (partnerpings.test.js)');
   const card = ch.messageList[0].body;
   assert.match(textOf(card), /^# 🤝 Kraina Craftu\nPrzyjazny serwer survival z eventami co tydzień\.[\s\S]*\*\*1532 osoby\*\* na serwerze Discord[\s\S]*Discord · partner Hammer Launcher od <t:\d+:D>/);
   const json = JSON.stringify(card.components.map((c) => c.toJSON()));
@@ -341,7 +341,7 @@ test('every two hours the member count is asked again: the card is edited in pla
   again({ members: 1600 });
   assert.deepEqual(await partners.refreshCounts(guild), { checked: 1, updated: 1 });
   assert.equal(p.discord.memberCount, 1600);
-  assert.equal(ch.messageList.length, 1, 'no new post');
+  assert.equal(ch.messageList.length, 2, 'the card and the ping – no new message');
   assert.equal(ch.messageList[0].id, id, 'the same message, edited');
   assert.match(textOf(ch.messageList[0].body), /\*\*1600 osób\*\* na serwerze Discord/);
   assert.equal(partners.publicList(guild.id)[0].members, 1600, 'the „Partnerzy” page reads the same number');
@@ -401,7 +401,7 @@ test('after a deploy the cards already on Discord are drawn again once with the 
   ch.topic = 'Partner Hammer Launcher – Serwer **z eventami**.';
   assert.deepEqual(await partners.refreshCounts(guild), { checked: 1, updated: 1 });
   assert.equal(ch.topic, 'Partner Hammer Launcher – Serwer z eventami.');
-  assert.equal(ch.messageList.length, 1, 'no new post');
+  assert.equal(ch.messageList.length, 2, 'the card and the ping – no new message');
   assert.equal(ch.messageList[0].id, id, 'the same message, edited');
   assert.equal(entry.description, 'Serwer z eventami.');
   assert.deepEqual(await partners.refreshCounts(guild), { checked: 1, updated: 0 }, 'once');
@@ -564,13 +564,13 @@ test('/build: 🎥 STREAMERZY right under 💬 SPOŁECZNOŚĆ, above 🤝 PARTNE
   const info = channel('streamers');
   assert.equal(info.parentId, cat.id);
   assert.equal(info.name, '🎬┃ᴏ-ꜱᴛʀᴇᴀᴍᴇʀᴀᴄʜ');
-  assert.equal(info.topic, 'Nasi streamerzy – i jak zostać jednym z nich. Ping partnerski codziennie o 18:00 – rola na #role.');
+  assert.equal(info.topic, 'Nasi streamerzy – i jak zostać jednym z nich. Ping o nowym streamerze: rola Ping partnerski na #role.');
   assert.deepEqual(childrenOf(cat), [info.id, channel('streamersForum').id], 'the forum under it, nothing else before the first streamer');
   const post = text(info);
   assert.match(post, /^# 🎥 Streamerzy\nTwórcy, u których zobaczysz \*\*Hammer Launcher\*\* na żywo\. Każdy streamer ma swój post na <#\d+>: linki do streamów/);
   assert.match(post, /### 🔴 Na żywo\n> Gdy streamer zacznie stream na Twitchu, YouTubie albo Kicku, w jego poście pojawi się informacja \*\*„🔴 na żywo”\*\*/);
-  // the daily partner ping lands on the streamers' channels too – the role, never @everyone
-  assert.match(post, new RegExp(`> Codziennie o \\*\\*18:00\\*\\* bot pinguje w postach streamerów rolę <@&${db.roleId(guild.id, 'pingPartners')}> – \\*\\*nigdy @everyone\\*\\*\\. Chcesz te pingi\\? Wybierz rolę na <#${channel('roles').id}>`));
+  // one ping about a new streamer, in their post – the role, never @everyone
+  assert.match(post, new RegExp(`> Gdy dołączy nowy streamer, bot \\*\\*raz\\*\\* pinguje w jego poście rolę <@&${db.roleId(guild.id, 'pingPartners')}> – \\*\\*nigdy @everyone\\*\\*\\. Chcesz te pingi\\? Wybierz rolę na <#${channel('roles').id}>`));
   assert.match(post, new RegExp(`Jak zostać streamerem\\?\\n> \\*\\*1\\.\\*\\* Napisz do nas – ticketem \\*\\*🤝 Partnerstwo\\*\\* na <#${channel('tickets').id}>[\\s\\S]*rangę <@&${db.roleId(guild.id, 'streamer')}>[\\s\\S]*ogłaszamy na <#${channel('announcements').id}>`));
   // With the website's address set: the contact form (topic „Współpraca”) and the page's section.
   const { postsFor } = require('../src/builder/content.launcher');
@@ -625,7 +625,7 @@ test('/build: 🎥 STREAMERZY right under 💬 SPOŁECZNOŚĆ, above 🤝 PARTNE
   assert.equal(again.parentId, own.parentId);
   assert.equal(again.position, 0, 'the info channel is put first in the category');
   assert.ok(g.channels.cache.has(own.id), 'the streamer\'s channel is not in the layout – the update leaves it');
-  assert.equal(own.messageList.length, 1);
+  assert.equal(own.messageList.length, 2, 'the card and the ping');
   await partners.remove(g, partner.id);
 });
 
@@ -651,7 +651,7 @@ test('a streamer with only a Twitch channel: a read-only channel 🎥┃nick und
   assert.equal(ch.permissionsFor(member).has(PermissionFlagsBits.ViewChannel), true);
   assert.equal(ch.permissionsFor(member).has(PermissionFlagsBits.SendMessages), false, 'members cannot write');
   assert.equal(ch.permissionsFor(support).has(PermissionFlagsBits.SendMessages), true, 'the team writes');
-  assert.equal(ch.messageList.length, 1);
+  assert.equal(ch.messageList.length, 2, 'the card and the ping');
   const card = ch.messageList[0].body;
   assert.equal(ch.messageList[0].id, messageId);
   const words = textOf(card);
@@ -746,7 +746,7 @@ test('a streamer with a Discord server and a Minecraft server of their own: both
   ch.topic = 'stary temat';
   assert.deepEqual(await partners.refreshCounts(guild), { checked: 0, updated: 1 });
   assert.equal(ch.topic, 'Streamer Hammer Launcher – Streamuje survival i budowanie – wieczorami, prawie codziennie.');
-  assert.deepEqual([ch.messageList.length, ch.messageList[0].id, Number.isInteger(p.discord.look)], [1, id, true]);
+  assert.deepEqual([ch.messageList.length, ch.messageList[0].id, Number.isInteger(p.discord.look)], [2, id, true]);
   assert.deepEqual(await partners.refreshCounts(guild), { checked: 0, updated: 0 }, 'once');
   await cleanUp();
 });
@@ -801,7 +801,7 @@ test('changing the kind between a partner and a streamer moves the channel to th
   assert.equal(overwrites(), readOnly);
   assert.equal(ch.permissionsFor(member).has(PermissionFlagsBits.SendMessages), false, 'still read-only');
   assert.equal(ch.topic, 'Streamer Hammer Launcher – Streamuje survival i budowanie – wieczorami, prawie codziennie.');
-  assert.deepEqual(ch.messageList.map((m) => m.id), [cardId], 'the card edited in place');
+  assert.deepEqual([ch.messageList[0].id, ch.messageList.length], [cardId, 2], 'the card edited in place, no second ping');
   assert.match(textOf(ch.messageList[0].body), /^# 🎥 Zmienny\n[\s\S]*\*\*Serwer Discord:\*\* Zmienny · 310 osób[\s\S]*-# Streamer Hammer Launcher · z nami od/);
   assert.equal(toStreamer.body.partner.discord.channel.category, '〔 🎥 STREAMERZY 〕');
   assert.deepEqual(childrenOf(category()).includes(ch.id), false);
@@ -978,7 +978,7 @@ test('editing: the channel is renamed and its card edited in place; switching th
   assert.equal(renamed.body.warning, null);
   assert.equal(p.discord.channelId, ch.id);
   assert.equal(ch.name, '🤝┃ᴢᴍɪᴇɴɴʏ-ꜱᴡɪᴀᴛ');
-  assert.deepEqual(ch.messageList.map((m) => m.id), [firstCard]);
+  assert.deepEqual([ch.messageList[0].id, ch.messageList.length], [firstCard, 2]);
   assert.match(textOf(ch.messageList[0].body), /^# 🤝 Zmienny Świat\nTeraz z modami!/);
   assert.match(logText(), /Zmieniono partnerstwo: \*\*Zmienny Świat\*\*/);
   // Discord → both: the featured server appears, the channel stays.

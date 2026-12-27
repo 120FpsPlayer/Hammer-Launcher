@@ -1,176 +1,136 @@
 'use strict';
 
-// The partner ping on the partners' and streamers' channels: once a day at 18:00 Polish time, once per channel, the ping before
-// deleted first so nothing piles up – for the 🤝 Ping partnerski role only, never @everyone. The Discord server is the
-// fake one.
+// The partner ping (the owner, 27 December: „usuń tę funkcję ping partnerski każdego dnia o 18 … raz odrazu po dodaniu i
+// tyle”): one ping in the new partner's or streamer's place the moment they are added – for the 🤝 Ping partnerski role
+// only, never @everyone – and never again: not the next day, not after an edit, a move or a new post. The Discord server
+// is the fake one.
 process.env.HS_TEST_PROFILE = 'launcher';
 
 const { db } = require('./helpers/setup');
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { FakeGuild } = require('./helpers/fakeDiscord');
+const { FakeGuild, addRemoteInvite } = require('./helpers/fakeDiscord');
+const { buildServer } = require('../src/builder/executor');
+const partners = require('../src/features/partners');
 const pings = require('../src/features/partnerpings');
 
-let guild;
-let kraina;
-let wioska;
-let pingRole;
-let rolesChannel;
-test.before(async () => {
-  guild = new FakeGuild();
-  kraina = await guild.channels.create({ name: 'kraina-craftu' });
-  wioska = await guild.channels.create({ name: 'wioska' });
-  rolesChannel = await guild.channels.create({ name: 'role' });
-  pingRole = await guild.roles.create({ name: '🤝 Ping partnerski', permissions: 0n });
-  db.setBuild(guild.id, { roles: { pingPartners: pingRole.id }, channels: { roles: rolesChannel.id } });
-});
-test.beforeEach(() => {
-  kraina.messageList = [];
-  wioska.messageList = [];
-  db.guild(guild.id).partners = [
-    { id: 'p1', name: 'Kraina *Craftu*', kind: 'discord', discord: { channelId: kraina.id } },
-    { id: 'p2', name: 'Wioska', kind: 'both', discord: { channelId: wioska.id } },
-    { id: 'p3', name: 'Tylko MC', kind: 'minecraft', discord: null },
-  ];
-});
+const OWNER = '1';
+const BRAND = require('../src/lib/config').brand.name;
 
-// Polish time in December is UTC+1: 18:00 in Warsaw = 17:00 UTC.
-const at = (iso) => Date.parse(iso);
+async function server() {
+  const guild = new FakeGuild({ ownerId: OWNER, community: true });
+  await buildServer({ guild, mode: 'add', invokerId: OWNER });
+  return guild;
+}
+const place = (guild, p) => guild.channels.cache.get(p.discord.channelId);
+const role = (guild) => db.roleId(guild.id, 'pingPartners');
+const discordPartner = (over = {}) => {
+  const name = over.name ?? 'Kraina *Craftu*';
+  return { name, kind: 'discord', description: 'Przyjazny serwer survival.', invite: addRemoteInvite({ name, members: 1250 }).url, ...over };
+};
+const streamer = (over = {}) => ({ name: 'Streamik', kind: 'streamer', description: 'Streamuje survival.', twitch: 'streamik', ...over });
+const minecraft = (over = {}) => ({ name: 'Tylko MC', kind: 'minecraft', description: 'Sam serwer.', address: 'mc.tylko.pl', ...over });
+/** The pings in a partner's place (their card is the other message). */
+const pingsIn = (channel) => channel.messageList.filter((m) => /^<@&\d+>/.test(m.body.content ?? ''));
 
-test('the day in Polish time; only 18:00–18:59 pings – also in summer time', () => {
-  assert.equal(pings.HOUR, 18);
-  assert.deepEqual(pings.periodOf(at('2026-12-11T17:00:30Z')), { slot: '2026-12-11', first: true });
-  assert.deepEqual(pings.periodOf(at('2026-12-11T17:59:00Z')), { slot: '2026-12-11', first: true });
-  assert.deepEqual(pings.periodOf(at('2026-12-11T18:00:00Z')), { slot: '2026-12-11', first: false });
-  assert.deepEqual(pings.periodOf(at('2026-12-11T16:59:00Z')), { slot: '2026-12-11', first: false });
-  for (const hour of ['23', '07', '15']) assert.equal(pings.periodOf(at(`2026-12-11T${hour}:00:00Z`)).first, false, `${hour}:00 UTC – not the ping hour`);
-  // the day turns at Polish midnight, not at UTC midnight
-  assert.equal(pings.periodOf(at('2026-12-11T23:10:00Z')).slot, '2026-12-12');
-  // summer time (UTC+2): 18:00 in Warsaw = 16:00 UTC
-  assert.deepEqual(pings.periodOf(at('2026-07-01T16:05:00Z')), { slot: '2026-07-01', first: true });
-  assert.equal(pings.periodOf(at('2026-07-01T17:05:00Z')).first, false);
+test('a new partner: one ping under the card, right away – the role only, never everyone', async () => {
+  const guild = await server();
+  const { partner, warning } = await partners.add(guild, discordPartner(), OWNER);
+  assert.equal(warning, null);
+  const post = place(guild, partner);
+  assert.equal(post.messageList.length, 2, 'the card and the ping');
+  const ping = post.messageList[1];
+  const [line, note] = ping.body.content.split('\n');
+  assert.equal(line, `<@&${role(guild)}> 🤝 Nowy partner ${BRAND} – **Kraina \\*Craftu\\***! Zaproszenie na ich serwer znajdziesz na karcie wyżej.`);
+  assert.equal(note, `-# Nie chcesz tych pingów? Zdejmij rolę na <#${db.channelId(guild.id, 'roles')}>.`);
+  assert.doesNotMatch(ping.body.content, /@everyone|@here/);
+  assert.deepEqual(ping.body.allowedMentions, { roles: [role(guild)] }, 'only the role is notified');
+  assert.ok(Math.abs(partner.pinged - Date.now()) < 5000);
 });
 
-test('at 18:00 every partner channel gets one @everyone ping – never twice the same day, even when the bot looks every minute', async () => {
-  const res = await pings.round(guild, at('2026-12-11T17:00:10Z'));
-  assert.deepEqual(res, { pinged: 2, skipped: 0 });
-  assert.equal(kraina.messageList.length, 1);
-  const msg = kraina.messageList[0];
-  const [line, note] = msg.content.split('\n');
-  assert.equal(line, `<@&${pingRole.id}> 🤝 Poznaj partnera ${require('../src/lib/config').brand.name} – **Kraina \\*Craftu\\***! Zaproszenie na ich serwer znajdziesz na karcie wyżej.`);
-  assert.equal(note, `-# Nie chcesz tych pingów? Zdejmij rolę na <#${rolesChannel.id}>.`);
-  assert.doesNotMatch(msg.content, /@everyone|@here/);
-  assert.deepEqual(msg.body.allowedMentions, { roles: [pingRole.id] }, 'only the role is notified – never everyone');
-  assert.deepEqual(db.guild(guild.id).partners[0].discord.ping, { messageId: msg.id, slot: '2026-12-11' });
-  for (const minute of ['01', '15', '59']) assert.deepEqual(await pings.round(guild, at(`2026-12-11T17:${minute}:00Z`)), { pinged: 0, skipped: 0 });
-  assert.equal(kraina.messageList.length, 1);
-  assert.equal(wioska.messageList.length, 1);
-});
-
-test('nothing at other hours; the next day at 18:00 the old ping is deleted and a new one sent – one ping on the channel', async () => {
-  await pings.round(guild, at('2026-12-11T17:00:00Z'));
-  const first = kraina.messageList[0].id;
-  // no ping at 00:00, 08:00, 16:00 or any other hour of the next day
-  for (const iso of ['2026-12-11T23:00:00Z', '2026-12-12T07:00:00Z', '2026-12-12T15:00:00Z', '2026-12-12T16:30:00Z']) {
-    assert.deepEqual(await pings.round(guild, at(iso)), { pinged: 0, skipped: 0 }, iso);
+test('a new streamer – with or without a server of their own – and one with „Własny kanał”: one ping, in their own words', async () => {
+  const guild = await server();
+  const solo = (await partners.add(guild, streamer(), OWNER)).partner;
+  const own = (await partners.add(guild, streamer({ name: 'Ekipa', twitch: 'ekipa', invite: addRemoteInvite({ name: 'Ekipa', members: 12 }).url, ownChannel: true }), OWNER)).partner;
+  for (const [p, name] of [[solo, 'Streamik'], [own, 'Ekipa']]) {
+    const [ping, ...more] = pingsIn(place(guild, p));
+    assert.equal(more.length, 0);
+    assert.equal(ping.body.content.split('\n')[0], `<@&${role(guild)}> 🎥 Nowy streamer ${BRAND} – **${name}**! Linki do streamów znajdziesz na karcie wyżej.`);
   }
-  assert.equal(kraina.messageList[0].id, first);
-  assert.deepEqual(await pings.round(guild, at('2026-12-12T17:00:00Z')), { pinged: 2, skipped: 0 });
-  assert.equal(kraina.messageList.length, 1);
-  assert.notEqual(kraina.messageList[0].id, first);
-  assert.equal(wioska.messageList.length, 1);
-  assert.equal(db.guild(guild.id).partners[0].discord.ping.slot, '2026-12-12');
 });
 
-test('a ping left from the old 0/8/16 schedule is replaced at 18:00', async () => {
-  const old = await kraina.send({ content: '@everyone stary ping' });
-  db.guild(guild.id).partners[0].discord.ping = { messageId: old.id, slot: '2026-12-11 16' };
-  assert.deepEqual(await pings.round(guild, at('2026-12-11T17:00:00Z')), { pinged: 2, skipped: 0 });
-  assert.equal(kraina.messageList.length, 1);
-  assert.notEqual(kraina.messageList[0].id, old.id);
+test('never again: no edit, move, change of kind, new post or refresh round pings a second time – and nothing pings by the clock', async () => {
+  const guild = await server();
+  const { partner: p } = await partners.add(guild, discordPartner({ name: 'Wioska' }), OWNER);
+  const invite = p.discord.invite;
+  const at = p.pinged;
+  const save = (body) => partners.update(guild, p.id, body, OWNER);
+  await save(discordPartner({ name: 'Wioska', invite, description: 'Inny opis.' }));
+  assert.equal(pingsIn(place(guild, p)).length, 1, 'an edit');
+  await save(discordPartner({ name: 'Wioska', invite, ownChannel: true }));
+  assert.equal(pingsIn(place(guild, p)).length, 0, 'a new place: the card alone');
+  await save(streamer({ name: 'Wioska' }));
+  assert.equal(pingsIn(place(guild, p)).length, 0, 'now a streamer');
+  await save(minecraft({ name: 'Wioska' }));
+  assert.equal(p.discord, null);
+  await save(discordPartner({ name: 'Wioska', invite }));
+  assert.equal(pingsIn(place(guild, p)).length, 0, 'Discord taken off and given back');
+  await place(guild, p).delete(); // the post deleted by hand: the next save makes it again
+  await save(discordPartner({ name: 'Wioska', invite }));
+  assert.equal(pingsIn(place(guild, p)).length, 0, 'the post made again');
+  await partners.refreshCounts(guild);
+  await partners.moveToForums(guild);
+  assert.equal(pingsIn(place(guild, p)).length, 0);
+  assert.equal(p.pinged, at);
+  // the evening round is gone for good
+  assert.deepEqual(Object.keys(pings).sort(), ['ROLE_KEY', 'pingBody', 'welcome']);
+  assert.doesNotMatch(require('node:fs').readFileSync(require.resolve('../src/features/partnerpings'), 'utf8'), /setInterval|setTimeout|hooks\.on/);
 });
 
-test('a bot restarted at 18:20 catches up; one started at 19:00 waits for the next day', async () => {
-  assert.deepEqual(await pings.round(guild, at('2026-12-11T18:00:00Z')), { pinged: 0, skipped: 0 }, '19:00 – not at odd hours');
-  assert.equal(kraina.messageList.length, 0);
-  assert.deepEqual(await pings.round(guild, at('2026-12-11T17:20:00Z')), { pinged: 2, skipped: 0 });
+test('partners from before: whoever had the evening pings gets none after „Wdróż”, also when they are edited', async () => {
+  const guild = await server();
+  const { partner: p } = await partners.add(guild, discordPartner({ name: 'Stara Gwardia' }), OWNER);
+  // as the evening round left it
+  delete p.pinged;
+  p.discord.ping = { messageId: pingsIn(place(guild, p))[0].id, slot: '2026-12-26' };
+  const save = (body) => partners.update(guild, p.id, body, OWNER);
+  await save(discordPartner({ name: 'Stara Gwardia', invite: p.discord.invite, description: 'Nowy opis.' }));
+  assert.equal(pingsIn(place(guild, p)).length, 1, 'only the one from before');
+  assert.equal(p.pinged, p.addedAt);
 });
 
-test('the old ping deleted by hand, or the channel gone: no error; Discord not answering: no second ping until it can delete the old one', async () => {
-  await pings.round(guild, at('2026-12-11T17:00:00Z'));
-  await kraina.messageList[0].delete(); // someone deleted it
-  assert.deepEqual(await pings.round(guild, at('2026-12-12T17:00:00Z')), { pinged: 2, skipped: 0 });
-  assert.equal(kraina.messageList.length, 1);
-
-  // Discord does not answer when the old ping is fetched – the old one stays, no new one
-  const fetch = kraina.messages.fetch;
-  kraina.messages.fetch = async () => Promise.reject(Object.assign(new Error('Service Unavailable'), { status: 503 }));
-  try {
-    assert.deepEqual(await pings.round(guild, at('2026-12-13T17:00:00Z')), { pinged: 1, skipped: 1 });
-    assert.equal(kraina.messageList.length, 1);
-    assert.equal(db.guild(guild.id).partners[0].discord.ping.slot, '2026-12-12');
-  } finally {
-    kraina.messages.fetch = fetch;
-  }
-  // a minute later it works
-  assert.deepEqual(await pings.round(guild, at('2026-12-13T17:01:00Z')), { pinged: 1, skipped: 0 });
-  assert.equal(kraina.messageList.length, 1);
-  assert.equal(db.guild(guild.id).partners[0].discord.ping.slot, '2026-12-13');
-
-  // the channel deleted by hand – skipped quietly
-  db.guild(guild.id).partners[1].discord.channelId = '999';
-  assert.deepEqual(await pings.round(guild, at('2026-12-14T17:00:00Z')), { pinged: 1, skipped: 0 });
+test('a Minecraft server alone has no place on Discord and no ping – the ping comes once, when they get a post', async () => {
+  const guild = await server();
+  const { partner: p, warning } = await partners.add(guild, minecraft(), OWNER);
+  assert.deepEqual([p.discord, p.pinged, warning], [null, null, null]);
+  await partners.update(guild, p.id, minecraft({ kind: 'both', invite: addRemoteInvite({ name: 'Tylko MC', members: 40 }).url }), OWNER);
+  assert.equal(pingsIn(place(guild, p)).length, 1);
+  await partners.update(guild, p.id, minecraft({ kind: 'both', invite: p.discord.invite, description: 'Jeszcze raz.' }), OWNER);
+  assert.equal(pingsIn(place(guild, p)).length, 1);
 });
 
-test('a streamer\'s channel (the kind „streamer”, under 🎥 STREAMERZY) gets the ping too – in its own words, with or without a server of their own', async () => {
-  const solo = await guild.channels.create({ name: 'streamik' });
-  const ekipa = await guild.channels.create({ name: 'ekipa' });
-  db.guild(guild.id).partners.push(
-    { id: 's1', name: 'Streamik', kind: 'streamer', discord: { invite: null, code: null, guildId: null, guildName: null, guildIcon: null, memberCount: null, channelId: solo.id, messageId: '1' }, streamer: { twitch: 'streamik' } },
-    { id: 's2', name: 'Ekipa', kind: 'streamer', discord: { invite: 'https://discord.gg/ekipa', code: 'ekipa', guildId: '7', guildName: 'Ekipa', guildIcon: null, memberCount: 12, channelId: ekipa.id, messageId: '2' }, streamer: { kick: 'ekipa' } },
-  );
-  assert.deepEqual(await pings.round(guild, at('2026-12-11T17:00:10Z')), { pinged: 4, skipped: 0 }, 'the two partners and the two streamers');
-  assert.deepEqual([kraina.messageList.length, wioska.messageList.length, solo.messageList.length, ekipa.messageList.length], [1, 1, 1, 1]);
-  const [line, note] = solo.messageList[0].body.content.split('\n');
-  assert.equal(line, `<@&${pingRole.id}> 🎥 Poznaj streamera ${require('../src/lib/config').brand.name} – **Streamik**! Linki do streamów znajdziesz na karcie wyżej.`);
-  assert.equal(note, `-# Nie chcesz tych pingów? Zdejmij rolę na <#${rolesChannel.id}>.`);
-  assert.deepEqual(solo.messageList[0].body.allowedMentions, { roles: [pingRole.id] }, 'only the role – never everyone');
-  assert.match(kraina.messageList[0].body.content, /🤝 Poznaj partnera/);
-  assert.equal(db.guild(guild.id).partners[3].discord.ping.slot, '2026-12-11');
-  // once a day there too: the next minutes add nothing, the next day replaces the ping
-  assert.deepEqual(await pings.round(guild, at('2026-12-11T17:30:00Z')), { pinged: 0, skipped: 0 });
-  assert.deepEqual(await pings.round(guild, at('2026-12-12T17:00:00Z')), { pinged: 4, skipped: 0 });
-  assert.deepEqual([solo.messageList.length, ekipa.messageList.length], [1, 1]);
-  assert.equal(db.guild(guild.id).partners[4].discord.ping.slot, '2026-12-12');
-});
-
-test('a partner that became a streamer keeps its one ping of the day; the next day\'s ping says „Poznaj streamera” – and back', async () => {
-  await pings.round(guild, at('2026-12-11T17:00:00Z'));
-  const p = db.guild(guild.id).partners[0];
-  const first = kraina.messageList[0].id;
-  p.kind = 'streamer'; // changed in the panel: the channel moved to 🎥 STREAMERZY
-  assert.deepEqual(await pings.round(guild, at('2026-12-11T17:20:00Z')), { pinged: 0, skipped: 0 }, 'no second ping the same day');
-  assert.deepEqual(kraina.messageList.map((m) => m.id), [first]);
-  assert.deepEqual(await pings.round(guild, at('2026-12-12T17:00:00Z')), { pinged: 2, skipped: 0 });
-  assert.equal(kraina.messageList.length, 1, 'the old ping deleted first');
-  assert.match(kraina.messageList[0].body.content, /🎥 Poznaj streamera .* – \*\*Kraina \\\*Craftu\\\*\*\*!/);
-  p.kind = 'discord';
-  assert.deepEqual(await pings.round(guild, at('2026-12-13T17:00:00Z')), { pinged: 2, skipped: 0 });
-  assert.equal(kraina.messageList.length, 1);
-  assert.match(kraina.messageList[0].body.content, /🤝 Poznaj partnera/);
+test('Discord does not take the ping: the partner is added all the same, the panel says so, and the next save sends it – once', async () => {
+  const guild = await server();
+  const Post = place(guild, (await partners.add(guild, discordPartner({ name: 'Szczęściarz' }), OWNER)).partner).constructor;
+  const send = Post.prototype.send; // (the card is the post's own first message – only the ping is sent)
+  Post.prototype.send = async () => { throw Object.assign(new Error('Service Unavailable'), { status: 503 }); };
+  const { partner: p, warning } = await partners.add(guild, discordPartner({ name: 'Pechowiec' }), OWNER).finally(() => (Post.prototype.send = send));
+  assert.match(warning, /^Ping partnerski nie doszedł – .*zapisz jeszcze raz/);
+  assert.equal(partners.find(guild.id, p.id), p, 'added');
+  const post = place(guild, p);
+  assert.deepEqual([pingsIn(post).length, p.pinged], [0, null]);
+  const body = discordPartner({ name: 'Pechowiec', invite: p.discord.invite });
+  assert.equal((await partners.update(guild, p.id, body, OWNER)).warning, null);
+  assert.equal(pingsIn(post).length, 1);
+  await partners.update(guild, p.id, body, OWNER);
+  assert.equal(pingsIn(post).length, 1);
 });
 
 test('no 🤝 Ping partnerski role on the server: no ping at all – never @everyone instead', async () => {
+  const guild = await server();
   const build = db.build(guild.id);
-  db.setBuild(guild.id, { ...build, roles: {} });
-  try {
-    assert.deepEqual(await pings.round(guild, at('2026-12-11T17:00:00Z')), { pinged: 0, skipped: 0, noRole: true });
-    assert.equal(kraina.messageList.length, 0);
-    // the role deleted by hand: the same
-    db.setBuild(guild.id, { ...build, roles: { pingPartners: '424242' } });
-    assert.equal((await pings.round(guild, at('2026-12-11T17:00:00Z'))).noRole, true);
-    assert.equal(wioska.messageList.length, 0);
-  } finally {
-    db.setBuild(guild.id, build);
-  }
+  db.setBuild(guild.id, { ...build, roles: { ...build.roles, pingPartners: '424242' } }); // deleted by hand
+  const { partner: p, warning } = await partners.add(guild, discordPartner({ name: 'Bez Roli' }), OWNER);
+  assert.equal(warning, null);
+  assert.equal(place(guild, p).messageList.length, 1, 'the card alone');
 });

@@ -44,7 +44,7 @@ const ROLES = [
   // „Ping giveaway” (the owner, 19 December) – named like 🤝 Ping partnerski and 🛒 Ping sklep; a server built before has
   // „🎉 Giveawaye”, renamed once at start while it still carries that name (src/features/selfroles.js renameOldPings).
   { key: 'pingGiveaways', name: '🎉 Ping giveaway', color: 0, perms: 'none', was: ['🎉 Giveawaye', '🎉 Giveaways'] },
-  // The daily partner ping at 18:00 mentions this role instead of @everyone (src/features/partnerpings.js).
+  // The ping about a new partner or streamer mentions this role instead of @everyone (src/features/partnerpings.js).
   { key: 'pingPartners', name: '🤝 Ping partnerski', color: 0, perms: 'none' },
   // The daily ping on #🔥 oferty-dnia at 12:00 mentions this role instead of @everyone (src/features/offersping.js).
   { key: 'pingShop', name: '🛒 Ping sklep', color: 0, perms: 'none' },
@@ -160,7 +160,7 @@ const CATEGORIES = [
     name: '🎥 STREAMERZY',
     profile: 'public',
     channels: [
-      text('streamers', '🎬 o-streamerach', { profile: 'readonly', posters: ['support'], topic: 'Nasi streamerzy – i jak zostać jednym z nich. Ping partnerski codziennie o 18:00 – rola na #role.', topicWas: ['Nasi streamerzy – i jak zostać jednym z nich.'], post: 'streamers' }),
+      text('streamers', '🎬 o-streamerach', { profile: 'readonly', posters: ['support'], topic: 'Nasi streamerzy – i jak zostać jednym z nich. Ping o nowym streamerze: rola Ping partnerski na #role.', topicWas: ['Nasi streamerzy – i jak zostać jednym z nich.', 'Nasi streamerzy – i jak zostać jednym z nich. Ping partnerski codziennie o 18:00 – rola na #role.'], post: 'streamers' }),
       forum('streamersForum', '🎥 streamerzy', { posters: ['support'], topic: 'Nasi streamerzy – każdy ma tu swój post: linki do streamów i informacja „🔴 na żywo”, gdy streamuje. Posty dodaje zespół. Chcesz dołączyć? Napisz ticket „Partnerstwo”.' }),
     ],
   },
@@ -172,7 +172,7 @@ const CATEGORIES = [
     name: '🤝 PARTNERSTWA',
     profile: 'public',
     channels: [
-      text('partnerships', '📋 współpraca', { profile: 'readonly', posters: ['support'], topic: 'Nasi partnerzy – i jak zostać jednym z nich. Ping partnerski codziennie o 18:00 – rola na #role.', topicWas: ['Nasi partnerzy – i jak zostać jednym z nich.'], post: 'partnerships' }),
+      text('partnerships', '📋 współpraca', { profile: 'readonly', posters: ['support'], topic: 'Nasi partnerzy – i jak zostać jednym z nich. Ping o nowym partnerze: rola Ping partnerski na #role.', topicWas: ['Nasi partnerzy – i jak zostać jednym z nich.', 'Nasi partnerzy – i jak zostać jednym z nich. Ping partnerski codziennie o 18:00 – rola na #role.'], post: 'partnerships' }),
       forum('partnersForum', '🤝 partnerzy', { posters: ['support'], topic: 'Nasi partnerzy – każdy ma tu swój post z zaproszeniem na serwer. Posty dodaje zespół. Chcesz dołączyć? Napisz ticket „Partnerstwo”.' }),
     ],
   },

@@ -201,7 +201,7 @@ test('/admin → „Edycje limitowane” in a real browser at 1366 and 390 px', 
       let asked = '';
       page.once('dialog', (d) => ((asked = d.message()), d.accept()));
       await card.getByRole('button', { name: /Zrób to/ }).click();
-      await page.locator('.draft.action.done, .draft.action', { hasText: /Edycja limitowana: Aureola: .+ do 1 marca/ }).first().waitFor();
+      await page.locator('.draft.action.done', { hasText: /Edycja limitowana: Aureola: .+ do 1 marca/ }).first().waitFor();
       assert.match(asked, /Ustawić edycję limitowaną: Aureola: .+ do 1 marca/);
       assert.equal(limited.editionOf('halo/haloneon').until, limited.polishTime(`${year}-03-01 18:00`));
       assert.deepEqual(problems, [], `${w}: Hammer AI`);

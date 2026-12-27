@@ -13,12 +13,12 @@ const profile = require('../lib/profile');
 /** Notification roles members can toggle in #roles (button id: sr:<key>). */
 const SELF_ROLES = [
   { key: 'pingAnnouncements', label: 'Ogłoszenia', icon: 'bell', description: profile.launcher ? 'ważne ogłoszenia i nowości od zespołu' : 'ważne nowości, aktualizacje i otwarcia', channel: 'announcements' },
-  // On the launcher's server it is „🎉 Ping giveaway”, like the two daily pings below (the owner, 19 December).
+  // On the launcher's server it is „🎉 Ping giveaway”, like the two pings below (the owner, 19 December).
   { key: 'pingGiveaways', label: profile.launcher ? 'Ping giveaway' : 'Giveawaye', icon: 'gift', description: 'każdy nowy giveaway', channel: 'giveaways' },
   // The third one is the server's own: the shop pings for restocks, the launcher's server for new versions.
   profile.launcher ? { key: 'pingUpdates', label: 'Aktualizacje', icon: 'rocket', description: 'każda nowa wersja launchera', channel: 'updates' } : { key: 'pingRestocks', label: 'Dostawy', icon: 'box', description: 'nowe produkty i dostawy' },
-  // The launcher's server has partners: their channels get one ping a day at 18:00 – for this role, not @everyone.
-  ...(profile.launcher ? [{ key: 'pingPartners', label: 'Ping partnerski', icon: 'group', description: 'codziennie o 18:00 – nasi partnerzy, streamerzy i ich serwery', where: 'w postach partnerów i streamerów' }] : []),
+  // The launcher's server has partners: one ping when a new one is added – for this role, not @everyone (src/features/partnerpings.js).
+  ...(profile.launcher ? [{ key: 'pingPartners', label: 'Ping partnerski', icon: 'group', description: 'nowy partner albo streamer (raz, zaraz po dodaniu)', where: 'w jego poście' }] : []),
   // …and the Sklep: one ping a day at 12:00 on #🔥 oferty-dnia (src/features/offersping.js).
   ...(profile.launcher ? [{ key: 'pingShop', label: 'Ping sklep', icon: 'cart', description: 'codziennie o 12:00 – oferty dnia w Sklepie', channel: 'offers' }] : []),
 ];
@@ -295,7 +295,7 @@ const ASK = Object.freeze({
   },
   pingUpdates: { question: 'Czy chcesz dostawać powiadomienia o nowych wersjach launchera?', detail: 'Pingniemy Cię, gdy wyjdzie nowa wersja.' },
   pingRestocks: { question: 'Czy chcesz dostawać powiadomienia o nowych produktach i dostawach?', detail: 'Pingniemy Cię przy nowych produktach i dostawach.' },
-  pingPartners: { question: 'Czy chcesz dostawać ping o naszych partnerach i streamerach?', detail: 'Raz dziennie o 18:00 – nasi partnerzy, streamerzy i ich serwery.' },
+  pingPartners: { question: 'Czy chcesz dostawać ping o naszych partnerach i streamerach?', detail: 'Pingniemy Cię raz, gdy dołączy do nas nowy partner albo streamer.' },
   pingShop: { question: 'Czy chcesz dostawać ping o ofertach dnia w Sklepie?', detail: 'Raz dziennie o 12:00 – Okazja dnia i oferty w Sklepie.' },
 });
 

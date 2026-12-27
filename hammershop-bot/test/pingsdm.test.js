@@ -234,7 +234,7 @@ test('the „Wybierz powiadomienia” card on a channel: a click opens the membe
   const card = chat.messageList.at(-1).body;
   assert.equal(chat.messageList.length, before + 1);
   assert.match(textOf(card), /Powiadomienia z /);
-  assert.match(textOf(card), /\*\*Ping partnerski\*\* – codziennie o 18:00/);
+  assert.match(textOf(card), /\*\*Ping partnerski\*\* – nowy partner albo streamer \(raz, zaraz po dodaniu\)/);
   assert.deepEqual(customIds(card), ['sr:open']);
 
   const open = await run({ guild, member: m, kind: 'button', customId: 'sr:open', channel: chat });
