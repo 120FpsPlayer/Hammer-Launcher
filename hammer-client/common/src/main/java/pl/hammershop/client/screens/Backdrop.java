@@ -80,6 +80,7 @@ public final class Backdrop {
         moon(ui, 1.08f, pan, 0.2f);
         if (Christmas.on()) Christmas.snow(ui, 1f); // snow instead of the rising sparks, over any background
         else embers(ui);
+        d.g.glassBehind();
     }
 
     /** The dark edges over a picture: top and bottom, and the left side for the main menu's buttons. */
@@ -107,9 +108,14 @@ public final class Backdrop {
         return customSize;
     }
 
-    /** Dim layer over the running game (module panel, HUD editor). */
+    /** Dim layer over the running game (module panel, HUD editor). Glass wants to see the world: there it is only a light shade. */
     public static void dim(Ui ui, float strength) {
-        ui.d.fill(0, 0, ui.w, ui.h, Draw.alpha(0xFF080503, strength));
+        if (pl.hammershop.client.ui.Glass.on()) {
+            float k = strength / 0.62f;
+            ui.d.gradient(0, 0, ui.w, ui.h * 0.5f, Draw.alpha(0xFF0C0610, 0.30f * k), Draw.alpha(0xFF0C0610, 0.16f * k));
+            ui.d.gradient(0, ui.h * 0.5f, ui.w, ui.h * 0.5f + 1, Draw.alpha(0xFF0C0610, 0.16f * k), Draw.alpha(0xFF0C0610, 0.36f * k));
+        } else ui.d.fill(0, 0, ui.w, ui.h, Draw.alpha(0xFF080503, strength));
+        ui.d.g.glassBehind();
     }
 
     public static void embers(Ui ui) {

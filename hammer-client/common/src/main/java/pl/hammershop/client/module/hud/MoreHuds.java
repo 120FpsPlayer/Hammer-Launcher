@@ -211,7 +211,7 @@ public final class MoreHuds {
         private final Setting.Bool always = bool("always_visible", false);
 
         public AttackCharge() {
-            super("attack", "attack", false, Anchor.MIDDLE);
+            super("attack", "attack", Category.COMBAT, false, Anchor.MIDDLE);
             order = 2;
         }
 

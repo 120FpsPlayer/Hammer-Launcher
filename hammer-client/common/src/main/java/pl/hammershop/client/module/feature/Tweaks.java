@@ -178,7 +178,7 @@ public final class Tweaks {
     /** No camera shake when you take damage (vanilla "Damage Tilt" at 0). */
     public static final class NoHurtCam extends Module {
         public NoHurtCam() {
-            super("nohurtcam", "hurtcam", Category.VISUAL, false);
+            super("nohurtcam", "hurtcam", Category.COMBAT, false);
         }
 
         @Override

@@ -321,8 +321,8 @@ public final class Hammer {
             WelcomeHint.render(d);
             rainDrops(d);
             warningVignettes(d);
-            // under „Menu gry” the numbers of the HUD would shine through its words (older games do not blur what is behind)
-            if (config.hudVisible && !(platform.shown() instanceof pl.hammershop.client.screens.GameMenuScreen)) {
+            UiScreen over = platform.shown();
+            if (config.hudVisible && !(over != null && over.hidesHud())) {
                 if (Modules.waypoints != null && Modules.waypoints.enabled()) Waypoints.render(d, platform.game());
                 if (Modules.crosshair != null && Modules.crosshair.enabled() && !(Modules.crosshair.hiddenInThirdPerson() && platform.cameraMode() != 0)) {
                     Modules.crosshair.render(d, g.width() / 2f, g.height() / 2f);
@@ -409,6 +409,7 @@ public final class Hammer {
         // The game draws its own effect icons in the top-right corner (helpful ones in the first row, harmful below).
         float effects = 0;
         for (Game.Effect e : game.effects()) effects = Math.max(effects, e.beneficial() ? 27 : 53);
+        HudLayout.measure(d.g);
         HudLayout.arrange(Modules.HUD, sw, sh, effects, editor);
         for (HudModule m : Modules.HUD) {
             if (!m.enabled()) continue;
@@ -450,6 +451,29 @@ public final class Hammer {
             if (screen instanceof pl.hammershop.client.screens.GameMenuScreen) pauseScreenBroken = true;
             return false;
         }
+    }
+
+    // ───────────── „Kuźnia stylów” ─────────────
+
+    /** Makes the screen of „Kuźnia stylów” – set by the module that owns it; null while this version has none. */
+    private static java.util.function.Supplier<UiScreen> styleForge;
+
+    public static void styleForge(java.util.function.Supplier<UiScreen> screen) {
+        styleForge = screen;
+    }
+
+    /** There is a „Kuźnia stylów” to open (the panel shows its entry only then). */
+    public static boolean styleForge() {
+        return styleForge != null;
+    }
+
+    /** Opens „Kuźnia stylów”; Back there leads to the screen of ours that is open now. */
+    public static void openStyleForge() {
+        if (styleForge == null) return;
+        UiScreen from = platform.shown(), screen = styleForge.get();
+        if (screen == null) return;
+        if (screen.parent == null) screen.parent = from;
+        open(screen);
     }
 
     // ───────────── screens ─────────────
@@ -833,17 +857,15 @@ public final class Hammer {
     }
 
     /**
-     * The own name tag is drawn in third person: „Mój nick pod F5”, or a title over the head – a title stands over a name.
-     * Never while streamer mode hides the nick.
+     * The own name tag is drawn in third person: „Mój nick pod F5” is on – that one switch and nothing else (a title over the
+     * head brings no name along). Never while streamer mode hides the nick.
      */
     public static boolean ownNameTag() {
         if (config == null || !config.hudVisible) return false;
         var streamer = streamer();
         if (streamer != null && streamer.hideNick()) return false;
         var m = Modules.ownName;
-        if (m != null && m.enabled()) return true;
-        var titles = Modules.titles;
-        return titles != null && titles.ownName() && pl.hammershop.client.core.Titles.of(null, true) != null;
+        return m != null && m.enabled();
     }
 
     /** The frame limit while the window is (not) the active one – lower in the background when the module is on. */

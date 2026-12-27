@@ -16,8 +16,8 @@ public final class World {
     public static final class Clouds extends Module {
         /** As the game's options say, off, flat (the game's "fast") or full (its "fancy"). */
         public static final int GAME = 0, OFF = 1, FLAT = 2, FULL = 3;
-        private final Setting.Choice mode = choice("clouds_mode", GAME, "clouds_game", "clouds_off", "clouds_flat", "clouds_full");
-        private final Setting.Color color = color("clouds_color", 0xFFFFFFFF, true);
+        private final Setting.Choice mode = choice("clouds_mode", FULL, "clouds_game", "clouds_off", "clouds_flat", "clouds_full");
+        private final Setting.Color color = color("clouds_color", 0xFFFFDCC2, true);
         private final Setting.Slider height = slider("clouds_height", 0f, -64f, 128f, 8f, "");
 
         public Clouds() {

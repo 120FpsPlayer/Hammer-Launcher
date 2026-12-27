@@ -11,7 +11,7 @@ import pl.hammershop.client.ui.Draw;
 /** W A S D, mouse buttons (with CPS) and the space bar – lit while pressed, with a short fade. */
 public final class Keystrokes extends HudModule {
     private static final float K = 20;
-    private static final float GAP = 2;
+    private static final float GAP = 2.5f;
 
     private final Setting.Bool mouse = bool("mouse_buttons", true);
     private final Setting.Bool cps = bool("show_cps", true);
@@ -52,7 +52,7 @@ public final class Keystrokes extends HudModule {
         }
         if (space.on()) {
             float a = fade(6, c.platform.moveKey(Move.JUMP), dt);
-            c.d.rrect(0, y, w, 10, 2.5f, Draw.mix(backgroundColor.get(), pressed.argb(), a));
+            c.key(0, y, w, 10, backgroundColor.get(), pressed.argb(), a);
             c.d.rrect(w / 2f - 12, y + 4, 24, 2, 1, Draw.mix(text.argb(), 0xFF2A1405, a));
             y += 10 + GAP;
         }
@@ -66,9 +66,14 @@ public final class Keystrokes extends HudModule {
 
     private void key(HudCanvas c, int i, Move key, String label, float x, float y, float w, float h, float dt) {
         float a = fade(i, c.platform.moveKey(key), dt);
-        c.d.rrect(x, y, w, h, 2.5f, Draw.mix(backgroundColor.get(), pressed.argb(), a));
+        c.key(x, y, w, h, backgroundColor.get(), pressed.argb(), a);
         String t = label != null ? label : c.platform.moveKeyName(key);
         if (t.length() > 6) t = t.substring(0, 6);
+        if (c.glass() && c.smooth) {
+            float size = label != null ? 7.4f : 9f;
+            c.bold(t, x + (w - c.boldWidth(t, size)) / 2f, y + (h - size) / 2f, size, Draw.mix(text.argb(), 0xFF2A1405, a), a < 0.5f);
+            return;
+        }
         float tw = c.textWidth(t);
         c.text(t, x + (w - tw) / 2f, y + (h - 8) / 2f, Draw.mix(text.argb(), 0xFF2A1405, a), a < 0.5f);
     }

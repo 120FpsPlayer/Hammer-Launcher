@@ -85,19 +85,27 @@ public final class BreakReminder extends HudModule {
         String title = "☕ " + Lang.t("break.title");
         String text = Lang.t("break.text", time(c.editor ? Math.round(every.value()) : minutes));
         String hint = Lang.t("break.tip." + (c.editor ? 0 : tip));
-        float w = Math.max(c.textWidth(title), Math.max(c.textWidth(text), c.textWidth(hint))) + 24;
-        float h = 40;
+        boolean glass = c.glass();
+        float w = Math.max(c.textWidth(title), Math.max(c.textWidth(text), c.textWidth(hint))) + (glass ? 30 : 24);
+        float h = glass ? 46 : 40;
         float slide = (1f - a) * -6f;
         c.d.push();
         c.d.translate(0, slide);
-        c.d.rrect(0, 0, w, h, 5, Draw.alpha(0xE0201610, a));
-        c.d.frame(0, 0, w, h, 5, 1, Draw.alpha(0xFFFFB347, a * 0.55f));
-        c.d.fill(6, 1, w - 12, 1, Draw.alpha(0xFFFFD9A0, a * 0.5f));
         float pulse = 0.75f + 0.25f * (float) Math.sin(System.currentTimeMillis() / 260.0);
-        c.d.fill(0, 6, 2, h - 12, Draw.alpha(0xFFFFB347, a * pulse));
+        if (glass) {
+            c.d.shadow(0, 0, w, h, 9, Draw.alpha(0xFFFFB347, 0.24f * a * pulse));
+            c.plate(0, 0, w, h, 0xFFB56A14, a);
+            c.d.rrect(8, 10, 2.4f, h - 20, 1.2f, Draw.alpha(0xFFFFD27A, a * pulse));
+            c.d.translate(5, 3);
+        } else {
+            c.d.rrect(0, 0, w, h, 5, Draw.alpha(0xE0201610, a));
+            c.d.frame(0, 0, w, h, 5, 1, Draw.alpha(0xFFFFB347, a * 0.55f));
+            c.d.fill(6, 1, w - 12, 1, Draw.alpha(0xFFFFD9A0, a * 0.5f));
+            c.d.fill(0, 6, 2, h - 12, Draw.alpha(0xFFFFB347, a * pulse));
+        }
         c.text(title, 12, 5, Draw.alpha(0xFFFFD27A, a), true);
         c.text(text, 12, 17, Draw.alpha(0xFFFFFFFF, a), true);
-        c.text(hint, 12, 28, Draw.alpha(0xFFC9B9A6, a), true);
+        c.text(hint, 12, 28, Draw.alpha(glass ? 0xDCFFF0E0 : 0xFFC9B9A6, a), true);
         c.d.pop();
         c.size(w, h);
     }

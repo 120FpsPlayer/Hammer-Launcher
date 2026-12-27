@@ -3,6 +3,7 @@ package pl.hammershop.client.module.hud;
 import pl.hammershop.client.module.HudCanvas;
 import pl.hammershop.client.module.HudModule;
 import pl.hammershop.client.module.Setting;
+import pl.hammershop.client.ui.Draw;
 
 /** The frame rate of the last seconds as a graph, with the lowest value – a dip is easy to spot. */
 public final class FpsGraph extends HudModule {
@@ -53,8 +54,10 @@ public final class FpsGraph extends HudModule {
         }
         if (count == 0 && c.editor) for (int i = 0; i < SAMPLES; i++) add(200 + 40 * (float) Math.sin(i * 0.45) - (i % 13 == 7 ? 110 : 0));
 
-        float w = SAMPLES * 2 + 8;
-        float h = 40;
+        boolean glass = c.glass();
+        float pad = glass && background.on() ? 8 : 4;
+        float w = SAMPLES * 2 + 2 * pad;
+        float h = glass ? 46 : 40;
         if (background.on()) c.plate(w, h, backgroundColor.get());
         float min = Float.MAX_VALUE;
         float max = 0;
@@ -66,21 +69,24 @@ public final class FpsGraph extends HudModule {
             sum += v;
         }
         float avg = count == 0 ? 0 : sum / count;
-        c.text("FPS " + (count == 0 ? c.game.fps() : Math.round(at(count - 1))), 4, 3, 0xFFFFFFFF, true);
+        float ty = glass ? 6 : 3;
+        c.text("FPS " + (count == 0 ? c.game.fps() : Math.round(at(count - 1))), pad, ty, 0xFFFFFFFF, true);
         if (lowest.on() && count > 0) {
             String low = "min " + Math.round(min);
-            c.text(low, w - 4 - c.textWidth(low), 3, 0xFFC8C8C8, true);
+            c.text(low, w - pad - c.textWidth(low), ty, glass ? 0xCCFFF0E0 : 0xFFC8C8C8, true);
         }
         float top = Math.max(30f, max * 1.1f);
-        float gy = 14;
-        float gh = h - gy - 4;
+        float gy = glass ? 18 : 14;
+        float gh = h - gy - (glass ? 7 : 4);
         int color = graphColor.argb();
         for (int i = 0; i < count; i++) {
             float v = at(i);
             float bar = Math.max(1f, Math.round(gh * Math.min(1f, v / top)));
             // A dip stands out: under half of the average is red, under four fifths yellow.
             int tint = v < avg * 0.5f ? 0xFFFF6B6B : v < avg * 0.8f ? 0xFFFFD43B : color;
-            c.d.fill(4 + (SAMPLES - count + i) * 2, gy + gh - bar, 2, bar, tint);
+            float bx = pad + (SAMPLES - count + i) * 2;
+            if (glass) c.d.gradient(bx, gy + gh - bar, 2, bar, tint, Draw.alpha(tint, 0.30f));
+            else c.d.fill(bx, gy + gh - bar, 2, bar, tint);
         }
         c.size(w, h);
     }

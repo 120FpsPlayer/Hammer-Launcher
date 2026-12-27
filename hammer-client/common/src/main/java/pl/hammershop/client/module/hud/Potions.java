@@ -40,16 +40,18 @@ public final class Potions extends HudModule {
             times[i] = e.infinite() ? "∞" : Fmt.clock(e.ticks() / 20);
             w = Math.max(w, c.textWidth(names[i]) + c.textWidth(times[i]) + 10);
         }
-        w += 18;
-        float h = effects.size() * 11 + 4;
+        float pad = c.glass() && background.on() ? 4 : 0;
+        w += 18 + 2 * pad;
+        float h = effects.size() * 11 + 4 + pad * 0.8f;
         if (background.on()) c.plate(w, h, backgroundColor.get());
         for (int i = 0; i < effects.size(); i++) {
             Game.Effect e = effects.get(i);
-            float y = 3 + i * 11;
-            c.d.rrect(4, y + 1, 6, 6, 2, 0xFF000000 | e.rgb());
-            c.text(names[i], 14, y, text.argb(), true);
+            float y = 3 + i * 11 + pad * 0.5f;
+            if (pad > 0) c.d.glow(7 + pad, y + 4, 7, Draw.alpha(0xFF000000 | e.rgb(), 0.45f));
+            c.d.rrect(4 + pad, y + 1, 6, 6, pad > 0 ? 3 : 2, 0xFF000000 | e.rgb());
+            c.text(names[i], 14 + pad, y, text.argb(), true);
             boolean ending = blink.on() && !e.infinite() && e.ticks() < 200 && (System.currentTimeMillis() / 300) % 2 == 0;
-            c.text(times[i], w - 4 - c.textWidth(times[i]), y, ending ? Draw.alpha(time.argb(), 0.35f) : time.argb(), true);
+            c.text(times[i], w - 4 - pad - c.textWidth(times[i]), y, ending ? Draw.alpha(time.argb(), 0.35f) : time.argb(), true);
         }
         c.size(w, h);
     }

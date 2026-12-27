@@ -54,7 +54,7 @@ public final class FxModules {
         private final Setting.Bool sound = head("kill_more", bool("kill_sound", true));
 
         public KillEffects() {
-            super("killfx", "skull", Category.VISUAL);
+            super("killfx", "skull", Category.COMBAT);
             color.shown = ownColor::on;
         }
 
@@ -97,7 +97,7 @@ public final class FxModules {
         private final Setting.Slider volume = slider("hit_volume", 0.6f, 0.1f, 1f, 0.05f, "%");
 
         public HitEffects() {
-            super("hitfx", "star", Category.VISUAL);
+            super("hitfx", "star", Category.COMBAT);
             color.shown = ownColor::on;
             volume.shown = () -> sound.get() != 0;
         }
@@ -148,7 +148,7 @@ public final class FxModules {
         private final Setting.Bool weaponOnly = bool("trail_weapon", false);
 
         public SwordTrailModule() {
-            super("swordtrail", "attack", Category.VISUAL);
+            super("swordtrail", "attack", Category.COMBAT);
             color.shown = () -> style.get() == SwordTrail.SOLID || style.get() == SwordTrail.GRADIENT;
             color2.shown = () -> style.get() == SwordTrail.GRADIENT;
         }

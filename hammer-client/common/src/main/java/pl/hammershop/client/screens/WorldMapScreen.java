@@ -7,6 +7,7 @@ import pl.hammershop.client.core.Waypoints;
 import pl.hammershop.client.module.Modules;
 import pl.hammershop.client.ui.Draw;
 import pl.hammershop.client.ui.Font;
+import pl.hammershop.client.ui.Glass;
 import pl.hammershop.client.ui.Theme;
 import pl.hammershop.client.ui.Ui;
 import pl.hammershop.client.ui.UiScreen;
@@ -54,7 +55,10 @@ public class WorldMapScreen extends UiScreen {
         }
         if (Double.isNaN(cx)) center(g);
         float in = ui.enter(0f, 0.25f);
-        d.fill(0, 0, ui.w, ui.h, Draw.alpha(0xFF0B0907, 0.94f * in));
+        if (Glass.on()) {
+            Backdrop.dim(ui, 0.62f * in);
+            Glass.panel(d, 5, 5, ui.w - 10, ui.h - 10, 13, in);
+        } else d.fill(0, 0, ui.w, ui.h, Draw.alpha(0xFF0B0907, 0.94f * in));
 
         float m = 12;
         float top = 50;
@@ -84,6 +88,7 @@ public class WorldMapScreen extends UiScreen {
 
         // the map
         d.panel(mx - 1, my - 1, mw + 2, mh + 2, 10, 0xFF15110D, Theme.LINE);
+        if (Glass.on()) d.rrect(mx, my, mw, mh, Glass.round(10), 0x99120A16); // the land is drawn on dark glass, or its colours would drown
         boolean over = ui.hover(mx, my, mw, mh);
         input(ui, over, mx, my, mw, mh);
         d.clip(mx, my, mw, mh);
