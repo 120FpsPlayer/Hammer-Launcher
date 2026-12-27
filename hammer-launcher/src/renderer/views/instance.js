@@ -123,7 +123,7 @@
       }).catch(() => clear(worldsBox.querySelector('.hub-list'), none('Nie ma tu jeszcze światów.')));
       api.gallery.list(i.id).then((list) => {
         const box = shotsBox.querySelector('.hub-shots');
-        clear(box, list?.length ? list.slice(0, 4).map((x) => h('button.sum-shot', { type: 'button', title: 'Otwórz w Galerii', onclick: () => go('shots') }, h('img', { src: x.url, alt: '', loading: 'lazy', decoding: 'async' }))) : none('Zrzuty z gry (klawisz F2) pojawią się tutaj.'));
+        clear(box, list?.length ? list.slice(0, 6).map((x) => h('button.sum-shot', { type: 'button', title: 'Otwórz w Galerii', onclick: () => go('shots') }, h('img', { src: x.url, alt: '', loading: 'lazy', decoding: 'async' }))) : none('Zrzuty z gry (klawisz F2) pojawią się tutaj.'));
       }).catch(() => clear(shotsBox.querySelector('.hub-shots'), none('Zrzuty z gry (klawisz F2) pojawią się tutaj.')));
       clear(
         host,
