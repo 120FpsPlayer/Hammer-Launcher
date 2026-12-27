@@ -545,6 +545,50 @@ public interface Platform {
         return null;
     }
 
+    // ───────────── the game's pictures („Kuźnia stylów”, „Przekuwanie”) ─────────────
+
+    /**
+     * One picture as the game loaded it (from its own files or the player's resource packs), with the smaller copies it
+     * keeps for things far away: levels[0] is the picture itself, `rowW` pixels a row, levels[n] is rowW &gt;&gt; n wide.
+     * An animated picture holds all its frames, w × h each; otherwise w × h is all of it. ARGB; never to be written into.
+     */
+    record Picture(int w, int h, int rowW, int[][] levels) {
+        public int height() {
+            return levels[0].length / rowW;
+        }
+    }
+
+    /** A picture file as it lies in a resource pack: all of it, ARGB. */
+    record Raw(int w, int h, int[] argb) {
+    }
+
+    /**
+     * The game's own pictures, read and painted over in place – in the very textures the game draws from, so a new look is
+     * there with the next frame: no reload, no pack, nothing written to the disk. Only for the player's own screen. All
+     * calls come from the game's thread.
+     */
+    interface Textures {
+        /** The picture the game has under this name („item/diamond_sword”, „block/stone”, „entity/end_crystal/end_crystal” – the names since 1.13), as loaded; null when there is none. */
+        Picture picture(String id);
+
+        /** Shows these pixels in its place (levels as in {@link Picture}, the same sizes), or with null the game's own again. False when it could not. */
+        boolean paint(String id, int[][] levels);
+
+        /** Goes up when the game has loaded its pictures anew (another resource pack): everything painted is gone then. */
+        int generation();
+
+        /** A picture file ("minecraft:textures/item/bow.png", "hammerclient:textures/…") from the packs in use; null when there is none. */
+        Raw file(String path);
+
+        /** A text file ("minecraft:models/item/handheld.json") from the packs in use; null when there is none. */
+        String text(String path);
+    }
+
+    /** The game's pictures, or null where they cannot be reached. */
+    default Textures textures() {
+        return null;
+    }
+
     /** Features that need hooks a game version may lack; modules for unsupported ones are hidden. */
     default boolean supports(Feature feature) {
         return true;
@@ -599,7 +643,15 @@ public interface Platform {
         /** „Menu gry”: the game's pause menu can be read and pressed for our own screen ({@link #pauseBook}). */
         PAUSE_SCREEN,
         /** The game's loading screens can be painted over with ours ({@code screens/LoadingScreen}). */
-        LOADING_SCREENS
+        LOADING_SCREENS,
+        /** „Kuźnia stylów”: the game's pictures can be painted over in place ({@link #textures}). */
+        STYLES,
+        /** … things in a hand can be drawn bigger, bright in the dark and with a light round them (and reforged item skins at all). */
+        STYLE_HANDS,
+        /** … an End Crystal can be drawn bigger, turning faster and with a light round it. */
+        STYLE_CRYSTAL,
+        /** … particles take the colours and the size of a style. */
+        STYLE_PARTICLES
     }
 
     enum Vanilla {
