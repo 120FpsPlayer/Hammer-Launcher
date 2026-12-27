@@ -229,7 +229,7 @@ public final class Pets {
      * see all of it (from outside it stays close by their side).
      */
     static void follow(String owner, String petId, double x, double y, double z, float bodyYaw, boolean shown, Floor floor, int act, float seconds, String with, boolean eyes) {
-        Cosmetics.Item item = Cosmetics.item(Cosmetics.valid(Cosmetics.PET, petId));
+        Cosmetics.Item item = Cosmetics.item(Cosmetics.PET, petId);
         if (item == null) return;
         Pet p = PETS.computeIfAbsent(owner, Pet::new);
         p.seen = tick;

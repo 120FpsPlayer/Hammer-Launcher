@@ -9,7 +9,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { EventEmitter } = require('node:events');
 const { createServices } = require('../src/main/services');
-const { loadCosmetics, cleanLook, idsOf, ITEM_SKIN_SLOTS } = require('../src/main/cosmetics');
+const { loadCosmetics, fileOf, cleanLook, idsOf, ITEM_SKIN_SLOTS } = require('../src/main/cosmetics');
 const { loadCapes } = require('../src/main/capes');
 const { sanitize, plusOnly } = require('../src/main/settings');
 const { tmpDir, plusKeys } = require('./helpers');
@@ -91,6 +91,24 @@ const WARDROBE = {
   aura: ['magiccircle', 'stars', 'planets', 'bubble', 'lanterns', 'firering', 'energyrings', 'stormcloud', 'heartaura', 'blizzard', 'butterflies', 'musicaura'],
 };
 const BARE = { ...({ shirt: '', pants: '', shoes: '', hands: '', neck: '', face: '', back: '', aura: '' }), shield: '', axe: '', trident: '', title: '', entrance: '' };
+
+test("a season's things: an id belongs to its slot, their pictures have a name of their own, the season is passed on", () => {
+  const dir = tmpDir('season');
+  const file = path.join(dir, 'cosmetics.json');
+  const place = { x: 0, y: 0, w: 4, h: 4 };
+  fs.writeFileSync(file, JSON.stringify([
+    { id: 's1phoenix', slot: 'wings', file: 'wings_s1phoenix', season: 1, name: 'Skrzydła Feniksa', front: place, back: place },
+    { id: 's1phoenix', slot: 'pet', file: 'pet_s1phoenix', season: 1, name: 'Mały feniks', front: place, back: place },
+    { id: 's1phoenix', slot: 'pet', name: 'jeszcze raz', front: place, back: place },
+    { id: 'angel', slot: 'wings', name: 'Anielskie', file: '../../x', season: -1, front: place, back: place },
+  ]));
+  const list = loadCosmetics(file);
+  assert.deepEqual(list.map((c) => [c.slot, c.id, fileOf(c), c.season]), [['wings', 's1phoenix', 'wings_s1phoenix', 1], ['pet', 's1phoenix', 'pet_s1phoenix', 1], ['wings', 'angel', 'angel', undefined]]);
+  assert.deepEqual(['wings', 'pet'].map((slot) => cleanLook({ wings: 's1phoenix', pet: 's1phoenix' }, list)[slot]), ['s1phoenix', 's1phoenix']);
+  const capes = path.join(dir, 'capes.json');
+  fs.writeFileSync(capes, JSON.stringify([{ id: 's1phoenix', name: 'Peleryna Feniksa', frames: 24, fps: 12, season: 1 }, { id: 'gold', name: 'Złota' }]));
+  assert.deepEqual(loadCapes(capes).map((c) => c.season), [1, undefined]);
+});
 
 test('the list: wings, a halo, hats, pets and trails from cosmetics.json – the pictures for the tiles and the skin preview are there', () => {
   // (the titles and entrances after them: test/plusset.test.js)
