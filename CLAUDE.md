@@ -11,8 +11,9 @@ AI panel („Jarvis”) begins with nothing else.
   390 px wide for UI), do not just describe it.
 
 ## What is in this repository (PUBLIC on GitHub – view only, see the licence note below)
-- `hammer-launcher/` – the Electron launcher for Windows (the branch is on **2.0.7** with **Hammer Client 3.0.4** – the chat
-  with friends, see „On the branch for 2.0.7” below; **2.0.6 is published** – 26 December, 17:50 UTC, the 33d12d2 build with
+- `hammer-launcher/` – the Electron launcher for Windows (the branch is on **2.0.8**, nothing new in it yet; **2.0.7 is
+  published** – 27 December, 15:55 UTC, the 1a277f3 build with **Hammer Client 3.0.4**, the chat with friends, see „2.0.7 – published”
+  below, the bot deployed the same day; **2.0.6 was published** – 26 December, 17:50 UTC, the 33d12d2 build with
   **Hammer Client 3.0.3**, everything under „2.0.6 – published” and „Also in 2.0.6”; **2.0.5 was published** – 20 December, 16:52 UTC, with
   **Hammer Client 3.0.2**, described in „2.0.5 – published” below; **2.0.4 was published** – 19 December, 21:51 UTC,
   with **Hammer Client 3.0.2**, described in „2.0.4 – published” below; **2.0.3 was published** – 19 December, 12:46 UTC,
@@ -68,7 +69,7 @@ AI panel („Jarvis”) begins with nothing else.
   `%APPDATA%\.hammer-launcher`, install again; the owner reports each new version at microsoft.com/wdsi/filesubmission
   as „Incorrectly detected as malware” until there is a paid code-signing certificate). The live version is in
   `https://hammerclient.com/updates/latest.yml`, check it before saying what is published – its sha512 is printed in
-  the CI log of the build it came from. The owner publishes himself; once 2.0.7 is published move the branch to 2.0.8,
+  the CI log of the build it came from. The owner publishes himself; once 2.0.8 is published move the branch to 2.0.9,
   and bump Hammer Client only when the mod itself changed). **In 1.0.7** (the owner, 12 December: „nie działa smuga”
   on every version): Hammer+ trails show whatever the game's „Cząsteczki” setting is – „Minimalne” (the launcher's
   „Maks. FPS” and „Słaby komputer” presets) dropped every trail particle and „Zmniejszone” a third, so the trail now
@@ -1542,8 +1543,7 @@ AI panel („Jarvis”) begins with nothing else.
   in /admin, no `/api/admin/roadmap`; after „Wdróż” the bot deletes the old channel with its card once at start
   (`src/features/roadmap.js` `removeRetiredRoadmap`, like „Gra teraz”), `/zbuduj tylko:update` removes it too. The
   „kiedy update?” chat hint points to #aktualizacje and #aktualności. Do not bring it back.
-- **On the branch for 2.0.7** (launcher 2.0.7 + **Hammer Client 3.0.4**; the bot side needs „Wdróż” **together with publishing
-  2.0.7** – the site and the Discord texts describe it) – **„Czat”** (the owner, 26 December: „dodać czat między znajomymi i dodanie grupy …
+- **2.0.7 – published** (27 December, 15:55 UTC, launcher 2.0.7 + **Hammer Client 3.0.4**; the bot side deployed the same day) – **„Czat”** (the owner, 26 December: „dodać czat między znajomymi i dodanie grupy …
   żeby dało się pisać w launcherze i w kliencie”; asked about the hosting: his WispByte server is enough):
   - **Rules** (`hammershop-bot/src/web/chat.js`, all routes in its head comment; storage `chatstore.js`): only friends write to each other
     (`areFriends`), groups up to 20 people – the owner adds their own friends, removes, renames; the oldest member takes a group its owner left.
