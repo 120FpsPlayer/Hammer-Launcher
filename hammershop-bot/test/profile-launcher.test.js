@@ -270,7 +270,7 @@ test('the website: the front page is the launcher\'s, with its mark and the name
   // The page's old addresses lead to the front page (test/pages-launcher.test.js has the rest); nothing → a real 404.
   for (const old of ['/launcher', '/launcher.html', '/index.html']) {
     const res = await fetch(base + old, { redirect: 'manual' });
-    assert.deepEqual([res.status, res.headers.get('location')], [302, '/'], old);
+    assert.deepEqual([res.status, res.headers.get('location')], [301, '/'], old);
   }
   assert.equal((await fetch(`${base}/cokolwiek`)).status, 404);
   for (const page of ['/admin', '/admin.html']) {

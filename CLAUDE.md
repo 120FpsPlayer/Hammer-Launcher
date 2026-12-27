@@ -1297,6 +1297,10 @@ AI panel („Jarvis”) begins with nothing else.
     8 purchases, „Kopiuj link z kodem”. Never who bought and never money. Daily numbers of „Wspieraj twórcę” are kept from
     this deploy on (`support.days`, 60 days), older ones only in the total.
   Ran only against the fakes, in Chromium at 1366 / 390.
+- **Google Search Console** (the owner, 27 December: the mail „Sida med omdirigering” / „Strona zawiera przekierowanie”): http://, www. and the
+  old addresses (/hammer-client, /wyglad, /launcher…) lead to the real pages on purpose – that is a note, not an error, and „Sprawdź poprawkę” there
+  can never pass. Pages that moved answer 301 (`movedTo` in `server.js`), www. and http:// 308, everything of the moment (sign-in, download,
+  back from Stripe) 302. The sitemap holds only addresses that answer 200.
 - Bot side, live after „Wdróż” (no launcher needed): **promo and creator codes** for Hammer+ – a field under the nick
   in the website's Hammer+ window with the final price worked out (`/hammer-plus?kod=X` fills it), made in /admin →
   „Kody” or with Hammer AI (`kod_rabatowy`); the rules live in `hammershop-bot/src/web/codes.js` (`test/codes.test.js`).

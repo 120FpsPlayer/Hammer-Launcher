@@ -103,9 +103,9 @@ test('the shop keeps its front page and its own unknown addresses; under /launch
   }
   // The sources are not files of the site; the old file name leads to the start page.
   for (const raw of ['/layout.html', '/start.html', '/pages/start.html', '/web/pages/start.html']) assert.doesNotMatch((await get(raw)).body, /\{\{main\}\}|\{\{base\}\}|<!--shop-->/, raw);
-  assert.deepEqual([(await get('/launcher.html')).status, (await get('/launcher.html')).location], [302, '/launcher']);
+  assert.deepEqual([(await get('/launcher.html')).status, (await get('/launcher.html')).location], [301, '/launcher']);
   // Hammer Client and Wygląd are parts of Funkcje now – their old addresses lead to the part, the query kept.
-  assert.deepEqual([(await get('/launcher/hammer-client')).status, (await get('/launcher/hammer-client')).location], [302, '/launcher/funkcje#hammer-client']);
+  assert.deepEqual([(await get('/launcher/hammer-client')).status, (await get('/launcher/hammer-client')).location], [301, '/launcher/funkcje#hammer-client']);
   assert.equal((await get('/launcher/wyglad?connected=1')).location, '/launcher/funkcje?connected=1#wyglad');
   const funkcje = (await get('/launcher/funkcje')).body;
   assert.deepEqual([...funkcje.matchAll(/<div class="part" id="([a-z-]+)">/g)].map((m) => m[1]), ['launcher', 'hammer-client', 'wyglad']);

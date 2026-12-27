@@ -164,6 +164,8 @@ function send(res, status, body, headers = {}) {
 }
 const fail = (res, status, error) => send(res, status, { error });
 const redirect = (res, to, cookies = []) => send(res, 302, '', { location: to, 'set-cookie': cookies, 'cache-control': 'no-store' });
+/** An address that has moved for good (/wyglad → /funkcje#wyglad): 301, so search engines let go of the old one. Browsers do not keep it. */
+const movedTo = (res, to) => send(res, 301, '', { location: to, 'cache-control': 'no-store' });
 
 function cookies(req) {
   return Object.fromEntries(
@@ -982,7 +984,7 @@ function serveStatic(req, res, pathname) {
   // a real 404. The addresses of the one long page it used to be lead to the page that has that part now.
   const hit = pages.resolve(pathname);
   const query = new URL(req.url, 'http://local').search;
-  if (hit?.redirect) return redirect(res, hit.redirect + query + (hit.hash ? `#${hit.hash}` : '')); // (/wyglad → /funkcje#wyglad)
+  if (hit?.redirect) return movedTo(res, hit.redirect + query + (hit.hash ? `#${hit.hash}` : '')); // (/wyglad → /funkcje#wyglad)
   if (hit?.player) {
     // /u/<nick>: a player's public profile (src/web/profiles.js) – a plain 404 when there is none (private, not linked …)
     if (limited(req, 'profile-page', 120)) return fail(res, 429, 'Zwolnij trochę i spróbuj ponownie.');

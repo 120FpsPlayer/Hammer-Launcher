@@ -250,7 +250,8 @@ test('old addresses: what the server can see goes to the page that has that part
     ['/?payment=cancelled', '/hammer-plus?payment=cancelled'],
   ]) {
     const res = await call('GET', old);
-    assert.deepEqual([res.status, res.location], [302, to], old);
+    // moved for good (301: search engines let go of the old address) – only the way back from a payment is of the moment
+    assert.deepEqual([res.status, res.location], [old.startsWith('/?payment=') ? 302 : 301, to], old);
   }
   const viaOld = await call('GET', '/launcher?payment=return&session_id=cs_test_1');
   assert.equal(viaOld.location, '/?payment=return&session_id=cs_test_1'); // … and from there to /hammer-plus, as above
