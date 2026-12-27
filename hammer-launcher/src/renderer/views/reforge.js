@@ -1,0 +1,368 @@
+'use strict';
+/* Sklep → „Przekuwanie” (main: reforge.js; the website: hammershop-bot/src/web/reforge.js): an own colour, a glow, specks and an
+   engraved word on a look one has for good. Each extra is paid once per thing, then changed as often as one likes; the game draws
+   it for the player and for everybody with Hammer Client.
+
+   The page is the forge: the player's own figure twice – „Przed” with the thing as everybody has it, „Po” with what is being
+   picked right now, live –, the anvil between them, the four extras in the dock. Trying costs nothing, on any thing of the
+   Sklep; only „Przekuj” pays, and only on one's own. HS.reforgeUi.open('wings/dragon') opens it on a thing. */
+
+(() => {
+  const { api, h, clear, icon, fmt, bus, state, attempt } = HS;
+  const FORGE = window.HS_FORGE;
+  const ui = () => HS.shopUi;
+  const SCENE = 'przekuwanie';
+  const TRY = 'wings/dragon'; // what one looks at first with nothing of one's own
+
+  /** Ready colours for the dye and the glow: [hex, name]. */
+  const COLORS = [['ff3b46', 'Czerwony'], ['ff7a1f', 'Pomarańczowy'], ['ffc83a', 'Złoty'], ['3ae07a', 'Zielony'], ['2fd6c3', 'Morski'], ['38b6ff', 'Błękitny'], ['5a6bff', 'Niebieski'], ['a86bff', 'Fioletowy'], ['ff5cc8', 'Różowy'], ['f4f6fb', 'Biały'], ['20242e', 'Czarny']];
+  /** The specks round a thing: name, icon. */
+  const SPECKS = { sparks: ['Iskry', icon('sparkles')], snow: ['Śnieg', HS.line('snow')], hearts: ['Serca', icon('heart')], stars: ['Gwiazdy', HS.line('star')], bubbles: ['Bąble', HS.line('bubble')], leaves: ['Liście', HS.line('leaf')], notes: ['Nuty', icon('music')], embers: ['Żar', HS.line('flame')] };
+  const EXTRAS = {
+    color: ['Kolor', 'dowolny – zmieniasz go potem, ile chcesz', 'drop'],
+    glow: ['Blask', 'rzecz świeci w Twoim kolorze', 'star'],
+    specks: ['Cząsteczki', 'lecą wokół rzeczy', 'flame'],
+    text: ['Napis', 'nick albo słowo wykute na przedmiocie', 'sword'],
+  };
+
+  let picked = null; // the thing on the anvil, '<kind>/<id>'
+  api.on?.('reforge:update', (st) => bus.emit('reforge', st));
+
+  function render(root) {
+    let alive = true;
+    let failed = null;
+    let forge = null; // { on, prices, things }
+    let held = null; // what the account has for good, by list (codes.state().unlocked)
+    let draft = {}; // what is picked now { color, glow, specks, text }
+    let choosing = false; // the list of things is open
+    let words = '';
+    let others = false; // …with things that are not one's own
+    const views = { left: null, right: null };
+    const boxes = { left: h('div.rf-figure.left'), right: h('div.rf-figure.right') };
+    const plates = { left: h('div.glass.plate.rf-plate.left'), right: h('div.glass.plate.rf-plate.right.on') };
+    const head = h('div.shop-hero-text.rf-text');
+    const list = h('section.glass.rf-list', { hidden: true });
+    const dock = h('div.dock.glass.rf-dock');
+    const strike = h('span.rf-strike', { 'aria-hidden': 'true' });
+    const page = h('div.page.stage-page.rf-page', boxes.left, boxes.right, plates.left, plates.right, strike, head, list, dock);
+
+    const split = (key) => (key ? key.split('/') : [null, null]);
+    const LIST_OF = { cape: 'capes' };
+    const owned = (key) => {
+      const [kind, id] = split(key);
+      return Boolean(held && (held[LIST_OF[kind] ?? kind] ?? []).includes(id));
+    };
+    /** May this account reforge it: its own for good – or with „Hammer+ na zawsze” whatever Hammer+ gives. */
+    const mayForge = (key) => owned(key) || (ui().current()?.plusUntil === 0 && Boolean(ui().entryOf(key)?.plus));
+    const entryOf = (key) => {
+      const [kind, id] = split(key);
+      return ui().entryOf(key) ?? { key, kind, id, name: id };
+    };
+    const nameOf = (key) => ui().nameText(entryOf(key));
+    /** Every thing that can be reforged: one's own first, then the rest of the Sklep. */
+    function things() {
+      const mine = [];
+      for (const kind of FORGE.KINDS) for (const id of held?.[LIST_OF[kind] ?? kind] ?? []) if (!(kind === 'cape' && (/^item\//.test(id) || ['design', 'custom'].includes(id)))) mine.push(`${kind}/${id}`);
+      const lent = ui().current()?.plusUntil === 0;
+      const rest = (ui().current()?.catalogue ?? []).filter((e) => FORGE.KINDS.includes(e.kind) && !['cape/design', 'cape/custom'].includes(e.key) && !mine.includes(e.key)).map((e) => e.key);
+      return { mine: lent ? [...mine, ...rest.filter(mayForge)] : mine, rest: lent ? rest.filter((k) => !mayForge(k)) : rest };
+    }
+    const saved = () => forge?.things[picked] ?? { has: [], color: null, glow: null, specks: null, text: null };
+    const extras = () => FORGE.extrasOf(split(picked)[0]);
+    const toPay = () => extras().filter((k) => draft[k] && !saved().has.includes(k));
+    const cost = () => toPay().reduce((n, k) => n + (forge?.prices[k] ?? 0), 0);
+    const changed = () => extras().some((k) => (draft[k] ?? null) !== (saved()[k] ?? null));
+
+    function choose(key) {
+      picked = key;
+      const s = saved();
+      draft = Object.fromEntries(extras().map((k) => [k, s[k] ?? null]));
+      choosing = false;
+      draw();
+    }
+
+    /* ── the two figures ── */
+    let skinNow = null;
+    async function drawFigures() {
+      if (!picked) return;
+      skinNow ??= await ui().skinForPreview();
+      if (!alive) return;
+      const [kind, id] = split(picked);
+      const show = ui().figureOf(kind, id);
+      if (!show) return;
+      const after = Object.fromEntries(Object.entries(draft).filter(([, v]) => v));
+      for (const [where, names, look] of [['left', ['left', 'a'], show.look], ['right', ['right', 'b'], { ...show.look, forge: { [kind]: Object.keys(after).length ? after : null } }]]) {
+        const spot = HS.figure3d?.spot(SCENE, ...names);
+        const behind = kind === 'cape' || kind === 'back';
+        const yaw = (spot?.yaw ?? (where === 'left' ? 0.25 : -0.25)) + (behind ? Math.PI : 0);
+        const pose = ui().ITEM_KINDS.includes(kind) ? 'hero' : 'stand';
+        if (views[where]) (views[where].set(look), views[where].turn(yaw), views[where].pose(pose));
+        else
+          views[where] = HS.figure3d.mount(boxes[where], {
+            skin: { src: skinNow.src, slim: skinNow.slim, fallback: ui().mannequin() }, look, yaw, pose, drag: true, open: 0.75,
+            ...(spot ? { anchor: spot.anchor, light: spot.light } : { at: [where === 'left' ? 0.17 : 0.85, 0.68], fill: 0.34 }),
+            fallback: () => (where === 'left' ? h('div.rf-flat', HS.skinView(skinNow.src, { slim: skinNow.slim, height: 190 }), ui().pic(entryOf(picked), 96)) : null),
+          });
+      }
+      const bits = extras().filter((k) => draft[k]);
+      const WORDS = { color: 'kolor', glow: 'blask', specks: 'cząsteczki', text: 'napis' };
+      clear(plates.left, h('b', 'Przed'), h('small', h('span', nameOf(picked)), h('span', ' – jak u każdego')));
+      clear(plates.right, h('b', 'Po'), h('small', bits.length ? h('span', `Twoje: ${bits.map((k) => WORDS[k]).join(', ')}`) : h('span', 'Wybierz coś poniżej')));
+      page.style.setProperty('--rf', draft.glow ? `#${draft.glow}` : draft.color ? `#${draft.color}` : '#8fd3ff');
+    }
+
+    /* ── picking the thing ── */
+    const field = h('input.wd-search-input', { type: 'search', placeholder: 'Szukaj rzeczy…', 'aria-label': 'Szukaj rzeczy do przekucia', autocomplete: 'off', spellcheck: 'false' });
+    field.addEventListener('input', HS.debounce(() => ((words = field.value.trim()), drawList()), 120));
+    const search = h('label.wd-search', HS.line('search'), field);
+    function drawList() {
+      list.hidden = !choosing;
+      page.classList.toggle('choosing', choosing);
+      if (!choosing) return;
+      const all = things();
+      const find = HS.plain(words);
+      const fits = (key) => !find || HS.plain(`${nameOf(key)} ${ui().kindLabel(entryOf(key))}`).includes(find);
+      const mine = all.mine.filter(fits);
+      const rest = others || find || !mine.length ? all.rest.filter(fits).slice(0, 120) : [];
+      const tile = (key) => {
+        const [kind] = split(key);
+        const f = forge?.things[key];
+        return h(
+          `button.wd-tile.slot.k-${ui().ITEM_KINDS.includes(kind) ? 'item' : kind}${key === picked ? '.on.gold' : ''}`,
+          { type: 'button', 'data-thing': key, onclick: () => choose(key) },
+          h('span.wd-pic', ui().pic(entryOf(key), 72)),
+          h('b.ellipsis', { title: nameOf(key) }, nameOf(key)),
+          h('small', f?.has.length ? h('span.rf-done', icon('hammer'), h('span', 'Przekute')) : ui().kindLabel(entryOf(key))),
+          key === picked ? h('i.ok-dot', icon('check')) : null,
+        );
+      };
+      const typing = document.activeElement === field;
+      const old = list.querySelector('.wd-scroll')?.scrollTop ?? 0;
+      clear(
+        list,
+        h('header.wd-head', h('h1', 'Co przekuwasz?'), search, h('button.btn.ghost.icon', { type: 'button', title: 'Zamknij', 'aria-label': 'Zamknij', onclick: () => ((choosing = false), drawList(), drawDock()) }, icon('close'))),
+        h('div.wd-bar', h('span.wd-now', h('span', 'Twoje na zawsze'), ' ', h('b', String(mine.length))), h('span.grow'), h('label.wd-mine', HS.toggle(others, (v) => ((others = v), drawList())), h('span', 'Pokaż też inne – przymierzanie nic nie kosztuje'))),
+        h(
+          'div.wd-scroll',
+          mine.length ? h('div.wd-grid', mine.map(tile)) : h('p.wd-note', icon('info'), h('span', find ? 'Nie masz rzeczy o takiej nazwie.' : 'Przekuwasz rzeczy, które masz na zawsze – kupione, z kodu albo z sezonu. Na razie przymierz kolory na dowolnej rzeczy ze Sklepu.')),
+          rest.length ? [h('h3.wd-group', h('span', 'Ze Sklepu – na próbę')), h('div.wd-grid', rest.map(tile))] : null,
+        ),
+      );
+      list.querySelector('.wd-scroll').scrollTop = old;
+      if (typing) field.focus();
+    }
+
+    /* ── the four extras ── */
+    function swatches(k) {
+      const now = draft[k];
+      const own = now && !COLORS.some(([c]) => c === now);
+      const set = (c, quick = false) => {
+        draft = { ...draft, [k]: c };
+        if (quick) return void (drawFigures(), foot());
+        drawDock();
+        drawFigures();
+        return undefined;
+      };
+      const input = h('input', { type: 'color', value: `#${now ?? 'ff7a1f'}`, 'aria-label': `${EXTRAS[k][0]}: własny kolor` });
+      const custom = h(`label.swatch.custom${own ? '.on' : ''}`, { title: 'Własny kolor', style: own ? { '--c': `#${now}` } : null }, icon(own ? 'check' : 'plus'), input);
+      // (live while the colour is being picked: only the figure and the price follow, the picker stays open)
+      input.addEventListener('input', () => {
+        set(FORGE.hex(input.value), true);
+        custom.style.setProperty('--c', input.value);
+        custom.classList.add('on');
+      });
+      input.addEventListener('change', () => set(FORGE.hex(input.value)));
+      return h(
+        'div.swatches.rf-swatches',
+        h(`button.swatch.none${now ? '' : '.on'}`, { type: 'button', title: 'Bez', 'aria-label': `${EXTRAS[k][0]}: bez`, 'aria-pressed': String(!now), onclick: () => set(null) }, icon('close')),
+        COLORS.map(([c, name]) => h(`button.swatch${now === c ? '.on' : ''}`, { type: 'button', title: name, 'aria-label': `${EXTRAS[k][0]}: ${name}`, 'aria-pressed': String(now === c), 'data-color': c, style: { '--c': `#${c}` }, onclick: () => set(c) }, now === c ? icon('check') : null)),
+        custom,
+      );
+    }
+    function specks() {
+      const set = (id) => {
+        draft = { ...draft, specks: id };
+        drawDock();
+        drawFigures();
+      };
+      return h(
+        'div.rf-specks',
+        h(`button.rf-speck${draft.specks ? '' : '.on'}`, { type: 'button', title: 'Bez cząsteczek', 'aria-label': 'Bez cząsteczek', 'aria-pressed': String(!draft.specks), onclick: () => set(null) }, icon('close')),
+        FORGE.SPECKS.map((id) => h(`button.rf-speck.s-${id}${draft.specks === id ? '.on' : ''}`, { type: 'button', 'data-speck': id, title: SPECKS[id][0], 'aria-label': SPECKS[id][0], 'aria-pressed': String(draft.specks === id), onclick: () => set(id) }, SPECKS[id][1].cloneNode(true))),
+      );
+    }
+    function engraving() {
+      const input = h('input.input.rf-word', { maxLength: 12, value: draft.text ?? '', placeholder: 'np. GG', autocomplete: 'off', spellcheck: 'false', 'aria-label': 'Napis – od 1 do 12 znaków' });
+      const set = (v) => {
+        const word = FORGE.text(v);
+        input.classList.toggle('bad', Boolean(v.trim()) && !word);
+        draft = { ...draft, text: word };
+        drawFigures();
+        foot();
+      };
+      input.addEventListener('input', () => set(input.value));
+      const nick = FORGE.text(String(state.account?.name ?? '').replace(/_/g, '_').slice(0, 12));
+      return h('div.rf-engrave', input, nick && draft.text !== nick ? h('button.btn.sm', { type: 'button', title: 'Wstaw swój nick', onclick: () => ((input.value = nick), set(nick)) }, 'Mój nick') : null);
+    }
+    const payBox = h('div.rf-pay');
+    /** The line under the extras: what it costs now and the button. */
+    function foot() {
+      const st = ui().current();
+      const sum = cost();
+      const mine = mayForge(picked);
+      const short = Math.max(0, sum - (st?.hammers ?? 0));
+      const n = toPay().length;
+      const go = h('button.go.rf-go', { type: 'button', disabled: forge?.on === false || (mine && !changed()) }, icon('hammer'));
+      if (!mine) {
+        const e = ui().entryOf(picked);
+        go.disabled = !e || e.owned;
+        go.append(h('span', 'Najpierw kup tę rzecz'), e ? ui().coins(e.price) : '');
+        go.onclick = () => ui().itemDialog(picked, { onDone: () => refreshHeld().then(draw) });
+      } else if (short) {
+        go.disabled = false;
+        go.append(h('span', 'Brakuje Ci'), ui().coins(short));
+        go.onclick = () => ui().openPacks();
+      } else {
+        go.append(h('span', n ? 'Przekuj za' : 'Zapisz'), n ? ui().coins(sum) : '');
+        go.onclick = () => apply(go);
+      }
+      clear(payBox, h('p', icon('info'), h('span', forge?.on === false ? 'Kuźnia jest teraz zamknięta – spróbuj później.' : 'Płacisz raz za każdy dodatek. Zostaje na zawsze i widzą go inni gracze z Hammer Client.')), go);
+    }
+    function drawDock() {
+      if (!picked) return;
+      const has = saved().has;
+      const body = { color: () => swatches('color'), glow: () => swatches('glow'), specks, text: engraving };
+      const may = extras();
+      clear(
+        dock,
+        h(
+          'div.rf-extras',
+          Object.entries(EXTRAS).map(([k, [name, hint, ic]]) => {
+            const can = may.includes(k);
+            return h(
+              `div.glass-soft.rf-extra.x-${k}${draft[k] ? '.picked' : ''}${can ? '' : '.off'}`,
+              { 'data-extra': k },
+              h('div.rf-extra-head', h('span.rf-extra-ico', { style: draft[k] && ['color', 'glow'].includes(k) ? { '--c': `#${draft[k]}` } : null }, HS.line(ic)), h('div.grow', h('b', name), h('small.ellipsis', { title: hint }, can ? hint : 'tylko na przedmiotach w ręce')), !can ? null : has.includes(k) ? HS.chip('Opłacone', 'ok', 'check') : ui().coins(forge?.prices[k] ?? 0)),
+              can ? body[k]() : null,
+            );
+          }),
+        ),
+        payBox,
+      );
+      foot();
+    }
+    function drawHead() {
+      clear(
+        head,
+        h('h1', 'Przekuwanie'),
+        h('p', 'Ta sama rzecz, ale tylko Twoja'),
+        picked
+          ? h('button.glass-btn.rf-pick', { type: 'button', 'aria-expanded': String(choosing), title: 'Wybierz inną rzecz', onclick: () => ((choosing = !choosing), drawList(), choosing && setTimeout(() => field.focus(), 40)) }, h('span.rf-pick-pic', ui().pic(entryOf(picked), 40)), h('span.rf-pick-txt', h('b.ellipsis', nameOf(picked)), h('small', mayForge(picked) ? ui().kindLabel(entryOf(picked)) : 'Na próbę – jeszcze nie Twoja')), icon('chevron-down'))
+          : null,
+      );
+    }
+
+    async function apply(btn) {
+      const buy = toPay();
+      const set = Object.fromEntries(extras().filter((k) => (draft[k] ?? null) !== (saved()[k] ?? null)).map((k) => [k, draft[k] ?? null]));
+      await HS.busy(btn, async () => {
+        const res = await attempt(() => api.reforge.apply(picked, { buy, set }));
+        if (!res) return;
+        if (res.state) forge = res.state;
+        // the hammer falls: a flash on the anvil, sparks, the page trembles
+        page.classList.remove('struck');
+        void page.offsetWidth;
+        page.classList.add('struck');
+        clear(strike, ui().fx.embers(34, `strike${Date.now()}`, 260));
+        setTimeout(() => page.classList.remove('struck'), 1300);
+        HS.sound?.play?.('success');
+        HS.toast('ok', buy.length ? 'Przekute! Od teraz ta rzecz wygląda tak tylko u Ciebie.' : 'Zapisane.');
+        bus.emit('looks');
+        ui().load({ force: true }).catch(() => {});
+        draw();
+      });
+    }
+
+    function draw() {
+      if (!alive) return;
+      const st = ui().current();
+      const waiting = !picked || !forge || !st;
+      page.classList.toggle('waiting', waiting);
+      if (waiting) {
+        clear(head, h('h1', 'Przekuwanie'), h('p', 'Ta sama rzecz, ale tylko Twoja'));
+        const signed = state.account && !state.account.needsLogin;
+        return void clear(
+          dock,
+          !signed
+            ? h('div.shop-missing', HS.empty('hammer', 'Zaloguj się, żeby przekuwać', 'Przekute rzeczy są przypisane do Twojego konta Minecraft.', h('button.btn.primary', { onclick: () => HS.login() }, icon('user-plus'), 'Zaloguj się kontem Microsoft')))
+            : failed
+              ? h('div.shop-missing', HS.empty('warning', 'Kuźnia jest teraz niedostępna', failed, h('button.btn', { type: 'button', onclick: () => load() }, icon('refresh'), 'Spróbuj ponownie')))
+              : h('div.skeleton', { style: { height: '150px', width: '100%' } }),
+        );
+      }
+      drawHead();
+      drawList();
+      drawDock();
+      drawFigures();
+      return undefined;
+    }
+
+    async function refreshHeld() {
+      held = (await api.codes.state().catch(() => null))?.unlocked ?? held ?? {};
+    }
+    async function load() {
+      failed = null;
+      draw();
+      try {
+        const [kept, worn] = await Promise.all([api.reforge.state().catch(() => null), api.plus.cosmetics().catch(() => null), refreshHeld(), ui().loadLists(), ui().load()]);
+        forge = kept ?? forge;
+        if (!alive) return;
+        if (!picked) {
+          const { mine } = things();
+          // what is worn and one's own first, else the newest of one's own, else something to try on
+          picked = mine.find((key) => worn?.[split(key)[0]] === split(key)[1]) ?? mine[0] ?? (ui().entryOf(TRY) ? TRY : things().rest[0] ?? null);
+        }
+        if (picked) choose(picked);
+        const fresh = await api.reforge.refresh();
+        if (!alive) return;
+        const same = !changed();
+        forge = fresh;
+        if (picked && same) choose(picked);
+        else draw();
+      } catch (err) {
+        failed = err?.message ?? String(err);
+        draw();
+      }
+    }
+    clear(root, page);
+    load();
+    const onKey = (e) => {
+      if (e.key !== 'Escape' || !choosing || document.getElementById('modal-root')?.lastElementChild) return;
+      choosing = false;
+      drawList();
+    };
+    document.addEventListener('keydown', onKey);
+    const offs = [
+      // (never while a word is being typed: only the line with the price follows)
+      bus.on('hammers', () => (dock.contains(document.activeElement?.closest?.('input') ?? null) ? foot() : draw())),
+      bus.on('codes', () => refreshHeld().then(() => alive && drawHead())),
+      bus.on('accounts', () => ((skinNow = null), (picked = null), (forge = null), load())),
+    ];
+    return () => {
+      alive = false;
+      document.removeEventListener('keydown', onKey);
+      for (const v of Object.values(views)) v?.stop();
+      offs.forEach((off) => off());
+    };
+  }
+
+  HS.views.reforge = { title: 'Przekuwanie', icon: 'hammer', parent: 'shop', scene: SCENE, lively: true, render };
+  HS.reforgeUi = {
+    open(key) {
+      if (key) picked = key;
+      if (HS.nav?.current() === 'reforge') HS.refreshView();
+      else HS.go('reforge');
+    },
+    SPECKS,
+  };
+})();

@@ -1663,8 +1663,9 @@ void main() {
   }
   /** Where the room's picture (16 : 9, object-fit: cover) lies in the window. */
   function pictureBox() {
-    const el = document.querySelector('#scene .scene-pics') ?? document.getElementById('scene');
-    const box = el?.getBoundingClientRect() ?? { left: 0, top: 0, width: innerWidth, height: innerHeight };
+    // (where the picture lies at rest – it drifts a little after the mouse, and the figures drift with it: see drift())
+    const el = document.querySelector('#scene .scene-pics');
+    const box = el ? { left: el.offsetLeft, top: el.offsetTop, width: el.offsetWidth, height: el.offsetHeight } : { left: 0, top: 0, width: innerWidth, height: innerHeight };
     if (!(box.width > 10)) return null;
     const k = Math.max(box.width / 16, box.height / 9);
     const [w, hh] = [k * 16, k * 9];
@@ -1725,6 +1726,7 @@ void main() {
         continue;
       }
       moving = true;
+      drift(st);
       if (tune.slow && odd) continue;
       st.t0 ||= now - STILL;
       if (Math.abs(st.push) > 0.0004 && !st.dragging) {
@@ -1762,6 +1764,12 @@ void main() {
       Object.assign(st, { hostX: box.left, hostY: box.top, dirty: true });
     }
   };
+  /** The room's picture drifts a little after the mouse (js/scene.js): a figure standing in it drifts along. */
+  function drift(st) {
+    if (!st.anchored) return;
+    const t = document.querySelector('#scene .scene-pics')?.style.transform ?? '';
+    if (st.drift !== t) st.canvas.style.transform = st.drift = t;
+  }
   const resized = () => (placeHosts(), kick());
   /** Starts the loop when something on the page wants to move and nothing holds it. */
   function kick() {
@@ -1996,8 +2004,14 @@ void main() {
     stages: [...stages].map((st) => ({ painted: st.painted, wears: st.fig ? [...st.fig.pieces.map((p) => `${p.slot}/${p.item.id}`), ...(st.fig.cape ? ['cape'] : []), ...(st.fig.pet ? [`pet/${st.fig.pet.item.id}`] : []), ...[st.fig.main, st.fig.off].filter(Boolean).map((i) => `${i.slot}/${i.item.id}`), ...(st.fig.trail ? ['trail'] : [])] : null, slim: st.fig?.slim ?? null, spin: st.spin, size: [st.w, st.h], corners: frameData.count })),
     looping: Boolean(raf), held: held(),
   });
+  /** Can this computer draw it? (The context made for the answer is let go again when no figure follows.) */
+  function works() {
+    const can = Boolean(renderer());
+    if (can && !stages.size) releaseSoon();
+    return can;
+  }
   HS.figure3d = {
-    mount, me, lookFrom, spot, forget, release, load, pictureBox, debug, itemOf, POSES,
+    works, mount, me, lookFrom, spot, forget, release, load, pictureBox, debug, itemOf, POSES,
     /** For the tests and the pictures: a fixed quality instead of the computer's own pace. */
     tune: (o) => Object.assign(tune, o, { fixed: true }),
     /** One frame's drawing measured to the end (the graphics card included): milliseconds. */

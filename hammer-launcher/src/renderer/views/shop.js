@@ -1,14 +1,18 @@
 'use strict';
 /* Sklep – the shop inside the launcher (main: hammers.js; the website: hammershop-bot/src/web/shop.js). The currency is
-   młotki 🔨, kept by the website per Minecraft account. Here: the wallet, „Okazja dnia”, the daily młotki of Hammer+,
-   the catalogue in tabs (a thing bought singly stays for good; an active Hammer+ gives a starter set of them for free –
-   `plus` on an entry – and the rest for less: `plusPercent`, the price before it in `was`, `plusPrice` for a player
-   without it; „Tylko w Sklepie” are things Hammer+ has no part in), the window of one thing with a preview on the
-   player's own skin – and, from views/shopplus.js, the offers' banner at the top and „Hammer+ i młotki”: Hammer+, the
-   owner's offers and subscriptions and the packs, paid by card in the browser (a creator / promo code goes in the
-   window before paying), „Zaproś znajomego” and the wallet's history. „Limitowane” (js/limited.js): things that can be got only
-   until a date – their own shelf at the top while something runs, a badge and a countdown. HS.shopUi is what the other tabs use: the counter in the title bar, the price on a locked tile of
-   the Skórka page and the same buying window. */
+   młotki 🔨, kept by the website per Minecraft account. The Sklep has four tabs over its pages:
+     Sezon               views/season.js   – the month's 30 levels,
+     Witryna (`shop`)    here              – a hall with three podiums: „Okazja dnia” on the player's own figure in the middle,
+                                             two more things beside it (what is limited comes first), the owner's offers and a few
+                                             things of the day in the dock; behind one button „Cały katalog” (`catalog`): every shelf,
+                                             a search, one's own hidden or not,
+     Hammer+ i młotki (`money`)  views/shopplus.js – plans, offers, packs, subscriptions, codes, „Zaproś znajomego”, the history,
+     Przekuwanie         views/reforge.js  – an own colour, a glow, specks and a word on one's things.
+   A thing bought singly stays for good. An active Hammer+ wears nearly everything while it runs (`inPlus` on an entry) – such a
+   thing can still be bought: „Zostaw na zawsze”, for less (`plusOff`); titles always cost. `was` is the price before a discount,
+   `plusPrice` the one with Hammer+ for a player without it. „Tylko w Sklepie” are things Hammer+ has no part in; an `og` entry with a
+   `season` came from a season that is over. HS.shopUi is what the other pages use: the counter in the title bar, the pictures, the
+   price on a locked tile of the Szafa and the same buying window. */
 
 (() => {
   const { api, h, clear, icon, fmt, bus, state, attempt } = HS;
@@ -60,6 +64,8 @@
     salute: ['Salut', 'medal'], tpose: ['T-pose', 'person'], laugh: ['Beka', 'laugh'], cry: ['Płacz', 'cry'], kick: ['Kopniak', 'ball'], think: ['Hmm…', 'bulb'],
     boxing: ['Boks', 'fist'], jacks: ['Pajacyki', 'reach'], chicken: ['Kurczak', 'bird'],
     hug: ['Przytulas', 'heart'], duodance: ['Taniec we dwoje', 'music'],
+    // of a season („Sezon”): won, not sold
+    s1forging: ['Kucie', 'hammer'], s2skate: ['Jazda na lodzie', 'run'], s3swim: ['Pływanie', 'person'],
   };
   /** The emotes played by two (the wheel's page „W duecie”): Piątka is free, the other two are bought (or in Hammer+'s set when the owner puts them there). */
   const DUO_EMOTES = new Set(['highfive', 'hug', 'duodance']);
@@ -77,6 +83,7 @@
     spray_crown: 'Korona', spray_flame: 'Płomień', spray_skull: 'Czaszka', spray_dragon: 'Smok', spray_heart: 'Serce', spray_bolt: 'Błyskawica', spray_swords: 'Skrzyżowane miecze',
     spray_ghost: 'Duch', spray_alien: 'Kosmita', spray_rocket: 'Rakieta', spray_pizza: 'Pizza', spray_rose: 'Róża', spray_eye: 'Oko', spray_bigwave: 'Wielka fala', spray_wolf: 'Wilk',
     spray_kitty: 'Kotek', spray_duck: 'Kaczka', spray_lol: 'LOL', spray_rip: 'RIP', spray_boom: 'BUM!',
+    spray_s1phoenix: 'Feniks w ogniu', spray_s1forge: 'Herb kuźni', spray_s2heart: 'Serce w lodzie', spray_s2wolf: 'Biały wilk', spray_s3kraken: 'Kraken', spray_s3shell: 'Perła w muszli',
   };
   const FRESH_MS = 60_000;
   const SHELF = 6; // things on the shelf „Limitowane” at the top – the rest on its tab
@@ -91,6 +98,14 @@
   const WORN_SHELF = { shirt: 'clothes', pants: 'clothes', shoes: 'clothes', hands: 'clothes', neck: 'gear', face: 'gear', back: 'gear' };
   /** The kinds whose picture shows the thing from behind – it is worn on the back. */
   const BACK_PICS = ['wings', 'back'];
+  /** The flat picture of a cosmetic: { id, slot, file? } of the launcher's list (`file`: an id of a season is shared by several slots). */
+  const cosPic = (c, view = BACK_PICS.includes(c.slot) ? 'back' : 'front') => `assets/cosmetics/${c.file ?? c.id}-${view}.png`;
+  /** The season a thing was won in (its number) – null for every other thing. */
+  const seasonOf = (key) => {
+    const [kind, id] = String(key).split('/');
+    if (kind === 'emote' || kind === 'spray') return Number(/^(?:spray_)?s(\d+)[a-z]/.exec(id)?.[1]) || null;
+    return (kind === 'cape' ? capeInfo(id) : cosInfo(kind, id))?.season ?? null;
+  };
   /** The shelf of a kind: the item skins share „Przedmioty”, the clothes „Ubrania”, face and back „Akcesoria”. */
   const shelfOf = (kind) => (ITEM_KINDS.includes(kind) ? 'items' : (WORN_SHELF[kind] ?? kind));
   /** Each skin's own light behind its picture („r,g,b”), by the last part of its id (sword_fire → fire). */
@@ -234,7 +249,7 @@
       if (e.slot === 'cape') return HS.capeView(`assets/capes/${e.ref}.png`, size, { frames: capeInfo(e.ref)?.frames ?? 1, fps: capeInfo(e.ref)?.fps ?? 10 });
       if (ITEM_KINDS.includes(e.slot)) return itemSkinPic(cosInfo(e.slot, e.ref) ?? { id: e.ref });
       if (KINDS_OF_STYLE.includes(e.slot)) return stylePic(e.slot, e.ref, nameText(e));
-      return h(`div.shop-cos.${e.slot}`, h('img', { src: `assets/cosmetics/${e.ref}-${BACK_PICS.includes(e.slot) ? 'back' : 'front'}.png`, alt: '', draggable: 'false' }));
+      return h(`div.shop-cos.${e.slot}`, h('img', { src: cosPic(cosInfo(e.slot, e.ref) ?? { slot: e.slot, id: e.ref }), alt: '', draggable: 'false' }));
     }
     if (isMaker(e)) return HS.capeDesign.makerPic(e.id, size, mine?.[e.id]);
     if (e.kind === 'cape') return HS.capeView(`assets/capes/${e.id}.png`, size, { frames: capeInfo(e.id)?.frames ?? (e.moving ? 0 : 1), fps: capeInfo(e.id)?.fps ?? 10 });
@@ -242,7 +257,7 @@
     if (e.kind === 'sky') return h('img.shop-sky', { src: `assets/skies/${e.id.replace(/^sky_/, '')}.png`, alt: '', draggable: 'false' });
     if (ITEM_KINDS.includes(e.kind)) return itemSkinPic(cosInfo(e.kind, e.id) ?? { id: e.id });
     if (KINDS_OF_STYLE.includes(e.kind)) return stylePic(e.kind, e.id, nameText(e));
-    return h(`div.shop-cos.${e.kind}`, h('img', { src: `assets/cosmetics/${e.id}-${BACK_PICS.includes(e.kind) ? 'back' : 'front'}.png`, alt: '', draggable: 'false' }));
+    return h(`div.shop-cos.${e.kind}`, h('img', { src: cosPic(cosInfo(e.kind, e.id) ?? { slot: e.kind, id: e.id }), alt: '', draggable: 'false' }));
   }
 
   /**
@@ -293,15 +308,12 @@
     const [kind, id] = String(key).split('/');
     return edition && Object.hasOwn(KINDS, kind) ? { key, kind, id, name: id, price: 0, owned: false, plus: false, limited: edition } : null;
   }
-  /**
-   * The account's running Hammer+ gives this thing now: it has it and there is nothing to buy (the owner, 19 December:
-   * „jak już masz te rzeczy, to żeby pisało, że posiadasz już”). inPlus from a newer bot, else worked out the same way.
-   */
+  /** The account's running Hammer+ lends this thing now: it is worn without buying – and may still be bought („Zostaw na zawsze”). */
   const inPlusOf = (e, st = current()) => Boolean(e && !e.owned && (e.inPlus || (e.plus && st?.plus)));
-  /** Bought for good or given by the running Hammer+ – either way the player has it. */
+  /** Bought for good or lent by the running Hammer+ – either way it can be put on. */
   const hasIt = (e, st = current()) => Boolean(e?.owned || inPlusOf(e, st));
-  /** „Masz” on a thing the player has – with the crown when Hammer+ gives it. */
-  const haveChip = (e, st = current()) => (inPlusOf(e, st) ? HS.chip('Masz w Hammer+', 'ok', 'crown') : HS.chip('Masz', 'ok', 'check'));
+  /** „Twoje” on a thing one has for good, the crown on one Hammer+ lends. */
+  const haveChip = (e, st = current()) => (inPlusOf(e, st) ? HS.chip('W Twoim Hammer+', 'gold', 'crown') : HS.chip('Twoje', 'ok', 'check'));
   /** The time still left of a moment the state named (endsIn / resetsIn counted from when it was answered), in ms. */
   const restOf = (ms) => Math.max(0, ms - (Date.now() - (current()?.at ?? Date.now())));
   /** How long until a moment the state named: „7 h 12 min”. */
@@ -351,7 +363,8 @@
     if (e.kind === 'spray') return HS.toast('info', SPRAY_HOW);
     if (!w) return HS.toast('info', e.kind === 'emote' ? 'Emotkę użyjesz w grze – wciśnij H w Hammer Client.' : 'Niebo wybierzesz w grze: Hammer Client → Świat → Niebo.');
     const res = await attempt(() => (w.slot === 'cape' ? api.plus.setCape(w.id) : api.plus.setCosmetic(w.slot, w.id)));
-    if (res) HS.toast('ok', WORN_SAYS[w.slot] ?? 'Założone – zobaczysz to na stronie Skórka i w grze.');
+    if (res) bus.emit('looks');
+    if (res) HS.toast('ok', WORN_SAYS[w.slot] ?? 'Założone – zobaczysz to w Szafie i w grze.');
     return res;
   }
 
@@ -440,8 +453,49 @@
     return box;
   }
 
-  /** The big preview of a thing: on the player's own skin where it is worn, the picture itself otherwise. */
+  /**
+   * What a figure wears to show a thing: { look, yaw, pose } – null for what is not seen on one (an entrance, a graffiti, an
+   * emote, a sky). kind, id: the thing's; src: a cape's own picture.
+   */
+  function figureOf(kind, id, src = null) {
+    if (kind === 'cape') return { look: { cape: src ? { src } : id }, yaw: Math.PI - 0.5, pose: 'stand' };
+    if (ITEM_KINDS.includes(kind)) return { look: { [kind]: id, hold: kind }, yaw: 0.25, pose: 'show' };
+    if (kind === 'title') return { look: {}, yaw: 0.2, pose: 'stand' };
+    if (!wearOf({ kind, id })) return null;
+    return { look: { [kind]: id }, yaw: kind === 'back' ? Math.PI - 0.6 : 0.28, pose: 'stand' };
+  }
+  /** A thing on the player's own figure, live and turned with the mouse, in the window of the thing (flat() without WebGL). */
+  function liveStage(e, kind, id, src, flat) {
+    const show = figureOf(kind, id, src);
+    if (!show || !HS.figure3d?.works()) return null;
+    const box = h(`div.shop-stage.live3d.k-${kind}`, h('span.shop-stage-glow', { 'aria-hidden': 'true' }), h('span.shop-stage-ring', { 'aria-hidden': 'true' }), h('p.shop-stage-hint', icon('refresh'), 'Obróć myszką'));
+    skinForPreview().then((skin) => {
+      if (!box.isConnected) return;
+      const view = HS.figure3d.mount(box, {
+        skin: { src: skin.src, slim: skin.slim, fallback: mannequin() }, look: show.look, yaw: show.yaw, pose: show.pose, drag: true, at: [kind === 'pet' ? 0.42 : 0.5, 0.86], fill: 0.62, open: 0.7,
+        tag: kind === 'title' ? h('div.shop-stage-tag', nameTag(id, nameText(e))) : null, fallback: () => (box.classList.remove('live3d'), flat()),
+      });
+      leaves(box, view.stop);
+    });
+    return box;
+  }
+  /** Calls fn once `el` has left the page (a window was closed, a card drawn anew). */
+  function leaves(el, fn) {
+    const t = setInterval(() => {
+      if (el.isConnected) return;
+      clearInterval(t);
+      fn();
+    }, 700);
+  }
+
+  /** The big preview of a thing: on the player's own figure where it is worn, the picture itself otherwise. */
   function stageOf(e) {
+    const kind = e.kind === 'exclusive' ? (e.type === 'cosmetic' ? e.slot : e.type) : e.kind;
+    const id = e.kind === 'exclusive' ? (e.ref ?? '') : e.id;
+    const src = isMaker(e) ? HS.capeDesign.makerUrl(e.id, mine?.[e.id]) : e.kind === 'exclusive' && e.type === 'cape' ? e.image : null;
+    return liveStage(e, kind, id, src, () => flatStageOf(e)) ?? flatStageOf(e);
+  }
+  function flatStageOf(e) {
     const emote = e.kind === 'emote' ? e.id : e.kind === 'exclusive' && e.type === 'emote' ? e.emote : null;
     if (emote) return emoteStage(emote);
     const style = e.kind === 'exclusive' ? (e.type === 'cosmetic' ? e.slot : null) : e.kind;
@@ -458,7 +512,7 @@
       }
       const c = cosInfo(w.slot, w.id);
       if (!c) return undefined;
-      const look = (view) => (c[view] ? [{ id: c.id, slot: c.slot, src: `assets/cosmetics/${c.id}-${view}.png`, ...c[view] }] : []);
+      const look = (view) => (c[view] ? [{ id: c.id, slot: c.slot, src: cosPic(c, view), ...c[view] }] : []);
       // A pet is small beside the player: one view with it at its true size, and its picture big next to it.
       if (w.slot === 'pet') return clear(box, h('span.shop-stage-glow', { 'aria-hidden': 'true' }), HS.skinView(skin.src, { slim: skin.slim, height: 186, look: look('front') }), h('div.shop-stage-pet', pic(e, 96)));
       return clear(box, h('span.shop-stage-glow', { 'aria-hidden': 'true' }), HS.skinView(skin.src, { slim: skin.slim, height: 186, look: look('front') }), HS.skinView(skin.src, { slim: skin.slim, back: true, height: 186, look: look('back') }));
@@ -466,9 +520,11 @@
     return box;
   }
 
+  /** The kind of a thing, whatever it was made of. */
+  const kindOf = (e) => (e.kind === 'exclusive' ? (e.type === 'cosmetic' ? e.slot : e.type) : e.kind);
   /** What the player gets, in one sentence per kind. */
   function aboutOf(e) {
-    const kind = e.kind === 'exclusive' ? (e.type === 'cosmetic' ? e.slot : e.type) : e.kind;
+    const kind = kindOf(e);
     if (isMaker(e) && e.id === 'design') return 'Sam projektujesz pelerynę: wzór, dowolne kolory, znak i obszycie. Kupujesz raz, a projekt zmieniasz, ile razy chcesz. Widzisz ją Ty i gracze, którzy też mają Hammer Client.';
     if (isMaker(e)) return 'Wgrywasz własny obrazek (PNG 64×32 albo większy) i nosisz go jako pelerynę. Kupujesz raz, a obrazek zmieniasz, ile razy chcesz. Widzisz ją tylko Ty – inni gracze nie widzą obrazków z cudzych komputerów.';
     if (kind === 'emote' && DUO_EMOTES.has(e.kind === 'exclusive' ? e.emote : e.id)) return 'Gracie ją we dwoje: w grze przytrzymaj H, stań przy graczu z Hammer Client, spójrz na niego i wybierz ją na stronie „W duecie” – on przyjmuje klawiszem U.';
@@ -531,8 +587,7 @@
 
   /** „Kup młotki”: straight to the packs. */
   function openPacks() {
-    tab = 'hammers';
-    HS.go('shop');
+    HS.go('money');
   }
 
   /**
@@ -564,18 +619,18 @@
       const chips = [
         HS.chip(kindLabel(e), 'accent', KINDS[e.kind][2]),
         edition ? HS.chip('Edycja limitowana', 'gold', 'clock') : null,
-        inPlus ? HS.chip('W Twoim Hammer+', 'gold', 'crown') : HS.chip('Na zawsze', null, 'check'),
+        inPlus ? HS.chip('Nosisz z Hammer+', 'gold', 'crown') : HS.chip('Na zawsze', null, 'check'),
         e.deal ? HS.chip('Okazja dnia', 'gold', 'percent') : null,
-        e.og ? HS.chip(e.total ? `Edycja OG · ${e.total} szt.` : 'Edycja OG', 'gold', 'gem') : null,
+        e.season ? HS.chip(`OG · Sezon ${e.season}`, 'gold', 'gem') : e.og ? HS.chip(e.total ? `Edycja OG · ${e.total} szt.` : 'Edycja OG', 'gold', 'gem') : null,
         e.left != null && !e.owned ? HS.chip(e.left ? `Zostało ${e.left}` : 'Wyprzedane', e.left ? 'warn' : 'err', 'clock') : null,
       ];
       const price = e.owned
         ? h('div.shop-buy-own', icon('check-circle'), h('div', h('b', bought ? 'Kupione!' : 'Masz to'), h('small', bought ? 'Jest Twoje na zawsze – także bez Hammer+.' : 'Jest Twoje na zawsze – także bez Hammer+.')))
-        : inPlus
-          ? h('div.shop-buy-own.plus', icon('crown'), h('div', h('b', 'Masz to już w Hammer+'), h('small', 'Nie musisz tego kupować – działa, dopóki masz Hammer+.')))
-          : h(
+        : h(
             'div.shop-buy-price',
-            h('div.shop-buy-line', h('span', 'Cena'), h('div.shop-buy-val', e.was ? h('s', fmt.num(e.was)) : null, coins(e.price, '.big'))),
+            // Hammer+ wears it now; bought once it stays also without Hammer+
+            inPlus ? h('div.shop-buy-lent', icon('crown'), h('div', h('b', 'Nosisz to teraz z Hammer+'), h('small', 'Dopóki działa. Kup raz, a zostanie Twoje także bez Hammer+.'))) : null,
+            h('div.shop-buy-line', h('span', inPlus ? 'Zostaw na zawsze' : 'Cena'), h('div.shop-buy-val', e.was ? h('s', fmt.num(e.was)) : null, coins(e.price, '.big'))),
             // every discount in the price, said plainly: the day's deal and Hammer+'s own (they add up)
             e.deal && st?.deal ? h('div.shop-buy-line.off', h('span', 'Okazja dnia'), h('b', `−${st.deal.percent}%`)) : null,
             e.plusOff ? h('div.shop-buy-line.off', h('span', 'Zniżka z Hammer+'), h('b', `−${e.plusOff}%`)) : null,
@@ -591,16 +646,17 @@
           nameEl(e, 'h3'),
           h('div.shop-buy-chips', chips),
           edition ? editionBox(e, edition) : null,
+          e.season ? h('p.shop-buy-note.og', icon('gem'), h('span', h('span', 'To nagroda z sezonu'), ' ', h('b', `„${e.seasonName || e.season}”`), h('span', ' – wróciła do Sklepu. Kto grał w tym sezonie, ma ją od początku.'))) : null,
           e.kind === 'exclusive' && e.description ? HS.raw(h('p.shop-buy-desc', e.description)) : null,
           h('p.hint', aboutOf(e)),
           price,
           e.locked && !e.owned ? HS.raw(h('p.cloud-note', icon('info'), e.locked)) : null,
-          st?.plus && !e.plus && !e.owned && e.plusOff ? h('p.shop-buy-note', icon('crown'), h('span', 'Tego nie ma w zestawie Hammer+, ale z Hammer+ płacisz mniej.')) : null,
-          e.plus && !st?.plus && !e.owned ? h('button.shop-buy-plus', { type: 'button', onclick: () => (m.close(), HS.go('plus')) }, icon('crown'), h('span', isMaker(e) ? 'Albo Hammer+ – z nim masz to za darmo' : 'Albo Hammer+ – to jest w jego zestawie'), icon('chevron-right')) : null,
+          st?.plus && !e.plus && !e.owned && e.plusOff ? h('p.shop-buy-note', icon('crown'), h('span', kindOf(e) === 'title' ? 'Tytuły kupuje się osobno – z Hammer+ płacisz mniej.' : 'To kupuje się osobno – z Hammer+ płacisz mniej.')) : null,
+          e.plus && !st?.plus && !e.owned ? h('button.shop-buy-plus', { type: 'button', onclick: () => (m.close(), HS.go('plus')) }, icon('crown'), h('span', isMaker(e) ? 'Albo Hammer+ – z nim masz to za darmo' : 'Albo Hammer+ – z nim nosisz to od razu'), icon('chevron-right')) : null,
           !e.plus && !st?.plus && !e.owned && e.plusPrice ? h('button.shop-buy-plus', { type: 'button', onclick: () => (m.close(), HS.go('plus')) }, icon('crown'), h('span', 'Z Hammer+ kupisz to taniej'), icon('chevron-right')) : null,
         ),
       );
-      const buy = h('button.btn.primary', { type: 'button', disabled: Boolean(e.locked) }, h('span', 'Kup za'), coins(e.price));
+      const buy = h('button.btn.primary', { type: 'button', disabled: Boolean(e.locked) }, h('span', inPlus ? 'Zostaw na zawsze' : 'Kup za'), coins(e.price));
       buy.onclick = () =>
         HS.busy(buy, async () => {
           const res = await attempt(() => api.hammers.buy(key));
@@ -631,7 +687,9 @@
         foot,
         h('button.btn.ghost', { type: 'button', onclick: () => m.close() }, e.owned || inPlus ? 'Zamknij' : 'Anuluj'),
         tryIt,
-        e.owned || inPlus ? (wearable ? put : null) : short ? h('button.btn.primary', { type: 'button', onclick: () => (m.close(), openPacks()) }, coin(), h('span', 'Kup młotki')) : buy,
+        // (lent by Hammer+: it can be put on at once, and bought for good)
+        (e.owned || inPlus) && wearable ? (inPlus ? (put.classList.remove('primary'), put) : put) : null,
+        e.owned ? null : short ? h('button.btn.primary', { type: 'button', onclick: () => (m.close(), openPacks()) }, coin(), h('span', 'Kup młotki')) : buy,
       );
     };
     /** A thing nobody new can get (the edition is over) or not yet: what it is, the dates – no price and no „Kup”. */
@@ -784,245 +842,219 @@
     return h('button.btn.support-btn.on', { type: 'button', title: `Wspierasz ${s.creator} jeszcze ${n} ${fmt.plural(n, 'dzień', 'dni', 'dni')} – kliknij, żeby zmienić`, onclick: open }, icon('heart'), h('span.support-who', h('small', 'Wspierasz'), HS.raw(h('b', s.creator))));
   }
 
-  /* ── the page ── */
-  let tab = 'featured';
-  let missingOnly = false;
+  /* ── the pages: „Witryna” and „Cały katalog” ── */
+  const SCENE = 'sklep';
+  /** Today in Poland („2026-12-27”) by the website's clock – the few things of the day change with it, as „Okazja dnia” does. */
+  const polishDay = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Warsaw' }).format(new Date(lim.clock()));
+  /** What is limited now, the nearest end first, the player's own last. */
+  const limitedNow = () => shelves().filter((e) => editionState(e) === 'runs').sort((a, b) => Number(Boolean(a.owned)) - Number(Boolean(b.owned)) || a.limited.until - b.limited.until);
+  /** The website did not answer / nobody is signed in: what the page says instead – null when there is something to show. */
+  function missing(failed, again) {
+    if (!signedIn()) return h('div.glass.shop-missing', HS.empty('store', 'Zaloguj się, żeby wejść do Sklepu', 'Młotki i zakupy są przypisane do Twojego konta Minecraft – po zalogowaniu masz je na każdym komputerze.', h('button.btn.primary', { onclick: () => HS.login() }, icon('user-plus'), 'Zaloguj się kontem Microsoft')));
+    if (current()) return null;
+    if (failed) return h('div.glass.shop-missing', HS.empty('warning', 'Sklep jest teraz niedostępny', failed, h('button.btn', { onclick: again }, icon('refresh'), 'Spróbuj ponownie')));
+    return h('div.glass.shop-missing', h('div.skeleton', { style: { height: '220px' } }));
+  }
+  /** „was” crossed out and the price now. */
+  const priceEl = (e, cls = '') => h('span.shop-price', e.was ? h('s', fmt.num(e.was)) : null, coins(e.price, cls));
+  /**
+   * The few things of the day: `n` of them, other kinds each, the same for everybody that day and nothing the player has bought.
+   * The kinds that show best on a figure come first – they stand on the podiums.
+   */
+  function todays(n, not = []) {
+    const st = current();
+    const r = seeded(`witryna ${polishDay()}`);
+    const free = shelves(st).filter((e) => e.kind !== 'exclusive' && !e.owned && !editionState(e) && !isMaker(e) && !not.includes(e.key));
+    const kinds = [['wings', 'cape', 'back'], ['shirt', 'hat', 'halo'], ['pet', 'aura'], ['sword', 'axe', 'bow', 'trident', 'shield', 'pickaxe'], ['title', 'entrance'], ['emote', 'spray'], ['pants', 'shoes', 'hands'], ['face', 'neck', 'trail']];
+    const out = [];
+    for (const group of kinds) {
+      const kind = group[Math.floor(r() * group.length)];
+      const list = free.filter((e) => e.kind === kind);
+      const at = Math.floor(r() * 10_000);
+      if (list.length) out.push(list[at % list.length]);
+    }
+    return out.slice(0, n);
+  }
 
+  /* „Wspieraj twórcę” ended (its days are over, or the code stopped working): one line, typed again with one click */
+  function supportEnded(onDone) {
+    const st = current();
+    const ended = st?.supportPercent && !st.support ? st.supportEnded : null;
+    if (!ended) return null;
+    const again = h('button.btn.sm.gold', { type: 'button', onclick: () => supportDialog({ onDone, code: ended.why === 'off' ? '' : ended.code }) }, icon('heart'), ended.why === 'off' ? 'Wpisz inny kod' : 'Wspieraj dalej');
+    const forget = h('button.btn.sm.ghost.icon', { type: 'button', title: 'Nie, dziękuję', 'aria-label': 'Nie wspieraj dalej' }, icon('close'));
+    forget.onclick = () => HS.busy(forget, async () => void (await attempt(() => api.hammers.support({ stop: true }))));
+    return h(
+      'div.support-strip',
+      h('span.support-heart', icon('heart')),
+      h('div.grow', h('b', ended.why === 'off' ? 'Kod twórcy już nie działa' : 'Wsparcie twórcy się skończyło'), h('small', h('span', ended.why === 'off' ? 'Kod' : 'Twój kod'), ' ', HS.raw(h('b', ended.code)), ' ', h('span', '·'), ' ', HS.raw(h('span', ended.creator)), ' ', h('span', ended.why === 'off' ? '– wpisz kod innego twórcy, jeśli chcesz.' : `– po ${fmt.count(st.supportDays || 14, 'dniu', 'dniach', 'dniach')} wpisuje się go jeszcze raz.`))),
+      again,
+      forget,
+    );
+  }
+
+  /** The daily młotki of Hammer+ – to take, taken, or what one would get. */
+  function dailyCard(onDone) {
+    const st = current();
+    if (!st.daily.amount || !st.plus) return null;
+    const amount = st.daily.amount;
+    const take = h('button.btn.primary.sm', { type: 'button' }, h('span', 'Odbierz'), coins(amount));
+    take.onclick = () =>
+      HS.busy(take, async () => {
+        const res = await attempt(() => api.hammers.claim());
+        if (!res) return;
+        HS.sound?.play?.('success');
+        HS.toast('ok', 'Młotki odebrane. Wróć jutro po kolejne!');
+        onDone();
+      });
+    return h(
+      `div.shop-daily${st.daily.available ? '.ready' : '.done'}`,
+      h('div.shop-daily-coin', coin('.xl'), h('em', `+${amount}`)),
+      h(
+        'div.shop-daily-txt',
+        h('b', 'Codzienne młotki z Hammer+'),
+        st.daily.available ? h('small', 'Twoje młotki na dziś czekają.') : h('small', h('span', 'Następne za'), ' ', h('b', { 'data-left': 'daily' }, left(st.daily.resetsIn))),
+      ),
+      st.daily.available ? take : HS.chip('Odebrane', 'ok', 'check'),
+    );
+  }
+  /** „Hammer+”: what it gives and from how much – beside the podiums and in the season, for who has none. */
+  function plusCard() {
+    const st = current();
+    const cheapest = (st?.plans ?? []).reduce((a, p) => (!a || p.price < a.price ? p : a), null);
+    return h(
+      'section.glass.shop-plus-card',
+      h('b.shop-plus-title', h('img', { src: 'assets/hammer-mark-48.png', alt: '', width: '30', height: '30' }), 'Hammer+'),
+      h('ul', ['Cała szafa od razu', 'Złota ścieżka sezonu', 'Rzeczy z sezonu na zawsze'].map((x) => h('li', icon('check'), h('span', x)))),
+      h('button.go.shop-plus-go', { type: 'button', onclick: openPacks }, cheapest && st.payments ? HS.raw(h('span', window.HS_I18N?.lang === 'en' ? `From ${cheapest.text}` : `Od ${cheapest.text.replace(/,00(?=\s)/, '')}`)) : h('span', 'Zobacz Hammer+')),
+    );
+  }
+
+  /** The page „Witryna”. */
   function render(root) {
-    const body = h('div');
     let alive = true;
     let failed = null;
     let ticking = null;
+    const figures = new Map(); // place → { key, view, box }
+    const head = h('div.shop-hero-text');
+    const side = h('div.shop-side');
+    const stage = h('div.shop-podiums');
+    const dock = h('div.dock.glass.shop-dock');
+    const page = h('div.page.stage-page.shop-stage', stage, head, side, dock);
 
-    const needLogin = () => h('div.card', HS.empty('store', 'Zaloguj się, żeby wejść do Sklepu', 'Młotki i zakupy są przypisane do Twojego konta Minecraft – po zalogowaniu masz je na każdym komputerze.', h('button.btn.primary', { onclick: () => HS.login() }, icon('user-plus'), 'Zaloguj się kontem Microsoft')));
-
-    /* one thing in the grid */
-    function tile(e) {
-      const st = current();
-      const have = hasIt(e, st);
-      const badges = [
-        e.deal ? h('span.shop-badge.deal.fx-beat', `−${st.deal?.percent ?? 0}%`) : null,
-        editionState(e) ? lim.badge() : null,
-        // in the set: free while Hammer+ runs („Hammer+” on the picture, with or without it)
-        e.plus && !e.owned ? h('span.shop-badge.plus', { title: st.plus ? 'Masz to teraz w Hammer+' : 'W zestawie Hammer+' }, icon('crown'), 'Hammer+') : null,
-        e.og ? h('span.shop-badge.og', icon('gem'), 'OG') : null,
-        e.moving || (cosInfo(e.kind, e.id)?.frames ?? 1) > 1 ? h('span.shop-badge.move', 'Ruchoma') : null,
-        e.left != null && !e.owned && e.left <= 20 ? h('span.shop-badge.left', e.left ? `Zostało ${e.left}` : 'Wyprzedane') : null,
-      ];
-      const foot = have ? haveChip(e, st) : h('span.shop-price', e.was ? h('s', fmt.num(e.was)) : null, coins(e.price));
-      // without Hammer+: what a thing outside the set would cost with it („175 🔨 z Hammer+”) – one in the set comes with it
-      const withPlus = !e.owned && !st.plus && !e.plus && e.plusPrice ? h('span.shop-plusprice', { title: 'Tyle zapłacisz z aktywnym Hammer+' }, coins(e.plusPrice), h('span', 'z Hammer+')) : null;
+    /** The plate of a podium: what stands there and for how much. */
+    function plate(where, e, st) {
+      const deal = e.deal && st.deal;
+      const have = Boolean(e.owned);
       return h(
-        `button.shop-item.k-${e.kind === 'exclusive' ? (e.type === 'cosmetic' ? e.slot : e.type) : e.kind}${editionState(e) ? '.lim' : ''}${have ? '.owned' : ''}${inPlusOf(e, st) ? '.inplus' : ''}${e.deal ? '.deal' : ''}${e.kind === 'exclusive' ? '.excl' : ''}`,
-        { type: 'button', 'data-key': e.key, title: have ? 'Masz to – kliknij, żeby zobaczyć' : 'Kliknij, żeby zobaczyć i kupić', onclick: () => itemDialog(e.key, { onDone: draw }) },
-        h('div.shop-item-pic', h('span.shop-item-glow', { 'aria-hidden': 'true' }), pic(e), h('div.shop-badges', badges)),
-        tileName(e),
-        h('small', kindLabel(e)),
-        foot,
-        withPlus,
-        editionState(e) === 'runs' && !have ? lim.countdown(e.limited.until) : null,
+        `button.glass.plate.shop-plate.${where}${where === 'main' ? '.on' : ''}`,
+        { type: 'button', 'data-key': e.key, title: 'Kliknij, żeby zobaczyć', onclick: () => itemDialog(e.key, { onDone: draw }) },
+        deal ? h('span.over', h('span', 'Okazja dnia'), h('em', `−${st.deal.percent}%`)) : editionState(e) ? h('span.over', 'Limitowana') : null,
+        nameEl(e, 'b'),
+        have ? haveChip(e, st) : priceEl(e, where === 'main' ? '.big' : ''),
+        deal && !have ? h('small', h('span', 'Jeszcze'), ' ', h('b', { 'data-left': 'deal' }, left(st.deal.endsIn))) : editionState(e) === 'runs' && !have ? h('small', h('span', 'Jeszcze'), ' ', lim.number(e.limited.until)) : null,
       );
     }
-
-    /* „Limitowane”: what can be got only until a date, the nearest end first – at the top while there is something to catch */
-    const limitedNow = () => shelves().filter((e) => editionState(e) === 'runs').sort((a, b) => Number(hasIt(a)) - Number(hasIt(b)) || a.limited.until - b.limited.until);
-    function limitedShelf() {
-      const list = limitedNow();
+    /** What stands on the podiums: the deal in the middle; limited things, then things of the day beside it. */
+    function podiums() {
       const st = current();
-      if (tab === 'limited' || !list.some((e) => !hasIt(e, st))) return null; // (the player has them all: the tab still shows them)
-      const next = Math.min(...list.map((e) => e.limited.until));
-      return h(
-        'section.shop-limited',
-        fx.aurora('.limited'),
-        fx.embers(12, `limited-${next}`, 260),
-        h(
-          'div.shop-limited-head',
-          h('span.shop-limited-ico', icon('clock')),
-          h('div.grow', h('b', 'Limitowane'), h('small', 'Do zdobycia tylko do wyznaczonego dnia – potem mają je tylko ci, którzy zdążyli.')),
-          list.length > 1 ? h('span.shop-limited-next', h('small', 'Pierwsza znika za'), lim.number(next)) : null,
-          list.length > SHELF ? h('button.btn.sm', { type: 'button', onclick: () => ((tab = 'limited'), draw()) }, h('span', 'Zobacz wszystkie'), h('b', String(list.length)), icon('chevron-right')) : null,
-        ),
-        h('div.shop-items', list.slice(0, SHELF).map(tile)),
-      );
+      const on = (e) => e && figureOf(kindOf(e), e.kind === 'exclusive' ? e.ref : e.id, e.image);
+      const deal = st.deal && shelves(st).find((x) => x.key === st.deal.key);
+      const sides = [...limitedNow().filter((e) => !e.owned), ...todays(8, [deal?.key])].filter((e) => on(e) && e !== deal);
+      const main = deal && on(deal) ? deal : sides.shift();
+      return { main, left: sides[0], right: sides.find((e, i) => i > 0 && kindOf(e) !== kindOf(sides[0])) ?? sides[1] };
     }
-
-    /* „Okazja dnia” */
-    function dealCard() {
+    function drawStage() {
       const st = current();
-      const e = st.deal && shelves(st).find((x) => x.key === st.deal.key);
-      if (!e) return null;
-      const have = hasIt(e, st);
-      return h(
-        `button.shop-deal${have ? '.owned' : ''}`,
-        { type: 'button', 'data-key': e.key, onclick: () => itemDialog(e.key, { onDone: draw }) },
-        h('span.shop-deal-rays', { 'aria-hidden': 'true' }),
-        fx.aurora('.deal'),
-        have ? null : fx.embers(14, e.key, 230),
-        h('div.shop-deal-pic', pic(e, 118)),
-        h(
-          'div.shop-deal-txt',
-          h('span.shop-eyebrow', icon('percent'), h('span', 'Okazja dnia'), h('em.fx-beat', `−${st.deal.percent}%`)),
-          nameEl(e, 'b'),
-          h('small', kindLabel(e)),
-          have ? haveChip(e, st) : h('span.shop-price.big.fx-sheen', h('s', fmt.num(e.was)), coins(e.price, '.big')),
-          h('span.shop-deal-left', icon('clock'), h('span', 'Jeszcze'), h('b', { 'data-left': 'deal' }, left(st.deal.endsIn))),
-          // what is left of the Polish day: the bar empties towards midnight, when the next deal comes
-          h('span.shop-deal-day', { title: 'Okazja kończy się o północy – potem przychodzi następna', 'aria-hidden': 'true' }, h('i', { 'data-day': 'deal', style: { '--left': dayLeft(st.deal.endsIn) } })),
-          have ? null : h('span.shop-deal-go', h('span', 'Zobacz okazję'), icon('chevron-right')),
-        ),
-      );
-    }
-
-    /* the daily młotki of Hammer+ */
-    function dailyCard() {
-      const st = current();
-      if (!st.daily.amount) return null;
-      const amount = st.daily.amount;
-      if (!st.plus) {
-        return h(
-          'div.shop-daily.locked',
-          h('div.shop-daily-coin', coin('.xl'), h('em', `+${amount}`)),
-          h('div.shop-daily-txt', h('span.shop-eyebrow', icon('gift'), h('span', 'Codzienne młotki')), h('b', h('span', 'Z Hammer+ dostajesz'), coins(amount), h('span', 'dziennie')), h('small', 'Odbierasz je tutaj jednym kliknięciem – codziennie, dopóki Hammer+ działa.')),
-          h('button.btn.sm.gold', { type: 'button', onclick: () => HS.go('plus') }, icon('crown'), 'Zobacz Hammer+'),
-        );
-      }
-      const take = h('button.btn.primary', { type: 'button' }, h('span', 'Odbierz'), coins(amount));
-      take.onclick = () =>
-        HS.busy(take, async () => {
-          const res = await attempt(() => api.hammers.claim());
-          if (!res) return;
-          HS.sound?.play?.('success');
-          HS.toast('ok', 'Młotki odebrane. Wróć jutro po kolejne!');
-          draw();
+      const now = st ? podiums() : {};
+      const names = { main: ['main'], left: ['left', 'a'], right: ['right', 'b'] };
+      for (const where of ['main', 'left', 'right']) {
+        const e = now[where];
+        const old = figures.get(where);
+        const said = e ? `${e.key}|${e.price}|${e.owned}|${e.was ?? ''}|${editionState(e)}` : '';
+        if (old?.said === said) continue;
+        if (!e) {
+          old?.view?.stop();
+          old?.box.remove();
+          figures.delete(where);
+          continue;
+        }
+        const spot = HS.figure3d?.spot(SCENE, ...names[where]);
+        const kind = kindOf(e);
+        const show = figureOf(kind, e.kind === 'exclusive' ? e.ref : e.id, e.image);
+        const box = old?.box ?? h(`div.shop-podium.${where}`);
+        old?.plate.remove();
+        const own = { said, box, plate: plate(where, e, st), view: old?.view ?? null };
+        box.append(own.plate);
+        if (!old) stage.append(box);
+        figures.set(where, own);
+        skinForPreview().then((skin) => {
+          if (!alive || figures.get(where) !== own) return;
+          const look = { ...show.look };
+          const yaw = (kind === 'cape' || kind === 'back' ? Math.PI : 0) + (spot?.yaw ?? (where === 'left' ? 0.35 : where === 'right' ? -0.35 : 0));
+          if (own.view) return void (own.view.set(look), own.view.turn(yaw), own.view.pose(where === 'main' && kind !== 'cape' ? 'show' : show.pose));
+          const mounted = HS.figure3d.mount(box, {
+            skin: { src: skin.src, slim: skin.slim, fallback: mannequin() }, look, yaw, pose: show.pose, drag: true,
+            ...(spot ? { anchor: spot.anchor, light: spot.light } : { at: [where === 'main' ? 0.5 : where === 'left' ? 0.16 : 0.84, 0.66], fill: 0.34 }),
+            fallback: () => h('div.shop-podium-flat', HS.skinView(skin.src, { slim: skin.slim, height: where === 'main' ? 190 : 150 }), pic(e, 96)),
+          });
+          own.view = mounted;
+          return undefined;
         });
-      return h(
-        `div.shop-daily${st.daily.available ? '.ready' : '.done'}`,
-        h('div.shop-daily-coin', coin('.xl'), h('em', `+${amount}`)),
-        h(
-          'div.shop-daily-txt',
-          h('span.shop-eyebrow', icon('gift'), h('span', 'Codzienne młotki z Hammer+')),
-          st.daily.available ? h('b', 'Twoje młotki na dziś czekają') : h('b', 'Dzisiejsze młotki odebrane'),
-          st.daily.available ? h('small', 'Odbierz je – jutro będą następne.') : h('small', h('span', 'Następne za'), ' ', h('b', { 'data-left': 'daily' }, left(st.daily.resetsIn))),
-        ),
-        st.daily.available ? take : HS.chip('Odebrane', 'ok', 'check'),
-      );
-    }
-
-    /* Hammer+ against single things: its set for free, the rest of the shelves for less */
-    function plusCard() {
-      const st = current();
-      const things = st.catalogue.filter((e) => e.plus);
-      const percent = st.plusPercent;
-      if (!things.length && !percent) return null;
-      const all = things.reduce((n, e) => n + (e.was ?? e.price), 0);
-      const count = h('b', fmt.count(things.length, 'rzecz', 'rzeczy', 'rzeczy'));
-      const rest = percent ? [' ', h('span', 'Resztę Sklepu kupujesz'), ' ', h('b', `${percent}% taniej`), h('span', '.')] : [];
-      return h(
-        `div.shop-plus${st.plus ? '.on' : ''}`,
-        h('span.shop-plus-mark', icon('crown')),
-        h(
-          'div.shop-plus-txt',
-          h('span.shop-eyebrow.gold', h('span', 'Hammer+')),
-          st.plus ? h('b', 'Twój zestaw Hammer+') : h('b', 'Zestaw Hammer+ i niższe ceny'),
-          st.plus
-            ? h('small', count, ' ', h('span', 'z tej listy masz w Hammer+.'), ...rest)
-            : h('small', h('span', 'Hammer+ daje'), ' ', count, ' ', h('span', 'z tej listy (pojedynczo'), ' ', coins(all), h('span', ').'), ...rest),
-        ),
-        st.plus ? null : h('button.btn.sm.gold', { type: 'button', onclick: () => HS.go('plus') }, icon('crown'), 'Zobacz Hammer+'),
-      );
-    }
-
-    /* „Wspieraj twórcę” ended (its days are over, or the code stopped working): one line, typed again with one click */
-    function supportEnded() {
-      const st = current();
-      const ended = st?.supportPercent && !st.support ? st.supportEnded : null;
-      if (!ended) return null;
-      const again = h('button.btn.sm.gold', { type: 'button', onclick: () => supportDialog({ onDone: () => (drawWallet(), draw()), code: ended.why === 'off' ? '' : ended.code }) }, icon('heart'), ended.why === 'off' ? 'Wpisz inny kod' : 'Wspieraj dalej');
-      const forget = h('button.btn.sm.ghost.icon', { type: 'button', title: 'Nie, dziękuję', 'aria-label': 'Nie wspieraj dalej' }, icon('close'));
-      forget.onclick = () => HS.busy(forget, async () => void (await attempt(() => api.hammers.support({ stop: true }))));
-      return h(
-        'div.support-strip',
-        h('span.support-heart', icon('heart')),
-        h('div.grow', h('b', ended.why === 'off' ? 'Kod twórcy już nie działa' : 'Wsparcie twórcy się skończyło'), h('small', h('span', ended.why === 'off' ? 'Kod' : 'Twój kod'), ' ', HS.raw(h('b', ended.code)), ' ', h('span', '·'), ' ', HS.raw(h('span', ended.creator)), ' ', h('span', ended.why === 'off' ? '– wpisz kod innego twórcy, jeśli chcesz.' : `– po ${fmt.count(st.supportDays || 14, 'dniu', 'dniach', 'dniach')} wpisuje się go jeszcze raz.`))),
-        again,
-        forget,
-      );
-    }
-
-    /* the top of the page: the deal as a showcase, the daily młotki and Hammer+ beside it */
-    function hero() {
-      const cards = [dealCard(), dailyCard(), plusCard()].filter(Boolean);
-      return cards.length ? h(`div.shop-hero${cards.length === 3 ? '.three' : ''}`, cards) : null;
-    }
-
-    /* „Polecane”: the shop-only things, the day's deal and a couple of each kind the player does not have yet */
-    function featured() {
-      const st = current();
-      const all = shelves(st);
-      const out = all.filter((e) => e.kind === 'exclusive' && !e.owned);
-      const deal = st.deal && all.find((e) => e.key === st.deal.key);
-      if (deal && !hasIt(deal, st)) out.push(deal);
-      for (const kind of ['entrance', 'title', 'spray', 'clothes', 'pet', 'wings', 'gear', 'aura', 'cape', 'items', 'hat', 'halo', 'trail', 'emote']) {
-        // (a limited thing stands on its own shelf above – here once more only among the shop-only things)
-        const left = all.filter((e) => shelfOf(e.kind) === kind && !hasIt(e, st) && !out.includes(e) && !editionState(e));
-        if (kind === 'cape') out.push(...left.filter((e) => e.id === 'design')); // Kreator peleryny beside the moving capes
-        out.push(...left.filter((e) => !isMaker(e)).sort((a, b) => Number(Boolean(b.moving)) - Number(Boolean(a.moving))).slice(0, 2));
       }
-      return out.slice(0, 30);
+    }
+
+    function drawHead(st) {
+      clear(
+        head,
+        h('span.over', 'Sklep · dzisiaj'),
+        h('h1', 'Witryna'),
+        h('p', 'Codziennie coś innego. Co kupisz za młotki, zostaje na zawsze.'),
+        h('div.shop-hero-acts', supportButton(draw)),
+      );
+      clear(side, st.plus ? h('section.glass.shop-daily-card', dailyCard(draw)) : plusCard(), supportEnded(draw));
+    }
+    /** The dock: the owner's offers, the few things of the day, „Cały katalog”. */
+    function drawDock(st) {
+      const shown = [...figures.values()].map((f) => f.said.split('|')[0]);
+      const daily = todays(12, shown).slice(0, 5);
+      const n = shelves(st).length;
+      const banner = HS.shopPlus.banner({ draw, tabGo: openPacks });
+      clear(
+        dock,
+        banner ? h('div.shop-dock-offers', banner) : null,
+        h(
+          'div.shop-dock-today',
+          h('div.shop-dock-head', h('b', 'Dziś w Witrynie'), h('small', h('span', 'Zmienia się o północy – za'), ' ', h('b', { 'data-left': 'daily' }, left(st.daily.resetsIn)))),
+          h('div.shop-dock-items', daily.map((e) => h(
+            `button.slot.shop-mini.k-${kindOf(e)}`,
+            { type: 'button', 'data-key': e.key, title: `${nameText(e)} – ${kindLabel(e)}`, onclick: () => itemDialog(e.key, { onDone: draw }) },
+            h('span.shop-mini-pic', pic(e, 44)), tileName(e), coins(e.price),
+          ))),
+        ),
+        h('button.go.shop-all', { type: 'button', onclick: () => HS.go('catalog') }, h('span', 'Cały katalog'), h('small', fmt.count(n, 'rzecz', 'rzeczy', 'rzeczy'))),
+      );
     }
 
     function draw() {
       if (!alive) return;
       clearInterval(ticking);
-      if (!signedIn()) return clear(body, needLogin());
-      const st = current();
-      if (!st) {
-        if (failed) return clear(body, h('div.card', HS.empty('warning', 'Sklep jest teraz niedostępny', failed, h('button.btn', { onclick: () => reload(true) }, icon('refresh'), 'Spróbuj ponownie'))));
-        return clear(body, h('div.shop-hero', h('div.skeleton', { style: { height: '212px' } }), h('div.skeleton', { style: { height: '212px' } })), h('div.skeleton', { style: { height: '320px', marginTop: '14px' } }));
+      const instead = missing(failed, () => reload(true));
+      page.classList.toggle('waiting', Boolean(instead));
+      if (instead) {
+        for (const f of figures.values()) (f.view?.stop(), f.box.remove());
+        figures.clear();
+        HS.shopPlus.stop();
+        clear(head, h('span.over', 'Sklep'), h('h1', 'Witryna'));
+        clear(side);
+        clear(dock, instead);
+        return;
       }
-      const all = shelves(st);
-      const kinds = ORDER.filter((k) => all.some((e) => shelfOf(e.kind) === k));
-      if (limitedNow().length) kinds.unshift('limited');
-      const onTab = (e, id) => (id === 'limited' ? editionState(e) === 'runs' : shelfOf(e.kind) === id);
-      // „Hammer+ i młotki” (views/shopplus.js) stands right after „Polecane”, in gold
-      const tabs = [['featured', 'Polecane', 'star'], ['hammers', 'Hammer+ i młotki', 'crown'], ...kinds.map((k) => [k, KINDS[k][1], KINDS[k][2]])];
-      if (!tabs.some((t) => t[0] === tab)) tab = 'featured';
-      const list = tab === 'hammers' ? [] : (tab === 'featured' ? featured() : tab === 'limited' ? limitedNow() : all.filter((e) => onTab(e, tab)).sort((a, b) => Number(isMaker(b)) - Number(isMaker(a)))).filter((e) => !missingOnly || !hasIt(e, st) || tab === 'featured');
-      const owned = st.catalogue.filter((e) => e.owned).length;
-      const filter = h('label.shop-filter', HS.toggle(missingOnly, (v) => ((missingOnly = v), draw())), h('span', st.plus ? 'Ukryj to, co masz' : 'Ukryj kupione'));
-      clear(
-        body,
-        supportEnded(),
-        HS.shopPlus.banner({ draw, tabGo: () => ((tab = 'hammers'), draw(), body.querySelector('.shop-bar')?.scrollIntoView({ block: 'start', behavior: 'smooth' })) }),
-        limitedShelf(),
-        hero(),
-        h(
-          'div.shop-bar',
-          h(
-            'div.shop-tabs',
-            { role: 'tablist' },
-            tabs.map(([id, label, ic]) => {
-              const count = id === 'featured' || id === 'hammers' ? null : all.filter((e) => onTab(e, id)).length;
-              return h(`button.shop-tab${tab === id ? '.on' : ''}${id === 'hammers' ? '.coins.money' : ''}`, { type: 'button', role: 'tab', 'aria-selected': String(tab === id), 'data-tab': id, onclick: () => ((tab = id), draw()) }, id === 'hammers' ? h('span.shop-tab-duo', icon('crown'), coin()) : id === 'items' ? itemMark() : icon(ic), h('span', label), count ? h('i', String(count)) : null);
-            }),
-          ),
-          tab === 'hammers' || tab === 'featured' ? null : filter,
-        ),
-        tab === 'hammers'
-          ? HS.shopPlus.tab({ draw })
-          : list.length
-            ? h('div.shop-items', list.map(tile))
-            : h('div.card', HS.empty('check-circle', 'Masz już wszystko z tej półki', 'Zajrzyj do innych kategorii – albo wróć jutro po nową okazję dnia.')),
-        tab === 'hammers' ? null : h('p.hint.shop-foot', icon('info'), h('span', 'Kupione rzeczy zostają na Twoim koncie Minecraft na zawsze i działają bez Hammer+.'), owned ? h('span', { class: 'dim' }, ' · ', h('span', 'Masz już:'), ' ', h('b', String(owned))) : null),
-      );
-      // the countdowns move by themselves
-      ticking = setInterval(() => {
-        const now = current();
-        if (!now) return;
-        for (const el of body.querySelectorAll('[data-left]')) el.textContent = left(el.dataset.left === 'deal' ? (now.deal?.endsIn ?? 0) : now.daily.resetsIn);
-        for (const el of body.querySelectorAll('[data-day]')) el.style.setProperty('--left', dayLeft(now.deal?.endsIn ?? 0));
-      }, 30_000);
-      return undefined;
+      const st = current();
+      drawStage();
+      drawHead(st);
+      drawDock(st);
+      ticking = countdowns(page);
     }
 
     async function reload(force = false) {
@@ -1036,43 +1068,154 @@
       }
       HS.afterPress(draw);
     }
-
-    const walletBtn = h('button.shop-wallet', { type: 'button', title: 'Twoje młotki – kliknij, żeby zobaczyć historię i paczki', onclick: () => ((tab = 'hammers'), draw()) });
-    const supportBox = h('span.support-slot');
-    const drawWallet = () => {
-      const st = current();
-      walletBtn.hidden = !st;
-      if (st) clear(walletBtn, coin('.lg'), h('div', h('b', fmt.num(st.hammers)), h('small', fmt.plural(st.hammers, 'młotek', 'młotki', 'młotków'))), h('span.shop-wallet-add', icon('plus')));
-      clear(supportBox, st ? supportButton(() => (drawWallet(), draw())) : null);
-    };
-    clear(
-      root,
-      h(
-        'div.page.shop-page',
-        h(
-          'div.page-head',
-          h('div', h('h1', HS.pageMark('store'), 'Sklep'), h('p', 'Wygląd dla Twojej postaci – kupujesz za młotki, po jednej rzeczy i na zawsze.')),
-          h('div.actions', supportBox, walletBtn, h('button.btn.icon', { title: 'Odśwież', 'aria-label': 'Odśwież Sklep', onclick: () => reload(true) }, icon('refresh'))),
-        ),
-        body,
-      ),
-    );
-    drawWallet();
+    clear(root, page);
     reload();
-
     const offs = [
-      bus.on('hammers', () => (drawWallet(), draw())),
+      bus.on('hammers', draw),
       bus.on('limited', draw), // an edition has just started or ended
-      bus.on('accounts', () => (drawWallet(), draw())), // (app.js asks the website for the new account's wallet)
+      bus.on('accounts', () => ((mySkin = null), draw())), // (app.js asks the website for the new account's wallet)
     ];
     return () => {
       alive = false;
       clearInterval(ticking);
+      for (const f of figures.values()) f.view?.stop();
       HS.shopPlus.stop(); // the banner stops turning
       offs.forEach((off) => off());
     };
   }
+  /** The countdowns of a page move by themselves. */
+  const countdowns = (page) =>
+    setInterval(() => {
+      const now = current();
+      if (!now) return;
+      for (const el of page.querySelectorAll('[data-left]')) el.textContent = left(el.dataset.left === 'deal' ? (now.deal?.endsIn ?? 0) : now.daily.resetsIn);
+    }, 30_000);
 
-  HS.views.shop = { title: 'Sklep', icon: 'store', render };
-  HS.shopUi = { coin, coins, load, current, entryOf, editionOf, onShelf, itemDialog, openPacks, drawPill, nameText, kindLabel, EMOTES, SKIES, SPRAYS, FREE_SPRAYS, ITEM_KINDS, WORN_KINDS, KINDS_OF_STYLE, stylePic, titlePic, nameTag, entrancePic, sprayPic, styleStage, SPRAY_HOW, BACK_PICS, itemSkinPic, itemMark, DUO_EMOTES, duoMark, fx, supportDialog, supportOf, emoteStage, emoteAbout, mannequin };
+  /** What the catalogue shows – kept while the launcher runs. */
+  let tab = 'all';
+  let query = '';
+  let missingOnly = false;
+
+  /** One thing in the grid of „Cały katalog”. */
+  function tile(e, onDone) {
+    const st = current();
+    const lent = inPlusOf(e, st);
+    const badges = [
+      e.deal ? h('span.shop-badge.deal.fx-beat', `−${st.deal?.percent ?? 0}%`) : null,
+      editionState(e) ? lim.badge() : null,
+      lent ? h('span.shop-badge.plus', { title: 'Nosisz to teraz z Hammer+' }, icon('crown'), 'Hammer+') : null,
+      e.season ? h('span.shop-badge.og', { title: `Nagroda z sezonu „${e.seasonName ?? e.season}”` }, icon('gem'), `OG · Sezon ${e.season}`) : e.og ? h('span.shop-badge.og', icon('gem'), 'OG') : null,
+      e.moving || (cosInfo(e.kind, e.id)?.frames ?? 1) > 1 ? h('span.shop-badge.move', 'Ruchoma') : null,
+      e.left != null && !e.owned && e.left <= 20 ? h('span.shop-badge.left', e.left ? `Zostało ${e.left}` : 'Wyprzedane') : null,
+    ];
+    // without Hammer+: what a thing it does not give would cost with it („100 🔨 z Hammer+”)
+    const withPlus = !e.owned && !st.plus && !e.plus && e.plusPrice ? h('span.shop-plusprice', { title: 'Tyle zapłacisz z aktywnym Hammer+' }, coins(e.plusPrice), h('span', 'z Hammer+')) : null;
+    return h(
+      `button.shop-item.slot.k-${kindOf(e)}${editionState(e) ? '.lim' : ''}${e.owned ? '.owned' : ''}${lent ? '.inplus' : ''}${e.deal ? '.deal' : ''}${e.kind === 'exclusive' ? '.excl' : ''}`,
+      { type: 'button', 'data-key': e.key, title: e.owned ? 'Masz to – kliknij, żeby zobaczyć' : lent ? 'Nosisz to z Hammer+ – kliknij, żeby zostawić na zawsze' : 'Kliknij, żeby zobaczyć i kupić', onclick: () => itemDialog(e.key, { onDone }) },
+      h('div.shop-item-pic', h('span.shop-item-glow', { 'aria-hidden': 'true' }), pic(e), h('div.shop-badges', badges)),
+      tileName(e),
+      h('small', kindLabel(e)),
+      e.owned ? haveChip(e, st) : priceEl(e),
+      withPlus,
+      editionState(e) === 'runs' && !e.owned ? lim.countdown(e.limited.until) : null,
+    );
+  }
+
+  /** „Cały katalog”: every shelf in calm tabs, a search over all of them, one's own hidden or not. */
+  function renderCatalog(root) {
+    let alive = true;
+    let failed = null;
+    const panel = h('section.glass.shop-panel');
+    const page = h('div.page.stage-page.shop-catalog', panel);
+    const field = h('input.wd-search-input', { type: 'search', placeholder: 'Szukaj w katalogu…', 'aria-label': 'Szukaj w katalogu', autocomplete: 'off', spellcheck: 'false', value: query });
+    field.addEventListener('input', HS.debounce(() => ((query = field.value.trim()), draw()), 140));
+    field.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape' || !field.value) return;
+      e.stopPropagation();
+      field.value = '';
+      query = '';
+      draw();
+    });
+    const search = h('label.wd-search', HS.line('search'), field);
+    const scroll = h('div.wd-scroll.shop-scroll');
+    let shown = 0;
+
+    function draw() {
+      if (!alive) return;
+      const back = h('button.glass-btn.shop-back', { type: 'button', onclick: () => HS.go('shop') }, icon('chevron-left'), h('span', 'Witryna'));
+      const instead = missing(failed, () => reload(true));
+      if (instead) return void clear(panel, h('header.wd-head', back, h('h1', 'Katalog')), h('div.wd-scroll', instead));
+      const st = current();
+      const all = shelves(st);
+      const kinds = ORDER.filter((k) => all.some((e) => shelfOf(e.kind) === k));
+      const og = all.filter((e) => e.season);
+      const tabs = [['all', 'Wszystko', 'store'], ...(limitedNow().length ? [['limited', KINDS.limited[1], 'clock']] : []), ...(og.length ? [['og', 'OG z sezonów', 'gem']] : []), ...kinds.map((k) => [k, KINDS[k][1], KINDS[k][2]])];
+      if (!tabs.some((t) => t[0] === tab)) tab = 'all';
+      const onTab = (e, id) => (id === 'all' ? true : id === 'limited' ? editionState(e) === 'runs' : id === 'og' ? Boolean(e.season) : shelfOf(e.kind) === id);
+      const words = HS.plain(query);
+      const list = (words ? all.filter((e) => HS.plain(`${nameText(e)} ${kindLabel(e)}`).includes(words)) : tab === 'limited' ? limitedNow() : all.filter((e) => onTab(e, tab)))
+        .filter((e) => !missingOnly || !e.owned)
+        .sort((a, b) => (tab === 'cape' ? Number(isMaker(b)) - Number(isMaker(a)) : 0));
+      const at = panel.dataset.tab === `${tab}|${words}` ? scroll.scrollTop : 0;
+      if (!at) shown = 60;
+      panel.dataset.tab = `${tab}|${words}`;
+      const typing = document.activeElement === field;
+      const filter = h('label.wd-mine.shop-filter', HS.toggle(missingOnly, (v) => ((missingOnly = v), draw())), h('span', 'Ukryj kupione'));
+      const more = () => {
+        const rest = list.slice(shown, shown + 60);
+        shown += rest.length;
+        grid.append(...rest.map((e) => tile(e, draw)));
+      };
+      const grid = h('div.shop-items', list.slice(0, shown).map((e) => tile(e, draw)));
+      scroll.onscroll = () => shown < list.length && scroll.scrollTop + scroll.clientHeight > scroll.scrollHeight - 500 && more();
+      clear(scroll, list.length ? grid : HS.empty(words ? 'search' : 'check-circle', words ? 'Nie ma takiej rzeczy' : 'Masz już wszystko z tej półki', words ? 'Spróbuj innej nazwy albo rodzaju, np. „skrzydła”.' : 'Zajrzyj do innych kategorii – albo wróć jutro po nową okazję dnia.'));
+      const wallet = h('button.pill.glass-soft.shop-wallet', { type: 'button', title: 'Twoje młotki – kliknij, żeby zobaczyć historię i paczki', onclick: openPacks }, coins(st.hammers), icon('plus'));
+      clear(
+        panel,
+        h('header.wd-head', back, h('h1', 'Katalog'), st.plus ? h('span.wd-status.on', h('img', { src: 'assets/hammer-mark-24.png', alt: '', width: '18', height: '18' }), h('span', `Z Hammer+ płacisz ${st.plusPercent}% mniej`)) : h('span.wd-status'), search, wallet),
+        h(
+          'div.wd-tabs.shop-tabs',
+          { role: 'tablist' },
+          tabs.map(([id, label, ic]) =>
+            h(`button.wd-tab.shop-tab${tab === id && !words ? '.on' : ''}`, { type: 'button', role: 'tab', 'aria-selected': String(tab === id), 'data-tab': id, onclick: () => ((tab = id), (query = field.value = ''), draw()) }, id === 'items' ? itemMark() : icon(ic), h('span', label), h('i', String(all.filter((e) => onTab(e, id)).length)))),
+        ),
+        h('div.wd-bar', h('span.wd-now', words ? h('span', `Szukasz: „${query}”`) : h('span', tabs.find((t) => t[0] === tab)[1]), ' ', h('b', String(list.length))), h('span.grow'), h('small.dim', 'Kupione rzeczy zostają na Twoim koncie na zawsze.'), filter),
+        scroll,
+      );
+      scroll.scrollTop = at;
+      if (typing) field.focus();
+    }
+    async function reload(force = false) {
+      failed = null;
+      draw();
+      try {
+        await Promise.all([loadLists(), load({ force })]);
+      } catch (err) {
+        failed = err.message;
+      }
+      HS.afterPress(draw);
+    }
+    clear(root, page);
+    reload();
+    const offs = [bus.on('hammers', draw), bus.on('limited', draw), bus.on('accounts', draw)];
+    return () => {
+      alive = false;
+      offs.forEach((off) => off());
+    };
+  }
+
+  HS.views.shop = {
+    title: 'Witryna', icon: 'store', scene: SCENE, lively: true, render,
+    /** Which tab the rail's „Sklep” opens: the season – unless today's młotki wait here. */
+    front: () => (current()?.plus && current().daily.available && !HS.seasonUi.waiting() ? 'shop' : HS.seasonUi.current()?.season || HS.seasonUi.upcoming() ? 'season' : 'shop'),
+  };
+  HS.views.catalog = { title: 'Katalog', icon: 'store', parent: 'shop', scene: SCENE, lively: false, render: renderCatalog };
+  /** „Cały katalog” on a shelf: HS.shopUi.openCatalog('clothes') – a kind works too ('shirt' → „Ubrania”). */
+  function openCatalog(to = 'all', words = '') {
+    tab = shelfOf(to);
+    query = words;
+    HS.go('catalog');
+  }
+  HS.shopUi = { coin, coins, load, current, entryOf, editionOf, onShelf, hasIt, itemDialog, openPacks, openCatalog, plusCard, pic, cosPic, aboutOf, seasonOf, kindOf, figureOf, leaves, loadLists, skinForPreview, drawPill, nameText, kindLabel, EMOTES, SKIES, SPRAYS, FREE_SPRAYS, ITEM_KINDS, WORN_KINDS, KINDS_OF_STYLE, stylePic, titlePic, nameTag, entrancePic, sprayPic, styleStage, SPRAY_HOW, BACK_PICS, itemSkinPic, itemMark, DUO_EMOTES, duoMark, fx, supportDialog, supportOf, emoteStage, emoteAbout, mannequin };
 })();

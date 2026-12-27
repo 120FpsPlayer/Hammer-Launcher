@@ -41,6 +41,12 @@
       { id: 'friends', page: 'friends', label: 'Znajomi', icon: 'users', order: 1, badge: () => state.friendsIncoming || 0, badgeTitle: 'Zaproszenia do znajomych' },
       { id: 'chat', page: 'chat', label: 'Czat', icon: 'chat', order: 2, badge: () => HS.chatUi.unread(), badgeTitle: 'Nieprzeczytane wiadomości' },
     ],
+    shop: [
+      { id: 'season', page: 'season', label: 'Sezon', icon: 'fire', order: 1, badge: () => HS.seasonUi.waiting(), badgeTitle: 'Nagrody do odebrania' },
+      { id: 'shop', page: 'shop', label: 'Witryna', icon: 'store', order: 2, on: () => current === 'shop' || current === 'catalog' },
+      { id: 'money', page: 'money', label: 'Hammer+ i młotki', icon: 'crown', order: 3, on: () => current === 'money' || current === 'plus' },
+      { id: 'reforge', page: 'reforge', label: 'Przekuwanie', icon: 'hammer', order: 4 },
+    ],
     settings: [
       { id: 'settings', page: 'settings', label: 'Ustawienia', icon: 'sliders', order: 1 },
       { id: 'console', page: 'console', label: 'Konsola', icon: 'terminal', order: 2, badge: () => state.running.size, badgeTitle: 'Gra działa' },
@@ -104,12 +110,12 @@
       home: () => (live ? h('span.nav-live', { title: 'Gra działa', 'aria-label': 'Gra działa' }) : null),
       servers: () => (HS.hostUi.active() ? h('span.nav-live', { title: 'Twój serwer działa', 'aria-label': 'Twój serwer działa' }) : null),
       friends: () => (friends ? h('span.nav-badge', { title: HS.chatUi.unread() ? 'Nieprzeczytane wiadomości' : 'Zaproszenia do znajomych' }, count(friends)) : null),
-      shop: () => (HS.shopUi.current()?.plus && HS.shopUi.current().daily.available ? h('span.nav-badge.gift', { title: 'Twoje codzienne młotki czekają' }, icon('gift')) : null),
+      shop: () => (HS.seasonUi.waiting() ? h('span.nav-badge', { title: 'Nagrody sezonu do odebrania' }, count(HS.seasonUi.waiting())) : HS.shopUi.current()?.plus && HS.shopUi.current().daily.available ? h('span.nav-badge.gift', { title: 'Twoje codzienne młotki czekają' }, icon('gift')) : null),
     };
     const item = (r) =>
       h(
         `button.nav-item${here === r.id ? '.active' : ''}`,
-        { type: 'button', onclick: () => go(r.id), 'aria-current': here === r.id ? 'page' : null, dataset: { page: r.id } },
+        { type: 'button', onclick: () => go(HS.views[r.id]?.front?.() ?? r.id), 'aria-current': here === r.id ? 'page' : null, dataset: { page: r.id } },
         HS.line(r.icon),
         h('span.nav-text', r.label),
         mark[r.id]?.() ?? null,

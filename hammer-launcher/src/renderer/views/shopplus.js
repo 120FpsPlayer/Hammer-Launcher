@@ -1,9 +1,8 @@
 'use strict';
-/* „Hammer+ i młotki” – the money side of the Sklep (views/shop.js draws the page; main: hammers.js; the website:
-   hammershop-bot/src/web/offerpay.js). Here:
-   – the offers' banner at the very top of the Sklep: the owner's featured offers turn every 10 s (one dot per offer, the
+/* „Hammer+ i młotki” – the money side of the Sklep (main: hammers.js; the website: hammershop-bot/src/web/offerpay.js). Here:
+   – the offers' banner in the dock of „Witryna” (views/shop.js): the owner's featured offers turn every 10 s (one dot per offer, the
      one shown a gold pill – a click switches; a pause under the mouse, still for prefers-reduced-motion); without one a Hammer+ and młotki banner stands there,
-   – the tab „Hammer+ i młotki”: Hammer+ for this very account, the owner's offers (once or every month), the packs of
+   – the page „Hammer+ i młotki” (id `money`, a tab of the Sklep): Hammer+ for this very account, the owner's offers (once or every month), the packs of
      młotki, the account's subscriptions with „Anuluj subskrypcję” / „Wznów”, „Mam kod” (a Hammer+ code or a code for
      młotki only – the owner, 19 December), „Zaproś znajomego” (views/plus.js) and the wallet's history,
    – the window before Stripe: what is bought, the field for a creator / promo code (the supported creator's code goes
@@ -380,12 +379,12 @@
           h(
             'div.sb-text',
             h('div.sb-eyebrow', h('span', 'Hammer+ i młotki')),
-            h('h2.sb-name', on ? 'Masz Hammer+ – odbieraj młotki co dzień' : 'Hammer+ – cały wygląd naraz'),
+            h('h2.sb-name', on ? 'Masz Hammer+ – odbieraj młotki co dzień' : 'Hammer+ – cała szafa naraz'),
             h(
               'p.sb-line',
               on
-                ? 'Peleryny, skrzydła, zwierzaki, emotki i niebo są Twoje. Młotki dokupisz w paczkach – płacisz kartą w przeglądarce.'
-                : 'Peleryny, skrzydła, aureole, zwierzaki, emotki i niebo – do tego codziennie młotki w prezencie. Kupisz go tutaj, kartą w przeglądarce.',
+                ? 'Nosisz całą szafę i zbierasz złotą ścieżkę sezonu. Młotki dokupisz w paczkach – płacisz kartą w przeglądarce.'
+                : 'Cała szafa od razu, złota ścieżka sezonu i codziennie młotki w prezencie. Kupisz go tutaj, kartą w przeglądarce.',
             ),
             h('div.sb-gives', h('span.offer-give.plus', icon('crown'), h('span', 'Hammer+')), h('span.offer-give.coins', ui().coin(), h('span', 'Paczki młotków'))),
           ),
@@ -584,7 +583,7 @@
       'section.card.sm-plus-card',
       h('span.sm-plus-glow', { 'aria-hidden': 'true' }),
       h('div.card-head', h('span.sm-plus-mark', icon('crown')), h('h2.grow', 'Hammer+'), status),
-      h('p.sm-plus-what', 'Peleryny, skrzydła, aureole, czapki, zwierzaki, emotki, niebo i skórki przedmiotów – wszystko naraz, do tego codziennie młotki w prezencie. Zero przewagi w grze.'),
+      h('p.sm-plus-what', 'Nosisz całą szafę od razu: peleryny, skrzydła, ubrania, zwierzaki, emotki, skórki przedmiotów i nieba. Do tego złota ścieżka sezonu – co z niej weźmiesz, zostaje na zawsze – i codziennie młotki w prezencie. Osobno kupuje się tylko tytuły, edycje limitowane i rzeczy z kodów. Zero przewagi w grze.'),
       plans.length ? h('div.sm-plans', plans) : h('p.muted', 'Hammer+ kupisz teraz na stronie hammerclient.com.'),
       plans.length && !forever
         ? h(
@@ -696,6 +695,8 @@
       gift: ['gift', null],
       taken: ['undo', null],
       creator: ['star', 'Nagroda za Twój kod twórcy'],
+      season: ['fire', null],
+      reforge: ['hammer', null],
     };
     const row = (l) => {
       const e = l.key ? entryOf(l.key) : null;
@@ -703,7 +704,7 @@
       // „Kod twórcy STREAM10” → the code goes on the small line, before the time (a long code never pushes the amount away)
       const code = l.why === 'creator' ? /([A-Z0-9_-]{4,24})$/.exec(l.text)?.[1] : null;
       const when = l.at ? fmt.ago(l.at) : '';
-      const name = e ? h('b.ellipsis', ui().nameText(e)) : label ? h('b.ellipsis', label) : HS.raw(h('b.ellipsis', l.text));
+      const name = l.why === 'reforge' ? h('b.ellipsis', h('span', 'Przekuwanie'), e ? [': ', h('span', ui().nameText(e))] : null) : e ? h('b.ellipsis', ui().nameText(e)) : label ? h('b.ellipsis', label) : HS.raw(h('b.ellipsis', l.text));
       return h(
         `div.shop-hist-row${l.d > 0 ? '.in' : '.out'}`,
         h('span.shop-hist-ico', icon(WHY[l.why]?.[0] ?? 'receipt')),
@@ -725,16 +726,14 @@
    *   – a Hammer+ code HP1.… – checked here like on the Hammer+ page (plus.js, api.plus.activate – no internet needed),
    *   – a code for młotki or Hammer+ from a giveaway, a contest or the team (a gift code – hammershop-bot
    *     src/web/giftcodes.js), taken by the website with from: 'shop'; it refuses any other code BEFORE using it and
-   *     says where it goes (looks and items: Skórka → „Mam kod”; a creator / promo code: the window before paying).
+   *     says where it goes (looks and items: Szafa → „Mam kod”; a creator / promo code: the window before paying).
    * What the website or the code said stays under the field while the page draws itself again (codeNote).
    */
   let codeNote = null; // { ok, text, account, at }
   let codeDraft = null; // { account, text } – what is typed stays when the page draws itself again (Hammer+ switched on, a refresh)
   const NOTE_MS = 60_000;
-  /** The Skórka page on one of its tabs (views/skin.js HS.skinUi). */
+  /** The Szafa on one of its tabs (views/skin.js HS.skinUi). */
   const wardrobe = (to) => (HS.skinUi?.open ? HS.skinUi.open(to) : HS.go('skin'));
-  /** The wardrobe's tab of a thing a gift code gave (as the Skórka page's own „Mam kod” picks it). */
-  const giftTab = (t) => (t?.kind === 'cape' ? 'capes' : t?.kind === 'emote' ? 'emotes' : ui().ITEM_KINDS?.includes(t?.kind) ? 'items' : ui().KINDS_OF_STYLE?.includes(t?.kind) ? 'styles' : ['wings', 'halo', 'hat', 'pet', 'trail', ...(ui().WORN_KINDS ?? [])].includes(t?.kind) ? 'extras' : 'codes');
   function codeCard(st, draw) {
     const input = h('input.input.sm-mycode-input', { maxLength: 400, placeholder: 'HP1.… albo HG-…', autocomplete: 'off', spellcheck: 'false', 'aria-label': 'Kod na Hammer+ albo na młotki' });
     const said = h('p.shop-code-error', { hidden: true, role: 'alert' });
@@ -802,10 +801,10 @@
           used();
           if (res?.gift) {
             tell(true, HS.codeGift.summary(res.gift));
-            HS.codeGift.show(res.gift, { inShop: true, onWardrobe: (t) => wardrobe(giftTab(t)) });
+            HS.codeGift.show(res.gift, { inShop: true, onWardrobe: (t) => (t?.kind === 'item' ? wardrobe('codes') : HS.skinUi.open(...HS.skinUi.whereOf(t.kind))) });
           } else if (res?.item) {
             // (a website from before this card takes any code – what it gave is the account's all the same)
-            tell(true, `Odebrane: ${res.item.name} – znajdziesz to w Skórka → „Mam kod”.`);
+            tell(true, `Odebrane: ${res.item.name} – znajdziesz to w Szafie → „Mam kod”.`);
           } else tell(true, 'Kod przyjęty.');
           fresh();
         } catch (err) {
@@ -816,7 +815,7 @@
       });
       return undefined;
     });
-    const toSkin = h('button.link-btn', { type: 'button', onclick: () => wardrobe('codes') }, 'Skórka → „Mam kod”');
+    const toSkin = h('button.link-btn', { type: 'button', onclick: () => wardrobe('codes') }, 'Szafa → „Mam kod”');
     return h(
       'section.card.sm-mycode-card',
       h('span.codes-shine', { 'aria-hidden': 'true' }),
@@ -840,6 +839,47 @@
     const invite = HS.plusUi?.referralCard?.(website, { forever: st.plusUntil === 0 }) ?? null;
     return h('div.shop-money', h('div.sm-main', plusCard(st, draw), offersCard(st, draw), packsCard(st, draw)), h('div.sm-side', subsCard(st), codeCard(st, draw), invite, factsCard(), historyCard(st)));
   }
+
+  /** The page: the head with the wallet on it, then the tab's cards. */
+  function render(root) {
+    let alive = true;
+    let failed = null;
+    const body = h('div');
+    const head = h('div.page-head');
+    function draw() {
+      if (!alive) return;
+      const st = current();
+      const signed = state.account && !state.account.needsLogin;
+      clear(
+        head,
+        h('div', h('h1', 'Hammer+ i młotki'), h('p', 'Wszystko, za co płacisz prawdziwymi pieniędzmi – i kody, które coś dają.')),
+        st ? h('div.actions', h('div.shop-wallet.glass.pill', ui().coins(st.hammers)), h('button.btn.icon', { type: 'button', title: 'Odśwież', 'aria-label': 'Odśwież', onclick: () => reload(true) }, icon('refresh'))) : null,
+      );
+      if (!signed) return void clear(body, h('div.card', HS.empty('store', 'Zaloguj się, żeby wejść do Sklepu', 'Młotki i zakupy są przypisane do Twojego konta Minecraft – po zalogowaniu masz je na każdym komputerze.', h('button.btn.primary', { onclick: () => HS.login() }, icon('user-plus'), 'Zaloguj się kontem Microsoft'))));
+      if (st) return void clear(body, tab({ draw }));
+      if (failed) return void clear(body, h('div.card', HS.empty('warning', 'Sklep jest teraz niedostępny', failed, h('button.btn', { onclick: () => reload(true) }, icon('refresh'), 'Spróbuj ponownie'))));
+      return void clear(body, h('div.skeleton', { style: { height: '420px' } }));
+    }
+    async function reload(force = false) {
+      failed = null;
+      draw();
+      try {
+        await Promise.all([ui().loadLists(), ui().load({ force })]);
+      } catch (err) {
+        failed = err.message;
+        if (force && current() && alive) HS.toast('warning', err.message, 6000);
+      }
+      HS.afterPress(draw);
+    }
+    clear(root, h('div.page.shop-page.money-page', head, body));
+    reload();
+    const offs = [HS.bus.on('hammers', draw), HS.bus.on('limited', draw), HS.bus.on('accounts', draw)];
+    return () => {
+      alive = false;
+      offs.forEach((off) => off());
+    };
+  }
+  HS.views.money = { title: 'Hammer+ i młotki', icon: 'crown', parent: 'shop', scene: 'sklep', lively: false, render };
 
   HS.shopPlus = { banner, tab, stop, payDialog, pay };
 })();

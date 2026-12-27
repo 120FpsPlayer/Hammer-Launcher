@@ -275,7 +275,7 @@ function mock() {
     plus.look = { ...NO_LOOK };
   };
   // The launcher's own list (assets/capes/capes.json, handed over as window.__capes) – the first eleven without it.
-  const CAPES = window.__capes?.map(({ id, name, free, frames, fps }) => ({ id, name, free: Boolean(free), ...(frames && { frames, fps }) })) ?? [
+  const CAPES = window.__capes?.map(({ id, name, free, frames, fps, season }) => ({ id, name, free: Boolean(free), ...(frames && { frames, fps }), ...(season && { season }) })) ?? [
     ...[['hammer', 'Hammer', true], ['gold', 'Złota'], ['ember', 'Żar', true], ['royal', 'Królewska'], ['frost', 'Mróz'], ['crimson', 'Karmazyn']].map(([id, name, free]) => ({ id, name, free: Boolean(free) })),
     ...[['flame', 'Płomień'], ['sparks', 'Iskry'], ['waves', 'Fale'], ['aurora', 'Zorza'], ['galaxy', 'Galaktyka']].map(([id, name]) => ({ id, name, free: false, frames: 16, fps: 10 })),
   ];
@@ -284,9 +284,9 @@ function mock() {
   // (the wardrobe – shirt, pants, shoes, hands, neck, face, back, aura – is worn the same way)
   const WARDROBE = ['shirt', 'pants', 'shoes', 'hands', 'neck', 'face', 'back', 'aura'];
   const NO_LOOK = { wings: '', halo: '', hat: '', pet: '', trail: '', sword: '', pickaxe: '', bow: '', shield: '', axe: '', trident: '', title: '', entrance: '', ...Object.fromEntries(WARDROBE.map((slot) => [slot, ''])) };
-  const ITEM_SKINS = (window.__itemskins ?? []).map((i) => ({ id: i.id, slot: i.slot, name: i.name, full: i.full, frames: i.frames ?? 1, frameMs: i.frameMs ?? 200, front: null, back: null }));
+  const ITEM_SKINS = (window.__itemskins ?? []).map((i) => ({ id: i.id, slot: i.slot, name: i.name, full: i.full, frames: i.frames ?? 1, frameMs: i.frameMs ?? 200, ...(i.season && { season: i.season }), front: null, back: null }));
   // Styl (styles.json): the titles over the nickname and the entrances – worn like a cosmetic; the graffiti – had, picked in the game
-  const STYLES = (window.__styles?.items ?? []).map((i) => ({ id: i.id, slot: i.slot, name: i.name, ...(i.earned && { earned: true }), ...(i.owner && { owner: true }), front: null, back: null }));
+  const STYLES = (window.__styles?.items ?? []).map((i) => ({ id: i.id, slot: i.slot, name: i.name, ...(i.earned && { earned: true }), ...(i.owner && { owner: true }), ...(i.season && { season: i.season }), front: null, back: null }));
   const SPRAYS = (window.__styles?.sprays ?? []).filter((i) => !i.free);
   const HELD = [...ITEM_SKINS, ...STYLES];
   // The titles to earn (hammershop-bot/src/web/titles.js): two done, the rest on the way
@@ -359,17 +359,17 @@ function mock() {
     }
     return out;
   };
-  // What an active Hammer+ gives for free (src/main/plusset.js – the website's default set: four of every kind) and
-  // what it takes off the rest of the Sklep; window.__plusSet(set) plays the owner changing the set in /admin.
+  // What an active Hammer+ gives (src/main/plusset.js – the website's default set, the owner's rule of 27 December: every look
+  // but titles and a season's things) and what it takes off the rest of the Sklep; window.__plusSet(set) plays the owner
+  // changing the set in /admin.
+  const sold = (list, slot) => list.filter((c) => c.slot === slot && !c.season && !c.earned && !c.owner).map((c) => c.id);
   const PLUS_SET = {
-    capes: ['gold', 'royal', 'frost', 'crimson'], wings: ['angel', 'dragon', 'butterfly', 'phoenix'], halo: ['halo', 'halofrost', 'halofire', 'halorainbow'], hat: ['crown', 'tophat', 'santa', 'wizard'],
-    pet: ['fox', 'babydragon', 'ghost', 'bee'], trail: ['sparkle', 'flame', 'hearts', 'snow'], emotes: ['wave', 'dance', 'clap', 'cheer'], skies: ['sky_space', 'sky_blackhole', 'sky_eclipse', 'sky_retro'],
-    sword: ['sword_hammer', 'sword_fire', 'sword_ice', 'sword_neon'], pickaxe: ['pickaxe_hammer', 'pickaxe_fire', 'pickaxe_ice', 'pickaxe_neon'], bow: ['bow_hammer', 'bow_fire', 'bow_ice', 'bow_neon'],
-    ...Object.fromEntries(['shield', 'axe', 'trident'].map((slot) => [slot, ['hammer', 'fire', 'ice', 'neon'].map((x) => `${slot}_${x}`)])),
-    title: STYLES.filter((c) => c.slot === 'title').slice(0, 4).map((c) => c.id), entrance: STYLES.filter((c) => c.slot === 'entrance').slice(0, 4).map((c) => c.id), spray: SPRAYS.slice(0, 4).map((c) => c.id),
-    shirt: ['hoodie', 'suit', 'leather', 'tracksuit'], pants: ['jeans', 'joggers', 'camo', 'shorts'], shoes: ['sneakers', 'boots', 'goldshoes', 'neonkicks'],
-    hands: ['mittens', 'boxinggloves', 'goldbracelets', 'cybergauntlets'], neck: ['scarf', 'goldchain', 'tie', 'bowtie'],
-    face: ['glasses', 'sunglasses', 'ninjamask', 'bandana'], back: ['backpack', 'katana', 'jetpack', 'backguitar'], aura: ['magiccircle', 'stars', 'planets', 'bubble'],
+    capes: CAPES.filter((c) => !c.free && !c.season).map((c) => c.id),
+    ...Object.fromEntries(['wings', 'halo', 'hat', 'pet', 'trail', ...WARDROBE].map((slot) => [slot, sold(window.__cosmetics ?? [], slot)])),
+    ...Object.fromEntries(['sword', 'pickaxe', 'bow', 'shield', 'axe', 'trident'].map((slot) => [slot, sold(ITEM_SKINS, slot)])),
+    title: [], entrance: sold(STYLES, 'entrance'), spray: SPRAYS.filter((c) => !c.season).map((c) => c.id),
+    emotes: ['wave', 'dance', 'clap', 'cheer', 'bow', 'facepalm', 'point', 'dab', 'floss', 'robot', 'guitar', 'zombie', 'salute', 'tpose', 'laugh', 'cry', 'kick', 'think', 'boxing', 'jacks', 'chicken', 'hug', 'duodance'],
+    skies: ['sky_space', 'sky_blackhole', 'sky_eclipse', 'sky_retro'],
   };
   plus.set = structuredClone(PLUS_SET);
   window.__plusSet = (set) => (plus.set = structuredClone(set ?? PLUS_SET));
@@ -385,7 +385,7 @@ function mock() {
   const codesState = () => ({ items: plus.codeItems.map((i) => ({ ...i, ...(editions[keyOfItem(i)] && { limited: { ...editions[keyOfItem(i)] } }) })), unlocked: codeUnlocked(), plusSet: structuredClone(plus.set), plusPercent: PLUS_PERCENT, titles: STYLES.length ? GOALS.map((t) => ({ ...t })) : [] });
   const wornLook = () => Object.fromEntries(Object.entries(plus.look).map(([slot, id]) => [slot, id && (viaPlus(slot, id) || (codeUnlocked()[slot] ?? []).includes(id)) ? id : '']));
   const LOOK_SLOTS = ['wings', 'halo', 'hat', 'pet', 'trail', 'sword', 'pickaxe', 'bow', 'shield', 'axe', 'trident', 'title', 'entrance', ...WARDROBE];
-  const cosmeticState = () => ({ items: [...(window.__cosmetics ?? []).map((c) => ({ id: c.id, slot: c.slot, name: c.name, front: c.front, back: c.back })), ...HELD.map((c) => ({ ...c }))], ...NO_LOOK, ...wornLook(), plus: plus.active, owned: Object.fromEntries(LOOK_SLOTS.map((slot) => [slot, codeUnlocked()[slot]])), inPlus: Object.fromEntries(LOOK_SLOTS.map((slot) => [slot, [...plus.set[slot]]])) });
+  const cosmeticState = () => ({ items: [...(window.__cosmetics ?? []).map((c) => ({ id: c.id, slot: c.slot, name: c.name, ...(c.file && { file: c.file }), ...(c.season && { season: c.season }), front: c.front, back: c.back })), ...HELD.map((c) => ({ ...c }))], ...NO_LOOK, ...wornLook(), plus: plus.active, owned: Object.fromEntries(LOOK_SLOTS.map((slot) => [slot, codeUnlocked()[slot]])), inPlus: Object.fromEntries(LOOK_SLOTS.map((slot) => [slot, [...plus.set[slot]]])) });
   // one's own cape: with Hammer+, or bought once in the Sklep (services.js mayMake)
   const mayMake = (id) => plus.active || codeUnlocked().capes.includes(id);
   const needMaker = (id) => {
@@ -427,15 +427,17 @@ function mock() {
     return [
       { key: 'item/c0ffee1234', kind: 'exclusive', id: 'c0ffee1234', name: 'Peleryna Kowala', description: 'Pierwsza peleryna tylko ze Sklepu – 100 sztuk, każda z numerem.', type: 'cape', price: 1200, owned: shopOwned('item/c0ffee1234'), plus: false, og: true, plusOnly: false, total: 100, left, cape: 'item/c0ffee1234c0ffee', picture: '/api/launcher/items/c0ffee1234c0ffee.png', image: capeArt('#7c2d12', '#fbbf24') },
       { key: 'item/5eed5eed01', kind: 'exclusive', id: '5eed5eed01', name: 'Rycerz Hammera', description: 'Skórka w zbroi w kolorach Hammer Launcher.', type: 'skin', price: 500, owned: shopOwned('item/5eed5eed01'), plus: false, og: false, plusOnly: false, variant: 'classic', picture: '/api/launcher/items/5eed5eed015eed5e.png', image: skinLib[1].dataUrl },
-      ...CAPES.filter((c) => !c.free).map((c) => built('cape', c.id, c.name, c.frames ? { moving: true } : {})),
+      ...CAPES.filter((c) => !c.free && !c.season).map((c) => built('cape', c.id, c.name, c.frames ? { moving: true } : {})),
       // „Twoja własna peleryna”: 500 🔨 each, once – always in Hammer+, never cheaper with it (there is nothing left to buy)
       ...[['design', 'Kreator peleryny'], ['custom', 'Własna peleryna z obrazka']].map(([id, name]) => ({ key: `cape/${id}`, kind: 'cape', id, name, price: 500, owned: shopOwned(`cape/${id}`), plus: true, ...(plus.active && !shopOwned(`cape/${id}`) && { inPlus: true }) })),
-      ...(window.__cosmetics ?? []).map((c) => built(c.slot, c.id, c.name)),
-      ...ITEM_SKINS.map((c) => built(c.slot, c.id, c.name)),
-      ...STYLES.filter((c) => !c.earned).map((c) => built(c.slot, c.id, c.name)),
-      ...SPRAYS.map((c) => built('spray', c.id, c.name)),
+      ...(window.__cosmetics ?? []).filter((c) => !c.season).map((c) => built(c.slot, c.id, c.name)),
+      ...ITEM_SKINS.filter((c) => !c.season).map((c) => built(c.slot, c.id, c.name)),
+      ...STYLES.filter((c) => !c.earned && !c.season).map((c) => built(c.slot, c.id, c.name)),
+      ...SPRAYS.filter((c) => !c.season).map((c) => built('spray', c.id, c.name)),
       ...SHOP_EMOTES.map((id) => built('emote', id, id, ['hug', 'duodance'].includes(id) ? { duo: true } : {})),
       // no skies: they are part of the client, not sold (hammershop-bot/src/web/shop.js FOR_SALE)
+      // „OG”: a thing of a season that is over, put into the Sklep by the owner (window.__og([key, name, season]))
+      ...(window.__ogThings ?? []).map(([key, name, n]) => ({ ...built(key.split('/')[0], key.split('/')[1], name), plus: false, og: true, season: n, seasonName: SEASONS[n]?.name ?? `Sezon ${n}` })),
     ];
   };
   // „Hammer+ i młotki” (hammershop-bot/src/web/offerpay.js): Hammer+ for this account, the owner's offers (window.__featuredOffers
@@ -501,6 +503,100 @@ function mock() {
     if (window.__noShop) throw new Error('Ta funkcja zadziała, gdy strona Hammer Launchera będzie dostępna. Sprawdź internet i spróbuj ponownie.');
   };
   window.__wallet = (patch) => (Object.assign(wallet, patch), shopTell());
+  /* ── Sezon (src/main/season.js, the website's seasons.js): 30 levels, a free path and a golden one. window.__season(what) sets
+     where it stands: 'run' (the default: level 12 of Sezon 1, some rewards taken, two waiting), 'before' (Sezon 1 is still to come),
+     'plain' (a month nobody made: młotki only), 'offline' (the website does not answer), or { n, level, minutes, days … } ── */
+  const H = (amount) => ({ type: 'hammers', amount });
+  const FREE_H = { 3: 20, 5: 20, 10: 40, 12: 20, 18: 40, 20: 40, 25: 50, 28: 70 };
+  const SEASONS = {
+    1: {
+      name: 'Kuźnia Feniksa', line: 'Piec znowu płonie, a z żaru wstaje feniks.', theme: 'phoenix', colors: ['#ffb347', '#ff4d1f'],
+      free: { 1: ['spray/spray_s1forge', 'Herb kuźni'], 8: ['axe/axe_phoenix', 'Siekiera Feniksa'], 15: ['neck/s1amulet', 'Amulet Feniksa'], 22: ['shoes/s1magma', 'Buty z magmy'], 30: ['title/title_s1smith', 'Mistrz kuźni'] },
+      plus: {
+        1: ['title/title_s1phoenix', 'Feniks'], 2: 30, 3: ['pickaxe/pickaxe_phoenix', 'Kilof Feniksa'], 4: ['hands/s1lava', 'Rękawice z lawy'], 5: ['trail/s1ash', 'Popiół i żar'], 6: 30, 7: ['bow/bow_phoenix', 'Łuk Feniksa'], 8: ['pants/s1smith', 'Spodnie kowala'], 9: 40, 10: ['halo/s1embers', 'Korona żaru'],
+        11: ['spray/spray_s1phoenix', 'Feniks w ogniu'], 12: ['hat/s1smith', 'Hełm kowala'], 13: 40, 14: ['shield/shield_phoenix', 'Tarcza Feniksa'], 15: ['pet/s1phoenix', 'Mały feniks'], 16: 40, 17: ['face/s1ashmask', 'Maska popiołu'], 18: ['trident/trident_phoenix', 'Trójząb Feniksa'], 19: 50, 20: ['aura/s1forge', 'Krąg kuźni'],
+        21: ['emote/s1forging', 'Kucie'], 22: 50, 23: ['shirt/s1apron', 'Fartuch mistrza'], 24: ['back/s1hammer', 'Młot na plecach'], 25: ['cape/s1phoenix', 'Peleryna Feniksa'], 26: 60, 27: ['sword/sword_phoenix', 'Miecz Feniksa'], 28: ['entrance/entrance_s1rebirth', 'Odrodzenie'], 29: 60, 30: ['wings/s1phoenix', 'Skrzydła Feniksa'],
+      },
+    },
+    2: {
+      name: 'Lodowe Serce', line: 'Mróz skuł cały świat, ale pod lodem bije serce.', theme: 'ice', colors: ['#8fe3ff', '#ff7ac6'],
+      free: { 1: ['spray/spray_s2wolf', 'Biały wilk'], 8: ['pickaxe/pickaxe_frostheart', 'Kilof Lodowego Serca'], 15: ['face/s2mask', 'Maska szronu'], 22: ['pants/s2frost', 'Mroźne spodnie'], 30: ['title/title_s2heart', 'Lodowe serce'] },
+      plus: {
+        1: ['title/title_s2winter', 'Władca zimy'], 2: 30, 3: ['axe/axe_frostheart', 'Siekiera Lodowego Serca'], 4: ['neck/s2locket', 'Serce z lodu'], 5: ['trail/s2hearts', 'Zmrożone serca'], 6: 30, 7: ['bow/bow_frostheart', 'Łuk Lodowego Serca'], 8: ['shoes/s2skates', 'Łyżwy'], 9: 40, 10: ['halo/s2icecrown', 'Lodowa korona'],
+        11: ['spray/spray_s2heart', 'Serce w lodzie'], 12: ['hat/s2hood', 'Śnieżny kaptur'], 13: 40, 14: ['trident/trident_frostheart', 'Trójząb Lodowego Serca'], 15: ['pet/s2wolf', 'Śnieżny wilk'], 16: 40, 17: ['hands/s2frost', 'Lodowe pięści'], 18: ['shield/shield_frostheart', 'Tarcza Lodowego Serca'], 19: 50, 20: ['aura/s2aurora', 'Krąg zorzy'],
+        21: ['emote/s2skate', 'Jazda na lodzie'], 22: 50, 23: ['shirt/s2coat', 'Płaszcz zimy'], 24: ['back/s2shards', 'Kryształy na plecach'], 25: ['cape/s2aurora', 'Peleryna Zorzy'], 26: 60, 27: ['sword/sword_frostheart', 'Miecz Lodowego Serca'], 28: ['entrance/entrance_s2blizzard', 'Zamieć'], 29: 60, 30: ['wings/s2queen', 'Skrzydła Królowej Lodu'],
+      },
+    },
+    3: {
+      name: 'Królestwo Głębin', line: 'Zejdź na samo dno – tam perły świecą w ciemności.', theme: 'abyss', colors: ['#2fd6c3', '#1f5eff'],
+      free: { 1: ['spray/spray_s3shell', 'Perła w muszli'], 8: ['bow/bow_abyss', 'Łuk Głębin'], 15: ['shoes/s3fins', 'Płetwy'], 22: ['neck/s3pearls', 'Naszyjnik z pereł'], 30: ['title/title_s3diver', 'Nurek głębinowy'] },
+      plus: {
+        1: ['title/title_s3abyss', 'Pan głębin'], 2: 30, 3: ['pickaxe/pickaxe_abyss', 'Kilof Głębin'], 4: ['face/s3diver', 'Maska nurka'], 5: ['trail/s3bubbles', 'Bąble głębin'], 6: 30, 7: ['axe/axe_abyss', 'Siekiera Głębin'], 8: ['hands/s3coral', 'Koralowe rękawice'], 9: 40, 10: ['halo/s3pearls', 'Perłowa aureola'],
+        11: ['spray/spray_s3kraken', 'Kraken'], 12: ['pants/s3scale', 'Łuskowe spodnie'], 13: 40, 14: ['shield/shield_abyss', 'Tarcza Głębin'], 15: ['pet/s3jelly', 'Meduza'], 16: 40, 17: ['hat/s3poseidon', 'Korona Posejdona'], 18: ['sword/sword_abyss', 'Miecz Głębin'], 19: 50, 20: ['aura/s3whirl', 'Wir głębin'],
+        21: ['emote/s3swim', 'Pływanie'], 22: 50, 23: ['shirt/s3scale', 'Łuskowa zbroja'], 24: ['back/s3shell', 'Muszla na plecach'], 25: ['cape/s3tide', 'Peleryna Otchłani'], 26: 60, 27: ['trident/trident_abyss', 'Trójząb Głębin'], 28: ['entrance/entrance_s3wave', 'Wielka fala'], 29: 60, 30: ['wings/s3manta', 'Skrzydła manty'],
+      },
+    },
+  };
+  // (a thing whose pictures are not in this copy of the launcher yet stands in as one of the same kind)
+  const STAND_IN = { wings: 'phoenix', cape: 'flame', pet: 'parrot', halo: 'halofire', hat: 'knighthelm', aura: 'firering', trail: 'flame', shirt: 'leather', pants: 'knightlegs', shoes: 'boots', hands: 'goldbracelets', neck: 'medal', face: 'onimask', back: 'battleaxe', emote: 'cheer', title: 'title_legend', entrance: 'entrance_fireworks', spray: 'spray_flame' };
+  const SKIN_OF = { phoenix: 'fire', frostheart: 'ice', abyss: 'emerald' };
+  const drawn = (kind, id) => (kind === 'cape' ? CAPES.some((c) => c.id === id) : kind === 'spray' ? SPRAYS.some((c) => c.id === id) : kind === 'emote' ? (window.__cosmetics ?? []).some((c) => c.season) : [...(window.__cosmetics ?? []), ...HELD].some((c) => c.slot === kind && c.id === id));
+  const thing = (raw) => {
+    if (!raw) return null;
+    if (typeof raw === 'number') return H(raw);
+    let [kind, id] = raw[0].split('/');
+    if (!drawn(kind, id)) id = STAND_IN[kind] ?? `${kind}_${SKIN_OF[id.split('_').pop()] ?? 'fire'}`;
+    return { type: 'thing', key: `${kind}/${id}`, kind, id, name: raw[1] };
+  };
+  const seasonAt = (n) => {
+    const s = SEASONS[n];
+    const levels = Array.from({ length: 30 }, (_, i) => {
+      const level = i + 1;
+      return s ? { level, free: thing(s.free[level] ?? FREE_H[level] ?? null), plus: thing(s.plus[level]) } : { level, free: level % 3 ? null : H(5 + level + (level % 2 ? 2 : 4)), plus: H(20 + Math.round((i / 29) * 8) * 5) };
+    });
+    const days = se.days ?? 18;
+    return { n, name: s?.name ?? `Sezon ${n}`, line: s?.line ?? 'Graj i wbijaj poziomy – na każdym czekają młotki.', theme: s?.theme ?? 'plain', colors: s?.colors ?? ['#ffb45e', '#ff6a2b'], from: Date.now() - (31 - days) * 864e5, until: Date.now() + days * 864e5 - 5 * 3600e3, minutesPerLevel: 30, maxPerDay: 3, levels };
+  };
+  const se = { mode: 'run', n: 1, level: 12, minutes: 19, today: 1, claimed: { free: [1, 3, 5, 8, 10], plus: [] }, last: null };
+  const seasonMe = () => {
+    const s = seasonAt(se.n);
+    const open = (path) => s.levels.filter((l) => l.level <= se.level && l[path] && !se.claimed[path].includes(l.level)).length;
+    return { level: se.level, minutes: se.minutes, today: se.today, todayMinutes: se.today * 30 + se.minutes, todayMax: 90, plus: plus.active, claimed: structuredClone(se.claimed), waiting: open('free') + (plus.active ? open('plus') : 0), locked: plus.active ? 0 : open('plus') };
+  };
+  const seasonState = () => {
+    if (se.mode === 'before') return { season: null, next: { n: 1, name: 'Kuźnia Feniksa', from: se.from ?? Date.now() + (4 * 24 + 7) * 3600e3 }, me: null, last: null, skew: 0, at: Date.now(), account: 'acc1' };
+    const n = se.mode === 'plain' ? 7 : se.n;
+    return { season: seasonAt(n), next: { n: n + 1, name: SEASONS[n + 1]?.name ?? `Sezon ${n + 1}`, from: seasonAt(n).until }, me: seasonMe(), last: se.last, skew: 0, at: Date.now(), account: 'acc1' };
+  };
+  const seasonTell = () => {
+    const st = seasonState();
+    window.__emit('season:update', st);
+    return st;
+  };
+  window.__season = (what) => (Object.assign(se, typeof what === 'string' ? { mode: what } : what), seasonTell());
+  const seasonTake = (level, path, got) => {
+    const r = seasonAt(se.mode === 'plain' ? 7 : se.n).levels[level - 1]?.[path];
+    if (!r || level > se.level || se.claimed[path].includes(level) || (path === 'plus' && !plus.active)) return;
+    se.claimed[path].push(level);
+    got.push(r);
+    if (r.type === 'hammers') (wallet.hammers += r.amount), wallet.history.unshift({ d: r.amount, why: 'season', text: `Sezon ${se.n}, poziom ${level}`, at: Date.now() });
+    else plus.codeItems.unshift({ id: `7${String(plus.codeItems.length).padStart(9, '0')}`, name: r.name, description: '', og: false, plusOnly: false, until: null, at: Date.now(), shop: true, season: se.n, shopKey: r.key, ...(r.kind === 'emote' ? { type: 'emote', emote: r.id } : { type: 'cosmetic', slot: r.kind, ref: r.id }) });
+  };
+
+  /* ── Przekuwanie (src/main/reforge.js, the website's reforge.js) ── */
+  const forge = { on: true, prices: { color: 100, glow: 100, specks: 150, text: 50 }, things: {} };
+  const FORGED = ['cape', 'wings', 'halo', 'hat', 'pet', 'trail', ...WARDROBE, 'sword', 'pickaxe', 'bow', 'shield', 'axe', 'trident'];
+  const forgeState = () => ({ on: forge.on, prices: { ...forge.prices }, things: structuredClone(forge.things), at: Date.now() });
+  window.__forge = (things) => (Object.assign(forge.things, things), window.__emit('reforge:update', forgeState()));
+  const forgeWorn = () => {
+    const out = {};
+    for (const [slot, id] of Object.entries({ ...wornLook(), cape: capeOk(plus.cape) ? plus.cape : '' })) {
+      const f = id && forge.things[`${slot}/${id}`];
+      if (f) out[slot] = Object.fromEntries(['color', 'glow', 'specks', 'text'].filter((k) => f[k]).map((k) => [k, f[k]]));
+    }
+    return Object.keys(out).length ? out : null;
+  };
+
   const cloudAnswer = (direction) => {
     if (plus.cloud === 'offline') return { offline: true, note: NOTE };
     if (plus.cloud === 'conflict') return { conflict: true, updatedAt: 1794300000, at: now - 26 * 3600e3, cloud: { instances: 3, servers: 9 }, local: { instances: 4, servers: 5 } };
@@ -1667,6 +1763,47 @@ function mock() {
       pull: async () => (await wait(200), (plus.asked = true), cloudAnswer('pull')),
       startup: async () => ({ skipped: true }),
     },
+    season: {
+      state: async () => (window.__noAccount || se.mode === 'offline' ? null : seasonState()),
+      refresh: async () => {
+        await wait(80);
+        shopGuard();
+        if (se.mode === 'offline') throw new Error('Sezon jest teraz niedostępny – spróbuj za chwilę.');
+        return seasonTell();
+      },
+      claim: async (what) => {
+        await wait(250);
+        shopGuard();
+        const got = [];
+        if (what?.all) for (let level = 1; level <= se.level; level += 1) for (const path of ['free', 'plus']) seasonTake(level, path, got);
+        else seasonTake(what.level, what.path, got);
+        if (!got.length) throw new Error(what?.path === 'plus' && !plus.active ? 'Ta nagroda jest na złotej ścieżce – odbierzesz ją z aktywnym Hammer+.' : 'Tę nagrodę masz już odebraną.');
+        shopTell();
+        return { got, failed: [], state: seasonTell(), hammers: wallet.hammers };
+      },
+    },
+    reforge: {
+      state: async () => forgeState(),
+      refresh: async () => (await wait(80), shopGuard(), window.__emit('reforge:update', forgeState()), forgeState()),
+      worn: async () => forgeWorn(),
+      apply: async (key, { buy = [], set = {} } = {}) => {
+        await wait(250);
+        shopGuard();
+        const kind = key.split('/')[0];
+        if (!FORGED.includes(kind)) throw new Error('Tego nie da się przekuć.');
+        const f = (forge.things[key] ??= { has: [] });
+        const cost = buy.filter((k) => !f.has.includes(k)).reduce((n, k) => n + forge.prices[k], 0);
+        if (wallet.hammers < cost) throw new Error(`Brakuje Ci ${cost - wallet.hammers} młotków.`);
+        if (/admin/i.test(set.text ?? '')) throw new Error('Tego słowa nie da się wykuć – wybierz inne.');
+        wallet.hammers -= cost;
+        if (cost) wallet.history.unshift({ d: -cost, why: 'reforge', text: 'Przekuwanie', key, at: Date.now() });
+        f.has = [...new Set([...f.has, ...buy])];
+        for (const [k, v] of Object.entries(set)) if (f.has.includes(k)) f[k] = v || null;
+        shopTell();
+        window.__emit('reforge:update', forgeState());
+        return { forge: { ...f, has: [...f.has] }, hammers: wallet.hammers, state: forgeState() };
+      },
+    },
     hammers: {
       state: async () => (window.__noAccount || window.__noShop ? null : shopState()),
       refresh: async ({ check = false } = {}) => {
@@ -1696,7 +1833,6 @@ function mock() {
         if (editionState(key) === 'over') throw new Error(`„${entry?.name}” to edycja limitowana – można ją było zdobyć do 31 grudnia 2026, 18:00. Mają ją już tylko ci, którzy zdążyli. Nic nie zostało pobrane.`);
         if (!entry) throw new Error('Tej rzeczy nie ma już w sklepie – odśwież Sklep.');
         if (entry.owned) throw new Error('Masz już tę rzecz.'); // the bot's own words (hammershop-bot/src/web/shop.js)
-        if (entry.inPlus) throw new Error('Masz to już w swoim Hammer+ – działa, dopóki masz Hammer+.');
         if (wallet.hammers < entry.price) throw new Error(`Brakuje Ci ${entry.price - wallet.hammers} młotków.`);
         wallet.hammers -= entry.price;
         wallet.history.unshift({ d: -entry.price, why: 'buy', text: entry.name, key, at: Date.now() });
@@ -1862,13 +1998,14 @@ function mock() {
       },
     },
     skins: {
-      saveOutfit: async (d) => (outfits.unshift({ id: `bbbbbbbbbbb${outfits.length}`, name: d.name || 'Zestaw', skin: d.skin, variant: d.variant, cape: d.cape, capeName: d.capeName || null, createdAt: Date.now() }), outfitList()),
+      saveOutfit: async (d) => (outfits.unshift({ id: `bbbbbbbbbbb${outfits.length}`, name: d.name || 'Zestaw', skin: d.skin, variant: d.variant, cape: d.cape, capeName: d.capeName || null, createdAt: Date.now(), ...(d.whole && { look: { cape: capeOk(plus.cape) ? plus.cape : '', cosmetics: Object.fromEntries(Object.entries(wornLook()).filter(([, id]) => id)) } }) }), outfitList()),
       applyOutfit: async (id) => {
         await wait(250);
         const o = outfits.find((x) => x.id === id);
         wardrobe.worn = o.skin;
         skinLib.find((x) => x.id === o.skin).variant = o.variant;
         wardrobe.capes.forEach((c) => (c.active = c.id === o.cape));
+        if (o.look) Object.assign(plus, { look: { ...NO_LOOK, ...o.look.cosmetics }, cape: o.look.cape });
         return skinState();
       },
       removeOutfit: async (id) => (outfits.splice(outfits.findIndex((x) => x.id === id), 1), outfitList()),
