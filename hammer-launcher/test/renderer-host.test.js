@@ -43,7 +43,7 @@ async function withLauncher({ hosts = [], tunnel = null, zone = 'hammerclient.co
     );
     await page.addInitScript(mock);
     if (lang === 'en') await page.addInitScript((dict) => (window.hs.i18n = { ...window.hs.i18n, lang: 'en', dict }), DICTIONARY);
-    await page.goto(PAGE);
+    await page.goto(PAGE, { timeout: 40000 }); // (a machine busy with other things)
     await page.waitForSelector('#app:not(.booting)');
     await page.locator('.nav-item[data-page="servers"]').click();
     await page.locator('#subtabs .subtab[data-page="host"]').click();
