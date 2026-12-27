@@ -158,9 +158,9 @@ function featuredServers() {
 }
 
 /** The same list as the launcher gets it: in the order of the turns at the top, with the one on top now (featured.launcherList). */
-function featuredForLauncher() {
+function featuredForLauncher(asked) {
   const guild = guildOf();
-  return guild ? require('./featured').launcherList(guild.id) : { servers: [], bumpedAt: null, nextBumpAt: null };
+  return guild ? require('./featured').launcherList(guild.id, Date.now(), asked) : { servers: [], bumpedAt: null, nextBumpAt: null };
 }
 
 /** The server on top of the launcher's list now, for the panel and Hammer AI: { id, name, address, at, next, hours, every } | null. */

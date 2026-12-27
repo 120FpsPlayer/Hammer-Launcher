@@ -195,10 +195,17 @@ public final class Cosmetics {
         }
     }
 
-    /** One cosmetic: its slot (wings / halo / hat), its texture (hammerclient:textures/cosmetics/&lt;id&gt;.png) and parts. */
+    /** One cosmetic: its slot (wings / halo / hat), its texture (hammerclient:textures/cosmetics/&lt;file&gt;.png) and parts. */
     public static final class Item {
         public final String id;
         public final String slot;
+        /** The name of its texture: the id – or, for a season's thing, &lt;slot&gt;_&lt;id&gt; (an id belongs to its slot: „s1phoenix” are wings and a pet). */
+        public final String file;
+        /** The season it comes from („Sezon”), 0 = none: such a thing is never offered, only shown to who has it. */
+        public final int season;
+        /** Light that moves in its texture: so many pictures (the first one &lt;file&gt;.png, the others &lt;file&gt;_f1.png …), so many a second; 1 = a still one. */
+        public final int frames;
+        public final int fps;
         /** Drawn at full brightness and see-through where the texture is (the halo's glow). */
         public final boolean glow;
         public final List<Part> parts;
@@ -224,6 +231,14 @@ public final class Cosmetics {
         }
 
         Item(String id, String slot, boolean glow, List<Part> parts, boolean walks, float hover, WingStyle wing, String gait) {
+            this(id, slot, glow, parts, walks, hover, wing, gait, id, 0, 1, 0);
+        }
+
+        Item(String id, String slot, boolean glow, List<Part> parts, boolean walks, float hover, WingStyle wing, String gait, String file, int season, int frames, int fps) {
+            this.file = file;
+            this.season = season;
+            this.frames = frames;
+            this.fps = fps;
             this.gait = gait == null ? "trot" : gait;
             this.id = id;
             this.slot = slot;
@@ -247,7 +262,17 @@ public final class Cosmetics {
         }
 
         public String texture() {
-            return "textures/cosmetics/" + id + ".png";
+            return texture(0);
+        }
+
+        /** The texture of one picture of a moving one (0 … {@link #frames} − 1). */
+        public String texture(int frame) {
+            return "textures/cosmetics/" + file + (frame > 0 ? "_f" + frame : "") + ".png";
+        }
+
+        /** The picture to show at this moment (the same for everybody). */
+        public int frameAt(long millis) {
+            return frames > 1 ? (int) (millis * fps / 1000 % frames) : 0;
         }
     }
 
@@ -353,7 +378,8 @@ public final class Cosmetics {
 
     private static volatile Catalog catalog;
 
-    private record Catalog(Map<String, Item> items, Map<String, MovingCape> capes, Map<String, Trail> trails) {
+    /** items: by slot + '/' + id; byId: the same by the id alone (the first one of an id that two slots have). */
+    private record Catalog(Map<String, Item> items, Map<String, Item> byId, Map<String, MovingCape> capes, Map<String, Trail> trails) {
     }
 
     private Cosmetics() {
@@ -376,13 +402,18 @@ public final class Cosmetics {
             return parse(pl.hammershop.client.core.Json.parse(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject());
         } catch (Exception e) {
             Log.warn("Nie udało się wczytać dodatków (cosmetics.json)", e);
-            return new Catalog(Map.of(), Map.of(), Map.of());
+            return new Catalog(Map.of(), Map.of(), Map.of(), Map.of());
         }
     }
 
-    /** The cosmetic with this id, or null. */
+    /** The cosmetic with this id, or null – where the slot is known, {@link #item(String, String)} is the one to ask: an id belongs to its slot. */
     public static Item item(String id) {
-        return id == null ? null : catalog().items.get(id);
+        return id == null ? null : catalog().byId.get(id);
+    }
+
+    /** The cosmetic of this slot with this id, or null. */
+    public static Item item(String slot, String id) {
+        return id == null ? null : catalog().items.get(slot + '/' + id);
     }
 
     /** Every cosmetic, in the order of the file. */
@@ -408,8 +439,7 @@ public final class Cosmetics {
     /** An id of a cosmetic of this slot – anything else is null. */
     public static String valid(String slot, String id) {
         if (TRAIL.equals(slot)) return trail(id) != null ? id : null;
-        Item item = item(id);
-        return item != null && item.slot.equals(slot) ? id : null;
+        return item(slot, id) != null ? id : null;
     }
 
     /**
@@ -1052,6 +1082,7 @@ public final class Cosmetics {
             }
         }
         Map<String, Item> items = new LinkedHashMap<>();
+        Map<String, Item> byId = new LinkedHashMap<>();
         for (JsonElement e : root.getAsJsonArray("items")) {
             JsonObject o = e.getAsJsonObject();
             JsonArray size = o.getAsJsonArray("texture");
@@ -1079,7 +1110,11 @@ public final class Cosmetics {
             String id = o.get("id").getAsString();
             boolean walks = "walk".equals(text(o, "move"));
             float hover = o.has("hover") ? o.get("hover").getAsFloat() : 1.5f;
-            items.put(id, new Item(id, o.get("slot").getAsString(), glow, Collections.unmodifiableList(parts), walks, hover, wingStyle(o.get("wing")), text(o, "gait")));
+            String file = text(o, "file");
+            Item item = new Item(id, o.get("slot").getAsString(), glow, Collections.unmodifiableList(parts), walks, hover, wingStyle(o.get("wing")), text(o, "gait"),
+                    file == null ? id : file, (int) number(o, "season", 0), Math.max(1, Math.min(32, (int) number(o, "frames", 1))), Math.max(1, Math.min(30, (int) number(o, "fps", 8))));
+            items.put(item.slot + '/' + id, item);
+            byId.putIfAbsent(id, item);
         }
         Map<String, Trail> trails = new LinkedHashMap<>();
         if (root.get("trails") instanceof JsonArray list) {
@@ -1098,7 +1133,7 @@ public final class Cosmetics {
                 trails.put(id, new Trail(id, List.copyOf(particles)));
             }
         }
-        return new Catalog(Collections.unmodifiableMap(items), Collections.unmodifiableMap(capes), Collections.unmodifiableMap(trails));
+        return new Catalog(Collections.unmodifiableMap(items), Collections.unmodifiableMap(byId), Collections.unmodifiableMap(capes), Collections.unmodifiableMap(trails));
     }
 
     private static WingStyle wingStyle(JsonElement e) {

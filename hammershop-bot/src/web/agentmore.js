@@ -86,7 +86,7 @@ function partnersState(h, full) {
       ...(p.discord?.guildName && { discord: p.discord.guildName, ...(p.discord.memberCount && { osob: p.discord.memberCount }) }),
       // (a partner with a Minecraft server only has no place of its own on our server)
       ...(p.discord && { na_discordzie: p.discord.channel ? (p.discord.channel.post ? 'post na forum' : `własny kanał #${p.discord.channel.name}`) : 'brak – usunięty ręcznie, zapis partnera w panelu zrobi go od nowa' }),
-      ...(p.minecraft && { serwer_minecraft: p.minecraft.address, w_polecanych: Boolean(p.minecraft.featured) }),
+      ...(p.minecraft && { serwer_minecraft: p.minecraft.address, w_polecanych: Boolean(p.minecraft.featured), ...(p.minecraft.special && { serwer_specjalny: true }) }),
       ...(p.streamer?.links?.length && { streamy: p.streamer.links.map((l) => l.label ?? l.platform) }),
       ...(p.streamer?.live?.length && { na_zywo_teraz: p.streamer.live }),
       od: when(p.addedAt),
@@ -161,7 +161,7 @@ function state(ctx, { full = false, now = Date.now() } = {}) {
       return {
         ile: servers.length,
         limit: featured.MAX_SERVERS,
-        ...(top && { na_gorze: `${top.name} – do ${until}`, kolejnosc: `zmienia się sama ${featured.BUMP_EVERY}: na górę trafia kolejny serwer, po kolei według dodania` }),
+        ...(top && { na_gorze: `${top.name} – do ${until}`, kolejnosc: `zmienia się sama ${featured.BUMP_EVERY}: na górę trafia kolejny serwer, po kolei według dodania${servers.some((s) => s.special) ? '; serwery specjalne (Partnerstwa → „Serwer specjalny”) stoją zawsze nad nimi' : ''}` }),
         lista: servers.slice(0, full ? featured.MAX_SERVERS : 10).map((s) => ({ nazwa: s.name, adres: s.address, ...(s.tags?.length && { tagi: s.tags }), ...(full && { opis: s.description, wersja: s.mc, loader: s.loader }) })),
       };
     });

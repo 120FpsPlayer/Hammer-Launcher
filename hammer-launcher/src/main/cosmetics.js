@@ -53,6 +53,11 @@ function place(p) {
 }
 
 /**
+ * The season a thing comes from („Sezon”) – never sold: shown to who has it and on the season's page. { season } or nothing.
+ */
+const seasonOf = (entry) => (Number.isInteger(entry.season) && entry.season > 0 && entry.season < 10_000 ? { season: entry.season } : {});
+
+/**
  * [{ id, slot, name, front, back }] from cosmetics.json, then the item skins [{ id, slot, name, full, frames, frameMs,
  * front: null, back: null }] from itemskins.json and the titles and entrances [{ id, slot, name, earned }] from styles.json
  * – what a missing or broken file would give is left out.
@@ -73,9 +78,11 @@ function loadFigure(file) {
   const out = [];
   for (const entry of raw) {
     const id = entry?.id;
-    if (typeof id !== 'string' || !/^[a-z0-9_-]{1,32}$/.test(id) || seen.has(id) || !SLOTS.includes(entry.slot) || ITEM_SKIN_SLOTS.includes(entry.slot)) continue;
-    seen.add(id);
-    out.push({ id, slot: entry.slot, name: typeof entry.name === 'string' && entry.name.trim() ? entry.name.trim().slice(0, 40) : id, front: place(entry.front), back: place(entry.back) });
+    // (an id belongs to its slot: „s1phoenix” are wings and a pet; `file`: the name of its pictures when it is not the id)
+    if (typeof id !== 'string' || !/^[a-z0-9_-]{1,32}$/.test(id) || seen.has(`${entry.slot}/${id}`) || !SLOTS.includes(entry.slot) || ITEM_SKIN_SLOTS.includes(entry.slot)) continue;
+    seen.add(`${entry.slot}/${id}`);
+    const file = typeof entry.file === 'string' && /^[a-z0-9_-]{1,40}$/.test(entry.file) ? { file: entry.file } : {};
+    out.push({ id, slot: entry.slot, name: typeof entry.name === 'string' && entry.name.trim() ? entry.name.trim().slice(0, 40) : id, ...file, ...seasonOf(entry), front: place(entry.front), back: place(entry.back) });
   }
   return out;
 }
@@ -102,7 +109,7 @@ function loadItemSkins(file) {
     // a moving one is a strip of frames side by side, each shown frameMs
     const frames = Number.isInteger(entry.frames) && entry.frames > 1 && entry.frames <= 16 ? entry.frames : 1;
     const frameMs = Number.isInteger(entry.frameMs) && entry.frameMs >= 50 && entry.frameMs <= 2000 ? entry.frameMs : 200;
-    out.push({ id, slot: entry.slot, name, full: typeof entry.full === 'string' && entry.full.trim() ? entry.full.trim().slice(0, 60) : name, frames, frameMs, front: null, back: null });
+    out.push({ id, slot: entry.slot, name, full: typeof entry.full === 'string' && entry.full.trim() ? entry.full.trim().slice(0, 60) : name, frames, frameMs, ...seasonOf(entry), front: null, back: null });
   }
   return out;
 }
@@ -120,9 +127,12 @@ function loadStyles(file) {
     const id = entry?.id;
     if (typeof id !== 'string' || !/^[a-z0-9_-]{1,32}$/.test(id) || seen.has(id) || !STYLE_SLOTS.includes(entry.slot)) return [];
     seen.add(id);
-    return [{ id, slot: entry.slot, name: typeof entry.name === 'string' && entry.name.trim() ? entry.name.trim().slice(0, 40) : id, ...(entry.earned === true && { earned: true }), ...(entry.owner === true && { owner: true }), front: null, back: null }];
+    return [{ id, slot: entry.slot, name: typeof entry.name === 'string' && entry.name.trim() ? entry.name.trim().slice(0, 40) : id, ...(entry.earned === true && { earned: true }), ...(entry.owner === true && { owner: true }), ...seasonOf(entry), front: null, back: null }];
   });
 }
+
+/** The name of a cosmetic's pictures (assets/cosmetics/<file>-front.png / -back.png): `file`, else its id. */
+const fileOf = (c) => c.file ?? c.id;
 
 /** The ids of one slot ('wings' | 'hat' | 'pet' | 'trail' | 'shirt' | 'pants' | … | 'sword' | 'pickaxe' | 'bow'), as a Set. */
 const idsOf = (slot, list = loadCosmetics()) => new Set(list.filter((c) => c.slot === slot).map((c) => c.id));
@@ -141,4 +151,4 @@ function cleanLook(look, list = loadCosmetics()) {
 /** Is anything worn? */
 const wearsAny = (look) => Boolean(look && SLOTS.some((s) => look[s]));
 
-module.exports = { loadCosmetics, idsOf, cleanLook, wearsAny, SLOTS, ITEM_SKIN_SLOTS, STYLE_SLOTS, WARDROBE_SLOTS, KEYS, FILE, ITEM_FILE, STYLE_FILE };
+module.exports = { loadCosmetics, fileOf, idsOf, cleanLook, wearsAny, SLOTS, ITEM_SKIN_SLOTS, STYLE_SLOTS, WARDROBE_SLOTS, KEYS, FILE, ITEM_FILE, STYLE_FILE };

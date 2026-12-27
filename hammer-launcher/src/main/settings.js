@@ -33,6 +33,7 @@ const DEFAULT_SETTINGS = Object.freeze({
   showSnapshots: false,
   discordRpc: true,
   musicInGame: true, // „Muzyka w grze”: the song that plays on the computer for Hammer Client's „Co teraz gra” (nowplaying.js)
+  specialServers: true, // „Serwer specjalny na liście”: a partner's special server is added once to the game's server list (specialservers.js)
   medalTipShown: false, // Medal's own Discord status: where to turn it off was said once (medal.js)
   gpuPreference: true, // Windows: ask for the faster graphics card for Java (laptops with two GPUs)
   concurrentDownloads: 16,
@@ -209,7 +210,7 @@ function sanitize(patch, base = DEFAULT_SETTINGS) {
   if (patch.gameEffects && typeof patch.gameEffects === 'object') out.gameEffects = cleanEffects(patch.gameEffects);
   if ('cosmeticHalo' in patch) out.cosmeticHalo = Boolean(patch.cosmeticHalo);
   if (typeof patch.cosmeticHaloStyle === 'string' && (!patch.cosmeticHaloStyle || HALOS.has(patch.cosmeticHaloStyle))) out.cosmeticHaloStyle = patch.cosmeticHaloStyle;
-  for (const key of ['showSnapshots', 'discordRpc', 'musicInGame', 'medalTipShown', 'gpuPreference', 'closeOnExit', 'autoBackup', 'cloudAuto', 'playSummary', 'modUpdateCheck', 'screenshotShareAsk', 'autoUpdate', 'startWithSystem', 'closeToTray', 'capeOn']) if (key in patch) out[key] = Boolean(patch[key]);
+  for (const key of ['showSnapshots', 'discordRpc', 'musicInGame', 'specialServers', 'medalTipShown', 'gpuPreference', 'closeOnExit', 'autoBackup', 'cloudAuto', 'playSummary', 'modUpdateCheck', 'screenshotShareAsk', 'autoUpdate', 'startWithSystem', 'closeToTray', 'capeOn']) if (key in patch) out[key] = Boolean(patch[key]);
   if (typeof patch.seenVersion === 'string' && /^(\d{1,9}\.\d{1,9}\.\d{1,9}(-[0-9A-Za-z.-]{1,40})?)?$/.test(patch.seenVersion)) out.seenVersion = patch.seenVersion;
   if ('updateNotes' in patch) {
     const n = patch.updateNotes;

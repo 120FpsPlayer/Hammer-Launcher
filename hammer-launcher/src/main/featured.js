@@ -13,6 +13,9 @@
  * is asked again soon after that moment, not only every 5 minutes. A website from before the bumps sends no times –
  * then nothing is marked and the order is simply its own.
  *
+ * „Serwer specjalny” (a box at a partner in the website's panel): such an entry has `special: true`, stands above all the
+ * others whoever has the turn, and the window draws it in a golden frame with a light running round it.
+ *
  * Everything in the answer is untrusted text: each field is checked or cut to its length here, the window shows
  * it as text only, and the icon is only an address for an <img> – never fetched by this process. When the shop
  * is not reachable or has no list, the answer is simply an empty list: the card is not shown and nothing errors.
@@ -61,6 +64,7 @@ function cleanServer(raw, index = 0) {
     mc,
     loader,
     pack,
+    ...(raw.special === true && { special: true }),
   };
 }
 
@@ -83,13 +87,14 @@ function cleanList(servers) {
 }
 
 /**
- * The whole answer → { servers, until } – the checked list with the server on top first, marked `bumped: true` and
+ * The whole answer → { servers, until } – the checked list: special servers, then the server on top, marked `bumped: true` and
  * `bumpedUntil` (ms), and until when that turn lasts (null without a believable turn). A plain list (a website from
  * before the bumps, or a test's stand-in) is a list without a turn.
  */
 function cleanAnswer(answer, nowMs = Date.now()) {
   const raw = Array.isArray(answer) ? answer : answer && typeof answer === 'object' && Array.isArray(answer.servers) ? answer.servers : null;
-  const servers = cleanList(raw);
+  const checked = cleanList(raw);
+  const servers = [...checked.filter((s) => s.special), ...checked.filter((s) => !s.special)];
   const next = typeof answer?.nextBumpAt === 'string' ? Date.parse(answer.nextBumpAt) : NaN;
   const since = typeof answer?.bumpedAt === 'string' ? Date.parse(answer.bumpedAt) : NaN;
   const top = (raw ?? []).find((s) => s && typeof s === 'object' && s.bumped === true);
@@ -99,11 +104,13 @@ function cleanAnswer(answer, nowMs = Date.now()) {
   } catch {
     address = null;
   }
-  const at = address ? servers.findIndex((s) => s.address.toLowerCase() === address) : -1;
+  const at = address ? servers.findIndex((s) => !s.special && s.address.toLowerCase() === address) : -1;
   // A turn that makes sense: it began before it ends, it ends within a day, and it has not been over for long.
   if (at < 0 || !(next > since) || next - since > TURN_MAX || next > nowMs + TURN_MAX || next < nowMs - TURN_MAX) return { servers, until: null };
   const [first] = servers.splice(at, 1); // (the website sends it first – a list that does not is put right)
-  return { servers: [{ ...first, bumped: true, bumpedUntil: next }, ...servers], until: next };
+  const above = servers.findIndex((s) => !s.special);
+  servers.splice(above < 0 ? servers.length : above, 0, { ...first, bumped: true, bumpedUntil: next }); // right under the special ones
+  return { servers, until: next };
 }
 
 /** `api` is the shop API client (getFeatured). list() never throws. */
@@ -129,7 +136,7 @@ function createFeatured({ api, now = () => Date.now(), ttl = TTL, retry = RETRY,
 
   /**
    * [{ id, name, address, description, tags, icon, mc, loader, pack }] – [] when there is nothing to show; the server
-   * on top now (first) also has bumped: true and bumpedUntil (ms).
+   * on top now (first, or first under the special ones) also has bumped: true and bumpedUntil (ms).
    */
   async function list() {
     if (cache && now() < cache.until) return copy(cache.servers);

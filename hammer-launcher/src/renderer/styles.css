@@ -962,6 +962,21 @@ button.chip.plus-chip:hover{background:rgba(var(--gold-glow),.2);border-color:rg
 .feat-bump svg.i{width:10px;height:10px}
 .feat-bump:after{content:"";position:absolute;top:0;bottom:0;left:0;width:40%;transform:translateX(-160%) skewX(-20deg);background:linear-gradient(90deg,transparent,rgba(255,255,255,.7),transparent);animation:feat-bump-sheen 5s ease-in-out infinite;pointer-events:none}
 @keyframes feat-bump-sheen{0%,70%{transform:translateX(-160%) skewX(-20deg)}100%{transform:translateX(330%) skewX(-20deg)}}
+/* „Serwer specjalny”: always first, across the whole width – a golden frame with a light running round it (fx-ring), embers, a crown */
+.feat.special{position:relative;isolation:isolate;grid-column:1/-1;padding:18px;gap:18px;border-color:rgba(var(--gold-glow),.75);background:radial-gradient(70% 190% at 0 0,rgba(var(--gold-glow),.26),transparent 60%),radial-gradient(60% 190% at 100% 100%,rgba(var(--gold-glow),.16),transparent 62%),var(--bg2);box-shadow:0 0 0 1px rgba(var(--gold-glow),.28),0 0 38px rgba(var(--gold-glow),.24),inset 0 1px rgba(255,236,190,.35)}
+.feat.special>:not(.fx-ring,.fx-embers){position:relative;z-index:1}
+.feat.special .fx-ring{padding:2px}
+.feat.special .fx-ring i{animation-duration:5s}
+.feat.special .pic{width:72px;height:72px;border-radius:14px;box-shadow:0 0 0 2px rgba(var(--gold-glow),.7),0 0 26px rgba(var(--gold-glow),.45);color:var(--gold2)}
+.feat.special .title b{font-size:17px;background:linear-gradient(180deg,#fff6dc,var(--gold2) 60%,var(--gold));-webkit-background-clip:text;background-clip:text;color:transparent}
+.feat.special p{color:var(--text);font-size:13px}
+.feat-crown{height:21px;padding:0 10px 0 7px;font-size:11px}
+.feat-crown svg.i{width:12px;height:12px}
+.feat.compact.special{grid-column:auto;padding:10px 12px;gap:12px}
+.feat.compact.special .pic{width:42px;height:42px;border-radius:10px}
+.feat.compact.special .title b,.feat.compact.special .feat-line b{font-size:14px;background:linear-gradient(180deg,#fff6dc,var(--gold2) 60%,var(--gold));-webkit-background-clip:text;background-clip:text;color:transparent}
+.feat.compact.special .feat-crown span{display:none}
+.feat.compact.special .feat-crown{padding:0 5px}
 .feat-turns{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin:-2px 0 12px;font-size:12px;color:var(--muted)}
 .feat-turns>svg.i{width:12px;height:12px;color:var(--gold)}
 .feat-turns-next{color:var(--dim)}
