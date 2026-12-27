@@ -49,7 +49,7 @@ async function withLauncher({ patch = null, width = 1240, height = 780, lang = '
     await page.addInitScript(mock);
     if (lang === 'en') await page.addInitScript((dict) => (window.hs.i18n = { ...window.hs.i18n, lang: 'en', dict }), DICTIONARY);
     for (const fn of [patch].flat().filter(Boolean)) await page.addInitScript(fn);
-    await page.goto(PAGE);
+    await page.goto(PAGE, { timeout: 40000 }); // (a machine busy with other things)
     await page.waitForSelector('#app:not(.booting)');
     const nav = (title, opts) => openPage(page, title, opts);
     const until = (fn, value) => page.waitForFunction(fn, value, { timeout: 10000 }).then((handle) => handle.jsonValue());

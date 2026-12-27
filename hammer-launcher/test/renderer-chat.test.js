@@ -37,7 +37,7 @@ async function withChat({ width = 1240, height = 780, lang = 'pl', before = {} }
     await page.addInitScript(([capes, cosmetics, itemskins, styles, more]) => Object.assign(window, { __capes: capes, __cosmetics: cosmetics, __itemskins: itemskins, __styles: styles }, more), [asset('capes/capes.json'), asset('cosmetics/cosmetics.json'), asset('itemskins/itemskins.json').items, asset('styles/styles.json'), before]);
     await page.addInitScript(mock);
     if (lang === 'en') await page.addInitScript((dict) => (window.hs.i18n = { ...window.hs.i18n, lang: 'en', dict }), DICTIONARY);
-    await page.goto(PAGE);
+    await page.goto(PAGE, { timeout: 40000 }); // (a machine busy with other things)
     await page.waitForSelector('#app:not(.booting)');
     const acts = () => page.evaluate(() => window.__chatActs ?? []);
     // (Znajomi and Czat are the two tabs of one place)

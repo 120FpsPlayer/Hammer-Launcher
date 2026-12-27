@@ -112,9 +112,9 @@
       pool.broken = true;
     }
   }
-  const CLICKABLE = 'button, .nav-item, [role="menuitem"], .inst-card, .swatch, label.switch';
+  const CLICKABLE = 'button, .nav-item, [role="menuitem"], .inst-card, .isle, .swatch, label.switch';
   // The big buttons get a soft tick when pointed at – not every small one (that would be noise).
-  const HOVERED = '.btn.primary, .play-btn, .nav-item, .hero-play, .inst-card';
+  const HOVERED = '.btn.primary, .go, .play-btn, .nav-item, .subtab, .hub-tab, .inst-card, .isle .plate';
   document.addEventListener(
     'click',
     (e) => {

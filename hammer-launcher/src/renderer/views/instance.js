@@ -28,7 +28,8 @@
   function render(root, address = null) {
     let tab = address ?? (TABS.some((t) => t[0] === HS.remember('instance.tab')) ? HS.remember('instance.tab') : 'overview');
     if (address) HS.remember('instance.tab', address);
-    let byName = Boolean(address); // (the first drawing shows what that page would: every instance's screenshots, the shop of mods)
+    let byName = Boolean(address) && !root.querySelector('.hub'); // (drawn again where it is – Hammer+ went on – it keeps the instance's own)
+    // (the first drawing shows what that page would: every instance's screenshots, the shop of mods)
     let stopTab = null; // the cleanup of the page drawn inside
     let shownFor = null; // the instance the open tab was drawn for
     const head = h('div.hub-head');
