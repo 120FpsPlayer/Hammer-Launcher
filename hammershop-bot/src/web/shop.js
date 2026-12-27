@@ -16,13 +16,15 @@
  *   · a prize (prize – a Discord giveaway with młotki, src/features/ai/prizes.js): once per win, whatever asks twice;
  * and are spent on:
  *   · the shop's own catalogue: one cape, cosmetic, emote, trail or item skin for good ('<kind>/<id>' – kept in the
- *     wallet's `owned`; an item skin's kind is its slot: 'sword/sword_fire'). An active Hammer+ gives only a starter
- *     set of them for free (src/web/plusset.js – the owner's switches „W Hammer+”) and makes every one of them
- *     cheaper (plusset.percent(), 50 % until the owner sets another number). Skies are no longer sold (the owner, 18
+ *     wallet's `owned`; an item skin's kind is its slot: 'sword/sword_fire'). An active Hammer+ lends every one of them
+ *     but the titles (src/web/plusset.js – the owner's switches „W Hammer+”) for as long as it runs and makes buying
+ *     cheaper (plusset.percent(), 50 % until the owner sets another number): what is bought is the account's for good, also
+ *     what was bought while Hammer+ lent it („Zostaw na zawsze”). Skies are no longer sold (the owner, 18
  *     December: „niebo to jest część klienta, a nie kosmetyków”): Hammer+ gives every one of them (plusset.ALWAYS) –
  *     they stay in BUILT_IN only so a sky bought or won before still counts as the account's (not on sale: FOR_SALE);
  *   · items on a code that have a price (src/web/codes.js – 'item/<id>'): capes from a picture, skins, limited „OG”
- *     pieces – what Hammer+ does not unlock. Buying one adds the account to the item's owners, with its piece number.
+ *     pieces – what Hammer+ does not unlock. Buying one adds the account to the item's owners, with its piece number;
+ *   · przekuwanie: an own colour, glow, specks, an engraved word on a thing one has for good (src/web/reforge.js).
  *
  * A thing can also be won (prizeThing – a Discord giveaway): it becomes the account's the very way a purchase makes it
  * (`owned` for the catalogue, codes.take for an item on a code), once per win, and nothing is taken for it.
@@ -30,6 +32,11 @@
  * A thing of the catalogue can be a limited edition (src/web/limited.js – the owner, 24 December): from a day, until a
  * day. Then it is on the shelves only while the edition runs; after its end nobody new gets it by any way, and whoever has
  * it keeps it (setLimited, limitedRows – /admin → „Sklep” → „Edycje limitowane”).
+ *
+ * The things of a season (src/web/seasonthings.js, seasons.js) are in the catalogue but not for sale: they are won in
+ * their month and nothing here gives or sells one – until the owner puts one of a season that is over into the Sklep by
+ * hand (/admin → „Sezony”: seasonShelf { '<kind>/<id>': { price, until | null, at, by } }). Such a thing has its own price
+ * (Hammer+ neither lends it nor takes anything off), an „OG” mark with its season, and is never the random deal.
  *
  * What an account bought counts wherever an item on a code counts (codes.ownedBy – this module is one of its sources):
  * wearing it, other players seeing it, Hammer Client's `unlocked` list – also in launchers that know nothing of a shop.
@@ -48,6 +55,8 @@ const store = require('./store');
 const codes = require('./codes');
 const plusset = require('./plusset'); // what Hammer+ gives for free, and its discount on the rest
 const limited = require('./limited'); // „Edycja limitowana”: until when a thing can be got
+const seasonThings = require('./seasonthings'); // what can only be won in one season
+const seasonOf = seasonThings.seasonOf;
 
 const problem = (status, message) => Object.assign(new Error(message), { status });
 const line = (value, max) => String(value ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
@@ -68,7 +77,7 @@ const GONE = 'Tego nie ma już w sklepie – odśwież sklep.';
 const PROMO_LABEL = 16; // what the launcher keeps of a code's label (hammer-launcher/src/main/hammers.js cleanPromo)
 
 /** The moving capes cost more than the still ones (the launcher's capes.json says which move). */
-const MOVING_CAPES = ['flame', 'sparks', 'waves', 'aurora', 'galaxy', 'lava', 'digital', 'winternight', 'storm', 'portal', 'rainbow', 'neoncity', 'reef', 'equalizer', 'fireworks'];
+const MOVING_CAPES = ['flame', 'sparks', 'waves', 'aurora', 'galaxy', 'lava', 'digital', 'winternight', 'storm', 'portal', 'rainbow', 'neoncity', 'reef', 'equalizer', 'fireworks', ...seasonThings.idsOf('cape')];
 /** No cape of its own but the right to wear one's own: the designer and a cape from one's own picture (plusset.FEATURES). */
 const CAPE_MAKERS = ['design', 'custom'];
 /**
@@ -116,13 +125,17 @@ const DEFAULT_PACKS = Object.freeze([
 ]);
 
 /**
- * The shop's own catalogue: [{ key '<kind>/<id>', kind, id, name, priceKind, sale }] – every Hammer+ look, sold one by
- * one. sale false: a thing that is not sold (the skies – no longer; the titles to earn – never) – it only stays an account's own when it was bought or
- * won before (BY_KEY); the shelves, the prices, the deal and every picker use FOR_SALE.
+ * The shop's own catalogue: [{ key '<kind>/<id>', kind, id, name, priceKind, sale, season? }] – every Hammer+ look, sold one by
+ * one. sale false: a thing that is not sold (the skies – no longer; the titles to earn – never; a season's things – only
+ * won) – it only stays an account's own when it was bought or won before (BY_KEY); the shelves, the prices, the deal and
+ * every picker use FOR_SALE.
  */
 const BUILT_IN = (() => {
   const out = [];
-  const add = (kind, id, name, priceKind = kind, sale = true) => out.push(Object.freeze({ key: `${kind}/${id}`, kind, id, name, priceKind, sale }));
+  const add = (kind, id, name, priceKind = kind, sale = true) => {
+    const season = seasonOf(`${kind}/${id}`);
+    out.push(Object.freeze({ key: `${kind}/${id}`, kind, id, name, priceKind, sale: sale && !season, ...(season && { season }) }));
+  };
   for (const id of codes.UNLOCKS.cape) add('cape', id, codes.NAMES.cape[id], MOVING_CAPES.includes(id) ? 'capeMoving' : CAPE_MAKERS.includes(id) ? 'capeMaker' : 'cape');
   for (const slot of ['wings', 'halo', 'hat', 'pet', 'trail', ...codes.WARDROBE_SLOTS]) for (const id of codes.UNLOCKS[slot]) add(slot, id, codes.NAMES[slot][id]);
   for (const id of codes.UNLOCK_EMOTES) add('emote', id, codes.NAMES.emote[id]);
@@ -141,7 +154,7 @@ const BY_KEY = new Map(BUILT_IN.map((e) => [e.key, e]));
 /** What the Sklep sells (and the owner prices, puts in the deal, gives in offers, giveaways and gift codes). */
 const FOR_SALE = Object.freeze(BUILT_IN.filter((e) => e.sale));
 const SALE = new Map(FOR_SALE.map((e) => [e.key, e]));
-const labelOf = (entry) => (entry.priceKind === 'capeMaker' ? entry.name : `${KINDS[entry.kind]?.name ?? (entry.kind === 'sky' ? 'Niebo' : codes.SLOT_NAMES[entry.kind])}: ${entry.name}`);
+const labelOf = (entry) => (entry.priceKind === 'capeMaker' || entry.season ? entry.name : `${KINDS[entry.kind]?.name ?? (entry.kind === 'sky' ? 'Niebo' : codes.SLOT_NAMES[entry.kind])}: ${entry.name}`);
 
 /**
  * A bought thing of the catalogue as an item (codes.js reads it like an item on a code). Its id is made from the key,
@@ -150,7 +163,7 @@ const labelOf = (entry) => (entry.priceKind === 'capeMaker' ? entry.name : `${KI
 const virtualId = (key) => crypto.createHash('sha1').update(`shop:${key}`).digest('hex').slice(0, 10);
 const VIRTUAL = new Map(
   BUILT_IN.map((e) => {
-    const base = { id: virtualId(e.key), name: labelOf(e), description: '', og: false, plusOnly: false, owners: [], shop: true };
+    const base = { id: virtualId(e.key), name: labelOf(e), description: '', og: false, plusOnly: false, owners: [], shop: true, ...(e.season && { season: e.season }) };
     if (e.kind === 'emote') return [e.key, Object.freeze({ ...base, type: 'emote', emote: e.id })];
     if (e.kind === 'sky') return [e.key, Object.freeze({ ...base, type: 'sky', sky: e.id })];
     return [e.key, Object.freeze({ ...base, type: 'cosmetic', ref: Object.freeze({ slot: e.kind, id: e.id }) })];
@@ -187,8 +200,20 @@ const dealPercent = () => whole(data().deal, 0, 90) ?? DEAL;
 const supportPercent = () => whole(data().supportPercent, 0, MAX_SUPPORT_PERCENT) ?? SUPPORT_PERCENT;
 const supportDays = () => whole(data().supportDays, 1, MAX_SUPPORT_DAYS) ?? SUPPORT_DAYS;
 const kindPrice = (kind) => whole(data().kinds?.[kind], 1, codes.MAX_PRICE) ?? KINDS[kind].price;
+/**
+ * A season's thing the owner put into the Sklep by hand: { key, price, until (ms) | null, at, by } – null when it is not
+ * there (the usual: a season's things are only won).
+ */
+function shelfOf(key) {
+  const all = data().seasonShelf;
+  const rec = seasonOf(key) && all && Object.hasOwn(all, key) ? all[key] : null;
+  const price = whole(rec?.price, 1, codes.MAX_PRICE);
+  return price ? { key, price, until: Number.isFinite(rec.until) ? rec.until : null, at: rec.at ?? 0, by: rec.by ?? null } : null;
+}
+/** Until when a thing can be got: its limited edition – for a season's thing the end of its time in the Sklep. */
+const windowOf = (key) => (seasonOf(key) ? shelfOf(key) : limited.editionOf(key));
 /** A thing's price without the deal – 0: the owner took it off the shelf (or it is no longer sold at all). */
-const basePrice = (entry) => (entry.sale ? whole(data().items?.[entry.key], 0, codes.MAX_PRICE) ?? kindPrice(entry.priceKind) : 0);
+const basePrice = (entry) => (entry.season ? shelfOf(entry.key)?.price ?? 0 : entry.sale ? whole(data().items?.[entry.key], 0, codes.MAX_PRICE) ?? kindPrice(entry.priceKind) : 0);
 const discounted = (price, percent) => Math.max(5, Math.round((price * (100 - percent)) / 100 / 5) * 5);
 
 /**
@@ -205,7 +230,7 @@ const discounted = (price, percent) => Math.max(5, Math.round((price * (100 - pe
  * tests – nothing waits. The panel's price list and the pickers (offers, giveaways, gift codes) show everything.
  */
 const NEW_IN_206 = Object.freeze({
-  cape: codes.UNLOCKS.cape.slice(codes.UNLOCKS.cape.indexOf('redsun')),
+  cape: codes.UNLOCKS.cape.slice(codes.UNLOCKS.cape.indexOf('redsun')).filter((id) => !seasonOf(`cape/${id}`)),
   wings: ['batwings', 'fairy', 'mech', 'galaxy',
     'dragonfly', 'leafwings', 'crystalwings', 'bonewings', 'pixelwings', 'cloudwings',
   ],
@@ -225,7 +250,8 @@ const NEW_IN_206 = Object.freeze({
 const WAITS_FOR = '2.0.6';
 /** … and whole kinds: graffiti, entrances, titles, the looks of a shield, an axe and a trident. */
 const NEW_KINDS_IN_206 = Object.freeze(['spray', 'entrance', 'title', 'shield', 'axe', 'trident']);
-const cameWith206 = (e) => codes.WARDROBE_SLOTS.includes(e.kind) || NEW_KINDS_IN_206.includes(e.kind) || Boolean(NEW_IN_206[e.kind]?.includes(e.id));
+/** The launcher a thing came with, when an older one cannot draw it – null: every launcher of the shop has it. */
+const sinceOf = (e) => (e.season ? seasonThings.LAUNCHER : codes.WARDROBE_SLOTS.includes(e.kind) || NEW_KINDS_IN_206.includes(e.kind) || NEW_IN_206[e.kind]?.includes(e.id) ? WAITS_FOR : null);
 /** Is version a older than version b ('2.0.5' < '2.0.6' < '2.0.10')? An unreadable one counts as older. */
 function olderThan(a, b) {
   const parts = (v) => (/^\d{1,4}\.\d{1,4}\.\d{1,4}/.test(String(v ?? '')) ? String(v).split('.').slice(0, 3).map((n) => parseInt(n, 10)) : [0, 0, 0]);
@@ -233,25 +259,33 @@ function olderThan(a, b) {
   for (let i = 0; i < 3; i += 1) if (x[i] !== y[i]) return x[i] < y[i];
   return false;
 }
-/** Is the launcher that brings them still to come – one is published, and it is older? */
-const waiting = () => {
+/** Is the launcher of that version still to come – one is published, and it is older? */
+const waiting = (version) => {
   const published = store.currentRelease()?.version;
-  return Boolean(published) && olderThan(published, WAITS_FOR);
+  return Boolean(published) && olderThan(published, version);
 };
 /** Is the thing on the shelves – for everybody (the deal, the Discord cards), or for a launcher of this version? */
-const onShelf = (entry, launcher = null) => !cameWith206(entry) || !waiting() || Boolean(launcher && !olderThan(launcher, WAITS_FOR));
+function onShelf(entry, launcher = null) {
+  const since = sinceOf(entry);
+  // (a season's thing: never to a launcher that is known to be too old for it, whatever is published)
+  if (entry.season && launcher && olderThan(launcher, since)) return false;
+  return !since || !waiting(since) || Boolean(launcher && !olderThan(launcher, since));
+}
 /**
  * An item on a code that the asking launcher does not know yet: the version that brought its thing – null when it does
  * (or the launcher says no version). A launcher before 2.0.6 took such a code without a word and showed nothing.
  */
 function needsLauncher(item, launcher) {
   const entry = item?.type === 'cosmetic' ? BY_KEY.get(`${item.ref?.slot}/${item.ref?.id}`) : null;
-  return entry && launcher && cameWith206(entry) && olderThan(launcher, WAITS_FOR) ? WAITS_FOR : null;
+  const since = entry && launcher ? sinceOf(entry) : null;
+  return since && olderThan(launcher, since) ? since : null;
 }
 /** The version a thing waits for, while the published launcher is older (the pickers say it) – null: everybody has it. */
-const waitsFor = (entry) => (onShelf(entry) ? null : WAITS_FOR);
+const waitsFor = (entry) => (onShelf(entry) ? null : sinceOf(entry));
 /** The thing's price on the shelves: 0 while it waits for its launcher, and outside its limited edition. */
-const shelfPrice = (entry, launcher = null, now = Date.now()) => (onShelf(entry, launcher) && limited.open(entry.key, now) ? basePrice(entry) : 0);
+const shelfPrice = (entry, launcher = null, now = Date.now()) => (onShelf(entry, launcher) && open(entry.key, now) ? basePrice(entry) : 0);
+/** Can it be got now, as far as its dates go? */
+const open = (key, now = Date.now()) => [null, 'runs'].includes(limited.stateOf(windowOf(key), now));
 
 function pickedDeal(day, now = Date.now()) {
   const d = data();
@@ -278,7 +312,7 @@ function dealOf(now = Date.now()) {
 }
 /** What a thing of the catalogue costs now – 0: not sold (also before and after its limited edition). */
 function priceOf(entry, now = Date.now()) {
-  if (!limited.open(entry.key, now)) return 0;
+  if (!open(entry.key, now)) return 0;
   const deal = dealOf(now);
   return deal?.key === entry.key ? deal.price : basePrice(entry);
 }
@@ -287,8 +321,8 @@ function withPlus(price) {
   const percent = plusset.percent();
   return percent && price ? Math.min(price, discounted(price, percent)) : price;
 }
-/** What this account pays for a thing of the catalogue now: the day's deal, then Hammer+'s discount on top – 0: not sold. */
-const priceFor = (entry, now = Date.now(), plus = false) => (plus ? withPlus(priceOf(entry, now)) : priceOf(entry, now));
+/** What this account pays for a thing of the catalogue now: the day's deal, then Hammer+'s discount on top – 0: not sold. A season's thing costs everybody the same. */
+const priceFor = (entry, now = Date.now(), plus = false) => (plus && !entry.season ? withPlus(priceOf(entry, now)) : priceOf(entry, now));
 
 // ───────────── Wallets ─────────────
 /** One account's wallet – null when it never had one (create: an empty one is made). */
@@ -370,12 +404,15 @@ function packsJson(currency) {
 /**
  * Everything on the shelves for one account: the catalogue's things and the priced items on a code (kind 'exclusive').
  * Each: { key, kind, id, name, price (what this account pays), owned, plus, … }. plus: free with an active Hammer+
- * (plusset.covers); inPlus: this account's running Hammer+ gives it now – it has it and cannot buy it. was: the price before any discount (the day's deal – deal: its percent – and, for an account with
+ * (plusset.covers); inPlus: this account's running Hammer+ lends it now – it is worn without buying, and „Zostaw na
+ * zawsze” buys it for good. was: the price before any discount (the day's deal – deal: its percent – and, for an account with
  * Hammer+, Hammer+'s own – plusOff: its percent); plusPrice: what an account without Hammer+ would pay with it.
  * moving (a moving cape), duo (an emote for two); left / total / endsAt / og / picture… on an exclusive one, locked
  * (why this account cannot buy it). An exclusive thing has its own price – Hammer+ takes nothing off it.
  * limited: { until, from? } – a limited edition: outside it only its owners get the entry (got: when they got it), so a
  * launcher that knows nothing of editions simply has no such thing to sell.
+ * og, season, seasonName: a thing of a season that is over, put into the Sklep by the owner (its own price for
+ * everybody; limited: until when it stays there).
  */
 function catalogue(account, { plus = false, now = Date.now(), launcher = null } = {}) {
   const held = account?.mc ? codes.ownedBy(account.mc, now) : [];
@@ -411,13 +448,27 @@ function catalogue(account, { plus = false, now = Date.now(), launcher = null } 
     out.push({
       key: e.key, kind: e.kind, id: e.id, name: e.name, price, owned, plus: plusset.covers(e.key), ...(plus && !owned && plusset.covers(e.key) && { inPlus: true }),
       ...(price < base && { was: base }), ...(today && { deal: deal.percent }),
-      ...(cheaper < normal && e.priceKind !== 'capeMaker' && (plus ? { plusOff: plusset.percent() } : { plusPrice: cheaper })),
+      ...(cheaper < normal && (plus ? { plusOff: plusset.percent() } : e.priceKind !== 'capeMaker' && { plusPrice: cheaper })),
       ...(e.priceKind === 'capeMoving' && { moving: true }), ...(e.kind === 'emote' && codes.DUO_EMOTES.includes(e.id) && { duo: true }),
       ...(edition && { limited: limited.publicOf(edition), ...(owned && got.has(e.key) && { got: got.get(e.key) }) }),
     });
   }
+  // what the owner put back from a season that is over („OG”)
+  for (const key of Object.keys(data().seasonShelf ?? {})) {
+    const e = BY_KEY.get(key);
+    const price = e?.season ? shelfPrice(e, launcher, now) : 0;
+    if (!price) continue;
+    const owned = keys.has(key);
+    const edition = limited.publicOf(windowOf(key));
+    out.push({
+      key, kind: e.kind, id: e.id, name: e.name, price, owned, plus: false, og: true, season: e.season, seasonName: seasonName(e.season),
+      ...(e.priceKind === 'capeMoving' && { moving: true }), ...(edition && { limited: edition, ...(owned && got.has(key) && { got: got.get(key) }) }),
+    });
+  }
   return out;
 }
+/** „Kuźnia Feniksa” (seasons.js needs this file, so it is asked late). */
+const seasonName = (n) => require('./seasons').nameOf(n);
 
 /**
  * What an active Hammer+ gives for free now, in the `unlocked` shape of the launcher and Hammer Client ({ capes, wings,
@@ -487,19 +538,29 @@ function buy(account, keyRaw, { plus = false, now = Date.now() } = {}) {
   }
   const entry = BY_KEY.get(key);
   if (entry && heldKeys(account.mc, now).has(key)) throw problem(409, 'Masz już ten przedmiot.');
+  if (entry?.season && !shelfOf(key)) throw problem(404, require('./seasons').refusal(key));
   // A limited edition: the website's clock at this very moment decides – a page left open past the end buys nothing.
-  const late = entry ? limited.refusal(limited.editionOf(key), labelOf(entry), { now, after: 'Nic nie zostało pobrane.' }) : null;
+  const late = entry ? limited.refusal(windowOf(key), labelOf(entry), { now, after: 'Nic nie zostało pobrane.' }) : null;
   if (late) throw problem(410, late);
   const price = entry ? priceFor(entry, now, plus) : 0;
   if (!price) throw problem(404, GONE);
-  // What the account's running Hammer+ already gives is theirs – nothing to buy (the owner, 19 December: „jak już masz te
-  // rzeczy, to żeby pisało, że posiadasz już”); once Hammer+ ends it is on sale for them again.
-  if (plus && plusset.covers(key)) throw problem(409, 'Masz to już w swoim Hammer+ – działa, dopóki masz Hammer+.');
+  // What the account's running Hammer+ lends can be bought too – „Zostaw na zawsze” (the owner, 27 December: „za młotki masz
+  // już na zawsze, nawet jeżeli … potem jak go nie będziesz miał”).
   if (balance < price) throw short(price);
   own(account.mc, key, now);
   const w = move(account.mc, -price, 'buy', labelOf(entry), { nick: account.name, now, key });
   const support = supportReward(account, price, now);
   return { key, name: labelOf(entry), price, hammers: w.balance, ...(support && { support }) };
+}
+
+/**
+ * Młotki paid for something that is no thing of the shelves (przekuwanie – src/web/reforge.js): out of the wallet with a line
+ * in its history, and the supported creator's part like for any purchase in the Sklep. → the balance
+ */
+function spend(account, price, why, text, { key = null, now = Date.now() } = {}) {
+  const w = move(account.mc, -price, why, text, { nick: account.name, now, key });
+  supportReward(account, price, now);
+  return w.balance;
 }
 
 // ───────────── „Wspieraj twórcę” ─────────────
@@ -700,9 +761,10 @@ function prize(keyRaw, account, amountRaw, { note = '', now = Date.now() } = {})
  * A thing handed over, whatever for: `thing` is a key of the catalogue ('<kind>/<id>' – `owned` in the wallet) or an item
  * on a code ('item/<id>' – the item's owners, with its piece number). Nothing here remembers what it was given for – who
  * asks does (prizeThing by its key, a „rozdanie” by its list: src/web/drops.js). Throws the Polish sentence why not.
+ * season: the season that is being handed out (its number) – the only one that may give its own things.
  * → { thing, name, mc, nick, at, had (it was the account's for good already), n? }
  */
-function giveThing(account, thing, { now = Date.now(), wonAt = null } = {}) {
+function giveThing(account, thing, { now = Date.now(), wonAt = null, season = null } = {}) {
   const name = line(account.name ?? account.nick, 16);
   const itemId = /^item\/([0-9a-f]{10})$/.exec(thing)?.[1];
   if (itemId) {
@@ -713,18 +775,19 @@ function giveThing(account, thing, { now = Date.now(), wonAt = null } = {}) {
   }
   const entry = BY_KEY.get(thing);
   if (!entry) throw problem(404, 'Tej rzeczy nie ma już w Sklepie – zespół wyda nagrodę ręcznie.');
+  if (entry.season && entry.season !== season) throw problem(409, require('./seasons').refusal(thing)); // no code, prize or „rozdanie” gives one
   const had = heldKeys(account.mc, now, { forGood: true }).has(thing);
-  const late = had ? null : limited.refusal(limited.editionOf(thing), labelOf(entry), { now, wonAt });
+  const late = had || entry.season ? null : limited.refusal(limited.editionOf(thing), labelOf(entry), { now, wonAt });
   if (late) throw problem(410, late);
   if (!had) own(account.mc, thing, now);
   const w = walletOf(account.mc, true);
   if (name) w.nick = name;
   return { thing, name: labelOf(entry), mc: account.mc, nick: w.nick, at: now, had };
 }
-/** Młotki handed over (a „rozdanie”) – a line in the wallet's history, never refused for a full wallet. → the balance */
-function giveHammers(account, amount, text, { now = Date.now() } = {}) {
+/** Młotki handed over (a „rozdanie”; why 'season': a level of the season) – a line in the wallet's history, never refused for a full wallet. → the balance */
+function giveHammers(account, amount, text, { now = Date.now(), why = 'gift' } = {}) {
   if (!Number.isInteger(amount) || amount < 1 || amount > MAX_PRIZE) throw problem(400, `Młotki: liczba całkowita od 1 do ${MAX_PRIZE}.`);
-  return move(account.mc, amount, 'gift', line(text, 80) || 'Prezent od Hammer Launchera', { nick: account.name ?? account.nick, now, capped: false }).balance;
+  return move(account.mc, amount, why, line(text, 80) || 'Prezent od Hammer Launchera', { nick: account.name ?? account.nick, now, capped: false }).balance;
 }
 /**
  * A catalogue thing taken out of an account's wallet (the panel's „Zabierz”, „Cofnij rozdanie”). at: only the one got at
@@ -769,6 +832,9 @@ const prizePaid = (key) => {
   return paid && Object.hasOwn(paid, key) ? { ...paid[key] } : null;
 };
 
+/** Przekuwanie (src/web/reforge.js needs this file – asked late). */
+const reforge = () => require('./reforge');
+
 // ───────────── The owner's side (the panel's „Sklep”, Hammer AI) ─────────────
 /** Młotki given (or taken: a negative number, never below zero) by the owner. → { amount, hammers } */
 function grant(account, amountRaw, { note = '', now = Date.now() } = {}) {
@@ -812,7 +878,8 @@ function setPacks(list, { currency = 'pln' } = {}) {
  * kinds { kind: price } (no longer in the panel – every thing has its own price there), items { '<kind>/<id>': price |
  * 0 (not sold) | null (the standard price again) }, plus { '<kind>/<id>': free with Hammer+ (true / false) },
  * plusPercent (what Hammer+ takes off the rest, 0 = nothing), supportPercent („Wspieraj twórcę”: the creator's part of
- * a purchase, 0 = off), supportDays (how long a typed creator code holds) } – only what is given changes.
+ * a purchase, 0 = off), supportDays (how long a typed creator code holds), reforge { on, color, glow, specks, text }
+ * (przekuwanie: switched on, and the price of each extra – src/web/reforge.js) } – only what is given changes.
  */
 function setSettings(body = {}, now = Date.now()) {
   const d = data(true);
@@ -822,6 +889,7 @@ function setSettings(body = {}, now = Date.now()) {
     return n;
   };
   const next = { daily: d.daily, deal: d.deal, dealKey: d.dealKey, dealDay: d.dealDay, kinds: { ...(d.kinds ?? {}) }, items: { ...(d.items ?? {}) }, plusPercent: d.plusPercent, supportPercent: d.supportPercent, supportDays: d.supportDays, plusSet: plusset.nextOverrides(body.plus, (key) => SALE.has(key)) };
+  if (body.reforge !== undefined) next.reforge = reforge().cleanSettings(body.reforge);
   if (body.daily !== undefined) next.daily = number(body.daily, 0, 1000, 'Młotki dziennie z Hammer+');
   if (body.deal !== undefined) next.deal = number(body.deal, 0, 90, 'Okazja dnia (procent zniżki)');
   if (body.plusPercent !== undefined) next.plusPercent = number(body.plusPercent, 0, plusset.MAX_PERCENT, 'Zniżka z Hammer+ (procent)');
@@ -865,14 +933,15 @@ function settingsJson(now = Date.now()) {
   return {
     daily: dailyAmount(), deal: dealPercent(), plusPercent: plusset.percent(), plusStandard: plusset.PERCENT,
     supportPercent: supportPercent(), supportDays: supportDays(), supportStandard: { percent: SUPPORT_PERCENT, days: SUPPORT_DAYS },
+    reforge: reforge().settings(), reforgeStandard: { ...reforge().PRICES },
     today: deal ? { key: deal.key, name: labelOf(BY_KEY.get(deal.key)), was: deal.was, price: deal.price, picked: deal.picked } : null,
     // the owner's pick: { key, name, today (only for today) , holds (it is today's deal) } | null (random)
     dealPick: typeof data().dealKey === 'string' && SALE.has(data().dealKey)
       ? { key: data().dealKey, name: labelOf(SALE.get(data().dealKey)), today: Boolean(data().dealDay), holds: Boolean(deal?.picked) }
       : null,
     kinds: Object.entries(KINDS).map(([id, k]) => ({ id, name: k.name, price: kindPrice(id), standard: k.price, things: FOR_SALE.filter((e) => e.priceKind === id).length })),
-    // plus: free with Hammer+ now, plusDefault: in the set as the code has it
-    things: FOR_SALE.map((e) => ({ key: e.key, kind: e.priceKind, name: labelOf(e), price: basePrice(e), own: Number.isInteger(data().items?.[e.key]), plus: plusset.covers(e.key), plusDefault: plusset.byDefault(e.key), ...(plusset.FEATURES.includes(e.key) && { plusFixed: true }), ...(limited.isLimited(e.key) && { limited: { ...limited.publicOf(limited.editionOf(e.key)), state: limited.stateOf(limited.editionOf(e.key), now) } }) })),
+    // plus: lent by Hammer+ now, plusDefault: as the code has it, plusNever: a title – always bought
+    things: FOR_SALE.map((e) => ({ key: e.key, kind: e.priceKind, name: labelOf(e), price: basePrice(e), own: Number.isInteger(data().items?.[e.key]), plus: plusset.covers(e.key), plusDefault: plusset.byDefault(e.key), ...(plusset.FEATURES.includes(e.key) && { plusFixed: true }), ...(plusset.never(e.key) && { plusNever: true }), ...(limited.isLimited(e.key) && { limited: { ...limited.publicOf(limited.editionOf(e.key)), state: limited.stateOf(limited.editionOf(e.key), now) } }) })),
   };
 }
 
@@ -936,6 +1005,12 @@ function limitedNow(now = Date.now()) {
     const price = e ? shelfPrice(e, null, now) : 0;
     if (price > 0) out.push({ key: x.key, name: labelOf(e), price, until: x.until, from: x.from, at: x.at, left: null });
   }
+  // an „OG” of a past season that is in the Sklep until a day
+  for (const [key, rec] of Object.entries(data().seasonShelf ?? {})) {
+    const e = BY_KEY.get(key);
+    const price = e?.season && rec.until ? shelfPrice(e, null, now) : 0;
+    if (price > 0) out.push({ key, name: titleOf(e), price, until: rec.until, from: null, at: rec.at, left: null });
+  }
   for (const item of codes.items()) {
     const win = item.price != null && item.active ? codes.editionOf(item) : null;
     const thing = BY_KEY.get(codes.thingOf(item) ?? '');
@@ -945,11 +1020,34 @@ function limitedNow(now = Date.now()) {
   }
   return out.sort((a, b) => a.until - b.until);
 }
+/** How a card or a log names a thing: a season's one with its season – „Skrzydła Feniksa (OG – Sezon 1)”. */
+const titleOf = (entry) => (entry.season ? `${labelOf(entry)} (OG – Sezon ${entry.season})` : labelOf(entry));
+/**
+ * A season's thing into the Sklep (price, until (ms) | null) or off it again (price null) – seasons.js checks that its
+ * season is over and that the owner asks. → the shelf's entry | null
+ */
+function setShelf(key, { price = null, until = null } = {}, { by = null, now = Date.now() } = {}) {
+  if (!seasonOf(key) || !BY_KEY.has(key)) throw problem(404, 'To nie jest rzecz z sezonu.');
+  const d = data(true);
+  d.seasonShelf ??= {};
+  if (price === null) {
+    delete d.seasonShelf[key];
+    store.saveShop();
+    return null;
+  }
+  if (!Number.isInteger(price) || price < 1 || price > codes.MAX_PRICE) throw problem(400, `Cena: liczba młotków od 1 do ${codes.MAX_PRICE.toLocaleString('pl-PL')}.`);
+  if (until !== null && !(Number.isFinite(until) && until > now)) throw problem(400, 'Do kiedy: wybierz datę w przyszłości (albo zostaw puste – bez końca).');
+  const before = shelfOf(key);
+  d.seasonShelf[key] = { price, until, at: before && open(key, now) ? before.at : now, by: by ?? null };
+  store.saveShop();
+  return shelfOf(key);
+}
+
 /**
  * Sets, changes, ends or takes off the limited edition of a catalogue thing: { key, from (ms | null – from now), until
  * (ms), outOfPlus (true: take it out of Hammer+'s set too) } | { key, end: true } | { key, clear: true }.
- * A thing in the Hammer+ set is refused with inPlus: true until the owner says to take it out: Hammer+ only lends its
- * set, so after the end the thing would go away with Hammer+ and could never be bought. → { change: 'set' | 'changed' |
+ * A thing Hammer+ lends is refused with inPlus: true until the owner says to take it out: what is only lent would go
+ * away with Hammer+ and could never be bought. „Usuń limit” makes it an ordinary thing again, in Hammer+ too. → { change: 'set' | 'changed' |
  * 'ended' | 'cleared', row (as limitedRows – null after clear), outOfPlus }
  */
 function setLimited(body = {}, { by = null, now = Date.now() } = {}) {
@@ -970,9 +1068,9 @@ function setLimited(body = {}, { by = null, now = Date.now() } = {}) {
   const win = limited.cleanWindow({ from: body.from, until: body.until }, { before, now });
   const inPlus = plusset.covers(key);
   if (inPlus && body.outOfPlus !== true) {
-    throw Object.assign(problem(409, `„${labelOf(entry)}” jest teraz w zestawie Hammer+ – a rzecz z zestawu nie może być limitowana. Zaznacz „Wyjmij z zestawu Hammer+” i zapisz jeszcze raz.`), { inPlus: true });
+    throw Object.assign(problem(409, `„${labelOf(entry)}” jest teraz w Hammer+ – a limitowana rzecz nie może w nim być: kto nosi ją dzięki Hammer+, będzie musiał ją kupić. Zaznacz „Wyjmij z Hammer+” i zapisz jeszcze raz.`), { inPlus: true });
   }
-  if (inPlus) data(true).plusSet = plusset.nextOverrides({ [key]: false }, (k) => SALE.has(k));
+  // (nothing to switch: while it is limited it is out of Hammer+ by itself – plusset.covers – and without the limit back in)
   limited.set(key, win, { by, now });
   return { change: before ? 'changed' : 'set', row: rowOf(), name: labelOf(entry), outOfPlus: inPlus };
 }
@@ -1021,8 +1119,9 @@ function adminJson(currency = 'pln', now = Date.now()) {
 }
 
 module.exports = {
+  BY_KEY, seasonOf, shelfOf, setShelf, titleOf, sinceOf,
   HAMMER, KINDS, SKIES, MOVING_CAPES, CAPE_MAKERS, DEFAULT_PACKS, BUILT_IN, FOR_SALE, NEW_IN_206, NEW_KINDS_IN_206, onShelf, waitsFor, needsLauncher, shelfPrice, olderThan, DAILY, DEAL, MAX_PACKS, MAX_PRIZE, SUPPORT_PERCENT, SUPPORT_DAYS,
   support, stopSupport, supportJson, supportReward, supportersOf, supportTerms,
   dayOf, untilMidnight, dealOf, priceOf, priceFor, withPlus, plusUnlocked, plusPercent, basePrice, packs, packsJson, catalogue, dailyOf, stateFor, balanceOf, walletOf, walletRow,
-  buy, claim, packOrder, promoFor, rewardCreator, creditOrder, grant, prize, prizeThing, giveThing, giveHammers, takeThing, prizePaid, heldKeys, setPacks, setSettings, settingsJson, setLimited, limitedRows, limitedNow, ownersOf, ownerCounts, ownerRows, editionsFor, editionOf, adminJson, walletRows, moveRows, virtualId, labelOf,
+  buy, spend, claim, packOrder, promoFor, rewardCreator, creditOrder, grant, prize, prizeThing, giveThing, giveHammers, takeThing, prizePaid, heldKeys, setPacks, setSettings, settingsJson, setLimited, limitedRows, limitedNow, ownersOf, ownerCounts, ownerRows, editionsFor, editionOf, adminJson, walletRows, moveRows, virtualId, labelOf,
 };

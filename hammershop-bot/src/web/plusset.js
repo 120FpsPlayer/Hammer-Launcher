@@ -1,67 +1,94 @@
 'use strict';
 
 /**
- * What an active Hammer+ unlocks for free – the one place that says it (the owner's decision, 16 December: Hammer+
- * gives a starter set, everything else of the Sklep is bought with młotki, and with Hammer+ for less).
+ * What an active Hammer+ lends – the one place that says it (the owner's decision, 27 December: „wszystkie kosmetyki, oprócz
+ * tych rzeczy z kodami i limitowanych rzeczy i tytułów … i to zostaje tylko dopóki masz ten Hammer+ aktywny”): every look of
+ * the catalogue – every cape (moving ones too), wings, the whole wardrobe, item skins, emotes (for two as well),
+ * entrances, graffiti – while Hammer+ runs, „Hammer+ na zawsze” included.
  *
- * The set, until the owner changes it in /admin → „Sklep” (the switch „W Hammer+” beside every thing): the four still
- * Hammer+ capes and the first four of every other kind in the order of the lists (src/web/codes.js UNLOCKS,
- * UNLOCK_EMOTES; every item skin slot on its own). Moving capes, duo emotes and the rest are not in it. It holds for
- * everybody, „Hammer+ na zawsze” included – nothing is kept from before.
+ * Never in it, whatever the switches say:
+ *   · titles – they all cost młotki, also with Hammer+ (the earned ones and „CEO” have their own ways: src/web/titles.js);
+ *   · a limited edition (src/web/limited.js) – what Hammer+ only lends would leave with it and could not be bought any more;
+ *   · the things of a season (src/web/seasonthings.js) – won in their month, or put into the Sklep by the owner;
+ *   · items on a code – they are no things of the catalogue.
  *
  * Skies are not things of the Sklep (the owner, 18 December: „niebo to jest część klienta, a nie kosmetyków”): Hammer+
  * gives every sky of Hammer Client (ALWAYS – no switch, no price), the first six stay free for everybody.
  *
- * What stays whatever the set says: what an account owns (bought in the Sklep, an item on a code, a prize –
- * codes.ownedBy) and what is free for everybody (the capes Hammer and Żar, the emotes Tak / Nie / Nie wiem, the duo
- * „Piątka”, the first six skies, four graffiti) or earned (titles – src/web/titles.js). Hammer+ features that are no thing
- * of the catalogue (themes, own menu backgrounds…) stay Hammer+ features; Kreator peleryny and a cape from the player's
- * own picture are both: always in Hammer+, and sold for młotki to who has none (FEATURES).
+ * What stays whatever the set says: what an account owns (bought in the Sklep – also while Hammer+ ran: „Zostaw na
+ * zawsze” –, an item on a code, a prize, a season – codes.ownedBy) and what is free for everybody (the capes Hammer and
+ * Żar, the emotes Tak / Nie / Nie wiem, the duo „Piątka”, the first six skies, four graffiti). Hammer+ features that are
+ * no thing of the catalogue (themes, own menu backgrounds…) stay Hammer+ features; Kreator peleryny and a cape from the
+ * player's own picture are both: always in Hammer+, and sold for młotki to who has none (FEATURES).
  *
- * A limited edition (src/web/limited.js) is never in the set, whatever the switches say: Hammer+ only lends its set, and
- * a thing that can no longer be bought must not leave with it. The panel refuses the switch and offers to take a thing
- * out when its edition is set (shop.setLimited).
+ * The owner can still take a single thing out in /admin → „Sklep” (the switch „W Hammer+” beside it). Kept in the shop's
+ * data (store.shop()): plusSet { '<kind>/<id>': true | false } – only the things that differ from the default, so a later
+ * default reaches every thing the owner never touched – and plusPercent, what a player with Hammer+ saves on everything the
+ * catalogue sells (default 50, 0–90).
  *
- * Kept in the shop's data (store.shop()): plusSet { '<kind>/<id>': true | false } – only the things that differ from
- * the default, so a later default reaches every thing the owner never touched – and plusPercent, what a player with
- * Hammer+ saves on everything the catalogue sells (default 50, 0–90).
- *
- * The launcher keeps the same default (hammer-launcher/src/main/plusset.js – its test/plusset.test.js compares
- * them) for a start without a connection; the website's answer (GET /api/launcher/items → `plusSet`, `plusPercent`)
- * wins once it is there.
+ * The launcher keeps the same default (hammer-launcher/src/main/plusset.js – its test/plusset.test.js reads DEFAULT_KEYS
+ * below and compares) for a start without a connection; the website's answer (GET /api/launcher/items → `plusSet`,
+ * `plusPercent`) wins once it is there.
  */
 
 const store = require('./store');
 const limited = require('./limited');
+const { seasonOf } = require('./seasonthings');
 
-/** The default set: '<kind>/<id>' – kind as the catalogue names it (an item skin's kind is its slot). */
+/**
+ * The default set: '<kind>/<id>' – kind as the catalogue names it (an item skin's kind is its slot). Written out, not
+ * worked out: the launcher and the mod compare their own lists with it. test/plusset.test.js says when a new thing of the
+ * catalogue is missing here.
+ */
 const DEFAULT_KEYS = Object.freeze([
-  'cape/gold', 'cape/royal', 'cape/frost', 'cape/crimson',
-  'wings/angel', 'wings/dragon', 'wings/butterfly', 'wings/phoenix',
-  'halo/halo', 'halo/halofrost', 'halo/halofire', 'halo/halorainbow',
-  'hat/crown', 'hat/tophat', 'hat/santa', 'hat/wizard',
-  'pet/fox', 'pet/babydragon', 'pet/ghost', 'pet/bee',
-  'trail/sparkle', 'trail/flame', 'trail/hearts', 'trail/snow',
-  // the wardrobe: the first four of each of its kinds
-  'shirt/hoodie', 'shirt/suit', 'shirt/leather', 'shirt/tracksuit',
-  'pants/jeans', 'pants/joggers', 'pants/camo', 'pants/shorts',
-  'shoes/sneakers', 'shoes/boots', 'shoes/goldshoes', 'shoes/neonkicks',
-  'hands/mittens', 'hands/boxinggloves', 'hands/goldbracelets', 'hands/cybergauntlets',
-  'neck/scarf', 'neck/goldchain', 'neck/tie', 'neck/bowtie',
-  'face/glasses', 'face/sunglasses', 'face/ninjamask', 'face/bandana',
-  'back/backpack', 'back/katana', 'back/jetpack', 'back/backguitar',
-  'aura/magiccircle', 'aura/stars', 'aura/planets', 'aura/bubble',
-  'emote/wave', 'emote/dance', 'emote/clap', 'emote/cheer',
-  'sword/sword_hammer', 'sword/sword_fire', 'sword/sword_ice', 'sword/sword_neon',
-  'pickaxe/pickaxe_hammer', 'pickaxe/pickaxe_fire', 'pickaxe/pickaxe_ice', 'pickaxe/pickaxe_neon',
-  'bow/bow_hammer', 'bow/bow_fire', 'bow/bow_ice', 'bow/bow_neon',
-  // launcher 2.0.6: a shield, an axe, a trident, titles, entrances and graffiti – the first four of each
-  'shield/shield_hammer', 'shield/shield_fire', 'shield/shield_ice', 'shield/shield_neon',
-  'axe/axe_hammer', 'axe/axe_fire', 'axe/axe_ice', 'axe/axe_neon',
-  'trident/trident_hammer', 'trident/trident_fire', 'trident/trident_ice', 'trident/trident_neon',
-  'title/title_pvpking', 'title/title_builder', 'title/title_legend', 'title/title_boss',
-  'entrance/entrance_lightning', 'entrance/entrance_portal', 'entrance/entrance_fireworks', 'entrance/entrance_confetti',
-  'spray/spray_crown', 'spray/spray_flame', 'spray/spray_skull', 'spray/spray_dragon',
+  'cape/gold', 'cape/royal', 'cape/frost', 'cape/crimson', 'cape/flame', 'cape/sparks', 'cape/waves', 'cape/aurora', 'cape/galaxy', 'cape/redsun', 'cape/synthwave',
+  'cape/nightpeaks', 'cape/mistwood', 'cape/sakura', 'cape/planets', 'cape/dragoneye', 'cape/ace', 'cape/crest', 'cape/pirate', 'cape/whitered', 'cape/circuit',
+  'cape/camo', 'cape/honey', 'cape/watermelon', 'cape/crystal', 'cape/pixelhearts', 'cape/sweater', 'cape/paintdrip', 'cape/panda', 'cape/pumpkin', 'cape/goldwings',
+  'cape/arcade', 'cape/kitty', 'cape/rose', 'cape/lava', 'cape/digital', 'cape/winternight', 'cape/storm', 'cape/portal', 'cape/rainbow', 'cape/neoncity', 'cape/reef',
+  'cape/equalizer', 'cape/fireworks',
+  'wings/angel', 'wings/dragon', 'wings/butterfly', 'wings/phoenix', 'wings/icewings', 'wings/batwings', 'wings/fairy', 'wings/mech', 'wings/galaxy', 'wings/dragonfly',
+  'wings/leafwings', 'wings/crystalwings', 'wings/bonewings', 'wings/pixelwings', 'wings/cloudwings',
+  'halo/halo', 'halo/halofrost', 'halo/halofire', 'halo/halorainbow', 'halo/halovoid', 'halo/haloneon', 'halo/halonature', 'halo/halostar', 'halo/halocandy',
+  'halo/haloroyal', 'halo/halocyber', 'halo/haloheart',
+  'hat/crown', 'hat/tophat', 'hat/santa', 'hat/wizard', 'hat/viking', 'hat/headphones', 'hat/catears', 'hat/devilhorns', 'hat/partyhat', 'hat/cap', 'hat/flowercrown',
+  'hat/strawhat', 'hat/astronaut', 'hat/bunnyears', 'hat/pirate', 'hat/chef', 'hat/cowboy', 'hat/beanie', 'hat/propeller', 'hat/mushroom', 'hat/knighthelm', 'hat/kabuto',
+  'hat/beret', 'hat/unicornhorn', 'hat/dinohood', 'hat/froghat', 'hat/cakehat', 'hat/antlers', 'hat/ushanka', 'hat/hardhat', 'hat/tvhead', 'hat/sombrero',
+  'pet/fox', 'pet/babydragon', 'pet/ghost', 'pet/bee', 'pet/minihammer', 'pet/cat', 'pet/dog', 'pet/panda', 'pet/penguin', 'pet/owl', 'pet/axolotl', 'pet/slime',
+  'pet/robot', 'pet/turtle', 'pet/bat', 'pet/bunny', 'pet/duck', 'pet/hedgehog', 'pet/parrot', 'pet/unicorn', 'pet/ufo', 'pet/snowman', 'pet/frog', 'pet/capybara',
+  'pet/jellyfish',
+  'trail/sparkle', 'trail/flame', 'trail/hearts', 'trail/snow', 'trail/rainbow', 'trail/notes', 'trail/electric', 'trail/magic', 'trail/cherry', 'trail/stardust',
+  'trail/souls', 'trail/leaves', 'trail/fireflies', 'trail/shadow', 'trail/ocean', 'trail/toxic',
+  'shirt/hoodie', 'shirt/suit', 'shirt/leather', 'shirt/tracksuit', 'shirt/kimono', 'shirt/spacesuit', 'shirt/xmassweater', 'shirt/tshirt', 'shirt/jersey',
+  'shirt/neonvest', 'shirt/flannel', 'shirt/puffer', 'shirt/knightarmor', 'shirt/samuraiarmor', 'shirt/piratecoat', 'shirt/varsity', 'shirt/basketball',
+  'shirt/cybersuit', 'shirt/labcoat', 'shirt/hawaiian', 'shirt/wizardrobe', 'shirt/racing', 'shirt/skeletonhoodie', 'shirt/candysweater',
+  'pants/jeans', 'pants/joggers', 'pants/camo', 'pants/shorts', 'pants/suitpants', 'pants/trackpants', 'pants/rippedjeans', 'pants/spacepants', 'pants/hakama',
+  'pants/neonpants', 'pants/knightlegs', 'pants/samurailegs', 'pants/piratepants', 'pants/basketshorts', 'pants/cyberpants', 'pants/racingpants', 'pants/plaidpants',
+  'pants/wizardpants',
+  'shoes/sneakers', 'shoes/boots', 'shoes/goldshoes', 'shoes/neonkicks', 'shoes/bunnyslippers', 'shoes/wingedshoes', 'shoes/knightboots', 'shoes/samuraisandals',
+  'shoes/pirateboots', 'shoes/basketshoes', 'shoes/cyberboots', 'shoes/cowboyboots', 'shoes/flipflops', 'shoes/rocketboots',
+  'hands/mittens', 'hands/boxinggloves', 'hands/goldbracelets', 'hands/cybergauntlets', 'hands/knightgauntlets', 'hands/studbands', 'hands/fingerless', 'hands/watch',
+  'neck/scarf', 'neck/goldchain', 'neck/tie', 'neck/bowtie', 'neck/kerchief', 'neck/medal', 'neck/neckphones', 'neck/lei',
+  'face/glasses', 'face/sunglasses', 'face/ninjamask', 'face/bandana', 'face/eyepatch', 'face/cybervisor', 'face/respirator', 'face/monocle', 'face/skigoggles',
+  'face/glasses3d', 'face/heartglasses', 'face/onimask', 'face/beard', 'face/vrheadset',
+  'back/backpack', 'back/katana', 'back/jetpack', 'back/backguitar', 'back/quiver', 'back/backshield', 'back/turtleshell', 'back/balloons', 'back/skateboard',
+  'back/teddy', 'back/banner', 'back/anchor', 'back/boombox', 'back/battleaxe',
+  'aura/magiccircle', 'aura/stars', 'aura/planets', 'aura/bubble', 'aura/lanterns', 'aura/firering', 'aura/energyrings', 'aura/stormcloud', 'aura/heartaura',
+  'aura/blizzard', 'aura/butterflies', 'aura/musicaura',
+  'emote/wave', 'emote/dance', 'emote/clap', 'emote/cheer', 'emote/bow', 'emote/facepalm', 'emote/point', 'emote/dab', 'emote/floss', 'emote/robot', 'emote/guitar',
+  'emote/zombie', 'emote/salute', 'emote/tpose', 'emote/laugh', 'emote/cry', 'emote/kick', 'emote/think', 'emote/boxing', 'emote/jacks', 'emote/chicken', 'emote/hug',
+  'emote/duodance',
+  'sword/sword_hammer', 'sword/sword_fire', 'sword/sword_ice', 'sword/sword_neon', 'sword/sword_emerald', 'sword/sword_cosmic',
+  'pickaxe/pickaxe_hammer', 'pickaxe/pickaxe_fire', 'pickaxe/pickaxe_ice', 'pickaxe/pickaxe_neon', 'pickaxe/pickaxe_emerald', 'pickaxe/pickaxe_cosmic',
+  'bow/bow_hammer', 'bow/bow_fire', 'bow/bow_ice', 'bow/bow_neon', 'bow/bow_emerald', 'bow/bow_cosmic',
+  'shield/shield_hammer', 'shield/shield_fire', 'shield/shield_ice', 'shield/shield_neon', 'shield/shield_emerald', 'shield/shield_cosmic',
+  'axe/axe_hammer', 'axe/axe_fire', 'axe/axe_ice', 'axe/axe_neon', 'axe/axe_emerald', 'axe/axe_cosmic',
+  'trident/trident_hammer', 'trident/trident_fire', 'trident/trident_ice', 'trident/trident_neon', 'trident/trident_emerald', 'trident/trident_cosmic',
+  'entrance/entrance_lightning', 'entrance/entrance_portal', 'entrance/entrance_fireworks', 'entrance/entrance_confetti', 'entrance/entrance_hammerfall',
+  'entrance/entrance_meteor', 'entrance/entrance_smoke', 'entrance/entrance_beam', 'entrance/entrance_blossom', 'entrance/entrance_iceburst',
+  'entrance/entrance_firepillar', 'entrance/entrance_glitch',
+  'spray/spray_crown', 'spray/spray_flame', 'spray/spray_skull', 'spray/spray_dragon', 'spray/spray_heart', 'spray/spray_bolt', 'spray/spray_swords', 'spray/spray_ghost',
+  'spray/spray_alien', 'spray/spray_rocket', 'spray/spray_pizza', 'spray/spray_rose', 'spray/spray_eye', 'spray/spray_bigwave', 'spray/spray_wolf', 'spray/spray_kitty',
+  'spray/spray_duck', 'spray/spray_lol', 'spray/spray_rip', 'spray/spray_boom',
 ]);
 const DEFAULT = new Set(DEFAULT_KEYS);
 /** Kinds Hammer+ gives whole, whatever the switches say: the skies (a part of Hammer Client, not sold in the Sklep). */
@@ -73,6 +100,8 @@ const ALWAYS = Object.freeze(['sky']);
  */
 const FEATURES = Object.freeze(['cape/design', 'cape/custom']);
 const always = (key) => FEATURES.includes(key) || ALWAYS.includes(String(key).split('/')[0]);
+/** What Hammer+ never lends: a title („tytuły kosztują wszystkie”) and the things of a season. */
+const never = (key) => String(key).startsWith('title/') || seasonOf(key) !== null;
 /** What a player with Hammer+ saves on the catalogue (percent) until the owner sets another number. */
 const PERCENT = 50;
 const MAX_PERCENT = 90;
@@ -89,10 +118,10 @@ const overrides = () => {
   return o && typeof o === 'object' && !Array.isArray(o) ? o : {};
 };
 
-/** Is this thing ('<kind>/<id>') free with an active Hammer+ now? */
+/** Does an active Hammer+ lend this thing ('<kind>/<id>') now? */
 function covers(key) {
   if (always(key)) return true;
-  if (limited.isLimited(key)) return false;
+  if (never(key) || limited.isLimited(key)) return false;
   const o = overrides();
   return Object.hasOwn(o, key) && typeof o[key] === 'boolean' ? o[key] : DEFAULT.has(key);
 }
@@ -133,9 +162,12 @@ function nextOverrides(changes, known) {
       throw Object.assign(new Error('Kreator peleryny i własna peleryna są zawsze w Hammer+.'), { status: 400 });
     }
     if (!known(key) || always(key)) throw Object.assign(new Error(`Nie ma takiej rzeczy w sklepie: ${String(key).slice(0, 40)}.`), { status: 400 });
+    if (value === true && never(key)) throw Object.assign(new Error('Tytuły zawsze kosztują młotki – także z Hammer+. Nie da się ich dodać do Hammer+.'), { status: 409 });
     if (typeof value !== 'boolean') throw Object.assign(new Error('„W Hammer+”: true albo false.'), { status: 400 });
-    // (the price list sends every switch at once – a limited thing's stands off there; only turning it on is refused)
-    if (value && limited.isLimited(key)) throw Object.assign(new Error('Rzecz z edycją limitowaną nie może być w zestawie Hammer+ – usuń najpierw jej limit w „Edycje limitowane”.'), { status: 409 });
+    // (the price list sends every switch at once – a limited thing's stands off there and that changes nothing: without the
+    // limit it is what it was; only turning it on is refused)
+    if (!value && limited.isLimited(key)) continue;
+    if (limited.isLimited(key)) throw Object.assign(new Error('Rzecz z edycją limitowaną nie może być w Hammer+ – usuń najpierw jej limit w „Edycje limitowane”.'), { status: 409 });
     if (value === DEFAULT.has(key)) delete next[key];
     else next[key] = value;
   }
@@ -148,11 +180,13 @@ function nextOverrides(changes, known) {
  */
 function refusal(key, name, plus) {
   const what = name ? `„${name}”` : 'To';
+  if (seasonOf(key)) return require('./seasons').refusal(key); // (asked late: seasons.js needs the shop, the shop this file)
   const late = limited.refusal(limited.editionOf(key), name || 'Ta rzecz'); // over, or still to come: not in the Sklep now
   if (late) return late;
+  if (String(key).startsWith('title/')) return `${what} to tytuł – tytuły kupuje się w Sklepie Hammer Launchera za młotki, także z Hammer+.`;
   if (plus) return `${what} nie wchodzi w Hammer+ – kupisz to w Sklepie Hammer Launchera za młotki (z Hammer+ taniej).`;
   if (covers(key)) return `${what} jest w Hammer+ – wpisz swój kod w Hammer Launcherze (Sklep → „Hammer+ i młotki” → „Mam kod”) albo kup to w Sklepie za młotki.`;
   return `${what} kupisz w Sklepie Hammer Launchera za młotki.`;
 }
 
-module.exports = { DEFAULT_KEYS, ALWAYS, FEATURES, PERCENT, MAX_PERCENT, SHAPE, covers, coversSlot, byDefault, percent, unlockedShape, nextOverrides, refusal };
+module.exports = { DEFAULT_KEYS, ALWAYS, FEATURES, never, PERCENT, MAX_PERCENT, SHAPE, covers, coversSlot, byDefault, percent, unlockedShape, nextOverrides, refusal };
