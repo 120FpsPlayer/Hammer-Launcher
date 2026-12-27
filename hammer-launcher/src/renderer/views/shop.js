@@ -219,6 +219,11 @@
     const short = e.kind === 'cape' ? (e.id === 'custom' ? 'Własny obrazek' : (capeInfo(e.id)?.name ?? null)) : null;
     return short ? h('b.ellipsis', { title: nameText(e) }, short) : nameEl(e, 'b.ellipsis');
   }
+  /** … and where there is little room every thing goes by it: „Anielskie”, not „Anielskie skrzydła” (the title says the whole). */
+  function miniName(e) {
+    const c = e.kind === 'exclusive' ? null : cosInfo(e.kind, e.id);
+    return c ? h('b.ellipsis', { title: nameText(e) }, c.name) : tileName(e);
+  }
   /** The name as an element: the launcher's own name (translated in English) – the website's text stays as it is. */
   function nameEl(e, tag = 'b') {
     const own = ownName(e);
@@ -919,13 +924,13 @@
     );
   }
   /** „Hammer+”: what it gives and from how much – beside the podiums and in the season, for who has none. */
-  function plusCard() {
+  function plusCard(note = null) {
     const st = current();
     const cheapest = (st?.plans ?? []).reduce((a, p) => (!a || p.price < a.price ? p : a), null);
     return h(
       'section.glass.shop-plus-card',
       h('b.shop-plus-title', h('img', { src: 'assets/hammer-mark-48.png', alt: '', width: '30', height: '30' }), 'Hammer+'),
-      h('ul', ['Cała szafa od razu', 'Złota ścieżka sezonu', 'Rzeczy z sezonu na zawsze'].map((x) => h('li', icon('check'), h('span', x)))),
+      h('ul', ['Cała szafa od razu', 'Złota ścieżka sezonu', 'Rzeczy z sezonu na zawsze'].map((x) => h('li', icon('check'), h('span', x))), note ? h('li.note', icon('gift'), note) : null),
       h('button.go.shop-plus-go', { type: 'button', onclick: openPacks }, cheapest && st.payments ? HS.raw(h('span', window.HS_I18N?.lang === 'en' ? `From ${cheapest.text}` : `Od ${cheapest.text.replace(/,00(?=\s)/, '')}`)) : h('span', 'Zobacz Hammer+')),
     );
   }
@@ -940,7 +945,7 @@
     const side = h('div.shop-side');
     const stage = h('div.shop-podiums');
     const dock = h('div.dock.glass.shop-dock');
-    const page = h('div.page.stage-page.shop-stage', stage, head, side, dock);
+    const page = h('div.page.stage-page.shop-hall', stage, head, side, dock);
 
     /** The plate of a podium: what stands there and for how much. */
     function plate(where, e, st) {
@@ -949,10 +954,10 @@
       return h(
         `button.glass.plate.shop-plate.${where}${where === 'main' ? '.on' : ''}`,
         { type: 'button', 'data-key': e.key, title: 'Kliknij, żeby zobaczyć', onclick: () => itemDialog(e.key, { onDone: draw }) },
-        deal ? h('span.over', h('span', 'Okazja dnia'), h('em', `−${st.deal.percent}%`)) : editionState(e) ? h('span.over', 'Limitowana') : null,
+        deal ? h('span.over', h('span', 'Okazja dnia'), h('em', `−${st.deal.percent}%`), have ? null : h('b', { 'data-left': 'deal', title: 'Tyle jeszcze trwa' }, left(st.deal.endsIn))) : editionState(e) ? h('span.over', 'Limitowana') : null,
         nameEl(e, 'b'),
         have ? haveChip(e, st) : priceEl(e, where === 'main' ? '.big' : ''),
-        deal && !have ? h('small', h('span', 'Jeszcze'), ' ', h('b', { 'data-left': 'deal' }, left(st.deal.endsIn))) : editionState(e) === 'runs' && !have ? h('small', h('span', 'Jeszcze'), ' ', lim.number(e.limited.until)) : null,
+        editionState(e) === 'runs' && !have ? h('small', h('span', 'Jeszcze'), ' ', lim.number(e.limited.until)) : null,
       );
     }
     /** What stands on the podiums: the deal in the middle; limited things, then things of the day beside it. */
@@ -1029,7 +1034,7 @@
           h('div.shop-dock-items', daily.map((e) => h(
             `button.slot.shop-mini.k-${kindOf(e)}`,
             { type: 'button', 'data-key': e.key, title: `${nameText(e)} – ${kindLabel(e)}`, onclick: () => itemDialog(e.key, { onDone: draw }) },
-            h('span.shop-mini-pic', pic(e, 44)), tileName(e), coins(e.price),
+            h('span.shop-mini-pic', pic(e, 44)), miniName(e), coins(e.price),
           ))),
         ),
         h('button.go.shop-all', { type: 'button', onclick: () => HS.go('catalog') }, h('span', 'Cały katalog'), h('small', fmt.count(n, 'rzecz', 'rzeczy', 'rzeczy'))),
@@ -1103,7 +1108,7 @@
     const badges = [
       e.deal ? h('span.shop-badge.deal.fx-beat', `−${st.deal?.percent ?? 0}%`) : null,
       editionState(e) ? lim.badge() : null,
-      lent ? h('span.shop-badge.plus', { title: 'Nosisz to teraz z Hammer+' }, icon('crown'), 'Hammer+') : null,
+      lent ? h('span.shop-badge.plus', { title: 'Nosisz to teraz z Hammer+' }, icon('crown')) : null,
       e.season ? h('span.shop-badge.og', { title: `Nagroda z sezonu „${e.seasonName ?? e.season}”` }, icon('gem'), `OG · Sezon ${e.season}`) : e.og ? h('span.shop-badge.og', icon('gem'), 'OG') : null,
       e.moving || (cosInfo(e.kind, e.id)?.frames ?? 1) > 1 ? h('span.shop-badge.move', 'Ruchoma') : null,
       e.left != null && !e.owned && e.left <= 20 ? h('span.shop-badge.left', e.left ? `Zostało ${e.left}` : 'Wyprzedane') : null,

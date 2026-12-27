@@ -645,6 +645,7 @@
   bus.on('view', () => state.running.size && drawActivity());
 
   bus.on('accounts', drawAccount);
+  bus.on('season', drawNav); // a reward to take (or taken): the badge on the Sklep and on its tab „Sezon”
   bus.on('accounts', () => loadWallet(true)); // młotki belong to the Minecraft account
   bus.on('plus', () => loadWallet(true)); // …and the daily ones come with Hammer+
   bus.on('hammers', () => drawNav()); // Sklep: the gift badge while the day's młotki wait

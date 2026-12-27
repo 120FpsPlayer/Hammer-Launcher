@@ -15,14 +15,14 @@
   const TRY = 'wings/dragon'; // what one looks at first with nothing of one's own
 
   /** Ready colours for the dye and the glow: [hex, name]. */
-  const COLORS = [['ff3b46', 'Czerwony'], ['ff7a1f', 'Pomarańczowy'], ['ffc83a', 'Złoty'], ['3ae07a', 'Zielony'], ['2fd6c3', 'Morski'], ['38b6ff', 'Błękitny'], ['5a6bff', 'Niebieski'], ['a86bff', 'Fioletowy'], ['ff5cc8', 'Różowy'], ['f4f6fb', 'Biały'], ['20242e', 'Czarny']];
+  const COLORS = [['ff3b46', 'Czerwony'], ['ff7a1f', 'Pomarańczowy'], ['ffc83a', 'Złoty'], ['3ae07a', 'Zielony'], ['38b6ff', 'Błękitny'], ['5a6bff', 'Niebieski'], ['a86bff', 'Fioletowy'], ['ff5cc8', 'Różowy'], ['f4f6fb', 'Biały']];
   /** The specks round a thing: name, icon. */
   const SPECKS = { sparks: ['Iskry', icon('sparkles')], snow: ['Śnieg', HS.line('snow')], hearts: ['Serca', icon('heart')], stars: ['Gwiazdy', HS.line('star')], bubbles: ['Bąble', HS.line('bubble')], leaves: ['Liście', HS.line('leaf')], notes: ['Nuty', icon('music')], embers: ['Żar', HS.line('flame')] };
   const EXTRAS = {
-    color: ['Kolor', 'dowolny – zmieniasz go potem, ile chcesz', 'drop'],
+    color: ['Kolor', 'dowolny, zmieniasz potem ile chcesz', 'drop'],
     glow: ['Blask', 'rzecz świeci w Twoim kolorze', 'star'],
     specks: ['Cząsteczki', 'lecą wokół rzeczy', 'flame'],
-    text: ['Napis', 'nick albo słowo wykute na przedmiocie', 'sword'],
+    text: ['Napis', 'nick albo słowo na przedmiocie', 'sword'],
   };
 
   let picked = null; // the thing on the anvil, '<kind>/<id>'
@@ -40,11 +40,13 @@
     const views = { left: null, right: null };
     const boxes = { left: h('div.rf-figure.left'), right: h('div.rf-figure.right') };
     const plates = { left: h('div.glass.plate.rf-plate.left'), right: h('div.glass.plate.rf-plate.right.on') };
+    boxes.left.append(plates.left);
+    boxes.right.append(plates.right);
     const head = h('div.shop-hero-text.rf-text');
     const list = h('section.glass.rf-list', { hidden: true });
     const dock = h('div.dock.glass.rf-dock');
     const strike = h('span.rf-strike', { 'aria-hidden': 'true' });
-    const page = h('div.page.stage-page.rf-page', boxes.left, boxes.right, plates.left, plates.right, strike, head, list, dock);
+    const page = h('div.page.stage-page.rf-page', boxes.left, boxes.right, strike, head, list, dock);
 
     const split = (key) => (key ? key.split('/') : [null, null]);
     const LIST_OF = { cape: 'capes' };
@@ -242,7 +244,7 @@
             return h(
               `div.glass-soft.rf-extra.x-${k}${draft[k] ? '.picked' : ''}${can ? '' : '.off'}`,
               { 'data-extra': k },
-              h('div.rf-extra-head', h('span.rf-extra-ico', { style: draft[k] && ['color', 'glow'].includes(k) ? { '--c': `#${draft[k]}` } : null }, HS.line(ic)), h('div.grow', h('b', name), h('small.ellipsis', { title: hint }, can ? hint : 'tylko na przedmiotach w ręce')), !can ? null : has.includes(k) ? HS.chip('Opłacone', 'ok', 'check') : ui().coins(forge?.prices[k] ?? 0)),
+              h('div.rf-extra-head', h('span.rf-extra-ico', { style: draft[k] && ['color', 'glow'].includes(k) ? { '--c': `#${draft[k]}` } : null }, HS.line(ic)), h('div.grow', h('b', name), h('small', can ? hint : 'tylko na przedmiotach w ręce')), !can ? null : has.includes(k) ? HS.chip('Opłacone', 'ok', 'check') : ui().coins(forge?.prices[k] ?? 0)),
               can ? body[k]() : null,
             );
           }),

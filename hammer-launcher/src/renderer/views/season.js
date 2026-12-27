@@ -59,8 +59,10 @@
     return st;
   }
   /** Asked quietly at the start and on another account – Graj's bar and the badge on the tab follow. */
-  const quiet = () => load().then(() => bus.emit('season', current())).catch(() => {});
+  const quiet = (force = false) => load({ force }).then(() => bus.emit('season', current())).catch(() => {});
   bus.on('accounts', () => (current() ? bus.emit('season', current()) : quiet()));
+  // (Hammer+ went on or off: the golden path opens or closes)
+  bus.on('plus', () => current() && quiet(true));
 
   /* ───────────── rewards ───────────── */
   /** What a reward is, as the Sklep's pictures and names take it. */
@@ -258,10 +260,23 @@
       }, r ? 60 : 260);
     }
 
-    /* ── two more prizes beside the figure ── */
-    function drawPrizes(s) {
-      const pick = (kinds) => s.levels.map((l) => ({ level: l.level, r: l.plus })).filter((x) => x.r?.type === 'thing' && kinds.includes(x.r.kind)).pop();
-      const [a, b] = [pick(['pet']) ?? pick(['aura', 'halo']), pick(['cape']) ?? pick(['shirt', 'back'])];
+    /* ── two more prizes beside the figure – over the side podiums when the scene has them ── */
+    function placePrizes() {
+      for (const where of ['left', 'right']) {
+        const el = prizes.querySelector(`.${where}`);
+        const spot = el && HS.scene?.figure(sceneNow(), where);
+        if (!spot || !window.HS_SCENES?.[sceneNow()]?.figures?.[where]) continue;
+        const box = page.getBoundingClientRect();
+        Object.assign(el.style, { left: `${Math.round(spot.x - box.left - 95)}px`, right: 'auto', bottom: 'auto', top: `${Math.round(spot.y - box.top - 196)}px` });
+      }
+    }
+    function drawPrizes(s, me) {
+      // on the left what comes next, on the right the next big thing (the pet, then the cape, then whatever is last)
+      const golden = s.levels.map((l) => ({ level: l.level, r: l.plus, taken: me?.claimed.plus.includes(l.level) })).filter((x) => x.r?.type === 'thing' && x.level < LEVELS);
+      const ahead = s.levels[me?.level ?? 0];
+      const next = ahead && ahead.level < LEVELS ? { level: ahead.level, r: me?.plus ? ahead.plus : (ahead.free ?? ahead.plus), next: true } : null;
+      const big = ['pet', 'cape'].map((k) => golden.find((x) => x.r.kind === k && !x.taken && x.level !== next?.level)).find(Boolean) ?? golden.filter((x) => x.level !== next?.level).pop() ?? null;
+      const [a, b] = [next?.r ? next : (golden[0] ?? null), big];
       clear(
         prizes,
         [[a, 'left'], [b, 'right']].map(([x, where]) =>
@@ -270,11 +285,12 @@
                 `button.sn-prize.${where}`,
                 { type: 'button', title: 'Pokaż na postaci', onclick: () => jump(x.level) },
                 h('span.sn-prize-pic', pic(x.r, 150)),
-                h('span.glass.plate', h('b', nameOf(x.r)), h('small', `Poziom ${x.level}`)),
+                h('span.glass.plate', h('b', nameOf(x.r)), h('small', x.next ? `Następna – poziom ${x.level}` : `Poziom ${x.level}`)),
               )
             : null,
         ),
       );
+      placePrizes();
       for (const [el, x] of [[prizes.querySelector('.left'), a], [prizes.querySelector('.right'), b]]) {
         if (!el || !x) continue;
         el.addEventListener('pointerenter', () => look(x.r));
@@ -307,7 +323,7 @@
     }
     function slot(l, path, me) {
       const r = l[path];
-      if (!r) return h(`div.slot.sn-slot.${path}.empty`, { 'aria-hidden': 'true' }, '–');
+      if (!r) return h(`div.slot.sn-slot.${path}.void`, { 'aria-hidden': 'true' }, '–');
       const taken = me?.claimed[path].includes(l.level);
       const reached = Boolean(me && me.level >= l.level);
       const open = reached && !taken && (path === 'free' || me.plus);
@@ -362,7 +378,7 @@
         });
     }
     function drawTrack(s, me) {
-      const col = (l) => h(`div.sn-col${me?.level === l.level ? '.now' : ''}${me && me.level >= l.level ? '.reached' : ''}`, { 'data-level': String(l.level) }, slot(l, 'free', me), slot(l, 'plus', me), h('b.sn-n', String(l.level)));
+      const col = (l) => h(`div.sn-col${me?.level === l.level ? '.here' : ''}${me && me.level >= l.level ? '.reached' : ''}`, { 'data-level': String(l.level) }, slot(l, 'free', me), slot(l, 'plus', me), h('b.sn-n', String(l.level)));
       const had = scroller.childElementCount;
       clear(scroller, s.levels.slice(0, LEVELS - 1).map(col));
       const all = h('button.btn.primary.sm.sn-all', { type: 'button' }, icon('gift'), h('span', 'Odbierz wszystko'), h('b', String(me?.waiting ?? 0)));
@@ -414,6 +430,7 @@
     }
     function drawBefore(next) {
       page.classList.add('before');
+      for (const c of ['--s1', '--s2']) page.style.removeProperty(c);
       clear(left, h('span.over', `Sezon ${next.n} · już wkrótce`), h('h1', next.name), h('p', `Rusza ${fmt.date(next.from)} o północy`), countdown(next.from));
       clear(side, HS.plusOn() ? null : ui().current() ? ui().plusCard() : null);
       clear(prizes);
@@ -499,7 +516,7 @@
         side,
         lastCard(),
         me && !me.plus
-          ? h('div.sn-side-plus', ui().current() ? ui().plusCard() : null, me.locked ? h('button.glass-soft.sn-locked', { type: 'button', onclick: () => ui().openPacks() }, icon('crown'), h('span', `${fmt.count(me.locked, 'nagroda', 'nagrody', 'nagród')} na złotej ścieżce czeka na Hammer+`)) : null)
+          ? (ui().current() ? ui().plusCard(me.locked ? h('span', `${fmt.count(me.locked, 'nagroda już czeka', 'nagrody już czekają', 'nagród już czeka')}`) : null) : null)
           : me
             ? h(
                 'section.glass.sn-mine',
@@ -510,7 +527,7 @@
               )
             : null,
       );
-      drawPrizes(s);
+      drawPrizes(s, me);
       drawTrack(s, me);
       return undefined;
     }
@@ -534,6 +551,7 @@
       bus.on('accounts', () => ((shownFor = ''), reload())),
       // (put on in the window of a reward: the figure wears the prize of level 30 again)
       bus.on('looks', () => drawFigure()),
+      HS.scene?.onResize?.(placePrizes) ?? (() => {}),
     ];
     return () => {
       alive = false;

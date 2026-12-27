@@ -8,7 +8,7 @@
      Styl     – the title over the nickname (some are earned, not bought), the entrance to a server, one's graffiti,
      Efekty   – what one sees on one's own screen: kill and hit effects, the sword trail … (views/effects.js),
      Emotki   – the emotes of the wheel in the game, played by the figure itself,
-     Mam kod  – Przedmioty na kod: what the owner hands out with a code (codeitems.js), worn without Hammer+.
+   and behind the key beside the search „Mam kod” – Przedmioty na kod: what the owner hands out with a code (codeitems.js), worn without Hammer+.
    A thing under the mouse is on the figure at once (nothing is saved); a click puts it on. The dock at the foot of the
    window: „Na sobie” – everything worn, a click opens its place, the cross takes it off –, „Moje zestawy” and „Zapisz
    zestaw” (Hammer+: a skin with everything worn under one name). Szukaj goes over every kind; „Tylko moje” hides the rest.
@@ -26,7 +26,7 @@
     { value: 'slim', label: 'Smukły', hint: 'wąskie ręce (Alex)' },
   ];
   /** The wardrobe's tabs: [id, label, icon]. */
-  const TABS = [['skins', 'Skórki', 'user'], ['capes', 'Peleryny', 'crown'], ['clothes', 'Ubrania', 'shirt'], ['extras', 'Dodatki', 'feather'], ['glow', 'Poświata', 'sparkles'], ['items', 'Przedmioty', 'hammer'], ['styles', 'Styl', 'medal'], ['effects', 'Efekty', 'fire'], ['emotes', 'Emotki', 'smile'], ['codes', 'Mam kod', 'key']];
+  const TABS = [['skins', 'Skórki', 'user'], ['capes', 'Peleryny', 'crown'], ['clothes', 'Ubrania', 'shirt'], ['extras', 'Dodatki', 'feather'], ['glow', 'Poświata', 'sparkles'], ['items', 'Przedmioty', 'hammer'], ['styles', 'Styl', 'medal'], ['effects', 'Efekty', 'fire'], ['emotes', 'Emotki', 'smile']];
   /** The places on the figure: [slot, title, „without” label, icon, tab]. */
   const SLOTS = [
     ['shirt', 'Koszulka', 'Bez koszulki', 'shirt', 'clothes'], ['pants', 'Spodnie', 'Bez spodni', 'walk', 'clothes'], ['shoes', 'Buty', 'Bez butów', 'run', 'clothes'],
@@ -415,7 +415,7 @@
       figure.emote(t?.kind === 'emote' ? t.id : null);
       // (a cape and what is on the back are seen from behind)
       const behind = slot === 'cape' || FROM_BEHIND.includes(slot);
-      figure.turn(behind ? Math.PI - 0.55 : (spot?.yaw ?? 0.2));
+      figure.turn(behind ? Math.PI - 0.4 : (spot?.yaw ?? 0.2));
       return undefined;
     }
     /** The nickname over the figure as the game shows it, with the title one wears (or looks at). */
@@ -443,7 +443,7 @@
     }
     function drawFigure() {
       if (!figure && HS.figure3d.works()) {
-        figure = HS.figure3d.mount(figureBox, { skin: flatSkin(), look: baseLook(), pose: 'show', drag: true, ...(spot ? { anchor: spot.anchor, yaw: spot.yaw, light: spot.light } : { at: [0.24, 0.82], fill: 0.5, yaw: 0.2 }), fallback: () => null });
+        figure = HS.figure3d.mount(figureBox, { skin: flatSkin(), look: baseLook(), pose: 'show', drag: true, open: 0.85, ...(spot ? { anchor: spot.anchor, yaw: spot.yaw, light: spot.light } : { at: [0.24, 0.82], fill: 0.5, yaw: 0.2 }), fallback: () => null });
       } else figure?.skin(flatSkin());
       pose();
     }
@@ -729,7 +729,7 @@
         const el = h(
           `div.wd-tile.slot.k-skin${s.active ? '.on.gold' : ''}`,
           { 'data-skin': s.id },
-          h('button.wd-skin', { type: 'button', title: s.active ? 'Masz ją na sobie' : `Załóż skórkę „${s.name}”`, onclick: () => !s.active && wear() }, h('span.wd-pic', HS.skinView(s.dataUrl, { slim: s.variant === 'slim', height: 84 })), HS.raw(h('b.ellipsis', { title: s.name }, s.name)), h('small', s.variant === 'slim' ? 'smukły' : 'klasyczny')),
+          h('button.wd-skin', { type: 'button', title: s.active ? 'Masz ją na sobie' : `Załóż skórkę „${s.name}”`, onclick: () => !s.active && wear() }, h('span.wd-pic', HS.skinView(s.dataUrl, { slim: s.variant === 'slim', height: 104 })), HS.raw(h('b.ellipsis', { title: s.name }, s.name)), h('small', s.variant === 'slim' ? 'smukły' : 'klasyczny')),
           s.active ? h('i.ok-dot', { title: 'Na sobie' }, icon('check')) : null,
           h(
             'button.wd-del',
@@ -1106,11 +1106,12 @@
 
     function draw() {
       if (!data || !alive) return;
-      if (![...TABS.map(([id]) => id), 'outfits'].includes(tab)) tab = 'extras';
+      if (![...TABS.map(([id]) => id), 'outfits', 'codes'].includes(tab)) tab = 'extras';
       const held = codes.items.filter((i) => !i.shop && !i.earned && !i.season).length;
       const pane = query
         ? searchPane()
         : { skins: skinsPane, capes: capesPane, clothes: () => cosmeticsPane(SLOTS.filter((s) => s[4] === 'clothes')), extras: () => cosmeticsPane(SLOTS.filter((s) => s[4] === 'extras')), glow: () => cosmeticsPane(SLOTS.filter((s) => s[4] === 'glow')), items: () => cosmeticsPane(ITEM_SLOTS), styles: stylesPane, effects: () => ({ places: null, body: [HS.effectsUi.card(() => alive && draw())], now: null }), emotes: emotesPane, codes: codesPane, outfits: outfitsPane }[tab]();
+      const fresh = panel.dataset.pane !== (query ? 'search' : `${tab}:${place[tab] ?? ''}`);
       const at = panel.dataset.pane === (query ? 'search' : `${tab}:${place[tab] ?? ''}`) ? panel.querySelector('.wd-scroll')?.scrollTop : 0;
       panel.dataset.pane = query ? 'search' : `${tab}:${place[tab] ?? ''}`;
       const typing = document.activeElement === searchField;
@@ -1119,17 +1120,23 @@
       const filterable = !['skins', 'effects', 'codes', 'outfits'].includes(tab) || query;
       clear(
         panel,
-        h('header.wd-head', h('h1', 'Szafa'), status(), search),
+        h('header.wd-head', h('h1', 'Szafa'), status(), h(`button.wd-tab.wd-code${tab === 'codes' && !query ? '.on' : ''}`, { type: 'button', 'data-tab': 'codes', 'aria-pressed': String(tab === 'codes'), title: 'Masz kod na rzecz? Wpisz go tutaj', onclick: () => open(tab === 'codes' ? 'extras' : 'codes') }, icon('key'), h('span', 'Mam kod'), held ? h('i', String(held)) : null), search),
         h(
           'div.wd-tabs',
           { role: 'tablist', 'aria-label': 'Szafa' },
-          TABS.map(([id, label, ic]) => h(`button.wd-tab${tab === id && !query ? '.on' : ''}`, { type: 'button', role: 'tab', 'aria-selected': String(tab === id), 'data-tab': id, title: label, onclick: () => open(id) }, id === 'items' ? HS.shopUi.itemMark() : icon(ic), h('span', label), id === 'codes' && held ? h('i', String(held)) : null)),
+          TABS.map(([id, label, ic]) => h(`button.wd-tab${tab === id && !query ? '.on' : ''}`, { type: 'button', role: 'tab', 'aria-selected': String(tab === id), 'data-tab': id, title: label, onclick: () => open(id) }, id === 'items' ? HS.shopUi.itemMark() : icon(ic), h('span', label))),
         ),
         pane.places || filterable ? h('div.wd-bar', pane.places ?? h('span.grow'), filterable ? mine : null) : null,
         h('div.wd-scroll', { tabindex: '-1' }, pane.body),
         stripOf(pane.now),
       );
-      if (at) panel.querySelector('.wd-scroll').scrollTop = at;
+      const scroll = panel.querySelector('.wd-scroll');
+      if (at) scroll.scrollTop = at;
+      else if (fresh && tab !== 'capes') {
+        // (a place opened: what is worn there is in sight)
+        const on = scroll.querySelector('.wd-tile.on');
+        if (on) scroll.scrollTop = Math.max(0, on.offsetTop - scroll.offsetTop - scroll.clientHeight / 2 + on.clientHeight / 2);
+      }
       if (typing) searchField.focus();
       drawDock();
     }
