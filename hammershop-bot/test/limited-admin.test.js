@@ -48,9 +48,9 @@ function seed(now = Date.now()) {
   shop.setSettings({ plus: { 'wings/dragon': true } }); // (the first width took it out of the set)
   MC.slice(0, 2).forEach((mc, i) => shop.prizeThing(`seed:${i}`, { mc, name: `Gracz${i}` }, 'wings/galaxy'));
   shop.prizeThing('seed:over', { mc: MC[2], name: 'Notch' }, 'pet/unicorn');
-  shop.setLimited({ key: 'wings/galaxy', until: now + 7 * DAY }, { now: now - DAY });
-  shop.setLimited({ key: 'title/title_ninja', from: now + 2 * DAY, until: now + 9 * DAY }, { now });
-  shop.setLimited({ key: 'pet/unicorn', until: now - HOUR }, { now: now - 3 * DAY });
+  shop.setLimited({ outOfPlus: true, key: 'wings/galaxy', until: now + 7 * DAY }, { now: now - DAY });
+  shop.setLimited({ outOfPlus: true, key: 'title/title_ninja', from: now + 2 * DAY, until: now + 9 * DAY }, { now });
+  shop.setLimited({ outOfPlus: true, key: 'pet/unicorn', until: now - HOUR }, { now: now - 3 * DAY });
   if (!codes.itemByCode('PREMIERA')) {
     codes.addItem({ type: 'cosmetic', slot: 'cape', ref: 'galaxy', name: 'Peleryna premierowa', code: 'PREMIERA', og: true, maxPeople: 50, price: 400, expiresAt: now + 3 * DAY }, OWNER.id);
     codes.addItem({ type: 'cosmetic', slot: 'hat', ref: 'pirate', name: 'Kapelusz na kod', code: 'ZWYKLYKOD', expiresAt: now + 3 * DAY }, OWNER.id);

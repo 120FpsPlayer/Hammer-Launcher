@@ -26,6 +26,7 @@ const webAuth = require('../src/web/discord');
 const launcher = require('../src/web/launcher');
 const sessions = require('../src/web/launcherSession');
 const codes = require('../src/web/codes');
+const { plain } = require('./helpers/seasonIds');
 const shop = require('../src/web/shop');
 const { createWebServer } = require('../src/web/server');
 
@@ -785,12 +786,12 @@ test('cosmetics and emotes on a code are worn without Hammer+ – only those, an
   refused(await wear('Dinnerbone', { cape: 'gold', cosmetics: { wings: 'angel', bow: 'bow_ice' } }), 403, /„Lodowy” jest w Hammer\+.*albo kup to w Sklepie/);
   refused(await wear('Dinnerbone', { cape: 'gold', cosmetics: { wings: 'angel', hat: 'crown' } }), 403, /„Korona” jest w Hammer\+/);
   refused(await wear('Dinnerbone', { cape: 'royal' }), 403, /„Królewska” jest w Hammer\+/);
-  // a thing Hammer+ does not give: the Sklep only
-  refused(await wear('Dinnerbone', { cape: 'galaxy' }), 403, /„Galaktyka” kupisz w Sklepie/);
+  // a thing Hammer+ never lends – a title: the Sklep only
+  refused(await wear('Dinnerbone', { cape: 'gold', cosmetics: { title: 'title_legend' } }), 403, /„Legenda” to tytuł – tytuły kupuje się w Sklepie/);
   let seen = await capesOf('Dinnerbone');
   assert.deepEqual([seen.capes[MC.Dinnerbone], seen.looks[MC.Dinnerbone].wings, seen.looks[MC.Dinnerbone].bow], ['gold', 'angel', 'bow_fire']);
 
-  // Emotes: the one it holds; another one needs Hammer+ (one of its set) or the Sklep.
+  // Emotes: the one it holds; another one needs Hammer+ or the Sklep.
   const { session } = sessions.issue({ mc: MC.Dinnerbone, name: 'Dinnerbone' });
   const emote = (id) => call('POST', '/api/launcher/emote', { body: { emote: id }, headers: { 'x-hammer-session': session } });
   ok(await emote('dance'));
@@ -811,7 +812,7 @@ test('everything the launcher has can be on a code: titles (also the ones to ear
   const kinds = Object.keys(codes.UNLOCKS);
   assert.ok(['title', 'entrance', 'spray', 'shirt', 'pants', 'shoes', 'hands', 'neck', 'face', 'back', 'aura', 'shield', 'axe', 'trident', 'pet', 'trail'].every((kind) => kinds.includes(kind)));
   for (const kind of kinds) {
-    const ref = codes.UNLOCKS[kind].at(-1);
+    const ref = plain(kind, codes.UNLOCKS[kind]).at(-1); // (the seasons' things stand after it – no code gives one)
     const { item } = ok(await make(`RZECZ-${kind.toUpperCase()}`, kind, ref));
     assert.deepEqual([item.typeName, item.refName.startsWith(`${codes.SLOT_NAMES[kind]}: `)], [codes.SLOT_NAMES[kind], true], kind);
     const got = codes.redeem(item.code, { mc: MC.Dinnerbone, name: 'Dinnerbone' });

@@ -21,7 +21,8 @@ const looks = rewards.looks();
 
 test('everything a code can unlock is on the list – the titles to earn too, never a sky or the owner’s title', () => {
   const keys = looks.map((t) => t.key);
-  const every = [...Object.entries(codes.UNLOCKS).flatMap(([slot, ids]) => ids.map((id) => `${slot}/${id}`)), ...codes.UNLOCK_EMOTES.map((id) => `emote/${id}`)];
+  // (a season's things are only won – test/seasons.test.js)
+  const every = [...Object.entries(codes.UNLOCKS).flatMap(([slot, ids]) => ids.map((id) => `${slot}/${id}`)), ...codes.UNLOCK_EMOTES.map((id) => `emote/${id}`)].filter((key) => !shop.seasonOf(key));
   assert.deepEqual([...keys].sort(), every.sort());
   assert.deepEqual(looks.filter((t) => t.earned).map((t) => t.key.slice('title/'.length)), [...codes.EARNED_TITLES]);
   assert.ok(!keys.some((key) => key.startsWith('sky/') || key.includes('ceo')));
@@ -34,7 +35,10 @@ test('every thing has its small picture on the website (tools/render-things.js, 
   assert.deepEqual(none, ['cape/design', 'cape/custom'], 'only one’s own cape has no picture');
   for (const t of looks) if (t.picture) assert.ok(fs.statSync(path.join(PUBLIC, t.picture)).size > 60, t.key);
   // nothing left behind by a thing that is gone
-  const used = new Set(looks.map((t) => path.basename(t.picture ?? '')));
+  // (the seasons' things: the pictures of all of them, or of none yet – they come with the models)
+  const season = [...rewards.seasonLooks().values()];
+  assert.ok(season.every((t) => t.picture) || season.every((t) => !t.picture), `without a picture: ${season.filter((t) => !t.picture).map((t) => t.key).join(', ')}`);
+  const used = new Set([...looks, ...season].map((t) => path.basename(t.picture ?? '')));
   assert.deepEqual(fs.readdirSync(path.join(PUBLIC, 'assets', 'launcher', 'rzeczy')).filter((f) => !used.has(f)), []);
 });
 

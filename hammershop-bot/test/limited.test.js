@@ -120,6 +120,8 @@ const sessionOf = (nick) => ({ 'x-hammer-session': sessions.issue({ mc: MC[nick]
 const mcToken = (nick) => ({ 'x-minecraft-token': `token-${nick}` });
 const redeem = (nick, code, headers = {}) => call('POST', '/api/launcher/items/redeem', { body: { code }, headers: { ...mcToken(nick), ...headers } });
 const panel = (body, user = OWNER) => call('PUT', '/api/admin/shop/limited', { user, body });
+/** … with the tick „Wyjmij z Hammer+” (Hammer+ lends every ordinary thing, so nearly every new edition needs it). */
+const panelOut = (body, user = OWNER) => panel({ ...body, outOfPlus: true }, user);
 const entry = (state, key) => state.catalogue.find((e) => e.key === key);
 const throws = (fn, status, pattern) => assert.throws(fn, (err) => err.status === status && pattern.test(err.message) || assert.fail(`${err.status}: ${err.message}`));
 /** Every edition taken off, whatever a test left behind. */
@@ -155,7 +157,7 @@ test('the Sklep: bought until the last moment, refused from the end on – not o
   reset();
   const now = Date.now();
   const until = now + 3 * DAY;
-  shop.setLimited({ key: WINGS, until }, { now });
+  shop.setLimited({ outOfPlus: true, key: WINGS, until }, { now });
   shop.grant(who('Steve'), 5000);
   shop.grant(who('Alex'), 5000);
   const price = shop.basePrice(shop.FOR_SALE.find((e) => e.key === WINGS));
@@ -187,7 +189,7 @@ test('a start: nothing to buy, to type or to put in the deal before it', () => {
   reset();
   const now = Date.now();
   const [from, until] = [now + DAY, now + 3 * DAY];
-  shop.setLimited({ key: HAT, from, until }, { now });
+  shop.setLimited({ outOfPlus: true, key: HAT, from, until }, { now });
   assert.equal(entry(shop.stateFor(who('Alex'), { now }), HAT), undefined);
   assert.deepEqual(shop.stateFor(who('Alex'), { now }).limited[HAT], { until, from });
   throws(() => shop.buy(who('Alex'), HAT, { now: from - 1 }), 410, /będzie do zdobycia od/);
@@ -200,7 +202,7 @@ test('„Okazja dnia”: never by chance; picked by the owner only until its end
   reset();
   const noon = Date.UTC(2026, 11, 26, 11);
   const until = noon + 6 * HOUR;
-  shop.setLimited({ key: PET, until }, { now: noon - DAY });
+  shop.setLimited({ outOfPlus: true, key: PET, until }, { now: noon - DAY });
   for (let d = 0; d < 500; d += 1) assert.notEqual(shop.dealOf(noon + d * DAY)?.key, PET);
   assert.equal(shop.dealOf(noon).key, shop.dealOf(until + HOUR).key, 'the same random thing before and after the end');
   shop.setSettings({ dealPick: { key: PET } }, noon);
@@ -210,10 +212,10 @@ test('„Okazja dnia”: never by chance; picked by the owner only until its end
   throws(() => shop.setSettings({ dealPick: { key: HAT, today: true } }, noon) && shop.setSettings({ dealPick: { key: PET } }, until), 400, /edycja limitowana/);
 });
 
-test('Hammer+: a limited thing is never in the free set – the panel takes it out first, and Hammer+ alone is not „having it”', async () => {
+test('Hammer+: it never lends a limited thing – the panel asks first, Hammer+ alone is not „having it”, and without the limit it is lent again', async () => {
   reset();
   plusRunning.add(MC.Jeb);
-  const key = 'wings/dragon'; // in the default set
+  const key = 'wings/dragon';
   assert.ok(plusset.covers(key));
   // worn thanks to Hammer+'s set
   const code = require('../src/lib/plus').issue({ mc: MC.Jeb, days: 30 });
@@ -223,16 +225,17 @@ test('Hammer+: a limited thing is never in the free set – the panel takes it o
 
   const until = Date.now() + 2 * DAY;
   const first = await panel({ key, until });
-  refused(first, 409, /jest teraz w zestawie Hammer\+.+Wyjmij z zestawu Hammer\+/);
+  refused(first, 409, /jest teraz w Hammer\+.+Wyjmij z Hammer\+/);
   assert.equal(first.body.inPlus, true);
   assert.equal(limited.isLimited(key), false, 'nothing was written');
   const done = ok(await panel({ key, until, outOfPlus: true }));
   assert.deepEqual([done.change, done.outOfPlus, done.row.state, done.things.find((t) => t.key === key).plus], ['set', true, 'runs', false]);
-  assert.match(logs.at(-1), /⏳ Edycja limitowana \*\*Skrzydła: Smocze\*\*: ustawiona – do .+ · wyjęta z zestawu Hammer\+/);
+  assert.match(logs.at(-1), /⏳ Edycja limitowana \*\*Skrzydła: Smocze\*\*: ustawiona – do .+ · do końca limitu nie ma jej w Hammer\+/);
   assert.equal(plusset.covers(key), false);
   assert.ok(!shop.plusUnlocked().wings.includes('dragon'));
-  refused(await call('PUT', '/api/admin/shop/settings', { user: OWNER, body: { plus: { [key]: true } } }), 409, /edycją limitowaną nie może być w zestawie/);
-  ok(await call('PUT', '/api/admin/shop/settings', { user: OWNER, body: { plus: { [key]: false } } }));
+  refused(await call('PUT', '/api/admin/shop/settings', { user: OWNER, body: { plus: { [key]: true } } }), 409, /edycją limitowaną nie może być w Hammer\+/);
+  ok(await call('PUT', '/api/admin/shop/settings', { user: OWNER, body: { plus: { [key]: false } } })); // (the price list sends every switch)
+  assert.equal(webStore.shop().plusSet?.[key], undefined, 'nothing is switched for it');
 
   // the player who wore it with Hammer+ has to buy it – and once bought it stays, also after the end and without Hammer+
   assert.equal((await worn('Jeb')).wings, undefined);
@@ -249,9 +252,8 @@ test('Hammer+: a limited thing is never in the free set – the panel takes it o
   refused(await call('PUT', '/api/launcher/cape', { headers: mcToken('Notch'), body: { cape: null, cosmetics: { wings: 'dragon' } } }), 403, /edycja limitowana – można ją było zdobyć do/);
   // Kreator peleryny is always in Hammer+: it cannot be limited
   refused(await panel({ key: 'cape/design', until, outOfPlus: true }), 400, /zawsze w Hammer\+/);
-  limited.clear(key);
-  shop.setSettings({ plus: { [key]: true } });
-  assert.ok(plusset.covers(key), 'without the limit it can be in the set again');
+  ok(await panel({ key, clear: true }));
+  assert.ok(plusset.covers(key), 'without the limit it is an ordinary thing again: Hammer+ lends it');
 });
 
 test('the panel: only the owner, sensible dates, one edition through its changes, „Zakończ teraz” and „Usuń limit”', async () => {
@@ -265,7 +267,7 @@ test('the panel: only the owner, sensible dates, one edition through its changes
   refused(await panel({ key: WINGS, until: Date.now() + 2 * MIN }), 400, /co najmniej 10 minut/);
   refused(await panel({ key: WINGS, from: until + HOUR, until }), 400, /po jej początku/);
   refused(await panel({ key: WINGS, until: Date.now() + 5 * 366 * DAY }), 400, /trzy lata/);
-  const set = ok(await panel({ key: WINGS, from: Date.now() - HOUR, until }));
+  const set = ok(await panelOut({ key: WINGS, from: Date.now() - HOUR, until }));
   assert.deepEqual([set.change, set.row.from, set.row.until, set.row.state, set.row.owners], ['set', null, until, 'runs', 1], 'a start in the past is „od zaraz”; Steve has the wings');
   const longer = ok(await panel({ key: WINGS, until: until + 7 * DAY }));
   assert.deepEqual([longer.change, longer.row.at, longer.row.until], ['changed', set.row.at, until + 7 * DAY], 'the same edition, longer');
@@ -332,10 +334,10 @@ test('a start on an item, a plain code, and a code for a thing whose own edition
   assert.equal(shop.prizeThing('t:plain', who('Alex'), `item/${plain.id}`, { now: now + 2 * DAY }).had, false, 'a prize the owner picked himself does not look at a plain code\'s date');
   // the thing itself is limited: its end closes the code too, whatever the code's own date
   const late = codes.addItem({ type: 'cosmetic', slot: 'pet', ref: 'unicorn', name: 'Jednorożec', code: 'UNICORN' }, OWNER.id);
-  shop.setLimited({ key: PET, until: now + DAY }, { now });
+  shop.setLimited({ outOfPlus: true, key: PET, until: now + DAY }, { now });
   assert.deepEqual(codes.publicItem(late).limited, { until: now + DAY });
   throws(() => codes.redeem('UNICORN', who('Alex'), { now: now + DAY }), 410, /edycja limitowana .+ Kod nie został zużyty/);
-  limited.end(PET, now + 1);
+  limited.end(PET, now);
   throws(() => codes.addItem({ type: 'cosmetic', slot: 'pet', ref: 'unicorn', name: 'Drugi', code: 'UNICORN2' }, OWNER.id), 400, /edycja limitowana .+ Kod już nic by nie dał/);
   codes.updateItem(late.id, { name: 'Jednorożec 2' }); // the one that has it already can still be edited
   for (const i of [soon, plain, late]) codes.removeItem(i.id);
@@ -356,7 +358,7 @@ test('a gift code: the limited part is refused after the end, everything else st
   reset();
   const now = Date.now();
   const until = now + DAY;
-  shop.setLimited({ key: 'halo/haloroyal', until }, { now });
+  shop.setLimited({ outOfPlus: true, key: 'halo/haloroyal', until }, { now });
   const mixed = giftcodes.create({ parts: [{ type: 'hammers', amount: 50 }, { type: 'thing', key: 'halo/haloroyal' }], maxUses: 2 }, { now });
   const only = giftcodes.create({ parts: [{ type: 'thing', key: 'halo/haloroyal' }] }, { now });
   assert.equal(giftcodes.typeBy(mixed), until);
@@ -379,7 +381,7 @@ test('a gift code typed before the start waits for it: nothing used, everything 
   reset();
   const now = Date.now();
   const from = now + DAY;
-  shop.setLimited({ key: 'halo/halocyber', from, until: from + DAY }, { now });
+  shop.setLimited({ outOfPlus: true, key: 'halo/halocyber', from, until: from + DAY }, { now });
   const gift = giftcodes.create({ parts: [{ type: 'thing', key: 'halo/halocyber' }] }, { now });
   refused(await redeem('Alex', gift.code), 410, /będzie do zdobycia od .+ Kod nie został zużyty/);
   t.mock.timers.enable({ apis: ['Date'], now: from });
@@ -391,7 +393,7 @@ test('a prize won in time is still the winner\'s: claimed or typed after the end
   const now = Date.now();
   const until = now + DAY;
   const key = 'halo/haloheart';
-  shop.setLimited({ key, until }, { now });
+  shop.setLimited({ outOfPlus: true, key, until }, { now });
   assert.equal(shop.prizeThing('g:1', who('Steve'), key, { now: until + HOUR, wonAt: until - HOUR }).had, false);
   throws(() => shop.prizeThing('g:2', who('Notch'), key, { now: until + HOUR, wonAt: until + 1 }), 410, /edycja limitowana/);
   throws(() => shop.prizeThing('g:3', who('Notch'), key, { now: until + HOUR }), 410, /edycja limitowana/);
@@ -413,7 +415,7 @@ test('the pickers of giveaways, gift codes and contests: gone after the end; a g
   reset();
   const now = Date.now();
   const until = now + 2 * DAY;
-  shop.setLimited({ key: WINGS, until }, { now });
+  shop.setLimited({ outOfPlus: true, key: WINGS, until }, { now });
   const has = (at) => giveawayRewards.things({ now: at }).some((x) => x.key === WINGS);
   assert.deepEqual([has(until - 1), has(until)], [true, false]);
   assert.deepEqual(giveawayRewards.things({ now }).find((x) => x.key === WINGS).limited, { until, state: 'runs' });
@@ -435,7 +437,7 @@ test('an offer for real money: off sale with its edition, never opened after it 
   reset();
   const now = Date.now();
   const until = now + 20 * MIN;
-  shop.setLimited({ key: 'cape/portal', until }, { now });
+  shop.setLimited({ outOfPlus: true, key: 'cape/portal', until }, { now });
   const offer = offers.add({ name: 'Pakiet świąteczny', billing: 'once', price: 1999, plus: 'none', hammers: 100, things: ['cape/portal'] }, OWNER.id, { currency: 'pln' });
   const pay = (nick) => call('POST', '/api/launcher/shop/checkout', { headers: sessionOf(nick), body: { offer: offer.id, consent: true, requestId: crypto.randomUUID() } });
   const listed = async () => ok(await call('GET', '/api/launcher/shop', { headers: sessionOf('Notch') })).shop.offers.find((o) => o.id === offer.id);
@@ -458,7 +460,7 @@ test('an offer for real money: off sale with its edition, never opened after it 
 test('Hammer AI: the running editions in „sklep”, and the whole answer stays under its limit', () => {
   reset();
   const now = Date.now();
-  for (const key of [WINGS, HAT, PET, 'halo/haloheart', 'halo/haloroyal', 'cape/portal', 'cape/reef']) shop.setLimited({ key, until: now + 3 * DAY }, { now });
+  for (const key of [WINGS, HAT, PET, 'halo/haloheart', 'halo/haloroyal', 'cape/portal', 'cape/reef']) shop.setLimited({ outOfPlus: true, key, until: now + 3 * DAY }, { now });
   const { panelState } = require('../src/web/agentactions');
   const state = panelState({ currency: () => 'pln' }, { full: true }).sklep;
   assert.match(state.limitowane, /^Skrzydła: Galaktyczne do /);
@@ -490,9 +492,9 @@ test('Hammer AI: „edycja_limitowana” prepares the card – plain names, Poli
   assert.match(ask({ operacja: 'zakoncz' }), /nie jest teraz edycją limitowaną/);
   assert.equal(ctx.actions.length, 0, 'no card for any of these');
   assert.match(ask({ do_kiedy: `${year}-03-01 18:00` }), /Skrzydła: Galaktyczne do 1 marca/);
-  assert.deepEqual([ctx.actions[0].type, ctx.actions[0].op, ctx.actions[0].fields.key, ctx.actions[0].fields.until, ctx.actions[0].fields.inPlus], ['limited', 'set', WINGS, limited.polishTime(`${year}-03-01 18:00`), false]);
-  assert.match(ask({ ktory: 'Smocze', do_kiedy: `${year}-03-01 18:00` }), /jest teraz w zestawie Hammer\+/);
-  shop.setLimited({ key: WINGS, until: Date.now() + DAY });
+  assert.deepEqual([ctx.actions[0].type, ctx.actions[0].op, ctx.actions[0].fields.key, ctx.actions[0].fields.until, ctx.actions[0].fields.inPlus], ['limited', 'set', WINGS, limited.polishTime(`${year}-03-01 18:00`), true]);
+  assert.match(ask({ ktory: 'Smocze', do_kiedy: `${year}-03-01 18:00` }), /tę rzecz nosi teraz każdy z Hammer\+/);
+  shop.setLimited({ outOfPlus: true, key: WINGS, until: Date.now() + DAY });
   ctx.actions.length = 0;
   assert.match(ask({ operacja: 'zakoncz' }), /Zakończenie edycji limitowanej/);
   assert.equal(ctx.actions[0].op, 'end');

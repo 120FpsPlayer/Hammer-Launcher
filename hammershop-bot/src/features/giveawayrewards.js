@@ -63,8 +63,9 @@ const pictures = new Map();
 function sitePicture(key) {
   if (pictures.has(key)) return pictures.get(key);
   const [kind, id] = key.split('/');
-  const file = kind === 'cape' ? `cape-${id}.png` : kind === 'title' ? `styl/${id}.webp` : `rzeczy/${kind}-${id}.webp`;
-  const url = fs.existsSync(path.join(PUBLIC, 'assets', 'launcher', file)) ? `/assets/launcher/${file}` : null;
+  const files = [kind === 'cape' ? `cape-${id}.png` : kind === 'title' ? `styl/${id}.webp` : `rzeczy/${kind}-${id}.webp`, `rzeczy/${kind}-${id}.webp`]; // (a season's cape or title may stand with the rest)
+  const file = files.find((f) => fs.existsSync(path.join(PUBLIC, 'assets', 'launcher', f)));
+  const url = file ? `/assets/launcher/${file}` : null;
   pictures.set(key, url);
   return url;
 }

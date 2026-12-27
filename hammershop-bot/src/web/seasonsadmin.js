@@ -141,20 +141,19 @@ async function handle(req, res, h, { arg, method, owner, log, user }) {
   return h.fail(res, 404, 'Nie znaleziono');
 }
 
-/** The season in a few words for Hammer AI (src/web/agentactions.js – stan_panelu; full: dzial_panelu "sezon"). */
+/** The season for Hammer AI (src/web/agentmore.js): one line in stan_panelu, which has to stay short; full: dzial_panelu "sezon". */
 function forAgent({ full = false, now = Date.now() } = {}) {
   const n = Math.max(0, seasons.numberAt(now));
   const s = n ? row(n, context(now), { levels: full }) : null;
   const next = seasons.season(n + 1);
+  const teraz = s ? `Sezon ${s.n} „${s.name}” do ${limited.moment(s.until)}` : `jeszcze żaden – Sezon 1 „${next.name}” rusza ${limited.moment(next.from)}`;
+  if (!full) return `${teraz}${s ? `, gra ${s.people}` : ''}${seasons.isReady(n + 1) ? '' : `; Sezon ${n + 1} nieprzygotowany`}`;
   return {
-    teraz: s ? `Sezon ${s.n} „${s.name}” do ${limited.moment(s.until)}` : `jeszcze żaden – Sezon 1 „${next.name}” rusza ${limited.moment(next.from)}`,
-    ...(s && { gra: s.people, wbili_30: s.finished }),
+    teraz, ...(s && { gra: s.people, wbili_30: s.finished }),
     nastepny: `Sezon ${next.n} „${next.name}”${seasons.isReady(n + 1) ? '' : ' (nieprzygotowany – zrobi się sam, same młotki)'}`,
-    ...(full && {
-      zasady: `poziom = ${(s ?? next).minutesPerLevel} minut gry, najwyżej ${(s ?? next).maxPerDay} dziennie; nieodebrane nagrody rozdają się same na koniec miesiąca`,
-      ...(s && { poziomy: s.levels.map((l) => `${l.level}: ${l.free ? l.free.label : '–'} | złota: ${l.plus.label}`) }),
-      archiwum: Array.from({ length: Math.max(0, n - 1) }, (_, i) => n - 1 - i).slice(0, 12).map((x) => `Sezon ${x} „${seasons.nameOf(x)}”`),
-    }),
+    zasady: `poziom = ${(s ?? next).minutesPerLevel} minut gry, najwyżej ${(s ?? next).maxPerDay} dziennie; nieodebrane nagrody rozdają się same na koniec miesiąca`,
+    ...(s && { poziomy: s.levels.map((l) => `${l.level}: ${l.free ? l.free.label : '–'} | złota: ${l.plus.label}`) }),
+    archiwum: Array.from({ length: Math.max(0, n - 1) }, (_, i) => n - 1 - i).slice(0, 12).map((x) => `Sezon ${x} „${seasons.nameOf(x)}”`),
     gdzie: 'Panel admina → „Sezony” (zmiany tylko tam)',
   };
 }

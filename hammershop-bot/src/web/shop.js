@@ -230,7 +230,7 @@ const discounted = (price, percent) => Math.max(5, Math.round((price * (100 - pe
  * tests – nothing waits. The panel's price list and the pickers (offers, giveaways, gift codes) show everything.
  */
 const NEW_IN_206 = Object.freeze({
-  cape: codes.UNLOCKS.cape.slice(codes.UNLOCKS.cape.indexOf('redsun')),
+  cape: codes.UNLOCKS.cape.slice(codes.UNLOCKS.cape.indexOf('redsun')).filter((id) => !seasonOf(`cape/${id}`)),
   wings: ['batwings', 'fairy', 'mech', 'galaxy',
     'dragonfly', 'leafwings', 'crystalwings', 'bonewings', 'pixelwings', 'cloudwings',
   ],
