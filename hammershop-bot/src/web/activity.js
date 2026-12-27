@@ -36,6 +36,7 @@ const AREAS = [
   [/^🤝/, 'partners'],
   [/^🎬 (?:Nowy twórca Media|Zmienione dane twórcy Media|Usunięty twórca Media)/, 'media'], // /admin → „Media” (src/web/mediaadmin.js)
   [/^🎀/, 'things'], // /admin → „Przedmioty” (src/web/thingsadmin.js)
+  [/^🏅/, 'seasons'], // /admin → „Sezony” (src/web/seasonsadmin.js), and what the season's clock tells
   [/^🏷️|^🎬|^🎁/, 'codes'],
   [/^⭐/, 'featured'],
   [/^🖼️|^📊|^⛔|^✅|^🚩/, 'community'],
@@ -71,6 +72,7 @@ const LOOKS = {
   streamers: ['🎥', 'Streamerzy', 'partnerstwa'],
   codes: ['🏷️', 'Kody', 'kody'],
   things: ['🎀', 'Przedmioty', 'przedmioty'],
+  seasons: ['🏅', 'Sezony', 'sezony'],
   media: ['🎬', 'Media', 'media'],
   featured: ['⭐', 'Polecane serwery', 'serwery'],
   community: ['🖼️', 'Społeczność', 'spolecznosc'],

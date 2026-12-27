@@ -64,7 +64,8 @@
  *                                its size in pixels) → { upload (a token for the form), type, width, height, size }
  *   POST   partners              { name, kind, description, icon?, invite?, address?, mc?, mcTo? (a range: from–to),
  *                                loader?, pack?, tags?, streamer? (the add-on, with Discord), twitch?, youtube?, kick?,
- *                                tiktok?, ownChannel? („Własny kanał” – else a post on the
+ *                                tiktok?, special? („Serwer specjalny” – always at the top of the launcher's list, in a
+ *                                golden frame), ownChannel? („Własny kanał” – else a post on the
  *                                forum), logo?, announce? } → { partner, warning, announced } – the place, the card,
  *                                the featured server (src/features/partners.js, streamers.js); announce: a card on
  *                                #📢 ogłoszenia, no ping. kind 'streamer': a channel under 🎥 STREAMERZY – at least one
@@ -117,6 +118,7 @@
  *   GET    shop                  → „Sklep” (Hammer Launcher's site – src/web/shop.js): { packs, standardPacks, daily, deal,
  *                                  today, dealPick, kinds, things, stats, top, recent, currency, minimum, canEdit }
  *   …      things…               „Przedmioty”: every thing, rozdania („daj wszystkim”), titles to earn – src/web/thingsadmin.js
+ *   …      seasons…              „Sezony”: the running one, the coming ones, the archive with „Dodaj do Sklepu” – src/web/seasonsadmin.js
  *   GET    shop/wallet?nick=     → { wallet | null, account { mc, nick } } – one account's młotki, purchases and history
  *   GET    shop/wallets?q=&page=&limit=  → „Najbogatsze portfele”: every wallet, the most młotki first – { items: [{ mc,
  *                                  nick, hammers, things, spent }], total, page, pages, limit, q }
@@ -124,7 +126,8 @@
  *                                  why, text, key?, mc, nick }], … } (each wallet keeps its newest 30 lines)
  *   PUT    shop/packs            (owner – it is money) { packs: [{ hammers, price, badge? }] } → { packs } ([]: the standard ones) – edited in the Hammer+ tab
  *   PUT    shop/settings         (owner) { daily?, deal?, dealPick? { key | null (random), today }, kinds? { kind: price }
- *                                  (the panel no longer sends them), items? { key: price | 0 | null }, plus?, plusPercent? }
+ *                                  (the panel no longer sends them), items? { key: price | 0 | null }, plus?, plusPercent?,
+ *                                  reforge? { on, color, glow, specks, text } („Przekuwanie” – src/web/reforge.js) }
  *   PUT    shop/limited          (owner) „Edycje limitowane” (src/web/limited.js): { key, from (ms | null – od zaraz), until
  *                                  (ms), outOfPlus? (take it out of the Hammer+ set) } | { key, end: true } | { key,
  *                                  clear: true } → { change, row, outOfPlus, … GET shop }; 409 with inPlus: true while it is in
@@ -599,7 +602,7 @@ function grantsPage(h, url) {
 }
 
 /** What a line of a wallet is, in the words of „Ostatnie ruchy” (= MOVE_WHY in web/public/assets/admin.js). */
-const MOVE_WHY = { pack: 'paczka (karta)', daily: 'prezent z Hammer+', buy: 'zakup w sklepie', gift: 'od właściciela', taken: 'korekta', creator: 'kod twórcy', support: 'wsparcie twórcy' };
+const MOVE_WHY = { pack: 'paczka (karta)', daily: 'prezent z Hammer+', buy: 'zakup w sklepie', gift: 'od właściciela', taken: 'korekta', creator: 'kod twórcy', support: 'wsparcie twórcy', season: 'nagroda z sezonu', reforge: 'przekuwanie' };
 
 /**
  * How one of an order's e-mails went (src/features/website.js – buyerMail, purchaseMail): { state: 'sent' | 'pending'
@@ -906,6 +909,7 @@ async function api(req, res, url, h) {
     if (head === 'votes' && profile.launcher) return require('./polls').admin(req, res, h, { arg, method });
     // „Przedmioty”: every thing of the launcher, rozdania, titles to earn, one player (src/web/thingsadmin.js)
     if (head === 'things' && profile.launcher) return require('./thingsadmin').handle(req, res, url, h, { arg, method, owner, log, user });
+    if (head === 'seasons' && profile.launcher) return require('./seasonsadmin').handle(req, res, h, { arg, method, owner, log, user }); // „Sezony”
     if (head === 'media' && profile.launcher) return require('./mediaadmin').handle(req, res, url, h, { head, arg, method, owner, log, user });
     return h.fail(res, 404, 'Nie znaleziono');
   }
@@ -984,6 +988,7 @@ async function api(req, res, url, h) {
 
   if (head === 'media' && profile.launcher) return require('./mediaadmin').handle(req, res, url, h, { head, arg, method, owner, log, user });
   if (head === 'things' && profile.launcher) return require('./thingsadmin').handle(req, res, url, h, { arg, method, owner, log, user });
+  if (head === 'seasons' && profile.launcher) return require('./seasonsadmin').handle(req, res, h, { arg, method, owner, log, user });
 
   const body = method === 'DELETE' ? {} : await h.jsonBody(req);
 
@@ -1417,6 +1422,7 @@ async function api(req, res, url, h) {
       address: line(b.address, 200) || null, mc: line(b.mc, 40) || null, mcTo: line(b.mcTo, 40) || null, loader: line(b.loader, 40) || null, pack: line(b.pack, 300) || null, tags: line(b.tags, 300) || null,
       streamer: b.streamer === true, twitch: line(b.twitch, 200) || null, youtube: line(b.youtube, 200) || null, kick: line(b.kick, 200) || null, tiktok: line(b.tiktok, 200) || null,
       ownChannel: typeof b.ownChannel === 'boolean' ? b.ownChannel : undefined, // „Własny kanał” – left out: as it was
+      special: typeof b.special === 'boolean' ? b.special : undefined, // „Serwer specjalny” – left out: as it was
     });
     /** A card on #📢 ogłoszenia (kept in the „Ogłoszenia” tab's history) → { ok, url } | { ok: false, error } – never fails the change itself. */
     const announced = async (partner, what) => {
@@ -1475,7 +1481,8 @@ async function api(req, res, url, h) {
         body.items && Object.keys(body.items).length ? `ceny rzeczy: ${saved.things.filter((t) => t.own).length} z własną ceną` : null,
         body.plusPercent !== undefined ? (saved.plusPercent ? `z Hammer+ −${saved.plusPercent}%` : 'bez zniżki z Hammer+') : null,
         body.supportPercent !== undefined || body.supportDays !== undefined ? (saved.supportPercent ? `Wspieraj twórcę: ${saved.supportPercent}% dla twórcy przez ${saved.supportDays} dni` : 'Wspieraj twórcę wyłączone') : null,
-        body.plus && Object.keys(body.plus).length ? `w Hammer+ za darmo: ${saved.things.filter((t) => t.plus).length} rzeczy` : null,
+        body.plus && Object.keys(body.plus).length ? `w Hammer+: ${saved.things.filter((t) => t.plus).length} z ${saved.things.length} rzeczy` : null,
+        body.reforge !== undefined ? (saved.reforge.on ? `przekuwanie: kolor ${saved.reforge.color} 🔨, blask ${saved.reforge.glow} 🔨, cząsteczki ${saved.reforge.specks} 🔨, napis ${saved.reforge.text} 🔨` : 'przekuwanie wyłączone') : null,
       ].filter(Boolean);
       await log(`🔨 Sklep launchera – ${parts.join(' · ') || 'ustawienia zapisane'}`, { coin: true });
       return h.send(res, 200, saved);
@@ -1490,7 +1497,7 @@ async function api(req, res, url, h) {
       }
       const dates = done.row ? `${done.row.from ? `od ${limited.moment(done.row.from)} ` : ''}do ${limited.moment(done.row.until)}` : '';
       const said = { set: `ustawiona – ${dates}`, changed: `zmieniona – ${dates}`, ended: 'zakończona z panelu – kto ją ma, ten ją zachowuje', cleared: 'limit usunięty – to znowu zwykła rzecz ze Sklepu' }[done.change];
-      await log(`⏳ Edycja limitowana **${done.name}**: ${said}${done.outOfPlus ? ' · wyjęta z zestawu Hammer+' : ''}`);
+      await log(`⏳ Edycja limitowana **${done.name}**: ${said}${done.outOfPlus ? ' · do końca limitu nie ma jej w Hammer+' : ''}`);
       return h.send(res, 200, { change: done.change, row: done.row, outOfPlus: done.outOfPlus, ...shopJson(h, true) });
     }
     if (method === 'POST' && arg === 'grant') {

@@ -70,6 +70,7 @@ const officialGame = require('./official');
 const recipes = require('./recipe');
 const invites = require('./invite');
 const { createFeatured } = require('./featured');
+const { createSpecialServers } = require('./specialservers');
 const fpsTest = require('./benchmark');
 const playSummary = require('./playsummary');
 const { createUpdates, createUpdateWatch } = require('./updates');
@@ -530,6 +531,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
 
   const sharing = recipes.createSharing({ instances, content, modrinth, versionsApi, serverList });
   const featured = createFeatured({ api: shop, now });
+  const specialServers = createSpecialServers({ root, serverList, on: () => settings.get().specialServers !== false });
   // What the player is looking at before saying yes: a recipe read from a code or file, an invitation from a link.
   // The window gets a token and a description; the checked data itself stays here.
   const pendingRecipes = new Map();
@@ -1067,6 +1069,19 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       // Not for an FPS test – it measures the settings as they are and leaves the instance untouched.
       if (!benchmark) instance = autoGraphics(instance);
       gameLangCase(instance);
+      // „Serwer specjalny” on the game's own server list, once per instance (specialservers.js). The list is usually known
+      // already (Graj shows it); a slow website holds the game back for a second and a half at most.
+      if (!benchmark) {
+        let late;
+        try {
+          const servers = await Promise.race([featured.list(), new Promise((r) => (late = setTimeout(r, 1500, [])))]);
+          for (const name of specialServers.before(instance, servers)) emit('toast', { kind: 'info', text: `Dodano serwer partnera „${name}” do listy serwerów w grze. Usuniesz go tam jednym kliknięciem – sam nie wróci.` });
+        } catch {
+          // (servers.dat busy or damaged – tried again at the next start)
+        } finally {
+          clearTimeout(late);
+        }
+      }
       // Hammer Client (custom menu, module panel, HUD) for supported Fabric versions.
       let clientActive = false;
       try {

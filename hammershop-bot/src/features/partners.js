@@ -48,7 +48,8 @@
  *     channelId, messageId, post (true: channelId is a post on the forum), look (the CARD_LOOK the card was drawn with),
  *     leaving (the old place, still to be deleted), missing (the post was deleted by hand) } | null, ownChannel (true:
  *     „Własny kanał”), minecraft: { address, mc, mcTo (the
- *     newest version of a range | null), loader, pack, tags (without „partner” / „streamer”), featuredId } | null,
+ *     newest version of a range | null), loader, pack, tags (without „partner” / „streamer”), special („Serwer
+ *     specjalny”: always at the top of the launcher's list, in a golden frame), featuredId } | null,
  *     streamer (src/features/streamers.js) | null, pinged (when their one ping went | null: not yet), addedBy, addedAt, updatedBy, updatedAt }] – in the order they were added
  *
  * p.discord holds OUR channel or post for every kind that has one – also for a streamer without a Discord server of their own:
@@ -222,7 +223,7 @@ function fieldsOf(body) {
     const tag = tagOf(body.kind);
     const tags = featured.parseTags(body.tags).filter((t) => t !== tag);
     if (tags.length > LIMITS.tags) throw new UserError(`Podaj najwyżej ${LIMITS.tags} tagów – szósty, „${tag}”, bot dodaje sam.`);
-    minecraft = { address: featured.parseAddress(body.address), ...versionRange(body.mc, body.mcTo), loader: clean(body.loader).toLowerCase() || null, pack: clean(body.pack) || null, tags };
+    minecraft = { address: featured.parseAddress(body.address), ...versionRange(body.mc, body.mcTo), loader: clean(body.loader).toLowerCase() || null, pack: clean(body.pack) || null, tags, special: typeof body.special === 'boolean' ? body.special : undefined };
   } else if (own && [body.mc, body.mcTo, body.loader, body.pack, body.tags].some((x) => clean(x))) {
     // Half a server (a version or tags without an address) is a slip, not „no server” – said instead of dropped quietly.
     throw new UserError('Wpisz adres serwera Minecraft streamera – albo wyczyść pozostałe pola serwera, jeśli streamer nie ma własnego.');
@@ -239,7 +240,7 @@ function fieldsOf(body) {
 /** The partner's (or streamer's) entry on the launcher's featured list – no picture: partner logos stay on the website and Discord. */
 const featuredFields = (f, invite, by) => ({
   name: f.name, address: f.minecraft.address, description: shortDescription(f.description), tags: [tagOf(f.kind), ...f.minecraft.tags].join(','),
-  icon: null, mc: f.minecraft.mcTo ?? f.minecraft.mc, loader: f.minecraft.loader, pack: f.minecraft.pack, addedBy: by,
+  icon: null, mc: f.minecraft.mcTo ?? f.minecraft.mc, loader: f.minecraft.loader, pack: f.minecraft.pack, special: f.minecraft.special === true, addedBy: by,
 });
 
 /** "Kraina Craftu ⚒" → "kraina-craftu" (and "kraina-craftu-2" when taken) – also the logo's file name. */
@@ -540,6 +541,7 @@ async function addNow(guild, body, by, { logo } = {}) {
   checkUnique(guild.id, { name: f.name });
   const invite = f.invite ? await resolveInvite(guild, f.invite, w) : null;
   checkUnique(guild.id, { name: f.name, guildId: invite?.guildId });
+  if (f.minecraft) f.minecraft.special = f.minecraft.special === true;
   if (f.minecraft) checkFeatured(guild.id, featuredFields(f, invite, by), null, f.kind);
   const now = Date.now();
   const p = {
@@ -584,6 +586,7 @@ async function updateNow(guild, id, body, by, { logo } = {}) {
   const invite = f.invite ? await resolveInvite(guild, f.invite, w) : null;
   checkUnique(guild.id, { name: f.name, guildId: invite?.guildId }, p.id);
   const featuredId = p.minecraft?.featuredId && featured.find(guild.id, p.minecraft.featuredId) ? p.minecraft.featuredId : null;
+  if (f.minecraft) f.minecraft.special ??= p.minecraft?.special === true; // (not said – as it was)
   if (f.minecraft) checkFeatured(guild.id, featuredFields(f, invite, by), featuredId, f.kind);
   const change = logoChange(logo);
   const newLogo = change ? logos.save(p.id, change) : change === null ? null : p.logo;
@@ -775,7 +778,7 @@ function panelRow(guild, p) {
     logo: logos.file(p.logo) ? logos.url(p.logo) : null, image: imageOf(p),
     discord: p.discord ? { invite: p.discord.invite ?? null, guildName: p.discord.guildName ?? null, memberCount: p.discord.memberCount ?? null, channel: there ? { id: p.discord.channelId, name: channel?.name ?? p.name, url: channelUrl(guild.id, p.discord.channelId), category, post } : null } : null,
     ownChannel: Boolean(p.ownChannel),
-    minecraft: p.minecraft ? { address: p.minecraft.address, mc: p.minecraft.mc, mcTo: p.minecraft.mcTo ?? null, version: versionText(p.minecraft), loader: p.minecraft.loader, pack: p.minecraft.pack, tags: p.minecraft.tags, featured: Boolean(guild && p.minecraft.featuredId && featured.find(guild.id, p.minecraft.featuredId)) } : null,
+    minecraft: p.minecraft ? { address: p.minecraft.address, mc: p.minecraft.mc, mcTo: p.minecraft.mcTo ?? null, version: versionText(p.minecraft), loader: p.minecraft.loader, pack: p.minecraft.pack, tags: p.minecraft.tags, special: p.minecraft.special === true, featured: Boolean(guild && p.minecraft.featuredId && featured.find(guild.id, p.minecraft.featuredId)) } : null,
     streamer: p.streamer ? { ...Object.fromEntries(streamers.PLATFORMS.map((x) => [x, p.streamer[x] ?? null])), links: streamers.links(p.streamer), live: streamers.liveNow(p.streamer) } : null,
     addedBy: p.addedBy ?? null, addedAt: p.addedAt, updatedAt: p.updatedAt ?? p.addedAt,
   };

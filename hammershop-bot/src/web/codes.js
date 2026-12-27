@@ -67,6 +67,7 @@ const crypto = require('node:crypto');
 const db = require('../lib/db');
 const store = require('./store');
 const limited = require('./limited'); // „Edycja limitowana”: until when a thing can be got
+const seasonThings = require('./seasonthings'); // what can only be won in one season – at the end of the lists below
 
 const CODE = /^[A-Z0-9_-]{4,24}$/;
 const PROMO_KINDS = ['promo', 'creator'];
@@ -89,8 +90,11 @@ const DAY = 86_400_000;
 /** Item ids + the start of the picture's hash: a new picture is a new address, so it can be cached for good. */
 const KEY = /^([0-9a-f]{10})([0-9a-f]{6})$/;
 
-/** What a code may unlock – the same lists as the launcher API (src/web/launcher.js) and the mod. */
-const UNLOCKS = Object.freeze({
+/**
+ * Every look by its slot – the same lists as the launcher API (src/web/launcher.js) and the mod. A code may unlock any of
+ * them but the ones of a season (src/web/seasonthings.js – added at the end of each list; itemFields refuses them).
+ */
+const UNLOCKS = seasonThings.withIds({
   cape: ['gold', 'royal', 'frost', 'crimson', 'flame', 'sparks', 'waves', 'aurora', 'galaxy',
     // „Peleryny 2”: still ones, then the moving ones (launcher 2.0.6)
     'redsun', 'synthwave', 'nightpeaks', 'mistwood', 'sakura', 'planets', 'dragoneye', 'ace', 'crest', 'pirate', 'whitered', 'circuit', 'camo', 'honey', 'watermelon',
@@ -173,7 +177,7 @@ const OWNER_TITLES = Object.freeze(['title_ceo']);
 const WARDROBE_SLOTS = Object.freeze(['shirt', 'pants', 'shoes', 'hands', 'neck', 'face', 'back', 'aura']);
 /** The Hammer+ emotes played by two (Emotki w duecie) – only who invites must own one; the free „Piątka” is not here. */
 const DUO_EMOTES = Object.freeze(['hug', 'duodance']);
-const UNLOCK_EMOTES = Object.freeze(['wave', 'dance', 'clap', 'cheer', 'bow', 'facepalm', 'point', 'dab', 'floss', 'robot', 'guitar', 'zombie', 'salute', 'tpose', 'laugh', 'cry', 'kick', 'think', 'boxing', 'jacks', 'chicken', ...DUO_EMOTES]);
+const UNLOCK_EMOTES = Object.freeze(['wave', 'dance', 'clap', 'cheer', 'bow', 'facepalm', 'point', 'dab', 'floss', 'robot', 'guitar', 'zombie', 'salute', 'tpose', 'laugh', 'cry', 'kick', 'think', 'boxing', 'jacks', 'chicken', ...DUO_EMOTES, ...seasonThings.idsOf('emote')]);
 const SLOT_NAMES = {
   cape: 'Peleryna', wings: 'Skrzydła', halo: 'Aureola', hat: 'Czapka', pet: 'Zwierzak', trail: 'Smuga',
   shirt: 'Koszulka / bluza', pants: 'Spodnie', shoes: 'Buty', hands: 'Na dłonie', neck: 'Na szyję', face: 'Na twarz', back: 'Na plecy', aura: 'Aura',
@@ -181,7 +185,7 @@ const SLOT_NAMES = {
   title: 'Tytuł nad nickiem', entrance: 'Wejście z efektem', spray: 'Graffiti',
 };
 /** Their Polish names – as the launcher (capes.json, cosmetics.json) and the mod (pl_pl.json) call them. */
-const NAMES = Object.freeze({
+const NAMES = seasonThings.withNames({
   cape: { gold: 'Złota', royal: 'Królewska', frost: 'Mróz', crimson: 'Karmazyn', flame: 'Płomień', sparks: 'Iskry', waves: 'Fale', aurora: 'Zorza', galaxy: 'Galaktyka',
     redsun: 'Czerwone słońce', synthwave: 'Synthwave', nightpeaks: 'Nocne szczyty', mistwood: 'Mglisty las', sakura: 'Kwitnąca wiśnia', planets: 'Planety',
     dragoneye: 'Smocze oko', ace: 'As pik', crest: 'Herb rycerza', pirate: 'Czarna bandera', whitered: 'Biało-czerwona', circuit: 'Układ scalony', camo: 'Moro',
@@ -771,8 +775,9 @@ function itemFields(body, { existing = null } = {}) {
     if (!UNLOCK_EMOTES.includes(id)) throw problem(400, 'Wybierz emotkę, którą kod ma dawać.');
     out.emote = id;
   }
-  // a limited edition that is over cannot be put on a new code (src/web/limited.js) – one that has it already may be edited
   const gives = thingOf(out);
+  if (seasonThings.seasonOf(gives)) throw problem(400, `„${seasonThings.BY_KEY.get(gives).name}” to nagroda z sezonu – można ją tylko wbić, nie da się jej dać kodem.`);
+  // a limited edition that is over cannot be put on a new code (src/web/limited.js) – one that has it already may be edited
   if (gives && gives !== (existing && thingOf(existing))) {
     const late = limited.stateOf(limited.editionOf(gives)) === 'over' ? limited.refusal(limited.editionOf(gives), NAMES[out.ref?.slot ?? 'emote']?.[out.ref?.id ?? out.emote] ?? 'Ta rzecz', { after: 'Kod już nic by nie dał.' }) : null;
     if (late) throw problem(400, late);
@@ -1017,7 +1022,8 @@ function publicItem(item, owner = null) {
     ...(item.type === 'cosmetic' && { slot: item.ref.slot, ref: item.ref.id }),
     ...(item.type === 'emote' && { emote: item.emote }),
     ...(item.type === 'sky' && { sky: item.sky }),
-    ...((item.shop || owner?.shop) && { shop: true }), // bought with młotki in „Sklep”
+    ...((item.shop || owner?.shop) && !item.season && { shop: true }), // bought with młotki in „Sklep”
+    ...(item.season && { season: item.season }), // won in that season (src/web/seasons.js) – or its „OG” bought later
     ...(item.earned && { earned: true }), // a title earned by playing (src/web/titles.js)
     ...(edition && !item.earned && { limited: edition }),
   };
@@ -1029,10 +1035,12 @@ function publicItem(item, owner = null) {
  * entrance, spray } (trail and the item skins: bought in
  * „Sklep” or on a code; skies: on a code or bought before 18 December – Hammer+ gives every sky; a launcher before
  * 2.0.1 does not read them; the wardrobe slots: a launcher or a Hammer Client that does not know them leaves them be).
+ * season false: without the things won in a season.
  */
-function unlocked(mc, now = Date.now()) {
+function unlocked(mc, now = Date.now(), { season = true } = {}) {
   const out = { capes: [], wings: [], halo: [], hat: [], pet: [], trail: [], emotes: [], skies: [], ...Object.fromEntries([...ITEM_SKIN_SLOTS, ...WARDROBE_SLOTS, ...STYLE_SLOTS, 'spray'].map((slot) => [slot, []])) };
   for (const { item } of ownedBy(mc, now)) {
+    if (item.season && !season) continue; // (a launcher and a Hammer Client that do not know the seasons' things)
     if (item.type === 'cape' && capeId(item)) out.capes.push(capeId(item));
     if (item.type === 'cosmetic') (item.ref.slot === 'cape' ? out.capes : out[item.ref.slot])?.push(item.ref.id);
     if (item.type === 'emote') out.emotes.push(item.emote);

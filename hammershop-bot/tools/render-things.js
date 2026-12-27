@@ -25,12 +25,13 @@ const BACK = ['wings', 'back']; // seen from behind, as in the launcher (views/s
 const ITEM_SKINS = ['sword', 'pickaxe', 'bow', 'shield', 'axe', 'trident'];
 
 /** Where the launcher keeps the picture of a thing – null: drawn (an emote) or on the website already (a cape, a title). */
-function source({ kind, id }) {
+function source({ kind, id, season }) {
   if (['cape', 'title', 'emote'].includes(kind)) return null;
   if (kind === 'spray') return `assets/sprays/${id}.png`;
   if (kind === 'entrance') return `assets/entrances/${id}.png`;
   if (ITEM_SKINS.includes(kind)) return `assets/itemskins/${id}.png`;
-  return `assets/cosmetics/${id}-${BACK.includes(kind) ? 'back' : 'front'}.png`;
+  // (the ids of a season's things repeat between slots: their files are named <slot>_<id>)
+  return `assets/cosmetics/${season ? `${kind}_${id}` : id}-${BACK.includes(kind) ? 'back' : 'front'}.png`;
 }
 
 (async () => {
@@ -59,6 +60,10 @@ function source({ kind, id }) {
   let made = 0;
   for (const e of things) {
     const file = source(e);
+    if (e.season && file && !fs.existsSync(path.join(LAUNCHER, file))) {
+      console.warn(`${e.key}: no picture in the launcher yet`);
+      continue;
+    }
     const src = file ? `data:image/png;base64,${fs.readFileSync(path.join(LAUNCHER, file)).toString('base64')}` : null;
     const url = await page.evaluate(
       async ({ src, id, kind, SIZE, skin }) => {

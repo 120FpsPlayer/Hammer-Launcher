@@ -106,3 +106,42 @@ test('bump: nobody asked for hours – the round has gone on all the same; a clo
   db.guild(guild.id).featuredBump = { id: 'x', slot: 'nie' };
   assert.equal(top(guild, T0), ['alfa', 'beta', 'gamma'][(T0 / H) % 3]);
 });
+
+test('„Serwer specjalny”: always above the others, the turns go on under it', () => {
+  const guild = guildWith(['Alfa', 'Beta', 'Gamma']);
+  db.guild(guild.id).featuredBump = { id: 'alfa', addedAt: featured.find(guild.id, 'alfa').addedAt, slot: T0 / H };
+  add(guild, 'Omega', T0 + 60_000);
+  featured.update(guild.id, 'omega', { name: 'Omega', address: 'omega.example.pl', description: 'Serwer Omega.', special: true });
+  for (let k = 0; k < 6; k += 1) {
+    const { servers, bumpedAt } = featured.launcherList(guild.id, T0 + k * H + 5);
+    assert.equal(servers[0].id, 'omega', `turn ${k}`);
+    assert.deepEqual([servers[0].special, servers[0].bumped], [true, false]);
+    assert.equal(servers[1].id, ['alfa', 'beta', 'gamma'][k % 3], 'the next one of the round is right under it');
+    assert.deepEqual([servers[1].bumped, servers[1].special], [true, undefined]);
+    assert.ok(bumpedAt);
+  }
+  // Two of them take the first place in turns; the others stay under both.
+  add(guild, 'Sigma', T0 + 120_000);
+  featured.update(guild.id, 'sigma', { name: 'Sigma', address: 'sigma.example.pl', description: 'Serwer Sigma.', special: true });
+  const firsts = [0, 1, 2, 3].map((k) => featured.launcherList(guild.id, T0 + k * H).servers.slice(0, 2).map((s) => s.id));
+  assert.notEqual(firsts[0][0], firsts[1][0]);
+  assert.equal(firsts[0][0], firsts[2][0]);
+  for (const two of firsts) assert.deepEqual([...two].sort(), ['omega', 'sigma']);
+  // Taken off again: back in the round like everybody.
+  for (const id of ['omega', 'sigma']) featured.update(guild.id, id, { name: id, address: `${id}.example.pl`, description: 'Znowu zwykły.' });
+  assert.equal(featured.launcherList(guild.id, T0).servers.some((s) => s.special), false);
+});
+
+test('„Serwer specjalny” and a launcher from before it: the order as sent, nobody marked as bumped (it would put that one first)', () => {
+  const guild = guildWith(['Alfa', 'Beta']);
+  const plain = featured.launcherList(guild.id, T0, { knowsSpecial: false });
+  assert.ok(plain.nextBumpAt, 'without a special server nothing changes for it');
+  add(guild, 'Omega', T0 + 60_000).special = true;
+  const old = featured.launcherList(guild.id, T0, { knowsSpecial: false });
+  assert.deepEqual([old.servers[0].id, old.servers.some((s) => s.bumped), old.bumpedAt, old.nextBumpAt], ['omega', false, null, null]);
+  assert.equal(featured.launcherList(guild.id, T0).servers[1].bumped, true);
+  // One special and one other: nobody to take turns with, the special one is first all the same.
+  const small = guildWith(['Alfa']);
+  add(small, 'Omega', T0).special = true;
+  assert.deepEqual(featured.launcherList(small.id, T0).servers.map((s) => s.id), ['omega', 'alfa']);
+});

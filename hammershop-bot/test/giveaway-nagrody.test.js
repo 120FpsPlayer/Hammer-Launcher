@@ -532,7 +532,7 @@ test('a limited edition as a prize: drawn before its end at the latest – a win
   const HOUR = 3_600_000;
   const spec = { all: [{ type: 'thing', key }, { type: 'hammers', amount: 50 }] };
   const start = (durationMs, more = {}) => giveaways.start(guild, owner(), { prize: '', durationMs, winners: 1, rewards: spec, ...more });
-  shop.setLimited({ key, until: Date.now() + 2 * HOUR });
+  shop.setLimited({ outOfPlus: true, key, until: Date.now() + 2 * HOUR });
   await assert.rejects(start(3 * HOUR), /edycja limitowana do .+, a giveaway losuje zwycięzców później/);
   const { gw } = await start(HOUR);
   await assert.rejects(giveaways.edit(guild, gw, { endsAt: Date.now() + 4 * HOUR }), /edycja limitowana do .+, a giveaway losuje zwycięzców później/);
@@ -558,7 +558,7 @@ test('a limited edition as a prize: drawn before its end at the latest – a win
   assert.ok(!codes.unlocked(mcOf('Spozniony')).wings.includes('galaxy'));
 
   // „Nagroda jako kod”: the winner's code says until when to type it; nothing but an ended edition → the team
-  shop.setLimited({ key, until: Date.now() + 2 * HOUR });
+  shop.setLimited({ outOfPlus: true, key, until: Date.now() + 2 * HOUR });
   const { gw: coded } = await start(HOUR, { asCode: true });
   const only = (await start(HOUR, { asCode: true, rewards: { all: [{ type: 'thing', key }] } })).gw;
   coded.entries = [a.id];
