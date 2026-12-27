@@ -501,11 +501,13 @@
 
   /**
    * The „Polecane serwery” card of the Serwery tab. has(address) says whether the open instance already lists a
-   * server; onAdded(list) gets that instance's new list after „Dodaj”. Returns { el, draw } – el stays empty when
-   * the shop has no list (or is not reachable).
+   * server; onAdded(list) gets that instance's new list after „Dodaj”. Returns { el, gold, draw } – el stays empty when
+   * the shop has no list (or is not reachable). `gold`: the „Serwer specjalny” in its golden frame, for the whole width
+   * of the page, above everything else; the servers that take turns are in `el`.
    */
   function featuredCard({ has, onAdded }) {
     const el = h('div');
+    const gold = h('div.feat-gold');
     let servers = [];
     const status = new Map();
     const joining = new Set(); // servers whose „Graj” is working
@@ -567,8 +569,11 @@
     }
 
     function draw() {
-      if (!servers.length) return clear(el);
-      const top = servers.find((s) => s.bumped) ?? null;
+      const special = servers.filter((s) => s.special);
+      const others = servers.filter((s) => !s.special);
+      clear(gold, special.map(tile));
+      if (!others.length) return clear(el);
+      const top = others.find((s) => s.bumped) ?? null;
       return clear(
         el,
         h(
@@ -583,7 +588,7 @@
                 Number.isFinite(top.bumpedUntil) ? h('span.feat-turns-next', h('span', 'Następna zmiana o'), ' ', h('b', fmt.time(top.bumpedUntil))) : null,
               )
             : null,
-          h('div.feat-grid', servers.map(tile)),
+          h('div.feat-grid', others.map(tile)),
         ),
       );
     }
@@ -606,6 +611,7 @@
     featuredList().then(show);
     return {
       el,
+      gold,
       draw,
       stop: () => {
         alive = false;
@@ -614,19 +620,25 @@
     };
   }
 
-  /** The compact strip of the home screen: up to three featured servers with who is online and „Graj”. */
+  /**
+   * The compact list of the home screen: up to three featured servers with who is online and „Graj”. Returns
+   * { el, gold, stop } – `gold`: the „Serwer specjalny”, which stands on the page by itself in its golden frame.
+   */
   function featuredStrip() {
     const el = h('div');
+    const gold = h('div.feat-gold');
     let alive = true;
     let unbump = () => {};
     let redraw = () => {}; // the strip of the latest list (a ping answer may come after the list was asked anew)
     const status = new Map();
     const show = (list) => {
-      const servers = list.slice(0, 3);
+      const special = list.filter((s) => s.special).slice(0, 1);
+      const others = list.filter((s) => !s.special);
+      const servers = [...special, ...others.slice(0, 3)];
       if (!alive) return;
       unbump();
       unbump = afterBump(list, show);
-      if (!servers.length) return clear(el);
+      if (!servers.length) return clear(gold), clear(el);
       const item = (s) =>
         h(
           `div.feat.compact${look(s)}`,
@@ -635,15 +647,19 @@
           h('div.grow', h('div.feat-line', HS.raw(h('b.ellipsis', { title: s.name }, s.name)), specialMark(s), bumpMark(s)), online(status.get(s.address))),
           h('button.btn.sm.primary', { type: 'button', title: `Wybierz instancję i wejdź na ${s.address}`, onclick: (e) => HS.busy(e.currentTarget, () => fromLink({ featured: s.id })) }, icon('play'), 'Graj'),
         );
-      const draw = () =>
+      const draw = () => {
+        clear(gold, special.map(item));
         clear(
           el,
-          h(
-            'section.card.featured-strip',
-            h('div.card-head', icon('star'), h('h2.grow', 'Polecane serwery'), h('button.btn.sm', { type: 'button', onclick: () => HS.go('servers') }, list.length > servers.length ? `Wszystkie (${list.length})` : 'Zobacz w Serwerach', icon('chevron-right'))),
-            h('div.feat-strip', servers.map(item)),
-          ),
+          others.length
+            ? h(
+                'section.card.featured-strip',
+                h('div.card-head', icon('star'), h('h2.grow', 'Polecane serwery'), h('button.btn.sm', { type: 'button', onclick: () => HS.go('servers') }, others.length > 3 ? `Wszystkie (${list.length})` : 'Zobacz w Serwerach', icon('chevron-right'))),
+                h('div.feat-strip', others.slice(0, 3).map(item)),
+              )
+            : null,
         );
+      };
       redraw = draw;
       draw();
       for (const s of servers) {
@@ -658,6 +674,7 @@
     featuredList().then(show);
     return {
       el,
+      gold,
       stop: () => {
         alive = false;
         unbump();

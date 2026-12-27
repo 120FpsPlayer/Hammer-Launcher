@@ -42,7 +42,7 @@ const ui = (name, walk) => walks.push([name, walk]);
  * function or a list of them) runs inside the page right after the fake launcher is set up – it may replace its
  * answers. `lang: 'en'` starts the page in English. An error in the page's console fails the test.
  */
-async function withLauncher({ patch = null, arg = null, width = 1240, height = 780, lang = 'pl' } = {}, walk) {
+async function withLauncher({ patch = null, arg = null, width = 1240, height = 780, lang = 'pl', calm = true } = {}, walk) {
   const page = await browser.newPage({ viewport: { width, height } });
   page.setDefaultTimeout(10000); // (a step that never comes fails the test soon, not after Playwright's half minute)
   const errors = [];
@@ -55,6 +55,7 @@ async function withLauncher({ patch = null, arg = null, width = 1240, height = 7
     await page.addInitScript((list) => (window.__styles = list), STYLES);
     await page.addInitScript((d) => (window.__effects = d), EFFECTS);
     await page.addInitScript(mock);
+    if (calm) await page.addInitScript(() => window.hs.settings.set({ glassBlur: false, themeMotion: false })); // (four windows at once without a graphics card: the blur is not what is looked at here)
     if (lang === 'en') await page.addInitScript((dict) => (window.hs.i18n = { ...window.hs.i18n, lang: 'en', dict }), DICTIONARY);
     for (const fn of [patch].flat().filter(Boolean)) await page.addInitScript(fn, arg);
     await page.goto(PAGE);
@@ -1923,19 +1924,24 @@ ui('Polecane serwery: „Serwer specjalny” first in a golden frame with a ligh
   ]);
   await withLauncher({ patch: special }, async ({ page, nav, until }) => {
     await nav('Serwery');
-    const first = page.locator('.feat-grid .feat').first();
+    const first = page.locator('.feat.special');
     await first.locator('.fx-ring i').waitFor({ state: 'attached' });
     assert.match(await first.innerText(), /Złota Kraina[\s\S]*Serwer specjalny/);
-    assert.equal(await page.locator('.feat-grid .feat.special').count(), 1);
-    assert.match(await page.locator('.feat-grid .feat').nth(1).innerText(), /Zwykły[\s\S]*Podbity/);
+    assert.equal(await page.locator('.feat.special').count(), 1);
+    assert.match(await page.locator('.feat-grid .feat').first().innerText(), /Zwykły[\s\S]*Podbity/);
+    assert.equal(await page.locator('.feat-grid .feat').count(), 2, 'the others take turns under it');
     assert.equal(await page.locator('.feat-turns').count(), 1, 'the turns of the others are still said');
-    const grid = await page.locator('.feat-grid').boundingBox();
-    const box = await first.boundingBox();
-    assert.ok(Math.abs(box.width - grid.width) < 2, 'it has the whole width');
+    // above everything else on the page – the player's own list and the other servers – and across its whole width
+    await page.locator('.server-row').first().waitFor();
+    const at0 = await page.evaluate(() => { const box = (q) => { const r = document.querySelector(q).getBoundingClientRect(); return [r.top, r.bottom, r.width]; }; return { gold: box('.feat.special'), grid: box('.feat-grid'), own: box('.server-row'), page: box('.split-page')[2] }; });
+    assert.ok(at0.gold[1] <= at0.grid[0] && at0.gold[1] <= at0.own[0] && Math.abs(at0.gold[2] - at0.page) < 2, JSON.stringify(at0));
     // the light runs round (waited for, not measured: a busy machine draws few frames)
     const at = await first.locator('.fx-ring i').evaluate((e) => getComputedStyle(e).transform);
     await until((was) => getComputedStyle(document.querySelector('.feat.special .fx-ring i')).transform !== was, at);
-    if (process.env.SHOTS) await page.locator('.featured').screenshot({ path: process.env.SHOTS });
+    // on Graj it stands by itself too, small, with the same frame – not behind a tab
+    await nav('Graj');
+    await page.locator('.home-side .feat.compact.special .fx-ring i').waitFor({ state: 'attached' });
+    assert.ok(await page.locator('.home-side .feat.compact.special').isVisible());
   });
 });
 
