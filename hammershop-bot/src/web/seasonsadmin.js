@@ -17,7 +17,7 @@
  *                             { key, remove: true } „Zdejmij ze Sklepu” → { season, … the list }
  *
  *   season = { n, month, monthName, state 'running' | 'coming' | 'past', name, line, theme, colors, from, until, minutesPerLevel,
- *              maxPerDay, auto (nobody made it), made (changed in the panel), people, finished (how many reached level 30),
+ *              maxPerDay, auto (nobody made it), made (changed in the panel), prepared (one of the ready ones), people, finished (how many reached level 30),
  *              levels [{ level, free, plus, got { free, plus }, players (how many reached it), editable }] }
  *   A reward carries what the page draws: label, picture, icon – and in the archive: owners, price (what its kind usually
  *   costs), shelf { price, until, state } | null.
@@ -64,7 +64,7 @@ function row(n, ctx, { levels = true } = {}) {
   const highest = at.findLastIndex((x) => x > 0);
   return {
     n, month: s.month, monthName: monthName(n), state, name: s.name, line: s.line, theme: s.theme, colors: s.colors, from: s.from, until: s.until,
-    minutesPerLevel: s.minutesPerLevel, maxPerDay: s.maxPerDay, auto: Boolean(s.auto), made: Boolean(s.by), ready: seasons.isReady(n), ended: s.ended ?? null,
+    minutesPerLevel: s.minutesPerLevel, maxPerDay: s.maxPerDay, auto: Boolean(s.auto), made: Boolean(s.by), ready: seasons.isReady(n), prepared: Object.hasOwn(seasons.READY, n), ended: s.ended ?? null,
     people: reached(0), finished: reached(seasons.LEVELS), taken: Object.values(s.got ?? {}).reduce((a, b) => a + b, 0),
     ...(levels
       ? {

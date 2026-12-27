@@ -601,7 +601,7 @@ function grantsPage(h, url) {
 }
 
 /** What a line of a wallet is, in the words of „Ostatnie ruchy” (= MOVE_WHY in web/public/assets/admin.js). */
-const MOVE_WHY = { pack: 'paczka (karta)', daily: 'prezent z Hammer+', buy: 'zakup w sklepie', gift: 'od właściciela', taken: 'korekta', creator: 'kod twórcy', support: 'wsparcie twórcy' };
+const MOVE_WHY = { pack: 'paczka (karta)', daily: 'prezent z Hammer+', buy: 'zakup w sklepie', gift: 'od właściciela', taken: 'korekta', creator: 'kod twórcy', support: 'wsparcie twórcy', season: 'nagroda z sezonu', reforge: 'przekuwanie' };
 
 /**
  * How one of an order's e-mails went (src/features/website.js – buyerMail, purchaseMail): { state: 'sent' | 'pending'

@@ -302,7 +302,7 @@
   // ── „Dziennik zmian”: the panel and Hammer AI are one – a change made elsewhere (Hammer AI, another admin, Claude Code)
   // shows up here within seconds: a short note, the list on the Pulpit, and the open tab it touched loads again ──
   var SOURCE_LABEL = { panel: 'Panel', agent: 'Hammer AI', claude: 'Claude Code', bot: 'Bot' };
-  var AREA_TAB = { things: 'przedmioty', codes: 'kody', shop: 'sklep', offers: 'plus', orders: 'zamowienia', discord: 'pulpit', news: 'aktualnosci', alert: 'komunikat', season: 'komunikat', releases: 'wersje', plus: 'plus', announcements: 'ogloszenia', messages: 'wiadomosci', partners: 'partnerstwa', media: 'media', featured: 'serwery', community: 'spolecznosc', contests: 'konkursy', votes: 'glosowanie', stats: 'pulpit', premiere: 'pulpit', bot: 'pulpit', tasks: 'pulpit' };
+  var AREA_TAB = { things: 'przedmioty', seasons: 'sezony', codes: 'kody', shop: 'sklep', offers: 'plus', orders: 'zamowienia', discord: 'pulpit', news: 'aktualnosci', alert: 'komunikat', season: 'komunikat', releases: 'wersje', plus: 'plus', announcements: 'ogloszenia', messages: 'wiadomosci', partners: 'partnerstwa', media: 'media', featured: 'serwery', community: 'spolecznosc', contests: 'konkursy', votes: 'glosowanie', stats: 'pulpit', premiere: 'pulpit', bot: 'pulpit', tasks: 'pulpit' };
   // Where a line that lives in Hammer AI leads (the owner's page, Hammer Launcher's site): its part of /agent.
   var AREA_AGENT = { tasks: 'claude', bot: 'bot', pings: 'panel' };
   /** Hammer AI is there for this person: the owner, on Hammer Launcher's site. */
@@ -3329,7 +3329,7 @@
     if (!$('tab-sklep')) return;
     var shop = { data: null };
     var pl = function (n) { return Number(n).toLocaleString('pl-PL'); };
-    var WHY = { pack: 'paczka (karta)', daily: 'prezent z Hammer+', buy: 'zakup w sklepie', gift: 'od właściciela', taken: 'korekta', creator: 'kod twórcy', support: 'wsparcie twórcy' }; // (= MOVE_WHY in src/web/admin.js)
+    var WHY = { pack: 'paczka (karta)', daily: 'prezent z Hammer+', buy: 'zakup w sklepie', gift: 'od właściciela', taken: 'korekta', creator: 'kod twórcy', support: 'wsparcie twórcy', season: 'nagroda z sezonu', reforge: 'przekuwanie' }; // (= MOVE_WHY in src/web/admin.js)
     // The packs of młotki are set in the Hammer+ tab (one editor – admin-offers.js); here only what is on sale now.
     function packsNow(r) {
       var box = $('shop-packs-now');
@@ -3393,6 +3393,14 @@
           $('shop-support-days-hint').textContent = 'potem wpisuje go jeszcze raz · standardowo ' + r.supportStandard.days;
         }
         shopDeal(r);
+        if (r.reforge) {
+          $('reforge-on').checked = r.reforge.on;
+          REFORGE.forEach(function (k) {
+            var field = $('reforge-' + k);
+            field.value = r.reforge[k] === r.reforgeStandard[k] ? '' : r.reforge[k];
+            field.placeholder = String(r.reforgeStandard[k]);
+          });
+        }
         // „Cennik rzeczy”: every thing with its own price, grouped by kind (an empty field – the kind's standard price)
         var standard = {};
         r.kinds.forEach(function (k) { standard[k.id] = k; });
@@ -3413,14 +3421,14 @@
             // one thing: its name, the switch „W Hammer+” (free with Hammer+) and its price
             var plus = el('input', { type: 'checkbox', 'data-plus': t.key, 'data-default': t.plusDefault ? '1' : '' });
             plus.checked = t.plus;
-            if (t.plusFixed || t.limited) plus.setAttribute('data-fixed', '1'); // always in Hammer+ (Kreator peleryny, własna peleryna) – or never: a limited edition
+            if (t.plusFixed || t.plusNever || t.limited) plus.setAttribute('data-fixed', '1'); // always in Hammer+ (Kreator peleryny, własna peleryna) – or never: a title, a limited edition
             var price = el('input', { type: 'number', min: '0', max: '1000000', step: '1', value: t.own ? String(t.price) : '', placeholder: String(k.price), 'data-key': t.key, 'aria-label': 'Cena: ' + t.name });
             var edition = t.limited ? limitedText(t) : '';
-            var row = el('div', { class: 'shop-thing' + (t.plus !== t.plusDefault ? ' moved' : '') + (t.own && t.price === 0 ? ' off' : '') + (t.limited ? ' limited ' + t.limited.state : ''), 'data-name': t.name.toLowerCase(), 'data-limited': t.limited ? t.limited.state : '' }, [
+            var row = el('div', { class: 'shop-thing' + (t.plus !== t.plusDefault && !t.limited ? ' moved' : '') + (t.own && t.price === 0 ? ' off' : '') + (t.limited ? ' limited ' + t.limited.state : ''), 'data-name': t.name.toLowerCase(), 'data-limited': t.limited ? t.limited.state : '' }, [
               // (the kind is the group's heading – „Emotka: Machanie” reads „Machanie” here)
               el('span', { class: 'shop-thing-name', title: t.name }, [t.name.indexOf(k.name + ': ') === 0 ? t.name.slice(k.name.length + 2) : t.name, edition ? el('small', { class: 'shop-thing-limited', text: edition }) : null]),
               t.plusFixed ? el('span', { class: 'shop-limit-none' }) : el('button', { class: 'shop-limit' + (t.limited ? ' on' : ''), type: 'button', title: t.limited ? 'Edycja limitowana – kliknij, żeby zmienić datę' : 'Zrób z tego edycję limitowaną (tylko do wybranej daty)', 'aria-label': 'Edycja limitowana: ' + t.name, text: '⏳', onclick: function () { if (window.HSLimited) window.HSLimited.open(t.key); } }),
-              el('label', { class: 'shop-inplus', title: t.limited ? 'Limitowana rzecz nie może być w zestawie Hammer+' : t.plusFixed ? 'Zawsze w Hammer+ – tego przełącznika nie da się wyłączyć' : 'Gracz z aktywnym Hammer+ ma to za darmo' }, [plus, el('span', { text: 'W Hammer+' })]),
+              el('label', { class: 'shop-inplus', title: t.limited ? 'Limitowanej rzeczy Hammer+ nie pożycza' : t.plusNever ? 'Tytuły zawsze kosztują młotki – także z Hammer+' : t.plusFixed ? 'Zawsze w Hammer+ – tego przełącznika nie da się wyłączyć' : 'Gracz z aktywnym Hammer+ nosi to, dopóki Hammer+ działa' }, [plus, el('span', { text: 'W Hammer+' })]),
               price,
             ]);
             plus.addEventListener('change', function () { row.classList.toggle('moved', plus.checked !== Boolean(plus.dataset.default)); shopPlusSum(); });
@@ -3500,11 +3508,19 @@
       var on = document.querySelectorAll('#shop-things input[data-plus]:checked');
       var moved = document.querySelectorAll('#shop-things .shop-thing.moved').length;
       var all = document.querySelectorAll('#shop-things input[data-plus]').length;
-      $('shop-plus-sum').textContent = 'Za darmo z Hammer+: ' + on.length + ' z ' + all + ' rzeczy katalogu' + (moved ? ' · ' + moved + ' inaczej niż domyślnie' : ' – zestaw domyślny') + '. Resztę gracz z Hammer+ kupuje ' + ($('shop-plus-percent').value > 0 ? 'o ' + $('shop-plus-percent').value + '% taniej.' : 'w normalnej cenie.');
+      $('shop-plus-sum').textContent = 'Z Hammer+ gracz nosi: ' + on.length + ' z ' + all + ' rzeczy katalogu' + (moved ? ' · ' + moved + ' inaczej niż domyślnie' : ' – wszystko oprócz tytułów i limitowanych') + '. Na zawsze kupuje ' + ($('shop-plus-percent').value > 0 ? 'o ' + $('shop-plus-percent').value + '% taniej.' : 'w normalnej cenie.');
     }
     $('shop-plus-default').addEventListener('click', function () {
       document.querySelectorAll('#shop-things input[data-plus]').forEach(function (n) { if (n.hasAttribute('data-fixed')) return; n.checked = Boolean(n.dataset.default); n.closest('.shop-thing').classList.remove('moved'); });
       shopPlusSum();
+    });
+    /* „Przekuwanie”: switched on, and the price of each extra (src/web/reforge.js) – an empty field is the standard price */
+    var REFORGE = ['color', 'glow', 'specks', 'text'];
+    $('shop-reforge-form').addEventListener('submit', function (event) {
+      event.preventDefault();
+      var body = { on: $('reforge-on').checked };
+      REFORGE.forEach(function (k) { body[k] = $('reforge-' + k).value.trim() === '' ? null : Number($('reforge-' + k).value); });
+      busy(event.target, api('PUT', 'shop/settings', { reforge: body })).then(function () { toast('Ceny przekuwania zapisane – launcher pokaże je przy następnym otwarciu kuźni.'); return loaders.sklep(); }).catch(oops);
     });
     $('shop-prices-form').addEventListener('submit', function (event) {
       event.preventDefault();
