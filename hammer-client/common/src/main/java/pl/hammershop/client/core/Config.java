@@ -135,6 +135,8 @@ public final class Config {
     public transient Map<String, String> itemSkins = Map.of();
     /** The title over the nickname and the entrance picked in the launcher, slot → id ({@link Styles#WORN}): worn like the item skins – see Styles.own. */
     public transient Map<String, String> styles = Map.of();
+    /** „Przekuwanie”: how the things worn now were reforged, slot → colour, glow, specks, letters – see Forge.of. */
+    public transient Map<String, Forge.Mark> forge = Map.of();
     /** The launcher copies screenshots and sends them to the gallery for the game (its "share": true, 1.0.4 on) – see ScreenshotShare. */
     public transient boolean share;
     /** Base of the shop's launcher API ("https://…/api/launcher") – capes of other players come from there; "" = none. */
@@ -312,6 +314,7 @@ public final class Config {
             worn = Map.of();
             itemSkins = Map.of();
             styles = Map.of();
+            forge = Map.of();
             unlocked = owned;
             plusSet = covered;
             launcherFriends = friends(o);
@@ -363,6 +366,7 @@ public final class Config {
             itemSkins = ItemSkins.parse(look);
             styles = Styles.parse(look);
         }
+        forge = Forge.parse(o.get("forge"));
     }
 
     private static final java.util.List<String> OPTION_KEYS = java.util.List.of("maxFps", "renderDistance", "simulationDistance", "particles", "entityShadows");
