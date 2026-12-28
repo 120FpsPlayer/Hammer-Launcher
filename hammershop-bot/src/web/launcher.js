@@ -43,7 +43,7 @@
  *                         A cape or cosmetic the account holds through a code („Mam kod”, src/web/codes.js) can be worn
  *                         both ways, also without Hammer+: an item cape is "item/<key>" (a picture – older Hammer Clients
  *                         are told the Hammer cape; newer ones download GET items/<key>.png), kept for as long as the item.
- *   POST items/redeem     header X-Minecraft-Token, { code } → { item, already, items, unlocked } – Skórka → „Mam kod”:
+ *   POST items/redeem     header X-Minecraft-Token, { code } → { item, already, items, unlocked } – Szafa → „Mam kod”:
  *                         the item on that code goes to this Minecraft account (its limits: how many people, Hammer+ only,
  *                         only some nicks, until when). 10 tries a minute per address.
  *                         A gift code („Kod-prezent”, src/web/giftcodes.js) is entered in the same field and answers also
@@ -599,8 +599,8 @@ async function minecraftProfile(token) {
  */
 function notForShop(codeRaw) {
   const gift = giftcodes.byCode(codeRaw);
-  if (gift) return giftcodes.givesMoney(gift) ? null : [409, 'Ten kod daje wygląd, a nie młotki ani Hammer+ – wpisz go w Skórka → „Mam kod”.'];
-  if (codes.itemByCode(codeRaw)) return [409, 'To kod na przedmiot – wpisz go w Skórka → „Mam kod”.'];
+  if (gift) return giftcodes.givesMoney(gift) ? null : [409, 'Ten kod daje wygląd, a nie młotki ani Hammer+ – wpisz go w Szafa → „Mam kod”.'];
+  if (codes.itemByCode(codeRaw)) return [409, 'To kod na przedmiot – wpisz go w Szafa → „Mam kod”.'];
   const promo = codes.findPromo(codeRaw);
   if (promo?.kind === 'creator') return [409, 'To kod twórcy – wpisz go w okienku przed płatnością albo w „Wspieraj twórcę” na górze Sklepu.'];
   if (promo) return [409, 'To kod promocyjny – wpisz go w okienku przed płatnością, gdy kupujesz Hammer+, młotki albo ofertę.'];
@@ -1208,7 +1208,7 @@ async function api(req, res, url, { send, fail, limited, featured, publicUrl = (
     const needsCode = (cape !== null && !FREE_CAPES.includes(cape)) || wearsCosmetics(look);
     const mc = needsCode ? await minecraftAccount(minecraftToken) : null;
     const capeUntil = cape !== null && !FREE_CAPES.includes(cape) ? codes.capeUntil(mc, cape) : null;
-    if (cape !== null && !FREE_CAPES.includes(cape) && capeUntil === null) return fail(res, 403, codes.isItemCape(cape) ? 'Tę pelerynę dostaje się kodem – wpisz go na stronie Skórka → „Mam kod”.' : refusalOf(['cape', cape], false));
+    if (cape !== null && !FREE_CAPES.includes(cape) && capeUntil === null) return fail(res, 403, codes.isItemCape(cape) ? 'Tę pelerynę dostaje się kodem – wpisz go na stronie Szafa → „Mam kod”.' : refusalOf(['cape', cape], false));
     const lookUntil = wearsCosmetics(look) ? lookThroughCodes(mc, look) : null;
     if (wearsCosmetics(look) && lookUntil === null) return fail(res, 403, refusalOf(notWearable(mc, look, false), false));
     const owner = mc ?? (await minecraftAccount(minecraftToken));
@@ -1286,7 +1286,7 @@ async function api(req, res, url, { send, fail, limited, featured, publicUrl = (
     const look = withoutLentTitle(who.mc, cosmeticsBody(body.cosmetics), launcherVersion(req.headers['user-agent'])); // checked before anything is stored
     // An item cape (a picture on a code) is not part of Hammer+: only who holds it, for as long as they hold it.
     const itemUntil = codes.isItemCape(cape) ? codes.capeUntil(who.mc, cape) : null;
-    if (codes.isItemCape(cape) && itemUntil === null) return fail(res, 403, 'Tę pelerynę dostaje się kodem – wpisz go na stronie Skórka → „Mam kod”.');
+    if (codes.isItemCape(cape) && itemUntil === null) return fail(res, 403, 'Tę pelerynę dostaje się kodem – wpisz go na stronie Szafa → „Mam kod”.');
     // Hammer+ lends its set (src/web/plusset.js): any other cape or cosmetic only who holds it – bought, a code, a prize.
     const ownUntil = cape !== null && !codes.isItemCape(cape) && !plusCape(cape) ? codes.capeUntil(who.mc, cape) : null;
     if (cape !== null && !codes.isItemCape(cape) && !plusCape(cape) && ownUntil === null) return fail(res, 403, refusalOf(['cape', cape], true));

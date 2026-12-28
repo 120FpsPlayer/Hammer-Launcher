@@ -172,7 +172,7 @@ const TOOLS = [
   {
     name: 'przedmiot_na_kod',
     description:
-      `Przygotuj przedmiot na kod: gracz wpisuje kod w Hammer Launcherze (Skórka → „Mam kod”) i dostaje jedną rzecz na swoje konto – bez Hammer+: tytuł (rangę) nad nickiem, wejście z efektem, graffiti, ubranie, dodatek, pelerynę, skórkę przedmiotu albo emotkę. ${CARD} ` +
+      `Przygotuj przedmiot na kod: gracz wpisuje kod w Hammer Launcherze (Szafa → „Mam kod”) i dostaje jedną rzecz na swoje konto – bez Hammer+: tytuł (rangę) nad nickiem, wejście z efektem, graffiti, ubranie, dodatek, pelerynę, skórkę przedmiotu albo emotkę. ${CARD} ` +
       'Kilka rzeczy naraz, młotki albo Hammer+ → kod_prezent. Pelerynę albo skina z obrazka robi się w Panel admina → Kody (tam wgrywa się obrazek) – wtedy powiedz to właścicielowi zamiast przygotowywać kartę.',
     strict: true,
     input_schema: object({
@@ -252,7 +252,7 @@ const TOOLS = [
       wymagana_rola: str('Przy start: nazwa roli, którą trzeba mieć, żeby dołączyć, albo ""'),
       min_zaproszen: int('Przy start: ile ważnych zaproszeń trzeba mieć (0 = bez wymogu)'),
       ping: bool('Przy start: czy pingnąć rolę Ping giveaway'),
-      jako_kod: bool('Przy start: nagroda jako kod-prezent – każdy zwycięzca dostaje jednorazowy kod i wpisuje go w launcherze (Skórka → „Mam kod”), bez podawania nicku; zwykle true'),
+      jako_kod: bool('Przy start: nagroda jako kod-prezent – każdy zwycięzca dostaje jednorazowy kod i wpisuje go w launcherze (Szafa → „Mam kod”), bez podawania nicku; zwykle true'),
       tylko_premium: bool('Przy start: true = dołączyć mogą tylko gracze z Minecraft premium (konto Minecraft połączone z Discordem na stronie) – zwykle true; false = każdy, gdy nagroda nie jest z launchera. Przy losuj_ponownie: true = wymień tylko zwycięzców bez Minecraft premium (po jednym nowym za każdego), inaczej false'),
     }),
   },
@@ -260,7 +260,7 @@ const TOOLS = [
     name: 'kod_prezent',
     description:
       `Przygotuj kod-prezent: jeden kod, który daje naraz młotki 🔨, Hammer+ na dni albo na zawsze i rzeczy z launchera (tytuły nad nickiem, wejścia, graffiti, ubrania, peleryny, skrzydła, emotki, skórki przedmiotów…) lub przedmioty na kod z „Kodów” – np. paczkę kosmetyków albo jedną kosmetykę. ${CARD} ` +
-      'Gracz wpisuje kod w Hammer Launcherze (Skórka → „Mam kod”) i wszystko trafia na konto Minecraft zalogowane w launcherze. Każde konto może użyć kodu raz; ile osób – ile_osob. Kod jest do rozdania (np. w konkursie, w nagrodę), nie zamienia się go na pieniądze. Nazwy rzeczy: giveaway_discord z operacją "nagrody".',
+      'Gracz wpisuje kod w Hammer Launcherze (Szafa → „Mam kod”) i wszystko trafia na konto Minecraft zalogowane w launcherze. Każde konto może użyć kodu raz; ile osób – ile_osob. Kod jest do rozdania (np. w konkursie, w nagrodę), nie zamienia się go na pieniądze. Nazwy rzeczy: giveaway_discord z operacją "nagrody".',
     strict: true,
     input_schema: object({
       nagrody: str('Co daje kod, po przecinku – „1000 młotków”, „Hammer+ 30 dni” / „Hammer+ na zawsze”, rzeczy z launchera jako „Rodzaj: Nazwa” (np. „Tytuł nad nickiem: Legenda”), przedmioty na kod po nazwie albo kodzie'),

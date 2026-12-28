@@ -450,7 +450,7 @@
 
   /**
    * The preview of a thing of „Styl”: the title over the player's own figure, the entrance around it, the graffiti on a
-   * wall of blocks. half: the figure to the waist (Skórka → Styl), else the whole of it.
+   * wall of blocks. half: the figure to the waist (Szafa → Styl), else the whole of it.
    */
   function styleStage(kind, id, name = '') {
     if (kind === 'spray') return h('div.shop-stage.k-spray.sty-wall', sprayPic(id, '.big'));

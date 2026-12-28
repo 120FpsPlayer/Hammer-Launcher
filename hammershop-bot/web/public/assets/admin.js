@@ -2361,7 +2361,7 @@
       say('item-error', '');
       var editing = k.itemEditing;
       busy(event.target, editing ? api('PUT', 'codes/items/' + editing, f) : api('POST', 'codes/items', f)).then(function (r) {
-        toast(editing ? 'Zapisano „' + r.item.name + '”.' : 'Gotowe – kod ' + r.item.code + ' działa w launcherze: Skórka → „Mam kod”.');
+        toast(editing ? 'Zapisano „' + r.item.name + '”.' : 'Gotowe – kod ' + r.item.code + ' działa w launcherze: Szafa → „Mam kod”.');
         itemReset();
         return loaders.kody();
       }, function (err) { say('item-error', err.message); }).catch(oops);
@@ -2448,7 +2448,7 @@
       var g = gift.made;
       box.appendChild(el('p', { class: 'small', text: 'Gotowe – nowy kod-prezent „' + g.name + '”:' }));
       box.appendChild(el('div', { class: 'row' }, [el('code', { class: 'code-big', text: g.code }), el('button', { class: 'btn small primary', type: 'button', text: 'Kopiuj kod', onclick: function () { copy(g.code, 'Kod skopiowany.'); } })]));
-      box.appendChild(el('p', { class: 'muted small', text: 'Gracz wpisuje go w Hammer Launcherze: Skórka → „Mam kod”.' }));
+      box.appendChild(el('p', { class: 'muted small', text: 'Gracz wpisuje go w Hammer Launcherze: Szafa → „Mam kod”.' }));
     }
     var GIFT_STATE = { active: 'on', off: 'off', expired: 'expired', used: 'used' };
     function drawGifts() {
@@ -2551,7 +2551,7 @@
           ['gift-name', 'gift-code', 'gift-until', 'gift-note', 'gift-hammers', 'gift-plus-days', 'gift-search'].forEach(function (id) { $(id).value = ''; });
           $('gift-max').value = '1';
           gift.query = '';
-          toast('Gotowe – kod ' + r.gift.code + ' działa w launcherze: Skórka → „Mam kod”.');
+          toast('Gotowe – kod ' + r.gift.code + ' działa w launcherze: Szafa → „Mam kod”.');
           return loaders.kody();
         }, function (err) { say('gift-error', err.message); }).catch(oops);
       };
@@ -3032,7 +3032,7 @@
         var coinsAll = hammersAll(body);
         if (coinsAll) notes.push('Razem najwyżej ' + coins(coinsAll) + ' 🔨 dla ' + w + ' ' + (w === 1 ? 'zwycięzcy' : 'zwycięzców') + '.');
         notes.push($('gw-as-code').checked
-          ? 'Każdy zwycięzca dostanie swój kod-prezent z tym zestawem – bez nicku, wpisze go w launcherze (Skórka → „Mam kod”). Rzecz, którą konto już ma, nie dubluje się.'
+          ? 'Każdy zwycięzca dostanie swój kod-prezent z tym zestawem – bez nicku, wpisze go w launcherze (Szafa → „Mam kod”). Rzecz, którą konto już ma, nie dubluje się.'
           : 'Bot wyda każdą część raz, na konto Minecraft, które poda zwycięzca. Rzecz, którą konto już ma, nie dubluje się.');
       }
       $('gw-total').textContent = notes.join(' ');

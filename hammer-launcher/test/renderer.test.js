@@ -1068,7 +1068,7 @@ ui('Samouczek waits for the window on top („Co nowego” after an update) and 
   });
 });
 
-ui('Skórka → „Mam kod” with a gift code: one window shows the młotki, Hammer+ and every thing – the wallet, Hammer+ and the wardrobe follow; entered again it says so', async () => {
+ui('Szafa → „Mam kod” with a gift code: one window shows the młotki, Hammer+ and every thing – the wallet, Hammer+ and the wardrobe follow; entered again it says so', async () => {
   await withLauncher({}, async ({ page, nav, until }) => {
     await nav('Skórka');
     assert.equal(await page.evaluate(() => window.HS.plusOn()), false, 'no Hammer+ before the code');
@@ -1135,7 +1135,7 @@ ui('„Prezent dla Ciebie!”: what the team gave comes up by itself, once, neve
   });
 });
 
-ui('Skórka → „Mam kod”: a title, clothes, an entrance and a graffiti on a code – each with its own name and picture, put on at once', async () => {
+ui('Szafa → „Mam kod”: a title, clothes, an entrance and a graffiti on a code – each with its own name and picture, put on at once', async () => {
   await withLauncher({}, async ({ page, nav, until }) => {
     await nav('Skórka');
     await page.locator('.wd-panel [data-tab="codes"]').click();
@@ -1335,7 +1335,7 @@ ui('Sklep → „Hammer+ i młotki”: „Mam kod” right above „Zaproś znaj
     assert.equal(await page.locator('.sm-mycode-input').inputValue(), 'KORONA');
     await page.locator('.sm-mycode-form .btn.gold').click();
     await until(() => document.querySelector('.sm-mycode-card .shop-code-error:not([hidden])'));
-    assert.equal(await say(), 'To kod na przedmiot – wpisz go w Skórka → „Mam kod”.');
+    assert.equal(await say(), 'To kod na przedmiot – wpisz go w Szafa → „Mam kod”.');
     await page.locator('.sm-mycode-input').fill('stream10');
     await page.locator('.sm-mycode-form .btn.gold').click();
     await until(() => document.querySelector('.sm-mycode-card .shop-code-error:not([hidden])')?.textContent.includes('kod twórcy'));
@@ -1371,7 +1371,7 @@ ui('Sklep → „Hammer+ i młotki”: „Mam kod” right above „Zaproś znaj
     assert.equal(await page.locator('.modal-foot .btn', { hasText: 'Do Szafy' }).count(), 1);
     await page.locator('.modal-foot .btn', { hasText: 'Super!' }).click();
     await until(() => !document.querySelector('.modal') && document.querySelector('.sm-mycode-card .sm-mycode-got:not([hidden])')?.textContent.startsWith('Kod-prezent:'));
-    // Skórka → „Mam kod” sends a Hammer+ code here
+    // Szafa → „Mam kod” sends a Hammer+ code here
     await page.locator('.sm-mycode-hint .link-btn').click();
     await until(() => document.querySelector('.wd-code.on'));
     await page.locator('.code-redeem .input').fill('HP1.abc');
@@ -1496,7 +1496,7 @@ ui('Znajomi → „Dołącz do gry” for a friend with an older launcher: no ve
   });
 });
 
-/* ── the wardrobe (22 December): clothes, a thing on the face and the back, an aura – Skórka → Dodatki and the Sklep's shelves ── */
+/* ── the wardrobe (22 December): clothes, a thing on the face and the back, an aura – Szafa → Dodatki and the Sklep's shelves ── */
 /* ── „Edycja limitowana” (js/limited.js) ── */
 ui('Edycje limitowane: the countdown in words – days and hours, hours and minutes, the last hour in minutes; warmer on the last day; Polish plurals and English', async () => {
   const said = async (lang) => {

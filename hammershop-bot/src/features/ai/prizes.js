@@ -36,7 +36,7 @@
  *
  * „Nagroda jako kod” (gw.asCode): no nick at all – the winner's place becomes a one-use gift code (src/web/giftcodes.js
  * forWinner, under the win's key – asked again, the same code), shown on screen / in the ticket and sent by DM; the
- * winner types it in Hammer Launcher (Skórka → „Mam kod”) and everything goes onto the account signed in there.
+ * winner types it in Hammer Launcher (Szafa → „Mam kod”) and everything goes onto the account signed in there.
  *   claims[userId] = { status: 'granted', at, ticket, place, giftId, route?, dm? }
  */
 
@@ -146,7 +146,7 @@ function describeGiveaway(gw, userId = null) {
     const mine = giveaways.rewardsFor(gw, userId);
     if (foreverOnly(gw, userId)) return FOREVER_ONLY;
     if (!mine.length) return 'nagroda spoza listy – wyda zespół';
-    return `${mine.map(rewardsLib.partWords).join(' + ')}${giveaways.plusSkipped(gw, userId) ? WITHOUT_PLUS : ''} – jako kod-prezent: bot daje go od razu (w tickecie i w wiadomości prywatnej), nick nie jest potrzebny; autor wpisuje kod w Hammer Launcherze: Skórka → „Mam kod”`;
+    return `${mine.map(rewardsLib.partWords).join(' + ')}${giveaways.plusSkipped(gw, userId) ? WITHOUT_PLUS : ''} – jako kod-prezent: bot daje go od razu (w tickecie i w wiadomości prywatnej), nick nie jest potrzebny; autor wpisuje kod w Hammer Launcherze: Szafa → „Mam kod”`;
   }
   if (gw.rewards) {
     const mine = giveaways.rewardsFor(gw, userId);

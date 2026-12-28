@@ -220,7 +220,8 @@ class CodeItemsTest {
             assertEquals(new Cosmetics.Look(null, null, null, null, null, t.id()), Cosmetics.own(owned, false), "the trail and nothing else");
             // without the "unlocked" entry – or without Hammer+ – it is not worn
             assertNull(Cosmetics.own(launcher("{" + worn + "}"), false).trail(), t.id());
-            assertEquals(t.id(), Cosmetics.own(launcher("{" + worn + "}"), true).trail(), "Hammer+ allows every trail");
+            // Hammer+ lends every trail but a season's: that one is won, also with Hammer+
+            assertEquals(t.season() > 0 ? null : t.id(), Cosmetics.own(launcher("{" + worn + "}"), true).trail(), t.id() + " with Hammer+");
         }
         String worn = "\"plus\":{\"active\":false},\"cosmetics\":{\"trail\":\"rainbow\"}";
         // another trail owned, the trail owned in another slot, a broken list, an id that is no trail: nothing

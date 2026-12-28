@@ -36,7 +36,7 @@ const { container, text, divider, btn, row, header, v2, linkBtn, channelUrl } = 
  *   asCode           (the panel's „Nagroda jako kod”, on by default there, in /giveaway and in Hammer AI) the winner gets
  *                    the prize as a one-use gift code („Kod-prezent”, src/web/giftcodes.js) instead of naming a
  *                    Minecraft account: „Odbierz nagrodę” shows the code (and sends it by DM), the winner types it in
- *                    Hammer Launcher → Skórka → „Mam kod”. Its prize is always the `rewards` list (młotki and Hammer+
+ *                    Hammer Launcher → Szafa → „Mam kod”. Its prize is always the `rewards` list (młotki and Hammer+
  *                    given beside it join it). Giveaways made before keep the nick.
  */
 
@@ -121,7 +121,7 @@ function card(guild, gw) {
   }
   if (rewardsLib.hasAny(gw.rewards)) {
     const said = rewardsLib.discordLines(gw.rewards, gw.winnersCount).map((l) => mlotki(guild, l));
-    lines.splice(1, 0, ...said, gw.asCode ? '-# Zwycięzca dostanie kod-prezent – wpisze go w Hammer Launcherze: Skórka → „Mam kod”.' : '-# Bot wyda nagrodę sam – na konto Minecraft, które poda zwycięzca.');
+    lines.splice(1, 0, ...said, gw.asCode ? '-# Zwycięzca dostanie kod-prezent – wpisze go w Hammer Launcherze: Szafa → „Mam kod”.' : '-# Bot wyda nagrodę sam – na konto Minecraft, które poda zwycięzca.');
   }
   if (gw.requiredRoleId) lines.push(`**Wymagana rola:** <@&${gw.requiredRoleId}>`);
   if (gw.buyersOnly) lines.push(`${e(guild, 'cart')} Tylko dla klientów`);
@@ -638,7 +638,7 @@ function resultsText(guild, gw, winners, { reroll, rewardType }) {
   }
   const coins = rewardsLib.onlyHammers(gw.rewards);
   const how = gw.asCode && prizesLib.direct(gw)
-    ? 'Kliknij **Odbierz nagrodę** – dostaniesz **kod-prezent** (na ekranie i w wiadomości prywatnej) i wpiszesz go w Hammer Launcherze: **Skórka → „Mam kod”**. Nick nie jest potrzebny. Masz na to **48 godzin**.'
+    ? 'Kliknij **Odbierz nagrodę** – dostaniesz **kod-prezent** (na ekranie i w wiadomości prywatnej) i wpiszesz go w Hammer Launcherze: **Szafa → „Mam kod”**. Nick nie jest potrzebny. Masz na to **48 godzin**.'
     : prizesLib.direct(gw)
     ? `Kliknij **${coins ? 'Odbierz młotki' : 'Odbierz nagrodę'}** i podaj swój nick Minecraft (Java Edition) – bot od razu wyda ${coins ? 'młotki' : 'nagrodę'} na to konto. Masz na to **48 godzin**.`
     : rewardType

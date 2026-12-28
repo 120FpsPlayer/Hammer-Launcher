@@ -278,6 +278,7 @@ class PerfTest {
         assertTrue(kept > 1700 && kept < 2300, "about half stay: " + kept);
         // the „Cząsteczki” module still has its say
         module("particles").setEnabled(true);
+        set("particles", "particle_amount", 1f); // (its own share is a chance too: 60 % unless changed)
         set("particles", "particle_explosions", false);
         set("turbo", "turbo_particles", 1f);
         assertFalse(Hammer.particle("explosion"));

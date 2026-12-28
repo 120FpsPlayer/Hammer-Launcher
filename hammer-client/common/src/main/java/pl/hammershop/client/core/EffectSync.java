@@ -17,7 +17,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The effects one also picks in the launcher (Skórka → „Efekty”, Hammer Launcher 2.0.6): kill and hit effects, the
+ * The effects one also picks in the launcher (Szafa → „Efekty”, Hammer Launcher 2.0.6): kill and hit effects, the
  * sword trail, „Energia”, the jump ring, the dissolve and the colour of the enchantment glint – the same switches and
  * options as in the module panel, in both places, whichever was touched last.
  *

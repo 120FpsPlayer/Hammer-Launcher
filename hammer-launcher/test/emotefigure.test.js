@@ -1,6 +1,6 @@
 'use strict';
 
-/* Emotki na żywo (src/renderer/js/emotefigure.js): the player's own skin doing an emote in the Sklep and on Skórka →
+/* Emotki na żywo (src/renderer/js/emotefigure.js): the player's own skin doing an emote in the Sklep and on Szafa →
    „Emotki”; a duo emote with Hammer Bot.
    - the baked emotes (assets/emotes/rigs.js, written by hammer-client's EmoteBakeTest) cover every emote the launcher
      shows, for its whole length, and the points the game's side worked out agree with the numbers in the file;

@@ -90,7 +90,7 @@ async function contestGift({ discordId, code, parts, contest, place }) {
   c.addTextDisplayComponents(
     text(
       require('../lib/theme').mlotki(guild, `**Co w nim jest:** ${words}\n`) +
-        '**Jak go użyć:** Hammer Launcher → **Skórka** → **„Mam kod”** → wklej kod – wszystko trafi na konto Minecraft, na którym jesteś zalogowany(-a) w launcherze.\n' +
+        '**Jak go użyć:** Hammer Launcher → **Szafa** → **„Mam kod”** → wklej kod – wszystko trafi na konto Minecraft, na którym jesteś zalogowany(-a) w launcherze.\n' +
         '-# Kod działa raz, na jednym koncie.',
     ),
   );

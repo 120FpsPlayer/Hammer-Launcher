@@ -528,7 +528,7 @@ test('the panel: „Nagroda jako kod” ticked makes the bot-given prizes a gift
   assert.equal(coded.status, 200, JSON.stringify(coded.body));
   const gw = stored(guild).find((g) => g.id === coded.body.started.id);
   assert.equal(gw.asCode, true);
-  assert.match(textOf(ch(guild, 'giveaways').messageList.at(-1).body), /Zwycięzca dostanie kod-prezent – wpisze go w Hammer Launcherze: Skórka → „Mam kod”/);
+  assert.match(textOf(ch(guild, 'giveaways').messageList.at(-1).body), /Zwycięzca dostanie kod-prezent – wpisze go w Hammer Launcherze: Szafa → „Mam kod”/);
   assert.equal(coded.body.giveaways.find((g) => g.id === gw.id).asCode, true, 'the list says so');
   // unticked (or an admin page from before that does not send it): the winner names the Minecraft account
   const nick = await call('POST', 'giveaways', { who: 'admin', body: { prize: '', duration: '1h', ping: false, asCode: false, rewards: { all: [{ type: 'thing', key: 'wings/angel' }] } } });

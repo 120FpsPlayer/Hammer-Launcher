@@ -1022,7 +1022,7 @@ async function finishClaim(interaction, ticket, gwId, nick) {
   if (r.result === 'granted' && r.gift) {
     const dm = await deliverGift(channel, ticket, r);
     await refreshPanel(channel);
-    return reply(interaction, `Gotowe! Twój kod-prezent jest w tickecie${dm ? ' i w Twoich wiadomościach prywatnych' : ' – wiadomość prywatna nie doszła, więc zachowaj go stamtąd'}. Wpisz go w Hammer Launcherze: Skórka → „Mam kod”.`);
+    return reply(interaction, `Gotowe! Twój kod-prezent jest w tickecie${dm ? ' i w Twoich wiadomościach prywatnych' : ' – wiadomość prywatna nie doszła, więc zachowaj go stamtąd'}. Wpisz go w Hammer Launcherze: Szafa → „Mam kod”.`);
   }
   if (r.result === 'granted' && r.parts) {
     const dm = await deliverRewards(channel, ticket, r);

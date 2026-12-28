@@ -1,6 +1,6 @@
 'use strict';
 
-/* „Efekty” (Skórka → Efekty): the list from the mod, what is picked, and both directions of the link with the game. */
+/* „Efekty” (Szafa → Efekty): the list from the mod, what is picked, and both directions of the link with the game. */
 
 const test = require('node:test');
 const assert = require('node:assert/strict');

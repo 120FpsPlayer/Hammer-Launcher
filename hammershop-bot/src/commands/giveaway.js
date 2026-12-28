@@ -118,7 +118,7 @@ module.exports = {
       // Without Manage Server new joins have no inviter – min_invites would only count the invites from before.
       const blind = gw.minInvites && !invites.isReadable(guild.id) ? '\n⚠️ Nie widzę zaproszeń tego serwera (potrzebuję uprawnienia **Zarządzanie serwerem**) – do czasu naprawy nowe zaproszenia nie są liczone.' : '';
       const coins = gw.rewards
-        ? mlotki(guild, `\n🎁 Bot wyda sam – ${gw.asCode ? 'jako kod-prezent do wpisania w launcherze (Skórka → „Mam kod”)' : 'na konto Minecraft, które poda zwycięzca'}: ${rewardsLib.summary(gw.rewards, gw.winnersCount)}${rewardsLib.paysHammers(gw.rewards) ? ` (razem najwyżej ${giveaways.hammersText(rewardsLib.hammersTotal(gw.rewards, gw.winnersCount))})` : ''}.`)
+        ? mlotki(guild, `\n🎁 Bot wyda sam – ${gw.asCode ? 'jako kod-prezent do wpisania w launcherze (Szafa → „Mam kod”)' : 'na konto Minecraft, które poda zwycięzca'}: ${rewardsLib.summary(gw.rewards, gw.winnersCount)}${rewardsLib.paysHammers(gw.rewards) ? ` (razem najwyżej ${giveaways.hammersText(rewardsLib.hammersTotal(gw.rewards, gw.winnersCount))})` : ''}.`)
         : giveaways.hammersOf(gw)
           ? `\n${e(guild, 'mlotek')} Każdy zwycięzca dostanie **${giveaways.hammersText(gw.hammers)}** – bot wpłaci je sam na konto Minecraft, które poda zwycięzca (razem najwyżej ${giveaways.hammersText(gw.hammers * gw.winnersCount)}).`
           : '';

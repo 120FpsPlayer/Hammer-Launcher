@@ -1716,13 +1716,19 @@ void main() {
   }
   const STILL = 640; // (a moment that looks good standing still)
 
-  let last = 0;
+  let last = 0; // when the loop's last frame was – 0: it has just begun
+  let drew = false; // a figure was drawn in it
+  let restTill = 0;
   const gaps = [];
   /** Too slow for this computer for a while: a step down in what is drawn. */
   function pace(now) {
-    const gap = now - last;
+    const gap = last ? now - last : 0;
     last = now;
-    if (tune.fixed || gap > 250) return;
+    // A frame with the figure in it that kept the whole window waiting: the window gets its time back before the next one,
+    // so on a computer without a graphics card the figure moves in slow steps and everything else stays quick.
+    if (drew && gap > 45) restTill = now + Math.min(900, gap * 2.5);
+    drew = false;
+    if (tune.fixed || !gap || gap > 2000) return; // (the loop has just begun again, or the window was away)
     gaps.push(gap);
     if (gaps.length < 50) return;
     const mid = gaps.sort((a, b) => a - b)[25];
@@ -1749,7 +1755,7 @@ void main() {
       }
       moving = true;
       drift(st);
-      if (tune.slow && odd) continue;
+      if (st.painted && (now < restTill || (tune.slow && odd))) continue;
       st.t0 ||= now - STILL;
       if (Math.abs(st.push) > 0.0004 && !st.dragging) {
         st.spin += st.push;
@@ -1760,6 +1766,7 @@ void main() {
         if (Math.abs(st.spin) < 0.004) Object.assign(st, { spin: 0, back: false });
       }
       paint(st, now);
+      drew = true;
     }
     if (moving && !held()) raf = requestAnimationFrame(tick);
     else rest();
@@ -1810,7 +1817,10 @@ void main() {
       for (const st of stages) settle(st);
       return rest();
     }
-    raf ||= requestAnimationFrame(tick);
+    if (!raf) {
+      last = 0;
+      raf = requestAnimationFrame(tick);
+    }
     return undefined;
   }
 

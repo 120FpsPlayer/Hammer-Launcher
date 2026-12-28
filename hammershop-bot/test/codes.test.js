@@ -2,7 +2,7 @@
 
 // „Kody” on Hammer Launcher's site (src/web/codes.js): promo and creator codes for Hammer+ bought on the website (the
 // window's new price, the payment page charges the same, the use counts once it is paid, the limits), and items on a
-// code a player types in the launcher (Skórka → „Mam kod”): a cape from a picture, Hammer+ cosmetics and emotes
+// code a player types in the launcher (Szafa → „Mam kod”): a cape from a picture, Hammer+ cosmetics and emotes
 // without Hammer+ – with how many people, which nicks, Hammer+ only and until when. A creator code can pay its creator
 // młotki for every purchase and work on packs of młotki bought in the launcher. Over real HTTP against a local copy of
 // the website, with fake Discord, Stripe and Mojang.

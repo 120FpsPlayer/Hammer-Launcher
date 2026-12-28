@@ -1868,7 +1868,7 @@ function mock() {
         const typed = String(code).trim().toUpperCase();
         window.__promoAsked = (window.__promoAsked ?? 0) + 1;
         if (typed === 'ZIMA10') throw new Error(all === true ? 'Ten kod nie działa na nic, co jest teraz w Sklepie.' : 'Ten kod działa na Hammer+ kupowany na stronie – wpisz go tam, w okienku zakupu.');
-        if (typed !== 'STREAM10') throw new Error(all === true ? 'Nie ma takiego kodu twórcy ani promocyjnego – sprawdź pisownię. Kod na przedmiot albo kod-prezent wpiszesz w Skórka → „Mam kod”.' : 'Nie ma takiego kodu – sprawdź pisownię.');
+        if (typed !== 'STREAM10') throw new Error(all === true ? 'Nie ma takiego kodu twórcy ani promocyjnego – sprawdź pisownię. Kod na przedmiot albo kod-prezent wpiszesz w Szafa → „Mam kod”.' : 'Nie ma takiego kodu – sprawdź pisownię.');
         // every product with its own percent (the owner sets them with the code)
         const packs = [{ id: 'p1000', price: 1000, discount: 100, total: 900, text: '9,00 zł', percent: 10 }, { id: 'p2500', price: 2200, discount: 330, total: 1870, text: '18,70 zł', percent: 15 }];
         if (all !== true) return { code: 'STREAM10', label: '−10% do −15%', creator: 'StreamerPL', packs };
@@ -1975,7 +1975,7 @@ function mock() {
         if (typed === GIFT_CODE) return giftRedeem();
         // the Sklep's „Mam kod” (from: 'shop'): only młotki / Hammer+ – the website's words (src/web/launcher.js notForShop)
         if (opts?.from === 'shop') {
-          if (CODE_ITEMS[typed]) throw new Error('To kod na przedmiot – wpisz go w Skórka → „Mam kod”.');
+          if (CODE_ITEMS[typed]) throw new Error('To kod na przedmiot – wpisz go w Szafa → „Mam kod”.');
           if (typed === 'STREAM10') throw new Error('To kod twórcy – wpisz go w okienku przed płatnością albo w „Wspieraj twórcę” na górze Sklepu.');
         }
         const make = CODE_ITEMS[typed];

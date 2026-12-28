@@ -13,7 +13,7 @@
   "private": true,
   "scripts": {
     "start": "electron .",
-    "test": "node --test \"test/*.test.js\"",
+    "test": "node scripts/test.js",
     "preview": "node scripts/preview.js",
     "preview:en": "node scripts/preview.js preview-en 1 --lang=en",
     "live-check": "node scripts/live-check.js",

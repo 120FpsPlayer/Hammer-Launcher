@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * Draws „Hammer Bot” – the buddy who plays the other half of a duo emote in the launcher's previews (Sklep, Skórka →
+ * Draws „Hammer Bot” – the buddy who plays the other half of a duo emote in the launcher's previews (Sklep, Szafa →
  * „Emotki”): a friendly robot in the launcher's own colours – dark plates, orange and gold trim, a glowing visor and
  * our hammer on the chest and on the back. A plain 64×64 Minecraft skin (wide arms, both layers), our own art, pixel
  * by pixel from this file.

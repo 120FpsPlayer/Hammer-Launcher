@@ -262,7 +262,7 @@ async function claimPrize(ctx, input) {
         const dm = await ctx.deliverGift(r);
         return done({
           wydano: `Kod-prezent (${r.gift.parts.map((p) => require('../giveawayrewards').partWords(p)).join(', ')}) – bot wysłał go w tickecie${dm ? ' i w wiadomości prywatnej' : '; wiadomość prywatna nie doszła (zamknięte DM), więc autor musi zachować kod z ticketu'}.`,
-          dalej: 'Potwierdź krótko i przypomnij: Hammer Launcher → Skórka → „Mam kod” → wklej – wszystko trafi na konto Minecraft zalogowane w launcherze. Kod działa raz. Nie przepisuj kodu.',
+          dalej: 'Potwierdź krótko i przypomnij: Hammer Launcher → Szafa → „Mam kod” → wklej – wszystko trafi na konto Minecraft zalogowane w launcherze. Kod działa raz. Nie przepisuj kodu.',
         });
       }
       if (r.parts) return grantedRewards(ctx, r);

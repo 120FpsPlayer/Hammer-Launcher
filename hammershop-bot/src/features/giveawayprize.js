@@ -18,7 +18,7 @@
  *   by itself). The custom id stays gwc:claim:<id>, so the cards posted before keep working.
  *
  *   „Nagroda jako kod” (gw.asCode): the same button gives no window – the winner gets a one-use gift code at once,
- *   on screen and by DM (giftText / giftByDm), and types it in Hammer Launcher → Skórka → „Mam kod”. Clicked again,
+ *   on screen and by DM (giftText / giftByDm), and types it in Hammer Launcher → Szafa → „Mam kod”. Clicked again,
  *   it shows the same code.
  *
  * The other route is the 🎁 „Odbierz nagrodę” ticket (src/features/aiassistant.js). Both write the same claim record,
@@ -93,7 +93,7 @@ async function codeByDm(guild, userId, r) {
   return dm;
 }
 
-const HOW_TO_GIFT = 'Wpisz go w Hammer Launcherze: **Skórka → „Mam kod”** → wklej → wszystko trafi na konto Minecraft, na którym jesteś tam zalogowany(-a). Kod działa raz, na jednym koncie.';
+const HOW_TO_GIFT = 'Wpisz go w Hammer Launcherze: **Szafa → „Mam kod”** → wklej → wszystko trafi na konto Minecraft, na którym jesteś tam zalogowany(-a). Kod działa raz, na jednym koncie.';
 
 /** What a winner of „Nagroda jako kod” reads: the code, what is in it and how to use it. */
 function giftText(guild, r, { dm = null } = {}) {

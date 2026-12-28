@@ -602,8 +602,8 @@ function support(account, codeRaw, now = Date.now()) {
   if (!code) throw problem(400, 'Wpisz kod twórcy.');
   const p = codes.findPromo(code);
   if (!p) {
-    if (codes.itemByCode(code)) throw problem(409, 'To kod na przedmiot, nie kod twórcy – wpisz go w zakładce Skórka → „Mam kod”.');
-    if (require('./giftcodes').isGift(code)) throw problem(409, 'To kod-prezent, nie kod twórcy – wpisz go w zakładce Skórka → „Mam kod”.');
+    if (codes.itemByCode(code)) throw problem(409, 'To kod na przedmiot, nie kod twórcy – wpisz go w zakładce Szafa → „Mam kod”.');
+    if (require('./giftcodes').isGift(code)) throw problem(409, 'To kod-prezent, nie kod twórcy – wpisz go w zakładce Szafa → „Mam kod”.');
     throw problem(404, 'Nie ma takiego kodu twórcy – sprawdź pisownię.');
   }
   const why = supportRefusal(p, account.mc, now);

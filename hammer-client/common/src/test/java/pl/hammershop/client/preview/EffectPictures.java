@@ -19,7 +19,7 @@ import java.nio.file.Files;
 import java.util.Random;
 
 /**
- * The moving pictures of the launcher's „Efekty” (Skórka → Efekty): every kill effect, hit effect, sword trail,
+ * The moving pictures of the launcher's „Efekty” (Szafa → Efekty): every kill effect, hit effect, sword trail,
  * „Energia”, jump ring and dissolve as a short loop, drawn without the game from the very quads the game draws
  * ({@link FxHub}, {@link FxScenes}, {@link SwordTrail}) by the rasteriser of {@link EntrancePictures}. What gets hit is a
  * training dummy of our own, what plays is our robot.

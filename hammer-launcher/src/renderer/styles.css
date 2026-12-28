@@ -782,7 +782,7 @@ button.chip.plus-chip:hover{background:rgba(var(--gold-glow),.2);border-color:rg
 .hcos-worn{font-size:12.5px;max-width:52%;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cosmetics-card .card-head .chip{margin-left:10px}
 
-/* ── Skórki przedmiotów (Skórka → Przedmioty, the Sklep's „Przedmioty”): the 16×16 item drawn 8× on its own light
+/* ── Skórki przedmiotów (Szafa → Przedmioty, the Sklep's „Przedmioty”): the 16×16 item drawn 8× on its own light
    (--isk: the skin's colour); a moving one is a strip of frames side by side – background-size keeps one frame in
    the box, the steps show them one by one like the game does ── */
 .isk-pic{position:relative;flex:none;display:grid;place-items:center;width:64px;height:64px;transition:transform .25s cubic-bezier(.3,1.6,.5,1)}
@@ -2159,7 +2159,7 @@ textarea.input.prose{font-family:inherit;font-size:13.5px;line-height:1.5}
 .gpu-help li::marker{color:var(--warn);font-weight:700}
 .gpu-help-btns{display:flex;flex-wrap:wrap;gap:8px}
 
-/* ══ Garderoba – ubrania, akcesoria, aury (Skórka → Dodatki, „Na sobie”, półki Sklepu) ══ */
+/* ══ Garderoba – ubrania, akcesoria, aury (Szafa → Dodatki, „Na sobie”, półki Sklepu) ══ */
 /* „Na sobie”: one line per group – what is worn in it, and a small lit button per place */
 .worn-list.grouped{grid-template-columns:minmax(0,1fr)}
 .worn-line{display:flex;align-items:center;gap:10px;min-width:0;padding:6px 7px 6px 11px;border-radius:var(--r2);background:var(--bg2);border:1px solid var(--line);transition:border-color .15s,background .15s}
@@ -2311,7 +2311,7 @@ textarea.input.prose{font-family:inherit;font-size:13.5px;line-height:1.5}
 @media (prefers-reduced-motion:reduce){.opt-stat:hover{transform:none}}
 /* ══ Optymalizacja 2 – END ══ */
 
-/* ══ Emotki na żywo (js/emotefigure.js) – the player's skin doing an emote: the Sklep's stage and tiles, Skórka → Emotki ══ */
+/* ══ Emotki na żywo (js/emotefigure.js) – the player's skin doing an emote: the Sklep's stage and tiles, Szafa → Emotki ══ */
 .shop-stage.live{flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;padding:10px 10px 12px;min-height:306px}
 .shop-stage.live .shop-stage-glow{bottom:-10px}
 .emote-light{position:absolute;left:0;right:0;top:0;height:80%;pointer-events:none;background:linear-gradient(180deg,rgba(var(--gold-glow),.14),rgba(var(--glow),.05) 55%,transparent);clip-path:polygon(40% 0,60% 0,96% 100%,4% 100%)}
@@ -2336,7 +2336,7 @@ textarea.input.prose{font-family:inherit;font-size:13.5px;line-height:1.5}
 .shop-deal-pic .shop-emote.has-fig{width:150px;height:146px}
 .shop-deal-pic .shop-emote.has-fig:before{width:118px;height:118px;margin:-59px 0 0 -59px}
 .shop-deal-pic .shop-emote.has-fig>svg.i{width:30px;height:30px;padding:6px;right:0}
-/* Skórka → Emotki */
+/* Szafa → Emotki */
 .hemote:has(.hemote-ico.has-fig){height:160px;padding-top:9px}
 .hemote-ico.has-fig{flex:none;width:92px;height:80px;border-radius:14px;border-color:transparent;background:radial-gradient(ellipse 66% 30% at 50% 92%,rgba(var(--glow),.42),transparent 72%),radial-gradient(circle at 50% 46%,rgba(var(--glow),.13),transparent 62%)}
 .hemote.free .hemote-ico.has-fig{border-color:transparent;background:radial-gradient(ellipse 66% 30% at 50% 92%,rgba(94,224,141,.36),transparent 72%),radial-gradient(circle at 50% 46%,rgba(94,224,141,.1),transparent 62%)}
@@ -2352,7 +2352,7 @@ textarea.input.prose{font-family:inherit;font-size:13.5px;line-height:1.5}
 @media (prefers-reduced-motion:reduce){.shop-emote.has-fig>canvas,.hemote-ico.has-fig>canvas{transition:none}.shop-item:hover .shop-emote.has-fig>canvas,.hemote:hover .hemote-ico.has-fig>canvas{transform:none}}
 /* ══ Emotki na żywo – END ══ */
 
-/* ══ Styl: titles over the nickname, entrances to a server, graffiti (Skórka → Styl, the Sklep's shelves) ══ */
+/* ══ Styl: titles over the nickname, entrances to a server, graffiti (Szafa → Styl, the Sklep's shelves) ══ */
 .ttl-pic{display:inline-flex;align-items:center;justify-content:center;min-width:0;max-width:100%}
 .ttl-img{display:block;max-width:100%;height:26px;object-fit:contain;filter:drop-shadow(0 2px 4px rgba(0,0,0,.6))}
 .ttl-word{font-weight:800;font-size:13px;color:var(--gold);white-space:nowrap}
@@ -2391,7 +2391,7 @@ textarea.input.prose{font-family:inherit;font-size:13.5px;line-height:1.5}
 @keyframes sty-glow{0%,100%{transform:scale(.97);filter:brightness(1)}50%{transform:scale(1.03);filter:brightness(1.22)}}
 .shop-stage.sty-wall{align-items:center;background-size:auto}
 .shop-stage.sty-wall .spr-pic{width:224px;height:224px}
-/* Skórka → Styl */
+/* Szafa → Styl */
 .hcos.sty{height:auto;min-height:138px}
 .hcos.sty .hcos-frame{width:100%;height:60px;flex:none}
 .hcos-grid.titles{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
@@ -2453,7 +2453,7 @@ textarea.input.prose{font-family:inherit;font-size:13.5px;line-height:1.5}
 @media (prefers-reduced-motion:reduce){.shop-stage .sty-figure .ttl-img,.shop-stage.k-entrance .ent-pic,.hcos.sty .ttl-img,.shop-item:hover .ent-pic img,.hcos.ent:hover .ent-pic img,.skin-title:hover .ttl-img{animation:none!important}}
 :root.fx-hold .shop-stage .sty-figure .ttl-img,:root.fx-hold .shop-stage.k-entrance .ent-pic{animation-play-state:paused}
 /* ══ Styl – END ══ */
-/* ══ Efekty (Skórka → Efekty, views/effects.js) ══
+/* ══ Efekty (Szafa → Efekty, views/effects.js) ══
    .fxp: one frame of a strip in a round light; the strip slides by whole frames – only a transform, so nothing is
    painted again; with reduced motion, a hidden window or a running game it stands on its best frame */
 .hcos-grid.effects{grid-template-columns:repeat(auto-fill,minmax(124px,1fr))}

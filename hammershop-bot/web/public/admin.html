@@ -412,7 +412,7 @@
 
       <div class="grid-2 wide-left">
         <form class="card fields" id="item-form" novalidate>
-          <div><h2 id="item-form-title">Przedmiot na kod</h2><p class="muted small">Gracz wpisuje kod w Hammer Launcherze: <b>Skórka → „Mam kod”</b> i dostaje rzecz na swoje konto Minecraft – bez Hammer+ i bez młotków. Dasz tak wszystko, co jest w launcherze: <b>tytuł nad nickiem, wejście, graffiti, ubranie, skrzydła, zwierzaka, pelerynę, skórkę miecza, emotkę…</b> – albo własną pelerynę z obrazka i skina. Ty decydujesz, ile osób może to dostać, kto i na jak długo.</p></div>
+          <div><h2 id="item-form-title">Przedmiot na kod</h2><p class="muted small">Gracz wpisuje kod w Hammer Launcherze: <b>Szafa → „Mam kod”</b> i dostaje rzecz na swoje konto Minecraft – bez Hammer+ i bez młotków. Dasz tak wszystko, co jest w launcherze: <b>tytuł nad nickiem, wejście, graffiti, ubranie, skrzydła, zwierzaka, pelerynę, skórkę miecza, emotkę…</b> – albo własną pelerynę z obrazka i skina. Ty decydujesz, ile osób może to dostać, kto i na jak długo.</p></div>
           <fieldset><legend>Co daje kod</legend><div class="ann-chips" id="item-types">
             <label class="ann-kind kind-gold"><input type="radio" name="item-type" value="thing" checked><i class="ann-dot"></i>Rzecz z launchera</label>
             <label class="ann-kind kind-discord"><input type="radio" name="item-type" value="cape"><i class="ann-dot"></i>Peleryna z obrazka</label>
@@ -469,7 +469,7 @@
       <!-- Kody-prezenty (src/web/giftcodes.js): a whole set in one code – młotki, Hammer+, Sklep things, items on a code -->
       <div class="grid-2 wide-left" id="gift-box" hidden>
         <form class="card fields" id="gift-form" novalidate>
-          <div><h2>🎁 Kod-prezent</h2><p class="muted small">Jeden kod, a w nim cały pakiet: <strong>młotki 🔨</strong>, <strong>Hammer+</strong> na ileś dni albo na zawsze, <strong>rzeczy z launchera</strong> (tytuły, wejścia, graffiti, ubrania, peleryny, emotki…) i <strong>przedmioty na kod</strong>. Gracz wpisuje go w Hammer Launcherze: <b>Skórka → „Mam kod”</b> – wszystko trafia od razu na konto Minecraft, na którym jest zalogowany. Jedno konto może użyć kodu raz. Kody-prezenty robią 👑 CEO i 🔱 Co-CEO – jak giveawaye.</p></div>
+          <div><h2>🎁 Kod-prezent</h2><p class="muted small">Jeden kod, a w nim cały pakiet: <strong>młotki 🔨</strong>, <strong>Hammer+</strong> na ileś dni albo na zawsze, <strong>rzeczy z launchera</strong> (tytuły, wejścia, graffiti, ubrania, peleryny, emotki…) i <strong>przedmioty na kod</strong>. Gracz wpisuje go w Hammer Launcherze: <b>Szafa → „Mam kod”</b> – wszystko trafia od razu na konto Minecraft, na którym jest zalogowany. Jedno konto może użyć kodu raz. Kody-prezenty robią 👑 CEO i 🔱 Co-CEO – jak giveawaye.</p></div>
           <fieldset class="gw-prizes"><legend>Co jest w kodzie</legend>
             <div class="gw-sets" id="gift-set"></div>
             <p class="notice warn small" id="gift-limited" hidden></p>
@@ -755,7 +755,7 @@
             </div>
           </fieldset>
           <fieldset class="contest-gifts"><legend>🎁 Kod-prezent za miejsce (opcjonalnie)</legend>
-            <p class="hint">Zwycięzca dostaje swój jednorazowy kod z tym, co tu wpiszesz – w wiadomości prywatnej i tu, w panelu – i wpisuje go w Hammer Launcherze: Skórka → „Mam kod”. Pisz po przecinku: młotki, Hammer+, rzeczy z launchera (np. „Tytuł nad nickiem: Legenda”) albo przedmioty na kod. Ustawiają je 👑 CEO i 🔱 Co-CEO.</p>
+            <p class="hint">Zwycięzca dostaje swój jednorazowy kod z tym, co tu wpiszesz – w wiadomości prywatnej i tu, w panelu – i wpisuje go w Hammer Launcherze: Szafa → „Mam kod”. Pisz po przecinku: młotki, Hammer+, rzeczy z launchera (np. „Tytuł nad nickiem: Legenda”) albo przedmioty na kod. Ustawiają je 👑 CEO i 🔱 Co-CEO.</p>
             <label>1. miejsce<input type="text" id="contest-gift-1" maxlength="400" placeholder="np. 1000 młotków, Skrzydła: Anielskie" autocomplete="off" spellcheck="false"></label>
             <label>2. miejsce<input type="text" id="contest-gift-2" maxlength="400" placeholder="np. 500 młotków, Hammer+ 30 dni" autocomplete="off" spellcheck="false"></label>
             <label>3. miejsce<input type="text" id="contest-gift-3" maxlength="400" placeholder="np. Tytuł nad nickiem: Legenda" autocomplete="off" spellcheck="false"></label>
@@ -799,7 +799,7 @@
               <div class="seg gw-kinds" id="gw-kinds" role="group" aria-label="Rodzaj rzeczy"></div>
               <div class="gw-things" id="gw-things" role="group" aria-label="Rzeczy do dodania"></div>
             </div>
-            <label class="check gw-as-code"><input type="checkbox" id="gw-as-code" checked> <span><b>🎁 Nagroda jako kod</b> – każdy zwycięzca dostaje swój kod-prezent z nagrodami swojego miejsca (na ekranie i w wiadomości prywatnej) i wpisuje go w Hammer Launcherze: Skórka → „Mam kod”. Bez podawania nicku. Odznacz, żeby zwycięzca podawał nick Minecraft jak dawniej.</span></label>
+            <label class="check gw-as-code"><input type="checkbox" id="gw-as-code" checked> <span><b>🎁 Nagroda jako kod</b> – każdy zwycięzca dostaje swój kod-prezent z nagrodami swojego miejsca (na ekranie i w wiadomości prywatnej) i wpisuje go w Hammer Launcherze: Szafa → „Mam kod”. Bez podawania nicku. Odznacz, żeby zwycięzca podawał nick Minecraft jak dawniej.</span></label>
             <p class="muted small" id="gw-total"></p>
           </fieldset>
           <div class="fields two">

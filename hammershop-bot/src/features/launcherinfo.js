@@ -37,13 +37,15 @@ function card(guild, { live = false } = {}) {
   c.addSeparatorComponents(divider());
   c.addTextDisplayComponents(
     text(
-      `> ${E('folder')} **Instancje** – różne wersje gry, światy, serwery i skórki bez szukania po folderach; import z CurseForge, Prism i MultiMC, skrót na pulpicie\n` +
+      `> ${E('sparkles')} **Nowy wygląd** – sceny 3D z Twoją postacią i Twoim skinem na każdej stronie, a wszystko pod ośmioma ikonami\n` +
+        `> ${E('folder')} **Instancje** – różne wersje gry, światy, serwery i skórki bez szukania po folderach; import z CurseForge, Prism i MultiMC, skrót na pulpicie\n` +
         `> ${E('flame')} **FPS boost jednym kliknięciem** – pamięć, Java i mody wydajnościowe dobrane pod Twój komputer, Kontrola modów, Test FPS i Tryb laptopa na baterii\n` +
         `> ${E('box')} **Ponad tysiąc modów** z Modrinth – zależności instalują się same\n` +
         `> ${E('sparkles')} **Hammer Client w grze** – ponad 120 darmowych modułów: Klimaty, efekty, własne niebo, tryb foto, emotki i edytor HUD\n` +
         `> ${E('group')} **Znajomi** – widać, kto gra, dołączasz jednym kliknięciem, a swój świat otwierasz znajomym bez serwera\n` +
         `> ${E('home')} **Mój serwer** – własny serwer Minecraft za darmo, na Twoim komputerze: pluginy, mody i adres z nazwą serwera dla znajomych\n` +
         `> ${E('camera')} **Galeria** – zrzuty ekranu z gry, edytor i Galeria graczy na stronie\n` +
+        `> ${E('trophy')} **Sezon** – co miesiąc 30 poziomów za samo granie, a na nich młotki i rzeczy tylko z tego sezonu\n` +
         `> ${E('mlotek')} **Sklep** – ubrania, zwierzaki i reszta wyglądu postaci za młotki, po jednej rzeczy i na zawsze\n` +
         `> ${E('refresh')} **Aktualizuje się sam** – o nowej wersji powie Ci sam launcher, a listę zmian publikujemy na ${channel(guild, 'updates', channel(guild, 'launcher', 'tym serwerze'))}`,
     ),

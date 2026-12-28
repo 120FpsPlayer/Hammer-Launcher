@@ -268,12 +268,12 @@ function faq(x) {
     ],
     ['Czy potrzebuję oryginalnego Minecrafta?', 'Tak – Minecraft: Java Edition na koncie Microsoft. Logujesz się oficjalną stroną Microsoftu w oknie launchera. Kont nieoryginalnych nie obsługujemy.'],
     ['Jak działają aktualizacje?', `Launcher sam pobiera nową wersję w tle i instaluje ją, gdy go zamkniesz – o nowej wersji powie Ci powiadomieniem w rogu ekranu. Listę zmian publikujemy na ${x.ch('updates')}.`],
-    ['Gra nie startuje albo się wysypuje', `Otwórz w launcherze **Konsola → Wyślij logi** i wyślij nam link w tickecie **Pomoc z launcherem** na ${x.ch('tickets')}. Podaj wersję Minecrafta i listę modów.`],
+    ['Gra nie startuje albo się wysypuje', `Otwórz w launcherze **Ustawienia → Konsola → Wyślij logi** i wyślij nam link w tickecie **Pomoc z launcherem** na ${x.ch('tickets')}. Podaj wersję Minecrafta i listę modów.`],
     [
       'Jak zwiększyć FPS?',
-      'Zakładka **Optymalizacja** → **Zoptymalizuj wszystko**. Launcher dobierze pamięć, ustawienia Javy i mody wydajnościowe i pokaże raport, co zrobił, a wynik sprawdzisz **Testem FPS**. Dalej się tnie? **Słaby komp / laptop** ustawia wszystko pod najwyższy FPS, a **Potato graphics** daje tekstury z kilku pikseli – oba wyłączysz jednym kliknięciem i wracają Twoje ustawienia. **Kontrola modów** naprawi mody, które się gryzą. W grze pomoże zakładka **Wydajność** w panelu Hammer Client (np. **Tryb turbo**). Na laptopie włącz **Tryb laptopa**: na baterii gra dostaje lżejszą grafikę (**Lekki**, **Oszczędny** albo **Maks. bateria**), a na zasilaczu wracają Twoje ustawienia.',
+      '**Więcej FPS** → **Zoptymalizuj wszystko**. Launcher dobierze pamięć, ustawienia Javy i mody wydajnościowe i pokaże raport, co zrobił, a wynik sprawdzisz **Testem FPS**. Dalej się tnie? **Słaby komp / laptop** ustawia wszystko pod najwyższy FPS, a **Potato graphics** daje tekstury z kilku pikseli – oba wyłączysz jednym kliknięciem i wracają Twoje ustawienia. **Kontrola modów** naprawi mody, które się gryzą. W grze pomoże zakładka **Wydajność** w panelu Hammer Client (np. **Tryb turbo**). Na laptopie włącz **Tryb laptopa**: na baterii gra dostaje lżejszą grafikę (**Lekki**, **Oszczędny** albo **Maks. bateria**), a na zasilaczu wracają Twoje ustawienia.',
     ],
-    ['Jak zagrać ze znajomym bez serwera?', 'Kliknij **Graj ze znajomymi** obok przycisku GRAJ – launcher otworzy Twój świat i da Ci link zaproszenia dla znajomych. W zakładce **Znajomi** widać, kto teraz gra, a do jego gry dołączasz jednym kliknięciem. Chcesz stały serwer z pluginami? Zakładka **Mój serwer** – za darmo, na Twoim komputerze.'],
+    ['Jak zagrać ze znajomym bez serwera?', 'Kliknij **Graj ze znajomymi** obok przycisku GRAJ – launcher otworzy Twój świat i da Ci link zaproszenia dla znajomych. W zakładce **Znajomi** widać, kto teraz gra, a do jego gry dołączasz jednym kliknięciem. Chcesz stały serwer z pluginami? **Serwery → Mój serwer** – za darmo, na Twoim komputerze.'],
     ['Mam instancje w innym launcherze', '**Instancje → Z innego launchera** – CurseForge, Prism Launcher albo MultiMC. Mody, ustawienia, światy i serwery przejdą razem z instancją. Każdą instancję odpalisz też **skrótem na pulpicie** (menu instancji).'],
     [
       'Co to jest Hammer Client?',
@@ -405,11 +405,11 @@ function bugs(x) {
   c.addTextDisplayComponents(
     text(
       '### Najszybciej: z launchera\n' +
-        '> Kliknij **Zgłoś błąd** pod menu po lewej (albo w **Konsoli**, albo w komunikacie po crashu gry). Launcher sam dołączy wersje, dane komputera i logi bez danych logowania, a my otworzymy Ci ticket – jeśli podasz swoją nazwę na Discordzie, bot najpierw zapyta Cię w DM, czy to Ty.\n' +
+        '> Kliknij swój nick w prawym górnym rogu → **Zgłoś błąd** (albo zrób to w **Konsoli** lub w komunikacie po crashu gry). Launcher sam dołączy wersje, dane komputera i logi bez danych logowania, a my otworzymy Ci ticket – jeśli podasz swoją nazwę na Discordzie, bot najpierw zapyta Cię w DM, czy to Ty.\n' +
         '### Piszesz tutaj? Co nam najbardziej pomaga\n' +
-        '> **1.** Wersja launchera (lewy dolny róg okna) oraz wersja Minecrafta i loader instancji\n' +
+        '> **1.** Wersja launchera (kliknij swój nick w prawym górnym rogu) oraz wersja Minecrafta i loader instancji\n' +
         '> **2.** Co robisz **krok po kroku** i co się wtedy dzieje\n' +
-        '> **3.** Log: w launcherze **Konsola → Wyślij logi** – wklej link, który dostaniesz\n' +
+        '> **3.** Log: w launcherze **Ustawienia → Konsola → Wyślij logi** – wklej link, który dostaniesz\n' +
         '> **4.** Zrzut ekranu albo nagranie, jeśli coś źle wygląda – w tickecie wyślesz je bez problemu\n' +
         `-# Lukę w bezpieczeństwie zgłoś **tylko** ticketem – nigdy publicznie. Pomysły na nowe funkcje: ${x.ch('suggestions')}.`,
     ),
@@ -650,13 +650,17 @@ function client(x) {
   c.addSeparatorComponents(divider());
   c.addTextDisplayComponents(
     text(
-      `### ${x.E('moon')} Zakładka „Świat” – tylko u Ciebie\n` +
+      `### ${x.E('brush')} Wygląd po Twojemu – tylko u Ciebie\n` +
+        `> ${x.E('diamond')} **Styl szkła** – HUD i wszystkie okna jak ze szkła: jasne, ciemne albo w Twoim kolorze, z rozmyciem i połyskiem krawędzi\n` +
+        `> ${x.E('flame')} **Kuźnia stylów** – własny wygląd mieczy, narzędzi, tarczy, totemu, kryształów, bloków i ognia, kolor trafienia i hitboxy; hitbox i zasięg zostają jak w grze\n` +
+        `> ${x.E('music')} **Co teraz gra** i duże **słowa piosenki**, które świecą razem z muzyką\n` +
+        `### ${x.E('moon')} Zakładka „Świat” – tylko u Ciebie\n` +
         `> ${x.E('sparkles')} **Klimaty** – dziesięć gotowych nastrojów świata (np. Cyber, Sakura, Kosmos): niebo, mgła, drobinki i kolory jednym kliknięciem\n` +
         `> ${x.E('sun')} **Niebo** – 28 nieb z pełnymi ustawieniami: kolory, warstwy, obiekt na niebie i jakość\n` +
         `> ${x.E('cloud')} **Mokry świat**, chmury, mgła, własna pogoda i pora dnia – także „jak na zegarku”\n` +
         `> ${x.E('sparkles')} Cząsteczki otoczenia, efekty na niebie, fala przy lądowaniu, animacje bloków, ślady stóp, oddech na mrozie i **Filtr kolorów**\n` +
         `### ${x.E('flame')} Efekty i wydajność\n` +
-        `> ${x.E('flame')} **Efekty zabójstwa** i **trafienia**, **Ślad miecza**, **Energia**, Krąg skoku, Rozpad i Siatka – widzisz je tylko Ty, a wybierasz też w launcherze: **Skórka → Efekty**\n` +
+        `> ${x.E('flame')} **Efekty zabójstwa** i **trafienia**, **Ślad miecza**, **Energia**, Krąg skoku, Rozpad i Siatka – widzisz je tylko Ty, a wybierasz też w launcherze: **Szafa → Efekty**\n` +
         `> ${x.E('rocket')} Zakładka **Wydajność**: **Tryb turbo**, limity bytów, skrzyń i tabliczek oraz Statystyki FPS\n` +
         `### ${x.E('target')} Pod ręką\n` +
         `> ${x.E('camera')} **F6** – tryb foto · **J** – podsumowanie sesji · **K** – lista zadań · **M** – mapa świata · **C** – zoom\n` +
@@ -664,7 +668,7 @@ function client(x) {
         `> ${x.E('gear')} Edytor HUD (uchwyty, przyciąganie, siatka, Ctrl+Z), minimapa, waypointy, punkt śmierci, kalkulator w czacie, tryb streamera, tryb AFK i dużo więcej\n` +
         `### ${x.E('crown')} Twój wygląd w grze\n` +
         '> Ubrania (koszulki, spodnie, buty), rzeczy na twarz i na plecy, peleryny (też z **Kreatora peleryny**), skrzydła, aureole, aury, czapki, zwierzaki, smugi, tytuł nad nickiem, wejście z efektem, graffiti i skórki przedmiotów – widzą je wszyscy gracze z Hammer Client, a na liście graczy (Tab) masz znaczek **H** albo **H+**\n' +
-        `-# Wygląd wybierasz w launcherze na stronie **Skórka**, a kupujesz w **Sklepie** (${x.ch('plus')}). Każdy klawisz zmienisz w panelu: **Ustawienia → Klawisze**.`,
+        `-# Wygląd wybierasz w launcherze na stronie **Szafa**, a kupujesz w **Sklepie** (${x.ch('plus')}). Każdy klawisz zmienisz w panelu: **Ustawienia → Klawisze**.`,
     ),
   );
   return card(c);
@@ -677,7 +681,7 @@ function staff(x) {
       `# ${x.E('shield')} Poradnik zespołu\nWszystko, czego potrzebujesz, żeby prowadzić **${x.brand}**.\n` +
         `## ${x.E('chat')} Cały zespół (${x.role('support', 'Support')} i wyżej)\n` +
         `### ${x.E('ticket')} Tickety\n> Przejmij ticket, zanim odpowiesz · gotowe odpowiedzi wysyłasz przez \`${slash('reply')}\` (prośba o log, o wersję, jak wpisać kod Hammer+…)\n` +
-        '> Przy błędzie zawsze poproś o **wersję launchera, wersję Minecrafta i log** (Konsola → Wyślij logi)\n' +
+        '> Przy błędzie zawsze poproś o **wersję launchera, wersję Minecrafta i log** (Ustawienia → Konsola → Wyślij logi)\n' +
         '> Asystent AI odpowiada pierwszy – gdy zawoła zespół albo gracz poprosi o człowieka, wchodzisz Ty\n' +
         '> Hammer+, młotki, subskrypcja albo płatność nie działa → zawołaj admina – kody i młotki wydają tylko admini\n' +
         `> Zrzuty ekranu, linki i zaproszenia działają w każdym tickecie, dla wszystkich w nim – na ${x.ch('chat')} dalej nie\n` +

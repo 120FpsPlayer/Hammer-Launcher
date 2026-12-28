@@ -5,7 +5,7 @@
  * Sklep (src/web/shop.js – capes, wings, skies, item skins…) and items on a code (src/web/codes.js – capes from a
  * picture, skins, numbered OG pieces), in any mix. The owner makes them in /admin → „Kody” (or Hammer AI's
  * kod_prezent); a Discord giveaway with „Nagroda jako kod” and a screenshot contest make one per winner. The player types
- * the code in Hammer Launcher (Skórka → „Mam kod”, the same field as items on a code – POST /api/launcher/items/redeem)
+ * the code in Hammer Launcher (Szafa → „Mam kod”, the same field as items on a code – POST /api/launcher/items/redeem)
  * and everything goes onto the Minecraft account signed in there.
  *
  * Rules:
@@ -71,11 +71,11 @@ const isGift = (code) => Boolean(byCode(code));
 /**
  * Does the gift give młotki or Hammer+? Such a code goes in the launcher's Sklep → „Hammer+ i młotki” → „Mam kod” too
  * (the owner, 19 December: „w tym można tylko wpisać kod do Hammer+ lub na młotki”); one with looks only goes in
- * Skórka → „Mam kod”.
+ * Szafa → „Mam kod”.
  */
 const givesMoney = (g) => Boolean(g?.parts?.some((p) => p.type === 'hammers' || p.type === 'plus'));
 /** Where in the launcher this gift code is typed – the words for a pointer. */
-const placeOf = (code) => (givesMoney(byCode(code)) ? 'Sklep → „Hammer+ i młotki” → „Mam kod”' : 'Skórka → „Mam kod”');
+const placeOf = (code) => (givesMoney(byCode(code)) ? 'Sklep → „Hammer+ i młotki” → „Mam kod”' : 'Szafa → „Mam kod”');
 
 /** A fresh code nobody has: HG-XXXX-XXXX-XXXX (60 random bits – not guessable, typed by hand without mix-ups). */
 function freshCode() {

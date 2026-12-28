@@ -9,12 +9,12 @@
  *   node tools/record-launcher-clips.js                      all clips
  *   node tools/record-launcher-clips.js graj sklep           only these
  *   node tools/record-launcher-clips.js --launcher=../hammer-launcher --out=web/public/assets/launcher/clips --keep
- *   node tools/record-launcher-clips.js --stills             the still pictures of the page instead (see STILLS below)
+ *   node tools/record-launcher-clips.js --stills [names]     the still pictures of the page instead (see STILLS below)
  *   node tools/record-launcher-clips.js --sheet=/tmp/sheets  also a contact sheet of every clip (to look at)
  *
  * Each clip becomes <out>/<name>.webm (VP9), <name>.mp4 (H.264) and <name>-poster.webp (the first frame), 1280×800,
  * 30 fps, looping seamlessly (the last moments fade into the first frame). The clips are: graj, szukaj, instancja,
- * mody, optymalizacja, motywy, skorka, sklep. A clip has a camera: r.zoom() moves in on the part that matters (the
+ * mody, optymalizacja, motywy, skorka (the Szafa), sezon, sklep (the Witryna), przekuwanie. A clip has a camera: r.zoom() moves in on the part that matters (the
  * window is drawn at 2×, so a zoom up to 2× stays sharp) – every picture is cut and scaled by a canvas in a second
  * Chromium page, to a fraction of a pixel, so a slow zoom does not shake. After a change in the launcher (a new logo,
  * a new look) run it again – the website picks the files up as they are (their addresses carry a stamp of the content).
@@ -70,7 +70,7 @@ function patch({ version, icon }) {
   const date = (ms) => new Date(ms).toLocaleDateString('pl-PL');
   window.__feed({
     news: [
-      { id: 'w3', title: 'Sklep i młotki w launcherze', body: 'Peleryny, skrzydła, zwierzaki i emotki – kupujesz za młotki, po jednej rzeczy i na zawsze. Z Hammer+ dostajesz zestaw za darmo, a resztę taniej.', tag: 'Nowość', date: date(now - day), at: now - day, url: null, image: null, pinned: true },
+      { id: 'w3', title: 'Nowy sezon co miesiąc', body: 'Grasz, wbijasz poziomy i zbierasz rzeczy, które da się zdobyć tylko w tym sezonie.', tag: 'Nowość', date: date(now - day), at: now - day, url: null, image: null, pinned: true },
       { id: 'w2', title: 'Hammer Client od 1.8.9 po najnowszego Minecrafta', body: 'Menu Hammer, HUD i moduły na starych i nowych wersjach – launcher sam dobiera Javę i loader.', tag: 'Aktualizacja', date: date(now - day), at: now - day - 3600e3, url: null, image: null, pinned: false },
       { id: 'w1', title: 'Tryb foto i podsumowanie sesji', body: 'F6 – kamera krąży wokół Twojej postaci. J – czas gry, dystans i bloki z całej sesji na jednej karcie.', tag: 'Porada', date: date(now - 2 * day), at: now - 2 * day, url: null, image: null, pinned: false },
     ],
@@ -288,7 +288,8 @@ function recorder(page, dir) {
 
 /* ───────────── The clips ───────────── */
 
-const nav = (page, title) => page.locator('.nav-item', { hasText: title }).first().click();
+/** A page by its id (HS.go – the eight places of the menu and the pages inside them have the ids they always had). */
+const nav = (page, id) => page.evaluate((x) => HS.go(x), id);
 const noToasts = (page) => page.evaluate(() => document.getElementById('toasts')?.replaceChildren());
 
 /** A fake download of the game on the Graj screen: the stages run through in `seconds`. */
@@ -306,21 +307,25 @@ async function download(page, r, instanceId, seconds = 1.8) {
 /** No toasts in a clip that clicks many things in a row – they would pile up over the page. */
 const hideToasts = (page) => page.addStyleTag({ content: '#toasts { display: none !important; }' });
 
+/** Everything of the first season on the figure (with Hammer+), for the clips of the Szafa. */
+const thing = (key) => `.wd-panel [data-thing="${key}"]`;
+
 const CLIPS = {
-  /** Graj: pick the instance, click GRAJ – the game downloads, starts and runs. */
+  /** Graj: the forge with the player's own figure; pick the instance, click GRAJ – the game downloads, starts and runs. */
   graj: {
+    squeeze: 2,
     async before(page, r) {
       await page.evaluate(() => HS.state.selectInstance('survival'));
-      await r.settle(800);
+      await r.settle(1500);
     },
     async run(page, r) {
-      await r.wait(0.2);
-      await r.click('.instance-pick', { seconds: 0.55 });
+      await r.wait(LOOP_FADE + 0.1);
+      await r.click('.dock-pick button, .instance-pick', { seconds: 0.55 });
       await r.wait(0.3);
       const item = page.locator('.menu button, .menu .item, .menu [role="menuitem"]', { hasText: 'Hammer' }).first();
       await r.click(item, { seconds: 0.4 });
-      await r.wait(0.2);
-      await r.zoomTo('.play-btn', 1.45, { seconds: 0.7, fx: 0.2 });
+      await r.wait(0.25);
+      await r.zoomTo('.play-btn', 1.35, { seconds: 0.7, fx: 0.1 });
       await r.click('.play-btn', { seconds: 0.5 });
       await r.wait(0.15);
       await download(page, r, 'hammershop', 1.9);
@@ -328,7 +333,7 @@ const CLIPS = {
       await r.wait(0.5);
       await page.evaluate(() => window.__emit('game:state', { instanceId: 'hammershop', state: 'running' }));
       r.zoomOut(0.7);
-      await r.move(WIDTH * 0.62, HEIGHT * 0.66, 0.7);
+      await r.move(WIDTH * 0.5, HEIGHT * 0.6, 0.7);
       await r.wait(1.0);
     },
   },
@@ -336,54 +341,57 @@ const CLIPS = {
   /** Szukaj (Ctrl+K): a page, a single setting, and Enter takes you there. */
   szukaj: {
     async before(page, r) {
-      await r.settle(600);
+      await r.settle(1200);
     },
     async run(page, r) {
       await r.wait(0.2);
       await r.click('#tb-search', { seconds: 0.5 });
       await r.wait(0.3);
       await r.zoomTo('.palette', 1.32, { seconds: 0.6 });
-      await r.type('opt', 3);
+      await r.type('fps', 3);
       await r.wait(0.7);
       await page.keyboard.press('Control+a');
       await r.type('ram', 3);
       await r.wait(0.8);
       await page.keyboard.press('Control+a');
-      await r.type('skór', 3);
+      await r.type('szaf', 3);
       await r.wait(0.55);
       await page.keyboard.press('Enter');
       r.zoomOut(0.6);
       await r.move(WIDTH * 0.62, HEIGHT * 0.66, 0.6);
-      await r.wait(1.0);
+      await r.wait(1.2);
     },
   },
 
-  /** The page of one instance: Przegląd, Mody, Światy, Zrzuty, Ustawienia – everything of that game in one place. */
+  /** Instancje: the floating islands turn, one is opened – Mody, Światy, Zrzuty, Ustawienia of that game in one place. */
   instancja: {
+    squeeze: 3,
     async before(page, r) {
-      await nav(page, 'Instancje');
-      await r.settle(900);
+      await nav(page, 'instances');
+      await r.settle(1500);
     },
     async run(page, r) {
-      await r.wait(0.2);
-      await r.click(page.locator('.inst-open').first(), { seconds: 0.55 });
-      r.zoom(1.16, WIDTH * 0.62, HEIGHT * 0.36, 0.7);
+      await r.wait(LOOP_FADE + 0.2);
+      await r.click('.isle-arrow.next', { seconds: 0.55 });
       await r.wait(0.9);
-      for (const [tab, seconds] of [['mods', 0.9], ['worlds', 0.8], ['shots', 0.8], ['settings', 0.9], ['overview', 0.7]]) {
+      await r.click('.isle-arrow.next', { seconds: 0.2 });
+      await r.wait(0.9);
+      await r.click(page.locator('.dock button', { hasText: 'Mody' }).first(), { seconds: 0.5 });
+      await r.wait(1.1);
+      for (const [tab, seconds] of [['worlds', 0.8], ['shots', 0.8], ['settings', 0.9]]) {
         await r.click(`.hub-tab[data-tab="${tab}"]`, { seconds: 0.35 });
         await r.wait(seconds);
       }
-      r.zoomOut(0.5);
-      await r.move(WIDTH * 0.62, HEIGHT * 0.66, 0.5);
-      await r.wait(0.2);
+      await r.move(WIDTH * 0.62, HEIGHT * 0.66, 0.4);
     },
   },
 
   /** Mody: search Modrinth, open a mod, install it. */
   mody: {
+    squeeze: 2,
     async before(page, r) {
-      await nav(page, 'Mody');
-      await r.settle(900);
+      await nav(page, 'mods');
+      await r.settle(1300);
     },
     async run(page, r) {
       await r.wait(0.2);
@@ -405,43 +413,44 @@ const CLIPS = {
     },
   },
 
-  /** Optymalizacja: „Zoptymalizuj wszystko” – one click and the report; then two of „Ulepszenia gry” switched on. */
+  /** Więcej FPS: „Zoptymalizuj wszystko” – one click and the report; then two of „Ulepszenia gry” switched on. */
   optymalizacja: {
-    squeeze: 3, // a busy page: three steps more compression keep the files about as small as the others
+    squeeze: 4, // a busy page: a few steps more compression keep the files about as small as the others
     async before(page, r) {
-      await nav(page, 'Optymalizacja');
-      await r.settle(900);
+      await nav(page, 'optimize');
+      await r.settle(1300);
       await hideToasts(page);
     },
     async run(page, r) {
       await r.wait(0.2);
-      await r.zoomTo('.opt-quick', 1.25, { seconds: 0.6 });
-      await r.click('.opt-quick button[data-install="all"]', { seconds: 0.55 });
+      await r.zoomTo('button[data-install="all"]', 1.25, { seconds: 0.6 });
+      await r.click('button[data-install="all"]', { seconds: 0.55 });
       r.zoomOut(0.45);
       await r.wait(2.2);
       await page.keyboard.press('Escape');
       await r.wait(0.35);
       await r.click('.opt-tab[data-section="extras"]', { seconds: 0.45 });
       await r.wait(0.5);
+      await r.scroll(260, 0.5);
       const off = page.locator('.opt-extra:not(.on):not(.na) .state');
-      await r.zoomTo('.opt-section[data-section="extras"]', 1.2, { seconds: 0.6, fy: 0.3 });
       for (const n of [0, 1]) {
         await r.click(off.nth(0), { seconds: 0.4 });
         await r.wait(n ? 0.7 : 0.4);
       }
-      r.zoomOut(0.5);
+      await r.scroll(-260, 0.5);
       await r.move(WIDTH * 0.62, HEIGHT * 0.66, 0.5);
       await r.wait(0.2);
     },
   },
 
-  /** Ustawienia → Wygląd (Hammer+): the themes with their moving backgrounds. */
+  /** Ustawienia → Wygląd (Hammer+): the themes – every one tints the whole scene. */
   motywy: {
+    squeeze: 2,
     async before(page, r) {
       await page.evaluate(() => window.__plus(true));
       await page.evaluate(() => window.dispatchEvent(new Event('focus')));
       await page.evaluate(() => HS.settingsUi.show('look'));
-      await r.settle(900);
+      await r.settle(1300);
       await noToasts(page);
     },
     async run(page, r) {
@@ -453,70 +462,124 @@ const CLIPS = {
     },
   },
 
-  /** Skórka → Dodatki (Hammer+): clothes, a hat, a pet and an aura – each at once on the figure. */
+  /** Szafa (Hammer+): clothes, wings, a pet and an aura – each at once on the player's own figure. */
   skorka: {
-    squeeze: 2,
+    squeeze: 3,
     async before(page, r) {
       await page.evaluate(() => window.__plus(true));
-      await nav(page, 'Skórka');
-      await r.settle(900);
-      await page.locator('.wr-tab[data-tab="extras"]').click();
-      await page.locator('.hcos[data-cosmetic="hoodie"]').waitFor();
+      await nav(page, 'skin');
+      await r.settle(1500);
+      await page.locator('.wd-tab[data-tab="clothes"]').click();
+      await page.locator(thing('shirt/hoodie')).waitFor();
       await r.settle(500);
       await hideToasts(page);
     },
     async run(page, r) {
-      const wear = async (slot, id, pause = 0.4) => {
-        await r.click(`.hcos-slot[data-slot="${slot}"]`, { seconds: 0.32 });
+      const place = async (tab, slot) => {
+        if (tab) await r.click(`.wd-tab[data-tab="${tab}"]`, { seconds: 0.35 });
+        if (tab) await r.wait(0.1);
+        await r.click(`.wd-place[data-slot="${slot}"]`, { seconds: 0.3 });
         await r.wait(0.12);
-        await r.click(`.hcos[data-cosmetic="${id}"]`, { seconds: 0.36 });
+      };
+      const wear = async (key, pause = 0.45) => {
+        await r.click(thing(key), { seconds: 0.36 });
         await r.wait(pause);
       };
       // The finished clip (and its poster) begins LOOP_FADE seconds into the run – the head is what the end fades
-      // into. A click on a slot draws the shelves anew, so nothing may be clicked before that moment, or the poster
+      // into. A click on a tab draws the shelves anew, so nothing may be clicked before that moment, or the poster
       // is an empty panel.
       await r.wait(LOOP_FADE + 0.2);
-      await wear('shirt', 'hoodie');
-      await wear('pants', 'jeans');
-      await r.click('.hcos-group[data-group="extras"]', { seconds: 0.4 });
-      await r.wait(0.2);
-      await wear('pet', 'fox');
-      await r.click('.hcos-group[data-group="effects"]', { seconds: 0.4 });
-      await r.wait(0.2);
-      await wear('aura', 'magiccircle', 0.3);
-      await r.zoomTo('.wr-stage, .wr-figure, .skin-stage', 1.5, { seconds: 0.6 });
-      await r.move(WIDTH * 0.3, HEIGHT * 0.8, 0.5);
-      await r.wait(0.8);
+      await wear('shirt/hoodie');
+      await place(null, 'pants');
+      await wear('pants/jeans');
+      await place('extras', 'wings');
+      await wear('wings/dragon');
+      await place(null, 'pet');
+      await wear('pet/fox');
+      await place('glow', 'aura');
+      await wear('aura/magiccircle', 0.3);
+      await r.zoomTo('.wd-figure, .wd-stage, canvas.fig3', 1.35, { seconds: 0.6 });
+      await r.move(WIDTH * 0.42, HEIGHT * 0.8, 0.5);
+      await r.wait(1.0);
       r.zoomOut(0.5);
       await r.wait(0.5);
     },
   },
 
-  /** Sklep: the shelves – clothes, pets – and one thing opened: its price and „Kup”. */
+  /** Sezon: the hall of the month's season, the rewards of both paths, „Odbierz wszystko” and what comes out. */
+  sezon: {
+    squeeze: 3,
+    async before(page, r) {
+      await page.evaluate(() => window.__plus(true));
+      await page.evaluate(() => window.__season({ n: 1, level: 12, claimed: { free: [1, 3, 5, 8, 10], plus: [1, 2, 3, 4, 5, 6, 7, 8, 9] } }));
+      await nav(page, 'season');
+      await r.settle(1800);
+      await hideToasts(page);
+    },
+    async run(page, r) {
+      await r.wait(LOOP_FADE + 0.5);
+      await r.zoomTo('.sn-dock', 1.22, { seconds: 0.6 });
+      await r.move(WIDTH * 0.5, HEIGHT * 0.86, 0.5);
+      await r.wait(0.4);
+      r.zoomOut(0.5);
+      await r.click('.sn-all', { seconds: 0.5 });
+      await r.wait(3.4);
+      await page.keyboard.press('Escape');
+      await r.wait(0.5);
+      await r.move(WIDTH * 0.62, HEIGHT * 0.66, 0.4);
+      await r.wait(0.5);
+    },
+  },
+
+  /** Sklep → Witryna: today's things on their podiums, one opened on the player's own figure, then the whole catalogue. */
   sklep: {
+    squeeze: 3,
     async before(page, r) {
       await page.evaluate(() => window.__plus(false));
-      await nav(page, 'Sklep');
-      await r.settle(1200);
+      await nav(page, 'shop');
+      await r.settle(1800);
       await noToasts(page);
     },
     async run(page, r) {
-      await r.wait(0.2);
-      await r.scroll(440, 0.7);
-      await r.click(page.locator('.shop-tab', { hasText: 'Ubrania' }).first(), { seconds: 0.5 });
-      await r.wait(0.9);
-      await r.click(page.locator('.shop-tab', { hasText: 'Zwierzaki' }).first(), { seconds: 0.45 });
-      await r.wait(0.8);
-      const tile = page.locator('.shop-item[data-key="pet/panda"]').first();
-      await r.click(tile, { seconds: 0.55 });
-      await r.wait(0.5);
-      await r.zoomTo('.modal, dialog[open], .dialog', 1.25, { seconds: 0.6 });
-      await r.wait(1.5);
-      r.zoomOut(0.5);
+      await r.wait(LOOP_FADE + 0.4);
+      await r.click('.shop-podium.main .shop-plate', { seconds: 0.55 });
+      await r.wait(1.7);
       await page.keyboard.press('Escape');
       await r.wait(0.4);
-      await r.scroll(-440, 0.7);
-      await r.move(WIDTH * 0.62, HEIGHT * 0.66, 0.4);
+      await r.click('.shop-all', { seconds: 0.5 });
+      await r.wait(1.3);
+      await r.scroll(420, 0.8);
+      await r.wait(0.7);
+      await r.scroll(-420, 0.6);
+      await page.evaluate(() => HS.go('shop'));
+      await r.move(WIDTH * 0.62, HEIGHT * 0.66, 0.5);
+      await r.wait(0.5);
+    },
+  },
+
+  /** Sklep → Przekuwanie: the same wings before and after – a colour, a glow, specks. */
+  przekuwanie: {
+    squeeze: 3,
+    async before(page, r) {
+      await page.evaluate(() => window.__plus(true, null));
+      await page.evaluate(() => window.__wallet({ hammers: 1500 }));
+      await nav(page, 'reforge');
+      await r.settle(1800);
+      await noToasts(page);
+    },
+    async run(page, r) {
+      await r.wait(LOOP_FADE + 0.3);
+      await r.click('.rf-extra.x-color .swatch:nth-child(6)', { seconds: 0.5 });
+      await r.wait(0.7);
+      await r.click('.rf-extra.x-glow .swatch:nth-child(5)', { seconds: 0.5 });
+      await r.wait(0.7);
+      await r.click('.rf-speck[data-speck]:nth-child(3)', { seconds: 0.5 });
+      await r.wait(0.6);
+      await r.zoomTo('.rf-figure.right', 1.35, { seconds: 0.6 });
+      await r.wait(1.3);
+      r.zoomOut(0.5);
+      await r.move(WIDTH * 0.5, HEIGHT * 0.6, 0.5);
+      await r.wait(0.4);
     },
   },
 };
@@ -541,8 +604,14 @@ async function open(browser, mock, page0, version, { width = WIDTH, height = HEI
   page.on('pageerror', (e) => errors.push(e.message));
   await page.clock.install({ time: new Date('2026-12-19T18:30:00+01:00') });
   await page.clock.pauseAt(new Date('2026-12-19T18:30:01+01:00')); // time moves only with the pictures
-  await page.addInitScript((list) => (window.__capes = list), JSON.parse(fs.readFileSync(path.join(LAUNCHER, 'src', 'renderer', 'assets', 'capes', 'capes.json'), 'utf8')));
-  await page.addInitScript((list) => (window.__cosmetics = list), JSON.parse(fs.readFileSync(path.join(LAUNCHER, 'src', 'renderer', 'assets', 'cosmetics', 'cosmetics.json'), 'utf8')));
+  const asset = (...file) => JSON.parse(fs.readFileSync(path.join(LAUNCHER, 'src', 'renderer', 'assets', ...file), 'utf8'));
+  await page.addInitScript((d) => Object.assign(window, d), {
+    __capes: asset('capes', 'capes.json'),
+    __cosmetics: asset('cosmetics', 'cosmetics.json'),
+    __itemskins: asset('itemskins', 'itemskins.json').items,
+    __effects: { ...asset('effects', 'effects.json'), pictures: asset('effects', 'pictures.json') },
+    __styles: asset('styles', 'styles.json'),
+  });
   await page.addInitScript(mock);
   await page.addInitScript(patch, { version, icon: serverIcon() });
   await page.goto(page0);
@@ -635,36 +704,60 @@ async function record(browser, mock, page0, name, clip, version) {
 /**
  * The page's screenshots of the launcher, from the same interface and data as the clips (1240×780 window, drawn at 2×):
  * the hero (hero-1400.webp, hero-820.webp, graj.jpg), the feature tabs (instancje / mody / optymalizacja / sklep /
- * skorka / znajomi – .webp + .jpg, 1100 px), the theme deck (motyw-*.webp – the top 372 px of Graj in every theme,
+ * skorka / znajomi – .webp + .jpg, 1100 px; sezon-1…3 and przekuwanie – .webp), the theme deck (motyw-*.webp – Graj in every theme,
  * Hammer+ on). The picture for sharing (og.jpg) is not one of them: it is a drawing with words of its own, made by
  * render-og-image.js from the new hero – the last step here. (A plain screenshot stood in its place from 22 to 26 December.)
  */
 const STILLS = [
   { name: 'graj', files: [['hero-1400.webp', 1400], ['hero-820.webp', 820], ['graj.jpg', 1400]], async before() {} },
-  { name: 'instancje', files: [['instancje.webp', 1100], ['instancje.jpg', 1100]], before: (page) => nav(page, 'Instancje') },
-  { name: 'mody', files: [['mody.webp', 1100], ['mody.jpg', 1100]], before: (page) => nav(page, 'Mody') },
-  { name: 'optymalizacja', files: [['optymalizacja.webp', 1100], ['optymalizacja.jpg', 1100]], before: (page) => nav(page, 'Optymalizacja') },
-  { name: 'sklep', plus: true, files: [['sklep.webp', 1100], ['sklep.jpg', 1100]], before: (page) => nav(page, 'Sklep') },
+  { name: 'instancje', files: [['instancje.webp', 1100], ['instancje.jpg', 1100]], before: (page) => nav(page, 'instances') },
+  { name: 'mody', files: [['mody.webp', 1100], ['mody.jpg', 1100]], before: (page) => nav(page, 'mods') },
+  { name: 'optymalizacja', files: [['optymalizacja.webp', 1100], ['optymalizacja.jpg', 1100]], before: (page) => nav(page, 'optimize') },
+  { name: 'sklep', files: [['sklep.webp', 1100], ['sklep.jpg', 1100]], before: (page) => nav(page, 'shop') },
   {
     name: 'skorka',
     plus: true,
     files: [['skorka.webp', 1100], ['skorka.jpg', 1100]],
     async before(page, settle) {
-      await nav(page, 'Skórka');
-      await settle(900);
-      await page.locator('.wr-tab[data-tab="extras"]').click();
-      await settle(500);
-      for (const [group, slot, id] of [['clothes', 'shirt', 'hoodie'], ['clothes', 'pants', 'jeans'], ['clothes', 'shoes', 'sneakers'], ['effects', 'aura', 'magiccircle'], ['extras', 'pet', 'fox'], ['extras', 'hat', 'crown']]) {
-        await page.locator(`.hcos-group[data-group="${group}"]`).click();
-        await settle(300);
-        await page.locator(`.hcos-slot[data-slot="${slot}"]`).click();
-        await settle(300);
-        await page.locator(`.hcos[data-cosmetic="${id}"]`).click();
+      await nav(page, 'skin');
+      await settle(1200);
+      for (const [tab, slot, key] of [['clothes', 'shirt', 'shirt/hoodie'], ['clothes', 'pants', 'pants/jeans'], ['clothes', 'shoes', 'shoes/sneakers'], ['glow', 'aura', 'aura/magiccircle'], ['extras', 'pet', 'pet/fox'], ['extras', 'hat', 'hat/crown'], ['extras', 'wings', 'wings/dragon']]) {
+        await page.locator(`.wd-tab[data-tab="${tab}"]`).click();
+        await settle(250);
+        await page.locator(`.wd-place[data-slot="${slot}"]`).click();
+        await settle(250);
+        await page.locator(thing(key)).click();
         await settle(400);
       }
     },
   },
-  { name: 'znajomi', files: [['znajomi.webp', 1100], ['znajomi.jpg', 1100]], before: (page) => nav(page, 'Znajomi') },
+  { name: 'znajomi', files: [['znajomi.webp', 1100], ['znajomi.jpg', 1100]], before: (page) => nav(page, 'friends') },
+  ...[1, 2, 3].map((n) => ({
+    name: `sezon-${n}`,
+    plus: true,
+    files: [[`sezon-${n}.webp`, 1100]],
+    async before(page, settle) {
+      await page.evaluate((k) => window.__season({ n: k, level: 12, claimed: { free: [1, 3, 5, 8, 10], plus: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] } }), n);
+      await nav(page, 'season');
+      await settle(1500);
+    },
+  })),
+  {
+    name: 'przekuwanie',
+    plus: true,
+    files: [['przekuwanie.webp', 1100]],
+    async before(page, settle) {
+      await page.evaluate(() => window.__wallet({ hammers: 1500 }));
+      await nav(page, 'reforge');
+      await settle(1500);
+      await page.locator('.rf-extra.x-color .swatch').nth(5).click();
+      await settle(300);
+      await page.locator('.rf-extra.x-glow .swatch').nth(4).click();
+      await settle(300);
+      await page.locator('.rf-speck[data-speck]').nth(1).click();
+      await settle(900);
+    },
+  },
 ];
 const THEME_STILLS = [['default', 'motyw-domyslny'], ['nether', 'motyw-nether'], ['end', 'motyw-end'], ['ocean', 'motyw-ocean'], ['cherry', 'motyw-wisnia'], ['deepdark', 'motyw-mrok']];
 
@@ -677,7 +770,7 @@ function encodeStill(png, file, width) {
   return `${file} ${Math.round(fs.statSync(out).size / 1024)} KB`;
 }
 
-async function stills(browser, mock, page0, version) {
+async function stills(browser, mock, page0, version, only) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'stills-'));
   fs.mkdirSync(SHOTS, { recursive: true });
   const settler = (page) => async (ms) => {
@@ -688,6 +781,7 @@ async function stills(browser, mock, page0, version) {
   };
   try {
     for (const still of STILLS) {
+      if (only.length && !only.includes(still.name)) continue;
       const { context, page, errors } = await open(browser, mock, page0, version, { width: 1240, height: 780, cursor: false });
       const settle = settler(page);
       if (still.plus) await page.evaluate(() => window.__plus(true));
@@ -701,6 +795,7 @@ async function stills(browser, mock, page0, version) {
       if (errors.length) console.warn(`  ${still.name}: błędy na stronie launchera: ${errors.join(' | ')}`);
       console.log(`✓ ${still.files.map(([file, width]) => encodeStill(png, file, width)).join(', ')}`);
     }
+    if (only.length && !only.includes('motywy')) return;
     const { context, page } = await open(browser, mock, page0, version, { width: 1240, height: 780, cursor: false });
     const settle = settler(page);
     await page.evaluate(() => window.__plus(true));
@@ -710,7 +805,7 @@ async function stills(browser, mock, page0, version) {
       await settle(600);
       await page.locator(`.theme-tile[data-theme="${id}"]`).first().click();
       await settle(500);
-      await nav(page, 'Graj');
+      await nav(page, 'home');
       await settle(1800);
       await noToasts(page);
       const png = path.join(dir, `${file}.png`);
@@ -735,13 +830,13 @@ async function main() {
   const version = JSON.parse(fs.readFileSync(path.join(LAUNCHER, 'package.json'), 'utf8')).version;
   const wanted = ARGS.filter((a) => !a.startsWith('--'));
   const names = wanted.length ? wanted : Object.keys(CLIPS);
-  const unknown = names.filter((n) => !CLIPS[n]);
+  const unknown = names.filter((n) => !CLIPS[n] && !(STILLS_ONLY && (n === 'motywy' || STILLS.some((x) => x.name === n))));
   if (unknown.length) throw new Error(`Nie ma takiego klipu: ${unknown.join(', ')} (są: ${Object.keys(CLIPS).join(', ')})`);
   const { chromium } = playwright();
   const browser = await chromium.launch();
   const where = STILLS_ONLY ? SHOTS : OUT;
   try {
-    if (STILLS_ONLY) await stills(browser, mock, PAGE, version);
+    if (STILLS_ONLY) await stills(browser, mock, PAGE, version, wanted);
     else for (const name of names) await record(browser, mock, PAGE, name, CLIPS[name], version);
   } finally {
     await browser.close();

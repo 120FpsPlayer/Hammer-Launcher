@@ -484,7 +484,7 @@ test('/giveaway start nagroda-bota: three prizes from the suggestions – młotk
 
   // the owner: a look + młotki from the list + Hammer+ days the old way – one set for each winner
   const ok = await command(owner(), 'start', { prize: 'Gwiazdka', duration: '1d', winners: 2, reward: 'cape/gold', reward_2: 'mlotki:500', plus_days: 7 });
-  assert.match(textOf(lastResponse(ok)), /wystartował[\s\S]*🎁 Bot wyda sam – jako kod-prezent do wpisania w launcherze \(Skórka → „Mam kod”\): Każdy zwycięzca: Hammer\+ 7 dni \+ 500 (?:🔨|<:hs_mlotek:\d+>) \+ Peleryna: Złota \(razem najwyżej 1000 młotków\)\./);
+  assert.match(textOf(lastResponse(ok)), /wystartował[\s\S]*🎁 Bot wyda sam – jako kod-prezent do wpisania w launcherze \(Szafa → „Mam kod”\): Każdy zwycięzca: Hammer\+ 7 dni \+ 500 (?:🔨|<:hs_mlotek:\d+>) \+ Peleryna: Złota \(razem najwyżej 1000 młotków\)\./);
   const gw = Object.values(db.guild(guild.id).giveaways).find((g) => g.prize === 'Gwiazdka');
   assert.deepEqual(gw.rewards.all.map(rewards.partKey), ['plus', 'hammers', 'cape/gold']);
   assert.deepEqual([gw.hammers, gw.plusDays], [null, null]);

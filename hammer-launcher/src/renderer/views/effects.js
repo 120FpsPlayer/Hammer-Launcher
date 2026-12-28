@@ -1,5 +1,5 @@
 'use strict';
-/* Skórka → „Efekty”: what Hammer Client shows on the player's own screen – kill and hit effects, the sword trail,
+/* Szafa → „Efekty”: what Hammer Client shows on the player's own screen – kill and hit effects, the sword trail,
    „Energia”, the jump ring, the dissolve and the colour of the enchantment glint. One effect at a time: moving tiles to
    pick from (strips of frames drawn by the game's own code, assets/effects) and under them every option the module has
    in the game. The list and the options come from the main process (gameeffects.js) – the same settings as in the game's

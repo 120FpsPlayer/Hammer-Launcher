@@ -2,7 +2,7 @@
 
 // 🎁 „Nagroda jako kod” in a Discord giveaway (Hammer Launcher's server): the winner gets a one-use gift code with the
 // prizes of their place (src/web/giftcodes.js) – on screen and by DM, no Minecraft nick – and types it in Hammer
-// Launcher (Skórka → „Mam kod”). The same code whatever route asks again (the button, the 🎁 ticket, the AI); the new
+// Launcher (Szafa → „Mam kod”). The same code whatever route asks again (the button, the 🎁 ticket, the AI); the new
 // default of /giveaway, the panel and Hammer AI, while giveaways made before keep the nick. Mojang and the AI are
 // fakes; the codes and the wallets are the website's real store in this file's own temporary folder.
 process.env.HS_TEST_PROFILE = 'launcher';
@@ -58,7 +58,7 @@ test('the button under the results gives each winner their own code – no nick,
   const spec = { places: [[{ type: 'hammers', amount: 1000 }, { type: 'thing', key: 'wings/dragon' }]], all: [{ type: 'plus', days: 30 }] };
   const { gw, body, text } = await finished({ rewards: spec, asCode: true }, [first, second]);
   assert.equal(gw.asCode, true);
-  assert.match(textOf(giveaways.card(guild, gw)), /Zwycięzca dostanie kod-prezent – wpisze go w Hammer Launcherze: Skórka → „Mam kod”/);
+  assert.match(textOf(giveaways.card(guild, gw)), /Zwycięzca dostanie kod-prezent – wpisze go w Hammer Launcherze: Szafa → „Mam kod”/);
   assert.match(text, /🥇 \*\*1\. miejsce:\*\* <@\d+> – 1000 (?:🔨|<:hs_mlotek:\d+>) · Skrzydła: Smocze/);
   assert.match(text, /Kliknij \*\*Odbierz nagrodę\*\* – dostaniesz \*\*kod-prezent\*\*[\s\S]*Nick nie jest potrzebny/);
   assert.ok(customIds(body).includes(`gwc:claim:${gw.id}`));
@@ -73,7 +73,7 @@ test('the button under the results gives each winner their own code – no nick,
   const said = textOf(lastResponse(got));
   assert.match(said, /Nagroda odebrana[\s\S]*Twój \*\*kod-prezent\*\*:\n```\nHG-/);
   assert.match(said, /\*\*Co w nim jest:\*\* 1000 młotków, Skrzydła: Smocze\./);
-  assert.match(said, /Skórka → „Mam kod”[\s\S]*Kod działa raz, na jednym koncie/);
+  assert.match(said, /Szafa → „Mam kod”[\s\S]*Kod działa raz, na jednym koncie/);
   assert.match(said, /wysłaliśmy Ci też w wiadomości prywatnej/);
   const code = codeIn(said);
   assert.ok(code);

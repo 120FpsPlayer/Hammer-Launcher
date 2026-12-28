@@ -22,7 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
 /**
- * The launcher shows a player's own skin doing an emote (Sklep, Skórka → „Emotki”). It must move exactly like the
+ * The launcher shows a player's own skin doing an emote (Sklep, Szafa → „Emotki”). It must move exactly like the
  * game, so its animation is not written a second time: this test samples every emote – {@link Emotes#pose} laid over
  * the joints by {@link EmoteRig}, both halves of a duo emote with the step towards each other ({@link Duo#reach}) –
  * {@link #FPS} times a second over its whole length and keeps the result in the launcher as

@@ -55,7 +55,7 @@
     "rules": [
       "Podaj wersję launchera i wersję Minecrafta",
       "Opisz krok po kroku, co robisz i co się wtedy dzieje",
-      "Dołącz log: w launcherze Konsola → Wyślij logi",
+      "Dołącz log: w launcherze Ustawienia → Konsola → Wyślij logi",
       "Zrzuty ekranu, linki i zaproszenia możesz wysyłać w tickecie",
       "Jedna sprawa = jeden ticket"
     ]
@@ -80,13 +80,13 @@
       "icon": "question",
       "description": "Instalacja, logowanie, mody, wydajność – pomożemy",
       "color": "#FF9A3C",
-      "hint": "Wyślij tu zrzut ekranu i link do logu (**Konsola → Wyślij logi**) – znajdziemy przyczynę dużo szybciej.",
+      "hint": "Wyślij tu zrzut ekranu i link do logu (**Ustawienia → Konsola → Wyślij logi**) – znajdziemy przyczynę dużo szybciej.",
       "channelPrefix": "pomoc",
       "staffRoles": [],
       "questions": [
         { "id": "subject", "label": "Temat", "style": "short", "placeholder": "Np. gra nie uruchamia się po instalacji modów", "required": true, "maxLength": 100 },
-        { "id": "version", "label": "Wersja launchera i Minecrafta", "style": "short", "placeholder": "Launcher: lewy dolny róg okna · Minecraft, np. 1.21.11 Fabric", "required": true, "maxLength": 100 },
-        { "id": "details", "label": "Opisz dokładnie, co się dzieje", "style": "paragraph", "placeholder": "Co robisz, co widzisz i co już zostało sprawdzone? Wklej link do logu: Konsola → Wyślij logi.", "required": true, "maxLength": 1000 }
+        { "id": "version", "label": "Wersja launchera i Minecrafta", "style": "short", "placeholder": "Launcher: kliknij swój nick u góry · Minecraft, np. 1.21.11 Fabric", "required": true, "maxLength": 100 },
+        { "id": "details", "label": "Opisz dokładnie, co się dzieje", "style": "paragraph", "placeholder": "Co robisz, co widzisz i co już zostało sprawdzone? Wklej link do logu: Ustawienia → Konsola → Wyślij logi.", "required": true, "maxLength": 1000 }
       ]
     },
     {
@@ -96,14 +96,14 @@
       "icon": "warning",
       "description": "Coś w launcherze albo Hammer Client działa źle",
       "color": "#FF6854",
-      "hint": "Krótki film albo zrzut ekranu i link do logu (**Konsola → Wyślij logi**) bardzo pomogą. Im dokładniej, tym szybciej to poprawimy.",
+      "hint": "Krótki film albo zrzut ekranu i link do logu (**Ustawienia → Konsola → Wyślij logi**) bardzo pomogą. Im dokładniej, tym szybciej to poprawimy.",
       "channelPrefix": "blad",
       "staffRoles": [],
       "questions": [
         { "id": "subject", "label": "Co nie działa?", "style": "short", "placeholder": "Np. edytor HUD nie zapisuje pozycji", "required": true, "maxLength": 100 },
-        { "id": "version", "label": "Wersja launchera i Minecrafta", "style": "short", "placeholder": "Launcher: lewy dolny róg okna · Minecraft, np. 1.21.11 Fabric", "required": true, "maxLength": 100 },
+        { "id": "version", "label": "Wersja launchera i Minecrafta", "style": "short", "placeholder": "Launcher: kliknij swój nick u góry · Minecraft, np. 1.21.11 Fabric", "required": true, "maxLength": 100 },
         { "id": "steps", "label": "Jak wywołać błąd – krok po kroku", "style": "paragraph", "placeholder": "1. Otwieram… 2. Klikam… 3. Dzieje się…", "required": true, "maxLength": 1000 },
-        { "id": "log", "label": "Link do logu albo zrzutu ekranu", "style": "short", "placeholder": "Konsola → Wyślij logi (opcjonalnie)", "required": false, "maxLength": 300 }
+        { "id": "log", "label": "Link do logu albo zrzutu ekranu", "style": "short", "placeholder": "Ustawienia → Konsola → Wyślij logi (opcjonalnie)", "required": false, "maxLength": 300 }
       ]
     },
     {
@@ -210,8 +210,8 @@
   ],
   "snippets": [
     { "id": "greeting", "name": "👋 Powitanie", "content": "Cześć {user}! Tu {staff} – zajmę się Twoim ticketem. Daj mi chwilę, już sprawdzam." },
-    { "id": "log", "name": "📋 Prośba o log", "content": "Żeby to sprawdzić, potrzebuję logu: w launcherze otwórz **Konsola → Wyślij logi** i wklej tutaj link, który dostaniesz." },
-    { "id": "version", "name": "🔢 Prośba o wersję", "content": "Podaj proszę wersję launchera (lewy dolny róg okna) oraz wersję Minecrafta i loader instancji, na której to się dzieje." },
+    { "id": "log", "name": "📋 Prośba o log", "content": "Żeby to sprawdzić, potrzebuję logu: w launcherze otwórz **Ustawienia → Konsola → Wyślij logi** i wklej tutaj link, który dostaniesz." },
+    { "id": "version", "name": "🔢 Prośba o wersję", "content": "Podaj proszę wersję launchera (kliknij swój nick w prawym górnym rogu) oraz wersję Minecrafta i loader instancji, na której to się dzieje." },
     { "id": "update", "name": "⬆️ Zaktualizuj launcher", "content": "To jest już naprawione w najnowszej wersji. Otwórz **Ustawienia → Aktualizacje launchera → Sprawdź teraz** i daj znać, czy po aktualizacji działa." },
     { "id": "pluscode", "name": "⭐ Jak wpisać kod Hammer+", "content": "Kod Hammer+ wpisujesz w launcherze: **Sklep → „Hammer+ i młotki” → „Mam kod” → wklej → „Użyj kodu”**. Działa na koncie Minecraft, dla którego został wystawiony – upewnij się, że to konto jest wybrane w launcherze." },
     { "id": "shop", "name": "🔨 Sklep i młotki", "content": "Hammer+ i młotki kupujesz w launcherze: **Sklep → „Hammer+ i młotki”** – Hammer+ na czas albo jako subskrypcję co miesiąc, a subskrypcję anulujesz tam w każdej chwili. Młotki i kupione rzeczy są przypisane do konta Minecraft, na którym jesteś zalogowany w launcherze." },
@@ -281,7 +281,7 @@
           "(laguje|laguja|lagi|zacina|przycina|tnie sie|muli|klatkuje) .{0,15}({game}|{mc}|{launcher})"
         ],
         "not": "{othergame}|(?<![a-z])serwer[a-z]*",
-        "text": "🚀 Więcej FPS: w launcherze otwórz zakładkę **Optymalizacja** → **Zoptymalizuj wszystko** – launcher sam dobierze pamięć, Javę i mody wydajnościowe i pokaże, co zrobił, a wynik sprawdzisz **Testem FPS**. Masz słaby sprzęt? Na tej samej stronie włącz **Słaby komp / laptop**, a na dokładkę **Potato graphics**. W grze zajrzyj do zakładki **Wydajność** w panelu Hammer Client (prawy Shift) – np. **Tryb turbo**. Grasz na laptopie na baterii? Włącz **Tryb laptopa**. Więcej porad na {#faq}."
+        "text": "🚀 Więcej FPS: w launcherze otwórz **Więcej FPS** → **Zoptymalizuj wszystko** – launcher sam dobierze pamięć, Javę i mody wydajnościowe i pokaże, co zrobił, a wynik sprawdzisz **Testem FPS**. Masz słaby sprzęt? Na tej samej stronie włącz **Słaby komp / laptop**, a na dokładkę **Potato graphics**. W grze zajrzyj do zakładki **Wydajność** w panelu Hammer Client (prawy Shift) – np. **Tryb turbo**. Grasz na laptopie na baterii? Włącz **Tryb laptopa**. Więcej porad na {#faq}."
       },
       {
         "id": "host",
@@ -301,7 +301,7 @@
           "(wgrac|wgrywac|dodac|zainstalowac|instalowac|wrzucic|wlaczyc) .{0,15}{mods}"
         ],
         "not": "{othergame}",
-        "text": "🧩 Mody, shadery i paczki tekstur instalujesz w launcherze w zakładce **Mody** – wyszukaj, kliknij **Zainstaluj**, a potrzebne dodatki dojdą same. Mody się gryzą? **Optymalizacja → Kontrola modów** znajdzie problem i naprawi go jednym kliknięciem. Więcej na {#faq}."
+        "text": "🧩 Mody, shadery i paczki tekstur instalujesz w launcherze w zakładce **Mody** – wyszukaj, kliknij **Zainstaluj**, a potrzebne dodatki dojdą same. Mody się gryzą? **Więcej FPS → Kontrola modów** znajdzie problem i naprawi go jednym kliknięciem. Więcej na {#faq}."
       },
       {
         "id": "plans",
@@ -335,7 +335,7 @@
           "{bad} .{0,15}{game}"
         ],
         "not": "{othergame}|(juz|znowu|teraz|wszystko) (mi |sie )?(dziala|smiga|chodzi)|dziala juz|naprawil[a-z]*|naprawion[a-z]*|(nie|nigdy|zero|bez) (mi )?(crash|crasz|wywala|bledow|problemow)",
-        "text": "🛠️ Launcher albo gra nie startuje, wywala Cię albo widzisz czarny ekran? Otwórz ticket **Pomoc z launcherem** na {#tickets} i dołącz log: w launcherze **Konsola → Wyślij logi**, a link wklej w tickecie. Dopisz wersję Minecrafta i listę modów."
+        "text": "🛠️ Launcher albo gra nie startuje, wywala Cię albo widzisz czarny ekran? Otwórz ticket **Pomoc z launcherem** na {#tickets} i dołącz log: w launcherze **Ustawienia → Konsola → Wyślij logi**, a link wklej w tickecie. Dopisz wersję Minecrafta i listę modów."
       }
     ]
   }

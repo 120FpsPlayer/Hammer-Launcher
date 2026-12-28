@@ -796,7 +796,7 @@
       const text = input('textarea', f.description, { maxlength: '600', rows: '2', placeholder: 'opcjonalnie' });
       const ping = checkbox('Pingnij rolę „Ping giveaway”', f.ping);
       // „Nagroda jako kod”: each winner gets a one-use gift code – no Minecraft nick (src/web/giftcodes.js)
-      const asCode = checkbox('🎁 Nagroda jako kod-prezent (zwycięzca wpisze go w launcherze: Skórka → „Mam kod”)', f.asCode !== false);
+      const asCode = checkbox('🎁 Nagroda jako kod-prezent (zwycięzca wpisze go w launcherze: Szafa → „Mam kod”)', f.asCode !== false);
       // „Tylko Minecraft premium”: only members whose Discord account is linked to a Minecraft account may join
       const premium = checkbox('🎮 Tylko Minecraft premium (konto Minecraft połączone z Discordem) – odznacz, gdy nagroda nie jest z launchera', f.premiumOnly !== false && a.canPremium !== false);
       if (a.canPremium === false) premium.box.disabled = true;
@@ -891,7 +891,7 @@
       const nicks = input('text', f.nicks, { maxlength: '2000', placeholder: 'puste = dla każdego' });
       return {
         body: [
-          el('p', { class: 'small muted', text: f.label + ' – gracz wpisuje kod w launcherze: Skórka → „Mam kod”.' }),
+          el('p', { class: 'small muted', text: f.label + ' – gracz wpisuje kod w launcherze: Szafa → „Mam kod”.' }),
           el('div', { class: 'pf-grid' }, [field('Nazwa', name), field('Kod', code)]),
           el('div', { class: 'pf-grid' }, [field('Ile osób może go dostać', max), field('Na ile dni', days)]),
           field('Przez ile dni działa kod', valid, 'Potem nikt nowy go nie użyje. Kto zdążył, zatrzymuje rzecz.'),
@@ -902,7 +902,7 @@
           const body = { type: f.slot === 'emote' ? 'emote' : 'cosmetic', name: name.value.trim(), code: code.value.trim(), maxPeople: max.value, days: days.value, expiresAt: Number(valid.value) > 0 ? Date.now() + Number(valid.value) * 86400000 : '', og: og.box.checked, plusOnly: plusOnly.box.checked, nicks: nicks.value };
           if (f.slot === 'emote') body.emote = f.id;
           else { body.slot = f.slot; body.ref = f.id; }
-          return adminApi('POST', 'codes/items', body).then((r) => ({ note: 'Przedmiot „' + r.item.name + '” na kod ' + r.item.code + ' działa', copy: r.item.code, copyHint: 'Kod do wysłania graczom – wpisują go w launcherze: Skórka → „Mam kod”:' }));
+          return adminApi('POST', 'codes/items', body).then((r) => ({ note: 'Przedmiot „' + r.item.name + '” na kod ' + r.item.code + ' działa', copy: r.item.code, copyHint: 'Kod do wysłania graczom – wpisują go w launcherze: Szafa → „Mam kod”:' }));
         },
       };
     }
@@ -924,7 +924,7 @@
       const note = input('text', f.note, { maxlength: '200', placeholder: 'opcjonalnie – dla kogo' });
       return {
         body: [
-          el('p', { class: 'small muted', text: 'Gracz wpisuje kod w launcherze: Skórka → „Mam kod” – wszystko trafia na konto Minecraft zalogowane w launcherze, raz na konto.' }),
+          el('p', { class: 'small muted', text: 'Gracz wpisuje kod w launcherze: Szafa → „Mam kod” – wszystko trafia na konto Minecraft zalogowane w launcherze, raz na konto.' }),
           el('div', { class: 'pf-gw-set' }, [el('b', { class: 'small', text: '🎁 Kod daje' }), chips]),
           el('div', { class: 'pf-grid' }, [field('Nazwa', name), field('Kod', code)]),
           el('div', { class: 'pf-grid' }, [field('Ilu osobom zadziała', max), field('Ważny przez dni', days)]),
@@ -934,7 +934,7 @@
         run: () => {
           if (!parts.length) return Promise.reject(new Error('Kod musi coś dawać – dodaj nagrodę.'));
           const body = { parts: parts.map((p) => ({ type: p.type, ...(p.amount !== undefined && { amount: p.amount }), ...(p.days !== undefined && { days: p.days }), ...(p.key !== undefined && { key: p.key }) })), name: name.value.trim(), code: code.value.trim(), maxUses: max.value, days: days.value, note: note.value, from: 'agent' };
-          return adminApi('POST', 'codes/gifts', body).then((r) => ({ note: 'Kod-prezent „' + r.gift.name + '” działa', copy: r.gift.code, copyHint: 'Kod do wysłania – gracz wpisuje go w launcherze: Skórka → „Mam kod”:' }));
+          return adminApi('POST', 'codes/gifts', body).then((r) => ({ note: 'Kod-prezent „' + r.gift.name + '” działa', copy: r.gift.code, copyHint: 'Kod do wysłania – gracz wpisuje go w launcherze: Szafa → „Mam kod”:' }));
         },
       };
     }

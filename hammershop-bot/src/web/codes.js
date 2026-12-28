@@ -37,7 +37,7 @@
  *    A use is written when the order is paid (recordUse); until then an open payment page (a pending order younger than
  *    HOLD_MS) holds its code, so two buyers cannot both take its last use.
  *
- * 2. Przedmioty na kod – cosmetics a player gets by typing a code in Hammer Launcher (Skórka → „Mam kod”): a cape made
+ * 2. Przedmioty na kod – cosmetics a player gets by typing a code in Hammer Launcher (Szafa → „Mam kod”): a cape made
  *    from a picture (Hammer Client downloads it: GET /api/launcher/items/<key>.png), a skin (it goes into the launcher's
  *    skin library), or anything the launcher has – a title over the nickname, an entrance, a graffiti, clothes, wings, a pet, an
  *    item skin, a cape, an emote… (UNLOCKS, UNLOCK_EMOTES) – unlocked without Hammer+, with limits on who and how many.
@@ -584,7 +584,7 @@ function quote(codeRaw, plan, userId, { currency, now = Date.now(), what = 'plus
   if (!code) return { error: pack ? 'Wpisz kod twórcy albo kod promocyjny.' : 'Wpisz kod promocyjny.' };
   const p = findPromo(code);
   if (!p) {
-    if (itemByCode(code)) return { error: pack ? 'To kod na przedmiot, nie rabat – wpisz go w zakładce Skórka → „Mam kod”.' : 'To kod na przedmiot, nie rabat – wpisz go w Hammer Launcherze: Skórka → „Mam kod”.' };
+    if (itemByCode(code)) return { error: pack ? 'To kod na przedmiot, nie rabat – wpisz go w zakładce Szafa → „Mam kod”.' : 'To kod na przedmiot, nie rabat – wpisz go w Hammer Launcherze: Szafa → „Mam kod”.' };
     const gifts = require('./giftcodes');
     if (gifts.isGift(code)) return { error: pack ? `To kod-prezent, nie rabat – wpisz go w zakładce ${gifts.placeOf(code)}.` : `To kod-prezent, nie rabat – wpisz go w Hammer Launcherze: ${gifts.placeOf(code)}.`, gift: true };
     return { error: 'Nie ma takiego kodu – sprawdź pisownię.' };
