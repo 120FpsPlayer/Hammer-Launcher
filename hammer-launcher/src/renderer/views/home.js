@@ -171,6 +171,7 @@
     const plateBox = h('div.home-plate');
     let stopFigure = null;
     let figureFor = '';
+    let stillFor = 0; // the height the still picture of the figure was drawn for
     function placeFigure() {
       const at = HS.scene?.figure('graj');
       if (!at || !figureBox.isConnected) return;
@@ -179,6 +180,7 @@
       const width = at.h * 1.35;
       Object.assign(figureBox.style, { left: `${at.x - stage.left - width / 2}px`, top: `${at.y - stage.top - height}px`, width: `${width}px`, height: `${height}px` });
       Object.assign(plateBox.style, { left: `${at.x - stage.left}px`, top: `${at.y - stage.top - at.h * 1.08}px` });
+      if (stillFor && at.h > stillFor * 1.2) ((figureFor = null), drawFigure()); // (a much bigger window: the picture is drawn again, sharp)
     }
     async function drawFigure() {
       const a = state.account;
@@ -190,6 +192,7 @@
       const key = `${a?.id ?? ''}|${a?.skinUrl ?? ''}|${a?.skinVariant ?? ''}`;
       if (key === figureFor) return placeFigure();
       figureFor = key;
+      stillFor = 0;
       stopFigure?.();
       stopFigure = null;
       clear(figureBox);
@@ -208,6 +211,7 @@
       const still = await Promise.resolve(HS.emoteFigure?.still('nod', { skin, width: Math.round(size * 0.8), height: size, at: 0, tall: 0.95, over: 0.02 })).catch(() => null);
       if (figureFor !== key || !figureBox.isConnected) return;
       figureBox.append(still ?? HS.skinView(a.skinUrl, { slim: skin?.slim, height: size }));
+      stillFor = still ? (at?.h ?? 260) : 0;
     }
 
     /* ── friends who are playing right now (from the list the launcher already has – nothing is asked for here) ── */
