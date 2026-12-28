@@ -4407,11 +4407,11 @@ async function main() {
   await count('.news-item .news-new', 2);
   await count('.news-item.clickable', 2);
   await count('.news-item .news-img', 1);
-  await viewTop('h2', 'Aktualności');
+  await viewTop('h3', 'Aktualności');
   await shot('150-aktualnosci-ze-sklepu');
   await fits('Aktualności ze sklepu');
   await small('150b-aktualnosci-ze-sklepu-male-okno', async () => {
-    await viewTop('h2', 'Aktualności');
+    await viewTop('h3', 'Aktualności');
     await fits('Aktualności ze sklepu, małe okno');
   });
   // Seen: the mark stays during this visit and is gone the next time the start screen is opened.
@@ -4426,7 +4426,7 @@ async function main() {
   await page.evaluate(() => window.__feed({ news: 'tips' }));
   await count('.news-item', 3);
   await count('.news-item .news-pin', 0);
-  await viewTop('h2', 'Aktualności');
+  await viewTop('h3', 'Aktualności');
   await shot('151-aktualnosci-wbudowane');
   await page.evaluate(() => window.__feed({ news: 'shop' }));
   await count('.news-item', 4);

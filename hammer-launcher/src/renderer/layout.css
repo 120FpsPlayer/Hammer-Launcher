@@ -31,7 +31,7 @@
 :root.fx-hold .tb-dev strong{animation-play-state:paused}
 @media (prefers-reduced-motion:reduce){.tb-dev strong{animation:none}}
 .tb-drag{flex:1;height:100%;min-width:8px}
-.tb-extra{flex:none;display:flex;align-items:center;gap:9px;height:100%;-webkit-app-region:no-drag}
+.tb-extra{flex:0 1 auto;min-width:0;display:flex;align-items:center;gap:9px;height:100%;-webkit-app-region:no-drag}
 .tb-extra .glass{--g-blur:14px;box-shadow:inset 0 1px 0 rgba(var(--g-light),.45),0 8px 22px rgba(10,3,0,.32);border-radius:13px;font-size:13px;font-weight:600;transition:border-color .15s,box-shadow .15s,color .15s}
 .tb-extra button.glass:hover{border-color:rgba(var(--g-edge),.62);box-shadow:inset 0 1px 0 rgba(var(--g-light),.6),0 8px 24px rgba(10,3,0,.36),0 0 18px rgba(var(--glow),.24)}
 .tb-round{position:relative;width:36px;height:36px;display:grid;place-items:center;color:var(--text)}
@@ -49,9 +49,12 @@
 .tb-hammers .hm{width:19px;height:19px}
 .tb-hammers.gift{border-color:rgba(var(--gold-glow),.85);animation:hm-gift 2.4s ease-in-out infinite}
 .tb-hammers-dot{position:absolute;top:-3px;right:-3px;width:10px;height:10px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 2px rgba(20,9,5,.6),0 0 8px rgba(94,224,141,.8)}
-.tb-extra .account-chip{max-width:226px;padding-left:6px}
+.tb-extra>*{flex:none}
+.tb-extra>.tb-account{flex:0 1 auto;min-width:0;display:flex} /* (a long nickname and the Hammer+ crown: the chip gives way, never the window's own buttons) */
+.tb-extra .account-chip{flex:0 1 auto;min-width:0;max-width:226px;padding-left:6px}
+.account-chip .head,.account-chip>svg.i:last-child{flex:none}
 .account-chip .head{border-radius:7px;box-shadow:0 0 0 1px rgba(var(--g-edge),.35)}
-.account-chip .name{display:flex;align-items:center;gap:6px;min-width:0}
+.account-chip .name{flex:0 1 auto;display:flex;align-items:center;gap:6px;min-width:0}
 .account-chip .name b{min-width:0;overflow:hidden;text-overflow:ellipsis;font-weight:600}
 .account-chip>svg.i:last-child{width:10px;height:10px;opacity:.75}
 .account-chip.warn{border-color:rgba(255,200,87,.7)}
