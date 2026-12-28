@@ -440,7 +440,7 @@
     function drawBefore(next) {
       page.classList.add('before');
       for (const c of ['--s1', '--s2']) page.style.removeProperty(c);
-      clear(left, h('span.over', `Sezon ${next.n} · już wkrótce`), h('h1', next.name), h('p', `Rusza ${polishDate(next.from)} o północy`), countdown(next.from));
+      clear(left, h('span.overline', `Sezon ${next.n} · już wkrótce`), h('h1', next.name), h('p', `Rusza ${polishDate(next.from)} o północy`), countdown(next.from));
       clear(side, HS.plusOn() ? null : ui().current() ? ui().plusCard() : null);
       clear(prizes);
       const step = (n, title, text, ic) => h('div.glass-soft.sn-step', h('span.sn-step-ico', icon(ic)), h('div', h('b', h('i', `${n}.`), ' ', h('span', title)), h('small', text)));
@@ -482,7 +482,7 @@
         view = null;
         shownFor = '';
         page.classList.add('waiting');
-        clear(left, h('span.over', 'Sezon'), h('h1', upcoming()?.name ?? 'Sezon'));
+        clear(left, h('span.overline', 'Sezon'), h('h1', upcoming()?.name ?? 'Sezon'));
         clear(side);
         clear(prizes);
         return void clear(dock, h('div.shop-missing', HS.empty('fire', 'Zaloguj się, żeby zbierać poziomy', 'Poziomy i nagrody są przypisane do Twojego konta Minecraft.', h('button.btn.primary', { onclick: () => HS.login() }, icon('user-plus'), 'Zaloguj się kontem Microsoft'))));
@@ -502,7 +502,7 @@
         const next = upcoming();
         if (next && (st || failed)) return void drawBefore(next);
         page.classList.add('waiting');
-        clear(left, h('span.over', 'Sezon'), h('h1', next?.name ?? 'Sezon'));
+        clear(left, h('span.overline', 'Sezon'), h('h1', next?.name ?? 'Sezon'));
         clear(side);
         clear(prizes);
         if (!failed) return void clear(dock, h('div.sn-dock-head', h('div.skeleton', { style: { width: '100%', height: '150px' } })));
@@ -514,7 +514,7 @@
       const n = daysLeft(s);
       clear(
         left,
-        h('span.over', h('span', `Sezon ${s.n}`), h('span', ' · '), h('span', n > 1 ? `Zostało ${fmt.count(n, 'dzień', 'dni', 'dni')}` : `Zostało ${until(s.until)}`)),
+        h('span.overline', h('span', `Sezon ${s.n}`), h('span', ' · '), h('span', n > 1 ? `Zostało ${fmt.count(n, 'dzień', 'dni', 'dni')}` : `Zostało ${until(s.until)}`)),
         h('h1', s.name),
         h('p', s.line || 'Grasz, wbijasz poziomy, zbierasz rzeczy na zawsze'),
         h('p.sn-how', icon('gem'), h('span', 'Grasz, wbijasz poziomy, zbierasz rzeczy na zawsze. Po sezonie nie da się ich już zdobyć.')),

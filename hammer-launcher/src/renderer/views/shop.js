@@ -971,7 +971,7 @@
       return h(
         `button.glass.plate.shop-plate.${where}${where === 'main' ? '.on' : ''}`,
         { type: 'button', 'data-key': e.key, title: 'Kliknij, żeby zobaczyć', onclick: () => itemDialog(e.key, { onDone: draw }) },
-        deal ? h('span.over', h('span', 'Okazja dnia'), h('em', `−${st.deal.percent}%`), have ? null : h('b', { 'data-left': 'deal', title: 'Tyle jeszcze trwa' }, left(st.deal.endsIn))) : editionState(e) ? h('span.over', 'Limitowana') : null,
+        deal ? h('span.overline', h('span', 'Okazja dnia'), h('em', `−${st.deal.percent}%`), have ? null : h('b', { 'data-left': 'deal', title: 'Tyle jeszcze trwa' }, left(st.deal.endsIn))) : editionState(e) ? h('span.overline', 'Limitowana') : null,
         nameEl(e, 'b'),
         have ? haveChip(e, st) : priceEl(e, where === 'main' ? '.big' : ''),
         editionState(e) === 'runs' && !have ? h('small', h('span', 'Jeszcze'), ' ', lim.number(e.limited.until)) : null,
@@ -1029,7 +1029,7 @@
     function drawHead(st) {
       clear(
         head,
-        h('span.over', 'Sklep · dzisiaj'),
+        h('span.overline', 'Sklep · dzisiaj'),
         h('h1', 'Witryna'),
         h('p', 'Codziennie coś innego. Co kupisz za młotki, zostaje na zawsze.'),
         h('div.shop-hero-acts', supportButton(draw)),
@@ -1067,7 +1067,7 @@
         for (const f of figures.values()) (f.view?.stop(), f.box.remove());
         figures.clear();
         HS.shopPlus.stop();
-        clear(head, h('span.over', 'Sklep'), h('h1', 'Witryna'));
+        clear(head, h('span.overline', 'Sklep'), h('h1', 'Witryna'));
         clear(side);
         clear(dock, instead);
         return;

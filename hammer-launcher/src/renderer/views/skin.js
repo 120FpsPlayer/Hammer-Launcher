@@ -429,7 +429,7 @@
     }
     function drawFigure() {
       if (!figure && HS.figure3d.works()) {
-        figure = HS.figure3d.mount(figureBox, { skin: flatSkin(), look: baseLook(), pose: 'show', drag: true, open: 0.85, ...(spot ? { anchor: spot.anchor, yaw: spot.yaw, light: spot.light } : { at: [0.24, 0.82], fill: 0.5, yaw: 0.2 }), fallback: () => null });
+        figure = HS.figure3d.mount(figureBox, { skin: flatSkin(), look: baseLook(), pose: 'show', drag: true, open: 0.85, ...(spot ? { anchor: spot.anchor, yaw: spot.yaw, light: spot.light, pet: spot.pet } : { at: [0.24, 0.82], fill: 0.5, yaw: 0.2 }), fallback: () => null });
       } else figure?.skin(flatSkin());
       pose();
     }

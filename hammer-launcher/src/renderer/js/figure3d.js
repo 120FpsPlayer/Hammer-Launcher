@@ -1655,7 +1655,7 @@ void main() {
     const host = st.host.getBoundingClientRect();
     return { s: (a.h * pic.h) / HEIGHT, x: pic.x + a.x * pic.w - host.left, y: pic.y + a.y * pic.h - host.top };
   }
-  /** A place for a figure in a rendered room (assets/scenes/scenes.js): { anchor, yaw, light } – the first of `names` it has; null: none. */
+  /** A place for a figure in a rendered room (assets/scenes/scenes.js): { anchor, yaw, light, pet? } – the first of `names` it has; null: none. */
   function spot(scene, ...names) {
     const room = window.HS_SCENES?.[scene];
     const at = names.map((n) => room?.figures?.[n]).find(Boolean) ?? (names.includes('main') ? room?.figure : null);
@@ -1668,7 +1668,10 @@ void main() {
       const x = clamp(pic.x + at.x * pic.w, 104 + half, innerWidth - 22 - half);
       return { ...at, x: (x - pic.x) / pic.w };
     };
-    return { anchor: inside, yaw: at.yaw ?? 0, light: room.light ?? null };
+    // (a room may have a place of its own for the pet: in skin pixels from the player, as mount() takes it)
+    const pet = names.includes('main') ? room.figures?.pet : null;
+    const per = HEIGHT / at.h;
+    return { anchor: inside, yaw: at.yaw ?? 0, light: room.light ?? null, ...(pet && { pet: { x: ((pet.x - at.x) * 16 * per) / 9, z: -((pet.y - at.y) * per) / Math.sin(PITCH), yaw: pet.yaw ?? 0 } }) };
   }
   /** Where the room's picture (16 : 9, object-fit: cover) lies in the window. */
   function pictureBox() {

@@ -193,15 +193,15 @@ button.wd-worn.add{color:var(--muted)}
 .shop-plate b{font-size:14px}
 .shop-plate small{margin:0;font-size:11px}
 .shop-plate small b{display:inline;font-size:11px;color:var(--accent-hi)}
-.shop-plate .over{display:flex;align-items:center;gap:8px;font-size:9.5px;letter-spacing:.16em}
-.shop-plate .over>b{display:inline;letter-spacing:0;font-size:11px;font-weight:700;color:var(--muted);text-transform:none}
-.shop-plate .over em{font-style:normal;letter-spacing:0;font-size:11px;padding:1px 7px;border-radius:7px;color:var(--accent-ink);background:linear-gradient(180deg,var(--accent-hi),var(--accent3));text-shadow:none}
+.shop-plate .overline{display:flex;align-items:center;gap:8px;font-size:9.5px;letter-spacing:.16em}
+.shop-plate .overline>b{display:inline;letter-spacing:0;font-size:11px;font-weight:700;color:var(--muted);text-transform:none}
+.shop-plate .overline em{font-style:normal;letter-spacing:0;font-size:11px;padding:1px 7px;border-radius:7px;color:var(--accent-ink);background:linear-gradient(180deg,var(--accent-hi),var(--accent3));text-shadow:none}
 .shop-plate:hover{border-color:rgba(var(--g-edge),.75)}
 .shop-plate .shop-price{font-size:14px}
 .shop-podium.left .shop-plate{transform:translate(calc(var(--fig-s,5px) * 9.5),-88%)}
 .shop-podium.right .shop-plate{transform:translate(calc(-100% - var(--fig-s,5px) * 9.5),-88%)}
 .shop-podium.main .shop-plate{transform:translate(-50%,12px);display:grid;grid-template-columns:auto auto;align-items:center;justify-content:center;gap:3px 13px;padding:9px 21px 10px}
-.shop-podium.main .shop-plate .over{grid-column:1/-1;justify-content:center}
+.shop-podium.main .shop-plate .overline{grid-column:1/-1;justify-content:center}
 .shop-podium.main .shop-plate>b{font-size:18px}
 .shop-podium.main .shop-plate small{display:none}
 .shop-podium:not(.figured) .shop-plate{visibility:hidden}
@@ -284,7 +284,7 @@ button.shop-wallet{display:inline-flex;cursor:pointer;color:var(--text)}
 
 /* ── Sezon ── */
 .sn-page{--s1:#ffb45e;--s2:#ff6a2b}
-.sn-page .over{color:var(--s1)}
+.sn-page .overline{color:var(--s1)}
 .sn-text{max-width:min(470px,42%)}
 .sn-text p{font-style:normal}
 .sn-how{display:flex;gap:8px;max-width:360px;font-size:12px!important;line-height:1.45}
