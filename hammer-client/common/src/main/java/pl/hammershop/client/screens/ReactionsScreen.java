@@ -33,6 +33,11 @@ public class ReactionsScreen extends UiScreen {
     }
 
     @Override
+    public boolean hidesHud() {
+        return true;
+    }
+
+    @Override
     public void render(Ui ui) {
         Draw d = ui.d;
         Platform p = Hammer.platform();

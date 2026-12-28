@@ -54,6 +54,7 @@
     "ScreenSwapMixin",
     "ShulkerTextMixin",
     "SkyFogMixin",
+    "SmoothTextureMixin",
     "SoundVolumeMixin",
     "TabMixin",
     "TimeMixin",

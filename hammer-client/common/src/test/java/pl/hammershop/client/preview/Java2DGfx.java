@@ -301,7 +301,7 @@ public final class Java2DGfx implements Gfx {
         BufferedImage out = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
         for (int i = 0; i < w * h; i++) {
             float r = c[0][i], g = c[1][i], b = c[2][i], l = 0.2126f * r + 0.7152f * g + 0.0722f * b;
-            float sat = 1.42f, tone = l <= 0.42f ? 1f : (0.42f + (l - 0.42f) * 0.52f) / l;
+            float sat = 1.42f, tone = l <= 0.42f ? 1f : (0.42f + (l - 0.42f) * 0.26f) / l;
             int rgb = 0xFF;
             for (float v : new float[] {r, g, b}) rgb = (rgb << 8) | Math.max(0, Math.min(255, Math.round((l + (v - l) * sat) * tone * 255f)));
             out.setRGB(i % w, i / w, rgb);
@@ -371,14 +371,31 @@ public final class Java2DGfx implements Gfx {
         x1 = Math.min(x1, (int) Math.ceil(Math.max(px[a], Math.max(px[b], px[c])) + 0.5f));
         y1 = Math.min(y1, (int) Math.ceil(Math.max(py[a], Math.max(py[b], py[c])) + 0.5f));
         int ca = argb[q + a], cb = argb[q + b], cc = argb[q + c];
+        int[] t = tex == null ? null : ((java.awt.image.DataBufferInt) tex.getRaster().getDataBuffer()).getData();
+        int tw = tex == null ? 0 : tex.getWidth(), th = tex == null ? 0 : tex.getHeight();
+        boolean flat = ca == cb && cb == cc && tex == null;
+        double[] row = new double[2];
+        Edge A = EDGES[0].aim(px[b], py[b], px[c], py[c]), B = EDGES[1].aim(px[c], py[c], px[a], py[a]), C = EDGES[2].aim(px[a], py[a], px[b], py[b]);
         for (int y = y0; y < y1; y++) {
-            for (int x = x0; x < x1; x++) {
+            // only the pixels of this row the triangle can reach (thin rims have huge boxes round them)
+            row[0] = x0;
+            row[1] = x1;
+            reach(row, px[b], py[b], px[c], py[c], y + 0.5);
+            reach(row, px[c], py[c], px[a], py[a], y + 0.5);
+            reach(row, px[a], py[a], px[b], py[b], y + 0.5);
+            int from = Math.max(x0, (int) row[0]), to = Math.min(x1, (int) Math.ceil(row[1]));
+            for (int x = from; x < to; x++) {
                 float sx = x + 0.5f, sy = y + 0.5f;
-                double ea = -edge(px[b], py[b], px[c], py[c], sx, sy), eb = -edge(px[c], py[c], px[a], py[a], sx, sy), ec = -edge(px[a], py[a], px[b], py[b], sx, sy);
-                if (!inside(ea, px[b], py[b], px[c], py[c]) || !inside(eb, px[c], py[c], px[a], py[a]) || !inside(ec, px[a], py[a], px[b], py[b])) continue;
+                double ea = A.at(sx, sy), eb = B.at(sx, sy), ec = C.at(sx, sy);
+                if (ea < 0 || eb < 0 || ec < 0 || ea == 0 && !A.owns || eb == 0 && !B.owns || ec == 0 && !C.owns) continue;
                 float wa = (float) (ea / -area), wb = (float) (eb / -area), wc = 1 - wa - wb;
                 float al = 0, r = 0, gg = 0, bl = 0;
-                for (int i = 0; i < 3; i++) {
+                if (flat) {
+                    al = ca >>> 24;
+                    r = (ca >> 16) & 255;
+                    gg = (ca >> 8) & 255;
+                    bl = ca & 255;
+                } else for (int i = 0; i < 3; i++) {
                     int col = i == 0 ? ca : i == 1 ? cb : cc;
                     float k = i == 0 ? wa : i == 1 ? wb : wc;
                     al += k * (col >>> 24);
@@ -390,11 +407,11 @@ public final class Java2DGfx implements Gfx {
                 if (tex != null) {
                     float u = wa * uv[(q + a) * 2] + wb * uv[(q + b) * 2] + wc * uv[(q + c) * 2];
                     float v = wa * uv[(q + a) * 2 + 1] + wb * uv[(q + b) * 2 + 1] + wc * uv[(q + c) * 2 + 1];
-                    int t = sample(tex, u, v);
-                    al *= (t >>> 24) / 255f;
-                    r *= ((t >> 16) & 255) / 255f;
-                    gg *= ((t >> 8) & 255) / 255f;
-                    bl *= (t & 255) / 255f;
+                    int s = sample(t, tw, th, u, v);
+                    al *= (s >>> 24) / 255f;
+                    r *= ((s >> 16) & 255) / 255f;
+                    gg *= ((s >> 8) & 255) / 255f;
+                    bl *= (s & 255) / 255f;
                 }
                 if (al <= 0.001f) continue;
                 int p = pixels[y * w + x];
@@ -406,39 +423,57 @@ public final class Java2DGfx implements Gfx {
         }
     }
 
-    /** Which side of a line a point is on – worked out the same way from both ends, so two triangles agree about their edge. */
-    private static double edge(float ax, float ay, float bx, float by, float x, float y) {
-        if (ax > bx || ax == bx && ay > by) return -edge(bx, by, ax, ay, x, y);
-        return ((double) bx - ax) * ((double) y - ay) - ((double) by - ay) * ((double) x - ax);
+    /** Narrows row[0] … row[1] to the pixels of a row on the inner side of a line, one pixel to spare on each side. */
+    private static void reach(double[] row, double ax, double ay, double bx, double by, double y) {
+        // inside where (bx - ax) * (y - ay) - (by - ay) * (x - ax) <= 0
+        double slope = by - ay, at = (bx - ax) * (y - ay);
+        if (slope == 0) return;
+        double x = ax + at / slope;
+        if (slope > 0) row[0] = Math.max(row[0], x - 1.5);
+        else row[1] = Math.min(row[1], x + 1.5);
     }
 
-    /** The rule of every graphics card: a pixel on the edge of two triangles belongs to one of them. */
-    private static boolean inside(double weight, float ax, float ay, float bx, float by) {
-        if (weight > 0) return true;
-        if (weight < 0) return false;
-        float dx = bx - ax, dy = by - ay;
-        return dy > 0 || dy == 0 && dx < 0;
+    /**
+     * One side of a triangle: how far inside a point is – worked out the same way from both ends, so two triangles agree about
+     * their common edge – and whether the pixels right on it belong to this one (the rule of every graphics card).
+     */
+    private static final class Edge {
+        private double x, y, dx, dy, sign;
+        boolean owns;
+
+        Edge aim(float ax, float ay, float bx, float by) {
+            boolean turned = ax > bx || ax == bx && ay > by;
+            x = turned ? bx : ax;
+            y = turned ? by : ay;
+            dx = turned ? (double) ax - bx : (double) bx - ax;
+            dy = turned ? (double) ay - by : (double) by - ay;
+            sign = turned ? 1 : -1;
+            owns = by - ay > 0 || by - ay == 0 && bx - ax < 0;
+            return this;
+        }
+
+        double at(float px, float py) {
+            return sign * (dx * (py - y) - dy * (px - x));
+        }
     }
+
+    private static final Edge[] EDGES = {new Edge(), new Edge(), new Edge()};
 
     private static int clamp(int v) {
         return Math.max(0, Math.min(255, v));
     }
 
-    private static int sample(BufferedImage t, float u, float v) {
-        float x = u * t.getWidth() - 0.5f, y = v * t.getHeight() - 0.5f;
+    private static int sample(int[] t, int w, int h, float u, float v) {
+        float x = u * w - 0.5f, y = v * h - 0.5f;
         int x0 = (int) Math.floor(x), y0 = (int) Math.floor(y);
         float fx = x - x0, fy = y - y0;
-        int out = 0;
-        int a = pixel(t, x0, y0), b = pixel(t, x0 + 1, y0), c = pixel(t, x0, y0 + 1), d = pixel(t, x0 + 1, y0 + 1);
+        int left = Math.max(0, Math.min(w - 1, x0)), right = Math.max(0, Math.min(w - 1, x0 + 1)), up = Math.max(0, Math.min(h - 1, y0)) * w, down = Math.max(0, Math.min(h - 1, y0 + 1)) * w;
+        int a = t[up + left], b = t[up + right], c = t[down + left], d = t[down + right], out = 0;
         for (int shift = 24; shift >= 0; shift -= 8) {
             float top = ((a >>> shift) & 255) * (1 - fx) + ((b >>> shift) & 255) * fx, low = ((c >>> shift) & 255) * (1 - fx) + ((d >>> shift) & 255) * fx;
             out |= clamp(Math.round(top * (1 - fy) + low * fy)) << shift;
         }
         return out;
-    }
-
-    private static int pixel(BufferedImage t, int x, int y) {
-        return t.getRGB(Math.max(0, Math.min(t.getWidth() - 1, x)), Math.max(0, Math.min(t.getHeight() - 1, y)));
     }
 
     private void applyClip() {

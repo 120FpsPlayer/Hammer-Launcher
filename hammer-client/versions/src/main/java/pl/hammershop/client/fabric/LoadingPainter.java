@@ -62,9 +62,11 @@ public final class LoadingPainter {
     private static boolean draw(GuiGraphicsExtractor g, State s) {
         Minecraft mc = Minecraft.getInstance();
         FabricPlatform.GFX.begin(g);
+        GlassBlur.loading = true;
         try {
             return Hammer.renderLoading(FabricPlatform.GFX, s, FabricPlatform.mouseX(mc), FabricPlatform.mouseY(mc));
         } finally {
+            GlassBlur.loading = false;
             FabricPlatform.GFX.end();
         }
     }

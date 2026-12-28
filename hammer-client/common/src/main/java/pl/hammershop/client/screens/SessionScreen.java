@@ -39,6 +39,11 @@ public class SessionScreen extends UiScreen {
     }
 
     @Override
+    public boolean hidesHud() {
+        return true;
+    }
+
+    @Override
     public void render(Ui ui) {
         Draw d = ui.d;
         Session s = Hammer.session();

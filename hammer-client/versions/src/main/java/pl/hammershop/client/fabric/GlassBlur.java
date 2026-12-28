@@ -45,10 +45,13 @@ public final class GlassBlur {
     private GlassBlur() {
     }
 
+    /** While the game loads there is no picture of what is behind (or only an old one): the glass is tinted. */
+    static boolean loading;
+
     /** Glass is drawn now: the name of its picture, or null while there is none. */
     static String texture() {
         idle = 0;
-        return made && !failed ? TEXTURE : null;
+        return made && !failed && !loading ? TEXTURE : null;
     }
 
     /** The world (and the hand) of this frame is drawn, nothing of the HUD yet. */
@@ -201,7 +204,7 @@ public final class GlassBlur {
                     sum /= 12.0;
                     if (Mode == 3) {
                         float light = dot(sum, vec3(0.2126, 0.7152, 0.0722));
-                        float tone = light <= 0.42 ? 1.0 : (0.42 + (light - 0.42) * 0.52) / light;
+                        float tone = light <= 0.42 ? 1.0 : (0.42 + (light - 0.42) * 0.26) / light;
                         sum = clamp((light + (sum - light) * 1.42) * tone, 0.0, 1.0);
                     }
                 }

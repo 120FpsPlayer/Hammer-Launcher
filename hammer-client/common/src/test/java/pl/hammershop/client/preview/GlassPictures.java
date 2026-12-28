@@ -51,12 +51,14 @@ public final class GlassPictures {
         Java2DGfx g = null;
         for (int i = 0; i < 4; i++) {
             g = ground();
-            if (inWorld) Hammer.renderHud(g);
+            platform.shown = s;
+            if (inWorld && !(s instanceof HudEditorScreen)) Hammer.renderHud(g);
             if (!Hammer.renderScreen(s, g, mx, my)) throw new IllegalStateException(name);
             Thread.sleep(60);
         }
         g.save(new File(out, name + ".png"));
         platform.inWorld = true;
+        platform.shown = null;
     }
 
     public static void main(String[] args) throws Exception {
@@ -130,6 +132,7 @@ public final class GlassPictures {
             Java2DGfx g = ground();
             for (int k = 0; k < 8; k++) {
                 g = ground();
+                g.noGlass = true;
                 Hammer.renderLoading(g, st, 0, 0);
                 Thread.sleep(30);
             }

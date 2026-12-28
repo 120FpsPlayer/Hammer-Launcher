@@ -44,7 +44,7 @@ void main() {
         sum /= 12.0;
         if (Mode > 2.5) {
             float light = dot(sum, vec3(0.2126, 0.7152, 0.0722));
-            float tone = light <= 0.42 ? 1.0 : (0.42 + (light - 0.42) * 0.52) / light;
+            float tone = light <= 0.42 ? 1.0 : (0.42 + (light - 0.42) * 0.26) / light;
             sum = clamp((vec3(light) + (sum - vec3(light)) * 1.42) * tone, 0.0, 1.0);
         }
     }
