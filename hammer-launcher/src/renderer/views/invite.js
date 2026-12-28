@@ -672,7 +672,7 @@
       const top = others.find((s) => s.bumped) ?? null;
       if (!parts) {
         parts = { gold: h('div.feat-gold'), turns: h('p.feat-turns'), all: h('button.btn.sm', { type: 'button', onclick: everything }) };
-        parts.card = h('section.card.featured', h('div.card-head', icon('star'), h('h2', 'Polecane serwery'), parts.turns, h('span.grow'), dots, parts.all), track);
+        parts.card = h('section.card.featured', h('div.card-head', icon('star'), h('h2', 'Polecane serwery'), h('span.dim.feat-by', `wybiera ${state.info?.config?.name ?? 'Hammer Launcher'}`), parts.turns, h('span.grow'), dots, parts.all), track);
         clear(el, parts.gold, parts.card);
       }
       clear(parts.gold, gold.map(special));

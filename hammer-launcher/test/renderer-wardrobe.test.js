@@ -163,7 +163,7 @@ ui('Szafa → Styl: a title is bought and stands over the nickname, an earned on
   await withLauncher({}, async ({ page, nav, until }) => {
     await nav('Szafa');
     await page.locator('.wd-tab[data-tab="styles"]').click();
-    await until((n) => document.querySelectorAll('.wd-tile.k-title.locked').length === n, sold(STYLES.items, 'title').length);
+    await until((n) => document.querySelectorAll('.wd-tile.k-title.locked').length === n, sold(STYLES.items, 'title').length + 1); // (and „Hammer+”, for who has it)
     assert.equal(await page.locator('.ttl-goal').count(), 8);
     assert.equal(await page.locator('.ttl-goal.done:not([disabled])').count(), 2);
     assert.equal(await page.locator('.ttl-goal[data-thing="title/title_veteran"] small').innerText(), '41 / 100');
@@ -239,15 +239,15 @@ ui('Szafa → Efekty: every effect with its tiles and options, picked, set, swit
   await withLauncher({}, async ({ page, until }) => {
     await page.evaluate(() => HS.skinUi.open('effects', 'killfx'));
     await page.locator('.effects-card').waitFor();
-    const tiles = () => page.locator('.hcos.fxt').count();
+    const tiles = () => page.locator('.wd-tile.fxt').count();
     const picked = (id) => page.evaluate((i) => window.__effectsPicked?.[i] ?? null, id);
     assert.equal(await tiles(), 10, '„Bez efektu” and nine kill effects');
-    assert.equal(await page.locator('.hcos.fxt.on[data-effect="killfx:none"]').count(), 1);
+    assert.equal(await page.locator('.wd-tile.fxt.on[data-effect="killfx:none"]').count(), 1);
     assert.equal(await page.locator('.fxo').count(), 0, 'nothing to set while it is off');
     // every picture is there and moves (a transform by whole frames)
     assert.deepEqual(await page.evaluate(() => Promise.all([...document.querySelectorAll('.fxp>i')].map((e) => new Promise((r) => { const i = new Image(); i.onload = () => r(i.naturalWidth === i.naturalHeight * Number(e.parentElement.style.getPropertyValue('--frames')) && getComputedStyle(e).animationName === 'fxp-play'); i.onerror = () => r(false); i.src = getComputedStyle(e).backgroundImage.slice(5, -2); }))).then((all) => all.every(Boolean))), true);
     await page.locator('[data-effect="kill_cards"]').click();
-    await page.locator('.hcos.fxt.on[data-effect="kill_cards"]').waitFor();
+    await page.locator('.wd-tile.fxt.on[data-effect="kill_cards"]').waitFor();
     assert.deepEqual((({ on, set }) => ({ on, set }))(await picked('killfx')), { on: true, set: { kill_style: 'kill_cards' } });
     await until(() => document.querySelector('.wd-worn[data-worn="effects"]')?.title.includes('Zabójstwo'));
     // its options: the colour comes with „Własny kolor”, the slider is saved when it is let go
@@ -263,18 +263,18 @@ ui('Szafa → Efekty: every effect with its tiles and options, picked, set, swit
     await until(() => window.__effectsPicked.killfx.set.kill_amount === 1 && window.__effectsPicked.killfx.set['kill_color.chroma'] === false);
     assert.equal((await picked('killfx')).set.kill_style, 'kill_cards', '„Przywróć domyślne” keeps the picked effect');
     for (const [id, n] of [['hitfx', 9], ['swordtrail', 7], ['aura', 5], ['jumpring', 5], ['dissolve', 3], ['glintcolor', 10]]) {
-      await page.locator(`.hcos-slot[data-slot="${id}"]`).click();
+      await page.locator(`.wd-places .wd-place[data-slot="${id}"]`).click();
       await until((i) => document.querySelector('.effects-card')?.dataset.effectCard === i, id);
       assert.equal(await tiles(), n, id);
     }
-    assert.equal(await page.locator('.hcos.fxt.locked').count(), 9, 'the glint is Hammer+');
+    assert.equal(await page.locator('.wd-tile.fxt.locked').count(), 9, 'the glint is Hammer+');
     // changed in the game's panel meanwhile: the open page shows it by itself
-    await page.locator('.hcos-slot[data-slot="hitfx"]').click();
+    await page.locator('.wd-places .wd-place[data-slot="hitfx"]').click();
     await page.evaluate(async () => {
       window.__effectsPicked.hitfx = { at: 9, on: true, set: { hit_style: 'hit_notes', hit_sound: 'snd_ding' } };
       window.__emit('effects:changed', await window.hs.effects.state());
     });
-    await page.locator('.hcos.fxt.on[data-effect="hit_notes"]').waitFor();
+    await page.locator('.wd-tile.fxt.on[data-effect="hit_notes"]').waitFor();
     assert.equal(await page.locator('[data-option="hit_volume"]').count(), 1, 'a sound has its volume');
     await page.locator('[data-effect="hitfx:none"]').click();
     await until(() => window.__effectsPicked.hitfx.on === false && !document.querySelector('.fxo'));

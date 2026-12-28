@@ -162,8 +162,9 @@ button.wd-worn.add{color:var(--muted)}
 .wd-flat{position:absolute;left:0;right:calc(var(--panel-w) + 18px);top:70px;bottom:130px;display:flex;align-items:center;justify-content:center;gap:26px}
 .wd-page.dragging:after{content:"";position:absolute;inset:6px calc(var(--stage-r) - 4px) 6px 0;border:2px dashed var(--accent-hi);border-radius:26px;background:rgba(var(--glow),.12);pointer-events:none}
 /* inside the panel the older cards are part of the glass, not cards on it */
-.wd-scroll>.card.effects-card,.wd-scroll>.codes-card{padding:0;background:none;border:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
-.wd-scroll .effects-card>.card-head{display:none}
+.wd-scroll>.codes-card{padding:0;background:none;border:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+.wd-tile.fxt{height:162px}
+.wd-tile.fxt>b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal}
 .wd-scroll .codes-body{grid-template-columns:minmax(0,1fr);gap:18px}
 .wd-scroll .code-redeem{max-width:440px}
 .wd-scroll .code-items{grid-template-columns:repeat(auto-fill,minmax(270px,1fr));max-height:none;overflow:visible}
@@ -549,6 +550,7 @@ button.sn-slot{cursor:pointer}
   .wd-page{--panel-w:clamp(556px,50vw,640px)}
   .wd-panel .wd-tabs{gap:3px}
   .wd-panel .wd-tabs .wd-tab{padding:0 5px;font-size:11px}
+  .wd-places>.chip{display:none}
   .wd-place{padding:0 6px;font-size:11.2px}
   .wd-places{gap:2px}
   .wd-mine{font-size:11.2px;gap:6px}

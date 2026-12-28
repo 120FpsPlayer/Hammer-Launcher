@@ -9,7 +9,7 @@
 (() => {
   const { api, h, clear, icon, attempt, bus } = HS;
 
-  /** The effects in the page's order: [id, short name, „without” label, icon, what it does and where it is in the game]. */
+  /** The effects in the page's order: [id, short name, „without” label, icon (search), what it does and where it is in the game]. */
   const PLACES = [
     ['killfx', 'Zabójstwo', 'Bez efektu', 'skull', 'Odpala się tam, gdzie padł mob albo gracz, którego pokonał Twój cios.', 'Wygląd'],
     ['hitfx', 'Trafienie', 'Bez efektu', 'star', 'Leci z miejsca, w które trafiasz. Przy krytyku jest go dużo więcej.', 'Wygląd'],
@@ -74,7 +74,24 @@
     return { ready: Boolean(data?.effects.length), names };
   }
 
-  /** The card of the tab. redraw: the page draws itself again (also „Na sobie” on the left). */
+  /** The row over the tiles – the same as over „Przedmioty” or „Ubrania”: one effect at a time, a green dot on what is switched on. */
+  function places(redraw) {
+    if (!data?.effects.length) return null;
+    if (!effectOf(open)) open = data.effects[0].id;
+    const plusOnly = effectOf(open).settings.every((s) => s.plus);
+    return h(
+      'div.wd-places',
+      { role: 'tablist' },
+      PLACES.filter(([id]) => effectOf(id)).map(([id, title, none]) => {
+        const name = nameOf(id);
+        return h(`button.wd-place${open === id ? '.on' : ''}${name ? '.worn' : ''}`, { type: 'button', role: 'tab', 'aria-selected': String(open === id), 'data-slot': id, title: name ?? none, onclick: () => ((open = id), redraw()) }, h('span', title), name ? h('i.wd-dot', { title: 'Włączone' }) : null);
+      }),
+      h('span.grow'),
+      HS.chip(plusOnly ? 'Hammer+' : 'Za darmo', plusOnly ? 'gold' : 'ok', plusOnly ? 'crown' : 'check'),
+    );
+  }
+
+  /** The tiles of the tab and the options under them. redraw: the page draws itself again (also „Na sobie” on the left). */
   function card(redraw) {
     if (!data?.effects.length) return h('section.card.cosmetics-card.effects-card', HS.empty('sparkles', 'Efekty nie są dostępne', 'Nie udało się wczytać listy efektów. Uruchom launcher ponownie.'));
     if (!effectOf(open)) open = data.effects[0].id;
@@ -90,54 +107,36 @@
       redraw();
     };
 
-    const chips = PLACES.filter(([id]) => effectOf(id)).map(([id, title, none, ico]) => {
-      const name = nameOf(id);
-      return h(
-        `button.hcos-slot${open === id ? '.on' : ''}${name ? '.worn' : ''}`,
-        { type: 'button', role: 'tab', 'aria-selected': String(open === id), 'data-slot': id, onclick: () => ((open = id), redraw()) },
-        h('span.hcos-ico', icon(ico)),
-        h('span.hcos-slot-txt', h('b', title), h('small.ellipsis', name ?? none)),
-      );
-    });
-
     const tile = ({ key, pic, name, sub, active, onClick, lock = false }) => {
       const el = h(
-        `button.hcos.fxt${active ? '.on' : ''}${lock ? '.locked' : ''}`,
+        `button.wd-tile.slot.fxt${active ? '.on.gold' : ''}${lock ? '.locked' : ''}`,
         { type: 'button', 'aria-pressed': String(active), 'data-effect': key, title: lock ? 'Funkcja Hammer+ – kliknij, żeby zobaczyć' : active ? 'To jest teraz wybrane' : 'Kliknij, żeby wybrać', onclick: () => (lock ? HS.go('plus') : !active && HS.busy(el, onClick)) },
-        h('div.hcos-frame', pic, lock ? h('span.hcos-lock', { 'aria-hidden': 'true' }, icon('lock')) : null),
+        h('span.wd-pic', pic, lock ? h('i.wd-lock', { 'aria-hidden': 'true' }, icon('lock')) : null),
         h('b.ellipsis', { title: name }, name),
-        active ? HS.chip('Wybrane', 'gold', 'check') : lock ? h('small', 'Hammer+') : h('small', sub),
+        h('small', lock ? 'Hammer+' : sub),
+        active ? h('i.ok-dot', { title: 'Wybrane' }, icon('check')) : null,
       );
       return el;
     };
 
     const style = styleOf(effect);
-    const tiles = [tile({ key: `${open}:none`, pic: open === 'glintcolor' ? glint('') : h('div.hcos-pic.none', icon('close')), name: noneLabel, sub: 'Wyłącz', active: !now.on || locked, onClick: () => change({ on: false }) })];
+    const tiles = [tile({ key: `${open}:none`, pic: open === 'glintcolor' ? glint('') : icon('close'), name: noneLabel, sub: 'Wyłącz', active: !now.on || locked, onClick: () => change({ on: false }) })];
     const shine = effect.settings.find((s) => s.type === 'color');
     if (style) {
       for (const o of style.options) {
-        tiles.push(tile({ key: o.id, pic: picture(o.id), name: o.name, sub: 'Włącz', active: now.on && valueOf(effect, style) === o.id, lock: locked, onClick: () => change({ on: true, set: { [style.key]: o.id } }) }));
+        tiles.push(tile({ key: o.id, pic: picture(o.id), name: o.name, sub: plusOnly ? 'Hammer+' : 'Za darmo', active: now.on && valueOf(effect, style) === o.id, lock: locked, onClick: () => change({ on: true, set: { [style.key]: o.id } }) }));
       }
     } else {
       const rainbow = valueOf(effect, shine, `${shine.key}.chroma`);
       const rgb = valueOf(effect, shine) % 0x1000000;
-      for (const [c, name] of COLORS) tiles.push(tile({ key: `${open}:${hex(c)}`, pic: glint(c), name, sub: 'Włącz', active: !locked && now.on && !rainbow && rgb === c, lock: locked, onClick: () => change({ on: true, set: { [shine.key]: ARGB + c, [`${shine.key}.chroma`]: false } }) }));
-      if (shine.rainbow) tiles.push(tile({ key: `${open}:rainbow`, pic: glint('rainbow'), name: RAINBOW, sub: 'Włącz', active: !locked && now.on && rainbow, lock: locked, onClick: () => change({ on: true, set: { [`${shine.key}.chroma`]: true } }) }));
+      for (const [c, name] of COLORS) tiles.push(tile({ key: `${open}:${hex(c)}`, pic: glint(c), name, sub: plusOnly ? 'Hammer+' : 'Za darmo', active: !locked && now.on && !rainbow && rgb === c, lock: locked, onClick: () => change({ on: true, set: { [shine.key]: ARGB + c, [`${shine.key}.chroma`]: false } }) }));
+      if (shine.rainbow) tiles.push(tile({ key: `${open}:rainbow`, pic: glint('rainbow'), name: RAINBOW, sub: plusOnly ? 'Hammer+' : 'Za darmo', active: !locked && now.on && rainbow, lock: locked, onClick: () => change({ on: true, set: { [`${shine.key}.chroma`]: true } }) }));
     }
 
-    const on = PLACES.map(([id]) => nameOf(id)).filter(Boolean);
     return h(
-      'section.card.cosmetics-card.effects-card',
+      'section.effects-card',
       { 'data-effect-card': open },
-      h(
-        'div.card-head',
-        icon('sparkles'),
-        h('h2.grow', 'Efekty'),
-        h('span.dim.hcos-worn', ...(on.length ? on.flatMap((n, i) => [i ? ' · ' : null, h('span', n)]) : ['Zabójstwo, trafienie, ślad miecza…'])),
-        HS.chip(plusOnly ? 'Hammer+' : 'Za darmo', plusOnly ? 'gold' : 'ok', plusOnly ? 'crown' : 'check'),
-      ),
-      h('div.hcos-slots.n4', { role: 'tablist' }, chips),
-      h('div.hcos-grid.effects', { 'data-slot': open }, tiles),
+      h('div.wd-grid.effects', { 'data-slot': open }, tiles),
       now.on && !locked ? options(effect, style, change) : null,
       h(
         'p.hint',
@@ -198,5 +197,5 @@
     );
   }
 
-  HS.effectsUi = { load, card, summary, picture, open: (id) => (open = PLACES.some(([p]) => p === id) ? id : open), PLACES };
+  HS.effectsUi = { load, places, card, summary, picture, open: (id) => (open = PLACES.some(([p]) => p === id) ? id : open), PLACES };
 })();

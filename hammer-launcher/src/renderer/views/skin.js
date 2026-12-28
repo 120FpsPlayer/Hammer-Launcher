@@ -1112,7 +1112,7 @@
       const held = codes.items.filter((i) => !i.shop && !i.earned && !i.season).length;
       const pane = query
         ? searchPane()
-        : { skins: skinsPane, capes: capesPane, clothes: () => cosmeticsPane(SLOTS.filter((s) => s[4] === 'clothes')), extras: () => cosmeticsPane(SLOTS.filter((s) => s[4] === 'extras')), glow: () => cosmeticsPane(SLOTS.filter((s) => s[4] === 'glow')), items: () => cosmeticsPane(ITEM_SLOTS), styles: stylesPane, effects: () => ({ places: null, body: [HS.effectsUi.card(() => alive && draw())], now: null }), emotes: emotesPane, codes: codesPane, outfits: outfitsPane }[tab]();
+        : { skins: skinsPane, capes: capesPane, clothes: () => cosmeticsPane(SLOTS.filter((s) => s[4] === 'clothes')), extras: () => cosmeticsPane(SLOTS.filter((s) => s[4] === 'extras')), glow: () => cosmeticsPane(SLOTS.filter((s) => s[4] === 'glow')), items: () => cosmeticsPane(ITEM_SLOTS), styles: stylesPane, effects: () => ({ places: HS.effectsUi.places(() => alive && draw()), body: [HS.effectsUi.card(() => alive && draw())], now: null }), emotes: emotesPane, codes: codesPane, outfits: outfitsPane }[tab]();
       const fresh = panel.dataset.pane !== (query ? 'search' : `${tab}:${place[tab] ?? ''}`);
       const at = panel.dataset.pane === (query ? 'search' : `${tab}:${place[tab] ?? ''}`) ? panel.querySelector('.wd-scroll')?.scrollTop : 0;
       panel.dataset.pane = query ? 'search' : `${tab}:${place[tab] ?? ''}`;

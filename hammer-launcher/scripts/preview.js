@@ -2773,7 +2773,7 @@ async function main() {
   await closeModal();
   // Efekty: free for everybody (the colour of the glint is Hammer+) – nine kill effects, their options once one is on.
   await wardrobe('effects', 'killfx');
-  await count('.hcos.fxt', 10);
+  await count('.wd-tile.fxt', 10);
   await count('.fxp', 9);
   await page.locator('[data-effect="kill_cards"]').click();
   await page.waitForTimeout(400);
@@ -2791,10 +2791,10 @@ async function main() {
   await small('48b7c-szafa-efekty-male-okno', () => fits('Szafa → Efekty, małe okno'));
   for (const id of ['hitfx', 'aura', 'jumpring', 'dissolve']) {
     await wardrobe('effects', id);
-    await count('.hcos.fxt.locked', 0);
+    await count('.wd-tile.fxt.locked', 0);
   }
   await wardrobe('effects', 'glintcolor');
-  await count('.hcos.fxt.locked', 9);
+  await count('.wd-tile.fxt.locked', 9);
   await shot('48b7d-szafa-efekty-polysk');
   for (const id of ['killfx', 'swordtrail']) {
     await wardrobe('effects', id);
