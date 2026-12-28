@@ -2299,8 +2299,13 @@ async function main() {
   // Click through the new actions once (no screenshots) – an error in any handler fails the preview.
   const confirm = () => page.locator('.modal-foot .btn').last().click();
   const count = async (selector, expected) => {
+    // (what a click brings is waited for – a slow machine draws the 3D scenes with its processor; what never comes is an error)
     await page.waitForTimeout(250);
-    const n = await page.locator(selector).count();
+    let n = await page.locator(selector).count();
+    for (let i = 0; n !== expected && i < 40; i++) {
+      await page.waitForTimeout(250);
+      n = await page.locator(selector).count();
+    }
     if (n !== expected) errors.push(`${selector}: ${n} zamiast ${expected}`);
   };
   await nav('Serwery');
