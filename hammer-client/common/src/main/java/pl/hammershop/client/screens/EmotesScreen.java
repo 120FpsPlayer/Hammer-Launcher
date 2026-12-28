@@ -341,7 +341,7 @@ public class EmotesScreen extends UiScreen {
 
         // above the wheel: what this is and its key
         boolean duoPage = page == Emotes.duoPage();
-        String title = Hammer.t(duoPage ? "emotes.duo.title" : petPage ? "emotes.pet.title" : sprayPage ? "spray.title" : "emotes.title");
+        String title = Hammer.t(duoPage ? "emotes.duo.title" : petPage ? "emotes.pet.title" : sprayPage ? "spray.title" : page * Emotes.PAGE >= Emotes.IDS.size() ? "emotes.season.title" : "emotes.title");
         String key = p.keyName(Keys.EMOTES.id);
         float kw = Math.max(16, d.textWidth(key, 7.5f, Font.BOLD) + 10);
         float tw = d.textWidth(title, 9, Font.BOLD) + kw + 44;

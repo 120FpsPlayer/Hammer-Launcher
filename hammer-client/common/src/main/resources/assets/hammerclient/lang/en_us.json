@@ -599,6 +599,7 @@
   "hammerclient.emotes.release": "Let go of %s to play it",
   "hammerclient.emotes.click": "Click to play it",
   "hammerclient.emotes.stop": "Stop",
+  "hammerclient.emotes.season.title": "Season emotes",
   "hammerclient.emotes.locked": "This emote comes with Hammer+",
   "hammerclient.emotes.shop": "Buy this emote in the launcher's Shop",
   "hammerclient.emotes.more": "gives some emotes, buy the rest with hammers",
