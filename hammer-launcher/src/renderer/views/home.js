@@ -580,7 +580,8 @@
     ping();
     const timer = setInterval(ping, 60000);
 
-    const offs = [HS.scene?.onResize(placeFigure) ?? (() => {}), bus.on('settings', drawFigure), bus.on('season', drawSeason), bus.on('instances', drawClient), bus.on('settings', drawClient), bus.on('instances', drawPlay), bus.on('settings', drawPlay), bus.on('game', drawPlay), bus.on('progress', (p) => p?.instanceId === state.instance?.id && drawProgress()), bus.on('accounts', () => HS.go('home')), bus.on('summary', drawSummary), bus.on('instances', drawSummary), bus.on('updates', drawUpdates), bus.on('instances', drawUpdates), bus.on('instances', drawNewer), bus.on('settings', drawNewer), bus.on('feed', drawNews), bus.on('lan', drawPlay), bus.on('instances', drawRecent), bus.on('settings', drawRecent), bus.on('game', drawRecent), bus.on('friends', drawFriends)];
+    const offs = [HS.scene?.onResize(placeFigure) ?? (() => {}), bus.on('settings', drawFigure), bus.on('season', drawSeason), bus.on('instances', drawClient), bus.on('settings', drawClient), bus.on('instances', drawPlay), bus.on('settings', drawPlay), bus.on('game', drawPlay), bus.on('progress', (p) => p?.instanceId === state.instance?.id && drawProgress()), bus.on('accounts', () => HS.go('home')), bus.on('summary', (fresh) => (drawSummary(), fresh && tab !== 'news' && ((tab = HS.remember('home.tab', 'news')), drawBoard()))), // (a game just ended: its summary is what one comes back for)
+       bus.on('instances', drawSummary), bus.on('updates', drawUpdates), bus.on('instances', drawUpdates), bus.on('instances', drawNewer), bus.on('settings', drawNewer), bus.on('feed', drawNews), bus.on('lan', drawPlay), bus.on('instances', drawRecent), bus.on('settings', drawRecent), bus.on('game', drawRecent), bus.on('friends', drawFriends)];
     return () => {
       clearInterval(timer);
       featured.stop();

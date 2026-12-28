@@ -24,12 +24,11 @@
   /** The page a tab is known by to the rail, the scene and HS.go: Mody, Światy and Zrzuty are pages of their own name. */
   const addressOf = (tab) => ({ mods: 'mods', worlds: 'worlds', shots: 'gallery' })[tab] ?? 'instance';
 
-  /** `address`: the tab the page was opened on by the name of a page (HS.go('mods') – js/app.js IN_INSTANCE). */
-  function render(root, address = null) {
+  /** `address`: the tab the page was opened on by the name of a page (HS.go('mods') – js/app.js IN_INSTANCE); `again`: only drawn anew where it is. */
+  function render(root, address = null, { again = false } = {}) {
     let tab = address ?? (TABS.some((t) => t[0] === HS.remember('instance.tab')) ? HS.remember('instance.tab') : 'overview');
     if (address) HS.remember('instance.tab', address);
-    let byName = Boolean(address) && !root.querySelector('.hub'); // (drawn again where it is – Hammer+ went on – it keeps the instance's own)
-    // (the first drawing shows what that page would: every instance's screenshots, the shop of mods)
+    let byName = Boolean(address) && !again; // (opened by its name it shows what that page would: every instance's screenshots, the shop of mods)
     let stopTab = null; // the cleanup of the page drawn inside
     let shownFor = null; // the instance the open tab was drawn for
     const head = h('div.hub-head');

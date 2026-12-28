@@ -331,7 +331,7 @@
   }
 
   /* ── router ── */
-  function go(id, { back = false } = {}) {
+  function go(id, { back = false, again = false } = {}) {
     if (!HS.views[id]) id = 'home';
     cleanup?.();
     cleanup = null;
@@ -345,7 +345,7 @@
     view.dataset.page = id;
     HS.scene?.page(id);
     try {
-      cleanup = (IN_INSTANCE[id] ? HS.instanceUi.render(view, IN_INSTANCE[id]) : HS.views[id].render(view)) ?? null;
+      cleanup = (IN_INSTANCE[id] ? HS.instanceUi.render(view, IN_INSTANCE[id], { again }) : HS.views[id].render(view)) ?? null;
     } catch (err) {
       console.error(err);
       clear(view, h('div.page', HS.empty('warning', 'Coś poszło nie tak', err.message)));
@@ -360,7 +360,7 @@
   HS.refreshView = () => {
     const view = document.getElementById('view');
     const top = view.scrollTop;
-    go(current);
+    go(current, { again: true });
     view.scrollTop = top;
   };
 
