@@ -204,17 +204,25 @@ function replace(instance, entries) {
  * Adds the servers of another game folder (the official Minecraft's) that this instance does not have yet.
  * A server is "already here" when its address matches. Names, icons and resource-pack choices come along;
  * hidden entries (the game's history of direct connections) do not.
- * Returns { found, added, skipped } – found is false when that folder has no readable server list.
+ * from: a game folder, or the servers.dat itself. Returns { found, added, skipped } – found is false when there is no readable
+ * server list.
  */
-function importFrom(instance, sourceDir) {
-  let source;
+function theirServers(from) {
   try {
-    source = readNbt(fs.readFileSync(path.join(sourceDir, FILE)));
+    const list = get(readNbt(fs.readFileSync(path.basename(from) === FILE ? from : path.join(from, FILE))), 'servers');
+    return list?.type === 'list' ? list : null;
   } catch {
-    return { found: false, added: 0, skipped: 0 };
+    return null;
   }
-  const theirs = get(source, 'servers');
-  if (theirs?.type !== 'list') return { found: false, added: 0, skipped: 0 };
+}
+/** How many servers a list of another client shows (its hidden entries do not count). */
+const countIn = (from) => {
+  const theirs = theirServers(from);
+  return theirs?.elementType === 'compound' ? theirs.value.filter((e) => String(text(get(e, 'ip')) ?? '').trim() && !isHidden(e)).length : 0;
+};
+function importFrom(instance, from) {
+  const theirs = theirServers(from);
+  if (!theirs) return { found: false, added: 0, skipped: 0 };
   const data = load(instance);
   const shown = shownOf(data.list);
   const key = (entry) => String(text(get(entry, 'ip')) ?? '').trim().toLowerCase();
@@ -236,4 +244,4 @@ function importFrom(instance, sourceDir) {
   return { found: true, added, skipped };
 }
 
-module.exports = { list, add, update, remove, move, replace, importFrom, cleanAddress, FILE };
+module.exports = { list, add, update, remove, move, replace, importFrom, countIn, cleanAddress, FILE };

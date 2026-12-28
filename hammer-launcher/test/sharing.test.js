@@ -105,51 +105,59 @@ function setup(extra = {}) {
   return { services, instance, events, calls, state, running };
 }
 
-/* ── the official Minecraft ── */
+/* ── the official Minecraft, „Z innego klienta” ── */
+
+/** Only this folder is looked into – nothing of the computer that runs the tests. */
+const only = (dir) => ({ minecraft: dir, dirs: [{ kind: 'official', dir }] });
 
 test('services: what the official Minecraft has to bring over', () => {
   const { services } = setup();
-  assert.deepEqual(services.official.info(), { available: true, servers: true, worlds: true, options: true });
-  assert.deepEqual(setup({ officialDir: null }).services.official.info(), { available: false, servers: false, worlds: false, options: false });
-  assert.deepEqual(setup({ officialDir: path.join(tmpDir(), 'nie-ma') }).services.official.info(), { available: false, servers: false, worlds: false, options: false });
-  assert.deepEqual(setup({ officialDir: tmpDir() }).services.official.info(), { available: true, servers: false, worlds: false, options: false });
+  assert.deepEqual(services.official.info(), { available: true, options: true });
+  assert.deepEqual(setup({ officialDir: null }).services.official.info(), { available: false, options: false });
+  assert.deepEqual(setup({ officialDir: path.join(tmpDir(), 'nie-ma') }).services.official.info(), { available: false, options: false });
+  assert.deepEqual(setup({ officialDir: tmpDir() }).services.official.info(), { available: true, options: false });
 });
 
 test('services: worlds of the official Minecraft – listed with a warning for a newer game, copied with progress', async () => {
-  const { services, instance, events } = setup();
-  const list = await services.official.worlds(instance.id);
+  const officialDir = officialFolder();
+  const { services, instance, events } = setup({ officialDir, importPlaces: only(officialDir) });
+  const [place] = await services.bring.list(instance.id);
+  const list = await services.bring.worlds(instance.id, place.token);
   assert.deepEqual(list.map((w) => [w.folder, w.version, w.newer]).sort(), [['Nowy świat', '26.1', true], ['Stary świat', '1.20.1', false]], 'the instance runs 1.21.1: a world from 26.1 may not load');
-  await assert.rejects(services.official.worlds('nie-ma'), /Nie ma takiej instancji/);
-  const res = await services.official.importWorlds(instance.id, ['Nowy świat', 'Stary świat', 'Nie ma takiego']);
+  await assert.rejects(services.bring.worlds('nie-ma', place.token), /Nie ma takiej instancji/);
+  const res = await services.bring.take(instance.id, place.token, { worlds: ['Nowy świat', 'Stary świat', 'Nie ma takiego'] });
   assert.deepEqual(res.copied.map((c) => [c.source, c.folder]), [['Nowy świat', 'Nowy świat'], ['Stary świat', 'Stary świat']], 'a newer world is copied all the same – the warning does not block');
   assert.deepEqual(res.failed.map((f) => f.folder), ['Nie ma takiego']);
   assert.match(res.failed[0].error, /Nie ma już takiego świata w Twoim Minecrafcie/);
   assert.deepEqual((await services.worlds.list(instance.id)).map((w) => w.folder).sort(), ['Nowy świat', 'Stary świat']);
   const progress = events.filter((e) => e.channel === 'task:progress');
-  assert.deepEqual(progress.map((e) => e.scope), progress.map(() => 'official-worlds'));
-  assert.deepEqual(progress.at(-1), { channel: 'task:progress', scope: 'official-worlds', label: 'Kopiowanie świata: Stary świat (2/3)', done: 1, total: 1 });
+  assert.deepEqual(progress.map((e) => e.scope), progress.map(() => 'bring'));
+  assert.deepEqual(progress.at(-1), { channel: 'task:progress', scope: 'bring', label: 'Kopiowanie świata: Stary świat (2/3)', done: 1, total: 1 });
   assert.ok(progress.some((e) => e.label === 'Kopiowanie świata: Nowy świat (1/3)'));
   // A second time: numbered folders, nothing overwritten.
-  assert.deepEqual((await services.official.importWorlds(instance.id, ['Stary świat'])).copied.map((c) => c.folder), ['Stary świat (2)']);
+  assert.deepEqual((await services.bring.take(instance.id, place.token, { worlds: ['Stary świat'] })).copied.map((c) => c.folder), ['Stary świat (2)']);
   assert.equal(services.games.isRunning(instance.id), false);
 });
 
 test('services: nothing is brought over under a running game – worlds or settings', async () => {
-  const { services, instance, running } = setup();
+  const officialDir = officialFolder();
+  const { services, instance, running } = setup({ officialDir, importPlaces: only(officialDir) });
   const before = fs.readFileSync(path.join(instance.dir, 'options.txt'), 'utf8');
   running();
-  await assert.rejects(services.official.importWorlds(instance.id, ['Stary świat']), /Najpierw zamknij grę – świat skopiowany w trakcie gry mógłby się nie wczytać\./);
+  const [place] = await services.bring.list(instance.id);
+  const take = (...worlds) => services.bring.take(instance.id, place.token, { worlds });
+  await assert.rejects(take('Stary świat'), /Najpierw zamknij grę – świat skopiowany w trakcie gry mógłby się nie wczytać, a gra nadpisałaby ustawienia\./);
   await assert.rejects(services.official.importOptions(instance.id), /Najpierw zamknij grę – przy zamykaniu gra zapisałaby z powrotem swoje ustawienia\./);
   assert.equal(fs.existsSync(path.join(instance.dir, 'saves')), false);
   assert.equal(fs.readFileSync(path.join(instance.dir, 'options.txt'), 'utf8'), before);
   assert.equal(fs.existsSync(path.join(instance.dir, 'options.txt.przed-importem')), false);
   // The list itself can still be looked at.
-  assert.equal((await services.official.worlds(instance.id)).length, 2);
+  assert.equal((await services.bring.worlds(instance.id, place.token)).length, 2);
   running(false);
   // While worlds are being copied the game of that instance cannot be started (and a second copy waits its turn).
-  const copying = services.official.importWorlds(instance.id, ['Stary świat']);
+  const copying = take('Stary świat');
   await assert.rejects(services.launch(instance.id), /Poczekaj, aż launcher skończy kopię zapasową świata/);
-  await assert.rejects(services.official.importWorlds(instance.id, ['Nowy świat']), /Poczekaj, aż skończy się kopia zapasowa albo przywracanie świata/);
+  await assert.rejects(take('Nowy świat'), /Poczekaj, aż skończy się kopia zapasowa albo przywracanie świata/);
   assert.equal((await copying).copied.length, 1);
   // Afterwards everything works again.
   assert.deepEqual(await services.official.importOptions(instance.id), { backup: 'options.txt.przed-importem', lines: 4 });

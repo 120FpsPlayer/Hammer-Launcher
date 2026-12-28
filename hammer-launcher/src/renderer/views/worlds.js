@@ -363,9 +363,8 @@
       return drawBackups();
     }
 
-    // „Z Minecrafta”: copy worlds of the official Minecraft into this instance – shown when there is one on this computer.
-    const fromOfficial = h('button.btn', { hidden: true, title: 'Z Minecrafta – skopiuj światy ze zwykłego Minecrafta (z oficjalnego launchera) do tej instancji', 'aria-label': 'Z Minecrafta', onclick: () => inst() && HS.officialUi.worldsDialog(inst(), load) }, icon('download'), h('span.wide', 'Z Minecrafta'));
-    HS.officialUi.info().then((o) => (fromOfficial.hidden = !o.worlds));
+    // „Z innego klienta”: worlds of any other Minecraft on this computer (Lunar, Dawn, the official one …) into this instance.
+    const fromOthers = h('button.btn', { title: 'Z innego klienta – skopiuj światy z Lunar Client, Dawn, zwykłego Minecrafta i innych', 'aria-label': 'Z innego klienta', onclick: () => inst() && HS.bringUi.open(inst(), { onDone: load }) }, icon('arrow-right-in'), h('span.wide', 'Z innego klienta'));
 
     clear(
       root,
@@ -377,7 +376,7 @@
           text: 'Światy trybu jednoosobowego z tej instancji i ich kopie zapasowe.',
           actions: [
             h('button.btn.icon', { title: 'Odśwież', 'aria-label': 'Odśwież listę światów', onclick: () => load() }, icon('refresh')),
-            fromOfficial,
+            fromOthers,
             h('button.btn', { title: 'Otwórz folder ze światami', 'aria-label': 'Folder', onclick: () => inst() && attempt(() => api.app.openFolder(inst().id, 'saves')) }, icon('folder'), h('span.wide', 'Folder')),
             picker.el,
           ],

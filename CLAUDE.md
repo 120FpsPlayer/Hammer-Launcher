@@ -1592,7 +1592,7 @@ AI panel („Jarvis”) begins with nothing else.
   - **Sezon** (`src/web/seasons.js`, `seasonthings.js`, `seasonsadmin.js`, `src/features/seasonpass.js`; /admin → „Sezony”; launcher `src/main/season.js`, `views/season.js`): a new one every
     calendar month (Polish time), 30 levels by **playing through the launcher** – 30 minutes a level, at most 3 levels a day (both the owner's to change), counted by the website. A free path (300 młotków in
     all + 5 things) and a golden one with Hammer+ (a reward on every level; Hammer+ bought later in the month opens the earlier levels too). What was not taken comes by itself at the end of the month. Seasons 1–3:
-    January „Kuźnia Feniksa”, February „Lodowe Serce”, March „Królestwo Głębin”; **a month nobody made a season for gives młotki only** – remind him in March that April needs one. **Season
+    January „Kuźnia Feniksa”, February „Lodowe Serce”, March „Królestwo Głębin”; **a month nobody made a season for gives młotki only** – remind him in March that April needs one. (When each runs: see „Seasons are dated by the owner” below.) **Season
     things are only their season's**: never in the Sklep, Hammer+'s wardrobe, Okazja dnia, codes, giveaways or „Daj graczom”; every past season stays in /admin, and only the owner may put one of its things into the
     Sklep by hand („OG”). Ids repeat across kinds (`s1phoenix` = wings and a pet), so always key by slot + id; a season is read from the id (`core/Seasons`, `PlusSetTest`).
     New season art: `hammer-client/tools/gen_season*.py` in this order: `gen_itemskins.py` → `gen_sprays.py --new` → `gen_capes.write_lists()` → `gen_cosmetics.py` → `gen_season_names.py` → `gen_season.py
@@ -1624,6 +1624,17 @@ AI panel („Jarvis”) begins with nothing else.
     dodany na listę serwerów”): a box at the Minecraft part of a partner in /admin → Partnerstwa (`minecraft.special` → `featured.special`). Such a server stands above the turns (`featured.launcherList`;
     a launcher before 2.0.8 gets the order without a bump mark, because it puts the bumped one first by itself), a golden frame with a running light on Serwery and Graj (`.feat.special`), and it is
     added to the game's server list before a start – **once per instance; deleted anywhere, it never comes back** (`src/main/specialservers.js`, switch „Serwer specjalny na liście” in Ustawienia → Gra).
+  - **Seasons are dated by the owner** (28 December: „żebym mógł dyktować, od i do którego battle pass jest czynny … i zmieniać nagrody młotkowe w nich”): /admin → „Sezony” → „Zmień daty” and „Zmień
+    młotki” on every season that is not over. `seasons.js` `fromOf` / `untilOf`: a date he set stands; what nobody set follows from the calendar and from the season before (one moved = the ones after it move; a season
+    whose end nobody set runs at least 14 days, to the end of a month), so **never compute a season from the month** – ask `season(n)`, `numberAt` (the last that started) and `stateAt`. Between two set dates no season runs
+    (`current()` null, the launcher counts down to the next). A running one: only its end, levels nobody reached, and more młotki on any level – who took them gets the difference. `test/seasons-dates.test.js`. The panel's
+    calendar works inside a `<dialog>` now (a popover).
+  - **Import from every other client** (28 December: „żeby można wgrać światy itd. z innych klientów … Lunar Client, Dawn i ogólnie”): `hammer-launcher/src/main/otherclients.js` finds Lunar, Dawn (= Feather's new name),
+    Feather, Badlion, LabyMod, NoRisk, OneClient, the official launcher, Modrinth App, CurseForge, Prism / PolyMC / MultiMC, ATLauncher, GDLauncher, FTB, Technic, TLauncher, SKlauncher – its head comment says where each keeps
+    what. Two windows: **Instancje → „Z innego launchera”** (`importer.js`, a whole instance; the parts are switches; a client that plays many versions in one folder asks for the version; plain Minecraft becomes Fabric when
+    Hammer Client is ticked) and **Światy → „Z innego klienta”** (`bring.js`, also in Serwery, the instance menu, Ctrl+K: worlds, settings, servers, packs into an instance one has). Only copies; databases (SQLite, `node:sqlite`)
+    are read from a private copy deleted at once, never a table or file with accounts; a client's own mods stay behind. The places come from descriptions, **none of these clients was run here** – when a player says one is
+    not found, ask for the path of its folder and fix `roots()` / its reader. TLauncher / SKlauncher are recognised but never named on the site.
   - His first film (kjega16) is blocked in this container's country – he has to send it as a file.
 - **License: all rights reserved, repository stays public** (the owner's final decision, 9 December – MIT, GPL and a
   private repository were all tried that day and dropped; „nie można nic kopiować”). `LICENSE.md` (Polish, then

@@ -126,7 +126,8 @@ const api = {
     removeBackup: (id, file) => call('worlds:remove-backup', id, file),
     restoreInPlace: (id, folder, file) => call('worlds:restore-in-place', id, folder, file),
   },
-  official: { info: () => call('official:info'), worlds: (id) => call('official:worlds', id), importWorlds: (id, folders) => call('official:import-worlds', id, folders), importOptions: (id) => call('official:import-options', id) },
+  official: { info: () => call('official:info'), importOptions: (id) => call('official:import-options', id) },
+  bring: { list: (id) => call('bring:list', id), pick: (id) => call('bring:pick', id), worlds: (id, token) => call('bring:worlds', id, token), take: (id, token, what) => call('bring:take', id, token, what) },
   share: {
     export: (id, opts) => call('share:export', id, opts),
     save: (id, opts) => call('share:save', id, opts),
@@ -277,7 +278,7 @@ const api = {
   },
   cloud: { status: () => call('cloud:status'), push: (opts) => call('cloud:push', opts), pull: () => call('cloud:pull'), startup: () => call('cloud:startup') },
   /** Import z innych launcherów: CurseForge / Prism found by themselves, a folder picked by hand, the import itself. */
-  importer: { scan: () => call('importer:scan'), pick: () => call('importer:pick'), install: (token, opts) => call('importer:install', token, opts) },
+  importer: { scan: () => call('importer:scan'), pick: () => call('importer:pick'), parts: (token) => call('importer:parts', token), install: (token, opts) => call('importer:install', token, opts) },
   /** „Skrót na pulpicie” (Windows), and what waits for the window when it starts (a shortcut's game, Znajomi). */
   shortcuts: { desktop: (id) => call('shortcuts:desktop', id), pending: () => call('launch:pending') },
   /** „Szybkie ustawienia gry”: options.txt of an instance without starting the game. */

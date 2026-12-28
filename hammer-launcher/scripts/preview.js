@@ -866,12 +866,24 @@ function mock() {
 
   /* ── Import z innych launcherów: what the launcher finds in CurseForge's and Prism's folders, and a MultiMC folder picked by hand ── */
   const importFound = [
-    { token: 'imp1', kind: 'curseforge', source: 'CurseForge', name: 'All the Mods 9', folder: 'All the Mods 9', mc: '1.20.1', loader: 'forge', loaderName: 'Forge', loaderVersion: '47.2.0', mods: 412, worlds: 3, problem: null },
-    { token: 'imp2', kind: 'prism', source: 'Prism Launcher', name: 'Fabulous Fabric', folder: 'Fabulous Fabric', mc: '1.21.1', loader: 'fabric', loaderName: 'Fabric', loaderVersion: '0.16.9', mods: 38, worlds: 2, problem: null },
-    { token: 'imp3', kind: 'curseforge', source: 'CurseForge', name: 'Vanilla Plus', folder: 'Vanilla Plus', mc: '1.21.4', loader: 'vanilla', loaderName: null, loaderVersion: null, mods: 0, worlds: 5, problem: null },
-    { token: 'imp4', kind: 'prism', source: 'Prism Launcher', name: 'Retro 1.12', folder: 'Retro 1.12', mc: '1.12.2', loader: null, loaderName: null, loaderVersion: null, mods: 14, worlds: 1, problem: 'Hammer Launcher nie obsługuje loadera LiteLoader.' },
+    { token: 'imp1', kind: 'lunar', source: 'Lunar Client', name: 'Lunar 1.21.11', folder: 'p1', mc: '1.21.11', loader: 'fabric', loaderName: 'Fabric', loaderVersion: null, mods: 3, worlds: 5, ask: false, shared: true, problem: null },
+    { token: 'imp6', kind: 'badlion', source: 'Badlion Client', name: 'Badlion 1.8.9', folder: '.minecraft', mc: '1.8.9', loader: 'vanilla', loaderName: 'Vanilla', loaderVersion: null, mods: 0, worlds: 5, ask: true, shared: true, problem: null },
+    { token: 'imp7', kind: 'dawn', source: 'Dawn', name: 'Dawn PvP', folder: 'dawn-pvp', mc: '1.21.4', loader: 'fabric', loaderName: 'Fabric', loaderVersion: '0.16.10', mods: 12, worlds: 2, ask: false, shared: false, problem: null },
+    { token: 'imp2', kind: 'curseforge', source: 'CurseForge', name: 'All the Mods 9', folder: 'All the Mods 9', mc: '1.20.1', loader: 'forge', loaderName: 'Forge', loaderVersion: '47.2.0', mods: 412, worlds: 2, ask: false, shared: false, problem: null },
+    { token: 'imp3', kind: 'prism', source: 'Prism Launcher', name: 'Fabulous Fabric', folder: 'Fabulous Fabric', mc: '1.21.1', loader: 'fabric', loaderName: 'Fabric', loaderVersion: '0.16.10', mods: 124, worlds: 3, ask: false, shared: false, problem: null },
+    { token: 'imp4', kind: 'prism', source: 'Prism Launcher', name: 'Stary LiteLoader', folder: 'Stary LiteLoader', mc: '1.12.2', loader: null, loaderName: null, loaderVersion: null, mods: 9, worlds: 1, ask: false, shared: false, problem: 'Hammer Launcher nie obsługuje loadera LiteLoader.' },
   ];
-  const importPicked = [{ token: 'imp5', kind: 'multimc', source: 'MultiMC', name: 'MultiMC Survival', folder: 'MultiMC Survival', mc: '1.21.1', loader: 'quilt', loaderName: 'Quilt', loaderVersion: '0.27.1', mods: 22, worlds: 4, problem: null }];
+  const importPicked = [{ token: 'imp5', kind: 'multimc', source: 'MultiMC', name: 'MultiMC Survival', folder: 'MultiMC Survival', mc: '1.21.1', loader: 'quilt', loaderName: 'Quilt', loaderVersion: '0.27.1', mods: 22, worlds: 4, ask: false, shared: false, problem: null }];
+  const importParts = (it) => ({ mods: it.mods ? { size: it.mods * 1.9e6 } : null, config: it.mods ? { size: 3.1e6 } : null, saves: it.worlds ? { size: it.worlds * 0.46 * GB } : null, resourcepacks: { size: 214e6 }, shaderpacks: it.kind === 'prism' ? { size: 38e6 } : null, 'options.txt': { size: 5200 }, 'servers.dat': { size: 900 } });
+  // „Z innego klienta”: the places on this computer (the shared .minecraft first), and a folder picked by hand
+  const bringPlace = (token, kinds, name, more) => ({ token, kinds, sources: kinds, name, main: false, shared: false, worlds: 0, servers: 0, options: false, resourcepacks: 0, shaderpacks: 0, ...more });
+  const bringPlaces = [
+    bringPlace('br1', ['official', 'lunar', 'badlion'], null, { main: true, shared: true, worlds: 5, servers: 7, options: true, resourcepacks: 12, shaderpacks: 2 }),
+    bringPlace('br2', ['dawn'], 'Dawn PvP', { worlds: 2, servers: 3, options: true }),
+    bringPlace('br3', ['modrinth'], 'Fabulously Optimized', { worlds: 1, options: true, shaderpacks: 4 }),
+    bringPlace('br4', ['curseforge'], 'All the Mods 9', { worlds: 2, options: true, resourcepacks: 1 }),
+  ];
+  const bringPicked = [bringPlace('br5', ['folder'], 'Kopia z laptopa', { worlds: 1 })];
 
   /* ── Szybkie ustawienia gry: options.txt of each instance; window.__goRun(id, on) – that instance's game runs ── */
   const KEYS = { 'key.forward': 'key.keyboard.w', 'key.left': 'key.keyboard.a', 'key.back': 'key.keyboard.s', 'key.right': 'key.keyboard.d', 'key.jump': 'key.keyboard.space', 'key.sneak': 'key.keyboard.left.shift', 'key.sprint': 'key.keyboard.left.control', 'key.inventory': 'key.keyboard.e', 'key.drop': 'key.keyboard.q', 'key.swapOffhand': 'key.keyboard.f', 'key.chat': 'key.keyboard.t', 'key.command': 'key.keyboard.slash', 'key.playerlist': 'key.keyboard.tab', 'key.togglePerspective': 'key.keyboard.f5', 'key.screenshot': 'key.keyboard.f2', 'key.attack': 'key.mouse.left', 'key.use': 'key.mouse.right', 'key.pickItem': 'key.mouse.middle' };
@@ -1282,23 +1294,27 @@ function mock() {
       },
     },
     official: {
-      info: async () => ({ available: true, servers: true, worlds: true, options: true }),
-      worlds: async () => (await wait(120), officialWorlds.map((w) => ({ ...w }))),
-      importWorlds: async (id, folders) => {
+      info: async () => ({ available: true, options: true }),
+      importOptions: async () => (await wait(150), { backup: 'options.txt.przed-importem', lines: 142 }),
+    },
+    bring: {
+      list: async () => (await wait(200), structuredClone(window.__bringNone ? [] : bringPlaces)),
+      pick: async () => (await wait(150), structuredClone(window.__bringPickNone ? [] : bringPicked)),
+      worlds: async (id, token) => (await wait(120), token === 'br1' ? officialWorlds.map((w) => ({ ...w })) : officialWorlds.slice(0, [...bringPlaces, ...bringPicked].find((p) => p.token === token).worlds).map((w) => ({ ...w, newer: false }))),
+      take: async (id, token, what) => {
         const copied = [];
-        for (const [n, folder] of folders.entries()) {
+        for (const [n, folder] of what.worlds.entries()) {
           const w = officialWorlds.find((x) => x.folder === folder);
-          const label = `Kopiowanie świata: ${folder}${folders.length > 1 ? ` (${n + 1}/${folders.length})` : ''}`;
-          window.__emit('task:progress', { scope: 'official-worlds', label, done: w.size * 0.37, total: w.size });
+          const label = `Kopiowanie świata: ${folder}${what.worlds.length > 1 ? ` (${n + 1}/${what.worlds.length})` : ''}`;
+          window.__emit('task:progress', { scope: 'bring', label, done: w.size * 0.37, total: w.size });
           await gate();
-          window.__emit('task:progress', { scope: 'official-worlds', label, done: 1, total: 1 });
+          window.__emit('task:progress', { scope: 'bring', label, done: 1, total: 1 });
           const taken = worlds.some((x) => x.folder === folder);
           worlds.unshift({ ...w, folder: taken ? `${folder} (2)` : folder, lastPlayed: w.lastPlayed });
           copied.push({ source: folder, folder: taken ? `${folder} (2)` : folder, files: 412, size: w.size });
         }
-        return { copied, failed: [] };
+        return { copied, failed: [], options: what.options ? { backup: 'options.txt.przed-importem' } : null, servers: what.servers ? { found: true, added: 2, skipped: 5 } : null, packs: what.resourcepacks || what.shaderpacks ? { copied: 12, skipped: 0 } : null, errors: [] };
       },
-      importOptions: async () => (await wait(150), { backup: 'options.txt.przed-importem', lines: 142 }),
     },
     share: {
       export: async (id, opts) => (await wait(200), recipeOf(id, opts?.options)),
@@ -2027,12 +2043,13 @@ function mock() {
     importer: {
       scan: async () => (await wait(250), structuredClone(window.__importNone ? [] : importFound)),
       pick: async () => (await wait(150), structuredClone(window.__importPickNone ? [] : importPicked)),
+      parts: async (token) => (await wait(120), importParts([...importFound, ...importPicked].find((x) => x.token === token))),
       install: async (token, opts) => {
         const it = [...importFound, ...importPicked].find((x) => x.token === token);
         if (!it || it.problem) throw new Error(it?.problem ?? 'Wybierz instancję jeszcze raz – lista się zmieniła.');
         await wait(150);
         const id = `import-${instances.length}`;
-        instances.push({ id, name: it.name, mcVersion: it.mc, loader: it.loader, icon: { curseforge: 'nether', prism: 'diamond', multimc: 'pickaxe' }[it.kind], playTimeMs: 0, lastPlayed: null, createdAt: Date.now(), optimized: false, hammerClient: opts?.hammerClient !== false && ['fabric', 'quilt'].includes(it.loader), pending: 'copy' });
+        instances.push({ id, name: it.name, mcVersion: opts?.mc ?? it.mc, loader: it.loader, icon: { curseforge: 'nether', prism: 'diamond', multimc: 'pickaxe' }[it.kind], playTimeMs: 0, lastPlayed: null, createdAt: Date.now(), optimized: false, hammerClient: opts?.hammerClient !== false && ['fabric', 'quilt'].includes(it.loader), pending: 'copy' });
         window.__emit('instances:changed', { instanceId: id });
         const label = `Import instancji „${it.name}”`;
         for (let done = 0; done <= 6; done += 1) {
@@ -3778,20 +3795,24 @@ async function main() {
   await page.evaluate(() => (window.__featured = null));
   await count('.toast', 0);
 
-  // Światy → „Z Minecrafta”: the worlds of the official Minecraft, copied into the instance.
+  // Światy → „Z innego klienta”: the worlds of every other Minecraft on the computer, copied into the instance.
   await nav('Światy');
   await page.waitForTimeout(400);
-  await shot('82-swiaty-z-minecrafta-przycisk');
+  await shot('82-swiaty-z-innego-klienta-przycisk');
   const worldsBefore = await page.locator('.world-row').count();
-  await page.locator('.page-head button', { hasText: 'Z Minecrafta' }).click();
-  await page.waitForTimeout(400);
-  await count('.modal .pick-row', 5);
+  await page.locator('.page-head button', { hasText: 'Z innego klienta' }).click();
+  await page.waitForTimeout(500);
+  await count('.modal .bring-place', 4);
+  await count('.modal .bring-place.on', 1);
+  await count('.modal .pick-row:not(.bring-extra)', 5);
+  await count('.modal .bring-extra', 4);
   await page.locator('.modal .pick-row', { hasText: 'Survival 2024' }).click();
   await page.locator('.modal .pick-row', { hasText: 'Testy nowej wersji' }).click();
-  await count('.modal .pick-row input:checked', 2);
-  await shot('83-swiaty-z-minecrafta');
-  await modalFits('Światy z Minecrafta');
-  await small('83b-swiaty-z-minecrafta-male-okno', () => modalFits('Światy z Minecrafta, małe okno'));
+  await page.locator('.modal .bring-extra[data-extra="options"]').click();
+  await count('.modal .pick-row input:checked', 3);
+  await shot('83-swiaty-z-innego-klienta');
+  await modalFits('Z innego klienta');
+  await small('83b-swiaty-z-innego-klienta-male-okno', () => modalFits('Z innego klienta, małe okno'));
   await page.evaluate(() => (window.__hold = true));
   await modalBtn('Skopiuj zaznaczone').click();
   await page.waitForTimeout(400);
@@ -3802,9 +3823,28 @@ async function main() {
   await count('.world-row', worldsBefore + 2);
   await shot('85-swiaty-skopiowane');
   await noToasts();
+  // another client on the left, a folder picked by hand, and nothing found at all
+  await page.locator('.page-head button', { hasText: 'Z innego klienta' }).click();
+  await page.waitForTimeout(500);
+  await page.locator('.modal .bring-place', { hasText: 'Dawn PvP' }).click();
+  await page.waitForTimeout(300);
+  await count('.modal .pick-row:not(.bring-extra)', 2);
+  await count('.modal .pick-row input:checked', 0);
+  await page.locator('.modal-foot button', { hasText: 'Wybierz folder…' }).click();
+  await page.waitForTimeout(400);
+  await count('.modal .bring-place', 5);
+  await shot('85b-z-innego-klienta-folder');
+  await modalBtn('Anuluj').click();
+  await page.evaluate(() => (window.__bringNone = true));
+  await page.locator('.page-head button', { hasText: 'Z innego klienta' }).click();
+  await page.waitForTimeout(500);
+  await shot('85c-z-innego-klienta-nic');
+  await modalFits('Z innego klienta, nic nie znaleziono');
+  await modalBtn('Anuluj').click();
+  await page.evaluate(() => (window.__bringNone = false));
   await page.waitForTimeout(1700); // the task card in the sidebar goes away by itself
 
-  // Instancje: „Z kodu lub pliku”, and „Udostępnij” / „Przenieś ustawienia z Minecrafta” in the instance menu.
+  // Instancje: „Z kodu lub pliku”, and „Udostępnij” / „Przenieś z innego klienta” in the instance menu.
   await nav('Instancje');
   await page.waitForTimeout(300);
   await shot('86-instancje');
@@ -3812,14 +3852,14 @@ async function main() {
   await small('86b-instancje-male-okno', () => fits('Instancje, małe okno'));
   await page.locator('.inst-card', { hasText: 'Hammer' }).first().locator('.more').click();
   await shot('87-instancja-menu');
-  await menuItem('Przenieś ustawienia z Minecrafta').click();
-  await shot('88-ustawienia-z-minecrafta');
-  await modalFits('Ustawienia z Minecrafta');
-  await small('88b-ustawienia-z-minecrafta-male-okno', () => modalFits('Ustawienia z Minecrafta, małe okno'));
-  await modalBtn('Przenieś ustawienia').click();
-  await page.waitForTimeout(400);
+  await menuItem('Przenieś z innego klienta').click();
+  await page.waitForTimeout(500);
+  await count('.modal .bring-place', 4);
+  await page.locator('.modal .bring-extra[data-extra="servers"]').click();
+  await modalBtn('Skopiuj zaznaczone').click();
+  await page.waitForTimeout(500);
   await count('.modal', 0);
-  await shot('89-ustawienia-przeniesione');
+  await shot('89-serwery-przeniesione');
   await noToasts();
   await page.locator('.inst-card', { hasText: 'Hammer' }).first().locator('.more').click();
   await menuItem('Udostępnij').click();
@@ -5000,10 +5040,25 @@ async function main() {
   await page.locator('.page-head .more-ways').click();
   await page.locator('.menu button', { hasText: 'Z innego launchera' }).click();
   await page.waitForTimeout(600);
-  await count('.import-item', 4);
+  await count('.import-item', 6);
   await count('.import-item.off', 1);
+  await count('.import-kind', 6);
   await shot('304-import-lista');
   await modalFits('Import z innego launchera');
+  // a client that plays many versions in one folder: the version is asked for, plain Minecraft gets Fabric with Hammer Client
+  await page.locator('.import-kind', { hasText: 'Badlion Client' }).click();
+  await count('.import-item', 1);
+  await page.locator('.import-item').click();
+  await page.waitForTimeout(400);
+  await count('.import-ask select', 1);
+  await page.locator('.import-ask select').selectOption('1.21.1');
+  await page.waitForTimeout(150);
+  await count('.import-hc .switch', 1);
+  await page.locator('.import-part[data-part="servers.dat"]').click();
+  await count('.import-part:not(.on)', 1);
+  await shot('304b-import-klient');
+  await modalFits('Import – klient');
+  await page.locator('.import-kind', { hasText: 'Wszystko' }).click();
   await page.locator('.import-item', { hasText: 'Fabulous Fabric' }).click();
   await count('.import-item.on', 1);
   await count('.import-hc .switch', 1);
@@ -5011,8 +5066,8 @@ async function main() {
   await modalFits('Import – wybrana instancja');
   await page.locator('.modal-foot button', { hasText: 'Wybierz folder…' }).click();
   await page.waitForTimeout(500);
-  await count('.import-item', 5);
-  await count('.import-item.on.mmc', 1);
+  await count('.import-item', 7);
+  await count('.import-item.on[data-kind="multimc"]', 1);
   await shot('306-import-folder-multimc');
   await modalFits('Import – folder z MultiMC');
   await small('306b-import-male-okno', () => modalFits('Import, małe okno'));

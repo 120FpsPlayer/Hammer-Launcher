@@ -1100,11 +1100,20 @@ if (!app.requestSingleInstanceLock()) {
     handle('cloud:pull', () => s().cloud.pull());
     handle('cloud:startup', () => s().cloud.startup());
 
-    // The official Minecraft: worlds and settings to bring over (the server list has its own handlers above).
+    // The official Minecraft: settings to bring over right after a new instance (the server list has its own handlers above).
     handle('official:info', () => s().official.info());
-    handle('official:worlds', (id) => s().official.worlds(id));
-    handle('official:import-worlds', (id, folders) => s().official.importWorlds(id, Array.isArray(folders) ? folders.filter((f) => typeof f === 'string') : []));
     handle('official:import-options', (id) => s().official.importOptions(id));
+    // „Z innego klienta”: worlds, settings, servers and packs of any other Minecraft on this computer, or of a picked folder.
+    const token = (t) => (typeof t === 'string' ? t.slice(0, 64) : '');
+    handle('bring:list', (id) => s().bring.list(id));
+    handle('bring:pick', async (id) => {
+      const res = await dialog.showOpenDialog(win, { title: T('Wybierz folder Minecrafta, klienta albo światów'), properties: ['openDirectory', 'showHiddenFiles'] });
+      return res.canceled || !res.filePaths[0] ? null : s().bring.pick(id, res.filePaths[0]);
+    });
+    handle('bring:worlds', (id, t) => s().bring.worlds(id, token(t)));
+    handle('bring:take', (id, t, what) => s().bring.take(id, token(t), {
+      worlds: Array.isArray(what?.worlds) ? what.worlds.filter((f) => typeof f === 'string') : [], options: what?.options === true, servers: what?.servers === true, resourcepacks: what?.resourcepacks === true, shaderpacks: what?.shaderpacks === true,
+    }));
 
     // Udostępnianie: an instance as a code or a .hammerpack file. Codes and files are checked in the services.
     handle('share:export', (id, opts) => s().share.export(id, { options: Boolean(opts?.options) }));
@@ -1149,15 +1158,16 @@ if (!app.requestSingleInstanceLock()) {
     handle('shaders:enable', (id, on) => s().shaders.setEnabled(id, on === true));
     handle('shaders:remove', (id) => s().shaders.remove(id));
 
-    // Import z innych launcherów: CurseForge and Prism in their usual folders, any folder the player picks.
+    // Import z innych launcherów i klientów: everything in their usual folders, any folder the player picks.
     handle('importer:scan', () => s().importer.scan());
     handle('importer:pick', async () => {
-      const res = await dialog.showOpenDialog(win, { title: T('Wybierz folder instancji z innego launchera'), properties: ['openDirectory'] });
+      const res = await dialog.showOpenDialog(win, { title: T('Wybierz folder instancji, launchera albo klienta'), properties: ['openDirectory', 'showHiddenFiles'] });
       if (res.canceled || !res.filePaths[0]) return null;
       return s().importer.read(res.filePaths[0]);
     });
-    handle('importer:install', async (token, opts) => {
-      const res = await s().importer.install(typeof token === 'string' ? token.slice(0, 64) : '', { hammerClient: opts?.hammerClient !== false });
+    handle('importer:parts', (t) => s().importer.parts(token(t)));
+    handle('importer:install', async (t, opts) => {
+      const res = await s().importer.install(token(t), { hammerClient: opts?.hammerClient !== false, mc: str(opts?.mc), take: opts?.take });
       s().settings.set({ selectedInstance: res.instance.id });
       return res;
     });

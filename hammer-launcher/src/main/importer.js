@@ -1,211 +1,61 @@
 'use strict';
 
 /**
- * Import z innych launcherów: instances of the CurseForge App, Prism Launcher and MultiMC become Hammer instances –
- * the same Minecraft version and loader, and a copy of their mods, settings, worlds, resource and shader packs,
- * options.txt and server list. The originals are only read, never changed or moved.
+ * Import z innych launcherów i klientów: an instance of another launcher – or what one plays in Lunar Client, Dawn, Badlion … –
+ * becomes a Hammer instance: the same Minecraft version and loader, and a copy of its mods, settings, worlds, resource and
+ * shader packs, options.txt and server list (the player picks which). The originals are only read, never changed or moved.
  *
- *   CurseForge   <USERPROFILE>\curseforge\minecraft\Instances\<name>\  minecraftinstance.json; the folder is the game
- *   Prism        %APPDATA%\PrismLauncher\instances\<name>\              instance.cfg + mmc-pack.json; the game in
- *                                                                        .minecraft\ (or minecraft\)
- *   MultiMC      the same format as Prism – portable, so its folder is picked by the player
- *
- * Any such folder can also be picked by hand: an instance itself, a folder of instances, or a Prism / MultiMC folder
- * with its instances\ inside. Everything in these folders is data from outside: names are cut and cleaned, versions
- * checked against the real version lists, and only the listed folders and files are copied – links are never
- * followed. No Electron here.
+ * Where everything is found and how it is read: otherclients.js. Everything there is data from outside: names are cut and
+ * cleaned, versions checked against the real version lists, and only the listed folders and files are copied – links are
+ * never followed. Worlds, settings and packs into an instance one already has: bring.js. No Electron here.
  */
 
 const fsp = require('node:fs/promises');
-const os = require('node:os');
 const path = require('node:path');
-const { walk, fileReason } = require('./fsutil');
+const { walk, dirSize, fileReason } = require('./fsutil');
 const { LOADERS } = require('./instances');
+const clients = require('./otherclients');
 
-/** What is copied from the game folder of the other launcher: folders whole, files as they are. */
-const COPIED = ['mods', 'config', 'saves', 'resourcepacks', 'shaderpacks', 'options.txt', 'servers.dat'];
-const SOURCES = { curseforge: 'CurseForge', prism: 'Prism Launcher', multimc: 'MultiMC' };
+const { SOURCES, PARTS, MAX_INSTANCES, partOf, playersMod, isDir, isFile, line } = clients;
 const LOADER_NAMES = { vanilla: 'Vanilla', fabric: 'Fabric', quilt: 'Quilt', forge: 'Forge', neoforge: 'NeoForge' };
-const MAX_INSTANCES = 200; // instances read from one folder
-const MAX_JSON = 8 * 1024 * 1024; // minecraftinstance.json lists every add-on – big packs have a few MB
-const MC_VERSION = /^[0-9A-Za-z][\w.\-+ ]{0,39}$/;
-const LOADER_VERSION = /^[\w.\-+]{1,64}$/;
+/** The picture of the new instance (assets of the launcher's own icons). */
+const ICONS = { curseforge: 'nether', prism: 'diamond', multimc: 'pickaxe', polymc: 'pickaxe', modrinth: 'creeper', lunar: 'end', dawn: 'star', feather: 'star', badlion: 'sword', labymod: 'rocket', norisk: 'sword', oneclient: 'rocket' };
+const MC = /^[0-9A-Za-z][\w.\-+ ]{0,39}$/;
 
-/** One line of plain text from a file of another program. */
-const line = (text, max) => String(text ?? '').replace(/[\u0000-\u001f\u007f-\u009f‎‏‪-‮⁦-⁩]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
-
-/** Where the other launchers keep their instances on this system: [{ kind, dir }] (folders that may not exist). */
-function defaultDirs({ platform = process.platform, env = process.env, home = os.homedir() } = {}) {
-  if (platform === 'win32') {
-    const profile = env.USERPROFILE || home;
-    const appData = env.APPDATA || path.join(profile, 'AppData', 'Roaming');
-    return [
-      { kind: 'curseforge', dir: path.join(profile, 'curseforge', 'minecraft', 'Instances') },
-      { kind: 'prism', dir: path.join(appData, 'PrismLauncher', 'instances') },
-    ];
-  }
-  if (platform === 'darwin') {
-    return [
-      { kind: 'curseforge', dir: path.join(home, 'Documents', 'curseforge', 'minecraft', 'Instances') },
-      { kind: 'prism', dir: path.join(home, 'Library', 'Application Support', 'PrismLauncher', 'instances') },
-    ];
-  }
-  const data = env.XDG_DATA_HOME || path.join(home, '.local', 'share');
-  return [
-    { kind: 'prism', dir: path.join(data, 'PrismLauncher', 'instances') },
-    { kind: 'prism', dir: path.join(home, '.var', 'app', 'org.prismlauncher.PrismLauncher', 'data', 'PrismLauncher', 'instances') },
-  ];
+/** What the window gets for one instance found – never its path beyond the folder's own name. */
+function describe(found) {
+  return {
+    kind: found.kind, source: SOURCES[found.kind] ?? found.kind, name: found.name, folder: line(path.basename(found.dir), 60), mc: found.mc, loader: found.loader, loaderName: LOADER_NAMES[found.loader] ?? null, loaderVersion: found.loaderVersion,
+    mods: found.mods, worlds: found.worlds, ask: Boolean(found.ask), shared: Boolean(found.shared), problem: found.problem ?? null,
+  };
 }
 
-/** "1.20.1", "fabric", "0.15.7" checked: { mc, loader, loaderVersion, problem } – problem is a Polish sentence or null. */
-function checked({ mc, loader, loaderVersion = null, unknown = null }) {
-  const version = String(mc ?? '').trim();
-  if (!MC_VERSION.test(version)) return { mc: null, loader: null, loaderVersion: null, problem: 'Nie udało się odczytać wersji Minecrafta tej instancji.' };
-  if (unknown) return { mc: version, loader: null, loaderVersion: null, problem: `Hammer Launcher nie obsługuje loadera ${line(unknown, 40)}.` };
-  const lv = loader !== 'vanilla' && LOADER_VERSION.test(String(loaderVersion ?? '').trim()) ? String(loaderVersion).trim() : null;
-  return { mc: version, loader, loaderVersion: lv, problem: null };
-}
-
-/**
- * CurseForge's minecraftinstance.json → { name, mc, loader, loaderVersion, problem }. The loader is
- * baseModLoader.name: "forge-47.2.0", "fabric-0.15.7-1.20.1", "quilt-0.23.1-1.20.1", "neoforge-20.4.190" (its `type`
- * – 1 Forge, 4 Fabric, 5 Quilt, 6 NeoForge – when the name says nothing); no baseModLoader = vanilla.
- */
-function parseCurseForge(json) {
-  if (!json || typeof json !== 'object') throw new Error('To nie jest instancja CurseForge.');
-  const base = json.baseModLoader && typeof json.baseModLoader === 'object' ? json.baseModLoader : null;
-  const mc = String(json.gameVersion || base?.minecraftVersion || '').trim();
-  const name = line(json.name, 48);
-  if (!base) return { name, ...checked({ mc, loader: 'vanilla' }) };
-  const raw = String(base.name ?? '').trim();
-  const m = /^(forge|neoforge|fabric|quilt)-(.+)$/i.exec(raw);
-  const BY_TYPE = { 1: 'forge', 4: 'fabric', 5: 'quilt', 6: 'neoforge' };
-  const loader = m ? m[1].toLowerCase() : BY_TYPE[base.type];
-  if (!loader) return { name, ...checked({ mc, unknown: raw || `#${line(base.type, 8)}` }) };
-  let version = m ? m[2] : String(base.forgeVersion ?? '').trim();
-  if (loader === 'fabric' || loader === 'quilt') version = version.replace(new RegExp(`-${mc.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`), '');
-  if (loader === 'forge' && version.startsWith(`${mc}-`)) version = version.slice(mc.length + 1);
-  return { name, ...checked({ mc, loader, loaderVersion: version }) };
-}
-
-/** The components of Prism's / MultiMC's mmc-pack.json → { mc, loader, loaderVersion, problem }. */
-const UIDS = { 'net.fabricmc.fabric-loader': 'fabric', 'org.quiltmc.quilt-loader': 'quilt', 'net.minecraftforge': 'forge', 'net.neoforged': 'neoforge', 'net.neoforged.neoforge': 'neoforge' };
-const UNSUPPORTED = { 'com.mumfrey.liteloader': 'LiteLoader', 'optifine.OptiFine': null };
-function parseMmcPack(json) {
-  const components = Array.isArray(json?.components) ? json.components : null;
-  if (!components) throw new Error('To nie jest instancja Prism Launchera ani MultiMC.');
-  const version = (c) => String(c?.version ?? c?.cachedVersion ?? '').trim();
-  const mc = version(components.find((c) => c?.uid === 'net.minecraft'));
-  const found = components.find((c) => UIDS[c?.uid]);
-  const other = components.find((c) => UNSUPPORTED[c?.uid]);
-  if (!found && other) return checked({ mc, unknown: UNSUPPORTED[other.uid] });
-  return found ? checked({ mc, loader: UIDS[found.uid], loaderVersion: version(found) }) : checked({ mc, loader: 'vanilla' });
-}
-
-/** instance.cfg (INI: key=value, maybe under [General]) → { name, prism } – prism: Prism writes the [General] section. */
-function parseInstanceCfg(text) {
-  const values = {};
-  for (const raw of String(text ?? '').split(/\r?\n/)) {
-    const m = /^\s*([^=#;[\]]+?)\s*=(.*)$/.exec(raw);
-    if (m && !(m[1] in values)) values[m[1]] = m[2].trim();
-  }
-  const unquote = (v) =>
-    String(v ?? '')
-      .replace(/^"(.*)"$/s, '$1')
-      .replace(/\\(.)/g, (_, c) => ({ n: ' ', t: ' ', r: ' ' })[c] ?? c);
-  return { name: line(unquote(values.name), 48), prism: /^\s*\[General\]\s*$/m.test(String(text ?? '')) };
-}
-
-const readText = async (file, max = MAX_JSON) => {
-  const stat = await fsp.stat(file);
-  if (!stat.isFile() || stat.size > max) throw new Error('za duży plik');
-  return fsp.readFile(file, 'utf8');
-};
-const isDir = async (dir) => Boolean((await fsp.lstat(dir).catch(() => null))?.isDirectory());
-const isFile = async (file) => Boolean((await fsp.lstat(file).catch(() => null))?.isFile());
-
-/** How many mods (.jar, also switched off) and worlds a game folder has. */
-async function countContent(gameDir) {
-  const names = async (sub) => fsp.readdir(path.join(gameDir, sub), { withFileTypes: true }).catch(() => []);
-  const mods = (await names('mods')).filter((e) => e.isFile() && /\.jar(\.disabled)?$/i.test(e.name)).length;
-  const worlds = (await names('saves')).filter((e) => e.isDirectory() && !e.name.startsWith('.')).length;
-  return { mods, worlds };
-}
-
-/**
- * One folder of another launcher → { kind, dir, gameDir, name, mc, loader, loaderVersion, mods, worlds, problem } –
- * null when it is not an instance of CurseForge, Prism or MultiMC. `kind` is a guess for a folder picked by hand.
- */
-async function readInstance(dir, { kind = null } = {}) {
-  if (!(await isDir(dir))) return null;
-  const folder = line(path.basename(dir), 48);
-  try {
-    if (await isFile(path.join(dir, 'minecraftinstance.json'))) {
-      const parsed = parseCurseForge(JSON.parse(await readText(path.join(dir, 'minecraftinstance.json'))));
-      return { kind: 'curseforge', dir, gameDir: dir, ...parsed, name: parsed.name || folder, ...(await countContent(dir)) };
-    }
-    if ((await isFile(path.join(dir, 'instance.cfg'))) && (await isFile(path.join(dir, 'mmc-pack.json')))) {
-      const cfg = parseInstanceCfg(await readText(path.join(dir, 'instance.cfg'), 256 * 1024));
-      const pack = parseMmcPack(JSON.parse(await readText(path.join(dir, 'mmc-pack.json'), 1024 * 1024)));
-      let gameDir = path.join(dir, '.minecraft');
-      if (!(await isDir(gameDir)) && (await isDir(path.join(dir, 'minecraft')))) gameDir = path.join(dir, 'minecraft');
-      const label = kind === 'prism' || kind === 'multimc' ? kind : cfg.prism ? 'prism' : 'multimc';
-      return { kind: label, dir, gameDir, name: cfg.name || folder, ...pack, ...(await countContent(gameDir)) };
-    }
-  } catch (err) {
-    return { kind: kind ?? 'curseforge', dir, gameDir: dir, name: folder, mc: null, loader: null, loaderVersion: null, mods: 0, worlds: 0, problem: `Nie udało się odczytać tej instancji (${err?.code ? fileReason(err) : 'uszkodzony plik'}).` };
-  }
-  return null;
-}
-
-/** The instances in a folder: [instance] for an instance itself, else those in it (or in its instances\ folder). */
-async function readFolder(dir, { kind = null } = {}) {
-  const self = await readInstance(dir, { kind });
-  if (self) return [self];
-  const base = (await isDir(path.join(dir, 'instances'))) && !(await isFile(path.join(dir, 'minecraftinstance.json'))) ? path.join(dir, 'instances') : dir;
-  const entries = await fsp.readdir(base, { withFileTypes: true }).catch(() => []);
-  const out = [];
-  for (const e of entries.filter((x) => x.isDirectory() && !x.name.startsWith('.') && !x.name.startsWith('_')).slice(0, MAX_INSTANCES)) {
-    const found = await readInstance(path.join(base, e.name), { kind });
-    if (found) out.push(found);
-  }
-  return out.sort((a, b) => a.name.localeCompare(b.name));
-}
-
-/** Every instance the other launchers have in their usual folders: [instance], CurseForge first. */
-async function scanDefaults(dirs) {
-  const out = [];
-  const seen = new Set();
-  for (const { kind, dir } of dirs) {
-    if (!(await isDir(dir))) continue;
-    for (const found of await readFolder(dir, { kind })) {
-      const key = path.resolve(found.dir).toLowerCase();
-      if (seen.has(key)) continue;
-      seen.add(key);
-      out.push(found);
-    }
+/** The parts that are there: { mods: 'dir' | 'file' | null, … }. */
+async function partsOf(found) {
+  const out = {};
+  for (const name of PARTS) {
+    const full = partOf(found, name);
+    if (!full) out[name] = null;
+    else if (/\.(txt|dat)$/.test(name)) out[name] = (await isFile(full)) ? 'file' : null;
+    else out[name] = (await isDir(full)) && (await fsp.readdir(full).catch(() => [])).length ? 'dir' : null;
   }
   return out;
 }
 
-/** What the window gets for one instance found – never its path beyond the folder's own name. */
-function describe(found) {
-  return { kind: found.kind, source: SOURCES[found.kind] ?? found.kind, name: found.name, folder: line(path.basename(found.dir), 60), mc: found.mc, loader: found.loader, loaderName: LOADER_NAMES[found.loader] ?? null, loaderVersion: found.loaderVersion, mods: found.mods, worlds: found.worlds, problem: found.problem ?? null };
-}
-
 /**
- * The files to copy: [{ path, rel, size }] from the listed folders and files of the game folder (links are never
- * followed – a link inside counts as not there; the world locks of a running game are left out).
+ * The files to copy: [{ path, rel, size }] from the parts asked for (links are never followed – a link inside counts as
+ * not there; the world locks of a running game are left out, and so is a client's own mod).
  */
-async function filesToCopy(gameDir) {
+async function filesToCopy(found, take = PARTS) {
   const files = [];
-  for (const name of COPIED) {
-    const full = path.join(gameDir, name);
-    const stat = await fsp.lstat(full).catch(() => null);
+  for (const name of PARTS) {
+    const full = take.includes(name) ? partOf(found, name) : null;
+    const stat = full && (await fsp.lstat(full).catch(() => null));
     if (!stat) continue;
     if (stat.isFile()) files.push({ path: full, rel: name, size: stat.size });
     else if (stat.isDirectory()) {
-      const { partial } = await walk(full, (f) => path.posix.basename(f.rel) !== 'session.lock' && files.push({ path: f.path, rel: `${name}/${f.rel}`, size: f.size }), { followRoot: false });
+      const mine = (rel) => name !== 'mods' || (found.flatMods ? !rel.includes('/') && playersMod(found, rel) : !(found.skipMods ?? []).includes(rel.toLowerCase()));
+      const { partial } = await walk(full, (f) => path.posix.basename(f.rel) !== 'session.lock' && mine(f.rel) && files.push({ path: f.path, rel: `${name}/${f.rel}`, size: f.size }), { followRoot: false });
       if (partial) throw new Error('ta instancja ma za dużo plików');
     }
   }
@@ -216,8 +66,8 @@ async function filesToCopy(gameDir) {
  * Copies the files of `found` into the game folder `target` (a new instance): onProgress({ done, total }) in bytes.
  * Returns { files, bytes, servers } – servers: the server list came along.
  */
-async function copyInstance(found, target, { onProgress, freeBytes = null } = {}) {
-  const files = await filesToCopy(found.gameDir);
+async function copyInstance(found, target, { onProgress, freeBytes = null, take = PARTS } = {}) {
+  const files = await filesToCopy(found, take);
   const total = files.reduce((sum, f) => sum + f.size, 0);
   const free = freeBytes ?? (await fsp.statfs(target).then((s) => s.bavail * s.bsize, () => Infinity));
   if (total > free) throw new Error(`na dysku zabrakło miejsca (import potrzebuje około ${Math.max(1, Math.ceil(total / 1024 ** 3))} GB)`);
@@ -239,23 +89,23 @@ async function copyInstance(found, target, { onProgress, freeBytes = null } = {}
 
 /**
  * The import itself, on top of the launcher's instances: scan() the usual folders, read(dir) a folder picked by hand,
- * install(token, { hammerClient, onCreated, onProgress }) the instance the window chose. The window only ever gets
- * tokens and descriptions – the paths stay here. versionsApi checks the game and loader versions first.
+ * install(token, { hammerClient, mc, take, onCreated, onProgress }) the instance the window chose. The window only ever gets
+ * tokens and descriptions – the paths stay here. versionsApi checks the game and loader versions first; hammerFits(mc): does
+ * Hammer Client run on this Minecraft (a plain Minecraft then becomes Fabric with it).
  */
-function createImporter({ instances, versionsApi, dirs = defaultDirs() }) {
+function createImporter({ instances, versionsApi, places = clients.roots(), hammerFits = () => false }) {
   const found = new Map(); // token → instance found
   let counter = 0;
   const token = (item) => {
     const t = `i${Date.now().toString(36)}${(counter += 1).toString(36)}`;
     found.set(t, item);
-    while (found.size > MAX_INSTANCES * 2) found.delete(found.keys().next().value);
+    while (found.size > MAX_INSTANCES * 10) found.delete(found.keys().next().value);
     return t;
   };
   const view = (list) => list.map((item) => ({ token: token(item), ...describe(item) }));
 
   /** Checks the version and loader against the real lists → { loaderVersion, notes } (throws a Polish message). */
   async function check(item) {
-    if (item.problem) throw new Error(item.problem);
     const notes = [];
     let list;
     try {
@@ -289,17 +139,47 @@ function createImporter({ instances, versionsApi, dirs = defaultDirs() }) {
     }
   }
 
-  async function install(tok, { hammerClient = true, onCreated, onProgress } = {}) {
+  const known = (tok) => {
     const item = found.get(String(tok));
     if (!item) throw new Error('Wybierz instancję jeszcze raz – lista się zmieniła.');
-    if (!LOADERS.includes(item.loader)) throw new Error(item.problem ?? 'Hammer Launcher nie obsługuje loadera tej instancji.');
-    if (!(await isDir(item.gameDir))) throw new Error('Tej instancji już nie ma w tamtym folderze.');
+    return item;
+  };
+
+  /** What this one has and how much of it: { mods: { size } | null, saves: … } – for the window's list of what comes along. */
+  async function parts(tok) {
+    const item = known(tok);
+    const there = await partsOf(item);
+    const out = {};
+    for (const name of PARTS) {
+      if (!there[name]) out[name] = null;
+      else if (there[name] === 'file') out[name] = { size: (await fsp.stat(partOf(item, name)).catch(() => null))?.size ?? 0 };
+      else {
+        const { size, partial } = await dirSize(partOf(item, name), { maxEntries: 50_000 });
+        out[name] = { size, ...(partial && { partial: true }) };
+      }
+    }
+    return out;
+  }
+
+  async function install(tok, { hammerClient = true, mc = null, take = PARTS, onCreated, onProgress } = {}) {
+    const picked = known(tok);
+    if (picked.problem) throw new Error(picked.problem);
+    if (!LOADERS.includes(picked.loader)) throw new Error('Hammer Launcher nie obsługuje loadera tej instancji.');
+    if (!(await isDir(picked.gameDir))) throw new Error('Tej instancji już nie ma w tamtym folderze.');
+    const item = { ...picked };
+    if (item.ask) {
+      if (mc && !MC.test(String(mc))) throw new Error('Wybierz wersję Minecrafta.');
+      if (mc && mc !== item.mc) Object.assign(item, { mc: String(mc), loaderVersion: null });
+      if (!item.mc) throw new Error('Wybierz wersję Minecrafta.');
+      if (/^(Badlion|LabyMod|Lunar Client|Minecraft)( [\d.]+)?$/.test(item.name)) item.name = `${item.name.replace(/ [\d.]+$/, '')} ${item.mc}`;
+    }
+    // Hammer Client needs Fabric: a plain Minecraft gets it together with the client
+    if (hammerClient && item.loader === 'vanilla' && hammerFits(item.mc)) Object.assign(item, { loader: 'fabric', loaderVersion: null });
     const { loaderVersion, notes } = await check(item);
-    const icons = { curseforge: 'nether', prism: 'diamond', multimc: 'pickaxe' };
-    const created = instances.create({ name: freeName(item.name), mcVersion: item.mc, loader: item.loader, loaderVersion, icon: icons[item.kind] ?? 'grass', optimized: false, hammerClient: Boolean(hammerClient) }, { unfinished: 'copy' });
+    const created = instances.create({ name: freeName(item.name), mcVersion: item.mc, loader: item.loader, loaderVersion, icon: ICONS[item.kind] ?? 'grass', optimized: false, hammerClient: Boolean(hammerClient) }, { unfinished: 'copy' });
     onCreated?.(created);
     try {
-      const copied = await copyInstance(item, created.dir, { onProgress });
+      const copied = await copyInstance(item, created.dir, { onProgress, take: PARTS.filter((p) => take.includes(p)) });
       const instance = instances.patchInternal(created.id, { unfinished: undefined, importedFrom: { kind: item.kind, name: item.name }, ...(copied.servers ? { serversImported: true } : {}) });
       return { instance, notes, files: copied.files, bytes: copied.bytes };
     } catch (err) {
@@ -309,14 +189,15 @@ function createImporter({ instances, versionsApi, dirs = defaultDirs() }) {
   }
 
   return {
-    /** The instances in the usual folders of CurseForge and Prism: [{ token, kind, source, name, mc, loader, … }]. */
-    scan: async () => view(await scanDefaults(dirs)),
-    /** The instances in a folder the player picked (an instance, a folder of instances, a Prism / MultiMC folder). */
-    read: async (dir) => view(await readFolder(dir)),
+    /** Everything in the usual folders of the other launchers and clients: [{ token, kind, source, name, mc, loader, … }]. */
+    scan: async () => view(await clients.scan(places)),
+    /** The instances in a folder the player picked (an instance, a folder of them, a launcher's or a client's folder, .minecraft). */
+    read: async (dir) => view(await clients.readFolder(dir, places)),
     /** What the window was shown for a token – null when it is not known (any more). */
     peek: (tok) => (found.has(String(tok)) ? describe(found.get(String(tok))) : null),
+    parts,
     install,
   };
 }
 
-module.exports = { createImporter, defaultDirs, parseCurseForge, parseMmcPack, parseInstanceCfg, readInstance, readFolder, scanDefaults, filesToCopy, copyInstance, describe, COPIED, SOURCES };
+module.exports = { createImporter, filesToCopy, copyInstance, describe, partsOf, PARTS, SOURCES };

@@ -166,7 +166,7 @@
         host,
         h(
           'div.settings.hub-settings',
-          h('section.card', h('div.card-head', icon('sliders'), h('h2', 'Ta instancja')), pick(['edit', 'quick', 'official'], { edit: 'Edytuj instancję', quick: 'Otwórz', official: 'Przenieś' }), h('div.set-row', h('div.txt', h('b', 'Optymalizacja'), h('small', 'Grafika, mody wydajnościowe, RAM i flagi Javy tej instancji – na stronie Optymalizacja.')), h('div.ctl', h('button.btn', { type: 'button', onclick: () => HS.go('optimize') }, icon('gauge'), 'Optymalizacja')))),
+          h('section.card', h('div.card-head', icon('sliders'), h('h2', 'Ta instancja')), pick(['edit', 'quick', 'bring'], { edit: 'Edytuj instancję', quick: 'Otwórz', bring: 'Wybierz' }), h('div.set-row', h('div.txt', h('b', 'Optymalizacja'), h('small', 'Grafika, mody wydajnościowe, RAM i flagi Javy tej instancji – na stronie Optymalizacja.')), h('div.ctl', h('button.btn', { type: 'button', onclick: () => HS.go('optimize') }, icon('gauge'), 'Optymalizacja')))),
           h('section.card', h('div.card-head', icon('share'), h('h2', 'Pliki i udostępnianie')), pick(['folder', 'share', 'lan', 'shortcut', 'duplicate'], { folder: 'Otwórz folder', share: 'Udostępnij', lan: 'Graj ze znajomymi', shortcut: 'Utwórz skrót', duplicate: 'Duplikuj' })),
           h('section.card', h('div.card-head', icon('wrench'), h('h2', 'Naprawa i usuwanie')), pick(['repair', 'remove'], { repair: 'Napraw', remove: 'Usuń instancję' })),
         ),
@@ -214,7 +214,6 @@
       if (shownFor !== i.id) mount();
     }
 
-    HS.instanceActions.ready().then(() => tab === 'settings' && body.isConnected && mount());
     draw();
     live = { go };
     if (!address) queueMicrotask(() => live && HS.nav.at(addressOf(tab))); // (opened on the tab it showed last)

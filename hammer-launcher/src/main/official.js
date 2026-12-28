@@ -8,6 +8,8 @@
  *   - the server list – see servers.importFrom,
  *   - worlds – copied into an instance, never moved: the originals stay exactly as they are,
  *   - options.txt – keys, mouse sensitivity, video settings, language and the list of resource packs.
+ * The same copying brings them from any other client (bring.js): `from` is then { saves, options } – where that client keeps its
+ * worlds and its settings file – in place of the official game folder.
  * No Electron here.
  */
 
@@ -54,17 +56,22 @@ function isNewer(worldVersion, mcVersion, order = null) {
   return compareVersions(world, game) > 0;
 }
 
+/** Where the worlds and the settings are: a game folder, or { saves, options } of another client. */
+const savesOf = (from) => (typeof from === 'string' ? path.join(from, 'saves') : (from?.saves ?? null));
+const optionsOf = (from) => (typeof from === 'string' ? path.join(from, OPTIONS) : (from?.options ?? null));
+
 /** The worlds of the official Minecraft – the same fields as worlds.list (name, version, lastPlayed, size, iconUrl …). */
-async function listWorlds(officialDir) {
-  if (!officialDir) return [];
-  return worldSaves.list({ dir: officialDir });
+async function listWorlds(from) {
+  const saves = savesOf(from);
+  return saves ? worldSaves.list({ savesDir: saves }) : [];
 }
 
 /** The folder of one world of the official Minecraft – a plain name inside its saves/, a real folder with a level.dat. */
-function sourceWorld(officialDir, folder) {
+function sourceWorld(from, folder) {
   const gone = () => new Error('Nie ma już takiego świata w Twoim Minecrafcie – odśwież listę.');
-  if (!officialDir || !isPlainName(folder)) throw gone();
-  const dir = path.join(officialDir, 'saves', folder);
+  const saves = savesOf(from);
+  if (!saves || !isPlainName(folder)) throw gone();
+  const dir = path.join(saves, folder);
   let stat = null;
   try {
     stat = fs.lstatSync(dir);
@@ -82,8 +89,8 @@ function sourceWorld(officialDir, folder) {
  * folder and renamed at the end, so the game never sees half a world. onProgress({ done, total }) in bytes.
  * Returns { source, folder, files, size }.
  */
-async function copyWorld(instance, officialDir, folder, { onProgress } = {}) {
-  const source = sourceWorld(officialDir, folder);
+async function copyWorld(instance, from, folder, { onProgress } = {}) {
+  const source = sourceWorld(from, folder);
   const saves = worldSaves.savesDir(instance);
   if (path.resolve(path.dirname(source)) === path.resolve(saves)) throw new Error('Ten świat już jest w tej instancji.');
   const files = [];
@@ -142,9 +149,9 @@ async function copyWorlds(folders, copy) {
 }
 
 /** options.txt of the official Minecraft as text – null when there is none (or it is not a settings file). */
-function readOptions(officialDir) {
-  if (!officialDir) return null;
-  const file = path.join(officialDir, OPTIONS);
+function readOptions(from) {
+  const file = optionsOf(from);
+  if (!file) return null;
   let stat = null;
   try {
     stat = fs.lstatSync(file);
@@ -164,7 +171,7 @@ function readOptions(officialDir) {
 }
 
 /** Whether there are settings to bring over. */
-const hasOptions = (officialDir) => readOptions(officialDir) !== null;
+const hasOptions = (from) => readOptions(from) !== null;
 
 /**
  * Replaces options.txt of an instance with the official Minecraft's: key bindings, mouse sensitivity, video and
@@ -173,8 +180,9 @@ const hasOptions = (officialDir) => readOptions(officialDir) !== null;
  * screen stays off, as in every instance of the launcher.
  * Returns { backup: 'options.txt.przed-importem' | null, lines }.
  */
-function importOptions(instance, officialDir) {
-  const text = readOptions(officialDir);
+function importOptions(instance, from) {
+  const text = readOptions(from);
+  if (text === null && from && typeof from !== 'string') throw new Error('Nie ma tam już pliku z ustawieniami gry – odśwież listę.');
   if (text === null) throw new Error('Nie znalazłem ustawień zwykłego Minecrafta na tym komputerze. Uruchom go raz – wtedy zapisze swój plik options.txt.');
   const merged = mergeOptions(text, { onboardAccessibility: 'false' });
   const file = path.join(instance.dir, OPTIONS);

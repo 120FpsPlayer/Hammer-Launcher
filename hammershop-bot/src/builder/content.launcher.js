@@ -46,7 +46,7 @@ function information(x, build) {
   about.addTextDisplayComponents(
     text(
       `### ${x.E('sparkles')} Co potrafi launcher?\n` +
-        `> ${x.E('folder')} **Wszystko w jednym miejscu** – instancje (każda ma swoją stronę), światy, serwery, skórki i zrzuty ekranu; **Szukaj** pod Ctrl+K znajdzie każdą stronę i ustawienie, a instancje przeniesiesz z CurseForge, Prism i MultiMC\n` +
+        `> ${x.E('folder')} **Wszystko w jednym miejscu** – instancje (każda ma swoją stronę), światy, serwery, skórki i zrzuty ekranu; **Szukaj** pod Ctrl+K znajdzie każdą stronę i ustawienie, a światy i instancje przeniesiesz z Lunar Client, Dawn, Modrinth, CurseForge i innych\n` +
         `> ${x.E('flame')} **FPS boost jednym kliknięciem** – pamięć, Java i mody wydajnościowe dobrane pod Twój komputer z raportem, co się zmieniło; do tego **Ulepszenia gry**, **Kontrola modów**, **Test FPS** i **Tryb laptopa** na baterii\n` +
         `> ${x.E('box')} **Ponad tysiąc modów** – mody, paczki, tekstury i shadery z Modrinth\n` +
         `> ${x.E('sparkles')} **Hammer Client w grze** – ponad 120 darmowych modułów: **Klimaty**, efekty, własne niebo i świat, tryb foto, emotki i edytor HUD\n` +
@@ -274,7 +274,7 @@ function faq(x) {
       '**Więcej FPS** → **Zoptymalizuj wszystko**. Launcher dobierze pamięć, ustawienia Javy i mody wydajnościowe i pokaże raport, co zrobił, a wynik sprawdzisz **Testem FPS**. Dalej się tnie? **Słaby komp / laptop** ustawia wszystko pod najwyższy FPS, a **Potato graphics** daje tekstury z kilku pikseli – oba wyłączysz jednym kliknięciem i wracają Twoje ustawienia. **Kontrola modów** naprawi mody, które się gryzą. W grze pomoże zakładka **Wydajność** w panelu Hammer Client (np. **Tryb turbo**). Na laptopie włącz **Tryb laptopa**: na baterii gra dostaje lżejszą grafikę (**Lekki**, **Oszczędny** albo **Maks. bateria**), a na zasilaczu wracają Twoje ustawienia.',
     ],
     ['Jak zagrać ze znajomym bez serwera?', 'Kliknij **Graj ze znajomymi** obok przycisku GRAJ – launcher otworzy Twój świat i da Ci link zaproszenia dla znajomych. W zakładce **Znajomi** widać, kto teraz gra, a do jego gry dołączasz jednym kliknięciem. Chcesz stały serwer z pluginami? **Serwery → Mój serwer** – za darmo, na Twoim komputerze.'],
-    ['Mam instancje w innym launcherze', '**Instancje → Z innego launchera** – CurseForge, Prism Launcher albo MultiMC. Mody, ustawienia, światy i serwery przejdą razem z instancją. Każdą instancję odpalisz też **skrótem na pulpicie** (menu instancji).'],
+    ['Mam światy w innym launcherze albo kliencie', 'Same światy: **instancja → Światy → „Z innego klienta”**. Cała instancja z modami: **Instancje → Z innego launchera**. Lunar Client, Dawn (dawny Feather), Badlion, LabyMod, Modrinth, CurseForge, Prism, zwykły Minecraft i inne – launcher sam je znajdzie i zrobi kopię, oryginał zostaje. Każdą instancję odpalisz też **skrótem na pulpicie** (menu instancji).'],
     [
       'Co to jest Hammer Client?',
       `Nasz mod w grze – launcher sam dodaje go do instancji Fabric i Quilt. **Prawy Shift** otwiera panel z ponad 120 darmowymi modułami. Zakładka **Świat** zmienia niebo, chmury, mgłę i pogodę, a **Klimaty** ustawiają cały nastrój świata jednym kliknięciem – tylko u Ciebie. Bez cheatów: tylko wygląd i to, co gra sama pokazuje. Więcej na ${x.ch('launcher')}.`,

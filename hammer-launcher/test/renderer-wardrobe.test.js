@@ -645,7 +645,10 @@ ui('the smallest window (1040Ã—660) holds every page, in Polish and in English â
       if (lang === 'en') {
         await page.evaluate(() => window.__season('before'));
         await page.evaluate(() => HS.go('season'));
-        await until(() => /How does it work\?/.test(document.querySelector('.sn-dock')?.innerText ?? '') && /Starts on \d+ \p{L}+ \d{4} at midnight/u.test(document.querySelector('.sn-text')?.innerText ?? ''));
+        // (the owner sets when a season starts: midnight in Poland is said in a word, any other moment with its hour)
+        await until(() => /How does it work\?/.test(document.querySelector('.sn-dock')?.innerText ?? '') && /Starts on \d+ \p{L}+ \d{4} at \d\d:\d\d/u.test(document.querySelector('.sn-text')?.innerText ?? ''));
+        await page.evaluate(() => (window.__season({ mode: 'before', from: Date.UTC(2031, 0, 31, 23) }), HS.go('home'), HS.go('season')));
+        await until(() => /Starts on 1 February 2031 at midnight/.test(document.querySelector('.sn-text')?.innerText ?? ''));
       }
     });
   }

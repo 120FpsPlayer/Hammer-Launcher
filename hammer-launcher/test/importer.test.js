@@ -1,14 +1,15 @@
 'use strict';
 
-/* Import z innych launcherów (src/main/importer.js): CurseForge, Prism Launcher and MultiMC instances in made-up
-   folders – what is read from them, and what a Hammer instance gets copied. Nothing of the computer running the
-   tests is looked at. */
+/* Import z innych launcherów (src/main/importer.js, otherclients.js): CurseForge, Prism Launcher and MultiMC instances in
+   made-up folders – what is read from them, and what a Hammer instance gets copied. Every other launcher and client:
+   otherclients.test.js. Nothing of the computer running the tests is looked at. */
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { createImporter, defaultDirs, parseCurseForge, parseMmcPack, parseInstanceCfg, readInstance, readFolder, scanDefaults, copyInstance } = require('../src/main/importer');
+const { createImporter, copyInstance } = require('../src/main/importer');
+const { roots, scan, parseCurseForge, parseMmcPack, parseInstanceCfg, readInstance, readFolder } = require('../src/main/otherclients');
 const { createInstances } = require('../src/main/instances');
 const { createPaths } = require('../src/main/paths');
 const { tmpDir } = require('./helpers');
@@ -49,16 +50,7 @@ const versionsApi = {
   loaderVersions: async (loader) => ({ fabric: [{ version: '0.16.9' }, { version: '0.16.5' }], forge: [{ version: '47.2.0' }], quilt: [], neoforge: [{ version: '21.1.80' }] })[loader] ?? [],
 };
 
-test('defaultDirs: CurseForge and Prism in their usual places on each system', () => {
-  const win = defaultDirs({ platform: 'win32', env: { USERPROFILE: 'C:\\Users\\Gracz', APPDATA: 'C:\\Users\\Gracz\\AppData\\Roaming' }, home: 'C:\\Users\\Gracz' });
-  assert.deepEqual(win.map((d) => d.kind), ['curseforge', 'prism']);
-  assert.ok(win[0].dir.endsWith(path.join('curseforge', 'minecraft', 'Instances')));
-  assert.ok(win[1].dir.endsWith(path.join('PrismLauncher', 'instances')));
-  const linux = defaultDirs({ platform: 'linux', env: {}, home: '/home/gracz' });
-  assert.ok(linux.every((d) => d.kind === 'prism'));
-  assert.ok(linux.some((d) => d.dir.includes('org.prismlauncher.PrismLauncher')), 'the Flatpak too');
-  assert.equal(defaultDirs({ platform: 'darwin', env: {}, home: '/Users/g' })[0].kind, 'curseforge');
-});
+const NOWHERE = { minecraft: null, dirs: [] };
 
 test('parseCurseForge: every loader name CurseForge writes', () => {
   const pick = (r) => [r.mc, r.loader, r.loaderVersion, r.problem];
@@ -91,7 +83,7 @@ test('parseMmcPack / parseInstanceCfg: Prism and MultiMC components and names', 
 test('readInstance / readFolder: an instance, a folder of instances, a Prism folder with instances\\ inside', async () => {
   const root = tmpDir();
   const cf = curseForge(path.join(root, 'cf', 'All the Mods'));
-  const found = await readInstance(cf);
+  const [found] = await readFolder(cf, NOWHERE);
   assert.equal(found.kind, 'curseforge');
   assert.equal(found.name, 'All the Mods');
   assert.equal(found.mods, 4, 'switched-off mods count too');
@@ -103,15 +95,15 @@ test('readInstance / readFolder: an instance, a folder of instances, a Prism fol
   mmc(path.join(prismRoot, 'instances', 'Stara'), { name: 'Stara', prism: false, gameDir: 'minecraft', components: [{ uid: 'net.minecraft', version: '1.8.9' }] });
   fs.mkdirSync(path.join(prismRoot, 'instances', '_LAUNCHER_TEMP'), { recursive: true });
   fs.mkdirSync(path.join(prismRoot, 'instances', 'not-an-instance'), { recursive: true });
-  const list = await readFolder(prismRoot);
+  const list = await readFolder(prismRoot, NOWHERE);
   assert.deepEqual(list.map((i) => [i.name, i.kind, i.mc, i.loader]), [
     ['Fabric 1.21', 'prism', '1.21.1', 'fabric'],
     ['Stara', 'multimc', '1.8.9', 'vanilla'],
   ]);
   assert.ok(list[1].gameDir.endsWith(`${path.sep}minecraft`), 'the game folder without the dot');
-  assert.equal((await readFolder(path.join(prismRoot, 'instances'))).length, 2);
-  assert.equal((await readFolder(path.join(prismRoot, 'instances', 'Fabric'))).length, 1);
-  assert.deepEqual(await readFolder(path.join(root, 'nothing-here')), []);
+  assert.equal((await readFolder(path.join(prismRoot, 'instances'), NOWHERE)).length, 2);
+  assert.equal((await readFolder(path.join(prismRoot, 'instances', 'Fabric'), NOWHERE)).length, 1);
+  assert.deepEqual(await readFolder(path.join(root, 'nothing-here'), NOWHERE), []);
 
   // a broken file: the instance is listed with the reason, not dropped silently
   write(path.join(root, 'broken', 'minecraftinstance.json'), '{ not json');
@@ -119,12 +111,12 @@ test('readInstance / readFolder: an instance, a folder of instances, a Prism fol
   assert.match(broken.problem, /Nie udało się odczytać tej instancji/);
 });
 
-test('scanDefaults: every usual folder that exists, each instance once', async () => {
+test('scan: every usual folder that exists, each instance once', async () => {
   const root = tmpDir();
   curseForge(path.join(root, 'cf', 'Pack A'));
-  mmc(path.join(root, 'prism', 'Pack B'));
+  mmc(path.join(root, 'prism', 'instances', 'Pack B'));
   const dirs = [{ kind: 'curseforge', dir: path.join(root, 'cf') }, { kind: 'prism', dir: path.join(root, 'prism') }, { kind: 'prism', dir: path.join(root, 'prism') }, { kind: 'prism', dir: path.join(root, 'missing') }];
-  const list = await scanDefaults(dirs);
+  const list = await scan({ minecraft: null, dirs });
   assert.deepEqual(list.map((i) => i.name), ['All the Mods', 'Fabric 1.21']);
 });
 
@@ -150,16 +142,21 @@ test('copyInstance: mods, settings, worlds, packs, options and servers – no lo
   fs.mkdirSync(empty);
   await assert.rejects(copyInstance(found, empty, { freeBytes: 3 }), /zabrakło miejsca/);
   assert.deepEqual(fs.readdirSync(empty), []);
+  // only what was ticked
+  const some = path.join(root, 'some');
+  fs.mkdirSync(some);
+  await copyInstance(found, some, { take: ['saves', 'options.txt'] });
+  assert.deepEqual(fs.readdirSync(some).sort(), ['options.txt', 'saves']);
 });
 
 test('createImporter: scan → a token per instance, install → a Hammer instance with the same game and the files', async () => {
   const root = tmpDir();
   const prism = path.join(root, 'prism');
-  mmc(path.join(prism, 'Fabric'));
+  mmc(path.join(prism, 'instances', 'Fabric'));
   curseForge(path.join(root, 'cf', 'Forge'), { name: 'Forge Pack', loader: 'forge-47.2.0' });
   curseForge(path.join(root, 'cf', 'Lite'), { name: 'Lite', mc: '1.12.2', loader: 'liteloader-1.12.2' });
   const instances = createInstances(createPaths(path.join(root, 'launcher')));
-  const importer = createImporter({ instances, versionsApi, dirs: [{ kind: 'curseforge', dir: path.join(root, 'cf') }, { kind: 'prism', dir: prism }] });
+  const importer = createImporter({ instances, versionsApi, places: { minecraft: null, dirs: [{ kind: 'curseforge', dir: path.join(root, 'cf') }, { kind: 'prism', dir: prism }] } });
   const list = await importer.scan();
   assert.deepEqual(list.map((i) => [i.name, i.source, i.loaderName, i.mods]), [
     ['Forge Pack', 'CurseForge', 'Forge', 4],
@@ -180,7 +177,7 @@ test('createImporter: scan → a token per instance, install → a Hammer instan
   assert.deepEqual(created, [res.instance.id]);
   for (const f of ['mods/m0.jar', 'resourcepacks/pack.zip', 'shaderpacks/shader.zip', 'servers.dat', 'saves/World/level.dat']) assert.ok(fs.existsSync(path.join(res.instance.dir, f)), f);
   // the original is only read
-  assert.ok(fs.existsSync(path.join(prism, 'Fabric', '.minecraft', 'mods', 'm0.jar')));
+  assert.ok(fs.existsSync(path.join(prism, 'instances', 'Fabric', '.minecraft', 'mods', 'm0.jar')));
 
   // a second import of the same instance gets a free name
   const again = await importer.install(list[2].token);
@@ -203,7 +200,7 @@ test('createImporter: a version the launcher does not know, a loader without bui
   mmc(path.join(root, 'b'), { name: 'Quilt', components: [{ uid: 'net.minecraft', version: '1.20.1' }, { uid: 'org.quiltmc.quilt-loader', version: '0.26.0' }] });
   mmc(path.join(root, 'c'), { name: 'Fabric old loader', components: [{ uid: 'net.minecraft', version: '1.21.1' }, { uid: 'net.fabricmc.fabric-loader', version: '0.1.0' }] });
   const instances = createInstances(createPaths(path.join(root, 'launcher')));
-  const importer = createImporter({ instances, versionsApi, dirs: [] });
+  const importer = createImporter({ instances, versionsApi, places: NOWHERE });
   const [a] = await importer.read(path.join(root, 'a'));
   await assert.rejects(importer.install(a.token), /nie zna Minecrafta 1\.0\.0/);
   const [b] = await importer.read(path.join(root, 'b'));

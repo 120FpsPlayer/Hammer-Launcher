@@ -126,9 +126,10 @@
     add('code-item', 'gift', 'Wklej kod na przedmiot', 'mam kod peleryna skorka przedmiot giveaway', () => HS.skinUi.open('codes'));
     add('code-instance', 'paste', 'Wklej kod instancji', 'z kodu lub pliku import paczka znajomego', () => HS.shareUi.importDialog());
     add('invite', 'invite', 'Mam zaproszenie', 'wklej link zaproszenie serwer znajomy', () => HS.inviteUi.pasteDialog());
-    add('import-launcher', 'import', 'Importuj z innego launchera', 'curseforge prism multimc modrinth przenies', () => HS.importerUi.open());
+    add('import-launcher', 'import', 'Importuj z innego launchera', 'lunar client dawn feather badlion labymod curseforge prism multimc modrinth atlauncher gdlauncher przenies', () => HS.importerUi.open());
     add('updates', 'refresh', 'Sprawdź aktualizacje modów', 'aktualizuj mody update', () => HS.openUpdates(i?.id));
     if (i) {
+      add('bring', 'arrow-right-in', 'Przenieś światy z innego klienta', 'lunar client dawn feather badlion labymod minecraft swiaty ustawienia serwery import', () => HS.bringUi.open(i), i.name);
       add('quick', 'sliders', 'Szybkie ustawienia gry', 'fov glosnosc czulosc klawisze opcje', () => HS.gameOptionsUi.open(i), i.name);
       add('lan', 'users', 'Graj ze znajomymi', 'otworz swiat dla znajomych lan', () => HS.lanUi.open(i), i.name);
       add('share', 'share', 'Udostępnij instancję', 'wyslij paczke kod eksport', () => HS.shareUi.exportDialog(i), i.name);

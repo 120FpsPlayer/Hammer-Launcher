@@ -110,7 +110,8 @@
     }
 
     let official = false; // this computer has a "normal" Minecraft with a server list to bring over
-    const importBtn = h('button.btn', { hidden: true, title: 'Z Minecrafta – dodaj serwery, które masz w zwykłym Minecrafcie (z oficjalnego launchera)', 'aria-label': 'Z Minecrafta', onclick: () => importOfficial() }, icon('download'), h('span.wider', 'Z Minecrafta'));
+    // servers of any other Minecraft on this computer (its settings and worlds too)
+    const importBtn = h('button.btn', { title: 'Z innego klienta – dodaj serwery z Lunar Client, Dawn, zwykłego Minecrafta i innych', 'aria-label': 'Z innego klienta', onclick: () => inst() && HS.bringUi.open(inst(), { focus: 'servers', onDone: () => load() }) }, icon('arrow-right-in'), h('span.wider', 'Z innego klienta'));
     // Polecane serwery (from the shop) – below the player's own list; nothing at all when the shop has none.
     const featured = HS.inviteUi.featuredCard({ has: (address) => servers.some((s) => s.address.toLowerCase() === address.toLowerCase()), onAdded: (list) => show(list) });
 
@@ -238,7 +239,6 @@
       .official()
       .then((o) => {
         official = Boolean(o?.available);
-        importBtn.hidden = !official;
         // (only over a list that has loaded: not over „wczytuję” or the error that says why it did not)
         if (loaded && !servers.length && inst()) draw();
       })

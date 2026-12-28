@@ -8,15 +8,17 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const zlib = require('node:zlib');
 const { EventEmitter } = require('node:events');
 const { createServices } = require('../src/main/services');
 const { optionValues } = require('../src/main/gameoptions');
+const { writeNbt, tag } = require('../src/main/nbt');
 const { tmpDir } = require('./helpers');
 
 const GRACZ = { id: 'acc', name: 'Gracz', uuid: '0123456789abcdef0123456789abcdef' };
 
 /** client: a Fabric instance with Hammer Client in it (a running game then takes orders from the launcher). */
-function launcher({ battery = false, importDirs = [], onEmit = null, client = false, onPrepare = null, powerRun = null, mediaSource = null } = {}) {
+function launcher({ battery = false, importPlaces = { minecraft: null, dirs: [] }, onEmit = null, client = false, onPrepare = null, powerRun = null, mediaSource = null } = {}) {
   const power = { battery };
   const events = [];
   const games = [];
@@ -50,7 +52,7 @@ function launcher({ battery = false, importDirs = [], onEmit = null, client = fa
     squarePicture: mediaSource ? (bytes) => bytes : null,
     powerRun,
     powerPlatform: powerRun ? 'win32' : 'linux',
-    importDirs,
+    importPlaces,
     versionsApi: { minecraftVersions: async () => [{ id: '1.21.1' }], loaderVersions: async () => [{ version: '0.16.9' }] },
   });
   const instance = services.instances.create({ name: 'Laptop', mcVersion: '1.21.1', loader: client ? 'fabric' : 'vanilla' });
@@ -373,7 +375,7 @@ test('Import z innych launcherów: the new instance is on the list at once, mark
   let seenPending = null;
   let look = () => null;
   const { services, events } = launcher({
-    importDirs: [{ kind: 'prism', dir: path.join(dir, 'instances') }],
+    importPlaces: { minecraft: null, dirs: [{ kind: 'prism', dir }] },
     onEmit: (channel) => {
       if (channel === 'instances:changed' && seenPending === null) seenPending = look();
     },
@@ -389,6 +391,28 @@ test('Import z innych launcherów: the new instance is on the list at once, mark
   const bars = events.filter((e) => e.channel === 'task:progress');
   assert.deepEqual(bars.at(-1).payload, { scope: 'copy', instanceId: res.instance.id, label: 'Import instancji „Fabric z Prisma”', done: 1, total: 1 });
   assert.ok(events.some((e) => e.channel === 'instances:changed' && e.payload.instanceId === res.instance.id));
+});
+
+test('„Z innego klienta”: worlds, settings and packs into an instance – one bar, notes on what failed, never under a running game', async () => {
+  const dir = tmpDir();
+  const mc = path.join(dir, '.minecraft');
+  const level = zlib.gzipSync(writeNbt({ name: '', type: 'compound', value: new Map([['Data', tag.compound({ LevelName: tag.string('Survival'), Version: tag.compound({ Name: tag.string('99.1') }) })]]) }, { gzip: false }));
+  for (const [file, data] of [['saves/Survival/level.dat', level], ['options.txt', 'version:3955\nkey_key.jump:key.keyboard.space\n'], ['resourcepacks/a.zip', 'zip']]) {
+    fs.mkdirSync(path.dirname(path.join(mc, file)), { recursive: true });
+    fs.writeFileSync(path.join(mc, file), data);
+  }
+  const { services, instance, events, games } = launcher({ importPlaces: { minecraft: mc, dirs: [{ kind: 'official', dir: mc }] } });
+  const [place] = await services.bring.list(instance.id);
+  assert.deepEqual([place.main, place.worlds, place.options, place.resourcepacks], [true, 1, true, 1]);
+  assert.deepEqual((await services.bring.worlds(instance.id, place.token)).map((w) => [w.name, w.newer]), [['Survival', true]]);
+  const res = await services.bring.take(instance.id, place.token, { worlds: ['Survival', 'nie ma'], options: true, resourcepacks: true, servers: true });
+  assert.deepEqual([res.copied.map((c) => c.folder), res.failed.map((f) => f.folder), res.packs, res.servers, res.errors], [['Survival'], ['nie ma'], { copied: 1, skipped: 0 }, { found: false, added: 0, skipped: 0 }, []]);
+  assert.ok(fs.existsSync(path.join(instance.dir, 'saves', 'Survival', 'level.dat')) && fs.existsSync(path.join(instance.dir, 'resourcepacks', 'a.zip')));
+  assert.equal(services.instances.get(instance.id).graphicsAuto, 'own', 'their settings are theirs: no preset over them');
+  assert.ok(events.filter((e) => e.channel === 'task:progress').every((e) => e.payload.scope === 'bring'));
+  await services.launch(instance.id);
+  await assert.rejects(services.bring.take(instance.id, place.token, { worlds: ['Survival'] }), /Zamknij|gra/i);
+  games.at(-1).emit('exit', 0, null);
 });
 
 /* ── „Moc trybu laptopa” and „Plan zasilania na czas gry” ── */

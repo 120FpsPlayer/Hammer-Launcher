@@ -332,8 +332,6 @@
   }
   HS.editInstance = editInstance;
 
-  // Whether this computer has an official Minecraft with settings to bring over (asked when the tab opens).
-  let hasOfficialOptions = false;
 
   /**
    * „Duplikuj”: says first what the copy gets and what stays with the original. The copy takes a while on a big
@@ -391,7 +389,7 @@
       { id: 'share', icon: 'share', label: 'Udostępnij', hint: 'kod albo plik', text: 'Wyślij tę instancję znajomemu: krótki kod albo plik z modami i ustawieniami.', ...wait, onClick: () => HS.shareUi.exportDialog(i) },
       // options.txt without starting the game (FOV, keys…) – the dialog itself is locked while the game runs
       { id: 'quick', icon: 'gamepad', label: 'Szybkie ustawienia gry', hint: 'FOV, klawisze', text: 'Pole widzenia, jasność, czułość myszy, język gry i klawisze – bez włączania Minecrafta.', ...wait, onClick: () => HS.gameOptionsUi.open(i) },
-      ...(hasOfficialOptions ? [{ id: 'official', icon: 'sliders', label: 'Przenieś ustawienia z Minecrafta', text: 'Skopiuj klawisze i ustawienia z oficjalnego launchera Minecrafta do tej instancji.', ...wait, onClick: () => HS.officialUi.importOptions(i) }] : []),
+      { id: 'bring', icon: 'arrow-right-in', label: 'Przenieś z innego klienta', hint: 'Lunar, Dawn…', text: 'Światy, ustawienia gry, serwery i paczki z Lunar Client, Dawn, zwykłego Minecrafta i innych – do tej instancji.', ...wait, onClick: () => HS.bringUi.open(i) },
       // a .lnk that starts the launcher straight into this instance's game (Windows only)
       ...(state.info?.platform === 'win32' ? [{ id: 'shortcut', icon: 'monitor', label: 'Skrót na pulpicie', text: 'Ikona na pulpicie, która od razu włącza tę instancję.', ...wait, onClick: () => desktopShortcut(i) }] : []),
       {
@@ -435,7 +433,7 @@
       { icon: 'plus', label: 'Nowa instancja', hint: 'dowolna wersja', onClick: () => editInstance() },
       '-',
       { icon: 'share', label: 'Z kodu lub pliku', hint: 'od znajomego', title: 'Z kodu lub pliku – instancja, którą ktoś Ci udostępnił', onClick: () => HS.shareUi.importDialog() },
-      { icon: 'arrow-right-in', label: 'Z innego launchera', hint: 'CurseForge, Prism…', title: 'Z innego launchera – CurseForge, Prism Launcher, MultiMC', onClick: () => HS.importerUi.open() },
+      { icon: 'arrow-right-in', label: 'Z innego launchera', hint: 'Lunar, Dawn, CurseForge…', title: 'Z innego launchera albo klienta – Lunar Client, Dawn, Modrinth, CurseForge, Prism Launcher…', onClick: () => HS.importerUi.open() },
       { icon: 'import', label: 'Importuj .mrpack', hint: 'paczka modów', title: 'Importuj paczkę modów (.mrpack)', onClick: () => HS.importModpack(null) },
       '-',
       { icon: 'folder', label: 'Otwórz folder instancji', onClick: () => attempt(() => api.app.openFolder(null, 'instances')) },
@@ -491,7 +489,6 @@
       stop = (view === 'grid' ? drawGrid : drawIsles)(root, toggle) ?? (() => {});
     }
     show(view);
-    HS.officialUi.info().then((o) => (hasOfficialOptions = Boolean(o.options)));
     return () => stop();
   }
 
@@ -751,8 +748,6 @@
   HS.instanceActions = {
     list: actionsOf,
     menu: actions,
-    /** Whether the official launcher has settings to bring over is asked once – the page asks before it draws. */
-    ready: () => HS.officialUi.info().then((o) => (hasOfficialOptions = Boolean(o.options)), () => {}),
   };
   // (behind the cards the picture steps back, behind the islands it is the sky they float in)
   HS.views.instances = { title: 'Instancje', icon: 'cubes', render, lively: () => state.settings.instancesView !== 'grid' };

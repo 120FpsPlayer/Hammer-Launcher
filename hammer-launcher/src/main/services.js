@@ -82,6 +82,7 @@ const { createLaptop } = require('./laptop');
 const { createPowerPlan } = require('./powerplan');
 const gameOptions = require('./gameoptions');
 const { createImporter } = require('./importer');
+const { createBringer } = require('./bring');
 const { rememberServer } = require('./shortcuts');
 const gameGpu = require('./gamegpu');
 const modCheck = require('./modcheck');
@@ -108,13 +109,14 @@ const { createDispatcher } = require('./installer');
  * and `updateSupport` says whether this build can replace itself (selfupdate.js → updateSupport) – main.js loads
  * the updater only where it can; `updateLog(line)` writes the updater's log. Without them the launcher only
  * tells that a newer version exists. `onBattery()` says whether the computer runs on battery now (Electron's
- * powerMonitor – „Tryb laptopa”); `importDirs` replaces the usual folders of the other launchers (importer.js) in tests.
+ * powerMonitor – „Tryb laptopa”); `importPlaces` { minecraft, dirs [{ kind, dir }] }
+ * replaces the usual folders of the other launchers and clients (otherclients.js) in tests.
  * `openUrl(url)` opens an https address in the system browser (main.js) – the payment page of a pack of młotki.
  * `mediaSource` reads the song that plays on the computer (mediasource.js) and `squarePicture(bytes)` makes its cover a
  * square PNG – „Co teraz gra” in the game; without them the game hears nothing about music.
  * `hostParts` replaces pieces of „Mój serwer” in the tests (host.js, playit.js).
  */
-function createServices({ root, config, accounts, emit = () => {}, fetchFn = (...a) => fetch(...a), presence = null, gpuInfo = () => null, display = () => null, launchFn, clientDir = null, clientJar = null, trash = null, versionsApi = versions, officialDir = null, pickFile = null, saveFile = null, convertImage = null, copyImage = null, capes = loadCapes(), now = () => Date.now(), prepareFn = prepareInstance, t = (text) => text, gameLanguage = () => 'pl_pl', appVersion = APP_VERSION, updater = null, updateSupport = { supported: false, reason: 'dev' }, updateLog = () => {}, downloadKey = () => null, medalRunning = async () => false, onBattery = () => false, importDirs = null, openUrl = null, powerRun = null, powerPlatform = process.platform, pingFn = ping, mediaSource = null, squarePicture = null, hostParts = {}, giftsSpread = 30_000 }) {
+function createServices({ root, config, accounts, emit = () => {}, fetchFn = (...a) => fetch(...a), presence = null, gpuInfo = () => null, display = () => null, launchFn, clientDir = null, clientJar = null, trash = null, versionsApi = versions, officialDir = null, pickFile = null, saveFile = null, convertImage = null, copyImage = null, capes = loadCapes(), now = () => Date.now(), prepareFn = prepareInstance, t = (text) => text, gameLanguage = () => 'pl_pl', appVersion = APP_VERSION, updater = null, updateSupport = { supported: false, reason: 'dev' }, updateLog = () => {}, downloadKey = () => null, medalRunning = async () => false, onBattery = () => false, importPlaces = null, openUrl = null, powerRun = null, powerPlatform = process.platform, pingFn = ping, mediaSource = null, squarePicture = null, hostParts = {}, giftsSpread = 30_000 }) {
   const paths = createPaths(root);
   fs.mkdirSync(paths.instances, { recursive: true });
   // A launcher that has been used before (it has its settings) – told apart from a fresh install for „Co nowego”.
@@ -1876,13 +1878,14 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
   };
 
   /* ── Import z innych launcherów (importer.js) ── */
-  const importer = createImporter({ instances, versionsApi, ...(importDirs ? { dirs: importDirs } : {}) });
+  const importer = createImporter({ instances, versionsApi, ...(importPlaces ? { places: importPlaces } : {}), hammerFits: (mc) => hammerclient.supports({ mcVersion: mc, loader: 'fabric' }, client) });
+  const bringer = createBringer(importPlaces ? { places: importPlaces } : {});
   /**
-   * An instance of CurseForge, Prism or MultiMC becomes a Hammer instance: on the list at once („Kopiowanie…”, the
+   * What another launcher or client plays becomes a Hammer instance: on the list at once („Kopiowanie…”, the
    * bar on its card and in the sidebar) like „Duplikuj”, complete when every file is in. Resolves with
    * { instance, notes, files, bytes }.
    */
-  async function importInstance(token, { hammerClient = true } = {}) {
+  async function importInstance(token, { hammerClient = true, mc = null, take } = {}) {
     const what = importer.peek(token);
     const where = { scope: 'copy' }; // the new instance's id joins it once the instance exists
     let madeId = null;
@@ -1892,6 +1895,8 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
         (onProgress) =>
           importer.install(token, {
             hammerClient,
+            mc,
+            take,
             onProgress,
             onCreated: (created) => {
               madeId = created.id;
@@ -3032,7 +3037,59 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     /** A change that the game – running, or still being prepared – or a world backup would trip over is refused. */
     whenIdle: (id, what) => idle(id, what),
     /** Import z innych launcherów: the usual folders, a folder the player picked, and the import of one instance. */
-    importer: { scan: () => importer.scan(), read: (dir) => importer.read(dir), install: (token, opts) => importInstance(String(token ?? ''), { hammerClient: opts?.hammerClient !== false }) },
+    importer: {
+      scan: () => importer.scan(),
+      read: (dir) => importer.read(dir),
+      parts: (token) => importer.parts(String(token ?? '')),
+      install: (token, opts) => importInstance(String(token ?? ''), { hammerClient: opts?.hammerClient !== false, mc: typeof opts?.mc === 'string' ? opts.mc : null, ...(Array.isArray(opts?.take) && { take: opts.take.filter((x) => typeof x === 'string') }) }),
+    },
+    /** „Z innego klienta” (bring.js): worlds, settings, servers and packs of any other Minecraft into an instance. */
+    bring: {
+      list: async (id) => bringer.list(need(id)),
+      pick: async (id, dir) => bringer.pick(need(id), dir),
+      /** The worlds of one place, newest first – plus `newer`: last opened in a newer game than this instance has. */
+      worlds: async (id, token) => {
+        const instance = need(id);
+        const [list, order] = await Promise.all([bringer.worlds(token), versionOrder()]);
+        return list.map((w) => ({ ...w, newer: !w.broken && officialGame.isNewer(w.version, instance.mcVersion, order) }));
+      },
+      /**
+       * Copies what was ticked: { worlds: [folder], options, servers, resourcepacks, shaderpacks } → { copied, failed (worlds),
+       * options { backup } | null, servers { added, skipped } | null, packs { copied, skipped } | null, errors [sentence] }.
+       * One thing that fails does not stop the others.
+       */
+      take: async (id, token, what = {}) => {
+        const instance = idle(id, 'świat skopiowany w trakcie gry mógłby się nie wczytać, a gra nadpisałaby ustawienia');
+        const out = { copied: [], failed: [], options: null, servers: null, packs: null, errors: [] };
+        const scope = { scope: 'bring' };
+        worldTasks.add(instance.id);
+        try {
+          if (what.worlds?.length) {
+            Object.assign(out, await officialGame.copyWorlds(what.worlds, (folder, i, count) =>
+              withProgress(`Kopiowanie świata: ${folder}${count > 1 ? ` (${i + 1}/${count})` : ''}`, (onProgress) => bringer.copyWorld(instance, token, folder, { onProgress }), scope),
+            ));
+          }
+          const attempt = async (fn) => fn().catch((err) => out.errors.push(err.message));
+          for (const kind of ['resourcepacks', 'shaderpacks']) {
+            if (!what[kind]) continue;
+            await attempt(async () => {
+              const res = await withProgress(kind === 'shaderpacks' ? 'Kopiowanie shaderów' : 'Kopiowanie paczek zasobów', (onProgress) => bringer.packs(instance, token, kind, { onProgress }), scope);
+              out.packs = { copied: (out.packs?.copied ?? 0) + res.copied, skipped: (out.packs?.skipped ?? 0) + res.skipped };
+            });
+          }
+          if (what.options) {
+            await attempt(async () => {
+              out.options = { backup: bringer.options(instance, token).backup };
+              instances.patchInternal(id, { graphicsAuto: 'own' }); // the player's own settings: the launcher never swaps them for a preset
+            });
+          }
+          if (what.servers) await attempt(async () => (out.servers = bringer.servers(instance, token)));
+          return out;
+        } finally {
+          worldTasks.delete(instance.id);
+        }
+      },
+    },
     /** „Szybkie ustawienia gry”: options.txt of an instance without starting the game. */
     gameOptions: { read: readQuickOptions, write: writeQuickOptions },
     /**
@@ -3256,28 +3313,10 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     },
     /** The player's "normal" Minecraft (the official launcher's folder): what it has, and bringing it over. */
     official: {
-      /** { available, servers, worlds, options } – what there is to bring over on this computer. */
+      /** { available, options } – what there is to bring over on this computer. (Worlds and the rest: „bring”.) */
       info: () => {
         const dir = officialDir && fs.existsSync(officialDir) ? officialDir : null;
-        return { available: Boolean(dir), servers: Boolean(dir) && fs.existsSync(path.join(dir, serverList.FILE)), worlds: Boolean(dir) && fs.existsSync(path.join(dir, 'saves')), options: officialGame.hasOptions(dir) };
-      },
-      /** Its worlds, newest first, like worlds.list – plus `newer`: last opened in a newer game than this instance has. */
-      worlds: async (id) => {
-        const instance = need(id);
-        const [list, order] = await Promise.all([officialGame.listWorlds(officialDir), versionOrder()]);
-        return list.map((w) => ({ ...w, newer: !w.broken && officialGame.isNewer(w.version, instance.mcVersion, order) }));
-      },
-      /** Copies the chosen worlds into the instance (the originals are only read): { copied, failed }. */
-      importWorlds: async (id, folders) => {
-        const instance = idle(id, 'świat skopiowany w trakcie gry mógłby się nie wczytać');
-        worldTasks.add(instance.id);
-        try {
-          return await officialGame.copyWorlds(folders, (folder, i, count) =>
-            withProgress(`Kopiowanie świata: ${folder}${count > 1 ? ` (${i + 1}/${count})` : ''}`, (onProgress) => officialGame.copyWorld(instance, officialDir, folder, { onProgress }), { scope: 'official-worlds' }),
-          );
-        } finally {
-          worldTasks.delete(instance.id);
-        }
+        return { available: Boolean(dir), options: officialGame.hasOptions(dir) };
       },
       /** Replaces the instance's options.txt with the official Minecraft's: { backup, lines }. */
       importOptions: async (id) => {

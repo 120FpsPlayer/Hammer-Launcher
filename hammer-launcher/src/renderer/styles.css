@@ -1414,9 +1414,46 @@ textarea.input.prose{font-family:inherit;font-size:13.5px;line-height:1.5}
 .import-marks{display:flex;flex:none;padding-left:8px}
 .import-mark{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;margin-left:-10px;border:2px solid var(--panel);box-shadow:0 6px 16px rgba(0,0,0,.4)}
 .import-mark svg.i{width:18px;height:18px;filter:drop-shadow(0 0 6px currentColor)}
-.import-mark.cf,.import-item.cf .import-badge{color:#ffc09b;background:linear-gradient(160deg,rgba(241,100,54,.5),rgba(120,40,14,.55))}
-.import-mark.prism,.import-item.prism .import-badge{color:#a8f3d6;background:linear-gradient(160deg,rgba(67,194,155,.45),rgba(16,70,58,.6))}
-.import-mark.mmc,.import-item.mmc .import-badge{color:#c4d8ff;background:linear-gradient(160deg,rgba(106,160,255,.45),rgba(26,44,92,.6))}
+/* the mark of a launcher or a client: its own two colours (HS.sources) */
+.import-mark,.import-badge,.import-dot{color:var(--a);background:linear-gradient(160deg,color-mix(in srgb,var(--b) 88%,#fff 6%),color-mix(in srgb,var(--b) 55%,#000))}
+.import-filter{display:flex;flex-wrap:wrap;gap:7px}
+.import-filter:empty{display:none}
+.import-kind{display:inline-flex;align-items:center;gap:7px;padding:5px 11px 5px 7px;border-radius:999px;border:1px solid var(--line);background:var(--panel);font-size:12px;font-weight:600;color:var(--muted);transition:border-color .15s,color .15s,background .15s}
+.import-kind:first-child{padding-left:12px}
+.import-kind small{color:var(--dim);font-weight:700}
+.import-kind:hover{border-color:var(--line2);color:var(--text)}
+.import-kind.on{border-color:rgba(var(--glow),.65);background:rgba(var(--glow),.13);color:var(--text)}
+.import-dot{width:21px;height:21px;border-radius:7px;display:grid;place-items:center;flex:none}
+.import-dot svg.i{width:10px;height:10px}
+.import-parts{display:flex;flex-wrap:wrap;gap:7px}
+.import-part{display:inline-flex;align-items:center;gap:7px;padding:6px 11px;border-radius:9px;border:1px dashed var(--line2);background:transparent;color:var(--dim);font-size:12.5px;font-weight:600;transition:border-color .15s,color .15s,background .15s}
+.import-part svg.i{width:12px;height:12px}
+.import-part small{font-size:11px;color:var(--dim);font-weight:600}
+.import-part.on{border:1px solid rgba(var(--glow),.4);background:rgba(var(--glow),.1);color:var(--text)}
+.import-part.on svg.i{color:var(--accent)}
+.import-part:not(.on) span{text-decoration:line-through;text-decoration-color:rgba(255,255,255,.25)}
+.import-ask .select{min-width:130px}
+/* ── Z innego klienta (views/bring.js) ── */
+.bring-modal{height:min(720px,calc(100vh - 60px))}
+.bring-modal>.modal-body{flex:1 1 auto;min-height:0}
+.bring-modal>.task-bar:not(:empty){flex:none;padding:12px 22px 4px;border-top:1px solid var(--line)}
+.bring{display:grid;grid-template-columns:252px minmax(0,1fr);gap:16px;align-items:start}
+.bring-side{position:sticky;top:0;display:grid;gap:7px;max-height:min(470px,calc(100vh - 290px));overflow:auto;padding:2px}
+.bring-place{display:flex;align-items:center;gap:11px;width:100%;min-width:0;padding:8px 10px;text-align:left;border-radius:12px;background:var(--panel);border:1px solid var(--line);transition:border-color .15s,background .15s,box-shadow .15s}
+.bring-place .grow{min-width:0}
+.bring-place b{display:block;font-size:13px}
+.bring-place small{display:block;color:var(--dim);font-size:11.5px}
+.bring-place:hover:not(:disabled){border-color:var(--line2);background:var(--panel2)}
+.bring-place.on{border-color:rgba(var(--glow),.7);background:linear-gradient(90deg,rgba(var(--glow),.13),transparent 75%),var(--panel2);box-shadow:0 0 0 1px rgba(var(--glow),.2),0 8px 22px rgba(var(--glow),.1)}
+.bring-main{display:grid;gap:10px;min-width:0}
+.bring-head{display:flex;align-items:center;gap:14px;min-height:26px}
+.bring-head h3{margin:0;font-size:14px}
+.bring-head .check{font-size:12.5px}
+.bring-head .dim{margin-left:auto;font-size:12px}
+.bring-main .pick-list + .bring-head{margin-top:6px}
+.bring-who{display:block;margin:0}
+.bring-who svg.i{width:12px;height:12px;margin-right:6px;vertical-align:-1px;color:var(--accent)}
+.bring-extra .pic{color:var(--accent)}
 .import-list{display:grid;gap:8px;max-height:min(300px,40vh);overflow:auto;padding:2px}
 .import-item{display:flex;align-items:center;gap:12px;width:100%;min-width:0;text-align:left;padding:10px 12px;border-radius:12px;background:var(--panel);border:1px solid var(--line);transition:border-color .15s,background .15s,box-shadow .15s}
 .import-item:hover:not(:disabled){border-color:var(--line2);background:var(--panel2)}

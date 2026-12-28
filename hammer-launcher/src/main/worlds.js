@@ -23,7 +23,7 @@ const MAX_LEVEL_DAT = 64 * 1024 * 1024;
 const SIZE_CAP = 20_000; // files counted per world before the size is reported as "at least"
 const MAX_NAME = 64;
 
-const savesDir = (instance) => path.join(instance.dir, 'saves');
+const savesDir = (instance) => instance.savesDir ?? path.join(instance.dir, 'saves'); // (savesDir: another client's worlds – official.js)
 const backupsDir = (instance) => path.join(instance.dir, 'backups');
 
 /** The folder of one world – only a plain name inside saves/ that is a real folder (not a link). */
