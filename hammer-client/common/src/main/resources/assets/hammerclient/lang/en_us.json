@@ -1409,7 +1409,7 @@
   "hammerclient.module.chunkborders.note": "Set an on / off key in Settings → Keys.",
   "hammerclient.module.streamer.note": "Set an on / off key in Settings → Keys. Switch the “STREAMER MODE” note off below.",
   "hammerclient.module.worldmap.note": "Open with: %s. The map only reads what the game already loaded around you.",
-  "hammerclient.module.emotes.note": "“Yes”, “No” and “Dunno” are free, some come with Hammer+, buy the rest in the launcher's Shop – anyone with Hammer Client sees them. Moving or jumping ends an emote.",
+  "hammerclient.module.emotes.note": "“Yes”, “No” and “Dunno” are free, all the others come with Hammer+ – or for good from the launcher's Shop. Anyone with Hammer Client sees them. Moving or jumping ends an emote.",
   "hammerclient.module.zoom.note": "Hold %s. Change the key in the game controls.",
   "hammerclient.module.freelook.note": "Key: %s. Some PvP servers forbid freelook – check their rules.",
   "hammerclient.module.stopwatch.note": "Start / stop: %s (set the key in the game controls).",

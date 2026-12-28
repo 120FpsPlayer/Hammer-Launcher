@@ -249,8 +249,8 @@ class PreviewTest {
             for (var s : m.settings) assertTrue(!s.label().startsWith("setting."), "label of " + m.id + "." + s.id);
         }
         // 101 + 9 effects and moods + the 13 of the „Wydajność” tab and the new HUDs + Graffiti and „Wejście z efektem” + „Tytuły nad nickiem”
-        // + „Co teraz gra” and „Tekst piosenki” + „Wiadomości znajomych”
-        assertEquals(123 + 2 + 1 + 2 + 1, Modules.ALL.size());
+        // + „Co teraz gra” and „Tekst piosenki” + „Wiadomości znajomych” + „Kuźnia stylów”
+        assertEquals(123 + 2 + 1 + 2 + 1 + 1, Modules.ALL.size());
     }
 
     @Test

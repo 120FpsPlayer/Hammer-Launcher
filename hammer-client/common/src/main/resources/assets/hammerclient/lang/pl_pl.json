@@ -1409,7 +1409,7 @@
   "hammerclient.module.chunkborders.note": "Klawisz wł. / wył. ustawisz w Ustawienia → Klawisze.",
   "hammerclient.module.streamer.note": "Klawisz wł. / wył. ustawisz w Ustawienia → Klawisze. Napis „TRYB STREAMERA” wyłączysz niżej.",
   "hammerclient.module.worldmap.note": "Otwierasz: %s. Mapa czyta tylko to, co gra już wczytała wokół Ciebie.",
-  "hammerclient.module.emotes.note": "„Tak”, „Nie” i „Nie wiem” są za darmo, część daje Hammer+, resztę kupisz w Sklepie launchera – oglądać może każdy z Hammer Client. Ruch albo skok kończy emotkę.",
+  "hammerclient.module.emotes.note": "„Tak”, „Nie” i „Nie wiem” są za darmo, wszystkie pozostałe masz z Hammer+ – albo na zawsze ze Sklepu launchera. Oglądać może każdy z Hammer Client. Ruch albo skok kończy emotkę.",
   "hammerclient.module.zoom.note": "Przytrzymaj %s. Klawisz zmienisz w sterowaniu gry.",
   "hammerclient.module.freelook.note": "Klawisz: %s. Na niektórych serwerach PvP freelook jest zabroniony – sprawdź regulamin.",
   "hammerclient.module.stopwatch.note": "Start / stop: %s (ustaw klawisz w sterowaniu gry).",

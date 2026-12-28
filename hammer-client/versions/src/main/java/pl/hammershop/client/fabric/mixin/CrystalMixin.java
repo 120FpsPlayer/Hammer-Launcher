@@ -17,7 +17,9 @@ import pl.hammershop.client.fabric.HeldLook;
 @Mixin(EndCrystalRenderer.class)
 public abstract class CrystalMixin {
     /** The game doubles the model right before it draws it: ours comes round that, about the crystal's middle (one block up). */
-    //#if MC >= 1.21.9
+    //#if MC >= 26.1
+    @WrapOperation(method = "submit(Lnet/minecraft/client/renderer/entity/state/EndCrystalRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/CameraRenderState;)V",
+    //#elif MC >= 1.21.9
     @WrapOperation(method = "submit(Lnet/minecraft/client/renderer/entity/state/EndCrystalRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/CameraRenderState;)V",
     //#elif MC >= 1.21.2
     @WrapOperation(method = "render(Lnet/minecraft/client/renderer/entity/state/EndCrystalRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V",

@@ -58,7 +58,8 @@ class StylesTest {
         Config c = launcher("{" + look + ",\"plusSet\":{\"title\":[\"title_pvpking\"],\"spray\":[\"spray_crown\"]},\"unlocked\":{\"spray\":[\"spray_wolf\"]}}");
         assertEquals(Map.of("title", "title_pvpking", "entrance", "entrance_glitch"), c.styles);
         assertNull(Styles.own(c, Styles.TITLE, false));
-        assertEquals("title_pvpking", Styles.own(c, Styles.TITLE, true));
+        assertNull(Styles.own(c, Styles.TITLE, true), "a title is bought or earned, Hammer+ never lends one – whatever the set says (the owner, 27 December)");
+        assertEquals("title_pvpking", Styles.own(launcher("{" + look + ",\"unlocked\":{\"title\":[\"title_pvpking\"]}}"), Styles.TITLE, false));
         assertNull(Styles.own(c, Styles.ENTRANCE, true), "not in the set");
         assertEquals("entrance_glitch", Styles.own(launcher("{" + look + ",\"unlocked\":{\"entrance\":[\"entrance_glitch\"]}}"), Styles.ENTRANCE, false));
         assertEquals(List.of(true, false, true, true, false), List.of(Styles.maySpray(c, "spray_gg", false), Styles.maySpray(c, "spray_crown", false),
@@ -68,6 +69,7 @@ class StylesTest {
 
     @Test
     void aTitleStandsOverTheOwnName() throws Exception {
+        java.nio.file.Files.writeString(tmp.resolve("hammerclient-launcher.json"), "{\"unlocked\":{\"title\":[\"title_pvpking\"]}}");
         pl.hammershop.client.preview.FakePlatform p = new pl.hammershop.client.preview.FakePlatform(tmp);
         Hammer.init(p);
         Config c = Hammer.config();
