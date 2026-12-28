@@ -2802,9 +2802,9 @@ async function main() {
     await page.waitForTimeout(300);
   }
   await count('.wd-worn[data-worn="effects"]', 0);
-  // Styl: 20 titles for sale and 8 to earn (two are done), 12 entrances, 24 graffiti (four are free).
+  // Styl: 20 titles for sale, „Hammer+”, and 8 to earn (two are done), 12 entrances, 24 graffiti (four are free).
   await wardrobe('styles', 'title');
-  await count('.wd-tile.k-title.locked', 20);
+  await count('.wd-tile.k-title.locked', 21); // (twenty for sale and „Hammer+”, for who has it)
   await count('.ttl-goal', 8);
   await count('.ttl-goal.done', 2);
   await count('.ttl-word', 0); // every title has its picture

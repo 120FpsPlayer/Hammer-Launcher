@@ -928,8 +928,8 @@ ui('in English the new places have no Polish left: the menu’s groups, Szukaj, 
     // English words find the English names (and the Polish ones still work)
     await page.locator('.pal-input').fill('worlds');
     await until(() => document.querySelector('.pal-row.on .pal-txt b')?.textContent === 'Worlds');
-    await settle();
-    assert.equal(await page.locator('.pal-row.on .pal-kind').textContent(), 'Page');
+    // (the rows may be drawn once more right after they are in English: the wait puts the words in itself, as for the chips)
+    await until(() => (window.HS_I18N.flush(), document.querySelector('.pal-row.on .pal-kind')?.textContent === 'Page'));
     await page.locator('.pal-input').fill('swiaty');
     await until(() => document.querySelector('.pal-row.on .pal-txt b')?.textContent === 'Worlds');
     await page.locator('.pal-input').fill('');
