@@ -568,7 +568,7 @@ test('services: the Hammer+ cape is stored in the launcher and shared with the s
   assert.deepEqual([capes.length, capes.filter((c) => c.frames).length, capes.filter((c) => c.free).length], [49, 18, 2], 'every cape of the game (three of a season), 18 moving, two for everybody');
   assert.deepEqual(state, {
     selected: '', on: true, lastMojang: '', custom: null, design: '', mayDesign: true, mayCustom: true, plus: true, items: [], owned: [],
-    inPlus: ['gold', 'royal', 'frost', 'crimson'], // what Hammer+ gives (its set) – the others are bought in the Sklep
+    inPlus: capes.filter((c) => !c.free && !c.season).map((c) => c.id), // Hammer+ wears every cape but a season's (the owner, 27 December)
   });
   await assert.rejects(s.plus.setCape('dragon'), /Nie ma takiej peleryny/);
   shop.mode = 'down';

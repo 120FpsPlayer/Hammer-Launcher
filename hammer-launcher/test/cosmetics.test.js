@@ -475,7 +475,7 @@ test('the wardrobe (Hammer+): a shirt, trousers, shoes, a thing on the face and 
   assert.deepEqual([res.hands, res.neck, s.settings.get().cosmeticHands, s.settings.get().cosmeticNeck], ['mittens', 'scarf', 'mittens', 'scarf']);
   assert.deepEqual([shop.last().body.cosmetics.hands, shop.last().body.cosmetics.neck], ['mittens', 'scarf']);
   assert.deepEqual(launcherFile().cosmetics, { wings: '', halo: false, hat: '', pet: '', shirt: 'suit', pants: 'jeans', shoes: 'sneakers', hands: 'mittens', neck: 'scarf', face: 'sunglasses', back: 'backpack' });
-  assert.deepEqual([launcherFile().plusSet.hands, launcherFile().plusSet.neck], [['mittens', 'boxinggloves', 'goldbracelets', 'cybergauntlets'], ['scarf', 'goldchain', 'tie', 'bowtie']]);
+  assert.deepEqual([launcherFile().plusSet.hands, launcherFile().plusSet.neck], [sold('hands'), sold('neck')]);
   await s.plus.setCosmetic('hands', '');
   await s.plus.setCosmetic('neck', '');
   assert.deepEqual(launcherFile().cosmetics, { wings: '', halo: false, hat: '', pet: '', shirt: 'suit', pants: 'jeans', shoes: 'sneakers', face: 'sunglasses', back: 'backpack' });
