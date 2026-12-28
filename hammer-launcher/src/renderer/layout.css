@@ -416,6 +416,8 @@ button.crumb:hover{background:rgba(var(--glow),.12);color:var(--accent2)}
 .home-board .card-head .btn.sm{height:26px;font-size:11px;padding:0 9px}
 .home-board .feat-strip{display:flex;flex-direction:column;gap:8px}
 .home-board .feat.compact{padding:9px 10px;border-radius:14px}
+.home-board .feat.compact .feat-bump{padding:0 5px}
+.home-board .feat.compact .feat-bump span{display:none} /* (narrow: the arrow alone says it, its title the rest – the name of the server comes first) */
 .home-board .client-card{padding:12px!important;border:1px solid var(--soft-line)!important;border-radius:15px!important;background:var(--soft-bg)!important}
 .home-board .discord-card{border:1px solid var(--soft-line);border-radius:15px;overflow:hidden}
 .home-board .links{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:0}
