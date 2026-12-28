@@ -87,6 +87,7 @@ function rolesPanels(guild) {
             'media',
             `twórcy filmów o Hammer Launcherze – nadaje ją zespół po tickecie 🎬 Media; co miesiąc Hammer+ i 1000 młotków za 2–3 filmy tygodniowo${ch('media') ? ` (więcej na ${ch('media')})` : ''}`,
           ],
+          ['collab', `osoby, z którymi robimy coś razem: grafiki, pomysły, wspólne akcje – nadaje ją zespół; masz propozycję? Otwórz ticket${on('tickets')}`],
           ['hammerPlus', 'nadawana automatycznie, dopóki działa Twój Hammer+ – kupisz go w launcherze: Sklep → „Hammer+ i młotki”'],
           ['bots', 'boty, które pomagają na serwerze'],
           ['member', `każdy po weryfikacji${on('verify')}`],
