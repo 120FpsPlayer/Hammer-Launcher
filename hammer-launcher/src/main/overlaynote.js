@@ -92,7 +92,8 @@ function createOverlayNotes({ BrowserWindow, screen, page, platform = process.pl
         focusable: false, // the game keeps the keyboard and the mouse
         alwaysOnTop: true,
         ...(platform === 'linux' ? { type: 'notification' } : platform === 'win32' ? { type: 'toolbar' } : {}),
-        webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false, autoplayPolicy: 'no-user-gesture-required' },
+        // (a session of its own: Chromium keeps one zoom for all pages of an address, and this file would take the big window's – uizoom.js)
+        webPreferences: { partition: 'launcher-note', contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false, autoplayPolicy: 'no-user-gesture-required' },
       });
     } catch {
       return false;

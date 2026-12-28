@@ -29,6 +29,7 @@ const { updateSupport, updatesBase } = require('./selfupdate');
 const { noticeText } = require('./updatenotice');
 const { shortcutFromArgs, shortcutArgs, joinArgs, launchTarget, shortcutName, jumpList } = require('./shortcuts');
 const { friendsStarted, friendNote } = require('./friendnotice');
+const { keepZoom } = require('./uizoom');
 const { createOverlayNotes } = require('./overlaynote');
 const { plan: planGifts } = require('./giftnotice');
 const { freeName } = require('./fsutil');
@@ -526,6 +527,7 @@ if (!app.requestSingleInstanceLock()) {
       webPreferences: { preload: path.join(__dirname, '..', 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false },
     });
     Menu.setApplicationMenu(null);
+    keepZoom(win); // a big window: the interface grows with it (uizoom.js)
     const opened = win;
     win.once('ready-to-show', () => opened.show());
     win.on('closed', () => {

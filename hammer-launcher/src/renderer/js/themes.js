@@ -14,7 +14,8 @@
    *     drift      lights that slowly wander (Ocean: the caustics)
    *     rays       light falling in from above ({ color, alpha }) – Ocean
    *     tint       the colour laid over the rendered scene behind the pages (js/scene.js): the picture takes its hue and
-   *                keeps its own light and shade; tintAlpha = how much of it, light = how bright the picture stays
+   *                keeps its own light and shade; tintAlpha = how much of it, light = how bright the picture stays,
+   *                skyAlpha = how much of `sky` and `glows` lies over it
    *     side, card, hero, heroAlpha   the surfaces of the small previews in Ustawienia → Wygląd (and of the older look)
    *     particles  what moves: kind (see themefx.js), n = how many in a 1240×780 window, colours, size (px),
    *                speed (px per second), alpha, life (seconds an ember burns, optional)
@@ -162,9 +163,10 @@
       seasonal: true,
       colors: { bg: '#0a0f14', bg2: '#0c1218', side: '#0b1016', panel: '#121a22', panel2: '#18222c', panel3: '#1f2b37', line: '#cfe6ff', text: '#f3f7fb', muted: '#b4c2ce', dim: '#8a9bab', accent: '#ff6b6b', accent2: '#ffa8a8', accent3: '#f0525a', accentHi: '#ffd6d6', ink: '#2b0709', glow: '#ff4d5a' },
       scene: {
-        tint: '#4a7fc0',
-        tintAlpha: 0.42,
-        light: 0.94,
+        tint: '#3f74c4',
+        tintAlpha: 0.2,
+        light: 1.06,
+        skyAlpha: 0.12,
         sky: ['#0c1724', '#06090d'],
         glows: [{ at: [86, 4], size: [58, 60], color: '#c8202e', alpha: 0.17 }, { at: [8, 98], size: [60, 50], color: '#1f7a4a', alpha: 0.15 }, { at: [46, 28], size: [64, 44], color: '#1b3352', alpha: 0.22 }],
         pulse: { at: [50, 114], size: [120, 66], color: '#ffb347', alpha: 0.11 },
@@ -280,6 +282,7 @@
     out['--solid2'] = c.panel2;
     out['--scene-tint'] = rgba(sc.tint ?? c.glow, sc.tintAlpha ?? 0.62);
     out['--scene-light-k'] = String(sc.light ?? 0.86);
+    out['--scene-sky'] = String(sc.skyAlpha ?? 0.3); // how much of the theme's own sky lies over the picture
     return out;
   }
   /** Every variable name cssVars() can set – taken off the page again when the theme goes back to 'default'. */

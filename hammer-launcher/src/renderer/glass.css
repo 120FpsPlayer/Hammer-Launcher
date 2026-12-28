@@ -105,10 +105,10 @@ button.slot:hover{border-color:rgba(var(--g-edge),.5);transform:translateY(-1px)
 /* a theme's colour over the picture: its hue and saturation, the picture's own light and shade */
 #scene .scene-tint{display:none;background:var(--scene-tint,transparent);mix-blend-mode:color}
 :root[data-theme] #scene .scene-tint{display:block}
-:root[data-theme] #scene .scene-pics{filter:brightness(var(--scene-light-k,1)) saturate(.9)}
+:root[data-theme] #scene .scene-pics{filter:brightness(var(--scene-light-k,1))}
 /* the moving part of a theme lies over the tinted picture: its sky only as a breath of its colours */
 .theme-bg{z-index:-1;background:none}
-.theme-bg .sky{opacity:.34}
+.theme-bg .sky{opacity:var(--scene-sky,.3)}
 .theme-bg .pulse{opacity:.7}
 /* the player's own picture (Hammer+) instead of the scene, and the animated backgrounds (Hammer+) over it */
 .backdrop{inset:0!important;z-index:auto;background:center/cover no-repeat}
