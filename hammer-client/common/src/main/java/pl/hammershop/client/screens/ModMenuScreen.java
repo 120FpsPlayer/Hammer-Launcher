@@ -667,7 +667,8 @@ public class ModMenuScreen extends UiScreen {
             // Dodatki: wings, halo, hat, pet and trail – picked in the launcher, next to the capes (Hammer+ set or owned)
             pl.hammershop.client.core.Cosmetics.Look look = pl.hammershop.client.core.Cosmetics.own(cfg);
             java.util.List<String> extras = new java.util.ArrayList<>();
-            for (String id : new String[] {look.wings(), look.halo(), look.hat(), look.pet(), look.trail()}) if (id != null) extras.add(Hammer.t("cosmetic." + id));
+            String[][] on = {{"wings", look.wings()}, {"halo", look.halo()}, {"hat", look.hat()}, {"pet", look.pet()}, {"trail", look.trail()}};
+            for (String[] thing : on) if (thing[1] != null) extras.add(pl.hammershop.client.core.Cosmetics.called(thing[0], thing[1]));
             row(ui, Hammer.t("plus.cosmetics", extras.isEmpty() ? Hammer.t("plus.cape_none") : String.join(", ", extras)), x, y, w, rowH - 4);
             d.textRight(Hammer.t("plus.in_launcher"), x + w - 12, y + (rowH - 4 - d.lineHeight(7.5f, Font.MEDIUM)) / 2f, 7.5f, Theme.DIM, Font.MEDIUM);
             y += rowH;

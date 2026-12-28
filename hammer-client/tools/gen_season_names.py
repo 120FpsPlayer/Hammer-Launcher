@@ -43,7 +43,7 @@ def main():
     path = os.path.join(MOD, 'styles.json')
     text = open(path, encoding='utf-8').read()
     if '"season"' not in text:
-        part = {'title': {i: s['season'] for i, s in titles.items()}, 'entrance': {i: v[2] for i, v in S.ENTRANCES.items()}, 'spray': dict(SPRAYS), 'emote': {i: v[2] for i, v in S.EMOTES.items()}}
+        part = {**{i: s['season'] for i, s in titles.items()}, **{i: v[2] for i, v in S.ENTRANCES.items()}, **SPRAYS, **{i: v[2] for i, v in S.EMOTES.items()}}
         body = json.dumps(part, indent=2).replace('\n', '\n  ')
         text = text.rstrip().rstrip('}').rstrip() + ',\n  "season": ' + body + '\n}\n'
         open(path, 'w', encoding='utf-8').write(text)

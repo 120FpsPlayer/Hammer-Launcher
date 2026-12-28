@@ -440,6 +440,16 @@ public final class Cosmetics {
         return List.copyOf(catalog().trails.values());
     }
 
+    /**
+     * What a thing is called, from the language files: "cosmetic.&lt;id&gt;"; a season's by its slot too ("cosmetic.pet_s1phoenix"),
+     * because its id stands in several.
+     */
+    public static String called(String slot, String id) {
+        Item item = item(slot, id);
+        Trail trail = item == null && TRAIL.equals(slot) ? trail(id) : null;
+        return Hammer.t("cosmetic." + (item != null ? item.file : trail != null && trail.season > 0 ? TRAIL + "_" + id : id));
+    }
+
     /** An id of a cosmetic of this slot – anything else is null. */
     public static String valid(String slot, String id) {
         if (TRAIL.equals(slot)) return trail(id) != null ? id : null;
