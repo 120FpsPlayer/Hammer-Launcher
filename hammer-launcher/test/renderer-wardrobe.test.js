@@ -169,6 +169,11 @@ ui('Szafa → Styl: a title is bought and stands over the nickname, an earned on
     await until(() => document.querySelector('.ttl-goal.on[data-thing="title/title_og"]') && document.querySelector('.wd-name .wd-title') && document.querySelector('.wd-worn[data-worn="title"]'));
     await page.locator(thing('title/title_ninja')).click();
     await page.locator('.modal .shop-stage-tag .ttl-nick').waitFor();
+    // (over the head: in the upper half of the stage, in the middle – not under the figure's feet)
+    await until(() => {
+      const [stage, tag] = ['.modal .shop-stage', '.modal .shop-stage-tag'].map((q) => document.querySelector(q)?.getBoundingClientRect());
+      return stage && tag && tag.bottom < stage.top + stage.height / 2 && Math.abs(tag.left + tag.width / 2 - stage.left - stage.width / 2) < 12;
+    });
     await page.locator('.shop-buy-foot .btn.primary').click();
     await page.locator('.modal .shop-buy-own').waitFor();
     await page.locator('.shop-buy-foot .btn.primary').click();

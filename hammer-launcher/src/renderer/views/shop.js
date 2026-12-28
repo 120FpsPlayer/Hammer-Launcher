@@ -490,7 +490,7 @@
   function liveStage(e, kind, id, src, flat) {
     const show = figureOf(kind, id, src);
     if (!show || !HS.figure3d?.works()) return null;
-    const box = h(`div.shop-stage.live3d.k-${kind}`, h('span.shop-stage-glow', { 'aria-hidden': 'true' }), h('span.shop-stage-ring', { 'aria-hidden': 'true' }), h('p.shop-stage-hint', icon('refresh'), 'Obróć myszką'));
+    const box = h(`div.shop-stage.live3d.k-${kind}`, h('span.shop-stage-glow', { 'aria-hidden': 'true' }), h('span.shop-stage-ring', { 'aria-hidden': 'true' }), kind === 'entrance' ? entrancePic(id) : null, h('p.shop-stage-hint', icon('refresh'), 'Obróć myszką'));
     skinForPreview().then((skin) => {
       if (!box.isConnected) return;
       const view = HS.figure3d.mount(box, {

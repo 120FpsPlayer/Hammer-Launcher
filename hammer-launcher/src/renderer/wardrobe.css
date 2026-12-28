@@ -83,7 +83,8 @@ button.wd-status:hover{background:rgba(var(--glow),.26)}
 .wd-season{display:inline-flex;align-items:center;gap:4px;padding:2px 6px;border-radius:7px;font-size:9.5px;font-weight:800;color:#3b1800;background:linear-gradient(180deg,#ffdf9a,#ff9d3c)}
 .wd-season svg.i{width:8px;height:8px}
 .wd-tile .cape-view,.wd-tile canvas.cape-face{border-radius:4px}
-.wd-tile.k-cape .wd-pic>*{height:78px}
+.wd-tile.k-cape .wd-pic>:not(.wd-lock){height:78px}
+.wd-tile.k-cape.locked .wd-pic>:not(.wd-lock){height:72px}
 .wd-tile.k-cape .none{display:grid;place-items:center;width:50px;height:78px;border-radius:9px;border:1.5px dashed rgba(var(--g-edge),.34);color:var(--accent-hi)}
 .wd-tile.k-item .isk-pic{width:66px;height:66px}
 .wd-tile.k-title,.wd-grid.titles .wd-tile{height:92px}
@@ -256,10 +257,13 @@ button.wd-worn.add{color:var(--muted)}
 .shop-dock .sb-dots{bottom:7px}
 /* the window of a thing: the figure on a lit floor */
 .shop-stage.live3d{position:relative;min-height:330px;overflow:hidden;background:radial-gradient(62% 46% at 50% 84%,rgba(var(--glow),.34),transparent 72%),radial-gradient(90% 90% at 50% 20%,rgba(120,50,20,.34),transparent 76%),rgba(var(--g-foot),.5)}
-.shop-stage-ring{position:absolute;left:50%;bottom:9%;width:62%;height:34px;transform:translateX(-50%);border-radius:50%;border:2px solid rgba(var(--glow),.45);background:radial-gradient(closest-side,rgba(var(--glow),.36),transparent);box-shadow:0 0 26px rgba(var(--glow),.35)}
+.shop-stage.live3d>.shop-stage-ring{position:absolute;left:50%;bottom:9%;width:62%;height:34px;transform:translateX(-50%);border-radius:50%;border:2px solid rgba(var(--glow),.45);background:radial-gradient(closest-side,rgba(var(--glow),.36),transparent);box-shadow:0 0 26px rgba(var(--glow),.35)}
+.shop-stage.live3d.k-entrance .ent-pic{position:absolute;left:50%;bottom:12px;z-index:0;width:320px;height:320px;margin-left:-160px;opacity:.95}
+.shop-stage.live3d>.fig3{z-index:1}
+.shop-stage.live3d>:is(.shop-stage-hint,.shop-stage-tag){z-index:2}
 .shop-stage.live3d>.shop-stage-hint{position:absolute;left:0;right:0;bottom:7px;margin:0;display:flex;align-items:center;justify-content:center;gap:6px;font-size:10.5px;color:var(--dim)}
 .shop-stage-hint svg.i{width:10px;height:10px}
-.shop-stage-tag{position:absolute;left:var(--fig-x,50%);top:var(--fig-head,20%);transform:translate(-50%,-112%);pointer-events:none}
+.shop-stage.live3d>.shop-stage-tag{position:absolute;left:var(--fig-x,50%);top:var(--fig-head,20%);transform:translate(-50%,-112%);pointer-events:none}
 .shop-buy-lent{display:flex;align-items:center;gap:11px;margin:-2px 0 9px;padding:0 0 10px;border-bottom:1px solid rgba(var(--g-edge),.16)}
 .shop-buy-lent>svg.i{flex:none;width:19px;height:19px;color:var(--accent-hi)}
 .shop-buy-lent b{display:block;font-size:13px}
