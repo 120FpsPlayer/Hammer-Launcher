@@ -704,7 +704,7 @@
       // „Kod twórcy STREAM10” → the code goes on the small line, before the time (a long code never pushes the amount away)
       const code = l.why === 'creator' ? /([A-Z0-9_-]{4,24})$/.exec(l.text)?.[1] : null;
       const when = l.at ? fmt.ago(l.at) : '';
-      const name = l.why === 'reforge' ? h('b.ellipsis', h('span', 'Przekuwanie'), e ? [': ', h('span', ui().nameText(e))] : null) : e ? h('b.ellipsis', ui().nameText(e)) : label ? h('b.ellipsis', label) : HS.raw(h('b.ellipsis', l.text));
+      const name = l.why === 'reforge' ? h('b.ellipsis', h('span', 'Przekuwanie'), e ? [': ', h('span', ui().nameText(e))] : null) : e ? h('b.ellipsis', ui().nameText(e)) : label ? h('b.ellipsis', label) : l.why === 'season' ? h('b.ellipsis', { title: l.text }, l.text) : HS.raw(h('b.ellipsis', l.text));
       return h(
         `div.shop-hist-row${l.d > 0 ? '.in' : '.out'}`,
         h('span.shop-hist-ico', icon(WHY[l.why]?.[0] ?? 'receipt')),

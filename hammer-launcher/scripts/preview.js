@@ -580,7 +580,7 @@ function mock() {
     if (!r || level > se.level || se.claimed[path].includes(level) || (path === 'plus' && !plus.active)) return;
     se.claimed[path].push(level);
     got.push(r);
-    if (r.type === 'hammers') (wallet.hammers += r.amount), wallet.history.unshift({ d: r.amount, why: 'season', text: `Sezon ${se.n}, poziom ${level}`, at: Date.now() });
+    if (r.type === 'hammers') (wallet.hammers += r.amount), wallet.history.unshift({ d: r.amount, why: 'season', text: `Sezon ${se.n} „${SEASONS[se.n]?.name ?? `Sezon ${se.n}`}” – poziom ${level}`, at: Date.now() });
     else plus.codeItems.unshift({ id: `7${String(plus.codeItems.length).padStart(9, '0')}`, name: r.name, description: '', og: false, plusOnly: false, until: null, at: Date.now(), shop: true, season: se.n, shopKey: r.key, ...(r.kind === 'emote' ? { type: 'emote', emote: r.id } : { type: 'cosmetic', slot: r.kind, ref: r.id }) });
   };
 
