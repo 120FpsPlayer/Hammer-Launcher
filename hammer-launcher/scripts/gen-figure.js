@@ -9,6 +9,8 @@
  *                        left out; by '<slot>/<id>' – things of a season share an id across slots), the 3D shields and
  *                        tridents, how each cape and item skin moves
  *   textures.js          window.HS_FIGURE_PICS = { 'c/<file>': data URL, 'i/<id>': data URL } – the pictures of cosmetics and item skins
+ *   season-<n>.js        window.HS_FIGURE_SEASON[n] – the same pictures of what season n gives, loaded when one of them is
+ *                        worn or shown (models.js `from` says which picture is in which season)
  *   capes/<id>.js        window.HS_FIGURE_CAPES['<id>'] – one cape each, loaded when it is worn: only the part of the
  *                        picture a cape shows (the elytra beside it is left out)
  *
@@ -188,6 +190,8 @@ function capeOf(buf, frames = 1) {
 function build() {
   const cosmetics = json('cosmetics.json');
   const pics = {};
+  const seasons = {}; // { n: { key: data URL } }
+  const of = (n) => (n ? (seasons[n] ??= {}) : pics);
   const items = {};
   for (const item of cosmetics.items) {
     if (SKIP.includes(item.slot)) continue;
@@ -196,20 +200,23 @@ function build() {
     const file = item.file ?? item.id;
     for (let n = 0; n < Math.max(1, item.frames ?? 1); n += 1) {
       const name = n ? `${file}_f${n}` : file;
-      pics[`c/${name}`] = dataUrl(picture('cosmetics', `${name}.png`));
+      of(item.season)[`c/${name}`] = dataUrl(picture('cosmetics', `${name}.png`));
     }
   }
   const skins = {};
-  for (const [slot, ids] of Object.entries(json('itemskins.json'))) for (const id of ids) skins[id] = skinOf(slot, id, pics);
+  const held = json('itemskins.json'); // { sword: [ids] …, season: { id: n } }
+  for (const [slot, ids] of Object.entries(held)) if (Array.isArray(ids)) for (const id of ids) skins[id] = skinOf(slot, id, of(held.season?.[id]));
   const moving = Object.fromEntries((cosmetics.capes ?? []).map((c) => [c.id, { n: c.frames, fps: c.fps }]));
   const still = json('capes.json').map((c) => c.id);
   const capes = Object.fromEntries([...new Set([...still, ...Object.keys(moving)])].map((id) => [id, moving[id] ?? {}]));
   const trails = Object.fromEntries((cosmetics.trails ?? []).map((t) => [t.id, t.particles]));
   const HEAD = '// Made by scripts/gen-figure.js from hammer-client – do not edit by hand.\n';
   const lines = (o) => Object.entries(o).map(([k, v]) => `${JSON.stringify(k)}:${JSON.stringify(v)}`).join(',\n');
+  const from = Object.fromEntries(Object.entries(seasons).flatMap(([n, list]) => Object.keys(list).map((key) => [key, Number(n)])));
   const files = {
-    'models.js': `${HEAD}window.HS_FIGURE={\nitems:{\n${lines(items)}\n},\nskins:{\n${lines(skins)}\n},\ntrails:{\n${lines(trails)}\n},\ncapes:${JSON.stringify(capes)}\n};\n`,
+    'models.js': `${HEAD}window.HS_FIGURE={\nitems:{\n${lines(items)}\n},\nskins:{\n${lines(skins)}\n},\ntrails:{\n${lines(trails)}\n},\ncapes:${JSON.stringify(capes)},\nfrom:${JSON.stringify(from)}\n};\n`,
     'textures.js': `${HEAD}window.HS_FIGURE_PICS={\n${lines(pics)}\n};\n`,
+    ...Object.fromEntries(Object.entries(seasons).map(([n, list]) => [`season-${n}.js`, `${HEAD}(window.HS_FIGURE_SEASON??={})[${n}]={\n${lines(list)}\n};\n`])),
   };
   const pixels = {};
   for (const id of Object.keys(capes)) {
@@ -222,7 +229,7 @@ function build() {
 
 if (require.main === module) {
   const { files } = build();
-  fs.rmSync(path.join(OUT, 'capes'), { recursive: true, force: true });
+  fs.rmSync(OUT, { recursive: true, force: true });
   fs.mkdirSync(path.join(OUT, 'capes'), { recursive: true });
   for (const [name, text] of Object.entries(files)) fs.writeFileSync(path.join(OUT, name), text);
   const size = Object.values(files).reduce((n, t) => n + t.length, 0);

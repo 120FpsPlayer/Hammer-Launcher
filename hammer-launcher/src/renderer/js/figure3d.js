@@ -32,6 +32,7 @@
   const MODELS = 'assets/figure/models.js';
   const PICS = 'assets/figure/textures.js';
   const CAPE = (id) => `assets/figure/capes/${id}.js`;
+  const SEASON = (n) => `assets/figure/season-${n}.js`;
   const RELEASE_MS = 1500;
   const TAU = Math.PI * 2;
   const DEG = Math.PI / 180;
@@ -110,7 +111,12 @@
           await script(CAPE(id));
           url = window.HS_FIGURE_CAPES?.[id];
         } else cut = { w: 22, h: 17 }; // a cape in the game's own layout (Mojang's, one's own picture, a design, an item cape)
-      } else url = window.HS_FIGURE_PICS?.[key];
+      } else {
+        // (what a season gives is in a file of its own – loaded when something of it is worn or shown)
+        const n = window.HS_FIGURE?.from?.[key];
+        if (n) await script(SEASON(n));
+        url = (n ? window.HS_FIGURE_SEASON?.[n] : window.HS_FIGURE_PICS)?.[key];
+      }
       return url ? pixels(await picture(url), cut) : null;
     })().catch(() => null);
     keep(pics, key, asking, 90);

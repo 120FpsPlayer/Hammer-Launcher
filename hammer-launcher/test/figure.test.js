@@ -22,7 +22,7 @@ test('the models, the pictures and the capes are the mod\'s', { skip: fs.existsS
   const made = build();
   const names = [...fs.readdirSync(OUT).filter((f) => f.endsWith('.js')), ...fs.readdirSync(path.join(OUT, 'capes')).map((f) => `capes/${f}`)].sort();
   assert.deepEqual(names, Object.keys(made.files).sort(), HINT);
-  for (const name of ['models.js', 'textures.js']) assert.ok(fs.readFileSync(path.join(OUT, name), 'utf8') === made.files[name], `${name} – ${HINT}`);
+  for (const name of names.filter((n) => !n.startsWith('capes/'))) assert.ok(fs.readFileSync(path.join(OUT, name), 'utf8') === made.files[name], `${name} – ${HINT}`);
   // (capes are packed anew – another zlib may pack them another way – so their pixels are compared)
   const capes = {};
   for (const id of Object.keys(made.capes)) run(`capes/${id}.js`, capes);
@@ -35,14 +35,16 @@ test('the models, the pictures and the capes are the mod\'s', { skip: fs.existsS
 
 test('everything the wardrobe can put on has a model and its pictures', () => {
   const w = run('textures.js', run('models.js'));
+  for (const n of new Set(Object.values(w.HS_FIGURE.from))) run(`season-${n}.js`, w);
+  const pic = (key) => (w.HS_FIGURE.from[key] ? w.HS_FIGURE_SEASON[w.HS_FIGURE.from[key]] : w.HS_FIGURE_PICS)[key];
   const { loadCosmetics } = require('../src/main/cosmetics');
   const { loadCapes } = require('../src/main/capes');
   const none = [];
   for (const c of loadCosmetics()) {
     if (['title', 'entrance'].includes(c.slot)) continue;
     if (c.slot === 'trail') !w.HS_FIGURE.trails[c.id] && none.push(`trail/${c.id}`);
-    else if (w.HS_FIGURE.items[`${c.slot}/${c.id}`]) !w.HS_FIGURE_PICS[`c/${c.file ?? c.id}`] && none.push(`picture ${c.slot}/${c.id}`);
-    else if (!(w.HS_FIGURE.skins[c.id]?.slot === c.slot && w.HS_FIGURE_PICS[`i/${c.id}`])) none.push(`${c.slot}/${c.id}`);
+    else if (w.HS_FIGURE.items[`${c.slot}/${c.id}`]) !pic(`c/${c.file ?? c.id}`) && none.push(`picture ${c.slot}/${c.id}`);
+    else if (!(w.HS_FIGURE.skins[c.id]?.slot === c.slot && pic(`i/${c.id}`))) none.push(`${c.slot}/${c.id}`);
   }
   for (const c of loadCapes()) if (!w.HS_FIGURE.capes[c.id]) none.push(`cape/${c.id}`);
   assert.deepEqual(none, []);
