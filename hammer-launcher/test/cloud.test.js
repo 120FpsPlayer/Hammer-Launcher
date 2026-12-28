@@ -565,7 +565,7 @@ test('services: the Hammer+ cape is stored in the launcher and shared with the s
   const { capes, ...state } = s.plus.capes();
   assert.deepEqual(capes.slice(0, 6), [{ id: 'hammer', name: 'Hammer', free: true }, { id: 'gold', name: 'Złota', free: false }, { id: 'ember', name: 'Żar', free: true }, { id: 'royal', name: 'Królewska', free: false }, { id: 'frost', name: 'Mróz', free: false }, { id: 'crimson', name: 'Karmazyn', free: false }]);
   assert.deepEqual(capes.find((c) => c.id === 'flame'), { id: 'flame', name: 'Płomień', free: false, frames: 16, fps: 10 });
-  assert.deepEqual([capes.length, capes.filter((c) => c.frames).length, capes.filter((c) => c.free).length], [46, 15, 2], 'every cape of the game, 15 moving, two for everybody');
+  assert.deepEqual([capes.length, capes.filter((c) => c.frames).length, capes.filter((c) => c.free).length], [49, 18, 2], 'every cape of the game (three of a season), 18 moving, two for everybody');
   assert.deepEqual(state, {
     selected: '', on: true, lastMojang: '', custom: null, design: '', mayDesign: true, mayCustom: true, plus: true, items: [], owned: [],
     inPlus: ['gold', 'royal', 'frost', 'crimson'], // what Hammer+ gives (its set) – the others are bought in the Sklep
