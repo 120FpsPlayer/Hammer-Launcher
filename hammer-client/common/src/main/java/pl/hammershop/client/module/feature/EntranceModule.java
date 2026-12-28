@@ -3,6 +3,7 @@ package pl.hammershop.client.module.feature;
 import pl.hammershop.client.Hammer;
 import pl.hammershop.client.core.Config;
 import pl.hammershop.client.core.EntranceScenes;
+import pl.hammershop.client.core.Seasons;
 import pl.hammershop.client.core.Entrances;
 import pl.hammershop.client.core.Styles;
 import pl.hammershop.client.module.Module;
@@ -61,16 +62,31 @@ public final class EntranceModule extends Module implements PanelHeader {
         return (w - GAP * (COLS - 1)) / COLS;
     }
 
+    private List<String> shown = Styles.ENTRANCES;
+
+    /** What the wall shows: every entrance of the Sklep – and those of the seasons the player has won. */
+    private List<String> shown() {
+        Config c = Hammer.config();
+        int n = Styles.ENTRANCES.size();
+        for (int i = 0; c != null && i < EntranceScenes.count(); i++) if (Seasons.of(Styles.ENTRANCE, EntranceScenes.id(i)) > 0 && c.owns(Styles.ENTRANCE, EntranceScenes.id(i))) n++;
+        if (n != shown.size()) {
+            List<String> all = new java.util.ArrayList<>(Styles.ENTRANCES);
+            for (int i = 0; i < EntranceScenes.count(); i++) if (Seasons.of(Styles.ENTRANCE, EntranceScenes.id(i)) > 0 && c.owns(Styles.ENTRANCE, EntranceScenes.id(i))) all.add(EntranceScenes.id(i));
+            shown = List.copyOf(all);
+        }
+        return shown;
+    }
+
     @Override
     public float headerHeight(float w) {
-        int rows = (Styles.ENTRANCES.size() + COLS - 1) / COLS;
+        int rows = (shown().size() + COLS - 1) / COLS;
         return LINE + rows * (tile(w) + LABEL) + (rows - 1) * GAP;
     }
 
     @Override
     public void header(Ui ui, float x, float y, float w) {
         Draw d = ui.d;
-        List<String> ids = Styles.ENTRANCES;
+        List<String> ids = shown();
         Config c = Hammer.config();
         boolean plus = Hammer.plus(), world = Hammer.game().inWorld();
         String worn = Styles.own(Styles.ENTRANCE);
@@ -82,9 +98,10 @@ public final class EntranceModule extends Module implements PanelHeader {
         d.textRight(how, x + w, y + 1.5f, 8, Theme.DIM, Font.MEDIUM);
         y += LINE;
         float size = tile(w);
-        int texW = TILE * COLS, texH = TILE * ((ids.size() + COLS - 1) / COLS);
+        int texW = TILE * COLS, texH = TILE * ((EntranceScenes.count() + COLS - 1) / COLS);
         for (int i = 0; i < ids.size(); i++) {
             String id = ids.get(i);
+            int pic = EntranceScenes.kind(id); // its place in the picture: every scene there is, in their own order
             float tx = x + (i % COLS) * (size + GAP), ty = y + (i / COLS) * (size + LABEL + GAP);
             boolean hot = ui.hover(tx, ty, size, size + LABEL), on = id.equals(worn), mine = c != null && c.mayUse(plus, Styles.ENTRANCE, id);
             float a = ui.hoverAnim("entrance." + id, hot && world);
@@ -94,7 +111,7 @@ public final class EntranceModule extends Module implements PanelHeader {
             d.glow(tx + size / 2f, ty + size * 0.55f, size * (0.5f + 0.08f * a), Draw.alpha(Theme.accent(), 0.10f + 0.14f * a));
             // the picture comes a little closer under the mouse
             float grow = 2 * a;
-            d.region("entrances", texW, texH, (i % COLS) * TILE, (i / COLS) * TILE, TILE, TILE, tx + 1 - grow, ty + 1 - grow, size - 2 + 2 * grow, size - 2 + 2 * grow, 0xFFFFFFFF);
+            d.region("entrances", texW, texH, (pic % COLS) * TILE, (pic / COLS) * TILE, TILE, TILE, tx + 1 - grow, ty + 1 - grow, size - 2 + 2 * grow, size - 2 + 2 * grow, 0xFFFFFFFF);
             if (!mine) SpraysScreen.chip(d, c != null && c.plusCovers(Styles.ENTRANCE, id) ? "Hammer+" : Hammer.t("plus.shop_badge"), tx + size / 2f, ty + size - 2, 1, 1 - a);
             if (a > 0.02f) {
                 String play = Hammer.t("entrance.play");

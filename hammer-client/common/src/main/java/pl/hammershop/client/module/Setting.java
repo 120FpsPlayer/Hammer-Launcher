@@ -39,6 +39,11 @@ public abstract class Setting<T> {
         return !premium || Hammer.plus();
     }
 
+    /** The player set this to something else than it comes with. */
+    public boolean changed() {
+        return values().containsKey(id) && !def.equals(get());
+    }
+
     protected void store(Object value) {
         values().put(id, value);
         revision++;

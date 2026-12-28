@@ -122,6 +122,16 @@ public final class EmoteRig {
             }
         }
 
+        // … glides beside its place …
+        float gx = pose[Emotes.GLIDE_X] * w;
+        float gz = pose[Emotes.GLIDE_Z] * w;
+        if (gx != 0 || gz != 0) {
+            for (int at = HEAD; at <= LEFT_LEG; at += 6) {
+                rig[at] += gx;
+                rig[at + 2] += gz;
+            }
+        }
+
         // … and hops off the ground (or sinks a little: negative)
         float hop = pose[Emotes.HOP] * w;
         if (hop != 0) {

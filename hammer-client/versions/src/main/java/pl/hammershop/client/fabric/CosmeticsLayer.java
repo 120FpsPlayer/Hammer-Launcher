@@ -17,6 +17,9 @@ import org.joml.Matrix4f;
 import pl.hammershop.client.core.Cosmetics;
 import pl.hammershop.client.core.EmoteEffects;
 import pl.hammershop.client.core.Emotes;
+import pl.hammershop.client.core.FarLook;
+import pl.hammershop.client.core.Forge;
+import pl.hammershop.client.core.ItemMesh;
 import pl.hammershop.client.core.Log;
 
 import java.util.HashMap;
@@ -66,6 +69,8 @@ public final class CosmeticsLayer extends RenderLayer<AbstractClientPlayer, Play
     /** For what is drawn without a player's own motion (an emote's prop). */
     private static final Cosmetics.Motion REST = new Cosmetics.Motion();
     private static boolean failed;
+    /** How much of the player being drawn is worth it ({@link FarLook}) – as `covered`, set before their things are drawn. */
+    private static int look;
     /** Per item, the ways its parts are drawn ({@link Cosmetics.Part#draw}), for every picture of a moving texture – each made once, when first needed. */
     private final Map<String, RenderType[]> types = new HashMap<>();
     /** This renderer's model has the slim arms (3 pixels, „Alex”): sleeves made for them are drawn instead of the wide ones. */
@@ -116,6 +121,9 @@ public final class CosmeticsLayer extends RenderLayer<AbstractClientPlayer, Play
         try {
             HumanoidModel<?> model = getParentModel();
             FabricPlatform.Worn worn = FabricPlatform.worn(player, ticks);
+            // from further away only what one could see of it is drawn (yourself always whole)
+            look = FarLook.at(FabricPlatform.farAway(player), player == Minecraft.getInstance().player);
+            boolean outline = FarLook.outline(look);
             if (worn != null) {
                 Cosmetics.Look look = worn.look();
                 // the wardrobe first – it lies on the skin, under everything else: clothes always (armour goes over
@@ -124,26 +132,27 @@ public final class CosmeticsLayer extends RenderLayer<AbstractClientPlayer, Play
                         | (player.getItemBySlot(EquipmentSlot.LEGS).isEmpty() ? 0 : Cosmetics.HIDE_LEGS) | (player.getItemBySlot(EquipmentSlot.FEET).isEmpty() ? 0 : Cosmetics.HIDE_FEET);
                 // an aura stands on the ground round a player who is upright: not while gliding, swimming or asleep
                 boolean upright = !player.isFallFlying() && !player.isVisuallySwimming() && !player.isSleeping();
-                for (String slot : Cosmetics.WORN_SLOTS) {
+                if (!outline) for (String slot : Cosmetics.WORN_SLOTS) {
                     String id = look.worn(slot);
                     if (id == null) continue;
                     if (Cosmetics.FACE.equals(slot) && (covered & Cosmetics.HIDE_HEAD) != 0) continue;
                     if (Cosmetics.BACK.equals(slot) && player.getItemBySlot(EquipmentSlot.CHEST).getItem() == Items.ELYTRA) continue;
                     if (Cosmetics.AURA.equals(slot) && !upright) continue;
-                    item(pose, out, light, model, Cosmetics.item(slot, id), worn.motion(), 0);
+                    item(pose, out, light, model, Cosmetics.item(slot, id), worn.motion(), 0, worn.forged(slot));
                 }
                 covered = 0;
-                if (look.wings() != null && player.getItemBySlot(EquipmentSlot.CHEST).getItem() != Items.ELYTRA) item(pose, out, light, model, Cosmetics.item(Cosmetics.WINGS, look.wings()), worn.motion(), 0);
+                if (look.wings() != null && player.getItemBySlot(EquipmentSlot.CHEST).getItem() != Items.ELYTRA) item(pose, out, light, model, Cosmetics.item(Cosmetics.WINGS, look.wings()), worn.motion(), 0, worn.forged(Cosmetics.WINGS));
                 Cosmetics.Item hat = look.hat() != null && player.getItemBySlot(EquipmentSlot.HEAD).isEmpty() ? Cosmetics.item(Cosmetics.HAT, look.hat()) : null;
-                if (hat != null) item(pose, out, light, model, hat, worn.motion(), 0);
+                if (hat != null) item(pose, out, light, model, hat, worn.motion(), 0, worn.forged(Cosmetics.HAT));
                 // the halo floats above the hat
                 Cosmetics.Item halo = Cosmetics.item(Cosmetics.HALO, look.halo());
-                if (halo != null) item(pose, out, light, model, halo, worn.motion(), Cosmetics.haloLift(halo, hat));
+                if (halo != null && !outline) item(pose, out, light, model, halo, worn.motion(), Cosmetics.haloLift(halo, hat), worn.forged(Cosmetics.HALO));
             }
             // the prop of an emote (a guitar, boxing gloves) – for everybody who plays it, Hammer+ cosmetics or not
-            Emotes.Playing emote = FabricPlatform.emoteOf(player);
+            Emotes.Playing emote = FarLook.plain(look) ? null : FabricPlatform.emoteOf(player);
             if (emote != null && EmoteEffects.holding(emote.id(), emote.seconds(System.currentTimeMillis()))) {
-                item(pose, out, light, model, Cosmetics.item(EmoteEffects.prop(emote.id())), REST, 0);
+                Cosmetics.Item prop = EmoteEffects.propItem(emote.id(), worn == null ? null : worn.look());
+                if (prop != null) item(pose, out, light, model, prop, REST, 0, null);
             }
         } catch (RuntimeException e) {
             // a cosmetic must never take the game down: they are switched off for this session instead
@@ -153,16 +162,21 @@ public final class CosmeticsLayer extends RenderLayer<AbstractClientPlayer, Play
     }
 
     //#if MC >= 1.21.9
-    private void item(PoseStack pose, SubmitNodeCollector out, int light, HumanoidModel<?> model, Cosmetics.Item item, Cosmetics.Motion motion, float lift) {
+    private void item(PoseStack pose, SubmitNodeCollector out, int light, HumanoidModel<?> model, Cosmetics.Item item, Cosmetics.Motion motion, float lift, Forge.Mark mark) {
     //#else
-    private void item(PoseStack pose, MultiBufferSource out, int light, HumanoidModel<?> model, Cosmetics.Item item, Cosmetics.Motion motion, float lift) {
+    private void item(PoseStack pose, MultiBufferSource out, int light, HumanoidModel<?> model, Cosmetics.Item item, Cosmetics.Motion motion, float lift, Forge.Mark mark) {
     //#endif
         if (item == null) return;
         RenderType[] types = this.types.computeIfAbsent(item.file, file -> new RenderType[Cosmetics.DRAWS * item.frames]);
-        int frame = item.frameAt(System.currentTimeMillis());
+        int look = CosmeticsLayer.look, frame = FarLook.plain(look) ? 0 : item.frameAt(System.currentTimeMillis());
+        // reforged: the same picture in the player's colour, bright in the dark and with a soft light round it
+        ForgeTextures.Made made = mark != null && mark.colored() ? ForgeTextures.cosmetic(item, mark.color()) : null, glow = mark != null && mark.glows() && !FarLook.plain(look) ? ForgeTextures.glow(item) : null;
+        if (mark != null && mark.glows()) light = FULL_BRIGHT;
         for (int i = 0; i < item.parts.size(); i++) {
             Cosmetics.Part part = item.parts.get(i);
-            if (!part.fits(slim) || (part.hide & covered) != 0) continue;
+            if (!part.fits(slim) || (part.hide & covered) != 0 || FarLook.gone(part, look)) continue;
+            float[] quads = FarLook.quads(part, look);
+            if (quads.length == 0) continue;
             if (!Cosmetics.wornMatrix(item, i, motion, lift, PART, MOVE)) continue;
             pose.pushPose();
             switch (part.bone) {
@@ -181,19 +195,46 @@ public final class CosmeticsLayer extends RenderLayer<AbstractClientPlayer, Play
             //#else
             Poses.mul(pose, PART);
             //#endif
-            float[] quads = part.quads;
             int l = part.glow ? FULL_BRIGHT : light;
             int color = part.glow || part.clear ? (Math.round(Math.min(1, MOVE[7]) * 255) << 24) | 0xFFFFFF : -1;
             int draw = part.draw();
             int way = frame * Cosmetics.DRAWS + draw;
-            RenderType t = types[way] != null ? types[way] : (types[way] = renderType(item, draw, frame));
+            RenderType t = made != null ? ForgeTextures.type(made, Math.min(frame, made.frames.length - 1), draw) : types[way] != null ? types[way] : (types[way] = renderType(item, draw, frame));
             boolean lit = draw == Cosmetics.LIT;
             //#if MC >= 1.21.9
             out.submitCustomGeometry(pose, t, (p, vc) -> vertices(p, vc, quads, l, color, lit));
             //#else
             vertices(pose.last(), out.getBuffer(t), quads, l, color, lit);
             //#endif
+            if (glow != null && !part.clear) shells(pose, out, part, look, glow, mark.glow(), Math.min(1, MOVE[7]));
             pose.popPose();
+        }
+    }
+
+    /** How far out each layer of the soft light round a reforged thing is (blocks) and how strong. */
+    private static final float[] SHELL = {0.6f / 16, 1.5f / 16, 2.7f / 16}, SHELL_ALPHA = {0.34f, 0.20f, 0.11f};
+    private static final Map<Cosmetics.Part, float[][]> SHELLS = new java.util.IdentityHashMap<>();
+
+    /** The light round one part of a glowing reforged thing: its own faces, a little further out each time, drawn faintly. */
+    //#if MC >= 1.21.9
+    static void shells(PoseStack pose, SubmitNodeCollector out, Cosmetics.Part part, int look, ForgeTextures.Made glow, int rgb, float solid) {
+    //#else
+    static void shells(PoseStack pose, MultiBufferSource out, Cosmetics.Part part, int look, ForgeTextures.Made glow, int rgb, float solid) {
+    //#endif
+        float[][] shells = SHELLS.computeIfAbsent(part, p -> new float[][] {ItemMesh.shell(p.quads, SHELL[0]), ItemMesh.shell(p.quads, SHELL[1]), ItemMesh.shell(p.quads, SHELL[2])});
+        float breath = 0.88f + 0.12f * (float) Math.sin(System.currentTimeMillis() % 100_000 / 1000.0 * 2.4);
+        RenderType t = ForgeTextures.type(glow, 0, Cosmetics.SOFT);
+        // (a little paler than the picked colour: laid over a bright sky the full colour would look like a shadow)
+        int light = pl.hammershop.client.core.Fx.mix(rgb, 0xFFFFFF, 0.22f);
+        boolean away = FarLook.away(look); // one layer, as strong as the three together
+        for (int i = away ? 1 : 0; i < (away ? 2 : shells.length); i++) {
+            float[] quads = shells[i];
+            int color = Math.round(255 * (away ? 0.42f : SHELL_ALPHA[i]) * breath * solid) << 24 | light;
+            //#if MC >= 1.21.9
+            out.submitCustomGeometry(pose, t, (p, vc) -> vertices(p, vc, quads, FULL_BRIGHT, color, true));
+            //#else
+            vertices(pose.last(), out.getBuffer(t), quads, FULL_BRIGHT, color, true);
+            //#endif
         }
     }
 
@@ -202,15 +243,41 @@ public final class CosmeticsLayer extends RenderLayer<AbstractClientPlayer, Play
      * full brightness, whichever way a face looks (a halo glows evenly, in the world and on the inventory's figure).
      */
     static void vertices(PoseStack.Pose pose, VertexConsumer vc, float[] q, int light, int color, boolean lit) {
+        //#if MC >= 1.19.3
+        // the game's own way for its models: the four corners turned by hand (no object is made for any of them), the normal
+        // once a face, and every vertex handed over whole
+        org.joml.Matrix4f m = pose.pose();
+        org.joml.Matrix3f n = pose.normal();
+        float m00 = m.m00(), m01 = m.m01(), m02 = m.m02(), m10 = m.m10(), m11 = m.m11(), m12 = m.m12(), m20 = m.m20(), m21 = m.m21(), m22 = m.m22(), m30 = m.m30(), m31 = m.m31(), m32 = m.m32();
+        float n00 = n.m00(), n01 = n.m01(), n02 = n.m02(), n10 = n.m10(), n11 = n.m11(), n12 = n.m12(), n20 = n.m20(), n21 = n.m21(), n22 = n.m22();
+        //#if MC < 1.21
+        float alpha = (color >>> 24) / 255f, red = (color >> 16 & 255) / 255f, green = (color >> 8 & 255) / 255f, blue = (color & 255) / 255f;
+        //#endif
+        for (int f = 0; f + 4 * Cosmetics.STRIDE <= q.length; f += 4 * Cosmetics.STRIDE) {
+            float a = lit ? 0 : q[f + 5], b = lit ? -1 : q[f + 6], c = lit ? 0 : q[f + 7];
+            float nx = n00 * a + n10 * b + n20 * c, ny = n01 * a + n11 * b + n21 * c, nz = n02 * a + n12 * b + n22 * c;
+            float length = (float) Math.sqrt(nx * nx + ny * ny + nz * nz);
+            if (length > 1e-6f) {
+                nx /= length;
+                ny /= length;
+                nz /= length;
+            }
+            for (int i = f; i < f + 4 * Cosmetics.STRIDE; i += Cosmetics.STRIDE) {
+                float x = q[i], y = q[i + 1], z = q[i + 2];
+                float px = m00 * x + m10 * y + m20 * z + m30, py = m01 * x + m11 * y + m21 * z + m31, pz = m02 * x + m12 * y + m22 * z + m32;
+                //#if MC >= 1.21
+                vc.addVertex(px, py, pz, color, q[i + 3], q[i + 4], OverlayTexture.NO_OVERLAY, light, nx, ny, nz);
+                //#else
+                vc.vertex(px, py, pz, red, green, blue, alpha, q[i + 3], q[i + 4], OverlayTexture.NO_OVERLAY, light, nx, ny, nz);
+                //#endif
+            }
+        }
+        //#else
         for (int i = 0; i < q.length; i += Cosmetics.STRIDE) {
-            //#if MC >= 1.21
-            vc.addVertex(pose, q[i], q[i + 1], q[i + 2]).setColor(color).setUv(q[i + 3], q[i + 4]).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light)
-                    .setNormal(pose, lit ? 0 : q[i + 5], lit ? -1 : q[i + 6], lit ? 0 : q[i + 7]);
-            //#else
             Vtx.full(vc, pose, q[i], q[i + 1], q[i + 2], color, q[i + 3], q[i + 4], OverlayTexture.NO_OVERLAY, light,
                     lit ? 0 : q[i + 5], lit ? -1 : q[i + 6], lit ? 0 : q[i + 7]);
-            //#endif
         }
+        //#endif
     }
 
     /**
@@ -221,7 +288,10 @@ public final class CosmeticsLayer extends RenderLayer<AbstractClientPlayer, Play
      * the world like its player.
      */
     static RenderType renderType(Cosmetics.Item item, int draw, int frame) {
-        Identifier texture = Identifier.fromNamespaceAndPath("hammerclient", item.texture(frame));
+        return renderType(Identifier.fromNamespaceAndPath("hammerclient", item.texture(frame)), draw);
+    }
+
+    static RenderType renderType(Identifier texture, int draw) {
         //#if MC >= 26.1
         return draw == Cosmetics.SOFT ? RenderTypes.entityTranslucentEmissive(texture) : draw == Cosmetics.LIT || draw == Cosmetics.CLEAR ? RenderTypes.entityTranslucent(texture) : RenderTypes.entityCutout(texture);
         //#elif MC >= 1.21.11

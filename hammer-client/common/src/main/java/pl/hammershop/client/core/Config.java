@@ -45,7 +45,9 @@ public final class Config {
     /** At most this many servers per profile. */
     public static final int PROFILE_SERVERS = 20;
 
-    public int version = 2;
+    /** 3: the glass look came (Hammer Client 3.0.5) – see {@link #tidy}. */
+    public static final int VERSION = 3;
+    public int version = VERSION;
     public boolean customMenu = true;
     public boolean pauseButtons = true;
     /**
@@ -81,7 +83,7 @@ public final class Config {
     public boolean welcomed = false;
     public String accent = "orange";
     /** "minecraft" (pixel font) or "hammer" (smooth). */
-    public String hudFont = "minecraft";
+    public String hudFont = "hammer";
     public String profile = "default";
     public Map<String, Profile> profiles = new LinkedHashMap<>();
     /** Size of the whole HUD: every module is drawn this much bigger or smaller (on top of its own size). */
@@ -91,8 +93,18 @@ public final class Config {
     /** The HUD editor: elements catch edges, the centre and each other while dragged; the grid's step in GUI pixels (0 = none). */
     public boolean hudSnap = true;
     public int hudGrid = 0;
-    /** Look of the HUD plates: "classic", or with Hammer+ "glass", "neon", "outline". */
+    /** Look of the HUD plates: "classic" (as „Styl szkła” says), or with Hammer+ "glass" (glass with a glow of the accent), "neon", "outline". */
     public String hudStyle = "classic";
+    /** „Styl szkła” of the HUD and the menus: "light", "dark", "color" or "classic" (the solid look from before) – see ui/Glass. */
+    public String glass = "light";
+    /** How much the world behind the glass is blurred, how see-through it is, how round, how bright its edge, how dark its shadow (0–100). */
+    public int glassBlur = 70;
+    public int glassClear = 55;
+    public int glassRound = 80;
+    public int glassShine = 62;
+    public int glassShadow = 40;
+    /** The colour of the glass (0xRRGGBB); white = clear glass, and „Kolor” then takes the accent. */
+    public int glassColor = 0xFFFFFF;
     /** Picture behind the Hammer menus: "default", or with Hammer+ "night", "aurora", "lava", "gold", "custom" (own picture). */
     public String menuBackground = "default";
     /** Show the Hammer+ capes of other players (their UUIDs are looked up at the shop's server). */
@@ -135,6 +147,8 @@ public final class Config {
     public transient Map<String, String> itemSkins = Map.of();
     /** The title over the nickname and the entrance picked in the launcher, slot → id ({@link Styles#WORN}): worn like the item skins – see Styles.own. */
     public transient Map<String, String> styles = Map.of();
+    /** „Przekuwanie”: how the things worn now were reforged, slot → colour, glow, specks, letters – see Forge.of. */
+    public transient Map<String, Forge.Mark> forge = Map.of();
     /** The launcher copies screenshots and sends them to the gallery for the game (its "share": true, 1.0.4 on) – see ScreenshotShare. */
     public transient boolean share;
     /** Base of the shop's launcher API ("https://…/api/launcher") – capes of other players come from there; "" = none. */
@@ -146,9 +160,9 @@ public final class Config {
     private transient Map<String, Set<String>> unlocked = Map.of();
     /**
      * What Hammer+ gives, per slot ({@link #UNLOCK_SLOTS}) – the launcher's "plusSet" (Hammer Launcher 2.0.1 on, with or
-     * without Hammer+, so the locks can say „Hammer+” or „Sklep”): a running Hammer+ covers exactly these ids, the rest
-     * is bought in the launcher's shop. null when the file has no such field (an older launcher): then Hammer+ covers
-     * everything, as before.
+     * without Hammer+, so the locks can say „Hammer+” or „Sklep”): a running Hammer+ covers exactly these ids – since
+     * 2.0.8 nearly every look –, the rest is bought in the launcher's shop. null when the file has no such field (an older
+     * launcher): then Hammer+ covers everything {@link #lent} allows.
      */
     private transient Map<String, Set<String>> plusSet = null;
     /**
@@ -217,15 +231,62 @@ public final class Config {
         return c;
     }
 
+    private static int percent(int v) {
+        return Math.max(0, Math.min(100, v));
+    }
+
+    /** The glass style that is on; anything this version does not know counts as the light glass. */
+    public String glassInUse() {
+        String g = glass;
+        return "dark".equals(g) || "color".equals(g) || "classic".equals(g) ? g : "light";
+    }
+
+    /** A file written before version 3 comes from the time before the glass: everybody gets it once, with the smooth letters it was drawn with. */
+    private static void toGlass(Config c) {
+        c.version = VERSION;
+        keepDefaults(c);
+        c.glass = "light";
+        c.hudFont = "hammer";
+        c.dirty = true;
+    }
+
+    /**
+     * Until version 3 a few modules changed nothing when they were only switched on (their defaults were the game's own look):
+     * they got defaults one can see. Who had such a module on keeps exactly what they had.
+     */
+    private static final Object[][] OLD_DEFAULTS = {
+            {"outline", "color", 0x66000000L}, {"hitcolor", "color", 0xFFFF0000L}, {"hitcolor", "strength", 0.3}, {"hands", "hand_size", 1.0},
+            {"particles", "particle_amount", 1.0}, {"sounds", "sound_rain", 1.0}, {"clouds", "clouds_mode", "clouds_game"}, {"clouds", "clouds_color", 0xFFFFFFFFL},
+    };
+
+    private static void keepDefaults(Config c) {
+        if (c.profiles == null) return;
+        for (Profile p : c.profiles.values()) {
+            if (p == null || p.modules == null) continue;
+            for (Object[] d : OLD_DEFAULTS) {
+                ModuleData m = p.modules.get((String) d[0]);
+                if (m != null && Boolean.TRUE.equals(m.enabled) && m.values != null) m.values.putIfAbsent((String) d[1], d[2]);
+            }
+        }
+    }
+
     /** What a file may leave out or get wrong (an older version, a hand edit) is filled in; null for an empty file. */
     private static Config tidy(Config c) {
         if (c == null) return null;
+        if (c.version < VERSION) toGlass(c);
         if (c.profiles == null) c.profiles = new LinkedHashMap<>();
         if (c.effectsAt == null) c.effectsAt = new LinkedHashMap<>();
         c.effectsAt.values().removeIf(Objects::isNull);
         c.profiles.values().removeIf(Objects::isNull);
         if (c.accent == null) c.accent = "orange";
-        if (c.hudFont == null) c.hudFont = "minecraft";
+        if (c.hudFont == null) c.hudFont = "hammer";
+        if (c.glass == null) c.glass = "light";
+        c.glassBlur = percent(c.glassBlur);
+        c.glassClear = percent(c.glassClear);
+        c.glassRound = percent(c.glassRound);
+        c.glassShine = percent(c.glassShine);
+        c.glassShadow = percent(c.glassShadow);
+        c.glassColor &= 0xFFFFFF;
         if (c.hudStyle == null) c.hudStyle = "classic";
         if (c.menuBackground == null) c.menuBackground = "default";
         if (!Float.isFinite(c.hudScale)) c.hudScale = 1f;
@@ -312,6 +373,7 @@ public final class Config {
             worn = Map.of();
             itemSkins = Map.of();
             styles = Map.of();
+            forge = Map.of();
             unlocked = owned;
             plusSet = covered;
             launcherFriends = friends(o);
@@ -363,6 +425,7 @@ public final class Config {
             itemSkins = ItemSkins.parse(look);
             styles = Styles.parse(look);
         }
+        forge = Forge.parse(o.get("forge"));
     }
 
     private static final java.util.List<String> OPTION_KEYS = java.util.List.of("maxFps", "renderDistance", "simulationDistance", "particles", "entityShadows");
@@ -508,11 +571,20 @@ public final class Config {
     }
 
     /**
+     * Hammer+ may lend this thing at all: a title is always bought or earned, also with Hammer+, and a season's thing is
+     * won in its month (the owner, 27 December) – those count only when the launcher lists them as the player's own.
+     */
+    static boolean lent(String slot, String id) {
+        return !Styles.TITLE.equals(slot) && Seasons.of(slot, id) == 0;
+    }
+
+    /**
      * Hammer+ covers this item of this slot: it is in the launcher's "plusSet" – or there is no such list (an older
-     * launcher), when Hammer+ covers everything. Says nothing about whether Hammer+ runs: see {@link #plusGives}.
+     * launcher), when Hammer+ covers everything it may lend ({@link #lent}). Says nothing about whether Hammer+ runs: see
+     * {@link #plusGives}.
      */
     public boolean plusCovers(String slot, String id) {
-        if (id == null) return false;
+        if (id == null || !lent(slot, id)) return false;
         if (plusSet == null) return true;
         Set<String> ids = plusSet.get(slot);
         return ids != null && ids.contains(id);

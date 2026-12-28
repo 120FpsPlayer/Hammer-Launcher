@@ -29,6 +29,11 @@ public abstract class UiScreen {
         return true;
     }
 
+    /** The HUD behind this screen is not drawn (its numbers would shine through the words, or stand under samples of it). */
+    public boolean hidesHud() {
+        return false;
+    }
+
     /** Esc closes the screen even while its text field has the keyboard (a screen that opens straight into typing). */
     public boolean escapeWhileTyping() {
         return false;

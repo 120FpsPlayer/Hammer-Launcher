@@ -18,6 +18,9 @@ public final class PetEffects {
     private static final int[] LEAVES = {0x9BD85C, 0xD8B06A, 0x6FA83C};
     private static final int[] TROPIC = {0xFF4B4B, 0xFFD43B, 0x3BA8FF, 0x5CE07A};
 
+    private static final int[] FIRE = {0xFFE08A, 0xFFA52E, 0xFF6A14, 0xFFD15A};
+    private static final int[] FROST = {0xE8FBFF, 0x9FDCFF, 0xFFFFFF, 0xFFB3D4};
+
     private PetEffects() {
     }
 
@@ -27,7 +30,42 @@ public final class PetEffects {
         boolean few = c != null && ("low".equals(c.graphics) || "fps".equals(c.graphics));
         for (Pets.Pet p : Pets.all()) {
             double dx = p.x - ex, dy = p.y - ey, dz = p.z - ez;
-            if (dx * dx + dy * dy + dz * dz <= rangeSq) tick(p, few, rnd, out);
+            if (dx * dx + dy * dy + dz * dz > rangeSq) continue;
+            tick(p, few, rnd, out);
+            season(p, few, rnd, out);
+        }
+    }
+
+    /**
+     * What the seasons' pets always have about them, trick or no trick: the phoenix leaves embers in the air it flies
+     * through, frost falls off the snow wolf as it runs and its breath smokes when it sits, bubbles rise off the jellyfish.
+     */
+    static void season(Pets.Pet p, boolean few, Random rnd, Trails.Spawner out) {
+        if (out == null || p.hidden() || few && p.age % 2 != 0) return;
+        double jx = (rnd.nextDouble() - 0.5) * 0.4, jz = (rnd.nextDouble() - 0.5) * 0.4;
+        boolean fast = p.amount > 0.35f;
+        switch (p.id) {
+            case "s1phoenix" -> {
+                if (p.age % (fast ? 2 : 5) == 0) out.spawn("dust", p.x + jx, p.y - 0.05 + rnd.nextDouble() * 0.2, p.z + jz, FIRE[rnd.nextInt(FIRE.length)], 0.45f + rnd.nextFloat() * 0.45f, 0, 0.02, 0);
+                if (p.age % (fast ? 4 : 14) == 0) out.spawn("small_flame", p.x + jx * 0.6, p.y - 0.12, p.z + jz * 0.6, 0, 1f, 0, -0.01, 0);
+            }
+            case "s2wolf" -> {
+                if (fast && p.ground && p.age % 3 == 0) {
+                    out.spawn("snowflake", p.x + jx, p.y + 0.08, p.z + jz, 0, 1f, jx * 0.05, 0.03, jz * 0.05);
+                    out.spawn("dust", p.x + jx, p.y + 0.05, p.z + jz, FROST[rnd.nextInt(FROST.length)], 0.55f, 0, 0, 0);
+                }
+                // (the game's body faces along its yaw: the breath comes out ahead of the nose)
+                if (!fast && p.age % 46 < 4 && p.age % 2 == 0) {
+                    double a = Math.toRadians(p.yaw), up = Math.min(0.75, -p.item().top * 0.62);
+                    out.spawn("dust", p.x - Math.sin(a) * 0.62, p.y + up, p.z + Math.cos(a) * 0.62, 0xF2FBFF, 0.5f, -Math.sin(a) * 0.02, 0.01, Math.cos(a) * 0.02);
+                }
+            }
+            case "s3jelly" -> {
+                if (p.age % (fast ? 5 : 11) == 0) out.spawn("bubble_pop", p.x + jx, p.y + 0.15 + rnd.nextDouble() * 0.4, p.z + jz, 0, 1f, 0, 0.02, 0);
+                if (p.age % 4 == 0) out.spawn("dust", p.x + jx * 0.7, p.y - 0.35 + rnd.nextDouble() * 0.3, p.z + jz * 0.7, SEA[rnd.nextInt(SEA.length)], 0.4f + rnd.nextFloat() * 0.3f, 0, -0.01, 0);
+            }
+            default -> {
+            }
         }
     }
 
@@ -119,8 +157,8 @@ public final class PetEffects {
     /** One spark of this pet's own kind. */
     private static void spark(Pets.Pet p, double x, double y, double z, double vx, double vy, double vz, Random rnd, Trails.Spawner out) {
         switch (p.id) {
-            case "babydragon" -> out.spawn("small_flame", x, y, z, 0, 1f, vx * 0.4, vy, vz * 0.4);
-            case "penguin", "snowman" -> out.spawn("snowflake", x, y, z, 0, 1f, vx, vy, vz);
+            case "babydragon", "s1phoenix" -> out.spawn("small_flame", x, y, z, 0, 1f, vx * 0.4, vy, vz * 0.4);
+            case "penguin", "snowman", "s2wolf" -> out.spawn("snowflake", x, y, z, 0, 1f, vx, vy, vz);
             case "ghost" -> out.spawn("end_rod", x, y, z, 0, 1f, vx * 0.6, vy, vz * 0.6);
             case "robot", "minihammer" -> out.spawn("electric_spark", x, y, z, 0, 1f, vx * 2, vy, vz * 2);
             case "bunny" -> out.spawn("cherry", x, y, z, 0, 1f, vx, vy, vz);
@@ -128,7 +166,7 @@ public final class PetEffects {
                 int[] colors = switch (p.id) {
                     case "unicorn" -> RAINBOW;
                     case "slime", "frog" -> SLIME;
-                    case "jellyfish", "axolotl" -> SEA;
+                    case "jellyfish", "axolotl", "s3jelly" -> SEA;
                     case "ufo" -> SAUCER;
                     case "bee" -> HONEY;
                     case "turtle", "hedgehog", "panda" -> LEAVES;

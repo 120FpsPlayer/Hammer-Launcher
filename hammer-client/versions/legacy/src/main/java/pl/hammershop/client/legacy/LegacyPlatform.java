@@ -422,6 +422,13 @@ public final class LegacyPlatform implements Platform, Game {
 
     private static final Map<String, Integer> sizes = new HashMap<>();
 
+    private static final LegacyTextures TEXTURES = new LegacyTextures();
+
+    @Override
+    public Textures textures() {
+        return TEXTURES;
+    }
+
     /** How deep the minimap looks for a block with a colour (glass, air above caves). */
     private static final int SURFACE_DEPTH = 96;
     private static final BlockPos.Mutable SURFACE_POS = new BlockPos.Mutable();
@@ -452,7 +459,7 @@ public final class LegacyPlatform implements Platform, Game {
     @Override
     public boolean supports(Feature feature) {
         return switch (feature) {
-            case ZOOM, CROSSHAIR, COMBO, FULLBRIGHT, CAPES, WAYPOINTS, SOUND_VOLUMES, PAUSE_SCREEN -> true;
+            case ZOOM, CROSSHAIR, COMBO, FULLBRIGHT, CAPES, WAYPOINTS, SOUND_VOLUMES, PAUSE_SCREEN, STYLES -> true;
             default -> false;
         };
     }
@@ -1181,8 +1188,25 @@ public final class LegacyPlatform implements Platform, Game {
     public Target target() {
         MinecraftClient mc = mc();
         Entity e = mc.targetedEntity;
-        if (!(e instanceof LivingEntity l) || mc.player == null) return null;
+        if (!(e instanceof LivingEntity l) || mc.player == null || l.isInvisibleTo(mc.player)) return null;
         return new Target(l.getTranslationKey(), l.getHealth(), l.getMaxHealth(), mc.player.distanceTo(l), l instanceof PlayerEntity);
+    }
+
+    @Override
+    public Seen seen() {
+        MinecraftClient mc = mc();
+        if (!(mc.targetedEntity instanceof LivingEntity l) || mc.player == null || l.isInvisibleTo(mc.player)) return null;
+        String skin = null;
+        boolean hat = false;
+        if (l instanceof net.minecraft.client.network.AbstractClientPlayerEntity other) {
+            skin = String.valueOf(other.getSkinId());
+            hat = other.isPartVisible(net.minecraft.client.render.entity.PlayerModelPart.HAT);
+        }
+        List<Item> worn = new ArrayList<>(6);
+        for (int slot = 4; slot >= 1; slot--) worn.add(item(l.getMainSlot(slot)));
+        worn.add(item(l.getStackInHand()));
+        worn.add(Item.EMPTY); // no off hand before 1.9
+        return new Seen(skin, hat, worn);
     }
 
     @Override

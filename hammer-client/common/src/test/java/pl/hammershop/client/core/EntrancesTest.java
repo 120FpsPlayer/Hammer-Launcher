@@ -248,8 +248,9 @@ class EntrancesTest {
 
     @Test
     void theScenesAreTheOnesOfTheList() {
-        assertEquals(Styles.ENTRANCES, List.of(EntranceScenes.IDS));
-        for (String id : Styles.ENTRANCES) {
+        // the ones of the Sklep, then one of every season
+        assertEquals(Styles.ids(Styles.ENTRANCE), List.of(EntranceScenes.IDS));
+        for (String id : EntranceScenes.IDS) {
             int kind = EntranceScenes.kind(id);
             float length = EntranceScenes.length(kind);
             assertTrue(length >= 2.5f && length <= 3.8f, id + " lasts " + length);

@@ -13,7 +13,7 @@ public final class Visuals {
 
     /** The outline of the block you look at: colour, thickness (where the game version allows it), rainbow with Hammer+. */
     public static final class BlockOutline extends Module {
-        private final Setting.Color color = color("color", 0x66000000, true);
+        private final Setting.Color color = color("color", 0xE6FFB35C, true); // (the game's own is 0x66000000: switched on, the module has to show)
         private final Setting.Slider width;
 
         /** `width`: this game version lets the outline be drawn thicker (1.21.11 and newer). */
@@ -35,12 +35,12 @@ public final class Visuals {
 
     /** The colour an entity flashes when it is hit (red in the game). */
     public static final class HitColor extends Module {
-        private final Setting.Color color = color("color", 0xFFFF0000, false);
+        private final Setting.Color color = color("color", 0xFFFF7A1E, false);
         /** How much of the colour shows on the hit entity: 0.3 is the game's own red, 1 = all colour. */
-        private final Setting.Slider strength = slider("strength", 0.3f, 0.1f, 1f, 0.05f, "%");
+        private final Setting.Slider strength = slider("strength", 0.45f, 0.1f, 1f, 0.05f, "%");
 
         public HitColor() {
-            super("hitcolor", "drop", Category.VISUAL, false);
+            super("hitcolor", "drop", Category.COMBAT, false);
         }
 
         /**
@@ -87,7 +87,7 @@ public final class Visuals {
 
         /** `width`: this game version lets lines be drawn thicker (1.21.11 and newer). */
         public Hitboxes(boolean width) {
-            super("hitboxes", "target", Category.VISUAL, false);
+            super("hitboxes", "target", Category.COMBAT, false);
             for (Setting<?> s : settings) if (s instanceof Setting.Color c) c.chromaPremium = true;
             this.width = width ? slider("hitbox_width", 1.5f, 0.5f, 3f, 0.25f, "x") : null; // a bit bolder than F3+B
         }
@@ -315,7 +315,7 @@ public final class Visuals {
         private final Setting.Bool sneak = bool("anim_sneak", true);
 
         public OldAnimations() {
-            super("oldanimations", "rotation", Category.VISUAL, false);
+            super("oldanimations", "rotation", Category.COMBAT, false);
         }
 
         /** Bits: 1 = no dip, 2 = instant switch, 4 = 1.7 sneaking. */
@@ -371,7 +371,7 @@ public final class Visuals {
 
     /** Your hands in first person: smaller or bigger, higher or lower, and the other hand (shield, totem) out of the way. */
     public static final class Hands extends Module {
-        private final Setting.Slider size = slider("hand_size", 1f, 0.4f, 1.5f, 0.05f, "x");
+        private final Setting.Slider size = slider("hand_size", 0.85f, 0.4f, 1.5f, 0.05f, "x");
         private final Setting.Slider height = slider("hand_height", 0f, -0.3f, 0.3f, 0.02f, "");
         private final Setting.Slider side = slider("hand_side", 0f, -0.3f, 0.3f, 0.02f, "");
         private final Setting.Slider offhandDown = slider("offhand_down", 0.15f, 0f, 0.5f, 0.05f, "");
@@ -395,7 +395,7 @@ public final class Visuals {
         public static final String WEATHER = "weather";
         public static final String OTHER = "other";
 
-        private final Setting.Slider amount = slider("particle_amount", 1f, 0f, 1f, 0.05f, "%");
+        private final Setting.Slider amount = slider("particle_amount", 0.6f, 0f, 1f, 0.05f, "%");
         private final Setting.Bool explosions = bool("particle_explosions", true);
         private final Setting.Bool hits = bool("particle_hits", true);
         private final Setting.Bool blocks = bool("particle_blocks", true);

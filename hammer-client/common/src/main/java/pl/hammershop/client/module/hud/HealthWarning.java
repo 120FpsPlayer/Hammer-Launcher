@@ -17,7 +17,7 @@ public final class HealthWarning extends HudModule {
     private final ExtraHuds.Rising rising = new ExtraHuds.Rising();
 
     public HealthWarning() {
-        super("lowhealth", "heart", Category.GAMEPLAY, false, Anchor.BOTTOM_CENTER);
+        super("lowhealth", "heart", Category.COMBAT, false, Anchor.BOTTOM_CENTER);
         order = 1;
     }
 
@@ -44,10 +44,6 @@ public final class HealthWarning extends HudModule {
         if (!low && !c.editor) return;
         String text = Lang.t("hud.low_health", Fmt.num((low ? hp : 5f) / 2f, 1));
         float pulse = 0.7f + 0.3f * (float) Math.sin(System.currentTimeMillis() / 140.0);
-        float w = c.textWidth(text) + 22;
-        c.d.rrect(0, 0, w, 14, 3, 0xA0400808);
-        c.d.icon("heart", 4, 2.5f, 9, Draw.alpha(0xFFFF6B6B, pulse));
-        c.text(text, 17, 3, Draw.alpha(0xFFFFE0E0, pulse), true);
-        c.size(w, 14);
+        c.banner(text, "heart", 0xFFFF6B6B, 0xFFFFE0E0, 0xC9202A, 0xA0400808, pulse);
     }
 }

@@ -249,8 +249,8 @@ class PreviewTest {
             for (var s : m.settings) assertTrue(!s.label().startsWith("setting."), "label of " + m.id + "." + s.id);
         }
         // 101 + 9 effects and moods + the 13 of the „Wydajność” tab and the new HUDs + Graffiti and „Wejście z efektem” + „Tytuły nad nickiem”
-        // + „Co teraz gra” and „Tekst piosenki” + „Wiadomości znajomych”
-        assertEquals(123 + 2 + 1 + 2 + 1, Modules.ALL.size());
+        // + „Co teraz gra” and „Tekst piosenki” + „Wiadomości znajomych” + „Kuźnia stylów”
+        assertEquals(123 + 2 + 1 + 2 + 1 + 1, Modules.ALL.size());
     }
 
     @Test
@@ -2203,12 +2203,14 @@ class PreviewTest {
             timer.press();
             assertTrue(timer.countdown.running());
             assertTrue(platform.actionBars.stream().anyMatch(t -> t.startsWith("Minutnik: start")), platform.actionBars.toString());
+            Hammer.config().hudFont = "minecraft"; // (its letters are written down by the test's surface)
             Java2DGfx h = hudShot("65-hud-todo-timer");
             assertTrue(h.texts.stream().anyMatch(t -> t.contains("Zadania 1/3")), h.texts.toString());
             assertTrue(h.texts.stream().anyMatch(t -> t.contains("Znajdź wioskę")));
             timer.press();
             assertFalse(timer.countdown.running(), "the key pauses it");
         } finally {
+            Hammer.config().hudFont = "hammer";
             timer.countdown.reset();
             todo.data().enabled = null;
             timer.data().enabled = null;

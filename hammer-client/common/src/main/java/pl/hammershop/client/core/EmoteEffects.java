@@ -16,6 +16,12 @@ public final class EmoteEffects {
     private static final int[] CONFETTI = {0xFF3B5C, 0xFFC93B, 0x3BE07A, 0x3BB8FF, 0xB45CFF, 0xFF7AD9, 0xFFFFFF};
     private static final int[] DISCO = {0xFF3BD0, 0x3BF0FF, 0xFFE93B, 0x7CFF3B};
 
+    private static final int[] EMBERS = {0xFFE08A, 0xFFA52E, 0xFF6A14, 0xFFD15A, 0xE2400A};
+    private static final int[] ICE = {0xE8FBFF, 0x8FD8FF, 0xFFB3D4, 0xB8F0FF};
+    private static final int[] WATER = {0x24E0F4, 0xECFFFF, 0x3BA8FF, 0x92F8FF, 0x30C0E0};
+    /** Model pixels to a block, as the game draws a player (15/16 of the model's size). */
+    private static final double PIXELS = 16 / 0.9375;
+
     private EmoteEffects() {
     }
 
@@ -25,20 +31,30 @@ public final class EmoteEffects {
         return switch (emote) {
             case "guitar" -> "guitar";
             case "boxing" -> "gloves";
+            case "s1forging" -> "s1anvil";
             default -> null;
         };
     }
 
+    /**
+     * What is drawn for an emote besides the player's own things: its prop – or the ice skates of „Jazda na lodzie”, under
+     * whoever wears no shoes of their own; null for nothing.
+     */
+    public static Cosmetics.Item propItem(String emote, Cosmetics.Look look) {
+        if ("s2skate".equals(emote)) return look != null && look.worn(Cosmetics.SHOES) != null ? null : Cosmetics.item(Cosmetics.SHOES, "s2skates");
+        return Cosmetics.item(prop(emote));
+    }
+
     /** The prop is in the hands now: not in the first moment (the arms are still on their way) nor the last one. */
     public static boolean holding(String emote, float t) {
-        return prop(emote) != null && t >= 0.12f && t <= Emotes.length(emote) / 1000f - 0.12f;
+        return (prop(emote) != null || "s2skate".equals(emote)) && t >= 0.12f && t <= Emotes.length(emote) / 1000f - 0.12f;
     }
 
     /**
      * One game tick of an emote's particles. t: seconds into the emote; x, y, z: the player's feet; yaw: which way the
      * body faces (degrees, the game's: 0 = towards +z). Spawns through `out` (a particle type of
      * {@link Cosmetics.TrailParticle}, or one of: note – vx is its colour 0–1 –, crit, electric_spark, falling_water,
-     * enchant – flies from (x + vx, y + vy, z + vz) into (x, y, z) –, firework, white_ash).
+     * enchant – flies from (x + vx, y + vy, z + vz) into (x, y, z) –, firework, white_ash, lava, splash, bubble_pop).
      */
     public static void tick(String emote, float t, double x, double y, double z, float yaw, Random rnd, Trails.Spawner out) {
         tick(emote, t, 0, x, y, z, yaw, 0, rnd, out);
@@ -157,6 +173,86 @@ public final class EmoteEffects {
                         f.put(out, "dust", Math.cos(a) * 0.28, Math.sin(a) * 0.28, 2.6, i % 2 == 0 ? 0xFFE45C : 0xFFFFFF, 1.2f, 0, 0, 0);
                     }
                     f.put(out, "firework", 0, 0, 2.6, 0xFFE45C, 1f, 0, 0.02, 0);
+                }
+            }
+            case "s1forging" -> {
+                // glowing steel on the anvil: embers float up from it all the time; every blow throws a fan of sparks and
+                // drops of fire off the blade, the last one a ring of them, and it rings like an anvil
+                double at = 0.68, up = 0.55;
+                if (t > 0.3f && t < 4.1f && tick % 3 == 0) f.put(out, "small_flame", at + (rnd.nextDouble() - 0.5) * 0.12, (rnd.nextDouble() - 0.6) * 0.4, up, 0, 1f, 0, 0.012, 0);
+                if (t > 0.3f && t < 4.1f && tick % 2 == 0) f.put(out, "dust", at + (rnd.nextDouble() - 0.5) * 0.3, (rnd.nextDouble() - 0.6) * 0.5, up + 0.05 + rnd.nextDouble() * 0.45, EMBERS[rnd.nextInt(EMBERS.length)], 0.5f + rnd.nextFloat() * 0.4f, 0, 0.02, 0);
+                for (int i = 0; i < Emotes.FORGE_HITS.length; i++) {
+                    if (!at(t, Emotes.FORGE_HITS[i])) continue;
+                    boolean big = i == Emotes.FORGE_HITS.length - 1;
+                    for (int k = 0; k < (big ? 14 : 8); k++) {
+                        double a = rnd.nextDouble() * Math.PI * 2, v = (big ? 0.34 : 0.24) * (0.5 + rnd.nextDouble() * 0.7);
+                        f.put(out, "crit", at, 0.05, up, 0xFFD27A, 1f, Math.cos(a) * v, 0.12 + rnd.nextDouble() * (big ? 0.34 : 0.22), Math.sin(a) * v);
+                    }
+                    for (int k = 0; k < (big ? 7 : 3); k++) f.put(out, "lava", at, 0.05, up, 0, 1f, 0, 0, 0);
+                    for (int k = 0; k < (big ? 6 : 3); k++) {
+                        double a = rnd.nextDouble() * Math.PI * 2;
+                        f.put(out, "flame", at, 0.05, up + 0.04, 0, 1f, Math.cos(a) * 0.05, 0.03 + rnd.nextDouble() * 0.05, Math.sin(a) * 0.05);
+                    }
+                    if (big) {
+                        for (int k = 0; k < 12; k++) {
+                            double a = k * Math.PI / 6;
+                            f.put(out, "small_flame", at + Math.cos(a) * 0.2, Math.sin(a) * 0.2, 0.08, 0, 1f, 0, 0.01, 0);
+                            f.put(out, "dust", at + Math.cos(a) * 0.62, Math.sin(a) * 0.62, 0.08, EMBERS[k % EMBERS.length], 1.1f, 0, 0, 0);
+                        }
+                    }
+                    if (FxHub.sounds != null) FxHub.sounds.play(FxHub.Sounds.ANVIL, x, y + 0.6, z, big ? 0.22f : 0.13f, big ? 0.95f : 1.35f + i * 0.08f);
+                }
+            }
+            case "s2skate" -> {
+                // the ice under the blades: a cold line drawn on the ground that stays a moment, chips off the edge in every
+                // push; flakes turning with the jump, and a crown of ice where it lands
+                float round = Emotes.skateRound(t);
+                double ahead = -Emotes.skateZ(round) / PIXELS, right = -Emotes.skateX(round) / PIXELS;
+                boolean air = t > Emotes.SKATE_JUMP && t < Emotes.SKATE_LAND;
+                if (!air && t > Emotes.SKATE_FROM - 0.1f && t < 4.7f) {
+                    float before = Emotes.skateRound(t - TICK * 0.5f);
+                    for (int k = 0; k < 2; k++) {
+                        double fa = k == 0 ? ahead : -Emotes.skateZ(before) / PIXELS, fr = k == 0 ? right : -Emotes.skateX(before) / PIXELS;
+                        f.put(out, "dust", fa, fr, 0.04, k == 0 ? 0xE8FBFF : 0x8FD8FF, 0.75f, 0, 0, 0);
+                    }
+                    if (tick % 2 == 0) f.put(out, "snowflake", ahead + (rnd.nextDouble() - 0.5) * 0.3, right + (rnd.nextDouble() - 0.5) * 0.3, 0.1, 0, 1f, (rnd.nextDouble() - 0.5) * 0.06, 0.02 + rnd.nextDouble() * 0.04, (rnd.nextDouble() - 0.5) * 0.06);
+                }
+                if (air) {
+                    double a = t * 15;
+                    for (int k = 0; k < 2; k++, a += Math.PI) f.put(out, k == 0 ? "end_rod" : "snowflake", Math.cos(a) * 0.55, Math.sin(a) * 0.55, 0.5 + (t - Emotes.SKATE_JUMP) * 1.3, 0, 1f, 0, 0.01, 0);
+                }
+                if (at(t, Emotes.SKATE_LAND)) {
+                    for (int k = 0; k < 14; k++) {
+                        double a = k * Math.PI / 7;
+                        f.put(out, "snowflake", Math.cos(a) * 0.2, Math.sin(a) * 0.2, 0.08, 0, 1f, Math.cos(a) * 0.12, 0.05 + rnd.nextDouble() * 0.05, Math.sin(a) * 0.12);
+                        f.put(out, "dust", Math.cos(a) * 0.55, Math.sin(a) * 0.55, 0.05, ICE[k % ICE.length], 1.1f, 0, 0, 0);
+                    }
+                }
+                // a heart of ice over the last pose
+                if (at(t, 4.4f)) f.put(out, "heart", 0, 0, 2.05, 0, 1f, 0, 0, 0);
+            }
+            case "s3swim" -> {
+                // splashes where it dives in and leaps out, water off the hands of every stroke, bubbles rising all round
+                // and the feet beating foam behind
+                boolean lying = t > Emotes.SWIM_FROM - 0.1f && t < Emotes.SWIM_LEAP;
+                if (at(t, Emotes.SWIM_FROM - 0.12f) || at(t, Emotes.SWIM_LEAP + 0.08f)) {
+                    boolean last = t > Emotes.SWIM_TO;
+                    for (int k = 0; k < (last ? 22 : 14); k++) {
+                        double a = k * Math.PI * 2 / (last ? 22 : 14), r = last ? 0.35 : 0.5;
+                        f.put(out, "splash", Math.cos(a) * r, Math.sin(a) * r, 0.75, 0, 1f, Math.cos(a) * 0.2, 0.2, Math.sin(a) * 0.2);
+                        f.put(out, "dust", Math.cos(a) * r * 1.3, Math.sin(a) * r * 1.3, 0.7 + rnd.nextDouble() * 0.3, WATER[k % WATER.length], 1.2f, 0, 0, 0);
+                    }
+                }
+                if (lying) {
+                    if (tick % 2 == 0) f.put(out, "bubble_pop", (rnd.nextDouble() - 0.4) * 1.7, (rnd.nextDouble() - 0.5) * 1.2, 0.35 + rnd.nextDouble() * 1.0, 0, 1f, 0, 0.03, 0);
+                    f.put(out, "dust", (rnd.nextDouble() - 0.45) * 1.8, (rnd.nextDouble() - 0.5) * 1.3, 0.3 + rnd.nextDouble() * 0.9, WATER[rnd.nextInt(WATER.length)], 0.5f + rnd.nextFloat() * 0.5f, 0, 0.02, 0);
+                    // the feet
+                    if (t < Emotes.SWIM_TO) f.put(out, "splash", -0.85, (rnd.nextDouble() - 0.5) * 0.35, 0.85, 0, 1f, 0, 0.1, 0);
+                    // a hand goes in ahead: the right one, half a stroke later the left one
+                    for (int k = 0; k < 2; k++) {
+                        if (t < Emotes.SWIM_FROM || t > Emotes.SWIM_TO || !crossed(t - Emotes.SWIM_FROM, Emotes.SWIM_RATE, k == 0 ? 0.94f : 0.44f)) continue;
+                        for (int i = 0; i < 6; i++) f.put(out, "splash", 0.95, k == 0 ? 0.32 : -0.32, 0.9, 0, 1f, (rnd.nextDouble() - 0.5) * 0.2, 0.15, (rnd.nextDouble() - 0.5) * 0.2);
+                    }
                 }
             }
             case "chicken" -> {

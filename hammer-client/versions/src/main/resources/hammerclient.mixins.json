@@ -24,6 +24,8 @@
     "FramerateMixin",
     "GameModeMixin",
     "GameRendererAccessor",
+    "GlassBehindMixin",
+    "GuiGraphicsAccessor",
     "HandsMixin",
     "HudMixin",
     "ItemPhysicsMixin",
@@ -52,6 +54,7 @@
     "ScreenSwapMixin",
     "ShulkerTextMixin",
     "SkyFogMixin",
+    "SmoothTextureMixin",
     "SoundVolumeMixin",
     "TabMixin",
     "TimeMixin",
@@ -81,7 +84,18 @@
     "LoadingOverlayMixin",
     "MessageScreenMixin",
     "PauseScreenAccessor",
-    "ProgressScreenAccessor"
+    "ProgressScreenAccessor",
+    "SpriteImagesAccessor",
+    "SpritePlaceAccessor",
+    "SpriteFramesAccessor",
+    "SpriteFramesMixin",
+    "HeldItemMixin",
+    "HeldLayerMixin",
+    "CrystalMixin",
+    "CrystalSpinMixin",
+    "ParticleStyleMixin",
+    "CapeGlowMixin",
+    "GuiItemsMixin"
   ],
   "injectors": {
     "defaultRequire": 1

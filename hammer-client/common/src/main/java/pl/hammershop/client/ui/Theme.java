@@ -2,20 +2,55 @@ package pl.hammershop.client.ui;
 
 import pl.hammershop.client.Hammer;
 
-/** Colours of the Hammer UI: warm dark panels and an accent the player can change. */
+/**
+ * Colours of the Hammer UI: warm dark panels and an accent the player can change. The words and grounds have two sets –
+ * one for the solid panels of the classic look, one for glass, where a ground is a film over the picture behind and the
+ * quiet words are paler so they read on any colour. {@link #refresh} picks the set before a frame is drawn.
+ */
 public final class Theme {
-    public static final int TEXT = 0xFFF7EFE7;
-    public static final int MUTED = 0xFFB9A797;
-    public static final int DIM = 0xFF85725F;
+    public static int TEXT;
+    public static int MUTED;
+    public static int DIM;
     public static final int INK = 0xFF2A1405;
     public static final int BG = 0xFF0E0B09;
-    public static final int PANEL = 0xF5161009;
-    public static final int PANEL_SOLID = 0xFF17110B;
-    public static final int CARD = 0xFF1F1811;
-    public static final int CARD_HOVER = 0xFF2A2017;
-    public static final int FIELD = 0xFF120D08;
-    public static final int LINE = 0x26FFC48C;
-    public static final int LINE_STRONG = 0x4DFFC48C;
+    /** The ground of a window and of a dropdown: {@link Draw#panel} turns these two into a pane of glass. */
+    public static int PANEL;
+    public static int PANEL_SOLID;
+    public static int CARD;
+    public static int CARD_HOVER;
+    public static int FIELD;
+    public static int LINE;
+    public static int LINE_STRONG;
+    /** The well behind a list or a side bar in a window. */
+    public static int WELL;
+    /** What a switched-off switch and the empty part of a slider look like. */
+    public static int GROOVE;
+
+    private static int set = -1;
+
+    static {
+        refresh();
+    }
+
+    /** The colours of the look that is on now (cheap – called before every frame). */
+    public static void refresh() {
+        boolean glass = Glass.on();
+        if (set == (glass ? 1 : 0)) return;
+        set = glass ? 1 : 0;
+        TEXT = glass ? 0xFFFFF8F0 : 0xFFF7EFE7;
+        MUTED = glass ? 0xE0FFF2E4 : 0xFFB9A797;
+        DIM = glass ? 0xB4FFEEDD : 0xFF85725F;
+        PANEL = 0xF5161009;
+        PANEL_SOLID = 0xFF17110B;
+        CARD = glass ? 0x1CFFFFFF : 0xFF1F1811;
+        CARD_HOVER = glass ? 0x33FFFFFF : 0xFF2A2017;
+        FIELD = glass ? 0x47120A16 : 0xFF120D08;
+        LINE = glass ? 0x3DFFFFFF : 0x26FFC48C;
+        LINE_STRONG = glass ? 0x73FFFFFF : 0x4DFFC48C;
+        WELL = glass ? 0x2E120A16 : 0xFF120D08;
+        GROOVE = glass ? 0x48180E1E : 0xFF3A2E24;
+    }
+
     public static final int OK = 0xFF5EE08D;
     public static final int WARN = 0xFFFFC857;
     public static final int ERR = 0xFFFF7A7A;

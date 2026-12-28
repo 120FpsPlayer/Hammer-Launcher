@@ -95,10 +95,14 @@ subprojects { sub ->
                 : mc >= HammerPreprocessor.number('1.21.9') ? 'minecraft:core/screenquad' : 'minecraft:post/blit',
             head: mc >= HammerPreprocessor.number('26.3') ? '#version 330\n#extension GL_ARB_separate_shader_objects : require'
                 : mc >= HammerPreprocessor.number('1.21.9') ? '#version 330' : '#version 150',
-            loc: mc >= HammerPreprocessor.number('26.3') ? 'layout(location = 0) ' : ''
+            loc: mc >= HammerPreprocessor.number('26.3') ? 'layout(location = 0) ' : '',
+            // The glass is blurred in small pictures of a fixed size; before 1.21.9 the game's vertex shader stretches to the window.
+            quad: mc >= HammerPreprocessor.number('26.4') ? 'minecraft:core/screentriangle'
+                : mc >= HammerPreprocessor.number('1.21.9') ? 'minecraft:core/screenquad' : 'hammerclient:post/glass'
         ]
         inputs.properties shader
         if (mc < HammerPreprocessor.number('1.21.8')) exclude 'assets/hammerclient/post_effect/**', 'assets/hammerclient/shaders/post/**'
+        if (mc >= HammerPreprocessor.number('1.21.9')) exclude 'assets/hammerclient/shaders/post/glass.vsh'
         filesMatching(['assets/hammerclient/post_effect/*.json', 'assets/hammerclient/shaders/post/*.fsh']) {
             expand shader
         }

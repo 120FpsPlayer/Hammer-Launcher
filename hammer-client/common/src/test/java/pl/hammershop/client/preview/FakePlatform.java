@@ -77,7 +77,11 @@ public final class FakePlatform implements Platform, Game {
     public int pings;
     public void localChat(String text) { chat.add(text); }
     public void pingSound() { pings++; }
-    public String clipboard() { return "schowek"; }
+    public String clip = "schowek";
+    public String clipboard() { return clip; }
+    /** The game's pictures („Kuźnia stylów”); null = they cannot be reached. */
+    public Textures textures;
+    public Textures textures() { return textures; }
     public String copied;
     public void setClipboard(String text) { copied = text; }
     /** The game's sign-in (null: none) and the servers a click joined. */
@@ -85,7 +89,7 @@ public final class FakePlatform implements Platform, Game {
     public String accessToken() { return token; }
     public final List<String> joined = new ArrayList<>();
     public void joinServer(String address) { joined.add(address); }
-    public boolean keyHeld(String id) { return false; }
+    public boolean keyHeld(String id) { return heldKeys.contains(id); }
     /** Keys pressed once since the last tick – each press is read once, as the game's consumeClick(). */
     public final java.util.Set<String> pressed = new java.util.HashSet<>();
     public boolean keyPressed(String id) { return pressed.remove(id); }
@@ -178,7 +182,7 @@ public final class FakePlatform implements Platform, Game {
     /** The pictures the client paints itself („Co teraz gra”) reach the preview's painter. */
     @Override
     public boolean setImage(String name, int[] argb, int w, int h) {
-        if (!name.startsWith("baked/")) return false;
+        if (!name.startsWith("baked/") && !name.startsWith("forge/")) return false;
         java.awt.image.BufferedImage b = new java.awt.image.BufferedImage(w, h, java.awt.image.BufferedImage.TYPE_INT_ARGB);
         b.setRGB(0, 0, w, h, argb, 0, w);
         Java2DGfx.put(name, b);
@@ -212,7 +216,9 @@ public final class FakePlatform implements Platform, Game {
     public boolean sprinting() { return true; }
     public boolean sneaking() { return false; }
     public int light() { return 12; }
-    public List<Effect> effects() { return List.of(new Effect("Szybkość", 1, 1820, false, 0x33EBFF, true), new Effect("Odporność na ogień", 0, 150, false, 0xFF9900, true)); }
+    public List<Effect> effects = List.of(new Effect("Szybkość", 1, 1820, false, 0x33EBFF, true), new Effect("Odporność na ogień", 0, 150, false, 0xFF9900, true));
+    public List<Effect> effects() { return effects; }
+    public Seen seen() { return new Seen(null, false, equipment()); }
     public List<Item> equipment() {
         return List.of(new Item("helmet", "minecraft:diamond_helmet", "Diamentowy hełm", 1, 40, 363), new Item("chest", "minecraft:diamond_chestplate", "Diamentowy napierśnik", 1, 300, 528),
                 new Item("legs", "minecraft:diamond_leggings", "Diamentowe nogawice", 1, 90, 495), new Item("boots", "minecraft:diamond_boots", "Diamentowe buty", 1, 400, 429),

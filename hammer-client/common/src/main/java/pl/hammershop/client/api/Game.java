@@ -66,6 +66,19 @@ public interface Game {
     /** The mob or player under the crosshair, or null. */
     Target target();
 
+    /**
+     * What anybody can see on {@link #target}: a player's own skin (a texture for {@link Gfx#mesh}, "namespace:path", or null for a
+     * mob) with or without its hat layer, and what is worn and held – helmet, chestplate, leggings, boots, main hand, off
+     * hand, empty places included. Only the things themselves: how worn out or enchanted they are is nobody's business.
+     */
+    record Seen(String skin, boolean hat, List<Item> worn) {
+    }
+
+    /** null when there is no target, or this game version does not tell. */
+    default Seen seen() {
+        return null;
+    }
+
     /** Localised name of the block under the crosshair, or "". */
     String block();
 

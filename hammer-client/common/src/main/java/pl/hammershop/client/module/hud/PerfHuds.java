@@ -145,8 +145,10 @@ public final class PerfHuds {
             }
             boolean sample = count < 2 && c.editor;
             int n = sample ? SAMPLES : count;
-            float w = SAMPLES * BAR + 8;
-            float h = 38;
+            boolean glass = c.glass();
+            float pad = glass && background.on() ? 8 : 4;
+            float w = SAMPLES * BAR + 2 * pad;
+            float h = glass ? 44 : 38;
             if (background.on()) c.plate(w, h, backgroundColor.get());
             int max = 1;
             int lastPing = ping;
@@ -156,17 +158,20 @@ public final class PerfHuds {
                 max = Math.max(max, shown[i]);
             }
             if (n > 0) lastPing = shown[n - 1];
-            c.text("Ping " + lastPing + " ms", 4, 3, 0xFFFFFFFF, true);
+            float ty = glass ? 6 : 3;
+            c.text("Ping " + lastPing + " ms", pad, ty, 0xFFFFFFFF, true);
             if (highest.on() && n > 0) {
                 String top = "max " + max;
-                c.text(top, w - 4 - c.textWidth(top), 3, 0xFFC8C8C8, true);
+                c.text(top, w - pad - c.textWidth(top), ty, glass ? 0xCCFFF0E0 : 0xFFC8C8C8, true);
             }
-            float gy = 14;
-            float gh = h - gy - 4;
+            float gy = glass ? 18 : 14;
+            float gh = h - gy - (glass ? 7 : 4);
             float scale = Math.max(100f, max * 1.1f);
             for (int i = 0; i < n; i++) {
                 float bar = Math.max(1f, Math.round(gh * Math.min(1f, shown[i] / scale)));
-                c.d.fill(4 + (SAMPLES - n + i) * BAR, gy + gh - bar, BAR, bar, tint(shown[i]));
+                float bx = pad + (SAMPLES - n + i) * BAR;
+                if (glass) c.d.gradient(bx, gy + gh - bar, BAR, bar, tint(shown[i]), Draw.alpha(tint(shown[i]), 0.30f));
+                else c.d.fill(bx, gy + gh - bar, BAR, bar, tint(shown[i]));
             }
             c.size(w, h);
         }
@@ -289,15 +294,16 @@ public final class PerfHuds {
             long keep = Math.round(seconds.value() * 1000);
             float w = 0;
             for (Entry e : list) w = Math.max(w, c.textWidth("+" + e.amount + " " + e.name));
-            w += 8;
-            float h = list.size() * HudCanvas.LINE + 4;
+            float pad = c.glass() && background.on() ? 7.5f : 4;
+            w += 2 * pad;
+            float h = list.size() * HudCanvas.LINE + (pad > 4 ? 7 : 4);
             if (background.on()) c.plate(w, h, 0x70000000);
-            float y = 3;
+            float y = pad > 4 ? 4.6f : 3;
             for (Entry e : list) {
                 float left = 1f - Math.min(1f, (now - e.at) / (float) keep);
                 float alpha = Math.min(1f, left * 4f); // fades over its last quarter
                 String amount = "+" + e.amount + " ";
-                float x = c.text(amount, 4, y, Draw.alpha(0xFF51CF66, alpha), true);
+                float x = c.text(amount, pad, y, Draw.alpha(c.glass() ? 0xFF7BEBA0 : 0xFF51CF66, alpha), true);
                 c.text(e.name, x, y, Draw.alpha(textColor.argb(), alpha), true);
                 y += HudCanvas.LINE;
             }
@@ -393,11 +399,7 @@ public final class PerfHuds {
             if (s < 0 && !c.editor) return;
             String text = Lang.t("hud.lag", Fmt.num(s < 0 ? 4.2 : s, 1));
             float pulse = 0.75f + 0.25f * (float) Math.sin(System.currentTimeMillis() / 180.0);
-            float w = c.textWidth(text) + 22;
-            c.d.rrect(0, 0, w, 14, 3, 0xA0402A08);
-            c.d.icon("tower", 4, 2.5f, 9, Draw.alpha(0xFFFFD43B, pulse));
-            c.text(text, 17, 3, Draw.alpha(0xFFFFF3D0, pulse), true);
-            c.size(w, 14);
+            c.banner(text, "tower", 0xFFFFD43B, 0xFFFFF3D0, 0xB58A12, 0xA0402A08, pulse);
         }
     }
 

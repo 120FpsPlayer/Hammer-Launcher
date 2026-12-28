@@ -58,7 +58,8 @@ class StylesTest {
         Config c = launcher("{" + look + ",\"plusSet\":{\"title\":[\"title_pvpking\"],\"spray\":[\"spray_crown\"]},\"unlocked\":{\"spray\":[\"spray_wolf\"]}}");
         assertEquals(Map.of("title", "title_pvpking", "entrance", "entrance_glitch"), c.styles);
         assertNull(Styles.own(c, Styles.TITLE, false));
-        assertEquals("title_pvpking", Styles.own(c, Styles.TITLE, true));
+        assertNull(Styles.own(c, Styles.TITLE, true), "a title is bought or earned, Hammer+ never lends one – whatever the set says (the owner, 27 December)");
+        assertEquals("title_pvpking", Styles.own(launcher("{" + look + ",\"unlocked\":{\"title\":[\"title_pvpking\"]}}"), Styles.TITLE, false));
         assertNull(Styles.own(c, Styles.ENTRANCE, true), "not in the set");
         assertEquals("entrance_glitch", Styles.own(launcher("{" + look + ",\"unlocked\":{\"entrance\":[\"entrance_glitch\"]}}"), Styles.ENTRANCE, false));
         assertEquals(List.of(true, false, true, true, false), List.of(Styles.maySpray(c, "spray_gg", false), Styles.maySpray(c, "spray_crown", false),
@@ -68,6 +69,7 @@ class StylesTest {
 
     @Test
     void aTitleStandsOverTheOwnName() throws Exception {
+        java.nio.file.Files.writeString(tmp.resolve("hammerclient-launcher.json"), "{\"unlocked\":{\"title\":[\"title_pvpking\"]}}");
         pl.hammershop.client.preview.FakePlatform p = new pl.hammershop.client.preview.FakePlatform(tmp);
         Hammer.init(p);
         Config c = Hammer.config();
@@ -81,13 +83,15 @@ class StylesTest {
         c.plusActive = true;
         c.plusUntil = 0;
         c.styles = Map.of(Styles.TITLE, "title_pvpking");
+        assertTrue(Titles.on());
+        assertFalse(Hammer.ownNameTag(), "a title over the head brings no nick along: that has its own switch");
+        pl.hammershop.client.module.Modules.ownName.setEnabled(true);
         assertTrue(Hammer.ownNameTag());
-        pl.hammershop.client.module.Modules.titles.settings.stream().filter(s -> s.id.equals("name")).forEach(s -> ((pl.hammershop.client.module.Setting.Bool) s).set(false));
-        assertFalse(Hammer.ownNameTag(), "„Mój nick pod tytułem” off");
-        pl.hammershop.client.module.Modules.titles.settings.stream().filter(s -> s.id.equals("name")).forEach(s -> ((pl.hammershop.client.module.Setting.Bool) s).set(true));
         pl.hammershop.client.module.Modules.streamer.setEnabled(true);
         assertFalse(Hammer.ownNameTag(), "streamer mode hides the nick here too");
         pl.hammershop.client.module.Modules.streamer.setEnabled(false);
+        pl.hammershop.client.module.Modules.ownName.setEnabled(false);
+        assertFalse(Hammer.ownNameTag(), "off is off");
     }
 
     @Test

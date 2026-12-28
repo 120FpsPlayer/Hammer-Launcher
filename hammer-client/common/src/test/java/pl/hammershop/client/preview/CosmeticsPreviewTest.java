@@ -452,14 +452,16 @@ class CosmeticsPreviewTest {
         float[] pose = new float[Emotes.SIZE];
         int sheet = 0;
         int at = 0;
-        while (at < Emotes.IDS.size()) {
+        List<String> every = new ArrayList<>(Emotes.IDS);
+        every.addAll(Emotes.SEASON);
+        while (at < every.size()) {
             // a long emote takes two rows, so that every beat of it shows
             List<String> ids = new ArrayList<>();
             int rows = 0;
-            while (at < Emotes.IDS.size()) {
-                int need = Emotes.length(Emotes.IDS.get(at)) > 3000 ? 2 : 1;
+            while (at < every.size()) {
+                int need = Emotes.length(every.get(at)) > 3000 ? 2 : 1;
                 if (rows + need > rowsPerSheet) break;
-                ids.add(Emotes.IDS.get(at++));
+                ids.add(every.get(at++));
                 rows += need;
             }
             Soft3D g = new Soft3D(cols * cw, rows * ch);

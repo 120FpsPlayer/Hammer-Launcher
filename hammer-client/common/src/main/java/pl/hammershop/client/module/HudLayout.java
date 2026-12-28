@@ -6,10 +6,21 @@ import java.util.List;
 
 /** Stacks the HUD modules that the player has not placed by hand, per anchor, so they never overlap. */
 public final class HudLayout {
-    private static final float MARGIN = 2f;
-    private static final float GAP = 2f;
+    /** From the edge of the screen and between two plates; glass needs a little air round it for its shadow. */
+    private static float margin() {
+        return pl.hammershop.client.ui.Glass.on() ? 5f : 2f;
+    }
+
+    private static float gap() {
+        return pl.hammershop.client.ui.Glass.on() ? 3f : 2f;
+    }
 
     private HudLayout() {
+    }
+
+    /** Takes in the window of this frame (before {@link #arrange} and before anything asks a module for its size). */
+    public static void measure(pl.hammershop.client.api.Gfx g) {
+        HudModule.measure((float) (g.height() * g.guiScale()), g.guiScale());
     }
 
     /**
@@ -17,6 +28,7 @@ public final class HudLayout {
      * @param editor         in the editor even hidden modules keep their slot, so the layout does not jump
      */
     public static void arrange(List<HudModule> modules, float sw, float sh, float topRightOffset, boolean editor) {
+        final float MARGIN = margin(), GAP = gap();
         for (HudModule.Anchor anchor : HudModule.Anchor.values()) {
             List<HudModule> stack = new ArrayList<>();
             for (HudModule m : modules) if (m.anchor == anchor && m.stacked() && m.enabled() && !m.placed() && (m.w > 0 || editor)) stack.add(m);

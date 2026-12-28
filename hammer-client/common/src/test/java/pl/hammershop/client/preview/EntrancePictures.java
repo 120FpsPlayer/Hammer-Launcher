@@ -2,7 +2,6 @@ package pl.hammershop.client.preview;
 
 import pl.hammershop.client.core.EntranceScenes;
 import pl.hammershop.client.core.Fx;
-import pl.hammershop.client.core.Styles;
 
 import javax.imageio.ImageIO;
 import java.awt.Graphics2D;
@@ -25,9 +24,10 @@ public final class EntrancePictures {
     private static final double[][] VIEW = {
             {2.75, 6.6, 1.2, 0}, {1.4, 4.7, 0.5, 0}, {3.6, 8.2, 1.0, 0}, {2.0, 5.6, 1.0, 0}, {1.5, 5.4, 1.9, -0.55}, {2.35, 6.2, 1.5, 1.25},
             {1.4, 5.0, 1.2, 0}, {2.2, 6.2, 1.7, 0}, {1.95, 5.2, 1.4, 0}, {1.3, 5.4, 2.0, 0}, {2.35, 6.4, 1.5, 0}, {1.25, 4.5, 1.3, 0},
+            {2.5, 7.4, 0.8, 0}, {2.0, 5.6, 1.3, 0}, {1.75, 6.0, 1.1, 0},
     };
     /** The light each throws on the robot. */
-    private static final int[] TINT = {0xBFD8FF, 0xD9A8FF, 0xFFE2B8, 0xFFF1DC, 0xFFC890, 0xFFB280, 0xB9AEE8, 0xFFEBB8, 0xFFD3E6, 0xC4ECFF, 0xFFB070, 0xA8F4FF};
+    private static final int[] TINT = {0xBFD8FF, 0xD9A8FF, 0xFFE2B8, 0xFFF1DC, 0xFFC890, 0xFFB280, 0xB9AEE8, 0xFFEBB8, 0xFFD3E6, 0xC4ECFF, 0xFFB070, 0xA8F4FF, 0xFFC078, 0xD4ECFF, 0xA8E8FF};
     private static final int SS = 3;
     private static final double FOV = Math.toRadians(42);
 
@@ -76,11 +76,11 @@ public final class EntrancePictures {
         }
         File out = new File(args[0]);
         out.mkdirs();
-        int tile = pl.hammershop.client.module.feature.EntranceModule.TILE, cols = pl.hammershop.client.module.feature.EntranceModule.COLS, n = Styles.ENTRANCES.size();
+        int tile = pl.hammershop.client.module.feature.EntranceModule.TILE, cols = pl.hammershop.client.module.feature.EntranceModule.COLS, n = EntranceScenes.count();
         BufferedImage atlas = new BufferedImage(tile * cols, tile * ((n + cols - 1) / cols), BufferedImage.TYPE_INT_ARGB);
         for (int k = 0; k < n; k++) {
-            String id = Styles.ENTRANCES.get(k);
-            int kind = EntranceScenes.kind(id);
+            int kind = k;
+            String id = EntranceScenes.id(k);
             ImageIO.write(picture(kind, EntranceScenes.best(kind), 256, false, 5), "png", new File(out, id + ".png"));
             atlas.getGraphics().drawImage(picture(kind, EntranceScenes.best(kind), tile, false, 5), k % cols * tile, k / cols * tile, null);
         }
@@ -111,7 +111,7 @@ public final class EntrancePictures {
         Fx.Pen pen = new Fx.Pen();
         pen.begin(p.eye[0], p.eye[1], p.eye[2], (float) p.yaw, (float) p.pitch);
         EntranceScenes.draw(pen, kind, t, 0, 0, 0, 0f, salt, false, false);
-        if (pen.dropped > 0) System.out.println(Styles.ENTRANCES.get(kind) + " at " + t + ": " + pen.dropped + " quads too many");
+        if (pen.dropped > 0) System.out.println(EntranceScenes.id(kind) + " at " + t + ": " + pen.dropped + " quads too many");
         p.light(pen);
         return p.image(size, scene);
     }

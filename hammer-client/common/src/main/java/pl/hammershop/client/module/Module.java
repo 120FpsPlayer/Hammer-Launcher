@@ -11,10 +11,14 @@ import java.util.List;
 public abstract class Module {
     public enum Category {
         HUD("hud", "hud"),
+        /** Walka: who you fight, how you hit and what it looks like. */
+        COMBAT("combat", "attack"),
         GAMEPLAY("gameplay", "gamepad"),
         VISUAL("visual", "palette"),
         /** Świat: the sky, the weather, the clouds and the fog, particles and effects in the world around you. */
         WORLD("world", "world"),
+        /** Muzyka: the song that plays, its words, and how loud the game is beside them. */
+        MUSIC("music", "music"),
         /** Wydajność: limits and switches that save frames on the player's own screen, and „Tryb turbo”. */
         PERFORMANCE("performance", "rocket");
 
@@ -34,6 +38,8 @@ public abstract class Module {
     public final String id;
     public final String icon;
     public final Category category;
+    /** A second place where the module panel lists it (the song's card is a part of the HUD and music) – or null. */
+    public Category also;
     private final boolean defaultOn;
     public final List<Setting<?>> settings = new ArrayList<>();
 

@@ -321,8 +321,8 @@ public final class Hammer {
             WelcomeHint.render(d);
             rainDrops(d);
             warningVignettes(d);
-            // under „Menu gry” the numbers of the HUD would shine through its words (older games do not blur what is behind)
-            if (config.hudVisible && !(platform.shown() instanceof pl.hammershop.client.screens.GameMenuScreen)) {
+            UiScreen over = platform.shown();
+            if (config.hudVisible && !(over != null && over.hidesHud())) {
                 if (Modules.waypoints != null && Modules.waypoints.enabled()) Waypoints.render(d, platform.game());
                 if (Modules.crosshair != null && Modules.crosshair.enabled() && !(Modules.crosshair.hiddenInThirdPerson() && platform.cameraMode() != 0)) {
                     Modules.crosshair.render(d, g.width() / 2f, g.height() / 2f);
@@ -409,6 +409,7 @@ public final class Hammer {
         // The game draws its own effect icons in the top-right corner (helpful ones in the first row, harmful below).
         float effects = 0;
         for (Game.Effect e : game.effects()) effects = Math.max(effects, e.beneficial() ? 27 : 53);
+        HudLayout.measure(d.g);
         HudLayout.arrange(Modules.HUD, sw, sh, effects, editor);
         for (HudModule m : Modules.HUD) {
             if (!m.enabled()) continue;
@@ -452,11 +453,31 @@ public final class Hammer {
         }
     }
 
+    // ───────────── „Kuźnia stylów” ─────────────
+
+    /** There is a „Kuźnia stylów” to open (the panel shows its entry only then). */
+    public static boolean styleForge() {
+        return Modules.styleForge != null;
+    }
+
     // ───────────── screens ─────────────
 
     public static void open(UiScreen screen) {
         INPUT.reset();
         platform.show(screen);
+    }
+
+    /** „Kuźnia stylów”, over whatever screen of ours is open now (Esc leads back to it). */
+    public static void openStyleForge() {
+        openStyleForge(null);
+    }
+
+    /** … on this thing („crystal”, „hit” …; null = the swords). */
+    public static void openStyleForge(String thing) {
+        if (Modules.styleForge == null) return;
+        pl.hammershop.client.screens.StyleForgeScreen s = thing == null ? new pl.hammershop.client.screens.StyleForgeScreen() : new pl.hammershop.client.screens.StyleForgeScreen(thing);
+        s.parent = platform.shown();
+        open(s);
     }
 
     /** Leaves a screen: to its parent, or back to the game / main menu. */
@@ -768,6 +789,12 @@ public final class Hammer {
         return m != null && config != null && m.enabled() ? m.tint() : vanilla;
     }
 
+    /** The style („Kuźnia stylów”) a thing wears – „sword”, „crystal” … – or null for as in the game. Asked while drawing: cheap. */
+    public static pl.hammershop.client.core.Styles208.Spec style(String thing) {
+        var m = Modules.styleForge;
+        return m == null || config == null || thing == null ? null : m.spec(thing);
+    }
+
     /** {scale, sideways, up} for a first-person hand, or null to leave it as the game draws it. */
     public static float[] hand(boolean mainHand) {
         var m = Modules.hands;
@@ -833,17 +860,15 @@ public final class Hammer {
     }
 
     /**
-     * The own name tag is drawn in third person: „Mój nick pod F5”, or a title over the head – a title stands over a name.
-     * Never while streamer mode hides the nick.
+     * The own name tag is drawn in third person: „Mój nick pod F5” is on – that one switch and nothing else (a title over the
+     * head brings no name along). Never while streamer mode hides the nick.
      */
     public static boolean ownNameTag() {
         if (config == null || !config.hudVisible) return false;
         var streamer = streamer();
         if (streamer != null && streamer.hideNick()) return false;
         var m = Modules.ownName;
-        if (m != null && m.enabled()) return true;
-        var titles = Modules.titles;
-        return titles != null && titles.ownName() && pl.hammershop.client.core.Titles.of(null, true) != null;
+        return m != null && m.enabled();
     }
 
     /** The frame limit while the window is (not) the active one – lower in the background when the module is on. */

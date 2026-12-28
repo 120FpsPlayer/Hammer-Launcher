@@ -13,6 +13,7 @@ import pl.hammershop.client.ui.BakedImages;
 import pl.hammershop.client.ui.BakedImages.Kind;
 import pl.hammershop.client.ui.Draw;
 import pl.hammershop.client.ui.Font;
+import pl.hammershop.client.ui.Glass;
 import pl.hammershop.client.ui.Theme;
 import pl.hammershop.client.ui.Ui;
 
@@ -51,6 +52,8 @@ public final class MusicHuds {
 
     public static final class NowPlaying extends HudModule implements PanelHeader {
         private final Setting.Choice layout = choice("music_layout", 0, "music_card", "music_strip", "music_record");
+        /** What the card is made of: glass like the rest of the HUD, or painted in the cover's colours. */
+        private final Setting.Choice base = choice("music_base", 0, "music_base_glass", "music_base_cover");
         private final Setting.Choice colours = choice("music_colors", 0, "music_cover", "music_theme", "music_own");
         private final Setting.Color own = color("music_own", 0xFFFF9F43, true);
         private final Setting.Slider ground = slider("music_ground", 0.95f, 0f, 1f, 0.05f, "%");
@@ -70,8 +73,14 @@ public final class MusicHuds {
 
         public NowPlaying() {
             super("nowplaying", "music", true, Anchor.TOP_RIGHT);
+            also = Category.MUSIC;
             order = 12; // under the clock, the potions and the to-do list
             own.shown = () -> colours.get() == 2;
+            base.shown = Glass::on;
+        }
+
+        private boolean glass() {
+            return Glass.on() && base.get() == 0;
         }
 
         @Override
@@ -141,6 +150,16 @@ public final class MusicHuds {
         private void ground(MusicStage s, float x, float y, float w, float h, float r) {
             float g = ground.value();
             if (g <= 0) return;
+            if (glass()) {
+                g = Math.min(1f, g / 0.95f);
+                if (glow.on()) {
+                    float b = s.breath(4.2f, 0) * s.play;
+                    s.shadow(x + 1, y + 1, w * 0.55f, h - 2, 8, s.first, (0.20f + 0.12f * b) * g);
+                    s.shadow(x + w * 0.5f, y + 2, w * 0.49f, h - 3, 8, s.second, (0.16f + 0.12f * (1 - b)) * g);
+                }
+                Glass.plate(s.d, s.x(x), s.y(y), w * s.k, h * s.k, Math.min(8.5f, h * 0.40f) * s.k, s.alpha * g, -1);
+                return;
+            }
             s.shadow(x, y + 1.5f, w, h, 5, 0xFF000000, 0.42f * g);
             if (glow.on()) {
                 float b = s.breath(4.2f, 0) * s.play;
@@ -171,22 +190,31 @@ public final class MusicHuds {
 
         /** The title and the artist; when the song changes, the old ones leave to the left and the new ones come in. */
         private void names(MusicStage s, float x, float ty, float ay, float room, float ts, float as) {
+            names(s, x, ty, ay, room, ts, as, 0);
+        }
+
+        /** `less`: how much shorter the artist's line is (the clock stands at its end). */
+        private void names(MusicStage s, float x, float ty, float ay, float room, float ts, float as, float less) {
             float in = s.before == null ? 1 : MusicStage.soft((s.change - 0.38f) / 0.55f);
             if (s.before != null) {
                 float out = MusicStage.soft(s.change / 0.42f);
                 s.marquee(titleBefore.of(s.d, s.before.title, ts * s.k, Font.BOLD), x, ty, room, s.c(0xFFFFFFFF, 1 - out), -12 * out);
-                s.marquee(artistBefore.of(s.d, s.before.artist, as * s.k, Font.MEDIUM), x, ay, room, s.c(Draw.mix(s.first, 0xFFFFFFFF, 0.55f), (1 - out) * 0.9f), -9 * out);
+                s.marquee(artistBefore.of(s.d, s.before.artist, as * s.k, Font.MEDIUM), x, ay, room - less, s.c(Draw.mix(s.first, 0xFFFFFFFF, 0.55f), (1 - out) * 0.9f), -9 * out);
             }
             float slide = 14 * (1 - in);
             MusicStage.Label t = title.of(s.d, s.song.title, ts * s.k, Font.BOLD);
             s.marquee(t, x, ty + 0.45f, room, s.c(0xFF000000, 0.45f * in), slide); // a soft shadow under the letters
             s.marquee(t, x, ty, room, s.c(0xFFFFFFFF, in), slide);
-            s.marquee(artist.of(s.d, s.song.artist, as * s.k, Font.MEDIUM), x, ay, room, s.c(Draw.mix(s.first, 0xFFFFFFFF, 0.55f), in * 0.92f), slide * 1.4f);
+            s.marquee(artist.of(s.d, s.song.artist, as * s.k, Font.MEDIUM), x, ay, room - less, s.c(Draw.mix(s.first, 0xFFFFFFFF, glass() ? 0.78f : 0.55f), in * 0.92f), slide * 1.4f);
         }
 
         /** Bars that stand on the line and dance; those behind the song's place are lit. */
         private void dance(MusicStage s, float x, float base, float w, float high, double at, float strong) {
             if (!bars.on()) return;
+            if (glass()) {
+                equaliser(s, x, base, w, high, at, strong);
+                return;
+            }
             int n = Math.max(4, Math.round(w / (s.rich ? 3.7f : 5f)));
             float step = w / n, bw = Math.max(1 / s.k, step * 0.56f);
             float done = s.song.durationMs > 0 ? (float) (at / s.song.durationMs) : 1;
@@ -197,6 +225,44 @@ public final class MusicHuds {
                 float a = (f <= done ? 0.95f : 0.36f) * strong;
                 s.d.gradient(px, top, Math.max(1, Math.round(bw * s.k)), bottom - top, s.c(Draw.mix(c, 0xFFFFFFFF, 0.25f), a), s.c(c, a * 0.18f));
             }
+        }
+
+        /** On glass: round bars, pale on top and in the song's colour at the foot; what has been played is lit. */
+        private void equaliser(MusicStage s, float x, float base, float w, float high, double at, float strong) {
+            int n = Math.max(5, Math.round(w / (s.rich ? 3.7f : 5f)));
+            float step = w / n, bw = Math.max(2 / s.k, step * 0.54f);
+            float done = s.song.durationMs > 0 ? (float) (at / s.song.durationMs) : 1;
+            for (int i = 0; i < n; i++) {
+                float f = (i + 0.5f) / n, h = Math.max(bw, Math.min(1f, s.bar(i, n) * 1.55f) * high), px = s.x(x + i * step + (step - bw) / 2), top = s.y(base - h);
+                float a = (f <= done ? 1f : 0.42f) * strong;
+                int c = Draw.mix(s.first, s.second, f);
+                s.d.rgradient(px, top, bw * s.k, h * s.k, bw * s.k / 2, s.c(Draw.mix(c, 0xFFFFFFFF, 0.82f), a), s.c(Draw.mix(c, 0xFFFFFFFF, 0.12f), a));
+            }
+        }
+
+        /** „Karta” on glass: the cover, the names, and a row of dancing bars that is the song's own line. */
+        private void glassCard(MusicStage s, double at) {
+            final float w = 164, h = 54, side = 40, pad = 7;
+            ground(s, 0, 0, w, h, 8);
+            CoverArt art = s.facing();
+            float r = 5.5f;
+            s.ahead(Kind.SQUARE, side, side, r);
+            float sx = s.turned(), lift = s.flip < 1 ? (float) Math.sin(Math.PI * s.flip) : 0, cx = pad + side / 2, cy = pad + side / 2 - lift * 1.5f, half = side / 2 * sx;
+            if (glow.on()) s.glow(cx, cy, side * (0.80f + 0.05f * s.breath(1.05f, 0.4f) * s.play), art.first, 0.34f);
+            s.shadow(cx - half + 0.5f, pad + 1.8f, half * 2 - 1, side, 4 + lift * 2, 0xFF14081E, 0.42f);
+            if (!s.turned(Kind.SQUARE, art, cx, cy, side, side, 0.5f, 0.5f, r, sx, 0, 0xFFFFFFFF, 1)) s.plate(pad, pad, side, side, r, Draw.alpha(art.first, 0.35f));
+            if (lift > 0) s.plate(cx - half, cy - side / 2, half * 2, side, Math.min(r, half), Draw.alpha(0xFF000000, 0.45f * lift));
+            else s.d.frame(s.x(pad), s.y(pad), side * s.k, side * s.k, r * s.k, Math.max(1, s.k * 0.35f), s.c(0xFFFFFFFF, 0.38f));
+            pause(s, cx, cy);
+            final float x = pad + side + 8, room = w - x - 9;
+            boolean clock = times.on() && s.song.durationMs > 0;
+            names(s, x, 7.4f, 19.2f, room, 9.6f, 7.3f, clock ? 24 : 0);
+            if (clock) {
+                MusicStage.Label l = s.elapsed(at, 6.4f * s.k);
+                s.text(l, s.x(x + room) - l.width, s.y(19.9f), s.c(0xFFFFF0E0, 0.82f));
+            }
+            if (bars.on()) equaliser(s, x, h - pad - 0.5f, room, 15.5f, at, 1f);
+            else s.progress(x, h - pad - 6, room, 2.4f, at, s.song.durationMs, glow.on());
         }
 
         private void clocks(MusicStage s, float x, float y, float room, double at) {
@@ -215,6 +281,10 @@ public final class MusicHuds {
 
         /** „Karta”. */
         private void card(MusicStage s, double at) {
+            if (glass()) {
+                glassCard(s, at);
+                return;
+            }
             final float w = 164, h = 54, side = 42;
             ground(s, 0, 0, w, h, 8);
             // the cover, turning over like a card when the song changes
@@ -302,11 +372,13 @@ public final class MusicHuds {
     // ───────────── Tekst piosenki ─────────────
 
     public static final class Lyrics extends HudModule implements PanelHeader {
-        private final Setting.Choice style = choice("lyrics_style", 0, "lyrics_karaoke", "lyrics_single", "lyrics_list");
+        private final Setting.Choice style = choice("lyrics_style", 0, "lyrics_big", "lyrics_karaoke", "lyrics_single", "lyrics_list");
         private final Setting.Choice colours = choice("music_colors", 0, "music_cover", "music_theme", "music_own", "music_white");
         private final Setting.Color own = color("music_own", 0xFFFF9F43, true);
         private final Setting.Choice aid = choice("lyrics_aid", 0, "lyrics_shadow", "lyrics_outline", "lyrics_plate", "lyrics_none");
         private final Setting.Bool glow = bool("music_glow", true);
+        private final Setting.Bool next = bool("lyrics_next", true);
+        private final Setting.Bool pulse = bool("lyrics_pulse", true);
         private final Setting.Bool notes = bool("lyrics_notes", true);
         private final Setting.Slider offset = slider("lyrics_offset", 0f, -3f, 3f, 0.1f, " s");
         private final MusicStage hud = new MusicStage();
@@ -314,11 +386,25 @@ public final class MusicHuds {
         private final MusicStage.Label empty = new MusicStage.Label();
         private final LyricsPainter painter = new LyricsPainter();
         private final LyricsPainter previewPainter = new LyricsPainter();
+        private final BigWords big = new BigWords();
+        private final BigWords previewBig = new BigWords();
+
+        /** The first style is „Duże słowa” ({@link BigWords}), the others are LyricsPainter's, in its order. */
+        private static float width(int style) {
+            return style == 0 ? BigWords.WIDTH : LyricsPainter.width(style - 1);
+        }
+
+        private static float height(int style) {
+            return style == 0 ? BigWords.HEIGHT : LyricsPainter.height(style - 1);
+        }
 
         public Lyrics() {
             super("lyrics", "mic", true, Anchor.BOTTOM_CENTER);
+            also = Category.MUSIC;
             order = 20; // over the warnings, which stand nearest the hotbar
             own.shown = () -> colours.get() == 2;
+            next.shown = () -> style.get() == 0;
+            pulse.shown = () -> style.get() == 0;
         }
 
         @Override
@@ -335,30 +421,33 @@ public final class MusicHuds {
             if (sample) song = Music.sample();
             boolean words = song != null && !song.lines.isEmpty();
             int st = style.get();
+            float w = width(st), h = height(st);
             if (c.editor && !words) {
                 // the song has no words: said quietly, and only here
-                c.size(LyricsPainter.width(st), LyricsPainter.height(st));
+                c.size(w, h);
                 hud.update(null, false, MusicStage.Paused.STAY, true);
                 hud.begin(c.d, c.platform, 1);
-                hud.plate(0, 0, LyricsPainter.width(st), LyricsPainter.height(st), 6, 0x50000000);
+                hud.plate(0, 0, w, h, 6, 0x50000000);
                 empty.of(c.d, Lang.t("music.no_words"), 8 * hud.k, Font.MEDIUM);
-                hud.text(empty, hud.x(LyricsPainter.width(st) / 2) - empty.width / 2, hud.y(LyricsPainter.height(st) / 2 - 5), 0xB0FFFFFF);
+                hud.text(empty, hud.x(w / 2) - empty.width / 2, hud.y(h / 2 - 5), 0xB0FFFFFF);
                 hud.end();
                 return;
             }
             boolean plays = sample || Music.playing();
             if (!hud.update(words ? song : null, plays, MusicStage.Paused.DIM, c.editor)) return;
-            c.size(LyricsPainter.width(st), LyricsPainter.height(st));
+            c.size(w, h);
             // fading out: the words of the song that just went stay where they were
             double at = sample ? Music.samplePosition() : words ? Music.position() : painter.at;
-            paint(painter, hud, c.d, c.platform, st, at);
+            paint(painter, big, hud, c.d, c.platform, st, at);
         }
 
-        private void paint(LyricsPainter painter, MusicStage s, Draw d, Platform p, int st, double at) {
+        private void paint(LyricsPainter painter, BigWords big, MusicStage s, Draw d, Platform p, int st, double at) {
             s.colours(COLOURS[colours.get()], own.argb());
             s.begin(d, p, MusicStage.soft(s.shown) * (0.6f + 0.4f * s.play));
             painter.at = at;
-            painter.draw(s, st, aid.get(), glow.on(), notes.on(), at + offset.value() * 1000);
+            double sung = at + offset.value() * 1000;
+            if (st == 0) big.draw(s, aid.get(), glow.on(), notes.on(), next.on(), pulse.on(), sung);
+            else painter.draw(s, st - 1, aid.get(), glow.on(), notes.on(), sung);
             s.end();
         }
 
@@ -375,12 +464,12 @@ public final class MusicHuds {
             preview.update(song, sample || Music.playing(), MusicStage.Paused.STAY, true);
             backdrop(ui, x, y, w, 92);
             int st = style.get();
-            float z = Math.min(1.25f, Math.min((w - 16) / LyricsPainter.width(st), 84 / LyricsPainter.height(st)));
+            float z = Math.min(1.25f, Math.min((w - 16) / width(st), 84 / height(st)));
             Draw d = ui.d;
             d.push();
-            d.translate(x + (w - LyricsPainter.width(st) * z) / 2, y + (92 - LyricsPainter.height(st) * z) / 2);
+            d.translate(x + (w - width(st) * z) / 2, y + (92 - height(st) * z) / 2);
             d.scale(z);
-            paint(previewPainter, preview, d, Hammer.platform(), st, sample ? Music.samplePosition() : Music.position());
+            paint(previewPainter, previewBig, preview, d, Hammer.platform(), st, sample ? Music.samplePosition() : Music.position());
             d.pop();
         }
     }

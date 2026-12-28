@@ -9,6 +9,7 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 //#endif
 import pl.hammershop.client.core.Cosmetics;
+import pl.hammershop.client.core.FarLook;
 import pl.hammershop.client.core.Log;
 import pl.hammershop.client.core.Pets;
 
@@ -93,10 +94,18 @@ public final class PetRenderer {
                 double dx = v.x - camera.x;
                 double dy = v.y - camera.y;
                 double dz = v.z - camera.z;
-                if (dx * dx + dy * dy + dz * dz > RANGE * RANGE) continue;
+                double away = dx * dx + dy * dy + dz * dz;
+                if (away > RANGE * RANGE) continue;
+                int look = FarLook.at(Math.sqrt(away), false);
+                if (FarLook.outline(look)) continue;
                 int light = item.glow ? FULL_BRIGHT : light(level, v.x, v.y + (item.walks ? 0.3 : 0), v.z);
                 RenderType[] types = TYPES.computeIfAbsent(item.file, file -> new RenderType[Cosmetics.DRAWS * item.frames]);
-                int frame = item.frameAt(System.currentTimeMillis());
+                int frame = FarLook.plain(look) ? 0 : item.frameAt(System.currentTimeMillis());
+                // reforged („Przekuwanie”): in its player's colour, glowing
+                pl.hammershop.client.core.Forge.Mark mark = FabricPlatform.petMark(pet.owner);
+                ForgeTextures.Made made = mark != null && mark.colored() ? ForgeTextures.cosmetic(item, mark.color()) : null, glow = mark != null && mark.glows() && !FarLook.plain(look) ? ForgeTextures.glow(item) : null;
+                if (mark != null && mark.glows()) light = FULL_BRIGHT;
+                int shine = light;
                 pose.pushPose();
                 // like the game's own mobs: turned to where it looks, the model upside down and mirrored (y grows downwards)
                 pose.translate(dx, dy, dz);
@@ -108,6 +117,10 @@ public final class PetRenderer {
                 pose.scale(-1, -1, 1);
                 for (int i = 0; i < item.parts.size(); i++) {
                     // (eyelids are only there while the pet blinks)
+                    Cosmetics.Part part = item.parts.get(i);
+                    if (FarLook.gone(part, look)) continue;
+                    float[] quads = FarLook.quads(part, look);
+                    if (quads.length == 0) continue;
                     if (!Cosmetics.petMatrix(item, i, v, PART, SCRATCH)) continue;
                     pose.pushPose();
                     //#if MC >= 1.20.5
@@ -115,21 +128,20 @@ public final class PetRenderer {
                     //#else
                     Poses.mul(pose, PART);
                     //#endif
-                    Cosmetics.Part part = item.parts.get(i);
-                    float[] quads = part.quads;
                     int draw = part.draw();
                     int way = frame * Cosmetics.DRAWS + draw;
-                    RenderType type = types[way] != null ? types[way] : (types[way] = CosmeticsLayer.renderType(item, draw, frame));
+                    RenderType type = made != null ? ForgeTextures.type(made, Math.min(frame, made.frames.length - 1), draw) : types[way] != null ? types[way] : (types[way] = CosmeticsLayer.renderType(item, draw, frame));
                     boolean lit = draw == Cosmetics.LIT;
                     // a part that glows by itself on a pet that does not (a robot's eyes, a flame): full brightness, and
                     // as solid as its animation says at this moment
-                    int l = part.glow ? FULL_BRIGHT : light;
+                    int l = part.glow ? FULL_BRIGHT : shine;
                     int color = part.glow && !item.glow || part.clear ? (Math.round(Math.min(1, SCRATCH[7]) * 255) << 24) | 0xFFFFFF : -1;
                     //#if MC >= 1.21.9
                     out.submitCustomGeometry(pose, type, (p, vc) -> CosmeticsLayer.vertices(p, vc, quads, l, color, lit));
                     //#else
                     CosmeticsLayer.vertices(pose.last(), out.getBuffer(type), quads, l, color, lit);
                     //#endif
+                    if (glow != null && !part.clear) CosmeticsLayer.shells(pose, out, part, look, glow, mark.glow(), Math.min(1, SCRATCH[7]));
                     pose.popPose();
                 }
                 pose.popPose();

@@ -27,6 +27,11 @@ public final class InfoHuds {
         }
 
         @Override
+        protected boolean unit() {
+            return true;
+        }
+
+        @Override
         protected void lines(Game g, boolean editor, List<String[]> out) {
             out.add(line("FPS", String.valueOf(g.fps())));
         }
@@ -38,6 +43,11 @@ public final class InfoHuds {
         public Cps() {
             super("cps", "cps", true, Anchor.TOP_LEFT);
             order = 1;
+        }
+
+        @Override
+        protected boolean unit() {
+            return true;
         }
 
         @Override
@@ -92,6 +102,14 @@ public final class InfoHuds {
             if (biome.on() && !g.biome().isEmpty()) out.add(line(hud("biome"), g.biome()));
             // Everything switched off: still something to grab in the HUD editor.
             if (out.isEmpty() && editor) out.add(line("XYZ", x + " " + y + " " + z));
+        }
+
+        /** On glass: X, Y and Z each beside its number. */
+        @Override
+        protected String[] parts(String[] line) {
+            if (!line[0].equals("XYZ")) return line;
+            String[] n = line[1].split(" ");
+            return n.length == 3 ? new String[] {"X", n[0], "Y", n[1], "Z", n[2]} : line;
         }
 
         /** Minecraft yaw: 0 = south (+Z), 90 = west (−X), 180 = north (−Z), 270 = east (+X). */
@@ -214,7 +232,7 @@ public final class InfoHuds {
 
     public static final class Combo extends TextHud {
         public Combo() {
-            super("combo", "combo", false, Anchor.MIDDLE);
+            super("combo", "combo", Category.COMBAT, false, Anchor.MIDDLE);
         }
 
         @Override
@@ -227,7 +245,7 @@ public final class InfoHuds {
 
     public static final class Reach extends TextHud {
         public Reach() {
-            super("reach", "reach", false, Anchor.MIDDLE);
+            super("reach", "reach", Category.COMBAT, false, Anchor.MIDDLE);
             order = 1;
         }
 
@@ -274,6 +292,11 @@ public final class InfoHuds {
         public Tps() {
             super("tps", "tps", false, Anchor.TOP_RIGHT);
             order = 3;
+        }
+
+        @Override
+        protected boolean unit() {
+            return true;
         }
 
         @Override
@@ -324,6 +347,7 @@ public final class InfoHuds {
 
         public Health() {
             super("health", "heart", false, Anchor.BOTTOM_LEFT);
+            also = Category.COMBAT;
             order = 2;
         }
 
@@ -342,7 +366,7 @@ public final class InfoHuds {
         private final Setting.Bool ratio = bool("show_ratio", false);
 
         public Kills() {
-            super("kills", "skull", false, Anchor.TOP_RIGHT);
+            super("kills", "skull", Category.COMBAT, false, Anchor.TOP_RIGHT);
             order = 6;
         }
 

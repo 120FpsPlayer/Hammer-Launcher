@@ -117,6 +117,18 @@ class WorldsScreenTest {
         return new float[] {(r[0] + r[2] / 2f) * s, (r[1] + r[3] / 2f) * s};
     }
 
+    /** Two clicks as quick as a person's: on a surface that paints nothing, however busy this computer is. */
+    private static void twice(WorldsScreen screen, String id) {
+        float[] p = at(screen, id);
+        for (int i = 0; i < 2; i++) {
+            screen.state.probe.clear();
+            Hammer.input().mouseDown(0);
+            assertTrue(Hammer.renderScreen(screen, new EveryModuleTest.Counting(W, H, 2), p[0], p[1]));
+            Hammer.input().mouseUp(0);
+            assertTrue(Hammer.renderScreen(screen, new EveryModuleTest.Counting(W, H, 2), p[0], p[1]));
+        }
+    }
+
     private static Java2DGfx click(WorldsScreen screen, String id) {
         float[] p = at(screen, id);
         frame(screen, p[0], p[1]);
@@ -216,8 +228,7 @@ class WorldsScreenTest {
         assertTrue(book.calls.isEmpty());
         for (int i = 0; i < 12; i++) frame(screen, 0, 0);
         // two quick clicks on the middle block play it
-        click(screen, "worlds.block.Miasto");
-        click(screen, "worlds.block.Miasto");
+        twice(screen, "worlds.block.Miasto");
         assertEquals(List.of("play:2"), book.calls);
 
         // the search narrows the carousel; the picked world follows what is left

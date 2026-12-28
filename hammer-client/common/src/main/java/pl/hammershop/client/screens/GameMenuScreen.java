@@ -100,6 +100,12 @@ public class GameMenuScreen extends UiScreen {
         return String.join("  ·  ", parts);
     }
 
+    /** The numbers of the HUD would shine through the words of the menu (older games do not blur what is behind). */
+    @Override
+    public boolean hidesHud() {
+        return true;
+    }
+
     @Override
     public void render(Ui ui) {
         Draw d = ui.d;

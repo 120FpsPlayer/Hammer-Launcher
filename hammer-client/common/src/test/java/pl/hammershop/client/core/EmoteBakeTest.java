@@ -85,6 +85,7 @@ class EmoteBakeTest {
         JsonObject emotes = data(bake()).getAsJsonObject("emotes");
         List<String> all = new ArrayList<>(Emotes.IDS);
         all.addAll(Emotes.DUO);
+        all.addAll(Emotes.SEASON);
         assertEquals(all.size(), emotes.entrySet().size());
         float[] stand = new float[EmoteRig.SIZE];
         EmoteRig.stand(stand);
@@ -119,6 +120,7 @@ class EmoteBakeTest {
         out.append("{\"v\":1,\"fps\":").append(FPS).append(",\"pos\":").append(POS).append(",\"rot\":").append(ROT).append(",\n\"emotes\":{\n");
         List<String> all = new ArrayList<>(Emotes.IDS);
         all.addAll(Emotes.DUO);
+        all.addAll(Emotes.SEASON);
         Map<String, int[][][]> baked = new java.util.LinkedHashMap<>();
         for (int n = 0; n < all.size(); n++) {
             String id = all.get(n);

@@ -85,6 +85,7 @@ public final class Draw {
 
     public Draw(Gfx g) {
         this.g = g;
+        Theme.refresh(); // the player may have switched between glass and the classic look
     }
 
     // ───────────── transform ─────────────
@@ -214,66 +215,139 @@ public final class Draw {
         g.image("ui", Math.round(x), Math.round(y), Math.round(x + w) - Math.round(x), Math.round(y + h) - Math.round(y), u, v, uw, vh, UI, UI, argb);
     }
 
+    // Rounded shapes are meshes of our own (see Mesh): their corners are round at every size, their edges one real pixel
+    // soft, and a see-through shape has no seams. The rectangle is laid on whole real pixels, so straight edges stay sharp.
+    private static final Mesh MESH = new Mesh();
+    private static final Mesh.Outline OUTER = new Mesh.Outline();
+    private static final Mesh.Outline EDGE = new Mesh.Outline();
+    private static final Mesh.Outline INNER = new Mesh.Outline();
+    private static final Mesh.Outline CORE = new Mesh.Outline();
+
+    /** One real pixel in units of the current space. */
+    public float pixel() {
+        return 1f / unit();
+    }
+
+    /** The nearest x (y) of the current space that lies on the edge of a real pixel. */
+    public float snapX(float x) {
+        float gs = (float) g.guiScale();
+        return (Math.round((tx + x * scale) * gs) / gs - tx) / scale;
+    }
+
+    public float snapY(float y) {
+        float gs = (float) g.guiScale();
+        return (Math.round((ty + y * scale) * gs) / gs - ty) / scale;
+    }
+
+    /** Where a point of the current space is on the screen, as a share of its width (height). */
+    float shareX(float x) {
+        return (tx + x * scale) / g.width();
+    }
+
+    float shareY(float y) {
+        return (ty + y * scale) / g.height();
+    }
+
+    void mesh(Mesh m, String texture) {
+        if (m.corners > 0) g.mesh(texture, m.xy, m.uv, m.argb, m.corners);
+    }
+
     /** Filled rectangle with rounded corners. */
     public void rrect(float x, float y, float w, float h, float r, int argb) {
         if (w <= 0 || h <= 0 || (argb >>> 24) == 0) return;
         r = Math.max(0, Math.min(r, Math.min(w, h) / 2f));
-        int ri = Math.round(r);
-        if (ri <= 0) {
+        if (r <= 0.05f) {
             fill(x, y, w, h, argb);
             return;
         }
-        int x0 = Math.round(x);
-        int y0 = Math.round(y);
-        int x1 = Math.round(x + w);
-        int y1 = Math.round(y + h);
-        // corners (quarters of the disc sprite), then the cross in between
-        g.image("ui", x0, y0, ri, ri, DISC_U, DISC_V, 32, 32, UI, UI, argb);
-        g.image("ui", x1 - ri, y0, ri, ri, DISC_U + 32, DISC_V, 32, 32, UI, UI, argb);
-        g.image("ui", x0, y1 - ri, ri, ri, DISC_U, DISC_V + 32, 32, 32, UI, UI, argb);
-        g.image("ui", x1 - ri, y1 - ri, ri, ri, DISC_U + 32, DISC_V + 32, 32, 32, UI, UI, argb);
-        if (x1 - ri > x0 + ri) g.fill(x0 + ri, y0, x1 - ri, y1, argb);
-        if (y1 - ri > y0 + ri) {
-            g.fill(x0, y0 + ri, x0 + ri, y1 - ri, argb);
-            g.fill(x1 - ri, y0 + ri, x1, y1 - ri, argb);
-        }
+        shape(x, y, w, h, r, null, argb, 0, 0);
     }
 
-    /** A thin outline (the corners stay open by `r`, which reads as rounded at HUD sizes) – works over see-through plates. */
+    /**
+     * A rounded rectangle with a border `t` wide (0 = none) in one draw: the fill – one colour, or `paint` – never lies
+     * under the border, so both may be see-through.
+     */
+    void shape(float x, float y, float w, float h, float r, Mesh.Paint paint, int fill, int border, float t) {
+        float px = pixel(), half = px / 2f;
+        float x0 = snapX(x), y0 = snapY(y);
+        w = Math.max(px, snapX(x + w) - x0);
+        h = Math.max(px, snapY(y + h) - y0);
+        x = x0;
+        y = y0;
+        int steps = Mesh.steps(r * unit());
+        Mesh m = MESH;
+        m.clear();
+        Mesh.outline(OUTER, x, y, w, h, r, half, steps);
+        Mesh.outline(EDGE, x, y, w, h, r, -half, steps);
+        float cx = x + w / 2f, cy = y + h / 2f;
+        if ((border >>> 24) != 0 && t > 0) {
+            m.strip(OUTER, EDGE, border & 0xFFFFFF, border);
+            Mesh.outline(INNER, x, y, w, h, r, -Math.max(half, t - half), steps);
+            m.strip(EDGE, INNER, border, border);
+            Mesh.outline(CORE, x, y, w, h, r, -(t + half), steps);
+            if (paint == null && (fill >>> 24) == 0) {
+                m.strip(INNER, CORE, border, border & 0xFFFFFF);
+            } else {
+                for (int i = 0; i < CORE.n; i++) {
+                    EDGE_COLORS[i] = border;
+                    CORE_COLORS[i] = paint == null ? fill : paint.at(CORE.x[i], CORE.y[i]);
+                }
+                m.strip(INNER, CORE, EDGE_COLORS, CORE_COLORS);
+                if (paint == null) m.fan(CORE, cx, cy, fill);
+                else m.fan(CORE, cx, cy, paint);
+            }
+        } else if (paint == null) {
+            m.strip(OUTER, EDGE, fill & 0xFFFFFF, fill);
+            m.fan(EDGE, cx, cy, fill);
+        } else {
+            for (int i = 0; i < EDGE.n; i++) {
+                CORE_COLORS[i] = paint.at(EDGE.x[i], EDGE.y[i]);
+                EDGE_COLORS[i] = CORE_COLORS[i] & 0xFFFFFF;
+            }
+            m.strip(OUTER, EDGE, EDGE_COLORS, CORE_COLORS);
+            m.fan(EDGE, cx, cy, paint);
+        }
+        mesh(m, null);
+    }
+
+    private static final int[] EDGE_COLORS = new int[Mesh.POINTS];
+    private static final int[] CORE_COLORS = new int[Mesh.POINTS];
+
+    /** A thin outline that follows the rounded corners – works over see-through plates. */
     public void frame(float x, float y, float w, float h, float r, float t, int argb) {
         if (w <= 0 || h <= 0 || (argb >>> 24) == 0) return;
-        fill(x + r, y, w - 2 * r, t, argb);
-        fill(x + r, y + h - t, w - 2 * r, t, argb);
-        fill(x, y + r, t, h - 2 * r, argb);
-        fill(x + w - t, y + r, t, h - 2 * r, argb);
+        shape(x, y, w, h, Math.max(0, r), null, 0, argb, t);
     }
 
-    /** Rounded panel with a 1-unit border (fill should be nearly opaque). */
+    /** Rounded panel with a 1-unit border; in the glass look a dark ground turns to glass by itself. */
     public void panel(float x, float y, float w, float h, float r, int fill, int border) {
-        if ((border >>> 24) != 0) {
-            rrect(x, y, w, h, r, border);
-            rrect(x + 1, y + 1, w - 2, h - 2, Math.max(0, r - 1), fill);
-        } else rrect(x, y, w, h, r, fill);
+        if (w <= 0 || h <= 0) return;
+        // every ground of ours is a nearly solid, very dark brown; what fades in or out says so with its alpha
+        if (Glass.menus() && ((fill >> 16) & 0xFF) <= 0x2C && ((fill >> 8) & 0xFF) <= 0x2C && (fill & 0xFF) <= 0x2C && fill != Theme.FIELD) {
+            Glass.panel(this, x, y, w, h, r, Math.min(1f, (fill >>> 24) / 205f));
+            return;
+        }
+        if ((border >>> 24) != 0) shape(x, y, w, h, r, null, fill, border, Glass.menus() ? Math.max(pixel(), 0.6f) : 1f);
+        else rrect(x, y, w, h, r, fill);
     }
 
-    /** Vertical gradient with rounded corners (top colour on the upper half's corners, bottom on the lower). */
+    /** Vertical gradient with rounded corners. */
     public void rgradient(float x, float y, float w, float h, float r, int top, int bottom) {
-        int ri = Math.round(Math.max(0, Math.min(r, Math.min(w, h) / 2f)));
-        if (ri <= 0) {
+        if (w <= 0 || h <= 0) return;
+        r = Math.max(0, Math.min(r, Math.min(w, h) / 2f));
+        if (r <= 0.05f) {
             gradient(x, y, w, h, top, bottom);
             return;
         }
-        int x0 = Math.round(x);
-        int y0 = Math.round(y);
-        int x1 = Math.round(x + w);
-        int y1 = Math.round(y + h);
-        g.image("ui", x0, y0, ri, ri, DISC_U, DISC_V, 32, 32, UI, UI, top);
-        g.image("ui", x1 - ri, y0, ri, ri, DISC_U + 32, DISC_V, 32, 32, UI, UI, top);
-        g.image("ui", x0, y1 - ri, ri, ri, DISC_U, DISC_V + 32, 32, 32, UI, UI, bottom);
-        g.image("ui", x1 - ri, y1 - ri, ri, ri, DISC_U + 32, DISC_V + 32, 32, 32, UI, UI, bottom);
-        g.fill(x0 + ri, y0, x1 - ri, y0 + ri, top);
-        g.fill(x0 + ri, y1 - ri, x1 - ri, y1, bottom);
-        g.gradient(x0, y0 + ri, x1, y1 - ri, top, bottom);
+        final float y0 = y, height = h;
+        shape(x, y, w, h, r, (px, py) -> mix(top, bottom, (py - y0) / height), 0, 0, 0);
+    }
+
+    /** The same from the left to the right. */
+    public void hgradient(float x, float y, float w, float h, float r, int left, int right) {
+        if (w <= 0 || h <= 0) return;
+        final float x0 = x, width = w;
+        shape(x, y, w, h, Math.max(0, Math.min(r, Math.min(w, h) / 2f)), (px, py) -> mix(left, right, (px - x0) / width), 0, 0, 0);
     }
 
     /** Soft drop shadow around a rectangle. */
@@ -390,6 +464,44 @@ public final class Draw {
         pop();
     }
 
+    /**
+     * A part of a texture in a rounded rectangle with soft edges – (u0, v0) to (u1, v1) in shares of the texture. For
+     * pictures that lie in glass: a map, a face, a cover.
+     */
+    public void picture(String texture, float x, float y, float w, float h, float r, float u0, float v0, float u1, float v1, int argb) {
+        if (w <= 0 || h <= 0 || (argb >>> 24) == 0) return;
+        float px = pixel(), x0 = snapX(x), y0 = snapY(y);
+        w = Math.max(px, snapX(x + w) - x0);
+        h = Math.max(px, snapY(y + h) - y0);
+        r = Math.max(0, Math.min(r, Math.min(w, h) / 2f));
+        int steps = Mesh.steps(r * unit());
+        Mesh.outline(OUTER, x0, y0, w, h, r, px / 2f, steps);
+        Mesh.outline(EDGE, x0, y0, w, h, r, -px / 2f, steps);
+        Mesh m = MESH;
+        m.clear();
+        float ku = (u1 - u0) / w, kv = (v1 - v0) / h;
+        int n = OUTER.n, clear = argb & 0xFFFFFF;
+        for (int i = 0; i < n; i++) {
+            int j = i + 1 == n ? 0 : i + 1;
+            corner(m, OUTER, i, x0, y0, w, h, u0, v0, ku, kv, clear);
+            corner(m, OUTER, j, x0, y0, w, h, u0, v0, ku, kv, clear);
+            corner(m, EDGE, j, x0, y0, w, h, u0, v0, ku, kv, argb);
+            corner(m, EDGE, i, x0, y0, w, h, u0, v0, ku, kv, argb);
+        }
+        for (int i = 0; i < n; i += 2) {
+            m.corner(x0 + w / 2f, y0 + h / 2f, (u0 + u1) / 2f, (v0 + v1) / 2f, argb);
+            corner(m, EDGE, i, x0, y0, w, h, u0, v0, ku, kv, argb);
+            corner(m, EDGE, (i + 1) % n, x0, y0, w, h, u0, v0, ku, kv, argb);
+            corner(m, EDGE, (i + 2) % n, x0, y0, w, h, u0, v0, ku, kv, argb);
+        }
+        mesh(m, texture);
+    }
+
+    /** (never beyond the part of the texture that was asked for: its neighbour in an atlas would bleed in) */
+    private static void corner(Mesh m, Mesh.Outline o, int i, float x, float y, float w, float h, float u0, float v0, float ku, float kv, int argb) {
+        m.corner(o.x[i], o.y[i], u0 + Math.max(0, Math.min(w, o.x[i] - x)) * ku, v0 + Math.max(0, Math.min(h, o.y[i] - y)) * kv, argb);
+    }
+
     /** A whole texture stretched into the rectangle. */
     public void image(String texture, int texW, int texH, float x, float y, float w, float h, int argb) {
         g.image(texture, Math.round(x), Math.round(y), Math.round(w), Math.round(h), 0, 0, texW, texH, texW, texH, argb);
@@ -418,7 +530,7 @@ public final class Draw {
     // ───────────── text ─────────────
 
     public float textWidth(String text, float size, Font font) {
-        Font.Atlas a = font.atlas(size * unit());
+        Font.Atlas a = font.atlas(size * unit(), text);
         return a.width(text) * size / a.size;
     }
 
@@ -431,7 +543,7 @@ public final class Draw {
     /** Draws text with its line box starting at (x, y). Returns the x after the last glyph. */
     public float text(String text, float x, float y, float size, int argb, Font font) {
         if (text.isEmpty() || (argb >>> 24) == 0) return x;
-        Font.Atlas a = font.atlas(size * unit());
+        Font.Atlas a = font.atlas(size * unit(), text);
         float k = size / a.size;
         push();
         translate(x, y);
