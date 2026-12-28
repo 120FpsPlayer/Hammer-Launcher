@@ -40,7 +40,16 @@
     {"id":"entrance_blossom","slot":"entrance","name":"Wir płatków"},
     {"id":"entrance_iceburst","slot":"entrance","name":"Lodowy wybuch"},
     {"id":"entrance_firepillar","slot":"entrance","name":"Słup ognia"},
-    {"id":"entrance_glitch","slot":"entrance","name":"Cyfrowy błąd"}
+    {"id":"entrance_glitch","slot":"entrance","name":"Cyfrowy błąd"},
+    {"id":"title_s1phoenix","slot":"title","name":"Feniks","season":1},
+    {"id":"title_s1smith","slot":"title","name":"Mistrz kuźni","season":1},
+    {"id":"title_s2winter","slot":"title","name":"Władca zimy","season":2},
+    {"id":"title_s2heart","slot":"title","name":"Lodowe serce","season":2},
+    {"id":"title_s3abyss","slot":"title","name":"Pan głębin","season":3},
+    {"id":"title_s3diver","slot":"title","name":"Nurek głębinowy","season":3},
+    {"id":"entrance_s1rebirth","slot":"entrance","name":"Odrodzenie","season":1},
+    {"id":"entrance_s2blizzard","slot":"entrance","name":"Zamieć","season":2},
+    {"id":"entrance_s3wave","slot":"entrance","name":"Wielka fala","season":3}
   ],
   "sprays": [
     {"id":"spray_hammer","name":"Młotek","free":true},
@@ -66,6 +75,12 @@
     {"id":"spray_duck","name":"Kaczka"},
     {"id":"spray_lol","name":"LOL"},
     {"id":"spray_rip","name":"RIP"},
-    {"id":"spray_boom","name":"BUM!"}
+    {"id":"spray_boom","name":"BUM!"},
+    {"id":"spray_s1phoenix","name":"Feniks w ogniu","season":1},
+    {"id":"spray_s1forge","name":"Herb kuźni","season":1},
+    {"id":"spray_s2heart","name":"Serce w lodzie","season":2},
+    {"id":"spray_s2wolf","name":"Biały wilk","season":2},
+    {"id":"spray_s3kraken","name":"Kraken","season":3},
+    {"id":"spray_s3shell","name":"Perła w muszli","season":3}
   ]
 }

@@ -3993,5 +3993,818 @@
       "w": 18,
       "h": 7
     }
+  },
+  {
+    "id": "s1phoenix",
+    "slot": "wings",
+    "file": "wings_s1phoenix",
+    "season": 1,
+    "name": "Skrzydła Feniksa",
+    "nameEn": "Phoenix wings",
+    "front": {
+      "x": -7.0,
+      "y": 2.351,
+      "w": 30.0,
+      "h": 18.245,
+      "under": true
+    },
+    "back": {
+      "x": -7.0,
+      "y": 2.351,
+      "w": 30.0,
+      "h": 18.245
+    }
+  },
+  {
+    "id": "s1embers",
+    "slot": "halo",
+    "file": "halo_s1embers",
+    "season": 1,
+    "name": "Korona żaru",
+    "nameEn": "Crown of embers",
+    "front": {
+      "x": 1.25,
+      "y": -9.125,
+      "w": 13.5,
+      "h": 8.5
+    },
+    "back": {
+      "x": 1.25,
+      "y": -9.125,
+      "w": 13.5,
+      "h": 8.5
+    }
+  },
+  {
+    "id": "s1smith",
+    "slot": "hat",
+    "file": "hat_s1smith",
+    "season": 1,
+    "name": "Hełm kowala",
+    "nameEn": "Smith helmet",
+    "front": {
+      "x": -0.25,
+      "y": -5.375,
+      "w": 16.5,
+      "h": 14.25
+    },
+    "back": {
+      "x": -0.25,
+      "y": -5.375,
+      "w": 16.5,
+      "h": 14.25
+    }
+  },
+  {
+    "id": "s1phoenix",
+    "slot": "pet",
+    "file": "pet_s1phoenix",
+    "season": 1,
+    "name": "Mały feniks",
+    "nameEn": "Little phoenix",
+    "front": {
+      "x": -11.0,
+      "y": -2.625,
+      "w": 13.0,
+      "h": 8.875
+    },
+    "back": {
+      "x": 14.0,
+      "y": -2.5,
+      "w": 13.0,
+      "h": 9.625
+    }
+  },
+  {
+    "id": "s1apron",
+    "slot": "shirt",
+    "file": "shirt_s1apron",
+    "season": 1,
+    "name": "Fartuch mistrza",
+    "nameEn": "Master smith apron",
+    "front": {
+      "x": -2.625,
+      "y": 2.375,
+      "w": 19.625,
+      "h": 23.0,
+      "skin": true
+    },
+    "back": {
+      "x": -1.0,
+      "y": 2.0,
+      "w": 20.125,
+      "h": 20.625,
+      "skin": true
+    }
+  },
+  {
+    "id": "s1smith",
+    "slot": "pants",
+    "file": "pants_s1smith",
+    "season": 1,
+    "name": "Spodnie kowala",
+    "nameEn": "Smith trousers",
+    "front": {
+      "x": 2.875,
+      "y": 16.625,
+      "w": 9.5,
+      "h": 15.75,
+      "skin": true
+    },
+    "back": {
+      "x": 3.625,
+      "y": 16.625,
+      "w": 9.5,
+      "h": 15.75,
+      "skin": true
+    }
+  },
+  {
+    "id": "s1magma",
+    "slot": "shoes",
+    "file": "shoes_s1magma",
+    "season": 1,
+    "name": "Buty z magmy",
+    "nameEn": "Magma boots",
+    "front": {
+      "x": 1.625,
+      "y": 23.25,
+      "w": 12.75,
+      "h": 9.25,
+      "skin": true
+    },
+    "back": {
+      "x": 1.125,
+      "y": 24.5,
+      "w": 13.75,
+      "h": 8.0,
+      "skin": true
+    }
+  },
+  {
+    "id": "s1lava",
+    "slot": "hands",
+    "file": "hands_s1lava",
+    "season": 1,
+    "name": "Rękawice z lawy",
+    "nameEn": "Lava gauntlets",
+    "front": {
+      "x": -2.25,
+      "y": 10.125,
+      "w": 20.5,
+      "h": 10.375
+    },
+    "back": {
+      "x": -2.25,
+      "y": 10.125,
+      "w": 20.5,
+      "h": 10.375
+    }
+  },
+  {
+    "id": "s1amulet",
+    "slot": "neck",
+    "file": "neck_s1amulet",
+    "season": 1,
+    "name": "Amulet Feniksa",
+    "nameEn": "Phoenix amulet",
+    "front": {
+      "x": 3.375,
+      "y": 7.875,
+      "w": 9.25,
+      "h": 7.5
+    },
+    "back": {
+      "x": 3.375,
+      "y": 7.625,
+      "w": 9.25,
+      "h": 1.75
+    }
+  },
+  {
+    "id": "s1ashmask",
+    "slot": "face",
+    "file": "face_s1ashmask",
+    "season": 1,
+    "name": "Maska popiołu",
+    "nameEn": "Ash mask",
+    "front": {
+      "x": 1.375,
+      "y": -0.5,
+      "w": 13.25,
+      "h": 9.25
+    },
+    "back": {
+      "x": 3.375,
+      "y": 2.0,
+      "w": 9.25,
+      "h": 2.375
+    }
+  },
+  {
+    "id": "s1hammer",
+    "slot": "back",
+    "file": "back_s1hammer",
+    "season": 1,
+    "name": "Młot na plecach",
+    "nameEn": "War hammer on the back",
+    "front": {
+      "x": -0.625,
+      "y": 0.125,
+      "w": 21.25,
+      "h": 24.75,
+      "under": true
+    },
+    "back": {
+      "x": -4.625,
+      "y": 0.125,
+      "w": 21.25,
+      "h": 24.75
+    }
+  },
+  {
+    "id": "s1forge",
+    "slot": "aura",
+    "file": "aura_s1forge",
+    "season": 1,
+    "name": "Krąg kuźni",
+    "nameEn": "Forge circle",
+    "front": {
+      "x": -7.0,
+      "y": 4.815,
+      "w": 30.0,
+      "h": 28.785,
+      "under": true
+    },
+    "back": {
+      "x": -7.0,
+      "y": 0.806,
+      "w": 30.0,
+      "h": 32.794,
+      "under": true
+    }
+  },
+  {
+    "id": "s2queen",
+    "slot": "wings",
+    "file": "wings_s2queen",
+    "season": 2,
+    "name": "Skrzydła Królowej Lodu",
+    "nameEn": "Ice Queen wings",
+    "front": {
+      "x": -7.0,
+      "y": 0.153,
+      "w": 30.0,
+      "h": 20.278,
+      "under": true
+    },
+    "back": {
+      "x": -7.0,
+      "y": 0.153,
+      "w": 30.0,
+      "h": 20.278
+    }
+  },
+  {
+    "id": "s2icecrown",
+    "slot": "halo",
+    "file": "halo_s2icecrown",
+    "season": 2,
+    "name": "Lodowa korona",
+    "nameEn": "Crown of ice",
+    "front": {
+      "x": -0.375,
+      "y": -10.375,
+      "w": 15.375,
+      "h": 9.75
+    },
+    "back": {
+      "x": 1.0,
+      "y": -10.375,
+      "w": 15.375,
+      "h": 9.75
+    }
+  },
+  {
+    "id": "s2hood",
+    "slot": "hat",
+    "file": "hat_s2hood",
+    "season": 2,
+    "name": "Śnieżny kaptur",
+    "nameEn": "Snow hood",
+    "front": {
+      "x": 2.25,
+      "y": -7.125,
+      "w": 11.5,
+      "h": 20.5
+    },
+    "back": {
+      "x": 2.625,
+      "y": -7.125,
+      "w": 10.75,
+      "h": 20.5
+    }
+  },
+  {
+    "id": "s2wolf",
+    "slot": "pet",
+    "file": "pet_s2wolf",
+    "season": 2,
+    "name": "Śnieżny wilk",
+    "nameEn": "Snow wolf",
+    "front": {
+      "x": -7.5,
+      "y": 21.125,
+      "w": 5.0,
+      "h": 10.75
+    },
+    "back": {
+      "x": 18.5,
+      "y": 21.125,
+      "w": 5.0,
+      "h": 11.375
+    }
+  },
+  {
+    "id": "s2coat",
+    "slot": "shirt",
+    "file": "shirt_s2coat",
+    "season": 2,
+    "name": "Płaszcz zimy",
+    "nameEn": "Winter coat",
+    "front": {
+      "x": -1.0,
+      "y": 6.375,
+      "w": 18.0,
+      "h": 21.5,
+      "skin": true
+    },
+    "back": {
+      "x": -1.0,
+      "y": 6.25,
+      "w": 18.0,
+      "h": 21.625,
+      "skin": true
+    }
+  },
+  {
+    "id": "s2frost",
+    "slot": "pants",
+    "file": "pants_s2frost",
+    "season": 2,
+    "name": "Mroźne spodnie",
+    "nameEn": "Frost trousers",
+    "front": {
+      "x": 2.125,
+      "y": 16.625,
+      "w": 11.875,
+      "h": 15.75,
+      "skin": true
+    },
+    "back": {
+      "x": 2.0,
+      "y": 16.625,
+      "w": 11.875,
+      "h": 15.75,
+      "skin": true
+    }
+  },
+  {
+    "id": "s2skates",
+    "slot": "shoes",
+    "file": "shoes_s2skates",
+    "season": 2,
+    "name": "Łyżwy",
+    "nameEn": "Ice skates",
+    "front": {
+      "x": 2.75,
+      "y": 22.25,
+      "w": 10.5,
+      "h": 10.25,
+      "skin": true
+    },
+    "back": {
+      "x": 2.75,
+      "y": 22.25,
+      "w": 10.5,
+      "h": 10.25,
+      "skin": true
+    }
+  },
+  {
+    "id": "s2frost",
+    "slot": "hands",
+    "file": "hands_s2frost",
+    "season": 2,
+    "name": "Lodowe pięści",
+    "nameEn": "Fists of ice",
+    "front": {
+      "x": -4.5,
+      "y": 11.875,
+      "w": 25.0,
+      "h": 9.0
+    },
+    "back": {
+      "x": -4.5,
+      "y": 11.875,
+      "w": 25.0,
+      "h": 9.0
+    }
+  },
+  {
+    "id": "s2locket",
+    "slot": "neck",
+    "file": "neck_s2locket",
+    "season": 2,
+    "name": "Serce z lodu",
+    "nameEn": "Heart of ice",
+    "front": {
+      "x": 3.375,
+      "y": 7.875,
+      "w": 9.25,
+      "h": 6.375
+    },
+    "back": {
+      "x": 3.375,
+      "y": 7.875,
+      "w": 9.25,
+      "h": 1.25
+    }
+  },
+  {
+    "id": "s2mask",
+    "slot": "face",
+    "file": "face_s2mask",
+    "season": 2,
+    "name": "Maska szronu",
+    "nameEn": "Frost mask",
+    "front": {
+      "x": 0.125,
+      "y": -3.125,
+      "w": 15.75,
+      "h": 10.125
+    },
+    "back": {
+      "x": 3.375,
+      "y": 1.875,
+      "w": 9.25,
+      "h": 2.25
+    }
+  },
+  {
+    "id": "s2shards",
+    "slot": "back",
+    "file": "back_s2shards",
+    "season": 2,
+    "name": "Kryształy na plecach",
+    "nameEn": "Crystals on the back",
+    "front": {
+      "x": -2.625,
+      "y": -3.875,
+      "w": 21.0,
+      "h": 25.625,
+      "under": true
+    },
+    "back": {
+      "x": -2.375,
+      "y": -3.875,
+      "w": 21.0,
+      "h": 25.625
+    }
+  },
+  {
+    "id": "s2aurora",
+    "slot": "aura",
+    "file": "aura_s2aurora",
+    "season": 2,
+    "name": "Krąg zorzy",
+    "nameEn": "Aurora circle",
+    "front": {
+      "x": -7.0,
+      "y": 1.771,
+      "w": 30.0,
+      "h": 31.829,
+      "under": true
+    },
+    "back": {
+      "x": -7.0,
+      "y": -1.644,
+      "w": 30.0,
+      "h": 35.244,
+      "under": true
+    }
+  },
+  {
+    "id": "s3manta",
+    "slot": "wings",
+    "file": "wings_s3manta",
+    "season": 3,
+    "name": "Skrzydła manty",
+    "nameEn": "Manta wings",
+    "front": {
+      "x": -7.0,
+      "y": 4.272,
+      "w": 30.0,
+      "h": 16.071,
+      "under": true
+    },
+    "back": {
+      "x": -7.0,
+      "y": 4.272,
+      "w": 30.0,
+      "h": 16.071
+    }
+  },
+  {
+    "id": "s3pearls",
+    "slot": "halo",
+    "file": "halo_s3pearls",
+    "season": 3,
+    "name": "Perłowa aureola",
+    "nameEn": "Pearl halo",
+    "front": {
+      "x": -0.25,
+      "y": -9.25,
+      "w": 15.25,
+      "h": 8.75
+    },
+    "back": {
+      "x": 1.0,
+      "y": -9.0,
+      "w": 15.25,
+      "h": 8.5
+    }
+  },
+  {
+    "id": "s3poseidon",
+    "slot": "hat",
+    "file": "hat_s3poseidon",
+    "season": 3,
+    "name": "Korona Posejdona",
+    "nameEn": "Crown of Poseidon",
+    "front": {
+      "x": -0.125,
+      "y": -10.375,
+      "w": 15.875,
+      "h": 12.125
+    },
+    "back": {
+      "x": 0.25,
+      "y": -10.375,
+      "w": 15.875,
+      "h": 12.125
+    }
+  },
+  {
+    "id": "s3jelly",
+    "slot": "pet",
+    "file": "pet_s3jelly",
+    "season": 3,
+    "name": "Meduza",
+    "nameEn": "Jellyfish",
+    "front": {
+      "x": -6.875,
+      "y": -1.125,
+      "w": 4.75,
+      "h": 11.125
+    },
+    "back": {
+      "x": 18.125,
+      "y": -0.75,
+      "w": 4.75,
+      "h": 11.0
+    }
+  },
+  {
+    "id": "s3scale",
+    "slot": "shirt",
+    "file": "shirt_s3scale",
+    "season": 3,
+    "name": "Łuskowa zbroja",
+    "nameEn": "Scale armour",
+    "front": {
+      "x": -2.25,
+      "y": 6.0,
+      "w": 20.5,
+      "h": 14.5,
+      "skin": true
+    },
+    "back": {
+      "x": -2.25,
+      "y": 6.0,
+      "w": 20.375,
+      "h": 16.875,
+      "skin": true
+    }
+  },
+  {
+    "id": "s3scale",
+    "slot": "pants",
+    "file": "pants_s3scale",
+    "season": 3,
+    "name": "Łuskowe spodnie",
+    "nameEn": "Scale leggings",
+    "front": {
+      "x": 3.625,
+      "y": 16.625,
+      "w": 8.75,
+      "h": 15.75,
+      "skin": true
+    },
+    "back": {
+      "x": 1.0,
+      "y": 16.625,
+      "w": 14.0,
+      "h": 15.75,
+      "skin": true
+    }
+  },
+  {
+    "id": "s3fins",
+    "slot": "shoes",
+    "file": "shoes_s3fins",
+    "season": 3,
+    "name": "Płetwy",
+    "nameEn": "Flippers",
+    "front": {
+      "x": 0.5,
+      "y": 24.875,
+      "w": 15.0,
+      "h": 7.625,
+      "skin": true
+    },
+    "back": {
+      "x": 1.625,
+      "y": 24.875,
+      "w": 12.75,
+      "h": 7.625,
+      "skin": true
+    }
+  },
+  {
+    "id": "s3coral",
+    "slot": "hands",
+    "file": "hands_s3coral",
+    "season": 3,
+    "name": "Koralowe rękawice",
+    "nameEn": "Coral gauntlets",
+    "front": {
+      "x": -4.375,
+      "y": 11.75,
+      "w": 25.125,
+      "h": 8.875
+    },
+    "back": {
+      "x": -4.75,
+      "y": 11.75,
+      "w": 25.125,
+      "h": 8.75
+    }
+  },
+  {
+    "id": "s3pearls",
+    "slot": "neck",
+    "file": "neck_s3pearls",
+    "season": 3,
+    "name": "Naszyjnik z pereł",
+    "nameEn": "Pearl necklace",
+    "front": {
+      "x": 3.625,
+      "y": 8.25,
+      "w": 8.75,
+      "h": 7.625
+    },
+    "back": {
+      "x": 3.375,
+      "y": 7.875,
+      "w": 9.25,
+      "h": 2.125
+    }
+  },
+  {
+    "id": "s3diver",
+    "slot": "face",
+    "file": "face_s3diver",
+    "season": 3,
+    "name": "Maska nurka",
+    "nameEn": "Diving mask",
+    "front": {
+      "x": 1.625,
+      "y": -9.5,
+      "w": 12.5,
+      "h": 17.25
+    },
+    "back": {
+      "x": 3.5,
+      "y": 1.875,
+      "w": 9.0,
+      "h": 2.5
+    }
+  },
+  {
+    "id": "s3shell",
+    "slot": "back",
+    "file": "back_s3shell",
+    "season": 3,
+    "name": "Muszla na plecach",
+    "nameEn": "Shell on the back",
+    "front": {
+      "x": 1.125,
+      "y": 5.125,
+      "w": 14.0,
+      "h": 13.625,
+      "under": true
+    },
+    "back": {
+      "x": 0.875,
+      "y": 5.125,
+      "w": 14.0,
+      "h": 13.625
+    }
+  },
+  {
+    "id": "s3whirl",
+    "slot": "aura",
+    "file": "aura_s3whirl",
+    "season": 3,
+    "name": "Wir głębin",
+    "nameEn": "Whirl of the deep",
+    "front": {
+      "x": -7.0,
+      "y": -3.408,
+      "w": 30.0,
+      "h": 37.008,
+      "under": true
+    },
+    "back": {
+      "x": -7.0,
+      "y": -0.334,
+      "w": 30.0,
+      "h": 33.934,
+      "under": true
+    }
+  },
+  {
+    "id": "s1ash",
+    "slot": "trail",
+    "file": "trail_s1ash",
+    "season": 1,
+    "name": "Popiół i żar",
+    "nameEn": "Ash and embers",
+    "front": {
+      "x": -1,
+      "y": 26,
+      "w": 18,
+      "h": 7,
+      "under": true
+    },
+    "back": {
+      "x": -1,
+      "y": 26,
+      "w": 18,
+      "h": 7
+    }
+  },
+  {
+    "id": "s2hearts",
+    "slot": "trail",
+    "file": "trail_s2hearts",
+    "season": 2,
+    "name": "Zmrożone serca",
+    "nameEn": "Frozen hearts",
+    "front": {
+      "x": -1,
+      "y": 26,
+      "w": 18,
+      "h": 7,
+      "under": true
+    },
+    "back": {
+      "x": -1,
+      "y": 26,
+      "w": 18,
+      "h": 7
+    }
+  },
+  {
+    "id": "s3bubbles",
+    "slot": "trail",
+    "file": "trail_s3bubbles",
+    "season": 3,
+    "name": "Bąble głębin",
+    "nameEn": "Bubbles of the deep",
+    "front": {
+      "x": -1,
+      "y": 26,
+      "w": 18,
+      "h": 7,
+      "under": true
+    },
+    "back": {
+      "x": -1,
+      "y": 26,
+      "w": 18,
+      "h": 7
+    }
   }
 ]

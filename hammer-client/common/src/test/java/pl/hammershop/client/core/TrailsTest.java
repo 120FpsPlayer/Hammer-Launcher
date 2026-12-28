@@ -33,7 +33,7 @@ class TrailsTest {
             if ("trail".equals(e.getAsJsonObject().get("slot").getAsString())) launcher.add(e.getAsJsonObject().get("id").getAsString());
         }
         assertEquals(List.of("sparkle", "flame", "hearts", "snow", "rainbow", "notes", "electric", "magic", "cherry", "stardust",
-                "souls", "leaves", "fireflies", "shadow", "ocean", "toxic"), Cosmetics.trails().stream().map(Cosmetics.Trail::id).toList());
+                "souls", "leaves", "fireflies", "shadow", "ocean", "toxic", "s1ash", "s2hearts", "s3bubbles"), Cosmetics.trails().stream().map(Cosmetics.Trail::id).toList());
         assertEquals(launcher, Cosmetics.trails().stream().map(Cosmetics.Trail::id).toList());
         Set<String> known = Set.of("end_rod", "flame", "small_flame", "heart", "snowflake", "dust", "note", "electric_spark", "enchant", "firework", "cherry", "soul", "soul_flame", "leaf", "firefly", "ash", "falling_water", "spore");
         for (Cosmetics.Trail t : Cosmetics.trails()) {
@@ -118,11 +118,11 @@ class TrailsTest {
         JsonArray list = new JsonArray();
         for (Cosmetics.Trail t : Cosmetics.trails()) {
             for (String view : new String[] {"front", "back"}) {
-                Path pic = Path.of("..", "..", "hammer-launcher", "src", "renderer", "assets", "cosmetics", t.id() + "-" + view + ".png");
+                Path pic = Path.of("..", "..", "hammer-launcher", "src", "renderer", "assets", "cosmetics", (t.season() > 0 ? "trail_" : "") + t.id() + "-" + view + ".png"); // (a season's files are named by slot and id)
                 assertTrue(Files.isRegularFile(pic), pic.toString());
             }
             list.add(t.id());
         }
-        assertEquals(16, list.size());
+        assertEquals(16 + 3, list.size());
     }
 }

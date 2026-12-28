@@ -30,6 +30,7 @@ size, on a dark and a light background) for looking at them critically.
 
 A new kind of flat item is a new entry in "slots" and one more picture per theme – nothing else here.
 """
+import contextlib
 import json
 import os
 import sys
@@ -178,6 +179,14 @@ def clean(folder, keep, suffixes):
             os.remove(os.path.join(folder, name))
 
 
+def at_its_own(s):
+    """The seasons' shield and trident have twice the texels: what reads their boxes has to know."""
+    if not s.get('season'):
+        return contextlib.nullcontext()
+    import gen_season_items
+    return gen_season_items.fine()
+
+
 def write_mod(data, skins):
     tex_dir = os.path.join(MOD, 'textures', 'item')
     model_dir = os.path.join(MOD, 'models', 'item')
@@ -199,7 +208,9 @@ def write_mod(data, skins):
             write_json(os.path.join(model_dir, name + '.json'), model(s['parent'], name, bow_overrides(s['id']) if bow and name == s['id'] else None))
             kept_models.add(name + '.json')
         if s['made']:
-            for name, value in solid.model(s['id'], s['kind'], s['made']).items():
+            with at_its_own(s):
+                models = solid.model(s['id'], s['kind'], s['made'])
+            for name, value in models.items():
                 solid.write_model(os.path.join(model_dir, name + '.json'), value)
                 kept_models.add(name + '.json')
         write_json(os.path.join(item_dir, s['id'] + '.json'), item_definition(s['id'], solid.USED[s['kind']][0] if s['made'] else bow))
@@ -207,7 +218,8 @@ def write_mod(data, skins):
     clean(tex_dir, kept_tex, ('.png', '.png.mcmeta'))
     clean(model_dir, kept_models, ('.json',))
     clean(item_dir, kept_items, ('.json',))
-    write_json(os.path.join(MOD, 'itemskins.json'), {slot['id']: [s['id'] for s in skins if s['slot'] == slot['id']] for slot in data['slots']})
+    # (the seasons' own stand in the lists too – „season” says which they are: never offered, only shown to who has them)
+    write_json(os.path.join(MOD, 'itemskins.json'), {**{slot['id']: [s['id'] for s in skins if s['slot'] == slot['id']] for slot in data['slots']}, 'season': {s['id']: s['season'] for s in skins if s.get('season')}})
 
 
 def write_launcher(data, skins):
@@ -215,10 +227,14 @@ def write_launcher(data, skins):
     kept = {'itemskins.json'}
     out = []
     for s in skins:
-        frames = solid.pictures(s['kind'], s['made'], SIZE * TILE) if s['made'] else [f.resize((SIZE * TILE, SIZE * TILE), Image.NEAREST) for f in s['textures'][s['id']]]
+        with at_its_own(s):
+            drawn = solid.pictures(s['kind'], s['made'], SIZE * TILE) if s['made'] else None
+        frames = drawn if s['made'] else [f.resize((SIZE * TILE, SIZE * TILE), Image.NEAREST) for f in s['textures'][s['id']]]
         strip(frames, horizontal=True).save(os.path.join(LAUNCHER, s['id'] + '.png'), optimize=True)
         kept.add(s['id'] + '.png')
         entry = {'id': s['id'], 'slot': s['slot'], 'name': s['name'], 'nameEn': s['nameEn'], 'full': s['full'], 'fullEn': s['fullEn']}
+        if s.get('season'):
+            entry['season'] = s['season']
         if len(frames) > 1:
             entry['frames'] = len(frames)
             entry['frameMs'] = s['frametime'] * 50
@@ -270,13 +286,15 @@ def main():
                 raise ValueError(f'bad or repeated id {sid}')
             ids.add(sid)
     skins = build(data)
+    import gen_season_items  # the same six kinds in the look of every season
+    skins += gen_season_items.skins(data['slots'])
     write_mod(data, skins)
     if not MOD_ONLY:
         write_launcher(data, skins)
     if '--sheet' in sys.argv:
         sheet(skins, sys.argv[sys.argv.index('--sheet') + 1])
     moving = sum(1 for s in skins if len(s['textures'][s['id']]) > 1)
-    print(f"{len(skins)} item skins ({len(data['slots'])} slots × {len(data['themes'])} themes, {moving} moving) → mod" + ('' if MOD_ONLY else ' and launcher'))
+    print(f"{len(skins)} item skins ({len(data['slots'])} slots × {len(data['themes']) + len(gen_season_items.THEMES)} themes, {moving} moving) → mod" + ('' if MOD_ONLY else ' and launcher'))
 
 
 if __name__ == '__main__':

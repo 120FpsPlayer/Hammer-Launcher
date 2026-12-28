@@ -80,7 +80,11 @@ public final class Cosmetics {
     public record TrailParticle(String type, int every, int count, float size, int[] colors) {
     }
 
-    public record Trail(String id, List<TrailParticle> particles) {
+    public record Trail(String id, List<TrailParticle> particles, int season) {
+        /** A trail that no season gave. */
+        public Trail(String id, List<TrailParticle> particles) {
+            this(id, particles, 0);
+        }
     }
 
     /** Where a part hangs: on the player's head or body, or in a pet's own frame (a pet goes its own way). */
@@ -434,6 +438,16 @@ public final class Cosmetics {
     /** Every trail, in the order of the file. */
     public static List<Trail> trails() {
         return List.copyOf(catalog().trails.values());
+    }
+
+    /**
+     * What a thing is called, from the language files: "cosmetic.&lt;id&gt;"; a season's by its slot too ("cosmetic.pet_s1phoenix"),
+     * because its id stands in several.
+     */
+    public static String called(String slot, String id) {
+        Item item = item(slot, id);
+        Trail trail = item == null && TRAIL.equals(slot) ? trail(id) : null;
+        return Hammer.t("cosmetic." + (item != null ? item.file : trail != null && trail.season > 0 ? TRAIL + "_" + id : id));
     }
 
     /** An id of a cosmetic of this slot – anything else is null. */
@@ -1130,7 +1144,7 @@ public final class Cosmetics {
                     particles.add(new TrailParticle(po.get("type").getAsString(), Math.max(1, po.get("every").getAsInt()), count, size, colors));
                 }
                 String id = o.get("id").getAsString();
-                trails.put(id, new Trail(id, List.copyOf(particles)));
+                trails.put(id, new Trail(id, List.copyOf(particles), (int) number(o, "season", 0)));
             }
         }
         return new Catalog(Collections.unmodifiableMap(items), Collections.unmodifiableMap(byId), Collections.unmodifiableMap(capes), Collections.unmodifiableMap(trails));

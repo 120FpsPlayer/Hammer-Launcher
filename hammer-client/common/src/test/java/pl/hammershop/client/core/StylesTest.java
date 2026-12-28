@@ -39,6 +39,17 @@ class StylesTest {
             assertTrue(Config.UNLOCK_SLOTS.contains(slot), slot);
         }
         assertNull(Styles.valid(Styles.TITLE, "entrance_portal"));
+        // what the seasons gave is known, but in none of the lists of what one can get
+        assertEquals(List.of(2, 1, 2), List.of(Styles.TITLE, Styles.ENTRANCE, Styles.SPRAY).stream().map(slot -> Styles.ofSeasons(slot).size() / 3).toList());
+        for (String slot : List.of(Styles.TITLE, Styles.ENTRANCE, Styles.SPRAY)) {
+            for (Map.Entry<String, Integer> e : Styles.ofSeasons(slot).entrySet()) {
+                assertEquals(e.getKey(), Styles.valid(slot, e.getKey()));
+                assertEquals(e.getValue(), Styles.season(slot, e.getKey()));
+                assertTrue(e.getKey().startsWith(slot + "_s" + e.getValue()), e.getKey());
+                assertFalse(Styles.TITLES.contains(e.getKey()) || Styles.ENTRANCES.contains(e.getKey()) || Styles.SPRAYS.contains(e.getKey()), e.getKey());
+            }
+        }
+        assertEquals(0, Styles.season(Styles.TITLE, "title_boss"));
     }
 
     @Test
