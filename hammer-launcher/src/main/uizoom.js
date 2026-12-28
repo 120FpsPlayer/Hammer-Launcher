@@ -16,6 +16,21 @@ function uiZoom(width, height) {
   return Math.min(MAX, Math.floor(k * 20 + 1e-6) / 20);
 }
 
+const START = { width: 1360, height: 820 };
+const LEAST = { width: 1040, height: 660 }; // (the window's own minimum – main.js)
+
+/**
+ * The size the window opens in: roomy where the screen has the place, and always whole on a small one – GRAJ stands in
+ * the dock at the foot of the window, so nothing of it may hang below a 1366×768 laptop's screen.
+ */
+function startSize(workArea) {
+  const fit = (side) => {
+    const room = Number(workArea?.[side]);
+    return Number.isFinite(room) && room > 0 ? Math.max(LEAST[side], Math.min(START[side], Math.floor(room) - 24)) : START[side];
+  };
+  return { width: fit('width'), height: fit('height') };
+}
+
 /** Keeps a window's zoom right while it is resized, maximised or moved to another screen. → fit(), for the first time. */
 function keepZoom(win) {
   const fit = () => {
@@ -29,4 +44,4 @@ function keepZoom(win) {
   return fit;
 }
 
-module.exports = { uiZoom, keepZoom, REF, MAX };
+module.exports = { uiZoom, keepZoom, startSize, REF, MAX, START, LEAST };

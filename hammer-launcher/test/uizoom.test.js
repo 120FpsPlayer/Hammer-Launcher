@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { EventEmitter } = require('node:events');
-const { uiZoom, keepZoom } = require('../src/main/uizoom');
+const { uiZoom, keepZoom, startSize, LEAST } = require('../src/main/uizoom');
 
 test('the usual windows stay as they are, a big one grows – by the smaller side, never more than twice', () => {
   for (const [w, h] of [[1040, 660], [1240, 780], [1366, 768], [1600, 900], [1680, 940], [2560, 900], [1000, 2000]]) assert.equal(uiZoom(w, h), 1, `${w}×${h}`);
@@ -15,6 +15,16 @@ test('the usual windows stay as they are, a big one grows – by the smaller sid
   for (const bad of [NaN, undefined, 0, -5]) assert.equal(uiZoom(bad, 900), 1);
   // what is left for the page is never smaller than the size the interface was drawn for
   for (let w = 1040; w < 4000; w += 37) for (let h = 660; h < 2200; h += 41) { const k = uiZoom(w, h); if (k > 1 && k < 2) assert.ok(w / k >= 1680 - 1 && h / k >= 940 - 1, `${w}×${h} at ${k}`); }
+});
+
+test('the window opens whole on a small laptop and roomy on a bigger screen', () => {
+  assert.deepEqual(startSize({ width: 1920, height: 1032 }), { width: 1360, height: 820 });
+  assert.deepEqual(startSize({ width: 1366, height: 728 }), { width: 1342, height: 704 }, 'a 1366×768 screen with the taskbar');
+  assert.deepEqual(startSize({ width: 1280, height: 672 }), { width: 1256, height: 660 }, 'never under the window\'s minimum');
+  assert.deepEqual(startSize({ width: 800, height: 560 }), LEAST);
+  assert.deepEqual(startSize(null), { width: 1360, height: 820 });
+  const main = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'src', 'main', 'main.js'), 'utf8');
+  assert.match(main, new RegExp(`minWidth: ${LEAST.width},\\s+minHeight: ${LEAST.height},`), 'the same minimum as the window has');
 });
 
 test('the zoom follows the window: maximised, back again, a new page; not touched when it is right or the window is gone', () => {

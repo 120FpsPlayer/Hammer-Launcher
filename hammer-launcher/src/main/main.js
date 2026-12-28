@@ -29,7 +29,7 @@ const { updateSupport, updatesBase } = require('./selfupdate');
 const { noticeText } = require('./updatenotice');
 const { shortcutFromArgs, shortcutArgs, joinArgs, launchTarget, shortcutName, jumpList } = require('./shortcuts');
 const { friendsStarted, friendNote } = require('./friendnotice');
-const { keepZoom } = require('./uizoom');
+const { keepZoom, startSize } = require('./uizoom');
 const { createOverlayNotes } = require('./overlaynote');
 const { plan: planGifts } = require('./giftnotice');
 const { freeName } = require('./fsutil');
@@ -514,8 +514,7 @@ if (!app.requestSingleInstanceLock()) {
     windowAsked = false;
     windowReady = false;
     win = new BrowserWindow({
-      width: 1240,
-      height: 780,
+      ...startSize(screen.getPrimaryDisplay()?.workAreaSize), // roomy, and whole on a small screen (uizoom.js)
       minWidth: 1040,
       minHeight: 660,
       frame: false,
