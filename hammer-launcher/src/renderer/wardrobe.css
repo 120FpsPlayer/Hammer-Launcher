@@ -88,6 +88,8 @@ button.wd-status:hover{background:rgba(var(--glow),.26)}
 .wd-tile.k-item .isk-pic{width:66px;height:66px}
 .wd-tile.k-title,.wd-grid.titles .wd-tile{height:92px}
 .wd-tile.k-title .ttl-img{max-width:100%;height:auto;max-height:28px}
+.wd-tile.k-title .wd-pic{position:static}
+.wd-tile.k-title .wd-lock{right:9px;top:auto;bottom:10px}
 .wd-tile.k-title .ttl-word{font-size:12px;font-weight:800;color:var(--accent-hi)}
 .wd-tile.k-entrance .ent-pic img,.wd-tile.k-spray .spr-pic img{width:100%;height:100%;object-fit:contain}
 .wd-tile.k-entrance .wd-pic,.wd-tile.k-spray .wd-pic{overflow:hidden;border-radius:10px}
@@ -514,6 +516,7 @@ button.sn-slot{cursor:pointer}
 /* (nine tabs in one line: only the open one keeps its icon) */
 @media (max-width:1700px){.wd-panel .wd-tabs{flex-wrap:nowrap;gap:4px}.wd-panel .wd-tabs .wd-tab{flex:1 0 auto;justify-content:center;padding:0 7px;font-size:11.4px}.wd-panel .wd-tabs .wd-tab:not(.on)>:is(svg.i,.isk-mark){display:none}}
 @media (max-width:1240px){
+  :is(.shop-hero-text,.sn-text) p{max-width:230px;color:var(--text)}
   .wd-page{--panel-w:clamp(556px,50vw,640px)}
   .wd-panel .wd-tabs{gap:3px}
   .wd-panel .wd-tabs .wd-tab{padding:0 5px;font-size:11px}
@@ -552,7 +555,12 @@ button.sn-slot{cursor:pointer}
 @media (max-height:700px){
   .wd-page{--dock-h:86px}
   .shop-hero-text h1{font-size:28px}
-  .rf-text h1{font-size:27px}
+  .rf-text h1{font-size:25px}
+  .rf-text p{margin-top:2px;font-size:12px}
+  .rf-pick{margin-top:7px;height:42px}
+  .rf-pick-pic{width:30px;height:30px}
+  .rf-pick-pic>*,.rf-pick-pic img{max-width:30px;max-height:30px}
+  .rf-pick-pic .isk-pic{width:30px;height:30px}
   .shop-dock{height:142px;padding:10px 13px}
   .shop-podium.main .shop-plate{transform:translate(-50%,3px);padding:6px 17px 7px}
   .shop-podium.main .shop-plate>b{font-size:16px}

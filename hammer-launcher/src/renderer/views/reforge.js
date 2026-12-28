@@ -98,11 +98,20 @@
         const behind = kind === 'cape' || kind === 'back';
         const yaw = (spot?.yaw ?? (where === 'left' ? 0.25 : -0.25)) + (behind ? Math.PI : 0);
         const pose = ui().ITEM_KINDS.includes(kind) ? 'hero' : 'stand';
+        // (in a small window the raised thing would go under the menu and the title: both figures are then a little smaller,
+        // the left one stands further in)
+        const anchor = spot && (() => {
+          const at = spot.anchor();
+          const pic = HS.figure3d.pictureBox();
+          if (!pic || !ui().ITEM_KINDS.includes(split(picked)[0])) return at;
+          const h = at.h * (innerHeight < 700 ? 0.84 : 1);
+          return { ...at, h, ...(where === 'left' && { x: Math.max(at.x, (104 + h * pic.h * 0.62 - pic.x) / pic.w) }) };
+        });
         if (views[where]) (views[where].set(look), views[where].turn(yaw), views[where].pose(pose));
         else
           views[where] = HS.figure3d.mount(boxes[where], {
             skin: { src: skinNow.src, slim: skinNow.slim, fallback: ui().mannequin() }, look, yaw, pose, drag: true, open: 0.75,
-            ...(spot ? { anchor: spot.anchor, light: spot.light } : { at: [where === 'left' ? 0.17 : 0.85, 0.68], fill: 0.34 }),
+            ...(spot ? { anchor, light: spot.light } : { at: [where === 'left' ? 0.17 : 0.85, 0.68], fill: 0.34 }),
             // (no WebGL: the flat figure; the picked colours only as a light round it – the game shows the rest)
             fallback: ({ size, look: worn }) => h('div.rf-flat', ui().flatFigure(skinNow, worn, size, worn.cape || worn.back ? 'back' : 'front')),
           });
