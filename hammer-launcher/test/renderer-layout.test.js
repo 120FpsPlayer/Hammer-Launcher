@@ -746,21 +746,22 @@ ui('Graj on a screen with Windows\' scaling: the figure is as tall as the place 
     await withLauncher({ scale }, async ({ page, until }) => {
       const measure = () =>
         page.evaluate(() => {
-          const pic = document.querySelector('.home-figure canvas');
-          const plate = document.querySelector('.home-plate').getBoundingClientRect();
-          const box = pic.getBoundingClientRect();
-          return { want: HS.scene.figure('graj').h, feet: HS.scene.figure('graj').y, tall: box.height, bottom: box.bottom, top: box.top, plate: plate.bottom, pixels: pic.height };
+          // (js/figure3d.js says where the player stands: the picture itself is bigger – wings, a pet, the glow)
+          const host = document.querySelector('.home-figure');
+          const px = (name) => parseFloat(host.style.getPropertyValue(name));
+          const top = host.getBoundingClientRect().top;
+          return { want: HS.scene.figure('graj').h, feet: HS.scene.figure('graj').y, tall: 32 * px('--fig-s'), bottom: top + px('--fig-y'), top: top + px('--fig-head'), plate: document.querySelector('.home-plate').getBoundingClientRect().bottom, pixels: host.querySelector('canvas').height };
         });
-      await until(() => Boolean(document.querySelector('.home-figure canvas')));
+      await until(() => Boolean(document.querySelector('.home-figure canvas') && document.querySelector('.home-figure').style.getPropertyValue('--fig-s')));
       const small = await measure();
-      assert.ok(Math.abs(small.tall / small.want - 1.05) < 0.02, `${small.tall} for ${small.want} at ${scale}`);
+      assert.ok(Math.abs(small.tall / small.want - 1) < 0.02, `${small.tall} for ${small.want} at ${scale}`);
       assert.ok(Math.abs(small.bottom - small.feet) < 3, 'the feet stand on the ground');
       assert.ok(small.plate <= small.top + small.tall * 0.12, 'the nickname is over the head');
       // the window is made much bigger: the same, and drawn again with more pixels
       await page.setViewportSize({ width: 1765, height: 965 });
       await until((was) => document.querySelector('.home-figure canvas')?.height > was, small.pixels);
       const big = await measure();
-      assert.ok(big.want > small.want * 1.2 && Math.abs(big.tall / big.want - 1.05) < 0.02, `${big.tall} for ${big.want} at ${scale}`);
+      assert.ok(big.want > small.want * 1.2 && Math.abs(big.tall / big.want - 1) < 0.02, `${big.tall} for ${big.want} at ${scale}`);
       assert.equal(await page.locator('.home-figure canvas').count(), 1);
     });
 });
