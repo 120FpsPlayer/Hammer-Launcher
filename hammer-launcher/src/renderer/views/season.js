@@ -74,7 +74,7 @@
     if (r.type === 'hammers') return h('span.sn-coins', ui().coin(size > 70 ? '.xl' : '.lg'), h('b', fmt.num(r.amount)));
     if (r.type === 'item') return r.image ? h('img.sn-img', { src: r.image, alt: '', draggable: 'false' }) : icon('gift');
     const flat = () => h(`span.sn-flat.k-${r.kind}`, ui().pic(entry(r), size));
-    if (!ui().seasonOf(r.key)) return flat();
+    if (!ui().seasonOf(r.key) || r.kind === 'title') return flat(); // (a title is a strip of letters: its own picture is wider)
     const img = h('img.sn-img', { src: `assets/season/${r.kind}-${r.id}.webp`, alt: '', draggable: 'false' });
     img.addEventListener('error', () => img.replaceWith(flat()), { once: true });
     return img;

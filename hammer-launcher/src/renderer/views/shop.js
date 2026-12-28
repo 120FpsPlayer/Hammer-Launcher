@@ -229,17 +229,20 @@
     const own = ownName(e);
     return own ? h(tag, own) : HS.raw(h(tag, { title: e.name }, e.name));
   }
+  /** A thing's whole name: „Anielskie skrzydła”, „Smuga: Ogień”, „Peleryna Mróz” – a season's thing already has it („Skrzydła Feniksa”). */
+  function fullName(kind, c) {
+    if (c.season) return c.full ?? c.name;
+    return kind === 'cape' ? `Peleryna ${c.name}` : kind === 'wings' ? `${c.name} skrzydła` : kind === 'halo' ? `${c.name} aureola` : kind === 'trail' ? `Smuga: ${c.name}` : (c.full ?? c.name);
+  }
   function ownName(e) {
     if (e.kind === 'exclusive') return null;
     if (e.kind === 'emote') return EMOTES[e.id]?.[0] ?? null;
     if (e.kind === 'sky') return SKIES[e.id] ?? null;
     if (e.kind === 'spray') return FREE_SPRAYS[e.id] ?? SPRAYS[e.id] ?? null;
     if (isMaker(e)) return MAKERS[e.id];
-    if (e.kind === 'cape') return capeInfo(e.id) ? `Peleryna ${capeInfo(e.id).name}` : null;
+    if (e.kind === 'cape') return capeInfo(e.id) ? fullName('cape', capeInfo(e.id)) : null;
     const c = cosInfo(e.kind, e.id);
-    if (!c) return null;
-    if (ITEM_KINDS.includes(e.kind)) return c.full ?? c.name; // „Ognisty miecz”
-    return e.kind === 'wings' ? `${c.name} skrzydła` : e.kind === 'halo' ? `${c.name} aureola` : e.kind === 'trail' ? `Smuga: ${c.name}` : c.name;
+    return c ? fullName(e.kind, c) : null; // („Ognisty miecz” of an item skin is its `full`)
   }
   /** The plain text of a name – for a toast or a title. */
   const nameText = (e) => ownName(e) ?? e.name;
@@ -1239,5 +1242,5 @@
     query = words;
     HS.go('catalog');
   }
-  HS.shopUi = { coin, coins, load, current, entryOf, editionOf, onShelf, hasIt, itemDialog, openPacks, openCatalog, plusCard, pic, cosPic, aboutOf, seasonOf, kindOf, figureOf, flatFigure, leaves, loadLists, skinForPreview, drawPill, nameText, kindLabel, EMOTES, SKIES, SPRAYS, FREE_SPRAYS, ITEM_KINDS, WORN_KINDS, KINDS_OF_STYLE, stylePic, titlePic, nameTag, entrancePic, sprayPic, styleStage, SPRAY_HOW, BACK_PICS, itemSkinPic, itemMark, DUO_EMOTES, duoMark, fx, supportDialog, supportButton, supportEnded, supportOf, emoteStage, emoteAbout, mannequin };
+  HS.shopUi = { fullName, coin, coins, load, current, entryOf, editionOf, onShelf, hasIt, itemDialog, openPacks, openCatalog, plusCard, pic, cosPic, aboutOf, seasonOf, kindOf, figureOf, flatFigure, leaves, loadLists, skinForPreview, drawPill, nameText, kindLabel, EMOTES, SKIES, SPRAYS, FREE_SPRAYS, ITEM_KINDS, WORN_KINDS, KINDS_OF_STYLE, stylePic, titlePic, nameTag, entrancePic, sprayPic, styleStage, SPRAY_HOW, BACK_PICS, itemSkinPic, itemMark, DUO_EMOTES, duoMark, fx, supportDialog, supportButton, supportEnded, supportOf, emoteStage, emoteAbout, mannequin };
 })();

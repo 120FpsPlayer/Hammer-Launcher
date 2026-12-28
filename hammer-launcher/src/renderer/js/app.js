@@ -120,7 +120,10 @@
         h('span.nav-text', r.label),
         mark[r.id]?.() ?? null,
       );
+    // (drawn anew also by itself – a badge, a reward of the season: whoever walks it with the keyboard stays where they are)
+    const held = nav.contains(document.activeElement) ? document.activeElement.dataset.page : null;
     clear(nav, RAIL.filter((r) => !r.low).map(item), h('div.nav-gap', { 'aria-hidden': 'true' }), RAIL.filter((r) => r.low).map(item));
+    if (held) nav.querySelector(`.nav-item[data-page="${held}"]`)?.focus();
     drawTabs();
   }
   /** The tabs of the place that is open – nothing for a place with one page. */
@@ -129,7 +132,8 @@
     // (the instance's own page has tabs of its own)
     subtabs.hidden = list.length < 2 || !list.some((t) => (t.on ? t.on() : t.page === current));
     if (subtabs.hidden) return clear(subtabs);
-    return clear(
+    const held = subtabs.contains(document.activeElement) ? document.activeElement.dataset.tab : null;
+    clear(
       subtabs,
       list.map((t) => {
         const on = Boolean(t.on ? t.on() : t.page === current);
@@ -145,6 +149,8 @@
         );
       }),
     );
+    if (held) subtabs.querySelector(`.subtab[data-tab="${CSS.escape(held)}"]`)?.focus();
+    return undefined;
   }
   // ← → walk the tabs (the usual keyboard of a row of tabs)
   subtabs.addEventListener('keydown', (e) => {

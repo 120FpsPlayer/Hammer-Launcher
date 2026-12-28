@@ -77,6 +77,7 @@
     inside('shop-packs', 'shop', 'coins', 'Hammer+ i młotki', 'kup mlotki paczki subskrypcja oferty', () => HS.shopUi.openPacks());
     inside('mods-installed', 'mods', 'check', 'Zainstalowane', 'zainstalowane mody aktualizuj wylacz usun', () => (HS.modsUi.open('installed'), HS.go('mods')));
     inside('mods-bundles', 'mods', 'layers', 'Zestawy', 'zestawy modow gotowe', () => (HS.modsUi.open('bundles'), HS.go('mods')));
+    inside('skin-skins', 'skin', 'user', 'Skórki', 'skorka skin postac wyglad steve alex wgraj skorke', () => HS.skinUi.open('skins'));
     inside('skin-capes', 'skin', 'crown', 'Peleryny', 'peleryna cape', () => HS.skinUi.open('capes'));
     inside('skin-clothes', 'skin', 'shirt', 'Ubrania', 'koszulka bluza spodnie buty rekawiczki ubranie', () => HS.skinUi.open('extras', 'shirt'));
     inside('skin-extras', 'skin', 'feather', 'Dodatki', 'skrzydla czapka zwierzak okulary plecak kosmetyki', () => HS.skinUi.open('extras', 'wings'));

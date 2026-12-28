@@ -255,7 +255,7 @@
      * Every tile is made of one of these: { key '<kind>/<id>', kind, id, name, kindName, own (for good), lent (Hammer+
      * wears it now), free, locked, active, pic(), wear(el), sub?, title? }. The place's „without” tile has id ''.
      */
-    const cosName = (c) => (c.slot === 'wings' ? `${c.name} skrzydła` : c.slot === 'halo' ? `${c.name} aureola` : c.slot === 'trail' ? `Smuga: ${c.name}` : (c.full ?? c.name));
+    const cosName = (c) => HS.shopUi.fullName(c.slot, c);
     const owns = (slot, id) => (looks.owned?.[slot] ?? codes.unlocked?.[slot] ?? []).includes(id);
     function put(el, slot, value) {
       return HS.busy(el, async () => {
@@ -287,7 +287,7 @@
       const own = (hammer.owned ?? []).includes(c.id);
       const lent = !own && !c.free && hammer.plus && inSet(hammer.inPlus, c.id);
       return {
-        key: `cape/${c.id}`, kind: 'cape', id: c.id, name: c.name, full: `Peleryna ${c.name}`, kindName: c.frames ? 'Ruchoma peleryna' : 'Peleryna', own, lent, free: c.free, locked: !own && !lent && !c.free, active: worn()?.kind === 'hammer' && worn().id === c.id, cls: 'k-cape', look: c.id,
+        key: `cape/${c.id}`, kind: 'cape', id: c.id, name: c.name, full: HS.shopUi.fullName('cape', c), kindName: c.frames ? 'Ruchoma peleryna' : 'Peleryna', own, lent, free: c.free, locked: !own && !lent && !c.free, active: worn()?.kind === 'hammer' && worn().id === c.id, cls: 'k-cape', look: c.id,
         pic: () => HS.capeView(`assets/capes/${c.id}.png`, 72, { frames: c.frames ?? 1, fps: c.fps ?? 10 }), wear: (el) => wearHammer(el, c.id, `Założono pelerynę „${c.name}”.`), moving: Boolean(c.frames), title: `Załóż pelerynę „${c.name}”`,
       };
     }

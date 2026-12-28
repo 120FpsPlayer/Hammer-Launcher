@@ -76,7 +76,8 @@ ui('the rail: eight places, their tabs, every page under the same id as before, 
     // every place opens, and its own icon is the lit one
     for (const [id] of rail) {
       await page.locator(`.nav-item[data-page="${id}"]`).click();
-      assert.equal(await activePage(page), id);
+      // (the Sklep opens on „Sezon” – HS.views.shop.front)
+      assert.equal(await activePage(page), id === 'shop' ? 'season' : id);
       assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.nav-item.active')].map((x) => x.dataset.page)), [id]);
     }
     // the places with more than one page: tabs over the page, the open one lit; ← → walk them
@@ -94,9 +95,9 @@ ui('the rail: eight places, their tabs, every page under the same id as before, 
     }
     await page.locator('.nav-item[data-page="home"]').click();
     assert.deepEqual(await tabs(), [], 'a place with one page has no tabs');
-    // a helper adds a tab to a place – the way the Sklep gets its „Sezon”
-    await page.evaluate(() => (HS.nav.addTab('shop', { id: 'a', page: 'shop', label: 'Witryna', order: 2 }), HS.nav.addTab('shop', { id: 'b', label: 'Druga', order: 1, on: () => window.__second, go: () => ((window.__second = true), HS.nav.drawTabs()) }), HS.go('shop')));
-    assert.deepEqual(await tabs(), ['Druga', 'Witryna*']);
+    // a helper adds a tab to a place
+    await page.evaluate(() => (HS.nav.addTab('skin', { id: 'a', page: 'skin', label: 'Szafa', order: 2 }), HS.nav.addTab('skin', { id: 'b', label: 'Druga', order: 1, on: () => window.__second, go: () => ((window.__second = true), HS.nav.drawTabs()) }), HS.go('skin')));
+    assert.deepEqual(await tabs(), ['Druga', 'Szafa*']);
     // every page of before opens under its id – the ones that moved into the instance as its tabs
     for (const [id, tab] of [['mods', 'Mody'], ['worlds', 'Światy'], ['gallery', 'Zrzuty']]) {
       await page.evaluate((x) => HS.go(x), id);
@@ -359,7 +360,7 @@ ui('Szukaj: Ctrl+K and the field in the title bar open it; typing finds pages wi
     // the field in the title bar; no Polish marks needed, words in any order, a slip of a letter forgiven
     await page.locator('#tb-search').click();
     await page.locator('.palette').waitFor();
-    for (const [typed, found] of [['swiaty', 'Światy'], ['skorka', 'Skórka'], ['galeria', 'Galeria'], ['zglos blad', 'Zgłoś błąd'], ['instancja nowa', 'Nowa instancja'], ['screeny', 'Galeria'], ['tnie', 'Optymalizacja'], ['logi', 'Konsola']]) {
+    for (const [typed, found] of [['swiaty', 'Światy'], ['skorka', 'Skórki'], ['szafa', 'Szafa'], ['battle pass', 'Sezon'], ['galeria', 'Galeria'], ['zglos blad', 'Zgłoś błąd'], ['instancja nowa', 'Nowa instancja'], ['screeny', 'Galeria'], ['tnie', 'Optymalizacja'], ['logi', 'Konsola']]) {
       await page.locator('.pal-input').fill(typed);
       await until((want) => document.querySelector('.pal-row.on .pal-txt b')?.textContent === want, found);
     }
@@ -775,6 +776,8 @@ ui('Graj: the dock with GRAJ, „Wróć do gry”, friends in a game and one car
 
     // „Wróć do gry”: the instances played last (the picked one is the dock itself); one click plays
     assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.recent')].map((b) => b.getAttribute('aria-label'))), ['Graj: Survival z ekipą', 'Graj: Fabulously Optimized', 'Graj: PvP 1.8.9']);
+    // (in a narrower window the season's bar takes its place)
+    await page.setViewportSize({ width: 1366, height: 768 });
     await page.locator('.recent[data-id="survival"]').click();
     assert.deepEqual(await until(() => window.__launched.length && window.__launched), [['survival', null]]);
     await page.evaluate(() => window.__emit('game:state', { instanceId: 'survival', state: 'running' }));

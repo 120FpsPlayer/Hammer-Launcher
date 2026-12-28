@@ -91,6 +91,7 @@ button.wd-status:hover{background:rgba(var(--glow),.26)}
 .wd-tile.k-title .ttl-img{max-width:100%;height:auto;max-height:28px}
 .wd-tile.k-title .wd-pic{position:static}
 .wd-tile.k-title .wd-lock{right:9px;top:auto;bottom:10px}
+.wd-tile.k-title .wd-season{display:none}
 .wd-tile.k-title .ttl-word{font-size:12px;font-weight:800;color:var(--accent-hi)}
 .wd-tile.k-entrance .ent-pic img,.wd-tile.k-spray .spr-pic img{width:100%;height:100%;object-fit:contain}
 .wd-tile.k-entrance .wd-pic,.wd-tile.k-spray .wd-pic{overflow:hidden;border-radius:10px}
@@ -451,6 +452,7 @@ button.sn-slot{cursor:pointer}
 .sn-mini .gbar>i{background:linear-gradient(90deg,var(--s2),var(--s1))}
 .sn-mini-prize{flex:none;width:44px;height:44px}
 .sn-mini-prize img{max-width:36px;max-height:34px}
+.sn-mini-prize .ttl-img{max-width:42px;height:auto}
 .sn-mini-prize .sn-coins{font-size:11px;gap:3px;flex-direction:column}
 .sn-mini-wait{flex:none;display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 11px;border-radius:12px;font-size:13px;color:var(--accent-ink);background:linear-gradient(180deg,#ffe3a6,#ff9d3c);text-shadow:none;animation:sn-glow 1.9s ease-in-out infinite}
 .sn-mini-wait svg.i{width:13px;height:13px}

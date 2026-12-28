@@ -141,8 +141,7 @@ async function withLauncher({ patch = null, width = 1240, height = 780, context 
     const debug = () => page.evaluate(() => window.HS.emoteFigure.debug());
     /** The Sklep's window of an emote. */
     const openEmote = async (id) => {
-      await page.evaluate(() => window.HS.go('shop'));
-      await page.locator('.shop-tab[data-tab="emote"]').click();
+      await page.evaluate(() => window.HS.shopUi.openCatalog('emote'));
       await page.locator(`.shop-item[data-key="emote/${id}"]`).click();
     };
     /** What a picture on the page shows: how many pixels are painted, and a number that changes when the picture does. */
@@ -296,26 +295,26 @@ ui('with less motion asked for by the system: one telling frame, no loop', async
   });
 });
 
-ui('Skórka → „Emotki”: every emote has its figure and opens its window – a free one and a locked one', async () => {
+ui('Szafa → „Emotki”: every emote has its figure and opens its window – a free one and a locked one', async () => {
   await withLauncher({}, async ({ page, until }) => {
-    await page.evaluate(() => window.HS.go('skin'));
-    await page.locator('.wr-tab[data-tab="emotes"]').click();
-    await page.locator('.hemote').first().waitFor();
-    const tiles = await page.locator('.hemote').count();
-    assert.equal(tiles, Object.keys(RIGS.emotes).length, 'every emote is on the page');
-    await until((n) => document.querySelectorAll('.hemote .hemote-ico.has-fig canvas.emote-still').length === n, tiles);
+    await page.evaluate(() => window.HS.skinUi.open('emotes'));
+    await page.locator('.wd-tile.k-emote').first().waitFor();
+    const tiles = await page.locator('.wd-tile.k-emote').count();
+    // (what a season gives is here only once it is won)
+    assert.equal(tiles, await page.evaluate((ids) => ids.filter((id) => !window.HS.shopUi.seasonOf(`emote/${id}`)).length, Object.keys(RIGS.emotes)), 'every emote is on the page');
+    await until((n) => document.querySelectorAll('.wd-tile .hemote-ico.has-fig canvas.emote-still').length === n, tiles);
     // a free one: the window with the figure and how to play it
-    await page.locator('.hemote[data-emote="nod"]').click();
+    await page.locator('.wd-tile[data-thing="emote/nod"]').click();
     await page.locator('.emote-view .shop-stage.live .emote-canvas').waitFor();
     assert.equal(await page.locator('.emote-view .shop-buy-own b').textContent(), 'Masz ją');
     await until(() => window.HS.emoteFigure.debug().looping);
     await page.keyboard.press('Escape');
     // the free duo emote: with Hammer Bot
-    await page.locator('.hemote[data-emote="highfive"]').click();
+    await page.locator('.wd-tile[data-thing="emote/highfive"]').click();
     await page.locator('.emote-view .shop-stage.live .emote-stage.duo').waitFor();
     await page.keyboard.press('Escape');
     // a locked one: the Sklep's window, the same stage and the price
-    await page.locator('.hemote.locked[data-emote="jacks"]').click();
+    await page.locator('.wd-tile.locked[data-thing="emote/jacks"]').click();
     await page.locator('.shop-buy .shop-stage.live .emote-canvas').waitFor();
     await page.locator('.shop-buy-price').waitFor();
   });
