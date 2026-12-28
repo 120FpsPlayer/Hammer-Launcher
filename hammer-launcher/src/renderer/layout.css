@@ -31,7 +31,7 @@
 :root.fx-hold .tb-dev strong{animation-play-state:paused}
 @media (prefers-reduced-motion:reduce){.tb-dev strong{animation:none}}
 .tb-drag{flex:1;height:100%;min-width:8px}
-.tb-extra{flex:none;display:flex;align-items:center;gap:9px;height:100%;-webkit-app-region:no-drag}
+.tb-extra{flex:0 1 auto;min-width:0;display:flex;align-items:center;gap:9px;height:100%;-webkit-app-region:no-drag}
 .tb-extra .glass{--g-blur:14px;box-shadow:inset 0 1px 0 rgba(var(--g-light),.45),0 8px 22px rgba(10,3,0,.32);border-radius:13px;font-size:13px;font-weight:600;transition:border-color .15s,box-shadow .15s,color .15s}
 .tb-extra button.glass:hover{border-color:rgba(var(--g-edge),.62);box-shadow:inset 0 1px 0 rgba(var(--g-light),.6),0 8px 24px rgba(10,3,0,.36),0 0 18px rgba(var(--glow),.24)}
 .tb-round{position:relative;width:36px;height:36px;display:grid;place-items:center;color:var(--text)}
@@ -49,9 +49,12 @@
 .tb-hammers .hm{width:19px;height:19px}
 .tb-hammers.gift{border-color:rgba(var(--gold-glow),.85);animation:hm-gift 2.4s ease-in-out infinite}
 .tb-hammers-dot{position:absolute;top:-3px;right:-3px;width:10px;height:10px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 2px rgba(20,9,5,.6),0 0 8px rgba(94,224,141,.8)}
-.tb-extra .account-chip{max-width:226px;padding-left:6px}
+.tb-extra>*{flex:none}
+.tb-extra>.tb-account{flex:0 1 auto;min-width:0;display:flex} /* (a long nickname and the Hammer+ crown: the chip gives way, never the window's own buttons) */
+.tb-extra .account-chip{flex:0 1 auto;min-width:0;max-width:226px;padding-left:6px}
+.account-chip .head,.account-chip>svg.i:last-child{flex:none}
 .account-chip .head{border-radius:7px;box-shadow:0 0 0 1px rgba(var(--g-edge),.35)}
-.account-chip .name{display:flex;align-items:center;gap:6px;min-width:0}
+.account-chip .name{flex:0 1 auto;display:flex;align-items:center;gap:6px;min-width:0}
 .account-chip .name b{min-width:0;overflow:hidden;text-overflow:ellipsis;font-weight:600}
 .account-chip>svg.i:last-child{width:10px;height:10px;opacity:.75}
 .account-chip.warn{border-color:rgba(255,200,87,.7)}
@@ -221,7 +224,7 @@ button.crumb:hover{background:rgba(var(--glow),.12);color:var(--accent2)}
 
 /* ── Ustawienia: the categories on the left, one card on the right, a search field over all of them ── */
 .settings-page{max-width:1180px}
-.set-layout{display:grid;grid-template-columns:232px minmax(0,1fr);gap:18px;align-items:start}
+.set-layout{display:grid;grid-template-columns:240px minmax(0,1fr);gap:18px;align-items:start}
 .set-cats{position:sticky;top:14px;display:flex;flex-direction:column;gap:2px;padding:8px;border-radius:var(--r);border:1px solid var(--line);background:linear-gradient(180deg,rgba(255,255,255,.03),transparent 120px),var(--panel);box-shadow:inset 0 1px rgba(255,236,214,.06),0 14px 34px rgba(0,0,0,.2)}
 .set-cat{position:relative;display:flex;align-items:center;gap:10px;min-width:0;height:36px;padding:0 10px;border-radius:9px;text-align:left;font-size:13px;font-weight:600;color:var(--muted);transition:background .15s,color .15s}
 /* „Wszystkie naraz” – the whole page under one another; set apart from the categories by a fine line */
@@ -325,6 +328,7 @@ button.crumb:hover{background:rgba(var(--glow),.12);color:var(--accent2)}
 .home-figure{position:absolute;pointer-events:none;display:flex;align-items:flex-end;justify-content:center;filter:drop-shadow(0 14px 14px rgba(14,5,2,.45)) sepia(.16) saturate(1.05)}
 .home-figure[hidden]{display:none}
 .home-figure canvas{display:block}
+.home-figure>.emote-still{height:70%;width:auto} /* (1.05 of the figure's height in a box of 1.5 – by the box, not by the canvas: that one has as many pixels as the screen's scaling asks for) */
 .home-plate{position:absolute;transform:translate(-50%,-100%);display:flex;flex-direction:column;align-items:center;gap:3px;pointer-events:none;text-align:center;white-space:nowrap}
 .home-plate b{font-size:20px;font-weight:800;letter-spacing:-.01em;text-shadow:0 2px 10px #000,0 0 3px rgba(0,0,0,.6)}
 .home-plate .ttl-img{height:26px;width:auto}
@@ -413,6 +417,8 @@ button.crumb:hover{background:rgba(var(--glow),.12);color:var(--accent2)}
 .home-board .card-head .btn.sm{height:26px;font-size:11px;padding:0 9px}
 .home-board .feat-strip{display:flex;flex-direction:column;gap:8px}
 .home-board .feat.compact{padding:9px 10px;border-radius:14px}
+.home-board .feat.compact .feat-bump{padding:0 5px}
+.home-board .feat.compact .feat-bump span{display:none} /* (narrow: the arrow alone says it, its title the rest – the name of the server comes first) */
 .home-board .client-card{padding:12px!important;border:1px solid var(--soft-line)!important;border-radius:15px!important;background:var(--soft-bg)!important}
 .home-board .discord-card{border:1px solid var(--soft-line);border-radius:15px;overflow:hidden}
 .home-board .links{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:0}
@@ -476,6 +482,8 @@ button.crumb:hover{background:rgba(var(--glow),.12);color:var(--accent2)}
   .dock-mid:has(.dock-season:not(:empty)) .dock-recent{display:none}
 }
 @media (max-width:1240px),(max-height:720px){.home-friends-list{max-height:84px}.board-tab:not(.on)>span:not(.nav-badge){display:none}}
+/* (wide: the words are enough – with the icons too the three tabs stood shoulder to shoulder) */
+@media (min-width:1240.1px) and (min-height:720.1px){.board-tab:not(.on) svg.i{display:none}}
 /* Święta: a string of lights along the dock – red and green twinkle, and stand still with everything else */
 :root[data-theme=christmas] .home .dock:before,:root[data-theme=christmas] .home .dock:after{content:"";position:absolute;left:14px;right:14px;top:-9px;pointer-events:none}
 :root[data-theme=christmas] .home .dock:before{height:30px;background:
@@ -528,7 +536,7 @@ svg.i.line{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;str
 .isle[data-at="-1"] .plate,.isle[data-at="1"] .plate{bottom:64px}
 .isle[data-at="-2"],.isle[data-at="2"]{z-index:1;opacity:.55;--k:.36}
 .isle[data-at="-2"]{transform:translate(-19vw,-16vh)}
-.isle[data-at="2"]{transform:translate(19vw,-16vh)}
+.isle[data-at="2"]{transform:translate(12vw,-17vh)} /* (beside the sun of the picture, not in front of it) */
 .isle[data-at="-2"] .plate,.isle[data-at="2"] .plate{opacity:0;pointer-events:none}
 .isle[data-at="-2"] .isle-pic,.isle[data-at="2"] .isle-pic{filter:brightness(.8) blur(1px)}
 .isle[data-at="out"]{z-index:0;opacity:0;pointer-events:none;--k:.3;transform:translateY(-16vh)}
@@ -580,7 +588,7 @@ svg.i.line{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;str
 }
 @media (max-width:1120px){.dock-tab small{display:none}.isle-dock .dock-tab{padding:0 11px}.dock-tab b{font-size:12.5px}.isle-dock .split .glass-btn:first-child{padding:0 12px}}
 /* the cards of the other view: the island on top of each */
-.inst-grid{grid-template-columns:repeat(auto-fill,minmax(236px,1fr))}
+.inst-grid{grid-template-columns:repeat(auto-fill,minmax(262px,1fr))}
 .inst-card{gap:10px;padding:14px;border-radius:20px;overflow:hidden}
 .page>.inst-grid>.inst-card{-webkit-backdrop-filter:blur(14px) saturate(1.3);backdrop-filter:blur(14px) saturate(1.3);background:radial-gradient(300px circle at var(--mx,-600px) var(--my,-600px),rgba(var(--glow),.16),transparent 72%),var(--card-bg);border-color:var(--glass-line)}
 .inst-isle{height:150px;margin:-6px 0 0;display:grid;place-items:center;pointer-events:none}
@@ -694,7 +702,7 @@ details[open]>summary .fold{transform:rotate(180deg)}
 /* ── Ustawienia: the categories in a pane of their own ── */
 .set-cats{border-radius:var(--g-r);border-color:var(--glass-line);background:var(--card-bg);-webkit-backdrop-filter:blur(var(--g-blur)) saturate(1.35);backdrop-filter:blur(var(--g-blur)) saturate(1.35);box-shadow:var(--glass-shadow)}
 .set-cat{border-radius:12px}
-.set-cat.on{color:var(--accent-ink);font-weight:800;text-shadow:none;background:linear-gradient(180deg,var(--accent-hi),var(--accent) 65%,var(--accent3));box-shadow:0 6px 18px rgba(var(--glow),.36),inset 0 1px 0 rgba(255,255,255,.65)}
+.set-cat.on{color:var(--accent-ink);font-weight:700;letter-spacing:-.01em;text-shadow:none;background:linear-gradient(180deg,var(--accent-hi),var(--accent) 65%,var(--accent3));box-shadow:0 6px 18px rgba(var(--glow),.36),inset 0 1px 0 rgba(255,255,255,.65)}
 .set-cat.on svg.i{color:inherit;filter:none}
 .set-cat.on:before{display:none}
 .set-search .input{-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}

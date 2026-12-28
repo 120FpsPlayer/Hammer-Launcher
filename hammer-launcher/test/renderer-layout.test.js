@@ -35,8 +35,8 @@ const walks = [];
 const ui = (name, walk) => walks.push([name, walk]);
 
 /** The launcher's window on the fake launcher; an error in the page's console fails the test. */
-async function withLauncher({ patch = null, width = 1240, height = 780, lang = 'pl' } = {}, walk) {
-  const page = await browser.newPage({ viewport: { width, height } });
+async function withLauncher({ patch = null, width = 1240, height = 780, lang = 'pl', scale = 1 } = {}, walk) {
+  const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: scale });
   page.setDefaultTimeout(10000);
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -741,6 +741,30 @@ ui('Ustawienia keeps every setting under the name it is stored by: the switches 
 });
 
 /* ── Graj ── */
+ui('Graj on a screen with Windows\' scaling: the figure is as tall as the place in the scene says, whatever the pixels, and grows with the window', async () => {
+  for (const scale of [1, 1.5])
+    await withLauncher({ scale }, async ({ page, until }) => {
+      const measure = () =>
+        page.evaluate(() => {
+          const pic = document.querySelector('.home-figure canvas');
+          const plate = document.querySelector('.home-plate').getBoundingClientRect();
+          const box = pic.getBoundingClientRect();
+          return { want: HS.scene.figure('graj').h, feet: HS.scene.figure('graj').y, tall: box.height, bottom: box.bottom, top: box.top, plate: plate.bottom, pixels: pic.height };
+        });
+      await until(() => Boolean(document.querySelector('.home-figure canvas')));
+      const small = await measure();
+      assert.ok(Math.abs(small.tall / small.want - 1.05) < 0.02, `${small.tall} for ${small.want} at ${scale}`);
+      assert.ok(Math.abs(small.bottom - small.feet) < 3, 'the feet stand on the ground');
+      assert.ok(small.plate <= small.top + small.tall * 0.12, 'the nickname is over the head');
+      // the window is made much bigger: the same, and drawn again with more pixels
+      await page.setViewportSize({ width: 1765, height: 965 });
+      await until((was) => document.querySelector('.home-figure canvas')?.height > was, small.pixels);
+      const big = await measure();
+      assert.ok(big.want > small.want * 1.2 && Math.abs(big.tall / big.want - 1.05) < 0.02, `${big.tall} for ${big.want} at ${scale}`);
+      assert.equal(await page.locator('.home-figure canvas').count(), 1);
+    });
+});
+
 ui('Graj: the dock with GRAJ, „Wróć do gry”, friends in a game and one card with everything else – and nothing is gone', async () => {
   await withLauncher({ patch: recordGames }, async ({ page, until }) => {
     await page.locator('.home-friends').waitFor();

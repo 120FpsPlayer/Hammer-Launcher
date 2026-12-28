@@ -38,7 +38,7 @@ const PARTS = {
  */
 const FOREIGN = [
   'Survival z ekipą', // instance name
-  'Nasz survival', 'Miasto kreatywne', 'Hardcore – podejście trzecie', 'Stary swiat', 'Nowa nazwa świata', 'Testy nowej wersji', 'Zamek na wyspie', 'Hardcore z Kubą – nie umieramy', // world names
+  'Nasz survival', 'Miasto kreatywne', 'Hardcore – podejście trzecie', 'Stary swiat', 'Nowa nazwa świata', 'Testy nowej wersji', 'Zamek na wyspie', 'Wyspa', 'Hardcore z Kubą – nie umieramy', // world names
   'Survival ze znajomymi', 'Serwer testowy u Kuby', 'Nowy serwer', 'Zmieniona nazwa', 'Skyblock u Oli', 'Serwer Kowalskich', 'Wspólny świat z paczką Fabulously Optimized', 'Wspólny świat', // server names
   'Kowal Hammer', 'Rycerz w czerwieni', 'Alex z lasu', 'Zimowy', 'Stara skórka z 2013 (64×32)', 'Nocny łowca', // skin names
   'Na PvP', 'Na budowanie w nocy', 'Na budowanie', 'Zimowe wieczory na serwerze', // outfit names
