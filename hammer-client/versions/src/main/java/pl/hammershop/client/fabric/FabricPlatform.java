@@ -3214,16 +3214,20 @@ public final class FabricPlatform implements Platform, Game {
         seenId = e.getId();
         String skin = null;
         boolean hat = false;
+        //#if MC >= 1.21.9
+        // (players, and the game's own stand-ins for them: mannequins)
+        if (e instanceof net.minecraft.client.entity.ClientAvatarEntity other) skin = other.getSkin().body().texturePath().toString();
+        if (e instanceof net.minecraft.world.entity.Avatar other) hat = other.isModelPartShown(net.minecraft.world.entity.player.PlayerModelPart.HAT);
+        //#else
         if (e instanceof net.minecraft.client.player.AbstractClientPlayer other) {
-            //#if MC >= 1.21.9
-            skin = other.getSkin().body().texturePath().toString();
-            //#elif MC >= 1.20.2
+            //#if MC >= 1.20.2
             skin = other.getSkin().texture().toString();
             //#else
             skin = other.getSkinTextureLocation().toString();
             //#endif
             hat = other.isModelPartShown(net.minecraft.world.entity.player.PlayerModelPart.HAT);
         }
+        //#endif
         seen = new Seen(skin, hat, List.of(item(e.getItemBySlot(EquipmentSlot.HEAD)), item(e.getItemBySlot(EquipmentSlot.CHEST)), item(e.getItemBySlot(EquipmentSlot.LEGS)),
                 item(e.getItemBySlot(EquipmentSlot.FEET)), item(e.getMainHandItem()), item(e.getOffhandItem())));
         return seen;

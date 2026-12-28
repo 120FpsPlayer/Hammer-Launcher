@@ -70,7 +70,7 @@ public final class TargetHud extends HudModule {
         if (share > shown) shown = share;
         else shown = Math.max(share, shown - Math.max(0.12f, (shown - share) * 2.4f) * dt);
 
-        boolean hp = health.on(), face = head.on() && t.player();
+        boolean hp = health.on(), face = head.on() && (t.player() || look != null && look.skin() != null);
         List<Game.Item> worn = new ArrayList<>(6);
         if (gear.on() && look != null) for (Game.Item i : look.worn()) if (!i.empty()) worn.add(i);
         String far = distance.on() ? Fmt.num((float) t.distance(), 1) + " m" : "";

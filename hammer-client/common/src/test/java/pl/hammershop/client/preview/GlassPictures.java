@@ -65,9 +65,10 @@ public final class GlassPictures {
         world = ImageIO.read(new File(args[0]));
         out = new File(args[1]);
         Set<String> what = args.length > 2 ? Set.of(args[2].split(",")) : Set.of("hud", "panel");
-        if (args.length > 3) Skies(args[3]);
+        if (args.length > 3) size(args[3]);
         platform = new FakePlatform(Files.createTempDirectory("hammer-glass"));
         platform.effects = java.util.List.of();
+        if (args.length > 4) platform.language = args[4];
         Hammer.init(platform);
         Hammer.config().welcomed = true;
         if (what.contains("hud")) hud("hud", "fps", "coords", "ping", "target", "cps", "armor", "keystrokes", "potions");
@@ -193,7 +194,7 @@ public final class GlassPictures {
         }
     }
 
-    private static void Skies(String size) {
+    private static void size(String size) {
         String[] p = size.split("x");
         w = Integer.parseInt(p[0]);
         h = Integer.parseInt(p[1]);
