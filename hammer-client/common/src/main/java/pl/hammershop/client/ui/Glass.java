@@ -113,7 +113,7 @@ public final class Glass {
         float haze = clear < 0.55f ? (0.55f - clear) / 0.55f * 0.62f : 0f;
         l.rim = 0xFFFFFF;
         l.rimAlpha = c.glassShine / 62f;
-        float thin = (window ? 0.95f : 0.88f) - clear * (window ? 0.36f : 0.50f); // without the blur the tint alone carries the words
+        float thin = (window ? 0.98f : 0.88f) - clear * (window ? 0.18f : 0.50f); // without the blur the tint alone carries the words
         switch (style) {
             case DARK -> {
                 l.light = window ? 0x7C7484 : 0x857D8D;
@@ -129,8 +129,8 @@ public final class Glass {
             case COLOR -> {
                 int col = colored ? own : Theme.accent() & 0xFFFFFF;
                 l.light = rgbMix(0xC4BCC4, col, 0.18f);
-                l.film0 = argb(0.60f * film, rgbMix(col, 0xFFFFFF, 0.18f));
-                l.film1 = argb(0.46f * film, rgbMix(col, 0x24121A, 0.16f));
+                l.film0 = argb(0.60f * film, window ? rgbMix(col, 0x24121A, 0.22f) : rgbMix(col, 0xFFFFFF, 0.18f));
+                l.film1 = argb(0.46f * film, rgbMix(col, 0x24121A, window ? 0.42f : 0.16f));
                 l.film2 = argb(0.52f * film, rgbMix(col, 0x1A0A14, 0.45f));
                 l.tint = argb(thin, rgbMix(col, 0x24121A, 0.76f));
                 l.haze = argb(haze, rgbMix(col, 0x24121A, 0.35f));

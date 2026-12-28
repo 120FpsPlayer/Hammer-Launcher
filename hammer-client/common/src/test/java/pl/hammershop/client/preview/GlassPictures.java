@@ -14,7 +14,7 @@ import java.util.Set;
 
 /**
  * Pictures of the glass over a picture of the game, to look at while drawing it (not a test):
- *   java … GlassPictures &lt;picture of the world&gt; &lt;folder&gt; [what …]
+ *   java … GlassPictures &lt;picture of the world&gt; &lt;folder&gt; [what,…] [1366x768x3] [pl_pl] [light|dark|color|classic] [low]
  */
 public final class GlassPictures {
     static FakePlatform platform;
@@ -71,6 +71,8 @@ public final class GlassPictures {
         if (args.length > 4) platform.language = args[4];
         Hammer.init(platform);
         Hammer.config().welcomed = true;
+        if (args.length > 5) Hammer.config().glass = args[5];
+        if (args.length > 6) Hammer.config().graphics = args[6];
         if (what.contains("hud")) hud("hud", "fps", "coords", "ping", "target", "cps", "armor", "keystrokes", "potions");
         if (what.contains("music")) {
             long[] clock = {1_700_000_000_000L};
