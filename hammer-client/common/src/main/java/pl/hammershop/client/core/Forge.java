@@ -41,7 +41,7 @@ public final class Forge {
 
     /** Another player's reforged things, account → slot → mark. Filled by {@link Capes} with every answer. */
     private static final Map<String, Map<String, Mark>> OTHERS = new ConcurrentHashMap<>();
-    private static final List<String> SLOTS = slots();
+    static final List<String> SLOTS = slots();
 
     private Forge() {
     }
