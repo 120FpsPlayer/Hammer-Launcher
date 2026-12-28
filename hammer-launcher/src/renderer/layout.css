@@ -338,7 +338,7 @@ button.crumb:hover{background:rgba(var(--glow),.12);color:var(--accent2)}
 .home-friends-list{display:flex;flex-direction:column;gap:11px;max-height:156px;overflow-y:auto;scrollbar-width:none}
 .home-friend{display:flex;align-items:center;gap:11px;min-width:0}
 .home-friend-head{flex:none;display:grid}
-.home-friend-head .head{border-radius:11px;box-shadow:0 0 0 1px rgba(var(--g-edge),.35),0 6px 14px rgba(0,0,0,.4)}
+.home-friend-head .head{background-color:rgba(var(--g-foot),.6);border-radius:11px;box-shadow:0 0 0 1px rgba(var(--g-edge),.35),0 6px 14px rgba(0,0,0,.4)}
 .home-friend-txt{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.35}
 .home-friend-txt b{font-size:13px;font-weight:600}
 .home-friend-txt small{font-size:11px;color:var(--muted)}
@@ -359,6 +359,8 @@ button.crumb:hover{background:rgba(var(--glow),.12);color:var(--accent2)}
 .board-body{flex:1 1 auto;min-height:0;overflow-y:auto;padding:2px 12px 12px}
 .board-pane{display:flex;flex-direction:column;gap:9px}
 .board-head{font-size:10.5px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--accent2);margin:6px 2px 0}
+/* (nothing waits: the tab's own name says it already) */
+.home-notes:not(:has(>div:not(:empty)))+.board-head{display:none}
 .board-all{align-self:flex-start}
 .home-notes{display:flex;flex-direction:column;gap:8px}
 .home-notes>div:empty{display:none}
@@ -662,7 +664,7 @@ details[open]>summary .fold{transform:rotate(180deg)}
 .opt-boost.on,.opt-boost.potato.on{background:radial-gradient(320px 150px at 0 0,rgba(var(--glow),.3),transparent 72%),var(--card-bg)}
 .opt-boost-acts{display:flex;justify-content:flex-end;align-items:center;gap:6px}
 .opt-boost-txt p{font-size:12px}
-.opt-more{margin-top:14px;padding:0;background:var(--card-bg);border-color:rgba(var(--g-edge),.24);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+.opt-more.glass-soft{margin-top:14px;padding:0;background:var(--card-bg);border-color:rgba(var(--g-edge),.24);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
 .opt-more>summary{display:flex;align-items:center;gap:11px;padding:12px 16px;cursor:pointer;list-style:none;font-size:13px}
 .opt-more>summary::-webkit-details-marker{display:none}
 .opt-more>summary>svg.i:first-child{width:15px;height:15px;color:var(--accent-hi)}
