@@ -118,11 +118,11 @@ class TrailsTest {
         JsonArray list = new JsonArray();
         for (Cosmetics.Trail t : Cosmetics.trails()) {
             for (String view : new String[] {"front", "back"}) {
-                Path pic = Path.of("..", "..", "hammer-launcher", "src", "renderer", "assets", "cosmetics", t.id() + "-" + view + ".png");
+                Path pic = Path.of("..", "..", "hammer-launcher", "src", "renderer", "assets", "cosmetics", (t.season() > 0 ? "trail_" : "") + t.id() + "-" + view + ".png"); // (a season's files are named by slot and id)
                 assertTrue(Files.isRegularFile(pic), pic.toString());
             }
             list.add(t.id());
         }
-        assertEquals(16, list.size());
+        assertEquals(16 + 3, list.size());
     }
 }

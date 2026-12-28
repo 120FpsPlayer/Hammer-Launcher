@@ -88,11 +88,41 @@ def flat(entry, tex, view):
 
 
 def save_png(im, path):
-    """As few bytes as it goes without a visible step: 255 colours with their transparency."""
-    a = np.asarray(im).copy()
+    """As few bytes as it goes without a visible step: a palette of 256 colours with their transparency – every colour as it is
+    when there are no more, else the 256 that lie nearest to all of them (weighed by how often they are and how much one sees)."""
+    a = np.asarray(im.convert('RGBA')).copy()
     a[a[..., 3] < 6] = 0
-    im = Image.fromarray(a, 'RGBA')
-    im.quantize(255, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE).save(path, optimize=True)
+    colours, at, n = np.unique(a.reshape(-1, 4), axis=0, return_inverse=True, return_counts=True)
+    at = at.reshape(-1)
+    if len(colours) > 256:
+        seen = colours.astype(np.float32)
+        seen[:, :3] *= seen[:, 3:] / 255       # (what is nearly see-through may be off by more)
+        weigh = np.sqrt(n.astype(np.float32))
+        order = np.lexsort(((seen * (0.3, 0.59, 0.11, 0.8)).sum(1),))
+        cut = np.linspace(0, weigh.sum() * 0.99999, 256)
+        mid = seen[order[np.searchsorted(np.cumsum(weigh[order]), cut).clip(0, len(order) - 1)]] + np.random.RandomState(1).normal(0, 0.01, (256, 4))
+        for _ in range(24):
+            near = ((seen[:, None] - mid[None]) ** 2).sum(-1).argmin(1) if len(seen) < 6000 else np.concatenate([((c[:, None] - mid[None]) ** 2).sum(-1).argmin(1) for c in np.array_split(seen, len(seen) // 4000 + 1)])
+            w = np.bincount(near, weigh, 256)
+            for c in range(4):
+                mid[:, c] = np.where(w > 0, np.bincount(near, weigh * seen[:, c], 256) / np.maximum(w, 1e-6), mid[:, c])
+            empty = np.flatnonzero(w == 0)
+            if len(empty):      # an idle one goes to where it is worst
+                worst = np.argsort(-((seen - mid[near]) ** 2).sum(1) * weigh)[:len(empty)]
+                mid[empty[:len(worst)]] = seen[worst]
+        near = np.concatenate([((c[:, None] - mid[None]) ** 2).sum(-1).argmin(1) for c in np.array_split(seen, len(seen) // 4000 + 1)])
+        near[colours[:, 3] == 0] = (mid ** 2).sum(1).argmin()
+        mid[(mid ** 2).sum(1).argmin()] = 0
+        alpha = np.clip(mid[:, 3:], 0, 255)
+        table = np.concatenate([np.where(alpha > 0.5, mid[:, :3] * 255 / np.maximum(alpha, 0.5), 0), alpha], 1)
+        at, colours = near[at], np.clip(table, 0, 255).round().astype(np.uint8)
+    order = np.argsort(colours[:, 3], kind='stable')      # (the see-through ones first: a shorter list of transparencies)
+    back = np.empty_like(order)
+    back[order] = np.arange(len(order))
+    colours = colours[order]
+    out = Image.fromarray(back[at].reshape(a.shape[:2]).astype(np.uint8), 'P')
+    out.putpalette(colours[:, :3].tobytes(), 'RGB')
+    out.save(path, 'PNG', optimize=True, transparency=bytes(colours[:np.count_nonzero(colours[:, 3] < 255), 3].tolist()))
 
 
 # ───────────────────────────── the trails ─────────────────────────────
@@ -586,7 +616,7 @@ def main():
         if want('entrance', eid):
             path = os.path.join(UI, 'entrances', eid + '.png')
             if not os.path.exists(path) or '--entrances' in sys.argv:     # (later drawn by the effect's own code: ./gradlew :common:entrancePictures)
-                save_png(fn(), path)
+                fn().save(path, optimize=True)      # (all of its colours: soft light on nothing)
             save('entrance', eid, Image.open(path).convert('RGBA'))
     if not only:
         names = fx(os.path.join(HERE, '..', 'common/src/main/resources/assets/hammerclient/textures/season'))

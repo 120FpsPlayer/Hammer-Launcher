@@ -5,7 +5,10 @@
     "sword_ice",
     "sword_neon",
     "sword_emerald",
-    "sword_cosmic"
+    "sword_cosmic",
+    "sword_phoenix",
+    "sword_frostheart",
+    "sword_abyss"
   ],
   "pickaxe": [
     "pickaxe_hammer",
@@ -13,7 +16,10 @@
     "pickaxe_ice",
     "pickaxe_neon",
     "pickaxe_emerald",
-    "pickaxe_cosmic"
+    "pickaxe_cosmic",
+    "pickaxe_phoenix",
+    "pickaxe_frostheart",
+    "pickaxe_abyss"
   ],
   "bow": [
     "bow_hammer",
@@ -21,7 +27,10 @@
     "bow_ice",
     "bow_neon",
     "bow_emerald",
-    "bow_cosmic"
+    "bow_cosmic",
+    "bow_phoenix",
+    "bow_frostheart",
+    "bow_abyss"
   ],
   "shield": [
     "shield_hammer",
@@ -29,7 +38,10 @@
     "shield_ice",
     "shield_neon",
     "shield_emerald",
-    "shield_cosmic"
+    "shield_cosmic",
+    "shield_phoenix",
+    "shield_frostheart",
+    "shield_abyss"
   ],
   "axe": [
     "axe_hammer",
@@ -37,7 +49,10 @@
     "axe_ice",
     "axe_neon",
     "axe_emerald",
-    "axe_cosmic"
+    "axe_cosmic",
+    "axe_phoenix",
+    "axe_frostheart",
+    "axe_abyss"
   ],
   "trident": [
     "trident_hammer",
@@ -45,6 +60,29 @@
     "trident_ice",
     "trident_neon",
     "trident_emerald",
-    "trident_cosmic"
-  ]
+    "trident_cosmic",
+    "trident_phoenix",
+    "trident_frostheart",
+    "trident_abyss"
+  ],
+  "season": {
+    "sword_phoenix": 1,
+    "sword_frostheart": 2,
+    "sword_abyss": 3,
+    "pickaxe_phoenix": 1,
+    "pickaxe_frostheart": 2,
+    "pickaxe_abyss": 3,
+    "bow_phoenix": 1,
+    "bow_frostheart": 2,
+    "bow_abyss": 3,
+    "shield_phoenix": 1,
+    "shield_frostheart": 2,
+    "shield_abyss": 3,
+    "axe_phoenix": 1,
+    "axe_frostheart": 2,
+    "axe_abyss": 3,
+    "trident_phoenix": 1,
+    "trident_frostheart": 2,
+    "trident_abyss": 3
+  }
 }

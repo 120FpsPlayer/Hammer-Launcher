@@ -303,14 +303,14 @@ def entry_of(key, item, areas, tw, th):
         if p.get('parent', -1) >= 0:
             assert p['parent'] < len(parts), f'{key}: a part hangs on an earlier part'
             q['parent'] = p['parent']
-        for key in ('phase', 'rate', 'glow', 'clear', 'arms', 'hide'):
-            if key in p:
-                q[key] = p[key]
+        for more in ('phase', 'rate', 'glow', 'clear', 'arms', 'hide'):
+            if more in p:
+                q[more] = p[more]
         parts.append(q)
     e = {'id': item['id'], 'slot': item['slot'], 'file': key, 'season': item['season'], 'texture': [tw, th], 'density': item['density'], 'glow': item.get('glow', False), 'parts': parts}
-    for key in ('frames', 'fps', 'wing', 'gait'):
-        if key in item:
-            e[key] = item[key]
+    for more in ('frames', 'fps', 'wing', 'gait'):
+        if more in item:
+            e[more] = item[more]
     if item['slot'] == 'pet':
         e['move'] = item['move']
         if item['move'] == 'fly':

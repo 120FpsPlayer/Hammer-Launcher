@@ -343,6 +343,204 @@
       "fullEn": "Cosmic trident",
       "frames": 6,
       "frameMs": 400
+    },
+    {
+      "id": "sword_phoenix",
+      "slot": "sword",
+      "name": "Feniks",
+      "nameEn": "Phoenix",
+      "full": "Miecz Feniksa",
+      "fullEn": "Phoenix sword",
+      "season": 1,
+      "frames": 6,
+      "frameMs": 150
+    },
+    {
+      "id": "sword_frostheart",
+      "slot": "sword",
+      "name": "Lodowe Serce",
+      "nameEn": "Frozen Heart",
+      "full": "Miecz Lodowego Serca",
+      "fullEn": "Frozen Heart sword",
+      "season": 2,
+      "frames": 6,
+      "frameMs": 200
+    },
+    {
+      "id": "sword_abyss",
+      "slot": "sword",
+      "name": "Głębiny",
+      "nameEn": "Abyss",
+      "full": "Miecz Głębin",
+      "fullEn": "Sword of the deep",
+      "season": 3,
+      "frames": 6,
+      "frameMs": 200
+    },
+    {
+      "id": "pickaxe_phoenix",
+      "slot": "pickaxe",
+      "name": "Feniks",
+      "nameEn": "Phoenix",
+      "full": "Kilof Feniksa",
+      "fullEn": "Phoenix pickaxe",
+      "season": 1,
+      "frames": 6,
+      "frameMs": 150
+    },
+    {
+      "id": "pickaxe_frostheart",
+      "slot": "pickaxe",
+      "name": "Lodowe Serce",
+      "nameEn": "Frozen Heart",
+      "full": "Kilof Lodowego Serca",
+      "fullEn": "Frozen Heart pickaxe",
+      "season": 2,
+      "frames": 6,
+      "frameMs": 200
+    },
+    {
+      "id": "pickaxe_abyss",
+      "slot": "pickaxe",
+      "name": "Głębiny",
+      "nameEn": "Abyss",
+      "full": "Kilof Głębin",
+      "fullEn": "Pickaxe of the deep",
+      "season": 3,
+      "frames": 6,
+      "frameMs": 200
+    },
+    {
+      "id": "bow_phoenix",
+      "slot": "bow",
+      "name": "Feniks",
+      "nameEn": "Phoenix",
+      "full": "Łuk Feniksa",
+      "fullEn": "Phoenix bow",
+      "season": 1,
+      "frames": 6,
+      "frameMs": 150
+    },
+    {
+      "id": "bow_frostheart",
+      "slot": "bow",
+      "name": "Lodowe Serce",
+      "nameEn": "Frozen Heart",
+      "full": "Łuk Lodowego Serca",
+      "fullEn": "Frozen Heart bow",
+      "season": 2,
+      "frames": 6,
+      "frameMs": 200
+    },
+    {
+      "id": "bow_abyss",
+      "slot": "bow",
+      "name": "Głębiny",
+      "nameEn": "Abyss",
+      "full": "Łuk Głębin",
+      "fullEn": "Bow of the deep",
+      "season": 3,
+      "frames": 6,
+      "frameMs": 200
+    },
+    {
+      "id": "shield_phoenix",
+      "slot": "shield",
+      "name": "Feniks",
+      "nameEn": "Phoenix",
+      "full": "Tarcza Feniksa",
+      "fullEn": "Phoenix shield",
+      "season": 1,
+      "frames": 6,
+      "frameMs": 150
+    },
+    {
+      "id": "shield_frostheart",
+      "slot": "shield",
+      "name": "Lodowe Serce",
+      "nameEn": "Frozen Heart",
+      "full": "Tarcza Lodowego Serca",
+      "fullEn": "Frozen Heart shield",
+      "season": 2,
+      "frames": 6,
+      "frameMs": 200
+    },
+    {
+      "id": "shield_abyss",
+      "slot": "shield",
+      "name": "Głębiny",
+      "nameEn": "Abyss",
+      "full": "Tarcza Głębin",
+      "fullEn": "Shield of the deep",
+      "season": 3,
+      "frames": 6,
+      "frameMs": 200
+    },
+    {
+      "id": "axe_phoenix",
+      "slot": "axe",
+      "name": "Feniks",
+      "nameEn": "Phoenix",
+      "full": "Siekiera Feniksa",
+      "fullEn": "Phoenix axe",
+      "season": 1,
+      "frames": 6,
+      "frameMs": 150
+    },
+    {
+      "id": "axe_frostheart",
+      "slot": "axe",
+      "name": "Lodowe Serce",
+      "nameEn": "Frozen Heart",
+      "full": "Siekiera Lodowego Serca",
+      "fullEn": "Frozen Heart axe",
+      "season": 2,
+      "frames": 6,
+      "frameMs": 200
+    },
+    {
+      "id": "axe_abyss",
+      "slot": "axe",
+      "name": "Głębiny",
+      "nameEn": "Abyss",
+      "full": "Siekiera Głębin",
+      "fullEn": "Axe of the deep",
+      "season": 3,
+      "frames": 6,
+      "frameMs": 200
+    },
+    {
+      "id": "trident_phoenix",
+      "slot": "trident",
+      "name": "Feniks",
+      "nameEn": "Phoenix",
+      "full": "Trójząb Feniksa",
+      "fullEn": "Phoenix trident",
+      "season": 1,
+      "frames": 6,
+      "frameMs": 150
+    },
+    {
+      "id": "trident_frostheart",
+      "slot": "trident",
+      "name": "Lodowe Serce",
+      "nameEn": "Frozen Heart",
+      "full": "Trójząb Lodowego Serca",
+      "fullEn": "Frozen Heart trident",
+      "season": 2,
+      "frames": 6,
+      "frameMs": 200
+    },
+    {
+      "id": "trident_abyss",
+      "slot": "trident",
+      "name": "Głębiny",
+      "nameEn": "Abyss",
+      "full": "Trójząb Głębin",
+      "fullEn": "Trident of the deep",
+      "season": 3,
+      "frames": 6,
+      "frameMs": 200
     }
   ]
 }

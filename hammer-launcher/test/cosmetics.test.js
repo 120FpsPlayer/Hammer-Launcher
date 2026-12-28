@@ -227,7 +227,7 @@ test('the list: wings, a halo, hats, pets and trails from cosmetics.json – the
   for (const [slot, ids] of Object.entries(WARDROBE)) assert.deepEqual(bought(slot), ids, slot);
   assert.deepEqual(loadCosmetics(path.join(dir, 'nie-ma.json')), []);
   // The moving capes are in the cape list, not free: the first five are strips of 16 frames, 10 per second, the newer ten of 24, 12 per second.
-  const moving = loadCapes().filter((c) => c.frames);
+  const moving = loadCapes().filter((c) => c.frames && !c.season);
   assert.deepEqual(moving.slice(5).map((c) => c.id), ['lava', 'digital', 'winternight', 'storm', 'portal', 'rainbow', 'neoncity', 'reef', 'equalizer', 'fireworks']);
   assert.ok(moving.slice(5).every((c) => !c.free && c.frames === 24 && c.fps === 12));
   // every picture is there and is as big as its entry says: a strip of frames one under another, each twice as wide as high
@@ -263,7 +263,7 @@ test('without Hammer+: the Dodatki are visible but locked – putting one on is 
   const { s, shop, play, launcherFile } = setup();
   const state = s.plus.cosmetics();
   assert.equal(state.plus, false);
-  assert.equal(state.items.filter((c) => !['title', 'entrance'].includes(c.slot)).length, 212 + idsOf('sword').size * ['sword', 'pickaxe', 'bow', 'shield', 'axe', 'trident'].filter((slot) => idsOf(slot).size).length); // the Dodatki (with the wardrobe) and the item skins
+  assert.equal(state.items.filter((c) => !['title', 'entrance'].includes(c.slot)).length, 212 + 39 + idsOf('sword').size * ['sword', 'pickaxe', 'bow', 'shield', 'axe', 'trident'].filter((slot) => idsOf(slot).size).length); // the Dodatki (with the wardrobe, and 13 a season) and the item skins
   assert.deepEqual(look(state), NONE);
   await assert.rejects(s.plus.setCosmetic('wings', 'angel'), /Dodatki na postać/);
   await assert.rejects(s.plus.setCosmetic('halo', true), /Dodatki na postać/);

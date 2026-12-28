@@ -81,9 +81,9 @@ def arches(p, y, high, per=1.6, mat=GOLD, v=0.66, down_=True):
 
 
 def ball(at, d, tex):
-    """A round thing out of four blocks."""
+    """A round thing out of four blocks – a small one out of two (there are many of them, and every block costs a little)."""
     out = []
-    for x, y, z in ((1.0, 0.58, 0.58), (0.58, 1.0, 0.58), (0.58, 0.58, 1.0), (0.82, 0.82, 0.82)):
+    for x, y, z in ((1.0, 0.58, 0.58), (0.58, 1.0, 0.58), (0.58, 0.58, 1.0), (0.82, 0.82, 0.82)) if d >= 1.6 else ((1.0, 0.66, 0.84), (0.66, 1.0, 0.84)):
         w, h, q = (round(v * d, 3) for v in (x, y, z))
         out.append(box((round(at[0] - w / 2, 4), round(at[1] - h / 2, 4), round(at[2] - q / 2, 4)), (w, h, q), tex))
     return out
@@ -108,6 +108,8 @@ def coral(bone, at, k, tex, rot=(0, 0, 0), **more):
          box((-1.9, -2.5, -0.35), (1.5, 0.7, 0.7), tex + '2'), box((-1.95, -4.3, -0.35), (0.7, 1.9, 0.7), tex + '1'),
          box((0.4, -3.2, -0.3), (1.4, 0.65, 0.65), tex + '2'), box((1.2, -5.0, -0.32), (0.65, 1.9, 0.65), tex + '1'),
          box((-0.3, -4.0, 0.4), (0.65, 0.65, 1.2), tex + '2'), box((-0.3, -5.4, 1.0), (0.65, 1.6, 0.65), tex + '1')]
+    if k < 0.75:       # (a small one: without the branch that comes forward)
+        b = b[:6]
     return {'bone': bone, 'pivot': list(at), 'rot': list(rot), 'scale': k, 'boxes': b, **more}
 
 
