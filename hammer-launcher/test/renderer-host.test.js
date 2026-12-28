@@ -130,7 +130,11 @@ ui('the first server: the window asks for the EULA, offers the version played no
     assert.equal(await page.locator('.hub-tab[data-tab="addons"]').count(), 0, 'plain Minecraft has no plugins');
     // the rest of the window knows about it
     assert.equal(await page.locator('.nav-item[data-page="servers"] .nav-live').count(), 1);
+    assert.equal(await page.locator('.act-row[data-act="host"]').count(), 0, 'not over its own page, which says it all');
+    await page.evaluate(() => HS.go('friends'));
     assert.equal(await page.locator('.act-row[data-act="host"] b').textContent(), 'Nasz serwer');
+    await page.locator('.act-row[data-act="host"] .act-main').click();
+    await until(() => document.querySelector('.hub-name h1')?.textContent === 'Nasz serwer' && !document.querySelector('.act-row[data-act="host"]'));
     // the address: the page of playit.gg opens once, and the address comes by itself
     await page.locator('[data-act="link"]').click();
     await until(() => document.querySelector('.host-address.on code')?.textContent.includes('.joinmc.link'));

@@ -42,7 +42,7 @@ test('the panel: one dropdown with every kind of ticket instead of a button for 
   assert.doesNotMatch(json(payload), /ticket:open:/, 'no buttons any more');
   const text = textOf(payload);
   assert.match(text, /Jak to działa[\s\S]*① \*\*Wybierz z listy\*\*[\s\S]*③ \*\*Pisz z nami\*\*/);
-  assert.match(text, /Dołącz log: w launcherze Konsola/);
+  assert.match(text, /Dołącz log: w launcherze Ustawienia → Konsola/);
 });
 
 test('picking from the list opens the form of that kind; the form opens the channel with the kind’s picture', async () => {

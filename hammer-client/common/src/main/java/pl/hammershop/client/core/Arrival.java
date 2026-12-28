@@ -21,6 +21,8 @@ public final class Arrival {
     static final float QUICK = 0.18f;
     /** How far the camera goes (blocks) and how near it comes before the eyes take over. */
     static final float FAR = 5.6f, NEAR = 0.75f;
+    /** Nearer than this (blocks) the camera is inside the wings. */
+    static final float WITHIN = 1.1f;
     /** Where it stands to look at the player: this much round them (degrees) and this much from above. */
     static final float ROUND = 152f, ABOVE = 15f;
     /** A frame counts for no more than this: a world that stutters while it loads does not eat the flight. */
@@ -51,6 +53,14 @@ public final class Arrival {
     /** The camera is outside the player. */
     public static boolean outside() {
         return active && !eyes;
+    }
+
+    /**
+     * The camera is so near the eyes (going out or coming back) that it stands inside what the player wears: their own wings,
+     * hat and backpack are not drawn for those few frames – they would fill the picture from within.
+     */
+    public static boolean within() {
+        return active && (eyes || distance() < WITHIN);
     }
 
     /** The moment for the entrance has come (or the flight was cut short). */

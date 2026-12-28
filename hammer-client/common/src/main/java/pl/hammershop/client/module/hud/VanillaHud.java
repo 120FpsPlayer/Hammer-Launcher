@@ -90,6 +90,14 @@ public abstract class VanillaHud extends HudModule {
         return p + (y - p) * size();
     }
 
+    /** Where it is now (also while the module is off: the game draws it all the same), null while there is none. */
+    final float[] bounds(float sw, float sh, boolean editor) {
+        if (present() && !enabled()) return new float[] {vx, vy, vx + vw, vy + vh};
+        if (!enabled() || !present() && !editor || w <= 0 || h <= 0) return null;
+        float x = left(sw), y = top(sh);
+        return new float[] {x, y, x + scaledW(), y + scaledH()};
+    }
+
     // ───────────── called by the platform around the game's drawing ─────────────
 
     public void beginMeasure() {
@@ -149,6 +157,11 @@ public abstract class VanillaHud extends HudModule {
 
         public Scoreboard() {
             super("scoreboard", "list");
+        }
+
+        @Override
+        public float[] obstacle(float sw, float sh, boolean editor) {
+            return bounds(sw, sh, editor);
         }
 
         /** The numbers are left out (the board gets narrower, as the game does for an empty number). */
@@ -214,6 +227,11 @@ public abstract class VanillaHud extends HudModule {
 
         public BossBar() {
             super("bossbar", "skull");
+        }
+
+        @Override
+        public float[] obstacle(float sw, float sh, boolean editor) {
+            return bounds(sw, sh, editor);
         }
 
         @Override

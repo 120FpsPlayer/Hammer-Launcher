@@ -390,10 +390,10 @@ html[data-part="launcher"] #launcher, html[data-part="hammer-client"] #hammer-cl
 .theme-stage { position: relative; max-width: 1000px; margin: 26px auto 0; }
 .theme-glow { position: absolute; inset: 0 10% 10%; background: radial-gradient(closest-side, color-mix(in srgb, var(--c) 48%, transparent), transparent); filter: blur(46px); opacity: .7; transition: background .6s; pointer-events: none; }
 /* A deck in 3D: the chosen theme in front, the others turned away at the sides */
-.theme-deck { position: relative; aspect-ratio: 1000 / 236; perspective: 1500px; transform-style: preserve-3d; }
+.theme-deck { position: relative; aspect-ratio: 1000 / 396; perspective: 1500px; transform-style: preserve-3d; }
 .theme-card { position: absolute; left: 13%; top: 0; width: 74%; cursor: pointer; transform: translateX(var(--tx, 0)) translateZ(var(--tz, 0)) rotateY(var(--ry, 0deg)); opacity: var(--o, 1); z-index: var(--z, 1); transition: transform .85s var(--ease), opacity .6s; }
 .theme-card::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: #0b0806; opacity: var(--dim, 0); transition: opacity .6s; pointer-events: none; }
-.theme-card img { aspect-ratio: 1240 / 372; }
+.theme-card img { aspect-ratio: 1240 / 640; }
 .theme-deck:not(.deck-ready) .theme-card:not(:first-child) { display: none; }
 .theme-caption { position: relative; margin-top: 16px; text-align: center; color: var(--muted); font-size: 14px; }
 .theme-caption b { color: var(--text); margin-right: 6px; }
@@ -899,7 +899,7 @@ dialog input[type="text"] { min-height: 44px; border-radius: 11px; }
   .theme-picks { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; margin-inline: calc(-1 * var(--gutter)); padding: 4px var(--gutter) 8px; scrollbar-width: none; }
   .theme-picks::-webkit-scrollbar { display: none; }
   .theme-pick { flex: none; }
-  .theme-deck { aspect-ratio: 1000 / 300; }
+  .theme-deck { aspect-ratio: 1000 / 474; }
   .theme-card { left: 6%; width: 88%; }
   .tab { padding: 9px 12px; font-size: 13px; }
   .tab .ico { display: none; }
@@ -1563,6 +1563,16 @@ button.vote-option:hover { border-color: var(--line-3); transform: translateY(-2
 .page-duo { margin-top: clamp(34px, 5vw, 64px); }
 .duo.flip > .duo-shot { order: 2; }
 .duo-shot { box-shadow: 0 40px 90px -34px rgba(0, 0, 0, .9), 0 0 0 1px rgba(0, 0, 0, .55), 0 0 90px -34px rgba(255, 140, 40, .5); transition: translate .5s var(--ease), box-shadow .5s; }
+/* Sezon: three months side by side, and a picture as wide as the page (what the Kuźnia stylów did to a place) */
+.season-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.season-card { position: relative; margin: 0; border-radius: var(--r3); overflow: hidden; border: 1px solid var(--line-2); box-shadow: 0 30px 60px -30px rgba(0, 0, 0, .9); }
+.season-card img { display: block; width: 100%; height: auto; aspect-ratio: 1100 / 760; object-fit: cover; object-position: 50% 40%; scale: 1.02; transition: scale .7s var(--ease); }
+.season-card:hover img { scale: 1.08; }
+.season-card figcaption { position: absolute; inset: auto 0 0; padding: 40px 16px 14px; background: linear-gradient(transparent, rgba(8, 5, 4, .94) 72%); font-size: 17px; font-weight: 800; letter-spacing: -0.02em; color: var(--text); }
+.season-card figcaption b { display: block; margin-bottom: 1px; font-size: 11.5px; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; color: var(--gold); }
+.wide-shot { position: relative; }
+.wide-shot img { display: block; width: 100%; height: auto; }
+.wide-shot figcaption { position: absolute; inset: auto 0 0; padding: 34px 18px 14px; background: linear-gradient(transparent, rgba(8, 5, 4, .88)); font-size: 14px; font-weight: 700; color: var(--text); }
 .duo:hover .duo-shot { translate: 0 -4px; box-shadow: 0 50px 100px -34px rgba(0, 0, 0, .9), 0 0 0 1px rgba(0, 0, 0, .55), 0 0 110px -30px rgba(255, 150, 50, .62); }
 /* One picture in two halves (Potato graphics): what each half is, along the bottom edge */
 .duo-shot.vs { position: relative; }
@@ -1720,6 +1730,7 @@ button.vote-option:hover { border-color: var(--line-3); transform: translateY(-2
 
 @media (max-width: 1079px) {
   .duo, .duo.flip, .verify { grid-template-columns: 1fr; }
+  .season-row { grid-template-columns: 1fr; max-width: 680px; margin-inline: auto; }
   .duo { max-width: 680px; margin-inline: auto; }
   .duo.flip > .duo-shot { order: 0; }
   .fx-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -1759,8 +1770,9 @@ button.vote-option:hover { border-color: var(--line-3); transform: translateY(-2
 @media (prefers-reduced-motion: reduce) {
   .mood-stage.swap .mood-img, .cape-wall .moving img { animation: none; }
   .cape-wall li:hover i { transform: none; }
-  .duo-shot, .fx-card img, .look-card img, .mood-pick img, .shield-wall img, .more-link .ico { transition: none; }
+  .duo-shot, .season-card img, .fx-card img, .look-card img, .mood-pick img, .shield-wall img, .more-link .ico { transition: none; }
   .duo:hover .duo-shot { translate: none; }
+  .season-card:hover img { scale: 1.02; }
   .fx-card:hover img, .look-card:hover img, .mood-pick:hover img { scale: none; }
 }
 

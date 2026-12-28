@@ -52,6 +52,14 @@ public abstract class HudModule extends Module {
         return true;
     }
 
+    /**
+     * Something of the game's own the stacks must go round while it is on the screen (a boss bar, a server's scoreboard): where it
+     * is – {left, top, right, bottom} on a HUD of sw × sh – or null.
+     */
+    public float[] obstacle(float sw, float sh, boolean editor) {
+        return null;
+    }
+
     /** The player placed it by hand. */
     public boolean placed() {
         return data().x >= 0 && data().y >= 0;

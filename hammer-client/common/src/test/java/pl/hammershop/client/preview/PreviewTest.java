@@ -1816,6 +1816,7 @@ class PreviewTest {
             assertArrayEquals(new float[] {0.6f, 0f, -0.2f}, Hammer.hand(false), 1e-6f, "the other hand sits lower");
 
             particles.setEnabled(true);
+            setValue(particles, "particle_amount", 1f); // (the module's own default lets six in ten through – by chance)
             setValue(particles, "particle_blocks", false);
             assertFalse(Hammer.particle(pl.hammershop.client.module.feature.Visuals.Particles.BLOCK));
             assertTrue(Hammer.particle(pl.hammershop.client.module.feature.Visuals.Particles.HIT));

@@ -231,8 +231,9 @@
         run === 'preparing' ? h(`div.progress${pct == null ? '.indeterminate' : ''}`, h('i', { style: { '--w': `${pct ?? 0}%` } })) : null,
       );
     });
+    // (the page „Mój serwer” says all of this itself – and „Zatrzymaj” stands at its top)
     const server = HS.hostUi.active();
-    if (server) {
+    if (server && !(current === 'host' && HS.hostUi.onPage()?.id === server.id)) {
       const words = { preparing: server.progress?.label ?? 'Przygotowanie…', starting: 'Uruchamia się…', running: server.players.length ? `Graczy: ${server.players.length}` : 'Serwer działa', stopping: 'Zamykam serwer…' };
       const pct = server.state === 'preparing' ? server.progress?.percent : null;
       rows.push(
@@ -648,7 +649,7 @@
   // „Mój serwer”: its light in the menu and its row in „Teraz” (views/host.js)
   bus.on('host', () => HS.afterPress(() => (drawNav(), drawActivity())));
   bus.on('instances', () => state.running.size && drawActivity()); // (a running instance renamed, another one picked)
-  bus.on('view', () => state.running.size && drawActivity());
+  bus.on('view', () => (state.running.size || HS.hostUi.active()) && drawActivity());
 
   bus.on('accounts', drawAccount);
   bus.on('season', drawNav); // a reward to take (or taken): the badge on the Sklep and on its tab „Sezon”

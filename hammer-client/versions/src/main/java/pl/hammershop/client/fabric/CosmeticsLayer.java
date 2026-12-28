@@ -118,6 +118,7 @@ public final class CosmeticsLayer extends RenderLayer<AbstractClientPlayer, Play
     private void draw(PoseStack pose, MultiBufferSource out, int light, AbstractClientPlayer player, float ticks) {
     //#endif
         if (player == null || failed) return;
+        if (player == Minecraft.getInstance().player && pl.hammershop.client.core.Arrival.within()) return;
         try {
             HumanoidModel<?> model = getParentModel();
             FabricPlatform.Worn worn = FabricPlatform.worn(player, ticks);

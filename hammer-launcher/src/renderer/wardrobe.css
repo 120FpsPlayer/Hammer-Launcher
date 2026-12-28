@@ -541,6 +541,8 @@ button.sn-slot{cursor:pointer}
   .shop-side{width:222px}
   .shop-dock-offers{flex-basis:40%}
   .shop-dock .sb-gives,.shop-dock .offer-icon.lg,.shop-dock .sb-line{display:none}
+  /* without its icon the banner has two columns: the words take what the button leaves them */
+  .shop-dock .sb-body{grid-template-columns:minmax(0,1fr) auto}
   .shop-dock .sb-name{white-space:normal;line-height:1.15}
   .shop-dock-items>:nth-child(n+5){display:none}
   .shop-dock-items>:nth-child(n+4){display:none}

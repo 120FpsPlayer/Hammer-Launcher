@@ -145,7 +145,7 @@ test('the hint: a reply to the question that pings nobody, with the right channe
   assert.match(plus, new RegExp(`na ${mention('plus')}`));
   assert.match(plus, /Hammer\+ i płatności\*\* na <#/);
   assert.match(textOf((await ask('chat', FRIEND, 'jak wgrac mody?')).hint.body), new RegExp(`zakładce \\*\\*Mody\\*\\*[\\s\\S]*${mention('faq')}`));
-  assert.match(textOf((await ask('chat', FRIEND, 'mam tylko 20 fps w grze, jak zwiekszyc?')).hint.body), /\*\*Optymalizacja\*\*/);
+  assert.match(textOf((await ask('chat', FRIEND, 'mam tylko 20 fps w grze, jak zwiekszyc?')).hint.body), /\*\*Więcej FPS\*\*/);
   assert.match(textOf((await ask('chat', FRIEND, 'czy moge grac bez premium?')).hint.body), new RegExp(`kontem Microsoft[\\s\\S]*${mention('faq')}`));
   assert.match(textOf((await ask('chat', FRIEND, 'kiedy update?')).hint.body), new RegExp(`${mention('updates')}[\\s\\S]*${mention('news')}`));
 });

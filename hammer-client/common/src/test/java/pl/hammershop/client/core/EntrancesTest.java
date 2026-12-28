@@ -120,9 +120,11 @@ class EntrancesTest {
         assertEquals(1, platform.camera);
         assertTrue(platform.hudHidden, "nothing between the player and the picture");
         assertEquals(Arrival.NEAR, Arrival.distance(), 1e-3, "out of the player's own eyes");
+        assertTrue(Arrival.within(), "inside the own wings: they are not drawn");
         assertEquals(0, Arrival.round(), 1e-3);
         long t = fly(1_000_000_000L, Arrival.OUT + Arrival.STAY / 2);
         assertEquals(Arrival.FAR, Arrival.distance(), 0.01);
+        assertFalse(Arrival.within(), "seen from outside with everything worn");
         assertTrue(Arrival.round() > 140 && Arrival.round() < 175, "it looks the player in the face: " + Arrival.round());
         assertEquals(0, Entrances.plays(), "not yet");
         assertEquals(List.of(FxHub.Sounds.WHOOSH), heard);
@@ -139,6 +141,7 @@ class EntrancesTest {
         assertEquals(1, Entrances.plays(), "and it still goes on");
         fly(t, Arrival.SETTLE + 0.1f);
         assertFalse(Arrival.active());
+        assertFalse(Arrival.within());
         assertEquals(70, Arrival.fov(70), 1e-9);
         assertEquals(4f, Arrival.cameraDistance(4f));
         assertEquals(33f, Arrival.yaw(33f));

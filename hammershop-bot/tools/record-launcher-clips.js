@@ -262,17 +262,18 @@ function recorder(page, dir) {
       await page.mouse.up();
       await self.tick(1);
     },
-    /** Scrolls the launcher's page area smoothly by dy pixels over `seconds`. */
+    /** Scrolls smoothly by dy pixels over `seconds`: what is under the mouse, as a wheel would – else the page area. */
     async scroll(dy, seconds = 0.6) {
       const frames = Math.max(4, Math.round(seconds * FPS));
-      const start = await page.evaluate(() => document.getElementById('view').scrollTop);
+      const start = await page.evaluate(({ x, y }) => {
+        let el = document.elementFromPoint(x, y);
+        while (el && !(el.scrollHeight > el.clientHeight + 8 && /auto|scroll/.test(getComputedStyle(el).overflowY))) el = el.parentElement;
+        window.__scrolls = el ?? document.getElementById('view');
+        window.__scrolls.style.scrollBehavior = 'auto';
+        return window.__scrolls.scrollTop;
+      }, at);
       for (let i = 1; i <= frames; i++) {
-        const y = start + dy * ease(i / frames);
-        await page.evaluate((v) => {
-          const view = document.getElementById('view');
-          view.style.scrollBehavior = 'auto';
-          view.scrollTop = v;
-        }, y);
+        await page.evaluate((v) => void (window.__scrolls.scrollTop = v), start + dy * ease(i / frames));
         await self.tick();
       }
     },
@@ -325,7 +326,7 @@ const CLIPS = {
       const item = page.locator('.menu button, .menu .item, .menu [role="menuitem"]', { hasText: 'Hammer' }).first();
       await r.click(item, { seconds: 0.4 });
       await r.wait(0.25);
-      await r.zoomTo('.play-btn', 1.35, { seconds: 0.7, fx: 0.1 });
+      r.zoom(1.18, WIDTH * 0.5, HEIGHT * 0.62, 0.7);
       await r.click('.play-btn', { seconds: 0.5 });
       await r.wait(0.15);
       await download(page, r, 'hammershop', 1.9);
@@ -374,8 +375,8 @@ const CLIPS = {
       await r.wait(LOOP_FADE + 0.2);
       await r.click('.isle-arrow.next', { seconds: 0.55 });
       await r.wait(0.9);
-      await r.click('.isle-arrow.next', { seconds: 0.2 });
-      await r.wait(0.9);
+      await r.click('.isle-arrow.prev', { seconds: 0.7 }); // (back to the one with worlds and screenshots)
+      await r.wait(0.8);
       await r.click(page.locator('.dock button', { hasText: 'Mody' }).first(), { seconds: 0.5 });
       await r.wait(1.1);
       for (const [tab, seconds] of [['worlds', 0.8], ['shots', 0.8], ['settings', 0.9]]) {
@@ -547,10 +548,10 @@ const CLIPS = {
       await page.keyboard.press('Escape');
       await r.wait(0.4);
       await r.click('.shop-all', { seconds: 0.5 });
-      await r.wait(1.3);
-      await r.scroll(420, 0.8);
-      await r.wait(0.7);
-      await r.scroll(-420, 0.6);
+      await r.wait(0.9);
+      await r.move(WIDTH * 0.6, HEIGHT * 0.66, 0.4);
+      await r.scroll(620, 1.1);
+      await r.wait(0.8);
       await page.evaluate(() => HS.go('shop'));
       await r.move(WIDTH * 0.62, HEIGHT * 0.66, 0.5);
       await r.wait(0.5);
@@ -575,7 +576,8 @@ const CLIPS = {
       await r.wait(0.7);
       await r.click('.rf-speck[data-speck]:nth-child(3)', { seconds: 0.5 });
       await r.wait(0.6);
-      await r.zoomTo('.rf-figure.right', 1.35, { seconds: 0.6 });
+      r.zoom(1.5, WIDTH * 0.84, HEIGHT * 0.56, 0.7);
+      await r.move(WIDTH * 0.72, HEIGHT * 0.4, 0.5);
       await r.wait(1.3);
       r.zoomOut(0.5);
       await r.move(WIDTH * 0.5, HEIGHT * 0.6, 0.5);
@@ -809,7 +811,7 @@ async function stills(browser, mock, page0, version, only) {
       await settle(1800);
       await noToasts(page);
       const png = path.join(dir, `${file}.png`);
-      await page.screenshot({ path: png, clip: { x: 0, y: 0, width: 1240, height: 372 } });
+      await page.screenshot({ path: png, clip: { x: 0, y: 0, width: 1240, height: 640 } });
       console.log(`✓ ${encodeStill(png, `${file}.webp`, 1240)}`);
     }
     await context.close();

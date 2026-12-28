@@ -8,7 +8,7 @@
       <div class="hero-copy">
         <p class="hero-badge"><i class="logo-mark" aria-hidden="true"></i><span><!--shop-->Nowość od HammerShop<!--/shop--><!--launcher-->Hammer Launcher<!--/launcher--></span><span class="pill beta">Beta</span><span class="hero-ver" id="hero-version" hidden></span></p>
         <h1 id="hero-h">Graj więcej. <span class="fire">Kombinuj mniej.</span></h1>
-        <p class="lead">Nasz własny launcher Minecrafta: instancje, ponad tysiąc modów z&nbsp;Modrinth, FPS boost jednym kliknięciem i&nbsp;Hammer Client w&nbsp;grze – z&nbsp;klimatami, efektami i&nbsp;garderobą. Za&nbsp;darmo.</p>
+        <p class="lead">Nasz własny launcher Minecrafta: sceny 3D z&nbsp;Twoją postacią, ponad tysiąc modów z&nbsp;Modrinth, FPS boost jednym kliknięciem i&nbsp;Hammer Client w&nbsp;grze – ze szklanym HUD, klimatami i&nbsp;Kuźnią stylów. Za&nbsp;darmo.</p>
         <p class="invite-note" id="invited" hidden><svg class="ico" aria-hidden="true"><use href="#i-gift"/></svg><span>Znajomy zaprasza Cię do Hammer Launchera! Zaloguj się przez Discord i&nbsp;pobierz go za darmo.</span></p>
         {{launch}}
         <div class="cta">
@@ -70,9 +70,9 @@
             <h3>Znajdziesz wszystko w&nbsp;sekundę</h3>
             <p>Wpisujesz dwa–trzy znaki i&nbsp;jesteś na miejscu: strona, instancja, serwer, znajomy albo jedno konkretne ustawienie.</p>
             <ul class="checks">
-              <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Menu w&nbsp;pięciu grupach – od razu widać, co gdzie jest</li>
+              <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Całe menu to osiem ikon – od razu widać, co gdzie jest</li>
               <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Każda instancja ma własną stronę: mody, światy, serwery, zrzuty i&nbsp;konsola</li>
-              <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>„Wróć do gry” i&nbsp;„Znajomi w&nbsp;grze” tuż pod przyciskiem GRAJ</li>
+              <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Znajomi, którzy właśnie grają, i&nbsp;poziom sezonu na pierwszej stronie</li>
             </ul>
             <a class="more-link" href="{{base}}/funkcje">Wszystkie funkcje launchera<svg class="ico" aria-hidden="true"><use href="#i-arrow"/></svg></a>
           </div>
@@ -158,6 +158,25 @@
     </div>
   </section>
 
+  <!--launcher--><section class="section" id="sezon" aria-labelledby="season-h">
+    <div class="wrap">
+      <div class="duo flip reveal">
+        <figure class="shot clip-frame duo-shot"><video class="clip" muted loop playsinline preload="none" width="1280" height="800" data-poster="/assets/launcher/clips/sezon-poster.webp" aria-label="Nagranie z launchera: hala sezonu, ścieżka nagród i odbieranie wszystkich naraz"><source src="/assets/launcher/clips/sezon.webm" type="video/webm"><source src="/assets/launcher/clips/sezon.mp4" type="video/mp4"></video><button class="clip-toggle" type="button" hidden><span class="sr-only">Zatrzymaj nagranie</span></button></figure>
+        <div class="duo-copy">
+          <p class="eyebrow"><svg class="ico" aria-hidden="true"><use href="#i-bolt"/></svg>Sezon · co miesiąc nowy</p>
+          <h2 id="season-h">Po prostu graj. Nagrody wpadają same</h2>
+          <p>Co miesiąc 30 nowych poziomów za samo granie: młotki, skrzydła, bronie, zwierzak i&nbsp;tytuł, których po sezonie nikt już nie zdobędzie.</p>
+          <ul class="checks">
+            <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Każdy dostaje coś za darmo</li>
+            <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg><span>Z&nbsp;<a href="{{base}}/hammer-plus">Hammer+</a> nagroda czeka na każdym poziomie</span></li>
+            <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Co wbijesz, zostaje na zawsze – bez losowych skrzynek</li>
+          </ul>
+          <a class="more-link" href="{{base}}/funkcje#sezon">Zobacz sezony i&nbsp;przekuwanie<svg class="ico" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+        </div>
+      </div>
+    </div>
+  </section><!--/launcher-->
+
   <section class="section inside" aria-labelledby="inside-h">
     <div class="wrap">
       <header class="sec-head reveal">
@@ -167,17 +186,17 @@
       <div class="go-grid">
         <a class="go-card pic reveal" href="{{base}}/funkcje">
           <span class="go-pic"><img loading="lazy" src="/assets/launcher/mody.webp" width="1100" height="692" alt=""></span>
-          <span class="go-text"><b>Funkcje launchera</b><span>Instancje, ponad tysiąc modów, Szukaj pod Ctrl+K i&nbsp;FPS boost jednym kliknięciem.</span></span>
+          <span class="go-text"><b>Funkcje launchera</b><span>Latające wyspy instancji, ponad tysiąc modów, Szukaj pod Ctrl+K i&nbsp;FPS boost jednym kliknięciem.</span></span>
           <span class="go-arrow" aria-hidden="true"><svg class="ico"><use href="#i-arrow"/></svg></span>
         </a>
         <a class="go-card pic reveal" data-d="1" href="{{base}}/funkcje#hammer-client">
           <span class="go-pic"><img loading="lazy" src="/assets/launcher/klient.webp" width="1100" height="619" alt=""></span>
-          <span class="go-text"><b>Hammer Client</b><span>Klimaty, efekty, edytor HUD i&nbsp;ponad 120 modułów prosto w&nbsp;grze.</span></span>
+          <span class="go-text"><b>Hammer Client</b><span>Styl szkła, Kuźnia stylów, klimaty i&nbsp;ponad 120 modułów prosto w&nbsp;grze.</span></span>
           <span class="go-arrow" aria-hidden="true"><svg class="ico"><use href="#i-arrow"/></svg></span>
         </a>
         <a class="go-card pic reveal" data-d="2" href="{{base}}/funkcje#wyglad">
-          <span class="go-pic wide"><img loading="lazy" src="/assets/launcher/motyw-end.webp" width="1240" height="372" alt=""></span>
-          <span class="go-text"><b>Wygląd po Twojemu</b><span>Garderoba z&nbsp;ubraniami i&nbsp;zwierzakami, Sklep, motywy z&nbsp;ruchomym tłem i&nbsp;peleryny.</span></span>
+          <span class="go-pic wide"><img loading="lazy" src="/assets/launcher/motyw-end.webp" width="1240" height="640" alt=""></span>
+          <span class="go-text"><b>Wygląd po Twojemu</b><span>Szafa z&nbsp;ubraniami i&nbsp;zwierzakami, Sezon, Przekuwanie i&nbsp;motywy całej sceny.</span></span>
           <span class="go-arrow" aria-hidden="true"><svg class="ico"><use href="#i-arrow"/></svg></span>
         </a>
         <a class="go-card gold reveal" href="{{base}}/hammer-plus">

@@ -208,3 +208,34 @@ test('„Wyślij też powiadomienie na ekran”: the panel previews the note in 
   const { version } = require(path.join(__dirname, '..', '..', 'hammer-launcher', 'package.json'));
   assert.equal(require('../src/web/shop').olderThan(version, NOTIFY_FROM), false, 'the launcher here shows it');
 });
+
+test('2.0.8: the site speaks of the seasons, reforging, the glass and the Kuźnia stylów as the code has them', () => {
+  const at = (...parts) => fs.readFileSync(path.join(__dirname, '..', ...parts), 'utf8').replace(/&nbsp;/g, ' ');
+  const features = at('web', 'pages', 'funkcje.html');
+  const help = at('web', 'pages', 'pomoc.html');
+  // the three seasons that are ready, each under the month it runs in (Sezon 1 = January)
+  const seasons = require('../src/web/seasons');
+  assert.equal(seasons.LEVELS ?? 30, 30);
+  const source = at('src', 'web', 'seasons.js');
+  for (const [month, name] of [['Styczeń', 'Kuźnia Feniksa'], ['Luty', 'Lodowe Serce'], ['Marzec', 'Królestwo Głębin']]) {
+    assert.ok(features.includes(`<b>${month}</b>${name}</figcaption>`), `${name} stands under ${month}`);
+    assert.ok(source.includes(`name: '${name}'`), `${name} is a season of the website`);
+  }
+  for (const text of [features, help, at('web', 'pages', 'start.html')]) assert.match(text, /30 (?:nowych )?poziomów/);
+  // the names of the game's panel and of the launcher's places
+  const lang = JSON.parse(at('..', 'hammer-client', 'common', 'src', 'main', 'resources', 'assets', 'hammerclient', 'lang', 'pl_pl.json'));
+  for (const key of ['menu.glass', 'menu.style_forge']) for (const text of [features, help]) assert.ok(text.includes(lang[`hammerclient.${key}`]), key);
+  for (const tab of ['hud', 'combat', 'music', 'performance']) assert.ok(features.includes(lang[`hammerclient.category.${tab}`]), tab);
+  const shell = at('..', 'hammer-launcher', 'src', 'renderer', 'js', 'app.js');
+  for (const label of ['Instancje', 'Serwery', 'Znajomi', 'Szafa', 'Sklep', 'Więcej FPS', 'Ustawienia', 'Mój serwer', 'Czat', 'Konsola', 'Przekuwanie', 'Sezon']) {
+    assert.ok(shell.includes(`label: '${label}'`), `the launcher has „${label}”`);
+    assert.ok(help.includes(label), `/pomoc says where „${label}” is`);
+  }
+  // nobody is sent to a place that has another name now
+  for (const file of ['web/pages/pomoc.html', 'web/pages/funkcje.html', 'web/pages/regulamin.html', 'src/features/ai/prompt.js', 'src/builder/content.launcher.js', 'config.launcher.json'].map((f) => f.split('/'))) {
+    assert.doesNotMatch(at(...file), /Skórka(?:<\/b>)? →|Optymalizacja(?:<\/b>)? →|lewy dolny róg/, file.join('/'));
+  }
+  // a partner's „Serwer specjalny” is said on the help and on the privacy page, with the launcher's own switch
+  assert.match(at('..', 'hammer-launcher', 'src', 'renderer', 'views', 'settings.js'), /row\('Serwer specjalny na liście'/);
+  assert.ok(help.includes('„Serwer specjalny na liście”') && at('web', 'pages', 'prywatnosc.html').includes('„Serwer specjalny”'));
+});

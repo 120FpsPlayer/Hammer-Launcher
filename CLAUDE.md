@@ -1614,8 +1614,12 @@ AI panel („Jarvis”) begins with nothing else.
     projectiles, hit colour, hitboxes, sky – painted on the player's computer over the game's own pictures, codes to send to a friend, only on the own screen; **never see-through blocks, never brighter ores** (tested),
     hitboxes and reach the game's. `core/FarLook`: far players are drawn without small parts.
     On 1.21.2 – 1.21.5 flat pictures lose their smoothing (`SmoothTextureMixin`, another class on 1.21.2 – 1.21.3) – build every target before saying it builds.
+    The HUD's stacks go round what the game itself shows: under a boss bar, under (or beside) a server's scoreboard (`HudLayout`, `HudModule.obstacle`, `HudObstaclesTest`); what the player placed by hand stays put.
   - Tests: `npm test` in the launcher is two rounds (`scripts/test.js`) – the files that open a window one after another, because each draws in 3D with the processor. The film tool
     (`hammershop-bot/tools/record-launcher-clips.js`) opens pages by id (`HS.go`).
+  - Site: Funkcje has `#szklo`, `#kuznia`, `#sezon`, `#przekuwanie` (texts tied to the code by `launcher-contracts.test.js`), Pomoc seven new answers. The launcher's pictures: `record-launcher-clips.js [names]` and
+    `--stills [names]`, then `render-og-image.js` (the picture of a shared link is made from the hero); the game's: `tools/film/site-pictures.py --only screens` (menu, screens, panel, HUD editor, Kuźnia, song). A new season
+    needs its `sezon-N` still and a `.season-card`.
   - **„Serwer specjalny”** (his wish of 27 December: „takie premium złote coś, co naokoło chodzi … zawsze na górze … przycisk tak czy nie … bumpy innych pod ten serwer … automatycznie
     dodany na listę serwerów”): a box at the Minecraft part of a partner in /admin → Partnerstwa (`minecraft.special` → `featured.special`). Such a server stands above the turns (`featured.launcherList`;
     a launcher before 2.0.8 gets the order without a bump mark, because it puts the bumped one first by itself), a golden frame with a running light on Serwery and Graj (`.feat.special`), and it is

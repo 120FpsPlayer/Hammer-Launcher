@@ -245,6 +245,8 @@ test('a file operation that failed: the reason that ends the sentence is transla
   assert.equal(en.t('Nie udało się usunąć świata: EIO: i/o error, unlink.'), 'Could not delete the world: EIO: i/o error, unlink.');
   // The full stop is only set aside inside the launcher's own sentences – a text of its own is never touched.
   assert.equal(en.t('Graj.'), null);
+  // A name that ends a sentence of ours is still that name.
+  assert.equal(en.t('Poziom 25: Peleryna Feniksa. Złota ścieżka – z Hammer+'), 'Level 25: Phoenix cape. Golden path – with Hammer+');
   assert.equal(en.t('Świat „Graj.” jest w koszu.'), 'The world “Graj.” is in the trash.');
 });
 

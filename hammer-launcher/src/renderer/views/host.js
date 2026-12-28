@@ -66,6 +66,8 @@
   let extra = { defaults: { memoryMb: 4096, maxMemory: 8192, totalMb: 16384 }, owner: null };
   const get = (id) => (servers ?? []).find((s) => s.id === id) ?? null;
   const active = () => (servers ?? []).find((s) => s.state !== 'stopped') ?? null;
+  /** The server the page shows: the one picked last, else the one that runs. */
+  const onPage = () => get(HS.remember('host.id')) ?? active() ?? servers?.[0] ?? null;
   async function load() {
     const info = await api.host.info();
     servers = info.servers;
@@ -884,7 +886,7 @@
     const headEl = h('div.hub-head');
     const tabsEl = h('div.hub-tabs', { role: 'tablist', 'aria-label': 'Części serwera' });
     const body = h('div.hub-body', { role: 'tabpanel' });
-    const current = () => get(HS.remember('host.id')) ?? active() ?? servers?.[0] ?? null;
+    const current = onPage;
     const tabsOf = (s) => TABS.filter(([id]) => id !== 'addons' || KINDS[s.kind].tab).map(([id, label, ic, fn]) => [id, label ?? KINDS[s.kind].tab, ic, fn]);
 
     function drawHead(s) {
@@ -897,7 +899,7 @@
           'div.hub-top',
           h(
             'button.hub-switch',
-            { type: 'button', title: 'Twoje serwery', 'aria-label': 'Twoje serwery', onclick: (e) => HS.menu(e.currentTarget, [...servers.map((x) => ({ icon: 'server', label: x.name, raw: true, hint: x.state === 'stopped' ? x.mcVersion : 'działa', on: x.id === s.id, onClick: () => (HS.remember('host.id', x.id), draw()) })), '-', { icon: 'plus', label: 'Nowy serwer…', onClick: () => createDialog() }]) },
+            { type: 'button', title: 'Twoje serwery', 'aria-label': 'Twoje serwery', onclick: (e) => HS.menu(e.currentTarget, [...servers.map((x) => ({ icon: 'server', label: x.name, raw: true, hint: x.state === 'stopped' ? x.mcVersion : 'działa', on: x.id === s.id, onClick: () => (HS.remember('host.id', x.id), bus.emit('host')) })), '-', { icon: 'plus', label: 'Nowy serwer…', onClick: () => createDialog() }]) },
             h(`span.hub-tile.host-tile${off ? '' : '.live'}`, h('span.tile', { style: { '--s': '60px' } }, icon('server'))),
             h('span.hub-name', HS.raw(h('h1.ellipsis', s.name)), h('small', gameLine(s))),
             icon('chevron-down'),
@@ -984,6 +986,6 @@
   }
 
   /** For the menu, „Teraz” and Szukaj: the servers as they are now. */
-  HS.hostUi = { load, active, tunnel: () => tunnel, list: () => servers ?? [], create: createDialog, open: (id, tab) => (id && HS.remember('host.id', id), tab && HS.remember('host.tab', tab), HS.go('host')), stop };
+  HS.hostUi = { load, active, onPage, tunnel: () => tunnel, list: () => servers ?? [], create: createDialog, open: (id, tab) => (id && HS.remember('host.id', id), tab && HS.remember('host.tab', tab), HS.go('host')), stop };
   HS.views.host = { title: 'Mój serwer', icon: 'tower', render };
 })();

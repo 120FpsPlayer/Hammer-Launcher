@@ -3,15 +3,15 @@
 
 Real captures of a running game (Minecraft + Hammer Client started through the launcher's own services, 1366×768)
 are cut and scaled into small WebP files: the ten world moods („Klimaty”), effects on a kill / a hit, the wardrobe
-on a player, the HUD editor, the „Wydajność” tab and Hammer's own screens (the menu, worlds, servers). Nothing is drawn
+on a player, the glass panel, the HUD editor, „Kuźnia stylów”, the song on the screen and Hammer's own screens. Nothing is drawn
 in: a picture is a crop of a capture. The one thing taken out are the version labels in the module panel's head and on
 the menu (they would be stale with the next version).
 
     python3 site-pictures.py --shots <folder with the captures> [--only screens|style|potato] [--out ../../hammershop-bot/web/public/assets/launcher/gra]
 
-The captures folder holds six sets (see SOURCES): effects and moods, the wardrobe (raw 1366×768 grabs), the HUD
-editor and the panel, the screens, „Styl” with the music, one place with and without Potato graphics; `--only <set>`
-makes just one of the last three. No FPS number of these captures may land in a picture – the machine that made them
+The captures folder holds five sets (see SOURCES): effects and moods, the wardrobe, everything made of glass (the menu, the
+screens, the panel, the HUD editor, „Kuźnia stylów”, the song), „Styl”, one place with and without Potato graphics; `--only
+<set>` makes just one of the last three. No FPS number of these captures may land in a picture – the machine that made them
 has no graphics card (software rendering); the crops below keep them out.
 
 Needs Pillow (pip install Pillow).
@@ -26,7 +26,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, '..', '..', 'hammershop-bot', 'web', 'public', 'assets', 'launcher', 'gra')
 
 # name of the set → folder under --shots
-SOURCES = {'fx': 'A1/shots', 'wardrobe': 'B/live/raw', 'hud': 'A2/shots/after', 'screens': 'S/shots', 'style': 'styl', 'potato': 'potato'}
+SOURCES = {'fx': 'A1/shots', 'wardrobe': 'B/live/raw', 'screens': 'S/shots', 'style': 'styl', 'potato': 'potato'}
 
 # Klimaty: (file on the site, capture) – every mood from the same spot, the hotbar cut off (the top 691 rows, 16:9)
 MOODS = [
@@ -57,17 +57,25 @@ LOOKS = [
 ]
 LOOK_BOX = (483, 196, 883, 620)
 
-# „Styl” and the music: (file, capture, box, size). Entrances at dusk, shields held up, a pet dancing along, the song.
+# „Styl”: (file, capture, box, size). Entrances at dusk, shields held up, a pet dancing along.
 STYLE = [
     *((f'wejscie-{n}', f'wejscie-{n}', (183, 8, 1183, 758), (640, 480)) for n in ('piorun', 'portal', 'ogien', 'lod', 'promien', 'cyfrowe')),
     *((f'tarcza-{s}', f'26.4.1-items-{s}-3-block-front', (563, 326, 803, 626), (288, 360))
       for s in ('hammer', 'fire', 'ice', 'neon', 'emerald', 'cosmic')),
     ('zwierzak-taniec', '26.4.1-p-09-along-4', (392, 250, 892, 625), (800, 600)),
-    ('muzyka-karaoke', 'muzyka-karaoke', None, (1100, 618)),
-    ('muzyka-karta', 'muzyka-uklady', (0, 8, 540, 202), (540, 194)),  # the three looks, drawn by the mod's own preview
-    ('muzyka-pasek', 'muzyka-uklady', (0, 250, 540, 330), (540, 80)),
-    ('muzyka-plyta', 'muzyka-uklady', (0, 494, 540, 692), (540, 198)),
 ]
+
+
+# The glass client: (file, capture, box, size). The song's three looks are twice their usual size in the game.
+GLASS = [
+    ('ekran-swiaty', 'final-worlds', None, (1100, 618)), ('ekran-serwery', 'final-servers', None, (1100, 618)),
+    ('ekran-ustawienia', 'final-options', None, (1100, 618)), ('ekran-ladowanie', 'final-loading', None, (1100, 618)),
+    ('kuznia', 'forge', None, (1100, 618)), ('kuznia-swiat', 'forge-world', (0, 40, 1366, 686), (1100, 520)),
+    ('slowa', 'song-words', None, (1100, 618)),
+    ('muzyka-karta', 'song-card', (640, 4, 1366, 265), (540, 194)), ('muzyka-plyta', 'song-vinyl', (606, 4, 1366, 283), (540, 198)),
+    ('muzyka-pasek', 'song-bar', (626, 2, 1366, 112), (540, 80)),
+]
+PANEL_VERSION = (164, 94, 234, 108)  # under „Hammer Mody” in the panel's head: painted over with the plain glass beside it
 
 
 def webp(image, path, quality=80):
@@ -87,7 +95,7 @@ def cover(image, box, dx):
 
 
 def screens(src, out):
-    """Hammer's own screens: the menu (also klient.webp / .jpg one folder up), „Jeden gracz”, „Wiele graczy”, „Menu gry”, loading."""
+    """The menu (also klient.webp / .jpg one folder up), Hammer's screens, the panel, the HUD editor, „Kuźnia stylów”, the song."""
     done = []
     menu = Image.open(os.path.join(src, 'final-menu.png')).convert('RGB')
     cover(menu, (1222, 217, 1280, 246), -70)  # the „v…” pill of „Co nowego”
@@ -96,17 +104,22 @@ def screens(src, out):
     up = os.path.join(os.path.dirname(out('x')), '..')
     done.append(webp(menu, os.path.join(up, 'klient.webp'), 82))
     menu.save(os.path.join(up, 'klient.jpg'), 'JPEG', quality=84, optimize=True, progressive=True)
-    for name, capture in [('ekran-swiaty', 'final-worlds'), ('ekran-serwery', 'final-servers')]:
-        done.append(webp(cut(os.path.join(src, f'{capture}.png'), None, (1100, 618)), out(name), 80))
+    for name, capture, box, size in GLASS:
+        done.append(webp(cut(os.path.join(src, f'{capture}.png'), box, size), out(name), 82))
+    for name, capture, box, size in [('szklo', 'glass-panel', None, (1100, 618)), ('wydajnosc', 'performance', (60, 28, 1290, 746), (1100, 642))]:
+        panel = Image.open(os.path.join(src, f'{capture}.png')).convert('RGB')
+        cover(panel, PANEL_VERSION, 76)
+        done.append(webp((panel.crop(box) if box else panel).resize(size, Image.LANCZOS), out(name), 82))
+    editor = Image.open(os.path.join(src, 'hud-editor.png')).convert('RGB')
+    done.append(webp(editor.crop((0, 0, 1366, 582)).resize((1100, 469), Image.LANCZOS), out('hud-edytor'), 82))
     pause = Image.open(os.path.join(src, 'final-pause.png')).convert('RGB')
     cover(pause, (0, 742, 150, 766), 160)  # „Hammer Client …” in the corner
     done.append(webp(pause.resize((1100, 618), Image.LANCZOS), out('ekran-menu'), 82))
-    done.append(webp(cut(os.path.join(src, 'final-loading.png'), None, (1100, 618)), out('ekran-ladowanie'), 82))
     return done
 
 
 def style(src, out):
-    """Entrances, shields, the dancing pet, the song on the screen (Funkcje → „Styl” and „Muzyka”)."""
+    """Entrances, shields, the dancing pet (Funkcje → „Styl”)."""
     return [webp(cut(os.path.join(src, f'{capture}.png'), box, size), out(name), 80) for name, capture, box, size in STYLE]
 
 
@@ -122,7 +135,7 @@ def potato(src, out):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--shots', required=True, help='the folder with the capture sets (A1/, A2/, B/, S/, styl/, potato/)')
+    ap.add_argument('--shots', required=True, help='the folder with the capture sets (A1/, B/, S/, styl/, potato/)')
     ap.add_argument('--only', choices=['screens', 'style', 'potato'], help='make only this set')
     ap.add_argument('--out', default=OUT)
     args = ap.parse_args()
@@ -145,16 +158,6 @@ def main():
         done.append(webp(cut(os.path.join(src['fx'], f'{capture}.png'), box, (640, 400)), out(name), 78))
     for name, capture, box in LOOKS:
         done.append(webp(cut(os.path.join(src['wardrobe'], f'{capture}.png'), box or LOOK_BOX, (340, 360)), out(name), 82))
-
-    # The HUD editor: the selected element with its handles, the guides and the editor's panel – without the FPS lines
-    editor = Image.open(os.path.join(src['hud'], '95-hud-editor-grid-selected.png')).convert('RGB')
-    done.append(webp(editor.crop((0, 96, 1416, 700)).resize((1100, 469), Image.LANCZOS), out('hud-edytor'), 80))
-
-    # „Wydajność”: the module panel, the version line under „Hammer Client” painted over with the panel's own colour
-    panel = Image.open(os.path.join(src['hud'], '96f-performance-tab-turbo-on.png')).convert('RGB')
-    line = (268, 136, 420, 152)
-    panel.paste(panel.getpixel((line[0] - 6, line[1] + 6)), line)
-    done.append(webp(panel.crop((166, 76, 1752, 1002)).resize((1100, 642), Image.LANCZOS), out('wydajnosc'), 80))
 
     print('\n'.join(done))
     return 0

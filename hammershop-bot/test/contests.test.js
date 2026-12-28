@@ -418,7 +418,7 @@ test('a place can win a gift code: one code per winning place, by DM and in the 
   // the DM: the place, the code, what is in it and where to type it
   const dm = guild.dms.slice(dmsBefore).find((d) => d.to === BOLEK.id && JSON.stringify(d.payload).includes(first.gift.code));
   assert.ok(dm, 'the gift code by DM');
-  assert.match(JSON.stringify(dm.payload), /1\. miejsce w konkursie „Zimowy zamek”[\s\S]*kod-prezent[\s\S]*1000 młotków, Skrzydła: Smocze[\s\S]*Skórka[\s\S]*„Mam kod”/);
+  assert.match(JSON.stringify(dm.payload), /1\. miejsce w konkursie „Zimowy zamek”[\s\S]*kod-prezent[\s\S]*1000 młotków, Skrzydła: Smocze[\s\S]*Szafa[\s\S]*„Mam kod”/);
   assert.equal(JSON.stringify((await call('GET', '/api/contest')).body).includes('HG-'), false, 'never a code on the public page');
 
   // typed in the launcher: everything onto the account signed in there
