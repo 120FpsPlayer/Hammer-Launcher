@@ -1949,7 +1949,7 @@ async function main() {
   await page.addInitScript(mock);
   language.patch(page);
   whenStepFails = async () => {
-    const found = [];
+    const found = [...errors]; // (what was found before the step that did not come – else it would be lost)
     await language.finish(page, found);
     if (found.length) console.error(found.join('\n'));
   };
@@ -5342,7 +5342,6 @@ async function main() {
   }
 }
 
-// The fake launcher is also used by the website's clip recorder (hammershop-bot/tools/record-launcher-clips.js).
 /**
  * Opens a page of the launcher the way a player does – by the name the walks and the tests know it by: a place of the
  * rail, a tab of a place (Mój serwer, Czat, Konsola), or a page that lives in the instance (Mody, Światy, Galeria:
@@ -5362,6 +5361,7 @@ async function openPage(page, title, { isles = false } = {}) {
   return undefined;
 }
 
+// The fake launcher is also used by the website's clip recorder (hammershop-bot/tools/record-launcher-clips.js).
 module.exports = { mock, PAGE, openPage };
 
 if (require.main === module) {
