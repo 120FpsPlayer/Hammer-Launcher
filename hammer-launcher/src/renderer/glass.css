@@ -13,7 +13,7 @@
      .slot         a small tile for one thing (a reward, something worn); `.slot.gold` = golden (Hammer+, the chosen one);
                    `<i class="ok-dot">` inside a corner = done / worn.
      .plate        the name standing under (or over) a figure or an island: centred on its `left`.
-     .over         a small golden line over a big title („SEZON 1 · ZOSTAŁO 18 DNI”).
+     .overline     a small golden line over a big title („SEZON 1 · ZOSTAŁO 18 DNI”). (Not `.over` – that is a state elsewhere.)
      .gbar > i     a thin progress bar, `--w` on the <i>.
    A page that is one picture with a few things on it (Graj, Instancje, Szafa): `div.page.stage-page` – it fills the
    window under the title bar and does not scroll; its `.dock` lies along the bottom edge.
@@ -83,7 +83,7 @@ button.slot:hover{border-color:rgba(var(--g-edge),.5);transform:translateY(-1px)
 .plate.on{padding:13px 28px 15px;border-color:var(--accent-hi);box-shadow:inset 0 1.5px 0 rgba(var(--g-light),.7),0 0 0 1px var(--accent-hi),0 0 50px rgba(var(--glow),.55),0 20px 50px rgba(10,3,0,.5)}
 .plate.on b{font-size:23px}
 .plate.on small{font-size:12.5px}
-.over{display:block;font-size:11px;font-weight:800;letter-spacing:.22em;text-transform:uppercase;color:var(--accent2);text-shadow:0 1px 6px rgba(0,0,0,.8)}
+.overline{display:block;font-size:11px;font-weight:800;letter-spacing:.22em;text-transform:uppercase;color:var(--accent2);text-shadow:0 1px 6px rgba(0,0,0,.8)}
 .gbar{display:block;height:8px;border-radius:6px;background:rgba(0,0,0,.42);overflow:hidden;box-shadow:inset 0 1px 2px rgba(0,0,0,.5)}
 .gbar>i{display:block;height:100%;width:var(--w,0%);border-radius:6px;background:linear-gradient(90deg,var(--accent3),var(--accent-hi));box-shadow:0 0 14px rgba(var(--glow),.8);transition:width .4s ease}
 /* one picture with a few things on it */
