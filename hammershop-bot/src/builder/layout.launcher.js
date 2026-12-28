@@ -33,6 +33,9 @@ const ROLES = [
   // after a 🎬 Media ticket, no permissions of its own; it may post on #📹 filmy-media, and src/features/media.js pays
   // its holders a monthly gift code. src/features/partnerrole.js makes it when the bot starts.
   { key: 'media', name: '🎬 Media', color: 0xff4d8d, perms: 'none', hoist: true, icon: '🎬' },
+  // People who work with us in another way than a partner server, streams or films (the owner, 28 December: „dodaj rolę
+  // współpraca do Discorda też”) – handed out by the team, no permissions of its own. Made at start by partnerrole.js.
+  { key: 'collab', name: '💼 Współpraca', color: 0x2dd4bf, perms: 'none', hoist: true, icon: '💼' },
   // Given and taken by the bot while someone's Hammer+ runs (src/features/plusrole.js) – nobody hands it out by hand.
   { key: 'hammerPlus', name: '💎 Hammer+', color: 0xffd166, perms: 'none', hoist: true, icon: '💎' },
   SEPARATOR('sepMembers', 'CZŁONKOWIE'),
