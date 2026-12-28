@@ -722,43 +722,37 @@
   }
 
   /**
-   * The compact list of the home screen: up to three featured servers with who is online and „Graj”. Returns
-   * { el, gold, stop } – `gold`: the „Serwer specjalny”, which stands on the page by itself in its golden frame.
+   * The compact list of the home screen: up to three featured servers with who is online and „Graj”. Returns { el, stop }.
+   * A „Serwer specjalny” is not on Graj at all – Serwery and the game's own list are its places (the owner, 28 December).
    */
   function featuredStrip() {
     const el = h('div');
-    const gold = h('div.feat-gold');
     let alive = true;
     let unbump = () => {};
     let redraw = () => {}; // the strip of the latest list (a ping answer may come after the list was asked anew)
     const status = new Map();
     const show = (list) => {
-      const special = list.filter((s) => s.special).slice(0, 1);
       const others = list.filter((s) => !s.special);
-      const servers = [...special, ...others.slice(0, 3)];
+      const servers = others.slice(0, 3);
       if (!alive) return;
       unbump();
       unbump = afterBump(list, show);
-      if (!servers.length) return clear(gold), clear(el);
+      if (!servers.length) return clear(el);
       const item = (s) =>
         h(
           `div.feat.compact${look(s)}`,
-          goldFrame(s, 7),
           remotePic(s.icon, 'server', status.get(s.address)?.favicon),
-          h('div.grow', h('div.feat-line', HS.raw(h('b.ellipsis', { title: s.name }, s.name)), specialMark(s), bumpMark(s)), online(status.get(s.address))),
+          h('div.grow', h('div.feat-line', HS.raw(h('b.ellipsis', { title: s.name }, s.name)), bumpMark(s)), online(status.get(s.address))),
           h('button.btn.sm.primary', { type: 'button', title: `Wybierz instancję i wejdź na ${s.address}`, onclick: (e) => HS.busy(e.currentTarget, () => fromLink({ featured: s.id })) }, icon('play'), 'Graj'),
         );
       const draw = () => {
-        clear(gold, special.map(item));
         clear(
           el,
-          others.length
-            ? h(
-                'section.card.featured-strip',
-                h('div.card-head', icon('star'), h('h2.grow', 'Polecane serwery'), h('button.btn.sm', { type: 'button', onclick: () => HS.go('servers') }, others.length > 3 ? `Wszystkie (${list.length})` : 'Zobacz w Serwerach', icon('chevron-right'))),
-                h('div.feat-strip', others.slice(0, 3).map(item)),
-              )
-            : null,
+          h(
+            'section.card.featured-strip',
+            h('div.card-head', icon('star'), h('h2.grow', 'Polecane serwery'), h('button.btn.sm', { type: 'button', onclick: () => HS.go('servers') }, others.length > 3 ? `Wszystkie (${list.length})` : 'Zobacz w Serwerach', icon('chevron-right'))),
+            h('div.feat-strip', servers.map(item)),
+          ),
         );
       };
       redraw = draw;
@@ -775,7 +769,6 @@
     featuredList().then(show);
     return {
       el,
-      gold,
       stop: () => {
         alive = false;
         unbump();

@@ -1577,10 +1577,13 @@ ui('Polecane serwery: „Serwer specjalny” in a golden frame with a light, the
     const turn = () => page.evaluate(() => getComputedStyle(document.querySelector('.feat.special .fx-ring i')).transform);
     const at = await turn();
     await until((was) => getComputedStyle(document.querySelector('.feat.special .fx-ring i')).transform !== was, at);
-    // on Graj it stands by itself too, small, with the same frame – not behind a tab
+    // Graj does not show it, neither by itself nor behind the card's „Serwery” tab – that one has three of the others (the owner, 28 December)
     await nav('Graj');
-    await page.locator('.home-side .feat.compact.special .fx-ring i').waitFor({ state: 'attached' });
-    assert.ok(await page.locator('.home-side .feat.compact.special').isVisible());
+    await page.locator('.home-side [data-board="servers"]').click();
+    await page.locator('.home-side .feat-strip .feat', { hasText: 'Zwykły' }).waitFor();
+    assert.equal(await page.locator('.home-side .feat-strip .feat').count(), 3);
+    assert.doesNotMatch(await page.locator('.home').innerText(), /Złota Kraina|Serwer specjalny/);
+    assert.equal(await page.locator('.home .special, .home .feat-gold').count(), 0);
   });
 });
 

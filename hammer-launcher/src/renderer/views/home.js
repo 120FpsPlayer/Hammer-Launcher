@@ -4,7 +4,7 @@
      · the dock along the bottom – the picked instance (a click changes it), the instances played last („Wróć do gry”),
        the season (views/season.js, when it is there), „Graj ze znajomymi” and GRAJ; while the game is being prepared
        the bar of the download takes the place of the season;
-     · top right: the friends who are playing now, a „Serwer specjalny” in its golden frame when there is one, and one calm card – „Nowości” (what needs the player's eye: a new
+     · top right: the friends who are playing now and one calm card – „Nowości” (what needs the player's eye: a new
        version of the launcher, a world open to friends, a newer Minecraft, the summary of the last game, mod updates,
        the contest – then Aktualności), „Serwery” (Polecane serwery and the shop's own server) and „Więcej” (Hammer
        Client in the game, Discord, links, the shop). The card can be folded to its head and stays that way.
@@ -524,7 +524,7 @@
         'div.page.stage-page.home',
         figureBox,
         plateBox,
-        h('div.home-side', friendsBox, featured.gold, board),
+        h('div.home-side', friendsBox, board),
         loginCta,
         h('div.dock.glass.play-bar', { role: 'group', 'aria-label': 'Graj' }, pickBox, h('i.dock-sep', { 'aria-hidden': 'true' }), midBox, actBox),
       ),

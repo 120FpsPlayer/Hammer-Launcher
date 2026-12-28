@@ -1622,7 +1622,7 @@ AI panel („Jarvis”) begins with nothing else.
     needs its `sezon-N` still and a `.season-card`.
   - **„Serwer specjalny”** (his wish of 27 December: „takie premium złote coś, co naokoło chodzi … zawsze na górze … przycisk tak czy nie … bumpy innych pod ten serwer … automatycznie
     dodany na listę serwerów”): a box at the Minecraft part of a partner in /admin → Partnerstwa (`minecraft.special` → `featured.special`). Such a server stands above the turns (`featured.launcherList`;
-    a launcher before 2.0.8 gets the order without a bump mark, because it puts the bumped one first by itself), a golden frame with a running light on Serwery and Graj (`.feat.special`), and it is
+    a launcher before 2.0.8 gets the order without a bump mark, because it puts the bumped one first by itself), a golden frame with a running light on Serwery (`.feat.special`; **not on Graj** – the owner, 28 December: „nie musisz tutaj pokazywać, wystarczy … w serwerach i potem w menu w MC”), and it is
     added to the game's server list before a start – **once per instance; deleted anywhere, it never comes back** (`src/main/specialservers.js`, switch „Serwer specjalny na liście” in Ustawienia → Gra).
   - **Seasons are dated by the owner** (28 December: „żebym mógł dyktować, od i do którego battle pass jest czynny … i zmieniać nagrody młotkowe w nich”): /admin → „Sezony” → „Zmień daty” and „Zmień
     młotki” on every season that is not over. `seasons.js` `fromOf` / `untilOf`: a date he set stands; what nobody set follows from the calendar and from the season before (one moved = the ones after it move; a season
