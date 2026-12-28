@@ -264,7 +264,7 @@ public final class Glass {
         // the shadow lies round the plate only – never under it, or see-through glass would turn grey
         m.clear();
         float strength = Hammer.config().glassShadow / 40f * dark * alpha;
-        if (strength > 0.01f) shadow(m, x0, y0, w, h, r, Math.min(shadow * css, Math.min(w, h) * 1.4f + 6 * css), strength, steps);
+        if (strength > 0.01f) shadow(m, x0, y0, w, h, r, Math.min(shadow * css, Math.min(w, h) * 1.4f + 6 * css), strength, Math.max(3, steps * 2 / 3)); // (it is soft: fewer corners do)
         d.mesh(m, null);
 
         String picture = blurStep() > 0 ? d.g.glass() : null;
