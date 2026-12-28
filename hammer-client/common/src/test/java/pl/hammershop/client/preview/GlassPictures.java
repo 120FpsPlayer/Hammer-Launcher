@@ -100,6 +100,7 @@ public final class GlassPictures {
             screen("panel-combo", new ModMenuScreen(Modules.byId("fps")), true, 0, 0);
         }
         if (what.contains("screens")) screens();
+        if (what.contains("rest")) rest();
         System.exit(0);
     }
 
@@ -137,6 +138,58 @@ public final class GlassPictures {
                 Thread.sleep(30);
             }
             g.save(new File(out, "s-loading.png"));
+        }
+    }
+
+    /** What is left: the classic pause menu's side, the tabs over the chat, the moods, the warnings, all small HUD elements in rows. */
+    private static void rest() throws Exception {
+        Hammer.config().pauseButtons = true;
+        Java2DGfx g = ground();
+        for (int i = 0; i < 4; i++) {
+            g = ground();
+            Hammer.renderPauseOverlay(g, 0, 0);
+            Thread.sleep(40);
+        }
+        g.save(new File(out, "r-pause-classic.png"));
+        Modules.chat.setEnabled(true);
+        for (int i = 0; i < 4; i++) {
+            g = ground();
+            Hammer.renderChatTabs(g, 0, 0);
+            Thread.sleep(40);
+        }
+        g.save(new File(out, "r-chat-tabs.png"));
+        Modules.chat.data().enabled = null;
+        screen("r-moods", new ModMenuScreen(Modules.moods), true, 0, 0);
+        java.util.List<pl.hammershop.client.module.HudModule> huds = new java.util.ArrayList<>();
+        for (Module m : Modules.ALL) if (m instanceof pl.hammershop.client.module.HudModule h && !java.util.List.of("lyrics", "nowplaying", "title", "bossbar", "actionbar", "scoreboard").contains(m.id)) huds.add(h);
+        for (int page = 0; page < 2; page++) {
+            for (int i = 0; i < 3; i++) {
+                g = ground();
+                pl.hammershop.client.ui.Draw d = new pl.hammershop.client.ui.Draw(g);
+                pl.hammershop.client.module.HudLayout.measure(g);
+                float x = 6, y = 6, row = 0, sw = g.width() / d.scale();
+                int n = 0;
+                for (var h : huds) {
+                    if (n++ % 2 != page) continue;
+                    h.setEnabled(true);
+                    h.tick();
+                    if (x + h.scaledW() > sw - 6) {
+                        x = 6;
+                        y += row + 5;
+                        row = 0;
+                    }
+                    d.push();
+                    d.translate(x, y);
+                    d.scale(h.size());
+                    h.render(new pl.hammershop.client.module.HudCanvas(d, Hammer.game(), platform, true, true));
+                    d.pop();
+                    x += h.scaledW() + 5;
+                    row = Math.max(row, h.scaledH());
+                    h.data().enabled = null;
+                }
+                Thread.sleep(30);
+            }
+            g.save(new File(out, "r-hud-" + page + ".png"));
         }
     }
 

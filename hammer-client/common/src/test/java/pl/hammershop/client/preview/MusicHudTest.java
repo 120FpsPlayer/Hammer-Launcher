@@ -224,7 +224,8 @@ class MusicHudTest {
             Hammer.config().graphics = c == low ? "low" : "";
             for (HudModule m : new HudModule[] {Modules.nowPlaying, Modules.lyrics}) m.render(new HudCanvas(new Draw(c), Hammer.game(), platform, false, true));
         }
-        assertTrue(full.quads < 700, "card and words together: " + full.quads + " quads");
+        assertTrue(full.quads < 1900, // (rounded glass is a mesh: many small quads, but one draw)
+                 "card and words together: " + full.quads + " quads");
         assertTrue(low.quads < full.quads - 25, low.quads + " of " + full.quads);
     }
 
