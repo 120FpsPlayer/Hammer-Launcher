@@ -105,6 +105,9 @@ ui('the rail: eight places, their tabs, every page under the same id as before, 
       assert.equal(await page.locator('.nav-item.active').getAttribute('data-page'), 'instances');
       assert.deepEqual(await tabs(), [], 'the instance has tabs of its own');
     }
+    // (asked for by name inside the instance's page as well: the sets of mods, not what the tab showed last)
+    await page.evaluate(() => (HS.instanceUi.open(null, 'overview'), HS.modsUi.open('bundles'), HS.go('mods')));
+    await page.locator('.hub-pane .seg button.on', { hasText: 'Zestawy' }).waitFor();
     // …and a tab clicked there is that page too („Wróć” leaves the instance, it does not walk its tabs)
     await page.locator('.hub-tab', { hasText: 'Światy' }).click();
     assert.equal(await activePage(page), 'worlds');
