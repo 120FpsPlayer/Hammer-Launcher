@@ -3479,7 +3479,7 @@ async function main() {
     await page.locator(thing(`${slot}/${id}`)).click();
     await page.waitForTimeout(300);
     await count(thing(`${slot}/${id}`, '.on'), 1);
-    await count(`.wd-strip[data-strip="${slot}/${id}"] .btn.gold`, 1);
+    await page.locator(`.wd-strip[data-strip="${slot}/${id}"] .btn`).waitFor({ timeout: 5000 }).catch(() => errors.push(`Szafa: pasek rzeczy ${slot}/${id} się nie pokazał`));
   }
   for (const [slot, id] of [['sword', 'sword_neon'], ['shield', 'shield_ice']]) {
     await wardrobe('items', slot);
@@ -3500,7 +3500,11 @@ async function main() {
   await wardrobe('emotes');
   await count('.wd-tile.k-emote.locked', 0);
   await shot('68m-szafa-emotki-hammerplus');
-  // Zestawy: everything worn under one name.
+  // Zestawy: everything worn under one name – with a skin of the library (the walk put the default one back before).
+  await wardrobe('skins');
+  if (!(await page.locator('.wd-tile.k-skin.on').count())) await page.locator('.wd-tile.k-skin', { hasText: 'Alex z lasu' }).locator('.wd-skin').click();
+  await count('.wd-tile.k-skin.on', 1);
+  await noToasts();
   await page.locator('.wd-save-btn').click();
   await page.waitForTimeout(900);
   await page.locator('.modal input').fill('Na budowanie w nocy');

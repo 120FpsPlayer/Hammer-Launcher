@@ -44,6 +44,7 @@ const FOREIGN = [
   'Na PvP', 'Na budowanie w nocy', 'Na budowanie', 'Zimowe wieczory na serwerze', // outfit names
   'Budowanie u Oli', 'Skyblock od Oli', 'Paczka od Oli (HD)', 'Mój mod testowy', 'Paczka świąteczna 2023', 'stary-mod-od-kolegi', 'moj-mod-testowy', // recipe and file names
   'HammerGracz', 'Kowal', 'Gracz', // account and Windows user names
+  ' zł', // the currency of every price („From 8 zł”)
   'nowy.example.pl', 'nowy.example.com', 'Testy 26', 'Hardcore z Kuba', '“Budowanie”', // a server address, world folders and an instance name of the sample data
   'options.txt.przed-importem', '.hammer/przywracanie', // file and folder names the launcher really uses (they are not translated)
   '-przed-przywroceniem', // the end of the name of a backup made before a world is restored in place (Kopia zapasowa światów)

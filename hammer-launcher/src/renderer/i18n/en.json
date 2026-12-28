@@ -4535,6 +4535,8 @@
     { "pl": ["godzinę", "godziny", "godzin"], "en": ["hour", "hours"] },
     { "pl": ["godzinie", "godzinach", "godzinach"], "en": ["hour", "hours"] },
     { "pl": ["dzień", "dni", "dni"], "en": ["day", "days"] },
+    { "pl": ["minuta", "minuty", "minut"], "en": ["minute", "minutes"] },
+    { "pl": ["sekunda", "sekundy", "sekund"], "en": ["second", "seconds"] },
     { "pl": ["wynik", "wyniki", "wyników"], "en": ["result", "results"] },
     { "pl": ["gracza", "graczy", "graczy"], "en": ["player", "players"] },
     { "pl": ["nowe zaproszenie", "nowe zaproszenia", "nowych zaproszeń"], "en": ["new friend invitation", "new friend invitations"] },
@@ -4591,6 +4593,8 @@
     "niedziela": "Sunday"
   },
   "patterns": [
+    { "re": "^Efekty · (.+)$", "en": "Effects · $1", "as": { "1": "list" } },
+    { "re": "^Dołącz do Discorda · (.+) online$", "en": "Join our Discord · $1 online" },
     { "re": "^Od ([\\d.,  ]+ zł)$", "en": "From $1" },
     { "re": "^Sezon (\\d+)$", "en": "Season $1" },
     { "re": "^Sezon (\\d+) – (.+)$", "en": "Season $1 – $2", "as": { "2": "t" } },

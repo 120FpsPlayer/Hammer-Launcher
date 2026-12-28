@@ -60,7 +60,7 @@
 .tb-btn:hover{background:rgba(var(--g-light),.16);color:var(--text)}
 .tb-close:hover{background:#d93a3a;color:#fff}
 .tb-btn svg.i{width:12px;height:12px}
-@media (max-width:1300px){.tb-search kbd{display:none}.tb-search span{min-width:0}}
+@media (max-width:1300px){.tb-extra{gap:7px}.tb-search kbd{display:none}.tb-search span{min-width:0}}
 @media (max-width:1180px){.tb-brand{font-size:14px;padding-left:18px;gap:8px}.tb-brand img{width:27px;height:27px}.tb-credit{font-size:9px;letter-spacing:.09em;gap:5px}.tb-extra{gap:7px}.tb-extra .tb-search{width:36px;padding:0;justify-content:center}.tb-search span{display:none}.tb-extra .account-chip{max-width:148px}.tb-buttons{padding-left:6px;gap:0}.tb-btn{width:28px}}
 @media (max-width:940px){.tb-credit{display:none}}
 @media (max-width:760px){.account-chip .name,.account-chip>svg.i:last-child{display:none}.tb-extra .account-chip{padding:0 6px}}
