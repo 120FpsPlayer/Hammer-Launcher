@@ -176,7 +176,7 @@
         ]),
       ]);
       pop.addEventListener('keydown', function (event) {
-        if (event.key === 'Escape') { event.preventDefault(); close(true); return; }
+        if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); close(true); return; }
         var day = event.target.closest && event.target.closest('.dt-day');
         var step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[event.key];
         if (day && step) {
@@ -189,7 +189,10 @@
           if (target) target.focus();
         }
       });
-      document.body.appendChild(pop);
+      // in a window (a modal <dialog>) only what is inside it can be clicked – and a popover stands above the window's own edge
+      var home = input.closest('dialog') || document.body;
+      if (home !== document.body && typeof pop.showPopover === 'function') pop.popover = 'manual';
+      home.appendChild(pop);
     }
     function move(months) {
       var d = new Date(view);
@@ -286,6 +289,7 @@
       view = null;
       draw();
       pop.hidden = false;
+      if (pop.popover && !pop.matches(':popover-open')) pop.showPopover();
       button.setAttribute('aria-expanded', 'true');
       wrap.classList.add('opened');
       open = { input: input, pop: pop, close: close };
@@ -295,6 +299,7 @@
     }
     function close(back) {
       if (!pop || pop.hidden) return;
+      if (pop.popover && pop.matches(':popover-open')) pop.hidePopover();
       pop.hidden = true;
       button.setAttribute('aria-expanded', 'false');
       wrap.classList.remove('opened');
@@ -309,6 +314,8 @@
     input.addEventListener('input', describe);
     input.addEventListener('change', describe);
     window.addEventListener('resize', place);
+    var dialog = input.closest('dialog');
+    if (dialog) dialog.addEventListener('close', function () { close(false); });
 
     var controller = {
       input: input,

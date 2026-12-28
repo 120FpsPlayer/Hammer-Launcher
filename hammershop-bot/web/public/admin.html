@@ -901,7 +901,7 @@
         <div class="row"><h2 id="sezony-form-title">Nowy sezon</h2><button class="btn small right" type="button" id="sezony-close">Zamknij</button></div>
         <p class="notice small" id="sezony-form-note" hidden></p>
         <div class="fields three">
-          <label id="sezony-month-row">Miesiąc<select id="sezony-month"></select><span class="hint">Sezon trwa od 1. dnia miesiąca do północy ostatniego dnia</span></label>
+          <label id="sezony-month-row">Miesiąc<select id="sezony-month"></select><span class="hint">Dokładny start i koniec ustawisz potem przyciskiem „Zmień daty”</span></label>
           <label>Nazwa sezonu<input type="text" id="sezony-name" maxlength="40" placeholder="np. Kwitnąca Wiosna" autocomplete="off"></label>
           <label>Wygląd<select id="sezony-theme"></select><span class="hint">Tło i cząsteczki strony sezonu w launcherze</span></label>
         </div>
@@ -921,7 +921,7 @@
       </form>
       <div class="card stack">
         <div class="row"><h2>📅 Nadchodzące</h2><button class="btn small primary right" type="button" id="sezony-new" hidden>Nowy sezon</button></div>
-        <p class="muted small">Miesiąc, którego nikt nie przygotuje, zrobi się sam: „Sezon …”, same młotki na obu ścieżkach. Bot przypomni o tym na #📋 logi-serwera 7 dni wcześniej.</p>
+        <p class="muted small">Tu ustawiasz, <b>od kiedy do kiedy</b> trwa każdy battle pass i ile daje <b>młotków</b>. Sezon bez Twoich dat trwa tyle, ile jego miesiąc, a gdy przesuniesz jeden, następne przesuną się same. Miesiąc, którego nikt nie przygotuje, zrobi się sam: „Sezon …”, same młotki na obu ścieżkach. Bot przypomni o tym na #📋 logi-serwera 7 dni wcześniej.</p>
         <div class="sz-coming" id="sezony-coming"></div>
       </div>
       <div class="card stack">
@@ -1119,6 +1119,30 @@
       <div class="gw-things" id="sezony-pick-list" role="group" aria-label="Nagrody"></div>
     </div>
   </div>
+</dialog>
+<dialog id="sezony-dates" aria-labelledby="sezony-dates-title">
+  <form method="dialog" id="sezony-dates-form" class="fields" novalidate>
+    <h2 id="sezony-dates-title"></h2>
+    <label>Start<input type="datetime-local" id="sezony-from" required><span class="hint" id="sezony-from-hint"></span></label>
+    <label>Koniec<input type="datetime-local" id="sezony-until" data-dt-future required data-dt-said="sezony-until-said"><span class="hint" id="sezony-until-said"></span></label>
+    <p class="notice small" id="sezony-dates-said" aria-live="polite"></p>
+    <p class="muted small">Gdy sezon się skończy, wszystko, co gracze wbili, a nie odebrali, rozda się samo – a jego rzeczy zostają tylko u nich.</p>
+    <p class="notice bad small" id="sezony-dates-error" role="alert" hidden></p>
+    <div class="actions"><button class="btn" type="button" id="sezony-dates-auto">Daty z kalendarza</button><button class="btn" type="button" id="sezony-dates-no">Anuluj</button><button class="btn primary" type="submit" id="sezony-dates-yes">Zapisz daty</button></div>
+  </form>
+</dialog>
+<dialog id="sezony-coins" class="sz-dialog" aria-labelledby="sezony-coins-title">
+  <form method="dialog" id="sezony-coins-form" class="stack" novalidate>
+    <h2 id="sezony-coins-title"></h2>
+    <p class="muted small">Zmieniasz same młotki – rzeczy na poziomach zostają takie, jakie są.</p>
+    <p class="notice small" id="sezony-coins-note" hidden>Na poziomach, które ktoś już wbił, można młotków tylko <b>dodać</b>. Kto odebrał nagrodę wcześniej, dostanie dopłatę sam.</p>
+    <div class="sz-coins">
+      <section><h3>Za darmo <span class="pill" id="sezony-coins-free"></span></h3><div class="sz-coin-list" id="sezony-coins-list-free"></div></section>
+      <section class="gold"><h3>Z Hammer+ <span class="pill gold" id="sezony-coins-plus"></span></h3><div class="sz-coin-list" id="sezony-coins-list-plus"></div></section>
+    </div>
+    <p class="notice bad small" id="sezony-coins-error" role="alert" hidden></p>
+    <div class="actions"><span class="row sz-coin-all"><button class="btn small" type="button" id="sezony-coins-less" aria-label="Odejmij 10 młotków na każdym poziomie">−10 wszędzie</button><button class="btn small" type="button" id="sezony-coins-more" aria-label="Dodaj 10 młotków na każdym poziomie">+10 wszędzie</button></span><button class="btn" type="button" id="sezony-coins-no">Anuluj</button><button class="btn primary" type="submit" id="sezony-coins-yes">Zapisz młotki</button></div>
+  </form>
 </dialog>
 <dialog id="sezony-shelf" aria-labelledby="sezony-shelf-title">
   <form method="dialog" id="sezony-shelf-form" class="fields" novalidate>

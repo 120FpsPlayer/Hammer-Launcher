@@ -235,7 +235,7 @@ const TOOLS = [
     name: 'dzial_panelu',
     description:
       'Jeden dział panelu admina w całości – gdy stan_panelu pokazał listę skróconą (pole „skrocone”) albo potrzebujesz szczegółów. ' +
-      'Działy to nazwy pól ze stan_panelu, m.in.: polaczenia (Discord, launcher, Hammer AI, płatności – czy działa i co kliknąć), partnerstwa (partnerzy i streamerzy), konkursy, sezon (30 poziomów na miesiąc: nagrody, ilu graczy, archiwum), polecane_serwery, ' +
+      'Działy to nazwy pól ze stan_panelu, m.in.: polaczenia (Discord, launcher, Hammer AI, płatności – czy działa i co kliknąć), partnerstwa (partnerzy i streamerzy), konkursy, sezon (30 poziomów: od kiedy do kiedy trwa, nagrody, ilu graczy, archiwum), polecane_serwery, ' +
       'motyw_sezonowy, ostatnie_ogloszenia, zamowienia, wiadomosci, galeria, kody_rabatowe, przedmioty_na_kod, sklep, plany_hammer_plus, oferty_i_subskrypcje (oferty za prawdziwe pieniądze i subskrypcje co miesiąc), gdzie_kliknac (czego nie robisz kartą i gdzie właściciel to kliknie).',
     strict: true,
     input_schema: object({ dzial: str('Nazwa działu, np. "partnerstwa" albo "polaczenia"') }),

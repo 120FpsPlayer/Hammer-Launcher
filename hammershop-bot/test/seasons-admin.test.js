@@ -126,6 +126,52 @@ test('/admin → „Sezony” in a real browser at 1366 and 390 px', { skip: !pw
     assert.equal(seasons.season(2).levels[12][1].amount, 75);
     assert.match(logs.at(-1), /🏅 Zmieniony \*\*Sezon 2 „Lodowe Serce”\*\* \(luty 2027\)/);
 
+    // „Zmień daty” on the running one: only its end moves – with the calendar, which opens above the window
+    const dates = page.locator('#sezony-dates');
+    assert.match(await now.locator('.sz-when').textContent(), /Trwa od1 lutego 2027 00:00.*Do1 marca 2027 00:00.*28 dni/s);
+    await now.getByRole('button', { name: 'Zmień daty' }).click();
+    assert.deepEqual([await page.locator('#sezony-from').isDisabled(), await page.locator('#sezony-until').inputValue(), await page.locator('#sezony-dates-auto').isVisible()], [true, '2027-03-01T00:00', false]);
+    await dates.locator('.dt-open').last().click();
+    const calendar = dates.locator('.dt-pop:not([hidden])');
+    await calendar.getByRole('gridcell', { name: 'sobota, 6 marca 2027' }).click();
+    if (shots) await page.screenshot({ path: path.join(shots, `sezony-kalendarz-${w}.png`) });
+    await calendar.getByRole('button', { name: 'Gotowe' }).click();
+    assert.match(await page.locator('#sezony-dates-said').textContent(), /Battle pass będzie czynny 33 dni\. Sezon 3 „Królestwo Głębin” ruszy od razu po nim\./);
+    await shot('sezony-daty', '#sezony-dates');
+    await page.locator('#sezony-dates-yes').click();
+    await toast('Zapisane: Sezon 2 od 1 lutego 2027');
+    assert.deepEqual([seasons.untilOf(2), seasons.fromOf(3)], [at('2027-03-06T00:00:00+01:00'), at('2027-03-06T00:00:00+01:00')]);
+    assert.match(logs.at(-1), /🏅 Zmieniony \*\*Sezon 2 „Lodowe Serce”\*\* \(1 lutego – 5 marca 2027\) – trwa od 1 lutego 2027, 00:00 do 6 marca 2027, 00:00/);
+    assert.match(await page.locator('.sz-card[data-season="3"]').textContent(), /6 marca – 31 marca 2027/);
+    // a coming one that would start before it ends: said in the window, nothing changed
+    await page.locator('.sz-card[data-season="3"]').getByRole('button', { name: 'Zmień daty' }).click();
+    await page.locator('#sezony-from').fill('2027-03-02T12:00');
+    await page.locator('#sezony-dates-yes').click();
+    await page.locator('#sezony-dates-error', { hasText: 'Sezon 2 „Lodowe Serce” trwa do 6 marca 2027, 00:00' }).waitFor();
+    await page.locator('#sezony-dates-no').click();
+    await now.getByRole('button', { name: 'Zmień daty' }).click();
+    await page.locator('#sezony-dates-auto').click();
+    await toast('znów trwa tak, jak wychodzi z kalendarza');
+    assert.deepEqual([seasons.untilOf(2), seasons.fromOf(3)], [at('2027-03-01T00:00:00+01:00'), at('2027-03-01T00:00:00+01:00')]);
+
+    // „Zmień młotki”: every młotki reward in one window – on a level somebody has only more
+    await now.getByRole('button', { name: 'Zmień młotki' }).click();
+    const coin = (key) => page.locator(`#sezony-coins input[data-coin="${key}"]`);
+    assert.deepEqual([await page.locator('#sezony-coins-list-free input').count(), await page.locator('#sezony-coins-free').textContent(), await page.locator('#sezony-coins-note').isVisible()], [8, '300 🔨', true]);
+    await coin('free3').fill('5');
+    await page.locator('#sezony-coins-yes').click();
+    assert.match(await page.locator('#sezony-coins-error').textContent(), /Poziom 3 ktoś już wbił – można tam tylko dodać młotków \(jest 20\)/);
+    await coin('free3').fill('25');
+    await coin('plus29').fill('100');
+    assert.equal(await page.locator('#sezony-coins-free').textContent(), '305 🔨');
+    assert.equal(await page.evaluate(() => { const d = document.querySelector('#sezony-coins'); return d.scrollWidth <= d.clientWidth; }), true, 'the młotki window fits');
+    await shot('sezony-mlotki', '#sezony-coins');
+    await page.locator('#sezony-coins-yes').click();
+    await toast('Kto już je odebrał, dostał dopłatę');
+    assert.deepEqual([seasons.season(2).levels[2][0].amount, seasons.season(2).levels[28][1].amount], [25, 100]);
+    assert.match(logs.at(-1), /– nagrody · dopłata dla graczy: \d+ 🔨/);
+    await narrow('dates and młotki');
+
     // the coming ones: March is ready; one of its things goes out, an ordinary one comes in
     const march = page.locator('.sz-card[data-season="3"]');
     assert.match(await march.textContent(), /Królestwo Głębin.*gotowy.*marzec 2027/s);
@@ -238,7 +284,7 @@ test('/admin → „Sezony” in a real browser at 1366 and 390 px', { skip: !pw
   await page.goto(`${base}/api/shop/auth/start?next=admin`);
   await page.goto(`${base}/admin#sezony`);
   await page.locator('#sezony-now .sz-level').first().waitFor();
-  assert.deepEqual([await page.getByRole('button', { name: /Edytuj|Zobacz i zmień|Cofnij zmiany/ }).count(), await page.locator('#sezony-new').isVisible()], [0, false]);
+  assert.deepEqual([await page.getByRole('button', { name: /Edytuj|Zobacz i zmień|Cofnij zmiany|Zmień daty|Zmień młotki/ }).count(), await page.locator('#sezony-new').isVisible()], [0, false]);
   const answer = await page.evaluate(() => fetch('/api/admin/seasons/3', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Mój' }) }).then((r) => r.status));
   assert.equal(answer, 403);
   await context.close();

@@ -1,5 +1,6 @@
 /* /admin → „Sezony” (src/web/seasonsadmin.js): the season that runs with its 30 levels and how many reached each, the coming
-   ones (a click on a level changes its reward; a new month from scratch), and the archive of every season that is over –
+   ones (a click on a level changes its reward; a new month from scratch), „Daty” (from when to when each battle pass runs) and
+   „Młotki” (every młotki reward of a season in one window) on each that is not over, and the archive of every season that is over –
    with „Dodaj do Sklepu” on the things nobody can win any more. Everybody on the panel sees it, only the owner changes
    anything – the server checks it too. Uses the helpers admin.js gives (window.HSAdmin) and the calendar (window.HSDates). */
 (function () {
@@ -82,6 +83,139 @@
     ]);
   }
 
+  // ───────────── From when to when – and how many młotki ─────────────
+  var at = function (ms) { return new Date(ms).toLocaleString('pl-PL', { timeZone: 'Europe/Warsaw', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }); };
+  var daysWord = function (n) { return pl(n) + ' ' + word(n, 'dzień', 'dni', 'dni'); };
+  /** The line on every season that is not over: from – until, and the two buttons. */
+  function when(s) {
+    var end = function (label, ms, own) { return el('span', { class: 'sz-date' + (own ? ' own' : ''), title: own ? 'Ustawione przez Ciebie' : 'Samo – z kalendarza' }, [el('small', { text: label }), el('b', { text: at(ms) })]); };
+    return el('div', { class: 'sz-when' }, [
+      end(s.state === 'running' ? 'Trwa od' : 'Od', s.from, s.setFrom), el('span', { class: 'sz-arrow', 'aria-hidden': 'true', text: '→' }), end('Do', s.until, s.setUntil), el('span', { class: 'pill', text: daysWord(s.days) }),
+      canEdit() ? el('span', { class: 'row sz-acts' }, [btn('📅 Zmień daty', function () { openDates(s); }), btn('🔨 Zmień młotki', function () { openCoins(s); })]) : null,
+    ]);
+  }
+  var dated = null; // the season whose dates are open
+  var field = function (id) { return window.HSDates.of($(id)); };
+  /** What the two fields mean: how long, and what the next season does then. */
+  function sayDates() {
+    var s = dated;
+    if (!s) return;
+    var from = s.state === 'running' ? s.from : field('sezony-from').get();
+    var until = field('sezony-until').get();
+    var out = [];
+    if (from && until) {
+      var days = Math.round((until - from) / DAY);
+      var need = Math.ceil(30 / s.maxPerDay);
+      out.push(until <= from ? 'Koniec musi być po starcie.' : 'Battle pass będzie czynny ' + daysWord(days) + '.' + (days < need ? ' To za mało: 30 poziomów wbija się najszybciej w ' + daysWord(need) + '.' : ''));
+      var next = data.coming.find(function (x) { return x.n === s.n + 1; });
+      if (until > from && next) {
+        var month = /^(\d{4})-(\d{2})$/.exec(next.month);
+        var start = next.setFrom ? next.from : Math.max(until, new Date(Number(month[1]), Number(month[2]) - 1, 1).getTime());
+        var who = 'Sezon ' + next.n + ' „' + next.name + '”';
+        out.push(start === until ? who + ' ruszy od razu po nim.' : start > until ? who + ' ruszy ' + at(start) + ' – do tego czasu nie będzie żadnego.' : who + ' ma już ustawiony start ' + at(start) + ' – przesuń najpierw jego.');
+      }
+    }
+    $('sezony-dates-said').textContent = out.join(' ');
+  }
+  function openDates(s) {
+    dated = s;
+    var going = s.state === 'running';
+    $('sezony-dates-title').textContent = 'Sezon ' + s.n + ' „' + s.name + '” – od kiedy do kiedy?';
+    field('sezony-from').set(s.from);
+    field('sezony-from').disabled(going);
+    $('sezony-from-hint').textContent = going ? 'Już trwa – można zmienić tylko koniec.' : 'Od tej chwili gracze wbijają poziomy.';
+    field('sezony-until').set(s.until);
+    $('sezony-dates-auto').hidden = !(s.setFrom || s.setUntil);
+    $('sezony-dates-error').hidden = true;
+    sayDates();
+    $('sezony-dates').showModal();
+  }
+  ['sezony-from', 'sezony-until'].forEach(function (id) { ['input', 'change'].forEach(function (e) { $(id).addEventListener(e, function () { $('sezony-dates-error').hidden = true; sayDates(); }); }); });
+  function sendDates(body, text) {
+    var error = $('sezony-dates-error');
+    error.hidden = true;
+    return A.busy($('sezony-dates-form'), A.api('PUT', 'seasons/' + dated.n, body)).then(function (r) {
+      $('sezony-dates').close();
+      if (edit && edit.n === dated.n) stopEdit();
+      A.toast(text);
+      took(r);
+    }).catch(function (err) { error.textContent = err.message; error.hidden = false; });
+  }
+  $('sezony-dates-no').addEventListener('click', function () { $('sezony-dates').close(); });
+  $('sezony-dates-auto').addEventListener('click', function () { sendDates(dated.state === 'running' ? { until: null } : { from: null, until: null }, 'Sezon ' + dated.n + ' znów trwa tak, jak wychodzi z kalendarza.'); });
+  $('sezony-dates-form').addEventListener('submit', function (event) {
+    event.preventDefault();
+    var error = $('sezony-dates-error');
+    var from = field('sezony-from').get();
+    var until = field('sezony-until').get();
+    if (!until || !from) { error.textContent = 'Wybierz start i koniec.'; error.hidden = false; return; }
+    var body = {};
+    if (dated.state !== 'running' && from !== dated.from) body.from = from;
+    if (until !== dated.until) body.until = until;
+    if (!Object.keys(body).length) return $('sezony-dates').close();
+    sendDates(body, 'Zapisane: Sezon ' + dated.n + ' od ' + at(from) + ' do ' + at(until) + '.');
+  });
+
+  var coins = null; // { s, fields [{ level, path, input, was, least }] }
+  var plain = function (r) { return !r ? null : r.type === 'hammers' ? { type: 'hammers', amount: r.amount } : { type: r.type, key: r.key }; };
+  function sumCoins() {
+    var sum = function (path) { return coins.fields.reduce(function (n, f) { return n + (f.path === path ? Number(f.input.value) || 0 : 0); }, 0); };
+    $('sezony-coins-free').textContent = pl(sum('free')) + ' 🔨';
+    $('sezony-coins-plus').textContent = pl(sum('plus')) + ' 🔨';
+    coins.fields.forEach(function (f) { f.input.parentNode.classList.toggle('changed', Number(f.input.value) !== f.was); });
+  }
+  function openCoins(s) {
+    coins = { s: s, fields: [] };
+    $('sezony-coins-title').textContent = 'Sezon ' + s.n + ' „' + s.name + '” – młotki';
+    $('sezony-coins-error').hidden = true;
+    var some = false;
+    ['free', 'plus'].forEach(function (path) {
+      var box = $('sezony-coins-list-' + path);
+      box.textContent = '';
+      s.levels.forEach(function (l) {
+        var r = l[path];
+        if (!r || r.type !== 'hammers') return;
+        var input = el('input', { type: 'number', min: l.editable ? '1' : String(r.amount), max: String(data.limits.hammers), step: '1', inputmode: 'numeric', 'aria-label': 'Poziom ' + l.level + ', ' + (path === 'plus' ? 'z Hammer+' : 'za darmo') + ' – ile młotków', 'data-coin': path + l.level });
+        input.value = r.amount;
+        input.addEventListener('input', function () { $('sezony-coins-error').hidden = true; sumCoins(); });
+        some = some || !l.editable;
+        coins.fields.push({ level: l.level, path: path, input: input, was: r.amount, least: l.editable ? 1 : r.amount });
+        box.appendChild(el('label', { class: 'sz-coin-row' + (l.editable ? '' : ' reached') }, [el('span', { text: 'Poziom ' + l.level }), input, el('span', { 'aria-hidden': 'true', text: '🔨' })]));
+      });
+      if (!box.firstChild) box.appendChild(el('p', { class: 'empty', text: 'Tu nie ma młotków – same rzeczy.' }));
+    });
+    $('sezony-coins-note').hidden = !some;
+    sumCoins();
+    $('sezony-coins').showModal();
+  }
+  [['sezony-coins-more', 10], ['sezony-coins-less', -10]].forEach(function (b) {
+    $(b[0]).addEventListener('click', function () {
+      coins.fields.forEach(function (f) { f.input.value = Math.min(data.limits.hammers, Math.max(f.least, (Number(f.input.value) || 0) + b[1])); });
+      sumCoins();
+    });
+  });
+  $('sezony-coins-no').addEventListener('click', function () { $('sezony-coins').close(); });
+  $('sezony-coins-form').addEventListener('submit', function (event) {
+    event.preventDefault();
+    var s = coins.s;
+    var fail = function (text, f) { $('sezony-coins-error').textContent = text; $('sezony-coins-error').hidden = false; if (f) f.input.focus(); };
+    var levels = s.levels.map(function (l) { return { free: plain(l.free), plus: plain(l.plus) }; });
+    for (var i = 0; i < coins.fields.length; i += 1) {
+      var f = coins.fields[i];
+      var n = Number(f.input.value);
+      if (!(Number.isInteger(n) && n >= 1 && n <= data.limits.hammers)) return fail('Poziom ' + f.level + ': liczba od 1 do ' + pl(data.limits.hammers) + '.', f);
+      if (n < f.least) return fail('Poziom ' + f.level + ' ktoś już wbił – można tam tylko dodać młotków (jest ' + pl(f.was) + ').', f);
+      levels[f.level - 1][f.path].amount = n;
+    }
+    if (!coins.fields.some(function (x) { return Number(x.input.value) !== x.was; })) return $('sezony-coins').close();
+    return A.busy(event.target, A.api('PUT', 'seasons/' + s.n, { levels: levels })).then(function (r) {
+      $('sezony-coins').close();
+      if (edit && edit.n === s.n) stopEdit();
+      A.toast('Młotki w sezonie ' + s.n + ' zapisane.' + (r.topped ? ' Kto już je odebrał, dostał dopłatę (razem ' + pl(r.topped) + ' 🔨).' : ''));
+      took(r);
+    }).catch(function (err) { fail(err.message); });
+  });
+
   // ───────────── What runs now ─────────────
   function stat(value, text) { return el('div', { class: 'stat' }, [el('b', { text: String(value) }), el('span', { text: text })]); }
   function drawNow() {
@@ -93,7 +227,7 @@
       box.appendChild(paint(el('div', { class: 'card stack sz-now waits' }, [
         el('div', { class: 'row' }, [el('h2', { text: '🏅 Sezony' }), el('span', { class: 'pill gold', text: 'rusza za ' + left(next.from - data.now) })]),
         head(next),
-        el('p', { class: 'muted small', text: 'Co miesiąc 30 poziomów, które gracze wbijają samym graniem. Pierwszy sezon zaczyna się ' + day(next.from) + ' o północy – do tego czasu launcher pokazuje odliczanie. Nagrody możesz jeszcze zmieniać poniżej.' }),
+        el('p', { class: 'muted small', text: (data.archive.length ? 'Teraz nie trwa żaden sezon. Następny' : '30 poziomów, które gracze wbijają samym graniem. Pierwszy sezon') + ' zaczyna się ' + at(next.from) + ' – do tego czasu launcher pokazuje odliczanie. Daty i nagrody możesz jeszcze zmieniać poniżej.' }),
       ]), next.colors));
       return;
     }
@@ -108,11 +242,12 @@
     box.appendChild(paint(el('div', { class: 'card stack sz-now' }, [
       el('div', { class: 'row' }, [el('h2', { text: '🏅 Teraz trwa' }), el('span', { class: 'muted small', text: 'zostało ' + left(s.until - data.now) }), canEdit() ? btn('Edytuj', function () { startEdit(s); }, 'right') : null]),
       head(s, s.auto ? [el('span', { class: 'pill', text: 'zrobił się sam' })] : []),
+      when(s),
       bar,
       el('div', { class: 'stats' }, [stat(pl(s.people), word(s.people, 'gracz w tym sezonie', 'graczy w tym sezonie', 'graczy w tym sezonie')), stat(pl(s.finished), 'ma już poziom 30'), stat(pl(s.taken), 'odebranych nagród'), stat(s.minutesPerLevel + ' min', 'gry na poziom, najwyżej ' + s.maxPerDay + ' dziennie')]),
       el('div', { class: 'sz-legend small muted' }, [el('span', { class: 'free', text: 'góra: za darmo' }), el('span', { class: 'gold', text: 'dół: z Hammer+' }), el('span', { text: '👥 ilu graczy ma ten poziom' })]),
       levels,
-      el('p', { class: 'muted small', text: 'Nagrody zmienisz tylko na poziomach, których nikt jeszcze nie wbił. Na koniec miesiąca wszystko, co gracze wbili, a nie odebrali, rozda się samo.' }),
+      el('p', { class: 'muted small', text: 'Rzeczy zmienisz tylko na poziomach, których nikt jeszcze nie wbił; młotków możesz dodać na każdym. Na koniec sezonu wszystko, co gracze wbili, a nie odebrali, rozda się samo.' }),
     ]), s.colors));
   }
 
@@ -125,17 +260,17 @@
       var show = el('div', { class: 'sz-strip', 'aria-hidden': 'true' }, [1, 5, 10, 15, 20, 25, 30].map(function (n) { return el('span', { class: 'sz-mini' + (n === 30 ? ' last' : '') }, [el('small', { text: String(n) }), pictureOf(s.levels[n - 1].plus)]); }));
       box.appendChild(paint(el('div', { class: 'sz-card', 'data-season': String(s.n) }, [
         head(s, [s.auto ? el('span', { class: 'pill', title: 'Nikt go nie przygotował – ruszy z samymi młotkami', text: 'zrobi się sam' }) : s.made ? el('span', { class: 'pill gold', text: 'Twój' }) : el('span', { class: 'pill ok', text: 'gotowy' })]),
+        when(s),
         show,
         el('div', { class: 'row' }, [
           canEdit() ? btn(s.auto ? 'Przygotuj' : 'Zobacz i zmień', function () { startEdit(s); }, 'primary') : null,
           s.made && canEdit() ? btn('Cofnij zmiany', function () { undo(s); }) : null,
-          el('span', { class: 'muted small right', text: 'od ' + day(s.from) }),
         ]),
       ]), s.colors));
     });
   }
   function undo(s) {
-    A.confirmBox('Cofnąć zmiany w sezonie ' + s.n + '?', s.prepared ? '„' + s.name + '” będzie znów taki, jak był przygotowany na początku.' : 'Ten sezon zniknie. Jeśli nie zrobisz nowego, miesiąc dostanie same młotki.', 'Cofnij zmiany').then(function (yes) {
+    A.confirmBox('Cofnąć zmiany w sezonie ' + s.n + '?', s.prepared ? '„' + s.name + '” będzie znów taki, jak był przygotowany na początku – także daty.' : 'Ten sezon zniknie. Jeśli nie zrobisz nowego, zrobi się sam: z datami z kalendarza i samymi młotkami.', 'Cofnij zmiany').then(function (yes) {
       if (!yes) return null;
       return A.api('DELETE', 'seasons/' + s.n).then(function (r) { A.toast('Zmiany cofnięte.'); if (edit && edit.n === s.n) stopEdit(); took(r); });
     }).catch(A.oops);
@@ -150,11 +285,11 @@
     $('sezony-save').textContent = isNew ? 'Zapisz sezon' : 'Zapisz zmiany';
     var note = $('sezony-form-note');
     note.hidden = !edit.running;
-    note.textContent = edit.running ? 'Ten sezon już trwa: nagrody zmienisz tylko na poziomach, których nikt nie wbił (reszta jest zablokowana). Zmiana długości poziomu nikomu nie zabiera poziomów.' : '';
+    note.textContent = edit.running ? 'Ten sezon już trwa: nagrody zmienisz tylko na poziomach, których nikt nie wbił (reszta jest zablokowana; młotki na nich dodasz przyciskiem „Zmień młotki”). Zmiana długości poziomu nikomu nie zabiera poziomów.' : '';
     $('sezony-month-row').hidden = !isNew;
     var month = $('sezony-month');
     month.textContent = '';
-    data.months.forEach(function (m) { month.appendChild(el('option', { value: m.month, text: m.name + ' (Sezon ' + m.n + ')' })); });
+    data.months.forEach(function (m) { month.appendChild(el('option', { value: m.month, text: 'Sezon ' + m.n + ' – ' + m.name })); });
     if (isNew) month.value = s.month;
     var theme = $('sezony-theme');
     theme.textContent = '';
@@ -218,12 +353,11 @@
     event.preventDefault();
     var error = $('sezony-error');
     error.hidden = true;
-    var plain = function (r) { return !r ? null : r.type === 'hammers' ? { type: 'hammers', amount: r.amount } : { type: r.type, key: r.key }; };
     var body = {
       name: $('sezony-name').value.trim(), line: $('sezony-line').value.trim(), theme: $('sezony-theme').value, colors: [$('sezony-color-a').value, $('sezony-color-b').value],
       minutesPerLevel: Number($('sezony-minutes').value), maxPerDay: Number($('sezony-day').value), levels: edit.levels.map(function (l) { return { free: plain(l.free), plus: plain(l.plus) }; }),
     };
-    if (edit.isNew) body.month = edit.month;
+    if (edit.isNew) body.n = edit.n;
     var fail = function (text) { error.textContent = text; error.hidden = false; error.scrollIntoView({ block: 'nearest' }); };
     if (!body.name) { $('sezony-name').focus(); return fail('Nazwij sezon – tę nazwę zobaczą gracze.'); }
     A.busy(event.target, edit.isNew ? A.api('POST', 'seasons', body) : A.api('PUT', 'seasons/' + edit.n, body)).then(function (r) {
@@ -320,7 +454,7 @@
     var box = $('sezony-archive');
     box.textContent = '';
     $('sezony-archive-count').textContent = data.archive.length ? data.archive.length + ' ' + word(data.archive.length, 'sezon', 'sezony', 'sezonów') : '';
-    if (!data.archive.length) box.appendChild(el('p', { class: 'empty', text: 'Jeszcze żaden sezon się nie skończył. Pierwszy trafi tu 1 lutego 2027 – razem ze wszystkimi nagrodami.' }));
+    if (!data.archive.length) box.appendChild(el('p', { class: 'empty', text: 'Jeszcze żaden sezon się nie skończył. Pierwszy trafi tu, gdy minie jego koniec – razem ze wszystkimi nagrodami.' }));
     data.archive.forEach(function (s) {
       var whole = openPast[s.n];
       box.appendChild(paint(el('div', { class: 'sz-card past', 'data-season': String(s.n) }, [

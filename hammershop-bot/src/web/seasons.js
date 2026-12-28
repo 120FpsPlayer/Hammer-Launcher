@@ -6,7 +6,11 @@
  * coś, czego nie da się kupić … co wbijesz, zostaje na zawsze”, and: „jak się skończy ten miesiąc, to idą nowe 30
  * poziomów … te rzeczy … nie można już dostać”).
  *
- * One season = one calendar month in Polish time; Sezon 1 is January 2027. 30 levels, two paths filled by the same play:
+ * One season = one calendar month in Polish time unless the owner says otherwise; Sezon 1 is January 2027. When a season runs is
+ * the owner's (28 December: „to ja decyduję, od i do którego battle pass jest czynny”): `from` and `until` of any season that is
+ * not over, in /admin → „Sezony” → „Daty”. What nobody set follows by itself (fromOf / untilOf): a season starts with its month
+ * or when the one before it ends, and ends with a month – at least MIN_DAYS after its start – or when the next one is set to
+ * start. So moving one moves the ones after it; between two set dates there may be days with no season at all. 30 levels, two paths filled by the same play:
  * the free one (some levels have a reward) and the golden one (a reward on every level – to be taken while Hammer+ runs;
  * who gets Hammer+ later takes every golden level reached so far). Both are a click in the launcher („Odbierz”); what
  * was reached and not taken is handed out by itself when the month is over (finish).
@@ -31,7 +35,7 @@
  * Kept in the shop's data, next to the wallets it writes to – one file, one save:
  *   store.shop().seasons = {
  *     list { <n>: { name, line, theme, colors [a, b], minutesPerLevel, maxPerDay, levels [[free | null, golden] × 30], at, by,
- *            begun? (ms), told? (its start is on the log channel), ended? (ms – everything handed out), got { 'f5' | 'p5': how many took it },
+ *            from? · until? (ms: set by the owner; written down for good when the season begins / ends), begun? (ms), told? (its start is on the log channel), ended? (ms – everything handed out), got { 'f5' | 'p5': how many took it },
  *            auto? (nobody made it), people? · reached? [31] (written at the end) } },
  *     players { <n>: { <mc>: { nick, s (seconds of play that counted), d (the Polish day), t (seconds on that day), at (the
  *            last credit), p (Hammer+ ran then), f [free levels taken], g [golden levels taken], end? [rewards given at the
@@ -67,6 +71,8 @@ const LAST_DAYS = 21; // how long the launcher is told what the season before ga
 const KEEP_DAYS = 60; // … and how long the players' numbers of a past season stay (what they won is in their wallets)
 const WARN_DAYS = 7;
 const AHEAD = 12; // months one may prepare in advance
+const MIN_DAYS = 14; // a season whose end nobody set runs at least this long, to the end of a month
+const MAX_DAYS = 370;
 
 const problem = (status, message) => Object.assign(new Error(message), { status });
 const line = (value, max) => String(value ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
@@ -138,9 +144,31 @@ function startOf(n) {
   if (!starts.has(n)) starts.set(n, limited.polishTime(`${monthOf(n)}-01 00:00`));
   return starts.get(n);
 }
-/** The season whose month it is now – 0 or less before Sezon 1. */
-const numberAt = (now = Date.now()) => numberOf(shop.dayOf(now).slice(0, 7));
-const daysOf = (n) => Math.round((startOf(n + 1) - startOf(n)) / DAY);
+/** When season n starts: the date set (or the one it began at), else its month – never before the season in front of it ends. */
+function fromOf(n) {
+  const set = stored(n)?.from;
+  if (Number.isFinite(set)) return set;
+  return n > 1 ? Math.max(startOf(n), untilOf(n - 1)) : startOf(n);
+}
+/** When season n ends: the date set, else the end of a month at least MIN_DAYS after its start – or the start set for the next one. */
+function untilOf(n) {
+  const set = stored(n)?.until;
+  if (Number.isFinite(set)) return set;
+  const from = fromOf(n);
+  let month = n + 1;
+  while (startOf(month) - from < MIN_DAYS * DAY) month += 1;
+  const next = stored(n + 1)?.from;
+  return Number.isFinite(next) && next > from ? Math.min(next, startOf(month)) : startOf(month);
+}
+/** The last season that has started – 0 before Sezon 1. It may be over already (days between two seasons): see stateAt. */
+function numberAt(now = Date.now()) {
+  let n = 0;
+  while (fromOf(n + 1) <= now) n += 1;
+  return n;
+}
+/** 'coming' | 'running' | 'past' */
+const stateAt = (n, now = Date.now()) => (now < fromOf(n) ? 'coming' : now < untilOf(n) ? 'running' : 'past');
+const daysOf = (n) => Math.round((untilOf(n) - fromOf(n)) / DAY);
 
 // ───────────── The seasons ─────────────
 const root = () => store.shop().seasons ?? {};
@@ -157,24 +185,24 @@ const isReady = (n) => Boolean((stored(n) && !stored(n).auto) || Object.hasOwn(R
 /** Season n as it stands: what is kept, else the ready one, else młotki only. Always whole. */
 function season(n) {
   const s = stored(n) ?? own(READY, String(n)) ?? automatic(n);
-  return { n, month: monthOf(n), from: startOf(n), until: startOf(n + 1), minutesPerLevel: MINUTES_PER_LEVEL, maxPerDay: MAX_PER_DAY, got: {}, ...s };
+  return { n, month: monthOf(n), minutesPerLevel: MINUTES_PER_LEVEL, maxPerDay: MAX_PER_DAY, got: {}, ...s, from: fromOf(n), until: untilOf(n) };
 }
 const nameOf = (n) => season(n).name;
-/** A season's month has come: it is written down whole, so nothing in the code changes it any more. */
+/** A season starts: it is written down whole – with the moment it started – so nothing in the code changes it any more. */
 function begin(n, now) {
   const kept = stored(n);
   if (kept?.begun) return kept;
-  const { name, line: words, theme, colors, minutesPerLevel, maxPerDay, levels, auto, at, by } = season(n);
-  all().list[n] = structuredClone({ name, line: words, theme, colors, minutesPerLevel, maxPerDay, levels, ...(auto && { auto }), at: at ?? now, by: by ?? null, begun: now, got: {} });
+  const { name, line: words, theme, colors, minutesPerLevel, maxPerDay, levels, auto, at, by, from } = season(n);
+  all().list[n] = structuredClone({ name, line: words, theme, colors, minutesPerLevel, maxPerDay, levels, ...(auto && { auto }), at: at ?? now, by: by ?? null, from, ...(Number.isFinite(kept?.until) && { until: kept.until }), begun: now, got: {} });
   store.saveShop();
   return stored(n);
 }
-/** The season that runs now – null before Sezon 1. */
+/** The season that runs now – null before Sezon 1 and on the days between two seasons. */
 function current(now = Date.now()) {
   const n = numberAt(now);
   if (n < 1) return null;
   begin(n, now);
-  return season(n);
+  return stateAt(n, now) === 'running' ? season(n) : null;
 }
 /** The known seasons' numbers: ready ones, made ones, past ones – in order. */
 const known = () => [...new Set([...Object.keys(READY), ...Object.keys(root().list ?? {})].map(Number))].sort((a, b) => a - b);
@@ -295,7 +323,10 @@ function take(s, p, account, level, plusPath, now) {
 /** „Odbierz” / „Odbierz wszystko” → { got [reward], me, hammers, failed? } */
 function claim(account, body = {}, { plus = false, now = Date.now() } = {}) {
   const s = current(now);
-  if (!s) throw problem(409, `Sezon 1 rusza ${limited.moment(startOf(1))} – jeszcze nie ma czego odbierać.`);
+  if (!s) {
+    const next = numberAt(now) + 1;
+    throw problem(409, `Sezon ${next} rusza ${limited.moment(fromOf(next))} – ${next === 1 ? 'jeszcze nie ma' : 'teraz nie ma'} czego odbierać.`);
+  }
   const p = playerOf(s.n, account.mc);
   const got = [];
   const failed = [];
@@ -324,7 +355,7 @@ function claim(account, body = {}, { plus = false, now = Date.now() } = {}) {
   return { got, me: meJson(s, account.mc, { plus, now }), hammers: shop.balanceOf(account.mc), ...(failed.length && { failed }) };
 }
 
-// ───────────── The end of a month ─────────────
+// ───────────── The end of a season ─────────────
 /**
  * A season that is over: everybody gets what they reached and did not take – the free path always, the golden one when Hammer+
  * ran at the last credit or runs at the end. plusUntil(mc): unix s, 0 = forever, null = none. Once (season.ended).
@@ -332,7 +363,7 @@ function claim(account, body = {}, { plus = false, now = Date.now() } = {}) {
  */
 function finish(n, { plusUntil = () => null, now = Date.now() } = {}) {
   const kept = stored(n);
-  if (!kept?.begun || kept.ended || now < startOf(n + 1)) return null;
+  if (!kept?.begun || kept.ended || stateAt(n, now) !== 'past') return null;
   const s = season(n);
   const sum = { people: 0, given: 0, hammers: 0, failed: 0 };
   const reached = Array.from({ length: LEVELS + 1 }, () => 0);
@@ -362,13 +393,13 @@ function finish(n, { plusUntil = () => null, now = Date.now() } = {}) {
       sum.people += 1;
     }
   }
-  Object.assign(kept, { ended: now, people: reached.reduce((a, b) => a + b, 0), reached });
+  Object.assign(kept, { until: s.until, ended: now, people: reached.reduce((a, b) => a + b, 0), reached });
   store.saveShop();
   return sum;
 }
 
 /**
- * Once a minute (src/features/seasonpass.js): the month's season is written down, the one before is closed, players' numbers
+ * Once a minute (src/features/seasonpass.js): the season that starts is written down, one that is over is closed, players' numbers
  * of long gone seasons go, and the team hears seven days ahead that nobody made the next one. ready: the bot can say who has
  * Hammer+ (else closing waits). → [the lines for the log channel]
  */
@@ -377,14 +408,14 @@ function tick({ plusUntil = () => null, ready = true, now = Date.now() } = {}) {
   const n = numberAt(now);
   for (let i = 1; i <= n; i += 1) {
     begin(i, now);
-    if (stored(i).told || i !== n) continue; // (a launcher's question may have begun it a moment before)
+    if (stored(i).told || i !== n || stateAt(i, now) !== 'running') continue; // (a launcher's question may have begun it a moment before)
     stored(i).told = now;
     store.saveShop();
     const s = season(i);
     lines.push(`🏅 Wystartował **Sezon ${i} „${s.name}”** – 30 poziomów do ${limited.moment(s.until)}${s.auto ? ' (zrobił się sam: same młotki)' : ''}`);
   }
   if (ready) {
-    for (let i = 1; i < n; i += 1) {
+    for (let i = 1; i <= n; i += 1) {
       const done = stored(i).ended ? null : finish(i, { plusUntil, now });
       if (!done) continue;
       const s = season(i);
@@ -392,16 +423,16 @@ function tick({ plusUntil = () => null, ready = true, now = Date.now() } = {}) {
     }
   }
   for (const i of Object.keys(root().players ?? {})) {
-    if (stored(i)?.ended && now > startOf(Number(i) + 1) + KEEP_DAYS * DAY) {
+    if (stored(i)?.ended && now > untilOf(Number(i)) + KEEP_DAYS * DAY) {
       delete all().players[i];
       store.saveShop();
     }
   }
-  const next = Math.max(n, 0) + 1;
-  if (!isReady(next) && now >= startOf(next) - WARN_DAYS * DAY && !own(root().warned, String(next))) {
+  const next = n + 1;
+  if (!isReady(next) && now >= fromOf(next) - WARN_DAYS * DAY && !own(root().warned, String(next))) {
     (all().warned ??= {})[next] = now;
     store.saveShop();
-    lines.push(`🏅 **Sezon ${next}** rusza ${limited.moment(startOf(next))}, a nikt go jeszcze nie przygotował. Zrób go w Panel admina → „Sezony” – inaczej zrobi się sam: „Sezon ${next}”, same młotki na obu ścieżkach.`);
+    lines.push(`🏅 **Sezon ${next}** rusza ${limited.moment(fromOf(next))}, a nikt go jeszcze nie przygotował. Zrób go w Panel admina → „Sezony” – inaczej zrobi się sam: „Sezon ${next}”, same młotki na obu ścieżkach.`);
   }
   return lines;
 }
@@ -415,15 +446,16 @@ function publicSeason(s) {
 }
 /** What the season before gave this account by itself – for LAST_DAYS days, null when nothing. */
 function lastFor(mc, now) {
-  const n = numberAt(now) - 1;
+  let n = numberAt(now);
+  if (n >= 1 && stateAt(n, now) === 'running') n -= 1;
   const p = n >= 1 ? playerOf(n, mc) : null;
-  if (!p?.end?.length || now > startOf(n + 1) + LAST_DAYS * DAY) return null;
+  if (!p?.end?.length || now > untilOf(n) + LAST_DAYS * DAY) return null;
   return { n, name: nameOf(n), level: levelOf(season(n), p), got: p.end };
 }
 /** GET season. account: { mc, name } | null */
 function stateFor(account, { plus = false, now = Date.now() } = {}) {
   const s = current(now);
-  const next = season((s?.n ?? 0) + 1);
+  const next = season(numberAt(now) + 1);
   const last = account ? lastFor(account.mc, now) : null;
   return {
     now, season: s ? publicSeason(s) : null, next: { n: next.n, name: next.name, from: next.from },
@@ -475,7 +507,7 @@ function cleanReward(raw, { where, n, used, required }) {
   if (used.has(key)) throw twice();
   const other = e.season ? usedIn(key, n) : null;
   if (other !== null) throw problem(409, `${where}: „${e.name}” jest już nagrodą w sezonie ${other} „${nameOf(other)}” – rzecz z sezonu może być tylko w jednym.`);
-  if (!e.season && limited.stateOf(limited.editionOf(key), startOf(n)) === 'over') throw problem(400, `${where}: „${shop.labelOf(e)}” to edycja limitowana, która skończy się przed tym sezonem.`);
+  if (!e.season && limited.stateOf(limited.editionOf(key), fromOf(n)) === 'over') throw problem(400, `${where}: „${shop.labelOf(e)}” to edycja limitowana, która skończy się przed tym sezonem.`);
   used.add(key);
   return t(key);
 }
@@ -483,17 +515,66 @@ const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 /** The highest level anybody has in season n (0: nobody started). */
 const highest = (s) => Object.values(playersOf(s.n)).reduce((max, p) => Math.max(max, levelOf(s, p)), 0);
 
+/** Every season from n on that is not over yet has time for its 30 levels – throws the sentence which one has not. */
+function enoughDays(n, now = Date.now()) {
+  for (let i = Math.max(1, n); i <= Math.max(n + 1, ...known()); i += 1) {
+    const s = season(i);
+    if (stateAt(i, now) === 'past' && s.until > s.from) continue;
+    const days = daysOf(i);
+    if (s.until <= s.from) throw problem(400, `Sezon ${i} „${s.name}” kończyłby się, zanim się zacznie (${limited.moment(s.until)}) – zmień najpierw jego daty.`);
+    if (s.maxPerDay * days < LEVELS) throw problem(400, `Sezon ${i} „${s.name}” trwałby ${days} ${days === 1 ? 'dzień' : 'dni'}, a przy ${s.maxPerDay} ${s.maxPerDay === 1 ? 'poziomie' : 'poziomach'} dziennie 30 poziomów wbija się w ${Math.ceil(LEVELS / s.maxPerDay)} dni – daj więcej dni albo zwiększ „Poziomy dziennie”.`);
+    if (days > MAX_DAYS) throw problem(400, `Sezon ${i} „${s.name}” trwałby ponad rok – wybierz wcześniejszy koniec.`);
+  }
+}
 /**
- * A season from the panel's form: { name, line, theme, colors, minutesPerLevel, maxPerDay, levels [{ free, plus }] } – what is left
- * out stays. A coming one freely; in the one that runs only the levels nobody has reached; a past one not at all.
- * → { season, created }
+ * The dates from the panel, put into the kept season: a moment (ms), null = by itself (the calendar), undefined = as it is.
+ * A season that runs has started – only its end moves; nothing moves into the past, and no two seasons run at once.
+ */
+function setDates(n, kept, { from, until }, now) {
+  const running = stateAt(n, now) === 'running';
+  const moment = (value, what) => {
+    const ms = Number(value);
+    if (!Number.isFinite(ms) || ms <= 0) throw problem(400, `${what}: wybierz dzień i godzinę.`);
+    return Math.floor(ms / 60_000) * 60_000;
+  };
+  if (from !== undefined && !(running && (from === null || moment(from, 'Start') === fromOf(n)))) {
+    if (running) throw problem(409, `Sezon ${n} już trwa od ${limited.moment(fromOf(n))} – można zmienić tylko jego koniec.`);
+    if (from === null) delete kept.from;
+    else {
+      const ms = moment(from, 'Start');
+      const before = n > 1 ? season(n - 1) : null;
+      const busy = before && stateAt(n - 1, now) !== 'past';
+      // (with no season running one may also start „today” – the hour picked has passed, so it starts at once)
+      if (ms < (busy ? now : limited.polishTime(`${shop.dayOf(now)} 00:00`))) throw problem(400, 'Start sezonu nie może być w przeszłości.');
+      if (before && ms < before.until && (Number.isFinite(stored(n - 1)?.until) || ms <= before.from)) throw problem(409, `Sezon ${n - 1} „${before.name}” trwa do ${limited.moment(before.until)} – ten może ruszyć najwcześniej wtedy. Skróć najpierw tamten.`);
+      kept.from = ms;
+    }
+  }
+  if (until !== undefined) {
+    if (until === null) delete kept.until;
+    else {
+      const ms = moment(until, 'Koniec');
+      if (ms <= now) throw problem(400, 'Koniec sezonu musi być w przyszłości.');
+      const next = stored(n + 1)?.from;
+      if (Number.isFinite(next) && ms > next) throw problem(409, `Sezon ${n + 1} „${nameOf(n + 1)}” ma ustawiony start ${limited.moment(next)} – ten musi się skończyć najpóźniej wtedy. Przesuń najpierw tamten.`);
+      kept.until = ms;
+    }
+  }
+}
+
+/**
+ * A season from the panel's form: { name, line, theme, colors, minutesPerLevel, maxPerDay, levels [{ free, plus }], from, until } –
+ * what is left out stays. A coming one freely; in the one that runs its end, the levels nobody has reached, and more młotki on
+ * any level (who took them already gets the difference); a past one not at all.
+ * → { season, created, topped? (młotki given to who had taken a raised reward) }
  */
 function save(n, body = {}, { by = null, now = Date.now() } = {}) {
-  const running = numberAt(now);
+  const last = numberAt(now);
   if (!Number.isInteger(n) || n < 1) throw problem(400, 'Wybierz miesiąc sezonu.');
-  if (n < running) throw problem(409, `Sezon ${n} już się skończył – jest w archiwum i nie da się go zmienić.`);
-  if (n > Math.max(running, 0) + AHEAD) throw problem(400, `Sezony robi się najwyżej na ${AHEAD} miesięcy do przodu.`);
-  if (n === running) begin(n, now);
+  if (stateAt(n, now) === 'past') throw problem(409, `Sezon ${n} już się skończył – jest w archiwum i nie da się go zmienić.`);
+  if (n > last + AHEAD) throw problem(400, `Sezony robi się najwyżej na ${AHEAD} miesięcy do przodu.`);
+  const running = n === last;
+  if (running) begin(n, now);
   const created = !isReady(n);
   const before = season(n);
   const text = (value, max, what) => {
@@ -515,14 +596,14 @@ function save(n, body = {}, { by = null, now = Date.now() } = {}) {
     maxPerDay: body.maxPerDay === undefined ? before.maxPerDay : whole(body.maxPerDay, LIMITS.maxPerDay, 'Poziomy dziennie'),
     levels: before.levels,
   };
+  const raised = []; // [{ level, plus, by }] – more młotki on levels somebody may have taken
   if (!next.name) throw problem(400, 'Nazwij sezon – tę nazwę zobaczą gracze.');
   if (!THEMES.includes(next.theme)) throw problem(400, 'Wybierz wygląd sezonu z listy.');
   if (!Array.isArray(next.colors) || next.colors.length !== 2 || !next.colors.every((c) => /^#[0-9a-f]{6}$/i.test(String(c)))) throw problem(400, 'Kolory sezonu: dwa kolory, np. #ffb347 i #ff4d1f.');
   next.colors = next.colors.map((c) => c.toLowerCase());
-  if (next.maxPerDay * daysOf(n) < LEVELS) throw problem(400, `Przy ${next.maxPerDay} poziomie dziennie nikt nie wbiłby 30 poziomów w ${daysOf(n)} dni – zwiększ „Poziomy dziennie”.`);
   if (body.levels !== undefined) {
     if (!Array.isArray(body.levels) || body.levels.length !== LEVELS) throw problem(400, `Sezon ma ${LEVELS} poziomów.`);
-    const reached = n === running ? highest(before) : 0;
+    const reached = running ? highest(before) : 0;
     const used = new Set();
     next.levels = body.levels.map((l, i) => {
       const [free, plus] = before.levels[i];
@@ -530,7 +611,16 @@ function save(n, body = {}, { by = null, now = Date.now() } = {}) {
         same(l?.free, free) || same(l?.free, publicReward(free)) ? keep(free, used) : cleanReward(l?.free, { where: `Poziom ${i + 1}, za darmo`, n, used, required: false }),
         same(l?.plus, plus) || same(l?.plus, publicReward(plus)) ? keep(plus, used) : cleanReward(l?.plus, { where: `Poziom ${i + 1}, złota ścieżka`, n, used, required: true }),
       ];
-      if (i + 1 <= reached && !same(pair, before.levels[i])) throw problem(409, `Poziom ${i + 1} ktoś już wbił – jego nagród nie można zmienić.`);
+      if (i + 1 <= reached) {
+        // somebody has this level: only more młotki than before
+        pair.forEach((r, k) => {
+          const was = before.levels[i][k];
+          if (same(r, was)) return;
+          if (r?.type !== 'hammers' || was?.type !== 'hammers') throw problem(409, `Poziom ${i + 1} ktoś już wbił – jego nagród nie można zmienić, można tylko dodać młotków.`);
+          if (r.amount < was.amount) throw problem(409, `Poziom ${i + 1} ktoś już wbił – młotków można tam tylko dodać (jest ${was.amount}).`);
+          raised.push({ level: i + 1, plus: k === 1, by: r.amount - was.amount });
+        });
+      }
       return pair;
     });
     const keys = next.levels.flat().filter((r) => r?.key).map((r) => r.key);
@@ -538,19 +628,38 @@ function save(n, body = {}, { by = null, now = Date.now() } = {}) {
     if (doubled) throw problem(400, `„${rewardWords(next.levels.flat().find((r) => r?.key === doubled))}” jest na dwóch poziomach – zostaw jeden.`);
   }
   const d = all();
+  const kept = stored(n);
+  const made = { ...(kept ?? {}), ...structuredClone(next), at: now, by };
+  // only dates of a season nobody made: it is still the one that makes itself, and the team is still reminded
+  if (Object.keys(body).some((k) => k !== 'from' && k !== 'until')) delete made.auto;
+  else if (before.auto) Object.assign(made, { auto: true });
+  setDates(n, made, body, now);
+  d.list[n] = made;
+  try {
+    enoughDays(n - 1, now);
+  } catch (err) {
+    if (kept) d.list[n] = kept;
+    else delete d.list[n];
+    throw err;
+  }
   // another length of a level while the season runs: everybody keeps their level and how far into it they are
-  if (n === running && next.minutesPerLevel !== before.minutesPerLevel) {
+  if (running && next.minutesPerLevel !== before.minutesPerLevel) {
     for (const p of Object.values(playersOf(n))) {
       const scale = next.minutesPerLevel / before.minutesPerLevel;
       p.s = Math.round(p.s * scale);
       p.t = Math.round(p.t * scale);
     }
   }
-  const kept = stored(n);
-  d.list[n] = { ...(kept ?? {}), ...structuredClone(next), at: now, by };
-  delete d.list[n].auto;
+  let topped = 0;
+  for (const r of raised) {
+    for (const [mc, p] of Object.entries(playersOf(n))) {
+      if (!(r.plus ? p.g : p.f).includes(r.level)) continue;
+      shop.giveHammers({ mc, name: p.nick }, r.by, `Sezon ${n} „${next.name}” – poziom ${r.level}, dopłata`, { now, why: 'season' });
+      topped += r.by;
+    }
+  }
   store.saveShop();
-  return { season: season(n), created };
+  return { season: season(n), created, ...(topped && { topped }) };
 }
 /** A reward left as it was: only its key is noted, so nothing else of the season can take it again. */
 function keep(r, used) {
@@ -561,8 +670,15 @@ function keep(r, used) {
 /** A coming season as it was before anybody touched it: the ready one, or „zrobi się sam”. → true when something was dropped */
 function drop(n, now = Date.now()) {
   if (n <= numberAt(now)) throw problem(409, 'Ten sezon już trwa albo się skończył – nie da się go usunąć.');
-  if (!stored(n)) return false;
+  const kept = stored(n);
+  if (!kept) return false;
   delete all().list[n];
+  try {
+    enoughDays(n - 1); // (its own dates go too – the season before and the ones after must still have time for 30 levels)
+  } catch (err) {
+    all().list[n] = kept;
+    throw err;
+  }
   store.saveShop();
   return true;
 }
@@ -572,12 +688,12 @@ function shelve(key, { price = null, until = null } = {}, { by = null, now = Dat
   const thing = seasonThings.BY_KEY.get(String(key ?? ''));
   const n = thing ? usedIn(thing.key) : null;
   if (!thing || n === null || !stored(n)) throw problem(404, 'Nie ma takiej rzeczy w archiwum sezonów.');
-  if (now < startOf(n + 1)) throw problem(409, `Sezon „${nameOf(n)}” jeszcze trwa – „${thing.name}” można teraz tylko wbić.`);
+  if (stateAt(n, now) !== 'past') throw problem(409, `Sezon „${nameOf(n)}” jeszcze trwa – „${thing.name}” można teraz tylko wbić.`);
   return shop.setShelf(thing.key, { price, until }, { by, now });
 }
 
 module.exports = {
-  LEVELS, MINUTES_PER_LEVEL, MAX_PER_DAY, CREDIT_MAX_S, LIMITS, THEMES, READY, AHEAD, WARN_DAYS, KEEP_DAYS, LAST_DAYS, ROUTES,
-  monthOf, numberOf, startOf, numberAt, daysOf, season, stored, isReady, nameOf, current, known, usedIn, unused, refusal, publicReward, rewardWords,
+  LEVELS, MINUTES_PER_LEVEL, MAX_PER_DAY, MIN_DAYS, CREDIT_MAX_S, LIMITS, THEMES, READY, AHEAD, WARN_DAYS, KEEP_DAYS, LAST_DAYS, ROUTES,
+  monthOf, numberOf, startOf, fromOf, untilOf, numberAt, stateAt, daysOf, season, stored, isReady, nameOf, current, known, usedIn, unused, refusal, publicReward, rewardWords,
   playersOf, playerOf, levelOf, meJson, waitingFor, play, claim, finish, tick, stateFor, publicSeason, api, save, drop, shelve, highest, automatic,
 };

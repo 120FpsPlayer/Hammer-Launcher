@@ -354,7 +354,7 @@ test('a season made by the owner: checked, a season’s thing in one season only
   assert.throws(() => make({ theme: 'neon' }), /wygląd sezonu/);
   assert.throws(() => make({ colors: ['red', '#fff'] }), /dwa kolory/);
   assert.throws(() => make({ minutesPerLevel: 4 }), /od 5 do 240/);
-  assert.throws(() => make({ maxPerDay: 1 }, 2), /nikt nie wbiłby 30 poziomów|już się skończył/);
+  assert.throws(() => make({ maxPerDay: 1 }, 2), /Sezon 2 „Wiosna” trwałby 28 dni, a przy 1 poziomie dziennie 30 poziomów wbija się w 30 dni/);
   assert.throws(() => make({ levels: pairs().slice(1) }), /30 poziomów/);
   assert.throws(() => make({ levels: pairs({ 4: { plus: null } }) }), /Poziom 4, złota ścieżka: .*wybierz ją/);
   assert.throws(() => make({ levels: pairs({ 4: { free: { type: 'hammers', amount: 6000 } } }) }), /od 1 do 5000/);
@@ -382,7 +382,7 @@ test('a season made by the owner: checked, a season’s thing in one season only
   const feb = () => seasons.season(2).levels.map(([free, plus]) => ({ free, plus }));
   const [low, high] = [feb(), feb()];
   low[11].plus = { type: 'hammers', amount: 77 };
-  assert.throws(() => seasons.save(2, { levels: low }, { by: '1' }), /Poziom 12 ktoś już wbił/);
+  assert.throws(() => seasons.save(2, { levels: low }, { by: '1' }), /Poziom 12 ktoś już wbił – jego nagród nie można zmienić, można tylko dodać młotków/);
   high[12].plus = { type: 'hammers', amount: 77 };
   assert.equal(seasons.save(2, { levels: high }, { by: '1' }).season.levels[12][1].amount, 77);
   assert.throws(() => seasons.drop(2), /już trwa/);

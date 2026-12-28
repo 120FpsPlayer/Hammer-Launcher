@@ -10,13 +10,15 @@
  *                             season of their own yet), things (ordinary rewards to pick), pool (season things nobody can
  *                             win yet), items (on a code), themes, limits, standard, template, canEdit }
  *   GET    seasons/<n>        one season whole – also a past one: { season, … }
- *   POST   seasons            { month: '2027-04', name, line, theme, colors, minutesPerLevel, maxPerDay, levels } → the list + saved
- *   PUT    seasons/<n>        the same fields; only what is given changes (in the running one: levels nobody has reached)
+ *   POST   seasons            { n | month: '2027-04', name, line, theme, colors, minutesPerLevel, maxPerDay, levels } → the list + saved
+ *   PUT    seasons/<n>        the same fields and from, until (ms, null = by itself); only what is given changes (in the running one:
+ *                             its end, levels nobody has reached, more młotki anywhere) → the list + saved, topped?
  *   DELETE seasons/<n>        a coming one goes back to how it was (the ready one, or „zrobi się sam”)
  *   POST   seasons/shelf      { key, price, until? (ms | null) } „Dodaj do Sklepu” – only a thing of a season that is over;
  *                             { key, remove: true } „Zdejmij ze Sklepu” → { season, … the list }
  *
- *   season = { n, month, monthName, state 'running' | 'coming' | 'past', name, line, theme, colors, from, until, minutesPerLevel,
+ *   season = { n, month, monthName („styczeń 2027”, or its days when they are not one month), state 'running' | 'coming' | 'past',
+ *              name, line, theme, colors, from, until, days, setFrom · setUntil (the owner's own dates), minutesPerLevel,
  *              maxPerDay, auto (nobody made it), made (changed in the panel), prepared (one of the ready ones), people, finished (how many reached level 30),
  *              levels [{ level, free, plus, got { free, plus }, players (how many reached it), editable }] }
  *   A reward carries what the page draws: label, picture, icon – and in the archive: owners, price (what its kind usually
@@ -31,10 +33,15 @@ const seasonThings = require('./seasonthings');
 const { dateText } = require('../lib/intl');
 
 const rewards = () => require('../features/giveawayrewards');
-const monthName = (n) => dateText(seasons.startOf(n) + 15 * 86_400_000, 'pl-PL', { timeZone: 'Europe/Warsaw', month: 'long', year: 'numeric' });
+const date = (ms, options) => dateText(ms, 'pl-PL', { timeZone: 'Europe/Warsaw', ...options });
+/** When a season runs, in words: „styczeń 2027” for a whole month, else „20 stycznia – 14 lutego 2027”. */
+function monthName(n) {
+  const [from, until] = [seasons.fromOf(n), seasons.untilOf(n)];
+  if (from === seasons.startOf(n) && until === seasons.startOf(n + 1)) return date(from + 15 * 86_400_000, { month: 'long', year: 'numeric' });
+  const years = date(from, { year: 'numeric' }) !== date(until - 1, { year: 'numeric' });
+  return `${date(from, { day: 'numeric', month: 'long', ...(years && { year: 'numeric' }) })} – ${date(until - 1, { day: 'numeric', month: 'long', year: 'numeric' })}`;
+}
 const THEME_NAMES = Object.freeze({ phoenix: 'Ogień (kuźnia)', ice: 'Lód (zorza)', abyss: 'Głębina (morze)', plain: 'Zwykły (złoto)' });
-
-const stateOf = (s, now) => (now >= s.until ? 'past' : now >= s.from ? 'running' : 'coming');
 
 /** What the page needs once per answer: the pictures and, for a past season, who has what. */
 function context(now, { owners = false } = {}) {
@@ -57,13 +64,14 @@ function rewardRow(r, ctx, past) {
 
 function row(n, ctx, { levels = true } = {}) {
   const s = seasons.season(n);
-  const state = stateOf(s, ctx.now);
+  const state = seasons.stateAt(n, ctx.now);
+  const kept = seasons.stored(n);
   // (a season that is over keeps its numbers – its players' records go after a while)
   const at = s.reached ?? Object.values(seasons.playersOf(n)).reduce((list, p) => ((list[seasons.levelOf(s, p)] += 1), list), Array.from({ length: seasons.LEVELS + 1 }, () => 0));
   const reached = (level) => at.slice(level).reduce((a, b) => a + b, 0);
   const highest = at.findLastIndex((x) => x > 0);
   return {
-    n, month: s.month, monthName: monthName(n), state, name: s.name, line: s.line, theme: s.theme, colors: s.colors, from: s.from, until: s.until,
+    n, month: s.month, monthName: monthName(n), state, name: s.name, line: s.line, theme: s.theme, colors: s.colors, from: s.from, until: s.until, days: seasons.daysOf(n), setFrom: Number.isFinite(kept?.from) && !kept.begun, setUntil: Number.isFinite(kept?.until) && !kept.ended,
     minutesPerLevel: s.minutesPerLevel, maxPerDay: s.maxPerDay, auto: Boolean(s.auto), made: Boolean(s.by), ready: seasons.isReady(n), prepared: Object.hasOwn(seasons.READY, n), ended: s.ended ?? null,
     people: reached(0), finished: reached(seasons.LEVELS), taken: Object.values(s.got ?? {}).reduce((a, b) => a + b, 0),
     ...(levels
@@ -80,17 +88,20 @@ function row(n, ctx, { levels = true } = {}) {
 /** Everything the tab shows. */
 function overview({ owner = false, now = Date.now() } = {}) {
   const ctx = context(now);
-  const n = Math.max(0, seasons.numberAt(now));
+  const n = seasons.numberAt(now);
+  const running = n >= 1 && seasons.stateAt(n, now) === 'running';
+  const past = running ? n - 1 : n; // (between two seasons the last one is over already)
   const coming = [...new Set([n + 1, ...seasons.known().filter((x) => x > n)])].sort((a, b) => a - b);
   const months = Array.from({ length: seasons.AHEAD }, (_, i) => n + 1 + i).filter((x) => !seasons.isReady(x)).map((x) => ({ n: x, month: seasons.monthOf(x), name: monthName(x) }));
   return {
-    now, running: n ? row(n, ctx) : null, coming: coming.map((x) => row(x, ctx)), archive: Array.from({ length: Math.max(0, n - 1) }, (_, i) => n - 1 - i).map((x) => row(x, ctx, { levels: false })),
+    now, running: running ? row(n, ctx) : null, coming: coming.map((x) => row(x, ctx)), archive: Array.from({ length: past }, (_, i) => past - i).map((x) => row(x, ctx, { levels: false })),
     months, canEdit: owner,
     // what a new season can give: an ordinary thing of the Sklep, a season thing not used yet, an item on a code made for it
     things: rewards().looks().filter((t) => !t.earned && t.limited?.state !== 'over'),
     pool: seasons.unused().map((t) => ctx.looks.get(t.key)).filter(Boolean),
     items: codes.items().filter((i) => i.maxPeople == null && !i.days).map((i) => ({ key: `item/${i.id}`, group: 'item', groupName: 'Przedmioty na kod', name: i.name, label: i.name, icon: '🎁', picture: codes.publicItem(i).picture ?? null, typeName: codes.kindName(i) })),
     themes: seasons.THEMES.map((id) => ({ id, name: THEME_NAMES[id] })), limits: seasons.LIMITS, standard: { minutesPerLevel: seasons.MINUTES_PER_LEVEL, maxPerDay: seasons.MAX_PER_DAY, levels: seasons.LEVELS },
+    today: limited.polishTime(`${shop.dayOf(now)} 00:00`),
     // the levels a new season starts from: what the month would get by itself
     template: seasons.automatic(0).levels.map(([free, plus]) => ({ free, plus })),
   };
@@ -105,24 +116,28 @@ async function handle(req, res, h, { arg, method, owner, log, user }) {
   const n = /^\d{1,3}$/.test(String(arg ?? '')) ? Number(arg) : null;
   if (method === 'GET') {
     if (!arg) return answer();
-    if (n === null || n > Math.max(0, seasons.numberAt(now)) + seasons.AHEAD || n < 1) return h.fail(res, 404, 'Nie ma takiego sezonu.');
+    if (n === null || n > seasons.numberAt(now) + seasons.AHEAD || n < 1) return h.fail(res, 404, 'Nie ma takiego sezonu.');
     return h.send(res, 200, { season: row(n, context(now, { owners: true })), canEdit: owner, now }, { 'cache-control': 'no-store' });
   }
   if (!owner) return h.fail(res, 403, 'To może zrobić tylko właściciel serwera.');
   const body = method === 'DELETE' ? {} : Object((await h.jsonBody(req)) ?? {});
   const words = (s) => `**Sezon ${s.n} „${s.name}”** (${monthName(s.n)})`;
+  const NAMES = { name: 'nazwa', line: 'opis', theme: 'wygląd', colors: 'kolory', minutesPerLevel: 'minuty na poziom', maxPerDay: 'poziomy dziennie', levels: 'nagrody' };
 
   if (method === 'POST' && !arg) {
-    const wanted = body.month === undefined || body.month === '' ? overview({ now }).months[0]?.n : seasons.numberOf(body.month);
+    const wanted = Number.isInteger(body.n) ? body.n : body.month === undefined || body.month === '' ? overview({ now }).months[0]?.n : seasons.numberOf(body.month);
     if (seasons.isReady(wanted)) return h.fail(res, 409, 'Ten miesiąc ma już swój sezon – otwórz go i zmień.');
     const { season } = seasons.save(wanted, body, { by: user.id, now });
     await log(`🏅 Nowy ${words(season)}`);
     return answer({ saved: season.n });
   }
   if (method === 'PUT' && n !== null) {
-    const { season } = seasons.save(n, body, { by: user.id, now });
-    await log(`🏅 Zmieniony ${words(season)}`);
-    return answer({ saved: season.n });
+    const before = seasons.season(n);
+    const { season, topped } = seasons.save(n, body, { by: user.id, now });
+    const dates = before.from !== season.from || before.until !== season.until ? `trwa od ${limited.moment(season.from)} do ${limited.moment(season.until)}` : null;
+    const other = Object.keys(NAMES).filter((k) => JSON.stringify(before[k]) !== JSON.stringify(season[k])).map((k) => NAMES[k]);
+    await log(`🏅 Zmieniony ${words(season)}${dates || other.length ? ` – ${[dates, other.join(', ')].filter(Boolean).join('; ')}` : ''}${topped ? ` · dopłata dla graczy: ${topped} 🔨` : ''}`, { coin: Boolean(topped) });
+    return answer({ saved: season.n, ...(topped && { topped }) });
   }
   if (method === 'DELETE' && n !== null) {
     const before = words(seasons.season(n));
@@ -143,18 +158,19 @@ async function handle(req, res, h, { arg, method, owner, log, user }) {
 
 /** The season for Hammer AI (src/web/agentmore.js): one line in stan_panelu, which has to stay short; full: dzial_panelu "sezon". */
 function forAgent({ full = false, now = Date.now() } = {}) {
-  const n = Math.max(0, seasons.numberAt(now));
-  const s = n ? row(n, context(now), { levels: full }) : null;
+  const n = seasons.numberAt(now);
+  const s = n && seasons.stateAt(n, now) === 'running' ? row(n, context(now), { levels: full }) : null;
+  const over = s ? n - 1 : n;
   const next = seasons.season(n + 1);
-  const teraz = s ? `Sezon ${s.n} „${s.name}” do ${limited.moment(s.until)}` : `jeszcze żaden – Sezon 1 „${next.name}” rusza ${limited.moment(next.from)}`;
+  const teraz = s ? `Sezon ${s.n} „${s.name}” do ${limited.moment(s.until)}` : `${n ? 'teraz żaden' : 'jeszcze żaden'} – Sezon ${next.n} „${next.name}” rusza ${limited.moment(next.from)}`;
   if (!full) return `${teraz}${s ? `, gra ${s.people}` : ''}${seasons.isReady(n + 1) ? '' : `; Sezon ${n + 1} nieprzygotowany`}`;
   return {
     teraz, ...(s && { gra: s.people, wbili_30: s.finished }),
     nastepny: `Sezon ${next.n} „${next.name}”${seasons.isReady(n + 1) ? '' : ' (nieprzygotowany – zrobi się sam, same młotki)'}`,
-    zasady: `poziom = ${(s ?? next).minutesPerLevel} minut gry, najwyżej ${(s ?? next).maxPerDay} dziennie; nieodebrane nagrody rozdają się same na koniec miesiąca`,
+    zasady: `poziom = ${(s ?? next).minutesPerLevel} minut gry, najwyżej ${(s ?? next).maxPerDay} dziennie; nieodebrane nagrody rozdają się same na koniec sezonu`,
     ...(s && { poziomy: s.levels.map((l) => `${l.level}: ${l.free ? l.free.label : '–'} | złota: ${l.plus.label}`) }),
-    archiwum: Array.from({ length: Math.max(0, n - 1) }, (_, i) => n - 1 - i).slice(0, 12).map((x) => `Sezon ${x} „${seasons.nameOf(x)}”`),
-    gdzie: 'Panel admina → „Sezony” (zmiany tylko tam)',
+    archiwum: Array.from({ length: over }, (_, i) => over - i).slice(0, 12).map((x) => `Sezon ${x} „${seasons.nameOf(x)}”`),
+    gdzie: 'Panel admina → „Sezony” (daty od–do, młotki na poziomach, reszta nagród – zmiany tylko tam)',
   };
 }
 

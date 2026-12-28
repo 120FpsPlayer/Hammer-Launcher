@@ -1,12 +1,12 @@
 'use strict';
-/* Sklep → „Sezon” (main: season.js; the website: hammershop-bot/src/web/seasons.js). A season is one calendar month: 30 levels
+/* Sklep → „Sezon” (main: season.js; the website: hammershop-bot/src/web/seasons.js). A season is a month, or as long as the owner sets it: 30 levels
    won by playing, a free path for everybody and a golden one with Hammer+; what is taken stays for good and is never sold.
 
    The page is a hall (a scene of its own per season): the player's own figure on the podium wears the prize of level 30 – and
    whatever reward is under the mouse –, two more prizes float beside it, in the dock lies the track: levels in a row that is
    scrolled, level 30 always in sight. A reward that waits glows; a click takes it: a flash, the thing on the player's own
-   figure, „Załóż”. „Odbierz wszystko” takes every one at once. Before Sezon 1 (and whenever the website has no season yet) a
-   countdown stands there.
+   figure, „Załóż”. „Odbierz wszystko” takes every one at once. Before Sezon 1, between two seasons (and whenever the website has
+   no season yet) a countdown stands there.
 
      HS.seasonUi.mini(host)    the small bar for Graj → { el, stop }
      HS.seasonUi.load()        asks the website quietly        HS.seasonUi.current()   the last answer for this account
@@ -84,8 +84,12 @@
 
   /** „18 dni”, „1 dzień 4 h”, „3 h 12 min” – how long until a moment. */
   const until = (ms) => HS.limited.words(Math.max(0, ms - clock()));
-  /** „1 stycznia 2027” in Poland, wherever the player is: a season begins and ends there at midnight. */
+  /** „1 stycznia 2027” in Poland, wherever the player is – and the hour when it is not midnight there. */
   const polishDate = (ms) => new Date(ms).toLocaleDateString(HS.locale(), { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Warsaw' });
+  const polishHour = (ms) => new Date(ms).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Warsaw' });
+  const atMidnight = (ms) => polishHour(ms) === '00:00';
+  /** The last moment of a season: its last whole day, or the day with the hour. */
+  const lastDay = (ms) => (atMidnight(ms) ? polishDate(ms - 1) : `${polishDate(ms)}, ${polishHour(ms)}`);
   const daysLeft = (s) => Math.max(1, Math.ceil((s.until - clock()) / DAY));
 
   /** Minutes of play in words: „11 min”. */
@@ -367,7 +371,7 @@
             'div.shop-buy-info',
             h('h3', nameOf(r)),
             h('div.shop-buy-chips', HS.chip(kindOf(r), 'accent', 'sparkles'), HS.chip(`Poziom ${l.level}`, null, 'star'), HS.chip(path === 'plus' ? 'Złota ścieżka' : 'Dla każdego', path === 'plus' ? 'gold' : null, path === 'plus' ? 'crown' : 'check')),
-            h('div.lim-box', icon('gem'), h('div', h('b', `Tylko w Sezonie ${s.n}`), h('small', `Do zdobycia do ${polishDate(s.until - 1)}. Potem mają to tylko ci, którzy to wbili – nie da się tego kupić.`))),
+            h('div.lim-box', icon('gem'), h('div', h('b', `Tylko w Sezonie ${s.n}`), h('small', `Do zdobycia do ${lastDay(s.until)}. Potem mają to tylko ci, którzy to wbili – nie da się tego kupić.`))),
             r.type === 'thing' ? h('p.hint', ui().aboutOf(entry(r))) : null,
             taken
               ? h('div.shop-buy-own', icon('check-circle'), h('div', h('b', 'Masz to'), h('small', 'Jest Twoje na zawsze – także bez Hammer+ i po tym sezonie.')))
@@ -440,8 +444,8 @@
     function drawBefore(next) {
       page.classList.add('before');
       for (const c of ['--s1', '--s2']) page.style.removeProperty(c);
-      clear(left, h('span.overline', `Sezon ${next.n} · już wkrótce`), h('h1', next.name), h('p', `Rusza ${polishDate(next.from)} o północy`), countdown(next.from));
-      clear(side, HS.plusOn() ? null : ui().current() ? ui().plusCard() : null);
+      clear(left, h('span.overline', `Sezon ${next.n} · już wkrótce`), h('h1', next.name), h('p', atMidnight(next.from) ? `Rusza ${polishDate(next.from)} o północy` : `Rusza ${polishDate(next.from)} o ${polishHour(next.from)}`), countdown(next.from));
+      clear(side, lastCard(), HS.plusOn() ? null : ui().current() ? ui().plusCard() : null); // (between two seasons: what the last one gave)
       clear(prizes);
       const step = (n, title, text, ic) => h('div.glass-soft.sn-step', h('span.sn-step-ico', icon(ic)), h('div', h('b', h('i', `${n}.`), ' ', h('span', title)), h('small', text)));
       clear(
@@ -452,7 +456,7 @@
           step(1, 'Grasz', 'Uruchamiasz Minecrafta w Hammer Launcherze. Liczy się każda gra.', 'play'),
           step(2, 'Wbijasz poziomy', 'Czas gry zamienia się w poziomy – sam, bez żadnych zadań.', 'star'),
           step(3, 'Zbierasz nagrody', 'Dla każdego młotki i kilka rzeczy. Z Hammer+ nagroda na każdym poziomie.', 'gift'),
-          step(4, 'Zostają na zawsze', 'Po miesiącu nikt nowy ich już nie zdobędzie i nie kupi.', 'gem'),
+          step(4, 'Zostają na zawsze', 'Po sezonie nikt nowy ich już nie zdobędzie i nie kupi.', 'gem'),
         ),
       );
     }
