@@ -103,6 +103,7 @@ class ChatScreenTest {
     @Test
     void theWindowShowsTheGroupAndTheLineIsReadyToWrite() throws Exception {
         for (int[] size : new int[][] {{1366, 768}, {854, 480}, {1920, 1080}}) {
+            ChatsTest.sample(); // („… pisze” stays for six seconds only: a busy machine needs longer for three sizes)
             ChatScreen s = open(size[0], size[1]);
             Java2DGfx g = settle(s, size[0], size[1]);
             g.save(new File(out, "90-czat-" + size[0] + ".png"));
