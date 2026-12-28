@@ -997,12 +997,12 @@ ui('Samouczek: „Pokaż samouczek” in Ustawienia plays it again, all the way 
   });
 });
 
-ui('Samouczek after the update: once more, „nowy” on the first card – „Więcej FPS” goes through Optymalizacja card by card (laptop mode too) and can be skipped', async () => {
+ui('Samouczek after the update: once more, what changed on the first card – „Więcej FPS” goes through Optymalizacja card by card (laptop mode too) and can be skipped', async () => {
   const patch = () => window.hs.settings.set({ tutorialDone: false, tutorialAgain: true });
   await withLauncher({ patch }, async ({ page, until }) => {
     await page.evaluate(`window.__tourStep = ${tourStep}`);
     await until(() => window.__tourStep() === 1);
-    assert.match(await page.locator('.tour-text').textContent(), /^Samouczek jest nowy/);
+    assert.match(await page.locator('.tour-text').textContent(), /^Launcher wygląda zupełnie inaczej/);
     assert.deepEqual(await page.evaluate(() => HS.tourUi.parts()), ['Start', 'Granie', 'Więcej FPS', 'Wygląd i Sklep', 'Na koniec']);
     const part = () => page.evaluate(() => document.querySelector('.tour-part')?.textContent ?? '');
     const next = async () => {
@@ -1362,6 +1362,7 @@ ui('Sklep → „Hammer+ i młotki”: „Mam kod” right above „Zaproś znaj
     await page.mouse.up();
     await until(() => document.querySelector('.sm-mycode-card:not([data-before]) .shop-code-error:not([hidden])')?.textContent.startsWith('To kod na przedmiot'));
     await page.evaluate(() => HS.setPlus(window.__plusStatus()));
+    await quiet(page, '.sm-mycode-card'); // (Hammer+ is on again: the page draws itself once more)
     // a gift code with młotki and Hammer+: the gift window, without „Do Sklepu” (the player is in the Sklep)
     await page.locator('.sm-mycode-input').fill('hg-zima-2026-wygr');
     await page.locator('.sm-mycode-form .btn.gold').click();

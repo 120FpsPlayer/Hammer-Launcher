@@ -285,18 +285,19 @@ function plusOnly(before, next, held = () => false) {
  * was the default then – automatic world backups are on by default for Hammer+ now, so such a file gets them
  * switched on once. A player who switches them off after that keeps them off: the file says version 2 by then.
  */
-const SETTINGS_VERSION = 3;
+const SETTINGS_VERSION = 4;
 /**
  * Settings written by an older launcher. 1 → 2: automatic world backups on. 2 → 3 (the longer Samouczek with the
  * „Więcej FPS” chapter – the owner, 17 December: „żeby każdy, kto już zainstalował, miał od nowa tutorial”): the tour
- * shows once more for everybody; tutorialAgain marks a player who had seen the old one.
+ * shows once more for everybody; tutorialAgain marks a player who had seen the old one. 3 → 4 (the launcher rebuilt over
+ * 3D scenes, with eight places in place of the long menu): the same once more, so nobody has to look for their things.
  */
 function migrate(raw) {
   if (!raw || typeof raw !== 'object') return {};
   const from = Number(raw.settingsVersion) || 1;
   let out = raw;
   if (from < 2) out = { ...out, autoBackup: true };
-  if (from < 3) out = { ...out, tutorialDone: false, tutorialAgain: raw.tutorialDone === true };
+  if (from < 4) out = { ...out, tutorialDone: false, tutorialAgain: raw.tutorialDone === true };
   return out;
 }
 

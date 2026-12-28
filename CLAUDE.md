@@ -11,8 +11,8 @@ AI panel („Jarvis”) begins with nothing else.
   390 px wide for UI), do not just describe it.
 
 ## What is in this repository (PUBLIC on GitHub – view only, see the licence note below)
-- `hammer-launcher/` – the Electron launcher for Windows (the branch is on **2.0.8** with **Hammer Client 3.0.4** unchanged – the note
-  about a present, see „On the branch for 2.0.8” below; **2.0.7 is published** – 27 December, 15:55 UTC, the 1a277f3 build with **Hammer Client 3.0.4**, the chat with friends, see „2.0.7 – published”
+- `hammer-launcher/` – the Electron launcher for Windows (the branch is on **2.0.8** with **Hammer Client 3.0.5** – the new
+  launcher over 3D scenes, Sezon, Przekuwanie, the glass client: see „2.0.8 – built on 27/28 December” below; **2.0.7 is published** – 27 December, 15:55 UTC, the 1a277f3 build with **Hammer Client 3.0.4**, the chat with friends, see „2.0.7 – published”
   below, the bot deployed the same day; **2.0.6 was published** – 26 December, 17:50 UTC, the 33d12d2 build with
   **Hammer Client 3.0.3**, everything under „2.0.6 – published” and „Also in 2.0.6”; **2.0.5 was published** – 20 December, 16:52 UTC, with
   **Hammer Client 3.0.2**, described in „2.0.5 – published” below; **2.0.4 was published** – 19 December, 21:51 UTC,
@@ -1584,32 +1584,38 @@ AI panel („Jarvis”) begins with nothing else.
     `giftNotify` („Prezent od Hammer Launchera”, on). Hammer Client is not needed and was not changed.
   - **Not seen on Windows or above a real full-screen game** – the note is the same window as „Znajomy wszedł do gry”. A launcher closed for good shows nothing until its next start.
   - **Phone tests**: with Playwright's `isMobile`, `window.innerWidth` grows with what sticks out – compare `scrollWidth` with `document.documentElement.clientWidth`.
-- **2.0.8 – being built since 27 December, 23:00 UTC** (the owner: „teraz rób wszystko to, co mówiliśmy, i zrób to dobrze i dowalone”; launcher 2.0.8 + **Hammer Client 3.0.5**; his list and
-  rules below). The 2.0.8 installer built from 9b0d051 must not be published – it has only the note about a present.
-  - **Client** (he likes the sketches: „klient wygląda fajnie”): (1) **szklany wygląd** of the HUD and every Hammer screen, with settings (blur, see-through, rounding,
-    edge shine, colour), a better organised Hammer Mody panel, a lot of detail, effects well visible; (2) the song's **words big on the screen** with the music („Tekst
-    piosenki” and „Co teraz gra” exist since 2.0.6); (3) **„Mój nick pod F5” off must mean no nick** – today `Hammer.ownNameTag()` also says yes for „Mój nick pod
-    tytułem” (on by default) whenever a title is worn – and **every function of the client checked**; (4) the existing HUD „Cel” (`TargetHud`: name, HP, distance) also
-    shows the player's head and the armour they visibly wear (L9rdHarib0's idea; what the game shows on them anyway, never durability or the inventory); (5) **„Kuźnia
-    stylów”** (his film of a „styles” mod, idea only): one glass window where swords, tools, shield, totem, crystal, blocks, fire and particles, hit colour and hitboxes
-    get a ready look or an own colour, glow, size. Our own styles, made on the player's computer from the game's own textures – never anybody's texture pack; never
-    see-through blocks or brighter ores, hitboxes and reach stay the game's, only on the own screen.
-  - **Launcher rebuilt**: far less on every page, eight icons with a word instead of the long menu, glass over **rendered 3D scenes** (the flat first sketch was „trochę
-    słabo”): Graj = the forge with the player's own figure, Instancje = every instance its own floating island, Sklep = a hall with things on pedestals. Pictures are
-    rendered beforehand (Blender's `bpy` from PyPI, own 16×16 block textures), so they cost nothing while a game runs. Nothing may be lost, only moved; the gold credit stays.
-  - **The figure in every scene is the player's own skin** (the owner, 27 December: „mam nadzieję, że ten bot, jak wejdzie prawdziwy gracz, to będzie jego skin” – the robot
-    stood only in the sketch); on Skórka too the own skin stands in a scene of its own with everything worn, the wardrobe in glass beside it.
-  - **Hammer+ and młotki – decided by the owner on 27 December** (he found „Hammer+ = a part, the rest for młotki” and a plain bigger set weak):
-    **a season every month**, 30 levels won by playing (the bot already counts play time); everybody gets some młotki and a few things on the free path; the golden path with
-    Hammer+ has a reward on every level and at the end something that cannot be bought; what is won stays for good. **An active Hammer+ wears every cosmetic** except things on
-    a code, limited editions and titles – only while it runs. **Titles all cost młotki, also with Hammer+**, except those one earns (OG, hours of play…) – the four titles in
-    today's set (`plusset.js`) leave it. Without Hammer+ a thing is bought with młotki; **what is bought with młotki stays for good, also when it was bought during Hammer+** –
-    so with Hammer+ a thing can again be bought („Zostaw na zawsze”; since 2.0.3 the bot refuses it with 409).
-    **Reforging** („przekuwanie” – he said yes on 27 December): own colour, glow, specks, an engraved word on a thing one owns for good, paid once per extra (100 / 100 / 150 / 50
-    młotków – the prices are the owner's to change), looks only, seen by other Hammer Client players. **What a season gives is only that season's** (the owner: „jak się skończy ten
-    miesiąc, to idą nowe 30 poziomów … te rzeczy z tych 30 poziomów nie można już dostać, kupić”): never in the Sklep, Hammer+'s wardrobe, Okazja dnia, codes or giveaways; every past
-    season stays remembered in /admin („zapamiętaj wszystkie te battle passy”) and only the owner may one day put a thing of it into the Sklep by hand, „żeby ludzie myśleli, że są OG”.
-    Offered, not answered – not built: Hammer+ for a group of four, three days of Hammer+ to try, a dearer Hammer+ forever (it stays 50 zł). **Never paid random boxes**.
+- **2.0.8 – built on 27/28 December** (the owner: „teraz rób wszystko to, co mówiliśmy, i zrób to dobrze i dowalone”; launcher 2.0.8 + **Hammer Client 3.0.5**; publish it **together with
+  „Wdróż”** – the old bot knows no season, no reforging and the old Hammer+ set). Every installer 2.0.8 built before the commit whose message says it is the finished one is a partial one – never publish those.
+  - **Hammer+ and młotki** (`plusset.js` `DEFAULT_KEYS`, 347 keys): an active Hammer+ wears every thing of the Sklep except titles, limited editions, things on a code and season things – only while it runs.
+    Titles always cost młotki (or are earned). **What is bought with młotki stays for good, also when bought during Hammer+** („Zostaw na zawsze”, 50 % off) – a 2.0.7 launcher simply keeps „Masz w Hammer+”.
+    What the owner once switched off in „W Hammer+” stays off. Never paid random boxes. Offered and not answered – not built: Hammer+ for four, three days to try, a dearer Hammer+ forever.
+  - **Sezon** (`src/web/seasons.js`, `seasonthings.js`, `seasonsadmin.js`, `src/features/seasonpass.js`; /admin → „Sezony”; launcher `src/main/season.js`, `views/season.js`): a new one every
+    calendar month (Polish time), 30 levels by **playing through the launcher** – 30 minutes a level, at most 3 levels a day (both the owner's to change), counted by the website. A free path (300 młotków in
+    all + 5 things) and a golden one with Hammer+ (a reward on every level; Hammer+ bought later in the month opens the earlier levels too). What was not taken comes by itself at the end of the month. Seasons 1–3:
+    January „Kuźnia Feniksa”, February „Lodowe Serce”, March „Królestwo Głębin”; **a month nobody made a season for gives młotki only** – remind him in March that April needs one. **Season
+    things are only their season's**: never in the Sklep, Hammer+'s wardrobe, Okazja dnia, codes, giveaways or „Daj graczom”; every past season stays in /admin, and only the owner may put one of its things into the
+    Sklep by hand („OG”). Ids repeat across kinds (`s1phoenix` = wings and a pet), so always key by slot + id; a season is read from the id (`core/Seasons`, `PlusSetTest`).
+    New season art: `hammer-client/tools/gen_season*.py` in this order: `gen_itemskins.py` → `gen_sprays.py --new` → `gen_capes.write_lists()` → `gen_cosmetics.py` → `gen_season_names.py` → `gen_season.py
+    --pictures` → `node hammershop-bot/tools/render-things.js --season`, then `node scripts/gen-figure.js` in the launcher.
+  - **Przekuwanie** (`src/web/reforge.js`; `core/Forge`, `ForgeColor`, `ForgeSpecks`; launcher `views/reforge.js`, `js/forgecolor.js`): own colour 100, glow 100, specks 150, a word 50 młotków (the owner's to
+    change) on a thing one owns for good; paid once per extra, changed freely; words go through the bad-word filter; the colour formula is the same in the mod and the launcher (`forge-colors.json` in both tests).
+    Purchases here count for „Wspieraj twórcę” too.
+  - **The launcher over 3D scenes**: eight places in the rail (`js/app.js` `RAIL`, `PARENT`, `TABS`, `IN_INSTANCE`; page ids unchanged) – Graj, Instancje (floating islands; Mody, Światy, Zrzuty are
+    inside), Serwery (+ Mój serwer), Znajomi (+ Czat), Szafa (id `skin`), Sklep (Sezon, Witryna, „Hammer+ i młotki”, Przekuwanie), Więcej FPS, Ustawienia (+ Konsola). „Zgłoś błąd”, „Skróty” and the version are in the
+    account menu. `glass.css`, `wardrobe.css`, `js/scene.js` (pictures `assets/scenes`, rendered with Blender by `tools/scenes` – README there; `HS_SCENES` says where a figure stands and how it is lit).
+    **The player's own skin with everything worn stands in the scenes** (`js/figure3d.js`, WebGL; its models `assets/figure` come from `node scripts/gen-figure.js` – run it after any cosmetic, cape or item-skin
+    change). Without WebGL there is a flat figure; on a computer that draws with its processor the figure is drawn simply and rests after every slow frame (`pace`, `restTill`), so the window stays quick. „Ruchome tło” and
+    „Rozmycie szkła” are switches in Ustawienia → Wygląd.
+  - **Hammer Client 3.0.5**: `ui/Glass` + `GlassBlur` (one style for the HUD and every Hammer window: Jasne / Ciemne / Kolor / Klasyczny, blur, see-through, rounding, edge, shadow); the panel has the tabs HUD, Walka, Rozgrywka,
+    Wygląd, Świat, Muzyka, Wydajność + „Styl szkła”; `module/hud/BigWords` (the song's words large, the first style of „Tekst piosenki”); „Cel” with the head and the armour one sees on the player (never durability
+    or the inventory; off by default); „Mój nick pod F5” is the only switch of the own nick; **a module that is switched on must do something one sees** – defaults that were the game's own were changed, players'
+    old values kept (`Config` migration, `EveryModuleTest`).
+    **Kuźnia stylów** (`core/Styles208*`, `screens/StyleForgeScreen`, `ForgeTextures`; module `StyleForge`): 24 styles or an own colour, glow, size for swords, tools, shield, totem, bow, armour, crystal, blocks, fire,
+    projectiles, hit colour, hitboxes, sky – painted on the player's computer over the game's own pictures, codes to send to a friend, only on the own screen; **never see-through blocks, never brighter ores** (tested),
+    hitboxes and reach the game's. `core/FarLook`: far players are drawn without small parts.
+    On 1.21.2 – 1.21.5 flat pictures lose their smoothing (`SmoothTextureMixin`, another class on 1.21.2 – 1.21.3) – build every target before saying it builds.
+  - Tests: `npm test` in the launcher is two rounds (`scripts/test.js`) – the files that open a window one after another, because each draws in 3D with the processor. The film tool
+    (`hammershop-bot/tools/record-launcher-clips.js`) opens pages by id (`HS.go`).
   - **„Serwer specjalny”** (his wish of 27 December: „takie premium złote coś, co naokoło chodzi … zawsze na górze … przycisk tak czy nie … bumpy innych pod ten serwer … automatycznie
     dodany na listę serwerów”): a box at the Minecraft part of a partner in /admin → Partnerstwa (`minecraft.special` → `featured.special`). Such a server stands above the turns (`featured.launcherList`;
     a launcher before 2.0.8 gets the order without a bump mark, because it puts the bumped one first by itself), a golden frame with a running light on Serwery and Graj (`.feat.special`), and it is

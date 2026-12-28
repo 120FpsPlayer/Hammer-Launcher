@@ -118,12 +118,14 @@ test('settings: the tutorial plays once – also for an install from before it e
   assert.equal(sanitize({ memoryMb: 2048 }, { ...DEFAULT_SETTINGS, tutorialDone: true }).tutorialDone, true);
 });
 
-test('settings: the longer tutorial shows once more for everybody – a player who saw the old one is told it is new', () => {
+test('settings: the tutorial shows once more for everybody after the launcher was rebuilt – a player who saw the old one is told what changed', () => {
   const dir = tmpDir();
   const file = path.join(dir, 'settings.json');
-  // seen with the launcher before: the tour comes back once, its first card says it is new
-  fs.writeFileSync(file, JSON.stringify({ settingsVersion: 2, tutorialDone: true, memoryMb: 4096 }));
-  assert.deepEqual([createSettings(file).get().tutorialDone, createSettings(file).get().tutorialAgain], [false, true]);
+  // seen with a launcher before (the first tour or the longer one): it comes back once, its first card says why
+  for (const settingsVersion of [2, 3]) {
+    fs.writeFileSync(file, JSON.stringify({ settingsVersion, tutorialDone: true, memoryMb: 4096 }));
+    assert.deepEqual([createSettings(file).get().tutorialDone, createSettings(file).get().tutorialAgain], [false, true], `version ${settingsVersion}`);
+  }
   // (closed before the tour was seen: the next start still waits for it)
   const s = createSettings(file);
   assert.equal(s.get().tutorialDone, false);

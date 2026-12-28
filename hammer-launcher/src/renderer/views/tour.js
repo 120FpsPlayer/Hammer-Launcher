@@ -1,8 +1,8 @@
 'use strict';
 /* Samouczek – the guided tour of the launcher. It starts by itself once (settings → tutorialDone: false – also for
    everybody who installed the launcher before it existed, and once more for everybody after the settings migration
-   to version 3, which brought this longer tour: main settings.js `migrate`, tutorialAgain → the first card says the
-   tour is new), after the window shows its first page and no dialog is open; finishing or skipping it saves
+   to version 4, the launcher rebuilt over its scenes: main settings.js `migrate`, tutorialAgain → the first card says
+   that everything looks different now), after the window shows its first page and no dialog is open; finishing or skipping it saves
    tutorialDone: true. Ustawienia → O launcherze → „Pokaż samouczek” plays it again. The steps come in chapters
    (`part`); a chapter with two or more steps still ahead can be skipped („Pomiń ten rozdział”) – „Więcej FPS” walks
    through the Optymalizacja tab card by card (rows marked [data-tour] in views/optimize.js). `tip`: a line of advice
@@ -51,7 +51,7 @@
    */
   const STEPS = [
     // ── Start ──
-    { part: 'Start', icon: 'hammer', title: 'Witaj w Hammer Launcherze!', text: 'W kilka minut pokażę Ci, gdzie co jest i jak to działa: granie, mody, więcej FPS krok po kroku (też tryb laptopa), skórka, Sklep i młotki. Możesz pominąć w każdej chwili – samouczek wróci w Ustawieniach.', textAgain: 'Samouczek jest nowy i dokładniejszy: krok po kroku pokażę Ci Optymalizację (tryb laptopa, grafikę, RAM, mody), szafę ze skórką, Sklep i młotki. Pominiesz go w każdej chwili – wróci w Ustawieniach.', view: 'home', hero: true, keys: true },
+    { part: 'Start', icon: 'hammer', title: 'Witaj w Hammer Launcherze!', text: 'W kilka minut pokażę Ci, gdzie co jest i jak to działa: granie, mody, więcej FPS krok po kroku (też tryb laptopa), skórka, Sklep i młotki. Możesz pominąć w każdej chwili – samouczek wróci w Ustawieniach.', textAgain: 'Launcher wygląda zupełnie inaczej, ale nic nie zniknęło – pokażę Ci, gdzie teraz co jest i co doszło: latające wyspy, Szafa z Twoją postacią, Sezon i Przekuwanie. Pominiesz to w każdej chwili, a samouczek wróci w Ustawieniach.', view: 'home', hero: true, keys: true },
     { part: 'Start', icon: 'microsoft', title: 'Twoje konto', text: 'Do gry potrzebujesz konta Microsoft z kupionym Minecraftem: Java Edition. Kliknij tutaj, żeby się zalogować, dodać drugie konto albo przełączyć konta.', view: 'home', spot: ['.account-chip'] },
     { part: 'Start', icon: 'compass', title: 'Osiem miejsc', text: 'Po lewej masz osiem ikon: Graj, Instancje, Serwery, Znajomi, Szafa i Sklep, a na dole Więcej FPS i Ustawienia. Gdy działa gra albo coś się pobiera, pod stroną pojawi się mały pasek – grę zatrzymasz tam jednym kliknięciem.', tip: 'Mody, światy i zrzuty ekranu są w środku instancji – zaraz Ci pokażę.', view: 'home', spot: ['#nav'] },
     { part: 'Start', icon: 'search', title: 'Szukaj – wszystko pod ręką', text: 'Nie wiesz, gdzie coś jest? Kliknij „Szukaj…” albo naciśnij Ctrl+K i zacznij pisać. Znajdziesz strony, instancje, serwery, znajomych, pojedyncze ustawienia i akcje – na przykład „Zoptymalizuj wszystko”.', tip: 'Klawisz „?” pokaże ściągę ze wszystkimi skrótami klawiszowymi.', view: 'home', spot: ['#tb-search'] },
