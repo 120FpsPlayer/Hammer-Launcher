@@ -114,7 +114,7 @@ test('/build makes the Hammer Launcher server: its name, its mark as the icon, i
   for (const name of ['🔨 HammerShop', '💼 Sprzedawca', '🛍️ Klient', '🧡 Stały Klient', '📦 Dostawy']) assert.ok(!names.includes(name), `no ${name}`);
   // A small team: the bot, CEO, Co-CEO, Developer and Support – then Tester, Hammer+, Boty, Członek and the pings.
   for (const name of ['🔥 Manager', '🛡️ Administrator', '⚔️ Moderator', '🌱 Stażysta']) assert.ok(!names.includes(name), `no ${name}`);
-  assert.deepEqual(ROLES.filter((r) => !r.separator).map((r) => r.name), ['🔨 Hammer Launcher', '👑 CEO', '🔱 Co-CEO', '💻 Developer', '🎧 Support', '🚀 Booster', '🧪 Tester', '🤝 Partner', '🎥 Streamer', '🎬 Media', '💎 Hammer+', '🤖 Boty', '✅ Członek', '📢 Ogłoszenia', '🚀 Aktualizacje', '🎉 Ping giveaway', '🤝 Ping partnerski', '🛒 Ping sklep']);
+  assert.deepEqual(ROLES.filter((r) => !r.separator).map((r) => r.name), ['🔨 Hammer Launcher', '👑 CEO', '🔱 Co-CEO', '💻 Developer', '🎧 Support', '🚀 Booster', '🧪 Tester', '🤝 Partner', '🎥 Streamer', '🎬 Media', '💼 Współpraca', '💎 Hammer+', '🤖 Boty', '✅ Członek', '📢 Ogłoszenia', '🚀 Aktualizacje', '🎉 Ping giveaway', '🤝 Ping partnerski', '🛒 Ping sklep']);
   assert.equal(ROLES[0].key, 'brand');
   // A developer is one of the bot's admins.
   const dev = guild.addMember('300000000000000001', [db.roleId(guild.id, 'developer')]);
@@ -166,6 +166,15 @@ test('🤝 Partner: no permissions of its own, listed above 💎 Hammer+ – and
   assert.equal(s.position, plus.position + 1, 'right above 💎 Hammer+ (Discord pushes 🤝 Partner, made before it, one up)');
   assert.equal(db.roleId(old.id, 'streamer'), s.id);
   assert.equal((await partnerRole.role(old, 'streamer')).id, s.id, 'never a second one');
+
+  // 💼 Współpraca (the owner, 28 December): the same kind again – under 🎬 Media, above 💎 Hammer+; one made by hand is taken over.
+  const collab = guild.roles.cache.get(id('collab'));
+  assert.ok(collab, '/build makes 💼 Współpraca');
+  assert.equal(collab.permissions.bitfield, 0n);
+  assert.ok(pos('media') > pos('collab') && pos('collab') > pos('hammerPlus'), 'between 🎬 Media and 💎 Hammer+');
+  assert.match(channelText('roles'), new RegExp(`<@&${collab.id}> – osoby, z którymi robimy coś razem`));
+  const byHand = await old.roles.create({ name: 'Współpraca', permissions: 0n });
+  assert.equal((await partnerRole.role(old, 'collab')).id, byHand.id, 'the one the team made already');
 });
 
 test('every card is the launcher\'s: its own banners, download, Hammer+, bug reports – and not a word about a shop', () => {

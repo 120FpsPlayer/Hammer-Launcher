@@ -1,7 +1,7 @@
 """Pictures of the seasons' things for the launcher and the website, all drawn with the things' own models (season_look.py):
     flat(key)          the small flat ones of the tiles and the figure – assets/cosmetics/<file>-front.png / -back.png (gen_cosmetics.py)
     main()             the big ones of the season's page – assets/season/<kind>-<id>.webp, 256 × 256, see-through, a three-quarter view
-                       with its light round it (python3 tools/gen_season.py --pictures), and the stills of the entrances
+                       with its light round it (python3 tools/gen_season.py --pictures [<kind> or <kind>-<id> …])
 """
 import json
 import math
@@ -88,11 +88,41 @@ def flat(entry, tex, view):
 
 
 def save_png(im, path):
-    """As few bytes as it goes without a visible step: 255 colours with their transparency."""
-    a = np.asarray(im).copy()
+    """As few bytes as it goes without a visible step: a palette of 256 colours with their transparency – every colour as it is
+    when there are no more, else the 256 that lie nearest to all of them (weighed by how often they are and how much one sees)."""
+    a = np.asarray(im.convert('RGBA')).copy()
     a[a[..., 3] < 6] = 0
-    im = Image.fromarray(a, 'RGBA')
-    im.quantize(255, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE).save(path, optimize=True)
+    colours, at, n = np.unique(a.reshape(-1, 4), axis=0, return_inverse=True, return_counts=True)
+    at = at.reshape(-1)
+    if len(colours) > 256:
+        seen = colours.astype(np.float32)
+        seen[:, :3] *= seen[:, 3:] / 255       # (what is nearly see-through may be off by more)
+        weigh = np.sqrt(n.astype(np.float32))
+        order = np.lexsort(((seen * (0.3, 0.59, 0.11, 0.8)).sum(1),))
+        cut = np.linspace(0, weigh.sum() * 0.99999, 256)
+        mid = seen[order[np.searchsorted(np.cumsum(weigh[order]), cut).clip(0, len(order) - 1)]] + np.random.RandomState(1).normal(0, 0.01, (256, 4))
+        for _ in range(24):
+            near = ((seen[:, None] - mid[None]) ** 2).sum(-1).argmin(1) if len(seen) < 6000 else np.concatenate([((c[:, None] - mid[None]) ** 2).sum(-1).argmin(1) for c in np.array_split(seen, len(seen) // 4000 + 1)])
+            w = np.bincount(near, weigh, 256)
+            for c in range(4):
+                mid[:, c] = np.where(w > 0, np.bincount(near, weigh * seen[:, c], 256) / np.maximum(w, 1e-6), mid[:, c])
+            empty = np.flatnonzero(w == 0)
+            if len(empty):      # an idle one goes to where it is worst
+                worst = np.argsort(-((seen - mid[near]) ** 2).sum(1) * weigh)[:len(empty)]
+                mid[empty[:len(worst)]] = seen[worst]
+        near = np.concatenate([((c[:, None] - mid[None]) ** 2).sum(-1).argmin(1) for c in np.array_split(seen, len(seen) // 4000 + 1)])
+        near[colours[:, 3] == 0] = (mid ** 2).sum(1).argmin()
+        mid[(mid ** 2).sum(1).argmin()] = 0
+        alpha = np.clip(mid[:, 3:], 0, 255)
+        table = np.concatenate([np.where(alpha > 0.5, mid[:, :3] * 255 / np.maximum(alpha, 0.5), 0), alpha], 1)
+        at, colours = near[at], np.clip(table, 0, 255).round().astype(np.uint8)
+    order = np.argsort(colours[:, 3], kind='stable')      # (the see-through ones first: a shorter list of transparencies)
+    back = np.empty_like(order)
+    back[order] = np.arange(len(order))
+    colours = colours[order]
+    out = Image.fromarray(back[at].reshape(a.shape[:2]).astype(np.uint8), 'P')
+    out.putpalette(colours[:, :3].tobytes(), 'RGB')
+    out.save(path, 'PNG', optimize=True, transparency=bytes(colours[:np.count_nonzero(colours[:, 3] < 255), 3].tolist()))
 
 
 # ───────────────────────────── the trails ─────────────────────────────
@@ -254,20 +284,12 @@ def emote(S, eid):
         q = bot(pose) + look.quads_of(e, tex[0], False, 8.0, pose=pose)
         yaw, pitch, centre = 52, 10, (0, 9, 0)
     else:
-        flat_ = turned(82, 0, 0)
-        pose = {'body': flat_, 'head': turned(18, 0, 0), 'rightArm': turned(-94 + 0, 0, 16), 'leftArm': turned(60, 0, -26), 'rightLeg': turned(96, 0, 6), 'leftLeg': turned(68, 0, -6)}
+        lying = turned(82, 0, 0)
+        pose = {'body': lying, 'head': turned(18, 0, 0), 'rightArm': turned(-94, 0, 16), 'leftArm': turned(60, 0, -26), 'rightLeg': turned(96, 0, 6), 'leftLeg': turned(68, 0, -6)}
+        end, bones = lying @ np.array([0, 12.0, 0]), dict(look.BONES)     # the legs hang on the end of a lying body
+        look.BONES['rightLeg'], look.BONES['leftLeg'] = tuple(end + np.array([-1.9, 0, 0])), tuple(end + np.array([1.9, 0, 0]))
         q = bot(pose)
-        # lying in the water: the legs hang on the body's end
-        end = flat_ @ np.array([0, 12.0, 0])
-        for b in q[36:]:
-            pass
-        legs = {'rightLeg', 'leftLeg'}
-        out = []
-        import season_look as L
-        keep = dict(L.BONES)
-        L.BONES['rightLeg'], L.BONES['leftLeg'] = tuple(end + np.array([-1.9, 0, 0])), tuple(end + np.array([1.9, 0, 0]))
-        q = bot(pose)
-        L.BONES.update(keep)
+        look.BONES.update(bones)
         yaw, pitch, centre = 58, 14, (0, 3, 5)
     im = look.render(q, (900, 900), yaw, pitch, centre=centre, scale=21, over=2, bloom=0.8)
     im = fit(im, fill=0.84)
@@ -308,140 +330,7 @@ def emote(S, eid):
     return out
 
 
-# ───────────────────────────── the entrances, as a still ─────────────────────────────
-def layer(k=16):
-    return K.Pic(16, 16, k * 2, seed=11)
-
-
-def compose(back, quads, front, yaw=26, pitch=8, scale=6.3, centre=(0, 8, 0), y=0, shine=None):
-    out = Image.new('RGBA', (512, 512), (0, 0, 0, 0))
-    if back is not None:
-        out.alpha_composite(bloomed(back, 0.9, (0.3, 0.9)))
-    im = look.render(quads, (512, 512), yaw, pitch, centre=(centre[0], centre[1] - y, centre[2]), scale=scale * 2, over=2, bloom=0.8)
-    if shine:
-        a = np.asarray(im).astype(float)
-        a[..., :3] = 255 - (255 - a[..., :3]) * (1 - np.array(shine) / 255 * 0.16)
-        im = Image.fromarray(a.round().astype(np.uint8), 'RGBA')
-    out.alpha_composite(im)
-    if front is not None:
-        out.alpha_composite(bloomed(front, 0.9, (0.3, 0.9)))
-    return premul(out, (0, 0, 512, 512), SIZE)
-
-
-def rebirth():
-    """Out of the ashes: a phoenix of fire opens its wings behind the player, the shell of ash bursts."""
-    import gen_season1 as S1
-    import gen_season_capes as C
-    K.Pic.tint = (1.0, 1.35, 1.7)
-    b = layer()
-    r = np.hypot((b.x - 8) / 7.6, (b.y - 7.6) / 7.6)
-    b.light(r < 1, S1.FIRE, 0.35, alpha=np.clip(1 - r, 0, 1) ** 1.6 * 0.75)
-    C.great_phoenix(b, 8.0, 5.3, 8.1, 0.2)
-    m = b.a > 0
-    b.g[..., :3] = np.where(m[..., None], b.rgb, 0)
-    b.g[..., 3] = np.where(m, b.a * 150, 0)
-    f = layer()
-    for i in range(13):       # flames round the feet
-        a = i / 13 * TAU
-        x, y = 8 + math.cos(a) * 4.9, 13.9 + math.sin(a) * 1.15
-        q = K.Pic(1.7, 3.3 + 0.9 * (i % 3), f.k, seed=i)
-        K.flame_pic(q, S1.FIRE, i, 0.1 * i)
-        over(f if math.sin(a) > -0.15 else b, q, x - q.w / 2, y - q.h)
-    for i in range(16):       # the burst shell
-        rr = np.random.RandomState(i)
-        a, d = rr.uniform(0, TAU), rr.uniform(4.2, 7.2)
-        x, y, s = 8 + math.cos(a) * d, 8.2 + math.sin(a) * d * 0.9, rr.uniform(0.35, 0.8)
-        pts = K.turn([(x - s, y - s * 0.5), (x + s * 0.4, y - s * 0.8), (x + s, y + s * 0.3), (x - s * 0.2, y + s * 0.8)], rr.uniform(0, 180), x, y)
-        m = f.poly(pts)
-        f.relief(m, S1.IRON, 0.5, s * 0.4, line=0.5, drop=0)
-        f.light(f.edge(m, 2), S1.LAVA, 0.6)
-    return compose(b, bot({'rightArm': turned(0, 0, 58), 'leftArm': turned(0, 0, -58), 'head': turned(-10, 0, 0)}), f, scale=5.0, y=2.4, shine=(255, 150, 60))
-
-
-def blizzard():
-    """A whirl of snow and crystals that opens over the player, the lights behind it."""
-    import gen_season2 as S2
-    K.Pic.tint = (1.5, 1.15, 0.9)
-    b, f = layer(), layer()
-    r = np.hypot((b.x - 8) / 7.8, (b.y - 8) / 7.8)
-    b.light(r < 1, S2.AURORA, 0.35, alpha=np.clip(1 - r, 0, 1) ** 1.3 * 0.55)
-    for j, (col, off) in enumerate(((S2.AURORA, 0.0), (S2.VIOLET, 1.8), (S2.PINK, 3.6))):
-        crest = 3.0 + j * 0.9 + 1.0 * np.sin(b.x * 0.75 + off) + 0.4 * np.sin(b.x * 1.9 + off)
-        d = b.y - crest
-        al = np.where(d > 0, np.exp(-d * 0.55), np.exp(d * 1.6)) * (0.5 + 0.5 * np.sin(b.x * 5 + 2 * np.sin(b.x + off))) * np.clip(1.15 - r, 0, 1)
-        b.light(al > 0.05, col, 0.62, alpha=al * 0.62)
-    for i in range(3, 13):    # a ring of crystals bursting out of the ground
-        a = i / 10 * TAU
-        x, y = 8 + math.cos(a) * 4.6, 13.9 + math.sin(a) * 1.3
-        ln = 3.6 + 1.6 * (i % 3)
-        lean = math.cos(a) * 0.36
-        p = f if math.sin(a) > 0 else b
-        if math.sin(a) > 0:
-            ln *= 0.62
-        tip = (x + lean * ln, y - ln)
-        w = 1.25
-        K.shard(p, [(x - w * 0.36, y), (x + lean * ln * 0.55 - w * 0.5, y - ln * 0.6), tip, (x + lean * ln * 0.55 + w * 0.5, y - ln * 0.6), (x + w * 0.36, y)], K.blend(S2.ICE, S2.VIOLET, 0.35 if i % 2 else 0), ((x, y), tip), v=0.56, line=0.5, drop=0, core=S2.FROST if i % 3 == 0 else None)
-    for k in range(3):        # the whirl
-        for i in range(150):
-            q = i / 150
-            a = q * TAU * 1.35 + k * TAU / 3
-            rad = 2.6 + 5.0 * q
-            x, y = 8 + math.cos(a) * rad, 13.6 - 12.2 * q + math.sin(a) * rad * 0.24
-            p = f if math.sin(a) > 0 else b
-            p.light(p.ell(x, y, 0.10 + 0.16 * q, 0.07 + 0.10 * q), S2.FROST, 0.72 + 0.28 * math.sin(i * 1.7), alpha=0.85)
-    for i in range(26):
-        rr = np.random.RandomState(i + 3)
-        x, y, s = rr.uniform(0.8, 15.2), rr.uniform(0.6, 14.6), rr.uniform(0.3, 0.95)
-        (f if i % 2 else b).light(S2.snowflake(f if i % 2 else b, x, y, s, 0.13, rr.uniform(0, 1), 1), S2.FROST, 0.95)
-    return compose(b, bot({'rightArm': turned(0, 0, 128), 'leftArm': turned(0, 0, -128), 'head': turned(-12, 0, 0)}), f, scale=5.4, y=0.6, shine=(120, 210, 255))
-
-
-def great_wave():
-    """A wave curls up behind the player and breaks over them."""
-    import gen_season3 as S3
-    K.Pic.tint = (1.2, 1.08, 1.0)
-    b, f = layer(), layer()
-    r = np.hypot((b.x - 8) / 7.8, (b.y - 8) / 7.8)
-    b.light(r < 1, S3.BIO, 0.3, alpha=np.clip(1 - r, 0, 1) ** 1.4 * 0.5)
-    back_ = [(0.3, 15.4), (0.5, 11.0), (1.4, 6.6), (3.6, 3.0), (7.0, 1.0), (10.6, 1.2), (13.4, 3.2), (14.6, 5.8), (13.4, 7.4), (12.6, 5.6), (10.8, 4.2), (8.2, 4.2), (6.0, 6.0), (4.9, 9.0), (5.4, 12.2), (8.6, 14.4), (13.0, 14.9), (15.7, 15.4)]
-    m = b.poly(K.spline(back_, closed=True, n=8))
-    d = b.inside(m)
-    ang = np.arctan2(b.y - 8.4, b.x - 9.2)
-    rad = np.hypot(b.x - 9.2, b.y - 8.4)
-    stripes = np.sin(rad * 5.2 - ang + 0.8 * np.sin(ang * 3))
-    b.fill(m, S3.FOAM[:4], 0.36 + 0.30 * stripes - 0.30 * np.clip(1 - d / 1.6, 0, 1) + 0.25 * np.clip(1 - rad / 9, 0, 1), 0.25, 0.94)
-    b.g[m, :3], b.g[m, 3] = b.rgb[m], 90
-    b.light(m & (stripes > 0.86), S3.FOAM, 0.85, alpha=0.75)
-    crest = [(0.6, 10.4), (1.5, 6.4), (3.7, 2.8), (7.0, 0.9), (10.6, 1.1), (13.5, 3.2), (14.7, 5.9), (13.5, 7.8)]
-    path = K.spline(crest, n=10)
-    for i, (x, y) in enumerate(path):    # foam along the crest, claws of it at the lip
-        rr = np.random.RandomState(i)
-        s = 0.34 + 0.50 * (i / len(path))
-        b.light(b.ell(x + rr.uniform(-0.25, 0.25), y + rr.uniform(-0.25, 0.25), s * rr.uniform(0.6, 1.1)), S3.FOAM, 0.96)
-    for i in range(9):
-        q = 0.62 + i * 0.045
-        x, y = path[min(len(path) - 1, int(q * len(path)))]
-        rr = np.random.RandomState(i + 40)
-        b.light(b.line([(x, y), (x - 0.2 + rr.uniform(-0.3, 0.3), y + 1.1), (x - 0.7, y + 1.7 + rr.uniform(0, 0.8))], 0.55, 0.14), S3.FOAM, 0.95)
-    for i in range(30):
-        rr = np.random.RandomState(i + 70)
-        x, y, s = rr.uniform(6, 15.4), rr.uniform(4.6, 13.5), rr.uniform(0.08, 0.3)
-        b.light(b.ell(x, y, s), S3.FOAM, 0.9, alpha=0.9)
-    low = f.poly(K.spline([(0.4, 15.6), (1.2, 13.6), (3.6, 13.9), (5.8, 14.6), (8.0, 14.0), (10.6, 14.7), (13.0, 13.9), (15.6, 14.3), (15.6, 15.8)], closed=True, n=8))
-    f.light(low, S3.FOAM, 0.5 + 0.3 * np.sin(f.x * 2.6 + f.y * 3), alpha=0.8)
-    f.light(f.edge(low, 5) & (f.y < 15.2), S3.FOAM, 0.97, alpha=0.95)
-    for i in range(18):
-        rr = np.random.RandomState(i + 200)
-        x, y, s = rr.uniform(0.8, 15.2), rr.uniform(8.5, 15), rr.uniform(0.2, 0.6)
-        dd = np.hypot(f.x - x, f.y - y) / s
-        f.light((dd < 1) & (dd > 0.72), S3.BIO, 0.75)
-        f.light(f.ell(x - s * 0.34, y - s * 0.36, s * 0.2), ramp('#ffffff', '#ffffff'), 0.9)
-    return compose(b, bot({'rightArm': turned(-168, 0, 8), 'leftArm': turned(10, 0, -14), 'head': turned(-8, 0, 0)}), f, scale=5.4, y=0.0, centre=(-1.6, 8, 0), shine=(110, 230, 255))
-
-
-ENTRANCES = {'entrance_s1rebirth': rebirth, 'entrance_s2blizzard': blizzard, 'entrance_s3wave': great_wave}
-
-
+# ───────────────────────────── titles and item skins ─────────────────────────────
 def title(tid):
     """The title as it stands over a nickname, in the middle of the square, in a light of its two colours."""
     import gen_titles
@@ -463,7 +352,7 @@ def title(tid):
 def item_skin(s):
     """A skin at its full size with a light round it."""
     import gen_itemskins3d as solid
-    from gen_season_items import THEMES, fine
+    from gen_season_items import fine
     if s['made']:
         with fine():
             im = solid.draw(s['made'], 0, (-27, 11, 0), 512, 21.4, (0, 0)) if s['kind'] == 'shield' else solid.pictures('trident', s['made'], 128)[0].resize((512, 512), Image.LANCZOS)
@@ -493,52 +382,6 @@ def big_trident(made):
         elif low >= -17.8:
             short.boxes.append(box)
     return solid.draw(short, 0, (-25, 0, -45), 512, 27, (-4.6, -4.8), 2)
-
-
-def fx(out):
-    """Small pictures the season's effects in the game may use (entrances, trails, emotes): textures/season/<name>.png."""
-    import gen_season1 as S1
-    import gen_season2 as S2
-    import gen_season3 as S3
-    import gen_season_capes as C
-    os.makedirs(out, exist_ok=True)
-
-    def save(name, p):
-        save_png(Image.fromarray(p.array(), 'RGBA'), os.path.join(out, name + '.png'))
-    K.Pic.tint = (1.0, 1.35, 1.7)
-    p = K.Pic(16, 16, 16, seed=1)
-    C.great_phoenix(p, 8, 6.4, 9.2, 0.2)
-    save('phoenix', p)
-    p = K.Pic(4, 8, 8, seed=2)
-    K.feather(p, (2, -0.4), (2, 7.9), 3.4, S1.PLUME, bend=0.05, v0=0.9, v1=0.12, lit=S1.FIRE, tipglow=0.4)
-    save('feather', p)
-    strip = Image.new('RGBA', (40 * 8, 56), (0, 0, 0, 0))
-    for i in range(8):
-        strip.paste(Image.fromarray(K.flame_pic(K.Pic(5, 7, 8, seed=3), S1.FIRE, 1, i / 8).array(), 'RGBA'), (i * 40, 0))
-    save_png(strip, os.path.join(out, 'flame.png'))
-    K.Pic.tint = (1.5, 1.15, 0.9)
-    p = K.Pic(8, 8, 8)
-    p.light(S2.snowflake(p, 4, 4, 3.8, 0.42), S2.FROST, 0.95)
-    save('snowflake', p)
-    p = K.Pic(4, 12, 8)
-    K.shard(p, [(1.0, 12), (0.3, 7), (2.0, 0.1), (3.7, 7), (3.0, 12)], S2.ICE, ((2, 12), (2, 0.1)), v=0.54, line=0.5, core=S2.AURORA)
-    save('shard', p)
-    p = K.Pic(8, 8, 8)
-    K.gem_pic(p, p.poly(K.heart_pts(4, 4, 7.4)), S2.PINK, 0.52, lit=True)
-    save('heart', p)
-    K.Pic.tint = (1.2, 1.08, 1.0)
-    p = K.Pic(8, 8, 8)
-    S3.bubble(p, 4, 4, 3.8)
-    save('bubble', p)
-    p = K.Pic(32, 16, 8, wrap=True, seed=5)     # a wall of water with foam on its crest, its left and right edges meet
-    crest = 2.2 + 1.1 * np.sin(TAU * p.x / 32 * 2) + 0.6 * np.sin(TAU * p.x / 32 * 5 + 1)
-    streak = np.sin(TAU * (p.x / 32 * 9 + 0.12 * p.y) + p.noise(4, 3) * 5)
-    d = p.y - crest
-    p.light(d > 0, S3.FOAM[:4], 0.42 + 0.3 * streak - 0.02 * p.y, alpha=np.clip(1.05 - d / 15, 0, 1) * 0.85)
-    p.light((d > 0.6) & (streak > 0.8), S3.FOAM, 0.85, alpha=np.clip(1 - d / 13, 0, 1) * 0.8)
-    p.light(np.abs(d - 0.2) < 0.55 + 0.45 * p.noise(1.0, 7), S3.FOAM, 0.97)
-    save('wave', p)
-    return sorted(os.listdir(out))
 
 
 def main():
@@ -582,13 +425,7 @@ def main():
     for eid in S.EMOTES:
         if want('emote', eid):
             save('emote', eid, emote(S, eid))
-    for eid, fn in ENTRANCES.items():
+    for eid in S.ENTRANCES:     # drawn by the effects' own code: ./gradlew :common:entrancePictures
         if want('entrance', eid):
-            path = os.path.join(UI, 'entrances', eid + '.png')
-            if not os.path.exists(path) or '--entrances' in sys.argv:     # (later drawn by the effect's own code: ./gradlew :common:entrancePictures)
-                save_png(fn(), path)
-            save('entrance', eid, Image.open(path).convert('RGBA'))
-    if not only:
-        names = fx(os.path.join(HERE, '..', 'common/src/main/resources/assets/hammerclient/textures/season'))
-        print(f'{len(names)} small pictures for the effects')
+            save('entrance', eid, Image.open(os.path.join(UI, 'entrances', eid + '.png')).convert('RGBA'))
     print(f'{len(made)} pictures of the season page, {total // 1024} KB')

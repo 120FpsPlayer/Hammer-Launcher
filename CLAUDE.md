@@ -1263,6 +1263,8 @@ AI panel („Jarvis”) begins with nothing else.
   never a code. The bot cannot see the hashtag or tag – the team checks before „Zatwierdź”. Numbers in `media.js`
   (`HAMMERS`, `PLUS_DAYS`, `MIN_VIDEOS`, `CODE_DAYS`, `WAIT_DAYS`). `test/media.test.js`, `test/media-admin.test.js`
   (the tab in a browser). Ran only against the fake Discord.
+- **💼 Współpraca** (bot only, live after „Wdróż”; the owner, 28 December: „dodaj rolę współpraca do Discorda też”): a role (key `collab`, under 🎬 Media) for people who work with us in another way
+  than a partner server, streams or films – no permissions, handed out by the team; made at start by `partnerrole.js`, which takes over a role „Współpraca” made by hand.
 - **„Edytuj” giveaway + a calendar** (bot only, live after „Wdróż”; the owner, 20 December: „żebym mógł zmienić,
   edytować giveaway, datę itd., i wybrać datę lepiej – taki kalendarz mi wyskakuje i godzina”): every running giveaway
   in /admin → Konkursy has „✏️ Edytuj” (👑 CEO / 🔱 Co-CEO) – the form takes its values (end, name, winners, prizes,
