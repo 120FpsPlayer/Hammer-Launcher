@@ -1185,12 +1185,15 @@ def spray_boom():
 # ───────────── files ─────────────
 
 def ids():
-    s = json.load(open(os.path.join(ASSETS, 'styles.json'), encoding='utf-8'))['spray']
-    return s['free'] + s['sold']
+    s = json.load(open(os.path.join(ASSETS, 'styles.json'), encoding='utf-8'))
+    return s['spray']['free'] + s['spray']['sold'] + [i for i in s.get('season', {}) if i.startswith('spray_')]
 
 
 def draw(sid):
-    return globals()[sid](), sid
+    if sid in globals():
+        return globals()[sid](), sid
+    import gen_season_sprays  # the seasons' own
+    return getattr(gen_season_sprays, sid)(), sid
 
 
 def main():
@@ -1198,6 +1201,8 @@ def main():
     sheet = args[args.index('--sheet') + 1] if '--sheet' in args else None
     only = ['spray_' + x.replace('spray_', '') for x in args[args.index('--only') + 1].split(',')] if '--only' in args else None
     names = only or ids()
+    if '--new' in args:     # only the ones that have no picture yet
+        names = [n for n in names if not os.path.exists(os.path.join(ASSETS, 'textures/sprays', n + '.png'))]
     from multiprocessing import Pool
     with Pool(3) as pool:
         pictures = {sid: px for px, sid in pool.map(draw, names, chunksize=1)}

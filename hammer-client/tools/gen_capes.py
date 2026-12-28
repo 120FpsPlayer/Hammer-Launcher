@@ -122,6 +122,8 @@ def write_lists():
     listing += [{'id': cid, 'name': c[0], 'nameEn': c[1]} for cid, c in gen_capes2.STILL.items()]
     listing += [{'id': cid, 'name': pl, 'nameEn': en, 'frames': gen_cosmetics.FRAMES, 'fps': gen_cosmetics.FPS} for cid, (pl, en, _) in gen_cosmetics.ANIMATED.items()]
     listing += [{'id': cid, 'name': c[0], 'nameEn': c[1], 'frames': gen_capes2.FRAMES, 'fps': gen_capes2.FPS} for cid, c in gen_capes2.MOVING.items()]
+    import gen_season_capes  # the seasons' capes, never sold
+    listing += [{'id': cid, 'name': c[0], 'nameEn': c[1], 'frames': gen_season_capes.FRAMES, 'fps': gen_season_capes.FPS, 'season': c[5]} for cid, c in gen_season_capes.CAPES.items()]
     for index in [os.path.join(MOD, 'capes.json')] + ([] if MOD_ONLY else [os.path.join(LAUNCHER, 'capes.json')]):
         with open(index, 'w', encoding='utf-8') as f:
             json.dump(listing, f, ensure_ascii=False, indent=2)

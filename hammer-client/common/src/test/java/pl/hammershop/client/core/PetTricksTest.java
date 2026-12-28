@@ -52,7 +52,7 @@ class PetTricksTest {
     @Test
     void everyPetHasEveryTrickAndComesBackToItself() {
         List<Cosmetics.Item> pets = pets();
-        assertEquals(25, pets.size());
+        assertEquals(28, pets.size(), "three of them from the seasons");
         float[] f = new float[PetMoves.SIZE];
         for (Cosmetics.Item item : pets) {
             PetMoves.Build build = new PetMoves.Build(item);

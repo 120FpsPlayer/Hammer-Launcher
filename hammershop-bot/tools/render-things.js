@@ -4,9 +4,12 @@
  * Small pictures of every thing a code, a giveaway or a contest can give (/admin → „Kody”, „Konkursy”):
  * web/public/assets/launcher/rzeczy/<kind>-<id>.webp – made from the launcher's own pictures
  * (hammer-launcher/src/renderer/assets), an emote as Hammer Bot really doing it (js/emotefigure.js, the same frame as on
- * the Sklep's tiles). Capes and titles have their pictures already (cape-<id>.png, styl/title_*.webp).
+ * the Sklep's tiles). Capes and titles have their pictures already (cape-<id>.png, styl/title_*.webp). The seasons'
+ * things of every kind have a big picture in the launcher (assets/season/<kind>-<id>.webp – hammer-client/tools/
+ * season_pictures.py): here it is made smaller.
  *
  *   node tools/render-things.js            (Playwright's Chromium; about half a minute)
+ *   node tools/render-things.js --season   (only the seasons' things)
  *
  * Run it after a new cosmetic, item skin, entrance, graffiti or emote – test/code-things.test.js says which are missing.
  */
@@ -21,22 +24,23 @@ const shop = require('../src/web/shop');
 const LAUNCHER = path.join(__dirname, '..', '..', 'hammer-launcher', 'src', 'renderer');
 const OUT = path.join(__dirname, '..', 'web', 'public', 'assets', 'launcher', 'rzeczy');
 const SIZE = 128;
+const SEASON_SIZE = 192;
 const BACK = ['wings', 'back']; // seen from behind, as in the launcher (views/shop.js BACK_PICS)
 const ITEM_SKINS = ['sword', 'pickaxe', 'bow', 'shield', 'axe', 'trident'];
 
 /** Where the launcher keeps the picture of a thing – null: drawn (an emote) or on the website already (a cape, a title). */
 function source({ kind, id, season }) {
+  if (season) return `assets/season/${kind}-${id}.webp`; // (the ids of a season's things repeat between slots)
   if (['cape', 'title', 'emote'].includes(kind)) return null;
   if (kind === 'spray') return `assets/sprays/${id}.png`;
   if (kind === 'entrance') return `assets/entrances/${id}.png`;
   if (ITEM_SKINS.includes(kind)) return `assets/itemskins/${id}.png`;
-  // (the ids of a season's things repeat between slots: their files are named <slot>_<id>)
-  return `assets/cosmetics/${season ? `${kind}_${id}` : id}-${BACK.includes(kind) ? 'back' : 'front'}.png`;
+  return `assets/cosmetics/${id}-${BACK.includes(kind) ? 'back' : 'front'}.png`;
 }
 
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
-  const things = shop.BUILT_IN.filter((e) => !['sky', 'cape', 'title'].includes(e.kind));
+  const things = shop.BUILT_IN.filter((e) => e.season || (!process.argv.includes('--season') && !['sky', 'cape', 'title'].includes(e.kind)));
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const page = await browser.newPage({ deviceScaleFactor: 1 });
   page.on('pageerror', (err) => console.error('page:', err.message));
@@ -64,9 +68,9 @@ function source({ kind, id, season }) {
       console.warn(`${e.key}: no picture in the launcher yet`);
       continue;
     }
-    const src = file ? `data:image/png;base64,${fs.readFileSync(path.join(LAUNCHER, file)).toString('base64')}` : null;
+    const src = file ? `data:image/${path.extname(file).slice(1)};base64,${fs.readFileSync(path.join(LAUNCHER, file)).toString('base64')}` : null;
     const url = await page.evaluate(
-      async ({ src, id, kind, SIZE, skin }) => {
+      async ({ src, id, kind, SIZE, skin, season }) => {
         const out = document.createElement('canvas');
         out.width = out.height = SIZE;
         const g = out.getContext('2d');
@@ -82,7 +86,7 @@ function source({ kind, id, season }) {
         // a moving item skin is a strip of frames: the first one
         const w = skin ? img.naturalHeight : img.naturalWidth;
         const h = img.naturalHeight;
-        if (skin || ['spray', 'entrance'].includes(kind)) {
+        if (skin || season || ['spray', 'entrance'].includes(kind)) {
           const k = Math.min(1, SIZE / Math.max(w, h));
           g.imageSmoothingQuality = 'high';
           g.drawImage(img, 0, 0, w, h, Math.round((SIZE - w * k) / 2), Math.round((SIZE - h * k) / 2), Math.round(w * k), Math.round(h * k));
@@ -106,7 +110,7 @@ function source({ kind, id, season }) {
         g.drawImage(probe, x0, y0, cw, ch, Math.round((side - cw * k) / 2), Math.round((side - ch * k) / 2), cw * k, ch * k);
         return out.toDataURL('image/webp', 1);
       },
-      { src, id: e.id, kind: e.kind, SIZE, skin: ITEM_SKINS.includes(e.kind) },
+      { src, id: e.id, kind: e.kind, SIZE: e.season ? SEASON_SIZE : SIZE, skin: !e.season && ITEM_SKINS.includes(e.kind), season: Boolean(e.season) },
     );
     if (!url) throw new Error(`no picture of ${e.key}`);
     const bytes = Buffer.from(url.split(',')[1], 'base64');
