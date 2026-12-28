@@ -3789,6 +3789,7 @@ async function main() {
   await nav('Graj');
   await page.waitForTimeout(500);
   await count('.featured-strip', 0);
+  await page.locator('[data-board="news"]').click(); // (the card on Graj remembers its tab)
   await page.evaluate(() => (window.__featured = null));
   await count('.toast', 0);
 
