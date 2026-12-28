@@ -84,6 +84,8 @@
 
   /** „18 dni”, „1 dzień 4 h”, „3 h 12 min” – how long until a moment. */
   const until = (ms) => HS.limited.words(Math.max(0, ms - clock()));
+  /** „1 stycznia 2027” in Poland, wherever the player is: a season begins and ends there at midnight. */
+  const polishDate = (ms) => new Date(ms).toLocaleDateString(HS.locale(), { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Warsaw' });
   const daysLeft = (s) => Math.max(1, Math.ceil((s.until - clock()) / DAY));
 
   /** Minutes of play in words: „11 min”. */
@@ -204,7 +206,9 @@
     let view = null;
     let shownFor = '';
     let held = null; // the reward under the mouse – the figure wears it
-    let at = null; // where the track was scrolled to
+    let at = 0; // where the track was scrolled to
+    let follows = null; // the level the track came to by itself – until the player scrolls it (then: null and `moved`)
+    let moved = false;
     let figureRoom = '';
     const figureBox = h('div.sn-figure');
     const left = h('div.shop-hero-text.sn-text');
@@ -363,7 +367,7 @@
             'div.shop-buy-info',
             h('h3', nameOf(r)),
             h('div.shop-buy-chips', HS.chip(kindOf(r), 'accent', 'sparkles'), HS.chip(`Poziom ${l.level}`, null, 'star'), HS.chip(path === 'plus' ? 'Złota ścieżka' : 'Dla każdego', path === 'plus' ? 'gold' : null, path === 'plus' ? 'crown' : 'check')),
-            h('div.lim-box', icon('gem'), h('div', h('b', `Tylko w Sezonie ${s.n}`), h('small', `Do zdobycia do ${fmt.date(s.until - 1)}. Potem mają to tylko ci, którzy to wbili – nie da się tego kupić.`))),
+            h('div.lim-box', icon('gem'), h('div', h('b', `Tylko w Sezonie ${s.n}`), h('small', `Do zdobycia do ${polishDate(s.until - 1)}. Potem mają to tylko ci, którzy to wbili – nie da się tego kupić.`))),
             r.type === 'thing' ? h('p.hint', ui().aboutOf(entry(r))) : null,
             taken
               ? h('div.shop-buy-own', icon('check-circle'), h('div', h('b', 'Masz to'), h('small', 'Jest Twoje na zawsze – także bez Hammer+ i po tym sezonie.')))
@@ -379,11 +383,10 @@
     }
     function drawTrack(s, me) {
       const col = (l) => h(`div.sn-col${me?.level === l.level ? '.here' : ''}${me && me.level >= l.level ? '.reached' : ''}`, { 'data-level': String(l.level) }, slot(l, 'free', me), slot(l, 'plus', me), h('b.sn-n', String(l.level)));
-      const had = scroller.childElementCount;
       clear(scroller, s.levels.slice(0, LEVELS - 1).map(col));
       const all = h('button.btn.primary.sm.sn-all', { type: 'button' }, icon('gift'), h('span', 'Odbierz wszystko'), h('b', String(me?.waiting ?? 0)));
       all.onclick = () => take(all, { all: true });
-      const by = (dir) => scroller.scrollBy({ left: dir * scroller.clientWidth * 0.8, behavior: 'smooth' });
+      const by = (dir) => (moved = true) && scroller.scrollBy({ left: dir * scroller.clientWidth * 0.8, behavior: 'smooth' });
       const last = me?.level >= LEVELS;
       clear(
         dock,
@@ -404,8 +407,13 @@
           h('div.sn-top', col(s.levels[LEVELS - 1])),
         ),
       );
-      if (!had || at === null) requestAnimationFrame(() => alive && jump(me?.level ?? 1, false));
-      else scroller.scrollLeft = at;
+      // (it shows the level one is on – where the player scrolled to stays)
+      if (moved && follows === me?.level) scroller.scrollLeft = at;
+      else {
+        moved = false;
+        follows = me?.level;
+        jump(me?.level || 1, false);
+      }
       edges();
     }
     const edges = () => {
@@ -417,6 +425,7 @@
     scroller.addEventListener('wheel', (e) => {
       if (!e.deltaY || e.deltaX) return;
       e.preventDefault();
+      moved = true;
       scroller.scrollLeft += e.deltaY;
     }, { passive: false });
 
@@ -431,7 +440,7 @@
     function drawBefore(next) {
       page.classList.add('before');
       for (const c of ['--s1', '--s2']) page.style.removeProperty(c);
-      clear(left, h('span.over', `Sezon ${next.n} · już wkrótce`), h('h1', next.name), h('p', `Rusza ${fmt.date(next.from)} o północy`), countdown(next.from));
+      clear(left, h('span.over', `Sezon ${next.n} · już wkrótce`), h('h1', next.name), h('p', `Rusza ${polishDate(next.from)} o północy`), countdown(next.from));
       clear(side, HS.plusOn() ? null : ui().current() ? ui().plusCard() : null);
       clear(prizes);
       const step = (n, title, text, ic) => h('div.glass-soft.sn-step', h('span.sn-step-ico', icon(ic)), h('div', h('b', h('i', `${n}.`), ' ', h('span', title)), h('small', text)));

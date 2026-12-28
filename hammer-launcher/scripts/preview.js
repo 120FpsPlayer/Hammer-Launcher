@@ -424,6 +424,7 @@ function mock() {
       return { key, kind, id, name, price, owned: shopOwned(key), plus: inPlusSet(kind, id), ...(plus.active && !shopOwned(key) && inPlusSet(kind, id) && { inPlus: true }), ...(price < base && { was: base }), ...(deal && { deal: SHOP_DEAL.percent }), ...(cheaper < normal && (plus.active ? { plusOff: PLUS_PERCENT } : { plusPrice: cheaper })), ...extra };
     };
     const left = 100 - wallet.sold;
+    const og = new Set((window.__ogThings ?? []).map(([key]) => key)); // (a stand-in is no longer the ordinary thing)
     return [
       { key: 'item/c0ffee1234', kind: 'exclusive', id: 'c0ffee1234', name: 'Peleryna Kowala', description: 'Pierwsza peleryna tylko ze Sklepu – 100 sztuk, każda z numerem.', type: 'cape', price: 1200, owned: shopOwned('item/c0ffee1234'), plus: false, og: true, plusOnly: false, total: 100, left, cape: 'item/c0ffee1234c0ffee', picture: '/api/launcher/items/c0ffee1234c0ffee.png', image: capeArt('#7c2d12', '#fbbf24') },
       { key: 'item/5eed5eed01', kind: 'exclusive', id: '5eed5eed01', name: 'Rycerz Hammera', description: 'Skórka w zbroi w kolorach Hammer Launcher.', type: 'skin', price: 500, owned: shopOwned('item/5eed5eed01'), plus: false, og: false, plusOnly: false, variant: 'classic', picture: '/api/launcher/items/5eed5eed015eed5e.png', image: skinLib[1].dataUrl },
@@ -436,9 +437,9 @@ function mock() {
       ...SPRAYS.filter((c) => !c.season).map((c) => built('spray', c.id, c.name)),
       ...SHOP_EMOTES.map((id) => built('emote', id, id, ['hug', 'duodance'].includes(id) ? { duo: true } : {})),
       // no skies: they are part of the client, not sold (hammershop-bot/src/web/shop.js FOR_SALE)
-      // „OG”: a thing of a season that is over, put into the Sklep by the owner (window.__og([key, name, season]))
+      // „OG”: a thing of a season that is over, put into the Sklep by the owner (window.__ogThings = [[key, name, season]])
       ...(window.__ogThings ?? []).map(([key, name, n]) => ({ ...built(key.split('/')[0], key.split('/')[1], name), plus: false, og: true, season: n, seasonName: SEASONS[n]?.name ?? `Sezon ${n}` })),
-    ];
+    ].filter((e) => e.og || !og.has(e.key));
   };
   // „Hammer+ i młotki” (hammershop-bot/src/web/offerpay.js): Hammer+ for this account, the owner's offers (window.__featuredOffers
   // of them in the banner – 1 by default) and the account's subscriptions; a pack, a plan or an offer paid in the browser
@@ -5487,8 +5488,8 @@ async function main() {
  */
 const PLACES = {
   Graj: ['home'], Instancje: ['instances'], Serwery: ['servers'], 'Mój serwer': ['servers', 'host'], Znajomi: ['friends', 'friends'], Czat: ['friends', 'chat'],
-  Mody: ['', 'mods'], Światy: ['', 'worlds'], Galeria: ['', 'gallery'], Optymalizacja: ['optimize'], Skórka: ['skin'], Szafa: ['skin'], Sklep: ['shop'], Ustawienia: ['settings', 'settings'], Konsola: ['settings', 'console'],
-  Play: ['home'], Instances: ['instances'], Servers: ['servers'], Friends: ['friends', 'friends'], Optimization: ['optimize'], Skin: ['skin'], Shop: ['shop'], Settings: ['settings', 'settings'],
+  Mody: ['', 'mods'], Światy: ['', 'worlds'], Galeria: ['', 'gallery'], Optymalizacja: ['optimize'], Skórka: ['skin'], Szafa: ['skin'], Sezon: ['shop', 'season'], Sklep: ['shop', 'shop'], Katalog: ['', 'catalog'], 'Hammer+ i młotki': ['shop', 'money'], Przekuwanie: ['shop', 'reforge'], Ustawienia: ['settings', 'settings'], Konsola: ['settings', 'console'],
+  Play: ['home'], Instances: ['instances'], Servers: ['servers'], Friends: ['friends', 'friends'], Optimization: ['optimize'], Skin: ['skin'], Shop: ['shop', 'shop'], Catalogue: ['', 'catalog'], Settings: ['settings', 'settings'],
 };
 async function openPage(page, title, { isles = false } = {}) {
   const [place, tab] = PLACES[title] ?? [title];

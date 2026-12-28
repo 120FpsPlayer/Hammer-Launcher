@@ -1,0 +1,658 @@
+'use strict';
+
+/* What a player wears and buys (from 2.0.8), in Chromium on the fake launcher of scripts/preview.js (like renderer.test.js):
+   the Szafa with the live figure, the Sklep's Witryna and Katalog, „Zostaw na zawsze”, limited editions, the season with its
+   track, reforging – and the figure itself: stopped while a game runs, let go when nobody shows it, flat without WebGL.
+   Needs Playwright's Chromium – without it the tests are skipped. */
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const ROOT = path.join(__dirname, '..');
+let chromium = null;
+let mock = null;
+let PAGE = null;
+let openPage = null;
+let available = false;
+try {
+  ({ chromium } = require('playwright'));
+  ({ mock, PAGE, openPage } = require('../scripts/preview'));
+  available = fs.existsSync(chromium.executablePath());
+} catch {
+  // Playwright is a development tool – a machine without it still runs every other test
+}
+const skip = available ? false : 'Chromium (Playwright) is not installed here – npx playwright install chromium';
+const read = (...p) => JSON.parse(fs.readFileSync(path.join(ROOT, 'src', 'renderer', ...p), 'utf8'));
+const DICTIONARY = read('i18n', 'en.json');
+const COSMETICS = read('assets', 'cosmetics', 'cosmetics.json');
+const CAPES = read('assets', 'capes', 'capes.json');
+const ITEM_SKINS = read('assets', 'itemskins', 'itemskins.json').items;
+const STYLES = read('assets', 'styles', 'styles.json');
+const EFFECTS = { effects: read('assets', 'effects', 'effects.json').effects, pictures: read('assets', 'effects', 'pictures.json') };
+const sold = (list, slot) => list.filter((c) => c.slot === slot && !c.season && !c.earned && !c.owner);
+
+let browser = null;
+let flat = null; // a Chromium without WebGL
+const walks = [];
+const ui = (name, walk) => walks.push([name, walk]);
+
+/** The launcher's window on the fake launcher; an error in the page's console fails the test. webgl: false – a computer that has none. */
+async function withLauncher({ patch = null, width = 1366, height = 768, lang = 'pl', webgl = true } = {}, walk) {
+  if (!webgl) flat ??= await chromium.launch({ args: ['--disable-gpu', '--disable-webgl', '--disable-webgl2', '--disable-3d-apis'] });
+  const page = await (webgl ? browser : flat).newPage({ viewport: { width, height } });
+  page.setDefaultTimeout(15000);
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  try {
+    for (const [name, data] of Object.entries({ __capes: CAPES, __cosmetics: COSMETICS, __itemskins: ITEM_SKINS, __styles: STYLES, __effects: EFFECTS })) await page.addInitScript(([n, d]) => (window[n] = d), [name, data]);
+    await page.addInitScript(mock);
+    await page.addInitScript(() => window.hs.settings.set({ glassBlur: false, themeMotion: false })); // (no graphics card here: the blur is not what is looked at)
+    if (lang === 'en') await page.addInitScript((dict) => (window.hs.i18n = { ...window.hs.i18n, lang: 'en', dict }), DICTIONARY);
+    for (const fn of [patch].flat().filter(Boolean)) await page.addInitScript(fn);
+    await page.goto(PAGE, { timeout: 40000 }); // (a machine busy with other things)
+    await page.waitForSelector('#app:not(.booting)');
+    await page.evaluate(() => HS.figure3d.tune({ quality: 0, slow: true })); // (drawn by the processor: small and rarely)
+    const nav = (title, opts) => openPage(page, title, opts);
+    const until = (fn, value) => page.waitForFunction(fn, value, { timeout: 15000 }).then((handle) => handle.jsonValue());
+    await walk({ page, nav, until });
+    assert.deepEqual(errors, [], 'no errors in the page');
+  } finally {
+    await page.close();
+  }
+}
+/** The page is translated in the frame after it changed. */
+const translated = (page) => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
+/** Nothing is cut off at the window's right edge and nothing on the page is wider than it. */
+const fits = async (page, where) => assert.deepEqual(await page.evaluate(() => [document.getElementById('view').scrollWidth - document.getElementById('view').clientWidth, document.documentElement.scrollWidth - document.documentElement.clientWidth]), [0, 0], where);
+const thing = (key) => `.wd-tile[data-thing="${key}"]`;
+
+/* ── Szafa ── */
+ui('Szafa: the player\'s own figure wears what is put on; under the mouse a thing is tried on; „Na sobie” takes it off; Graj hears it', async () => {
+  await withLauncher({}, async ({ page, nav, until }) => {
+    await page.evaluate(() => window.__plus(true));
+    await nav('Szafa');
+    await until(() => HS.figure3d.debug().stages.some((s) => s.wears));
+    assert.equal(await page.locator('.wd-name b').innerText(), 'HammerGracz');
+    // nine calm tabs in one line, „Mam kod” beside the search
+    assert.deepEqual(await page.locator('.wd-tabs .wd-tab').evaluateAll((b) => b.map((x) => x.dataset.tab)), ['skins', 'capes', 'clothes', 'extras', 'glow', 'items', 'styles', 'effects', 'emotes']);
+    assert.equal(await page.evaluate(() => new Set([...document.querySelectorAll('.wd-tabs .wd-tab')].map((b) => b.offsetTop)).size), 1);
+    await page.locator('.wd-place[data-slot="wings"]').click();
+    const wears = () => page.evaluate(() => HS.figure3d.debug().stages.flatMap((s) => s.wears ?? []));
+    // tried on: on the figure, not saved
+    await page.locator(thing('wings/dragon')).hover();
+    await until(() => HS.figure3d.debug().stages.some((s) => s.wears?.includes('wings/dragon')));
+    assert.equal(await page.evaluate(async () => (await window.hs.plus.cosmetics()).wings), '');
+    await page.mouse.move(300, 300);
+    await until(() => !HS.figure3d.debug().stages.some((s) => s.wears?.includes('wings/dragon')));
+    // put on: gold with a tick, in the dock, on the figure
+    await page.evaluate(() => { window.__looks = 0; HS.bus.on('looks', () => (window.__looks += 1)); });
+    await page.locator(thing('wings/angel')).click();
+    await page.locator(`${thing('wings/angel')}.on.gold .ok-dot`).waitFor();
+    await page.locator('.wd-worn[data-worn="wings"]').waitFor();
+    await until(() => HS.figure3d.debug().stages.some((s) => s.wears?.includes('wings/angel')));
+    assert.ok(await page.evaluate(() => window.__looks > 0), 'the other pages\' figures follow');
+    // a pet and a sword too: everything at once
+    await page.locator('.wd-place[data-slot="pet"]').click();
+    await page.locator(thing('pet/fox')).click();
+    await page.locator('.wd-tab[data-tab="items"]').click();
+    await page.locator(thing('sword/sword_ice')).click();
+    await until(() => ['wings/angel', 'pet/fox', 'sword/sword_ice'].every((k) => HS.figure3d.debug().stages.some((s) => s.wears?.includes(k))));
+    // a click on it in the dock opens its place, the cross takes it off
+    await page.locator('.wd-worn[data-worn="pet"] .wd-worn-pic').click();
+    await until(() => document.querySelector('.wd-place.on')?.dataset.slot === 'pet');
+    await page.locator('.wd-worn[data-worn="pet"]').hover();
+    await page.locator('.wd-worn[data-worn="pet"] .wd-worn-off').click();
+    await until(() => !document.querySelector('.wd-worn[data-worn="pet"]') && !HS.figure3d.debug().stages.some((s) => s.wears?.includes('pet/fox')));
+    assert.ok((await wears()).includes('wings/angel'));
+    await fits(page, 'Szafa');
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/szafa.png` });
+  });
+});
+
+ui('Szafa: Hammer+ wears everything but titles – with „Zostaw na zawsze” under what is on; without it every thing has its price; a purchase stays', async () => {
+  await withLauncher({}, async ({ page, nav, until }) => {
+    await nav('Szafa');
+    await page.locator('.wd-tab[data-tab="clothes"]').click();
+    const shirts = sold(COSMETICS, 'shirt').length;
+    await until((n) => document.querySelectorAll('.wd-tile.locked .hm-amt').length === n, shirts);
+    assert.deepEqual(await page.locator('.wd-place').evaluateAll((b) => b.map((x) => x.dataset.slot)), ['shirt', 'pants', 'shoes', 'hands']);
+    // the locked one opens the Sklep's window: the thing on the player's own figure, its price; bought it is worn without Hammer+
+    await page.locator(thing('shirt/puffer')).click();
+    await page.locator('.modal .shop-stage.live3d canvas.fig3').waitFor();
+    assert.match(await page.locator('.modal .shop-buy').innerText(), /Puchówka[\s\S]*Leży na tułowiu i rękach Twojej skórki[\s\S]*500/);
+    await page.locator('.modal .shop-buy-foot .btn.primary', { hasText: 'Kup za' }).click();
+    await page.locator('.modal .shop-buy-own').waitFor();
+    await page.locator('.modal .shop-buy-foot .btn.primary').click(); // „Załóż teraz”
+    await until(() => !document.querySelector('.modal') && document.querySelector('.wd-tile.on[data-thing="shirt/puffer"]:not(.locked)'));
+    assert.match(await page.locator('.wd-strip').innerText(), /Puchówka[\s\S]*Jest Twoje na zawsze[\s\S]*Przekuj/);
+    // Hammer+ on: nothing of the clothes is locked; what is on may be kept for good, for half the price
+    await page.evaluate(() => window.__plus(true));
+    await nav('Graj');
+    await nav('Szafa');
+    await until((n) => document.querySelectorAll('.wd-tile:not(.locked)').length === n + 1, shirts);
+    assert.equal(await page.locator('.wd-status.on').innerText(), 'Hammer+ aktywny – nosisz wszystko');
+    await page.locator(thing('shirt/hoodie')).click();
+    await until(() => document.querySelector('.wd-strip[data-strip="shirt/hoodie"]'));
+    assert.match(await page.locator('.wd-strip').innerText(), /Masz to, dopóki działa Hammer\+[\s\S]*Zostaw na zawsze\s*250/);
+    await page.locator('.wd-strip .btn', { hasText: 'Zostaw na zawsze' }).click();
+    await page.locator('.modal .shop-buy-lent').waitFor();
+    await page.locator('.modal .shop-buy-foot .btn', { hasText: 'Zostaw na zawsze' }).click();
+    await page.locator('.modal .shop-buy-own').waitFor();
+    await page.keyboard.press('Escape');
+    await until(() => /Jest Twoje na zawsze/.test(document.querySelector('.wd-strip')?.textContent ?? ''));
+    // titles always cost: every one is still locked
+    await page.locator('.wd-tab[data-tab="styles"]').click();
+    await until((n) => document.querySelectorAll('.wd-tile.k-title.locked .hm-amt').length === n, sold(STYLES.items, 'title').length);
+    // Hammer+ over: the one that was kept is worn on, the rest is locked again
+    await page.evaluate(() => window.__plus(false));
+    await nav('Graj');
+    await nav('Szafa');
+    await page.locator('.wd-tab[data-tab="clothes"]').click();
+    await until((n) => document.querySelectorAll('.wd-tile.locked').length === n, shirts - 2);
+    assert.equal(await page.locator(`${thing('shirt/hoodie')}.on`).count(), 1);
+  });
+});
+
+ui('Szafa → Styl: a title is bought and stands over the nickname, an earned one is worn at once, a goal shows how far one is, graffiti says where it is used; „CEO” is one player\'s', async () => {
+  await withLauncher({}, async ({ page, nav, until }) => {
+    await nav('Szafa');
+    await page.locator('.wd-tab[data-tab="styles"]').click();
+    await until((n) => document.querySelectorAll('.wd-tile.k-title.locked').length === n, sold(STYLES.items, 'title').length);
+    assert.equal(await page.locator('.ttl-goal').count(), 8);
+    assert.equal(await page.locator('.ttl-goal.done:not([disabled])').count(), 2);
+    assert.equal(await page.locator('.ttl-goal[data-thing="title/title_veteran"] small').innerText(), '41 / 100');
+    assert.ok(await page.locator('.ttl-goal[data-thing="title/title_creator"]').isDisabled());
+    await page.locator('.ttl-goal[data-thing="title/title_og"]').click();
+    await until(() => document.querySelector('.ttl-goal.on[data-thing="title/title_og"]') && document.querySelector('.wd-name .wd-title') && document.querySelector('.wd-worn[data-worn="title"]'));
+    await page.locator(thing('title/title_ninja')).click();
+    await page.locator('.modal .shop-stage-tag .ttl-nick').waitFor();
+    await page.locator('.shop-buy-foot .btn.primary').click();
+    await page.locator('.modal .shop-buy-own').waitFor();
+    await page.locator('.shop-buy-foot .btn.primary').click();
+    await until(() => !document.querySelector('.modal') && document.querySelector('.wd-tile.on[data-thing="title/title_ninja"]') && !document.querySelector('.ttl-goal.on'));
+    // graffiti: four free ones, used in the game
+    await page.locator('.wd-place[data-slot="spray"]').click();
+    await until(() => document.querySelectorAll('.wd-tile.k-spray:not(.locked)').length === 4);
+    await page.locator(thing('spray/spray_gg')).click();
+    await until(() => [...document.querySelectorAll('.toast')].some((t) => t.textContent.includes('wciśnij V')));
+    await page.locator('.wd-place[data-slot="title"]').click();
+    assert.equal(await page.locator('[data-thing="title/title_ceo"]').count(), 0);
+    await page.evaluate(() => (window.__ceo = true));
+    await nav('Graj');
+    await nav('Szafa');
+    await until(() => document.querySelector('.wd-tile[data-thing="title/title_ceo"]:not(.locked)')?.textContent.includes('Tylko Twój'));
+    assert.equal(await page.locator('.ttl-goal').count(), 8);
+    // what was earned or bought is no thing „from a code”
+    await page.locator('.wd-code').click();
+    await page.locator('.codes-card').waitFor();
+    assert.equal(await page.locator('.code-item').count(), 0);
+  });
+});
+
+ui('Szafa: the search goes over every kind, „Tylko moje” leaves what can be put on; „Zapisz zestaw” keeps everything worn and puts it all back on', async () => {
+  await withLauncher({}, async ({ page, nav, until }) => {
+    await page.evaluate(() => window.__plus(true));
+    await nav('Szafa');
+    await page.locator('.wd-place[data-slot="hat"]').click();
+    await page.locator(thing('hat/crown')).click();
+    await until(() => document.querySelector('.wd-worn[data-worn="hat"]'));
+    await page.locator('.wd-panel .wd-search-input').fill('ognist');
+    await until(() => document.querySelectorAll('.wd-tile').length >= 8 && [...document.querySelectorAll('.wd-tile')].every((t) => /ognist/i.test(t.querySelector('b').title)));
+    assert.ok(await page.locator(`${thing('sword/sword_fire')} .wd-kind`).innerText() === 'Skórka miecza', 'each says its kind');
+    assert.equal(await page.evaluate(() => document.activeElement?.classList.contains('wd-search-input')), true, 'typing goes on');
+    await page.locator('.wd-panel .wd-search-input').press('Escape');
+    await until(() => document.querySelector('.wd-place.on')?.dataset.slot === 'hat');
+    // titles: with Hammer+ still locked – „Tylko moje” hides them all but the earned ones, which have a place of their own
+    await page.locator('.wd-tab[data-tab="styles"]').click();
+    await page.locator('.wd-place[data-slot="title"]').click();
+    await page.locator('.wd-mine .switch').click();
+    await until(() => document.querySelectorAll('.wd-tile.locked').length === 0);
+    await page.locator('.wd-mine .switch').click();
+    // an outfit: the skin with everything worn
+    await page.locator('.wd-save-btn').click();
+    await page.locator('.modal .input').fill('Na PvP 2');
+    await page.locator('.modal .btn.primary').click();
+    await until(() => [...document.querySelectorAll('.k-outfit b')].some((b) => b.textContent === 'Na PvP 2'));
+    const mine = page.locator('.k-outfit', { hasText: 'Na PvP 2' });
+    assert.match(await mine.innerText(), /3 rzeczy/); // the skin, the cape, the crown
+    await page.locator('.wd-worn[data-worn="hat"]').hover();
+    await page.locator('.wd-worn[data-worn="hat"] .wd-worn-off').click();
+    await until(() => !document.querySelector('.wd-worn[data-worn="hat"]'));
+    await mine.locator('.btn.primary').click();
+    await until(() => document.querySelector('.wd-worn[data-worn="hat"]'));
+    await until(() => HS.figure3d.debug().stages.some((s) => s.wears?.includes('hat/crown')));
+  });
+});
+
+ui('Szafa → Efekty: every effect with its tiles and options, picked, set, switched off – and changed in the game while the page is open', async () => {
+  await withLauncher({}, async ({ page, until }) => {
+    await page.evaluate(() => HS.skinUi.open('effects', 'killfx'));
+    await page.locator('.effects-card').waitFor();
+    const tiles = () => page.locator('.hcos.fxt').count();
+    const picked = (id) => page.evaluate((i) => window.__effectsPicked?.[i] ?? null, id);
+    assert.equal(await tiles(), 10, '„Bez efektu” and nine kill effects');
+    assert.equal(await page.locator('.hcos.fxt.on[data-effect="killfx:none"]').count(), 1);
+    assert.equal(await page.locator('.fxo').count(), 0, 'nothing to set while it is off');
+    // every picture is there and moves (a transform by whole frames)
+    assert.deepEqual(await page.evaluate(() => Promise.all([...document.querySelectorAll('.fxp>i')].map((e) => new Promise((r) => { const i = new Image(); i.onload = () => r(i.naturalWidth === i.naturalHeight * Number(e.parentElement.style.getPropertyValue('--frames')) && getComputedStyle(e).animationName === 'fxp-play'); i.onerror = () => r(false); i.src = getComputedStyle(e).backgroundImage.slice(5, -2); }))).then((all) => all.every(Boolean))), true);
+    await page.locator('[data-effect="kill_cards"]').click();
+    await page.locator('.hcos.fxt.on[data-effect="kill_cards"]').waitFor();
+    assert.deepEqual((({ on, set }) => ({ on, set }))(await picked('killfx')), { on: true, set: { kill_style: 'kill_cards' } });
+    await until(() => document.querySelector('.wd-worn[data-worn="effects"]')?.title.includes('Zabójstwo'));
+    // its options: the colour comes with „Własny kolor”, the slider is saved when it is let go
+    assert.equal(await page.locator('[data-option="kill_color"]').count(), 0);
+    await page.locator('[data-option="kill_own_color"] input').evaluate((e) => e.click());
+    await page.locator('[data-option="kill_color"] .swatch[title="Błękitny"]').click();
+    await until(() => window.__effectsPicked.killfx.set.kill_color === 0xff38d8ff);
+    await page.locator('[data-option="kill_color"] .swatch.rainbow').click();
+    await until(() => window.__effectsPicked.killfx.set['kill_color.chroma'] === true);
+    await page.locator('[data-option="kill_amount"] input').evaluate((e) => ((e.value = '2'), e.dispatchEvent(new Event('input')), e.dispatchEvent(new Event('change'))));
+    await until(() => window.__effectsPicked.killfx.set.kill_amount === 2);
+    await page.locator('.fxo-head .btn').click();
+    await until(() => window.__effectsPicked.killfx.set.kill_amount === 1 && window.__effectsPicked.killfx.set['kill_color.chroma'] === false);
+    assert.equal((await picked('killfx')).set.kill_style, 'kill_cards', '„Przywróć domyślne” keeps the picked effect');
+    for (const [id, n] of [['hitfx', 9], ['swordtrail', 7], ['aura', 5], ['jumpring', 5], ['dissolve', 3], ['glintcolor', 10]]) {
+      await page.locator(`.hcos-slot[data-slot="${id}"]`).click();
+      await until((i) => document.querySelector('.effects-card')?.dataset.effectCard === i, id);
+      assert.equal(await tiles(), n, id);
+    }
+    assert.equal(await page.locator('.hcos.fxt.locked').count(), 9, 'the glint is Hammer+');
+    // changed in the game's panel meanwhile: the open page shows it by itself
+    await page.locator('.hcos-slot[data-slot="hitfx"]').click();
+    await page.evaluate(async () => {
+      window.__effectsPicked.hitfx = { at: 9, on: true, set: { hit_style: 'hit_notes', hit_sound: 'snd_ding' } };
+      window.__emit('effects:changed', await window.hs.effects.state());
+    });
+    await page.locator('.hcos.fxt.on[data-effect="hit_notes"]').waitFor();
+    assert.equal(await page.locator('[data-option="hit_volume"]').count(), 1, 'a sound has its volume');
+    await page.locator('[data-effect="hitfx:none"]').click();
+    await until(() => window.__effectsPicked.hitfx.on === false && !document.querySelector('.fxo'));
+  });
+});
+
+/* ── Sklep ── */
+ui('Sklep: four tabs; Witryna with the day\'s deal on the player\'s own figure, offers and a few things of the day; „Cały katalog” with every shelf, the search and the prices', async () => {
+  await withLauncher({}, async ({ page, nav, until }) => {
+    await nav('Sklep');
+    assert.deepEqual(await page.locator('#subtabs .subtab').evaluateAll((b) => b.map((x) => x.dataset.page)), ['season', 'shop', 'money', 'reforge']);
+    await until(() => document.querySelectorAll('.shop-podium.figured').length === 3 && document.querySelectorAll('.shop-mini').length === 5);
+    assert.match(await page.locator('.shop-podium.main .shop-plate').innerText(), /OKAZJA DNIA\s*−30%[\s\S]*Lisek[\s\S]*800[\s\S]*560/i);
+    assert.ok(await page.evaluate(() => HS.figure3d.debug().stages.some((s) => s.wears?.includes('pet/fox'))));
+    // the same few things all day: opened again they are the same, no two alike
+    const today = () => page.locator('.shop-mini, .shop-podium .shop-plate').evaluateAll((x) => x.map((e) => e.dataset.key));
+    const first = await today();
+    assert.equal(new Set(first).size, 8);
+    await fits(page, 'Witryna');
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/witryna.png` });
+    await nav('Graj');
+    await nav('Sklep');
+    await until(() => document.querySelectorAll('.shop-mini').length === 5);
+    assert.deepEqual((await today()).sort(), first.sort());
+    // the whole catalogue behind one button
+    await page.locator('.shop-all').click();
+    await until(() => document.querySelectorAll('.shop-item').length === 60);
+    const counts = await page.locator('.shop-tab').evaluateAll((els) => Object.fromEntries(els.map((el) => [el.dataset.tab, el.querySelector('i')?.textContent ?? ''])));
+    assert.deepEqual([counts.clothes, counts.gear, counts.aura, counts.hat, counts.pet, counts.wings, counts.halo, counts.trail], ['64', '36', '12', '32', '25', '15', '12', '16']);
+    assert.equal(counts.limited ?? counts.og ?? null, null, 'nothing limited, nothing from a past season: no such tabs');
+    // scrolled to the end every thing is there
+    await page.locator('.shop-scroll').evaluate(async (el) => { for (let i = 0; i < 12; i += 1) { el.scrollTop = el.scrollHeight; await new Promise((r) => setTimeout(r, 60)); } });
+    assert.equal(await page.locator('.shop-item').count(), Number(counts.all));
+    await page.locator('.shop-tab[data-tab="cape"]').click();
+    await until((n) => document.querySelectorAll('.shop-item').length === n, CAPES.filter((c) => !c.free && !c.season).length + 2);
+    assert.deepEqual(await page.locator('.shop-item').evaluateAll((els) => els.slice(0, 2).map((el) => el.dataset.key)), ['cape/design', 'cape/custom'], 'one\'s own cape stands first');
+    assert.equal(await page.locator('.shop-item[data-key="cape/flame"] .shop-price b').textContent(), '600');
+    assert.equal(await page.locator('.shop-item .shop-plusprice').count(), 0, 'Hammer+ wears them all');
+    // a title is no part of Hammer+: what it costs with it stands beside the price
+    await page.locator('.shop-tab[data-tab="title"]').click();
+    await until(() => document.querySelector('.shop-item[data-key="title/title_ninja"] .shop-plusprice b')?.textContent === '100');
+    // the search goes over every shelf
+    await page.locator('.shop-panel .wd-search-input').fill('smocz');
+    await until(() => document.querySelector('.shop-item[data-key="wings/dragon"]') && document.querySelectorAll('.shop-item').length < 8);
+    assert.equal(await page.locator('.shop-tab.on').count(), 0);
+    // bought: „Twoje”, hidden by „Ukryj kupione”
+    await page.locator('.shop-item[data-key="wings/dragon"]').click();
+    await page.locator('.modal .btn.primary', { hasText: 'Kup za' }).click();
+    await page.locator('.modal .shop-buy-own').waitFor();
+    await page.keyboard.press('Escape');
+    await until(() => document.querySelector('.shop-item.owned[data-key="wings/dragon"] .chip.ok')?.textContent === 'Twoje');
+    await page.locator('.shop-filter .switch').click();
+    await until(() => !document.querySelector('.shop-item[data-key="wings/dragon"]'));
+    await fits(page, 'Katalog');
+  });
+});
+
+ui('Sklep with Hammer+: a thing it lends keeps its price – „Zostaw na zawsze” – and can be put on at once; the day\'s deal and Hammer+ add up; the daily młotki', async () => {
+  await withLauncher({}, async ({ page, nav, until }) => {
+    // without it: only the deal, and the price with Hammer+ named
+    await nav('Sklep');
+    await page.locator('.shop-podium.main .shop-plate').click();
+    await page.locator('.modal .shop-buy').waitFor();
+    assert.equal(await page.locator('.modal .shop-buy-line.off').count(), 1, 'only the deal');
+    assert.equal(await page.locator('.modal .shop-buy-line.plus .hm-amt b').textContent(), '280');
+    assert.match(await page.locator('.modal .shop-buy-plus').innerText(), /Albo Hammer\+ – z nim nosisz to od razu/);
+    await page.keyboard.press('Escape');
+    await until(() => !document.querySelector('.modal'));
+    assert.match(await page.locator('.shop-plus-card').innerText(), /Cała szafa od razu[\s\S]*Złota ścieżka sezonu[\s\S]*Od 8 zł/);
+    await page.evaluate(() => window.__plus(true));
+    await until(() => document.querySelector('.shop-podium.main .shop-price b')?.textContent === '280' && document.querySelector('.shop-daily.ready'));
+    await page.locator('.shop-daily .btn').click();
+    await until(() => document.querySelector('.shop-daily.done'));
+    await page.locator('.shop-podium.main .shop-plate').click();
+    await page.locator('.modal .shop-buy-lent').waitFor();
+    assert.equal(await page.locator('.modal .shop-buy-line.off').count(), 2, 'the deal and Hammer+');
+    assert.deepEqual((await page.locator('.modal .shop-buy-foot .btn').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim()), ['Zamknij', 'Przywołaj', 'Zostaw na zawsze 280']);
+    await page.locator('.modal .shop-buy-foot .btn', { hasText: 'Przywołaj' }).click();
+    await until(() => !document.querySelector('.modal'));
+    assert.equal(await page.evaluate(async () => (await window.hs.plus.cosmetics()).pet), 'fox');
+    // the catalogue marks what is lent with a crown; a title is not
+    await page.evaluate(() => HS.shopUi.openCatalog('title'));
+    await until(() => document.querySelectorAll('.shop-item').length > 5);
+    assert.equal(await page.locator('.shop-item.inplus').count(), 0);
+    await page.locator('.shop-tab[data-tab="aura"]').click();
+    await until((n) => document.querySelectorAll('.shop-item.inplus .shop-badge.plus').length === n, sold(COSMETICS, 'aura').length);
+  });
+});
+
+ui('Edycje limitowane: they come on the podiums, have a shelf of their own, the window says until when, bought it is „Twoja od…”; over or still to come in the Szafa', async () => {
+  await withLauncher({}, async ({ page, nav, until }) => {
+    await nav('Sklep');
+    await until(() => document.querySelectorAll('.shop-podium.figured').length === 3);
+    await page.evaluate((H) => window.__limited({ 'wings/galaxy': { until: Date.now() + 53 * H + 30_000 }, 'hat/pirate': { from: Date.now() + H, until: Date.now() + 80 * H }, 'pet/unicorn': { until: Date.now() - H } }), 3_600_000);
+    await until(() => document.querySelector('.shop-podium.left .shop-plate')?.dataset.key === 'wings/galaxy');
+    assert.match(await page.locator('.shop-podium.left .shop-plate').innerText(), /LIMITOWANA[\s\S]*Galaktyczne skrzydła[\s\S]*700[\s\S]*Jeszcze\s+2 dni 5 h/i);
+    await nav('Katalog');
+    await page.locator('.shop-tab[data-tab="pet"]').click();
+    assert.equal(await page.locator('.shop-item[data-key="pet/unicorn"]').count(), 0, 'what is over is on no shelf');
+    await page.locator('.shop-tab[data-tab="limited"]').click();
+    await until(() => document.querySelectorAll('.shop-item').length === 1);
+    await page.locator('.shop-item[data-key="wings/galaxy"]').click();
+    assert.match(await page.locator('.modal .lim-box').innerText(), /Do kupienia do \d+ \p{L}+( \d{4})?, \d\d:\d\d[\s\S]*Potem mają ją tylko ci, którzy zdążyli\.[\s\S]*2 dni 5 h/u);
+    await page.locator('.modal .btn.primary', { hasText: 'Kup za' }).click();
+    await page.locator('.modal .lim-box.own').waitFor();
+    assert.match(await page.locator('.modal .lim-box.own').innerText(), /Twoja od \d+ \p{L}+ \d{4}/u);
+    await page.locator('.modal-head button').click();
+    // the wardrobe: the player's own says so with the day; one that is over has no price and no „Kup”; one to come waits
+    await page.evaluate(() => HS.skinUi.open('extras', 'wings'));
+    await until(() => document.querySelector('[data-thing="wings/galaxy"] .lim-mark.own'));
+    assert.match(await page.locator(thing('wings/galaxy')).innerText(), /Od \d+ \p{L}+\s+Limitowana/u);
+    assert.match(await page.locator(thing('wings/galaxy')).getAttribute('title'), /^Edycja limitowana – masz ją od /);
+    await page.evaluate(() => HS.skinUi.open('extras', 'pet'));
+    await until(() => /Już niedostępna/.test(document.querySelector('[data-thing="pet/unicorn"]')?.innerText ?? ''));
+    assert.doesNotMatch(await page.locator(thing('pet/unicorn')).innerText(), /800|Hammer\+/);
+    await page.locator(thing('pet/unicorn')).click();
+    await page.locator('.modal .lim-box.over').waitFor();
+    assert.deepEqual(await page.locator('.modal-foot button').allInnerTexts(), ['Zamknij'], 'no dead „Kup”');
+    await page.locator('.modal-head button').click();
+    await page.evaluate(() => HS.skinUi.open('extras', 'hat'));
+    await until(() => /Wkrótce/.test(document.querySelector('[data-thing="hat/pirate"]')?.innerText ?? ''));
+    await page.locator(thing('hat/pirate')).click();
+    assert.match(await page.locator('.modal .lim-box.waits').innerText(), /Wkrótce – od /);
+  });
+});
+
+ui('A page left open past the end of an edition: the podium and the open window change by themselves, by the website\'s clock, and the Sklep is asked again', async () => {
+  await withLauncher({}, async ({ page, nav, until }) => {
+    await nav('Sklep');
+    await until(() => document.querySelectorAll('.shop-podium.figured').length === 3);
+    // this computer's clock is an hour behind: the website's end is an hour and three seconds ahead of it
+    await page.evaluate(() => {
+      const st = window.__limited({ 'wings/galaxy': { until: Date.now() + 3_603_000 } });
+      window.__emit('hammers:update', { ...st, skew: 3_600_000 });
+      window.__asked = 0;
+      const refresh = window.hs.hammers.refresh;
+      window.hs.hammers.refresh = async (...args) => ((window.__asked += 1), window.__limited({ 'wings/galaxy': { until: Date.now() - 1 } }), refresh(...args));
+      HS.shopUi.itemDialog('wings/galaxy');
+    });
+    await page.locator('.modal .btn.primary', { hasText: 'Kup za' }).waitFor();
+    await page.locator('.modal .lim-box.over').waitFor();
+    assert.equal(await page.locator('.modal .btn', { hasText: 'Kup za' }).count(), 0);
+    assert.equal(await page.locator('.shop-plate[data-key="wings/galaxy"]').count(), 0, 'off the podium too');
+    assert.equal(await page.evaluate(() => window.__asked), 0, 'before the Sklep was asked');
+    await page.waitForFunction(() => window.__asked >= 1, null, { timeout: 30_000 });
+  });
+});
+
+ui('OG: a thing of a past season the owner put back stands on a shelf of its own and says which season it comes from', async () => {
+  const og = () => (window.__ogThings = [['wings/crystalwings', 'Skrzydła Feniksa', 1]]);
+  await withLauncher({ patch: og }, async ({ page, nav, until }) => {
+    await nav('Katalog');
+    await page.locator('.shop-tab[data-tab="og"]').click();
+    await until(() => document.querySelectorAll('.shop-item').length === 1);
+    assert.match(await page.locator('.shop-item .shop-badge.og').innerText(), /OG · Sezon 1/);
+    await page.locator('.shop-item').click();
+    assert.match(await page.locator('.modal .shop-buy-note.og').innerText(), /To nagroda z sezonu „Kuźnia Feniksa” – wróciła do Sklepu\./);
+    assert.match(await page.locator('.modal .shop-buy-chips').innerText(), /OG · Sezon 1/);
+  });
+});
+
+/* ── Sezon ── */
+ui('Sezon: the rail opens it; the track with two paths, what waits is taken with a click and shown; „Odbierz wszystko”; Hammer+ opens the golden path', async () => {
+  await withLauncher({}, async ({ page, nav, until }) => {
+    await until(() => document.querySelector('.nav-item[data-page="shop"] .nav-badge')?.textContent === '1'); // (one reward waits)
+    await page.locator('.nav-item[data-page="shop"]').click();
+    await until(() => HS.nav.current() === 'season' && document.querySelectorAll('.sn-slot.plus').length === 30);
+    assert.match(await page.locator('.sn-text').innerText(), /SEZON 1 · ZOSTAŁO 18 DNI[\s\S]*Kuźnia Feniksa/i);
+    assert.match(await page.locator('.sn-dock-head').innerText(), /Poziom 12 z 30[\s\S]*jeszcze 11 min gry/);
+    assert.equal(await page.locator('.sn-top .sn-slot.last[data-reward="30:plus"]').count(), 1, 'level 30 is always in sight');
+    // the figure wears the prize of level 30, with the season's sword raised
+    const prize = await page.evaluate(() => { const l = HS.seasonUi.current().season.levels; return [l[29].plus.key, l[26].plus.key]; });
+    await until((keys) => HS.figure3d.debug().stages.some((s) => keys.every((k) => s.wears?.includes(k))), prize);
+    // the track came to the level one is on
+    assert.ok(await page.evaluate(() => { const t = document.querySelector('.sn-track').getBoundingClientRect(); const c = document.querySelector('.sn-col.here').getBoundingClientRect(); return c.left > t.left && c.right < t.right; }));
+    // the free path: taken ones have a tick, one is open – a click takes it
+    assert.equal(await page.locator('.sn-slot.free.taken .ok-dot').count(), 5);
+    assert.equal(await page.locator('.sn-slot.open').count(), 1);
+    await page.locator('.sn-slot.open[data-reward="12:free"]').click();
+    await until(() => document.querySelector('.sn-slot.taken[data-reward="12:free"]') && /1[\s\u00a0]?670/.test(document.getElementById('tb-hammers').textContent));
+    await until(() => !document.querySelector('.nav-item[data-page="shop"] .nav-badge:not(.gift)'));
+    // the golden path without Hammer+: reached, but locked – the window says what it needs
+    assert.equal(await page.locator('.sn-slot.plus.locked .sn-lock').count(), 12);
+    assert.match(await page.locator('.shop-plus-card').innerText(), /12 nagród już czeka/);
+    await page.locator('.sn-slot[data-reward="12:plus"]').click();
+    assert.match(await page.locator('.modal').innerText(), /Tylko w Sezonie 1[\s\S]*Poziom już wbity\. Z Hammer\+ odbierzesz to od razu\./);
+    await page.keyboard.press('Escape');
+    await until(() => !document.querySelector('.modal'));
+    // Hammer+ on: twelve open at once, all taken with one button
+    await page.evaluate(() => window.__plus(true));
+    await until(() => document.querySelectorAll('.sn-slot.plus.open').length === 12);
+    await page.locator('.sn-all').click();
+    await until(() => document.querySelectorAll('.modal .sn-got-card').length >= 9 && document.querySelectorAll('.sn-slot.open').length === 0);
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/nagrody.png` });
+    await page.locator('.modal .btn', { hasText: 'Zobacz w Szafie' }).click();
+    await until(() => HS.nav.current() === 'skin');
+    // what the season gave is worn without Hammer+ and says where it is from
+    await page.evaluate(() => window.__plus(false));
+    const hat = await page.evaluate(() => HS.seasonUi.current().season.levels[11].plus);
+    await page.evaluate(() => HS.skinUi.open('extras', 'hat'));
+    await until((key) => /Sezon 1/.test(document.querySelector(`[data-thing="${key}"]:not(.locked)`)?.textContent ?? ''), hat.key);
+    await nav('Sezon');
+    await until(() => document.querySelector('.sn-dock'));
+    await fits(page, 'Sezon');
+  });
+});
+
+ui('Sezon: one thing taken is shown on the player\'s own figure and put on from there; a level won while playing says so', async () => {
+  await withLauncher({}, async ({ page, nav, until }) => {
+    await page.evaluate(() => { window.__plus(true); window.__season({ level: 30, minutes: 0, claimed: { free: [], plus: [] } }); });
+    await nav('Sezon');
+    await until(() => document.querySelectorAll('.sn-slot.plus.open').length === 30);
+    assert.match(await page.locator('.sn-next').innerText(), /Wszystkie poziomy wbite!/);
+    await page.locator('.sn-slot[data-reward="30:plus"]').click();
+    await page.locator('.modal .sn-got-figure canvas.fig3').waitFor();
+    assert.match(await page.locator('.modal').innerText(), /Nagroda odebrana![\s\S]*Jest Twoje na zawsze – także bez Hammer\+ i po tym sezonie\./);
+    await page.locator('.modal .btn.primary', { hasText: 'Załóż teraz' }).click();
+    await until(() => !document.querySelector('.modal'));
+    const [kind, id] = await page.evaluate(() => HS.seasonUi.current().season.levels[29].plus.key.split('/'));
+    assert.equal(await page.evaluate(async (k) => (await window.hs.plus.cosmetics())[k], kind), id);
+    await page.evaluate(() => window.__emit('season:level', { level: 13, waiting: 2, locked: 0, name: 'Kuźnia Feniksa', n: 1 }));
+    await until(() => [...document.querySelectorAll('.toast')].some((t) => /Poziom 13 sezonu wbity! 2 nagrody czekają na Ciebie\./.test(t.textContent)));
+  });
+});
+
+ui('Sezon before it starts, a month nobody made, what the last one gave, and a website that does not answer – with the countdown all the same', async () => {
+  await withLauncher({}, async ({ page, nav, until }) => {
+    await page.evaluate(() => window.__season('before'));
+    await nav('Sezon');
+    await until(() => document.querySelectorAll('.sn-count').length === 4);
+    assert.match(await page.locator('.sn-text').innerText(), /SEZON 1 · JUŻ WKRÓTCE[\s\S]*Kuźnia Feniksa[\s\S]*04\s*dni/i);
+    assert.equal(await page.locator('.sn-step').count(), 4, 'how it works');
+    const second = await page.locator('.sn-count b').last().innerText();
+    await until((was) => [...document.querySelectorAll('.sn-count b')].pop().textContent !== was, second);
+    // the bar on Graj counts too
+    await nav('Graj');
+    await until(() => /Sezon 1 – Kuźnia Feniksa[\s\S]*Rusza za/.test(document.querySelector('.sn-mini')?.textContent ?? ''));
+    await page.evaluate(() => window.__season({ mode: 'plain', level: 4, claimed: { free: [], plus: [] }, last: { n: 6, name: 'Letni sezon', level: 22, got: [{ type: 'hammers', amount: 40 }, { type: 'thing', key: 'wings/angel', kind: 'wings', id: 'angel', name: 'Skrzydła' }] } }));
+    await until(() => /Poziom\s*4/.test(document.querySelector('.sn-mini')?.textContent ?? ''));
+    await page.locator('.sn-mini').click();
+    await until(() => HS.nav.current() === 'season' && document.querySelectorAll('.sn-slot .sn-coins').length === 40);
+    assert.match(await page.locator('.sn-last').innerText(), /Sezon 6 – Letni sezon[\s\S]*na poziomie 22/);
+    await page.locator('.sn-last .note-close').click();
+    await until(() => !document.querySelector('.sn-last'));
+  });
+  // from before the website knew seasons: nothing is broken, the page counts to 1 January by itself (or says it is not there after that day)
+  await withLauncher({ patch: () => { window.__season('offline'); const at = Date.UTC(2026, 11, 27, 12); const now = Date.now; const from = now(); Date.now = () => at + (now() - from); } }, async ({ page, nav, until }) => {
+    await nav('Sezon');
+    await until(() => document.querySelectorAll('.sn-count').length === 4);
+    assert.match(await page.locator('.sn-text').innerText(), /Rusza 1 stycznia 2027 o północy/);
+  });
+});
+
+/* ── Przekuwanie ── */
+ui('Przekuwanie: before and after on two figures, live; paid once per extra, then changed for free; a refused word; trying on a thing that is not one\'s own', async () => {
+  await withLauncher({}, async ({ page, nav, until }) => {
+    await nav('Przekuwanie');
+    // nothing of one's own: something to try, and the way to have it
+    await until(() => document.querySelectorAll('.rf-figure.figured').length === 2);
+    assert.match(await page.locator('.rf-pick').innerText(), /Smocze skrzydła[\s\S]*Na próbę/);
+    assert.match(await page.locator('.rf-go').innerText(), /Najpierw kup tę rzecz\s*700/);
+    assert.equal(await page.locator('.rf-extra.x-text.off').count(), 1, 'a word only on what is held in the hand');
+    await page.evaluate(async () => { window.__wallet({ hammers: 900 }); await window.hs.hammers.buy('sword/sword_fire'); HS.bus.emit('codes'); });
+    await page.locator('.rf-pick').click();
+    await until(() => document.querySelectorAll('.rf-list .wd-tile').length === 1);
+    await page.locator('.rf-list .wd-tile[data-thing="sword/sword_fire"]').click();
+    await until(() => document.querySelector('.rf-list').hidden && /Ognisty miecz/.test(document.querySelector('.rf-pick').textContent));
+    assert.ok(await page.locator('.rf-go').isDisabled(), 'nothing picked yet');
+    // picked: on the right figure at once, the price adds up
+    await page.locator('.x-color [data-color="38b6ff"]').click();
+    await page.locator('.x-specks [data-speck="snow"]').click();
+    await page.locator('.rf-word').fill('Mistrz');
+    await until(() => /Przekuj za\s*300/.test(document.querySelector('.rf-go').innerText));
+    assert.match(await page.locator('.rf-plate.right').innerText(), /Twoje: kolor, cząsteczki, napis/);
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/przekuwanie.png` });
+    await page.locator('.rf-go').click();
+    await until(() => document.querySelectorAll('.rf-extra .chip.ok').length === 3 && /\b150\b/.test(document.getElementById('tb-hammers').textContent)); // 900 − 450 − 300
+    assert.deepEqual(await page.evaluate(async () => (({ has, color, specks, text }) => ({ has, color, specks, text }))((await window.hs.reforge.state()).things['sword/sword_fire'])), { has: ['color', 'specks', 'text'], color: '38b6ff', specks: 'snow', text: 'Mistrz' });
+    // changed later: costs nothing
+    await page.locator('.x-color [data-color="ff5cc8"]').click();
+    await until(() => /^\s*Zapisz\s*$/.test(document.querySelector('.rf-go').innerText));
+    await page.locator('.rf-go').click();
+    await until(() => window.hs.reforge.state().then((s) => s.things['sword/sword_fire'].color === 'ff5cc8'));
+    assert.match(await page.locator('#tb-hammers').textContent(), /\b150\b/);
+    // a word that may not be used: the website's own words, nothing is lost
+    await page.locator('.rf-word').fill('admin');
+    await page.locator('.rf-go').click();
+    await until(() => [...document.querySelectorAll('.toast')].some((t) => t.textContent.includes('Tego słowa nie da się wykuć')));
+    // too few młotki for the last extra
+    await page.evaluate(() => window.__wallet({ hammers: 40 }));
+    await page.locator('.rf-word').fill('Mistrz');
+    await page.locator('.x-glow [data-color="ffc83a"]').click();
+    await until(() => /Brakuje Ci\s*60/.test(document.querySelector('.rf-go').innerText));
+    await fits(page, 'Przekuwanie');
+    // worn, it looks so in the Szafa too
+    await page.evaluate(async () => { await window.hs.plus.setCosmetic('sword', 'sword_fire'); });
+    assert.deepEqual(await page.evaluate(() => window.hs.reforge.worn()), { sword: { color: 'ff5cc8', specks: 'snow', text: 'Mistrz' } });
+  });
+});
+
+/* ── the figure itself ── */
+ui('the figure: still while a game runs, one context for all, let go a moment after the last one left; the Szafa stands where the room has its podium', async () => {
+  await withLauncher({}, async ({ page, nav, until }) => {
+    await nav('Sklep');
+    await until(() => HS.figure3d.debug().stages.filter((s) => s.painted).length === 3);
+    assert.equal(await page.evaluate(() => HS.figure3d.debug().made), 1, 'three figures, one context');
+    await until(() => HS.figure3d.debug().looping);
+    await page.evaluate(() => document.documentElement.classList.add('fx-hold'));
+    await until(() => !HS.figure3d.debug().looping && !HS.figure3d.debug().context);
+    const frames = await page.evaluate(() => HS.figure3d.debug().frames);
+    await page.waitForTimeout(400);
+    assert.equal(await page.evaluate(() => HS.figure3d.debug().frames), frames, 'nothing is drawn');
+    assert.equal(await page.locator('.shop-podium canvas.fig3').count(), 3, 'the last picture stays');
+    await page.evaluate(() => document.documentElement.classList.remove('fx-hold'));
+    await until(() => HS.figure3d.debug().looping);
+    await nav('Szafa');
+    await until(() => document.querySelector('.wd-figure.figured'));
+    const off = await page.evaluate(() => { const box = document.querySelector('.wd-figure').style; const at = HS.scene.figure('szafa'); return [parseFloat(box.getPropertyValue('--fig-x')) - at.x, parseFloat(box.getPropertyValue('--fig-y')) - at.y].map(Math.abs); });
+    assert.ok(off.every((d) => d < 2), `the feet are on the podium: ${off}`);
+    await nav('Ustawienia');
+    await until(() => !HS.figure3d.debug().context && !HS.figure3d.debug().stages.length);
+  });
+});
+
+ui('without WebGL: the flat figures stand on the same spots with everything worn, and every page works', async () => {
+  await withLauncher({ webgl: false }, async ({ page, nav, until }) => {
+    assert.equal(await page.evaluate(() => HS.figure3d.works()), false);
+    await page.evaluate(() => window.__plus(true));
+    await nav('Szafa');
+    await page.locator(thing('wings/angel')).click();
+    await until(() => document.querySelector('.wd-tile.on[data-thing="wings/angel"]') && document.querySelectorAll('.wd-flat .skin-view, .wd-flat canvas').length >= 2);
+    await nav('Sklep');
+    await until(() => document.querySelectorAll('.shop-podium .fig3-flat.placed canvas, .shop-podium .fig3-flat.placed .skin-view').length >= 3);
+    await page.locator('.shop-podium.main .shop-plate').click();
+    await until(() => document.querySelector('.modal .shop-stage:not(.live3d) .skin-view, .modal .shop-stage:not(.live3d) canvas'));
+    await page.keyboard.press('Escape');
+    await nav('Sezon');
+    await until(() => document.querySelector('.sn-figure .fig3-flat') && document.querySelectorAll('.sn-slot.plus').length === 30);
+    await nav('Przekuwanie');
+    await until(() => document.querySelectorAll('.rf-figure .fig3-flat').length === 2);
+  });
+});
+
+ui('the smallest window (1040×660) holds every page, in Polish and in English – and nothing Polish is left on the English ones', async () => {
+  for (const lang of ['pl', 'en']) {
+    await withLauncher({ width: 1040, height: 660, lang }, async ({ page, until }) => {
+      await page.evaluate(() => window.__plus(true));
+      for (const id of ['skin', 'season', 'shop', 'catalog', 'money', 'reforge']) {
+        await page.evaluate((to) => HS.go(to), id);
+        await until((to) => HS.nav.current() === to && !document.querySelector('#view .skeleton') && document.querySelector('#view .dock:not([hidden]), #view .shop-items, #view .shop-money'), id);
+        await page.waitForTimeout(350);
+        await translated(page);
+        await fits(page, `${id} (${lang})`);
+        // the dock and what stands over it are inside the window
+        assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('#view .dock, #view .wd-panel, #view .shop-panel, #view .shop-side')].filter((el) => { const r = el.getBoundingClientRect(); return r.width && (r.right > innerWidth + 1 || r.bottom > innerHeight + 1 || r.left < 90); }).map((el) => el.className)), [], `${id} (${lang})`);
+        if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/maly-${lang}-${id}.png` });
+        if (lang === 'en') {
+          const polish = await page.evaluate(() => {
+            const out = [];
+            const walk = document.createTreeWalker(document.getElementById('view'), NodeFilter.SHOW_TEXT);
+            while (walk.nextNode()) {
+              const el = walk.currentNode.parentElement;
+              if (/[ąćęłńóśźż]/i.test(walk.currentNode.nodeValue) && el.offsetParent && !el.closest('[data-no-i18n]')) out.push(walk.currentNode.nodeValue.trim());
+            }
+            return [...new Set(out)];
+          });
+          assert.deepEqual(polish, [], id);
+        }
+      }
+      if (lang === 'en') {
+        await page.evaluate(() => window.__season('before'));
+        await page.evaluate(() => HS.go('season'));
+        await until(() => /How does it work\?/.test(document.querySelector('.sn-dock')?.innerText ?? '') && /Starts on \d+ \p{L}+ \d{4} at midnight/u.test(document.querySelector('.sn-text')?.innerText ?? ''));
+      }
+    });
+  }
+});
+
+/* One Chromium for the whole file; every test has a window (and a fake launcher) of its own. */
+test.describe('what a player wears and buys, in Chromium', { concurrency: 3 }, () => {
+  test.before(async () => {
+    if (available) browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  });
+  test.after(async () => {
+    await browser?.close();
+    await flat?.close();
+  });
+  for (const [name, walk] of walks) test(name, { skip }, walk);
+});

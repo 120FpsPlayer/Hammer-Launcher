@@ -107,56 +107,6 @@ function slowForge() {
     });
 }
 
-ui('Skórka → Efekty: every effect with its tiles and options, picked, set, switched off – and changed in the game while the page is open', async () => {
-  await withLauncher({ width: 1366, height: 768 }, async ({ page, until }) => {
-    await page.evaluate(() => HS.skinUi.open('effects', 'killfx'));
-    await page.locator('.effects-card').waitFor();
-    const tiles = () => page.locator('.hcos.fxt').count();
-    const picked = (id) => page.evaluate((i) => window.__effectsPicked?.[i] ?? null, id);
-    assert.equal(await tiles(), 10, '„Bez efektu” and nine kill effects');
-    assert.equal(await page.locator('.hcos.fxt.on[data-effect="killfx:none"]').count(), 1);
-    assert.equal(await page.locator('.fxo').count(), 0, 'nothing to set while it is off');
-    // the whole bar of tabs fits: no name is cut
-    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.wr-tab span')].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent)), []);
-    // every picture is there and moves (a transform by whole frames)
-    assert.deepEqual(await page.evaluate(() => Promise.all([...document.querySelectorAll('.fxp>i')].map((e) => new Promise((r) => { const i = new Image(); i.onload = () => r(i.naturalWidth === i.naturalHeight * Number(e.parentElement.style.getPropertyValue('--frames')) && getComputedStyle(e).animationName === 'fxp-play'); i.onerror = () => r(false); i.src = e.style.backgroundImage.slice(5, -2); })))), Array(9).fill(true));
-    await page.locator('[data-effect="kill_cards"]').click();
-    await page.locator('.hcos.fxt.on[data-effect="kill_cards"]').waitFor();
-    assert.deepEqual((({ on, set }) => ({ on, set }))(await picked('killfx')), { on: true, set: { kill_style: 'kill_cards' } });
-    await page.locator('.worn-effects.on', { hasText: 'Zabójstwo' }).waitFor();
-    // its options: the colour comes with „Własny kolor”, the slider is saved when it is let go
-    assert.equal(await page.locator('[data-option="kill_color"]').count(), 0);
-    await page.locator('[data-option="kill_own_color"] input').evaluate((e) => e.click());
-    await page.locator('[data-option="kill_color"] .swatch[title="Błękitny"]').click();
-    await until(() => window.__effectsPicked.killfx.set.kill_color === 0xff38d8ff);
-    await page.locator('[data-option="kill_color"] .swatch.rainbow').click();
-    await until(() => window.__effectsPicked.killfx.set['kill_color.chroma'] === true);
-    await page.locator('[data-option="kill_amount"] input').evaluate((e) => ((e.value = '2'), e.dispatchEvent(new Event('input')), e.dispatchEvent(new Event('change'))));
-    await until(() => window.__effectsPicked.killfx.set.kill_amount === 2);
-    await page.locator('.fxo-head .btn').click();
-    await until(() => window.__effectsPicked.killfx.set.kill_amount === 1 && window.__effectsPicked.killfx.set['kill_color.chroma'] === false);
-    assert.equal((await picked('killfx')).set.kill_style, 'kill_cards', '„Przywróć domyślne” keeps the picked effect');
-    // the other places open one by one, each with „bez …” and its own tiles
-    for (const [id, n] of [['hitfx', 9], ['swordtrail', 7], ['aura', 5], ['jumpring', 5], ['dissolve', 3], ['glintcolor', 10]]) {
-      await page.locator(`.hcos-slot[data-slot="${id}"]`).click();
-      await until((i) => document.querySelector('.effects-card')?.dataset.effectCard === i, id);
-      assert.equal(await tiles(), n, id);
-    }
-    // the glint is Hammer+: locked without it, and a click leads there
-    assert.equal(await page.locator('.hcos.fxt.locked').count(), 9);
-    // changed in the game's panel meanwhile: the open page shows it by itself
-    await page.locator('.hcos-slot[data-slot="hitfx"]').click();
-    await page.evaluate(async () => {
-      window.__effectsPicked.hitfx = { at: 9, on: true, set: { hit_style: 'hit_notes', hit_sound: 'snd_ding' } };
-      window.__emit('effects:changed', await window.hs.effects.state());
-    });
-    await page.locator('.hcos.fxt.on[data-effect="hit_notes"]').waitFor();
-    assert.equal(await page.locator('[data-option="hit_volume"]').count(), 1, 'a sound has its volume');
-    await page.locator('[data-effect="hitfx:none"]').click();
-    await until(() => window.__effectsPicked.hitfx.on === false && !document.querySelector('.fxo'));
-  });
-});
-
 ui('a download in progress does not eat clicks: progress moves only the progress bar, the lists stay as they are', async () => {
   await withLauncher({}, async ({ page, nav, until }) => {
     // Another instance is being downloaded: the launcher sends its progress ten times a second.
@@ -963,12 +913,12 @@ ui('Hammer+: „Kup Hammer+” and „Przedłuż Hammer+” open Sklep → „Ha
   await withLauncher({ patch }, async ({ page, until }) => {
     await page.evaluate(() => HS.go('plus'));
     await page.locator('.plus-acts button', { hasText: 'Kup Hammer+' }).click();
-    await until(() => document.querySelector('.shop-tab.on')?.dataset.tab === 'hammers' && document.querySelectorAll('#view .sm-plan[data-plan]').length === 4);
+    await until(() => HS.nav.current() === 'money' && document.querySelectorAll('#view .sm-plan[data-plan]').length === 4);
     await page.evaluate(() => window.__plus(true));
     await page.evaluate(() => HS.go('plus'));
     await until(() => document.querySelector('.plus-acts button')?.textContent.includes('Przedłuż Hammer+'));
     await page.locator('.plus-acts button', { hasText: 'Przedłuż Hammer+' }).click();
-    await until(() => document.querySelector('.shop-tab.on')?.dataset.tab === 'hammers');
+    await until(() => HS.nav.current() === 'money');
     assert.deepEqual(await page.evaluate(() => window.__opened), [], 'nothing opened in the browser');
   });
   // a bot that sells no plans: Hammer+ on the launcher's page of the website – not the plugin shop
@@ -1118,165 +1068,11 @@ ui('Samouczek waits for the window on top („Co nowego” after an update) and 
   });
 });
 
-ui('Skórka → Przedmioty: a locked skin opens the Sklep, a bought one is in the hand without Hammer+, Hammer+ opens its set only', async () => {
-  await withLauncher({}, async ({ page, nav, until }) => {
-    await nav('Skórka');
-    await page.locator('.wr-tab[data-tab="items"]').click();
-    // the six swords: dark, each with its price – the fire one plays its frames
-    await until(() => document.querySelectorAll('.items-card .hcos.locked .hm-amt').length === 6);
-    assert.equal(await page.locator('.hcos[data-cosmetic="sword_fire"] .isk-pic.moving').count(), 1);
-    assert.equal(await page.locator('.worn-row.worn-items.on').count(), 0);
-    await page.locator('.hcos.locked[data-cosmetic="sword_fire"]').click();
-    await page.locator('.modal .shop-stage .isk-pic').waitFor();
-    await page.locator('.shop-buy-foot .btn.primary').click(); // „Kup za 450”
-    await page.locator('.modal .shop-buy-own').waitFor();
-    await page.locator('.shop-buy-foot .btn.primary').click(); // „Załóż teraz”
-    await until(() => !document.querySelector('.modal') && document.querySelector('.hcos.on[data-cosmetic="sword_fire"]:not(.locked)'));
-    await until(() => document.querySelector('.worn-row.worn-items.on'));
-    assert.equal(await page.locator('.worn-items .worn-trio .isk-pic:not(.ghost)').count(), 1);
-    // the pickaxes are still locked; Hammer+ opens the four of its set (the owner's decision, 16 December) – the
-    // emerald and the cosmic one stay in the Sklep, for half the price with Hammer+
-    await page.locator('.hcos-slot[data-slot="pickaxe"]').click();
-    assert.equal(await page.locator('.items-card .hcos.locked').count(), 6);
-    await page.evaluate(() => window.__plus(true));
-    await nav('Graj');
-    await nav('Skórka');
-    await page.locator('.wr-tab[data-tab="items"]').click();
-    await page.locator('.hcos-slot[data-slot="pickaxe"]').click();
-    await until(() => document.querySelector('.hcos[data-cosmetic="pickaxe_ice"]:not(.locked)') && document.querySelectorAll('.items-card .hcos.locked').length === 2);
-    assert.deepEqual(await page.locator('.items-card .hcos.locked').evaluateAll((els) => els.map((el) => el.dataset.cosmetic)), ['pickaxe_emerald', 'pickaxe_cosmic']);
-    await until(() => [...document.querySelectorAll('.items-card .hcos.locked .hm-amt')].map((el) => el.textContent).join() === '225,225');
-    await page.locator('.hcos[data-cosmetic="pickaxe_ice"]').click();
-    await until(() => document.querySelector('.hcos.on[data-cosmetic="pickaxe_ice"]'));
-    assert.equal(await page.locator('.worn-items .worn-trio .isk-pic:not(.ghost)').count(), 2);
-    // the Sklep says it too: the set is marked, the rest shows its Hammer+ price beside the old one
-    await nav('Sklep');
-    await page.locator('.shop-tab[data-tab="items"]').click();
-    await until(() => document.querySelector('.shop-item[data-key="pickaxe/pickaxe_cosmic"] .shop-price s')?.textContent === '450');
-    assert.equal(await page.locator('.shop-item[data-key="pickaxe/pickaxe_cosmic"] .shop-price b').textContent(), '225');
-    // what Hammer+ gives is had, not sold: „Masz w Hammer+” instead of a price (the owner, 19 December)
-    assert.equal(await page.locator('.shop-item.owned.inplus[data-key="pickaxe/pickaxe_ice"] .chip.ok').textContent(), 'Masz w Hammer+');
-    assert.equal(await page.locator('.shop-item[data-key="pickaxe/pickaxe_ice"] .shop-price').count(), 0);
-    assert.equal(await page.locator('.shop-item[data-key="pickaxe/pickaxe_cosmic"].inplus').count(), 0);
-  });
-});
-
-ui('Skórka → Styl: a title is bought and worn, an earned one is worn at once, a goal shows how far one is, graffiti says where it is used', async () => {
-  await withLauncher({}, async ({ page, nav, until }) => {
-    await nav('Skórka');
-    await page.locator('.wr-tab[data-tab="styles"]').click();
-    // 20 titles for sale, every one with a price; the 8 to earn stand under them and cannot be bought
-    await until(() => document.querySelectorAll('.styles-card .hcos.ttl.locked .hm-amt').length === 20);
-    assert.equal(await page.locator('.ttl-goal').count(), 8);
-    assert.equal(await page.locator('.ttl-goal.done:not([disabled])').count(), 2);
-    assert.equal(await page.locator('.ttl-goal[data-cosmetic="title_veteran"] small').innerText(), '41 / 100');
-    assert.ok(await page.locator('.ttl-goal[data-cosmetic="title_creator"]').isDisabled());
-    // an earned one: one click, over the figure and in „Na sobie”
-    await page.locator('.ttl-goal[data-cosmetic="title_og"]').click();
-    await until(() => document.querySelector('.ttl-goal.on[data-cosmetic="title_og"]') && document.querySelector('.skin-title .ttl-tag') && document.querySelector('.worn-styles.on'));
-    // one from the Sklep: the window shows it over the nickname; bought and put on it takes the other's place
-    await page.locator('.hcos.locked[data-cosmetic="title_ninja"]').click();
-    await page.locator('.modal .shop-stage .sty-figure .ttl-nick').waitFor();
-    await page.locator('.shop-buy-foot .btn.primary').click(); // „Kup za 200”
-    await page.locator('.modal .shop-buy-own').waitFor();
-    await page.locator('.shop-buy-foot .btn.primary').click(); // „Załóż teraz”
-    await until(() => !document.querySelector('.modal') && document.querySelector('.hcos.ttl.on[data-cosmetic="title_ninja"]:not(.locked)') && !document.querySelector('.ttl-goal.on'));
-    // Hammer+ opens the four entrances of its set
-    await page.locator('.hcos-slot[data-slot="entrance"]').click();
-    assert.equal(await page.locator('.styles-card .hcos.ent.locked').count(), 12);
-    await page.evaluate(() => window.__plus(true));
-    await nav('Graj');
-    await nav('Skórka');
-    await page.locator('.wr-tab[data-tab="styles"]').click();
-    await page.locator('.hcos-slot[data-slot="entrance"]').click();
-    await until(() => document.querySelectorAll('.styles-card .hcos.ent.locked').length === 8);
-    await page.locator('.hcos[data-cosmetic="entrance_portal"]').click();
-    await until(() => document.querySelector('.hcos.on[data-cosmetic="entrance_portal"]'));
-    // graffiti: four free ones, the set's four, the rest dark; what one has is used in the game
-    await page.locator('.hcos-slot[data-slot="spray"]').click();
-    await until(() => document.querySelectorAll('.styles-card .hcos.spr').length === 24);
-    assert.equal(await page.locator('.styles-card .hcos.spr.locked').count(), 16);
-    await page.locator('.hcos[data-cosmetic="spray_gg"]').click();
-    await until(() => [...document.querySelectorAll('.toast')].some((t) => t.textContent.includes('wciśnij V')));
-    // „CEO” is one account's title: nobody else's list, count or goals have it
-    await page.locator('.hcos-slot[data-slot="title"]').click();
-    assert.equal(await page.locator('[data-cosmetic="title_ceo"]').count(), 0);
-    assert.equal(await page.locator('.hcos-slot[data-slot="title"] i').innerText(), '28');
-    await page.evaluate(() => (window.__ceo = true));
-    await nav('Graj');
-    await nav('Skórka');
-    await page.locator('.wr-tab[data-tab="styles"]').click();
-    await page.locator('.hcos-slot[data-slot="title"]').click();
-    await until(() => document.querySelector('.hcos.ttl[data-cosmetic="title_ceo"]:not(.locked)')?.textContent.includes('Tylko Twój'));
-    assert.equal(await page.locator('.ttl-goal').count(), 8);
-    // what was earned is not a thing „from a code”
-    await page.locator('.wr-tab[data-tab="codes"]').click();
-    assert.equal(await page.locator('.code-item').count(), 0);
-  });
-});
-
-ui('Sklep without Hammer+: the set is marked „Hammer+”, every other thing shows what it costs with Hammer+, the window adds up both discounts', async () => {
-  await withLauncher({}, async ({ page, nav, until }) => {
-    await nav('Sklep');
-    await page.locator('.shop-tab[data-tab="cape"]').click();
-    const forSale = CAPES.filter((c) => !c.free).length + 2; // + „Kreator peleryny” and a cape from one's own picture
-    await until((n) => document.querySelectorAll('.shop-item').length === n, forSale);
-    // four still capes and the two makers of one's own come with Hammer+, the moving ones do not: 600 młotki, 300 with Hammer+
-    assert.equal(await page.locator('.shop-item .shop-badge.plus').count(), 6);
-    assert.deepEqual(await page.locator('.shop-item').evaluateAll((els) => els.slice(0, 2).map((el) => el.dataset.key)), ['cape/design', 'cape/custom'], 'one\'s own cape stands first');
-    assert.equal(await page.locator('.shop-item[data-key="cape/gold"] .shop-badge.plus').count(), 1);
-    assert.equal(await page.locator('.shop-item[data-key="cape/flame"] .shop-plusprice b').textContent(), '300');
-    assert.equal(await page.locator('.shop-item[data-key="cape/flame"] .shop-price b').textContent(), '600');
-    assert.equal(await page.locator('.shop-item[data-key="cape/gold"] .shop-plusprice').count(), 0, 'in the set: it comes with Hammer+');
-    assert.equal(await page.locator('.shop-plus:not(.on) .shop-plus-txt b').first().textContent(), 'Zestaw Hammer+ i niższe ceny');
-    // the day's deal (the fox, −30 %): its window names the deal and the price with Hammer+ on top of it
-    await page.locator('.shop-tab[data-tab="pet"]').click();
-    await page.locator('.shop-item[data-key="pet/fox"]').click();
-    await page.locator('.modal .shop-buy').waitFor();
-    assert.equal(await page.locator('.modal .shop-buy-line.off').count(), 1, 'only the deal – no Hammer+ discount without Hammer+');
-    assert.equal(await page.locator('.modal .shop-buy-line.plus .hm-amt b').textContent(), '280');
-    assert.equal(await page.locator('.modal .shop-buy-plus').count(), 1);
-    await page.keyboard.press('Escape');
-    await until(() => !document.querySelector('.modal'));
-    // with Hammer+: the fox is in its set – had, not sold (the owner, 19 December: „żeby pisało, że posiadasz już”):
-    // no price, no „Kup”, only „Przywołaj”; the deal card says „Masz w Hammer+” too. A pet outside the set: −50 %.
-    await page.evaluate(() => window.__plus(true));
-    await nav('Graj');
-    await nav('Sklep');
-    await until(() => document.querySelector('.shop-deal.owned .chip.ok')?.textContent === 'Masz w Hammer+');
-    await page.locator('.shop-tab[data-tab="pet"]').click();
-    assert.equal(await page.locator('.shop-item.owned.inplus[data-key="pet/fox"] .chip.ok').textContent(), 'Masz w Hammer+');
-    await page.locator('.shop-item[data-key="pet/fox"]').click();
-    await page.locator('.modal .shop-buy').waitFor();
-    assert.equal(await page.locator('.modal .shop-buy-own.plus b').textContent(), 'Masz to już w Hammer+');
-    assert.equal(await page.locator('.modal .shop-buy-line').count(), 0, 'no price at all');
-    assert.deepEqual(await page.locator('.modal .shop-buy-foot .btn').allTextContents(), ['Zamknij', 'Przywołaj']);
-    await page.keyboard.press('Escape');
-    await until(() => !document.querySelector('.modal'));
-    await page.locator('.shop-item[data-key="pet/minihammer"]').click();
-    await page.locator('.modal .shop-buy').waitFor();
-    assert.equal(await page.locator('.modal .shop-buy-line.off').count(), 1, 'the Hammer+ discount');
-    assert.equal(await page.locator('.modal .shop-buy-val .hm-amt b').textContent(), '400');
-    await page.keyboard.press('Escape');
-    await until(() => !document.querySelector('.modal'));
-    // „Ukryj to, co masz” hides the set as well as what was bought
-    await page.locator('.shop-filter .switch').click();
-    await until(() => !document.querySelector('.shop-item[data-key="pet/fox"]') && document.querySelector('.shop-item[data-key="pet/minihammer"]'));
-    await page.locator('.shop-filter .switch').click();
-    assert.equal(await page.locator('.shop-plus.on .shop-plus-txt b').first().textContent(), 'Twój zestaw Hammer+');
-    await page.locator('.shop-tab[data-tab="cape"]').click();
-    assert.equal(await page.locator('.shop-item[data-key="cape/gold"] .shop-badge.plus').getAttribute('title'), 'Masz to teraz w Hammer+');
-    assert.equal(await page.locator('.shop-item[data-key="cape/flame"] .shop-badge.plus').count(), 0);
-    // 98 = the Hammer+ set (96 keys: 4 capes and the first four of every kind) + the two makers of one's own cape; the Sklep holds no skies (Hammer+ covers every sky)
-    assert.match(await page.locator('.shop-plus.on .shop-plus-txt small').textContent(), /98 rzeczy z tej listy masz w Hammer\+\. Resztę Sklepu kupujesz 50% taniej\./);
-  });
-});
-
 ui('Skórka → „Mam kod” with a gift code: one window shows the młotki, Hammer+ and every thing – the wallet, Hammer+ and the wardrobe follow; entered again it says so', async () => {
   await withLauncher({}, async ({ page, nav, until }) => {
     await nav('Skórka');
     assert.equal(await page.evaluate(() => window.HS.plusOn()), false, 'no Hammer+ before the code');
-    await page.locator('.wr-tab[data-tab="codes"]').click();
+    await page.locator('.wd-panel [data-tab="codes"]').click();
     await page.locator('.code-input').fill('hg-zima-2026-wygr');
     await page.locator('.code-redeem button').click();
     await page.locator('.modal .cg').waitFor();
@@ -1291,9 +1087,9 @@ ui('Skórka → „Mam kod” with a gift code: one window shows the młotki, Ha
     // the wallet in the title bar and Hammer+ followed, the wardrobe holds the new things
     await until(() => /2[\s\u00a0]?150/.test(document.getElementById('tb-hammers').textContent));
     await until(() => window.HS.plusOn()); // (the title bar has no Hammer+ button any more – Hammer+ lives in the Sklep)
-    await page.locator('.modal button', { hasText: 'Do szafy' }).click();
-    await until(() => !document.querySelector('.modal') && document.querySelector('.wr-tab.on[data-tab="extras"]'));
-    await page.locator('.wr-tab[data-tab="codes"]').click();
+    await page.locator('.modal button', { hasText: 'Do Szafy' }).click();
+    await until(() => !document.querySelector('.modal') && document.querySelector('.wd-tab.on[data-tab="extras"]'));
+    await page.locator('.wd-panel [data-tab="codes"]').click();
     await until(() => document.querySelector('.codes-card .code-item.og'));
     // entered again: the same window, „already”
     await page.locator('.code-input').fill('HG-ZIMA-2026-WYGR');
@@ -1342,7 +1138,7 @@ ui('„Prezent dla Ciebie!”: what the team gave comes up by itself, once, neve
 ui('Skórka → „Mam kod”: a title, clothes, an entrance and a graffiti on a code – each with its own name and picture, put on at once', async () => {
   await withLauncher({}, async ({ page, nav, until }) => {
     await nav('Skórka');
-    await page.locator('.wr-tab[data-tab="codes"]').click();
+    await page.locator('.wd-panel [data-tab="codes"]').click();
     const redeem = async (code) => {
       await page.locator('.code-input').fill(code);
       await page.locator('.code-redeem button').click();
@@ -1388,16 +1184,13 @@ async function consentAndPay(page) {
 /** Which slide of the banner is on (its offer id), from the page. */
 const slideOn = () => document.querySelector('.shop-banner .sb-slide.on')?.dataset.offer ?? null;
 
-ui('Sklep: the featured offers turn in the banner at the top with dots, stop under the mouse and stand still for reduced motion; no Hammer+ pill in the title bar', async () => {
+ui('Sklep: the featured offers turn in the banner of the Witryna's dock with dots, stop under the mouse and stand still for reduced motion; no Hammer+ pill in the title bar', async () => {
   await withLauncher({ patch: [quickTurns, () => (window.__featuredOffers = 3)] }, async ({ page, nav, until }) => {
     assert.equal(await page.locator('#tb-plus').count(), 0, 'the title bar has no Hammer+ button');
     await nav('Sklep');
     await until(() => document.querySelectorAll('.shop-banner .sb-slide').length === 3);
     assert.equal(await page.locator('.shop-banner .sb-dot').count(), 3);
     assert.equal(await page.locator('.shop-banner .sb-slide[aria-hidden="true"]').count(), 2, 'only the slide on shows to a screen reader');
-    // the banner stands above the page's own head; the balance and „Odśwież” stay in the head
-    assert.equal(await page.locator('.shop-wallet').count(), 1);
-    assert.equal(await page.locator('.page-head .btn.icon[aria-label="Odśwież Sklep"]').count(), 1);
     // it turns by itself (every 10 s – 300 ms here)
     await page.evaluate(`window.__slideOn = ${slideOn}`);
     const first = await page.evaluate(slideOn);
@@ -1447,16 +1240,15 @@ ui('Sklep: the featured offers turn in the banner at the top with dots, stop und
     await until(() => document.querySelector('.shop-banner.fallback'));
     assert.equal(await page.locator('.shop-banner .sb-dot').count(), 0);
     await page.locator('.shop-banner .btn', { hasText: 'Zobacz Hammer+ i młotki' }).click();
-    await until(() => document.querySelector('.shop-tab.on')?.dataset.tab === 'hammers' && document.querySelector('.sm-plus-card'));
-    await page.locator('.shop-banner .link-btn', { hasText: 'Co daje Hammer+?' }).click();
+    await until(() => HS.nav.current() === 'money' && document.querySelector('.sm-plus-card'));
+    await page.locator('.sm-plus-card .link-btn', { hasText: 'Co daje Hammer+?' }).click();
     await until(() => document.querySelector('.plus-page'));
   });
 });
 
 ui('Sklep → „Hammer+ i młotki”: no „Masz kod?” card – the code goes in the window before paying, a creator code there lowers the price, goes along to Stripe and starts „Wspieraj twórcę”; „Zaproś znajomego” stands where the card was', async () => {
   await withLauncher({}, async ({ page, nav, until }) => {
-    await nav('Sklep');
-    await page.locator('.shop-tab[data-tab="hammers"]').click();
+    await nav('Hammer+ i młotki');
     await until(() => document.querySelectorAll('.sm-plan[data-plan]').length === 4 && document.querySelectorAll('.sm-offer[data-offer]').length === 4 && document.querySelectorAll('.shop-pack[data-pack]').length === 3);
     assert.equal(await page.locator('.shop-money .shop-code').count(), 0, 'no promo code card on the tab any more („Mam kod” takes Hammer+ and młotki only)');
     // „Zaproś znajomego” in the side column: +1 day of Hammer+ (this account has no Hammer+ forever)
@@ -1528,8 +1320,7 @@ ui('Sklep → „Hammer+ i młotki”: no „Masz kod?” card – the code goes
 
 ui('Sklep → „Hammer+ i młotki”: „Mam kod” right above „Zaproś znajomego” takes a Hammer+ code and a code for młotki – any other code is told where it goes', async () => {
   await withLauncher({}, async ({ page, nav, until }) => {
-    await nav('Sklep');
-    await page.locator('.shop-tab[data-tab="hammers"]').click();
+    await nav('Hammer+ i młotki');
     await until(() => document.querySelector('.sm-side .sm-mycode-card'));
     assert.equal(await page.evaluate(() => document.querySelector('.sm-side .sm-mycode-card').nextElementSibling?.classList.contains('refer-card')), true, 'right above „Zaproś znajomego”');
     assert.match(await page.locator('.sm-mycode-card').innerText(), /Mam kod[\s\S]*kod na Hammer\+ albo na młotki[\s\S]*Trafi na konto: HammerGracz/);
@@ -1577,12 +1368,12 @@ ui('Sklep → „Hammer+ i młotki”: „Mam kod” right above „Zaproś znaj
     await page.locator('.modal .cg').waitFor();
     assert.match(await page.locator('.modal .cg-list').innerText(), /\+500 młotków[\s\S]*Hammer\+ na 30 dni/);
     assert.equal(await page.locator('.modal-foot .btn', { hasText: 'Do Sklepu' }).count(), 0);
-    assert.equal(await page.locator('.modal-foot .btn', { hasText: 'Do szafy' }).count(), 1);
+    assert.equal(await page.locator('.modal-foot .btn', { hasText: 'Do Szafy' }).count(), 1);
     await page.locator('.modal-foot .btn', { hasText: 'Super!' }).click();
     await until(() => !document.querySelector('.modal') && document.querySelector('.sm-mycode-card .sm-mycode-got:not([hidden])')?.textContent.startsWith('Kod-prezent:'));
     // Skórka → „Mam kod” sends a Hammer+ code here
     await page.locator('.sm-mycode-hint .link-btn').click();
-    await until(() => document.querySelector('.wr-tab.on')?.dataset.tab === 'codes');
+    await until(() => document.querySelector('.wd-code.on'));
     await page.locator('.code-redeem .input').fill('HP1.abc');
     await until(() => /To kod Hammer\+ – wpisz go w Sklep → „Hammer\+ i młotki” → „Mam kod”/.test(document.getElementById('toasts')?.innerText ?? ''));
     assert.equal(await page.locator('.code-redeem .input').inputValue(), '');
@@ -1591,8 +1382,7 @@ ui('Sklep → „Hammer+ i młotki”: „Mam kod” right above „Zaproś znaj
 
 ui('Sklep → „Hammer+ i młotki”: a monthly offer says it renews before Stripe; its subscription shows with „Anuluj subskrypcję” and „Wznów”', async () => {
   await withLauncher({ width: 1040, height: 660 }, async ({ page, nav, until }) => {
-    await nav('Sklep');
-    await page.locator('.shop-tab[data-tab="hammers"]').click();
+    await nav('Hammer+ i młotki');
     await until(() => document.querySelectorAll('.sm-offer[data-offer]').length === 4);
     assert.equal(await page.locator('.sm-subs-card').count(), 0, 'no subscription yet');
     await page.locator('.sm-offer[data-offer="o0000000002"] .btn.gold').click();
@@ -1707,106 +1497,6 @@ ui('Znajomi → „Dołącz do gry” for a friend with an older launcher: no ve
 });
 
 /* ── the wardrobe (22 December): clothes, a thing on the face and the back, an aura – Skórka → Dodatki and the Sklep's shelves ── */
-ui('Skórka → Dodatki: three groups – Ubrania, Dodatki, Efekty; clothes go on the figure, „Na sobie” counts them by group, the smallest window holds it all', async () => {
-  await withLauncher({ width: 1040, height: 660 }, async ({ page, nav, until }) => {
-    await page.evaluate(() => window.__plus(true));
-    await nav('Skórka');
-    await page.locator('.wr-tab[data-tab="extras"]').click();
-    // the clothes are open first: four places, the shirts under them (24 and „Bez koszulki”)
-    await until(() => document.querySelectorAll('.hcos-group').length === 3 && document.querySelector('.hcos-group.on')?.dataset.group === 'clothes');
-    const places = () => page.locator('.hcos-slot').evaluateAll((els) => els.map((el) => el.dataset.slot));
-    assert.deepEqual(await places(), ['shirt', 'pants', 'shoes', 'hands']);
-    assert.equal(await page.locator('.hcos-grid .hcos').count(), 25);
-    // Hammer+'s set: the first four are open, the other twenty carry their price
-    assert.deepEqual(await page.locator('.hcos-grid .hcos:not(.locked)').evaluateAll((els) => els.map((el) => el.dataset.cosmetic)), ['shirt:none', 'hoodie', 'suit', 'leather', 'tracksuit']);
-    assert.equal(await page.locator('.hcos-grid .hcos.locked .hm-amt').count(), 20);
-    await page.locator('.hcos[data-cosmetic="hoodie"]').click();
-    await until(() => document.querySelector('.hcos.on[data-cosmetic="hoodie"]'));
-    await page.locator('.hcos-slot[data-slot="pants"]').click();
-    await page.locator('.hcos[data-cosmetic="jeans"]').click();
-    await until(() => document.querySelector('.hcos.on[data-cosmetic="jeans"]'));
-    // „Na sobie”: the group's line counts and names them, the buttons of the two places are lit (and the cape's)
-    await until(() => document.querySelector('.worn-line[data-group="clothes"] .worn-cap-top i')?.textContent === '2 / 4');
-    assert.match(await page.locator('.worn-line[data-group="clothes"] small').innerText(), /Bluza Hammer · Jeansy/);
-    assert.deepEqual(await page.locator('.worn-line[data-group="clothes"] .worn-row.on').evaluateAll((els) => els.map((el) => [el.dataset.worn, el.title])), [['shirt', 'Koszulka · Bluza Hammer'], ['pants', 'Spodnie · Jeansy']]);
-    assert.equal(await page.locator('.hcos-group[data-group="clothes"] > i').innerText(), '2 / 4');
-    // the figure wears them: both previews got the room Dodatki need (taller than the plain 34 skin pixels)
-    await until(() => [...document.querySelectorAll('.skin-stage canvas')].every((c) => c.height / c.width > 34 / 18 + 0.2) && document.querySelectorAll('.skin-stage canvas').length === 2);
-    // a place of another group: its button in „Na sobie” opens that group on it
-    await page.locator('.worn-row[data-worn="aura"]').click();
-    await until(() => document.querySelector('.hcos-group.on')?.dataset.group === 'effects' && document.querySelector('.hcos-slot.on')?.dataset.slot === 'aura');
-    assert.deepEqual(await places(), ['halo', 'aura', 'trail']);
-    await page.locator('.hcos[data-cosmetic="stars"]').click();
-    await until(() => document.querySelector('.worn-line[data-group="effects"] .worn-cap-top i')?.textContent === '1 / 3');
-    // the middle group has the cape's button too (it opens the Peleryny tab), six places of its own
-    await page.locator('.hcos-group[data-group="extras"]').click();
-    assert.deepEqual(await places(), ['hat', 'face', 'neck', 'back', 'wings', 'pet']);
-    assert.deepEqual(await page.locator('.worn-line[data-group="extras"] .worn-row').evaluateAll((els) => els.map((el) => el.dataset.worn)), ['cape', 'hat', 'face', 'neck', 'back', 'wings', 'pet']);
-    // a thing outside the set opens the Sklep's window with its price – nothing is put on
-    await page.locator('.hcos-slot[data-slot="back"]').click();
-    await page.locator('.hcos.locked[data-cosmetic="quiver"]').click();
-    await page.locator('.modal .shop-buy').waitFor();
-    assert.match(await page.locator('.modal .shop-buy').innerText(), /Kołczan[\s\S]*Na plecy/);
-    await page.keyboard.press('Escape');
-    await page.locator('.modal').waitFor({ state: 'detached' });
-    assert.equal(await page.locator('.worn-row.on[data-worn="back"]').count(), 0);
-    // nothing sticks out of the smallest window
-    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.skin-page *')].filter((el) => el.getBoundingClientRect().right > innerWidth + 1).map((el) => el.className)), []);
-  });
-});
-
-ui('Sklep: the wardrobe stands on three shelves – Ubrania, Akcesoria, Aury; a thing of Hammer+\'s set is „Masz w Hammer+”, the rest is half price; English names', async () => {
-  await withLauncher({}, async ({ page, nav, until }) => {
-    await nav('Sklep');
-    await until(() => document.querySelector('.shop-tab[data-tab="clothes"]'));
-    const counts = await page.locator('.shop-tab').evaluateAll((els) => Object.fromEntries(els.map((el) => [el.dataset.tab, el.querySelector('i')?.textContent ?? ''])));
-    assert.deepEqual([counts.clothes, counts.gear, counts.aura, counts.hat, counts.pet, counts.wings, counts.halo, counts.trail], ['64', '36', '12', '32', '25', '15', '12', '16']);
-    await page.locator('.shop-tab[data-tab="clothes"]').click();
-    await until(() => document.querySelectorAll('.shop-item').length === 64);
-    // shirts, then trousers, then shoes – each says what it is and costs its kind's price
-    const tile = (key) => page.locator(`.shop-item[data-key="${key}"]`).innerText();
-    assert.match(await tile('shirt/hoodie'), /Bluza Hammer[\s\S]*Koszulka \/ bluza[\s\S]*500/);
-    assert.match(await tile('pants/hakama'), /Hakama[\s\S]*Spodnie[\s\S]*400[\s\S]*200/);
-    assert.match(await tile('shoes/wingedshoes'), /Skrzydlate sandały[\s\S]*Buty[\s\S]*250[\s\S]*125/);
-    // … then what goes on the hands; a thing for the neck stands with the accessories
-    assert.match(await tile('hands/watch'), /Zegarek i bransoletka[\s\S]*Na dłonie[\s\S]*250[\s\S]*125/);
-    // the window of one thing: on the player's skin from the front and from behind
-    await page.locator('.shop-item[data-key="shirt/puffer"]').click();
-    await page.locator('.modal .shop-buy').waitFor();
-    await until(() => document.querySelectorAll('.modal .shop-stage .skin-view').length === 2);
-    assert.match(await page.locator('.modal .shop-buy').innerText(), /Puchówka[\s\S]*Leży na tułowiu i rękach Twojej skórki/);
-    await page.keyboard.press('Escape');
-    await page.locator('.modal').waitFor({ state: 'detached' });
-    // with Hammer+: the set's four of each kind are not sold, the rest shows the lower price
-    await page.evaluate(() => window.__plus(true));
-    await until(() => /Masz w Hammer\+/.test(document.querySelector('.shop-item[data-key="shirt/hoodie"]')?.textContent ?? ''));
-    assert.equal(await page.locator('.shop-item', { hasText: 'Masz w Hammer+' }).count(), 16);
-    await page.locator('.shop-tab[data-tab="aura"]').click();
-    await until(() => document.querySelectorAll('.shop-item').length === 12);
-    assert.equal(await page.locator('.shop-item', { hasText: 'Masz w Hammer+' }).count(), 4);
-    assert.match(await tile('aura/firering'), /Krąg ognia[\s\S]*Aura[\s\S]*300/);
-    await page.locator('.shop-tab[data-tab="gear"]').click();
-    await until(() => document.querySelectorAll('.shop-item').length === 36);
-    assert.match(await tile('back/quiver'), /Kołczan[\s\S]*Na plecy/);
-    assert.match(await tile('neck/medal'), /Medal[\s\S]*Na szyję[\s\S]*250/);
-  });
-  await withLauncher({ lang: 'en' }, async ({ page, nav, until }) => {
-    await nav('Shop');
-    await page.locator('.shop-tab[data-tab="clothes"]').click();
-    await until(() => document.querySelectorAll('.shop-item').length === 64);
-    await translated(page);
-    assert.match(await page.locator('.shop-item[data-key="shirt/leather"]').innerText(), /Leather jacket[\s\S]*Shirt \/ hoodie/);
-    assert.match(await page.locator('.shop-tab[data-tab="gear"]').innerText(), /Accessories/);
-    await nav('Skin');
-    await page.locator('.wr-tab[data-tab="extras"]').click();
-    await until(() => document.querySelectorAll('.hcos-group').length === 3);
-    await translated(page);
-    assert.deepEqual(await page.locator('.hcos-group b').allInnerTexts(), ['Clothes', 'Cosmetics', 'Glow']);
-    assert.deepEqual(await page.locator('.hcos-slot b').allInnerTexts(), ['Shirt', 'Trousers', 'Shoes', 'On the hands']);
-    assert.equal(await page.locator('.hcos[data-cosmetic="spacesuit"] > b').innerText(), 'Space suit');
-  });
-});
-
 /* ── „Edycja limitowana” (js/limited.js) ── */
 ui('Edycje limitowane: the countdown in words – days and hours, hours and minutes, the last hour in minutes; warmer on the last day; Polish plurals and English', async () => {
   const said = async (lang) => {
@@ -1846,76 +1536,6 @@ ui('Edycje limitowane: the countdown in words – days and hours, hours and minu
   assert.equal((await said('en')).shown, 'Ends in 2 days 5 h');
 });
 
-ui('Sklep → „Limitowane”: the shelf at the top, the window says until when, bought it is „Twoja od…”; nothing limited – no shelf and no tab', async () => {
-  const HOUR = 3_600_000;
-  await withLauncher({}, async ({ page, nav, until }) => {
-    await nav('Sklep');
-    await page.locator('.shop-items .shop-item').first().waitFor();
-    assert.equal(await page.locator('.shop-limited, .shop-tab[data-tab="limited"], .shop-badge.lim').count(), 0, 'as before while nothing is limited');
-    await page.evaluate((H) => window.__limited({ 'wings/galaxy': { until: Date.now() + 53 * H + 30_000 }, 'hat/pirate': { from: Date.now() + H, until: Date.now() + 80 * H }, 'pet/unicorn': { until: Date.now() - H } }), HOUR);
-    const shelf = page.locator('.shop-limited');
-    await shelf.waitFor();
-    assert.deepEqual(await shelf.locator('.shop-item').evaluateAll((x) => x.map((e) => e.dataset.key)), ['wings/galaxy'], 'only what can be got now');
-    assert.match(await shelf.innerText(), /Limitowane[\s\S]*LIMITOWANA[\s\S]*Galaktyczne skrzydła[\s\S]*700[\s\S]*Jeszcze\s+2 dni 5 h/i);
-    await page.locator('.shop-tab[data-tab="pet"]').click();
-    assert.equal(await page.locator('.shop-item[data-key="pet/unicorn"]').count(), 0, 'what is over is on no shelf');
-    await page.locator('.shop-tab[data-tab="limited"]').click();
-    assert.equal(await page.locator('.shop-items .shop-item').count(), 1);
-    await page.locator('.shop-item[data-key="wings/galaxy"]').click();
-    const box = page.locator('.modal .lim-box');
-    assert.match(await box.innerText(), /Do kupienia do \d+ \p{L}+( \d{4})?, \d\d:\d\d[\s\S]*Potem mają ją tylko ci, którzy zdążyli\.[\s\S]*2 dni 5 h/u);
-    await page.locator('.modal .btn.primary', { hasText: 'Kup za' }).click();
-    await page.locator('.modal .lim-box.own').waitFor();
-    assert.match(await page.locator('.modal .lim-box.own').innerText(), /Twoja od \d+ \p{L}+ \d{4}/u);
-    await page.locator('.modal-head button').click();
-    // the wardrobe: the player's own says so with the day; one that is over has no price and no „Kup”; one to come waits
-    await page.evaluate(() => window.HS.skinUi.open('extras', 'wings'));
-    const mine = page.locator('.hcos[data-cosmetic="galaxy"]');
-    await mine.waitFor();
-    await until(() => document.querySelector('.hcos[data-cosmetic="galaxy"] .lim-mark.own'));
-    assert.match(await mine.innerText(), /Od \d+ \p{L}+\s+Limitowana/u);
-    assert.match(await mine.getAttribute('title'), /^Edycja limitowana – masz ją od /);
-    await page.evaluate(() => window.HS.skinUi.open('extras', 'pet'));
-    const gone = page.locator('.hcos[data-cosmetic="unicorn"]');
-    await until(() => /Już niedostępna/.test(document.querySelector('.hcos[data-cosmetic="unicorn"]')?.innerText ?? ''));
-    assert.doesNotMatch(await gone.innerText(), /800|Hammer\+/);
-    await gone.click();
-    await page.locator('.modal .lim-box.over').waitFor();
-    assert.match(await page.locator('.modal').innerText(), /Już niedostępna[\s\S]*Mają ją tylko ci, którzy zdążyli\./);
-    assert.deepEqual(await page.locator('.modal-foot button').allInnerTexts(), ['Zamknij'], 'no dead „Kup”');
-    await page.locator('.modal-head button').click();
-    await page.evaluate(() => window.HS.skinUi.open('extras', 'hat'));
-    await until(() => /Wkrótce/.test(document.querySelector('.hcos[data-cosmetic="pirate"]')?.innerText ?? ''));
-    await page.locator('.hcos[data-cosmetic="pirate"]').click();
-    assert.match(await page.locator('.modal .lim-box.waits').innerText(), /Wkrótce – od /);
-  });
-});
-
-ui('A page left open past the end: the shelf and the open window change by themselves, by the website\'s clock, and the Sklep is asked again', async () => {
-  await withLauncher({}, async ({ page, nav, until }) => {
-    await nav('Sklep');
-    await page.locator('.shop-items .shop-item').first().waitFor();
-    // this computer's clock is an hour behind: the website's end is an hour and two seconds ahead of it
-    await page.evaluate(() => {
-      const st = window.__limited({ 'wings/galaxy': { until: Date.now() + 3_602_000 } });
-      const send = (skew) => window.__emit('hammers:update', { ...st, skew });
-      send(3_600_000);
-      window.__asked = 0;
-      const refresh = window.hs.hammers.refresh;
-      window.hs.hammers.refresh = async (...args) => ((window.__asked += 1), window.__limited({ 'wings/galaxy': { until: Date.now() - 1 } }), refresh(...args));
-    });
-    await page.locator('.shop-limited .shop-item[data-key="wings/galaxy"]').click();
-    await page.locator('.modal .btn.primary', { hasText: 'Kup za' }).waitFor();
-    assert.match(await page.locator('.modal .lim-box-left').innerText(), /1 min/);
-    await page.locator('.modal .lim-box.over').waitFor();
-    assert.equal(await page.locator('.modal .btn', { hasText: 'Kup za' }).count(), 0);
-    assert.equal(await page.locator('.shop-limited').count(), 0, 'the shelf is gone too');
-    assert.equal(await page.evaluate(() => window.__asked), 0, 'before the Sklep was asked');
-    await page.waitForFunction(() => window.__asked >= 1, null, { timeout: 30_000 });
-    await until(() => document.querySelector('.modal .lim-box.over'));
-  });
-});
-
 ui('Polecane serwery: „Serwer specjalny” first in a golden frame with a light, the bumped one right under it', async () => {
   const special = () => (window.__featured = [
     { id: 'zloty', name: 'Złota Kraina', address: 'mc.zlota-kraina.pl', description: 'Partner z ramką.', tags: ['partner'], icon: null, mc: '1.21.4', loader: 'fabric', pack: null, special: true },
@@ -1935,12 +1555,6 @@ ui('Polecane serwery: „Serwer specjalny” first in a golden frame with a ligh
     await page.locator('.server-row').first().waitFor();
     const at0 = await page.evaluate(() => { const box = (q) => { const r = document.querySelector(q).getBoundingClientRect(); return [r.top, r.bottom, r.width]; }; return { gold: box('.feat.special'), grid: box('.feat-grid'), own: box('.server-row'), page: box('.split-page')[2] }; });
     assert.ok(at0.gold[1] <= at0.grid[0] && at0.gold[1] <= at0.own[0] && Math.abs(at0.gold[2] - at0.page) < 2, JSON.stringify(at0));
-    // (measured inside the page in one go: the cards are drawn anew with every ping answer)
-    await until(() => {
-      const grid = document.querySelector('.feat-grid');
-      const card = grid?.querySelector('.feat.special');
-      return Boolean(card) && Math.abs(card.getBoundingClientRect().width - grid.getBoundingClientRect().width) < 2; // the whole width
-    });
     // the light runs round
     const turn = () => page.evaluate(() => getComputedStyle(document.querySelector('.feat.special .fx-ring i')).transform);
     const at = await turn();

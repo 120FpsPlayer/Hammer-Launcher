@@ -452,6 +452,7 @@
       refreshForge();
       bus.emit('looks');
       draw();
+      pose();
     }
     const refreshForge = () =>
       Promise.resolve()
@@ -960,7 +961,6 @@
       if (res.kind === 'cape' || res.kind === 'cosmetic') note = res.res?.note ?? null;
       await reloadLooks();
       HS.toast('ok', `Założono „${item.name}”.`);
-      pose();
       dressed();
       return true;
     }
