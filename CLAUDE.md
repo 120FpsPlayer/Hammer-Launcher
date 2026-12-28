@@ -1653,6 +1653,19 @@ AI panel („Jarvis”) begins with nothing else.
     - **Kuźnia**: the place of the words (`at` = [along −100…100, across −100…100, size 70…130], free; one table for launcher and mod: `forgecolor.js` `PLACES` = `ItemMesh` `PLACES`, tied by a test; they
       never leave the item), „Przywróć wygląd” (no młotki back, what was paid for stays paid) and `locked`: what came with a code cannot be reforged (`shop.codeKeys` – also with Hammer+ forever).
     - **Title „Hammer+”** (`title_plus`, `codes.PLUS_TITLES`): the one title Hammer+ gives, only while it runs; never sold, earned, given or in a code. 36 titles in all with „CEO” and the seasons'.
+  - **Faster everywhere, the look untouched** (the owner, 28 December: „musisz wszystko zrobić szybsze, żeby nie lagowało tak podczas wszystkich ładowań … ale żeby ciągle był taki sam”).
+    What it was, and what must stay so:
+    - **GRAJ**: @xmcl read some 4000 files of the game from end to end before every start. `src/main/filecheck.js` writes a check that went well down (`versions/<id>/.hammer-files.json`: sizes and times of the libraries
+      and the jar); after that it only looks whether everything is there (3–5 s → 0.2–0.5 s here, warm disk). The long check comes back after a crash or a failed start (`forget`), after „Napraw instancję”, when anything
+      differs, every 30 days. The window no longer waits for `getGPUInfo` (up to 2.5 s on Windows): only channels in `ASKS_GPU` (`main.js`) do – a new channel that uses the card's name belongs there.
+    - **The launcher's window**: every picture of the embers or the figure has the graphics card draw the whole window again, and the blur under the glass is ~85 % of that. So: as few pictures as possible. The figure
+      draws 30 a second when calm, the embers ride along (`HS.scene.along`), 16 a second behind pages of text; CSS animations of `background-position`, `box-shadow`, `left` are never left to the browser – `SHINES` /
+      `SWEEPS` in `js/scene.js` move them in the embers' beat and stop them while they rest (**a new infinite animation of that kind belongs in that list**). WebGL programs are compiled without holding the window (`warm()`).
+    - **The mod**: `GfxImpl` (1.21.6+) joins shapes that follow each other into one – the game compares every element with all before it, a letter each was a third of the frame. `ui/Baked` keeps finished plates of glass
+      (the key is everything a shape is made of: **a new input of a plate must go into its key**, `BakedTest`); the HUD's blur is made at most 70 times a second; the HUD costs ~30 µs instead of ~200 (warm, no drawing).
+      `ClassWarmup` learns which classes a world needs (`config/hammerclient/classes.gz`, 20 s into a world, per set of mods) and loads them in the background from the next start on; `core/Warmup` reads our
+      files ahead (no class it initialises may need another one that needs it back – two threads would wait for each other for ever). `LoadingPainter.pace`: while the game loads, a picture every 33 ms and the
+      rest of the time for the loading; `quicker`: the finished loading screen goes in under a second instead of two. `GameDress.covered`: the game's own background and blur are not drawn under a screen of ours.
   - His first film (kjega16) is blocked in this container's country – he has to send it as a file.
 - **License: all rights reserved, repository stays public** (the owner's final decision, 9 December – MIT, GPL and a
   private repository were all tried that day and dropped; „nie można nic kopiować”). `LICENSE.md` (Polish, then

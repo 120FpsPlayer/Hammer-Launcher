@@ -265,10 +265,18 @@ public final class Glass {
         Mesh m = M;
 
         // the shadow lies round the plate only – never under it, or see-through glass would turn grey
-        m.clear();
         float strength = Hammer.config().glassShadow / 40f * dark * alpha;
-        if (strength > 0.01f) shadow(m, x0, y0, w, h, r, Math.min(shadow * css, Math.min(w, h) * 1.4f + 6 * css), strength, Math.max(3, steps * 2 / 3)); // (it is soft: fewer corners do)
-        d.mesh(m, null);
+        if (strength > 0.01f) {
+            float size = Math.min(shadow * css, Math.min(w, h) * 1.4f + 6 * css);
+            Baked.key(1);
+            Baked.with(x0, y0, w, h);
+            Baked.with(r, size, strength, steps);
+            if (!Baked.draw(d, null)) {
+                m.clear();
+                shadow(m, x0, y0, w, h, r, size, strength, Math.max(3, steps * 2 / 3)); // (it is soft: fewer corners do)
+                Baked.draw(d, m, null);
+            }
+        }
 
         String picture = blurStep() > 0 ? d.g.glass() : null;
         if (picture != null) body(d, m, picture, x0, y0, w, h, r, l.light, alpha, css, steps);
@@ -284,11 +292,17 @@ public final class Glass {
         float deep = Math.min(9 * css, Math.min(w, h) * 0.32f);
         float bend = Math.min(12 * css, Math.min(w, h) * 0.45f);
         int full = argb(alpha, light), none = light & 0xFFFFFF;
+        boolean flipped = d.g.glassFlipped();
+        Baked.key(flipped ? 2 : 3);
+        Baked.with(x, y, w, h);
+        Baked.with(r, half, deep, bend);
+        Baked.with(d.shareX(0), d.shareX(1), d.shareY(0), d.shareY(1)); // (where on the screen it is: that part of the picture shows)
+        Baked.with(full);
+        if (Baked.draw(d, picture)) return;
         Mesh.outline(A, x, y, w, h, r, half, steps);
         Mesh.outline(B, x, y, w, h, r, -half, steps);
         Mesh.outline(C, x, y, w, h, r, -deep * 0.45f, steps);
         Mesh.outline(D, x, y, w, h, r, -deep, steps);
-        boolean flipped = d.g.glassFlipped();
         m.clear();
         for (int i = 0; i < A.n; i++) {
             int j = i + 1 == A.n ? 0 : i + 1;
@@ -312,7 +326,7 @@ public final class Glass {
             at(d, m, D, (i + 1) % D.n, 0, full, flipped);
             at(d, m, D, (i + 2) % D.n, 0, full, flipped);
         }
-        d.mesh(m, picture);
+        Baked.draw(d, m, picture);
     }
 
     private static void at(Draw d, Mesh m, Mesh.Outline o, int i, float bend, int color, boolean flipped) {
@@ -329,10 +343,12 @@ public final class Glass {
         return Math.max(0f, Math.min(1f, v));
     }
 
+    private static final float[] FAR = {0f, 0.22f, 0.5f, 1f};
+    private static final float[] DARKNESS = {0.52f, 0.30f, 0.10f, 0f};
+
     /** A soft shadow round a rounded rectangle, a little lower than it. */
     private static void shadow(Mesh m, float x, float y, float w, float h, float r, float size, float strength, int steps) {
-        float[] far = {0f, 0.22f, 0.5f, 1f};
-        float[] dark = {0.52f, 0.30f, 0.10f, 0f};
+        float[] far = FAR, dark = DARKNESS;
         float drop = size * 0.36f;
         Mesh.Outline in = A, out = B;
         Mesh.outline(in, x, y, w, h, r, 0, steps);
@@ -355,6 +371,15 @@ public final class Glass {
         r = Math.max(0, Math.min(r, Math.min(w, h) / 2f));
         int steps = Mesh.steps(r * d.unit());
         float line = Math.max(px, css * 1.05f);
+        Baked.key(4);
+        Baked.with(x0, y0, w, h);
+        Baked.with(r, px, css, base);
+        Baked.with(top);
+        Baked.with(c0);
+        Baked.with(c1);
+        Baked.with(c2);
+        Baked.with(rim);
+        if (Baked.draw(d, null)) return;
         Mesh m = M;
         m.clear();
         // the rim: a real pixel of soft edge, the line itself, then a glow that sinks into the glass
@@ -394,6 +419,6 @@ public final class Glass {
             m.corner(A.x[b], A.y[b], lit[b]);
             m.corner(A.x[c], A.y[c], lit[c]);
         }
-        d.mesh(m, null);
+        Baked.draw(d, m, null);
     }
 }

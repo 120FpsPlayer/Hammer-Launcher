@@ -84,6 +84,8 @@ public final class WorldMap {
     /** Tiles that have no file (so the disk is not asked again). */
     private static final java.util.Set<Long> missing = new java.util.HashSet<>();
     private static final Map<Long, Long> scanned = new HashMap<>();
+    /** Nothing round the player's chunk is to be read before this. */
+    private static long quietUntil, quietAt;
     private static int cursor;
     private static int caveY = Integer.MAX_VALUE;
     private static long lastSave;
@@ -167,8 +169,11 @@ public final class WorldMap {
         int pcx = (int) Math.floor(g.x()) >> 4;
         int pcz = (int) Math.floor(g.z()) >> 4;
         long now = System.currentTimeMillis();
+        long at = key(pcx, pcz);
+        boolean rest = now < quietUntil && at == quietAt && !scanned.isEmpty();
+        boolean read = false;
         long start = System.nanoTime();
-        for (int n = 0; n < SPIRAL.length; n++) {
+        for (int n = 0; n < SPIRAL.length && !rest; n++) {
             int[] o = SPIRAL[cursor];
             cursor = (cursor + 1) % SPIRAL.length;
             int cx = pcx + o[0];
@@ -176,9 +181,14 @@ public final class WorldMap {
             long ck = key(cx, cz);
             Long last = scanned.get(ck);
             if (last != null && now - last < 0) continue;
+            read = true;
             int state = scanChunk(p, cx, cz, fromY);
             scanned.put(ck, now + (state < 0 ? RETRY_MS : RESCAN_MS));
             if (System.nanoTime() - start > BUDGET_NS) break;
+        }
+        if (!rest && !read) {
+            quietUntil = now + 250; // all of it is known: looked through again a moment later, not with every frame
+            quietAt = at;
         }
         if (scanned.size() > 20_000) scanned.clear();
         if (now - lastSave > SAVE_MS) {

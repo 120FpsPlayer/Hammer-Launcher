@@ -216,10 +216,12 @@ public abstract class Setting<T> {
         public final boolean allowChroma;
         /** The rainbow needs Hammer+ (the colour itself does not). */
         public boolean chromaPremium;
+        private final String chromaKey; // (asked for with every colour of every frame)
 
         public Color(Module m, String id, int def, boolean allowChroma) {
             super(m, id, def);
             this.allowChroma = allowChroma;
+            chromaKey = id + ".chroma";
         }
 
         public Integer get() {
@@ -231,7 +233,7 @@ public abstract class Setting<T> {
         }
 
         public boolean chroma() {
-            return chromaAllowed() && values().get(id + ".chroma") instanceof Boolean b && b;
+            return chromaAllowed() && values().get(chromaKey) instanceof Boolean b && b;
         }
 
         /** Whether the rainbow can be switched on right now. */
@@ -240,7 +242,7 @@ public abstract class Setting<T> {
         }
 
         public void setChroma(boolean on) {
-            values().put(id + ".chroma", on);
+            values().put(chromaKey, on);
             Hammer.config().markDirty();
         }
 

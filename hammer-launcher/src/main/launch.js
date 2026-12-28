@@ -9,7 +9,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { EventEmitter } = require('node:events');
-const { launch, createMinecraftProcessWatcher } = require('@xmcl/core');
+const { launch, LaunchPrecheck, createMinecraftProcessWatcher } = require('@xmcl/core');
 const { recommendMemory, initialMemory, effectivePreset, jvmArgs, memoryFromCustom } = require('./jvm');
 const { analyze } = require('./crash');
 const { culprit, explain } = require('./crashmod');
@@ -208,6 +208,12 @@ const STUMBLED = /ConcurrentModificationException\n(?:\s+at .*\n){1,6}?\s+at org
 const STUMBLE_MS = 180_000; // only a game that is still starting: nobody has played yet
 
 /**
+ * The game's process. @xmcl would read the jar and all libraries from end to end once more before it – they were looked at a
+ * moment ago (installer.js, filecheck.js).
+ */
+const start = (options) => launch({ prechecks: [LaunchPrecheck.checkNatives, LaunchPrecheck.linkAssets], ...options });
+
+/**
  * Keeps track of running games. Events:
  *   log    { instanceId, line, stream }
  *   again  { instanceId } – the game stumbled at its start (STUMBLED) and was started once more, by itself
@@ -218,7 +224,7 @@ const STUMBLE_MS = 180_000; // only a game that is still starting: nobody has pl
  *          error goes to the caller of start())
  */
 class GameManager extends EventEmitter {
-  constructor({ launchFn = launch, setPriority = os.setPriority, ending = {} } = {}) {
+  constructor({ launchFn = start, setPriority = os.setPriority, ending = {} } = {}) {
     super();
     this.launchFn = launchFn;
     this.setPriority = setPriority;

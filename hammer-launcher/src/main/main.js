@@ -44,6 +44,8 @@ if (!app.requestSingleInstanceLock()) {
   let services = null;
   let presence = null;
   let gpu = null;
+  let gpuKnown = Promise.resolve();
+  const ASKS_GPU = /^(system|optimizer|shaders|benchmark|social:r(anking|eport)|game:launch)/; // (the channels whose answer depends on it)
   let tray = null;
   // The app icon (the voxel hammer on a dark tile). Windows gets the .ico: its 16/24/32 px sizes are hand-drawn pixel art,
   // so the taskbar and Alt+Tab stay sharp instead of a blurred 256 px picture.
@@ -765,6 +767,7 @@ if (!app.requestSingleInstanceLock()) {
     ipcMain.handle(channel, async (event, ...args) => {
       if (event.senderFrame?.url && !event.senderFrame.url.startsWith('file://')) return { ok: false, error: 'Niedozwolone źródło.' };
       try {
+        if (ASKS_GPU.test(channel)) await gpuKnown;
         return { ok: true, data: await fn(...args) };
       } catch (err) {
         return { ok: false, error: err?.message ?? String(err) };
@@ -1283,9 +1286,9 @@ if (!app.requestSingleInstanceLock()) {
       .catch(() => {
         gpu = null;
       });
-    // The window never waits long for the graphics driver: with one that answers late (or never) the launcher opens
-    // all the same, and the card's name arrives when it arrives.
-    await Promise.race([gpuAsked, new Promise((resolve) => setTimeout(resolve, 2500))]);
+    // The window does not wait for the graphics driver (on Windows it may take two seconds to answer): only what asks about the
+    // card does – Więcej FPS, shaders, a start (handle) – and not for ever: one that never answers is an unknown card.
+    gpuKnown = Promise.race([gpuAsked, new Promise((resolve) => setTimeout(resolve, 2500))]);
     registerProtocol();
     setupServices();
     registerIpc();

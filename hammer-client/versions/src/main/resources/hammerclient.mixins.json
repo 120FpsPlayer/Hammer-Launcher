@@ -17,6 +17,7 @@
     "EarlyConnectMixin",
     "PingNameMixin",
     "EmoteMixin",
+    "EventLoopInvoker",
     "EntityMixin",
     "FillMixin",
     "FireMixin",

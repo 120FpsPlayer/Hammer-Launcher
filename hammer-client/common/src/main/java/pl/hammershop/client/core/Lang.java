@@ -10,6 +10,7 @@ import java.util.Map;
 
 /** Our texts: assets/hammerclient/lang/pl_pl.json for Polish players, en_us.json for everyone else. */
 public final class Lang {
+    private static final String PREFIX = "hammerclient.";
     private static final Map<String, String> TEXTS = new HashMap<>();
     private static String loaded = "";
 
@@ -29,7 +30,8 @@ public final class Lang {
         try (InputStream in = Lang.class.getResourceAsStream("/assets/hammerclient/lang/" + lang + ".json")) {
             if (in == null) return;
             for (Map.Entry<String, JsonElement> e : pl.hammershop.client.core.Json.parse(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject().entrySet()) {
-                TEXTS.put(e.getKey(), e.getValue().getAsString());
+                // (kept under the short name they are asked for by – hundreds of times a frame)
+                if (e.getKey().startsWith(PREFIX)) TEXTS.put(e.getKey().substring(PREFIX.length()), e.getValue().getAsString());
             }
         } catch (Exception e) {
             Log.warn("Nie udało się wczytać tłumaczeń " + lang, e);
@@ -37,14 +39,22 @@ public final class Lang {
     }
 
     public static boolean has(String key) {
-        return TEXTS.containsKey("hammerclient." + key);
+        return TEXTS.containsKey(key);
     }
 
     /** Text for "hammerclient.&lt;key&gt;"; each %s is replaced by the next argument. */
     public static String t(String key, Object... args) {
-        String s = TEXTS.get("hammerclient." + key);
+        String s = TEXTS.get(key);
         if (s == null) return key;
-        for (Object a : args) s = s.replaceFirst("%s", java.util.regex.Matcher.quoteReplacement(String.valueOf(a)));
-        return s;
+        if (args.length == 0) return s;
+        StringBuilder out = new StringBuilder(s.length() + 16);
+        int from = 0;
+        for (Object a : args) {
+            int at = s.indexOf("%s", from);
+            if (at < 0) break;
+            out.append(s, from, at).append(a);
+            from = at + 2;
+        }
+        return out.append(s, from, s.length()).toString();
     }
 }

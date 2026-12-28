@@ -22,7 +22,7 @@
    Slow computers lose 2, then the size, then every second frame – by themselves (see pace()).
 
    It costs nothing while a game runs: the loop stops when the picture is gone from the page, the window is hidden or
-   :root has fx-hold, and the context is let go a moment later; with less motion asked for by the system there is one
+   :root has fx-hold, and the context is let go a moment later (a minute later when only the page is another one); with less motion asked for by the system there is one
    still picture. No WebGL → `fallback()` (the flat figure) stands there instead. */
 (() => {
   const HS = window.HS;
@@ -33,7 +33,8 @@
   const PICS = 'assets/figure/textures.js';
   const CAPE = (id) => `assets/figure/capes/${id}.js`;
   const SEASON = (n) => `assets/figure/season-${n}.js`;
-  const RELEASE_MS = 1500;
+  const RELEASE_MS = 1500; // the window is hidden, or a game begins …
+  const KEEP_MS = 60_000; // … else the next page with a figure finds everything ready
   const TAU = Math.PI * 2;
   const DEG = Math.PI / 180;
   /** The floor: the feet of a standing figure (below the neck). */
@@ -1210,27 +1211,52 @@ void main() {
   /** 2: everything · 1: no shadows on itself · 0: no glow round things either, one pixel per point. slow: every second frame. */
   const tune = { quality: 2, slow: false, fixed: false };
 
+  /** The renderer when it is there; null: there is none yet – it is being made, and what waits for it is drawn then. */
   function renderer() {
     clearTimeout(releaseTimer);
     releaseTimer = 0;
     if (R) return R;
-    if (broken >= 3) return null;
+    if (broken < 3)
+      warm().then((r) => {
+        if (!r) return;
+        for (const st of stages) st.dirty = true;
+        kick();
+      });
+    return null;
+  }
+
+  let warming = null;
+  /**
+   * Makes the renderer without holding up the window. The graphics driver needs a good part of a second for the four programs
+   * when it sees them for the first time; asked for the result at once, the whole launcher would stand still that long. So all
+   * four are handed over first, and looked at only when the driver says they are done.
+   */
+  function warm() {
+    if (R) return Promise.resolve(R);
+    if (broken >= 3) return Promise.resolve(null);
+    return (warming ??= makeRenderer().finally(() => (warming = null)));
+  }
+
+  async function makeRenderer() {
     try {
       const canvas = canvasOf(16, 16);
       const opts = { alpha: true, antialias: true, depth: true, stencil: false, premultipliedAlpha: true, preserveDrawingBuffer: false, powerPreference: 'low-power' };
       const gl = canvas.getContext('webgl', opts) || canvas.getContext('experimental-webgl', opts);
       if (!gl) throw new Error('no WebGL');
-      const make = (vs, fs) => {
+      const begin = (vs, fs) => {
         const p = gl.createProgram();
-        for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
+        const shaders = [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]].map(([type, src]) => {
           const s = gl.createShader(type);
           gl.shaderSource(s, src);
           gl.compileShader(s);
-          if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s) || 'shader');
           gl.attachShader(p, s);
-        }
+          return s;
+        });
         gl.linkProgram(p);
-        if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p) || 'program');
+        return { p, shaders };
+      };
+      const make = ({ p, shaders }) => {
+        if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(shaders.map((s) => gl.getShaderInfoLog(s)).find(Boolean) || gl.getProgramInfoLog(p) || 'program');
         const out = { p, a: {}, u: {} };
         for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_ATTRIBUTES); i++) out.a[gl.getActiveAttrib(p, i).name] = gl.getAttribLocation(p, gl.getActiveAttrib(p, i).name);
         for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) out.u[gl.getActiveUniform(p, i).name] = gl.getUniformLocation(p, gl.getActiveUniform(p, i).name);
@@ -1253,7 +1279,13 @@ void main() {
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
         return { tex, fb, w, h: hh };
       };
-      const r = { canvas, gl, textures: new Map(), main: make(VERT, FRAG), blur: make(SCREEN_VERT, BLUR_FRAG), lay: make(SCREEN_VERT, LAY_FRAG), floor: make(FLAT_VERT, FLOOR_FRAG) };
+      const parallel = gl.getExtension('KHR_parallel_shader_compile');
+      const programs = [begin(VERT, FRAG), begin(SCREEN_VERT, BLUR_FRAG), begin(SCREEN_VERT, LAY_FRAG), begin(FLAT_VERT, FLOOR_FRAG)];
+      gl.flush();
+      const since = performance.now();
+      while (parallel && performance.now() - since < 8000 && !gl.isContextLost() && !programs.every(({ p }) => gl.getProgramParameter(p, parallel.COMPLETION_STATUS_KHR))) await new Promise((done) => setTimeout(done, 12));
+      const [main, blur, lay, floor] = programs.map(make);
+      const r = { canvas, gl, textures: new Map(), main, blur, lay, floor };
       r.depth = target(512, 512, false, true);
       r.shade = [target(128, 128, true, false), target(128, 128, true, false)];
       r.glow = [target(256, 256, true, true), target(256, 256, true, false)];
@@ -1297,7 +1329,13 @@ void main() {
   }
   const releaseSoon = () => {
     clearTimeout(releaseTimer);
-    releaseTimer = setTimeout(release, RELEASE_MS);
+    const from = performance.now();
+    const look = () => {
+      if (held() || performance.now() - from > KEEP_MS) return release();
+      releaseTimer = setTimeout(look, RELEASE_MS);
+      return undefined;
+    };
+    releaseTimer = setTimeout(look, RELEASE_MS);
   };
   function textureOf(r, pic) {
     const kept = r.textures.get(pic.canvas);
@@ -1747,6 +1785,12 @@ void main() {
       moving = true;
       drift(st);
       if (st.painted && (now < restTill || (tune.slow && odd))) continue;
+      // Standing and breathing it needs 30 pictures a second, not one with every beat of the screen: each of them makes the
+      // graphics card draw the whole window again, glass and all. Turned by hand, walking, playing an emote or looking
+      // after the mouse: up to 75.
+      const calm = !st.dragging && !st.back && Math.abs(st.push) < 0.0004 && !st.emote && st.pose !== 'walk' && now - mouse.at > 1500;
+      if (st.painted && now - st.shown < (calm ? 31 : 12.5)) continue;
+      st.shown = now;
       st.t0 ||= now - STILL;
       if (Math.abs(st.push) > 0.0004 && !st.dragging) {
         st.spin += st.push;
@@ -1759,6 +1803,7 @@ void main() {
       paint(st, now);
       drew = true;
     }
+    if (drew) HS.scene?.along?.(now); // the embers behind it move in the same picture
     if (moving && !held()) raf = requestAnimationFrame(tick);
     else rest();
   }
@@ -1910,7 +1955,7 @@ void main() {
           if (my !== run || gone) return;
           mine = { skin: opts.skin ?? now.skin, look: mine.fixed ? mine.look : (opts.look ?? now.look), fixed: mine.fixed };
         }
-        if (!renderer()) return flat();
+        if (!(await warm())) return flat();
         const skin = (await skinOf(mine.skin?.src)) ?? (await skinOf(mine.skin?.fallback ?? HS.shopUi?.mannequin?.()));
         if (!skin) return flat();
         const fig = await dress(skin, Boolean(mine.skin?.slim), mine.look ?? {});
@@ -2047,10 +2092,19 @@ void main() {
     stages: [...stages].map((st) => ({ painted: st.painted, wears: st.fig ? [...st.fig.pieces.map((p) => `${p.slot}/${p.item.id}`), ...(st.fig.cape ? ['cape'] : []), ...(st.fig.pet ? [`pet/${st.fig.pet.item.id}`] : []), ...[st.fig.main, st.fig.off].filter(Boolean).map((i) => `${i.slot}/${i.item.id}`), ...(st.fig.trail ? ['trail'] : [])] : null, slim: st.fig?.slim ?? null, spin: st.spin, size: [st.w, st.h], corners: frameData.count })),
     looping: Boolean(raf), held: held(),
   });
-  /** Can this computer draw it? (The context made for the answer is let go again when no figure follows.) */
+  let can = false;
+  /** Can this computer draw it? (Asked of a tiny context that is let go at once; the real one is made by warm().) */
   function works() {
-    const can = Boolean(renderer());
-    if (can && !stages.size) releaseSoon();
+    if (R || can) return broken < 3;
+    if (broken >= 3) return false;
+    try {
+      const gl = canvasOf(1, 1).getContext('webgl');
+      can = Boolean(gl);
+      gl?.getExtension('WEBGL_lose_context')?.loseContext();
+    } catch {
+      can = false;
+    }
+    if (can) warm().then(() => !stages.size && releaseSoon());
     return can;
   }
   HS.figure3d = {

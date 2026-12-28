@@ -36,6 +36,8 @@
   const known = (name) => (name && name !== 'isles' && META[name] ? name : FALLBACK);
   const src = (name) => `assets/scenes/${name}.webp`;
   let shown = null; // the picture's name
+  let looks = 0; // how often look() has asked, and when this page was opened
+  let opened = 0;
   let wanted = null; // the name that was asked for (it may be missing: then `shown` is the fallback)
 
   const moved = () => listeners.forEach((fn) => fn());
@@ -44,7 +46,12 @@
   function show(name, { lively = true } = {}) {
     wanted = name;
     root.dataset.scene = name ?? '';
-    root.classList.toggle('lively', lively);
+    if (root.classList.contains('lively') !== lively) {
+      root.classList.toggle('lively', lively);
+      restart();
+    }
+    looks = Math.min(looks, 4); // (another page: is it heavier to draw? – asked once it stands there)
+    opened = performance.now();
     const next = known(name);
     if (next === shown) return moved();
     shown = next;
@@ -103,6 +110,7 @@
 
   /* ── the embers: soft warm specks that rise and burn out; drawn once from a small picture of a glow each ── */
   const FRAME = 1000 / 24;
+  const CALM = 1000 / 16; // … behind pages of text, where they are only a faint glimmer
   const COUNT = 34; // in a 1366×768 window
   const g = canvas.getContext('2d');
   let w = 0;
@@ -149,10 +157,51 @@
     }
     g.globalAlpha = 1;
   }
+  let rode = 0; // when they last moved in a picture the figure drew anyway
+  /** The page's 3D figure (js/figure3d.js) has just drawn itself: the window is composed again as it is, so the embers move along. */
+  function along() {
+    if (!tick || performance.now() - last < 30) return;
+    rode = performance.now();
+    step();
+  }
   function frame() {
     if (still()) return stop();
+    if (performance.now() - rode < 90) return; // (they go with the figure)
+    step();
+    look();
+  }
+
+  /* A frame of ours makes the graphics card draw the whole window again, every pane of glass with its blur. One that needs
+     longer than two beats of the screen for that (a computer without a graphics card, a very old one) is asked less often –
+     what the window looks like stays the same, and everything else in it stays quick. */
+  const waits = [];
+  let every = 1;
+  function look() {
+    const from = performance.now();
+    if (looks >= 14 || from - opened < 1500) return;
+    looks += 1;
+    requestAnimationFrame(() => requestAnimationFrame((now) => {
+      if (document.hidden) return;
+      waits.push(now - from);
+      if (waits.length < 10) return;
+      const mid = waits.sort((a, b) => a - b)[5];
+      waits.length = 0;
+      const to = mid > 140 ? 6 : mid > 90 ? 4 : mid > 60 ? 2 : 1;
+      if (to === every) return;
+      every = to;
+      restart();
+    }));
+  }
+  const beat = () => (root.classList.contains('lively') ? FRAME : CALM) * every;
+  function restart() {
+    if (!tick) return;
+    clearInterval(tick);
+    tick = setInterval(frame, beat());
+  }
+  function step() {
+    shine();
     const now = performance.now();
-    const dt = Math.min(0.1, (now - last) / 1000);
+    const dt = Math.min(0.5, (now - last) / 1000);
     last = now;
     if (!root.classList.contains('embers')) return;
     for (const p of parts) {
@@ -168,7 +217,59 @@
     clearInterval(tick);
     tick = 0;
     root.classList.add('still');
+    // (only the background is to stand still: the shines go on by themselves)
+    freeze();
+    clearInterval(alone);
+    alone = state.settings?.themeMotion === false && !document.hidden && !document.documentElement.classList.contains('fx-hold') ? setInterval(shine, CALM) : 0;
   }
+
+  /* ── the shines and glows the page itself has to paint ──
+     A light running over the gold letters in the title bar, over a price, the glow round a reward that waits: CSS animations
+     of a background or a shadow, which the browser paints anew with every beat of the screen, on every page, all day – and
+     every such picture has the whole window composed again. Here they move with the embers instead, in the same pictures, and
+     not at all while they rest between two shines. What they look like is still written in the style sheets. */
+  const SHINES = { 'tb-glint': 0.62, 'fx-sheen': 0.55, 'sb-sheen': 0.64, 'codes-shine': 0.55, 'sn-glow': 0 }; // the share of its time each one rests, from its beginning
+  /** The light over the big buttons is moved by the graphics card itself, as smooth as the screen is – but it too rests more than half the time. */
+  const SWEEPS = { 'go-sheen': 0.58, 'feat-bump-sheen': 0.7 };
+  const shines = new Map(); // the animation → { el, name, since, resting }
+  let alone = 0;
+  function takeOver(a) {
+    const rests = SHINES[a.animationName] ?? SWEEPS[a.animationName];
+    if (rests === undefined || shines.has(a) || !a.effect?.target) return;
+    const time = a.effect.getComputedTiming().duration;
+    if (!(time > 0)) return;
+    a.pause();
+    shines.set(a, { el: a.effect.target, time, rests, sweeps: a.animationName in SWEEPS, since: performance.now() - (Number(a.currentTime) || 0), resting: null });
+  }
+  function shine() {
+    const now = performance.now();
+    for (const [a, s] of shines) {
+      if (!s.el.isConnected || a.playState === 'idle') {
+        shines.delete(a);
+        continue;
+      }
+      const at = (now - s.since) % s.time;
+      const resting = at < s.rests * s.time;
+      if (resting === s.resting && (resting || s.sweeps)) continue;
+      s.resting = resting;
+      if (s.sweeps) a.pause();
+      a.currentTime = resting ? 0 : at;
+      if (s.sweeps && !resting) a.play();
+    }
+  }
+  /** Nobody looks: nothing goes on by itself. */
+  function freeze() {
+    for (const [a, s] of shines) {
+      if (!s.sweeps || s.resting !== false) continue;
+      a.pause();
+      s.resting = null;
+    }
+  }
+  document.addEventListener('animationstart', (e) => {
+    if (!(e.animationName in SHINES || e.animationName in SWEEPS)) return;
+    for (const a of e.target.getAnimations({ subtree: Boolean(e.pseudoElement) })) takeOver(a);
+  });
+  document.getAnimations?.().forEach(takeOver); // (the title bar was there before this script)
   /** A reason to stand still came or went, or the look changed. */
   function sync() {
     // (a theme has particles of its own – js/themefx.js; the own picture and Hammer+'s animated backgrounds too)
@@ -178,10 +279,12 @@
       stop();
       return draw();
     }
+    clearInterval(alone);
+    alone = 0;
     root.classList.remove('still');
     if (tick) return draw();
     last = performance.now();
-    tick = setInterval(frame, FRAME);
+    tick = setInterval(frame, beat());
     draw();
   }
   new MutationObserver(sync).observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'data-theme', 'data-fx', 'data-accent'] });
@@ -205,6 +308,7 @@
     forPage,
     current: () => ({ name: shown, wanted, still: still() }),
     figure,
+    along,
     onResize(fn) {
       listeners.add(fn);
       return () => listeners.delete(fn);

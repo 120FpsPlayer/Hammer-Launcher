@@ -111,6 +111,16 @@ public final class LoadingPainter {
         //#endif
     }
 
+    /** Ours is painted over the whole of this screen. */
+    static boolean covers(Screen screen) {
+        if (!on()) return false;
+        if (screen instanceof ProgressScreen job) return !((ProgressScreenAccessor) job).isHammerStopped();
+        //#if MC < 1.21.9
+        if (screen instanceof net.minecraft.client.gui.screens.ReceivingLevelScreen) return true;
+        //#endif
+        return screen instanceof LevelLoadingScreen || screen instanceof ConnectScreen || screen instanceof net.minecraft.client.gui.screens.GenericMessageScreen;
+    }
+
     /** One of the game's loading screens has just been drawn: ours over it. */
     public static void paint(GuiGraphicsExtractor g, Screen screen) {
         if (!on()) return;
@@ -212,12 +222,52 @@ public final class LoadingPainter {
         }
     }
 
+    /** The game's loading picture is there and still loads (false: everything is ready, it only fades away). */
+    private static boolean working;
+    private static long lastFrame;
+    /** While the game reads its resources a frame every 33 ms is enough … */
+    private static final long FRAME = 33_000_000L;
+
+    /**
+     * … and the time between two frames goes to the loading. The game reads its resources on other threads, but every one of
+     * the hundred steps ends on this one – and there it waited until the next frame was drawn, which is up to 1/60 s each time.
+     * Here the steps are taken as they come in, until the next frame is due.
+     */
+    public static void pace(Minecraft mc) {
+        boolean now = working && on();
+        working = false; // (said again by the next frame of the picture)
+        long time = System.nanoTime();
+        if (!now) {
+            lastFrame = time;
+            return;
+        }
+        long due = lastFrame + FRAME;
+        if (time < due) ((pl.hammershop.client.fabric.mixin.EventLoopInvoker) mc).hammer$block(() -> System.nanoTime() >= due);
+        lastFrame = System.nanoTime();
+    }
+
+    private static long fadeSeen, fadeReal;
+
+    /**
+     * Once all is loaded the game keeps its picture for two more seconds – one the full bar, one the fading – and takes no
+     * click until it is gone. The same two seconds run by in under one here: the time the fading began, moved back a little
+     * more with every frame.
+     */
+    public static long quicker(long began, float times) {
+        if (began <= -1L || !on()) return began;
+        if (began != fadeSeen) fadeReal = began;
+        long now = Util.getMillis();
+        fadeSeen = Math.min(began, now - (long) ((now - fadeReal) * times));
+        return fadeSeen;
+    }
+
     /**
      * The game's start screen (fadeIn false) or the one while resource packs load has just been drawn. Its times: it
      * comes in half a second, and once all is loaded its bar goes for a second, then its ground fades for another.
      */
     public static void overlay(GuiGraphicsExtractor g, boolean fadeIn, float progress, long fadeInStart, long fadeOutStart) {
         if (!on()) return;
+        working = fadeOutStart <= -1L;
         long now = Util.getMillis();
         float out = fadeOutStart > -1L ? (now - fadeOutStart) / 1000f : -1f;
         if (out >= 1f) return; // only the ground is left, the screen underneath shows through it

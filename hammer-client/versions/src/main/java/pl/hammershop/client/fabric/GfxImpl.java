@@ -84,7 +84,17 @@ final class GfxImpl implements Gfx {
         return (double) mc.getWindow().getGuiScale();
     }
 
-    //#if MC >= 1.21.2
+    //#if MC >= 1.21.6
+    @Override
+    public void fill(int x1, int y1, int x2, int y2, int argb) {
+        gradient(x1, y1, x2, y2, argb, argb);
+    }
+
+    @Override
+    public void gradient(int x1, int y1, int x2, int y2, int argbTop, int argbBottom) {
+        quad(null, Math.min(x1, x2), Math.min(y1, y2), Math.max(x1, x2), Math.max(y1, y2), 0f, 0f, 0f, 0f, argbTop, argbBottom);
+    }
+    //#elif MC >= 1.21.2
     @Override
     public void fill(int x1, int y1, int x2, int y2, int argb) {
         next(DrawOrder.FILL);
@@ -135,9 +145,118 @@ final class GfxImpl implements Gfx {
     }
 
     //#if MC >= 1.21.6
+    // The game keeps every shape of the frame and compares each new one with all before it (which lie over each other?), so a
+    // thousand letters handed over one by one took milliseconds of every frame. Ours are joined first: shapes that follow each
+    // other with the same picture and the same clip, and lie close together – a line of text, the nine parts of a shadow, a
+    // plate with its edge – go to the game as one. What they look like and what lies on what stays the same.
+    private static final int ROOM = 1 << 14;
+    private float[] shapeXy = new float[1024];
+    private float[] shapeUv = new float[1024];
+    private int[] shapeColors = new int[512];
+    private int shapeCorners;
+    private String shapeTexture;
+    private float left, top, right, bottom;
+    /** The area of every shape joined so far: a far one would make the whole much larger than its parts. */
+    private float covered;
+
+    /** Room for shapes of this picture that cover this part of the screen; false = none of it can be seen. */
+    private boolean join(String texture, float x0, float y0, float x1, float y1, int more) {
+        net.minecraft.client.gui.navigation.ScreenRectangle clip = clips.peek();
+        if (clip != null && (x1 <= clip.left() || x0 >= clip.right() || y1 <= clip.top() || y0 >= clip.bottom())) return false; // scrolled out of sight
+        float area = (x1 - x0) * (y1 - y0);
+        if (shapeCorners > 0) {
+            float l = Math.min(left, x0), t = Math.min(top, y0), r = Math.max(right, x1), b = Math.max(bottom, y1);
+            if (java.util.Objects.equals(shapeTexture, texture) && shapeCorners + more <= ROOM && (r - l) * (b - t) <= 1.5f * (covered + area) + 256f) {
+                left = l;
+                top = t;
+                right = r;
+                bottom = b;
+                covered += area;
+            } else {
+                flush();
+            }
+        }
+        if (shapeCorners == 0) {
+            shapeTexture = texture;
+            left = x0;
+            top = y0;
+            right = x1;
+            bottom = y1;
+            covered = area;
+        }
+        room(shapeCorners + more);
+        return true;
+    }
+
+    private void room(int need) {
+        if (need <= shapeColors.length) return;
+        int size = Math.max(need, shapeColors.length * 2);
+        shapeXy = java.util.Arrays.copyOf(shapeXy, size * 2);
+        shapeUv = java.util.Arrays.copyOf(shapeUv, size * 2);
+        shapeColors = java.util.Arrays.copyOf(shapeColors, size);
+    }
+
+    /** An upright rectangle of the current space. */
+    private void quad(String texture, float x0, float y0, float x1, float y1, float u0, float v0, float u1, float v1, int argbTop, int argbBottom) {
+        org.joml.Matrix3x2fStack m = g.pose();
+        float ax = m.m00() * x0 + m.m10() * y0 + m.m20(), ay = m.m01() * x0 + m.m11() * y0 + m.m21();
+        float bx = m.m00() * x0 + m.m10() * y1 + m.m20(), by = m.m01() * x0 + m.m11() * y1 + m.m21();
+        float cx = m.m00() * x1 + m.m10() * y1 + m.m20(), cy = m.m01() * x1 + m.m11() * y1 + m.m21();
+        float dx = m.m00() * x1 + m.m10() * y0 + m.m20(), dy = m.m01() * x1 + m.m11() * y0 + m.m21();
+        if (!join(texture, Math.min(Math.min(ax, bx), Math.min(cx, dx)), Math.min(Math.min(ay, by), Math.min(cy, dy)),
+                Math.max(Math.max(ax, bx), Math.max(cx, dx)), Math.max(Math.max(ay, by), Math.max(cy, dy)), 4)) return;
+        corner(ax, ay, u0, v0, argbTop);
+        corner(bx, by, u0, v1, argbBottom);
+        corner(cx, cy, u1, v1, argbBottom);
+        corner(dx, dy, u1, v0, argbTop);
+    }
+
+    private void corner(float x, float y, float u, float v, int c) {
+        int i = shapeCorners++;
+        shapeXy[i * 2] = x;
+        shapeXy[i * 2 + 1] = y;
+        shapeUv[i * 2] = u;
+        shapeUv[i * 2 + 1] = v;
+        shapeColors[i] = c;
+    }
+
     @Override
     public void mesh(String texture, float[] xy, float[] uv, int[] argb, int corners) {
         if (corners <= 0) return;
+        org.joml.Matrix3x2fStack m = g.pose();
+        float a = m.m00(), b = m.m01(), c = m.m10(), d = m.m11(), e = m.m20(), f = m.m21();
+        // written behind what is joined already, in one go; whether it may stay there shows when its size is known
+        room(shapeCorners + corners);
+        float[] to = shapeXy;
+        int from = shapeCorners * 2;
+        float x0 = Float.MAX_VALUE, y0 = Float.MAX_VALUE, x1 = -Float.MAX_VALUE, y1 = -Float.MAX_VALUE;
+        for (int i = 0; i < corners * 2; i += 2) {
+            float x = a * xy[i] + c * xy[i + 1] + e, y = b * xy[i] + d * xy[i + 1] + f;
+            to[from + i] = x;
+            to[from + i + 1] = y;
+            if (x < x0) x0 = x;
+            if (x > x1) x1 = x;
+            if (y < y0) y0 = y;
+            if (y > y1) y1 = y;
+        }
+        if (!join(texture, x0, y0, x1, y1, corners)) return;
+        if (shapeCorners * 2 != from) System.arraycopy(shapeXy, from, shapeXy, 0, corners * 2); // (it begins a shape of its own)
+        if (texture != null) System.arraycopy(uv, 0, shapeUv, shapeCorners * 2, corners * 2);
+        System.arraycopy(argb, 0, shapeColors, shapeCorners, corners);
+        shapeCorners += corners;
+    }
+
+    @Override
+    public void image(String texture, int x, int y, int w, int h, float u, float v, int uw, int vh, int texW, int texH, int argb) {
+        quad(texture, x, y, x + w, y + h, u / texW, v / texH, (u + uw) / texW, (v + vh) / texH, argb, argb);
+    }
+
+    /** What was joined goes to the game, which draws the whole frame later. */
+    private void flush() {
+        int corners = shapeCorners;
+        if (corners == 0) return;
+        shapeCorners = 0;
+        String texture = shapeTexture;
         net.minecraft.client.gui.render.TextureSetup setup;
         if (texture == null) setup = net.minecraft.client.gui.render.TextureSetup.noTexture();
         else if (texture.equals(GlassBlur.TEXTURE)) setup = GlassBlur.setup();
@@ -153,26 +272,15 @@ final class GfxImpl implements Gfx {
             //#endif
         }
         if (setup == null) return;
-        // the game draws the whole frame later: the shape is kept until then
-        org.joml.Matrix3x2f pose = new org.joml.Matrix3x2f(g.pose());
-        float x0 = Float.MAX_VALUE, y0 = Float.MAX_VALUE, x1 = -Float.MAX_VALUE, y1 = -Float.MAX_VALUE;
-        for (int i = 0; i < corners; i++) {
-            float x = xy[i * 2], y = xy[i * 2 + 1];
-            float sx = pose.m00() * x + pose.m10() * y + pose.m20(), sy = pose.m01() * x + pose.m11() * y + pose.m21();
-            x0 = Math.min(x0, sx);
-            y0 = Math.min(y0, sy);
-            x1 = Math.max(x1, sx);
-            y1 = Math.max(y1, sy);
-        }
-        int left = (int) Math.floor(x0), top = (int) Math.floor(y0);
-        net.minecraft.client.gui.navigation.ScreenRectangle bounds = new net.minecraft.client.gui.navigation.ScreenRectangle(left, top, (int) Math.ceil(x1) - left, (int) Math.ceil(y1) - top);
+        int l = (int) Math.floor(left), t0 = (int) Math.floor(top);
+        net.minecraft.client.gui.navigation.ScreenRectangle bounds = new net.minecraft.client.gui.navigation.ScreenRectangle(l, t0, (int) Math.ceil(right) - l, (int) Math.ceil(bottom) - t0);
         net.minecraft.client.gui.navigation.ScreenRectangle clip = clips.peek();
         if (clip != null) {
             bounds = clip.intersection(bounds);
-            if (bounds == null) return; // scrolled out of sight
+            if (bounds == null) return;
         }
-        Shape shape = new Shape(setup, pose, java.util.Arrays.copyOf(xy, corners * 2), texture == null ? null : java.util.Arrays.copyOf(uv, corners * 2),
-                java.util.Arrays.copyOf(argb, corners), clip, bounds);
+        Shape shape = new Shape(setup, java.util.Arrays.copyOf(shapeXy, corners * 2), texture == null ? null : java.util.Arrays.copyOf(shapeUv, corners * 2),
+                java.util.Arrays.copyOf(shapeColors, corners), clip, bounds);
         //#if MC >= 26.1
         ((pl.hammershop.client.fabric.mixin.GuiGraphicsAccessor) g).getHammerState().addGuiElement(shape);
         //#else
@@ -183,7 +291,7 @@ final class GfxImpl implements Gfx {
     private final java.util.ArrayDeque<net.minecraft.client.gui.navigation.ScreenRectangle> clips = new java.util.ArrayDeque<>();
 
     /** One mesh as the game's GUI keeps it until the frame is drawn. */
-    private record Shape(net.minecraft.client.gui.render.TextureSetup textureSetup, org.joml.Matrix3x2f pose, float[] xy, float[] uv, int[] argb,
+    private record Shape(net.minecraft.client.gui.render.TextureSetup textureSetup, float[] xy, float[] uv, int[] argb,
                          net.minecraft.client.gui.navigation.ScreenRectangle scissorArea, net.minecraft.client.gui.navigation.ScreenRectangle bounds)
             implements net.minecraft.client.renderer.state.gui.GuiElementRenderState {
         @Override
@@ -207,11 +315,14 @@ final class GfxImpl implements Gfx {
         //#else
         public void buildVertices(com.mojang.blaze3d.vertex.VertexConsumer to, float z) {
         //#endif
+            float[] xy = this.xy, uv = this.uv;
+            int[] argb = this.argb;
             for (int i = 0; i < argb.length; i++) {
+                // (they lie in the screen's space already)
                 //#if MC >= 1.21.9
-                com.mojang.blaze3d.vertex.VertexConsumer v = to.addVertexWith2DPose(pose, xy[i * 2], xy[i * 2 + 1]);
+                com.mojang.blaze3d.vertex.VertexConsumer v = to.addVertex(xy[i * 2], xy[i * 2 + 1], 0f);
                 //#else
-                com.mojang.blaze3d.vertex.VertexConsumer v = to.addVertexWith2DPose(pose, xy[i * 2], xy[i * 2 + 1], z);
+                com.mojang.blaze3d.vertex.VertexConsumer v = to.addVertex(xy[i * 2], xy[i * 2 + 1], z);
                 //#endif
                 if (uv != null) v.setUv(uv[i * 2], uv[i * 2 + 1]);
                 v.setColor(argb[i]);
@@ -277,23 +388,17 @@ final class GfxImpl implements Gfx {
     }
     //#endif
 
-    //#if MC >= 1.21.2
+    //#if MC >= 1.21.2 && MC < 1.21.6
     private void flush() {
         // the game batches for us
     }
 
     @Override
     public void image(String texture, int x, int y, int w, int h, float u, float v, int uw, int vh, int texW, int texH, int argb) {
-        //#if MC >= 26.4
-        g.blit(GuiPipeline.TEXTURED, id(texture), x, y, u, v, w, h, uw, vh, texW, texH, argb);
-        //#elif MC >= 1.21.6
-        g.blit(RenderPipelines.GUI_TEXTURED, id(texture), x, y, u, v, w, h, uw, vh, texW, texH, argb);
-        //#else
         next(texture);
         g.blit(RenderType::guiTextured, id(texture), x, y, u, v, w, h, uw, vh, texW, texH, argb);
-        //#endif
     }
-    //#else
+    //#elif MC < 1.21.2
     // 1.21 / 1.21.1 draws every image on its own; we collect the ones that share a texture and a tint into one
     // draw call. The tint goes in as the shader colour: the per-vertex-colour shader of these versions throws away
     // everything below 10% opacity, which would cut holes into soft shadows and glows.

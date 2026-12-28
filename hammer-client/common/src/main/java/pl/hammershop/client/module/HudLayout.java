@@ -18,6 +18,11 @@ public final class HudLayout {
         return pl.hammershop.client.ui.Glass.on() ? 3f : 2f;
     }
 
+    private static final HudModule.Anchor[] ANCHORS = HudModule.Anchor.values();
+    /** The modules of one stack, filled again for each (render thread only). */
+    private static final List<HudModule> STACK = new ArrayList<>();
+    private static final Comparator<HudModule> BY_ORDER = Comparator.comparingInt(m -> m.order);
+
     private HudLayout() {
     }
 
@@ -33,10 +38,11 @@ public final class HudLayout {
     public static void arrange(List<HudModule> modules, float sw, float sh, float topRightOffset, boolean editor) {
         List<float[]> shown = obstacles(modules, sw, sh, false);
         List<float[]> round = editor ? obstacles(modules, sw, sh, true) : shown;
-        for (HudModule.Anchor anchor : HudModule.Anchor.values()) {
-            List<HudModule> stack = new ArrayList<>();
+        for (HudModule.Anchor anchor : ANCHORS) {
+            List<HudModule> stack = STACK;
+            stack.clear();
             for (HudModule m : modules) if (m.anchor == anchor && m.stacked() && m.enabled() && !m.placed() && (m.w > 0 || editor)) stack.add(m);
-            stack.sort(Comparator.comparingInt(m -> m.order));
+            if (stack.size() > 1) stack.sort(BY_ORDER);
             // (in the editor everything is shown at once: where that is too much, only what the game really shows is gone round)
             if (!stack(anchor, stack, round, sw, sh, topRightOffset) && round.size() > shown.size()) stack(anchor, stack, shown, sw, sh, topRightOffset);
         }

@@ -14,6 +14,7 @@ const { createSettings, sanitize, plusOnly } = require('./settings');
 const { createInstances } = require('./instances');
 const versions = require('./versions');
 const { prepareInstance, describeError } = require('./installer');
+const fileCheck = require('./filecheck');
 const { GameManager, buildLaunchOptions, countMods, memoryFor, priorityFor } = require('./launch');
 const { createModrinth } = require('./modrinth');
 const { createContent } = require('./content');
@@ -606,6 +607,12 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     } catch {
       // (written the next time it happens)
     }
+  });
+  // A crash, or no start at all: one of the game's own files may have gone bad on the disk – the next start reads all of them again.
+  games.on('state', (e) => {
+    if (e.state !== 'crashed' && !e.failed) return;
+    const instance = instances.get(e.instanceId);
+    if (instance) fileCheck.forget(paths, instance.mcVersion, instance.versionId);
   });
   games.on('state', (e) => emit('game:state', e));
   games.on('again', () => emit('toast', { kind: 'info', text: 'Mody potknęły się o siebie przy wczytywaniu, więc launcher uruchomił grę jeszcze raz.' }));

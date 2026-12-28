@@ -277,6 +277,32 @@ ui('the scene: a picture of its own behind every page, „graj” where one is m
   });
 });
 
+ui('the shines of the page move in the embers’ pictures: they rest between two shines, stop for a game and go on with „Ruchome tło” off', async () => {
+  await withLauncher({ width: 1506, height: 809 }, async ({ page, until }) => {
+    const glint = () => page.evaluate(() => document.getAnimations().filter((a) => a.animationName === 'tb-glint').map((a) => ({ state: a.playState, at: Number(a.currentTime) })));
+    await until(() => document.getAnimations().some((a) => a.animationName === 'tb-glint' && a.playState === 'paused'));
+    assert.equal((await glint()).length, 1);
+    // (it rests for the first 62 % of its six seconds, then the light runs over the letters)
+    await until(() => document.getAnimations().some((a) => a.animationName === 'tb-glint' && a.currentTime > 3720));
+    const one = (await glint())[0];
+    await until((was) => document.getAnimations().some((a) => a.animationName === 'tb-glint' && a.currentTime !== was), one.at);
+    assert.equal((await glint())[0].state, 'paused', 'the browser itself never moves it');
+    // the big button’s light is the graphics card’s own, but it too stands while it rests
+    await until(() => document.getAnimations().some((a) => a.animationName === 'go-sheen' && a.playState === 'running'));
+    await until(() => document.getAnimations().every((a) => a.animationName !== 'go-sheen' || (a.playState === 'paused' && Number(a.currentTime) === 0)));
+    await page.evaluate(() => (HS.state.running.set('survival', 'running'), HS.bus.emit('game')));
+    await until(() => HS.scene.current().still);
+    const held = await glint();
+    await page.waitForTimeout(400);
+    assert.deepEqual(await glint(), held, 'a game runs: nothing moves');
+    assert.ok(await page.evaluate(() => document.getAnimations().every((a) => a.animationName !== 'go-sheen' || a.playState === 'paused')));
+    await page.evaluate(() => (HS.state.running.clear(), HS.bus.emit('game')));
+    await page.evaluate(() => HS.state.setSettings({ themeMotion: false }));
+    await until(() => HS.scene.current().still);
+    await until((was) => document.getAnimations().some((a) => a.animationName === 'tb-glint' && a.currentTime !== was), (await glint())[0].at);
+  });
+});
+
 /* ── Instancje ── */
 ui('Instancje: every instance is a floating island – the picked one in the middle; arrows, the wheel, ← → and a click bring another one; the dock belongs to it', async () => {
   await withLauncher({ patch: recordGames }, async ({ page, nav, until }) => {

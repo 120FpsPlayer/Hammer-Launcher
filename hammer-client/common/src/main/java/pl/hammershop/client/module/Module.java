@@ -63,8 +63,17 @@ public abstract class Module {
         return Lang.has("module." + id + ".note") ? Lang.t("module." + id + ".note") : null;
     }
 
+    private Config.Profile dataOf;
+    private Config.ModuleData data;
+
     public Config.ModuleData data() {
-        return Hammer.config().module(id);
+        // (asked for by every module many times a frame: the profile's map is only looked into when the profile is another one)
+        Config.Profile now = Hammer.config().active();
+        if (now != dataOf || data == null) {
+            data = Hammer.config().module(id);
+            dataOf = now;
+        }
+        return data;
     }
 
     public boolean enabled() {

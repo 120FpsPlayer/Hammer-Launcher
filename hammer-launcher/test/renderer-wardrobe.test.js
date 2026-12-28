@@ -622,7 +622,7 @@ ui('Przekuwanie: where the word stands is one\'s own choice; „Przywróć wygl�
 });
 
 /* ── the figure itself ── */
-ui('the figure: still while a game runs, one context for all, let go a moment after the last one left; the Szafa stands where the room has its podium', async () => {
+ui('the figure: still while a game runs, one context for all, let go when a game begins; the Szafa stands where the room has its podium', async () => {
   await withLauncher({}, async ({ page, nav, until }) => {
     await nav('Sklep');
     await until(() => HS.figure3d.debug().stages.filter((s) => s.painted).length === 3);
@@ -641,7 +641,16 @@ ui('the figure: still while a game runs, one context for all, let go a moment af
     const off = await page.evaluate(() => { const box = document.querySelector('.wd-figure').style; const at = HS.scene.figure('szafa'); return [parseFloat(box.getPropertyValue('--fig-x')) - at.x, parseFloat(box.getPropertyValue('--fig-y')) - at.y].map(Math.abs); });
     assert.ok(off.every((d) => d < 2), `the feet are on the podium: ${off}`);
     await nav('Ustawienia');
-    await until(() => !HS.figure3d.debug().context && !HS.figure3d.debug().stages.length);
+    await until(() => !HS.figure3d.debug().stages.length && !HS.figure3d.debug().looping);
+    // the next page with a figure finds it ready – and a game that begins in between has the graphics card to itself
+    assert.equal(await page.evaluate(() => HS.figure3d.debug().context), true);
+    const { made } = await page.evaluate(() => HS.figure3d.debug());
+    await nav('Szafa');
+    await until(() => document.querySelector('.wd-figure.figured'));
+    assert.equal(await page.evaluate(() => HS.figure3d.debug().made), made, 'the same context');
+    await nav('Ustawienia');
+    await page.evaluate(() => document.documentElement.classList.add('fx-hold'));
+    await until(() => !HS.figure3d.debug().context);
   });
 });
 

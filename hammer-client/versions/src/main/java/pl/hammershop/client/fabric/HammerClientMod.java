@@ -8,6 +8,7 @@ public final class HammerClientMod implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         FabricPlatform.registerKeys();
+        ClassWarmup.start(FabricPlatform::loadHookedClasses);
         try {
             PetRenderer.register();
             TitleRenderer.register(); // before the reactions: they pop above a title

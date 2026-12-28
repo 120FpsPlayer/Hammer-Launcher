@@ -50,8 +50,9 @@ public final class GlassBlur {
 
     /** Glass is drawn now: the name of its picture, or null while there is none. */
     static String texture() {
+        if (loading) return null; // (and none is made for it)
         idle = 0;
-        return made && !failed && !loading ? TEXTURE : null;
+        return made && !failed ? TEXTURE : null;
     }
 
     /** The world (and the hand) of this frame is drawn, nothing of the HUD yet. */
@@ -61,8 +62,16 @@ public final class GlassBlur {
             made = false;
             return;
         }
+        // The HUD's glass gets a new picture up to 70 times a second, not with every frame: at 200 or 300 FPS the blur took more
+        // of the graphics card than the whole HUD, and nobody sees a blurred picture that is a hundredth of a second old.
+        long now = System.nanoTime();
+        if (made && now - taken < 14_000_000L && !(FabricPlatform.screen() instanceof BridgeScreen)) return;
+        taken = now;
         make();
     }
+
+    /** When the HUD's picture was last made. */
+    private static long taken;
 
     private static void fail(String why, Throwable e) {
         failed = true;

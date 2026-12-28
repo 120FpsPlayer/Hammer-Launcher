@@ -11,6 +11,11 @@ import pl.hammershop.client.fabric.FabricPlatform;
 /** The client tick (20 per second, also while a menu is open), and F3 without coordinates in streamer mode. */
 @Mixin(Minecraft.class)
 public abstract class MinecraftMixin {
+    @Inject(method = "runTick", at = @At("HEAD"))
+    private void hammer$pace(CallbackInfo ci) {
+        pl.hammershop.client.fabric.LoadingPainter.pace((Minecraft) (Object) this);
+    }
+
     @Inject(method = "tick", at = @At("TAIL"))
     private void hammer$tick(CallbackInfo ci) {
         FabricPlatform.tick();

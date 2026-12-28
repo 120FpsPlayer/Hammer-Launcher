@@ -215,8 +215,22 @@ public final class GameDress {
 
     // ───────────── messages and questions ─────────────
 
+    /** The message that was drawn by us in the last frame – with the scene behind it, so nothing of the game's own shows. */
+    private static java.lang.ref.WeakReference<Screen> ours = new java.lang.ref.WeakReference<>(null);
+
+    /** Ours covers the whole window: what the game would draw behind this screen is not seen. */
+    public static boolean covered(Screen screen) {
+        return LoadingPainter.covers(screen) || on() && ours.get() == screen && Minecraft.getInstance().level == null;
+    }
+
     /** This screen of the game as one of ours; false = the game draws it. */
     public static boolean dialog(GuiGraphicsExtractor g, Screen screen) {
+        boolean done = drawn(g, screen);
+        if (done ? ours.get() != screen : ours.get() != null) ours = new java.lang.ref.WeakReference<>(done ? screen : null);
+        return done;
+    }
+
+    private static boolean drawn(GuiGraphicsExtractor g, Screen screen) {
         if (screen == null || !on()) return false;
         State s = read(screen);
         if (s == null) return false;

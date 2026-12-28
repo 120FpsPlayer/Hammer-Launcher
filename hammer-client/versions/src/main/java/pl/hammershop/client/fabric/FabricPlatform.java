@@ -151,7 +151,7 @@ public final class FabricPlatform implements Platform, Game {
      * makes a hook that does not fit this game version fail right away – where the automatic tests of every
      * supported version see it – instead of in the middle of joining a server.
      */
-    private static void loadHookedClasses() {
+    static void loadHookedClasses() {
         Class<?>[] hooked = {
             PauseScreen.class, net.minecraft.client.multiplayer.MultiPlayerGameMode.class, net.minecraft.client.multiplayer.ClientPacketListener.class,
             ClientLevel.class, net.minecraft.world.level.Level.class, LocalPlayer.class, net.minecraft.client.Camera.class,
@@ -407,6 +407,7 @@ public final class FabricPlatform implements Platform, Game {
         OwnScreens.tick();
         if (!ok()) return;
         ticks++;
+        ClassWarmup.tick(mc().level != null);
         String join = pendingJoin;
         if (join != null) {
             pendingJoin = null;

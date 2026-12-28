@@ -66,6 +66,11 @@ public abstract class LoadingOverlayMixin {
         return LoadingPainter.on() ? 3 : part;
     }
 
+    @Inject(method = DRAW, at = @At("HEAD"))
+    private void hammer$quicker(CallbackInfo ci) {
+        if (fadeOutStart > -1L) fadeOutStart = LoadingPainter.quicker(fadeOutStart, 2.4f);
+    }
+
     //#if MC >= 26.4
     @Inject(method = DRAW, at = @At("TAIL"))
     private void hammer$loading(GuiGraphicsExtractor graphics, CallbackInfo ci) {

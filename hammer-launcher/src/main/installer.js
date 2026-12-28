@@ -2,10 +2,11 @@
 
 /**
  * Gets an instance ready to play: the Minecraft version (game jar, libraries, assets), the Java runtime it needs,
- * and the mod loader (Fabric, Quilt, NeoForge or Forge). Already installed parts are checked and skipped, so a
- * second start takes a second. Progress goes to the window through `progress` (see progress.js).
+ * and the mod loader (Fabric, Quilt, NeoForge or Forge). Already installed parts are checked and skipped – with a look
+ * at each file once they were read from end to end (filecheck.js). Progress goes to the window through `progress` (see progress.js).
  */
 
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const net = require('node:net');
 const path = require('node:path');
@@ -16,6 +17,7 @@ const { createAgent } = require('./proxy');
 const { ensureJava, componentOf, componentFor, majorOf, runtimeDir, detectJavaMajor } = require('./java');
 const { loaderVersions, pickLoaderVersion } = require('./versions');
 const legacyFabric = require('./legacyfabric');
+const fileCheck = require('./filecheck');
 
 // Node tries IPv6 and IPv4 in turn and gives each address only 250 ms by default – on a busy or slow connection
 // (many parallel downloads) that drops working IPv4 connections. Give every attempt more time.
@@ -120,6 +122,15 @@ function gameJarOk(paths, id) {
   }
 }
 
+/** … and it is the very one of Mojang (read from end to end – part of the long check only). */
+async function gameJarWhole(paths, id) {
+  const sha1 = JSON.parse(fs.readFileSync(versionJsonPath(paths, id), 'utf8'))?.downloads?.client?.sha1;
+  if (!sha1) return true;
+  const hash = crypto.createHash('sha1');
+  for await (const part of fs.createReadStream(path.join(paths.versions, id, `${id}.jar`), { highWaterMark: 1 << 20 })) hash.update(part);
+  return hash.digest('hex') === sha1;
+}
+
 /**
  * Vanilla Minecraft: version JSON + jar + libraries + assets.
  * `full` (after "Napraw instancję") checks everything against Mojang's checksums again, the game jar included.
@@ -127,17 +138,22 @@ function gameJarOk(paths, id) {
 async function ensureMinecraft(paths, mcVersion, { progress, dispatcher, full = false } = {}) {
   const resolvedPath = versionJsonPath(paths, mcVersion);
   progress?.stage('minecraft', full ? 'Sprawdzanie wszystkich plików gry' : undefined);
-  if (full || !validVersionJson(resolvedPath) || !gameJarOk(paths, mcVersion)) {
+  const installed = !full && validVersionJson(resolvedPath) && gameJarOk(paths, mcVersion);
+  if (installed && (await fileCheck.stillThere(paths, mcVersion))) return JSON.parse(fs.readFileSync(resolvedPath, 'utf8'));
+  if (!installed || !(await gameJarWhole(paths, mcVersion))) {
     const list = await installer.getVersionList({ dispatcher });
     const meta = list.versions.find((v) => v.id === mcVersion);
     if (!meta) throw new Error(`Nie ma takiej wersji Minecrafta: ${mcVersion}`);
     const task = installer.installTask(meta, paths.root, { side: 'client', dispatcher });
     await task.startAndWait(progress?.context('minecraft', task, full ? 'Sprawdzanie wszystkich plików gry' : undefined));
+    await fileCheck.remember(paths, mcVersion);
   } else {
-    // Installed before: check libraries and assets (fast when everything is there, repairs missing files).
+    // Installed before, and something is not as it was (or it is time again): every library and asset is checked and what is
+    // missing or damaged fetched again.
     const resolved = await Version.parse(paths.root, mcVersion);
     const task = installer.installDependenciesTask(resolved, { side: 'client', dispatcher });
     await task.startAndWait(progress?.context('minecraft', task, 'Sprawdzanie plików gry'));
+    await fileCheck.remember(paths, mcVersion);
   }
   return JSON.parse(fs.readFileSync(resolvedPath, 'utf8'));
 }
@@ -194,15 +210,19 @@ async function prepareInstance({ paths, instance, settings, progress, instances,
       if (instance.versionId && instance.installedFor === key && validVersionJson(versionJsonPath(paths, instance.versionId))) {
         versionId = instance.versionId;
         if (instance.loader === 'fabric' && legacyFabric.isLegacy(instance.mcVersion)) legacyFabric.repairLegacyFabric({ minecraftVersion: instance.mcVersion, id: versionId, minecraft: paths.root });
-        const resolved = await Version.parse(paths.root, versionId);
-        await healing(() => {
-          const libs = installer.installLibrariesTask(resolved, { dispatcher });
-          return libs.startAndWait(progress?.context('loader', libs, 'Sprawdzanie bibliotek loadera'));
-        });
+        if (!(await fileCheck.stillThere(paths, versionId, { assets: false }))) {
+          const resolved = await Version.parse(paths.root, versionId);
+          await healing(() => {
+            const libs = installer.installLibrariesTask(resolved, { dispatcher });
+            return libs.startAndWait(progress?.context('loader', libs, 'Sprawdzanie bibliotek loadera'));
+          });
+          await fileCheck.remember(paths, versionId);
+        }
       } else {
         const res = await healing(() => ensureLoader(paths, instance, { java: javaPath, progress, dispatcher }));
         versionId = res.id;
         loaderVersion = res.version;
+        await fileCheck.remember(paths, versionId);
       }
     }
     // runtime: the Java this instance starts on when it is not the game's own (the disk cleanup keeps it).

@@ -53,7 +53,7 @@ public enum Font {
     public int missing(String text) {
         Atlas a = atlases[0];
         int n = 0;
-        for (int i = 0; i < text.length(); i++) if (!a.glyphs.containsKey((int) text.charAt(i))) n++;
+        for (int i = 0; i < text.length(); i++) if (!a.has.get(text.charAt(i))) n++;
         return n;
     }
 
@@ -67,6 +67,9 @@ public enum Font {
         /** code point → x, y, w, h, xOffset, yOffset, advance (atlas pixels) */
         private final Map<Integer, float[]> glyphs = new HashMap<>();
         private final float[] fallback;
+        /** The same for the characters below {@link #QUICK} – nearly every letter drawn – without a boxed number per look. */
+        private final float[][] quick = new float[QUICK][];
+        private static final int QUICK = 0x2200;
         /** The characters there are, for a quick look (asked for every word of the HUD). */
         private final java.util.BitSet has = new java.util.BitSet();
 
@@ -82,6 +85,7 @@ public enum Font {
                 for (int i = 0; i < 7; i++) g[i] = e.getValue().getAsJsonArray().get(i).getAsFloat();
                 glyphs.put(Integer.parseInt(e.getKey()), g);
                 has.set(Integer.parseInt(e.getKey()));
+                if (Integer.parseInt(e.getKey()) < QUICK) quick[Integer.parseInt(e.getKey())] = g;
             }
             fallback = glyphs.getOrDefault((int) '?', new float[] {0, 0, 0, 0, 0, 0, size / 2f});
         }
@@ -97,7 +101,7 @@ public enum Font {
         }
 
         public float[] glyph(int codePoint) {
-            float[] g = glyphs.get(codePoint);
+            float[] g = codePoint < QUICK ? quick[codePoint] : glyphs.get(codePoint);
             return g != null ? g : fallback;
         }
 
