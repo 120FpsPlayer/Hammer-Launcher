@@ -112,7 +112,7 @@
     let official = false; // this computer has a "normal" Minecraft with a server list to bring over
     // servers of any other Minecraft on this computer (its settings and worlds too)
     const importBtn = h('button.btn', { title: 'Z innego klienta – dodaj serwery z Lunar Client, Dawn, zwykłego Minecrafta i innych', 'aria-label': 'Z innego klienta', onclick: () => inst() && HS.bringUi.open(inst(), { focus: 'servers', onDone: () => load() }) }, icon('arrow-right-in'), h('span.wider', 'Z innego klienta'));
-    // Polecane serwery (from the shop) – below the player's own list; nothing at all when the shop has none.
+    // Polecane serwery (from the shop) – one short row over the player's own list; nothing at all when the shop has none.
     const featured = HS.inviteUi.featuredCard({ has: (address) => servers.some((s) => s.address.toLowerCase() === address.toLowerCase()), onAdded: (list) => show(list) });
 
     /** Brings over the servers of the official Minecraft that are not on this instance's list yet. */
@@ -230,8 +230,8 @@
             picker.el,
           ],
         }),
-        featured.gold,
-        h('div.split-page', body, featured.el),
+        featured.el,
+        body,
       ),
     );
     load();

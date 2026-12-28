@@ -114,7 +114,7 @@ test('the website describes the wardrobe, the Hammer+ set and the moods as the s
   assert.deepEqual(sprayWall, styles.sprays.map((x) => [x.id, x.name]));
   assert.match(styl, new RegExp(`${styles.sprays.length} graffiti na ścianę`));
   const titleWall = [...styl.matchAll(/styl\/(title_[a-z]+)\.webp"[^>]*alt="([^"]+)"/g)].map((m) => [m[1], m[2]]);
-  assert.deepEqual(titleWall.map(([id]) => id), [...things.filter((t) => t.kind === 'title').map((t) => t.key.split('/')[1]), ...earned]);
+  assert.deepEqual(titleWall.map(([id]) => id), [...things.filter((t) => t.kind === 'title').map((t) => t.key.split('/')[1]), ...earned, ...require('../src/web/codes').PLUS_TITLES]);
   for (const [id, name] of titleWall) assert.equal(name, require('../src/web/codes').NAMES.title[id], id);
   assert.match(styl, new RegExp(`${titleWall.length} tytułów nad nickiem[\\s\\S]*${count('title')} kupisz w Sklepie za młotki, a ${earned.length} da się tylko`));
   // every thing named under an outfit picture is a real thing of the catalogue (the launcher's names are the same – shop.test.js)

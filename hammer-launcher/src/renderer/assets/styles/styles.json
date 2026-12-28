@@ -1,5 +1,6 @@
 {
   "items": [
+    {"id":"title_plus","slot":"title","name":"Hammer+","plus":true},
     {"id":"title_pvpking","slot":"title","name":"Król PvP"},
     {"id":"title_builder","slot":"title","name":"Budowniczy"},
     {"id":"title_legend","slot":"title","name":"Legenda"},

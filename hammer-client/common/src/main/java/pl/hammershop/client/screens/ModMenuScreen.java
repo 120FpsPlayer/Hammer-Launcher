@@ -898,6 +898,9 @@ public class ModMenuScreen extends UiScreen {
         if (Hammer.platform().supports(Platform.Feature.LOADING_SCREENS)) {
             y = toggleRow(ui, "loadingscreens", Hammer.t("settings.loading_screens"), cfg.loadingScreens, x, y, w, rowH, v -> cfg.loadingScreens = v);
         }
+        if (Hammer.platform().supports(Platform.Feature.GAME_SCREENS)) {
+            y = toggleRow(ui, "gamescreens", Hammer.t("settings.game_screens"), cfg.gameScreens, x, y, w, rowH, v -> cfg.gameScreens = v);
+        }
         if (Hammer.platform().supports(Platform.Feature.WORLDS_SCREEN)) {
             y = toggleRow(ui, "worldsscreen", Hammer.t("settings.worlds_screen"), cfg.worldsScreen, x, y, w, rowH, v -> cfg.worldsScreen = v);
         }

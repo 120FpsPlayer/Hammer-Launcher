@@ -458,7 +458,7 @@ test('the wardrobe (Hammer+): a shirt, trousers, shoes, a thing on the face and 
   assert.deepEqual(launcherFile().cosmetics, { wings: '', halo: false, hat: '', pet: '', shirt: 'hoodie', pants: 'jeans', shoes: 'sneakers', face: 'sunglasses', back: 'backpack', aura: 'stars' });
   // the game learns what Hammer+ gives of each kind – never a season's thing
   const sold = (slot) => [...idsOf(slot)].filter((id) => !/^s\d/.test(id));
-  assert.deepEqual([launcherFile().plusSet.shirt, launcherFile().plusSet.aura, launcherFile().plusSet.title], [sold('shirt'), sold('aura'), []]);
+  assert.deepEqual([launcherFile().plusSet.shirt, launcherFile().plusSet.aura, launcherFile().plusSet.title], [sold('shirt'), sold('aura'), ['title_plus']]);
   // only a thing of that slot fits it
   await assert.rejects(s.plus.setCosmetic('pants', 'hoodie'), /Nie ma takiego dodatku/);
   await assert.rejects(s.plus.setCosmetic('shirt', 'crown'), /Nie ma takiego dodatku/);

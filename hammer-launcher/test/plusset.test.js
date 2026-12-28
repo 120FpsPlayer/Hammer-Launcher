@@ -8,13 +8,13 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { PLUS_SKIES, DEFAULT_PLUS_SET, DEFAULT_PLUS_PERCENT, LISTS, WARDROBE_SLOTS, ITEM_SKIN_SLOTS, STYLE_SLOTS, cleanPlusSet, cleanPlusPercent, plusCovers, listOf } = require('../src/main/plusset');
+const { PLUS_SKIES, PLUS_TITLES, DEFAULT_PLUS_SET, DEFAULT_PLUS_PERCENT, LISTS, WARDROBE_SLOTS, ITEM_SKIN_SLOTS, STYLE_SLOTS, cleanPlusSet, cleanPlusPercent, plusCovers, listOf } = require('../src/main/plusset');
 const { launcherFile } = require('../src/main/hammerclient');
 
 const REPO = path.join(__dirname, '..', '..');
 const SHAPE = { ...Object.fromEntries(LISTS.map((list) => [list, list])), cape: 'capes', emote: 'emotes', sky: 'skies' };
 
-test('the default set is everything the website sells – all kinds, moving capes, emotes for two – but no title; 50 % off', () => {
+test('the default set is everything the website sells – all kinds, moving capes, emotes for two – but no title but „Hammer+”; 50 % off', () => {
   const shop = require(path.join(REPO, 'hammershop-bot', 'src', 'web', 'shop.js'));
   const wants = Object.fromEntries(LISTS.map((list) => [list, []]));
   for (const { key } of shop.FOR_SALE) {
@@ -26,13 +26,16 @@ test('the default set is everything the website sells – all kinds, moving cape
   assert.deepEqual(wants.skies, []);
   const java = fs.readFileSync(path.join(REPO, 'hammer-client', 'common', 'src', 'main', 'java', 'pl', 'hammershop', 'client', 'core', 'Skies.java'), 'utf8');
   const ids = [...java.slice(java.indexOf('String[] IDS'), java.indexOf('};', java.indexOf('String[] IDS'))).matchAll(/"(sky_[a-z]+)"/g)].map((m) => m[1]);
+  wants.title = ['title_plus'];
   wants.skies = ids.slice(Number(/int FREE = (\d+)/.exec(java)[1]));
   assert.deepEqual([...PLUS_SKIES], wants.skies);
   for (const list of LISTS) assert.deepEqual([...DEFAULT_PLUS_SET[list]].sort(), [...wants[list]].sort(), list);
   // … and just what the website itself says Hammer+ gives (written out there, key by key)
   const { DEFAULT_KEYS } = require(path.join(REPO, 'hammershop-bot', 'src', 'web', 'plusset.js'));
-  assert.deepEqual(LISTS.filter((l) => l !== 'skies').flatMap((l) => DEFAULT_PLUS_SET[l].map((id) => `${{ capes: 'cape', emotes: 'emote' }[l] ?? l}/${id}`)).sort(), [...DEFAULT_KEYS].sort());
-  assert.deepEqual([DEFAULT_PLUS_SET.title, DEFAULT_PLUS_SET.spray.includes('spray_hammer')], [[], false], 'no title; what is free for all is not listed');
+  assert.deepEqual(LISTS.filter((l) => l !== 'skies').flatMap((l) => DEFAULT_PLUS_SET[l].filter((id) => !PLUS_TITLES.includes(id)).map((id) => `${{ capes: 'cape', emotes: 'emote' }[l] ?? l}/${id}`)).sort(), [...DEFAULT_KEYS].sort());
+  assert.deepEqual([DEFAULT_PLUS_SET.title, DEFAULT_PLUS_SET.spray.includes('spray_hammer')], [['title_plus'], false], 'no title but „Hammer+” itself; what is free for all is not listed');
+  assert.deepEqual([...PLUS_TITLES], [...require(path.join(REPO, 'hammershop-bot', 'src', 'web', 'codes.js')).PLUS_TITLES]);
+  assert.deepEqual(cleanPlusSet({ title: [] }).title, ['title_plus'], 'whatever the website says');
   const bot = fs.readFileSync(path.join(REPO, 'hammershop-bot', 'src', 'web', 'plusset.js'), 'utf8');
   assert.equal(DEFAULT_PLUS_PERCENT, Number(/const PERCENT = (\d+);/.exec(bot)[1]));
   // the slots are named the same in the website's code and here; every id fits the shape the game reads
@@ -53,11 +56,12 @@ test('titles, entrances and graffiti: styles.json is the website\'s list, with i
   const here = (ids) => ids.filter((id) => !/_s\d+[a-z]/.test(id) || [...items, ...sprays].some((i) => i.id === id));
   for (const slot of STYLE_SLOTS) {
     const mine = items.filter((i) => i.slot === slot);
-    assert.deepEqual(mine.filter((i) => !i.owner).map((i) => i.id), here([...site.UNLOCKS[slot]]), slot);
+    assert.deepEqual(mine.filter((i) => !i.owner && !i.plus).map((i) => i.id), here([...site.UNLOCKS[slot]]), slot);
     assert.ok(mine.every((i) => i.name === site.NAMES[slot][i.id]), slot);
   }
   assert.deepEqual(items.filter((i) => i.earned && !i.owner).map((i) => i.id), [...site.EARNED_TITLES]);
   assert.deepEqual(items.filter((i) => i.owner).map((i) => [i.id, i.earned]), site.OWNER_TITLES.map((id) => [id, true]), '„CEO”: never for sale');
+  assert.deepEqual(items.filter((i) => i.plus).map((i) => [i.id, i.name]), site.PLUS_TITLES.map((id) => [id, 'Hammer+']), '„Hammer+”: only with it');
   assert.deepEqual(sprays.map((i) => i.id), here([...site.FREE_SPRAYS, ...site.UNLOCKS.spray]));
   assert.deepEqual(sprays.filter((i) => i.free).map((i) => i.id), [...site.FREE_SPRAYS]);
   assert.ok(sprays.every((i) => i.name && (i.free || i.name === site.NAMES.spray[i.id])));

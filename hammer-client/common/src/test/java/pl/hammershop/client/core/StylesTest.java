@@ -26,9 +26,10 @@ class StylesTest {
 
     @Test
     void everyIdIsListedOnceUnderItsKind() throws Exception {
-        assertEquals(29, Styles.TITLES.size());
+        assertEquals(30, Styles.TITLES.size());
         assertEquals(8, Styles.EARNED_TITLES.size());
         assertEquals(List.of("title_ceo"), Styles.OWNER_TITLES);
+        assertEquals(List.of("title_plus"), Styles.PLUS_TITLES);
         assertEquals(12, Styles.ENTRANCES.size());
         assertEquals(24, Styles.SPRAYS.size());
         assertEquals(Styles.FREE_SPRAYS, Styles.SPRAYS.subList(0, Styles.FREE_SPRAYS.size()));
@@ -80,6 +81,12 @@ class StylesTest {
         assertEquals("title_ceo", Styles.own(owner, Styles.TITLE, false));
         // nobody else gets „CEO”: not with Hammer+ and its set
         assertNull(Styles.own(launcher("{\"cosmetics\":{\"title\":\"title_ceo\"},\"plusSet\":{\"title\":[\"title_pvpking\"]}}"), Styles.TITLE, true));
+        // „Hammer+” goes with a running Hammer+ and leaves with it, whatever set the launcher sends
+        for (String set : List.of("", ",\"plusSet\":{\"title\":[]}")) {
+            Config plus = launcher("{\"cosmetics\":{\"title\":\"title_plus\"}" + set + "}");
+            assertEquals("title_plus", Styles.own(plus, Styles.TITLE, true));
+            assertNull(Styles.own(plus, Styles.TITLE, false));
+        }
         c.plusActive = true;
         c.plusUntil = 0;
         c.styles = Map.of(Styles.TITLE, "title_pvpking");

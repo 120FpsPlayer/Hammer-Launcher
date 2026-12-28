@@ -277,6 +277,6 @@ class PlusSetTest {
         for (String id : Emotes.IDS) assertTrue(Emotes.free(id) || Seasons.of(Config.UNLOCKED_EMOTES, id) > 0 || Emotes.inPlus(id, c), id);
         for (String id : Emotes.DUO) assertTrue(Emotes.FREE_DUO.contains(id) || Emotes.inPlus(id, c), id);
         for (String id : Styles.SPRAYS) assertTrue(Styles.FREE_SPRAYS.contains(id) || Seasons.of(Styles.SPRAY, id) > 0 || c.plusCovers(Styles.SPRAY, id), id);
-        for (String id : Styles.TITLES) assertFalse(c.plusCovers(Styles.TITLE, id), id);
+        for (String id : Styles.TITLES) assertEquals(Styles.PLUS_TITLES.contains(id), c.plusCovers(Styles.TITLE, id), id + ": only „Hammer+” comes with Hammer+");
     }
 }

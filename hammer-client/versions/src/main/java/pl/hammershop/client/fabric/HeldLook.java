@@ -231,7 +231,7 @@ public final class HeldLook {
             Shine s = mesh.flat ? shine("skin/" + id + state, mesh.layers.get(0).texture()) : outline(slot);
             shine(pose, out, s, mark.glow(), 1);
         }
-        ItemMesh.Letters letters = ItemMesh.letters(slot, mark.text());
+        ItemMesh.Letters letters = ItemMesh.letters(slot, mark.text(), mark.at());
         if (letters != null) {
             Identifier font = Identifier.fromNamespaceAndPath("hammerclient", "textures/" + letters.texture() + ".png");
             int ink = mark.glows() ? mark.glow() : mark.colored() ? mark.color() : 0xFFE9A6, dark = mix(ink, 0x000000, 0.72f), pale = mix(ink, 0xFFFFFF, 0.78f);

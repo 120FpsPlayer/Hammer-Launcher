@@ -33,10 +33,12 @@ public final class Styles {
     public static final List<String> WORN = List.of(TITLE, ENTRANCE);
 
     private static final JsonObject FILE = load();
-    /** Every title, the sold ones first, then the ones to earn and „CEO”; the ones to earn alone; „CEO” – one account's only. */
-    public static final List<String> TITLES = lists(TITLE, "sold", "earned", "owner");
+    /** Every title, the sold ones first, then the ones to earn, „CEO” and „Hammer+”; the ones to earn alone; „CEO” – one account's only. */
+    public static final List<String> TITLES = lists(TITLE, "sold", "earned", "owner", "plus");
     public static final List<String> EARNED_TITLES = lists(TITLE, "earned");
     public static final List<String> OWNER_TITLES = lists(TITLE, "owner");
+    /** „Hammer+” (the owner, 28 December): the one title nobody buys or earns – it goes with a running Hammer+ and leaves with it. */
+    public static final List<String> PLUS_TITLES = lists(TITLE, "plus");
     public static final List<String> ENTRANCES = lists(ENTRANCE);
     /** Every graffiti, the free ones first; the free ones alone. */
     public static final List<String> SPRAYS = lists(SPRAY, "free", "sold");

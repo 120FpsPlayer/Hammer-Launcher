@@ -41,6 +41,18 @@ public final class LoadingPainter {
         server = to;
     }
 
+    /** The server being joined or played on, null when there was none yet. */
+    static ServerData server() {
+        ServerData now = Minecraft.getInstance().getCurrentServer();
+        return now != null ? now : server;
+    }
+
+    /** Its name – an address typed by hand has only the game's „Minecraft Server” for one: the address says more. */
+    static String serverName(ServerData to) {
+        String name = to.name == null ? "" : strip(to.name);
+        return name.isEmpty() || name.equals(net.minecraft.client.resources.language.I18n.get("selectServer.defaultName")) ? strip(String.valueOf(to.ip)) : name;
+    }
+
     /** The colour under the game's start screen: ours, so nothing flashes while it fades. */
     public static int ground(int brand) {
         return on() ? LoadingScreen.GROUND : brand;
@@ -157,11 +169,7 @@ public final class LoadingPainter {
             s.clear(Kind.SERVER);
             ServerData to = server != null ? server : mc.getCurrentServer();
             if (Hammer.streamerServer()) s.title = Hammer.t("summary.hidden_server");
-            else if (to != null) {
-                // an address typed by hand has only the game's „Minecraft Server” for a name: the address says more
-                String name = to.name == null ? "" : strip(to.name);
-                s.title = name.isEmpty() || name.equals(net.minecraft.client.resources.language.I18n.get("selectServer.defaultName")) ? strip(String.valueOf(to.ip)) : name;
-            }
+            else if (to != null) s.title = serverName(to);
             s.detail = words(((ConnectScreenAccessor) connect).getHammerStatus());
             for (Object child : connect.children()) {
                 if (!(child instanceof AbstractWidget button) || !visible(button)) continue;

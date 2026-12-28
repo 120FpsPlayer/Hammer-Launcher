@@ -625,7 +625,7 @@ function prepareGift(input, ctx) {
  */
 function thingId(slot, typed, allowed) {
   const raw = String(typed ?? '').trim().toLowerCase();
-  const all = [...allowed, ...(slot === 'title' ? codes.OWNER_TITLES : [])];
+  const all = [...allowed, ...(slot === 'title' ? [...codes.OWNER_TITLES, ...codes.PLUS_TITLES] : [])];
   if (all.includes(raw)) return raw;
   if (all.includes(`${slot}_${raw}`)) return `${slot}_${raw}`;
   const { fold } = rewardsLib;
@@ -853,6 +853,7 @@ function prepare(name, input, ctx) {
       if (shop.seasonOf(`${slot}/${won}`)) return `${require('./seasons').refusal(`${slot}/${won}`)} Nie da się jej dać kodem ani kartą – powiedz to właścicielowi (rzeczy ze skończonych sezonów dodaje do Sklepu sam: Panel admina → „Sezony”).`;
       const id = thingId(slot, input.ktory, allowed);
       if (slot === 'title' && codes.OWNER_TITLES.includes(id)) return 'Tytuł „CEO” ma tylko właściciel, na swoim koncie Minecraft – nie da się go dać na kod. Zaproponuj inny tytuł.';
+      if (slot === 'title' && codes.PLUS_TITLES.includes(id)) return 'Tytuł „Hammer+” nosi każdy, kto ma włączony Hammer+ – osobno nie da się go dać. Daj samo Hammer+ (kod_hammer_plus albo kod_prezent) albo inny tytuł.';
       if (!allowed.includes(id)) return `Nie ma takiego (${slot}: „${oneLine(id, 30)}”). Do wyboru: ${allowed.map((x) => `${x} (${codes.NAMES[slot]?.[x] ?? x})`).join(', ')}.`;
       // a code of its own: the thing's name and three digits („KROLPVP482”)
       const stem = rewardsLib.fold(codes.NAMES[slot]?.[id] ?? id).replace(/[^a-z0-9]/g, '').toUpperCase().slice(0, 12);

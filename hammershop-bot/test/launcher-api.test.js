@@ -415,7 +415,7 @@ test('moving capes and cosmetics (Hammer+): others see them next to the cape –
   const slotOf = (slot) => (slot === 'haloStyle' ? 'halo' : slot);
   assert.deepEqual(Object.fromEntries(Object.entries(launcher.COSMETICS).map(([slot, list]) => [slot, without(slotOf(slot), list)])), {
     wings: ids('wings'), hat: ids('hat'), pet: ids('pet'), haloStyle: ids('halo'), trail: theirs('trail', mod.trails.map((x) => x.id)), ...Object.fromEntries(codes.ITEM_SKIN_SLOTS.map((slot) => [slot, theirs(slot, skins[slot])])),
-    title: [...theirs('title', styles.title.sold), ...styles.title.earned, ...styles.title.owner], entrance: theirs('entrance', styles.entrance), ...wardrobe,
+    title: [...theirs('title', styles.title.sold), ...styles.title.earned, ...styles.title.owner, ...styles.title.plus], entrance: theirs('entrance', styles.entrance), ...wardrobe,
   });
   // every one of them has a Polish name, and no id stands in two slots (the mod and the launcher's pictures go by id – a
   // season's by slot and id: „s1phoenix” is a cape, wings and a pet)
@@ -675,6 +675,16 @@ test('Hammer+ lends everything but the titles (the owner, 27 December) – those
     isError(await put(body), 403, new RegExp(`„${name}” nie wchodzi w Hammer\\+ – kupisz to w Sklepie Hammer Launchera za młotki`));
   }
   assert.deepEqual([webStore.capeOf(mc), webStore.cosmeticsOf(mc).pet], ['crimson', 'bee']);
+  // „Hammer+” is the one title that comes with it: others see it for as long as it runs, not a day longer.
+  assert.equal((await put({ cape: 'crimson', cosmetics: { pet: 'bee', title: 'title_plus' } })).status, 200);
+  assert.deepEqual((await lookup(mc)).looks[mc], { cape: 'crimson', pet: 'bee', title: 'title_plus' });
+  const real = Date.now;
+  try {
+    Date.now = () => real() + 31 * DAY;
+    assert.equal((await lookup(mc)).looks?.[mc]?.title, undefined);
+  } finally {
+    Date.now = real;
+  }
   // The free capes and the Kreator peleryny stay Hammer+ features.
   assert.equal((await put({ cape: 'ember' })).status, 200);
   assert.equal((await put({ cape: 'design', design: 'stripes-1b2a4a-ffbd78-hammer-ffd166-gold' })).status, 200);
@@ -711,7 +721,7 @@ test('Hammer+ lends everything but the titles (the owner, 27 December) – those
   launcher.setProfileFetch(async () => new Response(JSON.stringify({ id: mc, name: 'Zestaw' }), { status: 200, headers: { 'content-type': 'application/json' } }));
   try {
     const items = (await call('GET', '/api/launcher/items', { headers: { 'x-minecraft-token': `token-${mc}` } })).body;
-    assert.deepEqual([items.plusSet.capes.includes('frost'), items.plusSet.capes.includes('gold'), items.plusSet.hat.includes('crown'), items.plusSet.title, items.plusPercent], [false, true, false, [], 50]);
+    assert.deepEqual([items.plusSet.capes.includes('frost'), items.plusSet.capes.includes('gold'), items.plusSet.hat.includes('crown'), items.plusSet.title, items.plusPercent], [false, true, false, ['title_plus'], 50]);
     assert.deepEqual([items.unlocked.capes, items.unlocked.pet], [['galaxy'], ['minihammer']], 'what it owns');
   } finally {
     launcher.setProfileFetch(null);

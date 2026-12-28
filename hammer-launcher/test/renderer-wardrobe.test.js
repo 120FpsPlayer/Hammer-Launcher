@@ -31,7 +31,7 @@ const CAPES = read('assets', 'capes', 'capes.json');
 const ITEM_SKINS = read('assets', 'itemskins', 'itemskins.json').items;
 const STYLES = read('assets', 'styles', 'styles.json');
 const EFFECTS = { effects: read('assets', 'effects', 'effects.json').effects, pictures: read('assets', 'effects', 'pictures.json') };
-const sold = (list, slot) => list.filter((c) => c.slot === slot && !c.season && !c.earned && !c.owner);
+const sold = (list, slot) => list.filter((c) => c.slot === slot && !c.season && !c.earned && !c.owner && !c.plus);
 
 let browser = null;
 let flat = null; // a Chromium without WebGL
@@ -146,6 +146,9 @@ ui('Szafa: Hammer+ wears everything but titles – with „Zostaw na zawsze” u
     // titles always cost: every one is still locked
     await page.locator('.wd-tab[data-tab="styles"]').click();
     await until((n) => document.querySelectorAll('.wd-tile.k-title.locked .hm-amt').length === n, sold(STYLES.items, 'title').length);
+    // … but „Hammer+” itself: it comes with Hammer+ and is put on at once
+    await page.locator('.wd-tile[data-thing="title/title_plus"]:not(.locked)', { hasText: 'Tylko z Hammer+' }).click();
+    await until(() => document.querySelector('.wd-tile[data-thing="title/title_plus"].on'));
     // Hammer+ over: the one that was kept is worn on, the rest is locked again
     await page.evaluate(() => window.__plus(false));
     await nav('Graj');
@@ -570,6 +573,51 @@ ui('Przekuwanie: before and after on two figures, live; paid once per extra, the
     // worn, it looks so in the Szafa too
     await page.evaluate(async () => { await window.hs.plus.setCosmetic('sword', 'sword_fire'); });
     assert.deepEqual(await page.evaluate(() => window.hs.reforge.worn()), { sword: { color: 'ff5cc8', specks: 'snow', text: 'Mistrz' } });
+  });
+});
+
+ui('Przekuwanie: where the word stands is one\'s own choice; „Przywróć wygląd” takes everything off and says what comes back; a thing from a code is not for the forge', async () => {
+  await withLauncher({}, async ({ page, until }) => {
+    await page.evaluate(async () => { window.__wallet({ hammers: 900 }); await window.hs.hammers.buy('sword/sword_fire'); HS.bus.emit('codes'); HS.reforgeUi.open('sword/sword_fire'); });
+    await until(() => /Ognisty miecz/.test(document.querySelector('.rf-pick')?.textContent ?? ''));
+    assert.ok(await page.locator('.rf-where').isDisabled(), 'no word yet');
+    assert.equal(await page.locator('.rf-undo').count(), 0, 'nothing to take off');
+    await page.locator('.rf-word').fill('Mistrz');
+    await page.locator('.rf-where').click();
+    // the item up close, live, with three sliders under it – the way the words run on a sword
+    await until(() => document.querySelector('.rf-place-view.figured'));
+    assert.deepEqual(await page.locator('.rf-slide > span').allInnerTexts(), ['Wzdłuż', 'W poprzek', 'Wielkość']);
+    assert.ok(await page.locator('.rf-place footer .btn').first().isDisabled(), 'it is on its usual place');
+    await page.locator('.rf-slide input').nth(0).fill('40');
+    await page.locator('.rf-slide input').nth(2).fill('120');
+    assert.equal(await page.locator('.rf-slide output').innerText(), '120%');
+    await page.locator('.rf-place footer .btn.primary').click();
+    await until(() => document.querySelector('.rf-place').hidden);
+    await page.locator('.rf-go').click();
+    await until(() => window.hs.reforge.state().then((s) => JSON.stringify(s.things['sword/sword_fire']?.at) === '[40,0,120]'));
+    // moved later: for nothing, and back to the usual place with one click
+    await until(() => document.querySelector('.rf-go').disabled);
+    await page.locator('.rf-where').click();
+    await page.locator('.rf-place footer .btn', { hasText: 'Na zwykłe miejsce' }).click();
+    await page.keyboard.press('Escape');
+    await until(() => document.querySelector('.rf-place').hidden && /^\s*Zapisz\s*$/.test(document.querySelector('.rf-go').innerText));
+    await page.locator('.rf-go').click();
+    await until(() => window.hs.reforge.state().then((s) => s.things['sword/sword_fire'].at === null));
+    // back to how it was made: no młotki come back, what was paid for stays paid
+    const had = await page.evaluate(async () => (await window.hs.hammers.state()).hammers);
+    await page.locator('.rf-undo').click();
+    await page.locator('.modal', { hasText: 'Młotki nie wracają, ale opłacone dodatki zostają Twoje' }).waitFor();
+    await page.locator('.modal .btn', { hasText: 'Przywróć wygląd' }).click();
+    await until(() => !document.querySelector('.rf-undo') && document.querySelector('.rf-word').value === '');
+    const after = await page.evaluate(async () => ({ forge: (await window.hs.reforge.state()).things['sword/sword_fire'], hammers: (await window.hs.hammers.state()).hammers }));
+    assert.deepEqual([after.forge.has, after.forge.text, after.hammers], [['text'], null, had]);
+    // from a code: shown apart, tried on, never changed
+    await page.evaluate(() => { window.__forgeLocked = ['sword/sword_fire']; return window.hs.reforge.refresh(); });
+    await until(() => /Rzecz z kodu/.test(document.querySelector('.rf-go').innerText) && document.querySelector('.rf-go').disabled);
+    assert.match(await page.locator('.rf-pick').innerText(), /Z kodu – nie do przekucia/);
+    await page.locator('.rf-pick').click();
+    await until(() => document.querySelector('.rf-list .wd-tile.coded[data-thing="sword/sword_fire"]'));
+    assert.match(await page.locator('.rf-list').innerText(), /Z kodu – nie do przekucia/i);
   });
 });
 

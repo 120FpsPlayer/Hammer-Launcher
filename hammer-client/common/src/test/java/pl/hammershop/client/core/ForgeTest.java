@@ -92,5 +92,10 @@ class ForgeTest {
         assertEquals(List.of("wings", "trail", "sword"), List.copyOf(m.keySet()), "what is not right is left out");
         assertTrue(Forge.parse(null).isEmpty() && Forge.parse(new JsonPrimitive("x")).isEmpty() && Forge.parse(new JsonObject()).isEmpty());
         assertNull(Forge.letters("  "));
+        // where the words stand: under either key, only inside its limits
+        Map<String, Forge.Mark> at = Forge.parse(Json.parse("{\"sword\": {\"text\": \"GG\", \"at\": [40, -100, 120]}, \"bow\": {\"t\": \"GG\", \"p\": [0, 5, 70]}, \"axe\": {\"t\": \"GG\", \"p\": [101, 0, 100]}, \"shield\": {\"t\": \"GG\", \"p\": \"x\"}, \"hat\": {\"c\": \"ffffff\", \"p\": [1, 2, 100]}}").getAsJsonObject());
+        assertEquals(new Forge.Place(40, -100, 120), at.get("sword").at());
+        assertEquals(new Forge.Place(0, 5, 70), at.get("bow").at());
+        for (String slot : List.of("axe", "shield", "hat")) assertNull(at.get(slot).at(), slot);
     }
 }

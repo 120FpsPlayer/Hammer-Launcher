@@ -89,3 +89,38 @@ test('the game\'s file: only what is worn, by its slot, every value checked – 
   assert.equal('forge' in launcherFile({}), false, 'the file stays as it was');
   assert.equal('forge' in launcherFile({ forge: { hat: { color: 'nope' } } }), false);
 });
+
+test('where the engraving stands: the same places and limits as in the mod, sent and kept, never without words', async (t) => {
+  // the numbers of core/ItemMesh PLACES (without the last two: how far from the middle of the item they lie)
+  const java = path.join(__dirname, '..', '..', 'hammer-client', 'common', 'src', 'main', 'java', 'pl', 'hammershop', 'client', 'core', 'ItemMesh.java');
+  if (fs.existsSync(java)) {
+    const found = Object.fromEntries([...fs.readFileSync(java, 'utf8').matchAll(/ItemSkins\.([A-Z]+), new float\[\] \{([^}]+)\}/g)].map(([, slot, list]) => [slot.toLowerCase(), list.split(',').map((n) => parseFloat(n)).slice(0, 8)]));
+    assert.deepEqual(found, FORGE.PLACES);
+  }
+  assert.deepEqual(FORGE.at([10, -20, 130]), [10, -20, 130]);
+  for (const bad of [null, [0, 0], [101, 0, 100], [0, 0, 60], [0, 0.5, 100], 'x']) assert.equal(FORGE.at(bad), null);
+  const usual = FORGE.place('sword', null, 5);
+  assert.deepEqual([usual.x, usual.y, usual.scale], [9.9, 9.9, 1]);
+  assert.ok(Math.abs(FORGE.place('shield', null, 5).y - 6.6) < 1e-9, 'a shield: over its middle, as always');
+  const far = (wide) => FORGE.place('sword', [100, 0, 100], wide).x - 9.9;
+  assert.ok(far(3) > far(10) && far(10) > 0, 'long words move less');
+  assert.ok(FORGE.place('sword', [0, 0, 130], 11).scale * 11 <= 11.81, 'and grow only as far as they fit');
+
+  const site = { forge: { has: ['text'], text: 'GG', at: [10, 0, 120] } };
+  const { forge, seen } = make(t, site);
+  const f = forge();
+  await f.refresh();
+  assert.deepEqual((await f.apply('sword/sword_fire', { set: { at: [10, 0, 120] } })).forge.at, [10, 0, 120]);
+  assert.deepEqual(seen.calls.at(-1)[2], { key: 'sword/sword_fire', buy: [], set: { at: [10, 0, 120] } });
+  assert.deepEqual(f.worn({ sword: 'sword_fire' }), { sword: { text: 'GG', at: [10, 0, 120] } });
+  assert.deepEqual(launcherFile({ forge: { sword: { text: 'GG', at: [10, 0, 120] }, bow: { color: 'ffffff', at: [1, 1, 100] } } }).forge, { bow: { color: 'ffffff' }, sword: { text: 'GG', at: [10, 0, 120] } });
+  // wings have no words, so no place either
+  await f.apply('wings/angel', { set: { color: null, at: [1, 1, 100] } }).catch(() => null);
+  assert.deepEqual(seen.calls.at(-1)[2].set, { color: null });
+});
+
+test('things from a code are named by the website: kept with the answer, nonsense left out', async (t) => {
+  const { cleanState } = require('../src/main/reforge');
+  assert.deepEqual(cleanState({ on: true, prices: {}, things: {}, locked: ['wings/dragon', 'title/title_boss', 'x', 5] }).locked, ['wings/dragon']);
+  assert.deepEqual(cleanState({ on: true, prices: {}, things: {} }).locked, [], 'an older website says nothing');
+});

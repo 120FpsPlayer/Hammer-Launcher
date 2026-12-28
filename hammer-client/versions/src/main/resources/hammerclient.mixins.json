@@ -95,7 +95,27 @@
     "CrystalSpinMixin",
     "ParticleStyleMixin",
     "CapeGlowMixin",
-    "GuiItemsMixin"
+    "GuiItemsMixin",
+    "ConfirmAccessor",
+    "AlertAccessor",
+    "ErrorAccessor",
+    "BackupAccessor",
+    "WaitingAccessor",
+    "DeathAccessor",
+    "DisconnectedAccessor",
+    "SliderAccessor",
+    "ReconnectMixin",
+    "ButtonDressMixin",
+    "OldButtonDressMixin",
+    "SliderDressMixin",
+    "TabDressMixin",
+    "TickDressMixin",
+    "FieldDressMixin",
+    "OldFieldDressMixin",
+    "OldListDressMixin",
+    "NewWorldDressMixin",
+    "BackdropDressMixin",
+    "DialogMixin"
   ],
   "injectors": {
     "defaultRequire": 1

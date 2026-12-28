@@ -495,4 +495,19 @@ ICONS = [
         '..GGooooooo..',
         '.gGGGGGGGGoo.',
         'OOoOOoOOoOOoO']),
+    # ── Hammer+: the title of who has it (a hammer, a plus beside it) ──
+    ('plus', {'y': 'fff6c0', 'Y': 'ffd257', 'o': 'ff9d2e', 'O': 'd9651a', 'b': 'a5673a', 'B': '6e3f22', 'w': 'ffffff', 'W': 'ffe9b0'}, [
+        'yyy.....yyy..',
+        'yYYyyyyyYYo..',
+        'yYYYYYYYYYo..',
+        'yYYYYYYYYYo..',
+        'YYoooooooYO..',
+        'oOO.bBb.oOO..',
+        '....bB.......',
+        '....bB...ww..',
+        '....bB...wW..',
+        '....bB.wwwwww',
+        '....bB.WwwwwW',
+        '....bB...ww..',
+        '....bB...wW..']),
 ]

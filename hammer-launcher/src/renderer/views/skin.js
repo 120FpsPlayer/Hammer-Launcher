@@ -279,7 +279,7 @@
         cls: item ? 'k-item' : slot === 'title' ? 'k-title' : slot === 'entrance' ? 'k-entrance' : `k-${slot}`,
         pic: () => (item ? HS.shopUi.itemSkinPic(c) : slot === 'title' ? HS.shopUi.titlePic(c.id, c.name) : slot === 'entrance' ? HS.shopUi.entrancePic(c.id) : h(`div.wd-cos.${slot}`, h('img', { src: HS.shopUi.cosPic(c), alt: '', draggable: 'false' }))),
         wear: (el) => put(el, slot, c.id),
-        sub: c.owner ? 'Tylko Twój' : null,
+        sub: c.owner ? 'Tylko Twój' : c.plus ? 'Tylko z Hammer+' : null,
         title: item ? 'Kliknij, żeby wziąć do ręki' : slot === 'pet' ? 'Kliknij, żeby przywołać zwierzaka' : 'Kliknij, żeby założyć',
       };
     }

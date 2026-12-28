@@ -7,7 +7,8 @@
  * entrances, graffiti – while Hammer+ runs, „Hammer+ na zawsze” included.
  *
  * Never in it, whatever the switches say:
- *   · titles – they all cost młotki, also with Hammer+ (the earned ones and „CEO” have their own ways: src/web/titles.js);
+ *   · titles – they all cost młotki, also with Hammer+ (the earned ones and „CEO” have their own ways: src/web/titles.js).
+ *     The one exception is the title „Hammer+” (PLUS_TITLES): it is nothing but Hammer+'s, so always in it, without a switch;
  *   · a limited edition (src/web/limited.js) – what Hammer+ only lends would leave with it and could not be bought any more;
  *   · the things of a season (src/web/seasonthings.js) – won in their month, or put into the Sklep by the owner;
  *   · items on a code – they are no things of the catalogue.
@@ -99,7 +100,9 @@ const ALWAYS = Object.freeze(['sky']);
  * launcher gives them with Hammer+ by itself.
  */
 const FEATURES = Object.freeze(['cape/design', 'cape/custom']);
-const always = (key) => FEATURES.includes(key) || ALWAYS.includes(String(key).split('/')[0]);
+/** The title „Hammer+” – codes.PLUS_TITLES as keys. */
+const PLUS_TITLES = Object.freeze(['title/title_plus']);
+const always = (key) => FEATURES.includes(key) || PLUS_TITLES.includes(key) || ALWAYS.includes(String(key).split('/')[0]);
 /** What Hammer+ never lends: a title („tytuły kosztują wszystkie”) and the things of a season. */
 const never = (key) => String(key).startsWith('title/') || seasonOf(key) !== null;
 /** What a player with Hammer+ saves on the catalogue (percent) until the owner sets another number. */
@@ -147,6 +150,8 @@ function unlockedShape(keys) {
     const [kind, id] = key.split('/');
     if (Object.hasOwn(SHAPE, kind) && !FEATURES.includes(key) && covers(key)) out[SHAPE[kind]].push(id);
   }
+  // (no thing of the catalogue, so never among the keys)
+  for (const key of PLUS_TITLES) if (!out.title.includes(key.slice(6))) out.title.push(key.slice(6));
   return out;
 }
 
@@ -183,10 +188,11 @@ function refusal(key, name, plus) {
   if (seasonOf(key)) return require('./seasons').refusal(key); // (asked late: seasons.js needs the shop, the shop this file)
   const late = limited.refusal(limited.editionOf(key), name || 'Ta rzecz'); // over, or still to come: not in the Sklep now
   if (late) return late;
+  if (PLUS_TITLES.includes(key)) return 'Tytuł „Hammer+” nosi się tylko z włączonym Hammer+ – nie da się go kupić osobno.';
   if (String(key).startsWith('title/')) return `${what} to tytuł – tytuły kupuje się w Sklepie Hammer Launchera za młotki, także z Hammer+.`;
   if (plus) return `${what} nie wchodzi w Hammer+ – kupisz to w Sklepie Hammer Launchera za młotki (z Hammer+ taniej).`;
   if (covers(key)) return `${what} jest w Hammer+ – wpisz swój kod w Hammer Launcherze (Sklep → „Hammer+ i młotki” → „Mam kod”) albo kup to w Sklepie za młotki.`;
   return `${what} kupisz w Sklepie Hammer Launchera za młotki.`;
 }
 
-module.exports = { DEFAULT_KEYS, ALWAYS, FEATURES, never, PERCENT, MAX_PERCENT, SHAPE, covers, coversSlot, byDefault, percent, unlockedShape, nextOverrides, refusal };
+module.exports = { DEFAULT_KEYS, ALWAYS, FEATURES, PLUS_TITLES, never, PERCENT, MAX_PERCENT, SHAPE, covers, coversSlot, byDefault, percent, unlockedShape, nextOverrides, refusal };

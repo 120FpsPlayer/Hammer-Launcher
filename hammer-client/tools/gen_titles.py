@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
-Tytuły nad nickiem: draws the 29 titles – like a rank tag in a premium lobby: heavy pixel letters of our own (titlefont.py) in
+Tytuły nad nickiem: draws every title – like a rank tag in a premium lobby: heavy pixel letters of our own (titlefont.py) in
 two colours running into each other, with a lit top edge, a dark thickness and an outline, the title's own little picture on the
-left (titleicons.py), and for the best eight a plate with a lit border and a soft glow.
+left (titleicons.py), and for the best a plate with a lit border and a soft glow.
 
 assets/hammerclient/titles.json is the one list: "styles" (the names in both languages, the two colours, the picture's number, plate
 or not) is written by hand and read here; everything else in it is written by this script and read by the mod (core/Titles).

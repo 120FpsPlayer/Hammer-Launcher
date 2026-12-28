@@ -717,8 +717,6 @@
   };
   const rgbOf = (hexText) => [0, 2, 4].map((i) => parseInt(hexText.slice(i, i + 2), 16) / 255);
 
-  /** Where the letters lie on each item: from, to and their height on its 16 × 16 picture (a shield: across its front). */
-  const ENGRAVE = { sword: [[5.6, 11.4], [13.6, 3.4], 2.1], pickaxe: [[3.2, 13.4], [10.6, 6], 1.7], axe: [[3.2, 13.4], [10.2, 6.4], 1.7], bow: [[3.4, 11.6], [11.4, 3.6], 1.7] };
   const words = new Map();
   /** The letters as a picture: white with a soft light round them. */
   function lettersOf(text) {
@@ -1048,29 +1046,21 @@
     const pic = lettersOf(f.text);
     const [r, g, b] = rgbOf(f.glow ?? f.color ?? 'fff0d0');
     const c = [0.78 + 0.22 * r, 0.78 + 0.22 * g, 0.78 + 0.22 * b, 1];
+    // where and how big: the same rule as in the game (js/forgecolor.js place, the mod's core/ItemMesh)
+    const [, , , , tall] = FORGE.PLACES[one.slot];
+    const long = (tall * 512 * pic.part) / 96;
+    const at = FORGE.place(one.slot, f.at, long);
+    const [hh, w] = [tall * at.scale, long * at.scale];
+    const [dx, dy] = [Math.cos(at.turn), Math.sin(at.turn)];
+    const [u0, u1] = [0.5 - pic.part / 2, 0.5 + pic.part / 2];
     const sides = [];
-    const strip = (a, z, hh, flip, back) => {
-      const [p, q] = flip ? [a[1], a[0]] : a;
-      const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
-      const [dx, dy] = [(q[0] - p[0]) / len, (q[1] - p[1]) / len];
-      // letters keep their shape: the strip is as long as they need (never longer than the blade)
-      const long = Math.min(len, (hh * 512 * pic.part) / 96);
-      const [mx, my] = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
-      const [ux, uy] = back ? [dy, -dx] : [-dy, dx];
-      const P = (s, w) => [mx + dx * s * long * 0.5 + ux * w * hh * 0.5, my + dy * s * long * 0.5 + uy * w * hh * 0.5, z];
-      const [u0, u1] = [0.5 - pic.part / 2, 0.5 + pic.part / 2];
-      sides.push([[[...P(-1, 1), u0, 0], [...P(1, 1), u1, 0], [...P(1, -1), u1, 1], [...P(-1, -1), u0, 1]], [0, 0, back ? -1 : 1]]);
+    const strip = (z, dir) => {
+      const P = (s, t) => [at.x + dx * s * dir * w * 0.5 - dy * t * hh * 0.5, at.y + dy * s * dir * w * 0.5 + dx * t * hh * 0.5, z];
+      sides.push([[[...P(-1, 1), u0, 0], [...P(1, 1), u1, 0], [...P(1, -1), u1, 1], [...P(-1, -1), u0, 1]], [0, 0, dir]]);
     };
-    const E = ENGRAVE[one.slot];
-    if (E) {
-      const line = [E[0], E[1]].map(([x, y]) => [x, 16 - y]);
-      strip(line, 8.62, E[2], false, false);
-      strip(line, 7.38, E[2], true, true);
-    } else if (one.slot === 'shield') strip([[-5, 5.4], [5, 5.4]], 2.5, 2.6, false, false);
-    else {
-      strip([[0, -16], [0, 1]], 0.85, 1.5, false, false);
-      strip([[0, -16], [0, 1]], -0.85, 1.5, true, true);
-    }
+    const [front, back] = { shield: [2.5, 0.84], trident: [0.85, -0.85] }[one.slot] ?? [8.62, 7.38];
+    strip(front, 1);
+    strip(back, -1);
     soft.push([pic, pack(sides), Float32Array.from(m), { color: c, lit: true, glow: [r, g, b, 0.55] }, 'soft']);
   }
 
@@ -1652,7 +1642,8 @@ void main() {
   function ownBox(st) {
     const [w, hh] = [st.host.clientWidth, st.host.clientHeight];
     if (!(w > 10 && hh > 10)) return null;
-    const s = Math.min((hh * st.fill) / HEIGHT, (hh * 0.93) / (FLOOR - st.top + 4), (w * 0.98) / (2 * (st.reach + (st.tight ? 0 : 2))));
+    // (near: a part of the figure up close – it may stand far out of its box)
+    const s = st.near ? (hh * st.fill) / HEIGHT : Math.min((hh * st.fill) / HEIGHT, (hh * 0.93) / (FLOOR - st.top + 4), (w * 0.98) / (2 * (st.reach + (st.tight ? 0 : 2))));
     return { s, x: w * (st.at?.[0] ?? 0.5), y: hh * (st.at?.[1] ?? 0.92) };
   }
   /** anchor 'feet': the host is a box round the figure – its feet at the middle of the lower edge, the body two thirds of it. */
@@ -1864,7 +1855,8 @@ void main() {
    *   pose     'stand' | 'hero' | 'show' | 'walk'          yaw, pitch  radians (0 = facing us)
    *   anchor   { x, y, h, yaw } (or a function) – shares of the room's picture: the feet and a standing figure's height
    *            (HS.figure3d.spot gives one); 'feet' – the host is a box round the figure, its feet at the lower edge
-   *   at, fill without an anchor: where the feet are in the host (shares) and how much of its height the body takes
+   *   at, fill without an anchor: where the feet are in the host (shares) and how much of its height the body takes;
+   *            near: that size whatever fits – a hand or an item up close, the feet far below the box
    *   pet      { x, z, yaw } where the pet waits           light  the room's light (hex)      shadow 0–1
    *   drag     turn it with the mouse                      follow the head looks after the mouse
    *   tag      an element placed over the head (it may use the host's --fig-x / --fig-head)
@@ -1884,7 +1876,7 @@ void main() {
     const canvas = h('canvas.fig3', { width: 2, height: 2, 'aria-hidden': 'true' });
     const a = opts.anchor && typeof opts.anchor === 'object' ? opts.anchor : null;
     const st = {
-      host, canvas, anchor: opts.anchor ?? null, anchored: Boolean(opts.anchor), feet: opts.anchor === 'feet', emote: null, at: opts.at ?? null, fill: opts.fill ?? 0.8, tight: Boolean(opts.tight), pose: opts.pose ?? 'stand', yaw: opts.yaw ?? a?.yaw ?? 0, pitch: opts.pitch ?? PITCH, spin: 0, push: 0, swing: 0, head: [0, 0],
+      host, canvas, anchor: opts.anchor ?? null, anchored: Boolean(opts.anchor), feet: opts.anchor === 'feet', emote: null, at: opts.at ?? null, fill: opts.fill ?? 0.8, tight: Boolean(opts.tight), near: Boolean(opts.near), pose: opts.pose ?? 'stand', yaw: opts.yaw ?? a?.yaw ?? 0, pitch: opts.pitch ?? PITCH, spin: 0, push: 0, swing: 0, head: [0, 0],
       flight: opts.flight, open: opts.open, pet: { x: 15, z: -3, yaw: 0.35, ...opts.pet }, light: lightOf(opts.light), shadow: opts.shadow ?? 1, follow: opts.follow !== false, still: lessMotion() || Boolean(opts.still), dirty: true, fig: null, painted: 0, born: performance.now(), seen: false, t0: 0, hostX: 0, hostY: 0,
       reach: 16, top: -10, low: FLOOR, air: 4, crown: -8.5,
     };

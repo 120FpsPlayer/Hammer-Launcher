@@ -51,3 +51,26 @@ test('the zoom follows the window: maximised, back again, a new page; not touche
   win.emit('resize');
   assert.equal(zoom, 1);
 });
+
+test('a laptop whose screen Windows scales: the interface steps back until the window holds enough – the letters never get smaller than on a screen without scaling', () => {
+  assert.equal(uiZoom(1280, 688, 1.5), 0.85, 'a 1920×1080 laptop at 150 %, maximised');
+  assert.equal(uiZoom(1536, 816, 1.25), 1, 'the same one at 125 %: there is room');
+  assert.equal(uiZoom(1360, 820, 1.25), 0.9);
+  assert.equal(uiZoom(1040, 660, 1.5), 0.8);
+  assert.equal(uiZoom(1280, 688, 1), 1, 'no scaling: nothing gets smaller');
+  assert.equal(uiZoom(1280, 688, NaN), 1);
+  assert.equal(uiZoom(2560, 1400, 1.5), 1.45, 'a big window grows whatever the scaling is');
+  for (const scale of [1.25, 1.5, 1.75, 2, 2.5]) for (let w = 1040; w < 1680; w += 53) for (let h = 660; h < 940; h += 31) assert.ok(uiZoom(w, h, scale) * scale >= 1.05, `${w}×${h} at ${scale}`);
+});
+
+test('the screen the window stands on decides: moved to another one, the zoom follows', () => {
+  const win = new EventEmitter();
+  let zoom = 1;
+  let scale = 1;
+  Object.assign(win, { getContentSize: () => [1280, 688], webContents: Object.assign(new EventEmitter(), { getZoomFactor: () => zoom, setZoomFactor: (k) => (zoom = k) }) });
+  keepZoom(win, () => scale)();
+  assert.equal(zoom, 1);
+  scale = 1.5;
+  win.emit('moved');
+  assert.equal(zoom, 0.85);
+});

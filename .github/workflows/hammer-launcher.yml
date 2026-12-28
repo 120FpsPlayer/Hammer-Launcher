@@ -118,6 +118,11 @@ jobs:
             sleep "$wait"
           done
           exit 1
+      # what the compiler cannot see: a mixin that names something its Minecraft version does not have closes the game when
+      # that screen opens for the first time (28 December) – seconds for every version
+      - name: Podpięcia do gry (mixiny) na każdej wersji
+        shell: bash
+        run: tools/mixcheck/check.sh
       - run: ls -la build/dist && cat build/dist/versions.json
       - id: versions
         name: Lista wersji gry do testu

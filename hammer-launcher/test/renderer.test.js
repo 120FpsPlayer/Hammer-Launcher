@@ -1537,11 +1537,12 @@ ui('Edycje limitowane: the countdown in words – days and hours, hours and minu
   assert.equal((await said('en')).shown, 'Ends in 2 days 5 h');
 });
 
-ui('Polecane serwery: „Serwer specjalny” first in a golden frame with a light, the bumped one right under it', async () => {
+ui('Polecane serwery: „Serwer specjalny” in a golden frame with a light, the others one row beside it that turns its pages', async () => {
   const special = () => (window.__featured = [
     { id: 'zloty', name: 'Złota Kraina', address: 'mc.zlota-kraina.pl', description: 'Partner z ramką.', tags: ['partner'], icon: null, mc: '1.21.4', loader: 'fabric', pack: null, special: true },
     { id: 'zwykly', name: 'Zwykły', address: 'mc.zwykly.pl', description: 'Drugi na liście.', tags: ['partner'], icon: null, mc: '1.21.4', loader: null, pack: null, bumped: true, bumpedUntil: Date.now() + 3600e3 },
     { id: 'trzeci', name: 'Trzeci', address: 'mc.trzeci.pl', description: 'Trzeci na liście.', tags: ['partner'], icon: null, mc: null, loader: null, pack: null },
+    ...Array.from({ length: 18 }, (_, i) => ({ id: `s${i}`, name: `Serwer numer ${i + 4}`, address: `mc.numer${i}.pl`, description: 'Kolejny na liście.', tags: [i === 16 ? 'skyblock' : 'survival'], icon: null, mc: null, loader: null, pack: null })),
   ]);
   await withLauncher({ patch: special }, async ({ page, nav, until }) => {
     await nav('Serwery');
@@ -1549,16 +1550,29 @@ ui('Polecane serwery: „Serwer specjalny” first in a golden frame with a ligh
     await first.locator('.fx-ring i').waitFor({ state: 'attached' });
     assert.match(await first.innerText(), /Złota Kraina[\s\S]*Serwer specjalny/);
     assert.equal(await page.locator('.feat.special').count(), 1);
-    assert.match(await page.locator('.feat-grid .feat').first().innerText(), /Zwykły[\s\S]*Podbity/);
-    assert.equal(await page.locator('.feat-grid .feat').count(), 2, 'the others take turns under it');
+    assert.match(await page.locator('.feat-track .feat').first().textContent(), /Zwykły[\s\S]*Podbity/);
+    assert.equal(await page.locator('.feat-track .feat').count(), 20, 'the others take turns beside it');
     assert.equal(await page.locator('.feat-turns').count(), 1, 'the turns of the others are still said');
-    // above everything else on the page – the player's own list and the other servers – and across its whole width
+    // twenty-one servers take one low row above the player's own list – no scrolling past them (the owner, 28 December)
     // (measured inside the page in one go: the cards are drawn anew with every ping answer)
     await until(() => {
       const box = (q) => document.querySelector(q)?.getBoundingClientRect();
-      const [gold, grid, own, all] = ['.feat.special', '.feat-grid', '.server-row', '.split-page'].map(box);
-      return Boolean(gold && grid && own) && gold.bottom <= grid.top && gold.bottom <= own.top && Math.abs(gold.width - all.width) < 2;
+      const [gold, track, own, all] = ['.feat.special', '.feat-track', '.server-row', '.srv-top'].map(box);
+      return Boolean(gold && track && own) && gold.right <= track.left && all.bottom <= own.top && all.height < 210;
     });
+    // the dots turn the pages; „Wszystkie” has every server and a field to look one up; a click opens a server's own window
+    const dots = page.locator('.srv-top .feat-dots .sb-dot');
+    assert.ok((await dots.count()) >= 4);
+    await dots.nth(2).click();
+    await until(() => document.querySelector('.feat-track').scrollLeft > 400 && document.querySelectorAll('.srv-top .feat-dots .sb-dot')[2].classList.contains('on'));
+    await page.locator('.srv-top button', { hasText: 'Wszystkie' }).click();
+    assert.equal(await page.locator('.modal .feat').count(), 21);
+    await page.locator('.modal input[type=search]').fill('skyblock');
+    await until(() => document.querySelectorAll('.modal .feat').length === 1);
+    await page.locator('.modal .feat').click();
+    await page.locator('.modal .feat-more', { hasText: 'mc.numer16.pl' }).waitFor();
+    assert.equal(await page.locator('.modal button', { hasText: 'Dodaj' }).count(), 1);
+    while (await page.locator('.modal').count()) await page.keyboard.press('Escape');
     // the light runs round (waited for, not measured: a busy machine draws few frames)
     const turn = () => page.evaluate(() => getComputedStyle(document.querySelector('.feat.special .fx-ring i')).transform);
     const at = await turn();

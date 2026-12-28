@@ -471,8 +471,9 @@ button.sn-slot{cursor:pointer}
 .rf-pick>svg.i{width:11px;height:11px}
 .rf-plate{left:var(--fig-x,50%);top:var(--fig-y,60%);visibility:hidden;z-index:1}
 .rf-figure.figured .rf-plate{visibility:visible}
-.rf-plate.left{transform:translate(calc(var(--fig-s,5px) * 9.5),-88%)}
-.rf-plate.right{transform:translate(calc(-100% - var(--fig-s,5px) * 9.5),-88%);border-color:var(--rf);box-shadow:inset 0 1.5px 0 rgba(var(--g-light),.6),0 0 0 1px var(--rf),0 0 44px color-mix(in srgb,var(--rf) 46%,transparent)}
+/* (beside the figure's chest, between it and the anvil – by its feet the dock would cover them) */
+.rf-plate.left{transform:translate(calc(var(--fig-s,5px) * 10.5),calc(var(--fig-s,5px) * -20 - 50%))}
+.rf-plate.right{transform:translate(calc(-100% - var(--fig-s,5px) * 10.5),calc(var(--fig-s,5px) * -20 - 50%));border-color:var(--rf);box-shadow:inset 0 1.5px 0 rgba(var(--g-light),.6),0 0 0 1px var(--rf),0 0 44px color-mix(in srgb,var(--rf) 46%,transparent)}
 .rf-plate b,.rf-plate.on b{font-size:15.5px}
 .rf-plate small,.rf-plate.on small{font-size:11.8px}
 .rf-dock{flex-direction:column;align-items:stretch;gap:9px;padding:14px 18px 11px}
@@ -499,14 +500,35 @@ button.sn-slot{cursor:pointer}
 .rf-speck svg.i{width:14px;height:14px}
 .rf-speck:hover{color:var(--text);border-color:rgba(var(--g-edge),.5)}
 .rf-speck.on{color:var(--accent-ink);border-color:transparent;background:linear-gradient(180deg,var(--accent-hi),var(--accent3))}
-.rf-engrave{display:flex;gap:7px}
-.rf-word{flex:1;min-width:0;height:34px;font-weight:700;letter-spacing:.02em}
+.rf-engrave{display:flex;flex-wrap:wrap;gap:7px}
+.rf-engrave .btn{flex:1 1 auto;justify-content:center;height:30px;padding:0 9px}
+.rf-word{flex:1 1 100%;min-width:0;height:34px;font-weight:700;letter-spacing:.02em}
 .rf-word.bad{border-color:#ff6a5a}
 .rf-pay{display:flex;align-items:center;gap:16px}
 .rf-pay p{flex:1;min-width:0;display:flex;align-items:center;gap:9px;margin:0;font-size:12.5px;color:var(--muted)}
 .rf-pay p svg.i{flex:none;width:13px;height:13px;color:var(--accent-hi)}
 .rf-go{flex:none;height:48px;font-size:16px;padding:0 24px;border-radius:16px}
 .rf-go .hm-amt{font-size:15px}
+.rf-undo{flex:none;height:40px;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+.rf-where svg.i{width:13px;height:13px}
+.rf-where.on{border-color:var(--accent-hi);color:var(--accent-hi)}
+.wd-tile.coded{opacity:.62}
+/* the engraving's place: the item up close, three sliders under it */
+.rf-place{position:absolute;left:50%;bottom:calc(var(--edge) + var(--rf-dock,210px) + 12px);transform:translateX(-50%);width:min(560px,52%);z-index:3;display:flex;flex-direction:column;gap:10px;padding:14px 18px 15px;max-height:calc(100% - var(--edge) - var(--rf-dock,210px) - 20px)}
+.rf-place[hidden]{display:none}
+.rf-place header{display:flex;align-items:flex-start;gap:12px}
+.rf-place header b{display:block;font-size:15px;font-weight:800}
+.rf-place header small{display:block;margin-top:2px;font-size:11.8px;color:var(--muted)}
+.rf-place>*{flex:none}
+.rf-place>.rf-place-view{flex:0 1 290px;min-height:90px}
+.rf-place-view{position:relative;border-radius:16px;overflow:hidden;background:radial-gradient(60% 80% at 50% 45%,rgba(var(--glow),.22),transparent 75%),rgba(8,4,2,.5);border:1px solid rgba(var(--g-edge),.24)}
+.rf-place-view .rf-flat{display:grid;place-items:center;height:100%}
+.rf-slides{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.rf-slide{display:grid;grid-template-columns:1fr auto;gap:4px 8px;font-size:12px;font-weight:700;color:var(--muted)}
+.rf-slide input{grid-column:1/-1;width:100%}
+.rf-slide output{color:var(--accent-hi);font-variant-numeric:tabular-nums}
+.rf-place footer{display:flex;justify-content:flex-end;gap:9px}
+.rf-page.placing .rf-plate{visibility:hidden!important}
 .rf-list{position:absolute;left:0;top:10px;bottom:var(--edge);width:min(640px,64%);z-index:4;display:flex;flex-direction:column;padding:18px 0 0}
 .rf-list[hidden]{display:none}
 .rf-list .wd-head h1{margin-right:auto}
@@ -557,7 +579,7 @@ button.sn-slot{cursor:pointer}
   .rf-specks{gap:2px}
   .rf-speck{width:20px;height:20px;border-radius:7px}
   .rf-speck svg.i{width:11px;height:11px}
-  .rf-engrave .btn{display:none}
+  .rf-engrave .btn{height:26px;font-size:11px}
   .rf-word{height:28px}
   .rf-extra-ico{width:34px;height:34px;border-radius:11px}
 }

@@ -84,6 +84,7 @@ const gameOptions = require('./gameoptions');
 const { createImporter } = require('./importer');
 const { createBringer } = require('./bring');
 const { rememberServer } = require('./shortcuts');
+const drawApi = require('./drawapi');
 const gameGpu = require('./gamegpu');
 const modCheck = require('./modcheck');
 const modFit = require('./modfit');
@@ -592,6 +593,20 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       // only a hint – the game runs on whatever card it got
     }
   });
+  // The card ran out of memory under Vulkan: this instance draws with OpenGL from now on, the others before their next start (drawapi.js).
+  games.on('state', (e) => {
+    if (e.state !== 'crashed' || !e.crash?.vulkan) return;
+    const instance = instances.get(e.instanceId);
+    if (!instance) return;
+    e.crash = drawApi.afterCrash(instance, e.crash);
+    if (!e.crash.fixed) return;
+    try {
+      instances.patchInternal(instance.id, { drawApi: drawApi.OPENGL });
+      settings.set({ smallVram: true });
+    } catch {
+      // (written the next time it happens)
+    }
+  });
   games.on('state', (e) => emit('game:state', e));
   games.on('again', () => emit('toast', { kind: 'info', text: 'Mody potknęły się o siebie przy wczytywaniu, więc launcher uruchomił grę jeszcze raz.' }));
   games.on('state', () => selfUpdate.refresh()); // „Uruchom ponownie i zaktualizuj” is off while a game runs
@@ -1093,6 +1108,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       // Not for an FPS test – it measures the settings as they are and leaves the instance untouched.
       if (!benchmark) instance = autoGraphics(instance);
       gameLangCase(instance);
+      if (settings.get().smallVram && drawApi.before(instance)) instance = instances.patchInternal(instance.id, { drawApi: drawApi.OPENGL }) ?? instance;
       // „Serwer specjalny” on the game's own server list, once per instance (specialservers.js). The list is usually known
       // already (Graj shows it); a slow website holds the game back for a second and a half at most.
       if (!benchmark) {

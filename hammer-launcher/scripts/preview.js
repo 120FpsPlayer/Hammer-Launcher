@@ -286,7 +286,7 @@ function mock() {
   const NO_LOOK = { wings: '', halo: '', hat: '', pet: '', trail: '', sword: '', pickaxe: '', bow: '', shield: '', axe: '', trident: '', title: '', entrance: '', ...Object.fromEntries(WARDROBE.map((slot) => [slot, ''])) };
   const ITEM_SKINS = (window.__itemskins ?? []).map((i) => ({ id: i.id, slot: i.slot, name: i.name, full: i.full, frames: i.frames ?? 1, frameMs: i.frameMs ?? 200, ...(i.season && { season: i.season }), front: null, back: null }));
   // Styl (styles.json): the titles over the nickname and the entrances – worn like a cosmetic; the graffiti – had, picked in the game
-  const STYLES = (window.__styles?.items ?? []).map((i) => ({ id: i.id, slot: i.slot, name: i.name, ...(i.earned && { earned: true }), ...(i.owner && { owner: true }), ...(i.season && { season: i.season }), front: null, back: null }));
+  const STYLES = (window.__styles?.items ?? []).map((i) => ({ id: i.id, slot: i.slot, name: i.name, ...(i.earned && { earned: true }), ...(i.owner && { owner: true }), ...(i.plus && { plus: true }), ...(i.season && { season: i.season }), front: null, back: null }));
   const SPRAYS = (window.__styles?.sprays ?? []).filter((i) => !i.free);
   const HELD = [...ITEM_SKINS, ...STYLES];
   // The titles to earn (hammershop-bot/src/web/titles.js): two done, the rest on the way
@@ -367,7 +367,7 @@ function mock() {
     capes: CAPES.filter((c) => !c.free && !c.season).map((c) => c.id),
     ...Object.fromEntries(['wings', 'halo', 'hat', 'pet', 'trail', ...WARDROBE].map((slot) => [slot, sold(window.__cosmetics ?? [], slot)])),
     ...Object.fromEntries(['sword', 'pickaxe', 'bow', 'shield', 'axe', 'trident'].map((slot) => [slot, sold(ITEM_SKINS, slot)])),
-    title: [], entrance: sold(STYLES, 'entrance'), spray: SPRAYS.filter((c) => !c.season).map((c) => c.id),
+    title: STYLES.filter((c) => c.plus).map((c) => c.id), entrance: sold(STYLES, 'entrance'), spray: SPRAYS.filter((c) => !c.season).map((c) => c.id),
     emotes: ['wave', 'dance', 'clap', 'cheer', 'bow', 'facepalm', 'point', 'dab', 'floss', 'robot', 'guitar', 'zombie', 'salute', 'tpose', 'laugh', 'cry', 'kick', 'think', 'boxing', 'jacks', 'chicken', 'hug', 'duodance'],
     skies: ['sky_space', 'sky_blackhole', 'sky_eclipse', 'sky_retro'],
   };
@@ -433,7 +433,7 @@ function mock() {
       ...[['design', 'Kreator peleryny'], ['custom', 'Własna peleryna z obrazka']].map(([id, name]) => ({ key: `cape/${id}`, kind: 'cape', id, name, price: 500, owned: shopOwned(`cape/${id}`), plus: true, ...(plus.active && !shopOwned(`cape/${id}`) && { inPlus: true }) })),
       ...(window.__cosmetics ?? []).filter((c) => !c.season).map((c) => built(c.slot, c.id, c.name)),
       ...ITEM_SKINS.filter((c) => !c.season).map((c) => built(c.slot, c.id, c.name)),
-      ...STYLES.filter((c) => !c.earned && !c.season).map((c) => built(c.slot, c.id, c.name)),
+      ...STYLES.filter((c) => !c.earned && !c.season && !c.plus).map((c) => built(c.slot, c.id, c.name)),
       ...SPRAYS.filter((c) => !c.season).map((c) => built('spray', c.id, c.name)),
       ...SHOP_EMOTES.map((id) => built('emote', id, id, ['hug', 'duodance'].includes(id) ? { duo: true } : {})),
       // no skies: they are part of the client, not sold (hammershop-bot/src/web/shop.js FOR_SALE)
@@ -587,7 +587,7 @@ function mock() {
   /* ── Przekuwanie (src/main/reforge.js, the website's reforge.js) ── */
   const forge = { on: true, prices: { color: 100, glow: 100, specks: 150, text: 50 }, things: {} };
   const FORGED = ['cape', 'wings', 'halo', 'hat', 'pet', 'trail', ...WARDROBE, 'sword', 'pickaxe', 'bow', 'shield', 'axe', 'trident'];
-  const forgeState = () => ({ on: forge.on, prices: { ...forge.prices }, things: structuredClone(forge.things), at: Date.now() });
+  const forgeState = () => ({ on: forge.on, prices: { ...forge.prices }, things: structuredClone(forge.things), locked: [...(window.__forgeLocked ?? [])], at: Date.now() });
   window.__forge = (things) => (Object.assign(forge.things, things), window.__emit('reforge:update', forgeState()));
   const forgeWorn = () => {
     const out = {};
@@ -1816,6 +1816,7 @@ function mock() {
         if (cost) wallet.history.unshift({ d: -cost, why: 'reforge', text: 'Przekuwanie', key, at: Date.now() });
         f.has = [...new Set([...f.has, ...buy])];
         for (const [k, v] of Object.entries(set)) if (f.has.includes(k)) f[k] = v || null;
+        if ('at' in set && f.has.includes('text')) f.at = set.at;
         shopTell();
         window.__emit('reforge:update', forgeState());
         return { forge: { ...f, has: [...f.has] }, hammers: wallet.hammers, state: forgeState() };
@@ -3082,9 +3083,20 @@ async function main() {
   await shot('48t2-przekuwanie-wybrane');
   await fits('Przekuwanie');
   await small('48t3-przekuwanie-male-okno', () => fits('Przekuwanie, małe okno'));
+  // where the word stands: the sword up close, three sliders
+  await page.locator('.rf-where').click();
+  await page.waitForTimeout(800);
+  await count('.rf-place-view.figured', 1);
+  await page.locator('.rf-slide input').first().fill('45');
+  await page.waitForTimeout(300);
+  await shot('48t5-przekuwanie-miejsce-napisu');
+  await fits('Przekuwanie, miejsce napisu');
+  await small('48t6-przekuwanie-miejsce-male-okno', () => fits('Przekuwanie, miejsce napisu, małe okno'));
+  await page.locator('.rf-place footer .btn.primary').click();
   await page.locator('.rf-go').click();
   await page.waitForTimeout(900);
   await count('.rf-extra .chip.ok', 4);
+  await count('.rf-undo', 1);
   await noToasts();
   await page.locator('.rf-pick').click();
   await page.waitForTimeout(300);
@@ -3699,12 +3711,26 @@ async function main() {
     await fits('Polecane serwery, małe okno');
   });
   await viewTop('h2', 'Polecane serwery');
-  await count('.feat button:has-text("Na liście")', 1); // Hammer SMP is on this instance's list already
-  await page.locator('.feat', { hasText: 'Hammer Skyblock' }).locator('button', { hasText: 'Dodaj' }).click();
-  await count('.feat button:has-text("Na liście")', 2);
+  // a click on a server opens its own window: what it says about itself, „Dodaj” – Hammer SMP is on this instance's list already
+  await page.locator('.srv-top .feat', { hasText: 'Hammer SMP' }).click();
+  await count('.modal button:has-text("Na liście")', 1);
+  await shot('71c-polecany-serwer');
+  await modalFits('Polecany serwer');
+  await modalBtn('Zamknij').click();
+  await page.locator('.srv-top .feat', { hasText: 'Hammer Skyblock' }).click();
+  await modalBtn('Dodaj').click();
+  await count('.modal button:has-text("Na liście")', 1);
+  await modalBtn('Zamknij').click();
   await noToasts();
+  // every one of them at once, with a field to look one up
+  await page.locator('.srv-top button', { hasText: 'Wszystkie' }).click();
+  await count('.modal .feat', 4);
+  await shot('71d-polecane-serwery-wszystkie');
+  await page.locator('.modal input[type=search]').fill('nie ma takiego');
+  await count('.modal .feat', 0);
+  await modalBtn('Zamknij').click();
   // „Graj” on a featured server asks the same question as an invitation.
-  await page.locator('.feat', { hasText: 'Hammer SMP' }).locator('.btn.primary').click();
+  await page.locator('.srv-top .feat', { hasText: 'Hammer SMP' }).locator('.btn.primary').click();
   await page.waitForTimeout(400);
   await count('.modal .pick-row', 3); // Hammer, Fabulously Optimized (both Fabric 1.21.1) and "a new instance"
   await shot('72-polecany-graj');

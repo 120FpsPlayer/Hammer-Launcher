@@ -6,8 +6,8 @@
  * website keeps what is reforged; the launcher keeps its last answer per account in <launcher folder>/items/forge.json, so
  * a game started without a connection looks the same.
  *
- *   state = { on, prices { color, glow, specks, text }, things { '<kind>/<id>': Forge }, at }
- *   Forge = { has [extras paid for], color 'rrggbb' | null, glow 'rrggbb' | null, specks | null, text | null }
+ *   state = { on, prices { color, glow, specks, text }, things { '<kind>/<id>': Forge }, locked ['<kind>/<id>'] (got with a code: not for the forge), at }
+ *   Forge = { has [extras paid for], color 'rrggbb' | null, glow 'rrggbb' | null, specks | null, text | null, at [along, across, size] | null }
  *
  * The game gets only what is worn (hammerclient.js `forge`: { '<slot>': { color?, glow?, specks?, text? } }) – Hammer
  * Client 3.0.5 draws it, an older one ignores it; other players' games get it from the website with the look.
@@ -40,7 +40,7 @@ const cleanThings = (raw) =>
 function cleanState(raw) {
   if (!raw || typeof raw !== 'object' || !raw.prices || typeof raw.prices !== 'object') return null;
   const price = (k) => (Number.isInteger(raw.prices[k]) && raw.prices[k] >= 0 && raw.prices[k] <= 1e6 ? raw.prices[k] : PRICES[k]);
-  return { on: raw.on !== false, prices: Object.fromEntries(FORGE.EXTRAS.map((k) => [k, price(k)])), things: cleanThings(raw.things) };
+  return { on: raw.on !== false, prices: Object.fromEntries(FORGE.EXTRAS.map((k) => [k, price(k)])), things: cleanThings(raw.things), locked: (Array.isArray(raw.locked) ? raw.locked : []).filter(kindOf).slice(0, MAX_THINGS) };
 }
 
 /**
@@ -52,7 +52,7 @@ function wornForge(things, worn) {
   for (const [slot, id] of Object.entries(worn ?? {})) {
     const f = id && typeof id === 'string' ? things?.[`${slot}/${id}`] : null;
     if (!f || !FORGE.shows(f)) continue;
-    out[slot] = Object.fromEntries(FORGE.EXTRAS.filter((k) => f[k]).map((k) => [k, f[k]]));
+    out[slot] = Object.fromEntries([...FORGE.EXTRAS, 'at'].filter((k) => f[k]).map((k) => [k, f[k]]));
   }
   return Object.keys(out).length ? out : null;
 }
@@ -126,11 +126,13 @@ function createReforge({ dir, call, account, emit = () => {}, onChange = () => {
       if (v === undefined) throw new Error(k === 'text' ? 'Napis: od 1 do 12 znaków – litery (też polskie), cyfry, spacja i znaki - _ !' : 'Wybierz kolor albo cząsteczki z listy.');
       values[k] = v;
     }
+    // where the words stand: goes with them, costs nothing
+    if (may.includes('text') && set && typeof set === 'object' && Object.hasOwn(set, 'at')) values.at = FORGE.at(set.at);
     const res = await call('POST', '/reforge', { key, buy: wants, set: values });
     const forge = FORGE.clean(res?.forge, kind);
     if (!forge) throw new Error('Kuźnia odpowiedziała inaczej, niż powinna – spróbuj za chwilę.');
-    const now2 = state() ?? { on: true, prices: { ...PRICES }, things: {} };
-    const st = keep(a.id, { on: now2.on, prices: now2.prices, things: { ...now2.things, [key]: forge } });
+    const now2 = state() ?? { on: true, prices: { ...PRICES }, things: {}, locked: [] };
+    const st = keep(a.id, { on: now2.on, prices: now2.prices, locked: now2.locked, things: { ...now2.things, [key]: forge } });
     if (wants.length) await Promise.resolve(onPaid(res?.hammers)).catch(() => null);
     return { forge, hammers: Number.isInteger(res?.hammers) ? res.hammers : null, state: st };
   }

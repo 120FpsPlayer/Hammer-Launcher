@@ -508,6 +508,12 @@ final class GfxImpl implements Gfx {
     public void clip(int x1, int y1, int x2, int y2) {
         flush();
         paint();
+        // Never outside the window: a screen that slides in starts a few pixels off its edge, and 26.4 closes the game over a
+        // clip that begins there („Scissor at -8, 92 … is out of bounds for render area”).
+        x1 = Math.max(0, Math.min(x1, g.guiWidth()));
+        y1 = Math.max(0, Math.min(y1, g.guiHeight()));
+        x2 = Math.max(x1, Math.min(x2, g.guiWidth()));
+        y2 = Math.max(y1, Math.min(y2, g.guiHeight()));
         // Our rectangle is already in screen space; newer versions would transform it once more.
         //#if MC >= 1.21.6
         g.pose().pushMatrix();

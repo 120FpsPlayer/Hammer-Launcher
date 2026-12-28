@@ -198,7 +198,9 @@ public final class LoadingScreen {
             // ── a tip ──
             if (foot + 34 <= ui.h - 6 && foot > by + 14) {
                 float turn = seconds % TIP_SECONDS;
-                float a = moving ? Math.min(1f, Math.min(turn / 0.35f, (TIP_SECONDS - turn) / 0.35f)) : 1f;
+                // (the first one stands at once: the game may work for seconds without drawing another frame)
+                float in = seconds < TIP_SECONDS ? 1f : turn / 0.35f;
+                float a = moving ? Math.min(1f, Math.min(in, (TIP_SECONDS - turn) / 0.35f)) : 1f;
                 List<String> lines = d.wrap(tipAt(seconds), Math.min(460, ui.w - 100), 8.5f, Font.MEDIUM, 2);
                 float tw = 0;
                 for (String line : lines) tw = Math.max(tw, d.textWidth(line, 8.5f, Font.MEDIUM));

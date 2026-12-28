@@ -79,7 +79,8 @@ function analyze({ code, signal, crashReport = '', log = '' } = {}) {
   if (signal === 'SIGTERM' || signal === 'SIGKILL') return { title: 'Gra została zamknięta', hints: [], details: [] };
   const text = `${crashReport}\n${log}`;
   for (const rule of RULES) {
-    if (rule.test.test(text)) return { title: rule.title, hints: rule.hints, details: rule.extract ? rule.extract(text) : [] };
+    // (vulkan: the card's memory ran out under Vulkan – drawapi.js switches such an instance to OpenGL)
+    if (rule.test.test(text)) return { title: rule.title, hints: rule.hints, details: rule.extract ? rule.extract(text) : [], ...(/VK_ERROR_OUT_OF_DEVICE_MEMORY/.test(text) && rule === RULES[0] && { vulkan: true }) };
   }
   const reason = /^Description: (.+)$/m.exec(crashReport)?.[1];
   return {

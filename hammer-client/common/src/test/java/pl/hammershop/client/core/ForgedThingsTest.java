@@ -56,7 +56,7 @@ class ForgedThingsTest {
     @Test
     void lettersFitOnEveryKindOfItem() {
         for (String slot : ItemSkins.SLOTS) {
-            ItemMesh.Letters l = ItemMesh.letters(slot, "Żółta-Kuźnia_1!");
+            ItemMesh.Letters l = ItemMesh.letters(slot, "Żółta-Kuźnia_1!", null);
             assertNotNull(l, slot);
             sound(l.quads(), slot);
             assertEquals(l.quads().length * 4, l.edge().length, "a dark edge four times round");
@@ -67,10 +67,10 @@ class ForgedThingsTest {
                 else assertTrue(x > 0 && x < 1 && y > 0 && y < 1 && z > 0.4 && z < 0.6, slot);
             }
         }
-        assertNull(ItemMesh.letters(ItemSkins.SWORD, null));
-        assertNull(ItemMesh.letters(ItemSkins.SWORD, ""));
-        assertNull(ItemMesh.letters(Cosmetics.WINGS, "Hej"));
-        assertSame(ItemMesh.letters(ItemSkins.SWORD, "Hej"), ItemMesh.letters(ItemSkins.SWORD, "Hej"), "laid once");
+        assertNull(ItemMesh.letters(ItemSkins.SWORD, null, null));
+        assertNull(ItemMesh.letters(ItemSkins.SWORD, "", null));
+        assertNull(ItemMesh.letters(Cosmetics.WINGS, "Hej", null));
+        assertSame(ItemMesh.letters(ItemSkins.SWORD, "Hej", null), ItemMesh.letters(ItemSkins.SWORD, "Hej", null), "laid once");
     }
 
     @Test
@@ -135,5 +135,37 @@ class ForgedThingsTest {
         assertEquals(List.of(ForgeColor.apply(0xFFFF8800, 0x2255FF) & 0xFFFFFF), colors);
         assertEquals(2, Fx.particles());
         Fx.clear();
+    }
+
+    /** Where the player puts the words: they move and grow, but they stay on the thing – long ones less than short ones. */
+    @org.junit.jupiter.api.Test
+    void theWordsMoveOnlyOnTheThing() {
+        for (String slot : ItemSkins.SLOTS) {
+            for (String text : new String[] {"GG", "Hammerek12"}) {
+                float[] usual = middle(ItemMesh.letters(slot, text, null));
+                org.junit.jupiter.api.Assertions.assertArrayEquals(usual, middle(ItemMesh.letters(slot, text, new Forge.Place(0, ItemSkins.SHIELD.equals(slot) ? 75 : 0, 100))), 1e-3f, slot);
+                for (int along : new int[] {-100, 100}) for (int across : new int[] {-100, 100}) for (int size : new int[] {70, 130}) {
+                    ItemMesh.Letters l = ItemMesh.letters(slot, text, new Forge.Place(along, across, size));
+                    float low = ItemSkins.SHIELD.equals(slot) ? -12 : ItemSkins.TRIDENT.equals(slot) ? -17 : -1.5f, high = ItemSkins.SHIELD.equals(slot) ? 12 : 17.5f;
+                    for (int i = 0; i < l.quads().length; i += Cosmetics.STRIDE) {
+                        float x = l.quads()[i] * 16, y = l.quads()[i + 1] * 16;
+                        org.junit.jupiter.api.Assertions.assertTrue(x > low && x < high && y > low && y < high, slot + " „" + text + "” " + along + "," + across + " " + size + ": " + x + ", " + y);
+                    }
+                }
+            }
+            float[] a = middle(ItemMesh.letters(slot, "GG", new Forge.Place(100, 0, 100))), b = middle(ItemMesh.letters(slot, "GG", new Forge.Place(-100, 0, 100)));
+            org.junit.jupiter.api.Assertions.assertTrue(Math.hypot(a[0] - b[0], a[1] - b[1]) > 3, slot + ": it really moves");
+        }
+    }
+
+    private static float[] middle(ItemMesh.Letters l) {
+        float x0 = 99, x1 = -99, y0 = 99, y1 = -99;
+        for (int i = 0; i < l.quads().length; i += Cosmetics.STRIDE) {
+            x0 = Math.min(x0, l.quads()[i] * 16);
+            x1 = Math.max(x1, l.quads()[i] * 16);
+            y0 = Math.min(y0, l.quads()[i + 1] * 16);
+            y1 = Math.max(y1, l.quads()[i + 1] * 16);
+        }
+        return new float[] {(x0 + x1) / 2, (y0 + y1) / 2};
     }
 }

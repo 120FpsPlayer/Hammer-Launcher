@@ -4,7 +4,8 @@
  * What an active Hammer+ gives (the owner, 27 December: „Hammer+: do tego wszystkie kosmetyki, jakby wszystko, oprócz rzeczy
  * z kodami i limitowanych rzeczy i tytułów”): EVERY look of the Sklep – every cape, wing, hat, pet, piece of clothes, item
  * skin, entrance, graffiti and emote – for as long as it runs. Not in it:
- *   – titles: they all cost młotki, also with Hammer+ (or are earned by playing),
+ *   – titles: they all cost młotki, also with Hammer+ (or are earned by playing) – but for the title „Hammer+” itself
+ *     (PLUS_TITLES), which goes with a running Hammer+ and cannot be had in any other way,
  *   – limited editions and items on a code: only who got one has it,
  *   – the things of a season („Sezon”): only won, in their month.
  * What an account owns (bought – also during Hammer+, „Zostaw na zawsze” –, an item on a code, a prize, a season) is worn
@@ -44,6 +45,8 @@ const PLUS_SKIES = Object.freeze([
   'sky_space', 'sky_blackhole', 'sky_eclipse', 'sky_retro', 'sky_nebula', 'sky_bloodmoon', 'sky_golden', 'sky_dawn', 'sky_pastel', 'sky_icy', 'sky_storm',
   'sky_toxic', 'sky_ocean', 'sky_alien', 'sky_rainbow', 'sky_cherry', 'sky_amethyst', 'sky_neon', 'sky_ringworld', 'sky_moonrise', 'sky_comet', 'sky_violet',
 ]);
+/** The title of who has Hammer+ (styles.json `plus`) – always in the set, whatever the website's says. */
+const PLUS_TITLES = Object.freeze(['title_plus']);
 /** The emotes of the Sklep (Hammer Client's wheel; the last two are played by two) – named only in the pages otherwise. */
 const EMOTES = Object.freeze(['wave', 'dance', 'clap', 'cheer', 'bow', 'facepalm', 'point', 'dab', 'floss', 'robot', 'guitar', 'zombie', 'salute', 'tpose', 'laugh', 'cry', 'kick', 'think', 'boxing', 'jacks', 'chicken', 'hug', 'duodance']);
 /** Everything the launcher knows that is sold, by list – without titles, seasons' things and what is free or only earned. */
@@ -55,10 +58,10 @@ function everything() {
       return null;
     }
   };
-  const list = (v) => (Array.isArray(v) ? v : []).filter((e) => e && typeof e.id === 'string' && !e.season && !e.free && !e.earned && !e.owner);
+  const list = (v) => (Array.isArray(v) ? v : []).filter((e) => e && typeof e.id === 'string' && !e.season && !e.free && !e.earned && !e.owner && !e.plus);
   const styles = read('styles', 'styles.json');
   const things = [...list(read('cosmetics', 'cosmetics.json')), ...list(read('itemskins', 'itemskins.json')?.items), ...list(styles?.items)];
-  const out = Object.fromEntries(LISTS.map((name) => [name, name === 'title' ? [] : things.filter((e) => e.slot === name).map((e) => e.id)]));
+  const out = Object.fromEntries(LISTS.map((name) => [name, name === 'title' ? [...PLUS_TITLES] : things.filter((e) => e.slot === name).map((e) => e.id)]));
   return { ...out, capes: list(read('capes', 'capes.json')).map((c) => c.id), emotes: [...EMOTES], skies: [...PLUS_SKIES], spray: list(styles?.sprays).map((c) => c.id) };
 }
 const DEFAULT_PLUS_SET = Object.freeze(Object.fromEntries(Object.entries(everything()).map(([name, ids]) => [name, Object.freeze(ids)])));
@@ -67,7 +70,7 @@ const DEFAULT_PLUS_PERCENT = 50;
 const ID = /^[a-z0-9_-]{1,32}$/;
 const MAX_IDS = 100;
 
-/** The website's set, checked list by list – null when it is not a set at all (the caller keeps what it had). Skies: always every one. */
+/** The website's set, checked list by list – null when it is not a set at all (the caller keeps what it had). Skies: always every one; the title „Hammer+”: always. */
 function cleanPlusSet(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const out = {};
@@ -76,6 +79,7 @@ function cleanPlusSet(raw) {
     out[list] = [...new Set(ids.filter((id) => typeof id === 'string' && ID.test(id)))].slice(0, MAX_IDS);
   }
   out.skies = [...new Set([...PLUS_SKIES, ...out.skies])].slice(0, MAX_IDS);
+  out.title = [...new Set([...PLUS_TITLES, ...out.title])].slice(0, MAX_IDS);
   return out;
 }
 /** The website's percent – the default when it said none (0–90). */
@@ -86,4 +90,4 @@ const listOf = (slot) => ({ cape: 'capes', emote: 'emotes', sky: 'skies' })[slot
 /** Does this set give the thing (slot: cape, emote, sky or a list's own name)? */
 const plusCovers = (set, slot, id) => Boolean(id) && (set?.[listOf(slot)] ?? []).includes(id);
 
-module.exports = { PLUS_SKIES, EMOTES, DEFAULT_PLUS_SET, DEFAULT_PLUS_PERCENT, LISTS, WARDROBE_SLOTS, ITEM_SKIN_SLOTS, STYLE_SLOTS, cleanPlusSet, cleanPlusPercent, plusCovers, listOf };
+module.exports = { PLUS_SKIES, PLUS_TITLES, EMOTES, DEFAULT_PLUS_SET, DEFAULT_PLUS_PERCENT, LISTS, WARDROBE_SLOTS, ITEM_SKIN_SLOTS, STYLE_SLOTS, cleanPlusSet, cleanPlusPercent, plusCovers, listOf };

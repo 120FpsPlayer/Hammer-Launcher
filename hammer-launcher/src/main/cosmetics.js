@@ -114,7 +114,7 @@ function loadItemSkins(file) {
   return out;
 }
 
-/** The titles and entrances of styles.json: { id, slot, name, earned?, owner?, front: null, back: null } – earned: a title nobody sells; owner: „CEO”, for one account only. */
+/** The titles and entrances of styles.json: { id, slot, name, earned?, owner?, plus?, front: null, back: null } – earned: a title nobody sells; owner: „CEO”, for one account only; plus: „Hammer+”, only with a running Hammer+. */
 function loadStyles(file) {
   let raw;
   try {
@@ -127,7 +127,7 @@ function loadStyles(file) {
     const id = entry?.id;
     if (typeof id !== 'string' || !/^[a-z0-9_-]{1,32}$/.test(id) || seen.has(id) || !STYLE_SLOTS.includes(entry.slot)) return [];
     seen.add(id);
-    return [{ id, slot: entry.slot, name: typeof entry.name === 'string' && entry.name.trim() ? entry.name.trim().slice(0, 40) : id, ...(entry.earned === true && { earned: true }), ...(entry.owner === true && { owner: true }), ...seasonOf(entry), front: null, back: null }];
+    return [{ id, slot: entry.slot, name: typeof entry.name === 'string' && entry.name.trim() ? entry.name.trim().slice(0, 40) : id, ...(entry.earned === true && { earned: true }), ...(entry.owner === true && { owner: true }), ...(entry.plus === true && { plus: true }), ...seasonOf(entry), front: null, back: null }];
   });
 }
 

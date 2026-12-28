@@ -500,97 +500,198 @@
   }
 
   /**
-   * The „Polecane serwery” card of the Serwery tab. has(address) says whether the open instance already lists a
-   * server; onAdded(list) gets that instance's new list after „Dodaj”. Returns { el, gold, draw } – el stays empty when
-   * the shop has no list (or is not reachable). `gold`: the „Serwer specjalny” in its golden frame, for the whole width
-   * of the page, above everything else; the servers that take turns are in `el`.
+   * „Polecane serwery” at the top of the Serwery tab – one short row, however many servers there are: the „Serwer
+   * specjalny” in its golden frame on the left, beside it the others a page at a time (the dots turn the pages, so does a
+   * swipe) and „Wszystkie”, a window with every one of them. A click on a tile opens the server's own window with its
+   * description, tags and address. has(address) says whether the open instance already lists a server; onAdded(list) gets
+   * that instance's new list after „Dodaj”. Returns { el, draw, stop } – el stays empty when the shop has no list.
    */
   function featuredCard({ has, onAdded }) {
-    const el = h('div');
-    const gold = h('div.feat-gold');
+    const el = h('div.srv-top');
     let servers = [];
     const status = new Map();
     const joining = new Set(); // servers whose „Graj” is working
     let alive = true;
+    let page = 0;
+    const opened = new Set(); // the open windows of ours: they follow the answers of the servers too
 
-    function tile(s) {
+    const listedOn = (s) => Boolean(state.instance) && has(s.address);
+    function addBtn(s, cls = '') {
       const instance = state.instance;
-      const listed = Boolean(instance) && has(s.address);
-      const answer = status.get(s.address);
+      const listed = listedOn(s);
       return h(
-        `div.feat${look(s)}`,
-        goldFrame(s, 12),
-        remotePic(s.icon, 'server', answer?.favicon),
-        h(
-          'div.grow',
-          h('div.row.title', HS.raw(h('b.ellipsis', { title: s.name }, s.name)), specialMark(s), bumpMark(s), online(answer)),
-          s.description ? HS.raw(h('p', { title: s.description }, s.description)) : null,
-          h('div.chip-row', gameLine(s.mc, s.loader) ? HS.chip(gameLine(s.mc, s.loader), 'accent') : null, s.pack ? HS.chip('paczka modów', null, 'box') : null, s.tags.map((t) => HS.raw(HS.chip(t)))),
-          h(
-            'div.feat-acts',
-            HS.raw(h('small.ellipsis', s.address)),
-            h(
-              'button.btn.sm',
-              {
-                type: 'button',
-                disabled: !instance || listed,
-                title: listed ? 'Ten serwer jest już na liście tej instancji' : instance ? `Dodaj do listy instancji „${instance.name}”` : 'Najpierw utwórz instancję',
-                onclick: (e) =>
-                  HS.busy(e.currentTarget, async () => {
-                    const list = await attempt(() => api.servers.add(instance.id, { name: s.name, address: s.address }), `Dodano „${s.name}” do listy instancji „${instance.name}”.`);
-                    if (list) onAdded(list);
-                  }),
-              },
-              icon(listed ? 'check' : 'plus'),
-              listed ? 'Na liście' : 'Dodaj',
-            ),
-            // (the tiles are redrawn with every ping answer: the button of a server being joined stays off across that)
-            h(
-              'button.btn.sm.primary',
-              {
-                type: 'button',
-                title: 'Wybierz instancję i wejdź na ten serwer',
-                disabled: joining.has(s.id),
-                onclick: (e) => {
-                  if (joining.has(s.id)) return;
-                  joining.add(s.id);
-                  HS.busy(e.currentTarget, () => fromLink({ featured: s.id })).finally(() => {
-                    joining.delete(s.id);
-                    if (alive) draw();
-                  });
-                },
-              },
-              icon('play'),
-              'Graj',
-            ),
-          ),
-        ),
+        `button.btn.sm${cls}`,
+        {
+          type: 'button',
+          disabled: !instance || listed,
+          title: listed ? 'Ten serwer jest już na liście tej instancji' : instance ? `Dodaj do listy instancji „${instance.name}”` : 'Najpierw utwórz instancję',
+          onclick: (e) => {
+            e.stopPropagation();
+            HS.busy(e.currentTarget, async () => {
+              const list = await attempt(() => api.servers.add(instance.id, { name: s.name, address: s.address }), `Dodano „${s.name}” do listy instancji „${instance.name}”.`);
+              if (list) onAdded(list);
+            });
+          },
+        },
+        icon(listed ? 'check' : 'plus'),
+        h('span', listed ? 'Na liście' : 'Dodaj'),
       );
     }
+    // (the tiles are redrawn with every ping answer: the button of a server being joined stays off across that)
+    const playBtn = (s, small = false) =>
+      h(
+        `button.btn.sm.primary${small ? '.icon' : ''}`,
+        {
+          type: 'button',
+          title: 'Wybierz instancję i wejdź na ten serwer',
+          'aria-label': small ? `Graj na: ${s.name}` : null,
+          disabled: joining.has(s.id),
+          onclick: (e) => {
+            e.stopPropagation();
+            if (joining.has(s.id)) return;
+            joining.add(s.id);
+            HS.busy(e.currentTarget, () => fromLink({ featured: s.id })).finally(() => {
+              joining.delete(s.id);
+              if (alive) draw();
+            });
+          },
+        },
+        icon('play'),
+        small ? null : 'Graj',
+      );
+    const chips = (s) => [gameLine(s.mc, s.loader) ? HS.chip(gameLine(s.mc, s.loader), 'accent') : null, s.pack ? HS.chip('paczka modów', null, 'box') : null, s.tags.map((t) => HS.raw(HS.chip(t)))];
 
-    function draw() {
-      const special = servers.filter((s) => s.special);
-      const others = servers.filter((s) => !s.special);
-      clear(gold, special.map(tile));
-      if (!others.length) return clear(el);
-      const top = others.find((s) => s.bumped) ?? null;
-      return clear(
-        el,
+    /** The server's own window: everything it says about itself. */
+    function details(s) {
+      const body = h('div.feat-more');
+      const acts = h('div.row', { style: { gap: '8px' } });
+      const m = HS.modal({ title: s.name, icon: 'server', body, foot: [h('button.btn.ghost', { type: 'button', onclick: () => m.close() }, 'Zamknij'), acts], onClose: () => opened.delete(paint) });
+      const paint = () => {
+        const answer = status.get(s.address);
+        clear(
+          body,
+          h('div.feat-more-head', remotePic(s.icon, 'server', answer?.favicon), h('div.grow', h('div.feat-line', specialMark(s), bumpMark(s), online(answer)), HS.raw(h('button.feat-address', { type: 'button', title: 'Kopiuj adres', onclick: () => HS.copyText(s.address, 'Adres serwera jest w schowku.') }, h('span.ellipsis', s.address), icon('copy'))))),
+          s.description ? HS.raw(h('p', s.description)) : null,
+          h('div.chip-row', chips(s)),
+        );
+        clear(acts, addBtn(s), playBtn(s));
+      };
+      opened.add(paint);
+      paint();
+    }
+    const open = (s) => ({
+      tabIndex: 0,
+      title: `Zobacz więcej o serwerze ${s.name}`,
+      onclick: () => details(s),
+      onkeydown: (e) => {
+        if (e.target !== e.currentTarget || !['Enter', ' '].includes(e.key)) return;
+        e.preventDefault();
+        details(s);
+      },
+    });
+    /** One of the servers that take turns: small – its picture, name and who plays there. */
+    const tile = (s) =>
+      h(
+        `div.feat.compact.clickable${look(s)}`,
+        { 'data-server': s.id, ...open(s) },
+        remotePic(s.icon, 'server', status.get(s.address)?.favicon),
+        h('div.grow', h('div.feat-line', HS.raw(h('b.ellipsis', s.name)), bumpMark(s)), online(status.get(s.address))),
+        playBtn(s, true),
+      );
+    const special = (s) =>
+      h(
+        `div.feat${look(s)}.clickable`,
+        { 'data-server': s.id, ...open(s) },
+        goldFrame(s, 12),
+        remotePic(s.icon, 'server', status.get(s.address)?.favicon),
         h(
-          'section.card.featured',
-          h('div.card-head', icon('star'), h('h2.grow', 'Polecane serwery'), h('span.dim', { style: { fontSize: '12px' } }, `wybiera ${state.info?.config?.name ?? 'Hammer Launcher'}`)),
-          // the turns at the top, said once above the tiles
-          top
-            ? h(
-                'p.feat-turns',
-                icon('arrow-up'),
-                h('span', 'Serwery na zmianę trafiają na górę – co 2 godziny inny.'),
-                Number.isFinite(top.bumpedUntil) ? h('span.feat-turns-next', h('span', 'Następna zmiana o'), ' ', h('b', fmt.time(top.bumpedUntil))) : null,
-              )
-            : null,
-          h('div.feat-grid', others.map(tile)),
+          'div.grow',
+          h('div.feat-line', HS.raw(h('b.ellipsis', s.name)), specialMark(s), bumpMark(s)),
+          s.description ? HS.raw(h('p', s.description)) : null,
+          h('div.feat-acts', online(status.get(s.address)), addBtn(s), playBtn(s)),
         ),
       );
+
+    /** Every recommended server at once, with a field to look one up. */
+    function everything() {
+      let words = '';
+      const field = h('input.input', { type: 'search', placeholder: 'Szukaj po nazwie albo tagu…', 'aria-label': 'Szukaj polecanego serwera', spellcheck: false, autocomplete: 'off' });
+      const list = h('div.feat-all');
+      const m = HS.modal({ title: 'Polecane serwery', icon: 'star', wide: true, body: h('div.form', field, list), foot: [h('button.btn.ghost', { type: 'button', onclick: () => m.close() }, 'Zamknij')], onClose: () => opened.delete(paint) });
+      const paint = () => {
+        const find = HS.plain(words);
+        const shown = servers.filter((s) => !find || HS.plain(`${s.name} ${s.tags.join(' ')} ${s.address}`).includes(find));
+        clear(list, shown.length ? shown.map(tile) : h('p.dim', 'Nie ma takiego serwera na liście polecanych.'));
+      };
+      field.addEventListener('input', () => ((words = field.value), paint()));
+      opened.add(paint);
+      paint();
+      field.focus();
+    }
+
+    /* ── the row that turns its pages ── */
+    const track = h('div.feat-track');
+    const dots = h('div.feat-dots');
+    let fits = 3; // tiles beside each other
+    const pages = () => Math.max(1, Math.ceil(track.childElementCount / fits));
+    const stepOf = () => track.clientWidth + (parseFloat(getComputedStyle(track).columnGap) || 0);
+    function turn(to, smooth = true) {
+      page = Math.max(0, Math.min(pages() - 1, to));
+      track.scrollTo({ left: page * stepOf(), behavior: smooth ? 'smooth' : 'instant' });
+      drawDots();
+    }
+    function drawDots() {
+      const n = pages();
+      const held = dots.contains(document.activeElement);
+      clear(dots, n < 2 ? null : Array.from({ length: n }, (_, i) => h(`button.sb-dot${i === page ? '.on' : ''}`, { type: 'button', 'aria-label': `Polecane serwery – strona ${i + 1} z ${n}`, 'aria-current': i === page ? 'true' : null, onclick: () => turn(i) })));
+      if (held) dots.children[page]?.focus();
+    }
+    dots.addEventListener('keydown', (e) => ['ArrowLeft', 'ArrowRight'].includes(e.key) && (e.preventDefault(), turn(page + (e.key === 'ArrowRight' ? 1 : -1))));
+    track.addEventListener('scroll', HS.debounce(() => {
+      const at = Math.round(track.scrollLeft / Math.max(1, stepOf()));
+      if (at !== page) ((page = at), drawDots());
+    }, 90));
+    const measure = new ResizeObserver(() => {
+      const wide = track.clientWidth;
+      if (!wide) return;
+      const n = Math.max(1, Math.min(6, Math.floor((wide + 10) / 236)));
+      if (n === fits && track.style.getPropertyValue('--n')) return;
+      const first = page * fits; // (the server that stood first stays on the page)
+      fits = n;
+      track.style.setProperty('--n', String(n));
+      turn(Math.floor(first / n), false);
+    });
+    measure.observe(track);
+
+    let parts = null; // the row as it stands: drawn once per list, afterwards only its tiles change
+    function draw() {
+      const gold = servers.filter((s) => s.special);
+      const others = servers.filter((s) => !s.special);
+      for (const paint of opened) paint();
+      if (!servers.length) return void ((parts = null), clear(el));
+      const top = others.find((s) => s.bumped) ?? null;
+      if (!parts) {
+        parts = { gold: h('div.feat-gold'), turns: h('p.feat-turns'), all: h('button.btn.sm', { type: 'button', onclick: everything }) };
+        parts.card = h('section.card.featured', h('div.card-head', icon('star'), h('h2', 'Polecane serwery'), parts.turns, h('span.grow'), dots, parts.all), track);
+        clear(el, parts.gold, parts.card);
+      }
+      clear(parts.gold, gold.map(special));
+      parts.card.hidden = !others.length;
+      el.classList.toggle('alone', !gold.length || !others.length);
+      clear(parts.all, h('span', 'Wszystkie'), ` (${servers.length})`);
+      parts.all.hidden = others.length <= 1;
+      // the turns at the top, said once above the tiles
+      parts.turns.title = 'Serwery na zmianę trafiają na początek – co 2 godziny inny.';
+      clear(parts.turns, top && Number.isFinite(top.bumpedUntil) ? [icon('arrow-up'), h('span', h('span', 'Następna zmiana o'), ' ', h('b', fmt.time(top.bumpedUntil)))] : null);
+      // (a tile in focus keeps it: its answer may come while the keyboard is on it)
+      const held = track.contains(document.activeElement) ? document.activeElement.closest('[data-server]')?.dataset.server : null;
+      const at = track.scrollLeft;
+      clear(track, others.map(tile));
+      track.scrollTo({ left: at, behavior: 'instant' });
+      if (held) track.querySelector(`[data-server="${held}"]`)?.focus({ preventScroll: true });
+      page = Math.min(page, pages() - 1);
+      drawDots();
+      return undefined;
     }
 
     let unbump = () => {};
@@ -611,10 +712,10 @@
     featuredList().then(show);
     return {
       el,
-      gold,
       draw,
       stop: () => {
         alive = false;
+        measure.disconnect();
         unbump();
       },
     };

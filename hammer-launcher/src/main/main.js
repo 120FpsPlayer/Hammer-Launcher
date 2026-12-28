@@ -526,7 +526,8 @@ if (!app.requestSingleInstanceLock()) {
       webPreferences: { preload: path.join(__dirname, '..', 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false },
     });
     Menu.setApplicationMenu(null);
-    keepZoom(win); // a big window: the interface grows with it (uizoom.js)
+    // a big window: the interface grows with it; a laptop's scaled screen: it steps back (uizoom.js)
+    keepZoom(win, (w) => screen.getDisplayMatching(w.getBounds()).scaleFactor);
     const opened = win;
     win.once('ready-to-show', () => opened.show());
     win.on('closed', () => {

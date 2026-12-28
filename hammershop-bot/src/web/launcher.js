@@ -301,7 +301,7 @@ const COSMETICS = Object.freeze({
   ...Object.fromEntries(codes.ITEM_SKIN_SLOTS.map((slot) => [slot, codes.UNLOCKS[slot]])),
   // the style: a title over the nickname, the entrance to a server (Hammer Client 3.0.3)
   // („CEO” may be worn by the one account that holds it – mayWear – and cannot be named by a code or a prize)
-  ...Object.fromEntries(codes.STYLE_SLOTS.map((slot) => [slot, slot === 'title' ? Object.freeze([...codes.UNLOCKS.title, ...codes.OWNER_TITLES]) : codes.UNLOCKS[slot]])),
+  ...Object.fromEntries(codes.STYLE_SLOTS.map((slot) => [slot, slot === 'title' ? Object.freeze([...codes.UNLOCKS.title, ...codes.OWNER_TITLES, ...codes.PLUS_TITLES]) : codes.UNLOCKS[slot]])),
   // the wardrobe: shirt, pants, shoes, hands, neck, face, back, aura (a Hammer Client that does not know a slot ignores it)
   ...Object.fromEntries(codes.WARDROBE_SLOTS.map((slot) => [slot, codes.UNLOCKS[slot]])),
 });

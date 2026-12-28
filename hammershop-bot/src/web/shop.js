@@ -387,6 +387,24 @@ function heldKeys(mc, now = Date.now(), { forGood = false } = {}) {
   }
   return keys;
 }
+/**
+ * The catalogue keys an account has because of a code: a cosmetic behind an item on a code it did not pay młotki for, a thing
+ * out of a code-gift (the prize `gift:<id>:<account>:…` written at the very moment the thing came). Set('<kind>/<id>'). What the
+ * account also bought or won is not among them.
+ */
+function codeKeys(mc, now = Date.now()) {
+  const keys = new Set();
+  const owned = walletOf(mc)?.owned ?? {};
+  for (const { item, owner } of codes.ownedBy(mc, now)) {
+    if (item.type !== 'cosmetic' || item.shop || owner?.shop) continue; // (item.shop: a line of the wallet, looked at below)
+    const key = `${item.ref.slot}/${item.ref.id}`;
+    if (!Object.hasOwn(owned, key)) keys.add(key);
+  }
+  for (const [key, prize] of Object.entries(data().prizes ?? {})) {
+    if (key.startsWith('gift:') && prize?.mc === mc && !prize.had && prize.thing && owned[prize.thing] === prize.at) keys.add(prize.thing);
+  }
+  return keys;
+}
 /** A thing of the catalogue becomes the account's for good – what a purchase and a prize both do. */
 function own(mc, key, now = Date.now()) {
   walletOf(mc, true).owned[key] = now;
@@ -1123,5 +1141,5 @@ module.exports = {
   HAMMER, KINDS, SKIES, MOVING_CAPES, CAPE_MAKERS, DEFAULT_PACKS, BUILT_IN, FOR_SALE, NEW_IN_206, NEW_KINDS_IN_206, onShelf, waitsFor, needsLauncher, shelfPrice, olderThan, DAILY, DEAL, MAX_PACKS, MAX_PRIZE, SUPPORT_PERCENT, SUPPORT_DAYS,
   support, stopSupport, supportJson, supportReward, supportersOf, supportTerms,
   dayOf, untilMidnight, dealOf, priceOf, priceFor, withPlus, plusUnlocked, plusPercent, basePrice, packs, packsJson, catalogue, dailyOf, stateFor, balanceOf, walletOf, walletRow,
-  buy, spend, claim, packOrder, promoFor, rewardCreator, creditOrder, grant, prize, prizeThing, giveThing, giveHammers, takeThing, prizePaid, heldKeys, setPacks, setSettings, settingsJson, setLimited, limitedRows, limitedNow, ownersOf, ownerCounts, ownerRows, editionsFor, editionOf, adminJson, walletRows, moveRows, virtualId, labelOf,
+  buy, spend, claim, packOrder, promoFor, rewardCreator, creditOrder, grant, prize, prizeThing, giveThing, giveHammers, takeThing, prizePaid, heldKeys, codeKeys, setPacks, setSettings, settingsJson, setLimited, limitedRows, limitedNow, ownersOf, ownerCounts, ownerRows, editionsFor, editionOf, adminJson, walletRows, moveRows, virtualId, labelOf,
 };

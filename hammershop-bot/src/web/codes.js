@@ -173,6 +173,8 @@ const EARNED_TITLES = Object.freeze(['title_og', 'title_regular', 'title_veteran
  * prize, price or Hammer+ set can name it. src/web/titles.js hands it to one Minecraft account.
  */
 const OWNER_TITLES = Object.freeze(['title_ceo']);
+/** The title „Hammer+” (the owner, 28 December: „dla tych, którzy mają Hammer+”): worn while Hammer+ runs, never sold, given or won – not in UNLOCKS either. */
+const PLUS_TITLES = Object.freeze(['title_plus']);
 /** The slots of the wardrobe (a part of UNLOCKS): worn by id like wings or a hat – one thing per slot. */
 const WARDROBE_SLOTS = Object.freeze(['shirt', 'pants', 'shoes', 'hands', 'neck', 'face', 'back', 'aura']);
 /** The Hammer+ emotes played by two (Emotki w duecie) – only who invites must own one; the free „Piątka” is not here. */
@@ -251,7 +253,7 @@ const NAMES = seasonThings.withNames({
     title_dragonslayer: 'Pogromca smoka', title_nightowl: 'Nocny marek', title_speedrunner: 'Speedrunner', title_survivor: 'Ocalały', title_ninja: 'Ninja', title_afkmaster: 'Mistrz AFK', title_millionaire: 'Milioner',
     title_farmer: 'Farmer', title_parkour: 'Król parkouru', title_bedwars: 'Pogromca łóżek', title_collector: 'Kolekcjoner', title_foodie: 'Głodomór',
     title_og: 'OG', title_regular: 'Stały gracz', title_veteran: 'Weteran', title_nolife: 'No-life', title_recruiter: 'Rekruter', title_photographer: 'Fotograf', title_champion: 'Mistrz konkursu', title_creator: 'Twórca',
-    title_ceo: 'CEO',
+    title_ceo: 'CEO', title_plus: 'Hammer+',
   },
   entrance: {
     entrance_lightning: 'Piorun', entrance_portal: 'Portal', entrance_fireworks: 'Fajerwerki', entrance_confetti: 'Deszcz konfetti', entrance_hammerfall: 'Uderzenie młota', entrance_meteor: 'Meteor', entrance_smoke: 'Dym ninja',
@@ -1072,7 +1074,7 @@ function itemRow(item, now = Date.now()) {
 }
 
 module.exports = {
-  CODE, PROMO_KINDS, CREATOR_PLATFORMS, ITEM_TYPES, UNLOCKS, ITEM_SKIN_SLOTS, WARDROBE_SLOTS, STYLE_SLOTS, FREE_SPRAYS, EARNED_TITLES, OWNER_TITLES, UNLOCK_EMOTES, DUO_EMOTES, SLOT_NAMES, TYPE_NAMES, kindName, NAMES, HOLD_MS, PICTURE_LIMIT,
+  CODE, PROMO_KINDS, CREATOR_PLATFORMS, ITEM_TYPES, UNLOCKS, ITEM_SKIN_SLOTS, WARDROBE_SLOTS, STYLE_SLOTS, FREE_SPRAYS, EARNED_TITLES, OWNER_TITLES, PLUS_TITLES, UNLOCK_EMOTES, DUO_EMOTES, SLOT_NAMES, TYPE_NAMES, kindName, NAMES, HOLD_MS, PICTURE_LIMIT,
   normalize, taken, promos, findPromo, addPromo, updatePromo, removePromo, promoFields, quote, recordUse, promoRow, promoLabel, told, supported, heldBy, minimum, money,
   ownPercent, percentOf, discounts, spanLabel, discountList,
   REWARD_TYPES, MAX_REWARD, rewardOf, rewardLabel, rewarded,

@@ -15,7 +15,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * „Przekuwanie”: the same thing, only one's own – a colour, a glow, specks round it and (item skins only) a few letters
  * engraved on it. One's own comes from the launcher's file ("forge": {"&lt;slot&gt;": {"color", "glow", "specks", "text"}},
  * read again with the look while the game runs), another player's from the website with their look ("forge" with the
- * short keys c, g, s, t). Only what is worn is listed, by its slot: the cosmetics' slots, "cape" and the item skins'.
+ * short keys c, g, s, t, p). Only what is worn is listed, by its slot: the cosmetics' slots, "cape" and the item skins'.
  * Everything here is a picture on the screen; the Minecraft server never hears of it.
  */
 public final class Forge {
@@ -24,8 +24,19 @@ public final class Forge {
     public static final List<String> SPECKS = List.of("sparks", "snow", "hearts", "stars", "bubbles", "leaves", "notes", "embers");
     public static final int MAX_TEXT = 12;
 
-    /** What one thing was reforged into: colours as 0xRRGGBB or -1 for none, a kind of {@link #SPECKS} or null, letters or null. */
-    public record Mark(int color, int glow, String specks, String text) {
+    /** Where the engraving stands: −100 … 100 along the item and across it (0, 0 = the usual place, see {@link ItemMesh}), 70 … 130 % of its size. */
+    public record Place(int along, int across, int size) {
+    }
+
+    /**
+     * What one thing was reforged into: colours as 0xRRGGBB or -1 for none, a kind of {@link #SPECKS} or null, letters or null;
+     * at: where the letters stand, null for the usual place.
+     */
+    public record Mark(int color, int glow, String specks, String text, Place at) {
+        public Mark(int color, int glow, String specks, String text) {
+            this(color, glow, specks, text, null);
+        }
+
         public boolean colored() {
             return color >= 0;
         }
@@ -86,10 +97,21 @@ public final class Forge {
         for (String slot : SLOTS) {
             if (!(o.get(slot) instanceof JsonObject m)) continue;
             boolean item = ItemSkins.SLOTS.contains(slot), trail = Cosmetics.TRAIL.equals(slot);
-            Mark mark = new Mark(color(m, "color", "c"), trail ? -1 : color(m, "glow", "g"), trail ? null : specks(text(m, "specks", "s")), item ? letters(text(m, "text", "t")) : null);
+            Mark mark = new Mark(color(m, "color", "c"), trail ? -1 : color(m, "glow", "g"), trail ? null : specks(text(m, "specks", "s")), item ? letters(text(m, "text", "t")) : null, item ? place(m.has("at") ? m.get("at") : m.get("p")) : null);
             if (!mark.plain()) out.put(slot, mark);
         }
         return out.isEmpty() ? Map.of() : Collections.unmodifiableMap(out);
+    }
+
+    /** [along, across, size] in their limits; anything else is the usual place. */
+    static Place place(JsonElement e) {
+        if (!(e instanceof com.google.gson.JsonArray a) || a.size() != 3) return null;
+        int[] v = new int[3];
+        for (int i = 0; i < 3; i++) {
+            if (!(a.get(i) instanceof JsonPrimitive p) || !p.isNumber()) return null;
+            v[i] = p.getAsInt();
+        }
+        return Math.abs(v[0]) <= 100 && Math.abs(v[1]) <= 100 && v[2] >= 70 && v[2] <= 130 ? new Place(v[0], v[1], v[2]) : null;
     }
 
     private static String text(JsonObject o, String key, String shorter) {

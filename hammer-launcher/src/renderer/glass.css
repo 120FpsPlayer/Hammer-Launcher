@@ -87,6 +87,8 @@ button.slot:hover{border-color:rgba(var(--g-edge),.5);transform:translateY(-1px)
 .gbar{display:block;height:8px;border-radius:6px;background:rgba(0,0,0,.42);overflow:hidden;box-shadow:inset 0 1px 2px rgba(0,0,0,.5)}
 .gbar>i{display:block;height:100%;width:var(--w,0%);border-radius:6px;background:linear-gradient(90deg,var(--accent3),var(--accent-hi));box-shadow:0 0 14px rgba(var(--glow),.8);transition:width .4s ease}
 /* one picture with a few things on it */
+/* (nothing of such a page is ever below its foot: a window that is a fraction of a pixel off must not bring a scroll bar) */
+.view:has(>.page.stage-page),.view:has(>.page.chat-page){overflow:hidden}
 .page.stage-page{position:relative;height:100%;max-width:none;margin:0;padding:0;animation:none}
 .dock{position:absolute;left:0;right:var(--stage-r);bottom:var(--edge);display:flex;align-items:center;gap:12px;padding:15px 18px}
 .dock-sep{flex:none;align-self:stretch;width:1px;margin:6px 4px;background:rgba(var(--g-edge),.22)}
@@ -157,7 +159,7 @@ button.slot:hover{border-color:rgba(var(--g-edge),.5);transform:translateY(-1px)
 /* ── a page: its head stands right on the scene ── */
 .view{flex:1;min-height:0}
 /* (on a big screen the page keeps to the left – the scene has the rest) */
-.page{max-width:1500px;margin:0;padding:12px var(--stage-r) 22px 0}
+.page{max-width:1800px;margin:0;padding:12px var(--stage-r) 22px 0}
 .page.settings-page{max-width:1220px}
 .page.chat-page{max-width:1700px}
 .page-head{margin-bottom:16px;text-shadow:0 2px 12px rgba(0,0,0,.6)}

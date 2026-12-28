@@ -8,21 +8,25 @@
  *   color   an own colour (the thing is dyed – the mod and the launcher's figure do it the same way)
  *   glow    it glows, in any colour
  *   specks  specks round it (SPECKS)
- *   text    1–12 characters engraved on an item skin – a sword, a pickaxe, a bow, a shield, an axe, a trident
+ *   text    1–12 characters engraved on an item skin – a sword, a pickaxe, a bow, a shield, an axe, a trident; where on it
+ *           they stand and how big (`at`) belongs to it and costs nothing (the owner, 28 December)
  *
  * Each extra is paid once per thing; after that it is changed, switched off and on again as often as one likes. Hammer+
  * takes nothing off. Which things: one the account has for good (bought, won in a season, a gift, an item on a code
- * without an end) – what Hammer+ only lends would go away with it, so only „Hammer+ na zawsze” may reforge that.
+ * without an end) – what Hammer+ only lends would go away with it, so only „Hammer+ na zawsze” may reforge that. Never a thing
+ * got with a code – an item on a code, a code-gift (the owner, 28 December: „te rzeczy, które odbiera się za kod, żeby ich nie
+ * można zmieniać w kuźni”): `locked` lists them; what was reforged before that rule stays as it is and can still be put back.
  *
- *   GET  reforge   X-Hammer-Session → { on, prices { color, glow, specks, text }, things { '<kind>/<id>': Forge } }
- *   POST reforge   X-Hammer-Session, { key, buy: ['color', …], set: { color?, glow?, specks?, text? } } → { forge, hammers }
+ *   GET  reforge   X-Hammer-Session → { on, prices { color, glow, specks, text }, things { '<kind>/<id>': Forge }, locked ['<kind>/<id>'] }
+ *   POST reforge   X-Hammer-Session, { key, buy: ['color', …], set: { color?, glow?, specks?, text?, at? } } → { forge, hammers }
  *                  buy: the extras paid for now (one the thing has already costs nothing); set: only what is given changes,
  *                  null switches an extra off. 402 not enough młotki, 403 not the account's for good, 400 a bad value.
  *   Forge = { has: ['color', 'glow', 'specks', 'text'], color: 'ff9f43' | null, glow: 'rrggbb' | null, specks: 'sparks' | null,
- *             text: 'NICK' | null }
+ *             text: 'NICK' | null, at: [x, y, size] | null (−100 … 100 along the item and across it, 70 … 130 %; null = the usual place) }
+ * „Przywróć wygląd” in the launcher is a set with every value null: the thing looks as it did, what was paid for stays paid.
  *
  * Other players get it with the look (wornBy → GET capes, looks[uuid].forge): only for what is worn in that slot, in short keys.
- * Kept in the wallet it was paid from: wallet.forge = { '<kind>/<id>': { has, color, glow, specks, text, at } }. The prices are
+ * Kept in the wallet it was paid from: wallet.forge = { '<kind>/<id>': { has, color, glow, specks, text, place, at (when) } }. The prices are
  * the owner's (/admin → „Sklep” → „Przekuwanie”): store.shop().reforge = { on, color, glow, specks, text }.
  */
 
@@ -83,6 +87,15 @@ function textOf(value) {
   if ([text, text.replace(/[-_!]/g, ' '), text.replace(/[-_! ]/g, '')].some((x) => chatfilter.findBadWord(x))) throw problem(400, 'Tego napisu nie można użyć – wybierz inny.');
   return text;
 }
+/** Where the engraving stands: [along, across, size] – null for the usual place. */
+const PLACE = Object.freeze({ far: 100, small: 70, big: 130 });
+function placeOf(value) {
+  const fits = (n, low, high) => Number.isInteger(n) && n >= low && n <= high;
+  if (!Array.isArray(value) || value.length !== 3 || !fits(value[0], -PLACE.far, PLACE.far) || !fits(value[1], -PLACE.far, PLACE.far) || !fits(value[2], PLACE.small, PLACE.big)) {
+    throw problem(400, `Miejsce napisu: od −${PLACE.far} do ${PLACE.far}, wielkość od ${PLACE.small} do ${PLACE.big} %.`);
+  }
+  return [...value];
+}
 const CLEAN = {
   color: (v) => colorOf(v, 'Kolor'),
   glow: (v) => colorOf(v, 'Blask'),
@@ -107,13 +120,15 @@ function thingOf(keyRaw) {
   return { key: entry.key, kind: entry.kind, id: entry.id, name: shop.labelOf(entry), extras };
 }
 /** May the account reforge it: it has it for good – or Hammer+ forever lends it (then it stays with them all the same). */
-const mayReforge = (mc, key, { plusUntil = null, now = Date.now() } = {}) => shop.heldKeys(mc, now, { forGood: true }).has(key) || (plusUntil === 0 && plusset.covers(key));
+const mayReforge = (mc, key, { plusUntil = null, now = Date.now() } = {}) => !shop.codeKeys(mc, now).has(key) && (shop.heldKeys(mc, now, { forGood: true }).has(key) || (plusUntil === 0 && plusset.covers(key)));
+/** The account's things that came with a code – none of them can be reforged: ['<kind>/<id>']. */
+const lockedOf = (mc, now = Date.now()) => [...shop.codeKeys(mc, now)].filter((key) => Object.hasOwn(KINDS, key.split('/')[0]));
 
 const recordOf = (mc, key) => {
   const forge = shop.walletOf(mc)?.forge;
   return forge && Object.hasOwn(forge, key) ? forge[key] : null;
 };
-const publicForge = (r) => ({ has: EXTRAS.filter((k) => r?.has?.includes(k)), color: r?.color ?? null, glow: r?.glow ?? null, specks: r?.specks ?? null, text: r?.text ?? null });
+const publicForge = (r) => ({ has: EXTRAS.filter((k) => r?.has?.includes(k)), color: r?.color ?? null, glow: r?.glow ?? null, specks: r?.specks ?? null, text: r?.text ?? null, at: r?.text ? (r.place ?? null) : null });
 /** Every reforged thing of an account: { '<kind>/<id>': Forge }. */
 const thingsOf = (mc) => Object.fromEntries(Object.entries(shop.walletOf(mc)?.forge ?? {}).map(([key, r]) => [key, publicForge(r)]));
 
@@ -122,7 +137,11 @@ function reforge(account, body = {}, { plusUntil = null, now = Date.now() } = {}
   const set = settings();
   if (!set.on) throw problem(409, 'Przekuwanie jest teraz wyłączone. To, co masz przekute, zostaje.');
   const thing = thingOf(body.key);
-  if (!mayReforge(account.mc, thing.key, { plusUntil, now })) {
+  const given = body.set && typeof body.set === 'object' && !Array.isArray(body.set) ? body.set : {};
+  // (back to how it was: always allowed for what is reforged already)
+  const undo = Boolean(recordOf(account.mc, thing.key)) && !(Array.isArray(body.buy) && body.buy.length) && Object.values(given).length > 0 && Object.values(given).every((v) => v === null);
+  if (!undo && shop.codeKeys(account.mc, now).has(thing.key)) throw problem(403, `„${thing.name}” masz z kodu – takich rzeczy nie da się przekuć.`);
+  if (!undo && !mayReforge(account.mc, thing.key, { plusUntil, now })) {
     throw problem(403, plusset.covers(thing.key) ? `Przekuwać można tylko rzeczy, które masz na zawsze. „${thing.name}” kup w Sklepie („Zostaw na zawsze”) i wróć tutaj.` : `Najpierw zdobądź „${thing.name}” – przekuwać można tylko rzeczy, które masz na zawsze.`);
   }
   const before = recordOf(account.mc, thing.key);
@@ -134,7 +153,6 @@ function reforge(account, body = {}, { plusUntil = null, now = Date.now() } = {}
   const owned = [...has, ...fresh];
   // the values are checked before anything is paid
   const values = {};
-  const given = body.set && typeof body.set === 'object' && !Array.isArray(body.set) ? body.set : {};
   for (const k of EXTRAS) {
     if (!Object.hasOwn(given, k) || given[k] === undefined) continue;
     if (given[k] === null || given[k] === '') {
@@ -144,6 +162,7 @@ function reforge(account, body = {}, { plusUntil = null, now = Date.now() } = {}
     if (!owned.includes(k)) throw problem(400, `„${thing.name}” nie ma jeszcze dodatku „${EXTRA_NAMES[k]}” – najpierw go wykuj.`);
     values[k] = CLEAN[k](given[k]);
   }
+  if (Object.hasOwn(given, 'at') && given.at !== undefined && owned.includes('text')) values.place = given.at === null ? null : placeOf(given.at);
   if (!fresh.length && !Object.keys(values).length) throw problem(400, 'Wybierz, co zmienić.');
   const cost = fresh.reduce((sum, k) => sum + set[k], 0);
   const balance = shop.balanceOf(account.mc);
@@ -157,7 +176,7 @@ function reforge(account, body = {}, { plusUntil = null, now = Date.now() } = {}
 }
 
 /**
- * The reforged extras of what an account wears, for the players around: { '<slot>': { c, g, s, t } } – null when there are
+ * The reforged extras of what an account wears, for the players around: { '<slot>': { c, g, s, t, p (where the words stand) } } – null when there are
  * none. worn: [[slot, id]] (the cape's slot is 'cape').
  */
 function wornBy(mc, worn) {
@@ -166,7 +185,7 @@ function wornBy(mc, worn) {
   for (const [slot, id] of worn) {
     const r = Object.hasOwn(KINDS, slot) ? recordOf(mc, `${slot}/${id}`) : null;
     if (!r) continue;
-    const short = { ...(r.color && { c: r.color }), ...(r.glow && { g: r.glow }), ...(r.specks && { s: r.specks }), ...(r.text && { t: r.text }) };
+    const short = { ...(r.color && { c: r.color }), ...(r.glow && { g: r.glow }), ...(r.specks && { s: r.specks }), ...(r.text && { t: r.text }), ...(r.text && r.place && { p: r.place }) };
     if (Object.keys(short).length) out[slot] = short;
   }
   return Object.keys(out).length ? out : null;
@@ -182,10 +201,10 @@ async function api(req, res, method, { send, fail, limited, jsonBody, who, plusU
   const noStore = { 'cache-control': 'no-store' };
   if (method === 'GET') {
     const { on, ...prices } = settings();
-    return send(res, 200, { on, prices, things: thingsOf(account.mc), hammers: shop.balanceOf(account.mc) }, noStore);
+    return send(res, 200, { on, prices, things: thingsOf(account.mc), locked: lockedOf(account.mc), hammers: shop.balanceOf(account.mc) }, noStore);
   }
   const { forge, hammers } = reforge(account, await jsonBody(req, 2048), { plusUntil: plusUntil(account.mc) });
   return send(res, 200, { forge, hammers }, noStore);
 }
 
-module.exports = { EXTRAS, EXTRA_NAMES, PRICES, SPECKS, TEXT_MAX, KINDS, settings, cleanSettings, thingOf, mayReforge, thingsOf, reforge, wornBy, api };
+module.exports = { PLACE, lockedOf, EXTRAS, EXTRA_NAMES, PRICES, SPECKS, TEXT_MAX, KINDS, settings, cleanSettings, thingOf, mayReforge, thingsOf, reforge, wornBy, api };

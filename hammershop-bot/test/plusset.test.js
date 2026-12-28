@@ -35,7 +35,7 @@ test('the default: every thing the Sklep sells but the titles – none missing w
   }
   assert.ok(['cape/fireworks', 'emote/hug', 'emote/duodance', 'entrance/entrance_glitch', 'sky/sky_neon', ...plusset.FEATURES].every(plusset.covers), 'moving capes, emotes for two, every sky, the cape makers');
   const lent = shop.plusUnlocked();
-  assert.deepEqual([lent.title, lent.capes.length, lent.emotes.length, lent.skies.length], [[], 44, 23, 22]);
+  assert.deepEqual([lent.title, lent.capes.length, lent.emotes.length, lent.skies.length], [['title_plus'], 44, 23, 22], 'no title but „Hammer+” itself');
 });
 
 test('never: a title, a limited edition, a season’s thing – no switch can put one in', () => {

@@ -32,13 +32,38 @@
     const s = typeof v === 'string' ? v.replace(/\s+/g, ' ').trim() : '';
     return s && TEXT.test(s) ? s : null;
   };
-  /** A reforging, checked part by part: { has, color, glow, specks, text } – null when nothing of it is left. */
+  /**
+   * Where the engraving may stand on each item, in 1/16 of a block on the item itself – the same numbers as Hammer Client's
+   * (core/ItemMesh PLACES; test/reforge.test.js compares them): the middle x, y, the way the words run (degrees), the longest
+   * and the tallest they may be, how far they may move along that way and across it, the usual place across (−100 … 100).
+   */
+  const PLACES = { sword: [9.9, 9.9, 45, 10.2, 2.7, 3, 1.1, 0], pickaxe: [6.7, 6.7, 45, 9.4, 2.4, 3.4, 2.2, 0], axe: [6.3, 6.3, 45, 8.8, 2.4, 3.8, 2.6, 0], bow: [6.6, 9.4, 45, 9.5, 2.3, 2.6, 1.8, 0], shield: [0, 0, 0, 9.4, 3.2, 2.6, 8.8, 75], trident: [0, -2.4, 90, 7.4, 1.5, 5.4, 0.4, 0] };
+  /** The chosen place [along, across, size] – −100 … 100 each way and 70 … 130 %; null for the usual one (and for nonsense). */
+  const at = (v) => (Array.isArray(v) && v.length === 3 && v.every(Number.isInteger) && Math.abs(v[0]) <= 100 && Math.abs(v[1]) <= 100 && v[2] >= 70 && v[2] <= 130 ? [...v] : null);
+  const SIZE = [70, 130];
+  const usual = (slot) => [0, PLACES[slot]?.[7] ?? 0, 100];
+  /**
+   * Where words of that size stand on an item: { x, y (the middle), turn (radians), scale }. wide: how long they are at 100 %.
+   * They move only as far as they still lie on the thing – long words less than short ones.
+   */
+  function place(slot, value, wide) {
+    const p = PLACES[slot];
+    if (!p) return null;
+    const [along, across, size] = at(value) ?? usual(slot);
+    const scale = Math.min(size / 100, (p[3] + 1.6) / Math.max(0.1, wide));
+    const far = Math.min(p[5], Math.max(0.4, (p[3] + 1.6 - wide * scale) / 2 + p[5] * 0.35));
+    const [a, b] = [(along / 100) * far, (across / 100) * p[6]];
+    const turn = (p[2] * Math.PI) / 180;
+    return { x: p[0] + a * Math.cos(turn) - b * Math.sin(turn), y: p[1] + a * Math.sin(turn) + b * Math.cos(turn), turn, scale };
+  }
+  /** A reforging, checked part by part: { has, color, glow, specks, text, at? (where the words stand) } – null when nothing of it is left. */
   function clean(raw, kind = null) {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
     const may = kind ? extrasOf(kind) : EXTRAS;
     const has = EXTRAS.filter((x) => may.includes(x) && Array.isArray(raw.has) && raw.has.includes(x));
     const on = (x, v) => (has.includes(x) ? v : null);
     const out = { has, color: on('color', hex(raw.color)), glow: on('glow', hex(raw.glow)), specks: on('specks', SPECKS.includes(raw.specks) ? raw.specks : null), text: on('text', text(raw.text)) };
+    if (out.text && at(raw.at)) out.at = at(raw.at);
     return has.length ? out : null;
   }
   /** Is there anything to see of it? */
@@ -96,5 +121,5 @@
     return data;
   }
 
-  return { EXTRAS, SPECKS, KINDS, ITEM_SLOTS, TEXT_MAX, extrasOf, hex, text, clean, shows, recolor, hsv, rgb };
+  return { EXTRAS, SPECKS, KINDS, ITEM_SLOTS, TEXT_MAX, SIZE, PLACES, at, usual, place, extrasOf, hex, text, clean, shows, recolor, hsv, rgb };
 });

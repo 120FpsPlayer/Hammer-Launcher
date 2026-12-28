@@ -1585,7 +1585,7 @@ AI panel („Jarvis”) begins with nothing else.
   - **Not seen on Windows or above a real full-screen game** – the note is the same window as „Znajomy wszedł do gry”. A launcher closed for good shows nothing until its next start.
   - **Phone tests**: with Playwright's `isMobile`, `window.innerWidth` grows with what sticks out – compare `scrollWidth` with `document.documentElement.clientWidth`.
 - **2.0.8 – built on 27/28 December** (the owner: „teraz rób wszystko to, co mówiliśmy, i zrób to dobrze i dowalone”; launcher 2.0.8 + **Hammer Client 3.0.5**; publish it **together with
-  „Wdróż”** – the old bot knows no season, no reforging and the old Hammer+ set). **The finished installer is the one of commit 6cdcff5** (28 December, run 52275617266: 40 of 40 jobs, then the Windows quit test on every version) – the ones built before it are partial, never publish those.
+  „Wdróż”** – the old bot knows no season, no reforging and the old Hammer+ set). **The installer of commit 6cdcff5 and all before it are from before the owner's own test – never publish those** (the finished one: „The owner's own test of 2.0.8” below).
   - **Hammer+ and młotki** (`plusset.js` `DEFAULT_KEYS`, 347 keys): an active Hammer+ wears every thing of the Sklep except titles, limited editions, things on a code and season things – only while it runs.
     Titles always cost młotki (or are earned). **What is bought with młotki stays for good, also when bought during Hammer+** („Zostaw na zawsze”, 50 % off) – a 2.0.7 launcher simply keeps „Masz w Hammer+”.
     What the owner once switched off in „W Hammer+” stays off. Never paid random boxes. Offered and not answered – not built: Hammer+ for four, three days to try, a dearer Hammer+ forever.
@@ -1635,6 +1635,22 @@ AI panel („Jarvis”) begins with nothing else.
     Hammer Client is ticked) and **Światy → „Z innego klienta”** (`bring.js`, also in Serwery, the instance menu, Ctrl+K: worlds, settings, servers, packs into an instance one has). Only copies; databases (SQLite, `node:sqlite`)
     are read from a private copy deleted at once, never a table or file with accounts; a client's own mods stay behind. The places come from descriptions, **none of these clients was run here** – when a player says one is
     not found, ask for the path of its folder and fix `roots()` / its reader. TLauncher / SKlauncher are recognised but never named on the site.
+  - **The owner's own test of 2.0.8** (28 December – he downloads the build himself before he publishes; the version numbers stay). What came of it:
+    - **Laptops**: on a scaled Windows screen the interface shrinks to 0.8–1 (`uizoom.js` `uiZoom(width, height, scale)`, `ROOMY`); his: 1920×1080 at 150 % = 1506×809 for the page. Look at every new page at
+      1506×809, 1366×728, 1040×660 and 1829×983 (a PC at 100 % – `.page` fills it). Capes are drawn 10:16 (`.cape-view`), never squeezed.
+    - **Polecane serwery take one low row** (`views/invite.js` `featuredCard`: the golden card, beside it a track of small tiles that turns its pages with dots, „Wszystkie (N)” with a search, a click = the
+      server's own window) – he does not want to scroll past them.
+    - **`VK_ERROR_OUT_OF_DEVICE_MEMORY`** on 26.2+: the launcher itself writes `preferredGraphicsBackend:"opengl"` (`src/main/drawapi.js`), says so and offers „Uruchom jeszcze raz”; once it happened
+      (`smallVram`) every instance nobody chose anything for starts so. The game falls back to Vulkan by itself when OpenGL cannot start. Never seen on a real card with little memory.
+    - **The game's own screens are ours too** (`fabric/GameDress`, `screens/DialogScreen`, `GameWidgets`; switch „Wszystkie menu gry Hammer”, `Config.gameScreens`, `Feature.GAME_SCREENS`, Fabric 1.16.5+, not
+      1.8.9): „Utracono połączenie” (which Minecraft the server wants, „Połącz ponownie”), questions, notices, waiting, death; and every other menu of the game gets our buttons, sliders, tabs, fields and – with
+      no world open – our scene behind it (`*DressMixin`; until 1.20.5 the lists' dirt is switched off, before 1.19.4 the list is then cut by a scissor). All of it still the game's own screens and buttons. Traps:
+      1.20.5 – 1.21.4 blur what stands behind and need blending off, else it turns black; our clip must stay inside the window (26.4 throws). Seen live on 26.4.1, 1.21.4, 1.21.1, 1.20.1, 1.19.2, 1.16.5.
+    - **`hammer-client/tools/mixcheck/check.sh`** compares every built mixin with its game in 15 seconds (CI runs it after the build): a mixin that names something its version does not have compiles
+      well and closes the game when that screen opens for the first time. Run it after every change to a mixin.
+    - **Kuźnia**: the place of the words (`at` = [along −100…100, across −100…100, size 70…130], free; one table for launcher and mod: `forgecolor.js` `PLACES` = `ItemMesh` `PLACES`, tied by a test; they
+      never leave the item), „Przywróć wygląd” (no młotki back, what was paid for stays paid) and `locked`: what came with a code cannot be reforged (`shop.codeKeys` – also with Hammer+ forever).
+    - **Title „Hammer+”** (`title_plus`, `codes.PLUS_TITLES`): the one title Hammer+ gives, only while it runs; never sold, earned, given or in a code. 36 titles in all with „CEO” and the seasons'.
   - His first film (kjega16) is blocked in this container's country – he has to send it as a file.
 - **License: all rights reserved, repository stays public** (the owner's final decision, 9 December – MIT, GPL and a
   private repository were all tried that day and dropped; „nie można nic kopiować”). `LICENSE.md` (Polish, then

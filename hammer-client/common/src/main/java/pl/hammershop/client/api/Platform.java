@@ -644,6 +644,8 @@ public interface Platform {
         PAUSE_SCREEN,
         /** The game's loading screens can be painted over with ours ({@code screens/LoadingScreen}). */
         LOADING_SCREENS,
+        /** The game's messages, questions, buttons and menu backgrounds can be drawn in our look ({@code screens/DialogScreen}, {@code GameWidgets}). */
+        GAME_SCREENS,
         /** „Kuźnia stylów”: the game's pictures can be painted over in place ({@link #textures}). */
         STYLES,
         /** … things in a hand can be drawn bigger, bright in the dark and with a light round them (and reforged item skins at all). */

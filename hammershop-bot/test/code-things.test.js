@@ -70,6 +70,9 @@ test('Hammer AI: przedmiot_na_kod takes what the owner says – a title by its n
   const ceo = await ask('title', 'CEO');
   assert.equal(ceo.card, null);
   assert.match(ceo.said, /„CEO” ma tylko właściciel/);
+  const plusTitle = await ask('title', 'Hammer+');
+  assert.equal(plusTitle.card, null);
+  assert.match(plusTitle.said, /„Hammer\+” nosi każdy, kto ma włączony Hammer\+/);
   const unknown = await ask('title', 'Admin');
   assert.equal(unknown.card, null);
   assert.match(unknown.said, /Do wyboru: .*title_pvpking \(Król PvP\)/);

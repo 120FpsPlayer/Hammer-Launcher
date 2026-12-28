@@ -457,6 +457,11 @@ final class ServerBook implements Platform.Servers {
         connect(made);
     }
 
+    /** „Połącz ponownie” on the screen that says the connection is gone: once more to that server. */
+    static void connectAgain(ServerData data) {
+        INSTANCE.connect(data);
+    }
+
     /** Joins through the game's own connect screen, on the next tick (we are in the middle of a frame). */
     private void connect(ServerData data) {
         Screen current = FabricPlatform.screen();

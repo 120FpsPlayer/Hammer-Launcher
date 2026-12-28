@@ -157,7 +157,7 @@ function supports(instance, client = NONE) {
  *         mod takes each one that is newer than its own, at its start and in a running game.
  *   turbo: true – „Słaby komp / laptop” is on in this instance (maxfps.js): Hammer Client 3.0.3 switches its „Tryb turbo” on
  *         by itself, and off again at the first start without it. Only there while the mode is on.
- *   forge: { '<slot>': { color?, glow?, specks?, text? } } – „Przekuwanie” (reforge.js): the extras of what is worn, by its
+ *   forge: { '<slot>': { color?, glow?, specks?, text?, at? (where the words stand) } } – „Przekuwanie” (reforge.js): the extras of what is worn, by its
  *         slot (the cape's is 'cape'); colours as rrggbb. Hammer Client 3.0.5 draws them, an older one ignores them.
  *   options: { id, set: { maxFps, renderDistance, … } } – only in a file written again for a running game: the
  *         game's own video options to set now (Hammer Client 2.8.1, „Tryb laptopa” – see orderOf below).
@@ -221,13 +221,13 @@ function unlockedOf(unlocked) {
   return Object.keys(out).length ? { unlocked: out } : {};
 }
 
-/** { forge: { slot: { color?, glow?, specks?, text? } } } – only the slots that wear something reforged, every value checked; nothing otherwise. */
+/** { forge: { slot: { color?, glow?, specks?, text?, at? } } } – only the slots that wear something reforged, every value checked; nothing otherwise. */
 function forgeOf(forge) {
   const out = {};
   for (const slot of FORGE.KINDS) {
     const raw = forge && typeof forge === 'object' && Object.hasOwn(forge, slot) ? forge[slot] : null;
     const f = raw ? FORGE.clean({ ...raw, has: FORGE.EXTRAS }, slot) : null;
-    if (f && FORGE.shows(f)) out[slot] = Object.fromEntries(FORGE.EXTRAS.filter((k) => f[k]).map((k) => [k, f[k]]));
+    if (f && FORGE.shows(f)) out[slot] = Object.fromEntries([...FORGE.EXTRAS, 'at'].filter((k) => f[k]).map((k) => [k, f[k]]));
   }
   return Object.keys(out).length ? { forge: out } : {};
 }

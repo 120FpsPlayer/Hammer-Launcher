@@ -72,6 +72,8 @@ public final class Config {
     public boolean pauseScreen = true;
     /** The loading screens in the Hammer look: starting the game, a world, a server, the terrain. */
     public boolean loadingScreens = true;
+    /** The game's other screens in the Hammer look: messages and questions, „Nie żyjesz!”, every button, slider and tab of its menus. */
+    public boolean gameScreens = true;
     /** When each effect of the launcher's „Efekty” tab was last picked, here or in the launcher (ms) – see {@link EffectSync}. */
     public Map<String, Long> effectsAt = new LinkedHashMap<>();
     /** Graffiti was moved off a key another mod uses (once: afterwards the key is the player's own business). */
@@ -572,10 +574,11 @@ public final class Config {
 
     /**
      * Hammer+ may lend this thing at all: a title is always bought or earned, also with Hammer+, and a season's thing is
-     * won in its month (the owner, 27 December) – those count only when the launcher lists them as the player's own.
+     * won in its month (the owner, 27 December) – those count only when the launcher lists them as the player's own. The one
+     * exception is the title „Hammer+”, which is nothing but Hammer+'s.
      */
     static boolean lent(String slot, String id) {
-        return !Styles.TITLE.equals(slot) && Seasons.of(slot, id) == 0;
+        return Styles.TITLE.equals(slot) ? Styles.PLUS_TITLES.contains(id) : Seasons.of(slot, id) == 0;
     }
 
     /**
@@ -585,7 +588,7 @@ public final class Config {
      */
     public boolean plusCovers(String slot, String id) {
         if (id == null || !lent(slot, id)) return false;
-        if (plusSet == null) return true;
+        if (plusSet == null || Styles.TITLE.equals(slot)) return true;
         Set<String> ids = plusSet.get(slot);
         return ids != null && ids.contains(id);
     }

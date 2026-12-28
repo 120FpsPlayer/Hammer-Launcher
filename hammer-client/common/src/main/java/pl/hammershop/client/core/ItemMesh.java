@@ -376,36 +376,49 @@ public final class ItemMesh {
 
     /**
      * Where letters go on each kind of item: the middle (1/16 block), which way they run (degrees from "to the right",
-     * upwards), the longest they may be, how tall, how far in front of and behind the item's middle they lie; a model has
-     * its faces in other places than a flat picture.
+     * upwards), the longest they may be, how tall, how far they may be moved along that way and across it, the usual place
+     * across (−100 … 100) – the launcher shows them with the same numbers (js/forgecolor.js PLACES) –, then how far in front of
+     * and behind the item's middle they lie; a model has its faces in other places than a flat picture.
      */
     private static final Map<String, float[]> PLACES = Map.of(
-            ItemSkins.SWORD, new float[] {9.9f, 9.9f, 45, 10.2f, 2.7f, 8.62f, 7.38f},
-            ItemSkins.PICKAXE, new float[] {6.7f, 6.7f, 45, 9.4f, 2.4f, 8.62f, 7.38f},
-            ItemSkins.AXE, new float[] {6.3f, 6.3f, 45, 8.8f, 2.4f, 8.62f, 7.38f},
-            ItemSkins.BOW, new float[] {6.6f, 9.4f, 45, 9.5f, 2.3f, 8.62f, 7.38f},
-            ItemSkins.SHIELD, new float[] {0, 6.6f, 0, 9.4f, 3.2f, 2.42f, 0.92f},
-            ItemSkins.TRIDENT, new float[] {0, -2.4f, 90, 7.4f, 1.5f, 0.78f, -0.78f});
+            ItemSkins.SWORD, new float[] {9.9f, 9.9f, 45, 10.2f, 2.7f, 3, 1.1f, 0, 8.62f, 7.38f},
+            ItemSkins.PICKAXE, new float[] {6.7f, 6.7f, 45, 9.4f, 2.4f, 3.4f, 2.2f, 0, 8.62f, 7.38f},
+            ItemSkins.AXE, new float[] {6.3f, 6.3f, 45, 8.8f, 2.4f, 3.8f, 2.6f, 0, 8.62f, 7.38f},
+            ItemSkins.BOW, new float[] {6.6f, 9.4f, 45, 9.5f, 2.3f, 2.6f, 1.8f, 0, 8.62f, 7.38f},
+            ItemSkins.SHIELD, new float[] {0, 0, 0, 9.4f, 3.2f, 2.6f, 8.8f, 75, 2.42f, 0.92f},
+            ItemSkins.TRIDENT, new float[] {0, -2.4f, 90, 7.4f, 1.5f, 5.4f, 0.4f, 0, 0.78f, -0.78f});
 
     private static final Map<String, Letters> LETTERS = new HashMap<>();
 
-    /** These letters on an item of this slot, or null (nothing to write, or a kind of item without a place for them). */
-    public static Letters letters(String slot, String text) {
-        float[] at = PLACES.get(slot);
-        if (at == null || text == null || text.isEmpty()) return null;
+    /** These letters on an item of this slot, or null (nothing to write, or a kind of item without a place for them). at: where, null for the usual place. */
+    public static Letters letters(String slot, String text, Forge.Place at) {
+        float[] place = PLACES.get(slot);
+        if (place == null || text == null || text.isEmpty()) return null;
         if (LETTERS.size() > 256) LETTERS.clear();
-        return LETTERS.computeIfAbsent(slot + ' ' + text, k -> lay(at, text));
+        return LETTERS.computeIfAbsent(slot + ' ' + at + ' ' + text, k -> lay(place, text, at));
     }
 
-    private static Letters lay(float[] at, String text) {
+    /** The middle of the words and how big they are drawn: {x, y, scale}. They move only as far as they still lie on the thing – long words less than short ones. */
+    static float[] place(float[] p, Forge.Place at, float wide) {
+        float along = at == null ? 0 : at.along(), across = at == null ? p[7] : at.across(), size = at == null ? 100 : at.size();
+        float scale = Math.min(size / 100f, (p[3] + 1.6f) / Math.max(0.1f, wide));
+        float far = Math.min(p[5], Math.max(0.4f, (p[3] + 1.6f - wide * scale) / 2f + p[5] * 0.35f));
+        float a = along / 100f * far, b = across / 100f * p[6];
+        double turn = Math.toRadians(p[2]);
+        return new float[] {(float) (p[0] + a * Math.cos(turn) - b * Math.sin(turn)), (float) (p[1] + a * Math.sin(turn) + b * Math.cos(turn)), scale};
+    }
+
+    private static Letters lay(float[] at, String text, Forge.Place chosen) {
         Font.Atlas a = Font.BOLD.atlas(72);
-        float k = Math.min(at[4] / (a.ascent + a.descent) * 1.25f, at[3] / Math.max(1, a.width(text)));
+        float k = at[4] / (a.ascent + a.descent) * 1.25f;
+        float[] where = place(at, chosen, a.width(text) * k);
+        k *= where[2];
         double turn = Math.toRadians(at[2]);
         float cos = (float) Math.cos(turn), sin = (float) Math.sin(turn);
         List<float[]> quads = new ArrayList<>(), edge = new ArrayList<>();
         for (int side = 0; side < 2; side++) {
             // the back is written the other way, so it reads from there too
-            float dir = side == 0 ? 1 : -1, z = at[5 + side] * PX;
+            float dir = side == 0 ? 1 : -1, z = at[8 + side] * PX;
             float pen = -a.width(text) * k / 2, top = (a.ascent + a.descent) * k / 2;
             for (int i = 0; i < text.length(); i++) {
                 float[] g = a.glyph(text.charAt(i));
@@ -416,8 +429,8 @@ public final class ItemMesh {
                     float[][] c = {{x0, y0, u0, v1}, {x1, y0, u1, v1}, {x1, y1, u1, v0}, {x0, y1, u0, v0}};
                     for (int j = 0; j < 4; j++) {
                         int o = j * Cosmetics.STRIDE;
-                        q[o] = (at[0] + c[j][0] * cos - c[j][1] * sin) * PX;
-                        q[o + 1] = (at[1] + c[j][0] * sin + c[j][1] * cos) * PX;
+                        q[o] = (where[0] + c[j][0] * cos - c[j][1] * sin) * PX;
+                        q[o + 1] = (where[1] + c[j][0] * sin + c[j][1] * cos) * PX;
                         q[o + 2] = z;
                         q[o + 3] = c[j][2];
                         q[o + 4] = c[j][3];

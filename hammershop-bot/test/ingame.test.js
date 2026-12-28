@@ -219,6 +219,20 @@ test('titles to earn: what the website knows about the account gives them, they 
   assert.equal(titles.progress(late.mc).find((x) => x.id === 'title_og').done, false);
 });
 
+test('„Hammer+” is the title of who has Hammer+: nobody can buy, win or be given it', () => {
+  reset();
+  const me = player();
+  const plusset = require('../src/web/plusset');
+  assert.ok(launcher.COSMETICS.title.includes('title_plus'));
+  assert.ok(plusset.coversSlot('title', 'title_plus') && shop.plusUnlocked().title.includes('title_plus'), 'a running Hammer+ wears it');
+  assert.ok(!codes.unlocked(me.mc).title.includes('title_plus') && !codes.UNLOCKS.title.includes('title_plus'));
+  assert.throws(() => shop.buy({ mc: me.mc, name: 'Ktoś' }, 'title/title_plus'), /nie ma/);
+  assert.ok(!shop.BUILT_IN.some((e) => e.id === 'title_plus'), 'not in the catalogue, so not in the deal, the prizes and the offers');
+  assert.throws(() => codes.addItem({ code: 'PLUSTYTUL', name: 'Hammer+', type: 'cosmetic', slot: 'title', ref: 'title_plus' }, null), /Wybierz rzecz, którą kod ma dawać/);
+  assert.throws(() => shop.setSettings({ plus: { 'title/title_plus': false } }), /Nie ma takiej rzeczy/);
+  assert.match(plusset.refusal('title/title_plus', 'Hammer+', false), /tylko z włączonym Hammer\+/);
+});
+
 test('„CEO” is the title of one Minecraft account: nobody else can wear, buy, win or be given it', async () => {
   reset();
   const { OWNER } = titles;

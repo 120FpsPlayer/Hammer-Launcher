@@ -542,6 +542,32 @@ public final class Hammer {
         return config != null && config.loadingScreens && !loadingBroken && platform.supports(pl.hammershop.client.api.Platform.Feature.LOADING_SCREENS);
     }
 
+    /** The game's messages, questions and widgets are drawn in our look. */
+    public static boolean gameScreens() {
+        return config != null && config.gameScreens && !gameScreensBroken && platform.supports(pl.hammershop.client.api.Platform.Feature.GAME_SCREENS);
+    }
+
+    private static boolean gameScreensBroken;
+    private static final pl.hammershop.client.screens.DialogScreen DIALOG = new pl.hammershop.client.screens.DialogScreen();
+
+    /** One frame of a message or a question of the game in our look; false when it failed – the game draws its own again until it is closed. */
+    public static boolean renderDialog(Gfx g, pl.hammershop.client.screens.DialogScreen.State state, float mouseX, float mouseY) {
+        return dressed(() -> DIALOG.render(g, state, mouseX, mouseY));
+    }
+
+    /** Draws something of the game's screens in our look (a button, what is behind a menu) behind the same safety net. */
+    public static boolean dressed(Runnable draw) {
+        if (!gameScreens()) return false;
+        try {
+            draw.run();
+            return true;
+        } catch (RuntimeException | LinkageError e) {
+            gameScreensBroken = true;
+            Log.warn("Ekran gry w stylu Hammer nie narysował się – zostają ekrany gry", e);
+            return false;
+        }
+    }
+
     private static boolean pauseScreenBroken;
     private static boolean loadingBroken;
     private static final pl.hammershop.client.screens.LoadingScreen LOADING = new pl.hammershop.client.screens.LoadingScreen();

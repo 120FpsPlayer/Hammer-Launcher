@@ -12,16 +12,16 @@ import static org.junit.jupiter.api.Assertions.*;
 
 /** Tytuły nad nickiem: every title has its picture in both languages, and the quads lie where the game paints them right. */
 class TitlesTest {
-    /** The eight with a plate and sparks, the owner's „CEO” and the seasons' own. */
-    private static final List<String> BEST = List.of("title_legend", "title_boss", "title_dragonslayer", "title_nolife", "title_og", "title_champion", "title_creator", "title_millionaire", "title_ceo",
+    /** The eight with a plate and sparks, the owner's „CEO”, „Hammer+” and the seasons' own. */
+    private static final List<String> BEST = List.of("title_legend", "title_boss", "title_dragonslayer", "title_nolife", "title_og", "title_champion", "title_creator", "title_millionaire", "title_ceo", "title_plus",
             "title_s1phoenix", "title_s1smith", "title_s2winter", "title_s2heart", "title_s3abyss", "title_s3diver");
 
     private static final List<String> ALL = Styles.ids(Styles.TITLE);
 
     @Test
     void everyTitleOfTheListHasItsLook() {
-        assertEquals(29, Styles.TITLES.size());
-        assertEquals(35, ALL.size(), "two a season beside them");
+        assertEquals(30, Styles.TITLES.size());
+        assertEquals(36, ALL.size(), "two a season beside them");
         Set<String> names = new HashSet<>(), icons = new HashSet<>(), colours = new HashSet<>();
         for (String id : ALL) {
             Titles.Title t = Titles.title(id);

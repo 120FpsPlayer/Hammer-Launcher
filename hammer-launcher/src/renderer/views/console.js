@@ -38,6 +38,7 @@
             h('h3', c.title),
             c.hints?.length ? h('ul', c.hints.map((x) => h('li', x))) : null,
             c.details ? HS.raw(h('code', c.details)) : null,
+            c.fixed ? h('button.btn.primary.sm', { type: 'button', style: { marginTop: '10px' }, onclick: () => (state.crashes.delete(inst()?.id), HS.play(inst().id)) }, icon('play'), 'Uruchom jeszcze raz') : null,
           ),
           h('button.btn.ghost.sm.icon', { title: 'Ukryj', 'aria-label': 'Ukryj', onclick: () => (state.crashes.delete(inst()?.id), drawCrash()) }, icon('close')),
         ),
