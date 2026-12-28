@@ -482,6 +482,8 @@ button.crumb:hover{background:rgba(var(--glow),.12);color:var(--accent2)}
   .dock-mid:has(.dock-season:not(:empty)) .dock-recent{display:none}
 }
 @media (max-width:1240px),(max-height:720px){.home-friends-list{max-height:84px}.board-tab:not(.on)>span:not(.nav-badge){display:none}}
+/* (wide: the words are enough – with the icons too the three tabs stood shoulder to shoulder) */
+@media (min-width:1240.1px) and (min-height:720.1px){.board-tab:not(.on) svg.i{display:none}}
 /* Święta: a string of lights along the dock – red and green twinkle, and stand still with everything else */
 :root[data-theme=christmas] .home .dock:before,:root[data-theme=christmas] .home .dock:after{content:"";position:absolute;left:14px;right:14px;top:-9px;pointer-events:none}
 :root[data-theme=christmas] .home .dock:before{height:30px;background:
