@@ -438,7 +438,7 @@ function mock() {
       ...SHOP_EMOTES.map((id) => built('emote', id, id, ['hug', 'duodance'].includes(id) ? { duo: true } : {})),
       // no skies: they are part of the client, not sold (hammershop-bot/src/web/shop.js FOR_SALE)
       // „OG”: a thing of a season that is over, put into the Sklep by the owner (window.__ogThings = [[key, name, season]])
-      ...(window.__ogThings ?? []).map(([key, name, n]) => ({ ...built(key.split('/')[0], key.split('/')[1], name), plus: false, og: true, season: n, seasonName: SEASONS[n]?.name ?? `Sezon ${n}` })),
+      ...(window.__ogThings ?? []).map(([key, name, n]) => ({ ...built(key.split('/')[0], key.split('/')[1], name), price: SHOP_PRICE[key.split('/')[0]], was: undefined, inPlus: undefined, plusOff: undefined, plusPrice: undefined, plus: false, og: true, season: n, seasonName: SEASONS[n]?.name ?? `Sezon ${n}` })),
     ].filter((e) => e.og || !og.has(e.key));
   };
   // „Hammer+ i młotki” (hammershop-bot/src/web/offerpay.js): Hammer+ for this account, the owner's offers (window.__featuredOffers
