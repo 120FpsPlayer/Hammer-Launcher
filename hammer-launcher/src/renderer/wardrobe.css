@@ -518,7 +518,7 @@ button.sn-slot{cursor:pointer}
 
 /* ── smaller windows ── */
 /* (nine tabs in one line: only the open one keeps its icon) */
-@media (max-width:1700px){.wd-panel .wd-tabs{flex-wrap:nowrap;gap:4px}.wd-panel .wd-tabs .wd-tab{flex:1 0 auto;justify-content:center;padding:0 7px;font-size:11.4px}.wd-panel .wd-tabs .wd-tab:not(.on)>:is(svg.i,.isk-mark){display:none}}
+@media (max-width:2300px){.wd-panel .wd-tabs{flex-wrap:nowrap;gap:4px}.wd-panel .wd-tabs .wd-tab{flex:1 0 auto;justify-content:center;padding:0 7px;font-size:11.4px}.wd-panel .wd-tabs .wd-tab:not(.on)>:is(svg.i,.isk-mark){display:none}}
 @media (max-width:1240px){
   :is(.shop-hero-text,.sn-text) p{max-width:230px;color:var(--text)}
   .wd-page{--panel-w:clamp(556px,50vw,640px)}

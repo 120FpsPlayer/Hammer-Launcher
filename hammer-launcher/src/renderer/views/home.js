@@ -171,6 +171,7 @@
     const plateBox = h('div.home-plate');
     let stopFigure = null;
     let figureFor = '';
+    figureBox.addEventListener('figure:head', () => placeFigure());
     function placeFigure() {
       const at = HS.scene?.figure('graj');
       if (!at || !figureBox.isConnected) return;
@@ -178,15 +179,19 @@
       const height = at.h * 1.5; // (room over the head and at the sides: a hat, wings)
       const width = at.h * 1.35;
       Object.assign(figureBox.style, { left: `${at.x - stage.left - width / 2}px`, top: `${at.y - stage.top - height}px`, width: `${width}px`, height: `${height}px` });
-      Object.assign(plateBox.style, { left: `${at.x - stage.left}px`, top: `${at.y - stage.top - at.h * 1.08}px` });
+      // (over the head – over the hat or the halo, when the figure says how high they reach)
+      const over = parseFloat(figureBox.style.getPropertyValue('--fig-head'));
+      const top = Math.min(at.y - stage.top - at.h * 1.08, over ? at.y - stage.top - height + over - at.h * 0.045 : Infinity);
+      Object.assign(plateBox.style, { left: `${at.x - stage.left}px`, top: `${top}px` });
     }
     async function drawFigure() {
       const a = state.account;
       const name = a?.name ?? null;
       if (!plateBox.isConnected) return;
       // the title worn over the nickname, as the game draws it (Szafa → Styl)
-      const title = name ? state.settings.cosmeticTitle : null;
-      clear(plateBox, title ? HS.shopUi.titlePic(title, '') : null, name ? HS.raw(h('b', name)) : null);
+      const plate = (title) => clear(plateBox, title ? HS.shopUi.titlePic(title.id, title.name) : null, name ? HS.raw(h('b', name)) : null);
+      plate(null);
+      if (name && HS.figure3d?.me) HS.figure3d.me().then((mine) => mine?.title && plateBox.isConnected && state.account?.name === name && plate(mine.title)).catch(() => {});
       const key = `${a?.id ?? ''}|${a?.skinUrl ?? ''}|${a?.skinVariant ?? ''}`;
       if (key === figureFor) return placeFigure();
       figureFor = key;
@@ -580,7 +585,7 @@
     ping();
     const timer = setInterval(ping, 60000);
 
-    const offs = [HS.scene?.onResize(placeFigure) ?? (() => {}), bus.on('settings', drawFigure), bus.on('season', drawSeason), bus.on('instances', drawClient), bus.on('settings', drawClient), bus.on('instances', drawPlay), bus.on('settings', drawPlay), bus.on('game', drawPlay), bus.on('progress', (p) => p?.instanceId === state.instance?.id && drawProgress()), bus.on('accounts', () => HS.go('home')), bus.on('summary', (fresh) => (drawSummary(), fresh && tab !== 'news' && ((tab = HS.remember('home.tab', 'news')), drawBoard()))), // (a game just ended: its summary is what one comes back for)
+    const offs = [HS.scene?.onResize(placeFigure) ?? (() => {}), bus.on('settings', drawFigure), bus.on('looks', drawFigure), bus.on('season', drawSeason), bus.on('instances', drawClient), bus.on('settings', drawClient), bus.on('instances', drawPlay), bus.on('settings', drawPlay), bus.on('game', drawPlay), bus.on('progress', (p) => p?.instanceId === state.instance?.id && drawProgress()), bus.on('accounts', () => HS.go('home')), bus.on('summary', (fresh) => (drawSummary(), fresh && tab !== 'news' && ((tab = HS.remember('home.tab', 'news')), drawBoard()))), // (a game just ended: its summary is what one comes back for)
        bus.on('instances', drawSummary), bus.on('updates', drawUpdates), bus.on('instances', drawUpdates), bus.on('instances', drawNewer), bus.on('settings', drawNewer), bus.on('feed', drawNews), bus.on('lan', drawPlay), bus.on('instances', drawRecent), bus.on('settings', drawRecent), bus.on('game', drawRecent), bus.on('friends', drawFriends)];
     return () => {
       clearInterval(timer);

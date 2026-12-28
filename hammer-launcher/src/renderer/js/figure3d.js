@@ -1635,6 +1635,7 @@ void main() {
     if (st.vars !== vars) {
       st.vars = vars;
       ['--fig-x', '--fig-y', '--fig-head', '--fig-s'].forEach((name, i) => st.host.style.setProperty(name, `${vars.split('|')[i]}px`));
+      st.host.dispatchEvent(new CustomEvent('figure:head')); // (a nickname outside the host goes over the hat or the halo)
     }
     return true;
   }
@@ -2028,6 +2029,7 @@ void main() {
     return look;
   }
   HS.bus.on('accounts', forget);
+  HS.bus.on('looks', forget); // (before the stages and pages that listen too: they ask again and get the new look)
 
   const debug = () => ({
     context: Boolean(R), made: stats.made, freed: stats.freed, frames: stats.frames, buildMs: stats.frames ? stats.build / stats.frames : 0, drawMs: stats.frames ? stats.draw / stats.frames : 0, card: R?.name ?? null, ...tune,
