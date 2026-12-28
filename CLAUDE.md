@@ -1645,7 +1645,9 @@ AI panel („Jarvis”) begins with nothing else.
     - **The game's own screens are ours too** (`fabric/GameDress`, `screens/DialogScreen`, `GameWidgets`; switch „Wszystkie menu gry Hammer”, `Config.gameScreens`, `Feature.GAME_SCREENS`, Fabric 1.16.5+, not
       1.8.9): „Utracono połączenie” (which Minecraft the server wants, „Połącz ponownie”), questions, notices, waiting, death; and every other menu of the game gets our buttons, sliders, tabs, fields and – with
       no world open – our scene behind it (`*DressMixin`; until 1.20.5 the lists' dirt is switched off, before 1.19.4 the list is then cut by a scissor). All of it still the game's own screens and buttons. Traps:
-      1.20.5 – 1.21.4 blur what stands behind and need blending off, else it turns black; our clip must stay inside the window (26.4 throws). Seen live on 26.4.1, 1.21.4, 1.21.1, 1.20.1, 1.19.2, 1.16.5.
+      1.20.5 – 1.21.4 blur what stands behind and need blending off, else it turns black; our clip must stay inside the window (26.2+ closes the game: „Scissor at -4, 92 … out of bounds” – `GfxImpl.clip` cuts it). Seen live on 26.4.1, 26.2 (with the whole FPS set), 1.21.4, 1.21.1, 1.20.1, 1.19.2, 1.16.5.
+    - **Szafa → „Efekty” has the same row and tiles as every other tab** (`HS.effectsUi.places`, `.wd-place` with a green dot, `.wd-tile.fxt`) – he saw one tab that looked different and
+      wants them all alike: a new tab of the Szafa is built from `.wd-places` + `.wd-grid`.
     - **`hammer-client/tools/mixcheck/check.sh`** compares every built mixin with its game in 15 seconds (CI runs it after the build): a mixin that names something its version does not have compiles
       well and closes the game when that screen opens for the first time. Run it after every change to a mixin.
     - **Kuźnia**: the place of the words (`at` = [along −100…100, across −100…100, size 70…130], free; one table for launcher and mod: `forgecolor.js` `PLACES` = `ItemMesh` `PLACES`, tied by a test; they
