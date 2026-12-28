@@ -929,6 +929,7 @@ ui('in English the new places have no Polish left: the menu’s groups, Szukaj, 
     await page.locator('.set-search input').fill('fullscreen');
     await until(() => document.querySelector('.set-row.hit') !== null);
     await page.evaluate(() => HS.go('home'));
+    await page.setViewportSize({ width: 1366, height: 768 }); // (in a narrower window the season's bar takes the place of „Wróć do gry”)
     await page.locator('.dock-recent .recent').first().waitFor();
     assert.deepEqual(await polish('.dock, .home-friends-head, .board-top, #activity, .titlebar'), []);
     await page.evaluate(() => HS.go('instances'));
