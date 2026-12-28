@@ -427,9 +427,25 @@
       const skin = flatSkin();
       clear(figureBox, h('div.wd-flat', HS.shopUi.flatFigure(skin, look, 272), HS.shopUi.flatFigure(skin, look, 272, 'back')));
     }
+    // A tall hat with a halo over it would stand in the nickname: the figure is then a little smaller.
+    let squeeze = 1;
+    figureBox.addEventListener('figure:head', () => {
+      const px = (name) => parseFloat(figureBox.style.getPropertyValue(name));
+      const [feet, head] = [px('--fig-y'), px('--fig-head')];
+      if (!(feet > head)) return;
+      const under = nameBox.getBoundingClientRect().bottom - figureBox.getBoundingClientRect().top + 6;
+      const next = Math.min(1, Math.max(0.78, ((feet - under) * squeeze) / (feet - head)));
+      if (Math.abs(next - squeeze) < 0.01) return;
+      squeeze = next;
+      figure?.layout();
+    });
+    const anchor = spot && (() => {
+      const at = spot.anchor();
+      return { ...at, h: at.h * squeeze };
+    });
     function drawFigure() {
       if (!figure && HS.figure3d.works()) {
-        figure = HS.figure3d.mount(figureBox, { skin: flatSkin(), look: baseLook(), pose: 'show', drag: true, open: 0.85, ...(spot ? { anchor: spot.anchor, yaw: spot.yaw, light: spot.light, pet: spot.pet } : { at: [0.24, 0.82], fill: 0.5, yaw: 0.2 }), fallback: () => null });
+        figure = HS.figure3d.mount(figureBox, { skin: flatSkin(), look: baseLook(), pose: 'show', drag: true, open: 0.85, ...(spot ? { anchor, yaw: spot.yaw, light: spot.light, pet: spot.pet } : { at: [0.24, 0.82], fill: 0.5, yaw: 0.2 }), fallback: () => null });
       } else figure?.skin(flatSkin());
       pose();
     }

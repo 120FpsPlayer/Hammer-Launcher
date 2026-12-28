@@ -1565,7 +1565,8 @@ void main() {
     // 4b. the light of what glows, laid over (as bright as it is solid: it reads the same over any room)
     if (glowing) {
       gl.disable(gl.DEPTH_TEST);
-      gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      // (as light on light: what is bright already takes little of it – white feathers keep their drawing)
+      gl.blendFuncSeparate(gl.ONE_MINUS_DST_COLOR, gl.ONE, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       screen(r.lay);
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, r.glow[0].tex);
@@ -1573,7 +1574,7 @@ void main() {
       gl.bindTexture(gl.TEXTURE_2D, r.wide[0].tex);
       gl.uniform1i(r.lay.u.uPic, 0);
       gl.uniform1i(r.lay.u.uWide, 1);
-      gl.uniform1f(r.lay.u.uHow, 1.15);
+      gl.uniform1f(r.lay.u.uHow, 1.9);
       gl.drawArrays(gl.TRIANGLES, 0, 6);
       gl.activeTexture(gl.TEXTURE0);
     }
