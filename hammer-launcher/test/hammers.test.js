@@ -301,7 +301,7 @@ test('hammers: a creator / promo code on the packs – what it does, and the pac
   const all = await hammers.promo('stream10', { all: true });
   assert.deepEqual(site.calls.at(-1).json, { code: 'STREAM10', all: true });
   assert.ok(all.plans?.length && all.offers?.length && all.packs.length, 'plans, offers and packs');
-  await assert.rejects(() => hammers.promo('ZIMA2026', { all: true }), /Nie ma takiego kodu twórcy ani promocyjnego.*Skórka → „Mam kod”/);
+  await assert.rejects(() => hammers.promo('ZIMA2026', { all: true }), /Nie ma takiego kodu twórcy ani promocyjnego.*Szafie → „Mam kod”/);
   await assert.rejects(() => hammers.promo('ZIMA2026', { all: 'yes' }), /^Error: Nie ma takiego kodu – sprawdź pisownię\.$/);
   assert.deepEqual(site.calls.at(-1).json, { code: 'ZIMA2026' }, 'only all: true asks for everything');
 
