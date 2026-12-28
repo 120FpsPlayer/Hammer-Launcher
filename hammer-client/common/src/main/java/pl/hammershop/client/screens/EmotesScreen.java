@@ -6,6 +6,7 @@ import pl.hammershop.client.Hammer;
 import pl.hammershop.client.api.Keys;
 import pl.hammershop.client.api.Platform;
 import pl.hammershop.client.core.Config;
+import pl.hammershop.client.core.Cosmetics;
 import pl.hammershop.client.core.Duo;
 import pl.hammershop.client.core.Emotes;
 import pl.hammershop.client.core.PetTricks;
@@ -297,7 +298,7 @@ public class EmotesScreen extends UiScreen {
             float py0 = cy - inner * 0.14f + bob;
             if (pet != null) PetTricks.picture(d, pet, "sit", cx, py0, ps, Draw.alpha(0xFFFFFFFF, in));
             else d.icon("pet", cx - inner * 0.3f, py0 - inner * 0.34f, inner * 0.6f, Draw.alpha(Theme.DIM, in));
-            String called = pet != null ? Hammer.t("cosmetic." + pet) : Hammer.t("emotes.pet.none");
+            String called = pet != null ? Cosmetics.called(Cosmetics.PET, pet) : Hammer.t("emotes.pet.none");
             // (a long name gets smaller letters rather than the rim)
             float widest = inner * 1.5f;
             float cw = d.textWidth(called, name, Font.BOLD);

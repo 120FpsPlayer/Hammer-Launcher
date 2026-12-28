@@ -54,6 +54,13 @@ def flat(entry, tex, view):
         # what lies on the far side of the figure is hidden by it
         sgn = -1 if view == 'front' else 1
         quads = [q for q in quads if (q['p'] + (q['e1'] + q['e2']) / 2)[2] * sgn > (0.4 if slot in ('neck', 'face') else -3.2) and not (abs(q['n'][2]) > 0.7 and (q['p'] + (q['e1'] + q['e2']) / 2)[2] * sgn < 0)]
+    if slot == 'hat':      # the inside of its far side: the head stands before it
+        sgn = -1 if view == 'front' else 1
+
+        def seen(q):
+            c = q['p'] + (q['e1'] + q['e2']) / 2
+            return not (c[2] * sgn < -3.6 and abs(q['n'][2]) > 0.7 and abs(c[0]) < 5 and -8.8 < c[1] < 1)
+        quads = [q for q in quads if seen(q)]
     if not quads:
         return None, None
     im = look.render(quads, (62 * px, 62 * px), yaw, pitch, centre=(0, 8, 0), scale=px, over=2, bloom=0.0 if slot not in ('aura', 'halo') else 0.35, flat=True)
@@ -72,7 +79,7 @@ def flat(entry, tex, view):
         im = im.resize((round(im.width * k), round(im.height * k)), Image.LANCZOS)
         X, W, H = 8 - W * k / 2, W * k, H * k
         Y = 33.6 - H
-    place = {'x': round(max(-12, X), 3), 'y': round(max(-12, Y), 3), 'w': round(W, 3), 'h': round(H, 3)}
+    place = {'x': round(float(max(-12, X)), 3), 'y': round(float(max(-12, Y)), 3), 'w': round(float(W), 3), 'h': round(float(H), 3)}
     if slot in ('shirt', 'pants', 'shoes'):
         place['skin'] = True
     if view == 'front' and slot in ('wings', 'back') or slot == 'aura':
@@ -189,7 +196,7 @@ CAMERA = {  # yaw, pitch, how much of the square it fills
 def thing(S, key):
     e, tex = S.made(key)
     slot = e['slot']
-    yaw, pitch, fill = CAMERA[slot]
+    yaw, pitch, fill = {'pet_s1phoenix': (44, 26, 0.92)}.get(key, CAMERA[slot])
     e2 = e
     if slot == 'wings':
         e2 = {**e, 'wing': {**look.WING, **e['wing'], 'rest': 12}}
@@ -329,7 +336,7 @@ def rebirth():
     b = layer()
     r = np.hypot((b.x - 8) / 7.6, (b.y - 7.6) / 7.6)
     b.light(r < 1, S1.FIRE, 0.35, alpha=np.clip(1 - r, 0, 1) ** 1.6 * 0.75)
-    C.great_phoenix(b, 8.0, 6.7, 11.4, 0.2)
+    C.great_phoenix(b, 8.0, 5.3, 8.1, 0.2)
     m = b.a > 0
     b.g[..., :3] = np.where(m[..., None], b.rgb, 0)
     b.g[..., 3] = np.where(m, b.a * 150, 0)
@@ -348,7 +355,7 @@ def rebirth():
         m = f.poly(pts)
         f.relief(m, S1.IRON, 0.5, s * 0.4, line=0.5, drop=0)
         f.light(f.edge(m, 2), S1.LAVA, 0.6)
-    return compose(b, bot({'rightArm': turned(0, 0, 58), 'leftArm': turned(0, 0, -58), 'head': turned(-10, 0, 0)}), f, scale=5.7, y=1.0, shine=(255, 150, 60))
+    return compose(b, bot({'rightArm': turned(0, 0, 58), 'leftArm': turned(0, 0, -58), 'head': turned(-10, 0, 0)}), f, scale=5.0, y=2.4, shine=(255, 150, 60))
 
 
 def blizzard():
@@ -386,7 +393,7 @@ def blizzard():
         rr = np.random.RandomState(i + 3)
         x, y, s = rr.uniform(0.8, 15.2), rr.uniform(0.6, 14.6), rr.uniform(0.3, 0.95)
         (f if i % 2 else b).light(S2.snowflake(f if i % 2 else b, x, y, s, 0.13, rr.uniform(0, 1), 1), S2.FROST, 0.95)
-    return compose(b, bot({'rightArm': turned(-150, 0, 22), 'leftArm': turned(-150, 0, -22), 'head': turned(-12, 0, 0)}), f, scale=5.4, y=0.6, shine=(120, 210, 255))
+    return compose(b, bot({'rightArm': turned(0, 0, 128), 'leftArm': turned(0, 0, -128), 'head': turned(-12, 0, 0)}), f, scale=5.4, y=0.6, shine=(120, 210, 255))
 
 
 def great_wave():
@@ -401,7 +408,7 @@ def great_wave():
     d = b.inside(m)
     ang = np.arctan2(b.y - 8.4, b.x - 9.2)
     rad = np.hypot(b.x - 9.2, b.y - 8.4)
-    stripes = np.sin(rad * 5.2 - ang * 1.4 + 0.8 * np.sin(ang * 3))
+    stripes = np.sin(rad * 5.2 - ang + 0.8 * np.sin(ang * 3))
     b.fill(m, S3.FOAM[:4], 0.36 + 0.30 * stripes - 0.30 * np.clip(1 - d / 1.6, 0, 1) + 0.25 * np.clip(1 - rad / 9, 0, 1), 0.25, 0.94)
     b.g[m, :3], b.g[m, 3] = b.rgb[m], 90
     b.light(m & (stripes > 0.86), S3.FOAM, 0.85, alpha=0.75)
@@ -500,7 +507,7 @@ def fx(out):
         save_png(Image.fromarray(p.array(), 'RGBA'), os.path.join(out, name + '.png'))
     K.Pic.tint = (1.0, 1.35, 1.7)
     p = K.Pic(16, 16, 16, seed=1)
-    C.great_phoenix(p, 8, 6.9, 13.6, 0.2)
+    C.great_phoenix(p, 8, 6.4, 9.2, 0.2)
     save('phoenix', p)
     p = K.Pic(4, 8, 8, seed=2)
     K.feather(p, (2, -0.4), (2, 7.9), 3.4, S1.PLUME, bend=0.05, v0=0.9, v1=0.12, lit=S1.FIRE, tipglow=0.4)
@@ -547,7 +554,7 @@ def main():
         total += os.path.getsize(path)
         made.append(f'{kind}/{tid}')
     import sys
-    only = sys.argv[sys.argv.index('--pictures') + 1:]
+    only = [a for a in sys.argv[sys.argv.index('--pictures') + 1:] if not a.startswith('--')]
     want = lambda kind, tid: not only or f'{kind}-{tid}' in only or kind in only  # noqa: E731
     for key, item in S.ITEMS.items():
         if want(item['slot'], item['id']):
@@ -581,4 +588,7 @@ def main():
             if not os.path.exists(path) or '--entrances' in sys.argv:     # (later drawn by the effect's own code: ./gradlew :common:entrancePictures)
                 save_png(fn(), path)
             save('entrance', eid, Image.open(path).convert('RGBA'))
+    if not only:
+        names = fx(os.path.join(HERE, '..', 'common/src/main/resources/assets/hammerclient/textures/season'))
+        print(f'{len(names)} small pictures for the effects')
     print(f'{len(made)} pictures of the season page, {total // 1024} KB')

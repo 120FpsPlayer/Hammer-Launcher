@@ -75,15 +75,17 @@ public final class Styles {
         return List.copyOf(out);
     }
 
+    /** „season” of the file – { id: number } of all kinds together, told apart by how their ids begin (an emote's has no slot in it). */
     private static Map<String, Map<String, Integer>> seasons() {
         Map<String, Map<String, Integer>> out = new LinkedHashMap<>();
-        if (FILE.get("season") instanceof JsonObject kinds) {
-            for (Map.Entry<String, JsonElement> kind : kinds.entrySet()) {
-                Map<String, Integer> ids = new LinkedHashMap<>();
-                if (kind.getValue() instanceof JsonObject o) for (Map.Entry<String, JsonElement> e : o.entrySet()) ids.put(e.getKey(), e.getValue().getAsInt());
-                out.put(kind.getKey(), Collections.unmodifiableMap(ids));
+        if (FILE.get("season") instanceof JsonObject from) {
+            for (Map.Entry<String, JsonElement> e : from.entrySet()) {
+                String slot = "emote";
+                for (String s : List.of(TITLE, ENTRANCE, SPRAY)) if (e.getKey().startsWith(s + "_")) slot = s;
+                out.computeIfAbsent(slot, k -> new LinkedHashMap<>()).put(e.getKey(), e.getValue().getAsInt());
             }
         }
+        out.replaceAll((slot, ids) -> Collections.unmodifiableMap(ids));
         return Collections.unmodifiableMap(out);
     }
 
