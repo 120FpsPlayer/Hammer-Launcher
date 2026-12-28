@@ -417,6 +417,7 @@ public final class FabricPlatform implements Platform, Game {
         HitTint.refresh();
         GlintTint.refresh();
         ForgeTextures.tick();
+        pl.hammershop.client.core.FarLook.height = mc().getWindow().getHeight();
         pets();
         trails();
         worldEffects();
@@ -1018,6 +1019,14 @@ public final class FabricPlatform implements Platform, Game {
         }
     }
 
+    /** How far a player is from the camera (blocks). */
+    static double farAway(net.minecraft.client.player.AbstractClientPlayer player) {
+        if (camera() == null) return 0;
+        net.minecraft.world.phys.Vec3 eye = cameraPosition();
+        double dx = player.getX() - eye.x, dy = player.getY() + 1 - eye.y, dz = player.getZ() - eye.z;
+        return Math.sqrt(dx * dx + dy * dy + dz * dz);
+    }
+
     /** How the pet of the player with this account was reforged, or null. */
     static pl.hammershop.client.core.Forge.Mark petMark(String account) {
         LocalPlayer me = mc().player;
@@ -1147,7 +1156,7 @@ public final class FabricPlatform implements Platform, Game {
                     pl.hammershop.client.core.Trails.tick(pl.hammershop.client.core.Cosmetics.trail(look.trail()), time, player.getX(), player.getY(), player.getZ(), player.xo, player.zo, TRAIL_RANDOM,
                             own == null || !own.colored() ? SPAWN : pl.hammershop.client.core.ForgeSpecks.trail(own.color(), SPAWN));
                 }
-                forgeSpecks(player, look, time);
+                if (!pl.hammershop.client.core.FarLook.plain(pl.hammershop.client.core.FarLook.at(farAway(player), player == mc.player))) forgeSpecks(player, look, time);
                 // the particles of an emote (notes from a guitar, confetti over a cheer …) – for everybody who plays one
                 pl.hammershop.client.core.Emotes.Playing emote = emoteOf(player);
                 if (emote != null && emote.duo()) {

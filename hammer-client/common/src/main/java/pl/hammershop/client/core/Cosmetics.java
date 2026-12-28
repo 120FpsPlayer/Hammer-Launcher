@@ -149,6 +149,9 @@ public final class Cosmetics {
          * clothes – a hood, a collar, the toe of a shoe – would poke through the armour over it.
          */
         public final int hide;
+        /** How big its biggest face is (the side of a square like it, blocks), and the lists of faces that are left from further away ({@link FarLook}). */
+        final float biggest;
+        final float[][] far = new float[FarLook.STEPS.length][];
 
         Part(Bone bone, float px, float py, float pz, Anim anim, int parent, float[] quads) {
             this(bone, px, py, pz, anim, parent, quads, 0, 1, false);
@@ -173,6 +176,7 @@ public final class Cosmetics {
             this.anim = anim;
             this.parent = parent;
             this.quads = quads;
+            this.biggest = FarLook.biggest(quads);
             this.phase = phase;
             this.rate = rate;
             this.glow = glow;

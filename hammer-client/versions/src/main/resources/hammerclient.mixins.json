@@ -94,7 +94,8 @@
     "CrystalMixin",
     "CrystalSpinMixin",
     "ParticleStyleMixin",
-    "CapeGlowMixin"
+    "CapeGlowMixin",
+    "GuiItemsMixin"
   ],
   "injectors": {
     "defaultRequire": 1

@@ -193,7 +193,17 @@ public final class GameTextures implements Platform.Textures {
         }
         boolean moves = own.height() > own.h() || own.rowW() > own.w();
         put(s, images, own, moves);
+        repainted = true;
         return true;
+    }
+
+    private static boolean repainted;
+
+    /** Pictures of items or blocks have been painted since this was asked last (GuiItemsMixin). */
+    public static boolean repainted() {
+        boolean was = repainted;
+        repainted = false;
+        return was;
     }
 
     /** The painted pictures of a sprite onto its sheet. An animated one is put there frame by frame by the game itself. */

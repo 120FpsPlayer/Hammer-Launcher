@@ -351,7 +351,7 @@ public final class ItemMesh {
             for (int y = 2; y < 31; y++) for (int x = 15; x < 17; x++) solid[y * SIL + x] = -1;
             for (int y = 3; y < 9; y++) for (int x : new int[] {12, 13, 18, 19}) solid[y * SIL + x] = -1;
             for (int x = 12; x < 20; x++) solid[8 * SIL + x] = solid[9 * SIL + x] = -1;
-            cy = -1.5f;
+            cy = -10;
         } else if (Forge.CAPE.equals(slot)) {
             // a cape hangs down from its middle's top edge (y grows downwards there)
             for (int y = 8; y < 24; y++) for (int x = 11; x < 21; x++) solid[y * SIL + x] = -1;

@@ -215,7 +215,7 @@ public final class HeldLook {
             //#else
             RenderType type = ForgeTextures.type(made[i], frame, Cosmetics.SOLID);
             //#endif
-            quads(pose, out, type, layer.quads(), layer.glow() ? FULL_BRIGHT : light, -1);
+            quads(pose, out, type, layer.quads(), layer.glow() ? FULL_BRIGHT : light, -1, layer.glow());
         }
         //#if MC < 26.3
         if (stack.hasFoil()) {
@@ -224,7 +224,7 @@ public final class HeldLook {
             //#else
             RenderType glint = RenderType.entityGlint();
             //#endif
-            for (ItemMesh.Layer layer : mesh.layers) quads(pose, out, glint, layer.quads(), light, -1);
+            for (ItemMesh.Layer layer : mesh.layers) quads(pose, out, glint, layer.quads(), light, -1, false);
         }
         //#endif
         if (mark.glows()) {
@@ -235,8 +235,8 @@ public final class HeldLook {
         if (letters != null) {
             Identifier font = Identifier.fromNamespaceAndPath("hammerclient", "textures/" + letters.texture() + ".png");
             int ink = mark.glows() ? mark.glow() : mark.colored() ? mark.color() : 0xFFE9A6, dark = mix(ink, 0x000000, 0.72f), pale = mix(ink, 0xFFFFFF, 0.78f);
-            quads(pose, out, CosmeticsLayer.renderType(font, Cosmetics.CLEAR), letters.edge(), mark.glows() ? FULL_BRIGHT : light, 0xD9000000 | dark);
-            quads(pose, out, CosmeticsLayer.renderType(font, Cosmetics.LIT), letters.quads(), FULL_BRIGHT, 0xFF000000 | pale);
+            quads(pose, out, CosmeticsLayer.renderType(font, Cosmetics.CLEAR), letters.edge(), mark.glows() ? FULL_BRIGHT : light, 0xD9000000 | dark, true);
+            quads(pose, out, CosmeticsLayer.renderType(font, Cosmetics.LIT), letters.quads(), FULL_BRIGHT, 0xFF000000 | pale, true);
         }
         return true;
     }
@@ -247,12 +247,12 @@ public final class HeldLook {
     }
 
     //#if MC >= 1.21.9
-    private static void quads(PoseStack pose, SubmitNodeCollector out, RenderType type, float[] quads, int light, int color) {
-        out.submitCustomGeometry(pose, type, (p, vc) -> CosmeticsLayer.vertices(p, vc, quads, light, color, false));
+    private static void quads(PoseStack pose, SubmitNodeCollector out, RenderType type, float[] quads, int light, int color, boolean lit) {
+        out.submitCustomGeometry(pose, type, (p, vc) -> CosmeticsLayer.vertices(p, vc, quads, light, color, lit));
     }
     //#else
-    private static void quads(PoseStack pose, MultiBufferSource out, RenderType type, float[] quads, int light, int color) {
-        CosmeticsLayer.vertices(pose.last(), out.getBuffer(type), quads, light, color, false);
+    private static void quads(PoseStack pose, MultiBufferSource out, RenderType type, float[] quads, int light, int color, boolean lit) {
+        CosmeticsLayer.vertices(pose.last(), out.getBuffer(type), quads, light, color, lit);
     }
     //#endif
 
@@ -262,7 +262,7 @@ public final class HeldLook {
     private record Shine(ForgeTextures.Made picture, float[] quads) {
     }
 
-    private static final int HALO = 96;
+    private static final int HALO = 256;
 
     /** The light round a flat item with this picture ("namespace:item/name"); null while it is not ready. */
     private static Shine shine(String key, String texture) {
@@ -294,7 +294,7 @@ public final class HeldLook {
     //#endif
         if (s == null || strong <= 0) return;
         float breath = 0.86f + 0.14f * (float) Math.sin(System.currentTimeMillis() % 100_000 / 1000.0 * 2.4);
-        quads(pose, out, ForgeTextures.type(s.picture, 0, Cosmetics.SOFT), s.quads, FULL_BRIGHT, Math.round(255 * Math.min(1, strong) * breath) << 24 | rgb);
+        quads(pose, out, ForgeTextures.type(s.picture, 0, Cosmetics.SOFT), s.quads, FULL_BRIGHT, Math.round(255 * Math.min(1, strong) * breath) << 24 | mix(rgb, 0xFFFFFF, 0.22f), true);
     }
 
     /** The light round one of the game's own items in a style: laid out after the item's own model. */
