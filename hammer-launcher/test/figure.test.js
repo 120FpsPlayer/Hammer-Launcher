@@ -22,7 +22,8 @@ test('the models, the pictures and the capes are the mod\'s', { skip: fs.existsS
   const made = build();
   const names = [...fs.readdirSync(OUT).filter((f) => f.endsWith('.js')), ...fs.readdirSync(path.join(OUT, 'capes')).map((f) => `capes/${f}`)].sort();
   assert.deepEqual(names, Object.keys(made.files).sort(), HINT);
-  for (const name of names.filter((n) => !n.startsWith('capes/'))) assert.ok(fs.readFileSync(path.join(OUT, name), 'utf8') === made.files[name], `${name} – ${HINT}`);
+  // (git on Windows checks a text out with its own line ends)
+  for (const name of names.filter((n) => !n.startsWith('capes/'))) assert.ok(fs.readFileSync(path.join(OUT, name), 'utf8').replace(/\r\n/g, '\n') === made.files[name], `${name} – ${HINT}`);
   // (capes are packed anew – another zlib may pack them another way – so their pixels are compared)
   const capes = {};
   for (const id of Object.keys(made.capes)) run(`capes/${id}.js`, capes);
