@@ -98,8 +98,6 @@
     const progressArea = h('div.dock-progress');
     function drawMid() {
       drawProgress();
-      const busy = progressArea.childNodes.length > 0;
-      midBox.classList.toggle('busy', busy);
       if (!midBox.childNodes.length) midBox.append(progressArea, recentBox, seasonBox);
     }
 
@@ -120,6 +118,7 @@
         const test = state.benchmarks.has(i.id);
         line('Gra działa', test ? 'Trwa test FPS – gra zamknie się sama' : 'miłej gry!', h('div.progress.full', h('i', { style: { '--w': '100%' } })), '.ok');
       } else clear(progressArea);
+      midBox.classList.toggle('busy', progressArea.childNodes.length > 0); // (the season and „Wróć do gry” step aside)
     }
 
     /* ── „Wróć do gry”: the instances played last – one click plays, the right button shows everything else ── */

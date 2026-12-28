@@ -585,6 +585,7 @@ svg.i.line{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;str
 .inst-isle .isle-img{width:176px;height:176px;animation:none;transition:transform .3s}
 .inst-card:hover .inst-isle .isle-img{transform:translateY(-4px) scale(1.04)}
 .inst-card .running-badge{z-index:1}
+.inst-card .foot>span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .new-card{min-height:250px}
 /* the picker of islands (the instance's window, „Zmień wyspę”) */
 .isle-pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:9px}
