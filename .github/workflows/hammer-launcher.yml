@@ -41,6 +41,24 @@ jobs:
       - run: npm test
       - name: Składnia interfejsu
         run: for f in src/renderer/js/*.js src/renderer/views/*.js src/preload.js; do node --check "$f"; done
+
+  # Osobno od testów i w tym samym czasie: razem z nimi trwało to prawie 25 minut i raz nie zmieściło się w limicie zadania.
+  preview:
+    name: Podgląd interfejsu
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: hammer-launcher/package-lock.json
+      - run: npm ci
+      - name: Chromium do podglądu
+        run: for i in 1 2 3; do npx playwright install --with-deps chromium && break; echo "Instalacja Chromium nie powiodła się (próba $i) – ponawiam"; sleep 30; done
       # Po polsku i po angielsku naraz – po kolei trwało to ponad 20 minut i ledwo mieściło się w limicie zadania.
       - name: Podgląd interfejsu po polsku i po angielsku (Chromium, bez błędów w konsoli, bez polskich tekstów po angielsku)
         run: |
@@ -188,7 +206,7 @@ jobs:
 
   live-linux:
     name: Test na żywo (Linux, start gry)
-    needs: [test, mod]
+    needs: [test, preview, mod]
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
@@ -225,7 +243,7 @@ jobs:
 
   live-windows:
     name: Test na żywo (Windows)
-    needs: [test, mod]
+    needs: [test, preview, mod]
     runs-on: windows-latest
     timeout-minutes: 45
     env:
@@ -257,7 +275,7 @@ jobs:
 
   build-windows:
     name: Instalator Windows (.exe)
-    needs: [test, mod]
+    needs: [test, preview, mod]
     runs-on: windows-latest
     timeout-minutes: 30
     env:
