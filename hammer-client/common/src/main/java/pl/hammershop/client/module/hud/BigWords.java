@@ -23,7 +23,7 @@ final class BigWords {
 
     /** Takes in how much room there is; in steps, so a neighbour that grows by a digit does not move the words. */
     void room(float free) {
-        float now = Math.max(240, Math.min(WIDTH, (float) Math.floor(free / 20) * 20));
+        float now = Math.max(180, Math.min(WIDTH, (float) Math.floor(free / 20) * 20));
         if (now == room) return;
         room = now;
         source = null; // the lines are put into rows again
@@ -135,8 +135,10 @@ final class BigWords {
         boolean before = early < line.verse.from; // the song has not come to its first line
         float in = before ? 0 : s.moves ? MusicStage.soft((float) ((early - line.verse.from) / Math.max(140, Math.min(GLIDE, (line.verse.to - line.verse.from) * 0.7)))) : 1;
 
-        if (in < 1 && now > 0) verse(lines.get(now - 1), at, 1 - in, -9 * in, 1 - 0.10f * in, notes);
-        if (in > 0) verse(line, at, in, 13 * (1 - in), 0.62f + 0.38f * in, notes);
+        // the old line is nearly gone before the new one shows: two lines on top of each other cannot be read
+        float gone = Math.min(1, in * 2.1f), come = Math.max(0, (in - 0.3f) / 0.7f);
+        if (gone < 1 && now > 0) verse(lines.get(now - 1), at, 1 - gone, -9 * gone, 1 - 0.10f * gone, notes);
+        if (come > 0) verse(line, at, come, 13 * (1 - come), 0.70f + 0.30f * come, notes);
         if (next) {
             Line soon = null;
             for (int i = before ? now : now + 1; i < lines.size() && soon == null; i++) if (lines.get(i).verse.text != null) soon = lines.get(i);
