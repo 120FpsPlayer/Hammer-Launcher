@@ -25,6 +25,8 @@ def face(texture, size):
 def main():
     total = 0
     for cape in json.load(open(os.path.join(SRC, 'capes.json'), encoding='utf-8')):
+        if cape.get('season'):
+            continue  # a season's cape stands with the season's other things (tools/render-things.js)
         out = os.path.join(OUT, f"cape-{cape['id']}.png")
         if os.path.exists(out) and '--all' not in sys.argv:
             continue

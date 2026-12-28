@@ -42,13 +42,15 @@ class ItemSkinsTest {
     }
 
     @Test
-    void sixSlotsWithTheSameSixThemes() {
+    void sixSlotsWithTheSameThemesTheSeasonsLast() {
         assertEquals(List.of(ItemSkins.SWORD, ItemSkins.PICKAXE, ItemSkins.BOW, ItemSkins.SHIELD, ItemSkins.AXE, ItemSkins.TRIDENT), ItemSkins.SLOTS);
         Set<String> seen = new HashSet<>();
         for (String slot : ItemSkins.SLOTS) {
             List<String> themes = new ArrayList<>();
             for (String id : ItemSkins.ids(slot)) themes.add(id.substring(id.indexOf('_') + 1));
-            assertEquals(List.of("hammer", "fire", "ice", "neon", "emerald", "cosmic"), themes, slot);
+            assertEquals(List.of("hammer", "fire", "ice", "neon", "emerald", "cosmic", "phoenix", "frostheart", "abyss"), themes, slot);
+            // (the last three came with a season: nobody can buy them)
+            assertEquals(List.of(0, 0, 0, 0, 0, 0, 1, 2, 3), ItemSkins.ids(slot).stream().map(ItemSkins::season).toList(), slot);
             for (String id : ItemSkins.ids(slot)) {
                 assertTrue(id.matches("[a-z0-9_-]{1,32}") && id.startsWith(slot + "_"), id);
                 assertTrue(seen.add(id), id + " twice");

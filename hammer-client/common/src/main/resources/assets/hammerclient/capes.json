@@ -260,5 +260,29 @@
     "nameEn": "Fireworks",
     "frames": 24,
     "fps": 12
+  },
+  {
+    "id": "s1phoenix",
+    "name": "Peleryna Feniksa",
+    "nameEn": "Phoenix cape",
+    "frames": 24,
+    "fps": 12,
+    "season": 1
+  },
+  {
+    "id": "s2aurora",
+    "name": "Peleryna Zorzy",
+    "nameEn": "Aurora cape",
+    "frames": 24,
+    "fps": 12,
+    "season": 2
+  },
+  {
+    "id": "s3tide",
+    "name": "Peleryna Otchłani",
+    "nameEn": "Cape of the abyss",
+    "frames": 24,
+    "fps": 12,
+    "season": 3
   }
 ]

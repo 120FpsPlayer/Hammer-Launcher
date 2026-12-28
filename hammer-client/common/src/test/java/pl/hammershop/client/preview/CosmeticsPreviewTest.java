@@ -161,7 +161,7 @@ class CosmeticsPreviewTest {
     }
 
     private static BufferedImage texture(Cosmetics.Item item) {
-        return TEXTURES.computeIfAbsent(item.id, id -> {
+        return TEXTURES.computeIfAbsent(item.file, id -> {
             try {
                 return ImageIO.read(CosmeticsPreviewTest.class.getResource("/assets/hammerclient/" + item.texture()));
             } catch (java.io.IOException e) {
@@ -275,9 +275,15 @@ class CosmeticsPreviewTest {
         return r;
     }
 
+    /** An item by its id – a season's by "slot/id", because its id stands in several slots. */
+    private static Cosmetics.Item item(String id) {
+        int cut = id == null ? -1 : id.indexOf('/');
+        return cut < 0 ? Cosmetics.item(id) : Cosmetics.item(id.substring(0, cut), id.substring(cut + 1));
+    }
+
     /** One cosmetic on the figure's bones; glow: only the glowing items (they go last), else only the solid ones. */
     private static void wear(Soft3D g, float[][] rig, String id, Moving m, float lift, boolean glow) {
-        Cosmetics.Item item = Cosmetics.item(id);
+        Cosmetics.Item item = item(id);
         if (item == null) return;
         float[] alpha = new float[1];
         for (int i = 0; i < item.parts.size(); i++) {
@@ -306,7 +312,7 @@ class CosmeticsPreviewTest {
     }
 
     private static void pet(Soft3D g, String id, Pets.View v, double x, double y, double z) {
-        Cosmetics.Item item = Cosmetics.item(id);
+        Cosmetics.Item item = item(id);
         // the solid parts first, then what glows or is see-through (a robot's lamps, a slime's jelly)
         for (boolean glow : new boolean[] {false, true}) {
             for (int i = 0; i < item.parts.size(); i++) {
@@ -671,6 +677,39 @@ class CosmeticsPreviewTest {
         }
         save(g, file, t -> {
             for (int row = 0; row < AURAS.length; row++) t.drawString(AURAS[row], 8, row * ch + 20);
+        });
+    }
+
+    /** The three sets of the seasons, drawn by the game's own code from the files that ship: worn, from behind, slim, sneaking, in flight. */
+    @Test
+    void theSeasons() throws Exception {
+        String[][] sets = {
+                {"shirt/s1apron", "pants/s1smith", "shoes/s1magma", "hands/s1lava", "neck/s1amulet", "face/s1ashmask", "hat/s1smith", "halo/s1embers", "wings/s1phoenix", "back/s1hammer", "aura/s1forge"},
+                {"shirt/s2coat", "pants/s2frost", "shoes/s2skates", "hands/s2frost", "neck/s2locket", "face/s2mask", "hat/s2hood", "halo/s2icecrown", "wings/s2queen", "back/s2shards", "aura/s2aurora"},
+                {"shirt/s3scale", "pants/s3scale", "shoes/s3fins", "hands/s3coral", "neck/s3pearls", "face/s3diver", "hat/s3poseidon", "halo/s3pearls", "wings/s3manta", "back/s3shell", "aura/s3whirl"}};
+        int cw = 420;
+        int ch = 470;
+        int cols = 6;
+        Soft3D g = new Soft3D(cols * cw, sets.length * ch);
+        for (int row = 0; row < sets.length; row++) {
+            for (String id : sets[row]) assertTrue(item(id) != null && item(id).season == row + 1, id);
+            for (int c = 0; c < cols; c++) {
+                double yaw = c == 1 || c == 4 || c == 5 ? Math.PI - 0.4 : -0.4;
+                g.cell(c * cw, row * ch, cw, ch, cw / 2.0, ch * 0.46, 7.0, yaw, 0.2);
+                g.shadow(24, 8);
+                boolean bare = c == 2 || c == 5; // without the wings and the ground, with what is on the back
+                String[] worn = sets[row].clone();
+                worn[bare ? 8 : 9] = null;
+                if (c < 3) worn[10] = null;
+                slim = c == 2;
+                Moving m = c == 4 ? new Moving(31, 1, 0, 0.6f, 0) : c == 3 ? new Moving(20, 0, 1, 0, 0) : Moving.still(12);
+                clothed(g, c == 2 ? slimRig(rig(null)) : c == 3 ? sneaking() : rig(null), m, worn);
+                slim = false;
+            }
+        }
+        String[] of = {"front", "back", "slim arms", "sneaking", "in flight", "on the back"};
+        save(g, "93-seasons", t -> {
+            for (int c = 0; c < cols; c++) t.drawString(of[c], c * cw + 8, 20);
         });
     }
 

@@ -720,12 +720,18 @@ class PreviewTest {
                 "glasses", "sunglasses", "ninjamask", "bandana", "eyepatch", "cybervisor", "respirator", "monocle", "skigoggles", "glasses3d", "heartglasses", "onimask",
                 "beard", "vrheadset", "backpack", "katana", "jetpack", "backguitar", "quiver", "backshield", "turtleshell", "balloons", "skateboard", "teddy",
                 "banner", "anchor", "boombox", "battleaxe", "magiccircle", "stars", "planets", "bubble", "lanterns", "firering", "energyrings", "stormcloud",
-                "heartaura", "blizzard", "butterflies", "musicaura", "guitar", "gloves"), items.stream().map(i -> i.id).toList());
+                "heartaura", "blizzard", "butterflies", "musicaura", "guitar", "gloves"), items.stream().filter(i -> i.season == 0).map(i -> i.id).toList());
+        // … and what the seasons give, twelve things to wear a month (and the anvil of „Kucie”), under the names of their files: an id belongs to its slot
+        assertEquals(java.util.List.of("wings_s1phoenix", "halo_s1embers", "hat_s1smith", "pet_s1phoenix", "shirt_s1apron", "pants_s1smith", "shoes_s1magma", "hands_s1lava", "neck_s1amulet", "face_s1ashmask", "back_s1hammer", "aura_s1forge",
+                "wings_s2queen", "halo_s2icecrown", "hat_s2hood", "pet_s2wolf", "shirt_s2coat", "pants_s2frost", "shoes_s2skates", "hands_s2frost", "neck_s2locket", "face_s2mask", "back_s2shards", "aura_s2aurora",
+                "wings_s3manta", "halo_s3pearls", "hat_s3poseidon", "pet_s3jelly", "shirt_s3scale", "pants_s3scale", "shoes_s3fins", "hands_s3coral", "neck_s3pearls", "face_s3diver", "back_s3shell", "aura_s3whirl",
+                "prop_s1anvil"), items.stream().filter(i -> i.season > 0).map(i -> i.file).toList());
         // the props of emotes are not worn (no slot of the look takes them), so they need no name
-        for (var item : items) if (!item.slot.equals("prop")) assertFalse(Hammer.t("cosmetic." + item.id).startsWith("cosmetic."), item.id + " has a name in the game");
+        for (var item : items) if (!item.slot.equals("prop")) assertFalse(Hammer.t("cosmetic." + item.file).startsWith("cosmetic."), item.file + " has a name in the game");
         for (String slot : new String[] {"wings", "halo", "hat", "pet", "shirt", "pants", "shoes", "hands", "neck", "face", "back", "aura"}) assertEquals(null, pl.hammershop.client.core.Cosmetics.valid(slot, "guitar"), "a prop is no " + slot);
         for (var item : items) {
-            assertTrue(getClass().getResource("/assets/hammerclient/" + item.texture()) != null, item.id + " has a texture");
+            for (int f = 0; f < item.frames; f++) assertTrue(getClass().getResource("/assets/hammerclient/" + item.texture(f)) != null, item.texture(f) + " is there");
+            assertSame(item, pl.hammershop.client.core.Cosmetics.item(item.slot, item.id), item.file);
             for (var part : item.parts) {
                 assertTrue(part.vertices() > 0 && part.vertices() % 4 == 0, item.id);
                 for (int i = 0; i < part.quads.length; i += pl.hammershop.client.core.Cosmetics.STRIDE) {

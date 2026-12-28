@@ -110,12 +110,40 @@ test("a season's things: an id belongs to its slot, their pictures have a name o
   assert.deepEqual(loadCapes(capes).map((c) => c.season), [1, undefined]);
 });
 
+test('the seasons\' things: all 78 of the website\'s list, marked with their season, each with its pictures', () => {
+  const { BY_KEY } = require('../../hammershop-bot/src/web/seasonthings');
+  const assets = path.join(__dirname, '..', 'src', 'renderer', 'assets');
+  const json = (...file) => JSON.parse(fs.readFileSync(path.join(assets, ...file), 'utf8'));
+  const styles = json('styles', 'styles.json');
+  const mine = [
+    ...loadCosmetics().map((c) => ({ ...c, kind: c.slot })), // the cosmetics, the item skins, the titles and entrances
+    ...loadCapes().map((c) => ({ ...c, kind: 'cape' })),
+    ...styles.sprays.map((s) => ({ ...s, kind: 'spray' })),
+  ].filter((c) => c.season);
+  const site = [...BY_KEY.values()];
+  assert.equal(site.length, 78);
+  // (a skin's full name is the website's; the three emotes are moved by the game's own code and have no list here)
+  assert.deepEqual(new Map(mine.map((c) => [`${c.kind}/${c.id}`, [c.season, c.full || c.name]]).sort()), new Map(site.filter((t) => t.kind !== 'emote').map((t) => [t.key, [t.season, t.name]]).sort()));
+  for (const c of mine.filter((x) => x.front || x.back)) {
+    for (const view of ['front', 'back'].filter((v) => c[v])) {
+      assert.ok(fs.existsSync(path.join(assets, 'cosmetics', `${fileOf(c)}-${view}.png`)), `${fileOf(c)}-${view}.png`);
+      const p = c[view];
+      assert.ok(p.x >= -12 && p.x + p.w <= 30 && p.y >= -12 && p.y + p.h <= 34, `${fileOf(c)} ${view} beside or on the figure`);
+      assert.equal(p.skin === true, ['shirt', 'pants', 'shoes'].includes(c.slot), `${fileOf(c)} ${view}: on the skin`);
+    }
+  }
+  assert.equal(mine.filter((c) => c.front || c.back).length, 13 * 3, 'twelve to wear and a trail a season');
+  // the pictures of the season's page: 256 × 256, one of each thing, none of anything else
+  assert.deepEqual(fs.readdirSync(path.join(assets, 'season')).filter((f) => f.endsWith('.webp')).sort(), site.map((t) => `${t.kind}-${t.id}.webp`).sort());
+});
+
 test('the list: wings, a halo, hats, pets and trails from cosmetics.json – the pictures for the tiles and the skin preview are there', () => {
   // (the titles and entrances after them: test/plusset.test.js)
-  const all = loadCosmetics().filter((c) => !['title', 'entrance'].includes(c.slot));
+  // (and what the seasons gave: the test after this one)
+  const all = loadCosmetics().filter((c) => !['title', 'entrance'].includes(c.slot) && !c.season);
   const list = all.filter((c) => !ITEM_SKIN_SLOTS.includes(c.slot));
   // the item skins come after them, from their own file, with no picture on the figure
-  const skins = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'assets', 'itemskins', 'itemskins.json'), 'utf8')).items;
+  const skins = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'assets', 'itemskins', 'itemskins.json'), 'utf8')).items.filter((i) => !i.season);
   assert.deepEqual(all.slice(list.length).map((c) => [c.id, c.slot, c.name, c.full, c.front, c.back]), skins.map((i) => [i.id, i.slot, i.name, i.full, null, null]));
   for (const i of skins) assert.ok(fs.existsSync(path.join(__dirname, '..', 'src', 'renderer', 'assets', 'itemskins', `${i.id}.png`)), `${i.id}.png`);
   // a moving one is a strip of its frames side by side (128 px each), a still one a single picture
@@ -148,7 +176,7 @@ test('the list: wings, a halo, hats, pets and trails from cosmetics.json – the
   ]);
   assert.ok(list.every((c) => c.front && c.back), 'every placement is usable (pets beside the figure too)');
   const dir = path.join(__dirname, '..', 'src', 'renderer', 'assets', 'cosmetics');
-  const raw = JSON.parse(fs.readFileSync(path.join(dir, 'cosmetics.json'), 'utf8'));
+  const raw = JSON.parse(fs.readFileSync(path.join(dir, 'cosmetics.json'), 'utf8')).filter((c) => !c.season);
   for (const c of raw) {
     for (const view of ['front', 'back']) {
       assert.ok(fs.existsSync(path.join(dir, `${c.id}-${view}.png`)), `${c.id}-${view}.png`);
@@ -180,9 +208,10 @@ test('the list: wings, a halo, hats, pets and trails from cosmetics.json – the
       }
     }
   }
-  assert.deepEqual([...idsOf('hat')], HATS);
-  assert.deepEqual([...idsOf('pet')], PETS);
-  assert.deepEqual([...idsOf('trail')], TRAILS);
+  const bought = (slot) => [...idsOf(slot)].filter((id) => !/^s\d/.test(id)); // (s1…: a season's)
+  assert.deepEqual(bought('hat'), HATS);
+  assert.deepEqual(bought('pet'), PETS);
+  assert.deepEqual(bought('trail'), TRAILS);
   assert.deepEqual(cleanLook({ wings: 'crown', halo: 'yes', hat: 'santa', pet: 'angel' }), { wings: '', halo: '', hat: 'santa', pet: '', trail: '', sword: '', pickaxe: '', bow: '', ...BARE }, 'only ids of the right slot');
   assert.deepEqual(cleanLook({ pet: 'ghost' }), { wings: '', halo: '', hat: '', pet: 'ghost', trail: '', sword: '', pickaxe: '', bow: '', ...BARE });
   assert.deepEqual(cleanLook({ trail: 'rainbow', pet: 'rainbow' }), { wings: '', halo: '', hat: '', pet: '', trail: 'rainbow', sword: '', pickaxe: '', bow: '', ...BARE });
@@ -195,10 +224,10 @@ test('the list: wings, a halo, hats, pets and trails from cosmetics.json – the
   const styles = cleanLook({ title: 'title_og', entrance: 'entrance_portal', sword: 'title_og' });
   assert.deepEqual([styles.title, styles.entrance, styles.sword], ['title_og', 'entrance_portal', '']);
   assert.equal(cleanLook({ title: 'entrance_portal' }).title, '');
-  for (const [slot, ids] of Object.entries(WARDROBE)) assert.deepEqual([...idsOf(slot)], ids, slot);
+  for (const [slot, ids] of Object.entries(WARDROBE)) assert.deepEqual(bought(slot), ids, slot);
   assert.deepEqual(loadCosmetics(path.join(dir, 'nie-ma.json')), []);
   // The moving capes are in the cape list, not free: the first five are strips of 16 frames, 10 per second, the newer ten of 24, 12 per second.
-  const moving = loadCapes().filter((c) => c.frames);
+  const moving = loadCapes().filter((c) => c.frames && !c.season);
   assert.deepEqual(moving.slice(5).map((c) => c.id), ['lava', 'digital', 'winternight', 'storm', 'portal', 'rainbow', 'neoncity', 'reef', 'equalizer', 'fireworks']);
   assert.ok(moving.slice(5).every((c) => !c.free && c.frames === 24 && c.fps === 12));
   // every picture is there and is as big as its entry says: a strip of frames one under another, each twice as wide as high
@@ -234,7 +263,7 @@ test('without Hammer+: the Dodatki are visible but locked – putting one on is 
   const { s, shop, play, launcherFile } = setup();
   const state = s.plus.cosmetics();
   assert.equal(state.plus, false);
-  assert.equal(state.items.filter((c) => !['title', 'entrance'].includes(c.slot)).length, 212 + idsOf('sword').size * ['sword', 'pickaxe', 'bow', 'shield', 'axe', 'trident'].filter((slot) => idsOf(slot).size).length); // the Dodatki (with the wardrobe) and the item skins
+  assert.equal(state.items.filter((c) => !['title', 'entrance'].includes(c.slot)).length, 212 + 39 + idsOf('sword').size * ['sword', 'pickaxe', 'bow', 'shield', 'axe', 'trident'].filter((slot) => idsOf(slot).size).length); // the Dodatki (with the wardrobe, and 13 a season) and the item skins
   assert.deepEqual(look(state), NONE);
   await assert.rejects(s.plus.setCosmetic('wings', 'angel'), /Dodatki na postać/);
   await assert.rejects(s.plus.setCosmetic('halo', true), /Dodatki na postać/);
