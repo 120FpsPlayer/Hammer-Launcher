@@ -1585,7 +1585,7 @@ AI panel („Jarvis”) begins with nothing else.
   - **Not seen on Windows or above a real full-screen game** – the note is the same window as „Znajomy wszedł do gry”. A launcher closed for good shows nothing until its next start.
   - **Phone tests**: with Playwright's `isMobile`, `window.innerWidth` grows with what sticks out – compare `scrollWidth` with `document.documentElement.clientWidth`.
 - **2.0.8 – built on 27/28 December** (the owner: „teraz rób wszystko to, co mówiliśmy, i zrób to dobrze i dowalone”; launcher 2.0.8 + **Hammer Client 3.0.5**; publish it **together with
-  „Wdróż”** – the old bot knows no season, no reforging and the old Hammer+ set). Every installer 2.0.8 built before the commit whose message says it is the finished one is a partial one – never publish those.
+  „Wdróż”** – the old bot knows no season, no reforging and the old Hammer+ set). **The finished installer is the one of commit 6cdcff5** (28 December, run 52275617266: 40 of 40 jobs, then the Windows quit test on every version) – the ones built before it are partial, never publish those.
   - **Hammer+ and młotki** (`plusset.js` `DEFAULT_KEYS`, 347 keys): an active Hammer+ wears every thing of the Sklep except titles, limited editions, things on a code and season things – only while it runs.
     Titles always cost młotki (or are earned). **What is bought with młotki stays for good, also when bought during Hammer+** („Zostaw na zawsze”, 50 % off) – a 2.0.7 launcher simply keeps „Masz w Hammer+”.
     What the owner once switched off in „W Hammer+” stays off. Never paid random boxes. Offered and not answered – not built: Hammer+ for four, three days to try, a dearer Hammer+ forever.
