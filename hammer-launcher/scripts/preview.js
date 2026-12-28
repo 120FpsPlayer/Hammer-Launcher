@@ -23,7 +23,7 @@ const PAGE = `file://${path.join(__dirname, '..', 'src', 'renderer', 'index.html
 
 // The capes the launcher really has: the mock lists them, the checks below count them.
 const CAPE_LIST = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'assets', 'capes', 'capes.json'), 'utf8'));
-const PAID_CAPES = CAPE_LIST.filter((c) => !c.free).length;
+const PAID_CAPES = CAPE_LIST.filter((c) => !c.free && !c.season).length;
 
 /* Runs inside the page before the app scripts: a believable fake launcher. */
 function mock() {
@@ -2340,15 +2340,12 @@ async function main() {
       view.scrollTop = (el.closest('.card') ?? el).offsetTop - 16;
       view.style.scrollBehavior = '';
     });
-  /** Skórka: opens a tab of the wardrobe (and a place of Dodatki). */
+  /** Szafa: opens a tab of the wardrobe (and a place of it) – `skins`, `capes`, `extras` with any slot, `items`, `styles`, `effects`, `emotes`, `codes`, `outfits`. */
   const wardrobe = async (tab, slot) => {
-    await page.locator(`.wr-tab[data-tab="${tab}"]`).click();
-    // (a place of Dodatki stands in its group: Ubrania, Dodatki or Poświata)
-    if (slot && tab === 'extras' && !(await page.locator(`.hcos-slot[data-slot="${slot}"]`).count())) await page.locator(`.hcos-group[data-slots~="${slot}"]`).click();
-    if (slot) await page.locator(`.hcos-slot[data-slot="${slot}"]`).click();
-    await page.waitForTimeout(150);
+    await page.evaluate(([t, s]) => HS.skinUi.open(t, s), [tab, slot ?? null]);
+    await page.waitForTimeout(350);
   };
-  // Messages of the steps before must not cover the new screens.
+  const thing = (key, more = '') => `.wd-tile${more}[data-thing="${key}"]`;
   const noToasts = () => page.evaluate(() => document.getElementById('toasts').replaceChildren());
   /** Optymalizacja: shows one of its sections (mods, extras, gfx, java, system, fps) – as a click on its tab does. */
   const optOpen = async (key) => {
@@ -2497,9 +2494,11 @@ async function main() {
   await page.evaluate(() => HS.state.selectInstance('hammershop'));
 
   /* ── Skórka ── */
-  await nav('Skórka');
+  await nav('Szafa');
   await page.waitForTimeout(600);
-  await shot('28-skorka');
+  await shot('28-szafa');
+  await wardrobe('skins');
+  await shot('28a-szafa-skorki');
   await page.locator('button', { hasText: 'Wgraj skórkę' }).click();
   await page.waitForTimeout(400);
   await shot('29-skorka-nowa');
@@ -2507,39 +2506,36 @@ async function main() {
   await page.locator('.modal input').fill('Nocny łowca');
   await confirm();
   await page.waitForTimeout(700);
-  await count('.skin-tile', 6);
-  await count('.skin-tile.on', 1);
+  await count('.wd-tile.k-skin', 6);
+  await count('.wd-tile.k-skin.on', 1);
   await noToasts();
   await shot('30-skorka-po-zmianie');
-  await page.locator('.skin-tile', { hasText: 'Alex z lasu' }).locator('.btn.primary').click();
+  await page.locator('.wd-tile.k-skin', { hasText: 'Alex z lasu' }).locator('.wd-skin').click();
   await page.waitForTimeout(600);
-  // Peleryny: a Mojang cape is a tile of the one grid; the switch takes the cape off and puts the same one back.
+  // Peleryny: a Mojang cape stands among one's own; the switch takes the cape off and puts the same one back.
   await wardrobe('capes');
-  await page.locator('.hcape[data-cape="mojang:vanilla"]').click();
+  await page.locator('[data-thing="mojang:vanilla"]').click();
   await page.waitForTimeout(500);
-  await count('.hcape.on[data-cape="mojang:vanilla"]', 1);
-  await count('.skin-view[aria-label="Skórka od tyłu, z peleryną"]', 1);
+  await count(thing('mojang:vanilla', '.on'), 1);
   await page.locator('.cape-switch .switch').click();
   await page.waitForTimeout(600);
-  await count('.hcape.on', 0);
-  await count('.hcape.off', await page.locator('.hcape').count());
+  await count('.wd-tile.on', 0);
   await page.locator('.cape-switch .switch').click();
   await page.waitForTimeout(700);
-  await count('.hcape.on[data-cape="mojang:vanilla"]', 1);
-  await count('.worn-row.on[data-worn="cape"]', 1);
+  await count(thing('mojang:vanilla', '.on'), 1);
+  await count('.wd-worn[data-worn="cape"]', 1);
   await noToasts();
-  await page.locator('.view').evaluate((v) => (v.scrollTop = 0));
-  await shot('30b-skorka-peleryny');
+  await shot('30b-szafa-peleryny');
   await wardrobe('skins');
-  await page.locator('.skin-tile button[title="Usuń z biblioteki"]').last().click();
+  await page.locator('.wd-tile.k-skin').last().hover();
+  await page.locator('.wd-tile.k-skin .wd-del').last().click();
   await confirm();
-  await count('.skin-tile', 5);
+  await count('.wd-tile.k-skin', 5);
   await noToasts();
   await page.setViewportSize({ width: 1040, height: 660 });
-  await shot('28b-skorka-male-okno');
+  await shot('28b-szafa-skorki-male-okno');
   await wardrobe('capes');
-  await page.locator('.view').evaluate((v) => (v.scrollTop = v.scrollHeight));
-  await shot('28c-skorka-peleryny-male-okno');
+  await shot('28c-szafa-peleryny-male-okno');
   await wardrobe('skins');
   await page.setViewportSize({ width: 1240, height: 780 });
   await page.locator('button', { hasText: 'Przywróć domyślną' }).click();
@@ -2547,7 +2543,6 @@ async function main() {
   await confirm();
   await page.waitForTimeout(600);
   await noToasts();
-  await page.locator('.view').evaluate((v) => (v.scrollTop = 0));
   await shot('32-skorka-domyslna');
   // Not signed in.
   await page.evaluate(async () => {
@@ -2555,13 +2550,13 @@ async function main() {
     await HS.state.refreshAccounts();
   });
   await page.waitForTimeout(300);
-  await shot('33-skorka-bez-konta');
+  await shot('33-szafa-bez-konta');
   await page.evaluate(async () => {
     window.__noAccount = false;
     await HS.state.refreshAccounts();
   });
   await page.waitForTimeout(500);
-  await count('.skin-card', 1);
+  await count('.wd-dock:not([hidden])', 1);
 
   /* ── Ustawienia → Wygląd: the launcher's colour ── */
   await nav('Ustawienia');
@@ -2701,210 +2696,195 @@ async function main() {
   await page.waitForTimeout(300);
   await viewTop('h2', 'Kopie zapasowe');
   await shot('46-swiaty-kopie-bez-hammerplus');
-  await nav('Skórka');
+  /* ── Szafa without Hammer+: what is locked carries its price ── */
+  await nav('Szafa');
   await page.waitForTimeout(600);
-  await count('.outfit-tile', 3);
-  await count('.outfit-tile .plus-locked', 3);
-  await viewTop('h2', 'Zestawy');
-  await shot('47-skorka-zestawy-bez-hammerplus');
-  await bottom();
-  // Without Hammer+: the two free Hammer capes can be worn, the others and one's own picture are dark with a lock and
-  // their price in młotki (the designer opens for everyone – trying designs is free).
+  await wardrobe('outfits');
+  await count('.k-outfit', 3);
+  await count('.k-outfit .plus-locked', 3);
+  await shot('47-szafa-zestawy-bez-hammerplus');
+  // The two free Hammer capes can be worn, the others and one's own picture are dark with a lock and their price in młotki
+  // (the designer opens for everyone – trying designs is free).
   await wardrobe('capes');
-  await count('.hcape-group', 4);
-  await count('.hcape.locked', PAID_CAPES + 1);
-  await count('.hcape.locked .hm-amt', PAID_CAPES + 1);
-  await count('.wr-unlock', 1);
-  await count('.hcape[data-cape="designer"]:not(.locked)', 1);
-  await page.locator('.hcape[data-cape="ember"]').click();
+  await count('.wd-tile.k-cape.locked', PAID_CAPES + 1);
+  await count('.wd-tile.k-cape.locked .hm-amt', PAID_CAPES + 1);
+  await count(thing('designer', ':not(.locked)'), 1);
+  await page.locator(thing('cape/ember')).click();
   await page.waitForTimeout(400);
-  await count('.hcape.on[data-cape="ember"]', 1);
+  await count(thing('cape/ember', '.on'), 1);
   await noToasts();
-  await viewTop('h2', 'Peleryny');
-  await shot('48-skorka-peleryny-bez-hammerplus');
+  await shot('48-szafa-peleryny-bez-hammerplus');
   // A locked cape opens the Sklep's window for it (the price against the wallet) – Hammer+ is one click from there.
-  await page.locator('.hcape[data-cape="gold"]').click();
-  await page.waitForTimeout(500);
+  await page.locator(thing('cape/gold')).click();
+  await page.waitForTimeout(900);
   await count('.modal .shop-buy', 1);
-  await shot('48a-skorka-peleryna-z-klodka-w-sklepie');
+  await shot('48a-szafa-peleryna-z-klodka-w-sklepie');
   await page.locator('.shop-buy-plus').click();
   await count('.plus-page', 1);
-  // Dodatki without Hammer+: one place at a time – „Bez …” is on, the clothes, wings, halos, hats, pets, trails… are dark with a lock and a price.
-  await nav('Skórka');
-  await page.waitForTimeout(600);
+  // Every place: „Bez …” is on, everything of the clothes, wings, halos, hats, pets, trails… is dark with a price.
   let lockedLooks = 0;
-  const allLooks = (await page.evaluate(() => window.__cosmetics.length));
+  const allLooks = await page.evaluate(() => window.__cosmetics.filter((c) => !c.season).length);
   for (const slot of ['shirt', 'pants', 'shoes', 'hands', 'hat', 'face', 'neck', 'back', 'wings', 'pet', 'halo', 'aura', 'trail']) {
     await wardrobe('extras', slot);
-    await count('.hcos.on', 1);
-    await count('.hcos.locked:not(:has(.hm-amt))', 0);
-    lockedLooks += await page.locator('.hcos.locked').count();
+    await count('.wd-tile.on', 1);
+    await count('.wd-tile.locked:not(:has(.hm-amt))', 0);
+    lockedLooks += await page.locator('.wd-tile.locked').count();
   }
-  if (lockedLooks !== allLooks) errors.push(`Skórka → Dodatki bez Hammer+: ${lockedLooks} zamkniętych kafelków zamiast ${allLooks}`);
-  await count('.hcos-group', 3); // Ubrania, Dodatki, Efekty
+  if (lockedLooks !== allLooks) errors.push(`Szafa bez Hammer+: ${lockedLooks} zamkniętych kafelków zamiast ${allLooks}`);
   await wardrobe('extras', 'shirt');
-  await viewTop('h2', 'Ubrania i dodatki');
-  await shot('48b0-skorka-ubrania-bez-hammerplus');
-  await count('.worn-row.on', 1); // only the cape
+  await shot('48b0-szafa-ubrania-bez-hammerplus');
   await wardrobe('extras', 'wings');
-  await viewTop('h2', 'Dodatki');
-  await shot('48b-skorka-dodatki-bez-hammerplus');
-  await small('48b2-skorka-dodatki-bez-hammerplus-male-okno', () => fits('Skórka → Dodatki, małe okno'));
-  await page.locator('.hcos.locked').first().click();
-  await page.waitForTimeout(400);
-  await count('.modal .shop-buy', 1);
-  await page.locator('.shop-buy-plus').click();
-  await count('.plus-page', 1);
-  // Przedmioty without Hammer+: the six items one at a time – „Zwykły …” is on, the thirty-six
-  // skins are dark with a lock and a price; a locked one opens the Sklep's window with the skin big on its own light.
-  await nav('Skórka');
-  await page.waitForTimeout(600);
+  await shot('48b-szafa-dodatki-bez-hammerplus');
+  await small('48b2-szafa-dodatki-bez-hammerplus-male-okno', () => fits('Szafa → Dodatki, małe okno'));
+  // Przedmioty: the six items one at a time, thirty-six skins with a price; a locked one in the Sklep's window – in the figure's hand.
   let lockedItems = 0;
   for (const slot of ['sword', 'pickaxe', 'bow', 'shield', 'axe', 'trident']) {
     await wardrobe('items', slot);
-    await count('.hcos.on', 1);
-    await count('.hcos.locked:not(:has(.hm-amt))', 0);
-    lockedItems += await page.locator('.hcos.locked').count();
+    await count('.wd-tile.on', 1);
+    lockedItems += await page.locator('.wd-tile.locked').count();
   }
-  if (lockedItems !== 36) errors.push(`Skórka → Przedmioty bez Hammer+: ${lockedItems} zamkniętych kafelków zamiast 36`);
-  await count('.worn-row.worn-items:not(.on)', 3); // Przedmioty, Styl and Efekty
-  await count('.worn-row.worn-styles:not(.on)', 1);
+  if (lockedItems !== 36) errors.push(`Szafa → Przedmioty bez Hammer+: ${lockedItems} zamkniętych kafelków zamiast 36`);
   await wardrobe('items', 'sword');
-  await count('.items-card .isk-pic.moving', 2); // the fire and the cosmic sword move
-  await viewTop('h2', 'Przedmioty');
-  await shot('48b4-skorka-przedmioty-bez-hammerplus');
-  await fits('Skórka → Przedmioty');
-  await small('48b5-skorka-przedmioty-bez-hammerplus-male-okno', () => fits('Skórka → Przedmioty, małe okno'));
-  await page.locator('.hcos.locked[data-cosmetic="sword_fire"]').click();
-  await page.waitForTimeout(500);
+  await count('.wd-tile .isk-pic.moving', 2); // the fire and the cosmic sword move
+  await shot('48b4-szafa-przedmioty-bez-hammerplus');
+  await fits('Szafa → Przedmioty');
+  await page.locator(thing('sword/sword_fire')).click();
+  await page.waitForTimeout(1200);
   await count('.modal .shop-buy', 1);
-  await count('.modal .shop-stage .isk-pic.moving', 1);
-  await shot('48b6-skorka-przedmiot-w-sklepie');
-  await page.locator('.shop-buy-plus').click();
-  await count('.plus-page', 1);
+  await shot('48b6-szafa-przedmiot-w-sklepie');
+  await closeModal();
   // Efekty: free for everybody (the colour of the glint is Hammer+) – nine kill effects, their options once one is on.
-  await nav('Skórka');
-  await page.waitForTimeout(600);
   await wardrobe('effects', 'killfx');
   await count('.hcos.fxt', 10);
   await count('.fxp', 9);
   await page.locator('[data-effect="kill_cards"]').click();
   await page.waitForTimeout(400);
   await count('.fxo-row', 5);
-  await top();
-  await shot('48b7-skorka-efekty-zabojstwo');
-  await fits('Skórka → Efekty');
+  await count('.wd-worn[data-worn="effects"]', 1);
+  await shot('48b7-szafa-efekty-zabojstwo');
+  await fits('Szafa → Efekty');
   await wardrobe('effects', 'swordtrail');
   await page.locator('[data-effect="trail_gradient"]').click();
   await page.waitForTimeout(400);
   await count('.fxo-row', 9);
   await page.locator('.fxo').scrollIntoViewIfNeeded();
   await page.waitForTimeout(300);
-  await shot('48b7b-skorka-efekty-slad-miecza');
-  await small('48b7c-skorka-efekty-male-okno', () => fits('Skórka → Efekty, małe okno'));
+  await shot('48b7b-szafa-efekty-slad-miecza');
+  await small('48b7c-szafa-efekty-male-okno', () => fits('Szafa → Efekty, małe okno'));
   for (const id of ['hitfx', 'aura', 'jumpring', 'dissolve']) {
     await wardrobe('effects', id);
     await count('.hcos.fxt.locked', 0);
   }
   await wardrobe('effects', 'glintcolor');
   await count('.hcos.fxt.locked', 9);
-  await shot('48b7d-skorka-efekty-polysk');
-  // … and off again: the steps below count what is worn
-  await count('.worn-row.worn-effects.on', 1);
+  await shot('48b7d-szafa-efekty-polysk');
   for (const id of ['killfx', 'swordtrail']) {
     await wardrobe('effects', id);
     await page.locator(`[data-effect="${id}:none"]`).click();
     await page.waitForTimeout(300);
   }
-  await count('.worn-row.worn-effects:not(.on)', 1);
-  // Styl without Hammer+: 20 titles for sale and 8 to earn (two are done), 12 entrances, 24 graffiti (four are free).
-  await nav('Skórka');
-  await page.waitForTimeout(600);
+  await count('.wd-worn[data-worn="effects"]', 0);
+  // Styl: 20 titles for sale and 8 to earn (two are done), 12 entrances, 24 graffiti (four are free).
   await wardrobe('styles', 'title');
-  await count('.hcos.ttl.locked', 20);
+  await count('.wd-tile.k-title.locked', 20);
   await count('.ttl-goal', 8);
   await count('.ttl-goal.done', 2);
   await count('.ttl-word', 0); // every title has its picture
-  await top();
-  await shot('48b8-skorka-styl-tytuly');
-  await fits('Skórka → Styl');
+  await shot('48b8-szafa-styl-tytuly');
   await page.locator('.ttl-earn').scrollIntoViewIfNeeded();
   await page.waitForTimeout(300);
-  await shot('48b9-skorka-styl-do-zdobycia');
-  await small('48b9b-skorka-styl-male-okno', () => fits('Skórka → Styl, małe okno'));
+  await shot('48b9-szafa-styl-do-zdobycia');
+  await small('48b9b-szafa-styl-male-okno', () => fits('Szafa → Styl, małe okno'));
   await wardrobe('styles', 'entrance');
-  await count('.hcos.ent.locked', 12);
-  await top();
-  await shot('48b10-skorka-styl-wejscia');
+  await count('.wd-tile.k-entrance.locked', 12);
+  await shot('48b10-szafa-styl-wejscia');
   await wardrobe('styles', 'spray');
-  await count('.hcos.spr', 24);
-  await count('.hcos.spr:not(.locked)', 4);
-  await shot('48b11-skorka-styl-graffiti');
-  // Emotki without Hammer+: four free ones (the high five is played by two), the other twenty-three with a lock and a
-  // price – the three duo emotes marked „w duecie”.
-  await nav('Skórka');
-  await page.waitForTimeout(600);
+  await count('.wd-tile.k-spray', 24);
+  await count('.wd-tile.k-spray:not(.locked)', 4);
+  await shot('48b11-szafa-styl-graffiti');
+  // Emotki: four free ones (the high five is played by two), the other twenty-three with a price; every one shows its figure.
   await wardrobe('emotes');
-  await count('.hemote', 27);
-  await count('.hemote.locked', 23);
-  await count('.hemote.free', 4);
-  await count('.hemote .duo-mark', 3);
-  await top();
-  await shot('48b3-skorka-emotki-bez-hammerplus');
-  await page.locator('.hemote[data-emote="hug"]').scrollIntoViewIfNeeded();
-  await page.waitForTimeout(300);
-  await shot('48b7-skorka-emotki-w-duecie');
-  // Every emote shows its figure – the player's own skin in the emote's telling moment (js/emotefigure.js) – and a
-  // click plays it: a free one in a window of its own, the free duo emote together with Hammer Bot.
-  await page.waitForFunction(() => document.querySelectorAll('.hemote .hemote-ico.has-fig canvas.emote-still').length === 27, null, { timeout: 10000 }).catch(() => errors.push('Skórka → Emotki: nie każda emotka ma figurkę'));
-  await top();
-  await page.locator('.hemote[data-emote="shrug"]').click();
-  await page.waitForSelector('.modal .emote-view .shop-stage.live .emote-canvas', { timeout: 10000 }).catch(() => errors.push('Skórka → Emotki: emotka nie gra w oknie'));
+  await count('.wd-tile.k-emote', 27);
+  await count('.wd-tile.k-emote.locked', 23);
+  await count('.wd-tile.k-emote .wd-duo', 3);
+  await page.waitForFunction(() => document.querySelectorAll('.wd-tile .hemote-ico.has-fig canvas.emote-still').length === 27, null, { timeout: 10000 }).catch(() => errors.push('Szafa → Emotki: nie każda emotka ma figurkę'));
+  await shot('48b3-szafa-emotki-bez-hammerplus');
+  await page.locator(thing('emote/shrug')).click();
+  await page.waitForSelector('.modal .emote-view .shop-stage.live .emote-canvas', { timeout: 10000 }).catch(() => errors.push('Szafa → Emotki: emotka nie gra w oknie'));
   await page.waitForTimeout(900);
   await count('.modal .emote-view .emote-name', 1);
   await count('.modal .emote-view .shop-buy-own', 1);
-  await shot('48b8-skorka-emotka-gra');
+  await shot('48b8-szafa-emotka-gra');
   await closeModal();
-  await page.locator('.hemote[data-emote="highfive"]').click();
-  await page.waitForSelector('.modal .emote-view .emote-stage.duo .emote-canvas', { timeout: 10000 }).catch(() => errors.push('Skórka → Emotki: emotka w duecie nie gra w oknie'));
+  await page.locator(thing('emote/highfive')).click();
+  await page.waitForSelector('.modal .emote-view .emote-stage.duo .emote-canvas', { timeout: 10000 }).catch(() => errors.push('Szafa → Emotki: emotka w duecie nie gra w oknie'));
   await page.waitForTimeout(1500);
   await count('.modal .emote-view .emote-name', 2);
-  await shot('48b9-skorka-emotka-w-duecie-z-botem');
-  await small('48b10-skorka-emotka-w-duecie-male-okno');
+  await shot('48b9-szafa-emotka-w-duecie-z-botem');
   await closeModal();
   await count('.modal', 0);
+  // Szukaj: over every kind at once.
+  await page.locator('.wd-panel .wd-search-input').fill('ognist');
+  await page.waitForTimeout(500);
+  await count('.wd-tile', 8);
+  await shot('48b12-szafa-szukaj');
+  await page.locator('.wd-panel .wd-search-input').press('Escape');
 
-  /* ── Sklep (without Hammer+): the wallet, the day's deal, the shelves, buying, the packs ── */
+  /* ── Sklep (without Hammer+): the season, the Witryna, the catalogue, buying, the packs ── */
+  await nav('Sezon');
+  await page.waitForTimeout(900);
+  await count('.sn-slot.plus', 30);
+  await count('.sn-slot.open', 1);
+  await noToasts();
+  await shot('48s-sezon');
+  await fits('Sezon');
+  await small('48s2-sezon-male-okno', () => fits('Sezon, małe okno'));
+  await page.locator('.sn-slot[data-reward="15:plus"]').click();
+  await page.waitForTimeout(900);
+  await shot('48s3-sezon-nagroda');
+  await closeModal();
+  for (const [name, what] of [['48s4-sezon-2', { n: 2, level: 21 }], ['48s5-sezon-3', { n: 3, level: 5 }], ['48s6-sezon-przed-startem', 'before']]) {
+    await page.evaluate((w) => window.__season(w), what);
+    await page.waitForTimeout(900);
+    await shot(name);
+  }
+  await page.evaluate(() => window.__season({ mode: 'run', n: 1, level: 12 }));
   await nav('Sklep');
-  await page.waitForTimeout(800);
-  await count('.shop-page .shop-deal', 1);
-  await count('.shop-daily.locked', 1);
-  await count('.shop-plus:not(.on)', 1);
+  await page.waitForTimeout(900);
+  await count('.shop-podium.figured', 3);
+  await count('.shop-mini', 5);
+  await count('.shop-plus-card', 1);
   await count('#tb-hammers:not([hidden])', 1);
-  await count('.shop-tab', 17); // Polecane, Hammer+ i młotki and the 15 shelves (Ubrania, Akcesoria, Aury, Tytuły, Wejścia and Graffiti among them) – no sky shelf (skies are not sold)
-  await count('.shop-banner .sb-slide', 1); // the owner's featured offer above everything (one by default here)
+  await count('.shop-banner .sb-slide', 1); // the owner's featured offer in the dock (one by default here)
   await count('.shop-banner .sb-dot', 0);
   await noToasts();
   await shot('48g-sklep');
   await fits('Sklep');
   await small('48g2-sklep-male-okno', () => fits('Sklep, małe okno'));
-  for (const [tab, n] of [['clothes', 64], ['cape', 46], ['wings', 15], ['halo', 12], ['hat', 32], ['gear', 36], ['pet', 25], ['aura', 12], ['trail', 16], ['title', 20], ['entrance', 12], ['spray', 20], ['items', 36], ['emote', 23]]) {
+  await page.locator('.shop-all').click();
+  await page.waitForTimeout(500);
+  await count('.shop-tab', 16); // „Wszystko” and the 15 shelves – no sky shelf (skies are not sold)
+  await shot('48h-katalog');
+  await small('48h0-katalog-male-okno', () => fits('Katalog, małe okno'));
+  for (const [tab, n] of [['clothes', 64], ['cape', PAID_CAPES + 2], ['wings', 15], ['halo', 12], ['hat', 32], ['gear', 36], ['pet', 25], ['aura', 12], ['trail', 16], ['title', 20], ['entrance', 12], ['spray', 20], ['items', 36], ['emote', 23]]) {
     await page.locator(`.shop-tab[data-tab="${tab}"]`).click();
+    await page.waitForTimeout(150);
+    await page.locator('.shop-scroll').evaluate((el) => ((el.scrollTop = el.scrollHeight), new Promise((r) => setTimeout(r, 120))));
     await count('.shop-item', n);
+    await page.locator('.shop-scroll').evaluate((el) => (el.scrollTop = 0));
     if (tab === 'emote') await count('.shop-item .duo-mark', 2);
     if (['clothes', 'gear', 'aura', 'cape', 'pet', 'title', 'entrance', 'spray', 'items', 'emote'].includes(tab)) {
       await page.waitForTimeout(350);
-      await shot(`48h-sklep-${tab}`);
+      await shot(`48h-katalog-${tab}`);
     }
   }
-  await fits('Sklep → Emotki');
-  // Styl in the Sklep: a title stands over the player's own nickname, an entrance goes off round the player, a graffiti
-  // is on a wall.
-  for (const [tab, key, part] of [['title', 'title/title_boss', '.sty-figure .ttl-nick'], ['entrance', 'entrance/entrance_smoke', '.ent-pic'], ['spray', 'spray/spray_wolf', '.spr-pic.big']]) {
+  await fits('Katalog → Emotki');
+  // Styl in the Sklep: a title stands over the player's own nickname, an entrance goes off round the player, a graffiti is on a wall.
+  for (const [tab, key, part] of [['title', 'title/title_boss', '.shop-stage-tag .ttl-nick, .sty-figure .ttl-nick'], ['entrance', 'entrance/entrance_smoke', '.ent-pic'], ['spray', 'spray/spray_wolf', '.spr-pic.big']]) {
     await page.locator(`.shop-tab[data-tab="${tab}"]`).click();
     await page.locator(`.shop-item[data-key="${key}"]`).click();
-    await page.waitForTimeout(400);
-    await count(`.modal .shop-stage ${part}`, 1);
+    await page.waitForTimeout(900);
+    await count(`.modal .shop-stage :is(${part})`, 1);
     await shot(`48h1-sklep-okno-${tab}`);
     await page.keyboard.press('Escape');
     await page.waitForTimeout(250);
@@ -2913,12 +2893,10 @@ async function main() {
   // Emotki in the Sklep: every tile shows the emote on the player's own skin; its window plays it in a loop – a duo
   // emote together with Hammer Bot, with „Ty” and „Hammer Bot” under the two.
   await page.waitForFunction(() => document.querySelectorAll('.shop-item .shop-emote.has-fig canvas.emote-still').length === 23, null, { timeout: 10000 }).catch(() => errors.push('Sklep → Emotki: nie każda emotka ma figurkę'));
-  await shot('48h2-sklep-emotki-figurki');
   await page.locator('.shop-item[data-key="emote/jacks"]').click();
   await page.waitForSelector('.modal .shop-stage.live .emote-canvas', { timeout: 10000 }).catch(() => errors.push('Sklep: emotka nie gra w oknie'));
   await page.waitForTimeout(1300);
   await count('.modal .shop-stage.live .emote-name', 1);
-  await count('.modal .shop-stage .shop-emote', 0);
   await shot('48h3-sklep-okno-emotki');
   await small('48h4-sklep-okno-emotki-male-okno');
   await closeModal();
@@ -2926,17 +2904,14 @@ async function main() {
   await page.waitForSelector('.modal .shop-stage.live .emote-stage.duo .emote-canvas', { timeout: 10000 }).catch(() => errors.push('Sklep: emotka w duecie nie gra w oknie'));
   await page.waitForTimeout(1700);
   await count('.modal .shop-stage.live .emote-name', 2);
-  await count('.modal .shop-stage.live > .duo-mark', 1);
   await shot('48h5-sklep-okno-emotki-w-duecie');
-  await small('48h6-sklep-okno-emotki-w-duecie-male-okno');
   await closeModal();
   await count('.modal', 0);
-  // One thing: the window with the preview on the player's own skin and the price against the wallet – bought, it is put on at once.
+  // One thing: the window with it on the player's own figure and the price against the wallet – bought, it is put on at once.
   await page.locator('.shop-tab[data-tab="wings"]').click();
   await page.locator('.shop-item[data-key="wings/angel"]').click();
-  await page.waitForTimeout(600);
+  await page.waitForTimeout(1100);
   await count('.modal .shop-buy', 1);
-  await count('.modal .shop-stage .skin-view', 2);
   await shot('48i-sklep-okno-rzeczy');
   await small('48i2-sklep-okno-rzeczy-male-okno');
   await page.locator('.shop-buy-foot .btn.primary').click();
@@ -2949,11 +2924,10 @@ async function main() {
   await count('.modal', 0);
   await count('.shop-item.owned[data-key="wings/angel"]', 1);
   await noToasts();
-  // A skin of the sword (Przedmioty): its window shows it big and moving on its own light – bought, it goes into the hand.
+  // A skin of the sword (Przedmioty): bought, it goes into the hand.
   await page.locator('.shop-tab[data-tab="items"]').click();
   await page.locator('.shop-item[data-key="sword/sword_fire"]').click();
-  await page.waitForTimeout(600);
-  await count('.modal .shop-stage .isk-pic.moving', 1);
+  await page.waitForTimeout(1100);
   await shot('48i3-sklep-okno-skorki-miecza');
   await page.locator('.shop-buy-foot .btn.primary').click();
   await page.waitForTimeout(700);
@@ -3056,7 +3030,8 @@ async function main() {
   await shot('48o2-sklep-nagroda-za-kod-tworcy');
   await top();
   // Now the shop-only cape (an OG edition with a number) can be bought – and worn without Hammer+.
-  await page.locator('.shop-tab[data-tab="exclusive"]').click();
+  await page.evaluate(() => HS.shopUi.openCatalog('exclusive'));
+  await page.waitForTimeout(400);
   await page.locator('.shop-item[data-key="item/c0ffee1234"]').click();
   await page.waitForTimeout(500);
   await page.locator('.shop-buy-foot .btn.primary').click();
@@ -3066,25 +3041,39 @@ async function main() {
   await page.waitForTimeout(500);
   await count('.modal', 0);
   await noToasts();
-  await page.locator('.shop-tab[data-tab="featured"]').click();
-  await page.waitForTimeout(300);
-  await shot('48p-sklep-polecane-po-zakupach');
   // The wardrobe shows what was bought: the wings and the cape are open and on, without Hammer+.
-  await nav('Skórka');
+  await nav('Szafa');
   await page.waitForTimeout(700);
   await wardrobe('extras', 'wings');
-  await count('.hcos.on[data-cosmetic="angel"]:not(.locked)', 1);
+  await count(thing('wings/angel', '.on:not(.locked)'), 1);
+  await count('.wd-strip', 1);
+  await shot('48q-szafa-z-zakupami');
+  await fits('Szafa z zakupami');
   await wardrobe('capes');
-  await count('.hcape.on[data-cape="item/c0ffee1234c0ffee"]', 1);
-  await count('.worn-row.on', 3); // the cape, the wings and the sword
-  await top();
-  await shot('48q-skorka-szafa-z-zakupami');
-  await fits('Skórka z zakupami');
-  await wardrobe('items', 'sword');
-  await count('.hcos.on[data-cosmetic="sword_fire"]:not(.locked)', 1);
-  await viewTop('h2', 'Przedmioty');
-  await shot('48q2-skorka-przedmioty-z-zakupem');
-  // „Edycje limitowane” (js/limited.js): the shelf at the top with countdowns, the window of one that runs, the wardrobe – the
+  await count(thing('item/c0ffee1234c0ffee', '.on'), 1);
+  await count('.wd-worn[data-worn]', 3); // the cape, the wings and the sword
+  // Przekuwanie: the sword one has bought – a colour, a glow, specks and a word, before and after.
+  await page.evaluate(() => HS.reforgeUi.open('sword/sword_fire'));
+  await page.waitForTimeout(1000);
+  await count('.rf-figure.figured', 2);
+  await shot('48t-przekuwanie');
+  await page.locator('.x-color [data-color="38b6ff"]').click();
+  await page.locator('.x-glow [data-color="a86bff"]').click();
+  await page.locator('.x-specks [data-speck="snow"]').click();
+  await page.locator('.rf-word').fill('Kowal');
+  await page.waitForTimeout(700);
+  await shot('48t2-przekuwanie-wybrane');
+  await fits('Przekuwanie');
+  await small('48t3-przekuwanie-male-okno', () => fits('Przekuwanie, małe okno'));
+  await page.locator('.rf-go').click();
+  await page.waitForTimeout(900);
+  await count('.rf-extra .chip.ok', 4);
+  await noToasts();
+  await page.locator('.rf-pick').click();
+  await page.waitForTimeout(300);
+  await shot('48t4-przekuwanie-lista');
+  await page.keyboard.press('Escape');
+  // „Edycje limitowane” (js/limited.js): on the podiums with countdowns, the window of one that runs, the wardrobe – the
   // player's own with its day, one that can still be got, one that is over, one still to come.
   await page.evaluate(() => {
     const [H, now] = [3600e3, Date.now()];
@@ -3094,40 +3083,34 @@ async function main() {
     });
   });
   await nav('Sklep');
-  await page.waitForTimeout(700);
+  await page.waitForTimeout(900);
   await noToasts();
-  await count('.shop-limited .shop-item', 4);
-  await count('.shop-limited .lim-left', 3); // (the wings the player has: „Masz”, no countdown)
-  await count('.shop-limited .lim-left.hot', 1);
   await shot('48q3-sklep-limitowane');
-  await fits('Sklep → Limitowane');
-  await small('48q4-sklep-limitowane-male-okno', () => fits('Sklep → Limitowane, małe okno'));
-  await page.locator('.shop-tab[data-tab="limited"]').click();
+  await page.evaluate(() => HS.shopUi.openCatalog('limited'));
+  await page.waitForTimeout(400);
   await count('.shop-items .shop-item', 4);
-  await count('.shop-limited', 0); // (on its own tab the shelf at the top would say the same twice)
+  await count('.shop-item .lim-left', 3); // (the wings the player has: „Twoje”, no countdown)
+  await count('.shop-item .lim-left.hot', 1);
+  await shot('48q4-katalog-limitowane');
   await page.locator('.shop-item[data-key="wings/galaxy"]').click();
-  await page.waitForTimeout(500);
+  await page.waitForTimeout(900);
   await count('.modal .lim-box .lim-num', 1);
   await shot('48q5-sklep-limitowana-okno');
   await closeModal();
-  await nav('Skórka');
-  await page.waitForTimeout(600);
   await wardrobe('extras', 'wings');
-  await count('.hcos[data-cosmetic="angel"] .lim-mark.own', 1);
-  await count('.hcos[data-cosmetic="galaxy"] .lim-mark:not(.own)', 1);
-  await count('.hcos.closed', 2);
-  await viewTop('h2', 'Ubrania i dodatki');
-  await shot('48q6-skorka-limitowane');
-  await fits('Skórka → Limitowane');
-  await page.locator('.hcos[data-cosmetic="fairy"]').click();
-  await page.waitForTimeout(500);
+  await count(`${thing('wings/angel')} .lim-mark.own`, 1);
+  await count(`${thing('wings/galaxy')} .lim-mark:not(.own)`, 1);
+  await count('.wd-tile.closed', 2);
+  await shot('48q6-szafa-limitowane');
+  await page.locator(thing('wings/fairy')).click();
+  await page.waitForTimeout(900);
   await count('.modal .lim-box.over', 1);
   await count('.modal .shop-buy-price', 0);
   await count('.modal-foot button', 1);
-  await shot('48q7-skorka-juz-niedostepna');
+  await shot('48q7-szafa-juz-niedostepna');
   await closeModal();
   await page.evaluate(() => window.__limited({}));
-  // Without the Sklep (no connection): the locks lead to Hammer+ as before, the Sklep page says so.
+  // Without the Sklep (no connection): the page says so.
   await page.evaluate(() => {
     window.__clearCodes();
     window.__noShop = true;
@@ -3135,72 +3118,62 @@ async function main() {
   });
   await nav('Sklep');
   await page.waitForTimeout(500);
+  await count('.shop-missing', 1);
   await shot('48r-sklep-niedostepny');
   await page.evaluate(() => (window.__noShop = false));
-  await page.locator('.page-head .btn.icon').click();
-  await page.waitForTimeout(500);
-  await count('.shop-page .shop-deal', 1);
+  await page.locator('.shop-missing .btn').click();
+  await page.waitForTimeout(900);
+  await count('.shop-podium.main .shop-plate', 1);
   // „Mam kod” without Hammer+: a wrong code says so; TEST2026 gives the OG cape from a picture (the window, then „Załóż teraz”),
   // KORONA the Hammer+ crown – both worn without Hammer+, the crown's tile is no longer locked.
-  await nav('Skórka');
+  await nav('Szafa');
   await page.waitForTimeout(600);
   await wardrobe('codes');
   await count('.codes-card .code-item', 0);
-  await viewTop('h2', 'Mam kod');
-  await shot('48c-skorka-mam-kod');
-  await page.locator('.code-input').fill('zly-kod');
-  await page.locator('.code-redeem button').click();
-  await page.waitForTimeout(500);
+  await shot('48c-szafa-mam-kod');
+  const redeem = async (code) => {
+    await page.locator('.code-input').fill(code);
+    await page.locator('.code-redeem button').click();
+    await page.waitForTimeout(600);
+  };
+  await redeem('zly-kod');
   await count('.toast', 1);
   await noToasts();
-  await page.locator('.code-input').fill('test2026');
-  await page.locator('.code-redeem button').click();
-  await page.waitForTimeout(600);
+  await redeem('test2026');
   await count('.modal .code-got-pic.og', 1);
-  await shot('48d-skorka-kod-nowy-przedmiot');
+  await shot('48d-szafa-kod-nowy-przedmiot');
   await page.locator('.modal button', { hasText: 'Załóż teraz' }).click();
   await page.waitForTimeout(500);
   await count('.modal', 0);
   await count('.code-item.og.on', 1);
-  await page.locator('.code-input').fill('KORONA');
-  await page.locator('.code-redeem button').click();
-  await page.waitForTimeout(600);
+  await redeem('KORONA');
   await page.locator('.modal button', { hasText: 'Załóż teraz' }).click();
   await page.waitForTimeout(500);
   await count('.code-item', 2);
-  await count('.wr-tab[data-tab="codes"] i', 1);
+  await count('.wd-code i', 1);
   await noToasts();
-  await viewTop('h2', 'Mam kod');
-  await shot('48e-skorka-przedmioty-z-kodow');
+  await shot('48e-szafa-przedmioty-z-kodow');
   await wardrobe('extras', 'hat');
-  await count('.hcos.on[data-cosmetic="crown"]:not(.locked)', 1);
+  await count(thing('hat/crown', '.on:not(.locked)'), 1);
   await wardrobe('capes');
-  await count('.hcape.on[data-cape="item/a1b2c3d4e5f6a7b8"]', 1);
-  await viewTop('h2', 'Peleryny');
-  await shot('48f-skorka-peleryna-z-kodu');
+  await count(thing('item/a1b2c3d4e5f6a7b8', '.on'), 1);
+  await shot('48f-szafa-peleryna-z-kodu');
   // LUK: a bow skin on a code – in the hand at once, without Hammer+; its tile in Przedmioty is open.
   await wardrobe('codes');
-  await page.locator('.code-input').fill('LUK');
-  await page.locator('.code-redeem button').click();
-  await page.waitForTimeout(600);
+  await redeem('LUK');
   await count('.modal .code-got-pic .isk-pic', 1);
-  await shot('48f2-skorka-kod-na-skorke-luku');
+  await shot('48f2-szafa-kod-na-skorke-luku');
   await page.locator('.modal button', { hasText: 'Załóż teraz' }).click();
   await page.waitForTimeout(500);
   await count('.modal', 0);
   await count('.code-item.on .code-pic .isk-pic', 1);
   await noToasts();
   await wardrobe('items', 'bow');
-  await count('.hcos.on[data-cosmetic="bow_neon"]:not(.locked)', 1);
-  await count('.worn-row.worn-items.on', 1);
-  await viewTop('h2', 'Przedmioty');
-  await shot('48f3-skorka-luk-z-kodu');
-  await wardrobe('capes');
+  await count(thing('bow/bow_neon', '.on:not(.locked)'), 1);
+  await shot('48f3-szafa-luk-z-kodu');
   // the items go before Hammer+ is switched on below (the shots after it show Hammer+ alone)
   await page.evaluate(() => window.__clearCodes());
-  await page.locator('.hcape.locked').first().click();
-  await page.waitForTimeout(400);
-  await page.locator('.shop-buy-plus').click();
+  await plusPill();
   await count('.plus-page', 1);
 
   // Paste + activate: everything unlocks, the pill turns gold, the account gets its "+".
@@ -3462,131 +3435,108 @@ async function main() {
   await shot('62c-swiaty-kopia-gotowa');
   await noToasts();
 
-  // Skórka: the bigger library, Zestawy and Peleryny Hammer+.
   // Sklep with Hammer+: the day's młotki wait (a gift in the menu, a dot on the counter) – one click takes them.
   await nav('Sklep');
-  await page.waitForTimeout(700);
+  await page.waitForTimeout(900);
   await count('.shop-daily.ready', 1);
-  await count('.nav-badge.gift', 1);
   await count('#tb-hammers.gift', 1);
-  await count('.shop-plus.on', 1);
   await noToasts();
   await shot('62d-sklep-hammerplus');
   await page.locator('.shop-daily .btn.primary').click();
   await page.waitForTimeout(600);
   await count('.shop-daily.done', 1);
-  await count('.nav-badge.gift', 0);
   await count('#tb-hammers.gift', 0);
   await noToasts();
   await shot('62e-sklep-mlotki-odebrane');
-  await page.locator('.shop-tab[data-tab="hammers"]').click();
-  await count('.shop-hist-row.in', 5);
-  await page.locator('.shop-tab[data-tab="featured"]').click();
+  // A thing Hammer+ lends can be kept for good, for less.
+  await page.locator('.shop-podium.main .shop-plate').click();
+  await page.waitForTimeout(900);
+  await count('.modal .shop-buy-lent', 1);
+  await count('.modal .shop-buy-line.off', 2);
+  await shot('62f-sklep-zostaw-na-zawsze');
+  await closeModal();
+  await nav('Sezon');
+  await page.waitForTimeout(900);
+  await count('.sn-slot.plus.locked', 0);
+  await shot('62g-sezon-hammerplus');
+  await page.locator('.sn-all').click();
+  await page.waitForTimeout(2200);
+  await count('.modal .sn-got', 1);
+  await shot('62h-sezon-nagrody-odebrane');
+  await closeModal();
+  await count('.sn-slot.open', 0);
+  await page.evaluate(() => window.__clearCodes());
+  await nav('Hammer+ i młotki');
+  await page.waitForTimeout(400);
+  await shot('62i-hammerplus-i-mlotki');
 
-  await nav('Skórka');
+  await nav('Szafa');
   await page.waitForTimeout(700);
-  await wardrobe('skins');
-  await count('.outfit-tile .plus-locked', 0);
-  await shot('63-skorka-hammerplus');
-  await viewTop('h2', 'Zestawy');
-  await shot('64-skorka-zestawy');
-  await page.locator('button', { hasText: 'Nowy zestaw' }).click();
+  // Everything but titles is open; what is on can be kept for good.
+  for (const [slot, id] of [['wings', 'angel'], ['halo', 'halo'], ['hat', 'crown'], ['shirt', 'hoodie'], ['pants', 'jeans'], ['shoes', 'sneakers'], ['hands', 'goldbracelets'], ['face', 'sunglasses'], ['neck', 'goldchain'], ['aura', 'magiccircle'], ['pet', 'fox'], ['trail', 'hearts']]) {
+    await wardrobe('extras', slot);
+    await count('.wd-tile.locked', 0);
+    await page.locator(thing(`${slot}/${id}`)).click();
+    await page.waitForTimeout(300);
+    await count(thing(`${slot}/${id}`, '.on'), 1);
+    await count(`.wd-strip[data-strip="${slot}/${id}"] .btn.gold`, 1);
+  }
+  for (const [slot, id] of [['sword', 'sword_neon'], ['shield', 'shield_ice']]) {
+    await wardrobe('items', slot);
+    await count('.wd-tile.locked', 0);
+    await page.locator(thing(`${slot}/${id}`)).click();
+    await page.waitForTimeout(300);
+  }
+  await noToasts();
+  await wardrobe('extras', 'wings');
+  await page.waitForTimeout(600);
+  await shot('63-szafa-hammerplus');
+  await fits('Szafa z Hammer+');
+  await small('63b-szafa-hammerplus-male-okno', () => fits('Szafa z Hammer+, małe okno'));
+  await wardrobe('styles', 'title');
+  await count('.wd-tile.k-title.locked', 20);
+  await wardrobe('styles', 'entrance');
+  await count('.wd-tile.k-entrance.locked', 0);
+  await wardrobe('emotes');
+  await count('.wd-tile.k-emote.locked', 0);
+  await shot('68m-szafa-emotki-hammerplus');
+  // Zestawy: everything worn under one name.
+  await page.locator('.wd-save-btn').click();
+  await page.waitForTimeout(900);
   await page.locator('.modal input').fill('Na budowanie w nocy');
-  await page.locator('.modal select').first().selectOption({ label: 'Alex z lasu' });
-  await page.locator('.modal select').last().selectOption({ label: 'Vanilla' });
   await shot('65-nowy-zestaw');
   await small('65b-nowy-zestaw-male-okno');
   await confirm();
-  await count('.outfit-tile', 4);
-  await noToasts();
-  await page.locator('.outfit-tile', { hasText: 'Na PvP' }).locator('.btn.primary').click();
   await page.waitForTimeout(600);
-  await count('.outfit-tile.on', 1);
-  await viewTop('h2', 'Zestawy');
-  await shot('66-zestaw-zalozony');
+  await count('.k-outfit', 4);
+  await count('.k-outfit.on', 1);
   await noToasts();
-  await page.locator('.outfit-tile button[title="Usuń zestaw"]').last().click();
-  await confirm();
-  await count('.outfit-tile', 3);
-  await wardrobe('capes');
-  await viewTop('h2', 'Peleryny');
-  await count('.hcape.on', 1);
-  // Hammer+ gives its set (four still capes) and one's own; the others stay dark with their price – with Hammer+ for half
-  await count('.hcape.locked', PAID_CAPES - 4);
-  await count('.hcape.locked[data-cape="custom"]', 0);
-  await count('.hcape.locked[data-cape="gold"], .hcape.locked[data-cape="frost"]', 0);
-  await count('.wr-unlock', 1);
-  await shot('67-peleryny-hammerplus');
-  await page.locator('.hcape[data-cape="frost"]').click();
-  await page.waitForTimeout(400);
-  await count('.hcape.on', 1);
-  await noToasts();
-  await viewTop('h2', 'Peleryny');
-  await shot('68-peleryna-hammerplus-wybrana');
-  // A moving cape is not in Hammer+'s set: its window in the Sklep says what Hammer+ takes off – bought, it is worn.
-  await page.locator('.hcape[data-cape="flame"]').click();
-  await page.waitForTimeout(500);
-  await count('.modal .shop-buy-line.off', 1);
-  await shot('68a-peleryna-ruchoma-z-hammerplus-taniej');
-  await page.locator('.shop-buy-foot .btn.primary').click();
+  await page.waitForTimeout(600);
+  await shot('64-szafa-zestawy');
+  await page.locator('.k-outfit', { hasText: 'Na PvP' }).locator('.btn.primary').click();
   await page.waitForTimeout(700);
-  await count('.modal .shop-buy-own', 1);
-  await page.locator('.shop-buy-foot .btn.primary').click();
-  await page.waitForTimeout(500);
-  await count('.modal', 0);
-  await count('.hcape.on[data-cape="flame"]', 1);
-  // The Dodatki of the set: wings, the halo and a hat – on the skin preview too.
-  for (const [slot, id] of [['wings', 'angel'], ['halo', 'halo'], ['hat', 'crown']]) {
-    await wardrobe('extras', slot);
-    await count(`.hcos.locked[data-cosmetic="${id}"]`, 0);
-    await page.locator(`.hcos[data-cosmetic="${id}"]`).click();
-    await page.waitForTimeout(300);
-    await count(`.hcos.on[data-cosmetic="${id}"]`, 1);
-  }
   await noToasts();
-  await viewTop('h2', 'Dodatki');
-  await shot('68c-skorka-dodatki-hammerplus');
-  await page.locator('.view').evaluate((v) => (v.scrollTop = 0));
-  await page.waitForTimeout(300);
-  await shot('68d-skorka-podglad-z-dodatkami');
-  await wardrobe('extras', 'wings');
-  await page.locator('.hcos[data-cosmetic="dragon"]').click();
-  await page.waitForTimeout(300);
-  await wardrobe('extras', 'hat');
-  await page.locator('.hcos[data-cosmetic="tophat"]').click();
-  await page.waitForTimeout(500);
-  await count('.worn-row.on', 4); // the cape, the wings, the halo and the hat
-  await noToasts();
-  await page.locator('.view').evaluate((v) => (v.scrollTop = 0));
-  await shot('68e-skorka-smocze-cylinder');
-  await small('68f-skorka-dodatki-male-okno', () => viewTop('h2', 'Dodatki'));
-  // The wardrobe (Hammer+'s set): a hoodie, jeans, shoes, bracelets, sunglasses, a chain, a backpack and an aura – all on the figure, „Na sobie” counts them by group.
-  const outfit = [['shirt', 'hoodie'], ['pants', 'jeans'], ['shoes', 'sneakers'], ['hands', 'goldbracelets'], ['face', 'sunglasses'], ['neck', 'goldchain'], ['back', 'backpack'], ['aura', 'magiccircle']];
-  for (const [slot, id] of outfit) {
-    await wardrobe('extras', slot);
-    await count(`.hcos.locked[data-cosmetic="${id}"]`, 0);
-    await page.locator(`.hcos[data-cosmetic="${id}"]`).click();
-    await page.waitForTimeout(300);
-    await count(`.hcos.on[data-cosmetic="${id}"]`, 1);
-  }
-  await count('.worn-row.on', 12);
-  await count('.worn-line.on', 3);
-  await noToasts();
-  await page.locator('.view').evaluate((v) => (v.scrollTop = 0));
-  await shot('68f0-skorka-garderoba');
-  await small('68f1-skorka-garderoba-male-okno', () => fits('Skórka → garderoba, małe okno'));
-  // … and off again: the steps below see the figure as before
-  for (const [slot] of outfit) {
-    await wardrobe('extras', slot);
-    await page.locator(`.hcos[data-cosmetic="${slot}:none"]`).click();
+  await page.locator('.k-outfit button[title="Usuń zestaw"]').last().click();
+  await confirm();
+  await count('.k-outfit', 3);
+  // everything off again, one by one, from „Na sobie”
+  for (let n = await page.locator('.wd-worn[data-worn]:not([data-worn="cape"])').count(); n > 0; n -= 1) {
+    const one = page.locator('.wd-worn[data-worn]:not([data-worn="cape"])').last();
+    await one.hover();
+    await one.locator('.wd-worn-off').click();
     await page.waitForTimeout(250);
   }
-  await count('.worn-row.on', 4);
+  await count('.wd-worn[data-worn]:not([data-worn="cape"])', 0);
   await noToasts();
-  // Kreator peleryny (Hammer+): a pattern, two colours, an emblem and a trim, seen on the cape and the figure – saved, it goes on at once.
   await wardrobe('capes');
-  await viewTop('h2', 'Peleryny');
-  await page.locator('.hcape[data-cape="designer"]').click();
+  await count('.wd-tile.locked', 0);
+  await page.locator(thing('cape/flame')).click();
+  await page.waitForTimeout(500);
+  await count(thing('cape/flame', '.on'), 1);
+  await noToasts();
+  await shot('67-szafa-peleryny-hammerplus');
+  // Kreator peleryny (Hammer+): a pattern, two colours, an emblem and a trim, seen on the cape and the figure – saved, it goes on at once.
+  await page.locator(thing('designer')).click();
   await page.waitForTimeout(500);
   await count('.cdz-tile.on', 2);
   await count('.cdz-figure canvas', 1);
@@ -3601,128 +3551,21 @@ async function main() {
   await page.locator('.modal-foot .btn.primary').click();
   await page.waitForTimeout(500);
   await count('.modal', 0);
-  await count('.hcape.on[data-cape="design"]', 1);
-  await viewTop('h2', 'Peleryny');
+  await count(thing('design', '.on'), 1);
   await shot('68f4-peleryna-z-kreatora');
-  // Zwierzak (Hammer+): a pet beside the figure (the fox by its foot, a flyer by its shoulder) – left of it from the front, right of it from behind.
-  await wardrobe('extras', 'pet');
-  await page.locator('.hcos[data-cosmetic="fox"]').click();
-  await page.waitForTimeout(400);
-  await count('.hcos.on[data-cosmetic="fox"]', 1);
-  await count('.skin-stage.wide', 1);
-  await noToasts();
-  await viewTop('h2', 'Dodatki');
-  await shot('68g-skorka-zwierzak');
-  await top();
-  await shot('68h-skorka-podglad-ze-zwierzakiem');
-  await fits('Skórka ze zwierzakiem');
-  await page.locator('.hcos[data-cosmetic="babydragon"]').click();
-  await page.waitForTimeout(400);
-  await count('.hcos.on[data-cosmetic="babydragon"]', 1);
-  await noToasts();
-  await top();
-  await shot('68i-skorka-smoczek');
-  await small('68j-skorka-zwierzak-male-okno', async () => {
-    await top();
-    await fits('Skórka ze zwierzakiem, małe okno');
-  });
-  // The trail (Hammer+'s set): particles behind the walking player – on the figure it lies at the feet. Tęcza is not in the set.
-  await wardrobe('extras', 'trail');
-  await count('.hcos.locked[data-cosmetic="rainbow"]', 1);
-  await page.locator('.hcos[data-cosmetic="hearts"]').click();
-  await page.waitForTimeout(400);
-  await count('.hcos.on[data-cosmetic="hearts"]', 1);
-  await noToasts();
-  await page.locator('.hcos[data-cosmetic="hearts"]').evaluate((el) => el.scrollIntoView({ block: 'center' }));
-  await page.waitForTimeout(300);
-  await shot('68k-skorka-smuga-serduszka');
-  await page.locator('.view').evaluate((v) => (v.scrollTop = 0));
-  await page.waitForTimeout(300);
-  await shot('68l-skorka-podglad-ze-smuga');
-  await count('.worn-row.on', 6); // everything: a cape, wings, a halo, a hat, a pet and a trail
-  // Przedmioty with Hammer+: the four of its set are open – a neon sword, an icy pickaxe and a fire bow in the hand;
-  // Szmaragdowy and Kosmiczny stay in the Sklep.
-  for (const [slot, id] of [['sword', 'sword_neon'], ['pickaxe', 'pickaxe_ice'], ['bow', 'bow_fire']]) {
-    await wardrobe('items', slot);
-    await count(`.hcos.locked[data-cosmetic="${id}"], .hcos.locked[data-cosmetic="${slot}_hammer"]`, 0);
-    await count(`.hcos.locked[data-cosmetic="${slot}_cosmic"]`, 1);
-    await page.locator(`.hcos[data-cosmetic="${id}"]`).click();
-    await page.waitForTimeout(300);
-    await count(`.hcos.on[data-cosmetic="${id}"]`, 1);
-  }
-  await count('.items-card .wr-unlock', 1);
-  await count('.worn-row.on', 7);
-  await count('.worn-items .worn-trio .isk-pic:not(.ghost)', 3);
-  await noToasts();
-  await top();
-  await shot('68l2-skorka-przedmioty-hammerplus');
-  // Styl with Hammer+: a title and an entrance of its set are put on – the title stands over the figure too
-  for (const [slot, id] of [['title', 'title_legend'], ['entrance', 'entrance_portal']]) {
-    await wardrobe('styles', slot);
-    await count('.hcos.locked[data-cosmetic]', slot === 'title' ? 16 : 8);
-    await page.locator(`.hcos[data-cosmetic="${id}"]`).click();
-    await page.waitForTimeout(300);
-    await count(`.hcos.on[data-cosmetic="${id}"]`, 1);
-  }
-  await count('.skin-title .ttl-img', 1);
-  await count('.worn-row.on', 8);
-  await noToasts();
-  await wardrobe('styles', 'title');
-  await top();
-  await shot('68l3-skorka-styl-hammerplus');
-  for (const slot of ['title', 'entrance']) {
-    await wardrobe('styles', slot);
-    await page.locator(`.hcos[data-cosmetic="${slot}:none"]`).click();
-    await page.waitForTimeout(250);
-  }
-  for (const slot of ['sword', 'pickaxe', 'bow']) {
-    await wardrobe('items', slot);
-    await page.locator(`.hcos[data-cosmetic="${slot}:none"]`).click();
-    await page.waitForTimeout(250);
-    await count('.hcos.on', 1);
-  }
-  await count('.worn-row.on', 6);
-  await noToasts();
-  await wardrobe('emotes');
-  await count('.hemote.locked[data-emote="wave"], .hemote.locked[data-emote="cheer"]', 0);
-  await count('.hemote.locked[data-emote="floss"], .hemote.locked[data-emote="hug"]', 2);
-  await count('.emotes-card .wr-unlock', 1);
-  await top();
-  await shot('68m-skorka-emotki-hammerplus');
-  for (const slot of ['wings', 'halo', 'hat', 'pet', 'trail']) {
-    await wardrobe('extras', slot);
-    await page.locator(`.hcos[data-cosmetic="${slot}:none"]`).click();
-    await page.waitForTimeout(250);
-    await count('.hcos.on', 1);
-  }
-  await count('.worn-row.on', 1); // the cape stays
-  await count('.skin-stage.wide', 0);
-  await noToasts();
-  await fits('Skórka z Hammer+');
-  await wardrobe('capes');
-  await small('68b-peleryny-hammerplus-male-okno', async () => {
-    await viewTop('h2', 'Peleryny');
-    await fits('Skórka z Hammer+, małe okno');
-  });
-  await small('64b-skorka-zestawy-male-okno', async () => {
-    await wardrobe('skins');
-    await viewTop('h2', 'Zestawy');
-  });
-  await wardrobe('capes');
-  // One's own cape (Hammer+): uploaded, worn at once, shown on the skin from behind – then the switch turns it off.
-  await page.locator('.hcape[data-cape="custom"]').click();
+  // One's own cape (Hammer+): uploaded, worn at once, shown on the figure from behind – then the switch turns it off.
+  await page.locator(thing('custom')).click();
   await page.waitForTimeout(500);
-  await count('.hcape.on[data-cape="custom"]', 1);
+  await count(thing('custom', '.on'), 1);
   await count('.cape-own-acts', 1);
   await noToasts();
-  await viewTop('h2', 'Peleryny');
   await shot('69b-wlasna-peleryna');
   await page.locator('.cape-switch .switch').click();
   await page.waitForTimeout(500);
-  await count('.hcape.on', 0);
-  await page.locator('.hcape[data-cape="gold"]').click();
+  await count('.wd-tile.on', 0);
+  await page.locator(thing('cape/gold')).click();
   await page.waitForTimeout(400);
-  await count('.hcape.on[data-cape="gold"]', 1);
+  await count(thing('cape/gold', '.on'), 1);
   await count('.cape-switch input:checked', 1);
 
   // Hammer+ runs out while the launcher is open: the look and the locks follow at once.
@@ -4791,7 +4634,7 @@ async function main() {
   await count('.plus-acts button:has-text("Mam kod")', 1);
   await page.evaluate(() => (window.__opened = []) && (window.hs.app.openExternal = async (url) => (window.__opened.push(url), true)));
   await page.locator('.plus-acts button', { hasText: 'Kup Hammer+' }).click();
-  await page.waitForFunction(() => document.querySelector('.shop-tab.on')?.dataset.tab === 'hammers' && document.querySelector('.sm-plus-card'), null, { timeout: 10000 }).catch(() => errors.push('Hammer+: „Kup Hammer+” nie otworzyło Sklepu → „Hammer+ i młotki”'));
+  await page.waitForFunction(() => HS.nav.current() === 'money' && document.querySelector('.sm-plus-card'), null, { timeout: 10000 }).catch(() => errors.push('Hammer+: „Kup Hammer+” nie otworzyło Sklepu → „Hammer+ i młotki”'));
   if (await page.evaluate(() => window.__opened.length)) errors.push(`Hammer+: „Kup Hammer+” otwiera ${await page.evaluate(() => window.__opened.join())}`);
   await shot('172-hammerplus-kup');
   await fits('Hammer+ – Kup Hammer+');
@@ -4821,17 +4664,14 @@ async function main() {
 
   /* ── One's own cape without Hammer+: a picture and Kreator peleryny – each bought once for młotki, then used like with Hammer+ ── */
   await page.evaluate(() => window.__wallet({ hammers: 1650 }));
-  await nav('Skórka');
+  await nav('Szafa');
   await wardrobe('capes');
-  await viewTop('h2', 'Peleryny');
-  await count('.hcape-group', 4);
-  await count('.hcape.locked[data-cape="custom"] .hm-amt', 1);
+  await count('.wd-tile.locked[data-thing="custom"] .hm-amt', 1);
   await shot('182-peleryny-wlasne-bez-hammerplus');
   await small('182b-peleryny-wlasne-male-okno', async () => {
-    await viewTop('h2', 'Peleryny');
-    await fits('Peleryny bez Hammer+, małe okno');
+      await fits('Szafa → Peleryny bez Hammer+, małe okno');
   });
-  await page.locator('.hcape[data-cape="custom"]').click();
+  await page.locator('.wd-tile[data-thing="custom"]').click();
   await page.waitForTimeout(500);
   await count('.modal .shop-buy-line', 3);
   await shot('183-wlasna-peleryna-zakup');
@@ -4842,10 +4682,10 @@ async function main() {
   await page.locator('.shop-buy-foot .btn.primary').click(); // „Wgraj obrazek”
   await page.waitForTimeout(600);
   await count('.modal', 0);
-  await count('.hcape.on[data-cape="custom"]', 1);
+  await count('.wd-tile.on[data-thing="custom"]', 1);
   await noToasts();
   // The designer opens for everybody; saving asks for Hammer+ or the purchase – the design waits behind the Sklep's window.
-  await page.locator('.hcape[data-cape="designer"]').click();
+  await page.locator('.wd-tile[data-thing="designer"]').click();
   await page.waitForTimeout(500);
   await page.locator('.cdz-tile[data-id="crown"]').click();
   await count('.cdz-foot .btn', 3);
@@ -4867,11 +4707,10 @@ async function main() {
   await page.locator('.cdz-foot .btn.primary').click();
   await page.waitForTimeout(600);
   await count('.modal', 0);
-  await count('.hcape.on[data-cape="design"]', 1);
-  await count('.hcape.locked[data-cape="custom"], .hcape.locked[data-cape="design"]', 0);
+  await count('.wd-tile.on[data-thing="design"]', 1);
+  await count('.wd-tile.locked[data-thing="custom"], .wd-tile.locked[data-thing="design"]', 0);
   if ((await page.evaluate(() => HS.state.shop?.hammers ?? null)) === 1650) errors.push('Własna peleryna: młotki nie zostały pobrane');
   await noToasts();
-  await viewTop('h2', 'Peleryny');
   await shot('186-peleryny-wlasne-kupione');
 
   /* ── Graj ze znajomymi (e4mc): the button next to GRAJ, the guide that gets the instance ready, the open world ── */
