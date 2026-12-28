@@ -4,13 +4,9 @@ import math
 import numpy as np
 
 import gen_sprays as G
-from gen_sprays import INK, Paint, back_shape, blob, both, cloud, ell, eye_shine, finish, grown, heart_mask, minus, noise, poly, shift, shrunk, spline, splat, star, stroke, turned, union
+from gen_sprays import INK, Paint, back_shape, blob, both, cloud, ell, finish, grown, heart_mask, minus, poly, shift, shrunk, spline, splat, star, stroke, turned, union
 
 SEASON = {'spray_s1phoenix': 1, 'spray_s1forge': 1, 'spray_s2heart': 2, 'spray_s2wolf': 2, 'spray_s3kraken': 3, 'spray_s3shell': 3}
-
-
-def mirror(pts):
-    return pts + [(512 - x, y) for x, y in reversed(pts)]
 
 
 def X(x, s):

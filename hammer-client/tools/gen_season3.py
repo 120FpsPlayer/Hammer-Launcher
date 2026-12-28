@@ -6,7 +6,7 @@ import numpy as np
 
 import gen_season1 as S1
 import season_kit as K
-from season_kit import hexc, ramp, smooth, spline
+from season_kit import ramp, smooth, spline
 
 box = part = lit = flames = glint = spike = Wing = None  # from gen_season, see _bind()
 
@@ -150,12 +150,6 @@ def trident(p, cx, cy, s, mat=GOLD, line=0.5, gem=True):
     p.relief(p.line(P([(-0.14, 0.13), (0.14, 0.13)]), 0.07 * s), mat, 0.66, 0.03 * s, line=line)
     if gem:
         p.light(p.ell(cx, cy + 0.0 * s, 0.06 * s), BIO, 0.7, halo=0.8)
-
-
-def waves(p, y, mat=GOLD, amp=0.35, per=2.0, w=0.3, v=0.72, **kw):
-    n = max(1, round(p.w / per))
-    yy = y + amp * np.abs(np.sin(p.x * math.pi * n / p.w)) * -1
-    p.relief(np.abs(p.y - yy) < w / 2 + 0.05, mat, v, 0.2, **kw)
 
 
 # ───────────────────────────── the wings ─────────────────────────────

@@ -6,7 +6,7 @@ import numpy as np
 
 import gen_season1 as S1
 import season_kit as K
-from season_kit import hexc, ramp, smooth, spline
+from season_kit import ramp, smooth, spline
 
 box = part = lit = flames = glint = spike = Wing = None  # from gen_season, see _bind()
 

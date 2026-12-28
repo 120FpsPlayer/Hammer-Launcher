@@ -10,8 +10,6 @@ A season's file gives items() → { id: item } in the shape of gen_cosmetics.ITE
 places pictures (season_kit.Pic) on the faces of the boxes. An item with "frames" is painted once per frame (t 0…1, a loop): the
 mod gets <id>.png and <id>_f1.png … – who does not know "frames" shows the first one.
 """
-import json
-import math
 import os
 import sys
 
