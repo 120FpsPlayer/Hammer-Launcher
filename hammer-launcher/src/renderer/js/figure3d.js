@@ -930,7 +930,9 @@
     // the pet, beside its player
     if (fig.pet) {
       const P = st.pet;
-      const place2 = M.turn(M.move(M.id(new Float32Array(16)), P.x, fig.pet.item.walks ? FLOOR + (P.y ?? 0) : FLOOR - fig.pet.item.hover * 16 + (P.y ?? 0) - 4, P.z), 0, P.yaw, 0);
+      // (in a room with a place of its own the pet stays there while its player turns)
+      const stays = P.home === undefined ? 0 : P.home - st.yaw - st.spin;
+      const place2 = M.turn(M.move(M.turn(M.id(new Float32Array(16)), 0, stays, 0), P.x, fig.pet.item.walks ? FLOOR + (P.y ?? 0) : FLOOR - fig.pet.item.hover * 16 + (P.y ?? 0) - 4, P.z), 0, P.yaw, 0);
       M.size(place2, P.k ?? 1);
       piece(fig.pet, () => place2);
     }
@@ -1672,7 +1674,7 @@ void main() {
     // (a room may have a place of its own for the pet: in skin pixels from the player, as mount() takes it)
     const pet = names.includes('main') ? room.figures?.pet : null;
     const per = HEIGHT / at.h;
-    return { anchor: inside, yaw: at.yaw ?? 0, light: room.light ?? null, ...(pet && { pet: { x: ((pet.x - at.x) * 16 * per) / 9, z: -((pet.y - at.y) * per) / Math.sin(PITCH), yaw: pet.yaw ?? 0 } }) };
+    return { anchor: inside, yaw: at.yaw ?? 0, light: room.light ?? null, ...(pet && { pet: { x: ((pet.x - at.x) * 16 * per) / 9, z: -((pet.y - at.y) * per) / Math.sin(PITCH), yaw: pet.yaw ?? 0, home: at.yaw ?? 0 } }) };
   }
   /** Where the room's picture (16 : 9, object-fit: cover) lies in the window. */
   function pictureBox() {
