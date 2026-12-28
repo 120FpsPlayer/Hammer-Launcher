@@ -1023,7 +1023,7 @@
           draw();
           // a gift code („Kod-prezent”): młotki, Hammer+ and looks in one window; items on a code with their own pictures.
           // (Hammer+ switched on by it draws this page anew meanwhile – „Do szafy” opens the page that is shown now.)
-          if (res.gift) HS.codeGift.show(res.gift, { picture: giftPicture, onWardrobe: (t) => (t?.kind === 'item' ? open('codes') : open(...HS.skinUi.whereOf(t.kind))) });
+          if (res.gift) HS.codeGift.show(res.gift, { picture: giftPicture, onWardrobe: (t) => (t?.kind === 'item' ? HS.skinUi.open('codes') : HS.skinUi.open(...HS.skinUi.whereOf(t.kind))) });
           else if (res.item) gotDialog(res.item, res.already);
         });
         return undefined;

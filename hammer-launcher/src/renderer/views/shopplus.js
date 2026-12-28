@@ -853,10 +853,10 @@
       clear(
         head,
         h('div', h('h1', 'Hammer+ i młotki'), h('p', 'Wszystko, za co płacisz prawdziwymi pieniędzmi – i kody, które coś dają.')),
-        st ? h('div.actions', h('div.shop-wallet.glass.pill', ui().coins(st.hammers)), h('button.btn.icon', { type: 'button', title: 'Odśwież', 'aria-label': 'Odśwież', onclick: () => reload(true) }, icon('refresh'))) : null,
+        st ? h('div.actions', ui().supportButton(draw), h('div.shop-wallet.glass.pill', ui().coins(st.hammers)), h('button.btn.icon', { type: 'button', title: 'Odśwież', 'aria-label': 'Odśwież', onclick: () => reload(true) }, icon('refresh'))) : null,
       );
       if (!signed) return void clear(body, h('div.card', HS.empty('store', 'Zaloguj się, żeby wejść do Sklepu', 'Młotki i zakupy są przypisane do Twojego konta Minecraft – po zalogowaniu masz je na każdym komputerze.', h('button.btn.primary', { onclick: () => HS.login() }, icon('user-plus'), 'Zaloguj się kontem Microsoft'))));
-      if (st) return void clear(body, tab({ draw }));
+      if (st) return void clear(body, ui().supportEnded(draw), tab({ draw }));
       if (failed) return void clear(body, h('div.card', HS.empty('warning', 'Sklep jest teraz niedostępny', failed, h('button.btn', { onclick: () => reload(true) }, icon('refresh'), 'Spróbuj ponownie'))));
       return void clear(body, h('div.skeleton', { style: { height: '420px' } }));
     }

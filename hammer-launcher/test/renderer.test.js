@@ -1046,7 +1046,7 @@ ui('Samouczek after the update: once more, „nowy” on the first card – „W
     assert.match(await page.locator('.tour-tip').textContent(), /komputer stacjonarny/);
     // „Pomiń ten rozdział”: straight to the next chapter
     await page.locator('.tour-skip-part').click();
-    await until(() => document.querySelector('.tour-title')?.textContent === 'Skórka – Twoja szafa');
+    await until(() => document.querySelector('.tour-title')?.textContent === 'Szafa');
     assert.equal(await part(), 'Wygląd i Sklep');
     await page.keyboard.press('Escape');
     await until(() => !document.querySelector('.tour'));
@@ -1184,7 +1184,7 @@ async function consentAndPay(page) {
 /** Which slide of the banner is on (its offer id), from the page. */
 const slideOn = () => document.querySelector('.shop-banner .sb-slide.on')?.dataset.offer ?? null;
 
-ui('Sklep: the featured offers turn in the banner of the Witryna's dock with dots, stop under the mouse and stand still for reduced motion; no Hammer+ pill in the title bar', async () => {
+ui('Sklep: the featured offers turn in the banner in the dock of the Witryna with dots, stop under the mouse and stand still for reduced motion; no Hammer+ pill in the title bar', async () => {
   await withLauncher({ patch: [quickTurns, () => (window.__featuredOffers = 3)] }, async ({ page, nav, until }) => {
     assert.equal(await page.locator('#tb-plus').count(), 0, 'the title bar has no Hammer+ button');
     await nav('Sklep');
