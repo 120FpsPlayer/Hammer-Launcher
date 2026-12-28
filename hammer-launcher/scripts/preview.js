@@ -2675,7 +2675,7 @@ async function main() {
     window.__plus(true);
     window.__emit('plus:restored', window.__plusStatus());
   });
-  await page.waitForSelector('.plus-badge', { timeout: 5000 }).catch(() => null);
+  await page.waitForSelector('.plus-badge', { timeout: 20000 }).catch(() => null);
   await count('.plus-badge', 1);
   await page.waitForTimeout(400);
   await shot('43b-hammerplus-wrocil-sam-z-konta');
@@ -2825,17 +2825,17 @@ async function main() {
   await count('.wd-tile.k-emote', 27);
   await count('.wd-tile.k-emote.locked', 23);
   await count('.wd-tile.k-emote .wd-duo', 3);
-  await page.waitForFunction(() => document.querySelectorAll('.wd-tile .hemote-ico.has-fig canvas.emote-still').length === 27, null, { timeout: 10000 }).catch(() => errors.push('Szafa → Emotki: nie każda emotka ma figurkę'));
+  await page.waitForFunction(() => document.querySelectorAll('.wd-tile .hemote-ico.has-fig canvas.emote-still').length === 27, null, { timeout: 30000 }).catch(() => errors.push('Szafa → Emotki: nie każda emotka ma figurkę'));
   await shot('48b3-szafa-emotki-bez-hammerplus');
   await page.locator(thing('emote/shrug')).click();
-  await page.waitForSelector('.modal .emote-view .shop-stage.live .emote-canvas', { timeout: 10000 }).catch(() => errors.push('Szafa → Emotki: emotka nie gra w oknie'));
+  await page.waitForSelector('.modal .emote-view .shop-stage.live .emote-canvas', { timeout: 30000 }).catch(() => errors.push('Szafa → Emotki: emotka nie gra w oknie'));
   await page.waitForTimeout(900);
   await count('.modal .emote-view .emote-name', 1);
   await count('.modal .emote-view .shop-buy-own', 1);
   await shot('48b8-szafa-emotka-gra');
   await closeModal();
   await page.locator(thing('emote/highfive')).click();
-  await page.waitForSelector('.modal .emote-view .emote-stage.duo .emote-canvas', { timeout: 10000 }).catch(() => errors.push('Szafa → Emotki: emotka w duecie nie gra w oknie'));
+  await page.waitForSelector('.modal .emote-view .emote-stage.duo .emote-canvas', { timeout: 30000 }).catch(() => errors.push('Szafa → Emotki: emotka w duecie nie gra w oknie'));
   await page.waitForTimeout(1500);
   await count('.modal .emote-view .emote-name', 2);
   await shot('48b9-szafa-emotka-w-duecie-z-botem');
@@ -2910,16 +2910,16 @@ async function main() {
   await page.locator('.shop-tab[data-tab="emote"]').click();
   // Emotki in the Sklep: every tile shows the emote on the player's own skin; its window plays it in a loop – a duo
   // emote together with Hammer Bot, with „Ty” and „Hammer Bot” under the two.
-  await page.waitForFunction(() => document.querySelectorAll('.shop-item .shop-emote.has-fig canvas.emote-still').length === 23, null, { timeout: 10000 }).catch(() => errors.push('Sklep → Emotki: nie każda emotka ma figurkę'));
+  await page.waitForFunction(() => document.querySelectorAll('.shop-item .shop-emote.has-fig canvas.emote-still').length === 23, null, { timeout: 30000 }).catch(() => errors.push('Sklep → Emotki: nie każda emotka ma figurkę'));
   await page.locator('.shop-item[data-key="emote/jacks"]').click();
-  await page.waitForSelector('.modal .shop-stage.live .emote-canvas', { timeout: 10000 }).catch(() => errors.push('Sklep: emotka nie gra w oknie'));
+  await page.waitForSelector('.modal .shop-stage.live .emote-canvas', { timeout: 30000 }).catch(() => errors.push('Sklep: emotka nie gra w oknie'));
   await page.waitForTimeout(1300);
   await count('.modal .shop-stage.live .emote-name', 1);
   await shot('48h3-sklep-okno-emotki');
   await small('48h4-sklep-okno-emotki-male-okno');
   await closeModal();
   await page.locator('.shop-item[data-key="emote/duodance"]').click();
-  await page.waitForSelector('.modal .shop-stage.live .emote-stage.duo .emote-canvas', { timeout: 10000 }).catch(() => errors.push('Sklep: emotka w duecie nie gra w oknie'));
+  await page.waitForSelector('.modal .shop-stage.live .emote-stage.duo .emote-canvas', { timeout: 30000 }).catch(() => errors.push('Sklep: emotka w duecie nie gra w oknie'));
   await page.waitForTimeout(1700);
   await count('.modal .shop-stage.live .emote-name', 2);
   await shot('48h5-sklep-okno-emotki-w-duecie');
@@ -3508,7 +3508,7 @@ async function main() {
     await page.locator(thing(`${slot}/${id}`)).click();
     await page.waitForTimeout(300);
     await count(thing(`${slot}/${id}`, '.on'), 1);
-    await page.locator(`.wd-strip[data-strip="${slot}/${id}"] .btn`).waitFor({ timeout: 5000 }).catch(() => errors.push(`Szafa: pasek rzeczy ${slot}/${id} się nie pokazał`));
+    await page.locator(`.wd-strip[data-strip="${slot}/${id}"] .btn`).waitFor({ timeout: 20000 }).catch(() => errors.push(`Szafa: pasek rzeczy ${slot}/${id} się nie pokazał`));
   }
   for (const [slot, id] of [['sword', 'sword_neon'], ['shield', 'shield_ice']]) {
     await wardrobe('items', slot);
@@ -4705,7 +4705,7 @@ async function main() {
   await count('.plus-acts button:has-text("Mam kod")', 1);
   await page.evaluate(() => (window.__opened = []) && (window.hs.app.openExternal = async (url) => (window.__opened.push(url), true)));
   await page.locator('.plus-acts button', { hasText: 'Kup Hammer+' }).click();
-  await page.waitForFunction(() => HS.nav.current() === 'money' && document.querySelector('.sm-plus-card'), null, { timeout: 10000 }).catch(() => errors.push('Hammer+: „Kup Hammer+” nie otworzyło Sklepu → „Hammer+ i młotki”'));
+  await page.waitForFunction(() => HS.nav.current() === 'money' && document.querySelector('.sm-plus-card'), null, { timeout: 30000 }).catch(() => errors.push('Hammer+: „Kup Hammer+” nie otworzyło Sklepu → „Hammer+ i młotki”'));
   if (await page.evaluate(() => window.__opened.length)) errors.push(`Hammer+: „Kup Hammer+” otwiera ${await page.evaluate(() => window.__opened.join())}`);
   await shot('172-hammerplus-kup');
   await fits('Hammer+ – Kup Hammer+');
@@ -5173,7 +5173,7 @@ async function main() {
   await page.locator('.shot').first().click();
   await page.waitForTimeout(300);
   await page.locator('.lb-top button', { hasText: 'Edytuj' }).click();
-  await page.waitForSelector('.se-stage.ready', { timeout: 15000 }).catch(() => {}); // the picture is decoded – slow on a busy machine
+  await page.waitForSelector('.se-stage.ready', { timeout: 30000 }).catch(() => {}); // the picture is decoded – slow on a busy machine
   await page.waitForTimeout(300);
   await count('.se-stage.ready', 1);
   await shot('316-edytor-zrzutu');

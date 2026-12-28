@@ -44,7 +44,7 @@ const ui = (name, walk) => walks.push([name, walk]);
  */
 async function withLauncher({ patch = null, arg = null, width = 1240, height = 780, lang = 'pl', calm = true } = {}, walk) {
   const page = await browser.newPage({ viewport: { width, height } });
-  page.setDefaultTimeout(10000); // (a step that never comes fails the test soon, not after Playwright's half minute)
+  page.setDefaultTimeout(30000); // (what comes is looked at, not how fast: a slow machine draws the 3D scenes with its processor)
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
@@ -62,7 +62,7 @@ async function withLauncher({ patch = null, arg = null, width = 1240, height = 7
     await page.waitForSelector('#app:not(.booting)');
     const nav = (title, opts) => openPage(page, title, opts);
     /** Waits until fn() – run in the page – answers something true, and returns it. */
-    const until = (fn, value) => page.waitForFunction(fn, value, { timeout: 10000 }).then((handle) => handle.jsonValue());
+    const until = (fn, value) => page.waitForFunction(fn, value, { timeout: 30000 }).then((handle) => handle.jsonValue());
     await walk({ page, nav, until });
     assert.deepEqual(errors, [], 'no errors in the page');
   } finally {

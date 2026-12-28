@@ -37,7 +37,7 @@ const ui = (name, walk) => walks.push([name, walk]);
 /** The launcher's window on the fake launcher; an error in the page's console fails the test. */
 async function withLauncher({ patch = null, width = 1240, height = 780, lang = 'pl', scale = 1 } = {}, walk) {
   const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: scale });
-  page.setDefaultTimeout(10000);
+  page.setDefaultTimeout(30000);
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
@@ -52,7 +52,7 @@ async function withLauncher({ patch = null, width = 1240, height = 780, lang = '
     await page.goto(PAGE, { timeout: 40000 }); // (a machine busy with other things)
     await page.waitForSelector('#app:not(.booting)');
     const nav = (title, opts) => openPage(page, title, opts);
-    const until = (fn, value) => page.waitForFunction(fn, value, { timeout: 10000 }).then((handle) => handle.jsonValue());
+    const until = (fn, value) => page.waitForFunction(fn, value, { timeout: 30000 }).then((handle) => handle.jsonValue());
     await walk({ page, nav, until });
     assert.deepEqual(errors, [], 'no errors in the page');
   } finally {

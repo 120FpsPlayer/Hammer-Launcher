@@ -42,7 +42,7 @@ const ui = (name, walk) => walks.push([name, walk]);
 async function withLauncher({ patch = null, width = 1366, height = 768, lang = 'pl', webgl = true } = {}, walk) {
   if (!webgl) flat ??= await chromium.launch({ args: ['--disable-gpu', '--disable-webgl', '--disable-webgl2', '--disable-3d-apis'] });
   const page = await (webgl ? browser : flat).newPage({ viewport: { width, height } });
-  page.setDefaultTimeout(15000);
+  page.setDefaultTimeout(30000);
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
@@ -56,7 +56,7 @@ async function withLauncher({ patch = null, width = 1366, height = 768, lang = '
     await page.waitForSelector('#app:not(.booting)');
     await page.evaluate(() => HS.figure3d.tune({ quality: 0, slow: true })); // (drawn by the processor: small and rarely)
     const nav = (title, opts) => openPage(page, title, opts);
-    const until = (fn, value) => page.waitForFunction(fn, value, { timeout: 15000 }).then((handle) => handle.jsonValue());
+    const until = (fn, value) => page.waitForFunction(fn, value, { timeout: 30000 }).then((handle) => handle.jsonValue());
     await walk({ page, nav, until });
     assert.deepEqual(errors, [], 'no errors in the page');
   } finally {

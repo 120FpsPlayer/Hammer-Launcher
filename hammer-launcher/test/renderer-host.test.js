@@ -32,7 +32,7 @@ const LINKED = { linked: true, phase: 'online', address: 'ekipa.gl.joinmc.link' 
 let browser = null;
 async function withLauncher({ hosts = [], tunnel = null, zone = 'hammerclient.com', width = 1240, height = 780, lang = 'pl' } = {}, walk) {
   const page = await browser.newPage({ viewport: { width, height } });
-  page.setDefaultTimeout(10000);
+  page.setDefaultTimeout(30000);
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
@@ -47,7 +47,7 @@ async function withLauncher({ hosts = [], tunnel = null, zone = 'hammerclient.co
     await page.waitForSelector('#app:not(.booting)');
     await page.locator('.nav-item[data-page="servers"]').click();
     await page.locator('#subtabs .subtab[data-page="host"]').click();
-    const until = (fn, value) => page.waitForFunction(fn, value, { timeout: 10000 });
+    const until = (fn, value) => page.waitForFunction(fn, value, { timeout: 30000 });
     const tab = (id) => page.locator(`.hub-tab[data-tab="${id}"]`).click();
     await walk({ page, until, tab });
     assert.deepEqual(errors, [], 'no errors in the page');

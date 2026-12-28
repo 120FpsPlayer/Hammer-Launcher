@@ -491,13 +491,14 @@ button.sn-slot{cursor:pointer}
 .rf-extra-head .hm-amt b{display:inline;font-size:13px}
 .rf-extra-ico svg.i{width:19px;height:19px}
 .rf-extra-ico[style]{background:linear-gradient(180deg,color-mix(in srgb,var(--c) 62%,#fff),var(--c))}
-.rf-swatches{display:flex;flex-wrap:wrap;gap:4px}
-.rf-swatches .swatch{width:20px;height:20px;border-radius:7px}
+/* (one line in every window: a narrow card makes the squares a little smaller instead of dropping the last one) */
+.rf-swatches{display:flex;gap:4px}
+.rf-swatches .swatch{flex:0 1 20px;min-width:0;width:auto;height:auto;aspect-ratio:1;border-radius:7px}
 .rf-swatches .swatch.none{display:grid;place-items:center;color:var(--muted);background:rgba(var(--g-foot),.5);border:1px solid rgba(var(--g-edge),.26)}
 .rf-swatches .swatch.none.on{color:var(--text);border-color:var(--accent-hi)}
 .rf-swatches .swatch svg.i{width:9px;height:9px}
-.rf-specks{display:flex;flex-wrap:wrap;gap:4px}
-.rf-speck{width:25px;height:25px;border-radius:9px;display:grid;place-items:center;color:var(--muted);background:rgba(var(--g-foot),.42);border:1px solid rgba(var(--g-edge),.2)}
+.rf-specks{display:flex;gap:4px}
+.rf-speck{flex:0 1 25px;min-width:0;padding:0;aspect-ratio:1;border-radius:9px;display:grid;place-items:center;color:var(--muted);background:rgba(var(--g-foot),.42);border:1px solid rgba(var(--g-edge),.2)}
 .rf-speck svg.i{width:14px;height:14px}
 .rf-speck:hover{color:var(--text);border-color:rgba(var(--g-edge),.5)}
 .rf-speck.on{color:var(--accent-ink);border-color:transparent;background:linear-gradient(180deg,var(--accent-hi),var(--accent3))}
@@ -577,9 +578,9 @@ button.sn-slot{cursor:pointer}
   .rf-extras{grid-template-columns:1.1fr 1.1fr 1.1fr .74fr;gap:9px}
   .rf-extra{padding:9px 10px;gap:8px}
   .rf-swatches{gap:2px}
-  .rf-swatches .swatch{width:16px;height:16px;border-radius:5px}
+  .rf-swatches .swatch{flex-basis:16px;border-radius:5px}
   .rf-specks{gap:2px}
-  .rf-speck{width:20px;height:20px;border-radius:7px}
+  .rf-speck{flex-basis:20px;border-radius:7px}
   .rf-speck svg.i{width:11px;height:11px}
   .rf-engrave .btn{height:26px;font-size:11px}
   .rf-word{height:28px}

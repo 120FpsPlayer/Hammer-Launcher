@@ -29,7 +29,7 @@ const GROUP = `g_${'2'.repeat(16)}`;
 let browser = null;
 async function withChat({ width = 1240, height = 780, lang = 'pl', before = {} } = {}, walk) {
   const page = await browser.newPage({ viewport: { width, height } });
-  page.setDefaultTimeout(8000);
+  page.setDefaultTimeout(30000);
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));

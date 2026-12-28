@@ -128,7 +128,7 @@ const ui = (name, walk) => walks.push([name, walk]);
 async function withLauncher({ patch = null, width = 1240, height = 780, context = {} } = {}, walk) {
   const ctx = await browser.newContext({ viewport: { width, height }, ...context });
   const page = await ctx.newPage();
-  page.setDefaultTimeout(15000);
+  page.setDefaultTimeout(30000);
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
@@ -137,7 +137,7 @@ async function withLauncher({ patch = null, width = 1240, height = 780, context 
     for (const fn of [patch].flat().filter(Boolean)) await page.addInitScript(fn);
     await page.goto(PAGE);
     await page.waitForSelector('#app:not(.booting)');
-    const until = (fn, value) => page.waitForFunction(fn, value, { timeout: 15000 }).then((handle) => handle.jsonValue());
+    const until = (fn, value) => page.waitForFunction(fn, value, { timeout: 30000 }).then((handle) => handle.jsonValue());
     const debug = () => page.evaluate(() => window.HS.emoteFigure.debug());
     /** The Sklep's window of an emote. */
     const openEmote = async (id) => {
