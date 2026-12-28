@@ -4619,6 +4619,7 @@
     { "re": "^Poziom (\\d+) jeszcze przed Tobą – wbijesz go, grając\\.$", "en": "Level $1 is still ahead of you – you win it by playing." },
     { "re": "^Przekuwać można tylko rzeczy, które masz na zawsze\\. „(.+)” kup w Sklepie \\(„Zostaw na zawsze”\\) i wróć tutaj\\.$", "en": "Only things that are yours forever can be reforged. Buy “$1” in the Shop (“Keep forever”) and come back here.", "as": { "1": "t" } },
     { "re": "^Tego nie da się przekuć: „(.+)”\\.$", "en": "This cannot be reforged: “$1”.", "as": { "1": "t" } },
+    { "re": "^Sezon (\\d+) – (.+): poziom (\\d+) z (\\d+)$", "en": "Season $1 – $2: level $3 of $4", "as": { "2": "t" } },
     { "re": "^Tylko w Sezonie (\\d+)$", "en": "Only in Season $1" },
     { "re": "^Do zdobycia do (.+?)\\. Potem mają to tylko ci, którzy to wbili – nie da się tego kupić\\.$", "en": "To be won until $1. After that only those who won it have it – it cannot be bought.", "as": { "1": "date" } },
     { "re": "^Brakuje Ci (.+?) – (\\d+) minut gry na każdy\\.$", "en": "$1 to go – $2 minutes of play each.", "as": { "1": "t" } },
