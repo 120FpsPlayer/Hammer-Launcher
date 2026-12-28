@@ -21,6 +21,14 @@ final class BigWords {
     private static final float SIZE = 21.5f, ROW = 25, BASE = 27;
     private static final double LEAD = 260, GLIDE = 420, WAKE = 130;
 
+    /** Takes in how much room there is; in steps, so a neighbour that grows by a digit does not move the words. */
+    void room(float free) {
+        float now = Math.max(240, Math.min(WIDTH, (float) Math.floor(free / 20) * 20));
+        if (now == room) return;
+        room = now;
+        source = null; // the lines are put into rows again
+    }
+
     /** One word: where it stands in its row (shares of the letters' size) and when it is sung (shares of the line's time). */
     record Word(String text, int row, float at, float width, float from, float to) {
     }
@@ -38,6 +46,8 @@ final class BigWords {
     }
 
     double at;
+    /** How wide the lines may be: less than {@link #WIDTH} when something stands beside the words. */
+    private float room = WIDTH;
     private Music.Song song;
     private List<Music.Line> source;
     private float unit;
@@ -71,7 +81,7 @@ final class BigWords {
     private void lay(Line line) {
         List<Word> words = words(line.verse.text);
         line.ours = Font.BOLD.covers(line.verse.text);
-        float gap = line.ours ? 0.31f : 0.5f, room = (WIDTH - 16) / SIZE, all = 0;
+        float gap = line.ours ? 0.31f : 0.5f, room = (this.room - 16) / SIZE, all = 0;
         float[] width = new float[words.size()];
         for (int i = 0; i < width.length; i++) all += (width[i] = measure(words.get(i).text(), line.ours)) + (i > 0 ? gap : 0);
         int cut = width.length; // the first word of the second row
@@ -140,7 +150,7 @@ final class BigWords {
         Draw d = s.d;
         float size = 8.6f * s.k;
         boolean ours = Font.MEDIUM.covers(text);
-        String t = ours ? d.ellipsis(text, (WIDTH - 60) * s.k, size, Font.MEDIUM) : text;
+        String t = ours ? d.ellipsis(text, (room - 60) * s.k, size, Font.MEDIUM) : text;
         int px = MusicStage.gamePx(size);
         float tw = ours ? d.textWidth(t, size, Font.MEDIUM) : d.g.mcTextWidth(t) * px;
         float w = tw + 26 * s.k, h = 17 * s.k, x = s.x(WIDTH / 2) - w / 2, y = s.y(HEIGHT) - h;

@@ -80,7 +80,8 @@ public final class GlassPictures {
             pl.hammershop.client.core.Music.direct = true;
             for (int[] at : new int[][] {{0, 51_600}, {1, 49_750}, {2, 58_900}}) {
                 pl.hammershop.client.core.Music.put(pl.hammershop.client.core.Music.sample(), at[1], true);
-                Set<String> wanted = Set.of("fps", "ping", "coords", "target", "nowplaying", "lyrics");
+                Set<String> wanted = new java.util.HashSet<>(Set.of("fps", "ping", "coords", "target", "nowplaying", "lyrics"));
+                if (what.contains("crowd")) wanted.addAll(Set.of("minimap", "clock", "potions", "compass"));
                 for (Module m : Modules.ALL) m.setEnabled(wanted.contains(m.id));
                 Java2DGfx g = null;
                 for (int i = 0; i < 14; i++) {

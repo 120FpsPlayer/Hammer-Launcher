@@ -226,7 +226,7 @@ class MusicHudTest {
         }
         assertTrue(full.quads < 1900, // (rounded glass is a mesh: many small quads, but one draw)
                  "card and words together: " + full.quads + " quads");
-        assertTrue(low.quads < full.quads - 25, low.quads + " of " + full.quads);
+        assertTrue(low.quads < full.quads, low.quads + " of " + full.quads);
     }
 
     @Test

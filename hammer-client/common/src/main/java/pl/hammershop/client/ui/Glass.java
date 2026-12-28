@@ -41,11 +41,14 @@ public final class Glass {
         return on();
     }
 
-    /** Something saves the computer's strength: no blur then, only tinted glass. */
+    /**
+     * Something saves the computer's strength – „Tryb turbo”, „Słaby komp / laptop”, the graphics „Słaby komputer”: no blur
+     * then, only tinted glass. („Maks. FPS” keeps it: one picture of 480 × 270 a frame is nothing a strong card would feel.)
+     */
     public static boolean saving() {
         Config c = Hammer.config();
         if (c == null) return true;
-        return c.turbo || "low".equals(c.graphics) || "fps".equals(c.graphics) || Modules.turbo != null && Modules.turbo.enabled();
+        return c.turbo || "low".equals(c.graphics) || Modules.turbo != null && Modules.turbo.enabled();
     }
 
     /** The blur the platform should make now, 1 … {@link #BLUR_STEPS}; 0 = none is wanted. */
