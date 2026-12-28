@@ -402,9 +402,10 @@ ui('A page left open past the end of an edition: the podium and the open window 
   await withLauncher({}, async ({ page, nav, until }) => {
     await nav('Sklep');
     await until(() => document.querySelectorAll('.shop-podium.figured').length === 3);
-    // this computer's clock is an hour behind: the website's end is an hour and three seconds ahead of it
+    // this computer's clock is an hour behind: the website's end is an hour and fifteen seconds ahead of it (a window opens in several on
+    // a machine that draws with its processor, and the button has to be seen before the end)
     await page.evaluate(() => {
-      const st = window.__limited({ 'wings/galaxy': { until: Date.now() + 3_603_000 } });
+      const st = window.__limited({ 'wings/galaxy': { until: Date.now() + 3_615_000 } });
       window.__emit('hammers:update', { ...st, skew: 3_600_000 });
       window.__asked = 0;
       const refresh = window.hs.hammers.refresh;
@@ -412,7 +413,7 @@ ui('A page left open past the end of an edition: the podium and the open window 
       HS.shopUi.itemDialog('wings/galaxy');
     });
     await page.locator('.modal .btn.primary', { hasText: 'Kup za' }).waitFor();
-    await page.locator('.modal .lim-box.over').waitFor();
+    await page.locator('.modal .lim-box.over').waitFor({ timeout: 40_000 });
     assert.equal(await page.locator('.modal .btn', { hasText: 'Kup za' }).count(), 0);
     assert.equal(await page.locator('.shop-plate[data-key="wings/galaxy"]').count(), 0, 'off the podium too');
     assert.equal(await page.evaluate(() => window.__asked), 0, 'before the Sklep was asked');
