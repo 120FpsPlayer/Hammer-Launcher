@@ -16,7 +16,7 @@ import java.util.Map;
  */
 public enum Font {
     MEDIUM("medium", 18, 36),
-    BOLD("bold", 18, 36, 72);
+    BOLD("bold", 18, 36, 72, 144);
 
     private final Atlas[] atlases;
 
@@ -29,6 +29,14 @@ public enum Font {
     public Atlas atlas(float realPx) {
         for (Atlas a : atlases) if (a.size >= realPx * 0.9f) return a;
         return atlases[atlases.length - 1];
+    }
+
+    /** The same for this very text: the largest atlas has only letters, digits and what a song's line needs. */
+    public Atlas atlas(float realPx, String text) {
+        Atlas a = atlas(realPx);
+        if (a.size <= 72) return a;
+        for (int i = 0; i < text.length(); i++) if (!a.has.get(text.charAt(i))) return atlas(72);
+        return a;
     }
 
     /**

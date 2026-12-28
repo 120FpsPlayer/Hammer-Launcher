@@ -71,7 +71,7 @@ final class BigWords {
     private void lay(Line line) {
         List<Word> words = words(line.verse.text);
         line.ours = Font.BOLD.covers(line.verse.text);
-        float gap = line.ours ? 0.29f : 0.5f, room = (WIDTH - 16) / SIZE, all = 0;
+        float gap = line.ours ? 0.31f : 0.5f, room = (WIDTH - 16) / SIZE, all = 0;
         float[] width = new float[words.size()];
         for (int i = 0; i < width.length; i++) all += (width[i] = measure(words.get(i).text(), line.ours)) + (i > 0 ? gap : 0);
         int cut = width.length; // the first word of the second row
@@ -215,6 +215,7 @@ final class BigWords {
         float on = MusicStage.soft((float) ((at - from + WAKE * 0.6) / WAKE)), over = MusicStage.soft((float) ((at - to) / 260));
         float hot = on * (1 - over);
         float beat = pulse ? hot * (0.045f + 0.03f * (float) Math.sin(Math.PI * Math.max(0, Math.min(1, (at - from) / Math.max(1, to - from))))) * (0.4f + 0.6f * s.play) : 0;
+        beat = Math.min(beat, 0.17f / Math.max(1f, w.width())); // (a long word must not beat into its neighbours)
         float size = em * (1 + beat), width = w.width() * size, left = x - (width - w.width() * em) / 2;
         if (glows && hot > 0.02f) {
             float g = a * hot * (0.5f + 0.5f * s.play), cx = left + width / 2;
@@ -238,7 +239,7 @@ final class BigWords {
             d.pop();
             return;
         }
-        Font.Atlas atlas = Font.BOLD.atlas(size);
+        Font.Atlas atlas = Font.BOLD.atlas(size, text);
         float z = size / atlas.size, y = middle - size * 0.62f, drop = size * 0.045f;
         // (drawn between whole pixels while it beats, or the letters would tremble)
         d.push();

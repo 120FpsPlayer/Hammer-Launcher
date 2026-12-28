@@ -164,7 +164,7 @@ final class LyricsPainter {
                     int n = r.length();
                     float[] at = new float[n + 1], sung = new float[n + 1];
                     for (int c = 0; c < n; c++) {
-                        at[c + 1] = ours ? at[c] + Font.BOLD.atlas(em).glyph(r.charAt(c))[6] / Font.BOLD.atlas(em).size : s.d.g.mcTextWidth(r.substring(0, c + 1)) / 9.5f;
+                        at[c + 1] = ours ? at[c] + Font.BOLD.atlas(em, r).glyph(r.charAt(c))[6] / Font.BOLD.atlas(em, r).size : s.d.g.mcTextWidth(r.substring(0, c + 1)) / 9.5f;
                         sung[c] = (float) (before / all);
                         before += weight(r.charAt(c));
                     }
@@ -341,7 +341,7 @@ final class LyricsPainter {
 
     private void letters(Row row, float left, float py, float em, float front, float a) {
         Draw d = s.d;
-        Font.Atlas atlas = Font.BOLD.atlas(em);
+        Font.Atlas atlas = Font.BOLD.atlas(em, row.text);
         float z = em / atlas.size, inverse = 1 / z;
         float drop = Math.max(1, Math.round(s.k * 0.42f)) * inverse;
         int n = row.text.length();

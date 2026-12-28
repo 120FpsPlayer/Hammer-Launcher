@@ -530,7 +530,7 @@ public final class Draw {
     // ───────────── text ─────────────
 
     public float textWidth(String text, float size, Font font) {
-        Font.Atlas a = font.atlas(size * unit());
+        Font.Atlas a = font.atlas(size * unit(), text);
         return a.width(text) * size / a.size;
     }
 
@@ -543,7 +543,7 @@ public final class Draw {
     /** Draws text with its line box starting at (x, y). Returns the x after the last glyph. */
     public float text(String text, float x, float y, float size, int argb, Font font) {
         if (text.isEmpty() || (argb >>> 24) == 0) return x;
-        Font.Atlas a = font.atlas(size * unit());
+        Font.Atlas a = font.atlas(size * unit(), text);
         float k = size / a.size;
         push();
         translate(x, y);
