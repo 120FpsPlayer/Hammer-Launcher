@@ -398,7 +398,7 @@
         autoBox,
         h(
           'div.auto',
-          h('div.auto-head', h('span.over', 'Jeden przycisk robi wszystko'), h('h2', 'Jedno kliknięcie – więcej FPS')),
+          h('div.auto-head', h('span.overline', 'Jeden przycisk robi wszystko'), h('h2', 'Jedno kliknięcie – więcej FPS')),
           h('p.muted', `Dla Twojego komputera: ${fmt.mb(r.memoryMb)} RAM, flagi „${jvmTitle(r.jvmPreset)}”, grafika „${gfxTitle(r.optionsPreset)}”${modded ? ` i mody wydajnościowe${turbo ? ' z dodatkami Turbo' : ''}` : ''}.`),
           h('div.auto-acts', btn, h('button.glass-btn', { type: 'button', onclick: () => whyDialog(info) }, icon('info'), 'Dlaczego?')),
         ),

@@ -152,7 +152,7 @@
     if (!main) return null;
     const more = step.spot.slice(1).map(spotOf).filter(Boolean);
     // the tab the step opened, in the menu on the left
-    if (NAV_PAGES.has(step.view) && !main.el.closest('.sidebar')) {
+    if (NAV_PAGES.has(step.view) && !main.el.closest('.sidebar, .titlebar')) {
       const tab = spotOf('.nav-item.active');
       if (tab) more.push(tab);
     }
