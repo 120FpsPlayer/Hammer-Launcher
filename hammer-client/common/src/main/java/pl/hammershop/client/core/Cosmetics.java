@@ -770,6 +770,8 @@ public final class Cosmetics {
                 // a ghost's ragged hem (and its little arms): swaying, streaming back in flight
                 out[3] = (float) (Math.sin(t * TAU / 34 + p.phase) * 0.22 * p.rate + 0.5 * v.amount);
                 out[5] = (float) (Math.sin(t * TAU / 47 + p.phase * 1.7) * 0.16 * p.rate);
+                // a jellyfish swims with its bell: the arms are thrown back a moment after every stroke
+                if ("s3jelly".equals(item.id)) out[3] += 0.34f * p.rate * bell(t - 5 - 3 * p.rate, v.amount);
                 return;
             }
             case TAIL -> {
@@ -855,6 +857,22 @@ public final class Cosmetics {
                         out[5] = (float) (Math.sin(t * TAU / 17) * 0.07);
                         out[1] += (float) (Math.sin(t * TAU / 9) * 0.012);
                     }
+                    case "s1phoenix" -> {
+                        // thrown up a little by every beat of its big wings, its breast into the wind
+                        out[1] += (float) (-Math.sin(v.flap) * 0.03);
+                        out[5] = (float) (Math.sin(t * TAU / 64) * 0.05);
+                        out[4] = (float) lookYaw * 0.4f;
+                        out[3] = v.lean * 0.8f - 0.12f * (1 - a);
+                    }
+                    case "s3jelly" -> {
+                        // the stroke of its bell lifts it; then it sinks slowly until the next one
+                        float b = bell(t, a);
+                        out[1] -= 0.085f * b;
+                        out[6] = 1 - 0.07f * bell(t + 4, a) + 0.03f * b;
+                        out[5] = (float) (Math.sin(t * TAU / 91) * 0.1 * (1 - a));
+                        out[4] = (float) (lookYaw + Math.sin(t * TAU / 173) * 0.3 * (1 - a));
+                        out[3] = v.lean * 1.1f + (float) lookPitch * 0.6f;
+                    }
                     default -> {
                         if ("hover".equals(item.gait)) {
                             // a little machine: it turns to look with its whole self and tips from side to side
@@ -894,6 +912,14 @@ public final class Cosmetics {
             default -> {
             }
         }
+    }
+
+    /** The stroke of a jellyfish's bell (0 … 1): quick together, slowly open again – faster when it follows its player (`amount`). */
+    private static float bell(float ticks, float amount) {
+        double turn = ticks / 40.0;
+        double f = turn - Math.floor(turn);
+        double s = f < 0.24 ? Math.sin(f / 0.24 * Math.PI / 2) : Math.cos((f - 0.24) / 0.76 * Math.PI / 2);
+        return (float) (s * s * (0.75 + 0.25 * amount));
     }
 
     /**

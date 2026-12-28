@@ -1631,6 +1631,10 @@ public final class FabricPlatform implements Platform, Game {
             case "enchant" -> net.minecraft.core.particles.ParticleTypes.ENCHANT;
             case "firework" -> net.minecraft.core.particles.ParticleTypes.FIREWORK;
             case "white_ash" -> net.minecraft.core.particles.ParticleTypes.WHITE_ASH;
+            // the seasons' emotes: drops of fire off the anvil, water and bubbles round a swimmer
+            case "lava" -> net.minecraft.core.particles.ParticleTypes.LAVA;
+            case "splash" -> net.minecraft.core.particles.ParticleTypes.SPLASH;
+            case "bubble_pop" -> net.minecraft.core.particles.ParticleTypes.BUBBLE_POP;
             // the landing wave's and the ambient particles' own (Landing, AmbientParticles)
             case "poof" -> net.minecraft.core.particles.ParticleTypes.POOF;
             //#if MC >= 1.20

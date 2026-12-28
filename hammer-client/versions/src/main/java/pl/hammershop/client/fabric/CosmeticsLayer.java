@@ -145,7 +145,8 @@ public final class CosmeticsLayer extends RenderLayer<AbstractClientPlayer, Play
             // the prop of an emote (a guitar, boxing gloves) – for everybody who plays it, Hammer+ cosmetics or not
             Emotes.Playing emote = FabricPlatform.emoteOf(player);
             if (emote != null && EmoteEffects.holding(emote.id(), emote.seconds(System.currentTimeMillis()))) {
-                item(pose, out, light, model, Cosmetics.item(EmoteEffects.prop(emote.id())), REST, 0, null);
+                Cosmetics.Item prop = EmoteEffects.propItem(emote.id(), worn == null ? null : worn.look());
+                if (prop != null) item(pose, out, light, model, prop, REST, 0, null);
             }
         } catch (RuntimeException e) {
             // a cosmetic must never take the game down: they are switched off for this session instead

@@ -5,7 +5,7 @@ import static pl.hammershop.client.core.Fx.argb;
 import static pl.hammershop.client.core.Fx.mix;
 
 /**
- * The twelve shows of „Wejście z efektem”. Each is a plain function of the time since it began: the same second gives the
+ * The shows of „Wejście z efektem”: twelve and one of every season. Each is a plain function of the time since it began: the same second gives the
  * same picture on every computer, whatever the frames were, nothing is kept between frames and nothing is made anew.
  * A scene writes coloured quads into the frame's pen, never more than its share ({@link #SHARE}); on a slow computer it
  * uses fewer pieces ({@code density}). The pictures of the launcher are drawn by this very code (EntrancePictures).
@@ -13,13 +13,14 @@ import static pl.hammershop.client.core.Fx.mix;
 public final class EntranceScenes {
     /** The ids in the order of the scenes below. */
     static final String[] IDS = {"entrance_lightning", "entrance_portal", "entrance_fireworks", "entrance_confetti", "entrance_hammerfall", "entrance_meteor",
-            "entrance_smoke", "entrance_beam", "entrance_blossom", "entrance_iceburst", "entrance_firepillar", "entrance_glitch"};
+            "entrance_smoke", "entrance_beam", "entrance_blossom", "entrance_iceburst", "entrance_firepillar", "entrance_glitch",
+            "entrance_s1rebirth", "entrance_s2blizzard", "entrance_s3wave"};
     /** How long each lasts (seconds). */
-    private static final float[] LENGTH = {2.9f, 3.3f, 3.7f, 3.7f, 3.3f, 3.3f, 3.1f, 3.4f, 3.6f, 3.3f, 3.3f, 3.1f};
+    private static final float[] LENGTH = {2.9f, 3.3f, 3.7f, 3.7f, 3.3f, 3.3f, 3.1f, 3.4f, 3.6f, 3.3f, 3.3f, 3.1f, 3.8f, 3.7f, 3.7f};
     /** The most vertices one scene writes a frame. */
     public static final int SHARE = 4800;
     /** Its best moment (seconds): the launcher's picture. */
-    private static final float[] BEST = {0.24f, 1.5f, 1.45f, 1.05f, 0.7f, 0.61f, 0.76f, 1.35f, 1.6f, 1.25f, 1.5f, 1.02f};
+    private static final float[] BEST = {0.24f, 1.5f, 1.45f, 1.05f, 0.7f, 0.61f, 0.76f, 1.35f, 1.6f, 1.25f, 1.5f, 1.02f, 1.62f, 2.62f, 1.2f};
 
     // the sounds: {second, sound, volume, pitch, …}
     private static final float[][] CUES = {
@@ -35,6 +36,9 @@ public final class EntranceScenes {
             {0.14f, FxHub.Sounds.GLASS, 0.5f, 0.6f, 1.7f, FxHub.Sounds.GLASS, 0.6f, 1.1f, 1.78f, FxHub.Sounds.GLASS, 0.4f, 1.6f},
             {0.05f, FxHub.Sounds.FIRE, 0.55f, 0.8f, 0.7f, FxHub.Sounds.FIRE, 0.4f, 0.6f, 1.5f, FxHub.Sounds.FIRE, 0.3f, 0.9f},
             {0f, FxHub.Sounds.DING, 0.25f, 0.5f, 0.3f, FxHub.Sounds.DING, 0.25f, 0.7f, 0.6f, FxHub.Sounds.DING, 0.25f, 0.9f, 1.55f, FxHub.Sounds.LEVEL_UP, 0.3f, 1.7f},
+            {0.05f, FxHub.Sounds.HISS, 0.35f, 0.6f, 0.5f, FxHub.Sounds.FIRE, 0.6f, 0.7f, 0.54f, FxHub.Sounds.BOOM, 0.4f, 1.1f, 0.95f, FxHub.Sounds.SWEEP, 0.4f, 0.6f, 1.75f, FxHub.Sounds.SWEEP, 0.35f, 0.5f, 2.45f, FxHub.Sounds.SWEEP, 0.5f, 0.75f, 2.6f, FxHub.Sounds.LAUNCH, 0.4f, 0.8f},
+            {0f, FxHub.Sounds.HISS, 0.45f, 0.5f, 0.45f, FxHub.Sounds.SWEEP, 0.4f, 0.55f, 1.05f, FxHub.Sounds.SWEEP, 0.4f, 0.7f, 1.8f, FxHub.Sounds.GLASS, 0.6f, 0.9f, 1.95f, FxHub.Sounds.DING, 0.3f, 1.3f, 2.3f, FxHub.Sounds.DING, 0.25f, 1.7f, 3.35f, FxHub.Sounds.GLASS, 0.3f, 1.7f},
+            {0.1f, FxHub.Sounds.SWEEP, 0.35f, 0.5f, 0.75f, FxHub.Sounds.HISS, 0.35f, 0.5f, 1.4f, FxHub.Sounds.SWEEP, 0.5f, 0.55f, 1.84f, FxHub.Sounds.BOOM, 0.5f, 0.75f, 1.9f, FxHub.Sounds.HISS, 0.6f, 0.7f, 2.3f, FxHub.Sounds.POP, 0.4f, 1.4f, 2.6f, FxHub.Sounds.POP, 0.3f, 1.7f},
     };
 
     // the scene being written (one thread draws)
@@ -58,6 +62,11 @@ public final class EntranceScenes {
 
     public static int count() {
         return IDS.length;
+    }
+
+    /** The id of a scene. */
+    public static String id(int kind) {
+        return IDS[kind];
     }
 
     /** The scene of an id („entrance_portal”), or -1. */
@@ -117,6 +126,9 @@ public final class EntranceScenes {
             case 9 -> iceburst(t);
             case 10 -> firepillar(t);
             case 11 -> glitch(t);
+            case 12 -> rebirth(t);
+            case 13 -> blizzard(t);
+            case 14 -> bigwave(t);
             default -> {
             }
         }
@@ -1523,5 +1535,463 @@ public final class EntranceScenes {
             flatRing(x, y + 1.05f, z, ok, 0.5f, 2.2f, 0xFF4D8F, 0.6f);
             flatRing(x, y + 1.05f, z, ok - 0.05f, 0.45f, 2.2f, 0x3FE9FF, 0.6f);
         }
+    }
+
+    // ───────────── the seasons' own („Sezon”) ─────────────
+
+    /** The axes of a flat show: s blocks to its right, u up, f towards the camera's first side – from its middle. */
+    private static float px(float s, float f) {
+        return x + rx * s + nx * f;
+    }
+
+    private static float pz(float s, float f) {
+        return z + rz * s + nz * f;
+    }
+
+    /**
+     * A long feather of light from (s, u, f): along (ds, du, df) – a unit direction – `len` long, widest a little past its
+     * middle, a bright quill in it.
+     */
+    private static void feather(float s, float u, float f, float ds, float du, float df, float len, float half, int root, int body, int tip, float alpha) {
+        if (alpha <= 0.01f || len <= 0.02f) return;
+        float m = len * 0.58f, os = -du * half, ou = ds * half;
+        float ax = px(s, f), ay = y + u, az = pz(s, f), bx = px(s + ds * len, f + df * len), by = y + u + du * len, bz = pz(s + ds * len, f + df * len);
+        p.quad(ax, ay, az, px(s + ds * m + os, f + df * m), y + u + du * m + ou, pz(s + ds * m + os, f + df * m), bx, by, bz, px(s + ds * m - os, f + df * m), y + u + du * m - ou, pz(s + ds * m - os, f + df * m),
+                argb(root, alpha), argb(body, alpha * 0.92f), argb(tip, alpha * 0.55f), argb(body, alpha * 0.92f));
+        if (density >= 1) p.line(ax, ay, az, bx, by, bz, half * 0.34f, half * 0.1f, argb(mix(root, 0xFFFFFF, 0.55f), alpha), argb(body, 0));
+    }
+
+    // ───────────── 12 · Odrodzenie (Kuźnia Feniksa) ─────────────
+
+    private static void rebirth(float t) {
+        if (eyes) ahead(3.6f);
+        float gather = smooth(ramp(t, 0f, 0.5f)), lit = t - 0.52f, end = 1 - ramp(t, 3.2f, 3.8f);
+        // the ash: a dark mound with fire in its cracks, more of it blown together from all round
+        float mound = Math.min(1, t * 4) * (1 - ramp(t, 1.2f, 2.6f) * 0.35f) * end;
+        p.layer(0);
+        p.band(x, y + 0.021f, z, 0f, 1.15f, argb(0x100A09, 0.8f * mound), argb(0x140C0A, 0.66f * mound), seg(24), 0, TAU);
+        p.band(x, y + 0.021f, z, 1.15f, 2.2f, argb(0x140C0A, 0.66f * mound), 0x140C0A, seg(24), 0, TAU);
+        for (int i = 0; i < few(10); i++) crack(i + 300, TAU * (i + 0.7f * h(i, 301)) / 10, 0.2f, 1.5f + 1.3f * h(i, 302), out(ramp(t, 0.15f, 0.7f)), 0.045f, 0xFFF0B8, 0xFF6A14, (0.75f + 0.25f * sin(t * 9 + i)) * mound, 0.35f * ramp(t, 0.4f, 0.6f) * (1 - ramp(t, 0.8f, 1.8f)));
+        if (t < 0.66f) {
+            for (int i = 0; i < few(84); i++) {
+                float born = 0.26f * h(i, 303), f = ramp(t, born, born + 0.3f);
+                if (f <= 0 || f >= 1) continue;
+                float a = TAU * h(i, 304) + 3.2f * f * f, r = (3.4f + 1.6f * h(i, 305)) * (1 - f * f), py = 0.08f + (0.2f + 1.7f * h(i, 306)) * sin(f * 3.1f) * 0.8f;
+                p.layer(1 + i % 3);
+                boolean hot = i % 3 == 0;
+                cube(cos(a) * r, py, sin(a) * r, 0.03f + 0.045f * h(i, 307), t * 9 + i, t * 7 + i, hot ? 0xFF8A1E : i % 2 == 0 ? 0x2A2220 : 0x4A3C36, Math.min(1, f * 5));
+            }
+            p.layer(5);
+            halo(x, y + 0.35f, z, 0.6f + 1.5f * gather, 0xFF6A14, 0.65f * gather);
+            halo(x, y + 0.3f, z, 0.7f * gather, 0xFFF0B8, 0.8f * gather);
+            if (lit < 0) return;
+        }
+        // it catches fire
+        float flash = lit < 0.32f ? 1 - lit / 0.32f : 0;
+        p.layer(5);
+        halo(x, y + 1.1f, z, 4.2f, 0xFFB040, 0.75f * flash);
+        halo(x, y + 1.0f, z, 2.0f, 0xFFFFFF, 0.8f * flash * flash);
+        p.layer(2);
+        wave(lit, 0.6f, 5.4f, 0.5f, 0xFFB445, 0.95f);
+        wave(lit - 0.14f, 0.6f, 4.2f, 0.3f, 0xFF5A14, 0.8f);
+        // the shell of ash bursts
+        if (lit < 1.1f) {
+            for (int i = 0; i < few(34); i++) {
+                float a = TAU * h(i, 311), v = 1.6f + 3.2f * h(i, 312), u = 2.2f + 4.6f * h(i, 313), py = 0.5f + u * lit - 5.6f * lit * lit;
+                if (py < 0.03f) continue;
+                p.layer(1 + i % 3);
+                cube(cos(a) * (0.35f + v * lit), py, sin(a) * (0.35f + v * lit), 0.04f + 0.07f * h(i, 314), lit * 8 + i, lit * 6 + i * 2, mix(0xFF9A2E, 0x241A18, ramp(lit, 0f, 0.35f + 0.3f * h(i, 315))), 1 - ramp(lit, 0.75f, 1.1f));
+            }
+        }
+        sparks(38, 316, lit, 0, 0.5f, 0, 4.4f, 6.4f, 1.1f, 9f, 0.034f, 0xFFF6CC, 0xFF5A14);
+        // the phoenix: out of the ground, its wings open, two slow beats – and off into the sky
+        float up = back(ramp(t, 0.55f, 1.2f)), go = ramp(t, 2.45f, 3.25f), fly = go * go, open = Math.max(0, back(ramp(t, 0.86f, 1.4f))) * (1 - 0.32f * fly);
+        float shown = ramp(t, 0.55f, 0.8f) * (1 - ramp(t, 2.95f, 3.25f)), beat = sin((t - 1.4f) * 4.3f) * ramp(t, 1.35f, 1.6f) + 1.35f * sin((t - 2.45f) * 9.5f) * ramp(t, 2.4f, 2.6f);
+        float low = -1.75f + 1.75f * up + 6.2f * fly + 0.08f * sin(t * 3.4f);
+        if (shown > 0.01f) {
+            float back = -0.55f;
+            p.layer(0);
+            halo(px(0, back), y + low + 2.2f, pz(0, back), 3.7f, 0xFF7A1A, 0.5f * shown);
+            halo(px(0, back), y + low + 2.0f, pz(0, back), 1.9f, 0xFFC45A, 0.5f * shown);
+            for (int side = -1; side <= 1; side += 2) {
+                // the arm of the wing: shoulder, elbow, wrist
+                float lift = 0.32f * beat, es = side * (0.42f + 0.62f * open), eu = low + 2.35f + (0.42f + 0.5f * lift) * open, ws = es + side * 0.86f * open, wu = eu + (0.38f + 0.9f * lift) * open;
+                float ef = back - 0.12f * open, wf = back - 0.30f * open;
+                // the long feathers of the hand: a fan from almost straight up to a little below level
+                for (int i = 0; i < 9; i++) {
+                    float f = i / 8f, a = mixed(-1.42f, 1.2f - 1.75f * f + 0.34f * beat * (1 - 0.35f * f) - 0.1f * sin(t * 5f - i), open), len = (1.15f + 1.35f * sin(1.15f + f * 1.5f)) * (0.45f + 0.55f * open);
+                    p.layer(1);
+                    feather(ws - side * 0.05f * i, wu - 0.05f * i, wf, side * cos(a), sin(a), -0.10f, len, 0.17f, 0xFFD25A, i % 2 == 0 ? 0xFF6A14 : 0xF24A0C, 0xB01A06, 0.9f * shown);
+                }
+                // … of the arm, hanging from it
+                for (int i = 0; i < 8; i++) {
+                    float f = i / 7f, a = mixed(-1.5f, -0.62f - 0.72f * f + 0.2f * beat, open), s0 = es + (ws - es) * (1 - f) - side * 0.45f * Math.max(0, f - 0.55f), u0 = eu + (wu - eu) * (1 - f) - 0.25f * Math.max(0, f - 0.55f);
+                    p.layer(2);
+                    feather(s0, u0, back - 0.16f, side * cos(a), sin(a), 0, (1.45f - 0.45f * f) * (0.5f + 0.5f * open), 0.16f, 0xFFE07A, i % 2 == 0 ? 0xFF8A1E : 0xFF6A14, 0xD8300A, 0.92f * shown);
+                }
+                // the small ones over both, gold
+                for (int i = 0; i < 10; i++) {
+                    float f = i / 9f, s0 = f < 0.5f ? ws + (es - ws) * f * 2 : es + (side * 0.22f - es) * (f * 2 - 1), u0 = f < 0.5f ? wu + (eu - wu) * f * 2 : eu + (low + 2.3f - eu) * (f * 2 - 1);
+                    float a = mixed(-1.4f, 0.55f - 1.75f * f + 0.25f * beat, open);
+                    p.layer(3);
+                    feather(s0, u0 + 0.05f, back - 0.05f, side * cos(a), sin(a), 0.05f, 0.68f * (0.55f + 0.45f * open), 0.13f, 0xFFF6CC, 0xFFC23A, 0xFF7A14, shown);
+                }
+                p.layer(4);
+                p.line(px(side * 0.2f, back), y + low + 2.3f, pz(side * 0.2f, back), px(es, ef), y + eu, pz(es, ef), 0.12f, 0.1f, argb(0xFFF0B0, shown), argb(0xFFE08A, shown));
+                p.line(px(es, ef), y + eu, pz(es, ef), px(ws, wf), y + wu, pz(ws, wf), 0.1f, 0.05f, argb(0xFFE08A, shown), argb(0xFFD25A, 0.8f * shown));
+            }
+            // the tail: five plumes in a slow wave, a light at the end of each
+            for (int i = 0; i < 5; i++) {
+                float k = (i - 2) * 0.36f, ps = 0, pu = low + 1.45f, turn = -1.5708f + k;
+                for (int j = 0; j < 6; j++) {
+                    float a = turn + 0.24f * sin(t * 3.6f - j * 0.75f + i) * (0.3f + 0.2f * j) + k * 0.12f * j, l = 0.34f + 0.05f * (2 - Math.abs(i - 2)), qs = ps + cos(a) * l, qu = pu + sin(a) * l;
+                    float w0 = 0.075f + 0.02f * j, al = shown * (1 - 0.09f * j);
+                    p.layer(1);
+                    p.line(px(ps, back - 0.04f * j), y + pu, pz(ps, back - 0.04f * j), px(qs, back - 0.04f * j - 0.04f), y + qu, pz(qs, back - 0.04f * j - 0.04f), w0 * 2.4f, argb(mix(0xFF8A1E, 0xC8240A, j / 6f), 0.6f * al));
+                    p.layer(2);
+                    p.line(px(ps, back - 0.04f * j), y + pu, pz(ps, back - 0.04f * j), px(qs, back - 0.04f * j - 0.04f), y + qu, pz(qs, back - 0.04f * j - 0.04f), w0 * 0.8f, argb(mix(0xFFF0B0, 0xFFA02E, j / 6f), al));
+                    ps = qs;
+                    pu = qu;
+                }
+                p.layer(3);
+                p.glow(px(ps, back - 0.24f), y + pu, pz(ps, back - 0.24f), 0.3f, 0xFFB02E, 0.8f * shown);
+                p.sprite(px(ps, back - 0.24f), y + pu, pz(ps, back - 0.24f), 0.055f, 0.055f, 0.785f + t, argb(0xFFF6CC, shown));
+            }
+            // the body, the head on its bent neck, the beak and a crest of three
+            p.layer(3);
+            float b0 = low + 1.3f, look = 0.10f * sin(t * 2.1f);
+            kite(px(0, back + 0.05f), y + low + 2.0f, pz(0, back + 0.05f), 0, 1, 0, rx, 0, rz, 0.85f, 0.85f, 0.4f, argb(0xFFD25A, shown), argb(0xFF7A14, shown), argb(0xE0400C, 0.7f * shown));
+            p.layer(4);
+            kite(px(0, back + 0.08f), y + low + 2.12f, pz(0, back + 0.08f), 0, 1, 0, rx, 0, rz, 0.55f, 0.6f, 0.2f, argb(0xFFF6CC, shown), argb(0xFFC23A, 0.9f * shown), argb(0xFF8A1E, 0.3f * shown));
+            float hs = look, hu = low + 3.12f;
+            p.line(px(0, back + 0.1f), y + low + 2.6f, pz(0, back + 0.1f), px(hs, back + 0.14f), y + hu, pz(hs, back + 0.14f), 0.24f, 0.18f, argb(0xFFA82E, shown), argb(0xFFC23A, shown));
+            kite(px(hs, back + 0.2f), y + hu + 0.05f, pz(hs, back + 0.2f), 0, 1, 0, rx, 0, rz, 0.26f, 0.26f, 0.21f, argb(0xFFE98A, shown), argb(0xFF9A2E, shown), argb(0xFFC23A, shown));
+            for (int i = -1; i <= 1; i++) feather(hs + i * 0.05f, hu + 0.2f, back + 0.12f, sin(i * 0.42f), cos(i * 0.42f), -0.2f, 0.62f - 0.1f * Math.abs(i), 0.07f, 0xFFF6CC, 0xFF9A1E, 0xE0300C, shown);
+            p.layer(5);
+            kite(px(hs, back + 0.34f), y + hu - 0.04f, pz(hs, back + 0.34f), 0, -1, 0, rx, 0, rz, 0.2f, 0.07f, 0.065f, argb(0xFFF6CC, shown), argb(0xFFD25A, shown), argb(0xFFB02E, shown));
+            for (int side = -1; side <= 1; side += 2) p.sprite(px(hs + side * 0.095f, back + 0.33f), y + hu + 0.08f, pz(hs + side * 0.095f, back + 0.33f), 0.035f, 0.035f, 0.785f, argb(0xFFFFFF, shown));
+            // fire licks off it
+            for (int i = 0; i < few(46); i++) {
+                float life = 0.5f + 0.4f * h(i, 321), g = t / life + h(i, 322);
+                int turn = (int) g;
+                float f = g - turn, q = s(i + turn * 97, 323), al = Math.min(1, f * 8) * (1 - f) * shown;
+                float s0 = q * (0.5f + 2.0f * open * h(i + turn * 97, 324)), u0 = low + 2.1f + 0.75f * Math.abs(q) * open + (h(i + turn * 97, 325) - 0.5f) * 0.8f + 1.1f * f;
+                p.layer(2 + i % 3);
+                kite(px(s0, back - 0.1f), y + u0, pz(s0, back - 0.1f), 0, 1, 0, p.rx, 0, p.rz, 0.30f * (1.2f - f), 0.1f, 0.075f, argb(flame(f + 0.3f), 0), argb(flame(f), 0.7f * al), argb(flame(f * 0.4f), 0.9f * al));
+            }
+        }
+        p.layer(0);
+        pool(4.2f, 0xFF7A1A, 0.5f * ramp(lit, 0f, 0.2f) * (1 - ramp(t, 2.5f, 3.4f)), 0.024f);
+        // embers rise all the while; feathers of light sail down after it has gone
+        for (int i = 0; i < few(60); i++) {
+            float born = 0.55f + 1.9f * h(i, 331), a = t - born;
+            if (a <= 0 || a > 1.3f) continue;
+            float w = TAU * h(i, 332), r = 0.5f + 1.7f * h(i, 333), al = Math.min(1, a * 6) * (1 - a / 1.3f);
+            p.layer(3);
+            p.sprite(x + cos(w + a) * r, y + 0.1f + (1.4f + 1.4f * h(i, 334)) * a, z + sin(w + a) * r, 0.022f + 0.02f * h(i, 335), 0.022f + 0.02f * h(i, 335), a * 4, argb(mix(0xFFF0B0, 0xFF5A14, a / 1.3f), al));
+        }
+        for (int i = 0; i < few(16); i++) {
+            float a = t - 2.75f - 0.3f * h(i, 341);
+            if (a <= 0) continue;
+            float s0 = s(i, 342) * 1.9f + 0.3f * sin(a * 4 + i), u0 = 3.9f + 0.9f * h(i, 343) - (1.7f + 0.8f * h(i, 344)) * a, f0 = s(i, 345) * 1.1f, sway = 0.7f * sin(a * 4 + i);
+            if (u0 < 0.05f) continue;
+            p.layer(3);
+            feather(s0, u0, f0, cos(sway), sin(sway) * 0.6f, 0, 0.42f, 0.075f, 0xFFF6CC, 0xFFA82E, 0xFF5A14, Math.min(1, a * 5) * end);
+        }
+    }
+
+    private static float mixed(float a, float b, float t) {
+        return a + (b - a) * t;
+    }
+
+    // ───────────── 13 · Zamieć (Lodowe Serce) ─────────────
+
+    private static void blizzard(float t) {
+        float end = 1 - ramp(t, 3.15f, 3.7f), grow = out(ramp(t, 0.05f, 0.75f)), storm = ramp(t, 0f, 0.3f) * (1 - ramp(t, 1.75f, 2.1f)), blow = ramp(t, 1.72f, 2.3f), after = t - 1.8f;
+        // frost over the ground, a snowflake of light drawn in it
+        p.layer(0);
+        p.band(x, y + 0.02f, z, 0f, 1.7f * grow, argb(0xDDF6FF, 0.55f * end), argb(0xA9E0FF, 0.42f * end), seg(24), 0, TAU);
+        p.band(x, y + 0.02f, z, 1.7f * grow, 3.3f * grow + 0.01f, argb(0xA9E0FF, 0.42f * end), 0x7FC8FF, seg(24), 0, TAU);
+        float draw = ramp(t, 0.25f, 1.1f), pulse = 0.8f + 0.2f * sin(t * 5);
+        for (int k = 0; k < 6; k++) {
+            float a = TAU * k / 6 + 0.26f, c = cos(a), n = sin(a), l = 2.35f * out(draw);
+            p.layer(1);
+            strip(0, 0, c * l, n * l, 0.03f, 0.16f, 0.1f, argb(0x6FC4FF, 0.6f * end * pulse), argb(0x6FC4FF, 0.35f * end * pulse));
+            p.layer(2);
+            strip(0, 0, c * l, n * l, 0.035f, 0.035f, 0.02f, argb(0xFFFFFF, 0.95f * end), argb(0xE8FBFF, 0.9f * end));
+            for (int j = 0; j < 3; j++) {
+                float at = 0.75f + 0.55f * j, tw = Math.min(1, Math.max(0, l - at) * 2.4f) * (0.72f - 0.15f * j);
+                if (tw <= 0.02f) continue;
+                for (int side = -1; side <= 1; side += 2) {
+                    float b = a + side * 1.05f;
+                    p.layer(2);
+                    strip(c * at, n * at, c * at + cos(b) * tw, n * at + sin(b) * tw, 0.035f, 0.03f, 0.012f, argb(0xFFFFFF, 0.9f * end), argb(0xC4EEFF, 0.75f * end));
+                }
+            }
+        }
+        // the storm: streaks of snow race round, faster near the middle, in two sheets of wind
+        if (storm > 0.01f || blow < 1) {
+            float al = Math.max(storm, 0) * (1 - blow);
+            for (int k = 0; k < 4; k++) {
+                float ox = 0, oy = 0, oz = 0;
+                int n = seg(blow > 0 ? 20 : 30);
+                for (int i = 0; i <= n; i++) {
+                    float f = i / (float) n, a = TAU * k / 4 + f * 7.4f - t * 7.6f, r = 0.95f + 1.0f * f + 0.12f * sin(t * 6 + i) + 2.6f * blow, py = 0.12f + 3.9f * f * grow;
+                    float qx = x + cos(a) * r, qy = y + py, qz = z + sin(a) * r, e = al * sin(Math.min(1, f * 1.1f + 0.05f) * 3.0f);
+                    if (i > 0) {
+                        p.layer(1);
+                        p.line(ox, oy, oz, qx, qy, qz, 0.36f, argb(k % 2 == 0 ? 0xBFE6FF : 0xFFFFFF, 0.42f * e));
+                        if (k % 2 == 0) {
+                            p.layer(2);
+                            p.line(ox, oy, oz, qx, qy, qz, 0.05f, argb(0xFFFFFF, 0.85f * e));
+                        }
+                    }
+                    ox = qx;
+                    oy = qy;
+                    oz = qz;
+                }
+            }
+            for (int i = 0; i < few(120); i++) {
+                float hy = h(i, 401), sp = 6.5f + 4.5f * h(i, 402), r = 0.8f + 1.35f * hy + 0.7f * h(i, 403) + 3.4f * out(blow) * (0.4f + 0.6f * h(i, 404)), a = TAU * h(i, 405) - t * sp * (1 - 0.6f * blow), rise = hy * 0.85f + 0.3f * t * h(i, 406);
+                float py = 0.08f + 4.1f * (rise - (float) Math.floor(rise)) * grow, len = 0.16f + 0.2f * h(i, 407), a1 = a + len, e = al * (0.55f + 0.45f * h(i, 408));
+                p.layer(2 + i % 3);
+                p.line(x + cos(a) * r, y + py, z + sin(a) * r, x + cos(a1) * r, y + py - 0.05f, z + sin(a1) * r, 0.012f, 0.026f, argb(0xBFE6FF, 0), argb(i % 7 == 0 ? 0xFFC4DE : 0xFFFFFF, e));
+            }
+        }
+        // the northern lights open over it when the storm breaks
+        float north = ramp(t, 1.75f, 2.35f) * end;
+        if (north > 0.01f) {
+            for (int k = 0; k < 2; k++) {
+                float os = 0, of = 0, oh = 0;
+                int n = seg(22);
+                for (int i = 0; i <= n; i++) {
+                    float f = i / (float) n * 2 - 1, s0 = f * (2.7f + 0.5f * k), f0 = -1.0f - 0.45f * k + 0.36f * sin(f * 4.2f + t * 1.6f + k * 2), fold = 0.6f + 0.4f * sin(f * 9 - t * 2.4f + k), hh = (1.5f + 0.5f * fold) * north;
+                    if (i > 0) {
+                        float a0 = north * (1 - Math.abs(f) * 0.85f) * (0.38f + 0.3f * fold);
+                        int low = k == 0 ? 0x4CFFC0 : 0xFF7AC0, top = k == 0 ? 0x6A8CFF : 0x9A5CFF;
+                        float base = 2.25f + 0.3f * k;
+                        p.layer(k);
+                        p.quad(px(os, of), y + base, pz(os, of), px(s0, f0), y + base, pz(s0, f0), px(s0, f0), y + base + hh * 0.35f, pz(s0, f0), px(os, of), y + base + oh * 0.35f, pz(os, of), low, low, argb(low, a0), argb(low, a0));
+                        p.quad(px(os, of), y + base + oh * 0.35f, pz(os, of), px(s0, f0), y + base + hh * 0.35f, pz(s0, f0), px(s0, f0), y + base + hh, pz(s0, f0), px(os, of), y + base + oh, pz(os, of), argb(low, a0), argb(low, a0), top, top);
+                    }
+                    os = s0;
+                    of = f0;
+                    oh = hh;
+                }
+            }
+        }
+        // the heart of ice over the head: cut like a gem, a warm light in it, turning
+        float born = Math.max(0, back(ramp(t, 1.82f, 2.25f))) * (1 - smooth(ramp(t, 3.3f, 3.65f)));
+        if (born > 0.02f) {
+            float beat = 1 + 0.07f * Math.max(0, sin(t * 7)) , k = 0.92f * born * beat, turn = 0.75f * sin(t * 1.7f), cu = 2.95f + 0.05f * sin(t * 2.4f), c = cos(turn), n = sin(turn);
+            p.layer(0);
+            halo(x, y + cu, z, 1.7f * born, 0xFF5FA4, 0.5f * end);
+            halo(x, y + cu, z, 0.9f * born, 0xFFD8EA, 0.55f * end);
+            int cuts = 14;
+            for (int side = -1; side <= 1; side += 2) {
+                for (int i = 0; i < cuts; i++) {
+                    float s0 = heartS(i / (float) cuts) * k, u0 = heartU(i / (float) cuts) * k, s1 = heartS((i + 1) / (float) cuts) * k, u1 = heartU((i + 1) / (float) cuts) * k, thick = 0.24f * k * side;
+                    float i0 = 0.52f;
+                    int lit = mix(0x59C2FF, 0xFFFFFF, 0.25f + 0.7f * h(i * 3 + side + 5, 411) * (0.7f + 0.3f * sin(t * 4 + i))), pink = mix(0xFF4F98, 0xFFE2F0, 0.3f + 0.5f * h(i * 5 + side, 412));
+                    // the slanted rim, then the flat of the heart
+                    p.layer(2);
+                    gem(cu, c, n, s0, u0, 0, s1, u1, 0, s1 * i0, u1 * i0, thick, s0 * i0, u0 * i0, thick, argb(lit, 0.9f * end), argb(mix(lit, 0xFF9AC8, 0.35f), 0.85f * end));
+                    p.layer(3);
+                    gem(cu, c, n, s0 * i0, u0 * i0, thick, s1 * i0, u1 * i0, thick, 0, 0.04f, thick * 1.15f, 0, 0.04f, thick * 1.15f, argb(pink, 0.85f * end), argb(0xFFFFFF, 0.9f * end));
+                }
+            }
+            p.layer(5);
+            for (int i = 0; i < 3; i++) twinkle(x + bx * (0.62f - 0.5f * i), y + cu + 0.5f - 0.42f * i, z + bz * (0.62f - 0.5f * i), 0.34f * Math.max(0, sin(t * 3.1f + i * 2)), t * 0.7f, 0xFFFFFF, 0.95f * born * end);
+        }
+        // the storm breaks: a ring of frost runs out, splinters of ice fly
+        if (after > 0) {
+            p.layer(2);
+            wave(after, 0.75f, 5.6f, 0.5f, 0xE8FBFF, 0.95f);
+            wave(after - 0.15f, 0.7f, 4.2f, 0.3f, 0xFF9AC8, 0.7f);
+            p.layer(5);
+            halo(x, y + 1.5f, z, 3.4f, 0xE8FBFF, 0.65f * Math.max(0, 1 - after / 0.35f));
+            for (int i = 0; i < few(26); i++) {
+                float a = TAU * h(i, 421), v = 2.4f + 3f * h(i, 422), py = 1.1f + (1.5f + 3.4f * h(i, 423)) * after - 5.2f * after * after;
+                if (py < 0.05f || after > 1.2f) continue;
+                p.layer(3);
+                orient(a, after * 9 + i, after * 5);
+                box(x + cos(a) * v * after, y + py, z + sin(a) * v * after, 0.025f, 0.13f + 0.09f * h(i, 424), 0.025f, 0xBFE9FF, 0xFFFFFF, 0x8FD0FF, 0.92f * (1 - ramp(after, 0.8f, 1.2f)), 0);
+            }
+        }
+        // and then it only snows
+        for (int i = 0; i < few(90); i++) {
+            float a = t - 1.7f - 0.5f * h(i, 431);
+            if (a <= 0) continue;
+            float r = 2.7f * (float) Math.sqrt(h(i, 432)), w = TAU * h(i, 433), py = 4.3f - (0.9f + 0.9f * h(i, 434)) * a - 1.4f * h(i, 435);
+            if (py < 0.05f) continue;
+            float sz = 0.025f + 0.03f * h(i, 436);
+            p.layer(1 + i % 4);
+            p.sprite(x + cos(w) * r + 0.18f * sin(a * 2.4f + i), y + py, z + sin(w) * r + 0.18f * cos(a * 2.1f + i), sz, sz, a * 1.6f + i, argb(i % 9 == 0 ? 0xFFC4DE : 0xFFFFFF, 0.9f * Math.min(1, a * 4) * end));
+        }
+    }
+
+    /** The outline of a heart, once round (f 0 … 1 from its notch), about one block tall. */
+    private static float heartS(float f) {
+        float a = TAU * f, n = sin(a);
+        return n * n * n * 0.62f;
+    }
+
+    private static float heartU(float f) {
+        float a = TAU * f;
+        return (13 * cos(a) - 5 * cos(2 * a) - 2 * cos(3 * a) - cos(4 * a)) / 26f + 0.08f;
+    }
+
+    /** One facet of the heart: four corners (to the right, up, out of its plane), turned round the vertical by (c, n) at height `cu`. */
+    private static void gem(float cu, float c, float n, float s0, float u0, float d0, float s1, float u1, float d1, float s2, float u2, float d2, float s3, float u3, float d3, int outer, int inner) {
+        p.quad(px(s0 * c - d0 * n, s0 * n + d0 * c), y + cu + u0, pz(s0 * c - d0 * n, s0 * n + d0 * c), px(s1 * c - d1 * n, s1 * n + d1 * c), y + cu + u1, pz(s1 * c - d1 * n, s1 * n + d1 * c),
+                px(s2 * c - d2 * n, s2 * n + d2 * c), y + cu + u2, pz(s2 * c - d2 * n, s2 * n + d2 * c), px(s3 * c - d3 * n, s3 * n + d3 * c), y + cu + u3, pz(s3 * c - d3 * n, s3 * n + d3 * c), outer, outer, inner, inner);
+    }
+
+    // ───────────── 14 · Wielka fala (Królestwo Głębin) ─────────────
+
+    private static void bigwave(float t) {
+        if (eyes) ahead(1.2f);
+        float end = 1 - ramp(t, 3.1f, 3.7f), pool = out(ramp(t, 0f, 0.7f)), rise = smooth(ramp(t, 0.25f, 1.15f)), fall = ramp(t, 1.42f, 1.88f), f2 = fall * fall, crash = t - 1.84f;
+        // the sea over the ground: light plays on it
+        p.layer(0);
+        p.band(x, y + 0.02f, z, 0f, 2.1f * pool, argb(0x0B6FA8, 0.62f * end), argb(0x1493C8, 0.5f * end), seg(26), 0, TAU);
+        p.band(x, y + 0.02f, z, 2.1f * pool, 3.9f * pool + 0.01f, argb(0x1493C8, 0.5f * end), 0x24C0E8, seg(26), 0, TAU);
+        for (int i = 0; i < 3; i++) {
+            float f = (t * 0.55f + i / 3f) % 1;
+            p.layer(1);
+            p.ringOnGround(x, y + 0.03f, z, 0.4f + 3.1f * f * pool, 0.1f, argb(0xBFF8FF, 0.6f * (1 - f) * pool * end), seg(30));
+        }
+        for (int i = 0; i < few(22); i++) {
+            float a = TAU * h(i, 501) + 0.25f * sin(t * 1.3f + i), r = 0.5f + 2.6f * h(i, 502), l = 0.24f + 0.2f * h(i, 503), b = a + 1.2f + 0.7f * sin(t * 1.9f + i * 2);
+            p.layer(2);
+            strip(cos(a) * r, sin(a) * r, cos(a) * r + cos(b) * l, sin(a) * r + sin(b) * l, 0.035f, 0.02f, 0.02f, argb(0xE8FFFF, 0.55f * (0.5f + 0.5f * sin(t * 4 + i * 1.7f)) * pool * end), argb(0x8FF0FF, 0.2f * pool * end));
+        }
+        // the wave: a wall of water round its back, its crest curling over – then it comes down
+        float shown = ramp(t, 0.22f, 0.5f) * (1 - ramp(t, 1.85f, 2.0f));
+        if (shown > 0.01f) {
+            int na = seg(crash > -0.03f ? 16 : 24), nv = 10;
+            float back = (float) Math.atan2(-nz, -nx), span = 1.95f;
+            for (int i = 0; i < na; i++) {
+                float g0 = i / (float) na * 2 - 1, g1 = (i + 1) / (float) na * 2 - 1;
+                for (int j = 0; j < nv; j++) {
+                    float v0 = j / (float) nv, v1 = (j + 1) / (float) nv;
+                    water(back + g0 * span, g0, v0, rise, fall, t, 0);
+                    water(back + g1 * span, g1, v0, rise, fall, t, 3);
+                    water(back + g1 * span, g1, v1, rise, fall, t, 6);
+                    water(back + g0 * span, g0, v1, rise, fall, t, 9);
+                    float flow = 0.5f + 0.5f * sin(g0 * 17 + (float) Math.sin(v0 * 5 - t * 7) * 1.6f), side = 1 - 0.55f * Math.abs(g0 + g1) / 2;
+                    p.layer(1);
+                    p.quad(W[0], W[1], W[2], W[3], W[4], W[5], W[6], W[7], W[8], W[9], W[10], W[11], sea(v0, flow, 0.8f * shown * side), sea(v0, flow * 0.7f, 0.8f * shown * side), sea(v1, flow * 0.7f, 0.86f * shown * side), sea(v1, flow, 0.86f * shown * side));
+                }
+                // foam along the lip, blown off it
+                water(back + (g0 + g1) / 2 * span, (g0 + g1) / 2, 1f, rise, fall, t, 0);
+                float side = 1 - 0.6f * Math.abs(g0 + g1) / 2, puff = 0.2f + 0.14f * h(i + (int) (t * 12) * 31, 511);
+                p.layer(3);
+                p.glow(W[0], W[1], W[2], puff * (0.6f + rise), 0xFFFFFF, 0.85f * shown * side);
+                p.layer(4);
+                for (int k = 0; k < few(3); k++) {
+                    float a = TAU * h(i * 5 + k, 512) + t * 3, w = 0.12f + 0.24f * h(i * 5 + k, 513), drop = (t * (1.4f + h(i * 5 + k, 514)) + h(i * 5 + k, 515)) % 1;
+                    float sz = 0.025f + 0.035f * h(i * 5 + k, 516);
+                    p.sprite(W[0] + cos(a) * w, W[1] + 0.1f - 0.75f * drop * rise, W[2] + sin(a) * w, sz, sz, a, argb(k == 0 ? 0xFFFFFF : 0xBFF4FF, 0.9f * (1 - drop) * shown * side * rise));
+                }
+            }
+        }
+        // it breaks: rings run out, a crown of water stands up, drops fly and rain down
+        if (crash > 0) {
+            float flash = Math.max(0, 1 - crash / 0.3f);
+            p.layer(5);
+            halo(x, y + 0.9f, z, 3.8f, 0xE8FFFF, 0.7f * flash);
+            p.layer(2);
+            wave(crash, 0.8f, 6.2f, 0.65f, 0xFFFFFF, 0.95f);
+            wave(crash - 0.12f, 0.8f, 5.0f, 0.4f, 0x5CE0FF, 0.9f);
+            wave(crash - 0.3f, 0.8f, 3.8f, 0.3f, 0xBFF8FF, 0.7f);
+            float crown = sin(Math.min(1, crash / 0.75f) * 3.1416f);
+            if (crash < 0.75f) {
+                int n = seg(26);
+                for (int i = 0; i < n; i++) {
+                    float a0 = TAU * i / n, a1 = TAU * (i + 1) / n, r = 1.15f + 1.5f * crash, tall = crown * (0.9f + 0.9f * h(i, 521)), a = (a0 + a1) / 2, r1 = r + 0.45f * crown;
+                    p.layer(2);
+                    p.quad(x + cos(a0) * r, y + 0.03f, z + sin(a0) * r, x + cos(a1) * r, y + 0.03f, z + sin(a1) * r, x + cos(a) * r1, y + tall, z + sin(a) * r1, x + cos(a) * r1, y + tall, z + sin(a) * r1,
+                            argb(0x24B8E8, 0.7f), argb(0x24B8E8, 0.7f), argb(0xF4FFFF, 0.95f * crown), argb(0xF4FFFF, 0.95f * crown));
+                    p.layer(3);
+                    p.sprite(x + cos(a) * r1, y + tall, z + sin(a) * r1, 0.045f, 0.045f, a + t * 3, argb(0xFFFFFF, 0.9f * crown));
+                }
+            }
+            sparks(52, 531, crash, 0, 0.3f, 0, 4.6f, 6.6f, 1.15f, 9.5f, 0.045f, 0xFFFFFF, 0x3BC4FF);
+            // two ribbons of water wind up round the player and let go
+            float spout = ramp(crash, 0.15f, 0.6f) * (1 - ramp(t, 2.85f, 3.3f));
+            for (int k = 0; k < 2 && spout > 0.01f; k++) {
+                float ox = 0, oy = 0, oz = 0;
+                int n = seg(30);
+                for (int i = 0; i <= n; i++) {
+                    float f = i / (float) n, a = TAU * k / 2 + f * 6.6f - t * 4.6f, r = 1.0f + 0.22f * sin(f * 9 + t * 5), qx = x + cos(a) * r, qy = y + 0.08f + 2.7f * f * ramp(crash, 0.15f, 0.8f), qz = z + sin(a) * r, e = spout * sin(Math.min(1, f + 0.08f) * 3.0f);
+                    if (i > 0) {
+                        p.layer(1);
+                        p.line(ox, oy, oz, qx, qy, qz, 0.24f, argb(0x1FA8E0, 0.6f * e));
+                        p.layer(2);
+                        p.line(ox, oy, oz, qx, qy, qz, 0.07f, argb(0xD8FCFF, 0.95f * e));
+                    }
+                    ox = qx;
+                    oy = qy;
+                    oz = qz;
+                }
+            }
+            // three fish leap through it
+            for (int i = 0; i < 3; i++) {
+                float f = ramp(crash, 0.05f + 0.16f * i, 0.95f + 0.16f * i);
+                if (f <= 0 || f >= 1) continue;
+                float dir = i == 1 ? -1 : 1, s0 = dir * (-1.9f + 3.8f * f), u0 = 0.2f + (2.3f + 0.4f * i) * 4 * f * (1 - f) * 0.62f, tilt = (float) Math.atan2((2.3f + 0.4f * i) * 0.62f * 4 * (1 - 2 * f), 3.8f), ds = dir * cos(tilt), du = sin(tilt), f0 = 0.75f - 0.3f * i;
+                int skin = i == 1 ? 0xFFB02E : 0x5CE0FF, dark = i == 1 ? 0xE0500C : 0x1470C0;
+                p.layer(4);
+                feather(s0, u0, f0, ds, du, 0, 0.62f, 0.17f, dark, skin, 0xFFFFFF, 1);
+                float flick = 0.5f * sin(t * 26 + i);
+                kite(px(s0, f0), y + u0, pz(s0, f0), -(rx * ds + nx * 0.4f * flick), -du, -(rz * ds + nz * 0.4f * flick), -rx * du, ds, -rz * du, 0.2f, 0.02f, 0.15f, argb(dark, 0.95f), argb(skin, 0.9f), argb(dark, 0.95f));
+            }
+        }
+        // bubbles rise from start to end
+        for (int i = 0; i < few(32); i++) {
+            float life = 1.1f + 0.8f * h(i, 541), g = t / life + h(i, 542), f = g - (float) Math.floor(g), a = TAU * h(i, 543) + 0.3f * sin(t * 2 + i), r = 0.5f + 2.1f * h(i, 544), sz = 0.035f + 0.075f * h(i, 545);
+            float al = Math.min(1, f * 6) * Math.min(1, (1 - f) * 5) * pool * end, qx = x + cos(a) * r, qy = y + 0.1f + 2.9f * f, qz = z + sin(a) * r;
+            p.layer(3);
+            for (int k = 0; k < 6; k++) {
+                float c0 = cos(TAU * k / 6), s0 = sin(TAU * k / 6), c1 = cos(TAU * (k + 1) / 6), s1 = sin(TAU * (k + 1) / 6), in = sz * 0.74f;
+                p.quad(qx + (bx * c0) * sz, qy + s0 * sz, qz + (bz * c0) * sz, qx + bx * c1 * sz, qy + s1 * sz, qz + bz * c1 * sz, qx + bx * c1 * in, qy + s1 * in, qz + bz * c1 * in, qx + bx * c0 * in, qy + s0 * in, qz + bz * c0 * in,
+                        argb(0xE8FFFF, 0.85f * al), argb(0xE8FFFF, 0.85f * al), argb(0x5CE0FF, 0.15f * al), argb(0x5CE0FF, 0.15f * al));
+            }
+            p.layer(4);
+            p.sprite(qx - bx * sz * 0.35f, qy + sz * 0.38f, qz - bz * sz * 0.35f, sz * 0.18f, sz * 0.18f, 0, argb(0xFFFFFF, 0.95f * al));
+        }
+    }
+
+    private static final float[] W = new float[12];
+
+    /**
+     * A point of the wall of water into W at `o`: at the angle `a` round the middle, `side` −1 … 1 along the wave (lower to
+     * its ends), v 0 at the ground … 1 at the lip of the curling crest.
+     */
+    private static void water(float a, float side, float v, float rise, float fall, float t, int o) {
+        float tall = 3.7f * rise * (1 - 0.72f * fall * fall) * (float) Math.pow(Math.max(0, 1 - side * side), 0.45) + 0.12f;
+        float curl = tall * (0.2f + 0.1f * fall), r, u;
+        if (v < 0.6f) {
+            float k = v / 0.6f;
+            u = tall * 0.8f * k;
+            // hollow in front, like a wave that is about to break
+            r = 2.55f + 0.5f * sin(k * 3.1416f) * rise - 0.1f * k;
+        } else {
+            float th = (v - 0.6f) / 0.4f * (2.2f * rise + 1.1f * fall);
+            r = 2.45f - curl + curl * cos(th);
+            u = tall * 0.8f + curl * sin(th);
+        }
+        r -= 1.75f * fall * fall * (0.35f + 0.65f * v);
+        u += 0.05f * sin(side * 14 + t * 8) * v;
+        W[o] = x + cos(a) * r;
+        W[o + 1] = y + Math.max(0.03f, u);
+        W[o + 2] = z + sin(a) * r;
+    }
+
+    /** The colour of the water at height v of the wave: deep below, lit through near the crest, foam on the lip. */
+    private static int sea(float v, float flow, float alpha) {
+        int c = v < 0.55f ? mix(0x07406E, 0x1496CC, v / 0.55f) : v < 0.85f ? mix(0x1496CC, 0x5CE4F4, (v - 0.55f) / 0.3f) : mix(0x5CE4F4, 0xF4FFFF, (v - 0.85f) / 0.15f);
+        return argb(mix(c, 0xD8FCFF, 0.34f * flow * flow), alpha);
     }
 }
