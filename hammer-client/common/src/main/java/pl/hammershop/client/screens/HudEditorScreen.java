@@ -368,10 +368,9 @@ public class HudEditorScreen extends UiScreen {
                 if (!m.enabled() || m.w <= 0) continue;
                 float x = m.left(sw);
                 float y = m.top(sh);
-                if (mx >= x && mx < x + m.scaledW() && my >= y && my < y + m.scaledH()) {
-                    hover = m;
-                    break;
-                }
+                // (a small element that lies on a large one – the words of a song, the title – is the one that is meant)
+                if (mx >= x && mx < x + m.scaledW() && my >= y && my < y + m.scaledH()
+                        && (hover == null || m.scaledW() * m.scaledH() < hover.scaledW() * hover.scaledH() * 0.8f)) hover = m;
             }
         }
         if (ui.pressed && hover != null) {

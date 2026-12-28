@@ -2197,12 +2197,14 @@ class PreviewTest {
             timer.press();
             assertTrue(timer.countdown.running());
             assertTrue(platform.actionBars.stream().anyMatch(t -> t.startsWith("Minutnik: start")), platform.actionBars.toString());
+            Hammer.config().hudFont = "minecraft"; // (its letters are written down by the test's surface)
             Java2DGfx h = hudShot("65-hud-todo-timer");
             assertTrue(h.texts.stream().anyMatch(t -> t.contains("Zadania 1/3")), h.texts.toString());
             assertTrue(h.texts.stream().anyMatch(t -> t.contains("Znajdź wioskę")));
             timer.press();
             assertFalse(timer.countdown.running(), "the key pauses it");
         } finally {
+            Hammer.config().hudFont = "hammer";
             timer.countdown.reset();
             todo.data().enabled = null;
             timer.data().enabled = null;
