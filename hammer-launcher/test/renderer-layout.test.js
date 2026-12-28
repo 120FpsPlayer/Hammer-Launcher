@@ -779,6 +779,7 @@ ui('Graj: the dock with GRAJ, „Wróć do gry”, friends in a game and one car
     await page.locator('.home .play-btn.running', { hasText: 'ZATRZYMAJ' }).waitFor();
     assert.match(await page.locator('.dock-mid').innerText(), /Gra działa/);
     assert.equal(await page.locator('.instance-pick b').textContent(), 'Survival z ekipą');
+    assert.equal(await page.locator('.dock-recent').isVisible(), false, 'the line about the game has the middle of the dock to itself');
     // friends who play: a status line each and „Dołącz”
     assert.ok((await page.locator('.home-friend').count()) >= 1);
     assert.match(await page.locator('.home-friend small').first().textContent(), /^W grze/);
