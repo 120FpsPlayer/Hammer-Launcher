@@ -90,7 +90,7 @@ function information(x, build) {
       `# ${x.E('shield')} Nasz zespół\nLudzie, dzięki którym **${x.brand}** działa.\n` +
         `> ${x.role('founder')} · ${x.role('coowner')} – prowadzą projekt i giveawaye\n> ${x.role('developer')} – tworzy launcher i Hammer Client\n` +
         `> ${x.role('support')} – odpowiada na tickety i pytania\n> ${x.role('tester')} – testuje nowe wersje przed wydaniem\n` +
-        `-# Wszystkie role – ${x.role('hammerPlus', '💎 Hammer+')}, ${x.role('booster', '🚀 Booster')}, ${x.role('partner', '🤝 Partner')}, ${x.role('streamer', '🎥 Streamer')} i role z pingami – opisaliśmy na ${x.ch('roles')}.`,
+        `-# Wszystkie role – ${x.role('hammerPlus', '💎 Hammer+')}, ${x.role('booster', '🚀 Booster')}, ${x.role('partner', '🤝 Partner')}, ${x.role('streamer', '🎥 Streamer')}, ${x.role('collab', '💼 Współpraca')} i role z pingami – opisaliśmy na ${x.ch('roles')}.`,
     ),
   );
   team.addSeparatorComponents(divider());
@@ -302,7 +302,7 @@ function faq(x) {
     [
       'Skąd się biorą inne role?',
       `${x.role('hammerPlus', '💎 Hammer+')} bot daje sam, dopóki działa Twój Hammer+ (wystarczy włączony Discord na komputerze z launcherem). ${x.role('booster', '🚀 Booster')} – sam, zaraz po boostcie serwera. ` +
-        `${x.role('partner', '🤝 Partner')} i ${x.role('streamer', '🎥 Streamer')} – nadaje zespół po ticketcie **Partnerstwo** na ${x.ch('tickets')}. Kto jest kim, zobaczysz na ${x.ch('roles')}.`,
+        `${x.role('partner', '🤝 Partner')} i ${x.role('streamer', '🎥 Streamer')} – nadaje zespół po ticketcie **Partnerstwo** na ${x.ch('tickets')}, a ${x.role('collab', '💼 Współpraca')} – osobom, z którymi robimy coś razem. Kto jest kim, zobaczysz na ${x.ch('roles')}.`,
     ],
   ];
   const list = (pairs) => pairs.map(([q, a]) => `**${x.E('arrow_right')} ${q}**\n> ${a}`).join('\n\n');

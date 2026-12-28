@@ -4,7 +4,7 @@
  * 🤝 Partner and 🎥 Streamer – roles for the people behind our partner servers (the 🤝 PARTNERSTWA category,
  * src/features/partners.js) and for those who stream: our streamers (the 🎥 STREAMERZY category) and the partners with
  * the 🎥 Streamer add-on (src/features/streamers.js). And 🎬 Media (20 December) – creators who post films about us and
- * get a monthly reward (src/features/media.js).
+ * get a monthly reward (src/features/media.js). And 💼 Współpraca (28 December) – everyone else who works with us.
  * Neither gives anything a verified member does not already have (no permissions of their own): they only list those
  * people on their own, above 💎 Hammer+ (🤝 Partner first, 🎥 Streamer under it). The team hands them out by hand. The
  * layout has them (src/builder/layout.launcher.js), so /build only:update makes them too – this makes them the moment
@@ -22,6 +22,7 @@ const KINDS = {
   partner: { legacy: 'partnerRoleId', reason: 'Ranga dla partnerów', log: '🤝 Partner' },
   streamer: { legacy: 'streamerRoleId', reason: 'Ranga dla streamerów – naszych i partnerów, którzy streamują', log: '🎥 Streamer' },
   media: { legacy: 'mediaRoleId', reason: 'Ranga dla twórców Media', log: '🎬 Media' },
+  collab: { legacy: 'collabRoleId', reason: 'Ranga dla osób, z którymi współpracujemy', log: '💼 Współpraca' },
 };
 /** Roles these roles go above, if the server has them (the highest one found wins). */
 const ABOVE = ['hammerPlus', 'loyal', 'customer'];
@@ -55,7 +56,7 @@ async function place(guild, role) {
 }
 
 /**
- * The 🤝 Partner (key 'partner'), 🎥 Streamer ('streamer') or 🎬 Media ('media') role – found by its saved ID or name, made (and placed)
+ * The 🤝 Partner (key 'partner'), 🎥 Streamer ('streamer'), 🎬 Media ('media') or 💼 Współpraca ('collab') role – found by its saved ID or name, made (and placed)
  * when missing. null: not on this server's layout, or no permission.
  */
 async function role(guild, key = ROLE_KEY) {
