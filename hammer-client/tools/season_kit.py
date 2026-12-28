@@ -446,10 +446,6 @@ def glowing(mat, k=4, v=0.62, seed=3, t=0.0, core=True):
     return face
 
 
-def scaled_edges(p, mat, m, w=1):
-    p.fill(p.edge(m, w), mat, 0.8)
-
-
 # ───────────────────────────── feathers, shards, flames – what several things share ─────────────────────────────
 def along(p, m, spine):
     """For the pixels of a mask: how far along a line (0…1), how far beside it (model pixels, signed), as whole pictures."""

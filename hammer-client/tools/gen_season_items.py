@@ -10,9 +10,9 @@ from PIL import Image
 
 import gen_itemskins3d as solid
 import season_kit as K
-from season_kit import ramp, smooth, spline
-from gen_season1 import COPPER, FIRE, GOLD, IRON, LAVA, LEATHER, PLUME, RUBY, STEEL, phoenix
-from gen_season2 import AURORA, DEEP, FROST, ICE, NAVY, PINK, SILVER, SNOW, VIOLET, snowflake
+from season_kit import ramp, spline
+from gen_season1 import FIRE, GOLD, LAVA, LEATHER, PLUME, RUBY, STEEL
+from gen_season2 import AURORA, DEEP, FROST, ICE, NAVY, PINK, SILVER, VIOLET, snowflake
 from gen_season3 import ABYSS, BIO, CORAL, MANTA, PEARL, SCALE, VIOL, scales, trident as sea_sign
 from gen_season3 import GOLD as OLDGOLD
 

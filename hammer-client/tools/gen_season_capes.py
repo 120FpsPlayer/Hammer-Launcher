@@ -10,8 +10,8 @@ from scipy import ndimage as ndi
 
 import season_kit as K
 from season_kit import ramp, smooth, spline
-from gen_season1 import EMBER_SKY, FIRE, GOLD, LAVA, PLUME, STEEL
-from gen_season2 import AURORA, DEEP, FROST, ICE, PINK, SILVER, SNOW, VIOLET, snowflake
+from gen_season1 import FIRE, GOLD, LAVA, PLUME
+from gen_season2 import ICE, PINK, SILVER, SNOW, VIOLET, snowflake
 from gen_season3 import ABYSS, BIO, CORAL, JELLY, MANTA, PEARL, VIOL
 from gen_season3 import GOLD as OLDGOLD
 
