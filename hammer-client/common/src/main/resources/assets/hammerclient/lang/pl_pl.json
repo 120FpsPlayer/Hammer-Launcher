@@ -182,6 +182,7 @@
   "hammerclient.menu.found": "Znalezione",
   "hammerclient.menu.search": "Szukaj modułu…",
   "hammerclient.menu.nothing": "Nie ma takiego modułu",
+  "hammerclient.menu.no_favorites": "Kliknij gwiazdkę na module, żeby był tutaj",
   "hammerclient.menu.options": "Ustawienia modułu",
   "hammerclient.menu.back": "Wróć",
   "hammerclient.menu.no_options": "Ten moduł nie ma dodatkowych ustawień.",

@@ -515,6 +515,7 @@ public final class Ui {
         float h = 16;
         boolean open = st.popup != null && st.popup.id().equals(id);
         if (!open) st.results.remove(id);
+        mark(id, x, y, w, h);
         boolean hot = hover(x, y, w, h);
         float a = hoverAnim(id, hot || open);
         int shown = chroma ? Draw.hsv(time * 0.25f, 0.75f, 1f) : value | 0xFF000000;

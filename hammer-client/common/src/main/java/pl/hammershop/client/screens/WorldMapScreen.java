@@ -87,7 +87,8 @@ public class WorldMapScreen extends UiScreen {
         bx -= 30;
         if (ui.iconButton("wm.in", "plus", bx, 14, 24, Hammer.t("worldmap.zoom_in"))) zoomAt(zoom * 1.5f, mx + mw / 2f, my + mh / 2f, mx, my, mw, mh);
         bx -= 30;
-        if (ui.iconButton("wm.out", "reset", bx, 14, 24, Hammer.t("worldmap.zoom_out"))) zoomAt(zoom / 1.5f, mx + mw / 2f, my + mh / 2f, mx, my, mw, mh);
+        if (ui.iconButton("wm.out", "", bx, 14, 24, Hammer.t("worldmap.zoom_out"))) zoomAt(zoom / 1.5f, mx + mw / 2f, my + mh / 2f, mx, my, mw, mh);
+        d.rrect(bx + 7, 14 + 11.1f, 10, 1.8f, 0.9f, Theme.MUTED);
         float cw = 110;
         if (ui.button("wm.me", Hammer.t("worldmap.center"), "target", bx - cw - 8, 14, cw, 24, Ui.Style.SECONDARY)) center(g);
 

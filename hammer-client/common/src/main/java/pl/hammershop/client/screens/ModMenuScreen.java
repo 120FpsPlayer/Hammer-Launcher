@@ -146,7 +146,7 @@ public class ModMenuScreen extends UiScreen {
             float gw = cw - PANE - GAP;
             grid(ui, cx, py, gw, ph);
             float sx = cx + gw + GAP, sy = py + GAP, sh = ph - 2 * GAP;
-            Glass.on(); // (the pane is a film of light on the window; without glass a darker card)
+            // the pane is a film of light on the window; without glass a darker card
             if (Glass.on()) Glass.pane(d, sx, sy, PANE, sh, 13, 1f);
             else d.panel(sx, sy, PANE, sh, 11, Theme.CARD, Theme.LINE);
             if (editing != null) moduleSettings(ui, sx + 12, sy, PANE - 24, sh, false);
@@ -236,8 +236,8 @@ public class ModMenuScreen extends UiScreen {
     }
 
     /** A category with no modules on this game version (Świat on 1.8.9) is left out, and the favourites while there are none. */
-    private static boolean shownTab(String id) {
-        return count(id) > 0;
+    private boolean shownTab(String id) {
+        return count(id) > 0 || id.equals(FAVORITES) && id.equals(tab);
     }
 
     private void entry(Ui ui, String id, String icon, String label, float px, float y, float row) {
@@ -347,8 +347,8 @@ public class ModMenuScreen extends UiScreen {
         float tileW = (w - TILE_GAP * (cols - 1)) / cols;
         int rows = (list.size() + cols - 1) / cols;
         if (list.isEmpty()) {
-            d.icon("search", x + w / 2f - 12, top + height / 2f - 34, 24, Theme.DIM);
-            d.textCentered(Hammer.t("menu.nothing"), x + w / 2f, top + height / 2f, 10, Theme.MUTED, Font.BOLD);
+            d.icon(searching ? "search" : "star", x + w / 2f - 12, top + height / 2f - 34, 24, Theme.DIM);
+            d.textCentered(Hammer.t(searching || !tab.equals(FAVORITES) ? "menu.nothing" : "menu.no_favorites"), x + w / 2f, top + height / 2f, 10, Theme.MUTED, Font.BOLD);
             return;
         }
         ui.beginScroll("grid", x - 4, top, w + 9, height, rows * (TILE + TILE_GAP) - TILE_GAP + 6);

@@ -182,6 +182,7 @@
   "hammerclient.menu.found": "Found",
   "hammerclient.menu.search": "Search modules…",
   "hammerclient.menu.nothing": "No module like that",
+  "hammerclient.menu.no_favorites": "Click the star on a module to keep it here",
   "hammerclient.menu.options": "Module options",
   "hammerclient.menu.back": "Back",
   "hammerclient.menu.no_options": "This module has no extra options.",
