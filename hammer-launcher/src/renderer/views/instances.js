@@ -485,6 +485,7 @@
         view = id;
         state.settings.instancesView = id;
         api.settings.set({ instancesView: id }).catch(() => {}); // (quietly – the page draws itself)
+        HS.scene?.page('instances');
       }
       stop();
       stop = (view === 'grid' ? drawGrid : drawIsles)(root, toggle) ?? (() => {});
@@ -753,5 +754,6 @@
     /** Whether the official launcher has settings to bring over is asked once – the page asks before it draws. */
     ready: () => HS.officialUi.info().then((o) => (hasOfficialOptions = Boolean(o.options)), () => {}),
   };
-  HS.views.instances = { title: 'Instancje', icon: 'cubes', render };
+  // (behind the cards the picture steps back, behind the islands it is the sky they float in)
+  HS.views.instances = { title: 'Instancje', icon: 'cubes', render, lively: () => state.settings.instancesView !== 'grid' };
 })();

@@ -193,15 +193,15 @@
     moved();
   });
 
-  /** (a view may name its own picture: `scene: 'sezon-2'`, or a function that says which now) */
+  const value = (v) => (typeof v === 'function' ? v() : v);
+  /** (a view may name its own picture: `scene: 'sezon-2'`, or a function that says which now – the same with `lively`) */
   function forPage(id) {
-    const own = HS.views[id]?.scene;
-    return (typeof own === 'function' ? own() : own) ?? PAGES[id] ?? FALLBACK;
+    return value(HS.views[id]?.scene) ?? PAGES[id] ?? FALLBACK;
   }
 
   HS.scene = {
     show,
-    page: (id) => show(forPage(id), { lively: HS.views[id]?.lively ?? LIVELY.has(id) }),
+    page: (id) => show(forPage(id), { lively: value(HS.views[id]?.lively) ?? LIVELY.has(id) }),
     forPage,
     current: () => ({ name: shown, wanted, still: still() }),
     figure,
