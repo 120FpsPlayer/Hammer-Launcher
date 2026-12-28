@@ -6,6 +6,7 @@ import pl.hammershop.client.api.Platform;
 import pl.hammershop.client.core.Reactions;
 import pl.hammershop.client.ui.Draw;
 import pl.hammershop.client.ui.Font;
+import pl.hammershop.client.ui.Glass;
 import pl.hammershop.client.ui.Input;
 import pl.hammershop.client.ui.Theme;
 import pl.hammershop.client.ui.UiScreen;
@@ -29,6 +30,11 @@ public class ReactionsScreen extends UiScreen {
     @Override
     public boolean blursWorld() {
         return false;
+    }
+
+    @Override
+    public boolean hidesHud() {
+        return true;
     }
 
     @Override
@@ -67,9 +73,15 @@ public class ReactionsScreen extends UiScreen {
         // a dark disc with a warm rim, the reactions round it, the one pointed at bigger and lit
         d.glow(cx, cy, r * 1.9f, Draw.alpha(0xFF000000, 0.5f * in));
         d.glow(cx, cy, r * 1.45f, Draw.alpha(Theme.accent(), 0.08f * in));
-        d.circle(cx, cy, r + icon * 0.9f, Draw.alpha(0xFF0E0A07, 0.82f * in));
-        d.ring(cx, cy, r + icon * 0.9f, Draw.alpha(Draw.mix(Theme.LINE_STRONG, Theme.accent(), 0.4f), in));
-        d.ring(cx, cy, r * 0.36f, Draw.alpha(Theme.LINE_STRONG, 0.8f * in));
+        float edge = r + icon * 0.9f, hub = r * 0.36f;
+        if (Glass.on()) {
+            Glass.disc(d, cx, cy, edge, in);
+            d.rrect(cx - edge, cy - edge, 2 * edge, 2 * edge, edge, Draw.alpha(0xFF120A16, 0.22f * in)); // (the bright reactions stand out better)
+        } else {
+            d.circle(cx, cy, edge, Draw.alpha(0xFF0E0A07, 0.82f * in));
+            d.ring(cx, cy, edge, Draw.alpha(Draw.mix(Theme.LINE_STRONG, Theme.accent(), 0.4f), in));
+        }
+        d.frame(cx - hub, cy - hub, 2 * hub, 2 * hub, hub, 1, Draw.alpha(Theme.LINE_STRONG, 0.8f * in));
         for (int k = 0; k < n; k++) {
             String id = Reactions.IDS.get(k);
             float h = ui.hoverAnim("reaction." + k, hovered == k);

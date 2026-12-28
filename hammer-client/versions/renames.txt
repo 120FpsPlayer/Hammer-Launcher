@@ -64,3 +64,6 @@ MC < 1.17 : InputConstants.MOUSE_BUTTON_ -> pl.hammershop.client.fabric.OldKeys.
 MC < 1.17 : InputConstants.PRESS -> pl.hammershop.client.fabric.OldKeys.PRESS
 MC < 1.17 : InputConstants.RELEASE -> pl.hammershop.client.fabric.OldKeys.RELEASE
 MC < 1.17 : InputConstants.MOD_CONTROL -> pl.hammershop.client.fabric.OldKeys.MOD_CONTROL
+# What a frame of the flat screens is made of moved out of the gui package in 26.1.
+MC < 26.1 : net.minecraft.client.renderer.state.gui.GuiRenderState -> net.minecraft.client.gui.render.state.GuiRenderState
+MC < 26.1 : net.minecraft.client.renderer.state.gui.GuiElementRenderState -> net.minecraft.client.gui.render.state.GuiElementRenderState

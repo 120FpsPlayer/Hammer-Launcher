@@ -5,6 +5,7 @@ import pl.hammershop.client.api.Gfx;
 import pl.hammershop.client.module.feature.ChatTweaks;
 import pl.hammershop.client.ui.Draw;
 import pl.hammershop.client.ui.Font;
+import pl.hammershop.client.ui.Glass;
 import pl.hammershop.client.ui.Input;
 import pl.hammershop.client.ui.Theme;
 import pl.hammershop.client.ui.Ui;
@@ -120,7 +121,10 @@ public final class ChatTabsOverlay {
                 float w = d.textWidth(label, size, Font.BOLD) + 10 / s;
                 boolean on = i == tab;
                 boolean hot = ui.hover(x, y, w, h);
-                d.rrect(x, y, w, h, h / 2f, on ? Draw.alpha(Theme.accent(), 0.85f) : hot ? 0xCC2A2A2A : 0xAA000000);
+                if (Glass.on()) {
+                    Glass.plate(d, x, y, w, h, h / 2f, 1f, on ? Theme.accent() & 0xFFFFFF : -1);
+                    if (hot && !on) d.rrect(x, y, w, h, Math.min(h / 2f, Glass.round(h / 2f)), 0x24FFFFFF);
+                } else d.rrect(x, y, w, h, h / 2f, on ? Draw.alpha(Theme.accent(), 0.85f) : hot ? 0xCC2A2A2A : 0xAA000000);
                 d.textIn(label, x + 5 / s, y, h, size, on ? 0xFFFFFFFF : hot ? Theme.TEXT : Theme.MUTED, Font.BOLD);
                 rects[i] = new float[] {x * s, y * s, w * s, h * s};
                 x += w + 3 / s;

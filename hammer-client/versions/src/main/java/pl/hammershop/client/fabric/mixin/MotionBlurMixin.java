@@ -13,5 +13,6 @@ public abstract class MotionBlurMixin {
     private void hammer$motionBlur(CallbackInfo ci) {
         FabricPlatform.motionBlur();
         FabricPlatform.photoFilterPass(); // photo mode's colour filter, over the same picture
+        pl.hammershop.client.fabric.GlassBlur.world(); // … and what our glass shows of it
     }
 }

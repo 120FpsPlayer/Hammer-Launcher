@@ -108,8 +108,12 @@ public final class StreamerMode extends HudModule {
     protected void draw(HudCanvas c) {
         if (!badge.on() && !c.editor) return;
         String text = Lang.t("streamer.badge");
-        float w = c.textWidth(text) + 18;
         float pulse = 0.65f + 0.35f * (float) Math.sin(System.currentTimeMillis() / 400.0);
+        if (c.glass()) {
+            c.banner(text, "streamer", 0xFFFF7A86, 0xFFFFE9EB, 0x9E1226, 0xA0300C10, pulse);
+            return;
+        }
+        float w = c.textWidth(text) + 18;
         c.d.rrect(0, 0, w, 13, 3, 0xA0300C10);
         c.d.circle(7, 6.5f, 2.6f, Draw.alpha(0xFFFF4D5E, pulse));
         c.text(text, 13, 2.5f, 0xFFFFD6DA, true);

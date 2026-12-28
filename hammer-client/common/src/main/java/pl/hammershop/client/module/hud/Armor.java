@@ -46,13 +46,14 @@ public final class Armor extends HudModule {
             maxText = Math.max(maxText, c.textWidth(texts[i]));
         }
         float cellW = 18 + (maxText > 0 ? maxText + 4 : 0);
-        float w = vertical ? cellW + 2 : items.size() * cellW + 2;
-        float h = vertical ? items.size() * 18 + 2 : 20;
+        float pad = c.glass() && background.on() ? 5 : 2; // the first item's distance from the plate's edge
+        float w = (vertical ? cellW : items.size() * cellW) + 2 * pad - 2;
+        float h = (vertical ? items.size() * 18 : 18) + 2 * pad - 2;
         if (background.on()) c.plate(w, h, backgroundColor.get());
         for (int i = 0; i < items.size(); i++) {
             Game.Item it = items.get(i);
-            float x = vertical ? 2 : 2 + i * cellW;
-            float y = vertical ? 2 + i * 18 : 2;
+            float x = vertical ? pad : pad + i * cellW;
+            float y = vertical ? pad + i * 18 : pad;
             c.d.g.item(it.handle(), Math.round(x), Math.round(y));
             if (!texts[i].isEmpty()) {
                 float share = it.damageable() ? (float) it.left() / it.maxDamage() : 1f;

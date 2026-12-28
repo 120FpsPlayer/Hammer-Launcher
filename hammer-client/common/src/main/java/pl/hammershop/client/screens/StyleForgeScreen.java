@@ -12,6 +12,7 @@ import pl.hammershop.client.module.Setting;
 import pl.hammershop.client.module.feature.StyleForge;
 import pl.hammershop.client.ui.Draw;
 import pl.hammershop.client.ui.Font;
+import pl.hammershop.client.ui.Glass;
 import pl.hammershop.client.ui.Input;
 import pl.hammershop.client.ui.Theme;
 import pl.hammershop.client.ui.Ui;
@@ -826,12 +827,16 @@ public final class StyleForgeScreen extends UiScreen {
     }
 
     /**
-     * The glass this screen is made of. (Hammer Client's glass, ui/Glass, has the same four pieces under the same names: once
-     * both are together these are to call it.)
+     * What this screen is made of: Hammer Client's glass ({@link Glass}, as the player set it) – or, in the look „Klasyczny”,
+     * warm dark panels with a light edge.
      */
     private static final class Look {
         /** The window. */
         static void panel(Draw d, float x, float y, float w, float h, float r) {
+            if (Glass.on()) {
+                Glass.panel(d, x, y, w, h, r, 1);
+                return;
+            }
             d.shadow(x, y + 3, w, h, 24, 0x80000000);
             d.rrect(x, y, w, h, r, 0x5CFFFFFF);
             d.rrect(x + 1, y + 1, w - 2, h - 2, r - 1, 0xD62A1D1A);
@@ -841,6 +846,10 @@ public final class StyleForgeScreen extends UiScreen {
 
         /** A lighter sheet lying on the window. */
         static void pane(Draw d, float x, float y, float w, float h, float r) {
+            if (Glass.on()) {
+                Glass.pane(d, x, y, w, h, r, 1);
+                return;
+            }
             d.rrect(x, y, w, h, r, 0x3DFFFFFF);
             d.rrect(x + 1, y + 1, w - 2, h - 2, r - 1, 0xB3241A18);
             d.rgradient(x + 1, y + 1, w - 2, h - 2, r - 1, 0x26FFFFFF, 0x08FFFFFF);
@@ -848,6 +857,10 @@ public final class StyleForgeScreen extends UiScreen {
         }
 
         static void tile(Draw d, float x, float y, float w, float h, float r, float hot) {
+            if (Glass.on()) {
+                Glass.tile(d, x, y, w, h, r, hot, 0);
+                return;
+            }
             d.rrect(x, y, w, h, r, Draw.alpha(0xFFFFFFFF, 0.20f + 0.18f * hot));
             d.rrect(x + 1, y + 1, w - 2, h - 2, r - 1, 0xA62B201F);
             d.rgradient(x + 1, y + 1, w - 2, h - 2, r - 1, Draw.alpha(0xFFFFFFFF, 0.15f + 0.10f * hot), Draw.alpha(0xFFFFFFFF, 0.03f + 0.05f * hot));
@@ -856,11 +869,19 @@ public final class StyleForgeScreen extends UiScreen {
         /** What is picked, in the player's accent. */
         static void chosen(Draw d, float x, float y, float w, float h, float r) {
             d.shadow(x, y + 1, w, h, 7, Draw.alpha(Theme.accent(), 0.35f));
+            if (Glass.on()) {
+                Glass.tile(d, x, y, w, h, r, 0, 1);
+                return;
+            }
             d.rrect(x, y, w, h, r, Draw.alpha(Theme.accentLight(), 0.95f));
             d.rgradient(x + 1, y + 1, w - 2, h - 2, r - 1, Draw.mix(Theme.accent(), 0xFFFFFFFF, 0.10f), Draw.mix(Theme.accentDark(), 0xFF7A3A10, 0.35f));
         }
 
         static void ring(Draw d, float x, float y, float w, float h, float r, int argb) {
+            if (Glass.on()) {
+                d.frame(x - 0.5f, y - 0.5f, w + 1, h + 1, Glass.round(r), 1.5f, argb);
+                return;
+            }
             d.frame(x, y, w, h, r * 0.62f, 1.6f, argb);
             // the corners the frame leaves open
             float o = r * 0.36f;

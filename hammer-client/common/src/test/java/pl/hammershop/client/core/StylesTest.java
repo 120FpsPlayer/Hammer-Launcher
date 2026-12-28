@@ -83,13 +83,15 @@ class StylesTest {
         c.plusActive = true;
         c.plusUntil = 0;
         c.styles = Map.of(Styles.TITLE, "title_pvpking");
+        assertTrue(Titles.on());
+        assertFalse(Hammer.ownNameTag(), "a title over the head brings no nick along: that has its own switch");
+        pl.hammershop.client.module.Modules.ownName.setEnabled(true);
         assertTrue(Hammer.ownNameTag());
-        pl.hammershop.client.module.Modules.titles.settings.stream().filter(s -> s.id.equals("name")).forEach(s -> ((pl.hammershop.client.module.Setting.Bool) s).set(false));
-        assertFalse(Hammer.ownNameTag(), "„Mój nick pod tytułem” off");
-        pl.hammershop.client.module.Modules.titles.settings.stream().filter(s -> s.id.equals("name")).forEach(s -> ((pl.hammershop.client.module.Setting.Bool) s).set(true));
         pl.hammershop.client.module.Modules.streamer.setEnabled(true);
         assertFalse(Hammer.ownNameTag(), "streamer mode hides the nick here too");
         pl.hammershop.client.module.Modules.streamer.setEnabled(false);
+        pl.hammershop.client.module.Modules.ownName.setEnabled(false);
+        assertFalse(Hammer.ownNameTag(), "off is off");
     }
 
     @Test

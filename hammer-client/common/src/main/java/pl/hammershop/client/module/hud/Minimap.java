@@ -6,6 +6,7 @@ import pl.hammershop.client.module.HudCanvas;
 import pl.hammershop.client.module.HudModule;
 import pl.hammershop.client.module.Setting;
 import pl.hammershop.client.ui.Draw;
+import pl.hammershop.client.ui.Glass;
 import pl.hammershop.client.ui.Theme;
 
 import java.util.Arrays;
@@ -71,7 +72,8 @@ public final class Minimap extends HudModule {
     protected void draw(HudCanvas c) {
         float s = size.value();
         int r = Math.round(range.value());
-        float inset = 2;
+        boolean glass = c.glass() && background.on();
+        float inset = glass ? 3.5f : 2;
         float map = s - inset * 2;
         boolean live = c.game.inWorld();
         if (!live && !c.editor) {
@@ -85,9 +87,12 @@ public final class Minimap extends HudModule {
                 double u = c.game.x() - r - texOx;
                 double v = c.game.z() - r - texOz;
                 if (u >= 0 && v >= 0 && u + 2 * r <= texSpan && v + 2 * r <= texSpan) {
-                    c.d.g.image(TEXTURE, Math.round(inset), Math.round(inset), Math.round(map), Math.round(map), (float) u, (float) v, 2 * r, 2 * r, texSpan, texSpan, 0xFFFFFFFF);
+                    if (glass) c.d.picture(TEXTURE, inset, inset, map, map, Glass.round(HudCanvas.corner(s, s)) - inset * 0.6f,
+                            (float) (u / texSpan), (float) (v / texSpan), (float) ((u + 2 * r) / texSpan), (float) ((v + 2 * r) / texSpan), 0xFFFFFFFF);
+                    else c.d.g.image(TEXTURE, Math.round(inset), Math.round(inset), Math.round(map), Math.round(map), (float) u, (float) v, 2 * r, 2 * r, texSpan, texSpan, 0xFFFFFFFF);
                 }
             }
+            if (glass) c.d.frame(inset, inset, map, map, Glass.round(HudCanvas.corner(s, s)) - inset * 0.6f, Math.max(c.d.pixel(), 0.5f), 0x59FFFFFF);
             if (points.on()) waypoints(c, r, inset, map);
         } else {
             // the HUD editor outside a world: an empty grid where the map will be
@@ -104,11 +109,12 @@ public final class Minimap extends HudModule {
             String text = live && pl.hammershop.client.Hammer.streamerCoords() ? pl.hammershop.client.core.Lang.t("streamer.hidden") : live ? (int) Math.floor(c.game.x()) + ", " + (int) Math.floor(c.game.y()) + ", " + (int) Math.floor(c.game.z()) : "120, 64, -340";
             float tw = c.textWidth(text);
             c.d.push();
-            c.d.translate(0, s + 2);
-            if (background.on()) c.plate(s, 12, backgroundColor.get());
-            c.text(text, s / 2f - tw / 2f, 2, 0xFFFFFFFF, true);
+            c.d.translate(0, s + (glass ? 3 : 2));
+            float ph = glass ? 15 : 12;
+            if (background.on()) c.plate(s, ph, backgroundColor.get());
+            c.text(text, s / 2f - tw / 2f, glass ? 3.6f : 2, 0xFFFFFFFF, true);
             c.d.pop();
-            h = s + 14;
+            h = s + ph + (glass ? 3 : 2);
         }
         c.size(s, h);
     }

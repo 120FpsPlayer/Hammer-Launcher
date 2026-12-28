@@ -18,8 +18,10 @@ FONT_DIR = os.path.join(OUT, 'glyphs')  # not "font": the game would read that f
 CHARS = ''.join(chr(c) for c in range(32, 127)) + 'ĄĆĘŁŃÓŚŹŻąćęłńóśźż' + '„”‚’“–—…•·×°±€«»¿¡§' + 'ÄÖÜäöüßÉÈÊéèêÀÁáàÍíÚúÑñÇç' + '←→↑↓✓✕'
 FONTS = [
     ('medium', 'Montserrat_500Medium.ttf', [18, 36]),
-    ('bold', 'Montserrat_700Bold.ttf', [18, 36, 72]),
+    ('bold', 'Montserrat_700Bold.ttf', [18, 36, 72, 144]),
 ]
+# 144 px is for the words of a song on a large screen: letters, digits and what stands in a line of a song
+SONG = " .,!?-–—:;'’\"„”“()…&"
 PAD = 2
 
 
@@ -44,8 +46,8 @@ def font_atlas(name, file, size):
     ascent, descent = font.getmetrics()
     glyphs = []
     for ch in CHARS:
-        if size >= 72 and not (ch.isalnum() or ch in ' .,!?-–:'):
-            continue  # the big atlas is for titles only
+        if size >= 144 and not (ch.isalnum() or ch in SONG):
+            continue
         if not has_glyph(font, ch):
             continue
         x0, y0, x1, y1 = font.getbbox(ch)
@@ -56,7 +58,7 @@ def font_atlas(name, file, size):
             ImageDraw.Draw(img).text((1 - x0, 1 - y0), ch, font=font, fill=255)
         glyphs.append((ch, img, x0 - 1, y0 - 1, font.getlength(ch)))
     # Shelf packing, tallest first.
-    width = 512 if size <= 36 else 1024
+    width = 512 if size <= 36 else 1024 if size <= 72 else 2048
     order = sorted([g for g in glyphs if g[1] is not None], key=lambda g: -g[1].height)
     x = y = PAD
     row = 0

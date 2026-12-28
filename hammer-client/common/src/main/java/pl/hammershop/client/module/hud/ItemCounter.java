@@ -20,7 +20,7 @@ public final class ItemCounter extends HudModule {
     private final Setting.Color backgroundColor = color("background_color", 0x70000000, false);
 
     public ItemCounter() {
-        super("items", "items", false, Anchor.BOTTOM_RIGHT);
+        super("items", "items", Category.COMBAT, false, Anchor.BOTTOM_RIGHT);
             order = 2;
     }
 
@@ -46,13 +46,14 @@ public final class ItemCounter extends HudModule {
         }
         float textW = 0;
         for (Entry e : entries) textW = Math.max(textW, c.textWidth("×" + e.count));
-        float w = 20 + textW + 5;
-        float h = entries.size() * 18 + 2;
+        float pad = c.glass() && background.on() ? 3 : 0;
+        float w = 20 + textW + 5 + 2 * pad;
+        float h = entries.size() * 18 + 2 + 2 * pad;
         if (background.on()) c.plate(w, h, backgroundColor.get());
         for (int i = 0; i < entries.size(); i++) {
             Entry e = entries.get(i);
-            c.d.g.item(e.handle, 2, 2 + i * 18);
-            c.text("×" + e.count, 21, 6 + i * 18, 0xFFFFFFFF, true);
+            c.d.g.item(e.handle, Math.round(2 + pad), Math.round(2 + pad) + i * 18);
+            c.text("×" + e.count, 21 + pad, 6 + pad + i * 18, 0xFFFFFFFF, true);
         }
         c.size(w, h);
     }

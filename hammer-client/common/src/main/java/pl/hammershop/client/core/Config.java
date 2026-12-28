@@ -45,7 +45,9 @@ public final class Config {
     /** At most this many servers per profile. */
     public static final int PROFILE_SERVERS = 20;
 
-    public int version = 2;
+    /** 3: the glass look came (Hammer Client 3.0.5) – see {@link #tidy}. */
+    public static final int VERSION = 3;
+    public int version = VERSION;
     public boolean customMenu = true;
     public boolean pauseButtons = true;
     /**
@@ -81,7 +83,7 @@ public final class Config {
     public boolean welcomed = false;
     public String accent = "orange";
     /** "minecraft" (pixel font) or "hammer" (smooth). */
-    public String hudFont = "minecraft";
+    public String hudFont = "hammer";
     public String profile = "default";
     public Map<String, Profile> profiles = new LinkedHashMap<>();
     /** Size of the whole HUD: every module is drawn this much bigger or smaller (on top of its own size). */
@@ -91,8 +93,18 @@ public final class Config {
     /** The HUD editor: elements catch edges, the centre and each other while dragged; the grid's step in GUI pixels (0 = none). */
     public boolean hudSnap = true;
     public int hudGrid = 0;
-    /** Look of the HUD plates: "classic", or with Hammer+ "glass", "neon", "outline". */
+    /** Look of the HUD plates: "classic" (as „Styl szkła” says), or with Hammer+ "glass" (glass with a glow of the accent), "neon", "outline". */
     public String hudStyle = "classic";
+    /** „Styl szkła” of the HUD and the menus: "light", "dark", "color" or "classic" (the solid look from before) – see ui/Glass. */
+    public String glass = "light";
+    /** How much the world behind the glass is blurred, how see-through it is, how round, how bright its edge, how dark its shadow (0–100). */
+    public int glassBlur = 70;
+    public int glassClear = 55;
+    public int glassRound = 80;
+    public int glassShine = 62;
+    public int glassShadow = 40;
+    /** The colour of the glass (0xRRGGBB); white = clear glass, and „Kolor” then takes the accent. */
+    public int glassColor = 0xFFFFFF;
     /** Picture behind the Hammer menus: "default", or with Hammer+ "night", "aurora", "lava", "gold", "custom" (own picture). */
     public String menuBackground = "default";
     /** Show the Hammer+ capes of other players (their UUIDs are looked up at the shop's server). */
@@ -219,15 +231,62 @@ public final class Config {
         return c;
     }
 
+    private static int percent(int v) {
+        return Math.max(0, Math.min(100, v));
+    }
+
+    /** The glass style that is on; anything this version does not know counts as the light glass. */
+    public String glassInUse() {
+        String g = glass;
+        return "dark".equals(g) || "color".equals(g) || "classic".equals(g) ? g : "light";
+    }
+
+    /** A file written before version 3 comes from the time before the glass: everybody gets it once, with the smooth letters it was drawn with. */
+    private static void toGlass(Config c) {
+        c.version = VERSION;
+        keepDefaults(c);
+        c.glass = "light";
+        c.hudFont = "hammer";
+        c.dirty = true;
+    }
+
+    /**
+     * Until version 3 a few modules changed nothing when they were only switched on (their defaults were the game's own look):
+     * they got defaults one can see. Who had such a module on keeps exactly what they had.
+     */
+    private static final Object[][] OLD_DEFAULTS = {
+            {"outline", "color", 0x66000000L}, {"hitcolor", "color", 0xFFFF0000L}, {"hitcolor", "strength", 0.3}, {"hands", "hand_size", 1.0},
+            {"particles", "particle_amount", 1.0}, {"sounds", "sound_rain", 1.0}, {"clouds", "clouds_mode", "clouds_game"}, {"clouds", "clouds_color", 0xFFFFFFFFL},
+    };
+
+    private static void keepDefaults(Config c) {
+        if (c.profiles == null) return;
+        for (Profile p : c.profiles.values()) {
+            if (p == null || p.modules == null) continue;
+            for (Object[] d : OLD_DEFAULTS) {
+                ModuleData m = p.modules.get((String) d[0]);
+                if (m != null && Boolean.TRUE.equals(m.enabled) && m.values != null) m.values.putIfAbsent((String) d[1], d[2]);
+            }
+        }
+    }
+
     /** What a file may leave out or get wrong (an older version, a hand edit) is filled in; null for an empty file. */
     private static Config tidy(Config c) {
         if (c == null) return null;
+        if (c.version < VERSION) toGlass(c);
         if (c.profiles == null) c.profiles = new LinkedHashMap<>();
         if (c.effectsAt == null) c.effectsAt = new LinkedHashMap<>();
         c.effectsAt.values().removeIf(Objects::isNull);
         c.profiles.values().removeIf(Objects::isNull);
         if (c.accent == null) c.accent = "orange";
-        if (c.hudFont == null) c.hudFont = "minecraft";
+        if (c.hudFont == null) c.hudFont = "hammer";
+        if (c.glass == null) c.glass = "light";
+        c.glassBlur = percent(c.glassBlur);
+        c.glassClear = percent(c.glassClear);
+        c.glassRound = percent(c.glassRound);
+        c.glassShine = percent(c.glassShine);
+        c.glassShadow = percent(c.glassShadow);
+        c.glassColor &= 0xFFFFFF;
         if (c.hudStyle == null) c.hudStyle = "classic";
         if (c.menuBackground == null) c.menuBackground = "default";
         if (!Float.isFinite(c.hudScale)) c.hudScale = 1f;

@@ -204,6 +204,7 @@ public final class Scene {
         // a screen's head and foot hold small text: a soft shade there, so it reads over clouds and the forge's light too
         ui.d.gradient(0, 0, ui.w, 62, 0x8C070403, 0x00070403);
         ui.d.gradient(0, ui.h - 72, ui.w, 72, 0x00070403, 0xB8070403);
+        ui.d.g.glassBehind();
     }
 
     /** One frame of the scene, with the camera on its way to (or at) `place`. */

@@ -85,19 +85,22 @@ public final class ExtraHuds {
             int total = all.isEmpty() ? lines.size() : all.size();
             int left = all.isEmpty() ? open : Todo.open(c.game.worldKey());
             String title = Lang.t("todo.hud", total - left, total);
+            float pad = c.glass() && background.on() ? 4 : 0;
             float width = c.textWidth(title) + 8;
             for (String[] l : lines) width = Math.max(width, Math.min(MAX_WIDTH, c.textWidth(l[0])) + 20);
-            float h = (lines.size() + 1) * HudCanvas.LINE + 6;
+            width += 2 * pad;
+            float h = (lines.size() + 1) * HudCanvas.LINE + 6 + pad;
             if (background.on()) c.plate(width, h, backgroundColor.get());
             int main = accent.argb();
             int text = textColor.argb(0.15f);
-            c.text(title, 4, 3, main, true);
-            float y = 3 + HudCanvas.LINE + 2;
+            if (c.glass() && !accent.changed()) main = pl.hammershop.client.ui.Theme.accentLight();
+            c.text(title, 4 + pad, 3 + pad * 0.5f, main, true);
+            float y = 3 + HudCanvas.LINE + 2 + pad * 0.5f;
             for (String[] l : lines) {
                 boolean done = !l[1].isEmpty();
-                c.d.frame(4, y, 7, 7, 1.5f, 1, done ? Draw.alpha(main, 0.9f) : Draw.alpha(text, 0.7f));
-                if (done) c.d.check(4.5f, y + 0.5f, 6, main);
-                c.text(fit(c, l[0], width - 20), 15, y, done ? Draw.alpha(text, 0.45f) : text, true);
+                c.d.frame(4 + pad, y, 7, 7, pad > 0 ? 2.4f : 1.5f, pad > 0 ? 0.8f : 1, done ? Draw.alpha(main, 0.9f) : Draw.alpha(text, 0.7f));
+                if (done) c.d.check(4.5f + pad, y + 0.5f, 6, main);
+                c.text(fit(c, l[0], width - 20 - 2 * pad), 15 + pad, y, done ? Draw.alpha(text, 0.45f) : text, true);
                 y += HudCanvas.LINE;
             }
             c.size(width, h);
@@ -152,11 +155,7 @@ public final class ExtraHuds {
             if (rang >= 0 && rang < RANG_MS) {
                 String text = Lang.t("timer.done");
                 float pulse = 0.7f + 0.3f * (float) Math.sin(now / 140.0);
-                float w = c.textWidth(text) + 22;
-                c.d.rrect(0, 0, w, 14, 3, 0xA0301C06);
-                c.d.icon("bell", 4, 2.5f, 9, Draw.alpha(Theme.WARN, pulse));
-                c.text(text, 17, 3, Draw.alpha(0xFFFFF0D8, pulse), true);
-                c.size(w, 14);
+                c.banner(text, "bell", Theme.WARN, 0xFFFFF0D8, 0xC98412, 0xA0301C06, pulse);
                 return;
             }
             boolean set = countdown.set();
@@ -165,13 +164,20 @@ public final class ExtraHuds {
             float share = set ? countdown.share(now) : 0.6f;
             String label = Lang.t("hud.timer") + ": ";
             String value = Fmt.clock((left + 999) / 1000) + (set && !countdown.running() ? " " + Lang.t("timer.pause_mark") : "");
-            float w = c.textWidth(label + value) + 8;
-            float h = HudCanvas.LINE + 7;
+            if (c.glass()) {
+                label = Lang.t("hud.timer") + " ";
+                if (!accent.changed()) main = pl.hammershop.client.ui.Theme.accentLight();
+            }
+            float pad = c.glass() && background.on() ? 8 : 4;
+            float w = c.textWidth(label) + c.boldWidth(value, 8) + 2 * pad;
+            float h = HudCanvas.LINE + (pad > 4 ? 12 : 7);
             if (background.on()) c.plate(w, h, backgroundColor.get());
-            float x = c.text(label, 4, 3, main, true);
-            c.text(value, x, 3, textColor.argb(0.15f), true);
-            c.d.fill(4, h - 4, w - 8, 1.5f, 0x40FFFFFF);
-            c.d.fill(4, h - 4, (w - 8) * share, 1.5f, main);
+            float ty = pad > 4 ? 5 : 3, by = h - (pad > 4 ? 6 : 4);
+            float x = c.text(label, pad, ty, main, true);
+            if (c.glass()) c.bold(value, x, ty, 8, textColor.argb(0.15f), true);
+            else c.text(value, x, ty, textColor.argb(0.15f), true);
+            c.d.rrect(pad, by, w - 2 * pad, 1.6f, 0.8f, 0x40FFFFFF);
+            c.d.rrect(pad, by, Math.max(1.6f, (w - 2 * pad) * share), 1.6f, 0.8f, main);
             c.size(w, h);
         }
     }
@@ -209,11 +215,7 @@ public final class ExtraHuds {
             if (!low && !c.editor) return;
             String text = Lang.t("hud.low_food", Fmt.num((low ? c.game.food() : 5) / 2f, 1));
             float pulse = 0.75f + 0.25f * (float) Math.sin(System.currentTimeMillis() / 200.0);
-            float w = c.textWidth(text) + 22;
-            c.d.rrect(0, 0, w, 14, 3, 0xA0382206);
-            c.d.icon("saturation", 4, 2.5f, 9, Draw.alpha(0xFFFFB45A, pulse));
-            c.text(text, 17, 3, Draw.alpha(0xFFFFEBD0, pulse), true);
-            c.size(w, 14);
+            c.banner(text, "saturation", 0xFFFFB45A, 0xFFFFEBD0, 0xB56A14, 0xA0382206, pulse);
         }
     }
 
@@ -254,11 +256,7 @@ public final class ExtraHuds {
             int n = full ? freeSlots(c.game) : 0;
             String text = n <= 0 ? Lang.t("hud.inv_full") : Lang.t("hud.inv_left", n);
             float pulse = 0.75f + 0.25f * (float) Math.sin(System.currentTimeMillis() / 200.0);
-            float w = c.textWidth(text) + 22;
-            c.d.rrect(0, 0, w, 14, 3, 0x90300A0A);
-            c.d.icon("inventory", 4, 2.5f, 9, Draw.alpha(Theme.WARN, pulse));
-            c.text(text, 17, 3, Draw.alpha(0xFFFFE0E0, pulse), true);
-            c.size(w, 14);
+            c.banner(text, "inventory", Theme.WARN, 0xFFFFE0E0, 0xB3261E, 0x90300A0A, pulse);
         }
     }
 }

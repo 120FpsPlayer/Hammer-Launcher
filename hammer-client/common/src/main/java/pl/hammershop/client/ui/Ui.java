@@ -152,8 +152,11 @@ public final class Ui {
         float tw = d.textWidth(tooltip, 8, Font.MEDIUM) + 14;
         float x = Math.min(mx + 10, w - tw - 4);
         float y = Math.min(my + 14, h - 22);
-        d.shadow(x, y, tw, 18, 6, 0x66000000);
-        d.panel(x, y, tw, 18, 5, Theme.PANEL_SOLID, Theme.LINE_STRONG);
+        if (Glass.on()) Glass.panel(d, x, y, tw, 18, 7, 1f);
+        else {
+            d.shadow(x, y, tw, 18, 6, 0x66000000);
+            d.panel(x, y, tw, 18, 5, Theme.PANEL_SOLID, Theme.LINE_STRONG);
+        }
         d.textIn(tooltip, x + 7, y, 18, 8, Theme.TEXT, Font.MEDIUM);
     }
 
@@ -178,22 +181,32 @@ public final class Ui {
         mark(id, x, y, w, h);
         boolean hot = enabled && hover(x, y, w, h);
         float a = hoverAnim(id, hot);
-        float r = Math.min(7, h / 2f);
+        boolean glass = Glass.on();
+        float r = glass ? Math.min(11, h * 0.36f) : Math.min(7, h / 2f);
         int text;
         switch (style) {
             case PRIMARY, HERO -> {
-                if (enabled) d.shadow(x, y + 2, w, h, 5 + 4 * a, Draw.alpha(Theme.accent(), 0.25f + 0.25f * a));
-                d.rgradient(x, y, w, h, r, Draw.mix(Theme.accentLight(), 0xFFFFFFFF, 0.25f * a), Draw.mix(Theme.accentDark(), Theme.accent(), a));
+                if (glass) Glass.bright(d, x, y, w, h, r, a, Theme.accentLight(), Theme.accent(), Theme.accentDark(), enabled);
+                else {
+                    if (enabled) d.shadow(x, y + 2, w, h, 5 + 4 * a, Draw.alpha(Theme.accent(), 0.25f + 0.25f * a));
+                    d.rgradient(x, y, w, h, r, Draw.mix(Theme.accentLight(), 0xFFFFFFFF, 0.25f * a), Draw.mix(Theme.accentDark(), Theme.accent(), a));
+                }
                 if (style == Style.HERO && enabled) Aura.sheen(this, x, y, w, h, r, 1.6f, 1f);
                 text = Theme.INK;
             }
             case DISCORD -> {
-                d.shadow(x, y + 2, w, h, 5 + 4 * a, Draw.alpha(Theme.DISCORD, 0.25f + 0.25f * a));
-                d.rgradient(x, y, w, h, r, Draw.mix(Theme.DISCORD_LIGHT, 0xFFFFFFFF, 0.2f * a), Draw.mix(0xFF4752C4, Theme.DISCORD, a));
+                if (glass) Glass.bright(d, x, y, w, h, r, a, Theme.DISCORD_LIGHT, Theme.DISCORD, 0xFF4752C4, enabled);
+                else {
+                    d.shadow(x, y + 2, w, h, 5 + 4 * a, Draw.alpha(Theme.DISCORD, 0.25f + 0.25f * a));
+                    d.rgradient(x, y, w, h, r, Draw.mix(Theme.DISCORD_LIGHT, 0xFFFFFFFF, 0.2f * a), Draw.mix(0xFF4752C4, Theme.DISCORD, a));
+                }
                 text = 0xFFFFFFFF;
             }
             case DANGER -> {
-                d.panel(x, y, w, h, r, Draw.mix(Theme.CARD, 0xFF4A1C1C, a), Draw.mix(Theme.LINE, Theme.ERR, a));
+                if (glass) {
+                    Glass.tile(d, x, y, w, h, r, 0, 0);
+                    if (a > 0.01f) d.rrect(x, y, w, h, Glass.round(r), Draw.alpha(0xFFE5484D, 0.42f * a));
+                } else d.panel(x, y, w, h, r, Draw.mix(Theme.CARD, 0xFF4A1C1C, a), Draw.mix(Theme.LINE, Theme.ERR, a));
                 text = Draw.mix(Theme.TEXT, 0xFFFFC9C9, a);
             }
             case GHOST -> {
@@ -201,7 +214,8 @@ public final class Ui {
                 text = Draw.mix(Theme.MUTED, Theme.TEXT, a);
             }
             default -> {
-                d.panel(x, y, w, h, r, Draw.mix(Theme.CARD, Theme.CARD_HOVER, a), Draw.mix(Theme.LINE, Theme.accent(), a * 0.8f));
+                if (glass) Glass.tile(d, x, y, w, h, r, enabled ? a : 0, 0, enabled ? 1f : 0.6f);
+                else d.panel(x, y, w, h, r, Draw.mix(Theme.CARD, Theme.CARD_HOVER, a), Draw.mix(Theme.LINE, Theme.accent(), a * 0.8f));
                 text = Theme.TEXT;
             }
         }
@@ -225,7 +239,8 @@ public final class Ui {
         mark(id, x, y, size, size);
         boolean hot = hover(x, y, size, size);
         float a = hoverAnim(id, hot);
-        d.rrect(x, y, size, size, size * 0.3f, Draw.alpha(0xFFFFFFFF, 0.04f + 0.08f * a));
+        if (Glass.on()) Glass.tile(d, x, y, size, size, size * 0.34f, a, 0, 0.55f + 0.45f * a);
+        else d.rrect(x, y, size, size, size * 0.3f, Draw.alpha(0xFFFFFFFF, 0.04f + 0.08f * a));
         d.icon(icon, x + size * 0.24f, y + size * 0.24f, size * 0.52f, Draw.mix(Theme.MUTED, Theme.TEXT, a));
         if (hot && tip != null) tooltip(tip);
         if (click(x, y, size, size)) {
@@ -240,18 +255,42 @@ public final class Ui {
 
     /** An on/off switch; returns the (possibly changed) value. */
     public boolean toggle(String id, boolean value, float x, float y) {
-        mark(id, x, y, TOGGLE_W, TOGGLE_H);
-        boolean hot = hover(x - 2, y - 2, TOGGLE_W + 4, TOGGLE_H + 4);
+        return toggle(id, value, x, y, 1f);
+    }
+
+    /** The same `k` times as large (0.8 on the tiles of the module panel). */
+    public boolean toggle(String id, boolean value, float x, float y, float k) {
+        float w = TOGGLE_W * k, h = TOGGLE_H * k;
+        mark(id, x, y, w, h);
+        boolean hot = hover(x - 2, y - 2, w + 4, h + 4);
         float a = anim(id, value ? 1f : 0f, 20f);
-        d.rrect(x, y, TOGGLE_W, TOGGLE_H, TOGGLE_H / 2f, Draw.mix(0xFF3A2E24, Theme.accent(), a));
-        if (hot) d.rrect(x, y, TOGGLE_W, TOGGLE_H, TOGGLE_H / 2f, 0x18FFFFFF);
-        float kx = x + 8 + (TOGGLE_W - 16) * a;
-        d.circle(kx, y + TOGGLE_H / 2f, 6, Draw.mix(0xFFCDBBAA, 0xFFFFFFFF, a));
-        if (click(x - 2, y - 2, TOGGLE_W + 4, TOGGLE_H + 4)) {
+        d.push();
+        d.translate(x, y);
+        d.scale(k);
+        drawToggle(d, 0, 0, a, hot);
+        d.pop();
+        if (click(x - 2, y - 2, w + 4, h + 4)) {
             sound();
             return !value;
         }
         return value;
+    }
+
+    /** The switch itself, `a` 0–1 from off to on (also for screens that switch by a click on the whole row). */
+    public static void drawToggle(Draw d, float x, float y, float a, boolean hot) {
+        if (Glass.on()) {
+            if (a > 0.02f) d.shadow(x, y + 1, TOGGLE_W, TOGGLE_H, 4, Draw.alpha(Theme.accent(), 0.30f * a));
+            d.shape(x, y, TOGGLE_W, TOGGLE_H, TOGGLE_H / 2f, null, Draw.mix(hot ? 0x5CFFFFFF : 0x42FFFFFF, Draw.mix(Theme.accent(), Theme.accentLight(), hot ? 0.35f : 0.1f), a),
+                    Draw.mix(0x3DFFFFFF, 0x66FFFFFF, a), Math.max(d.pixel(), 0.6f));
+            float kx = x + 8 + (TOGGLE_W - 16) * a;
+            d.shadow(kx - 5, y + 3.6f, 10, 10, 2.6f, 0x4A000000);
+            d.rrect(kx - 5.9f, y + 2.1f, 11.8f, 11.8f, 5.9f, 0xFFFFFFFF);
+            return;
+        }
+        d.rrect(x, y, TOGGLE_W, TOGGLE_H, TOGGLE_H / 2f, Draw.mix(0xFF3A2E24, Theme.accent(), a));
+        if (hot) d.rrect(x, y, TOGGLE_W, TOGGLE_H, TOGGLE_H / 2f, 0x18FFFFFF);
+        float kx = x + 8 + (TOGGLE_W - 16) * a;
+        d.circle(kx, y + TOGGLE_H / 2f, 6, Draw.mix(0xFFCDBBAA, 0xFFFFFFFF, a));
     }
 
     /** A slider; returns the value (snapped to `step`). */
@@ -271,11 +310,34 @@ public final class Ui {
         }
         float t = max > min ? (value - min) / (max - min) : 0;
         float a = hoverAnim(id, hot || id.equals(st.active));
+        if (Glass.on()) {
+            float px = x + w * t;
+            d.rrect(x, y + 4.6f, w, 4.8f, 2.4f, Theme.GROOVE);
+            if (t > 0.002f) d.hgradient(x, y + 4.6f, Math.max(4.8f, w * t), 4.8f, 2.4f, Theme.accentLight(), Theme.accent());
+            d.shadow(px - 5, y + 3f, 10, 10, 3.2f, 0x66000000);
+            d.rrect(px - 5.4f - a * 0.7f, y + 7 - 5.4f - a * 0.7f, 10.8f + 1.4f * a, 10.8f + 1.4f * a, 6.2f, 0xFFFFFFFF);
+            return value;
+        }
         d.rrect(x, y + 5, w, 4, 2, 0xFF3A2E24);
         d.rrect(x, y + 5, w * t, 4, 2, Theme.accent());
         d.circle(x + w * t, y + 7, 5 + a, 0xFFFFFFFF);
         d.circle(x + w * t, y + 7, 2.5f, Theme.accent());
         return value;
+    }
+
+    /** The dark hollow of a text field or a list; `a` 0–1 lights its edge. */
+    private void field(float x, float y, float w, float h, float r, float a) {
+        if (Glass.on()) Glass.hollow(d, x, y, w, h, Math.min(h * 0.38f, r + 3), a);
+        else d.panel(x, y, w, h, r, Theme.FIELD, Draw.mix(Theme.LINE, Theme.accent(), a));
+    }
+
+    /** A dropdown's ground. */
+    private void popup(float x, float y, float w, float h, float r) {
+        if (Glass.on()) Glass.popup(d, x, y, w, h, r + 3);
+        else {
+            d.shadow(x, y, w, h, 8, 0x80000000);
+            d.panel(x, y, w, h, r, Theme.PANEL_SOLID, Theme.LINE_STRONG);
+        }
     }
 
     /** A one-line text field; returns the (possibly edited) text. */
@@ -307,7 +369,7 @@ public final class Ui {
             }
         }
         float a = anim(id, focus ? 1f : 0f, 18f);
-        d.panel(x, y, w, h, 6, Theme.FIELD, Draw.mix(Theme.LINE, Theme.accent(), a));
+        field(x, y, w, h, 6, a);
         float tx = x + 9;
         if (icon != null) {
             d.icon(icon, tx, y + (h - 9) / 2f, 9, Theme.DIM);
@@ -350,7 +412,7 @@ public final class Ui {
             }
         }
         float a = anim(id, focus ? 1f : 0f, 18f);
-        d.panel(x, y, w, h, 8, Theme.FIELD, Draw.mix(Theme.LINE, Theme.accent(), a));
+        field(x, y, w, h, 8, a);
         float room = w - 20;
         if (value.isEmpty()) d.textIn(d.ellipsis(placeholder, room, 8.5f, Font.MEDIUM), x + 10, y, h, 8.5f, Theme.DIM, Font.MEDIUM);
         String shown = value;
@@ -397,7 +459,7 @@ public final class Ui {
         boolean open = st.popup != null && st.popup.id().equals(id);
         boolean hot = hover(x, y, w, h);
         float a = hoverAnim(id, hot || open);
-        d.panel(x, y, w, h, 6, Theme.FIELD, Draw.mix(Theme.LINE, Theme.accent(), a));
+        field(x, y, w, h, 6, a);
         d.textIn(d.ellipsis(labels[index], w - 26, 8.5f, Font.MEDIUM), x + 9, y, h, 8.5f, Theme.TEXT, Font.MEDIUM);
         d.icon("down", x + w - 16, y + (h - 8) / 2f, 8, Theme.MUTED);
         if (click(x, y, w, h)) {
@@ -415,8 +477,7 @@ public final class Ui {
                     float rowH = 18;
                     float ph = labels.length * rowH + 8;
                     float top = py + ph > ui.h - 6 ? Math.max(6, py - ph - h - 6) : py;
-                    ui.d.shadow(px, top, pw, ph, 8, 0x80000000);
-                    ui.d.panel(px, top, pw, ph, 7, Theme.PANEL_SOLID, Theme.LINE_STRONG);
+                    ui.popup(px, top, pw, ph, 7);
                     for (int i = 0; i < labels.length; i++) {
                         float ry = top + 4 + i * rowH;
                         boolean over = ui.hover(px + 3, ry, pw - 6, rowH);
@@ -454,6 +515,7 @@ public final class Ui {
         float h = 16;
         boolean open = st.popup != null && st.popup.id().equals(id);
         if (!open) st.results.remove(id);
+        mark(id, x, y, w, h);
         boolean hot = hover(x, y, w, h);
         float a = hoverAnim(id, hot || open);
         int shown = chroma ? Draw.hsv(time * 0.25f, 0.75f, 1f) : value | 0xFF000000;
@@ -475,8 +537,7 @@ public final class Ui {
                     float ph = allowChroma ? 150 : 128;
                     float top = py + ph > ui.h - 6 ? Math.max(6, py - ph - 24) : py;
                     Draw dd = ui.d;
-                    dd.shadow(px, top, pw, ph, 8, 0x80000000);
-                    dd.panel(px, top, pw, ph, 8, Theme.PANEL_SOLID, Theme.LINE_STRONG);
+                    ui.popup(px, top, pw, ph, 8);
                     float cx = px + 10;
                     float cy = top + 10;
                     for (int i = 0; i < SWATCHES.length; i++) {
@@ -559,7 +620,7 @@ public final class Ui {
         if (max > 0.5f) {
             float thumb = Math.max(18, s[3] * s[3] / s[4]);
             float ty = s[1] + (s[3] - thumb) * (s[5] / max);
-            d.rrect(s[0] + s[2] - 3, ty, 3, thumb, 1.5f, 0x50FFC27E);
+            d.rrect(s[0] + s[2] - 3, ty, 3, thumb, 1.5f, Glass.on() ? 0x6EFFFFFF : 0x50FFC27E);
         }
     }
 

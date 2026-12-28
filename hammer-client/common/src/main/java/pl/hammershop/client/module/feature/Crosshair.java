@@ -30,7 +30,7 @@ public final class Crosshair extends Module {
     private CrosshairPixels pixels = new CrosshairPixels();
 
     public Crosshair() {
-        super("crosshair", "crosshair", Category.VISUAL, false);
+        super("crosshair", "crosshair", Category.COMBAT, false);
         style.premiumFrom = 5;
         animation.premiumFrom = 1;
     }

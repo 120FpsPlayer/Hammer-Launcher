@@ -15,6 +15,7 @@ import pl.hammershop.client.core.Styles;
 import pl.hammershop.client.ui.Aura;
 import pl.hammershop.client.ui.Draw;
 import pl.hammershop.client.ui.Font;
+import pl.hammershop.client.ui.Glass;
 import pl.hammershop.client.ui.Input;
 import pl.hammershop.client.ui.Theme;
 import pl.hammershop.client.ui.Ui;
@@ -103,6 +104,11 @@ public class EmotesScreen extends UiScreen {
     }
 
     @Override
+    public boolean hidesHud() {
+        return true;
+    }
+
+    @Override
     public void render(Ui ui) {
         Draw d = ui.d;
         Platform p = Hammer.platform();
@@ -182,7 +188,11 @@ public class EmotesScreen extends UiScreen {
         // one), sparks on its rim
         d.glow(cx, cy, outer * 1.5f, Draw.alpha(0xFF000000, 0.55f * in));
         d.glow(cx, cy, outer * 1.22f, Draw.alpha(Theme.accent(), 0.07f * in));
-        Art.ring(d, cx, cy, outer, in);
+        if (Glass.on()) {
+            // the wheel is a round pane; of the painted ring only its spokes and its warm shade are left
+            Glass.disc(d, cx, cy, outer, in);
+            Art.ring(d, cx, cy, outer, 0.42f * in);
+        } else Art.ring(d, cx, cy, outer, in);
         float[] lit = new float[n];
         for (int k = 0; k < n; k++) {
             String id = at(k);

@@ -112,6 +112,11 @@ public class ChatScreen extends UiScreen {
     }
 
     @Override
+    public boolean hidesHud() {
+        return true;
+    }
+
+    @Override
     public void render(Ui ui) {
         Draw d = ui.d;
         float in = ui.enter(0f, 0.25f);

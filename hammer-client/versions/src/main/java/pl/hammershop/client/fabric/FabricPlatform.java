@@ -70,6 +70,11 @@ public final class FabricPlatform implements Platform, Game {
     static final GfxImpl GFX = new GfxImpl();
     private static boolean readingRealTime;
     private static boolean ready;
+
+    /** Hammer Client runs (it started and did not fail). */
+    static boolean ready() {
+        return ready;
+    }
     private static boolean failed;
     private static long pauseDrawn;
     private static boolean menuBroken;
@@ -3329,13 +3334,45 @@ public final class FabricPlatform implements Platform, Game {
     @Override
     public Target target() {
         LocalPlayer p = player();
-        if (p == null || !(mc().crosshairPickEntity instanceof LivingEntity e) || !e.isAlive()) return null;
+        if (p == null || !(mc().crosshairPickEntity instanceof LivingEntity e) || !e.isAlive() || e.isInvisibleTo(p)) return null;
         //#if MC >= 1.19.4
         double distance = Math.sqrt(e.getBoundingBox().distanceToSqr(p.getEyePosition()));
         //#else
         double distance = Math.sqrt(OldWorld.distanceToSqr(e.getBoundingBox(), OldWorld.eyes(p)));
         //#endif
         return new Target(e.getName().getString(), e.getHealth(), e.getMaxHealth(), distance, e instanceof Player);
+    }
+
+    private Seen seen;
+    private int seenId = -1;
+    private int seenTick = -1;
+
+    @Override
+    public Seen seen() {
+        LocalPlayer p = player();
+        if (p == null || !(mc().crosshairPickEntity instanceof LivingEntity e) || !e.isAlive() || e.isInvisibleTo(p)) return null;
+        if (seenTick == ticks && seenId == e.getId()) return seen;
+        seenTick = ticks;
+        seenId = e.getId();
+        String skin = null;
+        boolean hat = false;
+        //#if MC >= 1.21.9
+        // (players, and the game's own stand-ins for them: mannequins)
+        if (e instanceof net.minecraft.client.entity.ClientAvatarEntity other) skin = other.getSkin().body().texturePath().toString();
+        if (e instanceof net.minecraft.world.entity.Avatar other) hat = other.isModelPartShown(net.minecraft.world.entity.player.PlayerModelPart.HAT);
+        //#else
+        if (e instanceof net.minecraft.client.player.AbstractClientPlayer other) {
+            //#if MC >= 1.20.2
+            skin = other.getSkin().texture().toString();
+            //#else
+            skin = other.getSkinTextureLocation().toString();
+            //#endif
+            hat = other.isModelPartShown(net.minecraft.world.entity.player.PlayerModelPart.HAT);
+        }
+        //#endif
+        seen = new Seen(skin, hat, List.of(item(e.getItemBySlot(EquipmentSlot.HEAD)), item(e.getItemBySlot(EquipmentSlot.CHEST)), item(e.getItemBySlot(EquipmentSlot.LEGS)),
+                item(e.getItemBySlot(EquipmentSlot.FEET)), item(e.getMainHandItem()), item(e.getOffhandItem())));
+        return seen;
     }
 
     private String block = "";

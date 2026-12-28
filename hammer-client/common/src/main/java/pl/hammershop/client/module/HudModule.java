@@ -57,9 +57,19 @@ public abstract class HudModule extends Module {
         return data().x >= 0 && data().y >= 0;
     }
 
+    /**
+     * The glass HUD is a little finer than the blocky one on a large interface: its lines are measured against the height of the
+     * window (the drawing has 17 px letters at 768), never blown up on a small interface. Set before each frame of the HUD.
+     */
+    private static float fine = 1f;
+
+    static void measure(float realHeight, double guiScale) {
+        fine = pl.hammershop.client.ui.Glass.on() ? Math.max(0.62f, Math.min(1f, (float) (realHeight * 0.0225f / (8 * guiScale)))) : 1f;
+    }
+
     /** How big the module is drawn: its own size × the size of the whole HUD. */
     public float size() {
-        return scale.value() * Hammer.config().hudScaleInUse();
+        return scale.value() * Hammer.config().hudScaleInUse() * (stacked() ? fine : 1f);
     }
 
     public float scaledW() {

@@ -282,7 +282,7 @@ final class MusicStage {
             if (cut) d.unclip();
             return;
         }
-        Font.Atlas a = l.font.atlas(l.size);
+        Font.Atlas a = l.font.atlas(l.size, l.text);
         float z = l.size / a.size, pen = 0;
         d.push();
         d.translate(px, Math.round(py));

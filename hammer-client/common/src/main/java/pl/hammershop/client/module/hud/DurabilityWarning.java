@@ -16,7 +16,7 @@ public final class DurabilityWarning extends HudModule {
     private final ExtraHuds.Rising rising = new ExtraHuds.Rising();
 
     public DurabilityWarning() {
-        super("durability", "warning", Category.GAMEPLAY, true, Anchor.BOTTOM_CENTER);
+        super("durability", "warning", Category.COMBAT, true, Anchor.BOTTOM_CENTER);
     }
 
     /** The worn or held thing closest to breaking when it is at or under the limit, else null. */
@@ -48,10 +48,6 @@ public final class DurabilityWarning extends HudModule {
         else if (c.editor) text = Lang.t("hud.durability", Lang.t("hud.sample_item"), 12);
         else return;
         float pulse = 0.75f + 0.25f * (float) Math.sin(System.currentTimeMillis() / 180.0);
-        float w = c.textWidth(text) + 22;
-        c.d.rrect(0, 0, w, 14, 3, 0x90300A0A);
-        c.d.icon("warning", 4, 2.5f, 9, Draw.alpha(Theme.WARN, pulse));
-        c.text(text, 17, 3, Draw.alpha(0xFFFFE0E0, pulse), true);
-        c.size(w, 14);
+        c.banner(text, "warning", Theme.WARN, 0xFFFFE0E0, 0xB3261E, 0x90300A0A, pulse);
     }
 }

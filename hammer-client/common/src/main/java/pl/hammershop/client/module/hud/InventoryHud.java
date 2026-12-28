@@ -24,14 +24,15 @@ public final class InventoryHud extends HudModule {
         boolean any = false;
         for (int i = 9; i < Math.min(36, inv.size()); i++) any |= !inv.get(i).empty();
         if (!any && hideEmpty.on() && !c.editor) return;
-        float w = 9 * 18 + 4;
-        float h = 3 * 18 + 4;
+        int pad = c.glass() ? 6 : 3; // the slots' distance from the plate's edge
+        float w = 9 * 18 - 2 + 2 * pad;
+        float h = 3 * 18 - 2 + 2 * pad;
         c.plate(w, h, backgroundColor.get());
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
-                float x = 3 + col * 18;
-                float y = 3 + row * 18;
-                c.d.rrect(x, y, 16, 16, 2, slotColor.get());
+                float x = pad + col * 18;
+                float y = pad + row * 18;
+                c.d.rrect(x, y, 16, 16, c.glass() ? 3.5f : 2, slotColor.get());
                 int slot = 9 + row * 9 + col;
                 if (slot >= inv.size()) continue;
                 Game.Item it = inv.get(slot);

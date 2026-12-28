@@ -192,6 +192,18 @@ class ServersScreenTest {
         return new float[] {(r[0] + r[2] / 2f) * s, (r[1] + r[3] / 2f) * s};
     }
 
+    /** Two clicks as quick as a person's: on a surface that paints nothing, however busy this computer is. */
+    private static void twice(ServersScreen screen, String id) {
+        float[] p = at(screen, id);
+        for (int i = 0; i < 2; i++) {
+            screen.state.probe.clear();
+            Hammer.input().mouseDown(0);
+            assertTrue(Hammer.renderScreen(screen, new EveryModuleTest.Counting(W, H, 2), p[0], p[1]));
+            Hammer.input().mouseUp(0);
+            assertTrue(Hammer.renderScreen(screen, new EveryModuleTest.Counting(W, H, 2), p[0], p[1]));
+        }
+    }
+
     private static Java2DGfx click(ServersScreen screen, String id) {
         float[] p = at(screen, id);
         frame(screen, p[0], p[1]);
@@ -253,7 +265,15 @@ class ServersScreenTest {
         click(screen, "servers.card.s4");
         assertEquals(4, screen.selected());
         assertTrue(book.calls.isEmpty(), "one click only picks");
-        click(screen, "servers.card.s4");
+        frame(screen, 0, 0);
+        try {
+            Thread.sleep(500);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        frame(screen, 0, 0);
+        assertTrue(book.calls.isEmpty(), "and a click half a second later is another one");
+        twice(screen, "servers.card.s4");
         assertEquals(List.of("join:4"), book.calls);
         platform.inWorld = false;
 

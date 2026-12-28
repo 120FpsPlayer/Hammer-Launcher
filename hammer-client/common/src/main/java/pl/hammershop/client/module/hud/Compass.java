@@ -97,11 +97,11 @@ public final class Compass extends HudModule {
         if (facing.on()) for (Marker m : markers) if (Math.abs(m.side()) <= FACING && (faced == null || Math.abs(m.side()) < Math.abs(faced.side()))) faced = m;
         float h = strip + (markers.isEmpty() ? 0 : 8) + (faced != null ? 10 : 0);
         float bearing = bearing(c.game.yaw());
-        if (background.on()) c.plate(w, h, backgroundColor.get());
+        if (background.on()) c.plate(0, -0.5f, w, h + 1, backgroundColor.get(), 1f);
         float pxPerDeg = w / VISIBLE;
         String[] names = {Lang.t("compass.n"), "NE", Lang.t("compass.e"), "SE", Lang.t("compass.s"), "SW", Lang.t("compass.w"), "NW"};
         int tick = marks.argb();
-        int main = accent.argb();
+        int main = c.glass() && !accent.changed() ? pl.hammershop.client.ui.Theme.accentLight() : accent.argb();
         for (int deg = 0; deg < 360; deg += 15) {
             float diff = ((deg - bearing + 540f) % 360f) - 180f;
             float x = w / 2f + diff * pxPerDeg;

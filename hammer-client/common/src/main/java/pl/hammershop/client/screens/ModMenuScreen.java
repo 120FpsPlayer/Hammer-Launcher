@@ -8,11 +8,13 @@ import pl.hammershop.client.core.Skies;
 import pl.hammershop.client.module.HudModule;
 import pl.hammershop.client.module.Module;
 import pl.hammershop.client.module.Modules;
+import pl.hammershop.client.module.PanelHeader;
 import pl.hammershop.client.module.Setting;
 import pl.hammershop.client.module.feature.SkyModule;
 import pl.hammershop.client.ui.Aura;
 import pl.hammershop.client.ui.Draw;
 import pl.hammershop.client.ui.Font;
+import pl.hammershop.client.ui.Glass;
 import pl.hammershop.client.ui.Theme;
 import pl.hammershop.client.ui.Ui;
 import pl.hammershop.client.ui.UiScreen;
@@ -22,14 +24,20 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * The module panel (right Shift): categories on the left, a searchable grid of module cards with switches, a
- * settings page per module, and the client's own settings (accent colour, profiles, menus, keys).
+ * „Hammer Mody” (right Shift): one window of glass. On the left the categories, „Kuźnia stylów”, „Styl szkła” and the
+ * client's own settings; in the middle the modules of a category as calm tiles with a switch; on the right a pane with the
+ * settings of the module that was clicked – or, while none is, the quick settings of the glass. Modules that show pictures
+ * (skies, moods, entrances, graffiti, the song) take the middle and the pane together. The search goes through every module,
+ * whatever category is open; a star makes a module a favourite: its own entry on the left, and a quick switch on the pause menu.
  */
 public class ModMenuScreen extends UiScreen {
-    private static final String[] TABS = {"all", "hud", "gameplay", "visual", "world", "performance", "settings"};
-    private static final String[] TAB_ICONS = {"grid", "hud", "gamepad", "palette", "world", "rocket", "gear"};
+    private static final String FAVORITES = "favorites", GLASS = "glass", SETTINGS = "settings", FORGE = "forge";
+    private static final String[] TABS = {FAVORITES, "hud", "combat", "gameplay", "visual", "world", "music", "performance"};
+    private static final String[] TAB_ICONS = {"star", "hud", "attack", "gamepad", "palette", "world", "music", "rocket"};
+    /** The panel opens where it was left (until the game is closed). */
+    private static String lastTab = "hud";
 
-    private String tab = "all";
+    private String tab = lastTab;
     private String search = "";
     private Module editing;
     /** When the "this needs Hammer+" note was last asked for (screen time). */
@@ -37,18 +45,27 @@ public class ModMenuScreen extends UiScreen {
     /** The last locked thing clicked is bought in the launcher's shop (Hammer+ does not give it) – the hint says so. */
     private boolean plusHintShop;
     private float clientHeight = 620;
+    private float glassHeight = 420;
 
     public ModMenuScreen() {
+        if (FAVORITES.equals(tab) && count(FAVORITES) == 0) tab = "hud";
     }
 
-    /** Opens straight on one module's settings (right click in the HUD editor). */
     /** The panel opened on its own settings (accent, profiles, menus, keys). */
     public static ModMenuScreen settings() {
         ModMenuScreen s = new ModMenuScreen();
-        s.tab = "settings";
+        s.tab = SETTINGS;
         return s;
     }
 
+    /** The panel opened on „Styl szkła”. */
+    public static ModMenuScreen glass() {
+        ModMenuScreen s = new ModMenuScreen();
+        s.tab = GLASS;
+        return s;
+    }
+
+    /** Opens straight on one module's settings (right click in the HUD editor). */
     public ModMenuScreen(Module module) {
         this.editing = module;
         this.tab = module.category.id;
@@ -73,6 +90,20 @@ public class ModMenuScreen extends UiScreen {
         Hammer.platform().captureKey(null);
     }
 
+    /** On glass the world stays sharp round the window – only what lies behind the glass is blurred. */
+    @Override
+    public boolean blursWorld() {
+        return !Glass.on();
+    }
+
+    /** „Styl szkła” shows its samples where the HUD would be. */
+    @Override
+    public boolean hidesHud() {
+        return GLASS.equals(tab);
+    }
+
+    private static final float SIDE = 142, PANE = 206, GAP = 12;
+
     @Override
     public void render(Ui ui) {
         Draw d = ui.d;
@@ -83,31 +114,49 @@ public class ModMenuScreen extends UiScreen {
             if (Christmas.on()) Christmas.snow(ui, in);
         } else Backdrop.menu(ui, false);
 
-        float pw = Math.min(790, ui.w - 32);
-        float ph = Math.min(460, ui.h - 28);
-        float px = (ui.w - pw) / 2f;
+        boolean glassPage = GLASS.equals(tab);
+        float full = Math.min(780, ui.w - 32);
+        float ph = Math.min(444, ui.h - 28);
+        // on the page „Styl szkła” the window is narrower: beside it stand samples, right over the world
+        float pw = glassPage ? Math.min(full, SIDE + 330) : full;
+        float px = (ui.w - full) / 2f;
         float py = (ui.h - ph) / 2f + (1 - in) * 14;
-        float side = 170;
 
-        d.shadow(px, py, pw, ph, 22, 0x99000000);
-        Aura.panel(ui, px, py, pw, ph, 14, in);
-        d.panel(px, py, pw, ph, 14, Theme.PANEL, Theme.LINE_STRONG);
-        // sidebar plate
-        d.rrect(px + 1, py + 1, side, ph - 2, 13, 0xFF120D08);
-        d.fill(px + side - 12, py + 1, 13, ph - 2, 0xFF120D08);
-        d.fill(px + side, py + 1, 1, ph - 2, Theme.LINE);
+        if (!Glass.on()) d.shadow(px, py, pw, ph, 22, 0x99000000);
+        Aura.panel(ui, px, py, pw, ph, 16, in);
+        d.panel(px, py, pw, ph, 16, Draw.alpha(Theme.PANEL, in), Theme.LINE_STRONG);
+        if (!Glass.on()) {
+            // sidebar plate
+            d.rrect(px + 1, py + 1, SIDE, ph - 2, 15, Theme.WELL);
+            d.fill(px + SIDE - 14, py + 1, 15, ph - 2, Theme.WELL);
+            d.fill(px + SIDE, py + 1, 1, ph - 2, Theme.LINE);
+        }
 
-        sidebar(ui, px, py, side, ph);
+        sidebar(ui, px, py, ph);
 
-        float cx = px + side + 16;
-        float cw = pw - side - 32;
-        if ("settings".equals(tab)) clientSettings(ui, cx, py, cw, ph);
-        else if (editing != null) moduleSettings(ui, cx, py, cw, ph);
-        else grid(ui, cx, py, cw, ph);
+        float cx = px + SIDE + GAP;
+        float cw = pw - SIDE - 2 * GAP;
+        if (SETTINGS.equals(tab)) clientSettings(ui, cx, py, cw, ph);
+        else if (glassPage) {
+            glassPage(ui, cx, py, cw, ph);
+            float rest = px + full - (px + pw) - GAP;
+            if (rest > 120) GlassSamples.draw(ui, px + pw + GAP, py, rest, ph, in);
+        } else if (editing != null && wide(editing)) moduleSettings(ui, cx, py + GAP, cw, ph - 2 * GAP, true);
+        else {
+            float gw = cw - PANE - GAP;
+            grid(ui, cx, py, gw, ph);
+            float sx = cx + gw + GAP, sy = py + GAP, sh = ph - 2 * GAP;
+            // the pane is a film of light on the window; without glass a darker card
+            if (Glass.on()) Glass.pane(d, sx, sy, PANE, sh, 13, 1f);
+            else d.panel(sx, sy, PANE, sh, 11, Theme.CARD, Theme.LINE);
+            if (editing != null) moduleSettings(ui, sx + 12, sy, PANE - 24, sh, false);
+            else quickGlass(ui, sx + 12, sy, PANE - 24, sh);
+        }
 
-        Aura.edge(ui, px, py, pw, ph, 14, in);
+        Aura.edge(ui, px, py, pw, ph, 16, in * (Glass.on() ? 0.7f : 1f));
         // the way out without Esc
-        if (ui.iconButton("close", "close", px + pw - 40, py + 15, 24, Hammer.t("menu.close"))) {
+        float xw = 18, xx = SETTINGS.equals(tab) || glassPage || editing != null && wide(editing) ? px + pw - GAP - xw : px + pw - GAP - 8 - xw;
+        if (ui.iconButton("close", "close", xx, py + GAP + 8, xw, Hammer.t("menu.close"))) {
             Hammer.back(this);
             return;
         }
@@ -118,10 +167,11 @@ public class ModMenuScreen extends UiScreen {
             float a = Math.min(1f, age / 0.18f) * Math.min(1f, (3.4f - age) / 0.4f);
             String text = Hammer.t(plusHintShop ? "plus.shop" : "plus.locked");
             float tw = d.textWidth(text, 8.5f, Font.BOLD) + 44;
-            float tx = px + side + (pw - side - tw) / 2f;
+            float tx = px + SIDE + (pw - SIDE - tw) / 2f;
             float ty = py + ph - 46 - (1 - a) * 6;
             d.shadow(tx, ty, tw, 26, 10, Draw.alpha(0xFF000000, 0.5f * a));
-            d.panel(tx, ty, tw, 26, 13, Draw.alpha(0xFF241A08, 0.97f * a), Draw.alpha(PlusBadge.GOLD, 0.75f * a));
+            d.rrect(tx, ty, tw, 26, 13, Draw.alpha(0xFF241A08, 0.97f * a));
+            d.frame(tx, ty, tw, 26, 13, 1, Draw.alpha(PlusBadge.GOLD, 0.75f * a));
             d.icon(plusHintShop ? "store" : "crown", tx + 12, ty + 7.5f, 11, Draw.alpha(PlusBadge.GOLD, a));
             d.textIn(text, tx + 30, ty, 26, 8.5f, Draw.alpha(PlusBadge.GOLD_LIGHT, a), Font.BOLD);
         }
@@ -138,64 +188,86 @@ public class ModMenuScreen extends UiScreen {
         Hammer.platform().clickSound();
     }
 
-    // ───────────── sidebar ─────────────
+    // ───────────── the left side ─────────────
 
-    private void sidebar(Ui ui, float px, float py, float side, float ph) {
+    private void sidebar(Ui ui, float px, float py, float ph) {
         Draw d = ui.d;
         Config cfg = Hammer.config();
-        Aura.halo(ui, px + 28, py + 28, 30, 1f, false);
-        d.logo(px + 14, py + 14, 28, 0xFFFFFFFF);
-        d.text("Hammer Client", px + 48, py + 15, 10.5f, Theme.TEXT, Font.BOLD);
-        float vx = px + 48;
-        if (Hammer.plus()) vx += PlusBadge.draw(d, vx, py + 28.5f, 10, 1f) + 5;
-        d.text(d.ellipsis("v" + Hammer.version() + "  ·  MC " + Hammer.platform().minecraftVersion(), px + side - 8 - vx, 7f, Font.MEDIUM), vx, py + 29, 7f, Theme.DIM, Font.MEDIUM);
+        Aura.halo(ui, px + 26, py + 26, 26, 1f, false);
+        d.logo(px + 14, py + 14, 25, 0xFFFFFFFF);
+        d.text(Hammer.t("title.mods"), px + 45, py + 14.5f, 11, Theme.TEXT, Font.BOLD);
+        float vx = px + 45;
+        if (Hammer.plus()) vx += PlusBadge.draw(d, vx, py + 28.5f, 9, 1f) + 5;
+        d.text(d.ellipsis(Hammer.version() + "  ·  " + Hammer.platform().minecraftVersion(), px + SIDE - 6 - vx, 6.6f, Font.MEDIUM), vx, py + 29, 6.6f, Theme.DIM, Font.MEDIUM);
 
-        float y = py + 58;
+        // everything has its place, also in the lowest window: the rows share the room that is left
+        int rows = 3 + (Hammer.styleForge() ? 1 : 0) - 1;
+        for (String id : TABS) if (shownTab(id)) rows++;
+        float top = py + 48, foot = 66, row = Math.min(25, (ph - 48 - foot - 9) / rows);
+        float y = top;
         for (int i = 0; i < TABS.length; i++) {
-            if (i == TABS.length - 1) {
-                d.fill(px + 14, y + 4, side - 28, 1, Theme.LINE);
-                y += 10;
-            }
-            String id = TABS[i];
-            // a tab with no modules on this game version (Świat on 1.8.9) is left out
-            if (!"all".equals(id) && !"settings".equals(id) && count(id) == 0) continue;
-            boolean sel = id.equals(tab);
-            boolean hot = ui.hover(px + 8, y, side - 16, 26);
-            float a = ui.hoverAnim("tab." + id, hot || sel);
-            if (sel) {
-                d.glow(px + 10, y + 13, 22, Draw.alpha(Theme.accent(), 0.30f));
-                d.rrect(px + 8, y, side - 16, 26, 8, Draw.alpha(Theme.accent(), 0.16f));
-                d.rrect(px + 8, y + 6, 2.5f, 14, 1.2f, Theme.accent());
-            } else d.rrect(px + 8, y, side - 16, 26, 8, Draw.alpha(0xFFFFFFFF, 0.05f * a));
-            d.icon(TAB_ICONS[i], px + 20, y + 7.5f, 11, sel ? Theme.accent() : Draw.mix(Theme.MUTED, Theme.TEXT, a));
-            d.textIn(tabLabel(id), px + 40, y, 26, 9, sel ? Theme.TEXT : Draw.mix(Theme.MUTED, Theme.TEXT, a), sel ? Font.BOLD : Font.MEDIUM);
-            if (!"settings".equals(id)) {
-                // how many of the tab's modules are on, out of how many: "12/41"
-                String n = "/" + count(id);
-                d.textRight(n, px + side - 18, y + 8.5f, 7.5f, Theme.DIM, Font.BOLD);
-                d.textRight(String.valueOf(enabledCount(id)), px + side - 18 - d.textWidth(n, 7.5f, Font.BOLD), y + 8.5f, 7.5f, sel ? Theme.accentLight() : Draw.mix(Theme.DIM, Theme.accentLight(), 0.55f), Font.BOLD);
-            }
-            if (ui.click(px + 8, y, side - 16, 26)) {
-                Hammer.platform().clickSound();
-                tab = id;
-                editing = null;
-            }
-            y += 29;
+            if (!shownTab(TABS[i])) continue;
+            entry(ui, TABS[i], TAB_ICONS[i], tabLabel(TABS[i]), px, y, row);
+            y += row;
         }
+        d.fill(px + 16, y + 4, SIDE - 30, 1, Theme.LINE);
+        y += 9;
+        if (Hammer.styleForge()) {
+            entry(ui, FORGE, "brush", Hammer.t("menu.style_forge"), px, y, row);
+            y += row;
+        }
+        entry(ui, GLASS, "drop", Hammer.t("menu.glass"), px, y, row);
+        y += row;
+        entry(ui, SETTINGS, "gear", Hammer.t("menu.settings"), px, y, row);
 
         // bottom: profile + HUD editor
-        float by = py + ph - 96;
-        d.text(Hammer.t("menu.profile"), px + 14, by, 7.5f, Theme.DIM, Font.BOLD);
         List<String> keys = new ArrayList<>(cfg.profiles.keySet());
         String[] names = new String[keys.size()];
         for (int i = 0; i < names.length; i++) names[i] = cfg.profiles.get(keys.get(i)).name;
         int cur = Math.max(0, keys.indexOf(cfg.profile));
-        int chosen = ui.choice("profile", names, cur, px + 12, by + 13, side - 24, 24);
+        int chosen = ui.choice("profile", names, cur, px + 12, py + ph - 62, SIDE - 20, 20);
         if (chosen != cur) switchProfile(keys.get(chosen));
-        if (ui.button("edit_hud", Hammer.t("menu.edit_hud"), "move", px + 12, py + ph - 44, side - 24, 30, Ui.Style.HERO)) {
+        if (ui.hover(px + 12, py + ph - 62, SIDE - 20, 20)) ui.tooltip(Hammer.t("menu.profile.tip"));
+        if (ui.button("edit_hud", Hammer.t("menu.edit_hud"), "move", px + 12, py + ph - 38, SIDE - 20, 26, Ui.Style.HERO)) {
             HudEditorScreen s = new HudEditorScreen();
             s.parent = this;
             Hammer.open(s);
+        }
+    }
+
+    /** A category with no modules on this game version (Świat on 1.8.9) is left out, and the favourites while there are none. */
+    private boolean shownTab(String id) {
+        return count(id) > 0 || id.equals(FAVORITES) && id.equals(tab);
+    }
+
+    private void entry(Ui ui, String id, String icon, String label, float px, float y, float row) {
+        Draw d = ui.d;
+        float x = px + 10, w = SIDE - 18, h = row - 2;
+        boolean sel = id.equals(tab), hot = ui.hover(x, y, w, h);
+        ui.mark("tab." + id, x, y, w, h);
+        float a = ui.hoverAnim("tab." + id, hot), s = ui.anim("tabon." + id, sel ? 1f : 0f, 16f);
+        if (Glass.on()) {
+            if (s > 0.01f) d.shadow(x, y + 1, w, h, 6, Draw.alpha(Theme.accent(), 0.24f * s));
+            if (s > 0.01f || a > 0.01f) Glass.tile(d, x, y, w, h, 8.5f, a, s, Math.max(s, a * 0.8f));
+        } else if (sel) {
+            d.glow(x + 2, y + h / 2, 20, Draw.alpha(Theme.accent(), 0.30f));
+            d.rrect(x, y, w, h, 7, Draw.alpha(Theme.accent(), 0.16f));
+            d.rrect(x, y + 5, 2.5f, h - 10, 1.2f, Theme.accent());
+        } else d.rrect(x, y, w, h, 7, Draw.alpha(0xFFFFFFFF, 0.05f * a));
+        int c = Draw.mix(Glass.on() ? 0xF0FFF6EC : Theme.MUTED, Theme.TEXT, Math.max(a, s));
+        d.icon(icon, x + 9, y + (h - 11) / 2f, 11, !Glass.on() && sel ? Theme.accent() : id.equals(FAVORITES) ? PlusBadge.GOLD : c);
+        d.textIn(label, x + 27, y, h, 8.8f, c, sel ? Font.BOLD : Font.MEDIUM);
+        if (ui.click(x, y, w, h)) {
+            Hammer.platform().clickSound();
+            if (id.equals(FORGE)) {
+                Hammer.openStyleForge();
+                return;
+            }
+            tab = id;
+            if (!id.equals(SETTINGS) && !id.equals(GLASS)) lastTab = id;
+            editing = null;
+            search = "";
+            ui.resetScroll("grid");
         }
     }
 
@@ -217,153 +289,178 @@ public class ModMenuScreen extends UiScreen {
 
     private static String tabLabel(String id) {
         return switch (id) {
-            case "all" -> Hammer.t("menu.all");
-            case "settings" -> Hammer.t("menu.settings");
+            case FAVORITES -> Hammer.t("menu.favorites");
+            case SETTINGS -> Hammer.t("menu.settings");
             default -> Hammer.t("category." + id);
         };
     }
 
-    private static int enabledCount(String tab) {
-        int n = 0;
-        for (Module m : Modules.ALL) if ((tab.equals("all") || m.category.id.equals(tab)) && m.enabled()) n++;
-        return n;
+    private static boolean inTab(Module m, String tab) {
+        return tab.equals(FAVORITES) ? m.favorite() : m.category.id.equals(tab) || m.also != null && m.also.id.equals(tab);
     }
 
     private static int count(String tab) {
         int n = 0;
-        for (Module m : Modules.ALL) if (tab.equals("all") || m.category.id.equals(tab)) n++;
+        for (Module m : Modules.ALL) if (inTab(m, tab)) n++;
         return n;
     }
 
-    // ───────────── module grid ─────────────
+    // ───────────── the modules ─────────────
 
+    /** The modules shown now: those of the category – or, while something is searched for, of all of them (names first). */
     private List<Module> visible() {
-        String q = search.trim().toLowerCase(Locale.ROOT);
+        String q = plain(search);
         List<Module> list = new ArrayList<>();
-        for (Module m : Modules.ALL) {
-            if (!tab.equals("all") && !m.category.id.equals(tab)) continue;
-            if (!q.isEmpty() && !m.name().toLowerCase(Locale.ROOT).contains(q) && !m.description().toLowerCase(Locale.ROOT).contains(q)) continue;
-            list.add(m);
+        if (q.isEmpty()) {
+            for (Module m : Modules.ALL) if (inTab(m, tab)) list.add(m);
+            return list;
         }
+        for (Module m : Modules.ALL) if (plain(m.name()).contains(q)) list.add(m);
+        for (Module m : Modules.ALL) if (!list.contains(m) && plain(m.description()).contains(q)) list.add(m);
         return list;
     }
+
+    /** Lower case without the Polish marks: „zwierze” finds „Zwierzę”. */
+    static String plain(String text) {
+        String s = java.text.Normalizer.normalize(text.trim().toLowerCase(Locale.ROOT), java.text.Normalizer.Form.NFD).replaceAll("\\p{M}", "");
+        return s.replace('ł', 'l');
+    }
+
+    private static final float TILE = 31, TILE_GAP = 6.5f;
 
     private void grid(Ui ui, float x, float py, float w, float ph) {
         Draw d = ui.d;
         List<Module> list = visible();
         int on = 0;
         for (Module m : list) if (m.enabled()) on++;
-        d.text(tabLabel(tab), x, py + 16, 15, Theme.TEXT, Font.BOLD);
-        d.text(Hammer.t("menu.enabled_count", on, list.size()), x, py + 35, 8, Theme.DIM, Font.MEDIUM);
-        float fieldW = Math.min(190, w * 0.36f);
+        boolean searching = !search.trim().isEmpty();
+        d.text(searching ? Hammer.t("menu.found") : tabLabel(tab), x + 2, py + 15, 16.5f, Theme.TEXT, Font.BOLD);
+        d.text(Hammer.t("menu.on_of", on, list.size()), x + 2, py + 35.5f, 8, Theme.MUTED, Font.MEDIUM);
         String before = search;
-        search = ui.textField("search", search, Hammer.t("menu.search"), "search", x + w - fieldW - 32, py + 16, fieldW, 26);
+        float fieldW = Math.min(150, w * 0.42f);
+        search = ui.textField("search", search, Hammer.t("menu.search"), "search", x + w - fieldW, py + 19, fieldW, 22);
         if (!before.equals(search)) ui.resetScroll("grid");
 
-        float top = py + 56;
-        float height = ph - 56 - 14;
-        int cols = w >= 540 ? 3 : w >= 350 ? 2 : 1;
-        float gap = 10;
-        float cardW = (w - gap * (cols - 1)) / cols;
-        float cardH = 78;
+        float top = py + 53;
+        float height = ph - 53 - GAP;
+        int cols = w >= 320 ? 2 : 1;
+        float tileW = (w - TILE_GAP * (cols - 1)) / cols;
         int rows = (list.size() + cols - 1) / cols;
         if (list.isEmpty()) {
-            d.icon("search", x + w / 2f - 12, top + height / 2f - 34, 24, Theme.DIM);
-            d.textCentered(Hammer.t("menu.nothing"), x + w / 2f, top + height / 2f, 10, Theme.MUTED, Font.BOLD);
+            d.icon(searching ? "search" : "star", x + w / 2f - 12, top + height / 2f - 34, 24, Theme.DIM);
+            d.textCentered(Hammer.t(searching || !tab.equals(FAVORITES) ? "menu.nothing" : "menu.no_favorites"), x + w / 2f, top + height / 2f, 10, Theme.MUTED, Font.BOLD);
             return;
         }
-        ui.beginScroll("grid", x - 4, top, w + 8, height, rows * (cardH + gap) - gap + 6);
+        ui.beginScroll("grid", x - 4, top, w + 9, height, rows * (TILE + TILE_GAP) - TILE_GAP + 6);
         for (int i = 0; i < list.size(); i++) {
-            float cx = x + (i % cols) * (cardW + gap);
-            float cy = top + 2 + (i / cols) * (cardH + gap);
-            card(ui, list.get(i), cx, cy, cardW, cardH);
+            float ty = top + 2 + (i / cols) * (TILE + TILE_GAP);
+            if (ty - ui.scrolled("grid") > top + height || ty + TILE - ui.scrolled("grid") < top) continue; // out of sight
+            tile(ui, list.get(i), x + (i % cols) * (tileW + TILE_GAP), ty, tileW, TILE);
         }
         ui.endScroll();
     }
 
-    private void card(Ui ui, Module m, float x, float y, float w, float h) {
+    /** One module: its icon, its name, a switch. A click on the tile opens its settings on the right. */
+    private void tile(Ui ui, Module m, float x, float y, float w, float h) {
         Draw d = ui.d;
-        boolean on = m.enabled();
-        boolean hot = ui.hover(x, y, w, h);
-        float a = ui.hoverAnim("card." + m.id, hot);
-        float e = ui.anim("cardon." + m.id, on ? 1f : 0f, 14f);
-        d.panel(x, y, w, h, 10, Draw.mix(Theme.CARD, Theme.CARD_HOVER, a), Draw.mix(Draw.mix(Theme.LINE, Theme.LINE_STRONG, a), Theme.accent(), e * 0.75f));
-        // icon tile
-        d.rrect(x + 10, y + 10, 26, 26, 8, Draw.mix(Draw.alpha(Theme.accent(), 0.13f), Theme.accent(), e));
-        d.icon(m.icon, x + 16.5f, y + 16.5f, 13, Draw.mix(Theme.accent(), Theme.INK, e));
-        // a long name first gets a slightly smaller type and only then is cut – the whole name shows under the mouse
-        float nameSize = d.textWidth(m.name(), 9.5f, Font.BOLD) <= w - 90 ? 9.5f : 8.4f;
-        String shownName = d.ellipsis(m.name(), w - 90, nameSize, Font.BOLD);
-        d.text(shownName, x + 44, y + 11 + (9.5f - nameSize) * 0.5f, nameSize, Theme.TEXT, Font.BOLD);
-        if (!shownName.equals(m.name()) && ui.hover(x + 44, y + 8, w - 90, 14)) ui.tooltip(m.name());
-        d.text(on ? Hammer.t("on") : Hammer.t("off"), x + 44, y + 24, 7, Draw.mix(Theme.DIM, Theme.OK, e), Font.BOLD);
-        List<String> lines = d.wrap(m.description(), w - 46, 7.5f, Font.MEDIUM, 2);
-        for (int i = 0; i < lines.size(); i++) d.text(lines.get(i), x + 11, y + 44 + i * 10.5f, 7.5f, Theme.DIM, Font.MEDIUM);
-
-        boolean now = ui.toggle("toggle." + m.id, on, x + w - Ui.TOGGLE_W - 10, y + 13);
-        if (now != on) m.setEnabled(now);
-        if (ui.iconButton("gear." + m.id, "gear", x + w - 27, y + h - 27, 19, Hammer.t("menu.options"))) {
-            if (m == Modules.styleForge) Hammer.openStyleForge(); // (its settings are a screen of their own)
-            else editing = m;
-            ui.resetScroll("settings");
-        }
-        // the star: a quick switch for this module on the pause menu's Hammer panel
-        boolean fav = m.favorite();
-        float sx = x + w - 49, sy = y + h - 27;
-        boolean starHot = ui.hover(sx, sy, 19, 19);
-        float sa = ui.hoverAnim("fav." + m.id, starHot);
+        boolean on = m.enabled(), open = m == editing, hot = ui.hover(x, y, w, h), fav = m.favorite();
+        ui.mark("gear." + m.id, x, y, w - 44, h);
+        float a = ui.hoverAnim("card." + m.id, hot || open), e = ui.anim("cardon." + m.id, on ? 1f : 0f, 14f);
+        if (Glass.on()) Glass.tile(d, x, y, w, h, 9.5f, a, e);
+        else d.panel(x, y, w, h, 9, Draw.mix(Theme.CARD, Theme.CARD_HOVER, a), Draw.mix(Draw.mix(Theme.LINE, Theme.LINE_STRONG, a), Theme.accent(), e * 0.75f));
+        if (open) d.frame(x - 0.5f, y - 0.5f, w + 1, h + 1, Glass.round(10), 1.2f, Theme.accentLight());
+        int ink = Glass.on() ? 0xFFFFF8F0 : Draw.mix(Theme.accent(), Theme.TEXT, 0.25f);
+        d.icon(m.icon, x + 10, y + (h - 12.5f) / 2f, 12.5f, ink);
+        float tx = x + 30, tw = 30 * TOGGLE, right = x + w - 9 - tw;
+        // the star: lit on a favourite, a hint under the mouse on the others
+        float sx = right - 17, room = right - 5 - tx - (fav || hot ? 13 : 0);
+        float size = d.textWidth(m.name(), 8.8f, Font.MEDIUM) <= room ? 8.8f : 7.9f;
+        String name = d.ellipsis(m.name(), room, size, Font.MEDIUM);
+        if (Glass.on()) d.textIn(name, tx + 0.4f, y + 0.7f, h, size, 0x6612060E, Font.MEDIUM);
+        d.textIn(name, tx, y, h, size, Theme.TEXT, Font.MEDIUM);
+        ui.mark("fav." + m.id, sx, y + 8, 14, 15);
         if (fav || hot) {
-            // the card's own colour first, so the end of a long description never shows through the star
-            int card = Draw.mix(Theme.CARD, Theme.CARD_HOVER, a);
-            d.rrect(sx - 3, sy - 1, 24, 21, 5.7f, card);
-            d.rrect(sx, sy, 19, 19, 5.7f, Draw.alpha(fav ? PlusBadge.GOLD : 0xFFFFFFFF, fav ? 0.14f + 0.08f * sa : 0.04f + 0.08f * sa));
-            d.icon("star", sx + 4.6f, sy + 4.6f, 9.9f, fav ? PlusBadge.GOLD : Draw.mix(Theme.DIM, Theme.TEXT, sa));
+            boolean starHot = ui.hover(sx, y + 6, 14, h - 12);
+            float sa = ui.hoverAnim("fav." + m.id, starHot);
+            d.icon("star", sx + 2.5f, y + (h - 9) / 2f, 9, fav ? PlusBadge.GOLD : Draw.alpha(Theme.TEXT, 0.38f + 0.5f * sa));
+            if (starHot) ui.tooltip(Hammer.t(fav ? "menu.unstar" : "menu.star"));
+            if (ui.click(sx, y + 6, 14, h - 12)) {
+                Hammer.platform().clickSound();
+                m.setFavorite(!fav);
+            }
         }
-        if (starHot) ui.tooltip(Hammer.t(fav ? "menu.unstar" : "menu.star"));
-        if (ui.click(sx, sy, 19, 19)) {
+        boolean now = ui.toggle("toggle." + m.id, on, right, y + (h - 16 * TOGGLE) / 2f, TOGGLE);
+        if (now != on) m.setEnabled(now);
+        if (hot && !name.equals(m.name()) && ui.mx < right - 20) ui.tooltip(m.name());
+        if (ui.click(x, y, w, h)) {
             Hammer.platform().clickSound();
-            m.setFavorite(!fav);
+            if (m == Modules.styleForge) Hammer.openStyleForge(); // (its settings are a window of their own)
+            else editing = open ? null : m;
+            ui.resetScroll("settings");
+            ui.st.closePopup();
         }
     }
 
+    private static final float TOGGLE = 0.78f;
+
     // ───────────── one module's settings ─────────────
 
-    private void moduleSettings(Ui ui, float x, float py, float w, float ph) {
+    /** The module shows pictures: it gets the room of the tiles and the pane together. */
+    private static boolean wide(Module m) {
+        return m instanceof SkyModule || m instanceof PanelHeader;
+    }
+
+    private void moduleSettings(Ui ui, float x, float y0, float w, float h, boolean wide) {
         Draw d = ui.d;
         Module m = editing;
-        if (ui.iconButton("back", "back", x, py + 15, 26, Hammer.t("menu.back"))) {
+        float y = y0 + 8;
+        if (ui.iconButton("back", "back", x - 2, y, 18, Hammer.t("menu.back"))) {
             editing = null;
             return;
         }
         boolean on = m.enabled();
-        d.rrect(x + 36, py + 15, 26, 26, 8, on ? Theme.accent() : Draw.alpha(Theme.accent(), 0.13f));
-        d.icon(m.icon, x + 42.5f, py + 21.5f, 13, on ? Theme.INK : Theme.accent());
-        d.text(m.name(), x + 70, py + 15, 13, Theme.TEXT, Font.BOLD);
-        d.text(d.ellipsis(m.description(), w - 164, 8, Font.MEDIUM), x + 70, py + 31, 8, Theme.DIM, Font.MEDIUM);
-        boolean now = ui.toggle("toggle." + m.id, on, x + w - Ui.TOGGLE_W - 34, py + 20);
-        if (now != on) m.setEnabled(now);
-
-        float top = py + 56;
-        float height = ph - 56 - 52;
-        String note = m.note();
-        float rowH = 32;
-        SkyModule sky = m instanceof SkyModule sm ? sm : null;
-        int rows = 0, heads = 0;
-        for (Setting<?> s : m.settings) {
-            if ((sky != null && s == sky.choice()) || !shown(s)) continue;
-            rows++;
-            if (s.section != null) heads++;
+        if (wide) {
+            d.rrect(x + 24, y - 3, 24, 24, 7.5f, on ? Theme.accent() : Draw.alpha(Theme.accent(), 0.22f));
+            d.icon(m.icon, x + 30, y + 3, 12, on ? Theme.INK : Theme.accentLight());
+            d.text(m.name(), x + 56, y - 4, 13, Theme.TEXT, Font.BOLD);
+            d.text(d.ellipsis(m.description(), w - 56 - 70, 8, Font.MEDIUM), x + 56, y + 12, 8, Theme.MUTED, Font.MEDIUM);
+            boolean now = ui.toggle("toggle." + m.id, on, x + w - Ui.TOGGLE_W - 28, y + 1);
+            if (now != on) m.setEnabled(now);
+            y += 32;
+        } else {
+            // (the X of the window stands at the right end of this line)
+            float tw = 30 * TOGGLE;
+            boolean now = ui.toggle("toggle." + m.id, on, x + w - 22 - tw, y + 2.8f, TOGGLE);
+            if (now != on) m.setEnabled(now);
+            y += 25;
+            float nameSize = d.textWidth(m.name(), 12.5f, Font.BOLD) <= w - 26 ? 12.5f : 10;
+            d.icon(m.icon, x, y + 1, 13, Theme.accentLight());
+            d.text(d.ellipsis(m.name(), w - 20, nameSize, Font.BOLD), x + 20, y, nameSize, Theme.TEXT, Font.BOLD);
+            y += 19;
+            for (String line : d.wrap(m.description(), w, 7.7f, Font.MEDIUM, 3)) {
+                d.text(line, x, y, 7.7f, Theme.MUTED, Font.MEDIUM);
+                y += 10.4f;
+            }
+            y += 5;
         }
-        // a module with a part of its own above the options (the picture tiles of „Klimaty”)
-        pl.hammershop.client.module.PanelHeader head = m instanceof pl.hammershop.client.module.PanelHeader h ? h : null;
-        float content = rows * rowH + heads * SECTION_H + (note != null ? 34 : 0) + (sky != null ? skyGridHeight(w) + 8 : 0) + (head != null ? head.headerHeight(w) + 8 : 0) + 6;
-        ui.beginScroll("settings", x - 4, top, w + 8, height, content);
-        float y = top + 2;
-        if (note != null) {
-            d.panel(x, y, w, 26, 8, Draw.alpha(Theme.accent(), 0.08f), Draw.alpha(Theme.accent(), 0.3f));
-            d.icon("info", x + 9, y + 8, 10, Theme.accentLight());
-            d.textIn(d.ellipsis(note, w - 34, 8, Font.MEDIUM), x + 25, y, 26, 8, Theme.accentLight(), Font.MEDIUM);
-            y += 34;
+
+        SkyModule sky = m instanceof SkyModule sm ? sm : null;
+        PanelHeader head = m instanceof PanelHeader hp ? hp : null;
+        float foot = 34, top = y, height = y0 + h - foot - y;
+        List<String> note = m.note() == null ? List.of() : d.wrap(m.note(), w - 26, 7.6f, Font.MEDIUM, wide ? 2 : 5);
+        float noteH = note.isEmpty() ? 0 : 10 + note.size() * 10;
+        float content = noteH + (note.isEmpty() ? 0 : 7) + 4;
+        for (Setting<?> s : m.settings) if (shown(s) && (sky == null || s != sky.choice())) content += (s.section != null ? SECTION_H : 0) + rowHeight(d, s, sky, w);
+        if (sky != null) content += skyGridHeight(w) + 8;
+        if (head != null) content += head.headerHeight(w) + 8;
+        ui.beginScroll("settings", x - 4, top, w + 10, height, content);
+        y = top + 1;
+        if (!note.isEmpty()) {
+            d.rrect(x, y, w, noteH, 7, Draw.alpha(Theme.accent(), Glass.on() ? 0.24f : 0.10f));
+            d.frame(x, y, w, noteH, 7, 0.7f, Draw.alpha(Theme.accentLight(), 0.45f));
+            d.icon("info", x + 8, y + (noteH - 9) / 2f, 9, Theme.accentLight());
+            for (int i = 0; i < note.size(); i++) d.text(note.get(i), x + 22, y + 5 + i * 10, 7.6f, Glass.on() ? Theme.TEXT : Theme.accentLight(), Font.MEDIUM);
+            y += noteH + 7;
         }
         if (sky != null) {
             skyGrid(ui, sky, x, y, w);
@@ -374,52 +471,56 @@ public class ModMenuScreen extends UiScreen {
             y += head.headerHeight(w) + 8;
         }
         for (Setting<?> s : m.settings) {
-            if (sky != null && s == sky.choice()) continue; // the pictures above are the choice
-            if (!shown(s)) continue;
+            if (sky != null && s == sky.choice() || !shown(s)) continue; // (the pictures above are the choice)
             if (s.section != null) {
-                d.fill(x + 2, y + SECTION_H - 9, w - 4, 1, Draw.alpha(Theme.accent(), 0.18f));
-                section(d, Hammer.t("setting." + s.section), x, y + 2);
+                d.fill(x + 2, y + SECTION_H - 8, w - 4, 1, Draw.alpha(Theme.accentLight(), 0.22f));
+                section(d, Hammer.t("setting." + s.section), x, y);
                 y += SECTION_H;
             }
-            if (sky != null && s == sky.paletteChoice()) paletteRow(ui, sky, x, y, w, rowH - 4);
-            else settingRow(ui, s, x, y, w, rowH - 4);
-            y += rowH;
+            float rh = rowHeight(d, s, sky, w);
+            if (sky != null && s == sky.paletteChoice()) paletteRow(ui, sky, x, y, w, rh - 4);
+            else settingRow(ui, s, x, y, w, rh - 4);
+            y += rh;
         }
-        if (m.settings.isEmpty() && note == null) d.text(Hammer.t("menu.no_options"), x, y + 6, 8.5f, Theme.DIM, Font.MEDIUM);
+        if (m.settings.isEmpty() && note.isEmpty()) d.text(Hammer.t("menu.no_options"), x, y + 6, 8, Theme.DIM, Font.MEDIUM);
         ui.endScroll();
+        foot(ui, m, x, y0 + h - foot + 6, w);
+    }
 
-        float by = py + ph - 42;
-        d.fill(x, by - 8, w, 1, Theme.LINE);
-        if (ui.button("reset", Hammer.t("menu.reset"), "reset", x, by, 150, 28, Ui.Style.SECONDARY)) {
+    /** Under the settings: back to the defaults, and the module's own places – the HUD editor, its screen, the drawing board. */
+    private void foot(Ui ui, Module m, float x, float y, float w) {
+        float bh = 21, bw = Math.min(170, w);
+        if (ui.iconButton("reset", "reset", x, y, bh, Hammer.t("menu.reset"))) {
             m.resetSettings();
             if (m instanceof HudModule hm) hm.resetPosition();
             ui.st.closePopup();
         }
-        if (m instanceof HudModule && ui.button("place", Hammer.t("menu.place"), "move", x + w - 170, by, 170, 28, Ui.Style.PRIMARY)) {
-            HudEditorScreen s = new HudEditorScreen();
-            s.parent = this;
-            Hammer.open(s);
-        }
+        float left = x + bh + 6, room = w - bh - 6;
         // modules that open a screen of their own: the same button the key gives
         String open = m == Modules.photo ? "photo.open" : m == Modules.summary ? "summary.open" : m == Modules.todo ? "todo.open" : null;
-        boolean world = Hammer.game().inWorld();
-        if (open != null) {
-            float bw = 170;
-            float bx = m instanceof HudModule ? x + 158 : x + w - bw;
-            if (m instanceof HudModule) bw = Math.max(90, w - 170 - 158 - 8);
-            if (ui.button("open", Hammer.t(open), m.icon, bx, by, bw, 28, m instanceof HudModule ? Ui.Style.SECONDARY : Ui.Style.PRIMARY, world && m.enabled())) {
-                UiScreen s = m == Modules.photo ? new PhotoScreen() : m == Modules.summary ? new SessionScreen() : new TodoScreen();
-                if (m != Modules.photo) s.parent = this; // photo mode goes straight back to the game
+        boolean place = m instanceof HudModule, draws = m instanceof pl.hammershop.client.module.feature.Crosshair;
+        int buttons = (place ? 1 : 0) + (open != null ? 1 : 0) + (draws ? 1 : 0);
+        if (buttons == 0) return;
+        float each = Math.min(bw, (room - 6 * (buttons - 1)) / buttons), bx = x + w - each;
+        if (place) {
+            if (ui.button("place", Hammer.t("menu.place"), "move", bx, y, each, bh, Ui.Style.PRIMARY)) {
+                HudEditorScreen s = new HudEditorScreen();
+                s.parent = this;
                 Hammer.open(s);
             }
+            bx -= each + 6;
         }
-        if (m instanceof pl.hammershop.client.module.feature.Crosshair ch) {
-            float bw = 170;
+        if (open != null && ui.button("open", Hammer.t(open), m.icon, Math.max(left, bx), y, each, bh, place ? Ui.Style.SECONDARY : Ui.Style.PRIMARY, Hammer.game().inWorld() && m.enabled())) {
+            UiScreen s = m == Modules.photo ? new PhotoScreen() : m == Modules.summary ? new SessionScreen() : new TodoScreen();
+            if (m != Modules.photo) s.parent = this; // photo mode goes straight back to the game
+            Hammer.open(s);
+        }
+        if (draws) {
             boolean plus = Hammer.plus();
-            if (ui.button("draw", Hammer.t("crosshair.draw"), plus ? "brush" : "lock", x + w - bw, by, bw, 28, Ui.Style.PRIMARY)) {
+            if (ui.button("draw", Hammer.t("crosshair.draw"), plus ? "brush" : "lock", bx, y, each, bh, Ui.Style.PRIMARY)) {
                 if (!plus) plusHint(ui);
                 else {
-                    CrosshairEditorScreen s = new CrosshairEditorScreen(ch);
+                    CrosshairEditorScreen s = new CrosshairEditorScreen((pl.hammershop.client.module.feature.Crosshair) m);
                     s.parent = this;
                     Hammer.open(s);
                 }
@@ -434,12 +535,256 @@ public class ModMenuScreen extends UiScreen {
         return s.shown == null || s.shown.getAsBoolean();
     }
 
+    /** A wide list writes an option in one line; the narrow pane puts sliders, lists and texts under their names. */
+    private static boolean stacked(Setting<?> s, float w) {
+        return w < 300 && (s instanceof Setting.Slider || s instanceof Setting.Choice || s instanceof Setting.Text) && (!s.premium || Hammer.plus());
+    }
+
+    private static float rowHeight(Draw d, Setting<?> s, SkyModule sky, float w) {
+        if (sky != null && s == sky.paletteChoice()) return 32;
+        if (stacked(s, w)) return s instanceof Setting.Slider ? 34 : 42;
+        if (w >= 300) return 30;
+        return d.wrap(s.label(), w - 58, 8.2f, Font.MEDIUM, 2).size() > 1 ? 34 : 27;
+    }
+
+    /** One option: its name and what changes it. */
+    private void settingRow(Ui ui, Setting<?> s, float x, float y, float w, float h) {
+        Draw d = ui.d;
+        boolean hot = ui.hover(x, y, w, h), narrow = stacked(s, w);
+        d.rrect(x, y, w, h, 8, Draw.alpha(0xFFFFFFFF, hot ? 0.11f : Glass.on() ? 0.055f : 0.03f));
+        String id = "set." + s.module.id + "." + s.id;
+        float pad = 9, left = x + pad, right = x + w - pad;
+        if (narrow) d.text(d.ellipsis(s.label(), w - 2 * pad - (s instanceof Setting.Slider ? 38 : 0), 8.2f, Font.MEDIUM), left, y + 5, 8.2f, Theme.TEXT, Font.MEDIUM);
+        else {
+            List<String> name = d.wrap(s.label(), w - 2 * pad - 40, 8.2f, Font.MEDIUM, 2);
+            if (w >= 300) name = List.of(d.ellipsis(s.label(), w * 0.52f, 8.4f, Font.MEDIUM));
+            for (int i = 0; i < name.size(); i++) d.textIn(name.get(i), left, y + (i - (name.size() - 1) / 2f) * 9.8f, h, 8.3f, Theme.TEXT, Font.MEDIUM);
+        }
+        if (s.premium && !Hammer.plus()) {
+            PlusBadge.lock(d, right + 2, y + (h - 15) / 2f, 15);
+            if (ui.click(x, y, w, h)) plusHint(ui);
+        } else if (s instanceof Setting.Bool b) {
+            boolean v = ui.toggle(id, b.on(), right - 30 * TOGGLE, y + (h - 16 * TOGGLE) / 2f, TOGGLE);
+            if (v != b.on()) b.set(v);
+            else if (ui.click(x, y, w, h)) {
+                Hammer.platform().clickSound();
+                b.set(!b.on());
+            }
+        } else if (s instanceof Setting.Slider sl) {
+            float ty = narrow ? y + 5 : y + (h - d.lineHeight(8.2f, Font.BOLD)) / 2f, sw = narrow ? w - 2 * pad - 4 : 150;
+            d.textRight(sl.text(), right, ty, 8.2f, Theme.accentLight(), Font.BOLD);
+            float v = ui.slider(id, sl.value(), sl.min, sl.max, sl.step, narrow ? left + 2 : right - 46 - 150, narrow ? y + 15.5f : y + (h - 14) / 2f, sw);
+            if (Math.abs(v - sl.value()) > 0.0001f) sl.set(v);
+        } else if (s instanceof Setting.Choice c) {
+            float cw = narrow ? w - 2 * pad : 160;
+            int v = ui.choice(id, c.labels(), c.get(), right - cw, narrow ? y + 17 : y + 3, cw, narrow ? 17 : h - 6);
+            if (v != c.get()) {
+                if (c.locked(v)) plusHint(ui, !c.covered(v));
+                else c.set(v);
+            }
+        } else if (s instanceof Setting.Color c) {
+            int[] v = ui.color(id, c.get(), c.chroma(), c.chromaAllowed(), right - 30, y + (h - 16) / 2f);
+            if (v[0] != c.get()) c.set(v[0]);
+            if ((v[1] != 0) != c.chroma()) c.setChroma(v[1] != 0);
+        } else if (s instanceof Setting.Text t) {
+            float fw = narrow ? w - 2 * pad : Math.min(220, w * 0.5f);
+            String v = ui.textField(id, t.get(), Hammer.t("setting." + t.placeholder), "pen", right - fw, narrow ? y + 17 : y + 3, fw, narrow ? 17 : h - 6);
+            if (!v.equals(t.get())) t.set(v);
+        }
+    }
+
+    // ───────────── „Styl szkła” ─────────────
+
+    /** The pane while no module is open: the glass at a glance. */
+    private void quickGlass(Ui ui, float x, float y0, float w, float h) {
+        Draw d = ui.d;
+        d.text(Hammer.t("menu.glass"), x, y0 + 13, 13, Theme.TEXT, Font.BOLD);
+        float y = styleCards(ui, x, y0 + 36, w, 3);
+        if (Glass.on()) y = glassSliders(ui, x, y + 4, w, 28);
+        else {
+            for (String line : d.wrap(Hammer.t("glass.classic_hint"), w, 7.8f, Font.MEDIUM, 4)) {
+                d.text(line, x, y + 6, 7.8f, Theme.MUTED, Font.MEDIUM);
+                y += 10.5f;
+            }
+            y += 10;
+        }
+        if (Glass.on()) y = colorChips(ui, x, y, w);
+        if (y0 + h - y >= 30 && ui.button("glass.more", Hammer.t("glass.more"), "sliders", x, y0 + h - 30, w, 20, Ui.Style.SECONDARY)) {
+            tab = GLASS;
+            Hammer.platform().clickSound();
+        }
+    }
+
+    /** The styles as small panes in their own look, `cols` in a row; returns where the next thing goes. */
+    private float styleCards(Ui ui, float x, float y, float w, int cols) {
+        Draw d = ui.d;
+        Config cfg = Hammer.config();
+        String now = cfg.glassInUse();
+        float gap = 7, cw = (w - gap * (cols - 1)) / cols, ch = cols > 3 ? 40 : 38;
+        int shown = cols > 3 ? 4 : 3;
+        for (int i = 0; i < shown; i++) {
+            String id = Glass.STYLES[i];
+            float cx = x + i * (cw + gap);
+            boolean on = id.equals(now), hot = ui.hover(cx, y, cw, ch + 14);
+            ui.mark("glass.style." + id, cx, y, cw, ch);
+            float a = ui.hoverAnim("glass.style." + id, hot);
+            int col = cfg.glassColor == 0xFFFFFF ? Theme.accent() : cfg.glassColor | 0xFF000000;
+            int top = switch (id) {
+                case Glass.DARK -> 0xB8140D1A;
+                case Glass.COLOR -> Draw.alpha(Draw.mix(col, 0xFFFFFFFF, 0.18f), 0.86f);
+                case Glass.CLASSIC -> 0xFF1F1811;
+                default -> 0x94FFFFFF;
+            }, low = switch (id) {
+                case Glass.DARK -> 0xC40C0812;
+                case Glass.COLOR -> Draw.alpha(col, 0.70f);
+                case Glass.CLASSIC -> 0xFF17110B;
+                default -> 0x5CFFF4EA;
+            };
+            if (on) d.shadow(cx, y, cw, ch, 6, Draw.alpha(Theme.accent(), 0.36f));
+            d.rgradient(cx, y, cw, ch, 9, top, low);
+            d.frame(cx, y, cw, ch, 9, on ? 1.6f : 0.8f, on ? Theme.accentLight() : Draw.alpha(0xFFFFFFFF, 0.42f + 0.3f * a));
+            d.textCentered(Hammer.t("glass.style." + id), cx + cw / 2f, y + ch + 3.5f, 7.9f, on ? Theme.TEXT : Theme.MUTED, on ? Font.BOLD : Font.MEDIUM);
+            if (ui.click(cx, y, cw, ch + 14)) {
+                Hammer.platform().clickSound();
+                cfg.glass = id;
+                cfg.markDirty();
+            }
+        }
+        return y + ch + 20;
+    }
+
+    private float glassSliders(Ui ui, float x, float y, float w, float step) {
+        Config c = Hammer.config();
+        int v;
+        if ((v = percent(ui, "blur", c.glassBlur, x, y, w, Glass.saving() ? Hammer.t("glass.saving") : null)) != c.glassBlur) c.glassBlur = v;
+        y += step;
+        if ((v = percent(ui, "clear", c.glassClear, x, y, w, null)) != c.glassClear) c.glassClear = v;
+        y += step;
+        if ((v = percent(ui, "round", c.glassRound, x, y, w, null)) != c.glassRound) c.glassRound = v;
+        y += step;
+        if ((v = percent(ui, "shine", c.glassShine, x, y, w, null)) != c.glassShine) c.glassShine = v;
+        y += step;
+        if ((v = percent(ui, "shadow", c.glassShadow, x, y, w, null)) != c.glassShadow) c.glassShadow = v;
+        return y + step;
+    }
+
+    /** One measure of the glass, 0–100 %. `why` – the reason it does nothing right now. */
+    private static int percent(Ui ui, String id, int value, float x, float y, float w, String why) {
+        Draw d = ui.d;
+        d.text(Hammer.t("glass." + id), x, y, 8.2f, why == null ? Theme.TEXT : Theme.DIM, Font.MEDIUM);
+        d.textRight(value + "%", x + w, y, 8.2f, Theme.MUTED, Font.MEDIUM);
+        if (why != null && ui.hover(x, y, w, 24)) ui.tooltip(why);
+        int v = Math.round(ui.slider("glass." + id, value, 0, 100, 1, x + 2, y + 10.5f, w - 4));
+        if (v != value) Hammer.config().markDirty();
+        return v;
+    }
+
+    /** The colours of the glass, and one of the player's own. */
+    private float colorChips(Ui ui, float x, float y, float w) {
+        Draw d = ui.d;
+        Config cfg = Hammer.config();
+        d.text(Hammer.t("glass.color"), x, y, 8.2f, Theme.TEXT, Font.MEDIUM);
+        float size = 18, gap = Math.min(7, (w - 30 - Glass.COLORS.length * size) / Glass.COLORS.length);
+        y += 13;
+        boolean known = false;
+        for (int i = 0; i < Glass.COLORS.length; i++) {
+            float cx = x + i * (size + gap);
+            boolean on = cfg.glassColor == Glass.COLORS[i], hot = ui.hover(cx, y, size, size);
+            known |= on;
+            ui.mark("glass.color." + i, cx, y, size, size);
+            if (on) d.frame(cx - 2, y - 2, size + 4, size + 4, 8, 1.4f, Theme.accentLight());
+            d.rrect(cx, y, size, size, 6, 0xFF000000 | Glass.COLORS[i]);
+            if (hot) d.frame(cx, y, size, size, 6, 1, 0xCCFFFFFF);
+            if (ui.click(cx, y, size, size)) {
+                Hammer.platform().clickSound();
+                cfg.glassColor = Glass.COLORS[i];
+                cfg.markDirty();
+            }
+        }
+        float ox = x + w - 30;
+        if (!known) d.frame(ox - 2, y - 1, 34, 20, 7, 1.4f, Theme.accentLight());
+        int[] own = ui.color("glass.own", 0xFF000000 | cfg.glassColor, false, false, ox, y + 1);
+        if ((own[0] & 0xFFFFFF) != cfg.glassColor) {
+            cfg.glassColor = own[0] & 0xFFFFFF;
+            cfg.markDirty();
+        }
+        if (ui.hover(ox, y + 1, 30, 16)) ui.tooltip(Hammer.t("glass.own"));
+        return y + size + 10;
+    }
+
+    private void glassPage(Ui ui, float x, float py, float w, float ph) {
+        Draw d = ui.d;
+        Config cfg = Hammer.config();
+        d.text(Hammer.t("menu.glass"), x + 2, py + 15, 16.5f, Theme.TEXT, Font.BOLD);
+        d.text(Hammer.t("glass.sub"), x + 2, py + 35.5f, 8, Theme.MUTED, Font.MEDIUM);
+        float top = py + 54, height = ph - 54 - GAP;
+        ui.beginScroll("glass", x - 4, top, w + 10, height, glassHeight);
+        float y = styleCards(ui, x + 2, top + 3, w - 6, 4) + 4;
+        if (Glass.on()) {
+            y = glassSliders(ui, x + 2, y, w - 6, 29) + 2;
+            y = colorChips(ui, x + 2, y, w - 6) + 4;
+        }
+        float rowH = 30;
+        y = section(d, Hammer.t("glass.letters"), x, y);
+        row(ui, Hammer.t("settings.hud_font"), x, y, w - 2, rowH - 4);
+        int font = "hammer".equals(cfg.hudFont) ? 1 : 0;
+        int nf = ui.choice("hudfont", new String[] {Hammer.t("option.font_minecraft"), Hammer.t("option.font_hammer")}, font, x + w - 142, y + 4, 130, rowH - 12);
+        if (nf != font) {
+            cfg.hudFont = nf == 1 ? "hammer" : "minecraft";
+            cfg.markDirty();
+        }
+        y += rowH;
+        accentRow(ui, x, y, w - 2, rowH);
+        y += rowH;
+        String style = plusChoice(ui, "hudstyle", Hammer.t("settings.hud_style"), Config.HUD_STYLES, "hud_", cfg.hudStyleInUse(), x, y, w - 2, rowH, 130);
+        if (style != null) cfg.hudStyle = style;
+        y += rowH + 4;
+        if (ui.button("glass.reset", Hammer.t("menu.reset"), "reset", x, y, 140, 22, Ui.Style.SECONDARY)) {
+            Config fresh = new Config();
+            cfg.glass = fresh.glass;
+            cfg.glassBlur = fresh.glassBlur;
+            cfg.glassClear = fresh.glassClear;
+            cfg.glassRound = fresh.glassRound;
+            cfg.glassShine = fresh.glassShine;
+            cfg.glassShadow = fresh.glassShadow;
+            cfg.glassColor = fresh.glassColor;
+            cfg.hudFont = fresh.hudFont;
+            cfg.markDirty();
+            ui.st.closePopup();
+        }
+        glassHeight = y + 30 - top;
+        ui.endScroll();
+    }
+
+    /** The accent colour of the client as a row of dots. */
+    private void accentRow(Ui ui, float x, float y, float w, float rowH) {
+        Draw d = ui.d;
+        Config cfg = Hammer.config();
+        row(ui, Hammer.t("settings.accent"), x, y, w, rowH - 4);
+        float each = Math.min(22, (w - 120) / Theme.ACCENT_IDS.length), sx = x + w - 10 - Theme.ACCENT_IDS.length * each;
+        for (int i = 0; i < Theme.ACCENT_IDS.length; i++) {
+            String id = Theme.ACCENT_IDS[i];
+            float cx = sx + (i + 0.5f) * each, cy = y + (rowH - 4) / 2f, r = each * 0.32f;
+            boolean sel = id.equals(cfg.accent);
+            boolean hot = ui.hover(cx - each / 2, cy - 10, each, 20);
+            float a = ui.hoverAnim("accent." + id, hot || sel);
+            if (sel) d.rrect(cx - r - 2.6f, cy - r - 2.6f, 2 * r + 5.2f, 2 * r + 5.2f, r + 2.6f, 0xFFFFFFFF);
+            float q = r + 0.8f * a;
+            d.rrect(cx - q, cy - q, 2 * q, 2 * q, q, Theme.accentOf(id));
+            if (ui.click(cx - each / 2, cy - 10, each, 20)) {
+                Hammer.platform().clickSound();
+                cfg.accent = id;
+                cfg.markDirty();
+            }
+        }
+    }
+
     /** Niebo's palette as colour chips (dark, main and light of each): a click picks it, the name shows on hover. */
     private void paletteRow(Ui ui, SkyModule sky, float x, float y, float w, float h) {
         Draw d = ui.d;
         Setting.Choice c = sky.paletteChoice();
         boolean hot = ui.hover(x, y, w, h);
-        d.rrect(x, y, w, h, 8, Draw.alpha(0xFFFFFFFF, hot ? 0.045f : 0.022f));
+        d.rrect(x, y, w, h, 8, Draw.alpha(0xFFFFFFFF, hot ? 0.11f : Glass.on() ? 0.055f : 0.03f));
         d.textIn(c.label(), x + 12, y, h, 8.5f, Theme.TEXT, Font.MEDIUM);
         int n = c.options.length, picked = c.get();
         float chip = 17, gap = 5;
@@ -526,79 +871,22 @@ public class ModMenuScreen extends UiScreen {
         }
     }
 
-    private void settingRow(Ui ui, Setting<?> s, float x, float y, float w, float h) {
-        Draw d = ui.d;
-        boolean hot = ui.hover(x, y, w, h);
-        d.rrect(x, y, w, h, 8, Draw.alpha(0xFFFFFFFF, hot ? 0.045f : 0.022f));
-        d.textIn(s.label(), x + 12, y, h, 8.5f, Theme.TEXT, Font.MEDIUM);
-        String id = "set." + s.module.id + "." + s.id;
-        float right = x + w - 12;
-        if (s.premium && !Hammer.plus()) {
-            PlusBadge.lock(d, right, y + (h - 16) / 2f, 16);
-            if (ui.click(x, y, w, h)) plusHint(ui);
-        } else if (s instanceof Setting.Bool b) {
-            boolean v = ui.toggle(id, b.on(), right - Ui.TOGGLE_W, y + (h - Ui.TOGGLE_H) / 2f);
-            if (v != b.on()) b.set(v);
-        } else if (s instanceof Setting.Slider sl) {
-            d.textRight(sl.text(), right, y + (h - d.lineHeight(8.5f, Font.BOLD)) / 2f, 8.5f, Theme.accentLight(), Font.BOLD);
-            float v = ui.slider(id, sl.value(), sl.min, sl.max, sl.step, right - 46 - 150, y + (h - 14) / 2f, 150);
-            if (Math.abs(v - sl.value()) > 0.0001f) sl.set(v);
-        } else if (s instanceof Setting.Choice c) {
-            int v = ui.choice(id, c.labels(), c.get(), right - 160, y + 3, 160, h - 6);
-            if (v != c.get()) {
-                if (c.locked(v)) plusHint(ui, !c.covered(v));
-                else c.set(v);
-            }
-        } else if (s instanceof Setting.Color c) {
-            int[] v = ui.color(id, c.get(), c.chroma(), c.chromaAllowed(), right - 30, y + (h - 16) / 2f);
-            if (v[0] != c.get()) c.set(v[0]);
-            if ((v[1] != 0) != c.chroma()) c.setChroma(v[1] != 0);
-        } else if (s instanceof Setting.Text t) {
-            float fw = Math.min(220, w * 0.5f);
-            String v = ui.textField(id, t.get(), Hammer.t("setting." + t.placeholder), "pen", right - fw, y + 3, fw, h - 6);
-            if (!v.equals(t.get())) t.set(v);
-        }
-    }
-
     // ───────────── the client's own settings ─────────────
 
     private void clientSettings(Ui ui, float x, float py, float w, float ph) {
         Draw d = ui.d;
         Config cfg = Hammer.config();
         Platform p = Hammer.platform();
-        d.text(Hammer.t("menu.settings"), x, py + 16, 15, Theme.TEXT, Font.BOLD);
-        d.text(Hammer.t("menu.settings.sub"), x, py + 35, 8, Theme.DIM, Font.MEDIUM);
-        float top = py + 56;
-        float height = ph - 56 - 14;
+        d.text(Hammer.t("menu.settings"), x + 2, py + 15, 16.5f, Theme.TEXT, Font.BOLD);
+        d.text(Hammer.t("menu.settings.sub"), x + 2, py + 35.5f, 8, Theme.MUTED, Font.MEDIUM);
+        float top = py + 54;
+        float height = ph - 54 - GAP;
         float rowH = 32;
         ui.beginScroll("client", x - 4, top, w + 8, height, clientHeight);
         float y = top + 2;
 
         y = section(d, Hammer.t("settings.look"), x, y);
-        // „Kuźnia stylów” has a screen of its own
-        if (Modules.styleForge != null) {
-            row(ui, Hammer.t("forge.title"), x, y, w, rowH - 4);
-            if (ui.button("forge", Hammer.t("forge.open"), "wand", x + w - 172, y + 3, 160, rowH - 10, Ui.Style.PRIMARY)) Hammer.openStyleForge();
-            y += rowH;
-        }
-        // accent colour
-        row(ui, Hammer.t("settings.accent"), x, y, w, rowH - 4);
-        float sx = x + w - 12 - Theme.ACCENT_IDS.length * 22 + 4;
-        for (int i = 0; i < Theme.ACCENT_IDS.length; i++) {
-            String id = Theme.ACCENT_IDS[i];
-            float cx = sx + i * 22 + 9;
-            float cy = y + (rowH - 4) / 2f;
-            boolean sel = id.equals(cfg.accent);
-            boolean hot = ui.hover(cx - 10, cy - 10, 20, 20);
-            float a = ui.hoverAnim("accent." + id, hot || sel);
-            if (sel) d.circle(cx, cy, 10, 0xFFFFFFFF);
-            d.circle(cx, cy, 7 + 1.2f * a, Theme.accentOf(id));
-            if (ui.click(cx - 10, cy - 10, 20, 20)) {
-                p.clickSound();
-                cfg.accent = id;
-                cfg.markDirty();
-            }
-        }
+        accentRow(ui, x, y, w, rowH);
         y += rowH;
         y = toggleRow(ui, "anim", Hammer.t("settings.animations"), cfg.animations, x, y, w, rowH, v -> cfg.animations = v);
         y = toggleRow(ui, "menu", Hammer.t("settings.custom_menu"), cfg.customMenu, x, y, w, rowH, v -> cfg.customMenu = v);
@@ -622,7 +910,7 @@ public class ModMenuScreen extends UiScreen {
         if (Hammer.platform().supports(Platform.Feature.OPTIONS_SCREEN)) {
             y = toggleRow(ui, "optionsscreen", Hammer.t("settings.options_screen"), cfg.settingsScreen, x, y, w, rowH, v -> cfg.settingsScreen = v);
         }
-        String bg = plusChoice(ui, "menubg", Hammer.t("settings.menu_background"), Config.MENU_BACKGROUNDS, "bg_", cfg.menuBackgroundInUse(), x, y, w, rowH);
+        String bg = plusChoice(ui, "menubg", Hammer.t("settings.menu_background"), Config.MENU_BACKGROUNDS, "bg_", cfg.menuBackgroundInUse(), x, y, w, rowH, 160);
         if (bg != null) cfg.menuBackground = bg;
         if ("custom".equals(cfg.menuBackgroundInUse()) && Backdrop.custom() == null) {
             d.textRight(Hammer.t("plus.custom_missing"), x + w - 180, y + (rowH - 4 - d.lineHeight(7.5f, Font.MEDIUM)) / 2f, 7.5f, Theme.WARN, Font.MEDIUM);
@@ -643,7 +931,7 @@ public class ModMenuScreen extends UiScreen {
             cfg.markDirty();
         }
         y += rowH;
-        String style = plusChoice(ui, "hudstyle", Hammer.t("settings.hud_style"), Config.HUD_STYLES, "hud_", cfg.hudStyleInUse(), x, y, w, rowH);
+        String style = plusChoice(ui, "hudstyle", Hammer.t("settings.hud_style"), Config.HUD_STYLES, "hud_", cfg.hudStyleInUse(), x, y, w, rowH, 160);
         if (style != null) cfg.hudStyle = style;
         y += rowH;
 
@@ -722,7 +1010,7 @@ public class ModMenuScreen extends UiScreen {
             else {
                 String name = p.keyName(k.id);
                 float kw = Math.max(34, d.textWidth(name, 8, Font.BOLD) + 16);
-                d.panel(x + w - 12 - kw, y + 5, kw, rowH - 14, 6, 0xFF2A2017, Theme.LINE_STRONG);
+                d.panel(x + w - 12 - kw, y + 5, kw, rowH - 14, 6, Theme.CARD_HOVER, Theme.LINE_STRONG);
                 d.textCentered(name, x + w - 12 - kw / 2f, y + 5 + (rowH - 14 - d.lineHeight(8, Font.BOLD)) / 2f, 8, Theme.TEXT, Font.BOLD);
             }
             y += rowH;
@@ -750,7 +1038,7 @@ public class ModMenuScreen extends UiScreen {
      * A dropdown whose first option is free and the others need Hammer+. Returns the newly chosen id, or null when
      * nothing changed (a locked choice only shows the Hammer+ note).
      */
-    private String plusChoice(Ui ui, String id, String label, String[] ids, String langPrefix, String current, float x, float y, float w, float rowH) {
+    private String plusChoice(Ui ui, String id, String label, String[] ids, String langPrefix, String current, float x, float y, float w, float rowH, float width) {
         row(ui, label, x, y, w, rowH - 4);
         String[] labels = new String[ids.length];
         int cur = 0;
@@ -758,7 +1046,7 @@ public class ModMenuScreen extends UiScreen {
             labels[i] = Hammer.t("option." + langPrefix + ids[i]) + (i > 0 ? "  +" : "");
             if (ids[i].equals(current)) cur = i;
         }
-        int chosen = ui.choice("cs." + id, labels, cur, x + w - 172, y + 3, 160, rowH - 10);
+        int chosen = ui.choice("cs." + id, labels, cur, x + w - 12 - width, y + 3, width, rowH - 10);
         if (chosen == cur) return null;
         if (chosen > 0 && !Hammer.plus()) {
             plusHint(ui);
@@ -775,7 +1063,7 @@ public class ModMenuScreen extends UiScreen {
 
     private static void row(Ui ui, String label, float x, float y, float w, float h) {
         boolean hot = ui.hover(x, y, w, h);
-        ui.d.rrect(x, y, w, h, 8, Draw.alpha(0xFFFFFFFF, hot ? 0.045f : 0.022f));
+        ui.d.rrect(x, y, w, h, 8, Draw.alpha(0xFFFFFFFF, hot ? 0.11f : Glass.on() ? 0.055f : 0.03f));
         ui.d.textIn(label, x + 12, y, h, 8.5f, Theme.TEXT, Font.MEDIUM);
     }
 
@@ -785,7 +1073,7 @@ public class ModMenuScreen extends UiScreen {
 
     private static float toggleRow(Ui ui, String id, String label, boolean value, float x, float y, float w, float rowH, BoolSetter setter) {
         row(ui, label, x, y, w, rowH - 4);
-        boolean v = ui.toggle("cs." + id, value, x + w - 12 - Ui.TOGGLE_W, y + (rowH - 4 - Ui.TOGGLE_H) / 2f);
+        boolean v = ui.toggle("cs." + id, value, x + w - 12 - 30 * TOGGLE, y + (rowH - 4 - 16 * TOGGLE) / 2f, TOGGLE);
         if (v != value) {
             setter.set(v);
             Hammer.config().markDirty();

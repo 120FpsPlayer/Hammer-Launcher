@@ -10,12 +10,12 @@ import pl.hammershop.client.module.Setting;
 public final class Sounds extends Module {
     private final Setting.Slider steps = slider("sound_steps", 1f, 0f, 1f, 0.05f, "%");
     private final Setting.Slider explosions = slider("sound_explosions", 1f, 0f, 1f, 0.05f, "%");
-    private final Setting.Slider rain = slider("sound_rain", 1f, 0f, 1f, 0.05f, "%");
+    private final Setting.Slider rain = slider("sound_rain", 0.5f, 0f, 1f, 0.05f, "%");
     private final Setting.Slider players = slider("sound_players", 1f, 0f, 1f, 0.05f, "%");
     private final Setting.Slider music = slider("sound_music", 1f, 0f, 1f, 0.05f, "%");
 
     public Sounds() {
-        super("sounds", "volume", Category.GAMEPLAY, false);
+        super("sounds", "volume", Category.MUSIC, false);
     }
 
     /** How loud a sound (`path` like "entity.generic.explode", `source` like "player") is played, 1 = unchanged. */

@@ -1,0 +1,209 @@
+{
+  "targets": {
+    "hammerclient:glass_0": {
+      "width": 480,
+      "height": 270
+    },
+    "hammerclient:glass_1": {
+      "width": 240,
+      "height": 135
+    },
+    "hammerclient:glass_2": {
+      "width": 120,
+      "height": 67
+    },
+    "hammerclient:glass_3": {
+      "width": 60,
+      "height": 33
+    },
+    "hammerclient:glass": {
+      "width": 480,
+      "height": 270,
+      "persistent": true
+    }
+  },
+  "passes": [
+    {
+      "vertex_shader": "${quad}",
+      "fragment_shader": "hammerclient:post/glass",
+      "inputs": [
+        {
+          "sampler_name": "In",
+          "target": "minecraft:main",
+          "bilinear": true
+        }
+      ],
+      "output": "hammerclient:glass_0",
+      "uniforms": {
+        "GlassConfig": [
+          {
+            "name": "Mode",
+            "type": "float",
+            "value": 0.0
+          },
+          {
+            "name": "Reach",
+            "type": "float",
+            "value": 0.0
+          }
+        ]
+      }
+    },
+    {
+      "vertex_shader": "${quad}",
+      "fragment_shader": "hammerclient:post/glass",
+      "inputs": [
+        {
+          "sampler_name": "In",
+          "target": "hammerclient:glass_0",
+          "bilinear": true
+        }
+      ],
+      "output": "hammerclient:glass_1",
+      "uniforms": {
+        "GlassConfig": [
+          {
+            "name": "Mode",
+            "type": "float",
+            "value": 1.0
+          },
+          {
+            "name": "Reach",
+            "type": "float",
+            "value": 0.92
+          }
+        ]
+      }
+    },
+    {
+      "vertex_shader": "${quad}",
+      "fragment_shader": "hammerclient:post/glass",
+      "inputs": [
+        {
+          "sampler_name": "In",
+          "target": "hammerclient:glass_1",
+          "bilinear": true
+        }
+      ],
+      "output": "hammerclient:glass_2",
+      "uniforms": {
+        "GlassConfig": [
+          {
+            "name": "Mode",
+            "type": "float",
+            "value": 1.0
+          },
+          {
+            "name": "Reach",
+            "type": "float",
+            "value": 0.92
+          }
+        ]
+      }
+    },
+    {
+      "vertex_shader": "${quad}",
+      "fragment_shader": "hammerclient:post/glass",
+      "inputs": [
+        {
+          "sampler_name": "In",
+          "target": "hammerclient:glass_2",
+          "bilinear": true
+        }
+      ],
+      "output": "hammerclient:glass_3",
+      "uniforms": {
+        "GlassConfig": [
+          {
+            "name": "Mode",
+            "type": "float",
+            "value": 1.0
+          },
+          {
+            "name": "Reach",
+            "type": "float",
+            "value": 0.92
+          }
+        ]
+      }
+    },
+    {
+      "vertex_shader": "${quad}",
+      "fragment_shader": "hammerclient:post/glass",
+      "inputs": [
+        {
+          "sampler_name": "In",
+          "target": "hammerclient:glass_3",
+          "bilinear": true
+        }
+      ],
+      "output": "hammerclient:glass_2",
+      "uniforms": {
+        "GlassConfig": [
+          {
+            "name": "Mode",
+            "type": "float",
+            "value": 2.0
+          },
+          {
+            "name": "Reach",
+            "type": "float",
+            "value": 0.92
+          }
+        ]
+      }
+    },
+    {
+      "vertex_shader": "${quad}",
+      "fragment_shader": "hammerclient:post/glass",
+      "inputs": [
+        {
+          "sampler_name": "In",
+          "target": "hammerclient:glass_2",
+          "bilinear": true
+        }
+      ],
+      "output": "hammerclient:glass_1",
+      "uniforms": {
+        "GlassConfig": [
+          {
+            "name": "Mode",
+            "type": "float",
+            "value": 2.0
+          },
+          {
+            "name": "Reach",
+            "type": "float",
+            "value": 0.92
+          }
+        ]
+      }
+    },
+    {
+      "vertex_shader": "${quad}",
+      "fragment_shader": "hammerclient:post/glass",
+      "inputs": [
+        {
+          "sampler_name": "In",
+          "target": "hammerclient:glass_1",
+          "bilinear": true
+        }
+      ],
+      "output": "hammerclient:glass",
+      "uniforms": {
+        "GlassConfig": [
+          {
+            "name": "Mode",
+            "type": "float",
+            "value": 3.0
+          },
+          {
+            "name": "Reach",
+            "type": "float",
+            "value": 0.92
+          }
+        ]
+      }
+    }
+  ]
+}
