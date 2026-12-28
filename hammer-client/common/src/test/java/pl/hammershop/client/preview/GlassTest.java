@@ -134,13 +134,13 @@ class GlassTest {
         assertEquals(1, Glass.blurStep());
         Hammer.config().glassBlur = 100;
         assertEquals(10, Glass.blurStep());
-        for (String preset : new String[] {"low", "fps"}) {
+        Hammer.config().graphics = "low";
+        assertEquals(0, Glass.blurStep(), "„Słaby komputer”");
+        assertTrue(Glass.on(), "still glass, only tinted");
+        for (String preset : new String[] {"fps", "balanced", "quality", ""}) {
             Hammer.config().graphics = preset;
-            assertEquals(0, Glass.blurStep(), preset);
-            assertTrue(Glass.on(), "still glass, only tinted");
+            assertEquals(10, Glass.blurStep(), preset);
         }
-        Hammer.config().graphics = "quality";
-        assertEquals(10, Glass.blurStep());
         Modules.turbo.setEnabled(true);
         assertEquals(0, Glass.blurStep(), "„Tryb turbo”");
         Modules.turbo.setEnabled(false);

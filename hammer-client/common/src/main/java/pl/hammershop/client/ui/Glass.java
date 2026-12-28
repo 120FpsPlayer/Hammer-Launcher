@@ -41,11 +41,14 @@ public final class Glass {
         return on();
     }
 
-    /** Something saves the computer's strength: no blur then, only tinted glass. */
+    /**
+     * Something saves the computer's strength – „Tryb turbo”, „Słaby komp / laptop”, the graphics „Słaby komputer”: no blur
+     * then, only tinted glass. („Maks. FPS” keeps it: one picture of 480 × 270 a frame is nothing a strong card would feel.)
+     */
     public static boolean saving() {
         Config c = Hammer.config();
         if (c == null) return true;
-        return c.turbo || "low".equals(c.graphics) || "fps".equals(c.graphics) || Modules.turbo != null && Modules.turbo.enabled();
+        return c.turbo || "low".equals(c.graphics) || Modules.turbo != null && Modules.turbo.enabled();
     }
 
     /** The blur the platform should make now, 1 … {@link #BLUR_STEPS}; 0 = none is wanted. */
@@ -113,7 +116,7 @@ public final class Glass {
         float haze = clear < 0.55f ? (0.55f - clear) / 0.55f * 0.62f : 0f;
         l.rim = 0xFFFFFF;
         l.rimAlpha = c.glassShine / 62f;
-        float thin = (window ? 0.95f : 0.88f) - clear * (window ? 0.36f : 0.50f); // without the blur the tint alone carries the words
+        float thin = (window ? 0.98f : 0.88f) - clear * (window ? 0.18f : 0.50f); // without the blur the tint alone carries the words
         switch (style) {
             case DARK -> {
                 l.light = window ? 0x7C7484 : 0x857D8D;
@@ -129,8 +132,8 @@ public final class Glass {
             case COLOR -> {
                 int col = colored ? own : Theme.accent() & 0xFFFFFF;
                 l.light = rgbMix(0xC4BCC4, col, 0.18f);
-                l.film0 = argb(0.60f * film, rgbMix(col, 0xFFFFFF, 0.18f));
-                l.film1 = argb(0.46f * film, rgbMix(col, 0x24121A, 0.16f));
+                l.film0 = argb(0.60f * film, window ? rgbMix(col, 0x24121A, 0.22f) : rgbMix(col, 0xFFFFFF, 0.18f));
+                l.film1 = argb(0.46f * film, rgbMix(col, 0x24121A, window ? 0.42f : 0.16f));
                 l.film2 = argb(0.52f * film, rgbMix(col, 0x1A0A14, 0.45f));
                 l.tint = argb(thin, rgbMix(col, 0x24121A, 0.76f));
                 l.haze = argb(haze, rgbMix(col, 0x24121A, 0.35f));
@@ -264,7 +267,7 @@ public final class Glass {
         // the shadow lies round the plate only – never under it, or see-through glass would turn grey
         m.clear();
         float strength = Hammer.config().glassShadow / 40f * dark * alpha;
-        if (strength > 0.01f) shadow(m, x0, y0, w, h, r, Math.min(shadow * css, Math.min(w, h) * 1.4f + 6 * css), strength, steps);
+        if (strength > 0.01f) shadow(m, x0, y0, w, h, r, Math.min(shadow * css, Math.min(w, h) * 1.4f + 6 * css), strength, Math.max(3, steps * 2 / 3)); // (it is soft: fewer corners do)
         d.mesh(m, null);
 
         String picture = blurStep() > 0 ? d.g.glass() : null;

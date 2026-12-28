@@ -14,7 +14,7 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
  * light spots were jagged there. Ours keep what their file says; nobody else's picture is touched.
  */
 @Mixin(AbstractTexture.class)
-abstract class SmoothTextureMixin {
+public abstract class SmoothTextureMixin {
     @Shadow
     protected boolean defaultBlur;
 

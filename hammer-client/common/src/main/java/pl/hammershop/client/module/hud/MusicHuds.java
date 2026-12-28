@@ -436,6 +436,14 @@ public final class MusicHuds {
             boolean plays = sample || Music.playing();
             if (!hud.update(words ? song : null, plays, MusicStage.Paused.DIM, c.editor)) return;
             c.size(w, h);
+            float free = w;
+            if (st == 0 && !c.editor) {
+                this.w = w;
+                this.h = h;
+                float k = c.d.scale() / size(); // (the HUD's own space, outside this element)
+                free = pl.hammershop.client.module.HudLayout.room(this, pl.hammershop.client.module.Modules.HUD, c.d.g.width() / k, c.d.g.height() / k, w);
+            }
+            big.room(free);
             // fading out: the words of the song that just went stay where they were
             double at = sample ? Music.samplePosition() : words ? Music.position() : painter.at;
             paint(painter, big, hud, c.d, c.platform, st, at);

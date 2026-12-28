@@ -53,10 +53,10 @@ final class Mesh {
         }
     }
 
-    /** How many steps a corner of this radius (real pixels) needs to look round. */
+    /** How many steps a corner of this radius (real pixels) needs to look round: nowhere more than 0.15 px beside the circle. */
     static int steps(float realRadius) {
         if (realRadius < 0.75f) return 1;
-        return Math.max(2, Math.min(STEPS_MAX, Math.round((float) Math.sqrt(realRadius) * 2.1f)));
+        return Math.max(2, Math.min(STEPS_MAX, (int) Math.ceil((float) Math.sqrt(realRadius) * 1.4f)));
     }
 
     /**

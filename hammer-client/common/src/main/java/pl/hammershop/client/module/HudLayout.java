@@ -61,4 +61,20 @@ public final class HudLayout {
             }
         }
     }
+
+    /**
+     * How wide an element may be drawn round its own middle before it reaches one that stands beside it – in its own units, `most`
+     * when nothing is near. (The words of a song share the middle of the screen with the card of the song.)
+     */
+    public static float room(HudModule m, List<HudModule> modules, float sw, float sh, float most) {
+        float k = m.size(), mid = m.left(sw) + m.scaledW() / 2f, top = m.top(sh), bottom = top + m.scaledH(), half = most * k / 2f;
+        for (HudModule o : modules) {
+            if (o == m || !o.enabled() || !o.stacked() || o.w <= 0 || o.h <= 0) continue;
+            float y = o.top(sh), left = o.left(sw), right = left + o.scaledW();
+            if (y >= bottom || y + o.scaledH() <= top) continue;
+            if (left >= mid) half = Math.min(half, left - 2 * gap() - mid);
+            else if (right <= mid) half = Math.min(half, mid - 2 * gap() - right);
+        }
+        return 2f * half / k;
+    }
 }
