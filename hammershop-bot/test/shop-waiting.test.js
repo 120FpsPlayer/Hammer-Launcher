@@ -27,7 +27,7 @@ test('the list of what waits is what the catalogue really has: the whole wardrob
   for (const [kind, ids] of Object.entries(shop.NEW_IN_206)) {
     for (const id of ids) assert.ok(codes.UNLOCKS[kind].includes(id), `${kind}/${id} exists`);
     // what launchers before 2.0.6 know stays first in each list, in its old order
-    const known = plain(kind, codes.UNLOCKS[kind]); // (the seasons' things stand after them and wait for 2.0.8 – they are not sold at all)
+    const known = plain(kind, codes.UNLOCKS[kind]); // (the seasons' things stand after them and wait for 2.1.1 – they are not sold at all)
     assert.deepEqual(known.filter((id) => !ids.includes(id)), known.slice(0, known.length - ids.length));
   }
   assert.equal(NEW.length, 288); // 181 of the wardrobe and its kinds + 35 capes + Kreator peleryny and an own cape picture for młotki + 70 of the new kinds (20 titles, 12 entrances, 20 graffiti, 18 item skins)

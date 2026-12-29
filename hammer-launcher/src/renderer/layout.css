@@ -10,7 +10,7 @@
 .btn:focus-visible,.nav-item:focus-visible,.seg button:focus-visible,.account-chip:focus-visible,.inst-card:focus-visible,.instance-pick:focus-visible{outline:2px solid var(--accent-hi);outline-offset:2px;box-shadow:0 0 0 5px rgba(var(--glow),.18)}
 .input:focus-visible,.select:focus-visible{outline:none}
 
-/* ── the window's frame (from 2.0.8: glass over a scene – the look itself is in glass.css) ──
+/* ── the window's frame (from 2.1.1: glass over a scene – the look itself is in glass.css) ──
    The title bar lies on the scene; under it, on the left, the rail with the eight places; the rest is the stage: the
    team's message, the tabs of a place that has more pages (#subtabs), the page (#view – the only thing that scrolls)
    and „Teraz” (#now). Sizes are the tokens --bar-h, --rail-w, --edge, --stage-l, --stage-r of glass.css. */

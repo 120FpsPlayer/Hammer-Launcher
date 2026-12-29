@@ -1,6 +1,6 @@
 'use strict';
 
-/* What a player wears and buys (from 2.0.8), in Chromium on the fake launcher of scripts/preview.js (like renderer.test.js):
+/* What a player wears and buys (from 2.1.1), in Chromium on the fake launcher of scripts/preview.js (like renderer.test.js):
    the Szafa with the live figure, the Sklep's Witryna and Katalog, „Kup na zawsze”, limited editions, the season with its
    track, reforging – and the figure itself: stopped while a game runs, let go when nobody shows it, flat without WebGL.
    Needs Playwright's Chromium – without it the tests are skipped. */

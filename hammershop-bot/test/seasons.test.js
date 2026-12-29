@@ -243,7 +243,7 @@ test('what was won is worn and seen by others; an older launcher and an older Ha
   // launcher 2.0.7 has no pictures of them: neither among the items nor in the game's list
   const old = ok(await items('Ola', '2.0.7'));
   assert.deepEqual([old.items.filter((i) => i.season || /s1|phoenix/.test(i.ref)).length, old.unlocked.capes, old.unlocked.title], [0, [], ['title_og']]);
-  assert.ok(ok(await items('Ola', '2.0.8')).unlocked.capes.includes('s1phoenix'));
+  assert.ok(ok(await items('Ola', '2.1.1')).unlocked.capes.includes('s1phoenix'));
 });
 
 test('„Sprawdź gracza” in the panel names what was won in a season, and „Zabierz” takes it', () => {
@@ -339,7 +339,7 @@ test('„Dodaj do Sklepu”: only the owner’s hand, only after the season – 
   assert.deepEqual(seasons.shelve('wings/s1phoenix', { price: 900, until }, { by: '1' }), { key: 'wings/s1phoenix', price: 900, until, at: Date.now(), by: '1' });
   const row = (nick, launcherVersion) => shop.catalogue(who(nick), { plus: running(MC[nick]), launcher: launcherVersion }).find((e) => e.key === 'wings/s1phoenix');
   plusUntil.set(MC.Iga, 0);
-  assert.deepEqual(row('Iga', '2.0.8'), { key: 'wings/s1phoenix', kind: 'wings', id: 's1phoenix', name: 'Skrzydła Feniksa', price: 900, owned: false, plus: false, og: true, season: 1, seasonName: 'Kuźnia Feniksa', limited: { until } });
+  assert.deepEqual(row('Iga', '2.1.1'), { key: 'wings/s1phoenix', kind: 'wings', id: 's1phoenix', name: 'Skrzydła Feniksa', price: 900, owned: false, plus: false, og: true, season: 1, seasonName: 'Kuźnia Feniksa', limited: { until } });
   assert.equal(row('Iga', '2.0.7'), undefined, 'an older launcher has no pictures of it');
   for (let d = 0; d < 400; d += 1) assert.ok(!seasonThings.seasonOf(shop.dealOf(Date.now() + d * DAY).key));
   assert.equal(plusset.covers('wings/s1phoenix'), false);

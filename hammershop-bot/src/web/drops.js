@@ -11,7 +11,7 @@
  *
  * Notify (optional; the owner, 27 December: „żeby powiadomienie przyszło, że dostałeś prezent … nawet w tle lub nawet gra …
  * i że możesz dodać wiadomość … box, którego klikasz, czy chcesz”) – a note in the corner of the player's screen while the
- * launcher runs, also in the background and above a game (launcher 2.0.8, overlaynote.js), with the owner's title and words.
+ * launcher runs, also in the background and above a game (launcher 2.1.1, overlaynote.js), with the owner's title and words.
  * Who has Znajomi switched on hears of it within seconds (chat.js answers their waiting question – lastFor), the rest with
  * the news feed's ten minutes; whoever's computer is off sees it at the next start.
  *
@@ -45,7 +45,7 @@ const SHOWN_MS = 30 * 86_400_000; // how long a launcher that comes back still s
 const SHOWN = 5;
 const RETRY_MS = 30 * 86_400_000; // how long a part that failed is tried again
 const NOTIFY = Object.freeze({ title: 30, text: 120 }); // what the note has room for: one line and three (measured in the launcher's note.html)
-const NOTIFY_FROM = '2.0.8'; // the launcher that shows it
+const NOTIFY_FROM = '2.1.1'; // the launcher that shows it
 
 const problem = (status, message) => Object.assign(new Error(message), { status });
 const line = (value, max) => String(value ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);

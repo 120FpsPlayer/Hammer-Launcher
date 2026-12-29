@@ -8,7 +8,7 @@
  *   skins/library.json    [{ id, name, variant, addedAt, usedAt, texture }] – texture = its address at Mojang
  *   skins/outfits.json    [{ id, name, skin, variant, cape, capeName, createdAt }] – Zestawy (Hammer+): a named
  *                         look = a skin of the library + the arm model + a cape of the account (or none) – and, from
- *                         2.0.8, everything else that was worn: look { cape, design, cosmetics } (services.js outfitLook)
+ *                         2.1.1, everything else that was worn: look { cape, design, cosmetics } (services.js outfitLook)
  *
  * No Electron here: the network goes through `fetchFn`, the account through `auth(force)`, which resolves with
  * { id, name, accessToken } – with force = true after the server refused the token, to get a fresh one.

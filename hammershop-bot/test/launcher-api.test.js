@@ -666,7 +666,7 @@ test('Hammer+ lends everything but the titles (the owner, 27 December) – those
   shop.setSettings({ plus: Object.fromEntries(out.map((key) => [key, false])) });
   t.after(() => shop.setSettings({ plus: Object.fromEntries(out.map((key) => [key, true])) }));
   const title = { cape: 'gold', cosmetics: { title: 'title_legend' } };
-  const newest = { code, body: title, headers: { 'user-agent': 'Hammer-Launcher/2.0.8 (Windows)' } };
+  const newest = { code, body: title, headers: { 'user-agent': 'Hammer-Launcher/2.1.1 (Windows)' } };
   isError(await call('PUT', '/api/launcher/cape', newest), 403, /„Legenda” to tytuł – tytuły kupuje się w Sklepie Hammer Launchera za młotki, także z Hammer\+/);
   // … but a launcher from before that rule keeps its look: only the title goes
   const older = await call('PUT', '/api/launcher/cape', { ...newest, headers: { 'user-agent': 'Hammer-Launcher/2.0.7 (Windows)' }, body: { cape: 'crimson', cosmetics: { pet: 'bee', title: 'title_legend' } } });

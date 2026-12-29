@@ -209,7 +209,7 @@ test('„Wyślij też powiadomienie na ekran”: the panel previews the note in 
   assert.equal(require('../src/web/shop').olderThan(version, NOTIFY_FROM), false, 'the launcher here shows it');
 });
 
-test('2.0.8: the site speaks of the seasons, reforging, the glass and the Kuźnia stylów as the code has them', () => {
+test('2.1.1: the site speaks of the seasons, reforging, the glass and the Kuźnia stylów as the code has them', () => {
   const at = (...parts) => fs.readFileSync(path.join(__dirname, '..', ...parts), 'utf8').replace(/&nbsp;/g, ' ');
   const features = at('web', 'pages', 'funkcje.html');
   const help = at('web', 'pages', 'pomoc.html');

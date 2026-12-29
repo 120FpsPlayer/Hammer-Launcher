@@ -11,8 +11,9 @@ AI panel („Jarvis”) begins with nothing else.
   390 px wide for UI), do not just describe it.
 
 ## What is in this repository (PUBLIC on GitHub – view only, see the licence note below)
-- `hammer-launcher/` – the Electron launcher for Windows (the branch is on **2.0.8** with **Hammer Client 3.0.5** – the new
-  launcher over 3D scenes, Sezon, Przekuwanie, the glass client: see „2.0.8 – built on 27/28 December” below; **2.0.7 is published** – 27 December, 15:55 UTC, the 1a277f3 build with **Hammer Client 3.0.4**, the chat with friends, see „2.0.7 – published”
+- `hammer-launcher/` – the Electron launcher for Windows (the branch is on **2.1.1** with **Hammer Client 3.0.5** – the owner, 29 December: „wszystko daj do 2.1.1, zrób całkowicie nową
+  wersję 2.1.1 launchera”; it was numbered 2.0.8 until then and **2.0.8 was never published**: the new
+  launcher over 3D scenes, Sezon, Przekuwanie, the glass client, gifts to friends, pet names, ways of walking: see „2.1.1 – built from 27 December on” below; **2.0.7 is published** – 27 December, 15:55 UTC, the 1a277f3 build with **Hammer Client 3.0.4**, the chat with friends, see „2.0.7 – published”
   below, the bot deployed the same day; **2.0.6 was published** – 26 December, 17:50 UTC, the 33d12d2 build with
   **Hammer Client 3.0.3**, everything under „2.0.6 – published” and „Also in 2.0.6”; **2.0.5 was published** – 20 December, 16:52 UTC, with
   **Hammer Client 3.0.2**, described in „2.0.5 – published” below; **2.0.4 was published** – 19 December, 21:51 UTC,
@@ -69,7 +70,7 @@ AI panel („Jarvis”) begins with nothing else.
   `%APPDATA%\.hammer-launcher`, install again; the owner reports each new version at microsoft.com/wdsi/filesubmission
   as „Incorrectly detected as malware” until there is a paid code-signing certificate). The live version is in
   `https://hammerclient.com/updates/latest.yml`, check it before saying what is published – its sha512 is printed in
-  the CI log of the build it came from. The owner publishes himself; once 2.0.8 is published move the branch to 2.0.9,
+  the CI log of the build it came from. The owner publishes himself; once 2.1.1 is published move the branch to 2.1.2,
   and bump Hammer Client only when the mod itself changed). **In 1.0.7** (the owner, 12 December: „nie działa smuga”
   on every version): Hammer+ trails show whatever the game's „Cząsteczki” setting is – „Minimalne” (the launcher's
   „Maks. FPS” and „Słaby komputer” presets) dropped every trail particle and „Zmniejszone” a third, so the trail now
@@ -1571,12 +1572,12 @@ AI panel („Jarvis”) begins with nothing else.
     in `SharedKeys` too), the card on the HUD `module/hud/FriendChat` (its seconds run only while the player really plays; streamer mode hides who and what), the number in the main
     menu and „Menu gry”. Friends switched on in the launcher are on in the game (`friends: true` in `hammerclient-launcher.json`, `Config.friendsOn`) until the player
     decides in the game. Our letters are pictures, so emoji are written out (`core/ChatText`: 😂 → xD). Nothing goes to the server one plays on.
-- **On the branch for 2.0.8** (launcher only; the bot side after „Wdróż”) – **„Wyślij też powiadomienie na ekran”** (the owner, 27 December, with a
+- **On the branch for 2.1.1** (launcher only; the bot side after „Wdróż”) – **„Wyślij też powiadomienie na ekran”** (the owner, 27 December, with a
   screenshot of „Daj graczom”: „żeby przyszło powiadomienie … nawet w tle lub nawet gra … że możesz dodać wiadomość … box, którego klikasz, czy chcesz”):
   - **Panel**: /admin → „Przedmioty” → „Daj graczom” has a box (off until ticked) with „Tytuł powiadomienia” (30 characters), „Wiadomość” (120) and the note drawn
     as the player will see it; also in „Edytuj” of a rozdanie. Empty = the launcher's own words („Masz prezent!” – what it holds). `drops.js` `notify
-    { title, text } | null`, `NOTIFY` (measured in the launcher's `note.html`), `NOTIFY_FROM = '2.0.8'` – the panel says it while the published launcher is
-    older. With the window „Prezent dla Ciebie!” unticked and the note ticked, `forAccount` tells only a 2.0.8 launcher (`window: false`); an older one would open its window.
+    { title, text } | null`, `NOTIFY` (measured in the launcher's `note.html`), `NOTIFY_FROM = '2.1.1'` – the panel says it while the published launcher is
+    older. With the window „Prezent dla Ciebie!” unticked and the note ticked, `forAccount` tells only a 2.1.1 launcher (`window: false`); an older one would open its window.
   - **At once**: `chat.nudge` answers the waiting chat question of the accounts it is for, `gifts` in every answer of `GET chat` (`drops.lastFor`) → the
     launcher's `createChat({ onGift })` → `checkGifts`. So whoever has Znajomi (and the chat) on hears of it within seconds, everybody else with the news feed (10 minutes).
   - **Launcher**: `src/main/giftnotice.js` (`plan` – pure, tested) → `main.js` `giftNotify` → the note above everything (`overlaynote.js` kind `gift`: golden,
@@ -1584,7 +1585,7 @@ AI panel („Jarvis”) begins with nothing else.
     `giftNotify` („Prezent od Hammer Launchera”, on). Hammer Client is not needed and was not changed.
   - **Not seen on Windows or above a real full-screen game** – the note is the same window as „Znajomy wszedł do gry”. A launcher closed for good shows nothing until its next start.
   - **Phone tests**: with Playwright's `isMobile`, `window.innerWidth` grows with what sticks out – compare `scrollWidth` with `document.documentElement.clientWidth`.
-- **2.0.8 – built on 27/28 December** (the owner: „teraz rób wszystko to, co mówiliśmy, i zrób to dobrze i dowalone”; launcher 2.0.8 + **Hammer Client 3.0.5**; publish it **together with
+- **2.1.1 – built from 27 December on** (numbered 2.0.8 until 29 December; the owner: „teraz rób wszystko to, co mówiliśmy, i zrób to dobrze i dowalone”; launcher 2.1.1 + **Hammer Client 3.0.5**; publish it **together with
   „Wdróż”** – the old bot knows no season, no reforging and the old Hammer+ set). **The installer of commit 6cdcff5 and all before it are from before the owner's own test – never publish those** (the finished one is of commit **4a613a6**, run 52383332785, 28 December, 21:19 UTC – with the speed work (202c121) and without the golden card on Graj, all 33 game versions live, on Windows the second GRAJ took 0.5 s; the owner tests it himself before he publishes).
   - **Hammer+ and młotki** (`plusset.js` `DEFAULT_KEYS`, 347 keys): an active Hammer+ wears every thing of the Sklep except titles, limited editions, things on a code and season things – only while it runs.
     Titles always cost młotki (or are earned). **What is bought with młotki stays for good, also when bought during Hammer+** (50 % off; on every tile, plate and in the item's window: „Posiadasz z Hammer+”, under it „Kup na zawsze” and the price – the owner's own words, 29 December; before the młotki go a window asks „Masz ten produkt w Hammer+ … Na pewno chcesz go kupić?”, Enter = no) – a 2.0.7 launcher simply keeps „Masz w Hammer+”.
@@ -1622,7 +1623,7 @@ AI panel („Jarvis”) begins with nothing else.
     needs its `sezon-N` still and a `.season-card`.
   - **„Serwer specjalny”** (his wish of 27 December: „takie premium złote coś, co naokoło chodzi … zawsze na górze … przycisk tak czy nie … bumpy innych pod ten serwer … automatycznie
     dodany na listę serwerów”): a box at the Minecraft part of a partner in /admin → Partnerstwa (`minecraft.special` → `featured.special`). Such a server stands above the turns (`featured.launcherList`;
-    a launcher before 2.0.8 gets the order without a bump mark, because it puts the bumped one first by itself), a golden frame with a running light on Serwery (`.feat.special`; **not on Graj** – the owner, 28 December: „nie musisz tutaj pokazywać, wystarczy … w serwerach i potem w menu w MC”), and it is
+    a launcher before 2.1.1 gets the order without a bump mark, because it puts the bumped one first by itself), a golden frame with a running light on Serwery (`.feat.special`; **not on Graj** – the owner, 28 December: „nie musisz tutaj pokazywać, wystarczy … w serwerach i potem w menu w MC”), and it is
     added to the game's server list before a start – **once per instance; deleted anywhere, it never comes back** (`src/main/specialservers.js`, switch „Serwer specjalny na liście” in Ustawienia → Gra).
   - **Seasons are dated by the owner** (28 December: „żebym mógł dyktować, od i do którego battle pass jest czynny … i zmieniać nagrody młotkowe w nich”): /admin → „Sezony” → „Zmień daty” and „Zmień
     młotki” on every season that is not over. `seasons.js` `fromOf` / `untilOf`: a date he set stands; what nobody set follows from the calendar and from the season before (one moved = the ones after it move; a season
@@ -1635,7 +1636,7 @@ AI panel („Jarvis”) begins with nothing else.
     Hammer Client is ticked) and **Światy → „Z innego klienta”** (`bring.js`, also in Serwery, the instance menu, Ctrl+K: worlds, settings, servers, packs into an instance one has). Only copies; databases (SQLite, `node:sqlite`)
     are read from a private copy deleted at once, never a table or file with accounts; a client's own mods stay behind. The places come from descriptions, **none of these clients was run here** – when a player says one is
     not found, ask for the path of its folder and fix `roots()` / its reader. TLauncher / SKlauncher are recognised but never named on the site.
-  - **The owner's own test of 2.0.8** (28 December – he downloads the build himself before he publishes; the version numbers stay). What came of it:
+  - **The owner's own test of this version** (28 December – he downloads the build himself before he publishes; the version numbers stay). What came of it:
     - **Laptops**: on a scaled Windows screen the interface shrinks to 0.8–1 (`uizoom.js` `uiZoom(width, height, scale)`, `ROOMY`); his: 1920×1080 at 150 % = 1506×809 for the page. Look at every new page at
       1506×809, 1366×728, 1040×660 and 1829×983 (a PC at 100 % – `.page` fills it). Capes are drawn 10:16 (`.cape-view`), never squeezed.
     - **Polecane serwery take one low row** (`views/invite.js` `featuredCard`: the golden card, beside it a track of small tiles that turns its pages with dots, „Wszystkie (N)” with a search, a click = the
@@ -1666,7 +1667,7 @@ AI panel („Jarvis”) begins with nothing else.
       `ClassWarmup` learns which classes a world needs (`config/hammerclient/classes.gz`, 20 s into a world, per set of mods) and loads them in the background from the next start on; `core/Warmup` reads our
       files ahead (no class it initialises may need another one that needs it back – two threads would wait for each other for ever). `LoadingPainter.pace`: while the game loads, a picture every 33 ms and the
       rest of the time for the loading; `quicker`: the finished loading screen goes in under a second instead of two. `GameDress.covered`: the game's own background and blur are not drawn under a screen of ours.
-  - **The round of 29 December** (his second own test of 2.0.8, with pictures and a recording; „przeszukać wszystko … takie małe rzeczy, których ja nie widzę”):
+  - **The round of 29 December** (his second own test of this version, with pictures and a recording; „przeszukać wszystko … takie małe rzeczy, których ja nie widzę”):
     - **The figure in the launcher** (`js/figure3d.js`; `test/renderer-figure.test.js` looks at the pixels): every side of a box reads only its own part of the picture (`aBox` + `clamp` – without it a thin line of a neighbour's
       pixels stood beside the head); a speck keeps the place it was born at (`st.specks` – read from the moving corners they jumped when a pet blinked); an item lies in the fist by `HOLD` (grip point + turn per kind; a bow and a
       trident have poses of their own); „Gdzie ma być napis?” shows the item alone (`near`, `CLOSE`).

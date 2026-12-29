@@ -66,6 +66,6 @@ const withNames = (names) =>
   Object.freeze(Object.fromEntries(Object.entries(names).map(([kind, map]) => [kind, { ...map, ...Object.fromEntries([...BY_KEY.values()].filter((t) => t.kind === kind).map((t) => [t.id, t.name])) }])));
 
 /** The launcher that brings the pictures and the models of these seasons – an older one, and its Hammer Client, cannot draw them. */
-const LAUNCHER = '2.0.8';
+const LAUNCHER = '2.1.1';
 
 module.exports = { THINGS, BY_KEY, LAUNCHER, seasonOf, idsOf, withIds, withNames };

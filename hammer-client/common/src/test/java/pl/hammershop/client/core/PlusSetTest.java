@@ -16,10 +16,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * What Hammer+ gives. The launcher writes the set as "plusSet"; Hammer+ then covers just those (and what the player owns),
- * and a file without it (an older launcher) keeps Hammer+ = every look. Since 27 December (the owner's rules for 2.0.8) the
+ * and a file without it (an older launcher) keeps Hammer+ = every look. Since 27 December (the owner's rules for 2.1.1) the
  * website's set is every look of the shop – {@link #theWebsitesDefaultSetIsKnownHere} – and an active Hammer+ wears it
  * all; what it never lends, whatever a file says: a title (bought or earned) and the things of a season (won in it). The
- * small set below is what launchers before 2.0.8 write, and what the owner's switches can still make of it. Skies are no
+ * small set below is what launchers before 2.1.1 write, and what the owner's switches can still make of it. Skies are no
  * look of the shop since 18 December: Hammer+ gives every one (SkyModule).
  */
 class PlusSetTest {

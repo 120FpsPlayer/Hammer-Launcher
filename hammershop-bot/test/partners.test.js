@@ -457,7 +457,7 @@ test('„Serwer specjalny”: a yes / no at the Minecraft part – first in the 
   const res = await add(mcPartner({ name: 'Złota Kraina', address: 'mc.zlota.pl', special: true }));
   assert.equal(res.status, 200, JSON.stringify(res.body));
   assert.equal(res.body.partner.minecraft.special, true);
-  const now = await seen('Hammer-Launcher/2.0.8');
+  const now = await seen('Hammer-Launcher/2.1.1');
   assert.deepEqual([now.servers[0].name, now.servers[0].special, now.servers[0].bumped, now.servers[1].bumped], ['Złota Kraina', true, false, true]);
   assert.ok(now.nextBumpAt, 'the others go on taking turns');
   // A launcher from before it would put the bumped one first by itself – it gets the order and no mark.
@@ -468,7 +468,7 @@ test('„Serwer specjalny”: a yes / no at the Minecraft part – first in the 
   assert.equal(kept.body.partner.minecraft.special, true, 'not said – as it was');
   const off = await api('PUT', `partners/${id}`, { body: mcPartner({ name: 'Złota Kraina', address: 'mc.zlota.pl', special: false }) });
   assert.equal(off.body.partner.minecraft.special, false);
-  assert.equal((await seen('Hammer-Launcher/2.0.8')).servers.some((x) => x.special), false);
+  assert.equal((await seen('Hammer-Launcher/2.1.1')).servers.some((x) => x.special), false);
   assert.equal((await add(mcPartner({ name: 'Zwyczajny', address: 'mc.zwyczajny.pl' }))).body.partner.minecraft.special, false, 'nobody is special unless the box is ticked');
   await cleanUp();
 });

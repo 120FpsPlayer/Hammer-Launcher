@@ -13,7 +13,7 @@ import java.util.Map;
 
 /**
  * An item skin picked in the game („Kuźnia stylów” → „Z Szafy”) is the launcher's pick too – one wardrobe, two doors to it
- * (Hammer Launcher 2.0.8):
+ * (Hammer Launcher 2.1.1):
  *
  * <ul>
  * <li>Game → launcher: config/hammerclient-look.json, { "items": { "sword": { "at": ms, "id": "sword_fire" } } }, "" = none.

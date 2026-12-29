@@ -6,7 +6,7 @@
  *   GET health            { ok: true, plus } – plus: the Hammer+ signing key is configured
  *   GET featured          { servers: [{ id, name, address, description, tags, icon, mc, loader, pack, bumped }],
  *                         bumpedAt, nextBumpAt } – the servers from /featured in the order of their turns at the top,
- *                         above them the special ones (`special: true` – „Serwer specjalny” at a partner, 2.0.8)
+ *                         above them the special ones (`special: true` – „Serwer specjalny” at a partner, 2.1.1)
  *                         (src/features/featured.js launcherList: every 2 hours the next one is first, `bumped: true`
  *                         on it; bumpedAt / nextBumpAt – ISO 8601 times of this turn and the next one, null with fewer
  *                         than two servers); public, cacheable for 5 minutes – never past the next turn
@@ -363,7 +363,7 @@ const refusalOf = ([slot, id], plus) => plusset.refusal(`${slot}/${id}`, codes.N
 /** A cape Hammer+ itself gives: the free ones, the designed one (Kreator peleryny – else bought) and the capes of its set. */
 const plusCape = (cape) => FREE_CAPES.includes(cape) || cape === DESIGN_CAPE || plusset.coversSlot('cape', cape);
 /**
- * A launcher from before 2.0.8 may still put on a title its Hammer+ no longer lends (the owner, 27 December: titles are
+ * A launcher from before 2.1.1 may still put on a title its Hammer+ no longer lends (the owner, 27 December: titles are
  * bought by everybody) – it goes without that title instead of being refused with the whole look.
  */
 function withoutLentTitle(mc, look, launcher) {
@@ -1034,7 +1034,7 @@ const MAX_NEWS = 12;
 const SALT = crypto.randomBytes(16);
 const visitorKey = (ip) => crypto.createHash('sha256').update(SALT).update(String(ip ?? '')).digest('base64').slice(0, 16);
 /** "Hammer-Launcher/2.6.0 (…)" → "2.6.0"; anything else → null. */
-const SPECIAL_SINCE = '2.0.8'; // the first launcher that draws „Serwer specjalny”
+const SPECIAL_SINCE = '2.1.1'; // the first launcher that draws „Serwer specjalny”
 const launcherVersion = (ua) => /^Hammer-?Launcher\/(\d{1,4}\.\d{1,4}\.\d{1,4})\b/i.exec(String(ua ?? ''))?.[1] ?? null;
 
 /** What GET news answers. */

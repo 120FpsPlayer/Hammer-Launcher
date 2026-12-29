@@ -153,19 +153,19 @@ test('„Wyślij też powiadomienie na ekran”: the owner\'s title and words go
   const give = async (body) => (await admin('POST', 'things/drops', { parts, who: { type: 'nicks', nicks: 'Steve' }, ...body })).body.drop;
   // not ticked: no note
   assert.equal((await give({ name: 'Cicho' })).notify, null);
-  assert.equal((await items('Steve', '2.0.8')).gifts[0].notify, undefined);
+  assert.equal((await items('Steve', '2.1.1')).gifts[0].notify, undefined);
   assert.doesNotMatch(logs.at(-1), /powiadomieniem/);
   // ticked: trimmed to what the note has room for; the older launcher gets its window as before
   const d = await give({ name: 'Święta', notify: { title: `  Wesołych\nświąt! ${'x'.repeat(60)}`, text: 'y'.repeat(300), extra: 1 } });
   assert.deepEqual([d.notify.title.length, d.notify.title.startsWith('Wesołych świąt!'), d.notify.text.length, Object.keys(d.notify)], [30, true, 120, ['title', 'text']]);
   assert.match(logs.at(-1), /🔔 z powiadomieniem na ekranie/);
-  assert.deepEqual((await items('Steve', '2.0.8')).gifts[0].notify, d.notify);
-  assert.equal((await items('Steve', '2.0.8')).gifts[0].window, undefined);
+  assert.deepEqual((await items('Steve', '2.1.1')).gifts[0].notify, d.notify);
+  assert.equal((await items('Steve', '2.1.1')).gifts[0].window, undefined);
   assert.equal((await items('Steve', '2.0.7')).gifts.length, 2);
   // the note alone, in the launcher's own words: a launcher that would open its window instead is not told
   const only = await give({ name: 'Samo powiadomienie', quiet: true, notify: {} });
   assert.deepEqual(only.notify, { title: '', text: '' });
-  const fresh = (await items('Steve', '2.0.8')).gifts[0];
+  const fresh = (await items('Steve', '2.1.1')).gifts[0];
   assert.deepEqual([fresh.id, fresh.window, fresh.notify], [only.id, false, { title: '', text: '' }]);
   assert.equal((await items('Steve', '2.0.7')).gifts.some((g) => g.id === only.id), false);
   assert.equal(drops.newestAt(), drops.byId(only.id).at, 'the news feed makes launchers ask for it too');
@@ -174,18 +174,18 @@ test('„Wyślij też powiadomienie na ekran”: the owner\'s title and words go
   // neither: nobody is told
   const silent = await give({ quiet: true });
   assert.ok(drops.newestAt() < drops.byId(silent.id).at || drops.newestAt() === drops.byId(only.id).at);
-  assert.equal((await items('Steve', '2.0.8')).gifts.some((g) => g.id === silent.id), false);
+  assert.equal((await items('Steve', '2.1.1')).gifts.some((g) => g.id === silent.id), false);
   // changed later, taken off
   assert.deepEqual((await admin('PUT', `things/drops/${only.id}`, { notify: { title: 'Hej!', text: '' } })).body.drops.find((x) => x.id === only.id).notify, { title: 'Hej!', text: '' });
   assert.equal((await admin('PUT', `things/drops/${only.id}`, { notify: null })).body.drops.find((x) => x.id === only.id).notify, null);
-  assert.equal((await items('Steve', '2.0.8')).gifts.some((g) => g.id === only.id), false);
+  assert.equal((await items('Steve', '2.1.1')).gifts.some((g) => g.id === only.id), false);
   // the panel says it while the published launcher is older than the one that shows notes
   const real = webStore.currentRelease;
   try {
-    for (const [version, waits] of [['2.0.7', true], ['2.0.8', false], ['2.1.0', false]]) {
+    for (const [version, waits] of [['2.0.7', true], ['2.1.1', false], ['2.2.0', false]]) {
       webStore.currentRelease = () => ({ version });
       const { notifyWaits, notifyFrom, limits } = (await admin('GET', 'things')).body;
-      assert.deepEqual([version, notifyWaits, notifyFrom, limits.notify], [version, waits, '2.0.8', { title: 30, text: 120 }]);
+      assert.deepEqual([version, notifyWaits, notifyFrom, limits.notify], [version, waits, '2.1.1', { title: 30, text: 120 }]);
     }
   } finally {
     webStore.currentRelease = real;

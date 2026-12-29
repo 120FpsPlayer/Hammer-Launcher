@@ -163,7 +163,7 @@ public final class Config {
     /**
      * What Hammer+ gives, per slot ({@link #UNLOCK_SLOTS}) – the launcher's "plusSet" (Hammer Launcher 2.0.1 on, with or
      * without Hammer+, so the locks can say „Hammer+” or „Sklep”): a running Hammer+ covers exactly these ids – since
-     * 2.0.8 nearly every look –, the rest is bought in the launcher's shop. null when the file has no such field (an older
+     * 2.1.1 nearly every look –, the rest is bought in the launcher's shop. null when the file has no such field (an older
      * launcher): then Hammer+ covers everything {@link #lent} allows.
      */
     private transient Map<String, Set<String>> plusSet = null;
