@@ -151,6 +151,7 @@
       clock += dt * 1000;
       if (ring && !airborne && clock >= hopAt) {
         airborne = true;
+        hopAt = clock; // (a slow computer draws less often than a jump takes: it starts with the picture that shows it, or it was over before)
         spread(false);
       }
       if (airborne && clock >= hopAt + HOP.ms) {

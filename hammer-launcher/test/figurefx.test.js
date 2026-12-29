@@ -133,6 +133,17 @@ test('the jump ring: the figure hops at once and every three seconds, the ring s
   for (let ms = 0; ms < 1500; ms += 16) (frame(big, ms), assert.equal(big.debug().specks, 0));
 });
 
+test('a very slow computer: the pictures come less often than a jump takes, and every jump is still seen', () => {
+  const layer = HS.figureFx.layer();
+  layer.set({ energy: null, ring: ring('ring_shock') });
+  const seenAt = [];
+  for (let ms = 1000; ms < 31_000; ms += 1300) {
+    frame(layer, ms);
+    if (layer.leaping) seenAt.push(ms);
+  }
+  assert.ok(seenAt.length >= 6, `a jump every four pictures or so: ${seenAt}`);
+});
+
 test('one still picture (less motion asked for): the effect is there, the figure in the air over its ring', () => {
   const layer = HS.figureFx.layer();
   layer.set({ energy: energy('aura_orbs'), ring: ring('ring_runes') });
