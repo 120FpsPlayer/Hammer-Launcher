@@ -142,7 +142,7 @@ function reforge(account, body = {}, { plusUntil = null, now = Date.now() } = {}
   const undo = Boolean(recordOf(account.mc, thing.key)) && !(Array.isArray(body.buy) && body.buy.length) && Object.values(given).length > 0 && Object.values(given).every((v) => v === null);
   if (!undo && shop.codeKeys(account.mc, now).has(thing.key)) throw problem(403, `„${thing.name}” masz z kodu – takich rzeczy nie da się przekuć.`);
   if (!undo && !mayReforge(account.mc, thing.key, { plusUntil, now })) {
-    throw problem(403, plusset.covers(thing.key) ? `Przekuwać można tylko rzeczy, które masz na zawsze. „${thing.name}” kup w Sklepie („Zostaw na zawsze”) i wróć tutaj.` : `Najpierw zdobądź „${thing.name}” – przekuwać można tylko rzeczy, które masz na zawsze.`);
+    throw problem(403, plusset.covers(thing.key) ? `Przekuwać można tylko rzeczy, które masz na zawsze. „${thing.name}” kup w Sklepie („Kup na zawsze”) i wróć tutaj.` : `Najpierw zdobądź „${thing.name}” – przekuwać można tylko rzeczy, które masz na zawsze.`);
   }
   const before = recordOf(account.mc, thing.key);
   const has = publicForge(before).has;

@@ -104,7 +104,7 @@ test('bad values and things that cannot be reforged take nothing', async () => {
 
 test('only what one has for good: not what Hammer+ lends for a month, nor a code for some days – Hammer+ forever may', async () => {
   shop.grant(who('Kuba'), 1000);
-  refused(await forge('Kuba', { key: 'wings/angel', buy: ['color'], set: { color: 'ff0000' } }), 403, /„Skrzydła: Anielskie” kup w Sklepie \(„Zostaw na zawsze”\)/);
+  refused(await forge('Kuba', { key: 'wings/angel', buy: ['color'], set: { color: 'ff0000' } }), 403, /„Skrzydła: Anielskie” kup w Sklepie \(„Kup na zawsze”\)/);
   plusUntil.set(MC.Kuba, Math.floor(Date.now() / 1000) + 86_400);
   refused(await forge('Kuba', { key: 'wings/angel', buy: ['color'], set: { color: 'ff0000' } }), 403, /na zawsze/);
   const item = codes.addItem({ type: 'cosmetic', slot: 'wings', ref: 'angel', name: 'Na tydzień', code: 'TYDZIEN', days: 7 }, '1');

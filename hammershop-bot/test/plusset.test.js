@@ -65,7 +65,7 @@ test('the owner’s switch takes one thing out – and an old one keeps what it 
   assert.deepEqual(webStore.shop().plusSet, {});
 });
 
-test('„Zostaw na zawsze”: with Hammer+ a lent thing is bought for less and stays when Hammer+ is over', () => {
+test('„Kup na zawsze”: with Hammer+ a lent thing is bought for less and stays when Hammer+ is over', () => {
   shop.grant(WHO, 1000);
   const fox = entry('pet/fox', { plus: true });
   assert.deepEqual([fox.inPlus, fox.price, fox.was, fox.plusOff, fox.owned], [true, 400, 800, 50, false]);

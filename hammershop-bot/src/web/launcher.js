@@ -170,7 +170,7 @@
  *                         ?check=1: open card payments of the account are asked about at Stripe first (and its
  *                         running subscriptions read back).
  *   POST shop/buy         { key } → { bought { key, name, price, hammers }, shop }      402: not enough młotki, 409: the
- *                         account has it for good already (what its Hammer+ only lends can be bought – „Zostaw na zawsze”)
+ *                         account has it for good already (what its Hammer+ only lends can be bought – „Kup na zawsze”)
  *   POST shop/claim       → { claimed, shop } – the daily młotki of an active Hammer+     403 without one, 409 twice a day
  *   POST shop/support     { code } | { stop: true } → { support, shop } – „Wspieraj twórcę”: for shop.supportDays the
  *                         creator of this code gets shop.supportPercent of every purchase with młotki (prices stay);

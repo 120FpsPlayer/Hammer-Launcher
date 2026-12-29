@@ -1,7 +1,7 @@
 'use strict';
 
 /* What a player wears and buys (from 2.0.8), in Chromium on the fake launcher of scripts/preview.js (like renderer.test.js):
-   the Szafa with the live figure, the Sklep's Witryna and Katalog, „Zostaw na zawsze”, limited editions, the season with its
+   the Szafa with the live figure, the Sklep's Witryna and Katalog, „Kup na zawsze”, limited editions, the season with its
    track, reforging – and the figure itself: stopped while a game runs, let go when nobody shows it, flat without WebGL.
    Needs Playwright's Chromium – without it the tests are skipped. */
 
@@ -112,7 +112,7 @@ ui('Szafa: the player\'s own figure wears what is put on; under the mouse a thin
   });
 });
 
-ui('Szafa: Hammer+ wears everything but titles – with „Zostaw na zawsze” under what is on; without it every thing has its price; a purchase stays', async () => {
+ui('Szafa: Hammer+ wears everything but titles – with „Kup na zawsze” under what is on; without it every thing has its price; a purchase stays', async () => {
   await withLauncher({}, async ({ page, nav, until }) => {
     await nav('Szafa');
     await page.locator('.wd-tab[data-tab="clothes"]').click();
@@ -136,10 +136,10 @@ ui('Szafa: Hammer+ wears everything but titles – with „Zostaw na zawsze” u
     assert.equal(await page.locator('.wd-status.on').innerText(), 'Hammer+ aktywny – nosisz wszystko');
     await page.locator(thing('shirt/hoodie')).click();
     await until(() => document.querySelector('.wd-strip[data-strip="shirt/hoodie"]'));
-    assert.match(await page.locator('.wd-strip').innerText(), /Masz to, dopóki działa Hammer\+[\s\S]*Zostaw na zawsze\s*250/);
-    await page.locator('.wd-strip .btn', { hasText: 'Zostaw na zawsze' }).click();
+    assert.match(await page.locator('.wd-strip').innerText(), /Masz to, dopóki działa Hammer\+[\s\S]*Kup na zawsze\s*250/);
+    await page.locator('.wd-strip .btn', { hasText: 'Kup na zawsze' }).click();
     await page.locator('.modal .shop-buy-lent').waitFor();
-    await page.locator('.modal .shop-buy-foot .btn', { hasText: 'Zostaw na zawsze' }).click();
+    await page.locator('.modal .shop-buy-foot .btn', { hasText: 'Kup na zawsze' }).click();
     await page.locator('.modal .shop-buy-own').waitFor();
     await page.keyboard.press('Escape');
     await until(() => /Jest Twoje na zawsze/.test(document.querySelector('.wd-strip')?.textContent ?? ''));
@@ -332,7 +332,7 @@ ui('Sklep: four tabs; Witryna with the day\'s deal on the player\'s own figure, 
   });
 });
 
-ui('Sklep with Hammer+: a thing it lends keeps its price – „Zostaw na zawsze” – and can be put on at once; the day\'s deal and Hammer+ add up; the daily młotki', async () => {
+ui('Sklep with Hammer+: a thing it lends keeps its price – „Kup na zawsze” – and can be put on at once; the day\'s deal and Hammer+ add up; the daily młotki', async () => {
   await withLauncher({}, async ({ page, nav, until }) => {
     // without it: only the deal, and the price with Hammer+ named
     await nav('Sklep');
@@ -351,7 +351,7 @@ ui('Sklep with Hammer+: a thing it lends keeps its price – „Zostaw na zawsze
     await page.locator('.shop-podium.main .shop-plate').click();
     await page.locator('.modal .shop-buy-lent').waitFor();
     assert.equal(await page.locator('.modal .shop-buy-line.off').count(), 2, 'the deal and Hammer+');
-    assert.deepEqual((await page.locator('.modal .shop-buy-foot .btn').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim()), ['Zamknij', 'Przywołaj', 'Zostaw na zawsze 280']);
+    assert.deepEqual((await page.locator('.modal .shop-buy-foot .btn').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim()), ['Zamknij', 'Przywołaj', 'Kup na zawsze 280']);
     await page.locator('.modal .shop-buy-foot .btn', { hasText: 'Przywołaj' }).click();
     await until(() => !document.querySelector('.modal'));
     assert.equal(await page.evaluate(async () => (await window.hs.plus.cosmetics()).pet), 'fox');
@@ -360,7 +360,7 @@ ui('Sklep with Hammer+: a thing it lends keeps its price – „Zostaw na zawsze
     await until(() => document.querySelectorAll('.shop-item').length > 5);
     assert.equal(await page.locator('.shop-item.inplus').count(), 0);
     await page.locator('.shop-tab[data-tab="aura"]').click();
-    await until((n) => document.querySelectorAll('.shop-item.inplus .shop-badge.plus').length === n, sold(COSMETICS, 'aura').length);
+    await until((n) => document.querySelectorAll('.shop-item.inplus .shop-lent').length === n, sold(COSMETICS, 'aura').length);
   });
 });
 

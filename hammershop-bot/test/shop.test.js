@@ -168,7 +168,7 @@ test('Kreator peleryny and an own cape picture: 500 młotków each or Hammer+ �
   const who = { mc: 'c'.repeat(32), name: 'Projektant' };
   const item = (key, o) => shop.catalogue(who, o).find((e) => e.key === key);
   assert.deepEqual(item('cape/design', {}), { key: 'cape/design', kind: 'cape', id: 'design', name: 'Kreator peleryny', price: 500, owned: false, plus: true });
-  // Hammer+ has them while it runs – and sells them for good for less („Zostaw na zawsze”); without it one pays once and keeps it
+  // Hammer+ has them while it runs – and sells them for good for less („Kup na zawsze”); without it one pays once and keeps it
   assert.deepEqual([item('cape/custom', { plus: true }).inPlus, item('cape/custom', { plus: true }).price, item('cape/custom', { plus: true }).was, item('cape/custom', { plus: true }).plusOff], [true, 250, 500, 50]);
   shop.grant(who, 700);
   assert.equal(shop.buy(who, 'cape/custom').hammers, 200);

@@ -8,7 +8,7 @@
  *     (PLUS_TITLES), which goes with a running Hammer+ and cannot be had in any other way,
  *   – limited editions and items on a code: only who got one has it,
  *   – the things of a season („Sezon”): only won, in their month.
- * What an account owns (bought – also during Hammer+, „Zostaw na zawsze” –, an item on a code, a prize, a season) is worn
+ * What an account owns (bought – also during Hammer+, „Kup na zawsze” –, an item on a code, a prize, a season) is worn
  * with or without Hammer+. Kreator peleryny and a cape from one's own picture come with it too; they are never listed in
  * the set and are sold for młotki to who has none (cape/design, cape/custom – services.js mayMake).
  *

@@ -1752,7 +1752,6 @@ textarea.input.prose{font-family:inherit;font-size:13.5px;line-height:1.5}
 .shop-badge.og{color:var(--gold2);border-color:rgba(var(--gold-glow),.5)}
 .shop-badge.move{color:var(--accent2);border-color:rgba(var(--glow),.4)}
 .shop-badge.left{color:var(--warn);border-color:rgba(255,200,87,.4);margin-left:auto}
-.shop-badge.plus{color:var(--gold2);border-color:rgba(var(--gold-glow),.45)}
 .shop-item>b{max-width:100%;font-size:13px;font-weight:800}
 .shop-item>small{font-size:11px;color:var(--dim);margin-bottom:5px}
 .shop-item>.chip{height:24px}

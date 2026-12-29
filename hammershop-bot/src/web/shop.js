@@ -19,7 +19,7 @@
  *     wallet's `owned`; an item skin's kind is its slot: 'sword/sword_fire'). An active Hammer+ lends every one of them
  *     but the titles (src/web/plusset.js – the owner's switches „W Hammer+”) for as long as it runs and makes buying
  *     cheaper (plusset.percent(), 50 % until the owner sets another number): what is bought is the account's for good, also
- *     what was bought while Hammer+ lent it („Zostaw na zawsze”). Skies are no longer sold (the owner, 18
+ *     what was bought while Hammer+ lent it („Kup na zawsze”). Skies are no longer sold (the owner, 18
  *     December: „niebo to jest część klienta, a nie kosmetyków”): Hammer+ gives every one of them (plusset.ALWAYS) –
  *     they stay in BUILT_IN only so a sky bought or won before still counts as the account's (not on sale: FOR_SALE);
  *   · items on a code that have a price (src/web/codes.js – 'item/<id>'): capes from a picture, skins, limited „OG”
@@ -572,7 +572,7 @@ function buy(account, keyRaw, { plus = false, seen = null, now = Date.now() } = 
   if (late) throw problem(410, late);
   const price = entry ? priceFor(entry, now, plus) : 0;
   if (!price) throw problem(404, GONE);
-  // What the account's running Hammer+ lends can be bought too – „Zostaw na zawsze” (the owner, 27 December: „za młotki masz
+  // What the account's running Hammer+ lends can be bought too – „Kup na zawsze” (the owner, 27 December: „za młotki masz
   // już na zawsze, nawet jeżeli … potem jak go nie będziesz miał”).
   dearer(price);
   if (balance < price) throw short(price);

@@ -9,7 +9,7 @@
      Hammer+ i młotki (`money`)  views/shopplus.js – plans, offers, packs, subscriptions, codes, „Zaproś znajomego”, the history,
      Przekuwanie         views/reforge.js  – an own colour, a glow, specks and a word on one's things.
    A thing bought singly stays for good. An active Hammer+ wears nearly everything while it runs (`inPlus` on an entry) – such a
-   thing can still be bought: „Zostaw na zawsze”, for less (`plusOff`); titles always cost. `was` is the price before a discount,
+   thing can still be bought: „Kup na zawsze”, for less (`plusOff`); titles always cost. `was` is the price before a discount,
    `plusPrice` the one with Hammer+ for a player without it. „Tylko w Sklepie” are things Hammer+ has no part in; an `og` entry with a
    `season` came from a season that is over. HS.shopUi is what the other pages use: the counter in the title bar, the pictures, the
    price on a locked tile of the Szafa and the same buying window. */
@@ -316,12 +316,12 @@
     const [kind, id] = String(key).split('/');
     return edition && Object.hasOwn(KINDS, kind) ? { key, kind, id, name: id, price: 0, owned: false, plus: false, limited: edition } : null;
   }
-  /** The account's running Hammer+ lends this thing now: it is worn without buying – and may still be bought („Zostaw na zawsze”). */
+  /** The account's running Hammer+ lends this thing now: it is worn without buying – and may still be bought („Kup na zawsze”). */
   const inPlusOf = (e, st = current()) => Boolean(e && !e.owned && (e.inPlus || (e.plus && st?.plus)));
   /** Bought for good or lent by the running Hammer+ – either way it can be put on. */
   const hasIt = (e, st = current()) => Boolean(e?.owned || inPlusOf(e, st));
   /** „Twoje” on a thing one has for good, the crown on one Hammer+ lends. */
-  const haveChip = (e, st = current()) => (inPlusOf(e, st) ? HS.chip('W Twoim Hammer+', 'gold', 'crown') : HS.chip('Twoje', 'ok', 'check'));
+  const haveChip = (e, st = current()) => (inPlusOf(e, st) ? HS.chip('Posiadasz z Hammer+', 'gold', 'crown') : HS.chip('Twoje', 'ok', 'check'));
   /** The time still left of a moment the state named (endsIn / resetsIn counted from when it was answered), in ms. */
   const restOf = (ms) => Math.max(0, ms - (Date.now() - (current()?.at ?? Date.now())));
   /** How long until a moment the state named: „7 h 12 min”. */
@@ -650,7 +650,7 @@
       const chips = [
         HS.chip(kindLabel(e), 'accent', KINDS[e.kind][2]),
         edition ? HS.chip('Edycja limitowana', 'gold', 'clock') : null,
-        inPlus ? HS.chip('Nosisz z Hammer+', 'gold', 'crown') : HS.chip('Na zawsze', null, 'check'),
+        inPlus ? HS.chip('Posiadasz z Hammer+', 'gold', 'crown') : HS.chip('Na zawsze', null, 'check'),
         e.deal ? HS.chip('Okazja dnia', 'gold', 'percent') : null,
         e.season ? HS.chip(`OG · Sezon ${e.season}`, 'gold', 'gem') : e.og ? HS.chip(e.total ? `Edycja OG · ${e.total} szt.` : 'Edycja OG', 'gold', 'gem') : null,
         e.left != null && !e.owned ? HS.chip(e.left ? `Zostało ${e.left}` : 'Wyprzedane', e.left ? 'warn' : 'err', 'clock') : null,
@@ -660,9 +660,9 @@
         : h(
             'div.shop-buy-price',
             // Hammer+ wears it now; bought once it stays also without Hammer+
-            inPlus ? h('div.shop-buy-lent', icon('crown'), h('div', h('b', 'Nosisz to teraz z Hammer+'), h('small', 'Dopóki działa. Kup raz, a zostanie Twoje także bez Hammer+.'))) : null,
+            inPlus ? h('div.shop-buy-lent', icon('crown'), h('div', h('b', 'Posiadasz to z Hammer+'), h('small', 'Dopóki działa. Kup raz, a zostanie Twoje także bez Hammer+.'))) : null,
             before != null && before !== e.price ? h('div.shop-buy-line.moved', { role: 'status' }, h('span', icon('info'), h('span', 'Cena się zmieniła')), h('div.shop-buy-val', h('s', fmt.num(before)), icon('arrow-right'), coins(e.price))) : null,
-            h('div.shop-buy-line', h('span', inPlus ? 'Zostaw na zawsze' : 'Cena'), h('div.shop-buy-val', e.was ? h('s', fmt.num(e.was)) : null, coins(e.price, '.big'))),
+            h('div.shop-buy-line', h('span', inPlus ? 'Kup na zawsze' : 'Cena'), h('div.shop-buy-val', e.was ? h('s', fmt.num(e.was)) : null, coins(e.price, '.big'))),
             // every discount in the price, said plainly: the day's deal and Hammer+'s own (they add up)
             e.deal && st?.deal ? h('div.shop-buy-line.off', h('span', 'Okazja dnia'), h('b', `−${st.deal.percent}%`)) : null,
             e.plusOff ? h('div.shop-buy-line.off', h('span', 'Zniżka z Hammer+'), h('b', `−${e.plusOff}%`)) : null,
@@ -688,7 +688,7 @@
           !e.plus && !st?.plus && !e.owned && e.plusPrice ? h('button.shop-buy-plus', { type: 'button', onclick: () => (m.close(), HS.go('plus')) }, icon('crown'), h('span', 'Z Hammer+ kupisz to taniej'), icon('chevron-right')) : null,
         ),
       );
-      const buy = h('button.btn.primary', { type: 'button', disabled: Boolean(e.locked) }, h('span', inPlus ? 'Zostaw na zawsze' : 'Kup za'), coins(e.price));
+      const buy = h('button.btn.primary', { type: 'button', disabled: Boolean(e.locked) }, h('span', inPlus ? 'Kup na zawsze' : 'Kup za'), coins(e.price));
       buy.onclick = () =>
         HS.busy(buy, async () => {
           // (the price that stands on this very button: never more is taken than the player saw)
@@ -893,6 +893,9 @@
   }
   /** „was” crossed out and the price now. */
   const priceEl = (e, cls = '') => h('span.shop-price', e.was ? h('s', fmt.num(e.was)) : null, coins(e.price, cls));
+  /** What the running Hammer+ lends says so in words, and what its price is for (the owner, 29 December: „napisz, że posiadasz z Hammer+”). */
+  const lentEl = () => h('span.shop-lent', icon('crown'), h('span', 'Posiadasz z Hammer+'));
+  const keepEl = (e, cls = '') => h('span.shop-keep', h('span', 'Kup na zawsze'), priceEl(e, cls));
   /**
    * The few things of the day: `n` of them, other kinds each, the same for everybody that day and nothing the player has bought.
    * The kinds that show best on a figure come first – they stand on the podiums.
@@ -987,7 +990,8 @@
         { type: 'button', 'data-key': e.key, title: 'Kliknij, żeby zobaczyć', onclick: () => itemDialog(e.key, { onDone: draw }) },
         deal ? h('span.overline', h('span', 'Okazja dnia'), h('em', `−${st.deal.percent}%`), have ? null : h('b', { 'data-left': 'deal', title: 'Tyle jeszcze trwa' }, left(st.deal.endsIn))) : editionState(e) ? h('span.overline', 'Limitowana') : null,
         nameEl(e, 'b'),
-        have ? haveChip(e, st) : priceEl(e, where === 'main' ? '.big' : ''),
+        !have && inPlusOf(e, st) ? lentEl() : null,
+        have ? haveChip(e, st) : inPlusOf(e, st) ? keepEl(e, where === 'main' ? '.big' : '') : priceEl(e, where === 'main' ? '.big' : ''),
         editionState(e) === 'runs' && !have ? h('small', h('span', 'Jeszcze'), ' ', lim.number(e.limited.until)) : null,
       );
     }
@@ -1007,7 +1011,7 @@
       for (const where of ['main', 'left', 'right']) {
         const e = now[where];
         const old = figures.get(where);
-        const said = e ? `${e.key}|${e.price}|${e.owned}|${e.was ?? ''}|${editionState(e)}` : '';
+        const said = e ? `${e.key}|${e.price}|${e.owned}|${e.was ?? ''}|${editionState(e)}|${inPlusOf(e, st)}` : '';
         if (old?.said === said) continue;
         if (!e) {
           old?.view?.stop();
@@ -1105,8 +1109,12 @@
       HS.afterPress(draw);
     }
     clear(root, page);
+    // a plate under a figure never goes behind the dock, however low the window is
+    const dockTop = new ResizeObserver(() => page.style.setProperty('--dock-top', `${Math.round(dock.getBoundingClientRect().top)}px`));
+    [dock, page].forEach((el) => dockTop.observe(el));
     reload();
     const offs = [
+      () => dockTop.disconnect(),
       bus.on('hammers', draw),
       bus.on('limited', draw), // an edition has just started or ended
       bus.on('accounts', () => ((mySkin = null), draw())), // (app.js asks the website for the new account's wallet)
@@ -1139,7 +1147,6 @@
     const badges = [
       e.deal ? h('span.shop-badge.deal.fx-beat', `−${st.deal?.percent ?? 0}%`) : null,
       editionState(e) ? lim.badge() : null,
-      lent ? h('span.shop-badge.plus', { title: 'Nosisz to teraz z Hammer+' }, icon('crown')) : null,
       e.season ? h('span.shop-badge.og', { title: `Nagroda z sezonu „${e.seasonName ?? e.season}”` }, icon('gem'), `OG · Sezon ${e.season}`) : e.og ? h('span.shop-badge.og', icon('gem'), 'OG') : null,
       e.moving || (cosInfo(e.kind, e.id)?.frames ?? 1) > 1 ? h('span.shop-badge.move', 'Ruchoma') : null,
       e.left != null && !e.owned && e.left <= 20 ? h('span.shop-badge.left', e.left ? `Zostało ${e.left}` : 'Wyprzedane') : null,
@@ -1148,11 +1155,12 @@
     const withPlus = !e.owned && !st.plus && !e.plus && e.plusPrice ? h('span.shop-plusprice', { title: 'Tyle zapłacisz z aktywnym Hammer+' }, coins(e.plusPrice), h('span', 'z Hammer+')) : null;
     return h(
       `button.shop-item.slot.k-${kindOf(e)}${editionState(e) ? '.lim' : ''}${e.owned ? '.owned' : ''}${lent ? '.inplus' : ''}${e.deal ? '.deal' : ''}${e.kind === 'exclusive' ? '.excl' : ''}`,
-      { type: 'button', 'data-key': e.key, title: e.owned ? 'Masz to – kliknij, żeby zobaczyć' : lent ? 'Nosisz to z Hammer+ – kliknij, żeby zostawić na zawsze' : 'Kliknij, żeby zobaczyć i kupić', onclick: () => itemDialog(e.key, { onDone }) },
+      { type: 'button', 'data-key': e.key, title: e.owned ? 'Masz to – kliknij, żeby zobaczyć' : lent ? 'Posiadasz to z Hammer+ – kliknij, żeby kupić na zawsze' : 'Kliknij, żeby zobaczyć i kupić', onclick: () => itemDialog(e.key, { onDone }) },
       h('div.shop-item-pic', h('span.shop-item-glow', { 'aria-hidden': 'true' }), pic(e), h('div.shop-badges', badges)),
       tileName(e),
       h('small', kindLabel(e)),
-      e.owned ? haveChip(e, st) : priceEl(e),
+      lent ? lentEl() : null,
+      e.owned ? haveChip(e, st) : lent ? keepEl(e) : priceEl(e),
       withPlus,
       editionState(e) === 'runs' && !e.owned ? lim.countdown(e.limited.until) : null,
     );

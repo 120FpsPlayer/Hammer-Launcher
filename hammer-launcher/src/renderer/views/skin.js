@@ -14,7 +14,7 @@
    zestaw” (Hammer+: a skin with everything worn under one name). Szukaj goes over every kind; „Tylko moje” hides the rest.
 
    An active Hammer+ wears everything but titles, limited things and what a season gives (`inPlus` / `plusSet` from the main
-   process, plusset.js) – while it runs; „Zostaw na zawsze” buys such a thing for good. A thing the player may not wear is
+   process, plusset.js) – while it runs; „Kup na zawsze” buys such a thing for good. A thing the player may not wear is
    dark with a lock and its price in młotki: a click opens the Sklep's window for it (views/shop.js). What a season gave is
    shown only to who has it. Every key is '<slot>/<id>': things of a season share an id across slots. */
 
@@ -578,7 +578,7 @@
       pose();
       panel.querySelector('.wd-scroll')?.scrollTo?.({ top: 0 });
     }
-    /** The strip at the foot of the panel for the thing one has on: whose it is, „Zostaw na zawsze”, „Przekuj”. */
+    /** The strip at the foot of the panel for the thing one has on: whose it is, „Kup na zawsze”, „Przekuj”. */
     let strip = null;
     function showStrip(t) {
       strip = t.key;
@@ -593,7 +593,7 @@
         { 'data-strip': t.key },
         h('span.wd-strip-pic', t.pic()),
         h('div.grow', h('b.ellipsis', t.full), h('small', t.own ? 'Jest Twoje na zawsze' : 'Masz to, dopóki działa Hammer+')),
-        e ? h('button.btn.sm.gold', { type: 'button', title: 'Kup raz – zostaje także bez Hammer+', onclick: () => HS.shopUi.itemDialog(t.key, { onDone: afterShop }) }, 'Zostaw na zawsze', HS.shopUi.coins(e.price)) : null,
+        e ? h('button.btn.sm.gold', { type: 'button', title: 'Kup raz – zostaje także bez Hammer+', onclick: () => HS.shopUi.itemDialog(t.key, { onDone: afterShop }) }, 'Kup na zawsze', HS.shopUi.coins(e.price)) : null,
         forge,
       );
     }
@@ -886,7 +886,7 @@
       const close = h('button.btn', { type: 'button' }, 'Zamknij');
       const key = `emote/${id}`;
       const e = !(codes.unlocked?.emotes ?? []).includes(id) ? shopEntry(key) : null;
-      const keepIt = own && e ? h('button.btn.gold', { type: 'button', title: 'Kup raz – zostaje także bez Hammer+' }, 'Zostaw na zawsze', HS.shopUi.coins(e.price)) : null;
+      const keepIt = own && e ? h('button.btn.gold', { type: 'button', title: 'Kup raz – zostaje także bez Hammer+' }, 'Kup na zawsze', HS.shopUi.coins(e.price)) : null;
       const m = HS.modal({
         title: name,
         icon: 'smile',
