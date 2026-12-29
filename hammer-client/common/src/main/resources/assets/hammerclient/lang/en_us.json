@@ -81,6 +81,7 @@
   "hammerclient.news.5": "Reforging: your own colour, glow and a word",
   "hammerclient.news.6": "Walks and poses: walk like a ninja, stand like a king",
   "hammerclient.news.7": "HUD layout as a code: give a friend your screen",
+  "hammerclient.news.8": "TNT timer: the seconds left, right over the TNT",
   "hammerclient.tip.0": "%s opens the Hammer module panel.",
   "hammerclient.tip.1": "Hold %s to zoom in. The mouse wheel changes the zoom.",
   "hammerclient.tip.2": "In the HUD editor click a module – each one has its own size (- / +).",
@@ -2554,5 +2555,15 @@
   "hammerclient.module.friendchat.note": "The key %s opens the chat. Nothing of it goes to the server you play on.",
   "hammerclient.setting.chatnote_seconds": "How long it shows",
   "hammerclient.setting.chatnote_text": "Show the text",
-  "hammerclient.setting.chatnote_sound": "Sound"
+  "hammerclient.setting.chatnote_sound": "Sound",
+  "hammerclient.module.tnttimer": "TNT timer",
+  "hammerclient.module.tnttimer.desc": "Over a lit TNT you see how many seconds are left before it goes off.",
+  "hammerclient.module.tnttimer.note": "Only over TNT you can see – not through walls. On servers with a shorter fuse the timer learns the time after the first explosion.",
+  "hammerclient.setting.tnt_tenths": "Tenths of a second",
+  "hammerclient.setting.tnt_bar": "A bar that burns down",
+  "hammerclient.setting.tnt_carts": "Over minecarts with TNT too",
+  "hammerclient.setting.tnt_size": "Size",
+  "hammerclient.setting.tnt_range": "Seen from how far (blocks)",
+  "hammerclient.setting.tnt_own_color": "Own colour",
+  "hammerclient.setting.tnt_color": "Colour of the timer"
 }

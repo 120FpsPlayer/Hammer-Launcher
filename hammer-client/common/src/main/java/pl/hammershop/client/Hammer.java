@@ -753,7 +753,6 @@ public final class Hammer {
         return m != null && config != null && m.enabled() ? m.width(vanilla) : vanilla;
     }
 
-    /** The Hitboxes module when it is on (the platform draws the boxes), else null. */
     /** The Chunk borders module when it is on, else null (called while the world is drawn). */
     public static pl.hammershop.client.module.feature.Visuals.ChunkBorders chunkBorders() {
         var m = Modules.chunkBorders;
@@ -820,6 +819,13 @@ public final class Hammer {
         return m != null && config != null && m.enabled() ? m : null;
     }
 
+    /** „Licznik TNT” when it is on, else null. */
+    public static pl.hammershop.client.module.feature.TntTimer tntTimer() {
+        var m = Modules.tntTimer;
+        return m != null && config != null && m.enabled() ? m : null;
+    }
+
+    /** The Hitboxes module when it is on (the platform draws the boxes), else null. */
     public static pl.hammershop.client.module.feature.Visuals.Hitboxes hitboxes() {
         var m = Modules.hitboxes;
         return m != null && config != null && m.enabled() ? m : null;

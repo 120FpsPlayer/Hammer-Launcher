@@ -52,6 +52,8 @@ const ICONS = {
   music: 'music', disc: 'compact-disc',
   // the chat with friends
   send: 'paper-plane', flag: 'flag',
+  // „Licznik TNT”
+  bomb: 'bomb',
 };
 
 (async () => {

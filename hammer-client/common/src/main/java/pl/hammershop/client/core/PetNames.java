@@ -77,7 +77,7 @@ public final class PetNames {
         return tint < 0 ? 0x14100F : mix(tint, 0x000000, 0.86f);
     }
 
-    private static int mix(int a, int b, float t) {
+    static int mix(int a, int b, float t) {
         int r = Math.round((a >> 16 & 255) * (1 - t) + (b >> 16 & 255) * t), g = Math.round((a >> 8 & 255) * (1 - t) + (b >> 8 & 255) * t), l = Math.round((a & 255) * (1 - t) + (b & 255) * t);
         return r << 16 | g << 8 | l;
     }
@@ -129,7 +129,7 @@ public final class PetNames {
         return new Tag(a.texture, letters, edge, wide);
     }
 
-    private static int quad(float[] out, int at, float x0, float y0, float x1, float y1, float z, float u0, float v0, float u1, float v1) {
+    static int quad(float[] out, int at, float x0, float y0, float x1, float y1, float z, float u0, float v0, float u1, float v1) {
         for (int j = 0; j < 4; j++, at += Cosmetics.STRIDE) {
             boolean right = j == 1 || j == 2, up = j > 1;
             out[at] = right ? x1 : x0;

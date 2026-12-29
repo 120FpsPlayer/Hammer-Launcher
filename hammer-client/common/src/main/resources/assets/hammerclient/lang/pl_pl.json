@@ -81,6 +81,7 @@
   "hammerclient.news.5": "Przekuwanie: własny kolor, blask i napis",
   "hammerclient.news.6": "Chód i poza: idź jak ninja, stój jak król",
   "hammerclient.news.7": "Układ HUD na kod: daj znajomemu swój ekran",
+  "hammerclient.news.8": "Licznik TNT: sekundy do wybuchu nad TNT",
   "hammerclient.tip.0": "%s otwiera panel modułów Hammer.",
   "hammerclient.tip.1": "Przytrzymaj %s, aby przybliżyć. Kółko myszy zmienia zoom.",
   "hammerclient.tip.2": "W edytorze HUD kliknij moduł – każdy ma własny rozmiar (- / +).",
@@ -2554,5 +2555,15 @@
   "hammerclient.module.friendchat.note": "Czat otwiera klawisz %s. Na serwer, na którym grasz, nic z niego nie trafia.",
   "hammerclient.setting.chatnote_seconds": "Jak długo widać",
   "hammerclient.setting.chatnote_text": "Pokazuj treść",
-  "hammerclient.setting.chatnote_sound": "Dźwięk"
+  "hammerclient.setting.chatnote_sound": "Dźwięk",
+  "hammerclient.module.tnttimer": "Licznik TNT",
+  "hammerclient.module.tnttimer.desc": "Nad odpalonym TNT widać, ile sekund zostało do wybuchu.",
+  "hammerclient.module.tnttimer.note": "Tylko nad TNT, które widzisz – nie przez ściany. Na serwerach z krótszym lontem licznik sam uczy się czasu po pierwszym wybuchu.",
+  "hammerclient.setting.tnt_tenths": "Dziesiąte części sekundy",
+  "hammerclient.setting.tnt_bar": "Pasek, który się dopala",
+  "hammerclient.setting.tnt_carts": "Też nad wagonikiem z TNT",
+  "hammerclient.setting.tnt_size": "Wielkość",
+  "hammerclient.setting.tnt_range": "Z jak daleka widać (bloki)",
+  "hammerclient.setting.tnt_own_color": "Własny kolor",
+  "hammerclient.setting.tnt_color": "Kolor licznika"
 }

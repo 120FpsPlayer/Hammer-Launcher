@@ -61,6 +61,7 @@ public final class Modules {
     public static Visuals.BlockOutline outline;
     public static Visuals.HitColor hitColor;
     public static Visuals.Hitboxes hitboxes;
+    public static pl.hammershop.client.module.feature.TntTimer tntTimer;
     public static pl.hammershop.client.module.feature.SkyModule sky;
     public static pl.hammershop.client.module.feature.Effects.LandingWave landingWave;
     public static pl.hammershop.client.module.feature.Effects.Ambience ambience;
@@ -302,6 +303,7 @@ public final class Modules {
         add(autoWalk = new Tweaks.AutoWalk());
         add(new Tweaks.ToggleSneak());
         add(new DurabilityWarning());
+        add(tntTimer = new pl.hammershop.client.module.feature.TntTimer());
         add(lowHealth = new HealthWarning());
         add(lowFood = new pl.hammershop.client.module.hud.ExtraHuds.HungerWarning());
         add(new pl.hammershop.client.module.hud.ExtraHuds.InventoryWarning());

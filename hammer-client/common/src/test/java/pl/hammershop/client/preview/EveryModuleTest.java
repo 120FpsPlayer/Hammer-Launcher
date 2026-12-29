@@ -273,6 +273,7 @@ class EveryModuleTest {
         e.put("outline", () -> Hammer.outlineColor(0x66000000) != 0x66000000);
         e.put("hitcolor", () -> Hammer.hitTint(0xB2FF0000) != 0xB2FF0000); // (that is the game's own red)
         e.put("hitboxes", () -> Hammer.hitboxes() != null);
+        e.put("tnttimer", () -> Hammer.tntTimer() != null);
         e.put("chunkborders", () -> Hammer.chunkBorders() != null);
         e.put("hands", () -> Hammer.hand(true) != null && !java.util.Arrays.equals(new float[] {1, 0, 0}, Hammer.hand(true)));
         e.put("oldanimations", () -> Hammer.oldAnimations() != 0);

@@ -8,6 +8,7 @@
     "ChatLinesMixin",
     "ChatMixin",
     "DebugMixin",
+    "EntitiesMixin",
     "FovEffectsMixin",
     "FovMixin",
     "HudMixin",
