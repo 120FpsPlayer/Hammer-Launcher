@@ -850,6 +850,17 @@ ui('Sezon before it starts, a month nobody made, what the last one gave, and a w
     await until(() => /Sezon 1 – Kuźnia Feniksa[\s\S]*Rusza za/.test(document.querySelector('.sn-mini')?.textContent ?? ''));
     await page.evaluate(() => window.__season({ mode: 'plain', level: 4, claimed: { free: [], plus: [] }, last: { n: 6, name: 'Letni sezon', level: 22, got: [{ type: 'hammers', amount: 40 }, { type: 'thing', key: 'wings/angel', kind: 'wings', id: 'angel', name: 'Skrzydła' }] } }));
     await until(() => /Poziom\s*4/.test(document.querySelector('.sn-mini')?.textContent ?? ''));
+    // the bar on Graj says the XP whole at every width – where it is narrow, in place of the season's name
+    for (const [width, name] of [[1506, true], [1366, false], [1280, false], [1040, true]]) {
+      await page.setViewportSize({ width, height: 768 });
+      await until(([w, named]) => {
+        const mini = document.querySelector('.sn-mini');
+        const [b, small] = mini.querySelectorAll('.sn-mini-line b, .sn-mini-line small');
+        const [box, r] = [mini.querySelector('.sn-mini-txt').getBoundingClientRect(), small.getBoundingClientRect()];
+        return innerWidth === w && Boolean(b.offsetWidth) === named && small.textContent === '640 / 1000 XP' && r.width > 60 && r.right <= box.right + 0.5 && r.left >= box.left - 0.5;
+      }, [width, name]);
+    }
+    await page.setViewportSize({ width: 1366, height: 768 });
     await page.locator('.sn-mini').click();
     await until(() => HS.nav.current() === 'season' && document.querySelectorAll('.sn-slot .sn-coins').length === 40);
     assert.match(await page.locator('.sn-last').innerText(), /Sezon 6 – Letni sezon[\s\S]*na poziomie 22/);

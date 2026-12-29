@@ -562,7 +562,8 @@ button.sn-slot{cursor:pointer}
 .sn-mini-line b{font-size:13px;min-width:0}
 .sn-mini-line small{flex:none;font-size:11px;color:var(--muted)}
 .sn-mini{container-type:inline-size}
-@container (max-width:330px){.sn-mini-line small{display:none}}
+/* (narrow: the XP is what one looks for – the season's name is on its page) */
+@container (max-width:330px){.sn-mini-line b{display:none}.sn-mini-line small{font-size:11.4px;font-weight:700;color:var(--text);white-space:nowrap}.sn-mini-txt+.sn-mini-wait{padding:0 7px}}
 .sn-mini .gbar{height:7px}
 .sn-mini .gbar>i{background:linear-gradient(90deg,var(--s2),var(--s1))}
 .sn-mini-prize{flex:none;width:44px;height:44px}
