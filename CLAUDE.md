@@ -1697,7 +1697,7 @@ AI panel („Jarvis”) begins with nothing else.
       lines of hidden sides on computers that draw with the processor; the other way round it would eat almost flat sides and rings on the ground).
     - **Starting the game made every other window small** (Windows): the launcher started a full-screen instance with `--fullscreen`, and the game then opens its window as 854×480 on the whole monitor – Windows changes the screen's
       resolution for a moment and squeezes everything else. The launcher never passes it any more; it writes `fullscreen:true` into options.txt (`services.fullScreen`), which keeps the desktop's own size. `.github/quit/check-screen.js` watches a real
-      window beside a real game on Windows.
+      window beside a real game on Windows (29 December, 1.21.4: the old way switched the monitor from 1024×768 to 800×600 and back, now nothing changes; 26.4.1 never did). Alone: `zamykanie-gry.yml` with `only: screen`.
     - **The player's own skin in every picture** (the owner: „tutaj ma być … no mój [skin]”): the pictures of entrances, „Energia” and „Krąg skoku” are baked in two layers without a figure (`EntrancePictures`,
       `EffectPictures` → `tools/effects_webp.py`), and `renderer/js/figurefx.js` puts the player between them (`strip`; one still per skin). The robot's PNGs in `assets/entrances` are only for the website. The Szafa has eight tabs:
       **„Efekty” ends with „Tytuł” and „Wejście”, „Styl” is „Graffiti” and „Emotki”** – there is no tab „Emotki” any more.
