@@ -252,8 +252,10 @@ const NEW_IN_206 = Object.freeze({
 const WAITS_FOR = '2.0.6';
 /** … and whole kinds: graffiti, entrances, titles, the looks of a shield, an axe and a trident. */
 const NEW_KINDS_IN_206 = Object.freeze(['spray', 'entrance', 'title', 'shield', 'axe', 'trident']);
+/** Whole kinds that came with launcher 2.1.1 (the owner, 29 December): a way of walking, a pose, a name for the pet. */
+const NEW_KINDS_IN_211 = Object.freeze(['walk', 'pose', 'petName']);
 /** The launcher a thing came with, when an older one cannot draw it – null: every launcher of the shop has it. */
-const sinceOf = (e) => (e.season ? seasonThings.LAUNCHER : codes.WARDROBE_SLOTS.includes(e.kind) || NEW_KINDS_IN_206.includes(e.kind) || NEW_IN_206[e.kind]?.includes(e.id) ? WAITS_FOR : null);
+const sinceOf = (e) => (e.season ? seasonThings.LAUNCHER : NEW_KINDS_IN_211.includes(e.kind) ? '2.1.1' : codes.WARDROBE_SLOTS.includes(e.kind) || NEW_KINDS_IN_206.includes(e.kind) || NEW_IN_206[e.kind]?.includes(e.id) ? WAITS_FOR : null);
 /** Is version a older than version b ('2.0.5' < '2.0.6' < '2.0.10')? An unreadable one counts as older. */
 function olderThan(a, b) {
   const parts = (v) => (/^\d{1,4}\.\d{1,4}\.\d{1,4}/.test(String(v ?? '')) ? String(v).split('.').slice(0, 3).map((n) => parseInt(n, 10)) : [0, 0, 0]);
@@ -1149,7 +1151,7 @@ function adminJson(currency = 'pln', now = Date.now()) {
 
 module.exports = {
   BY_KEY, seasonOf, shelfOf, setShelf, titleOf, sinceOf,
-  HAMMER, KINDS, SKIES, MOVING_CAPES, CAPE_MAKERS, DEFAULT_PACKS, BUILT_IN, FOR_SALE, NEW_IN_206, NEW_KINDS_IN_206, onShelf, waitsFor, needsLauncher, shelfPrice, olderThan, DAILY, DEAL, MAX_PACKS, MAX_PRIZE, SUPPORT_PERCENT, SUPPORT_DAYS,
+  HAMMER, KINDS, SKIES, MOVING_CAPES, CAPE_MAKERS, DEFAULT_PACKS, BUILT_IN, FOR_SALE, NEW_IN_206, NEW_KINDS_IN_206, NEW_KINDS_IN_211, onShelf, waitsFor, needsLauncher, shelfPrice, olderThan, DAILY, DEAL, MAX_PACKS, MAX_PRIZE, SUPPORT_PERCENT, SUPPORT_DAYS,
   support, stopSupport, supportJson, supportReward, supportersOf, supportTerms,
   dayOf, untilMidnight, dealOf, priceOf, priceFor, withPlus, plusUnlocked, plusPercent, basePrice, packs, packsJson, catalogue, dailyOf, stateFor, balanceOf, walletOf, walletRow,
   buy, spend, claim, packOrder, promoFor, rewardCreator, creditOrder, grant, prize, prizeThing, giveThing, giveHammers, takeThing, prizePaid, heldKeys, codeKeys, setPacks, setSettings, settingsJson, setLimited, limitedRows, limitedNow, ownersOf, ownerCounts, ownerRows, editionsFor, editionOf, adminJson, walletRows, moveRows, virtualId, labelOf,
