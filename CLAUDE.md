@@ -1720,7 +1720,8 @@ AI panel („Jarvis”) begins with nothing else.
       After a change to `Moves` run `HAMMER_BAKE_MOVES=1 HAMMER_TARGETS=26.4 ./gradlew :common:cleanTest :common:test --tests '*MoveBakeTest*'` and commit `assets/emotes/moves.js`, then `node tools/render-things.js` in the bot.
       Launcher: Szafa → „Styl” → „Chód” / „Poza”, shelf „Chód i pozy”; the figure stands in the pose one wears (`figure3d.js` `poseBones`) and walks a few steps when a walk is picked (`stroll`). Module „Chód i poza” (`moves`); not on 1.8.9.
     - **A click was lost when the page drew itself in the middle of it** (the first installer build of 29 December, one test): news from outside – new młotki, a friend, a game that ended, a website's answer – took the pressed
-      button away. A view that draws on such an event listens with **`bus.calm`**, not `bus.on` (`js/core.js`: it waits for the release); `bus.on` is for things that draw nothing under the mouse.
+      button away. A view that draws on such an event listens with **`bus.calm`**, not `bus.on` (`js/core.js`: it waits for the release – by a timer, never in the click itself: a form is sent only after every listener has heard of the click); `bus.on` is for things that draw nothing under the mouse.
+      A test that sends such news right after a click waits for what it expects (`until`), it does not read at once. Before a push that touches many pages run the window tests on a busy machine too (CI is about twice as slow).
   - His first film (kjega16) is blocked in this container's country – he has to send it as a file.
 - **License: all rights reserved, repository stays public** (the owner's final decision, 9 December – MIT, GPL and a
   private repository were all tried that day and dropped; „nie można nic kopiować”). `LICENSE.md` (Polish, then

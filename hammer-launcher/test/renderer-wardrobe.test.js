@@ -440,7 +440,7 @@ ui('Szafa → Efekty: in the entrances and in „Energia” stands the player\'s
     await until(() => document.querySelectorAll('.wd-tile.fxt .fxp>.own-fig.there').length === 4 && document.querySelectorAll('.wd-tile.fxt .fxp>i').length === 8);
     await page.evaluate(() => HS.skinUi.open('effects', 'jumpring'));
     await until(() => document.querySelectorAll('.wd-tile.fxt .fxp>.own-fig.hop.there').length === 4);
-    assert.equal(await page.locator('.fxp>.own-fig.hop').first().evaluate((e) => getComputedStyle(e).animationName), 'fxp-hop');
+    await until(() => [...document.querySelectorAll('.fxp>.own-fig.hop')].map((e) => getComputedStyle(e).animationName).join() === 'fxp-hop,fxp-hop,fxp-hop,fxp-hop');
     await page.evaluate(() => HS.skinUi.open('effects', 'hitfx'));
     await until(() => document.querySelectorAll('.wd-tile.fxt .fxp').length === 8);
     assert.equal(await page.locator('.wd-panel .own-fig').count(), 0);

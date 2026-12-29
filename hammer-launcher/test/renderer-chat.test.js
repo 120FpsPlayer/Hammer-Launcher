@@ -95,7 +95,7 @@ ui('a new message: a toast on another page with „Odpisz”, none for the open 
     await page.evaluate(([id]) => window.__chatSay(id, 'c', '<img src=x onerror=window.__hacked=1> <b>hej</b> https://example.com/a?b=1.'), [DM]);
     const toast = page.locator('.toast.chat');
     assert.match(await toast.textContent(), /CelinaPL<img src=x onerror=window\.__hacked=1> <b>hej<\/b>/);
-    assert.equal(await badge.textContent(), '3');
+    await page.waitForFunction(() => document.querySelector('.nav-item[data-page="friends"] .nav-badge')?.textContent === '3');
     await toast.locator('button', { hasText: 'Odpisz' }).click();
     await page.locator('.chat-head b', { hasText: 'CelinaPL' }).waitFor();
     const said = page.locator('.chat-msg').last();

@@ -666,7 +666,8 @@
    * the press and the release (an answer from the website, Hammer+ switched on) takes the pressed button out of the page,
    * and the browser drops the click: the player clicks and nothing happens.
    */
-  let pressed = 0;
+  let pressed = 0; // the timer of the press, 0: no button is held down
+  let presses = 0; // which press it is: the late end of one never ends the next (a double click)
   const afterClick = [];
   function released() {
     clearTimeout(pressed);
@@ -680,10 +681,17 @@
     }
   }
   document.addEventListener('pointerdown', () => {
+    presses += 1;
     clearTimeout(pressed);
     pressed = setTimeout(released, 6000); // (a release outside the window never comes: the next move of the mouse tells, and nobody waits longer than this)
   }, true);
-  for (const type of ['pointerup', 'pointercancel']) document.addEventListener(type, () => pressed && setTimeout(released), true); // (the click itself comes first)
+  // (a timer, not the click itself: a form is sent only after everybody has heard of the click – a button taken away by then sends nothing)
+  for (const type of ['pointerup', 'pointercancel']) {
+    document.addEventListener(type, () => {
+      const mine = presses;
+      if (pressed) setTimeout(() => mine === presses && pressed && released());
+    }, true);
+  }
   document.addEventListener('pointermove', (e) => pressed && e.buttons === 0 && released(), { capture: true, passive: true });
   window.addEventListener('blur', () => pressed && released());
   function afterPress(fn) {
