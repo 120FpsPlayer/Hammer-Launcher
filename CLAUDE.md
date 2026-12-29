@@ -1705,6 +1705,13 @@ AI panel („Jarvis”) begins with nothing else.
     - **What is picked in „Efekty” is seen on the big figure**: „Energia” and the jump ring live in 3D (`figureFx.layer`, a copy of `FxHub.aura` / `FxScenes.jump` / `Fx.ringBurst` – a test in `PreviewTest` fails when those
       change), kills, hits and cuts on a dummy beside it, an entrance round it; a tile under the mouse is tried on at once.
     - **The title stands over the hat** and the halo (`TitleRenderer`, `Cosmetics.peak`), not in it.
+  - **Three things he picked from a list of ideas** (29 December: „te 3 zrob”):
+    - **Prezent dla znajomego** (`hammershop-bot/src/web/friendgifts.js`, `GET / POST shop/gift`; launcher `views/gifting.js`: „Podaruj” in a thing's window, the gift icon beside a friend): a thing of the Sklep for a friend, paid
+      with one's own młotki, theirs for good; their launcher says „Prezent od …” like a present from the team (`gifts` with `from`, `chat.nudge`). Only friends, never młotki themselves, 20 a day, one `requestId` = one present, words ≤ 60
+      characters through the bad-word filter. **The full price of the day** – the giver's Hammer+ takes nothing off, unless the owner switches „Zniżka z Hammer+ działa też na prezenty” on in /admin → „Sklep” (`giftPlus`; the helper's choice, told him).
+    - **Imię zwierzaka** = a fourth extra of Przekuwanie, only for pets (`name`, its colour `tint`; standard price 100, not confirmed by him): 1–16 characters, bad words refused, also on a pet Hammer+ only lends (`mayName`). In the game
+      `core/PetNames` over the pet (22 blocks, walls and F1 hide it, streamer mode never says the hidden nick, switch „Imiona innych zwierzaków”), in the launcher `figure3d.js` `petName`. /admin → „Przedmioty” → „Sprawdź gracza” takes a
+      name or an engraving off (`reforge.wipe`).
   - His first film (kjega16) is blocked in this container's country – he has to send it as a file.
 - **License: all rights reserved, repository stays public** (the owner's final decision, 9 December – MIT, GPL and a
   private repository were all tried that day and dropped; „nie można nic kopiować”). `LICENSE.md` (Polish, then
