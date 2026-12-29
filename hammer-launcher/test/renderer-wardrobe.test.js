@@ -504,7 +504,7 @@ ui('Sklep with Hammer+: a thing it lends keeps its price – „Kup na zawsze”
     await page.locator('.shop-podium.main .shop-plate').click();
     await page.locator('.modal .shop-buy-lent').waitFor();
     assert.equal(await page.locator('.modal .shop-buy-line.off').count(), 2, 'the deal and Hammer+');
-    assert.deepEqual((await page.locator('.modal .shop-buy-foot .btn').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim()), ['Zamknij', 'Przywołaj', 'Kup na zawsze 280']);
+    assert.deepEqual((await page.locator('.modal .shop-buy-foot .btn').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim()), ['Zamknij', 'Podaruj', 'Przywołaj', 'Kup na zawsze 280']);
     await page.locator('.modal .shop-buy-foot .btn', { hasText: 'Przywołaj' }).click();
     await until(() => !document.querySelector('.modal'));
     assert.equal(await page.evaluate(async () => (await window.hs.plus.cosmetics()).pet), 'fox');
@@ -838,6 +838,22 @@ ui('Przekuwanie: a word typed in the first moment stays when the lists and the w
     await page.waitForTimeout(900);
     assert.deepEqual(await page.evaluate(() => [document.querySelector('.rf-word').value, document.activeElement === window.__field]), ['Mistrz', true]);
     await until(() => !document.querySelector('.rf-go').disabled && !document.querySelector('.rf-where').disabled);
+  });
+  // only clicked into, nothing typed yet: the website's answer must not put another field in its place
+  await withLauncher({}, async ({ page, until }) => {
+    await page.evaluate(async () => {
+      window.__wallet({ hammers: 900 });
+      await window.hs.hammers.buy('sword/sword_fire');
+      const { refresh } = window.hs.reforge;
+      Object.assign(window.hs.reforge, { refresh: async () => (await new Promise((r) => { window.__answer = r; }), refresh()) });
+      HS.reforgeUi.open('sword/sword_fire');
+    });
+    await until(() => window.__answer && document.querySelector('.rf-word') && !document.querySelector('.rf-word').disabled);
+    await page.locator('.rf-word').click();
+    await page.evaluate(() => { window.__field = document.activeElement; window.__answer(); });
+    await page.waitForTimeout(600);
+    await page.keyboard.type('Mistrz', { delay: 10 });
+    assert.deepEqual(await page.evaluate(() => [document.querySelector('.rf-word').value, document.querySelector('.rf-word') === window.__field]), ['Mistrz', true]);
   });
 });
 

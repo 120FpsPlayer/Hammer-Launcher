@@ -490,8 +490,11 @@
         const fresh = await api.reforge.refresh();
         if (!alive) return;
         const same = !changed();
+        const was = JSON.stringify(saved());
         forge = fresh;
-        if (picked && same) choose(picked);
+        // (a field somebody has just clicked into stays the same one – unless the website knows something else about this thing)
+        const typing = dock.contains(document.activeElement?.closest?.('input') ?? null);
+        if (picked && same && !(typing && JSON.stringify(saved()) === was)) choose(picked);
         else follow();
       } catch (err) {
         failed = err?.message ?? String(err);

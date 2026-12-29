@@ -1283,6 +1283,7 @@
         dock.hidden = false;
         drawFigure();
         draw();
+        refreshForge(); // (reforged while all of this was being asked for: its event came before there was a figure)
         HS.shopUi.load().catch(() => {}); // the prices behind the locks (quiet: without the Sklep the locks lead to Hammer+)
         // What the account holds through codes, asked again in the background (an item the owner took back, a new picture).
         api.codes
