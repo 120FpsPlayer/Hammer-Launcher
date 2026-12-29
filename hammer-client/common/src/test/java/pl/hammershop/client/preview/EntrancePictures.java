@@ -16,8 +16,11 @@ import java.util.Arrays;
  * small software rasteriser with a depth for the solid things (our robot, the floor) and the light drawn over them from
  * the farthest to the nearest quad – as the game sorts them.
  *
- * <pre>./gradlew :common:entrancePictures</pre> writes the launcher's pictures (256 × 256, clear background) at each
- * entrance's best moment; with a second argument, a file, also a sheet with every entrance through its whole time.
+ * <pre>./gradlew :common:entrancePictures && python3 tools/effects_webp.py</pre> The first writes the website's pictures with
+ * our robot (256 × 256, clear background) at each entrance's best moment, the game panel's atlas and – for the launcher, where
+ * the figure is the player's own skin (the owner, 29 December: „tutaj ma być … mój [skin]”) – every entrance without a figure
+ * as two layers, what is behind it and what is in front of it, with where its feet are (figures.json); the second puts the
+ * layers into the launcher as WebP. With one argument, a .png, a sheet with every entrance through its whole time.
  */
 public final class EntrancePictures {
     /** What each picture shows: the height it looks at, how many blocks fit into it, the camera's height over that, how far to the right. */
@@ -31,11 +34,36 @@ public final class EntrancePictures {
     private static final int SS = 3;
     private static final double FOV = Math.toRadians(42);
 
+    /** The launcher's layers: how much nearer than the website's picture – there it is one's own skin one looks for. */
+    private static final double[] ZOOM = {1.3, 1.06, 1.4, 1.2, 1.12, 1.0, 1.12, 1.25, 1.16, 1.12, 1.25, 1.06, 1.25, 1.18, 1.1};
+    /** … and how solid what is in front of the figure is: the smoke and the fire would hide it altogether. */
+    private static final float[] VEIL = {1, 1, 1, 1, 1, 1, 0.5f, 1, 0.9f, 1, 0.72f, 0.85f, 1, 0.9f, 1};
+    /** What is nearer to the camera than this (blocks, from the figure's own axis) lies in front of it, the rest behind. */
+    private static final double SPLIT = 0.16;
+    /** One pixel of the skin in blocks. */
+    static final double PX = 0.9375 / 16;
+    /**
+     * The launcher's big figure (js/figure3d.js): its camera is FAR skin pixels away and looks down on its feet by PITCH. The
+     * stage layers are drawn with that very camera: `STAGE` blocks wide and high, the feet in the middle, `STAGE_LOW` blocks
+     * over the lower edge.
+     */
+    private static final double FAR = 215, PITCH = 0.115;
+    static final double STAGE = 5.6, STAGE_LOW = 0.95;
+    /** Another moment than the best one for the stage (0 = the best): the meteor has struck, the fireworks burst lower down – inside the picture. */
+    private static final float[] STAGE_AT = {0, 0, 0.26f, 0, 0, 0.34f, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+    /** Turned over on the stage: the hammer strikes on the free side of the room, not behind the launcher's rail. */
+    private static final int MIRRORED = 4;
+    private static final int LAYER = 288, STAGE_LAYER = 640;
+
     private final int w, h;
     private final float[] r, g, b, a, z;
     final double[] eye = new double[3];
     final double yaw, pitch;
     private final double scale;
+    /** The place the camera looks at, moved out of the middle of the picture (its own pixels). */
+    private double shiftX, shiftY;
+    /** Which light is drawn: 0 all of it, −1 only what is behind the figure's place, 1 only what is in front of it. */
+    int side;
     /** How the figure stands ({@link EffectPictures}): turned, fallen to its side (radians), off the ground, moved aside (blocks); its right arm swung forward (radians). */
     double turn = Math.toRadians(-22), fall, lift, aside, arm;
 
@@ -69,6 +97,14 @@ public final class EntrancePictures {
         eye[2] = back;
     }
 
+    /** The camera of the launcher's big figure. */
+    private EntrancePictures(int size) {
+        this(size, size, 1, 1, 0, 0, 2 * Math.atan(STAGE / 2 / (FAR * PX)), Math.toDegrees(PITCH));
+        eye[1] = FAR * PX * Math.sin(PITCH);
+        eye[2] = FAR * PX * Math.cos(PITCH);
+        shiftY = h * (0.5 - STAGE_LOW / STAGE);
+    }
+
     public static void main(String[] args) throws IOException {
         if (args[0].endsWith(".png")) {
             sheet(new File(args[0]), args.length > 1 ? Integer.parseInt(args[1]) : 200, args.length > 2 ? Integer.parseInt(args[2]) : 0, args.length > 3 ? Integer.parseInt(args[3]) : EntranceScenes.count());
@@ -86,6 +122,59 @@ public final class EntrancePictures {
         }
         ImageIO.write(atlas, "png", new File(args[1]));
         System.out.println("pictures: " + out + ", " + args[1]);
+        if (args.length > 2) layers(new File(args[2]));
+    }
+
+    /** Every entrance in two layers, small (the tiles) and big (round the launcher's live figure), and figures.json. */
+    private static void layers(File out) throws IOException {
+        out.mkdirs();
+        StringBuilder index = new StringBuilder();
+        for (int k = 0; k < EntranceScenes.count(); k++) {
+            String id = EntranceScenes.id(k);
+            double[] v = VIEW[k];
+            for (int side = -1; side <= 1; side += 2) {
+                String name = side < 0 ? "-back" : "-front";
+                EntrancePictures small = new EntrancePictures(LAYER, LAYER, v[0] / ZOOM[k], v[1] / ZOOM[k], v[2] / ZOOM[k], v[3] / ZOOM[k]);
+                float best = EntranceScenes.best(k);
+                ImageIO.write(small.layer(k, best, side, LAYER), "png", new File(out, id + name + ".png"));
+                BufferedImage big = new EntrancePictures(STAGE_LAYER).layer(k, STAGE_AT[k] > 0 ? STAGE_AT[k] * EntranceScenes.length(k) : best, side, STAGE_LAYER);
+                ImageIO.write(k == MIRRORED ? mirrored(big) : big, "png", new File(out, id + name + "-stage.png"));
+                if (side > 0) index.append(index.length() > 0 ? "," : "").append(String.format(java.util.Locale.ROOT, "\n  \"%s\": { %s, \"light\": \"#%06x\" }", id, small.figure(), TINT[k]));
+            }
+        }
+        java.nio.file.Files.write(new File(out, "figures.json").toPath(), ("{\n  \"stage\": { \"wide\": " + STAGE + ", \"low\": " + STAGE_LOW + " }," + index + "\n}\n").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        System.out.println("layers: " + out);
+    }
+
+    /** How far down the picture the ground under the figure is (a share of its height). */
+    float feet() {
+        return project(-eye[0], -eye[1], -eye[2])[1] / h;
+    }
+
+    private static BufferedImage mirrored(BufferedImage in) {
+        BufferedImage out = new BufferedImage(in.getWidth(), in.getHeight(), BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < in.getHeight(); y++) for (int x = 0; x < in.getWidth(); x++) out.setRGB(in.getWidth() - 1 - x, y, in.getRGB(x, y));
+        return out;
+    }
+
+    private BufferedImage layer(int kind, float t, int which, int size) {
+        Fx.Pen pen = new Fx.Pen();
+        pen.begin(eye[0], eye[1], eye[2], (float) yaw, (float) pitch);
+        EntranceScenes.draw(pen, kind, t, 0, 0, 0, 0f, 5, false, false);
+        side = which;
+        light(pen);
+        if (which > 0 && VEIL[kind] < 1) for (float[] c : new float[][] {r, g, b, a}) for (int i = 0; i < c.length; i++) c[i] *= VEIL[kind];
+        return image(size, false);
+    }
+
+    /**
+     * Where the launcher puts its own figure into a picture: the feet (x, y – shares of the picture), the height of a standing
+     * one (h), a block on the ground (up), and from where it is seen (pitch, yaw in radians – as js/figure3d.js takes them).
+     */
+    String figure() {
+        float[] feet = project(-eye[0], -eye[1], -eye[2]), head = project(-eye[0], 32 * PX - eye[1], -eye[2]), block = project(-eye[0], 1 - eye[1], -eye[2]);
+        return String.format(java.util.Locale.ROOT, "\"x\": %.4f, \"y\": %.4f, \"h\": %.4f, \"up\": %.4f, \"pitch\": %.3f, \"yaw\": %.3f", feet[0] / w, feet[1] / h, (feet[1] - head[1]) / h, (feet[1] - block[1]) / h,
+                Math.atan2(eye[1] - 16 * PX, Math.hypot(eye[0], eye[2])), -turn + Math.atan2(eye[0], eye[2]));
     }
 
     /** Eight moments of each show on a floor under a dusk sky, one show a row (for looking at them, not for the game). */
@@ -320,7 +409,12 @@ public final class EntrancePictures {
         double ux = -rz * fy, uy = rz * fx - rx * fz, uz = rx * fy;
         double d = x * fx + y * fy + zz * fz;
         if (d < 0.05) return null;
-        return new float[] {(float) (w / 2.0 + (x * rx + zz * rz) / d * scale), (float) (h / 2.0 - (x * ux + y * uy + zz * uz) / d * scale), (float) d};
+        return new float[] {(float) (w / 2.0 + shiftX + (x * rx + zz * rz) / d * scale), (float) (h / 2.0 + shiftY - (x * ux + y * uy + zz * uz) / d * scale), (float) d};
+    }
+
+    /** Is what lies `d` far under this point of the picture nearer to the camera than the figure's place? */
+    private boolean before(float px, float py, float d) {
+        return eye[2] + d * (ahead(2) + upZ() * (h / 2.0 + shiftY - py) / scale + rightZ() * (px - w / 2.0 - shiftX) / scale) > SPLIT;
     }
 
     private void triangle(float[] p, float[] q, float[] s, float[] c0, float[] c1, float[] c2, boolean solid) {
@@ -335,7 +429,7 @@ public final class EntrancePictures {
                 if (k0 < 0 || k1 < 0 || k2 < 0) continue;
                 float i0 = k0 / p[2], i1 = k1 / q[2], i2 = k2 / s[2], d = 1 / (i0 + i1 + i2);
                 int at = y * w + x;
-                if (d >= z[at]) continue;
+                if (d >= z[at] || side != 0 && before(fx, fy, d) != side > 0) continue;
                 float cr = (c0[0] * i0 + c1[0] * i1 + c2[0] * i2) * d, cg = (c0[1] * i0 + c1[1] * i1 + c2[1] * i2) * d, cb = (c0[2] * i0 + c1[2] * i1 + c2[2] * i2) * d, ca = (c0[3] * i0 + c1[3] * i1 + c2[3] * i2) * d;
                 if (solid) z[at] = d;
                 r[at] = cr * ca + r[at] * (1 - ca);

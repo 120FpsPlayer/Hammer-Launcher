@@ -9,6 +9,8 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.Vec3;
 import pl.hammershop.client.Hammer;
+import pl.hammershop.client.core.Capes;
+import pl.hammershop.client.core.Cosmetics;
 import pl.hammershop.client.core.Log;
 import pl.hammershop.client.core.Pets;
 import pl.hammershop.client.core.Titles;
@@ -40,6 +42,8 @@ public final class TitleRenderer {
     private static final int FULL_BRIGHT = 0xF000F0;
     /** The name tag's middle hangs this far over the player's head; a line of its text and of the score's under it. */
     private static final double TAG = 0.5, LINE = 0.025, SCORE = 9 * 1.15 * 0.025;
+    /** The neck stands this far under the place the game hangs names on; the player's model is drawn a little smaller than its blocks; the air over a hat. */
+    private static final double NECK = 0.394, MODEL = 0.9375, AIR = 0.3;
     /** How many titles a frame draws at most (the nearest players come in the game's own order; a lobby has no more in sight). */
     private static final int MOST = 96;
     /** Two frames' shapes: the game may take the corners a little after we hand them over. Made when first needed, then kept. */
@@ -123,7 +127,9 @@ public final class TitleRenderer {
                     if (!named(mc, player, distSq)) continue;
                     tag = true;
                 }
-                double over = head(player, partial) + (tag ? TAG + 2.4 * LINE + (scores && distSq < 100 ? SCORE : 0) : TAG - 0.2);
+                double over = head(player, partial) + (tag ? TAG + 4 * LINE + (scores && distSq < 100 ? SCORE : 0) : TAG - 0.2);
+                // over a hat and a halo, not in them (the owner, 29 December: his title stood in the crown of a cowboy hat)
+                over = Math.max(over, head(player, partial) - NECK + peak(player, self) * MODEL + AIR);
                 double dy = py + over - camera.y;
                 float distance = (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
                 Titles.Shape shape = shapes[drawn] != null ? shapes[drawn] : (shapes[drawn] = new Titles.Shape());
@@ -170,6 +176,14 @@ public final class TitleRenderer {
         //#else
         return player.getBbHeight();
         //#endif
+    }
+
+    /** How high the hat and the halo this player wears reach over the neck (none under a helmet). */
+    private static double peak(AbstractClientPlayer player, boolean self) {
+        Cosmetics.Look look = Capes.look(self ? player.getStringUUID() : FabricPlatform.accountOf(player), self);
+        if (look == null || look.hat() == null && look.halo() == null) return 0;
+        boolean bare = player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD).isEmpty();
+        return Cosmetics.peak(bare && look.hat() != null ? Cosmetics.item(Cosmetics.HAT, look.hat()) : null, look.halo() == null ? null : Cosmetics.item(Cosmetics.HALO, look.halo()));
     }
 
     /** The four corners of every quad, from the plane of the picture into the world (relative to the camera). */

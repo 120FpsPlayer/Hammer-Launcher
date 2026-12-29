@@ -124,7 +124,7 @@
     );
   }
   /**
-   * Styl: the picture of a title (its plate as the game draws it over the nickname, in the player's language), of an
+   * The picture of a title (its plate as the game draws it over the nickname, in the player's language), of an
    * entrance (its best moment) and of a graffiti (on a wall of blocks). big: in the window of the thing.
    */
   function titlePic(id, name = '') {
@@ -134,9 +134,10 @@
   }
   /** A nickname as the game shows it over a player, with a title above it – the player's own nickname. */
   const nameTag = (id, name = '') => h('span.ttl-tag', titlePic(id, name), HS.raw(h('span.ttl-nick', state.account?.name || 'Hammer')));
-  const entrancePic = (id) => h('span.ent-pic', h('img', { src: `assets/entrances/${id}.png`, alt: '', draggable: 'false' }));
+  /** … with the player's own skin in the middle of it (js/figurefx.js; the owner, 29 December: „tutaj ma być … mój [skin]”). */
+  const entrancePic = (id) => HS.figureFx.entrance(id);
   const sprayPic = (id, cls = '') => h(`span.spr-pic${cls}`, h('img', { src: `assets/sprays/${id}.png`, alt: '', draggable: 'false' }));
-  /** The picture of a thing of „Styl” by its place – null for any other kind. */
+  /** The picture of a title, an entrance or a graffiti by its place – null for any other kind. */
   const stylePic = (kind, id, name = '') => (kind === 'title' ? nameTag(id, name) : kind === 'entrance' ? entrancePic(id) : kind === 'spray' ? sprayPic(id) : null);
 
   /** The small pixel sword that marks „Przedmioty” in the tabs. */
@@ -468,14 +469,15 @@
   }
 
   /**
-   * The preview of a thing of „Styl”: the title over the player's own figure, the entrance around it, the graffiti on a
-   * wall of blocks. half: the figure to the waist (Szafa → Styl), else the whole of it.
+   * The preview of a title over the player's own figure, of an entrance with the player in it, of a graffiti on a wall of
+   * blocks – for a computer without WebGL (liveStage shows the rest).
    */
   function styleStage(kind, id, name = '') {
     if (kind === 'spray') return h('div.shop-stage.k-spray.sty-wall', sprayPic(id, '.big'));
-    const box = h(`div.shop-stage.k-${kind}.sty-sky`, kind === 'entrance' ? entrancePic(id) : null, h('div.sty-figure', kind === 'title' ? nameTag(id, name) : null));
+    if (kind === 'entrance') return h('div.shop-stage.k-entrance.sty-sky', entrancePic(id));
+    const box = h(`div.shop-stage.k-${kind}.sty-sky`, h('div.sty-figure', nameTag(id, name)));
     skinForPreview().then((skin) => {
-      if (box.isConnected) box.querySelector('.sty-figure').append(HS.skinView(skin.src, { slim: skin.slim, height: kind === 'title' ? 170 : 136 }));
+      if (box.isConnected) box.querySelector('.sty-figure').append(HS.skinView(skin.src, { slim: skin.slim, height: 170 }));
     });
     return box;
   }
@@ -512,13 +514,14 @@
   function liveStage(e, kind, id, src, flat) {
     const show = figureOf(kind, id, src);
     if (!show || !HS.figure3d?.works()) return null;
-    const box = h(`div.shop-stage.live3d.k-${kind}`, h('span.shop-stage-glow', { 'aria-hidden': 'true' }), h('span.shop-stage-ring', { 'aria-hidden': 'true' }), kind === 'entrance' ? entrancePic(id) : null, h('p.shop-stage-hint', icon('refresh'), 'Obróć myszką'));
+    const box = h(`div.shop-stage.live3d.k-${kind}`, h('span.shop-stage-glow', { 'aria-hidden': 'true' }), h('span.shop-stage-ring', { 'aria-hidden': 'true' }), h('p.shop-stage-hint', icon('refresh'), 'Obróć myszką'));
     skinForPreview().then((skin) => {
       if (!box.isConnected) return;
       const view = HS.figure3d.mount(box, {
-        skin: { src: skin.src, slim: skin.slim, fallback: mannequin() }, look: show.look, yaw: show.yaw, pose: show.pose, drag: true, at: [kind === 'pet' ? 0.42 : 0.5, 0.86], fill: 0.62, open: 0.7,
-        tag: kind === 'title' ? h('div.shop-stage-tag', nameTag(id, nameText(e))) : null, fallback: () => (box.classList.remove('live3d'), flat()),
+        skin: { src: skin.src, slim: skin.slim, fallback: mannequin() }, look: show.look, yaw: show.yaw, pose: show.pose, drag: true, at: [kind === 'pet' ? 0.42 : 0.5, 0.86], fill: kind === 'entrance' ? 0.44 : 0.62, open: 0.7,
+        tag: kind === 'title' ? h('div.shop-stage-tag', nameTag(id, nameText(e))) : null, fallback: () => (HS.figureFx.stage(box), box.classList.remove('live3d'), flat()),
       });
+      if (kind === 'entrance') HS.figureFx.stage(box, id); // (it is smaller there: an entrance is wide)
       leaves(box, view.stop);
     });
     return box;
@@ -1053,14 +1056,16 @@
         skinForPreview().then((skin) => {
           if (!alive || figures.get(where) !== own) return;
           const look = { ...show.look };
+          const around = () => HS.figureFx.stage(box, kind === 'entrance' ? (e.kind === 'exclusive' ? e.ref : e.id) : null);
           const yaw = (kind === 'cape' || kind === 'back' ? Math.PI : 0) + (spot?.yaw ?? (where === 'left' ? 0.35 : where === 'right' ? -0.35 : 0));
-          if (own.view) return void (own.view.set(look), own.view.turn(yaw), own.view.pose(where === 'main' && kind !== 'cape' ? 'show' : show.pose));
+          if (own.view) return void (own.view.set(look), own.view.turn(yaw), own.view.pose(where === 'main' && kind !== 'cape' ? 'show' : show.pose), around());
           const mounted = HS.figure3d.mount(box, {
             skin: { src: skin.src, slim: skin.slim, fallback: mannequin() }, look, yaw, pose: show.pose, drag: true,
             ...(spot ? { anchor: spot.anchor, light: spot.light } : { at: [where === 'main' ? 0.5 : where === 'left' ? 0.16 : 0.84, 0.66], fill: 0.34 }),
             fallback: ({ size, look: worn }) => flatFigure(skin, worn, size, worn.cape || worn.back ? 'back' : 'front'),
           });
           own.view = mounted;
+          around();
           return undefined;
         });
       }
@@ -1283,5 +1288,5 @@
     query = words;
     HS.go('catalog');
   }
-  HS.shopUi = { fullName, coin, coins, load, current, entryOf, editionOf, onShelf, hasIt, itemDialog, openPacks, openCatalog, plusCard, pic, cosPic, aboutOf, seasonOf, kindOf, figureOf, flatFigure, leaves, loadLists, skinForPreview, drawPill, nameText, kindLabel, EMOTES, SKIES, SPRAYS, FREE_SPRAYS, ITEM_KINDS, WORN_KINDS, KINDS_OF_STYLE, stylePic, titlePic, nameTag, entrancePic, sprayPic, styleStage, SPRAY_HOW, BACK_PICS, itemSkinPic, itemMark, DUO_EMOTES, duoMark, fx, supportDialog, supportButton, supportEnded, supportOf, emoteStage, emoteAbout, mannequin };
+  HS.shopUi = { fullName, coin, coins, load, current, entryOf, editionOf, onShelf, hasIt, itemDialog, openPacks, openCatalog, plusCard, pic, cosPic, aboutOf, seasonOf, kindOf, figureOf, flatFigure, leaves, loadLists, skinForPreview, figureSkin, drawPill, nameText, kindLabel, EMOTES, SKIES, SPRAYS, FREE_SPRAYS, ITEM_KINDS, WORN_KINDS, KINDS_OF_STYLE, stylePic, titlePic, nameTag, entrancePic, sprayPic, styleStage, SPRAY_HOW, BACK_PICS, itemSkinPic, itemMark, DUO_EMOTES, duoMark, fx, supportDialog, supportButton, supportEnded, supportOf, emoteStage, emoteAbout, mannequin };
 })();

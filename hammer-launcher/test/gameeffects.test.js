@@ -23,9 +23,14 @@ test('every effect of the mod is on the page, with a moving picture for every op
   const options = LIST.flatMap((e) => e.settings.find((s) => s.type === 'choice')?.options.map((o) => o.id) ?? []);
   assert.equal(options.length, 9 + 8 + 6 + 4 + 4 + 2);
   assert.deepEqual(Object.keys(pictures).sort(), [...options].sort());
-  for (const id of options) {
-    const { frames, ms, best } = pictures[id];
-    const file = fs.readFileSync(path.join(ASSETS, `${id}.webp`));
+  // („Energia” and the jump ring are round the player: two layers without a figure, the player's own skin goes between them)
+  const filesOf = (id) => (/^(aura|ring)_/.test(id) ? [`${id}-back`, `${id}-front`] : [id]);
+  for (const [name, id] of options.flatMap((o) => filesOf(o).map((f) => [f, o]))) {
+    const { frames, ms, best, figure, feet } = pictures[id];
+    assert.equal(Boolean(figure), name !== id, `${id}: who stands in it`);
+    if (figure) assert.ok(figure.x > 0.3 && figure.x < 0.7 && figure.y > 0.5 && figure.y < 1 && figure.h > 0.2 && figure.h < 0.8 && figure.up > 0.1 && Number.isFinite(figure.pitch + figure.yaw), id);
+    else assert.ok(feet > 0.5 && feet < 1, `${id}: where the ground is`);
+    const file = fs.readFileSync(path.join(ASSETS, `${name}.webp`));
     assert.equal(file.toString('latin1', 8, 12), 'WEBP', id);
     // (a VP8X header: the canvas size – the frames stand side by side, each a square)
     assert.equal(file.toString('latin1', 12, 16), 'VP8X', id);
@@ -35,7 +40,7 @@ test('every effect of the mod is on the page, with a moving picture for every op
     assert.ok(best >= 0 && best < frames && ms >= 40 && ms <= 200, id);
   }
   // nothing left behind: a picture without an option
-  assert.deepEqual(fs.readdirSync(ASSETS).filter((f) => f.endsWith('.webp')).sort(), options.map((id) => `${id}.webp`).sort());
+  assert.deepEqual(fs.readdirSync(ASSETS).filter((f) => f.endsWith('.webp')).sort(), options.flatMap(filesOf).map((f) => `${f}.webp`).sort());
 });
 
 test('all names of the effects and their options are in the English dictionary', () => {

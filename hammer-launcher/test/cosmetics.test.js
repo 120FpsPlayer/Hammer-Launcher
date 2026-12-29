@@ -626,3 +626,29 @@ test('„Kopiuj obrazek” in the game\'s chat: while the game runs the launcher
   assert.equal(fs.existsSync(answer), false, 'the game is closed – the launcher stopped looking');
   assert.equal(copied.length, 1);
 });
+
+test('the models: no sheet without thickness (it flickers), no hat over the eyes, every pet in one piece', () => {
+  // the mod's own definitions – the launcher's figure and pictures are drawn from the very same ones. The long check (every
+  // drawn pixel of every thing) is hammer-client/tools/check_cosmetics.py, run after a change to a model.
+  const { items } = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'hammer-client/common/src/main/resources/assets/hammerclient/cosmetics.json'), 'utf8'));
+  assert.ok(items.length > 200);
+  for (const it of items) {
+    for (const p of it.parts) {
+      for (const b of p.boxes) {
+        // the owner's recording of 29 December: glasses are a sheet, and its front and back lay in the very same place
+        if (Math.min(...b.size) === 0) assert.ok((b.inflate ?? 0) * (p.scale ?? 1) >= 0.02, `${it.slot} ${it.id}: a sheet with no thickness (${b.origin})`);
+      }
+    }
+  }
+  const hat = (id) => items.find((i) => i.slot === 'hat' && i.id === id);
+  // „skróć trochę tę uszatkę”: a skin's eyes start four pixels under the top of the head
+  for (const id of ['ushanka', 'beanie', 'kabuto', 'froghat', 'hardhat']) {
+    const front = hat(id).parts.filter((p) => !p.anim).flatMap((p) => p.boxes).filter((b) => b.origin[2] - (b.inflate ?? 0) < -4 && b.origin[0] < 0 && b.origin[0] + b.size[0] > 0);
+    const low = Math.max(...front.map((b) => b.origin[1] + b.size[1] + (b.inflate ?? 0)));
+    assert.ok(low <= -4.2, `${id} hangs down to ${low}`);
+  }
+  // the dog's tag hangs from its collar, not beside its legs
+  const dog = items.find((i) => i.slot === 'pet' && i.id === 'dog');
+  const spans = dog.parts.flatMap((p) => p.boxes.map((b) => [0, 1, 2].map((k) => [p.pivot[k] + b.origin[k], p.pivot[k] + b.origin[k] + b.size[k]])));
+  for (const [i, a] of spans.entries()) assert.ok(spans.some((b, j) => i !== j && a.every(([lo, hi], k) => lo <= b[k][1] + 1.2 && hi >= b[k][0] - 1.2)), `the dog: a piece at ${JSON.stringify(a)} touches nothing`);
+});

@@ -1085,7 +1085,7 @@ def faces_items():
     F = {}
     head = lambda *boxes, **more: {'bone': 'head', 'pivot': [0, 0, 0], 'boxes': list(boxes), **more}  # noqa: E731
     strap = box((-4, -5.5, -4), (8, 2, 8), 'strap', inflate=0.35)
-    frame = [box((-4.5, -5.5, -4.6), (9, 3, 0), 'frame'), box((-4.6, -5, -4.5), (0, 1, 5), 'temple'), box((4.6, -5, -4.5), (0, 1, 5), 'temple')]
+    frame = [box((-4.5, -5.5, -4.68), (9, 3, 0), 'frame'), box((-4.58, -5, -4.68), (0, 1, 5), 'temple'), box((4.58, -5, -4.68), (0, 1, 5), 'temple')]
     # a respirator from the future: two filters, vents that glow with every breath
     F['respirator'] = ('Cyber maska', 'Cyber respirator', [
         head(box((-3, -3.3, -5), (6, 3, 1), 'mask'), box((-4.6, -2.8, -4.7), (2, 2, 2), 'filter'), box((2.6, -2.8, -4.7), (2, 2, 2), 'filter'), box((-4, -2.5, -4), (8, 1, 8), 'band', inflate=0.3)),
@@ -1093,15 +1093,15 @@ def faces_items():
     ])
     # a gentleman's monocle on a little chain
     F['monocle'] = ('Monokl', 'Monocle', [
-        head(box((-3.5, -5.5, -4.6), (3, 3, 0), 'ring'), box((-4.6, -4.5, -4.6), (0, 1, 9.2), 'cord'), box((-4.6, -4.5, 4.6), (3, 1, 0), 'cordback')),
-        head(box((-3, -5, -4.55), (2, 2, 0), 'lens'), clear=True),
+        head(box((-3.5, -5.5, -4.68), (3, 3, 0), 'ring'), box((-4.6, -4.5, -4.68), (0, 1, 9.2), 'cord'), box((-4.6, -4.5, 4.6), (3, 1, 0), 'cordback')),
+        head(box((-3, -5, -4.59), (2, 2, 0), 'lens'), clear=True),
         W.piece('head', (-3.6, -3, -4.6), [box((-4.1, -3, -4.6), (1, 5, 0), 'chain')], 'dangle', rate=0.9),
         W.G.glint((-2.5, -5, -4.9), 1.1, 1.9),
     ])
     # ski goggles: one big mirrored lens, a wide strap with a pattern
     F['skigoggles'] = ('Gogle narciarskie', 'Ski goggles', [head(box((-4, -6, -5), (8, 3, 1), 'goggle', inflate=0.15), strap), W.G.glint((2, -5.2, -5.4), 0.3, 2.0)])
     # cinema glasses: one red lens, one blue
-    F['glasses3d'] = ('Okulary 3D', '3D glasses', [head(*frame), head(box((-3.5, -5, -4.55), (3, 2, 0), 'lensr'), box((0.5, -5, -4.55), (3, 2, 0), 'lensc'), clear=True)])
+    F['glasses3d'] = ('Okulary 3D', '3D glasses', [head(*frame), head(box((-3.5, -5, -4.59), (3, 2, 0), 'lensr'), box((0.5, -5, -4.59), (3, 2, 0), 'lensc'), clear=True)])
     # heart-shaped sunglasses
     F['heartglasses'] = ('Okulary serduszka', 'Heart glasses', [head(*frame), W.G.glint((2.2, -4.8, -4.9), 2.0, 2.4)])
     # a demon's mask: fangs, golden eyes, two little horns, red cords tied behind the head
@@ -1532,9 +1532,9 @@ def hats():
     ])
     # a samurai's helmet: a dark dome, a neck guard of laced plates, a golden crescent over the brow
     H['kabuto'] = ('Hełm samuraja', 'Samurai helmet', [
-        on(box((-4, -8, -4), (8, 4, 8), 'dome', inflate=0.85), box((-5.9, -4.6, -3), (1, 4, 8), 'guard'), box((4.9, -4.6, -3), (1, 4, 8), 'guard'), box((-5, -4.6, 4.9), (10, 4, 1), 'guardback'),
-           box((-5, -6, -6.4), (10, 1, 2), 'peak'), box((-1, -9.9, -1), (2, 1, 2), 'knob')),
-        on(box((-6, -15, -5.2), (12, 8, 0), 'crest')),
+        on(box((-4, -8.4, -4), (8, 3, 8), 'dome', inflate=0.85), box((-5.9, -4.6, -3), (1, 4, 8), 'guard'), box((4.9, -4.6, -3), (1, 4, 8), 'guard'), box((-5, -4.6, 4.9), (10, 4, 1), 'guardback'),
+           box((-5, -6.7, -6.4), (10, 1, 2), 'peak'), box((-1, -10.1, -1), (2, 1, 2), 'knob')),
+        on(box((-6, -15, -4.95), (12, 8, 0), 'crest')),
         glint((3.5, -13, -5.5), 0.4, 2.1),
     ])
     # a painter's beret, pulled to one side, with its little stalk
@@ -1550,11 +1550,11 @@ def hats():
     # a dinosaur's hood: the face looks out of its jaws, spikes down the back of the head
     H['dinohood'] = ('Kaptur dinozaura', 'Dino hood', [
         on(box((-4, -8, -4), (8, 8, 8), 'hood', inflate=0.95), box((-4, -10.4, -5.6), (8, 3, 4), 'snout'), box((-4.6, -12.2, -3.2), (2, 2, 2), 'eye'), box((2.6, -12.2, -3.2), (2, 2, 2), 'eye'),
-           *[box((-0.5, -11.3 + i * 0.3, -1.4 + i * 2.6), (1, 2, 2), 'spike') for i in range(3)], box((-0.5, -6, 4.9), (1, 2, 2), 'spike'), box((-0.5, -2.5, 4.9), (1, 2, 2), 'spike')),
+           *[box((-0.5, -10.9 + i * 0.2, -1.5 + i * 2.6), (1, 2, 2), 'spike') for i in range(3)], box((-0.5, -6, 4.9), (1, 2, 2), 'spike'), box((-0.5, -2.5, 4.9), (1, 2, 2), 'spike')),
     ])
     # a frog cap: two round eyes on top and a wide smile
     H['froghat'] = ('Czapka żabka', 'Frog cap', [
-        on(box((-4, -8, -4), (8, 3, 8), 'cap', inflate=0.75), box((-4.4, -11.6, -4), (3, 3, 3), 'eye'), box((1.4, -11.6, -4), (3, 3, 3), 'eye')),
+        on(box((-4, -8.4, -4), (8, 3, 8), 'cap', inflate=0.75), box((-4.4, -11.6, -4), (3, 3, 3), 'eye'), box((1.4, -11.6, -4), (3, 3, 3), 'eye')),
     ])
     # a birthday cake on a plate: icing running down, cherries, a candle whose flame flickers
     H['cakehat'] = ('Tort na głowie', 'Cake on the head', [
@@ -1570,13 +1570,14 @@ def hats():
     ])
     # a fur hat with ear flaps that swing, a little star on the front
     H['ushanka'] = ('Uszatka', 'Ushanka', [
-        on(box((-4, -8, -4), (8, 4, 8), 'fur', inflate=0.9), box((-4, -9.2, -5.9), (8, 3, 1), 'flap'), box((-1, -8.7, -6.2), (2, 2, 1), 'star')),
-        moving((5.4, -4.2, 0), [box((4.9, -4.2, -2.5), (1, 5, 5), 'earflap')], 'dangle', rate=0.12),
-        moving((-5.4, -4.2, 0), [box((-5.9, -4.2, -2.5), (1, 5, 5), 'earflap', mirror=True)], 'dangle', rate=0.12, phase=1.6),
+        # (it ends over the eyes – the owner, 29 December: „skróć trochę tę uszatkę”)
+        on(box((-4, -8.4, -4), (8, 3, 8), 'fur', inflate=0.9), box((-4, -9.6, -5.7), (8, 3, 1), 'flap'), box((-1, -9.1, -6.0), (2, 2, 1), 'star')),
+        moving((5.3, -5.4, 0), [box((4.8, -5.4, -2.5), (1, 4, 5), 'earflap')], 'dangle', rate=0.12),
+        moving((-5.3, -5.4, 0), [box((-5.8, -5.4, -2.5), (1, 4, 5), 'earflap', mirror=True)], 'dangle', rate=0.12, phase=1.6),
     ])
     # a builder's hard hat with a lamp that shines
     H['hardhat'] = ('Kask budowlańca', 'Hard hat', [
-        on(box((-4, -8, -4), (8, 3, 8), 'shell', inflate=0.85), box((-1, -9.9, -5), (2, 1, 10), 'ridge'), box((-5, -6.2, -7.6), (10, 1, 3), 'peak'), box((-5.3, -6.2, -5), (1, 1, 10), 'rim'), box((4.3, -6.2, -5), (1, 1, 10), 'rim'),
+        on(box((-4, -8.4, -4), (8, 3, 8), 'shell', inflate=0.85), box((-1, -10.2, -5), (2, 1, 10), 'ridge'), box((-5, -6.6, -7.6), (10, 1, 3), 'peak'), box((-5.3, -6.6, -5), (1, 1, 10), 'rim'), box((4.3, -6.6, -5), (1, 1, 10), 'rim'),
            box((-1.5, -9, -6), (3, 2, 1), 'lamp')),
         {'bone': 'head', 'pivot': [0, -8, -6.1], 'anim': 'pulse', 'glow': True, 'boxes': [box((-1, -0.7, 0), (2, 1.4, 0), 'light')]},
     ])
@@ -1993,7 +1994,7 @@ def pets():
     # a little flying saucer: a glass dome with a green visitor inside, lights that blink round the rim, a beam under it
     P['ufo'] = {'name': 'Mały UFO', 'nameEn': 'Little UFO', 'move': 'fly', 'gait': 'hover', 'hover': 1.3, 'parts': [
         pp((0, 0, 0), [box((-5, -1, -5), (10, 2, 10), 'saucer'), box((-3.5, 1, -3.5), (7, 1, 7), 'under'), box((-3.5, -2, -3.5), (7, 1, 7), 'deck'), box((-1.5, -5, -1.5), (3, 3, 3), 'alien')], 'body'),
-        pp((0, -2, 0), [box((-3, -4.5, -3), (6, 4, 6), 'dome')], 'head', 0, clear=True),
+        pp((0, -1.8, 0), [box((-3, -4.2, -3), (6, 4, 6), 'dome')], 'head', 0, clear=True),
         pp((0, 0, 0), [box((-5.06, -0.5, -5.06), (10.12, 1, 10.12), 'lights')], 'pulse', 0, glow=True),
         pp((0, 2, 0), [box((-2.5, 0, 0), (5, 6, 0), 'beam'), box((0, 0, -2.5), (0, 6, 5), 'beamside')], 'flicker', 0, glow=True, clear=True),
         lids(0, (0, 0, 0), [(-1.5, -4), (0.5, -4)], -1.5, size=1),
@@ -2026,8 +2027,8 @@ def pets():
     P['jellyfish'] = {'name': 'Meduza', 'nameEn': 'Jellyfish', 'move': 'fly', 'gait': 'hover', 'hover': 1.6, 'glow': True, 'parts': [
         pp((0, 0, 0), [box((-3, -4, -3), (6, 4, 6), 'bell'), box((-3.5, -1, -3.5), (7, 1, 7), 'rim')], 'body', clear=True),
         pp((0, -2, 0), [box((-1.5, -1.5, -1.5), (3, 2, 3), 'core')], 'pulse', 0, glow=True),
-        *[pp((x, 0, z), [box((-0.5, 0, 0), (1, 6 + (i % 2), 0), 'arm'), box((0, 0, -0.5), (0, 6 + (i % 2), 1), 'armside')], 'wisp', 0, phase=i, clear=True)
-          for i, (x, z) in enumerate(((-2, -2), (2, -2), (-2, 2), (2, 2), (0, 0)))],
+        *[pp((x, y, z), [box((-0.5, 0, 0), (1, 6 + (i % 2), 0), 'arm'), box((0, 0, -0.5), (0, 6 + (i % 2), 1), 'armside')], 'wisp', 0, phase=i, clear=True)
+          for i, (x, y, z) in enumerate(((-2, 0, -2), (2, 0, -2), (-2, 0, 2), (2, 0, 2), (0, -1.6, 0)))],  # (the middle one hangs from the light inside)
         lids(0, (0, 0, 0), [(-2, -3), (1, -3)], -3, size=1),
     ]}
     return {pid: {'slot': 'pet', 'density': 1, **pet} for pid, pet in P.items()}

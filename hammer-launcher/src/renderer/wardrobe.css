@@ -15,6 +15,16 @@
 /* the figures of a page that is one picture stand in the window, not in the page: they may reach under the rail and never make it wider */
 .wd-figure,.sn-figure,.rf-figure,.shop-podium{position:fixed;inset:0;pointer-events:none}
 
+/* An entrance round the live figure (js/figurefx.js stage): its two big layers, one behind the canvas and one in front of it, drawn
+   with the figure's own camera – --fig-s is one pixel of its skin. It happens, stays a moment and goes, every few seconds: only its
+   coming and going makes the window draw. */
+.fig3-host>.ent-stage{position:absolute;left:calc(var(--fig-x,50%) - var(--fig-s,5px)*var(--ent-w)/2);top:calc(var(--fig-y,80%) - var(--fig-s,5px)*var(--ent-up));width:calc(var(--fig-s,5px)*var(--ent-w));aspect-ratio:1;transform:var(--fig-drift,none);pointer-events:none}
+.fig3-host:not(.figured)>.ent-stage{visibility:hidden}
+.ent-stage>img{display:block;width:100%;height:100%;max-width:none!important;max-height:none!important;object-fit:fill;image-rendering:auto!important;transform-origin:50% 83%;animation:ent-come 5s ease-out infinite both}
+@keyframes ent-come{0%{opacity:0;transform:scale(.55);filter:brightness(2.2)}5%{opacity:1;transform:scale(1.07);filter:brightness(1.7)}11%,74%{opacity:1;transform:none;filter:none}84%,100%{opacity:0;transform:scale(1.08);filter:none}}
+@media (prefers-reduced-motion:reduce){.ent-stage>img{animation:none}}
+:root.fx-hold .ent-stage>img{animation-play-state:paused}
+
 /* ── Szafa ── */
 .wd-page{--dock-h:104px;--panel-w:clamp(560px,48.6vw,880px)}
 .wd-panel,.shop-panel{position:absolute;right:var(--stage-r);top:10px;bottom:calc(var(--edge) + var(--dock-h) + 18px);width:var(--panel-w);display:flex;flex-direction:column;gap:0;padding:18px 0 0}
@@ -44,6 +54,12 @@ button.wd-status:hover{background:rgba(var(--glow),.26)}
 .wd-bar{display:flex;align-items:center;gap:12px;min-height:32px;padding:11px 20px 0}
 .wd-places{flex:1;min-width:0;display:flex;align-items:center;flex-wrap:wrap;gap:4px}
 .wd-place{position:relative;height:28px;padding:0 9px;border-radius:10px;font-size:12px;font-weight:600;color:var(--muted);border:1px solid transparent}
+.wd-bar:has(.many){gap:8px}
+.wd-places.many{gap:0} /* nine places in one line at 1506 (the owner's screen), with „Za darmo” beside them and with „Tylko moje” */
+.wd-places.many .wd-place{padding:0 5px;font-size:11.6px}
+.wd-bar:has(.many) .wd-mine{gap:5px;font-size:11.4px}
+.wd-places.many .wd-dot{right:-1px;top:1px}
+.wd-bar>.chip{flex:none}
 .wd-place:hover{color:var(--text);background:rgba(var(--g-light),.08)}
 .wd-place.on{color:var(--text);background:rgba(var(--g-light),.16);border-color:rgba(var(--g-edge),.32)}
 .wd-dot{position:absolute;right:2px;top:2px;width:6px;height:6px;border-radius:50%;background:var(--ok);box-shadow:0 0 8px var(--ok)}
@@ -94,7 +110,9 @@ button.wd-status:hover{background:rgba(var(--glow),.26)}
 .wd-tile.k-title .wd-lock{right:9px;top:auto;bottom:10px}
 .wd-tile.k-title .wd-season{display:none}
 .wd-tile.k-title .ttl-word{font-size:12px;font-weight:800;color:var(--accent-hi)}
-.wd-tile.k-entrance .ent-pic img,.wd-tile.k-spray .spr-pic img{width:100%;height:100%;object-fit:contain}
+.wd-tile.k-entrance,.wd-grid.entrances .wd-tile{height:162px} /* (as tall as every other tile of „Efekty”) */
+.wd-tile.k-entrance .ent-pic{width:auto;height:100%;max-height:104px;aspect-ratio:1}
+.wd-tile.k-spray .spr-pic img{width:100%;height:100%;object-fit:contain}
 .wd-tile.k-entrance .wd-pic,.wd-tile.k-spray .wd-pic{overflow:hidden;border-radius:10px}
 .wd-grid.titles{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
 .wd-grid.off{opacity:.5}
@@ -125,9 +143,15 @@ button.wd-status:hover{background:rgba(var(--glow),.26)}
 .wd-strip-pic>*{max-width:40px;max-height:40px}
 .wd-strip-pic img,.wd-strip-pic canvas{max-width:40px;max-height:40px;object-fit:contain;image-rendering:pixelated}
 .wd-strip-pic .isk-pic{width:38px;height:38px}
+.wd-strip-pic .ent-pic{width:40px;height:40px}
 .wd-strip b{display:block;font-size:13px}
 .wd-strip small{font-size:11.3px;color:var(--muted)}
 .wd-strip .btn .hm-amt{font-size:12px}
+/* what an effect does, beside the figure: the moving picture of its tile, big and without a frame round it */
+.wd-show{position:absolute;aspect-ratio:1;transform:var(--fig-drift,none);pointer-events:none}
+.wd-show[hidden]{display:none}
+.wd-show .fxp.big,.wd-show .fxg.big{width:100%;height:100%;border-radius:0;background:none;box-shadow:none}
+.wd-show .fxg.big :is(img,i){width:66%;height:66%}
 /* the name over the figure */
 .wd-name{position:absolute;left:calc((100% - var(--panel-w)) / 2 - 14px);top:12px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center;white-space:nowrap;pointer-events:none}
 .wd-name>b{font-size:23px;font-weight:800;letter-spacing:-.015em;text-shadow:0 2px 10px rgba(0,0,0,.75)}
@@ -146,7 +170,7 @@ button.wd-status:hover{background:rgba(var(--glow),.26)}
 .wd-worn-pic img{max-width:46px;max-height:46px;object-fit:contain}
 .wd-worn-pic .isk-pic{width:44px;height:44px}
 .wd-worn-pic .ttl-img{max-width:52px;height:auto}
-.wd-worn-pic .ent-pic img{width:46px;height:46px}
+.wd-worn-pic .ent-pic{width:46px;height:46px}
 .wd-worn:hover{border-color:rgba(var(--g-edge),.6)}
 .wd-worn-off{position:absolute;right:-6px;top:-6px;width:20px;height:20px;border-radius:50%;display:none;place-items:center;color:#fff;background:#8c2a1a;box-shadow:0 3px 8px rgba(0,0,0,.4)}
 .wd-worn:hover .wd-worn-off,.wd-worn-off:focus-visible{display:grid}
@@ -165,7 +189,7 @@ button.wd-worn.add{color:var(--muted)}
 /* inside the panel the older cards are part of the glass, not cards on it */
 .wd-scroll>.codes-card{padding:0;background:none;border:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
 .wd-tile.fxt{height:162px}
-.wd-tile.fxt>b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal}
+.wd-tile.fxt>b,.wd-tile.k-entrance>b,.wd-grid.entrances .wd-tile>b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal}
 .wd-scroll .codes-body{grid-template-columns:minmax(0,1fr);gap:18px}
 .wd-scroll .code-redeem{max-width:440px}
 .wd-scroll .code-items{grid-template-columns:repeat(auto-fill,minmax(270px,1fr));max-height:none;overflow:visible}
@@ -234,7 +258,7 @@ button.wd-worn.add{color:var(--muted)}
 .shop-mini-pic .ttl-img{max-width:104px;max-height:26px}
 .shop-mini-pic .shop-emote{width:62px;height:60px}
 .shop-mini-pic .ent-pic,.shop-mini-pic .spr-pic{width:62px;height:58px;border-radius:9px;overflow:hidden}
-.shop-mini-pic .ent-pic img,.shop-mini-pic .spr-pic img{width:100%;height:100%;max-width:none;max-height:none;object-fit:cover}
+.shop-mini-pic .spr-pic img{width:100%;height:100%;max-width:none;max-height:none;object-fit:cover}
 .shop-all{flex:none;align-self:center;flex-direction:column;gap:1px;height:84px;padding:0 24px;font-size:17px}
 .shop-all small{font-size:11.5px;font-weight:700;opacity:.8}
 .shop-missing{flex:1;display:grid;place-items:center}
@@ -263,8 +287,7 @@ button.wd-worn.add{color:var(--muted)}
 /* the window of a thing: the figure on a lit floor */
 .shop-stage.live3d{position:relative;min-height:330px;overflow:hidden;background:radial-gradient(62% 46% at 50% 84%,rgba(var(--glow),.34),transparent 72%),radial-gradient(90% 90% at 50% 20%,rgba(120,50,20,.34),transparent 76%),rgba(var(--g-foot),.5)}
 .shop-stage.live3d>.shop-stage-ring{position:absolute;left:50%;bottom:9%;width:62%;height:34px;transform:translateX(-50%);border-radius:50%;border:2px solid rgba(var(--glow),.45);background:radial-gradient(closest-side,rgba(var(--glow),.36),transparent);box-shadow:0 0 26px rgba(var(--glow),.35)}
-.shop-stage.live3d.k-entrance .ent-pic{position:absolute;left:50%;bottom:12px;z-index:0;width:320px;height:320px;margin-left:-160px;opacity:.95}
-.shop-stage.live3d>.fig3{z-index:1}
+.shop-stage.live3d>.fig3,.shop-stage.live3d>.ent-stage.front{z-index:1}
 .shop-stage.live3d>:is(.shop-stage-hint,.shop-stage-tag){z-index:2}
 .shop-stage.live3d>.shop-stage-hint{position:absolute;left:0;right:0;bottom:7px;margin:0;display:flex;align-items:center;justify-content:center;gap:6px;font-size:10.5px;color:var(--dim)}
 .shop-stage-hint svg.i{width:10px;height:10px}
@@ -331,7 +354,8 @@ button.shop-wallet{display:inline-flex;cursor:pointer;color:var(--text)}
 .sn-prize-pic:before{content:"";position:absolute;inset:6px;border-radius:50%;background:radial-gradient(closest-side,color-mix(in srgb,var(--s1) 46%,transparent),transparent);opacity:.7}
 .sn-prize-pic>*{position:relative;max-width:150px;max-height:150px;filter:drop-shadow(0 14px 14px rgba(10,3,0,.5))}
 .sn-prize-pic img{max-width:150px;max-height:150px;object-fit:contain}
-.sn-prize-pic .sn-flat img{width:140px;height:140px;image-rendering:pixelated}
+.sn-prize-pic .sn-flat .ent-pic{width:150px;height:150px}
+.sn-prize-pic .sn-flat>img{width:140px;height:140px;image-rendering:pixelated}
 .sn-prize .plate{left:50%;bottom:0;padding:7px 16px 8px}
 .sn-prize .plate b{font-size:13px}
 .sn-prize .plate small{font-size:11px;margin:1px 0 0}
@@ -397,7 +421,7 @@ button.sn-slot{cursor:pointer}
 .sn-flat .ttl-img{max-width:84px;max-height:24px;image-rendering:auto}
 .sn-flat .ent-pic,.sn-flat .spr-pic{display:block;width:50px;height:48px;border-radius:9px;overflow:hidden}
 .sn-slot.free .spr-pic{width:40px;height:38px}
-.sn-flat .ent-pic img,.sn-flat .spr-pic img{width:100%;height:100%;max-width:none;max-height:none;object-fit:cover;image-rendering:auto}
+.sn-flat .spr-pic img{width:100%;height:100%;max-width:none;max-height:none;object-fit:cover;image-rendering:auto}
 .sn-flat .shop-emote{width:50px;height:50px}
 .sn-flat .cape-view{border-radius:3px}
 .sn-coins{display:inline-flex;align-items:center;gap:7px;font-size:14px;font-weight:800}
@@ -438,6 +462,7 @@ button.sn-slot{cursor:pointer}
 .sn-got-big img{max-width:220px;max-height:220px}
 .sn-got-big .sn-flat img{width:180px;height:180px;object-fit:contain}
 .sn-got-big .ent-pic,.sn-got-big .spr-pic{width:210px;height:200px}
+.sn-got-big .ent-pic{height:210px}
 .sn-got-big .sn-coins{font-size:34px;gap:14px}
 @keyframes sn-pop{0%{opacity:0;transform:scale(.4)}100%{opacity:1;transform:none}}
 .sn-got-name{text-align:center;padding:0 0 18px;animation:sn-up .5s .3s ease-out both}
@@ -449,6 +474,7 @@ button.sn-slot{cursor:pointer}
 .sn-got-cards{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;padding:26px 20px 16px}
 .sn-got-card{display:flex;flex-direction:column;align-items:center;gap:2px;width:126px;height:138px;padding:9px;animation:sn-pop .5s calc(var(--i) * .11s + .12s) cubic-bezier(.2,1.5,.4,1) both}
 .sn-got-pic{flex:1;min-height:0;display:grid;place-items:center}
+.sn-got-pic .sn-flat .ent-pic{width:80px;height:76px}
 .sn-got-pic img{max-width:80px;max-height:76px;object-fit:contain}
 .sn-got-card b{width:100%;text-align:center;font-size:12px}
 .sn-got-card small{font-size:10.5px;color:var(--muted)}
@@ -475,6 +501,7 @@ button.sn-slot{cursor:pointer}
 .sn-mini .gbar>i{background:linear-gradient(90deg,var(--s2),var(--s1))}
 .sn-mini-prize{flex:none;width:44px;height:44px}
 .sn-mini-prize img{max-width:36px;max-height:34px}
+.sn-mini-prize .sn-flat .ent-pic{width:36px;height:36px}
 .sn-mini-prize .ttl-img{max-width:42px;height:auto}
 .sn-mini-prize .sn-coins{font-size:11px;gap:3px;flex-direction:column}
 .sn-mini-wait{flex:none;display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 11px;border-radius:12px;font-size:13px;color:var(--accent-ink);background:linear-gradient(180deg,#ffe3a6,#ff9d3c);text-shadow:none;animation:sn-glow 1.9s ease-in-out infinite}

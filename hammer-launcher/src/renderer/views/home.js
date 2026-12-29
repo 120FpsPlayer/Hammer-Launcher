@@ -192,7 +192,7 @@
       const a = state.account;
       const name = a?.name ?? null;
       if (!plateBox.isConnected) return;
-      // the title worn over the nickname, as the game draws it (Szafa → Styl)
+      // the title worn over the nickname, as the game draws it (Szafa → Efekty → Tytuł)
       const plate = (title) => clear(plateBox, title ? HS.shopUi.titlePic(title.id, title.name) : null, name ? HS.raw(h('b', name)) : null);
       plate(null);
       if (name && HS.figure3d?.me) HS.figure3d.me().then((mine) => mine?.title && plateBox.isConnected && state.account?.name === name && plate(mine.title)).catch(() => {});

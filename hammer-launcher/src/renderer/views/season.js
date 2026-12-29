@@ -77,7 +77,7 @@
     if (r.type === 'item' && !r.look) return r.image ? h('img.sn-img', { src: r.image, alt: '', draggable: 'false' }) : icon('gift');
     if (r.type === 'item') return h(`span.sn-flat.k-${r.look.kind}`, ui().pic({ ...r.look, name: r.name, key: `${r.look.kind}/${r.look.id}` }, size));
     const flat = () => h(`span.sn-flat.k-${r.kind}`, ui().pic(entry(r), size));
-    if (!ui().seasonOf(r.key) || r.kind === 'title') return flat(); // (a title is a strip of letters: its own picture is wider)
+    if (!ui().seasonOf(r.key) || ['title', 'entrance'].includes(r.kind)) return flat(); // (a title is a strip of letters: its own picture is wider; in an entrance stands the player)
     const img = h('img.sn-img', { src: `assets/season/${r.kind}-${r.id}.webp`, alt: '', draggable: 'false' });
     img.addEventListener('error', () => img.replaceWith(flat()), { once: true });
     return img;
@@ -192,7 +192,9 @@
       HS.shopUi.skinForPreview().then((skin) => {
         if (!fig.isConnected) return;
         const show = wearable(one);
-        view = HS.figure3d.mount(fig, { skin: { src: skin.src, slim: skin.slim, fallback: ui().mannequin() }, look: show.look, yaw: show.yaw, pose: ui().ITEM_KINDS.includes(lookOf(one).kind) ? 'hero' : show.pose, drag: true, light: colors[0], at: [0.5, 0.9], fill: 0.62, tag: lookOf(one).kind === 'title' ? h('div.shop-stage-tag', ui().nameTag(lookOf(one).id, nameOf(one))) : null });
+        const at = lookOf(one).kind === 'entrance' ? { at: [0.5, 0.88], fill: 0.42 } : { at: [0.5, 0.9], fill: 0.62 };
+        view = HS.figure3d.mount(fig, { skin: { src: skin.src, slim: skin.slim, fallback: ui().mannequin() }, look: show.look, yaw: show.yaw, pose: ui().ITEM_KINDS.includes(lookOf(one).kind) ? 'hero' : show.pose, drag: true, light: colors[0], ...at, tag: lookOf(one).kind === 'title' ? h('div.shop-stage-tag', ui().nameTag(lookOf(one).id, nameOf(one))) : null });
+        HS.figureFx.stage(fig, show.look.entrance);
       });
     return m;
   }
@@ -250,13 +252,15 @@
       shownFor = said;
       const skin = await ui().skinForPreview();
       if (!alive || said !== shownFor) return;
-      if (view && figureRoom === room) return void (view.set(look), view.pose(show?.pose ?? 'stand'), view.turn(yaw));
+      const around = () => HS.figureFx.stage(figureBox, look.entrance); // (an entrance under the mouse happens round the figure)
+      if (view && figureRoom === room) return void (view.set(look), view.pose(show?.pose ?? 'stand'), view.turn(yaw), around());
       view?.stop();
       figureRoom = room;
       view = HS.figure3d.mount(figureBox, {
         skin: { src: skin.src, slim: skin.slim, fallback: ui().mannequin() }, look, yaw, pose: show?.pose ?? 'stand', drag: true, open: 0.85,
         ...(spot ? { anchor: spot.anchor, light: spot.light } : { at: [0.5, 0.62], fill: 0.4 }), fallback: ({ size, look: worn }) => ui().flatFigure(skin, worn, size),
       });
+      around();
     }
     /** A reward under the mouse: on the figure; null: back to the prize of level 30 (a moment later). */
     let later = 0;
@@ -385,7 +389,9 @@
       });
       if (show && HS.figure3d?.works())
         ui().skinForPreview().then((skin) => {
-          if (box.isConnected) v = HS.figure3d.mount(box, { skin: { src: skin.src, slim: skin.slim, fallback: ui().mannequin() }, look: show.look, yaw: show.yaw, pose: show.pose, drag: true, light: s.colors[0], at: [0.5, 0.88], fill: 0.62, tag: lookOf(r).kind === 'title' ? h('div.shop-stage-tag', ui().nameTag(lookOf(r).id, nameOf(r))) : null });
+          if (!box.isConnected) return;
+          v = HS.figure3d.mount(box, { skin: { src: skin.src, slim: skin.slim, fallback: ui().mannequin() }, look: show.look, yaw: show.yaw, pose: show.pose, drag: true, light: s.colors[0], at: [0.5, 0.88], fill: show.look.entrance ? 0.42 : 0.62, tag: lookOf(r).kind === 'title' ? h('div.shop-stage-tag', ui().nameTag(lookOf(r).id, nameOf(r))) : null });
+          HS.figureFx.stage(box, show.look.entrance);
         });
     }
     function drawTrack(s, me) {

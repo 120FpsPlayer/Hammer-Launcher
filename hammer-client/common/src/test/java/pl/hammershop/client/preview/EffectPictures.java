@@ -22,7 +22,8 @@ import java.util.Random;
  * The moving pictures of the launcher's „Efekty” (Szafa → Efekty): every kill effect, hit effect, sword trail,
  * „Energia”, jump ring and dissolve as a short loop, drawn without the game from the very quads the game draws
  * ({@link FxHub}, {@link FxScenes}, {@link SwordTrail}) by the rasteriser of {@link EntrancePictures}. What gets hit is a
- * training dummy of our own, what plays is our robot.
+ * training dummy of our own. „Energia” and the jump ring are round the player: they are drawn without a figure, as two strips –
+ * what is behind it and what is in front of it – and the launcher puts the player's own skin between them (the owner, 29 December).
  *
  * <pre>./gradlew :common:effectPictures && python3 tools/effects_webp.py</pre> The first writes one strip of frames per
  * option (PNG) and pictures.json into common/build/effects, the second puts them into the launcher as WebP.
@@ -67,10 +68,12 @@ public final class EffectPictures {
     }
 
     /**
-     * One strip: `frames` frames of the game's time `ms` apart, shown `shown` ms each. warm: seconds that run before
+     * One strip (two without a `stage`): `frames` frames of the game's time `ms` apart, shown `shown` ms each. warm: seconds that run before
      * the first frame (null view: through the player's own eyes; a loop of something that never stops), with its last `blend` frames melting into the first.
      */
     private void strip(String id, double[] view, int frames, float ms, int shown, int best, float warm, int blend, World world, Stage stage, Stage after) throws IOException {
+        // (no stage: nobody stands there – two layers for the launcher's own figure)
+        int sides = stage == null ? 2 : 1;
         Fx.clear();
         SwordTrail.clear();
         Fx.seed(id.hashCode() * 31L + 7);
@@ -79,8 +82,9 @@ public final class EffectPictures {
         Fx.step(start);
         double at = -warm * 1000.0;
         long tick = (long) Math.ceil(at / 50.0);
-        BufferedImage[] all = new BufferedImage[frames + blend];
-        for (int f = 0; f < all.length; f++) {
+        BufferedImage[][] all = new BufferedImage[sides][frames + blend];
+        String figure = "";
+        for (int f = 0; f < frames + blend; f++) {
             double until = f * ms;
             // small steps, as a game at 120 frames a second takes them
             while (at < until - 1e-6) {
@@ -96,23 +100,30 @@ public final class EffectPictures {
             }
             clock = Math.max(clock, start + Math.round(at + warm * 1000));
             float t = f * ms / 1000f;
-            EntrancePictures p = view == null ? new EntrancePictures(SIZE, 2.5, 66, 8) : new EntrancePictures(SIZE, SIZE, view[0], view[1], view[2], view[3]);
-            stage.draw(p, t);
-            Fx.Pen pen = new Fx.Pen();
-            pen.begin(p.eye[0], p.eye[1], p.eye[2], (float) p.yaw, (float) p.pitch);
-            this.pen = pen;
-            if (after != null) after.draw(p, t);
-            Fx.draw(pen);
-            p.light(pen);
-            all[f] = p.image(SIZE, false);
+            for (int side = 0; side < sides; side++) {
+                EntrancePictures p = view == null ? new EntrancePictures(SIZE, 2.5, 66, 8) : new EntrancePictures(SIZE, SIZE, view[0], view[1], view[2], view[3]);
+                if (stage != null) stage.draw(p, t);
+                else p.side = side * 2 - 1;
+                // (where whoever stands there has its feet: the launcher sets the big picture on the ledge of the Szafa by it)
+                figure = stage != null ? String.format(java.util.Locale.ROOT, ", \"feet\": %.3f", p.feet()) : ", \"figure\": { " + p.figure() + " }";
+                Fx.Pen pen = new Fx.Pen();
+                pen.begin(p.eye[0], p.eye[1], p.eye[2], (float) p.yaw, (float) p.pitch);
+                this.pen = pen;
+                if (after != null) after.draw(p, t);
+                Fx.draw(pen);
+                p.light(pen);
+                all[side][f] = p.image(SIZE, false);
+            }
         }
-        BufferedImage strip = new BufferedImage(SIZE * frames, SIZE, BufferedImage.TYPE_INT_ARGB);
-        for (int f = 0; f < frames; f++) {
-            BufferedImage one = f < blend ? mix(all[frames + f], all[f], (f + 0.5f) / blend) : all[f];
-            strip.getGraphics().drawImage(one, f * SIZE, 0, null);
+        for (int side = 0; side < sides; side++) {
+            BufferedImage strip = new BufferedImage(SIZE * frames, SIZE, BufferedImage.TYPE_INT_ARGB);
+            for (int f = 0; f < frames; f++) {
+                BufferedImage one = f < blend ? mix(all[side][frames + f], all[side][f], (f + 0.5f) / blend) : all[side][f];
+                strip.getGraphics().drawImage(one, f * SIZE, 0, null);
+            }
+            ImageIO.write(strip, "png", new File(out, id + (sides == 1 ? "" : side == 0 ? "-back" : "-front") + ".png"));
         }
-        ImageIO.write(strip, "png", new File(out, id + ".png"));
-        index.append(index.length() > 0 ? "," : "").append(String.format(java.util.Locale.ROOT, "\n  \"%s\": { \"frames\": %d, \"ms\": %d, \"best\": %d }", id, frames, shown, best));
+        index.append(index.length() > 0 ? "," : "").append(String.format(java.util.Locale.ROOT, "\n  \"%s\": { \"frames\": %d, \"ms\": %d, \"best\": %d%s }", id, frames, shown, best, figure));
     }
 
     private Fx.Pen pen;
@@ -209,10 +220,11 @@ public final class EffectPictures {
         strip(FxModules.Aura.STYLES[style], new double[] {1.05, 3.3, 0.95, 0}, 28, 1000f / 15, 67, 10, 3f, 7, (now, t, tick) -> {
             pick(Modules.aura, "aura_style", style);
             if (tick) FxHub.player(now, 0, 0, 0, 0, true, false, false, 0, true, false);
-        }, (p, t) -> p.robot(0xFFFFFF), null);
+        }, null, null);
         Modules.aura.setEnabled(false);
     }
 
+    /** The jump: from the ground after 0.2 s, 1.25 blocks high, 0.62 s long (the launcher's figure takes the same one: styles.css fxp-hop). */
     private void jump(int style) throws IOException {
         on(Modules.jumpRing);
         double from = 0.2, long_ = 0.62;
@@ -223,10 +235,7 @@ public final class EffectPictures {
             boolean ground = t < from || t > from + long_;
             double y = height.applyAsDouble(t);
             FxHub.player(now, 0, y, 0, ground ? 0 : t < from + 0.08 ? Math.max(0.21, y) : -0.1, ground, false, true, 0, true, false);
-        }, (p, t) -> {
-            p.lift = height.applyAsDouble(t);
-            p.robot(0xFFFFFF);
-        }, null);
+        }, null, null);
         Modules.jumpRing.setEnabled(false);
     }
 

@@ -5,9 +5,10 @@
      Peleryny – the account's Mojang capes, the Hammer capes, Kreator peleryny, one's own picture and the on/off switch,
      Ubrania, Dodatki, Poświata – what Hammer Client draws on the player, one place at a time,
      Przedmioty – how the sword, the pickaxe, the bow, the shield, the axe and the trident look in the hand,
-     Styl     – the title over the nickname (some are earned, not bought), the entrance to a server, one's graffiti,
-     Efekty   – what one sees on one's own screen: kill and hit effects, the sword trail … (views/effects.js),
-     Emotki   – the emotes of the wheel in the game, played by the figure itself,
+     Styl     – one's graffiti and the emotes of the wheel in the game, played by the figure itself,
+     Efekty   – what one sees on one's own screen: kill and hit effects, the sword trail … (views/effects.js), and – as the owner
+                asked on 29 December – the title over the nickname (some are earned, not bought) and the entrance to a server. What
+                is picked there is seen on the figure or beside it: „Energia” runs round it on every tab (js/figurefx.js),
    and behind the key beside the search „Mam kod” – Przedmioty na kod: what the owner hands out with a code (codeitems.js), worn without Hammer+.
    A thing under the mouse is on the figure at once (nothing is saved); a click puts it on. The dock at the foot of the
    window: „Na sobie” – everything worn, a click opens its place, the cross takes it off –, „Moje zestawy” and „Zapisz
@@ -26,7 +27,7 @@
     { value: 'slim', label: 'Smukły', hint: 'wąskie ręce (Alex)' },
   ];
   /** The wardrobe's tabs: [id, label, icon]. */
-  const TABS = [['skins', 'Skórki', 'user'], ['capes', 'Peleryny', 'crown'], ['clothes', 'Ubrania', 'shirt'], ['extras', 'Dodatki', 'feather'], ['glow', 'Poświata', 'sparkles'], ['items', 'Przedmioty', 'hammer'], ['styles', 'Styl', 'medal'], ['effects', 'Efekty', 'fire'], ['emotes', 'Emotki', 'smile']];
+  const TABS = [['skins', 'Skórki', 'user'], ['capes', 'Peleryny', 'crown'], ['clothes', 'Ubrania', 'shirt'], ['extras', 'Dodatki', 'feather'], ['glow', 'Poświata', 'sparkles'], ['items', 'Przedmioty', 'hammer'], ['styles', 'Styl', 'brush'], ['effects', 'Efekty', 'fire']];
   /** The places on the figure: [slot, title, „without” label, icon, tab]. */
   const SLOTS = [
     ['shirt', 'Koszulka', 'Bez koszulki', 'shirt', 'clothes'], ['pants', 'Spodnie', 'Bez spodni', 'walk', 'clothes'], ['shoes', 'Buty', 'Bez butów', 'run', 'clothes'],
@@ -44,12 +45,16 @@
     ['shield', 'Tarcza', 'Zwykła tarcza', 'Tarcza wygląda tak również wtedy, gdy się zasłaniasz. Tarcza z własnym wzorem z krosna zostaje bez zmian.'],
     ['trident', 'Trójząb', 'Zwykły trójząb', 'Trójząb wygląda tak w Twojej ręce – także przed rzutem.'],
   ];
-  /** Styl: [place, title, „without” label, icon, what it does]. Graffiti is picked in the game – here one sees what one has. */
+  /** Styl: [place, title, the key in the game, what that key is]. Both are played in the game – here one sees what one has. */
   const STYLE_SLOTS = [
-    ['title', 'Tytuł', 'Bez tytułu', 'medal', 'Tytuł stoi nad Twoim nickiem. U siebie zobaczysz go w widoku F5.'],
-    ['entrance', 'Wejście', 'Zwykłe wejście', 'bolt', 'Efekt odpala się tam, gdzie stoisz, sekundę po wejściu na serwer.'],
-    ['spray', 'Graffiti', '', 'brush', 'W grze spójrz na ścianę albo pod siebie i wciśnij V albo otwórz koło emotek (H) i wejdź na stronę „Graffiti”.'],
+    ['spray', 'Graffiti', 'V', 'Graffiti w grze'],
+    ['emote', 'Emotki', 'H', 'Koło emotek w grze'],
   ];
+  /** The two places of „Efekty” that are worn: slot → [„without” label, what it does]. */
+  const LOOK_SLOTS = {
+    title: ['Bez tytułu', 'Tytuł stoi nad Twoim nickiem. U siebie zobaczysz go w widoku F5.'],
+    entrance: ['Zwykłe wejście', 'Efekt odpala się tam, gdzie stoisz, sekundę po wejściu na serwer.'],
+  };
   /** What the titles to earn ask for – the website's own words (hammershop-bot/src/web/titles.js), for a launcher that did not reach it yet. */
   const HOW_TITLE = {
     title_og: 'Zaloguj się w Hammer Launcherze przed 2027 rokiem', title_regular: 'Zagraj 10 godzin z Hammer Launcherem', title_veteran: 'Zagraj 100 godzin z Hammer Launcherem', title_nolife: 'Zagraj 500 godzin z Hammer Launcherem',
@@ -83,12 +88,33 @@
   };
   /** The three emotes everybody has: [name, icon] (the Hammer+ ones are in views/shop.js). */
   const FREE_EMOTES = { nod: ['Tak', 'check'], headshake: ['Nie', 'close'], shrug: ['Nie wiem', 'meh'], highfive: ['Piątka', 'hand'] };
+  /** Where the moving picture of an effect stands in the room (shares of its picture): on the ledge behind the platform. */
+  const LEDGE = { x: 0.42, y: 0.49 };
   /** The places one sees from behind: the figure turns round for them. */
   const FROM_BEHIND = ['back'];
-  const tabOfSlot = (id) => SLOTS.find(([s]) => s === id)?.[4] ?? (ITEM_SLOTS.some(([s]) => s === id) ? 'items' : STYLE_SLOTS.some(([s]) => s === id) ? 'styles' : id === 'cape' ? 'capes' : id === 'emote' ? 'emotes' : 'extras');
+  const tabOfSlot = (id) => SLOTS.find(([s]) => s === id)?.[4] ?? (ITEM_SLOTS.some(([s]) => s === id) ? 'items' : STYLE_SLOTS.some(([s]) => s === id) ? 'styles' : Object.hasOwn(LOOK_SLOTS, id) ? 'effects' : id === 'cape' ? 'capes' : 'extras');
+  /**
+   * Where something is asked for by a tab and a place: a place that belongs to one tab leads there whatever tab was named („Styl” →
+   * „Tytuł” was moved, „Emotki” were a tab), but „Aura” of „Poświata” and „Energia” of „Efekty” (its id in the game is `aura`) are two things.
+   */
+  function whither(to, slot = null) {
+    if (to === 'emotes') return ['styles', 'emote'];
+    if (!slot || (to === 'effects' && HS.effectsUi.known(slot))) return [to, slot];
+    const known = [...SLOTS, ...ITEM_SLOTS, ...STYLE_SLOTS].some(([s]) => s === slot) || Object.hasOwn(LOOK_SLOTS, slot);
+    return [known ? tabOfSlot(slot) : to, slot];
+  }
   /** The open tab and the open place of each – kept while the launcher runs, so coming back lands where one left. */
   let tab = 'extras';
-  const place = { clothes: 'shirt', extras: 'wings', glow: 'halo', items: 'sword', styles: 'title' };
+  const place = {
+    clothes: 'shirt', extras: 'wings', glow: 'halo', items: 'sword', styles: 'spray',
+    // („Efekty” keeps its own: views/effects.js)
+    get effects() {
+      return HS.effectsUi.now();
+    },
+    set effects(id) {
+      HS.effectsUi.open(id);
+    },
+  };
   let query = '';
   let mineOnly = false;
 
@@ -341,7 +367,7 @@
       const closed = t.locked && closedEdition(t.key);
       const el = h(
         `button.wd-tile.slot.${t.cls}${t.active ? '.on.gold' : ''}${t.locked ? '.locked' : ''}${closed ? '.closed' : ''}`,
-        { type: 'button', 'data-thing': t.key, 'aria-pressed': String(Boolean(t.active)), title: t.active ? 'Masz to na sobie' : editionTitle(t.key, t.locked, t.locked ? 'Kliknij, żeby zobaczyć i kupić' : t.title), onclick: () => (t.locked ? openLocked(t.key) : t.active && t.kind !== 'emote' ? showStrip(t) : t.wear(el)) },
+        { type: 'button', 'data-thing': t.key, 'aria-pressed': String(Boolean(t.active)), title: t.active ? 'Masz to na sobie' : editionTitle(t.key, t.locked, t.locked ? 'Kliknij, żeby zobaczyć i kupić' : t.title), onclick: () => (t.kind === 'entrance' && happen(t.id), t.locked ? openLocked(t.key) : t.active && t.kind !== 'emote' ? showStrip(t) : t.wear(el)) },
         h('span.wd-pic', t.pic(), t.locked ? h('i.wd-lock', { 'aria-hidden': 'true' }, icon('lock')) : null, t.duo ? h('i.wd-duo', { title: 'Gracie ją we dwoje' }, icon('users')) : null),
         h('b.ellipsis', { title: t.full }, t.name),
         kind ? h('small.wd-kind', t.kindName) : subOf(t),
@@ -402,13 +428,14 @@
     function pose() {
       const look = baseLook();
       const t = shown;
-      const slot = t?.kind ?? (tab === 'capes' ? 'cape' : (place[tab] ?? null));
+      const slot = t?.kind ?? (tab === 'capes' ? 'cape' : tab === 'effects' ? null : (place[tab] ?? null));
       if (t && t.kind === 'cape') look.cape = t.look !== undefined ? t.look : t.id || null;
       else if (t && t.kind !== 'emote' && t.kind !== 'spray' && t.kind !== 'title' && t.kind !== 'entrance') look[t.kind] = t.id || null;
       if (ITEM_SLOTS.some(([s]) => s === slot)) look.hold = look[slot] ? slot : undefined;
       if (t) look.forge = { ...look.forge, [t.kind]: null };
       drawName(t?.kind === 'title' ? t : null);
       if (!figure) return drawFlat(look);
+      showEffects();
       figure.set(look);
       figure.emote(t?.kind === 'emote' ? t.id : null);
       // (a cape and what is on the back are seen from behind)
@@ -420,16 +447,61 @@
     function drawName(title = null) {
       const id = title ? title.id : looks.title;
       const c = id && looks.items.find((x) => x.slot === 'title' && x.id === id);
-      clear(nameBox, c ? h('button.wd-title', { type: 'button', title: 'Twój tytuł nad nickiem – kliknij, żeby zmienić', onclick: () => open('styles', 'title') }, HS.shopUi.titlePic(c.id, c.name)) : null, HS.raw(h('b', state.account?.name ?? '')));
+      clear(nameBox, c ? h('button.wd-title', { type: 'button', title: 'Twój tytuł nad nickiem – kliknij, żeby zmienić', onclick: () => open('effects', 'title') }, HS.shopUi.titlePic(c.id, c.name)) : null, HS.raw(h('b', state.account?.name ?? '')));
     }
     /** The flat figure of a computer without WebGL: the front and the back with the flat pictures of what is worn. */
     function drawFlat(look) {
       const skin = flatSkin();
       clear(figureBox, h('div.wd-flat', HS.shopUi.flatFigure(skin, look, 272), HS.shopUi.flatFigure(skin, look, 272, 'back')));
     }
+    /* ── what „Efekty” does, on the figure (the owner, 29 December: „zrób, aby te rzeczy też były tu widoczne”) ── */
+    let tried = null; // the tile of an effect under the mouse: { id, on, set }
+    let resting = 0;
+    const around = HS.figureFx.layer(); // „Energia” and the jump ring, in the figure's own frame
+    const beside = h('div.wd-show', { 'aria-hidden': 'true', hidden: true }); // a kill, a hit, a cut, the glint: their moving picture on the platform
+    function tryEffect(t) {
+      clearTimeout(resting);
+      resting = setTimeout(() => {
+        if (!alive || JSON.stringify(t) === JSON.stringify(tried)) return;
+        tried = t;
+        showEffects();
+      }, t ? 40 : 160);
+    }
+    /** An entrance happens at once, from its beginning. */
+    const happen = (id) => figure && HS.figureFx.stage(figureBox, id, { restart: true });
+    /** The entrance to be seen round the figure: the one under the mouse, else the one that is worn while „Wejście” is open. */
+    const entranceNow = () => (shown?.kind === 'entrance' ? shown.id : !query && tab === 'effects' && place.effects === 'entrance' ? looks.entrance : '') || null;
+    function showEffects() {
+      if (!figure) return;
+      const here = tab === 'effects' && !query;
+      if (around.set(HS.effectsUi.around({ ring: here && place.effects === 'jumpring', tried: here ? tried : null }))) figure.fx(around.on ? around : null);
+      HS.figureFx.stage(figureBox, entranceNow());
+      const what = here ? HS.effectsUi.show(tried) : null;
+      if (beside.dataset.what !== (what?.key ?? '')) {
+        beside.dataset.what = what?.key ?? '';
+        beside.dataset.feet = String(what?.feet ?? 0.82);
+        clear(beside, what?.el());
+      }
+      if (!beside.isConnected) figureBox.prepend(beside); // (behind the figure: whatever is big on the player's back stays whole)
+      placeBeside();
+    }
+    /** On the ledge behind the pet's place, between the figure and the panel – where there is no room for it, it is left out. */
+    function placeBeside() {
+      const px = (name) => parseFloat(figureBox.style.getPropertyValue(name));
+      const pic = HS.figure3d.pictureBox();
+      const [x, s] = [px('--fig-x'), px('--fig-s')];
+      if (!pic || !(s > 0)) return void (beside.hidden = true);
+      const room = [x + 12 * s, panel.getBoundingClientRect().left - 14]; // (the room drifts a few points after the mouse, and this with it)
+      const size = Math.min(room[1] - room[0], 25 * s, 330);
+      beside.hidden = !beside.dataset.what || size < 112;
+      if (beside.hidden) return;
+      const at = Math.min(room[1] - size / 2, Math.max(room[0] + size / 2, pic.x + LEDGE.x * pic.w));
+      Object.assign(beside.style, { left: `${Math.round(at - size / 2)}px`, top: `${Math.round(pic.y + LEDGE.y * pic.h - size * Number(beside.dataset.feet))}px`, width: `${Math.round(size)}px` });
+    }
     // A tall hat with a halo over it would stand in the nickname: the figure is then a little smaller.
     let squeeze = 1;
     figureBox.addEventListener('figure:head', () => {
+      placeBeside();
       const px = (name) => parseFloat(figureBox.style.getPropertyValue(name));
       const [feet, head] = [px('--fig-y'), px('--fig-head')];
       if (!(feet > head)) return;
@@ -446,7 +518,9 @@
     function drawFigure() {
       if (!figure && HS.figure3d.works()) {
         figure = HS.figure3d.mount(figureBox, { skin: flatSkin(), look: baseLook(), pose: 'show', drag: true, open: 0.85, ...(spot ? { anchor, yaw: spot.yaw, light: spot.light, pet: spot.pet } : { at: [0.24, 0.82], fill: 0.5, yaw: 0.2 }), fallback: () => null });
+        if (around.on) figure.fx(around);
       } else figure?.skin(flatSkin());
+      HS.figureFx.skin(flatSkin()); // the player in the pictures of the entrances and of „Energia”
       pose();
     }
 
@@ -549,7 +623,7 @@
       clear(
         dock,
         h('b.wd-dock-title', 'Na sobie'),
-        h('div.wd-worn-list', list.map(slotEl), effects.ready && effects.names.length ? h('div.wd-worn.slot', { 'data-worn': 'effects', title: `Efekty · ${effects.names.join(', ')}` }, h('button.wd-worn-pic', { type: 'button', 'aria-label': 'Efekty', onclick: () => open('effects') }, icon('fire'))) : null, h('button.wd-worn.slot.add', { type: 'button', title: list.length ? 'Dodaj coś jeszcze' : 'Nic na sobie – wybierz coś', 'aria-label': 'Dodaj coś jeszcze', onclick: () => open(...emptyPlace()) }, HS.line('plus'))),
+        h('div.wd-worn-list', list.map(slotEl), effects.ready && effects.names.length ? h('div.wd-worn.slot', { 'data-worn': 'effects', title: `Efekty · ${effects.names.join(', ')}` }, h('button.wd-worn-pic', { type: 'button', 'aria-label': 'Efekty', onclick: () => open('effects', HS.effectsUi.first()) }, icon('fire'))) : null, h('button.wd-worn.slot.add', { type: 'button', title: list.length ? 'Dodaj coś jeszcze' : 'Nic na sobie – wybierz coś', 'aria-label': 'Dodaj coś jeszcze', onclick: () => open(...emptyPlace()) }, HS.line('plus'))),
         h('button.glass-btn.wd-sets', { type: 'button', 'aria-pressed': String(tab === 'outfits'), onclick: () => open(tab === 'outfits' ? 'extras' : 'outfits') }, icon('outfit'), h('span', 'Moje zestawy'), data.outfits.length ? h('i', String(data.outfits.length)) : null),
         HS.plusOn() ? save : HS.plusUi.locked(save),
       );
@@ -567,13 +641,13 @@
     }
 
     /* ───────────── the panel ───────────── */
-    function open(to, slot = null) {
-      const next = to === 'extras' && slot ? tabOfSlot(slot) : to;
+    function open(to, what = null) {
+      const [next, slot] = whither(to, what);
       const moved = next !== tab || (slot && place[next] !== slot);
       tab = next;
       if (slot && next in place) place[next] = slot;
       query = '';
-      if (moved) shown = null;
+      if (moved) shown = tried = null;
       draw();
       pose();
       panel.querySelector('.wd-scroll')?.scrollTo?.({ top: 0 });
@@ -819,20 +893,39 @@
       };
     }
 
-    /** Styl: the title over the nickname, the entrance to a server, one's graffiti. */
+    /** Styl: one's graffiti and the emotes – under the mouse the figure plays one, a click says how it is played in the game. */
     function stylesPane() {
       const slot = place.styles;
-      const row = STYLE_SLOTS.find(([s]) => s === slot) ?? STYLE_SLOTS[0];
+      const [, , key, keyIs] = STYLE_SLOTS.find(([s]) => s === slot) ?? STYLE_SLOTS[0];
       const things = thingsOf(slot);
-      const list = keepMine(things);
-      const tiles = list.map((t) => tile(t));
+      const row = places(STYLE_SLOTS);
+      row.append(h('span.grow'), h('span.wd-now', h('span', 'Masz'), ` ${things.filter((t) => !t.locked).length} / ${things.length}`), h('span.code-key', { title: keyIs }, key));
       return {
-        places: places(STYLE_SLOTS),
+        places: row,
         body: [
-          slot === 'spray' ? grid(tiles, '.sprays') : grid([noneTile(slot, row[2], !looks[slot], (el) => put(el, slot, '')), ...tiles], slot === 'title' ? '.titles' : '.entrances'),
+          grid(keepMine(things).map((t) => tile(t)), slot === 'emote' ? '.emotes' : '.sprays'),
+          slot === 'emote'
+            ? aboutLine('Emotki odpalasz w grze: przytrzymaj H i wybierz z koła (Hammer Client). Widzą je gracze, którzy też mają Hammer Client – z gitarą, rękawicami i efektami.', 'Emotki w duecie gracie we dwoje: stań przy graczu z Hammer Client, spójrz na niego i wybierz emotkę na stronie „W duecie” – on przyjmuje klawiszem U.')
+            : aboutLine('W grze spójrz na ścianę albo pod siebie i wciśnij V albo otwórz koło emotek (H) i wejdź na stronę „Graffiti”.', DRAWN),
+        ],
+        now: null,
+      };
+    }
+    /** Efekty: the row of effects (views/effects.js), and at its end the title over the nickname and the entrance to a server. */
+    function effectsPane() {
+      const nameOn = (slot) => looks[slot] && looks.items.find((c) => c.slot === slot && c.id === looks[slot])?.name;
+      const row = HS.effectsUi.places((id) => open('effects', id), { title: nameOn('title'), entrance: nameOn('entrance') });
+      const slot = place.effects;
+      if (!HS.effectsUi.isWorn(slot)) return { places: row, side: HS.effectsUi.price(), body: [HS.effectsUi.card(() => alive && ((tried = null), draw()), tryEffect)], now: null };
+      const [none, about] = LOOK_SLOTS[slot];
+      const things = thingsOf(slot);
+      return {
+        places: row,
+        body: [
+          grid([noneTile(slot, none, !looks[slot], (el) => put(el, slot, '')), ...keepMine(things).map((t) => tile(t))], slot === 'title' ? '.titles' : '.entrances'),
           slot === 'title' ? earnedTitles() : null,
-          slot === 'spray' ? null : shareNote(),
-          aboutLine(row[4], DRAWN),
+          shareNote(),
+          aboutLine(about, DRAWN),
         ],
         now: things.find((t) => t.active),
       };
@@ -867,19 +960,6 @@
       );
     }
 
-    /** Emotki: under the mouse the figure plays them; a click says how they are played in the game. */
-    function emotesPane() {
-      const things = thingsOf('emote');
-      const have = things.filter((t) => !t.locked).length;
-      return {
-        places: h('div.wd-places', h('span.wd-now', h('span', 'Masz'), ` ${have} / ${things.length}`), h('span.grow'), h('span.code-key', { title: 'Koło emotek w grze' }, 'H')),
-        body: [
-          grid(keepMine(things).map((t) => tile(t)), '.emotes'),
-          aboutLine('Emotki odpalasz w grze: przytrzymaj H i wybierz z koła (Hammer Client). Widzą je gracze, którzy też mają Hammer Client – z gitarą, rękawicami i efektami.', 'Emotki w duecie gracie we dwoje: stań przy graczu z Hammer Client, spójrz na niego i wybierz emotkę na stronie „W duecie” – on przyjmuje klawiszem U.'),
-        ],
-        now: null,
-      };
-    }
     /** The window of an emote: the player's own skin playing it (a duo emote with Hammer Bot) and how it is played in the game. */
     function emoteDialog(id, name, own, how) {
       const duo = HS.shopUi.DUO_EMOTES.has(id);
@@ -1112,14 +1192,14 @@
       const held = codes.items.filter((i) => !i.shop && !i.earned && !i.season).length;
       const pane = query
         ? searchPane()
-        : { skins: skinsPane, capes: capesPane, clothes: () => cosmeticsPane(SLOTS.filter((s) => s[4] === 'clothes')), extras: () => cosmeticsPane(SLOTS.filter((s) => s[4] === 'extras')), glow: () => cosmeticsPane(SLOTS.filter((s) => s[4] === 'glow')), items: () => cosmeticsPane(ITEM_SLOTS), styles: stylesPane, effects: () => ({ places: HS.effectsUi.places(() => alive && draw()), body: [HS.effectsUi.card(() => alive && draw())], now: null }), emotes: emotesPane, codes: codesPane, outfits: outfitsPane }[tab]();
+        : { skins: skinsPane, capes: capesPane, clothes: () => cosmeticsPane(SLOTS.filter((s) => s[4] === 'clothes')), extras: () => cosmeticsPane(SLOTS.filter((s) => s[4] === 'extras')), glow: () => cosmeticsPane(SLOTS.filter((s) => s[4] === 'glow')), items: () => cosmeticsPane(ITEM_SLOTS), styles: stylesPane, effects: effectsPane, codes: codesPane, outfits: outfitsPane }[tab]();
       const fresh = panel.dataset.pane !== (query ? 'search' : `${tab}:${place[tab] ?? ''}`);
       const at = panel.dataset.pane === (query ? 'search' : `${tab}:${place[tab] ?? ''}`) ? panel.querySelector('.wd-scroll')?.scrollTop : 0;
       panel.dataset.pane = query ? 'search' : `${tab}:${place[tab] ?? ''}`;
       const typing = document.activeElement === searchField;
       if (searchField.value !== query && !typing) searchField.value = query;
       const mine = h('label.wd-mine', { title: 'Tylko to, co możesz teraz założyć' }, HS.toggle(mineOnly, (v) => ((mineOnly = v), draw())), h('span', 'Tylko moje'));
-      const filterable = !['skins', 'effects', 'codes', 'outfits'].includes(tab) || query;
+      const filterable = !(['skins', 'codes', 'outfits'].includes(tab) || (tab === 'effects' && !HS.effectsUi.isWorn(place.effects))) || query;
       clear(
         panel,
         h('header.wd-head', h('h1', 'Szafa'), status(), h(`button.wd-tab.wd-code${tab === 'codes' && !query ? '.on' : ''}`, { type: 'button', 'data-tab': 'codes', 'aria-pressed': String(tab === 'codes'), title: 'Masz kod na rzecz? Wpisz go tutaj', onclick: () => open(tab === 'codes' ? 'extras' : 'codes') }, icon('key'), h('span', 'Mam kod'), held ? h('i', String(held)) : null), search),
@@ -1128,7 +1208,7 @@
           { role: 'tablist', 'aria-label': 'Szafa' },
           TABS.map(([id, label, ic]) => h(`button.wd-tab${tab === id && !query ? '.on' : ''}`, { type: 'button', role: 'tab', 'aria-selected': String(tab === id), 'data-tab': id, title: label, onclick: () => open(id) }, id === 'items' ? HS.shopUi.itemMark() : icon(ic), h('span', label))),
         ),
-        pane.places || filterable ? h('div.wd-bar', pane.places ?? h('span.grow'), filterable ? mine : null) : null,
+        pane.places || filterable ? h('div.wd-bar', pane.places ?? h('span.grow'), pane.side ?? null, filterable ? mine : null) : null,
         h('div.wd-scroll', { tabindex: '-1' }, pane.body),
         stripOf(pane.now),
       );
@@ -1141,6 +1221,7 @@
       }
       if (typing) searchField.focus();
       drawDock();
+      showEffects();
     }
 
     async function pick() {
@@ -1223,6 +1304,7 @@
     clear(root, page);
     const goTo = (e) => alive && open(e.tab, e.slot);
     load();
+    window.addEventListener('resize', placeBeside);
 
     const typingNow = () => Boolean(panel.contains(document.activeElement?.closest?.('input, textarea') ?? null)) && document.activeElement !== searchField;
     const offs = [
@@ -1248,17 +1330,18 @@
       alive = false;
       run += 1;
       clearTimeout(waiting);
+      clearTimeout(resting);
+      window.removeEventListener('resize', placeBeside);
       figure?.stop();
       offs.forEach((off) => off());
     };
   }
 
   HS.views.skin = { title: 'Szafa', icon: 'shirt', render };
-  /** Opens the wardrobe on a tab (and a place): HS.skinUi.open('extras', 'pet'), open('items', 'bow'), open('styles', 'title'), open('effects', 'killfx'). */
+  /** Opens the wardrobe on a tab (and a place): HS.skinUi.open('extras', 'pet'), open('items', 'bow'), open('styles', 'emote'), open('effects', 'title'). */
   HS.skinUi = {
-    open(to, slot = null) {
-      const next = SLOTS.some(([s]) => s === slot) ? tabOfSlot(slot) : to;
-      if (next === 'effects' && slot) HS.effectsUi.open(slot);
+    open(to, what = null) {
+      const [next, slot] = whither(to, what);
       tab = next;
       query = '';
       if (slot && next in place) place[next] = slot;

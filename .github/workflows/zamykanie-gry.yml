@@ -69,3 +69,43 @@ jobs:
           MC: ${{ matrix.mc }}
           SET: turbo
           GALLIUM_DRIVER: llvmpipe
+
+  # „Pełny ekran” must not touch the monitor's resolution: Windows would squeeze every other program's window (.github/quit/check-screen.js)
+  screen:
+    name: Pełny ekran a inne okna (${{ matrix.mc }})
+    runs-on: windows-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        mc: ['1.21.4', '26.4.1']
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: hammer-launcher/package-lock.json
+      - run: npm ci
+        working-directory: hammer-launcher
+      - name: Hammer Client (ostatnia udana budowa)
+        shell: bash
+        run: |
+          RUN=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/hammer-launcher.yml/runs?branch=$GITHUB_REF_NAME&status=success&per_page=1" --jq '.workflow_runs[0].id')
+          gh run download "$RUN" -n hammer-client -D hammer-launcher/resources/hammer-client
+          ls hammer-launcher/resources/hammer-client | head -3
+      - name: Mesa (OpenGL bez karty graficznej)
+        shell: bash
+        run: |
+          gh release download -R pal1000/mesa-dist-win -p '*-release-msvc.7z' -D mesa-dl
+          7z x mesa-dl/*.7z -omesa x64/ -y > /dev/null
+          ls mesa/x64 | head -40
+      - name: Inne okna zostają takie, jakie były
+        shell: bash
+        run: MESA="$(cygpath -w "$PWD/mesa/x64")" node .github/quit/check-screen.js
+        env:
+          MC: ${{ matrix.mc }}
+          GALLIUM_DRIVER: llvmpipe

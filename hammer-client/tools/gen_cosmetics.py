@@ -21,12 +21,14 @@ skin pixels: the head is x 4–12, y 0–8, the figure is 16×32):
 --mod-only writes just the mod's files and leaves the launcher's alone. The logo on the capes is the pixel-art hammer
 of gen_logo.py.
 """
+import copy
 import json
 import math
 import os
 import random
 import sys
 
+import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -673,11 +675,11 @@ ITEMS = {
     ]},
     'partyhat': {'slot': 'hat', 'name': 'Imprezowa czapka', 'nameEn': 'Party hat', 'density': 1, 'parts': [
         {'bone': 'head', 'pivot': [0, 0, 0], 'boxes': [
-            box((-2, -11, -3), (6, 2, 6), 'cone1'),
-            box((-1, -13, -2), (4, 2, 4), 'cone2'),
-            box((0, -15, -1), (2, 2, 2), 'cone3'),
+            box((-2, -10.5, -3), (6, 2, 6), 'cone1'),
+            box((-1, -12.5, -2), (4, 2, 4), 'cone2'),
+            box((0, -14.5, -1), (2, 2, 2), 'cone3'),
         ]},
-        moving((1, -15, 0), [box((-0.5, -17, -1.5), (3, 2, 3), 'ball')], 'dangle', rate=0.5),
+        moving((1, -14.5, 0), [box((-0.5, -16.5, -1.5), (3, 2, 3), 'ball')], 'dangle', rate=0.5),
     ]},
     'cap': {'slot': 'hat', 'name': 'Czapka z daszkiem', 'nameEn': 'Cap', 'density': 1, 'parts': hat(
         box((-4, -10.6, -4), (8, 3, 8), 'crown', inflate=0.55),
@@ -846,6 +848,7 @@ PROPS = {
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gen_wardrobe  # noqa: E402 – the same folder
+import settle  # noqa: E402 – no two faces in one place, no rims over holes
 
 gen_wardrobe.install(sys.modules[__name__])
 HALOS.update(gen_wardrobe.HALOS)
@@ -1882,7 +1885,6 @@ def main():
     mod_items, ui_items = [], []
     for iid, item in {**ITEMS, **PROPS}.items():
         tex, areas, tw, th = paint_item(iid, item)
-        tex.save(os.path.join(tex_dir, iid + '.png'), optimize=True)
         parts = []
         for p in item['parts']:
             boxes = []
@@ -1910,7 +1912,12 @@ def main():
             entry['move'] = item['move']
             if item['move'] == 'fly':
                 entry['hover'] = item['hover']
-        mod_items.append(entry)
+        px = np.array(tex)
+        if settle.windows(entry, px):
+            tex = Image.fromarray(px, 'RGBA')
+        tex.save(os.path.join(tex_dir, iid + '.png'), optimize=True)
+        settle.hips(entry)
+        mod_items.append(settle.settle(entry, px))
         if item['slot'] == 'prop':
             continue  # an emote's prop: only the game needs it
         entry = {'id': iid, 'slot': item['slot'], 'name': item['name'], 'nameEn': item['nameEn']}
@@ -1963,9 +1970,14 @@ def main():
     # what the seasons give: marked, after everything that is sold; the files by <slot>_<id>, one texture for every step of a moving light
     for key in [*SEASON.ITEMS, *SEASON.PROPS]:
         entry, texs = SEASON.made(key)
+        texs = [np.array(t) for t in texs]
+        for t in texs:
+            settle.windows(entry, t)
         for f, tex in enumerate(texs):
             season_pictures.save_png(Image.fromarray(tex, 'RGBA'), os.path.join(tex_dir, key + (f'_f{f}' if f else '') + '.png'))
-        mod_items.append(entry)
+        entry = copy.deepcopy(entry)
+        settle.hips(entry)
+        mod_items.append(settle.settle(entry, texs[0]))
         if entry['slot'] == 'prop':
             continue
         ui = {'id': entry['id'], 'slot': entry['slot'], 'file': key, 'season': entry['season'], 'name': SEASON.ITEMS[key]['name'], 'nameEn': SEASON.ITEMS[key]['nameEn']}

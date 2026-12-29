@@ -69,17 +69,18 @@ tasks.register('moodPictures', JavaExec) {
     args file('src/main/resources/assets/hammerclient/textures/moods.png').absolutePath
 }
 
-// The pictures of „Wejście z efektem” – the launcher's (256 px) and the module panel's atlas – drawn by the effects' own code.
+// The pictures of „Wejście z efektem” – the website's (256 px, with our robot), the module panel's atlas and the launcher's layers
+// round the player's own skin – drawn by the effects' own code; then python3 ../tools/effects_webp.py puts the layers into the launcher.
 //   ./gradlew :common:entrancePictures
 tasks.register('entrancePictures', JavaExec) {
     dependsOn 'testClasses'
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'pl.hammershop.client.preview.EntrancePictures'
     systemProperty 'java.awt.headless', 'true'
-    args rootProject.file('../hammer-launcher/src/renderer/assets/entrances').absolutePath, file('src/main/resources/assets/hammerclient/textures/entrances.png').absolutePath
+    args rootProject.file('../hammer-launcher/src/renderer/assets/entrances').absolutePath, file('src/main/resources/assets/hammerclient/textures/entrances.png').absolutePath, layout.buildDirectory.dir('entrances').get().asFile.absolutePath
 }
 
-// The moving pictures of the launcher's „Efekty” (Skórka → Efekty) – strips of frames drawn by the effects' own code; then
+// The moving pictures of the launcher's „Efekty” (Szafa → Efekty) – strips of frames drawn by the effects' own code; then
 // python3 ../tools/effects_webp.py puts them into the launcher.
 //   ./gradlew :common:effectPictures
 tasks.register('effectPictures', JavaExec) {

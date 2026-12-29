@@ -1689,6 +1689,21 @@ AI panel („Jarvis”) begins with nothing else.
     - Found by reading everything and fixed with tests: one-time promo codes used many times, Hammer+ paid while Discord was away, giveaway days that added nothing, a deploy that could leave half of the files, the session secret in the Discord backup (left
       out and replaced once – every launcher signs in again by itself), a rate limit that shut out whole schools, laptops with Core Ultra, sleep counted as play, OneDrive folders, locked files, menus cut at 400 px, system scroll bars …
       `test/computers.test.js` holds 18 real computers and every screen × scaling.
+    - **The cosmetics' second round** (the same evening, with pictures of a dog, a knight's helmet, an ushanka, a mask, glasses): `hammer-client/tools/settle.py` is the last touch on every model
+      (`gen_cosmetics.py` calls it): a sheet gets a hair of thickness and sides that lie in one another move apart – **a pair of glasses had its front and back in the very same place and flickered**, in the
+      launcher and in the game alike; `windows` clears the dark rim of a thin box over a hole (the helmet's visor). After a change to a model run `python3 tools/check_cosmetics.py` (8 s: what hangs in the
+      air, what will flicker, which hat hangs over the eyes) – it must find nothing. `hips` lets the legs of a trotting pet reach into its body (a sitting dog had a gap over its front legs). The generator needs about 5 minutes; after it run
+      `gen_season.py --pictures`, `node scripts/gen-figure.js`, `node hammershop-bot/tools/render-things.js` and the pet wheel's bake. Hats end over the eyes (y −4), masks stay on the face. The figure in the launcher leaves out what claims to lie deeper than it does (`uWay < 2` in `FRAG`: thin
+      lines of hidden sides on computers that draw with the processor; the other way round it would eat almost flat sides and rings on the ground).
+    - **Starting the game made every other window small** (Windows): the launcher started a full-screen instance with `--fullscreen`, and the game then opens its window as 854×480 on the whole monitor – Windows changes the screen's
+      resolution for a moment and squeezes everything else. The launcher never passes it any more; it writes `fullscreen:true` into options.txt (`services.fullScreen`), which keeps the desktop's own size. `.github/quit/check-screen.js` watches a real
+      window beside a real game on Windows.
+    - **The player's own skin in every picture** (the owner: „tutaj ma być … no mój [skin]”): the pictures of entrances, „Energia” and „Krąg skoku” are baked in two layers without a figure (`EntrancePictures`,
+      `EffectPictures` → `tools/effects_webp.py`), and `renderer/js/figurefx.js` puts the player between them (`strip`; one still per skin). The robot's PNGs in `assets/entrances` are only for the website. The Szafa has eight tabs:
+      **„Efekty” ends with „Tytuł” and „Wejście”, „Styl” is „Graffiti” and „Emotki”** – there is no tab „Emotki” any more.
+    - **What is picked in „Efekty” is seen on the big figure**: „Energia” and the jump ring live in 3D (`figureFx.layer`, a copy of `FxHub.aura` / `FxScenes.jump` / `Fx.ringBurst` – a test in `PreviewTest` fails when those
+      change), kills, hits and cuts on a dummy beside it, an entrance round it; a tile under the mouse is tried on at once.
+    - **The title stands over the hat** and the halo (`TitleRenderer`, `Cosmetics.peak`), not in it.
   - His first film (kjega16) is blocked in this container's country – he has to send it as a file.
 - **License: all rights reserved, repository stays public** (the owner's final decision, 9 December – MIT, GPL and a
   private repository were all tried that day and dropped; „nie można nic kopiować”). `LICENSE.md` (Polish, then

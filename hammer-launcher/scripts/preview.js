@@ -2368,7 +2368,7 @@ async function main() {
       view.scrollTop = (el.closest('.card') ?? el).offsetTop - 16;
       view.style.scrollBehavior = '';
     });
-  /** Szafa: opens a tab of the wardrobe (and a place of it) – `skins`, `capes`, `extras` with any slot, `items`, `styles`, `effects`, `emotes`, `codes`, `outfits`. */
+  /** Szafa: opens a tab of the wardrobe (and a place of it) – `skins`, `capes`, `extras` with any slot, `items`, `styles` (spray, emote), `effects` (an effect, title, entrance), `codes`, `outfits`. */
   const wardrobe = async (tab, slot) => {
     await page.evaluate(([t, s]) => HS.skinUi.open(t, s), [tab, slot ?? null]);
     await page.waitForTimeout(350);
@@ -2784,7 +2784,7 @@ async function main() {
   // Efekty: free for everybody (the colour of the glint is Hammer+) – nine kill effects, their options once one is on.
   await wardrobe('effects', 'killfx');
   await count('.wd-tile.fxt', 10);
-  await count('.fxp', 9);
+  await count('.wd-tile .fxp', 9);
   await page.locator('[data-effect="kill_cards"]').click();
   await page.waitForTimeout(400);
   await count('.fxo-row', 5);
@@ -2812,26 +2812,54 @@ async function main() {
     await page.waitForTimeout(300);
   }
   await count('.wd-worn[data-worn="effects"]', 0);
-  // Styl: 20 titles for sale, „Hammer+”, and 8 to earn (two are done), 12 entrances, 24 graffiti (four are free).
-  await wardrobe('styles', 'title');
+  // Energia, live round the figure and with the player's own skin on the tiles; the jump ring; a kill beside the figure.
+  await wardrobe('effects', 'aura');
+  await page.locator('[data-effect="aura_circle"]').click();
+  await page.waitForFunction(() => HS.figure3d.debug().stages.some((s) => s.layer?.energy?.style === 'aura_circle') && document.querySelectorAll('.wd-tile .fxp>.own-fig.there').length === 4, null, { timeout: 30000 }).catch(() => errors.push('Szafa → Efekty: Energia nie biegnie wokół postaci albo kafelki nie mają skórki gracza'));
+  await page.waitForTimeout(700);
+  await shot('48b7e-szafa-energia-na-postaci');
+  await wardrobe('effects', 'jumpring');
+  await page.locator('[data-effect="ring_double"]').click();
+  await page.waitForTimeout(700);
+  await shot('48b7f-szafa-krag-skoku-na-postaci');
+  await wardrobe('effects', 'killfx');
+  await page.locator('[data-effect="kill_bolt"]').click();
+  await page.waitForTimeout(500);
+  await count('.wd-show:not([hidden]) .fxp.big', 1);
+  await shot('48b7g-szafa-zabojstwo-obok-postaci');
+  for (const id of ['killfx', 'jumpring', 'aura']) {
+    await wardrobe('effects', id);
+    await page.locator(`[data-effect="${id}:none"]`).click();
+    await page.waitForTimeout(300);
+  }
+  await count('.wd-show:not([hidden])', 0);
+  // … and at the end of the row: 20 titles for sale, „Hammer+”, and 8 to earn (two are done), 12 entrances.
+  await wardrobe('effects', 'title');
   await count('.wd-tile.k-title.locked', 21); // (twenty for sale and „Hammer+”, for who has it)
   await count('.ttl-goal', 8);
   await count('.ttl-goal.done', 2);
   await count('.ttl-word', 0); // every title has its picture
-  await shot('48b8-szafa-styl-tytuly');
+  await shot('48b8-szafa-efekty-tytuly');
   await page.locator('.ttl-earn').scrollIntoViewIfNeeded();
   await page.waitForTimeout(300);
-  await shot('48b9-szafa-styl-do-zdobycia');
-  await small('48b9b-szafa-styl-male-okno', () => fits('Szafa → Styl, małe okno'));
-  await wardrobe('styles', 'entrance');
+  await shot('48b9-szafa-efekty-do-zdobycia');
+  await small('48b9b-szafa-tytuly-male-okno', () => fits('Szafa → Efekty → Tytuł, małe okno'));
+  await wardrobe('effects', 'entrance');
   await count('.wd-tile.k-entrance.locked', 12);
-  await shot('48b10-szafa-styl-wejscia');
+  await page.waitForFunction(() => document.querySelectorAll('.wd-tile.k-entrance .own-fig.there').length === 12, null, { timeout: 30000 }).catch(() => errors.push('Szafa → Wejście: nie na każdym kafelku stoi skórka gracza'));
+  await shot('48b10-szafa-efekty-wejscia');
+  await page.locator(thing('entrance/entrance_portal')).hover();
+  await page.waitForTimeout(900);
+  await count('.wd-figure>.ent-stage', 2);
+  await shot('48b10b-szafa-wejscie-wokol-postaci');
+  await page.mouse.move(300, 300);
+  // Styl: 24 graffiti (four are free) and the emotes.
   await wardrobe('styles', 'spray');
   await count('.wd-tile.k-spray', 24);
   await count('.wd-tile.k-spray:not(.locked)', 4);
   await shot('48b11-szafa-styl-graffiti');
   // Emotki: four free ones (the high five is played by two), the other twenty-three with a price; every one shows its figure.
-  await wardrobe('emotes');
+  await wardrobe('styles', 'emote');
   await count('.wd-tile.k-emote', 27);
   await count('.wd-tile.k-emote.locked', 23);
   await count('.wd-tile.k-emote .wd-duo', 3);
@@ -2908,7 +2936,7 @@ async function main() {
   }
   await fits('Katalog → Emotki');
   // Styl in the Sklep: a title stands over the player's own nickname, an entrance goes off round the player, a graffiti is on a wall.
-  for (const [tab, key, part] of [['title', 'title/title_boss', '.shop-stage-tag .ttl-nick, .sty-figure .ttl-nick'], ['entrance', 'entrance/entrance_smoke', '.ent-pic'], ['spray', 'spray/spray_wolf', '.spr-pic.big']]) {
+  for (const [tab, key, part] of [['title', 'title/title_boss', '.shop-stage-tag .ttl-nick, .sty-figure .ttl-nick'], ['entrance', 'entrance/entrance_smoke', '.ent-stage.front img'], ['spray', 'spray/spray_wolf', '.spr-pic.big']]) {
     await page.locator(`.shop-tab[data-tab="${tab}"]`).click();
     await page.locator(`.shop-item[data-key="${key}"]`).click();
     await page.waitForTimeout(900);
@@ -3532,11 +3560,11 @@ async function main() {
   await shot('63-szafa-hammerplus');
   await fits('Szafa z Hammer+');
   await small('63b-szafa-hammerplus-male-okno', () => fits('Szafa z Hammer+, małe okno'));
-  await wardrobe('styles', 'title');
+  await wardrobe('effects', 'title');
   await count('.wd-tile.k-title.locked', 20);
-  await wardrobe('styles', 'entrance');
+  await wardrobe('effects', 'entrance');
   await count('.wd-tile.k-entrance.locked', 0);
-  await wardrobe('emotes');
+  await wardrobe('styles', 'emote');
   await count('.wd-tile.k-emote.locked', 0);
   await shot('68m-szafa-emotki-hammerplus');
   // Zestawy: everything worn under one name – with a skin of the library (the walk put the default one back before).

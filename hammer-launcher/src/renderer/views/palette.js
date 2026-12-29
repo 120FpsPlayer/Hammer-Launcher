@@ -85,7 +85,11 @@
     inside('skin-items', 'skin', 'hammer', 'Przedmioty', 'miecz kilof luk skorki przedmiotow', () => HS.skinUi.open('items'));
     inside('skin-effects', 'skin', 'fire', 'Efekty', 'efekty zabojstwa trafienia slad miecza energia krag skoku rozpad polysk kill hit atak', () => HS.skinUi.open('effects'));
     inside('skin-outfits', 'skin', 'outfit', 'Moje zestawy', 'zestaw stroj outfit zapisz', () => HS.skinUi.open('outfits'));
-    inside('skin-emotes', 'skin', 'smile', 'Emotki', 'emotes taniec', () => HS.skinUi.open('emotes'));
+    // (two places of „Efekty”, two of „Styl”)
+    inside('skin-titles', 'skin', 'medal', 'Tytuły', 'tytul nad nickiem ranga title do zdobycia', () => HS.skinUi.open('effects', 'title'));
+    inside('skin-entrances', 'skin', 'bolt', 'Wejścia', 'wejscie z efektem na serwer entrance piorun portal', () => HS.skinUi.open('effects', 'entrance'));
+    inside('skin-sprays', 'skin', 'brush', 'Graffiti', 'graffiti spray malowanie na scianie styl', () => HS.skinUi.open('styles', 'spray'));
+    inside('skin-emotes', 'skin', 'smile', 'Emotki', 'emotes taniec styl', () => HS.skinUi.open('styles', 'emote'));
     return list;
   }
 

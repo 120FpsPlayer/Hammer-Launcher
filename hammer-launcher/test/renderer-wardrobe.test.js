@@ -76,8 +76,8 @@ ui('Szafa: the player\'s own figure wears what is put on; under the mouse a thin
     await nav('Szafa');
     await until(() => HS.figure3d.debug().stages.some((s) => s.wears));
     assert.equal(await page.locator('.wd-name b').innerText(), 'HammerGracz');
-    // nine calm tabs in one line, „Mam kod” beside the search
-    assert.deepEqual(await page.locator('.wd-tabs .wd-tab').evaluateAll((b) => b.map((x) => x.dataset.tab)), ['skins', 'capes', 'clothes', 'extras', 'glow', 'items', 'styles', 'effects', 'emotes']);
+    // eight calm tabs in one line, „Mam kod” beside the search
+    assert.deepEqual(await page.locator('.wd-tabs .wd-tab').evaluateAll((b) => b.map((x) => x.dataset.tab)), ['skins', 'capes', 'clothes', 'extras', 'glow', 'items', 'styles', 'effects']);
     assert.equal(await page.evaluate(() => new Set([...document.querySelectorAll('.wd-tabs .wd-tab')].map((b) => b.offsetTop)).size), 1);
     await page.locator('.wd-place[data-slot="wings"]').click();
     const wears = () => page.evaluate(() => HS.figure3d.debug().stages.flatMap((s) => s.wears ?? []));
@@ -155,7 +155,8 @@ ui('Szafa: Hammer+ wears everything but titles – with „Kup na zawsze” unde
     await page.keyboard.press('Escape');
     await until(() => /Jest Twoje na zawsze/.test(document.querySelector('.wd-strip')?.textContent ?? ''));
     // titles always cost: every one is still locked
-    await page.locator('.wd-tab[data-tab="styles"]').click();
+    await page.locator('.wd-tab[data-tab="effects"]').click();
+    await page.locator('.wd-place[data-slot="title"]').click();
     await until((n) => document.querySelectorAll('.wd-tile.k-title.locked .hm-amt').length === n, sold(STYLES.items, 'title').length);
     // … but „Hammer+” itself: it comes with Hammer+ and is put on at once
     await page.locator('.wd-tile[data-thing="title/title_plus"]:not(.locked)', { hasText: 'Tylko z Hammer+' }).click();
@@ -170,10 +171,17 @@ ui('Szafa: Hammer+ wears everything but titles – with „Kup na zawsze” unde
   });
 });
 
-ui('Szafa → Styl: a title is bought and stands over the nickname, an earned one is worn at once, a goal shows how far one is, graffiti says where it is used; „CEO” is one player\'s', async () => {
+ui('Szafa → Efekty → Tytuł: a title is bought and stands over the nickname, an earned one is worn at once, a goal shows how far one is; Styl: graffiti says where it is used; „CEO” is one player\'s', async () => {
   await withLauncher({}, async ({ page, nav, until }) => {
     await nav('Szafa');
-    await page.locator('.wd-tab[data-tab="styles"]').click();
+    await page.locator('.wd-tab[data-tab="effects"]').click();
+    // (the owner, 29 December: „tytuł i wejście dodaj do zakładki efekty, a graffiti i emotki zostaw w styl”)
+    assert.deepEqual(await page.locator('.wd-place').evaluateAll((b) => b.map((x) => x.dataset.slot)), ['killfx', 'hitfx', 'swordtrail', 'aura', 'jumpring', 'dissolve', 'glintcolor', 'title', 'entrance']);
+    assert.equal(await page.locator('.wd-bar .chip').innerText(), 'Za darmo');
+    assert.equal(await page.locator('.wd-mine').count(), 0);
+    await page.locator('.wd-place[data-slot="title"]').click();
+    // (they have a price on the tile: „Tylko moje” stands where „Za darmo” was)
+    assert.deepEqual([await page.locator('.wd-bar .chip').count(), await page.locator('.wd-mine').count()], [0, 1]);
     await until((n) => document.querySelectorAll('.wd-tile.k-title.locked').length === n, sold(STYLES.items, 'title').length + 1); // (and „Hammer+”, for who has it)
     assert.equal(await page.locator('.ttl-goal').count(), 8);
     assert.equal(await page.locator('.ttl-goal.done:not([disabled])').count(), 2);
@@ -193,11 +201,15 @@ ui('Szafa → Styl: a title is bought and stands over the nickname, an earned on
     await page.locator('.shop-buy-foot .btn.primary').click();
     await until(() => !document.querySelector('.modal') && document.querySelector('.wd-tile.on[data-thing="title/title_ninja"]') && !document.querySelector('.ttl-goal.on'));
     // graffiti: four free ones, used in the game
+    await page.locator('.wd-tab[data-tab="styles"]').click();
+    assert.deepEqual(await page.locator('.wd-place').evaluateAll((b) => b.map((x) => [x.dataset.slot, x.innerText])), [['spray', 'Graffiti'], ['emote', 'Emotki']]);
     await page.locator('.wd-place[data-slot="spray"]').click();
     await until(() => document.querySelectorAll('.wd-tile.k-spray:not(.locked)').length === 4);
     await page.locator(thing('spray/spray_gg')).click();
     await until(() => [...document.querySelectorAll('.toast')].some((t) => t.textContent.includes('wciśnij V')));
-    await page.locator('.wd-place[data-slot="title"]').click();
+    // the title over the nickname leads to its place, wherever one is
+    await page.locator('.wd-name .wd-title').click();
+    await until(() => document.querySelector('.wd-tab.on')?.dataset.tab === 'effects' && document.querySelector('.wd-place.on')?.dataset.slot === 'title');
     assert.equal(await page.locator('[data-thing="title/title_ceo"]').count(), 0);
     await page.evaluate(() => (window.__ceo = true));
     await nav('Graj');
@@ -225,7 +237,7 @@ ui('Szafa: the search goes over every kind, „Tylko moje” leaves what can be 
     await page.locator('.wd-panel .wd-search-input').press('Escape');
     await until(() => document.querySelector('.wd-place.on')?.dataset.slot === 'hat');
     // titles: with Hammer+ still locked – „Tylko moje” hides them all but the earned ones, which have a place of their own
-    await page.locator('.wd-tab[data-tab="styles"]').click();
+    await page.locator('.wd-tab[data-tab="effects"]').click();
     await page.locator('.wd-place[data-slot="title"]').click();
     await page.locator('.wd-mine .switch').click();
     await until(() => document.querySelectorAll('.wd-tile.locked').length === 0);
@@ -289,6 +301,136 @@ ui('Szafa → Efekty: every effect with its tiles and options, picked, set, swit
     assert.equal(await page.locator('[data-option="hit_volume"]').count(), 1, 'a sound has its volume');
     await page.locator('[data-effect="hitfx:none"]').click();
     await until(() => window.__effectsPicked.hitfx.on === false && !document.querySelector('.fxo'));
+  });
+});
+
+ui('Szafa: every old way to a title, an entrance, a graffiti and the emotes still leads there – and „Aura” is not „Energia”', async () => {
+  await withLauncher({}, async ({ page, nav, until }) => {
+    await nav('Szafa');
+    await page.locator('.wd-panel .wd-place').first().waitFor();
+    for (const [ask, tab, slot] of [[['styles', 'title'], 'effects', 'title'], [['styles', 'entrance'], 'effects', 'entrance'], [['effects', 'entrance'], 'effects', 'entrance'], [['emotes'], 'styles', 'emote'], [['styles', 'spray'], 'styles', 'spray'], [['effects', 'aura'], 'effects', 'aura'], [['extras', 'aura'], 'glow', 'aura'], [['glow', 'aura'], 'glow', 'aura'], [['extras', 'title'], 'effects', 'title']]) {
+      await page.evaluate((a) => HS.skinUi.open(...a), ask);
+      await until(([t, s]) => document.querySelector('.wd-tab.on')?.dataset.tab === t && document.querySelector('.wd-place.on')?.dataset.slot === s, [tab, slot]);
+    }
+    assert.deepEqual(await page.evaluate(() => ['title', 'entrance', 'spray', 'emote', 'aura', 'cape', 'wings', 'bow'].map((k) => HS.skinUi.whereOf(k)[0])), ['effects', 'effects', 'styles', 'styles', 'glow', 'capes', 'extras', 'items']);
+    // Ctrl+K knows them by their names
+    for (const [words, slot] of [['wejscia', 'entrance'], ['tytuly', 'title'], ['emotki', 'emote']]) {
+      await page.keyboard.press('Control+k');
+      await page.locator('.palette input, .pal-input').first().fill(words);
+      await page.keyboard.press('Enter');
+      await until((s) => document.querySelector('.wd-place.on')?.dataset.slot === s, slot);
+    }
+  });
+});
+
+ui('Szafa → Efekty: in the entrances and in „Energia” stands the player\'s own skin; another skin or no WebGL is seen at once', async () => {
+  await withLauncher({}, async ({ page, nav, until }) => {
+    await page.evaluate(() => window.__plus(true));
+    await nav('Szafa');
+    await page.evaluate(() => HS.skinUi.open('effects', 'entrance'));
+    const n = sold(STYLES.items, 'entrance').length;
+    await until((all) => document.querySelectorAll('.wd-tile.k-entrance .own-fig.there canvas').length === all, n);
+    // two layers and the player between them, each picture a file that is there
+    assert.ok(await page.evaluate(() => [...document.querySelectorAll('.wd-tile.k-entrance .ent-art')].every((a) => [...a.children].map((c) => c.tagName).join() === 'IMG,SPAN,IMG' && [...a.querySelectorAll('img')].every((i) => i.naturalWidth === 288))));
+    assert.equal(await page.locator('.wd-panel img[src$=".png"][src*="entrances"]').count(), 0, 'no robot');
+    // (what is drawn: the colours of the player's own skin – the orange cap and the blue shirt of the fake one)
+    const seen = () => page.evaluate(() => {
+      const c = document.querySelector('.wd-tile[data-thing="entrance/entrance_meteor"] .own-fig canvas');
+      const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+      const sum = [0, 0, 0];
+      for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200) for (let k = 0; k < 3; k++) sum[k] += d[i + k];
+      return sum.map((v) => Math.round((v / (sum[0] + sum[1] + sum[2])) * 100));
+    });
+    const mine = await seen();
+    // another skin is put on: every picture follows
+    await page.evaluate(() => {
+      const c = document.createElement('canvas');
+      c.width = c.height = 64;
+      const g = c.getContext('2d');
+      g.fillStyle = '#10e020';
+      g.fillRect(0, 0, 64, 64);
+      HS.figureFx.skin({ src: c.toDataURL(), slim: false });
+    });
+    await until(() => {
+      const c = document.querySelector('.wd-tile[data-thing="entrance/entrance_meteor"] .own-fig canvas');
+      const d = c.getContext('2d').getImageData(Math.floor(c.width / 2), Math.floor(c.height * 0.45), 1, 1).data;
+      return d[3] > 200 && d[1] > d[0] * 2 && d[1] > d[2] * 2;
+    });
+    assert.notDeepEqual(await seen(), mine);
+    // „Energia” and the jump ring: the same, moving; the dummy of the others stays
+    await page.evaluate(() => HS.skinUi.open('effects', 'aura'));
+    await until(() => document.querySelectorAll('.wd-tile.fxt .fxp>.own-fig.there').length === 4 && document.querySelectorAll('.wd-tile.fxt .fxp>i').length === 8);
+    await page.evaluate(() => HS.skinUi.open('effects', 'jumpring'));
+    await until(() => document.querySelectorAll('.wd-tile.fxt .fxp>.own-fig.hop.there').length === 4);
+    assert.equal(await page.locator('.fxp>.own-fig.hop').first().evaluate((e) => getComputedStyle(e).animationName), 'fxp-hop');
+    await page.evaluate(() => HS.skinUi.open('effects', 'hitfx'));
+    await until(() => document.querySelectorAll('.wd-tile.fxt .fxp').length === 8);
+    assert.equal(await page.locator('.wd-panel .own-fig').count(), 0);
+  });
+  await withLauncher({ webgl: false }, async ({ page, nav, until }) => {
+    await nav('Szafa');
+    await page.evaluate(() => HS.skinUi.open('effects', 'entrance'));
+    await until((n) => document.querySelectorAll('.wd-tile.k-entrance .own-fig.flat canvas.skin-view').length === n, sold(STYLES.items, 'entrance').length);
+  });
+});
+
+ui('Szafa → Efekty: what is picked is seen on the big figure – „Energia” on every tab, the ring under a jump, a kill beside it, an entrance round it', async () => {
+  await withLauncher({ width: 1506, height: 809 }, async ({ page, nav, until }) => {
+    await page.evaluate(() => window.__plus(true));
+    const layer = () => page.evaluate(() => HS.figure3d.debug().stages.find((s) => s.wears)?.layer ?? null);
+    await nav('Szafa');
+    await until(() => HS.figure3d.debug().stages.some((s) => s.wears));
+    assert.equal(await layer(), null, 'nothing is picked: nothing runs');
+    await page.evaluate(() => HS.skinUi.open('effects', 'aura'));
+    // under the mouse: tried on, not saved
+    await page.locator('[data-effect="aura_flame"]').hover();
+    await until(() => HS.figure3d.debug().stages.some((s) => s.layer?.energy?.style === 'aura_flame' && s.layer.specks > 10));
+    assert.equal(await page.evaluate(() => window.__effectsPicked?.aura?.on ?? false), false);
+    await page.locator('[data-effect="aura_circle"]').click();
+    await page.mouse.move(300, 400);
+    await until(() => HS.figure3d.debug().stages.some((s) => s.layer?.energy?.style === 'aura_circle' && s.layer.rings > 0));
+    // a colour and the amount show at once
+    await page.locator('[data-option="aura_color"] .swatch[title="Zielony"]').click();
+    await until(() => HS.figure3d.debug().stages.some((s) => s.layer?.energy?.color === 0x3ae07a));
+    await page.locator('[data-option="aura_amount"] input').evaluate((e) => ((e.value = '2'), e.dispatchEvent(new Event('change'))));
+    await until(() => HS.figure3d.debug().stages.some((s) => s.layer?.energy?.amount === 2));
+    // … and it stays on every tab
+    await page.locator('.wd-tab[data-tab="clothes"]').click();
+    assert.equal((await layer()).energy.style, 'aura_circle');
+    // the jump ring: only while its place is open
+    assert.equal((await layer()).ring, null);
+    await page.evaluate(() => HS.skinUi.open('effects', 'jumpring'));
+    await page.locator('[data-effect="ring_shock"]').click();
+    await until(() => HS.figure3d.debug().stages.some((s) => s.layer?.ring?.style === 'ring_shock' && s.layer.airborne));
+    assert.equal(await page.locator('.wd-show:not([hidden])').count(), 0);
+    // a kill: its moving picture on the ledge, between the figure and the panel
+    await page.evaluate(() => HS.skinUi.open('effects', 'killfx'));
+    await page.locator('[data-effect="kill_bolt"]').click();
+    await page.locator('.wd-show[data-what="kill_bolt"] .fxp.big').waitFor();
+    assert.equal((await layer()).ring, null);
+    const [show, panel, x] = await page.evaluate(() => [document.querySelector('.wd-show').getBoundingClientRect().toJSON(), document.querySelector('.wd-panel').getBoundingClientRect().toJSON(), parseFloat(document.querySelector('.wd-figure').style.getPropertyValue('--fig-x'))]);
+    assert.ok(show.left > x + 60 && show.right < panel.left + 2 && show.width >= 180, JSON.stringify([show, panel, x]));
+    assert.ok(await page.evaluate(() => Boolean(document.querySelector('.wd-show').compareDocumentPosition(document.querySelector('.wd-figure canvas.fig3')) & Node.DOCUMENT_POSITION_FOLLOWING)), 'behind the figure and its pet');
+    await page.locator('[data-effect="killfx:none"]').click();
+    await until(() => document.querySelector('.wd-show').hidden);
+    // an entrance: under the mouse, then for good, in front of the figure and behind it
+    await page.evaluate(() => HS.skinUi.open('effects', 'entrance'));
+    await page.locator(thing('entrance/entrance_portal')).hover();
+    await until(() => document.querySelectorAll('.wd-figure>.ent-stage[data-entrance="entrance_portal"]').length === 2);
+    await page.locator(thing('entrance/entrance_beam')).click();
+    await page.mouse.move(300, 400);
+    await until(() => [...document.querySelector('.wd-figure').children].map((c) => c.className.split(' ').slice(0, 2).join(' ')).join('|') === 'wd-show|ent-stage back|fig3 drag|ent-stage front');
+    assert.ok(await page.evaluate(() => [...document.querySelectorAll('.ent-stage img')].every((i) => i.naturalWidth === 640 && i.src.includes('entrance_beam'))));
+    // another place: it goes
+    await page.locator('.wd-tab[data-tab="extras"]').click();
+    await until(() => !document.querySelector('.ent-stage'));
+    await fits(page, 'Szafa → Efekty');
+    // switched off in the game's panel while the page is open: the figure is calm again
+    await page.evaluate(async () => {
+      window.__effectsPicked.aura = { ...window.__effectsPicked.aura, at: Date.now() + 1, on: false };
+      window.__emit('effects:changed', await window.hs.effects.state());
+    });
+    await until(() => HS.figure3d.debug().stages.every((s) => !s.layer));
   });
 });
 

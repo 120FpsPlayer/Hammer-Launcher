@@ -788,6 +788,15 @@ class PreviewTest {
             }
         }
         assertEquals(0f, pl.hammershop.client.core.Cosmetics.haloLift(null), "without a hat the halo stays where it is");
+        // the title over a player starts over whatever stands on their head (the owner, 29 December: it stood in a cowboy hat)
+        assertEquals(0f, pl.hammershop.client.core.Cosmetics.peak(null, null));
+        for (String id : new String[] {"cowboy", "wizard", "s3poseidon"}) {
+            var hat = pl.hammershop.client.core.Cosmetics.item(pl.hammershop.client.core.Cosmetics.HAT, id);
+            assertEquals(-hat.top, pl.hammershop.client.core.Cosmetics.peak(hat, null), 1e-6f, id);
+            assertTrue(-hat.top > 0.8f, id + " stands over the head");
+            var ring = pl.hammershop.client.core.Cosmetics.item(pl.hammershop.client.core.Cosmetics.HALO, "halofire");
+            assertTrue(pl.hammershop.client.core.Cosmetics.peak(hat, ring) > -hat.top, "and over the halo that floats above the " + id);
+        }
         // the same box layout as Minecraft's: a 8×8×8 head box at texture 0,0 has its face at 8,8–16,16 (64×64)
         var quads = new java.util.ArrayList<float[]>();
         java.lang.reflect.Method box = pl.hammershop.client.core.Cosmetics.class.getDeclaredMethod("box", java.util.List.class, float[].class, float[].class, float[].class, float.class, boolean.class, float.class, float.class, float.class);

@@ -865,6 +865,23 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       // options.txt cannot be read or written this moment – the game keeps the language it finds
     }
   }
+  /**
+   * „Pełny ekran” in the launcher's settings, said in the game's own options (launch.js tells why not on its command line).
+   * Switched off again, the instance gets its window back once (`fullScreen`: the launcher had switched it on there); a
+   * player who goes full screen in the game itself (F11) with the switch off is left alone.
+   */
+  function fullScreen(instance) {
+    const want = Boolean(settings.get().resolution?.fullscreen);
+    try {
+      const now = String(gameOptions.optionValues(gameOptions.readOptionsFile(instance.dir)).get('fullscreen') ?? '').trim();
+      if (want && now !== 'true') gameOptions.writeOptionsFile(instance.dir, { fullscreen: 'true' });
+      if (!want && instance.fullScreen && now === 'true') gameOptions.writeOptionsFile(instance.dir, { fullscreen: 'false' });
+      if (want !== Boolean(instance.fullScreen)) return instances.patchInternal(instance.id, { fullScreen: want }) ?? instance;
+    } catch {
+      // options.txt cannot be read or written this moment – the game opens the way it did last time
+    }
+    return instance;
+  }
   /** A graphics preset into the instance – under „Potato graphics” when that is on, in place of the picture „Słaby komp” made (maxfps.js). */
   function writePreset(instance, preset, hz) {
     if (!maxFps.preset(instance, presetValues(preset, { refreshHz: hz, mcVersion: instance.mcVersion }))) writeOptionsPreset(instance.dir, preset, { refreshHz: hz, mcVersion: instance.mcVersion });
@@ -1144,6 +1161,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       // Not for an FPS test – it measures the settings as they are and leaves the instance untouched.
       if (!benchmark) instance = autoGraphics(instance);
       gameLangCase(instance);
+      if (!benchmark) instance = fullScreen(instance);
       if (settings.get().smallVram && drawApi.before(instance)) instance = instances.patchInternal(instance.id, { drawApi: drawApi.OPENGL }) ?? instance;
       // „Serwer specjalny” on the game's own server list, once per instance (specialservers.js). The list is usually known
       // already (Graj shows it); a slow website holds the game back for a second and a half at most.

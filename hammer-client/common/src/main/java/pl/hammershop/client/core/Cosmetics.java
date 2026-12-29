@@ -543,6 +543,12 @@ public final class Cosmetics {
         return Math.min(0, hat.top - 1.5f / 16 - halo.bottom);
     }
 
+    /** How high a hat and the halo over it reach above the neck (blocks of the model, 0 without them) – what hangs over the head starts there. */
+    public static float peak(Item hat, Item halo) {
+        float up = hat == null ? 0 : -hat.top;
+        return halo == null ? up : Math.max(up, -(halo.top + haloLift(halo, hat)));
+    }
+
     // ───────────── animation ─────────────
 
     /** How many numbers {@link #animate} and {@link #animatePet} fill. */

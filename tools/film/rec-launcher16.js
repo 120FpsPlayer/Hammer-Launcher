@@ -39,13 +39,13 @@ const step = (dt) => {
   await page.waitForSelector('#app:not(.booting)', { timeout: 8000 });
   await page.evaluate(() => window.__plus(true));
   await page.addStyleTag({ content: '#toasts,.version-tag{display:none !important}' });
-  await page.evaluate(() => HS.skinUi.open('styles', 'title'));
+  await page.evaluate(() => HS.skinUi.open('effects', 'title'));
   await settle(1500);
-  await page.waitForSelector('.styles-card');
+  await page.waitForSelector('.wd-place[data-slot="entrance"]');
   const box = async (sel) => page.locator(sel).first().boundingBox();
   const mid = (r) => [r.x + r.width / 2, r.y + r.height / 2];
-  const card = await box('.styles-card');
-  const slot = mid(await box('.styles-card [data-slot="entrance"]'));
+  const card = await box('.wd-panel');
+  const slot = mid(await box('.wd-place[data-slot="entrance"]'));
   let at = [card.x + card.width * 0.82, card.y + card.height * 0.86], from = at, goal = slot, f0 = 6, f1 = CLICK1 - 3;
   const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
   const track = [];
@@ -57,7 +57,7 @@ const step = (dt) => {
     if (f === CLICK1 + 2 || f === CLICK2 + 2) await page.mouse.up();
     if (f === CLICK1 + 4) {
       await page.clock.runFor(16);
-      from = at; goal = mid(await box('.hcos[data-cosmetic="entrance_lightning"]')); f0 = CLICK1 + 5; f1 = CLICK2 - 2;
+      from = at; goal = mid(await box('.wd-tile[data-thing="entrance/entrance_lightning"]')); f0 = CLICK1 + 5; f1 = CLICK2 - 2;
     }
     await page.clock.runFor(f % 3 ? 17 : 16);
     await page.evaluate(step, 1000 / 60);

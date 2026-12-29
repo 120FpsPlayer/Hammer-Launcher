@@ -1047,6 +1047,8 @@
       const slim = fig.slim && (name === 'rightArm' || name === 'leftArm') ? 0.5 : 0;
       M.turn(M.move(M.id(bones[name]), x, y + slim, z), r[0] + extra[1], r[1] + extra[0], r[2]);
     }
+    const layer = out === frameData ? st.layer : null; // „Energia”, the jump ring (js/figurefx.js) – not while the figure is measured
+    layer?.leap(bones, ms, st);
     out.start();
     const spots = []; // where specks may come from: { from, to } in the frame's corners
     const soft = [];
@@ -1115,6 +1117,7 @@
     const things = out.count;
     putSpecks(out, spots, st, ms, out === frameData ? (st.specks ??= new Map()) : new Map(), st.yaw + st.spin);
     if (fig.trail) putTrail(out, fig.trail, st, ms);
+    layer?.draw(out, ms, st);
     return { things };
   }
 
@@ -1326,19 +1329,19 @@
   const VERT = `
 attribute vec3 aPos; attribute vec2 aUv; attribute vec3 aNor; attribute vec4 aCol; attribute vec4 aGlow; attribute vec4 aBox;
 uniform mat4 uView; uniform mat4 uPlace; uniform mat4 uLamp;
-varying vec2 vUv; varying vec3 vNor; varying vec4 vCol; varying vec4 vGlow; varying vec4 vLamp; varying vec4 vBox;
+varying vec2 vUv; varying vec3 vNor; varying vec4 vCol; varying vec4 vGlow; varying vec4 vLamp; varying vec4 vBox; varying vec3 vAt;
 void main() {
   vec4 p = uPlace * vec4(aPos, 1.0);
-  vNor = (uPlace * vec4(aNor, 0.0)).xyz; vUv = aUv; vCol = aCol; vGlow = aGlow; vBox = aBox;
+  vAt = p.xyz; vNor = (uPlace * vec4(aNor, 0.0)).xyz; vUv = aUv; vCol = aCol; vGlow = aGlow; vBox = aBox;
   vLamp = uLamp * vec4(p.xyz + vNor * 0.3, 1.0); // (asked a little above the side: a side never throws a shadow on itself – that was a grid of dots)
   gl_Position = uView * p;
 }`;
   /* uWay 0: the picture · 1: only what gives light (for the glow) · 2: depth from the lamp · 3: the shadow on the floor */
   const FRAG = `
 precision highp float;
-uniform sampler2D uPic; uniform sampler2D uDepth; uniform int uWay; uniform float uCut; uniform float uSelf;
+uniform sampler2D uPic; uniform sampler2D uDepth; uniform int uWay; uniform float uCut; uniform float uSelf; uniform mat4 uView;
 uniform vec3 uKeyDir; uniform vec3 uRimDir; uniform vec3 uSky; uniform vec3 uGround; uniform vec3 uKey; uniform vec3 uRim;
-varying vec2 vUv; varying vec3 vNor; varying vec4 vCol; varying vec4 vGlow; varying vec4 vLamp; varying vec4 vBox;
+varying vec2 vUv; varying vec3 vNor; varying vec4 vCol; varying vec4 vGlow; varying vec4 vLamp; varying vec4 vBox; varying vec3 vAt;
 vec4 deep(float d) { vec4 e = fract(d * vec4(1.0, 255.0, 65025.0, 16581375.0)); return e - e.yzww * vec4(1.0/255.0, 1.0/255.0, 1.0/255.0, 0.0); }
 float depthAt(vec2 at) { return dot(texture2D(uDepth, at), vec4(1.0, 1.0/255.0, 1.0/65025.0, 1.0/16581375.0)); }
 float inLight(float slope) {
@@ -1349,6 +1352,13 @@ float inLight(float slope) {
 void main() {
   vec4 c = texture2D(uPic, clamp(vUv, vBox.xy, vBox.zw)) * vCol; // (never outside the side's own pixels)
   if (c.a < uCut) discard;
+  // A side seen almost from its edge is less than a pixel wide, and drawn without a graphics card its depth there is a guess:
+  // hidden sides (of the head under a helmet, of the skin's second layer) came through as thin lines. What claims to lie
+  // deeper than it does is left out. (Only that way round: the other half are real, almost flat sides – the top of a flipper.)
+  if (uWay < 2) {
+    vec4 q = uView * vec4(vAt, 1.0);
+    if (gl_FragCoord.z - 0.5 - 0.5 * q.z / q.w > 0.0003) discard;
+  }
   if (uWay == 2) { gl_FragColor = deep(gl_FragCoord.z); return; }
   if (uWay == 3) { gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
   float lum = dot(c.rgb, vec3(0.3, 0.55, 0.15));
@@ -1858,8 +1868,8 @@ void main() {
     const box = st.feet ? feetBox(st) : st.anchored ? anchorBox(st) : ownBox(st);
     if (!box || !(box.s > 0.4)) return false;
     const pad = st.air;
-    const x = (st.reach + pad) * box.s;
-    const above = (FLOOR - st.top + pad) * box.s;
+    const x = (Math.max(st.reach, st.layer?.reach ?? 0) + pad) * box.s;
+    const above = (FLOOR - st.top + (st.layer?.rise ?? 0) + pad) * box.s;
     const below = Math.max(9, 5 + st.reach * 0.3) * box.s;
     const w = Math.ceil(x * 2);
     const hh = Math.ceil(above + below);
@@ -1997,7 +2007,7 @@ void main() {
       // Standing and breathing it needs 30 pictures a second, not one with every beat of the screen: each of them makes the
       // graphics card draw the whole window again, glass and all. Turned by hand, walking, playing an emote or looking
       // after the mouse: up to 75.
-      const calm = !st.dragging && !st.back && Math.abs(st.push) < 0.0004 && !st.emote && st.pose !== 'walk' && now - mouse.at > 1500;
+      const calm = !st.dragging && !st.back && Math.abs(st.push) < 0.0004 && !st.emote && st.pose !== 'walk' && !st.layer?.leaping && now - mouse.at > 1500;
       if (st.painted && now - st.shown < (calm ? 31 : 12.5)) continue;
       st.shown = now;
       st.t0 ||= now - STILL;
@@ -2042,7 +2052,9 @@ void main() {
   function drift(st) {
     if (!st.anchored) return;
     const t = document.querySelector('#scene .scene-pics')?.style.transform ?? '';
-    if (st.drift !== t) st.canvas.style.transform = st.drift = t;
+    if (st.drift === t) return;
+    st.canvas.style.transform = st.drift = t;
+    st.host.style.setProperty('--fig-drift', t || 'none'); // (what is laid round it – figurefx.js – goes along)
   }
   const resized = () => (placeHosts(), kick());
   /** Starts the loop when something on the page wants to move and nothing holds it. */
@@ -2230,6 +2242,12 @@ void main() {
         st.dirty = true;
         kick();
       },
+      /** What runs round the figure (js/figurefx.js layer()): it moves the bones and draws into the figure's own frame. null: nothing. */
+      fx(layer) {
+        st.layer = layer;
+        st.dirty = true;
+        kick();
+      },
       /** The page round it changed its size: where the feet are now. */
       layout: () => (placeHosts(), kick()),
       stop() {
@@ -2243,6 +2261,27 @@ void main() {
         if (!stages.size) rest();
       },
     };
+  }
+
+  /**
+   * One still picture of a figure that is not on the page – the player in the pictures of the entrances and of „Energia”
+   * (js/figurefx.js): { canvas, x, y, tall }: where its feet are and how tall the body is, in the canvas's own pixels. null
+   * without WebGL or without a skin. size: pixels per pixel of the skin.
+   */
+  async function still({ skin, look = {}, pose = 'stand', yaw = 0, pitch = PITCH, light = null, size = 8 }) {
+    if (!(await warm())) return null;
+    const paper = (await skinOf(skin?.src)) ?? (await skinOf(skin?.fallback));
+    if (!paper) return null;
+    const st = { pose, yaw, pitch, spin: 0, swing: 0, head: [0, 0], emote: null, near: false, pet: { x: 15, z: -3, yaw: 0.35 }, light: lightOf(light), shadow: 0, still: true, reach: 16, top: -10, low: FLOOR, air: 2 };
+    st.fig = await dress(paper, Boolean(skin.slim), look);
+    measure(st);
+    const [x, y] = [(st.reach + 1) * size, (FLOOR - st.top + 1) * size];
+    Object.assign(st, { s: size, w: Math.ceil(x * 2), h: Math.ceil(y + 6 * size), fx: x, fy: y });
+    if (!(await warm()) || !render(st, st.w, st.h, STILL)) return null;
+    const canvas = canvasOf(st.w, st.h);
+    canvas.getContext('2d').drawImage(R.canvas, 0, 0, st.w, st.h, 0, 0, st.w, st.h);
+    if (!stages.size) releaseSoon();
+    return { canvas, x, y, tall: (HEIGHT * Math.cos(pitch) * size) / (1 - (HEIGHT * Math.sin(pitch)) / FAR) };
   }
 
   /* ───────────── the selected account as it is dressed now ───────────── */
@@ -2298,7 +2337,7 @@ void main() {
 
   const debug = () => ({
     context: Boolean(R), made: stats.made, freed: stats.freed, frames: stats.frames, buildMs: stats.frames ? stats.build / stats.frames : 0, drawMs: stats.frames ? stats.draw / stats.frames : 0, card: R?.name ?? null, ...tune,
-    stages: [...stages].map((st) => ({ painted: st.painted, wears: st.fig ? [...st.fig.pieces.map((p) => `${p.slot}/${p.item.id}`), ...(st.fig.cape ? ['cape'] : []), ...(st.fig.pet ? [`pet/${st.fig.pet.item.id}`] : []), ...[st.fig.main, st.fig.off].filter(Boolean).map((i) => `${i.slot}/${i.item.id}`), ...(st.fig.trail ? ['trail'] : [])] : null, slim: st.fig?.slim ?? null, spin: st.spin, size: [st.w, st.h], corners: frameData.count })),
+    stages: [...stages].map((st) => ({ painted: st.painted, wears: st.fig ? [...st.fig.pieces.map((p) => `${p.slot}/${p.item.id}`), ...(st.fig.cape ? ['cape'] : []), ...(st.fig.pet ? [`pet/${st.fig.pet.item.id}`] : []), ...[st.fig.main, st.fig.off].filter(Boolean).map((i) => `${i.slot}/${i.item.id}`), ...(st.fig.trail ? ['trail'] : [])] : null, slim: st.fig?.slim ?? null, spin: st.spin, size: [st.w, st.h], corners: frameData.count, layer: st.layer?.debug() ?? null })),
     looping: Boolean(raf), held: held(),
     /** Where the specks of now were born: { slot: [[life, x, y, z] …] } per stage. */
     specks: [...stages].map((st) => Object.fromEntries([...(st.specks ?? [])].map(([slot, born]) => [slot, born.map((b) => [b.turnNo, ...b.at])]))),
@@ -2319,7 +2358,7 @@ void main() {
     return can;
   }
   HS.figure3d = {
-    works, mount, me, lookFrom, spot, forget, release, load, pictureBox, debug, itemOf, POSES,
+    works, mount, still, me, lookFrom, spot, forget, release, load, pictureBox, debug, itemOf, POSES,
     /** For the tests and the pictures: a fixed quality instead of the computer's own pace. */
     tune: (o) => Object.assign(tune, o, { fixed: true }),
     /** One frame's drawing measured to the end (the graphics card included): milliseconds. each(i): called after every frame (the tests look at them). */

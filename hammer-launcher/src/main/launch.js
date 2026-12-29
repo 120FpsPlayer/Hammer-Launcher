@@ -128,7 +128,11 @@ function buildLaunchOptions({ paths, instance, settings, account, versionId, jav
     maxMemory,
     minMemory: initialMemory({ preset: effectivePreset(preset, javaMajor, maxMemory), maxMemory, totalMem: totalMem ?? os.totalmem() }),
     extraJVMArgs: jvmArgs({ preset, custom, javaMajor, memoryMb: maxMemory, modCount }),
-    resolution: settings.resolution?.fullscreen ? { fullscreen: true } : { width: settings.resolution?.width ?? 1280, height: settings.resolution?.height ?? 720 },
+    // Never `fullscreen` here: with --fullscreen the game makes its first window 854 × 480 large on the whole monitor – the
+    // monitor changes its resolution for a moment, and Windows squeezes the windows of every other program to that size
+    // (the owner, 29 December). „Pełny ekran” goes into the game's options instead (services.js fullScreen): the game
+    // then opens a window and goes full screen by itself, in the desktop's own resolution.
+    resolution: { width: settings.resolution?.width ?? 1280, height: settings.resolution?.height ?? 720 },
   };
   const quickPlay = supportsQuickPlay(instance.mcVersion);
   const server = joinAddress ? parseAddress(joinAddress) : world ? null : (join ?? instance.autoJoinServer) ? parseAddress(config.server?.address) : null;

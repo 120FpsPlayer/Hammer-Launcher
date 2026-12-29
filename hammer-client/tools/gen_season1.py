@@ -402,7 +402,7 @@ def paint_neck(s, t):
 
 
 def face():
-    parts = [part('head', (0, 0, 0), box((-4, -8, -4.0), (8, 8, 0), 'mask', inflate=0.72), box((-4, -5.4, -4), (8, 1.4, 8), 'band', inflate=0.55)),
+    parts = [part('head', (0, 0, 0), box((-4, -8.2, -4.32), (8, 8, 0), 'mask', inflate=0.4), box((-4, -5.4, -4), (8, 1.4, 8), 'band', inflate=0.55)),
              part('head', (0, -3.4, -4.7), box((-1.5, -0.9, -2.0), (3, 2.2, 2.2), 'beak'), box((-0.95, -0.35, -3.3), (1.9, 1.9, 1.5), 'beak2'), box((-0.5, 0.45, -4.0), (1.0, 1.6, 1.0), 'beak3'), hide='head', rot=[10, 0, 0]),
              part('head', (0, -6.2, -4.8), box((-1.0, -1.6, -0.5), (2.0, 2.6, 0.7), 'brow'), hide='head')]
     for sgn in (-1, 1):

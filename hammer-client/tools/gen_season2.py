@@ -486,8 +486,9 @@ def back():
     parts[0].pop('hide')
     for i, (x, y, ln, th, rz, tex) in enumerate(((0, 2.4, 14.5, 2.5, 0, 'ba'), (-1.7, 3.0, 12.0, 2.2, -24, 'bb'), (1.7, 3.0, 12.8, 2.2, 22, 'bc'), (-2.6, 4.2, 9.6, 2.0, -50, 'ba'), (2.6, 4.2, 9.0, 2.0, 50, 'ba'), (-2.6, 5.8, 7.0, 1.7, -78, 'bc'), (2.6, 5.8, 7.6, 1.7, 80, 'bb'), (-1.6, 7.2, 5.4, 1.4, -128, 'ba'), (1.6, 7.2, 5.0, 1.4, 126, 'ba'), (0, 7.6, 6.2, 1.5, 180, 'bb'))):
         parts.append(spike('body', (x, y, 3.0 + 0.12 * (i % 3)), ln, th, tex, rot=(-14 if abs(rz) < 90 else 12, 0, rz), clear=True))
-    for i, (x, y, z, sz, ph) in enumerate(((-7.0, -6.5, 5.6, 1.2, 0.0), (7.6, -7.4, 5.2, 1.4, 1.9), (9.4, 3.0, 5.0, 1.0, 3.3), (-9.6, 1.8, 5.4, 1.1, 4.6))):
-        parts.append(part('body', (x, y, z), box((-sz / 2, -sz, -sz / 2), (sz, sz * 2, sz), f'loose{i % 2}'), anim='float', rate=0.9, phase=ph, clear=True, rot=[0, 30, 18]))
+    # (four short ones between them, grown out of the same root: loose pieces beside the back looked like a mistake – the owner, 29 December: nothing hangs in the air)
+    for i, (x, y, ln, rz) in enumerate(((-1.0, 3.4, 8.4, -10), (1.0, 3.4, 8.0, 11), (-2.2, 5.0, 6.4, -64), (2.2, 5.0, 6.2, 65))):
+        parts.append(spike('body', (x, y, 3.9), ln, 1.2, ('bc', 'bb')[i % 2], rot=(-24, 0, rz), clear=True))
     return {'slot': 'back', 'name': 'Kryształy na plecach', 'nameEn': 'Crystals on the back', 'density': 4, 'tall': True, 'parts': parts + lit(parts[:1])}
 
 
@@ -504,8 +505,6 @@ def paint_back(s, t):
     crystal_tex(s, 'ba', ICE, 0.42, 304, 0.88, FROST)
     crystal_tex(s, 'bb', K.blend(DEEP, TEAL, 0.5), 0.5, 307, 0.88, AURORA)
     crystal_tex(s, 'bc', K.blend(DEEP, VIOLET, 0.6), 0.5, 310, 0.88, VIOLET)
-    for i, (mat, c) in enumerate(((ICE, FROST), (K.blend(DEEP, VIOLET, 0.5), VIOLET))):
-        s.box(f'loose{i}', all=icebox(mat, 0.36, 313 + i, 3, alpha=0.88, edge=0.1, core=c))
 
 
 def hat():
@@ -514,9 +513,9 @@ def hat():
                   box((-5.3, -10.0, -5.9), (10.6, 2.0, 2.2), 'furtop'), box((-5.75, -8.5, -5.8), (1.8, 8.6, 2.1), 'furside'), box((3.95, -8.5, -5.8), (1.8, 8.6, 2.1), 'furside', mirror=True))]
     for x, ln, rz in ((0, 5.2, 0), (-1.8, 3.9, -14), (1.8, 3.9, 14), (-3.5, 2.8, -26), (3.5, 2.8, 26)):   # a diadem of ice in the fur
         parts.append(spike('head', (x, -9.9, -5.0), ln, 1.3 if x == 0 else 1.05, 'da' if x == 0 else 'db', rot=(-10, 0, rz), clear=True))
-    parts.append(part('head', (0, -9.0, -6.5), *heart3d((0, 0, 0), 2.1, 0.9, 'h'), glow=True, anim='pulse'))
+    parts.append(part('head', (0, -9.0, -6.3), *heart3d((0, 0, 0), 2.1, 0.9, 'h'), glow=True, anim='pulse'))
     for sgn in (-1, 1):
-        parts.append({'bone': 'head', 'pivot': [sgn * 1.6, 0.6, -5.2], 'anim': 'dangle', 'rate': 0.9, 'phase': 1.0 + sgn, 'boxes': [box((-0.2, 0, -0.2), (0.4, 2.6 + 0.6 * sgn, 0.4), 'cord' + ('a' if sgn > 0 else 'b')), box((-0.85, 2.4 + 0.6 * sgn, -0.85), (1.7, 1.7, 1.7), 'pom')]})
+        parts.append({'bone': 'head', 'pivot': [sgn * 4.85, 0.0, -4.8], 'anim': 'dangle', 'rate': 0.9, 'phase': 1.0 + sgn, 'boxes': [box((-0.2, 0, -0.2), (0.4, 2.6 + 0.6 * sgn, 0.4), 'cord' + ('a' if sgn > 0 else 'b')), box((-0.85, 2.4 + 0.6 * sgn, -0.85), (1.7, 1.7, 1.7), 'pom')]})
     return {'slot': 'hat', 'name': 'Śnieżny kaptur', 'nameEn': 'Snow hood', 'density': 4, 'parts': parts + lit(parts[:1])}
 
 

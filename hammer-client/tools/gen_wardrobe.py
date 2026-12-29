@@ -1204,18 +1204,19 @@ def pets():
     P['dog'] = {'name': 'Piesek', 'nameEn': 'Puppy', 'move': 'walk', 'size': 1.2, 'parts': [
         pp((0, -5, -3.5), [box((-3, -4, -1.5), (6, 5, 9), 'body'), box((-3, -4, -2.5), (6, 5, 1), 'collar', inflate=0.15)], 'body'),
         pp((0, -8.5, -4.5), [box((-3.5, -5.5, -5), (7, 6, 5), 'head'), box((-2, -2.5, -8), (4, 3, 3), 'snout'), box((-1, 0.5, -7.5), (2, 2, 1), 'tongue')], 'head', 0),
-        pp((0, -8.5, 5), [box((-1, -1, 0), (2, 2, 5), 'tail')], 'tail', 0, rot=[52, 0, 0]),
+        pp((0, -8.2, 3.6), [box((-1, -1, 0), (2, 2, 5), 'tail')], 'tail', 0, rot=[52, 0, 0]),
         leg((2, -4, -3.5), 'legFL'), leg((-2, -4, -3.5), 'legFR'), leg((2, -4, 4), 'legBL'), leg((-2, -4, 4), 'legBR'),
         pp((3.5, -13.5, -7), [box((0, 0, -1.5), (1, 5, 3), 'ear')], 'ear', 1, phase=0),
         pp((-3.5, -13.5, -7), [box((-1, 0, -1.5), (1, 5, 3), 'ear', mirror=True)], 'ear', 1, phase=1),
-        pp((0, -3.3, -6.2), [box((-1, 0, -0.5), (2, 2, 1), 'tag')], 'tail', 0),
+        # (the tag hangs on the collar: it was under the belly once, in the air between the front legs)
+        pp((0, -6.4, -6.4), [box((-1, 0, -0.5), (2, 2, 1), 'tag')], 'tail', 0),
         lids(1, (0, -8.5, -4.5), [(-3, -3.5), (1, -3.5)], -5),
     ]}
     # the panda: round and heavy – black legs, a black band over the shoulders, black ears and patches round the eyes
     P['panda'] = {'name': 'Panda', 'nameEn': 'Panda', 'move': 'walk', 'size': 1.2, 'parts': [
         pp((0, -5, -3.5), [box((-4, -5, -2), (8, 6, 10), 'body')], 'body'),
         pp((0, -9, -5), [box((-4, -6, -5), (8, 7, 6), 'head'), box((-2, -2.5, -6), (4, 2, 1), 'muzzle')], 'head', 0),
-        pp((0, -8, 8), [box((-1.5, -1.5, 0), (3, 3, 2), 'tail')], 'tail', 0),
+        pp((0, -8, 4.3), [box((-1.5, -1.5, 0), (3, 3, 2), 'tail')], 'tail', 0),
         leg((2.5, -4, -3.5), 'legFL', (3, 4, 3)), leg((-2.5, -4, -3.5), 'legFR', (3, 4, 3)), leg((2.5, -4, 5), 'legBL', (3, 4, 3)), leg((-2.5, -4, 5), 'legBR', (3, 4, 3)),
         pp((3.5, -15, -7.5), [box((-1.5, -2, -1), (3, 2, 2), 'ear')], 'ear', 1, phase=0),
         pp((-3.5, -15, -7.5), [box((-1.5, -2, -1), (3, 2, 2), 'ear')], 'ear', 1, phase=1),
@@ -1265,7 +1266,7 @@ def pets():
     ]}
     # the little robot hovers on its jet: lamps for eyes, a blinking antenna, arms that hang and trail behind
     P['robot'] = {'name': 'Robocik', 'nameEn': 'Little robot', 'move': 'fly', 'gait': 'hover', 'hover': 1.4, 'parts': [
-        pp((0, 0, 0), [box((-3, -3, -2.5), (6, 6, 5), 'body'), box((-1, 3, -1), (2, 1, 2), 'jet')], 'body'),
+        pp((0, 0, 0), [box((-3, -3, -2.5), (6, 6, 5), 'body'), box((-1, 3, -1), (2, 1, 2), 'jet'), box((-1, -3.8, -1), (2, 1, 2), 'jet')], 'body'),  # (the jet's piece again: its neck)
         pp((0, -3.5, 0), [box((-3.5, -5, -3), (7, 5, 6), 'head'), box((-0.5, -7, -0.5), (1, 2, 1), 'antenna'), box((-4.5, -3.5, -1), (1, 2, 2), 'bolt'), box((3.5, -3.5, -1), (1, 2, 2), 'bolt')], 'head', 0),
         pp((3, -2, 0), [box((0, 0, -1), (2, 4, 2), 'arm'), box((0, 4, -1), (2, 1, 2), 'claw')], 'legFL', 0),
         pp((-3, -2, 0), [box((-2, 0, -1), (2, 4, 2), 'arm', mirror=True), box((-2, 4, -1), (2, 1, 2), 'claw', mirror=True)], 'legFR', 0),
@@ -1277,7 +1278,7 @@ def pets():
     P['turtle'] = {'name': 'Żółwik', 'nameEn': 'Turtle', 'move': 'walk', 'gait': 'crawl', 'size': 1.2, 'parts': [
         pp((0, -2, 0), [box((-3, -2, -4), (6, 2, 8), 'belly'), box((-4, -5, -4.5), (8, 3, 9), 'shell'), box((-3, -6, -3.5), (6, 1, 7), 'shelltop')], 'body'),
         pp((0, -3, -4.5), [box((-2, -2.5, -4), (4, 3, 4), 'head')], 'head', 0),
-        pp((0, -2.5, 4.5), [box((-0.5, -0.5, 0), (1, 1, 2), 'tail')], 'tail', 0),
+        pp((0, -2.7, 3.8), [box((-0.5, -0.5, 0), (1, 1, 2), 'tail')], 'tail', 0),
         leg((3, -2, -3), 'legFL', (2, 2, 2)), leg((-3, -2, -3), 'legFR', (2, 2, 2)), leg((3, -2, 3), 'legBL', (2, 2, 2)), leg((-3, -2, 3), 'legBR', (2, 2, 2)),
         lids(1, (0, -3, -4.5), [(-2, -1.5), (1, -1.5)], -4, size=1),
     ]}
@@ -1532,7 +1533,7 @@ def hats():
     H['pirate'] = ('Kapelusz pirata', 'Pirate hat', [
         {'bone': 'head', 'pivot': [0, 0, 0], 'boxes': [box((-5, -9.2, -5), (10, 1, 10), 'brim'), box((-4, -12.2, -4), (8, 3, 8), 'crown'),
                                                          box((-6, -14.2, -5.8), (12, 5, 1), 'flap'), box((-6, -13.2, 4.8), (12, 4, 1), 'flapback')]},
-        moving((4, -13, 3.5), [box((3.5, -19, 3), (2, 6, 1), 'feather')], 'dangle', rate=0.45),
+        moving((4, -11.6, 3.5), [box((3.5, -17.6, 3), (2, 6, 1), 'feather')], 'dangle', rate=0.45),
     ])
     # a chef's tall white hat
     H['chef'] = ('Czapka kucharza', 'Chef hat', hat(
@@ -1543,10 +1544,10 @@ def hats():
                                                          box((-4, -13.2, -4), (8, 4, 8), 'crown'), box((-4, -10.4, -4), (8, 1, 8), 'ribbon', inflate=0.15), box((-1, -11, -4.6), (2, 2, 1), 'badge')]},
         glint((0, -10.2, -4.9), 0.7, 1.7),
     ])
-    # a winter hat with a turned-up rim and a pom-pom that swings
+    # a winter hat with a turned-up rim and a pom-pom that swings (like every hat it ends over the eyes)
     H['beanie'] = ('Czapka z pomponem', 'Bobble hat', [
-        {'bone': 'head', 'pivot': [0, 0, 0], 'boxes': [box((-4, -8, -4), (8, 3, 8), 'knit', inflate=0.7), box((-4, -6, -4), (8, 2, 8), 'fold', inflate=1.0)]},
-        moving((0, -9, 0), [box((-1.5, -12, -1.5), (3, 3, 3), 'pompom')], 'dangle', rate=0.4),
+        {'bone': 'head', 'pivot': [0, 0, 0], 'boxes': [box((-4, -8.3, -4), (8, 2, 8), 'knit', inflate=0.7), box((-4, -7.5, -4), (8, 2, 8), 'fold', inflate=0.95)]},
+        moving((0, -9, 0), [box((-1.5, -11.9, -1.5), (3, 3, 3), 'pompom')], 'dangle', rate=0.4),
     ])
     # a cap in four colours with a propeller that spins on top
     H['propeller'] = ('Czapka ze śmigłem', 'Propeller cap', [
@@ -1675,25 +1676,27 @@ def paint_hat(iid, px, areas, k):
 # ───────────────────────────── the face, the back, an aura ─────────────────────────────
 def faces_items():
     F = {}
-    lens_l, lens_r = box((-3.5, -5, -4.5), (3, 2, 0), 'lens'), box((0.5, -5, -4.5), (3, 2, 0), 'lens')
-    frame = [box((-4.5, -5.5, -4.6), (9, 3, 0), 'frame'), box((-4.6, -5, -4.5), (0, 1, 5), 'temple'), box((4.6, -5, -4.5), (0, 1, 5), 'temple')]
+    lens_l, lens_r = box((-3.5, -5, -4.59), (3, 2, 0), 'lens'), box((0.5, -5, -4.59), (3, 2, 0), 'lens')
+    # (the frame a hair in front of the lenses, the temples reach it: nothing in one place with the skin's second layer)
+    frame = [box((-4.5, -5.5, -4.68), (9, 3, 0), 'frame'), box((-4.58, -5, -4.68), (0, 1, 5), 'temple'), box((4.58, -5, -4.68), (0, 1, 5), 'temple')]
     # round glasses: a thin gold frame, see-through lenses with a streak of light
     F['glasses'] = ('Okulary', 'Glasses', [{'bone': 'head', 'pivot': [0, 0, 0], 'boxes': frame}, {'bone': 'head', 'pivot': [0, 0, 0], 'clear': True, 'boxes': [lens_l, lens_r]}])
     # sunglasses: black lenses with a shine
     F['sunglasses'] = ('Okulary przeciwsłoneczne', 'Sunglasses', [{'bone': 'head', 'pivot': [0, 0, 0], 'boxes': frame}, G.glint((-2, -4.6, -4.9), 0.5, 2.2)])
     # a ninja's mask over the nose and the mouth, tied at the back – the ends of the knot flutter
     F['ninjamask'] = ('Maska ninja', 'Ninja mask', [
-        {'bone': 'head', 'pivot': [0, 0, 0], 'boxes': [box((-4, -4, -4), (8, 4, 8), 'mask', inflate=0.35), box((-1, -3.5, 4.3), (2, 2, 1), 'knot')]},
-        piece('head', (0.5, -3, 5), [box((0, -3, 5), (1, 4, 0), 'tie')], 'dangle', rate=0.8, rot=[20, 0, -14]),
-        piece('head', (-0.5, -3, 5), [box((-1, -3, 5), (1, 5, 0), 'tie')], 'dangle', rate=1.0, phase=1.4, rot=[26, 0, 12]),
+        # (from under the eyes to the chin – it covered the eyes and hung over the chin; the owner, 29 December: smaller masks)
+        {'bone': 'head', 'pivot': [0, 0, 0], 'boxes': [box((-4, -3, -4), (8, 2.5, 8), 'mask', inflate=0.27), box((-1, -2.8, 4.2), (2, 2, 1), 'knot')]},
+        piece('head', (0.5, -2.2, 4.9), [box((0, -2.2, 4.9), (1, 4, 0), 'tie')], 'dangle', rate=0.8, rot=[20, 0, -14]),
+        piece('head', (-0.5, -2.2, 4.9), [box((-1, -2.2, 4.9), (1, 5, 0), 'tie')], 'dangle', rate=1.0, phase=1.4, rot=[26, 0, 12]),
     ])
     # a bandana over the face: red with white dots, its point hanging down over the chin
     F['bandana'] = ('Bandana', 'Bandana', [
-        {'bone': 'head', 'pivot': [0, 0, 0], 'boxes': [box((-4, -4, -4), (8, 3, 8), 'cloth', inflate=0.4), box((-3, -1.4, -4.45), (6, 2, 0), 'point'), box((-1, -3.5, 4.4), (2, 2, 1), 'knot')]},
+        {'bone': 'head', 'pivot': [0, 0, 0], 'boxes': [box((-4, -3, -4), (8, 2, 8), 'cloth', inflate=0.32), box((-3, -1, -4.4), (6, 2, 0), 'point'), box((-1, -2.9, 4.2), (2, 2, 1), 'knot')]},
     ])
     # an eye patch on a strap
     F['eyepatch'] = ('Opaska pirata', 'Eye patch', [
-        {'bone': 'head', 'pivot': [0, 0, 0], 'boxes': [box((-4, -5.5, -4), (8, 1, 8), 'strap', inflate=0.3), box((0.5, -5.5, -4.75), (3, 3, 0), 'patch')]},
+        {'bone': 'head', 'pivot': [0, 0, 0], 'boxes': [box((-4, -5.5, -4), (8, 1, 8), 'strap', inflate=0.3), box((0.5, -5.5, -4.62), (3, 3, 0), 'patch')]},
     ])
     # a visor of light across the eyes: a bright band with a spot that runs along it
     F['cybervisor'] = ('Cyber wizjer', 'Cyber visor', [

@@ -552,6 +552,7 @@
     "Odbierz": "Redeem",
     "przedmiotów": "items",
     "Koło emotek w grze": "The emote wheel in the game",
+    "Graffiti w grze": "Graffiti in the game",
     "Tu pojawią się przedmioty z kodów. Działają bez Hammer+ – część z nich to edycje OG z numerem.": "Items from codes show up here. They work without Hammer+ – some are numbered OG editions.",
     "na zawsze": "forever",
     "Moje zrzuty": "My screenshots",
@@ -4629,7 +4630,7 @@
     { "in": ".shop-page, .shop-hall, .sn-page", "strings": { "Odbierz": "Claim" } },
     { "in": ".palette", "strings": { "Strona": "Page" } },
     { "in": ".hcos.spr, .k-spray", "strings": { "Młotek": "Hammer", "Kotek": "Kitty" } },
-    { "in": ".hcos.ent, .k-entrance", "strings": { "Piorun": "Lightning" } }
+    { "in": ".hcos.ent, .k-entrance, [data-strip^='entrance/']", "strings": { "Piorun": "Lightning" } }
   ],
   "plurals": [
     { "pl": ["włączony", "włączone", "włączonych"], "en": ["on", "on"] },

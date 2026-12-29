@@ -55,6 +55,7 @@
       "launcher.config.json",
       "package.json",
       "!**/*.map",
+      "!src/renderer/assets/entrances/*.png",
       "!node_modules/now-playing-media/dist",
       "!node_modules/now-playing-media/prebuilds/*/*-sidecar*",
       "!node_modules/now-playing-media/prebuilds/{linux,darwin}-*",

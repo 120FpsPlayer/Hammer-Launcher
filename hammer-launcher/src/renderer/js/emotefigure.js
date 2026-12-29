@@ -1,6 +1,6 @@
 'use strict';
 /* HS.emoteFigure – the player's own skin really doing an emote (Sklep: the window and the tiles of an emote; Szafa →
-   „Emotki”). A duo emote shows two figures: the player and „Hammer Bot”, the launcher's own robot.
+   Styl → „Emotki”). A duo emote shows two figures: the player and „Hammer Bot”, the launcher's own robot.
 
    The motion is the game's, not written a second time: assets/emotes/rigs.js holds every emote sampled from Hammer
    Client's own code (hammer-client … core/EmoteBakeTest.java writes it and fails when it is out of date) – per frame
