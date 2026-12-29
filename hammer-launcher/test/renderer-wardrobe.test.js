@@ -746,6 +746,13 @@ ui('Sezon: the rail opens it; the track with two paths, what waits is taken with
     await until((keys) => HS.figure3d.debug().stages.some((s) => keys.every((k) => s.wears?.includes(k))), prize);
     // the track came to the level one is on
     assert.ok(await page.evaluate(() => { const t = document.querySelector('.sn-track').getBoundingClientRect(); const c = document.querySelector('.sn-col.here').getBoundingClientRect(); return c.left > t.left && c.right < t.right; }));
+    // the two prizes beside the figure stand whole in the page – also in a narrower window
+    for (const width of [1366, 1280]) {
+      await page.setViewportSize({ width, height: 800 });
+      await until((w) => innerWidth === w && [...document.querySelectorAll('.sn-prize')].length === 2, width);
+      await until(() => { const p = document.querySelector('.sn-page').getBoundingClientRect(); return [...document.querySelectorAll('.sn-prize .plate')].every((el) => { const r = el.getBoundingClientRect(); return r.left >= p.left && r.right <= p.right; }); });
+    }
+    await page.setViewportSize({ width: 1366, height: 768 });
     // the free path: taken ones have a tick, one is open – a click takes it
     assert.equal(await page.locator('.sn-slot.free.taken .ok-dot').count(), 5);
     assert.equal(await page.locator('.sn-slot.open').count(), 1);

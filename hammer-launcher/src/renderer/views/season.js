@@ -293,7 +293,8 @@
         const spot = el && HS.scene?.figure(sceneNow(), where);
         if (!spot || !window.HS_SCENES?.[sceneNow()]?.figures?.[where]) continue;
         const box = page.getBoundingClientRect();
-        Object.assign(el.style, { left: `${Math.round(spot.x - box.left - 95)}px`, right: 'auto', bottom: 'auto', top: `${Math.round(spot.y - box.top - 196)}px` });
+        // (in a narrow window a side podium stands half behind the edge: its prize stays whole)
+        Object.assign(el.style, { left: `${Math.round(Math.min(box.width - 194, Math.max(4, spot.x - box.left - 95)))}px`, right: 'auto', bottom: 'auto', top: `${Math.round(spot.y - box.top - 196)}px` });
       }
     }
     function drawPrizes(s, me) {
