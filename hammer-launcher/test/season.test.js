@@ -9,9 +9,13 @@ const { EventEmitter } = require('node:events');
 const { createSeason, cleanState, REPORT_MS } = require('../src/main/season');
 
 const FROM = Date.UTC(2026, 11, 31, 23);
-const levels = Array.from({ length: 30 }, (_, i) => ({ level: i + 1, free: i % 3 ? null : { type: 'hammers', amount: 20 }, plus: i === 29 ? { type: 'thing', key: 'wings/s1phoenix', kind: 'wings', id: 's1phoenix', name: 'Skrzydła Feniksa' } : { type: 'hammers', amount: 30 } }));
-const SEASON = { n: 1, name: 'Kuźnia Feniksa', line: 'Piec znowu płonie.', theme: 'phoenix', colors: ['#ffb347', '#ff4d1f'], from: FROM, until: FROM + 31 * 864e5, minutesPerLevel: 30, maxPerDay: 3, levels };
-const ME = { level: 4, minutes: 12, today: 1, todayMinutes: 42, todayMax: 90, plus: false, claimed: { free: [1], plus: [] }, waiting: 1, locked: 4 };
+const levels = Array.from({ length: 30 }, (_, i) => ({ level: i + 1, free: i % 3 ? [] : [{ type: 'hammers', amount: 20 }], plus: i === 29 ? [{ type: 'thing', key: 'wings/s1phoenix', kind: 'wings', id: 's1phoenix', name: 'Skrzydła Feniksa' }, { type: 'hammers', amount: 500 }] : [{ type: 'hammers', amount: 30 }] }));
+const XP = { level: 1000, daily: [{ minutes: 10, xp: 200 }, { minutes: 20, xp: 250 }, { minutes: 30, xp: 300 }, { minutes: 60, xp: 550 }], every: { minutes: 30, xp: 400 }, dayMinutes: 480, hammers: 50, zloty: 50, shopMax: 5000, plus: 10 };
+const SEASON = { n: 1, name: 'Kuźnia Feniksa', line: 'Piec znowu płonie.', theme: 'phoenix', colors: ['#ffb347', '#ff4d1f'], from: FROM, until: FROM + 31 * 864e5, xp: XP, levels };
+const ME = {
+  level: 4, xp: 640, need: 360, total: 4640, today: 1150, minutes: 42, daily: XP.daily.map((d) => ({ ...d, done: d.minutes <= 30 })), every: { minutes: 30, xp: 400, left: 18 }, shop: { got: 150, max: 5000 },
+  gains: [{ at: FROM + 5, xp: 300, why: 'daily', minutes: 30 }, { at: FROM + 4, xp: 150, why: 'hammers' }], bonus: 0, plus: false, claimed: { free: [1], plus: [] }, waiting: 1, locked: 4,
+};
 
 /** A launcher with one account, a clock and timers of its own, and a website that answers from `site`. */
 function make({ site = {}, account = { id: 'a1' }, accountOf } = {}) {
@@ -24,7 +28,7 @@ function make({ site = {}, account = { id: 'a1' }, accountOf } = {}) {
     if (site.fail) throw Object.assign(new Error('offline'), { status: site.fail === true ? 0 : site.fail });
     if (path === '/season') return { now: t.now + 3000, season: SEASON, next: { n: 2, name: 'Lodowe Serce', from: SEASON.until }, me: { ...ME } };
     if (path === '/season/play') return { me: { ...ME, ...site.me } };
-    return { got: site.got ?? [levels[3].free], me: { ...ME, claimed: { free: [1, 4], plus: [] }, waiting: 0 }, hammers: 1670 };
+    return { got: site.got ?? levels[3].free, me: { ...ME, claimed: { free: [1, 4], plus: [] }, waiting: 0 }, hammers: 1670 };
   };
   const season = createSeason({ call, account: () => who.account, accountOf, games, emit: (channel, payload) => t.events.push([channel, payload]), onGot: async (got) => t.got.push(got), pictureOf: async () => Buffer.from('png'), now: () => t.now, timers: { setTimeout: (fn, ms) => (t.timers.push([fn, ms, t.now + ms]), t.timers.at(-1)), clearTimeout: (timer) => t.timers.includes(timer) && t.timers.splice(t.timers.indexOf(timer), 1) } });
   /** The clock goes on and the next beat comes. */
@@ -40,11 +44,18 @@ function make({ site = {}, account = { id: 'a1' }, accountOf } = {}) {
 test('the answer is checked: thirty levels, the rewards by kind, what is broken is left out', () => {
   const st = cleanState({ now: 5, season: { ...SEASON, theme: 'x', colors: ['red', '#ffffff'], levels: [{ level: 2, free: { type: 'thing', key: '../x' }, plus: { type: 'item', key: 'item/0123456789', name: '  Peleryna\u0007 X ', picture: '/api/launcher/items/0123456789abcdef.png' } }, { level: 99 }] }, next: { n: 2, name: 'Lodowe Serce', from: 9 }, me: { ...ME, claimed: { free: [1, 1, 40, 'x'], plus: null } } });
   assert.equal(st.season.levels.length, 30);
-  assert.deepEqual(st.season.levels[1], { level: 2, free: null, plus: { type: 'item', key: 'item/0123456789', kind: 'item', id: '0123456789', name: 'Peleryna X', picture: '/api/launcher/items/0123456789abcdef.png' } });
+  assert.deepEqual(st.season.levels[1], { level: 2, free: [], plus: [{ type: 'item', key: 'item/0123456789', kind: 'item', id: '0123456789', name: 'Peleryna X', picture: '/api/launcher/items/0123456789abcdef.png' }] });
+  // up to three rewards in a place, in their order; a broken one between them is left out
+  const many = cleanState({ now: 5, season: { ...SEASON, levels: [{ level: 1, free: [{ type: 'hammers', amount: 5 }, { type: 'x' }, { type: 'thing', key: 'pet/fox', name: 'Lisek' }, { type: 'hammers', amount: 7 }], plus: [] }] }, me: null }).season.levels[0];
+  assert.deepEqual([many.free.map((r) => r.key ?? r.amount), many.plus], [[5, 'pet/fox'], []]);
+  // XP: the season's numbers, the player's own – and nothing that is no number
+  assert.deepEqual([st.season.xp, st.me.xp, st.me.need, st.me.daily.map((d) => d.done), st.me.every.left, st.me.shop, st.me.gains.length], [XP, 640, 360, [true, true, true, false], 18, { got: 150, max: 5000 }, 2]);
+  const odd = cleanState({ now: 5, season: { ...SEASON, xp: { level: 0, daily: [{ minutes: 'x', xp: 5 }], every: null, plus: -1 } }, me: { level: 3, xp: '640', daily: 7, every: { minutes: 30, xp: 400, left: null }, gains: [{ at: 1, xp: 5, why: 'magic' }] } });
+  assert.deepEqual([odd.season.xp.level, odd.season.xp.daily, odd.season.xp.every, odd.me.xp, odd.me.daily, odd.me.every, odd.me.gains], [1000, [], { minutes: 30, xp: 0 }, 0, [], { minutes: 30, xp: 400, left: null }, []]);
   // an item on a code that shows a thing the launcher knows: what it is and what it looks like are two things
-  const item = cleanState({ now: 5, season: { ...SEASON, levels: [{ level: 1, plus: { type: 'item', key: 'item/0123456789', name: 'OG Skrzydła', kind: 'wings', id: 'angel', picture: null } }] }, me: null }).season.levels[0].plus;
+  const item = cleanState({ now: 5, season: { ...SEASON, levels: [{ level: 1, plus: { type: 'item', key: 'item/0123456789', name: 'OG Skrzydła', kind: 'wings', id: 'angel', picture: null } }] }, me: null }).season.levels[0].plus[0];
   assert.deepEqual(item, { type: 'item', key: 'item/0123456789', kind: 'item', id: '0123456789', name: 'OG Skrzydła', look: { kind: 'wings', id: 'angel' } });
-  assert.deepEqual([st.season.theme, st.season.colors, st.season.levels[0].plus], ['plain', ['#ffb45e', '#ff6a2b'], null]);
+  assert.deepEqual([st.season.theme, st.season.colors, st.season.levels[0].plus], ['plain', ['#ffb45e', '#ff6a2b'], []]);
   assert.deepEqual(st.me.claimed, { free: [1], plus: [] });
   assert.equal(cleanState({ error: 'x' }), null, 'a website from before the seasons');
   assert.deepEqual(cleanState({ now: 1, season: null, next: { n: 1, name: 'Kuźnia Feniksa', from: FROM }, me: null }), { now: 1, season: null, next: { n: 1, name: 'Kuźnia Feniksa', from: FROM }, me: null, last: null });
@@ -55,7 +66,7 @@ test('refresh keeps the answer per account, with the website\'s clock; no accoun
   assert.equal(season.state(), null);
   const st = await season.refresh();
   assert.equal(st.skew, 3000);
-  assert.equal(season.state().season.levels[29].plus.key, 'wings/s1phoenix');
+  assert.equal(season.state().season.levels[29].plus[0].key, 'wings/s1phoenix');
   assert.deepEqual(t.events.map((e) => e[0]), ['season:update']);
   who.account = { id: 'b2' };
   assert.equal(season.state(), null, 'the other account was not asked about yet');

@@ -19,6 +19,7 @@ const webStore = require('../src/web/store');
 const webAuth = require('../src/web/discord');
 const shop = require('../src/web/shop');
 const seasons = require('../src/web/seasons');
+const xp = require('../src/web/seasonxp');
 const { env } = require('../src/env');
 const { createWebServer } = require('../src/web/server');
 
@@ -47,7 +48,7 @@ function seed() {
   const fill = (n, count, levelOf, when) => {
     seasons.current(when);
     const people = (webStore.shop(true).seasons.players[n] ??= {});
-    for (let i = 1; i <= count; i += 1) people[mc(i)] = { nick: `Gracz${i}`, s: levelOf(i) * 1800, d: null, t: 0, at: when, p: i % 3 === 0, f: [], g: [] };
+    for (let i = 1; i <= count; i += 1) people[mc(i)] = { nick: `Gracz${i}`, x: levelOf(i) * 1000, s: 0, d: null, t: 0, b: [], y: 0, r: 0, m: 0, z: [], at: when, p: i % 3 === 0, f: [], g: [] };
   };
   fill(1, 40, (i) => (i % 5 === 0 ? 30 : i % 30), at('2027-01-20T12:00:00+01:00'));
   fill(2, 25, (i) => i % 12, NOW);
@@ -100,7 +101,7 @@ test('/admin → „Sezony” in a real browser at 1366 and 390 px', { skip: !pw
     // what runs now: the head, the numbers, 30 levels with both paths
     const now = page.locator('#sezony-now');
     await now.locator('.sz-level').nth(29).waitFor();
-    assert.match(await now.textContent(), /Teraz trwa.*zostało 16 dni.*SEZON2.*Lodowe Serce.*Trwa.*luty 2027 · Mróz skuł cały świat.*25graczy w tym sezonie.*30 min/s);
+    assert.match(await now.textContent(), /Teraz trwa.*zostało 16 dni.*SEZON2.*Lodowe Serce.*Trwa.*luty 2027 · Mróz skuł cały świat.*25graczy w tym sezonie.*1000 XP.*na poziom; przy 90 min dziennie cały sezon w 12 dni/s);
     assert.equal(await now.locator('.sz-slot').count(), 60);
     assert.match(await now.locator('.sz-level[data-level="11"]').textContent(), /11.*Serce w lodzie.*👥 2/s);
     assert.match(await now.locator('.sz-level[data-level="1"]').textContent(), /Biały wilk.*odebrało 13.*odebrało 4.*👥 23/s);
@@ -111,7 +112,7 @@ test('/admin → „Sezony” in a real browser at 1366 and 390 px', { skip: !pw
     // its own form: the levels somebody has reached are locked, the ones above change
     await now.getByRole('button', { name: 'Edytuj' }).click();
     const form = page.locator('#sezony-form');
-    const spot = (level, pathOf) => form.locator(`.sz-level[data-level="${level}"] [data-path="${pathOf}"]`);
+    const spot = (level, pathOf, at = 0) => form.locator(`.sz-level[data-level="${level}"] [data-path="${pathOf}"][data-at="${at}"]`);
     assert.deepEqual([await spot(11, 'plus').isDisabled(), await spot(12, 'plus').isDisabled()], [true, false]);
     assert.match(await page.locator('#sezony-form-note').textContent(), /Ten sezon już trwa/);
     await spot(13, 'plus').click();
@@ -123,7 +124,7 @@ test('/admin → „Sezony” in a real browser at 1366 and 390 px', { skip: !pw
     assert.match(await spot(13, 'plus').textContent(), /75 🔨/);
     await page.locator('#sezony-save').click();
     await toast('Zapisane: Sezon 2 „Lodowe Serce”.');
-    assert.equal(seasons.season(2).levels[12][1].amount, 75);
+    assert.equal(seasons.season(2).levels[12][1][0].amount, 75);
     assert.match(logs.at(-1), /🏅 Zmieniony \*\*Sezon 2 „Lodowe Serce”\*\* \(luty 2027\)/);
 
     // „Zmień daty” on the running one: only its end moves – with the calendar, which opens above the window
@@ -168,7 +169,7 @@ test('/admin → „Sezony” in a real browser at 1366 and 390 px', { skip: !pw
     await shot('sezony-mlotki', '#sezony-coins');
     await page.locator('#sezony-coins-yes').click();
     await toast('Kto już je odebrał, dostał dopłatę');
-    assert.deepEqual([seasons.season(2).levels[2][0].amount, seasons.season(2).levels[28][1].amount], [25, 100]);
+    assert.deepEqual([seasons.season(2).levels[2][0][0].amount, seasons.season(2).levels[28][1][0].amount], [25, 100]);
     assert.match(logs.at(-1), /– nagrody · dopłata dla graczy: \d+ 🔨/);
     await narrow('dates and młotki');
 
@@ -192,12 +193,12 @@ test('/admin → „Sezony” in a real browser at 1366 and 390 px', { skip: !pw
     await pick.locator('.gw-thing[data-key="wings/s3manta"]').click();
     await page.locator('#sezony-name').fill('Królestwo Głębin II');
     assert.match(await page.locator('#sezony-preview').textContent(), /SEZON 3.*Królestwo Głębin II/s);
-    assert.match(await page.locator('#sezony-math').textContent(), /Cały sezon to 15 godzin gry\. Przy 90 min dziennie da się go skończyć w 10 dni\./);
+    assert.match(await page.locator('#sezony-math').textContent(), /^Cały sezon to 18 godzin gry\. Przy 90 min dziennie da się go skończyć w 12 dni \(z Hammer\+ w 11 dni\)\. Razem 30\s?000 XP; kto gra 30 min dziennie, potrzebuje 27 dni\.$/);
     await narrow('the form');
     await shot('sezony-edycja', '#sezony-form');
     await page.locator('#sezony-save').click();
     await toast('Królestwo Głębin II');
-    assert.deepEqual([seasons.season(3).name, seasons.season(3).levels[29][1].key, seasons.season(3).levels[1][1].key], ['Królestwo Głębin II', 'hat/crown', 'wings/s3manta']);
+    assert.deepEqual([seasons.season(3).name, seasons.season(3).levels[29][1][0].key, seasons.season(3).levels[1][1][0].key], ['Królestwo Głębin II', 'hat/crown', 'wings/s3manta']);
     await march.getByRole('button', { name: 'Cofnij zmiany' }).click();
     assert.match(await page.locator('#confirm-text').textContent(), /będzie znów taki, jak był przygotowany/);
     await page.locator('#confirm-yes').click();
@@ -211,21 +212,46 @@ test('/admin → „Sezony” in a real browser at 1366 and 390 px', { skip: !pw
     assert.match(await page.locator('#sezony-error').textContent(), /Nazwij sezon/);
     await page.locator('#sezony-name').fill('Kwitnąca Wiosna');
     await page.locator('#sezony-line').fill('Zakwitły wiśnie.');
-    await page.locator('#sezony-minutes').fill('3');
+    await page.locator('#sezony-xp [data-xp="level"]').fill('3');
     await page.locator('#sezony-save').click();
-    await page.locator('#sezony-error', { hasText: 'Minuty na poziom: liczba od 5 do 240.' }).waitFor();
-    assert.deepEqual([seasons.season(4).name, seasons.season(4).maxPerDay], ['Sezon 4', 3], 'not before it is right');
-    await page.locator('#sezony-minutes').fill('30');
-    await page.locator('#sezony-day').fill('4');
+    await page.locator('#sezony-error', { hasText: 'XP na poziom: liczba od 100 do 20000.' }).waitFor();
+    assert.deepEqual([seasons.season(4).name, seasons.season(4).xp.level], ['Sezon 4', 1000], 'not before it is right');
+    await page.locator('#sezony-xp-standard').click();
+    assert.equal(await page.locator('#sezony-xp [data-xp="level"]').inputValue(), '1000');
+    await page.locator('#sezony-xp [data-xp="each"]').fill('700');
+    // (the page counts like the website)
+    const rules = { ...xp.rulesOf(null), each: 700 };
+    assert.ok((await page.locator('#sezony-math').textContent()).includes(`da się go skończyć w ${xp.daysAt(rules, 90)} dni (z Hammer+ w ${xp.daysAt(rules, 90, { plus: true })} dni)`));
     await spot(1, 'free').click();
     await pick.locator('[data-kind="none"]').click();
     await spot(5, 'free').click();
     await pick.locator('[data-kind="thing"]').click();
     await page.locator('#sezony-pick-search').fill('kaczuszka');
     await pick.locator('.gw-thing[data-key="pet/duck"]').click();
+    // the second and the third reward of the same place – the button says which, after the third there is none
+    const add = form.locator('[data-add="free5"]');
+    assert.equal(await add.textContent(), '+ druga');
+    await add.click();
+    assert.equal(await page.locator('#sezony-pick-title').textContent(), 'Poziom 5 – za darmo, druga nagroda');
+    await page.locator('#sezony-pick-amount').fill('35');
+    await pick.getByRole('button', { name: 'Wstaw' }).click();
+    assert.equal(await add.textContent(), '+ trzecia');
+    await add.click();
+    await page.locator('#sezony-pick-amount').fill('5');
+    await pick.getByRole('button', { name: 'Wstaw' }).click();
+    assert.equal(await add.count(), 0);
+    assert.match(await spot(5, 'free', 1).textContent(), /35 🔨/);
+    // golden: a second one in, and out again
+    await form.locator('[data-add="plus5"]').click();
+    await pick.getByRole('button', { name: 'Wstaw' }).click();
+    await spot(5, 'plus', 1).click();
+    await pick.locator('[data-kind="none"]').click();
+    assert.equal(await spot(5, 'plus', 1).count(), 0);
+    await narrow('three rewards in a place');
+    await shot('sezony-trzy', '#sezony-levels');
     await page.locator('#sezony-save').click();
     await toast('Zapisane: Sezon 4 „Kwitnąca Wiosna”.');
-    assert.deepEqual([seasons.isReady(4), seasons.season(4).maxPerDay, seasons.season(4).levels[4][0]], [true, 4, { type: 'thing', key: 'pet/duck' }]);
+    assert.deepEqual([seasons.isReady(4), seasons.season(4).xp.each, seasons.season(4).levels[4][0]], [true, 700, [{ type: 'thing', key: 'pet/duck' }, { type: 'hammers', amount: 35 }, { type: 'hammers', amount: 5 }]]);
     assert.match(await page.locator('.sz-card[data-season="4"]').textContent(), /Kwitnąca Wiosna.*Twój.*kwiecień 2027/s);
 
     // the archive: January with all of it, one thing into the Sklep and out again

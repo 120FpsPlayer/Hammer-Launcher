@@ -1101,6 +1101,14 @@ label.check.gw-premium b { color: #6ee7a7; }
 .sz-coin-all { margin-right: auto; gap: 6px; }
 .sz-bar { height: 10px; border-radius: 99px; background: #0000004d; border: 1px solid #ffffff14; overflow: hidden; }
 .sz-bar span { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--sz-b), var(--sz-a)); box-shadow: 0 0 14px var(--sz-a); }
+.sz-xp { display: grid; gap: 12px; padding: 14px; border: 1px solid color-mix(in srgb, var(--sz-a) 34%, transparent); border-radius: 16px; background: radial-gradient(80% 160px at 100% 0%, color-mix(in srgb, var(--sz-b) 18%, transparent), transparent), #0000001f; }
+.sz-xp .row h3 { margin: 0; }
+.sz-xp-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; align-items: start; }
+.sz-xp-grid section { display: grid; gap: 9px; min-width: 0; padding: 11px 12px 12px; border: 1px solid #ffffff14; border-radius: 13px; background: #0000002e; }
+.sz-xp-grid section > b { color: var(--sz-a); font-size: 13px; }
+.sz-xp-grid label { font-size: 12px; }
+@media (max-width: 1100px) { .sz-xp-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .sz-xp-grid { grid-template-columns: minmax(0, 1fr); } }
 .sz-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; }
 .sz-legend .free::before, .sz-legend .gold::before { content: ""; display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 3px; background: #ffffff33; }
 .sz-legend .gold::before { background: var(--gold); box-shadow: 0 0 8px var(--gold); }
@@ -1125,6 +1133,15 @@ button.sz-slot:disabled { opacity: .55; cursor: not-allowed; }
 .sz-slot .gw-pic { width: 40px; height: 40px; }
 .sz-slot .gw-pic.plate { width: 92px; max-width: 100%; height: 34px; }
 .sz-name { display: -webkit-box; overflow: hidden; max-width: 100%; font-size: 11px; font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+/* the second and the third reward of a place: a low strip under the first one, and the button that adds them */
+.sz-slot.more { display: flex; align-items: center; justify-content: flex-start; gap: 6px; height: 40px; padding: 4px 6px; text-align: left; }
+.sz-slot.more .gw-pic { flex: none; width: 28px; height: 28px; }
+.sz-slot.more .gw-pic.icon { font-size: 17px; }
+.sz-slot.more .gw-pic.plate { width: 40px; height: 20px; }
+.sz-slot.more .sz-name { font-size: 10.5px; }
+.sz-add { width: 100%; padding: 4px 2px; border: 1px dashed #ffffff2e; border-radius: 8px; background: none; color: var(--soft); font: inherit; font-size: 10.5px; font-weight: 700; cursor: pointer; }
+.sz-add.gold { border-color: #ffd16659; color: var(--gold); }
+.sz-add:hover, .sz-add:focus-visible { border-color: var(--accent); color: #fff; background: #ffb45e1f; }
 .sz-got { font-size: 10.5px; text-align: center; color: var(--soft); font-variant-numeric: tabular-nums; }
 .sz-got.zero { color: var(--muted); opacity: .7; }
 .sz-shelf { padding: 2px 4px; border-radius: 7px; background: #ffd1661f; color: var(--gold); font-size: 10.5px; font-weight: 700; text-align: center; }

@@ -459,10 +459,11 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     onChange: () => lookToGames(),
     // Hammer+ bought in „Hammer+ i młotki” (a plan or an offer): its code comes now, not with the six-hour round
     onPlus: () => refreshPlus({ force: true }),
+    onXp: () => season.refresh(),
     now,
   });
   // Przekuwanie (reforge.js): an own colour, a glow, specks and an engraved word on what one has for good.
-  const reforge = createReforge({ dir: path.join(root, 'items'), call: (...args) => social.call(...args), account: () => selectedAccount(), emit, onChange: () => lookToGames(), onPaid: () => hammers.refresh(), now });
+  const reforge = createReforge({ dir: path.join(root, 'items'), call: (...args) => social.call(...args), account: () => selectedAccount(), emit, onChange: () => lookToGames(), onPaid: () => Promise.all([hammers.refresh(), season.refresh()]), now });
   // Sezon (season.js): 30 levels a month won by playing. What is taken is held like a bought thing.
   const season = createSeason({
     call: (...args) => social.call(...args),

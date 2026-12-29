@@ -1145,6 +1145,20 @@ ui('Tab goes round inside an open window, also backwards; under a big screenshot
       await page.keyboard.press('Shift+Tab');
       assert.ok(await inside(), 'Shift+Tab stays inside too');
     }
+    // a slow computer: a window's „keyboard here” comes only after another one has opened over it – and leaves that one alone
+    assert.equal(await page.evaluate(() => {
+      const real = window.setTimeout;
+      const late = [];
+      window.setTimeout = (fn, ms, ...rest) => (ms === 30 ? late.push(fn) : real(fn, ms, ...rest));
+      const under = HS.modal({ title: 'Pod spodem', body: HS.h('input') });
+      const over = HS.modal({ title: 'Na wierzchu', body: HS.h('input') });
+      window.setTimeout = real;
+      late.reverse().forEach((fn) => fn());
+      const ok = over.box.contains(document.activeElement);
+      over.close();
+      under.close();
+      return ok;
+    }), true);
     // a question over the window: only that one answers, and after it the first one again
     await page.evaluate(() => void HS.confirmDialog({ title: 'Na pewno?', text: 'Pytanie nad oknem', confirm: 'Tak' }));
     await until(() => document.querySelectorAll('#modal-root > .overlay').length === 2);

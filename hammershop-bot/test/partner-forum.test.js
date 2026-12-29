@@ -56,7 +56,7 @@ async function before() {
   return { guild, list, old: list.map((p) => place(guild, p)) };
 }
 
-test('/zbuduj makes the two forums: under #współpraca and #o-streamerach, read-only for members, the newest post on top', async () => {
+test('/zbuduj makes the two forums: under #o-partnerstwach and #o-streamerach, read-only for members, the newest post on top', async () => {
   const guild = await server();
   const cats = db.build(guild.id).categories;
   for (const [f, info, cat, name] of [[forum(guild), 'partnerships', 'catPartnerships', /^🤝┃/], [streamersForum(guild), 'streamers', 'catStreamers', /^🎥┃/]]) {

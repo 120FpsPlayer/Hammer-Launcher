@@ -2,13 +2,17 @@
 
 /**
  * „Sezon” – the launcher's part (the website's: hammershop-bot/src/web/seasons.js, where the whole API is described). A
- * season is a calendar month in Polish time: 30 levels won by playing, a free path and a golden one (Hammer+), what is
+ * season is a month (or as long as the owner sets it): 30 levels won with XP, a free path and a golden one (Hammer+), what is
  * taken stays for good.
  *
- *   state = { now, season { n, name, line, theme, colors [a, b], from, until, minutesPerLevel, maxPerDay,
- *             levels [{ level, free: Reward | null, plus: Reward }] } | null, next { n, name, from } | null,
- *             me { level, minutes, today, todayMinutes, todayMax, plus, claimed { free [], plus [] }, waiting, locked } | null,
+ *   state = { now, season { n, name, line, theme, colors [a, b], from, until, xp: Rules,
+ *             levels [{ level, free [Reward], plus [Reward] }] (up to three rewards in a place) } | null, next { n, name, from } | null,
+ *             me { level, xp, need (XP of this level, XP to the next), total, today (XP won today), minutes (played today),
+ *                  daily [{ minutes, xp, done }] (once a day), every { minutes, xp, left (minutes) | null }, shop { got, max },
+ *                  gains [{ at, xp, why: 'daily' | 'every' | 'hammers' | 'money', minutes? }] (the last ones), bonus (% of Hammer+ now),
+ *                  plus, claimed { free [], plus [] }, waiting, locked } | null,
  *             last { n, name, level, got [Reward] } | null, skew, at, account }
+ *   Rules = { level, daily [{ minutes, xp }], every { minutes, xp }, dayMinutes, hammers (XP for 100 młotków spent), zloty (for 1 zł), shopMax, plus (%) }
  *   Reward = { type: 'hammers', amount } | { type: 'thing', key, kind, id, name } | { type: 'item', key, kind: 'item', id, name, picture?,
  *            look? { kind, id } } – look: what an item on a code shows when it is a thing the launcher knows (it has no picture then)
  *
@@ -33,6 +37,18 @@ const int = (v, max = 1e14) => (Number.isInteger(v) && v >= 0 && v <= max ? v : 
 const THING = /^([a-z]{2,16})\/([a-z0-9_-]{1,40})$/;
 const PICTURE = /^\/api\/launcher\/items\/[0-9a-f]{16}\.png$/;
 
+const PER_PLACE = 3;
+const WHY = ['daily', 'every', 'hammers', 'money'];
+const cleanDaily = (list) => (Array.isArray(list) ? list : []).slice(0, 6).filter((d) => int(d?.minutes, 1440) && int(d.xp, 1e6) !== null);
+const cleanEvery = (raw) => (int(raw?.minutes, 1440) && int(raw.xp, 1e6) !== null ? { minutes: raw.minutes, xp: raw.xp } : { minutes: 30, xp: 0 });
+/** What gives XP this season – the numbers without Hammer+. */
+const cleanRules = (raw) => ({
+  level: int(raw?.level, 1e6) || 1000, daily: cleanDaily(raw?.daily).map((d) => ({ minutes: d.minutes, xp: d.xp })), every: cleanEvery(raw?.every), dayMinutes: int(raw?.dayMinutes, 1440) || 480,
+  hammers: int(raw?.hammers, 1e5) ?? 0, zloty: int(raw?.zloty, 1e5) ?? 0, shopMax: int(raw?.shopMax, 1e7) ?? 0, plus: int(raw?.plus, 1000) ?? 0,
+});
+/** XP a purchase brought (the answers of the Sklep, a present, the forge) → { xp, level, up } | null */
+const cleanGain = (raw) => (int(raw?.xp, 1e6) ? { xp: raw.xp, level: int(raw.level, LEVELS) ?? 0, up: raw.up === true } : null);
+
 /** One reward, checked – null when it is none. */
 function cleanReward(raw) {
   if (!raw || typeof raw !== 'object') return null;
@@ -47,6 +63,7 @@ function cleanReward(raw) {
   return null;
 }
 const cleanRewards = (list, max = 60) => (Array.isArray(list) ? list : []).slice(0, max).map(cleanReward).filter(Boolean);
+const cleanPlace = (v) => cleanRewards(Array.isArray(v) ? v : [v], PER_PLACE);
 
 function cleanSeason(raw) {
   const n = int(raw?.n, 1000);
@@ -56,8 +73,8 @@ function cleanSeason(raw) {
   const colors = Array.isArray(raw.colors) && raw.colors.length === 2 && raw.colors.every((c) => /^#[0-9a-f]{6}$/i.test(c)) ? [...raw.colors] : ['#ffb45e', '#ff6a2b'];
   return {
     n, name: text(raw.name, 40) || `Sezon ${n}`, line: text(raw.line, 120), theme: THEMES.includes(raw.theme) ? raw.theme : 'plain', colors, from, until,
-    minutesPerLevel: int(raw.minutesPerLevel, 1440) || 30, maxPerDay: int(raw.maxPerDay, LEVELS) || 3,
-    levels: Array.from({ length: LEVELS }, (_, i) => ({ level: i + 1, free: cleanReward(by.get(i + 1)?.free), plus: cleanReward(by.get(i + 1)?.plus) })),
+    xp: cleanRules(raw.xp),
+    levels: Array.from({ length: LEVELS }, (_, i) => ({ level: i + 1, free: cleanPlace(by.get(i + 1)?.free), plus: cleanPlace(by.get(i + 1)?.plus) })),
   };
 }
 
@@ -65,8 +82,11 @@ function cleanMe(raw) {
   if (!raw || typeof raw !== 'object' || int(raw.level, LEVELS) === null) return null;
   const list = (v) => [...new Set((Array.isArray(v) ? v : []).filter((n) => Number.isInteger(n) && n >= 1 && n <= LEVELS))];
   return {
-    level: raw.level, minutes: int(raw.minutes, 1440) ?? 0, today: int(raw.today, LEVELS) ?? 0, todayMinutes: int(raw.todayMinutes, 1e5) ?? 0, todayMax: int(raw.todayMax, 1e5) ?? 0,
-    plus: raw.plus === true, claimed: { free: list(raw.claimed?.free), plus: list(raw.claimed?.plus) }, waiting: int(raw.waiting, 2 * LEVELS) ?? 0, locked: int(raw.locked, LEVELS) ?? 0,
+    level: raw.level, xp: int(raw.xp, 1e6) ?? 0, need: int(raw.need, 1e6) ?? 0, total: int(raw.total, 1e8) ?? 0, today: int(raw.today, 1e8) ?? 0, minutes: int(raw.minutes, 1440) ?? 0,
+    daily: cleanDaily(raw.daily).map((d) => ({ minutes: d.minutes, xp: d.xp, done: d.done === true })), every: { ...cleanEvery(raw.every), left: int(raw.every?.left, 1440) },
+    shop: { got: int(raw.shop?.got, 1e7) ?? 0, max: int(raw.shop?.max, 1e7) ?? 0 },
+    gains: (Array.isArray(raw.gains) ? raw.gains : []).slice(0, 12).filter((g) => int(g?.at) && int(g.xp, 1e6) && WHY.includes(g.why)).map((g) => ({ at: g.at, xp: g.xp, why: g.why, ...(int(g.minutes, 1440) && { minutes: g.minutes }) })),
+    bonus: int(raw.bonus, 1000) ?? 0, plus: raw.plus === true, claimed: { free: list(raw.claimed?.free), plus: list(raw.claimed?.plus) }, waiting: int(raw.waiting, 2 * LEVELS) ?? 0, locked: int(raw.locked, LEVELS) ?? 0,
   };
 }
 
@@ -91,7 +111,7 @@ function createSeason({ call, account, accountOf = () => account()?.id ?? '', ga
 
   /** The pictures of the rewards that are items on a code (capes from pictures, skins) – as data URLs. */
   async function withPictures(season) {
-    const rewards = (season?.levels ?? []).flatMap((l) => [l.free, l.plus]).filter((r) => r?.picture);
+    const rewards = (season?.levels ?? []).flatMap((l) => [...l.free, ...l.plus]).filter((r) => r.picture);
     await Promise.all(
       [...new Set(rewards.map((r) => r.picture))].filter((p) => !pictures.has(p)).slice(0, 40).map(async (p) => {
         const bytes = await Promise.resolve(pictureOf(p)).catch(() => null);
@@ -100,25 +120,28 @@ function createSeason({ call, account, accountOf = () => account()?.id ?? '', ga
     );
     for (const r of rewards) if (pictures.has(r.picture)) r.image = pictures.get(r.picture);
   }
+  /** The account's new state: remembered, said to the window – and a level won since the last one (by playing or by a purchase) with it. */
+  function tellAll(id, st) {
+    const before = known.get(id);
+    known.set(id, st);
+    if (idOf() !== id) return st;
+    emit('season:update', st);
+    if (before?.me && st.me && before.season?.n === st.season?.n && st.me.level > before.me.level) emit('season:level', { level: st.me.level, waiting: st.me.waiting, locked: st.me.locked, name: st.season?.name ?? '', n: st.season?.n ?? null });
+    return st;
+  }
   async function keep(id, raw, got) {
     const clean = cleanState(raw);
     if (!clean) throw new Error('Sezon jest teraz niedostępny – spróbuj za chwilę.');
     await withPictures(clean.season);
     const { now: time, ...rest } = clean;
-    const st = { ...rest, skew: time ? time - got : 0, at: now(), account: id };
-    known.set(id, st);
-    if (idOf() === id) emit('season:update', st);
-    return st;
+    return tellAll(id, { ...rest, skew: time ? time - got : 0, at: now(), account: id });
   }
   /** Only the player's own part is new (after playing or taking a reward). */
   function keepMe(id, raw) {
     const me = cleanMe(raw);
     const before = known.get(id);
     if (!me || !before) return before ?? null;
-    const st = { ...before, me, at: now() };
-    known.set(id, st);
-    if (idOf() === id) emit('season:update', st);
-    return st;
+    return tellAll(id, { ...before, me, at: now() });
   }
 
   /** The last answer for the selected account – null before the first one. */
@@ -169,15 +192,12 @@ function createSeason({ call, account, accountOf = () => account()?.id ?? '', ga
     const minutes = Math.min(MOST_MINUTES, Math.round(((at - clock.since) / 60_000) * 10) / 10);
     if (!(minutes > 0)) return false;
     try {
-      const before = known.get(id)?.me?.level ?? null;
       const res = await call('POST', '/season/play', { minutes }, { as: id });
       clock.since = at;
       clock.none = false;
       if (!res?.me) return true; // no season runs
-      const picked = idOf() === id;
-      if (!known.has(id) && picked) await refresh().catch(() => null); // (the page was never opened: the names for the note)
-      const st = keepMe(id, res.me);
-      if (picked && before !== null && st?.me && st.me.level > before) emit('season:level', { level: st.me.level, waiting: st.me.waiting, locked: st.me.locked, name: st.season?.name ?? '', n: st.season?.n ?? null });
+      if (!known.has(id) && idOf() === id) await refresh().catch(() => null); // (the page was never opened: the names for the note)
+      keepMe(id, res.me);
       return true;
     } catch (err) {
       clock.none = err?.status === 404;
@@ -227,4 +247,4 @@ function createSeason({ call, account, accountOf = () => account()?.id ?? '', ga
   return { state, refresh, claim, settled, playing: () => playing.size > 0, stop };
 }
 
-module.exports = { createSeason, cleanState, cleanSeason, cleanMe, cleanReward, REPORT_MS };
+module.exports = { createSeason, cleanState, cleanSeason, cleanMe, cleanReward, cleanGain, PER_PLACE, REPORT_MS };

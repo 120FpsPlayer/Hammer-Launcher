@@ -743,6 +743,7 @@
           HS.sound?.play?.('success');
           const given = res.bought?.support;
           if (given?.amount) HS.toast('ok', `Twój zakup wsparł ${given.creator}: +${fmt.num(given.amount)} ${fmt.plural(given.amount, 'młotek', 'młotki', 'młotków')} dla twórcy.`, 5000);
+          HS.seasonUi.gained(res.bought?.season);
           draw(true);
           onDone();
           return undefined;

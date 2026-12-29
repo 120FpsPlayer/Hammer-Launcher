@@ -1,6 +1,6 @@
 'use strict';
 /* Sklep → „Sezon” (main: season.js; the website: hammershop-bot/src/web/seasons.js). A season is a month, or as long as the owner sets it: 30 levels
-   won by playing, a free path for everybody and a golden one with Hammer+; what is taken stays for good and is never sold.
+   won with XP (for playing – four goals a day and every half an hour – and a little for what is bought), a free path for everybody and a golden one with Hammer+; what is taken stays for good and is never sold.
 
    The page is a hall (a scene of its own per season): the player's own figure on the podium wears the prize of level 30 – and
    whatever reward is under the mouse –, two more prizes float beside it, in the dock lies the track: levels in a row that is
@@ -10,6 +10,7 @@
 
      HS.seasonUi.mini(host)    the small bar for Graj → { el, stop }
      HS.seasonUi.load()        asks the website quietly        HS.seasonUi.current()   the last answer for this account
+     HS.seasonUi.gained(xp)    „+350 XP w sezonie” after a purchase
      HS.seasonUi.waiting()     rewards one can take now        HS.seasonUi.pic(reward) a reward's picture */
 
 (() => {
@@ -95,9 +96,17 @@
   const lastDay = (ms) => (atMidnight(ms) ? polishDate(ms - 1) : `${polishDate(ms)}, ${polishHour(ms)}`);
   const daysLeft = (s) => Math.max(1, Math.ceil((s.until - clock()) / DAY));
 
-  /** Minutes of play in words: „11 min”. */
-  const toNext = (s, me) => Math.max(1, Math.round(s.minutesPerLevel - me.minutes));
-  const share = (s, me) => (me.level >= LEVELS ? 1 : Math.min(1, me.minutes / s.minutesPerLevel));
+  /** How far to the next level: 0 – 1. */
+  const share = (me) => (me.level >= LEVELS ? 1 : Math.min(1, me.xp / Math.max(1, me.xp + me.need)));
+  const xpOf = (n) => `${fmt.num(n)} XP`;
+  const plusXp = (n) => `+${fmt.num(n)} XP`;
+  /** „640 / 1000 XP” */
+  const ofLevel = (me) => `${fmt.num(me.xp)} / ${xpOf(me.xp + me.need)}`;
+  const minutesOf = (n) => (n >= 60 && n % 60 === 0 ? fmt.count(n / 60, 'godzina', 'godziny', 'godzin') : `${n} min`);
+  /** Something was bought with młotki and gave XP: said once (a level won with it is said by „season:level”). */
+  function gained(season) {
+    if (season?.xp) HS.toast('ok', `${plusXp(season.xp)} w sezonie za ten zakup.`, 5000, { label: 'Zobacz', onClick: () => HS.go('season') });
+  }
 
   /* ───────────── the small bar for Graj ───────────── */
   function mini(host = null) {
@@ -115,18 +124,18 @@
         clear(el, h('span.sn-mini-ico', icon('fire')), h('span.sn-mini-txt', h('b', `Sezon ${soon.n} – ${soon.name}`), h('small', h('span', 'Rusza za'), ' ', h('b', until(soon.from)))));
         return;
       }
-      el.title = `Sezon ${s.n} – ${s.name}: poziom ${me.level} z ${LEVELS}`;
+      el.title = me.level >= LEVELS ? `Sezon ${s.n} – ${s.name}: poziom ${me.level} z ${LEVELS}` : `Poziom ${me.level} z ${LEVELS} – brakuje ${xpOf(me.need)} do poziomu ${me.level + 1}`;
       el.style.setProperty('--s1', s.colors[0]);
       el.style.setProperty('--s2', s.colors[1]);
       const next = s.levels[Math.min(LEVELS, me.level + 1) - 1];
-      const prize = next && (me.plus ? next.plus : (next.free ?? next.plus));
+      const prize = next && (me.plus ? next.plus[0] : (next.free[0] ?? next.plus[0]));
       clear(
         el,
         h('span.sn-mini-level', h('small', 'Poziom'), h('b', String(me.level))),
         h(
           'span.sn-mini-txt',
-          h('span.sn-mini-line', h('b.ellipsis', s.name), h('small', me.level >= LEVELS ? h('span', 'Wszystko wbite!') : h('span', `jeszcze ${toNext(s, me)} min gry`))),
-          h('span.gbar', h('i', { style: { '--w': `${(share(s, me) * 100).toFixed(1)}%` } })),
+          h('span.sn-mini-line', h('b.ellipsis', s.name), h('small', me.level >= LEVELS ? h('span', 'Wszystko wbite!') : h('span', ofLevel(me)))),
+          h('span.gbar', h('i', { style: { '--w': `${(share(me) * 100).toFixed(1)}%` } })),
         ),
         waiting() ? h('span.sn-mini-wait', { title: 'Nagrody do odebrania' }, icon('gift'), h('b', String(waiting()))) : prize ? h('span.slot.sn-mini-prize', { title: `Poziom ${next.level}: ${nameOf(prize)}` }, pic(prize, 34)) : null,
       );
@@ -206,6 +215,9 @@
     const name = s ? SCENES[s.theme] : SCENES.phoenix;
     return name && window.HS_SCENES?.[name] ? name : 'sklep';
   }
+  /** How many rewards the season has – or how many of them the account took. */
+  const rewards = (s, me = null) => s.levels.reduce((n, l) => n + ['free', 'plus'].reduce((k, p) => k + (!me || me.claimed[p].includes(l.level) ? l[p].length : 0), 0), 0);
+  const names = (list) => list.map(nameOf).join(' + ');
   let seenLast = 0; // „Sezon n – co dostałeś(-aś)” was closed
 
   function render(root) {
@@ -231,11 +243,10 @@
       const s = current()?.season;
       if (held) return held;
       if (!s) return null;
-      const top = s.levels[LEVELS - 1].plus;
-      const show = wearable(top);
+      const show = wearable(s.levels[LEVELS - 1].plus[0]);
       if (!show) return null;
       // with the prize of level 30: the season's sword (or what it has instead) raised over the head
-      const inHand = s.levels.flatMap((l) => [l.plus, l.free]).filter((r) => r?.type === 'thing' && ['sword', 'trident', 'axe'].includes(r.kind)).sort((a, b) => ['sword', 'trident', 'axe'].indexOf(a.kind) - ['sword', 'trident', 'axe'].indexOf(b.kind))[0];
+      const inHand = s.levels.flatMap((l) => [...l.plus, ...l.free]).filter((r) => r.type === 'thing' && ['sword', 'trident', 'axe'].includes(r.kind)).sort((a, b) => ['sword', 'trident', 'axe'].indexOf(a.kind) - ['sword', 'trident', 'axe'].indexOf(b.kind))[0];
       return { ...show, pose: inHand ? 'hero' : show.pose, look: { ...show.look, ...(inHand && { [inHand.kind]: inHand.id, hold: inHand.kind }) }, yaw: 0 };
     }
     async function drawFigure() {
@@ -262,13 +273,13 @@
       });
       around();
     }
-    /** A reward under the mouse: on the figure; null: back to the prize of level 30 (a moment later). */
+    /** Rewards under the mouse (one, or all of a place): on the figure; null: back to the prize of level 30 (a moment later). */
     let later = 0;
     function look(r) {
       clearTimeout(later);
       later = setTimeout(() => {
-        const show = r && wearable(r);
-        const next = show && r.kind !== 'title' ? { ...show, yaw: show.yaw } : null;
+        const shows = [r ?? []].flat().filter((x) => x.kind !== 'title').map(wearable).filter(Boolean);
+        const next = shows.length ? { ...shows[0], look: Object.assign({}, ...shows.map((x) => x.look)) } : null;
         if (!alive || (!next && !held)) return;
         held = next;
         drawFigure();
@@ -287,9 +298,9 @@
     }
     function drawPrizes(s, me) {
       // on the left what comes next, on the right the next big thing (the pet, then the cape, then whatever is last)
-      const golden = s.levels.map((l) => ({ level: l.level, r: l.plus, taken: me?.claimed.plus.includes(l.level) })).filter((x) => x.r?.type === 'thing' && x.level < LEVELS);
+      const golden = s.levels.flatMap((l) => l.plus.map((r) => ({ level: l.level, r, taken: me?.claimed.plus.includes(l.level) }))).filter((x) => x.r.type === 'thing' && x.level < LEVELS);
       const ahead = s.levels[me?.level ?? 0];
-      const next = ahead && ahead.level < LEVELS ? { level: ahead.level, r: me?.plus ? ahead.plus : (ahead.free ?? ahead.plus), next: true } : null;
+      const next = ahead && ahead.level < LEVELS ? { level: ahead.level, r: me?.plus ? ahead.plus[0] : (ahead.free[0] ?? ahead.plus[0]), next: true } : null;
       const big = ['pet', 'cape'].map((k) => golden.find((x) => x.r.kind === k && !x.taken && x.level !== next?.level)).find(Boolean) ?? golden.filter((x) => x.level !== next?.level).pop() ?? null;
       const [a, b] = [next?.r ? next : (golden[0] ?? null), big];
       clear(
@@ -337,8 +348,8 @@
       if (col) scroller.scrollTo({ left: col.offsetLeft - scroller.clientWidth / 2 + col.clientWidth / 2, behavior: smooth ? 'smooth' : 'auto' });
     }
     function slot(l, path, me) {
-      const r = l[path];
-      if (!r) return h(`div.slot.sn-slot.${path}.void`, { 'aria-hidden': 'true' }, '–');
+      const list = l[path]; // (one reward, or up to three: a click takes them all)
+      if (!list.length) return h(`div.slot.sn-slot.${path}.void`, { 'aria-hidden': 'true' }, '–');
       const taken = me?.claimed[path].includes(l.level);
       const reached = Boolean(me && me.level >= l.level);
       const open = reached && !taken && (path === 'free' || me.plus);
@@ -346,21 +357,22 @@
       const word = taken ? 'Odebrane – jest Twoje na zawsze' : open ? 'Kliknij, żeby odebrać' : locked && reached ? 'Czeka na złotej ścieżce – odbierzesz to z Hammer+' : locked ? 'Złota ścieżka – z Hammer+' : `Na poziomie ${l.level}`;
       const el = h(
         `button.slot.sn-slot.${path}${path === 'plus' ? '.gold' : ''}${taken ? '.taken' : ''}${open ? '.open' : ''}${reached ? '' : '.ahead'}${locked ? '.locked' : ''}${l.level === LEVELS ? '.last' : ''}`,
-        { type: 'button', 'data-reward': `${l.level}:${path}`, title: `${nameOf(r)} – ${word}`, 'aria-label': `Poziom ${l.level}: ${nameOf(r)}. ${word}`, onclick: () => (open ? take(el, { level: l.level, path }) : info(l, path, me)) },
-        h('span.sn-slot-pic', pic(r, path === 'plus' ? 48 : 40)),
+        { type: 'button', 'data-reward': `${l.level}:${path}`, title: `${names(list)} – ${word}`, 'aria-label': `Poziom ${l.level}: ${names(list)}. ${word}`, onclick: () => (open ? take(el, { level: l.level, path }) : info(l, path, me)) },
+        list.map((r) => h('span.sn-slot-pic', pic(r, path === 'plus' ? 48 : 40))),
         taken ? h('i.ok-dot', icon('check')) : null,
         open ? h('i.sn-take', { 'aria-hidden': 'true' }, 'Odbierz') : null,
         locked && !taken && reached ? h('i.sn-lock', icon('lock')) : null,
       );
-      if (wearable(r)) {
-        el.addEventListener('pointerenter', () => look(r));
+      if (list.some(wearable)) {
+        el.addEventListener('pointerenter', () => look(list));
         el.addEventListener('pointerleave', () => look(null));
       }
       return el;
     }
     /** A reward one cannot take yet: what it is and what it needs. */
-    function info(l, path, me) {
-      const r = l[path];
+    function info(l, path, me, at = 0) {
+      const list = l[path];
+      const r = list[at];
       const taken = me?.claimed[path].includes(l.level);
       const show = wearable(r);
       const s = current().season;
@@ -377,12 +389,15 @@
           h(
             'div.shop-buy-info',
             h('h3', nameOf(r)),
+            list.length > 1
+              ? h('div.sn-both', h('small', `Na tym poziomie dostajesz ${fmt.count(list.length, 'rzecz', 'rzeczy', 'rzeczy')} naraz:`), h('div', list.map((x, i) => h(`button.slot.sn-both-one${i === at ? '.on' : ''}`, { type: 'button', title: nameOf(x), 'aria-label': nameOf(x), 'aria-pressed': String(i === at), onclick: () => i !== at && (m.close(), info(l, path, me, i)) }, pic(x, 40)))))
+              : null,
             h('div.shop-buy-chips', HS.chip(kindOf(r), 'accent', 'sparkles'), HS.chip(`Poziom ${l.level}`, null, 'star'), HS.chip(path === 'plus' ? 'Złota ścieżka' : 'Dla każdego', path === 'plus' ? 'gold' : null, path === 'plus' ? 'crown' : 'check')),
             h('div.lim-box', icon('gem'), h('div', h('b', `Tylko w Sezonie ${s.n}`), h('small', `Do zdobycia do ${lastDay(s.until)}. Potem mają to tylko ci, którzy to wbili – nie da się tego kupić.`))),
             r.type === 'thing' ? h('p.hint', ui().aboutOf(entry(r))) : null,
             taken
               ? h('div.shop-buy-own', icon('check-circle'), h('div', h('b', 'Masz to'), h('small', 'Jest Twoje na zawsze – także bez Hammer+ i po tym sezonie.')))
-              : h('p.sn-need', icon(me && me.level >= l.level ? 'crown' : 'play'), h('span', me && me.level >= l.level ? 'Poziom już wbity. Z Hammer+ odbierzesz to od razu.' : `Brakuje Ci ${fmt.count(l.level - (me?.level ?? 0), 'poziomu', 'poziomów', 'poziomów')} – ${s.minutesPerLevel} minut gry na każdy.${path === 'plus' && !me?.plus ? ' I aktywnego Hammer+.' : ''}`)),
+              : h('p.sn-need', icon(me && me.level >= l.level ? 'crown' : 'play'), h('span', me && me.level >= l.level ? 'Poziom już wbity. Z Hammer+ odbierzesz to od razu.' : `Brakuje Ci ${xpOf(Math.max(0, l.level * s.xp.level - (me?.total ?? 0)))} – to ${fmt.count(l.level - (me?.level ?? 0), 'poziom', 'poziomy', 'poziomów')}.`), path === 'plus' && !me?.plus && !(me && me.level >= l.level) ? h('span', 'Potrzebny jest też aktywny Hammer+.') : null),
           ),
         ),
         foot: [h('button.btn.ghost', { type: 'button', onclick: () => m.close() }, 'Zamknij'), path === 'plus' && !me?.plus && !taken ? h('button.btn.gold', { type: 'button', onclick: () => (m.close(), HS.shopUi.openPacks()) }, icon('crown'), 'Zobacz Hammer+') : null],
@@ -395,7 +410,7 @@
         });
     }
     function drawTrack(s, me) {
-      const col = (l) => h(`div.sn-col${me?.level === l.level ? '.here' : ''}${me && me.level >= l.level ? '.reached' : ''}`, { 'data-level': String(l.level) }, slot(l, 'free', me), slot(l, 'plus', me), h('b.sn-n', String(l.level)));
+      const col = (l) => h(`div.sn-col.n${Math.max(1, l.free.length, l.plus.length)}${me?.level === l.level ? '.here' : ''}${me && me.level >= l.level ? '.reached' : ''}`, { 'data-level': String(l.level) }, slot(l, 'free', me), slot(l, 'plus', me), h('b.sn-n', String(l.level)));
       clear(scroller, s.levels.slice(0, LEVELS - 1).map(col));
       const all = h('button.btn.primary.sm.sn-all', { type: 'button' }, icon('gift'), h('span', 'Odbierz wszystko'), h('b', String(me?.waiting ?? 0)));
       all.onclick = () => take(all, { all: true });
@@ -406,8 +421,8 @@
         h(
           'div.sn-dock-head',
           h('b.sn-level', `Poziom ${me?.level ?? 0} z ${LEVELS}`),
-          h('span.gbar.sn-bar', { role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(LEVELS), 'aria-valuenow': String(me?.level ?? 0) }, h('i', { style: { '--w': `${((((me?.level ?? 0) + (me ? share(s, me) : 0)) / LEVELS) * 100).toFixed(1)}%` } })),
-          h('span.sn-next', last ? 'Wszystkie poziomy wbite!' : me && me.today >= s.maxPerDay ? `Dziś masz już ${fmt.count(s.maxPerDay, 'poziom', 'poziomy', 'poziomów')} – jutro następne` : me ? `jeszcze ${toNext(s, me)} min gry` : ''),
+          h('span.gbar.sn-bar', { role: 'progressbar', 'aria-label': 'XP do następnego poziomu', 'aria-valuemin': '0', 'aria-valuemax': String(me ? me.xp + me.need : 0), 'aria-valuenow': String(me?.xp ?? 0) }, h('i', { style: { '--w': `${((me ? share(me) : 0) * 100).toFixed(1)}%` } })),
+          last ? h('span.sn-next', 'Wszystkie poziomy wbite!') : me ? h('span.sn-next', h('b', ofLevel(me)), h('span.sn-need-xp', h('span', ' – '), h('span', `brakuje ${xpOf(me.need)} do poziomu ${me.level + 1}`))) : null,
           h('span.grow'),
           me?.waiting ? all : null,
           h('span.sn-legend', h('i.free'), 'dla każdego', h('i.plus'), 'z Hammer+'),
@@ -463,11 +478,85 @@
         h(
           'div.sn-steps',
           step(1, 'Grasz', 'Uruchamiasz Minecrafta w Hammer Launcherze. Liczy się każda gra.', 'play'),
-          step(2, 'Wbijasz poziomy', 'Czas gry zamienia się w poziomy – sam, bez żadnych zadań.', 'star'),
+          step(2, 'Zbierasz XP', 'Raz dziennie za 10, 20, 30 i 60 minut gry, a do tego za każde pół godziny. Z Hammer+ dostajesz więcej.', 'star'),
           step(3, 'Zbierasz nagrody', 'Dla każdego młotki i kilka rzeczy. Z Hammer+ nagroda na każdym poziomie.', 'gift'),
           step(4, 'Zostają na zawsze', 'Po sezonie nikt nowy ich już nie zdobędzie i nie kupi.', 'gem'),
         ),
       );
+    }
+
+    /* ── XP: what gives it, what of today is done ── */
+    /** „Dzisiejsze XP”: four goals of the day, the half hour that runs, what purchases gave. */
+    function xpCard(s, me) {
+      const next = me.daily.find((d) => !d.done);
+      return h(
+        'section.glass.sn-xp',
+        h('div.sn-xp-head', h('b', 'Dzisiejsze XP'), h('span.sn-xp-today', plusXp(me.today))),
+        h(
+          'div.sn-goals',
+          me.daily.map((d) =>
+            h(
+              `div.sn-goal${d.done ? '.done' : d === next ? '.now' : ''}`,
+              { title: d.done ? `${minutesOf(d.minutes)} gry – zaliczone dziś` : `${minutesOf(d.minutes)} gry dzisiaj – ${plusXp(d.xp)}. Masz już ${Math.min(me.minutes, d.minutes)} min.`, style: { '--w': `${Math.round(Math.min(1, me.minutes / d.minutes) * 100)}%` } },
+              h('b', d.done ? icon('check') : String(d.minutes), d.done ? null : h('small', 'min')),
+              h('span', `+${fmt.num(d.xp)}`),
+            ),
+          ),
+        ),
+        me.every.xp
+          ? h('div.sn-xp-row', icon('refresh'), h('span', `Co ${me.every.minutes} min gry`), h('b', plusXp(me.every.xp)), h('small', me.every.left === null ? 'na dziś wszystko – wróć jutro' : `następne za ${me.every.left} min`))
+          : null,
+        h('button.sn-xp-more', { type: 'button', onclick: () => xpDialog(s, me) }, h('span', 'Skąd biorę XP?'), icon('chevron-right')),
+      );
+    }
+    /** Without Hammer+: what the golden path gives, low enough to leave the prize under it in sight. */
+    function goldCard(s, me) {
+      const shop = ui().current();
+      if (!shop) return null;
+      const cheapest = (shop.plans ?? []).reduce((a, p) => (!a || p.price < a.price ? p : a), null);
+      return h(
+        'section.glass.shop-plus-card.sn-gold',
+        h('div.sn-gold-head', h('img', { src: 'assets/hammer-mark-48.png', alt: '', width: '28', height: '28' }), h('div', h('b', 'Hammer+'), h('small', s.xp.plus ? `Złota ścieżka i ${s.xp.plus}% więcej XP` : 'Złota ścieżka sezonu'))),
+        me.locked ? h('p.sn-gold-note', icon('gift'), h('span', fmt.count(me.locked, 'nagroda już czeka', 'nagrody już czekają', 'nagród już czeka'))) : null,
+        h('button.go.shop-plus-go', { type: 'button', onclick: () => ui().openPacks() }, cheapest && shop.payments ? h('span', `Od ${cheapest.text.replace(/,00(?=\s)/, '')}`) : h('span', 'Zobacz Hammer+')),
+      );
+    }
+    const WHY = { daily: 'Dzienny cel', every: 'Granie', hammers: 'Zakup za młotki', money: 'Zakup w Sklepie' };
+    /** Everything that gives XP, with this account's own numbers. */
+    function xpDialog(s, me) {
+      const row = (ic, title, note, value, cls = '') => h(`div.sn-from${cls}`, h('span.sn-step-ico', icon(ic)), h('div', h('b', title), note ? h('small', note) : null), h('strong', value));
+      const buys = s.xp.shopMax && (s.xp.hammers || s.xp.zloty);
+      const m = HS.modal({
+        title: 'Skąd biorę XP?',
+        icon: 'star',
+        wide: true,
+        body: h(
+          'div.sn-xp-all',
+          { style: { '--s1': s.colors[0], '--s2': s.colors[1] } },
+          h('p.sn-xp-lead', h('b', `Poziom ${me.level} z ${LEVELS}`), ' · ', h('span', me.level >= LEVELS ? 'Wszystkie poziomy wbite!' : `${ofLevel(me)} – brakuje ${xpOf(me.need)} do poziomu ${me.level + 1}`)),
+          h('h4', 'Raz dziennie'),
+          h('div.sn-from-grid', me.daily.map((d) => row(d.done ? 'check' : 'play', `${minutesOf(d.minutes)} gry`, d.done ? 'Zaliczone dziś' : `Masz już ${Math.min(me.minutes, d.minutes)} min`, plusXp(d.xp), d.done ? '.done' : ''))),
+          h('p.hint', 'Te cztery cele wracają codziennie o północy (czas polski).'),
+          h('h4', 'Bez końca'),
+          h(
+            'div.sn-from-grid',
+            me.every.xp ? row('refresh', `Każde ${me.every.minutes} min gry`, me.every.left === null ? `Liczy się do ${Math.round(s.xp.dayMinutes / 60)} godzin gry dziennie` : `Następne za ${me.every.left} min`, plusXp(me.every.xp)) : null,
+            row('crown', 'Hammer+', me.bonus ? 'Działa – liczby wyżej już go mają' : 'Więcej XP za wszystko', `+${s.xp.plus}%`, me.bonus ? '.done' : ''),
+          ),
+          buys ? h('h4', 'Zakupy') : null,
+          buys
+            ? h(
+                'div.sn-from-grid',
+                s.xp.hammers ? row('hammer', 'Rzecz ze Sklepu, prezent, przekuwanie', 'Za każde 100 młotków', plusXp(s.xp.hammers)) : null,
+                s.xp.zloty ? row('coins', 'Hammer+, oferta, paczka młotków', 'Za każdą złotówkę', plusXp(s.xp.zloty)) : null,
+              )
+            : null,
+          buys ? h('p.hint', h('span', `Z zakupów najwyżej ${xpOf(me.shop.max)} na sezon – masz z nich ${xpOf(me.shop.got)}.`), ' ', h('span', 'Sezon się wbija, nie kupuje.')) : null,
+          me.gains.length ? h('h4', 'Ostatnie XP') : null,
+          me.gains.length ? h('div.sn-gains', me.gains.slice(0, 8).map((g) => h('div', h('span', g.why === 'daily' && g.minutes ? `${minutesOf(g.minutes)} gry dzisiaj` : WHY[g.why]), h('small', fmt.ago ? fmt.ago(g.at) : ''), h('b', plusXp(g.xp))))) : null,
+        ),
+        foot: [h('button.btn.primary', { type: 'button', onclick: () => m.close() }, 'Jasne')],
+      });
     }
 
     /** What the season before gave by itself (the rewards nobody took in time are never lost). */
@@ -532,20 +621,17 @@
         h('p', s.line || 'Grasz, wbijasz poziomy, zbierasz rzeczy na zawsze'),
         h('p.sn-how', icon('gem'), h('span', 'Grasz, wbijasz poziomy, zbierasz rzeczy na zawsze. Po sezonie nie da się ich już zdobyć.')),
       );
-      const got = (me?.claimed.free.length ?? 0) + (me?.claimed.plus.length ?? 0);
-      const all = s.levels.reduce((k, l) => k + (l.free ? 1 : 0) + (l.plus ? 1 : 0), 0);
       clear(
         side,
         lastCard(),
+        me ? xpCard(s, me) : null,
         me && !me.plus
-          ? (ui().current() ? ui().plusCard(me.locked ? h('span', `${fmt.count(me.locked, 'nagroda już czeka', 'nagrody już czekają', 'nagród już czeka')}`) : null) : null)
+          ? goldCard(s, me)
           : me
             ? h(
                 'section.glass.sn-mine',
                 h('b.shop-plus-title', h('img', { src: 'assets/hammer-mark-48.png', alt: '', width: '30', height: '30' }), 'Złota ścieżka'),
-                h('div.sn-mine-row', h('span', 'Odebrane nagrody'), h('b', `${got} / ${all}`)),
-                h('div.sn-mine-row', h('span', 'Dziś wbite poziomy'), h('b', `${me.today} / ${s.maxPerDay}`)),
-                h('small', 'Hammer+ działa – nagroda czeka na każdym poziomie.'),
+                h('div.sn-mine-row', h('span', 'Odebrane nagrody'), h('b', `${rewards(s, me)} / ${rewards(s)}`)),
               )
             : null,
       );
@@ -585,5 +671,5 @@
   }
 
   HS.views.season = { title: 'Sezon', icon: 'fire', parent: 'shop', scene: sceneNow, lively: true, render };
-  HS.seasonUi = { mini, load, current, waiting, upcoming, pic, nameOf, kindOf, reveal, scene: sceneNow };
+  HS.seasonUi = { mini, load, current, waiting, upcoming, gained, pic, nameOf, kindOf, reveal, scene: sceneNow };
 })();

@@ -27,7 +27,7 @@ function fresh() {
 }
 function player(n, mc, level, taken = {}) {
   const people = (webStore.shop(true).seasons.players[n] ??= {});
-  people[mc] = { nick: 'Ola', s: level * 1800, d: null, t: 0, at: 0, p: false, f: [], g: [], ...taken };
+  people[mc] = { nick: 'Ola', x: level * 1000, s: 0, d: null, t: 0, b: [], y: 0, r: 0, m: 0, z: [], at: 0, p: false, f: [], g: [], ...taken };
 }
 
 test('nobody set a date: every season is its month', () => {
@@ -77,7 +77,7 @@ test('what cannot be is refused with a sentence, and nothing changes', () => {
   no(1, { until: at('2026-12-28T11:00:00+01:00') }, /Koniec sezonu musi być w przyszłości/);
   no(1, { until: 'jutro' }, /wybierz dzień i godzinę/);
   no(1, { until: at('2026-12-30T00:00:00+01:00') }, /kończyłby się, zanim się zacznie/);
-  no(1, { until: at('2027-01-06T00:00:00+01:00') }, /Sezon 1 „Kuźnia Feniksa” trwałby 5 dni, a przy 3 poziomach dziennie 30 poziomów wbija się w 10 dni/);
+  no(1, { until: at('2027-01-06T00:00:00+01:00') }, /Sezon 1 „Kuźnia Feniksa” trwałby 5 dni, a nawet przy 3 godzinach gry dziennie 30 poziomów wbija się w 9 dni/);
   no(1, { until: at('2028-06-01T00:00:00+02:00') }, /ponad rok/);
   set(1, { until: at('2027-02-10T00:00:00+01:00') }, DEC28);
   no(2, { from: at('2027-02-05T00:00:00+01:00') }, /Sezon 1 „Kuźnia Feniksa” trwa do 10 lutego 2027, 00:00 – ten może ruszyć najwcześniej wtedy/);
@@ -139,7 +139,7 @@ test('młotki on a level somebody has: only more – who took them already gets 
   assert.throws(() => set(1, levels((l) => { l[2].free = { type: 'hammers', amount: 10 }; }), now), /Poziom 3 ktoś już wbił – młotków można tam tylko dodać \(jest 20\)/);
   assert.throws(() => set(1, levels((l) => { l[0].free = { type: 'hammers', amount: 10 }; }), now), /jego nagród nie można zmienić/);
   const { topped, season } = seasons.save(1, levels((l) => { l[2].free = { type: 'hammers', amount: 50 }; l[19].free = { type: 'hammers', amount: 5 }; }), { by: '1', now });
-  assert.deepEqual([topped, season.levels[2][0].amount, season.levels[19][0].amount, shop.balanceOf(OLA), shop.balanceOf(KUBA)], [30, 50, 5, 50, 0]);
+  assert.deepEqual([topped, season.levels[2][0][0].amount, season.levels[19][0][0].amount, shop.balanceOf(OLA), shop.balanceOf(KUBA)], [30, 50, 5, 50, 0]);
   seasons.claim({ mc: KUBA, name: 'Kuba' }, { level: 3, path: 'free' }, { now });
   assert.equal(shop.balanceOf(KUBA), 50);
   assert.equal(seasons.save(1, { name: 'Kuźnia' }, { by: '1', now }).topped, undefined);

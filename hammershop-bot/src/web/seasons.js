@@ -15,9 +15,17 @@
  * who gets Hammer+ later takes every golden level reached so far). Both are a click in the launcher („Odbierz”); what
  * was reached and not taken is handed out by itself when the month is over (finish).
  *
+ * Levels are made of XP (src/web/seasonxp.js – the numbers, one set for every season unless the owner changes one's in the panel):
+ * four times once a day for 10, 20, 30 and 60 minutes of play, again for every 30 minutes, a little for what is bought in the
+ * Sklep (bought() – never more than shopMax a season), and more of it all while Hammer+ runs.
+ *
  * Play is counted by the WEBSITE's clock: the launcher says „N minutes” every five minutes while a game runs, and what counts is
- * min(what it said, what really passed since this account's last call, CREDIT_MAX_S) – at most `maxPerDay` levels'
- * worth of play a Polish day. So the client's word alone never makes a level, let alone młotki.
+ * min(what it said, what really passed since this account's last call, CREDIT_MAX_S) – at most `hours` of play a Polish day. So
+ * the client's word alone never makes a level, let alone młotki.
+ *
+ * A level has two places, the free one and the golden one, with up to PER_PLACE rewards on each (the owner, 29 December: „ty dodajesz
+ * tylko 1 rzecz do darmowego i 1 do Hammer+ …, a w admin panelu zrób, że mogę dodać drugą rzecz i nawet trzecią”). Everything here in
+ * the code – READY, automatic – puts one at most; the second and the third only the owner adds. A click takes all of a place.
  *
  * What a season gives:
  *   { type: 'hammers', amount }          młotki 🔨 into the wallet
@@ -34,21 +42,24 @@
  *
  * Kept in the shop's data, next to the wallets it writes to – one file, one save:
  *   store.shop().seasons = {
- *     list { <n>: { name, line, theme, colors [a, b], minutesPerLevel, maxPerDay, levels [[free | null, golden] × 30], at, by,
+ *     list { <n>: { name, line, theme, colors [a, b], xp (the rules), levels [[free [reward], golden [reward]] × 30], at, by,
  *            from? · until? (ms: set by the owner; written down for good when the season begins / ends), begun? (ms), told? (its start is on the log channel), ended? (ms – everything handed out), got { 'f5' | 'p5': how many took it },
  *            auto? (nobody made it), people? · reached? [31] (written at the end) } },
- *     players { <n>: { <mc>: { nick, s (seconds of play that counted), d (the Polish day), t (seconds on that day), at (the
- *            last credit), p (Hammer+ ran then), f [free levels taken], g [golden levels taken], end? [rewards given at the
- *            end] } } },
+ *     players { <n>: { <mc>: { nick, x (XP), s (seconds of play that counted), d (the Polish day), t (seconds on that day), b [the
+ *            day's minutes that gave their XP], y (XP on that day), r (seconds gone of the next 30 minutes), m (XP from purchases),
+ *            z [[at, xp, why, minutes?]] (the last gains), at (the last credit), p (Hammer+ ran then), f [free levels taken],
+ *            g [golden levels taken], h? { 'f5' | 'p5': [which rewards of the place it has] } (one of them could not be given yet), end? [rewards given at the end] } } },
  *     warned { <n>: ms } }
  *   A season that begins is copied into `list` whole: a later change of the code never changes a month that runs or is over.
  *
  * The launcher's API (header X-Hammer-Session – the community session):
  *   GET  season        → { now, season | null (before Sezon 1), next { n, name, from } | null, me | null (no session), last? }
- *          season { n, name, line, theme, colors, from, until, minutesPerLevel, maxPerDay, levels [{ level, free, plus }] }
- *          me { level, minutes (into the level), today (levels made today), todayMinutes, todayMax (minutes that count today),
- *               plus, claimed { free [level], plus [level] }, waiting (rewards to take now), locked (golden ones reached that
- *               wait for Hammer+) }
+ *          season { n, name, line, theme, colors, from, until, xp (seasonxp.publicRules), levels [{ level, free [reward], plus [reward] }] }
+ *          me { level, xp (into the level), need (what is missing to the next one), total, today (XP made today), minutes (of play
+ *               that counted today), daily [{ minutes, xp, done }], every { minutes, xp, left (minutes to the next; null: the day is
+ *               full) }, shop { got, max }, gains [{ at, xp, why: 'daily' | 'every' | 'hammers' | 'money', minutes? }], bonus (per
+ *               cent more now), plus, claimed { free [level], plus [level] }, waiting (rewards to take now), locked (golden ones
+ *               reached that wait for Hammer+) } – every XP in it is what this account really gets, Hammer+ included
  *          last { n, name, level, got [reward] } – what the season before handed out by itself (shown for LAST_DAYS days)
  *   POST season/play   { minutes } → { me }
  *   POST season/claim  { level, path: 'free' | 'plus' } | { all: true } → { got [reward], me, hammers, failed? [{ name, reason }] }
@@ -59,16 +70,18 @@ const codes = require('./codes');
 const shop = require('./shop');
 const limited = require('./limited');
 const seasonThings = require('./seasonthings');
+const xp = require('./seasonxp');
 
-const LEVELS = 30;
-const MINUTES_PER_LEVEL = 30;
-const MAX_PER_DAY = 3;
+const { LEVELS } = xp;
 // One call counts for half an hour at most. The launcher calls every five minutes and, when the site did not answer (its
 // restart, the player's internet), says the whole time once it does – six minutes a call threw the rest away. It is still
 // never more than what really passed by the site's own clock since the account's last call, and the day's own limit.
 const CREDIT_MAX_S = 30 * 60;
 const FIRST_MAX_S = 6 * 60; // an account's first call of a season: nothing says since when it has played
-const LIMITS = Object.freeze({ name: 40, line: 120, hammers: 5000, minutesPerLevel: [5, 240], maxPerDay: [1, LEVELS] });
+const LIMITS = Object.freeze({ name: 40, line: 120, hammers: 5000, xp: xp.LIMITS });
+const PER_PLACE = 3; // rewards on one path of one level
+const GAINS = 6; // how many of the last gains an account is shown
+const FAIR_MINUTES = 180; // a season has to be long enough for who plays three hours a day
 const THEMES = Object.freeze(['phoenix', 'ice', 'abyss', 'plain']);
 const DAY = 86_400_000;
 const LAST_DAYS = 21; // how long the launcher is told what the season before gave by itself
@@ -85,8 +98,8 @@ const own = (map, key) => (map && Object.hasOwn(map, key) ? map[key] : null);
 // ───────────── The three ready seasons ─────────────
 const h = (amount) => ({ type: 'hammers', amount });
 const t = (key) => ({ type: 'thing', key });
-/** { level: reward } for each path → the 30 pairs. */
-const path = (free, plus) => Array.from({ length: LEVELS }, (_, i) => [free[i + 1] ?? null, plus[i + 1]]);
+/** { level: reward } for each path → the 30 pairs of places. */
+const path = (free, plus) => Array.from({ length: LEVELS }, (_, i) => [free[i + 1] ? [free[i + 1]] : [], [plus[i + 1]]]);
 /** The młotki of the free path of a ready season: 300 in all, between its five things. */
 const FREE_HAMMERS = { 3: h(20), 5: h(20), 10: h(40), 12: h(20), 18: h(40), 20: h(40), 25: h(50), 28: h(70) };
 
@@ -189,15 +202,15 @@ const isReady = (n) => Boolean((stored(n) && !stored(n).auto) || Object.hasOwn(R
 /** Season n as it stands: what is kept, else the ready one, else młotki only. Always whole. */
 function season(n) {
   const s = stored(n) ?? own(READY, String(n)) ?? automatic(n);
-  return { n, month: monthOf(n), minutesPerLevel: MINUTES_PER_LEVEL, maxPerDay: MAX_PER_DAY, got: {}, ...s, from: fromOf(n), until: untilOf(n) };
+  return { n, month: monthOf(n), got: {}, ...s, xp: xp.rulesOf(s.xp), from: fromOf(n), until: untilOf(n) };
 }
 const nameOf = (n) => season(n).name;
 /** A season starts: it is written down whole – with the moment it started – so nothing in the code changes it any more. */
 function begin(n, now) {
   const kept = stored(n);
   if (kept?.begun) return kept;
-  const { name, line: words, theme, colors, minutesPerLevel, maxPerDay, levels, auto, at, by, from } = season(n);
-  all().list[n] = structuredClone({ name, line: words, theme, colors, minutesPerLevel, maxPerDay, levels, ...(auto && { auto }), at: at ?? now, by: by ?? null, from, ...(Number.isFinite(kept?.until) && { until: kept.until }), begun: now, got: {} });
+  const { name, line: words, theme, colors, xp: rules, levels, auto, at, by, from } = season(n);
+  all().list[n] = structuredClone({ name, line: words, theme, colors, xp: rules, levels, ...(auto && { auto }), at: at ?? now, by: by ?? null, from, ...(Number.isFinite(kept?.until) && { until: kept.until }), begun: now, got: {} });
   store.saveShop();
   return stored(n);
 }
@@ -211,7 +224,7 @@ function current(now = Date.now()) {
 /** The known seasons' numbers: ready ones, made ones, past ones – in order. */
 const known = () => [...new Set([...Object.keys(READY), ...Object.keys(root().list ?? {})].map(Number))].sort((a, b) => a - b);
 /** Which season gives a thing of its own – its number, null: none does (yet). */
-const usedIn = (key, except = null) => known().find((n) => n !== except && season(n).levels.some((pair) => pair.some((r) => r?.key === key))) ?? null;
+const usedIn = (key, except = null) => known().find((n) => n !== except && season(n).levels.flat(2).some((r) => r.key === key)) ?? null;
 /** The season's things nobody can win anywhere yet: [{ key, season, kind, id, name }] – for a new season. */
 const unused = (except = null) => [...seasonThings.BY_KEY.values()].filter((x) => usedIn(x.key, except) === null);
 
@@ -259,29 +272,32 @@ function give(account, r, s, level, now) {
 // ───────────── Players ─────────────
 const playersOf = (n) => own(root().players, String(n)) ?? {};
 const playerOf = (n, mc) => own(playersOf(n), mc);
-const levelSeconds = (s) => s.minutesPerLevel * 60;
-const levelAt = (s, seconds) => Math.min(LEVELS, Math.floor(seconds / levelSeconds(s)));
-const levelOf = (s, p) => (p ? levelAt(s, p.s) : 0);
+const levelOf = (s, p) => (p ? Math.min(LEVELS, Math.floor((p.x ?? 0) / s.xp.level)) : 0);
 
 /** The rewards of one path an account has reached and not taken: [level]. */
 const open = (s, p, plusPath) => {
   const level = levelOf(s, p);
   const taken = (plusPath ? p?.g : p?.f) ?? [];
-  return s.levels.slice(0, level).map((_, i) => i + 1).filter((l) => s.levels[l - 1][plusPath ? 1 : 0] && !taken.includes(l));
+  return s.levels.slice(0, level).map((_, i) => i + 1).filter((l) => s.levels[l - 1][plusPath ? 1 : 0].length && !taken.includes(l));
 };
 
 /** The account's side of the season (see the API at the top). */
 function meJson(s, mc, { plus = false, now = Date.now() } = {}) {
   const p = playerOf(s.n, mc);
-  const seconds = p?.s ?? 0;
-  const today = p && p.d === shop.dayOf(now) ? p.t : 0;
+  const today = p && p.d === shop.dayOf(now) ? p : null;
   const level = levelOf(s, p);
+  const total = p?.x ?? 0;
   const free = open(s, p, false).length;
   const gold = open(s, p, true).length;
+  const gives = (n) => xp.withPlus(s.xp, n, plus);
+  const seconds = today?.t ?? 0;
+  const left = xp.EVERY * 60 - (p?.r ?? 0);
   return {
-    level, minutes: level >= LEVELS ? 0 : Math.floor((seconds % levelSeconds(s)) / 60),
-    today: level - levelAt(s, seconds - today), todayMinutes: Math.floor(today / 60), todayMax: s.minutesPerLevel * s.maxPerDay,
-    plus: Boolean(plus), claimed: { free: [...(p?.f ?? [])], plus: [...(p?.g ?? [])] }, waiting: free + (plus ? gold : 0), locked: plus ? 0 : gold,
+    level, xp: level >= LEVELS ? 0 : total % s.xp.level, need: level >= LEVELS ? 0 : s.xp.level - (total % s.xp.level), total, today: today?.y ?? 0, minutes: Math.floor(seconds / 60),
+    daily: xp.DAILY_MINUTES.map((minutes, i) => ({ minutes, xp: gives(s.xp.daily[i]), done: Boolean(today?.b?.includes(minutes)) })),
+    every: { minutes: xp.EVERY, xp: gives(s.xp.each), left: seconds + left > s.xp.hours * 3600 ? null : Math.ceil(left / 60) },
+    shop: { got: p?.m ?? 0, max: s.xp.shopMax }, gains: (p?.z ?? []).map(([at, n, why, minutes]) => ({ at, xp: n, why, ...(minutes && { minutes }) })),
+    bonus: plus ? s.xp.plus : 0, plus: Boolean(plus), claimed: { free: [...(p?.f ?? [])], plus: [...(p?.g ?? [])] }, waiting: free + (plus ? gold : 0), locked: plus ? 0 : gold,
   };
 }
 /** How many rewards wait for the account now – GET items → `season`. null: no season, or nothing of it for this account. */
@@ -290,38 +306,96 @@ function waitingFor(mc, { plus = false, now = Date.now() } = {}) {
   return s ? { waiting: meJson(s, mc, { plus, now }).waiting } : null;
 }
 
-/** Minutes a launcher says were played now → what really counts of them, on the account's record. → me | null (no season runs) */
+/** An account's record in season s, made when it is its first – with today's counters. */
+function recordOf(s, account, now) {
+  const people = (all().players[s.n] ??= {});
+  const p = own(people, account.mc) ?? { nick: '', x: 0, s: 0, d: null, t: 0, b: [], y: 0, r: 0, m: 0, z: [], at: 0, p: false, f: [], g: [] };
+  const day = shop.dayOf(now);
+  if (p.d !== day) Object.assign(p, { d: day, t: 0, b: [], y: 0 });
+  if (account.name) p.nick = line(account.name, 16);
+  people[account.mc] = p;
+  return p;
+}
+/** So many XP onto the record – never past the last level. → what it got */
+function gain(s, p, amount, why, now, minutes = null) {
+  const got = Math.max(0, Math.min(amount, xp.total(s.xp) - p.x));
+  if (!got) return 0;
+  p.x += got;
+  p.y += got;
+  p.z = [[now, got, why, ...(minutes ? [minutes] : [])], ...p.z].slice(0, GAINS);
+  return got;
+}
+
+/** Minutes a launcher says were played now → what really counts of them, as XP on the account's record. → me | null (no season runs) */
 function play(account, minutes, { plus = false, now = Date.now() } = {}) {
   const said = Number(minutes);
   if (typeof minutes !== 'number' || !Number.isFinite(said) || said < 0 || said > 1440) throw problem(400, 'Czas gry to liczba minut.');
   const s = current(now);
   if (!s) return null;
-  const people = (all().players[s.n] ??= {});
-  const p = own(people, account.mc) ?? { nick: '', s: 0, d: null, t: 0, at: 0, p: false, f: [], g: [] };
-  const day = shop.dayOf(now);
-  if (p.d !== day) Object.assign(p, { d: day, t: 0 });
+  const p = recordOf(s, account, now);
   // the website's own clock: never more than what passed since the last credit (or since the season began)
   const passed = Math.max(0, Math.floor((now - Math.max(p.at, s.from)) / 1000));
-  const seconds = Math.max(0, Math.min(Math.round(said * 60), passed, p.at ? CREDIT_MAX_S : FIRST_MAX_S, levelSeconds(s) * s.maxPerDay - p.t, levelSeconds(s) * LEVELS - p.s));
+  const seconds = Math.max(0, Math.min(Math.round(said * 60), passed, p.at ? CREDIT_MAX_S : FIRST_MAX_S, s.xp.hours * 3600 - p.t));
+  const got = xp.played(s.xp, { before: p.t, seconds, rest: p.r, taken: p.b });
   p.at = now;
   p.p = Boolean(plus);
   p.s += seconds;
   p.t += seconds;
-  if (account.name) p.nick = line(account.name, 16);
-  people[account.mc] = p;
+  p.r = got.rest;
+  p.b = got.taken;
+  for (const g of got.gains) gain(s, p, xp.withPlus(s.xp, g.xp, plus), g.why, now, g.minutes);
   store.saveShopLater();
   return meJson(s, account.mc, { plus, now });
 }
 
-/** One reached level of one path becomes the account's – the record and the wallet in one save. → the public reward */
+/**
+ * Something was bought: XP for the młotki paid in the Sklep, or for the money paid (grosze) – up to shopMax a season.
+ * → { xp, level, up (a new level) } | null (no season, nothing for it, the season's part of purchases is full)
+ */
+function bought(account, { hammers = 0, grosze = 0 } = {}, { plus = false, now = Date.now() } = {}) {
+  if (!/^[0-9a-f]{32}$/.test(String(account?.mc ?? ''))) return null;
+  const s = current(now);
+  const amount = s ? xp.withPlus(s.xp, xp.bought(s.xp, { hammers, grosze }), plus) : 0;
+  if (!amount) return null;
+  const p = recordOf(s, account, now);
+  const before = levelOf(s, p);
+  const got = gain(s, p, Math.min(amount, s.xp.shopMax - p.m), grosze ? 'money' : 'hammers', now);
+  if (!got) return null;
+  p.m += got;
+  store.saveShop();
+  const level = levelOf(s, p);
+  return { xp: got, level, up: level > before };
+}
+
+/**
+ * One reached place – a level of one path – becomes the account's, everything on it: the record and the wallet in one save. One
+ * reward that cannot be given now (an item on a code that is gone) does not keep the others; the place then stays open for it.
+ * → { got [public reward], failed [{ name, reason }] }
+ */
 function take(s, p, account, level, plusPath, now) {
-  const got = give(account, s.levels[level - 1][plusPath ? 1 : 0], s, level, now); // (throws – then nothing is written down)
+  const key = `${plusPath ? 'p' : 'f'}${level}`;
+  const has = [...(p.h?.[key] ?? [])];
+  const got = [];
+  const failed = [];
+  s.levels[level - 1][plusPath ? 1 : 0].forEach((r, i) => {
+    if (has.includes(i)) return;
+    try {
+      got.push(give(account, r, s, level, now));
+      has.push(i);
+    } catch (err) {
+      failed.push({ name: publicReward(r).name ?? 'młotki', reason: line(err.message, 200) });
+    }
+  });
+  if (failed.length) {
+    if (has.length) (p.h ??= {})[key] = has;
+    return { got, failed };
+  }
+  if (p.h) delete p.h[key];
   (plusPath ? p.g : p.f).push(level);
   const list = stored(s.n);
-  const key = `${plusPath ? 'p' : 'f'}${level}`;
   list.got ??= {};
   list.got[key] = (list.got[key] ?? 0) + 1;
-  return got;
+  return { got, failed };
 }
 
 /** „Odbierz” / „Odbierz wszystko” → { got [reward], me, hammers, failed? } */
@@ -338,22 +412,23 @@ function claim(account, body = {}, { plus = false, now = Date.now() } = {}) {
     for (const plusPath of [false, true]) {
       if (plusPath && !plus) continue;
       for (const level of open(s, p, plusPath)) {
-        try {
-          got.push(take(s, p, account, level, plusPath, now));
-        } catch (err) {
-          failed.push({ name: publicReward(s.levels[level - 1][plusPath ? 1 : 0]).name ?? 'młotki', reason: line(err.message, 200) }); // an item that is gone must not keep the rest
-        }
+        const taken = take(s, p, account, level, plusPath, now);
+        got.push(...taken.got);
+        failed.push(...taken.failed);
       }
     }
   } else {
     const level = Number(body.level);
     const plusPath = body.path === 'plus';
     if (!Number.isInteger(level) || level < 1 || level > LEVELS || !['free', 'plus'].includes(body.path)) throw problem(400, 'Wybierz poziom i ścieżkę.');
-    if (!s.levels[level - 1][plusPath ? 1 : 0]) throw problem(409, 'Na tym poziomie nie ma nagrody za darmo – jest na złotej ścieżce, z Hammer+.');
+    if (!s.levels[level - 1][plusPath ? 1 : 0].length) throw problem(409, 'Na tym poziomie nie ma nagrody za darmo – jest na złotej ścieżce, z Hammer+.');
     if (level > levelOf(s, p)) throw problem(409, `Poziom ${level} jeszcze przed Tobą – wbijesz go, grając.`);
     if ((plusPath ? p.g : p.f).includes(level)) throw problem(409, 'Ta nagroda jest już odebrana.');
     if (plusPath && !plus) throw problem(403, 'Złota ścieżka jest z Hammer+ – gdy go włączysz, odbierzesz wszystkie poziomy, które już masz.');
-    got.push(take(s, p, account, level, plusPath, now));
+    const taken = take(s, p, account, level, plusPath, now);
+    if (!taken.got.length && taken.failed.length) throw problem(409, taken.failed[0].reason);
+    got.push(...taken.got);
+    failed.push(...taken.failed);
   }
   if (got.length) store.saveShop();
   return { got, me: meJson(s, account.mc, { plus, now }), hammers: shop.balanceOf(account.mc), ...(failed.length && { failed }) };
@@ -381,15 +456,12 @@ function finish(n, { plusUntil = () => null, now = Date.now() } = {}) {
     const end = [];
     for (const plusPath of golden ? [false, true] : [false]) {
       for (const level of open(s, p, plusPath)) {
-        try {
-          const r = take(s, p, { mc, name: p.nick }, level, plusPath, now);
-          end.push(r);
-          if (r.type === 'hammers') sum.hammers += r.amount;
-          sum.given += 1;
-        } catch (err) {
-          sum.failed += 1;
-          console.warn(`[sezon ${n}] poziom ${level}, ${mc}:`, err.message);
-        }
+        const { got, failed } = take(s, p, { mc, name: p.nick }, level, plusPath, now);
+        end.push(...got);
+        sum.given += got.length;
+        sum.hammers += got.reduce((all, r) => all + (r.type === 'hammers' ? r.amount : 0), 0);
+        sum.failed += failed.length;
+        for (const f of failed) console.warn(`[sezon ${n}] poziom ${level}, ${mc}: ${f.name} –`, f.reason);
       }
     }
     if (end.length) {
@@ -444,8 +516,8 @@ function tick({ plusUntil = () => null, ready = true, now = Date.now() } = {}) {
 // ───────────── What the launcher shows ─────────────
 function publicSeason(s) {
   return {
-    n: s.n, name: s.name, line: s.line, theme: s.theme, colors: [...s.colors], from: s.from, until: s.until, minutesPerLevel: s.minutesPerLevel, maxPerDay: s.maxPerDay,
-    levels: s.levels.map(([free, plus], i) => ({ level: i + 1, free: publicReward(free), plus: publicReward(plus) })),
+    n: s.n, name: s.name, line: s.line, theme: s.theme, colors: [...s.colors], from: s.from, until: s.until, xp: xp.publicRules(s.xp),
+    levels: s.levels.map(([free, plus], i) => ({ level: i + 1, free: free.map(publicReward), plus: plus.map(publicReward) })),
   };
 }
 /** What the season before gave this account by itself – for LAST_DAYS days, null when nothing. */
@@ -485,11 +557,7 @@ async function api(route, req, res, url, method, { send, fail, limited: tooMany,
 
 // ───────────── The owner's side (/admin → „Sezony” – src/web/seasonsadmin.js) ─────────────
 /** One reward from the panel's form, checked → what is kept. used: keys taken so far by this season. */
-function cleanReward(raw, { where, n, used, required }) {
-  if (raw === null || raw === undefined || raw === '' || (raw.type === 'none')) {
-    if (required) throw problem(400, `${where}: na złotej ścieżce nagroda jest na każdym poziomie – wybierz ją.`);
-    return null;
-  }
+function cleanReward(raw, { where, n, used }) {
   if (raw.type === 'hammers') {
     const amount = Number(raw.amount);
     if (!Number.isInteger(amount) || amount < 1 || amount > LIMITS.hammers) throw problem(400, `${where}: młotki – liczba od 1 do ${LIMITS.hammers}.`);
@@ -516,6 +584,16 @@ function cleanReward(raw, { where, n, used, required }) {
   return t(key);
 }
 const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+/** One place from the form: [reward] – also one reward alone, null or „none” for an empty one. before: what stands there now. */
+function cleanPlace(raw, before, { where, n, used, required }) {
+  const list = (Array.isArray(raw) ? raw : [raw]).filter((r) => r && typeof r === 'object' && r.type !== 'none');
+  if (!list.length && required) throw problem(400, `${where}: na złotej ścieżce nagroda jest na każdym poziomie – wybierz ją.`);
+  if (list.length > PER_PLACE) throw problem(400, `${where}: najwyżej ${PER_PLACE} nagrody w jednym miejscu.`);
+  return list.map((r) => {
+    const kept = before.find((b) => b && (same(r, b) || same(r, publicReward(b))));
+    return kept ? keep(kept, used) : cleanReward(r, { where, n, used });
+  });
+}
 /** The highest level anybody has in season n (0: nobody started). */
 const highest = (s) => Object.values(playersOf(s.n)).reduce((max, p) => Math.max(max, levelOf(s, p)), 0);
 
@@ -526,7 +604,8 @@ function enoughDays(n, now = Date.now()) {
     if (stateAt(i, now) === 'past' && s.until > s.from) continue;
     const days = daysOf(i);
     if (s.until <= s.from) throw problem(400, `Sezon ${i} „${s.name}” kończyłby się, zanim się zacznie (${limited.moment(s.until)}) – zmień najpierw jego daty.`);
-    if (s.maxPerDay * days < LEVELS) throw problem(400, `Sezon ${i} „${s.name}” trwałby ${days} ${days === 1 ? 'dzień' : 'dni'}, a przy ${s.maxPerDay} ${s.maxPerDay === 1 ? 'poziomie' : 'poziomach'} dziennie 30 poziomów wbija się w ${Math.ceil(LEVELS / s.maxPerDay)} dni – daj więcej dni albo zwiększ „Poziomy dziennie”.`);
+    const takes = xp.daysAt(s.xp, FAIR_MINUTES);
+    if (takes > days) throw problem(400, `Sezon ${i} „${s.name}” trwałby ${days} ${days === 1 ? 'dzień' : 'dni'}, a nawet przy ${FAIR_MINUTES / 60} godzinach gry dziennie 30 poziomów wbija się ${Number.isFinite(takes) ? `w ${takes} dni` : 'dłużej niż rok'} – daj więcej dni albo więcej XP za granie.`);
     if (days > MAX_DAYS) throw problem(400, `Sezon ${i} „${s.name}” trwałby ponad rok – wybierz wcześniejszy koniec.`);
   }
 }
@@ -567,10 +646,11 @@ function setDates(n, kept, { from, until }, now) {
 }
 
 /**
- * A season from the panel's form: { name, line, theme, colors, minutesPerLevel, maxPerDay, levels [{ free, plus }], from, until } –
- * what is left out stays. A coming one freely; in the one that runs its end, the levels nobody has reached, and more młotki on
- * any level (who took them already gets the difference); a past one not at all.
- * → { season, created, topped? (młotki given to who had taken a raised reward) }
+ * A season from the panel's form: { name, line, theme, colors, xp (seasonxp.clean), levels [{ free, plus }], from, until } –
+ * what is left out stays. A coming one freely; in the one that runs its end, the levels nobody has reached, and on any level more
+ * młotki or one more reward (who took it already gets the difference); a past one not at all.
+ * → { season, created, topped? (młotki given to who had taken a raised reward), handed? (rewards given to who had taken a level that
+ *   got one more) }
  */
 function save(n, body = {}, { by = null, now = Date.now() } = {}) {
   const last = numberAt(now);
@@ -586,21 +666,16 @@ function save(n, body = {}, { by = null, now = Date.now() } = {}) {
     if (v.length > max) throw problem(400, `${what}: najwyżej ${max} znaków.`);
     return v;
   };
-  const whole = (value, [min, max], what) => {
-    const v = Number(value);
-    if (value === '' || value === null || !Number.isInteger(v) || v < min || v > max) throw problem(400, `${what}: liczba od ${min} do ${max}.`);
-    return v;
-  };
   const next = {
     name: body.name === undefined ? before.name : text(body.name, LIMITS.name, 'Nazwa sezonu'),
     line: body.line === undefined ? before.line : text(body.line, LIMITS.line, 'Zdanie pod nazwą'),
     theme: body.theme === undefined ? before.theme : body.theme,
     colors: body.colors === undefined ? before.colors : body.colors,
-    minutesPerLevel: body.minutesPerLevel === undefined ? before.minutesPerLevel : whole(body.minutesPerLevel, LIMITS.minutesPerLevel, 'Minuty na poziom'),
-    maxPerDay: body.maxPerDay === undefined ? before.maxPerDay : whole(body.maxPerDay, LIMITS.maxPerDay, 'Poziomy dziennie'),
+    xp: xp.clean(body.xp, before.xp),
     levels: before.levels,
   };
   const raised = []; // [{ level, plus, by }] – more młotki on levels somebody may have taken
+  const added = []; // [{ level, plus, from }] – rewards beside the ones such a place had (from: the first new one)
   if (!next.name) throw problem(400, 'Nazwij sezon – tę nazwę zobaczą gracze.');
   if (!THEMES.includes(next.theme)) throw problem(400, 'Wybierz wygląd sezonu z listy.');
   if (!Array.isArray(next.colors) || next.colors.length !== 2 || !next.colors.every((c) => /^#[0-9a-f]{6}$/i.test(String(c)))) throw problem(400, 'Kolory sezonu: dwa kolory, np. #ffb347 i #ff4d1f.');
@@ -612,24 +687,27 @@ function save(n, body = {}, { by = null, now = Date.now() } = {}) {
     next.levels = body.levels.map((l, i) => {
       const [free, plus] = before.levels[i];
       const pair = [
-        same(l?.free, free) || same(l?.free, publicReward(free)) ? keep(free, used) : cleanReward(l?.free, { where: `Poziom ${i + 1}, za darmo`, n, used, required: false }),
-        same(l?.plus, plus) || same(l?.plus, publicReward(plus)) ? keep(plus, used) : cleanReward(l?.plus, { where: `Poziom ${i + 1}, złota ścieżka`, n, used, required: true }),
+        cleanPlace(l?.free, free, { where: `Poziom ${i + 1}, za darmo`, n, used, required: false }),
+        cleanPlace(l?.plus, plus, { where: `Poziom ${i + 1}, złota ścieżka`, n, used, required: true }),
       ];
       if (i + 1 <= reached) {
-        // somebody has this level: only more młotki than before
-        pair.forEach((r, k) => {
-          const was = before.levels[i][k];
-          if (same(r, was)) return;
-          if (r?.type !== 'hammers' || was?.type !== 'hammers') throw problem(409, `Poziom ${i + 1} ktoś już wbił – jego nagród nie można zmienić, można tylko dodać młotków.`);
-          if (r.amount < was.amount) throw problem(409, `Poziom ${i + 1} ktoś już wbił – młotków można tam tylko dodać (jest ${was.amount}).`);
-          raised.push({ level: i + 1, plus: k === 1, by: r.amount - was.amount });
+        // somebody has this level: what is there stays – only more młotki than before, and one more reward beside it
+        pair.forEach((list, k) => {
+          before.levels[i][k].forEach((was, at) => {
+            const r = list[at];
+            if (same(r, was)) return;
+            if (r?.type !== 'hammers' || was.type !== 'hammers') throw problem(409, `Poziom ${i + 1} ktoś już wbił – jego nagród nie można zmienić, można tylko dodać młotków albo dołożyć następną nagrodę.`);
+            if (r.amount < was.amount) throw problem(409, `Poziom ${i + 1} ktoś już wbił – młotków można tam tylko dodać (jest ${was.amount}).`);
+            raised.push({ level: i + 1, plus: k === 1, by: r.amount - was.amount });
+          });
+          if (list.length > before.levels[i][k].length) added.push({ level: i + 1, plus: k === 1, from: before.levels[i][k].length });
         });
       }
       return pair;
     });
-    const keys = next.levels.flat().filter((r) => r?.key).map((r) => r.key);
+    const keys = next.levels.flat(2).filter((r) => r.key).map((r) => r.key);
     const doubled = keys.find((k, i) => keys.indexOf(k) !== i);
-    if (doubled) throw problem(400, `„${rewardWords(next.levels.flat().find((r) => r?.key === doubled))}” jest na dwóch poziomach – zostaw jeden.`);
+    if (doubled) throw problem(400, `„${rewardWords(next.levels.flat(2).find((r) => r.key === doubled))}” jest w dwóch miejscach – zostaw jedno.`);
   }
   const d = all();
   const kept = stored(n);
@@ -647,13 +725,7 @@ function save(n, body = {}, { by = null, now = Date.now() } = {}) {
     throw err;
   }
   // another length of a level while the season runs: everybody keeps their level and how far into it they are
-  if (running && next.minutesPerLevel !== before.minutesPerLevel) {
-    for (const p of Object.values(playersOf(n))) {
-      const scale = next.minutesPerLevel / before.minutesPerLevel;
-      p.s = Math.round(p.s * scale);
-      p.t = Math.round(p.t * scale);
-    }
-  }
+  if (running && next.xp.level !== before.xp.level) for (const p of Object.values(playersOf(n))) p.x = Math.round((p.x * next.xp.level) / before.xp.level);
   let topped = 0;
   for (const r of raised) {
     for (const [mc, p] of Object.entries(playersOf(n))) {
@@ -662,8 +734,21 @@ function save(n, body = {}, { by = null, now = Date.now() } = {}) {
       topped += r.by;
     }
   }
+  // … and who took the level already gets what was put beside it (when it cannot be given now, the level is open again for it)
+  let handed = 0;
+  for (const a of added) {
+    const key = `${a.plus ? 'p' : 'f'}${a.level}`;
+    for (const [mc, p] of Object.entries(playersOf(n))) {
+      const list = a.plus ? p.g : p.f;
+      if (!list.includes(a.level)) continue;
+      list.splice(list.indexOf(a.level), 1);
+      (p.h ??= {})[key] = Array.from({ length: a.from }, (_, x) => x);
+      made.got[key] -= 1; // (counted again when the place is whole)
+      handed += take(season(n), p, { mc, name: p.nick }, a.level, a.plus, now).got.length;
+    }
+  }
   store.saveShop();
-  return { season: season(n), created, ...(topped && { topped }) };
+  return { season: season(n), created, ...(topped && { topped }), ...(handed && { handed }) };
 }
 /** A reward left as it was: only its key is noted, so nothing else of the season can take it again. */
 function keep(r, used) {
@@ -697,7 +782,7 @@ function shelve(key, { price = null, until = null } = {}, { by = null, now = Dat
 }
 
 module.exports = {
-  LEVELS, MINUTES_PER_LEVEL, MAX_PER_DAY, MIN_DAYS, CREDIT_MAX_S, LIMITS, THEMES, READY, AHEAD, WARN_DAYS, KEEP_DAYS, LAST_DAYS, ROUTES,
+  LEVELS, PER_PLACE, MIN_DAYS, CREDIT_MAX_S, FAIR_MINUTES, LIMITS, THEMES, READY, AHEAD, WARN_DAYS, KEEP_DAYS, LAST_DAYS, ROUTES,
   monthOf, numberOf, startOf, fromOf, untilOf, numberAt, stateAt, daysOf, season, stored, isReady, nameOf, current, known, usedIn, unused, refusal, publicReward, rewardWords,
-  playersOf, playerOf, levelOf, meJson, waitingFor, play, claim, finish, tick, stateFor, publicSeason, api, save, drop, shelve, highest, automatic,
+  playersOf, playerOf, levelOf, meJson, waitingFor, play, bought, claim, finish, tick, stateFor, publicSeason, api, save, drop, shelve, highest, automatic,
 };

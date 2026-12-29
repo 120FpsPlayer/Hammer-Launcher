@@ -82,7 +82,7 @@ const isStreamer = (x) => (x?.kind ?? x) === STREAMER;
 const kindLabel = (p) => (isStreamer(p) ? KIND_LABELS.streamer : `${KIND_LABELS[p.kind] ?? p.kind}${p.streamer ? ' + Streamer' : ''}`);
 const MAX_PARTNERS = 300; // posts on a forum – Discord has room for more, this is a sensible end of the list
 const MAX_STREAMERS = 300; // the two lists are counted apart
-const MAX_OWN = 45; // „Własny kanał” on each list: a Discord category holds 50 channels – #współpraca, the forum and some room left
+const MAX_OWN = 45; // „Własny kanał” on each list: a Discord category holds 50 channels – #o-partnerstwach, the forum and some room left
 /** The Polish words of the two lists: every sentence the panel shows says whether it is about a partner or a streamer. */
 const WORDS = { partner: { nom: 'partner', gen: 'partnera', loc: 'partnerze', many: 'partnerów' }, streamer: { nom: 'streamer', gen: 'streamera', loc: 'streamerze', many: 'streamerów' } };
 const words = (x) => (isStreamer(x) ? WORDS.streamer : WORDS.partner);
@@ -282,7 +282,7 @@ function checkFeatured(guildId, fields, except, kind) {
 
 // ───────────── Discord: the categories, the channel and its card ─────────────
 const categoryLayout = (key = CATEGORY) => require('../builder/layout').CATEGORIES.find((c) => c.key === key) ?? null;
-/** A partner's or a streamer's channel: read-only for members, the team (with Support) and the bot write – like #współpraca. */
+/** A partner's or a streamer's channel: read-only for members, the team (with Support) and the bot write – like #o-partnerstwach. */
 const CHANNEL = { profile: 'readonly', posters: ['support'] };
 
 /** 🤝 PARTNERSTWA or 🎥 STREAMERZY (key) – made (in its place in the layout) when /build has not made it yet. */

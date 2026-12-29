@@ -446,6 +446,20 @@ test('#serwery: one already deleted by hand is only forgotten; with no permissio
   assert.equal(db.build(g.id).posts.servers, undefined);
 });
 
+test('📋 współpraca becomes 📋 o-partnerstwach by itself after a deploy – a name given by hand stays', async () => {
+  const { g } = await oldServer();
+  const ch = channel('partnerships', g);
+  await ch.setName(style.textChannelName(style.channelName('📋 współpraca'))); // (a server built before)
+  ch.renameTimes = [];
+  await refresh.refreshChanged(g);
+  assert.equal(ch.name, style.textChannelName(style.channelName('📋 o-partnerstwach')));
+  ch.renameTimes = [];
+  await ch.setName('📋┃jak-dołączyć');
+  ch.renameTimes = [];
+  assert.equal(await refresh.syncNames(g), 0);
+  assert.equal(ch.name, '📋┃jak-dołączyć');
+});
+
 test('#⭐ hammer-plus gets the new name a minute after the start – only while it has the bot\'s old name', async () => {
   const { g } = await oldServer();
   const plus = channel('plus', g);

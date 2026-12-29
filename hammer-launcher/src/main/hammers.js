@@ -63,6 +63,7 @@
 
 const crypto = require('node:crypto');
 const { cleanPlusPercent, WARDROBE_SLOTS, ITEM_SKIN_SLOTS, STYLE_SLOTS } = require('./plusset');
+const { cleanGain } = require('./season');
 
 const KINDS = ['cape', 'wings', 'halo', 'hat', 'pet', 'trail', 'emote', 'sky', ...ITEM_SKIN_SLOTS, ...STYLE_SLOTS, 'spray', ...WARDROBE_SLOTS, 'exclusive'];
 const TYPES = ['cape', 'skin', 'cosmetic', 'emote', 'sky'];
@@ -327,7 +328,7 @@ const NO_SUCH = { pack: 'Nie ma już takiej paczki – odśwież Sklep.', plan: 
  * changed what the account holds (the running game's file is written again). onPlus(): the account's Hammer+ changed
  * on the website (a plan or an offer was paid) – the launcher asks for its code now.
  */
-function createHammers({ call, account, codeItems = null, pictureOf = async () => null, openUrl = async () => {}, emit = () => {}, onChange = () => {}, onPlus = () => {}, now = () => Date.now() }) {
+function createHammers({ call, account, codeItems = null, pictureOf = async () => null, openUrl = async () => {}, emit = () => {}, onChange = () => {}, onPlus = () => {}, onXp = () => {}, now = () => Date.now() }) {
   const known = new Map(); // account id → the last state
   const pictures = new Map(); // picture path → data URL
 
@@ -405,11 +406,16 @@ function createHammers({ call, account, codeItems = null, pictureOf = async () =
           // the next refresh of Hammer+ (every six hours, the Hammer+ page) picks it up
         }
       }
+      // (money that arrived gives XP in the season too)
+      if ((st.plusUntil !== null && st.plusUntil !== before.plusUntil) || st.hammers > before.hammers) heardXp();
       const owned = (x) => x.catalogue.filter((e) => e.owned).length;
       if (owned(st) > owned(before)) await holdingsChanged();
     }
     return st;
   }
+
+  /** A purchase gave XP: „Sezon” is asked again, beside everything else. Never throws, nobody waits for it. */
+  const heardXp = () => void Promise.resolve().then(onXp).catch(() => null);
 
   /** What the account holds changed (a purchase): the items again, then the running game hears it. Never throws. */
   async function holdingsChanged() {
@@ -426,7 +432,7 @@ function createHammers({ call, account, codeItems = null, pictureOf = async () =
   }
 
   /**
-   * Buys one thing with młotki → { bought { key, name, price, hammers, n?, support? }, shop }. The price the player saw goes
+   * Buys one thing with młotki → { bought { key, name, price, hammers, n?, support?, season? { xp, level, up } }, shop }. The price the player saw goes
    * along (`seen`, else the one of the last state): a deal that ended at midnight must not take more than was shown – the
    * website refuses then („Cena się zmieniła…”), and the Sklep is loaded anew, so the next click shows the new price.
    */
@@ -447,7 +453,9 @@ function createHammers({ call, account, codeItems = null, pictureOf = async () =
     // „Wspieraj twórcę”: what this purchase gave the supported creator (the price was the same)
     const given = int(b.support?.amount, 1e7);
     const support = given ? { amount: given, creator: text(b.support.creator, 40) || cleanCode(b.support.code), code: cleanCode(b.support.code) } : null;
-    return { bought: { key, name: text(b.name, 60), price: int(b.price, 1e7) ?? 0, hammers: int(b.hammers) ?? shop.hammers, ...(int(b.item?.n) && { n: b.item.n }), ...(support && { support }) }, shop };
+    const season = cleanGain(b.season);
+    if (season) heardXp();
+    return { bought: { key, name: text(b.name, 60), price: int(b.price, 1e7) ?? 0, hammers: int(b.hammers) ?? shop.hammers, ...(int(b.item?.n) && { n: b.item.n }), ...(support && { support }), ...(season && { season }) }, shop };
   }
 
   /**
@@ -469,7 +477,7 @@ function createHammers({ call, account, codeItems = null, pictureOf = async () =
     };
   }
 
-  /** Gives it: { key, to, text, price (seen), requestId } → { given { id, key, name, to { mc, name }, price, support? }, shop }. */
+  /** Gives it: { key, to, text, price (seen), requestId } → { given { id, key, name, to { mc, name }, price, support?, season? }, shop }. */
   async function gift(body = {}) {
     const a = who();
     if (typeof body?.key !== 'string' || !KEY.test(body.key)) throw new Error('Tej rzeczy nie ma już w sklepie – odśwież Sklep.');
@@ -482,7 +490,9 @@ function createHammers({ call, account, codeItems = null, pictureOf = async () =
     const g = res?.given ?? {};
     const given = int(g.support?.amount, 1e7);
     const support = given ? { amount: given, creator: text(g.support.creator, 40) || cleanCode(g.support.code), code: cleanCode(g.support.code) } : null;
-    return { given: { id: text(g.id, 20), key: body.key, name: text(g.name, 60), to: { mc: body.to, name: text(g.to?.name, 16) }, price: int(g.price, 1e7) ?? 0, ...(support && { support }) }, shop };
+    const season = cleanGain(g.season);
+    if (season) heardXp();
+    return { given: { id: text(g.id, 20), key: body.key, name: text(g.name, 60), to: { mc: body.to, name: text(g.to?.name, 16) }, price: int(g.price, 1e7) ?? 0, ...(support && { support }), ...(season && { season }) }, shop };
   }
 
   /**

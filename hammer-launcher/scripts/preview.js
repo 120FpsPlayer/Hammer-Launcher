@@ -506,7 +506,8 @@ function mock() {
   window.__wallet = (patch) => (Object.assign(wallet, patch), shopTell());
   /* ── Sezon (src/main/season.js, the website's seasons.js): 30 levels, a free path and a golden one. window.__season(what) sets
      where it stands: 'run' (the default: level 12 of Sezon 1, some rewards taken, two waiting), 'before' (Sezon 1 is still to come),
-     'plain' (a month nobody made: młotki only), 'offline' (the website does not answer), or { n, level, minutes, days … } ── */
+     'plain' (a month nobody made: młotki only), 'offline' (the website does not answer), or { n, level, xp (of this level), minutes (played today), days,
+     more { '13:plus': [rewards beside the first one] } … } ── */
   const H = (amount) => ({ type: 'hammers', amount });
   const FREE_H = { 3: 20, 5: 20, 10: 40, 12: 20, 18: 40, 20: 40, 25: 50, 28: 70 };
   const SEASONS = {
@@ -549,20 +550,42 @@ function mock() {
     if (!drawn(kind, id)) id = STAND_IN[kind] ?? `${kind}_${SKIN_OF[id.split('_').pop()] ?? 'fire'}`;
     return { type: 'thing', key: `${kind}/${id}`, kind, id, name: raw[1] };
   };
+  const XP = { level: 1000, daily: [{ minutes: 10, xp: 200 }, { minutes: 20, xp: 250 }, { minutes: 30, xp: 300 }, { minutes: 60, xp: 550 }], every: { minutes: 30, xp: 400 }, dayMinutes: 480, hammers: 50, zloty: 50, shopMax: 5000, plus: 10 };
   const seasonAt = (n) => {
     const s = SEASONS[n];
     const levels = Array.from({ length: 30 }, (_, i) => {
       const level = i + 1;
-      return s ? { level, free: thing(s.free[level] ?? FREE_H[level] ?? null), plus: thing(s.plus[level]) } : { level, free: level % 3 ? null : H(5 + level + (level % 2 ? 2 : 4)), plus: H(20 + Math.round((i / 29) * 8) * 5) };
+      const [free, gold] = s ? [thing(s.free[level] ?? FREE_H[level] ?? null), thing(s.plus[level])] : [level % 3 ? null : H(5 + level + (level % 2 ? 2 : 4)), H(20 + Math.round((i / 29) * 8) * 5)];
+      const place = (r, path) => [...(r ? [r] : []), ...(se.more?.[`${level}:${path}`] ?? []).map(thing)];
+      return { level, free: place(free, 'free'), plus: place(gold, 'plus') };
     });
     const days = se.days ?? 18;
-    return { n, name: s?.name ?? `Sezon ${n}`, line: s?.line ?? 'Graj i wbijaj poziomy – na każdym czekają młotki.', theme: s?.theme ?? 'plain', colors: s?.colors ?? ['#ffb45e', '#ff6a2b'], from: Date.now() - (31 - days) * 864e5, until: Date.now() + days * 864e5 - 5 * 3600e3, minutesPerLevel: 30, maxPerDay: 3, levels };
+    return { n, name: s?.name ?? `Sezon ${n}`, line: s?.line ?? 'Graj i wbijaj poziomy – na każdym czekają młotki.', theme: s?.theme ?? 'plain', colors: s?.colors ?? ['#ffb45e', '#ff6a2b'], from: Date.now() - (31 - days) * 864e5, until: Date.now() + days * 864e5 - 5 * 3600e3, xp: XP, levels };
   };
-  const se = { mode: 'run', n: 1, level: 12, minutes: 19, today: 1, claimed: { free: [1, 3, 5, 8, 10], plus: [] }, last: null };
+  const se = { mode: 'run', n: 1, level: 12, xp: 640, minutes: 42, shop: 150, claimed: { free: [1, 3, 5, 8, 10], plus: [] }, last: null };
   const seasonMe = () => {
     const s = seasonAt(se.n);
-    const open = (path) => s.levels.filter((l) => l.level <= se.level && l[path] && !se.claimed[path].includes(l.level)).length;
-    return { level: se.level, minutes: se.minutes, today: se.today, todayMinutes: se.today * 30 + se.minutes, todayMax: 90, plus: plus.active, claimed: structuredClone(se.claimed), waiting: open('free') + (plus.active ? open('plus') : 0), locked: plus.active ? 0 : open('plus') };
+    const open = (path) => s.levels.filter((l) => l.level <= se.level && l[path].length && !se.claimed[path].includes(l.level)).length;
+    const gives = (n) => (plus.active ? Math.round(n * 1.1) : n);
+    const daily = XP.daily.map((d) => ({ minutes: d.minutes, xp: gives(d.xp), done: se.minutes >= d.minutes }));
+    const top = se.level >= 30;
+    const gains = [...daily].reverse().filter((d) => d.done).map((d, i) => ({ at: Date.now() - (i * 12 + 9) * 60_000, xp: d.xp, why: 'daily', minutes: d.minutes }));
+    return {
+      level: se.level, xp: top ? 0 : se.xp, need: top ? 0 : 1000 - se.xp, total: top ? 30_000 : se.level * 1000 + se.xp, today: daily.reduce((n, d) => n + (d.done ? d.xp : 0), 0) + Math.floor(se.minutes / 30) * gives(400), minutes: se.minutes,
+      daily, every: { minutes: 30, xp: gives(400), left: se.minutes >= 480 ? null : 30 - (se.minutes % 30) }, shop: { got: se.shop, max: 5000 }, bonus: plus.active ? 10 : 0,
+      gains: [...gains, ...(se.shop ? [{ at: Date.now() - 26 * 3600e3, xp: se.shop, why: 'hammers' }] : [])], plus: plus.active, claimed: structuredClone(se.claimed), waiting: open('free') + (plus.active ? open('plus') : 0), locked: plus.active ? 0 : open('plus'),
+    };
+  };
+  /** What a purchase with młotki gives in the season that runs. */
+  const seasonBuy = (price) => {
+    const xp = Math.min(5000 - se.shop, Math.floor(price / 2));
+    if (se.mode === 'before' || se.mode === 'offline' || se.level >= 30 || xp <= 0) return null;
+    se.shop += xp;
+    const sum = se.level * 1000 + se.xp + xp;
+    const up = Math.floor(sum / 1000) > se.level;
+    Object.assign(se, { level: Math.min(30, Math.floor(sum / 1000)), xp: sum % 1000 });
+    setTimeout(seasonTell, 60);
+    return { xp, level: se.level, up };
   };
   const seasonState = () => {
     if (se.mode === 'before') return { season: null, next: { n: 1, name: 'Kuźnia Feniksa', from: se.from ?? Date.now() + (4 * 24 + 7) * 3600e3 }, me: null, last: null, skew: 0, at: Date.now(), account: 'acc1' };
@@ -576,12 +599,14 @@ function mock() {
   };
   window.__season = (what) => (Object.assign(se, typeof what === 'string' ? { mode: what } : what), seasonTell());
   const seasonTake = (level, path, got) => {
-    const r = seasonAt(se.mode === 'plain' ? 7 : se.n).levels[level - 1]?.[path];
-    if (!r || level > se.level || se.claimed[path].includes(level) || (path === 'plus' && !plus.active)) return;
+    const list = seasonAt(se.mode === 'plain' ? 7 : se.n).levels[level - 1]?.[path] ?? [];
+    if (!list.length || level > se.level || se.claimed[path].includes(level) || (path === 'plus' && !plus.active)) return;
     se.claimed[path].push(level);
-    got.push(r);
-    if (r.type === 'hammers') (wallet.hammers += r.amount), wallet.history.unshift({ d: r.amount, why: 'season', text: `Sezon ${se.n} „${SEASONS[se.n]?.name ?? `Sezon ${se.n}`}” – poziom ${level}`, at: Date.now() });
-    else plus.codeItems.unshift({ id: `7${String(plus.codeItems.length).padStart(9, '0')}`, name: r.name, description: '', og: false, plusOnly: false, until: null, at: Date.now(), shop: true, season: se.n, shopKey: r.key, ...(r.kind === 'emote' ? { type: 'emote', emote: r.id } : { type: 'cosmetic', slot: r.kind, ref: r.id }) });
+    for (const r of list) {
+      got.push(r);
+      if (r.type === 'hammers') (wallet.hammers += r.amount), wallet.history.unshift({ d: r.amount, why: 'season', text: `Sezon ${se.n} „${SEASONS[se.n]?.name ?? `Sezon ${se.n}`}” – poziom ${level}`, at: Date.now() });
+      else plus.codeItems.unshift({ id: `7${String(plus.codeItems.length).padStart(9, '0')}`, name: r.name, description: '', og: false, plusOnly: false, until: null, at: Date.now(), shop: true, season: se.n, shopKey: r.key, ...(r.kind === 'emote' ? { type: 'emote', emote: r.id } : { type: 'cosmetic', slot: r.kind, ref: r.id }) });
+    }
   };
 
   /* ── Przekuwanie (src/main/reforge.js, the website's reforge.js) ── */
@@ -1820,7 +1845,8 @@ function mock() {
         if ('tint' in set && f.has.includes('name')) f.tint = set.tint;
         shopTell();
         window.__emit('reforge:update', forgeState());
-        return { forge: { ...f, has: [...f.has] }, hammers: wallet.hammers, state: forgeState() };
+        const season = cost ? seasonBuy(cost) : null;
+        return { forge: { ...f, has: [...f.has] }, hammers: wallet.hammers, state: forgeState(), ...(season && { season }) };
       },
     },
     hammers: {
@@ -1871,7 +1897,8 @@ function mock() {
         // a running „Wspieraj twórcę”: the creator gets 10% of the price (the buyer paid the same)
         const given = wallet.support ? Math.floor(entry.price / 10) : 0;
         const support = given ? { amount: given, creator: wallet.support.creator, code: wallet.support.code } : null;
-        return { bought: { key, name: entry.name, price: entry.price, hammers: wallet.hammers, ...(support && { support }) }, shop: shopTell() };
+        const season = seasonBuy(entry.price);
+        return { bought: { key, name: entry.name, price: entry.price, hammers: wallet.hammers, ...(support && { support }), ...(season && { season }) }, shop: shopTell() };
       },
       // „Prezent dla znajomego” – the bot's own answers (hammershop-bot/src/web/friendgifts.js); window.__given: what went out
       giftOffer: async (key) => {
@@ -1893,7 +1920,8 @@ function mock() {
         (window.__given ??= []).push({ ...body });
         wallet.hammers -= price;
         wallet.history.unshift({ d: -price, why: 'present', text: `Prezent dla ${friend.name}: ${entry.name}`, key: body.key, at: Date.now() });
-        return { given: { id: 'abcdef0123', key: body.key, name: entry.name, to: { mc: friend.mc, name: friend.name }, price }, shop: shopTell() };
+        const season = seasonBuy(price);
+        return { given: { id: 'abcdef0123', key: body.key, name: entry.name, to: { mc: friend.mc, name: friend.name }, price, ...(season && { season }) }, shop: shopTell() };
       },
       claim: async () => {
         await wait(200);

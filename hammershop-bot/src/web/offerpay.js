@@ -43,7 +43,7 @@ const payFailed = (err) =>
 /**
  * deps: { currency(), paymentsReady(), plansOnSale(), settle(order, session, opts), freeCode(userId, code) – the buyer's own
  * open payment pages with that code are closed (server.js), plus() → hooks.plus ({ ready, give, until }),
- * log(text, opts) – the team's log line and the „Dziennik zmian”, returnPath() – the page Stripe sends the buyer back to }
+ * paidXp({ mc, nick }, grosze) – XP in the season for money paid (server.js), log(text, opts) – the team's log line and the „Dziennik zmian”, returnPath() – the page Stripe sends the buyer back to }
  */
 function create(deps) {
   const currency = () => deps.currency();
@@ -181,6 +181,7 @@ function create(deps) {
     }
     const out = offers.creditInvoice(sub, inv, { give, until });
     if (!out) return null;
+    deps.paidXp?.({ mc: sub.mc, nick: sub.nick }, Number(inv.amount_paid) || 0); // every paid month is a purchase („Sezon”)
     const price = `${codes.money(Number(inv.amount_paid) || sub.amount, sub.currency)} / miesiąc`;
     log(out.first
       ? `🔁 Nowa subskrypcja **${sub.name}** – ${price} (konto \`${sub.nick}\`)${sub.promo ? ` · kod ${sub.promo}` : ''}${handedText(out)}`

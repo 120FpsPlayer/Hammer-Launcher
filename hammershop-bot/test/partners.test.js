@@ -160,7 +160,7 @@ const cleanUp = async () => {
   for (const p of [...partners.list(guild.id)]) await partners.remove(guild, p.id);
 };
 
-test('/build: 🤝 PARTNERSTWA under 💬 SPOŁECZNOŚĆ, right after 🎥 STREAMERZY – #współpraca in it, read-only for members, the team and the bot write', () => {
+test('/build: 🤝 PARTNERSTWA under 💬 SPOŁECZNOŚĆ, right after 🎥 STREAMERZY – #o-partnerstwach in it, read-only for members, the team and the bot write', () => {
   assert.deepEqual(CATEGORIES.map((c) => c.key), ORDER);
   assert.deepEqual(categoryOrder(), ORDER);
   const cat = category();
@@ -186,7 +186,7 @@ test('/build: 🤝 PARTNERSTWA under 💬 SPOŁECZNOŚĆ, right after 🎥 STREA
   assert.match(text(channel('staffChat')), /\*\*Partnerstwa\*\* – zakładka w panelu/);
 });
 
-test('/build only:update on a server built before partnerships: the category and #współpraca appear in their place – once', async () => {
+test('/build only:update on a server built before partnerships: the category and #o-partnerstwach appear in their place – once', async () => {
   const g = new FakeGuild({ ownerId: OWNER.id });
   await buildServer({ guild: g, mode: 'add', invokerId: g.ownerId });
   const b = db.build(g.id);

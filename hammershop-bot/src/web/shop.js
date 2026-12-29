@@ -568,8 +568,7 @@ function buy(account, keyRaw, { plus = false, seen = null, now = Date.now() } = 
     if (balance < item.price) throw short(item.price);
     const got = codes.take(item, account, { plus, now, shop: true }); // says why not: sold out, Hammer+ only, gone
     const w = move(account.mc, -item.price, 'buy', item.name, { nick: account.name, now, key });
-    const support = supportReward(account, item.price, now);
-    return { key, name: item.name, price: item.price, hammers: w.balance, item: codes.publicItem(item, got.owner), ...(support && { support }) };
+    return { key, name: item.name, price: item.price, hammers: w.balance, item: codes.publicItem(item, got.owner), ...brings(account, item.price, { plus, now }) };
   }
   const entry = BY_KEY.get(key);
   if (entry && heldKeys(account.mc, now).has(key)) throw problem(409, 'Masz już ten przedmiot.');
@@ -585,18 +584,26 @@ function buy(account, keyRaw, { plus = false, seen = null, now = Date.now() } = 
   if (balance < price) throw short(price);
   own(account.mc, key, now);
   const w = move(account.mc, -price, 'buy', labelOf(entry), { nick: account.name, now, key });
+  return { key, name: labelOf(entry), price, hammers: w.balance, ...brings(account, price, { plus, now }) };
+}
+
+/**
+ * What młotki paid in the Sklep bring beside the thing itself: the supported creator's part („Wspieraj twórcę”) and XP in the
+ * season that runs (seasons.bought). → { support?, season? { xp, level, up } }
+ */
+function brings(account, price, { plus = false, now = Date.now() } = {}) {
   const support = supportReward(account, price, now);
-  return { key, name: labelOf(entry), price, hammers: w.balance, ...(support && { support }) };
+  const season = require('./seasons').bought(account, { hammers: price }, { plus, now }); // (asked late: seasons.js needs this file)
+  return { ...(support && { support }), ...(season && { season }) };
 }
 
 /**
  * Młotki paid for something that is no thing of the shelves (przekuwanie – src/web/reforge.js): out of the wallet with a line
- * in its history, and the supported creator's part like for any purchase in the Sklep. → the balance
+ * in its history, and everything else a purchase in the Sklep brings. → { hammers (left), support?, season? }
  */
-function spend(account, price, why, text, { key = null, now = Date.now() } = {}) {
+function spend(account, price, why, text, { key = null, plus = false, now = Date.now() } = {}) {
   const w = move(account.mc, -price, why, text, { nick: account.name, now, key });
-  supportReward(account, price, now);
-  return w.balance;
+  return { hammers: w.balance, ...brings(account, price, { plus, now }) };
 }
 
 // ───────────── „Wspieraj twórcę” ─────────────
@@ -1161,5 +1168,5 @@ module.exports = {
   HAMMER, KINDS, SKIES, MOVING_CAPES, CAPE_MAKERS, DEFAULT_PACKS, BUILT_IN, FOR_SALE, NEW_IN_206, NEW_KINDS_IN_206, NEW_KINDS_IN_211, onShelf, waitsFor, needsLauncher, shelfPrice, olderThan, DAILY, DEAL, MAX_PACKS, MAX_PRIZE, SUPPORT_PERCENT, SUPPORT_DAYS,
   support, stopSupport, supportJson, supportReward, supportersOf, supportTerms,
   dayOf, untilMidnight, dealOf, priceOf, priceFor, withPlus, plusUnlocked, plusPercent, basePrice, packs, packsJson, catalogue, dailyOf, stateFor, balanceOf, walletOf, walletRow,
-  buy, spend, claim, packOrder, promoFor, rewardCreator, creditOrder, grant, prize, prizeThing, giveThing, giveHammers, takeThing, prizePaid, heldKeys, codeKeys, setPacks, setSettings, settingsJson, setLimited, limitedRows, limitedNow, ownersOf, ownerCounts, ownerRows, editionsFor, editionOf, adminJson, walletRows, moveRows, virtualId, labelOf,
+  buy, spend, brings, claim, packOrder, promoFor, rewardCreator, creditOrder, grant, prize, prizeThing, giveThing, giveHammers, takeThing, prizePaid, heldKeys, codeKeys, setPacks, setSettings, settingsJson, setLimited, limitedRows, limitedNow, ownersOf, ownerCounts, ownerRows, editionsFor, editionOf, adminJson, walletRows, moveRows, virtualId, labelOf,
 };

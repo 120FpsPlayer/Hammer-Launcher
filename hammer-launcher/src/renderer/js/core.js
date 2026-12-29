@@ -760,7 +760,8 @@
     // The button that opened the window would keep the keyboard: Enter or Space would press it again and put the
     // same window on top once more.
     document.activeElement?.blur?.();
-    setTimeout(() => (box.querySelector('[data-first]') ?? box.querySelector('input:not([type=checkbox]):not([type=radio]):not([type=color]),select,textarea,.btn.primary'))?.focus(), 30);
+    // (on a slow computer this comes late: a window opened over this one meanwhile keeps the keyboard)
+    setTimeout(() => overlay === root.lastElementChild && (box.querySelector('[data-first]') ?? box.querySelector('input:not([type=checkbox]):not([type=radio]):not([type=color]),select,textarea,.btn.primary'))?.focus(), 30);
     return { close, box };
   }
 

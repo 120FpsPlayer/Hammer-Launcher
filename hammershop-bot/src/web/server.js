@@ -80,6 +80,7 @@ const polls = require('./polls');
 const serviceStatus = require('./status');
 const codes = require('./codes'); // „Kody” – promo / creator codes and items on a code
 const shop = require('./shop'); // „Sklep” – młotki 🔨: the wallets, the packs, what was bought
+const seasons = require('./seasons'); // „Sezon” – money paid gives some XP in it
 const offerPayLib = require('./offerpay'); // Hammer+ and the owner's offers / subscriptions bought in the launcher
 const consent = require('./consent'); // „Chcę dostać zakup od razu…” – the box before every payment of a digital product
 const plusLib = require('../lib/plus');
@@ -442,6 +443,17 @@ function journalPaid(paid) {
   activity.record(text, { source: 'bot' });
 }
 
+/** Money paid for a Minecraft account – Hammer+, an offer, a pack of młotki, a month of a subscription: XP in the season that runs. */
+function paidXp(account, grosze) {
+  if (!profile.launcher || !account?.mc || !(grosze > 0)) return;
+  try {
+    const until = hooks.plus.until?.(account.mc) ?? null;
+    seasons.bought({ mc: account.mc, name: account.nick }, { grosze }, { plus: until === 0 || until * 1000 > Date.now() });
+  } catch (err) {
+    console.warn('[web] XP sezonu za zakup:', err.message); // (what was paid for is never held up by it)
+  }
+}
+
 /** Bought in the launcher's Sklep: the buyer is the Minecraft account ('mc:<uuid>'), not a Discord account. */
 const fromLauncher = (order) => String(order?.userId ?? '').startsWith('mc:');
 /** Who paid, for the team's log lines: the Minecraft account for the launcher's orders, the Discord mention otherwise. */
@@ -494,6 +506,8 @@ async function settle(order, session, { fresh = false } = {}) {
       if (paid.kind === 'hammers') shop.creditOrder(paid);
       // An offer: handed out at once too (młotki, things, Hammer+ as a code the launcher picks up); a subscription is
       // written down and its first month credited (src/web/offerpay.js – once per invoice).
+      // (a subscription: with each of its paid months – src/web/offerpay.js)
+      if (!paid.offer?.monthly) paidXp(paid.kind === 'hammers' ? paid.hammers : paid.kind === 'offer' ? paid.offer : paid.plus, paid.amount);
       if (paid.kind === 'offer') await offerPay.afterPaid(paid, session).catch((err) => console.warn(`[web] oferta ${paid.id}:`, err.message));
       if (paid.promo) {
         const used = codes.recordUse(paid);
@@ -732,6 +746,7 @@ const offerPay = offerPayLib.create({
   freeCode: (userId, code) => freeCode(userId, code),
   plus: () => hooks.plus,
   log: (text, opts) => botLog(text, opts),
+  paidXp,
   returnPath: () => pages.pathOf('mlotki'),
 });
 const shopPay = {

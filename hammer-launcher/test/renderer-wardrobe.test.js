@@ -731,10 +731,18 @@ ui('Sezon: the rail opens it; the track with two paths, what waits is taken with
     await page.locator('.nav-item[data-page="shop"]').click();
     await until(() => HS.nav.current() === 'season' && document.querySelectorAll('.sn-slot.plus').length === 30);
     assert.match(await page.locator('.sn-text').innerText(), /SEZON 1 · ZOSTAŁO 18 DNI[\s\S]*Kuźnia Feniksa/i);
-    assert.match(await page.locator('.sn-dock-head').innerText(), /Poziom 12 z 30[\s\S]*jeszcze 11 min gry/);
+    assert.match(await page.locator('.sn-dock-head').innerText(), /Poziom 12 z 30[\s\S]*640 \/ 1000 XP – brakuje 360 XP do poziomu 13/);
+    assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('.sn-bar>i')).getPropertyValue('--w').trim()), '64.0%');
+    // today: three goals done, the hour still to come, the half hour that runs
+    assert.match(await page.locator('.sn-xp').innerText(), /Dzisiejsze XP\s+\+1150 XP[\s\S]*\+200[\s\S]*\+250[\s\S]*\+300[\s\S]*60\s*min[\s\S]*\+550[\s\S]*Co 30 min gry\s+\+400 XP\s+następne za 18 min/);
+    assert.deepEqual([await page.locator('.sn-goal.done').count(), await page.locator('.sn-goal.now').count()], [3, 1]);
+    await page.locator('.sn-xp-more').click();
+    assert.match(await page.locator('.modal').innerText(), /Skąd biorę XP\?[\s\S]*Raz dziennie[\s\S]*1 godzina gry\s+Masz już 42 min\s+\+550 XP[\s\S]*Hammer\+\s+Więcej XP za wszystko\s+\+10%[\s\S]*Za każde 100 młotków\s+\+50 XP[\s\S]*najwyżej 5000 XP na sezon – masz z nich 150 XP/);
+    await page.keyboard.press('Escape');
+    await until(() => !document.querySelector('.modal'));
     assert.equal(await page.locator('.sn-top .sn-slot.last[data-reward="30:plus"]').count(), 1, 'level 30 is always in sight');
     // the figure wears the prize of level 30, with the season's sword raised
-    const prize = await page.evaluate(() => { const l = HS.seasonUi.current().season.levels; return [l[29].plus.key, l[26].plus.key]; });
+    const prize = await page.evaluate(() => { const l = HS.seasonUi.current().season.levels; return [l[29].plus[0].key, l[26].plus[0].key]; });
     await until((keys) => HS.figure3d.debug().stages.some((s) => keys.every((k) => s.wears?.includes(k))), prize);
     // the track came to the level one is on
     assert.ok(await page.evaluate(() => { const t = document.querySelector('.sn-track').getBoundingClientRect(); const c = document.querySelector('.sn-col.here').getBoundingClientRect(); return c.left > t.left && c.right < t.right; }));
@@ -761,7 +769,7 @@ ui('Sezon: the rail opens it; the track with two paths, what waits is taken with
     await until(() => HS.nav.current() === 'skin');
     // what the season gave is worn without Hammer+ and says where it is from
     await page.evaluate(() => window.__plus(false));
-    const hat = await page.evaluate(() => HS.seasonUi.current().season.levels[11].plus);
+    const hat = await page.evaluate(() => HS.seasonUi.current().season.levels[11].plus[0]);
     await page.evaluate(() => HS.skinUi.open('extras', 'hat'));
     await until((key) => /Sezon 1/.test(document.querySelector(`[data-thing="${key}"]:not(.locked)`)?.textContent ?? ''), hat.key);
     await nav('Sezon');
@@ -772,7 +780,7 @@ ui('Sezon: the rail opens it; the track with two paths, what waits is taken with
 
 ui('Sezon: one thing taken is shown on the player\'s own figure and put on from there; a level won while playing says so', async () => {
   await withLauncher({}, async ({ page, nav, until }) => {
-    await page.evaluate(() => { window.__plus(true); window.__season({ level: 30, minutes: 0, claimed: { free: [], plus: [] } }); });
+    await page.evaluate(() => { window.__plus(true); window.__season({ level: 30, claimed: { free: [], plus: [] } }); });
     await nav('Sezon');
     await until(() => document.querySelectorAll('.sn-slot.plus.open').length === 30);
     assert.match(await page.locator('.sn-next').innerText(), /Wszystkie poziomy wbite!/);
@@ -781,10 +789,42 @@ ui('Sezon: one thing taken is shown on the player\'s own figure and put on from 
     assert.match(await page.locator('.modal').innerText(), /Nagroda odebrana![\s\S]*Jest Twoje na zawsze – także bez Hammer\+ i po tym sezonie\./);
     await page.locator('.modal .btn.primary', { hasText: 'Załóż teraz' }).click();
     await until(() => !document.querySelector('.modal'));
-    const [kind, id] = await page.evaluate(() => HS.seasonUi.current().season.levels[29].plus.key.split('/'));
+    const [kind, id] = await page.evaluate(() => HS.seasonUi.current().season.levels[29].plus[0].key.split('/'));
     assert.equal(await page.evaluate(async (k) => (await window.hs.plus.cosmetics())[k], kind), id);
     await page.evaluate(() => window.__emit('season:level', { level: 13, waiting: 2, locked: 0, name: 'Kuźnia Feniksa', n: 1 }));
     await until(() => [...document.querySelectorAll('.toast')].some((t) => /Poziom 13 sezonu wbity! 2 nagrody czekają na Ciebie\./.test(t.textContent)));
+  });
+});
+
+ui('Sezon: a place with two and three rewards – all of them in the slot, one click takes them, the window shows each; a purchase gives XP; Hammer+ gives 10% more', async () => {
+  await withLauncher({}, async ({ page, nav, until }) => {
+    await page.evaluate(() => window.__season({ xp: 900, more: { '12:free': [['hat/crown', 'Korona']], '13:plus': [['pet/fox', 'Lisek'], 60], '30:plus': [500] } }));
+    await nav('Sezon');
+    await until(() => document.querySelectorAll('.sn-slot.plus').length === 30);
+    const pics = (reward) => page.locator(`.sn-slot[data-reward="${reward}"] .sn-slot-pic`).count();
+    assert.deepEqual([await pics('12:free'), await pics('13:plus'), await pics('30:plus'), await pics('14:plus')], [2, 3, 2, 1]);
+    // nothing in the slot sticks out of it, and the level is as wide as it needs
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.sn-slot:has(.sn-slot-pic+.sn-slot-pic)')].map((el) => { const b = el.getBoundingClientRect(); return [...el.querySelectorAll('.sn-slot-pic')].every((p) => { const r = p.getBoundingClientRect(); return r.left >= b.left - 1 && r.right <= b.right + 1 && r.width > 40; }); })), [true, true, true]);
+    await page.locator('.sn-slot[data-reward="13:plus"]').click();
+    assert.match(await page.locator('.modal').innerText(), /Na tym poziomie dostajesz 3 rzeczy naraz:[\s\S]*Brakuje Ci 100 XP – to 1 poziom\.\s*Potrzebny jest też aktywny Hammer\+\./);
+    assert.equal(await page.locator('.modal .sn-both-one').count(), 3);
+    await page.locator('.modal .sn-both-one').nth(1).click();
+    await until(() => /Lisek/.test(document.querySelector('.modal h3')?.textContent ?? '') && document.querySelectorAll('.modal').length === 1);
+    await page.keyboard.press('Escape');
+    await until(() => !document.querySelector('.modal'));
+    await page.locator('.sn-slot[data-reward="12:free"]').click();
+    await until(() => document.querySelectorAll('.modal .sn-got-card, .modal .sn-got-name').length > 0 && document.querySelector('.sn-slot.taken[data-reward="12:free"]'));
+    await page.keyboard.press('Escape');
+    // młotki spent in the Sklep: half as many XP – and the level that comes with them
+    await page.evaluate(() => window.__wallet({ hammers: 3000 }));
+    const said = await page.evaluate(async () => (await window.hs.hammers.buy('hat/tophat')).bought.season).catch(() => null);
+    assert.ok(said?.xp > 0);
+    await until(() => HS.seasonUi.current().me.level === 13 && /Poziom 13 z 30/.test(document.querySelector('.sn-level').textContent));
+    await page.evaluate((x) => HS.seasonUi.gained(x), said);
+    await until((xp) => [...document.querySelectorAll('.toast')].some((t) => t.textContent.includes(`+${xp} XP w sezonie za ten zakup.`)), said.xp);
+    await page.evaluate(() => window.__plus(true));
+    await until(() => /\+440 XP/.test(document.querySelector('.sn-xp')?.textContent ?? ''));
+    await fits(page, 'Sezon');
   });
 });
 
@@ -795,6 +835,7 @@ ui('Sezon before it starts, a month nobody made, what the last one gave, and a w
     await until(() => document.querySelectorAll('.sn-count').length === 4);
     assert.match(await page.locator('.sn-text').innerText(), /SEZON 1 · JUŻ WKRÓTCE[\s\S]*Kuźnia Feniksa[\s\S]*04\s*dni/i);
     assert.equal(await page.locator('.sn-step').count(), 4, 'how it works');
+    assert.match(await page.locator('.sn-steps').innerText(), /Zbierasz XP[\s\S]*Raz dziennie za 10, 20, 30 i 60 minut gry/);
     const second = await page.locator('.sn-count b').last().innerText();
     await until((was) => [...document.querySelectorAll('.sn-count b')].pop().textContent !== was, second);
     // the bar on Graj counts too

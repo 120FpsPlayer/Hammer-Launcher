@@ -101,7 +101,7 @@ test('/build makes the Hammer Launcher server: its name, its mark as the icon, i
     assert.ok(channel(key), `#${key}`);
   }
   for (const key of ['shop', 'howToBuy', 'payments', 'restocks', 'vouches', 'proofs', 'sales', 'statShop', 'statVouches', 'roadmap', 'servers']) assert.equal(db.channelId(guild.id, key), null, `no #${key}`);
-  assert.equal(CATEGORIES.reduce((n, c) => n + c.channels.length, 0), 40); // + 🤝 partnerzy and 🎥 streamerzy (forums), 📋 współpraca, 📶 status, 🎬 o-streamerach, 🔥 oferty-dnia, 🎬 zostań-media, 📹 filmy-media (🕹️ Gra teraz, 🗺️ plany and 🎮 serwery are gone)
+  assert.equal(CATEGORIES.reduce((n, c) => n + c.channels.length, 0), 40); // + 🤝 partnerzy and 🎥 streamerzy (forums), 📋 o-partnerstwach, 📶 status, 🎬 o-streamerach, 🔥 oferty-dnia, 🎬 zostań-media, 📹 filmy-media (🕹️ Gra teraz, 🗺️ plany and 🎮 serwery are gone)
   // No #zrzuty-ekranu; the download channel has the 📥 tray; #czat is for talking – no bot cards there.
   assert.equal(db.channelId(guild.id, 'screenshots'), null, 'no #zrzuty-ekranu');
   assert.match(channel('launcher').name, /📥/);

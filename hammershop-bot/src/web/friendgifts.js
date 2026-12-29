@@ -120,11 +120,11 @@ function give(account, body = {}, { plus = false, friendPlus = false, now = Date
     shop.giveThing(friend, thing.key, { now, season: thing.entry.season ?? null });
   }
   const w = shop.move(account.mc, -thing.price, 'present', `Prezent dla ${name}: ${thing.name}`, { nick: account.name, now, key: thing.key });
-  const support = shop.supportReward(account, thing.price, now);
+  const extra = shop.brings(account, thing.price, { plus, now }); // (the creator one supports, XP in the season)
   const gift = { id: crypto.randomBytes(5).toString('hex'), r, from: { mc: account.mc, name: line(account.name).slice(0, 16) || 'Znajomy' }, to: { mc: to, name }, key: thing.key, name: thing.name, text, price: thing.price, at: now };
   store.shop(true).friendGifts = [gift, ...list().filter((g) => now - g.at < KEEP_MS)].slice(0, MAX);
   store.saveShop();
-  return { ...publicGift(gift), hammers: w.balance, ...(support && { support }) };
+  return { ...publicGift(gift), hammers: w.balance, ...extra };
 }
 
 /** What the friend's launcher shows, in the shape of a present from the team (drops.js forAccount) with `from`. */

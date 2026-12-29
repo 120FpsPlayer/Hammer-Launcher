@@ -297,7 +297,10 @@ test('what the main process says when something is refused reads whole in Englis
     ['Nie udało się usunąć pliku „sodium.jar”: plik jest używany przez inny program. Jeśli gra jest włączona, zamknij ją i spróbuj ponownie.', 'Could not delete the file “sodium.jar”: the file is in use by another program. If the game is running, close it and try again.'],
     ['Wyłączono AsyncParticles – ta wersja moda nie działa z Minecraftem 1.21.10 i psuła start gry.', 'Switched off AsyncParticles – this version of the mod does not work with Minecraft 1.21.10 and broke the start of the game.'],
     ['Twój kod Hammer+ jest dla konta Kowal, a teraz wybrane jest konto Gracz. Przełącz konto (prawy górny róg), żeby korzystać z Hammer+.', 'Your Hammer+ code is for the account Kowal, and the account selected now is Gracz. Switch accounts (top right corner) to use Hammer+.'],
-    ['Dziś masz już 5 poziomów – jutro następne', 'You have 5 levels today – more tomorrow'],
+    ['640 / 1000 XP – brakuje 360 XP do poziomu 13', '640 / 1000 XP – 360 XP to level 13'],
+    ['Brakuje Ci 2360 XP – to 3 poziomy.', '2360 XP to go – that is 3 levels.'],
+    ['+350 XP w sezonie za ten zakup.', '+350 XP in the season for this purchase.'],
+    ['40 młotków + Skrzydła Feniksa', '40 hammers + Phoenix wings'],
   ]) assert.equal(en.t(polish), english);
   // Whole sentences of the main process (no variable parts), read from its code: a pattern that takes only a piece of one
   // gives half a sentence – that is how „Sklep odpowiedział inaczej…” became „odpowiedział inaczej… store”.

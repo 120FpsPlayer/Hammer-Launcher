@@ -216,7 +216,7 @@ function drawBoard(guild, now, room) {
   const daily = shop.settingsJson(now).daily;
   const perks = [
     'nosisz **wszystko ze Sklepu** – bez tytułów i edycji limitowanych',
-    '**złota ścieżka w Sezonie** – nagroda na każdym z 30 poziomów',
+    '**złota ścieżka w Sezonie** – nagroda na każdym z 30 poziomów i więcej XP',
     percent ? `na zawsze kupujesz **${percent}% taniej**` : '',
     daily ? `**${num(daily)} 🔨 codziennie** za darmo` : '',
   ].filter(Boolean);

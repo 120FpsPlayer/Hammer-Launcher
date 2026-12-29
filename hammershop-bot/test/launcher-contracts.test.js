@@ -215,6 +215,15 @@ test('2.1.1: the site speaks of the seasons, reforging, the glass and the Kuźni
   const at = (...parts) => fs.readFileSync(path.join(__dirname, '..', ...parts), 'utf8').replace(/&nbsp;/g, ' ');
   const features = at('web', 'pages', 'funkcje.html');
   const help = at('web', 'pages', 'pomoc.html');
+  // what gives XP: the same minutes as the website counts, wherever people read of it
+  const seasonXp = require('../src/web/seasonxp');
+  const goals = seasonXp.DAILY_MINUTES;
+  const said = `${goals.slice(0, -1).join(', ')} i ${goals.at(-1)} minut`;
+  const words = (file) => fs.readFileSync(path.join(__dirname, '..', file), 'utf8').replace(/&nbsp;/g, ' ').replace(/<\/?b>/g, '');
+  for (const file of ['web/pages/pomoc.html', 'web/pages/funkcje.html', 'src/builder/content.launcher.js', 'src/features/ai/prompt.js']) {
+    assert.ok(words(file).includes(said), `${file}: ${said}`);
+    assert.ok(words(file).includes(`każde ${seasonXp.EVERY} minut`), `${file}: every ${seasonXp.EVERY} minutes`);
+  }
   // the three seasons that are ready, each under the month it runs in (Sezon 1 = January)
   const seasons = require('../src/web/seasons');
   assert.equal(seasons.LEVELS ?? 30, 30);

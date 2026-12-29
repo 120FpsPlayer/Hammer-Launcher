@@ -181,9 +181,11 @@ function reforge(account, body = {}, { plusUntil = null, now = Date.now() } = {}
   const wallet = shop.walletOf(account.mc, true);
   wallet.forge ??= {};
   wallet.forge[thing.key] = { ...(before ?? {}), has: EXTRAS.filter((k) => owned.includes(k)), ...values, at: now };
-  if (cost) shop.spend(account, cost, 'reforge', `Przekuwanie: ${thing.name} (${fresh.map((k) => EXTRA_NAMES[k]).join(', ')})`, { key: thing.key, now });
+  let paid = null;
+  const plus = plusUntil === 0 || (Number.isFinite(plusUntil) && plusUntil * 1000 > now);
+  if (cost) paid = shop.spend(account, cost, 'reforge', `Przekuwanie: ${thing.name} (${fresh.map((k) => EXTRA_NAMES[k]).join(', ')})`, { key: thing.key, plus, now });
   else store.saveShop();
-  return { forge: publicForge(wallet.forge[thing.key]), hammers: shop.balanceOf(account.mc), cost, bought: fresh, name: thing.name };
+  return { forge: publicForge(wallet.forge[thing.key]), hammers: shop.balanceOf(account.mc), cost, bought: fresh, name: thing.name, ...(paid?.season && { season: paid.season }) };
 }
 
 /** Player-written words off a thing for good – /admin (src/web/thingsadmin.js): what was paid for stays, only the words go. → the words | null */

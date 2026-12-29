@@ -425,6 +425,7 @@
         setTimeout(() => page.classList.remove('struck'), 1300);
         HS.sound?.play?.('success');
         HS.toast('ok', buy.length ? 'Przekute! Od teraz ta rzecz wygląda tak tylko u Ciebie.' : 'Zapisane.');
+        HS.seasonUi.gained(res.season);
         bus.emit('looks');
         ui().load({ force: true }).catch(() => {});
         draw();

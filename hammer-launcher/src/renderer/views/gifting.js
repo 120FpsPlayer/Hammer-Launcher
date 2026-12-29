@@ -136,6 +136,7 @@
     function sent(given) {
       HS.sound?.play?.('success');
       if (given.support?.amount) HS.toast('ok', `Twój zakup wsparł ${given.support.creator}: +${fmt.num(given.support.amount)} ${fmt.plural(given.support.amount, 'młotek', 'młotki', 'młotków')} dla twórcy.`, 5000);
+      HS.seasonUi.gained(given.season);
       const name = given.to.name || offer.friends.find((f) => f.mc === given.to.mc)?.name || '';
       const online = offer.friends.find((f) => f.mc === given.to.mc)?.status !== 'offline';
       clear(

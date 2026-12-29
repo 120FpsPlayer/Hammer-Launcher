@@ -12,8 +12,8 @@
   var T = A.things;
   var DAY = 86400000;
   var data = null;
-  var edit = null; // { n, month, isNew, running, from (the season as it is), levels [{ free, plus }] }
-  var slot = null; // { level, path } the picker is open for
+  var edit = null; // { n, month, isNew, running, from (the season as it is), levels [{ free [reward], plus [reward] }] }
+  var slot = null; // { level, path, at (0–2: which reward of the place) } the picker is open for
   var pick = { kind: 'hammers', shelf: '', query: '' };
   var openPast = {}; // the past seasons that are open: n → its whole data
   var shelving = null;
@@ -46,27 +46,38 @@
     return T.picture({ picture: r.picture || null, icon: r.icon || '🎁', moving: r.moving });
   }
   var nameOf = function (r) { return r.type === 'hammers' ? pl(r.amount) + ' 🔨' : r.label || r.name; };
+  var WHICH = ['', 'druga nagroda', 'trzecia nagroda'];
   /**
-   * One place of a level. opts: { onclick, locked (why it cannot be changed), under [nodes] }
+   * One reward of a place – the first one big, the second and the third as a strip under it. r: null – an empty place.
+   * opts: { onclick, locked (why it cannot be changed), under [nodes] }
    */
-  function place(level, path, r, opts) {
+  function slotOf(level, path, at, r, opts) {
     var gold = path === 'plus';
-    var label = 'Poziom ' + level + ', ' + (gold ? 'złota ścieżka' : 'za darmo') + ': ' + (r ? nameOf(r) : 'bez nagrody');
+    var label = 'Poziom ' + level + ', ' + (gold ? 'złota ścieżka' : 'za darmo') + (at ? ', ' + WHICH[at] : '') + ': ' + (r ? nameOf(r) : 'bez nagrody');
     var inside = r ? [pictureOf(r), el('span', { class: 'sz-name', text: nameOf(r) })] : [el('span', { class: 'sz-none', 'aria-hidden': 'true', text: opts.onclick ? '+' : '–' })];
-    var kind = 'sz-slot ' + (gold ? 'gold' : 'free') + (r ? '' : ' vacant') + (r && r.season ? ' own' : '');
+    var kind = 'sz-slot ' + (gold ? 'gold' : 'free') + (r ? '' : ' vacant') + (r && r.season ? ' own' : '') + (at ? ' more' : '');
     var node = opts.onclick
-      ? el('button', { class: kind, type: 'button', title: opts.locked || label, 'aria-label': label, 'data-level': String(level), 'data-path': path, onclick: opts.onclick }, inside)
+      ? el('button', { class: kind, type: 'button', title: opts.locked || label, 'aria-label': label, 'data-level': String(level), 'data-path': path, 'data-at': String(at), onclick: opts.onclick }, inside)
       : el('div', { class: kind, title: label }, inside);
     if (opts.onclick && opts.locked) node.disabled = true;
-    return el('div', { class: 'sz-place' }, [node].concat(opts.under || []));
+    return [node].concat(opts.under || []);
   }
-  /** The levels as a grid. make(level, path) → opts of place. foot(level) → a node under both. */
-  function grid(box, levels, make, foot) {
+  /** One place of a level: up to three rewards. make(level, path, at) → opts of slotOf; add(level, path, at) → the „+” of the next one. */
+  function place(level, path, list, make, add) {
+    var box = el('div', { class: 'sz-place' });
+    (list.length ? list : [null]).forEach(function (r, at) { slotOf(level, path, at, r, make(level, path, at)).forEach(function (x) { if (x) box.appendChild(x); }); });
+    if (add && list.length && list.length < data.standard.perPlace) {
+      box.appendChild(el('button', { class: 'sz-add' + (path === 'plus' ? ' gold' : ''), type: 'button', title: 'Dołóż ' + (list.length === 1 ? 'drugą' : 'trzecią') + ' nagrodę na poziomie ' + level + (path === 'plus' ? ' (z Hammer+)' : ' (za darmo)'), 'data-add': path + level, text: list.length === 1 ? '+ druga' : '+ trzecia', onclick: function () { add(level, path, list.length); } }));
+    }
+    return box;
+  }
+  /** The levels as a grid. foot(level) → a node under both places. */
+  function grid(box, levels, make, foot, add) {
     box.textContent = '';
     levels.forEach(function (l, i) {
       var n = i + 1;
       box.appendChild(el('div', { class: 'sz-level' + (n === 30 ? ' last' : n % 5 === 0 ? ' big' : ''), 'data-level': String(n) }, [
-        el('span', { class: 'sz-n', text: String(n) }), place(n, 'free', l.free, make(n, 'free')), place(n, 'plus', l.plus, make(n, 'plus')), foot ? foot(n) : null,
+        el('span', { class: 'sz-n', text: String(n) }), place(n, 'free', l.free, make, add), place(n, 'plus', l.plus, make, add), foot ? foot(n) : null,
       ]));
     });
     return box;
@@ -105,8 +116,8 @@
     var out = [];
     if (from && until) {
       var days = Math.round((until - from) / DAY);
-      var need = Math.ceil(30 / s.maxPerDay);
-      out.push(until <= from ? 'Koniec musi być po starcie.' : 'Battle pass będzie czynny ' + daysWord(days) + '.' + (days < need ? ' To za mało: 30 poziomów wbija się najszybciej w ' + daysWord(need) + '.' : ''));
+      var need = daysAt(s.xp, 180);
+      out.push(until <= from ? 'Koniec musi być po starcie.' : 'Battle pass będzie czynny ' + daysWord(days) + '.' + (days < need || !need ? ' To za mało: nawet przy 3 godzinach gry dziennie 30 poziomów wbija się w ' + daysWord(need) + '.' : ''));
       var next = data.coming.find(function (x) { return x.n === s.n + 1; });
       if (until > from && next) {
         var month = /^(\d{4})-(\d{2})$/.exec(next.month);
@@ -156,8 +167,8 @@
     sendDates(body, 'Zapisane: Sezon ' + dated.n + ' od ' + at(from) + ' do ' + at(until) + '.');
   });
 
-  var coins = null; // { s, fields [{ level, path, input, was, least }] }
-  var plain = function (r) { return !r ? null : r.type === 'hammers' ? { type: 'hammers', amount: r.amount } : { type: r.type, key: r.key }; };
+  var coins = null; // { s, fields [{ level, path, at, input, was, least }] }
+  var plain = function (r) { return r.type === 'hammers' ? { type: 'hammers', amount: r.amount } : { type: r.type, key: r.key }; };
   function sumCoins() {
     var sum = function (path) { return coins.fields.reduce(function (n, f) { return n + (f.path === path ? Number(f.input.value) || 0 : 0); }, 0); };
     $('sezony-coins-free').textContent = pl(sum('free')) + ' 🔨';
@@ -173,14 +184,16 @@
       var box = $('sezony-coins-list-' + path);
       box.textContent = '';
       s.levels.forEach(function (l) {
-        var r = l[path];
-        if (!r || r.type !== 'hammers') return;
-        var input = el('input', { type: 'number', min: l.editable ? '1' : String(r.amount), max: String(data.limits.hammers), step: '1', inputmode: 'numeric', 'aria-label': 'Poziom ' + l.level + ', ' + (path === 'plus' ? 'z Hammer+' : 'za darmo') + ' – ile młotków', 'data-coin': path + l.level });
-        input.value = r.amount;
-        input.addEventListener('input', function () { $('sezony-coins-error').hidden = true; sumCoins(); });
-        some = some || !l.editable;
-        coins.fields.push({ level: l.level, path: path, input: input, was: r.amount, least: l.editable ? 1 : r.amount });
-        box.appendChild(el('label', { class: 'sz-coin-row' + (l.editable ? '' : ' reached') }, [el('span', { text: 'Poziom ' + l.level }), input, el('span', { 'aria-hidden': 'true', text: '🔨' })]));
+        l[path].forEach(function (r, at) {
+          if (r.type !== 'hammers') return;
+          var which = at ? ' · ' + (at + 1) + '. nagroda' : '';
+          var input = el('input', { type: 'number', min: l.editable ? '1' : String(r.amount), max: String(data.limits.hammers), step: '1', inputmode: 'numeric', 'aria-label': 'Poziom ' + l.level + ', ' + (path === 'plus' ? 'z Hammer+' : 'za darmo') + which + ' – ile młotków', 'data-coin': path + l.level + (at ? '-' + (at + 1) : '') });
+          input.value = r.amount;
+          input.addEventListener('input', function () { $('sezony-coins-error').hidden = true; sumCoins(); });
+          some = some || !l.editable;
+          coins.fields.push({ level: l.level, path: path, at: at, input: input, was: r.amount, least: l.editable ? 1 : r.amount });
+          box.appendChild(el('label', { class: 'sz-coin-row' + (l.editable ? '' : ' reached') }, [el('span', { text: 'Poziom ' + l.level + which }), input, el('span', { 'aria-hidden': 'true', text: '🔨' })]));
+        });
       });
       if (!box.firstChild) box.appendChild(el('p', { class: 'empty', text: 'Tu nie ma młotków – same rzeczy.' }));
     });
@@ -199,13 +212,13 @@
     event.preventDefault();
     var s = coins.s;
     var fail = function (text, f) { $('sezony-coins-error').textContent = text; $('sezony-coins-error').hidden = false; if (f) f.input.focus(); };
-    var levels = s.levels.map(function (l) { return { free: plain(l.free), plus: plain(l.plus) }; });
+    var levels = s.levels.map(function (l) { return { free: l.free.map(plain), plus: l.plus.map(plain) }; });
     for (var i = 0; i < coins.fields.length; i += 1) {
       var f = coins.fields[i];
       var n = Number(f.input.value);
       if (!(Number.isInteger(n) && n >= 1 && n <= data.limits.hammers)) return fail('Poziom ' + f.level + ': liczba od 1 do ' + pl(data.limits.hammers) + '.', f);
       if (n < f.least) return fail('Poziom ' + f.level + ' ktoś już wbił – można tam tylko dodać młotków (jest ' + pl(f.was) + ').', f);
-      levels[f.level - 1][f.path].amount = n;
+      levels[f.level - 1][f.path][f.at].amount = n;
     }
     if (!coins.fields.some(function (x) { return Number(x.input.value) !== x.was; })) return $('sezony-coins').close();
     return A.busy(event.target, A.api('PUT', 'seasons/' + s.n, { levels: levels })).then(function (r) {
@@ -235,19 +248,20 @@
     var bar = el('div', { class: 'sz-bar', role: 'img', 'aria-label': 'Minęło ' + Math.round(part * 100) + '% sezonu' }, [el('span')]);
     bar.firstChild.style.setProperty('width', (part * 100).toFixed(1) + '%');
     var levels = el('div', { class: 'sz-levels' });
-    grid(levels, s.levels, function (n, path) {
+    grid(levels, s.levels, function (n, path, at) {
       var got = s.levels[n - 1].got[path];
-      return { under: s.levels[n - 1][path] ? [el('span', { class: 'sz-got' + (got ? '' : ' zero'), title: 'Odebrało: ' + people(got), text: got ? 'odebrało ' + pl(got) : '0' })] : [el('span', { class: 'sz-got zero', text: '\u00a0' })] };
+      if (at) return {}; // (a click takes the whole place: one number for it)
+      return { under: s.levels[n - 1][path].length ? [el('span', { class: 'sz-got' + (got ? '' : ' zero'), title: 'Odebrało: ' + people(got), text: got ? 'odebrało ' + pl(got) : '0' })] : [el('span', { class: 'sz-got zero', text: '\u00a0' })] };
     }, function (n) { return el('span', { class: 'sz-reached', title: 'Tylu graczy ma poziom ' + n + ' albo wyższy', text: '👥 ' + pl(s.levels[n - 1].players) }); });
     box.appendChild(paint(el('div', { class: 'card stack sz-now' }, [
       el('div', { class: 'row' }, [el('h2', { text: '🏅 Teraz trwa' }), el('span', { class: 'muted small', text: 'zostało ' + left(s.until - data.now) }), canEdit() ? btn('Edytuj', function () { startEdit(s); }, 'right') : null]),
       head(s, s.auto ? [el('span', { class: 'pill', text: 'zrobił się sam' })] : []),
       when(s),
       bar,
-      el('div', { class: 'stats' }, [stat(pl(s.people), word(s.people, 'gracz w tym sezonie', 'graczy w tym sezonie', 'graczy w tym sezonie')), stat(pl(s.finished), 'ma już poziom 30'), stat(pl(s.taken), 'odebranych nagród'), stat(s.minutesPerLevel + ' min', 'gry na poziom, najwyżej ' + s.maxPerDay + ' dziennie')]),
+      el('div', { class: 'stats' }, [stat(pl(s.people), word(s.people, 'gracz w tym sezonie', 'graczy w tym sezonie', 'graczy w tym sezonie')), stat(pl(s.finished), 'ma już poziom 30'), stat(pl(s.taken), 'odebranych nagród'), stat(pl(s.xp.level) + ' XP', 'na poziom; przy 90 min dziennie cały sezon w ' + s.takes + ' ' + word(s.takes, 'dzień', 'dni', 'dni'))]),
       el('div', { class: 'sz-legend small muted' }, [el('span', { class: 'free', text: 'góra: za darmo' }), el('span', { class: 'gold', text: 'dół: z Hammer+' }), el('span', { text: '👥 ilu graczy ma ten poziom' })]),
       levels,
-      el('p', { class: 'muted small', text: 'Rzeczy zmienisz tylko na poziomach, których nikt jeszcze nie wbił; młotków możesz dodać na każdym. Na koniec sezonu wszystko, co gracze wbili, a nie odebrali, rozda się samo.' }),
+      el('p', { class: 'muted small', text: 'Rzeczy zmienisz tylko na poziomach, których nikt jeszcze nie wbił; dołożyć młotki albo następną nagrodę możesz na każdym. Na koniec sezonu wszystko, co gracze wbili, a nie odebrali, rozda się samo.' }),
     ]), s.colors));
   }
 
@@ -257,7 +271,7 @@
     var box = $('sezony-coming');
     box.textContent = '';
     data.coming.forEach(function (s) {
-      var show = el('div', { class: 'sz-strip', 'aria-hidden': 'true' }, [1, 5, 10, 15, 20, 25, 30].map(function (n) { return el('span', { class: 'sz-mini' + (n === 30 ? ' last' : '') }, [el('small', { text: String(n) }), pictureOf(s.levels[n - 1].plus)]); }));
+      var show = el('div', { class: 'sz-strip', 'aria-hidden': 'true' }, [1, 5, 10, 15, 20, 25, 30].map(function (n) { return el('span', { class: 'sz-mini' + (n === 30 ? ' last' : '') }, [el('small', { text: String(n) }), pictureOf(s.levels[n - 1].plus[0])]); }));
       box.appendChild(paint(el('div', { class: 'sz-card', 'data-season': String(s.n) }, [
         head(s, [s.auto ? el('span', { class: 'pill', title: 'Nikt go nie przygotował – ruszy z samymi młotkami', text: 'zrobi się sam' }) : s.made ? el('span', { class: 'pill gold', text: 'Twój' }) : el('span', { class: 'pill ok', text: 'gotowy' })]),
         when(s),
@@ -278,14 +292,14 @@
 
   // ───────────── The form ─────────────
   function startEdit(s, isNew) {
-    edit = { n: s.n, month: s.month, isNew: Boolean(isNew), running: s.state === 'running', from: s, levels: s.levels.map(function (l) { return { free: l.free, plus: l.plus }; }) };
+    edit = { n: s.n, month: s.month, isNew: Boolean(isNew), running: s.state === 'running', from: s, levels: s.levels.map(function (l) { return { free: l.free.slice(), plus: l.plus.slice() }; }) };
     $('sezony-form').hidden = false;
     $('sezony-error').hidden = true;
     $('sezony-form-title').textContent = isNew ? 'Nowy sezon' : 'Sezon ' + s.n + ' „' + s.name + '” – ' + s.monthName;
     $('sezony-save').textContent = isNew ? 'Zapisz sezon' : 'Zapisz zmiany';
     var note = $('sezony-form-note');
     note.hidden = !edit.running;
-    note.textContent = edit.running ? 'Ten sezon już trwa: nagrody zmienisz tylko na poziomach, których nikt nie wbił (reszta jest zablokowana; młotki na nich dodasz przyciskiem „Zmień młotki”). Zmiana długości poziomu nikomu nie zabiera poziomów.' : '';
+    note.textContent = edit.running ? 'Ten sezon już trwa: nagrody zmienisz tylko na poziomach, których nikt nie wbił. Na reszcie możesz dołożyć następną nagrodę („+ druga”) – kto poziom już odebrał, dostanie ją od razu – i dodać młotków („Zmień młotki”). Zmiana XP nikomu nie zabiera poziomów.' : '';
     $('sezony-month-row').hidden = !isNew;
     var month = $('sezony-month');
     month.textContent = '';
@@ -299,8 +313,7 @@
     $('sezony-line').value = isNew || s.auto ? '' : s.line;
     $('sezony-color-a').value = s.colors[0];
     $('sezony-color-b').value = s.colors[1];
-    $('sezony-minutes').value = s.minutesPerLevel;
-    $('sezony-day').value = s.maxPerDay;
+    setXp(s.xp);
     drawForm();
     $('sezony-form').scrollIntoView({ block: 'start', behavior: 'smooth' });
     $('sezony-name').focus({ preventScroll: true });
@@ -309,43 +322,79 @@
   $('sezony-close').addEventListener('click', stopEdit);
   $('sezony-new').addEventListener('click', function () {
     var m = data.months[0];
-    startEdit({ n: m.n, month: m.month, monthName: m.name, name: 'Sezon ' + m.n, line: '', theme: 'plain', colors: ['#ffb45e', '#ff6a2b'], minutesPerLevel: data.standard.minutesPerLevel, maxPerDay: data.standard.maxPerDay, auto: true, state: 'coming', levels: data.template }, true);
+    startEdit({ n: m.n, month: m.month, monthName: m.name, name: 'Sezon ' + m.n, line: '', theme: 'plain', colors: ['#ffb45e', '#ff6a2b'], xp: data.standard.xp, auto: true, state: 'coming', levels: data.template }, true);
   });
   $('sezony-month').addEventListener('change', function () {
     var m = data.months.find(function (x) { return x.month === $('sezony-month').value; });
     if (edit && m) { edit.n = m.n; edit.month = m.month; }
     drawPreview();
   });
-  /** Which levels somebody has reached already – their rewards stand. */
-  var fixed = function (n) { return edit.running && !edit.from.levels[n - 1].editable; };
+  // ── the XP ── (the same arithmetic as src/web/seasonxp.js: the page says at once how long the season takes)
+  var MARKS = [10, 20, 30, 60];
+  var xpField = function (key) { return $('sezony-xp').querySelector('[data-xp="' + key + '"]'); };
+  var XP_KEYS = ['level', 'each', 'hours', 'hammers', 'zloty', 'shopMax', 'plus'];
+  function setXp(xp) {
+    XP_KEYS.forEach(function (k) { xpField(k).value = xp[k]; });
+    MARKS.forEach(function (m, i) { xpField('d' + i).value = xp.daily[i]; });
+  }
+  function getXp() {
+    var read = function (k) { var v = xpField(k).value.trim(); return v === '' ? null : Number(v); };
+    var out = { daily: MARKS.map(function (m, i) { return read('d' + i); }) };
+    XP_KEYS.forEach(function (k) { out[k] = read(k); });
+    return out;
+  }
+  function daysAt(xp, minutes, plus) {
+    var played = Math.min(minutes, xp.hours * 60);
+    var gives = function (n) { return plus ? Math.round(n * (100 + xp.plus) / 100) : n; };
+    var sum = 0, rest = 0;
+    for (var day = 1; day <= 400; day += 1) {
+      MARKS.forEach(function (m, i) { if (played >= m) sum += gives(xp.daily[i]); });
+      rest += played;
+      sum += Math.floor(rest / 30) * gives(xp.each);
+      rest %= 30;
+      if (sum >= xp.level * 30) return day;
+    }
+    return 0;
+  }
+  function mathOf(xp) {
+    if (!xp.level || !xp.hours || xp.each === null || xp.plus === null || xp.daily.indexOf(null) >= 0) return '';
+    var days = function (n) { return n + ' ' + word(n, 'dzień', 'dni', 'dni'); };
+    var usual = daysAt(xp, 90);
+    if (!usual) return 'Przy 90 min dziennie nie da się go skończyć nawet w rok – daj więcej XP za granie albo mniej na poziom.';
+    var hours = usual * 1.5;
+    var little = daysAt(xp, 30);
+    return 'Cały sezon to ' + hours.toLocaleString('pl-PL', { maximumFractionDigits: 1 }) + ' ' + (hours % 1 ? 'godziny' : word(hours, 'godzina', 'godziny', 'godzin')) + ' gry. Przy 90 min dziennie da się go skończyć w ' + days(usual) + ' (z Hammer+ w ' + days(daysAt(xp, 90, true)) + '). Razem ' + pl(xp.level * 30) + ' XP; kto gra 30 min dziennie, ' + (little ? 'potrzebuje ' + days(little) : 'nie skończy go') + '.';
+  }
+  $('sezony-xp').addEventListener('input', drawPreview);
+  $('sezony-xp-standard').addEventListener('click', function () { setXp(data.standard.xp); drawPreview(); });
+
+  /** A level somebody has reached already: the rewards it had stand (at: which one of the place). */
+  var reached = function (n) { return edit.running && !edit.from.levels[n - 1].editable; };
+  var fixed = function (n, path, at) { return reached(n) && at < edit.from.levels[n - 1][path].length; };
   function drawPreview() {
     var box = $('sezony-preview');
     box.textContent = '';
     paint($('sezony-form'), [$('sezony-color-a').value, $('sezony-color-b').value]);
     box.className = 'sz-preview t-' + $('sezony-theme').value;
-    var minutes = Number($('sezony-minutes').value) || 0;
-    var perDay = Number($('sezony-day').value) || 0;
     box.appendChild(el('div', { class: 'grow' }, [el('small', { text: 'SEZON ' + edit.n }), el('b', { text: $('sezony-name').value.trim() || 'Sezon ' + edit.n }), el('span', { text: $('sezony-line').value.trim() || 'Graj i wbijaj poziomy.' })]));
-    box.appendChild(pictureOf(edit.levels[29].plus));
-    var hours = minutes * 30 / 60;
-    $('sezony-math').textContent = minutes && perDay
-      ? 'Cały sezon to ' + hours.toLocaleString('pl-PL', { maximumFractionDigits: 1 }) + ' ' + (hours % 1 ? 'godziny' : word(hours, 'godzina', 'godziny', 'godzin')) + ' gry. Przy ' + minutes * perDay + ' min dziennie da się go skończyć w ' + Math.ceil(30 / perDay) + ' ' + word(Math.ceil(30 / perDay), 'dzień', 'dni', 'dni') + '.'
-      : '';
+    box.appendChild(pictureOf(edit.levels[29].plus[0]));
+    $('sezony-math').textContent = mathOf(getXp());
   }
   function drawForm() {
     drawPreview();
-    grid($('sezony-levels'), edit.levels, function (n, path) {
-      return { onclick: function () { openPicker(n, path); }, locked: fixed(n) ? 'Ktoś już wbił poziom ' + n + ' – tej nagrody nie da się zmienić' : null };
-    });
-    var hammers = function (path) { return edit.levels.reduce(function (sum, l) { return sum + (l[path] && l[path].type === 'hammers' ? l[path].amount : 0); }, 0); };
-    var things = edit.levels.reduce(function (sum, l) { return sum + (l.free && l.free.type !== 'hammers' ? 1 : 0) + (l.plus && l.plus.type !== 'hammers' ? 1 : 0); }, 0);
+    grid($('sezony-levels'), edit.levels, function (n, path, at) {
+      return { onclick: function () { openPicker(n, path, at); }, locked: fixed(n, path, at) ? 'Ktoś już wbił poziom ' + n + ' – tej nagrody nie da się zmienić' : null };
+    }, null, openPicker);
+    var every = function (path) { return edit.levels.reduce(function (all, l) { return all.concat(l[path]); }, []); };
+    var hammers = function (path) { return every(path).reduce(function (sum, r) { return sum + (r.type === 'hammers' ? r.amount : 0); }, 0); };
+    var things = every('free').concat(every('plus')).filter(function (r) { return r.type !== 'hammers'; }).length;
     $('sezony-sum').textContent = 'za darmo ' + pl(hammers('free')) + ' 🔨 · z Hammer+ ' + pl(hammers('plus')) + ' 🔨 · ' + things + ' ' + word(things, 'rzecz', 'rzeczy', 'rzeczy');
   }
-  ['sezony-name', 'sezony-line', 'sezony-theme', 'sezony-color-a', 'sezony-color-b', 'sezony-minutes', 'sezony-day'].forEach(function (id) { $(id).addEventListener('input', drawPreview); });
+  ['sezony-name', 'sezony-line', 'sezony-theme', 'sezony-color-a', 'sezony-color-b'].forEach(function (id) { $(id).addEventListener('input', drawPreview); });
   $('sezony-hammers').addEventListener('click', function () {
     A.confirmBox('Wypełnić młotkami?', 'Na każdym poziomie, który da się zmienić, staną same młotki – jak w miesiącu, którego nikt nie przygotował. Zapiszesz to dopiero przyciskiem na dole.', 'Wypełnij').then(function (yes) {
       if (!yes || !edit) return;
-      edit.levels = edit.levels.map(function (l, i) { return fixed(i + 1) ? l : { free: data.template[i].free, plus: data.template[i].plus }; });
+      edit.levels = edit.levels.map(function (l, i) { return reached(i + 1) ? l : { free: data.template[i].free.slice(), plus: data.template[i].plus.slice() }; });
       drawForm();
     });
   });
@@ -355,13 +404,13 @@
     error.hidden = true;
     var body = {
       name: $('sezony-name').value.trim(), line: $('sezony-line').value.trim(), theme: $('sezony-theme').value, colors: [$('sezony-color-a').value, $('sezony-color-b').value],
-      minutesPerLevel: Number($('sezony-minutes').value), maxPerDay: Number($('sezony-day').value), levels: edit.levels.map(function (l) { return { free: plain(l.free), plus: plain(l.plus) }; }),
+      xp: getXp(), levels: edit.levels.map(function (l) { return { free: l.free.map(plain), plus: l.plus.map(plain) }; }),
     };
     if (edit.isNew) body.n = edit.n;
     var fail = function (text) { error.textContent = text; error.hidden = false; error.scrollIntoView({ block: 'nearest' }); };
     if (!body.name) { $('sezony-name').focus(); return fail('Nazwij sezon – tę nazwę zobaczą gracze.'); }
     A.busy(event.target, edit.isNew ? A.api('POST', 'seasons', body) : A.api('PUT', 'seasons/' + edit.n, body)).then(function (r) {
-      A.toast('Zapisane: Sezon ' + r.saved + ' „' + body.name + '”.');
+      A.toast('Zapisane: Sezon ' + r.saved + ' „' + body.name + '”.' + (r.handed ? ' Kto poziom już odebrał, dostał nową nagrodę od razu.' : ''));
       stopEdit();
       took(r);
     }).catch(function (err) { fail(err.message); });
@@ -371,23 +420,23 @@
   /** Every key this season uses already (but the one of the open place). */
   function used() {
     var out = {};
-    edit.levels.forEach(function (l, i) { ['free', 'plus'].forEach(function (p) { if (l[p] && l[p].key && !(slot && slot.level === i + 1 && slot.path === p)) out[l[p].key] = i + 1; }); });
+    edit.levels.forEach(function (l, i) { ['free', 'plus'].forEach(function (p) { l[p].forEach(function (r, at) { if (r.key && !(slot && slot.level === i + 1 && slot.path === p && slot.at === at)) out[r.key] = i + 1; }); }); });
     return out;
   }
   /** The season's things that can be put here: the ones nobody uses, and this season's own that were taken out. */
   function pool() {
     var own = [];
-    edit.from.levels.forEach(function (l) { [l.free, l.plus].forEach(function (r) { if (r && r.season) own.push({ key: r.key, group: r.kind, groupName: r.kindName, icon: r.icon, name: r.name, label: r.label || r.name, picture: r.picture, moving: r.moving, season: r.season, price: null }); }); });
+    edit.from.levels.forEach(function (l) { l.free.concat(l.plus).forEach(function (r) { if (r.season) own.push({ key: r.key, group: r.kind, groupName: r.kindName, icon: r.icon, name: r.name, label: r.label || r.name, picture: r.picture, moving: r.moving, season: r.season, price: null }); }); });
     data.pool.forEach(function (t) { if (!own.some(function (o) { return o.key === t.key; })) own.push(t); });
     return own;
   }
   var KINDS = [['hammers', '🔨 Młotki'], ['season', '🏅 Rzecz sezonu'], ['thing', '🛍️ Rzecz ze Sklepu'], ['item', '🎁 Przedmiot na kod'], ['none', 'Bez nagrody']];
   var listOf = function (kind) { return kind === 'season' ? pool() : kind === 'thing' ? data.things : kind === 'item' ? data.items : []; };
-  function openPicker(level, path) {
-    slot = { level: level, path: path };
-    var r = edit.levels[level - 1][path];
+  function openPicker(level, path, at) {
+    slot = { level: level, path: path, at: at };
+    var r = edit.levels[level - 1][path][at];
     pick = { kind: !r || r.type === 'hammers' ? 'hammers' : r.type === 'item' ? 'item' : r.season ? 'season' : 'thing', shelf: '', query: '' };
-    $('sezony-pick-title').textContent = 'Poziom ' + level + ' – ' + (path === 'plus' ? 'złota ścieżka' : 'za darmo');
+    $('sezony-pick-title').textContent = 'Poziom ' + level + ' – ' + (path === 'plus' ? 'złota ścieżka' : 'za darmo') + (at ? ', ' + WHICH[at] : '');
     $('sezony-pick-amount').value = r && r.type === 'hammers' ? r.amount : path === 'plus' ? 40 : 20;
     $('sezony-pick-search').value = '';
     var quick = $('sezony-pick-quick');
@@ -397,19 +446,21 @@
     $('sezony-pick').showModal();
   }
   function choose(r) {
-    edit.levels[slot.level - 1][slot.path] = r;
-    var back = { level: slot.level, path: slot.path };
+    var list = edit.levels[slot.level - 1][slot.path];
+    if (r) list[slot.at] = r;
+    else list.splice(slot.at, 1);
+    var back = { level: slot.level, path: slot.path, at: r ? slot.at : 0 };
     $('sezony-pick').close();
     slot = null;
     drawForm();
-    var node = $('sezony-levels').querySelector('[data-level="' + back.level + '"] [data-path="' + back.path + '"]');
+    var node = $('sezony-levels').querySelector('[data-level="' + back.level + '"] [data-path="' + back.path + '"][data-at="' + back.at + '"]');
     if (node) node.focus({ preventScroll: true });
   }
   function drawPicker() {
     var kinds = $('sezony-pick-kinds');
     kinds.textContent = '';
     KINDS.forEach(function (k) {
-      if (k[0] === 'none' && slot.path === 'plus') return;
+      if (k[0] === 'none' && slot.path === 'plus' && edit.levels[slot.level - 1].plus.length < 2) return; // (the golden path has something on every level)
       var list = listOf(k[0]);
       kinds.appendChild(el('button', { class: 'btn small', type: 'button', 'data-kind': k[0], 'aria-pressed': pick.kind === k[0] ? 'true' : 'false', text: k[1] + (k[0] === 'hammers' || k[0] === 'none' ? '' : ' (' + list.length + ')'), onclick: function () {
         if (k[0] === 'none') return choose(null);
@@ -472,8 +523,8 @@
   }
   function pastLevels(s) {
     var levels = el('div', { class: 'sz-levels' });
-    return grid(levels, s.levels, function (n, path) {
-      var r = s.levels[n - 1][path];
+    return grid(levels, s.levels, function (n, path, at) {
+      var r = s.levels[n - 1][path][at];
       if (!r) return { under: [el('span', { class: 'sz-got zero', text: '\u00a0' })] };
       var got = s.levels[n - 1].got[path];
       var under = [el('span', { class: 'sz-got', title: 'Dostało w sezonie: ' + people(got) + (r.owners === undefined ? '' : ' · ma teraz: ' + people(r.owners)), text: r.owners === undefined ? 'dostało ' + pl(got) : 'ma ' + pl(r.owners) })];

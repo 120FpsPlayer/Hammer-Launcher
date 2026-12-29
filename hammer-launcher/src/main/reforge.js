@@ -18,6 +18,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const FORGE = require('../renderer/js/forgecolor');
+const { cleanGain } = require('./season');
 
 const PRICES = Object.freeze({ color: 100, glow: 100, specks: 150, text: 50, name: 100 });
 const KEY = /^([a-z]{2,16})\/([a-z0-9_-]{1,40})$/;
@@ -112,7 +113,7 @@ function createReforge({ dir, call, account, emit = () => {}, onChange = () => {
     return keep(a.id, clean);
   }
   /**
-   * Pays for the extras in `buy` and sets the values in `set` (null switches one off) → { forge, hammers, state }. The
+   * Pays for the extras in `buy` and sets the values in `set` (null switches one off) → { forge, hammers, state, season? { xp, level, up } }. The
    * website's refusals (not enough młotki, not one's own for good, a word that may not be used) are thrown as they are.
    */
   async function apply(key, { buy = [], set = {} } = {}) {
@@ -138,7 +139,8 @@ function createReforge({ dir, call, account, emit = () => {}, onChange = () => {
     const now2 = state() ?? { on: true, prices: { ...PRICES }, things: {}, locked: [] };
     const st = keep(a.id, { on: now2.on, prices: now2.prices, locked: now2.locked, things: { ...now2.things, [key]: forge } });
     if (wants.length) await Promise.resolve(onPaid(res?.hammers)).catch(() => null);
-    return { forge, hammers: Number.isInteger(res?.hammers) ? res.hammers : null, state: st };
+    const season = cleanGain(res?.season); // (XP in the season for the młotki)
+    return { forge, hammers: Number.isInteger(res?.hammers) ? res.hammers : null, state: st, ...(season && { season }) };
   }
 
   return { state, things, refresh, apply, worn: (worn) => wornForge(things(), worn) };

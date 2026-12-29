@@ -908,13 +908,20 @@
         <label>Zdanie pod nazwą<input type="text" id="sezony-line" maxlength="120" placeholder="np. Zakwitły wiśnie, a w ogrodzie ktoś zgubił miecz." autocomplete="off"></label>
         <div class="fields three sz-numbers">
           <label class="sz-colors">Kolory<span class="row"><input type="color" id="sezony-color-a" aria-label="Pierwszy kolor"><input type="color" id="sezony-color-b" aria-label="Drugi kolor"></span></label>
-          <label>Minuty gry na poziom<input type="number" id="sezony-minutes" min="5" max="240" step="1" inputmode="numeric"></label>
-          <label>Najwyżej poziomów dziennie<input type="number" id="sezony-day" min="1" max="30" step="1" inputmode="numeric"></label>
         </div>
-        <p class="muted small" id="sezony-math" aria-live="polite"></p>
+        <div class="sz-xp" id="sezony-xp">
+          <div class="row"><h3>⚡ XP – za co wbija się poziomy</h3><button class="btn small right" type="button" id="sezony-xp-standard">Przywróć standardowe</button></div>
+          <p class="notice small" id="sezony-math" aria-live="polite"></p>
+          <div class="sz-xp-grid">
+            <section><b>Poziom</b><label>XP na jeden poziom<input type="number" data-xp="level" min="100" max="20000" step="1" inputmode="numeric"></label><label>Hammer+ daje więcej (%)<input type="number" data-xp="plus" min="0" max="100" step="1" inputmode="numeric"></label></section>
+            <section><b>Raz dziennie za granie</b><label>10 minut (XP)<input type="number" data-xp="d0" min="0" max="10000" step="1" inputmode="numeric"></label><label>20 minut (XP)<input type="number" data-xp="d1" min="0" max="10000" step="1" inputmode="numeric"></label><label>30 minut (XP)<input type="number" data-xp="d2" min="0" max="10000" step="1" inputmode="numeric"></label><label>60 minut (XP)<input type="number" data-xp="d3" min="0" max="10000" step="1" inputmode="numeric"></label></section>
+            <section><b>Cały czas</b><label>Co każde 30 minut gry (XP)<input type="number" data-xp="each" min="0" max="10000" step="1" inputmode="numeric"></label><label>Najwyżej godzin dziennie<input type="number" data-xp="hours" min="1" max="24" step="1" inputmode="numeric"><span class="hint">Żeby nikt nie zostawiał gry na noc</span></label></section>
+            <section><b>Zakupy</b><label>Za 100 🔨 wydanych w Sklepie (XP)<input type="number" data-xp="hammers" min="0" max="1000" step="1" inputmode="numeric"></label><label>Za 1 zł (Hammer+, oferta, paczka)<input type="number" data-xp="zloty" min="0" max="1000" step="1" inputmode="numeric"></label><label>Najwyżej XP z zakupów w sezonie<input type="number" data-xp="shopMax" min="0" max="100000" step="1" inputmode="numeric"><span class="hint">Żeby sezonu nie dało się po prostu kupić</span></label></section>
+          </div>
+        </div>
         <div class="sz-preview" id="sezony-preview" aria-hidden="true"></div>
         <div class="row"><h3>30 poziomów</h3><span class="muted small" id="sezony-sum"></span></div>
-        <p class="muted small">Kliknij pole, żeby wybrać nagrodę. <b>Góra</b> – za darmo dla każdego (może być pusta), <b>dół</b> – złota ścieżka z Hammer+ (zawsze coś).</p>
+        <p class="muted small">Kliknij pole, żeby wybrać nagrodę. <b>Góra</b> – za darmo dla każdego (może być pusta), <b>dół</b> – złota ścieżka z Hammer+ (zawsze coś). Sam z siebie sezon ma w każdym miejscu jedną nagrodę; przyciskiem <b>„+ druga”</b> i <b>„+ trzecia”</b> dołożysz następne – osobno za darmo i z Hammer+. Gracz odbiera je jednym kliknięciem.</p>
         <div class="sz-levels" id="sezony-levels"></div>
         <p class="notice bad small" id="sezony-error" role="alert" hidden></p>
         <div class="row"><button class="btn primary" type="submit" id="sezony-save">Zapisz sezon</button><button class="btn" type="button" id="sezony-hammers">Wypełnij młotkami</button></div>

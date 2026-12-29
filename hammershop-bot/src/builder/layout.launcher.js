@@ -175,7 +175,7 @@ const CATEGORIES = [
     name: '🤝 PARTNERSTWA',
     profile: 'public',
     channels: [
-      text('partnerships', '📋 współpraca', { profile: 'readonly', posters: ['support'], topic: 'Nasi partnerzy – i jak zostać jednym z nich. Ping o nowym partnerze: rola Ping partnerski na #role.', topicWas: ['Nasi partnerzy – i jak zostać jednym z nich.', 'Nasi partnerzy – i jak zostać jednym z nich. Ping partnerski codziennie o 18:00 – rola na #role.'], post: 'partnerships' }),
+      text('partnerships', '📋 o-partnerstwach', { nameWas: ['📋 współpraca'], profile: 'readonly', posters: ['support'], topic: 'Nasi partnerzy – i jak zostać jednym z nich. Ping o nowym partnerze: rola Ping partnerski na #role.', topicWas: ['Nasi partnerzy – i jak zostać jednym z nich.', 'Nasi partnerzy – i jak zostać jednym z nich. Ping partnerski codziennie o 18:00 – rola na #role.'], post: 'partnerships' }),
       forum('partnersForum', '🤝 partnerzy', { posters: ['support'], topic: 'Nasi partnerzy – każdy ma tu swój post z zaproszeniem na serwer. Posty dodaje zespół. Chcesz dołączyć? Napisz ticket „Partnerstwo”.' }),
     ],
   },

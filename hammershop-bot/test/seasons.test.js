@@ -22,6 +22,7 @@ const codes = require('../src/web/codes');
 const shop = require('../src/web/shop');
 const seasons = require('../src/web/seasons');
 const seasonThings = require('../src/web/seasonthings');
+const xp = require('../src/web/seasonxp');
 const plusset = require('../src/web/plusset');
 const drops = require('../src/web/drops');
 const giftcodes = require('../src/web/giftcodes');
@@ -90,7 +91,7 @@ function evening(nick, start, minutes) {
 function onLevel(n, nick, level, { plus = false, now = Date.now() } = {}) {
   seasons.current(now);
   const s = webStore.shop(true).seasons;
-  (s.players[n] ??= {})[MC[nick]] = { nick, s: level * 30 * 60, d: null, t: 0, at: now, p: plus, f: [], g: [] };
+  (s.players[n] ??= {})[MC[nick]] = { nick, x: level * 1000, s: 0, d: null, t: 0, b: [], y: 0, r: 0, m: 0, z: [], at: now, p: plus, f: [], g: [] };
 }
 
 test('the three ready seasons: every thing of the contract once, five of them free, 300 młotków on the free path, a golden reward on every level', () => {
@@ -99,8 +100,8 @@ test('the three ready seasons: every thing of the contract once, five of them fr
     const s = seasons.season(n);
     assert.deepEqual([s.name, s.month, s.theme], names[n]);
     assert.equal(s.levels.length, 30);
-    const [free, plus] = [0, 1].map((i) => s.levels.map((l) => l[i]));
-    assert.ok(plus.every(Boolean), 'golden: a reward on every level');
+    assert.ok(s.levels.every(([free, plus]) => free.length <= 1 && plus.length === 1), 'one reward in a place, a golden one on every level – the second and the third are the owner\'s');
+    const [free, plus] = [0, 1].map((i) => s.levels.map((l) => l[i][0]));
     assert.equal(free.filter((r) => r?.type === 'hammers').reduce((sum, r) => sum + r.amount, 0), 300);
     assert.equal(free.filter((r) => r?.type === 'thing').length, 5);
     const things = Object.keys(seasonThings.THINGS[n]);
@@ -123,10 +124,10 @@ test('the months in Polish time, and a month nobody made: „Sezon <n>”, młot
   assert.deepEqual([JAN - 1, JAN, FEB - 1, FEB].map((t) => seasons.numberAt(t)), [0, 1, 1, 2]);
   const s = seasons.season(9);
   assert.deepEqual([s.name, s.auto, s.theme], ['Sezon 9', true, 'plain']);
-  assert.ok(s.levels.flat().every((r) => !r || r.type === 'hammers'));
-  assert.equal(s.levels.reduce((sum, [free]) => sum + (free?.amount ?? 0), 0), 300);
-  assert.deepEqual([s.levels[0][1].amount, s.levels[29][1].amount], [20, 60]);
-  assert.ok(s.levels.every(([, plus]) => plus.amount >= 20 && plus.amount <= 60));
+  assert.ok(s.levels.flat(2).every((r) => r.type === 'hammers'));
+  assert.equal(s.levels.reduce((sum, [free]) => sum + (free[0]?.amount ?? 0), 0), 300);
+  assert.deepEqual([s.levels[0][1][0].amount, s.levels[29][1][0].amount], [20, 60]);
+  assert.ok(s.levels.every(([free, plus]) => free.length <= 1 && plus.length === 1 && plus[0].amount >= 20 && plus[0].amount <= 60));
 });
 
 test('before Sezon 1: the page counts down, play changes nothing, there is nothing to take', async () => {
@@ -137,57 +138,120 @@ test('before Sezon 1: the page counts down, play changes nothing, there is nothi
   assert.equal(ok(await items('Ola')).season, undefined);
 });
 
-test('playing: what counts is the website’s clock – never more than what passed, half an hour a call, three levels a day', async () => {
+test('the numbers: 30 levels of 1000 XP – 90 minutes a day finish a season in 12 days, 11 with Hammer+, half an hour a day within the month', () => {
+  const r = xp.RULES;
+  assert.deepEqual([xp.DAILY_MINUTES, [...r.daily], r.each, r.level, xp.total(r)], [[10, 20, 30, 60], [200, 250, 300, 550], 400, 1000, 30_000]);
+  assert.ok(r.daily.every((v, i) => !i || v > r.daily[i - 1]) && r.daily[3] > r.daily[2] * 1.5, 'the hour gives clearly more than the others');
+  assert.deepEqual([90, 30, 60, 180].map((m) => xp.daysAt(r, m)), [12, 27, 15, 9]);
+  assert.equal(xp.daysAt(r, 90, { plus: true }), 11);
+  assert.ok(xp.daysAt(r, 24 * 60) >= 4, 'even who never turns the game off needs days');
+  for (const n of [1, 2, 3, 9]) assert.deepEqual(seasons.season(n).xp, xp.rulesOf(null), 'every battle pass alike');
+  // purchases are a help, not a way through: at most five of the thirty levels
+  assert.equal(r.shopMax, 5 * r.level);
+  assert.deepEqual([xp.bought(r, { hammers: 350 }), xp.bought(r, { hammers: 3 }), xp.bought(r, { grosze: 800 }), xp.bought(r, { grosze: 5000 }), xp.bought(r, {})], [175, 1, 400, 2500, 0]);
+});
+
+test('playing: what counts is the website’s clock – never more than what passed; four gains a day, one more every half an hour', async () => {
   clock(JAN + 2 * MIN);
   let me = await play('Ola', 5);
-  assert.deepEqual([me.level, me.minutes], [0, 2], 'two minutes of the season have passed – the five it says cannot be');
+  assert.deepEqual([me.level, me.xp, me.minutes], [0, 0, 2], 'two minutes of the season have passed – the five it says cannot be');
+  assert.deepEqual([me.need, me.every, me.daily[0], me.shop, me.bonus], [1000, { minutes: 30, xp: 400, left: 28 }, { minutes: 10, xp: 200, done: false }, { got: 0, max: 5000 }, 0]);
   clock(JAN + 12 * 3_600_000);
   assert.equal((await play('Ola', 6)).minutes, 8);
   assert.equal((await play('Ola', 5)).minutes, 8, 'and again at once: nothing passed');
   clock(Date.now() + 30_000);
   assert.equal((await play('Ola', 5)).minutes, 8, 'half a minute more');
   clock(Date.now() + 30_000);
+  assert.equal((await play('Ola', 5)).minutes, 9, 'the seconds add up');
+  clock(Date.now() + MIN);
   me = await play('Ola', 5);
-  assert.deepEqual([me.minutes, me.todayMinutes, me.todayMax], [9, 9, 90], 'the seconds add up');
+  assert.deepEqual([me.minutes, me.xp, me.need, me.today, me.daily.map((d) => d.done), me.gains], [10, 200, 800, 200, [true, false, false, false], [{ at: Date.now(), xp: 200, why: 'daily', minutes: 10 }]], 'ten minutes: the first gain of the day');
   refused(await call('POST', 'season/play', { nick: 'Ola', body: { minutes: 'x' } }), 400, /liczba minut/);
   refused(await call('POST', 'season/play', { nick: 'Ola', body: { minutes: -4 } }), 400, /liczba minut/);
   refused(await call('POST', 'season/play', { body: { minutes: 5 } }), 401, /Sesja launchera wygasła/);
-  // three levels a Polish day, then nothing until midnight
+  // a new Polish day: the four again, and the ten minutes of yesterday count on towards the next half an hour
   clock(at('2027-01-02T15:00:00+01:00'));
-  evening('Ola', Date.now(), 240);
-  clock(at('2027-01-02T23:59:00+01:00'));
-  me = await play('Ola', 5);
-  assert.deepEqual([me.level, me.today, me.todayMinutes, me.minutes], [3, 3, 90, 9]);
-  clock(at('2027-01-03T00:05:00+01:00'));
-  me = await play('Ola', 5);
-  assert.deepEqual([me.level, me.today, me.todayMinutes, me.minutes], [3, 0, 5, 14], 'a new Polish day');
+  seasons.play(who('Ola'), 0, { now: Date.now() });
+  evening('Ola', Date.now(), 90);
+  me = seasons.meJson(seasons.season(1), MC.Ola, { now: Date.now() + 90 * MIN });
+  assert.deepEqual([me.minutes, me.today, me.total, me.level, me.xp, me.need], [90, 2500, 2700, 2, 700, 300]);
+  assert.deepEqual([me.daily.every((d) => d.done), me.every.left], [true, 20]);
   // two launchers at once say the same minutes: they count once
-  clock(Date.now() + 5 * MIN);
-  await play('Ola', 5);
-  assert.equal((await play('Ola', 5)).todayMinutes, 10);
+  clock(at('2027-01-03T00:05:00+01:00'));
+  await play('Ola', 0);
+  clock(Date.now() + 10 * MIN);
+  await play('Ola', 10);
+  me = await play('Ola', 10);
+  assert.deepEqual([me.minutes, me.today, me.daily.map((d) => d.done)], [10, 200, [true, false, false, false]]);
+  clock(Date.now() + 10 * MIN);
+  me = await play('Ola', 10);
+  assert.deepEqual([me.minutes, me.today, me.total, me.level], [20, 850, 3550, 3], 'the second gain, and the half an hour begun the day before');
+});
+
+test('a day has its end: what counts is eight hours – nobody has to leave the game on for the night', () => {
+  const nocna = { mc: 'e'.repeat(32), name: 'Nocna' };
+  const start = at('2027-01-05T00:00:00+01:00');
+  let me;
+  for (let t = 0; t <= 23 * 60; t += 30) me = seasons.play(nocna, 30, { now: start + t * MIN });
+  assert.deepEqual([me.minutes, me.today, me.every.left], [480, 1300 + 16 * 400, null]);
+  delete webStore.shop().seasons.players[1][nocna.mc];
+});
+
+test('Hammer+: ten per cent more of every XP', () => {
+  const zlota = { mc: 'd'.repeat(32), name: 'Zlota' };
+  const start = at('2027-01-05T16:00:00+01:00');
+  seasons.play(zlota, 0, { plus: true, now: start });
+  let me;
+  for (let t = 30; t <= 90; t += 30) me = seasons.play(zlota, 30, { plus: true, now: start + t * MIN });
+  assert.deepEqual([me.today, me.bonus, me.every.xp, me.daily.map((d) => d.xp)], [2750, 10, 440, [220, 275, 330, 605]]);
+  delete webStore.shop().seasons.players[1][zlota.mc];
 });
 
 test('the site did not answer for a while: the launcher says the whole time at once and it counts – an account\'s very first call does not', () => {
   const nowa = { mc: 'f'.repeat(32), name: 'Nowa' };
   const start = at('2027-01-05T18:00:00+01:00');
   // Nobody knows since when a new account has played: six minutes, whatever it says.
-  assert.equal(seasons.play(nowa, 30, { now: start }).todayMinutes, 6);
+  assert.equal(seasons.play(nowa, 30, { now: start }).minutes, 6);
   // Four calls were lost (the site restarted): the fifth says 25 minutes, and 25 minutes really passed.
-  assert.equal(seasons.play(nowa, 25, { now: start + 25 * MIN }).todayMinutes, 31);
-  // More than what passed, or than half an hour a call, is still only words – and the day ends at its limit.
-  assert.equal(seasons.play(nowa, 30, { now: start + 35 * MIN }).todayMinutes, 41);
-  assert.equal(seasons.play(nowa, 300, { now: start + 300 * MIN }).todayMinutes, 71);
-  assert.equal(seasons.play(nowa, 30, { now: start + 335 * MIN }).todayMinutes, 90);
+  assert.equal(seasons.play(nowa, 25, { now: start + 25 * MIN }).minutes, 31);
+  // More than what passed, or than half an hour a call, is still only words.
+  assert.equal(seasons.play(nowa, 30, { now: start + 35 * MIN }).minutes, 41);
+  assert.equal(seasons.play(nowa, 300, { now: start + 300 * MIN }).minutes, 71);
   delete webStore.shop().seasons.players[1][nowa.mc]; // (the tests below count the season's players)
+});
+
+test('purchases give a little XP: młotki spent in the Sklep, a present, przekuwanie and money paid – up to five levels a season', async () => {
+  const kupiec = { mc: 'c'.repeat(32), name: 'Kupiec' };
+  const now = Date.now();
+  shop.grant(kupiec, 5000);
+  const wings = shop.buy(kupiec, 'wings/angel', { now });
+  assert.deepEqual(wings.season, { xp: Math.floor(wings.price / 2), level: 0, up: false });
+  const paid = shop.spend(kupiec, 100, 'reforge', 'Przekuwanie: próba', { plus: true, now });
+  assert.deepEqual(paid.season, { xp: 55, level: 0, up: false }, 'with Hammer+ ten per cent more');
+  const plus = seasons.bought(kupiec, { grosze: 5000 }, { now });
+  assert.deepEqual([plus.xp, plus.up], [2500, true]);
+  let me = seasons.meJson(seasons.season(1), kupiec.mc, { now });
+  assert.deepEqual([me.shop.got, me.total, me.gains.map((g) => g.why), me.minutes], [me.total, wings.season.xp + 55 + 2500, ['money', 'hammers', 'hammers'], 0]);
+  // the season's part of purchases is full: the rest is played
+  assert.equal(seasons.bought(kupiec, { grosze: 100_000 }, { now }).xp, 5000 - me.shop.got);
+  assert.equal(seasons.bought(kupiec, { grosze: 5000 }, { now }), null);
+  assert.equal(shop.buy(kupiec, 'hat/crown', { now }).season, undefined);
+  me = seasons.meJson(seasons.season(1), kupiec.mc, { now });
+  assert.deepEqual([me.level, me.shop], [5, { got: 5000, max: 5000 }]);
+  // no season runs, nobody known: nothing, and nothing breaks
+  assert.equal(seasons.bought(kupiec, { grosze: 5000 }, { now: JAN - DAY }), null);
+  assert.equal(seasons.bought({ mc: null }, { grosze: 5000 }, { now }), null);
+  delete webStore.shop().seasons.players[1][kupiec.mc];
 });
 
 test('the answer: 30 levels, both paths, what waits – the golden one only with Hammer+ – and GET items says how many wait', async () => {
   const st = ok(await call('GET', 'season', { nick: 'Ola' }));
-  assert.deepEqual([st.season.n, st.season.name, st.season.theme, st.season.colors.length, st.season.from, st.season.until, st.season.minutesPerLevel, st.season.maxPerDay], [1, 'Kuźnia Feniksa', 'phoenix', 2, JAN, FEB, 30, 3]);
+  assert.deepEqual([st.season.n, st.season.name, st.season.theme, st.season.colors.length, st.season.from, st.season.until], [1, 'Kuźnia Feniksa', 'phoenix', 2, JAN, FEB]);
+  assert.deepEqual(st.season.xp, { level: 1000, daily: [{ minutes: 10, xp: 200 }, { minutes: 20, xp: 250 }, { minutes: 30, xp: 300 }, { minutes: 60, xp: 550 }], every: { minutes: 30, xp: 400 }, dayMinutes: 480, hammers: 50, zloty: 50, shopMax: 5000, plus: 10 });
   assert.deepEqual(st.season.levels.map((l) => l.level), Array.from({ length: 30 }, (_, i) => i + 1));
-  assert.deepEqual(st.season.levels[0], { level: 1, free: { type: 'thing', key: 'spray/spray_s1forge', kind: 'spray', id: 'spray_s1forge', name: 'Herb kuźni', season: 1 }, plus: { type: 'thing', key: 'title/title_s1phoenix', kind: 'title', id: 'title_s1phoenix', name: 'Feniks', season: 1 } });
-  assert.deepEqual(st.season.levels[1], { level: 2, free: null, plus: { type: 'hammers', amount: 30 } });
-  assert.deepEqual(st.season.levels[24].plus, { type: 'thing', key: 'cape/s1phoenix', kind: 'cape', id: 's1phoenix', name: 'Peleryna Feniksa', season: 1, moving: true });
+  assert.deepEqual(st.season.levels[0], { level: 1, free: [{ type: 'thing', key: 'spray/spray_s1forge', kind: 'spray', id: 'spray_s1forge', name: 'Herb kuźni', season: 1 }], plus: [{ type: 'thing', key: 'title/title_s1phoenix', kind: 'title', id: 'title_s1phoenix', name: 'Feniks', season: 1 }] });
+  assert.deepEqual(st.season.levels[1], { level: 2, free: [], plus: [{ type: 'hammers', amount: 30 }] });
+  assert.deepEqual(st.season.levels[24].plus, [{ type: 'thing', key: 'cape/s1phoenix', kind: 'cape', id: 's1phoenix', name: 'Peleryna Feniksa', season: 1, moving: true }]);
   assert.deepEqual(st.next, { n: 2, name: 'Lodowe Serce', from: FEB });
   assert.deepEqual([st.me.level, st.me.plus, st.me.claimed, st.me.waiting, st.me.locked], [3, false, { free: [], plus: [] }, 2, 3]);
   // nobody signed in: the season without „me”; an old session: sign in again
@@ -367,14 +431,18 @@ test('a season made by the owner: checked, a season’s thing in one season only
   assert.throws(() => make({ name: 'x'.repeat(41) }), /najwyżej 40 znaków/);
   assert.throws(() => make({ theme: 'neon' }), /wygląd sezonu/);
   assert.throws(() => make({ colors: ['red', '#fff'] }), /dwa kolory/);
-  assert.throws(() => make({ minutesPerLevel: 4 }), /od 5 do 240/);
-  assert.throws(() => make({ maxPerDay: 1 }, 2), /Sezon 2 „Wiosna” trwałby 28 dni, a przy 1 poziomie dziennie 30 poziomów wbija się w 30 dni/);
+  assert.throws(() => make({ xp: { level: 4 } }), /XP na poziom: liczba od 100 do 20000/);
+  assert.throws(() => make({ xp: { daily: [1, 2, 3] } }), /cztery liczby/);
+  assert.throws(() => make({ xp: { daily: [0, 0, 0, 0], each: 0 } }), /Samo granie musi dawać XP/);
+  assert.throws(() => make({ xp: { level: 5000 } }, 2), /Sezon 2 „Wiosna” trwałby 28 dni, a nawet przy 3 godzinach gry dziennie 30 poziomów wbija się w 41 dni/);
+  assert.deepEqual(make({ xp: { each: 500, plus: 20 } }).season.xp, { ...xp.rulesOf(null), each: 500, plus: 20 });
+  assert.equal(seasons.drop(4), true);
   assert.throws(() => make({ levels: pairs().slice(1) }), /30 poziomów/);
   assert.throws(() => make({ levels: pairs({ 4: { plus: null } }) }), /Poziom 4, złota ścieżka: .*wybierz ją/);
   assert.throws(() => make({ levels: pairs({ 4: { free: { type: 'hammers', amount: 6000 } } }) }), /od 1 do 5000/);
   assert.throws(() => make({ levels: pairs({ 4: { plus: { type: 'thing', key: 'wings/s3manta' } } }) }), /„Skrzydła manty” jest już nagrodą w sezonie 3/);
   assert.throws(() => make({ levels: pairs({ 4: { plus: { type: 'thing', key: 'sky/sky_neon' } } }) }), /wybierz nagrodę z listy/);
-  assert.throws(() => make({ levels: pairs({ 4: { plus: { type: 'thing', key: 'hat/crown' } }, 9: { free: { type: 'thing', key: 'hat/crown' } } }) }), /jest (już na innym poziomie|na dwóch poziomach)/);
+  assert.throws(() => make({ levels: pairs({ 4: { plus: { type: 'thing', key: 'hat/crown' } }, 9: { free: { type: 'thing', key: 'hat/crown' } } }) }), /jest (już na innym poziomie|w dwóch miejscach)/);
   assert.throws(() => make({}, 1), /już się skończył/);
   assert.throws(() => make({}, 40), /do przodu/);
   assert.throws(() => make({}, NaN), /Wybierz miesiąc/);
@@ -383,14 +451,14 @@ test('a season made by the owner: checked, a season’s thing in one season only
   assert.throws(() => make({ levels: pairs({ 4: { free: { type: 'item', key: `item/${few.id}` } } }) }), /ograniczoną liczbę sztuk/);
   const { season: s, created } = make({ levels: pairs({ 30: { free: { type: 'thing', key: 'hat/crown' }, plus: { type: 'item', key: `item/${picture.id}` } } }) });
   assert.deepEqual([created, s.n, s.name, s.auto, s.colors, seasons.isReady(4)], [true, 4, 'Wiosna', undefined, ['#ff88aa', '#33aa55'], true]);
-  assert.deepEqual(seasons.publicSeason(s).levels[29], { level: 30, free: { type: 'thing', key: 'hat/crown', kind: 'hat', id: 'crown', name: 'Korona' }, plus: { type: 'item', key: `item/${picture.id}`, name: 'Czapka wiosny', picture: null, kind: 'hat', id: 'cap', og: true } });
+  assert.deepEqual(seasons.publicSeason(s).levels[29], { level: 30, free: [{ type: 'thing', key: 'hat/crown', kind: 'hat', id: 'crown', name: 'Korona' }], plus: [{ type: 'item', key: `item/${picture.id}`, name: 'Czapka wiosny', picture: null, kind: 'hat', id: 'cap', og: true }] });
   // a ready one can be changed before its month: what leaves it is free for another one
   const march = seasons.season(3).levels.map(([free, plus]) => ({ free, plus }));
   march[29].plus = { type: 'hammers', amount: 500 };
   seasons.save(3, { levels: march }, { by: '1' });
   assert.deepEqual(seasons.unused().map((t) => t.key), ['wings/s3manta']);
   assert.equal(seasons.drop(3), true);
-  assert.deepEqual([seasons.unused(), seasons.season(3).levels[29][1].key], [[], 'wings/s3manta'], 'and back as it was');
+  assert.deepEqual([seasons.unused(), seasons.season(3).levels[29][1][0].key], [[], 'wings/s3manta'], 'and back as it was');
   // the running one: nobody above level 12 – the levels up to it are fixed
   onLevel(2, 'Ola', 12);
   const feb = () => seasons.season(2).levels.map(([free, plus]) => ({ free, plus }));
@@ -398,11 +466,32 @@ test('a season made by the owner: checked, a season’s thing in one season only
   low[11].plus = { type: 'hammers', amount: 77 };
   assert.throws(() => seasons.save(2, { levels: low }, { by: '1' }), /Poziom 12 ktoś już wbił – jego nagród nie można zmienić, można tylko dodać młotków/);
   high[12].plus = { type: 'hammers', amount: 77 };
-  assert.equal(seasons.save(2, { levels: high }, { by: '1' }).season.levels[12][1].amount, 77);
+  assert.equal(seasons.save(2, { levels: high }, { by: '1' }).season.levels[12][1][0].amount, 77);
   assert.throws(() => seasons.drop(2), /już trwa/);
+  // … but one more reward can still be put beside what is there – who took the level already gets it at once
+  const tak = webStore.shop().seasons.players[2][MC.Ola];
+  tak.f.push(1);
+  webStore.shop().seasons.list[2].got.f1 = 1;
+  const more = () => seasons.season(2).levels.map(([free, plus]) => ({ free, plus }));
+  const two = more();
+  two[0].free = [...two[0].free, { type: 'hammers', amount: 15 }, { type: 'thing', key: 'hat/crown' }];
+  two[1].free = [{ type: 'hammers', amount: 5 }];
+  const had = shop.balanceOf(MC.Ola);
+  const wide = seasons.save(2, { levels: two }, { by: '1' });
+  assert.deepEqual([wide.handed, shop.balanceOf(MC.Ola), shop.heldKeys(MC.Ola).has('hat/crown')], [2, had + 15, true]);
+  assert.deepEqual([tak.f, tak.h, webStore.shop().seasons.list[2].got.f1], [[1], {}, 1]);
+  assert.ok(seasons.meJson(seasons.season(2), MC.Ola).waiting >= 1, 'an empty free place that got something is there to be taken');
+  const taken = seasons.claim(who('Ola'), { level: 2, path: 'free' });
+  assert.deepEqual(taken.got, [{ type: 'hammers', amount: 5 }]);
+  const four = more();
+  four[4].plus = [1, 2, 3, 4].map((amount) => ({ type: 'hammers', amount }));
+  assert.throws(() => seasons.save(2, { levels: four }, { by: '1' }), /Poziom 5, złota ścieżka: najwyżej 3 nagrody w jednym miejscu/);
+  const less = more();
+  less[0].free = less[0].free.slice(0, 2);
+  assert.throws(() => seasons.save(2, { levels: less }, { by: '1' }), /ktoś już wbił/);
   // a longer level: everybody keeps the level they have
-  seasons.save(2, { minutesPerLevel: 60 }, { by: '1' });
-  assert.deepEqual([seasons.meJson(seasons.season(2), MC.Ola).level, webStore.shop().seasons.players[2][MC.Ola].s], [12, 12 * 3600]);
+  seasons.save(2, { xp: { level: 1500 } }, { by: '1' });
+  assert.deepEqual([seasons.meJson(seasons.season(2), MC.Ola).level, webStore.shop().seasons.players[2][MC.Ola].x], [12, 12 * 1500]);
 });
 
 test('an ordinary thing and an item on a code as rewards – what is owned already is said, not doubled', async () => {
@@ -415,6 +504,53 @@ test('an ordinary thing and an item on a code as rewards – what is owned alrea
   assert.equal(done.got.find((r) => r.key === 'hat/crown').had, true);
   assert.ok(codes.ownedBy(MC.Tymek).some((x) => x.item.name === 'Czapka wiosny'));
   assert.equal(done.me.waiting, 0);
+});
+
+test('a place with two and three rewards: a click takes all of it; one that cannot be given now does not keep the others', async () => {
+  const n = seasons.current().n;
+  const kept = webStore.shop().seasons.list[n];
+  const old = structuredClone(kept.levels);
+  const gone = codes.addItem({ type: 'cosmetic', slot: 'hat', ref: 'beret', name: 'Beret z sezonu', code: 'BERET27' }, '1');
+  kept.levels[4] = [[{ type: 'hammers', amount: 10 }], [{ type: 'hammers', amount: 11 }, { type: 'thing', key: 'hat/beret' }, { type: 'item', key: `item/${gone.id}`, name: 'Beret z sezonu' }]];
+  onLevel(n, 'Kuba', 5, { plus: true });
+  plusUntil.set(MC.Kuba, 0);
+  const st = ok(await call('GET', 'season', { nick: 'Kuba' }));
+  assert.deepEqual([st.season.levels[4].free.length, st.season.levels[4].plus.length], [1, 3]);
+  // the item on a code is gone from „Kody”: the rest is given, the place stays open
+  const find = codes.findItem;
+  codes.findItem = () => null;
+  let done;
+  try {
+    done = ok(await claim('Kuba', { level: 5, path: 'plus' }));
+  } finally {
+    codes.findItem = find;
+  }
+  assert.deepEqual([done.got.map((r) => r.key ?? r.amount), done.failed.length, done.me.claimed.plus.includes(5)], [[11, 'hat/beret'], 1, false]);
+  const later = ok(await claim('Kuba', { level: 5, path: 'plus' }));
+  assert.deepEqual([later.got.map((r) => r.name), later.me.claimed.plus.includes(5)], [['Beret z sezonu'], true], 'only what was missing');
+  refused(await claim('Kuba', { level: 5, path: 'plus' }), 409, /już odebrana/);
+  kept.levels = old;
+  delete webStore.shop().seasons.players[n][MC.Kuba];
+  plusUntil.delete(MC.Kuba);
+});
+
+test('the launcher reads the answer whole: the season, its XP numbers and the player\'s own come out of its check as they went in', async () => {
+  const { cleanState } = require('../../hammer-launcher/src/main/season');
+  const n = seasons.current().n;
+  onLevel(n, 'Tymek', 6);
+  const old = structuredClone(webStore.shop().seasons.list[n].levels);
+  webStore.shop().seasons.list[n].levels[1][1].push({ type: 'hammers', amount: 7 }, { type: 'thing', key: 'pet/fox' });
+  seasons.play({ mc: MC.Tymek, name: 'Tymek' }, 10);
+  seasons.bought({ mc: MC.Tymek, name: 'Tymek' }, { hammers: 300 }, { plus: true });
+  const st = ok(await call('GET', 'season', { nick: 'Tymek' }));
+  const read = cleanState(structuredClone(st));
+  const plain = (season) => ({ ...season, levels: season.levels.map((l) => [l.level, ...[l.free, l.plus].map((list) => list.map((r) => r.key ?? r.amount))]) }); // (an item on a code has a shape of its own in the launcher)
+  assert.deepEqual(plain(read.season), plain(st.season));
+  assert.deepEqual(read.me, st.me);
+  assert.equal(read.season.levels[1].plus.length, 3);
+  assert.deepEqual(read.me.gains[0], { at: Date.now(), xp: 165, why: 'hammers' }, '300 młotków: 150 XP and what Hammer+ adds');
+  webStore.shop().seasons.list[n].levels = old;
+  delete webStore.shop().seasons.players[n][MC.Tymek];
 });
 
 test('nobody made the next one: the team hears seven days before, once – then it makes itself', async () => {
@@ -430,7 +566,7 @@ test('nobody made the next one: the team hears seven days before, once – then 
   assert.equal(require('../src/web/activity').page({ q: '', page: 1, limit: 5 }, { owner: true }).items[0].area, 'seasons');
   clock(at('2027-05-01T00:00:30+02:00'));
   const may = ok(await call('GET', 'season')).season;
-  assert.deepEqual([may.n, may.name, may.theme, may.levels.every((l) => l.plus.type === 'hammers')], [5, 'Sezon 5', 'plain', true]);
+  assert.deepEqual([may.n, may.name, may.theme, may.levels.every((l) => l.plus.every((r) => r.type === 'hammers'))], [5, 'Sezon 5', 'plain', true]);
   const lines = seasons.tick({});
   assert.match(lines[0], /Wystartował \*\*Sezon 5 „Sezon 5”\*\* – 30 poziomów do 1 czerwca 2027, 00:00 \(zrobił się sam/);
   // everything of all the months is still there; the players' numbers of long past ones go
@@ -443,6 +579,7 @@ test('„Start od zera” keeps the seasons, and Hammer AI knows the one that ru
   assert.match(agent.teraz, /^Sezon 5 „Sezon 5” do 1 czerwca 2027/);
   assert.match(agent.nastepny, /nieprzygotowany – zrobi się sam/);
   assert.equal(agent.poziomy.length, 30);
+  assert.match(agent.zasady, /^poziom = 1000 XP; raz dziennie za granie: 10 min \+200, .+60 min \+550; co każde 30 min \+400 .+Hammer\+ daje 10% więcej; przy 90 min dziennie 30 poziomów w 12 dni/);
   assert.deepEqual(agent.archiwum, ['Sezon 4 „Wiosna”', 'Sezon 3 „Królestwo Głębin”', 'Sezon 2 „Lodowe Serce”', 'Sezon 1 „Kuźnia Feniksa”']);
   webStore.startOver();
   assert.equal(seasons.season(4).name, 'Wiosna');

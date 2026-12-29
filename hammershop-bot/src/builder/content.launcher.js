@@ -191,7 +191,7 @@ function plus(x) {
     text(
       `### ${x.E('sparkles')} Co dostajesz od razu\n` +
         `> ${x.E('crown')} **Cała szafa ze Sklepu** – peleryny (też ruchome), ubrania, skrzydła, aureole, aury, czapki, zwierzaki, smugi, emotki, wejścia z efektem, chód i pozy, graffiti i skórki przedmiotów – nosisz wszystko, dopóki Hammer+ działa, a do tego masz wszystkie nieba w grze (osobno są tylko tytuły, edycje limitowane i rzeczy na kod)\n` +
-        `> ${x.E('trophy')} **Złota ścieżka w Sezonie** – co miesiąc 30 poziomów za samo granie i nagroda na każdym; co odbierzesz, zostaje na zawsze\n` +
+        `> ${x.E('trophy')} **Złota ścieżka w Sezonie** – co miesiąc 30 poziomów za samo granie, nagroda na każdym i więcej XP; co odbierzesz, zostaje na zawsze\n` +
         `> ${x.E('mlotek')} **10 młotków codziennie** za darmo i **50% taniej w Sklepie** – co kupisz za młotki, zostaje na zawsze, także bez Hammer+\n` +
         `> ${x.E('brush')} Motywy launchera z ruchomym tłem (np. Nether i End), własne kolory i tła, własne tło menu w grze\n` +
         `> ${x.E('brush')} **Własna peleryna** – projektujesz ją w **Kreatorze peleryny** albo wgrywasz swój obrazek\n` +
@@ -240,7 +240,7 @@ function shop(x) {
         `> ${x.E('brush')} **Przekuwanie** – swojej rzeczy dodasz własny kolor, blask i cząsteczki, a mieczowi, tarczy czy łukowi napis, a zwierzakowi imię\n` +
         `> ${x.E('gift')} **Prezent dla znajomego** – „Podaruj” przy rzeczy w Sklepie albo ikona prezentu na liście znajomych\n` +
         `### ${x.E('trophy')} Sezon\n` +
-        `> Co miesiąc 30 nowych poziomów – wbijasz je samym graniem. Każdy dostaje za darmo młotki i kilka rzeczy, z Hammer+ nagroda jest na każdym poziomie. Rzeczy z sezonu są tylko w swoim miesiącu, a wbite zostają na zawsze\n` +
+        `> Co miesiąc 30 nowych poziomów za XP z grania: raz dziennie za 10, 20, 30 i 60 minut, a potem za każde 30 minut. Każdy dostaje za darmo młotki i kilka rzeczy, z Hammer+ nagroda jest na każdym poziomie. Rzeczy z sezonu są tylko w swoim miesiącu, a wbite zostają na zawsze\n` +
         `### ${x.E('mlotek')} Skąd wziąć młotki\n` +
         `> ${x.E('card')} **Paczki młotków** – w **Sklepie → „Hammer+ i młotki”**, płatność online przez Stripe; cenę widzisz przed zapłatą\n` +
         `> ${x.E('star')} **Z Hammer+** – 10 młotków codziennie za darmo, a zakupy w Sklepie 50% tańsze\n` +
@@ -285,7 +285,7 @@ function faq(x) {
     ['Co daje Hammer+?', `Wygląd i wygodę – bez przewagi w grze: nosisz wszystkie peleryny, ubrania, dodatki, emotki i skórki przedmiotów ze Sklepu, dopóki Hammer+ działa (bez tytułów i edycji limitowanych), masz złotą ścieżkę w Sezonie i 10 młotków dziennie. Wszystko opisaliśmy na ${x.ch('plus')}.`],
     ['Jak kupić Hammer+ albo młotki?', 'W launcherze: **Sklep → „Hammer+ i młotki”**. Hammer+ kupisz na czas albo jako **subskrypcję co miesiąc** (także w zestawie z młotkami) – anulujesz ją w każdej chwili w launcherze. Płacisz online przez Stripe, a cenę widzisz przed zapłatą.'],
     ['Czym są młotki 🔨?', 'Walutą Sklepu w launcherze. Kupujesz za nie ubrania, peleryny, skrzydła, aureole, aury, czapki, zwierzaki, smugi, emotki, tytuły nad nickiem, wejścia z efektem, chód i pozy, graffiti i skórki przedmiotów – po jednej rzeczy, na zawsze, także bez Hammer+. Młotki i zakupy są przypisane do konta Minecraft.'],
-    ['Co to jest Sezon?', 'Co miesiąc 30 nowych poziomów w launcherze (**Sklep → „Sezon”**). Wbijasz je samym graniem – najwyżej kilka dziennie. Na części poziomów każdy ma nagrodę za darmo, a z Hammer+ nagroda jest na każdym. Rzeczy z sezonu da się zdobyć tylko w jego miesiącu; co wbijesz, zostaje na zawsze.'],
+    ['Co to jest Sezon?', 'Co miesiąc 30 nowych poziomów w launcherze (**Sklep → „Sezon”**). Wbijasz je za XP z grania: raz dziennie za 10, 20, 30 i 60 minut, a do tego za każde 30 minut gry. Trochę XP dają też zakupy, ale cały sezon wbijesz samym graniem. Na części poziomów każdy ma nagrodę za darmo, a z Hammer+ nagroda jest na każdym. Rzeczy z sezonu da się zdobyć tylko w jego miesiącu; co wbijesz, zostaje na zawsze.'],
     ['Mam kod – gdzie go wpisać?', 'W launcherze, w **„Mam kod”** – kod z giveawayu, konkursu albo od nas. Działa na koncie Minecraft, dla którego go wystawiono, więc to konto musi być wybrane w launcherze.'],
     ['Jak dostać Hammer+ albo młotki za darmo?', `Zaproś znajomych: na stronie launchera (strona **Polecaj**) masz swój link – ${REFERRAL}. Klikaj też **Dołącz** pod giveawayami na ${x.ch('giveaways')}.`],
     ['Mam pomysł na nową funkcję', `Super – napisz go na ${x.ch('suggestions')}. Czytamy wszystkie.`],
@@ -499,7 +499,7 @@ function hammershop(x) {
 }
 
 /**
- * #współpraca – the start of the 🤝 PARTNERSTWA category: what a partnership is and how to ask for one. The partners'
+ * #o-partnerstwach – the start of the 🤝 PARTNERSTWA category: what a partnership is and how to ask for one. The partners'
  * posts are on the forum right under it, a few big ones have a channel of their own (src/features/partners.js makes
  * them from the admin panel's „Partnerstwa” tab).
  */
