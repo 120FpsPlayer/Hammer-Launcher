@@ -6,8 +6,10 @@
  * website keeps what is reforged; the launcher keeps its last answer per account in <launcher folder>/items/forge.json, so
  * a game started without a connection looks the same.
  *
- *   state = { on, prices { color, glow, specks, text }, things { '<kind>/<id>': Forge }, locked ['<kind>/<id>'] (got with a code: not for the forge), at }
- *   Forge = { has [extras paid for], color 'rrggbb' | null, glow 'rrggbb' | null, specks | null, text | null, at [along, across, size] | null }
+ * A pet takes a name of its own instead of an engraving – that one also a pet Hammer+ only lends (the website decides).
+ *
+ *   state = { on, prices { color, glow, specks, text, name }, things { '<kind>/<id>': Forge }, locked ['<kind>/<id>'] (got with a code: not for the forge), at }
+ *   Forge = { has [extras paid for], color 'rrggbb' | null, glow 'rrggbb' | null, specks | null, text | null, at [along, across, size] | null, name?, tint? }
  *
  * The game gets only what is worn (hammerclient.js `forge`: { '<slot>': { color?, glow?, specks?, text? } }) – Hammer
  * Client 3.0.5 draws it, an older one ignores it; other players' games get it from the website with the look.
@@ -17,7 +19,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const FORGE = require('../renderer/js/forgecolor');
 
-const PRICES = Object.freeze({ color: 100, glow: 100, specks: 150, text: 50 });
+const PRICES = Object.freeze({ color: 100, glow: 100, specks: 150, text: 50, name: 100 });
 const KEY = /^([a-z]{2,16})\/([a-z0-9_-]{1,40})$/;
 const MAX_THINGS = 1000;
 const NO_ACCOUNT = 'Zaloguj się kontem Microsoft, żeby przekuwać swoje rzeczy.';
@@ -52,7 +54,7 @@ function wornForge(things, worn) {
   for (const [slot, id] of Object.entries(worn ?? {})) {
     const f = id && typeof id === 'string' ? things?.[`${slot}/${id}`] : null;
     if (!f || !FORGE.shows(f)) continue;
-    out[slot] = Object.fromEntries([...FORGE.EXTRAS, 'at'].filter((k) => f[k]).map((k) => [k, f[k]]));
+    out[slot] = Object.fromEntries([...FORGE.EXTRAS, 'at', 'tint'].filter((k) => f[k]).map((k) => [k, f[k]]));
   }
   return Object.keys(out).length ? out : null;
 }
@@ -122,12 +124,14 @@ function createReforge({ dir, call, account, emit = () => {}, onChange = () => {
     const values = {};
     for (const k of may) {
       if (!set || typeof set !== 'object' || !Object.hasOwn(set, k)) continue;
-      const v = set[k] === null || set[k] === '' ? null : k === 'specks' ? (FORGE.SPECKS.includes(set[k]) ? set[k] : undefined) : k === 'text' ? (FORGE.text(set[k]) ?? undefined) : (FORGE.hex(set[k]) ?? undefined);
-      if (v === undefined) throw new Error(k === 'text' ? 'Napis: od 1 do 12 znaków – litery (też polskie), cyfry, spacja i znaki - _ !' : 'Wybierz kolor albo cząsteczki z listy.');
+      const v = set[k] === null || set[k] === '' ? null : k === 'specks' ? (FORGE.SPECKS.includes(set[k]) ? set[k] : undefined) : k === 'text' ? (FORGE.text(set[k]) ?? undefined) : k === 'name' ? (FORGE.name(set[k]) ?? undefined) : (FORGE.hex(set[k]) ?? undefined);
+      if (v === undefined) throw new Error(k === 'text' ? 'Napis: od 1 do 12 znaków – litery (też polskie), cyfry, spacja i znaki - _ !' : k === 'name' ? 'Imię: od 1 do 16 znaków – litery (też polskie), cyfry, spacja i znaki - _ !' : 'Wybierz kolor albo cząsteczki z listy.');
       values[k] = v;
     }
     // where the words stand: goes with them, costs nothing
     if (may.includes('text') && set && typeof set === 'object' && Object.hasOwn(set, 'at')) values.at = FORGE.at(set.at);
+    // the colour of a pet's name, too
+    if (may.includes('name') && set && typeof set === 'object' && Object.hasOwn(set, 'tint')) values.tint = FORGE.hex(set.tint);
     const res = await call('POST', '/reforge', { key, buy: wants, set: values });
     const forge = FORGE.clean(res?.forge, kind);
     if (!forge) throw new Error('Kuźnia odpowiedziała inaczej, niż powinna – spróbuj za chwilę.');

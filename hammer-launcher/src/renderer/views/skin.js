@@ -661,7 +661,9 @@
     function stripOf(t) {
       if (!t || t.locked || t.free || t.kind === 'emote' || t.kind === 'spray') return null;
       const e = t.lent ? shopEntry(t.key) : null;
-      const forge = HS_FORGE_KINDS.includes(t.kind) && (t.own || HS.shopUi.current()?.plusUntil === 0) ? h('button.btn.sm', { type: 'button', title: 'Własny kolor, blask, cząsteczki i napis', onclick: () => HS.reforgeUi.open(t.key) }, icon('hammer'), 'Przekuj') : null;
+      const forge = HS_FORGE_KINDS.includes(t.kind) && (t.own || HS.shopUi.current()?.plusUntil === 0) ? h('button.btn.sm', { type: 'button', title: t.kind === 'pet' ? 'Własny kolor, blask, cząsteczki i imię nad zwierzakiem' : 'Własny kolor, blask, cząsteczki i napis', onclick: () => HS.reforgeUi.open(t.key) }, icon('hammer'), 'Przekuj') : null;
+      // (a pet Hammer+ lends cannot be reforged – but it may have a name)
+      const name = t.kind === 'pet' && !forge ? h('button.btn.sm', { type: 'button', title: 'Własny napis nad zwierzakiem – widzą go inni gracze z Hammer Client', onclick: () => HS.reforgeUi.open(t.key) }, HS.line('paw'), 'Nadaj imię') : null;
       return h(
         'div.wd-strip',
         { 'data-strip': t.key },
@@ -669,6 +671,7 @@
         h('div.grow', h('b.ellipsis', t.full), h('small', t.own ? 'Jest Twoje na zawsze' : 'Masz to, dopóki działa Hammer+')),
         e ? h('button.btn.sm.gold', { type: 'button', title: 'Kup raz – zostaje także bez Hammer+', onclick: () => HS.shopUi.itemDialog(t.key, { onDone: afterShop }) }, 'Kup na zawsze', HS.shopUi.coins(e.price)) : null,
         forge,
+        name,
       );
     }
     const HS_FORGE_KINDS = window.HS_FORGE.KINDS;
@@ -1324,6 +1327,8 @@
       // A limited edition has just started or ended (js/limited.js): its tile says so at once.
       bus.on('limited', () => data && !typingNow() && draw()),
       // An effect changed in the game's own panel while this page is open.
+      // reforged a moment ago (or in the game): the figure follows also when the page was opened before the website answered
+      bus.on('reforge', () => data && refreshForge()),
       bus.on('effects', () => data && draw()),
     ];
     return () => {

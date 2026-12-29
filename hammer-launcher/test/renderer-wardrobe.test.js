@@ -783,6 +783,40 @@ ui('Przekuwanie: before and after on two figures, live; paid once per extra, the
   });
 });
 
+ui('Przekuwanie: a pet\'s own name – over the pet on the right figure at once, in its colour; a pet Hammer+ lends takes a name and nothing else; in the Szafa it stands over the pet too', async () => {
+  await withLauncher({}, async ({ page, until }) => {
+    await page.evaluate(async () => { window.__plus(true); await HS.shopUi.load({ force: true }); await window.hs.plus.setCosmetic('pet', 'fox'); });
+    await page.evaluate(() => HS.reforgeUi.open('pet/fox'));
+    await page.locator('.x-name .rf-word').waitFor();
+    assert.equal(await page.locator('.rf-extra.x-text').count(), 0, 'a name in the place of the word');
+    assert.match(await page.locator('.rf-pick').innerText(), /Lisek[\s\S]*możesz dać imię/);
+    await page.locator('.x-name .rf-word').fill('Pan Żbik');
+    await page.locator('.x-name [data-tint="3ae07a"]').click();
+    await until(() => document.querySelector('.rf-figure.right .fig3-name')?.textContent === 'Pan Żbik');
+    assert.equal(await page.locator('.rf-figure.left .fig3-name').count(), 0, 'before: no name');
+    const seat = await page.evaluate(() => { const r = document.querySelector('.rf-figure.right .fig3-name').getBoundingClientRect(); return [r.left >= 0, r.right <= innerWidth, r.top > 100, r.bottom < document.querySelector('.rf-dock').getBoundingClientRect().top]; });
+    assert.deepEqual(seat, [true, true, true, true], 'whole, over the dock');
+    // a lent pet: the colour of the pet itself asks to buy it first
+    await page.locator('.x-color [data-color="38b6ff"]').click();
+    await until(() => /Najpierw kup tę rzecz/.test(document.querySelector('.rf-go').innerText));
+    await page.locator('.x-color .swatch.none').click();
+    await until(() => /Przekuj za\s*100/.test(document.querySelector('.rf-go').innerText));
+    await page.locator('.rf-go').click();
+    await until(() => window.hs.reforge.state().then((s) => s.things['pet/fox']?.name === 'Pan Żbik' && s.things['pet/fox'].tint === '3ae07a'));
+    // another name costs nothing
+    await page.locator('.x-name .rf-word').fill('Rudy');
+    await until(() => /^\s*Zapisz\s*$/.test(document.querySelector('.rf-go').innerText));
+    await page.locator('.rf-go').click();
+    await until(() => window.hs.reforge.state().then((s) => s.things['pet/fox'].name === 'Rudy'));
+    await page.evaluate(() => HS.go('skin'));
+    await until(() => document.querySelector('.wd-figure .fig3-name, .page .fig3-name')?.textContent === 'Rudy');
+    // Przywróć wygląd: the name goes, on the figure too
+    await page.evaluate(() => window.__forge({ 'pet/fox': { has: ['name'], name: null, tint: null } }));
+    await page.evaluate(() => HS.bus.emit('looks'));
+    await until(() => !document.querySelector('.fig3-name'));
+  });
+});
+
 ui('Przekuwanie: a word typed in the first moment stays when the lists and the website\'s answer come – and so does the field', async () => {
   await withLauncher({}, async ({ page, until }) => {
     await page.evaluate(async () => {

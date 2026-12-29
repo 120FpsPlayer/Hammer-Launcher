@@ -8,8 +8,8 @@
   if (typeof module === 'object' && module.exports) module.exports = make();
   else root.HS_FORGE = make();
 })(typeof window === 'undefined' ? globalThis : window, () => {
-  /** The four extras, in the order they stand on the page. */
-  const EXTRAS = ['color', 'glow', 'specks', 'text'];
+  /** The extras, in the order they stand on the page (the last place: words on an item, a name for a pet). */
+  const EXTRAS = ['color', 'glow', 'specks', 'text', 'name'];
   /** What a thing may give off. */
   const SPECKS = ['sparks', 'snow', 'hearts', 'stars', 'bubbles', 'leaves', 'notes', 'embers'];
   const ITEM_SLOTS = ['sword', 'pickaxe', 'axe', 'bow', 'shield', 'trident'];
@@ -18,10 +18,11 @@
   const TEXT_MAX = 12;
   /** 1–12 characters: letters (the Polish ones too), digits, space, „-”, „_” and „!”. */
   const TEXT = /^[A-Za-z0-9ĄĆĘŁŃÓŚŹŻąćęłńóśźż \-_!]{1,12}$/;
+  const NAME_MAX = 16; // a pet's own name: the same characters
   const HEX = /^[0-9a-f]{6}$/;
 
-  /** The extras a kind of thing takes: a trail only its colour, the engraving only what is held in the hand. */
-  const extrasOf = (kind) => (!KINDS.includes(kind) ? [] : kind === 'trail' ? ['color'] : EXTRAS.filter((x) => x !== 'text' || ITEM_SLOTS.includes(kind)));
+  /** The extras a kind of thing takes: a trail only its colour, the engraving only what is held in the hand, a name only a pet. */
+  const extrasOf = (kind) => (!KINDS.includes(kind) ? [] : kind === 'trail' ? ['color'] : EXTRAS.filter((x) => (x === 'text' ? ITEM_SLOTS.includes(kind) : x !== 'name' || kind === 'pet')));
   /** „#FF9F43” → „ff9f43”; null for what is no colour. */
   const hex = (v) => {
     const s = typeof v === 'string' ? v.trim().replace(/^#/, '').toLowerCase() : '';
@@ -31,6 +32,11 @@
   const text = (v) => {
     const s = typeof v === 'string' ? v.replace(/\s+/g, ' ').trim() : '';
     return s && TEXT.test(s) ? s : null;
+  };
+  /** A pet's name as it may stand – null when it holds anything else. */
+  const name = (v) => {
+    const s = typeof v === 'string' ? v.replace(/\s+/g, ' ').trim() : '';
+    return s && s.length <= NAME_MAX && [...s].every((c) => TEXT.test(c)) ? s : null;
   };
   /**
    * Where the engraving may stand on each item, in 1/16 of a block on the item itself – the same numbers as Hammer Client's
@@ -56,7 +62,7 @@
     const turn = (p[2] * Math.PI) / 180;
     return { x: p[0] + a * Math.cos(turn) - b * Math.sin(turn), y: p[1] + a * Math.sin(turn) + b * Math.cos(turn), turn, scale };
   }
-  /** A reforging, checked part by part: { has, color, glow, specks, text, at? (where the words stand) } – null when nothing of it is left. */
+  /** A reforging, checked part by part: { has, color, glow, specks, text, at? (where the words stand), name?, tint? (a pet's name and its colour) } – null when nothing of it is left. */
   function clean(raw, kind = null) {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
     const may = kind ? extrasOf(kind) : EXTRAS;
@@ -64,10 +70,12 @@
     const on = (x, v) => (has.includes(x) ? v : null);
     const out = { has, color: on('color', hex(raw.color)), glow: on('glow', hex(raw.glow)), specks: on('specks', SPECKS.includes(raw.specks) ? raw.specks : null), text: on('text', text(raw.text)) };
     if (out.text && at(raw.at)) out.at = at(raw.at);
+    if (has.includes('name')) out.name = name(raw.name);
+    if (out.name && hex(raw.tint)) out.tint = hex(raw.tint);
     return has.length ? out : null;
   }
   /** Is there anything to see of it? */
-  const shows = (forge) => Boolean(forge && (forge.color || forge.glow || forge.specks || forge.text));
+  const shows = (forge) => Boolean(forge && (forge.color || forge.glow || forge.specks || forge.text || forge.name));
 
   const clamp = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
   /** [hue 0–6, saturation 0–1, value 0–1] of red, green and blue 0–1. */
@@ -121,5 +129,5 @@
     return data;
   }
 
-  return { EXTRAS, SPECKS, KINDS, ITEM_SLOTS, TEXT_MAX, SIZE, PLACES, at, usual, place, extrasOf, hex, text, clean, shows, recolor, hsv, rgb };
+  return { EXTRAS, SPECKS, KINDS, ITEM_SLOTS, TEXT_MAX, NAME_MAX, name, SIZE, PLACES, at, usual, place, extrasOf, hex, text, clean, shows, recolor, hsv, rgb };
 });

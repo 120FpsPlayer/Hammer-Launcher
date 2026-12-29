@@ -585,7 +585,7 @@ function mock() {
   };
 
   /* ── Przekuwanie (src/main/reforge.js, the website's reforge.js) ── */
-  const forge = { on: true, prices: { color: 100, glow: 100, specks: 150, text: 50 }, things: {} };
+  const forge = { on: true, prices: { color: 100, glow: 100, specks: 150, text: 50, name: 100 }, things: {} };
   const FORGED = ['cape', 'wings', 'halo', 'hat', 'pet', 'trail', ...WARDROBE, 'sword', 'pickaxe', 'bow', 'shield', 'axe', 'trident'];
   const forgeState = () => ({ on: forge.on, prices: { ...forge.prices }, things: structuredClone(forge.things), locked: [...(window.__forgeLocked ?? [])], at: Date.now() });
   window.__forge = (things) => (Object.assign(forge.things, things), window.__emit('reforge:update', forgeState()));
@@ -593,7 +593,7 @@ function mock() {
     const out = {};
     for (const [slot, id] of Object.entries({ ...wornLook(), cape: capeOk(plus.cape) ? plus.cape : '' })) {
       const f = id && forge.things[`${slot}/${id}`];
-      if (f) out[slot] = Object.fromEntries(['color', 'glow', 'specks', 'text'].filter((k) => f[k]).map((k) => [k, f[k]]));
+      if (f) out[slot] = Object.fromEntries(['color', 'glow', 'specks', 'text', 'name', 'tint'].filter((k) => f[k]).map((k) => [k, f[k]]));
     }
     return Object.keys(out).length ? out : null;
   };
@@ -1811,12 +1811,13 @@ function mock() {
         const f = (forge.things[key] ??= { has: [] });
         const cost = buy.filter((k) => !f.has.includes(k)).reduce((n, k) => n + forge.prices[k], 0);
         if (wallet.hammers < cost) throw new Error(`Brakuje Ci ${cost - wallet.hammers} młotków.`);
-        if (/admin/i.test(set.text ?? '')) throw new Error('Tego słowa nie da się wykuć – wybierz inne.');
+        if (/admin/i.test(set.text ?? set.name ?? '')) throw new Error('Tego słowa nie da się wykuć – wybierz inne.');
         wallet.hammers -= cost;
         if (cost) wallet.history.unshift({ d: -cost, why: 'reforge', text: 'Przekuwanie', key, at: Date.now() });
         f.has = [...new Set([...f.has, ...buy])];
         for (const [k, v] of Object.entries(set)) if (f.has.includes(k)) f[k] = v || null;
         if ('at' in set && f.has.includes('text')) f.at = set.at;
+        if ('tint' in set && f.has.includes('name')) f.tint = set.tint;
         shopTell();
         window.__emit('reforge:update', forgeState());
         return { forge: { ...f, has: [...f.has] }, hammers: wallet.hammers, state: forgeState() };

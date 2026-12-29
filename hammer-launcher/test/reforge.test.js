@@ -33,8 +33,10 @@ test('a colour is laid over a picture exactly like in Hammer Client – pixel by
   assert.ok(n > 500);
 });
 
-test('what a thing takes: four extras on an item, three on a cosmetic, only a colour on a trail, none on a title', () => {
-  assert.deepEqual(['sword', 'wings', 'cape', 'trail', 'title', 'emote'].map((k) => FORGE.extrasOf(k).length), [4, 3, 3, 1, 0, 0]);
+test('what a thing takes: four extras on an item and on a pet (words or a name), three on a cosmetic, only a colour on a trail, none on a title', () => {
+  assert.deepEqual(['sword', 'pet', 'wings', 'cape', 'trail', 'title', 'emote'].map((k) => FORGE.extrasOf(k).length), [4, 4, 3, 3, 1, 0, 0]);
+  assert.deepEqual([FORGE.extrasOf('pet').at(-1), FORGE.extrasOf('sword').at(-1)], ['name', 'text']);
+  assert.deepEqual([FORGE.name('  Pan   Żbik! '), FORGE.name('Szesnaście znakó'), FORGE.name('siedemnaście znak'), FORGE.name('a.b'), FORGE.name(5)], ['Pan Żbik!', 'Szesnaście znakó', null, null, null]);
   assert.deepEqual([FORGE.text('  Żółty   Smok '), FORGE.text('trzynaście zna'), FORGE.text('<b>'), FORGE.text(''), FORGE.hex('#FF9F43'), FORGE.hex('red')], ['Żółty Smok', null, null, null, 'ff9f43', null]);
   assert.deepEqual([kindOf('wings/angel'), kindOf('cape/design'), kindOf('cape/custom'), kindOf('title/title_boss'), kindOf('item/0123456789')], ['wings', null, null, null, null]);
 });
@@ -60,7 +62,7 @@ test('asking, paying and changing; the last answer stays for a start without a c
   const f = forge();
   assert.equal(f.state(), null);
   const st = await f.refresh();
-  assert.deepEqual(st.prices, { color: 80, glow: 100, specks: 150, text: 50 });
+  assert.deepEqual(st.prices, { color: 80, glow: 100, specks: 150, text: 50, name: 100 });
   assert.deepEqual(st.things, { 'wings/angel': { has: ['color'], color: '4f7bff', glow: null, specks: null, text: null }, 'sword/sword_fire': { has: ['color', 'text'], color: null, glow: null, specks: null, text: 'Nick' } });
   assert.equal(seen.changes, 1);
   // a new launcher, no connection: what was reforged is still there
@@ -116,6 +118,23 @@ test('where the engraving stands: the same places and limits as in the mod, sent
   assert.deepEqual(launcherFile({ forge: { sword: { text: 'GG', at: [10, 0, 120] }, bow: { color: 'ffffff', at: [1, 1, 100] } } }).forge, { bow: { color: 'ffffff' }, sword: { text: 'GG', at: [10, 0, 120] } });
   // wings have no words, so no place either
   await f.apply('wings/angel', { set: { color: null, at: [1, 1, 100] } }).catch(() => null);
+  assert.deepEqual(seen.calls.at(-1)[2].set, { color: null });
+});
+
+test('a pet\'s name: sent with its colour, kept, written for the game – and never on anything else', async (t) => {
+  const site = { forge: { has: ['name'], color: null, glow: null, specks: null, text: null, at: null, name: 'Pan Żbik', tint: '3ae07a' } };
+  const { forge, seen } = make(t, site);
+  const f = forge();
+  await f.refresh();
+  const res = await f.apply('pet/fox', { buy: ['name', 'text'], set: { name: ' Pan  Żbik ', tint: '#3AE07A', text: 'x' } });
+  assert.deepEqual(seen.calls.at(-1)[2], { key: 'pet/fox', buy: ['name'], set: { name: 'Pan Żbik', tint: '3ae07a' } });
+  assert.deepEqual(res.forge, { has: ['name'], color: null, glow: null, specks: null, text: null, name: 'Pan Żbik', tint: '3ae07a' });
+  assert.deepEqual(f.worn({ pet: 'fox' }), { pet: { name: 'Pan Żbik', tint: '3ae07a' } });
+  assert.deepEqual(launcherFile({ forge: { pet: { name: 'Pan Żbik', tint: '3ae07a' }, hat: { name: 'Nie', color: 'ffffff' } } }).forge, { hat: { color: 'ffffff' }, pet: { name: 'Pan Żbik', tint: '3ae07a' } });
+  await f.apply('pet/fox', { set: { name: null, tint: null } });
+  assert.deepEqual(seen.calls.at(-1)[2].set, { name: null, tint: null });
+  await assert.rejects(f.apply('pet/fox', { set: { name: 'x'.repeat(17) } }), /Imię: od 1 do 16/);
+  await f.apply('wings/angel', { set: { color: null, tint: 'ffffff' } }).catch(() => null);
   assert.deepEqual(seen.calls.at(-1)[2].set, { color: null });
 });
 

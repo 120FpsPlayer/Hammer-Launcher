@@ -4,6 +4,7 @@
 
 /* ── the figure ── */
 .fig3-host canvas.fig3{position:absolute;max-width:none;pointer-events:none;will-change:transform}
+.fig3-name{position:absolute;left:0;top:0;z-index:2;white-space:nowrap;pointer-events:none;font-weight:800;line-height:1.15;color:color-mix(in srgb,var(--c) 45%,#fff);padding:.18em .55em;border-radius:.55em;background:rgba(10,8,14,.46);border:1px solid color-mix(in srgb,var(--c) 45%,transparent);text-shadow:0 1px 2px rgba(0,0,0,.75);box-shadow:0 0 .9em color-mix(in srgb,var(--c) 26%,transparent)}
 .fig3-host canvas.fig3.drag{pointer-events:auto;cursor:grab;touch-action:none}
 .fig3-host canvas.fig3.dragging{cursor:grabbing}
 .fig3-flat{display:grid;place-items:center}
@@ -141,6 +142,7 @@ button.wd-status:hover{background:rgba(var(--glow),.26)}
 .wd-strip{display:flex;align-items:center;gap:11px;padding:10px 20px 12px;border-top:1px solid rgba(var(--g-edge),.16);background:linear-gradient(180deg,rgba(var(--g-light),.05),transparent)}
 .wd-strip-pic{flex:none;width:40px;height:40px;display:grid;place-items:center}
 .wd-strip-pic>*{max-width:40px;max-height:40px}
+.wd-strip-pic .wd-cos{width:40px;height:40px;display:grid;place-items:center;overflow:hidden}
 .wd-strip-pic img,.wd-strip-pic canvas{max-width:40px;max-height:40px;object-fit:contain;image-rendering:pixelated}
 .wd-strip-pic .isk-pic{width:38px;height:38px}
 .wd-strip-pic .ent-pic{width:40px;height:40px}
@@ -523,6 +525,7 @@ button.sn-slot{cursor:pointer}
 /* (beside the figure's chest, between it and the anvil – by its feet the dock would cover them) */
 .rf-plate.left{transform:translate(calc(var(--fig-s,5px) * 10.5),calc(var(--fig-s,5px) * -20 - 50%))}
 .rf-plate.right{transform:translate(calc(-100% - var(--fig-s,5px) * 10.5),calc(var(--fig-s,5px) * -20 - 50%));border-color:var(--rf);box-shadow:inset 0 1.5px 0 rgba(var(--g-light),.6),0 0 0 1px var(--rf),0 0 44px color-mix(in srgb,var(--rf) 46%,transparent)}
+.rf-page.for-pet .rf-plate.right{transform:translate(calc(-100% - var(--fig-s,5px) * 10.5),calc(var(--fig-s,5px) * -26 - 50%))}
 .rf-plate b,.rf-plate.on b{font-size:15.5px}
 .rf-plate small,.rf-plate.on small{font-size:11.8px}
 .rf-dock{flex-direction:column;align-items:stretch;gap:9px;padding:14px 18px 11px}
@@ -530,6 +533,8 @@ button.sn-slot{cursor:pointer}
 .rf-extra{display:flex;flex-direction:column;gap:10px;min-height:0;padding:11px 13px 12px}
 .rf-extra.picked{border-color:rgba(255,220,150,.7);background:linear-gradient(160deg,rgba(255,200,110,.24),rgba(190,80,10,.2))}
 .rf-extra.off{opacity:.5}
+.rf-name{display:flex;flex-direction:column;gap:7px}
+.rf-name .rf-word{flex:none;width:100%}
 .rf-extra-head{display:flex;align-items:center;gap:11px;min-width:0}
 .rf-extra-head .grow{min-width:0}
 .rf-extra-head b{display:block;font-size:14px;font-weight:800}

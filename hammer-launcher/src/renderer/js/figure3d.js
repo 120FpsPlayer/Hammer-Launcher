@@ -1101,7 +1101,9 @@
       const stays = P.home === undefined ? 0 : P.home - st.yaw - st.spin;
       const place2 = M.turn(M.move(M.turn(M.id(new Float32Array(16)), 0, stays, 0), P.x, fig.pet.item.walks ? FLOOR + (P.y ?? 0) : FLOOR - fig.pet.item.hover * 16 + (P.y ?? 0) - 4, P.z), 0, P.yaw, 0);
       M.size(place2, P.k ?? 1);
+      const from = out.count;
       piece(fig.pet, () => place2);
+      st.petFrom = [from, out.count];
     }
 
     if (fig.cape) putCape(out, fig.cape, t, ms, fig.pieces.some((p) => p.slot === 'wings'), spots);
@@ -1852,6 +1854,10 @@ void main() {
         low = Math.max(low, y);
       }
     }
+    if (st.fig.pet) {
+      st.petTop = FLOOR;
+      for (let i = st.petFrom[0] * STRIDE; i < st.petFrom[1] * STRIDE; i += STRIDE) st.petTop = Math.min(st.petTop, probe.data[i + 1]);
+    }
     const worn = [...st.fig.pieces, st.fig.cape, st.fig.main, st.fig.off, st.fig.pet].filter(Boolean);
     const glows = Boolean(st.fig.trail) || probe.batches.some((b) => b.way !== 'solid') || worn.some((p) => p.forge?.glow || p.forge?.specks || p.item?.parts.some((q) => q.lit));
     st.fig.glows = glows;
@@ -1861,6 +1867,23 @@ void main() {
     const halo = st.fig.pieces.find((p) => p.slot === 'halo')?.item;
     const lift = hat && halo ? Math.min(0, hat.top - 1.5 - halo.bottom) : 0;
     st.crown = Math.min(-8.5, hat ? hat.top : 0, halo ? halo.top + lift : 0);
+  }
+  /** A pet with a name of its own („Przekuwanie”): the letters over it – a word on the page, so it is as sharp as any other. */
+  function petName(st) {
+    const f = st.fig?.pet?.forge;
+    if (!f?.name || st.near) return void (st.named?.remove(), (st.named = null));
+    if (!st.named) st.host.append((st.named = h('span.fig3-name', { 'aria-hidden': 'true' })));
+    if (st.named.textContent !== f.name) st.named.textContent = f.name;
+    st.named.style.setProperty('--c', `#${f.tint ?? 'ffffff'}`);
+    // where the pet's head ends, as render() puts it on the canvas
+    const P = st.pet;
+    const turn = P.home === undefined ? st.yaw + st.spin : P.home;
+    const [x, z] = [Math.cos(turn) * P.x + Math.sin(turn) * P.z, -Math.sin(turn) * P.x + Math.cos(turn) * P.z];
+    const [cp, sp, y] = [Math.cos(st.pitch), Math.sin(st.pitch), (st.petTop ?? 0) - FLOOR];
+    const w = 1 + (y * sp + z * cp) / FAR;
+    const at = `translate(${(st.left + st.fx + (st.s * x) / w).toFixed(1)}px,${(st.topPx + st.fy + (st.s * (y * cp - z * sp)) / w - 3).toFixed(1)}px) translate(-50%,-100%)`;
+    if (st.namedAt !== at) st.named.style.transform = st.namedAt = at;
+    st.named.style.fontSize = `${clamp(st.s * 2.7, 9.5, 20).toFixed(1)}px`;
   }
   /** The canvas and where the feet are in it, from the size of the figure: st.s = page pixels per skin pixel. */
   function layout(st) {
@@ -1959,6 +1982,7 @@ void main() {
     const g = st.canvas.getContext('2d');
     g.clearRect(0, 0, w, hh);
     g.drawImage(R.canvas, 0, 0, w, hh, 0, 0, w, hh);
+    petName(st);
     st.painted += 1;
     if (st.painted === 1) st.host.classList.add('figured');
   }
@@ -2159,6 +2183,7 @@ void main() {
       // (it takes no part in the drawing any more: only its place follows the window)
       stages.delete(st);
       canvas.remove();
+      st.named?.remove();
       flats.add(st);
       window.addEventListener('resize', placeFlats);
       const size = placeFlat(st);
@@ -2258,6 +2283,7 @@ void main() {
         flats.delete(st);
         if (!flats.size) window.removeEventListener('resize', placeFlats);
         canvas.remove();
+        st.named?.remove();
         if (!stages.size) rest();
       },
     };

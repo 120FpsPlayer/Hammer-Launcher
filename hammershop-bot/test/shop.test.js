@@ -549,7 +549,7 @@ test('Hammer AI: młotki for a player as a card, the shop in the panel state', (
   assert.match(area, /950: Pszczółka"/);
   assert.match(area, /Kreator peleryny, Własna peleryna z obrazka"/);
   assert.match(area, /Legenda\*/, 'a title is never lent');
-  assert.deepEqual([agentActions.panelState(ctx).sklep.w_hammer_plus, JSON.parse(area).sklep.przekuwanie], ['349 z 369 rzeczy (bez tytułów i limitowanych)', 'kolor 100, blask 100, cząsteczki 150, napis 50']);
+  assert.deepEqual([agentActions.panelState(ctx).sklep.w_hammer_plus, JSON.parse(area).sklep.przekuwanie], ['349 z 369 rzeczy (bez tytułów i limitowanych)', 'kolor 100, blask 100, cząsteczki 150, napis 50, imię zwierzaka 100']);
   assert.ok(lines.includes(`${name('hat/santa')} = 0 (nie w sprzedaży)`));
   assert.ok(lines.every((l) => / = \d+/.test(l)));
   shop.setSettings({ items: { 'pet/bee': null, 'hat/santa': null } });
