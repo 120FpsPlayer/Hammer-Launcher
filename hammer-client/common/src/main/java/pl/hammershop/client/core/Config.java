@@ -40,6 +40,15 @@ public final class Config {
         public Map<String, ModuleData> modules = new LinkedHashMap<>();
         /** Server addresses (as typed, lower case) on which this profile turns on by itself. */
         public java.util.List<String> servers = new java.util.ArrayList<>();
+        /**
+         * „Układ HUD na kod” ({@link pl.hammershop.client.module.HudShare}): the layout that waits beside the one in use – the player's
+         * own, or after „Wróć do mojego” the code's; the code last used; whether the one in use is the code's, and its mark (what tells
+         * that nothing in it was changed since).
+         */
+        public pl.hammershop.client.module.HudShare.Layout hudMine;
+        public String hudCode = "";
+        public String hudMark = "";
+        public boolean hudFromCode = false;
     }
 
     /** At most this many servers per profile. */
@@ -95,6 +104,10 @@ public final class Config {
     /** The HUD editor: elements catch edges, the centre and each other while dragged; the grid's step in GUI pixels (0 = none). */
     public boolean hudSnap = true;
     public int hudGrid = 0;
+    /** „Układ HUD na kod”: a code is tried on in the HUD editor ({@link pl.hammershop.client.module.HudShare#tryOn}) – the layout from before is put back also after a crash. */
+    public boolean hudTrying = false;
+    public String hudTryCode = "";
+    public pl.hammershop.client.module.HudShare.Layout hudBefore;
     /** Look of the HUD plates: "classic" (as „Styl szkła” says), or with Hammer+ "glass" (glass with a glow of the accent), "neon", "outline". */
     public String hudStyle = "classic";
     /** „Styl szkła” of the HUD and the menus: "light", "dark", "color" or "classic" (the solid look from before) – see ui/Glass. */
@@ -292,6 +305,8 @@ public final class Config {
         if (c.hudStyle == null) c.hudStyle = "classic";
         if (c.menuBackground == null) c.menuBackground = "default";
         if (!Float.isFinite(c.hudScale)) c.hudScale = 1f;
+        c.hudBefore = whole(c.hudBefore);
+        if (c.hudTryCode == null) c.hudTryCode = "";
         if (c.profile == null || !c.profiles.containsKey(c.profile)) {
             if (c.profiles.isEmpty()) {
                 Profile p = new Profile();
@@ -303,6 +318,9 @@ public final class Config {
         for (Profile p : c.profiles.values()) {
             if (p.name == null) p.name = "";
             if (p.modules == null) p.modules = new LinkedHashMap<>();
+            p.hudMine = whole(p.hudMine);
+            if (p.hudCode == null) p.hudCode = "";
+            if (p.hudMark == null) p.hudMark = "";
             p.modules.values().removeIf(Objects::isNull);
             java.util.List<String> servers = new java.util.ArrayList<>();
             if (p.servers != null) {
@@ -319,6 +337,13 @@ public final class Config {
             }
         }
         return c;
+    }
+
+    /** A kept layout with nothing missing in it, or null. */
+    private static pl.hammershop.client.module.HudShare.Layout whole(pl.hammershop.client.module.HudShare.Layout l) {
+        if (l == null || l.m == null || !Float.isFinite(l.scale)) return null;
+        l.m.values().removeIf(e -> e == null || e.s == null || !Float.isFinite(e.x) || !Float.isFinite(e.y));
+        return l.accent == null || l.font == null || l.style == null || l.glass == null ? null : l;
     }
 
     private void readLauncher() {

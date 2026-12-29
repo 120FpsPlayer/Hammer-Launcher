@@ -72,6 +72,7 @@ public final class Hammer {
         pl.hammershop.client.core.ServerMemory.load(p.configDir());
         pl.hammershop.client.core.WorldMap.init(p.configDir());
         Modules.init(p);
+        pl.hammershop.client.module.HudShare.heal(); // (the game fell while a HUD from a code was tried on)
         // the launcher's „Słaby komputer” / „Maks. FPS” set the sky's quality low (once per preset picked)
         // – also while the module is off: switched on later in this game it must not start in full quality
         if (Modules.sky != null) Modules.sky.launcherGraphics(config.lastingGraphics());

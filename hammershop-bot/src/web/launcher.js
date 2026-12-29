@@ -63,6 +63,7 @@
  *                         before the seasons is not told of their things – it has no pictures of them.
  *   GET season, POST season/play, POST season/claim – „Sezon”: 30 levels a month (src/web/seasons.js – the whole API is there)
  *   GET, POST reforge     „Przekuwanie”: an own colour, glow, specks, an engraved word (src/web/reforge.js)
+ *   GET, POST hud         „Układ HUD na kod” – how a player's HUD looks, under a short code: src/web/hudcodes.js
  *   GET, PUT, DELETE server-address – „Mój serwer” under its own name on this domain: src/web/serveraddress.js
  *   POST spray, GET sprays, POST entrance, POST trick – graffiti, the entrance to a server, a pet's tricks: src/web/ingame.js
  *   GET items/<key>.png   an item's picture (a cape or a skin) – public; a new picture is a new key, so it never changes
@@ -227,6 +228,7 @@ const shop = require('./shop'); // „Sklep” – młotki, the wallets, what an
 const plusset = require('./plusset'); // what an active Hammer+ lends – the rest is bought in the Sklep
 const seasons = require('./seasons'); // „Sezon” – 30 levels a month, won by playing
 const seasonThings = require('./seasonthings'); // … and the looks each of them gives
+const hudcodes = require('./hudcodes');
 const reforge = require('./reforge'); // „Przekuwanie” – an own colour, glow, specks, an engraved word
 const offers = require('./offers'); // „Oferty i subskrypcje” – their icons and banners (the rest goes through shopPay)
 const consent = require('./consent'); // the box „Chcę dostać zakup od razu…” before a payment
@@ -1093,6 +1095,8 @@ async function api(req, res, url, { send, fail, limited, featured, publicUrl = (
     return seasons.api(route, req, res, url, method, { send, fail, limited, jsonBody, plusOf, who: sessionOf, session: (r) => Boolean(r.headers[community.SESSION_HEADER]) });
   }
   if (route === 'reforge' && profile.launcher) return reforge.api(req, res, method, { send, fail, limited, jsonBody, who: sessionOf, plusUntil });
+  // „Układ HUD na kod” – copied and typed in the game's HUD editor (src/web/hudcodes.js).
+  if (route === 'hud' && profile.launcher) return hudcodes.api(req, res, url, method, { send, fail, limited, jsonBody, who: sessionOf });
   // „Czat ze znajomymi” – its own limits, and answers that wait for something new (src/web/chat.js).
   if (Object.hasOwn(chat.ROUTES, route) && profile.launcher) {
     return chat.api(route, req, res, url, method, { send, fail, limited, jsonBody, who: (r) => launcherSession.verify(r.headers[community.SESSION_HEADER]), reported: chatReported });
@@ -1271,6 +1275,7 @@ async function api(req, res, url, { send, fail, limited, featured, publicUrl = (
     if (!minecraftToken || minecraftToken.length > 4096) return fail(res, 401, 'Zaloguj się kontem Minecraft w launcherze, żeby wpisać kod.');
     if (route === 'items/redeem' && limited(req, 'launcher-redeem', 10)) return fail(res, 429, 'Za dużo prób – odczekaj minutę i spróbuj ponownie.');
     const body = route === 'items/redeem' ? await jsonBody(req, CAPE_LIMIT) : null;
+    if (body && hudcodes.looksLike(body.code)) return fail(res, 409, 'To kod układu HUD – wklej go w grze: Edytor HUD → „Kod”.');
     const elsewhere = body?.from === 'shop' ? notForShop(body.code) : null;
     if (elsewhere) return fail(res, elsewhere[0], elsewhere[1]);
     const who = await minecraftProfile(minecraftToken);

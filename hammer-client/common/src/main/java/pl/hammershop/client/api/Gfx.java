@@ -38,6 +38,13 @@ public interface Gfx {
 
     void scale(float sx, float sy);
 
+    /**
+     * What follows lies on top of everything drawn until now – until the pop of the push around it. Up to 1.21.5 flat screens
+     * have depth: the game's own letters and items lie in front of what is drawn over them later, unless that is moved up.
+     */
+    default void above() {
+    }
+
     /** Turns what follows round the origin, clockwise (radians). Inside a push / pop, and only for pictures and fills. */
     void rotate(float radians);
 

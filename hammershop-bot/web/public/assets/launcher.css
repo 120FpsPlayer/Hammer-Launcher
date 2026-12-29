@@ -1332,6 +1332,9 @@ html[data-season="christmas"] .top::after { background-image: var(--lights-a); a
 .link-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 .link-box .notice { width: 100%; text-align: left; }
 
+/* the example of a HUD code on Funkcje: on one line, in gold */
+#hud-kod code { white-space: nowrap; font: 600 .95em/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--gold); }
+
 /* ── „Panel twórcy” on /profil (src/web/creators.js): the code, four numbers, 30 days as bars, the newest purchases ── */
 .creator-panel { position: relative; isolation: isolate; display: grid; gap: 16px; min-width: 0; padding: clamp(16px, 2vw, 24px); overflow: hidden; border-radius: var(--r4); border: 1px solid rgba(255, 209, 102, .3); background: linear-gradient(180deg, #1c140d, #120d0a 60%); box-shadow: inset 0 1px rgba(255, 233, 180, .12), 0 40px 90px -60px rgba(255, 170, 60, .7); }
 .creator-panel[hidden] { display: none; }

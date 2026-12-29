@@ -188,7 +188,7 @@
       </div>
       <ul class="client-list">
         <li class="reveal"><span class="ti"><svg class="ico" aria-hidden="true"><use href="#i-keyboard"/></svg></span><div><b>Ponad 120 modułów</b><span>Panel ze szkła pod prawym Shiftem – HUD, Walka, Rozgrywka, Wygląd, Świat, Muzyka i&nbsp;Wydajność. Każdy moduł z&nbsp;własnymi ustawieniami i&nbsp;profilami.</span></div></li>
-        <li class="reveal" data-d="1"><span class="ti"><svg class="ico" aria-hidden="true"><use href="#i-hud"/></svg></span><div><b>Nowy edytor HUD</b><span>Zaznaczasz kilka elementów naraz, wszystko płynnie wskakuje na miejsce, a&nbsp;„Uporządkuj” rozsuwa to, co na siebie nachodzi.</span></div></li>
+        <li class="reveal" data-d="1"><span class="ti"><svg class="ico" aria-hidden="true"><use href="#i-hud"/></svg></span><div><b>Nowy edytor HUD</b><span>Zaznaczasz kilka elementów naraz, wszystko płynnie wskakuje na miejsce, a&nbsp;„Uporządkuj” rozsuwa to, co na siebie nachodzi. Cały układ dasz znajomemu <a href="#hud-kod">na kod</a>.</span></div></li>
         <li class="reveal" data-d="2"><span class="ti"><svg class="ico" aria-hidden="true"><use href="#i-zoom"/></svg></span><div><b>Zoom, freelook i&nbsp;fullbright</b><span>Zoom pod C, przełączany sprint, własny celownik, tryb foto pod F6, pora dnia i&nbsp;pogoda.</span></div></li>
         <li class="reveal" data-d="3"><span class="ti"><svg class="ico" aria-hidden="true"><use href="#i-pin"/></svg></span><div><b>Waypointy i&nbsp;mapa</b><span>Zaznacz dom, bazę albo miejsce śmierci, zajrzyj na minimapę albo mapę świata pod M – zawsze trafisz z&nbsp;powrotem.</span></div></li>
       </ul>
@@ -310,7 +310,7 @@
   <section class="section" id="hud" aria-labelledby="hud-h">
     <div class="wrap duos">
       <div class="duo reveal">
-        <figure class="shot duo-shot"><img loading="lazy" src="/assets/launcher/gra/hud-edytor.webp" width="1100" height="469" alt="Edytor HUD w Hammer Client: zaznaczone Koordynaty z uchwytami w rogach i pasek edytora z przyciskami Dodaj i Uporządkuj"></figure>
+        <figure class="shot duo-shot"><img loading="lazy" src="/assets/launcher/gra/hud-edytor.webp" width="1100" height="469" alt="Edytor HUD w Hammer Client: zaznaczone Koordynaty z uchwytami w rogach i pasek edytora z przyciskami Kod, Dodaj i Uporządkuj"></figure>
         <div class="duo-copy">
           <p class="eyebrow"><svg class="ico" aria-hidden="true"><use href="#i-hud"/></svg>Edytor HUD</p>
           <h2 id="hud-h">Ustaw HUD co do piksela</h2>
@@ -323,7 +323,20 @@
           </ul>
         </div>
       </div>
-      <div class="duo flip reveal" id="wydajnosc">
+      <div class="duo flip reveal" id="hud-kod">
+        <figure class="shot duo-shot"><img loading="lazy" src="/assets/launcher/gra/hud-kod.webp" width="900" height="384" alt="Okno „Układ HUD na kod” w edytorze HUD: gotowy kod z napisem „Skopiowany – wyślij go”, pod nim pole na kod od znajomego i przyciski Wklej i Pokaż"></figure>
+        <div class="duo-copy">
+          <p class="eyebrow"><svg class="ico" aria-hidden="true"><use href="#i-hud"/></svg>Układ HUD na kod</p>
+          <h2>Daj znajomemu swój ekran</h2>
+          <p>Kliknij „Kod”, potem „Kopiuj kod”, i&nbsp;wyślij znajomemu na przykład <code>HUD-7K2M-9QXR</code>. Za chwilę ma taki sam HUD jak Ty.</p>
+          <ul class="checks">
+            <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg><span>Znajomy klika „Wklej”, widzi <b>podgląd na swoim ekranie</b> i&nbsp;dopiero wtedy wybiera „Użyj”</span></li>
+            <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg><span>Jego dawny układ czeka pod „Wróć do mojego układu”</span></li>
+            <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg><span>W&nbsp;kodzie jest sam wygląd – bez nicku i&nbsp;serwerów. Za darmo dla każdego</span></li>
+          </ul>
+        </div>
+      </div>
+      <div class="duo reveal" id="wydajnosc">
         <figure class="shot duo-shot"><img loading="lazy" src="/assets/launcher/gra/wydajnosc.webp" width="1100" height="642" alt="Panel modułów Hammer Client, zakładka Wydajność: Tryb turbo, Limit bytów, Limit skrzyń i tabliczek i inne przełączniki"></figure>
         <div class="duo-copy">
           <p class="eyebrow"><svg class="ico" aria-hidden="true"><use href="#i-gauge"/></svg>Zakładka „Wydajność”</p>
@@ -336,7 +349,7 @@
           </ul>
         </div>
       </div>
-      <div class="duo reveal" id="ekrany">
+      <div class="duo flip reveal" id="ekrany">
         <figure class="shot duo-shot"><img loading="lazy" src="/assets/launcher/gra/ekran-swiaty.webp" width="1100" height="618" alt="Ekran „Jeden gracz” w Hammer Client: karuzela światów z ich obrazkami, na dole wybrany świat i przyciski Graj, Edytuj, Odtwórz, Usuń"></figure>
         <div class="duo-copy">
           <p class="eyebrow"><svg class="ico" aria-hidden="true"><use href="#i-user"/></svg>Jeden gracz</p>
@@ -349,7 +362,7 @@
           </ul>
         </div>
       </div>
-      <div class="duo flip reveal" id="serwery-gra">
+      <div class="duo reveal" id="serwery-gra">
         <figure class="shot duo-shot"><img loading="lazy" src="/assets/launcher/gra/ekran-serwery.webp" width="1100" height="618" alt="Ekran „Wiele graczy” w Hammer Client: karty serwerów z obrazkami i kolorowym opisem, obok szczegóły wybranego serwera i przycisk Dołącz, na dole przycisk Realms"></figure>
         <div class="duo-copy">
           <p class="eyebrow"><svg class="ico" aria-hidden="true"><use href="#i-globe"/></svg>Wiele graczy i&nbsp;Realms</p>
@@ -363,7 +376,7 @@
           </ul>
         </div>
       </div>
-      <div class="duo reveal">
+      <div class="duo flip reveal">
         <figure class="shot duo-shot"><img loading="lazy" src="/assets/launcher/gra/ekran-ustawienia.webp" width="1100" height="618" alt="Ekran „Ustawienia gry” w Hammer Client: kategorie po lewej, po prawej suwaki i przełączniki grafiki oraz pole Szukaj ustawienia"></figure>
         <div class="duo-copy">
           <p class="eyebrow"><svg class="ico" aria-hidden="true"><use href="#i-layers"/></svg>Ustawienia gry</p>
@@ -376,7 +389,7 @@
           </ul>
         </div>
       </div>
-      <div class="duo flip reveal" id="menu-gry">
+      <div class="duo reveal" id="menu-gry">
         <figure class="shot duo-shot"><img loading="lazy" src="/assets/launcher/gra/ekran-menu.webp" width="1100" height="618" alt="Menu gry w Hammer Client po wciśnięciu Esc: po lewej duże przyciski Powrót do gry, Ustawienia i Hammer Mody, po prawej karta sesji z szybkimi przełącznikami modułów"></figure>
         <div class="duo-copy">
           <p class="eyebrow"><svg class="ico" aria-hidden="true"><use href="#i-hud"/></svg>Menu gry</p>
@@ -389,7 +402,7 @@
           </ul>
         </div>
       </div>
-      <div class="duo reveal" id="ladowanie">
+      <div class="duo flip reveal" id="ladowanie">
         <figure class="shot duo-shot"><img loading="lazy" src="/assets/launcher/gra/ekran-ladowanie.webp" width="1100" height="618" alt="Ekran ładowania świata w Hammer Client: kuźnia na latającej wyspie, nazwa świata, pasek postępu, podpowiedź na dole i mapka wczytanych chunków w rogu"></figure>
         <div class="duo-copy">
           <p class="eyebrow"><svg class="ico" aria-hidden="true"><use href="#i-history"/></svg>Ekrany ładowania</p>
@@ -402,7 +415,7 @@
           </ul>
         </div>
       </div>
-      <div class="duo flip reveal" id="komunikaty">
+      <div class="duo reveal" id="komunikaty">
         <figure class="shot duo-shot"><img loading="lazy" src="/assets/launcher/gra/ekran-polaczenie.webp" width="1100" height="618" alt="Komunikat „Nie udało się połączyć z serwerem” w Hammer Client: powód od serwera, podpowiedź, jaką wersję Minecrafta zrobić w launcherze, i przyciski Wróć do listy serwerów oraz Połącz ponownie"></figure>
         <div class="duo-copy">
           <p class="eyebrow"><svg class="ico" aria-hidden="true"><use href="#i-globe"/></svg>Komunikaty gry</p>

@@ -14,7 +14,7 @@ import pl.hammershop.client.ui.UiScreen;
 /** The Hammer main menu that replaces the vanilla title screen. */
 public class MainMenuScreen extends UiScreen {
     private static final int TIPS = 6;
-    private static final int NEWS = 7;
+    private static final int NEWS = 8;
 
     @Override
     public boolean escape() {

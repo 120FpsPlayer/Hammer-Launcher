@@ -203,6 +203,8 @@ test('/admin → „Edycje limitowane” in a real browser at 1366 and 390 px', 
       await card.getByRole('button', { name: /Zrób to/ }).click();
       await page.locator('.draft.action.done', { hasText: /Edycja limitowana: Aureola: .+ do 1 marca/ }).first().waitFor();
       assert.match(asked, /Ustawić edycję limitowaną: Aureola: .+ do 1 marca/);
+      // (the second time round the first round's card already says so: wait for the answer itself)
+      for (let i = 0; i < 100 && !limited.editionOf('halo/haloneon'); i++) await page.waitForTimeout(50);
       assert.equal(limited.editionOf('halo/haloneon').until, limited.polishTime(`${year}-03-01 18:00`));
       assert.deepEqual(problems, [], `${w}: Hammer AI`);
     } finally {

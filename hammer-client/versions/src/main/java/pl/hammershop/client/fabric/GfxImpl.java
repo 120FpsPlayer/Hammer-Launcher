@@ -4,6 +4,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import pl.hammershop.client.api.Gfx;
 import pl.hammershop.client.ui.DrawOrder;
 
@@ -552,8 +553,26 @@ final class GfxImpl implements Gfx {
         //#endif
     }
 
+    private static final java.util.Map<String, ItemStack> SAMPLES = new java.util.HashMap<>();
+
+    /** What stands in the HUD editor for armour and items one does not have („sample:helmet”). */
+    private static ItemStack sample(String name) {
+        try {
+            return SAMPLES.computeIfAbsent(name, n -> switch (n) {
+                case "sample:helmet" -> new ItemStack(Items.DIAMOND_HELMET);
+                case "sample:chestplate" -> new ItemStack(Items.DIAMOND_CHESTPLATE);
+                case "sample:totem" -> new ItemStack(Items.TOTEM_OF_UNDYING);
+                case "sample:arrow" -> new ItemStack(Items.ARROW);
+                default -> ItemStack.EMPTY;
+            });
+        } catch (RuntimeException early) { // (the newest versions know what an item is like only once a world has been opened)
+            return ItemStack.EMPTY;
+        }
+    }
+
     @Override
     public void item(Object stack, int x, int y) {
+        if (stack instanceof String name) stack = sample(name);
         if (!(stack instanceof ItemStack item)) return;
         flush();
         next(DrawOrder.ITEM);
@@ -597,6 +616,15 @@ final class GfxImpl implements Gfx {
         g.pose().scale(sx, sy);
         //#else
         g.pose().scale(sx, sy, 1f);
+        //#endif
+    }
+
+    @Override
+    public void above() {
+        //#if MC < 1.21.6
+        flush();
+        paint();
+        g.pose().translate(0f, 0f, 400f); // (items with their numbers reach 350)
         //#endif
     }
 

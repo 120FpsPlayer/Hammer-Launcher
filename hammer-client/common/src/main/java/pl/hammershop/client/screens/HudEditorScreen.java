@@ -2,8 +2,10 @@ package pl.hammershop.client.screens;
 
 import pl.hammershop.client.Hammer;
 import pl.hammershop.client.core.Config;
+import pl.hammershop.client.core.HudCodes;
 import pl.hammershop.client.module.HudHistory;
 import pl.hammershop.client.module.HudModule;
+import pl.hammershop.client.module.HudShare;
 import pl.hammershop.client.module.HudSnap;
 import pl.hammershop.client.module.HudTidy;
 import pl.hammershop.client.module.Modules;
@@ -30,7 +32,8 @@ import java.util.Set;
  * you work, size buttons beside it and a menu under the right button. A press on an empty spot and a drag selects several
  * at once: they move together and can be put into one line. Arrows move by a pixel (Shift: ten), Ctrl+Z / Ctrl+Y undo and
  * redo every change, G switches the grid, Tab hides the frames for a look at the HUD as it is in the game. „Dodaj” switches
- * on elements that are not on the screen yet, „Uporządkuj” moves apart what lies on each other ({@link HudTidy}). Positions
+ * on elements that are not on the screen yet, „Uporządkuj” moves apart what lies on each other ({@link HudTidy}). „Kod” gives
+ * the whole look away as a short code, and shows a friend's on this very screen before it is taken ({@link HudShare}). Positions
  * are kept as shares of the screen, so the layout fits any window size. The bar with all of this opens where the fewest
  * elements are, can be dragged by any free spot and folded, so an element behind it can always be reached.
  */
@@ -78,6 +81,12 @@ public class HudEditorScreen extends UiScreen {
     /** „Dodaj” is open. */
     private boolean adding;
     private float addingAt;
+    /** „Kod” is open: what is typed there, the code made here (and the layout it is of), what went wrong. */
+    private boolean coding;
+    private String typedCode = "";
+    private String madeCode;
+    private String madeOf = "";
+    private String codeError;
     /** What was drawn where in the last frame: {x, y, size} in GUI pixels – what moves glides from there. */
     private final Map<String, float[]> drawn = new HashMap<>();
     private float lastW, lastH, lastMx, lastMy;
@@ -231,6 +240,8 @@ public class HudEditorScreen extends UiScreen {
 
     @Override
     public void closed() {
+        HudShare.cancel(); // (left in the middle of a look at a code: it is not taken)
+        HudCodes.forget();
         for (HudModule m : Modules.HUD) m.still();
         drawn.clear();
         Hammer.config().saveIfDirty();
@@ -243,9 +254,11 @@ public class HudEditorScreen extends UiScreen {
 
     @Override
     public boolean escape() {
-        // Esc closes what is open on top first: the element's menu, „Dodaj”, the look without frames, a selection of several
-        if (menuFor != null) menuFor = null;
+        // Esc closes what is open on top first: a code's layout, the element's menu, „Dodaj”, „Kod”, the look without frames, a selection of several
+        if (HudShare.trying()) leaveCode(false);
+        else if (menuFor != null) menuFor = null;
         else if (adding) adding = false;
+        else if (coding) coding = false;
         else if (peek) peek = false;
         else if (!group.isEmpty()) group.clear();
         else return true;
@@ -291,6 +304,10 @@ public class HudEditorScreen extends UiScreen {
         float sh = d.g.height();
         float mx = ui.mx * s;
         float my = ui.my * s;
+        if (HudShare.trying()) {
+            tried(ui, sw, sh, s);
+            return;
+        }
         track(ui);
         Hammer.arrangeHud(d, sw, sh, true); // (what glides must know where its stack wants it now)
         if (selected != null && !here(selected)) selected = null;
@@ -304,7 +321,7 @@ public class HudEditorScreen extends UiScreen {
         frames++;
 
         // ── keys ──
-        if (dragging == null && resizing < 0) {
+        if (dragging == null && resizing < 0 && !coding) { // (while „Kod” is open the keys are for its field)
             int z = ui.keyMods(Input.KEY_Z);
             int y = ui.keyMods(Input.KEY_Y);
             boolean redoKey = y >= 0 && (y & Input.MOD_CTRL) != 0 || z >= 0 && (z & Input.MOD_CTRL) != 0 && (z & Input.MOD_SHIFT) != 0;
@@ -346,13 +363,7 @@ public class HudEditorScreen extends UiScreen {
         float pw = folded ? FOLD_W : FULL_W;
         float ph = folded ? FOLD_H : FULL_H;
         float foldShift = folded ? (FULL_W - FOLD_W) / 2f : 0; // the folded bar sits centred where the open one's top was
-        if (movingPanel) {
-            if (!ui.down) movingPanel = false;
-            else {
-                panelX = ui.mx - panelGrabX - foldShift;
-                panelY = ui.my - panelGrabY;
-            }
-        }
+        carry(ui, foldShift);
         float[] pr = panelRect(ui.w, ui.h);
         float px = pr[0];
         float py = pr[1];
@@ -387,11 +398,11 @@ public class HudEditorScreen extends UiScreen {
                 }
             }
         }
-        float[] ar = addRect(ui, pr);
-        boolean overAdd = adding && ui.mx >= ar[0] && ui.mx < ar[0] + ar[2] && ui.my >= ar[1] && ui.my < ar[1] + ar[3];
+        float[] ar = coding ? codeRect(ui, pr) : addRect(ui, pr);
+        boolean overAdd = (adding || coding) && ui.mx >= ar[0] && ui.mx < ar[0] + ar[2] && ui.my >= ar[1] && ui.my < ar[1] + ar[3];
         boolean overPanel = movingPanel || !peek && !working && !overMenu && !overAdd && ui.hover(px, py, pw, ph);
-        if (adding && (ui.pressed || ui.rightPressed) && !overAdd && !overPanel && !overMenu) {
-            adding = false; // (a press beside it closes it, and does nothing else)
+        if ((adding || coding) && (ui.pressed || ui.rightPressed) && !overAdd && !overPanel && !overMenu) {
+            adding = coding = false; // (a press beside it closes it, and does nothing else)
             ui.pressed = ui.rightPressed = false;
         }
         boolean covered = overPanel || overAdd || overMenu;
@@ -600,6 +611,8 @@ public class HudEditorScreen extends UiScreen {
             d.frame(x, y, w, h, 3, 1f, Draw.alpha(Theme.accentLight(), 0.95f));
         }
 
+        d.g.above(); // (the editor's own things over the server's title and the items of the HUD, also on older versions)
+
         // the buttons beside the selection (hidden while it is being moved)
         if (tools != null && !working) {
             float tx = tools[0], ty = tools[1];
@@ -627,6 +640,7 @@ public class HudEditorScreen extends UiScreen {
 
         if (bar(ui, px, py, pw, ph, working, edit, crossed, rects, byHand, shown, sw, sh)) return;
         if (adding) addList(ui, ar);
+        if (coding) codeSheet(ui, ar, sh);
         if (menuFor != null) menu(ui, items, menuH);
     }
 
@@ -932,7 +946,7 @@ public class HudEditorScreen extends UiScreen {
     // ───────────── the bar ─────────────
 
     /** What can be done, one after another (a new one every few seconds). */
-    private static final String[] HINTS = {"editor.hint", "editor.hint.many", "editor.hint.arrows", "editor.hint.menu", "editor.hint.peek"};
+    private static final String[] HINTS = {"editor.hint", "editor.hint.many", "editor.hint.code", "editor.hint.arrows", "editor.hint.menu", "editor.hint.peek"};
 
     /** The bar with every tool; true when the screen was left (nothing more may be drawn this frame). */
     private boolean bar(Ui ui, float px, float py, float pw, float ph, boolean working, float edit, int crossed, List<float[]> rects, List<Boolean> byHand, List<HudModule> all, float sw, float sh) {
@@ -1007,13 +1021,22 @@ public class HudEditorScreen extends UiScreen {
         float ry = py + 38, rh = 20;
         String what = Hammer.t("editor.whole");
         d.textIn(what, px + 13, ry, rh, 8, Theme.TEXT, Font.MEDIUM);
-        float sx = px + 13 + d.textWidth(what, 8, Font.MEDIUM) + 8, right = px + pw - 11, done = 66, add = 66;
-        float value = cfg.hudScaleInUse(), se = right - done - add - 2 * 24 - 14 - 34;
+        float sx = px + 13 + d.textWidth(what, 8, Font.MEDIUM) + 8, right = px + pw - 11, done = 66, add = 66, code = 50;
+        float value = cfg.hudScaleInUse(), se = right - done - add - code - 2 * 24 - 18 - 34;
         cfg.setHudScale(ui.slider("hudscale", value, Config.HUD_SCALE_MIN, Config.HUD_SCALE_MAX, 0.05f, sx, ry + 3, Math.max(40, se - sx)));
         d.textRight(Math.round(value * 100) + "%", se + 30, ry + (rh - d.lineHeight(8, Font.BOLD)) / 2f, 8, Theme.accentLight(), Font.BOLD);
         float bx = right - done - 4 - 24 - 24 - 3 - add;
+        if (ui.button("code", Hammer.t("editor.code"), "share", bx - code - 4, ry, code, rh, Ui.Style.SECONDARY)) {
+            coding = !coding;
+            adding = false;
+            codeError = null;
+            addingAt = ui.time;
+            menuFor = null;
+        }
+        if (ui.hover(bx - code - 4, ry, code, rh) && !coding) ui.tooltip(Hammer.t("editor.code.tip"));
         if (ui.button("add", Hammer.t("editor.add"), "plus", bx, ry, add, rh, Ui.Style.SECONDARY)) {
             adding = !adding;
+            coding = false;
             addingAt = ui.time;
             menuFor = null;
         }
@@ -1041,6 +1064,16 @@ public class HudEditorScreen extends UiScreen {
         }
         grab(ui, px, py, pw, ph);
         return false;
+    }
+
+    /** The bar goes where the mouse carries it. */
+    private void carry(Ui ui, float foldShift) {
+        if (!movingPanel) return;
+        if (!ui.down) movingPanel = false;
+        else {
+            panelX = ui.mx - panelGrabX - foldShift;
+            panelY = ui.my - panelGrabY;
+        }
     }
 
     /** A press on a free spot of the bar (not a button or the slider) grabs the bar itself. */
@@ -1124,6 +1157,182 @@ public class HudEditorScreen extends UiScreen {
         ui.endScroll();
     }
 
+    // ───────────── „Kod” ─────────────
+
+    private static final float CODE_W = 292;
+
+    private float[] codeRect(Ui ui, float[] bar) {
+        float h = 116 + (codeError != null ? 14 : 0) + (HudShare.waiting() != null ? 27 : 0);
+        float x = Math.max(4, Math.min(ui.w - CODE_W - 4, bar[0] + (bar[2] - CODE_W) / 2)), up = bar[1] - h - 7, down = bar[1] + bar[3] + 7;
+        return new float[] {x, down + h < ui.h - 4 ? down : Math.max(4, up), CODE_W, h};
+    }
+
+    /** One's own layout as a code, a friend's code for a look, and the way back to one's own. */
+    private void codeSheet(Ui ui, float[] r, float sh) {
+        Draw d = ui.d;
+        answered(ui, sh);
+        if (!coding) return; // (a layout came: from the next frame on it is on the screen)
+        float in = Hammer.animations() ? Math.min(1f, (ui.time - addingAt) / 0.14f) : 1f, x = r[0], y = r[1] - 5 * (1 - in) * (1 - in), w = r[2], h = r[3];
+        sheet(d, x, y, w, h, 13);
+        d.text(Hammer.t("editor.code.title"), x + 13, y + 9, 9.5f, Theme.TEXT, Font.BOLD);
+        if (ui.iconButton("code.close", "close", x + w - 26, y + 6, 18, null)) coding = false;
+        boolean busy = HudCodes.busy();
+
+        // ── one's own ──
+        float ry = y + 29;
+        String of = HudShare.json(HudShare.capture(sh, false)).toString();
+        if (madeCode != null && !of.equals(madeOf)) madeCode = null; // something was moved: that is another layout
+        if (madeCode == null) {
+            d.text(Hammer.t("editor.code.mine"), x + 13, ry + 1, 8.2f, 0xFFFFFFFF, Font.BOLD);
+            d.text(d.ellipsis(Hammer.t("editor.code.mine_sub"), w - 26 - 96, 7.2f, Font.MEDIUM), x + 13, ry + 12, 7.2f, Theme.MUTED, Font.MEDIUM);
+            if (ui.button("code.copy", Hammer.t(busy && waitsFor == 1 ? "editor.code.wait" : "editor.code.copy"), busy && waitsFor == 1 ? null : "copy", x + w - 13 - 88, ry, 88, 22, Ui.Style.PRIMARY, !busy)) {
+                codeError = null;
+                waitsFor = 1;
+                madeOf = of;
+                HudCodes.make(HudShare.capture(sh, false));
+            }
+        } else {
+            if (Glass.on()) Glass.tile(d, x + 13, ry, w - 26 - 26, 22, 7, 0, 0);
+            else d.rrect(x + 13, ry, w - 26 - 26, 22, 7, 0x1FFFFFFF);
+            d.textIn(madeCode, x + 22, ry, 22, 11f, Theme.accentLight(), Font.BOLD);
+            d.textRight(Hammer.t("editor.code.copied"), x + w - 13 - 26 - 8, ry + 7.5f, 7f, Theme.OK, Font.BOLD);
+            if (ui.iconButton("code.again", "copy", x + w - 13 - 22, ry, 22, Hammer.t("editor.code.copy"))) Hammer.platform().setClipboard(madeCode);
+        }
+        d.fill(x + 13, y + 60, w - 26, 0.75f, Theme.LINE);
+
+        // ── a friend's ──
+        ry = y + 68;
+        d.text(Hammer.t("editor.code.theirs"), x + 13, ry, 8.2f, 0xFFFFFFFF, Font.BOLD);
+        ry += 14;
+        float show = 62, paste = 60, field = w - 26 - show - paste - 8;
+        boolean enter = ui.focused("code.field") && ui.keyPressed(Input.KEY_ENTER);
+        String typed = ui.textField("code.field", typedCode, "HUD-…", null, x + 13, ry, field, 22);
+        if (!typed.equals(typedCode)) {
+            // (a whole message pasted into the field: only the code in it)
+            String in2 = HudCodes.codeOf(typed);
+            typedCode = in2 != null ? in2 : typed.toUpperCase(java.util.Locale.ROOT);
+            codeError = null;
+        }
+        if (ui.button("code.paste", Hammer.t("editor.code.paste"), "paste", x + 13 + field + 4, ry, paste, 22, Ui.Style.SECONDARY, !busy)) {
+            String clip = HudCodes.codeOf(Hammer.platform().clipboard());
+            if (clip == null) codeError = Hammer.t("editor.code.no_clip");
+            else {
+                typedCode = clip;
+                look(clip);
+            }
+        }
+        if (ui.button("code.show", Hammer.t(busy && waitsFor == 2 ? "editor.code.wait" : "editor.code.show"), null, x + w - 13 - show, ry, show, 22, Ui.Style.PRIMARY, !busy && !typedCode.trim().isEmpty()) || enter && !busy && !typedCode.trim().isEmpty()) {
+            String code = HudCodes.codeOf(typedCode);
+            if (code == null) codeError = Hammer.t("editor.code.bad");
+            else look(code);
+        }
+        ry += 27;
+        if (codeError != null) {
+            d.text(d.ellipsis(codeError, w - 26, 7.4f, Font.BOLD), x + 13, ry, 7.4f, Theme.ERR, Font.BOLD);
+            ry += 14;
+        }
+        // ── the one that waits ──
+        if (HudShare.waiting() != null) {
+            boolean from = HudShare.fromCode();
+            if (ui.button("code.swap", Hammer.t(from ? "editor.code.back" : "editor.code.forth", HudShare.code()), from ? "back" : "redo", x + 13, ry + 1, w - 26, 21, Ui.Style.SECONDARY, !busy)) {
+                HudShare.swap();
+                afresh();
+                coding = false;
+                say(Hammer.t(from ? "editor.code.is_back" : "editor.code.is_used"), ui);
+            }
+        }
+    }
+
+    /** Which button the player waits at: 1 „Kopiuj kod”, 2 „Pokaż”. */
+    private int waitsFor;
+
+    private void look(String code) {
+        codeError = null;
+        waitsFor = 2;
+        HudCodes.find(code);
+    }
+
+    private void answered(Ui ui, float sh) {
+        HudCodes.Answer a = HudCodes.take();
+        if (a == null) return;
+        codeError = a.error();
+        if (a.error() != null) return;
+        if (a.made()) {
+            madeCode = a.code();
+            Hammer.platform().setClipboard(madeCode);
+        } else {
+            HudShare.tryOn(a.layout(), a.code(), sh);
+            coding = false;
+            typedCode = "";
+            selected = null;
+            group.clear();
+            menuFor = null;
+            freeX = freeY = Float.NaN; // the bar looks for a spot of its own on the new screen
+            frames = 0;
+        }
+    }
+
+    /** What happened before is not for Ctrl+Z any more: another layout is on the screen. */
+    private void afresh() {
+        history.clear();
+        committed = null;
+        lastFrame = 0;
+        selected = null;
+        group.clear();
+        frames = 3;
+    }
+
+    private void leaveCode(boolean take) {
+        if (take) HudShare.use();
+        else HudShare.cancel();
+        afresh();
+        freeX = freeY = Float.NaN;
+        frames = 0;
+    }
+
+    /** A code's layout on the player's own screen, just as it will be – with „Użyj” and „Anuluj” and nothing else to do. */
+    private void tried(Ui ui, float sw, float sh, float s) {
+        Draw d = ui.d;
+        Hammer.arrangeHud(d, sw, sh, true);
+        if (frames < 2) findSpot(ui, sw, sh, s);
+        if (frames < 2) frames++;
+        glide(ui, sw, sh, 0, 0);
+        d.push();
+        d.scale(1f / s);
+        Hammer.drawHud(d, true);
+        d.pop();
+        boolean wasFolded = folded;
+        folded = false;
+        carry(ui, 0);
+        float[] pr = panelRect(ui.w, ui.h);
+        folded = wasFolded;
+        float w = 330, h = 52, x = Math.max(2, Math.min(ui.w - w - 2, pr[0] + (pr[2] - w) / 2)), y = pr[1] + (1 - ui.enter(0f, 0.2f)) * 8;
+        d.g.above();
+        sheet(d, x, y, w, h, 14);
+        d.icon("share", x + 14, y + 12, 14, Theme.accentLight());
+        String code = Hammer.config().hudTryCode;
+        d.text(Hammer.t("editor.code.look", code), x + 38, y + 9, 10f, Theme.TEXT, Font.BOLD);
+        boolean plus = HudShare.wantsPlus(HudShare.capture(0, true));
+        d.text(d.ellipsis(Hammer.t(plus ? "editor.code.look_plus" : "editor.code.look_sub"), w - 38 - 142, 7.4f, Font.MEDIUM), x + 38, y + 24, 7.4f, plus ? Theme.accentLight() : Theme.MUTED, Font.MEDIUM);
+        if (ui.button("try.no", Hammer.t("editor.code.no"), null, x + w - 13 - 66 - 5 - 58, y + 15, 58, 22, Ui.Style.SECONDARY)) {
+            leaveCode(false);
+            coding = true;
+            addingAt = ui.time;
+            return;
+        }
+        if (ui.button("try.yes", Hammer.t("editor.code.use"), "check", x + w - 13 - 66, y + 15, 66, 22, Ui.Style.PRIMARY)) {
+            leaveCode(true);
+            say(Hammer.t("editor.code.used"), ui);
+            return;
+        }
+        if (ui.pressed && ui.hover(x, y, w, h)) {
+            movingPanel = true;
+            panelGrabX = ui.mx - pr[0];
+            panelGrabY = ui.my - pr[1];
+            ui.pressed = false;
+        }
+    }
+
     // ───────────── the element's menu ─────────────
 
     private void menu(Ui ui, List<String[]> items, float menuH) {
@@ -1158,7 +1367,7 @@ public class HudEditorScreen extends UiScreen {
         menuX = x;
         menuY = y;
         menuAt = ui.time;
-        adding = false;
+        adding = coding = false;
     }
 
     /** The menu's rows: {what it does, its icon, "off" when there is nothing to do}. */

@@ -112,6 +112,8 @@ def screens(src, out):
         done.append(webp((panel.crop(box) if box else panel).resize(size, Image.LANCZOS), out(name), 82))
     editor = Image.open(os.path.join(src, 'hud-editor.png')).convert('RGB')
     done.append(webp(editor.crop((0, 0, 1366, 582)).resize((1100, 469), Image.LANCZOS), out('hud-edytor'), 82))
+    code = Image.open(os.path.join(src, 'hud-code.png')).convert('RGB')  # „Układ HUD na kod”: the editor's bar with the window under it
+    done.append(webp(code.crop((322, 222, 1046, 531)).resize((900, 384), Image.LANCZOS), out('hud-kod'), 84))
     pause = Image.open(os.path.join(src, 'final-pause.png')).convert('RGB')
     cover(pause, (0, 742, 150, 766), 160)  # „Hammer Client …” in the corner
     done.append(webp(pause.resize((1100, 618), Image.LANCZOS), out('ekran-menu'), 82))

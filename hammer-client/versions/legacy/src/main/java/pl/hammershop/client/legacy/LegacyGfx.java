@@ -8,6 +8,7 @@ import net.minecraft.client.render.Tessellator;
 import net.minecraft.client.render.VertexFormats;
 import net.minecraft.client.util.Window;
 import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
 import net.minecraft.util.Identifier;
 import org.lwjgl.opengl.GL11;
 import pl.hammershop.client.api.Gfx;
@@ -193,8 +194,17 @@ final class LegacyGfx implements Gfx {
         GlStateManager.color(1f, 1f, 1f, 1f);
     }
 
+    private static final java.util.Map<String, ItemStack> SAMPLES = new java.util.HashMap<>();
+
+    /** What stands in the HUD editor for armour and items one does not have („sample:helmet”; this version has no totem). */
+    private static ItemStack sample(String name) {
+        return SAMPLES.computeIfAbsent(name, n -> new ItemStack("sample:helmet".equals(n) ? Items.DIAMOND_HELMET
+            : "sample:chestplate".equals(n) ? Items.DIAMOND_CHESTPLATE : "sample:arrow".equals(n) ? Items.ARROW : Items.GOLDEN_APPLE));
+    }
+
     @Override
     public void item(Object stack, int x, int y) {
+        if (stack instanceof String) stack = sample((String) stack);
         if (!(stack instanceof ItemStack)) return;
         flush();
         GlStateManager.pushMatrix();

@@ -83,7 +83,12 @@ public abstract class HudModule extends Module {
     private static float fine = 1f;
 
     static void measure(float realHeight, double guiScale) {
-        fine = pl.hammershop.client.ui.Glass.on() ? Math.max(0.62f, Math.min(1f, (float) (realHeight * 0.0225f / (8 * guiScale)))) : 1f;
+        fine = fineOn((float) (realHeight / guiScale), pl.hammershop.client.ui.Glass.on());
+    }
+
+    /** The same for a HUD of this height in GUI pixels. */
+    static float fineOn(float sh, boolean glass) {
+        return glass ? Math.max(0.62f, Math.min(1f, sh * 0.0225f / 8)) : 1f;
     }
 
     /** How big the module is drawn: its own size × the size of the whole HUD. */
