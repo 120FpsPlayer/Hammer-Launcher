@@ -790,9 +790,12 @@ class PreviewTest {
         assertEquals(0f, pl.hammershop.client.core.Cosmetics.haloLift(null), "without a hat the halo stays where it is");
         // the title over a player starts over whatever stands on their head (the owner, 29 December: it stood in a cowboy hat)
         assertEquals(0f, pl.hammershop.client.core.Cosmetics.peak(null, null));
+        assertEquals(0f, pl.hammershop.client.core.Cosmetics.nameLift(0), "nothing on the head: the name stays where the game has it");
         for (String id : new String[] {"cowboy", "wizard", "s3poseidon"}) {
             var hat = pl.hammershop.client.core.Cosmetics.item(pl.hammershop.client.core.Cosmetics.HAT, id);
             assertEquals(-hat.top, pl.hammershop.client.core.Cosmetics.peak(hat, null), 1e-6f, id);
+            float up = pl.hammershop.client.core.Cosmetics.nameLift(-hat.top);
+            assertTrue(up >= 0 && up < 1.2f && 0.644f + up >= -hat.top * 0.9375f + 0.049f, "the name hangs over the " + id + " (+" + up + ")");
             assertTrue(-hat.top > 0.8f, id + " stands over the head");
             var ring = pl.hammershop.client.core.Cosmetics.item(pl.hammershop.client.core.Cosmetics.HALO, "halofire");
             assertTrue(pl.hammershop.client.core.Cosmetics.peak(hat, ring) > -hat.top, "and over the halo that floats above the " + id);

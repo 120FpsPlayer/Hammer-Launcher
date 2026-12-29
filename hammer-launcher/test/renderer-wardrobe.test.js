@@ -537,7 +537,9 @@ ui('Sklep: four tabs; Witryna with the day\'s deal on the player\'s own figure, 
     assert.deepEqual([counts.clothes, counts.gear, counts.aura, counts.hat, counts.pet, counts.wings, counts.halo, counts.trail], ['64', '36', '12', '32', '25', '15', '12', '16']);
     assert.equal(counts.limited ?? counts.og ?? null, null, 'nothing limited, nothing from a past season: no such tabs');
     // scrolled to the end every thing is there
-    await page.locator('.shop-scroll').evaluate(async (el) => { for (let i = 0; i < 12; i += 1) { el.scrollTop = el.scrollHeight; await new Promise((r) => setTimeout(r, 60)); } });
+    await page.locator('.shop-scroll').evaluate(async (el, all) => {
+      for (let i = 0; i < 400 && el.querySelectorAll('.shop-item').length < all; i += 1) { el.scrollTop = el.scrollHeight; await new Promise((r) => setTimeout(r, 60)); }
+    }, Number(counts.all));
     assert.equal(await page.locator('.shop-item').count(), Number(counts.all));
     await page.locator('.shop-tab[data-tab="cape"]').click();
     await until((n) => document.querySelectorAll('.shop-item').length === n, CAPES.filter((c) => !c.free && !c.season).length + 2);

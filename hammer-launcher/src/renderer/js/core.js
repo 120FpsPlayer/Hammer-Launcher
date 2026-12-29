@@ -659,9 +659,11 @@
   }
   document.addEventListener('pointerdown', () => {
     clearTimeout(pressed);
-    pressed = setTimeout(released, 1500); // (a release outside the window never comes; nobody waits longer than this)
+    pressed = setTimeout(released, 6000); // (a release outside the window never comes: the next move of the mouse tells, and nobody waits longer than this)
   }, true);
   for (const type of ['pointerup', 'pointercancel']) document.addEventListener(type, () => pressed && setTimeout(released), true); // (the click itself comes first)
+  document.addEventListener('pointermove', (e) => pressed && e.buttons === 0 && released(), { capture: true, passive: true });
+  window.addEventListener('blur', () => pressed && released());
   function afterPress(fn) {
     if (pressed) afterClick.push(fn);
     else fn();

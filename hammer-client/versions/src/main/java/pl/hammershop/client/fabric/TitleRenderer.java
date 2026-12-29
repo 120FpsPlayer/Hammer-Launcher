@@ -36,7 +36,7 @@ import net.minecraft.client.renderer.MultiBufferSource;
  * Draws Tytuły nad nickiem ({@link Titles}): a picture turned to the camera right above the name tag – above everything the
  * game writes there (with a score under the name the name itself moves up, and the title with it). Whether it shows is the
  * game's own answer to „is the name tag drawn?”: not for an invisible player, not where a team or a setting hides the name,
- * not further than the tag, half faded for a sneaking player. In the world with the entities, so a wall in between hides it.
+ * not further than the tag, half faded for a sneaking player and gone where their name is behind a block. In the world with the entities, so a wall in between hides it.
  */
 public final class TitleRenderer {
     private static final int FULL_BRIGHT = 0xF000F0;
@@ -125,9 +125,11 @@ public final class TitleRenderer {
                     tag = ownTag;
                 } else {
                     if (!named(mc, player, distSq)) continue;
+                    // a sneaking player's name is hidden by what stands in front of it – their title does not look over the wall
+                    if (player.isDiscrete() && covered(level, mc.player, camera, px, py + head(player, partial) + TAG - 4 * LINE, pz)) continue;
                     tag = true;
                 }
-                double over = head(player, partial) + (tag ? TAG + 4 * LINE + (scores && distSq < 100 ? SCORE : 0) : TAG - 0.2);
+                double over = head(player, partial) + (tag ? lift(player) + TAG + 4 * LINE + (scores && distSq < 100 ? SCORE : 0) : TAG - 0.2);
                 // over a hat and a halo, not in them (the owner, 29 December: his title stood in the crown of a cowboy hat)
                 over = Math.max(over, head(player, partial) - NECK + peak(player, self) * MODEL + AIR);
                 double dy = py + over - camera.y;
@@ -163,6 +165,12 @@ public final class TitleRenderer {
         //#endif
     }
 
+    /** A block stands between the camera and this place. */
+    private static boolean covered(ClientLevel level, net.minecraft.world.entity.Entity viewer, Vec3 camera, double x, double y, double z) {
+        return level.clip(new net.minecraft.world.level.ClipContext(camera, new Vec3(x, y, z), net.minecraft.world.level.ClipContext.Block.VISUAL, net.minecraft.world.level.ClipContext.Fluid.NONE, viewer))
+            .getType() != net.minecraft.world.phys.HitResult.Type.MISS;
+    }
+
     private static double distSq(AbstractClientPlayer player, Vec3 camera) {
         double x = player.getX() - camera.x, y = player.getY() - camera.y, z = player.getZ() - camera.z;
         return x * x + y * y + z * z;
@@ -176,6 +184,15 @@ public final class TitleRenderer {
         //#else
         return player.getBbHeight();
         //#endif
+    }
+
+    /**
+     * How far this player's name tag goes up to hang over their hat and halo (NameLiftMixin). Only for somebody who stands or
+     * walks: a sneaking player's name stays where the game has it, hidden behind the same wall as ever.
+     */
+    public static double lift(AbstractClientPlayer player) {
+        if (player.isDiscrete() || player.getPose() != net.minecraft.world.entity.Pose.STANDING) return 0;
+        return Cosmetics.nameLift((float) peak(player, player == Minecraft.getInstance().player));
     }
 
     /** How high the hat and the halo this player wears reach over the neck (none under a helmet). */

@@ -549,6 +549,14 @@ public final class Cosmetics {
         return halo == null ? up : Math.max(up, -(halo.top + haloLift(halo, hat)));
     }
 
+    /**
+     * How far the game's name tag goes up (blocks) so that it hangs over a hat and a halo that reach this high ({@link #peak}),
+     * not in them: 0 when they end under it. The tag's lower edge is 0.644 blocks over the neck, the model is drawn at 15/16.
+     */
+    public static float nameLift(float peak) {
+        return Math.max(0, peak * 0.9375f + 0.05f - 0.644f);
+    }
+
     // ───────────── animation ─────────────
 
     /** How many numbers {@link #animate} and {@link #animatePet} fill. */

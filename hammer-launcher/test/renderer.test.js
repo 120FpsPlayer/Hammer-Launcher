@@ -1359,6 +1359,7 @@ ui('Sklep → „Hammer+ i młotki”: „Mam kod” right above „Zaproś znaj
       document.querySelector('.sm-mycode-card').dataset.before = '1';
       return HS.setPlus({ ...window.__plusStatus(), active: false });
     });
+    await page.waitForTimeout(2200); // (a slow computer: the release comes two seconds later)
     await page.mouse.up();
     await until(() => document.querySelector('.sm-mycode-card:not([data-before]) .shop-code-error:not([hidden])')?.textContent.startsWith('To kod na przedmiot'));
     await page.evaluate(() => HS.setPlus(window.__plusStatus()));

@@ -1705,6 +1705,8 @@ AI panel („Jarvis”) begins with nothing else.
     - **What is picked in „Efekty” is seen on the big figure**: „Energia” and the jump ring live in 3D (`figureFx.layer`, a copy of `FxHub.aura` / `FxScenes.jump` / `Fx.ringBurst` – a test in `PreviewTest` fails when those
       change), kills, hits and cuts on a dummy beside it, an entrance round it; a tile under the mouse is tried on at once.
     - **The title stands over the hat** and the halo (`TitleRenderer`, `Cosmetics.peak`), not in it.
+      So does the nick, everybody's (`NameLiftMixin`, `Cosmetics.nameLift` – only its place, never whether it shows); a **sneaking** player's stays where the game has it, and their title goes
+      where a block hides that nick (`TitleRenderer.covered`) – a title over a two-block wall gave away who hid behind it.
   - **Three things he picked from a list of ideas** (29 December: „te 3 zrob”):
     - **Prezent dla znajomego** (`hammershop-bot/src/web/friendgifts.js`, `GET / POST shop/gift`; launcher `views/gifting.js`: „Podaruj” in a thing's window, the gift icon beside a friend): a thing of the Sklep for a friend, paid
       with one's own młotki, theirs for good; their launcher says „Prezent od …” like a present from the team (`gifts` with `from`, `chat.nudge`). Only friends, never młotki themselves, 20 a day, one `requestId` = one present, words ≤ 60
@@ -1713,7 +1715,7 @@ AI panel („Jarvis”) begins with nothing else.
       `core/PetNames` over the pet (22 blocks, walls and F1 hide it, streamer mode never says the hidden nick, switch „Imiona innych zwierzaków”), in the launcher `figure3d.js` `petName`. /admin → „Przedmioty” → „Sprawdź gracza” takes a
       name or an engraving off (`reforge.wipe`).
     - **Chód i poza**: two worn slots like a title (`codes.STYLE_SLOTS`: `walk`, `pose`; ids `walk_…`, `pose_…`), 10 ways of walking (400) and 8 poses (300 – standard prices, not confirmed by him). The motion is code:
-      `core/Moves` (a walk goes by the way walked, a pose by time; both go round), `core/Movers` says when it may be seen, `FabricPlatform.movePose` lays it over the model. **The legit line is in the tests** (`MovesTest`, `MoversTest`):
+      `core/Moves` (a walk goes by the way walked, a pose by time; both go round), `core/Movers` says when it may be seen, `FabricPlatform.movePose` lays it over the model (seen live on another player too, 26.4.1: Carpet's `/player` bots + a stand-in website). **The legit line is in the tests** (`MovesTest`, `MoversTest`):
       the head and the chest stay over the feet, the head keeps the player's look, the arm of a blow, a bow, a shield, a meal is the game's at once, nothing while sneaking, swimming, climbing, riding…, a pose ends with a hit.
       After a change to `Moves` run `HAMMER_BAKE_MOVES=1 HAMMER_TARGETS=26.4 ./gradlew :common:cleanTest :common:test --tests '*MoveBakeTest*'` and commit `assets/emotes/moves.js`, then `node tools/render-things.js` in the bot.
       Launcher: Szafa → „Styl” → „Chód” / „Poza”, shelf „Chód i pozy”; the figure stands in the pose one wears (`figure3d.js` `poseBones`) and walks a few steps when a walk is picked (`stroll`). Module „Chód i poza” (`moves`); not on 1.8.9.
