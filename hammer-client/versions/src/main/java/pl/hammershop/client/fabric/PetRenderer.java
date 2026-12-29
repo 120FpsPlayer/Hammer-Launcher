@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.Vec3;
 //#if MC >= 1.20.5
 import org.joml.Matrix4f;
@@ -11,6 +12,7 @@ import org.joml.Matrix4f;
 import pl.hammershop.client.core.Cosmetics;
 import pl.hammershop.client.core.FarLook;
 import pl.hammershop.client.core.Log;
+import pl.hammershop.client.core.PetNames;
 import pl.hammershop.client.core.Pets;
 
 import java.util.HashMap;
@@ -51,6 +53,8 @@ public final class PetRenderer {
     private static final BlockPos.MutableBlockPos AT = new BlockPos.MutableBlockPos();
     /** Per pet, the ways its parts are drawn ({@link Cosmetics.Part#draw}) – each made once, when first needed. */
     private static final Map<String, RenderType[]> TYPES = new HashMap<>();
+    /** How the letters of the names are drawn – made when the first one is. */
+    private static RenderType letters;
     private static boolean failed;
 
     private PetRenderer() {
@@ -145,12 +149,44 @@ public final class PetRenderer {
                     pose.popPose();
                 }
                 pose.popPose();
+                if (away < PetNames.RANGE * PetNames.RANGE && mark != null && mark.name() != null) name(pose, out, mark, pet.owner, item, dx, dy, dz, Math.sqrt(away));
             }
         } catch (RuntimeException e) {
             // a pet must never take the game down: they are switched off for this session instead
             failed = true;
             Log.warn("Nie udało się narysować zwierzaków – wyłączam je do końca gry", e);
         }
+    }
+
+    /** The name its player gave it, over the pet, turned to the camera. */
+    //#if MC >= 1.21.9
+    private static void name(PoseStack pose, SubmitNodeCollector out, pl.hammershop.client.core.Forge.Mark mark, String owner, Cosmetics.Item item, double x, double y, double z, double away) {
+    //#else
+    private static void name(PoseStack pose, MultiBufferSource out, pl.hammershop.client.core.Forge.Mark mark, String owner, Cosmetics.Item item, double x, double y, double z, double away) {
+    //#endif
+        String words = PerfKinds.hudHidden() ? null : PetNames.of(mark, FabricPlatform.ownAccount(owner));
+        float solid = PetNames.solid(away);
+        if (words == null || solid < 0.04f) return;
+        PetNames.Tag tag = PetNames.tag(words);
+        if (letters == null) letters = CosmeticsLayer.renderType(Identifier.fromNamespaceAndPath("hammerclient", "textures/" + tag.texture() + ".png"), Cosmetics.CLEAR);
+        int rim = Math.round(solid * 215) << 24 | PetNames.rim(mark.tint()), ink = Math.round(solid * 255) << 24 | PetNames.ink(mark.tint());
+        PetNames.face(x, y + PetNames.over(item), z, FabricPlatform.INSTANCE.cameraYaw(), FabricPlatform.INSTANCE.cameraPitch(), PART);
+        pose.pushPose();
+        //#if MC >= 1.20.5
+        pose.mulPose(TURN.set(PART));
+        //#else
+        Poses.mul(pose, PART);
+        //#endif
+        //#if MC >= 1.21.9
+        out.submitCustomGeometry(pose, letters, (p, vc) -> {
+            CosmeticsLayer.vertices(p, vc, tag.edge(), FULL_BRIGHT, rim, true, 1);
+            CosmeticsLayer.vertices(p, vc, tag.letters(), FULL_BRIGHT, ink, true, 1);
+        });
+        //#else
+        CosmeticsLayer.vertices(pose.last(), out.getBuffer(letters), tag.edge(), FULL_BRIGHT, rim, true, 1);
+        CosmeticsLayer.vertices(pose.last(), out.getBuffer(letters), tag.letters(), FULL_BRIGHT, ink, true, 1);
+        //#endif
+        pose.popPose();
     }
 
     /** The block and sky light at a point, packed the way the game's shaders read it. */

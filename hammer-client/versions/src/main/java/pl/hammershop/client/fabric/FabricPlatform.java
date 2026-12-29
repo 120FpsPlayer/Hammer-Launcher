@@ -1067,10 +1067,15 @@ public final class FabricPlatform implements Platform, Game {
         return Math.sqrt(dx * dx + dy * dy + dz * dz);
     }
 
+    /** Is this the account of the player at this computer? */
+    static boolean ownAccount(String account) {
+        LocalPlayer me = mc().player;
+        return me != null && account != null && account.equals(entry(me).uuid);
+    }
+
     /** How the pet of the player with this account was reforged, or null. */
     static pl.hammershop.client.core.Forge.Mark petMark(String account) {
-        LocalPlayer me = mc().player;
-        return pl.hammershop.client.core.Forge.of(account, me != null && account != null && account.equals(entry(me).uuid), pl.hammershop.client.core.Cosmetics.PET);
+        return pl.hammershop.client.core.Forge.of(account, ownAccount(account), pl.hammershop.client.core.Cosmetics.PET);
     }
 
     /** The pictures of a player's cape reforged into another colour – null while it is as it was made (or not ready yet). */

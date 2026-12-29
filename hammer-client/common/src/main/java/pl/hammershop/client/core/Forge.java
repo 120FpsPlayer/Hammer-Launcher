@@ -15,14 +15,14 @@ import java.util.concurrent.ConcurrentHashMap;
  * „Przekuwanie”: the same thing, only one's own – a colour, a glow, specks round it and (item skins only) a few letters
  * engraved on it. One's own comes from the launcher's file ("forge": {"&lt;slot&gt;": {"color", "glow", "specks", "text"}},
  * read again with the look while the game runs), another player's from the website with their look ("forge" with the
- * short keys c, g, s, t, p). Only what is worn is listed, by its slot: the cosmetics' slots, "cape" and the item skins'.
+ * short keys c, g, s, t, p, n, k). A pet has a name instead of letters ({@link PetNames}). Only what is worn is listed, by its slot: the cosmetics' slots, "cape" and the item skins'.
  * Everything here is a picture on the screen; the Minecraft server never hears of it.
  */
 public final class Forge {
     public static final String CAPE = "cape";
     /** The kinds of specks, in the launcher's order. */
     public static final List<String> SPECKS = List.of("sparks", "snow", "hearts", "stars", "bubbles", "leaves", "notes", "embers");
-    public static final int MAX_TEXT = 12;
+    public static final int MAX_TEXT = 12, MAX_NAME = 16;
 
     /** Where the engraving stands: −100 … 100 along the item and across it (0, 0 = the usual place, see {@link ItemMesh}), 70 … 130 % of its size. */
     public record Place(int along, int across, int size) {
@@ -30,11 +30,15 @@ public final class Forge {
 
     /**
      * What one thing was reforged into: colours as 0xRRGGBB or -1 for none, a kind of {@link #SPECKS} or null, letters or null;
-     * at: where the letters stand, null for the usual place.
+     * at: where the letters stand, null for the usual place; name: the words over a pet or null, tint: their colour, -1 = white.
      */
-    public record Mark(int color, int glow, String specks, String text, Place at) {
+    public record Mark(int color, int glow, String specks, String text, Place at, String name, int tint) {
         public Mark(int color, int glow, String specks, String text) {
             this(color, glow, specks, text, null);
+        }
+
+        public Mark(int color, int glow, String specks, String text, Place at) {
+            this(color, glow, specks, text, at, null, -1);
         }
 
         public boolean colored() {
@@ -46,7 +50,7 @@ public final class Forge {
         }
 
         boolean plain() {
-            return color < 0 && glow < 0 && specks == null && text == null;
+            return color < 0 && glow < 0 && specks == null && text == null && name == null;
         }
     }
 
@@ -97,7 +101,8 @@ public final class Forge {
         for (String slot : SLOTS) {
             if (!(o.get(slot) instanceof JsonObject m)) continue;
             boolean item = ItemSkins.SLOTS.contains(slot), trail = Cosmetics.TRAIL.equals(slot);
-            Mark mark = new Mark(color(m, "color", "c"), trail ? -1 : color(m, "glow", "g"), trail ? null : specks(text(m, "specks", "s")), item ? letters(text(m, "text", "t")) : null, item ? place(m.has("at") ? m.get("at") : m.get("p")) : null);
+            String name = Cosmetics.PET.equals(slot) ? words(text(m, "name", "n"), MAX_NAME) : null;
+            Mark mark = new Mark(color(m, "color", "c"), trail ? -1 : color(m, "glow", "g"), trail ? null : specks(text(m, "specks", "s")), item ? letters(text(m, "text", "t")) : null, item ? place(m.has("at") ? m.get("at") : m.get("p")) : null, name, name == null ? -1 : color(m, "tint", "k"));
             if (!mark.plain()) out.put(slot, mark);
         }
         return out.isEmpty() ? Map.of() : Collections.unmodifiableMap(out);
@@ -132,8 +137,12 @@ public final class Forge {
 
     /** Letters (Polish ones too), digits, a space and - _ ! – at most {@link #MAX_TEXT}; anything else is no engraving. */
     static String letters(String text) {
+        return words(text, MAX_TEXT);
+    }
+
+    private static String words(String text, int most) {
         if (text == null) return null;
         String t = text.trim().replaceAll("\\s+", " ");
-        return t.isEmpty() || t.length() > MAX_TEXT || !t.matches("[A-Za-z0-9ĄĆĘŁŃÓŚŹŻąćęłńóśźż _!-]+") ? null : t;
+        return t.isEmpty() || t.length() > most || !t.matches("[A-Za-z0-9ĄĆĘŁŃÓŚŹŻąćęłńóśźż _!-]+") ? null : t;
     }
 }

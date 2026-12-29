@@ -92,6 +92,11 @@ class ForgeTest {
         assertEquals(List.of("wings", "trail", "sword"), List.copyOf(m.keySet()), "what is not right is left out");
         assertTrue(Forge.parse(null).isEmpty() && Forge.parse(new JsonPrimitive("x")).isEmpty() && Forge.parse(new JsonObject()).isEmpty());
         assertNull(Forge.letters("  "));
+        // a pet's name and its colour – under either key, and only on a pet
+        Map<String, Forge.Mark> pets = Forge.parse(Json.parse("{\"pet\": {\"name\": \" Pan  Żbik \", \"tint\": \"3ae07a\", \"text\": \"x\"}, \"hat\": {\"n\": \"Nie\"}}").getAsJsonObject());
+        assertEquals(Map.of("pet", new Forge.Mark(-1, -1, null, null, null, "Pan Żbik", 0x3AE07A)), pets);
+        assertEquals(new Forge.Mark(0xFF0000, -1, null, null, null, "Rudy", -1), Forge.parse(Json.parse("{\"pet\": {\"c\": \"ff0000\", \"n\": \"Rudy\", \"k\": \"zielony\"}}").getAsJsonObject()).get("pet"));
+        for (String bad : List.of("siedemnaście znak", "a.b", "")) assertTrue(Forge.parse(Json.parse("{\"pet\": {\"n\": \"" + bad + "\", \"k\": \"ffffff\"}}").getAsJsonObject()).isEmpty(), bad);
         // where the words stand: under either key, only inside its limits
         Map<String, Forge.Mark> at = Forge.parse(Json.parse("{\"sword\": {\"text\": \"GG\", \"at\": [40, -100, 120]}, \"bow\": {\"t\": \"GG\", \"p\": [0, 5, 70]}, \"axe\": {\"t\": \"GG\", \"p\": [101, 0, 100]}, \"shield\": {\"t\": \"GG\", \"p\": \"x\"}, \"hat\": {\"c\": \"ffffff\", \"p\": [1, 2, 100]}}").getAsJsonObject());
         assertEquals(new Forge.Place(40, -100, 120), at.get("sword").at());

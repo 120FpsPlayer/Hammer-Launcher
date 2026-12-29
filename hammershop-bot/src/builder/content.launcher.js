@@ -237,7 +237,8 @@ function shop(x) {
         `> ${x.E('diamond')} **Tylko w Sklepie** – peleryny z obrazka, skórki i limitowane sztuki z numerem\n` +
         `> ${x.E('clock')} **Edycje limitowane** – do zdobycia tylko do podanej daty; potem mają je tylko ci, którzy zdążyli (co teraz trwa: ${x.ch('offers')})\n` +
         `> ${x.E('check')} Kupiona rzecz zostaje na Twoim koncie Minecraft na zawsze i działa bez Hammer+ – widzą ją gracze z Hammer Client\n` +
-        `> ${x.E('brush')} **Przekuwanie** – swojej rzeczy dodasz własny kolor, blask i cząsteczki, a mieczowi, tarczy czy łukowi napis\n` +
+        `> ${x.E('brush')} **Przekuwanie** – swojej rzeczy dodasz własny kolor, blask i cząsteczki, a mieczowi, tarczy czy łukowi napis, a zwierzakowi imię\n` +
+        `> ${x.E('gift')} **Prezent dla znajomego** – „Podaruj” przy rzeczy w Sklepie albo ikona prezentu na liście znajomych\n` +
         `### ${x.E('trophy')} Sezon\n` +
         `> Co miesiąc 30 nowych poziomów – wbijasz je samym graniem. Każdy dostaje za darmo młotki i kilka rzeczy, z Hammer+ nagroda jest na każdym poziomie. Rzeczy z sezonu są tylko w swoim miesiącu, a wbite zostają na zawsze\n` +
         `### ${x.E('mlotek')} Skąd wziąć młotki\n` +

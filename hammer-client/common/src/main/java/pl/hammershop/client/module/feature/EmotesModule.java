@@ -14,6 +14,7 @@ public final class EmotesModule extends Module {
     private final Setting.Bool duo = bool("duo", true);
     private final Setting.Bool petdance = bool("petdance", true);
     private final Setting.Bool pettricks = bool("pettricks", true);
+    private final Setting.Bool petnames = bool("petnames", true);
 
     public EmotesModule() {
         super("emotes", "emote", Category.GAMEPLAY, true);
@@ -42,5 +43,10 @@ public final class EmotesModule extends Module {
     /** „Sztuczki innych zwierzaków”: other players' pets do tricks and dance along here too. */
     public boolean petTricks() {
         return enabled() && pettricks.on();
+    }
+
+    /** „Imiona innych zwierzaków”: the names other players gave their pets stand over them (also with the emotes switched off). */
+    public boolean petNames() {
+        return petnames.on();
     }
 }
