@@ -56,7 +56,8 @@ const codes = require('./codes');
 const plusset = require('./plusset'); // what Hammer+ gives for free, and its discount on the rest
 const limited = require('./limited'); // „Edycja limitowana”: until when a thing can be got
 const seasonThings = require('./seasonthings'); // what can only be won in one season
-const { count } = require('../lib/utils');
+/** (asked for only when a sentence needs it: utils brings discord.js along, and the launcher's tests read this list without the bot's packages) */
+const count = (...of) => require('../lib/utils').count(...of);
 const seasonOf = seasonThings.seasonOf;
 
 const problem = (status, message) => Object.assign(new Error(message), { status });
