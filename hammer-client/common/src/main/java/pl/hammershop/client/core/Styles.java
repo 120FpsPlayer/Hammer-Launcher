@@ -17,8 +17,9 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * The looks of Hammer Client 3.0.3 that are no model on the player: the title over the nickname („Tytuł nad nickiem” –
- * {@link #TITLE}) and what shows where the player joins a server („Wejście z efektem” – {@link #ENTRANCE}), one of each,
- * picked in the launcher; and the graffiti ({@link #SPRAY}), picked in the game. Worn like every cosmetic: with a running
+ * {@link #TITLE}), what shows where the player joins a server („Wejście z efektem” – {@link #ENTRANCE}), how they walk
+ * („Chód” – {@link #WALK}) and how they stand („Poza” – {@link #POSE}, both {@link Moves}), one of each, picked in the
+ * launcher; and the graffiti ({@link #SPRAY}), picked in the game. Worn like every cosmetic: with a running
  * Hammer+ that covers it or when the player owns it ({@link Config#mayUse}), and seen by the players with Hammer Client.
  *
  * <p>The ids come from assets/hammerclient/styles.json – the website's own lists (hammershop-bot/src/web/codes.js, its
@@ -29,8 +30,10 @@ public final class Styles {
     public static final String TITLE = "title";
     public static final String ENTRANCE = "entrance";
     public static final String SPRAY = "spray";
-    /** The two worn ones: a slot of the look, an id each. */
-    public static final List<String> WORN = List.of(TITLE, ENTRANCE);
+    public static final String WALK = "walk";
+    public static final String POSE = "pose";
+    /** The worn ones: a slot of the look, an id each. */
+    public static final List<String> WORN = List.of(TITLE, ENTRANCE, WALK, POSE);
 
     private static final JsonObject FILE = load();
     /** Every title, the sold ones first, then the ones to earn, „CEO” and „Hammer+”; the ones to earn alone; „CEO” – one account's only. */
@@ -40,6 +43,9 @@ public final class Styles {
     /** „Hammer+” (the owner, 28 December): the one title nobody buys or earns – it goes with a running Hammer+ and leaves with it. */
     public static final List<String> PLUS_TITLES = lists(TITLE, "plus");
     public static final List<String> ENTRANCES = lists(ENTRANCE);
+    /** Every way of walking and every pose ({@link Moves} moves them). */
+    public static final List<String> WALKS = lists(WALK);
+    public static final List<String> POSES = lists(POSE);
     /** Every graffiti, the free ones first; the free ones alone. */
     public static final List<String> SPRAYS = lists(SPRAY, "free", "sold");
     public static final List<String> FREE_SPRAYS = lists(SPRAY, "free");
@@ -101,9 +107,16 @@ public final class Styles {
         return id == null ? 0 : ofSeasons(slot).getOrDefault(id, 0);
     }
 
-    /** Every id of a slot ({@link #TITLE}, {@link #ENTRANCE}, {@link #SPRAY}), the seasons' own last; empty for anything else. */
+    /** Every id of a slot ({@link #WORN}, {@link #SPRAY}), the seasons' own last; empty for anything else. */
     public static List<String> ids(String slot) {
-        List<String> sold = TITLE.equals(slot) ? TITLES : ENTRANCE.equals(slot) ? ENTRANCES : SPRAY.equals(slot) ? SPRAYS : List.of();
+        List<String> sold = switch (slot == null ? "" : slot) {
+            case TITLE -> TITLES;
+            case ENTRANCE -> ENTRANCES;
+            case WALK -> WALKS;
+            case POSE -> POSES;
+            case SPRAY -> SPRAYS;
+            default -> List.of();
+        };
         if (sold.isEmpty() || ofSeasons(slot).isEmpty()) return sold;
         List<String> all = new ArrayList<>(sold);
         all.addAll(ofSeasons(slot).keySet());

@@ -58,7 +58,7 @@ test('Hammer AI: przedmiot_na_kod takes what the owner says – a title by its n
   };
   for (const [kind, words, id] of [
     ['title', 'Król PvP', 'title_pvpking'], ['title', 'tytuł legenda', 'title_legend'], ['title', 'og', 'title_og'], ['title', 'title_boss', 'title_boss'],
-    ['entrance', 'portal', 'entrance_portal'], ['spray', 'pizza', 'spray_pizza'], ['shield', 'ognista', 'shield_fire'], ['wings', 'anielskie skrzydła', 'angel'], ['shirt', 'hoodie', 'hoodie'], ['emote', 'Taniec we dwoje', 'duodance'],
+    ['entrance', 'portal', 'entrance_portal'], ['walk', 'ninja', 'walk_ninja'], ['pose', 'skrzyżowane ręce', 'pose_crossed'], ['spray', 'pizza', 'spray_pizza'], ['shield', 'ognista', 'shield_fire'], ['wings', 'anielskie skrzydła', 'angel'], ['shirt', 'hoodie', 'hoodie'], ['emote', 'Taniec we dwoje', 'duodance'],
   ]) {
     const { said, card } = await ask(kind, words);
     assert.deepEqual([card?.slot, card?.id], [kind, id], `${kind} „${words}”: ${said}`);
@@ -76,7 +76,7 @@ test('Hammer AI: przedmiot_na_kod takes what the owner says – a title by its n
   const unknown = await ask('title', 'Admin');
   assert.equal(unknown.card, null);
   assert.match(unknown.said, /Do wyboru: .*title_pvpking \(Król PvP\)/);
-  assert.match((await ask('nic', 'x')).said, /Rodzaj: emote, cape, .*title, entrance, spray/);
+  assert.match((await ask('nic', 'x')).said, /Rodzaj: emote, cape, .*title, entrance, walk, pose, spray/);
   // the kinds the model may name are all there are
   const { enum: kinds } = actions.TOOLS.find((t) => t.name === 'przedmiot_na_kod').input_schema.properties.rodzaj;
   assert.deepEqual([...kinds].sort(), ['emote', ...Object.keys(codes.UNLOCKS)].sort());
@@ -91,6 +91,8 @@ test('while the launcher that brings a thing is not published, the pickers say w
     assert.equal(now.find((t) => t.key === 'title/title_legend').waits, '2.0.6');
     assert.equal(now.find((t) => t.key === 'cape/gold').waits, undefined);
     store.currentRelease = () => ({ version: '2.0.6' });
+    assert.deepEqual([...new Set(rewards.looks().filter((t) => t.waits).map((t) => `${t.group} ${t.waits}`))], ['walk 2.1.1', 'pose 2.1.1']);
+    store.currentRelease = () => ({ version: '2.1.1' });
     assert.ok(rewards.looks().every((t) => !t.waits));
   } finally {
     store.currentRelease = real;

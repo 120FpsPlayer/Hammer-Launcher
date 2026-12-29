@@ -6,6 +6,8 @@
    Client's own code (hammer-client … core/EmoteBakeTest.java writes it and fails when it is out of date) – per frame
    the six joints of the player model (place in model pixels, rotation as the game's model parts turn: z, then y, then
    x; y grows downwards, the front is -z). Here the frames are played with the steps between them smoothed.
+   „Chód” and „Poza” (ids walk_… and pose_…) come the same way from assets/emotes/moves.js (core/MoveBakeTest.java): they go
+   round without a rest, and a pose has a figure of its own for a hand that holds something.
 
    Drawn with WebGL: the player model's boxes with the skin on them (both layers, the second one a little bigger and cut
    out where the skin is see-through), sharp pixels, a depth buffer (arms cross the body in a hug), soft light by side
@@ -23,6 +25,7 @@
   const { h } = HS;
 
   const RIGS_SRC = 'assets/emotes/rigs.js';
+  const MOVES_SRC = 'assets/emotes/moves.js';
   const BOT_SRC = 'assets/emotes/hammer-bot.js';
   /** A round of the loop: a moment standing, the emote, a rest (ms). */
   const LEAD_MS = 320;
@@ -70,16 +73,36 @@
     return rigsAsked;
   }
 
+  let movesAsked = null;
+  /** The ways of walking and the poses (moves.js) – loaded when the first one is wanted. */
+  function loadMoves() {
+    movesAsked ??= (window.HS_MOVE_RIGS ? Promise.resolve() : addScript(MOVES_SRC))
+      .then(() => {
+        if (!window.HS_MOVE_RIGS?.moves) throw new Error('moves data');
+        return window.HS_MOVE_RIGS;
+      })
+      .catch((e) => {
+        movesAsked = null;
+        throw e;
+      });
+    return movesAsked;
+  }
+  /** A way of walking or a pose, not an emote? */
+  const isMove = (id) => /^(walk|pose)_/.test(id ?? '');
+  /** What an emote – or a walk, a pose – needs: its own file (and the buddy's skin with the emotes). */
+  const dataFor = (id) => (isMove(id) ? loadMoves() : loadData());
+
   const clips = new Map();
   /**
    * An emote ready to play: { id, ms, fps, still, duo, apart, figures: [{ n, pos, quat }] } – per frame and part the
    * joint's place (3 numbers) and its rotation as a quaternion (x, y, z, w), so the steps between frames stay smooth
-   * whatever way the angles were written.
+   * whatever way the angles were written. A walk and a pose: `loop` (the last frame is the first one again) and `held`, the
+   * same with an item in the right hand – and with a shield in the left one too.
    */
   function clipOf(id) {
     if (clips.has(id)) return clips.get(id);
-    const data = window.HS_EMOTE_RIGS;
-    const e = data?.emotes?.[id];
+    const data = isMove(id) ? window.HS_MOVE_RIGS : window.HS_EMOTE_RIGS;
+    const e = (data?.emotes ?? data?.moves)?.[id];
     if (!e) return null;
     const figures = e.rigs.map((r) => {
       const raw = atob(r.d);
@@ -105,7 +128,8 @@
       }
       return { n, pos, quat };
     });
-    const clip = { id, ms: e.ms, fps: data.fps, still: e.still, duo: Boolean(e.duo), apart: e.apart ?? 0, figures, bounds: new Map() };
+    const loop = isMove(id);
+    const clip = { id, ms: e.ms, fps: e.fps ?? data.fps, still: e.still, duo: Boolean(e.duo), apart: e.apart ?? 0, loop, figures: loop ? figures.slice(0, 1) : figures, held: loop ? figures : null, bounds: new Map() };
     clips.set(id, clip);
     return clip;
   }
@@ -664,9 +688,9 @@ void main() {
     st.fit ??= fitOf(st.scene, w, h, { from: 0, to: last, ...FRAME[st.scene.key] });
     let frame = clip.still * clip.fps;
     if (now) {
-      const round = LEAD_MS + clip.ms + REST_MS;
-      const at = (now - st.t0) % round;
-      frame = at < LEAD_MS ? 0 : Math.min(last, ((at - LEAD_MS) / 1000) * clip.fps);
+      const lead = clip.loop ? 0 : LEAD_MS;
+      const at = (now - st.t0) % (lead + clip.ms + (clip.loop ? 0 : REST_MS));
+      frame = at < lead ? 0 : Math.min(last, ((at - lead) / clip.ms) * last);
       st.moment = frame;
     }
     if (!render(st.scene, w, h, frame, st.fit)) return;
@@ -751,7 +775,7 @@ void main() {
    */
   async function stage(id, { skin = null, width = 276, height = 232, names: withNames = true } = {}) {
     try {
-      await loadData();
+      await dataFor(id);
     } catch {
       return null;
     }
@@ -785,7 +809,7 @@ void main() {
    */
   async function still(id, { skin = null, width = 96, height = 96, at = null, whole = false, tall = 0.86, over = 0.03 } = {}) {
     try {
-      await loadData();
+      await dataFor(id);
     } catch {
       return null;
     }
@@ -849,5 +873,5 @@ void main() {
   }
   const debug = () => ({ context: Boolean(R), made: stats.made, freed: stats.freed, frames: stats.frames, stages: stages.size, looping: Boolean(raf), held: held(), painted: [...stages].map((st) => st.painted), moments: [...stages].map((st) => st.moment) });
 
-  HS.emoteFigure = { stage, still, into, release, load: loadData, pointOf, debug, clipOf };
+  HS.emoteFigure = { stage, still, into, release, load: loadData, loadFor: dataFor, isMove, pointOf, debug, clipOf };
 })();

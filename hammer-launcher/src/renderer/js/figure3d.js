@@ -3,13 +3,15 @@
    Przekuwanie, Graj), lit by the room of the picture behind it.
 
      const view = HS.figure3d.mount(host, { skin, look, pose, yaw, drag, anchor, light, tag, fallback });
-     view.set(look) · view.skin(skin) · view.pose(name) · view.turn(yaw) · view.stop()
+     view.set(look) · view.skin(skin) · view.pose(name) · view.emote(id) · view.stroll() · view.turn(yaw) · view.stop()
 
    Without `skin` / `look` it shows the selected account as it is dressed now and follows every change (HS.figure3d.me).
 
    What is worn is Hammer Client's own: the boxes, textures and movements come from the mod's files
    (assets/figure/*.js, written by scripts/gen-figure.js) and are built and moved here the way core/Cosmetics.java does –
-   wings in three pieces, a halo that floats, a pom-pom that swings, a fox that looks round. An id is only one within its
+   wings in three pieces, a halo that floats, a pom-pom that swings, a fox that looks round. A pose one wears („Poza”) is how the
+   figure stands, a way of walking („Chód”) is played for a few seconds (stroll) – the game's own motion, baked
+   (js/emotefigure.js). An id is only one within its
    slot (the cape, the wings and the pet of a season share theirs), so everything here goes by slot + id. y grows
    downwards, the front is -z, one unit is one pixel of the skin; the player's right arm is on -x (our left when it faces us).
 
@@ -883,7 +885,7 @@
   }
   /**
    * Everything a figure needs for its frames: { skin, slim, pieces: [{ slot, item, pics, forge }], main, off, cape, pet,
-   * trail } – every picture is loaded by then. look: ids by slot; cape: an id, or { id?, src, frames, fps }; forge:
+   * trail, pose, walk } – every picture is loaded by then. look: ids by slot; cape: an id, or { id?, src, frames, fps }; forge:
    * { slot: { color, glow, specks, text } }. What this launcher has no model for is left out.
    */
   async function dress(skin, slim, look) {
@@ -913,10 +915,12 @@
       const f = forge('cape');
       return pic ? { slot: 'cape', pic: inColor(pic, key, f?.color), frames: known ? (known.n ?? 1) : (c.frames ?? 1), fps: known ? (known.fps ?? 10) : (c.fps ?? 10), forge: f } : null;
     };
-    const [pieces, main, off, cape, pet] = await Promise.all([Promise.all(wornIds(look).map(([slot, id]) => cosmetic(slot, id))), inHand(held.main), inHand(held.off), capeOf(), look?.pet ? cosmetic('pet', look.pet) : null]);
+    const [pieces, main, off, cape, pet, pose, walk] = await Promise.all([Promise.all(wornIds(look).map(([slot, id]) => cosmetic(slot, id))), inHand(held.main), inHand(held.off), capeOf(), look?.pet ? cosmetic('pet', look.pet) : null, moveOf(look?.pose), moveOf(look?.walk)]);
     const trail = window.HS_FIGURE.trails?.[look?.trail];
-    return { skin, slim, pieces: pieces.filter(Boolean), main, off, cape, pet, trail: trail ? { particles: trail, forge: forge('trail') } : null };
+    return { skin, slim, pieces: pieces.filter(Boolean), main, off, cape, pet, trail: trail ? { particles: trail, forge: forge('trail') } : null, pose, walk, held: Boolean(look?.hold) };
   }
+  /** The baked motion of an emote, a pose or a way of walking – null: none, or this launcher does not know it. */
+  const moveOf = (id) => (id && HS.emoteFigure ? HS.emoteFigure.loadFor(id).then(() => HS.emoteFigure.clipOf(id)).catch(() => null) : Promise.resolve(null));
 
   /* ───────────── a frame as triangles ───────────── */
 
@@ -1011,16 +1015,22 @@
   const tmp = new Float32Array(16);
   const tmp2 = new Float32Array(16);
 
-  /** The bones of a moment of an emote (js/emotefigure.js: the game's own motion, baked), in a loop with a short rest. */
+  const PARTS = ['head', 'body', 'rightArm', 'leftArm', 'rightLeg', 'leftLeg'];
+  /** The bones of a moment of an emote (js/emotefigure.js: the game's own motion, baked), in a loop with a short rest; a way of walking goes round without one. */
   function emoteBones(clip, ms) {
-    const fig = clip.figures[0];
+    if (clip.loop) return clipBones(clip.figures[0], round(clip, ms));
     const lead = 300;
     const at = ms % (lead + clip.ms + 700);
-    const f = clamp(((at - lead) / 1000) * clip.fps, 0, fig.n - 1);
+    return clipBones(clip.figures[0], ((at - lead) / 1000) * clip.fps);
+  }
+  /** Which frame of a clip that goes round. */
+  const round = (clip, ms) => ((((ms % clip.ms) + clip.ms) % clip.ms) / clip.ms) * (clip.figures[0].n - 1);
+  function clipBones(fig, frame) {
+    const f = clamp(frame, 0, fig.n - 1);
     const f0 = Math.floor(f);
     const f1 = Math.min(fig.n - 1, f0 + 1);
     const k = f - f0;
-    ['head', 'body', 'rightArm', 'leftArm', 'rightLeg', 'leftLeg'].forEach((name, part) => {
+    PARTS.forEach((name, part) => {
       const m = bones[name];
       const q = [0, 1, 2, 3].map((i) => lerp(fig.quat[f0 * 24 + part * 4 + i], fig.quat[f1 * 24 + part * 4 + i], k));
       const n = Math.hypot(...q) || 1;
@@ -1030,6 +1040,54 @@
     });
     M.id(bones.root);
   }
+  /**
+   * The bones of the pose one wears: as the game has it, for empty hands or with something in them. The hand with the item
+   * holds it out as this figure always does (`arms`: POSES) – there it is seen best – but for the poses that show it themselves.
+   */
+  const SHOWS_IT = ['pose_guard', 'pose_salute'];
+  function poseBones(fig, st, ms, arms) {
+    const clip = fig.pose;
+    // (it begins with its beginning: a salute with the hand going up)
+    clipBones(clip.held[fig.off ? 2 : fig.main ? 1 : 0], round(clip, st.still ? clip.still * 1000 : st.source === clip.id ? ms - st.since : 0));
+    for (const [name, one] of [['rightArm', fig.main], ['leftArm', fig.off]]) {
+      const m = bones[name];
+      if (fig.slim) m[13] += 0.5;
+      if (!one || (one === fig.main && SHOWS_IT.includes(clip.id))) continue;
+      const [x, y, z] = [m[12], m[13], m[14]];
+      M.turn(M.move(M.id(m), x, y, z), ...arms[name]);
+    }
+    M.turn(bones.head, st.head[1], st.head[0], 0);
+  }
+
+  /** A change of pose – another one worn, a walk that begins or ends – is no jump: from where the bones were drawn last, this long. */
+  const EASE = 280;
+  function easeBones(st, source, ms) {
+    if (st.source !== source) {
+      st.over = st.source !== undefined && st.drawn && !st.still ? { from: PARTS.map((n, i) => Float32Array.from(st.drawn[i])), at: ms } : null;
+      Object.assign(st, { source, since: ms });
+    }
+    const k = st.over ? (ms - st.over.at) / EASE : 1;
+    if (k >= 1 || k < 0) st.over = null;
+    else {
+      const s = k * k * (3 - 2 * k);
+      PARTS.forEach((name, i) => {
+        const [m, from] = [bones[name], st.over.from[i]];
+        for (let c = 0; c < 15; c++) m[c] = from[c] + (m[c] - from[c]) * s;
+        // (between two turns the sides are neither square nor whole: made so again)
+        const len = Math.hypot(m[4], m[5], m[6]) || 1;
+        for (let c = 4; c < 7; c++) m[c] /= len;
+        const d = m[0] * m[4] + m[1] * m[5] + m[2] * m[6];
+        for (let c = 0; c < 3; c++) m[c] -= d * m[4 + c];
+        const wide = Math.hypot(m[0], m[1], m[2]) || 1;
+        for (let c = 0; c < 3; c++) m[c] /= wide;
+        m[8] = m[1] * m[6] - m[2] * m[5];
+        m[9] = m[2] * m[4] - m[0] * m[6];
+        m[10] = m[0] * m[5] - m[1] * m[4];
+      });
+    }
+    st.drawn ??= PARTS.map(() => new Float32Array(16));
+    PARTS.forEach((name, i) => st.drawn[i].set(bones[name]));
+  }
 
   /**
    * Fills `out` with one moment of a figure (ms: the time). st: { pose, head: [yaw, pitch] on top of the pose, right and
@@ -1038,8 +1096,11 @@
   function build(fig, st, ms, out) {
     const t = ms / TICK;
     const b = breathing(t);
-    const pose = (POSES[st.pose] ?? POSES.stand)(b, { item: Boolean(fig.main), bow: fig.main?.slot === 'bow', trident: fig.main?.slot === 'trident', shield: Boolean(fig.off) });
+    // (an item that is to be looked at – look.hold – is held out, whatever pose one wears)
+    const worn = fig.pose && !st.near && !fig.held && !st.emote;
+    const pose = (worn ? POSES.show : (POSES[st.pose] ?? POSES.stand))(b, { item: Boolean(fig.main), bow: fig.main?.slot === 'bow', trident: fig.main?.slot === 'trident', shield: Boolean(fig.off) });
     if (st.emote) emoteBones(st.emote.clip, ms - st.emote.from);
+    else if (worn) poseBones(fig, st, ms, pose);
     else for (const name of BONES) {
       const [x, y, z] = JOINTS[name];
       const r = pose[name] ?? [0, 0, 0];
@@ -1047,6 +1108,7 @@
       const slim = fig.slim && (name === 'rightArm' || name === 'leftArm') ? 0.5 : 0;
       M.turn(M.move(M.id(bones[name]), x, y + slim, z), r[0] + extra[1], r[1] + extra[0], r[2]);
     }
+    if (out === frameData) easeBones(st, st.emote ? st.emote.clip.id : worn ? fig.pose.id : st.pose, ms);
     const layer = out === frameData ? st.layer : null; // „Energia”, the jump ring (js/figurefx.js) – not while the figure is measured
     layer?.leap(bones, ms, st);
     out.start();
@@ -2026,6 +2088,7 @@ void main() {
         continue;
       }
       moving = true;
+      if (st.stroll && now > st.stroll) halt(st);
       drift(st);
       if (st.painted && (now < restTill || (tune.slow && odd))) continue;
       // Standing and breathing it needs 30 pictures a second, not one with every beat of the screen: each of them makes the
@@ -2049,6 +2112,11 @@ void main() {
     if (drew) HS.scene?.along?.(now); // the embers behind it move in the same picture
     if (moving && !held()) raf = requestAnimationFrame(tick);
     else rest();
+  }
+  /** The walk is over (or something else is played): the figure stands again. */
+  function halt(st) {
+    Object.assign(st, { stroll: 0, asked: null, emote: null, dirty: true });
+    if (st.fig) measure(st);
   }
   /** A picture that may not move gets its frame when something about it changed. */
   function settle(st) {
@@ -2141,7 +2209,7 @@ void main() {
    * Puts a figure into `host` (an element with a place of its own on the page) – answers at once, the figure appears
    * when its pictures are there.
    *   skin     { src, slim, fallback } – the skin (https or data URL); left out: the selected account's own
-   *   look     { cape, wings, halo, hat, pet, trail, shirt …, sword …, hold, forge } – ids; left out: what is worn now
+   *   look     { cape, wings, halo, hat, pet, trail, shirt …, sword …, walk, pose, hold, forge } – ids; left out: what is worn now
    *   pose     'stand' | 'hero' | 'show' | 'walk'          yaw, pitch  radians (0 = facing us)
    *   anchor   { x, y, h, yaw } (or a function) – shares of the room's picture: the feet and a standing figure's height
    *            (HS.figure3d.spot gives one); 'feet' – the host is a box round the figure, its feet at the lower edge
@@ -2254,12 +2322,24 @@ void main() {
       },
       /** Plays an emote in a loop (null: stands again). */
       async emote(id) {
+        if (!id && st.stroll) return; // (it is on its way: it stops by itself)
         const my = (st.asked = id);
-        const clip = id && HS.emoteFigure ? await HS.emoteFigure.load().then(() => HS.emoteFigure.clipOf(id)).catch(() => null) : null;
+        const clip = await moveOf(id);
         if (st.asked !== my || gone) return;
+        st.stroll = 0;
         st.emote = clip ? { clip, from: st.still ? STILL - clip.still * 1000 - 300 : Math.max(0, performance.now() - st.t0) } : null;
         if (st.fig) measure(st);
         st.dirty = true;
+        kick();
+      },
+      /** Walks on the spot the way the player picked („Chód”), for `ms` – nothing with less motion asked for, or without one. */
+      async stroll(ms = 4600) {
+        await ready;
+        const clip = st.fig?.walk;
+        if (!clip || st.still || gone) return;
+        Object.assign(st, { asked: clip.id, stroll: performance.now() + ms, dirty: true });
+        if (st.emote?.clip !== clip) st.emote = { clip, from: Math.max(0, performance.now() - st.t0) };
+        measure(st);
         kick();
       },
       light(color) {
@@ -2343,7 +2423,7 @@ void main() {
   /** A look for mount() from what the main process says: capes (api.plus.capes), worn (api.plus.cosmetics), the account's Mojang capes, what is reforged. */
   function lookFrom({ capes, worn, mojang = [], forge = null }) {
     const look = {};
-    for (const slot of [...ORDER, 'pet', 'trail', ...ITEM_SLOTS]) if (worn?.[slot]) look[slot] = worn[slot];
+    for (const slot of [...ORDER, 'pet', 'trail', ...ITEM_SLOTS, 'walk', 'pose']) if (worn?.[slot]) look[slot] = worn[slot];
     if (capes?.on !== false) {
       const id = capes?.selected;
       const item = id && (capes.items ?? []).find((i) => i.cape === id);
@@ -2363,7 +2443,7 @@ void main() {
 
   const debug = () => ({
     context: Boolean(R), made: stats.made, freed: stats.freed, frames: stats.frames, buildMs: stats.frames ? stats.build / stats.frames : 0, drawMs: stats.frames ? stats.draw / stats.frames : 0, card: R?.name ?? null, ...tune,
-    stages: [...stages].map((st) => ({ painted: st.painted, wears: st.fig ? [...st.fig.pieces.map((p) => `${p.slot}/${p.item.id}`), ...(st.fig.cape ? ['cape'] : []), ...(st.fig.pet ? [`pet/${st.fig.pet.item.id}`] : []), ...[st.fig.main, st.fig.off].filter(Boolean).map((i) => `${i.slot}/${i.item.id}`), ...(st.fig.trail ? ['trail'] : [])] : null, slim: st.fig?.slim ?? null, spin: st.spin, size: [st.w, st.h], corners: frameData.count, layer: st.layer?.debug() ?? null })),
+    stages: [...stages].map((st) => ({ painted: st.painted, wears: st.fig ? [...st.fig.pieces.map((p) => `${p.slot}/${p.item.id}`), ...(st.fig.cape ? ['cape'] : []), ...(st.fig.pet ? [`pet/${st.fig.pet.item.id}`] : []), ...[st.fig.main, st.fig.off].filter(Boolean).map((i) => `${i.slot}/${i.item.id}`), ...(st.fig.trail ? ['trail'] : [])] : null, slim: st.fig?.slim ?? null, moves: st.source ?? null, spin: st.spin, size: [st.w, st.h], corners: frameData.count, layer: st.layer?.debug() ?? null })),
     looping: Boolean(raf), held: held(),
     /** Where the specks of now were born: { slot: [[life, x, y, z] …] } per stage. */
     specks: [...stages].map((st) => Object.fromEntries([...(st.specks ?? [])].map(([slot, born]) => [slot, born.map((b) => [b.turnNo, ...b.at])]))),

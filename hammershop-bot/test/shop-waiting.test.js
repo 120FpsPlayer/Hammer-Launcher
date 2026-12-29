@@ -20,6 +20,8 @@ const publish = (version) => {
   webStore.setCurrentRelease(version);
 };
 const keysOf = (launcher) => shop.catalogue(STEVE, { launcher }).map((x) => x.key);
+/** … and what came with 2.1.1: a way of walking, a pose – waits for that one, whatever happened to 2.0.6. */
+const LATER = shop.FOR_SALE.filter((e) => shop.NEW_KINDS_IN_211.includes(e.kind)).map((e) => e.key);
 const NEW = shop.FOR_SALE.filter((e) => !shop.onShelf(e) || codes.WARDROBE_SLOTS.includes(e.kind) || shop.NEW_KINDS_IN_206.includes(e.kind) || shop.NEW_IN_206[e.kind]?.includes(e.id)).map((e) => e.key);
 test.before(() => webStore.load());
 
@@ -44,11 +46,12 @@ test('nothing published (a fresh server): everything is on the shelves', () => {
 test('2.0.5 is the published launcher: an older launcher, the deal and the Discord news do not get the new things – a 2.0.6 build does', () => {
   publish('2.0.5');
   const old = keysOf('2.0.5');
-  assert.equal(old.length, shop.FOR_SALE.length - NEW.length);
+  assert.equal(old.length, shop.FOR_SALE.length - NEW.length - LATER.length);
   assert.ok(NEW.every((k) => !old.includes(k)), 'no new thing for 2.0.5');
   assert.ok(old.includes('pet/fox') && old.includes('hat/crown') && old.includes('emote/dance'), 'what it knows stays');
   assert.equal(keysOf(null).length, old.length, 'a launcher that does not say its version is treated as old');
-  assert.equal(keysOf('2.0.6').length, shop.FOR_SALE.length, 'the owner’s 2.0.6 build before publishing');
+  assert.equal(keysOf('2.0.6').length, shop.FOR_SALE.length - LATER.length, 'the owner’s 2.0.6 build before publishing');
+  assert.equal(keysOf('2.1.1').length, shop.FOR_SALE.length, '… and his 2.1.1 build');
   assert.equal(shop.stateFor(STEVE, { launcher: '2.0.5' }).catalogue.length, old.length);
 
   // the deal of the day: never a waiting thing, on any day – and not one the owner picked
@@ -70,9 +73,13 @@ test('2.0.5 is the published launcher: an older launcher, the deal and the Disco
 
 test('2.0.6 published: everybody gets everything, the picked deal counts', () => {
   publish('2.0.6');
-  assert.equal(keysOf('2.0.5').length, shop.FOR_SALE.length);
-  assert.equal(keysOf(null).length, shop.FOR_SALE.length);
+  assert.equal(LATER.length, 18);
+  assert.ok(!keysOf('2.0.6').some((k) => LATER.includes(k)), 'but the walks and the poses: they wait for 2.1.1');
+  assert.equal(keysOf('2.0.5').length, shop.FOR_SALE.length - LATER.length);
+  assert.equal(keysOf(null).length, shop.FOR_SALE.length - LATER.length);
   assert.deepEqual([shop.dealOf().key, shop.dealOf().picked], ['pet/cat', true]);
   publish('2.0.10');
+  assert.equal(keysOf('2.0.5').length, shop.FOR_SALE.length - LATER.length);
+  publish('2.1.1');
   assert.equal(keysOf('2.0.5').length, shop.FOR_SALE.length);
 });

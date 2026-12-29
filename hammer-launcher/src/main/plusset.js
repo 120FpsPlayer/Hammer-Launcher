@@ -3,7 +3,7 @@
 /**
  * What an active Hammer+ gives (the owner, 27 December: „Hammer+: do tego wszystkie kosmetyki, jakby wszystko, oprócz rzeczy
  * z kodami i limitowanych rzeczy i tytułów”): EVERY look of the Sklep – every cape, wing, hat, pet, piece of clothes, item
- * skin, entrance, graffiti and emote – for as long as it runs. Not in it:
+ * skin, entrance, way of walking, pose, graffiti and emote – for as long as it runs. Not in it:
  *   – titles: they all cost młotki, also with Hammer+ (or are earned by playing) – but for the title „Hammer+” itself
  *     (PLUS_TITLES), which goes with a running Hammer+ and cannot be had in any other way,
  *   – limited editions and items on a code: only who got one has it,
@@ -35,8 +35,8 @@ const path = require('node:path');
 const WARDROBE_SLOTS = Object.freeze(['shirt', 'pants', 'shoes', 'hands', 'neck', 'face', 'back', 'aura']);
 /** Skórki przedmiotów: the items whose look in the hand can change (shield, axe, trident: Hammer Client 3.0.3). */
 const ITEM_SKIN_SLOTS = Object.freeze(['sword', 'pickaxe', 'bow', 'shield', 'axe', 'trident']);
-/** The title over the nickname and the entrance to a server (Hammer Client 3.0.3) – worn, one of each. */
-const STYLE_SLOTS = Object.freeze(['title', 'entrance']);
+/** The title over the nickname and the entrance to a server (Hammer Client 3.0.3), how the player walks and how they stand (launcher 2.1.1) – worn, one of each. */
+const STYLE_SLOTS = Object.freeze(['title', 'entrance', 'walk', 'pose']);
 const LISTS = Object.freeze(['capes', 'wings', 'halo', 'hat', 'pet', 'trail', 'emotes', 'skies', ...ITEM_SKIN_SLOTS, ...STYLE_SLOTS, 'spray', ...WARDROBE_SLOTS]);
 /** The lists that came after 2.0.1: a website from before them names none – the default set of that kind holds until it does. */
 const LATER_LISTS = Object.freeze(['shield', 'axe', 'trident', ...STYLE_SLOTS, 'spray', ...WARDROBE_SLOTS]);

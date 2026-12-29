@@ -113,6 +113,8 @@ test('the website describes the wardrobe, the Hammer+ set and the moods as the s
   const sprayWall = [...styl.matchAll(/styl\/(spray_[a-z]+)\.webp"[^>]*><b>([^<]+)<\/b>/g)].map((m) => [m[1], m[2]]);
   assert.deepEqual(sprayWall, styles.sprays.map((x) => [x.id, x.name]));
   assert.match(styl, new RegExp(`${styles.sprays.length} graffiti na ścianę`));
+  const styled = (slot) => styles.items.filter((x) => x.slot === slot).length;
+  assert.ok(styl.replace(/&nbsp;/g, ' ').includes(`${styled('walk')} sposobów chodzenia i ${styled('pose')} póz`));
   const titleWall = [...styl.matchAll(/styl\/(title_[a-z]+)\.webp"[^>]*alt="([^"]+)"/g)].map((m) => [m[1], m[2]]);
   assert.deepEqual(titleWall.map(([id]) => id), [...things.filter((t) => t.kind === 'title').map((t) => t.key.split('/')[1]), ...earned, ...require('../src/web/codes').PLUS_TITLES]);
   for (const [id, name] of titleWall) assert.equal(name, require('../src/web/codes').NAMES.title[id], id);

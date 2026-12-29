@@ -27,7 +27,7 @@ const ITEM_FILE = path.join(__dirname, '..', 'renderer', 'assets', 'itemskins', 
  */
 const { WARDROBE_SLOTS, ITEM_SKIN_SLOTS, STYLE_SLOTS } = require('./plusset');
 /**
- * Tytuł nad nickiem and Wejście z efektem (Hammer Client 3.0.3) – worn like a cosmetic, with no picture on the figure;
+ * Tytuł nad nickiem and Wejście z efektem (Hammer Client 3.0.3), Chód and Poza (2.1.1) – worn like a cosmetic, with no picture on the figure;
  * and the graffiti, picked in the game. styles.json = { items: [{ id, slot, name, earned? }], sprays: [{ id, name, free? }] }
  * – the website's own lists (hammershop-bot/src/web/codes.js, compared by test/plusset.test.js).
  */
@@ -36,7 +36,7 @@ const SLOTS = ['wings', 'halo', 'hat', 'pet', 'trail', ...WARDROBE_SLOTS, ...ITE
 /** The settings key of each slot (settings.js). */
 const KEYS = {
   wings: 'cosmeticWings', halo: 'cosmeticHalo', hat: 'cosmeticHat', pet: 'cosmeticPet', trail: 'cosmeticTrail', sword: 'cosmeticSword', pickaxe: 'cosmeticPickaxe', bow: 'cosmeticBow',
-  shield: 'cosmeticShield', axe: 'cosmeticAxe', trident: 'cosmeticTrident', title: 'cosmeticTitle', entrance: 'cosmeticEntrance',
+  shield: 'cosmeticShield', axe: 'cosmeticAxe', trident: 'cosmeticTrident', title: 'cosmeticTitle', entrance: 'cosmeticEntrance', walk: 'cosmeticWalk', pose: 'cosmeticPose',
   shirt: 'cosmeticShirt', pants: 'cosmeticPants', shoes: 'cosmeticShoes', hands: 'cosmeticHands', neck: 'cosmeticNeck', face: 'cosmeticFace', back: 'cosmeticBack', aura: 'cosmeticAura',
 };
 
@@ -59,7 +59,7 @@ const seasonOf = (entry) => (Number.isInteger(entry.season) && entry.season > 0 
 
 /**
  * [{ id, slot, name, front, back }] from cosmetics.json, then the item skins [{ id, slot, name, full, frames, frameMs,
- * front: null, back: null }] from itemskins.json and the titles and entrances [{ id, slot, name, earned }] from styles.json
+ * front: null, back: null }] from itemskins.json and the titles, entrances, walks and poses [{ id, slot, name, earned }] from styles.json
  * – what a missing or broken file would give is left out.
  */
 function loadCosmetics(file = FILE, itemFile = file === FILE ? ITEM_FILE : null, styleFile = file === FILE ? STYLE_FILE : null) {
@@ -114,7 +114,7 @@ function loadItemSkins(file) {
   return out;
 }
 
-/** The titles and entrances of styles.json: { id, slot, name, earned?, owner?, plus?, front: null, back: null } – earned: a title nobody sells; owner: „CEO”, for one account only; plus: „Hammer+”, only with a running Hammer+. */
+/** The titles, entrances, ways of walking and poses of styles.json: { id, slot, name, earned?, owner?, plus?, front: null, back: null } – earned: a title nobody sells; owner: „CEO”, for one account only; plus: „Hammer+”, only with a running Hammer+. */
 function loadStyles(file) {
   let raw;
   try {
@@ -138,7 +138,7 @@ const fileOf = (c) => c.file ?? c.id;
 const idsOf = (slot, list = loadCosmetics()) => new Set(list.filter((c) => c.slot === slot).map((c) => c.id));
 
 /**
- * What a player wears, cleaned: { wings, halo, hat, pet, trail, shirt, pants, shoes, hands, neck, face, back, aura, sword, pickaxe, bow, shield, axe, trident, title, entrance } – ids, '' = none; unknown ids count as none. `halo: true` (what
+ * What a player wears, cleaned: { wings, halo, hat, pet, trail, shirt, pants, shoes, hands, neck, face, back, aura, sword, pickaxe, bow, shield, axe, trident, title, entrance, walk, pose } – ids, '' = none; unknown ids count as none. `halo: true` (what
  * launchers before 1.0.3 kept – there was one halo then) is the golden one, 'halo'.
  */
 function cleanLook(look, list = loadCosmetics()) {

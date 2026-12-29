@@ -268,6 +268,7 @@ class EveryModuleTest {
         e.put("tabping", Hammer::tabPing);
         e.put("tabbadge", () -> Hammer.tabBadge(platform.playerUuid(), true) != 0);
         e.put("titles", () -> pl.hammershop.client.core.Titles.on());
+        e.put("moves", () -> pl.hammershop.client.core.Movers.on());
         e.put("overlays", () -> Hammer.lowFire() > 0 || Hammer.hidePumpkin() || Hammer.hideVignette());
         e.put("outline", () -> Hammer.outlineColor(0x66000000) != 0x66000000);
         e.put("hitcolor", () -> Hammer.hitTint(0xB2FF0000) != 0xB2FF0000); // (that is the game's own red)

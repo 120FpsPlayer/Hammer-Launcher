@@ -190,7 +190,7 @@ function plus(x) {
   c.addTextDisplayComponents(
     text(
       `### ${x.E('sparkles')} Co dostajesz od razu\n` +
-        `> ${x.E('crown')} **Cała szafa ze Sklepu** – peleryny (też ruchome), ubrania, skrzydła, aureole, aury, czapki, zwierzaki, smugi, emotki, wejścia z efektem, graffiti i skórki przedmiotów – nosisz wszystko, dopóki Hammer+ działa, a do tego masz wszystkie nieba w grze (osobno są tylko tytuły, edycje limitowane i rzeczy na kod)\n` +
+        `> ${x.E('crown')} **Cała szafa ze Sklepu** – peleryny (też ruchome), ubrania, skrzydła, aureole, aury, czapki, zwierzaki, smugi, emotki, wejścia z efektem, chód i pozy, graffiti i skórki przedmiotów – nosisz wszystko, dopóki Hammer+ działa, a do tego masz wszystkie nieba w grze (osobno są tylko tytuły, edycje limitowane i rzeczy na kod)\n` +
         `> ${x.E('trophy')} **Złota ścieżka w Sezonie** – co miesiąc 30 poziomów za samo granie i nagroda na każdym; co odbierzesz, zostaje na zawsze\n` +
         `> ${x.E('mlotek')} **10 młotków codziennie** za darmo i **50% taniej w Sklepie** – co kupisz za młotki, zostaje na zawsze, także bez Hammer+\n` +
         `> ${x.E('brush')} Motywy launchera z ruchomym tłem (np. Nether i End), własne kolory i tła, własne tło menu w grze\n` +
@@ -233,7 +233,7 @@ function shop(x) {
         `> ${x.E('crown')} Peleryny (też ruchome), skrzydła, aureole, aury, czapki i zwierzaki\n` +
         `> ${x.E('brush')} **Własną pelerynę** – Kreator peleryny i peleryna z Twojego obrazka: każde kupujesz raz (z Hammer+ masz oba w cenie)\n` +
         `> ${x.E('sparkles')} Smugi za postacią, emotki (też **w duecie**) i skórki miecza, kilofa, łuku, tarczy, siekiery i trójzębu\n` +
-        `> ${x.E('star')} **Tytuły** nad nickiem, **wejścia z efektem** i **graffiti** na ścianach\n` +
+        `> ${x.E('star')} **Tytuły** nad nickiem, **wejścia z efektem**, **chód i pozy** oraz **graffiti** na ścianach\n` +
         `> ${x.E('diamond')} **Tylko w Sklepie** – peleryny z obrazka, skórki i limitowane sztuki z numerem\n` +
         `> ${x.E('clock')} **Edycje limitowane** – do zdobycia tylko do podanej daty; potem mają je tylko ci, którzy zdążyli (co teraz trwa: ${x.ch('offers')})\n` +
         `> ${x.E('check')} Kupiona rzecz zostaje na Twoim koncie Minecraft na zawsze i działa bez Hammer+ – widzą ją gracze z Hammer Client\n` +
@@ -284,7 +284,7 @@ function faq(x) {
   const plusQa = [
     ['Co daje Hammer+?', `Wygląd i wygodę – bez przewagi w grze: nosisz wszystkie peleryny, ubrania, dodatki, emotki i skórki przedmiotów ze Sklepu, dopóki Hammer+ działa (bez tytułów i edycji limitowanych), masz złotą ścieżkę w Sezonie i 10 młotków dziennie. Wszystko opisaliśmy na ${x.ch('plus')}.`],
     ['Jak kupić Hammer+ albo młotki?', 'W launcherze: **Sklep → „Hammer+ i młotki”**. Hammer+ kupisz na czas albo jako **subskrypcję co miesiąc** (także w zestawie z młotkami) – anulujesz ją w każdej chwili w launcherze. Płacisz online przez Stripe, a cenę widzisz przed zapłatą.'],
-    ['Czym są młotki 🔨?', 'Walutą Sklepu w launcherze. Kupujesz za nie ubrania, peleryny, skrzydła, aureole, aury, czapki, zwierzaki, smugi, emotki, tytuły nad nickiem, wejścia z efektem, graffiti i skórki przedmiotów – po jednej rzeczy, na zawsze, także bez Hammer+. Młotki i zakupy są przypisane do konta Minecraft.'],
+    ['Czym są młotki 🔨?', 'Walutą Sklepu w launcherze. Kupujesz za nie ubrania, peleryny, skrzydła, aureole, aury, czapki, zwierzaki, smugi, emotki, tytuły nad nickiem, wejścia z efektem, chód i pozy, graffiti i skórki przedmiotów – po jednej rzeczy, na zawsze, także bez Hammer+. Młotki i zakupy są przypisane do konta Minecraft.'],
     ['Co to jest Sezon?', 'Co miesiąc 30 nowych poziomów w launcherze (**Sklep → „Sezon”**). Wbijasz je samym graniem – najwyżej kilka dziennie. Na części poziomów każdy ma nagrodę za darmo, a z Hammer+ nagroda jest na każdym. Rzeczy z sezonu da się zdobyć tylko w jego miesiącu; co wbijesz, zostaje na zawsze.'],
     ['Mam kod – gdzie go wpisać?', 'W launcherze, w **„Mam kod”** – kod z giveawayu, konkursu albo od nas. Działa na koncie Minecraft, dla którego go wystawiono, więc to konto musi być wybrane w launcherze.'],
     ['Jak dostać Hammer+ albo młotki za darmo?', `Zaproś znajomych: na stronie launchera (strona **Polecaj**) masz swój link – ${REFERRAL}. Klikaj też **Dołącz** pod giveawayami na ${x.ch('giveaways')}.`],
@@ -668,7 +668,7 @@ function client(x) {
         `> ${x.E('music')} **H** – koło emotek, także **w duecie** (drugi gracz przyjmuje zaproszenie pod **U**) · **Z** – reakcje nad głową · **V** – graffiti na ścianie\n` +
         `> ${x.E('gear')} Edytor HUD (uchwyty, przyciąganie, siatka, Ctrl+Z), minimapa, waypointy, punkt śmierci, kalkulator w czacie, tryb streamera, tryb AFK i dużo więcej\n` +
         `### ${x.E('crown')} Twój wygląd w grze\n` +
-        '> Ubrania (koszulki, spodnie, buty), rzeczy na twarz i na plecy, peleryny (też z **Kreatora peleryny**), skrzydła, aureole, aury, czapki, zwierzaki, smugi, tytuł nad nickiem, wejście z efektem, graffiti i skórki przedmiotów – widzą je wszyscy gracze z Hammer Client, a na liście graczy (Tab) masz znaczek **H** albo **H+**\n' +
+        '> Ubrania (koszulki, spodnie, buty), rzeczy na twarz i na plecy, peleryny (też z **Kreatora peleryny**), skrzydła, aureole, aury, czapki, zwierzaki, smugi, tytuł nad nickiem, wejście z efektem, chód i pozę, graffiti i skórki przedmiotów – widzą je wszyscy gracze z Hammer Client, a na liście graczy (Tab) masz znaczek **H** albo **H+**\n' +
         `-# Wygląd wybierasz w launcherze na stronie **Szafa**, a kupujesz w **Sklepie** (${x.ch('plus')}). Każdy klawisz zmienisz w panelu: **Ustawienia → Klawisze**.`,
     ),
   );

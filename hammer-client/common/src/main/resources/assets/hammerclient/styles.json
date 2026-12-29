@@ -1,5 +1,5 @@
 {
-  "//": "Titles, entrances, graffiti and pet tricks of Hammer Client 3.0.3 – the same lists as the website (hammershop-bot/src/web/codes.js, ingame.js), kept equal by its tests; plus: the first four sold ones of a kind are Hammer+’s default set.",
+  "//": "Titles, entrances, ways of walking, poses, graffiti and pet tricks of Hammer Client – the same lists as the website (hammershop-bot/src/web/codes.js, ingame.js), kept equal by its tests; plus: the first four sold ones of a kind are Hammer+’s default set.",
   "title": {
     "sold": [
       "title_pvpking",
@@ -53,6 +53,28 @@
     "entrance_iceburst",
     "entrance_firepillar",
     "entrance_glitch"
+  ],
+  "walk": [
+    "walk_ninja",
+    "walk_king",
+    "walk_zombie",
+    "walk_cool",
+    "walk_robot",
+    "walk_tiptoe",
+    "walk_skip",
+    "walk_soldier",
+    "walk_penguin",
+    "walk_plane"
+  ],
+  "pose": [
+    "pose_crossed",
+    "pose_relax",
+    "pose_back",
+    "pose_think",
+    "pose_guard",
+    "pose_beat",
+    "pose_salute",
+    "pose_shy"
   ],
   "spray": {
     "free": [

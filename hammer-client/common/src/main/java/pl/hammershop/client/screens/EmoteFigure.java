@@ -57,6 +57,12 @@ final class EmoteFigure {
         float[] rig = new float[EmoteRig.SIZE];
         EmoteRig.stand(rig);
         EmoteRig.apply(pose, rig);
+        joints(d, rig, x, y, height, yaw, look, alpha);
+    }
+
+    /** The same with the joints already in place ({@link EmoteRig}). */
+    static void joints(Draw d, float[] rig, float x, float y, float height, float yaw, Look look, float alpha) {
+        if (alpha <= 0.004f) return;
         float[][] rot = new float[6][3];
         float[][] piv = new float[6][3];
         for (int i = 0; i < 6; i++) {

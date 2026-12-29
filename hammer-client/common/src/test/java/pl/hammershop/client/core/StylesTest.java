@@ -55,9 +55,9 @@ class StylesTest {
 
     @Test
     void wornOnlyWithHammerPlusSetOrOwned() throws Exception {
-        String look = "\"cosmetics\":{\"title\":\"title_pvpking\",\"entrance\":\"entrance_glitch\"}";
+        String look = "\"cosmetics\":{\"title\":\"title_pvpking\",\"entrance\":\"entrance_glitch\",\"walk\":\"walk_ninja\",\"pose\":\"pose_think\"}";
         Config c = launcher("{" + look + ",\"plusSet\":{\"title\":[\"title_pvpking\"],\"spray\":[\"spray_crown\"]},\"unlocked\":{\"spray\":[\"spray_wolf\"]}}");
-        assertEquals(Map.of("title", "title_pvpking", "entrance", "entrance_glitch"), c.styles);
+        assertEquals(Map.of("title", "title_pvpking", "entrance", "entrance_glitch", "walk", "walk_ninja", "pose", "pose_think"), c.styles);
         assertNull(Styles.own(c, Styles.TITLE, false));
         assertNull(Styles.own(c, Styles.TITLE, true), "a title is bought or earned, Hammer+ never lends one – whatever the set says (the owner, 27 December)");
         assertEquals("title_pvpking", Styles.own(launcher("{" + look + ",\"unlocked\":{\"title\":[\"title_pvpking\"]}}"), Styles.TITLE, false));
@@ -65,7 +65,12 @@ class StylesTest {
         assertEquals("entrance_glitch", Styles.own(launcher("{" + look + ",\"unlocked\":{\"entrance\":[\"entrance_glitch\"]}}"), Styles.ENTRANCE, false));
         assertEquals(List.of(true, false, true, true, false), List.of(Styles.maySpray(c, "spray_gg", false), Styles.maySpray(c, "spray_crown", false),
                 Styles.maySpray(c, "spray_crown", true), Styles.maySpray(c, "spray_wolf", false), Styles.maySpray(c, "spray_duck", true)));
-        assertTrue(launcher("{\"cosmetics\":{\"title\":\"title_nowszy\",\"entrance\":5}}").styles.isEmpty(), "a newer title is left out");
+        assertTrue(launcher("{\"cosmetics\":{\"title\":\"title_nowszy\",\"entrance\":5,\"walk\":\"pose_think\",\"pose\":\"pose_nowsza\"}}").styles.isEmpty(), "a newer title is left out");
+        // a way of walking and a pose: with Hammer+ or bought, like the entrance
+        assertEquals("walk_ninja", Styles.own(launcher("{" + look + "}"), Styles.WALK, true));
+        assertNull(Styles.own(launcher("{" + look + "}"), Styles.WALK, false));
+        assertNull(Styles.own(launcher("{" + look + ",\"plusSet\":{\"walk\":[\"walk_king\"]}}"), Styles.WALK, true), "not in the set of Hammer+");
+        assertEquals("pose_think", Styles.own(launcher("{" + look + ",\"unlocked\":{\"pose\":[\"pose_think\"]}}"), Styles.POSE, false));
     }
 
     @Test
@@ -104,9 +109,9 @@ class StylesTest {
     @Test
     void othersWearWhatTheWebsiteSays() {
         String id = "c".repeat(32);
-        JsonObject look = Json.parse("{\"title\":\"title_og\",\"wings\":\"angel\"}").getAsJsonObject();
+        JsonObject look = Json.parse("{\"title\":\"title_og\",\"wings\":\"angel\",\"walk\":\"walk_king\"}").getAsJsonObject();
         Styles.accept(id, look);
-        assertEquals(Map.of("title", "title_og"), Styles.others(id));
+        assertEquals(Map.of("title", "title_og", "walk", "walk_king"), Styles.others(id));
         Styles.accept(id, null);
         assertEquals(Map.of(), Styles.others(id));
     }

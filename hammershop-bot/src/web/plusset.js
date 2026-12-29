@@ -4,7 +4,7 @@
  * What an active Hammer+ lends – the one place that says it (the owner's decision, 27 December: „wszystkie kosmetyki, oprócz
  * tych rzeczy z kodami i limitowanych rzeczy i tytułów … i to zostaje tylko dopóki masz ten Hammer+ aktywny”): every look of
  * the catalogue – every cape (moving ones too), wings, the whole wardrobe, item skins, emotes (for two as well),
- * entrances, graffiti – while Hammer+ runs, „Hammer+ na zawsze” included.
+ * entrances, ways of walking, poses, graffiti – while Hammer+ runs, „Hammer+ na zawsze” included.
  *
  * Never in it, whatever the switches say:
  *   · titles – they all cost młotki, also with Hammer+ (the earned ones and „CEO” have their own ways: src/web/titles.js).
@@ -87,6 +87,9 @@ const DEFAULT_KEYS = Object.freeze([
   'entrance/entrance_lightning', 'entrance/entrance_portal', 'entrance/entrance_fireworks', 'entrance/entrance_confetti', 'entrance/entrance_hammerfall',
   'entrance/entrance_meteor', 'entrance/entrance_smoke', 'entrance/entrance_beam', 'entrance/entrance_blossom', 'entrance/entrance_iceburst',
   'entrance/entrance_firepillar', 'entrance/entrance_glitch',
+  'walk/walk_ninja', 'walk/walk_king', 'walk/walk_zombie', 'walk/walk_cool', 'walk/walk_robot', 'walk/walk_tiptoe', 'walk/walk_skip', 'walk/walk_soldier',
+  'walk/walk_penguin', 'walk/walk_plane',
+  'pose/pose_crossed', 'pose/pose_relax', 'pose/pose_back', 'pose/pose_think', 'pose/pose_guard', 'pose/pose_beat', 'pose/pose_salute', 'pose/pose_shy',
   'spray/spray_crown', 'spray/spray_flame', 'spray/spray_skull', 'spray/spray_dragon', 'spray/spray_heart', 'spray/spray_bolt', 'spray/spray_swords', 'spray/spray_ghost',
   'spray/spray_alien', 'spray/spray_rocket', 'spray/spray_pizza', 'spray/spray_rose', 'spray/spray_eye', 'spray/spray_bigwave', 'spray/spray_wolf', 'spray/spray_kitty',
   'spray/spray_duck', 'spray/spray_lol', 'spray/spray_rip', 'spray/spray_boom',
@@ -111,7 +114,7 @@ const MAX_PERCENT = 90;
 /** The lists of the launcher's and the mod's `unlocked` shape, by the catalogue's kind. */
 const SHAPE = Object.freeze({
   cape: 'capes', wings: 'wings', halo: 'halo', hat: 'hat', pet: 'pet', trail: 'trail', emote: 'emotes', sky: 'skies', sword: 'sword', pickaxe: 'pickaxe', bow: 'bow',
-  shield: 'shield', axe: 'axe', trident: 'trident', title: 'title', entrance: 'entrance', spray: 'spray',
+  shield: 'shield', axe: 'axe', trident: 'trident', title: 'title', entrance: 'entrance', walk: 'walk', pose: 'pose', spray: 'spray',
   shirt: 'shirt', pants: 'pants', shoes: 'shoes', hands: 'hands', neck: 'neck', face: 'face', back: 'back', aura: 'aura',
 });
 
@@ -141,7 +144,7 @@ function percent() {
 
 /**
  * The set now in the `unlocked` shape of the launcher and Hammer Client: { capes, wings, halo, hat, pet, trail,
- * emotes, skies, sword, pickaxe, bow, shield, axe, trident, title, entrance, spray, shirt, pants, shoes, hands, neck,
+ * emotes, skies, sword, pickaxe, bow, shield, axe, trident, title, entrance, walk, pose, spray, shirt, pants, shoes, hands, neck,
  * face, back, aura } – the keys given (the catalogue's) decide what can be in it.
  */
 function unlockedShape(keys) {

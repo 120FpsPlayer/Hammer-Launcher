@@ -1765,13 +1765,17 @@ public final class FabricPlatform implements Platform, Game {
         return pl.hammershop.client.core.Emotes.of(self ? null : entry(player).uuid, self);
     }
 
-    /** After the player model was posed by the game (EmoteMixin): the emote of that player, if one plays, on top. */
-    public static void emotePose(net.minecraft.client.model.HumanoidModel<?> model, int entityId) {
+    /**
+     * After the player model was posed by the game (EmoteMixin): the way that player walks or stands ({@link #movePose}) and
+     * the emote, if one plays, on top. limb, speed: the game's walking counter and how fast it runs; right, left: what the
+     * game has the arms do.
+     */
+    public static void emotePose(net.minecraft.client.model.HumanoidModel<?> model, int entityId, float limb, float speed, net.minecraft.client.model.HumanoidModel.ArmPose right, net.minecraft.client.model.HumanoidModel.ArmPose left) {
         var level = mc().level;
-        if (level != null && level.getEntity(entityId) instanceof net.minecraft.client.player.AbstractClientPlayer player) emotePose(model, player);
+        if (level != null && level.getEntity(entityId) instanceof net.minecraft.client.player.AbstractClientPlayer player) emotePose(model, player, limb, speed, right, left);
     }
 
-    public static void emotePose(net.minecraft.client.model.HumanoidModel<?> model, net.minecraft.client.player.AbstractClientPlayer player) {
+    public static void emotePose(net.minecraft.client.model.HumanoidModel<?> model, net.minecraft.client.player.AbstractClientPlayer player, float limb, float speed, net.minecraft.client.model.HumanoidModel.ArmPose right, net.minecraft.client.model.HumanoidModel.ArmPose left) {
         //#if MC < 1.21.2
         // the game does not put these back each frame on this version, and the model is shared by every player
         model.head.x = 0;
@@ -1786,6 +1790,7 @@ public final class FabricPlatform implements Platform, Game {
         if (ready && !emoteFailed) {
             try {
                 pl.hammershop.client.core.Emotes.Playing emote = emoteOf(player);
+                if (pl.hammershop.client.core.Movers.on()) movePose(model, player, limb, speed, right, left, emote != null);
                 if (emote != null && pl.hammershop.client.core.Emotes.poseAt(emote, System.currentTimeMillis(), EMOTE)) {
                     if (emote.duo()) faceThePartner(player, emote);
                     applyEmote(model, EMOTE);
@@ -1861,19 +1866,65 @@ public final class FabricPlatform implements Platform, Game {
      */
     static void applyEmote(net.minecraft.client.model.HumanoidModel<?> m, float[] o) {
         if (!(o[pl.hammershop.client.core.Emotes.WEIGHT] > 0)) return;
-        joints(m.head, pl.hammershop.client.core.EmoteRig.HEAD, false);
-        joints(m.body, pl.hammershop.client.core.EmoteRig.BODY, false);
-        joints(m.rightArm, pl.hammershop.client.core.EmoteRig.RIGHT_ARM, false);
-        joints(m.leftArm, pl.hammershop.client.core.EmoteRig.LEFT_ARM, false);
-        joints(m.rightLeg, pl.hammershop.client.core.EmoteRig.RIGHT_LEG, false);
-        joints(m.leftLeg, pl.hammershop.client.core.EmoteRig.LEFT_LEG, false);
+        rig(m, false);
         pl.hammershop.client.core.EmoteRig.apply(o, RIG);
-        joints(m.head, pl.hammershop.client.core.EmoteRig.HEAD, true);
-        joints(m.body, pl.hammershop.client.core.EmoteRig.BODY, true);
-        joints(m.rightArm, pl.hammershop.client.core.EmoteRig.RIGHT_ARM, true);
-        joints(m.leftArm, pl.hammershop.client.core.EmoteRig.LEFT_ARM, true);
-        joints(m.rightLeg, pl.hammershop.client.core.EmoteRig.RIGHT_LEG, true);
-        joints(m.leftLeg, pl.hammershop.client.core.EmoteRig.LEFT_LEG, true);
+        rig(m, true);
+    }
+
+    private static final pl.hammershop.client.core.Movers.Seen SEEN = new pl.hammershop.client.core.Movers.Seen();
+
+    /**
+     * „Chód” and „Poza” ({@link pl.hammershop.client.core.Movers}): what the game says about this player goes in, the joints
+     * come back moved. The arm of a blow, a bow, a shield, a meal, a loaded crossbow or a spear is told apart by the game's own
+     * words for it, so that arm stays the game's.
+     */
+    private static void movePose(net.minecraft.client.model.HumanoidModel<?> m, net.minecraft.client.player.AbstractClientPlayer p, float limb, float speed, net.minecraft.client.model.HumanoidModel.ArmPose right, net.minecraft.client.model.HumanoidModel.ArmPose left, boolean emote) {
+        boolean self = p == mc().player;
+        String who = self ? INSTANCE.playerUuid() : entry(p).uuid;
+        pl.hammershop.client.core.Movers.Seen s = SEEN;
+        s.limb = limb;
+        s.speed = Math.min(1, Math.abs(speed));
+        s.bodyYaw = p.yBodyRot;
+        s.sprinting = p.isSprinting();
+        s.grounded = grounded(p);
+        s.hurt = p.hurtTime > 0;
+        s.upright = !emote && p.getPose() == net.minecraft.world.entity.Pose.STANDING && p.getSwimAmount(1) <= 0 && !p.isPassenger() && !p.onClimbable()
+            && !p.isFallFlying() && !p.isAutoSpinAttack() && !p.isSpectator() && p.deathTime <= 0;
+        boolean leftHanded = p.getMainArm() == net.minecraft.world.entity.HumanoidArm.LEFT;
+        s.rightHolds = right != net.minecraft.client.model.HumanoidModel.ArmPose.EMPTY;
+        s.leftHolds = left != net.minecraft.client.model.HumanoidModel.ArmPose.EMPTY;
+        boolean both = right.isTwoHanded() || left.isTwoHanded();
+        s.rightBusy = both || s.rightHolds && right != net.minecraft.client.model.HumanoidModel.ArmPose.ITEM;
+        s.leftBusy = both || s.leftHolds && left != net.minecraft.client.model.HumanoidModel.ArmPose.ITEM;
+        // a blow, a dig, a block placed; a meal has no arm pose of its own
+        //#if MC >= 26.3
+        boolean swings = p.isSwinging();
+        var swing = p.getCurrentSwing();
+        boolean offHand = swing != null && swing.hand() == net.minecraft.world.InteractionHand.OFF_HAND;
+        //#else
+        boolean swings = p.swinging || p.attackAnim > 0;
+        boolean offHand = p.swingingArm == net.minecraft.world.InteractionHand.OFF_HAND;
+        //#endif
+        if (swings) {
+            if (offHand == leftHanded) s.rightBusy = true;
+            else s.leftBusy = true;
+        }
+        if (p.isUsingItem()) {
+            if ((p.getUsedItemHand() == net.minecraft.world.InteractionHand.OFF_HAND) == leftHanded) s.rightBusy = true;
+            else s.leftBusy = true;
+        }
+        rig(m, false);
+        if (pl.hammershop.client.core.Movers.pose(who, self, s, System.currentTimeMillis(), RIG)) rig(m, true);
+    }
+
+    /** The whole model into the rig (store = false) or back out of it. */
+    private static void rig(net.minecraft.client.model.HumanoidModel<?> m, boolean store) {
+        joints(m.head, pl.hammershop.client.core.EmoteRig.HEAD, store);
+        joints(m.body, pl.hammershop.client.core.EmoteRig.BODY, store);
+        joints(m.rightArm, pl.hammershop.client.core.EmoteRig.RIGHT_ARM, store);
+        joints(m.leftArm, pl.hammershop.client.core.EmoteRig.LEFT_ARM, store);
+        joints(m.rightLeg, pl.hammershop.client.core.EmoteRig.RIGHT_LEG, store);
+        joints(m.leftLeg, pl.hammershop.client.core.EmoteRig.LEFT_LEG, store);
     }
 
     /** A model part's place and rotation into the rig (store = false) or back out of it. */

@@ -1395,6 +1395,8 @@ textarea.input.prose{font-family:inherit;font-size:13.5px;line-height:1.5}
 .cg-pic .shop-sky{width:100%;height:100%;object-fit:cover}
 .cg-pic .shop-emote{width:44px;height:44px}
 .cg-pic .shop-emote svg.i{width:20px;height:20px}
+.cg-pic .shop-emote.has-fig{width:56px;height:56px} /* (a walk, a pose: the figure alone – there is no room for its mark) */
+.cg-pic .shop-emote.has-fig>svg.i,.cg-pic .shop-emote.has-fig:before{display:none}
 .cg-pic .isk-pic{width:50px;height:50px}
 .cg-pic .cape-view{height:52px}
 .cg-pic .skin-view{height:54px;width:auto}

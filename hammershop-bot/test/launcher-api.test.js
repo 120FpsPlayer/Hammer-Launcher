@@ -407,7 +407,7 @@ test('moving capes and cosmetics (Hammer+): others see them next to the cape –
   const ids = (slot) => theirs(slot, mod.items.filter((i) => i.slot === slot).map((i) => i.id));
   // … and the item skins as Hammer Client's itemskins.json lists them (hammer-client/tools/gen_itemskins.py writes it)
   const skins = JSON.parse(require('node:fs').readFileSync(require('node:path').join(__dirname, '../../hammer-client/common/src/main/resources/assets/hammerclient/itemskins.json'), 'utf8'));
-  // … and the titles and entrances as its styles.json lists them
+  // … and the titles, entrances, walks and poses as its styles.json lists them
   const styles = JSON.parse(require('node:fs').readFileSync(require('node:path').join(__dirname, '../../hammer-client/common/src/main/resources/assets/hammerclient/styles.json'), 'utf8'));
   const wardrobe = Object.fromEntries(codes.WARDROBE_SLOTS.map((slot) => [slot, ids(slot)]));
   assert.deepEqual(codes.WARDROBE_SLOTS, ['shirt', 'pants', 'shoes', 'hands', 'neck', 'face', 'back', 'aura']);
@@ -415,7 +415,7 @@ test('moving capes and cosmetics (Hammer+): others see them next to the cape –
   const slotOf = (slot) => (slot === 'haloStyle' ? 'halo' : slot);
   assert.deepEqual(Object.fromEntries(Object.entries(launcher.COSMETICS).map(([slot, list]) => [slot, without(slotOf(slot), list)])), {
     wings: ids('wings'), hat: ids('hat'), pet: ids('pet'), haloStyle: ids('halo'), trail: theirs('trail', mod.trails.map((x) => x.id)), ...Object.fromEntries(codes.ITEM_SKIN_SLOTS.map((slot) => [slot, theirs(slot, skins[slot])])),
-    title: [...theirs('title', styles.title.sold), ...styles.title.earned, ...styles.title.owner, ...styles.title.plus], entrance: theirs('entrance', styles.entrance), ...wardrobe,
+    title: [...theirs('title', styles.title.sold), ...styles.title.earned, ...styles.title.owner, ...styles.title.plus], entrance: theirs('entrance', styles.entrance), walk: styles.walk, pose: styles.pose, ...wardrobe,
   });
   // every one of them has a Polish name, and no id stands in two slots (the mod and the launcher's pictures go by id – a
   // season's by slot and id: „s1phoenix” is a cape, wings and a pet)

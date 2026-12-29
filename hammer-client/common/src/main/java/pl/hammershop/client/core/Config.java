@@ -147,7 +147,7 @@ public final class Config {
     public transient Map<String, String> worn = Map.of();
     /** Item skins picked in the launcher, slot → id ("sword" → "sword_fire"): worn with Hammer+ or when owned – see ItemSkins.own. */
     public transient Map<String, String> itemSkins = Map.of();
-    /** The title over the nickname and the entrance picked in the launcher, slot → id ({@link Styles#WORN}): worn like the item skins – see Styles.own. */
+    /** The title over the nickname, the entrance, the way of walking and the pose picked in the launcher, slot → id ({@link Styles#WORN}): worn like the item skins – see Styles.own. */
     public transient Map<String, String> styles = Map.of();
     /** „Przekuwanie”: how the things worn now were reforged, slot → colour, glow, specks, letters – see Forge.of. */
     public transient Map<String, Forge.Mark> forge = Map.of();
@@ -525,13 +525,14 @@ public final class Config {
     /**
      * … and the slots of the item skins ("sword", "pickaxe", "bow" – see {@link ItemSkins}): ids as in itemskins.json;
      * and the wardrobe's ({@link Cosmetics#WORN_SLOTS}: "shirt", "pants", "shoes", "hands", "neck", "back", "face", "aura");
-     * and {@link Styles}' ("title", "entrance", "spray").
+     * and {@link Styles}' ("title", "entrance", "walk", "pose", "spray").
      */
     private static List<String> withItemSkins(List<String> slots) {
         List<String> out = new java.util.ArrayList<>(slots);
         out.addAll(ItemSkins.SLOTS);
         out.addAll(Cosmetics.WORN_SLOTS);
-        out.addAll(List.of(Styles.TITLE, Styles.ENTRANCE, Styles.SPRAY));
+        out.addAll(Styles.WORN);
+        out.add(Styles.SPRAY);
         return List.copyOf(out);
     }
     /** At most this many ids per slot are read – the rest of a list that long is left out. */

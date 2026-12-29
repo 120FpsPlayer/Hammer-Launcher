@@ -178,7 +178,7 @@ class EmoteBakeTest {
         return frames;
     }
 
-    private static int[] quantise(float[] rig) {
+    static int[] quantise(float[] rig) {
         int[] q = new int[EmoteRig.SIZE];
         for (int k = 0; k < EmoteRig.SIZE; k++) {
             if (k % 6 < 3) {
@@ -194,7 +194,7 @@ class EmoteBakeTest {
     }
 
     /** {"k":[first frame],"c":[numbers that change],"d":"those of every frame, 16 bits each, base64"} */
-    private static void rig(StringBuilder out, int[][] frames) {
+    static void rig(StringBuilder out, int[][] frames) {
         List<Integer> moving = new ArrayList<>();
         for (int k = 0; k < EmoteRig.SIZE; k++) {
             for (int[] f : frames) {
@@ -244,7 +244,7 @@ class EmoteBakeTest {
     }
 
     /** Every frame of a rig, all 36 numbers. */
-    private static int[][] frames(JsonObject rig) {
+    static int[][] frames(JsonObject rig) {
         JsonArray k = rig.getAsJsonArray("k");
         JsonArray c = rig.getAsJsonArray("c");
         byte[] raw = Base64.getDecoder().decode(rig.get("d").getAsString());

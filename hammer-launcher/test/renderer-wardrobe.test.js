@@ -39,9 +39,9 @@ const walks = [];
 const ui = (name, walk) => walks.push([name, walk]);
 
 /** The launcher's window on the fake launcher; an error in the page's console fails the test. webgl: false – a computer that has none. */
-async function withLauncher({ patch = null, width = 1366, height = 768, lang = 'pl', webgl = true } = {}, walk) {
+async function withLauncher({ patch = null, width = 1366, height = 768, lang = 'pl', webgl = true, reducedMotion = null } = {}, walk) {
   if (!webgl) flat ??= await chromium.launch({ args: ['--disable-gpu', '--disable-webgl', '--disable-webgl2', '--disable-3d-apis'] });
-  const page = await (webgl ? browser : flat).newPage({ viewport: { width, height } });
+  const page = await (webgl ? browser : flat).newPage({ viewport: { width, height }, ...(reducedMotion && { reducedMotion }) });
   page.setDefaultTimeout(30000);
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -202,7 +202,7 @@ ui('Szafa → Efekty → Tytuł: a title is bought and stands over the nickname,
     await until(() => !document.querySelector('.modal') && document.querySelector('.wd-tile.on[data-thing="title/title_ninja"]') && !document.querySelector('.ttl-goal.on'));
     // graffiti: four free ones, used in the game
     await page.locator('.wd-tab[data-tab="styles"]').click();
-    assert.deepEqual(await page.locator('.wd-place').evaluateAll((b) => b.map((x) => [x.dataset.slot, x.innerText])), [['spray', 'Graffiti'], ['emote', 'Emotki']]);
+    assert.deepEqual(await page.locator('.wd-place').evaluateAll((b) => b.map((x) => [x.dataset.slot, x.innerText])), [['walk', 'Chód'], ['pose', 'Poza'], ['spray', 'Graffiti'], ['emote', 'Emotki']]);
     await page.locator('.wd-place[data-slot="spray"]').click();
     await until(() => document.querySelectorAll('.wd-tile.k-spray:not(.locked)').length === 4);
     await page.locator(thing('spray/spray_gg')).click();
@@ -220,6 +220,84 @@ ui('Szafa → Efekty → Tytuł: a title is bought and stands over the nickname,
     await page.locator('.wd-code').click();
     await page.locator('.codes-card').waitFor();
     assert.equal(await page.locator('.code-item').count(), 0);
+  });
+});
+
+ui('Szafa → Styl: a walk and a pose are seen on the own figure – under the mouse at once, worn from then on; an outfit keeps them; the Sklep shows them moving', async () => {
+  await withLauncher({}, async ({ page, nav, until }) => {
+    const moves = () => page.evaluate(() => HS.figure3d.debug().stages.map((s) => s.moves));
+    await nav('Szafa');
+    await page.locator('.wd-tab[data-tab="styles"]').click();
+    await page.locator('.wd-place[data-slot="walk"]').click();
+    const n = (slot) => sold(STYLES.items, slot).length;
+    assert.deepEqual([n('walk'), n('pose')], [10, 8]);
+    await until((k) => document.querySelectorAll('.wd-tile.k-emote.locked').length === k && document.querySelectorAll('.wd-tile .hemote-ico.has-fig canvas').length === k, n('walk'));
+    await until(() => HS.figure3d.debug().stages[0]?.moves === 'show');
+    // under the mouse: the figure walks like that; away again: it stands
+    await page.locator(thing('walk/walk_zombie')).hover();
+    await until(() => HS.figure3d.debug().stages[0].moves === 'walk_zombie');
+    await page.locator('.wd-tabs').hover();
+    await until(() => HS.figure3d.debug().stages[0].moves === 'show');
+    // with Hammer+ it is put on with a click: a few steps, and then it stands as before
+    await page.evaluate(() => window.__plus(true));
+    await nav('Graj');
+    await nav('Szafa');
+    await until(() => document.querySelectorAll('.wd-tile.k-emote:not(.locked)').length >= 10);
+    await page.locator(thing('walk/walk_king')).click();
+    await until(() => document.querySelector('.wd-tile.on[data-thing="walk/walk_king"]') && document.querySelector('.wd-worn[data-worn="walk"]'));
+    assert.equal(await page.evaluate(async () => (await hs.plus.cosmetics()).walk), 'walk_king');
+    await page.locator('.wd-place[data-slot="pose"]').click();
+    await page.locator(thing('pose/pose_think')).click();
+    await until(() => document.querySelector('.wd-tile.on[data-thing="pose/pose_think"]') && document.querySelector('.wd-worn[data-worn="pose"]'));
+    await page.locator('.wd-tabs').hover();
+    await until(() => HS.figure3d.debug().stages[0].moves === 'pose_think'); // (the steps of the king are over)
+    // a hat under the mouse is looked at on a plain figure, and the pose comes back
+    await page.locator('.wd-tab[data-tab="extras"]').click();
+    await page.locator('.wd-place[data-slot="hat"]').click();
+    await page.locator(thing('hat/crown')).hover();
+    await until(() => HS.figure3d.debug().stages[0].moves === 'show' && HS.figure3d.debug().stages[0].wears.includes('hat/crown'));
+    await page.locator('.wd-tabs').hover();
+    await until(() => HS.figure3d.debug().stages[0].moves === 'pose_think');
+    // an outfit holds both
+    await page.locator('.wd-save-btn').click();
+    await page.locator('.modal .input').fill('Król');
+    await page.locator('.modal .btn.primary').click();
+    await until(() => [...document.querySelectorAll('.k-outfit b')].some((b) => b.textContent === 'Król'));
+    for (const slot of ['walk', 'pose']) {
+      await page.locator(`.wd-worn[data-worn="${slot}"]`).hover();
+      await page.locator(`.wd-worn[data-worn="${slot}"] .wd-worn-off`).click();
+      await until((s) => !document.querySelector(`.wd-worn[data-worn="${s}"]`), slot);
+    }
+    await until(() => HS.figure3d.debug().stages[0].moves === 'show');
+    await page.locator('.k-outfit', { hasText: 'Król' }).locator('.btn.primary').click();
+    await until(() => document.querySelector('.wd-worn[data-worn="walk"]') && document.querySelector('.wd-worn[data-worn="pose"]'));
+    // the own figure on Graj stands like that too
+    await nav('Graj');
+    await until(() => HS.figure3d.debug().stages.some((s) => s.moves === 'pose_think'));
+    // the Sklep: a shelf of their own, and the window plays the walk all the time
+    await page.evaluate(() => HS.shopUi.openCatalog('moves'));
+    await until((k) => document.querySelectorAll('.shop-item').length === k, n('walk') + n('pose'));
+    await page.locator('.shop-item[data-key="walk/walk_robot"]').click();
+    await page.locator('.modal .shop-stage.live3d').waitFor();
+    await until(() => HS.figure3d.debug().stages.some((s) => s.moves === 'walk_robot'));
+    assert.ok(!(await moves()).includes('pose_think'), 'the thing alone, not the pose one wears');
+    await page.keyboard.press('Escape');
+  });
+});
+
+ui('less motion asked for: a pose stands still at its telling moment, a picked walk is not played', async () => {
+  await withLauncher({ reducedMotion: 'reduce' }, async ({ page, nav, until }) => {
+    await page.evaluate(() => window.__plus(true));
+    await page.evaluate(() => hs.plus.setCosmetic('pose', 'pose_crossed'));
+    await nav('Szafa');
+    await page.locator('.wd-tab[data-tab="styles"]').click();
+    await page.locator('.wd-place[data-slot="walk"]').click();
+    await until(() => HS.figure3d.debug().stages[0]?.moves === 'pose_crossed');
+    await page.locator(thing('walk/walk_ninja')).click();
+    await until(() => document.querySelector('.wd-tile.on[data-thing="walk/walk_ninja"]'));
+    await page.locator('.wd-tabs').hover();
+    await until(() => HS.figure3d.debug().stages[0].moves === 'pose_crossed');
+    assert.equal(await page.evaluate(() => HS.figure3d.debug().looping), false);
   });
 });
 

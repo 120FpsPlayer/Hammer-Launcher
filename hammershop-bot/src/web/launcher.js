@@ -304,7 +304,7 @@ const COSMETICS = Object.freeze({
   haloStyle: codes.UNLOCKS.halo,
   // item skins: the look of the sword, pickaxe and bow in the hand (Hammer Client 3.0.1; older ones ignore them)
   ...Object.fromEntries(codes.ITEM_SKIN_SLOTS.map((slot) => [slot, codes.UNLOCKS[slot]])),
-  // the style: a title over the nickname, the entrance to a server (Hammer Client 3.0.3)
+  // the style: a title over the nickname, the entrance to a server, a way of walking and a pose (older Hammer Clients ignore those they do not know)
   // („CEO” may be worn by the one account that holds it – mayWear – and cannot be named by a code or a prize)
   ...Object.fromEntries(codes.STYLE_SLOTS.map((slot) => [slot, slot === 'title' ? Object.freeze([...codes.UNLOCKS.title, ...codes.OWNER_TITLES, ...codes.PLUS_TITLES]) : codes.UNLOCKS[slot]])),
   // the wardrobe: shirt, pants, shoes, hands, neck, face, back, aura (a Hammer Client that does not know a slot ignores it)

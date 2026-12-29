@@ -35,6 +35,7 @@ test('the models, the pictures and the capes are the mod\'s', { skip: fs.existsS
 });
 
 test('everything the wardrobe can put on has a model and its pictures', () => {
+  const MOVES = require('../src/renderer/assets/emotes/moves.js');
   const w = run('textures.js', run('models.js'));
   for (const n of new Set(Object.values(w.HS_FIGURE.from))) run(`season-${n}.js`, w);
   const pic = (key) => (w.HS_FIGURE.from[key] ? w.HS_FIGURE_SEASON[w.HS_FIGURE.from[key]] : w.HS_FIGURE_PICS)[key];
@@ -43,6 +44,10 @@ test('everything the wardrobe can put on has a model and its pictures', () => {
   const none = [];
   for (const c of loadCosmetics()) {
     if (['title', 'entrance'].includes(c.slot)) continue;
+    if (['walk', 'pose'].includes(c.slot)) {
+      if (!MOVES.moves[c.id]) none.push(`moves.js ${c.id}`); // (the figure itself moves: test/emotefigure.test.js)
+      continue;
+    }
     if (c.slot === 'trail') !w.HS_FIGURE.trails[c.id] && none.push(`trail/${c.id}`);
     else if (w.HS_FIGURE.items[`${c.slot}/${c.id}`]) !pic(`c/${c.file ?? c.id}`) && none.push(`picture ${c.slot}/${c.id}`);
     else if (!(w.HS_FIGURE.skins[c.id]?.slot === c.slot && pic(`i/${c.id}`))) none.push(`${c.slot}/${c.id}`);

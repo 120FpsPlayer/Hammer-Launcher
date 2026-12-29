@@ -55,6 +55,7 @@
   var SHELVES = [
     { id: 'title', icon: '🏷️', name: 'Tytuły', kinds: ['title'] },
     { id: 'entrance', icon: '⚡', name: 'Wejścia', kinds: ['entrance'] },
+    { id: 'moves', icon: '🚶', name: 'Chód i pozy', kinds: ['walk', 'pose'] },
     { id: 'spray', icon: '🎨', name: 'Graffiti', kinds: ['spray'] },
     { id: 'cape', icon: '🧣', name: 'Peleryny', kinds: ['cape'] },
     { id: 'clothes', icon: '👕', name: 'Ubrania', kinds: ['shirt', 'pants', 'shoes', 'hands'] },

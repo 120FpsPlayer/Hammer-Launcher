@@ -559,6 +559,7 @@ public final class Emotes {
         Reactions.clear();
         Entrances.clear();
         PetTricks.clear();
+        Movers.clear();
         cameraBefore = -1;
         pending = null;
         nextPoll = 0;

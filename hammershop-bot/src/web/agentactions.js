@@ -172,13 +172,13 @@ const TOOLS = [
   {
     name: 'przedmiot_na_kod',
     description:
-      `Przygotuj przedmiot na kod: gracz wpisuje kod w Hammer Launcherze (Szafa → „Mam kod”) i dostaje jedną rzecz na swoje konto – bez Hammer+: tytuł (rangę) nad nickiem, wejście z efektem, graffiti, ubranie, dodatek, pelerynę, skórkę przedmiotu albo emotkę. ${CARD} ` +
+      `Przygotuj przedmiot na kod: gracz wpisuje kod w Hammer Launcherze (Szafa → „Mam kod”) i dostaje jedną rzecz na swoje konto – bez Hammer+: tytuł (rangę) nad nickiem, wejście z efektem, chód, pozę, graffiti, ubranie, dodatek, pelerynę, skórkę przedmiotu albo emotkę. ${CARD} ` +
       'Kilka rzeczy naraz, młotki albo Hammer+ → kod_prezent. Pelerynę albo skina z obrazka robi się w Panel admina → Kody (tam wgrywa się obrazek) – wtedy powiedz to właścicielowi zamiast przygotowywać kartę.',
     strict: true,
     input_schema: object({
       nazwa: str('Nazwa, którą zobaczą gracze, np. „Korona Zimy 2026”'),
       kod: str('Kod, np. KORONA2026 (4–24 znaki), albo "" = wymyśl sam'),
-      rodzaj: oneOf(['cape', 'wings', 'halo', 'hat', 'pet', 'trail', 'emote', ...codes.ITEM_SKIN_SLOTS, ...codes.STYLE_SLOTS, 'spray', ...codes.WARDROBE_SLOTS], 'cape = jedna z peleryn Hammer+, wings, halo, hat, pet, trail (smuga), emote, skórka przedmiotu: sword (miecz), pickaxe (kilof), bow (łuk), shield (tarcza), axe (siekiera), trident (trójząb), title (tytuł, „ranga” nad nickiem), entrance (wejście z efektem), spray (graffiti); garderoba: shirt (koszulka / bluza), pants (spodnie), shoes (buty), hands (na dłonie), neck (na szyję), face (na twarz), back (na plecy), aura'),
+      rodzaj: oneOf(['cape', 'wings', 'halo', 'hat', 'pet', 'trail', 'emote', ...codes.ITEM_SKIN_SLOTS, ...codes.STYLE_SLOTS, 'spray', ...codes.WARDROBE_SLOTS], 'cape = jedna z peleryn Hammer+, wings, halo, hat, pet, trail (smuga), emote, skórka przedmiotu: sword (miecz), pickaxe (kilof), bow (łuk), shield (tarcza), axe (siekiera), trident (trójząb), title (tytuł, „ranga” nad nickiem), entrance (wejście z efektem), walk (chód, np. ninja), pose (poza, np. skrzyżowane ręce), spray (graffiti); garderoba: shirt (koszulka / bluza), pants (spodnie), shoes (buty), hands (na dłonie), neck (na szyję), face (na twarz), back (na plecy), aura'),
       ktory: str('Nazwa albo id rzeczy, np. „Król PvP”, „Anielskie”, crown, sword_fire – gdy nie wiesz, wpisz, co powiedział właściciel: w odpowiedzi dostaniesz listę'),
       ile_osob: int('Ile osób może go dostać (0 = bez limitu)'),
       na_ile_dni: int('Na ile dni od wpisania kodu gracz dostaje rzecz (0 = na zawsze)'),
@@ -308,7 +308,8 @@ function byKind(things, what) {
   return out;
 }
 
-/** Every thing by kind and price, a star on what Hammer+ does not lend (titles, limited editions, what the owner took out): { 'Tytuł nad nickiem': ['200: Legenda*, …'] }. */
+/** Every thing by kind and price, a star on what Hammer+ does not lend (titles, limited editions, what the owner took out): { 'Tytuł nad nickiem': ['200: Legenda*, …'] }.
+ * Kinds with the very same names and prices (the item skins) share one line: { 'Skórka miecza / Skórka kilofa': [ … ] }. */
 function byPrice(things) {
   const out = {};
   for (const [kind, list] of Object.entries(byKind(things, (t, name) => [t.price, t.plus ? name : `${name}*`]))) {
@@ -316,7 +317,9 @@ function byPrice(things) {
     for (const [price, name] of list) prices.set(price, [...(prices.get(price) || []), name]);
     out[kind] = [...prices].map(([price, names]) => `${price}${price === 0 ? ' (nie w sprzedaży)' : ''}: ${names.join(', ')}`);
   }
-  return out;
+  const same = new Map();
+  for (const [kind, lines] of Object.entries(out)) same.set(JSON.stringify(lines), [...(same.get(JSON.stringify(lines)) || []), kind]);
+  return Object.fromEntries([...same].map(([lines, kinds]) => [kinds.join(' / '), JSON.parse(lines)]));
 }
 
 /** The limited editions that run or wait, in one short line („Skrzydła: Galaktyczne do 31.12, 18:00 (ma 12) · … i 3 inne”) – null: none. */

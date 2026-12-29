@@ -249,8 +249,8 @@ class PreviewTest {
             for (var s : m.settings) assertTrue(!s.label().startsWith("setting."), "label of " + m.id + "." + s.id);
         }
         // 101 + 9 effects and moods + the 13 of the „Wydajność” tab and the new HUDs + Graffiti and „Wejście z efektem” + „Tytuły nad nickiem”
-        // + „Co teraz gra” and „Tekst piosenki” + „Wiadomości znajomych” + „Kuźnia stylów”
-        assertEquals(123 + 2 + 1 + 2 + 1 + 1, Modules.ALL.size());
+        // + „Co teraz gra” and „Tekst piosenki” + „Wiadomości znajomych” + „Kuźnia stylów” + „Chód i poza”
+        assertEquals(123 + 2 + 1 + 2 + 1 + 1 + 1, Modules.ALL.size());
     }
 
     @Test
@@ -1250,7 +1250,10 @@ class PreviewTest {
             shot("63d-graffiti-480p", new pl.hammershop.client.screens.SpraysScreen(), 854, 480, 2, true, 0, 0);
             cfg.styles = java.util.Map.of("entrance", "entrance_portal");
             shot("64-entrances", new ModMenuScreen(Modules.entrance), 1920, 1080, 3, true, 330, 150);
+            cfg.styles = java.util.Map.of("walk", "walk_ninja", "pose", "pose_crossed");
+            shot("64g-moves", new ModMenuScreen(Modules.moves), 1920, 1080, 3, true, 0, 0);
             cfg.styles = java.util.Map.of();
+            shot("64h-moves-none", new ModMenuScreen(Modules.moves), 854, 480, 2, true, 0, 0);
             cfg.plusActive = false;
             shot("64b-entrances-none", new ModMenuScreen(Modules.entrance), 1280, 720, 2, true, 0, 0);
             shot("64c-graffiti-module", new ModMenuScreen(Modules.graffiti), 1920, 1080, 3, true, 0, 0);

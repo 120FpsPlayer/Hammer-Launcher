@@ -85,9 +85,11 @@
     inside('skin-items', 'skin', 'hammer', 'Przedmioty', 'miecz kilof luk skorki przedmiotow', () => HS.skinUi.open('items'));
     inside('skin-effects', 'skin', 'fire', 'Efekty', 'efekty zabojstwa trafienia slad miecza energia krag skoku rozpad polysk kill hit atak', () => HS.skinUi.open('effects'));
     inside('skin-outfits', 'skin', 'outfit', 'Moje zestawy', 'zestaw stroj outfit zapisz', () => HS.skinUi.open('outfits'));
-    // (two places of „Efekty”, two of „Styl”)
+    // (two places of „Efekty”, four of „Styl”)
     inside('skin-titles', 'skin', 'medal', 'Tytuły', 'tytul nad nickiem ranga title do zdobycia', () => HS.skinUi.open('effects', 'title'));
     inside('skin-entrances', 'skin', 'bolt', 'Wejścia', 'wejscie z efektem na serwer entrance piorun portal', () => HS.skinUi.open('effects', 'entrance'));
+    inside('skin-walks', 'skin', 'walk', 'Chód', 'chod chodzenie bieganie styl walk ninja krol zombie luzak robot pingwin samolot', () => HS.skinUi.open('styles', 'walk'));
+    inside('skin-poses', 'skin', 'person', 'Poza', 'poza pozy stanie postawa pose skrzyzowane rece salut', () => HS.skinUi.open('styles', 'pose'));
     inside('skin-sprays', 'skin', 'brush', 'Graffiti', 'graffiti spray malowanie na scianie styl', () => HS.skinUi.open('styles', 'spray'));
     inside('skin-emotes', 'skin', 'smile', 'Emotki', 'emotes taniec styl', () => HS.skinUi.open('styles', 'emote'));
     return list;

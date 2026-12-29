@@ -803,7 +803,7 @@ test('cosmetics and emotes on a code are worn without Hammer+ – only those, an
   for (const code of ['SKRZYDLA', 'TANIEC', 'ZLOTA', 'LUKOGNIA']) ok(await redeem('Dinnerbone', code));
   const mine = ok(await call('GET', '/api/launcher/items', { headers: mcToken('Dinnerbone') }));
   delete mine.unlocked.title; // (the earned ones – test/titles.test.js)
-  assert.deepEqual(mine.unlocked, { capes: ['gold'], wings: ['angel'], halo: [], hat: [], pet: [], trail: [], emotes: ['dance'], skies: [], sword: [], pickaxe: [], bow: ['bow_fire'], shield: [], axe: [], trident: [], entrance: [], spray: [], shirt: [], pants: [], shoes: [], hands: [], neck: [], face: [], back: [], aura: [] });
+  assert.deepEqual(mine.unlocked, { capes: ['gold'], wings: ['angel'], halo: [], hat: [], pet: [], trail: [], emotes: ['dance'], skies: [], sword: [], pickaxe: [], bow: ['bow_fire'], shield: [], axe: [], trident: [], entrance: [], walk: [], pose: [], spray: [], shirt: [], pants: [], shoes: [], hands: [], neck: [], face: [], back: [], aura: [] });
   assert.equal(mine.items.find((i) => i.code === 'LUKOGNIA')?.slot ?? mine.items.find((i) => i.ref === 'bow_fire').slot, 'bow');
 
   // Worn: the wings and the gold cape it holds; a hat it does not hold is refused.
@@ -1115,7 +1115,7 @@ test('in a real browser at 1366 and 390 px: the „Kody” tab makes a code and 
       await page.locator('.ann-kind', { hasText: 'Rzecz z launchera' }).click();
       assert.deepEqual([await page.locator('#item-picture-block').isVisible(), await page.locator('#item-ref-block').isVisible()], [false, true]);
       const shelves = await page.locator('#item-shelves button').allTextContents();
-      assert.match(shelves.join(' '), /Wszystko \(\d+\) 🏷️ Tytuły \(28\) ⚡ Wejścia \(12\) 🎨 Graffiti \(20\) 🧣 Peleryny \(46\) 👕 Ubrania \(64\)/);
+      assert.match(shelves.join(' '), /Wszystko \(\d+\) 🏷️ Tytuły \(28\) ⚡ Wejścia \(12\) 🚶 Chód i pozy \(18\) 🎨 Graffiti \(20\) 🧣 Peleryny \(46\) 👕 Ubrania \(64\)/);
       await page.locator('#item-code').fill(`tytul${w}`);
       await page.locator('#item-save').click();
       assert.match(await page.locator('#item-error').textContent(), /Wybierz z listy rzecz/);

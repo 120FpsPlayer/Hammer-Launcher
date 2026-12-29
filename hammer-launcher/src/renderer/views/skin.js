@@ -5,7 +5,7 @@
      Peleryny – the account's Mojang capes, the Hammer capes, Kreator peleryny, one's own picture and the on/off switch,
      Ubrania, Dodatki, Poświata – what Hammer Client draws on the player, one place at a time,
      Przedmioty – how the sword, the pickaxe, the bow, the shield, the axe and the trident look in the hand,
-     Styl     – one's graffiti and the emotes of the wheel in the game, played by the figure itself,
+     Styl     – how one walks and how one stands (worn), one's graffiti and the emotes of the wheel in the game, played by the figure itself,
      Efekty   – what one sees on one's own screen: kill and hit effects, the sword trail … (views/effects.js), and – as the owner
                 asked on 29 December – the title over the nickname (some are earned, not bought) and the entrance to a server. What
                 is picked there is seen on the figure or beside it: „Energia” runs round it on every tab (js/figurefx.js),
@@ -45,11 +45,18 @@
     ['shield', 'Tarcza', 'Zwykła tarcza', 'Tarcza wygląda tak również wtedy, gdy się zasłaniasz. Tarcza z własnym wzorem z krosna zostaje bez zmian.'],
     ['trident', 'Trójząb', 'Zwykły trójząb', 'Trójząb wygląda tak w Twojej ręce – także przed rzutem.'],
   ];
-  /** Styl: [place, title, the key in the game, what that key is]. Both are played in the game – here one sees what one has. */
+  /** Styl: [place, title, the key in the game, what that key is]. The walk and the pose are worn; the other two are played in the game – here one sees what one has. */
   const STYLE_SLOTS = [
+    ['walk', 'Chód'],
+    ['pose', 'Poza'],
     ['spray', 'Graffiti', 'V', 'Graffiti w grze'],
     ['emote', 'Emotki', 'H', 'Koło emotek w grze'],
   ];
+  /** The worn places of „Styl”: slot → [„without” label, what it does]. */
+  const MOVE_SLOTS = {
+    walk: ['Zwykły chód', 'Tak chodzi i biega Twoja postać. To tylko wygląd: prędkość i hitbox zostają takie same, a cios, łuk, tarcza i jedzenie zawsze wyglądają jak w grze.'],
+    pose: ['Zwykła postawa', 'Tak stoi Twoja postać, kiedy nic nie robisz. Z pierwszym krokiem, ciosem albo trafieniem poza od razu znika.'],
+  };
   /** The two places of „Efekty” that are worn: slot → [„without” label, what it does]. */
   const LOOK_SLOTS = {
     title: ['Bez tytułu', 'Tytuł stoi nad Twoim nickiem. U siebie zobaczysz go w widoku F5.'],
@@ -80,11 +87,12 @@
     wings: 'Założono skrzydła.', halo: 'Założono aureolę.', hat: 'Założono czapkę.', pet: 'Zwierzak jest przy Tobie.', trail: 'Smuga ciągnie się za Tobą, gdy idziesz – zobaczysz ją w widoku z tyłu (F5), a inni gracze Hammer Client też ją widzą.',
     shirt: 'Ubrano – zobaczysz to w grze w widoku z tyłu (F5).', pants: 'Założono spodnie.', shoes: 'Założono buty.', hands: 'Założono – masz to na dłoniach.', neck: 'Założono – masz to na szyi.', face: 'Założono – masz to na twarzy.', back: 'Założono – masz to na plecach.', aura: 'Aura jest wokół Ciebie – zobaczysz ją w widoku z tyłu (F5).',
     title: 'Tytuł jest nad Twoim nickiem – zobaczysz go w grze w widoku F5.', entrance: 'Gotowe – odpali się, gdy wejdziesz na serwer.',
+    walk: 'Gotowe – tak chodzisz w grze. Siebie zobaczysz w widoku F5.', pose: 'Gotowe – tak stoisz w grze. Siebie zobaczysz w widoku F5.',
   };
   const TAKE_OFF = {
     wings: 'Zdjęto skrzydła.', halo: 'Zdjęto aureolę.', hat: 'Zdjęto czapkę.', pet: 'Zwierzak odesłany.', trail: 'Zdjęto smugę.',
     shirt: 'Zdjęto koszulkę.', pants: 'Zdjęto spodnie.', shoes: 'Zdjęto buty.', hands: 'Zdjęto to, co było na dłoniach.', neck: 'Zdjęto to, co było na szyi.', face: 'Zdjęto to, co było na twarzy.', back: 'Zdjęto to, co było na plecach.', aura: 'Zdjęto aurę.',
-    title: 'Zdjęto tytuł.', entrance: 'Wchodzisz znowu bez efektu.',
+    title: 'Zdjęto tytuł.', entrance: 'Wchodzisz znowu bez efektu.', walk: 'Chodzisz znowu zwyczajnie.', pose: 'Stoisz znowu zwyczajnie.',
   };
   /** The three emotes everybody has: [name, icon] (the Hammer+ ones are in views/shop.js). */
   const FREE_EMOTES = { nod: ['Tak', 'check'], headshake: ['Nie', 'close'], shrug: ['Nie wiem', 'meh'], highfive: ['Piątka', 'hand'] };
@@ -106,7 +114,7 @@
   /** The open tab and the open place of each – kept while the launcher runs, so coming back lands where one left. */
   let tab = 'extras';
   const place = {
-    clothes: 'shirt', extras: 'wings', glow: 'halo', items: 'sword', styles: 'spray',
+    clothes: 'shirt', extras: 'wings', glow: 'halo', items: 'sword', styles: 'walk',
     // („Efekty” keeps its own: views/effects.js)
     get effects() {
       return HS.effectsUi.now();
@@ -293,6 +301,7 @@
         const c = value && looks.items.find((x) => x.slot === slot && x.id === value);
         HS.toast('ok', item ? (c ? `${c.full ?? c.name} jest w Twojej ręce – zobaczysz to w grze z Hammer Client.` : 'W ręce masz znowu zwykły przedmiot.') : value ? PUT_ON[slot] : TAKE_OFF[slot]);
         dressed();
+        if (slot === 'walk' && value) stroll();
       });
     }
     function cosmeticThing(c) {
@@ -300,14 +309,21 @@
       const own = owns(slot, c.id);
       const lent = !own && looks.plus && inSet(looks.inPlus?.[slot], c.id);
       const item = ITEM_SLOTS.some(([s]) => s === slot);
+      const moves = Object.hasOwn(MOVE_SLOTS, slot);
       return {
         key: `${slot}/${c.id}`, kind: slot, id: c.id, name: c.name, full: cosName(c), kindName: HS.shopUi.kindLabel({ kind: slot }), own, lent, locked: !own && !lent, active: looks[slot] === c.id,
-        cls: item ? 'k-item' : slot === 'title' ? 'k-title' : slot === 'entrance' ? 'k-entrance' : `k-${slot}`,
-        pic: () => (item ? HS.shopUi.itemSkinPic(c) : slot === 'title' ? HS.shopUi.titlePic(c.id, c.name) : slot === 'entrance' ? HS.shopUi.entrancePic(c.id) : h(`div.wd-cos.${slot}`, h('img', { src: HS.shopUi.cosPic(c), alt: '', draggable: 'false' }))),
+        cls: item ? 'k-item' : slot === 'title' ? 'k-title' : slot === 'entrance' ? 'k-entrance' : moves ? 'k-emote' : `k-${slot}`,
+        pic: () => (item ? HS.shopUi.itemSkinPic(c) : slot === 'title' ? HS.shopUi.titlePic(c.id, c.name) : slot === 'entrance' ? HS.shopUi.entrancePic(c.id) : moves ? movePic(slot, c.id) : h(`div.wd-cos.${slot}`, h('img', { src: HS.shopUi.cosPic(c), alt: '', draggable: 'false' }))),
         wear: (el) => put(el, slot, c.id),
         sub: c.owner ? 'Tylko Twój' : c.plus ? 'Tylko z Hammer+' : null,
-        title: item ? 'Kliknij, żeby wziąć do ręki' : slot === 'pet' ? 'Kliknij, żeby przywołać zwierzaka' : 'Kliknij, żeby założyć',
+        title: moves ? 'Najedź, żeby zobaczyć to na sobie – kliknij, żeby wybrać' : item ? 'Kliknij, żeby wziąć do ręki' : slot === 'pet' ? 'Kliknij, żeby przywołać zwierzaka' : 'Kliknij, żeby założyć',
       };
+    }
+    /** The own skin in the middle of a step, or in the pose. */
+    function movePic(slot, id) {
+      const el = h('span.hemote-ico', icon(slot === 'walk' ? 'walk' : 'person'));
+      HS.emoteFigure?.into(el, id, { skin: flatSkin(), width: 104, height: 84 });
+      return el;
     }
     function capeThing(c) {
       const own = (hammer.owned ?? []).includes(c.id);
@@ -431,17 +447,31 @@
       const slot = t?.kind ?? (tab === 'capes' ? 'cape' : tab === 'effects' ? null : (place[tab] ?? null));
       if (t && t.kind === 'cape') look.cape = t.look !== undefined ? t.look : t.id || null;
       else if (t && t.kind !== 'emote' && t.kind !== 'spray' && t.kind !== 'title' && t.kind !== 'entrance') look[t.kind] = t.id || null;
+      // (a thing one looks at is seen best on a figure with its arms down – but for a walk and the poses themselves)
+      if (t && !['pose', 'walk', 'emote', 'spray', 'title', 'entrance'].includes(t.kind)) look.pose = null;
       if (ITEM_SLOTS.some(([s]) => s === slot)) look.hold = look[slot] ? slot : undefined;
       if (t) look.forge = { ...look.forge, [t.kind]: null };
       drawName(t?.kind === 'title' ? t : null);
       if (!figure) return drawFlat(look);
       showEffects();
       figure.set(look);
-      figure.emote(t?.kind === 'emote' ? t.id : null);
+      const walks = t?.kind === 'walk' && t.id ? t.id : null;
+      figure.emote(t?.kind === 'emote' ? t.id : walks);
       // (a cape and what is on the back are seen from behind)
       const behind = slot === 'cape' || FROM_BEHIND.includes(slot);
-      figure.turn(behind ? Math.PI - 0.4 : (spot?.yaw ?? 0.2));
+      // (a walk from the side)
+      figure.turn(behind ? Math.PI - 0.4 : (spot?.yaw ?? 0.2) + (walks || Date.now() < walksTill ? 0.55 : 0));
       return undefined;
+    }
+    /** The walk just picked, for a few steps – then the figure stands again. */
+    const STROLL_MS = 4600;
+    let walksTill = 0;
+    function stroll() {
+      if (!figure) return;
+      walksTill = Date.now() + STROLL_MS;
+      figure.stroll(STROLL_MS);
+      pose();
+      setTimeout(() => alive && pose(), STROLL_MS + 60);
     }
     /** The nickname over the figure as the game shows it, with the title one wears (or looks at). */
     function drawName(title = null) {
@@ -592,7 +622,7 @@
       const list = [];
       const cape = worn();
       if (cape) list.push({ slot: 'cape', label: 'Peleryna', name: cape.name, pic: cape.src ? HS.capeView(cape.src, 40, { frames: cape.frames ?? 1, fps: cape.fps ?? 10 }) : icon('crown'), off: takeCapeOff });
-      const order = ['wings', 'halo', 'hat', 'face', 'neck', 'shirt', 'pants', 'shoes', 'hands', 'back', 'aura', 'trail', 'pet', ...ITEM_SLOTS.map(([s]) => s), 'title', 'entrance'];
+      const order = ['wings', 'halo', 'hat', 'face', 'neck', 'shirt', 'pants', 'shoes', 'hands', 'back', 'aura', 'trail', 'pet', ...ITEM_SLOTS.map(([s]) => s), 'title', 'entrance', 'walk', 'pose'];
       for (const slot of order) {
         const c = looks[slot] && looks.items.find((x) => x.slot === slot && x.id === looks[slot]);
         if (!c) continue;
@@ -896,9 +926,10 @@
       };
     }
 
-    /** Styl: one's graffiti and the emotes – under the mouse the figure plays one, a click says how it is played in the game. */
+    /** Styl: the walk and the pose, worn like a hat; one's graffiti and the emotes – under the mouse the figure plays one, a click says how it is played in the game. */
     function stylesPane() {
       const slot = place.styles;
+      if (Object.hasOwn(MOVE_SLOTS, slot)) return movesPane(slot);
       const [, , key, keyIs] = STYLE_SLOTS.find(([s]) => s === slot) ?? STYLE_SLOTS[0];
       const things = thingsOf(slot);
       const row = places(STYLE_SLOTS);
@@ -912,6 +943,16 @@
             : aboutLine('W grze spójrz na ścianę albo pod siebie i wciśnij V albo otwórz koło emotek (H) i wejdź na stronę „Graffiti”.', DRAWN),
         ],
         now: null,
+      };
+    }
+    /** Chód, Poza: the own skin in the middle of each – under the mouse the big figure does it at once. */
+    function movesPane(slot) {
+      const [none, about] = MOVE_SLOTS[slot];
+      const things = thingsOf(slot);
+      return {
+        places: places(STYLE_SLOTS),
+        body: [grid([noneTile(slot, none, !looks[slot], (el) => put(el, slot, '')), ...keepMine(things).map((t) => tile(t))], '.emotes'), shareNote(), aboutLine(about, DRAWN)],
+        now: things.find((t) => t.active),
       };
     }
     /** Efekty: the row of effects (views/effects.js), and at its end the title over the nickname and the entrance to a server. */
@@ -1168,7 +1209,7 @@
     /* ───────────── Szukaj: every kind at once ───────────── */
     function searchPane() {
       const words = HS.plain(query);
-      const all = ['cape', ...SLOTS.map(([s]) => s), ...ITEM_SLOTS.map(([s]) => s), 'title', 'entrance', 'spray', 'emote'].flatMap(thingsOf);
+      const all = ['cape', ...SLOTS.map(([s]) => s), ...ITEM_SLOTS.map(([s]) => s), 'title', 'entrance', 'walk', 'pose', 'spray', 'emote'].flatMap(thingsOf);
       const found = keepMine(all).filter((t) => HS.plain(`${t.full} ${t.kindName}`).includes(words)).slice(0, 80);
       return { places: h('div.wd-places', h('span.wd-now', found.length ? fmt.count(found.length, 'rzecz', 'rzeczy', 'rzeczy') : 'Nic nie znaleziono')), body: [found.length ? grid(found.map((t) => tile(t, { kind: true }))) : h('div.wd-empty', HS.empty('search', 'Nie ma takiej rzeczy', mineOnly ? 'Szukasz tylko wśród swoich – wyłącz „Tylko moje”, żeby zobaczyć wszystkie.' : 'Spróbuj innej nazwy albo rodzaju, np. „skrzydła”.'))], now: null };
     }

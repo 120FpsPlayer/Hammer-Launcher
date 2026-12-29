@@ -94,6 +94,35 @@ test('the points the game worked out agree with the baked numbers', () => {
   }
 });
 
+test('the walks and the poses: every one the wardrobe has is baked and goes round; a pose also with something in the hands', () => {
+  const MOVES = require('../src/renderer/assets/emotes/moves.js');
+  const styles = JSON.parse(read('src', 'renderer', 'assets', 'styles', 'styles.json')).items.filter((i) => ['walk', 'pose'].includes(i.slot));
+  assert.deepEqual(Object.keys(MOVES.moves).sort(), styles.map((i) => i.id).sort());
+  assert.equal(MOVES.pos, RIGS.pos);
+  assert.equal(MOVES.rot, RIGS.rot);
+  for (const [id, m] of Object.entries(MOVES.moves)) {
+    const walk = id.startsWith('walk_');
+    assert.equal(m.rigs.length, walk ? 1 : 3, id);
+    assert.ok(m.still >= 0 && m.still * 1000 <= m.ms, `${id}: the telling moment`);
+    const all = m.rigs.map((rig) => framesOf(rig));
+    for (const frames of all) {
+      assert.ok(Math.abs(((frames.length - 1) * 1000) / m.fps - m.ms) <= 1, `${id}: frames for the whole round`);
+      assert.deepEqual(frames.at(-1), frames[0], `${id}: the last frame is the first one again`);
+      // the body stays over the feet: the hips and the neck within a few pixels of a standing player's
+      for (const f of frames) {
+        const [hx, hy, hz, neck] = [(f[24] + f[30]) / 2, f[25], f[26], f[1]].map((v) => v / MOVES.pos);
+        assert.ok(Math.abs(hx) < 2.6 && Math.abs(hz) < 4.2 && Math.abs(hy - 12) < 2.5 && Math.abs(neck) < 3.2, `${id}: ${[hx, hy, hz, neck]}`);
+      }
+    }
+    // with an item the right hand is somewhere else than without one – but for who shows it
+    if (!walk) assert.ok(all[0][0].some((v, k) => k >= 12 && k < 18 && Math.abs(v - all[1][0][k]) > 200), `${id}: a hand with something in it`);
+  }
+  const head = read('src', 'renderer', 'assets', 'emotes', 'moves.js').slice(0, 600);
+  assert.match(head, /MoveBakeTest\.java/);
+  assert.match(head, /HAMMER_BAKE_MOVES=1/);
+  assert.ok(fs.statSync(path.join(ROOT, 'src', 'renderer', 'assets', 'emotes', 'moves.js')).size < 400 * 1024, 'well under 400 KB');
+});
+
 test('rigs.js says where it comes from and how to write it again', () => {
   const head = read('src', 'renderer', 'assets', 'emotes', 'rigs.js').slice(0, 600);
   assert.match(head, /EmoteBakeTest\.java/);

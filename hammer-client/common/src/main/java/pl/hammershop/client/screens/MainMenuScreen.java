@@ -14,7 +14,7 @@ import pl.hammershop.client.ui.UiScreen;
 /** The Hammer main menu that replaces the vanilla title screen. */
 public class MainMenuScreen extends UiScreen {
     private static final int TIPS = 6;
-    private static final int NEWS = 6;
+    private static final int NEWS = 7;
 
     @Override
     public boolean escape() {
@@ -100,7 +100,8 @@ public class MainMenuScreen extends UiScreen {
         if (cardW >= 200) {
             float cin = ui.enter(0.2f, 0.6f);
             float cx = ui.w - cardW - Math.max(30, ui.w * 0.05f) + (1 - cin) * 24;
-            float cardH = 48 + NEWS * 22;
+            float row = ui.h < 340 ? 18 : 22; // (a small window: the tip under the card still fits)
+            float cardH = 48 + NEWS * row;
             float cy = Math.max(18, (ui.h - cardH - 64) / 2f);
             int ca = Math.round(cin * 255);
             if (ca > 4) {
@@ -113,7 +114,7 @@ public class MainMenuScreen extends UiScreen {
                 d.rrect(cx + cardW - tw - 14, cy + 13, tw, 14, 7, Draw.alpha(Theme.accent(), 0.18f * cin));
                 d.textIn(tag, cx + cardW - tw - 8, cy + 13, 14, 7.5f, Draw.alpha(Theme.accentLight(), cin), Font.BOLD);
                 for (int i = 0; i < NEWS; i++) {
-                    float ry = cy + 42 + i * 22;
+                    float ry = cy + 42 + i * row;
                     d.circle(cx + 20, ry + 6, 2.2f, Draw.alpha(Theme.accent(), cin));
                     d.text(d.ellipsis(Hammer.t("news." + i), cardW - 46, 8.5f, Font.MEDIUM), cx + 30, ry, 8.5f, Draw.alpha(Theme.MUTED, cin), Font.MEDIUM);
                 }

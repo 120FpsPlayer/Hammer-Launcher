@@ -209,8 +209,10 @@ test('services: every Hammer+ setting is refused in the main process until a cod
     [{ cosmeticBack: 'backpack' }, /Ubrania i dodatki to funkcja Hammer\+/],
     [{ cosmeticAura: 'magiccircle' }, /Ubrania i dodatki to funkcja Hammer\+/],
     [{ cosmeticEntrance: 'entrance_portal' }, /Wejścia z efektem to funkcja Hammer\+/],
+    [{ cosmeticWalk: 'walk_ninja' }, /Chód i pozy to funkcja Hammer\+/],
+    [{ cosmeticPose: 'pose_crossed' }, /Chód i pozy to funkcja Hammer\+/],
   ];
-  assert.deepEqual(Object.keys(PLUS_ONLY).sort(), ['accent', 'autoBackup', 'background', 'cloudAuto', 'cosmeticAura', 'cosmeticAxe', 'cosmeticBack', 'cosmeticBow', 'cosmeticEntrance', 'cosmeticFace', 'cosmeticHalo', 'cosmeticHands', 'cosmeticHat', 'cosmeticNeck', 'cosmeticPants', 'cosmeticPet', 'cosmeticPickaxe', 'cosmeticShield', 'cosmeticShirt', 'cosmeticShoes', 'cosmeticSword', 'cosmeticTitle', 'cosmeticTrail', 'cosmeticTrident', 'cosmeticWings', 'hammerCape', 'heroStyle', 'theme'], 'a new paid setting needs a line in this test');
+  assert.deepEqual(Object.keys(PLUS_ONLY).sort(), ['accent', 'autoBackup', 'background', 'cloudAuto', 'cosmeticAura', 'cosmeticAxe', 'cosmeticBack', 'cosmeticBow', 'cosmeticEntrance', 'cosmeticFace', 'cosmeticHalo', 'cosmeticHands', 'cosmeticHat', 'cosmeticNeck', 'cosmeticPants', 'cosmeticPet', 'cosmeticPickaxe', 'cosmeticPose', 'cosmeticShield', 'cosmeticShirt', 'cosmeticShoes', 'cosmeticSword', 'cosmeticTitle', 'cosmeticTrail', 'cosmeticTrident', 'cosmeticWalk', 'cosmeticWings', 'hammerCape', 'heroStyle', 'theme'], 'a new paid setting needs a line in this test');
   for (const [patch, error] of PAID) assert.throws(() => s.settings.set(patch), error);
   // a title is no part of Hammer+: the Sklep sells it – with Hammer+ or without
   assert.throws(() => s.settings.set({ cosmeticTitle: 'title_boss' }), /„Szef” kupisz w Sklepie za młotki\./);

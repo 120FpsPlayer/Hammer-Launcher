@@ -28,7 +28,7 @@ test.beforeEach(() => {
 test('the default: every thing the Sklep sells but the titles – none missing when a new one comes', () => {
   const want = shop.FOR_SALE.filter((e) => e.kind !== 'title' && !plusset.FEATURES.includes(e.key)).map((e) => e.key);
   assert.deepEqual([...plusset.DEFAULT_KEYS], want, 'a new thing of the catalogue belongs into DEFAULT_KEYS (plusset.js), and into the launcher’s and the mod’s lists');
-  assert.equal(new Set(want).size, 347);
+  assert.equal(new Set(want).size, 365);
   for (const kind of ['cape', 'wings', 'halo', 'hat', 'pet', 'trail', 'emote', 'entrance', 'spray', ...codes.WARDROBE_SLOTS, ...codes.ITEM_SKIN_SLOTS]) {
     const all = shop.FOR_SALE.filter((e) => e.kind === kind);
     assert.ok(all.length && all.every((e) => plusset.covers(e.key)), kind);

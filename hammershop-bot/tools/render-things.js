@@ -3,7 +3,7 @@
 /**
  * Small pictures of every thing a code, a giveaway or a contest can give (/admin → „Kody”, „Konkursy”):
  * web/public/assets/launcher/rzeczy/<kind>-<id>.webp – made from the launcher's own pictures
- * (hammer-launcher/src/renderer/assets), an emote as Hammer Bot really doing it (js/emotefigure.js, the same frame as on
+ * (hammer-launcher/src/renderer/assets), an emote, a way of walking and a pose as Hammer Bot really doing it (js/emotefigure.js, the same frame as on
  * the Sklep's tiles). Capes and titles have their pictures already (cape-<id>.png, styl/title_*.webp). The seasons'
  * things of every kind have a big picture in the launcher (assets/season/<kind>-<id>.webp – hammer-client/tools/
  * season_pictures.py): here it is made smaller.
@@ -11,7 +11,7 @@
  *   node tools/render-things.js            (Playwright's Chromium; about half a minute)
  *   node tools/render-things.js --season   (only the seasons' things)
  *
- * Run it after a new cosmetic, item skin, entrance, graffiti or emote – test/code-things.test.js says which are missing.
+ * Run it after a new cosmetic, item skin, entrance, walk, pose, graffiti or emote – test/code-things.test.js says which are missing.
  */
 
 const fs = require('node:fs');
@@ -31,7 +31,7 @@ const ITEM_SKINS = ['sword', 'pickaxe', 'bow', 'shield', 'axe', 'trident'];
 /** Where the launcher keeps the picture of a thing – null: drawn (an emote) or on the website already (a cape, a title). */
 function source({ kind, id, season }) {
   if (season) return `assets/season/${kind}-${id}.webp`; // (the ids of a season's things repeat between slots)
-  if (['cape', 'title', 'emote'].includes(kind)) return null;
+  if (['cape', 'title', 'emote', 'walk', 'pose'].includes(kind)) return null;
   if (kind === 'spray') return `assets/sprays/${id}.png`;
   if (kind === 'entrance') return `assets/entrances/${id}.png`;
   if (ITEM_SKINS.includes(kind)) return `assets/itemskins/${id}.png`;
@@ -58,7 +58,7 @@ function source({ kind, id, season }) {
       },
     };
   });
-  for (const file of ['assets/emotes/rigs.js', 'assets/emotes/hammer-bot.js', 'js/emotefigure.js']) await page.addScriptTag({ path: path.join(LAUNCHER, file) });
+  for (const file of ['assets/emotes/rigs.js', 'assets/emotes/moves.js', 'assets/emotes/hammer-bot.js', 'js/emotefigure.js']) await page.addScriptTag({ path: path.join(LAUNCHER, file) });
 
   let total = 0;
   let made = 0;

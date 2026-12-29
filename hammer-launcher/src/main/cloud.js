@@ -8,7 +8,7 @@
  *     launcher:  { accent, accentColor, heroStyle, theme, themeMotion,  the launcher's look,
  *                  hammerCape, capeDesign, capeOn, lastMojangCape,      the cape
  *                  cosmeticWings, cosmeticHalo, cosmeticHat,            and everything Hammer Client draws on the player:
- *                  cosmeticPet, cosmeticShirt, cosmeticSword … },       cosmetics, clothes, item skins, the title, the entrance
+ *                  cosmeticPet, cosmeticShirt, cosmeticSword … },       cosmetics, clothes, item skins, the title, the entrance, the walk, the pose
  *     instances: { "<instance name>": { servers: [{ name, address }],  the server list
  *                                       hud: { … } } } }               config/hammerclient.json (the mod's HUD layout)
  *

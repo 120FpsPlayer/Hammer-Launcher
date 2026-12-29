@@ -118,6 +118,7 @@ button.wd-status:hover{background:rgba(var(--glow),.26)}
 .wd-grid.titles{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
 .wd-grid.off{opacity:.5}
 .wd-tile.k-emote .wd-pic{overflow:hidden;border-radius:12px}
+.wd-worn-pic .hemote-ico.has-fig>svg.i,.wd-strip .hemote-ico.has-fig>svg.i{display:none} /* (worn: a walk, a pose – a small figure needs its room) */
 .wd-tile .hemote-ico,.wd-tile .hemote-ico.has-fig{display:grid;place-items:center;width:100%;height:100%;min-height:0;background:radial-gradient(ellipse 60% 26% at 50% 94%,rgba(var(--glow),.4),transparent 72%);border:0;box-shadow:none}
 .wd-tile .hemote-ico>svg.i{width:24px;height:24px}
 .wd-tile .hemote-ico.has-fig>canvas{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:contain}
@@ -739,6 +740,7 @@ button.sn-slot{cursor:pointer}
 .gf-item{display:flex;flex-direction:column;align-items:center;gap:5px;min-width:0;padding:8px 8px 10px;border-radius:15px;border:1px solid var(--soft-line);background:var(--soft-bg);color:var(--text);cursor:pointer}
 .gf-item:hover{border-color:rgba(var(--gold-glow),.7);box-shadow:0 0 18px rgba(var(--gold-glow),.16)}
 .gf-item-pic{width:100%;height:92px;display:grid;place-items:center;overflow:hidden}
+.gf-item-pic .shop-emote.has-fig{width:92px;height:92px} /* (an emote, a walk, a pose: the whole figure) */
 .gf-item b{max-width:100%;font-size:12.4px}
 .gf-item .shop-cos,.gf-item .shop-cos img{max-width:104px;max-height:86px;object-fit:contain}
 .friend .friend-gift{flex:none;color:var(--gold2)}

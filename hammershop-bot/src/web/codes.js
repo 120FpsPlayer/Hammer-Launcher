@@ -157,13 +157,16 @@ const UNLOCKS = seasonThings.withIds({
   ],
   // what is seen where a player joins a server (2.0.6)
   entrance: ['entrance_lightning', 'entrance_portal', 'entrance_fireworks', 'entrance_confetti', 'entrance_hammerfall', 'entrance_meteor', 'entrance_smoke', 'entrance_beam', 'entrance_blossom', 'entrance_iceburst', 'entrance_firepillar', 'entrance_glitch'],
+  // how a player walks and how they stand when nothing happens (launcher 2.1.1, core/Moves.java in the mod) – looks only
+  walk: ['walk_ninja', 'walk_king', 'walk_zombie', 'walk_cool', 'walk_robot', 'walk_tiptoe', 'walk_skip', 'walk_soldier', 'walk_penguin', 'walk_plane'],
+  pose: ['pose_crossed', 'pose_relax', 'pose_back', 'pose_think', 'pose_guard', 'pose_beat', 'pose_salute', 'pose_shy'],
   // graffiti (2.0.6): our own designs only, put on a wall in the game – not worn. FREE_SPRAYS are for everybody and not here
   spray: ['spray_crown', 'spray_flame', 'spray_skull', 'spray_dragon', 'spray_heart', 'spray_bolt', 'spray_swords', 'spray_ghost', 'spray_alien', 'spray_rocket', 'spray_pizza', 'spray_rose', 'spray_eye', 'spray_bigwave', 'spray_wolf', 'spray_kitty', 'spray_duck', 'spray_lol', 'spray_rip', 'spray_boom'],
 });
 /** The slots of the item skins (a part of UNLOCKS): worn like cosmetics, drawn on the item in the hand. */
 const ITEM_SKIN_SLOTS = Object.freeze(['sword', 'pickaxe', 'bow', 'shield', 'axe', 'trident']);
-/** The slots of a style (a part of UNLOCKS, 2.0.6): worn by id like a hat, but nothing on the figure – a title over the nickname and the entrance to a server. */
-const STYLE_SLOTS = Object.freeze(['title', 'entrance']);
+/** The slots of a style (a part of UNLOCKS): worn by id like a hat, but nothing on the figure – a title over the nickname, the entrance to a server (2.0.6), a way of walking and a pose (2.1.1). */
+const STYLE_SLOTS = Object.freeze(['title', 'entrance', 'walk', 'pose']);
 /** Graffiti: held like a cosmetic (slot 'spray') but never worn – picked in the game. These are everybody's (Sprays.FREE in the mod says the same). */
 const FREE_SPRAYS = Object.freeze(['spray_hammer', 'spray_gg', 'spray_smile', 'spray_arrow']);
 /** The titles nobody buys: earned by playing (src/web/titles.js), or handed out with a code. */
@@ -184,7 +187,7 @@ const SLOT_NAMES = {
   cape: 'Peleryna', wings: 'Skrzydła', halo: 'Aureola', hat: 'Czapka', pet: 'Zwierzak', trail: 'Smuga',
   shirt: 'Koszulka / bluza', pants: 'Spodnie', shoes: 'Buty', hands: 'Na dłonie', neck: 'Na szyję', face: 'Na twarz', back: 'Na plecy', aura: 'Aura',
   sword: 'Skórka miecza', pickaxe: 'Skórka kilofa', bow: 'Skórka łuku', shield: 'Skórka tarczy', axe: 'Skórka siekiery', trident: 'Skórka trójzębu',
-  title: 'Tytuł nad nickiem', entrance: 'Wejście z efektem', spray: 'Graffiti',
+  title: 'Tytuł nad nickiem', entrance: 'Wejście z efektem', walk: 'Chód', pose: 'Poza', spray: 'Graffiti',
 };
 /** Their Polish names – as the launcher (capes.json, cosmetics.json) and the mod (pl_pl.json) call them. */
 const NAMES = seasonThings.withNames({
@@ -259,6 +262,8 @@ const NAMES = seasonThings.withNames({
     entrance_lightning: 'Piorun', entrance_portal: 'Portal', entrance_fireworks: 'Fajerwerki', entrance_confetti: 'Deszcz konfetti', entrance_hammerfall: 'Uderzenie młota', entrance_meteor: 'Meteor', entrance_smoke: 'Dym ninja',
     entrance_beam: 'Promień z nieba', entrance_blossom: 'Wir płatków', entrance_iceburst: 'Lodowy wybuch', entrance_firepillar: 'Słup ognia', entrance_glitch: 'Cyfrowy błąd',
   },
+  walk: { walk_ninja: 'Ninja', walk_king: 'Królewski', walk_zombie: 'Zombie', walk_cool: 'Luzak', walk_robot: 'Robot', walk_tiptoe: 'Na palcach', walk_skip: 'Podskoki', walk_soldier: 'Defilada', walk_penguin: 'Pingwin', walk_plane: 'Samolot' },
+  pose: { pose_crossed: 'Skrzyżowane ręce', pose_relax: 'Ręce za głową', pose_back: 'Ręce z tyłu', pose_think: 'Myśliciel', pose_guard: 'Na straży', pose_beat: 'W rytmie', pose_salute: 'Salut', pose_shy: 'Nieśmiałość' },
   spray: {
     spray_crown: 'Korona', spray_flame: 'Płomień', spray_skull: 'Czaszka', spray_dragon: 'Smok', spray_heart: 'Serce', spray_bolt: 'Błyskawica', spray_swords: 'Skrzyżowane miecze', spray_ghost: 'Duch', spray_alien: 'Kosmita',
     spray_rocket: 'Rakieta', spray_pizza: 'Pizza', spray_rose: 'Róża', spray_eye: 'Oko', spray_bigwave: 'Wielka fala', spray_wolf: 'Wilk', spray_kitty: 'Kotek', spray_duck: 'Kaczka', spray_lol: 'LOL', spray_rip: 'RIP', spray_boom: 'BUM!',
@@ -1042,7 +1047,7 @@ function publicItem(item, owner = null) {
 /**
  * What the launcher writes for Hammer Client – the ids usable without Hammer+: { capes, wings, halo, hat, pet, trail,
  * emotes, skies, sword, pickaxe, bow, shield, axe, trident, shirt, pants, shoes, hands, neck, face, back, aura, title,
- * entrance, spray } (trail and the item skins: bought in
+ * entrance, walk, pose, spray } (trail and the item skins: bought in
  * „Sklep” or on a code; skies: on a code or bought before 18 December – Hammer+ gives every sky; a launcher before
  * 2.0.1 does not read them; the wardrobe slots: a launcher or a Hammer Client that does not know them leaves them be).
  * season false: without the things won in a season.

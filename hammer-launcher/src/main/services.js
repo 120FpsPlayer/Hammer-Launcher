@@ -67,7 +67,7 @@ const { createBackgrounds, createMenuBackground, EXTENSIONS, pngSize } = require
 const { loadCapes, CUSTOM: CUSTOM_CAPE, DESIGN: DESIGN_CAPE } = require('./capes');
 const capeDesigns = require('../renderer/js/capedesign');
 const { loadCosmetics, cleanLook, wearsAny, SLOTS: COSMETIC_SLOTS, KEYS: COSMETIC_KEYS, STYLE_SLOTS, ITEM_SKIN_SLOTS, WARDROBE_SLOTS } = require('./cosmetics');
-/** The slots kept apart from the five first ones: item skins, the title and the entrance, the wardrobe – each settings key holds an id or ''. */
+/** The slots kept apart from the five first ones: item skins, the style (title, entrance, walk, pose), the wardrobe – each settings key holds an id or ''. */
 const MORE_SLOTS = [...ITEM_SKIN_SLOTS, ...STYLE_SLOTS, ...WARDROBE_SLOTS];
 const autoBackup = require('./autobackup');
 const officialGame = require('./official');

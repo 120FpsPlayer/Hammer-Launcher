@@ -253,14 +253,14 @@ class PlusSetTest {
                 case "trail" -> Cosmetics.trail(id) != null;
                 case "emote" -> Emotes.known(id) && !Emotes.free(id) && !Emotes.FREE_DUO.contains(id);
                 case "sword", "pickaxe", "bow", "shield", "axe", "trident" -> ItemSkins.valid(kind, id) != null;
-                case "entrance", "spray" -> Styles.valid(kind, id) != null && !Styles.FREE_SPRAYS.contains(id);
+                case "entrance", "walk", "pose", "spray" -> Styles.valid(kind, id) != null && !Styles.FREE_SPRAYS.contains(id);
                 default -> false; // no sky (Hammer+ gives every one by itself – SkyModule) and no title
             };
             assertTrue(known, k);
             StringBuilder list = lists.computeIfAbsent(slot(kind), x -> new StringBuilder());
             list.append(list.length() == 0 ? "" : ",").append('"').append(id).append('"');
         }
-        assertEquals(347, keys.size(), keys.toString());
+        assertEquals(365, keys.size(), keys.toString());
         assertEquals(keys.size(), new java.util.HashSet<>(keys).size());
 
         // with it a running Hammer+ wears everything – and only while it runs

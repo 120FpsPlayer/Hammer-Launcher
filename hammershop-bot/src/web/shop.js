@@ -118,6 +118,9 @@ const KINDS = Object.freeze({
   // launcher 2.0.6: a title over the nickname, what is seen where a player joins, graffiti for the walls
   title: { name: 'Tytuł nad nickiem', price: 200 },
   entrance: { name: 'Wejście z efektem', price: 450 },
+  // launcher 2.1.1: how a player walks and how they stand
+  walk: { name: 'Chód', price: 400 },
+  pose: { name: 'Poza', price: 300 },
   spray: { name: 'Graffiti', price: 200 },
 });
 /** The packs until the owner sets his own: price in the smallest unit of the site's currency (grosze). */
