@@ -238,7 +238,7 @@
     if (!i0) {
       clear(root, h('div.page', h('div.page-head', h('div', h('h1', HS.pageMark('gauge'), 'Optymalizacja'))), h('div.card', HS.empty('cube', 'Brak instancji', 'Utwórz instancję, aby ją zoptymalizować.', h('button.btn.primary', { onclick: () => HS.editInstance() }, icon('plus'), 'Nowa instancja')))));
       // The first instance was just made (with the button above): the page draws itself for it.
-      return bus.on('instances', () => state.instance && HS.refreshView());
+      return bus.calm('instances', () => state.instance && HS.refreshView());
     }
     const sysBox = h('div.sys', [1, 2, 3, 4].map(() => h('div.skeleton', { style: { height: '54px' } })));
     const autoBox = h('div.opt-auto');
@@ -993,7 +993,7 @@
     // A test of this instance ended while the page is open: its result is the news – „Test FPS” opens by itself
     // (the toast has no „Zobacz wynik” link on this page, the card used to be in view).
     const benchDone = (res) => res?.instanceId === inst()?.id && HS.optimizeUi.open('fps');
-    const offs = [bus.on('settings', refresh), bus.on('instances', refresh), bus.on('benchmark', benchDone)];
+    const offs = [bus.on('settings', refresh), bus.calm('instances', refresh), bus.calm('benchmark', benchDone)];
     return () => {
       planRun += 1;
       extrasRun += 1;

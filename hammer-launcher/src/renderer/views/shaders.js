@@ -171,7 +171,7 @@
       );
     }
 
-    const offs = [bus.on('game', () => info && draw())];
+    const offs = [bus.calm('game', () => info && draw())];
     return {
       el,
       load,

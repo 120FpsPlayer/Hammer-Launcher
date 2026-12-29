@@ -560,7 +560,7 @@
           } }, icon('trash'), 'Usuń grupę') : null),
         );
       };
-      const off = bus.on('chat', drawGroup);
+      const off = bus.calm('chat', drawGroup);
       drawGroup();
     }
     /** „Zaproś do gry”: where this player is now first, then the servers of the picked instance, or an address. */
@@ -668,7 +668,7 @@
     }
     begin();
     const tick = setInterval(() => alive && S && drawTyping(), 1500);
-    const offs = [bus.on('chat', () => HS.afterPress(draw)), bus.on('friends', () => S && status && HS.afterPress(draw)), bus.on('accounts', () => begin())];
+    const offs = [bus.calm('chat', draw), bus.calm('friends', () => S && status && draw()), bus.on('accounts', () => begin())];
     window.addEventListener('focus', read);
     return () => {
       alive = false;

@@ -385,7 +385,7 @@
     box.addEventListener('keydown', onKey);
     overlay.stop = () => offs.forEach((f) => f());
     // a game started or ended, an instance came or went while the window is open
-    const offs = [bus.on('game', draw), bus.on('instances', draw)];
+    const offs = [bus.calm('game', draw), bus.calm('instances', draw)];
 
     root.append(overlay);
     draw();

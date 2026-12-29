@@ -253,10 +253,10 @@
         lastId = inst()?.id;
         load({ fresh: true });
       }),
-      bus.on('instances', () => picker.draw()),
-      bus.on('game', () => servers.length && draw()),
+      bus.calm('instances', () => picker.draw()),
+      bus.calm('game', () => servers.length && draw()),
       // An invitation put a server on this instance's list.
-      bus.on('servers', (e) => e?.instanceId === inst()?.id && load()),
+      bus.calm('servers', (e) => e?.instanceId === inst()?.id && load()),
     ];
     return () => {
       run += 1;

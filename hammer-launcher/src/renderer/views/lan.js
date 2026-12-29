@@ -66,7 +66,7 @@
     const el = h('div');
     const draw = () => (current ? clear(el, openWorld(current)) : clear(el));
     draw();
-    const offs = [bus.on('lan', draw), bus.on('instances', draw)];
+    const offs = [bus.calm('lan', draw), bus.calm('instances', draw)];
     return { el, stop: () => offs.forEach((f) => f()) };
   }
 
@@ -152,7 +152,7 @@
     };
 
     const off = (() => {
-      const offs = [bus.on('game', () => m.box.isConnected && draw()), bus.on('lan', () => m.box.isConnected && draw())];
+      const offs = [bus.calm('game', () => m.box.isConnected && draw()), bus.calm('lan', () => m.box.isConnected && draw())];
       return () => offs.forEach((f) => f());
     })();
     check();

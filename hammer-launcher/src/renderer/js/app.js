@@ -642,20 +642,20 @@
   api.on('cloud:conflict', (c) => HS.plusUi.cloudConflict(c));
   api.on('cloud:synced', () => bus.emit('cloud'));
   let unread = 0;
-  bus.on('chat', () => HS.chatUi.unread() !== unread && ((unread = HS.chatUi.unread()), drawNav())); // Czat: the messages not read yet (views/chat.js)
-  bus.on('friends', () => drawNav()); // Znajomi: the badge with the invitations waiting (views/friends.js)
+  bus.calm('chat', () => HS.chatUi.unread() !== unread && ((unread = HS.chatUi.unread()), drawNav())); // Czat: the messages not read yet (views/chat.js)
+  bus.calm('friends', () => drawNav()); // Znajomi: the badge with the invitations waiting (views/friends.js)
   // A game started or ended (the launcher said so, or GRAJ was pressed): the menu's marks and „Teraz” follow.
-  bus.on('game', () => (drawNav(), drawActivity()));
+  bus.calm('game', () => (drawNav(), drawActivity()));
   // „Mój serwer”: its light in the menu and its row in „Teraz” (views/host.js)
-  bus.on('host', () => HS.afterPress(() => (drawNav(), drawActivity())));
-  bus.on('instances', () => state.running.size && drawActivity()); // (a running instance renamed, another one picked)
+  bus.calm('host', () => (drawNav(), drawActivity()));
+  bus.calm('instances', () => state.running.size && drawActivity()); // (a running instance renamed, another one picked)
   bus.on('view', () => (state.running.size || HS.hostUi.active()) && drawActivity());
 
-  bus.on('accounts', drawAccount);
-  bus.on('season', drawNav); // a reward to take (or taken): the badge on the Sklep and on its tab „Sezon”
+  bus.calm('accounts', drawAccount);
+  bus.calm('season', drawNav); // a reward to take (or taken): the badge on the Sklep and on its tab „Sezon”
   bus.on('accounts', () => loadWallet(true)); // młotki belong to the Minecraft account
   bus.on('plus', () => loadWallet(true)); // …and the daily ones come with Hammer+
-  bus.on('hammers', () => drawNav()); // Sklep: the gift badge while the day's młotki wait
+  bus.calm('hammers', () => drawNav()); // Sklep: the gift badge while the day's młotki wait
   bus.on('settings', drawAccount);
   bus.on('settings', drawSpeaker);
   bus.on('settings', () => HS.applyTheme());

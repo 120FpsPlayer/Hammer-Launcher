@@ -694,7 +694,7 @@
     showRam();
     let season = state.feed?.season ?? null;
     const seasonChanged = (feed) => feed?.season !== season && ((season = feed?.season ?? null), look.draw()); // the „Motyw świąteczny” row comes and goes with the shop's switch
-    const offs = [bus.on('accounts', acc.draw), bus.on('game', disk.draw), bus.on('feed', seasonChanged), bus.on('settings', sound.draw)];
+    const offs = [bus.on('accounts', acc.draw), bus.calm('game', disk.draw), bus.calm('feed', seasonChanged), bus.on('settings', sound.draw)];
     return () => {
       alive = false;
       live = null;

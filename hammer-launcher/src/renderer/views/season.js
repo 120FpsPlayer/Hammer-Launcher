@@ -133,7 +133,7 @@
     };
     draw();
     tick = setInterval(draw, 60_000);
-    const offs = [bus.on('season', draw), bus.on('accounts', draw)];
+    const offs = [bus.calm('season', draw), bus.calm('accounts', draw)];
     if (signedIn() && !current()) quiet();
     // (the names and pictures of things come with the Sklep's lists)
     ui().loadLists().then(draw).catch(() => {});
@@ -568,8 +568,8 @@
     clear(root, page);
     reload();
     const offs = [
-      bus.on('season', () => draw()),
-      bus.on('hammers', () => draw()),
+      bus.calm('season', () => draw()),
+      bus.calm('hammers', () => draw()),
       bus.on('accounts', () => ((shownFor = ''), reload())),
       // (put on in the window of a reward: the figure wears the prize of level 30 again)
       bus.on('looks', () => drawFigure()),

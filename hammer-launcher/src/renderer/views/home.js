@@ -591,8 +591,8 @@
     ping();
     const timer = setInterval(ping, 60000);
 
-    const offs = [HS.scene?.onResize(placeFigure) ?? (() => {}), bus.on('settings', drawFigure), bus.on('looks', drawFigure), bus.on('season', drawSeason), bus.on('instances', drawClient), bus.on('settings', drawClient), bus.on('instances', drawPlay), bus.on('settings', drawPlay), bus.on('game', drawPlay), bus.on('progress', (p) => p?.instanceId === state.instance?.id && drawProgress()), bus.on('accounts', () => HS.go('home')), bus.on('summary', (fresh) => (drawSummary(), fresh && tab !== 'news' && ((tab = HS.remember('home.tab', 'news')), drawBoard()))), // (a game just ended: its summary is what one comes back for)
-       bus.on('instances', drawSummary), bus.on('updates', drawUpdates), bus.on('instances', drawUpdates), bus.on('instances', drawNewer), bus.on('settings', drawNewer), bus.on('feed', drawNews), bus.on('lan', drawPlay), bus.on('instances', drawRecent), bus.on('settings', drawRecent), bus.on('game', drawRecent), bus.on('friends', drawFriends)];
+    const offs = [HS.scene?.onResize(placeFigure) ?? (() => {}), bus.on('settings', drawFigure), bus.on('looks', drawFigure), bus.calm('season', drawSeason), bus.calm('instances', drawClient), bus.on('settings', drawClient), bus.calm('instances', drawPlay), bus.on('settings', drawPlay), bus.calm('game', drawPlay), bus.on('progress', (p) => p?.instanceId === state.instance?.id && drawProgress()), bus.on('accounts', () => HS.go('home')), bus.on('summary', (fresh) => (drawSummary(), fresh && tab !== 'news' && ((tab = HS.remember('home.tab', 'news')), drawBoard()))), // (a game just ended: its summary is what one comes back for)
+       bus.calm('instances', drawSummary), bus.calm('updates', drawUpdates), bus.calm('instances', drawUpdates), bus.calm('instances', drawNewer), bus.on('settings', drawNewer), bus.calm('feed', drawNews), bus.calm('lan', drawPlay), bus.calm('instances', drawRecent), bus.on('settings', drawRecent), bus.calm('game', drawRecent), bus.calm('friends', drawFriends)];
     return () => {
       clearInterval(timer);
       featured.stop();

@@ -501,7 +501,7 @@
       while (box.childNodes.length > 1500) box.firstChild.remove();
       if (follow) box.scrollTop = box.scrollHeight;
     });
-    const off2 = bus.on('host', drawBar);
+    const off2 = bus.calm('host', drawBar);
     return () => {
       alive = false;
       off();
@@ -561,7 +561,7 @@
     draw();
     const read = () => api.host.people(s.id).then((res) => ((list = res), HS.afterPress(() => box.isConnected && draw())), () => null);
     read();
-    const off = bus.on('host', read);
+    const off = bus.calm('host', read);
     return off;
   }
 
@@ -634,7 +634,7 @@
     drawPicks();
     api.host.addons(s.id).then((list) => el.isConnected && took(list), () => null);
     let was = locked();
-    return bus.on('host', () => {
+    return bus.calm('host', () => {
       if (locked() === was) return;
       was = locked();
       drawMine();
@@ -716,7 +716,7 @@
     draw();
     read();
     let last = `${s.state}${s.working}${s.world}`;
-    return bus.on('host', () => {
+    return bus.calm('host', () => {
       const now = get(s.id);
       const key = now ? `${now.state}${now.working}${now.world}` : '';
       if (!now || key === last) return;
@@ -843,7 +843,7 @@
     let last = s.state;
     let restart = s.restart;
     let before = rest();
-    return bus.on('host', () => {
+    return bus.calm('host', () => {
       const now = get(s.id);
       if (!now || (now.state === last && now.restart === restart && rest() === before)) return;
       if (now.state !== last) {
@@ -972,7 +972,7 @@
     page = { go, redraw: () => draw({ force: true }) };
     draw();
     load().catch((err) => servers ?? ((servers = []), HS.toast('err', err?.message ?? String(err), 6500), draw()));
-    const off = bus.on('host', () => HS.afterPress(draw));
+    const off = bus.calm('host', draw);
     const clock = setInterval(() => {
       const el = headEl.querySelector('[data-since]');
       if (el) el.textContent = fmt.duration(Date.now() - Number(el.dataset.since));

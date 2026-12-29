@@ -225,7 +225,7 @@
     // the selected instance changed, was renamed or removed · a game started or ended · mod updates were found
     const redraw = () => draw();
     const sameTab = () => (drawHead(), drawTabs(), (tab === 'overview' || tab === 'settings') && mount());
-    const offs = [bus.on('settings', redraw), bus.on('instances', sameTab), bus.on('game', sameTab), bus.on('updates', sameTab)];
+    const offs = [bus.on('settings', redraw), bus.calm('instances', sameTab), bus.calm('game', sameTab), bus.calm('updates', sameTab)];
     return () => {
       live = null;
       stopTab?.();

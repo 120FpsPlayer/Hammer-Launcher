@@ -377,7 +377,7 @@
     pill.setAttribute('aria-label', pill.title);
     clear(pill, coin(), h('b', fmt.num(st.hammers)), waiting ? h('i.tb-hammers-dot', { 'aria-hidden': 'true' }) : null);
   }
-  bus.on('hammers', drawPill);
+  bus.calm('hammers', drawPill);
 
   /* ── putting a bought thing on ── */
   const SPRAY_HOW = 'Graffiti malujesz w grze: spójrz na ścianę albo pod siebie i wciśnij V albo H → „Graffiti”.';
@@ -665,7 +665,7 @@
     if (!e) return HS.toast('warning', 'Tej rzeczy nie ma już w Sklepie – odśwież Sklep.');
     const body = h('div.shop-buy');
     const foot = h('div.shop-buy-foot');
-    const offs = [bus.on('limited', () => again()), bus.on('hammers', () => again())];
+    const offs = [bus.calm('limited', () => again()), bus.calm('hammers', () => again())];
     const m = HS.modal({ title: nameText(e), icon: KINDS[e.kind][2], body, foot, wide: true, onClose: () => offs.forEach((off) => off()) });
     let drawn = null; // where the edition stood when the window was drawn – it is drawn again only when that changed
     let buying = false;
@@ -1162,9 +1162,9 @@
     reload();
     const offs = [
       () => dockTop.disconnect(),
-      bus.on('hammers', draw),
-      bus.on('limited', draw), // an edition has just started or ended
-      bus.on('accounts', () => ((mySkin = null), draw())), // (app.js asks the website for the new account's wallet)
+      bus.calm('hammers', draw),
+      bus.calm('limited', draw), // an edition has just started or ended
+      bus.calm('accounts', () => ((mySkin = null), draw())), // (app.js asks the website for the new account's wallet)
     ];
     return () => {
       alive = false;
@@ -1289,7 +1289,7 @@
     }
     clear(root, page);
     reload();
-    const offs = [bus.on('hammers', draw), bus.on('limited', draw), bus.on('accounts', draw)];
+    const offs = [bus.calm('hammers', draw), bus.calm('limited', draw), bus.calm('accounts', draw)];
     return () => {
       alive = false;
       offs.forEach((off) => off());

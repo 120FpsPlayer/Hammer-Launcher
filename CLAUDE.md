@@ -1719,6 +1719,8 @@ AI panel („Jarvis”) begins with nothing else.
       the head and the chest stay over the feet, the head keeps the player's look, the arm of a blow, a bow, a shield, a meal is the game's at once, nothing while sneaking, swimming, climbing, riding…, a pose ends with a hit.
       After a change to `Moves` run `HAMMER_BAKE_MOVES=1 HAMMER_TARGETS=26.4 ./gradlew :common:cleanTest :common:test --tests '*MoveBakeTest*'` and commit `assets/emotes/moves.js`, then `node tools/render-things.js` in the bot.
       Launcher: Szafa → „Styl” → „Chód” / „Poza”, shelf „Chód i pozy”; the figure stands in the pose one wears (`figure3d.js` `poseBones`) and walks a few steps when a walk is picked (`stroll`). Module „Chód i poza” (`moves`); not on 1.8.9.
+    - **A click was lost when the page drew itself in the middle of it** (the first installer build of 29 December, one test): news from outside – new młotki, a friend, a game that ended, a website's answer – took the pressed
+      button away. A view that draws on such an event listens with **`bus.calm`**, not `bus.on` (`js/core.js`: it waits for the release); `bus.on` is for things that draw nothing under the mouse.
   - His first film (kjega16) is blocked in this container's country – he has to send it as a file.
 - **License: all rights reserved, repository stays public** (the owner's final decision, 9 December – MIT, GPL and a
   private repository were all tried that day and dropped; „nie można nic kopiować”). `LICENSE.md` (Polish, then

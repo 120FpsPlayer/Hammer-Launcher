@@ -512,10 +512,10 @@
     document.addEventListener('keydown', onKey);
     const offs = [
       // (never while a word is being typed: only the line with the price follows)
-      bus.on('hammers', () => (dock.contains(document.activeElement?.closest?.('input') ?? null) ? foot() : draw())),
+      bus.calm('hammers', () => (dock.contains(document.activeElement?.closest?.('input') ?? null) ? foot() : draw())),
       bus.on('codes', () => refreshHeld().then(() => alive && drawHead())),
       // the website's own answer came (a price, a thing that is not for the forge): what is being set stays as it is
-      bus.on('reforge', (st) => {
+      bus.calm('reforge', (st) => {
         if (!st || !forge || !picked) return;
         forge = st;
         drawHead();

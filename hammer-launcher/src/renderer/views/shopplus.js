@@ -875,7 +875,7 @@
     }
     clear(root, h('div.page.shop-page.money-page', head, body));
     reload();
-    const offs = [HS.bus.on('hammers', draw), HS.bus.on('limited', draw), HS.bus.on('accounts', draw)];
+    const offs = [HS.bus.calm('hammers', draw), HS.bus.calm('limited', draw), HS.bus.calm('accounts', draw)];
     return () => {
       alive = false;
       offs.forEach((off) => off());

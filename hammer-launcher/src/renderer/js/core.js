@@ -496,6 +496,22 @@
       listeners.get(evt).add(fn);
       return () => listeners.get(evt)?.delete(fn);
     },
+    /**
+     * Like on, for whatever draws: never between the press and the release of the mouse button (afterPress) – new młotki, a
+     * friend who came, a game that ended may be told at any moment, and a pressed button that is taken away loses its click.
+     */
+    calm(evt, fn) {
+      let live = true;
+      let waits = false;
+      let last;
+      const off = bus.on(evt, (data) => {
+        last = data;
+        if (waits) return;
+        waits = true;
+        afterPress(() => ((waits = false), live && fn(last)));
+      });
+      return () => ((live = false), off());
+    },
     emit(evt, data) {
       // Only the listeners there when the event was sent, and only while they still are: a listener that draws its
       // tab again (the start screen on 'accounts') adds the new tab's listeners to this very set – walking the live
@@ -655,7 +671,13 @@
   function released() {
     clearTimeout(pressed);
     pressed = 0;
-    for (const fn of afterClick.splice(0)) fn();
+    for (const fn of afterClick.splice(0)) {
+      try {
+        fn();
+      } catch (err) {
+        console.error(err);
+      }
+    }
   }
   document.addEventListener('pointerdown', () => {
     clearTimeout(pressed);

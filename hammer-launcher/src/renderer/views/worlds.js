@@ -399,11 +399,11 @@
         loaded = false;
         load();
       }),
-      bus.on('instances', () => picker.draw()),
+      bus.calm('instances', () => picker.draw()),
       // An automatic backup (Hammer+) finished after a game session → it shows up on the list by itself (and the
       // world rows get their „Przywróć wczorajszą wersję”).
       api.on('worlds:backups', (e) => e?.instanceId === inst()?.id && load()),
-      bus.on('game', () => {
+      bus.calm('game', () => {
         const running = Boolean(inst() && state.running.has(inst().id));
         // After a game the list has new worlds, play dates and sizes.
         if (wasRunning && !running) load();

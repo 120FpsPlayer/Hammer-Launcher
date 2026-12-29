@@ -169,7 +169,7 @@
             if (follow) box.scrollTop = box.scrollHeight;
           });
       }),
-      bus.on('game', () => (drawStop(), drawCrash())),
+      bus.calm('game', () => (drawStop(), drawCrash())),
       bus.on('settings', () => (drawInst(), drawStop(), loadLogs())),
     ];
     return () => {

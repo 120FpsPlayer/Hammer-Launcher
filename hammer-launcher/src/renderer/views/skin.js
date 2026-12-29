@@ -1357,21 +1357,21 @@
       // Another account was picked, or the player signed in again → that account's skin.
       bus.on('accounts', () => accountKey() !== loadedFor && load()),
       // The Sklep answered (the prices, the wallet): drawn again – but never under a code that is being typed.
-      bus.on('hammers', () => data && !typingNow() && draw()),
+      bus.calm('hammers', () => data && !typingNow() && draw()),
       // „Prezent dla Ciebie!” (views/codegift.js), a season's reward: what came is on the shelves at once.
       bus.on('codes', async () => {
         const held = data && (await api.codes.state().catch(() => null));
         if (!held || !alive) return;
         codes = held;
         await reloadLooks();
-        if (alive) (draw(), pose());
+        HS.afterPress(() => alive && (draw(), pose()));
       }),
       // A limited edition has just started or ended (js/limited.js): its tile says so at once.
-      bus.on('limited', () => data && !typingNow() && draw()),
+      bus.calm('limited', () => data && !typingNow() && draw()),
       // An effect changed in the game's own panel while this page is open.
       // reforged a moment ago (or in the game): the figure follows also when the page was opened before the website answered
-      bus.on('reforge', () => data && refreshForge()),
-      bus.on('effects', () => data && draw()),
+      bus.calm('reforge', () => data && refreshForge()),
+      bus.calm('effects', () => data && draw()),
     ];
     return () => {
       alive = false;

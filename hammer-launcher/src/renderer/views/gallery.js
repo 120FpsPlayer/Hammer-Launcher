@@ -307,7 +307,7 @@
     );
     drawSel();
     load();
-    const off = bus.on('instances', drawSel);
+    const off = bus.calm('instances', drawSel);
     return off;
   }
 

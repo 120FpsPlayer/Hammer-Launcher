@@ -264,13 +264,13 @@
     }
 
     const offs = [
-      bus.on('game', () => info && draw()),
+      bus.calm('game', () => info && draw()),
       // The download moves on: only that one line changes – the card (its world list, the history) is not drawn again.
       bus.on('progress', (p) => {
         if (p?.instanceId === inst()?.id && p.label && stage?.isConnected) stage.textContent = p.label;
       }),
       // A test of this instance ended: the history has a new entry (or the card says why not).
-      bus.on('benchmark', (res) => res.instanceId === inst()?.id && load()),
+      bus.calm('benchmark', (res) => res.instanceId === inst()?.id && load()),
     ];
     return {
       el,

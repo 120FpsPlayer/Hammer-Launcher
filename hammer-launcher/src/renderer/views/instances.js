@@ -673,7 +673,7 @@
 
     const plates = () => (list().forEach(drawPlate), drawDock());
     const changed = () => (counted.clear(), draw());
-    const offs = [bus.on('instances', draw), bus.on('settings', draw), bus.on('game', plates), bus.on('updates', drawDock), bus.on('content', changed)];
+    const offs = [bus.calm('instances', draw), bus.on('settings', draw), bus.calm('game', plates), bus.calm('updates', drawDock), bus.calm('content', changed)];
     return () => {
       document.removeEventListener('keydown', onKey);
       clearTimeout(countTimer);
@@ -731,7 +731,7 @@
     };
     clear(root, h('div.page', HS.pageHead({ icon: 'cubes', title: 'Instancje', text: 'Każda instancja ma własne mody, światy i ustawienia – nic się nie miesza.', actions: [toggle(), newButtons()] }), grid));
     draw();
-    const offs = [bus.on('instances', draw), bus.on('settings', draw), bus.on('game', draw), bus.on('updates', draw)];
+    const offs = [bus.calm('instances', draw), bus.on('settings', draw), bus.calm('game', draw), bus.calm('updates', draw)];
     return () => offs.forEach((f) => f());
   }
 

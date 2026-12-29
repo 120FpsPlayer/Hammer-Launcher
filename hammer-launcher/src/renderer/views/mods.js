@@ -615,7 +615,7 @@
       drawBody();
     };
     const off = bus.on('settings', () => shownFor() !== last && redraw());
-    const off2 = bus.on('instances', redraw);
+    const off2 = bus.calm('instances', redraw);
     return () => ((bundleRun += 1), off(), off2());
   }
 

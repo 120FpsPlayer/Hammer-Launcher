@@ -58,7 +58,7 @@
       return clear(el);
     }
     draw();
-    const offs = [bus.on('selfupdate', draw), bus.on('game', draw)];
+    const offs = [bus.calm('selfupdate', draw), bus.calm('game', draw)];
     return { el, stop: () => offs.forEach((f) => f()) };
   }
 
@@ -94,7 +94,7 @@
       );
     }
     draw();
-    const offs = [bus.on('selfupdate', draw), bus.on('game', draw)];
+    const offs = [bus.calm('selfupdate', draw), bus.calm('game', draw)];
     return { el: card, stop: () => offs.forEach((f) => f()) };
   }
 
