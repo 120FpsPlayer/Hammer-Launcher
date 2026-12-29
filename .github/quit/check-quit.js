@@ -106,7 +106,7 @@ async function server() {
   await host.start(s.id);
   for (let i = 0; i < 240 && host.get(s.id).state !== 'running' && host.get(s.id).state !== 'stopped'; i += 1) await sleep(500);
   if (host.get(s.id).state !== 'running') throw new Error(`the server did not start: ${host.get(s.id).error}`);
-  return { said: () => host.log(s.id).slice(-25).map((l) => l.line ?? l).join('\n'), joined: () => host.log(s.id).some((l) => /HammerGracz joined the game/.test(l.line ?? l)), address: 'localhost:25565', world: path.join(dir, s.id, 'server', 'world'), stop: () => host.stop(s.id) };
+  return { said: () => host.log(s.id).slice(-25).map((l) => l.line ?? l).join('\n'), joined: () => host.log(s.id).some((l) => /HammerGracz joined the game/.test(l.line ?? l)), address: 'localhost:25565', world: path.join(dir, s.id, 'server', 'world'), stop: () => host.stop(s.id, { ms: 240_000 }) };
 }
 
 async function play(inst, from, opts) {
@@ -182,7 +182,13 @@ async function play(inst, from, opts) {
   if (FROM.includes('server') || FROM.includes('world')) home = await server();
   if (FROM.includes('server')) await play(inst, 'server', { server: home.address, joined: home.joined });
   if (results.some((x) => !x.ok)) say('── the server ──\n' + home.said());
-  if (home) await home.stop();
+  if (home) {
+    // (its world is copied next: while the server still saves – over a minute on a busy machine – Windows keeps the files locked)
+    const t0 = Date.now();
+    const closed = await home.stop();
+    if (Date.now() - t0 > 20_000) say(`the server of this test took ${Math.round((Date.now() - t0) / 1000)} s to close`);
+    if (!closed) throw new Error(`THE TEST's own server did not close within 4 minutes (this says nothing about the game):\n${home.said()}`);
+  }
   const { supportsQuickPlay } = require(path.join(L, 'src/main/launch'));
   if (FROM.includes('world') && supportsQuickPlay(MC)) {
     fs.cpSync(home.world, path.join(dir, 'saves', 'World'), { recursive: true });
