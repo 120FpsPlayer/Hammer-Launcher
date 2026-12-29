@@ -60,7 +60,7 @@ const looks = async (nick, client = '3.0.5') => (await call('GET', `capes?uuids=
 
 test('bought once per thing, then changed, switched off and on for nothing', async () => {
   shop.giveThing(who('Ola'), 'sword/sword_fire');
-  assert.deepEqual(ok(await call('GET', 'reforge', { nick: 'Ola' })), { on: true, prices: { color: 100, glow: 100, specks: 150, text: 50 }, things: {}, locked: [], hammers: 0 });
+  assert.deepEqual(ok(await call('GET', 'reforge', { nick: 'Ola' })), { on: true, prices: { color: 100, glow: 100, specks: 150, text: 50, name: 100 }, things: {}, locked: [], hammers: 0 });
   refused(await forge('Ola', { key: 'sword/sword_fire', buy: ['color'], set: { color: '#FF9F43' } }), 402, /Brakuje Ci 100 🔨 – to kosztuje 100 🔨, a masz 0 🔨/);
   assert.deepEqual(reforge.thingsOf(MC.Ola), {}, 'nothing was written');
   shop.grant(who('Ola'), 1000);
@@ -167,6 +167,39 @@ test('where the engraving stands: chosen for nothing, inside its limits; „Przy
   assert.equal(ok(await forge('Ola', { key: 'hat/wizard', set: { color: null } })).forge.color, null);
 });
 
+test('a pet\'s own name: paid once per pet, its colour for nothing, clean words, also on a pet Hammer+ only lends – and only while it does', async () => {
+  shop.giveThing(who('Iga'), 'pet/fox');
+  shop.grant(who('Iga'), 5000);
+  const before = shop.balanceOf(MC.Iga);
+  refused(await forge('Iga', { key: 'pet/fox', set: { name: 'Reksio' } }), 400, /nie ma jeszcze dodatku „imię”/);
+  refused(await forge('Iga', { key: 'hat/tophat', buy: ['name'], set: { name: 'Reksio' } }), 400, /Imię może mieć tylko zwierzak/);
+  for (const [name, why] of [['x'.repeat(17), /Imię: od 1 do 16 znaków/], ['a.b', /tylko litery/], ['k-u-r-w-a', /Tego imienia nie można użyć/], ['   ', /od 1 do 16|Wybierz, co zmienić/]]) refused(await forge('Iga', { key: 'pet/fox', buy: ['name'], set: { name } }), 400, why);
+  refused(await forge('Iga', { key: 'pet/fox', buy: ['name'], set: { name: 'Reksio', tint: 'zielony' } }), 400, /Kolor imienia/);
+  assert.equal(shop.balanceOf(MC.Iga), before, 'nothing was taken');
+  const named = ok(await forge('Iga', { key: 'pet/fox', buy: ['name'], set: { name: ' Pan  Żbik! ', tint: '#3AE07A' } }));
+  assert.deepEqual(named, { forge: { has: ['name'], color: null, glow: null, specks: null, text: null, at: null, name: 'Pan Żbik!', tint: '3ae07a' }, hammers: before - 100 });
+  assert.equal(ok(await forge('Iga', { key: 'pet/fox', set: { name: 'Reksio', tint: null } })).hammers, before - 100, 'another name costs nothing');
+  ok(await wear('Iga', { cape: null, cosmetics: { pet: 'fox' } }));
+  assert.deepEqual((await looks('Iga')).forge, { pet: { n: 'Reksio' } });
+  ok(await forge('Iga', { key: 'pet/fox', set: { tint: 'ff5cc8' } }));
+  assert.deepEqual((await looks('Iga')).forge, { pet: { n: 'Reksio', k: 'ff5cc8' } });
+  // lent by a running Hammer+: the name may be bought, the colour of the pet may not
+  refused(await forge('Iga', { key: 'pet/bee', buy: ['name'], set: { name: 'Maja' } }), 403, /na zawsze/);
+  plusUntil.set(MC.Iga, Math.floor(Date.now() / 1000) + 86_400);
+  assert.equal(ok(await forge('Iga', { key: 'pet/bee', buy: ['name'], set: { name: 'Maja' } })).forge.name, 'Maja');
+  refused(await forge('Iga', { key: 'pet/bee', buy: ['color'], set: { color: 'ff0000' } }), 403, /na zawsze/);
+  refused(await forge('Iga', { key: 'pet/bee', buy: ['name', 'color'], set: { name: 'Maja', color: 'ff0000' } }), 403, /na zawsze/);
+  plusUntil.set(MC.Iga, Math.floor(Date.now() / 1000) - 60);
+  refused(await forge('Iga', { key: 'pet/bee', set: { name: 'Gucio' } }), 403, /na zawsze/);
+  plusUntil.delete(MC.Iga);
+  // the team takes a word off: the extra stays paid
+  assert.deepEqual(reforge.wordsBy(MC.Iga).map((w) => [w.key, w.what, w.words]).sort(), [['pet/bee', 'imię', 'Maja'], ['pet/fox', 'imię', 'Reksio']]);
+  assert.equal(reforge.wipe(MC.Iga, 'pet/fox'), 'Reksio');
+  assert.equal(reforge.wipe(MC.Iga, 'pet/fox'), null);
+  assert.equal((await looks('Iga'))?.forge, undefined);
+  assert.equal(ok(await forge('Iga', { key: 'pet/fox', set: { name: 'Azor' } })).hammers, before - 200);
+});
+
 test('others see it: on what is worn in that slot, in short keys – an older Hammer Client is not told', async () => {
   shop.giveThing(who('Ola'), 'cape/gold');
   shop.giveThing(who('Ola'), 'halo/halofire');
@@ -189,7 +222,7 @@ test('the owner’s prices and the switch; a supported creator gets their part',
   assert.throws(() => shop.setSettings({ reforge: { color: -1 } }), /Przekuwanie – kolor: liczba młotków/);
   assert.throws(() => shop.setSettings({ reforge: { text: 'x' } }), /napis/);
   const saved = shop.setSettings({ reforge: { color: 40, specks: 0 } });
-  assert.deepEqual([saved.reforge, saved.reforgeStandard], [{ on: true, color: 40, glow: 100, specks: 0, text: 50 }, { color: 100, glow: 100, specks: 150, text: 50 }]);
+  assert.deepEqual([saved.reforge, saved.reforgeStandard], [{ on: true, color: 40, glow: 100, specks: 0, text: 50, name: 100 }, { color: 100, glow: 100, specks: 150, text: 50, name: 100 }]);
   assert.deepEqual(webStore.shop().reforge, { color: 40, specks: 0 });
   codes.addPromo({ code: 'IGA10', kind: 'creator', percent: 10, creatorName: 'Iga', creatorNick: 'Iga', creatorMc: MC.Iga }, '1', { currency: 'pln' });
   shop.support(who('Ola'), 'IGA10');

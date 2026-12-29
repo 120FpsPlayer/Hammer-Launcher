@@ -1163,7 +1163,7 @@ button.sz-slot:disabled { opacity: .55; cursor: not-allowed; }
 
 /* „Przekuwanie” in „Sklep”: four extras, each with its price */
 .shop-reforge { border-color: #ff8a3d4d; background: radial-gradient(60% 170px at 0% 0%, #ff6a2b22, transparent 70%), var(--panel-sheen), var(--card); }
-.shop-reforge-prices { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.shop-reforge-prices { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
 .shop-reforge-prices label { position: relative; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: #00000026; }
 .reforge-mark { display: grid; place-items: center; width: 34px; height: 34px; margin-bottom: 4px; border-radius: 10px; border: 1px solid #ffffff2b; font-size: 14px; font-weight: 800; }
 .reforge-mark.color { background: conic-gradient(from 40deg, #ff5a4d, #ffd166, #5fd08a, #4db4ff, #b18cff, #ff5a4d); }

@@ -1093,6 +1093,8 @@ if (!app.requestSingleInstanceLock()) {
     handle('hammers:refresh', (opts) => s().hammers.refresh({ check: opts?.check === true }));
     handle('hammers:buy', (key, price) => s().hammers.buy(typeof key === 'string' ? key.slice(0, 60) : '', price));
     handle('hammers:claim', () => s().hammers.claim());
+    handle('hammers:gift-offer', (key) => s().hammers.giftOffer(typeof key === 'string' ? key.slice(0, 60) : ''));
+    handle('hammers:gift', (b) => s().hammers.gift(Object.fromEntries(['key', 'to', 'text', 'requestId'].filter((k) => typeof b?.[k] === 'string').map((k) => [k, b[k].slice(0, 200)]).concat([['price', b?.price]]))));
     handle('hammers:promo', (code, all) => s().hammers.promo(typeof code === 'string' ? code.slice(0, 40) : '', { all: all === true }));
     // what to pay: a pack id, or { pack } | { plan } | { offer } – only that one short field is passed on
     const payWhat = (what) => {

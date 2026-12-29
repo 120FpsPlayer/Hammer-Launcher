@@ -39,6 +39,7 @@
    */
   function show(gift, { picture = null, onWardrobe = null, inShop = false, present = false, onClose = null } = {}) {
     if (!gift) return null;
+    const from = present ? gift.from ?? null : null; // a friend bought it (views/gifting.js) – else it is from the team
     const rows = [];
     if (gift.hammers) {
       const left = Number.isInteger(gift.hammers.balance) ? `Masz teraz ${coinsText(gift.hammers.balance)} – wydasz je w Sklepie.` : 'Są już w Twoim portfelu – wydasz je w Sklepie.';
@@ -69,7 +70,7 @@
     // (typed in the Sklep itself – inShop: the młotki are on the page already, no „Do Sklepu”)
     const shop = gift.hammers && HS.go && !inShop ? h('button.btn', { type: 'button', onclick: () => (m.close(), HS.go('shop')) }, icon('store'), 'Do Sklepu') : null;
     const m = HS.modal({
-      title: present ? 'Prezent dla Ciebie!' : gift.already ? 'Ten kod już wpisałeś(-aś)' : 'Kod-prezent odebrany!',
+      title: present ? (from ? 'Masz prezent!' : 'Prezent dla Ciebie!') : gift.already ? 'Ten kod już wpisałeś(-aś)' : 'Kod-prezent odebrany!',
       icon: 'gift',
       wide: true,
       onClose,
@@ -78,11 +79,15 @@
         h(
           'div.cg-head',
           h('span.cg-glow', { 'aria-hidden': 'true' }),
-          h('div.cg-box', icon('gift')),
-          h('div.cg-title', h('b.cg-name', gift.name), present ? h('span.cg-from', gift.text ? `„${gift.text}”` : 'od zespołu Hammer Launcher') : h('span.cg-code', gift.code)),
+          from ? h('div.cg-friend', HS.head({ name: from.name }, 64), h('span.cg-friend-gift', icon('gift'))) : h('div.cg-box', icon('gift')),
+          from
+            ? h('div.cg-title', h('b.cg-name', h('span', 'Prezent od'), ' ', HS.raw(h('span', from.name))), gift.text ? HS.raw(h('span.cg-words', gift.text)) : h('span.cg-from', 'Coś ze Sklepu – specjalnie dla Ciebie!'))
+            : h('div.cg-title', h('b.cg-name', gift.name), present ? h('span.cg-from', gift.text ? `„${gift.text}”` : 'od zespołu Hammer Launcher') : h('span.cg-code', gift.code)),
         ),
         h('div.cg-list', rows),
-        h('p.hint.cg-hint', present
+        h('p.hint.cg-hint', from
+          ? 'To Twoje na zawsze, także bez Hammer+. Załóż to w Szafie – albo odwdzięcz się: Znajomi → ikona prezentu przy nicku.'
+          : present
           ? 'Nic nie musisz wpisywać – wszystko jest już na Twoim koncie Minecraft. Rzeczy założysz w Szafie, a młotki wydasz w Sklepie.'
           : gift.already
           ? 'Ten kod został już użyty na tym koncie – tu widzisz, co z niego masz. Każde konto może wpisać kod tylko raz.'

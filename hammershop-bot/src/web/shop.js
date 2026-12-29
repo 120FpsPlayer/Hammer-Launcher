@@ -13,6 +13,7 @@
  *     purchase with młotki in the Sklep gives the code's creator SUPPORT_PERCENT of what was paid (new młotki, the
  *     price does not change; why: 'support'); then the code has to be typed again;
  *   · the owner (grant – the panel's „Daj młotki”, Hammer AI).
+ *   · (a present from a friend is a thing, never młotki: src/web/friendgifts.js)
  *   · a prize (prize – a Discord giveaway with młotki, src/features/ai/prizes.js): once per win, whatever asks twice;
  * and are spent on:
  *   · the shop's own catalogue: one cape, cosmetic, emote, trail or item skin for good ('<kind>/<id>' – kept in the
@@ -469,6 +470,7 @@ function catalogue(account, { plus = false, now = Date.now(), launcher = null } 
     const price = plus ? cheaper : normal;
     out.push({
       key: e.key, kind: e.kind, id: e.id, name: e.name, price, owned, plus: plusset.covers(e.key), ...(plus && !owned && plusset.covers(e.key) && { inPlus: true }),
+      ...(plus && cheaper < normal && data().giftPlus !== true && { giftPrice: normal }), // (a present for a friend: friendgifts.js)
       ...(price < base && { was: base }), ...(today && { deal: deal.percent }),
       ...(cheaper < normal && (plus ? { plusOff: plusset.percent() } : e.priceKind !== 'capeMaker' && { plusPrice: cheaper })),
       ...(e.priceKind === 'capeMoving' && { moving: true }), ...(e.kind === 'emote' && codes.DUO_EMOTES.includes(e.id) && { duo: true }),
@@ -921,6 +923,7 @@ function setSettings(body = {}, now = Date.now()) {
   };
   const next = { daily: d.daily, deal: d.deal, dealKey: d.dealKey, dealDay: d.dealDay, kinds: { ...(d.kinds ?? {}) }, items: { ...(d.items ?? {}) }, plusPercent: d.plusPercent, supportPercent: d.supportPercent, supportDays: d.supportDays, plusSet: plusset.nextOverrides(body.plus, (key) => SALE.has(key)) };
   if (body.reforge !== undefined) next.reforge = reforge().cleanSettings(body.reforge);
+  if (body.giftPlus !== undefined) next.giftPlus = body.giftPlus === true; // the giver's Hammer+ discount on a present for a friend (src/web/friendgifts.js)
   if (body.daily !== undefined) next.daily = number(body.daily, 0, 1000, 'Młotki dziennie z Hammer+');
   if (body.deal !== undefined) next.deal = number(body.deal, 0, 90, 'Okazja dnia (procent zniżki)');
   if (body.plusPercent !== undefined) next.plusPercent = number(body.plusPercent, 0, plusset.MAX_PERCENT, 'Zniżka z Hammer+ (procent)');
@@ -963,6 +966,7 @@ function settingsJson(now = Date.now()) {
   const deal = dealOf(now);
   return {
     daily: dailyAmount(), deal: dealPercent(), plusPercent: plusset.percent(), plusStandard: plusset.PERCENT,
+    giftPlus: data().giftPlus === true,
     supportPercent: supportPercent(), supportDays: supportDays(), supportStandard: { percent: SUPPORT_PERCENT, days: SUPPORT_DAYS },
     reforge: reforge().settings(), reforgeStandard: { ...reforge().PRICES },
     today: deal ? { key: deal.key, name: labelOf(BY_KEY.get(deal.key)), was: deal.was, price: deal.price, picked: deal.picked } : null,
@@ -1150,7 +1154,7 @@ function adminJson(currency = 'pln', now = Date.now()) {
 }
 
 module.exports = {
-  BY_KEY, seasonOf, shelfOf, setShelf, titleOf, sinceOf,
+  BY_KEY, GONE, seasonOf, shelfOf, windowOf, move, setShelf, titleOf, sinceOf,
   HAMMER, KINDS, SKIES, MOVING_CAPES, CAPE_MAKERS, DEFAULT_PACKS, BUILT_IN, FOR_SALE, NEW_IN_206, NEW_KINDS_IN_206, NEW_KINDS_IN_211, onShelf, waitsFor, needsLauncher, shelfPrice, olderThan, DAILY, DEAL, MAX_PACKS, MAX_PRIZE, SUPPORT_PERCENT, SUPPORT_DAYS,
   support, stopSupport, supportJson, supportReward, supportersOf, supportTerms,
   dayOf, untilMidnight, dealOf, priceOf, priceFor, withPlus, plusUnlocked, plusPercent, basePrice, packs, packsJson, catalogue, dailyOf, stateFor, balanceOf, walletOf, walletRow,

@@ -743,7 +743,7 @@ const shopPay = {
   // without it the packs only, as older launchers ask
   promo: (who, code, body = {}) => (body.all ? offerPay.promo(who, code) : shop.promoFor(code, who, { currency: hooks.currency() })),
   check: (mc) => recheckHammers(mc),
-  bought: (who, bought) => hooks.shopBought?.(who, bought),
+  bought: (who, bought) => hooks.shopBought?.(who, bought), // (bought.to: a present for a friend – src/web/friendgifts.js)
   extra: (who) => offerPay.extra(who),
   subscription: (who, body) => offerPay.subscription(who, body),
 };

@@ -517,6 +517,60 @@ ui('Sklep with Hammer+: a thing it lends keeps its price – „Kup na zawsze”
   });
 });
 
+ui('„Podaruj”: a thing for a friend – who has it is said, the full price also with Hammer+, a refused word keeps the window, one click gives; „Podaruj coś” beside a friend; what the friend sees', async () => {
+  await withLauncher({}, async ({ page, until }) => {
+    await page.evaluate(async () => (window.__plus(true), await HS.shopUi.load({ force: true }), await HS.shopUi.loadLists(), HS.shopUi.itemDialog('wings/angel')));
+    assert.match(await page.locator('.shop-buy-foot .btn.primary').last().innerText(), /350/, 'one\'s own: cheaper with Hammer+');
+    await page.locator('.gf-open').click();
+    await page.locator('.gf-friend').first().waitFor();
+    const rows = await page.$$eval('.gf-friend', (list) => list.map((b) => [b.querySelector('b').textContent, b.querySelector('small').textContent, b.disabled]));
+    assert.deepEqual(rows, [['Ala_Buduje', 'W grze', false], ['Kuba_Gra', 'W grze', false], ['CelinaPL', 'W launcherze', false], ['Dawid_Kopie', 'Offline', false], ['Bartek2010', 'Ma to już na zawsze', true]]);
+    assert.equal(await page.locator('.gf-send').isDisabled(), true, 'nobody picked yet');
+    await page.locator('.gf-friend', { hasText: 'CelinaPL' }).click();
+    assert.match(await page.locator('.gf-send').innerText(), /Podaruj za\s*700/, 'a friend\'s: the full price');
+    await page.locator('.gf-note input').fill('www.zla-strona.pl');
+    await page.locator('.gf-send').click();
+    await page.locator('.toast.err', { hasText: 'linków' }).waitFor();
+    assert.equal(await page.evaluate(() => (window.__given ?? []).length), 0);
+    await page.locator('.gf-note input').fill('Sto lat!');
+    await page.locator('.gf-send').click();
+    await page.locator('.gf-sent').waitFor();
+    assert.match(await page.locator('.gf-sent h3').innerText(), /Prezent wysłany do CelinaPL!/);
+    assert.deepEqual(await page.evaluate(() => window.__given.map(({ key, text, price, requestId }) => [key, text, price, requestId.length])), [['wings/angel', 'Sto lat!', 700, 36]]);
+    assert.equal(await page.evaluate(() => HS.shopUi.entryOf('wings/angel').owned), false);
+    await page.locator('.modal .btn.primary').click();
+    // the wallet's history says for whom
+    await page.evaluate(() => HS.shopUi.openPacks());
+    await page.locator('.shop-hist-row').first().waitFor();
+    assert.match(await page.locator('.shop-hist-row').first().innerText(), /Prezent dla CelinaPL: Anielskie skrzydła/);
+    // from the friends' list: the shelves, a search, then the same window with the friend picked already
+    await page.evaluate(() => HS.go('friends'));
+    await page.locator('.friend', { hasText: 'Dawid_Kopie' }).locator('.friend-gift').click();
+    await page.locator('.gf-item').first().waitFor();
+    await page.locator('.gf-for input').fill('korona');
+    await until(() => document.querySelectorAll('.gf-item').length < 12 && document.querySelector('.gf-item[data-key="hat/crown"]') !== null);
+    assert.match(await page.locator('.gf-item[data-key="hat/crown"]').innerText(), /350/);
+    await page.locator('.gf-item[data-key="hat/crown"]').click();
+    await page.locator('.gf-friend.on').waitFor();
+    assert.equal(await page.locator('.gf-friend.on b').textContent(), 'Dawid_Kopie');
+    await page.keyboard.press('Escape');
+    // „Prezent od…”: the friend's own launcher
+    await page.evaluate(() => HS.codeGift.presents([{ id: 'aabbccddee', code: '', name: 'Prezent od Steve', text: 'Sto lat!', from: { mc: 'a'.repeat(32), name: 'Steve' }, hammers: null, plus: null, failed: [], things: [{ key: 'wings/angel', kind: 'wings', id: 'angel', name: 'Skrzydła: Anielskie', had: false }] }]));
+    await page.locator('.cg.present').waitFor();
+    assert.match(await page.locator('.cg-title').innerText(), /Prezent od Steve\s+Sto lat!/);
+    assert.equal(await page.locator('.cg-friend').count(), 1);
+  });
+  // nobody to give anything to yet
+  await withLauncher({ patch: () => (window.__noFriends = true), lang: 'en' }, async ({ page }) => {
+    await page.evaluate(async () => (await HS.shopUi.load(), HS.giftUi.open('hat/crown')));
+    await page.locator('.gf-side .empty').waitFor();
+    await translated(page);
+    assert.match(await page.locator('.gf-side').innerText(), /Add a friend/);
+    await page.locator('.gf-side .btn.primary').click();
+    await page.locator('.friend-add').waitFor();
+  });
+});
+
 ui('Edycje limitowane: they come on the podiums, have a shelf of their own, the window says until when, bought it is „Twoja od…”; over or still to come in the Szafa', async () => {
   await withLauncher({}, async ({ page, nav, until }) => {
     await nav('Sklep');

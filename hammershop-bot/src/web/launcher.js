@@ -171,6 +171,7 @@
  *                         running subscriptions read back).
  *   POST shop/buy         { key } → { bought { key, name, price, hammers }, shop }      402: not enough młotki, 409: the
  *                         account has it for good already (what its Hammer+ only lends can be bought – „Kup na zawsze”)
+ *   GET / POST shop/gift  „Prezent dla znajomego” – a thing of the Sklep for a friend (src/web/friendgifts.js)
  *   POST shop/claim       → { claimed, shop } – the daily młotki of an active Hammer+     403 without one, 409 twice a day
  *   POST shop/support     { code } | { stop: true } → { support, shop } – „Wspieraj twórcę”: for shop.supportDays the
  *                         creator of this code gets shop.supportPercent of every purchase with młotki (prices stay);
@@ -220,6 +221,7 @@ const serveraddress = require('./serveraddress'); // „Mój serwer” under its
 const ingame = require('./ingame'); // Graffiti, wejścia z efektem, sztuczki zwierzaka (Hammer Client 3.0.3)
 const chat = require('./chat'); // „Czat ze znajomymi”
 const drops = require('./drops'); // „Rozdania”: things the owner gave to everybody
+const friendgifts = require('./friendgifts'); // „Prezent dla znajomego”: a thing bought for a friend
 const titles = require('./titles'); // the titles to earn (a source of codes.ownedBy)
 const shop = require('./shop'); // „Sklep” – młotki, the wallets, what an account bought (a source of codes.ownedBy)
 const plusset = require('./plusset'); // what an active Hammer+ lends – the rest is bought in the Sklep
@@ -901,8 +903,11 @@ async function emoteRoute(route, req, res, url, method, { send, fail, limited, p
   return send(res, 200, { ok: true }, { 'cache-control': 'no-store' });
 }
 
+/** „Prezent dla Ciebie!”: from the team and from friends, the newest first – the launcher shows each once. */
+const giftsFor = (mc, launcher) => [...drops.forAccount(mc, Date.now(), { launcher }), ...friendgifts.forAccount(mc, Date.now(), { launcher })].sort((a, b) => b.at - a.at);
+
 // ── „Sklep”: młotki 🔨 – the wallet of the account behind the launcher's session (src/web/shop.js) ──
-const SHOP_ROUTES = { shop: 'GET', 'shop/buy': 'POST', 'shop/claim': 'POST', 'shop/support': 'POST', 'shop/promo': 'POST', 'shop/checkout': 'POST', 'shop/subscription': 'POST' };
+const SHOP_ROUTES = { shop: 'GET', 'shop/buy': 'POST', 'shop/gift': ['GET', 'POST'], 'shop/claim': 'POST', 'shop/support': 'POST', 'shop/promo': 'POST', 'shop/checkout': 'POST', 'shop/subscription': 'POST' };
 /**
  * pay: the website's side of card payments (src/web/server.js) – { ready(), currency(), checkout(who, body) → { url,
  * order }, promo(who, code, body) – the prices with a code, check(mc) – asks Stripe about the account's open payments,
@@ -911,7 +916,7 @@ const SHOP_ROUTES = { shop: 'GET', 'shop/buy': 'POST', 'shop/claim': 'POST', 'sh
  */
 async function shopRoute(route, req, res, url, method, { send, fail, limited, plusOf, pay }) {
   if (!Object.hasOwn(SHOP_ROUTES, route)) return fail(res, 404, 'Nie znaleziono');
-  if (SHOP_ROUTES[route] !== method) return fail(res, 405, 'Niedozwolona metoda');
+  if (![SHOP_ROUTES[route]].flat().includes(method)) return fail(res, 405, 'Niedozwolona metoda');
   const session = launcherSession.verify(req.headers[community.SESSION_HEADER]);
   if (!session) return fail(res, 401, 'Sesja launchera wygasła – zaloguj się ponownie.');
   const who = { mc: session.mc, name: session.name };
@@ -931,8 +936,19 @@ async function shopRoute(route, req, res, url, method, { send, fail, limited, pl
     if (url.searchParams.get('check') === '1' && pay.check && !limited(req, 'launcher-shop-check', 20)) await Promise.resolve(pay.check(who.mc)).catch(() => null);
     return answer();
   }
+  if (route === 'shop/gift' && method === 'GET') {
+    // „Prezent dla znajomego”: the price and who has it already
+    if (limited(req, 'launcher-shop-gift', 30)) return fail(res, 429, SLOW_DOWN);
+    return send(res, 200, { gift: friendgifts.offer(who, url.searchParams.get('key'), { plus: plusOf(who.mc) }) }, { 'cache-control': 'no-store' });
+  }
   if (limited(req, 'launcher-shop', 30)) return fail(res, 429, SLOW_DOWN);
   const body = await jsonBody(req, CAPE_LIMIT);
+  if (route === 'shop/gift') {
+    const given = friendgifts.give(who, body, { plus: plusOf(who.mc), friendPlus: plusOf(String(body.to ?? '')) });
+    chat.nudge([given.to.mc]); // the friend's launcher hears of it now, when it runs
+    if (!given.already) Promise.resolve().then(() => pay.bought?.(who, given)).catch(() => null);
+    return answer({ given });
+  }
   if (route === 'shop/buy') {
     const bought = shop.buy(who, body.key, { plus: plusOf(who.mc), seen: body.price });
     Promise.resolve().then(() => pay.bought?.(who, bought)).catch(() => null);
@@ -1288,7 +1304,7 @@ async function api(req, res, url, { send, fail, limited, featured, publicUrl = (
         plusPercent: plusset.percent(),
         titles: titles.progress(who.mc), // how far the account is with the titles to earn
         ...(waiting && { season: waiting }), // the rewards of the season that wait for a click
-        gifts: drops.forAccount(who.mc, Date.now(), { launcher: launcherVersion(req.headers['user-agent']) }), // what the owner gave („Prezent dla Ciebie!” – the launcher shows each once)
+        gifts: giftsFor(who.mc, launcherVersion(req.headers['user-agent'])), // what the owner gave („Prezent dla Ciebie!” – the launcher shows each once)
       },
       { 'cache-control': 'no-store' },
     );

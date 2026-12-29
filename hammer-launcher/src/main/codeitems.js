@@ -126,14 +126,16 @@ function cleanGift(raw, { codeless = false } = {}) {
   return { code, name: text(raw.name, 60) || 'Kod-prezent', already: raw.already === true, hammers: coins, plus, things, failed };
 }
 
-/** The presents of an account, from the shop's answer: cleanGift's shape and { id, text, at, notify? { title, text }, window? (false) } – what cannot be read is left out. */
+/** The presents of an account, from the shop's answer: cleanGift's shape and { id, text, at, from? { mc, name } (a friend), notify? { title, text }, window? (false) } – what cannot be read is left out. */
 function cleanPresents(raw) {
   return (Array.isArray(raw) ? raw : []).slice(0, 12).flatMap((p) => {
     const gift = /^[a-z0-9]{6,20}$/.test(p?.id ?? '') ? cleanGift({ ...p, code: '' }, { codeless: true }) : null;
     if (!gift || !(gift.hammers || gift.plus || gift.things.some((t) => !t.had))) return [];
     const words = (v, max) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max) : '');
     const notify = p.notify && typeof p.notify === 'object' ? { title: words(p.notify.title, 60), text: words(p.notify.text, 160) } : null;
-    return [{ ...gift, id: p.id, text: words(p.text, 200), at: Number.isInteger(p.at) && p.at > 0 ? p.at : null, ...(notify && { notify }), ...(notify && p.window === false && { window: false }) }];
+    // („Prezent dla znajomego”: who bought it – without it the present is from the team)
+    const from = /^[0-9a-f]{32}$/.test(p.from?.mc ?? '') && /^\w{1,16}$/.test(p.from.name ?? '') ? { mc: p.from.mc, name: p.from.name } : null;
+    return [{ ...gift, id: p.id, text: words(p.text, 200), at: Number.isInteger(p.at) && p.at > 0 ? p.at : null, ...(from && { from }), ...(notify && { notify }), ...(notify && p.window === false && { window: false }) }];
   });
 }
 

@@ -256,6 +256,9 @@ const api = {
     state: () => call('hammers:state'),
     refresh: (opts) => call('hammers:refresh', opts),
     buy: (key, price) => call('hammers:buy', key, price), // (price: the one the player was looking at)
+    // „Prezent dla znajomego”: giftOffer(key) – the price and the friends; gift({ key, to, text, price, requestId })
+    giftOffer: (key) => call('hammers:gift-offer', key),
+    gift: (body) => call('hammers:gift', body),
     claim: () => call('hammers:claim'),
     promo: (code, all) => call('hammers:promo', code, all === true),
     checkout: (what, code, consent) => call('hammers:checkout', what, code, consent),

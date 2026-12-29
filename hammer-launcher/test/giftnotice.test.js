@@ -54,3 +54,11 @@ test('several at once make one note: the newest speaks, everything is counted', 
   assert.deepEqual([two.title, two.body], ['Masz nowe prezenty!', 'Czeka na Ciebie: +50 młotków, Czapka: Korona i jeszcze 1. Kliknij, żeby zobaczyć.']);
   assert.equal(giftNote([gift({ notify: { title: 'Pierwszy', text: 'a' } }), gift({ id: 'bb11bb22cc', notify: { title: 'Drugi', text: 'b' } })]).title, 'Drugi');
 });
+
+test('from a friend: the note says who and what, in the launcher\'s language, with the friend\'s own words', () => {
+  const from = { mc: 'a'.repeat(32), name: 'Steve' };
+  const one = gift({ from, text: 'Wszystkiego najlepszego!', notify: { title: 'Prezent od Steve', text: 'Czapka: Korona' } });
+  assert.deepEqual(giftNote([one]), { title: 'Prezent od Steve', body: 'Czapka: Korona – „Wszystkiego najlepszego!”', page: null });
+  assert.deepEqual(giftNote([{ ...one, text: '' }], { t: en }), { title: 'A present from Steve', body: 'Hat: Crown. Click to see it.', page: null });
+  assert.equal(giftNote([one, { ...one, id: 'bb11bb22cc' }]).title, 'Masz nowe prezenty!', 'two at once: one note for both');
+});

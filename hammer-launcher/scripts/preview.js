@@ -421,7 +421,7 @@ function mock() {
       const normal = deal ? discounted(base, SHOP_DEAL.percent) : base;
       const cheaper = Math.min(normal, discounted(normal, PLUS_PERCENT));
       const price = plus.active ? cheaper : normal;
-      return { key, kind, id, name, price, owned: shopOwned(key), plus: inPlusSet(kind, id), ...(plus.active && !shopOwned(key) && inPlusSet(kind, id) && { inPlus: true }), ...(price < base && { was: base }), ...(deal && { deal: SHOP_DEAL.percent }), ...(cheaper < normal && (plus.active ? { plusOff: PLUS_PERCENT } : { plusPrice: cheaper })), ...extra };
+      return { key, kind, id, name, price, owned: shopOwned(key), plus: inPlusSet(kind, id), ...(plus.active && !shopOwned(key) && inPlusSet(kind, id) && { inPlus: true }), ...(plus.active && cheaper < normal && { giftPrice: normal }), ...(price < base && { was: base }), ...(deal && { deal: SHOP_DEAL.percent }), ...(cheaper < normal && (plus.active ? { plusOff: PLUS_PERCENT } : { plusPrice: cheaper })), ...extra };
     };
     const left = 100 - wallet.sold;
     const og = new Set((window.__ogThings ?? []).map(([key]) => key)); // (a stand-in is no longer the ordinary thing)
@@ -1871,6 +1871,28 @@ function mock() {
         const given = wallet.support ? Math.floor(entry.price / 10) : 0;
         const support = given ? { amount: given, creator: wallet.support.creator, code: wallet.support.code } : null;
         return { bought: { key, name: entry.name, price: entry.price, hammers: wallet.hammers, ...(support && { support }) }, shop: shopTell() };
+      },
+      // „Prezent dla znajomego” – the bot's own answers (hammershop-bot/src/web/friendgifts.js); window.__given: what went out
+      giftOffer: async (key) => {
+        await wait(150);
+        shopGuard();
+        const entry = shopCatalogue().find((e) => e.key === key);
+        if (!entry) throw new Error('Tego nie ma już w sklepie.');
+        const price = entry.giftPrice ?? entry.price;
+        return { key, name: entry.name, price, was: entry.deal ? entry.was : null, balance: wallet.hammers, left: 20 - (window.__given ?? []).length, text: 60, friends: (window.__noFriends ? [] : FRIENDS).map((f) => ({ mc: f.mc, name: f.name, status: f.status, has: f.name === 'Bartek2010' || (window.__given ?? []).some((g) => g.key === key && g.to === f.mc) })), requestId: '00000000-0000-4000-8000-000000000001' };
+      },
+      gift: async (body) => {
+        await wait(250);
+        shopGuard();
+        const entry = shopCatalogue().find((e) => e.key === body.key);
+        const friend = FRIENDS.find((f) => f.mc === body.to);
+        const price = entry.giftPrice ?? entry.price;
+        if (/www/.test(body.text ?? '')) throw new Error('W dopisku nie może być linków ani adresów.');
+        if (wallet.hammers < price) throw new Error(`Brakuje Ci ${price - wallet.hammers} młotków.`);
+        (window.__given ??= []).push({ ...body });
+        wallet.hammers -= price;
+        wallet.history.unshift({ d: -price, why: 'present', text: `Prezent dla ${friend.name}: ${entry.name}`, key: body.key, at: Date.now() });
+        return { given: { id: 'abcdef0123', key: body.key, name: entry.name, to: { mc: friend.mc, name: friend.name }, price }, shop: shopTell() };
       },
       claim: async () => {
         await wait(200);

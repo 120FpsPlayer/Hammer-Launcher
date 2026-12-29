@@ -30,6 +30,7 @@
 const drops = require('./drops');
 const chat = require('./chat');
 const titles = require('./titles');
+const reforge = require('./reforge');
 const shop = require('./shop');
 const codes = require('./codes');
 const limited = require('./limited');
@@ -114,6 +115,7 @@ function playerJson(h, account, now = Date.now()) {
   return {
     account: { mc: account.mc, nick: account.nick }, known: known && { first: known.first ?? null, seen: known.seen ?? null }, hammers: shop.balanceOf(account.mc), plus: h.plus?.until?.(account.mc) ?? null,
     things: [...out.values()].sort((a, b) => (b.at ?? 0) - (a.at ?? 0)), titles: titles.progress(account.mc, now),
+    words: reforge.wordsBy(account.mc), // what they wrote on their things: an engraving, a pet's name
   };
 }
 
@@ -219,6 +221,16 @@ async function handle(req, res, url, h, { arg, method, owner, log, user }) {
     if (!gone) return h.fail(res, 404, 'Ten gracz już tego nie ma – odśwież stronę.');
     titles.forget(mc);
     await log(`🎀 Zabrano „${name ?? key}” graczowi \`${from}\``);
+    return h.send(res, 200, { ok: true });
+  }
+
+  // A word a player wrote on a thing (an engraving, a pet's name) taken off – the extra stays paid, they may write another.
+  if (kind === 'words' && method === 'POST') {
+    const mc = String(body.mc ?? '');
+    const words = reforge.wipe(mc, String(body.key ?? ''));
+    if (!words) return h.fail(res, 404, 'Tego napisu już nie ma – odśwież stronę.');
+    const from = store.communityPeek('players')?.[mc]?.name || shop.walletOf(mc)?.nick || mc.slice(0, 8);
+    await log(`🎀 Usunięto napis „${words}” gracza \`${from}\``);
     return h.send(res, 200, { ok: true });
   }
 

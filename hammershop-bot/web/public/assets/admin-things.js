@@ -529,6 +529,16 @@
     });
     if (!p.things.length) list.appendChild(el('p', { class: 'empty', text: 'Nie ma jeszcze żadnej rzeczy.' }));
     box.appendChild(list);
+    // what the player wrote themselves: an engraving, a pet's name – one that should not be there goes with a click
+    (p.words || []).forEach(function (w) {
+      list.appendChild(el('div', { class: 'things-own words' }, [el('div', { class: 'grow stack-tight' }, [el('b', { class: 'small', text: '„' + w.words + '”' }), el('span', { class: 'muted small', text: w.what + ' · ' + w.thing })]),
+        canEdit() ? btn('Usuń ' + w.what, function (event) {
+          A.confirmBox('Usunąć „' + w.words + '”?', 'Gracz może wpisać coś innego – dodatek zostaje opłacony.', 'Usuń').then(function (yes) {
+            if (!yes) return;
+            A.busy(event.target, A.api('POST', 'things/words', { mc: p.account.mc, key: w.key })).then(function () { A.toast('Usunięte.'); return check(p.account.nick); }).catch(A.oops);
+          });
+        }, 'small') : null]));
+    });
     box.appendChild(el('ul', { class: 'things-goals' }, p.titles.filter(function (t) { return !t.done; }).map(function (t) { return el('li', { class: 'small' }, [el('b', { text: t.name }), el('span', { class: 'muted', text: ' ' + t.how + ' (' + pl(t.have) + ' z ' + pl(t.need) + ')' })]); })));
   }
   var check = function (nick) { return A.api('GET', 'things/player?nick=' + encodeURIComponent(nick)).then(drawPlayer); };

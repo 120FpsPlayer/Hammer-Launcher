@@ -38,9 +38,13 @@ function giftNote(list, { t = (text) => text } = {}) {
     ? `${t('Czeka na Ciebie:')} ${what.slice(0, NAMED).join(', ')}${more > 0 ? ` ${t(`i jeszcze ${more}`)}` : ''}. ${t('Kliknij, żeby zobaczyć.')}`
     : t('Kliknij, żeby zobaczyć, co dostałeś(-aś).');
   const silent = due.every((g) => g.window === false);
+  // from a friend: „Prezent od Steve” – the thing and their words; said by the launcher itself, in its own language
+  if (last.from && due.length === 1) {
+    return { title: `${t('Prezent od')} ${last.from.name}`, body: last.text ? `${what.join(', ')} – „${last.text}”` : `${what.join(', ')}. ${t('Kliknij, żeby zobaczyć.')}`, page: null };
+  }
   return {
-    title: last.notify.title || t(due.length > 1 ? 'Masz nowe prezenty!' : 'Masz prezent!'),
-    body: last.notify.text || own,
+    title: (!last.from && last.notify.title) || t(due.length > 1 ? 'Masz nowe prezenty!' : 'Masz prezent!'),
+    body: (!last.from && last.notify.text) || own,
     page: silent ? (due.some((g) => (g.things ?? []).some((x) => !x.had)) ? 'skin' : 'shop') : null,
   };
 }

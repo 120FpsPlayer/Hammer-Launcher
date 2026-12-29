@@ -348,8 +348,9 @@ function shopState(currency, { full = false } = {}) {
       : `${a.things.filter((t) => t.plus).length} z ${a.things.length} rzeczy (bez tytułów i limitowanych)`,
     ...(editions && { limitowane: editions }),
     znizka_z_hammer_plus_procent: a.plusPercent,
-    ...(full && { przekuwanie: a.reforge.on ? `kolor ${a.reforge.color}, blask ${a.reforge.glow}, cząsteczki ${a.reforge.specks}, napis ${a.reforge.text}` : 'wyłączone' }),
+    ...(full && { przekuwanie: a.reforge.on ? `kolor ${a.reforge.color}, blask ${a.reforge.glow}, cząsteczki ${a.reforge.specks}, napis ${a.reforge.text}, imię zwierzaka ${a.reforge.name}` : 'wyłączone' }),
     // „Wspieraj twórcę” in the launcher's Sklep: a typed creator code gives its creator this part of every purchase
+    znizka_hammer_plus_na_prezenty_dla_znajomych: a.giftPlus,
     wspieraj_tworce: a.supportPercent ? { procent_dla_tworcy: a.supportPercent, dni_dzialania_kodu: a.supportDays } : 'wyłączone',
     portfele: a.stats.wallets, mlotki_w_portfelach: a.stats.hammers, wydane_mlotki: a.stats.spent,
   };

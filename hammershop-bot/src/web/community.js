@@ -92,6 +92,7 @@ const friendsOf = (mc) => {
   return me;
 };
 const nameOf = (mc) => sessions.player(mc)?.name || '';
+const areFriends = (a, b) => Object.hasOwn(friendsOf(a).friends, b);
 
 const VERSION = /^\d{1,2}\.\d{1,3}(?:\.\d{1,3})?$/; // a Minecraft release: 1.21.8, 26.4.1
 const GAME_LOADERS = ['fabric', 'quilt', 'forge', 'neoforge', 'vanilla'];
@@ -662,6 +663,6 @@ async function api(route, req, res, url, method, ctx) {
 module.exports = {
   ROUTES, SESSION_HEADER, api, gpuKey, compare, publicRanking, adminRanking, removeRanking, publicGallery, publicPictureFile, pictureFile, pictureInfo,
   adminGallery, setPictureState, removePicture, getPicture, setBlocked, blockedList, blocked, unfriend, overview, getReport, updateReport, reportPath, reportList, linkOf, setLink, scrub, friendsList,
-  active, bestResult, picturesOf, friendCount, pictureUrl, line, block,
+  active, bestResult, picturesOf, friendCount, pictureUrl, line, block, nameOf, areFriends,
   _activity: activity,
 };

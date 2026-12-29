@@ -3331,7 +3331,7 @@
     if (!$('tab-sklep')) return;
     var shop = { data: null };
     var pl = function (n) { return Number(n).toLocaleString('pl-PL'); };
-    var WHY = { pack: 'paczka (karta)', daily: 'prezent z Hammer+', buy: 'zakup w sklepie', gift: 'od właściciela', taken: 'korekta', creator: 'kod twórcy', support: 'wsparcie twórcy', season: 'nagroda z sezonu', reforge: 'przekuwanie' }; // (= MOVE_WHY in src/web/admin.js)
+    var WHY = { pack: 'paczka (karta)', daily: 'prezent z Hammer+', buy: 'zakup w sklepie', gift: 'od właściciela', taken: 'korekta', creator: 'kod twórcy', support: 'wsparcie twórcy', season: 'nagroda z sezonu', reforge: 'przekuwanie', present: 'prezent dla znajomego' }; // (= MOVE_WHY in src/web/admin.js)
     // The packs of młotki are set in the Hammer+ tab (one editor – admin-offers.js); here only what is on sale now.
     function packsNow(r) {
       var box = $('shop-packs-now');
@@ -3394,6 +3394,7 @@
           $('shop-support-percent-hint').textContent = '0 = wyłączone · standardowo ' + r.supportStandard.percent + '%';
           $('shop-support-days-hint').textContent = 'potem wpisuje go jeszcze raz · standardowo ' + r.supportStandard.days;
         }
+        $('shop-gift-plus').checked = r.giftPlus === true;
         shopDeal(r);
         if (r.reforge) {
           $('reforge-on').checked = r.reforge.on;
@@ -3481,7 +3482,7 @@
     $('shop-gift-form').addEventListener('submit', function (event) {
       event.preventDefault();
       var key = $('shop-deal-pick').value;
-      var body = { daily: Number($('shop-daily').value), deal: Number($('shop-deal').value), plusPercent: Number($('shop-plus-percent').value), supportPercent: Number($('shop-support-percent').value), supportDays: Number($('shop-support-days').value), dealPick: { key: key || null, today: Boolean(key) && $('shop-deal-for').value === 'today' } };
+      var body = { daily: Number($('shop-daily').value), deal: Number($('shop-deal').value), plusPercent: Number($('shop-plus-percent').value), supportPercent: Number($('shop-support-percent').value), supportDays: Number($('shop-support-days').value), giftPlus: $('shop-gift-plus').checked, dealPick: { key: key || null, today: Boolean(key) && $('shop-deal-for').value === 'today' } };
       busy(event.target, api('PUT', 'shop/settings', body)).then(function () { toast('Zapisane – launcher pokaże to przy następnym odświeżeniu Sklepu.'); return loaders.sklep(); }).catch(oops);
     });
     /* the price list: a search by name and a pick of one kind */
@@ -3517,7 +3518,7 @@
       shopPlusSum();
     });
     /* „Przekuwanie”: switched on, and the price of each extra (src/web/reforge.js) – an empty field is the standard price */
-    var REFORGE = ['color', 'glow', 'specks', 'text'];
+    var REFORGE = ['color', 'glow', 'specks', 'text', 'name'];
     $('shop-reforge-form').addEventListener('submit', function (event) {
       event.preventDefault();
       var body = { on: $('reforge-on').checked };

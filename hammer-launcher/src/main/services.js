@@ -3586,6 +3586,8 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       state: () => hammers.state(),
       refresh: (opts) => hammers.refresh({ check: opts?.check === true }),
       buy: (key, price) => hammers.buy(key, price),
+      giftOffer: (key) => hammers.giftOffer(key),
+      gift: (body) => hammers.gift(body),
       claim: () => hammers.claim(),
       promo: (code, opts) => hammers.promo(code, { all: opts?.all === true }),
       checkout: (what, code, consent) => hammers.checkout(what, code, consent),

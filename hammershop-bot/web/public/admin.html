@@ -962,18 +962,21 @@
             <label>Procent dla twórcy<input type="number" id="shop-support-percent" min="0" max="50" step="1" required><span class="hint" id="shop-support-percent-hint">0 = wyłączone</span></label>
             <label>Ile dni działa wpisany kod<input type="number" id="shop-support-days" min="1" max="60" step="1" required><span class="hint" id="shop-support-days-hint">potem gracz wpisuje go jeszcze raz</span></label>
           </div>
+          <div class="shop-support-head"><h3>🎁 Prezent dla znajomego</h3><p class="muted small">Gracz kupuje rzecz ze Sklepu komuś z listy znajomych, a jemu wyskakuje „Prezent od …”. Płaci pełną cenę dnia – własny Hammer+ nie obniża prezentu, chyba że to tutaj włączysz. Samych młotków nie da się podarować.</p>
+            <label class="check"><input type="checkbox" id="shop-gift-plus"> <span>Zniżka z Hammer+ działa też na prezenty</span></label></div>
           <div class="row"><button class="btn primary" type="submit">Zapisz</button></div>
         </form>
       </div>
       <!-- Przekuwanie: an own colour, glow, specks, an engraved word on a thing one has for good (src/web/reforge.js) -->
       <form class="card fields shop-reforge" id="shop-reforge-form" novalidate>
         <div class="row"><h2>⚒️ Przekuwanie</h2><label class="check right"><input type="checkbox" id="reforge-on"> <span>Włączone</span></label></div>
-        <p class="muted small">Gracz dokupuje do rzeczy, którą <b>ma na zawsze</b>, własny kolor, blask albo cząsteczki, a do skórki miecza, kilofa, siekiery, łuku, tarczy i trójzębu – napis do 12 znaków. Każdy dodatek płaci raz dla jednej rzeczy, potem zmienia go, ile chce. Widzą to inni gracze z Hammer Client. Zniżka z Hammer+ tu nie działa.</p>
+        <p class="muted small">Gracz dokupuje do rzeczy, którą <b>ma na zawsze</b>, własny kolor, blask albo cząsteczki, a do skórki miecza, kilofa, siekiery, łuku, tarczy i trójzębu – napis do 12 znaków. Zwierzakowi może dać imię (do 16 znaków, w wybranym kolorze) – także temu, którego tylko nosi z Hammer+. Brzydkie słowa są blokowane, a imię albo napis usuniesz w „Przedmioty” → „Sprawdź gracza”. Każdy dodatek płaci raz dla jednej rzeczy, potem zmienia go, ile chce. Widzą to inni gracze z Hammer Client. Zniżka z Hammer+ tu nie działa.</p>
         <div class="shop-reforge-prices">
           <label><span class="reforge-mark color" aria-hidden="true"></span>Kolor<input type="number" id="reforge-color" min="0" max="100000" step="1" inputmode="numeric"></label>
           <label><span class="reforge-mark glow" aria-hidden="true"></span>Blask<input type="number" id="reforge-glow" min="0" max="100000" step="1" inputmode="numeric"></label>
           <label><span class="reforge-mark specks" aria-hidden="true"></span>Cząsteczki<input type="number" id="reforge-specks" min="0" max="100000" step="1" inputmode="numeric"></label>
           <label><span class="reforge-mark text" aria-hidden="true">Aa</span>Napis<input type="number" id="reforge-text" min="0" max="100000" step="1" inputmode="numeric"></label>
+          <label><span class="reforge-mark text" aria-hidden="true">🐾</span>Imię zwierzaka<input type="number" id="reforge-name" min="0" max="100000" step="1" inputmode="numeric"></label>
         </div>
         <div class="row"><button class="btn primary" type="submit">Zapisz ceny przekuwania</button><span class="muted small">Puste pole = cena standardowa, 0 = za darmo.</span></div>
       </form>

@@ -697,6 +697,7 @@
       creator: ['star', 'Nagroda za Twój kod twórcy'],
       season: ['fire', null],
       reforge: ['hammer', null],
+      present: ['gift', null], // „Prezent dla Steve: Kapelusz” – bought for a friend
     };
     const row = (l) => {
       const e = l.key ? entryOf(l.key) : null;
@@ -704,7 +705,8 @@
       // „Kod twórcy STREAM10” → the code goes on the small line, before the time (a long code never pushes the amount away)
       const code = l.why === 'creator' ? /([A-Z0-9_-]{4,24})$/.exec(l.text)?.[1] : null;
       const when = l.at ? fmt.ago(l.at) : '';
-      const name = l.why === 'reforge' ? h('b.ellipsis', h('span', 'Przekuwanie'), e ? [': ', h('span', ui().nameText(e))] : null) : e ? h('b.ellipsis', ui().nameText(e)) : label ? h('b.ellipsis', label) : l.why === 'season' ? h('b.ellipsis', { title: l.text }, l.text) : HS.raw(h('b.ellipsis', l.text));
+      const toWhom = l.why === 'present' ? /^Prezent dla (\w{1,16})(?::|$)/.exec(l.text)?.[1] : null;
+      const name = l.why === 'reforge' ? h('b.ellipsis', h('span', 'Przekuwanie'), e ? [': ', h('span', ui().nameText(e))] : null) : l.why === 'present' && toWhom ? h('b.ellipsis', h('span', 'Prezent dla'), ' ', HS.raw(h('span', toWhom)), e ? [': ', h('span', ui().nameText(e))] : null) : e ? h('b.ellipsis', ui().nameText(e)) : label ? h('b.ellipsis', label) : l.why === 'season' ? h('b.ellipsis', { title: l.text }, l.text) : HS.raw(h('b.ellipsis', l.text));
       return h(
         `div.shop-hist-row${l.d > 0 ? '.in' : '.out'}`,
         h('span.shop-hist-ico', icon(WHY[l.why]?.[0] ?? 'receipt')),

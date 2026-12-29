@@ -116,6 +116,7 @@
       h('div.friend-head', HS.head({ name: f.name }, 38), dot),
       h('div.grow', { style: { minWidth: 0 } }, HS.raw(h('b.ellipsis', f.name || '?')), h('small.ellipsis', { title: STATUS[f.status](f) }, STATUS[f.status](f))),
       HS.chatUi.enabled() ? h('button.btn.sm.icon.friend-write', { type: 'button', title: 'Napisz wiadomość', 'aria-label': `Napisz do: ${f.name}`, onclick: () => HS.chatUi.openFriend(f.mc) }, icon('chat')) : null,
+      h('button.btn.sm.icon.friend-gift', { type: 'button', title: 'Podaruj coś ze Sklepu', 'aria-label': `Podaruj coś: ${f.name}`, onclick: () => HS.giftUi.pick(f) }, icon('gift')),
       canJoin ? h('button.btn.sm.primary.join-game', { type: 'button', title: joinTitle, onclick: (e) => HS.busy(e.currentTarget, () => joinGame(f)) }, icon('play'), 'Dołącz do gry') : null,
       more,
     );

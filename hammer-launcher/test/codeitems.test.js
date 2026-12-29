@@ -269,6 +269,9 @@ test('presents: what the team gave without a code is told once per account – t
   assert.deepEqual(list.map((g) => [g.id, g.noted ?? null]), [['ff11bb22cc', null], ['ee11bb22cc', null], ['dd11bb22cc', true]]);
 
   // what cannot be read, and what gave nothing new, is no present
+  const bought = { id: 'aabbccddee', name: 'Prezent od Steve', text: 'Sto lat!', at: 5, from: { mc: 'a'.repeat(32), name: 'Steve' }, things: [{ key: 'hat/crown', name: 'Korona' }] };
+  assert.deepEqual(cleanPresents([bought])[0].from, { mc: 'a'.repeat(32), name: 'Steve' }, 'a friend\'s present says whose it is');
+  assert.equal(cleanPresents([{ ...bought, from: { mc: 'a'.repeat(32), name: '<b>x</b>' } }])[0].from, undefined);
   assert.deepEqual(cleanPresents([{ id: '../x', name: 'a', hammers: { amount: 5 } }, { id: 'aabbccddee', name: 'b' }, { id: 'aabbccddff', name: 'c', things: [{ key: 'hat/crown', name: 'x', had: true }] }, null]), []);
   assert.equal(cleanGift({ name: 'x', hammers: { amount: 5 } }), null, 'a gift code still needs its code');
 });

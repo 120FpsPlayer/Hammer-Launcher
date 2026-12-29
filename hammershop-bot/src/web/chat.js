@@ -128,7 +128,9 @@ const waiters = new Map(); // mc → Set(wake)
 function wake(mcs) {
   for (const mc of mcs) for (const go of [...(waiters.get(mc) ?? [])]) go();
 }
-/** Something else came for these accounts (a present – src/web/drops.js): their launchers' waiting questions are answered now. */
+/** When something was last given to this account – by the team (src/web/drops.js) or by a friend (src/web/friendgifts.js); null: never. */
+const lastGift = (mc) => Math.max(require('./drops').lastFor(mc) ?? 0, require('./friendgifts').lastFor(mc) ?? 0) || null;
+/** Something else came for these accounts (a present): their launchers' waiting questions are answered now. */
 const nudge = (mcs) => wake(mcs);
 function waitFor(mc, ms, res) {
   return new Promise((resolve) => {
@@ -471,7 +473,7 @@ async function api(route, req, res, url, method, ctx) {
     return ok({ id: room.id, messages, more: list.length > PAGE, people: names(people) });
   }
   if (method === 'GET') {
-    const gifts = require('./drops').lastFor(mc); // („Daj graczom”: a present for this account – the launcher then asks for it at once)
+    const gifts = lastGift(mc); // („Daj graczom”: a present for this account – the launcher then asks for it at once)
     if (isOff(mc)) return ok({ rev: store.data().rev, reset: false, off: true, ids: [], rooms: [], people: {}, typing: [], blocks: [], ban: null, gifts });
     const since = Math.max(0, Math.floor(Number(url.searchParams.get('since')) || 0));
     const wait = Math.min(WAIT_MAX, Math.max(0, Number(url.searchParams.get('wait')) || 0));
@@ -481,7 +483,7 @@ async function api(route, req, res, url, method, ctx) {
       if (res.destroyed) return undefined;
       if (isOff(mc)) return api(route, req, res, url, method, ctx); // switched off meanwhile, on another device
     }
-    return ok({ ...(answer ?? news(mc, since, Date.now(), { always: true })), gifts: require('./drops').lastFor(mc) });
+    return ok({ ...(answer ?? news(mc, since, Date.now(), { always: true })), gifts: lastGift(mc) });
   }
   const now = Date.now();
   const body = await ctx.jsonBody(req, 8 * 1024);

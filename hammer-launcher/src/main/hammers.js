@@ -67,7 +67,7 @@ const { cleanPlusPercent, WARDROBE_SLOTS, ITEM_SKIN_SLOTS, STYLE_SLOTS } = requi
 const KINDS = ['cape', 'wings', 'halo', 'hat', 'pet', 'trail', 'emote', 'sky', ...ITEM_SKIN_SLOTS, ...STYLE_SLOTS, 'spray', ...WARDROBE_SLOTS, 'exclusive'];
 const TYPES = ['cape', 'skin', 'cosmetic', 'emote', 'sky'];
 const SLOTS = ['cape', 'wings', 'halo', 'hat', 'pet', 'trail', ...ITEM_SKIN_SLOTS, ...STYLE_SLOTS, 'spray', ...WARDROBE_SLOTS];
-const WHY = ['pack', 'daily', 'buy', 'gift', 'taken', 'creator', 'support', 'season', 'reforge'];
+const WHY = ['pack', 'daily', 'buy', 'gift', 'taken', 'creator', 'support', 'season', 'reforge', 'present'];
 const PROMO_CODE = /^[A-Z0-9_-]{4,24}$/;
 const PACK = /^p\d{1,7}$/;
 const ID = /^[a-z0-9_-]{1,32}$/;
@@ -78,6 +78,8 @@ const PLAN = /^[a-z0-9-]{1,24}$/;
 const OFFER = /^o[0-9a-f]{10}$/;
 const SUB = /^sub_[A-Za-z0-9_]{1,80}$/;
 const COLOR = /^#[0-9a-f]{6}$/;
+const MC = /^[0-9a-f]{32}$/;
+const NICK = /^\w{1,16}$/;
 const SUB_STATES = ['active', 'ending', 'past_due', 'ended'];
 const MAX_ENTRIES = 1000; // (the Sklep sells some 380 things and gets more with every season – what is cut off here is gone from the shelves without a word)
 const MAX_PICTURES = 60;
@@ -118,6 +120,7 @@ function cleanEntry(raw) {
     }
     const plusPrice = int(raw.plusPrice, 1e7);
     if (plusPrice && plusPrice < price) entry.plusPrice = plusPrice;
+    if (int(raw.giftPrice, 1e7) > price) entry.giftPrice = raw.giftPrice; // what it costs as a present: without the discount of one's own Hammer+
     if (raw.moving === true) entry.moving = true;
     if (raw.duo === true && raw.kind === 'emote') entry.duo = true;
     if (int(raw.season, 9999)) Object.assign(entry, { og: true, season: raw.season, seasonName: text(raw.seasonName, 40) });
@@ -448,6 +451,41 @@ function createHammers({ call, account, codeItems = null, pictureOf = async () =
   }
 
   /**
+   * „Prezent dla znajomego”: what it costs and which friends have it already → { key, name, price, was, balance, left (presents
+   * that can still be given today), text (letters of the words that may go with it), friends [{ mc, name, status, has }],
+   * requestId } – the window sends requestId back with the present, so one click is one present whatever the internet does.
+   */
+  async function giftOffer(key) {
+    who();
+    if (typeof key !== 'string' || !KEY.test(key)) throw new Error('Tej rzeczy nie ma już w sklepie – odśwież Sklep.');
+    const g = (await call('GET', `/shop/gift?key=${encodeURIComponent(key)}`))?.gift;
+    const price = int(g?.price, 1e7);
+    if (!price || g.key !== key || !Array.isArray(g.friends)) throw new Error('Sklep odpowiedział inaczej, niż powinien – spróbuj za chwilę.');
+    const was = int(g.was, 1e7);
+    return {
+      key, name: text(g.name, 60), price, was: was > price ? was : null, balance: int(g.balance) ?? 0, left: int(g.left, 1000) ?? 0, text: int(g.text, 200) ?? 0,
+      friends: g.friends.slice(0, 500).map((f) => (f && MC.test(f.mc ?? '') && NICK.test(f.name ?? '') ? { mc: f.mc, name: f.name, status: ['playing', 'online'].includes(f.status) ? f.status : 'offline', has: f.has === true } : null)).filter(Boolean),
+      requestId: crypto.randomUUID(),
+    };
+  }
+
+  /** Gives it: { key, to, text, price (seen), requestId } → { given { id, key, name, to { mc, name }, price, support? }, shop }. */
+  async function gift(body = {}) {
+    const a = who();
+    if (typeof body?.key !== 'string' || !KEY.test(body.key)) throw new Error('Tej rzeczy nie ma już w sklepie – odśwież Sklep.');
+    if (!MC.test(body.to ?? '')) throw new Error('Wybierz znajomego.');
+    if (!/^[0-9a-f-]{36}$/.test(body.requestId ?? '')) throw new Error('Spróbuj jeszcze raz.');
+    const price = int(body.price, 1e7);
+    const words = text(body.text, 200);
+    const res = await call('POST', '/shop/gift', { key: body.key, to: body.to, requestId: body.requestId, ...(price && { price }), ...(words && { text: words }) });
+    const shop = await keep(a, res?.shop);
+    const g = res?.given ?? {};
+    const given = int(g.support?.amount, 1e7);
+    const support = given ? { amount: given, creator: text(g.support.creator, 40) || cleanCode(g.support.code), code: cleanCode(g.support.code) } : null;
+    return { given: { id: text(g.id, 20), key: body.key, name: text(g.name, 60), to: { mc: body.to, name: text(g.to?.name, 16) }, price: int(g.price, 1e7) ?? 0, ...(support && { support }) }, shop };
+  }
+
+  /**
    * „Wspieraj twórcę”: from now on the creator of this code gets a part of every purchase with młotki (prices stay)
    * for supportDays days → { support, shop }. The website's refusals are thrown (a promo code, an item code, one's own).
    */
@@ -559,7 +597,7 @@ function createHammers({ call, account, codeItems = null, pictureOf = async () =
     return { promo };
   }
 
-  return { state, refresh, buy, claim, promo, checkout, subscription, code, support, stopSupport };
+  return { state, refresh, buy, giftOffer, gift, claim, promo, checkout, subscription, code, support, stopSupport };
 }
 
 module.exports = { createHammers, cleanState, cleanEntry, cleanPromo, cleanCode, cleanSupport, checkoutUrl, cleanOffer, cleanPlan, cleanSub, cleanEdition, payTarget, KINDS };

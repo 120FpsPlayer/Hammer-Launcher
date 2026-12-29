@@ -528,6 +528,37 @@ test('hammers: a paid plan or offer that moved Hammer+ asks for the Hammer+ code
   assert.equal(seen.pictures.filter((p) => p.includes('/offers/')).length, 2, 'each picture is fetched once');
 });
 
+test('hammers: „Prezent dla znajomego” – the price and the friends are checked field by field, one click is one present, the wallet is heard at once', async () => {
+  const told = [];
+  const site = fakeSite();
+  const friend = { mc: 'a'.repeat(32), name: 'Steve', status: 'playing', has: false };
+  let offer = { key: 'wings/angel', name: 'Skrzydła: Anielskie', price: 700, was: 900, balance: 1650, left: 20, text: 60, friends: [friend, { mc: 'zle', name: 'X' }, { mc: 'b'.repeat(32), name: '<b>' }, { mc: 'c'.repeat(32), name: 'Alex', status: 'dziwny', has: true }, null] };
+  const call = async (method, pathname, json) => {
+    if (!pathname.startsWith('/shop/gift')) return site.call(method, pathname, json);
+    site.calls.push({ method, pathname, json });
+    if (method === 'GET') return { gift: offer };
+    return { given: { id: 'aabbccddee', key: json.key, name: 'Skrzydła: Anielskie', to: { mc: json.to, name: 'Steve' }, price: 700, support: { amount: 70, creator: 'StreamerPL', code: 'STREAM10' } }, shop: shopOf({ hammers: 950 }) };
+  };
+  const hammers = createHammers({ call, account: () => ACCOUNT, emit: (channel, st) => told.push([channel, st.hammers]) });
+  const got = await hammers.giftOffer('wings/angel');
+  assert.equal(site.calls[0].pathname, '/shop/gift?key=wings%2Fangel');
+  assert.match(got.requestId, /^[0-9a-f-]{36}$/);
+  assert.deepEqual({ ...got, requestId: 0 }, { key: 'wings/angel', name: 'Skrzydła: Anielskie', price: 700, was: 900, balance: 1650, left: 20, text: 60, friends: [friend, { mc: 'c'.repeat(32), name: 'Alex', status: 'offline', has: true }], requestId: 0 });
+  const res = await hammers.gift({ key: 'wings/angel', to: friend.mc, text: '  Sto   lat! ', price: got.price, requestId: got.requestId });
+  assert.deepEqual(site.calls[1], { method: 'POST', pathname: '/shop/gift', json: { key: 'wings/angel', to: friend.mc, requestId: got.requestId, price: 700, text: 'Sto lat!' } });
+  assert.deepEqual(res.given, { id: 'aabbccddee', key: 'wings/angel', name: 'Skrzydła: Anielskie', to: { mc: friend.mc, name: 'Steve' }, price: 700, support: { amount: 70, creator: 'StreamerPL', code: 'STREAM10' } });
+  assert.deepEqual(told, [['hammers:update', 950]]);
+  await assert.rejects(hammers.gift({ key: 'wings/angel', to: 'Steve', requestId: got.requestId }), /Wybierz znajomego/);
+  await assert.rejects(hammers.gift({ key: 'wings/angel', to: friend.mc, requestId: 'x' }), /jeszcze raz/);
+  await assert.rejects(hammers.giftOffer('sky/../x'), /nie ma już w sklepie/);
+  offer = { key: 'wings/angel', price: 0, friends: [] };
+  await assert.rejects(hammers.giftOffer('wings/angel'), /odpowiedział inaczej/);
+  // Hammer+ makes one's own things cheaper, not a friend's: the Sklep says both prices
+  assert.equal(cleanEntry({ ...WINGS, price: 350, was: 700, plusOff: 50, giftPrice: 700 }).giftPrice, 700);
+  assert.equal('giftPrice' in cleanEntry({ ...WINGS, giftPrice: 100 }), false);
+  assert.deepEqual(cleanState(shopOf({ history: [{ d: -700, why: 'present', text: 'Prezent dla Steve: Skrzydła', key: 'wings/angel', at: 5 }] })).history.map((l) => l.why), ['present']);
+});
+
 test('hammers: „Wspieraj twórcę” – the support is checked field by field; an older website hides the button', () => {
   const DAY = 86_400_000;
   const on = { code: 'stream10', creator: 'Streamer<b>PL</b>', since: 1_000, until: 1_000 + 14 * DAY, extra: 'x' };
