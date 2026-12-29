@@ -860,6 +860,16 @@ ui('Sezon before it starts, a month nobody made, what the last one gave, and a w
         return innerWidth === w && Boolean(b.offsetWidth) === named && small.textContent === '640 / 1000 XP' && r.width > 60 && r.right <= box.right + 0.5 && r.left >= box.left - 0.5;
       }, [width, name]);
     }
+    // … and beside an instance with a long name: the games played last give way, never the XP
+    await page.evaluate(() => { const i = HS.state.instance; i.name = 'Survival z całą ekipą na serwerze'; HS.state.selectInstance(i.id); });
+    for (const width of [1480, 1430, 1366, 1300, 1280, 1250, 1040]) {
+      await page.setViewportSize({ width, height: 768 });
+      await until((w) => {
+        const mini = document.querySelector('.sn-mini');
+        const [box, xp, last] = [mini, mini.querySelector('.sn-mini-line small'), mini.lastElementChild].map((el) => el.getBoundingClientRect());
+        return innerWidth === w && document.querySelector('.instance-pick b').textContent.startsWith('Survival z całą') && xp.width > 60 && xp.right <= last.left && last.right <= box.right && box.right <= document.querySelector('.dock-mid').getBoundingClientRect().right + 0.5;
+      }, width);
+    }
     await page.setViewportSize({ width: 1366, height: 768 });
     await page.locator('.sn-mini').click();
     await until(() => HS.nav.current() === 'season' && document.querySelectorAll('.sn-slot .sn-coins').length === 40);

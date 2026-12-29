@@ -466,6 +466,12 @@ button.crumb:hover{background:rgba(var(--glow),.12);color:var(--accent2)}
 /* no account yet: the way in, over the place where the figure will stand */
 .home .login-cta{position:absolute;left:0;bottom:calc(var(--edge) + 104px + 14px);width:min(640px,calc(100% - 318px - var(--stage-r) - 14px));margin:0;padding:16px 18px}
 .home .login-cta .muted{font-size:12px}
+/* a narrow middle (a long name of the instance, a window just over the smallest ones): the season's bar keeps its XP whole – the
+   games played last give way one by one */
+.dock-mid{container:dockmid/inline-size}
+@container dockmid (max-width:400px){.dock-recent:has(+.dock-season>.sn-mini:not([hidden])) .recent:nth-child(n+3):not(.live){display:none}}
+@container dockmid (max-width:344px){.dock-recent:has(+.dock-season>.sn-mini:not([hidden])) .recent:nth-child(n+2):not(.live){display:none}}
+@container dockmid (max-width:288px){.dock-recent:has(+.dock-season>.sn-mini:not([hidden])):not(:has(.live)){display:none}}
 @media (max-width:1240px){
   .home-side{width:288px}
   .home .dock{gap:12px;padding:0 14px}
