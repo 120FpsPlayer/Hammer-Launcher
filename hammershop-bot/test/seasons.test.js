@@ -526,12 +526,33 @@ test('a place with two and three rewards: a click takes all of it; one that cann
     codes.findItem = find;
   }
   assert.deepEqual([done.got.map((r) => r.key ?? r.amount), done.failed.length, done.me.claimed.plus.includes(5)], [[11, 'hat/beret'], 1, false]);
+  // młotki raised meanwhile: the difference comes to who has that part of the place already – and only once
+  const levels = seasons.season(n).levels.map(([free, plus]) => ({ free, plus }));
+  levels[4].plus = [{ type: 'hammers', amount: 21 }, ...levels[4].plus.slice(1)];
+  const wallet = shop.balanceOf(MC.Kuba);
+  const whole = Object.values(webStore.shop().seasons.players[n]).filter((p) => p.g.includes(5)).length; // (the others of this season who took it all)
+  assert.equal(seasons.save(n, { levels }, { by: '1' }).topped, 10 * (whole + 1));
+  assert.equal(shop.balanceOf(MC.Kuba), wallet + 10);
   const later = ok(await claim('Kuba', { level: 5, path: 'plus' }));
   assert.deepEqual([later.got.map((r) => r.name), later.me.claimed.plus.includes(5)], [['Beret z sezonu'], true], 'only what was missing');
   refused(await claim('Kuba', { level: 5, path: 'plus' }), 409, /już odebrana/);
   kept.levels = old;
   delete webStore.shop().seasons.players[n][MC.Kuba];
   plusUntil.delete(MC.Kuba);
+});
+
+test('another length of a level while the season runs: the same level and nearly the same way to the next one – never one more', () => {
+  const n = seasons.current().n;
+  onLevel(n, 'Tymek', 6);
+  const p = webStore.shop().seasons.players[n][MC.Tymek];
+  const length = seasons.season(n).xp.level;
+  p.x = 7 * length - 1; // (one XP before level 7)
+  seasons.save(n, { xp: { level: length / 2 } }, { by: '1' });
+  assert.deepEqual([seasons.levelOf(seasons.season(n), p), p.x], [6, (7 * length) / 2 - 1]);
+  p.x = 6 * (length / 2);
+  seasons.save(n, { xp: { level: length } }, { by: '1' });
+  assert.deepEqual([seasons.levelOf(seasons.season(n), p), p.x], [6, 6 * length]);
+  delete webStore.shop().seasons.players[n][MC.Tymek];
 });
 
 test('the launcher reads the answer whole: the season, its XP numbers and the player\'s own come out of its check as they went in', async () => {

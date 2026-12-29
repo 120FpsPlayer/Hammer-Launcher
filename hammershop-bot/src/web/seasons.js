@@ -674,7 +674,7 @@ function save(n, body = {}, { by = null, now = Date.now() } = {}) {
     xp: xp.clean(body.xp, before.xp),
     levels: before.levels,
   };
-  const raised = []; // [{ level, plus, by }] – more młotki on levels somebody may have taken
+  const raised = []; // [{ level, plus, at, by }] – more młotki on levels somebody may have taken
   const added = []; // [{ level, plus, from }] – rewards beside the ones such a place had (from: the first new one)
   if (!next.name) throw problem(400, 'Nazwij sezon – tę nazwę zobaczą gracze.');
   if (!THEMES.includes(next.theme)) throw problem(400, 'Wybierz wygląd sezonu z listy.');
@@ -698,7 +698,7 @@ function save(n, body = {}, { by = null, now = Date.now() } = {}) {
             if (same(r, was)) return;
             if (r?.type !== 'hammers' || was.type !== 'hammers') throw problem(409, `Poziom ${i + 1} ktoś już wbił – jego nagród nie można zmienić, można tylko dodać młotków albo dołożyć następną nagrodę.`);
             if (r.amount < was.amount) throw problem(409, `Poziom ${i + 1} ktoś już wbił – młotków można tam tylko dodać (jest ${was.amount}).`);
-            raised.push({ level: i + 1, plus: k === 1, by: r.amount - was.amount });
+            raised.push({ level: i + 1, plus: k === 1, at, by: r.amount - was.amount });
           });
           if (list.length > before.levels[i][k].length) added.push({ level: i + 1, plus: k === 1, from: before.levels[i][k].length });
         });
@@ -725,11 +725,12 @@ function save(n, body = {}, { by = null, now = Date.now() } = {}) {
     throw err;
   }
   // another length of a level while the season runs: everybody keeps their level and how far into it they are
-  if (running && next.xp.level !== before.xp.level) for (const p of Object.values(playersOf(n))) p.x = Math.round((p.x * next.xp.level) / before.xp.level);
+  if (running && next.xp.level !== before.xp.level) for (const p of Object.values(playersOf(n))) p.x = Math.floor((p.x * next.xp.level) / before.xp.level); // (down: nobody is given a level by the rounding)
   let topped = 0;
   for (const r of raised) {
     for (const [mc, p] of Object.entries(playersOf(n))) {
-      if (!(r.plus ? p.g : p.f).includes(r.level)) continue;
+      // (also who took only this one of the place, because another could not be given then)
+      if (!(r.plus ? p.g : p.f).includes(r.level) && !p.h?.[`${r.plus ? 'p' : 'f'}${r.level}`]?.includes(r.at)) continue;
       shop.giveHammers({ mc, name: p.nick }, r.by, `Sezon ${n} „${next.name}” – poziom ${r.level}, dopłata`, { now, why: 'season' });
       topped += r.by;
     }
