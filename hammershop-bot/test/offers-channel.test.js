@@ -138,6 +138,36 @@ test('the offers on sale are on the card – the featured ones first, with their
   resetShop();
 });
 
+test('a very full Sklep: the card stays under Discord\'s 4000 characters – it says less of the offers, never nothing', () => {
+  const now = Date.now();
+  store.setPlusPlans([7, 30, 90, 180, 365, 0].map((days, i) => ({ id: `p${i}`, name: `Hammer+ / ${days || 'na zawsze'} dni`, days, price: 800 + i * 600 })));
+  shop.setPacks([[500, 600], [1000, 1000], [2500, 2200], [5000, 4000], [10000, 7500], [20000, 14000]].map(([hammers, price]) => ({ hammers, price, badge: 'Najlepszy wybór' })));
+  // the longest names first – and five limited editions beside the offers
+  const things = shop.FOR_SALE.filter((x) => !x.key.startsWith('cape/')).sort((a, b) => shop.labelOf(b).length - shop.labelOf(a).length).map((x) => x.key);
+  for (const key of things.slice(40, 45)) shop.setLimited({ key, until: Date.now() + 5 * DAY, outOfPlus: true });
+  const names = [];
+  for (let i = 0; i < 6; i += 1) names.push(addOffer({ hammers: 1000, name: `Pakiet startowy numer ${i + 1}`, line: 'Wszystko na start w jednym pakiecie, taniej niż każda rzecz osobno', things: things.slice(i * 6, i * 6 + 6), badge: 'Najlepszy wybór' }).name);
+  try {
+    // (the fake server's emoji ids are short: counted as long as Discord's own)
+    const long = (value) => String(value).replace(/<a?:\w+:\d+>/g, (m) => m.replace(/\d+>$/, `${'1'.repeat(19)}>`));
+    const card = board.boardPayload(guild, now);
+    const whole = textOf(card);
+    assert.ok(long(whole).length < 4000, `${long(whole).length} characters`);
+    assert.ok(board.textLength(card) <= board.MAX_TEXT);
+    assert.ok(whole.includes(names[0]), 'the first offer is still there');
+    assert.match(whole, /…i jeszcze \d+ w launcherze: \*\*Sklep → „Hammer\+ i młotki”\*\*/);
+    assert.match(whole, /Paczki młotków/);
+    assert.match(whole, /najbardziej się opłaca/);
+  } finally {
+    resetShop();
+  }
+  // An ordinary day is told in full.
+  addOffer({ name: 'Mały pakiet', things: things.slice(0, 2) });
+  const usual = textOf(board.boardPayload(guild, now));
+  assert.ok(usual.includes('Mały pakiet') && !usual.includes('…i jeszcze'));
+  resetShop();
+});
+
 test('the live card: edited in place when the shop changes, posted anew (the old one deleted) every Polish day – nothing twice', async () => {
   resetShop();
   const rec = () => db.guild(guild.id).offersBoard;

@@ -281,6 +281,39 @@ test('names the launcher makes up itself follow the language: a copied instance'
   assert.equal((await english.duplicate(english.create({ name: 'Hammer', mcVersion: '1.21.1', loader: 'fabric' }).id)).name, 'Hammer (copy)');
 });
 
+test('what the main process says when something is refused reads whole in English – no half of it left in Polish', () => {
+  for (const [polish, english] of [
+    ['Sklep odpowiedział inaczej, niż powinien – spróbuj za chwilę.', 'The Shop gave an unexpected answer – try again in a moment.'],
+    ['Na dysku zabrakło miejsca. Zwolnij trochę miejsca i uruchom serwer ponownie.', 'The disk is full. Free up some space and start the server again.'],
+    ['Zaloguj się kontem Microsoft, żeby wpisać kod.', 'Sign in with a Microsoft account to enter a code.'],
+    ['Zaloguj się kontem Microsoft, żeby wejść do Sklepu.', 'Sign in with a Microsoft account to enter the Shop.'],
+    ['Wpisz kod – 4 do 24 znaków: litery, cyfry, „-” albo „_”.', 'Enter a code – 4 to 24 characters: letters, digits, “-” or “_”.'],
+    ['Nie udało się otworzyć przeglądarki.', 'Could not open the browser.'],
+    ['Serwer zamknął się przez błąd. Co się stało, widać w Konsoli.', 'The server closed because of an error. The Console shows what happened.'],
+    ['na dysku zabrakło miejsca (import potrzebuje około 7 GB)', 'the disk is full (the import needs about 7 GB)'],
+    ['„Skrzydła Feniksa” to nagroda z sezonu – wbijasz ją, grając, w Sklepie → „Sezon”.', '“Phoenix wings” is a season reward – you earn it by playing, in the Shop → “Season”.'],
+    ['Cena się zmieniła – teraz to 800 młotków. Sprawdź i kup jeszcze raz.', 'The price has changed – it is 800 hammers now. Check it and buy again.'],
+    ['Cena się zmieniła – teraz to 1 młotek. Sprawdź i kup jeszcze raz.', 'The price has changed – it is 1 hammer now. Check it and buy again.'],
+    ['Nie udało się usunąć pliku „sodium.jar”: plik jest używany przez inny program. Jeśli gra jest włączona, zamknij ją i spróbuj ponownie.', 'Could not delete the file “sodium.jar”: the file is in use by another program. If the game is running, close it and try again.'],
+    ['Wyłączono AsyncParticles – ta wersja moda nie działa z Minecraftem 1.21.10 i psuła start gry.', 'Switched off AsyncParticles – this version of the mod does not work with Minecraft 1.21.10 and broke the start of the game.'],
+    ['Twój kod Hammer+ jest dla konta Kowal, a teraz wybrane jest konto Gracz. Przełącz konto (prawy górny róg), żeby korzystać z Hammer+.', 'Your Hammer+ code is for the account Kowal, and the account selected now is Gracz. Switch accounts (top right corner) to use Hammer+.'],
+    ['Dziś masz już 5 poziomów – jutro następne', 'You have 5 levels today – more tomorrow'],
+  ]) assert.equal(en.t(polish), english);
+  // Whole sentences of the main process (no variable parts), read from its code: a pattern that takes only a piece of one
+  // gives half a sentence – that is how „Sklep odpowiedział inaczej…” became „odpowiedział inaczej… store”.
+  const half = [];
+  for (const file of jsFiles(path.join(ROOT, 'src', 'main'))) {
+    const source = fs.readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+    for (const m of source.matchAll(/'((?:[^'\\\n]|\\.)+)'/g)) {
+      const text = m[1].replace(/\\(.)/g, '$1');
+      if (!POLISH.test(text) || !/\p{L} \p{L}/u.test(text)) continue;
+      const english = en.t(text);
+      if (english != null && POLISH.test(english)) half.push(`${path.basename(file)}: ${text} → ${english}`);
+    }
+  }
+  assert.deepEqual(half, []);
+});
+
 /*
  * The texts written in the interface's code must be in the dictionary. What this covers: string literals in
  * src/renderer/views/*.js, js/app.js and js/core.js that are clearly text for people – any literal with Polish

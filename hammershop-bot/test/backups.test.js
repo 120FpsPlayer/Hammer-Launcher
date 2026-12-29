@@ -273,6 +273,10 @@ test('backup: the website\'s data (accounts, paid orders, versions) goes along a
     webStore.load();
     const user = webStore.upsertUser({ id: '700000000000000077', username: 'kupujacy', global_name: 'Kupujący', avatar: null });
     const token = webStore.createSession(user.id);
+    // a player signed in to the launcher: the site's signing secret exists, and the player is known
+    const sessions = require('../src/web/launcherSession');
+    const { session } = sessions.issue({ mc: '8667ba71b85a4004af54457a9734eed7', name: 'Steve' });
+    const secret = webStore.communitySecret();
     const order = webStore.createOrder({ userId: user.id, kind: 'plus', items: [{ id: 'plus:p30', name: 'Hammer+ na 30 dni – Steve', price: 1499, quantity: 1 }], amount: 1499, currency: 'pln', requestId: 'r-kopia', plus: { plan: 'p30', days: 30, mc: '8667ba71b85a4004af54457a9734eed7', nick: 'Steve' } });
     webStore.markPaid(order.id, { payment_intent: 'pi_1', email: 'kupujacy@example.com' });
 
@@ -284,6 +288,11 @@ test('backup: the website\'s data (accounts, paid orders, versions) goes along a
     assert.ok(web.users[user.id]);
     assert.deepEqual(web.sessions, {}, 'sessions are keys to accounts – they stay on the server');
     assert.ok(!JSON.stringify(web).includes(token));
+    // The secret behind the launcher's sessions stays too: with it whoever reads the channel could play anybody.
+    assert.equal(web.community.secret, undefined);
+    assert.ok(!JSON.stringify(web).includes(secret));
+    assert.ok(web.community.players['8667ba71b85a4004af54457a9734eed7'], 'the rest of the community is in the copy');
+    assert.equal(webStore.communitySecret(), secret, 'and the running site keeps its secret');
     assert.deepEqual([backup.web.accounts, backup.web.orders, backup.web.withoutCloud], [1, 1, false]);
     const card = textOf(message);
     assert.match(card, /Dane strony/);
@@ -295,6 +304,8 @@ test('backup: the website\'s data (accounts, paid orders, versions) goes along a
     webStore.load();
     assert.equal(webStore.getOrder(order.id).email, 'kupujacy@example.com');
     assert.equal(webStore.sessionUser(token), null);
+    assert.notEqual(webStore.communitySecret(), secret, 'a restored copy: a new secret – the launchers sign in again by themselves');
+    assert.equal(sessions.verify(session), null);
   } finally {
     env.web.enabled = before;
     for (const f of fs.readdirSync(db.dataDir)) if (f.startsWith('web.json')) fs.rmSync(path.join(db.dataDir, f), { force: true });

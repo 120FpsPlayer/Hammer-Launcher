@@ -93,7 +93,7 @@ function codeDm(guild, { title, lead, code, record, replaces }) {
   c.addTextDisplayComponents(
     text(
       `**Konto Minecraft:** \`${record.nick}\` · **Ważny:** ${hp().validity(record.exp)}\n` +
-        `**Jak go użyć:** Hammer Launcher → **Hammer+** → **„Mam kod”** → wklej kod. ${replaces ? 'Zastąpi poprzedni kod na tym koncie – a jeśli masz już kod w launcherze, launcher sam pobierze nowy w ciągu kilku godzin.' : 'Działa tylko na tym koncie Minecraft.'}\n` +
+        `**Jak go użyć:** Hammer Launcher → **Sklep → „Hammer+ i młotki” → „Mam kod”** → wklej kod → **Użyj kodu**. ${replaces ? 'Zastąpi poprzedni kod na tym koncie – a jeśli masz już kod w launcherze, launcher sam pobierze nowy w ciągu kilku godzin.' : 'Działa tylko na tym koncie Minecraft.'}\n` +
         mlotki(guild, `-# ${RULE}`),
     ),
   );

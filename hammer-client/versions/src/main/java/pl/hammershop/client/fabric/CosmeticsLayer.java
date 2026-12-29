@@ -244,6 +244,14 @@ public final class CosmeticsLayer extends RenderLayer<AbstractClientPlayer, Play
      * full brightness, whichever way a face looks (a halo glows evenly, in the world and on the inventory's figure).
      */
     static void vertices(PoseStack.Pose pose, VertexConsumer vc, float[] q, int light, int color, boolean lit) {
+        vertices(pose, vc, q, light, color, lit, -1);
+    }
+
+    /**
+     * up: which way „up” is for a lit part – -1 in a body's space (it hangs upside down, y grows downwards), 1 in an item's: the
+     * letters engraved on a sword were lit from below there, and grey.
+     */
+    static void vertices(PoseStack.Pose pose, VertexConsumer vc, float[] q, int light, int color, boolean lit, int up) {
         //#if MC >= 1.19.3
         // the game's own way for its models: the four corners turned by hand (no object is made for any of them), the normal
         // once a face, and every vertex handed over whole
@@ -255,7 +263,7 @@ public final class CosmeticsLayer extends RenderLayer<AbstractClientPlayer, Play
         float alpha = (color >>> 24) / 255f, red = (color >> 16 & 255) / 255f, green = (color >> 8 & 255) / 255f, blue = (color & 255) / 255f;
         //#endif
         for (int f = 0; f + 4 * Cosmetics.STRIDE <= q.length; f += 4 * Cosmetics.STRIDE) {
-            float a = lit ? 0 : q[f + 5], b = lit ? -1 : q[f + 6], c = lit ? 0 : q[f + 7];
+            float a = lit ? 0 : q[f + 5], b = lit ? up : q[f + 6], c = lit ? 0 : q[f + 7];
             float nx = n00 * a + n10 * b + n20 * c, ny = n01 * a + n11 * b + n21 * c, nz = n02 * a + n12 * b + n22 * c;
             float length = (float) Math.sqrt(nx * nx + ny * ny + nz * nz);
             if (length > 1e-6f) {
@@ -263,6 +271,13 @@ public final class CosmeticsLayer extends RenderLayer<AbstractClientPlayer, Play
                 ny /= length;
                 nz /= length;
             }
+            //#if MC >= 1.20.5
+            // (an item is turned any way in the hand; what is drawn stands upright in the world by now, so its „up” is simply up)
+            if (lit && up > 0) {
+                nx = nz = 0;
+                ny = 1;
+            }
+            //#endif
             for (int i = f; i < f + 4 * Cosmetics.STRIDE; i += Cosmetics.STRIDE) {
                 float x = q[i], y = q[i + 1], z = q[i + 2];
                 float px = m00 * x + m10 * y + m20 * z + m30, py = m01 * x + m11 * y + m21 * z + m31, pz = m02 * x + m12 * y + m22 * z + m32;
@@ -276,7 +291,7 @@ public final class CosmeticsLayer extends RenderLayer<AbstractClientPlayer, Play
         //#else
         for (int i = 0; i < q.length; i += Cosmetics.STRIDE) {
             Vtx.full(vc, pose, q[i], q[i + 1], q[i + 2], color, q[i + 3], q[i + 4], OverlayTexture.NO_OVERLAY, light,
-                    lit ? 0 : q[i + 5], lit ? -1 : q[i + 6], lit ? 0 : q[i + 7]);
+                    lit ? 0 : q[i + 5], lit ? up : q[i + 6], lit ? 0 : q[i + 7]);
         }
         //#endif
     }

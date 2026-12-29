@@ -134,7 +134,7 @@ public class MainMenuScreen extends UiScreen {
         }
 
         // Account (top right) and footer.
-        String user = p.game().playerName();
+        String user = Hammer.ownName(); // (streamer mode: the name picked for the stream, or nothing)
         if (!user.isEmpty()) {
             float uw = d.textWidth(user, 8.5f, Font.BOLD) + 38;
             float ux = ui.w - uw - 16;

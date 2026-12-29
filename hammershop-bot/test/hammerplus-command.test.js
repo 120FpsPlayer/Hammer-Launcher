@@ -115,7 +115,7 @@ test('/hammerplus grant: Mojang lookup → a signed code in a code block, two se
   const payload = plus.verify(code);
   assert.equal(payload.mc, NOTCH, 'bound to the Minecraft account');
   assert.ok(Math.abs(payload.exp * 1000 - (before + 30 * DAY)) < 5000, '30 days');
-  assert.match(res.content, /> Wpisz ten kod w Hammer Launcherze: \*\*Hammer\+\*\* → \*\*„Mam kod”\*\*\.\n> Kod działa tylko na koncie Minecraft `Notch`\./);
+  assert.match(res.content, /> Wpisz ten kod w Hammer Launcherze: \*\*Sklep → „Hammer\+ i młotki” → „Mam kod”\*\* → wklej → \*\*Użyj kodu\*\*\.\n> Kod działa tylko na koncie Minecraft `Notch`\./);
   assert.match(out(i), new RegExp(`Konto Minecraft \`Notch\` · \`${NOTCH}\``));
   assert.match(out(i), /Ważny do <t:\d+:f> \(<t:\d+:R>\)/);
 

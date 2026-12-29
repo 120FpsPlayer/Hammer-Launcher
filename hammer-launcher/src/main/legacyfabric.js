@@ -8,6 +8,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { inTime } = require('./net');
 
 const META = 'https://meta.legacyfabric.net';
 const UA = { 'user-agent': 'Hammer-Launcher/1.0 (hammerclient.com)' };
@@ -29,7 +30,7 @@ const versionIdOf = (mc, loader) => `${mc}-legacyfabric${loader}`;
 
 /** Loader versions for one game version, newest first: [{ version, stable }] (empty: no Legacy Fabric for it). */
 async function legacyVersions(mc, { fetchFn = fetch } = {}) {
-  const res = await fetchFn(`${META}/v2/versions/loader/${encodeURIComponent(mc)}`, { headers: UA });
+  const res = await inTime(fetchFn)(`${META}/v2/versions/loader/${encodeURIComponent(mc)}`, { headers: UA });
   if (res.status === 400 || res.status === 404) return [];
   if (!res.ok) throw new Error(`Legacy Fabric: HTTP ${res.status}`);
   const list = await res.json();
@@ -100,7 +101,7 @@ function repairLegacyFabric({ minecraftVersion, id, minecraft }) {
  */
 async function installLegacyFabric({ minecraftVersion, version, minecraft, fetchFn = fetch }) {
   if (!/^[\w.+-]{1,40}$/.test(String(version))) throw new Error(`Zła wersja Legacy Fabric: ${version}`);
-  const res = await fetchFn(`${META}/v2/versions/loader/${encodeURIComponent(minecraftVersion)}/${encodeURIComponent(version)}/profile/json`, { headers: UA });
+  const res = await inTime(fetchFn)(`${META}/v2/versions/loader/${encodeURIComponent(minecraftVersion)}/${encodeURIComponent(version)}/profile/json`, { headers: UA });
   if (!res.ok) throw new Error(`Legacy Fabric: HTTP ${res.status}`);
   const profile = await res.json();
   if (!profile || typeof profile !== 'object' || !profile.mainClass || profile.inheritsFrom !== minecraftVersion) {

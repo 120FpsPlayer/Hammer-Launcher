@@ -156,6 +156,15 @@ test('Fabric API cannot be fetched (Modrinth offline): no Hammer Client either â
   assert.equal(fs.existsSync(modJar(i)), false, 'the mod is not left without its dependency');
 });
 
+test('Fabric API switched off in the mods list is switched on again: without it Fabric would not start the game at all', async () => {
+  const { instances, client } = setup();
+  const i = instances.create({ name: 'A', mcVersion: '1.21.1', loader: 'fabric' });
+  fs.writeFileSync(path.join(i.dir, 'mods', 'fabric-api-0.116.0+1.21.1.jar.disabled'), 'api');
+  const nothingToDo = { install: async () => ({ installed: [], skipped: ['Fabric API'] }) }; // (what content.install says about a mod that is on the list)
+  assert.deepEqual(await syncHammerClient({ instance: i, client, content: nothingToDo }), { active: true });
+  assert.deepEqual(fs.readdirSync(path.join(i.dir, 'mods')).sort(), ['fabric-api-0.116.0+1.21.1.jar', 'hammer-client.jar']);
+});
+
 test('the launcher file tells the mod about Hammer+: active until when, the cape and the shop API', async () => {
   const { instances, client, content } = setup();
   const i = instances.create({ name: 'A', mcVersion: '1.21.1', loader: 'fabric' });

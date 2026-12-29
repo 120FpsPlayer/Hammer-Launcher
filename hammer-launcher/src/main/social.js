@@ -105,9 +105,9 @@ function createSocial({ shop, accounts, account, settings, activity = () => ({ p
     return new SocialError(err?.message || OFFLINE, { status: err?.status ?? 0 });
   }
 
-  /** The session of the playing account – a new one when there is none, it ends within the hour, or `force`. */
-  async function session(force = false) {
-    const a = who();
+  /** The session of the playing account (or of account `as`) – a new one when there is none, it ends within the hour, or `force`. */
+  async function session(force = false, as = null) {
+    const a = as ? { id: as } : who();
     const key = clean(a.id);
     const known = sessions.get(key);
     if (!force && known && known.until - now() > SESSION_MARGIN) return known;
@@ -116,7 +116,7 @@ function createSocial({ shop, accounts, account, settings, activity = () => ({ p
         key,
         (async () => {
           const auth = await accounts.launchAuth(a.id).catch(() => null);
-          if (!auth?.accessToken) throw new SocialError(EXPIRED, { code: 'signin' });
+          if (!auth?.accessToken || (as && auth.id && clean(auth.id) !== key)) throw new SocialError(EXPIRED, { code: 'signin' });
           const s = await shop.communitySession(auth.accessToken);
           sessions.set(key, s);
           return s;
@@ -126,13 +126,13 @@ function createSocial({ shop, accounts, account, settings, activity = () => ({ p
     return signingIn.get(key);
   }
 
-  /** One call with the session → the answer's body. A 401: a new session and one more try. */
-  async function call(method, pathname, json, opts = {}) {
+  /** One call with the session → the answer's body. A 401: a new session and one more try. `as`: for this account, whoever is picked now. */
+  async function call(method, pathname, json, { as = null, ...opts } = {}) {
     try {
-      let s = await session();
+      let s = await session(false, as);
       let res = await shop.community(method, pathname, s.session, json, opts);
       if (res.status === 401) {
-        s = await session(true);
+        s = await session(true, as);
         res = await shop.community(method, pathname, s.session, json, opts);
       }
       if (res.status !== 200) throw shop.communityError(res.status, res.body);
@@ -332,16 +332,21 @@ function createSocial({ shop, accounts, account, settings, activity = () => ({ p
 
   /**
    * A game session ended: its whole minutes onto the profile – only when this account is linked (the website shows
-   * play time on linked profiles only). Never throws; nothing for less than a minute.
+   * play time on linked profiles only). Never throws; nothing for less than a minute. `as`: the account that game was
+   * started with – another one may be picked by now.
    */
-  async function playtime(playedMs) {
+  async function playtime(playedMs, { as = account()?.id } = {}) {
     const minutes = Math.min(720, Math.floor(Number(playedMs) / 60_000));
-    if (!(minutes >= 1) || !account()?.id) return null;
+    if (!(minutes >= 1) || !as) return null;
     try {
-      const known = linked.get(clean(account().id));
-      const isLinked = known && now() - known.at < LINK_TTL ? known.linked : (await linkState()).linked;
+      const known = linked.get(clean(as));
+      let isLinked = known?.linked;
+      if (!known || now() - known.at >= LINK_TTL) {
+        isLinked = cleanLink(await call('GET', '/link', undefined, { as })).linked;
+        linked.set(clean(as), { linked: isLinked, at: now() });
+      }
       if (!isLinked) return null;
-      const res = await call('POST', '/playtime', { minutes });
+      const res = await call('POST', '/playtime', { minutes }, { as });
       return { added: Number.isInteger(res.added) ? res.added : 0, total: Number.isInteger(res.total) ? res.total : null };
     } catch {
       return null; // play time is a nicety – a game's end never waits on the website

@@ -255,7 +255,7 @@ const api = {
   hammers: {
     state: () => call('hammers:state'),
     refresh: (opts) => call('hammers:refresh', opts),
-    buy: (key) => call('hammers:buy', key),
+    buy: (key, price) => call('hammers:buy', key, price), // (price: the one the player was looking at)
     claim: () => call('hammers:claim'),
     promo: (code, all) => call('hammers:promo', code, all === true),
     checkout: (what, code, consent) => call('hammers:checkout', what, code, consent),

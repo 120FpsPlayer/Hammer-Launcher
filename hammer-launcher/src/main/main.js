@@ -29,7 +29,9 @@ const { updateSupport, updatesBase } = require('./selfupdate');
 const { noticeText } = require('./updatenotice');
 const { shortcutFromArgs, shortcutArgs, joinArgs, launchTarget, shortcutName, jumpList } = require('./shortcuts');
 const { friendsStarted, friendNote } = require('./friendnotice');
-const { keepZoom, startSize } = require('./uizoom');
+const { keepZoom, startSize, leastSize } = require('./uizoom');
+const { staysHidden } = require('./windowlife');
+const { roots: importRoots } = require('./otherclients');
 const { createOverlayNotes } = require('./overlaynote');
 const { plan: planGifts } = require('./giftnotice');
 const { freeName } = require('./fsutil');
@@ -104,6 +106,9 @@ if (!app.requestSingleInstanceLock()) {
   let ready = false; // the services and the window's channels are up (the end of app.whenReady below)
   let windowWanted = false; // someone asked for the window before that – it opens as soon as the launcher is ready
 
+  let parked = false; // the player closed the window and it is only hidden (windowlife.js): for everything here it is closed
+  const hasWindow = () => Boolean(win && !win.isDestroyed() && !parked);
+
   /** Brings the launcher in front – it opens a new window when the old one was closed to the tray. */
   function showWindow() {
     // Still starting (a second click on the icon, or a hammer:// link, within the first second): a window opened
@@ -116,6 +121,7 @@ if (!app.requestSingleInstanceLock()) {
       createWindow();
       return;
     }
+    parked = false;
     if (win.isMinimized()) win.restore();
     win.show();
     win.focus();
@@ -327,7 +333,9 @@ if (!app.requestSingleInstanceLock()) {
     }
     syncTray();
     // The server has just stopped and the launcher has neither a window nor the tray: nothing would ever close it.
-    if (hostSeen && !on && !quitting && (!win || win.isDestroyed()) && !residentTray() && !gameRunning()) app.quit();
+    if (hostSeen && !on && !quitting && !hasWindow() && !residentTray() && !gameRunning()) app.quit();
+    // A window that was only hidden for the server closes for real („window-all-closed” goes on from there).
+    else if (!on && parked && win && !win.isDestroyed()) win.destroy();
     hostSeen = on;
   }
   /** Somebody who is not on the white list tried to come in: a note above the game, a click opens the server's page. */
@@ -454,7 +462,7 @@ if (!app.requestSingleInstanceLock()) {
     clearTimeout(quietTimer);
     if (!services || quitting) return;
     quietTimer = setTimeout(async () => {
-      if (quitting || (win && !win.isDestroyed()) || gameRunning() || serverRunning()) return;
+      if (quitting || hasWindow() || gameRunning() || serverRunning()) return;
       if (services.selfUpdate.status().status !== 'ready') return;
       try {
         fs.writeFileSync(hiddenNote(), String(Date.now()));
@@ -515,10 +523,12 @@ if (!app.requestSingleInstanceLock()) {
   function createWindow() {
     windowAsked = false;
     windowReady = false;
+    const room = screen.getPrimaryDisplay()?.workAreaSize;
+    const least = leastSize(room);
     win = new BrowserWindow({
-      ...startSize(screen.getPrimaryDisplay()?.workAreaSize), // roomy, and whole on a small screen (uizoom.js)
-      minWidth: 1040,
-      minHeight: 660,
+      ...startSize(room), // roomy, and whole on a small screen (uizoom.js)
+      minWidth: least.width,
+      minHeight: least.height,
       frame: false,
       titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'hidden',
       backgroundColor: '#0e0b09',
@@ -531,9 +541,27 @@ if (!app.requestSingleInstanceLock()) {
     // a big window: the interface grows with it; a laptop's scaled screen: it steps back (uizoom.js)
     keepZoom(win, (w) => screen.getDisplayMatching(w.getBounds()).scaleFactor);
     const opened = win;
+    // on another screen: the smallest size that one allows
+    win.on('moved', () => {
+      const { width, height } = leastSize(screen.getDisplayMatching(opened.getBounds()).workAreaSize);
+      opened.setMinimumSize(width, height);
+    });
+    parked = false;
     win.once('ready-to-show', () => opened.show());
+    win.on('close', (event) => {
+      if (!staysHidden({ tray: TRAY_OS, server: serverRunning(), quitting, sessionEnding })) return;
+      event.preventDefault();
+      parked = true;
+      opened.hide();
+      syncTray();
+    });
+    win.on('show', () => {
+      parked = false;
+    });
     win.on('closed', () => {
-      if (win === opened) win = null;
+      if (win !== opened) return;
+      win = null;
+      parked = false;
     });
     // Back in front of the player: a quiet look at the shop's news and messages (never more often than once a minute).
     win.on('focus', () => services?.news.refresh().catch(() => null));
@@ -558,6 +586,14 @@ if (!app.requestSingleInstanceLock()) {
     // Muzyka w launcherze pauses while nobody sees the window (minimised, hidden in the tray).
     for (const [event, shown] of [['minimize', false], ['hide', false], ['restore', true], ['show', true]]) win.on(event, () => send('window:visible', { shown }));
     win.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'));
+  }
+
+  function documentsDir() {
+    try {
+      return app.getPath('documents');
+    } catch {
+      return null; // (a folder Windows points to that is gone)
+    }
   }
 
   /** The log of the launcher's own updates: <launcher folder>/logs/launcher-update.log – it starts over when it grows big. */
@@ -692,6 +728,8 @@ if (!app.requestSingleInstanceLock()) {
           return null;
         }
       },
+      // „Z innego launchera”: CurseForge keeps its instances in „Dokumenty” – where that is, only the system knows.
+      importPlaces: importRoots({ documents: documentsDir() }),
       // Worlds and backups the player removes go to the system trash, never straight off the disk.
       trash: (target) => shell.trashItem(target).catch(() => Promise.reject(new Error('Nie udało się przenieść do kosza. Zamknij programy, które mogą używać tych plików, i spróbuj ponownie.'))),
       // The system's file dialog (the backgrounds of Hammer+).
@@ -726,8 +764,8 @@ if (!app.requestSingleInstanceLock()) {
     services.games.on('state', ({ state, benchmark }) => {
       const after = services.settings.get().afterLaunch;
       const ended = state === 'exited' || state === 'crashed';
-      const hasWindow = Boolean(win && !win.isDestroyed());
-      if (state === 'running' && hasWindow) {
+      const open = hasWindow();
+      if (state === 'running' && open) {
         if (after === 'hide') {
           gameHidden = true;
           win.hide();
@@ -739,7 +777,7 @@ if (!app.requestSingleInstanceLock()) {
       // Automatic world backups and the cloud copy finish first – quitting would cut them off.
       // (Not after an FPS test: its result is what the player is waiting for.)
       const closeAfter = state === 'exited' && !benchmark && services.settings.get().closeOnExit && !serverRunning();
-      if (!hasWindow) {
+      if (!open) {
         // The window was closed while the game ran. In the tray: an update waiting for the game can install now.
         // Without the tray nothing would ever close the launcher – it goes once the session's work is done.
         if (gameRunning()) return;
@@ -1053,7 +1091,7 @@ if (!app.requestSingleInstanceLock()) {
     // Sklep i młotki 🔨 (hammers.js): the website keeps the wallet, the launcher's session says whose it is.
     handle('hammers:state', () => s().hammers.state());
     handle('hammers:refresh', (opts) => s().hammers.refresh({ check: opts?.check === true }));
-    handle('hammers:buy', (key) => s().hammers.buy(typeof key === 'string' ? key.slice(0, 60) : ''));
+    handle('hammers:buy', (key, price) => s().hammers.buy(typeof key === 'string' ? key.slice(0, 60) : '', price));
     handle('hammers:claim', () => s().hammers.claim());
     handle('hammers:promo', (code, all) => s().hammers.promo(typeof code === 'string' ? code.slice(0, 40) : '', { all: all === true }));
     // what to pay: a pack id, or { pack } | { plan } | { offer } – only that one short field is passed on

@@ -101,6 +101,25 @@ test('version lists without a connection: a Polish sentence for the window, not 
   }
 });
 
+test('version lists: every question has a time limit, and a server that never answers reads like no connection', async () => {
+  const real = globalThis.fetch;
+  versions._cache.clear();
+  const asked = [];
+  try {
+    globalThis.fetch = async (url, init) => {
+      asked.push([String(url), init?.signal instanceof AbortSignal]);
+      throw new DOMException('The operation was aborted due to timeout', 'TimeoutError');
+    };
+    await assert.rejects(versions.minecraftVersions(), /^Error: Nie udało się pobrać listy wersji Minecrafta – sprawdź internet i spróbuj ponownie\.$/);
+    for (const [loader, mc] of [['fabric', '1.21.1'], ['quilt', '1.21.1'], ['neoforge', '1.21.1'], ['forge', '1.21.1'], ['fabric', '1.8.9']]) await assert.rejects(versions.loaderVersions(loader, mc), /^Error: Nie udało się pobrać listy wersji loadera modów – sprawdź internet i spróbuj ponownie\.$/, loader);
+    assert.equal(asked.length, 6);
+    assert.deepEqual(asked.filter(([, limited]) => !limited), [], 'without a limit the window would wait five minutes');
+  } finally {
+    globalThis.fetch = real;
+    versions._cache.clear();
+  }
+});
+
 /* ── a file bigger than 2 GiB (a high-resolution resource pack) ── */
 
 function contentSetup() {

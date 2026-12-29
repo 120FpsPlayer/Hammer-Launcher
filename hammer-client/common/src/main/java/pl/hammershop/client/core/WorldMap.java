@@ -26,7 +26,8 @@ import java.util.zip.Inflater;
  * The world map's memory: what the land looks like from above wherever the player has been, in tiles of
  * {@link #TILE} × {@link #TILE} blocks per world and dimension. It reads only chunks the game already loaded around
  * the player (as the minimap does) and, when wanted, keeps them on disk in config/hammerclient/worldmap so the map
- * stays filled next time. Everything runs on the render thread except writing files.
+ * stays filled next time. Everything runs on the render thread except packing and writing files. Under the Nether's roof it
+ * shows only the ground of caves the player can get to ({@link CaveSight}); what was seen once stays on the map.
  */
 public final class WorldMap {
     public static final int TILE = 128;
@@ -39,6 +40,8 @@ public final class WorldMap {
     /** A chunk read this recently is not read again (blocks change rarely); an unloaded one is tried again sooner. */
     private static final long RESCAN_MS = 20_000L;
     private static final long RETRY_MS = 3_000L;
+    /** Under the Nether's roof a chunk is only copied from what the search has found by then: soon again. */
+    private static final long CAVE_MS = 1_000L;
     /** Tiles kept in memory; the oldest unused ones go (saved first). */
     private static final int KEEP = 160;
     /** Textures the map draws with, reused for whichever tiles are on screen. */
@@ -87,7 +90,6 @@ public final class WorldMap {
     /** Nothing round the player's chunk is to be read before this. */
     private static long quietUntil, quietAt;
     private static int cursor;
-    private static int caveY = Integer.MAX_VALUE;
     private static long lastSave;
     private static int loadsLeft;
     private static int uploadsLeft;
@@ -108,8 +110,32 @@ public final class WorldMap {
     private WorldMap() {
     }
 
+    /** The Nether under its roof as {@link CaveSight} sees it, and the folder of the versions that looked into the rock. */
+    private static final String CAVES = "_caves", OLD_CAVES = "_cave";
+
     public static void init(Path configDir) {
-        root = configDir.resolve("hammerclient").resolve("worldmap");
+        Path at = root = configDir.resolve("hammerclient").resolve("worldmap");
+        WRITER.execute(() -> dropOldCaves(at));
+    }
+
+    /**
+     * Older versions painted the Nether at the player's height also inside the rock (ancient debris, closed lava, caves
+     * nobody had found) and saved it: those pieces go away, for every world and server.
+     */
+    static void dropOldCaves(Path root) {
+        if (!Files.isDirectory(root)) return;
+        try (java.nio.file.DirectoryStream<Path> worlds = Files.newDirectoryStream(root)) {
+            for (Path world : worlds) {
+                Path old = world.resolve(folder("minecraft:the_nether" + OLD_CAVES));
+                if (!Files.isDirectory(old)) continue;
+                try (java.nio.file.DirectoryStream<Path> tiles = Files.newDirectoryStream(old)) {
+                    for (Path tile : tiles) Files.deleteIfExists(tile);
+                }
+                Files.deleteIfExists(old);
+            }
+        } catch (IOException | RuntimeException e) {
+            Log.warn("Nie udało się usunąć starych kawałków mapy Netheru", e); // (they are never read again anyway)
+        }
     }
 
     /** Whether explored land is kept on disk (the module's setting). */
@@ -136,7 +162,7 @@ public final class WorldMap {
         java.util.Arrays.fill(slotTile, Long.MIN_VALUE);
         cursor = 0;
         area = a;
-        areaDir = root == null ? null : root.resolve(folder(world)).resolve(folder(dim + (cave ? "_cave" : "")));
+        areaDir = root == null ? null : root.resolve(folder(world)).resolve(folder(dim + (cave ? CAVES : "")));
         return true;
     }
 
@@ -160,12 +186,7 @@ public final class WorldMap {
         Game g = p.game();
         boolean cave = caves && "minecraft:the_nether".equals(g.dimension());
         if (!area(g, cave)) return;
-        int py = (int) Math.floor(g.y());
-        if (cave && Math.abs(py - caveY) >= 4) {
-            caveY = py;
-            scanned.clear(); // another floor: read the chunks again
-        }
-        int fromY = cave ? caveY : Integer.MAX_VALUE;
+        if (cave) CaveSight.shared().look(p, g.worldKey() + "|" + g.dimension(), g.x(), g.y(), g.z());
         int pcx = (int) Math.floor(g.x()) >> 4;
         int pcz = (int) Math.floor(g.z()) >> 4;
         long now = System.currentTimeMillis();
@@ -182,8 +203,8 @@ public final class WorldMap {
             Long last = scanned.get(ck);
             if (last != null && now - last < 0) continue;
             read = true;
-            int state = scanChunk(p, cx, cz, fromY);
-            scanned.put(ck, now + (state < 0 ? RETRY_MS : RESCAN_MS));
+            int state = scanChunk(p, cx, cz, cave);
+            scanned.put(ck, now + (cave ? CAVE_MS : state < 0 ? RETRY_MS : RESCAN_MS));
             if (System.nanoTime() - start > BUDGET_NS) break;
         }
         if (!rest && !read) {
@@ -203,11 +224,20 @@ public final class WorldMap {
         uploadsLeft = UPLOADS_PER_FRAME;
     }
 
-    /** Reads one chunk; -1 when it is not loaded. */
-    private static int scanChunk(Platform p, int cx, int cz, int fromY) {
+    /** What is seen at column (x, z); {@link Long#MIN_VALUE}: nothing (new). */
+    private static long sample(Platform p, int x, int z, boolean cave) {
+        return cave ? CaveSight.shared().ground(x, z) : p.surface(x, z);
+    }
+
+    /** Reads one chunk; -1 when it is not loaded (or nothing in it was found under the roof). */
+    private static int scanChunk(Platform p, int cx, int cz, boolean cave) {
         int bx = cx << 4;
         int bz = cz << 4;
-        if (p.surface(bx, bz, fromY) == Long.MIN_VALUE) return -1;
+        if (cave) {
+            boolean any = false;
+            for (int i = 0; i < 256 && !any; i++) any = sample(p, bx + (i & 15), bz + (i >> 4), true) != Long.MIN_VALUE;
+            if (!any) return -1;
+        } else if (p.surface(bx, bz) == Long.MIN_VALUE) return -1;
         Tile t = tile(Math.floorDiv(bx, TILE), Math.floorDiv(bz, TILE), true);
         if (t == null) return 0;
         int lx0 = Math.floorMod(bx, TILE);
@@ -215,8 +245,8 @@ public final class WorldMap {
         boolean changed = false;
         for (int z = 0; z < 16; z++) {
             for (int x = 0; x < 16; x++) {
-                long sample = p.surface(bx + x, bz + z, fromY);
-                if (sample == Long.MIN_VALUE) continue;
+                long sample = sample(p, bx + x, bz + z, cave);
+                if (sample == Long.MIN_VALUE) continue; // what was seen there before stays
                 int i = (lz0 + z) * TILE + lx0 + x;
                 int l = (int) sample;
                 short h = (short) Math.max(Short.MIN_VALUE, Math.min(Short.MAX_VALUE, (int) (sample >> 32)));
@@ -351,7 +381,7 @@ public final class WorldMap {
 
     // ───────────── disk ─────────────
 
-    /** Saves every changed tile (in the background). */
+    /** Saves every changed tile: only copied here, packed and written in the background (packing sixteen of them took a frame). */
     public static void flush() {
         for (Tile t : tiles.values()) if (t.unsaved) save(t);
     }
@@ -359,7 +389,8 @@ public final class WorldMap {
     private static void save(Tile t) {
         t.unsaved = false;
         if (!remember || areaDir == null || t.empty) return;
-        byte[] data = encode(t);
+        int[] low = t.low.clone();
+        short[] height = t.height.clone();
         Path dir = areaDir;
         Path file = dir.resolve(t.tx + "_" + t.tz + ".bin");
         missing.remove(key(t.tx, t.tz));
@@ -367,7 +398,7 @@ public final class WorldMap {
             try {
                 Files.createDirectories(dir);
                 Path tmp = file.resolveSibling(file.getFileName() + ".tmp");
-                Files.write(tmp, data);
+                Files.write(tmp, encode(low, height));
                 Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING);
             } catch (IOException e) {
                 Log.warn("Nie udało się zapisać kawałka mapy świata", e);
@@ -386,10 +417,10 @@ public final class WorldMap {
         }
     }
 
-    static byte[] encode(Tile t) {
+    static byte[] encode(int[] low, short[] height) {
         ByteBuffer raw = ByteBuffer.allocate(TILE * TILE * 6);
-        for (int v : t.low) raw.putInt(v);
-        for (short h : t.height) raw.putShort(h);
+        for (int v : low) raw.putInt(v);
+        for (short h : height) raw.putShort(h);
         Deflater d = new Deflater(Deflater.BEST_SPEED);
         d.setInput(raw.array());
         d.finish();

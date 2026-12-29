@@ -7,6 +7,7 @@ global.fetch = realFetch;
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const db = require('../src/lib/db');
 const store = require('../src/web/store');
@@ -92,4 +93,116 @@ test('a damaged web.json does not keep the site from starting: it is put aside a
     for (const f of fs.readdirSync(db.dataDir)) if (f.startsWith('web.json')) fs.rmSync(path.join(db.dataDir, f), { force: true });
     store.load();
   }
+});
+
+test('db.json: a change still waiting for its write is on the disk when the process ends by itself (a „Wdróż” that restarts, a crash)', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hammershop-exit-'));
+  const child = (last) =>
+    require('node:child_process').spawnSync(process.execPath, ['-e', `const db = require('./src/lib/db'); db.load(); db.guild('1').plusCodes.push({ id: '${last}' }); db.save(); ${last === 'crash' ? "setImmediate(() => { throw new Error('padł'); });" : 'process.exit(0);'}`], {
+      cwd: path.join(__dirname, '..'), env: { ...process.env, HS_DATA_DIR: dir, HS_NO_DOTENV: '1' },
+    });
+  try {
+    child('exit');
+    child('crash');
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, 'db.json'), 'utf8')).guilds['1'].plusCodes.map((c) => c.id), ['exit', 'crash']);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('db.json: a write that failed is tried again by itself, without waiting for the next change', (t) => {
+  const db = require('../src/lib/db');
+  db.flush();
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const said = t.mock.method(console, 'error', () => {});
+  const rename = t.mock.method(fs, 'renameSync', () => {
+    throw Object.assign(new Error('ENOSPC: no space left on device'), { code: 'ENOSPC' });
+  });
+  db.guild('77').counter = 41;
+  db.save();
+  t.mock.timers.tick(500);
+  assert.equal(rename.mock.callCount(), 1);
+  assert.equal(said.mock.callCount(), 1);
+  rename.mock.restore();
+  t.mock.timers.tick(15_000);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(db.dataDir, 'db.json'), 'utf8')).guilds['77'].counter, 41);
+});
+
+test('the secret behind the launcher\'s sessions: replaced exactly once after the deploy that raises its number, then kept', () => {
+  const sessions = require('../src/web/launcherSession');
+  const MC = '8667ba71b85a4004af54457a9734eed7';
+  const file = path.join(db.dataDir, 'web.json');
+  const old = 'a'.repeat(64); // as the site had it until now – no number beside it, and in the copies on Discord
+  fs.writeFileSync(file, JSON.stringify({ users: {}, community: { secret: old, players: { [MC]: { name: 'Steve', seen: 1, first: 1 } } } }));
+  store.load();
+  const fresh = store.communitySecret();
+  assert.match(fresh, /^[0-9a-f]{64}$/);
+  assert.notEqual(fresh, old);
+  assert.equal(store.communitySecret(), fresh);
+  assert.equal(store.communityPeek('players')[MC].name, 'Steve', 'nothing else is lost');
+  const { session } = sessions.issue({ mc: MC, name: 'Steve' });
+  store.flush();
+  store.load(); // the next restart
+  assert.equal(store.communitySecret(), fresh);
+  assert.equal(sessions.verify(session)?.mc, MC, 'whoever signed in again stays signed in');
+  store.startOver();
+  assert.equal(store.communitySecret(), fresh, '„Start od zera” keeps it, as before');
+});
+
+test('an address over a limit loses only what is over it: a whole network that keeps asking is not shut out', async (t) => {
+  store.load();
+  const server = createWebServer({ catalog: () => [], info: () => ({}), currency: () => 'pln', featured: () => ({ servers: [] }) });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  t.after(() => server.close());
+  const base = `http://127.0.0.1:${server.address().port}`;
+  t.mock.timers.enable({ apis: ['Date'], now: Date.UTC(2026, 11, 29, 12) });
+  const minutes = [];
+  for (let m = 0; m < 3; m += 1) {
+    let good = 0;
+    // 150 launchers behind one address, each asking once a minute (the limit is 120)
+    for (let i = 0; i < 150; i += 1) {
+      t.mock.timers.tick(400);
+      const res = await fetch(`${base}/api/launcher/featured`, { headers: { 'x-forwarded-for': '198.51.100.7' } });
+      await res.arrayBuffer();
+      if (res.status === 200) good += 1;
+      else assert.equal(res.status, 429);
+    }
+    minutes.push(good);
+  }
+  assert.equal(minutes[0], 120);
+  for (const good of minutes.slice(1)) assert.ok(good >= 115 && good <= 121, `${minutes}`);
+});
+
+test('an update download that is broken off closes the installer file (several ranges at once too)', async (t) => {
+  const releases = require('../src/web/releases');
+  const NAME = 'Hammer-Launcher-Setup-9.9.9.exe';
+  const size = 24 * 1024 * 1024; // more than any socket buffer takes at once
+  fs.mkdirSync(releases.DIR(), { recursive: true });
+  fs.writeFileSync(releases.fileOf(NAME), Buffer.alloc(size, 7));
+  await releases.publish({ version: '9.9.9', file: NAME, notes: 'test' });
+  const real = fs.promises.open;
+  let opened = 0;
+  let closed = 0;
+  t.mock.method(fs.promises, 'open', async (...args) => {
+    const handle = await real.apply(fs.promises, args);
+    opened += 1;
+    const close = handle.close.bind(handle);
+    handle.close = () => ((closed += 1), close());
+    return handle;
+  });
+  const server = require('node:http').createServer((req, res) => releases.serve(req, res, NAME, { send: () => res.end(), fail: () => res.end(), headers: {} }));
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  t.after(() => server.close());
+  await new Promise((resolve, reject) => {
+    const socket = require('node:net').connect(server.address().port, '127.0.0.1', () => {
+      socket.write(`GET / HTTP/1.1\r\nHost: x\r\nRange: bytes=0-${size / 2}, ${size / 2 + 10}-${size - 1}\r\n\r\n`);
+    });
+    socket.once('data', () => {
+      socket.pause(); // the player's connection stops taking anything, then goes away
+      setTimeout(() => (socket.destroy(), resolve()), 200);
+    });
+    socket.once('error', reject);
+  });
+  for (let i = 0; i < 40 && closed < opened; i += 1) await new Promise((r) => setTimeout(r, 50));
+  assert.deepEqual([opened, closed], [1, 1]);
 });

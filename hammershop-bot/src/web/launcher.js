@@ -68,24 +68,27 @@
  *   GET items/<key>.png   an item's picture (a cape or a skin) – public; a new picture is a new key, so it never changes
  *   GET accounts?names=a,b  { accounts: { "<name as asked>": "<uuid>" } } – public, at most 100 nicknames, 300 calls a
  *                         minute per address (IN_GAME_LIMITS – GET capes and PUT presence have 600 in place of the general 120): the Hammer Launcher account (32 hex digits) a nickname belongs to – any
- *                         letter case, only accounts signed in or started within ACCOUNT_DAYS, the latest one for a name
- *                         two accounts had. Hammer Client asks it on a server without Microsoft sign-in (offline mode),
+ *                         letter case, only accounts signed in or started within ACCOUNT_DAYS (one with Hammer+ running:
+ *                         always), the latest one for a name two accounts had. Hammer Client asks it on a server without Microsoft sign-in (offline mode),
  *                         where players get made-up ids (version 3), so their capes, cosmetics, emotes and the Tab badge
  *                         are found under their real account. Names nobody has are left out.
- *   PUT presence          { me: "<uuid>" | null, uuids: ["<uuid>", …] } → { players: { "<uuid>": "h" | "p" } } – public,
+ *   PUT presence          { me: "<uuid>" | null, uuids: ["<uuid>", …], hidden? } → { players: { "<uuid>": "h" | "p" } } – public,
  *                         at most 100 accounts. `me` says "this account is playing on Hammer Client right now" (kept in
  *                         memory for five minutes, never written down; one address speaks for at most MAX_ANNOUNCED
  *                         accounts – unless the call carries that account's own launcher session in X-Hammer-Session,
- *                         as Hammer Client 2.7.2+ sends it: many players share one address); the answer names those of `uuids` who play on
- *                         Hammer Client now: "h", or "p" when their Hammer+ is running. The mod draws the H / H+ badge
- *                         in front of their names in the player list (Tab) from it. An emote started (POST emote) says
- *                         "playing" too.
+ *                         as Hammer Client 2.7.2+ sends it: many players share one address). The mod draws the H / H+
+ *                         badge in front of names in the player list (Tab) from the answer (badgeOf):
+ *                         "p" – Hammer+ is running on the account, whatever the player plays on: another version, other mods, Forge, a game
+ *                         without Hammer Client, an old launcher (the owner, 29 December: „zawsze ma być widać”);
+ *                         "h" – plays on Hammer Client now, or their launcher is open. An emote started (POST emote) says
+ *                         "playing" too. hidden: true with the player's own session: „Pokazuj innym, że gram na Hammer Client”
+ *                         is off – no badge at all for that account until its game announces itself (`me`) again.
  *   POST emote            header X-Hammer-Session (the community session, src/web/launcherSession.js), { emote: "<id>" |
  *                         null } → { ok: true } – Emotki: the player of that account starts an emote (EMOTES) in Hammer
  *                         Client, or stops it (null). A free one (FREE_EMOTES) needs only the valid session; any other
  *                         needs the account's Hammer+ running (403 otherwise – the same check as the "p" of PUT
  *                         presence); stopping always works. 401 without a valid session, 400 for an unknown id, 429 for
- *                         more than one change (a start or a stop) per EMOTE_GAP_MS per account, or 120 a minute per
+ *                         a start less than EMOTE_GAP_MS after the account's last start or stop, or 120 a minute per
  *                         address. Sending one again starts it again. Kept in memory only, for EMOTE_MS – never written down.
  *   GET emotes?uuids=a,b  { now, emotes: { "<uuid>": { emote, ago } } } – public, at most 100 accounts (with or without
  *                         dashes – answered under the spelling asked for); only accounts whose emote started at most
@@ -655,6 +658,24 @@ function announce(mc, address, { proven = false } = {}, now = Date.now()) {
 
 const isPresent = (mc, now = Date.now()) => (present.get(mc)?.until ?? 0) > now;
 
+// ── The badge itself: it follows the account, not the game. ──
+/** Accounts that want no badge ({ mc: since when }): said by their own Hammer Client with their own session, written down until it is taken back. */
+const unseen = () => store.communityPart('noBadge', () => ({}));
+function hideBadge(mc, hide) {
+  const list = unseen();
+  if (Object.hasOwn(list, mc) === hide) return;
+  if (hide) list[mc] = Date.now();
+  else delete list[mc];
+  store.communitySaveLater();
+}
+/** The badge of an account: 'p' (Hammer+ runs on it), 'h' (plays on Hammer Client, or its launcher is open) or null. holders: Map of accounts with Hammer+. */
+function badgeOf(mc, { holders, plusOf, now = Date.now() }) {
+  if (Object.hasOwn(unseen(), mc)) return null;
+  if (holders.has(mc)) return 'p';
+  if (isPresent(mc, now)) return plusOf(mc) ? 'p' : 'h';
+  return community.active(mc, now) ? 'h' : null;
+}
+
 // ── Emotki: the emote each account's player shows right now – account → { emote, at }. Only in memory. ──
 /** The emotes every Hammer Client player may start – no Hammer+ needed (Emotes.FREE in the mod says the same). */
 const FREE_EMOTES = Object.freeze(['nod', 'headshake', 'shrug']);
@@ -669,7 +690,7 @@ const EMOTES = Object.freeze([
   ...seasonThings.idsOf('emote'), // the seasons' (Hammer Client 3.0.5)
 ]);
 const EMOTE_MS = 10_000; // an emote is shown to others for at most this long after it started
-const EMOTE_GAP_MS = 1200; // one change (start or stop) per account this often
+const EMOTE_GAP_MS = 1200; // an account starts one this long after its last start or stop
 const EMOTE_LIMIT = 1024;
 const MAX_EMOTING = 100_000;
 const emoting = new Map(); // mc → { emote: id | null (stopped – kept for EMOTE_GAP_MS), at }
@@ -683,16 +704,20 @@ function sweepEmotes(now) {
   if (emoting.size >= MAX_EMOTING) emoting.clear(); // flooded: forget, an emote lasts seconds anyway
 }
 
-/** The account's player starts an emote (null: stops it). false when the account changed it less than EMOTE_GAP_MS ago. */
+/**
+ * The account's player starts an emote (null: stops it). false when it started one less than EMOTE_GAP_MS after its last
+ * change. A stop is always taken: refused, everybody around would see the player dance on until the emote's end while
+ * they walk (and the partner of a duo would hug the air) – a stop alone makes nobody anything to look at.
+ */
 function setEmote(mc, emote, now = Date.now()) {
   sweepEmotes(now);
   const before = emoting.get(mc);
-  // Walking off a duo is always taken, even before it has begun: the partner must not hug the air.
-  if (before && now - before.at < EMOTE_GAP_MS && !(emote === null && before.with)) return false;
+  const soon = Boolean(before) && now - before.at < EMOTE_GAP_MS;
+  if (soon && emote !== null) return false;
   // In a duo: when one of the two stops or starts something else, the partner's half ends with it.
   if (before?.with && emoting.get(before.with)?.with === mc) emoting.delete(before.with);
   if (emote || (before?.emote && now - before.at < EMOTE_MS)) emoting.set(mc, { emote, at: now });
-  else emoting.delete(mc); // stopping what is over already changes nothing
+  else if (!soon) emoting.delete(mc); // stopping what is over already changes nothing (just stopped: the gap stays)
   return true;
 }
 
@@ -909,7 +934,7 @@ async function shopRoute(route, req, res, url, method, { send, fail, limited, pl
   if (limited(req, 'launcher-shop', 30)) return fail(res, 429, SLOW_DOWN);
   const body = await jsonBody(req, CAPE_LIMIT);
   if (route === 'shop/buy') {
-    const bought = shop.buy(who, body.key, { plus: plusOf(who.mc) });
+    const bought = shop.buy(who, body.key, { plus: plusOf(who.mc), seen: body.price });
     Promise.resolve().then(() => pay.bought?.(who, bought)).catch(() => null);
     return answer({ bought });
   }
@@ -928,11 +953,12 @@ async function shopRoute(route, req, res, url, method, { send, fail, limited, pl
     return send(res, 200, { promo }, { 'cache-control': 'no-store' });
   }
   if (route === 'shop/subscription') {
-    if (!pay.subscription) return fail(res, 503, 'Subskrypcje są teraz niedostępne.');
+    // (a launcher reads any 5xx as „the website is not there – check your internet”: what the site itself says comes as a 409)
+    if (!pay.subscription) return fail(res, 409, 'Subskrypcje są teraz niedostępne.');
     if (limited(req, 'launcher-shop-sub', 10)) return fail(res, 429, 'Zbyt wiele prób – odczekaj minutę i spróbuj ponownie.');
     return answer({ subscription: await pay.subscription(who, body) });
   }
-  if (!pay.ready?.() || !pay.checkout) return fail(res, 503, 'Płatności nie są jeszcze uruchomione. Nic nie zostało pobrane.');
+  if (!pay.ready?.() || !pay.checkout) return fail(res, 409, 'Płatności nie są jeszcze uruchomione. Nic nie zostało pobrane.');
   if (limited(req, 'launcher-shop-pay', 8)) return fail(res, 429, 'Zbyt wiele prób – odczekaj minutę i spróbuj ponownie.');
   // The box „Chcę dostać zakup od razu…” (src/web/consent.js): needed for every payment. Only a pack of młotki from a
   // launcher that names itself older than 2.0.1 in its User-Agent (it has no box) is still opened – without consentAt.
@@ -1027,7 +1053,7 @@ function feed(publicUrl, now = Date.now()) {
  * /api/launcher/… – h: { send, fail, limited } (the website's own helpers: security headers, per-IP limits) and
  * featured() → the featured servers: { servers, bumpedAt, nextBumpAt } (featured.launcherList), or a plain list.
  */
-async function api(req, res, url, { send, fail, limited, featured, publicUrl = () => '', ip = () => null, plusOf = () => false, plusUntil = () => null, freshCode = () => null, plusHold = null, plusRelease = null, welcome = () => ({ counted: false }), bugReport = null, galleryAdded = null, chatReported = null, shopPay = null, profileChanged = () => null, giftPlus = null, giftUsed = () => null, serverNamed = () => null }) {
+async function api(req, res, url, { send, fail, limited, featured, publicUrl = () => '', ip = () => null, plusOf = () => false, plusHolders = () => new Map(), plusUntil = () => null, freshCode = () => null, plusHold = null, plusRelease = null, welcome = () => ({ counted: false }), bugReport = null, galleryAdded = null, chatReported = null, shopPay = null, profileChanged = () => null, giftPlus = null, giftUsed = () => null, serverNamed = () => null }) {
   const route = url.pathname.slice(PREFIX.length);
   const method = req.method === 'HEAD' ? 'GET' : req.method;
   // The launcher calls from its own window, not from a page of this site – and never with a cookie: the code is in a header.
@@ -1151,7 +1177,7 @@ async function api(req, res, url, { send, fail, limited, featured, publicUrl = (
   if (route === 'accounts') {
     const asked = String(url.searchParams.get('names') ?? '').split(',').map((n) => n.trim()).filter(Boolean);
     if (asked.length > MAX_UUIDS) return fail(res, 400, `Najwyżej ${MAX_UUIDS} nicków w jednym zapytaniu.`);
-    return send(res, 200, { accounts: launcherSession.accountsByName(asked, { days: ACCOUNT_DAYS }) }, { 'cache-control': 'no-store' });
+    return send(res, 200, { accounts: launcherSession.accountsByName(asked, { days: ACCOUNT_DAYS, always: plusHolders() }) }, { 'cache-control': 'no-store' });
   }
 
   if (route === 'presence') {
@@ -1161,15 +1187,22 @@ async function api(req, res, url, { send, fail, limited, featured, publicUrl = (
     // Only real (online-mode) accounts play on Hammer Launcher: their ids are version 4.
     const me = body.me == null ? null : plus.normalizeUuid(body.me);
     // „I am playing” counts only from Hammer Client itself (it names itself in the User-Agent)
-    if (me && me[12] === '4' && /^HammerClient\/\d/.test(String(req.headers['user-agent'] ?? ''))) {
+    const itself = /^HammerClient\/\d/.test(String(req.headers['user-agent'] ?? ''));
+    const who = itself && req.headers[community.SESSION_HEADER] ? launcherSession.verify(req.headers[community.SESSION_HEADER]) : null;
+    if (me && me[12] === '4' && itself) {
       // with the player's own launcher session (Hammer Client 2.7.2+) it counts whatever the address – see announce
-      const who = req.headers[community.SESSION_HEADER] ? launcherSession.verify(req.headers[community.SESSION_HEADER]) : null;
       announce(me, ip(req), { proven: who?.mc === me });
+      if (who?.mc === me) hideBadge(me, false);
+    } else if (who && body.hidden === true) {
+      present.delete(who.mc);
+      hideBadge(who.mc, true);
     }
     const players = {};
+    const holders = asked.length ? plusHolders() : null;
     for (const uuid of asked) {
       const mc = plus.normalizeUuid(uuid);
-      if (mc && isPresent(mc)) players[uuid] = plusOf(mc) ? 'p' : 'h';
+      const badge = mc ? badgeOf(mc, { holders, plusOf }) : null;
+      if (badge) players[uuid] = badge;
     }
     return send(res, 200, { players }, { 'cache-control': 'no-store' });
   }

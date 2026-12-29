@@ -16,7 +16,7 @@
  * was reached and not taken is handed out by itself when the month is over (finish).
  *
  * Play is counted by the WEBSITE's clock: the launcher says „N minutes” every five minutes while a game runs, and what counts is
- * min(what it said, what really passed since this account's last credit, CREDIT_MAX_S) – at most `maxPerDay` levels'
+ * min(what it said, what really passed since this account's last call, CREDIT_MAX_S) – at most `maxPerDay` levels'
  * worth of play a Polish day. So the client's word alone never makes a level, let alone młotki.
  *
  * What a season gives:
@@ -63,7 +63,11 @@ const seasonThings = require('./seasonthings');
 const LEVELS = 30;
 const MINUTES_PER_LEVEL = 30;
 const MAX_PER_DAY = 3;
-const CREDIT_MAX_S = 6 * 60; // one call counts for six minutes at most (the launcher calls every five)
+// One call counts for half an hour at most. The launcher calls every five minutes and, when the site did not answer (its
+// restart, the player's internet), says the whole time once it does – six minutes a call threw the rest away. It is still
+// never more than what really passed by the site's own clock since the account's last call, and the day's own limit.
+const CREDIT_MAX_S = 30 * 60;
+const FIRST_MAX_S = 6 * 60; // an account's first call of a season: nothing says since when it has played
 const LIMITS = Object.freeze({ name: 40, line: 120, hammers: 5000, minutesPerLevel: [5, 240], maxPerDay: [1, LEVELS] });
 const THEMES = Object.freeze(['phoenix', 'ice', 'abyss', 'plain']);
 const DAY = 86_400_000;
@@ -298,7 +302,7 @@ function play(account, minutes, { plus = false, now = Date.now() } = {}) {
   if (p.d !== day) Object.assign(p, { d: day, t: 0 });
   // the website's own clock: never more than what passed since the last credit (or since the season began)
   const passed = Math.max(0, Math.floor((now - Math.max(p.at, s.from)) / 1000));
-  const seconds = Math.max(0, Math.min(Math.round(said * 60), passed, CREDIT_MAX_S, levelSeconds(s) * s.maxPerDay - p.t, levelSeconds(s) * LEVELS - p.s));
+  const seconds = Math.max(0, Math.min(Math.round(said * 60), passed, p.at ? CREDIT_MAX_S : FIRST_MAX_S, levelSeconds(s) * s.maxPerDay - p.t, levelSeconds(s) * LEVELS - p.s));
   p.at = now;
   p.p = Boolean(plus);
   p.s += seconds;

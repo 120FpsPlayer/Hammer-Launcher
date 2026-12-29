@@ -18,6 +18,7 @@ import java.io.File;
 import java.nio.file.Files;
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -432,6 +433,150 @@ class HudEditorTest {
         press(editor, 1, fps.left(sw) + 6, fps.top(sh) + 6);
         assertFalse(editor.escape(), "the first Esc only closes the menu");
         assertTrue(editor.escape());
+    }
+
+    /** A frame drawn over an empty spot selects several: they move as one, line up and are hidden together. */
+    @Test
+    void severalElementsAtOnce() throws Exception {
+        HudEditorScreen editor = open();
+        editor.state.probe = new java.util.HashMap<>();
+        Java2DGfx g = frame(editor, 0, 0);
+        float sw = g.width(), sh = g.height(), s = Ui.uiScale(g);
+        fps.moveTo(60, 60, sw, sh);
+        cps.moveTo(100, 90, sw, sh);
+        frame(editor, 0, 0);
+        Hammer.input().mouseDown(0);
+        frame(editor, 40, 45);
+        frame(editor, 120, 95);
+        frame(editor, 200, 130).save(new File(out, "95-hud-editor-band.png"));
+        Hammer.input().mouseUp(0);
+        frame(editor, 200, 130);
+        assertEquals(java.util.Set.of(fps, cps), editor.group(), "both are in the frame");
+        assertNull(editor.selected());
+        frame(editor, 0, 0).save(new File(out, "95-hud-editor-group.png"));
+        // one is dragged, both go – by the same way
+        Hammer.config().hudSnap = false;
+        float x = fps.left(sw) + 4, y = fps.top(sh) + 4;
+        Hammer.input().mouseDown(0);
+        frame(editor, x, y);
+        frame(editor, x + 20, y + 10);
+        frame(editor, x + 30, y + 15);
+        Hammer.input().mouseUp(0);
+        frame(editor, x + 30, y + 15);
+        assertEquals(90, fps.left(sw), 0.6f);
+        assertEquals(130, cps.left(sw), 0.6f);
+        assertEquals(105, cps.top(sh), 0.6f);
+        assertEquals(2, editor.group().size(), "still together");
+        // arrows, and the buttons beside them: one line on the left
+        key(editor, Input.KEY_RIGHT, Input.MOD_SHIFT);
+        assertEquals(100, fps.left(sw), 0.6f);
+        assertEquals(140, cps.left(sw), 0.6f);
+        float[] b = editor.state.probe.get("line.left");
+        press(editor, 0, (b[0] + b[2] / 2) * s, (b[1] + b[3] / 2) * s);
+        assertEquals(fps.left(sw), cps.left(sw), 0.6f, "in one line");
+        assertTrue(editor.undo());
+        assertEquals(140, cps.left(sw), 0.6f);
+        // a click on one of them is that one alone; Ctrl+A is everything, Delete hides it, one undo brings all back
+        press(editor, 0, fps.left(sw) + 4, fps.top(sh) + 4);
+        assertEquals(fps, editor.selected());
+        assertTrue(editor.group().isEmpty());
+        key(editor, Input.KEY_A, Input.MOD_CTRL);
+        assertEquals(2, editor.group().size());
+        key(editor, Input.KEY_DELETE, 0);
+        assertFalse(fps.enabled() || cps.enabled());
+        assertTrue(editor.undo());
+        assertTrue(fps.enabled() && cps.enabled());
+    }
+
+    /** „Uporządkuj” moves apart only what lies on each other, by as little as it must. */
+    @Test
+    void overlappingElementsAreMovedApart() {
+        List<float[]> all = List.of(new float[] {100, 100, 80, 20}, new float[] {110, 110, 40, 12}, new float[] {300, 40, 60, 20}, new float[] {600, 340, 60, 30});
+        List<Boolean> placed = List.of(true, true, true, true);
+        assertArrayEquals(new boolean[] {true, true, false, false}, pl.hammershop.client.module.HudTidy.crossing(all, placed));
+        List<float[]> to = pl.hammershop.client.module.HudTidy.apart(all, placed, 640, 360, 2);
+        assertNull(to.get(0), "the bigger one stays");
+        assertArrayEquals(new float[] {110, 122}, to.get(1), 0.01f, "the small one goes right under it");
+        assertNull(to.get(2));
+        assertNull(to.get(3), "off the screen is not its business");
+        // two that stand in their stacks are left to the stacks
+        assertArrayEquals(new boolean[] {false, false, false, false}, pl.hammershop.client.module.HudTidy.crossing(all, List.of(false, false, false, false)));
+        // no room at all: nothing is moved
+        assertNull(pl.hammershop.client.module.HudTidy.apart(List.of(new float[] {0, 0, 640, 360}, new float[] {10, 10, 40, 12}), List.of(true, true), 640, 360, 2).get(1));
+
+        HudEditorScreen editor = open();
+        editor.state.probe = new java.util.HashMap<>();
+        Java2DGfx g = frame(editor, 0, 0);
+        float sw = g.width(), sh = g.height(), s = Ui.uiScale(g);
+        fps.moveTo(60, 60, sw, sh);
+        cps.moveTo(66, 64, sw, sh);
+        frame(editor, 0, 0);
+        float[] b = editor.state.probe.get("tidy");
+        press(editor, 0, (b[0] + b[2] / 2) * s, (b[1] + b[3] / 2) * s);
+        float[] a = {fps.left(sw), fps.top(sh), fps.scaledW(), fps.scaledH()}, c = {cps.left(sw), cps.top(sh), cps.scaledW(), cps.scaledH()};
+        assertFalse(pl.hammershop.client.module.HudTidy.overlap(a, c), "side by side now");
+        assertTrue(editor.undo());
+        assertEquals(66, cps.left(sw), 0.6f, "one step back");
+    }
+
+    /** „Dodaj” switches on an element that is not on the screen; Tab shows the HUD without frames; what moves glides. */
+    @Test
+    void addingAnElementTheLookWithoutFramesAndTheGlide() throws Exception {
+        HudEditorScreen editor = open();
+        editor.state.probe = new java.util.HashMap<>();
+        cps.setEnabled(false);
+        Java2DGfx g = frame(editor, 0, 0);
+        float s = Ui.uiScale(g);
+        float[] b = editor.state.probe.get("add");
+        press(editor, 0, (b[0] + b[2] / 2) * s, (b[1] + b[3] / 2) * s);
+        for (int i = 0; i < 5; i++) {
+            Thread.sleep(40);
+            g = frame(editor, 0, 0);
+        }
+        g.save(new File(out, "95-hud-editor-add.png"));
+        editor.state.probe.keySet().stream().filter(k -> k.startsWith("add.")).findFirst().orElseThrow();
+        // (the list may have to be scrolled to it)
+        for (int i = 0; i < 60 && !visible(editor, "add.cps"); i++) {
+            Hammer.input().scroll(-1);
+            frame(editor, (b[0] + 10) * s, (editor.state.probe.get("add.close") == null ? b[1] + 60 : editor.state.probe.get("add.close")[1] + 60) * s);
+            Thread.sleep(15);
+        }
+        b = editor.state.probe.get("add.cps");
+        press(editor, 0, (b[0] + b[2] / 2) * s, (b[1] + b[3] / 2) * s);
+        assertTrue(cps.enabled(), "on the screen now");
+        assertEquals(cps, editor.selected());
+        assertFalse(!editor.escape() && !editor.escape(), "Esc closes the list, then the editor");
+
+        // it glides: right after a jump it is still drawn near where it was, a moment later in its place
+        frame(editor, 0, 0);
+        float sw = g.width(), sh = g.height();
+        for (int i = 0; i < 20; i++) {
+            frame(editor, 0, 0);
+            Thread.sleep(20);
+        }
+        fps.moveTo(sw - 100, 20, sw, sh);
+        frame(editor, 0, 0);
+        assertTrue(fps.glideX < -20, "still on its way: " + fps.glideX);
+        for (int i = 0; i < 25; i++) {
+            Thread.sleep(25);
+            frame(editor, 0, 0);
+        }
+        assertEquals(0, fps.glideX, 0.01f, "there");
+        key(editor, Input.KEY_TAB, 0);
+        for (int i = 0; i < 12; i++) {
+            Thread.sleep(25);
+            g = frame(editor, 0, 0);
+        }
+        g.save(new File(out, "95-hud-editor-peek.png"));
+        assertFalse(editor.escape(), "Esc brings the frames back first");
+        assertTrue(editor.escape());
+        editor.closed();
+        assertEquals(1, fps.glideS, 0.001f);
+    }
+
+    private static boolean visible(HudEditorScreen editor, String id) {
+        float[] r = editor.state.probe.get(id), first = editor.state.probe.get("add.close");
+        return r != null && first != null && r[1] > first[1] + 22 && r[1] + r[3] < first[1] + 150;
     }
 
     @Test

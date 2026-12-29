@@ -7,7 +7,7 @@
  */
 
 const crypto = require('node:crypto');
-const { readJson, writeJson } = require('./store');
+const { lookJson, writeJson } = require('./store');
 const { isNetworkError } = require('./net');
 
 const ERRORS = {
@@ -68,9 +68,25 @@ function createAccounts({ file, crypt, config = {}, AuthClass, windowProperties,
   const Auth = AuthClass ?? require('msmc').Auth;
   // (A file that is JSON but not a list of accounts – cut off, edited by hand – counts as "nobody signed in":
   // without this the launcher would not even start.)
-  const stored = readJson(file, null);
-  let state = { accounts: Array.isArray(stored?.accounts) ? stored.accounts.filter((a) => a && typeof a === 'object' && typeof a.id === 'string') : [] };
-  const save = () => writeJson(file, state);
+  const accountsIn = (stored) => (Array.isArray(stored?.accounts) ? stored.accounts.filter((a) => a && typeof a === 'object' && typeof a.id === 'string') : []);
+  const first = lookJson(file, null);
+  const state = { accounts: accountsIn(first.data) };
+  // The file is there and another program holds it: an empty list written over it would sign everybody out for good. It is
+  // read again whenever it is asked for; accounts signed in meanwhile join the ones it holds.
+  let held = first.held;
+  const again = () => {
+    if (!held) return;
+    const now = lookJson(file, null, 1);
+    if (now.held) return;
+    held = false;
+    const mine = state.accounts;
+    state.accounts = [...mine, ...accountsIn(now.data).filter((a) => !mine.some((b) => b.id === a.id))];
+    if (mine.length) writeJson(file, state);
+  };
+  const save = () => {
+    again();
+    if (!held) writeJson(file, state);
+  };
 
   function makeAuth() {
     const clientId = config.microsoft?.clientId;
@@ -102,8 +118,37 @@ function createAccounts({ file, crypt, config = {}, AuthClass, windowProperties,
     return publicInfo(record);
   }
 
+  // One question to Microsoft per account at a time: GRAJ, the skins, the shop and the chat all want a token in the first
+  // second after the start, and four sign-ins with the same stored key can cost the player that key.
+  const refreshing = new Map(); // id → promise
+
+  async function refreshAuth(account) {
+    let refresh;
+    try {
+      refresh = crypt.decrypt(account.refresh);
+    } catch (err) {
+      // The stored sign-in cannot be read on this computer any more (the launcher folder came from another
+      // computer or Windows user, the system keychain was reset). Trying again never helps – a new sign-in does.
+      account.needsLogin = true;
+      save();
+      throw new Error(`Sesja konta ${account.name} wygasła – zaloguj się ponownie w zakładce Konta.`, { cause: err });
+    }
+    try {
+      const xbox = await inTime(makeAuth().refresh(refresh), timeoutMs);
+      const mc = await inTime(xbox.getMinecraft(), timeoutMs);
+      const info = store(mc, xbox.save());
+      return { id: info.id, name: info.name, accessToken: mc.mcToken };
+    } catch (err) {
+      // Offline or a busy Microsoft / Xbox service: the next try may just work – the account keeps its login.
+      if (isNetworkError(err) || !rejected(err)) throw new Error(isNetworkError(err) ? OFFLINE : loginError(err), { cause: err });
+      account.needsLogin = true;
+      save();
+      throw new Error(`Sesja konta ${account.name} wygasła – zaloguj się ponownie w zakładce Konta.`, { cause: err });
+    }
+  }
+
   return {
-    list: () => state.accounts.map(publicInfo),
+    list: () => (again(), state.accounts.map(publicInfo)),
 
     /** Opens the Microsoft login window; resolves with the new account or throws a Polish message. */
     async login() {
@@ -139,6 +184,7 @@ function createAccounts({ file, crypt, config = {}, AuthClass, windowProperties,
      * with `force` (the Minecraft services refused the stored one).
      */
     async launchAuth(id, { force = false } = {}) {
+      again();
       const account = state.accounts.find((a) => a.id === id) ?? state.accounts[0];
       if (!account) throw new Error('Zaloguj się kontem Microsoft w zakładce Konta.');
       if (!force && account.exp - Date.now() > 5 * 60 * 1000 && account.token) {
@@ -148,28 +194,8 @@ function createAccounts({ file, crypt, config = {}, AuthClass, windowProperties,
           // the keychain changed (e.g. another Windows user) – refresh below
         }
       }
-      let refresh;
-      try {
-        refresh = crypt.decrypt(account.refresh);
-      } catch (err) {
-        // The stored sign-in cannot be read on this computer any more (the launcher folder came from another
-        // computer or Windows user, the system keychain was reset). Trying again never helps – a new sign-in does.
-        account.needsLogin = true;
-        save();
-        throw new Error(`Sesja konta ${account.name} wygasła – zaloguj się ponownie w zakładce Konta.`, { cause: err });
-      }
-      try {
-        const xbox = await inTime(makeAuth().refresh(refresh), timeoutMs);
-        const mc = await inTime(xbox.getMinecraft(), timeoutMs);
-        const info = store(mc, xbox.save());
-        return { id: info.id, name: info.name, accessToken: mc.mcToken };
-      } catch (err) {
-        // Offline or a busy Microsoft / Xbox service: the next try may just work – the account keeps its login.
-        if (isNetworkError(err) || !rejected(err)) throw new Error(isNetworkError(err) ? OFFLINE : loginError(err), { cause: err });
-        account.needsLogin = true;
-        save();
-        throw new Error(`Sesja konta ${account.name} wygasła – zaloguj się ponownie w zakładce Konta.`, { cause: err });
-      }
+      if (!refreshing.has(account.id)) refreshing.set(account.id, refreshAuth(account).finally(() => refreshing.delete(account.id)));
+      return refreshing.get(account.id);
     },
   };
 }

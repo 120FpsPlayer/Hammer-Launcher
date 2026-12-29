@@ -171,7 +171,10 @@ public final class Perf {
         /** The effects that cost the most frames; other parts of the client may add their own modules' ids. */
         public static final Set<String> HEAVY = new LinkedHashSet<>(List.of("sky", "wetworld", "ambience", "motionblur", "skyfx", "raindrops", "footprints", "breath", "landingwave", "blockanims"));
         public static final List<String> LIMITS = List.of("entitylimit", "blocklimit", "namelimit");
-        /** "<mode>|sky-,entitylimit+," – the mode it was made with, then every module turbo switched off (-) or on (+). */
+        /**
+         * "<mode>|sky-,entitylimit+," – the mode it was made with, then every module turbo switched off (-) or on (+); with ~
+         * one it switched off that only a mood („Klimaty”) had on: it comes back only while that mood is still there.
+         */
         public static final String SAVED = "turbo_saved";
         /** Kept beside it while the launcher's „Słaby komp / laptop” is on: "on" – that switched turbo on, "own" – it was on already. */
         public static final String LAUNCHER = "turbo_launcher";
@@ -239,8 +242,12 @@ public final class Perf {
         private static void set(String id, boolean on, StringBuilder sb) {
             Module m = Modules.byId(id);
             if (m == null || m.enabled() == on) return;
-            sb.append(id).append(on ? '+' : '-').append(',');
+            sb.append(id).append(on ? '+' : lent(id) ? '~' : '-').append(',');
             m.setEnabled(on);
+        }
+
+        private static boolean lent(String id) {
+            return Modules.moods != null && Modules.moods.lent(id);
         }
 
         private void release() {
@@ -249,7 +256,9 @@ public final class Perf {
             for (String part : s.substring(s.indexOf('|') + 1).split(",")) {
                 if (part.length() < 2) continue;
                 boolean turnedOn = part.endsWith("+");
-                Module m = Modules.byId(part.substring(0, part.length() - 1));
+                String id = part.substring(0, part.length() - 1);
+                if (part.endsWith("~") && !lent(id)) continue; // (the mood is gone, and the player has it off)
+                Module m = Modules.byId(id);
                 // still as turbo left it → back to what it was; changed by hand since → the player's choice stays
                 if (m != null && m.enabled() == turnedOn) m.setEnabled(!turnedOn);
             }

@@ -70,7 +70,8 @@ function counts(data, guildId) {
 /**
  * The website's data (data/web.json: accounts, paid orders and their Hammer+ codes, the price list, the launcher's
  * versions and news, referral balances, cloud saves, capes) as a second file of the backup – without the sign-in
- * sessions, which are keys to accounts and worth nothing after a restore. Too big next to the first file: the cloud
+ * sessions and the secret that signs the launchers' sessions: keys to accounts, worth nothing after a restore (the site
+ * makes a new secret, everybody signs in again) – and whoever reads the channel could play anybody with them. Too big next to the first file: the cloud
  * saves are left out (said on the card); still too big: no file (said too). null when the bot runs no website.
  * → { name, gz, size, rawSize, orders, accounts, withoutCloud } | { skipped: true } | null
  */
@@ -83,7 +84,8 @@ async function webBackup(now, room) {
   if (!facts.accounts && !orders.length && !state.releases?.list?.length && !state.news?.length) return null; // nothing there yet
   const name = fileName(now).replace(/\.json\.gz$/, '-strona.json.gz');
   for (const withoutCloud of [false, true]) {
-    const json = JSON.stringify({ ...state, sessions: {}, ...(withoutCloud && { cloud: {} }) });
+    // (JSON leaves an undefined key out)
+    const json = JSON.stringify({ ...state, sessions: {}, ...(state.community && { community: { ...state.community, secret: undefined } }), ...(withoutCloud && { cloud: {} }) });
     const gz = await gzip(Buffer.from(json, 'utf8'), { level: 9 });
     if (gz.length <= room) return { name, gz, size: gz.length, rawSize: Buffer.byteLength(json), ...facts, withoutCloud };
   }

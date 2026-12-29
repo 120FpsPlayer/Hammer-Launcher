@@ -824,7 +824,7 @@
       form,
       said,
       got,
-      h('p.sm-mycode-hint', h('span', 'Trafi na konto:'), ' ', st?.account?.name ? HS.raw(h('b', st.account.name)) : h('b', 'wybrane w launcherze'), h('span', '. Kod na wygląd wpiszesz w'), ' ', toSkin, h('span', ', a kod twórcy – w okienku przed płatnością.')),
+      h('p.sm-mycode-hint', h('span', 'Trafi na konto:'), ' ', st?.account?.name ? HS.raw(h('b', st.account.name)) : h('b', 'wybrane w launcherze'), h('span', '. Kod na wygląd wpiszesz w'), ' ', h('span.stick', toSkin, ','), ' ', h('span', 'a kod twórcy – w okienku przed płatnością.')),
     );
   }
 

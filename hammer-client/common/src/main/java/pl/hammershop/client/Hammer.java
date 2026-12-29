@@ -64,22 +64,29 @@ public final class Hammer {
         } catch (Exception ignored) {
             // keep "dev"
         }
+        pl.hammershop.client.core.LookSync.reset(); // (before the launcher's file is read)
         config = Config.load(p.configDir());
-        Lang.load(p.language());
-        Fmt.comma = p.language() != null && p.language().toLowerCase().startsWith("pl");
+        language(p.language());
         Waypoints.load(p.configDir());
         pl.hammershop.client.core.Todo.load(p.configDir());
         pl.hammershop.client.core.ServerMemory.load(p.configDir());
         pl.hammershop.client.core.WorldMap.init(p.configDir());
         Modules.init(p);
         // the launcher's „Słaby komputer” / „Maks. FPS” set the sky's quality low (once per preset picked)
-        if (sky() != null) sky().launcherGraphics(config.lastingGraphics());
+        // – also while the module is off: switched on later in this game it must not start in full quality
+        if (Modules.sky != null) Modules.sky.launcherGraphics(config.lastingGraphics());
         if (Modules.wetWorld != null) Modules.wetWorld.launcherGraphics(config.lastingGraphics());
         // the effects picked in the launcher (Szafa → „Efekty”), before the modules start
         pl.hammershop.client.core.EffectSync.reset();
         pl.hammershop.client.core.EffectSync.apply(config.takeEffects());
         Modules.apply(true);
         Log.info("Gotowe – wersja " + version + " dla Minecrafta " + p.minecraftVersion() + ", " + Modules.ALL.size() + " modułów, panel: " + p.keyName(Keys.MENU.id));
+    }
+
+    /** Our texts, the numbers („1,5” / “1.5”) and the titles over the heads in the language of the game – also when it is changed while playing. */
+    private static void language(String code) {
+        Lang.load(code);
+        Fmt.comma = code != null && code.regionMatches(true, 0, "pl", 0, 2);
     }
 
     public static Platform platform() {
@@ -162,10 +169,13 @@ public final class Hammer {
             RAIN_DROPS.clear();
         }
         wasInWorld = inWorld;
-        Lang.load(platform.language());
+        language(platform.language());
         STATS.tick(platform);
         // a look picked in the launcher while playing (a trail, wings, a cape …) shows up within two seconds
-        if (config != null && ++lookTicks % 40 == 0 && config.reloadLook()) pl.hammershop.client.core.EffectSync.apply(config.takeEffects());
+        if (config != null && ++lookTicks % 40 == 0 && config.reloadLook()) {
+            Capes.lookAgain();
+            pl.hammershop.client.core.EffectSync.apply(config.takeEffects());
+        }
         // an effect changed in the module panel: the launcher hears about it
         if (config != null && lookTicks % 10 == 0) pl.hammershop.client.core.EffectSync.watch();
         // „Tryb laptopa” switched in the launcher while playing: the game's own video options follow at once
@@ -406,17 +416,13 @@ public final class Hammer {
         Game game = platform.game();
         float sw = d.g.width() / d.scale();
         float sh = d.g.height() / d.scale();
-        // The game draws its own effect icons in the top-right corner (helpful ones in the first row, harmful below).
-        float effects = 0;
-        for (Game.Effect e : game.effects()) effects = Math.max(effects, e.beneficial() ? 27 : 53);
-        HudLayout.measure(d.g);
-        HudLayout.arrange(Modules.HUD, sw, sh, effects, editor);
+        arrangeHud(d, sw, sh, editor);
         for (HudModule m : Modules.HUD) {
             if (!m.enabled()) continue;
             int[] mark = d.mark();
             d.push();
-            d.translate(m.left(sw), m.top(sh));
-            d.scale(m.size());
+            d.translate(m.left(sw) + (editor ? m.glideX : 0), m.top(sh) + (editor ? m.glideY : 0));
+            d.scale(m.size() * (editor ? m.glideS : 1));
             try {
                 m.render(new HudCanvas(d, game, platform, editor, smooth));
                 d.pop();
@@ -428,6 +434,15 @@ public final class Hammer {
                 problem("Moduł " + m.id + " nie narysował się", e);
             }
         }
+    }
+
+    /** Gives every module of the stacks its place on a HUD of sw × sh GUI pixels. */
+    public static void arrangeHud(Draw d, float sw, float sh, boolean editor) {
+        // The game draws its own effect icons in the top-right corner (helpful ones in the first row, harmful below).
+        float effects = 0;
+        for (Game.Effect e : platform.game().effects()) effects = Math.max(effects, e.beneficial() ? 27 : 53);
+        HudLayout.measure(d.g);
+        HudLayout.arrange(Modules.HUD, sw, sh, effects, editor);
     }
 
     /** Draws one of our screens for this frame (mouse in GUI pixels). False = it failed and should be closed. */

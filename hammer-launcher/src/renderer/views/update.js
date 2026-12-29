@@ -72,18 +72,14 @@
       const busyNow = s.status === 'checking' || s.status === 'downloading';
       const check = h('button.btn', { type: 'button', disabled: busyNow, onclick: run(() => api.selfUpdate.check()) }, icon('refresh'), h('span', 'Sprawdź teraz'));
       const action = s.status === 'ready' ? restartBtn(s) : s.status === 'available' && !s.auto ? downloadBtn() : !active ? pageBtn(s) : null;
-      const toggle = HS.toggle(s.auto, async (v) => {
-        if (!(await attempt(() => state.setSettings({ autoUpdate: v })))) toggle.querySelector('input').checked = !v;
+      const toggle = HS.saved(HS.toggle(s.auto), async (v) => {
+        const ok = await attempt(() => state.setSettings({ autoUpdate: v }));
         take(await api.selfUpdate.status().catch(() => null));
+        return ok;
       });
       // Windows: the launcher can live in the tray and start with the system – that is where it updates itself.
       const bg = state.info?.background ?? {};
-      const flag = (key) => {
-        const t = HS.toggle(state.settings?.[key] !== false, async (v) => {
-          if (!(await attempt(() => state.setSettings({ [key]: v })))) t.querySelector('input').checked = !v;
-        });
-        return t;
-      };
+      const flag = (key) => HS.saved(HS.toggle(state.settings?.[key] !== false), (v) => attempt(() => state.setSettings({ [key]: v })));
       clear(
         card,
         h('div.card-head', icon('arrow-up'), h('h2', 'Aktualizacje launchera')),

@@ -145,6 +145,46 @@ test('a good version: only hammershop-bot/ is applied (data, .env, node_modules 
   assert.throws(() => deploy.rollback(), /Nie ma czego cofać/);
 });
 
+test('a file that cannot be put in place: everything put before it is taken back – never half a version', async (t) => {
+  archive = tarball({ ...Object.fromEntries(Object.entries({ ...BOT, 'src/env.js': 'module.exports = { nowe: true };\n', 'src/dodany.js': 'module.exports = 1;\n' }).map(([k, v]) => [`hammershop-bot/${k}`, v])) });
+  const real = { copy: fs.copyFileSync, rename: fs.renameSync };
+  let puts = 0;
+  // the disk is full at the 2nd file that goes live – a copy leaves it cut off, as a real one does
+  const full = (fn, cut) => (from, to, ...rest) => {
+    const rel = path.relative(root, String(to));
+    if (rel.startsWith('data') || rel.startsWith('..') || !String(from).includes(`${path.sep}stage${path.sep}`) || (puts += 1) !== 2) return fn(from, to, ...rest);
+    if (cut) fs.writeFileSync(to, '');
+    throw Object.assign(new Error('ENOSPC: no space left on device'), { code: 'ENOSPC' });
+  };
+  t.after(() => Object.assign(fs, { copyFileSync: real.copy, renameSync: real.rename }));
+  Object.assign(fs, { copyFileSync: full(real.copy, true), renameSync: full(real.rename, false) });
+  await assert.rejects(deploy.deploy({ sha: SHA, by: 'tester' }), (err) => {
+    assert.match(err.message, /zabrakło miejsca\) – przywróciłem poprzednie, bot działa dalej jak był\./);
+    return true;
+  });
+  Object.assign(fs, { copyFileSync: real.copy, renameSync: real.rename });
+  for (const [rel, text] of Object.entries({ ...BOT, 'src/web/server.js': 'module.exports = { v: 1 };\n' })) assert.equal(live(rel), text, rel);
+  assert.equal(fs.existsSync(path.join(root, 'src/dodany.js')), false);
+  assert.equal(deploy.canRollback(), false, 'nothing was deployed');
+  assert.equal(deploy.current(), null);
+  // The disk has room again: the same version goes in.
+  const r = await deploy.deploy({ sha: SHA, by: 'tester' });
+  assert.equal(r.commit, SHA);
+  assert.equal(live('src/env.js'), 'module.exports = { nowe: true };\n');
+  assert.equal(live('src/dodany.js'), 'module.exports = 1;\n');
+});
+
+test('too little room on the disk: said before anything is touched', async (t) => {
+  archive = tarball(Object.fromEntries(Object.entries(BOT).map(([k, v]) => [`hammershop-bot/${k}`, v])));
+  const real = fs.statfsSync;
+  t.after(() => (fs.statfsSync = real));
+  fs.statfsSync = () => ({ blocks: 100, bavail: 3, bsize: 1024 * 1024 });
+  await assert.rejects(deploy.deploy({ sha: SHA }), /za mało miejsca \(wolne 3 MB, potrzeba 21 MB\) – nic nie zmieniono/);
+  assert.equal(live('src/web/server.js'), 'module.exports = { v: 1 };\n');
+  fs.statfsSync = () => ({ blocks: 0, bavail: 0, bsize: 0 }); // a system that does not know: no reason to refuse
+  assert.equal((await deploy.deploy({ sha: SHA })).commit, SHA);
+});
+
 test('a private repository: with GITHUB_TOKEN the code comes through the API (token sent, never to codeload); without it a clear hint', async () => {
   archive = tarball(Object.fromEntries(Object.entries(BOT).map(([k, v]) => [`hammershop-bot/${k}`, v])));
   process.env.GITHUB_TOKEN = 'github_pat_test';

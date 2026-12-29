@@ -33,6 +33,7 @@ public final class Styles208Scene {
         generation = g;
         shapes.clear();
         ranges.clear();
+        meshes.clear();
     }
 
     /** The pictures of a thing this game version has, those one can turn round on the stage (an item's kinds); at least empty. */
@@ -64,6 +65,11 @@ public final class Styles208Scene {
      * game. Returns the pixels (see {@link Styles208Stage#argb}).
      */
     public int[] draw(Styles208Things.Thing thing, Styles208.Spec spec, int kind, int w, int h, float yaw, float pitch, float time, boolean little) {
+        return draw(thing, spec, null, kind, w, h, yaw, pitch, time, little);
+    }
+
+    /** … and mark: how the launcher's „Przekuwanie” made this item skin over (its colour, its glow, its letters), or null. */
+    public int[] draw(Styles208Things.Thing thing, Styles208.Spec spec, Forge.Mark mark, int kind, int w, int h, float yaw, float pitch, float time, boolean little) {
         fresh();
         this.yaw = yaw;
         this.pitch = pitch;
@@ -104,9 +110,11 @@ public final class Styles208Scene {
                 stage.begin(w, h, yaw, pitch, side * 0.80f);
                 sparks(thing, spec, time, little);
             }
+            case SKIN -> skin(thing, spec, mark, w, h, side * size, time, little);
             default -> stage.begin(w, h, yaw, pitch, side);
         }
         float strong = spec == null || !thing.glows() ? 0 : spec.glow() / 100f;
+        if (strong <= 0 && mark != null && mark.glows()) return stage.finish(mark.glow(), 0.9f, Math.round(side * 0.20f));
         if (spec != null && spec.moving()) strong *= 0.88f + 0.12f * (float) Math.sin(time * 2.6f);
         return stage.finish(spec == null ? 0 : spec.light(), strong, Math.round(side * 0.20f));
     }
@@ -119,6 +127,52 @@ public final class Styles208Scene {
         middle(0.5f, 0.5f, 0.5f);
         stage.quads(shape, at, px, p.w(), p.h(), 0, p.h(), spec == null || !thing.glows() ? 0 : spec.glow() / 100f, 0, 1);
     }
+
+    private final Map<String, ItemMesh> meshes = new HashMap<>();
+
+    /** An item skin: the very model the game holds, in the middle of the stage and as big as it fits there. */
+    private void skin(Styles208Things.Thing thing, Styles208.Spec spec, Forge.Mark mark, int w, int h, float side, float time, boolean little) {
+        ItemMesh mesh = meshes.computeIfAbsent(thing.id(), k -> ItemMesh.load(textures, ItemSkins.NAMESPACE + ":item/" + k));
+        if (mesh == null || mesh.layers.isEmpty()) {
+            stage.begin(w, h, yaw, pitch, side);
+            return;
+        }
+        float[] box = {9, 9, 9, -9, -9, -9};
+        for (ItemMesh.Layer l : mesh.layers) {
+            for (int i = 0; i < l.quads().length; i += Cosmetics.STRIDE) {
+                for (int a = 0; a < 3; a++) {
+                    box[a] = Math.min(box[a], l.quads()[i + a]);
+                    box[a + 3] = Math.max(box[a + 3], l.quads()[i + a]);
+                }
+            }
+        }
+        // (a flat one is a square of one block with its corners empty; a model fills its box)
+        float tall = Math.max(box[3] - box[0], box[4] - box[1]);
+        stage.begin(w, h, yaw, pitch, side * (little ? 0.86f : mesh.flat ? 0.68f : 0.80f) / Math.max(0.5f, tall));
+        middle((box[0] + box[3]) / 2, (box[1] + box[4]) / 2, (box[2] + box[5]) / 2);
+        boolean styled = spec != null && spec.paints();
+        float bright = spec != null && spec.glow() > 0 ? spec.glow() / 100f : mark != null && mark.glows() ? 1 : 0;
+        for (ItemMesh.Layer l : mesh.layers) {
+            Platform.Picture p = textures.picture(l.texture());
+            if (p == null) continue;
+            Styles208Things.Paint paint = thing.paints().get(0);
+            for (Styles208Things.Paint one : thing.paints()) if (one.id().equals(l.texture())) paint = one;
+            // (what shines by itself on it keeps its own light: only the body takes a style)
+            int[] px = painted(thing, paint, l.glow() && !paint.id().equals(l.texture()) ? null : spec, p, time);
+            if (!styled && mark != null && mark.colored()) px = ForgeColor.apply(px, mark.color());
+            stage.quads(l.quads(), at, px, p.w(), p.h(), 0, p.h(), l.glow() ? 1 : bright, 0, 1);
+        }
+        if (mark == null || mark.text() == null) return;
+        ItemMesh.Letters letters = ItemMesh.letters(Styles208Things.slotOf(thing.id()), mark.text(), mark.at());
+        Platform.Raw font = letters == null ? null : fonts.computeIfAbsent(letters.texture(), k -> textures.file("hammerclient:textures/" + k + ".png"));
+        if (font == null) return;
+        // (the inks of the game's own drawing – HeldLook)
+        int ink = mark.glows() ? mark.glow() : mark.colored() ? mark.color() : 0xFFE9A6;
+        stage.quads(letters.edge(), at, font.argb(), font.w(), font.h(), 0, font.h(), 1, 0xFF000000 | Styles208Paint.mix(ink, 0x000000, 0.72f), 0.85f);
+        stage.quads(letters.quads(), at, font.argb(), font.w(), font.h(), 0, font.h(), 1, 0xFF000000 | Styles208Paint.mix(ink, 0xFFFFFF, 0.78f), 1);
+    }
+
+    private final Map<String, Platform.Raw> fonts = new HashMap<>();
 
     /** at = the space moved so that (x, y, z) is the middle. */
     private void middle(float x, float y, float z) {

@@ -20,7 +20,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Who else plays on Hammer Client – for the badge in front of names in the player list (Tab): the hammer, with a + for Hammer+.
+ * Who else plays on Hammer Client – for the badge in front of names in the player list (Tab): the hammer, with a + for Hammer+
+ * (which the website knows by the account: it is there whatever game, mods or launcher that player uses).
  * The client tells the shop's server "this account is playing now" and asks about the accounts on the list, in small
  * batches, in the background, remembered for a while. The server only keeps that in memory for a few minutes.
  * Nothing here can stall or break the game: every failure just means "no badge".
@@ -60,6 +61,8 @@ public final class Presence {
     private static volatile boolean busy;
     private static volatile long nextAt;
     private static volatile long lastBeat;
+    /** The website was told that this account wants no badge – once per game is enough: it writes that down. */
+    private static volatile boolean hidden;
     /** When something other than the player list last asked who plays on Hammer Client (the emotes): the asking goes on a while. */
     private static volatile long wantedAt;
     private static int ticks;
@@ -133,14 +136,16 @@ public final class Presence {
         Game game = Hammer.game();
         long now = System.currentTimeMillis();
         boolean wanted = now - wantedAt < 10_000L;
-        if (c == null || c.api.isEmpty() || !(on() || wanted || announcing()) || !game.inWorld() || game.alone()) {
+        // „Pokazuj innym, że gram na Hammer Client” is off: said once, because the badge of Hammer+ is there without us saying a word
+        boolean hide = !announcing() && Modules.tabBadge != null && !hidden;
+        if (c == null || c.api.isEmpty() || !(on() || wanted || announcing() || hide) || !game.inWorld() || game.alone()) {
             QUEUE.clear();
             return;
         }
         if (now < nextAt) return;
         String me = announcing() ? game.playerUuid() : "";
         boolean beat = !me.isEmpty() && now - lastBeat > BEAT_MS;
-        if (QUEUE.isEmpty() && !beat) return;
+        if (QUEUE.isEmpty() && !beat && !hide) return;
         List<String> ask = new ArrayList<>();
         for (String id : QUEUE) {
             if (ask.size() >= BATCH) break;
@@ -149,7 +154,7 @@ public final class Presence {
             else QUEUE.remove(id);
         }
         QUEUE.removeAll(ask);
-        if (ask.isEmpty() && !beat) return;
+        if (ask.isEmpty() && !beat && !hide) return;
         PENDING.addAll(ask);
         busy = true;
         try {
@@ -159,7 +164,7 @@ public final class Presence {
             java.util.concurrent.CompletableFuture.runAsync(() -> {
                 try {
                     String session = "";
-                    if (!me.isEmpty()) {
+                    if (!me.isEmpty() || hide) {
                         try {
                             session = Friends.session();
                         } catch (Exception e) {
@@ -170,11 +175,17 @@ public final class Presence {
                             .timeout(Duration.ofSeconds(8)).header("Accept", "application/json").header("Content-Type", "application/json")
                             .header("User-Agent", "HammerClient/" + Hammer.version());
                     if (!session.isEmpty()) b.header("X-Hammer-Session", session);
-                    HttpResponse<String> res = http.sendAsync(b.PUT(HttpRequest.BodyPublishers.ofString(request(me, ask))).build(), HttpResponse.BodyHandlers.ofString())
+                    HttpResponse<String> res = http.sendAsync(b.PUT(HttpRequest.BodyPublishers.ofString(request(me, ask, hide && !session.isEmpty()))).build(), HttpResponse.BodyHandlers.ofString())
                             .get(10, TimeUnit.SECONDS);
                     if (res.statusCode() != 200) throw new IllegalStateException("HTTP " + res.statusCode());
                     accept(ask, res.body());
-                    if (!me.isEmpty()) lastBeat = System.currentTimeMillis();
+                    if (!me.isEmpty()) {
+                        lastBeat = System.currentTimeMillis();
+                        hidden = false;
+                    } else if (hide) {
+                        hidden = true;
+                        lastBeat = 0; // (switched on again: said at once)
+                    }
                 } catch (Exception e) {
                     nextAt = System.currentTimeMillis() + 60_000L; // the shop is unreachable: try again in a minute
                 } finally {
@@ -194,14 +205,15 @@ public final class Presence {
         }
     }
 
-    /** {"me": "<uuid>" | null, "uuids": [...]} */
-    public static String request(String me, List<String> ask) {
+    /** {"me": "<uuid>" | null, "uuids": [...]} – and "hidden": true when this account wants no badge (it counts only with its own session). */
+    public static String request(String me, List<String> ask, boolean hide) {
         JsonObject body = new JsonObject();
         if (me == null || me.isEmpty()) body.add("me", com.google.gson.JsonNull.INSTANCE);
         else body.addProperty("me", me);
         JsonArray list = new JsonArray();
         for (String id : ask) list.add(new com.google.gson.JsonPrimitive(id)); // JsonArray.add(String) came with Gson 2.4 – 1.8.9 brings 2.2.4
         body.add("uuids", list);
+        if (hide && (me == null || me.isEmpty())) body.addProperty("hidden", true);
         return body.toString();
     }
 
@@ -229,5 +241,6 @@ public final class Presence {
         lastBeat = 0;
         nextAt = 0;
         wantedAt = 0;
+        hidden = false;
     }
 }

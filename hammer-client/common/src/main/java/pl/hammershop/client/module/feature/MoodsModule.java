@@ -133,6 +133,16 @@ public final class MoodsModule extends FxModules.Effect implements PanelHeader {
         return data().values.get(BACKUP) instanceof Map<?, ?>;
     }
 
+    /**
+     * Whether `module` runs only because of the mood that is on now: the player themselves has it off, and „Wyłącz klimat”
+     * switches it off again. („Tryb turbo” must not switch it on later as if it had been the player's.)
+     */
+    public boolean lent(String module) {
+        if (!enabled() || !(data().values.get(BACKUP) instanceof Map<?, ?> all) || !(all.get(module) instanceof Map<?, ?> one)) return false;
+        Module m = Modules.byId(module);
+        return m != null && !(one.get("on") instanceof Boolean on ? on : m.onByDefault());
+    }
+
     private void put(int index) {
         // the first mood remembers the player's own settings; going from one mood to another keeps them
         if (!holdsBackup()) data().values.put(BACKUP, Moods.backup(target));

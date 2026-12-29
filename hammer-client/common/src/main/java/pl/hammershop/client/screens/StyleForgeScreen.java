@@ -2,6 +2,9 @@ package pl.hammershop.client.screens;
 
 import pl.hammershop.client.Hammer;
 import pl.hammershop.client.api.Platform;
+import pl.hammershop.client.core.Forge;
+import pl.hammershop.client.core.ItemSkins;
+import pl.hammershop.client.core.LookSync;
 import pl.hammershop.client.core.Styles208;
 import pl.hammershop.client.core.Styles208Scene;
 import pl.hammershop.client.core.Styles208Stage;
@@ -26,10 +29,14 @@ import java.util.List;
  * the mouse – over the ready looks and the player's own ones, on the right everything to make it their own: a colour, the
  * glow, the shine, the size, moving colours. Every click shows in the game at once. A look can be kept under a name or sent
  * to a friend as a short code. The colour of a hit and the hitboxes are the settings of those modules, shown here too.
+ *
+ * <p>„Z Szafy”: under a sword, a tool, the shield and the bow stand the item skins the player has in the launcher. A click
+ * puts one on – here and in the launcher ({@link LookSync}) – and it is what the forge works on: as it was made in the
+ * launcher, with what „Przekuwanie” gave it, until a style is laid over it; „Przywróć” gives that very skin back.
  */
 public final class StyleForgeScreen extends UiScreen {
     private static final String HIT = "hit", BOXES = "hitbox", SKY = "sky";
-    private static final String STAGE = "forge/stage", TILES = "forge/tiles", LIST = "forge/list", SQUARE = "forge/square";
+    private static final String STAGE = "forge/stage", TILES = "forge/tiles", LIST = "forge/list", SQUARE = "forge/square", CLOSET = "forge/closet";
     private static final int COLS = 6;
 
     private final StyleForge forge = Modules.styleForge;
@@ -64,6 +71,7 @@ public final class StyleForgeScreen extends UiScreen {
         Platform.Textures t = platform.textures();
         scene = t == null ? null : new Styles208Scene(t, new Styles208Stage());
         small = t == null ? null : new Styles208Scene(t, new Styles208Stage());
+        show("sword");
     }
 
     /** Opens on this thing („crystal”) or this entry of the list („hit”). */
@@ -72,7 +80,7 @@ public final class StyleForgeScreen extends UiScreen {
         Styles208Things.Thing t = Styles208Things.thing(what);
         if (t != null) {
             group = t.group();
-            thing = t.id();
+            thing = t.id().equals(t.group()) ? first(t.group(), t.id()) : t.id();
         } else if (entries().contains(what)) pick(what);
     }
 
@@ -112,12 +120,182 @@ public final class StyleForgeScreen extends UiScreen {
             Hammer.open(s);
             return;
         }
-        group = entry;
-        List<Styles208Things.Thing> all = things(entry);
-        thing = all.isEmpty() ? entry : all.get(0).id();
+        show(entry);
         kind = 0;
         naming = null;
         stageAt = -1;
+    }
+
+    private void show(String entry) {
+        group = entry;
+        List<Styles208Things.Thing> all = things(entry);
+        thing = first(entry, all.isEmpty() ? entry : all.get(0).id());
+    }
+
+    // ── the skins of the launcher's Szafa ──
+
+    /** This game version draws item skins at all. */
+    private boolean closet() {
+        return platform.supports(Platform.Feature.STYLE_HANDS);
+    }
+
+    /** What an entry of the list opens on: the skin the player wears there, else the game's own thing. */
+    private String first(String entry, String plain) {
+        if (closet()) for (String slot : Styles208Things.slots(entry)) if (worn(slot) != null) return worn(slot);
+        return plain;
+    }
+
+    /** The skin worn on this kind of item now, or null. */
+    private static String worn(String slot) {
+        return ItemSkins.of(null, true, slot);
+    }
+
+    /** How a skin was reforged in the launcher, or null (also for a thing of the game's own). */
+    private static Forge.Mark mark(String thing) {
+        String slot = Styles208Things.slotOf(thing);
+        return slot == null ? null : thing.equals(worn(slot)) ? Forge.of(null, true, slot) : LookSync.mark(thing);
+    }
+
+    /** The skins of a kind the player may wear (Hammer+, bought, from a season or a code). */
+    private static List<String> mine(String slot) {
+        List<String> out = new ArrayList<>();
+        for (String id : ItemSkins.ids(slot)) if (Hammer.config().mayUse(Hammer.plus(), slot, id)) out.add(id);
+        return out;
+    }
+
+    private static boolean flat(Styles208Things.Thing t) {
+        String slot = Styles208Things.slotOf(t.id());
+        return t.stage() == Styles208Things.Stage.ITEM || t.stage() == Styles208Things.Stage.ARMOR || slot != null && !slot.equals(ItemSkins.SHIELD) && !slot.equals(ItemSkins.TRIDENT);
+    }
+
+    /** The name over the stage and on the first tile: a skin has one of its own. */
+    private static String title(Styles208Things.Thing t, Styles208.Spec s) {
+        return t.stage() == Styles208Things.Stage.SKIN ? Hammer.t("itemskin." + t.id()) : name(s);
+    }
+
+    /** One place of the row: a kind of item without a skin (id null), or a skin of it. */
+    private record Place(String slot, String id) {
+    }
+
+    private List<Place> places = List.of();
+    private String closetFor = "";
+    private int closetSize, closetNext;
+    private int[] closet = {};
+    private boolean closetReady;
+
+    /** „Z Szafy”: for every kind of item of this entry first the game's own, then the player's skins. */
+    private void closet(Ui ui, float x, float y, float w) {
+        Draw d = ui.d;
+        List<Place> all = new ArrayList<>();
+        for (String slot : Styles208Things.slots(group)) {
+            all.add(new Place(slot, null));
+            for (String id : mine(slot)) all.add(new Place(slot, id));
+        }
+        places = all;
+        int kinds = Styles208Things.slots(group).size();
+        boolean none = all.size() == kinds;
+        String head = Hammer.t("forge.closet");
+        d.textIn(head, x + 1, y, 30, 8.2f, 0xE6F7EFE7, Font.BOLD);
+        float left = d.textWidth(head, 8.2f, Font.BOLD) + 11, gap = 4, between = (kinds - 1) * 7f, side = Math.min(30, (w - left - between - gap * (all.size() - 1)) / all.size());
+        closetPictures(Math.max(10, Math.round((side - 4) * d.unit())));
+        float px = x + left, top = y + (30 - side) / 2;
+        String before = null;
+        for (int i = 0; i < all.size(); i++) {
+            Place p = all.get(i);
+            if (before != null && !before.equals(p.slot())) {
+                d.fill(px + 1.2f, top + 4, 1, side - 8, 0x4DFFFFFF);
+                px += 7;
+            }
+            before = p.slot();
+            boolean on = p.id() == null ? worn(p.slot()) == null : p.id().equals(worn(p.slot())), shown = p.id() == null ? on && thing.equals(group) : p.id().equals(thing), hot = ui.hover(px, top, side, side);
+            float a = ui.hoverAnim("closet." + p.slot() + "." + p.id(), hot);
+            ui.mark("closet." + (p.id() == null ? p.slot() : p.id()), px, top, side, side);
+            Look.tile(d, px, top, side, side, 8, Math.max(a, on ? 0.6f : 0));
+            if (on) Look.ring(d, px, top, side, side, 8, shown ? Theme.accentLight() : Draw.alpha(Theme.accentLight(), 0.45f));
+            float in = (side - 4) * (1 + 0.08f * a), off = (side - in) / 2;
+            if (closetReady) d.region(CLOSET, closetSize * all.size(), closetSize, closetSize * i, 0, closetSize, closetSize, px + off, top + off, in, in, on || hot ? 0xFFFFFFFF : 0xD9FFFFFF);
+            // a dot: this skin has a style of the forge
+            if (forge.spec(p.id() == null ? group : p.id()) != null) d.circle(px + side - 4, top + 4, 2, Theme.accentLight());
+            if (hot) ui.tooltip(p.id() == null ? Hammer.t("forge.k." + p.slot()) + " · " + Hammer.t("forge.closet_none") : Hammer.t("itemskin." + p.id()));
+            if (ui.click(px, top, side, side)) {
+                platform.clickSound();
+                put(ui, p, on);
+            }
+            px += side + gap;
+        }
+        if (none) d.textIn(d.ellipsis(Hammer.t("forge.closet_hint"), x + w - px - 4, 7.8f, Font.MEDIUM), px + 4, y, 30, 7.8f, 0xB3F7EFE7, Font.MEDIUM);
+    }
+
+    private void put(Ui ui, Place p, boolean on) {
+        if (!on) {
+            boolean done = LookSync.pick(p.slot(), p.id());
+            say(ui, Hammer.t(!done ? "forge.closet_no" : p.id() == null ? "forge.closet_off" : "forge.closet_worn"), !done);
+            if (!done) return;
+        }
+        thing = p.id() == null ? group : p.id();
+        kind = 0;
+        naming = null;
+        colorOf = listFor = "";
+        stageAt = -1;
+    }
+
+    /** The little pictures of the row, each as it looks in the hand now: a few a frame, made again when one changes. */
+    private void closetPictures(int size) {
+        StringBuilder key = new StringBuilder(group).append(size).append('/').append(platform.textures().generation()).append('/').append(forge.version());
+        for (Place p : places) key.append(',').append(p.id()).append(mark(p.id()));
+        if (!key.toString().equals(closetFor)) {
+            boolean same = closetSize == size && closet.length == size * size * places.size() && closetFor.startsWith(group + size + "/");
+            closetFor = key.toString();
+            closetSize = size;
+            closetNext = 0;
+            if (!same) {
+                closet = new int[size * size * places.size()];
+                closetReady = false;
+            }
+        }
+        if (closetNext >= places.size()) return;
+        long until = System.nanoTime() + 6_000_000;
+        while (closetNext < places.size() && System.nanoTime() < until) {
+            int i = closetNext++;
+            Place p = places.get(i);
+            Styles208Things.Thing t = Styles208Things.thing(p.id() == null ? group : p.id());
+            int which = 0;
+            if (p.id() == null) {
+                List<Styles208Things.Paint> kinds = small.kinds(t);
+                for (int k = kinds.size() - 1; k >= 0; k--) if (kinds.get(k).id().equals("item/" + p.slot()) || kinds.get(k).id().equals("item/diamond_" + p.slot())) which = k;
+            }
+            boolean flat = flat(t);
+            int[] px = small.draw(t, forge.spec(t.id()), mark(p.id()), which, size, size, flat ? 0 : -0.6f, flat ? 0 : 0.2f, 0.6f, true);
+            for (int r = 0; r < size; r++) System.arraycopy(px, r * size, closet, r * size * places.size() + i * size, size);
+        }
+        platform.setImage(CLOSET, closet, size * places.size(), size);
+        if (closetNext >= places.size()) closetReady = true;
+    }
+
+    /** What the launcher's „Przekuwanie” gave the skin on the stage: said in one line, so nobody looks for it here. */
+    private void reforged(Ui ui, Forge.Mark m, float x, float y, float w) {
+        Draw d = ui.d;
+        String head = Hammer.t("forge.made") + ":";
+        float at = x, size = 7.8f;
+        d.icon("hammer", at, y + 3.2f, 8.5f, Theme.accentLight());
+        at += 12;
+        d.textIn(head, at, y, 15, size, 0xE6F7EFE7, Font.BOLD);
+        at += d.textWidth(head, size, Font.BOLD) + 5;
+        List<String> words = new ArrayList<>();
+        for (int i = 0; i < 2; i++) {
+            int rgb = i == 0 ? m.color() : m.glow();
+            if (rgb < 0) continue;
+            if (i == 1) d.glow(at + 4, y + 7.5f, 7, Draw.alpha(0xFF000000 | rgb, 0.8f));
+            d.circle(at + 4, y + 7.5f, 3.4f, 0xFF000000 | rgb);
+            String word = Hammer.t(i == 0 ? "forge.made_color" : "forge.made_glow");
+            d.textIn(word, at + 10, y, 15, size, 0xE6F7EFE7, Font.MEDIUM);
+            at += d.textWidth(word, size, Font.MEDIUM) + 16;
+        }
+        if (m.specks() != null) words.add(Hammer.t("forge.sp." + m.specks()));
+        if (m.text() != null) words.add("„" + m.text() + "”");
+        d.textIn(d.ellipsis(String.join(" · ", words), Math.max(10, x + w - at), size, Font.MEDIUM), at, y, 15, size, 0xE6F7EFE7, Font.MEDIUM);
+        if (ui.hover(x, y, w, 15)) ui.tooltip(Hammer.t("forge.made_hint"));
+        ui.mark("made", x, y, w, 15);
     }
 
     private Styles208Things.Thing current() {
@@ -228,12 +406,13 @@ public final class StyleForgeScreen extends UiScreen {
         if (entry.equals(BOXES)) return Modules.hitboxes.enabled();
         if (entry.equals(SKY)) return Modules.sky.enabled();
         for (Styles208Things.Thing t : Styles208Things.of(entry)) if (forge.spec(t.id()) != null) return true;
+        if (closet()) for (String slot : Styles208Things.slots(entry)) if (worn(slot) != null) return true;
         return false;
     }
 
     /** The little pictures of the list, each thing in the look it wears: made again when one changes, one a frame. */
     private void pictures(Ui ui, List<String> entries, int size) {
-        String key = size + "/" + entries.size() + "/" + platform.textures().generation() + "/" + forge.version();
+        String key = size + "/" + entries.size() + "/" + platform.textures().generation() + "/" + forge.version() + Hammer.config().itemSkins + Hammer.config().forge;
         if (!key.equals(listFor)) {
             listFor = key;
             if (listSize != size || list.length != size * size * entries.size()) {
@@ -251,8 +430,9 @@ public final class StyleForgeScreen extends UiScreen {
                 t = o;
                 break;
             }
-            boolean flat = t.stage() == Styles208Things.Stage.ITEM || t.stage() == Styles208Things.Stage.ARMOR;
-            int[] px = small.draw(t, forge.spec(t.id()), 0, size, size, flat ? 0 : -0.7f, flat ? 0 : 0.5f, 0.6f, true);
+            t = Styles208Things.thing(first(t.group(), t.id()));
+            boolean flat = flat(t);
+            int[] px = small.draw(t, forge.spec(t.id()), mark(t.id()), 0, size, size, flat ? 0 : -0.7f, flat ? 0 : 0.5f, 0.6f, true);
             for (int r = 0; r < size; r++) System.arraycopy(px, r * size, list, r * size * entries.size() + made * size, size);
             if (made == entries.size() - 1 || listReady) platform.setImage(LIST, list, size * entries.size(), size);
             if (made == entries.size() - 1) listReady = true;
@@ -268,13 +448,17 @@ public final class StyleForgeScreen extends UiScreen {
     private void middle(Ui ui, float x, float y, float w, float h) {
         Draw d = ui.d;
         List<Styles208Things.Thing> all = things(group);
-        boolean chips = all.size() > 1;
-        float sh = Math.max(120, h * (chips ? 0.41f : 0.45f));
+        boolean chips = all.size() > 1, closet = closet() && !Styles208Things.slots(group).isEmpty();
+        float sh = Math.max(120, h * (chips || closet ? 0.41f : 0.45f));
         stage(ui, x, y, w, sh);
         float ty = y + sh + 9;
         if (chips) {
             chips(ui, all, x, ty, w);
             ty += 26;
+        }
+        if (closet) {
+            closet(ui, x, ty - 3, w);
+            ty += 33;
         }
         if (group.equals(HIT) || group.equals(BOXES)) colours(ui, x, ty, w, y + h - ty);
         else looks(ui, x, ty, w, y + h - ty);
@@ -316,13 +500,16 @@ public final class StyleForgeScreen extends UiScreen {
         picture(ui, x, y, w, h, t, s);
         d.unclip();
 
-        String title = t == null ? Hammer.t("forge.g." + group) : name(s);
+        String title = t == null ? Hammer.t("forge.g." + group) : title(t, s);
         d.shadow(x + 16, y + 16, d.textWidth(title, 16, Font.BOLD), 16, 9, 0x40000000);
         d.text(title, x + 17, y + 13, 16, 0xFFFFFFFF, Font.BOLD);
-        List<Styles208Things.Paint> kinds = t == null ? List.of() : scene.kinds(t);
-        String sub = t == null ? Hammer.t("forge." + group + ".sub") : Hammer.t("forge.t." + t.id());
+        boolean skin = t != null && t.stage() == Styles208Things.Stage.SKIN;
+        List<Styles208Things.Paint> kinds = t == null || skin ? List.of() : scene.kinds(t);
+        String sub = t == null ? Hammer.t("forge." + group + ".sub") : skin ? s.look() == Styles208.GAME ? Hammer.t("forge.skin") : name(s) : Hammer.t("forge.t." + t.id());
         d.text(sub, x + 17, y + 32, 8.5f, 0xD9F7EFE7, Font.MEDIUM);
         d.text(Hammer.t("forge.turn"), x + 17, y + h - 20, 7.6f, 0xB3F7EFE7, Font.MEDIUM);
+        Forge.Mark made = skin ? mark(t.id()) : null;
+        if (made != null) reforged(ui, made, x + 16, y + 45, w * 0.62f);
         // its other kinds: iron, netherite … – one style dresses them all
         if (kinds.size() > 1) {
             float by = y + h / 2 - 11;
@@ -370,7 +557,7 @@ public final class StyleForgeScreen extends UiScreen {
             int[] px;
             if (group.equals(HIT)) px = scene.hit(pw, ph, yaw, pitch * 0.6f, ui.time, Math.round(255 * hitStrength()) << 24 | hitColor());
             else if (group.equals(BOXES)) px = scene.box(pw, ph, yaw, pitch * 0.6f, boxColor(), boxWidth(), Modules.hitboxes.corners(), true);
-            else if (t != null) px = scene.draw(t, forge.enabled() ? s : null, kind, pw, ph, yaw, pitch, ui.time, false);
+            else if (t != null) px = scene.draw(t, forge.enabled() ? s : null, mark(t.id()), kind, pw, ph, yaw, pitch, ui.time, false);
             else return;
             platform.setImage(STAGE, px, pw, ph);
         }
@@ -440,7 +627,7 @@ public final class StyleForgeScreen extends UiScreen {
             if (sel) Look.ring(d, tx, ty, tw, th, 11, Theme.accentLight());
             float side = (th - 20) * (1 + 0.08f * a);
             if (tilesReady) d.region(TILES, tileW * 8, tileH * ((n + 7) / 8), tileW * (i % 8), tileH * (i / 8), tileW, tileH, tx + (tw - side) / 2, ty + 4 + (th - 20 - side) / 2, side, side, 0xFFFFFFFF);
-            String label = own != null ? own.name() : Hammer.t("forge.s." + look.id());
+            String label = own != null ? own.name() : look == Styles208.GAME && Styles208Things.slotOf(thing) != null ? Hammer.t("forge.asmade") : Hammer.t("forge.s." + look.id());
             d.textCentered(d.ellipsis(label, tw - 6, 7.8f, Font.BOLD), tx + tw / 2, ty + th - 14, 7.8f, 0xFFFFFFFF, Font.BOLD);
             if (own != null && hot) {
                 boolean cross = ui.hover(tx + tw - 16, ty + 3, 13, 13);
@@ -481,6 +668,8 @@ public final class StyleForgeScreen extends UiScreen {
         if (t == null) return;
         StringBuilder key = new StringBuilder(thing).append(size).append('/').append(platform.textures().generation());
         for (StyleForge.Saved s : saved) key.append(Styles208.save(s.spec()));
+        Forge.Mark made = mark(thing);
+        key.append(made);
         if (!key.toString().equals(tilesFor)) {
             tilesFor = key.toString();
             tileW = tileH = size;
@@ -490,11 +679,11 @@ public final class StyleForgeScreen extends UiScreen {
         }
         if (tileNext >= n) return;
         long until = System.nanoTime() + 7_000_000;
-        boolean flat = t.stage() == Styles208Things.Stage.ITEM || t.stage() == Styles208Things.Stage.ARMOR;
+        boolean flat = flat(t);
         while (tileNext < n && (System.nanoTime() < until)) {
             int i = tileNext++;
             Styles208.Spec s = i == 0 ? null : i <= Styles208.STYLES.size() ? new Styles208.Spec(Styles208.STYLES.get(i - 1).id(), -1, 0, 0, 100, false, t.extraDefault()) : saved.get(i - 1 - Styles208.STYLES.size()).spec();
-            int[] px = small.draw(t, s, 0, size, size, flat ? 0 : -0.7f, flat ? 0 : 0.5f, 0.6f, true);
+            int[] px = small.draw(t, s, made, 0, size, size, flat ? 0 : -0.7f, flat ? 0 : 0.5f, 0.6f, true);
             for (int r = 0; r < size; r++) System.arraycopy(px, r * size, tiles, (i / 8 * size + r) * size * 8 + i % 8 * size, size);
         }
         platform.setImage(TILES, tiles, size * 8, size * rows);
@@ -576,10 +765,29 @@ public final class StyleForgeScreen extends UiScreen {
         Draw d = ui.d;
         Look.pane(d, x, y, w, h, 14);
         float ix = x + 14, iw = w - 28, cy = y + 13;
-        d.text(Hammer.t("forge.yours"), ix, cy, 11, 0xFFFFFFFF, Font.BOLD);
-        cy += 21;
+        d.text(Hammer.t("forge.yours"), ix, cy + 0.6f, 9.8f, 0xFFFFFFFF, Font.BOLD);
         Styles208Things.Thing t = current();
         Styles208.Spec s = spec();
+        // back to what it was when it was picked: the skin of the Szafa, or the game's own thing
+        if (t != null && !s.equals(plain())) {
+            String back = Hammer.t("forge.reset");
+            float bw = d.textWidth(back, 7.6f, Font.BOLD) + 11, bx = ix + iw - bw + 2;
+            boolean hot = ui.hover(bx - 3, cy - 2, bw + 6, 16);
+            float a = ui.hoverAnim("reset", hot);
+            int c = Draw.mix(0xCCF7EFE7, 0xFFFFFFFF, a);
+            ui.mark("reset", bx - 3, cy - 2, bw + 6, 16);
+            d.icon("reset", bx, cy + 2.6f, 7.4f, c);
+            d.textIn(back, bx + 10, cy - 2, 16, 7.6f, c, Font.BOLD);
+            if (ui.click(bx - 3, cy - 2, bw + 6, 16)) {
+                platform.clickSound();
+                forge.set(thing, null);
+                s = spec();
+                colorOf = listFor = "";
+                stageAt = -1;
+                say(ui, Hammer.t(t.stage() == Styles208Things.Stage.SKIN ? "forge.reset_skin" : "forge.reset_game"), false);
+            }
+        }
+        cy += 21;
         // the colour under the marker: what is worn now, unless the player is dragging it this moment
         int now = group.equals(HIT) ? hitColor() : group.equals(BOXES) ? boxColor() & 0xFFFFFF : s.key();
         String of = thing + "/" + now;
@@ -634,7 +842,7 @@ public final class StyleForgeScreen extends UiScreen {
                 if (at != shape.get()) shape.set(at);
             }
         } else if (t != null) {
-            boolean trail = t.id().equals("sword") && Modules.swordTrail != null;
+            boolean trail = Styles208Things.plain(t.id()).equals("sword") && Modules.swordTrail != null;
             int rows = (StyleForge.canGlow(t, platform) ? 1 : 0) + (t.stage() == Styles208Things.Stage.SPARKS ? 0 : 1) + (StyleForge.canGrow(t, platform) ? 1 : 0) + (t.extra() != null && extra(t) ? 1 : 0) + (trail ? 1 : 0);
             line = Math.max(21, Math.min(29, (room - 22) / Math.max(1, rows)));
             if (StyleForge.canGlow(t, platform)) {
@@ -648,7 +856,7 @@ public final class StyleForgeScreen extends UiScreen {
                 cy += line;
             }
             if (StyleForge.canGrow(t, platform)) {
-                int v = slide(ui, "size", t.stage() == Styles208Things.Stage.ITEM || t.stage() == Styles208Things.Stage.SHIELD ? "forge.size_hand" : "forge.size", s.size(), 50, 150, s.size() + "%", ix, cy, iw);
+                int v = slide(ui, "size", t.stage() == Styles208Things.Stage.ITEM || t.stage() == Styles208Things.Stage.SHIELD || t.stage() == Styles208Things.Stage.SKIN ? "forge.size_hand" : "forge.size", s.size(), 50, 150, s.size() + "%", ix, cy, iw);
                 if (v != s.size()) wear(s = s.withSize(Math.abs(v - 100) < 3 ? 100 : v));
                 cy += line;
             }
@@ -785,8 +993,9 @@ public final class StyleForgeScreen extends UiScreen {
             say(ui, Hammer.t(r == null ? "forge.nocode" : "forge.notthere"), true);
             return;
         }
+        // (a style for the sword goes onto the sword that is in the hand: the skin of the Szafa, when one is worn)
+        if (!Styles208Things.plain(thing).equals(t.id())) thing = first(t.group(), t.id());
         group = t.group();
-        thing = t.id();
         kind = 0;
         wear(r.spec());
         colorOf = tilesFor = "";

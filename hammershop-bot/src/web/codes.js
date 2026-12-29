@@ -35,7 +35,7 @@
  *      discount, what ('plus' | 'hammers' | 'offer'), reward? (młotki the creator got) }], createdAt, createdBy }
  *
  *    A use is written when the order is paid (recordUse); until then an open payment page (a pending order younger than
- *    HOLD_MS) holds its code, so two buyers cannot both take its last use.
+ *    HOLD_MS) holds its code, so two buyers cannot both take its last use – nor one buyer take it on two pages.
  *
  * 2. Przedmioty na kod – cosmetics a player gets by typing a code in Hammer Launcher (Szafa → „Mam kod”): a cape made
  *    from a picture (Hammer Client downloads it: GET /api/launcher/items/<key>.png), a skin (it goes into the launcher's
@@ -563,6 +563,9 @@ function removePromo(code) {
   return c.promos.length < before;
 }
 
+/** The code is not for any number of purchases: a payment page that is open counts (heldBy, quote with `buying`). */
+const isLimited = (p) => Boolean(p && (p.oncePerPerson || p.firstOnly || p.maxUses != null));
+
 /** Open payment pages that hold this code: [{ userId, orderId }]. */
 function heldBy(code, now = Date.now()) {
   return store
@@ -577,8 +580,11 @@ function heldBy(code, now = Date.now()) {
  * { promo, code, discount, total, label, percent, note? } or { error } (a Polish sentence for the window). label and
  * percent are this product's own (a code may give each plan and each pack another percent; percent: null on the fixed
  * amount of an old code). The total never goes below Stripe's smallest charge.
+ * buying: a payment page is about to be opened with it (not only the price shown): then the buyer's OWN pages that hold
+ * the code count too, like everybody else's – one „once per person” code was good for as many pages as they opened before
+ * paying. server.js freeCode closes those pages first, so only one that is being paid (or opened) right now is left.
  */
-function quote(codeRaw, plan, userId, { currency, now = Date.now(), what = 'plus', mc = null } = {}) {
+function quote(codeRaw, plan, userId, { currency, now = Date.now(), what = 'plus', mc = null, buying = false } = {}) {
   const code = normalize(codeRaw);
   const offer = what === 'offer';
   // (an offer is bought in the launcher like a pack: the buyer is 'mc:<uuid>', the account signed in there)
@@ -618,7 +624,9 @@ function quote(codeRaw, plan, userId, { currency, now = Date.now(), what = 'plus
   if (!pack && p.creator?.mc && account && p.creator.mc === account) return { error: 'Tym kodem nie kupisz Hammer+ dla konta jego twórcy – kod jest dla widzów.' };
   if (p.oncePerPerson && p.uses.some((u) => u.userId === userId)) return { error: 'Ten kod został już przez Ciebie wykorzystany.' };
   if (p.maxUses != null && p.uses.length >= p.maxUses) return { error: 'Ten kod został już wykorzystany – skończył się limit użyć.' };
-  const others = heldBy(code, now).filter((h) => h.userId !== userId).length;
+  const held = heldBy(code, now);
+  if (buying && isLimited(p) && held.some((h) => h.userId === userId)) return { error: 'Masz już otwartą stronę płatności z tym kodem – dokończ ją albo spróbuj ponownie za kilka minut.' };
+  const others = held.filter((h) => h.userId !== userId).length;
   if (p.maxUses != null && p.uses.length + others >= p.maxUses) return { error: 'Ostatnie użycia tego kodu czekają na płatność innych osób – spróbuj ponownie za jakiś czas.' };
   const kindOf = offer ? 'offer' : pack ? 'hammers' : 'plus';
   if (p.firstOnly && store.allOrders().some((o) => o.userId === userId && o.kind === kindOf && o.status === 'paid')) return { error: offer ? 'Ten kod działa tylko przy pierwszym zakupie oferty.' : pack ? 'Ten kod działa tylko przy pierwszym zakupie młotków.' : 'Ten kod działa tylko przy pierwszym zakupie Hammer+.' };
@@ -1075,7 +1083,7 @@ function itemRow(item, now = Date.now()) {
 
 module.exports = {
   CODE, PROMO_KINDS, CREATOR_PLATFORMS, ITEM_TYPES, UNLOCKS, ITEM_SKIN_SLOTS, WARDROBE_SLOTS, STYLE_SLOTS, FREE_SPRAYS, EARNED_TITLES, OWNER_TITLES, PLUS_TITLES, UNLOCK_EMOTES, DUO_EMOTES, SLOT_NAMES, TYPE_NAMES, kindName, NAMES, HOLD_MS, PICTURE_LIMIT,
-  normalize, taken, promos, findPromo, addPromo, updatePromo, removePromo, promoFields, quote, recordUse, promoRow, promoLabel, told, supported, heldBy, minimum, money,
+  normalize, taken, promos, findPromo, addPromo, updatePromo, removePromo, promoFields, quote, recordUse, promoRow, promoLabel, told, supported, heldBy, isLimited, minimum, money,
   ownPercent, percentOf, discounts, spanLabel, discountList,
   REWARD_TYPES, MAX_REWARD, rewardOf, rewardLabel, rewarded,
   items, findItem, itemByCode, addItem, updateItem, removeItem, takeBack, stagePicture, checkPicture, pngSize, redeem, take, unavailable, thingOf, windowOf, editionOf, lateFor, addSource, ownedBy, MAX_PRICE,

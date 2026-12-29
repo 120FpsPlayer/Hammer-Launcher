@@ -905,7 +905,7 @@ function startOver() {
   delete state.cosmetics;
   delete state.messages;
   // the launcher's community starts empty too – only its signing secret stays (the launchers' sessions keep working)
-  if (state.community) state.community = { secret: state.community.secret };
+  if (state.community) state.community = { secret: state.community.secret, secretNo: state.community.secretNo };
   // „Dziennik zmian” starts empty (the team's log channel on Discord keeps the history); its revision keeps counting, so
   // an open panel / Hammer AI page simply sees nothing new
   if (state.activity) state.activity.items = [];
@@ -1026,6 +1026,7 @@ Object.assign(module.exports, { getPremiere, setPremiere });
 /*
  * community = {
  *   secret     signs the launcher's sessions (src/web/launcherSession.js) – made once, kept by „Start od zera”
+ *   secretNo   which secret it is (SECRET_NO below) – another number there: a new secret is made once
  *   players    { mc: { name, seen (ms) } } – Minecraft accounts that signed in to the community from a launcher
  *   friends    { mc: { friends: { mc: since }, incoming: { mc: at }, outgoing: { mc: at }, hidden? } }
  *   ranking    { "<mc>:<gpu key>": { mc, name, gpu, gpuKey, cpu, ramGb, mc version, loader, preset, avg, low1, at } }
@@ -1041,10 +1042,17 @@ Object.assign(module.exports, { getPremiere, setPremiere });
  * } – the key is there once anybody used any of it. Pictures of the gallery are files in data/gallery/.
  */
 const community = () => (state.community ??= {});
+/**
+ * Raised when the secret has to be replaced for everybody: the site then makes a new one once, at its first use after the
+ * deploy, and every launcher and Hammer Client signs in again by itself (its old session answers 401). 2: the copies of
+ * the data on the Discord channel had the first one in them (src/features/backups.js leaves it out since).
+ */
+const SECRET_NO = 2;
 function communitySecret() {
   const c = community();
-  if (typeof c.secret !== 'string' || c.secret.length < 32) {
+  if (typeof c.secret !== 'string' || c.secret.length < 32 || c.secretNo !== SECRET_NO) {
     c.secret = crypto.randomBytes(32).toString('hex');
+    c.secretNo = SECRET_NO;
     save();
   }
   return c.secret;

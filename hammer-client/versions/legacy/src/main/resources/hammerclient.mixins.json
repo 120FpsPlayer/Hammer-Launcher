@@ -5,7 +5,9 @@
   "client": [
     "AttackMixin",
     "CapeMixin",
+    "ChatLinesMixin",
     "ChatMixin",
+    "DebugMixin",
     "FovEffectsMixin",
     "FovMixin",
     "HudMixin",
@@ -15,7 +17,8 @@
     "PauseMixin",
     "ScreenButtons",
     "ScreenMixin",
-    "SoundVolumeMixin"
+    "SoundVolumeMixin",
+    "TabMixin"
   ],
   "injectors": {
     "defaultRequire": 1

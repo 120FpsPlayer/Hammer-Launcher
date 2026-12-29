@@ -18,7 +18,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { readJson, writeJson } = require('./store');
-const { USER_AGENT } = require('./net');
+const { USER_AGENT, inTime } = require('./net');
 
 const API = 'https://api.minecraftservices.com/minecraft/profile';
 const TEXTURE_URL = /^https:\/\/textures\.minecraft\.net\/texture\/[0-9a-f]{16,80}$/;
@@ -73,7 +73,8 @@ function apiError(status, what) {
 }
 
 /** `limit()` says how many skins the library may hold right now (more with Hammer+); `t(text)` puts the names the launcher gives a skin itself into the player's language. */
-function createSkins({ dir, fetchFn = (...a) => fetch(...a), now = () => Date.now(), limit = () => MAX_LIBRARY, t = (text) => text }) {
+function createSkins({ dir, fetchFn: ask = (...a) => fetch(...a), now = () => Date.now(), limit = () => MAX_LIBRARY, t = (text) => text, timeoutMs = 30_000 }) {
+  const fetchFn = inTime(ask, timeoutMs); // (a server that says nothing must not leave the page waiting for five minutes)
   const indexFile = path.join(dir, 'library.json');
   const outfitsFile = path.join(dir, 'outfits.json');
   const fileOf = (id) => path.join(dir, `${id}.png`);

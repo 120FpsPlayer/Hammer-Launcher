@@ -26,10 +26,17 @@ const APP_VERSION = (() => {
 const userAgent = (version = APP_VERSION) => `Hammer-Launcher/${VERSION.test(String(version ?? '')) ? version : APP_VERSION} (hammershop.pl)`;
 /** No connection at all (offline, DNS, a dropped line, no answer in time) – as opposed to a server that answers "no". */
 function isNetworkError(err) {
-  if (err instanceof TypeError) return true; // fetch: "fetch failed"
+  if (err instanceof TypeError || err?.name === 'TimeoutError') return true; // fetch: "fetch failed", or no answer within the limit (inTime)
   const text = `${err?.message ?? ''} ${err?.code ?? ''} ${err?.cause?.code ?? ''} ${err?.cause?.message ?? ''}`;
   return /fetch failed|ENOTFOUND|EAI_AGAIN|ECONNRESET|ECONNREFUSED|ETIMEDOUT|ENETUNREACH|EHOSTUNREACH|UND_ERR|socket hang up|network/i.test(text);
 }
+
+const LIST_MS = 20_000;
+/**
+ * `fetchFn` for a list or an answer of a few kilobytes, which has to be here within `ms`. By itself fetch waits five minutes
+ * for a server that takes the connection and says nothing – and the window (or GRAJ) with it.
+ */
+const inTime = (fetchFn = (...a) => fetch(...a), ms = LIST_MS) => (url, init = {}) => fetchFn(url, { ...init, signal: AbortSignal.timeout(ms) });
 
 /** Hosts Modrinth allows in modpacks (the .mrpack specification) plus Modrinth's CDN. */
 const ALLOWED_HOSTS = ['cdn.modrinth.com', 'github.com', 'raw.githubusercontent.com', 'gitlab.com', 'objects.githubusercontent.com'];
@@ -76,21 +83,78 @@ function sha1File(file) {
   return hash.digest('hex');
 }
 
+/** So long nothing at all may come from a server before a download counts as cut off. (Never a limit for the whole file: a slow line takes its time.) */
+const STALL_MS = 30_000;
+/** A line that breaks off in the middle of a file (weak Wi-Fi, a phone's internet, a train) goes on where it stopped: so many times without a new megabyte. */
+const AGAIN = 3;
+const PAUSE_MS = 700;
+const running = new Map(); // where a file goes → its download: two at once would write into one temp file and trip over each other
+
 /**
  * Downloads `url` to `dest` (temp file + rename). Verifies sha1 / sha256 when given.
  * onProgress(bytes, total) is optional.
+ * The same file asked for twice at once – two mods that need the same library – comes once, for both; another file for
+ * the same place waits for its turn.
  */
-async function download(url, dest, { sha1, sha256, fetchFn = fetch, maxBytes = 1024 * 1024 * 1024, onProgress, hosts } = {}) {
-  checkUrl(url, hosts);
+async function download(url, dest, options = {}) {
+  checkUrl(url, options.hosts);
+  const place = path.resolve(dest);
+  for (let now = running.get(place); now; now = running.get(place)) {
+    if (now.url === String(url) && now.sha1 === options.sha1 && now.sha256 === options.sha256) {
+      if (options.onProgress) now.hear.add(options.onProgress);
+      return now.done;
+    }
+    await now.done.catch(() => null);
+  }
+  const hear = new Set(options.onProgress ? [options.onProgress] : []);
+  const mine = { url: String(url), sha1: options.sha1, sha256: options.sha256, hear };
+  mine.done = fetchFile(url, dest, { ...options, onProgress: (bytes, total) => hear.forEach((fn) => fn(bytes, total)) }).finally(() => running.delete(place));
+  running.set(place, mine);
+  return mine.done;
+}
+
+async function fetchFile(url, dest, { sha1, sha256, fetchFn = fetch, maxBytes = 1024 * 1024 * 1024, onProgress, stallMs = STALL_MS, again = AGAIN, pauseMs = PAUSE_MS }) {
   // No connection, or one that drops in the middle of the file: fetch only says "fetch failed" / "terminated".
   const lost = (err) => new Error(`Nie udało się pobrać pliku ${path.basename(dest)} – połączenie z internetem nie działa albo zostało przerwane. Sprawdź internet i spróbuj ponownie.`, { cause: err });
+  // A server that takes the connection and says nothing, or a line that died while the computer slept, says so only
+  // after five minutes by itself.
+  let halt = null;
+  const heard = (promise) => {
+    const mine = halt;
+    let timer;
+    const silent = new Promise((_, reject) => {
+      timer = setTimeout(() => {
+        const err = Object.assign(new Error('nothing came in time'), { code: 'ETIMEDOUT' });
+        mine.abort(err);
+        reject(err);
+      }, stallMs);
+    });
+    return Promise.race([promise, silent]).finally(() => clearTimeout(timer));
+  };
+  /** Asks for the file – from byte `from` on, when a part of it is here already. */
+  const ask = async (from) => {
+    halt = new AbortController();
+    let res;
+    try {
+      res = await heard(fetchFn(url, { headers: { 'user-agent': USER_AGENT, ...(from ? { range: `bytes=${from}-` } : {}) }, signal: halt.signal }));
+    } catch (err) {
+      throw lost(err);
+    }
+    if (!res.ok) throw Object.assign(new Error(`Pobieranie nie powiodło się (HTTP ${res.status}): ${path.basename(dest)}`), { busy: res.status === 429 || res.status >= 500 });
+    return res;
+  };
+  /** The next try: a pause that grows, and the last answer's error when there is none left. */
+  const pause = (n) => new Promise((resolve) => setTimeout(resolve, pauseMs * (2 ** (n + 1) - 1))); // 0.7 s, 2 s, 5 s
   let res;
-  try {
-    res = await fetchFn(url, { headers: { 'user-agent': USER_AGENT } });
-  } catch (err) {
-    throw lost(err);
+  for (let n = 0; !res; n += 1) {
+    try {
+      res = await ask(0);
+    } catch (err) {
+      if (!err.busy || n >= again) throw err; // (no internet at all, or no such file: said at once)
+      await pause(n);
+    }
   }
-  if (!res.ok) throw new Error(`Pobieranie nie powiodło się (HTTP ${res.status}): ${path.basename(dest)}`);
+  const packed = Boolean(res.headers?.get?.('content-encoding'));
   const total = Number(res.headers?.get?.('content-length')) || 0;
   if (total > maxBytes) throw new Error(`Plik jest za duży: ${path.basename(dest)}`);
   fs.mkdirSync(path.dirname(dest), { recursive: true });
@@ -122,12 +186,46 @@ async function download(url, dest, { sha1, sha256, fetchFn = fetch, maxBytes = 1
   let bytes = 0;
   try {
     if (res.body?.getReader) {
-      const reader = res.body.getReader();
+      let reader = res.body.getReader();
+      let tries = 0;
+      let skip = 0;
+      let best = 0; // the furthest it ever got: a line that brings something new each time may break off as often as it likes
       for (;;) {
-        const { done, value } = await reader.read().catch((err) => {
-          throw lost(err);
-        });
-        if (done) break;
+        let piece;
+        try {
+          piece = await heard(reader.read());
+          if (piece.done && !packed && (skip || (total && bytes < total))) throw Object.assign(new Error('the end is missing'), { code: 'ECONNRESET' });
+        } catch (err) {
+          if (packed) throw lost(err); // (its bytes are counted unpacked: nobody could say from where to go on)
+          if (total && bytes === total) break; // everything is here, only the goodbye is missing
+          if (bytes > best + 1024 * 1024) tries = 0;
+          best = Math.max(best, bytes);
+          halt.abort();
+          for (res = null; !res; tries += 1) {
+            if (tries >= again) throw lost(err);
+            await pause(tries);
+            res = await ask(bytes).catch(() => null);
+            // The rest from the very next byte – or, from a server that knows no parts, the whole file once more: what is
+            // here already is passed over. Anything else is not this file any more.
+            const part = res?.status === 206 ? /^bytes (\d+)-\d+\/(\d+|\*)$/.exec(res.headers?.get?.('content-range') ?? '') : null;
+            const same = !res || (res.status === 206 ? Number(part?.[1]) === bytes && (!total || part[2] === '*' || Number(part[2]) === total) : !total || Number(res.headers?.get?.('content-length')) === total);
+            if (!same) {
+              halt.abort();
+              throw lost(err);
+            }
+            skip = res && res.status !== 206 ? bytes : 0;
+          }
+          reader = res.body.getReader();
+          continue;
+        }
+        if (piece.done) break;
+        let { value } = piece;
+        if (skip) {
+          const over = Math.min(skip, value.length);
+          skip -= over;
+          value = value.subarray(over);
+          if (!value.length) continue;
+        }
         bytes += value.length;
         if (bytes > maxBytes) throw new Error(`Plik jest za duży: ${path.basename(dest)}`);
         hash.update(value);
@@ -137,7 +235,7 @@ async function download(url, dest, { sha1, sha256, fetchFn = fetch, maxBytes = 1
       }
     } else {
       const buf = Buffer.from(
-        await res.arrayBuffer().catch((err) => {
+        await heard(res.arrayBuffer()).catch((err) => {
           throw lost(err);
         }),
       );
@@ -155,6 +253,7 @@ async function download(url, dest, { sha1, sha256, fetchFn = fetch, maxBytes = 1
     await move(tmp, dest);
     return { path: dest, bytes, sha1: got };
   } catch (err) {
+    halt?.abort(); // (a disk that is full: the rest of the file need not come any more)
     out.destroy();
     try {
       fs.rmSync(tmp, { force: true });
@@ -165,4 +264,4 @@ async function download(url, dest, { sha1, sha256, fetchFn = fetch, maxBytes = 1
   }
 }
 
-module.exports = { download, checkUrl, safeName, insideDir, sha1File, isNetworkError, USER_AGENT, APP_VERSION, userAgent, ALLOWED_HOSTS };
+module.exports = { download, inTime, LIST_MS, STALL_MS, checkUrl, safeName, insideDir, sha1File, isNetworkError, USER_AGENT, APP_VERSION, userAgent, ALLOWED_HOSTS };

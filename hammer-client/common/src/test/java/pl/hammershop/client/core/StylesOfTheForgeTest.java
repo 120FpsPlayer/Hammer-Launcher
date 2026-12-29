@@ -118,7 +118,8 @@ class StylesOfTheForgeTest {
             assertTrue(code.matches("HS1(-[0-9A-Z]{4}){4}"), code);
             Styles208.Read back = Styles208.read(code);
             assertNotNull(back, code);
-            assertEquals(t.id(), back.slot());
+            // (a style laid over an item skin goes to a friend as a style of that kind of item)
+            assertEquals(Styles208Things.plain(t.id()), back.slot());
             assertEquals(s, back.spec(), code);
             // written down by hand: small letters, spaces and words round it do not matter
             assertEquals(back, Styles208.read("  " + code.toLowerCase(java.util.Locale.ROOT) + " \n"));

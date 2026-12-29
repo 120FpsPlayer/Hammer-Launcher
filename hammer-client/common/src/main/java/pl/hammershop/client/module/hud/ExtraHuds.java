@@ -142,9 +142,11 @@ public final class ExtraHuds {
             Hammer.platform().actionBar(Lang.t("timer.done"));
         }
 
+        /** Only the player's own switch ends the countdown – not another profile (also the one a server brings along). */
         @Override
-        public void onDisable() {
-            countdown.reset();
+        public void setEnabled(boolean on) {
+            if (!on) countdown.reset();
+            super.setEnabled(on);
         }
 
         @Override

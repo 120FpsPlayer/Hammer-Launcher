@@ -506,13 +506,78 @@
    * description, tags and address. has(address) says whether the open instance already lists a server; onAdded(list) gets
    * that instance's new list after „Dodaj”. Returns { el, draw, stop } – el stays empty when the shop has no list.
    */
+  /**
+   * A row of tiles that turns its pages: { track, dots, fits(), fill(tiles), stop() }. As many beside each other as have room
+   * (each at least `least` px wide, `most` at once); more than that → one dot per page, the wheel, a finger and ← / → on the
+   * dots turn them. every: turns by itself after so many ms – not while the mouse or the keyboard is on it, not when nothing
+   * may move.
+   */
+  function pager(name, { least, most, every = 0 }) {
+    const track = h('div.feat-track');
+    const dots = h('div.feat-dots');
+    let page = 0;
+    let fits = 3;
+    const pages = () => Math.max(1, Math.ceil(track.childElementCount / fits));
+    const stepOf = () => track.clientWidth + (parseFloat(getComputedStyle(track).columnGap) || 0);
+    function turn(to, smooth = true) {
+      page = Math.max(0, Math.min(pages() - 1, to));
+      track.scrollTo({ left: page * stepOf(), behavior: smooth ? 'smooth' : 'instant' });
+      drawDots();
+    }
+    function drawDots() {
+      const n = pages();
+      const held = dots.contains(document.activeElement);
+      dots.hidden = n < 2;
+      clear(dots, n < 2 ? null : Array.from({ length: n }, (_, i) => h(`button.sb-dot${i === page ? '.on' : ''}`, { type: 'button', 'aria-label': `${name} – strona ${i + 1} z ${n}`, 'aria-current': i === page ? 'true' : null, onclick: () => turn(i) })));
+      if (held) dots.children[page]?.focus();
+    }
+    dots.addEventListener('keydown', (e) => ['ArrowLeft', 'ArrowRight'].includes(e.key) && (e.preventDefault(), turn(page + (e.key === 'ArrowRight' ? 1 : -1))));
+    track.addEventListener('scroll', HS.debounce(() => {
+      const at = Math.round(track.scrollLeft / Math.max(1, stepOf()));
+      if (at !== page) ((page = at), drawDots());
+    }, 90));
+    function measure() {
+      const wide = track.clientWidth;
+      if (!wide) return;
+      const n = Math.max(1, Math.min(most, Math.floor((wide + 10) / (least + 10))));
+      // (fewer tiles than have room share it – up to four golden ones fill the whole row)
+      track.style.setProperty('--n', String(every ? Math.min(n, Math.max(1, track.childElementCount)) : n));
+      if (n === fits) return;
+      const first = page * fits; // (the server that stood first stays on the page)
+      fits = n;
+      turn(Math.floor(first / n), false);
+    }
+    const watch = new ResizeObserver(measure);
+    watch.observe(track);
+    const still = () => document.hidden || document.documentElement.classList.contains('fx-hold') || window.matchMedia('(prefers-reduced-motion: reduce)').matches || track.matches(':hover') || [track, dots].some((el) => el.contains(document.activeElement));
+    const timer = every ? setInterval(() => pages() > 1 && !still() && turn(page + 1 < pages() ? page + 1 : 0), every) : 0;
+    return {
+      track,
+      dots,
+      /** New tiles in the old places: a tile in focus keeps it (its answer may come while the keyboard is on it), the row stays where it is. */
+      fill(tiles) {
+        const held = track.contains(document.activeElement) ? document.activeElement.closest('[data-server]')?.dataset.server : null;
+        const at = track.scrollLeft;
+        clear(track, tiles);
+        measure();
+        track.scrollTo({ left: at, behavior: 'instant' });
+        if (held) track.querySelector(`[data-server="${held}"]`)?.focus({ preventScroll: true });
+        page = Math.min(page, pages() - 1);
+        drawDots();
+      },
+      stop() {
+        clearInterval(timer);
+        watch.disconnect();
+      },
+    };
+  }
+
   function featuredCard({ has, onAdded }) {
     const el = h('div.srv-top');
     let servers = [];
     const status = new Map();
     const joining = new Set(); // servers whose „Graj” is working
     let alive = true;
-    let page = 0;
     const opened = new Set(); // the open windows of ours: they follow the answers of the servers too
 
     const listedOn = (s) => Boolean(state.instance) && has(s.address);
@@ -629,39 +694,9 @@
       field.focus();
     }
 
-    /* ── the row that turns its pages ── */
-    const track = h('div.feat-track');
-    const dots = h('div.feat-dots');
-    let fits = 3; // tiles beside each other
-    const pages = () => Math.max(1, Math.ceil(track.childElementCount / fits));
-    const stepOf = () => track.clientWidth + (parseFloat(getComputedStyle(track).columnGap) || 0);
-    function turn(to, smooth = true) {
-      page = Math.max(0, Math.min(pages() - 1, to));
-      track.scrollTo({ left: page * stepOf(), behavior: smooth ? 'smooth' : 'instant' });
-      drawDots();
-    }
-    function drawDots() {
-      const n = pages();
-      const held = dots.contains(document.activeElement);
-      clear(dots, n < 2 ? null : Array.from({ length: n }, (_, i) => h(`button.sb-dot${i === page ? '.on' : ''}`, { type: 'button', 'aria-label': `Polecane serwery – strona ${i + 1} z ${n}`, 'aria-current': i === page ? 'true' : null, onclick: () => turn(i) })));
-      if (held) dots.children[page]?.focus();
-    }
-    dots.addEventListener('keydown', (e) => ['ArrowLeft', 'ArrowRight'].includes(e.key) && (e.preventDefault(), turn(page + (e.key === 'ArrowRight' ? 1 : -1))));
-    track.addEventListener('scroll', HS.debounce(() => {
-      const at = Math.round(track.scrollLeft / Math.max(1, stepOf()));
-      if (at !== page) ((page = at), drawDots());
-    }, 90));
-    const measure = new ResizeObserver(() => {
-      const wide = track.clientWidth;
-      if (!wide) return;
-      const n = Math.max(1, Math.min(6, Math.floor((wide + 10) / 236)));
-      if (n === fits && track.style.getPropertyValue('--n')) return;
-      const first = page * fits; // (the server that stood first stays on the page)
-      fits = n;
-      track.style.setProperty('--n', String(n));
-      turn(Math.floor(first / n), false);
-    });
-    measure.observe(track);
+    /* ── the rows that turn their pages: the others, and the golden ones when there are more than fit ── */
+    const row = pager('Polecane serwery', { least: 236, most: 6 });
+    const goldRow = pager('Serwery specjalne', { least: 320, most: 4, every: 8000 });
 
     let parts = null; // the row as it stands: drawn once per list, afterwards only its tiles change
     function draw() {
@@ -671,26 +706,22 @@
       if (!servers.length) return void ((parts = null), clear(el));
       const top = others.find((s) => s.bumped) ?? null;
       if (!parts) {
-        parts = { gold: h('div.feat-gold'), turns: h('p.feat-turns'), all: h('button.btn.sm', { type: 'button', onclick: everything }) };
-        parts.card = h('section.card.featured', h('div.card-head', icon('star'), h('h2', 'Polecane serwery'), h('span.dim.feat-by', `wybiera ${state.info?.config?.name ?? 'Hammer Launcher'}`), parts.turns, h('span.grow'), dots, parts.all), track);
+        parts = { gold: h('div.feat-gold', goldRow.track, goldRow.dots), turns: h('p.feat-turns'), all: h('button.btn.sm', { type: 'button', onclick: everything }) };
+        parts.card = h('section.card.featured', h('div.card-head', icon('star'), h('h2', 'Polecane serwery'), h('span.dim.feat-by', `wybiera ${state.info?.config?.name ?? 'Hammer Launcher'}`), parts.turns, h('span.grow'), row.dots, parts.all), row.track);
         clear(el, parts.gold, parts.card);
       }
-      clear(parts.gold, gold.map(special));
+      parts.gold.hidden = !gold.length;
       parts.card.hidden = !others.length;
+      // one golden server stands beside the others; two and more take a row of their own over them
       el.classList.toggle('alone', !gold.length || !others.length);
+      el.classList.toggle('many', gold.length > 1);
+      goldRow.fill(gold.map(special));
       clear(parts.all, h('span', 'Wszystkie'), ` (${servers.length})`);
       parts.all.hidden = others.length <= 1;
       // the turns at the top, said once above the tiles
       parts.turns.title = 'Serwery na zmianę trafiają na początek – co 2 godziny inny.';
       clear(parts.turns, top && Number.isFinite(top.bumpedUntil) ? [icon('arrow-up'), h('span', h('span', 'Następna zmiana o'), ' ', h('b', fmt.time(top.bumpedUntil)))] : null);
-      // (a tile in focus keeps it: its answer may come while the keyboard is on it)
-      const held = track.contains(document.activeElement) ? document.activeElement.closest('[data-server]')?.dataset.server : null;
-      const at = track.scrollLeft;
-      clear(track, others.map(tile));
-      track.scrollTo({ left: at, behavior: 'instant' });
-      if (held) track.querySelector(`[data-server="${held}"]`)?.focus({ preventScroll: true });
-      page = Math.min(page, pages() - 1);
-      drawDots();
+      row.fill(others.map(tile));
       return undefined;
     }
 
@@ -715,7 +746,8 @@
       draw,
       stop: () => {
         alive = false;
-        measure.disconnect();
+        row.stop();
+        goldRow.stop();
         unbump();
       },
     };

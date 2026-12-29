@@ -74,6 +74,8 @@ function createCheckout({ order, user, lines, currency, idempotencyKey, returnPa
   );
 }
 
+/** Closes an open payment page: nobody can pay on it any more. A page that was paid (or ran out) meanwhile is refused with an error. */
+const expireCheckout = (id) => call('POST', `/checkout/sessions/${encodeURIComponent(id)}/expire`);
 const getCheckout = (id) => call('GET', `/checkout/sessions/${encodeURIComponent(id)}`);
 
 // ── Subscriptions (an offer paid every month – src/web/offerpay.js) ──
@@ -99,4 +101,4 @@ function verifyWebhook(rawBody, header, secret = web().stripeWebhookSecret, now 
   return JSON.parse(rawBody);
 }
 
-module.exports = { createCheckout, getCheckout, getSubscription, setCancelAtPeriodEnd, cancelSubscription, paidInvoices, verifyWebhook, form };
+module.exports = { createCheckout, expireCheckout, getCheckout, getSubscription, setCancelAtPeriodEnd, cancelSubscription, paidInvoices, verifyWebhook, form };

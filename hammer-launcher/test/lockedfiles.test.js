@@ -10,16 +10,26 @@ const { createModrinth } = require('../src/main/modrinth');
 const { createContent } = require('../src/main/content');
 const { createInstances } = require('../src/main/instances');
 const { createPaths } = require('../src/main/paths');
-const { tmpDir, fabricJar } = require('./helpers');
+const { createSettings } = require('../src/main/settings');
+const { createAccounts } = require('../src/main/accounts');
+const { tmpDir, fabricJar, mrVersion } = require('./helpers');
 
 function setup() {
-  const fetchFn = async () => new Response('nope', { status: 404 });
+  const jars = Object.fromEntries(['0.6.0', '0.6.1'].map((v) => [`sodium-${v}.jar`, fabricJar({ id: 'sodium', name: 'Sodium', version: v })]));
+  const versions = Object.fromEntries(Object.entries(jars).map(([name, body], n) => [`sod${n + 1}`, mrVersion({ id: `sod${n + 1}`, projectId: 'AANobbMI', number: name.slice(7, -4), file: { name, body } })]));
+  const fetchFn = async (url) => {
+    const last = String(url).split('/').at(-1);
+    if (jars[last]) return new Response(jars[last]);
+    const answer = versions[last] ?? (last === 'AANobbMI' ? { id: 'AANobbMI', slug: 'sodium', title: 'Sodium' } : null);
+    return answer ? new Response(JSON.stringify(answer)) : new Response('nope', { status: 404 });
+  };
   const instance = createInstances(createPaths(tmpDir())).create({ name: 'Test', mcVersion: '1.21.1', loader: 'fabric' });
   const content = createContent({ modrinth: createModrinth({ fetchFn, sleep: async () => {} }), fetchFn });
   const file = path.join(instance.dir, 'mods', 'sodium-0.6.0.jar');
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, fabricJar({ id: 'sodium', name: 'Sodium', version: '0.6.0' }));
-  return { content, instance, file };
+  const get = (versionId) => content.install(instance, { projectId: 'AANobbMI', versionId, type: 'mod' });
+  return { content, instance, file, get };
 }
 
 /** Windows refusing a file the game holds: the call throws like the real one does. */
@@ -63,4 +73,74 @@ test('removing a mod the running game holds open: the same sentence, and the mod
   assert.equal(content.list(instance, 'mod').length, 1);
   content.remove(instance, 'mod', 'sodium-0.6.0.jar');
   assert.equal(content.list(instance, 'mod').length, 0);
+});
+
+test('another version of a mod the running game holds open: the old one stays, the new one goes again – never both', async () => {
+  const { content, instance, file, get } = setup();
+  await get('sod1');
+  assert.equal(fs.existsSync(file), true);
+  const real = fs.rmSync;
+  fs.rmSync = (target, options) => {
+    if (String(target) === file) throw Object.assign(new Error(`EBUSY: resource busy or locked, unlink '${target}'`), { code: 'EBUSY' });
+    return real(target, options);
+  };
+  try {
+    await assert.rejects(get('sod2'), /Nie udało się usunąć pliku „sodium-0\.6\.0\.jar”.*zamknij ją i spróbuj ponownie/);
+    assert.deepEqual(fs.readdirSync(path.dirname(file)), ['sodium-0.6.0.jar']);
+    assert.deepEqual(content.list(instance, 'mod').map((m) => [m.file, m.versionId]), [['sodium-0.6.0.jar', 'sod1']]);
+  } finally {
+    fs.rmSync = real;
+  }
+  await get('sod2');
+  assert.deepEqual(fs.readdirSync(path.dirname(file)), ['sodium-0.6.1.jar'], 'with the game closed the same click works');
+});
+
+/** Windows refusing to let settings.json / accounts.json be read: `refuse()` → the code, or null to let it through. */
+function unreadable(refuse, fn) {
+  const real = fs.readFileSync;
+  fs.readFileSync = (target, ...rest) => {
+    const code = /(settings|accounts)\.json$/.test(String(target)) ? refuse() : null;
+    if (code) throw Object.assign(new Error(`${code}: resource busy or locked, open '${target}'`), { code });
+    return real(target, ...rest);
+  };
+  try {
+    return fn();
+  } finally {
+    fs.readFileSync = real;
+  }
+}
+
+test('settings.json held by another program at the start: read again a moment later – never written over with the standard ones', () => {
+  const file = path.join(tmpDir(), 'settings.json');
+  createSettings(file).set({ accent: 'gold', memoryMb: 6144 });
+  // For a moment (an antivirus): nobody notices.
+  let refused = 0;
+  assert.equal(unreadable(() => (refused++ < 2 ? 'EBUSY' : null), () => createSettings(file)).get().accent, 'gold');
+  // For longer: the launcher runs on the standard settings, and what is changed meanwhile goes on top of the player's.
+  const settings = unreadable(() => 'EPERM', () => {
+    const s = createSettings(file);
+    assert.equal(s.set({ language: 'en' }).language, 'en');
+    return s;
+  });
+  assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).memoryMb, 6144, 'the file was left alone');
+  assert.deepEqual([settings.get().accent, settings.get().memoryMb, settings.get().language], ['gold', 6144, 'en']);
+  const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
+  assert.deepEqual([saved.accent, saved.memoryMb, saved.language], ['gold', 6144, 'en']);
+});
+
+test('accounts.json held by another program at the start: nobody is signed out for good', () => {
+  const file = path.join(tmpDir(), 'accounts.json');
+  const both = { accounts: [{ id: 'a1', name: 'Pierwszy', refresh: 'x' }, { id: 'a2', name: 'Drugi', refresh: 'x' }] };
+  fs.writeFileSync(file, JSON.stringify(both));
+  const crypt = { encrypt: (text) => text, decrypt: (text) => text };
+  const accounts = unreadable(() => 'EBUSY', () => {
+    const a = createAccounts({ file, crypt, AuthClass: class {} });
+    assert.deepEqual(a.list(), []);
+    a.remove('nobody'); // (any change at all used to write the empty list)
+    return a;
+  });
+  assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), both);
+  assert.deepEqual(accounts.list().map((a) => a.id), ['a1', 'a2']);
+  accounts.remove('a1');
+  assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')).accounts.map((a) => a.id), ['a2']);
 });

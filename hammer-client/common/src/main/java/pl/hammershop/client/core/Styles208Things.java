@@ -1,6 +1,7 @@
 package pl.hammershop.client.core;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -18,8 +19,8 @@ import java.util.Set;
  * pixel by pixel, and stand out no more than before.
  */
 public final class Styles208Things {
-    /** What the big picture in the forge shows. */
-    public enum Stage { ITEM, SHIELD, CRYSTAL, BLOCK, ARMOR, FIRE, SPARKS, FIGURE }
+    /** What the big picture in the forge shows. SKIN: an item skin of the Szafa, whatever its shape. */
+    public enum Stage { ITEM, SHIELD, CRYSTAL, BLOCK, ARMOR, FIRE, SPARKS, FIGURE, SKIN }
 
     /** How a picture is laid out, for the patterns: an item in the hand (its long axis from the lower left), a block's face, an unfolded model. */
     public enum Layout { ITEM, FACE, MODEL }
@@ -110,6 +111,53 @@ public final class Styles208Things {
         thing("throw", "pearl", Stage.ITEM, all(paints(Layout.ITEM, "item/", "snowball", "egg", "blue_egg", "brown_egg", "wind_charge", "experience_bottle"), paints(Layout.MODEL, "entity/projectiles/", "wind_charge")), false, false, 1, false, false, null, 50, "item/snowball");
     }
 
+    // ───────────── the item skins of the launcher's Szafa ─────────────
+
+    /** The kinds of items with skins ({@link ItemSkins}) an entry of the list dresses, in order. */
+    private static final Map<String, List<String>> SLOTS = Map.of("sword", List.of(ItemSkins.SWORD), "tools", List.of(ItemSkins.PICKAXE, ItemSkins.AXE), "shield", List.of(ItemSkins.SHIELD),
+            "bow", List.of(ItemSkins.BOW, ItemSkins.TRIDENT));
+
+    /**
+     * Every item skin is a thing of its own („sword_fire”): what is worn from the Szafa starts as it was drawn there, a
+     * style of the forge is laid over that very skin and kept for it alone, and „as it was” is the skin again – not the
+     * game's plain sword.
+     */
+    private static final Map<String, Thing> SKINS = skins();
+
+    private static Map<String, Thing> skins() {
+        Map<String, Thing> out = new LinkedHashMap<>();
+        for (Map.Entry<String, List<String>> group : SLOTS.entrySet()) {
+            for (String slot : group.getValue()) {
+                boolean model = slot.equals(ItemSkins.SHIELD) || slot.equals(ItemSkins.TRIDENT);
+                for (String id : ItemSkins.ids(slot)) {
+                    String own = ItemSkins.NAMESPACE + ":item/" + id;
+                    List<Paint> paints = new ArrayList<>(List.of(new Paint(own, model ? Layout.MODEL : Layout.ITEM, null)));
+                    if (slot.equals(ItemSkins.BOW)) for (int i = 0; i < 3; i++) paints.add(new Paint(own + "_pulling_" + i, Layout.ITEM, null));
+                    out.put(id, new Thing(id, group.getKey(), Stage.SKIN, List.copyOf(paints), slot.equals(ItemSkins.SWORD), false, 1, true, true, null, 50, own));
+                }
+            }
+        }
+        return out;
+    }
+
+    /** The kinds of items an entry of the list has skins for („tools”: pickaxe and axe) – empty for the others. */
+    public static List<String> slots(String group) {
+        return SLOTS.getOrDefault(group, List.of());
+    }
+
+    /** The kind of item a skin dresses („sword_fire” → „sword”), or null for a thing of the game's own. */
+    public static String slotOf(String thing) {
+        if (thing == null || !SKINS.containsKey(thing)) return null;
+        for (String slot : ItemSkins.SLOTS) if (ItemSkins.valid(slot, thing) != null) return slot;
+        return null;
+    }
+
+    /** The thing of the game's own this is: itself, or what a skin lies over („pickaxe_ice” → „tools”). */
+    public static String plain(String thing) {
+        Thing t = SKINS.get(thing);
+        return t == null ? thing : t.group();
+    }
+
     private static List<Paint> armor() {
         List<Paint> out = new ArrayList<>();
         // (leather is left alone: the game dyes its grey picture in the colour somebody chose)
@@ -149,14 +197,23 @@ public final class Styles208Things {
     }
 
     public static Thing thing(String id) {
-        return id == null ? null : THINGS.get(id);
+        return id == null ? null : THINGS.containsKey(id) ? THINGS.get(id) : SKINS.get(id);
     }
 
+    /** Everything a style can be laid over: the game's things, then the item skins. */
     public static List<Thing> things() {
-        return List.copyOf(THINGS.values());
+        return EVERY;
     }
 
-    /** The things of one entry of the list, in order. */
+    private static final List<Thing> EVERY = every(THINGS.values(), SKINS.values());
+
+    private static List<Thing> every(Collection<Thing> a, Collection<Thing> b) {
+        List<Thing> out = new ArrayList<>(a);
+        out.addAll(b);
+        return List.copyOf(out);
+    }
+
+    /** The game's own things of one entry of the list, in order. */
     public static List<Thing> of(String group) {
         List<Thing> out = new ArrayList<>();
         for (Thing t : THINGS.values()) if (t.group().equals(group)) out.add(t);
@@ -174,8 +231,9 @@ public final class Styles208Things {
     private static final List<String> NUMBERS = List.of("sword", "tools", "shield", "totem", "bow", "armor", "crystal", "obsidian", "stone", "deepslate", "wood", "glass", "wool", "nether", "end", "sand",
             "fire", "p_hit", "p_totem", "p_boom", "pearl", "arrow", "throw");
 
+    /** (a style laid over a skin goes to a friend as a style of that kind of item: whoever gets it need not have the skin) */
     static int index(String slot) {
-        return NUMBERS.indexOf(slot);
+        return NUMBERS.indexOf(plain(slot));
     }
 
     static String at(int number) {

@@ -253,7 +253,21 @@ public final class LegacyPlatform implements Platform, Game {
 
     public static void attacked(Entity target) {
         if (!ready || target == null || mc().player == null) return;
-        Hammer.attacked(mc().player.distanceTo(target), target.getEntityId());
+        Hammer.attacked(reach(mc().player, target), target.getEntityId());
+    }
+
+    /**
+     * From the eyes to the nearest point of the box a hit counts on, as the game itself measures its three blocks (and as
+     * the newer versions here do) – not from feet to feet, which made every hit look half a block longer.
+     */
+    private static float reach(Entity from, Entity to) {
+        float m = to.getTargetingMargin();
+        net.minecraft.util.math.Box b = to.getBoundingBox().expand(m, m, m);
+        double y = from.y + from.getEyeHeight();
+        double dx = Math.max(0, Math.max(b.minX - from.x, from.x - b.maxX));
+        double dy = Math.max(0, Math.max(b.minY - y, y - b.maxY));
+        double dz = Math.max(0, Math.max(b.minZ - from.z, from.z - b.maxZ));
+        return (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
     }
 
     public static void activity() {
@@ -294,6 +308,72 @@ public final class LegacyPlatform implements Platform, Game {
     /** The account a player's look is kept under – a made-up id (offline-mode server) is looked up by nickname. */
     private static String account(UUID id, String name) {
         return id.version() == 4 ? hex(id) : pl.hammershop.client.core.Accounts.of(hex(id), name);
+    }
+
+    /** The badge that belongs to the name the player list is about to draw: 1 the hammer, 2 the hammer with a +, 0 none (mixin/TabMixin). */
+    private static int tabBadge;
+    private static String tabName = "";
+    private static final Identifier[] BADGES = {null, new Identifier("hammerclient", "textures/font/badge_hammer.png"), new Identifier("hammerclient", "textures/font/badge_plus.png")};
+    private static final int[] BADGE_WIDE = {0, 8, 14};
+
+    /**
+     * A name on the player list (Tab) with room for the Hammer badge in front of it – these games have no pictures inside
+     * letters, so the room is made of spaces (4 pixels each) and the badge is drawn over them. The same name: no badge.
+     */
+    public static String tabName(net.minecraft.client.network.PlayerListEntry entry, String name) {
+        tabBadge = 0;
+        if (!ready || entry == null || name == null || entry.getProfile() == null || entry.getProfile().getId() == null) return name;
+        try {
+            var streamer = Hammer.streamer();
+            if (streamer != null && streamer.hideNick()) name = pl.hammershop.client.module.feature.StreamerMode.replaceNick(name, mc().getSession().getUsername(), streamer.alias());
+            UUID id = entry.getProfile().getId();
+            AbstractClientPlayerEntity me = mc().player;
+            boolean self = me != null && id.equals(me.getUuid()) || entry.getProfile().getName() != null && entry.getProfile().getName().equals(mc().getSession().getUsername());
+            int kind = Hammer.tabBadge(self ? hex(id) : account(id, entry.getProfile().getName()), self);
+            if (kind != 1 && kind != 2) return name;
+            tabBadge = kind;
+            tabName = (kind == 2 ? "    " : "   ") + name;
+            return tabName;
+        } catch (RuntimeException e) {
+            tabBadge = 0;
+            return name;
+        }
+    }
+
+    /** „Tryb streamera” in the chat: your nick becomes the name picked for the stream, a private message only says that one came. */
+    public static net.minecraft.text.Text chatLine(net.minecraft.text.Text message) {
+        if (!ready || message == null) return message;
+        try {
+            var streamer = Hammer.streamer();
+            if (streamer == null) return message;
+            String plain = message.asUnformattedString();
+            String key = message instanceof net.minecraft.text.TranslatableText t ? t.getKey() : null;
+            if (streamer.hideMessages() && pl.hammershop.client.module.feature.StreamerMode.privateMessage(plain, key)) {
+                return new net.minecraft.text.LiteralText("\u2709 " + Hammer.t("streamer.private")).setStyle(new net.minecraft.text.Style().setFormatting(net.minecraft.util.Formatting.DARK_GRAY).setItalic(true));
+            }
+            if (!streamer.hideNick()) return message;
+            String nick = mc().getSession().getUsername(), alias = streamer.alias();
+            if (pl.hammershop.client.module.feature.StreamerMode.replaceNick(plain, nick, alias).equals(plain)) return message;
+            // piece by piece, each in its own colour and with its own click
+            net.minecraft.text.Text out = new net.minecraft.text.LiteralText("");
+            for (net.minecraft.text.Text part : message) {
+                out.append(new net.minecraft.text.LiteralText(pl.hammershop.client.module.feature.StreamerMode.replaceNick(part.computeValue(), nick, alias)).setStyle(part.getStyle().copy()));
+            }
+            return out;
+        } catch (RuntimeException e) {
+            return message;
+        }
+    }
+
+    /** The player list has just drawn `text`: the badge goes over the room in front of the name it belongs to. */
+    public static void tabDrawn(String text, float x, float y) {
+        int kind = tabBadge;
+        if (kind == 0 || text == null || !text.endsWith(tabName)) return;
+        tabBadge = 0;
+        com.mojang.blaze3d.platform.GlStateManager.color(1, 1, 1, 1);
+        com.mojang.blaze3d.platform.GlStateManager.enableBlend();
+        mc().getTextureManager().bindTexture(BADGES[kind]);
+        net.minecraft.client.gui.DrawableHelper.drawTexture((int) x, (int) y, 0, 0, BADGE_WIDE[kind], 8, BADGE_WIDE[kind], 8);
     }
 
     private static final Map<String, Boolean> MOVING = new HashMap<>();
@@ -434,10 +514,10 @@ public final class LegacyPlatform implements Platform, Game {
     private static final BlockPos.Mutable SURFACE_POS = new BlockPos.Mutable();
 
     @Override
-    public long surface(int x, int z, int fromY) {
+    public long surface(int x, int z) {
         World world = mc().world;
         if (world == null || !world.isLoaded(SURFACE_POS.setPosition(x, 64, z), false)) return Long.MIN_VALUE;
-        int y = fromY == Integer.MAX_VALUE ? world.getHighestBlock(SURFACE_POS).getY() - 1 : fromY;
+        int y = world.getHighestBlock(SURFACE_POS).getY() - 1;
         int bottom = Math.max(0, y - SURFACE_DEPTH);
         BlockState state = world.getBlockState(SURFACE_POS.setPosition(x, y, z));
         MaterialColor color = state.getBlock().getMaterialColor(state);
@@ -454,12 +534,27 @@ public final class LegacyPlatform implements Platform, Game {
         return (long) y << 32 | (low & 0xFFFFFFFFL);
     }
 
+    @Override
+    public int block(int x, int y, int z) {
+        World world = mc().world;
+        if (world == null || !world.isLoaded(SURFACE_POS.setPosition(x, 64, z), false)) return UNLOADED;
+        BlockState state = world.getBlockState(SURFACE_POS.setPosition(x, y, z));
+        net.minecraft.block.Block block = state.getBlock();
+        Material material = block.getMaterial();
+        if (material == Material.AIR) return OPEN;
+        // (anything one bumps into closes the way, glass and a shut door too: a room nobody has opened stays unseen)
+        if (!material.isFluid() && block.getCollisionBox(world, SURFACE_POS, state) == null) return OPEN;
+        MaterialColor color = block.getMaterialColor(state);
+        int rgb = color == null ? 0 : color.color & 0xFFFFFF;
+        return SOLID | rgb | (material == Material.WATER ? 1 << 24 : 0);
+    }
+
     // ───────────── Platform ─────────────
 
     @Override
     public boolean supports(Feature feature) {
         return switch (feature) {
-            case ZOOM, CROSSHAIR, COMBO, FULLBRIGHT, CAPES, WAYPOINTS, SOUND_VOLUMES, PAUSE_SCREEN, STYLES -> true;
+            case ZOOM, CROSSHAIR, COMBO, FULLBRIGHT, CAPES, WAYPOINTS, SOUND_VOLUMES, PAUSE_SCREEN, STYLES, TAB_BADGE -> true;
             default -> false;
         };
     }
@@ -1189,7 +1284,7 @@ public final class LegacyPlatform implements Platform, Game {
         MinecraftClient mc = mc();
         Entity e = mc.targetedEntity;
         if (!(e instanceof LivingEntity l) || mc.player == null || l.isInvisibleTo(mc.player)) return null;
-        return new Target(l.getTranslationKey(), l.getHealth(), l.getMaxHealth(), mc.player.distanceTo(l), l instanceof PlayerEntity);
+        return new Target(l.getTranslationKey(), l.getHealth(), l.getMaxHealth(), reach(mc.player, l), l instanceof PlayerEntity);
     }
 
     @Override
@@ -1226,22 +1321,30 @@ public final class LegacyPlatform implements Platform, Game {
         return e != null ? e : mc().player;
     }
 
+    /** In F5 the camera stands away from the player (as the game placed it for this picture): the waypoint markers are seen from there. */
+    private static net.minecraft.util.math.Vec3d away(Entity e) {
+        return e == null || mc().options.perspective == 0 ? null : net.minecraft.client.render.Camera.getEntityPos(e, 1);
+    }
+
     @Override
     public double cameraX() {
         Entity e = camera();
-        return e == null ? 0 : e.x;
+        net.minecraft.util.math.Vec3d away = away(e);
+        return away != null ? away.x : e == null ? 0 : e.x;
     }
 
     @Override
     public double cameraY() {
         Entity e = camera();
-        return e == null ? 0 : e.y + e.getEyeHeight();
+        net.minecraft.util.math.Vec3d away = away(e);
+        return away != null ? away.y : e == null ? 0 : e.y + e.getEyeHeight();
     }
 
     @Override
     public double cameraZ() {
         Entity e = camera();
-        return e == null ? 0 : e.z;
+        net.minecraft.util.math.Vec3d away = away(e);
+        return away != null ? away.z : e == null ? 0 : e.z;
     }
 
     @Override

@@ -216,13 +216,31 @@ async function youtubeChannel(handle) {
   return /^UC[A-Za-z0-9_-]{22}$/.test(String(id ?? '')) ? id : null;
 }
 
-/** YouTube: who of these channel ids is live → Map channel id → { url, title, game, since, thumb }. */
+/**
+ * YouTube: who of these channel ids is live → Map channel id → { url, title, game, since, thumb }, with `unsure`: the ids
+ * whose feed did not open this time – nothing is known about them, the others go on (one channel that was deleted, or
+ * that YouTube cannot show just now, must not switch everybody's „na żywo” off). A channel YouTube does not have (404)
+ * is not live. Not one feed opened → the error, as for any platform that could not be asked.
+ */
 async function youtube(channelIds) {
   const out = new Map();
+  out.unsure = new Set();
   const videos = [];
+  let failed = 0;
   for (const id of channelIds) {
     // The channel's public feed lists its newest videos – a stream that is on is one of them.
-    const feed = await call('youtube', `https://www.youtube.com/feeds/videos.xml?channel_id=${encodeURIComponent(id)}`, { headers: { accept: 'application/atom+xml, application/xml, text/xml' } });
+    let feed;
+    try {
+      feed = await call('youtube', `https://www.youtube.com/feeds/videos.xml?channel_id=${encodeURIComponent(id)}`, { headers: { accept: 'application/atom+xml, application/xml, text/xml' } });
+    } catch (err) {
+      if (err.status !== 404) {
+        failed += 1;
+        if (failed === channelIds.length) throw err;
+        out.unsure.add(id);
+      }
+      warnChannel(id, err);
+      continue;
+    }
     const found = [...String(feed).matchAll(/<yt:videoId>([A-Za-z0-9_-]{11})<\/yt:videoId>/g)].slice(0, YOUTUBE_VIDEOS).map((m) => m[1]);
     videos.push(...found);
   }
@@ -284,6 +302,13 @@ function warn(platform, err, now = Date.now()) {
   console.warn(`🎥 Streamerzy: nie udało się sprawdzić, kto ma live ${ON[platform]} (${err?.message ?? err})${hint}. Spróbuję ponownie za ${POLL_MS / 60_000} min.`);
 }
 
+/** One YouTube channel that does not open – said once in a while, with the channel, so the owner can correct it in the panel. */
+function warnChannel(id, err, now = Date.now()) {
+  if (now - (warned.get(`youtube:${id}`) ?? 0) < WARN_EVERY_MS) return;
+  warned.set(`youtube:${id}`, now);
+  console.warn(`🎥 Streamerzy: kanał YouTube ${id} się nie otwiera (${err?.message ?? err}) – sprawdź go w /admin → Partnerstwa. Pozostałe kanały sprawdzam dalej.`);
+}
+
 /** Whose streams are followed: the add-on or a streamer of their own, with a place of ours to post in (p.discord.channelId – a streamer has one also without a Discord server of their own). */
 const followed = (guildId) => db.guild(guildId).partners.filter((p) => p.streamer && p.discord?.channelId);
 
@@ -341,7 +366,7 @@ async function round(guild, now = Date.now()) {
       }
       const answer = answers[platform];
       const key = keyOf(platform, s);
-      if (!answer || !key) continue;
+      if (!answer || !key || answer.unsure?.has(key)) continue;
       const live = answer.get(key);
       if (live && !state) {
         const channel = await spot(guild, p.discord.channelId);

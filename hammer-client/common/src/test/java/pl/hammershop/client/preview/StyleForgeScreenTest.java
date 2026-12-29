@@ -109,6 +109,88 @@ class StyleForgeScreenTest {
         assertNotNull(Hammer.style("sword"), "and what was chosen is kept");
     }
 
+    /** The skins of the launcher's Szafa stand under the sword: a click wears one here and tells the launcher, a style lies over that skin alone, „Przywróć” gives the skin back. */
+    @Test
+    void aSkinOfTheWardrobeIsWornStyledAndGivenBack() throws Exception {
+        var c = Hammer.config();
+        java.nio.file.Path told = platform.configDir().resolve("hammerclient-look.json"), file = platform.configDir().resolve("hammerclient-launcher.json");
+        Files.deleteIfExists(told);
+        try {
+            // Hammer+ covers two swords and a pickaxe; the ice sword is worn and was reforged in the launcher
+            Files.writeString(file, "{\"plus\": {\"active\": true, \"until\": 0}, \"plusSet\": {\"sword\": [\"sword_ice\", \"sword_fire\"], \"pickaxe\": [\"pickaxe_neon\"]},"
+                    + " \"cosmetics\": {\"sword\": \"sword_ice\"}, \"forge\": {\"sword\": {\"color\": \"ff3355\", \"glow\": \"33ccff\", \"specks\": \"snow\", \"text\": \"KOWAL\"}}}");
+            Hammer.init(platform);
+            c = Hammer.config();
+            StyleForgeScreen s = open("sword");
+            assertEquals("sword_ice", s.shown(), "it opens on what is in the hand");
+            assertNotNull(s.state.probe.get("made"), "how the launcher reforged it is said");
+            assertNull(s.state.probe.get("closet.sword_neon"), "only what the player may wear");
+            for (int i = 0; i < 8; i++) frame(s, W, H, 0, 0);
+            frame(s, W, H, 0, 0).save(new File(out, "F-kuznia-szafa.png"));
+
+            // a style over the skin: only that skin, not the game's sword and no other skin
+            click(s, "look.neon");
+            assertEquals("neon", Hammer.style("sword_ice").look().id());
+            assertNull(Hammer.style("sword"));
+            for (int i = 0; i < 8; i++) frame(s, W, H, 0, 0);
+            frame(s, W, H, 0, 0).save(new File(out, "F-kuznia-szafa-styl.png"));
+            click(s, "reset");
+            assertNull(Hammer.style("sword_ice"), "the skin as it was picked");
+            assertEquals("sword_ice", s.shown());
+            assertNotNull(c.forge.get("sword"), "what was reforged in the launcher stays");
+
+            // another skin: worn at once, and the launcher is told
+            click(s, "closet.sword_fire");
+            assertEquals("sword_fire", c.itemSkins.get("sword"));
+            assertNull(c.forge.get("sword"), "the letters of the other one are not carried over");
+            assertEquals("sword_fire", s.shown());
+            var items = com.google.gson.JsonParser.parseString(Files.readString(told)).getAsJsonObject().getAsJsonObject("items");
+            assertEquals("sword_fire", items.getAsJsonObject("sword").get("id").getAsString());
+            long at = items.getAsJsonObject("sword").get("at").getAsLong();
+
+            // the launcher writes its file for another reason before it has heard: the pick stays …
+            touch(file, Files.readString(file));
+            assertTrue(c.reloadLook());
+            assertEquals("sword_fire", c.itemSkins.get("sword"));
+            // … and once it has heard, its word counts again – a newer pick made in the Szafa too
+            touch(file, Files.readString(file).replace("{\"plus\"", "{\"itemsAt\": {\"sword\": " + at + "}, \"plus\""));
+            assertTrue(c.reloadLook());
+            assertEquals("sword_ice", c.itemSkins.get("sword"));
+            assertNotNull(c.forge.get("sword"));
+
+            // taken off: the game's own sword, told as ""
+            click(s, "closet.sword");
+            assertNull(c.itemSkins.get("sword"));
+            assertEquals("sword", s.shown());
+            assertEquals("", com.google.gson.JsonParser.parseString(Files.readString(told)).getAsJsonObject().getAsJsonObject("items").getAsJsonObject("sword").get("id").getAsString());
+            // … and put on again it looks as it was reforged at once
+            click(s, "closet.sword_ice");
+            assertEquals("KOWAL", c.forge.get("sword").text());
+
+            // a skin that is not the player's is never put on; tools have two kinds of skins side by side
+            assertFalse(pl.hammershop.client.core.LookSync.pick("sword", "sword_cosmic"));
+            StyleForgeScreen tools = open("tools");
+            assertNotNull(tools.state.probe.get("closet.pickaxe_neon"));
+            assertNotNull(tools.state.probe.get("closet.axe"));
+            click(tools, "closet.pickaxe_neon");
+            assertEquals("pickaxe_neon", tools.shown());
+            for (int i = 0; i < 8; i++) frame(tools, W, H, 0, 0);
+            frame(tools, W, H, 0, 0).save(new File(out, "F-kuznia-szafa-narzedzia.png"));
+        } finally {
+            Files.deleteIfExists(file);
+            Files.deleteIfExists(told);
+            Hammer.init(platform);
+        }
+    }
+
+    private static int stamps;
+
+    /** The file written again, with a time of its own (two writes within one tick of the disk's clock would look like one). */
+    private static void touch(java.nio.file.Path file, String text) throws Exception {
+        Files.writeString(file, text);
+        Files.setLastModifiedTime(file, java.nio.file.attribute.FileTime.fromMillis(System.currentTimeMillis() + 5000L * ++stamps));
+    }
+
     @Test
     void aCodeGoesToAFriendAndBack() {
         StyleForgeScreen s = open("totem");

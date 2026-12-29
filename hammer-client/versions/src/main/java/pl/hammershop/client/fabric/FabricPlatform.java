@@ -435,7 +435,7 @@ public final class FabricPlatform implements Platform, Game {
     private static final Map<String, int[]> KEY_STATE = new HashMap<>(); // id → {down (0/1), ticks a press still waits to be used}
     /** A press nobody asked about is forgotten after this many ticks – it must not fire minutes later (freelook switched to "toggle"). */
     private static final int PRESS_TICKS = 2;
-    private static final int KEY_F3 = 292; // GLFW_KEY_F3
+    private static final int KEY_F3 = InputConstants.KEY_F3; // (the game's own number: 292 up to 26.2, another one from 26.3)
 
     /**
      * Looks at our keys. Called every tick and every frame (a tap between two ticks is still seen), but only a tick
@@ -496,7 +496,12 @@ public final class FabricPlatform implements Platform, Game {
         //#else
         if (mc.options.hideGui) return;
         //#endif
-        //#if MC >= 1.20.2
+        // (not showDebugScreen since 1.21.9: there that is true for anything of F3 that is on – F3+B alone took the whole HUD away)
+        //#if MC >= 1.21.11
+        if (mc.debugEntries.isOverlayVisible()) return;
+        //#elif MC >= 1.21.9
+        if (mc.debugEntries.isF3Visible()) return;
+        //#elif MC >= 1.20.2
         if (mc.getDebugOverlay().showDebugScreen()) return;
         //#else
         if (mc.options.renderDebug) return;
@@ -621,13 +626,39 @@ public final class FabricPlatform implements Platform, Game {
     public static Component chat(Component message, ChatAccessor chat) {
         if (!ready || message == null) return message;
         try {
+            return chatLine(message, chat);
+        } finally {
+            java.util.List<Object> lines = chat == null ? java.util.List.of() : chat.hammerLines();
+            chatUnder = lines.isEmpty() ? null : lines.get(0);
+        }
+    }
+
+    /** The line of the chat right under the newest message (null: none) and how many lines that message took (-1: not known). */
+    private static Object chatUnder;
+    private static int chatLines = -1;
+
+    /**
+     * Takes the newest message's own lines off the chat. Laying all messages out again instead took longer and longer
+     * with the long history (16384 lines) on servers that say the same thing over and over. False when they cannot be told.
+     */
+    private static boolean dropLines(ChatAccessor chat) {
+        java.util.List<Object> lines = chat.hammerLines();
+        int n = chatLines;
+        if (n < 0 || n > lines.size() || (n < lines.size() ? lines.get(n) : null) != chatUnder) return false;
+        lines.subList(0, n).clear();
+        ((net.minecraft.client.gui.components.ChatComponent) (Object) chat).scrollChat(-n); // (somebody reading further up stays where they are)
+        return true;
+    }
+
+    private static Component chatLine(Component message, ChatAccessor chat) {
+        try {
             String plain = message.getString();
             int count = 1;
             if (Hammer.chatStack() && chat != null && !plain.isBlank() && plain.equals(chatLast)) {
                 java.util.List<Object> all = chat.hammerAllMessages();
                 if (!all.isEmpty() && all.get(0) == chatEntry) {
                     all.remove(0);
-                    chat.hammerRefreshTrimmed();
+                    if (!dropLines(chat)) chat.hammerRefreshTrimmed();
                     count = chatCount + 1;
                 }
             }
@@ -690,6 +721,10 @@ public final class FabricPlatform implements Platform, Game {
         try {
             java.util.List<Object> all = chat.hammerAllMessages();
             chatEntry = all.isEmpty() ? null : all.get(0);
+            java.util.List<Object> lines = chat.hammerLines();
+            chatLines = -1;
+            if (chatUnder == null) chatLines = lines.size();
+            else for (int i = 0; i < lines.size() && i < 200 && chatLines < 0; i++) if (lines.get(i) == chatUnder) chatLines = i;
         } catch (RuntimeException e) {
             chatEntry = null;
         }
@@ -782,6 +817,8 @@ public final class FabricPlatform implements Platform, Game {
         /** The id the server gave and the nickname – kept for a made-up id, which is looked up again (null for a real one). */
         final java.util.UUID made;
         final String name;
+        /** Whose entry this is: the game numbers its entities anew on every server, and two with one number are „the same” to it. */
+        final java.util.UUID id;
         Object skin;
         String cape;
         /** The skin with the cape – one per frame for a moving cape. */
@@ -790,6 +827,7 @@ public final class FabricPlatform implements Platform, Game {
         final pl.hammershop.client.core.Cosmetics.Motion motion = new pl.hammershop.client.core.Cosmetics.Motion();
 
         CapeEntry(java.util.UUID id, String name) {
+            this.id = id;
             this.uuid = hex(id);
             this.made = id.version() == 4 ? null : id;
             this.name = name;
@@ -800,7 +838,8 @@ public final class FabricPlatform implements Platform, Game {
 
     private static CapeEntry entry(net.minecraft.client.player.AbstractClientPlayer player) {
         CapeEntry e = CAPES.get(player);
-        if (e == null) {
+        if (e == null || !e.id.equals(player.getUUID())) { // (a stranger with the number of somebody from the last server – not in their cape)
+            CAPES.remove(player); // the key too: it is the old player
             e = new CapeEntry(player.getUUID(), nameOf(player.getGameProfile()));
             CAPES.put(player, e);
         }
@@ -1441,6 +1480,8 @@ public final class FabricPlatform implements Platform, Game {
 
     private static final pl.hammershop.client.core.Landing LANDING = new pl.hammershop.client.core.Landing();
     private static boolean effectsFailed;
+    /** The world the footprints were left in. */
+    private static java.lang.ref.WeakReference<ClientLevel> stepsIn;
 
     /** Every tick: the landing wave and the ambient particles around your player. */
     private static void worldEffects() {
@@ -1466,6 +1507,11 @@ public final class FabricPlatform implements Platform, Game {
             if (breath != null || steps != null) {
                 long now = System.currentTimeMillis();
                 net.minecraft.world.phys.Vec3 eye = camera() == null ? null : cameraPosition();
+                if (stepsIn == null || stepsIn.get() != level) {
+                    // another dimension, or another server behind the same address: the old steps are not in this snow
+                    pl.hammershop.client.core.Footprints.clear();
+                    stepsIn = new java.lang.ref.WeakReference<>(level);
+                }
                 for (net.minecraft.client.player.AbstractClientPlayer player : level.players()) {
                     if (player.isSpectator() || !player.isAlive() || player.isInvisible()) continue;
                     if (eye != null && eye.distanceToSqr(player.getX(), player.getY(), player.getZ()) > TRAIL_RANGE_SQ) continue;
@@ -2911,12 +2957,12 @@ public final class FabricPlatform implements Platform, Game {
     private final net.minecraft.core.BlockPos.MutableBlockPos surfacePos = new net.minecraft.core.BlockPos.MutableBlockPos();
 
     @Override
-    public long surface(int x, int z, int fromY) {
+    public long surface(int x, int z) {
         ClientLevel level = mc().level;
         if (level == null || !level.hasChunk(x >> 4, z >> 4)) return Long.MIN_VALUE;
         net.minecraft.core.BlockPos.MutableBlockPos pos = surfacePos;
         // grass, flowers and torches do not count (they would only speckle the map); water and leaves do
-        int y = fromY == Integer.MAX_VALUE ? level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, x, z) - 1 : fromY;
+        int y = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, x, z) - 1;
         int bottom = y - SURFACE_DEPTH;
         net.minecraft.world.level.block.state.BlockState state = level.getBlockState(pos.set(x, y, z));
         net.minecraft.world.level.material.MapColor color = state.getMapColor(level, pos);
@@ -2936,6 +2982,22 @@ public final class FabricPlatform implements Platform, Game {
             low = (color.col & 0xFFFFFF) | 1 << 24 | depth << 25;
         } else low = color == net.minecraft.world.level.material.MapColor.NONE ? 0 : color.col & 0xFFFFFF;
         return (long) y << 32 | (low & 0xFFFFFFFFL);
+    }
+
+    @Override
+    public int block(int x, int y, int z) {
+        ClientLevel level = mc().level;
+        if (level == null || !level.hasChunk(x >> 4, z >> 4)) return UNLOADED;
+        net.minecraft.core.BlockPos.MutableBlockPos pos = surfacePos.set(x, y, z);
+        net.minecraft.world.level.block.state.BlockState state = level.getBlockState(pos);
+        if (state.isAir()) return OPEN;
+        boolean fluid = !state.getFluidState().isEmpty();
+        // (anything one bumps into closes the way, glass and a shut door too: a room nobody has opened stays unseen)
+        if (!fluid && state.getCollisionShape(level, pos).isEmpty()) return OPEN;
+        net.minecraft.world.level.material.MapColor color = (fluid ? state.getFluidState().createLegacyBlock() : state).getMapColor(level, pos);
+        // an ore does not stand out from the netherrack, not even one that lies open far away
+        if (state.getBlock() == net.minecraft.world.level.block.Blocks.ANCIENT_DEBRIS) color = net.minecraft.world.level.material.MapColor.NETHER;
+        return SOLID | (color.col & 0xFFFFFF) | (color == net.minecraft.world.level.material.MapColor.WATER ? 1 << 24 : 0);
     }
 
     //#if MC >= 26.4
@@ -3433,6 +3495,11 @@ public final class FabricPlatform implements Platform, Game {
     }
 
     private static boolean readingRealWeather;
+
+    /** The game's own rules ask about the rain (mixin/RealRainMixin): meanwhile „Własna pogoda” keeps quiet. Only the client's thread counts. */
+    public static void realWeather(boolean asking) {
+        if (mc().isSameThread()) readingRealWeather = asking;
+    }
 
     /**
      * The weather module on this screen, or null to keep the world's weather: off, our own weather HUD (it shows what

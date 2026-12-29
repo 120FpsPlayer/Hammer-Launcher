@@ -339,7 +339,8 @@ button.crumb:hover{background:rgba(var(--glow),.12);color:var(--accent2)}
 .home-friends-head{display:flex;align-items:center;gap:9px;width:100%;text-align:left;margin-bottom:12px}
 .home-friends-head h2{flex:1;font-size:14.5px}
 .home-friends-n{font-size:12.5px;font-weight:700}
-.home-friends-list{display:flex;flex-direction:column;gap:11px;max-height:156px;overflow-y:auto;scrollbar-width:none}
+/* (the list reaches to the edges of the card, so the glow round „Dołącz” fades out in it instead of being cut in a straight line) */
+.home-friends-list{display:flex;flex-direction:column;gap:11px;margin:-6px -15px -14px;padding:6px 15px 14px;max-height:176px;overflow-y:auto;scrollbar-width:none}
 .home-friend{display:flex;align-items:center;gap:11px;min-width:0}
 .home-friend-head{flex:none;display:grid}
 .home-friend-head .head{background-color:rgba(var(--g-foot),.6);border-radius:11px;box-shadow:0 0 0 1px rgba(var(--g-edge),.35),0 6px 14px rgba(0,0,0,.4)}
@@ -396,7 +397,7 @@ button.crumb:hover{background:rgba(var(--glow),.12);color:var(--accent2)}
 .summary-card .sum-stats{display:flex;flex-wrap:wrap;gap:6px 14px}
 .summary-card .sum-stat{text-align:left;padding:0;border:0;background:none;min-width:0}
 .summary-card .sum-shots{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin:0}
-.summary-card .sum-shot{width:auto;height:38px;border-radius:8px}
+.summary-card .sum-shot{width:100%;height:38px;aspect-ratio:auto;border-radius:8px} /* (as wide as its cell: by its 16:9 it stood over the next one) */
 .summary-card .sum-hint{margin:0;padding:0;border:0;background:none;flex-wrap:wrap;gap:7px;font-size:11.5px}
 /* Aktualności in the narrow card */
 .home-board .news{gap:8px}
@@ -481,7 +482,7 @@ button.crumb:hover{background:rgba(var(--glow),.12);color:var(--accent2)}
   .home .login-cta{width:calc(100% - 288px - var(--stage-r) - 14px)}
   .dock-mid:has(.dock-season:not(:empty)) .dock-recent{display:none}
 }
-@media (max-width:1240px),(max-height:720px){.home-friends-list{max-height:84px}.board-tab:not(.on)>span:not(.nav-badge){display:none}}
+@media (max-width:1240px),(max-height:720px){.home-friends-list{max-height:104px}.board-tab:not(.on)>span:not(.nav-badge){display:none}}
 /* (wide: the words are enough – with the icons too the three tabs stood shoulder to shoulder) */
 @media (min-width:1240.1px) and (min-height:720.1px){.board-tab:not(.on) svg.i{display:none}}
 /* Święta: a string of lights along the dock – red and green twinkle, and stand still with everything else */
@@ -527,13 +528,16 @@ svg.i.line{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;str
 .isle .plate small .dot{display:inline-block;margin-right:7px;vertical-align:1px}
 .isle .plate:hover{border-color:rgba(var(--g-edge),.65)}
 .isle[data-at="0"]{z-index:3}
+.isle[data-at="0"] .plate{max-width:min(460px,40vw)}
 .isle[data-at="0"] .isle-pic{transform:translate(-50%,-50%) scale(1.06)}
 .isle[data-at="-1"],.isle[data-at="1"]{z-index:2;--k:.7}
 .isle[data-at="-1"]{transform:translateX(-33vw)}
 .isle[data-at="1"]{transform:translateX(33vw)}
 .isle[data-at="-1"] .isle-pic,.isle[data-at="1"] .isle-pic{filter:brightness(.88) saturate(.95)}
 .isle[data-at="-1"]:hover .isle-pic,.isle[data-at="1"]:hover .isle-pic{filter:none}
-.isle[data-at="-1"] .plate,.isle[data-at="1"] .plate{bottom:64px}
+/* (a neighbour's name takes at most the room between the picked one's plate and the edge of the window – a long one ends with „…”) */
+.isle[data-at="-1"] .plate,.isle[data-at="1"] .plate{bottom:64px;max-width:min(300px,calc(34vw - 130px))}
+@media (max-width:1240px){.isle[data-at="-1"] .plate,.isle[data-at="1"] .plate{padding-left:14px;padding-right:14px}}
 .isle[data-at="-2"],.isle[data-at="2"]{z-index:1;opacity:.55;--k:.36}
 .isle[data-at="-2"]{transform:translate(-19vw,-16vh)}
 .isle[data-at="2"]{transform:translate(12vw,-17vh)} /* (beside the sun of the picture, not in front of it) */
@@ -542,7 +546,7 @@ svg.i.line{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;str
 .isle[data-at="out"]{z-index:0;opacity:0;pointer-events:none;--k:.3;transform:translateY(-16vh)}
 .isle.making .isle-pic{filter:grayscale(.6) brightness(.8)}
 .isle.live .plate.on{border-color:var(--ok);box-shadow:inset 0 1.5px 0 rgba(var(--g-light),.7),0 0 0 1px var(--ok),0 0 44px rgba(94,224,141,.45),0 20px 50px rgba(10,3,0,.5)}
-.isle .making-bar{display:grid;gap:6px;min-width:190px;margin-top:4px;font-size:11.5px}
+.isle .making-bar{display:grid;gap:6px;min-width:180px;margin-top:4px;font-size:11.5px}
 .isle .making-bar small{margin:0}
 .isle .making-bar .progress{height:6px}
 .isle-arrow{position:absolute;z-index:5;top:calc(50% - 72px);width:46px;height:46px;border-radius:16px!important;display:grid;place-items:center;--g-blur:12px;transition:border-color .15s,transform .12s}
@@ -653,6 +657,7 @@ details[open]>summary .fold{transform:rotate(180deg)}
 .opt-main,.opt-boost,.opt-more{min-width:0}
 .opt-auto,.opt-auto>.auto{height:100%}
 .opt-auto:empty{min-height:170px}
+.opt-page.failed>:not(.page-head,.opt-fail){display:none} /* (nothing below can be drawn without the answer – the card says so) */
 .auto{display:flex;flex-direction:column;gap:10px}
 .auto h2{font-size:23px;letter-spacing:-.02em;line-height:1.2;margin-top:5px}
 .auto p{font-size:13px;line-height:1.5}
@@ -692,6 +697,8 @@ details[open]>summary .fold{transform:rotate(180deg)}
 .opt-tab{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:8px;flex:0 0 auto;height:38px;padding:0 15px;border-radius:14px;font-size:13px;font-weight:700;white-space:nowrap;text-shadow:0 1px 3px rgba(0,0,0,.5);background:linear-gradient(160deg,rgba(var(--g-light),.16),rgba(var(--g-foot),.5));border:1px solid rgba(var(--g-edge),.24);box-shadow:inset 0 1px 0 rgba(var(--g-light),.3);transition:border-color .15s}
 .opt-tab:hover{border-color:rgba(var(--g-edge),.55)}
 .opt-tab.on{color:var(--accent-ink);font-weight:800;text-shadow:none;border-color:transparent;background:linear-gradient(180deg,var(--accent-hi),var(--accent) 60%,var(--accent3));box-shadow:0 8px 24px rgba(var(--glow),.42),inset 0 1px 0 rgba(255,255,255,.7)}
+/* (side by side in a small window: each has half the width the query above asks about) */
+@media (max-width:1180px){.opt-boost:has(.opt-boost-acts>:nth-child(2)){grid-template-columns:auto minmax(0,1fr)}.opt-boost:has(.opt-boost-acts>:nth-child(2))>.opt-boost-acts{grid-column:1/-1;flex-wrap:wrap}.opt-boost-acts:has(>:nth-child(2))>*{flex:1 1 auto;justify-content:center}}
 @media (max-width:1180px){.opt-top{grid-template-columns:minmax(0,1fr)}.opt-boosts{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:none}.opt-tab{padding:0 12px;font-size:12.5px}.auto-acts .go{flex:0 1 320px;height:54px;font-size:18px}.auto-acts .glass-btn{height:54px}}
 /* ── Konsola ── */
 .console{height:calc(100vh - 62px - 208px);min-height:220px;border-radius:var(--g-r);border-color:rgba(var(--g-edge),.24);background:linear-gradient(180deg,rgba(8,4,2,.72),rgba(8,4,2,.84));-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:inset 0 1px 0 rgba(var(--g-light),.2),0 18px 44px rgba(10,3,0,.4)}
@@ -711,7 +718,7 @@ details[open]>summary .fold{transform:rotate(180deg)}
    page at a time (--n beside each other), every one of them in a window of their own ── */
 .srv-top:empty{display:none}
 .srv-top{display:grid;grid-template-columns:minmax(330px,.8fr) minmax(0,2fr);gap:12px;margin-bottom:14px}
-.srv-top.alone{grid-template-columns:minmax(0,1fr)}
+.srv-top:is(.alone,.many){grid-template-columns:minmax(0,1fr)}
 .srv-top>*{min-width:0;margin:0!important}
 .srv-top>[hidden]{display:none}
 .srv-top .featured{display:flex;flex-direction:column;gap:9px;padding:12px 14px 13px}
@@ -732,7 +739,7 @@ details[open]>summary .fold{transform:rotate(180deg)}
 .feat.clickable:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 :is(.feat-track,.feat-all) .feat .btn.icon{width:34px;height:34px;border-radius:12px}
 .feat.compact .feat-bump{padding:0 5px}
-.feat-track .feat-bump span,.feat-all .feat-bump span{display:none}
+.featured .feat-track .feat-bump span,.feat-all .feat-bump span{display:none}
 .feat-all{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:9px}
 .feat-more{display:grid;gap:14px}
 .feat-more p{white-space:pre-line;line-height:1.55}
@@ -754,8 +761,19 @@ details[open]>summary .fold{transform:rotate(180deg)}
 .stage>.alert-bar.warning{background:linear-gradient(160deg,rgba(255,200,87,.36),rgba(var(--g-foot),.64));border-color:rgba(255,200,87,.55)}
 .stage>.alert-bar.critical{background:linear-gradient(160deg,rgba(240,70,60,.62),rgba(120,14,10,.66));border-color:rgba(255,150,140,.7)}
 /* ── „Serwer specjalny” (views/invite.js): golden glass, a light running round its frame, embers, a crown ── */
-.feat-gold:empty{display:none}
-.feat-gold{display:grid;gap:10px;min-width:0}
+.feat-gold[hidden],.feat-dots[hidden]{display:none}
+.feat-gold{display:flex;flex-direction:column;gap:8px;min-width:0}
+.feat-gold>.feat-dots{justify-content:center}
+/* (the glow round a golden card may stand out of the row, not be cut by it) */
+.feat-gold>.feat-track>.feat.special{grid-column:auto}
+.feat-gold>.feat-track{margin:-12px;padding:12px;grid-auto-columns:calc((100% - (var(--n) - 1)*12px)/var(--n));gap:12px;scroll-padding:12px}
+/* two and more of them: low cards in one row */
+.srv-top.many .feat-gold .feat.special{padding:9px 13px;gap:12px}
+.srv-top.many .feat-gold .feat.special .pic{width:54px;height:54px;border-radius:13px}
+.srv-top.many .feat-gold .feat.special .feat-line b{font-size:16px}
+.srv-top.many .feat-gold .feat.special>.grow{gap:2px}
+.srv-top.many .feat-gold .feat.special p{font-size:12px}
+@container (max-width:470px){.srv-top.many .feat-gold .feat.special .feat-crown span{display:none}.srv-top.many .feat-gold .feat.special .feat-crown{padding:0 6px}}
 .feat-gold .feat.special{border-radius:var(--g-r);border:1px solid rgba(var(--gold-glow),.8);padding:12px 15px;gap:14px;align-items:center;height:100%;
   background:radial-gradient(60% 200% at 0 0,rgba(255,226,140,.5),transparent 62%),radial-gradient(50% 220% at 100% 100%,rgba(var(--gold-glow),.4),transparent 64%),linear-gradient(160deg,rgba(150,92,14,.62),rgba(60,30,4,.72));
   -webkit-backdrop-filter:blur(var(--g-blur)) saturate(1.5);backdrop-filter:blur(var(--g-blur)) saturate(1.5);box-shadow:inset 0 1.5px 0 rgba(255,246,214,.75),inset 0 -14px 30px rgba(255,190,60,.12),0 0 0 1px rgba(var(--gold-glow),.3),0 0 46px rgba(var(--gold-glow),.34),0 18px 44px rgba(10,3,0,.42)}
@@ -770,9 +788,9 @@ details[open]>summary .fold{transform:rotate(180deg)}
 .feat-gold .feat.special .feat-acts .btn.primary{padding:0 18px;font-weight:800;background:linear-gradient(180deg,var(--gold2),var(--gold) 55%,var(--gold3));color:var(--gold-ink);box-shadow:inset 0 1px 0 rgba(255,255,255,.75),0 8px 26px rgba(var(--gold-glow),.5)}
 .feat-gold .feat.special .pic{width:66px;height:66px;border-radius:16px}
 @media (max-width:1240px){.srv-top{grid-template-columns:minmax(300px,1fr) minmax(0,1.5fr)}.srv-top .feat-turns{display:none}}
-.srv-top>.feat-gold{container-type:inline-size}
+.feat-gold .feat.special{container-type:inline-size}
 
-@container (max-width:410px){.feat-gold .feat.special .feat-crown span,.feat-gold .feat.special .feat-acts .btn:not(.primary) span{display:none}.feat-gold .feat.special .feat-crown{padding:0 6px}.feat-gold .feat.special .feat-acts .btn:not(.primary){width:34px;padding:0}}
+@container (max-width:380px){.feat-gold .feat.special .feat-crown span,.feat-gold .feat.special .feat-acts .btn:not(.primary) span{display:none}.feat-gold .feat.special .feat-crown{padding:0 6px}.feat-gold .feat.special .feat-acts .btn:not(.primary){width:34px;padding:0}}
 @media (prefers-reduced-transparency:reduce){.feat-gold .feat.special{background:linear-gradient(160deg,#7a4d10,#3a1f05)}}
 :root.no-blur .feat-gold .feat.special{background:linear-gradient(160deg,#7a4d10,#3a1f05)}
 .hub-pane.embed>.page>.page-head .dim{color:var(--text);text-shadow:0 1px 6px rgba(0,0,0,.8)}

@@ -238,6 +238,8 @@
     shareInfo = null;
     api.gallery.shareInfo().then((info) => (shareInfo = info), () => (shareInfo = null));
     let shots = [];
+    let error = null; // why the pictures could not be listed – that is not „you have none”
+    let asked = 0; // the last question: an older answer that comes later belongs to another instance
     let shown = 60;
     const grid = h('div');
     const count = h('span.dim', { style: { whiteSpace: 'nowrap' } });
@@ -251,6 +253,7 @@
 
     function draw() {
       count.textContent = shots.length ? fmt.count(shots.length, 'zrzut', 'zrzuty', 'zrzutów') : '';
+      if (error) return clear(grid, h('div.card', HS.empty('warning', 'Nie udało się wczytać zrzutów ekranu', error, h('button.btn', { type: 'button', onclick: () => load() }, icon('refresh'), 'Spróbuj ponownie'))));
       if (!shots.length) {
         return clear(
           grid,
@@ -274,13 +277,18 @@
       );
     }
     async function load() {
+      const mine = ++asked;
       clear(grid, h('div.shots', [1, 2, 3, 4, 5, 6].map(() => h('div.skeleton', { style: { aspectRatio: '16/9' } }))));
+      let found = [];
+      let failed = null;
       try {
-        shots = await api.gallery.list(filter || null);
+        found = await api.gallery.list(filter || null);
       } catch (err) {
-        shots = [];
-        HS.toast('err', err.message);
+        failed = err?.message ?? String(err);
       }
+      if (mine !== asked) return; // („Wszystkie instancje” takes longer than one: its answer must not lie under that one's name)
+      shots = found;
+      error = failed;
       draw();
     }
 

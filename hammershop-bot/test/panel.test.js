@@ -509,12 +509,13 @@ test('who plays on Hammer Client right now: the mod says "me", asks about the pl
   const before = (await admin('GET', 'overview')).body.playing;
   const a = v4();
   const b = v4();
-  // Nobody is known before anyone said "me".
-  assert.deepEqual((await presence({ me: null, uuids: [a, b, MC.Notch] })).body, { players: {} });
-  // A plays; B asks about the list and sees A with the plain H.
+  // Nobody is known before anyone said "me" – except who has Hammer+ (a code was issued above): their H+ is seen whatever
+  // they play on, also without Hammer Client (the owner, 29 December).
+  assert.deepEqual((await presence({ me: null, uuids: [a, b, MC.Notch] })).body, { players: { [MC.Notch]: 'p' } });
+  // A plays; B asks about the list and sees A with the plain H (Steve bought Hammer+ above and plays on nothing of ours).
   assert.deepEqual((await presence({ me: a, uuids: [a] })).body, { players: { [a]: 'h' } });
-  assert.deepEqual((await presence({ me: b, uuids: [a, b, MC.Steve] })).body, { players: { [a]: 'h', [b]: 'h' } });
-  // Notch has Hammer+ running (a code was issued above): once he plays, everyone sees H+ – under the spelling asked for.
+  assert.deepEqual((await presence({ me: b, uuids: [a, b, MC.Steve] })).body, { players: { [a]: 'h', [b]: 'h', [MC.Steve]: 'p' } });
+  // … and when he plays on Hammer Client too – under the spelling asked for.
   assert.equal(hammerplus.runningUntil(guild.id, MC.Notch) !== null, true);
   assert.deepEqual((await presence({ me: dashed(MC.Notch), uuids: [dashed(MC.Notch).toUpperCase(), a, 'nie-uuid', '__proto__'] })).body, { players: { [dashed(MC.Notch).toUpperCase()]: 'p', [a]: 'h' } });
   assert.equal((await admin('GET', 'overview')).body.playing, before + 3);

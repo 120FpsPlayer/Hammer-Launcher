@@ -231,6 +231,13 @@ test('graphics cards: none, integrated, dedicated, high-end – the best one of 
       'AMD Radeon RX 6600 XT': 'highend',
       'NVIDIA GeForce GTX 1080 Ti': 'highend',
       'Intel(R) Arc(TM) A770 Graphics': 'highend',
+      'Intel(R) Arc(TM) B580 Graphics': 'highend',
+      'Intel(R) Arc(TM) A370M Graphics': 'dedicated',
+      'Intel(R) Arc(TM) Pro A60 Graphics': 'dedicated',
+      // …but the „Arc” inside a Core Ultra processor is no card of its own
+      'ANGLE (Intel, Intel(R) Arc(TM) Graphics (0x00007D55) Direct3D11 vs_5_0 ps_5_0, D3D11)': 'integrated',
+      'Intel(R) Arc(TM) 140V GPU (16GB)': 'integrated',
+      'Intel(R) Arc(TM) 140T GPU': 'integrated',
       'NVIDIA GeForce GTX 1650': 'dedicated',
       'NVIDIA GeForce MX150': 'dedicated',
       'AMD Radeon RX 580 Series': 'dedicated',
@@ -277,6 +284,7 @@ test('recommendation: a preset for every kind of computer, each choice explained
   assert.equal(hybrid.optionsPreset, 'balanced');
   assert.match(hybrid.reasons.find((r) => r.key === 'options').text, /laptopie z dwiema kartami.*bez VSync/);
   assert.equal(rec({ totalMem: 16 * GB, cpuCores: 12, gpu: ['AMD Radeon(TM) Graphics', 'NVIDIA GeForce RTX 3050 Laptop GPU'] }).optionsPreset, 'balanced');
+  assert.equal(rec({ totalMem: 32 * GB, cpuCores: 22, gpu: ['Intel(R) Arc(TM) Graphics', 'NVIDIA GeForce RTX 4060 Laptop GPU'] }).optionsPreset, 'balanced', 'a Core Ultra laptop is one of those too');
   assert.equal(rec({ totalMem: 16 * GB, cpuCores: 12, gpu: 'NVIDIA GeForce RTX 4070' }).gpuClass, 'highend');
   // Turbo: only a hint, and only for strong processors with mods.
   assert.equal(rec({ totalMem: 16 * GB, cpuCores: 12 }).turbo, true);

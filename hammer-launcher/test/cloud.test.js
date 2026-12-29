@@ -134,6 +134,9 @@ test('shop API: a shop that is not online fails softly, always with the same fri
   await assert.rejects(odd.putCloud('c', { data: {} }), soft);
 });
 
+/** The rest of the wardrobe with nothing on. */
+const NOTHING = { cosmeticTrail: '', cosmeticShirt: '', cosmeticPants: '', cosmeticShoes: '', cosmeticHands: '', cosmeticNeck: '', cosmeticFace: '', cosmeticBack: '', cosmeticAura: '', cosmeticSword: '', cosmeticPickaxe: '', cosmeticBow: '', cosmeticShield: '', cosmeticAxe: '', cosmeticTrident: '', cosmeticTitle: '', cosmeticEntrance: '' };
+
 /** Two instances in a launcher folder, each with servers and the mod's HUD file. */
 function computer() {
   const root = tmpDir();
@@ -225,7 +228,7 @@ test('taking a copy: the newer look settings – theme, moving background, cape,
   const settings = createSettings(path.join(tmpDir(), 'settings.json'));
   settings.set({ theme: 'ocean', themeMotion: false, hammerCape: 'gold', cosmeticWings: 'angel', cosmeticHalo: true });
   // This computer's copy carries them.
-  assert.deepEqual(cloudSync.collect({ settings: settings.get(), instances: [] }).launcher, { accent: 'orange', accentColor: '', heroStyle: 'classic', theme: 'ocean', themeMotion: false, hammerCape: 'gold', capeDesign: '', capeOn: true, lastMojangCape: '', cosmeticWings: 'angel', cosmeticHalo: true, cosmeticHaloStyle: '', cosmeticHat: '', cosmeticPet: '' });
+  assert.deepEqual(cloudSync.collect({ settings: settings.get(), instances: [] }).launcher, { accent: 'orange', accentColor: '', heroStyle: 'classic', theme: 'ocean', themeMotion: false, hammerCape: 'gold', capeDesign: '', capeOn: true, lastMojangCape: '', cosmeticWings: 'angel', cosmeticHalo: true, cosmeticHaloStyle: '', cosmeticHat: '', cosmeticPet: '', ...NOTHING });
   const look = () => {
     const s = settings.get();
     return [s.accent, s.theme, s.themeMotion, s.hammerCape, s.capeOn, s.cosmeticWings, s.cosmeticHalo, s.cosmeticHat];
@@ -249,6 +252,45 @@ test('taking a copy: the newer look settings – theme, moving background, cape,
   assert.deepEqual([settings.get().accentColor, settings.get().heroStyle], ['#12ab9f', 'classic'], 'the colour is kept for later, the paid ones are not switched on');
   cloudSync.apply({ v: 1, launcher: { hammerCape: 'ember' }, instances: {} }, { settings, instances: [], plusActive: false });
   assert.equal(settings.get().hammerCape, 'ember', 'a free cape needs no Hammer+');
+});
+
+test('taking a copy: a thing this account may not wear is left out alone – the rest of the look, the servers and the HUD come', () => {
+  const { root, make } = computer();
+  const { createSettings } = require('../src/main/settings');
+  const store = createSettings(path.join(root, 'settings.json'));
+  // the launcher's gate (services.js): one refused look refuses the whole change
+  const settings = {
+    get: store.get,
+    set: (patch) => {
+      if (patch.cosmeticWings === 's1phoenix') throw new Error('„Skrzydła Feniksa” to nagroda z sezonu.');
+      if (patch.cosmeticHaloStyle === 'halospikes') throw new Error('„Kolczasta” kupisz w Sklepie za młotki.');
+      return store.set(patch);
+    },
+  };
+  const pc = make('hammer', 'Hammer', [], null);
+  const launcher = { accent: 'custom', accentColor: '#3366ff', hammerCape: 'design', capeDesign: 'stripes-1b2a4a-ffbd78-hammer-ffd166-gold', cosmeticWings: 's1phoenix', cosmeticHalo: true, cosmeticHaloStyle: 'halospikes', cosmeticShirt: 'hoodie', cosmeticSword: 'sword_fire' };
+  const taken = cloudSync.apply({ v: 1, launcher, instances: { Hammer: { servers: [{ name: 'HammerShop', address: 'mc.hammershop.pl' }], hud: { fps: 1 } } } }, { settings, instances: [pc] });
+  assert.deepEqual([taken.look, taken.changed], [true, ['Hammer']]);
+  const s = settings.get();
+  assert.deepEqual([s.accent, s.accentColor, s.hammerCape, s.capeDesign, s.cosmeticShirt, s.cosmeticSword], ['custom', '#3366ff', 'design', launcher.capeDesign, launcher.cosmeticShirt, 'sword_fire']);
+  assert.deepEqual([s.cosmeticWings, s.cosmeticHalo, s.cosmeticHaloStyle], ['', false, ''], 'no other halo instead of the refused one');
+  assert.deepEqual(serverList.list(pc).map((x) => x.address), ['mc.hammershop.pl']);
+});
+
+test('every slot of the wardrobe goes along – and a copy from before that is no question „which one?”', async () => {
+  const { KEYS } = require('../src/main/cosmetics');
+  const { DEFAULT_SETTINGS } = require('../src/main/settings');
+  const doc = cloudSync.collect({ settings: DEFAULT_SETTINGS, instances: [] });
+  assert.deepEqual([...Object.values(KEYS), 'cosmeticHaloStyle'].filter((k) => !(k in doc.launcher)), []);
+
+  const shop = fakeShop();
+  shop.codes.add('kod');
+  const { pc, cloud, code, mc } = engine(shop);
+  await cloud.push(code, mc); // the launcher from before: its document knows no shirts
+  pc.doc.launcher.cosmeticShirt = 'hoodie'; // …the new one says what was worn all the time
+  shop.copies.get(code).data = { v: 1, launcher: { accent: 'blue' }, instances: { Hammer: { servers: [] } } };
+  shop.copies.get(code).updatedAt += 60;
+  assert.equal((await cloud.startup(code, mc)).ok, true, 'only the cloud changed: it is taken');
 });
 
 /** The sync engine over a fake shop, with this computer's document in a variable. */
@@ -402,7 +444,7 @@ test('services: Wyślij / Pobierz with the account\'s code; the shop being offli
   const sent = await home.s.cloud.push();
   assert.equal(sent.ok, true);
   assert.equal(shop.calls.at(-1).code, home.code, 'the Hammer+ code is the Bearer token');
-  const look = { accent: 'custom', accentColor: '#3366ff', heroStyle: 'forge', theme: 'default', themeMotion: true, hammerCape: '', capeDesign: '', capeOn: true, lastMojangCape: '', cosmeticWings: '', cosmeticHalo: false, cosmeticHaloStyle: '', cosmeticHat: '', cosmeticPet: '' };
+  const look = { accent: 'custom', accentColor: '#3366ff', heroStyle: 'forge', theme: 'default', themeMotion: true, hammerCape: '', capeDesign: '', capeOn: true, lastMojangCape: '', cosmeticWings: '', cosmeticHalo: false, cosmeticHaloStyle: '', cosmeticHat: '', cosmeticPet: '', ...NOTHING };
   assert.deepEqual(shop.copies.get(home.code).data, { v: 1, launcher: look, instances: { Hammer: { servers: [{ name: 'HammerShop', address: 'mc.hammershop.pl' }], hud: { hud: { fps: { x: 4 } } } } } });
   assert.deepEqual(home.s.cloud.status(), { active: true, auto: false, last: { at: sent.at, direction: 'push', updatedAt: sent.updatedAt }, note: null });
 
@@ -607,4 +649,28 @@ test('services: the Hammer+ cape is stored in the launcher and shared with the s
   s.plus.remove();
   assert.equal(s.plus.capes().selected, '', 'without Hammer+ the design is not worn');
   assert.equal(s.plus.capes().design, 'stars-3b1f7a-ffd166-moon-ffd166-silver', '…but it is kept for later');
+});
+
+test('services: a season’s thing won on the first computer comes to a second one that has not heard of it yet', async () => {
+  const shop = fakeShop();
+  const keys = plusKeys();
+  const code = keys.code({ mc: GRACZ.id });
+  shop.codes.add(code);
+  const won = { id: '0123456780', name: 'Skrzydła Feniksa', type: 'cosmetic', slot: 'wings', ref: 's1phoenix', shop: true, season: 1, n: null, until: null, at: 5 };
+  const pc = () => {
+    const fetchFn = async (url, init) => (String(url) === `${BASE}/items` ? new Response(JSON.stringify({ items: [won], unlocked: {} }), { status: 200 }) : shop.fetch(url, init));
+    const s = createServices({ root: tmpDir(), config: { brand: 'HammerShop', website: 'https://hammershop.pl', plusPublicKey: keys.publicKey }, accounts: { list: () => [GRACZ], launchAuth: async () => ({ ...GRACZ, accessToken: 't'.repeat(40) }) }, fetchFn });
+    s.plus.activate(code);
+    return { s, instance: s.instances.create({ name: 'Hammer', mcVersion: '1.21.1', loader: 'fabric' }) };
+  };
+  const home = pc();
+  await home.s.codes.refresh();
+  await home.s.plus.setCosmetic('wings', 's1phoenix');
+  await home.s.plus.setCosmetic('sword', 'sword_fire');
+  home.s.servers.add(home.instance.id, { name: 'HammerShop', address: 'mc.hammershop.pl' });
+  assert.equal((await home.s.cloud.push()).ok, true);
+  const laptop = pc(); // (its own list of things won was never asked for)
+  assert.equal((await laptop.s.cloud.pull()).ok, true);
+  const worn = laptop.s.settings.get();
+  assert.deepEqual([worn.cosmeticWings, worn.cosmeticSword, laptop.s.servers.list(laptop.instance.id).length], ['s1phoenix', 'sword_fire', 1]);
 });

@@ -200,6 +200,7 @@
       const instance = inst();
       run += 1;
       if (fresh) status.clear();
+      servers = []; // (the list of the instance before must not come back under this one's name when a game starts or this list fails)
       if (!instance) return draw();
       clear(body, h('div.rows', [1, 2, 3].map(() => h('div.skeleton', { style: { height: '74px' } }))));
       loaded = false;

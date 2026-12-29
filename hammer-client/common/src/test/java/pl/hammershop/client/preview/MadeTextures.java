@@ -28,7 +28,13 @@ public final class MadeTextures implements Platform.Textures {
     @Override
     public Platform.Picture picture(String id) {
         if (missing.contains(id)) return null;
+        // (our own item skins: their real pictures)
+        if (id.startsWith("hammerclient:")) return made.computeIfAbsent(id, k -> own(file("hammerclient:textures/" + k.substring(13) + ".png")));
         return made.computeIfAbsent(id, MadeTextures::make);
+    }
+
+    private static Platform.Picture own(Platform.Raw r) {
+        return r == null ? null : new Platform.Picture(r.w(), r.h() > r.w() && r.h() % r.w() == 0 ? r.w() : r.h(), r.w(), new int[][] {r.argb()});
     }
 
     private static int noise(int x, int y, int k) {

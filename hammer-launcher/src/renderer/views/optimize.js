@@ -250,6 +250,8 @@
     const more = h('details.opt-more.glass-soft', { open: HS.remember('optimize.more') === true, ontoggle: () => HS.remember('optimize.more', more.open) }, h('summary', icon('check-circle'), h('b', 'Stan tej instancji i komputer'), lights, stateText, icon('chevron-down')), stateBox, sysBox);
     showState = () => (more.open = true);
     const notesBox = h('div.opt-notes-host');
+    const failBox = h('div.opt-fail'); // what stands here alone when the computer could not be looked at (.opt-page.failed)
+    let page = null;
     const tabsBox = h('div.opt-tabs', { role: 'tablist', 'aria-label': 'Sekcje optymalizacji' });
     const host = h('div.opt-section', { role: 'tabpanel' });
     const ramCard = h('section.card');
@@ -318,13 +320,20 @@
 
     async function load() {
       const above = Promise.allSettled([bench.load(), shaderCard.load()]);
+      const asked = inst().id;
       try {
-        info = await api.optimizer.info(inst().id);
+        const got = await api.optimizer.info(asked);
+        if (inst()?.id !== asked) return; // (another instance was picked meanwhile: its own answer is on the way)
+        info = got;
       } catch (err) {
-        // Not four grey tiles for ever: what went wrong and a way to try again.
-        clear(sysBox, h('div.card', { style: { gridColumn: '1 / -1' } }, HS.empty('warning', 'Nie udało się wczytać danych o komputerze', err.message, h('button.btn', { onclick: () => (clear(sysBox, [1, 2, 3, 4].map(() => h('div.skeleton', { style: { height: '54px' } }))), load()) }, icon('refresh'), 'Spróbuj ponownie'))));
+        if (inst()?.id !== asked) return;
+        // Not empty cards for ever: what went wrong and a way to try again, in the place of all that needs the answer.
+        page.classList.add('failed');
+        clear(failBox, h('div.card', HS.empty('warning', 'Nie udało się wczytać danych o komputerze', err.message, h('button.btn', { type: 'button', onclick: (e) => HS.busy(e.currentTarget, () => load()) }, icon('refresh'), 'Spróbuj ponownie'))));
         return;
       }
+      page.classList.remove('failed');
+      clear(failBox);
       gfx = info.recommendation.optionsPreset;
       drawTiles();
       drawAuto();
@@ -585,19 +594,21 @@
         else if (v < rec - 1024) (warn.className = 'hint warn'), (warn.textContent = 'Mało pamięci dla tej instancji – możliwe zacięcia lub błąd „OutOfMemory”.');
         else warn.textContent = `Zalecane dla tej instancji: ${fmt.mb(rec)}.`;
       };
-      const save = HS.debounce(() => attempt(() => api.instances.update(i.id, { memoryMb: Number(input.value) })).then(() => state.refreshInstances()), 400);
+      // (not saved: the card is drawn again from what holds)
+      const write = async (memoryMb) => ((await attempt(() => api.instances.update(i.id, { memoryMb }))) ? state.refreshInstances() : inst()?.id === i.id && drawRam());
+      const save = HS.debounce(() => write(Number(input.value)), 400);
       input.addEventListener('input', () => {
         upd();
         if (autoToggle.querySelector('input').checked) autoToggle.querySelector('input').click();
         else save();
       });
-      const autoToggle = HS.toggle(auto, async (v) => {
-        await attempt(() => api.instances.update(i.id, { memoryMb: v ? null : Number(input.value) }));
+      const autoToggle = HS.toggle(auto, (v) => {
+        const wanted = Number(input.value);
         if (v) {
           input.value = rec;
           upd();
         }
-        await state.refreshInstances();
+        return write(v ? null : wanted);
       });
       const marks = [1024, Math.round(max / 2 / 1024) * 1024, max].map((v) => h('span', { style: { left: `${((v - 1024) / (max - 1024)) * 100}%` } }, fmt.mb(v)));
       // How the launcher gets to its number: the computer's memory, then 1 GB more for every 40 mods.
@@ -692,33 +703,35 @@
       const i = inst();
       const s = state.settings;
       const win = state.info?.platform === 'win32';
+      const set = (patch) => attempt(() => state.setSettings(patch));
       clear(
         sysCard,
         h('div.card-head', icon('gauge'), h('h2', 'System')),
         h(
           'div.settings',
-          setRow('Wysoki priorytet gry', 'System daje grze więcej czasu procesora niż programom w tle. Dla wszystkich instancji.', HS.select(PRIORITY, s.processPriority, (v) => state.setSettings({ processPriority: v })), 'priority'),
+          setRow('Wysoki priorytet gry', 'System daje grze więcej czasu procesora niż programom w tle. Dla wszystkich instancji.', HS.saved(HS.select(PRIORITY, s.processPriority), (v) => set({ processPriority: v })), 'priority'),
           setRow(
             'Priorytet tej instancji',
             `Możesz ustawić inny tylko dla „${i.name}”.`,
-            HS.select([{ value: '', label: 'Jak wyżej' }, ...PRIORITY.map((p) => ({ value: p.value, label: p.label.replace(' (zalecany)', '') }))], i.processPriority ?? '', async (v) => {
-              await attempt(() => api.instances.update(i.id, { processPriority: v || null }));
-              await state.refreshInstances();
+            HS.saved(HS.select([{ value: '', label: 'Jak wyżej' }, ...PRIORITY.map((p) => ({ value: p.value, label: p.label.replace(' (zalecany)', '') }))], i.processPriority ?? ''), async (v) => {
+              const ok = await attempt(() => api.instances.update(i.id, { processPriority: v || null }));
+              if (ok) await state.refreshInstances();
+              return ok;
             }),
           ),
-          win ? setRow('Wydajna karta graficzna', 'Na laptopach wymusza kartę dedykowaną (NVIDIA/AMD) zamiast zintegrowanej.', HS.toggle(s.gpuPreference, (v) => state.setSettings({ gpuPreference: v })), 'gpu') : null,
+          win ? setRow('Wydajna karta graficzna', 'Na laptopach wymusza kartę dedykowaną (NVIDIA/AMD) zamiast zintegrowanej.', HS.saved(HS.toggle(s.gpuPreference), (v) => set({ gpuPreference: v })), 'gpu') : null,
           gpuHelp(),
           win
             ? setRow(
                 'Plan zasilania na czas gry',
                 'Gdy grasz na zasilaczu, Windows przechodzi na plan „Wysoka wydajność” – procesor nie zwalnia między klatkami. Po wyjściu z gry wraca Twój plan. Najwięcej daje na komputerach stacjonarnych.',
-                HS.toggle(Boolean(s.powerPlan), (v) => state.setSettings({ powerPlan: v })),
+                HS.saved(HS.toggle(Boolean(s.powerPlan)), (v) => set({ powerPlan: v })),
                 'power',
               )
             : null,
-          setRow('Tryb laptopa', 'Na baterii gra dostaje lżejszą grafikę, na zasilaczu wracają Twoje ustawienia – także w otwartej grze. Wyłączony: launcher niczego nie zmienia.', HS.toggle(s.laptopMode !== false, (v) => state.setSettings({ laptopMode: v })), 'laptop'),
-          s.laptopMode !== false ? h('div.set-row.laptop-level', { 'data-tour': 'laptop-level' }, h('div.txt', h('b', 'Moc trybu laptopa'), h('small', (LAPTOP.find((l) => l.value === s.laptopLevel) ?? LAPTOP[0]).text)), h('div.ctl', HS.seg(LAPTOP, s.laptopLevel ?? 'light', (v) => state.setSettings({ laptopLevel: v })))) : null,
-          setRow('Po uruchomieniu gry', 'Ukryty launcher nie zabiera pamięci ani procesora.', HS.select([{ value: 'hide', label: 'Ukryj do zasobnika' }, { value: 'minimize', label: 'Zminimalizuj' }, { value: 'keep', label: 'Zostaw otwarty' }], s.afterLaunch, (v) => state.setSettings({ afterLaunch: v })), 'after'),
+          setRow('Tryb laptopa', 'Na baterii gra dostaje lżejszą grafikę, na zasilaczu wracają Twoje ustawienia – także w otwartej grze. Wyłączony: launcher niczego nie zmienia.', HS.saved(HS.toggle(s.laptopMode !== false), (v) => set({ laptopMode: v })), 'laptop'),
+          s.laptopMode !== false ? h('div.set-row.laptop-level', { 'data-tour': 'laptop-level' }, h('div.txt', h('b', 'Moc trybu laptopa'), h('small', (LAPTOP.find((l) => l.value === s.laptopLevel) ?? LAPTOP[0]).text)), h('div.ctl', HS.seg(LAPTOP, s.laptopLevel ?? 'light', (v) => set({ laptopLevel: v }).then((ok) => ok || drawSys())))) : null,
+          setRow('Po uruchomieniu gry', 'Ukryty launcher nie zabiera pamięci ani procesora.', HS.saved(HS.select([{ value: 'hide', label: 'Ukryj do zasobnika' }, { value: 'minimize', label: 'Zminimalizuj' }, { value: 'keep', label: 'Zostaw otwarty' }], s.afterLaunch), (v) => set({ afterLaunch: v })), 'after'),
         ),
       );
     }
@@ -799,7 +812,8 @@
           // with „Słaby komp / laptop” on, new mods are that mode's (it switches them off again when it goes)
           const res = info.boost?.weak.on ? await attempt(() => api.optimizer.boost(i.id, { weak: true })) : await attempt(() => api.optimizer.apply(i.id, { mods: true, turbo, shaders }));
           if (!res) return;
-          HS.toast('ok', `Zainstalowano: ${(res.installed ?? res.summary?.mods?.installed ?? []).join(', ') || 'nic nowego'}.`);
+          const added = (res.installed ?? res.summary?.mods?.installed ?? []).join(', ');
+          HS.toast('ok', added ? `Zainstalowano: ${added}.` : 'Nie było nic nowego do zainstalowania.');
           for (const w of res.warnings ?? []) HS.toast('warning', w, 8000);
           await state.refreshInstances();
           drawMods();
@@ -944,14 +958,15 @@
 
     clear(
       root,
-      h(
+      (page = h(
         'div.page.opt-page',
-        h('div.page-head', h('div', h('h1', HS.pageMark('gauge'), 'Optymalizacja'), h('p', 'Więcej FPS i mniej lagów – dobrane pod Twój komputer i tę instancję.')), h('div.actions', instBtn)),
+        h('div.page-head', h('div', h('h1', HS.pageMark('gauge'), 'Optymalizacja'), h('p', 'Więcej FPS i mniej lagów – dobrane pod Twój komputer i tę instancję.')), h('div.actions.pick-for', h('button.pick-hint', { type: 'button', tabIndex: -1, onclick: (e) => (e.stopPropagation(), instBtn.click()) }, h('span', 'Wybierz instancję do optymalizacji'), icon('arrow-right')), instBtn)),
+        failBox,
         h('section.opt-quick', { 'aria-label': 'Szybko' }, h('div.opt-top', h('div.glass.opt-main', autoBox), boostBox), more),
         notesBox,
         tabsBox,
         host,
-      ),
+      )),
     );
     drawSection();
     load();

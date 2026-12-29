@@ -234,6 +234,7 @@ public final class Duo {
 
     /** Forgets everything (the tests start clean, a world is left). */
     public static void clear() {
+        LATER.clear();
         offer = null;
         sent = null;
         note = "";
@@ -243,6 +244,7 @@ public final class Duo {
     // ───────────── 20 times per second ─────────────
 
     public static void tick() {
+        for (Runnable r; (r = LATER.poll()) != null; ) r.run();
         Platform p = Hammer.platform();
         if (p == null) return;
         Game g = p.game();
@@ -312,7 +314,7 @@ public final class Duo {
                 String emote = str(a, "emote");
                 long in = Math.max(0, Math.min(LEAD_MAX_MS, num(a, "in", 0)));
                 offer = null;
-                if (Emotes.duo(emote)) Emotes.playDuo(new Emotes.Playing(emote, System.currentTimeMillis() + in, o.from, 1));
+                if (Emotes.duo(emote)) Emotes.playDuo(new Emotes.Playing(emote, arrived + in, o.from, 1));
             } else if (res.statusCode() == 410) {
                 offer = null;
                 note(Lang.t("duo.expired"));
@@ -320,7 +322,23 @@ public final class Duo {
         });
     }
 
-    /** POST duo with the player's own session (signing in again once when the website forgot it), off the game's thread. */
+    /** Answers wait here for the game's own thread ({@link #tick}): they start an emote and turn the camera. */
+    private static final java.util.concurrent.ConcurrentLinkedQueue<Runnable> LATER = new java.util.concurrent.ConcurrentLinkedQueue<>();
+    /** When the answer that is taken over now came in (both start on the same moment, whichever tick reads it). */
+    private static long arrived;
+
+    static void later(HttpResponse<String> res, long at, java.util.function.Consumer<HttpResponse<String>> done) {
+        LATER.add(() -> {
+            arrived = at;
+            try {
+                done.accept(res);
+            } catch (RuntimeException e) {
+                note(Lang.t("duo.failed"));
+            }
+        });
+    }
+
+    /** POST duo with the player's own session (signing in again once when the website forgot it), off the game's thread; `done` on it. */
     private static void call(Config c, JsonObject body, java.util.function.Consumer<HttpResponse<String>> done) {
         busy = true;
         try {
@@ -336,7 +354,7 @@ public final class Duo {
                             Friends.forgetSession();
                             continue;
                         }
-                        done.accept(res);
+                        later(res, System.currentTimeMillis(), done);
                         break;
                     }
                 } catch (Friends.SignInException e) {

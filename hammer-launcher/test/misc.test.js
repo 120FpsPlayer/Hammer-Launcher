@@ -50,20 +50,38 @@ test('server status: a real Server List Ping exchange with a local fake server',
     });
   });
   await new Promise((r) => router.listen(0, '127.0.0.1', r));
-  const dns = require('node:dns').promises;
-  const { resolveSrv } = dns;
-  dns.resolveSrv = async (name) => (assert.equal(name, '_minecraft._tcp.moj-survival.hammerclient.com'), [{ name: '127.0.0.1', port: router.address().port }]);
+  const resolveSrv = async (name) => (assert.equal(name, '_minecraft._tcp.moj-survival.hammerclient.com'), [{ name: '127.0.0.1', port: router.address().port }]);
   try {
-    const own = await ping('moj-survival.hammerclient.com');
+    const own = await ping('moj-survival.hammerclient.com', { resolveSrv });
     assert.deepEqual([own.online, own.players.online, heard], [true, 3, ['moj-survival.hammerclient.com', '127.0.0.1']]);
   } finally {
-    dns.resolveSrv = resolveSrv;
     router.close();
   }
   const offline = await ping('127.0.0.1:1', { timeout: 1000 });
   assert.equal(offline.online, false);
   assert.equal(readVarInt(varInt(300)).value, 300);
   assert.equal(motdText('§aZielony §ltekst'), 'Zielony tekst');
+});
+
+test('server status: a DNS that never tells about SRV records does not hold the ping up', async () => {
+  const at = Date.now();
+  const res = await ping('127.0.0.1', { timeout: 300, srvMs: 50, resolveSrv: () => new Promise(() => {}) }); // (nobody plays on 25565 here – it only has to end)
+  assert.equal(typeof res.online, 'boolean');
+  assert.ok(Date.now() - at < 2000, `${Date.now() - at} ms`);
+});
+
+test('server status: the ping shown is one round trip, like in the game – not the two that connecting and asking take together', async (t) => {
+  const TRIP = 80;
+  t.mock.method(net, 'createConnection', () => {
+    const socket = new (require('node:events').EventEmitter)();
+    let sent = 0;
+    Object.assign(socket, { setTimeout: () => {}, destroy: () => {}, write: () => (sent += 1) === 2 && setTimeout(() => socket.emit('data', packet(0x00, mcString(JSON.stringify({ version: { name: '26.4.1' }, players: {} })))), TRIP) });
+    setTimeout(() => socket.emit('connect'), TRIP);
+    return socket;
+  });
+  const { online, latency } = await ping('10.0.0.1:25565');
+  assert.equal(online, true);
+  assert.ok(latency >= TRIP - 5 && latency < TRIP * 1.7, `${latency} ms`);
 });
 
 test('instances: create (game in Polish), edit (new version = install again), duplicate, remove', async () => {
@@ -84,6 +102,7 @@ test('instances: create (game in Polish), edit (new version = install again), du
   const copy = await instances.duplicate(a.id);
   assert.ok(fs.existsSync(path.join(copy.dir, 'mods', 'x.jar')));
   assert.equal(copy.name, 'Nowa nazwa (kopia)');
+  assert.deepEqual([moved.contentFrom, copy.contentFrom], ['1.21.1|fabric', '1.21.1|fabric'], 'the copy knows too that its mods are still those of the old version');
   instances.remove(copy.id);
   assert.equal(instances.list().length, 2);
   assert.equal(slug('Łódź & Kraków!'), 'lodz-krakow');
@@ -214,6 +233,24 @@ test('accounts: login stores encrypted tokens, the game token is reused and refr
   await assert.rejects(createAccounts({ file: path.join(tmpDir(), 'a.json'), crypt, AuthClass: FakeAuth }).launchAuth(null), /Zaloguj się kontem Microsoft/);
   assert.equal(FakeAuth.made[0], 'select_account', 'without an own Azure app: the standard login');
   createAccounts({ file, crypt, config: { microsoft: { clientId: 'my-app' } }, AuthClass: FakeAuth });
+});
+
+test('accounts: many questions at once for an expired token – one sign-in at Microsoft, one answer for all', async () => {
+  let asked = 0;
+  class SlowAuth {
+    async refresh() {
+      asked += 1;
+      await new Promise((r) => setTimeout(r, 20));
+      return { getMinecraft: async () => ({ mcToken: `mc-token-${asked}`, profile: { id: 'uuid-1', name: 'Gracz' }, exp: Date.now() + 3600_000 }), save: () => `refresh-${asked}` };
+    }
+  }
+  const file = path.join(tmpDir(), 'accounts.json');
+  const crypt = { encrypt: (text) => `!${text}`, decrypt: (text) => text.slice(1) };
+  fs.writeFileSync(file, JSON.stringify({ accounts: [{ id: 'uuid-1', name: 'Gracz', refresh: '!refresh-0', token: '!old', exp: 1 }] }));
+  const accounts = createAccounts({ file, crypt, AuthClass: SlowAuth });
+  const got = await Promise.all([accounts.launchAuth('uuid-1'), accounts.launchAuth('uuid-1', { force: true }), accounts.launchAuth(null), accounts.launchAuth('uuid-1')]);
+  assert.deepEqual([asked, got.map((a) => a.accessToken)], [1, Array(4).fill('mc-token-1')]);
+  assert.equal((await accounts.launchAuth('uuid-1', { force: true })).accessToken, 'mc-token-2', 'a refresh that is over does not answer the next one');
 });
 
 test('news: the config list (only https links) or the built-in tips; config defaults', async () => {

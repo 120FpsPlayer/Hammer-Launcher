@@ -23,6 +23,7 @@ const YT_ID = 'UCabcdefghijklmnopqrstuv'; // 24 characters: UC + 22
 const live = { twitch: new Set(), kick: new Set(), youtube: new Set() };
 const calls = [];
 let refuseTwitchToken = 0;
+const feedErrors = {}; // YouTube channel id → the status its feed answers with instead
 const json = (body, status = 200) => ({ ok: status < 400, status, headers: { get: () => 'application/json' }, json: async () => body, text: async () => JSON.stringify(body) });
 const xml = (body) => ({ ok: true, status: 200, headers: { get: () => 'application/atom+xml' }, text: async () => body, json: async () => null });
 
@@ -46,6 +47,8 @@ async function fakeFetch(url, init = {}) {
   }
   if (u.host === 'www.googleapis.com' && u.pathname.endsWith('/channels')) return json({ items: u.searchParams.get('forHandle') === '@krainalive' ? [{ id: YT_ID }] : [] });
   if (u.host === 'www.youtube.com' && u.pathname === '/feeds/videos.xml') {
+    const broken = feedErrors[u.searchParams.get('channel_id')];
+    if (broken) return json('', broken);
     assert.equal(u.searchParams.get('channel_id'), YT_ID);
     return xml('<feed><entry><yt:videoId>live1234567</yt:videoId></entry><entry><yt:videoId>old12345678</yt:videoId></entry></feed>');
   }
@@ -175,6 +178,37 @@ test('YouTube: the @handle is turned into the channel id once; a live among the 
   await streamers.round(guild);
   assert.ok(!calls.some((c) => c.endsWith('/youtube/v3/channels')), 'the handle is not looked up again');
   assert.equal(calls.filter((c) => c.endsWith('/youtube/v3/videos')).length, 1, 'one videos.list for everyone');
+});
+
+test('YouTube: one channel that was deleted, or whose feed fails, does not switch the others off', async () => {
+  const GONE = `UC${'g'.repeat(22)}`;
+  const names = (youtube) => streamers.carry(null, { twitch: null, youtube, kick: null, tiktok: null }).streamer;
+  const place = { channelId: channel.id };
+  const good = { id: 'p1', name: 'Kraina Craftu', kind: 'discord', discord: place, minecraft: null, streamer: names(YT_ID) };
+  const gone = { id: 'p2', name: 'Skasowany', kind: 'discord', discord: place, minecraft: null, streamer: names(GONE) };
+  db.guild(guild.id).partners = [gone, good];
+  live.youtube.add(YT_ID);
+  feedErrors[GONE] = 404;
+  try {
+    assert.deepEqual(await streamers.round(guild), { started: 1, ended: 0 }, 'the live of the channel that works is posted');
+    // A feed that only fails for the moment says nothing: a live post of that channel stays until YouTube answers.
+    gone.streamer.live = { youtube: { channelId: channel.id, messageId: '999', missed: 0 } };
+    feedErrors[GONE] = 500;
+    for (let i = 0; i < streamers.MISSED_TO_END + 1; i += 1) await streamers.round(guild);
+    assert.equal(gone.streamer.live.youtube?.missed, 0);
+    // The channel does not exist any more: not live – its post goes like after any stream.
+    feedErrors[GONE] = 404;
+    for (let i = 0; i < streamers.MISSED_TO_END; i += 1) await streamers.round(guild);
+    assert.equal(gone.streamer.live.youtube, undefined);
+    assert.ok(good.streamer.live.youtube, 'the other one is still live');
+    // No feed opens at all (YouTube is down): nothing changes.
+    feedErrors[GONE] = 503;
+    feedErrors[YT_ID] = 503;
+    for (let i = 0; i < streamers.MISSED_TO_END + 1; i += 1) await streamers.round(guild);
+    assert.equal(good.streamer.live.youtube.missed, 0);
+  } finally {
+    for (const id of Object.keys(feedErrors)) delete feedErrors[id];
+  }
 });
 
 test('Kick and Twitch at once – one post each; TikTok is never asked (it has no API for that)', async () => {

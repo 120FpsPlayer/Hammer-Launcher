@@ -276,14 +276,16 @@ public class ModMenuScreen extends UiScreen {
     }
 
     /** The first servers of a list and how many more ("a, b, c +2"). */
-    private static String serverList(List<String> servers) {
+    static String serverList(List<String> servers) {
+        if (Hammer.streamerServer()) return Hammer.t("streamer.hidden") + (servers.size() > 1 ? " (" + servers.size() + ")" : "");
         int shown = Math.min(3, servers.size());
         String s = String.join(", ", servers.subList(0, shown));
         return servers.size() > shown ? s + " +" + (servers.size() - shown) : s;
     }
 
     /** A long server address shortened for a settings row. */
-    private static String ellipsisHost(String host) {
+    static String ellipsisHost(String host) {
+        if (Hammer.streamerServer()) return Hammer.t("summary.hidden_server");
         return host.length() > 32 ? host.substring(0, 31) + "…" : host;
     }
 

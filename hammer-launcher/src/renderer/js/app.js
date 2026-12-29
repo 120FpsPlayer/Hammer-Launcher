@@ -804,7 +804,8 @@
   document.addEventListener('keydown', (e) => {
     const mod = e.ctrlKey || e.metaKey;
     // Not under an open window (a dialog, the required update) or the tutorial: the page behind would change unseen.
-    const covered = Boolean(document.querySelector('.overlay')) || HS.tourUi?.active?.();
+    // (.lightbox: the big picture of Galeria lies over the page like a window)
+    const covered = Boolean(document.querySelector('.overlay,.lightbox')) || HS.tourUi?.active?.();
     if (mod && !e.altKey && e.key.toLowerCase() === 'k') {
       e.preventDefault();
       if (HS.paletteUi.isOpen()) HS.paletteUi.close();

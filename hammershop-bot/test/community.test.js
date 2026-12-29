@@ -353,6 +353,6 @@ test('„Start od zera” empties the community but keeps the secret – the lau
   const before = webStore.startOver();
   assert.ok(before.players >= 1);
   const state = webStore._state().community;
-  assert.deepEqual(Object.keys(state), ['secret']);
+  assert.deepEqual(Object.keys(state).sort(), ['secret', 'secretNo']); // (the number says it is the current one – see store.js SECRET_NO)
   assert.ok(sessions.verify(s.session), 'the session still holds');
 });

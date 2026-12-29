@@ -129,6 +129,9 @@ function statusOf(mc, now) {
   return { status: a.state, server: a.server, hosting: a.hosting, version: a.version ?? '', loader: a.loader ?? '', place: a.place ?? '' };
 }
 
+/** Is this account's launcher open right now (in a game or not), as far as it says so itself? */
+const active = (mc, now = Date.now()) => (activity.get(mc)?.until ?? 0) > now;
+
 function friendsList(mc, now = Date.now()) {
   const me = friendsOf(mc);
   const person = (other, at) => ({ mc: other, name: nameOf(other), ...at });
@@ -659,6 +662,6 @@ async function api(route, req, res, url, method, ctx) {
 module.exports = {
   ROUTES, SESSION_HEADER, api, gpuKey, compare, publicRanking, adminRanking, removeRanking, publicGallery, publicPictureFile, pictureFile, pictureInfo,
   adminGallery, setPictureState, removePicture, getPicture, setBlocked, blockedList, blocked, unfriend, overview, getReport, updateReport, reportPath, reportList, linkOf, setLink, scrub, friendsList,
-  bestResult, picturesOf, friendCount, pictureUrl, line, block,
+  active, bestResult, picturesOf, friendCount, pictureUrl, line, block,
   _activity: activity,
 };

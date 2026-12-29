@@ -78,6 +78,20 @@ function guildOf() {
   return (built.length ? built : [...client.guilds.cache.values()])[0] ?? null;
 }
 
+/**
+ * The id of that server – also while the bot is not connected to Discord (its outage at the start, src/index.js): every
+ * issued Hammer+ code is in db.json under it, so who has Hammer+ and handing a paid one out need no Discord at all. The
+ * configured server; without GUILD_ID the one server built here (of several: the one with codes). null: not known yet.
+ */
+function guildIdOf() {
+  const id = guildOf()?.id ?? (env.web.guildId || env.guildId);
+  if (id) return id;
+  const built = db.allGuildIds().filter((g) => db.build(g));
+  if (built.length < 2) return built[0] ?? null;
+  const used = built.filter((g) => db.guild(g).plusCodes.length);
+  return used.length === 1 ? used[0] : null;
+}
+
 const currency = () => currencyCode() ?? 'eur';
 const unit = () => 10 ** (DECIMALS[currency()] ?? 2);
 
@@ -418,8 +432,8 @@ async function onPaid(order) {
     else await handOver(current);
   } finally {
     // Whatever happened above: the buyer gets the confirmation, then the owner hears about the money. Not awaited – the
-    // buyer's answer on the page never waits for a mail server.
-    orderMails(order.id);
+    // buyer's answer on the page never waits for a mail server. (A Hammer+ that still waits: with the code, once it is there.)
+    if (!webStore.getOrder(order.id)?.plus?.waiting) orderMails(order.id);
   }
 }
 
@@ -695,7 +709,7 @@ function plusDm(guild, order, code, record, roleState = null) {
   c.addTextDisplayComponents(
     text(
       `**Konto Minecraft:** \`${record.nick}\` · **Ważny:** ${hp.validity(record.exp)}\n` +
-        '**Jak go użyć:** otwórz Hammer Launcher → **Hammer+** → **„Mam kod”** → wklej kod. Działa tylko na tym koncie Minecraft.\n' +
+        '**Jak go użyć:** otwórz Hammer Launcher → **Sklep → „Hammer+ i młotki” → „Mam kod”** → wklej kod → **Użyj kodu**. Działa tylko na tym koncie Minecraft.\n' +
         `-# Numer zamówienia \`${order.id}\` · zapłacono ${money(order.amount / unit())} · płatność online (Stripe). Kod znajdziesz też na stronie launchera po zalogowaniu.`,
     ),
   );
@@ -710,7 +724,10 @@ function plusDm(guild, order, code, record, roleState = null) {
 /**
  * A paid Hammer+ order → the code for the buyer's Minecraft account. Time is added after a Hammer+ that is still
  * running on that account. The order keeps what the code was signed from (never the code), so the website can show
- * it again. Never throws.
+ * it again. Without Discord the code is issued and written down all the same – only the role, the DM and the log line
+ * need it (the role comes with the next round of src/features/plusrole.js). While the bot does not even know its server
+ * the order waits (plus.waiting) and deliverWaiting tries again: a code nobody wrote down never reached the launcher.
+ * Never throws.
  */
 async function deliverPlus(order) {
   if (order.kind !== 'plus' || order.status !== 'paid' || order.plus?.grantedAt || handing.has(order.id)) return;
@@ -718,26 +735,27 @@ async function deliverPlus(order) {
   try {
     const hp = require('./hammerplus');
     const guild = guildOf();
-    const p = order.plus;
+    const guildId = guildIdOf();
+    const { waiting, ...p } = order.plus;
+    if (!guildId) {
+      if (!waiting) setDelivery(order, { plus: { ...p, waiting: true }, delivery: `Płatność przeszła – Hammer+ dla konta ${p.nick} przyjdzie samo za kilka minut.` });
+      console.warn(`[website] Hammer+ dla ${order.id}: bot nie zna jeszcze swojego serwera Discord – wydam go, gdy się połączy.`);
+      return;
+    }
     const now = order.paidAt ?? Date.now();
     // Bought in the launcher's Sklep: the buyer is the Minecraft account ('mc:<uuid>') – no Discord account, so no DM and
     // no role; the launcher picks the code up by itself (GET /api/launcher/plus with the account's Minecraft sign-in).
     const fromLauncher = launcherBuyer(order);
     const buyer = fromLauncher ? `Hammer Launcher (konto \`${p.nick}\`)` : `<@${order.userId}>`;
-    const until = guild ? hp.runningUntil(guild.id, p.mc, now) : null; // seconds | 0 (forever) | null
+    const until = hp.runningUntil(guildId, p.mc, now); // seconds | 0 (forever) | null
     const extra = until ? Math.ceil((until * 1000 - now) / DAY_MS) : 0;
     const days = p.days === 0 || until === 0 ? 0 : Math.min(hp.MAX_DAYS, p.days + extra);
     let granted;
     try {
-      granted = guild
-        ? hp.grantKnown(guild.id, { mc: p.mc, nick: p.nick, days, by: order.userId, now, source: fromLauncher ? 'launcher' : 'website', discordId: fromLauncher ? null : order.userId })
-        : (() => {
-            const code = plusLib.issue({ mc: p.mc, days, now });
-            return { code, record: { id: plusLib.verify(code, { now }).id, nick: p.nick, exp: days ? Math.floor(now / 1000) + days * 86_400 : 0 } };
-          })();
+      granted = hp.grantKnown(guildId, { mc: p.mc, nick: p.nick, days, by: order.userId, now, source: fromLauncher ? 'launcher' : 'website', discordId: fromLauncher ? null : order.userId });
     } catch (err) {
       console.warn(`[website] Hammer+ dla ${order.id}:`, err.message);
-      setDelivery(order, { delivery: `Płatność przeszła – kod Hammer+ dla konta ${p.nick} wystawi zespół ${config.brand.name}. Napisz do nas na Discordzie i podaj numer zamówienia ${order.id}.` });
+      setDelivery(order, { plus: p, delivery: `Płatność przeszła – kod Hammer+ dla konta ${p.nick} wystawi zespół ${config.brand.name}. Napisz do nas na Discordzie i podaj numer zamówienia ${order.id}.` });
       if (guild) await sendLog(guild, { embeds: [logEmbed(COLORS.danger ?? COLORS.warning, fromLauncher ? '🔨 Hammer+ z launchera – brak kodu' : '🌐 Hammer+ ze strony – brak kodu', guild.client.user).setDescription(`Zamówienie \`${order.id}\` od ${buyer} jest **opłacone** (${money(order.amount / unit())}), ale kod dla \`${p.nick}\` nie został wystawiony: ${truncate(err.message, 300)}\nWystaw go ręcznie: \`/hammerplus nadaj nick:${p.nick} dni:${p.days}\`.`)] }).catch(() => null);
       return;
     }
@@ -776,6 +794,15 @@ async function deliverPlus(order) {
     handing.delete(order.id);
   }
 }
+
+/** The Hammer+ orders that waited for the bot to know its server (deliverPlus) – handed out like a payment that came just now. */
+async function deliverWaiting() {
+  if (!webStore.isLoaded() || !guildIdOf()) return 0;
+  const waiting = webStore.allOrders().filter((o) => o.kind === 'plus' && o.status === 'paid' && o.plus?.waiting && !o.plus.grantedAt);
+  for (const order of waiting) await onPaid(order).catch((err) => console.warn(`[website] Hammer+ dla ${order.id}:`, err.message));
+  return waiting.length;
+}
+hooks.every('plusWaiting', 5 * 60_000, () => deliverWaiting(), 10_000);
 
 // ───────────── The admin panel (/admin) ─────────────
 const levels = new Map(); // userId → { level, at } – asked on every request, so remembered for a moment
@@ -853,37 +880,47 @@ const needGuild = () => {
   return guild;
 };
 
+/** The same for what is kept in db.json only (Hammer+ codes): Discord itself does not have to be there. */
+const needGuildId = () => guildIdOf() ?? needGuild().id;
+
 /** Hammer+ for the panel and the checkout – the same functions /hammerplus uses. */
 const panelPlus = {
+  /** Codes can be issued and read now (the bot knows its server) – src/web/offerpay.js waits with what is paid until then. */
+  ready: () => Boolean(guildIdOf()),
   lookup: (nick) => require('./hammerplus').lookup(nick),
-  grant: ({ nick, days, by }) => require('./hammerplus').grant(needGuild().id, { nick, days, by }),
+  grant: ({ nick, days, by }) => require('./hammerplus').grant(needGuildId(), { nick, days, by }),
   /** The newest issued codes (limit: Infinity – every one kept, for the panel's pages and search). */
   recent: (limit = 50) => {
-    const guild = guildOf();
-    return guild ? require('./hammerplus').recent(guild.id, limit).map((r) => ({ id: r.id, nick: r.nick, exp: r.exp, by: r.by ?? null, at: r.at, source: r.source ?? null })) : [];
+    const id = guildIdOf();
+    return id ? require('./hammerplus').recent(id, limit).map((r) => ({ id: r.id, nick: r.nick, exp: r.exp, by: r.by ?? null, at: r.at, source: r.source ?? null })) : [];
   },
   inspect: (code) => {
-    const r = require('./hammerplus').inspect(needGuild().id, code);
+    const r = require('./hammerplus').inspect(needGuildId(), code);
     return { valid: r.valid, message: r.message, nick: r.record?.nick ?? null, mc: r.payload?.mc ?? null, exp: r.payload?.exp ?? null };
   },
   active: () => {
-    const guild = guildOf();
-    return guild ? require('./hammerplus').activeAccounts(guild.id) : 0;
+    const id = guildIdOf();
+    return id ? require('./hammerplus').activeAccounts(id) : 0;
   },
   /** The account (UUID, 32 hex digits) has Hammer+ running – it gets the H+ badge in the game's player list. */
   running: (mc) => {
-    const guild = guildOf();
-    return Boolean(guild) && require('./hammerplus').runningUntil(guild.id, mc) !== null;
+    const id = guildIdOf();
+    return Boolean(id) && require('./hammerplus').runningUntil(id, mc) !== null;
+  },
+  /** Everybody whose Hammer+ runs now: Map(account → nickname | null) – for the badge that is seen whatever they play on. */
+  holders: () => {
+    const id = guildIdOf();
+    return id ? require('./hammerplus').holders(id) : new Map();
   },
   /** When the account's Hammer+ ends: unix seconds, 0 = never, null = none running. */
   until: (mc) => {
-    const guild = guildOf();
-    return guild ? require('./hammerplus').runningUntil(guild.id, mc) : null;
+    const id = guildIdOf();
+    return id ? require('./hammerplus').runningUntil(id, mc) : null;
   },
   /** A code that runs longer than `exp` for the account (the launcher picks it up by itself) → { code, exp, until } | null. */
   freshCode: (mc, exp) => {
-    const guild = guildOf();
-    return guild ? require('./hammerplus').freshCode(guild.id, mc, exp) : null;
+    const id = guildIdOf();
+    return id ? require('./hammerplus').freshCode(id, mc, exp) : null;
   },
   /**
    * Hammer+ from an offer bought in the launcher (src/web/offers.js): { mc, nick, days } stacks on the account's running
@@ -893,9 +930,9 @@ const panelPlus = {
    */
   give: ({ mc, nick, days = null, until = null, source = 'offer', by = 'offer' }) => {
     const hp = require('./hammerplus');
-    const guild = needGuild();
+    const guildId = needGuildId();
     const now = Date.now();
-    const running = hp.runningUntil(guild.id, mc, now); // seconds | 0 (forever) | null
+    const running = hp.runningUntil(guildId, mc, now); // seconds | 0 (forever) | null
     if (running === 0) return { covered: true, until: 0 };
     let grant;
     if (until != null) {
@@ -905,7 +942,7 @@ const panelPlus = {
       const extra = running ? Math.ceil((running * 1000 - now) / DAY_MS) : 0;
       grant = days === 0 ? 0 : Math.min(hp.MAX_DAYS, days + extra);
     }
-    const got = hp.grantKnown(guild.id, { mc, nick, days: grant, by, now, source });
+    const got = hp.grantKnown(guildId, { mc, nick, days: grant, by, now, source });
     return { ...got, until: got.record.exp ? got.record.exp * 1000 : 0 };
   },
   /** A launcher holds this code, with this Discord account on its computer → the 💎 Hammer+ role's state (plusrole.held). */
@@ -913,7 +950,7 @@ const panelPlus = {
   /** The account's code was removed from a launcher: the role goes (plusrole.released). */
   release: (payload) => require('./plusrole').released(payload),
   /** Hammer+ from a gift code (src/web/giftcodes.js) – once per use, added to the time the account still has. */
-  gift: ({ mc, nick, days, ref, now }) => require('./hammerplus').grantOnce(needGuild().id, { mc, nick, days, ref, now, source: 'gift' }),
+  gift: ({ mc, nick, days, ref, now }) => require('./hammerplus').grantOnce(needGuildId(), { mc, nick, days, ref, now, source: 'gift' }),
 };
 
 /**
@@ -1355,7 +1392,7 @@ hooks.on('inviteDelete', (invite) => {
 
 module.exports = {
   catalog, featuredServers, featuredForLauncher, featuredBump, plain, tabOf, artOf, guildOf, ticketOrder, handOver, onPaid, onLogin, tooYoung, isMember, start, stop: () => server?.close(), _setClient: (c) => (client = c), _server: () => server,
-  deliverPlus, plusDm, panelLevel, announce, panelLog, panelPlus, panelFeatured, panelReferrals, panelProfiles, launcherChannel, checkInvite, inviteOf, invitesPaused, ownInviteFailing,
+  guildIdOf, deliverPlus, deliverWaiting, plusDm, panelLevel, announce, panelLog, panelPlus, panelFeatured, panelReferrals, panelProfiles, launcherChannel, checkInvite, inviteOf, invitesPaused, ownInviteFailing,
   panelAnnouncements, contactCard, purchaseMail, buyerMail, orderMails, plusCode, statsReset, startOver, panelPartners, panelCreators, panelPings, panelMedia, panelDiscord, seasonChanged, seasonDiscord, bugReport, galleryAdded,
   panelGiveaways,
 };

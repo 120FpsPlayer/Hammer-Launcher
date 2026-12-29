@@ -6,7 +6,7 @@
  */
 
 const installer = require('@xmcl/installer');
-const { isNetworkError } = require('./net');
+const { isNetworkError, inTime } = require('./net');
 const { isLegacy, legacyVersions } = require('./legacyfabric');
 
 const TTL = 10 * 60 * 1000;
@@ -42,7 +42,7 @@ async function reached(message, fn) {
 
 /** [{ id, type: 'release'|'snapshot'|…, releaseTime }] – newest first. */
 async function minecraftVersions({ snapshots = false } = {}) {
-  const list = await reached('Nie udało się pobrać listy wersji Minecrafta – sprawdź internet i spróbuj ponownie.', () => cached('mc', () => installer.getVersionList()));
+  const list = await reached('Nie udało się pobrać listy wersji Minecrafta – sprawdź internet i spróbuj ponownie.', () => cached('mc', () => installer.getVersionList({ fetch: inTime() })));
   return list.versions
     .filter((v) => v.type === 'release' || (snapshots && v.type === 'snapshot'))
     .map((v) => ({ id: v.id, type: v.type, releaseTime: v.releaseTime }));
@@ -72,13 +72,13 @@ const UA = { 'user-agent': 'Hammer-Launcher/1.0 (hammershop.pl)' };
  */
 async function forgeVersions(mc, { fetchFn = fetch } = {}) {
   const all = await cached('forge', async () => {
-    const res = await fetchFn(FORGE_METADATA, { headers: UA });
+    const res = await inTime(fetchFn)(FORGE_METADATA, { headers: UA });
     if (!res.ok) throw new Error(`Forge: HTTP ${res.status}`);
     return [...(await res.text()).matchAll(/<version>([^<]+)<\/version>/g)].map((m) => m[1]);
   });
   const promos = await cached('forge-promos', async () => {
     try {
-      const res = await fetchFn(FORGE_PROMOTIONS, { headers: UA });
+      const res = await inTime(fetchFn)(FORGE_PROMOTIONS, { headers: UA });
       return res.ok ? ((await res.json()).promos ?? {}) : {};
     } catch {
       return {};
@@ -95,7 +95,7 @@ async function forgeVersions(mc, { fetchFn = fetch } = {}) {
 
 async function neoForgeVersions(mc) {
   const all = await cached('neoforge', async () => {
-    const res = await fetch(NEOFORGE_VERSIONS, { headers: UA });
+    const res = await inTime()(NEOFORGE_VERSIONS, { headers: UA });
     if (!res.ok) throw new Error(`NeoForge: HTTP ${res.status}`);
     return (await res.json()).versions ?? [];
   });
@@ -115,9 +115,9 @@ async function loaderVersions(loader, mc) {
       case 'fabric':
         // before 1.14 Fabric is Legacy Fabric (legacyfabric.js)
         if (isLegacy(mc)) return cached(`legacyfabric:${mc}`, () => legacyVersions(mc));
-        return cached(`fabric:${mc}`, async () => (await installer.getLoaderArtifactListFor(mc)).map((a) => ({ version: a.loader.version, stable: a.loader.stable !== false })));
+        return cached(`fabric:${mc}`, async () => (await installer.getLoaderArtifactListFor(mc, { fetch: inTime() })).map((a) => ({ version: a.loader.version, stable: a.loader.stable !== false })));
       case 'quilt':
-        return cached(`quilt:${mc}`, async () => (await installer.getQuiltLoaderVersionsByMinecraft({ minecraftVersion: mc })).map((a) => ({ version: a.loader.version, stable: !/beta|pre|rc/i.test(a.loader.version) })));
+        return cached(`quilt:${mc}`, async () => (await installer.getQuiltLoaderVersionsByMinecraft({ minecraftVersion: mc, fetch: inTime() })).map((a) => ({ version: a.loader.version, stable: !/beta|pre|rc/i.test(a.loader.version) })));
       case 'neoforge':
         return cached(`neoforge:${mc}`, () => neoForgeVersions(mc));
       case 'forge':

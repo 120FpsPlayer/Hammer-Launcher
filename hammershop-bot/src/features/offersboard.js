@@ -29,7 +29,7 @@
 
 const crypto = require('node:crypto');
 const path = require('node:path');
-const { AttachmentBuilder, escapeMarkdown } = require('discord.js');
+const { AttachmentBuilder, ComponentType, escapeMarkdown } = require('discord.js');
 const config = require('../lib/config');
 const db = require('../lib/db');
 const hooks = require('../lib/hooks');
@@ -82,10 +82,11 @@ const today = (now) => {
 const midnight = (now) => Math.floor((now + shopLib().untilMidnight(now)) / 1000);
 const entryOf = (key) => shopLib().BUILT_IN.find((x) => x.key === key) ?? null;
 
-/** An offer in two lines: its name, badge and price, then what it gives (and its short line). */
-function offerLines(o) {
+/** An offer in two lines: its name, badge and price, then what it gives (and its short line). maxGives: a full card cuts it. */
+function offerLines(o, maxGives = Infinity) {
   const head = `> ${o.icon || '🎁'} **${clean(o.name, 40)}**${badgeOf(o.badge)} – **${money(o.price)}** ${o.billing === 'month' ? 'co miesiąc' : 'jednorazowo'}`;
-  const gives = offersLib().givesText(offersLib().givesOf(o));
+  const all = offersLib().givesText(offersLib().givesOf(o));
+  const gives = all.length > maxGives ? `${all.slice(0, maxGives).replace(/[\s,·–]*[^\s,·–]*$/, '')}…` : all;
   const second = [gives && escapeMarkdown(gives), o.line && `*${clean(o.line)}*`].filter(Boolean).join(' – ');
   return second ? `${head}\n> ${second}` : head;
 }
@@ -99,8 +100,37 @@ const KEPT = 'Potem nikt nowy już tego nie dostanie – zostaje tylko u tych, k
 
 // ───────────── The live card ─────────────
 
-/** „Dziś w Sklepie” – the card as it should read now (a Components V2 payload with its moving banner). */
+/**
+ * Discord takes 4000 characters of text in one message, all its parts together – a fuller card is refused, and the old one
+ * would stay on the channel for good. Room for the custom emojis' long ids is kept.
+ */
+const MAX_TEXT = 3900;
+/** What a full card says less of, step by step (the rest is „…i jeszcze N w launcherze”). */
+const ROOMS = Object.freeze([
+  { offers: MAX_OFFERS, editions: MAX_LIMITED },
+  { offers: MAX_OFFERS, editions: MAX_LIMITED, gives: 90 },
+  { offers: 3, editions: 4, gives: 90 },
+  { offers: 2, editions: 3, gives: 70 },
+  { offers: 1, editions: 1, gives: 50 },
+  { offers: 0, editions: 0 },
+]);
+/** Every character of text in a payload, all its text parts together. */
+function textLength(payload) {
+  const count = (c) => (Array.isArray(c) ? c.reduce((n, x) => n + count(x), 0) : !c || typeof c !== 'object' ? 0 : (c.type === ComponentType.TextDisplay ? String(c.content ?? '').length : 0) + count(c.components) + count(c.accessory));
+  return count((payload.components ?? []).map((c) => c.toJSON?.() ?? c));
+}
+
+/** „Dziś w Sklepie” – the card as it should read now (a Components V2 payload with its moving banner), as much as fits. */
 function boardPayload(guild, now = Date.now()) {
+  let payload;
+  for (const room of ROOMS) {
+    payload = drawBoard(guild, now, room);
+    if (textLength(payload) <= MAX_TEXT) break;
+  }
+  return payload;
+}
+
+function drawBoard(guild, now, room) {
   const shop = shopLib();
   const offers = offersLib();
   const E = (name) => e(guild, name);
@@ -142,8 +172,8 @@ function boardPayload(guild, now = Date.now()) {
   const editions = shop.limitedNow(now);
   if (editions.length) {
     c.addSeparatorComponents(divider());
-    const more = editions.length - MAX_LIMITED;
-    c.addTextDisplayComponents(T(`### ⏳ Edycje limitowane\n${editions.slice(0, MAX_LIMITED).map(limitedLine).join('\n')}${more > 0 ? `\n-# …i jeszcze ${more} w launcherze: **Sklep → „Limitowane”**` : ''}\n-# ${KEPT}`));
+    const more = editions.length - room.editions;
+    c.addTextDisplayComponents(T(`### ⏳ Edycje limitowane\n${[...editions.slice(0, room.editions).map(limitedLine), ...(more > 0 ? [`-# …i jeszcze ${more} w launcherze: **Sklep → „Limitowane”**`] : [])].join('\n')}\n-# ${KEPT}`));
   }
 
   // the offers on sale – the featured ones first
@@ -151,11 +181,14 @@ function boardPayload(guild, now = Date.now()) {
   const ordered = [...sale.filter((o) => o.featured), ...sale.filter((o) => !o.featured)];
   if (ordered.length) {
     c.addSeparatorComponents(divider());
-    const more = ordered.length - MAX_OFFERS;
+    const more = ordered.length - room.offers;
     c.addTextDisplayComponents(
       T(
-        `### ${E('gift')} Oferty\n${ordered.slice(0, MAX_OFFERS).map(offerLines).join('\n')}` +
-          (more > 0 ? `\n-# …i jeszcze ${more} w launcherze: **Sklep → „Hammer+ i młotki”**` : ''),
+        [
+          `### ${E('gift')} Oferty`,
+          ...ordered.slice(0, room.offers).map((o) => offerLines(o, room.gives)),
+          ...(more > 0 ? [`-# …i jeszcze ${more} w launcherze: **Sklep → „Hammer+ i młotki”**`] : []),
+        ].join('\n'),
       ),
     );
   }
@@ -520,6 +553,6 @@ async function syncAll(client, now = Date.now()) {
 hooks.every('offersBoard', TICK_MS, (client) => (profile.launcher ? syncAll(client) : null), FIRST_TICK_MS);
 
 module.exports = {
-  KEY, BANNERS, SETTLE_MS, NEWS_DAYS, MAX_NEWS, MAX_OFFERS, MAX_LIMITED, SHORT_MS,
+  KEY, BANNERS, SETTLE_MS, NEWS_DAYS, MAX_NEWS, MAX_OFFERS, MAX_LIMITED, MAX_TEXT, SHORT_MS, textLength,
   boardPayload, boardItem, newsPayload, lastDayPayload, snapshot, changes, announce, tellLastDay, keepBoard, tidy, sync, syncAll, bannerPath, bannerName,
 };

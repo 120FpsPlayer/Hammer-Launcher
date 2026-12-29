@@ -62,9 +62,16 @@ public final class GameTextures implements Platform.Textures {
 
     // ───────────── on a sheet ─────────────
 
+    /** A name without a namespace is the game's own; the item skins' have ours („hammerclient:item/sword_fire”). */
+    private static Identifier name(String id) {
+        int c = id.indexOf(':');
+        return c < 0 ? Identifier.withDefaultNamespace(id) : Identifier.fromNamespaceAndPath(id.substring(0, c), id.substring(c + 1));
+    }
+
     /** The picture of this name on one of the game's sheets, or null. */
-    private static TextureAtlasSprite sprite(String id) {
-        Identifier name = Identifier.withDefaultNamespace(id);
+    private static TextureAtlasSprite sprite(String full) {
+        Identifier name = name(full);
+        String id = name.getPath();
         if (id.startsWith("block/")) return on(0, name);
         if (id.startsWith("item/")) {
             //#if MC >= 1.21.11
@@ -144,7 +151,8 @@ public final class GameTextures implements Platform.Textures {
                     kept += levels[0].length * 4 / 3;
                 }
             } else {
-                Platform.Raw raw = file("minecraft:textures/" + id + ".png");
+                Identifier name = name(id);
+                Platform.Raw raw = file(name.getNamespace() + ":textures/" + name.getPath() + ".png");
                 if (raw != null && raw.argb().length <= 1 << 20) p = new Platform.Picture(raw.w(), raw.h() > raw.w() && raw.h() % raw.w() == 0 && id.startsWith("particle/") ? raw.w() : raw.h(), raw.w(), new int[][] {raw.argb()});
             }
         } catch (RuntimeException e) {
@@ -184,7 +192,7 @@ public final class GameTextures implements Platform.Textures {
         if (own == null) return false;
         int[][] show = levels == null ? own.levels() : levels;
         TextureAtlasSprite s = sprite(id);
-        if (s == null) return single(Identifier.withDefaultNamespace("textures/" + id + ".png"), show[0], own.rowW(), own.height());
+        if (s == null) return id.indexOf(':') < 0 && single(Identifier.withDefaultNamespace("textures/" + id + ".png"), show[0], own.rowW(), own.height());
         NativeImage[] images = memory(s);
         for (int i = 0; i < images.length && i < show.length; i++) {
             int w = images[i].getWidth(), h = images[i].getHeight();

@@ -182,6 +182,35 @@ test('one\'s own cape (Hammer+): only the cape layout, at most 512 KB – it goe
   assert.equal(fs.existsSync(capePng), false);
 });
 
+test('one\'s own cape picked while the game runs: the picture is there before the game is told to draw it', async () => {
+  const { s, instance, pick, launcherFile, capePng } = setup({ plus: true });
+  await s.plus.setCape('gold');
+  await s.launch(instance.id);
+  assert.deepEqual([launcherFile().cape, fs.existsSync(capePng)], ['gold', false]);
+  const first = png(128, 64);
+  pick(first);
+  const real = fs.renameSync;
+  let there = null;
+  fs.renameSync = (from, to) => {
+    if (String(to).endsWith('hammerclient-launcher.json')) there ??= fs.existsSync(capePng);
+    return real(from, to);
+  };
+  try {
+    await s.plus.pickCape();
+  } finally {
+    fs.renameSync = real;
+  }
+  assert.equal(there, true, 'the picture comes first');
+  assert.equal(launcherFile().cape, 'custom');
+  assert.ok(fs.readFileSync(capePng).equals(first));
+  const second = png(256, 128);
+  pick(second);
+  await s.plus.pickCape();
+  assert.ok(fs.readFileSync(capePng).equals(second), 'another picture reaches the same game');
+  s.games.stop(instance.id);
+  await s.afterSessions();
+});
+
 test('Kreator peleryny bought for młotki: works without Hammer+ – others see the design, one\'s own picture is still not bought', async () => {
   const { s, shop, play, launcherFile } = setup({ bought: ['design'] });
   const state = s.plus.capes();

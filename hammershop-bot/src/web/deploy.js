@@ -327,11 +327,45 @@ const same = (a, b) => {
   }
 };
 
+/**
+ * One file takes another's place in a single step: moved, not written over – a full disk (or a stop in the middle) never
+ * leaves a live file cut off. Another file system (data/ mounted apart) → copied beside it first, then moved.
+ */
+function swap(from, to) {
+  fs.mkdirSync(path.dirname(to), { recursive: true });
+  try {
+    fs.renameSync(from, to);
+  } catch (err) {
+    if (err.code !== 'EXDEV') throw err;
+    const beside = `${to}.new`;
+    try {
+      fs.copyFileSync(from, beside);
+      fs.renameSync(beside, to);
+    } catch (failed) {
+      fs.rmSync(beside, { force: true });
+      throw failed;
+    }
+  }
+}
+
+const SPARE_BYTES = 20 * 1024 * 1024; // left free beside the backup: the data files are written while the new code goes in
+/** Bytes free where the backup goes – Infinity when the system does not say. */
+function freeBytes(dir) {
+  try {
+    const s = fs.statfsSync(dir);
+    return s.blocks > 0 ? s.bavail * s.bsize : Infinity; // (some container file systems answer with zeros)
+  } catch {
+    return Infinity;
+  }
+}
+const mb = (bytes) => `${Math.ceil(bytes / 1024 / 1024)} MB`;
+
 let busy = false;
 
 /**
  * Downloads, checks and applies the commit `sha` (the one status() showed) → { commit, message, changed, added,
- * installed, warn }. The running bot is untouched unless every check passed. Restart is separate: restart().
+ * installed, warn }. The running bot is untouched unless every check passed; when a file cannot be put in place, those
+ * put before it are taken back – never half a version. Restart is separate: restart().
  */
 async function deploy({ sha, by = null, now = Date.now(), onStep = () => {} } = {}) {
   if (busy) throw problem(409, 'Wdrożenie już trwa – poczekaj na jego koniec.');
@@ -366,22 +400,50 @@ async function deploy({ sha, by = null, now = Date.now(), onStep = () => {} } = 
     const oldPkg = readJson(path.join(ROOT, 'package.json'));
     const changed = [];
     const added = [];
+    let need = SPARE_BYTES;
     for (const rel of files) {
       const live = path.join(ROOT, rel);
-      const next = path.join(stage, rel);
-      if (fs.existsSync(live)) {
-        if (same(live, next)) continue;
-        fs.mkdirSync(path.dirname(path.join(backup, rel)), { recursive: true });
-        fs.copyFileSync(live, path.join(backup, rel));
+      if (!fs.existsSync(live)) added.push(rel);
+      else if (!same(live, path.join(stage, rel))) {
         changed.push(rel);
-      } else added.push(rel);
+        need += fs.statSync(live).size;
+      }
+    }
+    const free = freeBytes(backup);
+    if (free < need) {
+      fs.rmSync(stage, { recursive: true, force: true });
+      throw problem(409, `Na dysku serwera jest za mało miejsca (wolne ${mb(free)}, potrzeba ${mb(need)}) – nic nie zmieniono, bot działa dalej jak był. Usuń stare instalatory w /admin → Wersje i spróbuj ponownie.`);
+    }
+    for (const rel of changed) {
+      fs.mkdirSync(path.dirname(path.join(backup, rel)), { recursive: true });
+      fs.copyFileSync(path.join(ROOT, rel), path.join(backup, rel));
     }
     const before = current();
     fs.writeFileSync(path.join(backup, 'manifest.json'), JSON.stringify({ from: before?.commit ?? null, fromMessage: before?.message ?? null, to: sha, at: now, changed, added }, null, 2));
-    for (const rel of [...changed, ...added]) {
-      const live = path.join(ROOT, rel);
-      fs.mkdirSync(path.dirname(live), { recursive: true });
-      fs.copyFileSync(path.join(stage, rel), live);
+    const placed = [];
+    try {
+      for (const rel of [...changed, ...added]) {
+        swap(path.join(stage, rel), path.join(ROOT, rel));
+        placed.push(rel);
+      }
+    } catch (err) {
+      // Half a version would not start after the next restart: what was put in goes out again.
+      const isNew = new Set(added);
+      const stuck = [];
+      for (const rel of placed.reverse()) {
+        try {
+          if (isNew.has(rel)) fs.rmSync(path.join(ROOT, rel), { force: true });
+          else swap(path.join(backup, rel), path.join(ROOT, rel));
+        } catch {
+          stuck.push(rel);
+        }
+      }
+      fs.rmSync(stage, { recursive: true, force: true });
+      if (!stuck.length) fs.rmSync(backup, { recursive: true, force: true }); // nothing was deployed, so there is nothing to „Cofnij”
+      const why = err.code === 'ENOSPC' ? 'na dysku serwera zabrakło miejsca' : err.message;
+      throw problem(500, stuck.length
+        ? `Nie udało się podmienić plików (${why}), a ${stuck.length} z nich nie dało się przywrócić – NIE restartuj bota, kliknij „Cofnij wdrożenie” albo wdróż jeszcze raz. Pliki: ${stuck.slice(0, 5).join(', ')}`
+        : `Nie udało się podmienić plików (${why}) – przywróciłem poprzednie, bot działa dalej jak był.`);
     }
 
     let installed = false;

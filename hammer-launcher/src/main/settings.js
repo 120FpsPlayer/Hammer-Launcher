@@ -2,13 +2,14 @@
 
 /** Launcher settings (settings.json). Every setting has a default, so new versions add settings safely. */
 
-const { readJson, writeJson } = require('./store');
+const { lookJson, writeJson } = require('./store');
 const { freeCapes } = require('./capes');
 const capeDesign = require('../renderer/js/capedesign');
 /** Capes everybody may wear – picking one of them needs no Hammer+ (capes.json → free). */
 const FREE_CAPES = freeCapes();
 const { idsOf } = require('./cosmetics');
 const { cleanEffects } = require('./gameeffects');
+const { cleanAt: cleanLookAt } = require('./gamelook');
 /** Dodatki na postać: the wings, hats and pets that exist (cosmetics.json). */
 const WINGS = idsOf('wings');
 const HATS = idsOf('hat');
@@ -100,6 +101,7 @@ const DEFAULT_SETTINGS = Object.freeze({
   cosmeticBack: '', // a backpack, a sword on the back…
   cosmeticAura: '', // an effect round the player
   // ── end of the wardrobe ──
+  gameLookAt: {}, // { sword: ms, … } – up to which pick of an item skin made in the game (Kuźnia stylów) the launcher knows (gamelook.js)
   gameEffects: {}, // Efekty (Hammer Client 3.0.3): { killfx: { at, on, set }, … } – what one sees on one's own screen, the same in the game's panel (gameeffects.js)
   cloudAuto: false, // cloud copy: fetch at start, send after each game session
   // Motywy launchera: the colours of the whole window and a moving background behind it (src/renderer/js/themes.js)
@@ -209,6 +211,7 @@ function sanitize(patch, base = DEFAULT_SETTINGS) {
   if (typeof patch.cosmeticTrail === 'string' && (!patch.cosmeticTrail || TRAILS.has(patch.cosmeticTrail))) out.cosmeticTrail = patch.cosmeticTrail;
   for (const [key, ids] of Object.entries(ITEM_SKINS)) if (typeof patch[key] === 'string' && (!patch[key] || ids.has(patch[key]))) out[key] = patch[key];
   if (patch.gameEffects && typeof patch.gameEffects === 'object') out.gameEffects = cleanEffects(patch.gameEffects);
+  if (patch.gameLookAt && typeof patch.gameLookAt === 'object') out.gameLookAt = cleanLookAt(patch.gameLookAt);
   if ('cosmeticHalo' in patch) out.cosmeticHalo = Boolean(patch.cosmeticHalo);
   if (typeof patch.cosmeticHaloStyle === 'string' && (!patch.cosmeticHaloStyle || HALOS.has(patch.cosmeticHaloStyle))) out.cosmeticHaloStyle = patch.cosmeticHaloStyle;
   for (const key of ['showSnapshots', 'discordRpc', 'musicInGame', 'specialServers', 'medalTipShown', 'gpuPreference', 'closeOnExit', 'autoBackup', 'cloudAuto', 'playSummary', 'modUpdateCheck', 'screenshotShareAsk', 'autoUpdate', 'startWithSystem', 'closeToTray', 'capeOn']) if (key in patch) out[key] = Boolean(patch[key]);
@@ -303,12 +306,32 @@ function migrate(raw) {
 }
 
 function createSettings(file) {
-  let current = { ...sanitize(migrate(readJson(file, {}))), settingsVersion: SETTINGS_VERSION };
+  const taken = (data) => ({ ...sanitize(migrate(data)), settingsVersion: SETTINGS_VERSION });
+  const first = lookJson(file, {});
+  let current = taken(first.data);
+  // The file is there and another program holds it: these are the standard settings, not the player's. Nothing is written
+  // over them – they are read as soon as the file is let go, and what was changed meanwhile goes on top.
+  let waiting = first.held ? {} : null;
+  const again = () => {
+    if (!waiting) return;
+    const { data, held } = lookJson(file, {}, 1);
+    if (held) return;
+    current = { ...sanitize(waiting, taken(data)), settingsVersion: SETTINGS_VERSION };
+    const changed = Object.keys(waiting).length > 0;
+    waiting = null;
+    try {
+      if (changed) writeJson(file, current);
+    } catch {
+      // (held again the next moment – the next change writes everything)
+    }
+  };
   return {
-    get: () => structuredClone(current),
+    get: () => (again(), structuredClone(current)),
     set(patch) {
+      again();
       current = { ...sanitize(patch ?? {}, current), settingsVersion: SETTINGS_VERSION };
-      writeJson(file, current);
+      if (waiting) waiting = { ...waiting, ...patch };
+      else writeJson(file, current);
       return structuredClone(current);
     },
   };

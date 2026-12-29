@@ -297,7 +297,10 @@ function limited(req, bucket, max, windowMs = 60_000) {
   const key = `${bucket}:${ip}`;
   const now = Date.now();
   const times = (hits.get(key)?.times ?? []).filter((t) => now - t < windowMs);
-  times.push(now);
+  // A refused request is not counted: many players share one address (a mobile network, a school) – counting what was
+  // refused too kept the whole address out for as long as they kept asking, instead of only what was over the limit.
+  const over = times.length >= max;
+  if (!over) times.push(now);
   hits.set(key, { times, windowMs });
   // Addresses whose window has passed are forgotten once a minute – and at once when there are a great many. Never
   // everyone's counters at one go: that would lift every limit at the busiest moment.
@@ -309,7 +312,7 @@ function limited(req, bucket, max, windowMs = 60_000) {
       hits.delete(k); // still too many (an attack from very many addresses): the ones that came first go
     }
   }
-  return times.length > max;
+  return over;
 }
 
 /** A file → the answer. A download the visitor broke off closes the file (it would stay open until the restart). */
@@ -522,6 +525,28 @@ async function settle(order, session, { fresh = false } = {}) {
   return order;
 }
 
+/**
+ * One code – one payment page of a buyer: before a new page is opened with a code, the buyer's own unpaid pages that hold
+ * the same code are closed at Stripe (they came back and started again). One that was paid meanwhile is settled, so the
+ * code counts as used; one that cannot be closed now (being paid, being opened, Stripe does not answer) goes on holding
+ * the code, and codes.quote({ buying }) refuses the second page.
+ */
+const OPENING_MS = 60_000; // an order without a payment page after this long never got one (Stripe is asked for 15 s at most)
+async function freeCode(userId, codeRaw, now = Date.now()) {
+  const code = codes.normalize(codeRaw);
+  if (!code || !codes.isLimited(codes.findPromo(code))) return; // a code without any limit may stand on several pages at once
+  for (const { orderId } of codes.heldBy(code, now).filter((h) => h.userId === userId)) {
+    const order = store.getOrder(orderId);
+    if (!order.stripe_id) {
+      if (now - order.created * 1000 > OPENING_MS) store.updateOrder(orderId, { status: 'failed', note: 'payment page never opened' });
+      continue;
+    }
+    // (refused: it is not open any more – paid, or its hour is over; reading it back says which)
+    const session = await stripe.expireCheckout(order.stripe_id).catch(() => stripe.getCheckout(order.stripe_id).catch(() => null));
+    if (session) await settle(store.getOrder(orderId), session, { fresh: true });
+  }
+}
+
 async function checkout(req, res, user) {
   if (!paymentsReady()) return fail(res, 503, 'Płatności nie są jeszcze uruchomione. Nic nie zostało pobrane.');
   if (limited(req, 'checkout', 10)) return fail(res, 429, 'Zbyt wiele prób – odczekaj minutę i spróbuj ponownie.');
@@ -588,7 +613,8 @@ async function checkoutPlus(res, user, body, requestId) {
   // A promo / creator code: checked again here (the window's price is only a preview) – the same rules as plus/promo.
   let promo = null;
   if (String(body.promo ?? '').trim()) {
-    const q = codes.quote(body.promo, plan, user.id, { currency, mc: account.mc });
+    await freeCode(user.id, body.promo);
+    const q = codes.quote(body.promo, plan, user.id, { currency, mc: account.mc, buying: true });
     if (q.error) return fail(res, 409, `${q.error} Nic nie zostało pobrane.`);
     promo = { code: q.code, discount: q.discount, kind: q.promo.kind, label: q.label, ...(q.creator && { creator: q.creator }) };
   }
@@ -634,6 +660,7 @@ async function checkoutHammers(who, body = {}) {
   if (again?.status === 'pending' && again.url) return { url: again.url, order: again.id };
   const currency = hooks.currency();
   // A promo / creator code typed in the launcher: checked again here – the same rules as shop/promo.
+  await freeCode(userId, body.promo);
   const { pack, hammers, promo, amount } = shop.packOrder(body.pack, who, { promoCode: body.promo, currency });
   const name = `${pack.hammers} młotków – ${hammers.nick}`;
   const items = [{ id: `hammers:${pack.id}`, name, price: amount, quantity: 1, productId: null, variant: null, eta: 'Od razu po płatności' }];
@@ -651,7 +678,7 @@ async function checkoutHammers(who, body = {}) {
   } catch (err) {
     store.updateOrder(order.id, { status: 'failed', note: err.message });
     console.warn(`[web] płatność ${order.id}:`, err.message);
-    throw Object.assign(new Error(err.status === 401 ? `Płatności nie są jeszcze poprawnie skonfigurowane – skontaktuj się z ${config.brand.name}.` : 'Nie udało się otworzyć strony płatności. Spróbuj ponownie.'), { status: 502 });
+    throw Object.assign(new Error(err.status === 401 ? `Płatności nie są jeszcze poprawnie skonfigurowane – skontaktuj się z ${config.brand.name}.` : 'Nie udało się otworzyć strony płatności. Spróbuj ponownie.'), { status: 409 }); // (not a 5xx: src/web/offerpay.js payFailed)
   }
 }
 
@@ -702,6 +729,7 @@ const offerPay = offerPayLib.create({
   // Hammer+ in the launcher needs no Discord sign-in (the buyer is the Minecraft account signed in there).
   plansOnSale: () => plusLib.ready() && paymentsReady() && store.plusPlans().length > 0,
   settle: (order, session, opts) => settle(order, session, opts),
+  freeCode: (userId, code) => freeCode(userId, code),
   plus: () => hooks.plus,
   log: (text, opts) => botLog(text, opts),
   returnPath: () => pages.pathOf('mlotki'),
@@ -1071,7 +1099,7 @@ async function handle(req, res) {
   }
   const p = url.pathname;
   // Hammer Launcher: featured servers, Hammer+ cloud sync and capes (src/web/launcher.js).
-  if (p.startsWith(launcher.PREFIX)) return launcher.api(req, res, url, { send, fail, limited, featured: (asked) => hooks.featured(asked), publicUrl: () => web().publicUrl, ip: clientIp, plusOf: (mc) => Boolean(hooks.plus?.running?.(mc)), plusUntil, freshCode: (mc, exp) => hooks.plus?.freshCode?.(mc, exp) ?? null, plusHold: (payload, discord) => hooks.plus?.hold?.(payload, discord) ?? 'offline', plusRelease: (payload) => hooks.plus?.release?.(payload), welcome: launcherWelcome, shopPay, bugReport: (report, file) => hooks.bugReport?.(report, file) ?? null, galleryAdded: (picture) => hooks.galleryAdded?.(picture), chatReported: (entry) => hooks.chatReported?.(entry), profileChanged,
+  if (p.startsWith(launcher.PREFIX)) return launcher.api(req, res, url, { send, fail, limited, featured: (asked) => hooks.featured(asked), publicUrl: () => web().publicUrl, ip: clientIp, plusOf: (mc) => Boolean(hooks.plus?.running?.(mc)), plusHolders: () => hooks.plus?.holders?.() ?? new Map(), plusUntil, freshCode: (mc, exp) => hooks.plus?.freshCode?.(mc, exp) ?? null, plusHold: (payload, discord) => hooks.plus?.hold?.(payload, discord) ?? 'offline', plusRelease: (payload) => hooks.plus?.release?.(payload), welcome: launcherWelcome, shopPay, bugReport: (report, file) => hooks.bugReport?.(report, file) ?? null, galleryAdded: (picture) => hooks.galleryAdded?.(picture), chatReported: (entry) => hooks.chatReported?.(entry), profileChanged,
     // „Kod-prezent” (src/web/giftcodes.js): its Hammer+ from the bot's server, and one line for the log and the „Dziennik zmian”.
     giftPlus: (args) => (hooks.plus?.gift ? hooks.plus.gift(args) : null), giftUsed: (text) => botLog(text, { coin: true }),
     serverNamed: (text) => botLog(text) }); // „Mój serwer” got its name (src/web/serveraddress.js)

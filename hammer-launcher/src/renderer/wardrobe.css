@@ -26,6 +26,7 @@
 button.wd-status{padding:5px 11px;border-radius:11px;color:var(--accent-hi);background:rgba(var(--glow),.16);border:1px solid rgba(var(--glow),.4)}
 button.wd-status:hover{background:rgba(var(--glow),.26)}
 .wd-search{position:relative;flex:0 1 152px;min-width:120px;display:block}
+.shop-panel .wd-search{flex:0 0 194px} /* („Szukaj w katalogu…” whole – the catalogue has the room) */
 .wd-search svg.i{position:absolute;left:11px;top:50%;width:15px;height:15px;margin-top:-7.5px;color:var(--muted);pointer-events:none}
 .wd-search-input{width:100%;height:34px;padding:0 10px 0 33px;border-radius:12px;font-size:12.5px;color:var(--text);background:rgba(var(--g-foot),.42);border:1px solid rgba(var(--g-edge),.22);box-shadow:inset 0 1px 4px rgba(0,0,0,.4)}
 .wd-search-input:focus{outline:none;border-color:var(--accent-hi)}
@@ -614,3 +615,12 @@ button.sn-slot{cursor:pointer}
 }
 :root.fx-hold :is(.sn-prize-pic,.sn-slot.open,.sn-got-rays,.sn-mini-wait){animation-play-state:paused}
 @media (prefers-reduced-motion:reduce){.sn-prize-pic,.sn-slot.open,.sn-got-rays,.sn-mini-wait,.rf-page.struck>*{animation:none}.sn-got-flash,.sn-page.took:after{display:none}}
+
+/* An almost square or an upright window (an old 5 : 4 monitor, a screen on its side): no room between the figures – the plates stand under them. */
+@media (max-aspect-ratio:7/5){
+  .shop-podium.left .shop-plate,.shop-podium.right .shop-plate{transform:translate(-50%,10px);padding:7px 13px 8px}
+  .shop-podium.left .shop-plate b,.shop-podium.right .shop-plate b{font-size:12.5px;max-width:15ch}
+}
+@media (max-aspect-ratio:1/1){
+  .rf-plate.left,.rf-plate.right{transform:translate(-50%,14px)}
+}

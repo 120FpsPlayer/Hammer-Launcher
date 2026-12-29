@@ -250,7 +250,7 @@ public final class Chats {
     public static void tick() {
         for (Runnable r = DONE.poll(); r != null; r = DONE.poll()) r.run();
         boolean want = Friends.enabled();
-        if (want && !running && status != Status.DISABLED) start();
+        if (want && !running && mayAsk(System.currentTimeMillis())) start();
         else if (!want && status != Status.OFF) {
             stop();
             clear();
@@ -261,10 +261,18 @@ public final class Chats {
         }
     }
 
+    /** A chat that was switched off for the account may be on again (in the launcher, on another computer): looked at once a minute. */
+    static final long ASK_AGAIN_MS = 60_000;
+    private static long offAt;
+
+    static boolean mayAsk(long now) {
+        return status != Status.DISABLED || now - offAt >= ASK_AGAIN_MS || now < offAt;
+    }
+
     private static void start() {
         running = true;
         int mine = ++run;
-        if (status != Status.ON) status = Status.CONNECTING;
+        if (status != Status.ON && status != Status.DISABLED) status = Status.CONNECTING; // (still off until the website says otherwise)
         Thread t = new Thread(() -> ask(mine), "Hammer Chat");
         t.setDaemon(true); // (never keeps the game from closing)
         t.start();
@@ -321,7 +329,7 @@ public final class Chats {
     /** One lost question is nothing to show – the next one comes in a moment. */
     private static void trouble(int mine, Status what, int fails) {
         DONE.add(() -> {
-            if (mine != run || (status == Status.ON && what == Status.OFFLINE && fails < 2)) return;
+            if (mine != run || (status == Status.ON && what == Status.OFFLINE && fails < 2) || status == Status.DISABLED) return;
             status = what;
             changes++;
         });
@@ -335,6 +343,7 @@ public final class Chats {
         if (flag(o, "off")) {
             clear();
             status = Status.DISABLED;
+            offAt = System.currentTimeMillis();
             running = false;
             return;
         }
@@ -612,6 +621,7 @@ public final class Chats {
             stop();
             clear();
             status = on ? Status.OFF : Status.DISABLED; // (OFF: the next tick asks from the start)
+            offAt = System.currentTimeMillis();
         });
     }
 

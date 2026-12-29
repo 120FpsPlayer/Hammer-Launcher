@@ -35,7 +35,7 @@ const { createWebServer } = require('../src/web/server');
 const person = (id, name) => ({ id, username: name.toLowerCase(), global_name: name, avatar: null });
 const OWNER = person('1', 'Szef');
 const ADMIN = person('200000000000000041', 'Pomocnik');
-const MC = { Steve: '8667ba71b85a4004af54457a9734eed7', Alex: '6ab4317889fd490597f60f67d9d76fd9', Notch: '069a79f444e94726a5befca90e38aaf5', Jeb: '853c80ef3c3749fdaa49938b674adae6', Grumm: 'b6f3c1d2e4a54b7c9d8e0f1a2b3c4d5e', Kaz: '4b1d0e7a9c2f4e3b8a6d5c4b3a291807' };
+const MC = { Steve: '8667ba71b85a4004af54457a9734eed7', Alex: '6ab4317889fd490597f60f67d9d76fd9', Notch: '069a79f444e94726a5befca90e38aaf5', Jeb: '853c80ef3c3749fdaa49938b674adae6', Grumm: 'b6f3c1d2e4a54b7c9d8e0f1a2b3c4d5e', Kaz: '4b1d0e7a9c2f4e3b8a6d5c4b3a291807', Cennik: '5c2e1f8b0d3a4f4c9b7e6d5c4b3a2918' };
 const plusRunning = new Set();
 
 let fakes;
@@ -759,4 +759,19 @@ test('the /mlotki page is served, and what the shop keeps survives a restart of 
   assert.equal(shop.balanceOf(MC.Jeb), before.jeb);
   assert.deepEqual(shop.walletRow(MC.Steve).owned.map((o) => o.key), before.steve.owned.map((o) => o.key));
   assert.equal(codes.cosmeticUntil(MC.Steve, 'wings', 'angel'), 0);
+});
+
+test('buying says the price the player saw: dearer meanwhile – nothing is taken, cheaper – the lower price', async () => {
+  // The launcher says the price the player saw: dearer meanwhile (midnight ended „Okazja dnia”) → nothing is taken before
+  // they saw the new one; cheaper → the lower price; no price (an older launcher) → as always.
+  const buyAt = (nick, key, price) => call('POST', '/api/launcher/shop/buy', { body: { key, price }, headers: sessionOf(nick) });
+  give('Cennik', 2000);
+  const wizard = entry(ok(await shopOf('Cennik')).shop, 'hat/wizard').price;
+  refused(await buyAt('Cennik', 'hat/wizard', wizard - 1), 409, new RegExp(`^Cena się zmieniła – teraz to ${wizard} młot(ki|ków)\\. Sprawdź i kup jeszcze raz\\.$`));
+  assert.equal(shop.balanceOf(MC.Cennik), 2000, 'nothing taken');
+  assert.equal(ok(await buyAt('Cennik', 'hat/wizard', wizard + 50)).bought.price, wizard);
+  assert.equal(shop.balanceOf(MC.Cennik), 2000 - wizard);
+  const santa = entry(ok(await shopOf('Cennik')).shop, 'hat/santa').price;
+  assert.equal(ok(await buyAt('Cennik', 'hat/santa', santa)).bought.price, santa);
+  assert.equal(ok(await buyAt('Cennik', 'hat/tophat', 'x')).bought.key, 'hat/tophat', 'nonsense is like no price');
 });

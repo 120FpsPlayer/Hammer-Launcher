@@ -44,6 +44,7 @@ public final class ServerMemory {
             });
         } catch (Exception e) {
             Log.warn("Nie udało się wczytać ulubionych serwerów – zaczynam od pustej listy", e);
+            Json.keepBroken(file); // the next save would replace it for good
         }
     }
 

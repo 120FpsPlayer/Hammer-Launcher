@@ -576,6 +576,9 @@ async function installPlanned({ content, modrinth, instance, mods, onProgress })
   return result;
 }
 
+// „Arc” is two things: a card of its own (A380, B580, Pro A60) and the graphics inside the Core Ultra processors
+// („Arc(TM) Graphics”, „Arc(TM) 140V GPU”) – those are the weak card of a laptop that has a GeForce beside them.
+const ARC_INSIDE = /\barc\b(?!.*\b[ab]\d{2,3}m?\b)/;
 const plainId = (s) => String(s ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
 let oursById = null;
 /** Is this installed mod one the launcher gives (the performance mods, Iris, „Ulepszenia gry”)? */
@@ -682,6 +685,7 @@ function classifyGpu(names) {
     const s = String(name ?? '').toLowerCase().replace(/\((r|tm)\)/g, '');
     if (!s.trim()) return 'unknown';
     if (/swiftshader|llvmpipe|softpipe|basic render|software rasterizer/.test(s)) return 'software';
+    if (ARC_INSIDE.test(s)) return 'integrated';
     if (/rtx\s*a?[2-9]\d{3}|gtx\s*1[06][78]0|rx\s*(5[67]\d\d|[679]\d{3})|\barc\b.*\b[ab][57]\d{2}\b|apple m\d.*(pro|max|ultra)/.test(s)) return 'highend';
     if (/geforce|nvidia|quadro|radeon\s*(rx|pro|r[579]|hd)|\barc\b|apple m\d/.test(s)) return 'dedicated';
     if (/intel|radeon|\bamd\b|mali|adreno|powervr|vega|iris|uhd|hd graphics/.test(s)) return 'integrated';

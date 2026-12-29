@@ -53,17 +53,29 @@ function motdText(d) {
 
 const MAX_ANSWER = 1024 * 1024; // a status with a favicon is tens of kilobytes
 
-async function resolveTarget(address) {
+/**
+ * How long the SRV record is waited for. Some routers and resolvers drop such questions without a word, and Node then asks for
+ * half a minute – while the server itself would have answered at once.
+ */
+const SRV_MS = 2500; // (a line with a ping of half a second still gets its answer through)
+const srvOf = (name) => new dns.Resolver({ timeout: SRV_MS, tries: 1 }).resolveSrv(name);
+/** …and never longer than that, whatever the resolver makes of its own limit. */
+function inTime(promise, ms) {
+  let timer;
+  return Promise.race([promise, new Promise((_, reject) => (timer = setTimeout(reject, ms, new Error('SRV: no answer'))))]).finally(() => clearTimeout(timer));
+}
+
+async function resolveTarget(address, { resolveSrv = srvOf, srvMs = SRV_MS } = {}) {
   const m = /^\s*([^:\s]+)(?::(\d{1,5}))?\s*$/.exec(String(address ?? ''));
   if (!m) throw new Error('Nieprawidłowy adres serwera.');
   const host = m[1];
   if (m[2] && !(Number(m[2]) >= 1 && Number(m[2]) <= 65535)) throw new Error('Nieprawidłowy adres serwera.');
   if (m[2]) return { host, port: Number(m[2]), shownHost: host };
   try {
-    const [srv] = await dns.resolveSrv(`_minecraft._tcp.${host}`);
+    const [srv] = await inTime(resolveSrv(`_minecraft._tcp.${host}`), srvMs);
     if (srv) return { host: srv.name, port: srv.port, shownHost: host };
   } catch {
-    // no SRV record – the default port
+    // no SRV record (or nobody who tells) – the default port
   }
   return { host, port: 25565, shownHost: host };
 }
@@ -74,10 +86,10 @@ async function resolveTarget(address) {
  * gets no answer by the name it leads to, as joining does: playit.gg finds a server by its own name only, so „Mój serwer”
  * under moj-survival.hammerclient.com looked offline.
  */
-async function ping(address, { timeout = 5000, protocol = 767 } = {}) {
+async function ping(address, { timeout = 5000, protocol = 767, resolveSrv, srvMs } = {}) {
   let target;
   try {
-    target = await resolveTarget(address);
+    target = await resolveTarget(address, { resolveSrv, srvMs });
   } catch (err) {
     return { online: false, error: err.message };
   }
@@ -88,7 +100,7 @@ async function ping(address, { timeout = 5000, protocol = 767 } = {}) {
 /** One connection: the question and its answer. */
 function ask(target, { timeout, protocol }) {
   return new Promise((resolve) => {
-    const started = Date.now();
+    let asked = 0; // when the question left – connecting has taken a round trip of its own, and the game's list does not count it
     const socket = net.createConnection({ host: target.host, port: target.port });
     let data = Buffer.alloc(0);
     const done = (result) => {
@@ -104,6 +116,7 @@ function ask(target, { timeout, protocol }) {
     socket.on('connect', () => {
       const port = Buffer.alloc(2);
       port.writeUInt16BE(target.port);
+      asked = Date.now();
       socket.write(packet(0x00, varInt(protocol), mcString(target.shownHost), port, varInt(1)));
       socket.write(packet(0x00));
     });
@@ -119,7 +132,7 @@ function ask(target, { timeout, protocol }) {
         const json = JSON.parse(data.subarray(start, start + strLen.value).toString('utf8'));
         done({
           online: true,
-          latency: Date.now() - started,
+          latency: Date.now() - asked,
           version: json.version?.name ?? null,
           protocol: json.version?.protocol ?? null,
           players: { online: json.players?.online ?? 0, max: json.players?.max ?? 0, sample: (json.players?.sample ?? []).map((p) => p.name).slice(0, 12) },

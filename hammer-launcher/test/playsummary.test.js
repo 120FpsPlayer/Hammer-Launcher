@@ -48,6 +48,10 @@ test('play summary: how long, the total in the instance and the screenshots take
   assert.deepEqual(summary.screenshots.shots.map((s) => s.file), ['ostatni.png', 'drugi.jpg', 'pierwszy.png'], 'newest first');
   assert.match(summary.screenshots.shots[0].url, /^file:\/\/.*screenshots\/ostatni\.png$/);
 
+  // The computer slept in the middle: an hour was played, and the pictures from before the sleep are of this session too.
+  const slept = summarize({ instance, state: 'exited', playedMs: 5 * MIN, lastedMs: 72 * MIN, endedAt: END });
+  assert.deepEqual([slept.playedMs, slept.screenshots.count], [5 * MIN, 3]);
+
   // Many screenshots: all are counted, a few are shown.
   for (let n = 0; n < 9; n += 1) shot(instance, `seria-${n}.png`, END - (40 + n) * MIN);
   const many = sessionScreenshots(instance, { from: END - 72 * MIN, to: END });

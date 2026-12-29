@@ -152,6 +152,7 @@ public final class StyleForge extends Module {
     public static boolean can(Styles208Things.Thing t, Platform p) {
         return switch (t.stage()) {
             case SPARKS -> p.supports(Platform.Feature.STYLE_PARTICLES);
+            case SKIN -> p.supports(Platform.Feature.STYLE_HANDS); // (1.8.9 draws no item skins)
             default -> p.supports(Platform.Feature.STYLES);
         };
     }

@@ -330,6 +330,18 @@ const claimable = (guildId, userId) =>
     .filter((g) => g.ended && g.winners.includes(userId) && !g.claims?.[userId] && winnerState(g, userId) !== 'rerolled' && !foreverOnly(g, userId))
     .sort((a, b) => b.endsAt - a.endsAt);
 
+/**
+ * The Hammer+ of a win: added to the time the account still has, like a purchase, a gift code or a contest prize –
+ * counted from today, a winner whose Hammer+ ran longer got nothing at all. Once per win (`key`), whatever route asks.
+ * → { code, record } | null (the account has Hammer+ forever: nothing to add)
+ */
+function winPlus(guildId, key, args) {
+  const got = hammerplus.grantOnce(guildId, { ...args, source: 'giveaway', ref: `${key}:plus` });
+  if (got.had) return null;
+  if (!got.code) throw new Error('Kod był już wystawiony wcześniej – launcher pobierze go sam.');
+  return got;
+}
+
 /** The paid młotki onto the disk at once – the wallet first, the claim record after (see hammersKey). */
 function flushShop() {
   try {
@@ -346,7 +358,7 @@ async function claimHammers({ gw, guildId, userId, nick, botId, channelId, now, 
   if (!giveaways.hammersReady()) return report('no-shop');
   let parts = partsOf(gw);
   // Hammer+ forever: the Hammer+ beside the młotki is left out – it would give them nothing (no code, nothing for the team).
-  const plusSkipped = ['plus', 'plus-unknown'].includes(parts.prize.kind) && Boolean(giveaways.foreverOf(guildId, userId));
+  let plusSkipped = ['plus', 'plus-unknown'].includes(parts.prize.kind) && Boolean(giveaways.foreverOf(guildId, userId));
   if (plusSkipped) parts = { ...parts, plus: null, rest: null };
   // The button under the winners' card pays młotki only – a code or the team's part needs the ticket.
   if (button && (parts.plus !== null || parts.rest)) return { result: 'ticket', gw, why: 'more' };
@@ -380,7 +392,8 @@ async function claimHammers({ gw, guildId, userId, nick, botId, channelId, now, 
   let rest = parts.rest;
   if (parts.plus !== null) {
     try {
-      issued = hammerplus.grantKnown(guildId, { ...got, days: parts.plus, by: botId, source: 'giveaway', discordId: userId, now });
+      issued = winPlus(guildId, hammersKey(guildId, gw, userId), { ...got, days: parts.plus, by: botId, discordId: userId, now });
+      if (!issued) plusSkipped = true; // the account they named has Hammer+ forever
     } catch (err) {
       console.error(`[giveaway] Hammer+ z ${gw.id} dla ${userId}:`, err.message);
       rest = 'no-key'; // the młotki are in – the code is the team's now
@@ -454,8 +467,8 @@ async function claimRewards({ gw, guildId, userId, nick, botId, channelId, now, 
       continue;
     }
     try {
-      issued = hammerplus.grantKnown(guildId, { ...got, days: part.days, by: botId, source: 'giveaway', discordId: userId, now });
-      done.push({ ...row, status: 'granted', codeId: issued.record.id });
+      issued = winPlus(guildId, hammersKey(guildId, gw, userId), { ...got, days: part.days, by: botId, discordId: userId, now });
+      done.push(issued ? { ...row, status: 'granted', codeId: issued.record.id } : { ...row, status: 'had' });
     } catch (err) {
       console.error(`[giveaway] Hammer+ z ${gw.id} dla ${userId}:`, err.message);
       done.push({ ...row, status: 'team', reason: err.message });
@@ -542,7 +555,9 @@ async function claim({ guildId, userId, giveawayId, nick, botId = null, channelI
       return { result: 'bad-nick', gw, error: err.message };
     }
     if (gw.claims?.[userId]) return { result: 'already', gw, claim: gw.claims[userId] }; // claimed in the meantime
-    const { code, record } = hammerplus.grantKnown(guildId, { ...account, days: prize.days, by: botId, source: 'giveaway', discordId: userId, now });
+    const issued = winPlus(guildId, hammersKey(guildId, gw, userId), { ...account, days: prize.days, by: botId, discordId: userId, now });
+    if (!issued) return { result: 'forever', gw }; // the account they named has Hammer+ forever – another nick may be given
+    const { code, record } = issued;
     recordClaim(gw, userId, { status: 'granted', at: now, ticket: channelId, codeId: record.id, nick: record.nick, days: prize.days });
     return { result: 'granted', gw, code, record, days: prize.days };
   } finally {

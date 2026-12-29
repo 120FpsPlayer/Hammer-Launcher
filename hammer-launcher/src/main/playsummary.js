@@ -28,13 +28,13 @@ function sessionScreenshots(instance, { from, to }) {
  * The summary of a session, or null when there is nothing to show.
  *   instance        the instance as it is after the session (playTimeMs already counts it)
  *   state           how the game ended: 'exited' | 'crashed'
- *   playedMs        how long the session lasted; endedAt – when it ended
+ *   playedMs        how long was played; lastedMs – from the start to the end, a sleep of the computer included; endedAt – when it ended
  *   benchmark       the session was an FPS test
  *   enabled         the setting „Podsumowanie po grze”
  *   suggestBenchmark  the instance can run the FPS test and never has
  * Returns { instanceId, name, playedMs, totalMs, endedAt, screenshots: { count, shots }, suggestBenchmark }.
  */
-function summarize({ instance, state, playedMs, endedAt = Date.now(), benchmark = false, enabled = true, suggestBenchmark = false } = {}) {
+function summarize({ instance, state, playedMs, lastedMs = playedMs, endedAt = Date.now(), benchmark = false, enabled = true, suggestBenchmark = false } = {}) {
   if (!instance || !worthShowing({ state, playedMs, benchmark, enabled })) return null;
   return {
     instanceId: instance.id,
@@ -42,7 +42,7 @@ function summarize({ instance, state, playedMs, endedAt = Date.now(), benchmark 
     playedMs,
     totalMs: Math.max(playedMs, instance.playTimeMs ?? 0),
     endedAt,
-    screenshots: sessionScreenshots(instance, { from: endedAt - playedMs, to: endedAt }),
+    screenshots: sessionScreenshots(instance, { from: endedAt - lastedMs, to: endedAt }),
     suggestBenchmark: Boolean(suggestBenchmark),
   };
 }

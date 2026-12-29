@@ -28,6 +28,11 @@
   let open = 'killfx';
   let data = null; // { effects, pictures, picked, plus } as last heard
   /** The main process told about a change made in the game (or another window of the page asked): the open page draws itself again. */
+  // An item skin put on in the game's „Kuźnia stylów”: the Szafa and the figure on every page wear it at once.
+  api.on?.('look:changed', () => {
+    HS.bus.emit('looks');
+    HS.bus.emit('codes');
+  });
   api.on?.('effects:changed', (state) => {
     if (!Array.isArray(state?.effects)) return;
     data = state;

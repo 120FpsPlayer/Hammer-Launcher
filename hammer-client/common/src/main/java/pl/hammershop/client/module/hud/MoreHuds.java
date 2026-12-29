@@ -1,5 +1,6 @@
 package pl.hammershop.client.module.hud;
 
+import pl.hammershop.client.Hammer;
 import pl.hammershop.client.api.Game;
 import pl.hammershop.client.core.Fmt;
 import pl.hammershop.client.core.Lang;
@@ -183,8 +184,9 @@ public final class MoreHuds {
             long x = (long) Math.floor(g.x());
             long z = (long) Math.floor(g.z());
             String dim = g.dimension();
-            if (dim.equals("minecraft:the_nether")) out.add(line(hud("overworld"), x * 8 + " " + z * 8));
-            else if (dim.equals("minecraft:overworld") || editor) out.add(line(hud("nether"), Math.floorDiv(x, 8L) + " " + Math.floorDiv(z, 8L)));
+            boolean hidden = Hammer.streamerCoords(); // (times eight and the place is there again)
+            if (dim.equals("minecraft:the_nether")) out.add(line(hud("overworld"), hidden ? Lang.t("streamer.hidden") : x * 8 + " " + z * 8));
+            else if (dim.equals("minecraft:overworld") || editor) out.add(line(hud("nether"), hidden ? Lang.t("streamer.hidden") : Math.floorDiv(x, 8L) + " " + Math.floorDiv(z, 8L)));
         }
     }
 
@@ -201,7 +203,8 @@ public final class MoreHuds {
         protected void lines(Game g, boolean editor, List<String[]> out) {
             long x = (long) Math.floor(g.x());
             long z = (long) Math.floor(g.z());
-            out.add(line("Chunk", Math.floorDiv(x, 16L) + " " + Math.floorDiv(z, 16L)));
+            // (the place inside the chunk alone says nothing about where that chunk is)
+            out.add(line("Chunk", Hammer.streamerCoords() ? Lang.t("streamer.hidden") : Math.floorDiv(x, 16L) + " " + Math.floorDiv(z, 16L)));
             if (inside.on()) out.add(line(hud("in_chunk"), Math.floorMod(x, 16L) + " " + Math.floorMod(z, 16L)));
         }
     }

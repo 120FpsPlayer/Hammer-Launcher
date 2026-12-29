@@ -188,6 +188,10 @@ public final class FakePlatform implements Platform, Game {
         Java2DGfx.put(name, b);
         return true;
     }
+    /** The blocks of the pretend world for the maps ({@link Platform#block}); null = no chunk is loaded. */
+    public Land land;
+    public interface Land { int at(int x, int y, int z); }
+    public int block(int x, int y, int z) { return land == null ? UNLOADED : land.at(x, y, z); }
     public final java.util.Set<Integer> dead = new java.util.HashSet<>();
     public float turned;
     public float health = 18;

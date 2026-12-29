@@ -55,6 +55,7 @@ public final class Todo {
             }
         } catch (Exception e) {
             Log.warn("Nie udało się wczytać listy zadań – zaczynam od pustej", e);
+            Json.keepBroken(file); // the next save would replace it for good
         }
     }
 

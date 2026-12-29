@@ -25,7 +25,7 @@ public final class Styles208Paint {
      * guard. u, v: the place in the picture, 0 … 1 from the upper left.
      */
     private static int role(Styles208Things.Thing thing, Styles208Things.Layout layout, int argb, float u, float v) {
-        if (layout != Styles208Things.Layout.ITEM || !(thing.blade() || thing.id().equals("tools"))) return STYLE;
+        if (layout != Styles208Things.Layout.ITEM || !(thing.blade() || thing.group().equals("tools"))) return STYLE;
         float along = (u + 1 - v) / 2;
         if (along < 0.62f && wood(argb)) return KEEP;
         return thing.blade() && along < 0.37f ? HILT : STYLE;

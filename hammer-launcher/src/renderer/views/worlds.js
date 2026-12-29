@@ -357,7 +357,7 @@
       } catch (err) {
         if (mine !== token) return undefined;
         worlds = [];
-        return clear(list, h('div.card', HS.empty('warning', 'Nie udało się wczytać światów', err.message)));
+        return clear(list, h('div.card', HS.empty('warning', 'Nie udało się wczytać światów', err.message, h('button.btn', { type: 'button', onclick: () => load() }, icon('refresh'), 'Spróbuj ponownie'))));
       }
       drawWorlds();
       return drawBackups();

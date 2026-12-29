@@ -39,6 +39,7 @@ function keepSpare() {
 }
 
 function load() {
+  flushAtExit();
   fs.mkdirSync(DATA_DIR, { recursive: true });
   diskGood = false;
   if (fs.existsSync(FILE)) {
@@ -93,16 +94,38 @@ function flush() {
   diskGood = true;
 }
 
-function save() {
+const RETRY_MS = 15_000;
+function save(ms = 500) {
   if (saveTimer) return;
   saveTimer = setTimeout(() => {
+    saveTimer = null;
     try {
       flush();
     } catch (err) {
       console.error('[db] Nie udało się zapisać danych:', err.message);
+      save(RETRY_MS); // a full disk may have room again – not only once somebody changes something
     }
-  }, 500);
+  }, ms);
   saveTimer.unref?.();
+}
+
+/**
+ * The process ends without the usual shutdown (src/index.js): „Wdróż” that restarts by ending it, the retry after Discord
+ * did not answer, a crash. A change still waiting for its write goes onto the disk now – else a Hammer+ code or a claim
+ * would be gone while the website's own file (which does the same) says it was handed out.
+ */
+let watching = false;
+function flushAtExit() {
+  if (watching) return;
+  watching = true;
+  process.once('exit', () => {
+    if (!saveTimer || !fs.existsSync(DATA_DIR)) return;
+    try {
+      flush();
+    } catch (err) {
+      console.error('[db] Nie udało się zapisać danych przy zamykaniu:', err.message);
+    }
+  });
 }
 
 function defaultSettings() {
@@ -169,7 +192,7 @@ module.exports = {
   dataDir: DATA_DIR,
   load,
   flush,
-  save,
+  save: () => save(),
   /** db.json as it is on the disk now → db.json.bak (after „Start od zera”: the spare copy without the tests' data). */
   freshSpare: keepSpare,
   guild,

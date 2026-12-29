@@ -120,13 +120,29 @@ public interface Platform {
     int[] loadImage(String name, Path file);
 
     /**
-     * What the minimap shows at column (x, z): the first block with a map colour going down from the top of the world
-     * (fromY = {@link Integer#MAX_VALUE}) or from height fromY (caves). Packed as {@code (long) height << 32 | low}
-     * where low = map colour RGB (bits 0–23), water flag (bit 24) and water depth 0–63 (bits 25–30).
-     * {@link Long#MIN_VALUE} when that chunk is not loaded. Call it from the render thread.
+     * What the maps show at column (x, z): the first block with a map colour going down from the top of the world – never
+     * from a height inside it, which would look into the rock. Packed as {@code (long) height << 32 | low} where low = map
+     * colour RGB (bits 0–23), water flag (bit 24) and water depth 0–63 (bits 25–30). {@link Long#MIN_VALUE} when that
+     * chunk is not loaded. Call it from the render thread.
      */
-    default long surface(int x, int z, int fromY) {
+    default long surface(int x, int z) {
         return Long.MIN_VALUE;
+    }
+
+    /** {@link #block}: that chunk is not loaded. */
+    int UNLOADED = -1;
+    /** {@link #block}: nothing in the way – air, a plant, a torch. */
+    int OPEN = 0;
+    /** {@link #block}: something is in the way; the rest of the number is its map colour, as the low part of {@link #surface}. */
+    int SOLID = 1 << 30;
+
+    /**
+     * One block for the search through the caves under the Nether's roof (core/CaveSight – the only one that may ask, so
+     * nothing hidden gets on a map): {@link #UNLOADED}, {@link #OPEN}, or {@link #SOLID} with its map colour – also for lava
+     * and water, and with ores in the colour of the rock they are in. From the render thread.
+     */
+    default int block(int x, int y, int z) {
+        return UNLOADED;
     }
 
     /**

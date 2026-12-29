@@ -28,8 +28,6 @@
     text: ['Napis', 'nick albo słowo na przedmiocie', 'sword'],
   };
 
-  /** The item up close: where the feet stand in that window (shares), how tall the figure is in it, how it is turned. */
-  const NEAR = { sword: [0.72, 2.45, 1.46, 0.1], pickaxe: [0.71, 2.4, 1.5, 0.1], axe: [0.71, 2.4, 1.5, 0.1], bow: [0.71, 2.38, 1.65, 0.1], shield: [0.3, 1.24, 1.42, 0.62], trident: [0.71, 2.12, 1.5, 0.1] };
 
   let picked = null; // the thing on the anvil, '<kind>/<id>'
   api.on?.('reforge:update', (st) => bus.emit('reforge', st));
@@ -121,7 +119,7 @@
           const at = spot.anchor();
           const pic = HS.figure3d.pictureBox();
           if (!pic || !ui().ITEM_KINDS.includes(split(picked)[0])) return at;
-          const h = at.h * (innerHeight < 700 ? 0.84 : 1);
+          const h = at.h * (innerHeight < 700 ? 0.8 : 0.92);
           return { ...at, h, ...(where === 'left' && { x: Math.max(at.x, (104 + h * pic.h * 0.62 - pic.x) / pic.w) }) };
         });
         if (views[where]) (views[where].set(look), views[where].turn(yaw), views[where].pose(pose));
@@ -137,9 +135,8 @@
       const window2 = near.querySelector('.rf-place-view');
       if (window2 && placing) {
         const look = { [kind]: id, hold: kind, forge: { [kind]: after } };
-        const [x, y, fill, yaw] = NEAR[kind] ?? NEAR.sword;
         if (views.near) views.near.set(look);
-        else views.near = HS.figure3d.mount(window2, { skin: { src: skinNow.src, slim: skinNow.slim, fallback: ui().mannequin() }, look, yaw, pose: 'hero', drag: true, near: true, at: [x, y], fill, shadow: 0, follow: false, light: HS.figure3d.spot?.(SCENE, 'right', 'b')?.light, fallback: ({ size }) => h('div.rf-flat', ui().pic(entryOf(picked), Math.min(180, size))) });
+        else views.near = HS.figure3d.mount(window2, { skin: { src: skinNow.src, slim: skinNow.slim, fallback: ui().mannequin() }, look, yaw: 0, drag: true, near: true, shadow: 0, follow: false, light: HS.figure3d.spot?.(SCENE, 'right', 'b')?.light, fallback: ({ size }) => h('div.rf-flat', ui().pic(entryOf(picked), Math.min(180, size))) });
       }
       const bits = extras().filter((k) => draft[k]);
       const WORDS = { color: 'kolor', glow: 'blask', specks: 'cząsteczki', text: 'napis' };
@@ -334,7 +331,7 @@
         go.onclick = () => apply(go);
       }
       const undo = worked() ? h('button.btn.rf-undo', { type: 'button', title: 'Zdejmij z tej rzeczy wszystko, co przekute', onclick: (e) => restore(e.currentTarget) }, icon('undo'), h('span', 'Przywróć wygląd')) : null;
-      clear(payBox, h('p', icon('info'), h('span', coded(picked) ? 'Tę rzecz masz z kodu – takich rzeczy nie da się przekuć.' : forge?.on === false ? 'Kuźnia jest teraz zamknięta – spróbuj później.' : 'Płacisz raz za każdy dodatek. Zostaje na zawsze i widzą go inni gracze z Hammer Client.')), undo, go);
+      clear(payBox, h('p', icon('info'), h('span', coded(picked) ? 'Tę rzecz masz z kodu – takich rzeczy nie da się przekuć.' : forge?.on === false ? 'Kuźnia jest teraz zamknięta – spróbuj później.' : ui().ITEM_KINDS.includes(split(picked)[0]) ? 'Płacisz raz, widzą to inni gracze z Hammer Client. W grze ta rzecz czeka w „Kuźni stylów” (prawy Shift) – tam dołożysz jej styl tylko dla siebie.' : 'Płacisz raz za każdy dodatek. Zostaje na zawsze i widzą go inni gracze z Hammer Client.')), undo, go);
     }
     function drawDock() {
       if (!picked) return;
@@ -433,6 +430,14 @@
     async function refreshHeld() {
       held = (await api.codes.state().catch(() => null))?.unlocked ?? held ?? {};
     }
+    /** Everything drawn again – but the field a word is being typed into stays the same one (only the line with the price follows). */
+    function follow() {
+      if (!dock.contains(document.activeElement?.closest?.('input') ?? null)) return draw();
+      drawHead();
+      drawList();
+      drawFigures();
+      return foot();
+    }
     async function load() {
       failed = null;
       draw();
@@ -445,13 +450,20 @@
           // what is worn and one's own first, else the newest of one's own, else something to try on
           picked = mine.find((key) => worn?.[split(key)[0]] === split(key)[1]) ?? mine[0] ?? (ui().entryOf(TRY) ? TRY : things().rest[0] ?? null);
         }
-        if (picked) choose(picked);
+        // (what was picked or typed in the first moment, before all of this had come, stays)
+        const early = { ...draft };
+        if (picked && !Object.keys(early).length) choose(picked);
+        else if (picked) {
+          const s = saved();
+          draft = { ...Object.fromEntries(extras().map((k) => [k, s[k] ?? null])), at: s.at ?? null, ...early };
+          follow();
+        }
         const fresh = await api.reforge.refresh();
         if (!alive) return;
         const same = !changed();
         forge = fresh;
         if (picked && same) choose(picked);
-        else draw();
+        else follow();
       } catch (err) {
         failed = err?.message ?? String(err);
         draw();

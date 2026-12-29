@@ -150,10 +150,21 @@ function createContent({ modrinth, fetchFn }) {
    * Another version of a project went in as `name`: the file of the old version goes. Only now – after the new
    * file is in place – so a download that fails (no connection, a wrong checksum) never costs the player the
    * version that worked. When the new file took the very name of the old one, only a switched-off copy is left to remove.
+   * An old file that cannot go (Windows: the running game holds it) stays the only one: two versions of one mod in mods/
+   * and the game does not start any more.
    */
   function dropOld(instance, old, type, name) {
-    if (old.type === type && old.file === name) fs.rmSync(path.join(folder(instance, type), safeName(`${name}.disabled`)), { force: true });
-    else removeFile(instance, old.type, old.file);
+    if (old.type === type && old.file === name) return void fs.rmSync(path.join(folder(instance, type), safeName(`${name}.disabled`)), { force: true });
+    try {
+      removeFile(instance, old.type, old.file);
+    } catch (err) {
+      try {
+        removeFile(instance, type, name);
+      } catch {
+        // (the new one held too – the error below says what to do)
+      }
+      throw err;
+    }
   }
 
   /**

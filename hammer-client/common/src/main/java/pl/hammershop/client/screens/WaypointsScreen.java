@@ -46,7 +46,7 @@ public class WaypointsScreen extends UiScreen {
         d.rrect(x, py + 16, 28, 28, 9, Draw.alpha(Theme.accent(), 0.16f));
         d.icon("pin", x + 7.5f, py + 23.5f, 13, Theme.accent());
         d.text(Hammer.t("waypoints.title"), x + 38, py + 15, 13.5f, Theme.TEXT, Font.BOLD);
-        String where = world.startsWith("sp:") ? world.substring(3) : world;
+        String where = Hammer.worldLabel(world); // („Serwer ukryty” in streamer mode)
         d.text(d.ellipsis(Hammer.t("waypoints.sub", where, Waypoints.dimensionName(dim), list.size(), Waypoints.LIMIT), w - 80, 8, Font.MEDIUM), x + 38, py + 32, 8, Theme.DIM, Font.MEDIUM);
         if (ui.iconButton("close", "close", px + pw - 40, py + 17, 24, Hammer.t("menu.back"))) {
             Hammer.back(this);
@@ -124,7 +124,7 @@ public class WaypointsScreen extends UiScreen {
         float tx = x + 28;
         float nameW = Math.max(60, w - 324);
         d.textIn(d.ellipsis(p.name.isEmpty() ? "—" : p.name, nameW, 9, Font.BOLD), tx, y, h, 9, Draw.alpha(Theme.TEXT, fade), Font.BOLD);
-        String coords = p.x + ", " + p.y + ", " + p.z;
+        String coords = Hammer.streamerCoords() ? Hammer.t("streamer.hidden") : p.x + ", " + p.y + ", " + p.z;
         d.textIn(coords, tx + nameW + 8, y, h, 8, Draw.alpha(Theme.MUTED, fade), Font.MEDIUM);
         float right = x + w - 8;
         // delete · copy · send to chat · show/hide

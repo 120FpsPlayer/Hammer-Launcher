@@ -155,7 +155,7 @@ function createPlus({ file, publicKey: keyText = '', selected = () => null, acco
         hasCode: true,
         codeId: other.id,
         text: owner
-          ? `Twój kod Hammer+ jest dla konta ${owner}, a teraz wybrane jest konto ${me.name}. Przełącz konto (lewy dolny róg), żeby korzystać z Hammer+.`
+          ? `Twój kod Hammer+ jest dla konta ${owner}, a teraz wybrane jest konto ${me.name}. Przełącz konto (prawy górny róg), żeby korzystać z Hammer+.`
           : `Twój kod Hammer+ jest dla innego konta Minecraft niż ${me.name}. Zaloguj się kontem, dla którego został kupiony.`,
       };
     }

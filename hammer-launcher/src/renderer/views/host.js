@@ -537,8 +537,7 @@
       const isOp = (name) => list.ops.some((x) => x.toLowerCase() === name.toLowerCase());
       const opBtn = (name) => (isOp(name) ? btn('Zabierz uprawnienia', 'close', 'deop', name) : btn('Daj uprawnienia', 'crown', 'op', name));
       const on = list.online;
-      clear(
-        box,
+      const cards = () => [
         knockCard(now),
         card(
           'users',
@@ -548,18 +547,19 @@
         card(
           'user-check',
           'Wpuszczeni gracze',
-          setRow('Wpuszczaj tylko graczy z tej listy', 'Wyłączone: wejdzie każdy, kto zna adres.', HS.toggle(now.whitelist, (v) => attempt(() => api.host.set(s.id, { fields: { 'white-list': v } })))),
+          setRow('Wpuszczaj tylko graczy z tej listy', 'Wyłączone: wejdzie każdy, kto zna adres.', HS.saved(HS.toggle(now.whitelist), (v) => attempt(() => api.host.set(s.id, { fields: { 'white-list': v } })))),
           h('div.code-row.host-add', nick, add),
           list.whitelist.length ? list.whitelist.map((name) => row(name, [name === list.owner ? 'to Ty' : null, isOp(name) ? 'operator' : null].filter(Boolean).join(' · ') || null, opBtn(name), name === list.owner ? null : btn('Usuń z listy', 'trash', 'deny', name))) : h('p.muted', 'Lista jest pusta.'),
         ),
         list.banned.length ? card('ban', 'Zbanowani', list.banned.map((name) => row(name, null, btn('Odbanuj', 'undo', 'pardon', name)))) : null,
         h('p.hint', 'Operator może na serwerze wszystko: zmieniać tryb gry, rozdawać przedmioty i banować. Dawaj te uprawnienia tylko osobom, którym ufasz.'),
-      );
-      return undefined;
+      ];
+      // (somebody comes in while a nickname is being typed: the list is drawn anew, the keyboard stays in the field)
+      return HS.keepTyping(nick, () => clear(box, cards()));
     }
     clear(el, box);
     draw();
-    const read = () => api.host.people(s.id).then((res) => ((list = res), box.isConnected && draw()), () => null);
+    const read = () => api.host.people(s.id).then((res) => ((list = res), HS.afterPress(() => box.isConnected && draw())), () => null);
     read();
     const off = bus.on('host', read);
     return off;
@@ -756,10 +756,10 @@
     };
     const number = (key, min, max) => {
       const el2 = h('input.input.host-num', { type: 'number', min, max, value: data.fields[key] });
-      el2.addEventListener('change', () => field(key, Number(el2.value)));
-      return el2;
+      // (500 players become the 100 the server file takes – the field says so too)
+      return HS.saved(el2, async (n) => (await field(key, n)) && data.fields[key]);
     };
-    const sw = (key) => HS.toggle(data.fields[key], (v) => field(key, v));
+    const sw = (key) => HS.saved(HS.toggle(data.fields[key]), (v) => field(key, v));
     function draw() {
       const now = get(s.id) ?? s;
       if (!data) return clear(box, [1, 2, 3].map(() => h('div.skeleton', { style: { height: '160px' } })));
@@ -769,9 +769,9 @@
       const memVal = h('b.host-mem', fmt.mb(data.memoryMb));
       const mem = HS.range(h('input', { type: 'range', min: 1024, max: data.maxMemory, step: 256, value: data.memoryMb, 'aria-label': 'Pamięć dla serwera' }));
       mem.addEventListener('input', () => (memVal.textContent = fmt.mb(Number(mem.value))));
-      mem.addEventListener('change', () => save({ memoryMb: Number(mem.value) }));
+      HS.saved(mem, (mb) => save({ memoryMb: mb }));
       const [first = '', second = ''] = String(f.motd ?? '').split('\n');
-      const motd = (a, b) => field('motd', b ? `${a}\n${b}` : a);
+      const motd = async (a, b) => (await field('motd', b ? `${a}\n${b}` : a)) || draw(); // (not saved: the old text stands there again)
       const line2 = text(second, 59, () => motd(line1.value, line2.value), { 'aria-label': 'Druga linia opisu', placeholder: 'druga linia (opcjonalnie)' });
       const line1 = text(first, 59, () => motd(line1.value, line2.value), { 'aria-label': 'Pierwsza linia opisu' });
       const rule = ([key, on]) => setRow(...RULES[key], HS.toggle(on, async (v) => {
@@ -787,8 +787,8 @@
           'Gra',
           setRow('Nazwa serwera', 'Tak nazywa się tutaj i w zaproszeniach.', text(data.name, 32, (v) => rename(v))),
           setRow('Opis na liście serwerów', 'Znak § zmienia kolory, np. §6 to złoty.', h('div.host-motd', line1, line2)),
-          setRow('Tryb gry', 'Dla nowych graczy.', HS.select(MODES, f.gamemode, (v) => field('gamemode', v))),
-          setRow('Poziom trudności', null, HS.select(LEVELS, f.difficulty, (v) => field('difficulty', v))),
+          setRow('Tryb gry', 'Dla nowych graczy.', HS.saved(HS.select(MODES, f.gamemode), (v) => field('gamemode', v))),
+          setRow('Poziom trudności', null, HS.saved(HS.select(LEVELS, f.difficulty), (v) => field('difficulty', v))),
           setRow('Najwięcej graczy', null, number('max-players', 1, 100)),
           'pvp' in f ? setRow(...RULES.pvp, sw('pvp')) : null,
           setRow('Hardcore', 'Kto zginie, może już tylko oglądać.', sw('hardcore')),
@@ -799,15 +799,15 @@
         card(
           'shield',
           'Wejście na serwer',
-          setRow('Wpuszczaj tylko graczy z listy', 'Listę masz w zakładce Gracze.', HS.toggle(f['white-list'], (v) => field('white-list', v))),
+          setRow('Wpuszczaj tylko graczy z listy', 'Listę masz w zakładce Gracze.', HS.saved(HS.toggle(f['white-list']), (v) => field('white-list', v))),
           setRow('Tylko konta premium', 'Zostaw włączone, jeśli możesz. Bez tego każdy może podać się za kogokolwiek – także za Ciebie, z Twoimi uprawnieniami.', HS.toggle(f['online-mode'], async (v) => {
             if (!v && !(await HS.confirmDialog({ title: 'Wpuszczać graczy bez konta premium?', text: 'Serwer przestanie sprawdzać, kto jest kim: obcy może wejść z Twoim nickiem i dostać Twoje uprawnienia. Zostaw włączoną listę wpuszczonych graczy i nie podawaj adresu publicznie.', confirm: 'Rozumiem, wyłącz', danger: true }))) return draw();
             await field('online-mode', v);
             return draw();
           })),
-          setRow('Adres dla znajomych (playit.gg)', 'Wyłączone: wejdą tylko osoby z Twojej sieci domowej.', HS.toggle(data.autoAddress, (v) => save({ autoAddress: v }))),
+          setRow('Adres dla znajomych (playit.gg)', 'Wyłączone: wejdą tylko osoby z Twojej sieci domowej.', HS.saved(HS.toggle(data.autoAddress), (v) => save({ autoAddress: v }))),
           zone ? setRow('Własny adres', now.domain?.ready || now.domain?.waiting || !now.domain?.address ? 'Powstaje z nazwy serwera. Znajomi wpisują go w grze.' : 'Jeszcze nie działa – znajomi wchodzą adresem z playit.gg.', HS.raw(h('code.host-own', now.domain?.address ?? `${now.domain?.name ?? nameIn(data.name)}.${zone}`)), h('button.btn', { type: 'button', dataset: { act: 'domain' }, onclick: () => domainDialog(now) }, icon('pen'), 'Zmień')) : null,
-          setRow('Pokazuj znajomym z launchera', 'Gdy grasz, znajomi widzą w zakładce Znajomi Twój serwer i przycisk „Dołącz”.', HS.toggle(data.showFriends, (v) => save({ showFriends: v }))),
+          setRow('Pokazuj znajomym z launchera', 'Gdy grasz, znajomi widzą w zakładce Znajomi Twój serwer i przycisk „Dołącz”.', HS.saved(HS.toggle(data.showFriends), (v) => save({ showFriends: v }))),
           tunnel.linked ? setRow('Konto playit.gg', 'Połączone z tym launcherem.', h('button.btn', { type: 'button', onclick: async (e) => {
             const btn = e.currentTarget;
             if (await HS.confirmDialog({ title: 'Rozłączyć konto playit.gg?', text: 'Serwer straci adres dla znajomych, dopóki nie połączysz konta jeszcze raz.', confirm: 'Rozłącz' })) (await HS.busy(btn, () => attempt(() => api.host.tunnel('unlink')))) && draw();

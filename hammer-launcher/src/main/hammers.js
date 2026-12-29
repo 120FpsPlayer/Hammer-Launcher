@@ -79,7 +79,7 @@ const OFFER = /^o[0-9a-f]{10}$/;
 const SUB = /^sub_[A-Za-z0-9_]{1,80}$/;
 const COLOR = /^#[0-9a-f]{6}$/;
 const SUB_STATES = ['active', 'ending', 'past_due', 'ended'];
-const MAX_ENTRIES = 400;
+const MAX_ENTRIES = 1000; // (the Sklep sells some 380 things and gets more with every season – what is cut off here is gone from the shelves without a word)
 const MAX_PICTURES = 60;
 const MAX_OFFERS = 24;
 const NO_ACCOUNT = 'Zaloguj się kontem Microsoft, żeby wejść do Sklepu.';
@@ -422,11 +422,22 @@ function createHammers({ call, account, codeItems = null, pictureOf = async () =
     }
   }
 
-  /** Buys one thing with młotki → { bought { key, name, price, hammers, n?, support? }, shop }. */
-  async function buy(key) {
+  /**
+   * Buys one thing with młotki → { bought { key, name, price, hammers, n?, support? }, shop }. The price the player saw goes
+   * along (`seen`, else the one of the last state): a deal that ended at midnight must not take more than was shown – the
+   * website refuses then („Cena się zmieniła…”), and the Sklep is loaded anew, so the next click shows the new price.
+   */
+  async function buy(key, seen = null) {
     const a = who();
     if (typeof key !== 'string' || !KEY.test(key)) throw new Error('Tej rzeczy nie ma już w sklepie – odśwież Sklep.');
-    const res = await call('POST', '/shop/buy', { key });
+    const price = int(seen, 1e7) || known.get(a.id)?.catalogue.find((e) => e.key === key)?.price;
+    let res;
+    try {
+      res = await call('POST', '/shop/buy', { key, ...(price && { price }) });
+    } catch (err) {
+      if (err?.status === 409 && /cena/i.test(err.message)) await refresh().catch(() => null);
+      throw err;
+    }
     const shop = await keep(a, res?.shop);
     await holdingsChanged();
     const b = res?.bought ?? {};

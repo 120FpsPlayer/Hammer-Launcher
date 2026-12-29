@@ -22,6 +22,17 @@ public abstract class HudModule extends Module {
     /** Where the automatic layout put it (GUI pixels). */
     float autoX;
     float autoY;
+    /** In the HUD editor: how far beside its place (GUI pixels) and how big (1 = its size) it is drawn this moment – it glides there. */
+    public float glideX, glideY, glideS = 1;
+
+    /** In the HUD editor: 0 … 1, how much this one is meant now (under the mouse, selected) – what only shows up now and then steps back otherwise. */
+    public float meant = 1;
+
+    /** Drawn right where it stands. */
+    public void still() {
+        glideX = glideY = 0;
+        glideS = meant = 1;
+    }
 
     protected HudModule(String id, String icon, boolean defaultOn, Anchor anchor) {
         this(id, icon, Category.HUD, defaultOn, anchor);

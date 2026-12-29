@@ -428,6 +428,7 @@ public final class Config {
             styles = Styles.parse(look);
         }
         forge = Forge.parse(o.get("forge"));
+        LookSync.read(this, o.get("itemsAt") instanceof JsonObject at ? at : null);
     }
 
     private static final java.util.List<String> OPTION_KEYS = java.util.List.of("maxFps", "renderDistance", "simulationDistance", "particles", "entityShadows");

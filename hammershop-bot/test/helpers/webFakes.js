@@ -46,6 +46,14 @@ function startFakes() {
         state.sessions.set(id, s);
         return json(200, s);
       }
+      // Closing a payment page: only an open one – as Stripe answers.
+      const xm = url.pathname.match(/^\/stripe\/v1\/checkout\/sessions\/([^/]+)\/expire$/);
+      if (xm && req.method === 'POST') {
+        const s = state.sessions.get(decodeURIComponent(xm[1]));
+        if (!s) return json(404, { error: { message: 'No such session' } });
+        if (s.status !== 'open') return json(400, { error: { message: `Only Checkout Sessions with a status in ["open"] can be expired. This Checkout Session has a status of ${s.status}.` } });
+        return json(200, Object.assign(s, { status: 'expired', url: null }));
+      }
       const m = url.pathname.match(/^\/stripe\/v1\/checkout\/sessions\/(.+)$/);
       if (m && req.method === 'GET') {
         const s = state.sessions.get(decodeURIComponent(m[1]));

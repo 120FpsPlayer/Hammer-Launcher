@@ -575,19 +575,34 @@
   }
 
   /**
-   * The ways the figure stands; every joint in radians, moved a little by the breath (b: slow −1…1). grip: how the item
-   * lies in the hand – [turn in its own plane, turn round the blade, tilt].
+   * The ways the figure stands; every joint in radians, moved a little by the breath (b: slow −1…1). raised: the hand
+   * with the item is over the head. An arm that holds something is stretched forward: what stands up from the fist is then in
+   * front of the arm and never cuts through it (HOLD).
    */
   const POSES = {
     /** Easy, the item at one's side, pointing up. */
-    stand: (b, s) => ({ head: [0.02 + b * 0.012, 0, 0], body: [0, 0, 0], rightArm: [s.item ? -0.36 + b * 0.02 : b * 0.03, 0.1, 0.1 + b * 0.03], leftArm: [s.shield ? -0.42 : -b * 0.03, 0, -0.1 - b * 0.03], rightLeg: [0, 0.03, 0.02], leftLeg: [0, -0.03, -0.02], grip: [0.1, 0.3, 0.16] }),
-    /** On the podium: the item raised high. */
-    hero: (b, s) => ({ head: [-0.06 + b * 0.015, 0.04, 0], body: [0, 0, 0], rightArm: s.item ? [-2.86 + b * 0.03, 0.1, -0.3] : [-0.1, 0, 0.32 + b * 0.03], leftArm: [0.1, 0, -0.34 - b * 0.03], rightLeg: [-0.05, 0.08, 0.05], leftLeg: [0.05, -0.1, -0.06], grip: [-2.5, 0.3, 0.12], raised: true }),
+    stand: (b, s) => ({ head: [0.02 + b * 0.012, 0, 0], body: [0, 0, 0], rightArm: s.bow ? [-0.72 + b * 0.02, 0, 0.5 + b * 0.02] : s.item ? [-0.86 + b * 0.02, 0, 0.16 + b * 0.02] : [b * 0.03, 0.1, 0.1 + b * 0.03], leftArm: [s.shield ? -0.42 : -b * 0.03, 0, -0.1 - b * 0.03], rightLeg: [0, 0.03, 0.02], leftLeg: [0, -0.03, -0.02] }),
+    /** On the podium: the item raised high (a trident is long enough as it is, a bow is held out). */
+    hero: (b, s) => ({ head: [-0.06 + b * 0.015, 0.04, 0], body: [0, 0, 0], rightArm: s.bow ? [-0.5 + b * 0.02, 0, 0.95 + b * 0.02] : s.trident ? [-0.86 + b * 0.02, 0, 0.34 + b * 0.02] : s.item ? [-2.86 + b * 0.03, 0.1, -0.3] : [-0.1, 0, 0.32 + b * 0.03], leftArm: [0.1, 0, -0.34 - b * 0.03], rightLeg: [-0.05, 0.08, 0.05], leftLeg: [0.05, -0.1, -0.06], raised: Boolean(s.item && !s.bow && !s.trident) }),
     /** Arms a little open: clothes, gloves and what is on the back show. */
-    show: (b, s) => ({ head: [0.01 + b * 0.012, 0, 0], body: [0, 0, 0], rightArm: [s.item ? -0.36 + b * 0.02 : 0.02, 0.05, 0.26 + b * 0.04], leftArm: [s.shield ? -0.42 : -0.02, -0.05, -0.26 - b * 0.04], rightLeg: [0, 0.05, 0.05], leftLeg: [0, -0.05, -0.05], grip: [0.1, 0.3, 0.16] }),
+    show: (b, s) => ({ head: [0.01 + b * 0.012, 0, 0], body: [0, 0, 0], rightArm: s.bow ? [-0.72 + b * 0.02, 0, 0.54 + b * 0.02] : s.item ? [-0.86 + b * 0.02, 0, 0.24 + b * 0.02] : [0.02, 0.05, 0.26 + b * 0.04], leftArm: [s.shield ? -0.42 : -0.02, -0.05, -0.26 - b * 0.04], rightLeg: [0, 0.05, 0.05], leftLeg: [0, -0.05, -0.05] }),
     /** A step forward, for Graj. */
-    walk: (b, s) => ({ head: [0, 0, 0], body: [0.02, 0, 0], rightArm: [s.item ? -0.5 + b * 0.02 : 0.35, 0, 0.08], leftArm: [-0.35, 0, -0.08], rightLeg: [-0.35, 0, 0], leftLeg: [0.35, 0, 0], grip: [0.1, 0.3, 0.16] }),
+    walk: (b, s) => ({ head: [0, 0, 0], body: [0.02, 0, 0], rightArm: s.bow ? [-0.76 + b * 0.02, 0, 0.46] : s.item ? [-0.9 + b * 0.02, 0, 0.14] : [0.35, 0, 0.08], leftArm: [-0.35, 0, -0.08], rightLeg: [-0.35, 0, 0], leftLeg: [0.35, 0, 0] }),
   };
+  /**
+   * How each item lies in the fist – in the figure's own space, not the arm's, so its side always shows to us:
+   * low, high: with the hand in front and with the hand over the head – the point of the item the fist closes round (1/16
+   * of a block, y up), then [turn in its own plane (a sword's blade points up and out), turn round the upright, tilt back].
+   */
+  const HOLD = {
+    sword: { low: [[3.4, 3.4], [0.36, 0.34, 0.12]], high: [[2.3, 2.3], [0.5, 0.28, 0.1]] },
+    pickaxe: { low: [[3.6, 3.6], [0.24, 0.34, 0.12]], high: [[2.2, 2.2], [0.6, 0.28, 0.1]] },
+    axe: { low: [[3.6, 3.6], [0.2, 0.34, 0.12]], high: [[2.2, 2.2], [0.5, 0.28, 0.1]] },
+    bow: { low: [[5.1, 10.9], [-0.7, Math.PI - 0.36, 0.1]] }, // (the string towards the archer)
+    trident: { low: [[0, -4, 0], [-0.14, 0.5, 0.06]] },
+  };
+  /** The item alone, up close (mount near): turned in its own plane so that the engraved words lie nearly level – and which way round. */
+  const CLOSE = { sword: -0.68, pickaxe: -0.68, axe: -0.68, bow: -0.68, trident: 1.66, shield: 0 };
 
   /* ───────────── the item in the hand ───────────── */
 
@@ -670,7 +685,7 @@
 
   /* ───────────── specks, trails, engraving ───────────── */
 
-  /** Small pictures of one or two shades each, 8 × 8, drawn big and sharp like the game's particles. */
+  /** Small pictures of one or two shades each, 8 × 8, drawn big and sharp like the game's particles (the trails are made of them). */
   const SPRITES = {
     sparks: ['...1....', '...1....', '..121...', '1122211.', '..121...', '...1....', '...1....', '........'],
     snow: ['...1....', '.1.1.1..', '..121...', '1122211.', '..121...', '.1.1.1..', '...1....', '........'],
@@ -685,7 +700,110 @@
     glyph: ['.1111...', '.1..1...', '.1..11..', '.1111...', '...1....', '.1.1.1..', '..111...', '........'],
     petal: ['...11...', '..1221..', '.12221..', '.1221...', '..11....', '........', '........', '........'],
   };
-  const SPRITE_IDS = Object.keys(SPRITES);
+  /**
+   * The shapes a reforged thing gives off („Przekuwanie”), drawn with soft edges: they turn while they fly, and a small
+   * pixel picture that is turned falls into dots. White; what is a little darker takes the colour a little deeper. 32 × 32.
+   */
+  const SHAPES = {
+    sparks(g) {
+      g.beginPath();
+      for (let i = 0; i < 4; i++) {
+        const a = (i * Math.PI) / 2;
+        g[i ? 'lineTo' : 'moveTo'](16 + Math.cos(a) * 15, 16 + Math.sin(a) * 15);
+        g.quadraticCurveTo(16 + Math.cos(a + 0.4) * 3.2, 16 + Math.sin(a + 0.4) * 3.2, 16 + Math.cos(a + Math.PI / 4) * 4.2, 16 + Math.sin(a + Math.PI / 4) * 4.2);
+        g.quadraticCurveTo(16 + Math.cos(a + 1.17) * 3.2, 16 + Math.sin(a + 1.17) * 3.2, 16 + Math.cos(a + Math.PI / 2) * 15, 16 + Math.sin(a + Math.PI / 2) * 15);
+      }
+      g.fill();
+    },
+    stars(g) {
+      g.lineJoin = 'round';
+      g.lineWidth = 3;
+      g.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const [r, a] = [i % 2 ? 5.6 : 12.4, (i * Math.PI) / 5 - Math.PI / 2];
+        g.lineTo(16 + Math.cos(a) * r, 16.8 + Math.sin(a) * r);
+      }
+      g.closePath();
+      g.fill();
+      g.stroke();
+    },
+    snow(g) {
+      g.lineCap = 'round';
+      g.lineWidth = 2.6;
+      for (let i = 0; i < 6; i++) {
+        const a = (i * Math.PI) / 3;
+        const P = (r, turn = 0, from = 0) => [16 + Math.cos(a) * from + Math.cos(a + turn) * r, 16 + Math.sin(a) * from + Math.sin(a + turn) * r];
+        g.beginPath();
+        g.moveTo(16, 16);
+        g.lineTo(...P(13));
+        for (const t of [0.95, -0.95]) (g.moveTo(...P(0, 0, 7.4)), g.lineTo(...P(4.4, t, 7.4)));
+        g.stroke();
+      }
+    },
+    hearts(g, shade) {
+      g.fillStyle = shade(0.86);
+      g.beginPath();
+      g.moveTo(16, 28.5);
+      g.bezierCurveTo(3, 19, 1.5, 12, 4.5, 7.5);
+      g.bezierCurveTo(8, 2.5, 14, 4, 16, 9.5);
+      g.bezierCurveTo(18, 4, 24, 2.5, 27.5, 7.5);
+      g.bezierCurveTo(30.5, 12, 29, 19, 16, 28.5);
+      g.fill();
+      g.fillStyle = shade(1);
+      g.beginPath();
+      g.ellipse(9.6, 10.4, 3.3, 2.5, -0.7, 0, TAU);
+      g.fill();
+    },
+    bubbles(g) {
+      g.lineWidth = 2.4;
+      g.beginPath();
+      g.arc(16, 16, 12.6, 0, TAU);
+      g.stroke();
+      g.globalAlpha = 0.2;
+      g.fill();
+      g.globalAlpha = 1;
+      g.lineCap = 'round';
+      g.beginPath();
+      g.arc(16, 16, 8, Math.PI * 1.08, Math.PI * 1.42);
+      g.stroke();
+    },
+    leaves(g, shade) {
+      g.fillStyle = shade(0.8);
+      g.beginPath();
+      g.moveTo(29, 3);
+      g.bezierCurveTo(12, 3.5, 4, 12, 7, 25);
+      g.bezierCurveTo(20, 28, 28.5, 20, 29, 3);
+      g.fill();
+      g.strokeStyle = shade(1);
+      g.lineCap = 'round';
+      g.lineWidth = 2;
+      g.beginPath();
+      g.moveTo(3, 29);
+      g.quadraticCurveTo(12, 19, 24, 8);
+      for (const [x, y, dx, dy] of [[11, 20.6, 0.4, -6.2], [11, 20.6, 6.2, -0.4], [16.4, 15.2, 0.4, -5.4], [16.4, 15.2, 5.4, -0.4]]) (g.moveTo(x, y), g.lineTo(x + dx, y + dy));
+      g.stroke();
+    },
+    notes(g) {
+      g.beginPath();
+      g.ellipse(10.5, 25, 6.4, 4.8, -0.35, 0, TAU);
+      g.fill();
+      g.fillRect(14.2, 4, 2.8, 21);
+      g.beginPath();
+      g.moveTo(17, 3);
+      g.bezierCurveTo(18, 10, 27, 10, 25.5, 19);
+      g.bezierCurveTo(24.5, 13.5, 20, 13, 17, 12);
+      g.fill();
+    },
+    embers(g) {
+      const glow = g.createRadialGradient(16, 16, 0, 16, 16, 13);
+      glow.addColorStop(0, '#fff');
+      glow.addColorStop(0.45, '#fff');
+      glow.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = glow;
+      g.fillRect(0, 0, 32, 32);
+    },
+  };
+  const SPRITE_IDS = [...Object.keys(SPRITES), ...Object.keys(SHAPES).map((id) => `${id}~`)];
   /** What each kind of speck looks like without a colour of its own, and how it moves (pixels a second). */
   const SPECK = {
     sparks: { colors: ['ffe9a8', 'ffc64d'], rise: 5, wide: 4, size: 2.3, glow: 0.9, spin: 0 },
@@ -699,16 +817,30 @@
   };
   const TRAIL_SPRITE = { end_rod: ['stars', 'ffffff', 1], flame: ['flame', 'ffb14d', 1], small_flame: ['flame', 'ff9a3c', 0.8], heart: ['hearts', 'ff5c7c', 0.4], snowflake: ['snow', 'ffffff', 0.4], note: ['notes', '7df06b', 0.5], electric_spark: ['sparks', 'fff6c8', 1], enchant: ['glyph', 'c9b3ff', 0.7], firework: ['sparks', 'ffffff', 1], cherry: ['petal', 'ffb7d9', 0.1] };
   let sheet = null;
+  /**
+   * All of them side by side, 32 × 32 each (a point of a pixel picture is 4 × 4), smoothed when they are drawn. Plain numbers
+   * and not a canvas – that would forget the white of what is see-through, and every edge would turn dark.
+   */
   function spriteSheet() {
     if (sheet) return sheet;
-    const canvas = canvasOf(8 * SPRITE_IDS.length, 8);
-    const g = canvas.getContext('2d');
-    SPRITE_IDS.forEach((id, n) => SPRITES[id].forEach((row, y) => [...row].forEach((c, x) => {
-      if (c === '.') return;
-      g.fillStyle = c === '2' ? '#fff' : 'rgba(255,255,255,.72)';
-      g.fillRect(n * 8 + x, y, 1, 1);
-    })));
-    sheet = { canvas };
+    const canvas = canvasOf(32 * SPRITE_IDS.length, 32);
+    const g = canvas.getContext('2d', { willReadFrequently: true });
+    const shade = (v) => `rgb(${Array(3).fill(Math.round(v * 255)).join(' ')})`;
+    SPRITE_IDS.forEach((id, n) => {
+      g.save();
+      g.translate(n * 32, 0);
+      g.fillStyle = g.strokeStyle = '#fff';
+      if (id.endsWith('~')) SHAPES[id.slice(0, -1)](g, shade);
+      else SPRITES[id].forEach((row, y) => [...row].forEach((c, x) => {
+        if (c === '.') return;
+        g.fillStyle = c === '2' ? '#fff' : 'rgba(255,255,255,.72)';
+        g.fillRect(x * 4, y * 4, 4, 4);
+      }));
+      g.restore();
+    });
+    const data = g.getImageData(0, 0, canvas.width, 32);
+    for (let i = 0; i < data.data.length; i += 4) if (!data.data[i + 3]) data.data.fill(255, i, i + 3);
+    sheet = { canvas: data, smooth: true };
     return sheet;
   }
   /** A number 0–1 that is always the same for the same speck (n) and its same life (life). */
@@ -788,8 +920,8 @@
 
   /* ───────────── a frame as triangles ───────────── */
 
-  /** Numbers per corner: place (3), picture (2), direction (3; 0 = always bright), colour (4), light it gives off (4). */
-  const STRIDE = 16;
+  /** Numbers per corner: place (3), picture (2), direction (3; 0 = always bright), colour (4), light it gives off (4), the side's own part of the picture (4). */
+  const STRIDE = 20;
   /** Collects the sides of a frame in batches of one picture and one way of drawing. */
   function collector() {
     let data = new Float32Array(STRIDE * 6 * 1200);
@@ -810,11 +942,16 @@
           data = more;
         }
       },
-      /** One corner. */
-      put(x, y, z, u, v, nx, ny, nz, c, g) {
+      /**
+       * One corner. box: the part of the picture its side may show, [u0, v0, u1, v1]. Smooth edges look a hair outside a side,
+       * and there lies the picture of another one: that was a thin dark line beside the head, half a pixel of hair from the
+       * side of the skin's second layer.
+       */
+      put(x, y, z, u, v, nx, ny, nz, c, g, box) {
         const o = n * STRIDE;
         data[o] = x; data[o + 1] = y; data[o + 2] = z; data[o + 3] = u; data[o + 4] = v; data[o + 5] = nx; data[o + 6] = ny; data[o + 7] = nz;
         data[o + 8] = c[0]; data[o + 9] = c[1]; data[o + 10] = c[2]; data[o + 11] = c[3]; data[o + 12] = g[0]; data[o + 13] = g[1]; data[o + 14] = g[2]; data[o + 15] = g[3];
+        data[o + 16] = box[0]; data[o + 17] = box[1]; data[o + 18] = box[2]; data[o + 19] = box[3];
         n += 1;
         now.count += 1;
       },
@@ -822,6 +959,17 @@
       get count() { return n; },
       get batches() { return batches; },
     };
+  }
+  /** The part of the picture between the corners of a side (n corners, `step` numbers apart, u and v from `at` on). */
+  function boxOf(from, at, step, n = 4) {
+    const box = [Infinity, Infinity, -Infinity, -Infinity];
+    for (let i = 0, o = at; i < n; i++, o += step) {
+      box[0] = Math.min(box[0], from[o]);
+      box[1] = Math.min(box[1], from[o + 1]);
+      box[2] = Math.max(box[2], from[o]);
+      box[3] = Math.max(box[3], from[o + 1]);
+    }
+    return box;
   }
   const WHITE = [1, 1, 1, 1];
   const DARK = [0, 0, 0, 0];
@@ -841,6 +989,9 @@
         const len = Math.hypot(nx, ny, nz) || 1;
         nx /= len; ny /= len; nz /= len;
       }
+      const box = boxOf(quads, base + 3, RAW);
+      box[1] += dv;
+      box[3] += dv;
       for (const i of corner) {
         const o = base + i * RAW;
         const [x, y, z] = [quads[o], quads[o + 1], quads[o + 2]];
@@ -849,7 +1000,7 @@
           const k = 1 - shade[2] * clamp((y - shade[0]) / shade[1]);
           c = [color[0] * k, color[1] * k, color[2] * k, color[3]];
         }
-        out.put(m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14], quads[o + 3], quads[o + 4] + dv, nx, ny, nz, c, glow);
+        out.put(m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14], quads[o + 3], quads[o + 4] + dv, nx, ny, nz, c, glow, box);
       }
     }
   }
@@ -887,7 +1038,7 @@
   function build(fig, st, ms, out) {
     const t = ms / TICK;
     const b = breathing(t);
-    const pose = (POSES[st.pose] ?? POSES.stand)(b, { item: Boolean(fig.main), shield: Boolean(fig.off) });
+    const pose = (POSES[st.pose] ?? POSES.stand)(b, { item: Boolean(fig.main), bow: fig.main?.slot === 'bow', trident: fig.main?.slot === 'trident', shield: Boolean(fig.off) });
     if (st.emote) emoteBones(st.emote.clip, ms - st.emote.from);
     else for (const name of BONES) {
       const [x, y, z] = JOINTS[name];
@@ -900,6 +1051,15 @@
     const spots = []; // where specks may come from: { from, to } in the frame's corners
     const soft = [];
     const glass = [];
+
+    if (st.near) {
+      const one = fig.main ?? fig.off;
+      if (one) putHeld(out, one, bones.rightArm, one === fig.off, fig.slim, pose, st, ms, spots, soft);
+      for (const [pic, quads, mat, draw, way] of soft) (out.batch(pic, way), putQuads(out, quads, mat, draw));
+      const things = out.count;
+      putSpecks(out, spots, st, ms, out === frameData ? (st.specks ??= new Map()) : new Map(), st.yaw + st.spin);
+      return { things };
+    }
 
     // the skin
     out.batch(fig.skin, 'solid');
@@ -928,7 +1088,7 @@
           putQuads(out, p.quads, tmp2, draw);
         } else (way === 'soft' ? soft : glass).push([pic, p.quads, Float32Array.from(tmp2), draw, way]);
       });
-      if (f?.specks) spots.push({ from, to: out.count, forge: f, n: 14, bone: matrixOf('root') });
+      if (f?.specks) spots.push({ slot: one.slot, from, to: out.count, forge: f, n: 14 });
     };
     for (const one of fig.pieces) piece(one, (bone) => bones[bone] ?? bones.body, one.slot === 'halo' && hat ? Math.min(0, hat.top - 1.5 - one.item.bottom) : 0);
 
@@ -944,7 +1104,7 @@
 
     if (fig.cape) putCape(out, fig.cape, t, ms, fig.pieces.some((p) => p.slot === 'wings'), spots);
     // (hands are empty in an emote, as in the game)
-    if (!st.emote) for (const [one, arm, left] of [[fig.main, bones.rightArm, false], [fig.off, bones.leftArm, true]]) if (one) putHeld(out, one, arm, left, pose, ms, spots, soft);
+    if (!st.emote) for (const [one, arm, left] of [[fig.main, bones.rightArm, false], [fig.off, bones.leftArm, true]]) if (one) putHeld(out, one, arm, left, fig.slim, pose, st, ms, spots, soft);
 
     // see-through things after everything solid, pure light last
     for (const list of [glass, soft])
@@ -953,7 +1113,7 @@
         putQuads(out, quads, mat, draw);
       }
     const things = out.count;
-    putSpecks(out, spots, st, ms);
+    putSpecks(out, spots, st, ms, out === frameData ? (st.specks ??= new Map()) : new Map(), st.yaw + st.spin);
     if (fig.trail) putTrail(out, fig.trail, st, ms);
     return { things };
   }
@@ -982,10 +1142,11 @@
     const B = bones.body;
     const quad = (pts, n) => {
       const N = [B[0] * n[0] + B[4] * n[1] + B[8] * n[2], B[1] * n[0] + B[5] * n[1] + B[9] * n[2], B[2] * n[0] + B[6] * n[1] + B[10] * n[2]];
+      const box = boxOf(pts.flatMap((p) => [U(p[3]), V(p[4])]), 0, 2);
       for (const i of corner) {
         const [px, py, pz, u, v] = pts[i];
         const p = at(B, px, py, pz);
-        out.put(p[0], p[1], p[2], U(u), V(v), N[0], N[1], N[2], WHITE, glow);
+        out.put(p[0], p[1], p[2], U(u), V(v), N[0], N[1], N[2], WHITE, glow, box);
       }
     };
     for (let i = 0; i < ROWS; i++) {
@@ -1001,36 +1162,35 @@
     const [yl, zl] = rows[ROWS];
     quad([[-5, yl, zl - 0.5, 11.02, 0.5], [5, yl, zl - 0.5, 20.98, 0.5], [5, yl, zl + 0.5, 20.98, 0.5], [-5, yl, zl + 0.5, 11.02, 0.5]], [0, 1, 0]);
     quad([[-5, 0.1, 1.55, 1.02, 0.5], [5, 0.1, 1.55, 10.98, 0.5], [5, 0.1, 2.55, 10.98, 0.5], [-5, 0.1, 2.55, 1.02, 0.5]], [0, -1, 0]);
-    if (f?.specks) spots.push({ from, to: out.count, forge: f, n: 16 });
+    if (f?.specks) spots.push({ slot: 'cape', from, to: out.count, forge: f, n: 16 });
   }
 
-  /** The item in the hand: a flat one shows its side to us (its own grip per pose); a shield on the arm, a trident upright in the fist. */
-  function putHeld(out, one, arm, left, { grip, raised }, ms, spots, soft) {
+  /** The item in the hand: in the fist and in front of the arm, its side turned to us (HOLD); a shield on the forearm. */
+  function putHeld(out, one, arm, left, slim, { raised }, st, ms, spots, soft) {
     const item = one.item;
     const f = one.forge;
     const glow = f?.glow ? [...rgbOf(f.glow), 1] : DARK;
     const dv = item.frames > 1 ? (Math.floor(ms / item.ms) % item.frames) / item.frames : 0;
-    const m = M.copy(new Float32Array(16), arm);
-    if (!item.model) {
-      // the grip lies in the fist; the picture's blade points up and away from the body
-      M.move(m, -1, 9.6, -0.4);
-      M.turn(m, grip[2], grip[1], grip[0]);
-      const k = 1.16; // (a little more than in the game: it is what one came to see)
-      M.size(m, -k, -k, k);
-      const [gx, gy] = one.slot === 'bow' ? [6.2, 6.2] : [3.4, 3.4];
-      M.move(m, -gx, -gy, -8);
+    const m = new Float32Array(16);
+    if (st.near) {
+      // nothing but the item, its engraved side to us; it sways a little
+      M.turn(M.id(m), 0.1 + Math.sin(ms / 2100) * 0.04, 0.16 + Math.sin(ms / 1700) * 0.1, CLOSE[one.slot] ?? 0);
+      if (item.model) M.turn(m, Math.PI, 0, 0);
+      else (M.size(m, -1, -1, 1), M.move(m, -8, -8, -8));
     } else if (one.slot === 'shield') {
+      M.copy(m, arm);
       // on the forearm, its front turned out and towards us (its own space is y up: Rx 180° sets it upright)
       M.move(m, left ? 2.4 : -2.4, 5.6, -3.4);
       M.turn(m, 0.34, left ? -0.62 : 0.62, 0);
       M.turn(m, Math.PI, 0, 0);
       M.move(m, 0, 0, -1.5);
     } else {
-      // a trident: the shaft in the fist, upright (raised: held out over the head)
-      M.move(m, -1, 9.6, -0.4);
-      M.turn(m, raised ? 0.1 : 0.42, 0.5, raised ? -0.16 : -0.2);
-      M.turn(m, raised ? 0 : Math.PI, 0, 0);
-      M.move(m, 0, raised ? 4 : 6, 0);
+      const [grip, [turn, round, back]] = (HOLD[one.slot] ?? HOLD.sword)[raised ? 'high' : 'low'] ?? HOLD.sword.low;
+      M.move(M.id(m), ...at(arm, slim ? -0.5 : -1, 9, 0));
+      M.turn(m, back, round, turn);
+      if (item.model) M.turn(m, Math.PI, 0, 0);
+      else M.size(m, -1.16, -1.16, 1.16); // (y up; a little more than in the game: it is what one came to see)
+      M.move(m, -grip[0], -grip[1], -(grip[2] ?? 8));
     }
     const from = out.count;
     for (const p of item.parts) {
@@ -1038,8 +1198,10 @@
       out.batch(one.pic, 'solid');
       putQuads(out, p.quads, m, { dv, glow: p.lit && glow === DARK ? [1, 1, 1, -0.55] : glow, lit: p.lit });
     }
+    // (how big it is – measure(). The two sides of a flat item are whole 16 × 16 squares: its edges say where it really ends)
+    st.item = [from + (item.model ? 0 : 12), out.count];
     for (const p of item.parts) if (p.glow && one.glowPic) soft.push([one.glowPic, p.quads, Float32Array.from(m), { dv, lit: true, glow: f?.glow ? glow : [1, 1, 1, -0.7] }, 'soft']);
-    if (f?.specks) spots.push({ from, to: out.count, forge: f, n: 14 });
+    if (f?.specks) spots.push({ slot: one.slot, from, to: out.count, forge: f, n: 14 });
     if (f?.text) putLetters(one, m, f, soft);
   }
   /** The engraved words on both sides of the item, along its blade or handle (a shield: across its front; a trident: along the shaft). */
@@ -1072,37 +1234,68 @@
     const { right: R3, up: U3 } = st;
     const P = (a, b) => [x + R3[0] * a + U3[0] * b, y + R3[1] * a + U3[1] * b, z + R3[2] * a + U3[2] * b];
     const pts = [P(-cs - sn, -sn + cs), P(cs - sn, sn + cs), P(cs + sn, sn - cs), P(-cs + sn, -sn - cs)];
-    const uv = [[n + 0.002, 0], [n + 0.998, 0], [n + 0.998, 1], [n + 0.002, 1]];
+    const uv = [[n, 0], [n + 1, 0], [n + 1, 1], [n, 1]];
+    const box = [(n + 0.01) / SPRITE_IDS.length, 0.01, (n + 0.99) / SPRITE_IDS.length, 0.99];
     out.room(1);
-    for (const i of corner) out.put(...pts[i], uv[i][0] / SPRITE_IDS.length, uv[i][1], 0, 0, 0, color, glow);
+    for (const i of corner) out.put(...pts[i], uv[i][0] / SPRITE_IDS.length, uv[i][1], 0, 0, 0, color, glow, box);
   }
-  /** Specks given off by reforged things: each is born on the thing itself, drifts away and goes out. */
-  function putSpecks(out, spots, st, ms) {
+  /**
+   * Specks given off by reforged things: each is born somewhere on the thing itself, drifts away and goes out. Where it was
+   * born is kept (`kept`, by slot) – in the room, not on the thing: a pet that turns its head or blinks, a figure turned by
+   * hand, a colour picked anew take no speck along. yaw: how the figure stands in the room now.
+   */
+  function putSpecks(out, spots, st, ms, kept, yaw) {
     if (!spots.length) return;
     out.batch(spriteSheet(), 'soft');
+    const [cy, sy] = [Math.cos(yaw), Math.sin(yaw)];
     spots.forEach((spot, s) => {
       const kind = SPECK[spot.forge.specks];
-      const corners = spot.to - spot.from;
-      if (!kind || corners < 6) return;
+      const sides = Math.floor((spot.to - spot.from) / 6);
+      if (!kind || sides < 1) return;
       const tint = spot.forge.glow ?? spot.forge.color;
       const colors = tint && spot.forge.specks !== 'hearts' && spot.forge.specks !== 'leaves' ? [tint, kind.colors[0]] : kind.colors;
+      if (!kept.has(spot.slot)) kept.set(spot.slot, []);
+      const born = kept.get(spot.slot);
       for (let i = 0; i < spot.n; i++) {
         const life = 1500 + dice(i, 0, s) * 1500;
         const clock = ms / life + dice(i, 1, s);
         const turnNo = Math.floor(clock);
         const age = clock - turnNo;
-        const o = (spot.from + Math.floor(dice(i, turnNo, s + 2) * corners)) * STRIDE;
-        const d = out.data;
+        if (born[i]?.turnNo !== turnNo) born[i] = { turnNo, at: birth(out, spot.from, sides, i, turnNo, s, kind.rise < 0, cy, sy) };
+        const [wx, wy, wz] = born[i].at;
         const drift = (dice(i, turnNo, s + 3) - 0.5) * 2;
+        const aside = (dice(i, turnNo, s + 4) - 0.5) * 2;
         const far = age * (life / 1000);
-        const x = d[o] + drift * kind.wide * far + Math.sin(ms / 420 + i) * 0.7;
-        const y = d[o + 1] - kind.rise * far;
-        const z = d[o + 2] + (dice(i, turnNo, s + 4) - 0.5) * 2 * kind.wide * far - 0.6;
+        const x = wx + drift * kind.wide * far + Math.sin(ms / 420 + i) * 0.7 * Math.min(1, age * 4);
+        const y = Math.min(FLOOR - 0.5, wy - kind.rise * far); // (what falls lies down on the floor and goes out there)
+        const z = wz + aside * kind.wide * far * 0.6;
         const fade = Math.min(1, age * 6) * (1 - age) ** 0.7;
         const c = rgbOf(colors[Math.floor(dice(i, turnNo, s + 5) * colors.length)]);
-        putSprite(out, spot.forge.specks, x, y, z, kind.size * (0.7 + 0.6 * dice(i, turnNo, s + 6)), kind.spin * far * (drift > 0 ? 1 : -1), st, [...c, fade], [...c, kind.glow * fade]);
+        const lying = y >= FLOOR - 0.5 ? Math.max(0, (wy - (FLOOR - 0.5)) / kind.rise) : far; // (… and turns no more)
+        putSprite(out, `${spot.forge.specks}~`, cy * x - sy * z, y, sy * x + cy * z, kind.size * (0.7 + 0.6 * dice(i, turnNo, s + 6)) * Math.min(1, 0.4 + age * 6), kind.spin * lying * (drift > 0 ? 1 : -1), st, [...c, fade], [...c, kind.glow * fade]);
       }
     });
+  }
+  /** A place on the thing for a new speck, in the room: the widest of a few sides – of what falls the highest one –, somewhere in its middle. */
+  function birth(out, from, sides, i, turnNo, s, high, cy, sy) {
+    const d = out.data;
+    let best = null;
+    for (let k = 0; k < 4; k++) {
+      const o = (from + Math.floor(dice(i, turnNo, s + 20 + k) * sides) * 6) * STRIDE;
+      const P = (n) => [d[o + n * STRIDE], d[o + n * STRIDE + 1], d[o + n * STRIDE + 2]];
+      const [a, b, c] = [P(0), P(1), P(2)]; // (three corners of the side: a and c lie across)
+      const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+      const v = [c[0] - b[0], c[1] - b[1], c[2] - b[2]];
+      const wide = Math.hypot(...u) * Math.hypot(...v);
+      const worth = high ? -a[1] + Math.min(wide, 6) * 0.2 : wide;
+      if (best && worth <= best.worth) continue;
+      const [p, q] = [0.15 + 0.7 * dice(i, turnNo, s + 30), 0.15 + 0.7 * dice(i, turnNo, s + 31)];
+      best = { worth, at: [0, 1, 2].map((n) => a[n] + u[n] * p + v[n] * q) };
+    }
+    const [x, y, z] = best.at;
+    // (snow and leaves come from a little over it, wider and nearer to us – else most of them fall behind it)
+    const fall = high ? [(dice(i, turnNo, s + 33) - 0.5) * 7, 1 + 4 * dice(i, turnNo, s + 32), 3 * dice(i, turnNo, s + 34)] : [0, 0, 0];
+    return [cy * x + sy * z + fall[0], y - fall[1], -sy * x + cy * z - fall[2]];
   }
   /** A hint of the trail: its own particles rising round and behind the feet, as if the player had just stopped. */
   function putTrail(out, trail, st, ms) {
@@ -1131,13 +1324,13 @@
   /* ───────────── the one WebGL context ───────────── */
 
   const VERT = `
-attribute vec3 aPos; attribute vec2 aUv; attribute vec3 aNor; attribute vec4 aCol; attribute vec4 aGlow;
+attribute vec3 aPos; attribute vec2 aUv; attribute vec3 aNor; attribute vec4 aCol; attribute vec4 aGlow; attribute vec4 aBox;
 uniform mat4 uView; uniform mat4 uPlace; uniform mat4 uLamp;
-varying vec2 vUv; varying vec3 vNor; varying vec4 vCol; varying vec4 vGlow; varying vec4 vLamp;
+varying vec2 vUv; varying vec3 vNor; varying vec4 vCol; varying vec4 vGlow; varying vec4 vLamp; varying vec4 vBox;
 void main() {
   vec4 p = uPlace * vec4(aPos, 1.0);
-  vNor = (uPlace * vec4(aNor, 0.0)).xyz; vUv = aUv; vCol = aCol; vGlow = aGlow;
-  vLamp = uLamp * p;
+  vNor = (uPlace * vec4(aNor, 0.0)).xyz; vUv = aUv; vCol = aCol; vGlow = aGlow; vBox = aBox;
+  vLamp = uLamp * vec4(p.xyz + vNor * 0.3, 1.0); // (asked a little above the side: a side never throws a shadow on itself – that was a grid of dots)
   gl_Position = uView * p;
 }`;
   /* uWay 0: the picture · 1: only what gives light (for the glow) · 2: depth from the lamp · 3: the shadow on the floor */
@@ -1145,7 +1338,7 @@ void main() {
 precision highp float;
 uniform sampler2D uPic; uniform sampler2D uDepth; uniform int uWay; uniform float uCut; uniform float uSelf;
 uniform vec3 uKeyDir; uniform vec3 uRimDir; uniform vec3 uSky; uniform vec3 uGround; uniform vec3 uKey; uniform vec3 uRim;
-varying vec2 vUv; varying vec3 vNor; varying vec4 vCol; varying vec4 vGlow; varying vec4 vLamp;
+varying vec2 vUv; varying vec3 vNor; varying vec4 vCol; varying vec4 vGlow; varying vec4 vLamp; varying vec4 vBox;
 vec4 deep(float d) { vec4 e = fract(d * vec4(1.0, 255.0, 65025.0, 16581375.0)); return e - e.yzww * vec4(1.0/255.0, 1.0/255.0, 1.0/255.0, 0.0); }
 float depthAt(vec2 at) { return dot(texture2D(uDepth, at), vec4(1.0, 1.0/255.0, 1.0/65025.0, 1.0/16581375.0)); }
 float inLight(float slope) {
@@ -1154,7 +1347,7 @@ float inLight(float slope) {
   return s / 9.0;
 }
 void main() {
-  vec4 c = texture2D(uPic, vUv) * vCol;
+  vec4 c = texture2D(uPic, clamp(vUv, vBox.xy, vBox.zw)) * vCol; // (never outside the side's own pixels)
   if (c.a < uCut) discard;
   if (uWay == 2) { gl_FragColor = deep(gl_FragCoord.z); return; }
   if (uWay == 3) { gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
@@ -1425,7 +1618,7 @@ void main() {
       gl.useProgram(P.p);
       gl.bindBuffer(gl.ARRAY_BUFFER, r.buf);
       let off = 0;
-      for (const [name, size] of [['aPos', 3], ['aUv', 2], ['aNor', 3], ['aCol', 4], ['aGlow', 4]]) {
+      for (const [name, size] of [['aPos', 3], ['aUv', 2], ['aNor', 3], ['aCol', 4], ['aGlow', 4], ['aBox', 4]]) {
         gl.enableVertexAttribArray(P.a[name]);
         gl.vertexAttribPointer(P.a[name], size, gl.FLOAT, false, STRIDE * 4, off);
         off += size * 4;
@@ -1593,8 +1786,6 @@ void main() {
     // 4b. the light of what glows, laid over (as bright as it is solid: it reads the same over any room)
     if (glowing) {
       gl.disable(gl.DEPTH_TEST);
-      // (as light on light: what is bright already takes little of it – white feathers keep their drawing)
-      gl.blendFuncSeparate(gl.ONE_MINUS_DST_COLOR, gl.ONE, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       screen(r.lay);
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, r.glow[0].tex);
@@ -1602,7 +1793,13 @@ void main() {
       gl.bindTexture(gl.TEXTURE_2D, r.wide[0].tex);
       gl.uniform1i(r.lay.u.uPic, 0);
       gl.uniform1i(r.lay.u.uWide, 1);
-      gl.uniform1f(r.lay.u.uHow, 1.9);
+      // Over the figure only a little of it, as light on light – so what glows keeps its colours and its drawing (a brown dog
+      // in a blue light stays brown) –, round it all of it.
+      gl.uniform1f(r.lay.u.uHow, 0.42);
+      gl.blendFuncSeparate(gl.ONE_MINUS_DST_COLOR, gl.ONE, gl.ZERO, gl.ONE);
+      gl.drawArrays(gl.TRIANGLES, 0, 6);
+      gl.uniform1f(r.lay.u.uHow, 1.75);
+      gl.blendFuncSeparate(gl.ONE_MINUS_DST_ALPHA, gl.ONE, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       gl.drawArrays(gl.TRIANGLES, 0, 6);
       gl.activeTexture(gl.TEXTURE0);
     }
@@ -1629,10 +1826,17 @@ void main() {
     const probe = collector();
     Object.assign(st, { right: [1, 0, 0], up: [0, -1, 0] });
     let [reach, top, low] = [9, -9, FLOOR];
+    const item = [Infinity, -Infinity, Infinity, -Infinity]; // the item in the hand as we see it: left, right, top, bottom
+    const [cy, sy] = [Math.cos(st.yaw), Math.sin(st.yaw)];
+    st.item = null;
     for (const ms of st.emote ? [0, 400, 800, 1200, 1700, 2300].map((v) => st.emote.from + 300 + v) : [0, 900, 1700]) {
       const { things } = build(st.fig, st, ms, probe);
       for (let i = 0; i < things * STRIDE; i += STRIDE) {
         const [x, y, z] = [probe.data[i], probe.data[i + 1], probe.data[i + 2]];
+        if (st.item && i >= st.item[0] * STRIDE && i < st.item[1] * STRIDE) {
+          const across = cy * x + sy * z;
+          Object.assign(item, [Math.min(item[0], across), Math.max(item[1], across), Math.min(item[2], y), Math.max(item[3], y)]);
+        }
         reach = Math.max(reach, Math.hypot(x, z));
         top = Math.min(top, y);
         low = Math.max(low, y);
@@ -1641,7 +1845,7 @@ void main() {
     const worn = [...st.fig.pieces, st.fig.cape, st.fig.main, st.fig.off, st.fig.pet].filter(Boolean);
     const glows = Boolean(st.fig.trail) || probe.batches.some((b) => b.way !== 'solid') || worn.some((p) => p.forge?.glow || p.forge?.specks || p.item?.parts.some((q) => q.lit));
     st.fig.glows = glows;
-    Object.assign(st, { reach, top, low, air: glows ? 7 : 3 });
+    Object.assign(st, { reach, top, low, air: glows ? 7 : 3, itemBox: item[1] > item[0] ? item : null });
     // over the head: the hat and the halo (the title stands above them)
     const hat = st.fig.pieces.find((p) => p.slot === 'hat')?.item;
     const halo = st.fig.pieces.find((p) => p.slot === 'halo')?.item;
@@ -1680,8 +1884,13 @@ void main() {
   function ownBox(st) {
     const [w, hh] = [st.host.clientWidth, st.host.clientHeight];
     if (!(w > 10 && hh > 10)) return null;
-    // (near: a part of the figure up close – it may stand far out of its box)
-    const s = st.near ? (hh * st.fill) / HEIGHT : Math.min((hh * st.fill) / HEIGHT, (hh * 0.93) / (FLOOR - st.top + 4), (w * 0.98) / (2 * (st.reach + (st.tight ? 0 : 2))));
+    if (st.near && st.itemBox) {
+      // the item alone, in the middle of the box
+      const [x0, x1, y0, y1] = st.itemBox;
+      const s = Math.min((w * 0.86) / (x1 - x0), (hh * 0.86) / (y1 - y0));
+      return { s, x: w / 2 - ((x0 + x1) / 2) * s, y: hh / 2 + (FLOOR - (y0 + y1) / 2) * s };
+    }
+    const s = Math.min((hh * st.fill) / HEIGHT, (hh * 0.93) / (FLOOR - st.top + 4), (w * 0.98) / (2 * (st.reach + (st.tight ? 0 : 2))));
     return { s, x: w * (st.at?.[0] ?? 0.5), y: hh * (st.at?.[1] ?? 0.92) };
   }
   /** anchor 'feet': the host is a box round the figure – its feet at the middle of the lower edge, the body two thirds of it. */
@@ -1901,7 +2110,7 @@ void main() {
    *   anchor   { x, y, h, yaw } (or a function) – shares of the room's picture: the feet and a standing figure's height
    *            (HS.figure3d.spot gives one); 'feet' – the host is a box round the figure, its feet at the lower edge
    *   at, fill without an anchor: where the feet are in the host (shares) and how much of its height the body takes;
-   *            near: that size whatever fits – a hand or an item up close, the feet far below the box
+   *            near: only the item, without the player – as big as fits into the host, in its middle (at and fill do not count)
    *   pet      { x, z, yaw } where the pet waits           light  the room's light (hex)      shadow 0–1
    *   drag     turn it with the mouse                      follow the head looks after the mouse
    *   tag      an element placed over the head (it may use the host's --fig-x / --fig-head)
@@ -2091,6 +2300,8 @@ void main() {
     context: Boolean(R), made: stats.made, freed: stats.freed, frames: stats.frames, buildMs: stats.frames ? stats.build / stats.frames : 0, drawMs: stats.frames ? stats.draw / stats.frames : 0, card: R?.name ?? null, ...tune,
     stages: [...stages].map((st) => ({ painted: st.painted, wears: st.fig ? [...st.fig.pieces.map((p) => `${p.slot}/${p.item.id}`), ...(st.fig.cape ? ['cape'] : []), ...(st.fig.pet ? [`pet/${st.fig.pet.item.id}`] : []), ...[st.fig.main, st.fig.off].filter(Boolean).map((i) => `${i.slot}/${i.item.id}`), ...(st.fig.trail ? ['trail'] : [])] : null, slim: st.fig?.slim ?? null, spin: st.spin, size: [st.w, st.h], corners: frameData.count })),
     looping: Boolean(raf), held: held(),
+    /** Where the specks of now were born: { slot: [[life, x, y, z] …] } per stage. */
+    specks: [...stages].map((st) => Object.fromEntries([...(st.specks ?? [])].map(([slot, born]) => [slot, born.map((b) => [b.turnNo, ...b.at])]))),
   });
   let can = false;
   /** Can this computer draw it? (Asked of a tiny context that is let go at once; the real one is made by warm().) */
@@ -2111,8 +2322,8 @@ void main() {
     works, mount, me, lookFrom, spot, forget, release, load, pictureBox, debug, itemOf, POSES,
     /** For the tests and the pictures: a fixed quality instead of the computer's own pace. */
     tune: (o) => Object.assign(tune, o, { fixed: true }),
-    /** One frame's drawing measured to the end (the graphics card included): milliseconds. */
-    measure(n = 20) {
+    /** One frame's drawing measured to the end (the graphics card included): milliseconds. each(i): called after every frame (the tests look at them). */
+    measure(n = 20, each = null) {
       const st = [...stages].find((x) => x.fig);
       const r = renderer();
       if (!st || !r) return null;
@@ -2121,6 +2332,7 @@ void main() {
       for (let i = 0; i < n; i++) {
         render(st, st.canvas.width, st.canvas.height, i * 16);
         r.gl.readPixels(0, 0, 1, 1, r.gl.RGBA, r.gl.UNSIGNED_BYTE, px);
+        each?.(i);
       }
       return (performance.now() - from) / n;
     },

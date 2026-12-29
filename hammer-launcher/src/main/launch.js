@@ -213,22 +213,44 @@ const STUMBLE_MS = 180_000; // only a game that is still starting: nobody has pl
  */
 const start = (options) => launch({ prechecks: [LaunchPrecheck.checkNatives, LaunchPrecheck.linkAssets], ...options });
 
+const SLEEP_LOOK_MS = 30_000;
+/**
+ * How long the computer slept while a game ran: a laptop closed for the night with Minecraft open is no ten hours of play.
+ * Looked at every half a minute – a look that comes minutes late means nothing ran in between. (Windows says „suspend” and
+ * „resume” too, but the first one often arrives only after the second.) → { look() → ms slept so far, stop() }
+ */
+function sleepWatch({ now = Date.now, every = SLEEP_LOOK_MS } = {}) {
+  let last = now();
+  let slept = 0;
+  const look = () => {
+    const gap = now() - last;
+    if (gap > every * 4) slept += gap - every;
+    last += gap;
+    return slept;
+  };
+  const timer = setInterval(look, every);
+  timer.unref?.();
+  return { look, stop: () => clearInterval(timer) };
+}
+
 /**
  * Keeps track of running games. Events:
  *   log    { instanceId, line, stream }
  *   again  { instanceId } – the game stumbled at its start (STUMBLED) and was started once more, by itself
- *   state  { instanceId, state: 'starting' | 'running' | 'exited' | 'crashed', crash?, code?, playedMs?, benchmark?, stopped?, failed? }
+ *   state  { instanceId, state: 'starting' | 'running' | 'exited' | 'crashed', crash?, code?, playedMs?, lastedMs?, benchmark?, stopped?, failed? }
+ *          (lastedMs: only when the computer slept meanwhile – from the start to the end, the sleep included)
  *          (stopped: true – the player closed the game with ZATRZYMAJ; that is an ordinary end, not a crash. So is a game the
  *          player quit in the game, however its process ended – createEnding; its code is 0.
  *          failed: true – the game never started (Java could not be run…): 'exited' right after 'starting', and the
  *          error goes to the caller of start())
  */
 class GameManager extends EventEmitter {
-  constructor({ launchFn = start, setPriority = os.setPriority, ending = {} } = {}) {
+  constructor({ launchFn = start, setPriority = os.setPriority, ending = {}, sleep = {} } = {}) {
     super();
     this.launchFn = launchFn;
     this.setPriority = setPriority;
     this.ending = ending;
+    this.sleep = sleep;
     this.running = new Map(); // instanceId → { process, startedAt, logs }
   }
 
@@ -278,6 +300,7 @@ class GameManager extends EventEmitter {
       throw err;
     }
     this.running.set(instance.id, { process: child, startedAt, logs });
+    const sleep = sleepWatch(this.sleep);
     const watch = () => {
       const own = child; // (a process that is gone has no say in the one after it)
       raisePriority(own.pid, priority, { setPriority: this.setPriority }); // not allowed on this system → the game still runs
@@ -335,8 +358,11 @@ class GameManager extends EventEmitter {
         crash = mod ? explain(crash, mod, instance.mcVersion) : crash;
         delete crash.unknown;
       }
-      const playedMs = Date.now() - startedAt;
-      this.emit('state', { instanceId: instance.id, state: crash && code !== 0 ? 'crashed' : 'exited', code, crash, playedMs, ...(stopped ? { stopped: true } : {}), ...mark });
+      const slept = sleep.look();
+      sleep.stop();
+      const lastedMs = Date.now() - startedAt;
+      const playedMs = Math.max(0, lastedMs - slept);
+      this.emit('state', { instanceId: instance.id, state: crash && code !== 0 ? 'crashed' : 'exited', code, crash, playedMs, ...(slept ? { lastedMs } : {}), ...(stopped ? { stopped: true } : {}), ...mark });
       onExit?.({ code, crash, playedMs });
     };
     watch();
@@ -352,4 +378,4 @@ class GameManager extends EventEmitter {
   }
 }
 
-module.exports = { GameManager, createEnding, QUITTING, buildLaunchOptions, createLogParser, memoryFor, parseAddress, supportsQuickPlay, countMods, priorityFor, raisePriority, PRIORITY };
+module.exports = { GameManager, sleepWatch, createEnding, QUITTING, buildLaunchOptions, createLogParser, memoryFor, parseAddress, supportsQuickPlay, countMods, priorityFor, raisePriority, PRIORITY };

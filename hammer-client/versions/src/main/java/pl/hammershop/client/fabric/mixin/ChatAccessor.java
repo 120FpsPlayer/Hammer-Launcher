@@ -13,6 +13,10 @@ public interface ChatAccessor {
     @Accessor("allMessages")
     List<Object> hammerAllMessages();
 
+    /** The lines all messages are laid out into (newest first). */
+    @Accessor("trimmedMessages")
+    List<Object> hammerLines();
+
     /** Lays the remaining messages out again into lines. */
     //#if MC >= 1.20.5
     @Invoker("refreshTrimmedMessages")

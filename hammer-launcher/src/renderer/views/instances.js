@@ -625,13 +625,14 @@
       }
       const go = (tab) => pickNow().then(() => HS.instanceUi.open(i.id, tab));
       const kept = counted.get(i.id);
-      const n = (v, ...words) => (v == null ? '…' : fmt.count(v, ...words));
+      // (not counted yet, or the folder could not be read: „…” – „brak światów” would say the worlds are gone)
+      const n = (v, none, ...words) => (v == null ? '…' : v ? fmt.count(v, ...words) : none);
       const part = (id, ic, label, text) => h('button.glass-btn.dock-tab', { type: 'button', dataset: { open: id }, onclick: () => go(id) }, HS.line(ic), h('span', h('b', label), h('small', text)));
       clear(
         dock,
-        part('mods', 'puzzle', 'Mody', kept ? (kept.mods ? n(kept.mods, 'włączony', 'włączone', 'włączonych') : 'brak modów') : '…'),
-        part('worlds', 'globe', 'Światy', kept ? (kept.worlds ? n(kept.worlds, 'świat', 'światy', 'światów') : 'brak światów') : '…'),
-        part('shots', 'image', 'Zrzuty', kept ? (kept.shots ? n(kept.shots, 'zdjęcie', 'zdjęcia', 'zdjęć') : 'brak zdjęć') : '…'),
+        part('mods', 'puzzle', 'Mody', n(kept?.mods, 'brak modów', 'włączony', 'włączone', 'włączonych')),
+        part('worlds', 'globe', 'Światy', n(kept?.worlds, 'brak światów', 'świat', 'światy', 'światów')),
+        part('shots', 'image', 'Zrzuty', n(kept?.shots, 'brak zdjęć', 'zdjęcie', 'zdjęcia', 'zdjęć')),
         part('settings', 'cog', 'Ustawienia', 'pamięć, Java'),
         updateBadge(i),
         h('span.grow'),

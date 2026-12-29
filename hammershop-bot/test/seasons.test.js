@@ -137,12 +137,12 @@ test('before Sezon 1: the page counts down, play changes nothing, there is nothi
   assert.equal(ok(await items('Ola')).season, undefined);
 });
 
-test('playing: what counts is the website’s clock – never more than what passed, six minutes a call, three levels a day', async () => {
+test('playing: what counts is the website’s clock – never more than what passed, half an hour a call, three levels a day', async () => {
   clock(JAN + 2 * MIN);
   let me = await play('Ola', 5);
   assert.deepEqual([me.level, me.minutes], [0, 2], 'two minutes of the season have passed – the five it says cannot be');
   clock(JAN + 12 * 3_600_000);
-  assert.equal((await play('Ola', 600)).minutes, 8, 'six minutes at most for one call, whatever it says');
+  assert.equal((await play('Ola', 6)).minutes, 8);
   assert.equal((await play('Ola', 5)).minutes, 8, 'and again at once: nothing passed');
   clock(Date.now() + 30_000);
   assert.equal((await play('Ola', 5)).minutes, 8, 'half a minute more');
@@ -165,6 +165,20 @@ test('playing: what counts is the website’s clock – never more than what pas
   clock(Date.now() + 5 * MIN);
   await play('Ola', 5);
   assert.equal((await play('Ola', 5)).todayMinutes, 10);
+});
+
+test('the site did not answer for a while: the launcher says the whole time at once and it counts – an account\'s very first call does not', () => {
+  const nowa = { mc: 'f'.repeat(32), name: 'Nowa' };
+  const start = at('2027-01-05T18:00:00+01:00');
+  // Nobody knows since when a new account has played: six minutes, whatever it says.
+  assert.equal(seasons.play(nowa, 30, { now: start }).todayMinutes, 6);
+  // Four calls were lost (the site restarted): the fifth says 25 minutes, and 25 minutes really passed.
+  assert.equal(seasons.play(nowa, 25, { now: start + 25 * MIN }).todayMinutes, 31);
+  // More than what passed, or than half an hour a call, is still only words – and the day ends at its limit.
+  assert.equal(seasons.play(nowa, 30, { now: start + 35 * MIN }).todayMinutes, 41);
+  assert.equal(seasons.play(nowa, 300, { now: start + 300 * MIN }).todayMinutes, 71);
+  assert.equal(seasons.play(nowa, 30, { now: start + 335 * MIN }).todayMinutes, 90);
+  delete webStore.shop().seasons.players[1][nowa.mc]; // (the tests below count the season's players)
 });
 
 test('the answer: 30 levels, both paths, what waits – the golden one only with Hammer+ – and GET items says how many wait', async () => {

@@ -28,16 +28,30 @@ function uiZoom(width, height, scale = 1) {
 }
 
 const START = { width: 1360, height: 820 };
-const LEAST = { width: 1040, height: 660 }; // (the window's own minimum – main.js)
+const LEAST = { width: 1040, height: 660 }; // what the pages need at least
+
+/**
+ * The smallest the window may be made on a screen with this room: LEAST – or the whole of a screen that has less (a 1366×768
+ * laptop scaled to 125 % leaves 566 points of height; there the interface steps back, see uiZoom). A bigger minimum would push
+ * GRAJ under the taskbar.
+ */
+function leastSize(workArea) {
+  const fit = (side) => {
+    const room = Math.floor(Number(workArea?.[side]));
+    return room > 0 ? Math.min(LEAST[side], room) : LEAST[side];
+  };
+  return { width: fit('width'), height: fit('height') };
+}
 
 /**
  * The size the window opens in: roomy where the screen has the place, and always whole on a small one – GRAJ stands in
  * the dock at the foot of the window, so nothing of it may hang below a 1366×768 laptop's screen.
  */
 function startSize(workArea) {
+  const least = leastSize(workArea);
   const fit = (side) => {
     const room = Number(workArea?.[side]);
-    return Number.isFinite(room) && room > 0 ? Math.max(LEAST[side], Math.min(START[side], Math.floor(room) - 24)) : START[side];
+    return Number.isFinite(room) && room > 0 ? Math.max(least[side], Math.min(START[side], Math.floor(room) - 24)) : START[side];
   };
   return { width: fit('width'), height: fit('height') };
 }
@@ -55,4 +69,4 @@ function keepZoom(win, scaleOf = () => 1) {
   return fit;
 }
 
-module.exports = { uiZoom, keepZoom, startSize, REF, MAX, MIN, ROOMY, START, LEAST };
+module.exports = { uiZoom, keepZoom, startSize, leastSize, REF, MAX, MIN, ROOMY, START, LEAST };

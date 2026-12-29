@@ -326,6 +326,48 @@ test('a look the account already has: said kindly, nothing doubled, nothing paid
   codes.removeItem(week.id);
 });
 
+test('Hammer+ won by somebody whose Hammer+ still runs: the days go on top of it – in every kind of giveaway; forever stays forever', async () => {
+  guild = await fakes.server({});
+  mojang();
+  const DAY_S = 86_400;
+  const running = (nick) => hammerplus.runningUntil(guild.id, mcOf(nick));
+  const start = async (options) => {
+    const w = member();
+    const { gw } = await giveaways.start(guild, owner(), { durationMs: 3_600_000, winners: 1, ...options });
+    gw.entries = [w.id];
+    await giveaways.end(guild, gw);
+    return { gw, w };
+  };
+  // picked prizes · młotki with Hammer+ days (the ticket) · the oldest kind: Hammer+ days alone (the ticket)
+  const kinds = [
+    ['Wybrana', { prize: 'Miesiąc dla wygranego', rewards: { all: [{ type: 'plus', days: 30 }] } }, true],
+    ['Zmlotkami', { prize: 'Hammer+ 30 dni i 100 młotków', hammers: 100, plusDays: 30 }, false],
+    ['Najstarsza', { prize: 'Miesiąc Hammer+', plusDays: 30 }, false],
+  ];
+  for (const [nick, options, direct] of kinds) {
+    hammerplus.grantKnown(guild.id, { mc: mcOf(nick), nick, days: 60 });
+    const before = running(nick);
+    const { gw, w } = await start(options);
+    const r = await prizes.claim({ guildId: guild.id, userId: w.id, giveawayId: gw.id, nick, direct });
+    assert.equal(r.result, 'granted', nick);
+    assert.ok(r.code.startsWith('HP1.'));
+    assert.equal(running(nick) - before, 30 * DAY_S, `${nick}: 60 days left + 30 won`);
+    assert.equal(r.record.exp, running(nick));
+  }
+  // The account they name has Hammer+ forever (the Discord account was not known to): nothing to add, said kindly.
+  hammerplus.grantKnown(guild.id, { mc: mcOf('Wieczny'), nick: 'Wieczny', days: 0 });
+  const mixed = await start({ prize: '', rewards: { all: [{ type: 'plus', days: 30 }, { type: 'hammers', amount: 70 }] } });
+  const answer = await click(mixed.w, ch('giveaways'), `gwc:nick:${mixed.gw.id}`, { kind: 'modal', fields: { nick: 'Wieczny' } });
+  assert.match(textOf(lastResponse(answer)), /\+70 młotków[\s\S]*✅ \*\*Hammer\+ 30 dni\*\* – to konto Minecraft ma już Hammer\+ na zawsze/);
+  assert.equal(running('Wieczny'), 0);
+  assert.equal(shop.balanceOf(mcOf('Wieczny')), 70);
+  // Only Hammer+ was won: nothing is written, so the winner may name another account of theirs.
+  const only = await start({ prize: 'Miesiąc Hammer+', plusDays: 30 });
+  assert.equal((await prizes.claim({ guildId: guild.id, userId: only.w.id, giveawayId: only.gw.id, nick: 'Wieczny' })).result, 'forever');
+  assert.equal(only.gw.claims?.[only.w.id], undefined);
+  assert.equal((await prizes.claim({ guildId: guild.id, userId: only.w.id, giveawayId: only.gw.id, nick: 'Drugie' })).result, 'granted');
+});
+
 test('the bot stopped between parts: the next try hands out only what is missing, to the first account', async () => {
   guild = await fakes.server({});
   mojang();

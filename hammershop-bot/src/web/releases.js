@@ -486,7 +486,19 @@ async function sendRanges(req, res, name, ranges, size, base) {
   const length = ranges.reduce((sum, r, i) => sum + Buffer.byteLength(head(r, i === 0)) + (r.end - r.start + 1), 0) + Buffer.byteLength(tail);
   res.writeHead(206, { ...base, 'content-type': `multipart/byteranges; boundary=${boundary}`, 'content-length': length });
   if (req.method === 'HEAD') return res.end();
-  const write = (data) => (res.write(data) || res.destroyed ? null : new Promise((resolve) => res.once('drain', resolve)));
+  // 'close' too: a player who breaks the download off never lets it drain – the wait (and the open file with it) would stay.
+  const write = (data) =>
+    res.write(data) || res.destroyed
+      ? null
+      : new Promise((resolve) => {
+          const go = () => {
+            res.off('drain', go);
+            res.off('close', go);
+            resolve();
+          };
+          res.once('drain', go);
+          res.once('close', go);
+        });
   const file = await fs.promises.open(fileOf(name), 'r');
   try {
     const buffer = Buffer.allocUnsafe(64 * 1024);

@@ -257,7 +257,7 @@ function mock() {
   const WHY = {
     none: 'Nie masz jeszcze Hammer+. Kod dostaniesz po zakupie na stronie – e-mailem i w wiadomości od bota na Discordzie.',
     expired: 'Twój Hammer+ wygasł 3 listopada 2026. Przedłuż go w sklepie – bot wyśle Ci nowy kod.',
-    'wrong-account': 'Twój kod Hammer+ jest dla konta Kowal, a teraz wybrane jest konto HammerGracz. Przełącz konto (lewy dolny róg), żeby korzystać z Hammer+.',
+    'wrong-account': 'Twój kod Hammer+ jest dla konta Kowal, a teraz wybrane jest konto HammerGracz. Przełącz konto (prawy górny róg), żeby korzystać z Hammer+.',
   };
   const plusStatus = () =>
     plus.active
@@ -1844,10 +1844,15 @@ function mock() {
         }
         return shopTell();
       },
-      buy: async (key) => {
+      buy: async (key, price) => {
         await wait(250);
         shopGuard();
         const entry = shopCatalogue().find((e) => e.key === key);
+        // dearer than the window showed: nothing is taken, the launcher loads the Sklep anew (hammers.js buy)
+        if (entry && !entry.owned && Number.isInteger(price) && entry.price > price) {
+          shopTell();
+          throw new Error(`Cena się zmieniła – teraz to ${entry.price} młotków. Sprawdź i kup jeszcze raz.`);
+        }
         if (editionState(key) === 'over') throw new Error(`„${entry?.name}” to edycja limitowana – można ją było zdobyć do 31 grudnia 2026, 18:00. Mają ją już tylko ci, którzy zdążyli. Nic nie zostało pobrane.`);
         if (!entry) throw new Error('Tej rzeczy nie ma już w sklepie – odśwież Sklep.');
         if (entry.owned) throw new Error('Masz już tę rzecz.'); // the bot's own words (hammershop-bot/src/web/shop.js)

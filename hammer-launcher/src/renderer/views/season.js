@@ -67,12 +67,15 @@
   /* ───────────── rewards ───────────── */
   /** What a reward is, as the Sklep's pictures and names take it. */
   const entry = (r) => ({ kind: r.kind, id: r.id, name: r.name, key: r.key });
+  /** What it looks like: the thing itself – or the one an item on a code shows („look”, season.js). */
+  const lookOf = (r) => r?.look ?? r;
   const nameOf = (r) => (r.type === 'hammers' ? `${fmt.num(r.amount)} ${fmt.plural(r.amount, 'młotek', 'młotki', 'młotków')}` : r.type === 'thing' ? ui().nameText(entry(r)) : r.name);
   const kindOf = (r) => (r.type === 'hammers' ? 'Młotki' : r.type === 'thing' ? ui().kindLabel(entry(r)) : 'Przedmiot');
   /** A reward's picture: the season's own ready one, else the launcher's flat picture of the thing. */
   function pic(r, size = 64) {
     if (r.type === 'hammers') return h('span.sn-coins', ui().coin(size > 70 ? '.xl' : '.lg'), h('b', fmt.num(r.amount)));
-    if (r.type === 'item') return r.image ? h('img.sn-img', { src: r.image, alt: '', draggable: 'false' }) : icon('gift');
+    if (r.type === 'item' && !r.look) return r.image ? h('img.sn-img', { src: r.image, alt: '', draggable: 'false' }) : icon('gift');
+    if (r.type === 'item') return h(`span.sn-flat.k-${r.look.kind}`, ui().pic({ ...r.look, name: r.name, key: `${r.look.kind}/${r.look.id}` }, size));
     const flat = () => h(`span.sn-flat.k-${r.kind}`, ui().pic(entry(r), size));
     if (!ui().seasonOf(r.key) || r.kind === 'title') return flat(); // (a title is a strip of letters: its own picture is wider)
     const img = h('img.sn-img', { src: `assets/season/${r.kind}-${r.id}.webp`, alt: '', draggable: 'false' });
@@ -80,7 +83,7 @@
     return img;
   }
   /** Can the figure show it? */
-  const wearable = (r) => (r?.type === 'thing' ? ui().figureOf(r.kind, r.id) : null);
+  const wearable = (r) => (r?.type === 'thing' || r?.look ? ui().figureOf(lookOf(r).kind, lookOf(r).id) : null);
 
   /** „18 dni”, „1 dzień 4 h”, „3 h 12 min” – how long until a moment. */
   const until = (ms) => HS.limited.words(Math.max(0, ms - clock()));
@@ -189,7 +192,7 @@
       HS.shopUi.skinForPreview().then((skin) => {
         if (!fig.isConnected) return;
         const show = wearable(one);
-        view = HS.figure3d.mount(fig, { skin: { src: skin.src, slim: skin.slim, fallback: ui().mannequin() }, look: show.look, yaw: show.yaw, pose: ui().ITEM_KINDS.includes(one.kind) ? 'hero' : show.pose, drag: true, light: colors[0], at: [0.5, 0.9], fill: 0.62, tag: one.kind === 'title' ? h('div.shop-stage-tag', ui().nameTag(one.id, nameOf(one))) : null });
+        view = HS.figure3d.mount(fig, { skin: { src: skin.src, slim: skin.slim, fallback: ui().mannequin() }, look: show.look, yaw: show.yaw, pose: ui().ITEM_KINDS.includes(lookOf(one).kind) ? 'hero' : show.pose, drag: true, light: colors[0], at: [0.5, 0.9], fill: 0.62, tag: lookOf(one).kind === 'title' ? h('div.shop-stage-tag', ui().nameTag(lookOf(one).id, nameOf(one))) : null });
       });
     return m;
   }
@@ -382,7 +385,7 @@
       });
       if (show && HS.figure3d?.works())
         ui().skinForPreview().then((skin) => {
-          if (box.isConnected) v = HS.figure3d.mount(box, { skin: { src: skin.src, slim: skin.slim, fallback: ui().mannequin() }, look: show.look, yaw: show.yaw, pose: show.pose, drag: true, light: s.colors[0], at: [0.5, 0.88], fill: 0.62, tag: r.kind === 'title' ? h('div.shop-stage-tag', ui().nameTag(r.id, nameOf(r))) : null });
+          if (box.isConnected) v = HS.figure3d.mount(box, { skin: { src: skin.src, slim: skin.slim, fallback: ui().mannequin() }, look: show.look, yaw: show.yaw, pose: show.pose, drag: true, light: s.colors[0], at: [0.5, 0.88], fill: 0.62, tag: lookOf(r).kind === 'title' ? h('div.shop-stage-tag', ui().nameTag(lookOf(r).id, nameOf(r))) : null });
         });
     }
     function drawTrack(s, me) {
@@ -398,7 +401,7 @@
           'div.sn-dock-head',
           h('b.sn-level', `Poziom ${me?.level ?? 0} z ${LEVELS}`),
           h('span.gbar.sn-bar', { role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(LEVELS), 'aria-valuenow': String(me?.level ?? 0) }, h('i', { style: { '--w': `${((((me?.level ?? 0) + (me ? share(s, me) : 0)) / LEVELS) * 100).toFixed(1)}%` } })),
-          h('span.sn-next', last ? 'Wszystkie poziomy wbite!' : me && me.today >= s.maxPerDay ? `Dziś masz już ${s.maxPerDay} poziomy – jutro następne` : me ? `jeszcze ${toNext(s, me)} min gry` : ''),
+          h('span.sn-next', last ? 'Wszystkie poziomy wbite!' : me && me.today >= s.maxPerDay ? `Dziś masz już ${fmt.count(s.maxPerDay, 'poziom', 'poziomy', 'poziomów')} – jutro następne` : me ? `jeszcze ${toNext(s, me)} min gry` : ''),
           h('span.grow'),
           me?.waiting ? all : null,
           h('span.sn-legend', h('i.free'), 'dla każdego', h('i.plus'), 'z Hammer+'),

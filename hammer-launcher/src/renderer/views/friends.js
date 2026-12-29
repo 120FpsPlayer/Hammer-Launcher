@@ -9,6 +9,8 @@
 
   let lastIncoming = null; // the invitations seen last time – a new one gets a toast wherever the player is
   let lastFriends = []; // the friends of the last list – „Znajomy wszedł do gry” joins one of them by a click
+  let listOf = null; // the account that list belongs to
+  const keep = (friends) => ((lastFriends = friends ?? []), (listOf = state.account?.id ?? null));
 
   /** Every list the launcher gets (heartbeat or this tab): the badge in the menu and a toast for a new invitation. */
   api.on('friends:update', ({ list, incoming }) => {
@@ -18,9 +20,20 @@
       if (fresh.length) toast('info', fresh.length === 1 ? `${fresh[0].name || 'Ktoś'} zaprasza Cię do znajomych.` : `Masz ${fmt.count(fresh.length, 'nowe zaproszenie', 'nowe zaproszenia', 'nowych zaproszeń')} do znajomych.`, 7000, { label: 'Zobacz', onClick: () => HS.go('friends') });
     }
     lastIncoming = ids;
-    lastFriends = list?.friends ?? [];
+    keep(list?.friends);
     state.friendsIncoming = incoming ?? ids.size;
     bus.emit('friends', list);
+  });
+
+  // Another account was picked, or the last one signed out: its friends leave Graj, Szukaj and Czat at once – the launcher's
+  // heartbeat brings the new account's (and brings nothing at all when nobody is signed in).
+  bus.on('accounts', () => {
+    if ((state.account?.id ?? null) === listOf) return;
+    keep([]);
+    lastIncoming = null;
+    state.friendsIncoming = 0;
+    askedAt = 0;
+    bus.emit('friends', null);
   });
 
   /**
@@ -31,11 +44,13 @@
   async function refresh() {
     if (Date.now() - askedAt < 60_000) return lastFriends;
     askedAt = Date.now();
+    const who = state.account?.id;
     try {
       const st = await api.social.status();
       if (!st?.signedIn || !st.friendsOn) return lastFriends;
       const list = await api.social.friends();
-      lastFriends = list?.friends ?? [];
+      if (state.account?.id !== who) return lastFriends; // (another account was picked while the website answered)
+      keep(list?.friends);
       bus.emit('friends', list);
     } catch {
       // (no internet: the list stays as it was)
@@ -114,10 +129,13 @@
     const body = h('div');
 
     async function load(first = false) {
+      const who = state.account?.id;
       try {
         status = await api.social.status();
-        if (status.signedIn && status.friendsOn) list = await api.social.friends();
-        if (list?.friends) lastFriends = list.friends; // (Szukaj and the start screen read the same list)
+        const got = status.signedIn && status.friendsOn ? await api.social.friends() : null;
+        if (state.account?.id !== who) return; // (another account was picked meanwhile – its own question is on its way)
+        if (got) list = got;
+        if (list?.friends) keep(list.friends); // (Szukaj and the start screen read the same list)
         error = null;
       } catch (err) {
         error = err.message;
@@ -135,8 +153,12 @@
       }
     }
 
+    /** „Dodaj znajomego” is made once: the list comes anew every minute, and what is typed must not go with the old one. */
+    let formInput = null;
+    let formCard = null;
     function inviteForm() {
-      const input = h('input.input', { placeholder: 'Nick Minecraft znajomego', maxLength: 16, spellcheck: false, autocomplete: 'off', 'aria-label': 'Nick Minecraft znajomego' });
+      if (formCard) return formCard;
+      const input = (formInput = h('input.input', { placeholder: 'Nick Minecraft znajomego', maxLength: 16, spellcheck: false, autocomplete: 'off', 'aria-label': 'Nick Minecraft znajomego' }));
       const send = h('button.btn.primary', { type: 'submit' }, icon('user-plus'), 'Zaproś');
       const form = h(
         'form.friend-add',
@@ -156,7 +178,7 @@
         input,
         send,
       );
-      return h('section.card', h('div.card-head', icon('user-plus'), h('h2.grow', 'Dodaj znajomego')), form, h('p.hint', 'Znajomy musi choć raz zalogować się w Hammer Launcherze i włączyć znajomych. Wpisz jego nick dokładnie tak, jak w Minecrafcie.'));
+      return (formCard = h('section.card', h('div.card-head', icon('user-plus'), h('h2.grow', 'Dodaj znajomego')), form, h('p.hint', 'Znajomy musi choć raz zalogować się w Hammer Launcherze i włączyć znajomych. Wpisz jego nick dokładnie tak, jak w Minecrafcie.')));
     }
 
     function pending() {
@@ -208,18 +230,23 @@
       const row = (title, text, ctl) => h('div.set-row', h('div.txt', h('b', title), h('small', text)), h('div.ctl', ctl));
       const set = async (patch) => {
         const res = await attempt(() => api.social.privacy(patch));
-        if (res) Object.assign(status, res);
+        if (!res) return false;
+        Object.assign(status, res);
+        says.textContent = seen();
+        return true;
       };
+      const seen = () => (status.visible ? 'widoczny' : 'niewidoczny');
+      const says = h('span.dim', seen()); // the line on the folded card
       // folded to one line that says who sees you – four switches are set once and left alone
       const box = h(
         'details.card.privacy',
         { open: HS.remember('friends.privacy') === true, ontoggle: () => HS.remember('friends.privacy', box.open) },
-        h('summary.card-head', icon('eye'), h('h2.grow', 'Prywatność'), h('span.dim', status.visible ? 'widoczny' : 'niewidoczny'), icon('chevron-down', 'fold')),
-        row('Widoczny dla znajomych', 'Wyłącz, a znajomi zobaczą Cię jako offline – launcher nie wyśle wtedy nic o Tobie.', HS.toggle(status.visible, (v) => set({ visible: v }))),
-        row('Pokazuj serwer, na którym grasz', 'Znajomi zobaczą adres serwera i dołączą jednym kliknięciem. Wyłączone: widzą tylko „W grze” i wersję Minecrafta.', HS.toggle(status.shareServer, (v) => set({ shareServer: v }))),
+        h('summary.card-head', icon('eye'), h('h2.grow', 'Prywatność'), says, icon('chevron-down', 'fold')),
+        row('Widoczny dla znajomych', 'Wyłącz, a znajomi zobaczą Cię jako offline – launcher nie wyśle wtedy nic o Tobie.', HS.saved(HS.toggle(status.visible), (v) => set({ visible: v }))),
+        row('Pokazuj serwer, na którym grasz', 'Znajomi zobaczą adres serwera i dołączą jednym kliknięciem. Wyłączone: widzą tylko „W grze” i wersję Minecrafta.', HS.saved(HS.toggle(status.shareServer), (v) => set({ shareServer: v }))),
         row('Czat ze znajomymi', 'Piszą do Ciebie tylko znajomi i osoby z Twoich grup. Wyłączone: nikt do Ciebie nie napisze.', HS.toggle(HS.chatUi.enabled(), (v) => attempt(() => api.chat.setOn(v)).then(draw))),
         // „Znajomy wszedł do gry” – the same switch as in Ustawienia → Dźwięk i powiadomienia
-        row('Powiadamiaj, gdy znajomy zacznie grać', 'Okienko w rogu ekranu – także nad inną grą na pełnym ekranie (np. CS). Kliknij je, żeby dołączyć. Najwyżej raz na kilka minut o tej samej osobie.', HS.toggle(state.settings.friendNotify !== false, (v) => attempt(() => state.setSettings({ friendNotify: v })))),
+        row('Powiadamiaj, gdy znajomy zacznie grać', 'Okienko w rogu ekranu – także nad inną grą na pełnym ekranie (np. CS). Kliknij je, żeby dołączyć. Najwyżej raz na kilka minut o tej samej osobie.', HS.saved(HS.toggle(state.settings.friendNotify !== false), (v) => attempt(() => state.setSettings({ friendNotify: v })))),
       );
       return box;
     }
@@ -245,7 +272,11 @@
       if (!status.signedIn) return clear(body, h('div.card', HS.empty('user', 'Zaloguj się, żeby mieć znajomych', 'Znajomi działają z Twoim kontem Minecraft – zaloguj się kontem Microsoft.', h('button.btn.primary', { type: 'button', onclick: () => HS.login() }, icon('microsoft'), 'Zaloguj się'))));
       if (!status.friendsOn) return clear(body, intro());
       if (!list) return clear(body, h('div.skeleton', { style: { height: '120px' } }));
-      clear(body, h('div.grid-friends', h('div.col', friendsCard()), h('div.col', inviteForm(), pending(), privacyCard())));
+      const form = inviteForm();
+      const cards = h('div.grid-friends', h('div.col', friendsCard()), h('div.col'));
+      const side = [form, pending(), privacyCard()];
+      HS.keepTyping(formInput, () => (clear(body, cards), HS.append(cards.lastChild, side)));
+      return undefined;
     }
 
     clear(root, h('div.page', HS.pageHead({ icon: 'users', title: 'Znajomi', text: 'Zobacz, kto z Twoich znajomych gra, i dołącz do niego jednym kliknięciem.' }), body));
@@ -255,7 +286,7 @@
       bus.on('friends', (fresh) => {
         if (!fresh || !status?.friendsOn) return;
         list = fresh;
-        draw();
+        HS.afterPress(() => alive && draw()); // (not between the press and the release of „Dołącz do gry” – the click would be lost)
       }),
       bus.on('accounts', () => {
         list = null;

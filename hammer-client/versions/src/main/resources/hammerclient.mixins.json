@@ -63,6 +63,7 @@
     "TooltipFactoryMixin",
     "TooltipImageMixin",
     "WeatherMixin",
+    "RealRainMixin",
     "PrecipitationMixin",
     "BlockFxMixin",
     "BlockPlaceFxMixin",

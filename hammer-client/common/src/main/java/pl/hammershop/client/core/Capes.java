@@ -39,6 +39,10 @@ public final class Capes {
 
     private static int[] customSize;
     private static boolean customTried;
+    /** The picture's file as it was read (its time and size) – another one put in while the game runs is read too. */
+    private static long customStamp;
+    private static long customLooked;
+    private static final long LOOK_MS = 2_000;
 
     private static final long KEEP_MS = 10 * 60_000L;
     private static final int BATCH = 80;
@@ -125,13 +129,36 @@ public final class Capes {
         return known(id) ? id : null;
     }
 
-    /** Your own cape picture, loaded once (on the render thread, where capes are asked for) – it must be 2:1. */
+    /** The look was read again (the launcher wrote it while the game runs): the own picture may be another one too. */
+    public static void lookAgain() {
+        customLooked = 0;
+    }
+
+    /** The file's time and size in one number, 0 without one. */
+    private static long stamp(java.nio.file.Path file) {
+        try {
+            if (file == null || !java.nio.file.Files.isRegularFile(file)) return 0;
+            return java.nio.file.Files.getLastModifiedTime(file).toMillis() * 31 + java.nio.file.Files.size(file);
+        } catch (java.io.IOException | RuntimeException e) {
+            return 0;
+        }
+    }
+
+    /** Your own cape picture (on the render thread, where capes are asked for), read again when its file is another one – it must be 2:1. */
     private static boolean customReady() {
+        long now = System.currentTimeMillis();
+        if (customTried && (now - customLooked >= LOOK_MS || now < customLooked)) {
+            customLooked = now;
+            if (stamp(Hammer.config().customCapeImage()) != customStamp) customTried = false;
+        }
         if (!customTried) {
             customTried = true;
+            customLooked = now;
+            customSize = null;
             try {
                 java.nio.file.Path file = Hammer.config().customCapeImage();
-                if (file != null && java.nio.file.Files.isRegularFile(file)) {
+                customStamp = stamp(file);
+                if (customStamp != 0) {
                     int[] size = Hammer.platform().loadImage("capes/" + CUSTOM, file);
                     customSize = size != null && size[0] == size[1] * 2 ? size : null;
                     if (size != null && customSize == null) Log.warn("Własna peleryna ma zły rozmiar " + size[0] + "×" + size[1] + " – potrzebny jest układ 2:1 (np. 64×32)", null);

@@ -230,6 +230,63 @@ ui('a small window: nothing is wider than the page and the menu does not scroll'
   });
 });
 
+ui('the settings show what the server really has: a switch goes back when saving failed, 500 players become the 100 it takes; a nickname being typed stays when somebody comes in', async () => {
+  await withLauncher({ hosts: [{ ...SERVER, state: 'stopped', players: [], knocking: [], startedAt: null }], tunnel: LINKED }, async ({ page, until, tab }) => {
+    await page.evaluate(() => {
+      const real = window.hs.host.set;
+      const clamp = (n, min, max) => Math.min(max, Math.max(min, Math.round(n)));
+      // (as src/main/hostprops.js: a number out of range is brought back into it)
+      window.hs.host.set = async (id, patch) => {
+        if (window.__fail) throw new Error('Nie udało się zapisać server.properties.');
+        const f = { ...patch.fields };
+        if ('max-players' in f) f['max-players'] = clamp(f['max-players'], 1, 100);
+        if ('view-distance' in f) f['view-distance'] = clamp(f['view-distance'], 3, 32);
+        return real(id, { ...patch, ...(patch.fields && { fields: f }) });
+      };
+    });
+    await tab('settings');
+    const row = (title) => page.locator('.set-row', { has: page.locator('b', { hasText: title }) }).first();
+    const value = (title, want) => until(([t, w]) => [...document.querySelectorAll('.set-row')].find((r) => r.querySelector('b')?.textContent.includes(t))?.querySelector('input,select').value === w, [title, want]);
+    const checked = (title, want) => until(([t, w]) => [...document.querySelectorAll('.set-row')].find((r) => r.querySelector('b')?.textContent.includes(t))?.querySelector('input').checked === w, [title, want]);
+    const typed = async (title, text) => {
+      await row(title).locator('input').fill(text);
+      await row(title).locator('input').press('Tab');
+    };
+    await row('Najwięcej graczy').waitFor();
+    await typed('Najwięcej graczy', '500');
+    await value('Najwięcej graczy', '100');
+    await typed('Zasięg widzenia', '1');
+    await value('Zasięg widzenia', '3');
+    await page.evaluate(() => (window.__fail = true));
+    for (const title of ['Hardcore', 'Latanie', 'Wpuszczaj tylko graczy z listy', 'Adres dla znajomych (playit.gg)', 'Pokazuj znajomym z launchera']) {
+      const was = await row(title).locator('input').isChecked();
+      await page.evaluate(() => document.getElementById('toasts').replaceChildren());
+      await row(title).locator('.switch').click();
+      await until(() => document.querySelector('.toast.err'));
+      await checked(title, was);
+    }
+    const mode = await row('Tryb gry').locator('select').inputValue();
+    await row('Tryb gry').locator('select').selectOption(mode === 'creative' ? 'survival' : 'creative');
+    await value('Tryb gry', mode);
+    await typed('Najwięcej graczy', '20');
+    await value('Najwięcej graczy', '100');
+    await page.evaluate(() => (window.__fail = false));
+    await row('Hardcore').locator('.switch').click();
+    await until(() => [...document.querySelectorAll('.set-row')].find((r) => r.querySelector('b')?.textContent.includes('Hardcore')).querySelector('input').checked);
+
+    await tab('players');
+    const nick = page.locator('.host-add input');
+    await nick.click();
+    await page.keyboard.type('Jan');
+    await page.keyboard.press('ArrowLeft');
+    await page.evaluate((server) => window.__emit('host:state', { ...server, players: [{ name: 'Ktos', since: 1 }], knocking: [{ name: 'Nowy', at: 1 }] }), { ...SERVER });
+    await until(() => document.querySelector('.hub-pane')?.textContent.includes('Nowy'));
+    await until(() => [...document.querySelectorAll('.host-person b')].some((b) => b.textContent === 'Kowal'));
+    await page.keyboard.type('X');
+    assert.equal(await nick.inputValue(), 'JaXn', 'typed on in the same place');
+  });
+});
+
 test('„Mój serwer” in the window', { skip }, async (t) => {
   browser = await chromium.launch();
   try {

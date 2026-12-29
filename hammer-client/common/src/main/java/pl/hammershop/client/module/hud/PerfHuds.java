@@ -111,6 +111,10 @@ public final class PerfHuds {
         private int count;
         private int next;
         private long sampledAt;
+        /** Since when the list says 0 ms (0 = it does not). */
+        private long zeroAt;
+        /** The list says 0 until the first real answer, which servers send every 15–30 s; a server in the same house stays at 0. */
+        static final long ZERO_MS = 35_000;
 
         public PingGraph() {
             super("pinggraph", "pulse", false, Anchor.BOTTOM_LEFT);
@@ -127,6 +131,16 @@ public final class PerfHuds {
             return samples[Math.floorMod(next - count + i, SAMPLES)];
         }
 
+        /** Whether `ping` is a measured one: 0 ms counts once it stayed longer than the wait for the first answer. */
+        boolean known(int ping, long now) {
+            if (ping != 0) {
+                zeroAt = 0;
+                return ping > 0;
+            }
+            if (zeroAt == 0) zeroAt = now;
+            return now - zeroAt >= ZERO_MS;
+        }
+
         static int tint(int ping) {
             return ping < 80 ? 0xFF51CF66 : ping < 160 ? 0xFFFFD43B : 0xFFFF6B6B;
         }
@@ -135,11 +149,12 @@ public final class PerfHuds {
         protected void draw(HudCanvas c) {
             int ping = c.game.ping();
             long now = System.currentTimeMillis();
-            if (ping > 0 && now - sampledAt >= 1500) {
+            boolean known = known(ping, now);
+            if (known && now - sampledAt >= 1500) {
                 add(ping);
                 sampledAt = now;
             }
-            if (ping <= 0 && !c.editor) {
+            if (!known && !c.editor) {
                 count = 0; // singleplayer, or the list has no ping yet
                 return;
             }

@@ -1,5 +1,6 @@
 package pl.hammershop.client.module.hud;
 
+import pl.hammershop.client.core.CaveSight;
 import pl.hammershop.client.core.Lang;
 import pl.hammershop.client.core.Waypoints;
 import pl.hammershop.client.module.HudCanvas;
@@ -13,8 +14,9 @@ import java.util.Arrays;
 
 /**
  * A small map of the land around the player, north up, shaded like a game map; your waypoints as dots and an arrow
- * for where you look. In the Nether it shows the floor at your height instead of the roof. It reads only what the game
- * already loaded around you – nothing comes from the server that a normal map would not show.
+ * for where you look. In the Nether it shows the floor of the caves you can get to instead of the roof ({@link CaveSight});
+ * everything else there is one plain rock. It reads only what the game already loaded around you, and shows nothing that
+ * is hidden in the ground.
  */
 public final class Minimap extends HudModule {
     private static final String TEXTURE = "minimap";
@@ -24,10 +26,15 @@ public final class Minimap extends HudModule {
     private static final int RECENTER = MARGIN / 2;
     /** A column not read yet (the low bits of a sample never have the top bit set). */
     private static final int UNKNOWN = 0x80000000;
+    /** Under the Nether's roof: a column that cannot be got to. One and the same for solid rock and for what is hidden in it. */
+    static final int ROCK = 1 << 30;
+    private static final int ROCK_ARGB = 0xFF2B1211;
     /** Time the map may spend reading blocks per frame. */
     private static final long BUDGET_NS = 600_000L;
     /** After a full pass, wait this long before reading everything again for changed blocks. */
     private static final long PASS_PAUSE_NS = 1_000_000_000L;
+    /** Under the roof the columns are only copied from what the search has found: looked at more often. */
+    private static final long CAVE_PAUSE_NS = 250_000_000L;
     /** At most this often a new picture goes to the GPU while the map fills. */
     private static final long UPLOAD_NS = 150_000_000L;
     /** Light of a map pixel by its relief: lower, flat, higher than the block north of it (as on a game map). */
@@ -56,8 +63,6 @@ public final class Minimap extends HudModule {
     private long passEnded;
     private boolean dirty;
     private long uploaded;
-    /** Height the cave view was read at. */
-    private int caveY;
     // What the texture on the GPU shows.
     private boolean texture;
     private int texSpan;
@@ -128,7 +133,6 @@ public final class Minimap extends HudModule {
         int want = 2 * r + 2 * MARGIN;
         int px = (int) Math.floor(c.game.x());
         int pz = (int) Math.floor(c.game.z());
-        int py = (int) Math.floor(c.game.y());
         if (!key.equals(area) || want != span) {
             area = key;
             reset(want, px - want / 2, pz - want / 2);
@@ -136,16 +140,10 @@ public final class Minimap extends HudModule {
         } else if (Math.abs(px - (ox + span / 2)) > RECENTER || Math.abs(pz - (oz + span / 2)) > RECENTER) {
             move(px - span / 2, pz - span / 2);
         }
-        if (cave && Math.abs(py - caveY) >= 3) {
-            // another floor: read everything again from the new height, without waiting
-            caveY = py;
-            Arrays.fill(low, UNKNOWN);
-            filling = true;
-            cursor = 0;
-            passEnded = 0;
-        }
+        // (another floor is not wiped first: the old columns stay until the new ones take their place, so nothing blinks)
+        if (cave) CaveSight.shared().look(c.platform, c.game.worldKey() + "|" + dim, c.game.x(), c.game.y(), c.game.z());
         long now = System.nanoTime();
-        scan(c, cave ? caveY : Integer.MAX_VALUE, now);
+        scan(c, cave, now);
         if (dirty && (now - uploaded >= UPLOAD_NS || !texture)) upload(c, now);
     }
 
@@ -189,14 +187,14 @@ public final class Minimap extends HudModule {
         dirty = true;
     }
 
-    private void scan(HudCanvas c, int fromY, long now) {
-        if (!filling && cursor == 0 && passEnded != 0 && now - passEnded < PASS_PAUSE_NS) return;
+    private void scan(HudCanvas c, boolean cave, long now) {
+        if (!filling && cursor == 0 && passEnded != 0 && now - passEnded < (cave ? CAVE_PAUSE_NS : PASS_PAUSE_NS)) return;
         int total = span * span;
         int done = 0;
         while (cursor < total) {
             int i = cursor++;
             if (filling && low[i] != UNKNOWN) continue;
-            long sample = c.platform.surface(ox + i % span, oz + i / span, fromY);
+            long sample = cave ? underRoof(CaveSight.shared(), ox + i % span, oz + i / span) : c.platform.surface(ox + i % span, oz + i / span);
             if (sample != Long.MIN_VALUE) {
                 int l = (int) sample;
                 int h = (int) (sample >> 32);
@@ -212,6 +210,12 @@ public final class Minimap extends HudModule {
         cursor = 0;
         if (filling) filling = false;
         else passEnded = now;
+    }
+
+    /** A column under the Nether's roof: its ground when one can get there, else the plain rock (nothing until the search was there). */
+    static long underRoof(CaveSight sight, int x, int z) {
+        long ground = sight.ground(x, z);
+        return ground == Long.MIN_VALUE && sight.searched(x, z) ? ROCK : ground;
     }
 
     private void upload(HudCanvas c, long now) {
@@ -235,6 +239,7 @@ public final class Minimap extends HudModule {
     private int pixel(int i, int x, int z) {
         int l = low[i];
         if (l == UNKNOWN) return 0;
+        if (l == ROCK) return ROCK_ARGB; // no light and shade: it says nothing about what is in there
         int rgb = l & 0xFFFFFF;
         boolean water = (l >>> 24 & 1) != 0;
         if (rgb == 0 && !water) return 0;
@@ -245,7 +250,7 @@ public final class Minimap extends HudModule {
             double d = (l >>> 25 & 63) * 0.1 + odd * 0.2;
             shade = d < 0.5 ? 2 : d > 0.9 ? 0 : 1;
         } else {
-            int north = z > 0 && low[i - span] != UNKNOWN ? height[i - span] : height[i];
+            int north = z > 0 && low[i - span] != UNKNOWN && low[i - span] != ROCK ? height[i - span] : height[i];
             double d = (height[i] - north) * 0.8 + (odd - 0.5) * 0.4;
             shade = d > 0.6 ? 2 : d < -0.6 ? 0 : 1;
         }

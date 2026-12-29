@@ -134,6 +134,18 @@ test('a card the bot did not post before (the new „Sklep i młotki” on #hamm
   assert.equal(db.build(guild.id).posts.plus.length, plus.length);
 });
 
+test('where a Hammer+ code goes: every text – DMs, e-mails, the website – names the place it has now (Sklep → „Hammer+ i młotki” → „Mam kod” → „Użyj kodu”)', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const root = path.join(__dirname, '..');
+  const files = ['src', 'web/pages', 'web/public'].flatMap((dir) => fs.readdirSync(path.join(root, dir), { recursive: true }).map((f) => path.join(dir, String(f)))).filter((f) => /\.(js|html)$/.test(f));
+  files.push('config.launcher.json');
+  assert.ok(files.length > 200);
+  // the Hammer+ page of the launcher's old menu, and its old button
+  const old = files.flatMap((f) => fs.readFileSync(path.join(root, f), 'utf8').split('\n').filter((l) => /Hammer\+(?:\*\*|<\/b>)? → (?:\*\*|<b[^>]*>)?„Mam kod|zakładk[ęi] (?:<b[^>]*>)?Hammer\+(?:<\/b>)?[.,]|„Aktywuj”/.test(l) && !/admin/.test(f)).map((l) => `${f}: ${l.trim().slice(0, 160)}`));
+  assert.deepEqual(old, []);
+});
+
 test('a topic the bot wrote before gets the new one; a topic written by hand stays', async () => {
   const ch = (key) => CATEGORIES.flatMap((cat) => cat.channels).find((c) => c.key === key);
   channel('launcher').topic = ch('launcher').topicWas[0];

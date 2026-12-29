@@ -160,7 +160,16 @@ async function keepBoard(guild) {
   if (!item) return null;
   const shows = JSON.stringify(item.payload);
   const entry = (build.posts?.status ?? []).find((e) => e.type === 'card');
-  const board = entry ? await channel.messages.fetch(entry.id).catch(() => null) : null;
+  // Only „Unknown Message” means the board is gone (deleted by hand). Discord not answering just now is no reason to send a
+  // second one and forget the first – the next round asks again.
+  let board = null;
+  if (entry) {
+    try {
+      board = await channel.messages.fetch(entry.id);
+    } catch (err) {
+      if (err?.code !== 10008) return null;
+    }
+  }
   if (board) {
     const newest = await channel.messages.fetch({ limit: 1 }).catch(() => null);
     // (Discord did not say which is the newest: better an edit in place than a board sent twice)

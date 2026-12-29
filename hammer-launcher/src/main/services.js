@@ -34,10 +34,11 @@ const { jvmArgs, effectivePreset, zgcSupported, initialMemory, weakMemory, ZGC_M
 const { LOADER_NAMES } = require('./installer');
 const { createCommunity } = require('./community');
 const { listScreenshots, removeScreenshot, screenshotPath, readScreenshot, saveEdited } = require('./gallery');
-const { loadHammerClient, syncHammerClient, rewriteLauncherFile, plusPage, javaNeed } = require('./hammerclient');
+const { loadHammerClient, syncHammerClient, rewriteLauncherFile, plusPage, javaNeed, supports } = require('./hammerclient');
 const { updateNotice, writeGameNotice } = require('./updatenotice');
 const gameShare = require('./gameshare');
 const gameEffects = require('./gameeffects');
+const gameLook = require('./gamelook');
 const { createNowPlaying } = require('./nowplaying');
 const { createLyrics } = require('./lyrics');
 const serverList = require('./servers');
@@ -138,7 +139,24 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
   /* ── Hammer+ ── */
   const allAccounts = () => accounts.list?.() ?? [];
   /** The account the launcher plays with: the selected one, else the first (like the PLAY button). */
-  const selectedAccount = () => allAccounts().find((a) => a.id === store.get().selectedAccount) ?? allAccounts()[0] ?? null;
+  let actingFor = null; // (only inside asAccount)
+  const selectedAccount = () => (actingFor && allAccounts().find((a) => a.id === actingFor)) || (allAccounts().find((a) => a.id === store.get().selectedAccount) ?? allAccounts()[0] ?? null);
+  /** Its id – what a running game is remembered by. */
+  const playerId = () => selectedAccount()?.id ?? store.get().selectedAccount ?? null;
+  /**
+   * What account `id` has and wears, also while another one is picked: a start takes a minute, and the game that comes up is
+   * still the one's whose GRAJ it was. `fn` answers at once – nothing in it may be waited for.
+   */
+  function asAccount(id, fn) {
+    const before = actingFor;
+    actingFor = id;
+    try {
+      return fn();
+    } finally {
+      actingFor = before;
+    }
+  }
+  const playsAs = new Map(); // instance id → the account its game was started with
   const plus = createPlus({ file: path.join(root, 'plus.json'), publicKey: config.plusPublicKey, selected: selectedAccount, accounts: allAccounts, now });
   const plusKey = (st) => JSON.stringify([st.active, st.until, st.reason, st.account?.id ?? null, st.selected?.id ?? null]);
   let plusSeen = plusKey(plus.status());
@@ -405,6 +423,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
   const bundles = createBundles({ modrinth, content });
   const skinStore = createSkins({ dir: path.join(root, 'skins'), fetchFn, t, limit: () => (plus.status().active ? PLUS_LIBRARY : MAX_LIBRARY) });
   const games = new GameManager(launchFn ? { launchFn } : {});
+  games.setMaxListeners(40); // (every part of the launcher that follows a game listens by itself)
   /** What the launcher's file of each running game was written from at its start (syncClient) – see lookToGames. */
   const launchedWith = new Map();
   // „Gra teraz” on the Discord server: a random id per game session tells the website a game runs here (playing.js).
@@ -448,6 +467,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
   const season = createSeason({
     call: (...args) => social.call(...args),
     account: () => selectedAccount(),
+    accountOf: (instanceId) => playsAs.get(instanceId) ?? playerId(),
     games,
     emit,
     pictureOf: (pathname) => shop.itemPicture(pathname),
@@ -494,6 +514,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     api: shop,
     now,
     local: (previous) => cloudSync.collect({ settings: settings.get(), instances: instances.list(), skip: inGame, previous }),
+    ready: () => codeItems.refresh(),
     take: (doc) => cloudSync.apply(doc, { settings, instances: instances.list(), skip: inGame, plusActive: plus.status().active }),
   });
   plusChanged(); // arms the timer for a code that ends while the launcher is open
@@ -663,9 +684,14 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     } catch {
       after = instance;
     }
-    afterSession(after, playedMs);
-    summarizeSession(after, e.state, playedMs);
-    social.profile.playtime(playedMs); // the player profile on the website – a linked account only, never throws
+    // (the computer may have slept in between: what was played is shorter than the time since the start, and the worlds and
+    // screenshots of this session are looked for since the start)
+    const lastedMs = e.lastedMs ?? playedMs;
+    afterSession(after, lastedMs);
+    summarizeSession(after, e.state, playedMs, lastedMs);
+    // The player profile on the website (a linked account only, never throws) and the last minutes of Sezon: „Zamknij launcher
+    // po wyjściu z gry” waits for both – a moment, not for a website that is slow.
+    tellBeforeQuit(Promise.allSettled([social.profile.playtime(playedMs, { as: playsAs.get(e.instanceId) }), season.settled()]));
   });
 
   const need = (id) => {
@@ -1032,6 +1058,8 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     if (copying.has(instance.id)) throw new Error('Poczekaj, aż launcher skończy kopiować tę instancję – potem uruchom grę.');
     if (worldTasks.has(instance.id)) throw new Error('Poczekaj, aż launcher skończy kopię zapasową świata – potem uruchom grę.');
     if (contentTasks.has(instance.id)) throw new Error('Poczekaj, aż launcher skończy aktualizację modów – potem uruchom grę.');
+    // Half a set of mods (Iris in, its Sodium still on the way) does not start.
+    if (optimizing.has(instance.id)) throw new Error('Poczekaj, aż launcher skończy instalację modów – potem uruchom grę.');
     recoverWorlds(instance); // a world swap a crash cut off is finished before the game sees the saves folder
     const joinAddress = server ? serverList.cleanAddress(server) : undefined;
     const openWorld = world && !joinAddress ? path.basename(worldSaves.worldDir(instance, world)) : undefined;
@@ -1039,6 +1067,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     const progress = createProgress((p) => emit('game:progress', { instanceId: instance.id, ...p }));
     try {
       const s = settings.get();
+      const mine = playerId(); // (another account may be picked while this start is being prepared)
       const account = await accounts.launchAuth(s.selectedAccount);
       let prepared;
       try {
@@ -1134,8 +1163,8 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       try {
         // not awaited: the shop being slow or offline never holds the game back; said again now and then, so a look the
         // website lost comes back by itself
-        shareCape({ atStart: true }).catch(() => null);
-        const res = await syncClient(instance);
+        shareCape({ atStart: true, as: mine }).catch(() => null);
+        const res = await syncClient(instance, mine);
         clientActive = res.active;
         if (!res.active && res.reason === 'missing') emit('toast', { kind: 'warning', text: `Brak pliku Hammer Client dla Minecrafta ${instance.mcVersion} w launcherze – gra uruchomi się bez własnego menu.` });
       } catch (err) {
@@ -1171,6 +1200,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       // „Tryb laptopa”: not for an FPS test – it measures the player's own settings.
       if (!benchmark) laptopBefore(instance);
       let child = null;
+      playsAs.set(instance.id, mine);
       try {
         child = await games.start({ instance, options, priority: priorityFor(instance, s), benchmark: Boolean(benchmark), onExit: () => presence?.clear() });
         powerUp();
@@ -1224,18 +1254,18 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
    * shop API. With Hammer+ the player's own menu picture goes along (config/hammerclient/menu.png); without it
    * the launcher takes its picture back.
    */
-  async function syncClient(instance) {
+  async function syncClient(instance, as = playerId()) {
     const invite = await community.inviteSoon().catch(() => null); // never holds the start back for a slow site
     // what the account holds through codes, asked again – a slow site does not hold the start back (the copy from before counts)
-    await Promise.race([Promise.all([codeItems.refresh().catch(() => null), reforge.refresh().catch(() => null)]), new Promise((r) => setTimeout(r, 1500).unref?.())]);
-    const st = plus.status();
-    const cape = wornCape();
+    if (as === playerId()) await Promise.race([Promise.all([codeItems.refresh().catch(() => null), reforge.refresh().catch(() => null)]), new Promise((r) => setTimeout(r, 1500).unref?.())]);
     // a game started while an update waits hears about it in its chat; after the update the old note goes
     writeGameNotice(instance.dir, updateNotice(selfUpdate.status()));
     effectsFromGame(instance); // changed in this game's panel while the launcher was closed
-    const args = { links: { discordUrl: invite ? `https://discord.gg/${invite}` : '', shopUrl: config.shopUrl, plusUrl: plusPage(config), brand: config.brand }, plus: { active: st.active, until: st.until }, cape, capeDesign: cape === DESIGN_CAPE ? savedDesign() : '', api: shop.base(), cosmetics: wornCosmetics(), season: seasonForGame(), unlocked: codeItems.unlocked(), plusSet: codeItems.plusSet(), graphics: graphicsPreset(instance), turbo: maxFps.status(instance).weak.on, effects: settings.get().gameEffects, friends: settings.get().friendsOn, forge: wornForge(cape) };
+    if (as === playerId()) lookFromGame(instance); // (an item skin picked in its „Kuźnia stylów” the same)
+    const args = { links: { discordUrl: invite ? `https://discord.gg/${invite}` : '', shopUrl: config.shopUrl, plusUrl: plusPage(config), brand: config.brand }, ...asAccount(as, lookForGame), api: shop.base(), season: seasonForGame(), graphics: graphicsPreset(instance), turbo: maxFps.status(instance).weak.on };
+    const { cape, plus: st } = args;
     const res = await syncHammerClient({ instance, client: hammerClient(), content, ...args });
-    if (res.active) launchedWith.set(instance.id, { args, account: settings.get().selectedAccount });
+    if (res.active) launchedWith.set(instance.id, { args, account: as });
     else launchedWith.delete(instance.id);
     try {
       deliverCustomCape(instance, cape === CUSTOM_CAPE && res.active);
@@ -1319,13 +1349,13 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
   }
 
   /** „Podsumowanie gry” for a session that just ended – kept until it is dismissed or the next game starts. */
-  function summarizeSession(instance, state, playedMs) {
+  function summarizeSession(instance, state, playedMs, lastedMs = playedMs) {
     if (!playSummary.worthShowing({ state, playedMs, enabled: settings.get().playSummary })) return null;
     let summary = null;
     try {
       // The gentle pointer to the FPS test: only where it can run and never has.
       const suggestBenchmark = fpsTest.availability(instance, hammerClient()).ok && !fpsTest.history(instance).length;
-      summary = playSummary.summarize({ instance, state, playedMs, endedAt: now(), suggestBenchmark });
+      summary = playSummary.summarize({ instance, state, playedMs, lastedMs, endedAt: now(), suggestBenchmark });
     } catch {
       summary = null; // a summary is a nicety – it never gets in the way of what follows a session
     }
@@ -1339,6 +1369,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
   async function contentTask(instanceId, what, fn) {
     const instance = idle(instanceId, what);
     if (contentTasks.has(instance.id)) throw new Error('Poczekaj, aż skończy się poprzednia aktualizacja.');
+    if (optimizing.has(instance.id)) throw new Error('Poczekaj, aż skończy się poprzednia instalacja modów.');
     contentTasks.add(instance.id);
     try {
       return await fn(instance);
@@ -1471,6 +1502,8 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
   async function applyOptimization(instanceId, options = {}) {
     // One at a time per instance: two runs download the same files to the same places and trip over each other.
     if (optimizing.has(instanceId) || contentTasks.has(instanceId)) throw new Error('Poczekaj, aż skończy się poprzednia instalacja modów.');
+    // (a start that is being prepared puts mods in as well; a graphics preset alone is in nobody's way)
+    if (busy.has(instanceId) && (options.mods !== false || options.extras || options.fix)) throw new Error('Gra właśnie się przygotowuje – poczekaj, aż się uruchomi, i spróbuj ponownie.');
     optimizing.add(instanceId);
     try {
       return await optimize(instanceId, options);
@@ -1901,7 +1934,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
   };
 
   /* ── Import z innych launcherów (importer.js) ── */
-  const importer = createImporter({ instances, versionsApi, ...(importPlaces ? { places: importPlaces } : {}), hammerFits: (mc) => hammerclient.supports({ mcVersion: mc, loader: 'fabric' }, client) });
+  const importer = createImporter({ instances, versionsApi, ...(importPlaces ? { places: importPlaces } : {}), hammerFits: (mc) => supports({ mcVersion: mc, loader: 'fabric' }, hammerClient()) });
   const bringer = createBringer(importPlaces ? { places: importPlaces } : {});
   /**
    * What another launcher or client plays becomes a Hammer instance: on the list at once („Kopiowanie…”, the
@@ -2329,14 +2362,25 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
    * A game session ended: first the automatic backups of the worlds played (the instance is held from this very
    * moment), then the cloud copy. Runs in the background – `sessionWork` keeps track of it.
    */
-  function afterSession(instance, playedMs) {
+  function afterSession(instance, lastedMs) {
     const work = (async () => {
-      await autoBackupWorlds(instance, now() - playedMs).catch(() => null);
+      await autoBackupWorlds(instance, now() - lastedMs).catch(() => null);
       sessionWork.set(work, 'cloud');
       await autoCloudPush();
     })();
     sessionWork.set(work, 'backup');
     work.finally(() => sessionWork.delete(work));
+  }
+
+  /** A short word to the website about the session that ended: quitting waits for it, TELL_MS at most. */
+  const TELL_MS = 3000;
+  function tellBeforeQuit(said) {
+    let timer = null;
+    const work = Promise.race([said, new Promise((resolve) => (timer = setTimeout(resolve, TELL_MS)))]).finally(() => {
+      clearTimeout(timer);
+      sessionWork.delete(work);
+    });
+    sessionWork.set(work, 'cloud');
   }
 
   /** Resolves when everything started by the last game sessions is done (main.js waits for it before quitting). */
@@ -2468,14 +2512,23 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     try {
       for (const id of games.running.keys()) {
         const started = launchedWith.get(id);
-        if (!started || started.account !== settings.get().selectedAccount) continue;
-        const st = plus.status();
-        const cape = wornCape();
-        writeGameFile(id, { plus: { active: st.active, until: st.until }, cape, capeDesign: cape === DESIGN_CAPE ? savedDesign() : '', cosmetics: wornCosmetics(), unlocked: codeItems.unlocked(), plusSet: codeItems.plusSet(), effects: settings.get().gameEffects, friends: settings.get().friendsOn, forge: wornForge(cape) });
+        if (!started || started.account !== playerId()) continue;
+        const look = lookForGame();
+        const instance = instances.get(id);
+        // One's own picture first: the game looks for it the moment the file names it.
+        if (look.cape === CUSTOM_CAPE && instance) deliverCustomCape(instance, true);
+        writeGameFile(id, look);
       }
     } catch {
       // the next start writes the file anyway
     }
+  }
+
+  /** What the launcher's file says about the player: Hammer+, everything worn and held (the selected account's, or asAccount). */
+  function lookForGame() {
+    const st = plus.status();
+    const cape = wornCape();
+    return { plus: { active: st.active, until: st.until }, cape, capeDesign: cape === DESIGN_CAPE ? savedDesign() : '', cosmetics: wornCosmetics(), unlocked: codeItems.unlocked(), plusSet: codeItems.plusSet(), effects: settings.get().gameEffects, friends: settings.get().friendsOn, forge: wornForge(cape), itemsAt: settings.get().gameLookAt };
   }
 
   /**
@@ -2504,22 +2557,25 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
   /** How long a look the website has is trusted: a game started later says it again (the website may have lost it). */
   const LOOK_RESEND_MS = 6 * 60 * 60_000;
 
-  /** atStart: a game is starting – the look is said again when the last time was LOOK_RESEND_MS ago or more. */
-  async function shareCape({ atStart = false } = {}) {
+  /**
+   * atStart: a game is starting – the look is said again when the last time was LOOK_RESEND_MS ago or more. as: the account
+   * that game plays with (another one may be picked by now); everything of it is read before the first wait.
+   */
+  async function shareCape({ atStart = false, as = playerId() } = {}) {
     lookToGames();
-    const cape = wornCape();
+    const { cape, design, st, code, look, allowed } = asAccount(as, () => {
+      const worn = wornCape();
+      const status = plus.status();
+      return { cape: worn, design: worn === DESIGN_CAPE ? savedDesign() : '', st: status, code: status.active ? plus.token() : null, look: wornCosmetics(), allowed: !worn || worn === CUSTOM_CAPE || capeAllowed(worn) };
+    });
     const sent = cape === CUSTOM_CAPE ? '' : cape;
-    const design = cape === DESIGN_CAPE ? savedDesign() : '';
     const sentKey = design ? `${DESIGN_CAPE}:${design}` : sent; // a new design is a change, like another cape
     const ownNote = cape === CUSTOM_CAPE ? 'Własną pelerynę widzisz tylko Ty – inni gracze z Hammer Client nie widzą wtedy żadnej peleryny Hammer.' : null;
-    const st = plus.status();
-    const code = st.active ? plus.token() : null;
     try {
       if (code) {
         const mc = cleanUuid(st.account.id);
         // The cosmetics go along once any are worn (null takes them off again) – sent again when they change and with
         // a new code, so a renewed Hammer+ shows them to others again. Without any the request is the same as before.
-        const look = wornCosmetics();
         const lookSent = wearsAny(look) ? JSON.stringify([look, st.until ?? 0]) : '';
         const before = cloud.state(mc);
         const stale = atStart && now() - (before.sentAt ?? 0) >= LOOK_RESEND_MS;
@@ -2529,15 +2585,14 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
         }
         return { shared: true, note: ownNote };
       }
-      if (sent && !capeAllowed(sent)) return { shared: false, note: null };
+      if (!allowed) return { shared: false, note: null };
       // No Hammer+: the account's own sign-in instead – without one (not signed in, no connection) nothing is said.
       const auth = await Promise.resolve()
-        .then(() => accounts.launchAuth?.(settings.get().selectedAccount))
+        .then(() => accounts.launchAuth?.(as))
         .catch(() => null);
       if (!auth?.accessToken || !auth?.id) return { shared: false, note: null };
       const mc = cleanUuid(auth.id);
       // Without Hammer+ the cosmetics worn are the ones held through codes (Przedmioty na kod) – they go along too.
-      const look = wornCosmetics();
       const lookSent = wearsAny(look) ? JSON.stringify(look) : '';
       const before = cloud.state(mc);
       const same = (before.capeSent ?? '') === sentKey && lookSent === (before.lookSent ?? '');
@@ -2919,14 +2974,48 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       return false; // (the game writes it again with the next change)
     }
   }
+  /**
+   * An item skin put on (or taken off) in this game's „Kuźnia stylów” → „Z Szafy” is worn in the Szafa too (gamelook.js), and the
+   * website hears of it, so other players see it. Only for the account the launcher has picked – another one's wardrobe is
+   * not touched. True when something was new. Never throws.
+   */
+  function lookFromGame(instance) {
+    try {
+      const found = gameLook.newer(settings.get().gameLookAt, gameLook.readTold(instance.dir), now());
+      if (!found) return false;
+      settings.set({ gameLookAt: found.at });
+      const started = launchedWith.get(instance.id);
+      if (started && started.account !== playerId()) return true;
+      let any = false;
+      for (const [slot, id] of Object.entries(found.picks)) {
+        const key = COSMETIC_KEYS[slot];
+        if (!key || (settings.get()[key] ?? '') === id || (id && !cosmeticList.some((c) => c.slot === slot && c.id === id))) continue;
+        try {
+          settings.set({ [key]: id });
+          any = true;
+        } catch {
+          // Hammer+ has just run out, or the thing went back: the game hears so with the file written again
+        }
+      }
+      if (any) {
+        emit('look:changed', {});
+        shareCape().catch(() => {});
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  }
   function watchEffects(instance) {
     stopEffects(instance.id, { look: false });
     let seen = gameEffects.toldAt(instance.dir);
+    let seenLook = gameLook.toldAt(instance.dir);
     const timer = setInterval(() => {
-      const at = gameEffects.toldAt(instance.dir);
-      if (at === seen) return;
-      seen = at;
-      if (effectsFromGame(instance)) lookToGames(); // another game that runs shows the same
+      const [at, lookAt] = [gameEffects.toldAt(instance.dir), gameLook.toldAt(instance.dir)];
+      if (at === seen && lookAt === seenLook) return;
+      const [effects, look] = [at !== seen && effectsFromGame(instance), lookAt !== seenLook && lookFromGame(instance)];
+      [seen, seenLook] = [at, lookAt];
+      if (effects || look) lookToGames(); // another game that runs shows the same – and this one learns how a skin was reforged
     }, 2000);
     timer.unref?.();
     effectWatchers.set(instance.id, timer);
@@ -2936,7 +3025,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     clearInterval(effectWatchers.get(instanceId));
     effectWatchers.delete(instanceId);
     const instance = look ? instances.get(instanceId) : null; // changed in the last moment before the game closed
-    if (instance) effectsFromGame(instance);
+    if (instance) (effectsFromGame(instance), lookFromGame(instance));
   }
   /** What the „Efekty” tab shows: every effect with its options, the pictures and what is picked ({ id: { at, on, set } }). */
   const effectState = () => ({ effects: gameEffects.LIST, pictures: effectPictures, picked: settings.get().gameEffects, plus: plus.status().active });
@@ -3478,7 +3567,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     hammers: {
       state: () => hammers.state(),
       refresh: (opts) => hammers.refresh({ check: opts?.check === true }),
-      buy: (key) => hammers.buy(key),
+      buy: (key, price) => hammers.buy(key, price),
       claim: () => hammers.claim(),
       promo: (code, opts) => hammers.promo(code, { all: opts?.all === true }),
       checkout: (what, code, consent) => hammers.checkout(what, code, consent),

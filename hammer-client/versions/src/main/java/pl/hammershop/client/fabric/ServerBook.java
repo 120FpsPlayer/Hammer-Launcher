@@ -448,9 +448,11 @@ final class ServerBook implements Platform.Servers {
         //#if MC >= 1.19
         // as the game does: the server is kept (hidden) so its resource-pack answer is remembered
         ServerData known = list.get(address);
-        if (known != null) known.copyNameIconFrom(made);
-        else list.add(made, true);
-        list.save();
+        if (known != null) made = known; // (one of the player's list or joined so before: its name, icon and answer stay as they are)
+        else {
+            list.add(made, true);
+            list.save();
+        }
         //#endif
         mc.options.lastMpIp = address;
         mc.options.save();

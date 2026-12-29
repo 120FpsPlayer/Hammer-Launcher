@@ -117,7 +117,7 @@ function plusReceipt({ brand, orderId, amount, paidAt, plan, nick, until, code, 
   const paid = `${amount} · płatność online · ${plDateTime(paidAt ?? Date.now())}`;
   const help_ = helpParts(help, orderId);
   const subject = code ? 'Dziękujemy za zakup Hammer+ – Twój kod' : 'Dziękujemy za zakup Hammer+ – płatność przyjęta';
-  const how = ['Otwórz Hammer Launcher i wejdź w zakładkę Hammer+.', 'Kliknij „Mam kod” i wklej kod.', 'Kliknij „Aktywuj” – gotowe.'];
+  const how = ['Otwórz Hammer Launcher i wejdź w Sklep → „Hammer+ i młotki”.', 'Wklej kod w polu „Mam kod”.', 'Kliknij „Użyj kodu” – gotowe.'];
 
   const text = [
     'Dziękujemy za zakup Hammer+!',
@@ -149,7 +149,7 @@ function plusReceipt({ brand, orderId, amount, paidAt, plan, nick, until, code, 
     codeBox,
     facts([['Plan', plan], ['Konto Minecraft', nick], ['Ważny', code ? until : null], ['Numer zamówienia', orderId], ['Zapłacono', paid]]),
     code ? `<h2 style="margin:0 0 12px;font-family:${FONT};font-size:16px;line-height:1.3;font-weight:800;color:${C.text};">Jak aktywować</h2>` : '',
-    code ? steps([`Otwórz <b style="color:${C.text};">Hammer Launcher</b> i wejdź w zakładkę <b style="color:${C.text};">Hammer+</b>.`, `Kliknij <b style="color:${C.text};">„Mam kod”</b> i wklej kod.`, `Kliknij <b style="color:${C.text};">„Aktywuj”</b> – gotowe.`]) : '',
+    code ? steps([`Otwórz <b style="color:${C.text};">Hammer Launcher</b> i wejdź w <b style="color:${C.text};">Sklep → „Hammer+ i młotki”</b>.`, `Wklej kod w polu <b style="color:${C.text};">„Mam kod”</b>.`, `Kliknij <b style="color:${C.text};">„Użyj kodu”</b> – gotowe.`]) : '',
     code ? p(`Kod działa tylko na koncie Minecraft <b style="color:${C.text};">${esc(nick)}</b>.`, { size: 13, color: C.muted, margin: '0 0 18px' }) : '',
     page_ ? button(page_, 'Moje kody na stronie') : '',
   ].join('\n');

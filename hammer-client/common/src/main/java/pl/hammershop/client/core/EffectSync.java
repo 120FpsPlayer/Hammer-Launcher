@@ -65,15 +65,24 @@ public final class EffectSync {
             boolean was = m.enabled();
             Boolean on = o.get("on") instanceof JsonPrimitive p && p.isBoolean() ? p.getAsBoolean() : null;
             Map<String, Object> values = o.get("set") instanceof JsonObject set ? clean(m, set) : Map.of();
+            boolean whole = o.get("set") instanceof JsonObject;
             // an amount or a detail the player set is theirs: „Słaby komputer” does not lower it at this start any more
             boolean own = m.settings.stream().anyMatch(s -> (s instanceof Setting.Slider || s instanceof Setting.Bool) && values.containsKey(s.id));
             for (Config.Profile profile : config.profiles.values()) {
                 Config.ModuleData d = profile.modules.computeIfAbsent(id, k -> new Config.ModuleData());
                 if (on != null) d.enabled = on;
+                // "set" is every option that was touched: one that is not in it is at its default („Przywróć domyślne”)
+                if (whole) for (Setting<?> s : m.settings) {
+                    d.values.remove(s.id);
+                    d.values.remove(s.id + ".chroma");
+                }
                 d.values.putAll(values);
                 if (own && !config.graphics.isEmpty()) d.values.put(pl.hammershop.client.module.feature.SkyModule.LAUNCHER_GRAPHICS, config.graphics);
             }
             Setting.touched();
+            // „Słaby komputer” had its say about this effect before and nobody set an amount: it lowers the default again
+            if (whole && !own && m instanceof pl.hammershop.client.module.feature.FxModules.Effect effect
+                    && m.data().values.remove(pl.hammershop.client.module.feature.SkyModule.LAUNCHER_GRAPHICS) != null) effect.launcherGraphics(config.lastingGraphics());
             config.effectsAt.put(id, at);
             config.markDirty();
             if (m.enabled() != was) {

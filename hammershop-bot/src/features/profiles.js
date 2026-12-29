@@ -38,7 +38,7 @@ function prizeDm(guild, { contest, place, nick, code, record, replaces, added })
   c.addTextDisplayComponents(
     text(
       `**Konto Minecraft:** \`${nick}\` · **Ważny:** ${hp().validity(record.exp)}\n` +
-        `**Jak go użyć:** Hammer Launcher → **Hammer+** → **„Mam kod”** → wklej kod. ${replaces ? 'Zastępuje poprzedni kod na tym koncie – launcher sam pobierze nowy w ciągu kilku godzin.' : 'Działa tylko na tym koncie Minecraft.'}\n` +
+        `**Jak go użyć:** Hammer Launcher → **Sklep → „Hammer+ i młotki” → „Mam kod”** → wklej kod → **Użyj kodu**. ${replaces ? 'Zastępuje poprzedni kod na tym koncie – launcher sam pobierze nowy w ciągu kilku godzin.' : 'Działa tylko na tym koncie Minecraft.'}\n` +
         '-# Kod zobaczysz też na stronie w „Mój profil”.',
     ),
   );

@@ -35,6 +35,26 @@ test('downloads through @xmcl work with our dispatcher, including redirects', as
   }
 });
 
+test('a download whose connection goes quiet is tried again – it does not wait for minutes', async () => {
+  let asked = 0;
+  const { srv, base } = await serve((_req, res) => {
+    asked += 1;
+    if (asked === 1) return; // takes the question and never answers
+    res.writeHead(200, { 'content-length': 5 }).end('jest!');
+  });
+  const dir = tmpDir();
+  const dispatcher = createDispatcher(4, { headersMs: 100 });
+  try {
+    await download({ url: `${base}/plik.jar`, destination: path.join(dir, 'plik.jar'), dispatcher });
+    assert.deepEqual([asked, fs.readFileSync(path.join(dir, 'plik.jar'), 'utf8')], [2, 'jest!']);
+  } finally {
+    await dispatcher.destroy().catch(() => null);
+    srv.closeAllConnections();
+    srv.close();
+  }
+  assert.equal(describeError(new DOMException('The operation was aborted due to timeout', 'TimeoutError')), 'Serwer nie odpowiada');
+});
+
 test('describeError turns an empty AggregateError into Polish reasons with hosts', () => {
   const dns = Object.assign(new Error('getaddrinfo ENOTFOUND piston-meta.mojang.com'), { code: 'ENOTFOUND' });
   const err = new AggregateError([Object.assign(new Error(''), { url: 'https://piston-meta.mojang.com/x.json', cause: dns }), Object.assign(new Error('bad'), { name: 'ChecksumNotMatchError', url: 'https://libraries.minecraft.net/a.jar' })]);

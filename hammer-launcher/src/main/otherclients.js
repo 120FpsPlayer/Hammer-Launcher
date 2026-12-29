@@ -627,15 +627,19 @@ async function readTLauncher(root, { minecraft }) {
 }
 
 /* ───────────── everything at once ───────────── */
-/** Every place looked into on this system: [{ kind, dir }] (they may not exist); minecraft: the official game folder. */
-function roots({ platform = process.platform, env = process.env, home = os.homedir() } = {}) {
+/**
+ * Every place looked into on this system: [{ kind, dir }] (they may not exist); minecraft: the official game folder.
+ * documents: the real „Dokumenty” as the system tells it (main.js) – OneDrive moves it and names it in the system's language
+ * („OneDrive\Dokumenty”), so it cannot be guessed.
+ */
+function roots({ platform = process.platform, env = process.env, home = os.homedir(), documents = null } = {}) {
   const out = [];
   const add = (kind, ...dirs) => dirs.forEach((dir) => dir && out.push({ kind, dir }));
   if (platform === 'win32') {
     const user = env.USERPROFILE || home;
     const app = env.APPDATA || path.join(user, 'AppData', 'Roaming');
     const local = env.LOCALAPPDATA || path.join(user, 'AppData', 'Local');
-    const documents = [path.join(user, 'Documents'), env.OneDrive && path.join(env.OneDrive, 'Documents')].filter(Boolean);
+    const papers = [...new Set([documents, path.join(user, 'Documents'), env.OneDrive && path.join(env.OneDrive, 'Documents')].filter(Boolean))];
     const minecraft = path.join(app, '.minecraft');
     add('official', minecraft);
     add('lunar', path.join(user, '.lunarclient'));
@@ -645,7 +649,7 @@ function roots({ platform = process.platform, env = process.env, home = os.homed
     add('labymod', minecraft);
     add('norisk', path.join(app, 'noriskclientv3'), path.join(app, 'NoRiskClient'), path.join(app, 'gg.norisk.app'), path.join(app, 'norisk'));
     add('oneclient', path.join(app, 'Polyfrost', 'OneClient'), path.join(local, 'Polyfrost', 'OneClient', 'data'));
-    add('curseforge', path.join(user, 'curseforge', 'minecraft', 'Instances'), ...documents.map((d) => path.join(d, 'curseforge', 'minecraft', 'Instances')), path.join(user, 'Documents', 'Curse', 'Minecraft', 'Instances'));
+    add('curseforge', path.join(user, 'curseforge', 'minecraft', 'Instances'), ...papers.flatMap((d) => [path.join(d, 'curseforge', 'minecraft', 'Instances'), path.join(d, 'Curse', 'Minecraft', 'Instances')]));
     add('modrinth', env.THESEUS_CONFIG_DIR, path.join(app, 'ModrinthApp'), path.join(app, 'com.modrinth.theseus'));
     add('prism', env.PRISMLAUNCHER_DATA_DIR, path.join(app, 'PrismLauncher'), path.join(user, 'scoop', 'persist', 'prismlauncher'));
     add('polymc', path.join(app, 'PolyMC'));
@@ -672,7 +676,7 @@ function roots({ platform = process.platform, env = process.env, home = os.homed
   add('labymod', minecraft);
   add('norisk', path.join(data, 'noriskclientv3'), path.join(data, 'NoRiskClient'), path.join(data, 'norisk'));
   add('oneclient', path.join(data, 'Polyfrost', 'OneClient'), path.join(data, 'oneclient'));
-  add('curseforge', path.join(home, 'Documents', 'curseforge', 'minecraft', 'Instances'), path.join(home, 'curseforge', 'minecraft', 'Instances'));
+  add('curseforge', ...[...new Set([documents, path.join(home, 'Documents'), home].filter(Boolean))].map((d) => path.join(d, 'curseforge', 'minecraft', 'Instances')));
   add('modrinth', path.join(data, 'ModrinthApp'), path.join(data, 'com.modrinth.theseus'), flatpak('com.modrinth.ModrinthApp', 'data', 'ModrinthApp'));
   add('prism', path.join(data, 'PrismLauncher'), flatpak('org.prismlauncher.PrismLauncher', 'data', 'PrismLauncher'));
   add('polymc', path.join(data, 'PolyMC'));

@@ -23,6 +23,7 @@ const { cleanPlusSet, LISTS, WARDROBE_SLOTS, ITEM_SKIN_SLOTS, STYLE_SLOTS } = re
 const FORGE = require('../renderer/js/forgecolor');
 const { isLegacy } = require('./legacyfabric');
 const { cleanEffects } = require('./gameeffects');
+const { cleanAt } = require('./gamelook');
 
 const INDEX = 'versions.json';
 const FILE = 'hammer-client.jar';
@@ -162,7 +163,7 @@ function supports(instance, client = NONE) {
  *   options: { id, set: { maxFps, renderDistance, … } } – only in a file written again for a running game: the
  *         game's own video options to set now (Hammer Client 2.8.1, „Tryb laptopa” – see orderOf below).
  */
-function launcherFile({ links = {}, plus = null, cape = '', capeDesign = '', api = '', cosmetics = null, season = null, unlocked = null, plusSet = null, options = null, graphics = null, turbo = false, effects = null, friends = false, forge = null } = {}) {
+function launcherFile({ links = {}, plus = null, cape = '', capeDesign = '', api = '', cosmetics = null, season = null, unlocked = null, plusSet = null, options = null, graphics = null, turbo = false, effects = null, friends = false, forge = null, itemsAt = null } = {}) {
   const https = (u) => (typeof u === 'string' && u.startsWith('https://') ? u : '');
   const active = Boolean(plus?.active);
   const until = active && Number.isInteger(plus.until) && plus.until > 0 ? plus.until : 0;
@@ -177,6 +178,7 @@ function launcherFile({ links = {}, plus = null, cape = '', capeDesign = '', api
     ...(https(links.plusUrl) && { plusUrl: https(links.plusUrl) }), // only with a website – the file stays as it was otherwise
     ...lookOf(cosmetics),
     ...forgeOf(forge),
+    ...(Object.keys(cleanAt(itemsAt)).length && { itemsAt: cleanAt(itemsAt) }), // up to which pick of an item skin made in the game the launcher knows (gamelook.js)
     ...(season === 'christmas' && { season: 'christmas' }),
     ...unlockedOf(unlocked),
     ...plusSetOf(plusSet),
@@ -264,7 +266,7 @@ function lookOf(look) {
  * client: the result of loadHammerClient(). links, plus, cape and api go into config/hammerclient-launcher.json
  * (see launcherFile above).
  */
-async function syncHammerClient({ instance, client = NONE, content, links = {}, plus = null, cape = '', capeDesign = '', api = '', cosmetics = null, season = null, unlocked = null, plusSet = null, graphics = null, turbo = false, effects = null, friends = false, forge = null }) {
+async function syncHammerClient({ instance, client = NONE, content, links = {}, plus = null, cape = '', capeDesign = '', api = '', cosmetics = null, season = null, unlocked = null, plusSet = null, graphics = null, turbo = false, effects = null, friends = false, forge = null, itemsAt = null }) {
   const mods = path.join(instance.dir, 'mods');
   const target = path.join(mods, FILE);
   const supported = supports(instance, client);
@@ -284,10 +286,15 @@ async function syncHammerClient({ instance, client = NONE, content, links = {}, 
   // Fabric API first: the mod needs it, and Fabric refuses to start a game with a mod whose dependency is missing.
   // When it cannot be fetched (Modrinth offline or busy), the game starts without Hammer Client instead.
   // (On the old games – Legacy Fabric, 1.8.9 – the mod brings what it needs itself: no Fabric API there.)
-  const hasApi = isLegacy(instance.mcVersion) || fs.readdirSync(mods).some((f) => /^fabric-api.*\.jar$/i.test(f) || /^qfapi.*\.jar$/i.test(f));
-  if (!hasApi) {
+  const API_JAR = /^(fabric-api|qfapi).*\.jar$/i;
+  const hasApi = () => fs.readdirSync(mods).some((f) => API_JAR.test(f));
+  if (!isLegacy(instance.mcVersion) && !hasApi()) {
     try {
       await content.install(instance, { projectId: 'fabric-api', type: 'mod' });
+      // It was here all the time, only switched off in Mody („install” then has nothing to do): on again, like any library
+      // a mod needs – or the game would stop with „Mody się nie zgadzają”.
+      const off = hasApi() ? null : fs.readdirSync(mods).find((f) => f.endsWith('.disabled') && API_JAR.test(f.slice(0, -'.disabled'.length)));
+      if (off) fs.renameSync(path.join(mods, off), path.join(mods, off.slice(0, -'.disabled'.length)));
     } catch (err) {
       fs.rmSync(target, { force: true });
       throw new Error(`nie udało się pobrać Fabric API (${err?.message ?? err}) – gra uruchomi się bez Hammer Client`, { cause: err });
@@ -300,7 +307,7 @@ async function syncHammerClient({ instance, client = NONE, content, links = {}, 
   const file = path.join(configDir, 'hammerclient-launcher.json');
   try {
     fs.mkdirSync(configDir, { recursive: true });
-    fs.writeFileSync(file, JSON.stringify(launcherFile({ links, plus, cape, capeDesign, api, cosmetics, season, unlocked, plusSet, graphics, turbo, effects, friends, forge }), null, 2));
+    fs.writeFileSync(file, JSON.stringify(launcherFile({ links, plus, cape, capeDesign, api, cosmetics, season, unlocked, plusSet, graphics, turbo, effects, friends, forge, itemsAt }), null, 2));
   } catch (err) {
     try {
       fs.rmSync(file, { force: true });

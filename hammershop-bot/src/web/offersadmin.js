@@ -56,7 +56,8 @@ async function handle(req, res, url, h, ctx) {
       return send({ offer: offers.adminRow(offer, currency) });
     }
     if (method === 'PUT' && arg) {
-      const before = offers.find(arg);
+      const found = offers.find(arg);
+      const before = found && { ...found }; // a copy: update() changes the very object find() gives
       const offer = offers.update(arg, body, { currency });
       const toggled = Object.keys(body).every((k) => k === 'active' || k === 'featured');
       if (toggled) {

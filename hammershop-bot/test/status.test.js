@@ -553,6 +553,21 @@ test('the board: #📶 status\'s card shows what works right now – each servic
   assert.equal(await alarm.keepBoard(guild), 'moved');
   assert.equal(statusMessages().at(-1).id, boardId());
 
+  // Discord does not answer for a moment (an error that is not „Unknown Message”): no second board, the same one stays known.
+  const known = boardId();
+  const count = statusMessages().length;
+  const place = guild.channels.cache.get(db.channelId(guild.id, 'status'));
+  const real = place.messages.fetch;
+  place.messages.fetch = async () => {
+    throw Object.assign(new Error('Service Unavailable'), { status: 503 });
+  };
+  try {
+    assert.equal(await alarm.keepBoard(guild), null);
+  } finally {
+    place.messages.fetch = real;
+  }
+  assert.deepEqual([statusMessages().length, boardId()], [count, known]);
+
   // Slow answers: yellow.
   heal();
   await status.check({ now: now + STEP, slowMs: -1 });

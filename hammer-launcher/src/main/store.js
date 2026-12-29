@@ -8,16 +8,36 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-function readJson(file, fallback) {
-  try {
-    return JSON.parse(fs.readFileSync(file, 'utf8'));
-  } catch {
-    return typeof fallback === 'function' ? fallback() : structuredClone(fallback);
+/** Waits without giving the turn away – only for the few short pauses below. */
+const pause = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+const HELD = ['EPERM', 'EBUSY', 'EACCES']; // another program has the file open (or Windows says so)
+
+/** The text of a small file – tried again a few times while an antivirus, a backup or a cloud folder holds it. */
+function readText(file, tries = 5) {
+  for (let n = 1; ; n += 1) {
+    try {
+      return fs.readFileSync(file, 'utf8');
+    } catch (err) {
+      if (n >= tries || !HELD.includes(err?.code)) throw err;
+      pause(25 * n);
+    }
   }
 }
 
-/** Waits without giving the turn away – only for the few short pauses of replace() below. */
-const pause = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+/**
+ * { data, held }: `held` – the file is there and nobody lets us read it. What a caller then has in its hands (the fallback) is
+ * not what the player had, and must never be written over the file.
+ */
+function lookJson(file, fallback, tries) {
+  const other = () => (typeof fallback === 'function' ? fallback() : structuredClone(fallback));
+  try {
+    return { data: JSON.parse(readText(file, tries)), held: false };
+  } catch (err) {
+    return { data: other(), held: HELD.includes(err?.code) };
+  }
+}
+
+const readJson = (file, fallback) => lookJson(file, fallback).data;
 
 /**
  * Puts the finished temp file in place. On Windows an antivirus or the search indexer often holds a file for a
@@ -28,7 +48,7 @@ function replace(tmp, file, tries = 5) {
     try {
       return fs.renameSync(tmp, file);
     } catch (err) {
-      if (n >= tries || !['EPERM', 'EBUSY', 'EACCES'].includes(err?.code)) throw err;
+      if (n >= tries || !HELD.includes(err?.code)) throw err;
       pause(25 * n);
     }
   }
@@ -62,4 +82,4 @@ function writeJson(file, data) {
   return data;
 }
 
-module.exports = { readJson, writeJson, replaceFile: replace };
+module.exports = { readJson, lookJson, writeJson, replaceFile: replace };

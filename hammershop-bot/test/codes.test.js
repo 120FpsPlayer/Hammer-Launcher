@@ -198,6 +198,32 @@ test('a promo code: the window shows the new price, the payment page charges it,
   assert.equal(webStore.getOrder(ok(await checkout(OTHER, 'Alex', 'p30')).order).amount, 1500);
 });
 
+test('a code for one use is good for one payment page: the buyer\'s earlier unpaid page is closed, one being paid keeps the code', async () => {
+  ok(await call('POST', '/api/admin/codes/promos', { who: OWNER, body: { code: 'POLOWA', percent: 50, maxUses: 1 } }));
+  const first = ok(await checkout(OTHER, 'Notch', 'p30', 'POLOWA'));
+  // Came back and started again: the price is still shown, the first page can no longer be paid.
+  assert.equal(ok(await quote(OTHER, 'POLOWA')).total, 750);
+  const second = ok(await checkout(OTHER, 'Notch', 'pinf', 'POLOWA'));
+  assert.equal(fakes.state.sessions.get(first.url.split('/').pop()).status, 'expired', 'closed at Stripe');
+  assert.deepEqual([webStore.getOrder(first.order).status, webStore.getOrder(second.order).status], ['expired', 'pending']);
+  // Two clicks at the same moment: one page, not two.
+  const both = await Promise.all([checkout(OTHER, 'Notch', 'p30', 'POLOWA'), checkout(OTHER, 'Notch', 'p7', 'POLOWA')]);
+  assert.deepEqual(both.map((r) => r.status).sort(), [200, 409]);
+  refused(both.find((r) => r.status === 409), 409, /Masz już otwartą stronę płatności z tym kodem.*Nic nie zostało pobrane/);
+  // Paid on that page, but nobody told the site yet: the next page finds out – the code is used up.
+  const last = both.find((r) => r.status === 200).body;
+  fakes.pay(last.url.split('/').pop());
+  refused(await checkout(OTHER, 'Notch', 'p30', 'POLOWA'), 409, /już przez Ciebie wykorzystany.*Nic nie zostało pobrane/);
+  assert.equal(webStore.getOrder(last.order).status, 'paid');
+  assert.deepEqual([(await promoOf('POLOWA')).uses, (await promoOf('POLOWA')).held], [1, 0]);
+  // A page whose payment is on its way (a bank transfer) can neither be closed nor paid twice.
+  ok(await call('POST', '/api/admin/codes/promos', { who: OWNER, body: { code: 'PRZELEW', percent: 10 } }));
+  const slow = ok(await checkout(OTHER, 'Notch', 'p30', 'PRZELEW'));
+  Object.assign(fakes.state.sessions.get(slow.url.split('/').pop()), { status: 'complete', payment_status: 'unpaid' });
+  refused(await checkout(OTHER, 'Notch', 'p7', 'PRZELEW'), 409, /Masz już otwartą stronę płatności/);
+  assert.equal(webStore.getOrder(slow.order).status, 'pending');
+});
+
 test('the limits: uses held by open payment pages, plans, the smallest card payment, first purchase only, a creator and their own code, switched off, deleted', async () => {
   // A creator code: 50% off, one use. It works on everything – a choice of plans sent for it does not count.
   const made = ok(await call('POST', '/api/admin/codes/promos', { who: OWNER, body: { code: 'NICK', kind: 'creator', percent: '50', maxUses: 1, plans: ['p7'], creatorName: 'NickGra', creatorDiscord: CREATOR.id } })).promo;

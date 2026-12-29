@@ -1666,6 +1666,29 @@ AI panel („Jarvis”) begins with nothing else.
       `ClassWarmup` learns which classes a world needs (`config/hammerclient/classes.gz`, 20 s into a world, per set of mods) and loads them in the background from the next start on; `core/Warmup` reads our
       files ahead (no class it initialises may need another one that needs it back – two threads would wait for each other for ever). `LoadingPainter.pace`: while the game loads, a picture every 33 ms and the
       rest of the time for the loading; `quicker`: the finished loading screen goes in under a second instead of two. `GameDress.covered`: the game's own background and blur are not drawn under a screen of ours.
+  - **The round of 29 December** (his second own test of 2.0.8, with pictures and a recording; „przeszukać wszystko … takie małe rzeczy, których ja nie widzę”):
+    - **The figure in the launcher** (`js/figure3d.js`; `test/renderer-figure.test.js` looks at the pixels): every side of a box reads only its own part of the picture (`aBox` + `clamp` – without it a thin line of a neighbour's
+      pixels stood beside the head); a speck keeps the place it was born at (`st.specks` – read from the moving corners they jumped when a pet blinked); an item lies in the fist by `HOLD` (grip point + turn per kind; a bow and a
+      trident have poses of their own); „Gdzie ma być napis?” shows the item alone (`near`, `CLOSE`).
+    - **Szafa / Przekuwanie ⇄ „Kuźnia stylów” are one thing now** (the owner: „musi być bardziej dopracowane, żeby te łączyły się”). In the game's Kuźnia the row „Z Szafy” holds the item skins the player may wear; a click wears one here
+      and in the launcher: `core/LookSync` → `config/hammerclient-look.json` → `src/main/gamelook.js` / `services.lookFromGame` (settings, website, the file written back with `itemsAt`). Every skin is a thing of its own in
+      `Styles208Things` („sword_fire”, stage `SKIN`): a style is laid over that skin and kept for it alone, „Przywróć” / „Jak w Szafie” is the skin as it was picked. What the launcher reforged is shown there in a line and stays under a style. What is
+      reforged others see; a style of the Kuźnia only the player.
+    - **HUD editor 3** (`HudEditorScreen`, `HudTidy`): one glass bar that opens where the fewest elements are (instead of the big panel), everything glides to its place (`HudModule.glideX`), several elements at once (a frame drawn over an empty
+      spot; they move together and line up), „Dodaj” (elements not on the screen), „Uporządkuj” (moves apart what overlaps – amber corners say what), Tab = the HUD without frames, distances while dragging, faint grid.
+    - **Several „Serwery specjalne”**: one stands beside the others, two and more in a row of their own over them (at most four at once, then dots; `pager` in `views/invite.js`).
+    - **The badge H / H+ always**: worked out by the website from the codes it gave out (`hammerplus.holders`), so it shows whatever launcher, game version or mods that player has; 1.8.9 has badges in Tab too; whoever switches „Pokazuj innym…” off says so
+      once (`hidden`).
+    - **The Nether on the map was an x-ray** (ancient debris, closed lava and caves; world map on by default) – `core/CaveSight` shows only ground one can get to, everything else is one plain rock; the old `*_cave` folders are deleted. **Any new look into the world:
+      first ask what of it is hidden in vanilla.** „Własna pogoda” no longer reaches the game's own rules (Riptide).
+    - **Seen only in the real game**: on 1.8.9 the Kuźnia painted nothing (that game forgets the pictures of its items once the models are made – `LegacyTextures.still` reads them again); a chunk that has just come is all air
+      for a moment (holes on the Nether's map – `CaveSight.BOTTOMLESS`, looked at again after 1.5 s); since 1.21.9 `showDebugScreen()` is true for F3+B alone and took our whole HUD away (`debugEntries.isOverlayVisible`). After a change to
+      drawing, look at 26.4.1, 1.21.4 **and 1.8.9** – all three were green in every test.
+    - **Weak internet**: `net.js` goes on with a download where the line broke off (`Range`, three tries without a new megabyte); a busy website (429, 5xx) is asked again.
+    - Look at the pages also at 1040×660 with „Słaby komp” switched on, 1280×976 (an old 5 : 4 monitor) and 1080×1872 (a screen on its side): narrow windows have the plates under the figures (`max-aspect-ratio` in `wardrobe.css`).
+    - Found by reading everything and fixed with tests: one-time promo codes used many times, Hammer+ paid while Discord was away, giveaway days that added nothing, a deploy that could leave half of the files, the session secret in the Discord backup (left
+      out and replaced once – every launcher signs in again by itself), a rate limit that shut out whole schools, laptops with Core Ultra, sleep counted as play, OneDrive folders, locked files, menus cut at 400 px, system scroll bars …
+      `test/computers.test.js` holds 18 real computers and every screen × scaling.
   - His first film (kjega16) is blocked in this container's country – he has to send it as a file.
 - **License: all rights reserved, repository stays public** (the owner's final decision, 9 December – MIT, GPL and a
   private repository were all tried that day and dropped; „nie można nic kopiować”). `LICENSE.md` (Polish, then

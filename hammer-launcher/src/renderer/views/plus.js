@@ -33,6 +33,8 @@
   function goTo(view, heading) {
     // (the wardrobe and the Sklep open on their own tabs: goTo('skin', 'capes'))
     if (view === 'skin') return HS.skinUi.open(...(heading ? [heading].flat() : ['extras']));
+    // (Ustawienia shows one category at a time: the setting itself is asked for – its category opens and it lights up)
+    if (view === 'settings') return HS.settingsUi.reveal(heading);
     HS.go(view);
     if (!heading) return undefined;
     let tries = 0;
@@ -132,16 +134,13 @@
   /** The row "Automatyczne kopie światów" (Ustawienia and the Światy tab): how many to keep, and the switch. */
   function autoBackupRow() {
     const s = state.settings;
-    const keep = HS.select(
-      Array.from({ length: 20 }, (_, i) => ({ value: i + 1, label: `${i + 1} ${fmt.plural(i + 1, 'najnowszą', 'najnowsze', 'najnowszych')}` })),
-      s.autoBackupKeep ?? 5,
+    const keep = HS.saved(
+      HS.select(Array.from({ length: 20 }, (_, i) => ({ value: i + 1, label: `${i + 1} ${fmt.plural(i + 1, 'najnowszą', 'najnowsze', 'najnowszych')}` })), s.autoBackupKeep ?? 5),
       (v) => attempt(() => state.setSettings({ autoBackupKeep: Number(v) })),
     );
     keep.classList.add('narrow');
     keep.setAttribute('aria-label', 'Ile automatycznych kopii każdego świata zostawić');
-    const sw = HS.toggle(HS.plusOn() && s.autoBackup, async (v) => {
-      if (!(await attempt(() => state.setSettings({ autoBackup: v })))) sw.querySelector('input').checked = !v;
-    });
+    const sw = HS.saved(HS.toggle(HS.plusOn() && s.autoBackup), (v) => attempt(() => state.setSettings({ autoBackup: v })));
     return row('Automatyczne kopie światów', 'Po każdej grze launcher sam pakuje światy, w których grałeś. Zostają najnowsze kopie i po jednej z każdego z ostatnich 7 dni, a zrobione ręcznie – zawsze.', h('div.row', h('span.dim', { style: { fontSize: '12.5px' } }, 'Zostaw'), keep, sw));
   }
 
@@ -228,9 +227,7 @@
           await load();
         });
       };
-      const auto = HS.toggle(Boolean(status?.auto), async (v) => {
-        if (!(await attempt(() => state.setSettings({ cloudAuto: v })))) auto.querySelector('input').checked = !v;
-      });
+      const auto = HS.saved(HS.toggle(Boolean(status?.auto)), (v) => attempt(() => state.setSettings({ cloudAuto: v })));
       clear(
         box,
         h(
@@ -282,8 +279,8 @@
   const plusPercent = () => (Number.isInteger(plusSet?.percent) ? plusSet.percent : 50);
 
   const PERKS = () => [
-    { icon: 'palette', title: 'Motywy i własny kolor', text: '5 motywów z ruchomym tłem (Nether, End, Ocean, Wiśniowy gaj, Głęboki mrok), dowolny kolor launchera i 3 animowane banery: Zorza, Kuźnia i Gwiazdy.', go: ['settings', 'Wygląd'] },
-    { icon: 'images', title: 'Własne obrazy w tle', text: 'Twoje zdjęcie za stronami launchera i osobne za menu Hammer Client w grze.', go: ['settings', 'Wygląd'] },
+    { icon: 'palette', title: 'Motywy i własny kolor', text: '5 motywów z ruchomym tłem (Nether, End, Ocean, Wiśniowy gaj, Głęboki mrok), dowolny kolor launchera i 3 animowane banery: Zorza, Kuźnia i Gwiazdy.', go: ['settings', 'Motyw'] },
+    { icon: 'images', title: 'Własne obrazy w tle', text: 'Twoje zdjęcie za stronami launchera i osobne za menu Hammer Client w grze.', go: ['settings', 'Własne tło launchera'] },
     { icon: 'archive', title: 'Kopie światów i powrót do wczoraj', text: 'Po każdej grze launcher sam pakuje światy, a wczorajszą wersję świata przywracasz jednym kliknięciem – z możliwością cofnięcia.', go: ['worlds', 'Kopie zapasowe'] },
     { icon: 'shirt', title: 'Cała szafa od razu', text: 'Nosisz wszystko z Szafy: skrzydła, ubrania, czapki, zwierzaki, aury, smugi i skórki przedmiotów – dopóki działa Hammer+. Osobno kupuje się tylko tytuły, edycje limitowane i rzeczy z kodów. Widzą to gracze z Hammer Client na serwerach premium.', go: ['skin', 'extras'] },
     { icon: 'fire', title: 'Złota ścieżka sezonu', text: 'Co miesiąc 30 poziomów za samo granie. Z Hammer+ nagroda czeka na każdym poziomie, a na końcu coś, czego nie da się kupić. Co odbierzesz, zostaje na zawsze – także bez Hammer+.', go: ['season'] },

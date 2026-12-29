@@ -21,6 +21,7 @@ const account = () => {
   return `${id.slice(0, 12)}4${id.slice(13)}`; // a real (version 4) Minecraft UUID nobody has used yet
 };
 const running = new Set();
+const holders = new Map(); // accounts with Hammer+ → the nickname their code was written for
 
 let site;
 let base;
@@ -29,7 +30,7 @@ let from;
 
 test.before(async () => {
   webStore.load();
-  site = createWebServer({ featured: () => [], plus: { running: (mc) => running.has(mc) } });
+  site = createWebServer({ featured: () => [], plus: { running: (mc) => running.has(mc) || holders.has(mc), holders: () => holders } });
   await new Promise((r) => site.listen(0, '127.0.0.1', r));
   site.unref();
   base = `http://127.0.0.1:${site.address().port}`;
@@ -126,6 +127,53 @@ test('one address speaks for at most 8 players – a player with their own launc
   const stranger = account();
   await presence(stranger, [], crowd[0].session);
   assert.deepEqual(await presence(null, [stranger]), {});
+});
+
+test('the H+ badge follows the account: seen on any version, with other mods, without Hammer Client, with an old launcher', async () => {
+  const ask = async (...uuids) => (await call('PUT', '/api/launcher/presence', { body: { me: null, uuids } })).body.players;
+  const friend = account();
+  const nick = unique('IceTea');
+  assert.deepEqual(await ask(friend), {});
+  holders.set(friend, nick);
+  assert.deepEqual(await ask(friend), { [friend]: 'p' }, 'no game of theirs ever said anything');
+  // on a server without Microsoft sign-in they are found by the nickname of their code – also when they never opened „Znajomi”
+  assert.deepEqual((await accounts(nick.toLowerCase())).body, { accounts: { [nick.toLowerCase()]: friend } });
+  // … by the newer name when they changed it, however long ago they were seen
+  const renamed = unique('NowyNick');
+  sessions.remember(friend, renamed, Date.now() - 200 * 86_400_000);
+  assert.deepEqual((await accounts(renamed, nick)).body, { accounts: { [renamed]: friend } });
+  // Hammer+ is over: no H+ any more
+  holders.delete(friend);
+  assert.deepEqual(await ask(friend), {});
+});
+
+test('a launcher that is open gives the H badge, also when the game itself says nothing', async () => {
+  const mc = account();
+  const { session } = sessions.issue({ mc, name: unique('Forge') });
+  const badge = async () => (await call('PUT', '/api/launcher/presence', { body: { me: null, uuids: [mc] } })).body.players[mc];
+  assert.equal(await badge(), undefined);
+  await call('PUT', '/api/launcher/friends', { session, body: { me: { state: 'playing', version: '1.12.2', loader: 'forge' } } });
+  assert.equal(await badge(), 'h');
+  await call('PUT', '/api/launcher/friends', { session, body: { me: null } });
+  assert.equal(await badge(), undefined);
+});
+
+test('„Pokazuj innym, że gram na Hammer Client” off: no badge at all, until the player switches it on again – only with their own session', async () => {
+  const mc = account();
+  const { session } = sessions.issue({ mc, name: unique('Cichy') });
+  holders.set(mc, null);
+  const badge = async () => (await call('PUT', '/api/launcher/presence', { body: { me: null, uuids: [mc] } })).body.players[mc];
+  const other = sessions.issue({ mc: account(), name: unique('Obcy') }).session;
+  await call('PUT', '/api/launcher/presence', { session: other, body: { me: null, hidden: true, uuids: [] } });
+  await call('PUT', '/api/launcher/presence', { body: { me: null, hidden: true, uuids: [] } });
+  assert.equal(await badge(), 'p', 'nobody else can hide it');
+  await call('PUT', '/api/launcher/presence', { session, body: { me: null, hidden: true, uuids: [] } });
+  assert.equal(await badge(), undefined);
+  await call('PUT', '/api/launcher/presence', { body: { me: mc, uuids: [] } });
+  assert.equal(await badge(), undefined, 'nor show it');
+  await call('PUT', '/api/launcher/presence', { session, body: { me: mc, uuids: [] } });
+  assert.equal(await badge(), 'p');
+  holders.delete(mc);
 });
 
 test('what Hammer Client asks while playing has its own limits, not the general 120 a minute (many players behind one address)', async () => {

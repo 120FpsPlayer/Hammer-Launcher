@@ -81,6 +81,11 @@ public abstract class Module {
         return e != null ? e : defaultOn;
     }
 
+    /** On for a player who never touched its switch. */
+    public boolean onByDefault() {
+        return defaultOn;
+    }
+
     public void setEnabled(boolean on) {
         if (on == enabled()) return;
         data().enabled = on;

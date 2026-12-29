@@ -56,6 +56,12 @@ test('roots: every launcher and client in its usual place on each system', () =>
     assert.deepEqual([...kinds].filter((k) => !list.dirs.some((d) => d.kind === k)), [], `${platform}: every one has a place`);
     assert.ok(list.dirs.every((d) => typeof d.dir === 'string' && d.dir));
   }
+  // „Dokumenty” moved into OneDrive carries the system's own name for it: only the system can tell
+  const documents = path.join(home, 'OneDrive', 'Dokumenty');
+  const curse = clients.roots({ platform: 'win32', env: { USERPROFILE: home, OneDrive: path.join(home, 'OneDrive') }, home, documents }).dirs.filter((d) => d.kind === 'curseforge').map((d) => d.dir);
+  assert.ok(curse.includes(path.join(documents, 'curseforge', 'minecraft', 'Instances')));
+  assert.equal(new Set(curse).size, curse.length);
+  assert.match(fs.readFileSync(path.join(__dirname, '..', 'src', 'main', 'main.js'), 'utf8'), /importPlaces: importRoots\(\{ documents: documentsDir\(\) \}\)/);
   assert.ok(clients.roots({ platform: 'linux', env: {}, home: '/home/gracz' }).dirs.some((d) => d.dir.includes('org.prismlauncher.PrismLauncher')), 'the Flatpak too');
 });
 

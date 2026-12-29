@@ -118,12 +118,12 @@
       api.worlds.list(i.id).then((list) => {
         const box = worldsBox.querySelector('.hub-list');
         const last = [...(list ?? [])].sort((a, b) => new Date(b.lastPlayed ?? 0) - new Date(a.lastPlayed ?? 0)).slice(0, 3);
-        clear(box, last.length ? last.map((w) => h('div.hub-row', h('span.hub-pic', w.icon ? h('img', { src: w.icon, alt: '' }) : icon('globe')), h('div.grow', HS.raw(h('b.ellipsis', w.name)), h('small', fmt.ago(w.lastPlayed))), h('button.btn.sm.icon.primary', { type: 'button', title: 'Uruchom grę od razu w tym świecie', 'aria-label': 'Graj', disabled: Boolean(w.broken || state.running.has(i.id)), onclick: () => HS.play(i.id, { world: w.folder, worldName: w.name }) }, icon('play')))) : none('Nie ma tu jeszcze światów.'));
-      }).catch(() => clear(worldsBox.querySelector('.hub-list'), none('Nie ma tu jeszcze światów.')));
+        clear(box, last.length ? last.map((w) => h('div.hub-row', h('span.hub-pic', w.iconUrl ? h('img', { src: w.iconUrl, alt: '' }) : icon('globe')), h('div.grow', HS.raw(h('b.ellipsis', w.name)), h('small', fmt.ago(w.lastPlayed))), h('button.btn.sm.icon.primary', { type: 'button', title: 'Uruchom grę od razu w tym świecie', 'aria-label': 'Graj', disabled: Boolean(w.broken || state.running.has(i.id)), onclick: () => HS.play(i.id, { world: w.folder, worldName: w.name }) }, icon('play')))) : none('Nie ma tu jeszcze światów.'));
+      }).catch(() => clear(worldsBox.querySelector('.hub-list'), none('Nie udało się wczytać światów')));
       api.gallery.list(i.id).then((list) => {
         const box = shotsBox.querySelector('.hub-shots');
         clear(box, list?.length ? list.slice(0, 6).map((x) => h('button.sum-shot', { type: 'button', title: 'Otwórz w Galerii', onclick: () => go('shots') }, h('img', { src: x.url, alt: '', loading: 'lazy', decoding: 'async' }))) : none('Zrzuty z gry (klawisz F2) pojawią się tutaj.'));
-      }).catch(() => clear(shotsBox.querySelector('.hub-shots'), none('Zrzuty z gry (klawisz F2) pojawią się tutaj.')));
+      }).catch(() => clear(shotsBox.querySelector('.hub-shots'), none('Nie udało się wczytać zrzutów ekranu')));
       clear(
         host,
         h(

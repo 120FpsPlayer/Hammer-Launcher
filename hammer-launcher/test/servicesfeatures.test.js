@@ -13,7 +13,7 @@ const { EventEmitter } = require('node:events');
 const { createServices } = require('../src/main/services');
 const { optionValues } = require('../src/main/gameoptions');
 const { writeNbt, tag } = require('../src/main/nbt');
-const { tmpDir } = require('./helpers');
+const { tmpDir, plusKeys } = require('./helpers');
 
 const GRACZ = { id: 'acc', name: 'Gracz', uuid: '0123456789abcdef0123456789abcdef' };
 
@@ -393,6 +393,37 @@ test('Import z innych launcherów: the new instance is on the list at once, mark
   assert.ok(events.some((e) => e.channel === 'instances:changed' && e.payload.instanceId === res.instance.id));
 });
 
+test('Import: a plain Minecraft gets Fabric with Hammer Client where the mod runs – without the tick it stays plain', async () => {
+  const mc = path.join(tmpDir(), '.minecraft');
+  fs.mkdirSync(path.join(mc, 'saves'), { recursive: true });
+  fs.writeFileSync(path.join(mc, 'options.txt'), 'version:3955\nkey_key.jump:key.keyboard.space\n');
+  const { services } = launcher({ client: true, importPlaces: { minecraft: mc, dirs: [{ kind: 'official', dir: mc }] } });
+  const [found] = await services.importer.scan();
+  assert.equal(found.loader, 'vanilla');
+  assert.equal((await services.importer.install(found.token, { mc: '1.21.1' })).instance.loader, 'fabric');
+  assert.equal((await services.importer.install(found.token, { mc: '1.21.1', hammerClient: false })).instance.loader, 'vanilla');
+});
+
+test('GRAJ while mods are still being installed waits its turn, and so does the installing while a game is being prepared', async () => {
+  let go;
+  const gate = new Promise((r) => (go = r));
+  let refused = null;
+  const { services, instance, games, close } = launcher({ client: true, onPrepare: (s) => (refused = s.applyOptimization(instance.id, { mods: true }).then(() => null, (err) => err.message)) });
+  services.content.identify = async () => 0;
+  const list = services.modrinth.versions;
+  services.modrinth.versions = async () => (await gate, []);
+  const work = services.applyOptimization(instance.id, { mods: true });
+  await assert.rejects(services.launch(instance.id), /Poczekaj, aż launcher skończy instalację modów – potem uruchom grę/);
+  assert.equal(games.length, 0);
+  go();
+  await work.catch(() => null);
+  services.modrinth.versions = list;
+  await services.launch(instance.id);
+  assert.equal(games.length, 1, 'afterwards it starts');
+  assert.match(await refused, /Gra właśnie się przygotowuje/);
+  await close();
+});
+
 test('„Z innego klienta”: worlds, settings and packs into an instance – one bar, notes on what failed, never under a running game', async () => {
   const dir = tmpDir();
   const mc = path.join(dir, '.minecraft');
@@ -413,6 +444,81 @@ test('„Z innego klienta”: worlds, settings and packs into an instance – on
   await services.launch(instance.id);
   await assert.rejects(services.bring.take(instance.id, place.token, { worlds: ['Survival'] }), /Zamknij|gra/i);
   games.at(-1).emit('exit', 0, null);
+});
+
+/* ── whose game it is, and the last word about it ── */
+
+test('another account picked while a game is being prepared: the game, its look, Sezon and the play time stay the first one’s', async () => {
+  const ALA = { id: `${'a'.repeat(12)}4${'a'.repeat(19)}`, name: 'Ala' };
+  const BARTEK = { id: `${'b'.repeat(12)}4${'b'.repeat(19)}`, name: 'Bartek' };
+  const keys = plusKeys();
+  const code = keys.code({ mc: ALA.id });
+  const clientDir = tmpDir('hc');
+  fs.writeFileSync(path.join(clientDir, 'versions.json'), JSON.stringify({ version: '3.0.5', jars: [{ file: 'x.jar', minecraft: ['1.21.1'] }] }));
+  fs.writeFileSync(path.join(clientDir, 'x.jar'), 'jar');
+  const clock = { now: Date.now() };
+  const calls = [];
+  let gate = Promise.resolve();
+  const fetchFn = async (url, init = {}) => {
+    const route = String(url).replace('https://hammerclient.com/api/launcher', '');
+    const body = init.body ? JSON.parse(init.body) : null;
+    const who = init.headers?.['x-hammer-session']?.split('.')[1] ?? (init.headers?.authorization === `Bearer ${code}` ? 'Ala+' : null);
+    calls.push([route, who, body]);
+    const json = (data) => new Response(JSON.stringify(data), { status: 200 });
+    if (route === '/session') {
+      const me = [ALA, BARTEK].find((a) => init.headers['x-minecraft-token'] === `token-${a.name}`);
+      return json({ session: `HL1.${me.name}.podpis`, mc: me.id, name: me.name, until: Date.now() + 9e8 });
+    }
+    if (route === '/link') return json({ linked: true, discord: { name: 'x' } });
+    if (route === '/season/play' || route === '/playtime') return await gate, json({ me: null, added: body.minutes, total: body.minutes });
+    return new Response('{"error":"x"}', { status: 404 });
+  };
+  let started = null;
+  let during = () => {};
+  const s = createServices({
+    root: tmpDir(), config: { website: 'https://hammerclient.com', plusPublicKey: keys.publicKey, server: { address: '' } }, clientDir, fetchFn, now: () => clock.now,
+    accounts: { list: () => [ALA, BARTEK], launchAuth: async (id) => { const a = [ALA, BARTEK].find((x) => x.id === id) ?? ALA; return { ...a, accessToken: `token-${a.name}` }; } },
+    prepareFn: async () => (during(), { versionId: 'v', javaPath: '/j', javaMajor: 21 }),
+    launchFn: async (o) => { started = o; const c = new EventEmitter(); c.kill = () => c.emit('exit', 0, null); return c; },
+    versionsApi: { minecraftVersions: async () => [{ id: '1.21.1' }], loaderVersions: async () => [{ version: '0.16.9' }] },
+  });
+  s.plus.activate(code);
+  s.settings.set({ selectedAccount: ALA.id });
+  await s.plus.setCosmetic('wings', 'angel');
+  const instance = s.instances.create({ name: 'H', mcVersion: '1.21.1', loader: 'fabric' });
+  fs.writeFileSync(path.join(instance.dir, 'mods', 'fabric-api-1.jar'), 'api');
+  const file = () => JSON.parse(fs.readFileSync(path.join(instance.dir, 'config', 'hammerclient-launcher.json'), 'utf8'));
+  during = () => s.settings.set({ selectedAccount: BARTEK.id }); // the player picks the other account while files are still being checked
+  await s.launch(instance.id);
+  assert.match(JSON.stringify(started), /"Ala"/);
+  assert.deepEqual([file().plus.active, file().cosmetics?.wings], [true, 'angel'], 'Ala plays, so the game hears of Ala’s Hammer+ and wings');
+  s.settings.set({ selectedAccount: ALA.id });
+  await s.plus.setCosmetic('wings', 'dragon');
+  assert.equal(file().cosmetics.wings, 'dragon', 'and follows her again once she is picked');
+  s.settings.set({ selectedAccount: BARTEK.id });
+
+  // „Zamknij launcher po wyjściu z gry”: the last minutes of Sezon and the play time are said first
+  let open;
+  gate = new Promise((r) => (open = r));
+  clock.now += 7 * 60_000;
+  s.games.emit('state', { instanceId: instance.id, state: 'exited', code: 0, playedMs: 7 * 60_000 });
+  let done = false;
+  const work = s.afterSessions().then(() => (done = true));
+  await new Promise((r) => setTimeout(r, 60));
+  assert.deepEqual([done, s.quitWork()], [false, 'cloud']);
+  open();
+  await work;
+  assert.equal(s.quitWork(), null);
+  assert.deepEqual(calls.filter(([route]) => ['/season/play', '/playtime'].includes(route)).map(([route, who, body]) => [route, who, body.minutes]).sort(), [['/playtime', 'Ala', 7], ['/season/play', 'Ala', 7]]);
+
+  // …but a website that does not answer holds the launcher for three seconds, not for ever
+  gate = new Promise(() => {});
+  s.games.emit('state', { instanceId: instance.id, state: 'starting' });
+  clock.now += 5 * 60_000;
+  s.games.emit('state', { instanceId: instance.id, state: 'exited', code: 0, playedMs: 5 * 60_000 });
+  const at = Date.now();
+  await s.afterSessions();
+  assert.ok(Date.now() - at > 1000 && Date.now() - at < 6000, `${Date.now() - at} ms`);
 });
 
 /* ── „Moc trybu laptopa” and „Plan zasilania na czas gry” ── */

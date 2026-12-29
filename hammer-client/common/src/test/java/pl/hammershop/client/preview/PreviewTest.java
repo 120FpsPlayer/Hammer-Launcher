@@ -287,8 +287,11 @@ class PreviewTest {
             // The "players online" HUD counts them: me and the two others on the list.
             assertEquals(3, pl.hammershop.client.core.Presence.count(platform.online, me));
             // What is sent: who I am (or null when I do not want to be shown) and who I ask about.
-            assertEquals("{\"me\":\"" + me + "\",\"uuids\":[\"" + other + "\"]}", pl.hammershop.client.core.Presence.request(me, java.util.List.of(other)));
-            assertEquals("{\"me\":null,\"uuids\":[]}", pl.hammershop.client.core.Presence.request("", java.util.List.of()));
+            assertEquals("{\"me\":\"" + me + "\",\"uuids\":[\"" + other + "\"]}", pl.hammershop.client.core.Presence.request(me, java.util.List.of(other), false));
+            assertEquals("{\"me\":null,\"uuids\":[]}", pl.hammershop.client.core.Presence.request("", java.util.List.of(), false));
+            // „Pokazuj innym, że gram na Hammer Client” off: said so once – never together with „I am playing”
+            assertEquals("{\"me\":null,\"uuids\":[],\"hidden\":true}", pl.hammershop.client.core.Presence.request("", java.util.List.of(), true));
+            assertEquals("{\"me\":\"" + me + "\",\"uuids\":[]}", pl.hammershop.client.core.Presence.request(me, java.util.List.of(), true));
             // A broken answer changes nothing and is reported to the caller.
             org.junit.jupiter.api.Assertions.assertThrows(RuntimeException.class, () -> pl.hammershop.client.core.Presence.accept(java.util.List.of(other), "<html>502</html>"));
             org.junit.jupiter.api.Assertions.assertThrows(RuntimeException.class, () -> pl.hammershop.client.core.Presence.accept(java.util.List.of(other), "{\"capes\":{}}"));
@@ -1907,6 +1910,7 @@ class PreviewTest {
             editor.state.opened = System.nanoTime() - 4_000_000_000L;
             Java2DGfx g = new Java2DGfx(1280, 720, 3);
             assertTrue(Hammer.renderScreen(editor, g, 0, 0));
+            assertTrue(Hammer.renderScreen(editor, g, 0, 0)); // (by now the bar has found its spot: the one with the fewest elements under it)
             float s = pl.hammershop.client.ui.Ui.uiScale(g);
             float uw = g.width() / s;
             float uh = g.height() / s;
@@ -1917,6 +1921,7 @@ class PreviewTest {
             float my = fps.top(g.height()) + fps.scaledH() / 2f;
             clickAt(editor, g, mx, my);
             assertNull(editor.selected(), "the panel is over it");
+            Hammer.config().setHudScale(1f); // (the click landed on the bar's slider)
 
             // grab the panel by a free spot (its text) and drag it into the top-left corner
             float gx = (r[0] + 20) * s;
@@ -1964,6 +1969,7 @@ class PreviewTest {
             fps.scale.reset();
             fps.data().enabled = null;
             Modules.lyrics.data().enabled = null;
+            Hammer.config().setHudScale(1f);
             Hammer.input().reset();
         }
     }

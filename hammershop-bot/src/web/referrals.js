@@ -165,7 +165,7 @@ function discordFriend(discordId) {
 }
 
 const CONFIRM_ERRORS = {
-  ticket: [400, 'Ten link potwierdzenia jest nieprawidłowy albo wygasł. Otwórz go jeszcze raz z Hammer Launchera: Hammer+ → Zaproś znajomego → Potwierdź.'],
+  ticket: [400, 'Ten link potwierdzenia jest nieprawidłowy albo wygasł. Nie musisz niczego potwierdzać: Hammer Launcher liczy zaproszenie sam, gdy się w nim zalogujesz.'],
   none: [409, 'Twoje konto Discord nie ma zaproszenia od znajomego. Potwierdzenie działa tylko dla osób, które pierwszy raz weszły na stronę z linku polecającego.'],
   download: [409, 'Najpierw pobierz Hammer Launchera z tej strony, będąc zalogowanym przez Discord – dopiero wtedy logowanie w launcherze się liczy.'],
   done: [409, 'Twoje logowanie w Hammer Launcherze już się liczy – znajomy dostał za nie swój dzień Hammer+.'],

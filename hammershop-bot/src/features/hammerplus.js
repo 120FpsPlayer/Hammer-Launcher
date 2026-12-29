@@ -317,6 +317,18 @@ function roleHolders(guildId, now = Date.now()) {
   return { discord, accounts };
 }
 
+/**
+ * Everybody whose Hammer+ runs now: Map(Minecraft account → the nickname it was written down with, null when unknown).
+ * Codes issued here and codes a launcher reported holding (issued elsewhere with the same key); nothing of a code that was
+ * taken out of a launcher by hand. For the H+ badge, which follows the account and not the game it plays.
+ */
+function holders(guildId, now = Date.now()) {
+  const out = new Map();
+  for (const c of [...codes(guildId)].sort((a, b) => a.at - b.at)) if (c.mc && !expired(c.exp, now) && !c.removedAt) out.set(c.mc, c.nick ?? out.get(c.mc) ?? null);
+  for (const h of Object.values(held(guildId))) if (h.mc && !expired(h.exp, now) && !stale(h, now) && !out.has(h.mc)) out.set(h.mc, null);
+  return out;
+}
+
 /** The next moment the role may have to go from somebody (a code ends, a held code goes stale): ms, or null. */
 function nextRoleChange(guildId, now = Date.now()) {
   const times = [];
@@ -363,4 +375,4 @@ hooks.on('ready', () => {
   if (warning) console.warn(warning);
 });
 
-module.exports = { lookup, grant, grantKnown, grantOnce, runningUntil, freshCode, activeAccounts, inspect, codes, find, recent, line, validity, expired, setupHelp, requireKey, setFetch, keyWarning, MAX_DAYS, KEEP, kept, hold, release, roleHolders, nextRoleChange, anyRoleSource, held, HELD_STALE_MS };
+module.exports = { lookup, grant, grantKnown, grantOnce, runningUntil, freshCode, activeAccounts, inspect, codes, find, recent, line, validity, expired, setupHelp, requireKey, setFetch, keyWarning, MAX_DAYS, KEEP, kept, hold, release, roleHolders, holders, nextRoleChange, anyRoleSource, held, HELD_STALE_MS };

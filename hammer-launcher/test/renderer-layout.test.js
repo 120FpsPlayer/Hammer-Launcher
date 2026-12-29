@@ -35,8 +35,8 @@ const walks = [];
 const ui = (name, walk) => walks.push([name, walk]);
 
 /** The launcher's window on the fake launcher; an error in the page's console fails the test. */
-async function withLauncher({ patch = null, width = 1240, height = 780, lang = 'pl', scale = 1 } = {}, walk) {
-  const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: scale });
+async function withLauncher({ patch = null, width = 1240, height = 780, lang = 'pl', scale = 1, from = browser } = {}, walk) {
+  const page = await from.newPage({ viewport: { width, height }, deviceScaleFactor: scale });
   page.setDefaultTimeout(30000);
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -986,6 +986,275 @@ ui('in English the new places have no Polish left: the menu’s groups, Szukaj, 
     await page.evaluate(() => HS.go('instances'));
     await until(() => !(document.querySelector('.dock-tab[data-open="mods"] small')?.textContent ?? '…').includes('…'));
     assert.deepEqual(await polish('.isles-page'), []);
+  });
+});
+
+/* ── small things that looked or worked wrong (28 December) ── */
+/** Where an element is on the page. */
+const boxOf = (page, selector) => page.locator(selector).first().evaluate((el) => { const r = el.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height }; });
+/** The row of Ustawienia (or of another page) with this title. */
+const rowOf = (page, title) => page.locator('.set-row', { has: page.locator('b', { hasText: title }) }).first();
+
+ui('everything that scrolls has the launcher\'s own thin bar – never the system\'s thick grey one with arrows', async () => {
+  // (Playwright hides the scroll bars of its Chromium – this one shows them like Electron does)
+  const bars = await chromium.launch({ ignoreDefaultArgs: ['--hide-scrollbars'] });
+  try {
+    await withLauncher({ from: bars }, async ({ page }) => {
+      const seen = () => page.evaluate(() =>
+        ['view', 'menu', 'console', 'chat-flow', 'chat-rooms', 'chat-pick', 'modal-body', 'bring-side', 'import-list', 'bench-rows', 'shop-hist', 'input'].map((cls) => {
+          const el = document.createElement(cls === 'input' ? 'textarea' : 'div');
+          el.className = cls;
+          el.style.cssText = 'position:fixed;left:0;top:0;width:200px;height:90px;min-height:0;max-height:none;flex:none;overflow-y:scroll;overflow-x:hidden;border:0';
+          document.body.append(el);
+          const thumb = getComputedStyle(el, '::-webkit-scrollbar-thumb');
+          const out = [cls, el.offsetWidth - el.clientWidth, thumb.borderRadius, thumb.backgroundColor];
+          el.remove();
+          return out;
+        }));
+      const warm = await seen();
+      for (const [cls, width, radius, colour] of warm) {
+        assert.equal(width, 10, `.${cls}: the bar is ${width}px wide`);
+        assert.equal(radius, '10px', `.${cls}: rounded`);
+        assert.notEqual(colour, 'rgba(0, 0, 0, 0)', `.${cls}: it can be seen`);
+      }
+      // in another theme it follows the theme's colour, everywhere
+      await page.evaluate(() => (document.documentElement.dataset.theme = 'end'));
+      const purple = await seen();
+      assert.equal(new Set(purple.map((x) => x[3])).size, 1, 'one colour for all of them');
+      assert.notEqual(purple[1][3], warm[1][3]);
+    });
+  } finally {
+    await bars.close();
+  }
+});
+
+ui('„…” of an instance shows every entry – in the smallest window too –, stands beside its button and never on the title bar; in a lower window it scrolls', async () => {
+  for (const [width, height] of [[1506, 809], [1366, 728], [1040, 660]]) {
+    await withLauncher({ width, height }, async ({ page, until }) => {
+      await page.evaluate(() => ((HS.state.settings.instancesView = 'grid'), HS.go('instances')));
+      await page.locator('.inst-card .more').first().waitFor();
+      const count = await page.locator('.inst-card .more').count();
+      for (const n of [0, count - 1]) {
+        const button = page.locator('.inst-card .more').nth(n);
+        await button.scrollIntoViewIfNeeded();
+        await button.click();
+        const m = await page.evaluate(() => {
+          const menu = document.querySelector('.menu');
+          const r = menu.getBoundingClientRect();
+          const b = [...menu.querySelectorAll('button')].at(-1).getBoundingClientRect();
+          return { last: menu.textContent.trim().endsWith('Usuń'), scrolls: menu.scrollHeight - menu.clientHeight, top: r.top, bottom: r.bottom, left: r.left, right: r.right, lastBottom: b.bottom, bar: document.querySelector('.titlebar').getBoundingClientRect().bottom };
+        });
+        const at = await button.evaluate((el) => { const r = el.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom }; });
+        const where = `${width}×${height}, card ${n + 1}: ${JSON.stringify(m)}`;
+        assert.ok(m.last && m.scrolls <= 0 && m.lastBottom <= height, `all of it shows – ${where}`);
+        assert.ok(m.top >= m.bar && m.bottom <= height && m.left >= 0 && m.right <= width, `inside the page, under the title bar – ${where}`);
+        assert.ok(m.right <= at.left || m.left >= at.right || m.bottom <= at.top || m.top >= at.bottom, `not over its own button – ${where}`);
+        await page.keyboard.press('Escape');
+        await until(() => !document.querySelector('.menu'));
+      }
+      if (height !== 660) return;
+      await page.setViewportSize({ width, height: 460 });
+      await page.locator('.inst-card .more').first().click();
+      const low = await page.evaluate(() => { const el = document.querySelector('.menu'); const r = el.getBoundingClientRect(); el.scrollTop = 9999; return { bottom: r.bottom, scrolled: el.scrollTop, last: [...el.querySelectorAll('button')].at(-1).getBoundingClientRect().bottom }; });
+      assert.ok(low.bottom <= 460 && low.scrolled > 0 && low.last <= low.bottom, `it scrolls to its end: ${JSON.stringify(low)}`);
+    });
+  }
+});
+
+ui('Graj: the screenshots of „Podsumowanie gry” stand side by side, „Dołącz” of the friends keeps its glow – the list reaches to the edge of the card –, prices of „Więcej” stay on their cards', async () => {
+  for (const [width, height] of [[1506, 809], [1040, 660]]) {
+    await withLauncher({ width, height }, async ({ page }) => {
+      await page.evaluate(() => window.__session(9));
+      await page.locator('.summary-card .sum-shot').first().waitFor();
+      await page.locator('.home-friends-list .home-friend').first().waitFor();
+      const rows = await page.evaluate(() => [...document.querySelectorAll('.summary-card .sum-shot')].map((el) => { const r = el.getBoundingClientRect(); return { left: r.left, right: r.right, top: Math.round(r.top) }; }));
+      assert.ok(rows.length > 3);
+      for (const [i, r] of rows.entries()) {
+        const next = rows[i + 1];
+        if (next && next.top === r.top) assert.ok(next.left >= r.right, `picture ${i + 1} lies over the next one: ${JSON.stringify([r, next])}`);
+      }
+      const list = await boxOf(page, '.home-friends-list');
+      const card = await page.evaluate(() => { const r = document.querySelector('.home-friends-list').parentElement.getBoundingClientRect(); return { left: r.left, right: r.right, bottom: r.bottom }; });
+      assert.ok(list.left - card.left <= 2 && card.right - list.right <= 2 && card.bottom - list.bottom <= 2, `the glow is cut before the edge: ${JSON.stringify([list, card])}`);
+      const join = await boxOf(page, '.home-friends-list .btn');
+      assert.ok(card.right - join.right >= 14, 'the button itself stays where it was');
+      // „Więcej”: the price of a product and what stands beside it break into two lines before anything is cut
+      await page.locator('.board-tab').nth(2).click();
+      await page.locator('.product .price').first().waitFor();
+      const cut = await page.evaluate(() => [...document.querySelectorAll('.product')].flatMap((p) => [...p.querySelectorAll('.price > *')].map((x) => Math.round(x.getBoundingClientRect().right - p.getBoundingClientRect().right))));
+      assert.ok(cut.length && cut.every((n) => n <= 0), `a price runs off its card: ${cut}`);
+    });
+  }
+});
+
+ui('Instancje: long names – the plates of the neighbours end with „…” inside the window and never lie under the picked one\'s', async () => {
+  const NAMES = ['Bardzo długa nazwa instancji do budowania z kumplami', 'Hammer Survival z przyjaciółmi i setką modów naraz', 'Skyblock z całą ekipą – sezon drugi, serwer główny', 'Drugi świat z bardzo długą nazwą na wszystkie wyspy'];
+  for (const [width, height] of [[1829, 983], [1506, 809], [1366, 728], [1040, 660]]) {
+    await withLauncher({ width, height }, async ({ page, until }) => {
+      await page.evaluate((names) => (HS.state.instances.forEach((i, n) => (i.name = names[n % names.length])), HS.go('instances')), NAMES);
+      const plates = await until(() => {
+        const isles = [...document.querySelectorAll('.isles:not(.fresh) .isle')].filter((x) => ['-1', '0', '1'].includes(x.dataset.at));
+        if (isles.length < 3 || document.getAnimations().some((a) => a.transitionProperty && isles.some((x) => x.contains(a.effect.target)))) return null;
+        return Object.fromEntries(isles.map((x) => { const r = x.querySelector('.plate').getBoundingClientRect(); return [x.dataset.at, { left: r.left, right: r.right }]; }));
+      });
+      const rail = await boxOf(page, '#nav');
+      const where = `${width}×${height}: ${JSON.stringify(plates)}`;
+      assert.ok(plates['-1'].left >= rail.right, `cut by the rail – ${where}`);
+      assert.ok(plates['1'].right <= width, `runs off the window – ${where}`);
+      assert.ok(plates['-1'].right <= plates['0'].left && plates['1'].left >= plates['0'].right, `under the picked one's plate – ${where}`);
+    });
+  }
+});
+
+ui('Hammer+: a setting\'s buttons stand right under its text, and an arrow of „Co dostajesz” opens the setting itself – its category, lit up', async () => {
+  await withLauncher({ width: 1506, height: 809 }, async ({ page, until }) => {
+    await page.evaluate(() => (window.__plus(true), HS.go('plus')));
+    await page.locator('.plus-page .set-row .ctl').first().waitFor();
+    const gaps = await page.evaluate(() => [...document.querySelectorAll('.plus-page .set-row')].map((row) => {
+      const [txt, ctl] = [row.querySelector('.txt'), row.querySelector('.ctl')].map((el) => el.getBoundingClientRect());
+      const words = [...row.querySelectorAll('.txt > *')].at(-1).getBoundingClientRect();
+      return { hole: ctl.top - words.bottom, side: ctl.left - txt.left };
+    }));
+    assert.ok(gaps.length >= 2);
+    for (const g of gaps) assert.ok(g.hole < 24 && Math.abs(g.side) < 2, `a hole between the text and its control: ${JSON.stringify(gaps)}`);
+    for (const [perk, title] of [['Motywy i własny kolor', 'Motyw'], ['Własne obrazy w tle', 'Własne tło launchera']]) {
+      await page.evaluate(() => (HS.settingsUi.show('general'), HS.go('plus')));
+      await page.locator(`.plus-page button[aria-label="Pokaż w launcherze: ${perk}"]`).click();
+      await until(() => HS.nav.current() === 'settings');
+      const lit = await until(() => { const el = document.querySelector('#view .spotlit'); return el && el.getClientRects().length && el.textContent; });
+      assert.ok(lit.includes(title), `${perk} → ${title}, not „${lit.slice(0, 60)}”`);
+    }
+  });
+});
+
+ui('Tab goes round inside an open window, also backwards; under a big screenshot Ctrl+digit does not change the page', async () => {
+  await withLauncher({}, async ({ page, until }) => {
+    await page.evaluate(() => HS.go('servers'));
+    await page.locator('.page-head .btn.primary').click();
+    await page.locator('.overlay .modal').waitFor();
+    const inside = () => page.evaluate(() => Boolean(document.activeElement.closest('.overlay')) && (document.activeElement.textContent.trim() || document.activeElement.getAttribute('aria-label') || document.activeElement.placeholder || document.activeElement.tagName));
+    const seen = [];
+    for (let i = 0; i < 14; i += 1) {
+      await page.keyboard.press('Tab');
+      const now = await inside();
+      assert.ok(now, `Tab ${i + 1} left the window for the page behind`);
+      seen.push(now);
+    }
+    assert.ok(new Set(seen).size > 3 && new Set(seen).size < 14, `it goes round all of them: ${seen}`);
+    for (let i = 0; i < 9; i += 1) {
+      await page.keyboard.press('Shift+Tab');
+      assert.ok(await inside(), 'Shift+Tab stays inside too');
+    }
+    // a question over the window: only that one answers, and after it the first one again
+    await page.evaluate(() => void HS.confirmDialog({ title: 'Na pewno?', text: 'Pytanie nad oknem', confirm: 'Tak' }));
+    await until(() => document.querySelectorAll('#modal-root > .overlay').length === 2);
+    for (let i = 0; i < 6; i += 1) {
+      await page.keyboard.press('Tab');
+      assert.ok(await page.evaluate(() => document.querySelector('#modal-root').lastElementChild.contains(document.activeElement)));
+    }
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+    await until(() => !document.querySelector('.overlay'));
+    await page.evaluate(() => HS.go('gallery'));
+    await page.locator('.shot').first().click();
+    await page.locator('.lightbox').waitFor();
+    await page.keyboard.press('Control+5');
+    assert.equal(await activePage(page), 'gallery', 'the page under the picture stays');
+    await page.keyboard.press('Escape');
+    await until(() => !document.querySelector('.lightbox'));
+    await page.keyboard.press('Control+5');
+    assert.equal(await activePage(page), 'skin');
+  });
+});
+
+ui('Ustawienia show what is saved: a switch goes back when saving failed, a list and a slider too, and a size out of range becomes the one the launcher took', async () => {
+  const patch = () => {
+    const set = window.hs.settings.set;
+    window.__fail = false;
+    window.hs.settings.set = async (p) => {
+      if (window.__fail) throw new Error('na dysku zabrakło miejsca');
+      const clamp = (n, min, max) => Math.min(max, Math.max(min, Math.round(n)));
+      // (as src/main/settings.js: a window between 640×480 and 7680×4320)
+      return set(p.resolution ? { ...p, resolution: { ...p.resolution, width: clamp(p.resolution.width, 640, 7680), height: clamp(p.resolution.height, 480, 4320) } } : p);
+    };
+  };
+  await withLauncher({ patch, width: 1506, height: 809 }, async ({ page, until }) => {
+    const show = async (cat) => {
+      await page.evaluate((id) => (HS.go('settings'), HS.settingsUi.show(id)), cat);
+    };
+    const saved = (key) => page.evaluate((k) => HS.state.settings[k], key);
+    const failing = (on) => page.evaluate((x) => (window.__fail = x), on);
+    await show('game');
+    const wide = rowOf(page, 'Rozdzielczość okna').locator('input').first();
+    const high = rowOf(page, 'Rozdzielczość okna').locator('input').nth(1);
+    await wide.fill('100');
+    await wide.press('Tab');
+    await until(() => HS.state.settings.resolution.width === 640);
+    await until(() => [...document.querySelectorAll('.set-row')].find((r) => r.textContent.includes('Rozdzielczość okna')).querySelector('input').value === '640');
+    await high.fill('99999');
+    await high.press('Enter');
+    await until(() => [...document.querySelectorAll('.set-row')].find((r) => r.textContent.includes('Rozdzielczość okna')).querySelectorAll('input')[1].value === '4320');
+    // …and nothing is lost when the page is left with the keyboard while the field still has it
+    await wide.fill('1600');
+    await page.keyboard.press('Control+1');
+    await until(() => HS.nav.current() === 'home' && HS.state.settings.resolution.width === 1600);
+    await show('game');
+    await failing(true);
+    const toasts = async () => page.locator('.toast.err').count();
+    for (const title of ['Zamknij launcher po wyjściu z gry', 'Status w Discordzie', 'Serwer specjalny na liście']) {
+      const box = rowOf(page, title).locator('input');
+      const was = await box.isChecked();
+      const before = await toasts();
+      await rowOf(page, title).locator('.switch').click();
+      await until((n) => document.querySelectorAll('.toast.err').length > n || document.querySelectorAll('.toast').length >= 4, before);
+      await until(([t, on]) => [...document.querySelectorAll('.set-row')].find((r) => r.querySelector('b')?.textContent.includes(t)).querySelector('input').checked === on, [title, was]);
+    }
+    const after = rowOf(page, 'Po uruchomieniu gry').locator('select');
+    await after.selectOption('keep');
+    await until(() => [...document.querySelectorAll('.set-row')].find((r) => r.textContent.includes('Po uruchomieniu gry')).querySelector('select').value === 'hide');
+    assert.equal(await saved('afterLaunch'), 'hide');
+    await show('java');
+    await rowOf(page, 'Domyślna pamięć RAM').locator('.switch').click();
+    await until(() => { const row = [...document.querySelectorAll('.set-row')].find((r) => r.textContent.includes('Domyślna pamięć RAM')); return row.querySelector('input[type=checkbox]').checked && row.querySelector('input[type=range]').disabled; });
+    // saved again: it works as before
+    await failing(false);
+    await rowOf(page, 'Domyślna pamięć RAM').locator('.switch').click();
+    await until(() => HS.state.settings.memoryMb === 4096 && !document.querySelector('.set-row input[type=range]').disabled);
+    const ram = rowOf(page, 'Domyślna pamięć RAM').locator('input[type=range]');
+    await failing(true);
+    await ram.focus();
+    await page.keyboard.press('ArrowRight');
+    await until(() => [...document.querySelectorAll('.set-row')].find((r) => r.textContent.includes('Domyślna pamięć RAM')).querySelector('input[type=range]').value === '4096');
+    assert.equal(await saved('memoryMb'), 4096);
+  });
+});
+
+ui('Przegląd of an instance: the newest worlds with their own pictures; what could not be read is not „no worlds yet”', async () => {
+  await withLauncher({}, async ({ page, until }) => {
+    await page.evaluate(() => HS.instanceUi.open('hammershop', 'overview'));
+    await page.locator('.hub-row').first().waitFor();
+    const [shown, sent] = await page.evaluate(async () => [[...document.querySelectorAll('.hub-list .hub-pic img')].map((i) => i.src), (await window.hs.worlds.list('hammershop')).filter((w) => w.iconUrl).map((w) => w.iconUrl)]);
+    assert.ok(shown.length && shown.every((src) => sent.includes(src)), `${shown.length} pictures of ${sent.length}`);
+    await page.evaluate(() => {
+      window.hs.worlds.list = async () => { throw new Error('nie ma dostępu'); };
+      window.hs.gallery.list = async () => { throw new Error('nie ma dostępu'); };
+      HS.go('home');
+      HS.instanceUi.open('hammershop', 'overview');
+    });
+    await until(() => document.querySelectorAll('.hub-none').length === 2);
+    assert.deepEqual(await page.locator('.hub-none').allTextContents(), ['Nie udało się wczytać światów', 'Nie udało się wczytać zrzutów ekranu']);
+  });
+});
+
+ui('the dock of an instance: „…” for what could not be counted – „brak światów” only when there are none', async () => {
+  const patch = () => {
+    window.hs.worlds.list = async () => { throw new Error('nie ma dostępu'); };
+    window.hs.gallery.list = async () => [];
+  };
+  await withLauncher({ patch, width: 1506, height: 809 }, async ({ page, until }) => {
+    await page.evaluate(() => HS.go('instances'));
+    await until(() => document.querySelector('.dock-tab[data-open="shots"] small')?.textContent === 'brak zdjęć');
+    assert.equal(await page.locator('.dock-tab[data-open="worlds"] small').textContent(), '…');
   });
 });
 

@@ -7,7 +7,7 @@ const path = require('node:path');
 const { EventEmitter } = require('node:events');
 const { PassThrough } = require('node:stream');
 const { generateArguments } = require('@xmcl/core');
-const { buildLaunchOptions, GameManager, createEnding, QUITTING, parseAddress, supportsQuickPlay, memoryFor } = require('../src/main/launch');
+const { buildLaunchOptions, GameManager, sleepWatch, createEnding, QUITTING, parseAddress, supportsQuickPlay, memoryFor } = require('../src/main/launch');
 const { analyze } = require('../src/main/crash');
 const { createPaths } = require('../src/main/paths');
 const { DEFAULT_SETTINGS } = require('../src/main/settings');
@@ -118,6 +118,31 @@ test('the game manager streams the log, reports running/exited and explains a cr
   assert.equal(exit.crash.title, 'Grze zabrakło pamięci RAM');
   assert.equal(games.isRunning('hs'), false);
   assert.ok(games.logs('hs').length >= 3, 'the log stays readable after the game closed');
+});
+
+test('a computer that slept with the game open: the sleep is no play time, and how long it all lasted is said too', async () => {
+  let clock = 1_000_000;
+  const watch = sleepWatch({ now: () => clock, every: 30_000 });
+  for (let i = 0; i < 10; i += 1) (clock += 30_000), watch.look();
+  clock += 70_000; // (a computer that had no time for a moment)
+  assert.equal(watch.look(), 0);
+  clock += 10 * 3600_000;
+  assert.equal(watch.look(), 10 * 3600_000 - 30_000);
+  clock += 30_000;
+  assert.equal(watch.look(), 10 * 3600_000 - 30_000);
+  watch.stop();
+
+  const child = fakeChild();
+  let asleep = 0;
+  const games = new GameManager({ launchFn: async () => child, sleep: { now: () => Date.now() + asleep, every: 30_000 } });
+  const states = [];
+  games.on('state', (s) => states.push(s));
+  await games.start({ instance: { id: 'hs', dir: tmpDir() }, options: {} });
+  asleep = 5 * 60_000;
+  child.emit('exit', 0, null);
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(states.at(-1).playedMs, 0);
+  assert.ok(Number.isFinite(states.at(-1).lastedMs), 'the backups and the summary look back to the start');
 });
 
 test('a game that never starts (Java cannot be run) is over at once: „exited” with failed, the error to the caller', async () => {

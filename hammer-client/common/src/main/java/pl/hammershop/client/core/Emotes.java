@@ -149,6 +149,11 @@ public final class Emotes {
     private static volatile long quietUntil;
     /** The last change sent (an id, or "" for stop) – sent again when the website was busy. */
     private static volatile String pending;
+    /**
+     * Answers of the website wait here for the game's own thread: an invite looks through the players around, a duo that
+     * starts turns the camera – from the web client's thread that ran into the frame being drawn.
+     */
+    private static final java.util.concurrent.ConcurrentLinkedQueue<Runnable> LATER = new java.util.concurrent.ConcurrentLinkedQueue<>();
     private static HttpClient http;
 
     private Emotes() {
@@ -339,6 +344,7 @@ public final class Emotes {
     public static void tick() {
         Platform p = Hammer.platform();
         if (p == null) return;
+        later();
         Game g = p.game();
         long now = System.currentTimeMillis();
         Playing mine = own;
@@ -356,6 +362,23 @@ public final class Emotes {
         if (pending != null && !busySend && now >= quietUntil) send(pending);
         PetTricks.tick(g, now);
         poll(g, now);
+    }
+
+    /** What the website answered since the last tick. */
+    static void later() {
+        for (Runnable r; (r = LATER.poll()) != null; ) r.run();
+    }
+
+    /** An answer that came on any thread: read there, taken over on the game's. */
+    static void answered(List<String> ask, String body, long at, String me) {
+        JsonObject o = answer(body);
+        LATER.add(() -> {
+            try {
+                accept(ask, o, at, me);
+            } catch (RuntimeException e) {
+                nextPoll = System.currentTimeMillis() + 20_000L; // something odd in it: not asked again at once
+            }
+        });
     }
 
     // ───────────── talking to the website ─────────────
@@ -445,7 +468,7 @@ public final class Emotes {
             client().sendAsync(req, HttpResponse.BodyHandlers.ofString()).orTimeout(8, TimeUnit.SECONDS).whenComplete((res, err) -> {
                 try {
                     if (err != null || res.statusCode() != 200) throw new IllegalStateException(err != null ? String.valueOf(err.getMessage()) : "HTTP " + res.statusCode());
-                    accept(ask, res.body(), System.currentTimeMillis(), me);
+                    answered(ask, res.body(), System.currentTimeMillis(), me);
                 } catch (RuntimeException e) {
                     nextPoll = System.currentTimeMillis() + 20_000L; // the website is unreachable or slow: ask again later
                 } finally {
@@ -475,8 +498,18 @@ public final class Emotes {
      * {@link Reactions}, "entrances" to {@link Entrances}, "tricks" to {@link PetTricks}, the "invite" waiting for this player to {@link Duo#offered}.
      */
     public static void accept(List<String> asked, String body, long now, String me) {
+        accept(asked, answer(body), now, me);
+    }
+
+    /** The answer as JSON; an exception when it is something else (the asking then waits a while). */
+    private static JsonObject answer(String body) {
         JsonElement root = pl.hammershop.client.core.Json.parse(body);
-        if (!root.isJsonObject() || !(root.getAsJsonObject().get("emotes") instanceof JsonObject emotes)) throw new IllegalStateException("bad answer");
+        if (!root.isJsonObject() || !(root.getAsJsonObject().get("emotes") instanceof JsonObject)) throw new IllegalStateException("bad answer");
+        return root.getAsJsonObject();
+    }
+
+    private static void accept(List<String> asked, JsonObject o, long now, String me) {
+        JsonObject emotes = o.getAsJsonObject("emotes");
         for (String uuid : asked) {
             Playing p = parse(emotes.get(uuid), now);
             if (uuid.equals(me)) {
@@ -492,7 +525,6 @@ public final class Emotes {
             if (p.over(now)) OTHERS.remove(uuid);
             else OTHERS.put(uuid, p);
         }
-        JsonObject o = root.getAsJsonObject();
         Reactions.accept(asked, o.get("reactions") instanceof JsonObject r ? r : null, now);
         Entrances.accept(asked, o.get("entrances") instanceof JsonObject r ? r : null, now);
         PetTricks.accept(asked, o.get("tricks") instanceof JsonObject r ? r : null, now);
@@ -521,6 +553,7 @@ public final class Emotes {
     /** Forgets everything (the tests start clean). */
     public static void clear() {
         own = null;
+        LATER.clear();
         OTHERS.clear();
         Duo.clear();
         Reactions.clear();

@@ -91,6 +91,7 @@ public final class StreamerMode extends HudModule {
 
     private static boolean word(String s, int i) {
         if (i < 0 || i >= s.length()) return false;
+        if (i > 0 && s.charAt(i - 1) == '§') return false; // the letter of a colour code, as old plugins write them: „§aNick”
         char c = s.charAt(i);
         return Character.isLetterOrDigit(c) || c == '_';
     }
@@ -101,7 +102,7 @@ public final class StreamerMode extends HudModule {
      */
     public static boolean privateMessage(String plain, String key) {
         if (key != null && key.startsWith("commands.message.display.")) return true;
-        return plain != null && PRIVATE.matcher(plain).find();
+        return plain != null && PRIVATE.matcher(plain.indexOf('§') < 0 ? plain : plain.replaceAll("§.", "")).find(); // (old plugins write colour codes into the text)
     }
 
     @Override

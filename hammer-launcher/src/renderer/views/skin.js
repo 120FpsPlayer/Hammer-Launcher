@@ -971,7 +971,7 @@
         return true;
       }
       if (res.kind === 'emote') {
-        HS.toast('info', item.type === 'sky' ? 'Niebo wybierzesz w grze: Hammer Client → Świat → Niebo.' : 'Emotkę użyjesz w grze – wciśnij H w Hammer Client.');
+        HS.toast('info', item.type === 'sky' ? 'Niebo wybierzesz w grze: Hammer Client → Świat → Niebo.' : 'Emotki użyjesz w grze – wciśnij H w Hammer Client.');
         return true;
       }
       if (res.kind === 'cape' || res.kind === 'cosmetic') note = res.res?.note ?? null;

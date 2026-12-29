@@ -671,9 +671,9 @@
       code ? el('div', { class: 'thanks-codebox' }, [code, copy]) : null,
       status,
       code ? el('ol', { class: 'thanks-steps' }, [
-        el('li', {}, [el('span', {}, ['Otwórz ', el('b', { text: 'Hammer Launcher' }), ' → ', el('b', { text: 'Hammer+' })])]),
-        el('li', {}, [el('span', {}, ['Kliknij ', el('b', { text: '„Mam kod”' }), ' i wklej kod'])]),
-        el('li', {}, [el('span', {}, ['Kliknij ', el('b', { text: '„Aktywuj”' }), ' – gotowe!'])]),
+        el('li', {}, [el('span', {}, ['Otwórz ', el('b', { text: 'Hammer Launcher' }), ' → ', el('b', { text: 'Sklep' }), ' → ', el('b', { text: '„Hammer+ i młotki”' })])]),
+        el('li', {}, [el('span', {}, ['Wklej kod w polu ', el('b', { text: '„Mam kod”' })])]),
+        el('li', {}, [el('span', {}, ['Kliknij ', el('b', { text: '„Użyj kodu”' }), ' – gotowe!'])]),
       ]) : null,
       el('p', { class: 'thanks-note small' }, [code ? 'Kod działa tylko na koncie ' + (p.nick || '') + '. ' : ''].concat(where, [
         p.invite ? el('a', { href: p.invite, target: '_blank', rel: 'noopener', text: ' Dołącz do naszego Discorda – dostaniesz rangę 💎 Hammer+.' }) : null,

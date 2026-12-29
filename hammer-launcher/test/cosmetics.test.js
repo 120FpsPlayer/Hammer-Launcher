@@ -555,6 +555,47 @@ test('„Efekty”: a running game gets a pick at once, and a change made in its
   await s.afterSessions();
 });
 
+test('„Kuźnia stylów” in the game and the Szafa are one: a skin put on there is worn here, told to the website, and written back', async () => {
+  const events = [];
+  const { s, shop, instance, launcherFile, child, code } = setup({ emit: (channel, payload) => events.push([channel, payload]) });
+  s.plus.activate(code);
+  await s.plus.setCosmetic('sword', 'sword_ice');
+  await s.launch(instance.id);
+  assert.deepEqual([launcherFile().cosmetics.sword, launcherFile().itemsAt], ['sword_ice', undefined]);
+  const told = path.join(instance.dir, 'config', 'hammerclient-look.json');
+  const pick = (items) => fs.writeFileSync(told, JSON.stringify({ items }));
+  const wears = () => s.settings.get().cosmeticSword;
+  const until = async (ok) => {
+    for (let i = 0; i < 60 && !ok(); i++) await new Promise((r) => setTimeout(r, 100));
+  };
+  const at = Date.now();
+  const shared = shop.calls.length;
+  pick({ sword: { at, id: 'sword_fire' }, bow: { at, id: 'bow_nothing' }, hat: { at, id: 'crown' } });
+  await until(() => launcherFile().itemsAt);
+  assert.equal(wears(), 'sword_fire');
+  assert.deepEqual([launcherFile().cosmetics.sword, launcherFile().itemsAt], ['sword_fire', { sword: at, bow: at }], 'the game learns that its pick was heard');
+  assert.equal(s.settings.get().cosmeticBow, '', 'a skin nobody knows is left out');
+  assert.ok(events.some(([c]) => c === 'look:changed'), 'an open Szafa hears of it');
+  await until(() => shop.calls.slice(shared).some((c) => c.body?.sword === 'sword_fire' || c.body?.cosmetics?.sword === 'sword_fire'));
+  assert.ok(shop.calls.slice(shared).some((c) => JSON.stringify(c.body ?? {}).includes('sword_fire')), 'other players see it too');
+  // a newer pick in the Szafa is not undone by the old one of the game
+  await s.plus.setCosmetic('sword', 'sword_neon');
+  child().emit('exit', 0, null);
+  await s.afterSessions();
+  assert.equal(wears(), 'sword_neon');
+  // the launcher was closed while the game picked: read before the next start; taking it off works the same way
+  pick({ sword: { at: at + 10, id: '' } });
+  await s.launch(instance.id);
+  assert.deepEqual([wears(), launcherFile().cosmetics?.sword ?? ''], ['', '']);
+  child().emit('exit', 0, null);
+  await s.afterSessions();
+  fs.writeFileSync(told, '{"items": {"sword"');
+  await s.launch(instance.id);
+  assert.equal(wears(), '', 'a half-written file changes nothing');
+  child().emit('exit', 0, null);
+  await s.afterSessions();
+});
+
 test('„Kopiuj obrazek” in the game\'s chat: while the game runs the launcher copies the screenshot, after it closes nobody answers', async () => {
   const copied = [];
   const { s, shop, instance, child } = setup({ copyImage: async (file) => copied.push(file) });

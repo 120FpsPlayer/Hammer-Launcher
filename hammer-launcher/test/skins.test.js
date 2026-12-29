@@ -229,6 +229,11 @@ test('other refusals and no connection are explained in Polish', async () => {
   await assert.rejects(skins.upload(auth(), { png: png() }), /odrzucił tę skórkę/);
   const down = createSkins({ dir: path.join(tmpDir(), 'skins'), fetchFn: async () => Promise.reject(new TypeError('fetch failed')) });
   await assert.rejects(down.state(auth()), /Brak połączenia z serwerami Minecrafta/);
+  // …and a server that takes the question and never answers it
+  const silent = createSkins({ dir: path.join(tmpDir(), 'skins'), timeoutMs: 50, fetchFn: (_url, init) => new Promise((_, reject) => init.signal?.addEventListener('abort', () => reject(init.signal.reason))) });
+  const alive = setTimeout(() => {}, 5000); // (the limit itself does not keep the test running)
+  await assert.rejects(silent.state(auth()), /Brak połączenia z serwerami Minecrafta/);
+  clearTimeout(alive);
 });
 
 test('the library: forget, at most a couple of dozen skins, files that vanished are dropped', async () => {

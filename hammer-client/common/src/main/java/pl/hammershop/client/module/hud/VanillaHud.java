@@ -284,8 +284,8 @@ public abstract class VanillaHud extends HudModule {
             float tw = c.d.g.mcTextWidth(title) * 4f;
             float sw = c.d.g.mcTextWidth(sub) * 2f;
             float w = Math.max(tw, sw);
-            scaledText(c, title, (w - tw) / 2f, 0, 4f);
-            scaledText(c, sub, (w - sw) / 2f, SUB_GAP, 2f);
+            scaledText(c, title, (w - tw) / 2f, 0, 4f, passing());
+            scaledText(c, sub, (w - sw) / 2f, SUB_GAP, 2f, passing());
             c.size(w, SUB_GAP + 18);
         }
 
@@ -320,7 +320,7 @@ public abstract class VanillaHud extends HudModule {
         protected void sample(HudCanvas c) {
             String text = Lang.t("hud.sample_actionbar");
             float w = c.d.g.mcTextWidth(text);
-            mcText(c, text, 0, 0, 0xFFFFFFFF);
+            mcText(c, text, 0, 0, passing());
             c.size(w, 9);
         }
 
@@ -346,11 +346,19 @@ public abstract class VanillaHud extends HudModule {
     }
 
     /** Text `k` times the game's font size, with the game's shadow. */
-    static void scaledText(HudCanvas c, String text, float x, float y, float k) {
+    /**
+     * The colour of a sample that is only there for a moment in the game (a title, the words over the hotbar): pale in the HUD
+     * editor until it is meant, so it does not lie over everything else in the middle of the screen.
+     */
+    int passing() {
+        return pl.hammershop.client.ui.Draw.alpha(0xFFFFFFFF, 0.34f + 0.66f * meant);
+    }
+
+    static void scaledText(HudCanvas c, String text, float x, float y, float k, int argb) {
         c.d.g.push();
         c.d.g.translate(x, y);
         c.d.g.scale(k, k);
-        c.d.g.mcText(text, 0, 0, 0xFFFFFFFF, true);
+        c.d.g.mcText(text, 0, 0, argb, true);
         c.d.g.pop();
     }
 }

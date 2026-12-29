@@ -14,6 +14,7 @@ const { Version } = require('@xmcl/core');
 const installer = require('@xmcl/installer');
 const { interceptors } = require('undici');
 const { createAgent } = require('./proxy');
+const { inTime } = require('./net');
 const { ensureJava, componentOf, componentFor, majorOf, runtimeDir, detectJavaMajor } = require('./java');
 const { loaderVersions, pickLoaderVersion } = require('./versions');
 const legacyFabric = require('./legacyfabric');
@@ -25,9 +26,13 @@ net.setDefaultAutoSelectFamilyAttemptTimeout?.(2000);
 
 const RETRY_CODES = ['ECONNRESET', 'ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'ENETDOWN', 'ENETUNREACH', 'EHOSTDOWN', 'EHOSTUNREACH', 'EPIPE', 'ETIMEDOUT', 'UND_ERR_SOCKET', 'UND_ERR_CONNECT_TIMEOUT', 'UND_ERR_HEADERS_TIMEOUT', 'UND_ERR_BODY_TIMEOUT'];
 
-/** Parallel downloads with retries and redirects (@xmcl reads the redirect history from the request context). */
-function createDispatcher(connections = 16) {
-  return createAgent({ connections, pipelining: 1, connect: { timeout: 30_000, autoSelectFamily: true, autoSelectFamilyAttemptTimeout: 2000 } }).compose(
+/**
+ * Parallel downloads with retries and redirects (@xmcl reads the redirect history from the request context). A connection
+ * that has gone quiet – a server that says nothing, a line that died while the computer slept – is given up after `headersMs`
+ * / `bodyMs` and tried again: undici's own limit is five minutes, five times over for one file.
+ */
+function createDispatcher(connections = 16, { headersMs = 30_000, bodyMs = 60_000 } = {}) {
+  return createAgent({ connections, pipelining: 1, headersTimeout: headersMs, bodyTimeout: bodyMs, connect: { timeout: 30_000, autoSelectFamily: true, autoSelectFamilyAttemptTimeout: 2000 } }).compose(
     interceptors.retry({ maxRetries: 4, minTimeout: 500, maxTimeout: 8000, errorCodes: RETRY_CODES }),
     interceptors.redirect({ maxRedirections: 5 }),
   );
@@ -94,6 +99,7 @@ function describeError(err) {
     }
     let text;
     if (NET_CODES[code]) text = NET_CODES[code];
+    else if (inner?.name === 'TimeoutError') text = NET_CODES.ETIMEDOUT;
     else if (/Checksum/i.test(e?.name ?? '')) text = 'Pobrany plik jest uszkodzony';
     else if (inner?.statusCode ?? e?.statusCode) text = `Serwer zwrócił błąd ${inner?.statusCode ?? e?.statusCode}`;
     else text = (e?.message || inner?.message || e?.name || '').trim();
@@ -141,7 +147,7 @@ async function ensureMinecraft(paths, mcVersion, { progress, dispatcher, full = 
   const installed = !full && validVersionJson(resolvedPath) && gameJarOk(paths, mcVersion);
   if (installed && (await fileCheck.stillThere(paths, mcVersion))) return JSON.parse(fs.readFileSync(resolvedPath, 'utf8'));
   if (!installed || !(await gameJarWhole(paths, mcVersion))) {
-    const list = await installer.getVersionList({ dispatcher });
+    const list = await installer.getVersionList({ dispatcher, fetch: inTime() });
     const meta = list.versions.find((v) => v.id === mcVersion);
     if (!meta) throw new Error(`Nie ma takiej wersji Minecrafta: ${mcVersion}`);
     const task = installer.installTask(meta, paths.root, { side: 'client', dispatcher });
@@ -167,8 +173,8 @@ async function ensureLoader(paths, instance, { java, progress, dispatcher } = {}
   if (!version) throw new Error(`${LOADER_NAMES[loader] ?? loader} nie wspiera Minecrafta ${mcVersion}.`);
   let id;
   if (loader === 'fabric' && legacyFabric.isLegacy(mcVersion)) id = await legacyFabric.installLegacyFabric({ minecraftVersion: mcVersion, version, minecraft: paths.root });
-  else if (loader === 'fabric') id = await installer.installFabric({ minecraftVersion: mcVersion, version, minecraft: paths.root, dispatcher });
-  else if (loader === 'quilt') id = await installer.installQuiltVersion({ minecraftVersion: mcVersion, version, minecraft: paths.root, dispatcher });
+  else if (loader === 'fabric') id = await installer.installFabric({ minecraftVersion: mcVersion, version, minecraft: paths.root, dispatcher, fetch: inTime() });
+  else if (loader === 'quilt') id = await installer.installQuiltVersion({ minecraftVersion: mcVersion, version, minecraft: paths.root, dispatcher, fetch: inTime() });
   else if (loader === 'neoforge') {
     const task = installer.installNeoForgedTask('neoforge', version, paths.root, { java, side: 'client', dispatcher });
     id = await task.startAndWait(progress?.context('loader', task, 'Instalacja NeoForge'));

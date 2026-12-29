@@ -49,11 +49,11 @@
       const sub = p.had
         ? 'Masz już Hammer+ na zawsze – nic się nie zmieniło.'
         : !p.active
-          ? (present ? 'Włączy się samo za kilka minut – nic nie wpisujesz.' : 'Włączy się na koncie, na którym wpisałeś(-aś) kod – wybierz je w lewym dolnym rogu.')
+          ? (present ? 'Włączy się samo za kilka minut – nic nie wpisujesz.' : 'Włączy się na koncie, na którym wpisałeś(-aś) kod – wybierz je w prawym górnym rogu.')
           : p.until
             ? present ? `Działa do ${fmt.date(p.until * 1000)}. Jeśli Hammer+ już działał, te dni doszły na jego koniec.` : `Działa do ${fmt.date(p.until * 1000)}. Jeśli Hammer+ już działał, dni z kodu doszły na jego koniec.`
             : 'Działa na zawsze – bez odnawiania.';
-      rows.push(row('.plus', icon('crown'), plusText(p.days), sub, h(`span.cg-tag${p.had ? '' : '.gold'}`, icon(p.had ? 'info' : 'check'), p.had ? 'już masz' : p.active || !present ? 'włączony' : 'w drodze')));
+      rows.push(row('.plus', icon('crown'), plusText(p.days), sub, h(`span.cg-tag${p.had ? '' : '.gold'}`, icon(p.had ? 'info' : p.active ? 'check' : 'clock'), p.had ? 'już masz' : p.active ? 'włączony' : present ? 'w drodze' : 'czeka')));
     }
     for (const t of gift.things) {
       const pic = (picture && picture(t)) || thingPic(t);

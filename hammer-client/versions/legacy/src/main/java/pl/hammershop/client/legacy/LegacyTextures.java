@@ -5,6 +5,8 @@ import net.minecraft.client.texture.Sprite;
 import net.minecraft.client.texture.SpriteAtlasTexture;
 import net.minecraft.client.texture.TextureUtil;
 import net.minecraft.util.Identifier;
+import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL12;
 import pl.hammershop.client.api.Platform;
 
 import javax.imageio.ImageIO;
@@ -18,8 +20,9 @@ import java.util.Map;
 
 /**
  * The game's own pictures for „Kuźnia stylów” on 1.8.9 ({@link Platform.Textures}; the newer games: fabric/GameTextures).
- * Items and blocks lie on one sheet, every frame and every smaller copy of each is kept in memory as plain numbers: those
- * are painted over and put onto the sheet again at their place. The pictures had other names then ({@link #old}).
+ * Items and blocks lie on one sheet; what we painted is put onto it again at its place. Of the moving ones (fire) the game
+ * keeps every frame in memory as plain numbers – those are painted over too. All others it forgets as soon as its models are
+ * made, so they are read from the resource packs once more. The pictures had other names then ({@link #old}).
  */
 final class LegacyTextures implements Platform.Textures {
     private final Map<String, Platform.Picture> pictures = new HashMap<>();
@@ -83,13 +86,24 @@ final class LegacyTextures implements Platform.Textures {
         SpriteAtlasTexture sheet = mc().getSpriteAtlasTexture();
         String name = "minecraft:" + old(id);
         Sprite s = sheet == null ? null : sheet.getSprite(name);
-        return s != null && s.getName().equals(name) && s.getSize() > 0 ? s : null;
+        return s != null && s.getName().equals(name) ? s : null;
+    }
+
+    /** The picture of a sprite the game keeps no frames of: from the resource packs, with the smaller copies the sheet has. */
+    private Platform.Picture still(String id, Sprite s) {
+        Platform.Raw r = file("minecraft:textures/" + id + ".png");
+        if (r == null || r.w() != s.getWidth() || r.h() != s.getHeight()) return null;
+        mc().getTextureManager().bindTexture(SpriteAtlasTexture.BLOCK_ATLAS_TEX);
+        int smaller = GL11.glGetTexParameteri(GL11.GL_TEXTURE_2D, GL12.GL_TEXTURE_MAX_LEVEL);
+        if (smaller < 0 || smaller > 12) smaller = 0; // (never set: a sheet without smaller copies)
+        int[][] levels = new int[smaller + 1][];
+        levels[0] = r.argb();
+        return new Platform.Picture(r.w(), r.h(), r.w(), smaller == 0 ? levels : TextureUtil.method_7021(smaller, r.w(), levels));
     }
 
     @Override
     public int generation() {
-        Sprite s = sprite("block/stone");
-        Object now = s == null ? null : s.method_5831(0);
+        Object now = sprite("block/stone"); // (a new one with every sheet)
         if (now != seen) {
             seen = now;
             generation++;
@@ -104,7 +118,8 @@ final class LegacyTextures implements Platform.Textures {
         Platform.Picture p = null;
         try {
             Sprite s = sprite(id);
-            if (s != null) {
+            if (s != null && s.getSize() == 0) p = still(id, s);
+            else if (s != null) {
                 // the frames one under the other, as the newer games keep them
                 int n = s.getSize(), w = s.getWidth(), h = s.getHeight(), levels = s.method_5831(0).length;
                 int[][] all = new int[levels][];
@@ -148,7 +163,7 @@ final class LegacyTextures implements Platform.Textures {
         }
         // (an animated one: its next frame comes by itself; the first one now, so the change shows at once)
         mc().getTextureManager().bindTexture(SpriteAtlasTexture.BLOCK_ATLAS_TEX);
-        TextureUtil.method_7027(s.method_5831(0), s.getWidth(), s.getHeight(), s.getX(), s.getY(), false, false);
+        TextureUtil.method_7027(s.getSize() == 0 ? show : s.method_5831(0), s.getWidth(), s.getHeight(), s.getX(), s.getY(), false, false);
         return true;
     }
 

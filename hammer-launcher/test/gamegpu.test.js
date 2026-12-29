@@ -30,6 +30,8 @@ test('a weak card while the computer has a fast one is „wrong” – the fast 
   assert.deepEqual(judge('Intel(R) UHD Graphics 620', laptop), { name: 'Intel UHD Graphics 620', kind: 'integrated', strong: 'NVIDIA GeForce RTX 3060 Laptop GPU', wrong: true });
   assert.equal(judge('NVIDIA GeForce RTX 3060 Laptop GPU/PCIe/SSE2', laptop).wrong, false, 'the game got the fast card');
   assert.equal(judge('AMD Radeon(TM) Graphics', ['AMD Radeon(TM) Graphics', 'NVIDIA']).wrong, true, 'a Ryzen laptop with NVIDIA');
+  const ultra = ['Intel(R) Arc(TM) Graphics', 'NVIDIA GeForce RTX 4060 Laptop GPU'];
+  assert.deepEqual([judge('Intel(R) Arc(TM) Graphics', ultra).wrong, judge('Intel(R) Arc(TM) Graphics', ultra).strong, hybridGpu(ultra)], [true, 'NVIDIA GeForce RTX 4060 Laptop GPU', true], 'a Core Ultra laptop');
   assert.equal(judge('Intel(R) UHD Graphics', ['Intel(R) UHD Graphics']).wrong, false, 'only one card: nothing better to ask for');
   assert.equal(judge('Intel(R) UHD Graphics', []).wrong, false, 'the computer’s cards are not known');
   assert.equal(judge('GDI Generic', laptop).wrong, false, 'an unknown name is never called weak');

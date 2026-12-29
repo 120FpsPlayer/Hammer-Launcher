@@ -576,6 +576,30 @@ ui('Przekuwanie: before and after on two figures, live; paid once per extra, the
   });
 });
 
+ui('Przekuwanie: a word typed in the first moment stays when the lists and the website\'s answer come – and so does the field', async () => {
+  await withLauncher({}, async ({ page, until }) => {
+    await page.evaluate(async () => {
+      window.__wallet({ hammers: 900 });
+      await window.hs.hammers.buy('sword/sword_fire');
+      HS.bus.emit('codes');
+      // a slow computer: both answers come one after the other, later than the first letters
+      const wait = (ms) => new Promise((r) => { setTimeout(r, ms); });
+      const { state, refresh } = window.hs.reforge;
+      Object.assign(window.hs.reforge, { state: async () => (await wait(700), state()), refresh: async () => (await wait(700), refresh()) });
+      HS.reforgeUi.open('sword/sword_fire');
+    });
+    const field = page.locator('.rf-word');
+    await field.click();
+    await page.keyboard.type('Mis', { delay: 20 });
+    await field.evaluate((el) => (window.__field = el));
+    await page.waitForTimeout(900);
+    await page.keyboard.type('trz', { delay: 20 });
+    await page.waitForTimeout(900);
+    assert.deepEqual(await page.evaluate(() => [document.querySelector('.rf-word').value, document.activeElement === window.__field]), ['Mistrz', true]);
+    await until(() => !document.querySelector('.rf-go').disabled && !document.querySelector('.rf-where').disabled);
+  });
+});
+
 ui('Przekuwanie: where the word stands is one\'s own choice; „Przywróć wygląd” takes everything off and says what comes back; a thing from a code is not for the forge', async () => {
   await withLauncher({}, async ({ page, until }) => {
     await page.evaluate(async () => { window.__wallet({ hammers: 900 }); await window.hs.hammers.buy('sword/sword_fire'); HS.bus.emit('codes'); HS.reforgeUi.open('sword/sword_fire'); });
@@ -708,6 +732,89 @@ ui('the smallest window (1040×660) holds every page, in Polish and in English �
         await until(() => /Starts on 1 February 2031 at midnight/.test(document.querySelector('.sn-text')?.innerText ?? ''));
       }
     });
+  }
+});
+
+ui('Sklep: the price that changed while the window was open – the window shows the new one and says so, the website is asked with the price on the button, nothing dearer is taken', async () => {
+  const patch = () => {
+    const buy = window.hs.hammers.buy;
+    window.__asked = [];
+    window.hs.hammers.buy = (key, price) => (window.__asked.push([key, price]), buy(key, price));
+  };
+  await withLauncher({ patch }, async ({ page, until }) => {
+    const KEY = 'wings/butterfly';
+    await page.evaluate(() => (window.__plus(true), HS.shopUi.load()));
+    await until((key) => HS.shopUi.entryOf(key)?.plusOff, KEY); // (with Hammer+ it costs less)
+    await page.evaluate((key) => void HS.shopUi.itemDialog(key), KEY);
+    await page.locator('.modal .shop-buy-foot .btn.primary').waitFor();
+    const price = () => page.evaluate(() => Number(document.querySelector('.modal .shop-buy-foot .btn.primary:last-child .hm-amt').textContent.replace(/\D/g, '')));
+    const first = await price();
+    assert.equal(await page.locator('.shop-buy-line.moved').count(), 0);
+    // Hammer+ ran out: its discount goes with it
+    await page.evaluate(() => (window.__plus(false), window.__wallet({})));
+    await page.locator('.shop-buy-line.moved').waitFor();
+    const second = await price();
+    assert.ok(second > first, `${first} → ${second}`);
+    assert.match((await page.locator('.shop-buy-line.moved').textContent()).replace(/\s/g, ''), new RegExp(`Cenasięzmieniła${first}.*${second}`));
+    // the wallet changed, the price did not: nothing is drawn anew (the thing being tried on does not start again)
+    await page.evaluate(() => (document.querySelector('.modal .shop-buy-info').dataset.same = '1', window.__wallet({ hammers: 5000 })));
+    assert.equal(await page.locator('.modal .shop-buy-info[data-same]').count(), 1);
+    // dearer on the website only (this window has not heard of it): refused with the price that was on the button
+    await page.evaluate(async (key) => {
+      const state = window.hs.hammers.state;
+      window.__dearer = true;
+      const real = window.hs.hammers.buy;
+      window.hs.hammers.buy = async (k, p) => {
+        if (!window.__dearer) return real(k, p);
+        window.__asked.push([k, p]);
+        // (as src/main/hammers.js: refused with 409, the Sklep is loaded anew and the window hears of it)
+        const st = await state();
+        st.catalogue = st.catalogue.map((e) => (e.key === key ? { ...e, price: e.price + 200 } : e));
+        window.__emit('hammers:update', st);
+        throw new Error(`Cena się zmieniła – teraz to ${st.catalogue.find((e) => e.key === key).price} młotków. Sprawdź i kup jeszcze raz.`);
+      };
+    }, KEY);
+    await page.locator('.modal .shop-buy-foot .btn.primary:last-child').click();
+    await until((want) => document.querySelector('.modal .shop-buy-foot .btn.primary:last-child .hm-amt')?.textContent.replace(/\D/g, '') === String(want), second + 200);
+    assert.deepEqual(await page.evaluate(() => window.__asked.at(-1)), [KEY, second], 'asked with the price the player saw');
+    assert.match(await page.locator('.toast.err').last().textContent(), /Cena się zmieniła/);
+    assert.equal(await page.locator('.shop-buy-line.moved s').textContent(), String(second));
+    await page.evaluate(() => ((window.__dearer = false), window.__wallet({})));
+    await until((want) => document.querySelector('.modal .shop-buy-foot .btn.primary:last-child .hm-amt')?.textContent.replace(/\D/g, '') === String(want), second);
+    await page.locator('.modal .shop-buy-foot .btn.primary:last-child').click();
+    await until(() => document.querySelector('.modal .shop-buy-own b')?.textContent === 'Kupione!');
+    assert.deepEqual(await page.evaluate(() => window.__asked.at(-1)), [KEY, second]);
+  });
+});
+
+ui('Sklep, small things: the whole hint in the search field, „Wspieraj twórcę” with nothing to scroll sideways, the comma of „Mam kod” stays with its link, prices that break into a line of their own', async () => {
+  for (const lang of ['pl', 'en']) {
+    for (const [width, height] of [[1506, 809], [1040, 660]]) {
+      await withLauncher({ width, height, lang }, async ({ page }) => {
+        const where = `${width}×${height} ${lang}`;
+        await page.evaluate(() => HS.shopUi.openCatalog());
+        await page.locator('.shop-panel .wd-search-input').waitFor();
+        await translated(page);
+        const field = await page.locator('.shop-panel .wd-search-input').evaluate((el) => {
+          const s = getComputedStyle(el);
+          const pen = document.createElement('canvas').getContext('2d');
+          pen.font = `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
+          return { room: el.offsetWidth - 2 - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight), text: pen.measureText(el.placeholder).width, hint: el.placeholder };
+        });
+        assert.ok(field.room >= field.text, `${where}: „${field.hint}” is cut (${JSON.stringify(field)})`);
+        await page.evaluate(() => HS.go('shop'));
+        await page.locator('.support-btn').click();
+        await page.locator('.support-dlg').waitFor();
+        assert.deepEqual(await page.evaluate(() => { const b = document.querySelector('.modal-body'); return b.scrollWidth - b.clientWidth; }), 0, where);
+        await page.keyboard.press('Escape');
+        await page.evaluate(() => HS.go('money'));
+        await page.locator('.sm-mycode-hint').waitFor();
+        await translated(page);
+        const hint = await page.evaluate(() => { const el = document.querySelector('.sm-mycode-hint'); return [el.textContent.replace(/\s+/g, ' '), getComputedStyle(el.querySelector('.stick')).whiteSpace, el.querySelector('.stick').textContent.endsWith(',')]; });
+        assert.match(hint[0], lang === 'pl' ? /wpiszesz w Szafa → „Mam kod”, a kod twórcy – w okienku/ : /goes in Wardrobe → “I have a code”, and a creator code – in the window/);
+        assert.deepEqual(hint.slice(1), ['nowrap', true]);
+      });
+    }
   }
 });
 

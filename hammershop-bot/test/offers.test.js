@@ -192,6 +192,12 @@ test('the owner makes offers in the Hammer+ tab: checked fields, pictures, admin
   assert.equal(ok(await call('PUT', `/api/admin/offers/${starter.id}`, { who: OWNER, body: { name: 'Pakiet startowy', billing: 'once', price: 1999 } })).offer.iconBg, false, 'an edit without the field keeps it');
   ok(await call('PUT', `/api/admin/offers/${starter.id}`, { who: OWNER, body: { featured: true } }));
   assert.equal(offers.find(starter.id).iconBg, false, 'a switch alone keeps it too');
+  // taken off sale and put back: the team's log says so (from the panel's switch alone)
+  const said = logs.length;
+  ok(await call('PUT', `/api/admin/offers/${starter.id}`, { who: OWNER, body: { active: false } }));
+  ok(await call('PUT', `/api/admin/offers/${starter.id}`, { who: OWNER, body: { active: true } }));
+  ok(await call('PUT', `/api/admin/offers/${starter.id}`, { who: OWNER, body: { active: true } }));
+  assert.deepEqual(logs.slice(said), [`🎁 Oferta **Pakiet startowy** – wycofana ze sprzedaży · <@${OWNER.id}>`, `🎁 Oferta **Pakiet startowy** – w sprzedaży · <@${OWNER.id}>`]);
   // the picture is served to the launcher, publicly
   const pic = await fetch(`${base}/api/launcher/offers/${banner.file}`);
   assert.equal(pic.status, 200);
@@ -418,6 +424,32 @@ test('one code field: a promo code prices packs, plans and offers; anything else
   assert.equal(fakes.state.lastCheckout.get('line_items[0][price_data][unit_amount]'), '900');
   ok(await checkout('Dinnerbone', { pack: 'p1000' }));
   assert.equal(fakes.state.lastCheckout.get('line_items[0][price_data][unit_amount]'), '1000');
+});
+
+test('a one-time code in the launcher: a pack, a plan and an offer cannot each be opened with it and all be paid', async () => {
+  const starter = offers.list().find((o) => o.name === 'Pakiet startowy');
+  ok(await call('POST', '/api/admin/codes/promos', { who: OWNER, body: { code: 'RAZ50', kind: 'promo', percent: 50, plus: true, hammers: true, offers: true } }));
+  const opened = [];
+  for (const what of [{ pack: 'p5000' }, { plan: 'p30' }, { offer: starter.id }, { pack: 'p1000' }]) opened.push(ok(await checkout('Dinnerbone', { ...what, promo: 'RAZ50' })));
+  assert.deepEqual(opened.map((o) => fakes.state.sessions.get(sessionIdOf(o.url)).status), ['expired', 'expired', 'expired', 'open']);
+  assert.deepEqual(opened.map((o) => webStore.getOrder(o.order).status), ['expired', 'expired', 'expired', 'pending']);
+  // a code without any limit may stand on two pages at once
+  const free = [ok(await checkout('Dinnerbone', { pack: 'p1000', promo: 'WSZYSTKO10' })), ok(await checkout('Dinnerbone', { plan: 'p30', promo: 'WSZYSTKO10' }))];
+  assert.deepEqual(free.map((o) => webStore.getOrder(o.order).status), ['pending', 'pending']);
+});
+
+test('a payment the site cannot open: its own words as a 409 – never a 5xx, which a launcher shows as „check your internet”', async (t) => {
+  t.mock.method(console, 'warn', () => {});
+  const key = env.stripeKey;
+  const what = [{ pack: 'p1000' }, { plan: 'p30' }, { offer: offers.list().find((o) => o.name === 'Pakiet startowy').id }];
+  try {
+    env.stripeKey = 'sk_test_zly'; // Stripe says no
+    for (const w of what) refused(await checkout('Dinnerbone', w), 409, /Płatności nie są jeszcze poprawnie skonfigurowane/);
+    env.stripeKey = '';
+    for (const w of what) refused(await checkout('Dinnerbone', w), 409, /Płatności nie są jeszcze uruchomione\. Nic nie zostało pobrane\./);
+  } finally {
+    env.stripeKey = key;
+  }
 });
 
 test('a creator code on a subscription: the lower price every month, the creator rewarded for the first payment only', async () => {

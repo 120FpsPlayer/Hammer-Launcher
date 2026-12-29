@@ -82,8 +82,10 @@ function playerByName(name) {
 /**
  * Many nicknames at once (any letter case) → { "<name as asked>": mc } – only accounts seen (a session or a launcher
  * heartbeat) within `days`; a name two accounts had goes to the one seen last. One pass over the players.
+ * always: Map(mc → nickname | null) – accounts that count whenever they were seen last (Hammer+ is running on them); one
+ * that never signed in to the community is found by the nickname written there.
  */
-function accountsByName(names, { days = 30, now = Date.now() } = {}) {
+function accountsByName(names, { days = 30, now = Date.now(), always = new Map() } = {}) {
   const wanted = new Map();
   for (const name of names) {
     const key = String(name ?? '').trim().toLowerCase();
@@ -96,8 +98,12 @@ function accountsByName(names, { days = 30, now = Date.now() } = {}) {
   const players = store.communityPart('players', () => ({}));
   for (const [mc, p] of Object.entries(players)) {
     const key = p?.name ? p.name.toLowerCase() : '';
-    if (!wanted.has(key) || !(p.seen >= since)) continue;
+    if (!wanted.has(key) || !(p.seen >= since || always.has(mc))) continue;
     if (!best.has(key) || p.seen > best.get(key).seen) best.set(key, { mc, seen: p.seen });
+  }
+  for (const [mc, nick] of always) {
+    const key = nick && !(Object.hasOwn(players, mc) && players[mc]?.name) ? String(nick).toLowerCase() : '';
+    if (wanted.has(key) && !best.has(key)) best.set(key, { mc, seen: 0 });
   }
   for (const [key, { mc }] of best) for (const asked of wanted.get(key)) found[asked] = mc;
   return found;

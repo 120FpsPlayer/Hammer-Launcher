@@ -1550,21 +1550,21 @@ ui('Polecane serwery: „Serwer specjalny” in a golden frame with a light, the
     await first.locator('.fx-ring i').waitFor({ state: 'attached' });
     assert.match(await first.innerText(), /Złota Kraina[\s\S]*Serwer specjalny/);
     assert.equal(await page.locator('.feat.special').count(), 1);
-    assert.match(await page.locator('.feat-track .feat').first().textContent(), /Zwykły[\s\S]*Podbity/);
-    assert.equal(await page.locator('.feat-track .feat').count(), 20, 'the others take turns beside it');
+    assert.match(await page.locator('.featured .feat-track .feat').first().textContent(), /Zwykły[\s\S]*Podbity/);
+    assert.equal(await page.locator('.featured .feat-track .feat').count(), 20, 'the others take turns beside it');
     assert.equal(await page.locator('.feat-turns').count(), 1, 'the turns of the others are still said');
     // twenty-one servers take one low row above the player's own list – no scrolling past them (the owner, 28 December)
     // (measured inside the page in one go: the cards are drawn anew with every ping answer)
     await until(() => {
       const box = (q) => document.querySelector(q)?.getBoundingClientRect();
-      const [gold, track, own, all] = ['.feat.special', '.feat-track', '.server-row', '.srv-top'].map(box);
+      const [gold, track, own, all] = ['.feat.special', '.featured .feat-track', '.server-row', '.srv-top'].map(box);
       return Boolean(gold && track && own) && gold.right <= track.left && all.bottom <= own.top && all.height < 210;
     });
     // the dots turn the pages; „Wszystkie” has every server and a field to look one up; a click opens a server's own window
-    const dots = page.locator('.srv-top .feat-dots .sb-dot');
+    const dots = page.locator('.featured .feat-dots .sb-dot');
     assert.ok((await dots.count()) >= 4);
     await dots.nth(2).click();
-    await until(() => document.querySelector('.feat-track').scrollLeft > 400 && document.querySelectorAll('.srv-top .feat-dots .sb-dot')[2].classList.contains('on'));
+    await until(() => document.querySelector('.featured .feat-track').scrollLeft > 400 && document.querySelectorAll('.featured .feat-dots .sb-dot')[2].classList.contains('on'));
     await page.locator('.srv-top button', { hasText: 'Wszystkie' }).click();
     assert.equal(await page.locator('.modal .feat').count(), 21);
     await page.locator('.modal input[type=search]').fill('skyblock');
@@ -1584,6 +1584,226 @@ ui('Polecane serwery: „Serwer specjalny” in a golden frame with a light, the
     assert.equal(await page.locator('.home-side .feat-strip .feat').count(), 3);
     assert.doesNotMatch(await page.locator('.home').innerText(), /Złota Kraina|Serwer specjalny/);
     assert.equal(await page.locator('.home .special, .home .feat-gold').count(), 0);
+  });
+});
+
+ui('Polecane serwery: two and more golden ones stand in one row over the others; what does not fit waits behind the dots', async () => {
+  const gold = () => (window.__featured = [
+    ...['Złota Kraina', 'Podniebne Wyspy', 'Arena Kowali', 'Kuźnia PvP'].map((name, i) => ({ id: `g${i}`, name, address: `mc.zloty${i}.pl`, description: 'Survival z ekonomią i własnymi działkami, eventy co weekend.', tags: ['partner'], icon: null, mc: '1.21.4', loader: null, pack: null, special: true })),
+    ...Array.from({ length: 9 }, (_, i) => ({ id: `s${i}`, name: `Serwer numer ${i + 1}`, address: `mc.numer${i}.pl`, description: 'Kolejny na liście.', tags: ['survival'], icon: null, mc: null, loader: null, pack: null })),
+  ]);
+  await withLauncher({ patch: gold }, async ({ page, nav, until }) => {
+    await nav('Serwery');
+    // (measured in one go: the cards are drawn anew with every ping answer)
+    const row = (n, dots) =>
+      until(
+        ([shown, turns]) => {
+          const cards = [...document.querySelectorAll('.feat-gold .feat.special')].map((el) => el.getBoundingClientRect());
+          const edge = document.querySelector('.srv-top')?.getBoundingClientRect();
+          const others = document.querySelector('.featured')?.getBoundingClientRect();
+          if (cards.length !== 4 || !others) return false;
+          const seen = cards.filter((c) => c.right <= edge.right + 1);
+          return (
+            seen.length === shown &&
+            cards.every((c) => c.top === cards[0].top && c.height < 110 && c.bottom <= others.top) && // one low row, the others under it
+            [...document.querySelectorAll('.feat-gold .feat.special')].every((el) => el.scrollWidth <= el.clientWidth && el.querySelector('.feat-acts').scrollWidth <= el.querySelector('.feat-acts').clientWidth) && // nothing sticks out
+            document.querySelectorAll('.feat-gold .feat-dots .sb-dot').length === turns
+          );
+        },
+        [n, dots],
+      );
+    await page.setViewportSize({ width: 1506, height: 809 });
+    await row(4, 0);
+    await page.setViewportSize({ width: 1040, height: 660 });
+    await row(2, 2);
+    await page.locator('.feat-gold .feat-dots .sb-dot').nth(1).click();
+    await until(() => {
+      const third = document.querySelectorAll('.feat-gold .feat.special')[2].getBoundingClientRect();
+      const edge = document.querySelector('.srv-top').getBoundingClientRect();
+      return Math.abs(third.left - edge.left) < 3 && document.querySelectorAll('.feat-gold .feat-dots .sb-dot')[1].classList.contains('on');
+    });
+  });
+});
+
+ui('Polecane serwery in English: the dots under both rows are named in English too', async () => {
+  const patch = () => {
+    const make = (n, special) => ({ id: `s${n}`, name: `Serwer ${n}`, address: `s${n}.example.com`, version: '1.21.1', description: 'Opis', tags: [], ...(special && { special: true }) });
+    window.__featured = [...Array.from({ length: 6 }, (_, n) => make(n, true)), ...Array.from({ length: 12 }, (_, n) => make(n + 10, false))];
+  };
+  await withLauncher({ patch, lang: 'en', width: 1040, height: 660 }, async ({ page, until }) => {
+    await page.evaluate(() => HS.go('servers'));
+    await until(() => document.querySelectorAll('.srv-top .feat-dots .sb-dot').length > 3 && !document.querySelector('.srv-top .sb-dot[aria-label*="strona"]'));
+    const names = await page.evaluate(() => [...document.querySelectorAll('.srv-top .feat-dots .sb-dot')].map((d) => d.getAttribute('aria-label')));
+    assert.ok(names.some((x) => /^Special servers – page 1 of \d$/.test(x)) && names.some((x) => /^Featured servers – page 2 of \d$/.test(x)), names.join(' | '));
+    assert.ok(names.every((x) => /^(Special|Featured) servers – page \d of \d$/.test(x)), names.join(' | '));
+  });
+});
+
+/* ── what comes while the player does something else (28 December) ── */
+/** The launcher's heartbeat: the list of friends comes anew. */
+const heartbeat = (page) => page.evaluate(async () => { const list = await window.hs.social.friends(); window.__emit('friends:update', { list, incoming: list.incoming.length }); });
+
+ui('Znajomi: the list that comes every minute takes neither the typed nickname nor the keyboard nor a click; the line of „Prywatność” says what holds', async () => {
+  const patch = () => {
+    const real = window.hs.social.privacy;
+    window.hs.social.privacy = async (p) => { if (window.__fail) throw new Error('Sprawdź internet.'); return real(p); };
+  };
+  await withLauncher({ patch }, async ({ page, nav, until }) => {
+    await nav('Znajomi');
+    const nick = page.locator('.friend-add input');
+    await nick.click();
+    await page.keyboard.type('Janek');
+    await page.keyboard.press('ArrowLeft');
+    await heartbeat(page);
+    await page.keyboard.type('X');
+    assert.equal(await nick.inputValue(), 'JaneXk', 'typed on in the same place');
+    // the press of „Dołącz do gry” and its release belong to one button, whatever comes between them
+    const at = await page.locator('.friend .join-game').first().boundingBox();
+    await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+    await page.mouse.down();
+    await heartbeat(page);
+    await page.mouse.up();
+    await page.locator('.overlay').waitFor();
+    await page.keyboard.press('Escape');
+    await until(() => !document.querySelector('.overlay'));
+    // Prywatność
+    await page.locator('details.privacy summary').click();
+    const says = () => page.locator('details.privacy summary .dim').textContent();
+    const box = (n) => page.locator('details.privacy .set-row input').nth(n);
+    assert.equal(await says(), 'widoczny');
+    await page.locator('details.privacy .switch').first().click();
+    await until(() => document.querySelector('details.privacy summary .dim').textContent === 'niewidoczny');
+    await page.evaluate(() => (window.__fail = true));
+    await page.locator('details.privacy .switch').first().click();
+    await until(() => document.querySelector('.toast.err') && !document.querySelector('details.privacy .set-row input').checked);
+    assert.equal(await says(), 'niewidoczny', 'nothing was saved, so nothing is said');
+    const was = await box(1).isChecked();
+    await page.locator('details.privacy .switch').nth(1).click();
+    await until((on) => document.querySelectorAll('details.privacy .set-row input')[1].checked === on, was);
+  });
+});
+
+ui('another account, or none: the friends of the one before leave Graj, Szukaj and Czat at once – also when its list comes late', async () => {
+  await withLauncher({ width: 1506, height: 809 }, async ({ page, until }) => {
+    await page.locator('.home-friends-list .home-friend').first().waitFor();
+    await page.evaluate(async () => {
+      const real = window.hs.social.friends;
+      // the list of this account is asked for once more, and answers only after it is signed out
+      window.hs.social.friends = () => new Promise((done) => (window.__late = async () => done(await real())));
+      void HS.friendsUi.reload();
+      while (!window.__late) await new Promise((r) => setTimeout(r, 5));
+      window.hs.accounts.list = async () => [];
+      window.hs.social.status = async () => ({ signedIn: false, friendsOn: false });
+      await HS.state.refreshAccounts();
+    });
+    await until(() => !document.querySelector('.home-friends-list .home-friend'));
+    await page.evaluate(() => window.__late());
+    await page.evaluate(() => new Promise((r) => setTimeout(r, 80)));
+    assert.deepEqual(await page.evaluate(() => [document.querySelectorAll('.home-friends-list .home-friend').length, HS.friendsUi.known().length, HS.state.friendsIncoming]), [0, 0, 0]);
+  });
+});
+
+ui('Galeria: the answer for the instance picked last is the one shown, whatever comes when; a failure is no „Brak zrzutów ekranu” and can be tried again', async () => {
+  const patch = () => {
+    const real = window.hs.gallery.list;
+    window.__asks = [];
+    window.hs.gallery.list = (id) => new Promise((done, fail) => window.__asks.push({ id: id ?? 'all', go: async () => done(await real(id)), fail: () => fail(new Error('Nie ma dostępu do folderu.')) }));
+  };
+  await withLauncher({ patch }, async ({ page, until }) => {
+    await page.evaluate(() => HS.go('gallery'));
+    const pick = page.locator('select.gallery-pick');
+    await pick.selectOption('');
+    await until(() => window.__asks.at(-1)?.id === 'all');
+    await pick.selectOption('hammershop');
+    await until(() => window.__asks.at(-1)?.id === 'hammershop');
+    const names = () => page.evaluate(() => [...new Set([...document.querySelectorAll('.shot .meta span:first-child')].map((x) => x.textContent))]);
+    await page.evaluate(() => window.__asks.at(-1).go());
+    await page.locator('.shot').first().waitFor();
+    const own = await names();
+    await page.evaluate(() => window.__asks.filter((a) => a.id === 'all').at(-1).go()); // „Wszystkie instancje” answers last
+    await page.evaluate(() => new Promise((r) => setTimeout(r, 80)));
+    assert.deepEqual(await names(), own, 'the pictures of the instance that is picked');
+    await pick.selectOption('');
+    await page.evaluate(() => window.__asks.at(-1).fail());
+    await until(() => document.querySelector('.page .empty h3')?.textContent === 'Nie udało się wczytać zrzutów ekranu');
+    assert.match(await page.locator('.page .empty').textContent(), /Nie ma dostępu do folderu/);
+    await page.locator('.page .empty .btn', { hasText: 'Spróbuj ponownie' }).click();
+    await page.evaluate(() => window.__asks.at(-1).go());
+    await page.locator('.shot').first().waitFor();
+    assert.ok((await names()).length >= own.length);
+  });
+});
+
+ui('Serwery: another instance whose list cannot be read never shows the servers of the one before – not when a game starts either', async () => {
+  await withLauncher({}, async ({ page, nav, until }) => {
+    await nav('Serwery');
+    await page.locator('.server-row').first().waitFor();
+    await page.evaluate(async () => {
+      window.hs.servers.list = async () => { throw new Error('Plik servers.dat jest uszkodzony.'); };
+      await HS.state.selectInstance('survival');
+    });
+    await until(() => !document.querySelector('.server-row') && document.querySelector('.empty'));
+    await page.evaluate(() => window.__emit('game:state', { instanceId: 'hammershop', state: 'running' }));
+    await page.evaluate(() => new Promise((r) => setTimeout(r, 60)));
+    assert.equal(await page.locator('.server-row').count(), 0);
+  });
+});
+
+ui('Więcej FPS when the computer cannot be looked at: one card says so instead of empty ones, „Spróbuj ponownie” brings the page back', async () => {
+  const patch = () => {
+    const real = window.hs.optimizer.info;
+    window.__fail = true;
+    window.hs.optimizer.info = async (id) => { if (window.__fail) throw new Error('Nie udało się odczytać danych.'); return real(id); };
+  };
+  await withLauncher({ patch, width: 1506, height: 809 }, async ({ page, nav, until }) => {
+    await nav('Optymalizacja');
+    await until(() => document.querySelector('.opt-fail .empty h3')?.textContent === 'Nie udało się wczytać danych o komputerze');
+    const seen = () => page.evaluate(() => ['.opt-quick', '.opt-tabs', '.opt-section'].map((sel) => document.querySelector(sel).getClientRects().length > 0));
+    assert.deepEqual(await seen(), [false, false, false], 'no empty cards under it');
+    await page.locator('.opt-fail .btn').click(); // (it fails once more)
+    await until(() => document.querySelector('.opt-fail .btn:not(:disabled)'));
+    await page.evaluate(() => (window.__fail = false));
+    await page.locator('.opt-fail .btn').click();
+    await until(() => !document.querySelector('.opt-fail .empty') && document.querySelector('.opt-auto button'));
+    assert.deepEqual(await seen(), [true, true, true]);
+    // what could not be saved goes back here too: a switch, and the memory of the instance
+    await page.evaluate(() => {
+      window.hs.settings.set = async () => { throw new Error('na dysku zabrakło miejsca'); };
+      window.hs.instances.update = async () => { throw new Error('na dysku zabrakło miejsca'); };
+      HS.optimizeUi.open('system');
+    });
+    const laptop = page.locator('.set-row[data-tour="laptop"]');
+    assert.equal(await laptop.locator('input').isChecked(), true);
+    await laptop.locator('.switch').click();
+    await until(() => document.querySelector('.toast.err') && document.querySelector('.set-row[data-tour="laptop"] input').checked);
+    await page.evaluate(() => (document.getElementById('toasts').replaceChildren(), HS.optimizeUi.open('java')));
+    const auto = () => page.evaluate(() => { const card = document.querySelector('.opt-section .ram').closest('.card'); return [card.querySelector('.switch input').checked, card.querySelector('.ram .value').textContent]; });
+    const before = await auto();
+    await page.locator('.opt-section .ram input[type=range]').focus();
+    await page.keyboard.press('End');
+    await until(() => document.querySelector('.toast.err'));
+    await until((want) => document.querySelector('.opt-section .ram .value').textContent === want, before[1]);
+    assert.deepEqual(await auto(), before);
+  });
+});
+
+ui('Graj: a move to the newest Minecraft that failed says so in red; a gift of Hammer+ for another account is not „włączony” yet, and says where the account is picked', async () => {
+  const patch = () => (window.hs.instances.moveToNewest = async () => { throw new Error('na dysku zabrakło miejsca'); });
+  await withLauncher({ patch, width: 1506, height: 809 }, async ({ page, until }) => {
+    await page.locator('.newer-line .btn.primary').click();
+    await page.locator('.modal .btn.primary').click();
+    await until(() => document.querySelector('.toast.err')?.textContent.includes('na dysku zabrakło miejsca'));
+    const gift = (active) => page.evaluate((on) => {
+      HS.codeGift.show({ id: 'x', code: 'HG-ZIMA-2026-WYGR', name: 'Hammer+ 30 dni', already: false, hammers: null, plus: { days: 30, until: 1796947200, had: false, active: on }, things: [], failed: [] });
+      const row = document.querySelector('.modal .cg-row.plus');
+      const out = [row.querySelector('.cg-tag').textContent, row.textContent];
+      document.querySelector('.modal .icon, .modal-head button')?.click();
+      return out;
+    }, active);
+    const [tag, text] = await gift(false);
+    assert.equal(tag, 'czeka');
+    assert.match(text, /w prawym górnym rogu/);
+    assert.equal((await gift(true))[0], 'włączony');
   });
 });
 

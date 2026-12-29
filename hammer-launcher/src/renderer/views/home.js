@@ -174,8 +174,10 @@
     let stillFor = 0; // the height the still picture of the figure was drawn for
     figureBox.addEventListener('figure:head', () => placeFigure());
     function placeFigure() {
-      const at = HS.scene?.figure('graj');
-      if (!at || !figureBox.isConnected) return;
+      const spot = HS.scene?.figure('graj');
+      if (!spot || !figureBox.isConnected) return;
+      // (a narrow or an upright window cuts the sides of the picture off: the player then stands further in, never under the rail)
+      const at = { ...spot, x: Math.max(spot.x, 100 + spot.h * 0.28) };
       const stage = figureBox.offsetParent?.getBoundingClientRect() ?? { left: 0, top: 0 };
       const height = at.h * 1.5; // (room over the head and at the sides: a hat, wings)
       const width = at.h * 1.35;
@@ -418,7 +420,7 @@
                 const res = await api.instances.moveToNewest(i.id, { backup });
                 HS.toast('ok', res.backups ? `Gotowe: instancja jest na Minecrafcie ${res.to}. Kopie światów: ${res.backups} (zakładka Światy → Kopie zapasowe).` : `Gotowe: instancja jest na Minecrafcie ${res.to}. Kliknij Graj.`, 9000);
               } catch (err) {
-                HS.toast('error', err.message);
+                HS.toast('err', err.message, 8000);
               }
             },
           }, `Przenieś na ${offer.newest}`),

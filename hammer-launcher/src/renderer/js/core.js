@@ -666,7 +666,36 @@
     else fn();
   }
 
+  /**
+   * Draws a page anew around a field somebody may be typing in: `field` is the same element before and after, and the keyboard
+   * and the place in its text stay – a field taken out of the page, if only for a moment, loses both. (So the new page is made
+   * inside `draw`: putting the field into its new card already takes it out of the old one.)
+   */
+  function keepTyping(field, draw) {
+    const typing = document.activeElement === field;
+    const at = typing ? [field.selectionStart, field.selectionEnd] : null;
+    draw();
+    if (!typing || !field.isConnected) return;
+    field.focus({ preventScroll: true });
+    field.setSelectionRange(...at);
+  }
+
   /* ── modals ── */
+  /**
+   * Tab goes round inside an open window: past its last control comes its first one. Without this the keyboard walks on into
+   * the page behind, and Enter there changes that page unseen.
+   */
+  function keepInside(e, box) {
+    const all = [...box.querySelectorAll('a[href],button,input,select,textarea,summary,[tabindex]')].filter((el) => !el.disabled && el.tabIndex >= 0 && !el.closest('[inert]') && el.getClientRects().length);
+    if (!all.length) return e.preventDefault();
+    const [first, last] = [all[0], all.at(-1)];
+    const at = document.activeElement;
+    const to = !box.contains(at) ? (e.shiftKey ? last : first) : e.shiftKey && at === first ? last : !e.shiftKey && at === last ? first : null;
+    if (!to) return undefined;
+    e.preventDefault();
+    to.focus();
+    return undefined;
+  }
   function modal({ title, icon: ic, body, foot, wide = false, onClose } = {}) {
     const root = document.getElementById('modal-root');
     let overlay;
@@ -681,7 +710,9 @@
     };
     const onKey = (e) => {
       // Only the window on top answers: Escape on a question asked over another window must not close both.
-      if (e.key === 'Escape' && overlay === root.lastElementChild) close();
+      if (overlay !== root.lastElementChild) return;
+      if (e.key === 'Escape') close();
+      else if (e.key === 'Tab') keepInside(e, box);
     };
     const box = h(
       `div.modal${wide ? '.wide' : ''}`,
@@ -732,9 +763,23 @@
     document.body.append(el);
     const w = Math.max(r.width, 240, el.offsetWidth);
     el.style.minWidth = `${w}px`;
-    const top = r.bottom + 6 + el.offsetHeight > innerHeight ? Math.max(8, r.top - el.offsetHeight - 6) : r.bottom + 6;
+    // Under its button, else over it. A long one (an instance's „…”) that fits neither way stands beside the button – never on
+    // it: a double click would press whatever came to lie under the mouse. And never on the title bar, where Windows takes a
+    // click for moving the window.
+    const tall = el.offsetHeight;
+    const roof = (document.querySelector('.titlebar')?.getBoundingClientRect().bottom ?? 0) + 4;
+    let top = r.bottom + 6;
+    let left = Math.min(r.left, innerWidth - w - 10);
+    if (top + tall > innerHeight - 6) {
+      top = r.top - tall - 6;
+      if (top < roof) {
+        top = Math.max(roof, Math.min(r.top, innerHeight - tall - 8));
+        if (r.left - w - 6 >= 8) left = r.left - w - 6;
+        else if (r.right + w + 14 <= innerWidth) left = r.right + 6;
+      }
+    }
     el.style.top = `${top}px`;
-    el.style.left = `${Math.min(r.left, innerWidth - w - 10)}px`;
+    el.style.left = `${left}px`;
     const off = (e) => {
       if (!el.contains(e.target)) {
         el.remove();
@@ -768,12 +813,36 @@
   }
 
   /* ── form controls ── */
-  function toggle(checked, onChange) {
-    const input = h('input', { type: 'checkbox', checked: Boolean(checked), onchange: (e) => onChange(e.target.checked) });
+  function toggle(checked, onChange = null) {
+    const input = h('input', { type: 'checkbox', checked: Boolean(checked), onchange: (e) => onChange?.(e.target.checked) });
     return h('label.switch', input, h('i'));
   }
-  function select(options, value, onChange) {
-    const el = h('select.select', { onchange: (e) => onChange(e.target.value) }, options.map((o) => h('option', { value: o.value, selected: String(o.value) === String(value) }, o.label)));
+  /**
+   * A control that shows what is saved, never what was only tried: saved(HS.toggle(on), (v) => set({ key: v })) – the same for a
+   * select, a slider and a number field. save(value) answers undefined (HS.attempt after a failure) or false when nothing was
+   * saved, and the control goes back to what holds; what the launcher saved in place of the player's number – it brings one that
+   * is out of range back into it – goes into the field. Returns the control.
+   */
+  function saved(control, save) {
+    const input = control.matches('input,select') ? control : control.querySelector('input,select');
+    const numeric = ['number', 'range'].includes(input.type);
+    const read = () => (input.type === 'checkbox' ? input.checked : numeric ? Number(input.value) : input.value);
+    const write = (v) => {
+      if (input.type === 'checkbox') input.checked = v;
+      else input.value = v;
+      if (input.type === 'range') input.dispatchEvent(new Event('input')); // (its bar and the number beside it follow)
+    };
+    let holds = read();
+    input.addEventListener('change', async () => {
+      const want = read();
+      const res = await save(want);
+      if (res !== undefined && res !== false) holds = numeric && typeof res === 'number' ? res : want;
+      if (read() === want) write(holds); // (moved again meanwhile: the later change decides)
+    });
+    return control;
+  }
+  function select(options, value, onChange = null) {
+    const el = h('select.select', { onchange: (e) => onChange?.(e.target.value) }, options.map((o) => h('option', { value: o.value, selected: String(o.value) === String(value) }, o.label)));
     return el;
   }
   function seg(options, value, onChange) {
@@ -1087,6 +1156,6 @@
     sync();
   })();
 
-  window.HS = { views: {}, api, t: i18n.t, locale, h, append, clear, raw, icon, line, fmt, LOADERS, TILES, tile, head, bus, state, toast, copyText, taskBar, attempt, busy, afterPress, modal, confirmDialog, menu, toggle, select, seg, range, field, empty, pageMark, pageHead, remember, plain, fuzzy, chip, debounce, open, instancePicker, community, money, discordCard, embers, hammerClientOn, hammerClientFits, hammerClientRange, hammerClientVersions, pendingHint, skinView, lookRoom, capeView, paintSkin, looksSlim, ACCENTS, applyAccent, FX, plusOn, fxLayer, applyTheme, isBeta, betaPill };
+  window.HS = { views: {}, api, t: i18n.t, locale, h, append, clear, raw, icon, line, fmt, LOADERS, TILES, tile, head, bus, state, toast, copyText, taskBar, attempt, busy, afterPress, keepTyping, modal, confirmDialog, menu, toggle, saved, select, seg, range, field, empty, pageMark, pageHead, remember, plain, fuzzy, chip, debounce, open, instancePicker, community, money, discordCard, embers, hammerClientOn, hammerClientFits, hammerClientRange, hammerClientVersions, pendingHint, skinView, lookRoom, capeView, paintSkin, looksSlim, ACCENTS, applyAccent, FX, plusOn, fxLayer, applyTheme, isBeta, betaPill };
   Object.assign(window.HS, { themeNow, themeChosen, seasonNow }); // Motywy launchera and the seasonal look
 })();

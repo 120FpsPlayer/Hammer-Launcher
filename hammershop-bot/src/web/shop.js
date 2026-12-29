@@ -56,6 +56,7 @@ const codes = require('./codes');
 const plusset = require('./plusset'); // what Hammer+ gives for free, and its discount on the rest
 const limited = require('./limited'); // „Edycja limitowana”: until when a thing can be got
 const seasonThings = require('./seasonthings'); // what can only be won in one season
+const { count } = require('../lib/utils');
 const seasonOf = seasonThings.seasonOf;
 
 const problem = (status, message) => Object.assign(new Error(message), { status });
@@ -536,9 +537,16 @@ function stateFor(account, { plus = false, now = Date.now(), currency = 'pln', p
 }
 
 // ───────────── What an account does ─────────────
-/** One thing bought with młotki. account: { mc, name }. → { key, name, price, hammers (left), item? } */
-function buy(account, keyRaw, { plus = false, now = Date.now() } = {}) {
+/**
+ * One thing bought with młotki. account: { mc, name }. → { key, name, price, hammers (left), item? }
+ * seen: the price the player had in front of them (a newer launcher sends it). Dearer meanwhile – midnight ended „Okazja
+ * dnia”, Hammer+ ran out, the owner changed it – nothing is taken before they saw the new one; cheaper: the lower price.
+ */
+function buy(account, keyRaw, { plus = false, seen = null, now = Date.now() } = {}) {
   const key = String(keyRaw ?? '');
+  const dearer = (price) => {
+    if (Number.isInteger(seen) && seen >= 0 && price > seen) throw problem(409, `Cena się zmieniła – teraz to ${count(price, 'młotek', 'młotki', 'młotków')}. Sprawdź i kup jeszcze raz.`);
+  };
   const balance = balanceOf(account.mc);
   const short = (price) => problem(402, `Brakuje Ci ${price - balance} ${HAMMER} – to kosztuje ${price} ${HAMMER}, a masz ${balance} ${HAMMER}. Młotki kupisz w zakładce „Hammer+ i młotki”.`);
   const itemId = /^item\/([0-9a-f]{10})$/.exec(key)?.[1];
@@ -548,6 +556,7 @@ function buy(account, keyRaw, { plus = false, now = Date.now() } = {}) {
     if (codes.ownedBy(account.mc, now).some((h) => h.item === item)) throw problem(409, 'Masz już ten przedmiot.');
     const late = codes.lateFor(item, { now, after: 'Nic nie zostało pobrane.' });
     if (late) throw problem(410, late); // (said before „brakuje Ci młotków” – more młotki would not help)
+    dearer(item.price);
     if (balance < item.price) throw short(item.price);
     const got = codes.take(item, account, { plus, now, shop: true }); // says why not: sold out, Hammer+ only, gone
     const w = move(account.mc, -item.price, 'buy', item.name, { nick: account.name, now, key });
@@ -564,6 +573,7 @@ function buy(account, keyRaw, { plus = false, now = Date.now() } = {}) {
   if (!price) throw problem(404, GONE);
   // What the account's running Hammer+ lends can be bought too – „Zostaw na zawsze” (the owner, 27 December: „za młotki masz
   // już na zawsze, nawet jeżeli … potem jak go nie będziesz miał”).
+  dearer(price);
   if (balance < price) throw short(price);
   own(account.mc, key, now);
   const w = move(account.mc, -price, 'buy', labelOf(entry), { nick: account.name, now, key });
@@ -695,7 +705,7 @@ function packOrder(packId, account, { promoCode = '', currency = 'pln', now = Da
   if (!pack) throw problem(400, 'Nie ma już takiej paczki młotków – odśwież sklep i wybierz ponownie.');
   let promo = null;
   if (String(promoCode ?? '').trim()) {
-    const q = codes.quote(promoCode, pack, `mc:${account.mc}`, { currency, now, what: 'hammers' });
+    const q = codes.quote(promoCode, pack, `mc:${account.mc}`, { currency, now, what: 'hammers', buying: true });
     if (q.error) throw problem(409, `${q.error} Nic nie zostało pobrane.`);
     promo = { code: q.code, discount: q.discount, kind: q.promo.kind, label: q.label, ...(q.creator && { creator: q.creator }) };
   }

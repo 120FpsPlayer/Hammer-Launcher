@@ -76,9 +76,10 @@ public final class HeldLook {
         Forge.Mark mark = null;
         Identifier skin = null;
         try {
-            thing = thing(stack);
-            style = Hammer.style(thing);
             skin = ItemSkinRenderer.model(stack, context(first, left), player);
+            // (a skin of the Szafa has a style of its own in the forge – the one of the game's plain item is not laid over it)
+            thing = skin == null ? thing(stack) : skin.getPath();
+            style = Hammer.style(thing);
             if (skin != null) {
                 String account = FabricPlatform.lookAccount(player);
                 slot = ItemSkinRenderer.skinned(stack, player);
@@ -95,13 +96,17 @@ public final class HeldLook {
         boolean drawn = false;
         try {
             if (style != null && style.size() != 100) pose.scale(style.size() / 100f, style.size() / 100f, style.size() / 100f);
-            int glow = mark != null && mark.glows() ? 100 : style != null && skin == null ? style.glow() : 0;
+            // what the player set here for their own eyes comes before what the skin was reforged into in the launcher
+            boolean own = style != null && style.glow() > 0, painted = style != null && style.paints();
+            int glow = own ? style.glow() : mark != null && mark.glows() ? 100 : 0;
             int lit = bright(light, glow);
-            if (mark != null) drawn = skin(pose, out, lit, stack, slot, skin.getPath(), first, left, player, mark);
+            if (mark != null || skin != null && own) {
+                drawn = skin(pose, out, lit, stack, slot, skin.getPath(), first, left, player, mark, painted || mark == null ? () -> game.accept(lit) : null, own ? style : null);
+            }
             if (!drawn) {
                 drawn = true;
                 game.accept(lit);
-                if (glow > 0 && skin == null) halo(pose, out, stack, thing, first, left, player, style);
+                if (own && skin == null) halo(pose, out, stack, thing, first, left, player, style);
             }
         } catch (RuntimeException e) {
             fail(e);
@@ -190,21 +195,29 @@ public final class HeldLook {
 
     // ───────────── a reforged skin ─────────────
 
+    /**
+     * A skin with what makes it its owner's: mark – how it was reforged in the launcher, or null; game – draws the skin as the
+     * game does, given when a style of „Kuźnia stylów” is painted over its picture (that one is on the game's own sheet) or
+     * nothing was reforged, else null; style – the player's own glow from there, or null. False: nothing was drawn (its pictures are on their way).
+     */
+
     //#if MC >= 1.21.9
-    private static boolean skin(PoseStack pose, SubmitNodeCollector out, int light, ItemStack stack, String slot, String id, boolean first, boolean left, LivingEntity holder, Forge.Mark mark) {
+    private static boolean skin(PoseStack pose, SubmitNodeCollector out, int light, ItemStack stack, String slot, String id, boolean first, boolean left, LivingEntity holder, Forge.Mark mark, Runnable game, Styles208.Spec style) {
     //#else
-    private static boolean skin(PoseStack pose, MultiBufferSource out, int light, ItemStack stack, String slot, String id, boolean first, boolean left, LivingEntity holder, Forge.Mark mark) {
+    private static boolean skin(PoseStack pose, MultiBufferSource out, int light, ItemStack stack, String slot, String id, boolean first, boolean left, LivingEntity holder, Forge.Mark mark, Runnable game, Styles208.Spec style) {
     //#endif
         String state = state(stack, holder, true);
         ItemMesh mesh = mesh("hammerclient:item/" + id + state);
         if (mesh == null && !state.isEmpty()) mesh = mesh("hammerclient:item/" + id);
         if (mesh == null) return false;
         long now = System.currentTimeMillis();
-        ForgeTextures.Made[] made = new ForgeTextures.Made[mesh.layers.size()];
+        // (game given: the skin itself is drawn by the game, only the light and the letters are ours)
+        ForgeTextures.Made[] made = new ForgeTextures.Made[game != null ? 0 : mesh.layers.size()];
         for (int i = 0; i < made.length; i++) {
             made[i] = ForgeTextures.item(mesh.layers.get(i).texture(), mark.color());
             if (made[i] == null) return false; // on its way: as it was made for this moment
         }
+        if (game != null) game.run();
         hold(pose, mesh, first, left);
         for (int i = 0; i < made.length; i++) {
             ItemMesh.Layer layer = mesh.layers.get(i);
@@ -218,7 +231,7 @@ public final class HeldLook {
             quads(pose, out, type, layer.quads(), layer.glow() ? FULL_BRIGHT : light, -1, layer.glow());
         }
         //#if MC < 26.3
-        if (stack.hasFoil()) {
+        if (stack.hasFoil() && game == null) {
             //#if MC >= 1.21.11
             RenderType glint = RenderTypes.entityGlint();
             //#else
@@ -227,11 +240,11 @@ public final class HeldLook {
             for (ItemMesh.Layer layer : mesh.layers) quads(pose, out, glint, layer.quads(), light, -1, false);
         }
         //#endif
-        if (mark.glows()) {
+        if (style != null || mark.glows()) {
             Shine s = mesh.flat ? shine("skin/" + id + state, mesh.layers.get(0).texture()) : outline(slot);
-            shine(pose, out, s, mark.glow(), 1);
+            shine(pose, out, s, style != null ? style.light() : mark.glow(), style != null ? style.glow() / 100f : 1);
         }
-        ItemMesh.Letters letters = ItemMesh.letters(slot, mark.text(), mark.at());
+        ItemMesh.Letters letters = mark == null ? null : ItemMesh.letters(slot, mark.text(), mark.at());
         if (letters != null) {
             Identifier font = Identifier.fromNamespaceAndPath("hammerclient", "textures/" + letters.texture() + ".png");
             int ink = mark.glows() ? mark.glow() : mark.colored() ? mark.color() : 0xFFE9A6, dark = mix(ink, 0x000000, 0.72f), pale = mix(ink, 0xFFFFFF, 0.78f);
@@ -248,11 +261,11 @@ public final class HeldLook {
 
     //#if MC >= 1.21.9
     private static void quads(PoseStack pose, SubmitNodeCollector out, RenderType type, float[] quads, int light, int color, boolean lit) {
-        out.submitCustomGeometry(pose, type, (p, vc) -> CosmeticsLayer.vertices(p, vc, quads, light, color, lit));
+        out.submitCustomGeometry(pose, type, (p, vc) -> CosmeticsLayer.vertices(p, vc, quads, light, color, lit, 1));
     }
     //#else
     private static void quads(PoseStack pose, MultiBufferSource out, RenderType type, float[] quads, int light, int color, boolean lit) {
-        CosmeticsLayer.vertices(pose.last(), out.getBuffer(type), quads, light, color, lit);
+        CosmeticsLayer.vertices(pose.last(), out.getBuffer(type), quads, light, color, lit, 1);
     }
     //#endif
 

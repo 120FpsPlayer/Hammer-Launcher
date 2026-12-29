@@ -66,6 +66,7 @@ function rewardsText(guild, r, { code = true } = {}) {
         ? `${coin} **${giveaways.hammersText(p.amount)}** z tej wygranej są już na koncie – drugi raz ich nie dodajemy (masz ich teraz **${giveaways.numberPl(p.balance)}**).`
         : `${coin} **+${giveaways.hammersText(p.amount)}** – masz ich teraz **${giveaways.numberPl(p.balance)}**. ${SPEND}`;
     }
+    if (p.type === 'plus' && p.status === 'had') return `✅ **${p.name}** – to konto Minecraft ma już Hammer+ na zawsze, więc nic nie dodajemy.`;
     if (p.type === 'plus') {
       const head = `💎 **${p.name}** – kod jest przypisany do tego konta, ważny ${hammerplus.validity(r.record.exp)}.`;
       return code ? `${head}\n\`\`\`\n${r.code}\n\`\`\`\n${HOW_TO_CODE}` : `${head} ${HOW_TO_CODE}`;

@@ -361,7 +361,7 @@
       return res;
     }
     if (e.kind === 'exclusive' && !w) {
-      if (e.type === 'emote') return HS.toast('info', 'Emotkę użyjesz w grze – wciśnij H w Hammer Client.');
+      if (e.type === 'emote') return HS.toast('info', 'Emotki użyjesz w grze – wciśnij H w Hammer Client.');
       if (e.slot === 'spray') return HS.toast('info', SPRAY_HOW);
       if (e.type === 'sky') return HS.toast('info', 'Niebo wybierzesz w grze: Hammer Client → Świat → Niebo.');
       const res = await attempt(() => api.codes.wear(e.id));
@@ -369,7 +369,7 @@
       return res;
     }
     if (e.kind === 'spray') return HS.toast('info', SPRAY_HOW);
-    if (!w) return HS.toast('info', e.kind === 'emote' ? 'Emotkę użyjesz w grze – wciśnij H w Hammer Client.' : 'Niebo wybierzesz w grze: Hammer Client → Świat → Niebo.');
+    if (!w) return HS.toast('info', e.kind === 'emote' ? 'Emotki użyjesz w grze – wciśnij H w Hammer Client.' : 'Niebo wybierzesz w grze: Hammer Client → Świat → Niebo.');
     const res = await attempt(() => (w.slot === 'cape' ? api.plus.setCape(w.id) : api.plus.setCosmetic(w.slot, w.id)));
     if (res) bus.emit('looks');
     if (res) HS.toast('ok', WORN_SAYS[w.slot] ?? 'Założone – zobaczysz to w Szafie i w grze.');
@@ -628,9 +628,15 @@
     const offs = [bus.on('limited', () => again()), bus.on('hammers', () => again())];
     const m = HS.modal({ title: nameText(e), icon: KINDS[e.kind][2], body, foot, wide: true, onClose: () => offs.forEach((off) => off()) });
     let drawn = null; // where the edition stood when the window was drawn – it is drawn again only when that changed
+    let buying = false;
+    let before = null; // the price that stood here until it changed under the player's eyes
     const again = () => {
-      const now = `${editionState(entryOf(key) ?? e)}|${Boolean(entryOf(key))}`;
-      if (m.box.isConnected && e.limited && drawn !== now) draw();
+      if (!m.box.isConnected || buying) return;
+      const now = entryOf(key);
+      // midnight ended „Okazja dnia”, Hammer+ ran out, the owner changed it: what stands beside „Kup” is always what it costs
+      const moved = Boolean(now && !now.owned && !e.owned && now.price !== e.price);
+      if (moved) before = e.price;
+      if (moved || (e.limited && drawn !== `${editionState(now ?? e)}|${Boolean(now)}`)) draw();
     };
     const draw = (bought = null) => {
       e = entryOf(key) ?? (e.limited ? { ...e, limited: current()?.limited?.[key] ?? e.limited } : e);
@@ -655,6 +661,7 @@
             'div.shop-buy-price',
             // Hammer+ wears it now; bought once it stays also without Hammer+
             inPlus ? h('div.shop-buy-lent', icon('crown'), h('div', h('b', 'Nosisz to teraz z Hammer+'), h('small', 'Dopóki działa. Kup raz, a zostanie Twoje także bez Hammer+.'))) : null,
+            before != null && before !== e.price ? h('div.shop-buy-line.moved', { role: 'status' }, h('span', icon('info'), h('span', 'Cena się zmieniła')), h('div.shop-buy-val', h('s', fmt.num(before)), icon('arrow-right'), coins(e.price))) : null,
             h('div.shop-buy-line', h('span', inPlus ? 'Zostaw na zawsze' : 'Cena'), h('div.shop-buy-val', e.was ? h('s', fmt.num(e.was)) : null, coins(e.price, '.big'))),
             // every discount in the price, said plainly: the day's deal and Hammer+'s own (they add up)
             e.deal && st?.deal ? h('div.shop-buy-line.off', h('span', 'Okazja dnia'), h('b', `−${st.deal.percent}%`)) : null,
@@ -684,9 +691,13 @@
       const buy = h('button.btn.primary', { type: 'button', disabled: Boolean(e.locked) }, h('span', inPlus ? 'Zostaw na zawsze' : 'Kup za'), coins(e.price));
       buy.onclick = () =>
         HS.busy(buy, async () => {
-          const res = await attempt(() => api.hammers.buy(key));
-          // (refused because the edition has just ended: the shelves are asked again, the window says it is over)
-          if (!res) return e.limited ? void load({ force: true }).catch(() => {}) : undefined;
+          // (the price that stands on this very button: never more is taken than the player saw)
+          buying = true;
+          const res = await attempt(() => api.hammers.buy(key, e.price));
+          buying = false;
+          // (refused because the edition has just ended: the shelves are asked again, the window says it is over; because the
+          // price is another one now: the launcher has loaded the Sklep anew already, and the window shows the new price)
+          if (!res) return e.limited ? void load({ force: true }).catch(() => {}) : again();
           HS.sound?.play?.('success');
           const given = res.bought?.support;
           if (given?.amount) HS.toast('ok', `Twój zakup wsparł ${given.creator}: +${fmt.num(given.amount)} ${fmt.plural(given.amount, 'młotek', 'młotki', 'młotków')} dla twórcy.`, 5000);

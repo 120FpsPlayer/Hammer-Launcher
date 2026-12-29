@@ -35,11 +35,14 @@ const IDLE_EVERY_MS = 6 * 3600_000; // any other running one: this often
 const PER_ROUND = 10;
 const DAY_MS = 86_400_000;
 const plDate = (ms) => new Date(ms).toLocaleDateString('pl-PL', { timeZone: 'Europe/Warsaw' });
+// What the site says about a payment is a 409, never a 5xx: a launcher reads any 5xx as „the website is not there” and tells
+// the player to check their internet (the same in src/web/serveraddress.js).
 const payFailed = (err) =>
-  Object.assign(new Error(err.status === 401 ? 'Płatności nie są jeszcze poprawnie skonfigurowane – napisz do nas na Discordzie.' : 'Nie udało się otworzyć strony płatności. Spróbuj ponownie.'), { status: 502 });
+  Object.assign(new Error(err.status === 401 ? 'Płatności nie są jeszcze poprawnie skonfigurowane – napisz do nas na Discordzie.' : 'Nie udało się otworzyć strony płatności. Spróbuj ponownie.'), { status: 409 });
 
 /**
- * deps: { currency(), paymentsReady(), plansOnSale(), settle(order, session, opts), plus() → hooks.plus ({ give, until }),
+ * deps: { currency(), paymentsReady(), plansOnSale(), settle(order, session, opts), freeCode(userId, code) – the buyer's own
+ * open payment pages with that code are closed (server.js), plus() → hooks.plus ({ ready, give, until }),
  * log(text, opts) – the team's log line and the „Dziennik zmian”, returnPath() – the page Stripe sends the buyer back to }
  */
 function create(deps) {
@@ -51,11 +54,18 @@ function create(deps) {
     return plus.give(args);
   };
   const until = (mc) => deps.plus()?.until?.(mc) ?? null;
+  /**
+   * Hammer+ in what was paid, and the bot does not know its server yet (Discord did not answer at the first start): the
+   * whole payment waits, not credited – the next round (recheck) hands it out. Credited without its Hammer+ it would never
+   * have been tried again.
+   */
+  const mustWait = (gives) => Boolean(gives?.plus) && deps.plus()?.ready?.() === false;
 
   /** A promo / creator code for one product (what: 'plus' | 'offer') → promo for the order, or the refusal thrown. */
-  function promoOf(codeRaw, product, who, what) {
+  async function promoOf(codeRaw, product, who, what) {
     if (!String(codeRaw ?? '').trim()) return null;
-    const q = codes.quote(codeRaw, product, `mc:${who.mc}`, { currency: currency(), mc: who.mc, what });
+    await deps.freeCode?.(`mc:${who.mc}`, codeRaw);
+    const q = codes.quote(codeRaw, product, `mc:${who.mc}`, { currency: currency(), mc: who.mc, what, buying: true });
     if (q.error) throw problem(409, `${q.error} Nic nie zostało pobrane.`);
     return { code: q.code, discount: q.discount, kind: q.promo.kind, label: q.label, ...(q.creator && { creator: q.creator }) };
   }
@@ -85,14 +95,14 @@ function create(deps) {
 
   /** Hammer+ for the account signed in to the launcher. */
   async function checkoutPlan(who, body) {
-    if (!deps.plansOnSale()) throw problem(503, 'Hammer+ nie jest teraz w sprzedaży. Nic nie zostało pobrane.');
+    if (!deps.plansOnSale()) throw problem(409, 'Hammer+ nie jest teraz w sprzedaży. Nic nie zostało pobrane.');
     const plan = store.plusPlans().find((p) => p.id === String(body.plan ?? ''));
     if (!plan) throw problem(400, 'Nie ma już takiego planu Hammer+ – odśwież Sklep i wybierz ponownie.');
     if (until(who.mc) === 0) throw problem(409, `Konto ${who.name} ma już Hammer+ na zawsze – nie musisz go kupować ponownie. Nic nie zostało pobrane.`);
     const userId = `mc:${who.mc}`;
     const { requestId, open } = again(userId, body);
     if (open) return open;
-    const promo = promoOf(body.promo, plan, who, 'plus');
+    const promo = await promoOf(body.promo, plan, who, 'plus');
     const amount = plan.price - (promo?.discount ?? 0);
     const nick = String(who.name ?? '').slice(0, 16);
     const name = `${plan.name} – ${nick}`;
@@ -108,7 +118,7 @@ function create(deps) {
 
   /** An offer – one payment, or a subscription paid every month. */
   async function checkoutOffer(who, body) {
-    if (!deps.paymentsReady()) throw problem(503, 'Płatności nie są jeszcze uruchomione. Nic nie zostało pobrane.');
+    if (!deps.paymentsReady()) throw problem(409, 'Płatności nie są jeszcze uruchomione. Nic nie zostało pobrane.');
     const offer = offers.find(body.offer);
     if (!offer?.active) throw problem(400, 'Tej oferty nie ma już w Sklepie – odśwież Sklep.');
     const late = offers.blocked(offer);
@@ -121,7 +131,7 @@ function create(deps) {
     const userId = `mc:${who.mc}`;
     const { requestId, open } = again(userId, body);
     if (open) return open;
-    const promo = promoOf(body.promo, offer, who, 'offer');
+    const promo = await promoOf(body.promo, offer, who, 'offer');
     const amount = offer.price - (promo?.discount ?? 0);
     const nick = String(who.name ?? '').slice(0, 16);
     const name = `${offer.name} – ${nick}`;
@@ -164,6 +174,11 @@ function create(deps) {
 
   /** Credits a subscription's paid invoice (once) and tells the team. */
   function creditOne(sub, inv) {
+    if (mustWait(sub.gives)) {
+      sub.waiting = true; // recheck reads it back from Stripe in the next round
+      store.saveOffers();
+      return null;
+    }
     const out = offers.creditInvoice(sub, inv, { give, until });
     if (!out) return null;
     const price = `${codes.money(Number(inv.amount_paid) || sub.amount, sub.currency)} / miesiąc`;
@@ -179,6 +194,7 @@ function create(deps) {
     const wasCancel = Boolean(sub.cancelAt);
     const wasLive = offers.live(sub);
     offers.applyStripeSub(sub, stripeSub, now);
+    delete sub.waiting; // (creditOne puts it back when it still has to wait)
     let credited = 0;
     for (const inv of [...invoices].sort((a, b) => (a.created ?? 0) - (b.created ?? 0))) if (creditOne(sub, inv)) credited += 1;
     if (wasLive && !offers.live(sub)) log(`🔕 Subskrypcja **${sub.name}** zakończona (konto \`${sub.nick}\`) – opłaconych miesięcy: ${sub.payments ?? 0}`);
@@ -190,6 +206,12 @@ function create(deps) {
   async function afterPaid(order, session) {
     if (order?.kind !== 'offer') return;
     if (!order.offer?.monthly) {
+      if (mustWait(order.offer?.gives)) {
+        store.updateOrder(order.id, { offer: { ...order.offer, waiting: true } });
+        console.warn(`[web] oferta ${order.id}: bot nie zna jeszcze swojego serwera Discord – wydam ją, gdy się połączy.`);
+        return;
+      }
+      if (order.offer?.waiting) store.updateOrder(order.id, { offer: { ...order.offer, waiting: undefined } });
       const out = offers.creditOrder(order, { give });
       if (out) log(`🎁 Oferta **${order.offer.name}** kupiona w launcherze za ${codes.money(order.amount, order.currency)} (konto \`${order.offer.nick}\`)${order.promo?.code ? ` · kod ${order.promo.code}` : ''}${handedText(out)}`);
       return;
@@ -249,10 +271,12 @@ function create(deps) {
 
   /** Without any webhook: the running subscriptions that are due are read back from Stripe. → invoices credited */
   async function recheck(now = Date.now()) {
+    // paid offers that waited for the bot to know its server (mustWait)
+    for (const order of store.allOrders().filter((o) => o.kind === 'offer' && o.status === 'paid' && o.offer?.waiting)) await afterPaid(order);
     if (!deps.paymentsReady()) return 0;
     const due = offers
       .allSubs()
-      .filter((s) => offers.live(s) && now - (s.checkedAt ?? 0) >= (s.periodEnd && now >= s.periodEnd - 5 * 60_000 ? DUE_EVERY_MS : IDLE_EVERY_MS))
+      .filter((s) => (s.waiting && !mustWait(s.gives)) || (offers.live(s) && now - (s.checkedAt ?? 0) >= (s.periodEnd && now >= s.periodEnd - 5 * 60_000 ? DUE_EVERY_MS : IDLE_EVERY_MS)))
       .slice(0, PER_ROUND);
     let credited = 0;
     for (const sub of due) {
@@ -287,7 +311,7 @@ function create(deps) {
       stripeSub = await stripe.setCancelAtPeriodEnd(sub.id, cancel);
     } catch (err) {
       console.warn(`[web] subskrypcja ${sub.id}:`, err.message);
-      throw problem(502, 'Stripe teraz nie odpowiada – spróbuj ponownie za chwilę.');
+      throw problem(409, 'Stripe teraz nie odpowiada – spróbuj ponownie za chwilę.');
     }
     sub.quietUntil = Date.now() + 10 * 60_000; // Stripe's own notice of this change says nothing more to the team
     offers.applyStripeSub(sub, stripeSub);
@@ -317,7 +341,7 @@ function create(deps) {
       stripeSub = await stripe.cancelSubscription(sub.id);
     } catch (err) {
       console.warn(`[web] subskrypcja ${sub.id}:`, err.message);
-      throw problem(502, 'Stripe teraz nie odpowiada – spróbuj ponownie za chwilę.');
+      throw problem(409, 'Stripe teraz nie odpowiada – spróbuj ponownie za chwilę.');
     }
     sub.quietUntil = Date.now() + 10 * 60_000;
     offers.applyStripeSub(sub, { ...stripeSub, status: 'canceled' });

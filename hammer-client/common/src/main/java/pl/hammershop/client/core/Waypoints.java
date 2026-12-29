@@ -70,6 +70,7 @@ public final class Waypoints {
             }
         } catch (Exception e) {
             Log.warn("Nie udało się wczytać waypointów – zaczynam od pustej listy", e);
+            Json.keepBroken(file); // the next save would replace it for good
         }
     }
 

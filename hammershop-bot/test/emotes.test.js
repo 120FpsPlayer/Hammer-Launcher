@@ -240,20 +240,26 @@ test('POST emote: 401 without a session, 403 without Hammer+ (stopping still wor
   assert.match(preflight.headers.get('access-control-allow-headers'), /x-hammer-session/);
 });
 
-test('POST emote: one change per 1.2 s per account (a start or a stop) – and a limit per address', async () => {
+test('POST emote: a start 1.2 s after the last start or stop at the soonest, a stop always – and a limit per address', async () => {
   reset();
   const a = player();
   assert.equal(launcher.EMOTE_GAP_MS, 1200);
   assert.equal((await a.emote('wave')).status, 200);
   isError(await a.emote('dance'), 429, /Zwolnij trochę/);
-  isError(await a.emote(null), 429, /Zwolnij trochę/); // a stop is a change too
   assert.equal((await emotes(a.mc)).body.emotes[a.mc].emote, 'wave', 'the refused change changed nothing');
   await later(900, async () => isError(await a.emote('dance'), 429, /Zwolnij/));
   await later(1250, async () => assert.equal((await a.emote('dance')).status, 200));
-  await later(1400, async () => isError(await a.emote(null), 429, /Zwolnij/));
-  await later(2500, async () => {
+  // Stopped a moment after it started (the player walked off): taken at once, nobody sees them dance on.
+  await later(1400, async () => {
     assert.equal((await a.emote(null)).status, 200);
     assert.deepEqual((await emotes(a.mc)).body.emotes, {});
+    // stopping again and again does not open the gap for the next start
+    assert.equal((await a.emote(null)).status, 200);
+    isError(await a.emote('wave'), 429, /Zwolnij/);
+  });
+  await later(2700, async () => {
+    assert.equal((await a.emote('wave')).status, 200);
+    assert.equal((await emotes(a.mc)).body.emotes[a.mc].emote, 'wave');
   });
   // Another account is not slowed down by this one.
   const b = player();

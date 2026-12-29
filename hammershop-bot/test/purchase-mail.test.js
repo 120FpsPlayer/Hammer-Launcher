@@ -232,10 +232,10 @@ test('the buyer gets the confirmation with the code (HTML + text) at the address
   assert.deepEqual([icon.type, icon.cid], ['image/png', '<logo>']);
   assert.ok(icon.data.subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex')), 'a real PNG');
   assert.match(html.text, /<img src="cid:logo" width="44" height="44" alt=""/);
-  for (const line of ['Dziękujemy za zakup Hammer+!', `\n\n${code}\n\n`, 'Plan: Hammer+ na 30 dni', 'Konto Minecraft: Steve', 'Ważny: do ', `Numer zamówienia: ${orderId}`, 'Zapłacono: 14,99 PLN · płatność online', '1. Otwórz Hammer Launcher i wejdź w zakładkę Hammer+.', '2. Kliknij „Mam kod” i wklej kod.', '3. Kliknij „Aktywuj” – gotowe.', 'Kod działa tylko na koncie Minecraft Steve.', `${base}/hammer-plus`, `Otwórz ticket „Hammer+ i płatności” na naszym Discordzie (${env.web.invite})`, ADDRESS]) {
+  for (const line of ['Dziękujemy za zakup Hammer+!', `\n\n${code}\n\n`, 'Plan: Hammer+ na 30 dni', 'Konto Minecraft: Steve', 'Ważny: do ', `Numer zamówienia: ${orderId}`, 'Zapłacono: 14,99 PLN · płatność online', '1. Otwórz Hammer Launcher i wejdź w Sklep → „Hammer+ i młotki”.', '2. Wklej kod w polu „Mam kod”.', '3. Kliknij „Użyj kodu” – gotowe.', 'Kod działa tylko na koncie Minecraft Steve.', `${base}/hammer-plus`, `Otwórz ticket „Hammer+ i płatności” na naszym Discordzie (${env.web.invite})`, ADDRESS]) {
     assert.ok(text.text.includes(line), `${line}\n---\n${text.text}`);
   }
-  for (const piece of ['Dziękujemy za zakup!', code, 'Hammer+ na 30 dni', 'Steve', orderId, '„Mam kod”', '„Aktywuj”', `href="${base}/hammer-plus"`, `href="${env.web.invite}"`, `href="mailto:${ADDRESS}"`, 'Hammer+ i płatności', 'Hammer<span style="color:#ff9a3c;">Launcher</span>']) {
+  for (const piece of ['Dziękujemy za zakup!', code, 'Hammer+ na 30 dni', 'Steve', orderId, '„Mam kod”', '„Użyj kodu”', `href="${base}/hammer-plus"`, `href="${env.web.invite}"`, `href="mailto:${ADDRESS}"`, 'Hammer+ i płatności', 'Hammer<span style="color:#ff9a3c;">Launcher</span>']) {
     assert.ok(html.text.includes(piece), `${piece}\n---\n${html.text.slice(0, 400)}`);
   }
   // Gmail-safe: inline styles only, nothing loaded from anywhere, no scripts.
@@ -475,7 +475,7 @@ test('„Dziękujemy za zakup!” in a browser: the code big with „Kopiuj kod�
       assert.equal(plus.verify(code).mc, MC.Steve);
       assert.equal(await tab.locator('#thanks-h').textContent(), 'Dziękujemy za zakup!');
       assert.deepEqual(await tab.locator('.thanks-facts dd').allTextContents(), ['Hammer+ na 30 dni', 'Steve', `do ${new Date(webStore.getOrder(orderId).plus.exp * 1000).toLocaleDateString('pl-PL')}`]);
-      assert.deepEqual(await tab.locator('.thanks-steps li').allTextContents(), ['Otwórz Hammer Launcher → Hammer+', 'Kliknij „Mam kod” i wklej kod', 'Kliknij „Aktywuj” – gotowe!']);
+      assert.deepEqual(await tab.locator('.thanks-steps li').allTextContents(), ['Otwórz Hammer Launcher → Sklep → „Hammer+ i młotki”', 'Wklej kod w polu „Mam kod”', 'Kliknij „Użyj kodu” – gotowe!']);
       assert.match(await tab.locator('.thanks-note').textContent(), /Kod działa tylko na koncie Steve\. (Kod wysłaliśmy też w wiadomości prywatnej na Discordzie i na e[-\u2011]mail|Kod wysłaliśmy też w wiadomości prywatnej na Discordzie, a e[-\u2011]mail z kodem jest w drodze na) ja\*\*\*@gmail\.com\./);
       assert.equal(await tab.evaluate(() => document.activeElement.textContent), 'Kopiuj kod', 'the copy button has the focus');
       assert.equal(await fits(), true, `fits at ${viewport.width}`);

@@ -124,13 +124,14 @@
   ];
   function languageRow() {
     const change = async (value) => {
-      if (!(await attempt(() => state.setSettings({ language: value })))) return;
+      if (!(await attempt(() => state.setSettings({ language: value })))) return false;
       const next = await attempt(() => api.i18n.load());
-      if (!next) return;
+      if (!next) return true;
       window.HS_I18N.use(next.lang, next.dict);
       HS.refreshView();
+      return true;
     };
-    return row('Język / Language', 'Język launchera. Automatycznie: polski, gdy system jest po polsku – w pozostałych przypadkach angielski.', HS.select(LANGUAGES, state.settings.language ?? 'auto', change));
+    return row('Język / Language', 'Język launchera. Automatycznie: polski, gdy system jest po polsku – w pozostałych przypadkach angielski.', HS.saved(HS.select(LANGUAGES, state.settings.language ?? 'auto'), change));
   }
 
   /* ── Motyw launchera (Hammer+): the themes as tiles with a live preview, and the „Ruchome tło” switch ── */
@@ -167,8 +168,8 @@
       h('div.set-row', h('div.txt', h('b', 'Motyw', on ? null : HS.plusUi.lockChip()), h('small', 'Kolory całego launchera i ruchome tło za wszystkimi stronami. „Domyślny” to zwykły wygląd z Twoim kolorem.'))),
       h('div.theme-grid', T.THEMES.map(tile)),
       seasonRow(chosen, redraw),
-      row('Ruchome tło', 'Tło idzie za myszką, unoszą się iskry i cząsteczki motywu. Tło stoi też samo, gdy grasz, gdy okno jest schowane i gdy system ma ograniczone animacje.', HS.toggle(state.settings.themeMotion !== false, (v) => attempt(() => state.setSettings({ themeMotion: v })))),
-      row('Rozmycie szkła', 'Matowe szkło na kartach i menu. Wyłącz na słabym komputerze – launcher będzie lżejszy, a wygląd prawie ten sam.', HS.toggle(state.settings.glassBlur !== false, (v) => attempt(() => state.setSettings({ glassBlur: v })))),
+      row('Ruchome tło', 'Tło idzie za myszką, unoszą się iskry i cząsteczki motywu. Tło stoi też samo, gdy grasz, gdy okno jest schowane i gdy system ma ograniczone animacje.', HS.saved(HS.toggle(state.settings.themeMotion !== false), (v) => attempt(() => state.setSettings({ themeMotion: v })))),
+      row('Rozmycie szkła', 'Matowe szkło na kartach i menu. Wyłącz na słabym komputerze – launcher będzie lżejszy, a wygląd prawie ten sam.', HS.saved(HS.toggle(state.settings.glassBlur !== false), (v) => attempt(() => state.setSettings({ glassBlur: v })))),
     ];
   }
 
@@ -416,7 +417,13 @@
     const card = h('section.card.sound-card');
     const volVal = h('b.go-value');
     const vol = HS.range(h('input', { type: 'range', min: 0, max: 100, step: 5, 'aria-label': 'Głośność muzyki', style: { width: '170px' } }));
-    const saveVol = HS.debounce(() => set({ musicVolume: Number(vol.value) }), 180);
+    /** The slider as it is saved. */
+    const showVol = () => {
+      vol.value = state.settings.musicVolume ?? 25;
+      volVal.textContent = `${vol.value}%`;
+      vol.style.setProperty('--p', `${vol.value}%`);
+    };
+    const saveVol = HS.debounce(async () => (await set({ musicVolume: Number(vol.value) })) || showVol(), 180); // (heard while it is dragged)
     vol.addEventListener('input', () => {
       volVal.textContent = `${vol.value}%`;
       saveVol();
@@ -426,11 +433,7 @@
       const s = state.settings;
       const muted = s.soundMuted === true;
       // the slider follows a change from elsewhere – not while the player drags it
-      if (document.activeElement !== vol) {
-        vol.value = s.musicVolume ?? 25;
-        volVal.textContent = `${vol.value}%`;
-        vol.style.setProperty('--p', `${vol.value}%`);
-      }
+      if (document.activeElement !== vol) showVol();
       vol.disabled = s.musicOn === false;
       // the rows are drawn again only when a switch changed (a redraw would drop the slider out of the player's hand)
       const look = JSON.stringify([muted, s.musicOn, s.uiSounds, s.friendNotify, s.giftNotify, s.chatNotify, s.chatPreview]);
@@ -440,17 +443,17 @@
         card,
         h('div.card-head', icon('volume'), h('h2.grow', 'Dźwięk i powiadomienia'), muted ? HS.chip('Wyciszony', 'warn', 'volume-off') : null),
         muted ? h('div.sound-muted', icon('volume-off'), h('span.grow', 'Dźwięk jest wyciszony głośnikiem na górnym pasku.'), h('button.btn.sm.primary', { type: 'button', onclick: () => set({ soundMuted: false }) }, icon('volume'), 'Włącz dźwięk')) : null,
-        row('Muzyka w launcherze', 'Spokojna muzyka zrobiona dla Hammer Launchera. Cichnie, gdy grasz, i gdy okno jest schowane.', HS.toggle(s.musicOn !== false, (v) => set({ musicOn: v }))),
+        row('Muzyka w launcherze', 'Spokojna muzyka zrobiona dla Hammer Launchera. Cichnie, gdy grasz, i gdy okno jest schowane.', HS.saved(HS.toggle(s.musicOn !== false), (v) => set({ musicOn: v }))),
         row('Głośność muzyki', 'Jak głośno gra muzyka launchera.', h('div.row', vol, volVal)),
-        row('Dźwięki przycisków', 'Ciche kliknięcia i delikatny dźwięk przy dużych przyciskach.', HS.toggle(s.uiSounds !== false, (v) => set({ uiSounds: v }))),
+        row('Dźwięki przycisków', 'Ciche kliknięcia i delikatny dźwięk przy dużych przyciskach.', HS.saved(HS.toggle(s.uiSounds !== false), (v) => set({ uiSounds: v }))),
         row(
           'Znajomy wszedł do gry',
           'Okienko w rogu ekranu z cichym dźwiękiem, gdy ktoś ze znajomych zacznie grać – także nad grą na pełnym ekranie (np. CS), bez zabierania jej myszki. Najwyżej raz na kilka minut od jednej osoby. Launcher musi działać w tle (zasobnik obok zegara).',
-          HS.toggle(s.friendNotify !== false, (v) => set({ friendNotify: v })),
+          HS.saved(HS.toggle(s.friendNotify !== false), (v) => set({ friendNotify: v })),
         ),
-        row('Prezent od Hammer Launchera', 'Okienko w rogu ekranu, gdy dostaniesz prezent: rzecz, młotki albo Hammer+ – także nad grą. Bez niego prezent i tak będzie na Twoim koncie.', HS.toggle(s.giftNotify !== false, (v) => set({ giftNotify: v }))),
-        row('Nowa wiadomość na czacie', 'Okienko w rogu ekranu, gdy napisze do Ciebie znajomy albo ktoś z grupy. W grze z Hammer Client pokazuje ją sama gra. Pojedynczą rozmowę wyciszysz w Czacie.', HS.toggle(s.chatNotify !== false, (v) => set({ chatNotify: v }))),
-        s.chatNotify !== false ? row('Pokazuj treść wiadomości', 'Wyłącz, a powiadomienie powie tylko, kto napisał – przydatne, gdy nagrywasz albo streamujesz.', HS.toggle(s.chatPreview !== false, (v) => set({ chatPreview: v }))) : null,
+        row('Prezent od Hammer Launchera', 'Okienko w rogu ekranu, gdy dostaniesz prezent: rzecz, młotki albo Hammer+ – także nad grą. Bez niego prezent i tak będzie na Twoim koncie.', HS.saved(HS.toggle(s.giftNotify !== false), (v) => set({ giftNotify: v }))),
+        row('Nowa wiadomość na czacie', 'Okienko w rogu ekranu, gdy napisze do Ciebie znajomy albo ktoś z grupy. W grze z Hammer Client pokazuje ją sama gra. Pojedynczą rozmowę wyciszysz w Czacie.', HS.saved(HS.toggle(s.chatNotify !== false), (v) => set({ chatNotify: v }))),
+        s.chatNotify !== false ? row('Pokazuj treść wiadomości', 'Wyłącz, a powiadomienie powie tylko, kto napisał – przydatne, gdy nagrywasz albo streamujesz.', HS.saved(HS.toggle(s.chatPreview !== false), (v) => set({ chatPreview: v }))) : null,
       );
     };
     draw();
@@ -502,9 +505,8 @@
     const res = s().resolution ?? {};
     const w = h('input.input', { type: 'number', min: 640, max: 7680, value: res.width ?? 1280, style: { width: '96px' } });
     const hh = h('input.input', { type: 'number', min: 480, max: 4320, value: res.height ?? 720, style: { width: '96px' } });
-    const saveRes = HS.debounce(() => set({ resolution: { ...s().resolution, width: Number(w.value), height: Number(hh.value) } }), 500);
-    w.oninput = saveRes;
-    hh.oninput = saveRes;
+    // (the launcher keeps the window between 640×480 and 7680×4320 – the field shows what it saved, not the 100 that was typed)
+    for (const [input, key] of [[w, 'width'], [hh, 'height']]) HS.saved(input, async (n) => (await set({ resolution: { ...s().resolution, [key]: n } }))?.resolution?.[key]);
 
     const ramVal = h('b', { style: { minWidth: '64px', textAlign: 'right' } });
     const ram = HS.range(h('input', { type: 'range', min: 1024, max: 16384, step: 512, value: s().memoryMb ?? 4096, style: { width: '170px' } }));
@@ -512,7 +514,13 @@
     ram.addEventListener('input', () => {
       ramVal.textContent = fmt.mb(Number(ram.value));
     });
-    ram.addEventListener('change', () => set({ memoryMb: Number(ram.value) }).then(showRam));
+    HS.saved(ram, (mb) => set({ memoryMb: mb }));
+    const autoRam = HS.saved(HS.toggle(s().memoryMb == null), async (v) => {
+      const ok = await set({ memoryMb: v ? null : Number(ram.value) });
+      ram.disabled = s().memoryMb == null;
+      showRam();
+      return ok;
+    });
 
     const javaInput = h('input.input', { value: s().javaPath ?? '', placeholder: 'Automatycznie (zalecane)', style: { width: '260px' }, onchange: (e) => set({ javaPath: e.target.value }) });
 
@@ -520,8 +528,8 @@
     const filesCard = h(
       'section.card',
       h('div.card-head', icon('download'), h('h2', 'Pobieranie i pliki')),
-      row('Równoległe pobierania', 'Więcej = szybciej na dobrym łączu.', HS.select([4, 8, 16, 32, 48].map((n) => ({ value: n, label: `${n}` })), s().concurrentDownloads, (v) => set({ concurrentDownloads: Number(v) }))),
-      row('Sprawdzaj aktualizacje modów w tle', 'Przy starcie launchera i co 6 godzin. O nowych wersjach powie ekran Graj i znaczek przy instancji – nic nie instaluje się samo.', HS.toggle(s().modUpdateCheck !== false, (v) => set({ modUpdateCheck: v }))),
+      row('Równoległe pobierania', 'Więcej = szybciej na dobrym łączu.', HS.saved(HS.select([4, 8, 16, 32, 48].map((n) => ({ value: n, label: `${n}` })), s().concurrentDownloads), (v) => set({ concurrentDownloads: Number(v) }))),
+      row('Sprawdzaj aktualizacje modów w tle', 'Przy starcie launchera i co 6 godzin. O nowych wersjach powie ekran Graj i znaczek przy instancji – nic nie instaluje się samo.', HS.saved(HS.toggle(s().modUpdateCheck !== false), (v) => set({ modUpdateCheck: v }))),
       row('Folder launchera', state.info?.root ?? '', h('button.btn', { onclick: () => attempt(() => api.app.openFolder(null)) }, icon('folder'), 'Otwórz')),
     );
     let alive = true;
@@ -529,7 +537,7 @@
       .shareInfo()
       .then((info) => {
         if (!alive || !info?.available) return;
-        filesCard.append(row('Pytaj przed udostępnieniem zrzutu ekranu', `„Udostępnij link” w Galerii wysyła zrzut do zewnętrznego serwisu (${info.service}). Launcher najpierw wyjaśnia, co to znaczy, i pyta o zgodę.`, HS.toggle(s().screenshotShareAsk !== false, (v) => set({ screenshotShareAsk: v }))));
+        filesCard.append(row('Pytaj przed udostępnieniem zrzutu ekranu', `„Udostępnij link” w Galerii wysyła zrzut do zewnętrznego serwisu (${info.service}). Launcher najpierw wyjaśnia, co to znaczy, i pyta o zgodę.`, HS.saved(HS.toggle(s().screenshotShareAsk !== false), (v) => set({ screenshotShareAsk: v }))));
       })
       .catch(() => {});
     // „O launcherze” in a beta build: one quiet line with the way to our Discord (the invitation the launcher already knows).
@@ -545,16 +553,16 @@
       'section.card',
       h('div.card-head', icon('monitor'), h('h2', 'Gra')),
       row('Rozdzielczość okna', 'Rozmiar okna gry przy starcie.', h('div.row', w, h('span.dim', '×'), hh)),
-      row('Pełny ekran', 'Uruchamiaj grę od razu na pełnym ekranie.', HS.toggle(res.fullscreen, (v) => set({ resolution: { ...s().resolution, fullscreen: v } }))),
-      row('Po uruchomieniu gry', 'Ukryty launcher czeka w zasobniku obok zegara i wraca po wyjściu z gry.', HS.select([{ value: 'hide', label: 'Ukryj do zasobnika' }, { value: 'minimize', label: 'Zminimalizuj' }, { value: 'keep', label: 'Zostaw otwarty' }], s().afterLaunch, (v) => set({ afterLaunch: v }))),
-      row('Zamknij launcher po wyjściu z gry', 'Gdy wyjdziesz z gry, launcher zamknie się sam – nie zostanie w tle.', HS.toggle(s().closeOnExit, (v) => set({ closeOnExit: v }))),
-      row('Wersje snapshot', 'Pokazuj testowe wersje Minecrafta przy tworzeniu instancji.', HS.toggle(s().showSnapshots, (v) => set({ showSnapshots: v }))),
-      row('Status w Discordzie', 'Pokaż znajomym, że grasz przez Hammer Launcher.', HS.toggle(s().discordRpc, (v) => set({ discordRpc: v }))),
-      row('Muzyka w grze', 'Hammer Client pokazuje w grze piosenkę, która leci na Twoim komputerze (Spotify, YouTube, Apple Music…), i jej tekst. Launcher pyta o nią Windowsa tylko wtedy, gdy grasz. Do internetu wychodzą tylko tytuł, wykonawca, album i długość piosenki – żeby znaleźć tekst w bibliotece lrclib.net.', HS.toggle(s().musicInGame !== false, (v) => set({ musicInGame: v }))),
-      row('Serwer specjalny na liście', 'Serwer partnera Hammer Launchera (ten w złotym polu) dopisuje się raz do listy serwerów w grze. Usunięty stamtąd sam nie wraca.', HS.toggle(s().specialServers !== false, (v) => set({ specialServers: v }))),
-      row('Tryb laptopa', 'Gdy laptop działa na baterii, gra dostaje lżejszą grafikę (limit FPS, mniejszy zasięg widzenia), a na zasilaczu wracają Twoje ustawienia. Wyłączony: launcher niczego nie zmienia, a Twoje ustawienia wracają od razu – także w otwartej grze.', HS.toggle(s().laptopMode !== false, (v) => set({ laptopMode: v }))),
-      row('Moc trybu laptopa', 'Ile launcher oszczędza na baterii: Lekki – do 60 FPS, Oszczędny – do 40 FPS i bez shaderów, Maks. bateria – do 30 FPS, najkrótszy zasięg widzenia i bez shaderów.', HS.select([{ value: 'light', label: 'Lekki (do 60 FPS)' }, { value: 'saver', label: 'Oszczędny (do 40 FPS)' }, { value: 'max', label: 'Maks. bateria (do 30 FPS)' }], s().laptopLevel ?? 'light', (v) => set({ laptopLevel: v }))),
-      row('Podsumowanie po grze', 'Po wyjściu z gry ekran Graj pokazuje, ile trwała sesja, łączny czas w instancji i zrobione zrzuty ekranu.', HS.toggle(s().playSummary !== false, (v) => set({ playSummary: v }))),
+      row('Pełny ekran', 'Uruchamiaj grę od razu na pełnym ekranie.', HS.saved(HS.toggle(res.fullscreen), (v) => set({ resolution: { ...s().resolution, fullscreen: v } }))),
+      row('Po uruchomieniu gry', 'Ukryty launcher czeka w zasobniku obok zegara i wraca po wyjściu z gry.', HS.saved(HS.select([{ value: 'hide', label: 'Ukryj do zasobnika' }, { value: 'minimize', label: 'Zminimalizuj' }, { value: 'keep', label: 'Zostaw otwarty' }], s().afterLaunch), (v) => set({ afterLaunch: v }))),
+      row('Zamknij launcher po wyjściu z gry', 'Gdy wyjdziesz z gry, launcher zamknie się sam – nie zostanie w tle.', HS.saved(HS.toggle(s().closeOnExit), (v) => set({ closeOnExit: v }))),
+      row('Wersje snapshot', 'Pokazuj testowe wersje Minecrafta przy tworzeniu instancji.', HS.saved(HS.toggle(s().showSnapshots), (v) => set({ showSnapshots: v }))),
+      row('Status w Discordzie', 'Pokaż znajomym, że grasz przez Hammer Launcher.', HS.saved(HS.toggle(s().discordRpc), (v) => set({ discordRpc: v }))),
+      row('Muzyka w grze', 'Hammer Client pokazuje w grze piosenkę, która leci na Twoim komputerze (Spotify, YouTube, Apple Music…), i jej tekst. Launcher pyta o nią Windowsa tylko wtedy, gdy grasz. Do internetu wychodzą tylko tytuł, wykonawca, album i długość piosenki – żeby znaleźć tekst w bibliotece lrclib.net.', HS.saved(HS.toggle(s().musicInGame !== false), (v) => set({ musicInGame: v }))),
+      row('Serwer specjalny na liście', 'Serwer partnera Hammer Launchera (ten w złotym polu) dopisuje się raz do listy serwerów w grze. Usunięty stamtąd sam nie wraca.', HS.saved(HS.toggle(s().specialServers !== false), (v) => set({ specialServers: v }))),
+      row('Tryb laptopa', 'Gdy laptop działa na baterii, gra dostaje lżejszą grafikę (limit FPS, mniejszy zasięg widzenia), a na zasilaczu wracają Twoje ustawienia. Wyłączony: launcher niczego nie zmienia, a Twoje ustawienia wracają od razu – także w otwartej grze.', HS.saved(HS.toggle(s().laptopMode !== false), (v) => set({ laptopMode: v }))),
+      row('Moc trybu laptopa', 'Ile launcher oszczędza na baterii: Lekki – do 60 FPS, Oszczędny – do 40 FPS i bez shaderów, Maks. bateria – do 30 FPS, najkrótszy zasięg widzenia i bez shaderów.', HS.saved(HS.select([{ value: 'light', label: 'Lekki (do 60 FPS)' }, { value: 'saver', label: 'Oszczędny (do 40 FPS)' }, { value: 'max', label: 'Maks. bateria (do 30 FPS)' }], s().laptopLevel ?? 'light'), (v) => set({ laptopLevel: v }))),
+      row('Podsumowanie po grze', 'Po wyjściu z gry ekran Graj pokazuje, ile trwała sesja, łączny czas w instancji i zrobione zrzuty ekranu.', HS.saved(HS.toggle(s().playSummary !== false), (v) => set({ playSummary: v }))),
     );
     const javaCard = h(
       'section.card',
@@ -564,13 +572,13 @@
         'Automatycznie launcher dobiera RAM do komputera i liczby modów.',
         h(
           'div.row',
-          HS.toggle(s().memoryMb == null, (v) => set({ memoryMb: v ? null : Number(ram.value) }).then(() => ((ram.disabled = v), showRam()))),
+          autoRam,
           h('span.dim', { style: { fontSize: '12px' } }, 'auto'),
           ram,
           ramVal,
         ),
       ),
-      row('Domyślne flagi Javy', 'Launcher dopasowuje je do Javy każdej instancji (8, 17, 21 albo 25).', HS.select([{ value: 'recommended', label: 'Zalecane (G1GC)' }, { value: 'zgc', label: 'ZGC – mniej przycięć (Java 21+)' }, { value: 'vanilla', label: 'Domyślne Mojang' }, { value: 'custom', label: 'Własne' }], s().jvmPreset, (v) => set({ jvmPreset: v }))),
+      row('Domyślne flagi Javy', 'Launcher dopasowuje je do Javy każdej instancji (8, 17, 21 albo 25).', HS.saved(HS.select([{ value: 'recommended', label: 'Zalecane (G1GC)' }, { value: 'zgc', label: 'ZGC – mniej przycięć (Java 21+)' }, { value: 'vanilla', label: 'Domyślne Mojang' }, { value: 'custom', label: 'Własne' }], s().jvmPreset), (v) => set({ jvmPreset: v }))),
       row('Własne argumenty Javy', 'Używane przy flagach „Własne”.', jvmArgs),
       row('Własna Java', 'Zostaw puste – launcher pobierze właściwą Javę dla każdej wersji.', javaInput),
     );

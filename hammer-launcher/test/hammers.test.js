@@ -232,7 +232,7 @@ test('hammers: buying asks for the held items again and tells the running game',
   const { hammers, site, seen } = setup();
   await hammers.refresh();
   const res = await hammers.buy('item/c0ffee1234');
-  assert.deepEqual(site.calls.at(-1), { method: 'POST', pathname: '/shop/buy', json: { key: 'item/c0ffee1234' } });
+  assert.deepEqual(site.calls.at(-1), { method: 'POST', pathname: '/shop/buy', json: { key: 'item/c0ffee1234', price: 1200 } });
   assert.deepEqual(res.bought, { key: 'item/c0ffee1234', name: 'Peleryna Kowala', price: 1200, hammers: 450, n: 64 });
   assert.equal(res.shop.hammers, 450);
   assert.equal(res.shop.catalogue.find((e) => e.key === 'item/c0ffee1234').owned, true);
@@ -243,6 +243,35 @@ test('hammers: buying asks for the held items again and tells the running game',
   const asked = site.calls.length;
   for (const bad of ['', 'wings/../x', 'item/xyz', 'admin', null, 5, 'sky/' + 'a'.repeat(40)]) await assert.rejects(() => hammers.buy(bad), /Tej rzeczy nie ma już w sklepie/);
   assert.equal(site.calls.length, asked);
+});
+
+test('hammers: the price the player saw goes along – when the website asks another one, nothing is bought and the Sklep is loaded anew', async () => {
+  const { hammers, site, seen } = setup();
+  await hammers.refresh();
+  const { call } = site;
+  const refusing = createHammers({
+    call: async (method, pathname, json) => {
+      if (pathname !== '/shop/buy') return call(method, pathname, json);
+      site.calls.push({ method, pathname, json });
+      throw Object.assign(new Error('Cena się zmieniła: 800 🔨 zamiast 560. Nic nie zostało pobrane.'), { status: 409 });
+    },
+    account: () => ACCOUNT,
+    emit: (channel, payload) => seen.emitted.push([channel, payload]),
+  });
+  await refusing.refresh();
+  const { was, deal, ...plain } = FOX; // midnight: the deal is over
+  site.shop = { ...site.shop, deal: null, catalogue: [WINGS, { ...plain, price: was }, FLAME] };
+  await assert.rejects(refusing.buy('pet/fox'), /Cena się zmieniła/);
+  assert.deepEqual(site.calls.slice(-2).map((c) => [c.pathname, c.json]), [['/shop/buy', { key: 'pet/fox', price: 560 }], ['/shop', undefined]]);
+  assert.equal(refusing.state().catalogue.find((e) => e.key === 'pet/fox').price, 800);
+  assert.equal(seen.emitted.at(-1)[0], 'hammers:update', 'the window shows the new price');
+  await assert.rejects(refusing.buy('pet/fox', 640), /Cena się zmieniła/);
+  assert.equal(site.calls.at(-2).json.price, 640, 'the price in the window, when it says one');
+});
+
+test('hammers: every thing of a big Sklep is on the shelves', () => {
+  const many = Array.from({ length: 620 }, (_, i) => ({ ...WINGS, key: `wings/w${i}`, id: `w${i}` }));
+  assert.equal(cleanState(shopOf({ catalogue: many })).catalogue.length, 620);
 });
 
 test('hammers: a purchase still counts when the items or the game cannot be told', async () => {

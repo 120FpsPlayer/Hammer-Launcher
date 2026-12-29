@@ -7,8 +7,8 @@
  *   { v: 1,
  *     launcher:  { accent, accentColor, heroStyle, theme, themeMotion,  the launcher's look,
  *                  hammerCape, capeDesign, capeOn, lastMojangCape,      the cape
- *                  cosmeticWings, cosmeticHalo, cosmeticHat,            and the cosmetics Hammer Client draws
- *                  cosmeticPet },
+ *                  cosmeticWings, cosmeticHalo, cosmeticHat,            and everything Hammer Client draws on the player:
+ *                  cosmeticPet, cosmeticShirt, cosmeticSword … },       cosmetics, clothes, item skins, the title, the entrance
  *     instances: { "<instance name>": { servers: [{ name, address }],  the server list
  *                                       hud: { … } } } }               config/hammerclient.json (the mod's HUD layout)
  *
@@ -27,6 +27,7 @@ const { readJson, writeJson } = require('./store');
 const serverList = require('./servers');
 const { MAX_BODY } = require('./shopapi');
 const { PLUS_ONLY } = require('./settings');
+const { KEYS } = require('./cosmetics');
 
 const VERSION = 1;
 const MAX_DOC = MAX_BODY - 6 * 1024; // room for the envelope around the document
@@ -36,7 +37,8 @@ const HUD_FILE = path.join('config', 'hammerclient.json');
 // that is not in a copy is left as it is here, so an older launcher's copy never resets the rest. The cape and
 // the cosmetics are launcher settings (the shop only gets a copy of them to show other players), so a second computer
 // wears the same instead of telling the shop "none" at its next start.
-const LOOK = { accent: 'string', accentColor: 'string', heroStyle: 'string', theme: 'string', themeMotion: 'boolean', hammerCape: 'string', capeDesign: 'string', capeOn: 'boolean', lastMojangCape: 'string', cosmeticWings: 'string', cosmeticHalo: 'boolean', cosmeticHaloStyle: 'string', cosmeticHat: 'string', cosmeticPet: 'string' };
+// (every slot of the wardrobe by itself, from the list the launcher wears by: a new slot travels without a word here)
+const LOOK = { accent: 'string', accentColor: 'string', heroStyle: 'string', theme: 'string', themeMotion: 'boolean', hammerCape: 'string', capeDesign: 'string', capeOn: 'boolean', lastMojangCape: 'string', ...Object.fromEntries(Object.values(KEYS).map((key) => [key, 'string'])), cosmeticHalo: 'boolean', cosmeticHaloStyle: 'string' };
 const LOOK_KEYS = Object.keys(LOOK);
 
 const isObject = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
@@ -48,6 +50,11 @@ function canonical(value) {
   return JSON.stringify(value ?? null);
 }
 const same = (a, b) => canonical(a) === canonical(b);
+/**
+ * Nothing changed here since the document agreed on last time? What that one could not say yet (written by an older launcher,
+ * which knew fewer look settings) is no change – a copy taken without them leaves them as they are.
+ */
+const unchanged = (before, mine) => isObject(before) && same(before, isObject(before.launcher) && isObject(mine?.launcher) ? { ...mine, launcher: Object.fromEntries(Object.entries(mine.launcher).filter(([k]) => Object.hasOwn(before.launcher, k))) } : mine);
 
 /** The shop's updatedAt (unix seconds, milliseconds or a date text) as milliseconds – null when it is neither. */
 function toMs(updatedAt) {
@@ -100,12 +107,40 @@ function summarize(doc) {
   return { instances: list.length, servers: list.reduce((sum, i) => sum + (Array.isArray(i.servers) ? i.servers.length : 0), 0) };
 }
 
+// Two settings that only mean something together, and the ones that may always be taken – first, the rest builds on them.
+const TOGETHER = [['cosmeticHaloStyle', 'cosmeticHalo']];
+const FIRST = ['accentColor', 'capeDesign'];
+
+/**
+ * The look of a copy. One thing this account may not wear here (a season's wings the launcher does not know of yet, a thing
+ * the owner took out of the Hammer+ set) must not cost the rest: when the whole is refused, each goes by itself.
+ */
+function takeLook(settings, patch) {
+  try {
+    return settings.set(patch);
+  } catch {
+    const before = settings.get();
+    const pairs = TOGETHER.map((keys) => keys.filter((k) => k in patch));
+    const single = Object.keys(patch).filter((k) => !pairs.flat().includes(k)).sort((a, b) => FIRST.includes(b) - FIRST.includes(a));
+    for (const keys of [...single.map((k) => [k]), ...pairs]) {
+      if (keys.every((k) => patch[k] === before[k])) continue;
+      try {
+        settings.set(Object.fromEntries(keys.map((k) => [k, patch[k]])));
+      } catch {
+        // stays as it is on this computer
+      }
+    }
+    return settings.get();
+  }
+}
+
 /**
  * Makes this computer equal to a document from the cloud. `settings` is the launcher's settings object (get / set).
  * Returns { look (changed), changed: [instance names], skipped: [names of running instances], missing: [names in
  * the copy that are not on this computer] }. Whatever the copy holds is checked like input from the window: a value
  * this launcher does not know (a theme of a newer one) is ignored, and without Hammer+ (`plusActive` false) a
  * Hammer+ look – a theme, an animated background, a paid cape – stays as it is here, like when it is picked by hand.
+ * So does a thing this account may not wear – and everything else is taken all the same.
  */
 function apply(doc, { settings, instances, skip = () => false, plusActive = true }) {
   if (!isObject(doc) || doc.v !== VERSION) throw new Error('Kopia w chmurze pochodzi z nowszego launchera. Zaktualizuj launcher i spróbuj ponownie.');
@@ -114,7 +149,7 @@ function apply(doc, { settings, instances, skip = () => false, plusActive = true
     const before = settings.get();
     const paid = (k, v) => Boolean(PLUS_ONLY[k]) && !PLUS_ONLY[k][0](v);
     const patch = Object.fromEntries(LOOK_KEYS.filter((k) => typeof doc.launcher[k] === LOOK[k] && (plusActive || !paid(k, doc.launcher[k]))).map((k) => [k, doc.launcher[k]]));
-    const after = settings.set(patch);
+    const after = takeLook(settings, patch);
     result.look = LOOK_KEYS.some((k) => after[k] !== before[k]);
   }
   const mine = new Map();
@@ -145,9 +180,10 @@ function apply(doc, { settings, instances, skip = () => false, plusActive = true
 /**
  * The sync itself. `api` is the shop API (getCloud / putCloud), `local(previous)` gives this computer's document,
  * `take(doc)` applies one (the two functions above, bound by services.js). Every call takes the account's code
- * and its Minecraft UUID. A shop that is not online surfaces as ShopError with offline: true.
+ * and its Minecraft UUID. A shop that is not online surfaces as ShopError with offline: true. `ready()` comes before a copy
+ * is applied: what the account holds is asked for first, or this launcher would not know of a thing won on another computer.
  */
-function createCloud({ file, api, local, take, now = () => Date.now() }) {
+function createCloud({ file, api, local, take, ready = async () => {}, now = () => Date.now() }) {
   const load = () => {
     const state = readJson(file, {});
     return isObject(state) && isObject(state.accounts) ? state : { accounts: {} };
@@ -207,6 +243,7 @@ function createCloud({ file, api, local, take, now = () => Date.now() }) {
   async function pull(code, mc) {
     const remote = await api.getCloud(code);
     if (!remote) return { empty: true };
+    await Promise.resolve(ready()).catch(() => null);
     const result = take(remote.data);
     const mine = local(of(mc).doc ?? null);
     const saved = result.skipped?.length ? remember(mc, { doc: mine, at: now(), direction: 'pull' }) : agreed(mc, remote.updatedAt, mine, 'pull');
@@ -227,7 +264,7 @@ function createCloud({ file, api, local, take, now = () => Date.now() }) {
       agreed(mc, remote.updatedAt, mine, entry.direction ?? 'pull');
       return { upToDate: true };
     }
-    if (!entry.doc || !same(entry.doc, mine)) return conflict(remote, mine);
+    if (!unchanged(entry.doc, mine)) return conflict(remote, mine);
     return pull(code, mc);
   }
 

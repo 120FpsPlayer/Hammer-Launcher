@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { EventEmitter } = require('node:events');
-const { uiZoom, keepZoom, startSize, LEAST } = require('../src/main/uizoom');
+const { uiZoom, keepZoom, startSize, leastSize, LEAST } = require('../src/main/uizoom');
 
 test('the usual windows stay as they are, a big one grows – by the smaller side, never more than twice', () => {
   for (const [w, h] of [[1040, 660], [1240, 780], [1366, 768], [1600, 900], [1680, 940], [2560, 900], [1000, 2000]]) assert.equal(uiZoom(w, h), 1, `${w}×${h}`);
@@ -21,10 +21,14 @@ test('the window opens whole on a small laptop and roomy on a bigger screen', ()
   assert.deepEqual(startSize({ width: 1920, height: 1032 }), { width: 1360, height: 820 });
   assert.deepEqual(startSize({ width: 1366, height: 728 }), { width: 1342, height: 704 }, 'a 1366×768 screen with the taskbar');
   assert.deepEqual(startSize({ width: 1280, height: 672 }), { width: 1256, height: 660 }, 'never under the window\'s minimum');
-  assert.deepEqual(startSize({ width: 800, height: 560 }), LEAST);
+  // a scaled small screen (1366×768 at 125 %, 1920×1080 at 175 %): the whole of it, never more
+  assert.deepEqual(startSize({ width: 1093, height: 566 }), { width: 1069, height: 566 });
+  assert.deepEqual([startSize({ width: 1097, height: 569 }).height, leastSize({ width: 1097, height: 569 })], [569, { width: 1040, height: 569 }]);
+  assert.deepEqual([startSize({ width: 800, height: 560 }), leastSize({ width: 800, height: 560 })], [{ width: 800, height: 560 }, { width: 800, height: 560 }]);
+  assert.deepEqual([leastSize({ width: 1920, height: 1032 }), leastSize(null)], [LEAST, LEAST]);
   assert.deepEqual(startSize(null), { width: 1360, height: 820 });
   const main = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'src', 'main', 'main.js'), 'utf8');
-  assert.match(main, new RegExp(`minWidth: ${LEAST.width},\\s+minHeight: ${LEAST.height},`), 'the same minimum as the window has');
+  assert.match(main, /const least = leastSize\(room\);[\s\S]{0,200}minWidth: least\.width,\s+minHeight: least\.height,/, 'the window has that minimum');
 });
 
 test('the zoom follows the window: maximised, back again, a new page; not touched when it is right or the window is gone', () => {
@@ -73,4 +77,14 @@ test('the screen the window stands on decides: moved to another one, the zoom fo
   scale = 1.5;
   win.emit('moved');
   assert.equal(zoom, 0.85);
+});
+
+test('the X while „Mój serwer” runs: the window is only hidden, because Windows tells only windows that it shuts down', () => {
+  const { staysHidden } = require('../src/main/windowlife');
+  const now = { tray: true, server: true, quitting: false, sessionEnding: false };
+  assert.equal(staysHidden(now), true);
+  for (const other of [{ server: false }, { tray: false }, { quitting: true }, { sessionEnding: true }]) assert.equal(staysHidden({ ...now, ...other }), false, JSON.stringify(other));
+  const main = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'src', 'main', 'main.js'), 'utf8');
+  assert.match(main, /win\.on\('close', \(event\) => \{\s+if \(!staysHidden\(/, 'the window asks it');
+  assert.match(main, /win\.on\('session-end'/, 'and hears the end of the session');
 });
