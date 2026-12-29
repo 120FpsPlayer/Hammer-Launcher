@@ -9,6 +9,10 @@ on:
       - 'hammer-launcher/src/main/launch.js'
       - '.github/workflows/zamykanie-gry.yml'
   workflow_dispatch:
+    inputs:
+      only:
+        description: 'screen = tylko „Pełny ekran a inne okna”'
+        default: ''
 
 permissions:
   contents: read
@@ -21,6 +25,7 @@ concurrency:
 jobs:
   versions:
     name: Wersje gry
+    if: inputs.only != 'screen'
     runs-on: ubuntu-latest
     outputs:
       list: ${{ steps.list.outputs.list }}

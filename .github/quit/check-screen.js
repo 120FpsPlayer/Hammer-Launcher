@@ -13,7 +13,7 @@ const path = require('node:path');
 const L = path.join(__dirname, '..', '..', 'hammer-launcher');
 const { createServices } = require(path.join(L, 'src/main/services'));
 const { loadConfig } = require(path.join(L, 'src/main/config'));
-const { launch } = require(path.join(L, 'src/main/launch'));
+const { launch } = require(path.join(L, 'node_modules/@xmcl/core'));
 
 const MC = process.env.MC || '1.21.4';
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'screen-'));
