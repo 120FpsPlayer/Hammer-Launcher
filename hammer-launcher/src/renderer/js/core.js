@@ -727,11 +727,11 @@
     // The button that opened the window would keep the keyboard: Enter or Space would press it again and put the
     // same window on top once more.
     document.activeElement?.blur?.();
-    setTimeout(() => box.querySelector('input:not([type=checkbox]):not([type=radio]):not([type=color]),select,textarea,.btn.primary')?.focus(), 30);
+    setTimeout(() => (box.querySelector('[data-first]') ?? box.querySelector('input:not([type=checkbox]):not([type=radio]):not([type=color]),select,textarea,.btn.primary'))?.focus(), 30);
     return { close, box };
   }
 
-  function confirmDialog({ title, text, confirm = 'Potwierdź', cancel = 'Anuluj', danger = false }) {
+  function confirmDialog({ title, text, body = null, icon: ic = null, confirm = 'Potwierdź', cancel = 'Anuluj', danger = false, wary = false }) {
     return new Promise((resolve) => {
       let done = false;
       const finish = (v) => {
@@ -742,9 +742,9 @@
       };
       const m = modal({
         title,
-        icon: danger ? 'warning' : 'info',
-        body: h('p.muted', text),
-        foot: [h('button.btn.ghost', { onclick: () => finish(false) }, cancel), h(`button.btn${danger ? '.danger' : '.primary'}`, { onclick: () => finish(true) }, confirm)],
+        icon: ic ?? (danger ? 'warning' : 'info'),
+        body: body ?? h('p.muted', text),
+        foot: [h('button.btn.ghost', { ...(wary && { 'data-first': '' }), onclick: () => finish(false) }, cancel), h(`button.btn${danger ? '.danger' : '.primary'}`, { onclick: () => finish(true) }, confirm)],
         onClose: () => finish(false),
       });
     });

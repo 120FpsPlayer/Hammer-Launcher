@@ -316,6 +316,25 @@
     const [kind, id] = String(key).split('/');
     return edition && Object.hasOwn(KINDS, kind) ? { key, kind, id, name: id, price: 0, owned: false, plus: false, limited: edition } : null;
   }
+  /** Before młotki go for a thing Hammer+ lends anyway (the owner, 29 December: „masz ten produkt w Hammer+, jesteś pewny, że chcesz go kupić?”). → true to buy */
+  const sureOf = (e, price, st = current()) =>
+    HS.confirmDialog({
+      title: 'Kupić na zawsze?',
+      icon: 'crown',
+      body: h(
+        'div.shop-sure',
+        h('div.shop-sure-pic', pic(e)),
+        h(
+          'div',
+          h('b', 'Masz ten produkt w Hammer+'),
+          h('p', st?.plusUntil === 0 ? 'Twój Hammer+ działa na zawsze, więc nie musisz go kupować.' : 'Używasz go za darmo, dopóki działa Hammer+. Kupiony zostaje Twój na zawsze.'),
+          h('p.shop-sure-ask', 'Na pewno chcesz go kupić?'),
+        ),
+      ),
+      wary: true, // (Enter pressed twice buys nothing)
+      cancel: 'Nie, wróć',
+      confirm: [h('span', 'Tak, kup za'), coins(price)],
+    });
   /** The account's running Hammer+ lends this thing now: it is worn without buying – and may still be bought („Kup na zawsze”). */
   const inPlusOf = (e, st = current()) => Boolean(e && !e.owned && (e.inPlus || (e.plus && st?.plus)));
   /** Bought for good or lent by the running Hammer+ – either way it can be put on. */
@@ -660,7 +679,7 @@
         : h(
             'div.shop-buy-price',
             // Hammer+ wears it now; bought once it stays also without Hammer+
-            inPlus ? h('div.shop-buy-lent', icon('crown'), h('div', h('b', 'Posiadasz to z Hammer+'), h('small', 'Dopóki działa. Kup raz, a zostanie Twoje także bez Hammer+.'))) : null,
+            inPlus ? h('div.shop-buy-lent', icon('crown'), h('div', h('b', 'Posiadasz to z Hammer+'), h('small', st.plusUntil === 0 ? 'Twój Hammer+ działa na zawsze, więc nie musisz tego kupować.' : 'Dopóki działa. Kup raz, a zostanie Twoje także bez Hammer+.'))) : null,
             before != null && before !== e.price ? h('div.shop-buy-line.moved', { role: 'status' }, h('span', icon('info'), h('span', 'Cena się zmieniła')), h('div.shop-buy-val', h('s', fmt.num(before)), icon('arrow-right'), coins(e.price))) : null,
             h('div.shop-buy-line', h('span', inPlus ? 'Kup na zawsze' : 'Cena'), h('div.shop-buy-val', e.was ? h('s', fmt.num(e.was)) : null, coins(e.price, '.big'))),
             // every discount in the price, said plainly: the day's deal and Hammer+'s own (they add up)
@@ -689,11 +708,13 @@
         ),
       );
       const buy = h('button.btn.primary', { type: 'button', disabled: Boolean(e.locked) }, h('span', inPlus ? 'Kup na zawsze' : 'Kup za'), coins(e.price));
-      buy.onclick = () =>
-        HS.busy(buy, async () => {
-          // (the price that stands on this very button: never more is taken than the player saw)
+      buy.onclick = async () => {
+        const price = e.price; // (the price that stands on this very button: never more is taken than the player saw)
+        if (inPlus && !(await sureOf(e, price, st))) return undefined;
+        if (!m.box.isConnected) return undefined;
+        return HS.busy(buy, async () => {
           buying = true;
-          const res = await attempt(() => api.hammers.buy(key, e.price));
+          const res = await attempt(() => api.hammers.buy(key, price));
           buying = false;
           // (refused because the edition has just ended: the shelves are asked again, the window says it is over; because the
           // price is another one now: the launcher has loaded the Sklep anew already, and the window shows the new price)
@@ -705,6 +726,7 @@
           onDone();
           return undefined;
         });
+      };
       const maker = isMaker(e);
       const put = h('button.btn.primary', { type: 'button' }, icon(maker ? (e.id === 'design' ? 'brush' : 'upload') : 'check'), maker ? (within ? 'Wróć do projektu' : e.id === 'design' ? 'Otwórz Kreator' : 'Wgraj obrazek') : e.kind === 'pet' || e.slot === 'pet' ? 'Przywołaj' : 'Załóż teraz');
       put.onclick = () =>

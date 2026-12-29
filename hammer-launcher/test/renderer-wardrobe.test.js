@@ -139,8 +139,19 @@ ui('Szafa: Hammer+ wears everything but titles – with „Kup na zawsze” unde
     assert.match(await page.locator('.wd-strip').innerText(), /Masz to, dopóki działa Hammer\+[\s\S]*Kup na zawsze\s*250/);
     await page.locator('.wd-strip .btn', { hasText: 'Kup na zawsze' }).click();
     await page.locator('.modal .shop-buy-lent').waitFor();
-    await page.locator('.modal .shop-buy-foot .btn', { hasText: 'Kup na zawsze' }).click();
+    // … asked first, because one has it anyway: „Nie, wróć” leads back to the thing and nothing is taken
+    const had = await page.evaluate(() => HS.shopUi.current().hammers);
+    const keep = page.locator('.modal .shop-buy-foot .btn', { hasText: 'Kup na zawsze' });
+    await keep.click();
+    assert.match(await page.locator('.shop-sure').innerText(), /Masz ten produkt w Hammer\+[\s\S]*dopóki działa Hammer\+[\s\S]*Na pewno chcesz go kupić\?/);
+    await until(() => document.activeElement?.textContent === 'Nie, wróć'); // (Enter pressed once more buys nothing)
+    await page.keyboard.press('Enter');
+    await until(() => !document.querySelector('.shop-sure'));
+    assert.deepEqual([await keep.isEnabled(), await page.locator('.modal .shop-buy-own').count(), await page.evaluate(() => HS.shopUi.current().hammers)], [true, 0, had]);
+    await keep.click();
+    await page.locator('.modal .btn.primary', { hasText: /Tak, kup za\s*250/ }).click();
     await page.locator('.modal .shop-buy-own').waitFor();
+    assert.equal(await page.evaluate(() => HS.shopUi.current().hammers), had - 250);
     await page.keyboard.press('Escape');
     await until(() => /Jest Twoje na zawsze/.test(document.querySelector('.wd-strip')?.textContent ?? ''));
     // titles always cost: every one is still locked

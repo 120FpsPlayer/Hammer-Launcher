@@ -273,6 +273,12 @@ button.wd-worn.add{color:var(--muted)}
 .shop-buy-lent>svg.i{flex:none;width:19px;height:19px;color:var(--accent-hi)}
 .shop-buy-lent b{display:block;font-size:13px}
 .shop-buy-lent small{font-size:11.6px;color:var(--muted)}
+.shop-sure{display:flex;align-items:center;gap:18px}
+.shop-sure-pic{flex:none;width:112px;height:112px;display:grid;place-items:center;overflow:hidden;border-radius:16px;background:radial-gradient(closest-side,rgba(var(--gold-glow),.2),transparent),rgba(var(--g-foot),.42);border:1px solid rgba(var(--gold-glow),.3)}
+.shop-sure-pic .cape-view{height:88px}
+.shop-sure b{font-size:15px;color:var(--gold2)}
+.shop-sure p{margin:5px 0 0;font-size:13px;line-height:1.45;color:var(--muted)}
+.shop-sure p.shop-sure-ask{margin-top:9px;font-weight:700;color:var(--text)}
 .shop-buy-note.og{color:var(--accent-hi)}
 
 /* ── Cały katalog ── */
