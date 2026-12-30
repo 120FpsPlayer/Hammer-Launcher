@@ -1149,6 +1149,9 @@ const panelMedia = {
   save: (body, by) => require('./media').panelSave(needGuild(), body, { by }),
   remove: (id, opts) => require('./media').panelRemove(needGuild(), id, opts),
   decide: (id, status, by) => require('./media').decide(needGuild(), id, status, { by }),
+  kind: (id, kind) => require('./media').setKind(needGuild(), id, kind),
+  terms: (id) => require('./media').creatorOf(needGuild().id, id)?.terms ?? null,
+  cleanTerms: (raw) => require('./media').cleanTerms(raw),
 };
 
 /**

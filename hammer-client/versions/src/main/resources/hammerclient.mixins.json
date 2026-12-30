@@ -71,6 +71,8 @@
     "FogDistanceMixin",
     "SodiumCloudsMixin",
     "EntityLimitMixin",
+    "GraphicsPresetMixin",
+    "PingFailedMixin",
     "BlockLimitMixin",
     "NameLiftMixin",
     "NameShownAccessor",

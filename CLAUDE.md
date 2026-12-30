@@ -1239,7 +1239,7 @@ AI panel („Jarvis”) begins with nothing else.
 - **🎬 Media** (bot only, live after „Wdróż”; the owner, 20 December: „media dostaje hammer+ i 1000 młotków
   miesięcznie, role media i kanał, gdzie może wysyłać swoje video, ale za to musi najmniej 2-3 video wysłać na
   tiktoka/instagrama … z hashtagiem #hammerclient i tagiem @hammerlauncherclient”): the role **🎬 Media** (key `media`,
-  under 🎥 Streamer, made at start by `partnerrole.js`), in 💬 SPOŁECZNOŚĆ **#🎬 zostań-media** (the card: what Media
+  under 🎥 Streamer, made at start by `partnerrole.js`), in a category of its own **🎬 MEDIA** under 💬 SPOŁECZNOŚĆ (the owner, 30 December; moved there once at start – `layoutsync.placeMediaCategory`, marker `mediaPlaced`) **#🎬 zostań-media** (the card: what Media
   gets, what it must do, how to join, how the reward comes – `content.launcher.js` `mediaInfo`) and **#📹 filmy-media**
   (only 🎬 Media and the team post); a server built before gets both once at start (`layoutsync.addNewChannels`,
   the role first). Ticket type **🎬 Media** (`config.launcher.json`, before „Inne”). **Only films the team approves
@@ -1262,7 +1262,11 @@ AI panel („Jarvis”) begins with nothing else.
   najmniej 7”; texts say only „2–3 filmy tygodniowo”, never the 7) gets by DM a one-use gift code (1000 młotków +
   Hammer+ 31 days, valid 30 days, kind `media` in `giftcodes.js`, entered in Sklep → „Hammer+ i młotki” → „Mam kod”),
   the rest a reminder; closed DMs are counted and their codes wait in /admin → Kody → Kody-prezenty; one log line,
-  never a code. The bot cannot see the hashtag or tag – the team checks before „Zatwierdź”. Numbers in `media.js`
+  never a code. **A reward of one's own** (the owner, 30 December: „mam gościa, który ma Hammer+ … chcę mu młotki dawać za filmiki, streamy … żebym mógł
+  wybrać, co dostaje, ile filmików”): „Co dostaje i za co” in the creator's form – młotki and Hammer+ (or none) for a number of films a month and / or młotki for
+  every approved film and stream, streams count or not (`creators[id].terms`, `cleanTerms`, `rewardOf`, `score`; without them `DEFAULT_TERMS`); what stands there on the day of the
+  payout counts; only 👑 CEO and 🔱 Co-CEO change it; „Napisz tej osobie na priv, co dostaje” sends it. Stream or film is read from the link (`kindOf`; a Twitch / Kick channel's
+  link counts once a day), the team can correct it. The bot cannot see the hashtag or tag – the team checks before „Zatwierdź”. Numbers in `media.js`
   (`HAMMERS`, `PLUS_DAYS`, `MIN_VIDEOS`, `CODE_DAYS`, `WAIT_DAYS`). `test/media.test.js`, `test/media-admin.test.js`
   (the tab in a browser). Ran only against the fake Discord.
 - **💼 Współpraca** (bot only, live after „Wdróż”; the owner, 28 December: „dodaj rolę współpraca do Discorda też”): a role (key `collab`, under 🎬 Media) for people who work with us in another way
@@ -1760,7 +1764,7 @@ AI panel („Jarvis”) begins with nothing else.
     - **The title and the nick make room**: `Cosmetics.higher` (over a mask's ears, not only a hat's), `Emotes.overhead` (over a cup, a rabbit, a leap while such an emote plays – a new emote that holds something up needs a line there).
     - **No word and no letter is painted on any cosmetic** (the owner: „bez textów … jak chce się text, to w Kuźni”) – a word comes only from Przekuwanie, on wings too (`core/WingWords`: one word on each wing, readable from behind; every letter whole on one piece of the wing, only the side that looks at us drawn – `wingWords` in `js/figure3d.js` is the same).
     - **Kuźnia 2** (Przekuwanie; „żeby można wybrać inny typ textu … dodać więcej textu, oczywiście extra koszty … podzielić się swoim, żeby inni mogli skopiować, też muszą płacić”): extras `color, glow, pulse, specks, text, font, text2, text3, name`
-      (`reforge.js` `EXTRAS`, `PRICES` 100 / 100 / 75 / 150 / 50 / 50 / 75 / 100 / 100 – **pulse 75, font 50, second word 75, third 100 are the helper's choice, shown to him on 30 December, not confirmed**; `NEEDS`: a pulse needs the glow, a font or a second word the first).
+      (`reforge.js` `EXTRAS`, `PRICES` 100 / 100 / 75 / 150 / 50 / 50 / 75 / 100 / 100 – pulse 75, font 50, second word 75, third 100 – the owner agreed on 30 December; `NEEDS`: a pulse needs the glow, a font or a second word the first).
       Pulses breath / rainbow / flash, 14 specks, eight typefaces (pixel, gothic, comic, script, future, army, rock, glitch – free ones with their licences in `tools/fonts/forge`, atlases by `gen_forge_fonts.py`, all with Polish letters), an own colour of the words, a place per word.
       `forge-colors.json` (`HAMMER_BAKE_FORGE=1`) keeps the light the same in the mod and the launcher. **„Kod projektu”** `KU-XXXX-XXXX` (`src/web/forgecodes.js`, `GET / POST /api/launcher/forge`, files in `data/forge/`): only the look travels – the word somebody typed too, through the filter –,
       whoever pastes it pays for the extras they do not have yet. Short codes of both kinds (HUD, project) live in `src/web/sharedcodes.js`. An older launcher or Hammer Client draws colour, glow, specks and the first word.
@@ -1790,6 +1794,19 @@ AI panel („Jarvis”) begins with nothing else.
       test counts), the search goes through all of them, „Zapisz ceny” stands in sight and saves what was changed in every kind. In `admin.js` `el(…)` takes any `on…` handler; a POST needs a body (`{}`).
     - **„Bump” of a partner or streamer** („usuwa ten kanał aktualny i robi nowy na samą górę z pingiem”; /admin → Discord → „Partnerzy i streamerzy”): `partners.bump` – a new post on the forum (own channel: a new one over the
       others), the old one goes with what stood under it, one ping of 🤝 Ping partnerski. **Only for a click of the team, never by itself**; the same one again after a minute. Seen only on the fake Discord.
+  - **Changing the graphics closed the game** (his friend, 30 December, with a log: 26.3, Intel UHD 620, Hammer Client 3.0.4, already on OpenGL; no crash report, the log just ends). Since 1.21.11
+    „Szybka / Dokładna / Bajeczna” is a *preset* that also sets 8 / 16 / 32 chunks, loads every texture anew, switches „improved transparency” on – and **the game puts it on once more at each start**.
+    With a card made 640 MB small (a Vulkan layer of our own that counts and refuses memory) „Bajeczna” closed 26.4.1 at that very click (VK_ERROR_OUT_OF_DEVICE_MEMORY). Now:
+    `core/PresetGuard` + `GraphicsPresetMixin` (every screen, 1.21.11+): a preset never raises the view / simulation distance beyond the player's own; with only a card inside the processor
+    (`cardInside` in `hammerclient-launcher.json`, `optimizer.onlyCardInside` or the card the game drew on last) it also leaves the textures and the transparency alone. Such a computer starts 26.2+
+    with OpenGL straight away (`drawapi.js` – until the player picks something else in the game). A game cut off from below Java (0xC0000005, 0xC0000409 … and no report) is told as „najczęściej to
+    sterownik karty graficznej” with what to do (`crash.js` `nativeEnd`). **The friend's own crash was never reproduced** – no Intel card here; 1.19.2 – 26.4.1 with the whole FPS set, Iris, „Słaby komp”, every module on
+    and client 3.0.4 all lived through it with software drawing. If it comes back on 2.1.1: ask for the „Kod wyjścia” and `hs_err_pid*.log` from the instance's folder.
+    **„Can't ping …” is no crash**: a dead server in the list is now one quiet line and „Nie odpowiada” (`PingFailedMixin`, 1.18.2+), grey in the Konsola.
+    Live hint: 26.2+ on OpenGL opens here with `libegl1` installed and `SDL_VIDEO_FORCE_EGL=1`.
+  - **TikTok „🔴 na żywo”** (30 December, his link to TikTok-Live-Connector): `src/features/streamers.js` `tiktok` asks www.tiktok.com/api-live/user/room by the name alone (status 2 = on, 4 = over;
+    „user_not_found” = never live) – no key, no library, not an official API: a refusal means 20 minutes of rest and a line in the panel, nothing is posted on a guess, a live post nobody could confirm for an hour goes.
+    Checked against the real TikTok on 30 December from here; from WispByte not yet.
   - His first film (kjega16) is blocked in this container's country – he has to send it as a file.
 - **License: all rights reserved, repository stays public** (the owner's final decision, 9 December – MIT, GPL and a
   private repository were all tried that day and dropped; „nie można nic kopiować”). `LICENSE.md` (Polish, then

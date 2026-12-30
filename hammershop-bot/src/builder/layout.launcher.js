@@ -142,13 +142,22 @@ const CATEGORIES = [
       text('chat', '💬 czat', { topic: 'Ogólny czat – piszemy kulturalnie i po polsku.', slowmode: 3 }),
       // (#🎮 serwery is gone – the owner, 17 December; src/features/layoutsync.js deletes the old channel once.)
       text('giveaways', '🎉 giveawaye', { profile: 'readonly', topic: 'Giveawaye – młotki, Hammer+ i rzeczy ze Sklepu. Kliknij Dołącz, żeby wziąć udział!', topicWas: ['Giveawaye – kliknij Dołącz, żeby wziąć udział!'], post: 'giveaways' }),
+      text('leaderboard', '🏆 ranking', { profile: 'readonly', topic: 'Najaktywniejsi członkowie.', post: 'leaderboard' }),
+      text('boosters', '💎 boosterzy', { profile: 'readonly', topic: 'Dziękujemy za boosty!', post: 'boosters' }),
+    ],
+  },
+  {
+    // The Media programme in a category of its own (the owner, 30 December: „kanały te z media mają własną kategorię Media
+    // i potem te 2 kanały”) – they stood in 💬 SPOŁECZNOŚĆ before; src/features/layoutsync.js moves them once.
+    key: 'catMedia',
+    name: '🎬 MEDIA',
+    profile: 'public',
+    channels: [
       // The Media programme (the owner, 20 December): what Media gets and asks, then the creators' own films – only 🎬 Media
       // posts there; src/features/media.js counts the film links for the monthly reward. Made on a server built before
       // by src/features/layoutsync.js.
       text('media', '🎬 zostań-media', { profile: 'readonly', posters: ['support'], topic: 'Program Media – nagrywasz filmy o Hammer Launcher? Co miesiąc Hammer+ i 1000 młotków. Jak dołączyć – w karcie.', post: 'media' }),
       text('mediaVideos', '📹 filmy-media', { profile: 'readonly', posters: ['media', 'support'], topic: 'Filmy naszych twórców Media – link do filmu z #hammerclient i @hammerlauncherclient. Wrzucać mogą osoby z rangą 🎬 Media.', post: 'mediaVideos' }),
-      text('leaderboard', '🏆 ranking', { profile: 'readonly', topic: 'Najaktywniejsi członkowie.', post: 'leaderboard' }),
-      text('boosters', '💎 boosterzy', { profile: 'readonly', topic: 'Dziękujemy za boosty!', post: 'boosters' }),
     ],
   },
   {

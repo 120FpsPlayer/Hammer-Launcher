@@ -872,6 +872,10 @@ label.check.gw-premium b { color: #6ee7a7; }
 .creator-label.st-none::before { color: var(--muted); }
 .media-accounts { gap: 10px 14px; }
 .media-acc { min-width: 0; }
+.media-terms-head { margin: 10px 0 0; font-size: 13px; font-weight: 600; color: var(--soft); }
+#media-terms-say { margin: 10px 0; }
+#media-terms-say ul { margin: 4px 0 0; padding-left: 18px; }
+.media-terms-line { font-size: 13px; line-height: 1.45; color: var(--soft); overflow-wrap: anywhere; }
 .media-film-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-width: 0; }
 .media-film-head .creator-who { flex: 1 1 160px; }
 .media-link { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 8px 10px; border: 1px solid var(--line-2); border-radius: var(--radius-m); background: linear-gradient(135deg, #ffa94d0d, #ffffff02); color: var(--text); text-decoration: none; transition: border-color .15s, box-shadow .15s; }

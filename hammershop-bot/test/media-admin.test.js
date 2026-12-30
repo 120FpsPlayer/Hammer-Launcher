@@ -129,11 +129,33 @@ test('/admin → „Media” in a real browser at 1366 and 390 px', { skip: !pw 
       await page.locator('#media-acc-tiktok').fill('https://www.tiktok.com/@kreatywny_mc');
       await page.locator('#media-acc-youtube').fill('@Kreatywny');
       await page.locator('#media-mc').fill('Kreatywny');
+      // a reward of their own (30 December): młotki for each film and stream, no Hammer+ – said in words as it is typed
+      assert.match(await page.locator('#media-terms-say').textContent(), /Co miesiąc 1000 młotków i Hammer\+ na 31 dni – za 7 filmów/);
+      await page.locator('#media-terms-mode').selectOption('own');
+      await page.locator('#media-terms-min').fill('4');
+      await page.locator('#media-terms-hammers').fill('600');
+      await page.locator('#media-terms-film').fill('50');
+      await page.locator('#media-terms-stream').fill('150');
+      assert.equal(await page.locator('#media-terms-say').innerText(), 'Ta osoba dostaje:\n600 młotków – gdy w miesiącu będzie co najmniej 4 filmy (streamy też się liczą)\n50 młotków za każdy zatwierdzony film\n150 młotków za każdy zatwierdzony stream\nbez Hammer+');
       if (shots) await page.locator('#media-form').screenshot({ path: path.join(shots, 'media-form-1366.png') });
       await page.locator('#media-save').click();
       await page.locator('#media-creators .media-creator', { hasText: '@kreatywny_mc' }).waitFor();
       assert.equal(media.creatorOf(guild.id, '200000000000000404').accounts.tiktok, 'kreatywny_mc');
       assert.ok(guild.members.cache.get('200000000000000404').roles.cache.has(db.roleId(guild.id, 'media')), 'the role from the panel');
+      assert.deepEqual(media.creatorOf(guild.id, '200000000000000404').terms, { hammers: 600, plusDays: 0, min: 4, streams: true, perFilm: 50, perStream: 150 });
+      const made = page.locator('#media-creators .media-creator', { hasText: '@kreatywny_mc' });
+      assert.match(await made.textContent(), /0 \/ 4 zatwierdzonych.*Własna nagroda: 600 młotków/);
+      assert.equal(await page.locator('#media-terms-own').isVisible(), false, 'the empty form is „jak wszyscy” again');
+      // editing shows what they have
+      await made.getByRole('button', { name: 'Edytuj' }).click();
+      assert.equal(await page.locator('#media-terms-stream').inputValue(), '150');
+      assert.equal(await page.locator('#media-terms-plus').inputValue(), '0');
+      if (shots) await page.locator('#media-form').screenshot({ path: path.join(shots, 'media-form-own.png') });
+      await page.locator('#media-cancel').click();
+    }
+    if (w === 390) {
+      await page.locator('#media-terms-mode').selectOption('own');
+      if (shots) await page.locator('#media-form').screenshot({ path: path.join(shots, 'media-form-390.png') });
     }
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true, `${w}: no sideways scrolling`);
     assert.deepEqual(problems, [], `${w}: the panel`);

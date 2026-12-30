@@ -436,8 +436,8 @@ Partner z Discordem może mieć dodatek **🎥 Streamer** (panel admina → *Par
 
 - **Gdy partner zaczyna stream**, bot wysyła na jego kanale w 🤝 PARTNERSTWA kartę „🔴 *Nazwa* jest teraz na żywo na Twitchu!” – tytuł streama, gra, miniatura i przycisk *Oglądaj na Twitchu*. Bez pingu.
 - **Gdy stream się kończy**, bot **usuwa tę wiadomość**, więc kanał się nie zaśmieca. Czeka na dwa sprawdzenia z rzędu bez streama, żeby chwilowa przerwa niczego nie usuwała.
-- **Sprawdza co 2 minuty** – tylko przez oficjalne API platform. Potrzebuje darmowych kluczy w `.env` (instrukcja w `.env.example`, sekcja *🎥 Streamerzy*): `TWITCH_CLIENT_ID` + `TWITCH_CLIENT_SECRET`, `YOUTUBE_API_KEY`, `KICK_CLIENT_ID` + `KICK_CLIENT_SECRET`. Platforma bez kluczy nie jest sprawdzana (panel pokazuje, czego brakuje), ale jej przycisk z linkiem i tak jest na karcie. Zapisany `.env` działa bez restartu.
-- **TikTok** nie daje botom sprawdzić, kto ma live – tam jest zawsze tylko przycisk z linkiem.
+- **Sprawdza co 2 minuty** – Twitch, YouTube i Kick przez ich oficjalne API. Potrzebuje darmowych kluczy w `.env` (instrukcja w `.env.example`, sekcja *🎥 Streamerzy*): `TWITCH_CLIENT_ID` + `TWITCH_CLIENT_SECRET`, `YOUTUBE_API_KEY`, `KICK_CLIENT_ID` + `KICK_CLIENT_SECRET`. Platforma bez kluczy nie jest sprawdzana (panel pokazuje, czego brakuje), ale jej przycisk z linkiem i tak jest na karcie. Zapisany `.env` działa bez restartu.
+- **TikTok** działa bez kluczy i bez logowania: bot pyta po samym nicku tak, jak robi to strona TikToka. To nieoficjalne – gdy TikTok odmówi, bot robi 20 minut przerwy, a w panelu przy TikToku widać, że teraz nie odpowiada. Przycisk z linkiem jest zawsze.
 - Na stronie **/partnerzy** partner ma plakietkę *Streamer* i przyciski do kanałów; ten, który jest teraz na żywo, świeci na czerwono.
 - Ranga **🎥 Streamer** (pod 🤝 Partner, bez żadnych uprawnień) – bot robi ją przy starcie, nadaje ją zespół.
 

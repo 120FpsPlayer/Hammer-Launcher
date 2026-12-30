@@ -20,7 +20,8 @@ const setKeys = (keys = KEYS) => {
 const YT_ID = 'UCabcdefghijklmnopqrstuv'; // 24 characters: UC + 22
 
 /** What the platforms answer now – the test changes it between rounds. */
-const live = { twitch: new Set(), kick: new Set(), youtube: new Set() };
+const live = { twitch: new Set(), kick: new Set(), youtube: new Set(), tiktok: new Set() };
+let tiktokSays = null; // what TikTok answers instead of a proper answer
 const calls = [];
 let refuseTwitchToken = 0;
 const feedErrors = {}; // YouTube channel id → the status its feed answers with instead
@@ -56,6 +57,13 @@ async function fakeFetch(url, init = {}) {
     const items = u.searchParams.get('id').split(',').map((id) => ({ id, snippet: { channelId: YT_ID, title: id === 'live1234567' ? 'Stream na YouTube' : 'Stary film', liveBroadcastContent: id === 'live1234567' && live.youtube.has(YT_ID) ? 'live' : 'none', thumbnails: { high: { url: 'https://i.ytimg.com/vi/live1234567/hqdefault.jpg' } } }, liveStreamingDetails: { actualStartTime: '2026-12-09T18:00:00Z' } }));
     return json({ items });
   }
+  if (u.host === 'www.tiktok.com' && u.pathname === '/api-live/user/room/') {
+    if (tiktokSays) return tiktokSays();
+    const name = u.searchParams.get('uniqueId');
+    if (name === 'nigdy') return json({ data: null, message: 'user_not_found', statusCode: 19881007 });
+    const status = live.tiktok.has(name) ? 2 : 4; // as the real answers of 30 December 2026
+    return json({ data: { user: { uniqueId: name, status }, liveRoom: { title: 'Budujemy na żywo', startTime: 1798225901, status, coverUrl: 'https://p16-common-sign.tiktokcdn-us.com/okladka.webp', squareCoverImg: '' } }, message: '', statusCode: 0 });
+  }
   throw new Error(`unexpected address in the test: ${url}`);
 }
 
@@ -71,6 +79,7 @@ test.beforeEach(() => {
   setKeys();
   streamers._reset();
   calls.length = 0;
+  tiktokSays = null;
   for (const s of Object.values(live)) s.clear();
   channel.messageList = [];
 });
@@ -211,14 +220,74 @@ test('YouTube: one channel that was deleted, or whose feed fails, does not switc
   }
 });
 
-test('Kick and Twitch at once – one post each; TikTok is never asked (it has no API for that)', async () => {
+test('Kick and Twitch at once – one post each; the TikTok that is not on gets none', async () => {
   partner({ twitch: 'krainalive', youtube: null, kick: 'krainalive', tiktok: 'kraina' });
   live.twitch.add('krainalive');
   live.kick.add('krainalive');
   assert.deepEqual(await streamers.round(guild), { started: 2, ended: 0 });
   assert.equal(posts().filter((t) => /na Kicku!/.test(t)).length, 1);
   assert.equal(posts().filter((t) => /na Twitchu!/.test(t)).length, 1);
-  assert.ok(!calls.some((c) => /tiktok/.test(c)));
+  assert.equal(calls.filter((c) => /tiktok/.test(c)).length, 1, 'asked once');
+});
+
+test('TikTok (the owner, 30 December): by the name alone, no key – a post while the live is on, gone after it', async () => {
+  setKeys({});
+  const p = partner({ twitch: null, youtube: null, kick: null, tiktok: 'kraina' });
+  assert.deepEqual(await streamers.round(guild), { started: 0, ended: 0 }, 'the last live is over');
+  live.tiktok.add('kraina');
+  assert.deepEqual(await streamers.round(guild), { started: 1, ended: 0 });
+  const card = JSON.stringify(channel.messageList[0].components ?? channel.messageList[0]);
+  assert.match(card, /jest teraz na żywo na TikToku!/);
+  assert.match(card, /Budujemy na żywo/);
+  assert.match(card, /https:\/\/www\.tiktok\.com\/@kraina\/live/);
+  assert.equal(p.streamer.live.tiktok.since, 1798225901000);
+  assert.deepEqual(await streamers.round(guild), { started: 0, ended: 0 }, 'once');
+  live.tiktok.clear();
+  await streamers.round(guild);
+  assert.deepEqual(await streamers.round(guild), { started: 0, ended: 1 });
+  assert.equal(channel.messageList.length, 0);
+  // an account that never went live is no error
+  partner({ twitch: null, youtube: null, kick: null, tiktok: 'nigdy' });
+  assert.deepEqual(await streamers.round(guild), { started: 0, ended: 0 });
+  assert.equal(streamers.status().tiktok.trouble, undefined);
+});
+
+test('TikTok refuses: nothing is posted or deleted on a guess, the bot rests, the panel says so; a live nobody can confirm for an hour goes', async () => {
+  const p = partner({ twitch: 'krainalive', youtube: null, kick: null, tiktok: 'kraina' });
+  live.tiktok.add('kraina');
+  const start = Date.now();
+  await streamers.round(guild, start);
+  assert.ok(p.streamer.live.tiktok);
+  live.twitch.add('krainalive');
+  for (const says of [() => json('', 403), () => ({ ok: true, status: 200, headers: { get: () => 'text/html' }, json: async () => { throw new Error('no JSON'); }, text: async () => '<html>' }), () => json({ statusCode: 10201, message: 'blocked', data: {} })]) {
+    streamers._reset();
+    tiktokSays = says;
+    await streamers.round(guild, start + 60_000);
+    assert.ok(p.streamer.live.tiktok, 'the post stays');
+    assert.match(streamers.status().tiktok.trouble.message, /HTTP 403|nie odpowiedział/);
+  }
+  assert.ok(p.streamer.live.twitch, 'the other platforms go on');
+  const asked = () => calls.filter((c) => /tiktok/.test(c)).length;
+  const before = asked();
+  await streamers.round(guild, start + 120_000);
+  assert.equal(asked(), before, 'left alone for a while');
+  await streamers.round(guild, start + 60_000 + streamers.TIKTOK_REST_MS);
+  assert.equal(asked(), before + 1, 'then tried again');
+  assert.deepEqual(await streamers.round(guild, start + streamers.STALE_MS + 1000), { started: 0, ended: 1 });
+  assert.equal(p.streamer.live.tiktok, undefined);
+  tiktokSays = null;
+  await streamers.round(guild, start + 2 * streamers.STALE_MS);
+  assert.ok(p.streamer.live.tiktok, 'back when TikTok answers again');
+  assert.equal(streamers.status().tiktok.trouble, undefined);
+});
+
+test('many TikTok names take turns, a part each round – who was not asked keeps what is known', async () => {
+  const names = Array.from({ length: streamers.TIKTOK_ROUND + 5 }, (_, i) => `tworca${i}`);
+  db.guild(guild.id).partners = names.map((n, i) => ({ id: `p${i}`, name: n, kind: 'streamer', discord: { channelId: channel.id }, minecraft: null, streamer: streamers.carry(null, { twitch: null, youtube: null, kick: null, tiktok: n }).streamer }));
+  live.tiktok.add(names.at(-1));
+  assert.deepEqual(await streamers.round(guild), { started: 0, ended: 0 });
+  assert.equal(calls.length, streamers.TIKTOK_ROUND);
+  assert.deepEqual(await streamers.round(guild), { started: 1, ended: 0 });
 });
 
 test('without keys a platform is not asked – the panel says what is missing; keys taken out of .env take the live post away', async () => {
@@ -229,7 +298,7 @@ test('without keys a platform is not asked – the panel says what is missing; k
   assert.equal(calls.length, 0, 'nothing asked');
   const st = streamers.status();
   assert.deepEqual(st.twitch, { label: 'Twitch', followed: false, keys: ['TWITCH_CLIENT_ID', 'TWITCH_CLIENT_SECRET'], missing: ['TWITCH_CLIENT_ID', 'TWITCH_CLIENT_SECRET'], possible: true });
-  assert.equal(st.tiktok.possible, false);
+  assert.deepEqual(st.tiktok, { label: 'TikTok', followed: true, keys: [], missing: [], possible: true });
   // A saved .env works without a restart.
   setKeys();
   assert.equal(streamers.status().twitch.followed, true);

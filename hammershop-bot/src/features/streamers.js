@@ -11,7 +11,12 @@
  *   YouTube  the channel's public feed (the newest videos) + Data API v3 videos.list (1 unit a round for up to 50
  *            videos) – YOUTUBE_API_KEY (Google Cloud, free; a @handle is turned into the channel id once, 1 unit)
  *   Kick     the public API /channels – KICK_CLIENT_ID + KICK_CLIENT_SECRET (a free app: kick.com → Settings → Developer)
- *   TikTok   has no API a bot may use to see a live – its link is on the partner's card, nothing is posted by itself
+ *   TikTok   has no API for this. Since 30 December 2026 (the owner: „żeby było powiadomienie o kogoś live z TikToka”) the bot
+ *            asks the address TikTok's own live page asks – by the name alone, no key, no sign-in, nobody's account. It is
+ *            not a promised one: TikTok may refuse a server or change it any day. So: one name at a time with a pause,
+ *            a refusal ends the round and the bot stays away for a while (TIKTOK_REST_MS), nothing is posted on a guess,
+ *            and a post nobody could confirm for STALE_MS goes. (The library TikTok-Live-Connector the owner found reads
+ *            a whole live – chat, gifts – over a third company's signing service; „is it on?” needs none of that.)
  *
  * A platform without its keys is simply not asked (the panel says which keys are missing); the keys are read from .env
  * on every round, so a saved .env works without a restart.
@@ -28,13 +33,13 @@ const { container, text, header, linkBtn, row, v2, gallery } = require('../lib/v
 const { gone, spot, awake } = require('../lib/posts');
 
 const PLATFORMS = ['twitch', 'youtube', 'kick', 'tiktok'];
-/** The platforms the bot can follow by itself (TikTok gives bots no way to see a live). */
-const FOLLOWED = ['twitch', 'youtube', 'kick'];
+/** The platforms the bot can follow by itself. */
+const FOLLOWED = ['twitch', 'youtube', 'kick', 'tiktok'];
 const LABELS = { twitch: 'Twitch', youtube: 'YouTube', kick: 'Kick', tiktok: 'TikTok' };
 const ON = { twitch: 'na Twitchu', youtube: 'na YouTubie', kick: 'na Kicku', tiktok: 'na TikToku' };
 const WATCH = { twitch: 'Oglądaj na Twitchu', youtube: 'Oglądaj na YouTubie', kick: 'Oglądaj na Kicku', tiktok: 'Oglądaj na TikToku' };
 const COLORS = { twitch: 0x9146ff, youtube: 0xff0033, kick: 0x53fc18, tiktok: 0x25f4ee };
-/** What each platform needs in .env. */
+/** What each platform needs in .env (TikTok: nothing). */
 const KEYS = { twitch: ['TWITCH_CLIENT_ID', 'TWITCH_CLIENT_SECRET'], youtube: ['YOUTUBE_API_KEY'], kick: ['KICK_CLIENT_ID', 'KICK_CLIENT_SECRET'], tiktok: [] };
 const POLL_MS = 2 * 60_000;
 const FIRST_ROUND_MS = 45_000;
@@ -43,8 +48,13 @@ const TIMEOUT_MS = 15_000;
 const WARN_EVERY_MS = 6 * 3_600_000; // a platform that keeps failing is said in the console at most every 6 hours
 const YOUTUBE_VIDEOS = 3; // the newest videos of a channel's feed that are checked (a live is one of them)
 
+const TIKTOK_GAP_MS = 700; // between two names
+const TIKTOK_ROUND = 40; // names asked in one round – more take turns
+const TIKTOK_REST_MS = 20 * 60_000; // after a refusal
+const STALE_MS = 60 * 60_000; // a TikTok post nobody could confirm for that long goes
+
 const env = (name) => String(process.env[name] ?? '').trim();
-const configured = (platform) => KEYS[platform].length > 0 && KEYS[platform].every((k) => env(k));
+const configured = (platform) => KEYS[platform].every((k) => env(k));
 const clean = (value) => String(value ?? '').trim();
 
 // ───────────── The names the panel sends ─────────────
@@ -258,6 +268,40 @@ async function youtube(channelIds) {
   return out;
 }
 
+const tiktokAt = { rest: 0, next: 0 }; // until when TikTok is left alone; where the next round starts when there are many names
+let pause = (ms) => new Promise((done) => setTimeout(done, ms));
+
+/**
+ * TikTok: who of these names is live → Map name → { url, title, game, since, thumb }, with `unsure`: the names not asked
+ * this time. An answer names the account's last room: status 2 = on now, 4 = over; „user_not_found” is also what an account
+ * that never went live gets. Anything else is a refusal → the error (what was learned before it is not used: next time).
+ */
+async function tiktok(names, now = Date.now()) {
+  if (now < tiktokAt.rest) return null;
+  const out = new Map();
+  out.unsure = new Set();
+  const start = names.length > TIKTOK_ROUND ? tiktokAt.next % names.length : 0;
+  const turn = [...names.slice(start), ...names.slice(0, start)];
+  for (const name of turn.slice(TIKTOK_ROUND)) out.unsure.add(name);
+  tiktokAt.next = start + TIKTOK_ROUND;
+  for (const [i, name] of turn.slice(0, TIKTOK_ROUND).entries()) {
+    if (i) await pause(TIKTOK_GAP_MS);
+    let body;
+    try {
+      body = await call('tiktok', `https://www.tiktok.com/api-live/user/room/?${new URLSearchParams({ aid: '1988', sourceType: '54', uniqueId: name })}`, { headers: { 'user-agent': 'Mozilla/5.0 (compatible; StreamStatus/1.0)', accept: 'application/json' }, json: true });
+      const room = body?.data?.liveRoom;
+      if (body?.message !== 'user_not_found' && (body?.statusCode !== 0 || !body.data?.user)) throw new PlatformError('tiktok', 'TikTok nie odpowiedział na pytanie o live');
+      if (room?.status !== 2) continue;
+      const since = Number(room.startTime) > 0 ? Number(room.startTime) * 1000 : null;
+      out.set(name, { url: `${channelUrl('tiktok', name)}/live`, title: clean(room.title) || null, game: null, since, thumb: https(room.squareCoverImg || room.coverUrl) });
+    } catch (err) {
+      tiktokAt.rest = now + TIKTOK_REST_MS;
+      throw err;
+    }
+  }
+  return out;
+}
+
 // ───────────── The posts on the partner's channel ─────────────
 const plain = (value) => require('discord.js').escapeMarkdown(String(value ?? ''), { maskedLink: true, heading: true, bulletedList: true, numberedList: true });
 
@@ -294,12 +338,14 @@ async function dropPosts(guild, states = []) {
 
 // ───────────── A round ─────────────
 const warned = new Map(); // platform → when it was last said
+const trouble = new Map(); // platform → { at, message } – the last round could not ask it (the panel says so)
 function warn(platform, err, now = Date.now()) {
+  trouble.set(platform, { at: now, message: truncate(String(err?.message ?? err), 200) });
   if (now - (warned.get(platform) ?? 0) < WARN_EVERY_MS) return;
   warned.set(platform, now);
   const keys = KEYS[platform].join(' i ');
-  const hint = err?.status === 401 || err?.status === 403 || err?.status === 400 ? ` – sprawdź ${keys} w .env` : '';
-  console.warn(`🎥 Streamerzy: nie udało się sprawdzić, kto ma live ${ON[platform]} (${err?.message ?? err})${hint}. Spróbuję ponownie za ${POLL_MS / 60_000} min.`);
+  const hint = keys && (err?.status === 401 || err?.status === 403 || err?.status === 400) ? ` – sprawdź ${keys} w .env` : '';
+  console.warn(`🎥 Streamerzy: nie udało się sprawdzić, kto ma live ${ON[platform]} (${err?.message ?? err})${hint}. Spróbuję ponownie za ${(platform === 'tiktok' ? TIKTOK_REST_MS : POLL_MS) / 60_000} min.`);
 }
 
 /** One YouTube channel that does not open – said once in a while, with the channel, so the owner can correct it in the panel. */
@@ -338,13 +384,14 @@ async function round(guild, now = Date.now()) {
     }
   }
   const keyOf = (platform, s) => (platform === 'youtube' ? (s.youtube?.startsWith('UC') ? s.youtube : s.youtubeFor === s.youtube ? s.youtubeId : null) : s[platform]);
-  const ask = { twitch, kick, youtube };
+  const ask = { twitch, kick, youtube, tiktok: (names) => tiktok(names, now) };
   for (const platform of FOLLOWED) {
     if (!configured(platform)) continue;
     const keys = [...new Set(partners.map((p) => keyOf(platform, p.streamer)).filter(Boolean))];
     if (!keys.length) continue;
     try {
       answers[platform] = await ask[platform](keys);
+      if (answers[platform]) trouble.delete(platform);
     } catch (err) {
       warn(platform, err, now);
     }
@@ -366,17 +413,26 @@ async function round(guild, now = Date.now()) {
       }
       const answer = answers[platform];
       const key = keyOf(platform, s);
-      if (!answer || !key || answer.unsure?.has(key)) continue;
+      if (!answer || !key || answer.unsure?.has(key)) {
+        // TikTok can stay silent for days: a „na żywo” nobody can confirm any more is not left standing.
+        if (platform === 'tiktok' && state && now - (state.seen ?? state.since ?? now) > STALE_MS && (await deletePost(guild, state))) {
+          delete s.live[platform];
+          result.ended += 1;
+          changed = true;
+        }
+        continue;
+      }
       const live = answer.get(key);
       if (live && !state) {
         const channel = await spot(guild, p.discord.channelId);
         if (!channel?.isTextBased?.()) continue;
         const sent = await channel.send(liveCard(p, platform, live)).catch((err) => (console.warn(`🎥 Streamerzy: nie udało się wysłać informacji o live ${p.name} na Discordzie:`, err?.message ?? err), null));
         if (!sent) continue;
-        s.live[platform] = { channelId: channel.id, messageId: sent.id, url: live.url, title: live.title, since: live.since ?? now, missed: 0 };
+        s.live[platform] = { channelId: channel.id, messageId: sent.id, url: live.url, title: live.title, since: live.since ?? now, ...(platform === 'tiktok' && { seen: now }), missed: 0 };
         result.started += 1;
         changed = true;
       } else if (live && state) {
+        if (platform === 'tiktok') state.seen = now;
         if (state.missed) {
           state.missed = 0;
           changed = true;
@@ -398,7 +454,7 @@ async function round(guild, now = Date.now()) {
 // ───────────── For the panel ─────────────
 /** Which platforms the bot follows now, and what is missing in .env for the others. */
 const status = () =>
-  Object.fromEntries(PLATFORMS.map((p) => [p, { label: LABELS[p], followed: FOLLOWED.includes(p) && configured(p), keys: KEYS[p], missing: KEYS[p].filter((k) => !env(k)), possible: FOLLOWED.includes(p) }]));
+  Object.fromEntries(PLATFORMS.map((p) => [p, { label: LABELS[p], followed: FOLLOWED.includes(p) && configured(p), keys: KEYS[p], missing: KEYS[p].filter((k) => !env(k)), possible: FOLLOWED.includes(p), ...(trouble.has(p) && { trouble: trouble.get(p) }) }]));
 
 /** The platforms a partner is live on now (from the last round). */
 const liveNow = (streamer) => Object.keys(streamer?.live ?? {}).filter((p) => streamer.live[p]?.messageId && !streamer.live[p].missed);
@@ -429,5 +485,6 @@ hooks.on('ready', (client) => {
 module.exports = {
   PLATFORMS, FOLLOWED, LABELS, ON, KEYS, POLL_MS, MISSED_TO_END,
   fieldsOf, channelUrl, links, carry, parse: (platform, raw) => PARSE[platform](raw), liveCard, round, status, liveNow, dropPosts, configured, setFetch,
-  _reset: () => (tokens.clear(), warned.clear()),
+  TIKTOK_REST_MS, TIKTOK_ROUND, STALE_MS,
+  _reset: () => (tokens.clear(), warned.clear(), trouble.clear(), (tiktokAt.rest = 0), (tiktokAt.next = 0), (pause = async () => {})),
 };

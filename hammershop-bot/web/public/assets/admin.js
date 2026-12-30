@@ -1360,10 +1360,10 @@
       STREAMS.forEach(function (key) {
         var x = st[key];
         if (!x) return;
-        var text = !x.possible ? x.label + ' – tylko przycisk z linkiem: TikTok nie pozwala botom sprawdzać, kto ma live'
-          : x.followed ? x.label + ' – bot sam sprawdza live co 2 minuty'
+        var text = x.followed && x.trouble ? x.label + ' – teraz nie odpowiada botowi (' + x.trouble.message + '). Spróbuje sam ponownie.'
+          : x.followed ? x.label + ' – bot sam sprawdza live co 2 minuty' + (key === 'tiktok' ? ' (nieoficjalnie – TikTok może to czasem zablokować)' : '')
             : x.label + ' – przycisk z linkiem; żeby bot sam ogłaszał live, dodaj w .env bota: ' + x.missing.join(', ');
-        box.appendChild(el('li', { class: x.followed ? 'ok' : x.possible ? 'warn' : 'muted', text: text }));
+        box.appendChild(el('li', { class: x.followed && !x.trouble ? 'ok' : 'warn', text: text }));
       });
     }
     /** The square preview: the new file, the saved logo, or the icon address – else the word „Logo”. */

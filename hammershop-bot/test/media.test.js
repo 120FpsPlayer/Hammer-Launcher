@@ -325,3 +325,77 @@ test('waiting films hold the payout only until the 3rd at 12:00', async () => {
   const done = await media.tick(client, { now: at('2027-01-03T11:01:00Z'), gap: 0 });
   assert.equal(done[0]?.month, '2026-12', 'then paid without it');
 });
+
+// ── A reward of one's own (the owner, 30 December: „mam gościa, który ma Hammer+ … chcę mu młotki dawać za filmiki, streamy …
+// żebym mógł wybrać, co dostaje, ile filmików”) ──
+test('a film or a stream: by the link; a channel\'s link is another stream on another day', () => {
+  for (const l of ['twitch.tv/nick', 'twitch.tv/videos/123', 'kick.com/nick', 'kick.com/nick/videos/9', 'youtube.com/live/abc', 'tiktok.com/@nick/live']) assert.equal(media.kindOf(l), 'stream', l);
+  for (const l of ['clips.twitch.tv/Abc', 'twitch.tv/nick/clip/Abc', 'kick.com/nick/clips/9', 'youtube.com/shorts/abc', 'youtu.be/abc', 'tiktok.com/@nick/video/1', 'instagram.com/reel/x', 'x.com/nick/status/1']) assert.equal(media.kindOf(l), 'film', l);
+  assert.equal(media.isChannel('twitch.tv/nick'), true);
+  assert.equal(media.isChannel('twitch.tv/videos/123'), false);
+});
+
+test('own terms: only sensible ones, in plain words, and what they bring', () => {
+  assert.equal(media.cleanTerms(null), null);
+  assert.throws(() => media.cleanTerms({ hammers: 0, plusDays: 0 }), /Ustaw, co ta osoba dostaje/);
+  assert.throws(() => media.cleanTerms({ hammers: 500, min: 0 }), /ile filmów w miesiącu/);
+  assert.throws(() => media.cleanTerms({ hammers: -5, min: 3 }), /od 0 do/);
+  assert.throws(() => media.cleanTerms({ perFilm: 1.5 }), /całą liczbę/);
+  const t = media.cleanTerms({ hammers: '800', plusDays: 0, min: '4', streams: true, perFilm: 50, perStream: 120 });
+  assert.deepEqual(t, { hammers: 800, plusDays: 0, min: 4, streams: true, perFilm: 50, perStream: 120 });
+  assert.deepEqual(media.termsLines(t), ['800 młotków – za co najmniej 4 filmy (streamy też się liczą) w miesiącu', '50 młotków za każdy zatwierdzony film', '120 młotków za każdy zatwierdzony stream']);
+  assert.deepEqual(media.rewardOf(t, { films: 2, streams: 1, counted: 3 }), { hammers: 220, plusDays: 0, month: false }, 'too few for the month: each one is still paid');
+  assert.deepEqual(media.rewardOf(t, { films: 3, streams: 1, counted: 4 }), { hammers: 1070, plusDays: 0, month: true });
+  assert.deepEqual(media.cleanTerms({ perFilm: 100, min: 5, streams: false, perStream: 70 }), { hammers: 0, plusDays: 0, min: 0, streams: false, perFilm: 100, perStream: 0 }, 'streams that do not count are not paid');
+  assert.deepEqual(media.rewardOf(media.DEFAULT_TERMS, { films: 7, streams: 0, counted: 7 }), { hammers: 1000, plusDays: 31, month: true });
+});
+
+test('through the panel: only 👑 CEO and 🔱 Co-CEO set it, the creator hears it by DM, and the code holds exactly that', async () => {
+  const call = async (method, arg, body, leads) => {
+    let out = null;
+    const logs = [];
+    const h = { media: website.panelMedia, send: (_res, _status, x) => (out = x), jsonBody: async () => structuredClone(body), limited: () => false };
+    await mediaadmin.handle({}, {}, new URL('http://x/'), h, { head: 'media', arg, method, log: async (m) => logs.push(m), user: { id: TEAM }, leader: async () => leads });
+    return { out, logs };
+  };
+  const form = { discord: B, mc: 'Bbb', accounts: { twitch: 'bbb', tiktok: 'bbb' }, terms: { hammers: 0, plusDays: 0, min: 0, streams: true, perFilm: 100, perStream: 250 } };
+  await assert.rejects(call('POST', 'creators', form, false), /tylko 👑 CEO i 🔱 Co-CEO/);
+  guild.dms.length = 0;
+  const { out, logs } = await call('POST', 'creators', { ...form, tell: true }, true);
+  assert.equal(out.leader, true);
+  assert.equal(out.told, 'sent');
+  assert.deepEqual(media.creatorOf(guild.id, B).terms, { hammers: 0, plusDays: 0, min: 0, streams: true, perFilm: 100, perStream: 250 });
+  assert.match(logs[0], /🎁 Nagroda: 100 młotków za każdy zatwierdzony film · 250 młotków za każdy zatwierdzony stream · wysłano na priv/);
+  assert.match(guild.dms[0].payload.content, /Twoja nagroda w programie Media[\s\S]*100 młotków za każdy zatwierdzony film/);
+  // the rest of the team still edits the accounts – the reward they see goes back unchanged
+  const { out: kept } = await call('POST', 'creators', { ...form, note: 'nowy ticket' }, false);
+  assert.equal(kept.leader, false);
+  assert.equal(media.creatorOf(guild.id, B).terms.perStream, 250);
+  assert.equal(kept.creators.find((c) => c.id === B).termsText.length, 2);
+
+  // January: two films, the same Twitch channel on two days (and twice on one), a video that was a stream
+  const jan = (d) => at(`2027-01-${d}T18:00:00Z`);
+  await media.onMessage(post(B, 'https://www.tiktok.com/@bbb/video/1 https://www.tiktok.com/@bbb/video/2', jan('05')));
+  assert.deepEqual(await media.onMessage(post(B, 'https://www.twitch.tv/bbb', jan('06'))), ['twitch.tv/bbb']);
+  assert.deepEqual(await media.onMessage(post(B, 'https://www.twitch.tv/bbb', jan('06') + 3_600_000)), [], 'the same day again');
+  assert.deepEqual(await media.onMessage(post(B, 'https://www.twitch.tv/bbb', jan('09'))), ['twitch.tv/bbb']);
+  await media.onMessage(post(B, 'https://www.tiktok.com/@bbb/video/3', jan('12')));
+  for (const f of films().filter((x) => x.user === B && x.month === '2027-01')) await media.decide(guild, f.id, 'ok', { by: TEAM });
+  assert.deepEqual(media.score(guild.id, '2027-01', B), { films: 3, streams: 2, counted: 5 });
+  const third = filmOf('tiktok.com/@bbb/video/3');
+  await call('POST', `films/${third.id}`, { kind: 'stream' }, false);
+  assert.deepEqual(media.score(guild.id, '2027-01', B), { films: 2, streams: 3, counted: 5 });
+  assert.match(textOf(cardOf(third)), /Własna nagroda/);
+
+  guild.dms.length = 0;
+  await media.payMonth(guild, '2027-01', { now: at('2027-02-01T11:05:00Z'), gap: 0 });
+  const dm = guild.dms.find((d) => d.to === B).payload.content;
+  assert.match(dm, /zatwierdził: \*\*2 filmy i 3 streamy\*\*/);
+  assert.equal(/Hammer\+ na/.test(dm), false, 'no Hammer+ for this one');
+  const gift = gifts.byCode(/`([A-Z0-9-]+)`/.exec(dm)[1]);
+  assert.deepEqual(gift.parts, [{ type: 'hammers', amount: 950 }]);
+
+  // back to what everybody gets
+  await call('POST', 'creators', { ...form, terms: null }, true);
+  assert.equal(media.creatorOf(guild.id, B).terms, undefined);
+});

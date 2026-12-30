@@ -117,7 +117,7 @@ test('/build only:update on a server built before #hammershop existed: the categ
   assert.equal(res.channels.length, 1);
   assert.match(res.channels[0], /^🤝/);
   // Discord creates a category at the bottom of the server – the bot puts it where the layout has it.
-  assert.deepEqual(categoryOrder(guild), ['catStats', 'catWelcome', 'catLauncher', 'catPartner', 'catSupport', 'catCommunity', 'catStreamers', 'catPartnerships', 'catStaff', 'catLogs', 'catTickets', 'catClosed']);
+  assert.deepEqual(categoryOrder(guild), ['catStats', 'catWelcome', 'catLauncher', 'catPartner', 'catSupport', 'catCommunity', 'catMedia', 'catStreamers', 'catPartnerships', 'catStaff', 'catLogs', 'catTickets', 'catClosed']);
   assert.equal(channel(guild, 'hammershop').parentId, db.build(guild.id).categories.catPartner);
   assert.match(text(guild, 'hammershop'), /współtwórca/);
 });
@@ -135,7 +135,7 @@ test('/build only:update on a server that already has #hammershop in LAUNCHER: t
   assert.equal(ch.parentId, b.categories.catPartner, 'moved – not created a second time');
   assert.equal(guild.channels.cache.filter((c) => /^🤝/.test(c.name) && c.type !== ChannelType.GuildForum).size, 1);
   assert.deepEqual(ch.messageList.map((m) => m.id), messages, 'the banner and the card are the same messages');
-  assert.deepEqual(categoryOrder(guild), ['catStats', 'catWelcome', 'catLauncher', 'catPartner', 'catSupport', 'catCommunity', 'catStreamers', 'catPartnerships', 'catStaff', 'catLogs', 'catTickets', 'catClosed', own.name]);
+  assert.deepEqual(categoryOrder(guild), ['catStats', 'catWelcome', 'catLauncher', 'catPartner', 'catSupport', 'catCommunity', 'catMedia', 'catStreamers', 'catPartnerships', 'catStaff', 'catLogs', 'catTickets', 'catClosed', own.name]);
   // The channel guide in #informacje lists it under its own heading now.
   assert.match(text(guild, 'information'), new RegExp(`HammerShop\\n> <#${ch.id}> – HammerShop, nasz współtwórca`));
   // Running it again changes nothing.

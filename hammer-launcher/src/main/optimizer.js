@@ -703,6 +703,15 @@ function hybridGpu(names) {
   return kinds.has('integrated') && (kinds.has('dedicated') || kinds.has('highend'));
 }
 
+/**
+ * The only graphics card is the one inside the processor (Radeon Graphics, Vega, Intel UHD / Iris): it has a few hundred megabytes of
+ * its own and borrows the rest from the computer. A name we do not know counts as a real card – then nothing is decided for it.
+ */
+function onlyCardInside(names) {
+  const kinds = [names].flat().filter(Boolean).map((n) => classifyGpu(n)).filter((k) => k !== 'software');
+  return kinds.length > 0 && kinds.every((k) => k === 'integrated');
+}
+
 /** One sentence on the frame limit a preset sets on this monitor. */
 function frameLimitText(preset, refreshHz) {
   const shown = refreshRate(refreshHz);
@@ -788,4 +797,4 @@ function recommend({ totalMem, cpuCores = 4, javaMajor = 21, gpu = null, refresh
   return { memoryMb, jvmPreset: zgc ? 'zgc' : 'recommended', optionsPreset, turbo, gpuClass, reasons };
 }
 
-module.exports = { createOptimizer, resolveMods, disableCrashing, retireMods, RETIRED_MODS, isOurs, visibleMods, installPlanned, performanceModsIn, mergeOptions, writeOptionsPreset, readGraphics, presetOfOptions, untouchedGraphics, autoPreset, GAME_VIDEO_DEFAULTS, presetValues, forVersion, gameEra, maxFpsFor, refreshLimit, setGpuPreference, recommend, classifyGpu, hybridGpu, weakComputer, PERFORMANCE_MODS, OPTION_PRESETS, TIERS, LIVE_STARTS, startedLive };
+module.exports = { createOptimizer, resolveMods, disableCrashing, retireMods, RETIRED_MODS, isOurs, visibleMods, installPlanned, performanceModsIn, mergeOptions, writeOptionsPreset, readGraphics, presetOfOptions, untouchedGraphics, autoPreset, GAME_VIDEO_DEFAULTS, presetValues, forVersion, gameEra, maxFpsFor, refreshLimit, setGpuPreference, recommend, classifyGpu, hybridGpu, onlyCardInside, weakComputer, PERFORMANCE_MODS, OPTION_PRESETS, TIERS, LIVE_STARTS, startedLive };

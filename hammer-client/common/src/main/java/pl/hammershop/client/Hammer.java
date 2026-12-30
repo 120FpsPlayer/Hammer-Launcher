@@ -858,6 +858,11 @@ public final class Hammer {
         return turbo == null || !turbo.enabled() || turbo.keepParticle();
     }
 
+    /** The computer has only the graphics card inside its processor – also as long as nobody knows (the game has just started: nothing heavier goes on then). */
+    public static boolean cardInside() {
+        return config == null || config.cardInside;
+    }
+
     // ── „Wydajność” (module/feature/Perf): what is left undrawn on the player's own screen – one block ──
 
     /** Cheap first questions for the platform, asked for every entity / block entity of every frame. */

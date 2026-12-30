@@ -17,9 +17,9 @@ const { buildServer } = require('../src/builder/executor');
 const { CATEGORIES } = require('../src/builder/layout');
 const layoutsync = require('../src/features/layoutsync');
 
-const ORDER = ['catStats', 'catWelcome', 'catLauncher', 'catPartner', 'catSupport', 'catCommunity', 'catStreamers', 'catPartnerships', 'catStaff', 'catLogs', 'catTickets', 'catClosed'];
+const ORDER = ['catStats', 'catWelcome', 'catLauncher', 'catPartner', 'catSupport', 'catCommunity', 'catMedia', 'catStreamers', 'catPartnerships', 'catStaff', 'catLogs', 'catTickets', 'catClosed'];
 /** The order of 17–19 December: the creators' categories right after 🛒 HAMMERSHOP, partners first. */
-const OLD = ['catStats', 'catWelcome', 'catLauncher', 'catPartner', 'catPartnerships', 'catStreamers', 'catSupport', 'catCommunity', 'catStaff', 'catLogs', 'catTickets', 'catClosed'];
+const OLD = ['catStats', 'catWelcome', 'catLauncher', 'catPartner', 'catPartnerships', 'catStreamers', 'catSupport', 'catCommunity', 'catMedia', 'catStaff', 'catLogs', 'catTickets', 'catClosed'];
 
 async function built() {
   const guild = new FakeGuild({ ownerId: '1' });
@@ -116,4 +116,31 @@ test('no permission to move them right now: nothing is marked, the next start tr
   assert.deepEqual(categoryOrder(guild), OLD);
   assert.equal(await layoutsync.placeCreatorCategories(clientOf(guild)), 1);
   assert.deepEqual(categoryOrder(guild), ORDER);
+});
+
+test('🎬 MEDIA (30 December): #zostań-media and #filmy-media in a category of their own under 💬 SPOŁECZNOŚĆ – moved there once on a server built before', async () => {
+  const guild = await built();
+  const b = db.build(guild.id);
+  const [info, videos] = ['media', 'mediaVideos'].map((key) => guild.channels.cache.get(b.channels[key]));
+  assert.equal(guild.channels.cache.get(b.categories.catMedia).name, '〔 🎬 MEDIA 〕');
+  assert.deepEqual([info.parentId, videos.parentId], [b.categories.catMedia, b.categories.catMedia]);
+
+  // as it was before: both in 💬 SPOŁECZNOŚĆ, no 🎬 MEDIA
+  for (const c of [info, videos]) c.parentId = b.categories.catCommunity;
+  await guild.channels.cache.get(b.categories.catMedia).delete();
+  const { catMedia: _c, ...categories } = b.categories;
+  const { mediaPlaced: _m, ...rest } = b;
+  db.setBuild(guild.id, { ...rest, categories });
+  const cards = videos.messageList.length;
+  await layoutsync.syncLayout(clientOf(guild));
+  const now = db.build(guild.id);
+  assert.deepEqual([info.parentId, videos.parentId], [now.categories.catMedia, now.categories.catMedia]);
+  assert.ok(info.position < videos.position, 'zostań-media first');
+  assert.equal(videos.messageList.length, cards, 'the same channel with everything in it');
+  assert.deepEqual(categoryOrder(guild), ORDER);
+
+  // moved by hand later: it stays there
+  info.parentId = now.categories.catCommunity;
+  assert.equal(await layoutsync.placeMediaCategory(clientOf(guild)), 0);
+  assert.equal(info.parentId, now.categories.catCommunity);
 });

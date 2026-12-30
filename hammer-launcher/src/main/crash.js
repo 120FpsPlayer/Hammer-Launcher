@@ -74,6 +74,14 @@ const RULES = [
   },
 ];
 
+/**
+ * Windows' own words for a program that was cut off from below Java: the graphics driver (or something else that sits inside the
+ * game, an overlay) broke down or gave up. There is no crash report then, and often not even Java's own note – a player only saw
+ * the game disappear (30 December, Intel UHD 620, right after „Bajeczna”). Node gives the code unsigned, others signed.
+ */
+const NATIVE = { 0xc0000005: 'ACCESS_VIOLATION', 0xc0000409: 'STACK_BUFFER_OVERRUN', 0xc000041d: 'FATAL_USER_CALLBACK_EXCEPTION', 0xc0000374: 'HEAP_CORRUPTION', 0xc000001d: 'ILLEGAL_INSTRUCTION' };
+const nativeEnd = (code) => (Number.isInteger(code) ? NATIVE[code >>> 0] ?? null : null);
+
 function analyze({ code, signal, crashReport = '', log = '' } = {}) {
   if (code === 0 && !crashReport) return null;
   if (signal === 'SIGTERM' || signal === 'SIGKILL') return { title: 'Gra została zamknięta', hints: [], details: [] };
@@ -81,6 +89,19 @@ function analyze({ code, signal, crashReport = '', log = '' } = {}) {
   for (const rule of RULES) {
     // (vulkan: the card's memory ran out under Vulkan – drawapi.js switches such an instance to OpenGL)
     if (rule.test.test(text)) return { title: rule.title, hints: rule.hints, details: rule.extract ? rule.extract(text) : [], ...(/VK_ERROR_OUT_OF_DEVICE_MEMORY/.test(text) && rule === RULES[0] && { vulkan: true }) };
+  }
+  const native = crashReport ? null : nativeEnd(code);
+  if (native) {
+    return {
+      title: 'Gra zniknęła bez słowa – najczęściej to sterownik karty graficznej',
+      hints: [
+        'Zaktualizuj sterownik karty ze strony producenta (Intel, AMD albo NVIDIA) – ten z Windows Update bywa stary.',
+        'Stało się to po zmianie grafiki w grze? Zostaw „Szybka” albo „Dokładna”, nie „Bajeczna”.',
+        'Wyłącz na próbę nakładki, które wchodzą w grę (nagrywanie, liczniki FPS, Discord, Overwolf).',
+        'Słabszy komputer: w „Więcej FPS” włącz „Słaby komp / laptop”.',
+      ],
+      details: [`Kod wyjścia: 0x${(code >>> 0).toString(16).toUpperCase()} (${native})`],
+    };
   }
   const reason = /^Description: (.+)$/m.exec(crashReport)?.[1];
   return {
@@ -91,4 +112,4 @@ function analyze({ code, signal, crashReport = '', log = '' } = {}) {
   };
 }
 
-module.exports = { analyze, RULES };
+module.exports = { analyze, RULES, nativeEnd };

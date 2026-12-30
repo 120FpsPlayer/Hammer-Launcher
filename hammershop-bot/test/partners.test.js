@@ -129,7 +129,7 @@ function categoryOrder(g = guild) {
   return [...g.channels.cache.values()].filter((c) => c.type === ChannelType.GuildCategory).sort((a, b) => a.position - b.position || (BigInt(a.id) < BigInt(b.id) ? -1 : 1)).map((c) => keyOf[c.id] ?? c.name);
 }
 const streamersCategory = () => guild.channels.cache.get(db.build(guild.id).categories.catStreamers);
-const ORDER = ['catStats', 'catWelcome', 'catLauncher', 'catPartner', 'catSupport', 'catCommunity', 'catStreamers', 'catPartnerships', 'catStaff', 'catLogs', 'catTickets', 'catClosed'];
+const ORDER = ['catStats', 'catWelcome', 'catLauncher', 'catPartner', 'catSupport', 'catCommunity', 'catMedia', 'catStreamers', 'catPartnerships', 'catStaff', 'catLogs', 'catTickets', 'catClosed'];
 
 /** A PNG of any size (a real one – zlib and CRCs). */
 function png(width, height) {
@@ -197,7 +197,7 @@ test('/build only:update on a server built before partnerships: the category and
   const { partnerships: _ch, ...channels } = b.channels;
   const { partnerships: _p, ...posts } = b.posts;
   db.setBuild(g.id, { ...b, categories, channels, posts });
-  assert.deepEqual(categoryOrder(g).slice(5, 8), ['catCommunity', 'catStreamers', 'catStaff']);
+  assert.deepEqual(categoryOrder(g).slice(5, 9), ['catCommunity', 'catMedia', 'catStreamers', 'catStaff']);
   const run = async () => {
     const i = createInteraction({ guild: g, member: g.members.cache.get(g.ownerId) ?? g.addMember(g.ownerId), kind: 'command', commandName: 'build', options: { only: 'update' } });
     await handle(i, commands);
@@ -528,7 +528,7 @@ test('🎥 Streamer: an add-on to Discord (Discord + Streamer, Discord + Minecra
     const ch = guild.channels.cache.get(p.discord.channelId);
     const card = textOf(ch.messageList[0].body);
     assert.match(card, /> 🎥 \*\*Streamy:\*\* \[Twitch\]\(https:\/\/www\.twitch\.tv\/streamik\) · \[YouTube\]\(https:\/\/www\.youtube\.com\/@streamik\) · \[TikTok\]\(https:\/\/www\.tiktok\.com\/@streamik\)/);
-    assert.match(card, /-# Gdy Streamik zacznie stream na Twitchu, damy znać tutaj\./, 'only the platforms the bot follows (Twitch has keys, YouTube not)');
+    assert.match(card, /-# Gdy Streamik zacznie stream na Twitchu albo na TikToku, damy znać tutaj\./, 'only the platforms the bot follows (Twitch has keys, TikTok needs none, YouTube has not)');
     assert.match(card, /Discord \+ Streamer · partner Hammer Launcher/);
     const json = JSON.stringify(ch.messageList[0].body.components.map((c) => c.toJSON()));
     for (const url of ['https://www.twitch.tv/streamik', 'https://www.youtube.com/@streamik', 'https://www.tiktok.com/@streamik']) assert.ok(json.includes(`"url":"${url}"`), url);
@@ -583,7 +583,7 @@ const labelsOf = (card) => [...JSON.stringify(card.components.map((c) => c.toJSO
 test('/build: 🎥 STREAMERZY right under 💬 SPOŁECZNOŚĆ, above 🤝 PARTNERSTWA – #o-streamerach in it, read-only: who the streamers are, the „🔴 na żywo” note, how to become one; /build only:update adds both – once', async () => {
   const cat = streamersCategory();
   assert.equal(cat.name, '〔 🎥 STREAMERZY 〕');
-  assert.deepEqual(categoryOrder().slice(5, 9), ['catCommunity', 'catStreamers', 'catPartnerships', 'catStaff']);
+  assert.deepEqual(categoryOrder().slice(5, 10), ['catCommunity', 'catMedia', 'catStreamers', 'catPartnerships', 'catStaff']);
   const info = channel('streamers');
   assert.equal(info.parentId, cat.id);
   assert.equal(info.name, '🎬┃ᴏ-ꜱᴛʀᴇᴀᴍᴇʀᴀᴄʜ');
@@ -591,7 +591,7 @@ test('/build: 🎥 STREAMERZY right under 💬 SPOŁECZNOŚĆ, above 🤝 PARTNE
   assert.deepEqual(childrenOf(cat), [info.id, channel('streamersForum').id], 'the forum under it, nothing else before the first streamer');
   const post = text(info);
   assert.match(post, /^# 🎥 Streamerzy\nTwórcy, u których zobaczysz \*\*Hammer Launcher\*\* na żywo\. Każdy streamer ma swój post na <#\d+>: linki do streamów/);
-  assert.match(post, /### 🔴 Na żywo\n> Gdy streamer zacznie stream na Twitchu, YouTubie albo Kicku, w jego poście pojawi się informacja \*\*„🔴 na żywo”\*\*/);
+  assert.match(post, /### 🔴 Na żywo\n> Gdy streamer zacznie stream na Twitchu, YouTubie, Kicku albo TikToku, w jego poście pojawi się informacja \*\*„🔴 na żywo”\*\*/);
   // one ping about a new streamer, in their post – the role, never @everyone
   assert.match(post, new RegExp(`> Gdy dołączy nowy streamer – i gdy podbijemy jego post – bot pinguje w nim rolę <@&${db.roleId(guild.id, 'pingPartners')}> – \\*\\*nigdy @everyone\\*\\*\\. Chcesz te pingi\\? Wybierz rolę na <#${channel('roles').id}>`));
   assert.match(post, new RegExp(`Jak zostać streamerem\\?\\n> \\*\\*1\\.\\*\\* Napisz do nas – ticketem \\*\\*🤝 Partnerstwo\\*\\* na <#${channel('tickets').id}>[\\s\\S]*rangę <@&${db.roleId(guild.id, 'streamer')}>[\\s\\S]*ogłaszamy na <#${channel('announcements').id}>`));
@@ -620,7 +620,7 @@ test('/build: 🎥 STREAMERZY right under 💬 SPOŁECZNOŚĆ, above 🤝 PARTNE
   const { streamers: _ch, ...channels } = b.channels;
   const { streamers: _p, ...posts } = b.posts;
   db.setBuild(g.id, { ...b, categories, channels, posts });
-  assert.deepEqual(categoryOrder(g).slice(5, 8), ['catCommunity', 'catPartnerships', 'catStaff']);
+  assert.deepEqual(categoryOrder(g).slice(5, 9), ['catCommunity', 'catMedia', 'catPartnerships', 'catStaff']);
   const run = async () => {
     const i = createInteraction({ guild: g, member: g.members.cache.get(g.ownerId) ?? g.addMember(g.ownerId), kind: 'command', commandName: 'build', options: { only: 'update' } });
     await handle(i, commands);

@@ -4,7 +4,8 @@
 (() => {
   const { api, h, clear, icon, LOADERS, tile, bus, state, attempt } = HS;
 
-  const cls = (line) => (/\b(ERROR|FATAL|Exception|Caused by)\b/.test(line) ? 'l-err' : /\bWARN\b/.test(line) ? 'l-warn' : /^\s+at /.test(line) ? 'l-dim' : 'l-info');
+  // (a dead server in the player's list is no fault of the game, whatever level the game writes it with)
+  const cls = (line) => (/\]: Can't ping /.test(line) ? 'l-dim' : /\b(ERROR|FATAL|Exception|Caused by)\b/.test(line) ? 'l-err' : /\bWARN\b/.test(line) ? 'l-warn' : /^\s+at /.test(line) ? 'l-dim' : 'l-info');
 
   function render(root) {
     let follow = true;

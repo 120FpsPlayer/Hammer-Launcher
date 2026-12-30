@@ -43,7 +43,9 @@
     $('media-pending-count').textContent = pending ? pending + ' ' + plural(pending, 'czeka', 'czekają', 'czeka') : '';
     drawList($('media-pending'), d.pending, filmItem, 'Nic nie czeka – każdy film z #📹 filmy-media jest sprawdzony.');
     $('media-month-title').textContent = 'Twórcy – ' + (d.monthName || 'ten miesiąc');
-    $('media-month-note').textContent = d.connected ? 'Do nagrody (Hammer+ na ' + d.plusDays + ' dni i ' + d.hammers + ' młotków) trzeba ' + d.min + ' zatwierdzonych filmów w miesiącu – twórcom piszemy tylko „' + d.weekly + ' filmy tygodniowo”. Nagrody za ' + (d.previous ? d.previous.monthName : 'poprzedni miesiąc') + (d.previous && d.previous.paid ? ' są już rozdane.' : ' bot rozda 1. dnia o 12:00, gdy wszystko będzie sprawdzone.') : '';
+    $('media-month-note').textContent = d.connected ? 'Do nagrody (Hammer+ na ' + d.plusDays + ' dni i ' + d.hammers + ' młotków) trzeba ' + d.min + ' zatwierdzonych filmów w miesiącu, chyba że ktoś ma własną nagrodę – twórcom piszemy tylko „' + d.weekly + ' filmy tygodniowo”. Nagrody za ' + (d.previous ? d.previous.monthName : 'poprzedni miesiąc') + (d.previous && d.previous.paid ? ' są już rozdane.' : ' bot rozda 1. dnia o 12:00, gdy wszystko będzie sprawdzone.') : '';
+    if (d.connected) $('media-terms-mode').options[0].textContent = 'Jak wszyscy – ' + coins(d.hammers) + ' i Hammer+ na ' + d.plusDays + ' dni';
+    lockTerms();
     var creators = d.creators || [];
     $('media-creators-count').textContent = creators.length ? creators.length + ' ' + plural(creators.length, 'twórca', 'twórców', 'twórców') : '';
     drawList($('media-creators'), creators, creatorItem, 'Nie ma jeszcze twórców Media. Dodaj pierwszego w formularzu wyżej – po tickecie 🎬 Media.');
@@ -62,8 +64,9 @@
     var head = el('div', { class: 'media-film-head' }, [
       avatar(f.avatar),
       el('span', { class: 'creator-who' }, [el('b', { text: f.name || f.user }), el('span', { class: 'muted small', text: (f.mc ? 'Minecraft: ' + f.mc + ' · ' : '') + (f.at ? A.when(f.at) : f.monthName) })]),
+      f.kind === 'stream' ? el('span', { class: 'pill', text: '🔴 stream' }) : null,
       el('span', { class: 'pill ' + st[0], text: st[1] }),
-    ]);
+    ].filter(Boolean));
     var link = el('a', { class: 'media-link', href: f.url, target: '_blank', rel: 'noopener noreferrer' }, [
       el('span', { class: 'creator-label st-' + (f.platform || 'none'), text: f.platformName || 'Film' }),
       el('span', { class: 'media-url', text: f.link }),
@@ -78,6 +81,13 @@
       buttons.push(el('button', { class: 'btn small', type: 'button', text: 'Jednak odrzuć', onclick: function (e) { decide(f, 'no', e.currentTarget); } }));
     } else if (!f.locked && f.status === 'no') {
       buttons.push(el('button', { class: 'btn small', type: 'button', text: 'Jednak zatwierdź', onclick: function (e) { decide(f, 'ok', e.currentTarget); } }));
+    }
+    // film or stream: it matters only for someone with a reward of their own
+    if (f.ownTerms && !f.locked && f.status !== 'gone' && f.status !== 'no') {
+      var other = f.kind === 'stream' ? 'film' : 'stream';
+      buttons.push(el('button', { class: 'btn small', type: 'button', title: 'Bot poznaje to po linku. Pomylił się? Zmień.', text: other === 'stream' ? 'To był stream' : 'To zwykły film', onclick: function (e) {
+        A.busy(e.currentTarget.closest('.item'), A.api('POST', 'media/films/' + f.id, { kind: other })).then(function (d) { A.toast(other === 'stream' ? 'Liczy się jako stream.' : 'Liczy się jako film.'); draw(d); }).catch(A.oops);
+      } }));
     }
     if (f.status !== 'gone') buttons.push(el('a', { class: 'btn small', href: f.url, target: '_blank', rel: 'noopener noreferrer', text: 'Otwórz film ↗' }));
     if (f.locked && f.status !== 'gone') buttons.push(el('span', { class: 'muted small', text: 'Miesiąc rozliczony' }));
@@ -97,11 +107,14 @@
 
   // ── A creator ──
   function creatorItem(c) {
-    var min = (state.data && state.data.min) || 7;
-    var ok = c.month.ok;
-    var bar = el('div', { class: 'progress media-progress', role: 'img', 'aria-label': ok + ' z ' + min + ' zatwierdzonych filmów' }, [el('div'), el('span', { text: ok + ' / ' + min + ' zatwierdzonych' + (c.month.pending ? ' · ' + c.month.pending + ' czeka' : '') + (c.month.no ? ' · ' + c.month.no + ' odrzuconych' : '') })]);
-    bar.firstChild.style.setProperty('width', Math.min(100, Math.round((ok / min) * 100)) + '%');
-    if (ok >= min) bar.classList.add('done');
+    var terms = c.terms;
+    var min = terms ? terms.min : (state.data && state.data.min) || 7;
+    var ok = terms ? c.score.counted : c.month.ok;
+    var bar = terms && !min ? el('div', { class: 'media-terms-line', text: (c.score.films || c.score.streams ? 'W tym miesiącu: ' + films(c.score.films) + (c.score.streams ? ' i ' + streams(c.score.streams) : '') + ' → ' + coins(c.reward.hammers) : 'W tym miesiącu jeszcze nic zatwierdzonego') + (c.month.pending ? ' · ' + c.month.pending + ' czeka' : '') }) : el('div', { class: 'progress media-progress', role: 'img', 'aria-label': ok + ' z ' + min + ' zatwierdzonych filmów' }, [el('div'), el('span', { text: ok + ' / ' + min + ' zatwierdzonych' + (c.month.pending ? ' · ' + c.month.pending + ' czeka' : '') + (c.month.no ? ' · ' + c.month.no + ' odrzuconych' : '') })]);
+    if (min) {
+      bar.firstChild.style.setProperty('width', Math.min(100, Math.round((ok / min) * 100)) + '%');
+      if (ok >= min) bar.classList.add('done');
+    }
     var accounts = Object.keys(c.accounts || {}).map(function (k) {
       return el('span', { class: 'pill media-acc-pill' }, [el('span', { class: 'creator-label st-' + k, text: platformName(k) }), ' @' + c.accounts[k]]);
     });
@@ -116,6 +129,7 @@
         el('span', { class: 'creator-who' }, [el('b', { text: c.name || c.id }), el('span', { class: 'muted small', text: (c.mc ? 'Minecraft: ' + c.mc : 'bez nicku Minecraft') + (c.note ? ' · ' + c.note : '') })]),
       ].concat(flags)),
       bar,
+      terms ? el('div', { class: 'media-terms-line', text: '🎁 Własna nagroda: ' + c.termsText.join(' · ') + (terms.streams ? '' : ' · streamy się nie liczą') }) : null,
       accounts.length ? el('div', { class: 'row media-accs' }, accounts) : null,
       el('div', { class: 'row' }, [
         el('button', { class: 'btn small', type: 'button', text: c.registered ? 'Edytuj' : 'Wpisz konta', onclick: function () { edit(c); } }),
@@ -138,6 +152,62 @@
       });
     }).catch(A.oops);
   }
+
+  // ── What this one gets ──
+  function coins(n) { return Number(n).toLocaleString('pl-PL') + ' ' + plural(Number(n), 'młotek', 'młotki', 'młotków'); }
+  function films(n) { return n + ' ' + plural(n, 'film', 'filmy', 'filmów'); }
+  function streams(n) { return n + ' ' + plural(n, 'stream', 'streamy', 'streamów'); }
+  var num = function (id) { return Math.max(0, Math.round(Number($(id).value) || 0)); };
+  function readTerms() {
+    if ($('media-terms-mode').value !== 'own') return null;
+    var live = $('media-terms-streams').checked;
+    return { min: num('media-terms-min'), hammers: num('media-terms-hammers'), plusDays: num('media-terms-plus'), perFilm: num('media-terms-film'), perStream: live ? num('media-terms-stream') : 0, streams: live };
+  }
+  /** The same in one or three plain sentences under the fields. */
+  function sayTerms() {
+    var t = readTerms();
+    var d = state.data || {};
+    var box = $('media-terms-say');
+    $('media-terms-own').hidden = !t;
+    $('media-terms-stream').disabled = lockedTerms() || !$('media-terms-streams').checked;
+    box.textContent = '';
+    box.classList.remove('warn');
+    if (!t) { box.textContent = 'Co miesiąc ' + coins(d.hammers || 1000) + ' i Hammer+ na ' + (d.plusDays || 31) + ' dni – za ' + films(d.min || 7) + ' w miesiącu.'; return; }
+    var lines = [];
+    var month = [t.hammers ? coins(t.hammers) : null, t.plusDays ? 'Hammer+ na ' + t.plusDays + ' dni' : null].filter(Boolean).join(' i ');
+    if (month) lines.push(month + ' – gdy w miesiącu będzie co najmniej ' + films(t.min) + (t.streams ? ' (streamy też się liczą)' : ''));
+    if (t.perFilm) lines.push(coins(t.perFilm) + ' za każdy zatwierdzony film');
+    if (t.perStream) lines.push(coins(t.perStream) + ' za każdy zatwierdzony stream');
+    if (!t.plusDays) lines.push('bez Hammer+');
+    if (!month && !t.perFilm && !t.perStream) { box.classList.add('warn'); box.textContent = 'Na razie nie dostaje nic – wpisz młotki, Hammer+ albo młotki za każdy film.'; return; }
+    if (month && !t.min) { box.classList.add('warn'); box.textContent = 'Wpisz, ile filmów w miesiącu trzeba zrobić (co najmniej 1).'; return; }
+    box.appendChild(el('span', { text: 'Ta osoba dostaje:' }));
+    box.appendChild(el('ul', null, lines.map(function (l) { return el('li', { text: l }); })));
+  }
+  function fillTerms(t) {
+    $('media-terms-mode').value = t ? 'own' : '';
+    var d = state.data || {};
+    var v = t || { min: d.min || 7, hammers: d.hammers || 1000, plusDays: 0, perFilm: 0, perStream: 0, streams: true };
+    $('media-terms-min').value = v.min;
+    $('media-terms-hammers').value = v.hammers;
+    var plus = $('media-terms-plus');
+    if (!Array.prototype.some.call(plus.options, function (o) { return o.value === String(v.plusDays); })) plus.appendChild(el('option', { value: String(v.plusDays), text: v.plusDays + ' dni' }));
+    plus.value = String(v.plusDays);
+    $('media-terms-film').value = v.perFilm;
+    $('media-terms-stream').value = v.perStream;
+    $('media-terms-streams').checked = v.streams;
+    $('media-tell').checked = false;
+    sayTerms();
+  }
+  /** Only 👑 CEO and 🔱 Co-CEO change it – the others see it. */
+  function lockedTerms() { return Boolean(state.data && state.data.leader === false); }
+  function lockTerms() {
+    var locked = lockedTerms();
+    ['media-terms-mode', 'media-terms-min', 'media-terms-hammers', 'media-terms-plus', 'media-terms-film', 'media-terms-streams'].forEach(function (id) { $(id).disabled = locked; });
+    sayTerms();
+  }
+  $('media-terms').addEventListener('input', sayTerms);
+  $('media-terms').addEventListener('change', sayTerms);
 
   // ── The form ──
   function pick(m) {
@@ -200,6 +270,7 @@
     $('media-note').value = c.note || '';
     PLATFORMS.forEach(function (k) { $('media-acc-' + k).value = c.accounts && c.accounts[k] ? '@' + c.accounts[k] : ''; });
     $('media-role').checked = true;
+    fillTerms(c.terms || null);
     $('media-form-title').textContent = c.registered ? 'Edytuj twórcę – ' + (c.name || c.id) : 'Wpisz konta – ' + (c.name || c.id);
     $('media-save').textContent = 'Zapisz zmiany';
     $('media-cancel').hidden = false;
@@ -212,6 +283,7 @@
     state.editing = null;
     $('media-form').reset();
     $('media-role').checked = true;
+    fillTerms(null);
     pick(null);
     $('media-chosen-clear').hidden = false;
     $('media-form-title').textContent = 'Nowy twórca Media';
@@ -227,10 +299,11 @@
     if (!state.pick) { err.textContent = 'Wybierz konto Discord twórcy – wpisz jego nick i kliknij go na liście.'; err.hidden = false; $('media-search').focus(); return; }
     var accounts = {};
     PLATFORMS.forEach(function (k) { var v = $('media-acc-' + k).value.trim(); if (v) accounts[k] = v; });
-    var body = { discord: state.pick.id, mc: $('media-mc').value.trim(), accounts: accounts, note: $('media-note').value.trim(), role: $('media-role').checked };
+    var body = { discord: state.pick.id, mc: $('media-mc').value.trim(), accounts: accounts, note: $('media-note').value.trim(), role: $('media-role').checked, terms: readTerms(), tell: $('media-tell').checked };
     A.busy($('media-form'), A.api('POST', 'media/creators', body)).then(function (d) {
       var role = { given: ' Dostał(a) rangę 🎬 Media.', missing: ' Rangi 🎬 Media jeszcze nie ma na serwerze.', none: ' Tej osoby nie ma na serwerze – rangi nie dało się dać.', failed: ' Nie udało się dać rangi 🎬 Media – sprawdź uprawnienia bota.' }[d.role] || '';
-      A.toast((d.added ? 'Twórca dodany.' : 'Zapisano zmiany.') + role, d.role === 'failed' || d.role === 'none');
+      var told = { sent: ' Napisałem na priv, co dostaje.', closed: ' Ma zamknięte priv – wiadomość nie doszła.' }[d.told] || '';
+      A.toast((d.added ? 'Twórca dodany.' : 'Zapisano zmiany.') + role + told, d.role === 'failed' || d.role === 'none' || d.told === 'closed');
       reset();
       draw(d);
     }).catch(function (e) { err.textContent = e.message; err.hidden = false; });

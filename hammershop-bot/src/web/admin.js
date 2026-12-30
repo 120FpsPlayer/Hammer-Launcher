@@ -913,7 +913,7 @@ async function api(req, res, url, h) {
     // „Przedmioty”: every thing of the launcher, rozdania, titles to earn, one player (src/web/thingsadmin.js)
     if (head === 'things' && profile.launcher) return require('./thingsadmin').handle(req, res, url, h, { arg, method, owner, log, user });
     if (head === 'seasons' && profile.launcher) return require('./seasonsadmin').handle(req, res, h, { arg, method, owner, log, user }); // „Sezony”
-    if (head === 'media' && profile.launcher) return require('./mediaadmin').handle(req, res, url, h, { head, arg, method, owner, log, user });
+    if (head === 'media' && profile.launcher) return require('./mediaadmin').handle(req, res, url, h, { head, arg, method, owner, log, user, leader: () => giveawayLeader(user) });
     return h.fail(res, 404, 'Nie znaleziono');
   }
 
@@ -989,7 +989,7 @@ async function api(req, res, url, h) {
     return require('./offersadmin').handle(req, res, url, h, { head, arg, method, owner, ownerOnly, log, user, readBytes });
   }
 
-  if (head === 'media' && profile.launcher) return require('./mediaadmin').handle(req, res, url, h, { head, arg, method, owner, log, user });
+  if (head === 'media' && profile.launcher) return require('./mediaadmin').handle(req, res, url, h, { head, arg, method, owner, log, user, leader: () => giveawayLeader(user) });
   if (head === 'things' && profile.launcher) return require('./thingsadmin').handle(req, res, url, h, { arg, method, owner, log, user });
   if (head === 'seasons' && profile.launcher) return require('./seasonsadmin').handle(req, res, h, { arg, method, owner, log, user });
 

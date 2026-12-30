@@ -26,6 +26,9 @@
  * And of 24 December (the owner: „wszystkie partnerstwa … kanał forum, bo inaczej tych kanałów się tyle narobi”): the
  * forums 🤝 partnerzy and 🎥 streamerzy, and then every partner and streamer without „Własny kanał” moves from a channel
  * of their own to a post there (src/features/partners.js moveToForums).
+ *
+ * And of 30 December (the owner: „kanały te z media mają własną kategorię Media”): 🎬 MEDIA under 💬 SPOŁECZNOŚĆ, with
+ * #🎬 zostań-media and #📹 filmy-media moved into it – once (marker `mediaPlaced`), with everything they hold.
  */
 
 const db = require('../lib/db');
@@ -147,8 +150,35 @@ async function placeCreatorCategories(client) {
   return moved;
 }
 
+/** 🎬 MEDIA made on every server built before it, the two channels moved in – who may read and write there stays as it is. → servers changed. */
+async function placeMediaCategory(client) {
+  const busy = require('../builder/session').running;
+  const layout = require('../builder/layout').CATEGORIES.find((c) => c.key === 'catMedia');
+  if (!layout) return 0;
+  let changed = 0;
+  for (const guildId of db.allGuildIds()) {
+    const guild = client.guilds.cache.get(guildId);
+    const build = db.build(guildId);
+    if (!guild || !build || build.mediaPlaced || busy.has(guildId) || guild.available === false) continue;
+    try {
+      const had = guild.channels.cache.has(build.categories?.catMedia ?? '');
+      const category = await require('./partners').ensureCategory(guild, 'catMedia');
+      const mine = layout.channels.map((c) => guild.channels.cache.get(build.channels?.[c.key] ?? '')).filter(Boolean);
+      const outside = mine.filter((c) => c.parentId !== category.id);
+      for (const channel of outside) await channel.setParent(category.id, { lockPermissions: false, reason: 'Program Media ma własną kategorię' });
+      if (outside.length) await guild.channels.setPositions(mine.map((c, position) => ({ channel: c.id, position, parent: category.id })));
+      if (!had || outside.length) changed += 1;
+      db.setBuild(guildId, { ...db.build(guildId), mediaPlaced: true });
+    } catch (err) {
+      console.warn('[media] kategoria:', err?.message ?? err); // no permission right now – the next start tries again
+    }
+  }
+  return changed;
+}
+
 async function syncLayout(client) {
   await removeRetiredServers(client).catch((err) => console.warn('[serwery]', err?.message ?? err));
+  await placeMediaCategory(client).catch((err) => console.warn('[media]', err?.message ?? err)); // (before the new channels: #filmy-media goes into it)
   await addNewChannels(client).catch((err) => console.warn('[nowe kanały]', err?.message ?? err));
   await openVerification(client).catch((err) => console.warn('[weryfikacja]', err?.message ?? err));
   await placeCreatorCategories(client).catch((err) => console.warn('[kategorie]', err?.message ?? err));
@@ -157,4 +187,4 @@ async function syncLayout(client) {
 
 hooks.on('ready', (client) => (profile.launcher ? syncLayout(client) : null));
 
-module.exports = { removeRetiredServers, addNewChannels, addOffersChannel: addNewChannels, openVerification, placeCreatorCategories, syncLayout };
+module.exports = { removeRetiredServers, addNewChannels, addOffersChannel: addNewChannels, openVerification, placeCreatorCategories, placeMediaCategory, syncLayout };

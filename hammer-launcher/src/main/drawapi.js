@@ -6,7 +6,9 @@
  * processor with 512 MB of its own a server's big texture pack ends the game with VK_ERROR_OUT_OF_DEVICE_MEMORY. OpenGL's driver
  * moves what does not fit into the computer's own memory instead. So once that has happened on this computer the launcher
  * switches the instance over (afterCrash) and every other one before its next start (before) – unless the player picked
- * Vulkan by hand. It stays the game's own setting: the player changes it back whenever they like.
+ * Vulkan by hand. A computer whose only card is the one inside the processor starts with OpenGL straight away (`before`,
+ * optimizer.onlyCardInside): one click on „Bajeczna” took 640 MB there and closed the game (30 December, seen with a card made
+ * that small). It stays the game's own setting: the player changes it back whenever they like.
  */
 
 const { readOptionsFile, optionValues, writeOptionsFile } = require('./gameoptions');

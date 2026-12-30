@@ -543,7 +543,9 @@ public class OptionsScreen extends UiScreen {
                 float sw = Math.min(130, w * 0.42f);
                 float sx = x + w - 10 - sw;
                 boolean drag = o.id().equals(dragId);
-                GameText.line(d, o.label(), x + 10, y + (h - 10.5f) / 2f, 8.5f, sx - x - 20, Theme.TEXT, Font.MEDIUM);
+                boolean preset = o.id().equals("graphicsPreset"); // (one row that moves many others: it says what it leaves alone – PresetGuard)
+                GameText.line(d, o.label(), x + 10, y + (h - 10.5f) / 2f - (preset ? 5 : 0), 8.5f, sx - x - 20, Theme.TEXT, Font.MEDIUM);
+                if (preset) GameText.line(d, Hammer.t(Hammer.cardInside() ? "gameopts.graphics.light" : "gameopts.graphics.sub"), x + 10, y + h / 2f + 4, 6.5f, sx - x - 20, Theme.MUTED, Font.MEDIUM);
                 ui.mark(id, sx, y + 17, sw, 12);
                 if (dragId == null && ui.pressed && ui.hover(sx - 4, y + 14, sw + 8, 18)) {
                     dragId = o.id();

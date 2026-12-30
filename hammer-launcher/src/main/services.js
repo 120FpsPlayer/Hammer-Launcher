@@ -19,7 +19,7 @@ const { GameManager, buildLaunchOptions, countMods, memoryFor, priorityFor } = r
 const { createModrinth } = require('./modrinth');
 const { createContent } = require('./content');
 const { createModpacks } = require('./modpacks');
-const { createOptimizer, disableCrashing, retireMods, isOurs, writeOptionsPreset, readGraphics, setGpuPreference, recommend, performanceModsIn, maxFpsFor, presetOfOptions, presetValues, untouchedGraphics, autoPreset, weakComputer, OPTION_PRESETS, PERFORMANCE_MODS } = require('./optimizer');
+const { createOptimizer, disableCrashing, retireMods, isOurs, writeOptionsPreset, readGraphics, setGpuPreference, recommend, performanceModsIn, maxFpsFor, presetOfOptions, presetValues, untouchedGraphics, autoPreset, onlyCardInside, weakComputer, OPTION_PRESETS, PERFORMANCE_MODS } = require('./optimizer');
 const { createShaders, readIrisConfig, writeIrisConfig } = require('./shaders');
 const { GAME_EXTRAS } = require('./extras');
 const { readJarMeta } = require('./jarmeta');
@@ -644,6 +644,17 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       // (written the next time it happens)
     }
   });
+  /**
+   * The computer's only card is the one inside the processor – or, asked about an instance, that game drew on such a card the last
+   * time. (The cards are not known in the first seconds after the launcher's start → no: the next start asks again.)
+   */
+  function drawsInside(instance = null) {
+    try {
+      return onlyCardInside(systemInfo(gpuInfo(), display()).gpus) || onlyCardInside(instance?.gameGpu?.renderer ?? null);
+    } catch {
+      return false;
+    }
+  }
   // A crash, or no start at all: one of the game's own files may have gone bad on the disk – the next start reads all of them again.
   games.on('state', (e) => {
     if (e.state !== 'crashed' && !e.failed) return;
@@ -1177,7 +1188,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       if (!benchmark) instance = autoGraphics(instance);
       gameLangCase(instance);
       if (!benchmark) instance = fullScreen(instance);
-      if (settings.get().smallVram && drawApi.before(instance)) instance = instances.patchInternal(instance.id, { drawApi: drawApi.OPENGL }) ?? instance;
+      if ((settings.get().smallVram || drawsInside()) && drawApi.before(instance)) instance = instances.patchInternal(instance.id, { drawApi: drawApi.OPENGL }) ?? instance;
       // „Serwer specjalny” on the game's own server list, once per instance (specialservers.js). The list is usually known
       // already (Graj shows it); a slow website holds the game back for a second and a half at most.
       if (!benchmark) {
@@ -1295,7 +1306,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     writeGameNotice(instance.dir, updateNotice(selfUpdate.status()));
     effectsFromGame(instance); // changed in this game's panel while the launcher was closed
     if (as === playerId()) lookFromGame(instance); // (an item skin picked in its „Kuźnia stylów” the same)
-    const args = { links: { discordUrl: invite ? `https://discord.gg/${invite}` : '', shopUrl: config.shopUrl, plusUrl: plusPage(config), brand: config.brand }, ...asAccount(as, lookForGame), api: shop.base(), season: seasonForGame(), graphics: graphicsPreset(instance), turbo: maxFps.status(instance).weak.on };
+    const args = { links: { discordUrl: invite ? `https://discord.gg/${invite}` : '', shopUrl: config.shopUrl, plusUrl: plusPage(config), brand: config.brand }, ...asAccount(as, lookForGame), api: shop.base(), season: seasonForGame(), graphics: graphicsPreset(instance), turbo: maxFps.status(instance).weak.on, cardInside: drawsInside(instance) };
     const { cape, plus: st } = args;
     const res = await syncHammerClient({ instance, client: hammerClient(), content, ...args });
     if (res.active) launchedWith.set(instance.id, { args, account: as });

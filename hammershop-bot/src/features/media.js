@@ -20,15 +20,21 @@
  *     @hammerlauncherclient and shows the real game is the team's check before approving.
  *   • Reward: from the 1st of a month at 12:00 Polish time the month before is paid once – as soon as no film of that
  *     month waits for the team, at the latest on the (1 + WAIT_DAYS)th at 12:00. Every member who has the role then and
- *     has at least MIN_VIDEOS approved films gets their own one-use gift code by DM (HAMMERS młotki + Hammer+ for
+ *     has at least MIN_VIDEOS approved films (or what their own terms ask) gets their own one-use gift code by DM (HAMMERS młotki + Hammer+ for
  *     PLUS_DAYS days, valid CODE_DAYS days – entered in the launcher's Sklep → „Hammer+ i młotki” → „Mam kod”,
  *     src/web/giftcodes.js, kind 'media'); those with fewer get a reminder. One code per member and month (the code's
  *     key), DMs resume after a restart, closed DMs are counted. The log channel gets one summary – never a code; the codes
  *     are in /admin → „Kody” → „Kody-prezenty” (source „program Media”).
+ *   • Own terms (the owner, 30 December: „mam gościa, który ma Hammer+ … chcę mu młotki dawać za filmiki, streamy … żebym mógł
+ *     wybrać, co dostaje, ile filmików”): each creator can have their own reward in /admin → „Media” – młotki and Hammer+ (or
+ *     none) for a number of films a month, and / or młotki for every approved film and stream; streams count or not. Without
+ *     them the programme's own numbers below hold. What stands there on the day of the payout counts. Only 👑 CEO and
+ *     🔱 Co-CEO set them (src/web/mediaadmin.js) – they are worth currency.
  *
  * State per guild in db.guild(id).media:
- *   creators: { discordId: { id, mc, accounts: { tiktok, youtube, … }, note, addedAt, addedBy, updatedAt } }
- *   films: { filmId: { id, user, link, url, messageId, channelId, month, at, status: 'pending'|'ok'|'no'|'gone', was,
+ *   creators: { discordId: { id, mc, accounts: { tiktok, youtube, … }, note, terms: null | { hammers, plusDays, min, streams,
+ *               perFilm, perStream }, addedAt, addedBy, updatedAt } }
+ *   films: { filmId: { id, user, link, url, messageId, channelId, month, at, status: 'pending'|'ok'|'no'|'gone', was, kind: 'film'|'stream' (only when the team said so – else kindOf),
  *            by, decidedAt, logChannelId, logMessageId } }
  *   paid: { 'YYYY-MM': { done, at, sent: { userId: giftId }, reminded: { userId: true }, closed: [userId], waitNoted } }
  */
@@ -48,6 +54,9 @@ const MIN_VIDEOS = 7;
 const WEEKLY = '2–3';
 // What people read is only „2–3 filmy tygodniowo” (the owner, 20 December: „nie pisz, że min. 7 w miesiącu”); MIN_VIDEOS
 // stays the bot's own count (the team sees it in /admin → „Media”).
+/** What every creator without terms of their own gets. */
+const DEFAULT_TERMS = Object.freeze({ hammers: HAMMERS, plusDays: PLUS_DAYS, min: MIN_VIDEOS, streams: true, perFilm: 0, perStream: 0 });
+const LIMITS = { hammers: 50_000, plusDays: 366, min: 60, each: 5_000 };
 const CODE_DAYS = 30;
 const PAY_HOUR = 12; // Polish time, on the 1st
 const WAIT_DAYS = 2; // films still waiting for the team hold the payout until the 3rd at PAY_HOUR
@@ -172,6 +181,29 @@ function accountOf(link) {
   return { platform, nick };
 }
 
+/** A film or a stream? Twitch and Kick channels and recordings, YouTube /live/ and a TikTok or Facebook live – their clips are films. */
+function kindOf(link) {
+  const [host, ...rest] = String(link ?? '').split('?')[0].split('/');
+  const platform = platformOf(link);
+  const path = rest.filter(Boolean);
+  if (platform === 'twitch') return host.startsWith('clips.') || path.includes('clip') ? 'film' : 'stream';
+  if (platform === 'kick') return path.includes('clips') || path.includes('clip') ? 'film' : 'stream';
+  if (platform === 'youtube') return path[0] === 'live' ? 'stream' : 'film';
+  if (platform === 'tiktok' || platform === 'facebook') return path.at(-1) === 'live' ? 'stream' : 'film';
+  return 'film';
+}
+const filmKind = (f) => f.kind ?? kindOf(f.link);
+
+/** The address of a channel, not of one recording (twitch.tv/nick): the same link again on another day is another stream. */
+function isChannel(link) {
+  const path = String(link ?? '').split('?')[0].split('/').slice(1).filter(Boolean);
+  const platform = platformOf(link);
+  return ((platform === 'twitch' || platform === 'kick') && path.length === 1 && kindOf(link) === 'stream') || (path.at(-1) === 'live' && kindOf(link) === 'stream');
+}
+const dayParts = new Intl.DateTimeFormat('en-CA', { timeZone: ZONE, year: 'numeric', month: '2-digit', day: '2-digit' });
+/** What makes a film one film: its link – a channel's together with the Polish day. */
+const keyOf = (f) => (isChannel(f.link) ? `${f.link}|${f.at ? dayParts.format(new Date(f.at)) : ''}` : f.link);
+
 function state(guildId) {
   const g = db.guild(guildId);
   g.media ??= {};
@@ -209,19 +241,28 @@ const filmList = (guildId) => Object.values(state(guildId).films);
 
 /** The links of a member's films in a month with a status (approved by default). */
 function filmsOf(guildId, month, userId, status = 'ok') {
-  return [...new Set(filmList(guildId).filter((f) => f.month === month && f.user === userId && f.status === status).map((f) => f.link))];
+  return [...new Map(filmList(guildId).filter((f) => f.month === month && f.user === userId && f.status === status).map((f) => [keyOf(f), f.link])).values()];
 }
 
 /** How many approved films a member has in a month. */
 const countOf = (guildId, month, userId) => filmsOf(guildId, month, userId).length;
+
+/** What a member's approved posts of a month are worth under their terms: { films, streams, counted } – streams only where they count. */
+function score(guildId, month, userId, terms = termsOf(guildId, userId)) {
+  const one = new Map(filmList(guildId).filter((f) => f.month === month && f.user === userId && f.status === 'ok').map((f) => [keyOf(f), f]));
+  const out = { films: 0, streams: 0, counted: 0 };
+  for (const f of one.values()) out[filmKind(f) === 'stream' ? 'streams' : 'films'] += 1;
+  out.counted = out.films + (terms.streams ? out.streams : 0);
+  return out;
+}
 
 /** { ok, pending, no } of a member in a month. */
 function tally(guildId, month, userId) {
   const out = { ok: 0, pending: 0, no: 0 };
   const seen = new Set();
   for (const f of filmList(guildId)) {
-    if (f.month !== month || f.user !== userId || !(f.status in out) || seen.has(`${f.status}|${f.link}`)) continue;
-    seen.add(`${f.status}|${f.link}`);
+    if (f.month !== month || f.user !== userId || !(f.status in out) || seen.has(`${f.status}|${keyOf(f)}`)) continue;
+    seen.add(`${f.status}|${keyOf(f)}`);
     out[f.status] += 1;
   }
   return out;
@@ -235,7 +276,59 @@ const creatorOf = (guildId, userId) => state(guildId).creators[userId] ?? null;
 
 const problem = (status, message) => Object.assign(new Error(message), { status });
 
-/** Saves a creator from the panel's form → the creator. body: { discord, mc, accounts: { tiktok, … }, note }. */
+// ───────────── What a creator gets ─────────────
+
+const plural = (n, one, few, many) => (n === 1 ? one : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? few : many);
+const coins = (n) => `${Number(n).toLocaleString('pl-PL')} ${plural(n, 'młotek', 'młotki', 'młotków')}`;
+const days = (n) => `${n} ${plural(n, 'dzień', 'dni', 'dni')}`;
+const filmsWord = (n) => `${n} ${plural(n, 'film', 'filmy', 'filmów')}`;
+const streamsWord = (n) => `${n} ${plural(n, 'stream', 'streamy', 'streamów')}`;
+
+/** The creator's own terms, or the programme's. */
+const termsOf = (guildId, userId) => creatorOf(guildId, userId)?.terms ?? DEFAULT_TERMS;
+
+/** The form's terms → clean ones, null for „jak wszyscy”. Throws a 400 with a Polish message. */
+function cleanTerms(raw) {
+  if (raw === null || raw === undefined) return null;
+  const whole = (value, max, what) => {
+    const n = value === '' || value === null || value === undefined ? 0 : Number(value);
+    if (!Number.isInteger(n) || n < 0 || n > max) throw problem(400, `${what}: wpisz całą liczbę od 0 do ${max.toLocaleString('pl-PL')}.`);
+    return n;
+  };
+  const streams = raw.streams !== false;
+  const t = {
+    hammers: whole(raw.hammers, LIMITS.hammers, 'Młotki co miesiąc'),
+    plusDays: whole(raw.plusDays, LIMITS.plusDays, 'Hammer+ (dni)'),
+    min: whole(raw.min, LIMITS.min, 'Ile filmów w miesiącu'),
+    streams,
+    perFilm: whole(raw.perFilm, LIMITS.each, 'Młotki za każdy film'),
+    perStream: streams ? whole(raw.perStream, LIMITS.each, 'Młotki za każdy stream') : 0,
+  };
+  if (!t.hammers && !t.plusDays && !t.perFilm && !t.perStream) throw problem(400, 'Ustaw, co ta osoba dostaje: młotki, Hammer+ albo młotki za każdy film lub stream.');
+  if ((t.hammers || t.plusDays) && !t.min) throw problem(400, 'Wpisz, ile filmów w miesiącu trzeba zrobić, żeby dostać nagrodę (co najmniej 1).');
+  if (!t.hammers && !t.plusDays) t.min = 0; // nothing is given for a number of films
+  return t;
+}
+const sameTerms = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+
+/** The terms in words, one line each. */
+function termsLines(t) {
+  const lines = [];
+  const month = [t.hammers ? coins(t.hammers) : null, t.plusDays ? `Hammer+ na ${days(t.plusDays)}` : null].filter(Boolean).join(' i ');
+  if (month) lines.push(`${month} – za co najmniej ${filmsWord(t.min)}${t.streams ? ' (streamy też się liczą)' : ''} w miesiącu`);
+  if (t.perFilm) lines.push(`${coins(t.perFilm)} za każdy zatwierdzony film`);
+  if (t.perStream) lines.push(`${coins(t.perStream)} za każdy zatwierdzony stream`);
+  return lines;
+}
+
+/** What a month's score brings: { hammers, plusDays, month: the monthly part was reached }. */
+function rewardOf(t, s) {
+  const month = Boolean(t.min) && s.counted >= t.min;
+  const hammers = (month ? t.hammers : 0) + s.films * t.perFilm + (t.streams ? s.streams * t.perStream : 0);
+  return { hammers: Math.min(hammers, LIMITS.hammers * 2), plusDays: month ? t.plusDays : 0, month };
+}
+
+/** Saves a creator from the panel's form → the creator. body: { discord, mc, accounts: { tiktok, … }, note, terms? (left out: as they were; null: like everybody) }. */
 function saveCreator(guildId, body, { by = null, now = Date.now() } = {}) {
   const id = String(body?.discord ?? body?.id ?? '').trim();
   if (!/^\d{17,20}$/.test(id)) throw problem(400, 'Wybierz konto Discord twórcy z listy.');
@@ -253,9 +346,10 @@ function saveCreator(guildId, body, { by = null, now = Date.now() } = {}) {
   const note = String(body?.note ?? '').trim().slice(0, 200);
   const s = state(guildId);
   const was = s.creators[id];
-  s.creators[id] = { id, mc: mc || null, accounts, note: note || null, addedAt: was?.addedAt ?? now, addedBy: was?.addedBy ?? by, updatedAt: now };
+  const terms = body?.terms === undefined ? was?.terms ?? null : cleanTerms(body.terms);
+  s.creators[id] = { id, mc: mc || null, accounts, note: note || null, ...(terms && { terms }), addedAt: was?.addedAt ?? now, addedBy: was?.addedBy ?? by, updatedAt: now };
   db.save();
-  return { creator: s.creators[id], added: !was };
+  return { creator: s.creators[id], added: !was, termsChanged: !sameTerms(was?.terms, terms) };
 }
 
 function removeCreator(guildId, id) {
@@ -317,12 +411,13 @@ function filmCard(guild, film) {
     text(
       `## ${look.title}\n` +
         `<@${film.user}>${creator?.mc ? ` · Minecraft: **${creator.mc}**` : ''}\n` +
-        `**Link:** ${openUrl(film)}\n` +
+        `**${filmKind(film) === 'stream' ? 'Stream' : 'Link'}:** ${openUrl(film)}\n` +
         `**Konto:** ${matchText(m)}`,
     ),
   );
   c.addSeparatorComponents(divider());
   const lines = [`**${monthIn(film.month).replace(/^w/, 'W')}:** ${t.ok} zatwierdzonych · ${t.pending} czeka · ${t.no} odrzuconych`];
+  if (creator?.terms) lines.push(`🎁 Własna nagroda: ${termsLines(creator.terms).join(' · ')}${filmKind(film) === 'stream' && !creator.terms.streams ? '\n⚠️ To stream – u tej osoby streamy się nie liczą' : ''}`);
   if (film.status === 'ok' || film.status === 'no') lines.push(`${film.status === 'ok' ? '✅ Zatwierdzone' : '❌ Odrzucone'} przez ${film.by ? `<@${film.by}>` : 'zespół'}${film.decidedAt ? ` · <t:${unix(film.decidedAt)}:R>` : ''}`);
   if (film.status === 'gone') lines.push('Post z filmem usunięto z #filmy-media – ten film się nie liczy.');
   if (paid) lines.push('Ten miesiąc jest już rozliczony – zmiana nie zmieni nagrody.');
@@ -385,13 +480,13 @@ async function onMessage(message) {
   const links = linksOf(message.content);
   if (!links.length) return [];
   const s = state(guild.id);
-  const taken = new Set(Object.values(s.films).filter((f) => f.status !== 'gone').map((f) => f.link));
-  const fresh = links.filter((l) => !taken.has(l));
+  const at = message.createdTimestamp ?? Date.now();
+  const taken = new Set(Object.values(s.films).filter((f) => f.status !== 'gone').map(keyOf));
+  const fresh = links.filter((link) => !taken.has(keyOf({ link, at })));
   if (!fresh.length) {
     await message.react?.(AGAIN)?.catch?.(() => {});
     return [];
   }
-  const at = message.createdTimestamp ?? Date.now();
   const month = clock(at).month;
   const raw = (String(message.content).match(URL_RE) ?? []).map((u) => u.replace(/[.,!?;:]+$/, ''));
   const films = fresh.map((link) => {
@@ -442,6 +537,19 @@ async function decide(guild, filmId, status, { by = null, now = Date.now(), inte
   if (interaction) await interaction.update(filmCard(guild, film));
   else await redrawCard(guild, film).catch(() => false);
   await markPost(guild, film).catch(() => {});
+  return film;
+}
+
+/** The team says what a post was – a film or a stream – where the link alone does not (a stream uploaded as a video…). → the film. */
+async function setKind(guild, filmId, kind) {
+  if (kind !== 'film' && kind !== 'stream') throw problem(400, 'Wybierz: film albo stream.');
+  const film = state(guild.id).films[String(filmId ?? '')];
+  if (!film || film.status === 'gone') throw problem(404, 'Tego filmu już nie ma na liście.');
+  if (state(guild.id).paid[film.month]?.done) throw problem(409, `Nagrody za ${monthName(film.month)} są już rozdane.`);
+  if (kind === kindOf(film.link)) delete film.kind;
+  else film.kind = kind;
+  db.save();
+  await redrawCard(guild, film).catch(() => false);
   return film;
 }
 
@@ -497,6 +605,8 @@ function filmJson(guild, f) {
     month: f.month,
     monthName: monthName(f.month),
     at: f.at,
+    kind: filmKind(f),
+    ownTerms: Boolean(creatorOf(guild.id, f.user)?.terms),
     status: f.status,
     was: f.was ?? null,
     by: f.by,
@@ -530,8 +640,12 @@ async function overview(guild, { now = Date.now() } = {}) {
         mc: c?.mc ?? null,
         accounts: c?.accounts ?? {},
         note: c?.note ?? null,
+        terms: c?.terms ?? null,
+        termsText: c?.terms ? termsLines(c.terms) : null,
         addedAt: c?.addedAt ?? null,
         month: tally(guild.id, month, id),
+        score: score(guild.id, month, id),
+        reward: rewardOf(termsOf(guild.id, id), score(guild.id, month, id)),
         previous: { ok: prevCount, paid: paidPrev?.sent?.[id] ? 'sent' : paidPrev?.closed?.includes(id) ? 'closed' : paidPrev?.reminded?.[id] ? 'reminded' : null },
       };
     })
@@ -550,6 +664,7 @@ async function overview(guild, { now = Date.now() } = {}) {
     monthName: monthName(month),
     previous: { month: prev, monthName: monthName(prev), paid: Boolean(paidPrev?.done) },
     min: MIN_VIDEOS,
+    limits: LIMITS,
     weekly: WEEKLY,
     hammers: HAMMERS,
     plusDays: PLUS_DAYS,
@@ -564,14 +679,30 @@ async function overview(guild, { now = Date.now() } = {}) {
   };
 }
 
-/** The panel's save: the creator's data + (role: true) the 🎬 Media role. → { creator, added, role }. */
+/** The creator's terms by DM (the panel's „Napisz na priv, co dostaje”). → 'sent' | 'closed'. */
+async function tellTerms(guild, id) {
+  const terms = termsOf(guild.id, id);
+  const ch = db.channelId(guild.id, CHANNEL_KEY);
+  const own = Boolean(creatorOf(guild.id, id)?.terms);
+  const what = own ? termsLines(terms) : [`Hammer+ na ${days(PLUS_DAYS)} i ${coins(HAMMERS)} co miesiąc – za ${WEEKLY} filmy tygodniowo`];
+  const user = await guild.client?.users?.fetch?.(id).catch(() => null) ?? guild.members.cache.get(id)?.user;
+  const content =
+    '## 🎬 Twoja nagroda w programie Media\n' +
+    `${what.map((l) => `> 🎁 ${l}`).join('\n')}\n\n` +
+    `Wrzucaj linki na ${ch ? `<#${ch}>` : '#filmy-media'} – liczy się to, co zatwierdzi zespół (z Twoich kont, z **#hammerclient** i **@hammerlauncherclient**).${own && !terms.streams ? ' Streamy się nie liczą.' : ''}\n` +
+    '-# Na początku następnego miesiąca dostaniesz tu kod. Wpiszesz go w launcherze: Sklep → „Hammer+ i młotki” → „Mam kod”.';
+  return (await user?.send?.({ content }).then(() => true, () => false)) ? 'sent' : 'closed';
+}
+
+/** The panel's save: the creator's data + (role: true) the 🎬 Media role + (tell: true) their terms by DM. → { creator, added, termsChanged, role, told }. */
 async function panelSave(guild, body, { by = null, now = Date.now() } = {}) {
   const out = saveCreator(guild.id, body, { by, now });
   let role = null;
   if (body?.role !== false) role = await giveRole(guild, out.creator.id, true);
   // Cards of this creator's waiting films show the new match.
   for (const f of filmList(guild.id).filter((x) => x.user === out.creator.id && x.status === 'pending')) await redrawCard(guild, f).catch(() => false);
-  return { ...out, role, platforms: Object.fromEntries(Object.entries(PLATFORMS).map(([k, p]) => [k, p.name])) };
+  const told = body?.tell === true ? await tellTerms(guild, out.creator.id) : null;
+  return { ...out, role, told, termsText: out.creator.terms ? termsLines(out.creator.terms) : null, platforms: Object.fromEntries(Object.entries(PLATFORMS).map(([k, p]) => [k, p.name])) };
 }
 
 /** The panel's remove: the data, and (role: true) the 🎬 Media role. → { creator, role }. */
@@ -598,6 +729,33 @@ async function giveRole(guild, userId, on) {
 // ───────────── The monthly reward ─────────────
 
 const sleep = (ms) => (ms > 0 ? new Promise((r) => setTimeout(r, ms).unref?.()) : Promise.resolve());
+
+/** „5 filmów i 2 streamy” – streams only for creators with terms of their own (the programme counts all posts as films). */
+const scoreText = (s) => [s.films || !s.streams ? filmsWord(s.films) : null, s.streams ? streamsWord(s.streams) : null].filter(Boolean).join(' i ');
+
+/** The same two messages for a creator with terms of their own. */
+function ownRewardText(guild, month, code, s, terms, reward) {
+  const ch = db.channelId(guild.id, CHANNEL_KEY);
+  return (
+    `## 🎬 Nagroda Media za ${monthName(month)}\n` +
+    `Dzięki za pokazywanie Hammer Launchera – ${monthIn(month)} zespół zatwierdził: **${scoreText(s)}**!\n\n` +
+    `Twój kod: **\`${code}\`**\n` +
+    [reward.plusDays ? `> 💎 Hammer+ na ${days(reward.plusDays)}` : null, reward.hammers ? `> 🔨 ${coins(reward.hammers)}` : null].filter(Boolean).join('\n') +
+    '\n\nWpisz go w launcherze: **Sklep → „Hammer+ i młotki” → „Mam kod” → wklej → „Użyj kodu”**. ' +
+    `Kod działa ${CODE_DAYS} dni i tylko raz – nie podawaj go nikomu.\n` +
+    `-# Twoje zasady: ${termsLines(terms).join(' · ')}. Linki wrzucaj na ${ch ? `<#${ch}>` : '#filmy-media'}.`
+  );
+}
+
+function ownReminderText(guild, month, s, terms) {
+  const ch = db.channelId(guild.id, CHANNEL_KEY);
+  return (
+    `## 🎬 Program Media – ${monthName(month)}\n` +
+    `${monthIn(month).replace(/^w/, 'W')} zespół zatwierdził: **${scoreText(s)}** – to za mało na nagrodę, więc za ten miesiąc kodu nie ma.\n` +
+    `Ustaliliśmy z Tobą: ${termsLines(terms).join(' · ')}.\n` +
+    `Link do każdego filmu${terms.streams ? ' i streama' : ''} wrzucaj od razu na ${ch ? `<#${ch}>` : '#filmy-media'}.`
+  );
+}
 
 function rewardText(guild, month, code, films) {
   const ch = db.channelId(guild.id, CHANNEL_KEY);
@@ -645,20 +803,24 @@ async function payMonth(guild, month, { now = Date.now(), gap = DM_GAP_MS } = {}
       const gifts = require('../web/giftcodes');
       for (const member of holders) {
         const id = member.id ?? member.user.id;
+        const own = creatorOf(guild.id, id)?.terms ?? null;
+        const terms = own ?? DEFAULT_TERMS;
+        const got = score(guild.id, month, id, terms);
         const films = countOf(guild.id, month, id);
-        if (films >= MIN_VIDEOS) {
+        const reward = rewardOf(terms, got);
+        if (reward.hammers || reward.plusDays) {
           if (paid.sent[id] || paid.closed.includes(id)) continue;
           let gift;
           try {
             gift = gifts.create(
-              { parts: [{ type: 'hammers', amount: HAMMERS }, { type: 'plus', days: PLUS_DAYS }], name: `Media – ${monthName(month)}`, maxUses: 1, days: CODE_DAYS },
+              { parts: [reward.hammers ? { type: 'hammers', amount: reward.hammers } : null, reward.plusDays ? { type: 'plus', days: reward.plusDays } : null].filter(Boolean), name: `Media – ${monthName(month)}`, maxUses: 1, days: CODE_DAYS },
               { kind: 'media', key: `media:${guild.id}:${id}:${month}`, label: `Media ${month} · ${member.user.username ?? id}`, now },
             );
           } catch (err) {
             console.warn('[media] kod:', err?.message ?? err);
             continue;
           }
-          const ok = await member.user.send({ content: rewardText(guild, month, gift.code, films) }).then(() => true, () => false);
+          const ok = await member.user.send({ content: own ? ownRewardText(guild, month, gift.code, got, terms, reward) : rewardText(guild, month, gift.code, films) }).then(() => true, () => false);
           if (ok) {
             paid.sent[id] = gift.id;
             out.sent += 1;
@@ -671,7 +833,7 @@ async function payMonth(guild, month, { now = Date.now(), gap = DM_GAP_MS } = {}
         } else if (!paid.reminded[id]) {
           paid.reminded[id] = true;
           db.save();
-          const ok = await member.user.send({ content: reminderText(guild, month, films) }).then(() => true, () => false);
+          const ok = await member.user.send({ content: own ? ownReminderText(guild, month, got, terms) : reminderText(guild, month, films) }).then(() => true, () => false);
           if (ok) out.reminded += 1;
           await sleep(gap);
         }
@@ -750,6 +912,8 @@ module.exports = {
   HAMMERS,
   PLUS_DAYS,
   MIN_VIDEOS,
+  DEFAULT_TERMS,
+  LIMITS,
   WEEKLY,
   CODE_DAYS,
   PAY_HOUR,
@@ -765,6 +929,14 @@ module.exports = {
   accountOf,
   matchOf,
   countOf,
+  kindOf,
+  isChannel,
+  termsOf,
+  cleanTerms,
+  termsLines,
+  rewardOf,
+  score,
+  setKind,
   filmsOf,
   tally,
   creatorOf,

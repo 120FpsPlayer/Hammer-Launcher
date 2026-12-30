@@ -240,6 +240,13 @@ test('crash hints in Polish for the usual problems', () => {
   // what every healthy game with an AMD card writes is no driver problem (the owner's log, 26 December)
   assert.equal(analyze({ code: 1, log: '[Render thread/INFO]: OpenGL Version: 3.2.0 Core Profile Context 26.12.1.261116\n[Render thread/INFO]: GPU: AMD Radeon (TM) Graphics (Supports OpenGL 3.2.0 Core Profile Context 26.12.1.261116)\n[Render thread/INFO]: Initializing ImmediatelyFast on AMD Radeon (TM) Graphics (ATI Technologies Inc.) with OpenGL 3.2.0 Core Profile' }).title, 'Gra niespodziewanie się zamknęła');
   assert.equal(analyze({ code: 1, log: 'This game requires OpenGL 3.2 or higher' }).title, 'Problem ze sterownikami karty graficznej');
+  // the game cut off from below Java, no report at all (Windows; Node gives the code unsigned, launchers write it signed)
+  for (const code of [3221226505, -1073740791, 3221225477]) {
+    const cut = analyze({ code, log: '[Render thread/INFO]: Started 2 worker threads' });
+    assert.match(cut.title, /sterownik karty graficznej/);
+    assert.match(cut.details[0], /^Kod wyjścia: 0xC0000(409|005) /);
+  }
+  assert.equal(analyze({ code: 3221226505, crashReport: 'Description: Ticking entity\n' }).title, 'Gra niespodziewanie się zamknęła', 'a report says more than the code');
   assert.equal(analyze({ code: 0 }), null);
   assert.equal(analyze({ code: 1, log: 'Exception in thread "main" java.lang.UnsupportedClassVersionError: x has been compiled by a more recent version of the Java Runtime' }).title, 'Zła wersja Javy');
   const mods = analyze({ code: 1, log: "Incompatible mods found!\n - Mod 'Iris' (iris) 1.8.0 requires any version of sodium, which is missing!\n - Install sodium, any version." });

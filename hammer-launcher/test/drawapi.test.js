@@ -52,3 +52,49 @@ test('the other instances of that computer go over before their start – not th
   assert.equal(drawApi.before(instance('preferredGraphicsBackend:"default"\n', '26.4.1', { drawApi: 'opengl' })), false);
   assert.equal(drawApi.before(instance('maxFps:60\n', '1.21.8')), false);
 });
+
+test('a computer with only the card inside its processor starts with OpenGL straight away, one with a real card does not', () => {
+  const { onlyCardInside } = require('../src/main/optimizer');
+  // the owner's own laptop, Intel ones, and the made-up card Windows lists beside the real one
+  for (const cards of [['AMD Radeon(TM) Graphics'], ['Intel(R) UHD Graphics 620'], ['Intel(R) Iris(R) Xe Graphics', 'Microsoft Basic Render Driver'], 'AMD Radeon Vega 8 Graphics']) assert.equal(onlyCardInside(cards), true, String(cards));
+  for (const cards of [['NVIDIA GeForce RTX 4060'], ['AMD Radeon(TM) Graphics', 'NVIDIA GeForce GTX 1650'], ['AMD Radeon RX 6600'], ['Some New Card'], [], null, ['Microsoft Basic Render Driver']]) assert.equal(onlyCardInside(cards), false, String(cards));
+});
+
+for (const [cards, api] of [[['AMD Radeon(TM) Graphics'], 'opengl'], [['AMD Radeon(TM) Graphics', 'NVIDIA GeForce GTX 1650'], 'default']]) {
+  test(`through the launcher's own start: ${cards.join(' + ')} → ${api}; what the player picks in the game afterwards stays`, async () => {
+    const { EventEmitter } = require('node:events');
+    const { createServices } = require('../src/main/services');
+    const { tmpDir, mockFetch } = require('./helpers');
+    const player = { id: '0123456789abcdef0123456789abcdef', name: 'HammerGracz' };
+    let child = null;
+    const s = createServices({
+      root: tmpDir(),
+      config: { brand: 'HammerShop', server: { address: '' } },
+      accounts: { list: () => [player], launchAuth: async () => ({ ...player, accessToken: 'token' }) },
+      emit: () => {},
+      fetchFn: mockFetch([]),
+      gpuInfo: () => ({ name: cards[0], devices: cards }),
+      display: () => ({ refreshHz: 60 }),
+      prepareFn: async () => ({ versionId: '26.4.1', javaPath: '/java/bin/java', javaMajor: 25 }),
+      launchFn: async () => {
+        child = new EventEmitter();
+        child.stdout = new EventEmitter();
+        child.kill = () => child.emit('exit', null, 'SIGTERM');
+        return child;
+      },
+    });
+    const i = s.instances.create({ name: 'Hammer', mcVersion: '26.4.1', loader: 'vanilla' });
+    const play = async () => {
+      await s.launch(i.id);
+      child.emit('exit', 0, null);
+    };
+    await play();
+    assert.equal(drawApi.chosen(i.dir), api);
+    fs.writeFileSync(path.join(i.dir, 'options.txt'), `${text(i).replace(/^preferredGraphicsBackend:.*\n/m, '')}preferredGraphicsBackend:"vulkan"\n`);
+    await play();
+    assert.equal(drawApi.chosen(i.dir), 'vulkan');
+    // Hammer Client hears of it too: „Bajeczna” leaves its heavy parts off there (PresetGuard)
+    const { launcherFile } = require('../src/main/hammerclient');
+    assert.equal(launcherFile({ cardInside: api === 'opengl' }).cardInside, api === 'opengl' ? true : undefined);
+  });
+}

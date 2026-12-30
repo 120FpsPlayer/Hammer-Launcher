@@ -12,6 +12,7 @@ import net.minecraft.client.gui.screens.options.OptionsScreen;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.PlayerModelPart;
+import pl.hammershop.client.Hammer;
 import pl.hammershop.client.api.Platform;
 import pl.hammershop.client.api.Platform.GameOption;
 import pl.hammershop.client.api.Platform.GameScreen;
@@ -240,6 +241,11 @@ final class GameOpts implements Platform.OptionBook {
         return caption == null ? e.id : caption.getString();
     }
 
+    /** What the row is called. The game calls its set of graphics settings just „Domyślne” (Preset): ours says what it is, as before 1.21.11. */
+    private static String label(Entry e) {
+        return e.id.equals("graphicsPreset") ? Hammer.t("gameopts.graphics") : caption(e);
+    }
+
     /** The game writes a slider's value as „Name: value” – the row shows the name itself, so only the value stays. */
     private static String bare(Entry e, String text) {
         String caption = caption(e);
@@ -287,7 +293,7 @@ final class GameOpts implements Platform.OptionBook {
         if (e.id.equals("highContrast") && !mc.getResourcePackRepository().getAvailableIds().contains("high_contrast")) return null;
         shape(e);
         Object value = e.option.get();
-        String label = caption(e);
+        String label = label(e);
         List<Object> choices = choices(e);
         if (value instanceof Boolean on && choices != null && choices.size() == 2) {
             // a plain on / off is a switch; „Przełącz / Przytrzymaj” and the like keep their words

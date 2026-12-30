@@ -78,6 +78,7 @@ function information(x, build) {
         `> ${x.ch('tickets')} – otwórz ticket (zrzuty ekranu i linki wyślesz w nim bez problemu)\n> ${x.ch('bugs')} – jak zgłosić błąd\n> ${x.ch('suggestions')} – Twoje pomysły na nowe funkcje\n` +
         `### ${x.E('chat')} Społeczność\n` +
         `> ${x.ch('chat')} · ${x.ch('giveaways')} · ${x.ch('leaderboard')}` +
+        (x.url('media') ? `\n### 🎬 Media\n> ${x.ch('media')} – nagrywasz filmy? Zobacz, co za to dostajesz\n> ${x.ch('mediaVideos')} – filmy naszych twórców` : '') +
         // under Społeczność, streamers above partners – the order of the server's categories (layout.launcher.js)
         (x.url('streamers') ? `\n### 🎥 Streamerzy\n> ${x.ch('streamers')} – nasi streamerzy i jak zostać jednym z nich` : '') +
         (x.url('partnerships') ? `\n### ${x.E('group')} Partnerstwa\n> ${x.ch('partnerships')} – nasi partnerzy i jak zostać jednym z nich` : ''),
@@ -550,7 +551,7 @@ function streamersInfo(x) {
   c.addTextDisplayComponents(
     text(
       '### 🔴 Na żywo\n' +
-        '> Gdy streamer zacznie stream na Twitchu, YouTubie albo Kicku, w jego poście pojawi się informacja **„🔴 na żywo”** z linkiem do streama\n' +
+        '> Gdy streamer zacznie stream na Twitchu, YouTubie, Kicku albo TikToku, w jego poście pojawi się informacja **„🔴 na żywo”** z linkiem do streama\n' +
         '> Gdy stream się skończy, bot sam ją usunie – na kanale zawsze widać, kto gra właśnie teraz\n' +
         `> Gdy dołączy nowy streamer – i gdy podbijemy jego post – bot pinguje w nim rolę ${x.role('pingPartners', '🤝 Ping partnerski')} – **nigdy @everyone**. Chcesz te pingi? Wybierz rolę na ${x.ch('roles')}\n` +
         `### ${x.E('pencil')} Jak zostać streamerem?\n` +

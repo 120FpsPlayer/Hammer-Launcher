@@ -641,7 +641,7 @@
           <div class="list" id="media-pending"></div>
         </div>
         <form class="card fields" id="media-form" novalidate>
-          <div><h2 id="media-form-title">Nowy twórca Media</h2><p class="muted small">Wpisz konta, z których twórca wrzuca filmy – bot sprawdzi po nich każdy link z <b>#📹 filmy-media</b>. Zapis daje mu rangę <b>🎬 Media</b> (kanał z filmami i nagroda co miesiąc: Hammer+ i 1000 młotków za 2–3 filmy tygodniowo).</p></div>
+          <div><h2 id="media-form-title">Nowy twórca Media</h2><p class="muted small">Wpisz konta, z których twórca wrzuca filmy – bot sprawdzi po nich każdy link z <b>#📹 filmy-media</b>. Zapis daje mu rangę <b>🎬 Media</b>. Co dostaje i za ile filmów – wybierzesz niżej.</p></div>
           <div class="creator-pick">
             <label for="media-search">Konto Discord – nick z serwera</label>
             <div class="creator-chosen" id="media-chosen" hidden>
@@ -666,6 +666,26 @@
               <label class="media-acc"><span class="creator-label st-facebook">Facebook</span><input type="text" id="media-acc-facebook" maxlength="120" placeholder="nick albo link do strony" autocomplete="off" spellcheck="false"></label>
             </div>
             <span class="hint">Sam nick (z @ albo bez) albo link do profilu – bot weźmie z niego nick. Nick widać w linkach TikToka, YouTube z @, X, Twitcha, Kicka i części Instagrama / Facebooka; przy Shortsach, reelsach i krótkich linkach otwórz film i sprawdź sam.</span>
+          </fieldset>
+          <fieldset id="media-terms"><legend>Co dostaje i za co</legend>
+            <label>Nagroda<select id="media-terms-mode"><option value="">Jak wszyscy</option><option value="own">Własna dla tej osoby</option></select></label>
+            <div class="stack" id="media-terms-own" hidden>
+              <p class="media-terms-head">Raz w miesiącu, gdy zrobi tyle filmów:</p>
+              <div class="fields two">
+                <label>Ile filmów w miesiącu<input type="number" id="media-terms-min" min="0" max="60" step="1" inputmode="numeric" value="7"></label>
+                <label>Młotki<input type="number" id="media-terms-hammers" min="0" max="50000" step="1" inputmode="numeric" value="1000"></label>
+                <label>Hammer+<select id="media-terms-plus"><option value="0">Bez Hammer+</option><option value="7">7 dni</option><option value="14">14 dni</option><option value="31">31 dni (cały miesiąc)</option><option value="62">62 dni</option><option value="93">93 dni</option></select></label>
+              </div>
+              <p class="media-terms-head">Za każdy zatwierdzony post (dodatkowo albo zamiast):</p>
+              <div class="fields two">
+                <label>Młotki za każdy film<input type="number" id="media-terms-film" min="0" max="5000" step="1" inputmode="numeric" value="0"></label>
+                <label>Młotki za każdy stream<input type="number" id="media-terms-stream" min="0" max="5000" step="1" inputmode="numeric" value="0"></label>
+              </div>
+              <label class="check"><input type="checkbox" id="media-terms-streams" checked> Streamy też się liczą (Twitch, Kick, YouTube na żywo)</label>
+            </div>
+            <p class="notice small" id="media-terms-say" aria-live="polite"></p>
+            <label class="check"><input type="checkbox" id="media-tell"> Napisz tej osobie na priv, co dostaje</label>
+            <span class="hint" id="media-terms-hint">0 = tego nie dostaje. Liczy się to, co jest tu ustawione w dniu wypłaty (1. dnia miesiąca). Nagrodę zmieniają tylko 👑 CEO i 🔱 Co-CEO.</span>
           </fieldset>
           <label>Notatka (opcjonalnie)<input type="text" id="media-note" maxlength="200" placeholder="np. od 20 grudnia, ticket media-nick" autocomplete="off"></label>
           <label class="check"><input type="checkbox" id="media-role" checked> Daj rangę 🎬 Media na Discordzie</label>
