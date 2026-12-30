@@ -24,6 +24,7 @@ const season = require('../lib/season');
 const featured = require('../features/featured');
 
 const LIMIT = 6000; // characters of one tool answer – what stan_panelu always had
+const SHOP_LIMIT = 9000; // … but the whole price list: over four hundred things by name, asked for one area at a time
 const NICE = { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Europe/Warsaw' };
 
 const object = (properties, required = Object.keys(properties)) => ({ type: 'object', properties, required, additionalProperties: false });
@@ -333,7 +334,7 @@ function prepare(name, input, ctx) {
       const all = { ...require('./agentactions').panelState(ctx, { full: true }), ...state(ctx, { full: true }) };
       const key = oneLine(input.dzial, 40).toLowerCase().replace(/[^a-z_]/g, '');
       if (!Object.prototype.hasOwnProperty.call(all, key)) return `Nie ma działu „${oneLine(input.dzial, 40)}”. Działy: ${Object.keys(all).join(', ')}.`;
-      return fit({ [key]: all[key] });
+      return fit({ [key]: all[key] }, key === 'sklep' ? SHOP_LIMIT : LIMIT);
     }
     case 'polecany_serwer':
       return prepareFeatured(input, ctx);
@@ -344,4 +345,4 @@ function prepare(name, input, ctx) {
   }
 }
 
-module.exports = { TOOLS, NAMES, PROMPT, WHERE, LIMIT, prepare, state, fit, attach };
+module.exports = { TOOLS, NAMES, PROMPT, WHERE, LIMIT, SHOP_LIMIT, prepare, state, fit, attach };

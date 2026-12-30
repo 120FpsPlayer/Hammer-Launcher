@@ -292,7 +292,7 @@ public final class StyleForgeScreen extends UiScreen {
             at += d.textWidth(word, size, Font.MEDIUM) + 16;
         }
         if (m.specks() != null) words.add(Hammer.t("forge.sp." + m.specks()));
-        if (m.text() != null) words.add("„" + m.text() + "”");
+        for (Forge.Word word : m.words()) words.add("„" + word.text() + "”");
         d.textIn(d.ellipsis(String.join(" · ", words), Math.max(10, x + w - at), size, Font.MEDIUM), at, y, 15, size, 0xE6F7EFE7, Font.MEDIUM);
         if (ui.hover(x, y, w, 15)) ui.tooltip(Hammer.t("forge.made_hint"));
         ui.mark("made", x, y, w, 15);

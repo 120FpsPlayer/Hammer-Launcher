@@ -63,13 +63,14 @@ def flat(entry, tex, view):
         quads = [q for q in quads if seen(q)]
     if not quads:
         return None, None
-    im = look.render(quads, (62 * px, 62 * px), yaw, pitch, centre=(0, 8, 0), scale=px, over=2, bloom=0.0 if slot not in ('aura', 'halo') else 0.35, flat=True)
+    cy = -6 if slot in ('hat', 'halo') else 8  # (the tall ones stand up to 18 pixels over the head)
+    im = look.render(quads, (62 * px, 62 * px), yaw, pitch, centre=(0, cy, 0), scale=px, over=2, bloom=0.0 if slot not in ('aura', 'halo') else 0.35, flat=True)
     x0, y0, x1, y1 = box_of(im)
     if x1 - x0 < 4 or y1 - y0 < 4:
         return None, None
     im = im.crop((x0, y0, x1, y1))
-    # the picture's middle is the model's (0, 8); the figure's neck is at (8, 8)
-    X, Y, W, H = (x0 / px - 31) + 8, (y0 / px - 31) + 16, (x1 - x0) / px, (y1 - y0) / px
+    # the picture's middle is the model's (0, cy); the figure's neck is at (8, 8)
+    X, Y, W, H = (x0 / px - 31) + 8, (y0 / px - 31) + 8 + cy, (x1 - x0) / px, (y1 - y0) / px
     if slot == 'wings':      # wide ones are drawn smaller, or they would leave the figure's picture
         k = min(1.0, 30 / W)
         X, Y, W, H = 8 - W * k / 2, 10.5 + (Y - 10.5) * k, W * k, H * k
@@ -79,7 +80,7 @@ def flat(entry, tex, view):
         im = im.resize((round(im.width * k), round(im.height * k)), Image.LANCZOS)
         X, W, H = 8 - W * k / 2, W * k, H * k
         Y = 33.6 - H
-    place = {'x': round(float(max(-12, X)), 3), 'y': round(float(max(-12, Y)), 3), 'w': round(float(W), 3), 'h': round(float(H), 3)}
+    place = {'x': round(float(max(-12, X)), 3), 'y': round(float(max(-22, Y)), 3), 'w': round(float(W), 3), 'h': round(float(H), 3)}
     if slot in ('shirt', 'pants', 'shoes'):
         place['skin'] = True
     if view == 'front' and slot in ('wings', 'back') or slot == 'aura':

@@ -48,7 +48,7 @@ const PLUS_SKIES = Object.freeze([
 /** The title of who has Hammer+ (styles.json `plus`) – always in the set, whatever the website's says. */
 const PLUS_TITLES = Object.freeze(['title_plus']);
 /** The emotes of the Sklep (Hammer Client's wheel; the last two are played by two) – named only in the pages otherwise. */
-const EMOTES = Object.freeze(['wave', 'dance', 'clap', 'cheer', 'bow', 'facepalm', 'point', 'dab', 'floss', 'robot', 'guitar', 'zombie', 'salute', 'tpose', 'laugh', 'cry', 'kick', 'think', 'boxing', 'jacks', 'chicken', 'hug', 'duodance']);
+const EMOTES = Object.freeze(['wave', 'dance', 'clap', 'cheer', 'bow', 'facepalm', 'point', 'dab', 'floss', 'robot', 'guitar', 'zombie', 'salute', 'tpose', 'laugh', 'cry', 'kick', 'think', 'boxing', 'jacks', 'chicken', 'backflip', 'breakdance', 'hero', 'meditate', 'dj', 'rich', 'trophy', 'boom', 'magic', 'hug', 'duodance']);
 /** Everything the launcher knows that is sold, by list – without titles, seasons' things and what is free or only earned. */
 function everything() {
   const read = (...file) => {

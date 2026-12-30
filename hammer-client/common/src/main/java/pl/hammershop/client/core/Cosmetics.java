@@ -543,6 +543,11 @@ public final class Cosmetics {
         return Math.min(0, hat.top - 1.5f / 16 - halo.bottom);
     }
 
+    /** Of a hat and what is on the face the one that stands higher (the ears of a fox mask, an oni's horns) – a halo and the name go over it. */
+    public static Item higher(Item hat, Item face) {
+        return hat == null || face != null && face.top < hat.top ? face : hat;
+    }
+
     /** How high a hat and the halo over it reach above the neck (blocks of the model, 0 without them) – what hangs over the head starts there. */
     public static float peak(Item hat, Item halo) {
         float up = hat == null ? 0 : -hat.top;

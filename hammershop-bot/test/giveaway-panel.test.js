@@ -455,7 +455,7 @@ test('Hammer AI giveaway_discord with picked prizes: by name, per place, „nagr
   // what the model has to ask about, nothing prepared
   for (const [input, re] of [
     [{ nagrody: 'złota' }, /„złota” pasuje do kilku rzeczy[\s\S]*Może chodzi o: Peleryna: Złota \(cape\/gold\)[\s\S]*Użyj operacji nagrody/],
-    [{ nagrody: 'smocza zbroja' }, /Nie znam nagrody „smocza zbroja”/],
+    [{ nagrody: 'betonowa poduszka' }, /Nie znam nagrody „betonowa poduszka”/],
     [{ nagrody_miejsc: '1: cape/gold; 3: cape/royal', zwyciezcy: 3 }, /Brakuje 2\. miejsca/],
     [{ nagrody_miejsc: '1: cape/gold; 2: cape/royal', zwyciezcy: 1 }, /dla 2 miejsc, a zwycięzców jest 1/],
     [{ nagrody: 'cape/gold, cape/gold' }, /jest dwa razy/],

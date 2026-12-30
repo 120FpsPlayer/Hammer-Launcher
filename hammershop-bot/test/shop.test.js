@@ -342,17 +342,17 @@ test('Hammer+ in the Sklep: worn without buying, bought for good at half the pri
 
   // The owner's switches: another percent (0 = none), what is free with Hammer+ – in the panel over HTTP
   refused(await call('PUT', '/api/admin/shop/settings', { who: OWNER, body: { plusPercent: 95 } }), 400, /Zniżka z Hammer\+ \(procent\): liczba od 0 do 90/);
-  refused(await call('PUT', '/api/admin/shop/settings', { who: OWNER, body: { plus: { 'pet/wolf': true } } }), 400, /Nie ma takiej rzeczy/);
+  refused(await call('PUT', '/api/admin/shop/settings', { who: OWNER, body: { plus: { 'pet/nobody': true } } }), 400, /Nie ma takiej rzeczy/);
   refused(await call('PUT', '/api/admin/shop/settings', { who: OWNER, body: { plus: { 'pet/bee': 'tak' } } }), 400, /true albo false/);
   refused(await call('PUT', '/api/admin/shop/settings', { who: ADMIN, body: { plusPercent: 10 } }), 403, /.+/);
   const saved = ok(await call('PUT', '/api/admin/shop/settings', { who: OWNER, body: { plusPercent: 25, plus: { 'pet/bee': true, 'pet/fox': false }, deal: 0 } }));
   assert.deepEqual([saved.plusPercent, saved.plusStandard], [25, 50]);
   const row = (key) => saved.things.find((x) => x.key === key);
   assert.deepEqual([row('pet/bee').plus, row('pet/bee').plusDefault, row('pet/fox').plus, row('pet/fox').plusDefault, row('title/title_legend').plus, row('title/title_legend').plusNever], [true, true, false, true, false, true]);
-  assert.ok(logs.some((l) => /z Hammer\+ −25% · w Hammer\+: 366 z 387 rzeczy/.test(l)), logs.at(-1));
+  assert.ok(logs.some((l) => l.includes(`z Hammer+ −25% · w Hammer+: ${saved.things.filter((t) => t.plus).length} z ${saved.things.length} rzeczy`)), logs.at(-1));
   const after = ok(await shopOf('Kaz')).shop;
   assert.deepEqual([entry(after, 'pet/fox').plus, entry(after, 'pet/fox').inPlus, entry(after, 'pet/fox').price], [false, undefined, 600]);
-  assert.deepEqual([shop.plusUnlocked().pet.includes('fox'), shop.plusUnlocked().pet.length], [false, 24]);
+  assert.deepEqual([shop.plusUnlocked().pet.includes('fox'), shop.plusUnlocked().pet.length], [false, saved.things.filter((x) => x.kind === 'pet').length - 1]);
   // only the switches that differ from the code's default are stored
   assert.deepEqual(webStore.shop().plusSet, { 'pet/fox': false });
   ok(await call('PUT', '/api/admin/shop/settings', { who: OWNER, body: { plusPercent: 0 } }));
@@ -539,7 +539,7 @@ test('Hammer AI: młotki for a player as a card, the shop in the panel state', (
   assert.deepEqual([own[name('pet/bee')], own[name('hat/santa')], name('wings/angel') in own], [950, 0, false]);
   // dzial_panelu "sklep": every thing with its price, whole JSON within the answer's limit
   const area = agentMore.prepare('dzial_panelu', { dzial: 'sklep' }, ctx);
-  assert.ok(area.length <= agentMore.LIMIT, `${area.length}`);
+  assert.ok(area.length <= agentMore.SHOP_LIMIT, `${area.length}`);
   // (grouped by kind and price, each said once, a star on what Hammer+ does not lend: { 'Zwierzak': ['800: Lisek, Smoczek, …', '950: Pszczółka'], 'Tytuł nad nickiem': ['200: Legenda*, …'] })
   const lines = Object.entries(JSON.parse(area).sklep.ceny_rzeczy).flatMap(([kind, list]) => list.flatMap((l) => {
     const [, price, names] = l.match(/^(\d+(?: \(nie w sprzedaży\))?): (.+)$/);
@@ -552,7 +552,7 @@ test('Hammer AI: młotki for a player as a card, the shop in the panel state', (
   assert.match(area, /950: Pszczółka"/);
   assert.match(area, /Kreator peleryny, Własna peleryna z obrazka"/);
   assert.match(area, /Legenda\*/, 'a title is never lent');
-  assert.deepEqual([agentActions.panelState(ctx).sklep.w_hammer_plus, JSON.parse(area).sklep.przekuwanie], ['367 z 387 rzeczy (bez tytułów i limitowanych)', 'kolor 100, blask 100, cząsteczki 150, napis 50, imię zwierzaka 100']);
+  assert.deepEqual([agentActions.panelState(ctx).sklep.w_hammer_plus, JSON.parse(area).sklep.przekuwanie], [`${shop.settingsJson().things.filter((t) => t.plus).length} z ${shop.FOR_SALE.length} rzeczy (bez tytułów i limitowanych)`, 'kolor 100, blask 100, efekt blasku 75, cząsteczki 150, napis 50, krój pisma 50, drugi napis 75, trzeci napis 100, imię zwierzaka 100']);
   assert.ok(lines.includes(`${name('hat/santa')} = 0 (nie w sprzedaży)`));
   assert.ok(lines.every((l) => / = \d+/.test(l)));
   shop.setSettings({ items: { 'pet/bee': null, 'hat/santa': null } });

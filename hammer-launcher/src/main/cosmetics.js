@@ -48,7 +48,7 @@ const KEYS = {
  */
 function place(p) {
   const ok = (v, min, max) => typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max;
-  if (!p || !ok(p.x, -12, 26) || !ok(p.y, -12, 34) || !ok(p.w, 0.5, 30) || !ok(p.h, 0.5, 42) || p.x + p.w > 30 || p.y + p.h > 34) return null;
+  if (!p || !ok(p.x, -12, 26) || !ok(p.y, -22, 34) || !ok(p.w, 0.5, 30) || !ok(p.h, 0.5, 42) || p.x + p.w > 30 || p.y + p.h > 34) return null;
   return { x: p.x, y: p.y, w: p.w, h: p.h, under: p.under === true, ...(p.skin === true && { skin: true }) };
 }
 

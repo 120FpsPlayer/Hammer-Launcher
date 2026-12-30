@@ -52,7 +52,16 @@ class ForgeTest {
             for (int i = 0; i < made.length; i++) s.append(i == 0 ? "" : ", ").append('"').append(hex(made[i])).append('"');
             s.append(c < COLORS.length - 1 ? "],\n" : "]\n");
         }
-        return s.append("  }\n}\n").toString();
+        // what a glow does with the time: [pulse, colour, ms, the colour then, how strong (thousandths)]
+        s.append("  },\n  \"lights\": [\n");
+        String[] pulses = {null, "breath", "rainbow", "flash"};
+        for (int i = 0; i < pulses.length; i++) {
+            for (int t = 0; t < 24; t++) {
+                long ms = 1_798_000_000_000L + t * 263L;
+                s.append(String.format("    [%s, \"ff9f43\", %d, \"%06x\", %d]%s\n", pulses[i] == null ? "null" : '"' + pulses[i] + '"', ms, Forge.light(pulses[i], 0xFF9F43, ms), Math.round(1000 * Forge.strength(pulses[i], ms)), i == pulses.length - 1 && t == 23 ? "" : ","));
+            }
+        }
+        return s.append("  ]\n}\n").toString();
     }
 
     @Test
@@ -83,10 +92,10 @@ class ForgeTest {
 
     @Test
     void whatIsReadFromTheLauncherAndTheWebsite() {
-        JsonObject o = Json.parse("{\"wings\": {\"color\": \"ff9f43\", \"glow\": \"40c8e0\", \"specks\": \"snow\", \"text\": \"NIE TU\"}, \"sword\": {\"c\": \"#0A84FF\", \"t\": \" Żółw_1! \"},"
-                + "\"trail\": {\"c\": \"ff0000\", \"g\": \"ff0000\", \"s\": \"snow\"}, \"cape\": {\"g\": \"12\"}, \"hat\": 5, \"title\": {\"c\": \"ffffff\"}, \"bow\": {\"t\": \"1234567890123\"}, \"axe\": {\"t\": \"<b>\", \"s\": \"rain\"}}").getAsJsonObject();
+        JsonObject o = Json.parse("{\"wings\": {\"color\": \"ff9f43\", \"glow\": \"40c8e0\", \"specks\": \"snow\", \"text\": \"GG\"}, \"sword\": {\"c\": \"#0A84FF\", \"t\": \" Żółw_1! \"},"
+                + "\"trail\": {\"c\": \"ff0000\", \"g\": \"ff0000\", \"s\": \"snow\"}, \"cape\": {\"g\": \"12\"}, \"hat\": 5, \"halo\": {\"t\": \"NIE TU\"}, \"title\": {\"c\": \"ffffff\"}, \"bow\": {\"t\": \"1234567890123\"}, \"axe\": {\"t\": \"<b>\", \"s\": \"rain\"}}").getAsJsonObject();
         Map<String, Forge.Mark> m = Forge.parse(o);
-        assertEquals(new Forge.Mark(0xFF9F43, 0x40C8E0, "snow", null), m.get("wings"), "letters only on item skins");
+        assertEquals(new Forge.Mark(0xFF9F43, 0x40C8E0, "snow", "GG"), m.get("wings"), "a word on wings too – on nothing else one wears");
         assertEquals(new Forge.Mark(0x0A84FF, -1, null, "Żółw_1!"), m.get("sword"));
         assertEquals(new Forge.Mark(0xFF0000, -1, null, null), m.get("trail"), "a trail takes a colour only");
         assertEquals(List.of("wings", "trail", "sword"), List.copyOf(m.keySet()), "what is not right is left out");
@@ -99,8 +108,41 @@ class ForgeTest {
         for (String bad : List.of("siedemnaście znak", "a.b", "")) assertTrue(Forge.parse(Json.parse("{\"pet\": {\"n\": \"" + bad + "\", \"k\": \"ffffff\"}}").getAsJsonObject()).isEmpty(), bad);
         // where the words stand: under either key, only inside its limits
         Map<String, Forge.Mark> at = Forge.parse(Json.parse("{\"sword\": {\"text\": \"GG\", \"at\": [40, -100, 120]}, \"bow\": {\"t\": \"GG\", \"p\": [0, 5, 70]}, \"axe\": {\"t\": \"GG\", \"p\": [101, 0, 100]}, \"shield\": {\"t\": \"GG\", \"p\": \"x\"}, \"hat\": {\"c\": \"ffffff\", \"p\": [1, 2, 100]}}").getAsJsonObject());
-        assertEquals(new Forge.Place(40, -100, 120), at.get("sword").at());
-        assertEquals(new Forge.Place(0, 5, 70), at.get("bow").at());
-        for (String slot : List.of("axe", "shield", "hat")) assertNull(at.get(slot).at(), slot);
+        assertEquals(new Forge.Place(40, -100, 120), at.get("sword").words().get(0).at());
+        assertEquals(new Forge.Place(0, 5, 70), at.get("bow").words().get(0).at());
+        for (String slot : List.of("axe", "shield")) assertNull(at.get(slot).words().get(0).at(), slot);
+        assertTrue(at.get("hat").words().isEmpty());
     }
+
+    @Test
+    void upToThreeEngravingsInLettersOfOnesChoice() {
+        String launcher = "{\"sword\": {\"glow\": \"40c8e0\", \"pulse\": \"breath\", \"text\": \"GG\", \"font\": \"gothic\", \"ink\": \"ff0000\", \"text2\": \"WP\", \"at2\": [100, 0, 40], \"text3\": \"ok\"}}";
+        String website = "{\"sword\": {\"g\": \"40c8e0\", \"e\": \"breath\", \"t\": \"GG\", \"f\": \"gothic\", \"i\": \"ff0000\", \"u\": \"WP\", \"q\": [100, 0, 40], \"v\": \"ok\"}}";
+        Forge.Mark want = new Forge.Mark(-1, 0x40C8E0, "breath", null, List.of(new Forge.Word("GG", null), new Forge.Word("WP", new Forge.Place(100, 0, 40)), new Forge.Word("ok", null)), "gothic", 0xFF0000, null, -1);
+        for (String said : List.of(launcher, website)) assertEquals(Map.of("sword", want), Forge.parse(Json.parse(said).getAsJsonObject()));
+        // what belongs to something that is not there is not there either; what nobody knows is left out
+        assertEquals(new Forge.Mark(0xFF0000, -1, null, null), Forge.parse(Json.parse("{\"hat\": {\"c\": \"ff0000\", \"e\": \"flash\", \"f\": \"comic\", \"i\": \"00ff00\", \"u\": \"GG\"}}").getAsJsonObject()).get("hat"));
+        assertEquals(new Forge.Mark(-1, 0xFF0000, null, "GG"), Forge.parse(Json.parse("{\"bow\": {\"g\": \"ff0000\", \"e\": \"disco\", \"t\": \"GG\", \"f\": \"arial\"}}").getAsJsonObject()).get("bow"));
+        assertEquals("script", Forge.parse(Json.parse("{\"pet\": {\"n\": \"Reksio\", \"f\": \"script\"}}").getAsJsonObject()).get("pet").font());
+        // every font has every letter an engraving may have, and a capital is as tall in each as in ours
+        for (String font : Forge.FONTS) {
+            pl.hammershop.client.ui.Font.Atlas a = pl.hammershop.client.ui.Font.forge(font), plain = pl.hammershop.client.ui.Font.forge(null);
+            for (char c : "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789ĄĆĘŁŃÓŚŹŻąćęłńóśźż-_!".toCharArray()) assertTrue(a.glyph(c)[2] > 0, font + " has no " + c);
+            assertEquals(plain.glyph('H')[3], a.glyph('H')[3], 5, font);
+            assertTrue(getClass().getResource("/assets/hammerclient/textures/" + a.texture + ".png") != null, font);
+        }
+    }
+
+    @Test
+    void aGlowThatDoesSomething() {
+        for (long t = 0; t < 12_000; t += 7) {
+            float breath = Forge.strength("breath", t), flash = Forge.strength("flash", t);
+            assertTrue(breath >= 0.2f && breath <= 1 && flash >= 0.2f && flash <= 1, t + ": " + breath + " " + flash);
+            assertEquals(1, Forge.strength("rainbow", t));
+            assertEquals(1, Forge.strength(null, t));
+            assertEquals(0x40C8E0, Forge.light("breath", 0x40C8E0, t));
+            int c = Forge.light("rainbow", 0x40C8E0, t), next = Forge.light("rainbow", 0x40C8E0, t + 7);
+            for (int s = 0; s <= 16; s += 8) assertTrue(Math.abs((c >> s & 255) - (next >> s & 255)) <= 3, "no jumps");
+        }
+        assertEquals(-1, Forge.light("rainbow", -1, 5), "no glow, no rainbow");    }
 }

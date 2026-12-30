@@ -27,6 +27,7 @@ const store = require('./store');
 const releases = require('./releases');
 const codes = require('./codes');
 const shop = require('./shop');
+const reforge = require('./reforge');
 const limited = require('./limited');
 const rewardsLib = require('../features/giveawayrewards');
 
@@ -351,7 +352,7 @@ function shopState(currency, { full = false } = {}) {
       : `${a.things.filter((t) => t.plus).length} z ${a.things.length} rzeczy (bez tytułów i limitowanych)`,
     ...(editions && { limitowane: editions }),
     znizka_z_hammer_plus_procent: a.plusPercent,
-    ...(full && { przekuwanie: a.reforge.on ? `kolor ${a.reforge.color}, blask ${a.reforge.glow}, cząsteczki ${a.reforge.specks}, napis ${a.reforge.text}, imię zwierzaka ${a.reforge.name}` : 'wyłączone' }),
+    ...(full && { przekuwanie: a.reforge.on ? reforge.pricesLine(a.reforge) : 'wyłączone' }),
     // „Wspieraj twórcę” in the launcher's Sklep: a typed creator code gives its creator this part of every purchase
     ...(a.giftPlus && { prezenty_dla_znajomych: 'ze zniżką z Hammer+' }), // (said only when the owner switched it on: the answer has a limit)
     wspieraj_tworce: a.supportPercent ? { procent_dla_tworcy: a.supportPercent, dni_dzialania_kodu: a.supportDays } : 'wyłączone',

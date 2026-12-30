@@ -1,6 +1,7 @@
 package pl.hammershop.client.core;
 
 import java.util.Arrays;
+import java.util.List;
 
 /**
  * How the pets do their tricks ({@link PetTricks}) and dance along with their player: every one of them in its own way –
@@ -13,6 +14,8 @@ import java.util.Arrays;
  * ({@link Cosmetics#petMatrix}). Every trick starts and ends in the pet's usual pose. Nothing here allocates.
  */
 public final class PetMoves {
+    /** The ones without bones that stretch and flatten, and the heavy ones that turn slowly. */
+    private static final List<String> SOFT = List.of("ghost", "jellyfish", "octopus"), HEAVY = List.of("capybara", "panda", "golem");
     public static final int NONE = 0;
     /** „Siad”: until its player calls it off. */
     public static final int SIT = 1;
@@ -281,7 +284,7 @@ public final class PetMoves {
                 f[PITCH] = -0.12f * e;
                 f[ROLL] = (0.05f * sin(t * TAU / 3.9) + 0.2f * settle) * e;
             }
-            case "owl", "parrot" -> {
+            case "owl", "parrot", "bluephoenix" -> {
                 legs(f, -0.1f * e, 0);
                 squash(f, 1 + 0.03f * e + 0.08f * settle + 0.015f * breath);
                 f[TILT] = 0.24f * (sway(t / 1.9f) * 0.5f) * e;
@@ -298,7 +301,7 @@ public final class PetMoves {
                 squash(f, 1 + 0.06f * settle + 0.02f * breath);
             }
             case "ufo" -> f[ROLL] = 0.1f * settle;
-            case "jellyfish" -> squash(f, 1 - 0.22f * e + 0.12f * settle + 0.03f * breath);
+            case "jellyfish", "octopus" -> squash(f, 1 - 0.22f * e + 0.12f * settle + 0.03f * breath);
             default -> {
                 // the four-legged ones sit by themselves (Cosmetics.animatePet): the head on one side now and then
                 f[TILT] = 0.2f * bump(t % 4.4f, 1.2f, 1.7f, 2.9f) * e;
@@ -311,7 +314,7 @@ public final class PetMoves {
 
     private static void spin(Cosmetics.Item item, float u, float[] f) {
         switch (item.id) {
-            case "cat", "dog" -> {
+            case "cat", "dog", "redpanda" -> {
                 // round after its own tail, faster and faster – and a little dizzy after it
                 float a = TAU * 4 * (0.35f * ramp(u, 0.05f, 1.95f) + 0.65f * (float) Math.pow(clamp(u / 1.9f), 1.6));
                 float on = Math.min(ramp(u, 0, 0.25f), 1 - ramp(u, 1.7f, 1.95f));
@@ -432,7 +435,7 @@ public final class PetMoves {
                 squash(f, 1 + 0.12f * on);
                 f[UP] = 0.18f * on;
             }
-            case "babydragon", "owl", "parrot", "ghost", "jellyfish" -> {
+            case "babydragon", "owl", "parrot", "bluephoenix", "ghost", "jellyfish", "octopus" -> {
                 // a twirl up and slowly down again, the wings wide open
                 float a = TAU * ("owl".equals(item.id) ? 3 : 4) * ramp(u, 0.12f, 2.05f);
                 float on = Math.min(ramp(u, 0.05f, 0.35f), 1 - ramp(u, 1.8f, 2.15f));
@@ -441,14 +444,14 @@ public final class PetMoves {
                 f[FLAP] = 0.35f * on;
                 f[ROLL] = 0.14f * on;
                 f[LIFT] = 0.2f * on;
-                if ("ghost".equals(item.id) || "jellyfish".equals(item.id)) squash(f, 1 + 0.16f * on - 0.14f * bump(u, 1.95f, 2.1f, 2.4f));
+                if (SOFT.contains(item.id)) squash(f, 1 + 0.16f * on - 0.14f * bump(u, 1.95f, 2.1f, 2.4f));
                 if ("owl".equals(item.id)) f[LOOK] = -a * 0.5f * (1 - ramp(u, 1.7f, 2.05f));
                 dizzy(f, u, 2.05f);
             }
             default -> {
                 // up on its toes with a hop, round and round, and a shake of the head after it
                 float wind = bump(u, 0, 0.17f, 0.3f);
-                float turns = "capybara".equals(item.id) || "panda".equals(item.id) ? 2 : 4;
+                float turns = HEAVY.contains(item.id) ? 2 : 4;
                 f[YAW] = -0.5f * wind + TAU * turns * out(u, 0.22f, 1.85f);
                 f[UP] = 0.3f * arc(u, 0.24f, 0.74f) + 0.1f * arc(u, 0.74f, 1.04f);
                 squash(f, 1 - 0.2f * wind + 0.12f * bump(u, 0.24f, 0.4f, 0.72f) - 0.18f * bump(u, 0.7f, 0.77f, 0.95f));
@@ -502,14 +505,14 @@ public final class PetMoves {
                 squash(f, 1 - 0.14f * bump(u, 0.02f, 0.12f, 0.24f) - 0.16f * bump(u, 2.12f, 2.2f, 2.4f));
                 proud(f, u, bump(u, 2.2f, 2.45f, 2.85f));
             }
-            case "babydragon", "parrot", "owl", "bat", "bee" -> {
+            case "babydragon", "parrot", "owl", "bluephoenix", "bat", "bee" -> {
                 // a loop the loop, and a tighter one right after it
                 loop(f, u, 0.1f, 1.15f, "bee".equals(item.id) ? 0.3f : 0.42f);
                 loop(f, u, 1.2f, 2.0f, "bee".equals(item.id) ? 0.22f : 0.32f);
                 f[FLAP] = 0.5f * bump(u, 1.95f, 2.15f, 2.7f);
                 proud(f, u, bump(u, 2.1f, 2.35f, 2.85f));
             }
-            case "ghost", "jellyfish" -> {
+            case "ghost", "jellyfish", "octopus" -> {
                 // slowly head over heels, as light as a feather
                 f[PITCH] = -TAU * ramp(u, 0.2f, 1.35f) - TAU * ramp(u, 1.3f, 2.3f);
                 f[UP] = 0.34f * bump(u, 0.1f, 1.2f, 2.5f);
@@ -797,7 +800,7 @@ public final class PetMoves {
                 f[LOOK] += (2.4f * sway(b / 2) + TAU * ramp(bar, 6.1f, 7.7f) * (with == null ? 1 : 0)) * e;
                 f[FLAP] += 0.5f * second * h * e;
             }
-            case "parrot" -> {
+            case "parrot", "bluephoenix" -> {
                 // the head goes round and round, the whole bird after it
                 float a = quick * TAU * 0.75f;
                 f[SIDE] += 0.1f * sin(a) * e;
@@ -843,7 +846,7 @@ public final class PetMoves {
                 twist = 0;
                 turn = 0;
             }
-            case "jellyfish" -> {
+            case "jellyfish", "octopus" -> {
                 up = 0.16f;
                 squash = 0.26f;
                 side = 0.12f;
@@ -937,7 +940,7 @@ public final class PetMoves {
         f[FLAP] = 0.5f * j;
         float up = 0.17f;
         switch (item.id) {
-            case "dog", "unicorn", "panda" -> {
+            case "dog", "unicorn", "panda", "redpanda", "griffin" -> {
                 // up on the hind legs to say it
                 f[REAR] = 0.6f * near;
                 f[LEG_FL] = -0.8f * near;
@@ -951,7 +954,7 @@ public final class PetMoves {
                 f[LIFT] = 0.5f * near;
                 up = 0.1f;
             }
-            case "turtle", "capybara", "hedgehog" -> {
+            case "turtle", "capybara", "hedgehog", "golem" -> {
                 up = 0.05f;
                 f[NOD] = -0.3f * near;
                 f[AHEAD] = 0.1f * near;

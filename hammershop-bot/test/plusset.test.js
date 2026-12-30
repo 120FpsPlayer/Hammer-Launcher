@@ -28,14 +28,14 @@ test.beforeEach(() => {
 test('the default: every thing the Sklep sells but the titles – none missing when a new one comes', () => {
   const want = shop.FOR_SALE.filter((e) => e.kind !== 'title' && !plusset.FEATURES.includes(e.key)).map((e) => e.key);
   assert.deepEqual([...plusset.DEFAULT_KEYS], want, 'a new thing of the catalogue belongs into DEFAULT_KEYS (plusset.js), and into the launcher’s and the mod’s lists');
-  assert.equal(new Set(want).size, 365);
+  assert.ok(new Set(want).size === want.length && want.length > 360, `${want.length} things, each once`);
   for (const kind of ['cape', 'wings', 'halo', 'hat', 'pet', 'trail', 'emote', 'entrance', 'spray', ...codes.WARDROBE_SLOTS, ...codes.ITEM_SKIN_SLOTS]) {
     const all = shop.FOR_SALE.filter((e) => e.kind === kind);
     assert.ok(all.length && all.every((e) => plusset.covers(e.key)), kind);
   }
   assert.ok(['cape/fireworks', 'emote/hug', 'emote/duodance', 'entrance/entrance_glitch', 'sky/sky_neon', ...plusset.FEATURES].every(plusset.covers), 'moving capes, emotes for two, every sky, the cape makers');
   const lent = shop.plusUnlocked();
-  assert.deepEqual([lent.title, lent.capes.length, lent.emotes.length, lent.skies.length], [['title_plus'], 44, 23, 22], 'no title but „Hammer+” itself');
+  assert.deepEqual([lent.title, lent.capes.length, lent.emotes.length, lent.skies.length], [['title_plus'], shop.FOR_SALE.filter((t) => t.kind === 'cape' && !['design', 'custom'].includes(t.id)).length, shop.FOR_SALE.filter((t) => t.kind === 'emote').length, 22], 'no title but „Hammer+” itself');
 });
 
 test('never: a title, a limited edition, a season’s thing – no switch can put one in', () => {

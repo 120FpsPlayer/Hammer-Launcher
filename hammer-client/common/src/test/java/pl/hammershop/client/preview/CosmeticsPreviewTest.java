@@ -31,7 +31,7 @@ class CosmeticsPreviewTest {
     private static final String[] HALOS = {"halo", "halofrost", "halofire", "halorainbow", "halovoid", "haloneon", "halonature", "halostar",
             "halocandy", "haloroyal", "halocyber", "haloheart"};
     private static final String[] WINGS = {"angel", "dragon", "butterfly", "phoenix", "icewings", "batwings", "fairy", "mech", "galaxy",
-            "dragonfly", "leafwings", "crystalwings", "bonewings", "pixelwings", "cloudwings"};
+            "dragonfly", "leafwings", "crystalwings", "bonewings", "pixelwings", "cloudwings", "blackwings"};
     private static final String[] PETS = {"fox", "babydragon", "ghost", "bee", "minihammer", "cat", "dog", "panda", "penguin", "owl", "axolotl", "slime", "robot", "turtle", "bat",
             "bunny", "duck", "hedgehog", "parrot", "unicorn", "ufo", "snowman", "frog", "capybara", "jellyfish"};
     private static final String[] SHIRTS = {"hoodie", "suit", "leather", "tracksuit", "kimono", "spacesuit", "xmassweater", "tshirt", "jersey", "neonvest", "flannel", "puffer"};

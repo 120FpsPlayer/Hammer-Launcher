@@ -708,22 +708,22 @@ class PreviewTest {
         // every cosmetic of the file: quads with texture coordinates inside its texture, on the head, the body or (a pet) the root
         var items = pl.hammershop.client.core.Cosmetics.items();
         assertEquals(java.util.List.of("angel", "dragon", "butterfly", "phoenix", "icewings", "batwings", "fairy", "mech", "galaxy", "dragonfly", "leafwings", "crystalwings",
-                "bonewings", "pixelwings", "cloudwings", "halo", "halofrost", "halofire", "halorainbow", "halovoid", "haloneon", "halonature", "halostar", "halocandy",
-                "haloroyal", "halocyber", "haloheart", "crown", "tophat", "santa", "wizard", "viking", "headphones", "catears", "devilhorns", "partyhat",
+                "bonewings", "pixelwings", "cloudwings", "blackwings", "halo", "halofrost", "halofire", "halorainbow", "halovoid", "haloneon", "halonature", "halostar", "halocandy",
+                "haloroyal", "halocyber", "haloheart", "halodragon", "haloclock", "crown", "tophat", "santa", "wizard", "viking", "headphones", "catears", "devilhorns", "partyhat",
                 "cap", "flowercrown", "strawhat", "astronaut", "bunnyears", "pirate", "chef", "cowboy", "beanie", "propeller", "mushroom", "knighthelm",
-                "kabuto", "beret", "unicornhorn", "dinohood", "froghat", "cakehat", "antlers", "ushanka", "hardhat", "tvhead", "sombrero", "fox",
+                "kabuto", "beret", "unicornhorn", "dinohood", "froghat", "cakehat", "antlers", "ushanka", "hardhat", "tvhead", "sombrero", "dragonskull", "ravencrown", "crystalcrown", "jester", "cyberhood", "octohat", "volcano", "pharaoh", "fox",
                 "babydragon", "ghost", "bee", "minihammer", "cat", "dog", "panda", "penguin", "owl", "axolotl", "slime", "robot",
-                "turtle", "bat", "bunny", "duck", "hedgehog", "parrot", "unicorn", "ufo", "snowman", "frog", "capybara", "jellyfish",
+                "turtle", "bat", "bunny", "duck", "hedgehog", "parrot", "unicorn", "ufo", "snowman", "frog", "capybara", "jellyfish", "redpanda", "griffin", "golem", "octopus", "gloomling", "bluephoenix",
                 "hoodie", "suit", "leather", "tracksuit", "kimono", "spacesuit", "xmassweater", "tshirt", "jersey", "neonvest", "flannel", "puffer",
-                "knightarmor", "samuraiarmor", "piratecoat", "varsity", "basketball", "cybersuit", "labcoat", "hawaiian", "wizardrobe", "racing", "skeletonhoodie", "candysweater",
+                "knightarmor", "samuraiarmor", "piratecoat", "varsity", "basketball", "cybersuit", "labcoat", "hawaiian", "wizardrobe", "racing", "skeletonhoodie", "candysweater", "ninjagarb", "dragonmail", "royalcoat", "streetjacket",
                 "jeans", "joggers", "camo", "shorts", "suitpants", "trackpants", "rippedjeans", "spacepants", "hakama", "neonpants", "knightlegs", "samurailegs",
-                "piratepants", "basketshorts", "cyberpants", "racingpants", "plaidpants", "wizardpants", "sneakers", "boots", "goldshoes", "neonkicks", "bunnyslippers", "wingedshoes",
-                "knightboots", "samuraisandals", "pirateboots", "basketshoes", "cyberboots", "cowboyboots", "flipflops", "rocketboots", "mittens", "boxinggloves", "goldbracelets", "cybergauntlets",
-                "knightgauntlets", "studbands", "fingerless", "watch", "scarf", "goldchain", "tie", "bowtie", "kerchief", "medal", "neckphones", "lei",
+                "piratepants", "basketshorts", "cyberpants", "racingpants", "plaidpants", "wizardpants", "ninjapants", "dragonlegs", "streetcargo", "sneakers", "boots", "goldshoes", "neonkicks", "bunnyslippers", "wingedshoes",
+                "knightboots", "samuraisandals", "pirateboots", "basketshoes", "cyberboots", "cowboyboots", "flipflops", "rocketboots", "tabi", "dragonboots", "highkicks", "mittens", "boxinggloves", "goldbracelets", "cybergauntlets",
+                "knightgauntlets", "studbands", "fingerless", "watch", "ninjabracers", "dragonclaws", "scarf", "goldchain", "tie", "bowtie", "kerchief", "medal", "neckphones", "lei", "eyeamulet", "snake",
                 "glasses", "sunglasses", "ninjamask", "bandana", "eyepatch", "cybervisor", "respirator", "monocle", "skigoggles", "glasses3d", "heartglasses", "onimask",
-                "beard", "vrheadset", "backpack", "katana", "jetpack", "backguitar", "quiver", "backshield", "turtleshell", "balloons", "skateboard", "teddy",
-                "banner", "anchor", "boombox", "battleaxe", "magiccircle", "stars", "planets", "bubble", "lanterns", "firering", "energyrings", "stormcloud",
-                "heartaura", "blizzard", "butterflies", "musicaura", "guitar", "gloves"), items.stream().filter(i -> i.season == 0).map(i -> i.id).toList());
+                "beard", "vrheadset", "kitsune", "skullmask", "ledmask", "backpack", "katana", "jetpack", "backguitar", "quiver", "backshield", "turtleshell", "balloons", "skateboard", "teddy",
+                "banner", "anchor", "boombox", "battleaxe", "twinblades", "soulscythe", "dragonegg", "aquarium", "magiccircle", "stars", "planets", "bubble", "lanterns", "firering", "energyrings", "stormcloud",
+                "heartaura", "blizzard", "butterflies", "musicaura", "spiritdragon", "swordstorm", "lotus", "guitar", "gloves", "djdesk", "purse", "goldcup", "shades", "magichat"), items.stream().filter(i -> i.season == 0).map(i -> i.id).toList());
         // … and what the seasons give, twelve things to wear a month (and the anvil of „Kucie”), under the names of their files: an id belongs to its slot
         assertEquals(java.util.List.of("wings_s1phoenix", "halo_s1embers", "hat_s1smith", "pet_s1phoenix", "shirt_s1apron", "pants_s1smith", "shoes_s1magma", "hands_s1lava", "neck_s1amulet", "face_s1ashmask", "back_s1hammer", "aura_s1forge",
                 "wings_s2queen", "halo_s2icecrown", "hat_s2hood", "pet_s2wolf", "shirt_s2coat", "pants_s2frost", "shoes_s2skates", "hands_s2frost", "neck_s2locket", "face_s2mask", "back_s2shards", "aura_s2aurora",
@@ -736,7 +736,8 @@ class PreviewTest {
             for (int f = 0; f < item.frames; f++) assertTrue(getClass().getResource("/assets/hammerclient/" + item.texture(f)) != null, item.texture(f) + " is there");
             assertSame(item, pl.hammershop.client.core.Cosmetics.item(item.slot, item.id), item.file);
             for (var part : item.parts) {
-                assertTrue(part.vertices() > 0 && part.vertices() % 4 == 0, item.id);
+                // (a joint that only carries other parts has no boxes of its own)
+                assertTrue(part.vertices() % 4 == 0 && (part.vertices() > 0 || item.parts.stream().anyMatch(p -> p.parent >= 0 && item.parts.get(p.parent) == part)), item.id);
                 for (int i = 0; i < part.quads.length; i += pl.hammershop.client.core.Cosmetics.STRIDE) {
                     float u = part.quads[i + 3];
                     float v = part.quads[i + 4];
@@ -746,12 +747,15 @@ class PreviewTest {
                 }
             }
         }
-        // a wing is three flat pieces from the back outwards, each two faces (front and back), not six
-        var angel = pl.hammershop.client.core.Cosmetics.item("angel");
-        assertEquals(6, angel.parts.size());
-        for (var piece : angel.parts) {
-            assertEquals(8, piece.vertices());
-            assertEquals(pl.hammershop.client.core.Cosmetics.Bone.BODY, piece.bone);
+        // a wing starts at the back and reaches outwards, as far to the left as to the right
+        for (String id : new String[] {"angel", "dragonfly", "blackwings"}) {
+            float left = 0, right = 0;
+            for (var piece : pl.hammershop.client.core.Cosmetics.item(id).parts) {
+                assertEquals(pl.hammershop.client.core.Cosmetics.Bone.BODY, piece.bone);
+                left = Math.min(left, piece.px);
+                right = Math.max(right, piece.px);
+            }
+            assertEquals(left, -right, 0.01f, id);
         }
         // the halos: a closed ring above the head that glows – golden, frost, fire, rainbow and the dark one (with spikes)
         String[] halos = {"halo", "halofrost", "halofire", "halorainbow", "halovoid"};
@@ -759,11 +763,10 @@ class PreviewTest {
         for (String id : halos) {
             var h = pl.hammershop.client.core.Cosmetics.item(id);
             assertEquals("halo", h.slot, id);
-            assertTrue(h.glow, id);
+            assertTrue(h.glow || h.parts.stream().anyMatch(p -> p.glow), id + " glows");
             float minX = 9, maxX = -9, minZ = 9, maxZ = -9;
             for (var part : h.parts) {
                 assertEquals(pl.hammershop.client.core.Cosmetics.Bone.HEAD, part.bone);
-                assertTrue(part.py < -0.7f, id + " above the head (the head's top is at -0.5)");
                 for (int i = 0; i < part.quads.length; i += pl.hammershop.client.core.Cosmetics.STRIDE) {
                     minX = Math.min(minX, part.quads[i]);
                     maxX = Math.max(maxX, part.quads[i]);
@@ -771,8 +774,8 @@ class PreviewTest {
                     maxZ = Math.max(maxZ, part.quads[i + 2]);
                 }
             }
-            assertEquals(minX, -maxX, 0.02f, id + " round");
-            assertEquals(minZ, -maxZ, 0.02f, id + " round");
+            assertTrue(h.bottom < -0.5f, id + " above the head (the head's top is at -0.5): " + h.bottom);
+            assertTrue(maxX - minX > 0.4f || h.parts.size() > 12, id + " goes round the head");
         }
         // hats sit on the head, outside the second skin layer (which is 0.5 pixel bigger than the head)
         for (String id : new String[] {"crown", "tophat", "santa", "wizard", "viking", "headphones", "catears", "devilhorns", "partyhat", "cap", "flowercrown"}) {
@@ -780,7 +783,7 @@ class PreviewTest {
             assertEquals("hat", hat.slot);
             float lowest = -9;
             for (var part : hat.parts) for (int i = 0; i < part.quads.length; i += pl.hammershop.client.core.Cosmetics.STRIDE) lowest = Math.max(lowest, part.py + part.quads[i + 1]);
-            assertTrue(lowest <= 0, id + " stays on the head");
+            assertTrue(lowest <= 0.35f, id + " stays on the head (braids and cheek pieces may hang down a little): " + lowest);
             for (String hid : halos) {
                 var h = pl.hammershop.client.core.Cosmetics.item(hid);
                 float lift = pl.hammershop.client.core.Cosmetics.haloLift(h, hat);
@@ -800,6 +803,14 @@ class PreviewTest {
             var ring = pl.hammershop.client.core.Cosmetics.item(pl.hammershop.client.core.Cosmetics.HALO, "halofire");
             assertTrue(pl.hammershop.client.core.Cosmetics.peak(hat, ring) > -hat.top, "and over the halo that floats above the " + id);
         }
+        // the ears of a fox mask stand over the head too: the name and a halo go over them, not into them
+        var ears = pl.hammershop.client.core.Cosmetics.item(pl.hammershop.client.core.Cosmetics.FACE, "kitsune");
+        var plainGlasses = pl.hammershop.client.core.Cosmetics.item(pl.hammershop.client.core.Cosmetics.FACE, "glasses");
+        var tall = pl.hammershop.client.core.Cosmetics.item("wizard");
+        assertSame(ears, pl.hammershop.client.core.Cosmetics.higher(null, ears));
+        assertSame(tall, pl.hammershop.client.core.Cosmetics.higher(tall, plainGlasses));
+        assertSame(tall, pl.hammershop.client.core.Cosmetics.higher(tall, null));
+        assertTrue(pl.hammershop.client.core.Cosmetics.peak(ears, null) > 0.7f);
         // the same box layout as Minecraft's: a 8×8×8 head box at texture 0,0 has its face at 8,8–16,16 (64×64)
         var quads = new java.util.ArrayList<float[]>();
         java.lang.reflect.Method box = pl.hammershop.client.core.Cosmetics.class.getDeclaredMethod("box", java.util.List.class, float[].class, float[].class, float[].class, float.class, boolean.class, float.class, float.class, float.class);

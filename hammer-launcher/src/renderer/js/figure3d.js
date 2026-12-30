@@ -804,6 +804,90 @@
       g.fillStyle = glow;
       g.fillRect(0, 0, 32, 32);
     },
+    petals(g, shade) {
+      g.fillStyle = shade(0.86);
+      g.beginPath();
+      g.moveTo(16, 30);
+      g.bezierCurveTo(2, 22, 5, 5, 13, 3);
+      g.lineTo(16, 7);
+      g.lineTo(19, 3);
+      g.bezierCurveTo(27, 5, 30, 22, 16, 30);
+      g.fill();
+      g.strokeStyle = shade(1);
+      g.lineWidth = 1.8;
+      g.lineCap = 'round';
+      g.beginPath();
+      g.moveTo(16, 27);
+      g.quadraticCurveTo(14, 18, 16, 10);
+      g.stroke();
+    },
+    bolts(g) {
+      g.lineJoin = 'round';
+      g.lineWidth = 1.6;
+      g.beginPath();
+      for (const [x, y] of [[20, 1], [6, 18], [14.5, 18], [11, 31], [26, 12.5], [17, 12.5]]) g.lineTo(x, y);
+      g.closePath();
+      g.fill();
+      g.stroke();
+    },
+    skulls(g, shade) {
+      g.fillStyle = shade(0.92);
+      g.beginPath();
+      g.arc(16, 13.5, 11.5, Math.PI * 0.86, Math.PI * 2.14);
+      g.lineTo(23, 23);
+      g.lineTo(23, 28);
+      g.lineTo(9, 28);
+      g.lineTo(9, 23);
+      g.closePath();
+      g.fill();
+      g.globalCompositeOperation = 'destination-out';
+      g.fillStyle = '#000';
+      for (const x of [11, 21]) (g.beginPath(), g.ellipse(x, 14.5, 3.5, 3.9, 0, 0, TAU), g.fill());
+      g.beginPath();
+      g.moveTo(16, 18);
+      g.lineTo(18, 22);
+      g.lineTo(14, 22);
+      g.fill();
+      for (const x of [13.2, 17.4]) g.fillRect(x, 25, 1.4, 3.2);
+      g.globalCompositeOperation = 'source-over';
+    },
+    crowns(g, shade) {
+      g.lineJoin = 'round';
+      g.lineWidth = 1.6;
+      g.fillStyle = g.strokeStyle = shade(0.92);
+      g.beginPath();
+      for (const [x, y] of [[3, 9], [9.5, 16], [16, 4], [22.5, 16], [29, 9], [26, 25], [6, 25]]) g.lineTo(x, y);
+      g.closePath();
+      g.fill();
+      g.stroke();
+      g.fillStyle = shade(1);
+      g.fillRect(6, 25.6, 20, 3.4);
+      for (const [x, y] of [[3, 8], [16, 3.4], [29, 8]]) (g.beginPath(), g.arc(x, y, 2.3, 0, TAU), g.fill());
+    },
+    hammers(g, shade) {
+      g.translate(16, 16);
+      g.rotate(-0.62);
+      g.fillStyle = shade(0.7);
+      g.fillRect(-1.9, -4, 3.8, 18);
+      g.fillStyle = shade(1);
+      g.fillRect(-11, -13, 22, 10);
+      g.fillStyle = shade(0.84);
+      g.fillRect(-11, -6.4, 22, 3.4);
+    },
+    souls(g, shade) {
+      g.fillStyle = shade(0.9);
+      g.beginPath();
+      g.moveTo(15, 1);
+      g.bezierCurveTo(17, 8, 28, 11, 27, 20);
+      g.bezierCurveTo(26, 29, 20, 31, 16, 31);
+      g.bezierCurveTo(9, 31, 4, 26, 5, 19);
+      g.bezierCurveTo(6, 12, 13, 10, 15, 1);
+      g.fill();
+      g.globalCompositeOperation = 'destination-out';
+      g.fillStyle = '#000';
+      for (const x of [11.6, 20.4]) (g.beginPath(), g.ellipse(x, 20, 2.3, 3.3, 0, 0, TAU), g.fill());
+      g.globalCompositeOperation = 'source-over';
+    },
   };
   const SPRITE_IDS = [...Object.keys(SPRITES), ...Object.keys(SHAPES).map((id) => `${id}~`)];
   /** What each kind of speck looks like without a colour of its own, and how it moves (pixels a second). */
@@ -816,6 +900,12 @@
     leaves: { colors: ['9be36b', '5fb344'], rise: -5, wide: 4, size: 2.7, glow: 0.05, spin: 1.6 },
     notes: { colors: ['ff8ad8', '8ad0ff', 'b6ff8a', 'ffd98a'], rise: 5, wide: 3, size: 3, glow: 0.45, spin: 0 },
     embers: { colors: ['ffb35c', 'ff7a2a'], rise: 7, wide: 3, size: 1.9, glow: 1, spin: 0 },
+    petals: { colors: ['ffb9da', 'ff8cc0'], rise: -4, wide: 4.5, size: 2.7, glow: 0.1, spin: 1.4 },
+    bolts: { colors: ['dff1ff', '7fc4ff'], rise: 2, wide: 2.5, size: 3, glow: 1, spin: 0 },
+    skulls: { colors: ['f4eee0', 'd8cfba'], rise: 4, wide: 2.5, size: 2.9, glow: 0.25, spin: 0 },
+    crowns: { colors: ['ffe08a', 'ffc13a'], rise: 4, wide: 2.5, size: 2.9, glow: 0.45, spin: 0 },
+    hammers: { colors: ['ffd08a', 'ff9a3c'], rise: 4, wide: 3, size: 3, glow: 0.4, spin: 0.9 },
+    souls: { colors: ['9ffff2', '4fe6d6'], rise: 6, wide: 2.5, size: 3, glow: 0.8, spin: 0 },
   };
   const TRAIL_SPRITE = { end_rod: ['stars', 'ffffff', 1], flame: ['flame', 'ffb14d', 1], small_flame: ['flame', 'ff9a3c', 0.8], heart: ['hearts', 'ff5c7c', 0.4], snowflake: ['snow', 'ffffff', 0.4], note: ['notes', '7df06b', 0.5], electric_spark: ['sparks', 'fff6c8', 1], enchant: ['glyph', 'c9b3ff', 0.7], firework: ['sparks', 'ffffff', 1], cherry: ['petal', 'ffb7d9', 0.1] };
   let sheet = null;
@@ -853,14 +943,21 @@
   const rgbOf = (hexText) => [0, 2, 4].map((i) => parseInt(hexText.slice(i, i + 2), 16) / 255);
 
   const words = new Map();
-  /** The letters as a picture: white with a soft light round them. */
-  function lettersOf(text) {
-    if (words.has(text)) return words.get(text);
+  const family = (font) => (font ? `'Hammer Forge ${font}'` : 'HammerMlotek, Montserrat, system-ui, sans-serif');
+  /** One of the forge's fonts, there to be written with (the page draws with a font only once it has come). */
+  const fontReady = (font) => (font && document.fonts ? document.fonts.load(`40px ${family(font)}`, 'Żółw').catch(() => null) : null);
+  /** The letters as a picture: white with a soft dark edge. font: one of the forge's (js/forgecolor.js FONTS), null = the plain ones. */
+  function lettersOf(text, font = null) {
+    const key = font ? `${font}\n${text}` : text;
+    if (words.has(key)) return words.get(key);
     const canvas = canvasOf(512, 96);
     const g = canvas.getContext('2d');
-    g.font = '800 62px HammerMlotek, Montserrat, system-ui, sans-serif';
+    const size = 62 * (FORGE?.FONTS[font] ?? 1);
+    g.font = font ? `${size}px ${family(font)}` : `800 62px ${family(null)}`;
     g.textAlign = 'center';
-    g.textBaseline = 'middle';
+    g.textBaseline = font ? 'alphabetic' : 'middle';
+    // (capitals are as tall in every font and stand at the same height)
+    const down = font ? 22 : 0;
     const wide = g.measureText(text).width;
     const k = Math.min(1, 484 / wide);
     g.translate(256, 50);
@@ -868,10 +965,10 @@
     g.lineJoin = 'round';
     g.strokeStyle = 'rgba(10,14,34,.82)';
     g.lineWidth = 15;
-    g.strokeText(text, 0, 2);
+    g.strokeText(text, 0, 2 + down);
     g.fillStyle = '#fff';
-    g.fillText(text, 0, 0);
-    return keep(words, text, { canvas, part: Math.min(1, (wide * k + 26) / 512), smooth: true }, 24);
+    g.fillText(text, 0, down);
+    return keep(words, key, { canvas, part: Math.min(1, (wide * k + 26) / 512), smooth: true }, 32);
   }
 
   /* ───────────── what a figure wears, ready to draw ───────────── */
@@ -886,10 +983,11 @@
   /**
    * Everything a figure needs for its frames: { skin, slim, pieces: [{ slot, item, pics, forge }], main, off, cape, pet,
    * trail, pose, walk } – every picture is loaded by then. look: ids by slot; cape: an id, or { id?, src, frames, fps }; forge:
-   * { slot: { color, glow, specks, text } }. What this launcher has no model for is left out.
+   * { slot: { color, glow, pulse, specks, text, … } } (js/forgecolor.js clean). What this launcher has no model for is left out.
    */
   async function dress(skin, slim, look) {
     await load();
+    await Promise.all(Object.values(look?.forge ?? {}).map((f) => fontReady(f?.font)));
     const forge = (slot) => (FORGE?.shows(look?.forge?.[slot]) ? look.forge[slot] : null);
     const cosmetic = async (slot, id) => {
       const item = itemOf(slot, id);
@@ -1089,6 +1187,9 @@
     PARTS.forEach((name, i) => st.drawn[i].set(bones[name]));
   }
 
+  /** What stands highest over the head – a hat, or the ears and horns of a mask (Cosmetics.higher): the halo and the title go over it. */
+  const tallest = (fig) => fig.pieces.filter((p) => p.slot === 'hat' || p.slot === 'face').map((p) => p.item).sort((a, b) => a.top - b.top)[0];
+
   /**
    * Fills `out` with one moment of a figure (ms: the time). st: { pose, head: [yaw, pitch] on top of the pose, right and
    * up: the camera's, as the figure sees them (for the specks), pet: where it waits }.
@@ -1131,19 +1232,24 @@
 
     // what is worn
     const m = { flight: st.flight ?? 0.12, open: st.open ?? 1, beat: (t * TAU) / 62, swingX: 0.03 * Math.sin(t * 0.05) - st.head[1] * 0.4, swingZ: 0.05 * Math.sin(t * 0.043) - (st.swing ?? 0) };
-    const hat = fig.pieces.find((p) => p.slot === 'hat')?.item;
+    const hat = tallest(fig);
     const move = (item, p, o) => animate(item, p, m, t, o);
     const movePet = (item, p, o) => animatePet(item, p, t, o);
     const piece = (one, matrixOf, lift = 0) => {
       const f = one.forge;
-      const g = f?.glow ? [...rgbOf(f.glow), 1] : null;
+      const g = glowNow(f, ms);
       const pic = one.pics[Math.floor((ms * one.item.fps) / 1000) % one.pics.length];
       const from = out.count;
+      const said = f && one.slot === 'wings' ? FORGE.words(f) : [];
+      const bits = said.map((word) => wingWords(one.item, word, f.font));
+      const ink = said.length ? inkOf(f, g) : null;
       one.item.parts.forEach((p, i) => {
         if ((p.arms === 'wide' && fig.slim) || (p.arms === 'slim' && !fig.slim)) return;
         if (!partMatrix(one.item, i, one.slot === 'pet' ? movePet : move, lift, tmp)) return;
         const alpha = Math.min(1, scratch[7]);
         M.mul(tmp2, matrixOf(p.bone), tmp);
+        for (const bit of bits) if (bit[i]) soft.push([bit[i].pic, bit[i].quads, Float32Array.from(tmp2), { ...ink, lit: true }, 'soft']);
+        if (!p.quads.length) return;
         const way = wayOf(p);
         const bright = way === 'lit' || way === 'soft';
         const draw = { color: way === 'solid' ? WHITE : [1, 1, 1, alpha], lit: bright, glow: g ?? (bright ? [1, 1, 1, (one.slot === 'pet' ? -0.14 : -0.5) * alpha] : DARK) };
@@ -1188,7 +1294,7 @@
   /** The cape: cloth in rows, hanging from the shoulders, moved by its own slow wind. */
   function putCape(out, cape, t, ms, wings, spots) {
     const f = cape.forge;
-    const glow = f?.glow ? [...rgbOf(f.glow), 0.8] : DARK;
+    const glow = glowNow(f, ms, 0.8) ?? DARK;
     const frame = cape.frames > 1 ? Math.floor((ms * cape.fps) / 1000) % cape.frames : 0;
     const V = (v) => (frame + v / 17) / cape.frames;
     const U = (u) => u / 22;
@@ -1236,7 +1342,7 @@
   function putHeld(out, one, arm, left, slim, { raised }, st, ms, spots, soft) {
     const item = one.item;
     const f = one.forge;
-    const glow = f?.glow ? [...rgbOf(f.glow), 1] : DARK;
+    const glow = glowNow(f, ms) ?? DARK;
     const dv = item.frames > 1 ? (Math.floor(ms / item.ms) % item.frames) / item.frames : 0;
     const m = new Float32Array(16);
     if (st.near) {
@@ -1269,17 +1375,15 @@
     st.item = [from + (item.model ? 0 : 12), out.count];
     for (const p of item.parts) if (p.glow && one.glowPic) soft.push([one.glowPic, p.quads, Float32Array.from(m), { dv, lit: true, glow: f?.glow ? glow : [1, 1, 1, -0.7] }, 'soft']);
     if (f?.specks) spots.push({ slot: one.slot, from, to: out.count, forge: f, n: 14 });
-    if (f?.text) putLetters(one, m, f, soft);
+    if (f) for (const word of FORGE.words(f)) putLetters(one, m, word, f.font, inkOf(f, glow === DARK ? null : glow), soft);
   }
   /** The engraved words on both sides of the item, along its blade or handle (a shield: across its front; a trident: along the shaft). */
-  function putLetters(one, m, f, soft) {
-    const pic = lettersOf(f.text);
-    const [r, g, b] = rgbOf(f.glow ?? f.color ?? 'fff0d0');
-    const c = [0.78 + 0.22 * r, 0.78 + 0.22 * g, 0.78 + 0.22 * b, 1];
+  function putLetters(one, m, word, font, ink, soft) {
+    const pic = lettersOf(word.text, font);
     // where and how big: the same rule as in the game (js/forgecolor.js place, the mod's core/ItemMesh)
     const [, , , , tall] = FORGE.PLACES[one.slot];
     const long = (tall * 512 * pic.part) / 96;
-    const at = FORGE.place(one.slot, f.at, long);
+    const at = FORGE.place(one.slot, word.at, long);
     const [hh, w] = [tall * at.scale, long * at.scale];
     const [dx, dy] = [Math.cos(at.turn), Math.sin(at.turn)];
     const [u0, u1] = [0.5 - pic.part / 2, 0.5 + pic.part / 2];
@@ -1291,7 +1395,66 @@
     const [front, back] = { shield: [2.5, 0.84], trident: [0.85, -0.85] }[one.slot] ?? [8.62, 7.38];
     strip(front, 1);
     strip(back, -1);
-    soft.push([pic, pack(sides), Float32Array.from(m), { color: c, lit: true, glow: [r, g, b, 0.55] }, 'soft']);
+    soft.push([pic, pack(sides), Float32Array.from(m), { ...ink, lit: true }, 'soft']);
+  }
+  /** The light a reforged thing gives off at this moment, [r, g, b, how strong] – null when it does not glow. */
+  function glowNow(f, ms, most = 1) {
+    if (!f?.glow) return null;
+    const now = FORGE.light(f.pulse, f.glow, ms);
+    return [...rgbOf(now.color), now.strong * most];
+  }
+  /** The letters' colours at this moment: { color, glow } for putQuads (the edge round them is dark by itself). */
+  function inkOf(f, lit) {
+    const hexOf = (c) => c.slice(0, 3).map((v) => Math.round(v * 255).toString(16).padStart(2, '0')).join('');
+    const base = f.ink ?? (lit ? hexOf(lit) : (f.color ?? 'fff0d0'));
+    return { color: [...rgbOf(FORGE.inks(f, lit ? hexOf(lit) : undefined).letters), 1], glow: [...rgbOf(base), f.ink ? 0.3 : 0.55] };
+  }
+
+  /**
+   * A word on a pair of wings (the mod's core/WingWords): the whole of it on each wing, right way round from behind and from the
+   * front, cut where the wing's pieces meet – every bit moves with its own piece. → { part's index: { pic, quads } }
+   */
+  const written = new Map();
+  function wingWords(item, word, font) {
+    const key = JSON.stringify([item.file, word.text, word.at, font ?? null]);
+    if (written.has(key)) return written.get(key);
+    const pic = lettersOf(word.text, font);
+    const sideOf = (p) => (/^(flap|fold)L$/.test(p.anim) ? 1 : /^(flap|fold)R$/.test(p.anim) ? -1 : 0);
+    const left = item.parts.filter((p) => sideOf(p) > 0);
+    const root = Math.min(...left.map((p) => p.x));
+    const far = Math.max(...left.map((p) => {
+      let out = 0;
+      for (let i = 0; i < p.quads.length; i += RAW) out = Math.max(out, p.quads[i]);
+      return p.x + out;
+    }));
+    const size = (far - root < 8 ? 26 : far - root) / 30;
+    const [, , , , tall] = FORGE.PLACES.wings;
+    const long = (tall * 512 * pic.part) / 96;
+    const at = FORGE.place('wings', word.at, long);
+    const [hh, w] = [tall * at.scale * size, long * at.scale * size];
+    const over = item.parts.length <= 12 ? 0.35 : 1.5;
+    const out = {};
+    for (const side of [1, -1]) {
+      const pieces = item.parts.map((p, i) => [p, i]).filter(([p]) => sideOf(p) === side);
+      pieces.forEach(([p, i], n) => {
+        const [from, to] = [n ? Math.abs(p.x) : -999, n + 1 < pieces.length ? Math.abs(pieces[n + 1][0].x) : 999];
+        const middle = root + at.x * size;
+        const sides = [];
+        for (const face of [1, -1]) {
+          // (seen from behind one reads towards −x: a body's space is turned upside down, its left hand is at +x)
+          const [a, z] = [middle + (side * face * w) / 2, middle - (side * face * w) / 2];
+          const share = (v) => clamp((v - a) / (z - a));
+          const [t0, t1] = [Math.min(share(from), share(to)), Math.max(share(from), share(to))];
+          if (t1 - t0 < 1e-3) continue;
+          const X = (t) => side * (a + (z - a) * t) - p.x;
+          const U = (t) => 0.5 + pic.part * (t - 0.5);
+          const Y = (up) => -(at.y * size + up);
+          sides.push([[[X(t0), Y(hh / 2), face * over, U(t0), 0], [X(t1), Y(hh / 2), face * over, U(t1), 0], [X(t1), Y(-hh / 2), face * over, U(t1), 1], [X(t0), Y(-hh / 2), face * over, U(t0), 1]], [0, 0, face]]);
+        }
+        if (sides.length) out[i] = { pic, quads: pack(sides) };
+      });
+    }
+    return keep(written, key, out, 24);
   }
 
   /** One small picture that always faces us. */
@@ -1319,7 +1482,7 @@
       const kind = SPECK[spot.forge.specks];
       const sides = Math.floor((spot.to - spot.from) / 6);
       if (!kind || sides < 1) return;
-      const tint = spot.forge.glow ?? spot.forge.color;
+      const tint = spot.forge.glow ? FORGE.light(spot.forge.pulse, spot.forge.glow, ms).color : spot.forge.color;
       const colors = tint && spot.forge.specks !== 'hearts' && spot.forge.specks !== 'leaves' ? [tint, kind.colors[0]] : kind.colors;
       if (!kept.has(spot.slot)) kept.set(spot.slot, []);
       const born = kept.get(spot.slot);
@@ -1925,7 +2088,7 @@ void main() {
     st.fig.glows = glows;
     Object.assign(st, { reach, top, low, air: glows ? 7 : 3, itemBox: item[1] > item[0] ? item : null });
     // over the head: the hat and the halo (the title stands above them)
-    const hat = st.fig.pieces.find((p) => p.slot === 'hat')?.item;
+    const hat = tallest(st.fig);
     const halo = st.fig.pieces.find((p) => p.slot === 'halo')?.item;
     const lift = hat && halo ? Math.min(0, hat.top - 1.5 - halo.bottom) : 0;
     st.crown = Math.min(-8.5, hat ? hat.top : 0, halo ? halo.top + lift : 0);
@@ -1937,6 +2100,8 @@ void main() {
     if (!st.named) st.host.append((st.named = h('span.fig3-name', { 'aria-hidden': 'true' })));
     if (st.named.textContent !== f.name) st.named.textContent = f.name;
     st.named.style.setProperty('--c', `#${f.tint ?? 'ffffff'}`);
+    st.named.style.fontFamily = f.font ? `${family(f.font)}, Montserrat, sans-serif` : '';
+    st.named.style.fontWeight = f.font ? '400' : '';
     // where the pet's head ends, as render() puts it on the canvas
     const P = st.pet;
     const turn = P.home === undefined ? st.yaw + st.spin : P.home;

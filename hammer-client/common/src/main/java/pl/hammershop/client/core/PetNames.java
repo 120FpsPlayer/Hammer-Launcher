@@ -52,9 +52,9 @@ public final class PetNames {
     }
 
     /** The name laid out – made once, then kept (only on the render thread). */
-    public static Tag tag(String words) {
+    public static Tag tag(String words, String font) {
         if (TAGS.size() > 200) TAGS.clear();
-        return TAGS.computeIfAbsent(words, PetNames::lay);
+        return TAGS.computeIfAbsent(font == null ? words : font + '\n' + words, k -> lay(words, Font.forge(font)));
     }
 
     /** How solid it is that far away (blocks): 1 near, 0 from {@link #RANGE} on. */
@@ -106,8 +106,7 @@ public final class PetNames {
         out[15] = 1;
     }
 
-    private static Tag lay(String words) {
-        Font.Atlas a = Font.BOLD.atlas(72);
+    private static Tag lay(String words, Font.Atlas a) {
         float k = HEIGHT / (a.ascent + a.descent), wide = a.width(words) * k, pen = -wide / 2;
         int n = 0;
         for (int i = 0; i < words.length(); i++) if (a.glyph(words.charAt(i))[2] > 0) n++;

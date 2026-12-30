@@ -3609,12 +3609,14 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     },
     /**
      * Przekuwanie (reforge.js): state() – prices and what is reforged ('<kind>/<id>' → Forge), refresh(), apply(key, { buy,
-     * set }) → { forge, hammers, state }, worn() – the extras of what is worn now, by slot (the 3D figure). Event: 'reforge:update'.
+     * set }) → { forge, hammers, state }, share(design) → { code }, find(code) → { code, design }, worn() – the extras of what is worn now, by slot (the 3D figure). Event: 'reforge:update'.
      */
     reforge: {
       state: () => reforge.state(),
       refresh: () => reforge.refresh(),
       apply: (key, what) => reforge.apply(key, what),
+      share: (design) => reforge.share(design),
+      find: (code) => reforge.find(code),
       worn: () => wornForge(),
     },
     afterSessions,

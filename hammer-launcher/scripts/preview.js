@@ -368,7 +368,7 @@ function mock() {
     ...Object.fromEntries(['wings', 'halo', 'hat', 'pet', 'trail', ...WARDROBE].map((slot) => [slot, sold(window.__cosmetics ?? [], slot)])),
     ...Object.fromEntries(['sword', 'pickaxe', 'bow', 'shield', 'axe', 'trident'].map((slot) => [slot, sold(ITEM_SKINS, slot)])),
     title: STYLES.filter((c) => c.plus).map((c) => c.id), entrance: sold(STYLES, 'entrance'), walk: sold(STYLES, 'walk'), pose: sold(STYLES, 'pose'), spray: SPRAYS.filter((c) => !c.season).map((c) => c.id),
-    emotes: ['wave', 'dance', 'clap', 'cheer', 'bow', 'facepalm', 'point', 'dab', 'floss', 'robot', 'guitar', 'zombie', 'salute', 'tpose', 'laugh', 'cry', 'kick', 'think', 'boxing', 'jacks', 'chicken', 'hug', 'duodance'],
+    emotes: ['wave', 'dance', 'clap', 'cheer', 'bow', 'facepalm', 'point', 'dab', 'floss', 'robot', 'guitar', 'zombie', 'salute', 'tpose', 'laugh', 'cry', 'kick', 'think', 'boxing', 'jacks', 'chicken', 'backflip', 'breakdance', 'hero', 'meditate', 'dj', 'rich', 'trophy', 'boom', 'magic', 'hug', 'duodance'],
     skies: ['sky_space', 'sky_blackhole', 'sky_eclipse', 'sky_retro'],
   };
   plus.set = structuredClone(PLUS_SET);
@@ -401,7 +401,7 @@ function mock() {
   // (hammershop-bot/src/web/shop.js), two things only the Sklep has, the day's deal and three packs. What is bought is
   // held like an item on a code (shop: true), so the wardrobe opens it.
   const SHOP_PRICE = { emote: 150, trail: 300, halo: 300, hat: 350, cape: 400, sword: 450, pickaxe: 450, bow: 450, shield: 450, axe: 450, trident: 450, title: 200, entrance: 450, walk: 400, pose: 300, spray: 200, wings: 700, pet: 800, shirt: 500, pants: 400, shoes: 250, hands: 250, neck: 250, face: 250, back: 400, aura: 600 };
-  const SHOP_EMOTES = ['wave', 'dance', 'clap', 'cheer', 'bow', 'facepalm', 'point', 'dab', 'floss', 'robot', 'guitar', 'zombie', 'salute', 'tpose', 'laugh', 'cry', 'kick', 'think', 'boxing', 'jacks', 'chicken', 'hug', 'duodance'];
+  const SHOP_EMOTES = ['wave', 'dance', 'clap', 'cheer', 'bow', 'facepalm', 'point', 'dab', 'floss', 'robot', 'guitar', 'zombie', 'salute', 'tpose', 'laugh', 'cry', 'kick', 'think', 'boxing', 'jacks', 'chicken', 'backflip', 'breakdance', 'hero', 'meditate', 'dj', 'rich', 'trophy', 'boom', 'magic', 'hug', 'duodance'];
   const SHOP_DEAL = { key: 'pet/fox', percent: 30 };
   const SHOP_PACKS = [{ id: 'p1000', hammers: 1000, price: 1000, text: '10,00 zł', bonus: 0 }, { id: 'p2500', hammers: 2500, price: 2200, text: '22,00 zł', bonus: 14 }, { id: 'p5000', hammers: 5000, price: 4000, text: '40,00 zł', bonus: 25 }];
   const wallet = {
@@ -610,7 +610,7 @@ function mock() {
   };
 
   /* ── Przekuwanie (src/main/reforge.js, the website's reforge.js) ── */
-  const forge = { on: true, prices: { color: 100, glow: 100, specks: 150, text: 50, name: 100 }, things: {} };
+  const forge = { on: true, prices: { color: 100, glow: 100, pulse: 75, specks: 150, text: 50, font: 50, text2: 75, text3: 100, name: 100 }, things: {}, codes: {} };
   const FORGED = ['cape', 'wings', 'halo', 'hat', 'pet', 'trail', ...WARDROBE, 'sword', 'pickaxe', 'bow', 'shield', 'axe', 'trident'];
   const forgeState = () => ({ on: forge.on, prices: { ...forge.prices }, things: structuredClone(forge.things), locked: [...(window.__forgeLocked ?? [])], at: Date.now() });
   window.__forge = (things) => (Object.assign(forge.things, things), window.__emit('reforge:update', forgeState()));
@@ -618,7 +618,7 @@ function mock() {
     const out = {};
     for (const [slot, id] of Object.entries({ ...wornLook(), cape: capeOk(plus.cape) ? plus.cape : '' })) {
       const f = id && forge.things[`${slot}/${id}`];
-      if (f) out[slot] = Object.fromEntries(['color', 'glow', 'specks', 'text', 'name', 'tint'].filter((k) => f[k]).map((k) => [k, f[k]]));
+      if (f) out[slot] = Object.fromEntries(['color', 'glow', 'pulse', 'specks', 'text', 'at', 'font', 'ink', 'text2', 'at2', 'text3', 'at3', 'name', 'tint'].filter((k) => f[k]).map((k) => [k, f[k]]));
     }
     return Object.keys(out).length ? out : null;
   };
@@ -1836,17 +1836,30 @@ function mock() {
         const f = (forge.things[key] ??= { has: [] });
         const cost = buy.filter((k) => !f.has.includes(k)).reduce((n, k) => n + forge.prices[k], 0);
         if (wallet.hammers < cost) throw new Error(`Brakuje Ci ${cost - wallet.hammers} młotków.`);
-        if (/admin/i.test(set.text ?? set.name ?? '')) throw new Error('Tego słowa nie da się wykuć – wybierz inne.');
+        if (/admin/i.test([set.text, set.text2, set.text3, set.name].filter(Boolean).join(' '))) throw new Error('Tego słowa nie da się wykuć – wybierz inne.');
         wallet.hammers -= cost;
         if (cost) wallet.history.unshift({ d: -cost, why: 'reforge', text: 'Przekuwanie', key, at: Date.now() });
         f.has = [...new Set([...f.has, ...buy])];
         for (const [k, v] of Object.entries(set)) if (f.has.includes(k)) f[k] = v || null;
-        if ('at' in set && f.has.includes('text')) f.at = set.at;
-        if ('tint' in set && f.has.includes('name')) f.tint = set.tint;
+        for (const [k, extra] of [['at', 'text'], ['at2', 'text2'], ['at3', 'text3'], ['ink', 'text'], ['tint', 'name']]) if (k in set && f.has.includes(extra)) f[k] = set[k];
         shopTell();
         window.__emit('reforge:update', forgeState());
         const season = cost ? seasonBuy(cost) : null;
         return { forge: { ...f, has: [...f.has] }, hammers: wallet.hammers, state: forgeState(), ...(season && { season }) };
+      },
+      share: async (design) => {
+        await wait(200);
+        shopGuard();
+        const code = `KU-7K2M-${String(2000 + Object.keys(forge.codes).length)}`;
+        forge.codes[code] = structuredClone(design);
+        return { code };
+      },
+      find: async (typed) => {
+        await wait(200);
+        const code = String(typed).trim().toUpperCase();
+        if (!forge.codes[code]) throw new Error('Nie ma takiego kodu projektu – sprawdź pisownię.');
+        const { v, ...design } = forge.codes[code];
+        return { code, design: structuredClone(design) };
       },
     },
     hammers: {

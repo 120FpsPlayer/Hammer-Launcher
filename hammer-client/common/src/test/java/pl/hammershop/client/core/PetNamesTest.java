@@ -8,8 +8,8 @@ import static org.junit.jupiter.api.Assertions.*;
 class PetNamesTest {
     @Test
     void theLettersStandOverThePetInTheMiddle() {
-        PetNames.Tag t = PetNames.tag("Pan Żbik!");
-        assertSame(t, PetNames.tag("Pan Żbik!"), "made once");
+        PetNames.Tag t = PetNames.tag("Pan Żbik!", null);
+        assertSame(t, PetNames.tag("Pan Żbik!", null), "made once");
         assertEquals(8 * 4 * Cosmetics.STRIDE, t.letters().length, "eight letters, the space is empty");
         assertEquals(t.letters().length * 8, t.edge().length);
         float left = 9, right = -9, low = 9, high = -9;

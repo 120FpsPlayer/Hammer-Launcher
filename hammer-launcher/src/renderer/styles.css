@@ -1,4 +1,12 @@
 /* Hammer Launcher – dark, warm, light-orange accent (the HammerShop brand). */
+@font-face{font-family:'Hammer Forge pixel';src:url(assets/fonts/forge-pixel.woff2) format("woff2")}
+@font-face{font-family:'Hammer Forge gothic';src:url(assets/fonts/forge-gothic.woff2) format("woff2")}
+@font-face{font-family:'Hammer Forge comic';src:url(assets/fonts/forge-comic.woff2) format("woff2")}
+@font-face{font-family:'Hammer Forge script';src:url(assets/fonts/forge-script.woff2) format("woff2")}
+@font-face{font-family:'Hammer Forge future';src:url(assets/fonts/forge-future.woff2) format("woff2")}
+@font-face{font-family:'Hammer Forge army';src:url(assets/fonts/forge-army.woff2) format("woff2")}
+@font-face{font-family:'Hammer Forge rock';src:url(assets/fonts/forge-rock.woff2) format("woff2")}
+@font-face{font-family:'Hammer Forge glitch';src:url(assets/fonts/forge-glitch.woff2) format("woff2")}
 @font-face{font-family:Montserrat;font-weight:400;src:url(assets/fonts/montserrat-latin-400-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2212}
 @font-face{font-family:Montserrat;font-weight:400;src:url(assets/fonts/montserrat-latin-ext-400-normal.woff2) format("woff2");unicode-range:U+0100-02AF,U+1E00-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
 @font-face{font-family:Montserrat;font-weight:500;src:url(assets/fonts/montserrat-latin-500-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2212}
@@ -1752,6 +1760,8 @@ textarea.input.prose{font-family:inherit;font-size:13.5px;line-height:1.5}
 .shop-badge svg.i{width:9px;height:9px}
 .shop-badge.deal{color:var(--gold-ink);border-color:transparent;background:linear-gradient(180deg,var(--gold2),var(--gold));box-shadow:0 0 10px rgba(var(--gold-glow),.5)}
 .shop-badge.og{color:var(--gold2);border-color:rgba(var(--gold-glow),.5)}
+.shop-badge.new,.new-mark{color:#0d2a1a;border-color:transparent;background:linear-gradient(180deg,#a8ffcf,#3fdc8c);box-shadow:0 0 10px rgba(80,230,150,.45)}
+.new-mark{position:absolute;left:6px;top:6px;z-index:1;height:16px;padding:0 6px;border-radius:8px;font:800 9.5px/16px var(--font);letter-spacing:.02em}
 .shop-badge.move{color:var(--accent2);border-color:rgba(var(--glow),.4)}
 .shop-badge.left{color:var(--warn);border-color:rgba(255,200,87,.4);margin-left:auto}
 .shop-item>b{max-width:100%;font-size:13px;font-weight:800}

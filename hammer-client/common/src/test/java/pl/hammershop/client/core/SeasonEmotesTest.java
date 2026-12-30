@@ -53,16 +53,18 @@ class SeasonEmotesTest {
     }
 
     @Test
-    void theWheelHasAPageForThemOnceTheyAreWon() throws Exception {
-        int before = Emotes.duoPage(), pages = Emotes.pages();
+    void theWheelShowsThemAfterTheOthersOnceTheyAreWon() throws Exception {
+        int before = Emotes.duoPage(), pages = Emotes.pages(), n = Emotes.IDS.size();
         assertEquals(Emotes.IDS, Emotes.wheel(), "nothing to look at for who has none");
         try {
             launcher("{\"unlocked\":{\"emotes\":[\"s3swim\",\"s1forging\"]}}");
-            assertEquals(before + 1, Emotes.duoPage());
-            assertEquals(pages + 1, Emotes.pages());
-            assertEquals("s1forging", Emotes.at(before, 0));
-            assertEquals("s3swim", Emotes.at(before, 1));
-            assertNull(Emotes.at(before, 2));
+            // the next two free slots – a page more only when the last one is full
+            int more = (n + 2 + Emotes.PAGE - 1) / Emotes.PAGE - (n + Emotes.PAGE - 1) / Emotes.PAGE;
+            assertEquals(before + more, Emotes.duoPage());
+            assertEquals(pages + more, Emotes.pages());
+            assertEquals("s1forging", Emotes.at(n / Emotes.PAGE, n % Emotes.PAGE));
+            assertEquals("s3swim", Emotes.at((n + 1) / Emotes.PAGE, (n + 1) % Emotes.PAGE));
+            assertNull(Emotes.at((n + 2) / Emotes.PAGE, 7), "the rest of that page is empty");
             assertEquals("highfive", Emotes.at(Emotes.duoPage(), 0));
         } finally {
             launcher("{}");

@@ -157,7 +157,7 @@ test('checking a prize list: combined, per place, and every mistake said in Poli
   assert.deepEqual(r('anielskie skrzydła'), { type: 'thing', key: 'wings/angel', name: 'Skrzydła: Anielskie' });
   assert.match(rewards.resolve('złota').error, /pasuje do kilku rzeczy/);
   assert.ok(rewards.resolve('złota').candidates.some((c) => /Aureola: Złota \(halo\/halo\)/.test(c)));
-  assert.match(rewards.resolve('smocza zbroja').error, /Nie znam nagrody „smocza zbroja”/);
+  assert.match(rewards.resolve('betonowa poduszka').error, /Nie znam nagrody „betonowa poduszka”/);
   assert.deepEqual(rewards.resolveList('Hammer+ 30 dni + 1000 młotków, Peleryna: Złota').parts.map(rewards.partKey), ['plus', 'hammers', 'cape/gold']);
   const p = rewards.resolvePlaces('1: Hammer+ na zawsze + 5000 młotków; 2. miejsce: Skrzydła: Anielskie');
   assert.deepEqual(p.places.map((s) => s.map(rewards.partKey)), [['plus', 'hammers'], ['wings/angel']]);

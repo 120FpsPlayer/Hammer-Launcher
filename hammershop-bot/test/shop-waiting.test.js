@@ -20,17 +20,21 @@ const publish = (version) => {
   webStore.setCurrentRelease(version);
 };
 const keysOf = (launcher) => shop.catalogue(STEVE, { launcher }).map((x) => x.key);
-/** … and what came with 2.1.1: a way of walking, a pose – waits for that one, whatever happened to 2.0.6. */
-const LATER = shop.FOR_SALE.filter((e) => shop.NEW_KINDS_IN_211.includes(e.kind)).map((e) => e.key);
-const NEW = shop.FOR_SALE.filter((e) => !shop.onShelf(e) || codes.WARDROBE_SLOTS.includes(e.kind) || shop.NEW_KINDS_IN_206.includes(e.kind) || shop.NEW_IN_206[e.kind]?.includes(e.id)).map((e) => e.key);
+/** … and what came with 2.1.1: a way of walking, a pose, the new cosmetics of 30 December – waits for that one, whatever happened to 2.0.6. */
+const in211 = (e) => shop.NEW_KINDS_IN_211.includes(e.kind) || Boolean(shop.NEW_IN_211[e.kind]?.includes(e.id));
+const LATER = shop.FOR_SALE.filter(in211).map((e) => e.key);
+const NEW = shop.FOR_SALE.filter((e) => !in211(e)).filter((e) => !shop.onShelf(e) || codes.WARDROBE_SLOTS.includes(e.kind) || shop.NEW_KINDS_IN_206.includes(e.kind) || shop.NEW_IN_206[e.kind]?.includes(e.id)).map((e) => e.key);
 test.before(() => webStore.load());
 
 test('the list of what waits is what the catalogue really has: the whole wardrobe and the named new things', () => {
   for (const [kind, ids] of Object.entries(shop.NEW_IN_206)) {
     for (const id of ids) assert.ok(codes.UNLOCKS[kind].includes(id), `${kind}/${id} exists`);
     // what launchers before 2.0.6 know stays first in each list, in its old order
-    const known = plain(kind, codes.UNLOCKS[kind]); // (the seasons' things stand after them and wait for 2.1.1 – they are not sold at all)
+    const known = plain(kind, codes.UNLOCKS[kind]).filter((id) => !shop.NEW_IN_211[kind]?.includes(id)); // (the seasons' things stand after them and wait for 2.1.1 – they are not sold at all)
     assert.deepEqual(known.filter((id) => !ids.includes(id)), known.slice(0, known.length - ids.length));
+  }
+  for (const [kind, ids] of Object.entries(shop.NEW_IN_211)) {
+    for (const id of ids) assert.ok(shop.FOR_SALE.some((e) => e.key === `${kind}/${id}`), `${kind}/${id} is sold`);
   }
   assert.equal(NEW.length, 288); // 181 of the wardrobe and its kinds + 35 capes + Kreator peleryny and an own cape picture for młotki + 70 of the new kinds (20 titles, 12 entrances, 20 graffiti, 18 item skins)
   assert.ok(shop.NEW_KINDS_IN_206.every((kind) => shop.FOR_SALE.some((e) => e.kind === kind)));
@@ -73,7 +77,7 @@ test('2.0.5 is the published launcher: an older launcher, the deal and the Disco
 
 test('2.0.6 published: everybody gets everything, the picked deal counts', () => {
   publish('2.0.6');
-  assert.equal(LATER.length, 18);
+  assert.ok(LATER.length > 60, String(LATER.length)); // 10 walks, 8 poses and the cosmetics of 30 December
   assert.ok(!keysOf('2.0.6').some((k) => LATER.includes(k)), 'but the walks and the poses: they wait for 2.1.1');
   assert.equal(keysOf('2.0.5').length, shop.FOR_SALE.length - LATER.length);
   assert.equal(keysOf(null).length, shop.FOR_SALE.length - LATER.length);

@@ -23,6 +23,8 @@ import season_kit as kit  # noqa: E402
 import season_look as look  # noqa: E402
 
 ITEMS, PROPS, TRAILS, PAINT = {}, {}, {}, {}
+BIG = {}  # things of the Sklep made the same way, of no season – new ones, and old ones made anew under their old ids (they take the old ones' place)
+BIG_FILES = ('gen_wings', 'gen_big_hats', 'gen_big_clothes', 'gen_big_extras', 'gen_big_pets')
 # what a season has beside these: titles (tools/titleicons.py, titles.json), entrances and emotes (the client's own code moves them)
 TITLES = {'title_s1phoenix': 1, 'title_s1smith': 1, 'title_s2winter': 2, 'title_s2heart': 2, 'title_s3abyss': 3, 'title_s3diver': 3}
 ENTRANCES = {'entrance_s1rebirth': ('Odrodzenie', 'Rebirth', 1), 'entrance_s2blizzard': ('Zamieć', 'Blizzard', 2), 'entrance_s3wave': ('Wielka fala', 'Big wave', 3)}
@@ -244,6 +246,17 @@ def load(g=None):
         for tid, trail in mod.TRAILS.items():
             TRAILS[tid] = {**trail, 'season': n}
         PAINT.update(mod.PAINT)
+    import importlib
+    for name in BIG_FILES:
+        if not os.path.exists(os.path.join(HERE, name + '.py')):
+            continue
+        mod = importlib.import_module(name)
+        for iid, item in mod.items(sys.modules[__name__]).items():
+            assert iid not in BIG and iid not in ITEMS, iid
+            item.update(season=0, id=iid)
+            by_size(item)
+            BIG[iid] = item
+        PAINT.update(mod.PAINT)
     return ITEMS
 
 
@@ -278,7 +291,7 @@ def pack(item):
 def paint_item(iid, item):
     """→ (its texture – or one per frame –, areas, width, height)."""
     areas, tw, th = pack(item)
-    kit.Pic.tint = SHADOWS[item['season']]
+    kit.Pic.tint = SHADOWS.get(item['season'], (1.1, 1.1, 1.0))
     out = []
     n = item.get('frames', 1)
     for f in range(1 if FAST else n):
@@ -305,7 +318,7 @@ def entry_of(key, item, areas, tw, th):
             if more in p:
                 q[more] = p[more]
         parts.append(q)
-    e = {'id': item['id'], 'slot': item['slot'], 'file': key, 'season': item['season'], 'texture': [tw, th], 'density': item['density'], 'glow': item.get('glow', False), 'parts': parts}
+    e = {'id': item['id'], 'slot': item['slot'], **({'file': key, 'season': item['season']} if item['season'] else {}), 'texture': [tw, th], 'density': item['density'], 'glow': item.get('glow', False), 'parts': parts}
     for more in ('frames', 'fps', 'wing', 'gait'):
         if more in item:
             e[more] = item[more]
@@ -323,7 +336,7 @@ def made(iid):
     """(entry, [texture arrays]) of a season's thing, painted once."""
     if iid not in _done:
         load()
-        item = ITEMS.get(iid) or PROPS[iid]
+        item = ITEMS.get(iid) or BIG.get(iid) or PROPS[iid]
         texs, areas, tw, th = paint_item(iid, item)
         _done[iid] = (entry_of(iid, item, areas, tw, th), [np.asarray(t) for t in texs])
     return _done[iid]

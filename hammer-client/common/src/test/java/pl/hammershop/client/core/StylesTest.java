@@ -31,7 +31,7 @@ class StylesTest {
         assertEquals(List.of("title_ceo"), Styles.OWNER_TITLES);
         assertEquals(List.of("title_plus"), Styles.PLUS_TITLES);
         assertEquals(12, Styles.ENTRANCES.size());
-        assertEquals(24, Styles.SPRAYS.size());
+        assertEquals(39, Styles.SPRAYS.size());
         assertEquals(Styles.FREE_SPRAYS, Styles.SPRAYS.subList(0, Styles.FREE_SPRAYS.size()));
         assertEquals(List.of("sit", "spin", "flip", "dance", "love"), Styles.TRICKS);
         for (String slot : List.of(Styles.TITLE, Styles.ENTRANCE, Styles.SPRAY)) {

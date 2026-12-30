@@ -289,11 +289,11 @@ test('/admin → „Sezony” in a real browser at 1366 and 390 px', { skip: !pw
     await shot('sklep-przekuwanie', '#shop-reforge-form');
     await page.locator('#shop-reforge-form button[type="submit"]').click();
     await toast('Ceny przekuwania zapisane');
-    assert.deepEqual(shop.settingsJson().reforge, { on: true, color: 80, glow: 100, specks: 150, text: 50, name: 100 });
+    assert.deepEqual(shop.settingsJson().reforge, { on: true, color: 80, glow: 100, pulse: 75, specks: 150, text: 50, font: 50, text2: 75, text3: 100, name: 100 });
     assert.match(logs.at(-1), /przekuwanie: kolor 80 🔨, blask 100 🔨/);
     await page.waitForFunction(() => document.querySelector('#reforge-color').value === '80' && !document.querySelector('#shop-things input[data-plus]').disabled);
     assert.deepEqual(await page.evaluate(() => ['title/title_legend', 'cape/galaxy'].map((k) => { const n = document.querySelector(`#shop-things input[data-plus="${k}"]`); return [n.checked, n.disabled]; })), [[false, true], [true, false]]);
-    assert.match(await page.locator('#shop-plus-sum').textContent(), /Z Hammer\+ gracz nosi: 367 z 387 rzeczy katalogu – wszystko oprócz tytułów i limitowanych\. Na zawsze kupuje o 50% taniej/);
+    assert.match(await page.locator('#shop-plus-sum').textContent(), new RegExp(`Z Hammer\\+ gracz nosi: ${shop.settingsJson().things.filter((t) => t.plus).length} z ${shop.FOR_SALE.length} rzeczy katalogu – wszystko oprócz tytułów i limitowanych\\. Na zawsze kupuje o 50% taniej`));
     await page.locator('#shop-prices-form button[type="submit"]').click(); // every switch and price at once: nothing changes
     await toast('Ceny zapisane');
     assert.deepEqual(webStore.shop().plusSet, {});

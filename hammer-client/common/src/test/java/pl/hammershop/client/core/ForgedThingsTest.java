@@ -56,7 +56,7 @@ class ForgedThingsTest {
     @Test
     void lettersFitOnEveryKindOfItem() {
         for (String slot : ItemSkins.SLOTS) {
-            ItemMesh.Letters l = ItemMesh.letters(slot, "Żółta-Kuźnia_1!", null);
+            ItemMesh.Letters l = ItemMesh.letters(slot, new Forge.Word("Żółta-Kuźnia_1!", null), null);
             assertNotNull(l, slot);
             sound(l.quads(), slot);
             assertEquals(l.quads().length * 4, l.edge().length, "a dark edge four times round");
@@ -68,9 +68,9 @@ class ForgedThingsTest {
             }
         }
         assertNull(ItemMesh.letters(ItemSkins.SWORD, null, null));
-        assertNull(ItemMesh.letters(ItemSkins.SWORD, "", null));
-        assertNull(ItemMesh.letters(Cosmetics.WINGS, "Hej", null));
-        assertSame(ItemMesh.letters(ItemSkins.SWORD, "Hej", null), ItemMesh.letters(ItemSkins.SWORD, "Hej", null), "laid once");
+        assertNull(ItemMesh.letters(ItemSkins.SWORD, new Forge.Word("", null), null));
+        assertNull(ItemMesh.letters(Cosmetics.WINGS, new Forge.Word("Hej", null), null));
+        assertSame(ItemMesh.letters(ItemSkins.SWORD, new Forge.Word("Hej", null), null), ItemMesh.letters(ItemSkins.SWORD, new Forge.Word("Hej", null), null), "laid once");
     }
 
     @Test
@@ -142,10 +142,10 @@ class ForgedThingsTest {
     void theWordsMoveOnlyOnTheThing() {
         for (String slot : ItemSkins.SLOTS) {
             for (String text : new String[] {"GG", "Hammerek12"}) {
-                float[] usual = middle(ItemMesh.letters(slot, text, null));
-                org.junit.jupiter.api.Assertions.assertArrayEquals(usual, middle(ItemMesh.letters(slot, text, new Forge.Place(0, ItemSkins.SHIELD.equals(slot) ? 75 : 0, 100))), 1e-3f, slot);
-                for (int along : new int[] {-100, 100}) for (int across : new int[] {-100, 100}) for (int size : new int[] {70, 130}) {
-                    ItemMesh.Letters l = ItemMesh.letters(slot, text, new Forge.Place(along, across, size));
+                float[] usual = middle(ItemMesh.letters(slot, new Forge.Word(text, null), null));
+                org.junit.jupiter.api.Assertions.assertArrayEquals(usual, middle(ItemMesh.letters(slot, new Forge.Word(text, new Forge.Place(0, ItemSkins.SHIELD.equals(slot) ? 75 : 0, 100)), null)), 1e-3f, slot);
+                for (int along : new int[] {-100, 100}) for (int across : new int[] {-100, 100}) for (int size : new int[] {40, 130}) {
+                    ItemMesh.Letters l = ItemMesh.letters(slot, new Forge.Word(text, new Forge.Place(along, across, size)), null);
                     float low = ItemSkins.SHIELD.equals(slot) ? -12 : ItemSkins.TRIDENT.equals(slot) ? -17 : -1.5f, high = ItemSkins.SHIELD.equals(slot) ? 12 : 17.5f;
                     for (int i = 0; i < l.quads().length; i += Cosmetics.STRIDE) {
                         float x = l.quads()[i] * 16, y = l.quads()[i + 1] * 16;
@@ -153,7 +153,7 @@ class ForgedThingsTest {
                     }
                 }
             }
-            float[] a = middle(ItemMesh.letters(slot, "GG", new Forge.Place(100, 0, 100))), b = middle(ItemMesh.letters(slot, "GG", new Forge.Place(-100, 0, 100)));
+            float[] a = middle(ItemMesh.letters(slot, new Forge.Word("GG", new Forge.Place(100, 0, 100)), null)), b = middle(ItemMesh.letters(slot, new Forge.Word("GG", new Forge.Place(-100, 0, 100)), null));
             org.junit.jupiter.api.Assertions.assertTrue(Math.hypot(a[0] - b[0], a[1] - b[1]) > 3, slot + ": it really moves");
         }
     }

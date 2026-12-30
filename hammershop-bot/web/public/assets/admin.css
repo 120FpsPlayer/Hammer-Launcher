@@ -1185,6 +1185,8 @@ button.sz-slot:disabled { opacity: .55; cursor: not-allowed; }
 .reforge-mark { display: grid; place-items: center; width: 34px; height: 34px; margin-bottom: 4px; border-radius: 10px; border: 1px solid #ffffff2b; font-size: 14px; font-weight: 800; }
 .reforge-mark.color { background: conic-gradient(from 40deg, #ff5a4d, #ffd166, #5fd08a, #4db4ff, #b18cff, #ff5a4d); }
 .reforge-mark.glow { background: radial-gradient(circle, #fff6d8 0 12%, #ffb547 34%, #ff8a2b33 70%); box-shadow: 0 0 18px #ff9a3c99; }
+.reforge-mark.pulse { background: conic-gradient(from 90deg, #ff5a4d, #ffd166, #5fd08a, #4db4ff, #b18cff, #ff5a4d); mask: radial-gradient(circle, #000 0 30%, #0004 32% 46%, #000 48%); }
+.reforge-mark.text.font { font-family: Georgia, serif; font-style: italic; }
 .reforge-mark.specks { background: radial-gradient(circle at 28% 30%, #ffe08a 0 7%, transparent 9%), radial-gradient(circle at 68% 26%, #ffb547 0 6%, transparent 8%), radial-gradient(circle at 48% 60%, #fff0b3 0 8%, transparent 10%), radial-gradient(circle at 78% 72%, #ff8a2b 0 6%, transparent 8%), radial-gradient(circle at 24% 76%, #ffd166 0 6%, transparent 8%), #1c130c; }
 .reforge-mark.text { background: linear-gradient(145deg, #6b5a4c, #2b211a); color: #ffe7c2; text-shadow: 0 1px 0 #000, 0 0 8px #ffb54799; }
 @media (max-width: 720px) {

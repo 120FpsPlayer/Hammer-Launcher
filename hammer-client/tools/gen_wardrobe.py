@@ -2058,20 +2058,11 @@ def paint_aura(iid, px, areas, k):
 
 # ───────────────────────────── wings, halos, trails ─────────────────────────────
 WINGS = {
-    'batwings': ('Nietoperza', 'Bat', dict(width=16, height=20, top=-6, cuts=(7, 12))),
     'fairy': ('Wróżki', 'Fairy', dict(width=14, height=20, top=-7, cuts=(5, 10))),
-    'mech': ('Mechaniczne', 'Mechanical', dict(width=16, height=20, top=-6, cuts=(6, 11))),
-    'galaxy': ('Galaktyczne', 'Galaxy', dict()),
 }
 WING_STYLES = {
-    # leather like the dragon's, but lighter and quicker
-    'batwings': {'rest': 24, 'spread': 6, 'idle': 5, 'beat': 32, 'tempo': 1.15, 'lag': 0.7, 'curl': 1.4, 'lift': 0.6, 'shape': 1, 'shiver': 0, 'tuck': 32},
     # a fairy's: fast little flutters that never quite stop
     'fairy': {'rest': 18, 'spread': 12, 'idle': 10, 'beat': 26, 'tempo': 2.4, 'lag': 0.2, 'curl': 0.4, 'lift': 0.12, 'shape': 2, 'shiver': 1.2, 'tuck': 30},
-    # a machine: stiff plates, slow and exact
-    'mech': {'rest': 30, 'spread': 10, 'idle': 3, 'beat': 22, 'tempo': 0.7, 'lag': 0.45, 'curl': 0.9, 'lift': 0.3, 'shape': 1, 'shiver': 0, 'tuck': 24},
-    # wide and calm like the angel's
-    'galaxy': {'rest': 26, 'spread': 6, 'idle': 5, 'beat': 28, 'tempo': 0.9, 'lag': 0.66, 'curl': 1.4, 'lift': 0.55, 'shape': 0, 'shiver': 0.4, 'tuck': 26},
 }
 
 
@@ -2079,27 +2070,6 @@ def wing_picture(kind, w, h):
     """A new wing as seen from behind with its root on the left (gen_cosmetics.wing_shape passes these on)."""
     if kind in MORE.WINGS:
         return MORE.wing_picture(kind, w, h)
-    if kind == 'batwings':
-        return G.bat_wing(w, h, bone=(30, 26, 38), bone_light=(78, 68, 96), skin_light=(96, 78, 124), skin=(58, 46, 80), skin_dark=(32, 26, 48), claw=(214, 208, 226))
-    if kind == 'galaxy':
-        src = G.wing_shape('angel', w, h)
-        out = Image.new('RGBA', src.size, (0, 0, 0, 0))
-        s, o = src.load(), out.load()
-        for y in range(h):
-            for x in range(w):
-                r, g, b, a = s[x, y]
-                if not a:
-                    continue
-                lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255
-                t = x / max(1, w - 1) * 0.75 + y / max(1, h - 1) * 0.25
-                base = mix((60, 40, 150), (40, 110, 230), t * 2) if t < 0.5 else mix((40, 110, 230), (236, 80, 200), (t - 0.5) * 2)
-                c = tone(base, 0.35 + lum * 0.95) if lum > 0.62 else (20, 16, 60)
-                if lum > 0.62 and hsh(x, y, 41) > 0.93:
-                    c = (255, 255, 255)
-                elif lum > 0.62 and hsh(x, y, 43) > 0.95:
-                    c = (255, 236, 170)
-                o[x, y] = (*c, 255)
-        return out
     if kind == 'fairy':
         mask = G.smooth_mask(w, h, [('ellipse', (-0.25, -0.02, 1.0, 0.62)), ('ellipse', (-0.3, 0.42, 0.72, 1.0))])
         dist = G.edge_distance(mask)
@@ -2118,32 +2088,6 @@ def wing_picture(kind, w, h):
                 return (255, 255, 255)
             return base
         return G.wing_mask_colours(mask, colour, (250, 250, 255))
-    if kind == 'mech':
-        im = Image.new('RGBA', (w, h), (0, 0, 0, 0))
-        d = ImageDraw.Draw(im)
-        X = lambda f: f * (w - 1)  # noqa: E731
-        Y = lambda f: f * (h - 1)  # noqa: E731
-        steel, light, dark, line, cyan = (150, 158, 176), (206, 212, 226), (92, 98, 116), (44, 48, 62), (90, 240, 255)
-        # five plates fanning out from the arm, the outer ones longer – each with a lit edge
-        n = 5
-        for i in range(n - 1, -1, -1):
-            f = i / (n - 1)
-            x = X(0.1 + f * 0.72)
-            top = Y(0.2 - f * 0.1)
-            bottom = Y(0.56 + f * 0.42)
-            lean = 2 + f * 3.5
-            d.polygon([(x - 3, top), (x + 3, top), (x + 3.5 + lean, bottom - 4), (x + 1 + lean, bottom), (x - 2 + lean * 0.6, bottom - 4)], fill=(*(steel if i % 2 else light), 255), outline=(*line, 255))
-            d.line([(x + 0.5, top + 3), (x + 0.5 + lean * 0.75, bottom - 4)], fill=(*cyan, 255))
-        arm = [(0, Y(0.3)), (X(0.3), Y(0.08)), (X(0.62), 0), (w - 1, Y(0.1)), (X(0.86), Y(0.24)), (X(0.5), Y(0.28)), (X(0.2), Y(0.4)), (0, Y(0.46))]
-        d.polygon(arm, fill=(*dark, 255), outline=(*line, 255))
-        px = im.load()
-        for fx, fy in ((0.12, 0.34), (0.3, 0.18), (0.5, 0.12), (0.7, 0.1), (0.88, 0.16)):
-            x, y = round(X(fx)), round(Y(fy))
-            if px[x, y][3]:
-                px[x, y] = (*cyan, 255)  # lamps along the arm
-                if x + 1 < w and px[x + 1, y][3]:
-                    px[x + 1, y] = (*light, 255)
-        return im
     raise KeyError(kind)
 
 

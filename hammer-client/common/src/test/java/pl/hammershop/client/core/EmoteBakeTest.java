@@ -62,7 +62,7 @@ class EmoteBakeTest {
     /** A point of every part, in the part's own space: a corner of the head and of the body, the hands, the toes. */
     private static final float[][] MARKS = {{-4, -8, -4}, {4, 12, 2}, {-1, 10, 0}, {1, 10, 0}, {0, 12, -2}, {0, 12, -2}};
     /** The frames the launcher's maths is checked on: emote, role. */
-    private static final Object[][] CHECKS = {{"wave", 0}, {"jacks", 0}, {"guitar", 0}, {"dance", 0}, {"highfive", 1}, {"hug", 1}, {"duodance", 0}};
+    private static final Object[][] CHECKS = {{"wave", 0}, {"jacks", 0}, {"guitar", 0}, {"dance", 0}, {"highfive", 1}, {"hug", 1}, {"duodance", 0}, {"backflip", 0}, {"breakdance", 0}};
 
     @Test
     void theLaunchersFiguresMoveLikeTheGame() throws Exception {

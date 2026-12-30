@@ -1115,7 +1115,7 @@ test('in a real browser at 1366 and 390 px: the „Kody” tab makes a code and 
       await page.locator('.ann-kind', { hasText: 'Rzecz z launchera' }).click();
       assert.deepEqual([await page.locator('#item-picture-block').isVisible(), await page.locator('#item-ref-block').isVisible()], [false, true]);
       const shelves = await page.locator('#item-shelves button').allTextContents();
-      assert.match(shelves.join(' '), /Wszystko \(\d+\) 🏷️ Tytuły \(28\) ⚡ Wejścia \(12\) 🚶 Chód i pozy \(18\) 🎨 Graffiti \(20\) 🧣 Peleryny \(46\) 👕 Ubrania \(64\)/);
+      assert.match(shelves.join(' '), /Wszystko \(\d+\) 🏷️ Tytuły \(28\) ⚡ Wejścia \(12\) 🚶 Chód i pozy \(18\) 🎨 Graffiti \(\d+\) 🧣 Peleryny \(\d+\) 👕 Ubrania \(\d+\)/);
       await page.locator('#item-code').fill(`tytul${w}`);
       await page.locator('#item-save').click();
       assert.match(await page.locator('#item-error').textContent(), /Wybierz z listy rzecz/);

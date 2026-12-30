@@ -8,8 +8,9 @@ package pl.hammershop.client.core;
  *
  * <p>What a pose can say besides turning single parts: the upper body bends forward and leans sideways at the hips
  * (the head and the arms go with it), the hips sway to a side while the feet stay where they are, the whole figure
- * turns round (a duo emote also towards the partner, and steps that way) and hops off the ground. Parts are
- * composed exactly (as rotations, not by adding angles), so an arm held out sideways stays level when the figure turns.
+ * rolls over (a somersault, a cartwheel, a screw – round its hips), turns round where it stands (a duo emote also
+ * towards the partner, and steps that way) and hops off the ground. Parts are composed exactly (as rotations, not by
+ * adding angles), so an arm held out sideways stays level when the figure turns.
  */
 public final class EmoteRig {
     public static final int HEAD = 0;
@@ -96,6 +97,31 @@ public final class EmoteRig {
             rig[LEFT_LEG + 5] += a;
         }
 
+        // the whole figure rolls over, round the middle of its hips: R = Rx(flip) · Rz(roll) · Ry(twist)
+        float twist = pose[Emotes.TWIST] * w;
+        float roll = pose[Emotes.ROLL] * w;
+        float flip = pose[Emotes.FLIP] * w;
+        if (twist != 0 || roll != 0 || flip != 0) {
+            float cy = (float) Math.cos(twist);
+            float sy = (float) Math.sin(twist);
+            float cz = (float) Math.cos(roll);
+            float sz = (float) Math.sin(roll);
+            float cx = (float) Math.cos(flip);
+            float sx = (float) Math.sin(flip);
+            float m00 = cz * cy, m01 = -sz, m02 = cz * sy;
+            float m10 = cx * sz * cy + sx * sy, m11 = cx * cz, m12 = cx * sz * sy - sx * cy;
+            float m20 = sx * sz * cy - cx * sy, m21 = sx * cz, m22 = sx * sz * sy + cx * cy;
+            for (int at = HEAD; at <= LEFT_LEG; at += 6) {
+                float x = rig[at];
+                float y = rig[at + 1] - HIP;
+                float z = rig[at + 2];
+                rig[at] = m00 * x + m01 * y + m02 * z;
+                rig[at + 1] = HIP + m10 * x + m11 * y + m12 * z;
+                rig[at + 2] = m20 * x + m21 * y + m22 * z;
+                turn(rig, at, m00, m01, m02, m10, m11, m12, m20, m21, m22);
+            }
+        }
+
         // the whole figure turns round where it stands (a duo emote's figure also towards the partner)
         float face = Float.isNaN(pose[Emotes.FACE]) ? 0 : pose[Emotes.FACE] * w;
         float spin = pose[Emotes.TURN] * w + face;
@@ -137,6 +163,27 @@ public final class EmoteRig {
         if (hop != 0) {
             for (int at = HEAD; at <= LEFT_LEG; at += 6) rig[at + 1] -= hop;
         }
+    }
+
+    /** The boxes of the player model round their joints: x, y, z from, then to. */
+    private static final float[] BOXES = {-4, -8, -4, 4, 0, 4, -4, 0, -2, 4, 12, 2, -3, -2, -2, 1, 10, 2, -1, -2, -2, 3, 10, 2, -2, 0, -2, 2, 12, 2, -2, 0, -2, 2, 12, 2};
+    /** Where the ground is under a standing player (model pixels below the neck). */
+    public static final float GROUND = 24;
+
+    /**
+     * The lowest point of the whole figure (model pixels, y grows downwards; {@link #GROUND} for one that stands): what a
+     * figure that lies, rolls or stands on its hands touches the ground with.
+     */
+    public static float lowest(float[] rig) {
+        float low = -Float.MAX_VALUE;
+        for (int at = HEAD; at <= LEFT_LEG; at += 6) {
+            float cx = (float) Math.cos(rig[at + 3]), sx = (float) Math.sin(rig[at + 3]);
+            float cy = (float) Math.cos(rig[at + 4]), sy = (float) Math.sin(rig[at + 4]);
+            float cz = (float) Math.cos(rig[at + 5]), sz = (float) Math.sin(rig[at + 5]);
+            float a = sz * cy, b = sz * sy * sx + cz * cx, c = sz * sy * cx - cz * sx;
+            low = Math.max(low, rig[at + 1] + Math.max(a * BOXES[at], a * BOXES[at + 3]) + Math.max(b * BOXES[at + 1], b * BOXES[at + 4]) + Math.max(c * BOXES[at + 2], c * BOXES[at + 5]));
+        }
+        return low;
     }
 
     /** A part's own rotations go towards the pose's by the weight; NaN leaves what the game has. */

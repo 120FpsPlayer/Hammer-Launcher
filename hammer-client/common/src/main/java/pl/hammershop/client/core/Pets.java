@@ -66,6 +66,8 @@ public final class Pets {
 
     /** One pet and where it is. */
     public static final class Pet {
+        /** Its player wears big wings ({@link #winged}). */
+        boolean winged;
         public final String owner;
         String id;
         Cosmetics.Item item;
@@ -153,9 +155,14 @@ public final class Pets {
         }
     }
 
+    /** Wings of more parts than this are the big ones, two blocks wide each (Cosmetics; WingWords counts the same way). */
+    static final int BIG_WINGS = 12;
     // a walker keeps to this spot: right of its player and a little behind (blocks)
     static final double WALK_SIDE = 0.85;
     static final double WALK_BACK = 0.6;
+    // … beside big wings a little further out and ahead of them: behind them it would stand in the feathers
+    static final double WING_SIDE = 1.05;
+    static final double WING_BACK = -0.35;
     /** It sets off when the spot is further than this, and stops when it is this close. */
     static final double WALK_START = 0.7;
     static final double WALK_STOP = 0.2;
@@ -174,6 +181,8 @@ public final class Pets {
     // a flyer keeps beside its player's head
     static final double FLY_SIDE = 0.75;
     static final double FLY_BACK = 0.4;
+    static final double FLY_WING_SIDE = 0.95;
+    static final double FLY_WING_BACK = -0.3;
     /** Further than this from its player (blocks), a pet is put back beside them at once. */
     static final double FAR = 18;
     /** A trick (but „Siad”, {@link PetTricks#SIT_FAR}) ends when its player has gone this far: it runs after them. */
@@ -197,6 +206,14 @@ public final class Pets {
     /** How far the game is between the last tick and the next one (0–1), for smooth drawing. */
     public static float partial() {
         return Math.max(0, Math.min(1, (System.nanoTime() - tickAt) / 50_000_000f));
+    }
+
+    /** Whether this player wears big wings now: their pet keeps out of them. Asked for before {@link #follow}. */
+    public static void winged(String owner, String wings) {
+        Pet p = PETS.get(owner);
+        if (p == null) return;
+        Cosmetics.Item item = wings == null ? null : Cosmetics.item(Cosmetics.WINGS, wings);
+        p.winged = item != null && item.parts.size() > BIG_WINGS;
     }
 
     /** No world any more: every pet goes. */
@@ -282,8 +299,9 @@ public final class Pets {
 
     private static void walk(Pet p, double x, double y, double z, float bodyYaw, double fx, double fz, double rx, double rz, Floor floor) {
         boolean busy = p.told != PetMoves.NONE && !p.off && !p.hidden;
-        double tx = busy ? p.sx : x + rx * WALK_SIDE - fx * WALK_BACK;
-        double tz = busy ? p.sz : z + rz * WALK_SIDE - fz * WALK_BACK;
+        double side = p.winged ? WING_SIDE : WALK_SIDE, back = p.winged ? WING_BACK : WALK_BACK;
+        double tx = busy ? p.sx : x + rx * side - fx * back;
+        double tz = busy ? p.sz : z + rz * side - fz * back;
         double fromX = p.x - x;
         double fromZ = p.z - z;
         // too far behind (a teleport, a gallop on a horse), far above its player (they went down a hole) or stuck
@@ -406,9 +424,10 @@ public final class Pets {
     private static void fly(Pet p, double x, double y, double z, float bodyYaw, double fx, double fz, double rx, double rz, Floor floor) {
         float t = p.age + p.seed;
         // its own little wander round the spot, so it never hangs dead still
-        double tx = x + rx * FLY_SIDE - fx * FLY_BACK + Math.sin(t / 37.0) * 0.12;
+        double side = p.winged ? FLY_WING_SIDE : FLY_SIDE, back = p.winged ? FLY_WING_BACK : FLY_BACK;
+        double tx = x + rx * side - fx * back + Math.sin(t / 37.0) * 0.12;
         double ty = y + p.item.hover + Math.sin(t / 23.0) * 0.07;
-        double tz = z + rz * FLY_SIDE - fz * FLY_BACK + Math.cos(t / 41.0) * 0.12;
+        double tz = z + rz * side - fz * back + Math.cos(t / 41.0) * 0.12;
         boolean busy = p.told != PetMoves.NONE && !p.off && !p.hidden;
         boolean sits = busy && p.told == PetMoves.SIT;
         if (busy) {

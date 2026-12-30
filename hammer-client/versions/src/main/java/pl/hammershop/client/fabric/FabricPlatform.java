@@ -1084,14 +1084,14 @@ public final class FabricPlatform implements Platform, Game {
         return mark == null || !mark.colored() ? null : ForgeTextures.cape(id, mark.color());
     }
 
-    /** The colour of the glow of a player's reforged cape (CapeGlowMixin), or -1 when it does not glow or none is worn. */
+    /** The glow of a player's reforged cape at this moment (CapeGlowMixin): its colour, over it (<< 24) how strong it is, 0 … 100 – or -1 when it does not glow or none is worn. */
     public static int capeGlow(net.minecraft.client.player.AbstractClientPlayer player) {
         if (!ready || player == null) return -1;
         try {
             CapeEntry e = entry(player);
             boolean self = player == mc().player;
             pl.hammershop.client.core.Forge.Mark mark = pl.hammershop.client.core.Forge.of(e.uuid, self, pl.hammershop.client.core.Forge.CAPE);
-            return mark == null || !mark.glows() || Hammer.cape(e.uuid, self) == null ? -1 : mark.glow();
+            return mark == null || !mark.glows() || Hammer.cape(e.uuid, self) == null ? -1 : Math.round(100 * mark.strength(System.currentTimeMillis())) << 24 | mark.light(System.currentTimeMillis());
         } catch (RuntimeException e) {
             return -1;
         }
@@ -1159,6 +1159,7 @@ public final class FabricPlatform implements Platform, Game {
                 pl.hammershop.client.core.Cosmetics.Look look = Hammer.look(uuid, self);
                 if (look == null || look.pet() == null) continue;
                 boolean shown = !player.isInvisible() && !player.isSpectator() && !player.isSleeping() && player.isAlive();
+                pl.hammershop.client.core.Pets.winged(uuid, look.wings());
                 pl.hammershop.client.core.PetTricks.follow(uuid, self, look.pet(), player.getX(), player.getY(), player.getZ(), player.yBodyRot, shown, FLOOR);
             }
             pl.hammershop.client.core.Pets.end();

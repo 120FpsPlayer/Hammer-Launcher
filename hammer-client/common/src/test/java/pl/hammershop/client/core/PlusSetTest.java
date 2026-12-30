@@ -260,7 +260,10 @@ class PlusSetTest {
             StringBuilder list = lists.computeIfAbsent(slot(kind), x -> new StringBuilder());
             list.append(list.length() == 0 ? "" : ",").append('"').append(id).append('"');
         }
-        assertEquals(365, keys.size(), keys.toString());
+        assertTrue(keys.size() > 365, keys.size() + ": " + keys);
+        for (Cosmetics.Item item : Cosmetics.items()) {
+            if (item.season == 0 && !item.slot.equals("prop")) assertTrue(keys.contains(item.slot + "/" + item.id), item.slot + "/" + item.id + " – in hammershop-bot/src/web/plusset.js?");
+        }
         assertEquals(keys.size(), new java.util.HashSet<>(keys).size());
 
         // with it a running Hammer+ wears everything – and only while it runs

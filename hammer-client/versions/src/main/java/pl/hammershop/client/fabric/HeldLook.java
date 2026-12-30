@@ -242,14 +242,13 @@ public final class HeldLook {
         //#endif
         if (style != null || mark.glows()) {
             Shine s = mesh.flat ? shine("skin/" + id + state, mesh.layers.get(0).texture()) : outline(slot);
-            shine(pose, out, s, style != null ? style.light() : mark.glow(), style != null ? style.glow() / 100f : 1);
+            shine(pose, out, s, style != null ? style.light() : mark.light(now), style != null ? style.glow() / 100f : mark.strength(now));
         }
-        ItemMesh.Letters letters = mark == null ? null : ItemMesh.letters(slot, mark.text(), mark.at());
-        if (letters != null) {
-            Identifier font = Identifier.fromNamespaceAndPath("hammerclient", "textures/" + letters.texture() + ".png");
-            int ink = mark.glows() ? mark.glow() : mark.colored() ? mark.color() : 0xFFE9A6, dark = mix(ink, 0x000000, 0.72f), pale = mix(ink, 0xFFFFFF, 0.78f);
-            quads(pose, out, CosmeticsLayer.renderType(font, Cosmetics.CLEAR), letters.edge(), mark.glows() ? FULL_BRIGHT : light, 0xD9000000 | dark, true);
-            quads(pose, out, CosmeticsLayer.renderType(font, Cosmetics.LIT), letters.quads(), FULL_BRIGHT, 0xFF000000 | pale, true);
+        if (mark != null) for (Forge.Word word : mark.words()) {
+            ItemMesh.Letters letters = ItemMesh.letters(slot, word, mark.font());
+            if (letters == null) continue;
+            quads(pose, out, CosmeticsLayer.lettersType(letters.texture(), Cosmetics.CLEAR), letters.edge(), mark.glows() ? FULL_BRIGHT : light, 0xD9000000 | mark.rim(now), true);
+            quads(pose, out, CosmeticsLayer.lettersType(letters.texture(), Cosmetics.LIT), letters.quads(), FULL_BRIGHT, 0xFF000000 | mark.letters(now), true);
         }
         return true;
     }
@@ -336,7 +335,7 @@ public final class HeldLook {
     }
 
     /**
-     * The soft light round a glowing cape, drawn where the cape hangs now. body: the bones the cape hangs on (from 1.21.2 on,
+     * The soft light round a glowing cape, drawn where the cape hangs now. rgb: its colour, over it how strong it is (FabricPlatform.capeGlow). body: the bones the cape hangs on (from 1.21.2 on,
      * the cape is the body's child), or null when the pose is the cape's already.
      */
     //#if MC >= 1.21.9
@@ -355,7 +354,7 @@ public final class HeldLook {
                 body.getChild("cape").translateAndRotate(pose);
             }
             //#endif
-            shine(pose, out, s, rgb, 0.95f);
+            shine(pose, out, s, rgb & 0xFFFFFF, 0.95f * (rgb >>> 24) / 100f);
             pose.popPose();
         } catch (RuntimeException e) {
             fail(e);

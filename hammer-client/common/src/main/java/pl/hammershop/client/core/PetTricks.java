@@ -159,6 +159,8 @@ public final class PetTricks {
             case "dance" -> Emotes.DANCE_BEAT;
             case "floss" -> 12 / 4.2f;
             case "guitar" -> Emotes.GUITAR_BEAT;
+            case "dj" -> Emotes.DJ_BEAT;
+            case "breakdance" -> 2f;
             case "robot" -> Emotes.ROBOT_RATE;
             case "chicken" -> 3f;
             case "jacks" -> 2 / Emotes.JACKS_EACH;

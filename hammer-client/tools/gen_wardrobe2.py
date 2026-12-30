@@ -1732,8 +1732,6 @@ def paint_hat(iid, px, areas, k):
 WINGS = {
     'dragonfly': ('Ważki', 'Dragonfly', dict(width=18, height=16, top=-5, cuts=(6, 12))),
     'leafwings': ('Liściaste', 'Leaf', dict(width=15, height=20, top=-6, cuts=(5, 10))),
-    'crystalwings': ('Kryształowe', 'Crystal', dict(width=16, height=20, top=-7, cuts=(6, 11))),
-    'bonewings': ('Kościane', 'Bone', dict(width=17, height=20, top=-6, cuts=(7, 12))),
     'pixelwings': ('Pikselowe', 'Pixel', dict(width=16, height=20, top=-6, cuts=(6, 11))),
     'cloudwings': ('Chmurkowe', 'Cloud', dict(width=15, height=18, top=-6, cuts=(5, 10))),
 }
@@ -1742,10 +1740,6 @@ WING_STYLES = {
     'dragonfly': {'rest': 10, 'spread': 4, 'idle': 7, 'beat': 16, 'tempo': 3.4, 'lag': 0.1, 'curl': 0.2, 'lift': 0.1, 'shape': 2, 'shiver': 3.0, 'tuck': 36},
     # leaves: they sway as if a wind went through them
     'leafwings': {'rest': 24, 'spread': 8, 'idle': 7, 'beat': 24, 'tempo': 1.0, 'lag': 0.55, 'curl': 1.1, 'lift': 0.4, 'shape': 0, 'shiver': 0.7, 'tuck': 28},
-    # crystal: heavy and stiff, small exact beats
-    'crystalwings': {'rest': 28, 'spread': 12, 'idle': 3, 'beat': 18, 'tempo': 0.8, 'lag': 0.3, 'curl': 0.5, 'lift': 0.3, 'shape': 0, 'shiver': 0.4, 'tuck': 22},
-    # bones: slow deep beats that come down hard, the finger bones rattle after them
-    'bonewings': {'rest': 22, 'spread': 5, 'idle': 4, 'beat': 30, 'tempo': 0.85, 'lag': 0.8, 'curl': 1.6, 'lift': 0.65, 'shape': 1, 'shiver': 0.3, 'tuck': 30},
     # pixels: beats that snap from frame to frame
     'pixelwings': {'rest': 20, 'spread': 8, 'idle': 5, 'beat': 26, 'tempo': 1.3, 'lag': 0.4, 'curl': 0.8, 'lift': 0.4, 'shape': 1, 'shiver': 0, 'tuck': 28},
     # clouds: the softest and slowest of all
@@ -1794,49 +1788,6 @@ def wing_picture(kind, w, h):
                 return tone(dark, 0.78)  # veins leaning to the tip
             return mix(dark, light, min(1, fx * 1.2)) if dist.get((x, y), 5) > 1.6 else light
         return G.wing_mask_colours(mask, colour, (40, 100, 50))
-    if kind == 'crystalwings':
-        im = Image.new('RGBA', (w, h), (0, 0, 0, 0))
-        d = ImageDraw.Draw(im)
-        shards = [(0.1, 0.3, 0.2, 0.62, (190, 120, 255)), (0.3, 0.2, 0.44, 0.82, (120, 190, 255)), (0.5, 0.12, 0.68, 0.98, (255, 150, 230)), (0.7, 0.06, 0.9, 0.8, (150, 130, 255)), (0.86, 0.03, 1.0, 0.5, (130, 230, 255))]
-        for x0, top, x1, bottom, c in reversed(shards):
-            xm = (x0 + x1) / 2
-            lean = (x1 - x0) * 0.5
-            pts = [(X(x0), Y(top + 0.06)), (X(xm), Y(top)), (X(x1), Y(top + 0.08)), (X(x1 + lean * 0.5), Y(bottom - 0.14)), (X(xm + lean), Y(bottom)), (X(x0 + lean * 0.4), Y(bottom - 0.16))]
-            d.polygon(pts, fill=(*c, 255), outline=(*tone(c, 0.45), 255))
-            # the lit facet on the left of each shard, a dark one on its right
-            d.polygon([pts[0], pts[1], (X(xm + lean * 0.6), Y(bottom - 0.1)), pts[5]], fill=(*mix(c, (255, 255, 255), 0.45), 255))
-            d.line([pts[1], (X(xm + lean), Y(bottom))], fill=(*tone(c, 0.7), 255))
-            d.line([(X(x0) + 1, Y(top + 0.1)), (X(x0 + lean * 0.3) + 1, Y(bottom - 0.3))], fill=(255, 255, 255, 255))
-        arm = [(0, Y(0.3)), (X(0.3), Y(0.12)), (X(0.62), Y(0.02)), (w - 1, Y(0.02)), (X(0.9), Y(0.14)), (X(0.5), Y(0.22)), (X(0.2), Y(0.4)), (0, Y(0.46))]
-        d.polygon(arm, fill=(88, 60, 150, 255), outline=(40, 26, 80, 255))
-        return im
-    if kind == 'bonewings':
-        im = Image.new('RGBA', (w, h), (0, 0, 0, 0))
-        d = ImageDraw.Draw(im)
-        bone, light, dark, rag, rag_d = (226, 218, 196), (250, 246, 232), (120, 110, 96), (70, 50, 86), (44, 30, 58)
-        wrist = (X(0.42), Y(0.1))
-        tips = [(X(0.98), Y(0.3)), (X(0.94), Y(0.62)), (X(0.74), Y(0.88)), (X(0.46), Y(0.97))]
-        # rags of the old membrane hang between the first fingers
-        for a, b, cut in ((tips[0], tips[1], 0.55), (tips[1], tips[2], 0.45), (tips[2], tips[3], 0.4)):
-            pa = (wrist[0] + (a[0] - wrist[0]) * cut, wrist[1] + (a[1] - wrist[1]) * cut)
-            pb = (wrist[0] + (b[0] - wrist[0]) * cut, wrist[1] + (b[1] - wrist[1]) * cut)
-            d.polygon([wrist, pa, ((pa[0] + pb[0]) / 2 - 1, (pa[1] + pb[1]) / 2 - 2), pb], fill=(*rag, 255), outline=(*rag_d, 255))
-        px = im.load()
-        for y in range(h):
-            for x in range(w):
-                if px[x, y][3] and hsh(x, y, 77) > 0.86:
-                    px[x, y] = (0, 0, 0, 0)  # holes
-        for i, tip in enumerate(tips):
-            d.line([wrist, tip], fill=(*dark, 255), width=4)
-            d.line([wrist, tip], fill=(*bone, 255), width=2)
-            for t in (0.5, 1.0):  # the knuckles
-                kx, ky = wrist[0] + (tip[0] - wrist[0]) * t, wrist[1] + (tip[1] - wrist[1]) * t
-                d.rectangle((kx - 1, ky - 1, kx + 1, ky + 1), fill=(*light, 255), outline=(*dark, 255))
-        d.line([(0, Y(0.36)), (X(0.2), Y(0.2)), wrist], fill=(*dark, 255), width=5)
-        d.line([(0, Y(0.36)), (X(0.2), Y(0.2)), wrist], fill=(*bone, 255), width=3)
-        d.rectangle((wrist[0] - 2, wrist[1] - 2, wrist[0] + 2, wrist[1] + 2), fill=(*light, 255), outline=(*dark, 255))
-        d.rectangle((0, Y(0.36) - 2, 3, Y(0.36) + 2), fill=(*light, 255), outline=(*dark, 255))
-        return im
     if kind == 'pixelwings':
         im = Image.new('RGBA', (w, h), (0, 0, 0, 0))
         px = im.load()

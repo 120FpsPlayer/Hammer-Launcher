@@ -1190,6 +1190,9 @@ def ids():
 
 
 def draw(sid):
+    import gen_sprays2  # the later ones, and the ones drawn anew: they come before their first pictures here
+    if hasattr(gen_sprays2, sid):
+        return getattr(gen_sprays2, sid)(), sid
     if sid in globals():
         return globals()[sid](), sid
     import gen_season_sprays  # the seasons' own

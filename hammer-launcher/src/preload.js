@@ -269,8 +269,9 @@ const api = {
   },
   // Sezon: 30 levels a month won by playing; claim({ level, path: 'free' | 'plus' }) or claim({ all: true })
   season: { state: () => call('season:state'), refresh: () => call('season:refresh'), claim: (what) => call('season:claim', what) },
-  // Przekuwanie: prices and what is reforged; apply('<kind>/<id>', { buy: ['color', …], set: { color, glow, specks, text } })
-  reforge: { state: () => call('reforge:state'), refresh: () => call('reforge:refresh'), worn: () => call('reforge:worn'), apply: (key, what) => call('reforge:apply', key, what) },
+  // Przekuwanie: prices and what is reforged; apply('<kind>/<id>', { buy: ['color', …], set: { color, glow, specks, text … } });
+  // share(design) → { code }, find('KU-…') → { code, design } („Kod projektu”)
+  reforge: { state: () => call('reforge:state'), refresh: () => call('reforge:refresh'), worn: () => call('reforge:worn'), apply: (key, what) => call('reforge:apply', key, what), share: (design) => call('reforge:share', design), find: (code) => call('reforge:find', code) },
   theme: {
     background: () => call('theme:background'),
     pickBackground: () => call('theme:pick-background'),

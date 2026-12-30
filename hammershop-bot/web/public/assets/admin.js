@@ -3519,7 +3519,7 @@
       shopPlusSum();
     });
     /* „Przekuwanie”: switched on, and the price of each extra (src/web/reforge.js) – an empty field is the standard price */
-    var REFORGE = ['color', 'glow', 'specks', 'text', 'name'];
+    var REFORGE = ['color', 'glow', 'pulse', 'specks', 'text', 'font', 'text2', 'text3', 'name'];
     $('shop-reforge-form').addEventListener('submit', function (event) {
       event.preventDefault();
       var body = { on: $('reforge-on').checked };

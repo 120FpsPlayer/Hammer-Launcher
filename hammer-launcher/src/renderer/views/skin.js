@@ -72,7 +72,7 @@
     wings: 'Skrzydła machają na plecach – widać je też, kiedy lecisz na elytrze.',
     halo: 'Aureola unosi się nad głową – nad czapką też.',
     hat: 'Czapka siedzi na głowie Twojej skórki.',
-    pet: 'Lisek chodzi za Tobą po ziemi, pozostałe zwierzaki latają przy Twojej głowie.',
+    pet: 'Jedne zwierzaki chodzą za Tobą po ziemi, drugie latają przy Twojej głowie.',
     trail: 'Smuga ciągnie się za Tobą, kiedy idziesz – najlepiej widać ją w widoku z tyłu (F5).',
     shirt: 'Koszulki, bluzy i kurtki leżą na tułowiu i rękach Twojej skórki – pasują do szerokich i wąskich rąk, a zbroja zakłada się na wierzch.',
     pants: 'Spodnie leżą na nogach Twojej skórki – ruszają się razem z nimi, także w emotkach.',
@@ -385,10 +385,10 @@
         `button.wd-tile.slot.${t.cls}${t.active ? '.on.gold' : ''}${t.locked ? '.locked' : ''}${closed ? '.closed' : ''}`,
         { type: 'button', 'data-thing': t.key, 'aria-pressed': String(Boolean(t.active)), title: t.active ? 'Masz to na sobie' : editionTitle(t.key, t.locked, t.locked ? 'Kliknij, żeby zobaczyć i kupić' : t.title), onclick: () => (t.kind === 'entrance' && happen(t.id), t.locked ? openLocked(t.key) : t.active && t.kind !== 'emote' ? showStrip(t) : t.wear(el)) },
         h('span.wd-pic', t.pic(), t.locked ? h('i.wd-lock', { 'aria-hidden': 'true' }, icon('lock')) : null, t.duo ? h('i.wd-duo', { title: 'Gracie ją we dwoje' }, icon('users')) : null),
-        h('b.ellipsis', { title: t.full }, t.name),
+        h(`b.ellipsis${t.name.length > 16 ? '.longer' : t.name.length > 14 ? '.long' : ''}`, { title: t.full }, t.name),
         kind ? h('small.wd-kind', t.kindName) : subOf(t),
         t.active ? h('i.ok-dot', { title: 'Na sobie' }, icon('check')) : null,
-        editionMark(t.key, t.locked),
+        editionMark(t.key, t.locked) ?? (HS.fresh.is(t.key) ? h('i.new-mark', 'Nowe') : null),
       );
       el.addEventListener('pointerenter', () => preview(t));
       el.addEventListener('pointerleave', () => preview(null));
@@ -709,7 +709,8 @@
     /** The row of places of a tab: small pills, each says how many things it has; lit when something is worn there. */
     const places = (list) =>
       h('div.wd-places', { role: 'tablist' }, list.map(([slot, title]) => h(`button.wd-place${place[tab] === slot ? '.on' : ''}${looks[slot] ? '.worn' : ''}`, { type: 'button', role: 'tab', 'aria-selected': String(place[tab] === slot), 'data-slot': slot, onclick: () => open(tab, slot) }, h('span', title), looks[slot] ? h('i.wd-dot', { title: 'Na sobie' }) : null)));
-    const keepMine = (list) => (mineOnly ? list.filter((t) => !t.locked) : list);
+    /** The tiles of a place: only one's own, or all – what came with this launcher first. */
+    const keepMine = (list) => HS.fresh.first(mineOnly ? list.filter((t) => !t.locked) : list);
     /** What is worn first, then one's own, what Hammer+ lends, the rest – each in the list's own order. */
     const grid = (tiles, cls = '') => h(`div.wd-grid${cls}`, tiles);
     const aboutLine = (...lines) => h('p.wd-note', icon('info'), h('span', lines.flatMap((l, i) => [i ? ' ' : null, h('span', l)])));

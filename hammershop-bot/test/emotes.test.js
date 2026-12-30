@@ -100,8 +100,8 @@ test('the emote lists: the free ones first, the first eight Hammer+ ones as they
   assert.deepEqual(launcher.EMOTES.slice(0, launcher.FREE_EMOTES.length), launcher.FREE_EMOTES, 'free first, as on the wheel');
   assert.deepEqual(launcher.EMOTES.slice(3, 11), OLD_EMOTES, 'older clients keep working');
   assert.equal(new Set(launcher.EMOTES).size, launcher.EMOTES.length, 'no emote twice');
-  assert.equal(plain('emote', launcher.EMOTES).length, 24, '3 free + 21 Hammer+ – three full pages of the wheel');
-  assert.deepEqual(launcher.EMOTES.slice(24), ['s1forging', 's2skate', 's3swim'], 'then the seasons’');
+  assert.equal(plain('emote', launcher.EMOTES).length, 33, '3 free + 30 Hammer+');
+  assert.deepEqual(launcher.EMOTES.slice(33), ['s1forging', 's2skate', 's3swim'], 'then the seasons’');
   for (const id of launcher.EMOTES) assert.match(id, /^[a-z0-9]{2,16}$/);
   // The mod's own lists (hammer-client/…/core/Emotes.java: FREE and IDS) – a new emote needs both sides.
   const mod = path.join(__dirname, '..', '..', 'hammer-client', 'common', 'src', 'main', 'java', 'pl', 'hammershop', 'client', 'core', 'Emotes.java');

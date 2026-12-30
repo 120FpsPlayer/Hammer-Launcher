@@ -72,24 +72,15 @@ function setup({ plus = false, copyImage = null, emit = undefined } = {}) {
 }
 
 const look = (state) => ({ wings: state.wings, halo: state.halo, hat: state.hat, pet: state.pet });
-const PETS = ['fox', 'babydragon', 'ghost', 'bee', 'minihammer', 'cat', 'dog', 'panda', 'penguin', 'owl', 'axolotl', 'slime', 'robot', 'turtle', 'bat', 'bunny', 'duck', 'hedgehog', 'parrot', 'unicorn', 'ufo', 'snowman', 'frog', 'capybara', 'jellyfish'];
+/** What is sold, by slot and in the launcher's order: the website's own lists (codes.js), without what the seasons give. */
+const SITE = require('../../hammershop-bot/src/web/codes');
+const SEASONAL = require('../../hammershop-bot/src/web/seasonthings').BY_KEY;
+const idsAt = (slot) => SITE.UNLOCKS[slot].filter((id) => !SEASONAL.has(`${slot}/${id}`));
+const [WINGS, HALOS, HATS, PETS, TRAILS] = ['wings', 'halo', 'hat', 'pet', 'trail'].map(idsAt);
 /** The pets that walk: they stand on the ground by the foot, the others fly by the shoulder. */
-const WALKERS = ['fox', 'cat', 'dog', 'panda', 'penguin', 'axolotl', 'slime', 'turtle', 'bunny', 'duck', 'hedgehog', 'unicorn', 'snowman', 'frog', 'capybara'];
-const WINGS = ['angel', 'dragon', 'butterfly', 'phoenix', 'icewings', 'batwings', 'fairy', 'mech', 'galaxy', 'dragonfly', 'leafwings', 'crystalwings', 'bonewings', 'pixelwings', 'cloudwings'];
-const HALOS = ['halo', 'halofrost', 'halofire', 'halorainbow', 'halovoid', 'haloneon', 'halonature', 'halostar', 'halocandy', 'haloroyal', 'halocyber', 'haloheart'];
-const HATS = ['crown', 'tophat', 'santa', 'wizard', 'viking', 'headphones', 'catears', 'devilhorns', 'partyhat', 'cap', 'flowercrown', 'strawhat', 'astronaut', 'bunnyears', 'pirate', 'chef', 'cowboy', 'beanie', 'propeller', 'mushroom', 'knighthelm', 'kabuto', 'beret', 'unicornhorn', 'dinohood', 'froghat', 'cakehat', 'antlers', 'ushanka', 'hardhat', 'tvhead', 'sombrero'];
-const TRAILS = ['sparkle', 'flame', 'hearts', 'snow', 'rainbow', 'notes', 'electric', 'magic', 'cherry', 'stardust', 'souls', 'leaves', 'fireflies', 'shadow', 'ocean', 'toxic'];
+const WALKERS = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'hammer-client', 'common', 'src', 'main', 'resources', 'assets', 'hammerclient', 'cosmetics.json'), 'utf8')).items.filter((i) => i.slot === 'pet' && !i.season && i.move === 'walk').map((i) => i.id);
 // the wardrobe (22 December): clothes over the skin, things on the hands, round the neck, on the face and on the back, an aura
-const WARDROBE = {
-  shirt: ['hoodie', 'suit', 'leather', 'tracksuit', 'kimono', 'spacesuit', 'xmassweater', 'tshirt', 'jersey', 'neonvest', 'flannel', 'puffer', 'knightarmor', 'samuraiarmor', 'piratecoat', 'varsity', 'basketball', 'cybersuit', 'labcoat', 'hawaiian', 'wizardrobe', 'racing', 'skeletonhoodie', 'candysweater'],
-  pants: ['jeans', 'joggers', 'camo', 'shorts', 'suitpants', 'trackpants', 'rippedjeans', 'spacepants', 'hakama', 'neonpants', 'knightlegs', 'samurailegs', 'piratepants', 'basketshorts', 'cyberpants', 'racingpants', 'plaidpants', 'wizardpants'],
-  shoes: ['sneakers', 'boots', 'goldshoes', 'neonkicks', 'bunnyslippers', 'wingedshoes', 'knightboots', 'samuraisandals', 'pirateboots', 'basketshoes', 'cyberboots', 'cowboyboots', 'flipflops', 'rocketboots'],
-  hands: ['mittens', 'boxinggloves', 'goldbracelets', 'cybergauntlets', 'knightgauntlets', 'studbands', 'fingerless', 'watch'],
-  neck: ['scarf', 'goldchain', 'tie', 'bowtie', 'kerchief', 'medal', 'neckphones', 'lei'],
-  face: ['glasses', 'sunglasses', 'ninjamask', 'bandana', 'eyepatch', 'cybervisor', 'respirator', 'monocle', 'skigoggles', 'glasses3d', 'heartglasses', 'onimask', 'beard', 'vrheadset'],
-  back: ['backpack', 'katana', 'jetpack', 'backguitar', 'quiver', 'backshield', 'turtleshell', 'balloons', 'skateboard', 'teddy', 'banner', 'anchor', 'boombox', 'battleaxe'],
-  aura: ['magiccircle', 'stars', 'planets', 'bubble', 'lanterns', 'firering', 'energyrings', 'stormcloud', 'heartaura', 'blizzard', 'butterflies', 'musicaura'],
-};
+const WARDROBE = Object.fromEntries(['shirt', 'pants', 'shoes', 'hands', 'neck', 'face', 'back', 'aura'].map((slot) => [slot, idsAt(slot)]));
 const BARE = { ...({ shirt: '', pants: '', shoes: '', hands: '', neck: '', face: '', back: '', aura: '' }), shield: '', axe: '', trident: '', title: '', entrance: '', walk: '', pose: '' };
 
 test("a season's things: an id belongs to its slot, their pictures have a name of their own, the season is passed on", () => {
@@ -150,30 +141,8 @@ test('the list: wings, a halo, hats, pets and trails from cosmetics.json – the
   assert.deepEqual(all.slice(list.length).map((c) => [c.id, c.frames, c.frameMs]), skins.map((i) => [i.id, i.frames ?? 1, i.frameMs ?? 200]));
   for (const i of skins) assert.equal(fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'assets', 'itemskins', `${i.id}.png`)).readUInt32BE(16), 128 * (i.frames ?? 1), `${i.id}.png width`);
   assert.deepEqual(list.map((c) => [c.id, c.slot]), [...WINGS.map((id) => [id, 'wings']), ...HALOS.map((id) => [id, 'halo']), ...HATS.map((id) => [id, 'hat']), ...PETS.map((id) => [id, 'pet']), ...Object.entries(WARDROBE).flatMap(([slot, ids]) => ids.map((id) => [id, slot])), ...TRAILS.map((id) => [id, 'trail'])]);
-  assert.deepEqual(list.map((c) => c.name), [
-    'Anielskie', 'Smocze', 'Motyle', 'Ogniste', 'Lodowe', 'Nietoperza', 'Wróżki', 'Mechaniczne', 'Galaktyczne', 'Ważki',
-    'Liściaste', 'Kryształowe', 'Kościane', 'Pikselowe', 'Chmurkowe', 'Złota', 'Lodowa', 'Ognista', 'Tęczowa', 'Mroczna',
-    'Neonowa', 'Leśna', 'Gwiezdna', 'Cukierkowa', 'Królewska', 'Cyfrowa', 'Serduszkowa', 'Korona', 'Cylinder', 'Czapka Mikołaja',
-    'Kapelusz czarodzieja', 'Hełm wikinga', 'Słuchawki', 'Kocie uszy', 'Diabelskie rogi', 'Imprezowa czapka', 'Czapka z daszkiem', 'Wianek', 'Kapelusz słomkowy', 'Hełm astronauty',
-    'Uszy królika', 'Kapelusz pirata', 'Czapka kucharza', 'Kapelusz kowboja', 'Czapka z pomponem', 'Czapka ze śmigłem', 'Kapelusz muchomora', 'Hełm rycerza', 'Hełm samuraja', 'Beret',
-    'Róg jednorożca', 'Kaptur dinozaura', 'Czapka żabka', 'Tort na głowie', 'Rogi renifera', 'Uszatka', 'Kask budowlańca', 'Telewizor na głowie', 'Sombrero', 'Lisek',
-    'Smoczek', 'Duszek', 'Pszczółka', 'Młotek', 'Kotek', 'Piesek', 'Panda', 'Pingwin', 'Sowa', 'Aksolotl',
-    'Glutek', 'Robocik', 'Żółwik', 'Nietoperz', 'Króliczek', 'Kaczuszka', 'Jeżyk', 'Papuga', 'Jednorożec', 'Mały UFO',
-    'Bałwanek', 'Żabka', 'Kapibara', 'Meduza', 'Bluza Hammer', 'Garnitur', 'Skórzana kurtka', 'Bluza dresowa', 'Kimono', 'Skafander',
-    'Sweter świąteczny', 'T-shirt z sercem', 'Koszulka piłkarska', 'Neonowa bluza', 'Koszula w kratę', 'Puchówka', 'Zbroja rycerza', 'Zbroja samuraja', 'Płaszcz pirata', 'Kurtka baseballowa',
-    'Koszulka koszykarska', 'Cyber pancerz', 'Fartuch naukowca', 'Koszula hawajska', 'Szata czarodzieja', 'Kombinezon rajdowca', 'Bluza szkielet', 'Sweter z pączkiem', 'Jeansy', 'Dresy',
-    'Bojówki moro', 'Szorty', 'Spodnie od garnituru', 'Spodnie dresowe', 'Dziurawe jeansy', 'Spodnie skafandra', 'Hakama', 'Neonowe spodnie', 'Nogawice rycerza', 'Spodnie samuraja',
-    'Spodnie pirata', 'Spodenki koszykarskie', 'Cyber spodnie', 'Spodnie rajdowca', 'Spodnie w kratę', 'Dół szaty czarodzieja', 'Trampki', 'Glany', 'Złote buty', 'Neonowe buty',
-    'Kapcie króliczki', 'Skrzydlate sandały', 'Buty rycerza', 'Sandały samuraja', 'Buty pirata', 'Buty koszykarskie', 'Cyber buty', 'Kowbojki z ostrogami', 'Klapki', 'Buty rakietowe',
-    'Zimowe rękawiczki', 'Rękawice bokserskie', 'Złote bransolety', 'Cyber rękawice', 'Rękawice rycerza', 'Opaski z ćwiekami', 'Rękawiczki bez palców', 'Zegarek i bransoletka', 'Szalik', 'Złoty łańcuch',
-    'Krawat', 'Muszka', 'Chusta kowboja', 'Medal', 'Słuchawki na szyi', 'Wieniec hawajski', 'Okulary', 'Okulary przeciwsłoneczne', 'Maska ninja', 'Bandana',
-    'Opaska pirata', 'Cyber wizjer', 'Cyber maska', 'Monokl', 'Gogle narciarskie', 'Okulary 3D', 'Okulary serduszka', 'Maska oni', 'Broda pirata', 'Gogle VR',
-    'Plecak', 'Miecz na plecach', 'Plecak odrzutowy', 'Gitara na plecach', 'Kołczan', 'Tarcza na plecach', 'Skorupa żółwia', 'Balony', 'Deskorolka na plecach', 'Miś w plecaku',
-    'Sztandar samuraja', 'Kotwica na plecach', 'Boombox na plecach', 'Topór na plecach', 'Magiczny krąg', 'Gwiezdny wir', 'Układ planetarny', 'Tarcza energii', 'Lampiony', 'Krąg ognia',
-    'Pierścienie energii', 'Burzowa chmura', 'Wir serduszek', 'Śnieżna zamieć', 'Rój motyli', 'Winyl i nutki', 'Iskierki', 'Ogień', 'Serduszka', 'Śnieżynki',
-    'Tęcza', 'Nutki', 'Błyskawice', 'Magia', 'Płatki wiśni', 'Gwiezdny pył', 'Dusze', 'Jesienne liście', 'Świetliki', 'Cień',
-    'Morska bryza', 'Toksyczna',
-  ]);
+  assert.deepEqual(list.map((c) => c.name), list.map((c) => SITE.NAMES[c.slot][c.id]), 'named as on the website');
+  assert.equal(new Set(list.map((c) => c.name)).size, list.length, 'and no two alike');
   assert.ok(list.every((c) => c.front && c.back), 'every placement is usable (pets beside the figure too)');
   const dir = path.join(__dirname, '..', 'src', 'renderer', 'assets', 'cosmetics');
   const raw = JSON.parse(fs.readFileSync(path.join(dir, 'cosmetics.json'), 'utf8')).filter((c) => !c.season);
@@ -184,25 +153,26 @@ test('the list: wings, a halo, hats, pets and trails from cosmetics.json – the
       assert.ok(place && [place.x, place.y, place.w, place.h].every(Number.isFinite), `${c.id} ${view}: where it goes on the figure`);
       if (c.slot === 'pet') {
         // a pet goes beside the figure on its right: left of it from the front, right of it from behind – the preview
-        // widens on that side (at most 14 skin pixels); the fox stands by the foot, the others fly by the shoulder
+        // widens on that side (at most 14 skin pixels); the fox stands by the foot (a big one is seen a little from above:
+        // its near paws a hair lower than its far ones), the others fly by the shoulder
         assert.ok(view === 'front' ? place.x >= -15 && place.x + place.w <= 4 : place.x >= 12 && place.x + place.w <= 31, `${c.id} ${view} beside the figure`);
-        if (WALKERS.includes(c.id)) assert.ok(place.y >= 14 && Math.abs(place.y + place.h - 32) < 0.01, `${c.id} ${view}: on the ground by the foot`);
+        if (WALKERS.includes(c.id)) assert.ok(place.y >= 14 && Math.abs(place.y + place.h - 32) <= 0.6, `${c.id} ${view}: on the ground by the foot`);
         else assert.ok(place.y >= -9 && place.y + place.h <= 20, `${c.id} ${view}: by the shoulder`);
       } else if (c.slot === 'trail') {
         // a trail lies at the feet: behind the legs from the front, in front of them from behind
         assert.ok(place.x >= -1 && place.x + place.w <= 17 && place.y >= 20 && place.y + place.h <= 34, `${c.id} ${view} at the feet`);
         assert.equal(place.under === true, view === 'front', `${c.id} ${view}: behind the legs only from the front`);
-      } else if (c.slot === 'aura') {
-        // an aura goes round the whole figure: the preview widens on both sides for it (at most 14 skin pixels each)
+      } else if (c.slot === 'aura' || c.slot === 'wings') {
+        // an aura goes round the whole figure, big wings reach far past the shoulders: the preview widens on both sides for them (at most 14 skin pixels each)
         assert.ok(place.x >= -8 && place.x + place.w <= 24 && place.y >= -11 && place.y + place.h <= 34, `${c.id} ${view} round the figure`);
       } else if (c.slot === 'back') {
         // a thing on the back may stand out past a shoulder (the neck of a guitar): from the front it is behind the figure
-        assert.ok(place.x >= -4 && place.x + place.w <= 20 && place.y >= -11, `${c.id} ${view} on the back`);
+        assert.ok(place.x >= -9 && place.x + place.w <= 25 && place.y >= -20, `${c.id} ${view} on the back`);
         assert.equal(place.under === true, view === 'front', `${c.id} ${view}: behind the figure only from the front`);
       } else {
-        // the skin preview has one skin pixel of room on each side and 8 above the head – up to 14 for a tall hat
-        // (core.js lookRoom), with a halo floating over it
-        assert.ok(place.x >= -1 && place.x + place.w <= 17 && place.y >= -11, `${c.id} ${view} fits the preview`);
+        // the skin preview has one skin pixel of room on each side and 8 above the head – up to 14 beside it for horns and
+        // feathers, up to 22 over it for a tall hat (core.js lookRoom)
+        assert.ok(place.x >= -9 && place.x + place.w <= 25 && place.y >= -20, `${c.id} ${view} fits the preview`);
         // clothes lie right on the skin (under the cape and the rest), nothing else does
         assert.equal(place.skin === true, ['shirt', 'pants', 'shoes'].includes(c.slot), `${c.id} ${view}: on the skin`);
       }
@@ -263,7 +233,7 @@ test('without Hammer+: the Dodatki are visible but locked – putting one on is 
   const { s, shop, play, launcherFile } = setup();
   const state = s.plus.cosmetics();
   assert.equal(state.plus, false);
-  assert.equal(state.items.filter((c) => !STYLE_SLOTS.includes(c.slot)).length, 212 + 39 + idsOf('sword').size * ['sword', 'pickaxe', 'bow', 'shield', 'axe', 'trident'].filter((slot) => idsOf(slot).size).length); // the Dodatki (with the wardrobe, and 13 a season) and the item skins
+  assert.equal(state.items.filter((c) => !STYLE_SLOTS.includes(c.slot)).length, JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'assets', 'cosmetics', 'cosmetics.json'), 'utf8')).length + idsOf('sword').size * ['sword', 'pickaxe', 'bow', 'shield', 'axe', 'trident'].filter((slot) => idsOf(slot).size).length); // the Dodatki (with the wardrobe, and 13 a season) and the item skins
   assert.deepEqual(look(state), NONE);
   await assert.rejects(s.plus.setCosmetic('wings', 'angel'), /Dodatki na postać/);
   await assert.rejects(s.plus.setCosmetic('halo', true), /Dodatki na postać/);
@@ -641,9 +611,10 @@ test('the models: no sheet without thickness (it flickers), no hat over the eyes
     }
   }
   const hat = (id) => items.find((i) => i.slot === 'hat' && i.id === id);
+  const still = (p) => !p.anim && !(p.rot ?? []).some(Boolean); // (a cheek piece hangs beside the face, turned)
   // „skróć trochę tę uszatkę”: a skin's eyes start four pixels under the top of the head
   for (const id of ['ushanka', 'beanie', 'kabuto', 'froghat', 'hardhat']) {
-    const front = hat(id).parts.filter((p) => !p.anim).flatMap((p) => p.boxes).filter((b) => b.origin[2] - (b.inflate ?? 0) < -4 && b.origin[0] < 0 && b.origin[0] + b.size[0] > 0);
+    const front = hat(id).parts.filter(still).flatMap((p) => p.boxes).filter((b) => b.origin[2] - (b.inflate ?? 0) < -4 && b.origin[0] < 0 && b.origin[0] + b.size[0] > 0);
     const low = Math.max(...front.map((b) => b.origin[1] + b.size[1] + (b.inflate ?? 0)));
     assert.ok(low <= -4.2, `${id} hangs down to ${low}`);
   }
@@ -651,4 +622,13 @@ test('the models: no sheet without thickness (it flickers), no hat over the eyes
   const dog = items.find((i) => i.slot === 'pet' && i.id === 'dog');
   const spans = dog.parts.flatMap((p) => p.boxes.map((b) => [0, 1, 2].map((k) => [p.pivot[k] + b.origin[k], p.pivot[k] + b.origin[k] + b.size[k]])));
   for (const [i, a] of spans.entries()) assert.ok(spans.some((b, j) => i !== j && a.every(([lo, hi], k) => lo <= b[k][1] + 1.2 && hi >= b[k][0] - 1.2)), `the dog: a piece at ${JSON.stringify(a)} touches nothing`);
+});
+
+test('„Nowe”: the tiles marked in the Szafa and the Sklep are what the website says came with this launcher', () => {
+  const window = {};
+  require('node:vm').runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'js', 'freshthings.js'), 'utf8'), { window });
+  const { FOR_SALE, NEW_IN_211, NEW_KINDS_IN_211 } = require('../../hammershop-bot/src/web/shop');
+  const site = FOR_SALE.filter((e) => NEW_IN_211[e.kind]?.includes(e.id) || (NEW_KINDS_IN_211.includes(e.kind) && ['walk', 'pose'].includes(e.kind))).map((e) => e.key);
+  assert.deepEqual([...window.HS.fresh.KEYS], site);
+  assert.deepEqual([...window.HS.fresh.first(['cape/gold', site[3], 'pet/fox', site[0]], (k) => k)], [site[3], site[0], 'cape/gold', 'pet/fox'], 'first, the rest in its order');
 });

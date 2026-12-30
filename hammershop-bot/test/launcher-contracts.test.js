@@ -239,7 +239,7 @@ test('2.1.1: the site speaks of the seasons, reforging, the glass and the Kuźni
   for (const tab of ['hud', 'combat', 'music', 'performance']) assert.ok(features.includes(lang[`hammerclient.category.${tab}`]), tab);
   // „Układ HUD na kod”: the buttons as the game calls them, and the same letters in a code on both sides
   for (const key of ['editor.code', 'editor.code.copy', 'editor.code.paste', 'editor.code.use', 'editor.code.back']) for (const text of [features, help]) assert.ok(text.replaceAll('&nbsp;', ' ').includes(`„${lang[`hammerclient.${key}`]}”`) || text.includes(`„${lang['hammerclient.editor.code']}” → „${lang[`hammerclient.${key}`]}”`), key);
-  const signs = /ABC = '([2-9A-Z]+)'/.exec(at('src', 'web', 'hudcodes.js'))[1];
+  const signs = /ABC = '([2-9A-Z]+)'/.exec(at('src', 'web', 'sharedcodes.js'))[1];
   assert.ok(at('..', 'hammer-client', 'common', 'src', 'main', 'java', 'pl', 'hammershop', 'client', 'core', 'HudCodes.java').includes(`SIGN = "[${signs}]"`), 'the game reads the codes the website makes');
   const shell = at('..', 'hammer-launcher', 'src', 'renderer', 'js', 'app.js');
   for (const label of ['Instancje', 'Serwery', 'Znajomi', 'Szafa', 'Sklep', 'Więcej FPS', 'Ustawienia', 'Mój serwer', 'Czat', 'Konsola', 'Przekuwanie', 'Sezon']) {

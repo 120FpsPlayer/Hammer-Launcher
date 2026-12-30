@@ -223,13 +223,13 @@ function unlockedOf(unlocked) {
   return Object.keys(out).length ? { unlocked: out } : {};
 }
 
-/** { forge: { slot: { color?, glow?, specks?, text?, at?, name?, tint? (a pet's name, its colour) } } } – only the slots that wear something reforged, every value checked; nothing otherwise. */
+/** { forge: { slot: { color?, glow?, pulse?, specks?, text?, at?, font?, ink?, text2? … (js/forgecolor.js clean), name?, tint? (a pet's name, its colour) } } } – only the slots that wear something reforged, every value checked; nothing otherwise. */
 function forgeOf(forge) {
   const out = {};
   for (const slot of FORGE.KINDS) {
     const raw = forge && typeof forge === 'object' && Object.hasOwn(forge, slot) ? forge[slot] : null;
     const f = raw ? FORGE.clean({ ...raw, has: FORGE.EXTRAS }, slot) : null;
-    if (f && FORGE.shows(f)) out[slot] = Object.fromEntries([...FORGE.EXTRAS, 'at', 'tint'].filter((k) => f[k]).map((k) => [k, f[k]]));
+    if (f && FORGE.shows(f)) out[slot] = Object.fromEntries([...FORGE.EXTRAS, ...FORGE.BELONGS].filter((k) => f[k]).map((k) => [k, f[k]]));
   }
   return Object.keys(out).length ? { forge: out } : {};
 }

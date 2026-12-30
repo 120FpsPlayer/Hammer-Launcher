@@ -8,10 +8,11 @@
  *
  * A pet takes a name of its own instead of an engraving – that one also a pet Hammer+ only lends (the website decides).
  *
- *   state = { on, prices { color, glow, specks, text, name }, things { '<kind>/<id>': Forge }, locked ['<kind>/<id>'] (got with a code: not for the forge), at }
- *   Forge = { has [extras paid for], color 'rrggbb' | null, glow 'rrggbb' | null, specks | null, text | null, at [along, across, size] | null, name?, tint? }
+ *   state = { on, prices { <extra>: młotki }, things { '<kind>/<id>': Forge }, locked ['<kind>/<id>'] (got with a code: not for the forge), at }
+ *   Forge = { has [extras paid for], color 'rrggbb' | null, glow 'rrggbb' | null, specks | null, text | null, at [along, across, size] | null,
+ *           pulse?, font?, ink?, text2?, at2?, text3?, at3?, name?, tint? } (js/forgecolor.js clean)
  *
- * The game gets only what is worn (hammerclient.js `forge`: { '<slot>': { color?, glow?, specks?, text? } }) – Hammer
+ * The game gets only what is worn (hammerclient.js `forge`: { '<slot>': { color?, glow?, pulse?, specks?, text?, font? … } }) – Hammer
  * Client 3.0.5 draws it, an older one ignores it; other players' games get it from the website with the look.
  */
 
@@ -20,12 +21,17 @@ const path = require('node:path');
 const FORGE = require('../renderer/js/forgecolor');
 const { cleanGain } = require('./season');
 
-const PRICES = Object.freeze({ color: 100, glow: 100, specks: 150, text: 50, name: 100 });
+const PRICES = Object.freeze({ color: 100, glow: 100, pulse: 75, specks: 150, text: 50, font: 50, text2: 75, text3: 100, name: 100 });
 const KEY = /^([a-z]{2,16})\/([a-z0-9_-]{1,40})$/;
 const MAX_THINGS = 1000;
+const CODE = /^KU-[0-9A-Z]{4}-[0-9A-Z]{4}$/;
 const NO_ACCOUNT = 'Zaloguj się kontem Microsoft, żeby przekuwać swoje rzeczy.';
 /** The capes with a picture of their own: there is nothing to dye. */
 const OWN_CAPES = ['design', 'custom'];
+
+const oneOf = (list) => (v) => (list.includes(v) ? v : null);
+/** How a value of an extra is checked before it is sent (a colour: FORGE.hex). */
+const CHECK = { pulse: oneOf(FORGE.PULSES), specks: oneOf(FORGE.SPECKS), font: oneOf(Object.keys(FORGE.FONTS)), text: FORGE.text, text2: FORGE.text, text3: FORGE.text, name: FORGE.name };
 
 const uuid = (id) => String(id ?? '').replace(/-/g, '').toLowerCase();
 /** The kind of a thing that can be reforged – null for any other key. */
@@ -55,7 +61,7 @@ function wornForge(things, worn) {
   for (const [slot, id] of Object.entries(worn ?? {})) {
     const f = id && typeof id === 'string' ? things?.[`${slot}/${id}`] : null;
     if (!f || !FORGE.shows(f)) continue;
-    out[slot] = Object.fromEntries([...FORGE.EXTRAS, 'at', 'tint'].filter((k) => f[k]).map((k) => [k, f[k]]));
+    out[slot] = Object.fromEntries([...FORGE.EXTRAS, ...FORGE.BELONGS].filter((k) => f[k]).map((k) => [k, f[k]]));
   }
   return Object.keys(out).length ? out : null;
 }
@@ -125,12 +131,14 @@ function createReforge({ dir, call, account, emit = () => {}, onChange = () => {
     const values = {};
     for (const k of may) {
       if (!set || typeof set !== 'object' || !Object.hasOwn(set, k)) continue;
-      const v = set[k] === null || set[k] === '' ? null : k === 'specks' ? (FORGE.SPECKS.includes(set[k]) ? set[k] : undefined) : k === 'text' ? (FORGE.text(set[k]) ?? undefined) : k === 'name' ? (FORGE.name(set[k]) ?? undefined) : (FORGE.hex(set[k]) ?? undefined);
-      if (v === undefined) throw new Error(k === 'text' ? 'Napis: od 1 do 12 znaków – litery (też polskie), cyfry, spacja i znaki - _ !' : k === 'name' ? 'Imię: od 1 do 16 znaków – litery (też polskie), cyfry, spacja i znaki - _ !' : 'Wybierz kolor albo cząsteczki z listy.');
+      const check = CHECK[k] ?? FORGE.hex;
+      const v = set[k] === null || set[k] === '' ? null : (check(set[k]) ?? undefined);
+      if (v === undefined) throw new Error(/^text/.test(k) ? 'Napis: od 1 do 12 znaków – litery (też polskie), cyfry, spacja i znaki - _ !' : k === 'name' ? 'Imię: od 1 do 16 znaków – litery (też polskie), cyfry, spacja i znaki - _ !' : 'Wybierz kolor albo wzór z listy.');
       values[k] = v;
     }
-    // where the words stand: goes with them, costs nothing
-    if (may.includes('text') && set && typeof set === 'object' && Object.hasOwn(set, 'at')) values.at = FORGE.at(set.at);
+    // where the words stand and their colour: go with them, cost nothing
+    for (const [k, place] of FORGE.WORDS) if (may.includes(k) && set && typeof set === 'object' && Object.hasOwn(set, place)) values[place] = FORGE.at(set[place]);
+    if (may.includes('text') && set && typeof set === 'object' && Object.hasOwn(set, 'ink')) values.ink = FORGE.hex(set.ink);
     // the colour of a pet's name, too
     if (may.includes('name') && set && typeof set === 'object' && Object.hasOwn(set, 'tint')) values.tint = FORGE.hex(set.tint);
     const res = await call('POST', '/reforge', { key, buy: wants, set: values });
@@ -143,7 +151,28 @@ function createReforge({ dir, call, account, emit = () => {}, onChange = () => {
     return { forge, hammers: Number.isInteger(res?.hammers) ? res.hammers : null, state: st, ...(season && { season }) };
   }
 
-  return { state, things, refresh, apply, worn: (worn) => wornForge(things(), worn) };
+  /** „Kod projektu” (the website's forgecodes.js): this design under a short code → { code }. */
+  async function share(design) {
+    who();
+    const res = await call('POST', '/forge', { design });
+    const code = String(res?.code ?? '');
+    if (!CODE.test(code)) throw new Error('Kuźnia odpowiedziała inaczej, niż powinna – spróbuj za chwilę.');
+    return { code };
+  }
+  /** What stands under a code → { code, design { kind, … } } – every part checked again here. */
+  async function find(typed) {
+    who();
+    const text = String(typed ?? '').trim().slice(0, 40);
+    if (!text) throw new Error('Wpisz kod projektu.');
+    const res = await call('GET', `/forge?code=${encodeURIComponent(text)}`);
+    const d = res?.design && typeof res.design === 'object' ? res.design : {};
+    const design = FORGE.clean({ ...d, has: FORGE.EXTRAS.filter((k) => d[k]) });
+    if (!design || !FORGE.KINDS.includes(d.kind) || !CODE.test(String(res.code))) throw new Error('Nie ma takiego kodu projektu – sprawdź pisownię.');
+    const { has, ...rest } = design;
+    return { code: res.code, design: { kind: d.kind, ...Object.fromEntries(Object.entries(rest).filter(([, v]) => v)) } };
+  }
+
+  return { state, things, refresh, apply, share, find, worn: (worn) => wornForge(things(), worn) };
 }
 
 module.exports = { createReforge, cleanState, cleanThings, wornForge, kindOf, PRICES };

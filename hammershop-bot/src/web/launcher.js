@@ -26,7 +26,7 @@
  *                         cape. `looks` – sent only when an account in the answer has a moving or designed cape or
  *                         cosmetics – tells newer clients everything; a designed cape is cape "design" + its capeDesign code.
  *                         A look with a reforged thing (src/web/reforge.js) also has forge: { "<slot>": { c (colour), g
- *                         (glow), s (specks), t (the engraved word) } } – only for what is worn, each left out when off.
+ *                         (glow), s (specks), t (the engraved word) … } } (reforge.js wornBy) – only for what is worn, each left out when off.
  *                         A Hammer Client older than 2.6.0 (User-Agent) gets the still look-alike in `looks` too for a
  *                         cape it cannot draw (a design, an item cape, a moving cape newer than it) – it would draw none
  *   PUT cape              Bearer, { cape: "<capeId>" | "design" | null, design?: "<code>", cosmetics?: { wings, halo, haloStyle, hat, pet, trail,
@@ -64,6 +64,7 @@
  *   GET season, POST season/play, POST season/claim – „Sezon”: 30 levels a month (src/web/seasons.js – the whole API is there)
  *   GET, POST reforge     „Przekuwanie”: an own colour, glow, specks, an engraved word (src/web/reforge.js)
  *   GET, POST hud         „Układ HUD na kod” – how a player's HUD looks, under a short code: src/web/hudcodes.js
+ *   GET, POST forge       „Kod projektu” – how a thing was reforged, under a short code others take over (and pay for): src/web/forgecodes.js
  *   GET, PUT, DELETE server-address – „Mój serwer” under its own name on this domain: src/web/serveraddress.js
  *   POST spray, GET sprays, POST entrance, POST trick – graffiti, the entrance to a server, a pet's tricks: src/web/ingame.js
  *   GET items/<key>.png   an item's picture (a cape or a skin) – public; a new picture is a new key, so it never changes
@@ -229,6 +230,7 @@ const plusset = require('./plusset'); // what an active Hammer+ lends – the re
 const seasons = require('./seasons'); // „Sezon” – 30 levels a month, won by playing
 const seasonThings = require('./seasonthings'); // … and the looks each of them gives
 const hudcodes = require('./hudcodes');
+const forgecodes = require('./forgecodes');
 const reforge = require('./reforge'); // „Przekuwanie” – an own colour, glow, specks, an engraved word
 const offers = require('./offers'); // „Oferty i subskrypcje” – their icons and banners (the rest goes through shopPay)
 const consent = require('./consent'); // the box „Chcę dostać zakup od razu…” before a payment
@@ -691,6 +693,7 @@ const EMOTES = Object.freeze([
   ...FREE_EMOTES,
   'wave', 'dance', 'clap', 'cheer', 'bow', 'facepalm', 'point', 'dab',
   'floss', 'robot', 'guitar', 'zombie', 'salute', 'tpose', 'laugh', 'cry', 'kick', 'think', 'boxing', 'jacks', 'chicken',
+  'backflip', 'breakdance', 'hero', 'meditate', 'dj', 'rich', 'trophy', 'boom', 'magic',
   ...seasonThings.idsOf('emote'), // the seasons' (Hammer Client 3.0.5)
 ]);
 const EMOTE_MS = 10_000; // an emote is shown to others for at most this long after it started
@@ -1097,6 +1100,8 @@ async function api(req, res, url, { send, fail, limited, featured, publicUrl = (
   if (route === 'reforge' && profile.launcher) return reforge.api(req, res, method, { send, fail, limited, jsonBody, who: sessionOf, plusUntil });
   // „Układ HUD na kod” – copied and typed in the game's HUD editor (src/web/hudcodes.js).
   if (route === 'hud' && profile.launcher) return hudcodes.api(req, res, url, method, { send, fail, limited, jsonBody, who: sessionOf });
+  // „Kod projektu” of „Przekuwanie” (src/web/forgecodes.js).
+  if (route === 'forge' && profile.launcher) return forgecodes.api(req, res, url, method, { send, fail, limited, jsonBody, who: sessionOf });
   // „Czat ze znajomymi” – its own limits, and answers that wait for something new (src/web/chat.js).
   if (Object.hasOwn(chat.ROUTES, route) && profile.launcher) {
     return chat.api(route, req, res, url, method, { send, fail, limited, jsonBody, who: (r) => launcherSession.verify(r.headers[community.SESSION_HEADER]), reported: chatReported });
@@ -1276,6 +1281,7 @@ async function api(req, res, url, { send, fail, limited, featured, publicUrl = (
     if (route === 'items/redeem' && limited(req, 'launcher-redeem', 10)) return fail(res, 429, 'Za dużo prób – odczekaj minutę i spróbuj ponownie.');
     const body = route === 'items/redeem' ? await jsonBody(req, CAPE_LIMIT) : null;
     if (body && hudcodes.looksLike(body.code)) return fail(res, 409, 'To kod układu HUD – wklej go w grze: Edytor HUD → „Kod”.');
+    if (body && forgecodes.looksLike(body.code)) return fail(res, 409, 'To kod projektu z Kuźni – wklej go w Sklep → Przekuwanie → „Projekty”.');
     const elsewhere = body?.from === 'shop' ? notForShop(body.code) : null;
     if (elsewhere) return fail(res, elsewhere[0], elsewhere[1]);
     const who = await minecraftProfile(minecraftToken);

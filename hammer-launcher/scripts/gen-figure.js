@@ -11,6 +11,8 @@
  *   textures.js          window.HS_FIGURE_PICS = { 'c/<file>': data URL, 'i/<id>': data URL } – the pictures of cosmetics and item skins
  *   season-<n>.js        window.HS_FIGURE_SEASON[n] – the same pictures of what season n gives, loaded when one of them is
  *                        worn or shown (models.js `from` says which picture is in which season)
+ *   season-<id>.js       window.HS_FIGURE_SEASON['<id>'] – the same for one thing of the Sklep whose light moves (the big wings):
+ *                        six or eight pictures that nobody who does not look at it has to wait for
  *   capes/<id>.js        window.HS_FIGURE_CAPES['<id>'] – one cape each, loaded when it is worn: only the part of the
  *                        picture a cape shows (the elytra beside it is left out)
  *
@@ -190,7 +192,7 @@ function capeOf(buf, frames = 1) {
 function build() {
   const cosmetics = json('cosmetics.json');
   const pics = {};
-  const seasons = {}; // { n: { key: data URL } }
+  const seasons = {}; // { n – or the id of a thing with moving pictures: { key: data URL } }
   const of = (n) => (n ? (seasons[n] ??= {}) : pics);
   const items = {};
   for (const item of cosmetics.items) {
@@ -200,7 +202,7 @@ function build() {
     const file = item.file ?? item.id;
     for (let n = 0; n < Math.max(1, item.frames ?? 1); n += 1) {
       const name = n ? `${file}_f${n}` : file;
-      of(item.season)[`c/${name}`] = dataUrl(picture('cosmetics', `${name}.png`));
+      of(item.season || (item.frames > 1 ? item.id : 0))[`c/${name}`] = dataUrl(picture('cosmetics', `${name}.png`));
     }
   }
   const skins = {};
@@ -212,11 +214,11 @@ function build() {
   const trails = Object.fromEntries((cosmetics.trails ?? []).map((t) => [t.id, t.particles]));
   const HEAD = '// Made by scripts/gen-figure.js from hammer-client – do not edit by hand.\n';
   const lines = (o) => Object.entries(o).map(([k, v]) => `${JSON.stringify(k)}:${JSON.stringify(v)}`).join(',\n');
-  const from = Object.fromEntries(Object.entries(seasons).flatMap(([n, list]) => Object.keys(list).map((key) => [key, Number(n)])));
+  const from = Object.fromEntries(Object.entries(seasons).flatMap(([n, list]) => Object.keys(list).map((key) => [key, Number(n) || n])));
   const files = {
     'models.js': `${HEAD}window.HS_FIGURE={\nitems:{\n${lines(items)}\n},\nskins:{\n${lines(skins)}\n},\ntrails:{\n${lines(trails)}\n},\ncapes:${JSON.stringify(capes)},\nfrom:${JSON.stringify(from)}\n};\n`,
     'textures.js': `${HEAD}window.HS_FIGURE_PICS={\n${lines(pics)}\n};\n`,
-    ...Object.fromEntries(Object.entries(seasons).map(([n, list]) => [`season-${n}.js`, `${HEAD}(window.HS_FIGURE_SEASON??={})[${n}]={\n${lines(list)}\n};\n`])),
+    ...Object.fromEntries(Object.entries(seasons).map(([n, list]) => [`season-${n}.js`, `${HEAD}(window.HS_FIGURE_SEASON??={})[${JSON.stringify(Number(n) || n)}]={\n${lines(list)}\n};\n`])),
   };
   const pixels = {};
   for (const id of Object.keys(capes)) {

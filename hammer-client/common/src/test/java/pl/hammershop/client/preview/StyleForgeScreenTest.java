@@ -165,7 +165,7 @@ class StyleForgeScreenTest {
             assertEquals("", com.google.gson.JsonParser.parseString(Files.readString(told)).getAsJsonObject().getAsJsonObject("items").getAsJsonObject("sword").get("id").getAsString());
             // … and put on again it looks as it was reforged at once
             click(s, "closet.sword_ice");
-            assertEquals("KOWAL", c.forge.get("sword").text());
+            assertEquals("KOWAL", c.forge.get("sword").words().get(0).text());
 
             // a skin that is not the player's is never put on; tools have two kinds of skins side by side
             assertFalse(pl.hammershop.client.core.LookSync.pick("sword", "sword_cosmic"));

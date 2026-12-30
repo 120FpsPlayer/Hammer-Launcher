@@ -121,8 +121,8 @@ def main(only):
             print(f"{it['slot']} {it['id']}: part {a[0]} box {a[1]} lies in {'the skin' if b[0] < 0 else f'part {b[0]} box {b[1]}'} ({n} px) – it will flicker")
             found += 1
         if it['id'] in OPEN and it['slot'] == 'hat':
-            low = max(b['origin'][1] + b['size'][1] + b.get('inflate', 0) for p in it['parts'] if not any(p.get('rot', [0])) and not p.get('anim')
-                      for b in p['boxes'] if b['origin'][2] - b.get('inflate', 0) < -4 and b['origin'][0] < 0 < b['origin'][0] + b['size'][0])
+            low = max((b['origin'][1] + b['size'][1] + b.get('inflate', 0) for p in it['parts'] if not any(p.get('rot', [0])) and not p.get('anim')
+                      for b in p['boxes'] if b['origin'][2] - b.get('inflate', 0) < -4 and b['origin'][0] < 0 < b['origin'][0] + b['size'][0]), default=-99)
             if low > EYES:
                 print(f"hat {it['id']}: hangs over the eyes (to {low:.2f}, the eyes start at {EYES})")
                 found += 1

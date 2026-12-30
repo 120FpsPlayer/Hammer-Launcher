@@ -41,6 +41,7 @@ processResources {
 
 test {
     useJUnitPlatform()
+    maxHeapSize = '1200m' // (the sheets of cosmetics keep every texture in memory)
     systemProperty 'java.awt.headless', 'true'
     systemProperty 'hammer.preview.dir', layout.buildDirectory.dir('preview').get().asFile.absolutePath
     testLogging {

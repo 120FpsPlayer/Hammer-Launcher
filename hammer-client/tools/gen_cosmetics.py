@@ -469,16 +469,8 @@ def wing_parts(width=16, height=20, top=-5, cuts=(6, 11)):
 # how much of the beat goes up and down; shape – 0 even, 1 heavy (slow up, hard down), 2 a flutter that rests open;
 # shiver – a fast tremble; tuck – how much further back they fold while sneaking.
 WING_STYLES = {
-    # wide, calm and soft: the feathers at the tips follow well behind
-    'angel': {'rest': 26, 'spread': 6, 'idle': 5, 'beat': 28, 'tempo': 1.0, 'lag': 0.62, 'curl': 1.35, 'lift': 0.55, 'shape': 0, 'shiver': 0, 'tuck': 26},
-    # heavy leather: slow, deep beats that come down hard
-    'dragon': {'rest': 20, 'spread': 4, 'idle': 4, 'beat': 34, 'tempo': 0.78, 'lag': 0.78, 'curl': 1.5, 'lift': 0.7, 'shape': 1, 'shiver': 0, 'tuck': 30},
     # a butterfly: quick flutters, then held open; the wings stay almost flat
     'butterfly': {'rest': 14, 'spread': 10, 'idle': 9, 'beat': 30, 'tempo': 1.9, 'lag': 0.25, 'curl': 0.5, 'lift': 0.15, 'shape': 2, 'shiver': 0, 'tuck': 34},
-    # fire: quicker than the angel's and never quite still
-    'phoenix': {'rest': 22, 'spread': 6, 'idle': 6, 'beat': 30, 'tempo': 1.25, 'lag': 0.68, 'curl': 1.4, 'lift': 0.6, 'shape': 0, 'shiver': 2.2, 'tuck': 26},
-    # ice: stiff, small beats, a faint shiver
-    'icewings': {'rest': 28, 'spread': 12, 'idle': 3.5, 'beat': 20, 'tempo': 0.9, 'lag': 0.3, 'curl': 0.6, 'lift': 0.35, 'shape': 0, 'shiver': 0.8, 'tuck': 22},
 }
 WING_PICTURES = {}  # the whole wing of each kind as it was painted (root on the left) – for the launcher's picture
 
@@ -589,12 +581,8 @@ def glint(at, phase=0.0, rate=1.0):
 # Pieces that come and go (glint, orbit, blink) are not in the launcher's pictures.
 HIDDEN_AT_REST = ('glint', 'orbit', 'blink')
 
-ITEMS = {
-    'angel': {'slot': 'wings', 'name': 'Anielskie', 'nameEn': 'Angel', 'density': 2, 'parts': wing_parts()},
-    'dragon': {'slot': 'wings', 'name': 'Smocze', 'nameEn': 'Dragon', 'density': 2, 'parts': wing_parts(16, 20, -6, cuts=(7, 12))},
+ITEMS = {  # (angel, dragon, phoenix and ice wings are big ones now: gen_wings.py)
     'butterfly': {'slot': 'wings', 'name': 'Motyle', 'nameEn': 'Butterfly', 'density': 2, 'parts': wing_parts(15, 18, -4, cuts=(5, 10))},
-    'phoenix': {'slot': 'wings', 'name': 'Ogniste', 'nameEn': 'Phoenix', 'density': 2, 'parts': wing_parts()},
-    'icewings': {'slot': 'wings', 'name': 'Lodowe', 'nameEn': 'Frost', 'density': 2, 'parts': wing_parts(16, 20, -6)},
     'halo': {'slot': 'halo', 'name': 'Złota', 'nameEn': 'Golden', 'density': 1, 'glow': True, 'parts': halo_parts('halo')},
     'halofrost': {'slot': 'halo', 'name': 'Lodowa', 'nameEn': 'Frost', 'density': 1, 'glow': True, 'parts': halo_parts('halofrost')},
     'halofire': {'slot': 'halo', 'name': 'Ognista', 'nameEn': 'Fire', 'density': 1, 'glow': True, 'parts': halo_parts('halofire')},
@@ -863,6 +851,8 @@ for _iid, _style in gen_wardrobe.WING_STYLES.items():
     ITEMS[_iid]['wing'] = _style
 # every kind together, in the order the launcher shows the kinds
 SLOT_ORDER = ('wings', 'halo', 'hat', 'pet', 'shirt', 'pants', 'shoes', 'hands', 'neck', 'face', 'back', 'aura')
+# (and the wings as they always stood on their shelf – most of them come from gen_wings.py now)
+WINGS_ORDER = ('angel', 'dragon', 'butterfly', 'phoenix', 'icewings', 'batwings', 'fairy', 'mech', 'galaxy', 'dragonfly', 'leafwings', 'crystalwings', 'bonewings', 'pixelwings', 'cloudwings', 'blackwings')
 ITEMS = dict(sorted(ITEMS.items(), key=lambda kv: SLOT_ORDER.index(kv[1]['slot'])))
 import gen_season as SEASON  # noqa: E402 – the things of the seasons (after all others; loaded in main, painted there too)
 
@@ -1133,50 +1123,16 @@ def paint_box(px, area, density, fns):
 
 
 def wing_shape(kind, w, h):
-    """A wing as seen from behind with its root on the left: feathers (angel) or a bat-like membrane (dragon)."""
-    im = Image.new('RGBA', (w, h), (0, 0, 0, 0))
-    d = ImageDraw.Draw(im)
-    X = lambda f: f * (w - 1)  # noqa: E731 – fractions of the picture
-    Y = lambda f: f * (h - 1)  # noqa: E731
+    """A small wing as seen from behind with its root on the left."""
     if kind in gen_wardrobe.WINGS:
         return gen_wardrobe.wing_picture(kind, w, h)
     if kind == 'butterfly':
         return butterfly_wing(w, h)
-    if kind == 'icewings':
-        return ice_wing(w, h)
-    if kind in ('angel', 'phoenix'):
-        white, light, mid, shadow, line = (255, 255, 255), (240, 244, 252), (214, 222, 238), (178, 190, 214), (140, 152, 184)
-        if kind == 'phoenix':  # fire: golden near the body, red at the tips
-            white, light, mid, shadow, line = (255, 214, 92), (255, 176, 58), (255, 150, 46), (196, 62, 18), (120, 26, 8)
-        # long flight feathers, from the tip inwards so the inner ones lie on top; they get longer towards the tip
-        n = 9
-        for i in range(n - 1, -1, -1):
-            f = i / (n - 1)
-            x = X(0.06 + f * 0.8)
-            top = Y(0.22 - f * 0.08)
-            bottom = Y(0.55 + f * 0.43)
-            lean = 1.5 + f * 2.5  # tips lean outwards
-            col = white if i % 2 else light
-            if kind == 'phoenix':
-                col = lerp((255, 206, 80), (226, 48, 22), f) if i % 2 else lerp((255, 184, 60), (196, 30, 16), f)
-            d.polygon([(x - 2.2, top), (x + 2.2, top), (x + 2.4 + lean, bottom - 3), (x + 1 + lean, bottom), (x - 1.6 + lean * 0.6, bottom - 3)], fill=(*col, 255), outline=(*line, 255))
-            d.line([(x, top + 2), (x + lean * 0.7, bottom - 3)], fill=(*shadow, 255))
-        # the arm of the wing: rises from the root to the wrist, then falls to the tip – covered in small feathers
-        arm = [(0, Y(0.3)), (X(0.25), Y(0.1)), (X(0.6), 0), (X(0.82), Y(0.03)), (w - 1, Y(0.12)), (X(0.86), Y(0.3)), (X(0.5), Y(0.34)), (X(0.2), Y(0.42)), (0, Y(0.48))]
-        d.polygon(arm, fill=(*mid, 255))
-        for row in range(3):
-            for j in range(9 - row * 2):
-                x = X(0.03 + j * 0.105 + row * 0.06)
-                y = Y(0.1 + row * 0.1) + abs(j - 5) * 0.6 - (j * 0.5 if row == 0 else 0)
-                d.ellipse((x, y, x + 4, y + 3.2), fill=(*(white if (j + row) % 2 else light), 255), outline=(*shadow, 255))
-        d.line([(0, Y(0.3)), (X(0.25), Y(0.1)), (X(0.6), 0), (X(0.82), Y(0.03)), (w - 1, Y(0.12))], fill=(*line, 255))
-    else:
-        return bat_wing(w, h)
-    return im
+    raise KeyError(kind)
 
 
 def bat_wing(w, h, bone=(58, 40, 48), bone_light=(96, 70, 80), skin_light=(124, 58, 80), skin=(86, 36, 58), skin_dark=(54, 20, 38), claw=(226, 216, 196), small=False):
-    """A bat-like wing with its root on the left: a membrane scalloped between finger bones (the dragon's; small: a
+    """A bat-like wing with its root on the left: a membrane scalloped between finger bones (a baby dragon's, a bat's; small: a
     pet's, a few pixels across – thin bones, no claws)."""
     im = Image.new('RGBA', (w, h), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
@@ -1306,52 +1262,6 @@ def butterfly_wing(w, h):
                     best = (d2, x, y)
         if best:
             px[best[1], best[2]] = (250, 250, 255, 255)
-    return im
-
-
-def ice_wing(w, h):
-    """A wing of ice seen from behind, root on the left: a frosted arm along the top covered in small crystal scales
-    and long crystal feathers hanging from it – each with a light and a shaded facet – longer towards the tip, so the
-    wing is one solid icy shape with sparkles on it."""
-    X = lambda f: f * (w - 1)  # noqa: E731
-    Y = lambda f: f * (h - 1)  # noqa: E731
-    im = Image.new('RGBA', (w, h), (0, 0, 0, 0))
-    d = ImageDraw.Draw(im)
-    line, deep, mid, light, white = (52, 104, 176), (92, 156, 226), (150, 206, 250), (204, 236, 255), (246, 252, 255)
-    n = 9
-    for i in range(n - 1, -1, -1):
-        f = i / (n - 1)
-        x = X(0.06 + f * 0.8)
-        top = Y(0.2 - f * 0.08)
-        bottom = Y(0.56 + f * 0.43)
-        lean = 1.5 + f * 2.8
-        tip = (x + 0.6 + lean, bottom)
-        left, right = (x - 2.4, top), (x + 2.4, top)
-        knee_l, knee_r = (x - 1.6 + lean * 0.6, bottom - 6), (x + 2.2 + lean, bottom - 6)
-        centre_top = (x, top)
-        # the light facet on the body's side, the shaded one outside – a crystal, not a soft feather
-        d.polygon([left, centre_top, (x + lean * 0.75, bottom - 2), tip, knee_l], fill=(*(light if i % 2 else white), 255))
-        d.polygon([centre_top, right, knee_r, tip, (x + lean * 0.75, bottom - 2)], fill=(*(mid if i % 2 else light), 255))
-        d.line([left, knee_l, tip, knee_r, right], fill=(*line, 255))
-        d.line([(x + 0.4, top + 2), (x + lean * 0.7, bottom - 3)], fill=(*deep, 255))
-    # the arm: rises from the root to the wrist and falls to the tip, frosted, with rows of small crystal scales
-    arm = [(0, Y(0.28)), (X(0.25), Y(0.09)), (X(0.6), 0), (X(0.82), Y(0.03)), (w - 1, Y(0.11)), (X(0.86), Y(0.28)), (X(0.5), Y(0.32)), (X(0.2), Y(0.4)), (0, Y(0.46))]
-    d.polygon(arm, fill=(*mid, 255))
-    for row in range(3):
-        for j in range(9 - row * 2):
-            x = X(0.03 + j * 0.105 + row * 0.06)
-            y = Y(0.1 + row * 0.1) + abs(j - 5) * 0.6 - (j * 0.5 if row == 0 else 0)
-            d.polygon([(x + 2, y), (x + 4, y + 1.6), (x + 2, y + 3.4), (x, y + 1.6)], fill=(*(white if (j + row) % 2 else light), 255), outline=(*deep, 255))
-    d.line([(0, Y(0.28)), (X(0.25), Y(0.09)), (X(0.6), 0), (X(0.82), Y(0.03)), (w - 1, Y(0.11))], fill=(*white, 255))
-    # sparkles: a few white pixels with a light cross
-    px = im.load()
-    for fx, fy in ((0.36, 0.5), (0.62, 0.66), (0.84, 0.48), (0.5, 0.2), (0.78, 0.84)):
-        x, y = round(X(fx)), round(Y(fy))
-        if px[x, y][3]:
-            px[x, y] = (255, 255, 255, 255)
-            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-                if 0 <= x + dx < w and 0 <= y + dy < h and px[x + dx, y + dy][3]:
-                    px[x + dx, y + dy] = (*white, 255)
     return im
 
 
@@ -1852,7 +1762,85 @@ def trail_picture(tid):
     return out, {'x': -1, 'y': 33 - h, 'w': w, 'h': h}
 
 
+def painted_like_a_season(key, item, name, tex_dir, ui_dir, mod_items, ui_items):
+    """One thing gen_season.py paints: a texture for every step of its moving light (<name>.png, <name>_f1.png …), its boxes, its pictures."""
+    import season_pictures
+    entry, texs = SEASON.made(key)
+    texs = [np.array(t) for t in texs]
+    for t in texs:
+        settle.windows(entry, t)
+    for f, tex in enumerate(texs):
+        season_pictures.save_png(Image.fromarray(tex, 'RGBA'), os.path.join(tex_dir, name + (f'_f{f}' if f else '') + '.png'))
+    entry = copy.deepcopy(entry)
+    settle.hips(entry)
+    mod_items.append(settle.settle(entry, texs[0]))
+    if entry['slot'] == 'prop':
+        return
+    ui = {'id': entry['id'], 'slot': entry['slot'], **({'file': name, 'season': entry['season']} if entry.get('season') else {}), 'name': item['name'], 'nameEn': item['nameEn']}
+    for view in ('front', 'back'):
+        pic, place = season_pictures.flat(entry, texs[0], view)
+        if pic is not None:
+            season_pictures.save_png(pic, os.path.join(ui_dir, f'{name}-{view}.png'))
+            ui[view] = place
+    ui_items.append(ui)
+
+
+_dirs = None
+
+
+def _big(iid):
+    mod, ui = [], []
+    painted_like_a_season(iid, SEASON.BIG[iid], iid, *_dirs, mod, ui)
+    return iid, mod[0], ui[0] if ui else None
+
+
+def dump_models(data, f):
+    """cosmetics.json: a line for every thing – with thousands of boxes a number a line made it six megabytes, which the game reads at its start."""
+    line = lambda v: json.dumps(v, ensure_ascii=False, separators=(',', ':'))  # noqa: E731
+    f.write('{"version":' + str(data['version']))
+    for name in ('capes', 'items', 'trails'):
+        f.write(f',\n"{name}":[\n' + ',\n'.join(line(v) for v in data[name]) + '\n]')
+    f.write('}\n')
+
+
+def paint_bigs(tex_dir, ui_dir, only=None):
+    """Everything gen_season.BIG holds (or some of it), painted by a few processes at once → {id: (the mod's entry, the launcher's)}."""
+    from multiprocessing import Pool
+    global _dirs
+    _dirs = tex_dir, ui_dir
+    with Pool(int(os.environ.get('PAINTERS', 3))) as pool:
+        return {iid: (m, u) for iid, m, u in pool.imap_unordered(_big, only or list(SEASON.BIG), chunksize=1)}
+
+
+def big_only(only=None):
+    """--big [id,id…]: only the things of gen_big_*.py and gen_wings.py – painted anew and put into both lists where they belong; nothing else is touched."""
+    SEASON.load(sys.modules[__name__])
+    made = paint_bigs(os.path.join(MOD, 'textures', 'cosmetics'), os.path.join(LAUNCHER, 'cosmetics'), only)
+    mod_file, ui_file = os.path.join(MOD, 'cosmetics.json'), os.path.join(LAUNCHER, 'cosmetics', 'cosmetics.json')
+    mod, ui = json.load(open(mod_file, encoding='utf-8')), json.load(open(ui_file, encoding='utf-8'))
+    for iid in only or SEASON.BIG:
+        for items, entry in ((mod['items'], made[iid][0]), (ui, made[iid][1])):
+            if entry is None:
+                continue
+            at = next((i for i, e in enumerate(items) if e['id'] == iid and not e.get('season')), None)
+            if at is not None:
+                items[at] = entry
+                continue
+            # a new one: after the last of its slot, before the next slot and the seasons' things
+            here = [i for i, e in enumerate(items) if not e.get('season') and e['slot'] == entry['slot']]
+            items.insert(here[-1] + 1, entry)
+    with open(mod_file, 'w', encoding='utf-8') as f:
+        dump_models(mod, f)
+    with open(ui_file, 'w', encoding='utf-8') as f:
+        json.dump(ui, f, ensure_ascii=False, indent=2)
+        f.write('\n')
+    print(len(only or SEASON.BIG), 'big things → mod and launcher')
+
+
 def main():
+    if '--big' in sys.argv:
+        at = sys.argv.index('--big') + 1
+        return big_only(sys.argv[at].split(',') if at < len(sys.argv) and not sys.argv[at].startswith('-') else None)
     # moving capes
     cape_dirs = [os.path.join(MOD, 'textures', 'capes')] + ([] if MOD_ONLY else [os.path.join(LAUNCHER, 'capes')])
     for out in cape_dirs:
@@ -1869,6 +1857,8 @@ def main():
     import gen_season_capes
     import season_pictures
     SEASON.load(sys.modules[__name__])
+    import gen_big_props  # what the emotes of 30 December hold: a DJ's desk, a cup, a magician's hat …
+    gen_big_props.install(SEASON)
     for cid in gen_season_capes.CAPES:
         strip = gen_season_capes.strip(cid)
         for out in cape_dirs:
@@ -1883,7 +1873,13 @@ def main():
     os.makedirs(tex_dir, exist_ok=True)
     os.makedirs(ui_dir, exist_ok=True)
     mod_items, ui_items = [], []
-    for iid, item in {**ITEMS, **PROPS}.items():
+    bigs = paint_bigs(tex_dir, ui_dir)
+    for iid, item in {**dict(sorted({**ITEMS, **SEASON.BIG}.items(), key=lambda kv: (SLOT_ORDER.index(kv[1]['slot']), WINGS_ORDER.index(kv[0]) if kv[1]['slot'] == 'wings' else 0))), **PROPS}.items():
+        if iid in SEASON.BIG:  # gen_wings.py, gen_big_*.py: made like the seasons' things
+            mod_items.append(bigs[iid][0])
+            if bigs[iid][1]:
+                ui_items.append(bigs[iid][1])
+            continue
         tex, areas, tw, th = paint_item(iid, item)
         parts = []
         for p in item['parts']:
@@ -1969,24 +1965,7 @@ def main():
         ui_items.append({'id': tid, 'slot': 'trail', 'name': trail['name'], 'nameEn': trail['nameEn'], 'front': {**place, 'under': True}, 'back': place})
     # what the seasons give: marked, after everything that is sold; the files by <slot>_<id>, one texture for every step of a moving light
     for key in [*SEASON.ITEMS, *SEASON.PROPS]:
-        entry, texs = SEASON.made(key)
-        texs = [np.array(t) for t in texs]
-        for t in texs:
-            settle.windows(entry, t)
-        for f, tex in enumerate(texs):
-            season_pictures.save_png(Image.fromarray(tex, 'RGBA'), os.path.join(tex_dir, key + (f'_f{f}' if f else '') + '.png'))
-        entry = copy.deepcopy(entry)
-        settle.hips(entry)
-        mod_items.append(settle.settle(entry, texs[0]))
-        if entry['slot'] == 'prop':
-            continue
-        ui = {'id': entry['id'], 'slot': entry['slot'], 'file': key, 'season': entry['season'], 'name': SEASON.ITEMS[key]['name'], 'nameEn': SEASON.ITEMS[key]['nameEn']}
-        for view in ('front', 'back'):
-            pic, place = season_pictures.flat(entry, texs[0], view)
-            if pic is not None:
-                season_pictures.save_png(pic, os.path.join(ui_dir, f'{key}-{view}.png'))
-                ui[view] = place
-        ui_items.append(ui)
+        painted_like_a_season(key, SEASON.ITEMS.get(key) or SEASON.PROPS[key], key, tex_dir, ui_dir, mod_items, ui_items)
     for tid, trail in SEASON.TRAILS.items():
         mod_trails.append({'id': tid, 'season': trail['season'], 'particles': trail['particles']})
         pic, place = season_pictures.flat_trail(tid)
@@ -1997,15 +1976,14 @@ def main():
     capes += [{'id': cid, 'frames': gen_capes2.FRAMES, 'fps': gen_capes2.FPS, 'fallback': c[4]} for cid, c in gen_capes2.MOVING.items()]
     capes += [{'id': cid, 'frames': gen_season_capes.FRAMES, 'fps': gen_season_capes.FPS, 'fallback': c[4], 'season': c[5]} for cid, c in gen_season_capes.CAPES.items()]
     with open(os.path.join(MOD, 'cosmetics.json'), 'w', encoding='utf-8') as f:
-        json.dump({'version': 1, 'capes': capes, 'items': mod_items, 'trails': mod_trails}, f, ensure_ascii=False, indent=1)
-        f.write('\n')
+        dump_models({'version': 1, 'capes': capes, 'items': mod_items, 'trails': mod_trails}, f)
     with open(os.path.join(ui_dir, 'cosmetics.json'), 'w', encoding='utf-8') as f:
         json.dump(ui_items, f, ensure_ascii=False, indent=2)
         f.write('\n')
     if MOD_ONLY:
         import shutil
         shutil.rmtree(ui_dir)
-    print(f'{len(ANIMATED) + len(gen_capes2.MOVING)} moving capes, {len(ITEMS)} cosmetics, {len(PROPS)} emote props, {len(TRAILS)} trails, {len(SEASON.ITEMS) + len(SEASON.TRAILS) + len(gen_season_capes.CAPES)} things of the seasons → mod' + ('' if MOD_ONLY else ' and launcher'))
+    print(f'{len(ANIMATED) + len(gen_capes2.MOVING)} moving capes, {len({**ITEMS, **SEASON.BIG})} cosmetics, {len(PROPS)} emote props, {len(TRAILS)} trails, {len(SEASON.ITEMS) + len(SEASON.TRAILS) + len(gen_season_capes.CAPES)} things of the seasons → mod' + ('' if MOD_ONLY else ' and launcher'))
 
     # the cape lists (still and moving) for the mod and the launcher
     sys.dont_write_bytecode = True  # the two generators import each other – no __pycache__ in the repository

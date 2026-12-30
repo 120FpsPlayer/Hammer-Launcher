@@ -977,12 +977,16 @@
       <!-- Przekuwanie: an own colour, glow, specks, an engraved word on a thing one has for good (src/web/reforge.js) -->
       <form class="card fields shop-reforge" id="shop-reforge-form" novalidate>
         <div class="row"><h2>⚒️ Przekuwanie</h2><label class="check right"><input type="checkbox" id="reforge-on"> <span>Włączone</span></label></div>
-        <p class="muted small">Gracz dokupuje do rzeczy, którą <b>ma na zawsze</b>, własny kolor, blask albo cząsteczki, a do skórki miecza, kilofa, siekiery, łuku, tarczy i trójzębu – napis do 12 znaków. Zwierzakowi może dać imię (do 16 znaków, w wybranym kolorze) – także temu, którego tylko nosi z Hammer+. Brzydkie słowa są blokowane, a imię albo napis usuniesz w „Przedmioty” → „Sprawdź gracza”. Każdy dodatek płaci raz dla jednej rzeczy, potem zmienia go, ile chce. Widzą to inni gracze z Hammer Client. Zniżka z Hammer+ tu nie działa.</p>
+        <p class="muted small">Gracz dokupuje do rzeczy, którą <b>ma na zawsze</b>, własny kolor, blask (z efektem: oddech, tęcza, błysk) albo cząsteczki, a do skrzydeł i skórki miecza, kilofa, siekiery, łuku, tarczy i trójzębu – do trzech napisów po 12 znaków w wybranym kroju pisma. Swój projekt może wysłać innym na kod (KU-…): kto go wpisze, płaci za brakujące dodatki tak samo. Zwierzakowi może dać imię (do 16 znaków, w wybranym kolorze) – także temu, którego tylko nosi z Hammer+. Brzydkie słowa są blokowane, a imię albo napis usuniesz w „Przedmioty” → „Sprawdź gracza”. Każdy dodatek płaci raz dla jednej rzeczy, potem zmienia go, ile chce. Widzą to inni gracze z Hammer Client. Zniżka z Hammer+ tu nie działa.</p>
         <div class="shop-reforge-prices">
           <label><span class="reforge-mark color" aria-hidden="true"></span>Kolor<input type="number" id="reforge-color" min="0" max="100000" step="1" inputmode="numeric"></label>
           <label><span class="reforge-mark glow" aria-hidden="true"></span>Blask<input type="number" id="reforge-glow" min="0" max="100000" step="1" inputmode="numeric"></label>
+          <label><span class="reforge-mark pulse" aria-hidden="true"></span>Efekt blasku<input type="number" id="reforge-pulse" min="0" max="100000" step="1" inputmode="numeric"></label>
           <label><span class="reforge-mark specks" aria-hidden="true"></span>Cząsteczki<input type="number" id="reforge-specks" min="0" max="100000" step="1" inputmode="numeric"></label>
           <label><span class="reforge-mark text" aria-hidden="true">Aa</span>Napis<input type="number" id="reforge-text" min="0" max="100000" step="1" inputmode="numeric"></label>
+          <label><span class="reforge-mark text font" aria-hidden="true">Aa</span>Krój pisma<input type="number" id="reforge-font" min="0" max="100000" step="1" inputmode="numeric"></label>
+          <label><span class="reforge-mark text" aria-hidden="true">2</span>Drugi napis<input type="number" id="reforge-text2" min="0" max="100000" step="1" inputmode="numeric"></label>
+          <label><span class="reforge-mark text" aria-hidden="true">3</span>Trzeci napis<input type="number" id="reforge-text3" min="0" max="100000" step="1" inputmode="numeric"></label>
           <label><span class="reforge-mark text" aria-hidden="true">🐾</span>Imię zwierzaka<input type="number" id="reforge-name" min="0" max="100000" step="1" inputmode="numeric"></label>
         </div>
         <div class="row"><button class="btn primary" type="submit">Zapisz ceny przekuwania</button><span class="muted small">Puste pole = cena standardowa, 0 = za darmo.</span></div>

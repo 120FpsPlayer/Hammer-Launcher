@@ -53,8 +53,6 @@ public final class PetRenderer {
     private static final BlockPos.MutableBlockPos AT = new BlockPos.MutableBlockPos();
     /** Per pet, the ways its parts are drawn ({@link Cosmetics.Part#draw}) – each made once, when first needed. */
     private static final Map<String, RenderType[]> TYPES = new HashMap<>();
-    /** How the letters of the names are drawn – made when the first one is. */
-    private static RenderType letters;
     private static boolean failed;
 
     private PetRenderer() {
@@ -145,7 +143,7 @@ public final class PetRenderer {
                     //#else
                     CosmeticsLayer.vertices(pose.last(), out.getBuffer(type), quads, l, color, lit);
                     //#endif
-                    if (glow != null && !part.clear) CosmeticsLayer.shells(pose, out, part, look, glow, mark.glow(), Math.min(1, SCRATCH[7]));
+                    if (glow != null && !part.clear) CosmeticsLayer.shells(pose, out, part, look, glow, mark, Math.min(1, SCRATCH[7]) * Math.max(0.3f, Math.min(1, 24f / item.parts.size())));
                     pose.popPose();
                 }
                 pose.popPose();
@@ -167,8 +165,8 @@ public final class PetRenderer {
         String words = PerfKinds.hudHidden() ? null : PetNames.of(mark, FabricPlatform.ownAccount(owner));
         float solid = PetNames.solid(away);
         if (words == null || solid < 0.04f) return;
-        PetNames.Tag tag = PetNames.tag(words);
-        if (letters == null) letters = CosmeticsLayer.renderType(Identifier.fromNamespaceAndPath("hammerclient", "textures/" + tag.texture() + ".png"), Cosmetics.CLEAR);
+        PetNames.Tag tag = PetNames.tag(words, mark.font());
+        RenderType letters = CosmeticsLayer.lettersType(tag.texture(), Cosmetics.CLEAR);
         int rim = Math.round(solid * 215) << 24 | PetNames.rim(mark.tint()), ink = Math.round(solid * 255) << 24 | PetNames.ink(mark.tint());
         PetNames.face(x, y + PetNames.over(item), z, FabricPlatform.INSTANCE.cameraYaw(), FabricPlatform.INSTANCE.cameraPitch(), PART);
         pose.pushPose();

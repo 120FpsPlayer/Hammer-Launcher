@@ -20,6 +20,7 @@ import pl.hammershop.client.core.Emotes;
 import pl.hammershop.client.core.FarLook;
 import pl.hammershop.client.core.Forge;
 import pl.hammershop.client.core.ItemMesh;
+import pl.hammershop.client.core.WingWords;
 import pl.hammershop.client.core.Log;
 
 import java.util.HashMap;
@@ -145,9 +146,10 @@ public final class CosmeticsLayer extends RenderLayer<AbstractClientPlayer, Play
                 if (look.wings() != null && player.getItemBySlot(EquipmentSlot.CHEST).getItem() != Items.ELYTRA) item(pose, out, light, model, Cosmetics.item(Cosmetics.WINGS, look.wings()), worn.motion(), 0, worn.forged(Cosmetics.WINGS));
                 Cosmetics.Item hat = look.hat() != null && player.getItemBySlot(EquipmentSlot.HEAD).isEmpty() ? Cosmetics.item(Cosmetics.HAT, look.hat()) : null;
                 if (hat != null) item(pose, out, light, model, hat, worn.motion(), 0, worn.forged(Cosmetics.HAT));
-                // the halo floats above the hat
+                // the halo floats above the hat, or the ears of a mask
+                String face = player.getItemBySlot(EquipmentSlot.HEAD).isEmpty() ? look.worn(Cosmetics.FACE) : null;
                 Cosmetics.Item halo = Cosmetics.item(Cosmetics.HALO, look.halo());
-                if (halo != null && !outline) item(pose, out, light, model, halo, worn.motion(), Cosmetics.haloLift(halo, hat), worn.forged(Cosmetics.HALO));
+                if (halo != null && !outline) item(pose, out, light, model, halo, worn.motion(), Cosmetics.haloLift(halo, Cosmetics.higher(hat, face == null ? null : Cosmetics.item(Cosmetics.FACE, face))), worn.forged(Cosmetics.HALO));
             }
             // the prop of an emote (a guitar, boxing gloves) – for everybody who plays it, Hammer+ cosmetics or not
             Emotes.Playing emote = FarLook.plain(look) ? null : FabricPlatform.emoteOf(player);
@@ -173,11 +175,20 @@ public final class CosmeticsLayer extends RenderLayer<AbstractClientPlayer, Play
         // reforged: the same picture in the player's colour, bright in the dark and with a soft light round it
         ForgeTextures.Made made = mark != null && mark.colored() ? ForgeTextures.cosmetic(item, mark.color()) : null, glow = mark != null && mark.glows() && !FarLook.plain(look) ? ForgeTextures.glow(item) : null;
         if (mark != null && mark.glows()) light = FULL_BRIGHT;
+        // (a thing of many parts: the lights round each lie over one another – fainter then, or all one sees is a fog of the colour)
+        boolean big = item.parts.size() > 12;
+        float soft = big ? Math.max(0.3f, 12f / item.parts.size()) : 1;
+        // a word on the wings: cut into the pieces it moves with
+        java.util.List<Forge.Word> said = mark == null || FarLook.plain(look) ? java.util.List.of() : mark.words();
+        ItemMesh.Letters[][] words = said.isEmpty() ? null : new ItemMesh.Letters[said.size()][];
+        for (int i = 0; i < said.size(); i++) words[i] = WingWords.of(item, said.get(i), mark.font());
         for (int i = 0; i < item.parts.size(); i++) {
             Cosmetics.Part part = item.parts.get(i);
-            if (!part.fits(slim) || (part.hide & covered) != 0 || FarLook.gone(part, look)) continue;
+            boolean letters = false;
+            if (words != null) for (ItemMesh.Letters[] word : words) letters |= word != null && word[i] != null;
+            if (!part.fits(slim) || (part.hide & covered) != 0 || !letters && FarLook.gone(part, look)) continue;
             float[] quads = FarLook.quads(part, look);
-            if (quads.length == 0) continue;
+            if (quads.length == 0 && !letters) continue;
             if (!Cosmetics.wornMatrix(item, i, motion, lift, PART, MOVE)) continue;
             pose.pushPose();
             switch (part.bone) {
@@ -203,13 +214,40 @@ public final class CosmeticsLayer extends RenderLayer<AbstractClientPlayer, Play
             RenderType t = made != null ? ForgeTextures.type(made, Math.min(frame, made.frames.length - 1), draw) : types[way] != null ? types[way] : (types[way] = renderType(item, draw, frame));
             boolean lit = draw == Cosmetics.LIT;
             //#if MC >= 1.21.9
-            out.submitCustomGeometry(pose, t, (p, vc) -> vertices(p, vc, quads, l, color, lit));
+            if (quads.length > 0) out.submitCustomGeometry(pose, t, (p, vc) -> vertices(p, vc, quads, l, color, lit));
             //#else
-            vertices(pose.last(), out.getBuffer(t), quads, l, color, lit);
+            if (quads.length > 0) vertices(pose.last(), out.getBuffer(t), quads, l, color, lit);
             //#endif
-            if (glow != null && !part.clear) shells(pose, out, part, look, glow, mark.glow(), Math.min(1, MOVE[7]));
+            if (letters) for (ItemMesh.Letters[] word : words) if (word != null && word[i] != null) write(pose, out, word[i], mark, light);
+            if (glow != null && !part.clear && quads.length > 0 && !(big && part.glow)) shells(pose, out, part, look, glow, mark, Math.min(1, MOVE[7]) * soft);
             pose.popPose();
         }
+    }
+
+    private static final Map<String, RenderType[]> LETTERS = new HashMap<>();
+
+    /** How letters of this atlas ({@link ItemMesh.Letters#texture}) are drawn – looked up once each: asked for with every word of every frame. */
+    static RenderType lettersType(String atlas, int draw) {
+        RenderType[] made = LETTERS.computeIfAbsent(atlas, k -> new RenderType[Cosmetics.DRAWS]);
+        return made[draw] != null ? made[draw] : (made[draw] = renderType(Identifier.fromNamespaceAndPath("hammerclient", "textures/" + atlas + ".png"), draw));
+    }
+
+    /** Letters laid on a piece of the wings, in the colours the engraving on an item has (HeldLook). */
+    //#if MC >= 1.21.9
+    private static void write(PoseStack pose, SubmitNodeCollector out, ItemMesh.Letters letters, Forge.Mark mark, int light) {
+    //#else
+    private static void write(PoseStack pose, MultiBufferSource out, ItemMesh.Letters letters, Forge.Mark mark, int light) {
+    //#endif
+        long now = System.currentTimeMillis();
+        int dark = 0xD9000000 | mark.rim(now), pale = 0xFF000000 | mark.letters(now);
+        RenderType under = lettersType(letters.texture(), Cosmetics.CLEAR), over = lettersType(letters.texture(), Cosmetics.LIT);
+        //#if MC >= 1.21.9
+        out.submitCustomGeometry(pose, under, (p, vc) -> vertices(p, vc, letters.edge(), light, dark, true));
+        out.submitCustomGeometry(pose, over, (p, vc) -> vertices(p, vc, letters.quads(), FULL_BRIGHT, pale, true));
+        //#else
+        vertices(pose.last(), out.getBuffer(under), letters.edge(), light, dark, true);
+        vertices(pose.last(), out.getBuffer(over), letters.quads(), FULL_BRIGHT, pale, true);
+        //#endif
     }
 
     /** How far out each layer of the soft light round a reforged thing is (blocks) and how strong. */
@@ -218,15 +256,16 @@ public final class CosmeticsLayer extends RenderLayer<AbstractClientPlayer, Play
 
     /** The light round one part of a glowing reforged thing: its own faces, a little further out each time, drawn faintly. */
     //#if MC >= 1.21.9
-    static void shells(PoseStack pose, SubmitNodeCollector out, Cosmetics.Part part, int look, ForgeTextures.Made glow, int rgb, float solid) {
+    static void shells(PoseStack pose, SubmitNodeCollector out, Cosmetics.Part part, int look, ForgeTextures.Made glow, Forge.Mark mark, float solid) {
     //#else
-    static void shells(PoseStack pose, MultiBufferSource out, Cosmetics.Part part, int look, ForgeTextures.Made glow, int rgb, float solid) {
+    static void shells(PoseStack pose, MultiBufferSource out, Cosmetics.Part part, int look, ForgeTextures.Made glow, Forge.Mark mark, float solid) {
     //#endif
         float[][] shells = SHELLS.computeIfAbsent(part, p -> new float[][] {ItemMesh.shell(p.quads, SHELL[0]), ItemMesh.shell(p.quads, SHELL[1]), ItemMesh.shell(p.quads, SHELL[2])});
-        float breath = 0.88f + 0.12f * (float) Math.sin(System.currentTimeMillis() % 100_000 / 1000.0 * 2.4);
+        long now = System.currentTimeMillis();
+        float breath = mark.strength(now) * (0.88f + 0.12f * (float) Math.sin(now % 100_000 / 1000.0 * 2.4));
         RenderType t = ForgeTextures.type(glow, 0, Cosmetics.SOFT);
         // (a little paler than the picked colour: laid over a bright sky the full colour would look like a shadow)
-        int light = pl.hammershop.client.core.Fx.mix(rgb, 0xFFFFFF, 0.22f);
+        int light = pl.hammershop.client.core.Fx.mix(mark.light(now), 0xFFFFFF, 0.22f);
         boolean away = FarLook.away(look); // one layer, as strong as the three together
         for (int i = away ? 1 : 0; i < (away ? 2 : shells.length); i++) {
             float[] quads = shells[i];

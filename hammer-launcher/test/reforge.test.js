@@ -33,12 +33,67 @@ test('a colour is laid over a picture exactly like in Hammer Client – pixel by
   assert.ok(n > 500);
 });
 
-test('what a thing takes: four extras on an item and on a pet (words or a name), three on a cosmetic, only a colour on a trail, none on a title', () => {
-  assert.deepEqual(['sword', 'pet', 'wings', 'cape', 'trail', 'title', 'emote'].map((k) => FORGE.extrasOf(k).length), [4, 4, 3, 3, 1, 0, 0]);
-  assert.deepEqual([FORGE.extrasOf('pet').at(-1), FORGE.extrasOf('sword').at(-1)], ['name', 'text']);
+test('what a thing takes: engravings and their letters on an item and on wings, a name in letters of its own on a pet, colour, glow and specks on every cosmetic, only a colour on a trail, none on a title', () => {
+  const look = ['color', 'glow', 'pulse', 'specks'];
+  assert.deepEqual(['sword', 'wings', 'pet', 'cape', 'trail', 'title', 'emote'].map((k) => FORGE.extrasOf(k)), [[...look, 'text', 'font', 'text2', 'text3'], [...look, 'text', 'font', 'text2', 'text3'], [...look, 'font', 'name'], look, ['color'], [], []]);
   assert.deepEqual([FORGE.name('  Pan   Żbik! '), FORGE.name('Szesnaście znakó'), FORGE.name('siedemnaście znak'), FORGE.name('a.b'), FORGE.name(5)], ['Pan Żbik!', 'Szesnaście znakó', null, null, null]);
   assert.deepEqual([FORGE.text('  Żółty   Smok '), FORGE.text('trzynaście zna'), FORGE.text('<b>'), FORGE.text(''), FORGE.hex('#FF9F43'), FORGE.hex('red')], ['Żółty Smok', null, null, null, 'ff9f43', null]);
   assert.deepEqual([kindOf('wings/angel'), kindOf('cape/design'), kindOf('cape/custom'), kindOf('title/title_boss'), kindOf('item/0123456789')], ['wings', null, null, null, null]);
+});
+
+test('what a glow does with the time: the same colours and the same strength as in Hammer Client', () => {
+  const { lights } = JSON.parse(fs.readFileSync(FIXTURE, 'utf8'));
+  assert.ok(lights.length > 90);
+  for (const [pulse, glow, ms, color, strong] of lights) {
+    const now = FORGE.light(pulse, glow, ms);
+    assert.deepEqual([now.color, Math.round(now.strong * 1000)], [color, strong], `${pulse} at ${ms}`);
+  }
+});
+
+test('the lists of the forge – specks, letters, what a glow does, prices and what stands on what – are the same in the launcher, the game and on the website', () => {
+  const root = path.join(__dirname, '..', '..');
+  const java = path.join(root, 'hammer-client', 'common', 'src', 'main', 'java', 'pl', 'hammershop', 'client', 'core', 'Forge.java');
+  const site = path.join(root, 'hammershop-bot', 'src', 'web', 'reforge.js');
+  if (!fs.existsSync(java) || !fs.existsSync(site)) return;
+  const words = (text) => [...text.matchAll(/["']([a-z0-9]+)["']/g)].map((m) => m[1]);
+  const mod = fs.readFileSync(java, 'utf8');
+  const bot = fs.readFileSync(site, 'utf8');
+  for (const [name, ours] of [['SPECKS', FORGE.SPECKS], ['PULSES', FORGE.PULSES], ['FONTS', Object.keys(FORGE.FONTS)]]) {
+    assert.deepEqual(words(new RegExp(`List<String> ${name} = List\\.of\\(([^)]+)\\)`).exec(mod)[1]), ours, `the game: ${name}`);
+    assert.deepEqual(words(new RegExp(`const ${name} = Object\\.freeze\\(\\[([^\\]]+)\\]`).exec(bot)[1]), ours, `the website: ${name}`);
+  }
+  assert.deepEqual(words(/const EXTRAS = Object\.freeze\(\[([^\]]+)\]/.exec(bot)[1]), FORGE.EXTRAS);
+  const { PRICES } = require('../src/main/reforge');
+  assert.deepEqual(Object.fromEntries([.../const PRICES = Object\.freeze\(\{([^}]+)\}/.exec(bot)[1].matchAll(/([a-z0-9]+): (\d+)/g)].map((m) => [m[1], Number(m[2])])), { ...PRICES });
+  assert.deepEqual(JSON.parse(`{${/const NEEDS = Object\.freeze\(\{([^}]+)\}/.exec(bot)[1].replace(/'/g, '"').replace(/([a-z0-9]+):/g, '"$1":').trim()}}`), FORGE.NEEDS);
+  // … and every font is there to be drawn with
+  for (const id of Object.keys(FORGE.FONTS)) assert.ok(fs.statSync(path.join(__dirname, '..', 'src', 'renderer', 'assets', 'fonts', `forge-${id}.woff2`)).size > 1500, id);
+  const css = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'styles.css'), 'utf8');
+  for (const id of Object.keys(FORGE.FONTS)) assert.ok(css.includes(`font-family:'Hammer Forge ${id}';src:url(assets/fonts/forge-${id}.woff2)`), id);
+});
+
+test('more engravings and their letters: sent, kept, written for the game; a design under a code – both ways, every part checked', async (t) => {
+  const full = { has: ['glow', 'pulse', 'text', 'font', 'text2'], glow: '40c8e0', pulse: 'rainbow', text: 'GG', ink: 'ff0000', font: 'gothic', text2: 'PRO', at2: [100, 0, 45], color: null, specks: null };
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hs-forge-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const calls = [];
+  const answers = { 'POST /reforge': () => ({ forge: full, hammers: 10 }), 'GET /reforge': () => ({ on: true, prices: {}, things: { 'sword/sword_fire': full } }), 'POST /forge': () => ({ code: 'KU-7K2M-9QXR' }) };
+  let found = null;
+  const f = createReforge({ dir, account: () => ({ id: 'ab-cd' }), call: async (method, where, body) => (calls.push([method, where, body]), where.startsWith('/forge?') ? found : answers[`${method} ${where}`]()) });
+  await f.refresh();
+  assert.deepEqual(f.worn({ sword: 'sword_fire' }), { sword: { glow: '40c8e0', pulse: 'rainbow', text: 'GG', font: 'gothic', text2: 'PRO', at2: [100, 0, 45], ink: 'ff0000' } });
+  assert.deepEqual(launcherFile({ forge: f.worn({ sword: 'sword_fire' }) }).forge.sword, f.worn({ sword: 'sword_fire' }).sword, 'the game gets all of it');
+  await f.apply('sword/sword_fire', { buy: ['glow', 'pulse', 'text2', 'name'], set: { glow: '#40C8E0', pulse: 'rainbow', text2: ' PRO ', at2: [100, 0, 45], ink: '#FF0000', font: null } });
+  assert.deepEqual(calls.at(-1)[2], { key: 'sword/sword_fire', buy: ['glow', 'pulse', 'text2'], set: { glow: '40c8e0', pulse: 'rainbow', font: null, text2: 'PRO', at2: [100, 0, 45], ink: 'ff0000' } });
+  for (const [set, say] of [[{ pulse: 'disco' }, /z listy/], [{ font: 'arial' }, /z listy/], [{ text3: '<b>' }, /1 do 12/]]) await assert.rejects(f.apply('sword/sword_fire', { set }), say);
+  // a design under a code
+  assert.deepEqual(await f.share({ v: 1, kind: 'sword', color: 'ffffff' }), { code: 'KU-7K2M-9QXR' });
+  found = { code: 'KU-7K2M-9QXR', design: { v: 1, kind: 'sword', color: 'FF0000', glow: 'x', text: 'GG', at: [0, 0, 80], font: 'comic', specks: 'dragons' } };
+  assert.deepEqual(await f.find(' ku 7k2m 9qxr '), { code: 'KU-7K2M-9QXR', design: { kind: 'sword', color: 'ff0000', text: 'GG', at: [0, 0, 80], font: 'comic' } });
+  assert.equal(calls.at(-1)[1], '/forge?code=ku%207k2m%209qxr');
+  await assert.rejects(f.find('  '), /Wpisz kod projektu/);
+  found = { code: '<img>', design: { v: 1, kind: 'sword', color: 'ff0000' } };
+  await assert.rejects(f.find('KU-1'), /Nie ma takiego kodu projektu/);
 });
 
 function make(t, site) {
@@ -62,7 +117,7 @@ test('asking, paying and changing; the last answer stays for a start without a c
   const f = forge();
   assert.equal(f.state(), null);
   const st = await f.refresh();
-  assert.deepEqual(st.prices, { color: 80, glow: 100, specks: 150, text: 50, name: 100 });
+  assert.deepEqual(st.prices, { color: 80, glow: 100, pulse: 75, specks: 150, text: 50, font: 50, text2: 75, text3: 100, name: 100 });
   assert.deepEqual(st.things, { 'wings/angel': { has: ['color'], color: '4f7bff', glow: null, specks: null, text: null }, 'sword/sword_fire': { has: ['color', 'text'], color: null, glow: null, specks: null, text: 'Nick' } });
   assert.equal(seen.changes, 1);
   // a new launcher, no connection: what was reforged is still there
@@ -72,8 +127,8 @@ test('asking, paying and changing; the last answer stays for a start without a c
   await assert.rejects(again.refresh());
   site.fail = null;
   site.forge = { has: ['color', 'glow'], color: '4f7bff', glow: 'ff00aa' };
-  const res = await again.apply('wings/angel', { buy: ['glow', 'text', 'x'], set: { glow: '#FF00AA' } });
-  assert.deepEqual(seen.calls.at(-1), ['POST', '/reforge', { key: 'wings/angel', buy: ['glow'], set: { glow: 'ff00aa' } }], 'wings take no text');
+  const res = await again.apply('wings/angel', { buy: ['glow', 'name', 'x'], set: { glow: '#FF00AA' } });
+  assert.deepEqual(seen.calls.at(-1), ['POST', '/reforge', { key: 'wings/angel', buy: ['glow'], set: { glow: 'ff00aa' } }], 'wings take no name');
   assert.deepEqual([res.hammers, res.state.things['wings/angel'].glow, seen.paid], [400, 'ff00aa', [400]]);
   // the website's own words come through; nonsense is stopped before it is asked
   site.fail = 'Brakuje Ci 40 młotków.';
@@ -97,10 +152,11 @@ test('where the engraving stands: the same places and limits as in the mod, sent
   const java = path.join(__dirname, '..', '..', 'hammer-client', 'common', 'src', 'main', 'java', 'pl', 'hammershop', 'client', 'core', 'ItemMesh.java');
   if (fs.existsSync(java)) {
     const found = Object.fromEntries([...fs.readFileSync(java, 'utf8').matchAll(/ItemSkins\.([A-Z]+), new float\[\] \{([^}]+)\}/g)].map(([, slot, list]) => [slot.toLowerCase(), list.split(',').map((n) => parseFloat(n)).slice(0, 8)]));
-    assert.deepEqual(found, FORGE.PLACES);
+    const wings = /float\[\] PLACE = \{([^}]+)\}/.exec(fs.readFileSync(path.join(path.dirname(java), 'WingWords.java'), 'utf8'))[1].split(',').map((n) => parseFloat(n));
+    assert.deepEqual({ ...found, wings }, FORGE.PLACES);
   }
   assert.deepEqual(FORGE.at([10, -20, 130]), [10, -20, 130]);
-  for (const bad of [null, [0, 0], [101, 0, 100], [0, 0, 60], [0, 0.5, 100], 'x']) assert.equal(FORGE.at(bad), null);
+  for (const bad of [null, [0, 0], [101, 0, 100], [0, 0, 39], [0, 0.5, 100], 'x']) assert.equal(FORGE.at(bad), null);
   const usual = FORGE.place('sword', null, 5);
   assert.deepEqual([usual.x, usual.y, usual.scale], [9.9, 9.9, 1]);
   assert.ok(Math.abs(FORGE.place('shield', null, 5).y - 6.6) < 1e-9, 'a shield: over its middle, as always');
@@ -116,8 +172,8 @@ test('where the engraving stands: the same places and limits as in the mod, sent
   assert.deepEqual(seen.calls.at(-1)[2], { key: 'sword/sword_fire', buy: [], set: { at: [10, 0, 120] } });
   assert.deepEqual(f.worn({ sword: 'sword_fire' }), { sword: { text: 'GG', at: [10, 0, 120] } });
   assert.deepEqual(launcherFile({ forge: { sword: { text: 'GG', at: [10, 0, 120] }, bow: { color: 'ffffff', at: [1, 1, 100] } } }).forge, { bow: { color: 'ffffff' }, sword: { text: 'GG', at: [10, 0, 120] } });
-  // wings have no words, so no place either
-  await f.apply('wings/angel', { set: { color: null, at: [1, 1, 100] } }).catch(() => null);
+  // a hat has no words, so no place either
+  await f.apply('hat/crown', { set: { color: null, at: [1, 1, 100] } }).catch(() => null);
   assert.deepEqual(seen.calls.at(-1)[2].set, { color: null });
 });
 

@@ -535,7 +535,15 @@ public final class Sprays {
             Map.entry("spray_eye", new int[] {0xA02FF0, 0x1EF0C8, 0xFFFFFF}), Map.entry("spray_bigwave", new int[] {0x1AA8F8, 0xFFFFFF, 0xFF8A2A}),
             Map.entry("spray_wolf", new int[] {0x8A9ED0, 0x3A6AFF, 0xFFC21A}), Map.entry("spray_kitty", new int[] {0xFF8AC8, 0x1AB0F5, 0xFFF04A}),
             Map.entry("spray_duck", new int[] {0xFFD81E, 0x2AB8FF, 0xFF3F9A}), Map.entry("spray_lol", new int[] {0xFF7A3A, 0x1AC8FF, 0xFFE23A}),
-            Map.entry("spray_rip", new int[] {0xA6B0DC, 0x8A4AFF, 0x4AD84A}), Map.entry("spray_boom", new int[] {0xFFC21A, 0xF0301C, 0x3AC8FF}));
+            Map.entry("spray_rip", new int[] {0xA6B0DC, 0x8A4AFF, 0x4AD84A}), Map.entry("spray_boom", new int[] {0xFFC21A, 0xF0301C, 0x3AC8FF}),
+            Map.entry("spray_samurai", new int[] {0xFF4A3A, 0xFFC21A, 0x5A3AC8}), Map.entry("spray_dragonring", new int[] {0xD8203A, 0xFFC21A, 0x7A3AF0}),
+            Map.entry("spray_shark", new int[] {0x2A8AE8, 0xFF7A2A, 0xBFE8FF}), Map.entry("spray_fireskull", new int[] {0x2AA8FF, 0x7A4AFF, 0xFFC21A}),
+            Map.entry("spray_astronaut", new int[] {0x8A4AFF, 0xFF6AC8, 0xFF8A2A}), Map.entry("spray_robot", new int[] {0xFF9A2A, 0x1AE8D8, 0xF0301C}),
+            Map.entry("spray_stormwolf", new int[] {0x3A6AFF, 0xA86AFF, 0xFFE23A}), Map.entry("spray_can", new int[] {0x1AE8A0, 0xFF8A2A, 0xA84AFF}),
+            Map.entry("spray_dagger", new int[] {0xF0305A, 0x1AE8C8, 0xFFC21A}), Map.entry("spray_tntcube", new int[] {0xFF5A1A, 0xFFC21A, 0x2AC8FF}),
+            Map.entry("spray_mushking", new int[] {0xE8283A, 0x4AE05A, 0xFFD23A}), Map.entry("spray_catmask", new int[] {0xFF3F9A, 0x8AF03A, 0x6A4AE8}),
+            Map.entry("spray_diamondhand", new int[] {0x5AC8FF, 0xFF5AB0, 0xFFC21A}), Map.entry("spray_wow", new int[] {0xFF5A2A, 0x1AC8FF, 0x4AE05A}),
+            Map.entry("spray_koi", new int[] {0xFF7A2A, 0x2AA8FF, 0xFFC27A}));
 
     // ───────────── every tick ─────────────
 

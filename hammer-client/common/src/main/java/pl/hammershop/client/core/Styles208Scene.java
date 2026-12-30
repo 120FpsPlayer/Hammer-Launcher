@@ -114,7 +114,7 @@ public final class Styles208Scene {
             default -> stage.begin(w, h, yaw, pitch, side);
         }
         float strong = spec == null || !thing.glows() ? 0 : spec.glow() / 100f;
-        if (strong <= 0 && mark != null && mark.glows()) return stage.finish(mark.glow(), 0.9f, Math.round(side * 0.20f));
+        if (strong <= 0 && mark != null && mark.glows()) return stage.finish(mark.light((long) (time * 1000)), 0.9f * mark.strength((long) (time * 1000)), Math.round(side * 0.20f));
         if (spec != null && spec.moving()) strong *= 0.88f + 0.12f * (float) Math.sin(time * 2.6f);
         return stage.finish(spec == null ? 0 : spec.light(), strong, Math.round(side * 0.20f));
     }
@@ -162,14 +162,14 @@ public final class Styles208Scene {
             if (!styled && mark != null && mark.colored()) px = ForgeColor.apply(px, mark.color());
             stage.quads(l.quads(), at, px, p.w(), p.h(), 0, p.h(), l.glow() ? 1 : bright, 0, 1);
         }
-        if (mark == null || mark.text() == null) return;
-        ItemMesh.Letters letters = ItemMesh.letters(Styles208Things.slotOf(thing.id()), mark.text(), mark.at());
-        Platform.Raw font = letters == null ? null : fonts.computeIfAbsent(letters.texture(), k -> textures.file("hammerclient:textures/" + k + ".png"));
-        if (font == null) return;
-        // (the inks of the game's own drawing – HeldLook)
-        int ink = mark.glows() ? mark.glow() : mark.colored() ? mark.color() : 0xFFE9A6;
-        stage.quads(letters.edge(), at, font.argb(), font.w(), font.h(), 0, font.h(), 1, 0xFF000000 | Styles208Paint.mix(ink, 0x000000, 0.72f), 0.85f);
-        stage.quads(letters.quads(), at, font.argb(), font.w(), font.h(), 0, font.h(), 1, 0xFF000000 | Styles208Paint.mix(ink, 0xFFFFFF, 0.78f), 1);
+        if (mark == null) return;
+        for (Forge.Word word : mark.words()) {
+            ItemMesh.Letters letters = ItemMesh.letters(Styles208Things.slotOf(thing.id()), word, mark.font());
+            Platform.Raw font = letters == null ? null : fonts.computeIfAbsent(letters.texture(), k -> textures.file("hammerclient:textures/" + k + ".png"));
+            if (font == null) continue;
+            stage.quads(letters.edge(), at, font.argb(), font.w(), font.h(), 0, font.h(), 1, 0xFF000000 | mark.rim((long) (time * 1000)), 0.85f);
+            stage.quads(letters.quads(), at, font.argb(), font.w(), font.h(), 0, font.h(), 1, 0xFF000000 | mark.letters((long) (time * 1000)), 1);
+        }
     }
 
     private final Map<String, Platform.Raw> fonts = new HashMap<>();

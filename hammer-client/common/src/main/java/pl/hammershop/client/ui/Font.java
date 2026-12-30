@@ -57,6 +57,13 @@ public enum Font {
         return n;
     }
 
+    private static final Map<String, Atlas> FORGE = new HashMap<>();
+
+    /** The letters of an engraving or a pet's name: one of the forge's fonts (core/Forge FONTS), our plain ones for null. A capital is as tall in every one. */
+    public static Atlas forge(String font) {
+        return font == null ? BOLD.atlas(72) : FORGE.computeIfAbsent(font, f -> Atlas.load("forge_" + f));
+    }
+
     public static final class Atlas {
         public final String texture;
         public final int size;

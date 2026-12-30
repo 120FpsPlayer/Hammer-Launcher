@@ -195,12 +195,14 @@ public final class TitleRenderer {
         return Cosmetics.nameLift((float) peak(player, player == Minecraft.getInstance().player));
     }
 
-    /** How high the hat and the halo this player wears reach over the neck (none under a helmet). */
+    /** How high the hat, the mask and the halo this player wears reach over the neck (none under a helmet). */
     private static double peak(AbstractClientPlayer player, boolean self) {
         Cosmetics.Look look = Capes.look(self ? player.getStringUUID() : FabricPlatform.accountOf(player), self);
-        if (look == null || look.hat() == null && look.halo() == null) return 0;
+        String face = look == null ? null : look.worn(Cosmetics.FACE);
+        if (look == null || look.hat() == null && look.halo() == null && face == null) return 0;
         boolean bare = player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD).isEmpty();
-        return Cosmetics.peak(bare && look.hat() != null ? Cosmetics.item(Cosmetics.HAT, look.hat()) : null, look.halo() == null ? null : Cosmetics.item(Cosmetics.HALO, look.halo()));
+        Cosmetics.Item over = !bare ? null : Cosmetics.higher(look.hat() == null ? null : Cosmetics.item(Cosmetics.HAT, look.hat()), face == null ? null : Cosmetics.item(Cosmetics.FACE, face));
+        return Cosmetics.peak(over, look.halo() == null ? null : Cosmetics.item(Cosmetics.HALO, look.halo()));
     }
 
     /** The four corners of every quad, from the plane of the picture into the world (relative to the camera). */

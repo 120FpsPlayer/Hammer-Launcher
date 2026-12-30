@@ -20,7 +20,7 @@ public final class Fx {
 
     /** Particle shapes. */
     public static final byte SPECK = 0, STAR = 1, STREAK = 2, SLASH = 3, HEART = 4, NOTE = 5, FLAKE = 6, CARD = 7, COIN = 8, CONFETTI = 9,
-            PIXEL = 10, ORB = 11, ZAP = 12, PETAL = 13, RINGLET = 14;
+            PIXEL = 10, ORB = 11, ZAP = 12, PETAL = 13, RINGLET = 14, SPARK = 15, SKULL = 16, CROWN = 17, HAMMER = 18, SOUL = 19;
     /** Burst kinds. */
     public static final byte RING = 0, BOLT = 1, FLASH = 2, BEAM = 3;
     /** Ring styles ({@link #ring}): one ring, two, a shock wave with a low wall of light, a turning circle of runes. */
@@ -280,6 +280,14 @@ public final class Fx {
 
     static final int[] HEART_RUNS = runs(".XX.XX.", "XXXXXXX", "XXXXXXX", ".XXXXX.", "..XXX..", "...X...");
     static final int[] NOTE_RUNS = runs("...XXXX", "...X..X", "...X..X", "...X..X", ".XXX.XX", "XXXX.XX", ".XX....");
+    /** Little pictures like the note: a bolt, a skull, a crown, our hammer, a soul – from {@link #SPARK} on. */
+    private static final int[][] SIGN_RUNS = {
+            runs("...XXX.", "..XXX..", ".XXX...", "XXXXXX.", "..XXX..", ".XXX...", ".XX....", ".X....."),
+            runs(".XXXXX.", "XXXXXXX", "X..X..X", "X..X..X", "XXX.XXX", ".XXXXX.", ".X.X.X."),
+            runs("X..X..X", "X.XXX.X", "XXXXXXX", "XXXXXXX", ".XXXXX.", ".XXXXX."),
+            runs(".XXXX..", "XXXXXX.", "XXXXXXX", ".XXXX.X", "..XX...", "..XX...", "..XX...", "..XX..."),
+            runs("..X....", "..XX...", ".XXXX..", "XX.X.XX", "XX.X.XX", "XXXXXXX", ".XXXXX.", "..XXX.."),
+    };
     private static final int[][] SUIT_RUNS = {
             runs(".X.X.", "XXXXX", "XXXXX", ".XXX.", "..X.."), // hearts
             runs("..X..", ".XXX.", "XXXXX", ".XXX.", "..X.."), // diamonds
@@ -661,14 +669,14 @@ public final class Fx {
                 p.sprite(x + (p.rx * cos + p.ux * sin) * -px * 1.5f + (-p.rx * sin + p.ux * cos) * px * 1.5f, y + (p.ry * cos + p.uy * sin) * -px * 1.5f + (-p.ry * sin + p.uy * cos) * px * 1.5f,
                         z + (p.rz * cos + p.uz * sin) * -px * 1.5f + (-p.rz * sin + p.uz * cos) * px * 1.5f, px * 0.5f, px * 0.5f, sway, argb(0xFFFFFF, a * 0.85f));
             }
-            case NOTE -> {
+            case NOTE, SPARK, SKULL, CROWN, HAMMER, SOUL -> {
                 float a = fade(t, 0.12f, 0.4f);
                 float sway = (float) Math.sin(AGE[i] * 4f + SEED[i]) * 0.3f;
                 float cos = (float) Math.cos(sway), sin = (float) Math.sin(sway);
                 p.glow(x, y, z, size * 1.2f, rgb, a * 0.2f);
                 p.layer(1);
                 p.bitmap(x, y, z, p.rx * cos + p.ux * sin, p.ry * cos + p.uy * sin, p.rz * cos + p.uz * sin, -p.rx * sin + p.ux * cos, -p.ry * sin + p.uy * cos, -p.rz * sin + p.uz * cos,
-                        size / 5.5f, NOTE_RUNS, argb(rgb, a));
+                        size / 5.5f, SHAPE[i] == NOTE ? NOTE_RUNS : SIGN_RUNS[SHAPE[i] - SPARK], argb(rgb, a));
             }
             case FLAKE -> {
                 float a = fade(t, 0.1f, 0.4f);

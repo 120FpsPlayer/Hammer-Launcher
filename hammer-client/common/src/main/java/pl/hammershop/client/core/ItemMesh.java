@@ -191,7 +191,7 @@ public final class ItemMesh {
         out.add(new float[] {x0, y0, z0, u0, v0, nx, ny, nz, x1, y1, z1, u1, v1, nx, ny, nz, x2, y2, z2, u2, v2, nx, ny, nz, x3, y3, z3, u3, v3, nx, ny, nz});
     }
 
-    private static float[] join(List<float[]> quads) {
+    static float[] join(List<float[]> quads) {
         float[] out = new float[quads.size() * 4 * Cosmetics.STRIDE];
         int at = 0;
         for (float[] q : quads) {
@@ -390,12 +390,12 @@ public final class ItemMesh {
 
     private static final Map<String, Letters> LETTERS = new HashMap<>();
 
-    /** These letters on an item of this slot, or null (nothing to write, or a kind of item without a place for them). at: where, null for the usual place. */
-    public static Letters letters(String slot, String text, Forge.Place at) {
+    /** This engraving on an item of this slot, or null (nothing to write, or a kind of item without a place for it). font: its letters, null for the plain ones. */
+    public static Letters letters(String slot, Forge.Word word, String font) {
         float[] place = PLACES.get(slot);
-        if (place == null || text == null || text.isEmpty()) return null;
+        if (place == null || word == null || word.text().isEmpty()) return null;
         if (LETTERS.size() > 256) LETTERS.clear();
-        return LETTERS.computeIfAbsent(slot + ' ' + at + ' ' + text, k -> lay(place, text, at));
+        return LETTERS.computeIfAbsent(slot + ' ' + font + ' ' + word.at() + ' ' + word.text(), k -> lay(place, word.text(), word.at(), Font.forge(font)));
     }
 
     /** The middle of the words and how big they are drawn: {x, y, scale}. They move only as far as they still lie on the thing – long words less than short ones. */
@@ -408,8 +408,7 @@ public final class ItemMesh {
         return new float[] {(float) (p[0] + a * Math.cos(turn) - b * Math.sin(turn)), (float) (p[1] + a * Math.sin(turn) + b * Math.cos(turn)), scale};
     }
 
-    private static Letters lay(float[] at, String text, Forge.Place chosen) {
-        Font.Atlas a = Font.BOLD.atlas(72);
+    private static Letters lay(float[] at, String text, Forge.Place chosen, Font.Atlas a) {
         float k = at[4] / (a.ascent + a.descent) * 1.25f;
         float[] where = place(at, chosen, a.width(text) * k);
         k *= where[2];

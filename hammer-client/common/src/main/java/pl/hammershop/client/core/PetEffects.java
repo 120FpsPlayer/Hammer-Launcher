@@ -17,6 +17,8 @@ public final class PetEffects {
     private static final int[] HONEY = {0xFFD43B, 0xFFE98A, 0x3A2A12};
     private static final int[] LEAVES = {0x9BD85C, 0xD8B06A, 0x6FA83C};
     private static final int[] TROPIC = {0xFF4B4B, 0xFFD43B, 0x3BA8FF, 0x5CE07A};
+    private static final int[] CRYSTAL = {0x8FE9FF, 0x5AB8FF, 0xDDFBFF, 0xA89CFF};
+    private static final int[] GLOOM = {0xFF6AD5, 0xB06BFF, 0x7A45E0, 0xFFC2F2};
 
     private static final int[] FIRE = {0xFFE08A, 0xFFA52E, 0xFF6A14, 0xFFD15A};
     private static final int[] FROST = {0xE8FBFF, 0x9FDCFF, 0xFFFFFF, 0xFFB3D4};
@@ -166,10 +168,12 @@ public final class PetEffects {
                 int[] colors = switch (p.id) {
                     case "unicorn" -> RAINBOW;
                     case "slime", "frog" -> SLIME;
-                    case "jellyfish", "axolotl", "s3jelly" -> SEA;
+                    case "jellyfish", "octopus", "axolotl", "s3jelly" -> SEA;
                     case "ufo" -> SAUCER;
                     case "bee" -> HONEY;
-                    case "turtle", "hedgehog", "panda" -> LEAVES;
+                    case "turtle", "hedgehog", "panda", "redpanda" -> LEAVES;
+                    case "bluephoenix", "golem" -> CRYSTAL;
+                    case "gloomling" -> GLOOM;
                     case "parrot" -> TROPIC;
                     default -> GOLD;
                 };

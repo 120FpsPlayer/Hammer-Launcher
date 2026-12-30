@@ -465,7 +465,7 @@ test('Hammer AI: the running editions in „sklep”, and the whole answer stays
   const state = panelState({ currency: () => 'pln' }, { full: true }).sklep;
   assert.match(state.limitowane, /^Skrzydła: Galaktyczne do /);
   assert.match(state.limitowane, /i \d+ innych?$/);
-  assert.ok(JSON.stringify(state).length < 6000, String(JSON.stringify(state).length));
+  assert.ok(JSON.stringify({ sklep: state }).length < require('../src/web/agentmore').SHOP_LIMIT, String(JSON.stringify(state).length));
   reset();
   assert.equal(panelState({ currency: () => 'pln' }, { full: true }).sklep.limitowane, undefined);
 });

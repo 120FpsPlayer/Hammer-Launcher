@@ -67,6 +67,8 @@
     point: ['Tam!', 'point'], dab: ['Dab', 'bolt'], floss: ['Floss', 'walk'], robot: ['Robot', 'robot'], guitar: ['Gitara', 'guitar'], zombie: ['Zombie', 'ghost'],
     salute: ['Salut', 'medal'], tpose: ['T-pose', 'person'], laugh: ['Beka', 'laugh'], cry: ['Płacz', 'cry'], kick: ['Kopniak', 'ball'], think: ['Hmm…', 'bulb'],
     boxing: ['Boks', 'fist'], jacks: ['Pajacyki', 'reach'], chicken: ['Kurczak', 'bird'],
+    backflip: ['Salto w tył', 'refresh'], breakdance: ['Breakdance', 'music'], hero: ['Superbohater', 'bolt'], meditate: ['Medytacja', 'moon'], dj: ['DJ', 'volume'],
+    rich: ['Deszcz monet', 'coins'], trophy: ['Zwycięstwo', 'crown'], boom: ['Wybuch', 'fire'], magic: ['Magik', 'hat-wizard'],
     hug: ['Przytulas', 'heart'], duodance: ['Taniec we dwoje', 'music'],
     // of a season („Sezon”): won, not sold
     s1forging: ['Kucie', 'hammer'], s2skate: ['Jazda na lodzie', 'run'], s3swim: ['Pływanie', 'person'],
@@ -87,6 +89,7 @@
     spray_crown: 'Korona', spray_flame: 'Płomień', spray_skull: 'Czaszka', spray_dragon: 'Smok', spray_heart: 'Serce', spray_bolt: 'Błyskawica', spray_swords: 'Skrzyżowane miecze',
     spray_ghost: 'Duch', spray_alien: 'Kosmita', spray_rocket: 'Rakieta', spray_pizza: 'Pizza', spray_rose: 'Róża', spray_eye: 'Oko', spray_bigwave: 'Wielka fala', spray_wolf: 'Wilk',
     spray_kitty: 'Kotek', spray_duck: 'Kaczka', spray_lol: 'LOL', spray_rip: 'RIP', spray_boom: 'BUM!',
+    spray_samurai: 'Samuraj', spray_dragonring: 'Smoczy krąg', spray_shark: 'Rekin ze ściany', spray_fireskull: 'Płonąca czaszka', spray_astronaut: 'Kosmiczne słodycze', spray_robot: 'Zbuntowany robot', spray_stormwolf: 'Burzowy wilk', spray_can: 'Szalona puszka', spray_dagger: 'Róża i sztylet', spray_tntcube: 'Zaraz wybuchnie', spray_mushking: 'Król grzybów', spray_catmask: 'Zamaskowany kot', spray_diamondhand: 'Diamentowa dłoń', spray_wow: 'WOW', spray_koi: 'Karp koi',
     spray_s1phoenix: 'Feniks w ogniu', spray_s1forge: 'Herb kuźni', spray_s2heart: 'Serce w lodzie', spray_s2wolf: 'Biały wilk', spray_s3kraken: 'Kraken', spray_s3shell: 'Perła w muszli',
   };
   const FRESH_MS = 60_000;
@@ -1194,7 +1197,7 @@
     const lent = inPlusOf(e, st);
     const badges = [
       e.deal ? h('span.shop-badge.deal.fx-beat', `−${st.deal?.percent ?? 0}%`) : null,
-      editionState(e) ? lim.badge() : null,
+      editionState(e) ? lim.badge() : HS.fresh.is(e.key) ? h('span.shop-badge.new', 'Nowe') : null,
       e.season ? h('span.shop-badge.og', { title: `Nagroda z sezonu „${e.seasonName ?? e.season}”` }, icon('gem'), `OG · Sezon ${e.season}`) : e.og ? h('span.shop-badge.og', icon('gem'), 'OG') : null,
       e.moving || (cosInfo(e.kind, e.id)?.frames ?? 1) > 1 ? h('span.shop-badge.move', 'Ruchoma') : null,
       e.left != null && !e.owned && e.left <= 20 ? h('span.shop-badge.left', e.left ? `Zostało ${e.left}` : 'Wyprzedane') : null,
@@ -1242,13 +1245,13 @@
       const all = shelves(st);
       const kinds = ORDER.filter((k) => all.some((e) => shelfOf(e.kind) === k));
       const og = all.filter((e) => e.season);
-      const tabs = [['all', 'Wszystko', 'store'], ...(limitedNow().length ? [['limited', KINDS.limited[1], 'clock']] : []), ...(og.length ? [['og', 'OG z sezonów', 'gem']] : []), ...kinds.map((k) => [k, KINDS[k][1], KINDS[k][2]])];
+      const tabs = [['all', 'Wszystko', 'store'], ...(all.some((e) => HS.fresh.is(e.key)) ? [['new', 'Nowe rzeczy', 'sparkles']] : []), ...(limitedNow().length ? [['limited', KINDS.limited[1], 'clock']] : []), ...(og.length ? [['og', 'OG z sezonów', 'gem']] : []), ...kinds.map((k) => [k, KINDS[k][1], KINDS[k][2]])];
       if (!tabs.some((t) => t[0] === tab)) tab = 'all';
-      const onTab = (e, id) => (id === 'all' ? true : id === 'limited' ? editionState(e) === 'runs' : id === 'og' ? Boolean(e.season) : shelfOf(e.kind) === id);
+      const onTab = (e, id) => (id === 'all' ? true : id === 'new' ? HS.fresh.is(e.key) : id === 'limited' ? editionState(e) === 'runs' : id === 'og' ? Boolean(e.season) : shelfOf(e.kind) === id);
       const words = HS.plain(query);
       const list = (words ? all.filter((e) => HS.plain(`${nameText(e)} ${kindLabel(e)}`).includes(words)) : tab === 'limited' ? limitedNow() : all.filter((e) => onTab(e, tab)))
         .filter((e) => !missingOnly || !e.owned)
-        .sort((a, b) => (tab === 'cape' ? Number(isMaker(b)) - Number(isMaker(a)) : 0));
+        .sort((a, b) => (tab === 'cape' ? Number(isMaker(b)) - Number(isMaker(a)) : 0) || Number(HS.fresh.is(b.key)) - Number(HS.fresh.is(a.key)));
       const at = panel.dataset.tab === `${tab}|${words}` ? scroll.scrollTop : 0;
       if (!at) shown = 60;
       panel.dataset.tab = `${tab}|${words}`;

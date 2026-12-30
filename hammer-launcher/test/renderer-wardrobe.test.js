@@ -533,8 +533,9 @@ ui('Sklep: four tabs; Witryna with the day\'s deal on the player\'s own figure, 
     // the whole catalogue behind one button
     await page.locator('.shop-all').click();
     await until(() => document.querySelectorAll('.shop-item').length === 60);
+    const sold = (slot) => COSMETICS.filter((c) => c.slot === slot && !c.season).length;
     const counts = await page.locator('.shop-tab').evaluateAll((els) => Object.fromEntries(els.map((el) => [el.dataset.tab, el.querySelector('i')?.textContent ?? ''])));
-    assert.deepEqual([counts.clothes, counts.gear, counts.aura, counts.hat, counts.pet, counts.wings, counts.halo, counts.trail], ['64', '36', '12', '32', '25', '15', '12', '16']);
+    assert.deepEqual([counts.clothes, counts.gear, counts.aura, counts.hat, counts.pet, counts.wings, counts.halo, counts.trail], [...[['shirt', 'pants', 'shoes', 'hands'], ['face', 'neck', 'back']].map((slots) => slots.reduce((n, slot) => n + sold(slot), 0)), ...['aura', 'hat', 'pet', 'wings', 'halo', 'trail'].map(sold)].map(String));
     assert.equal(counts.limited ?? counts.og ?? null, null, 'nothing limited, nothing from a past season: no such tabs');
     // scrolled to the end every thing is there
     await page.locator('.shop-scroll').evaluate(async (el, all) => {
@@ -551,7 +552,7 @@ ui('Sklep: four tabs; Witryna with the day\'s deal on the player\'s own figure, 
     await until(() => document.querySelector('.shop-item[data-key="title/title_ninja"] .shop-plusprice b')?.textContent === '100');
     // the search goes over every shelf
     await page.locator('.shop-panel .wd-search-input').fill('smocz');
-    await until(() => document.querySelector('.shop-item[data-key="wings/dragon"]') && document.querySelectorAll('.shop-item').length < 8);
+    await until(() => document.querySelector('.shop-item[data-key="wings/dragon"]') && document.querySelectorAll('.shop-item').length < 16);
     assert.equal(await page.locator('.shop-tab.on').count(), 0);
     // bought: „Twoje”, hidden by „Ukryj kupione”
     await page.locator('.shop-item[data-key="wings/dragon"]').click();
@@ -893,7 +894,10 @@ ui('Przekuwanie: before and after on two figures, live; paid once per extra, the
     await until(() => document.querySelectorAll('.rf-figure.figured').length === 2);
     assert.match(await page.locator('.rf-pick').innerText(), /Smocze skrzydła[\s\S]*Na próbę/);
     assert.match(await page.locator('.rf-go').innerText(), /Najpierw kup tę rzecz\s*700/);
-    assert.equal(await page.locator('.rf-extra.x-text.off').count(), 1, 'a word only on what is held in the hand');
+    assert.equal(await page.locator('.rf-extra.x-text.off').count(), 0, 'a word on wings too');
+    await page.evaluate(() => HS.reforgeUi.open('hat/crown'));
+    await until(() => /Korona/.test(document.querySelector('.rf-pick').textContent));
+    assert.match(await page.locator('.rf-extra.x-text.off').innerText(), /na skrzydłach i przedmiotach w ręce/, '… and on nothing else one wears');
     await page.evaluate(async () => { window.__wallet({ hammers: 900 }); await window.hs.hammers.buy('sword/sword_fire'); HS.bus.emit('codes'); });
     await page.locator('.rf-pick').click();
     await until(() => document.querySelectorAll('.rf-list .wd-tile').length === 1);
@@ -929,6 +933,81 @@ ui('Przekuwanie: before and after on two figures, live; paid once per extra, the
     // worn, it looks so in the Szafa too
     await page.evaluate(async () => { await window.hs.plus.setCosmetic('sword', 'sword_fire'); });
     assert.deepEqual(await page.evaluate(() => window.hs.reforge.worn()), { sword: { color: 'ff5cc8', specks: 'snow', text: 'Mistrz' } });
+  });
+});
+
+ui('Przekuwanie: a second engraving, letters and their colour, what the glow does – each paid once; „Cofnij”; ready designs, „Losuj”; a design under a code goes to another thing and is paid for', async () => {
+  await withLauncher({}, async ({ page, until }) => {
+    await page.evaluate(async () => { window.__wallet({ hammers: 3000 }); for (const k of ['sword/sword_fire', 'bow/bow_ice', 'hat/crown']) await window.hs.hammers.buy(k); HS.bus.emit('codes'); HS.reforgeUi.open('sword/sword_fire'); });
+    await until(() => /Ognisty miecz/.test(document.querySelector('.rf-pick')?.textContent ?? '') && !document.querySelector('.rf-word').disabled);
+    const cost = (n) => until((want) => new RegExp(`Przekuj za\\s*${want}$`).test(document.querySelector('.rf-go').innerText.trim()), n);
+    assert.ok(await page.locator('[data-pulse="breath"]').isDisabled() && await page.locator('[data-say="text2"]').isDisabled(), 'an effect needs a glow, a second engraving a first one');
+    await page.locator('.x-glow [data-color="ffc83a"]').click();
+    await page.locator('[data-pulse="rainbow"]').click();
+    await cost(175);
+    await page.locator('.rf-word').fill('GG');
+    await page.locator('[data-say="text2"]').click();
+    await page.locator('.rf-word').fill('PRO');
+    await cost(300);
+    assert.match(await page.locator('.rf-plate.right').innerText(), /Twoje: blask, 2 napisy/);
+    // the window with the letters: a font for all of them, their colour for nothing, the place of this one
+    await page.locator('.rf-where').click();
+    await until(() => document.querySelector('.rf-place-view.figured'));
+    assert.equal(await page.locator('.rf-place .rf-font').count(), 9);
+    await page.locator('.rf-place [data-font="gothic"]').click();
+    await page.locator('.rf-place [data-ink="ff3b46"]').click();
+    await cost(350);
+    assert.deepEqual(await page.locator('.rf-slide input').evaluateAll((i) => i.map((x) => x.value)), ['100', '0', '45'], 'beside the first one, smaller');
+    assert.ok(await page.evaluate(() => document.fonts.check("20px 'Hammer Forge gothic'", 'Żó')), 'written in its own letters');
+    await page.locator('.rf-place footer .btn.primary').click();
+    // taken back step by step: the colour, the font
+    await page.locator('.rf-back').click();
+    await page.locator('.rf-back').click();
+    await cost(300);
+    await page.locator('.rf-where').click();
+    await page.locator('.rf-place [data-font="comic"]').click();
+    await page.keyboard.press('Escape');
+    await cost(350);
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/przekuwanie-2.png` });
+    await page.locator('.rf-go').click();
+    await until(() => document.querySelectorAll('.rf-extra .chip.ok').length === 3); // the glow, its effect, the second engraving
+    const made = await page.evaluate(async () => (await window.hs.reforge.state()).things['sword/sword_fire']);
+    assert.deepEqual([[...made.has].sort(), made.glow, made.pulse, made.text, made.text2, made.at2, made.ink ?? null], [['font', 'glow', 'pulse', 'text', 'text2'], 'ffc83a', 'rainbow', 'GG', 'PRO', [100, 0, 45], null]);
+    await until(() => document.querySelector('.rf-go').disabled);
+    // its design as a code …
+    await page.locator('.rf-book').click();
+    await page.locator('.rf-designs .btn.primary').click();
+    const code = await page.locator('.rf-made code').innerText();
+    assert.match(code, /^KU-/);
+    await fits(page, 'Projekty');
+    // … typed in on a bow: seen at once, paid for like anywhere; on a hat without the words
+    await page.evaluate(() => HS.reforgeUi.open('bow/bow_ice'));
+    await until(() => /Lodowy łuk/.test(document.querySelector('.rf-pick').textContent));
+    await page.locator('.rf-book').click();
+    await page.locator('.rf-code').fill(code.toLowerCase());
+    await page.locator('.rf-typed .btn').click();
+    await cost(350);
+    assert.equal(await page.locator('.rf-word').inputValue(), 'GG');
+    await page.locator('.rf-code').fill('KU-0000-0000');
+    await page.locator('.rf-typed .btn').click();
+    await until(() => [...document.querySelectorAll('.toast')].some((t) => t.textContent.includes('Nie ma takiego kodu projektu')));
+    await page.evaluate(() => HS.reforgeUi.open('hat/crown'));
+    await until(() => /Korona/.test(document.querySelector('.rf-pick').textContent));
+    await page.locator('.rf-book').click();
+    await page.locator('.rf-code').fill(code);
+    await page.locator('.rf-typed .btn').click();
+    await cost(175);
+    await until(() => [...document.querySelectorAll('.toast')].some((t) => t.textContent.includes('nie ma miejsca na: napis')));
+    // a ready design, a look by chance: only tried on
+    await page.locator('[data-design="Burza"]').click();
+    await cost(425);
+    assert.equal(await page.locator('.rf-design.on').count(), 1);
+    const before = await page.evaluate(async () => (await window.hs.hammers.state()).hammers);
+    await page.locator('.rf-luck').click();
+    await until(() => document.querySelector('.x-specks .rf-speck.on[data-speck]'));
+    assert.equal(await page.evaluate(async () => (await window.hs.hammers.state()).hammers), before);
+    await page.keyboard.press('Escape');
+    await until(() => document.querySelector('.rf-designs').hidden);
   });
 });
 

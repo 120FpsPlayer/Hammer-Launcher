@@ -71,12 +71,18 @@ public final class ForgeSpecks {
             case "leaves" -> 0x7BD64A;
             case "notes" -> 0xB98CFF;
             case "embers" -> 0xFF7A1A;
+            case "petals" -> 0xFF9CCB;
+            case "bolts" -> 0x8FD0FF;
+            case "skulls" -> 0xE8E2D4;
+            case "crowns" -> 0xFFC93C;
+            case "hammers" -> 0xFF9A3C;
+            case "souls" -> 0x5CF0E0;
             default -> 0xFFC24A;
         };
     }
 
     private static void spawn(Forge.Mark mark, double x, double y, double z, float size, Random r) {
-        int c = mark.glow() >= 0 ? mark.glow() : mark.color() >= 0 ? mark.color() : own(mark.specks()), light = Fx.mix(c, 0xFFFFFF, 0.55f);
+        int c = mark.glow() >= 0 ? mark.light(System.currentTimeMillis()) : mark.color() >= 0 ? mark.color() : own(mark.specks()), light = Fx.mix(c, 0xFFFFFF, 0.55f);
         double dx = spread(r) * 0.10 * size, dz = spread(r) * 0.10 * size;
         int p;
         switch (mark.specks()) {
@@ -107,6 +113,23 @@ public final class ForgeSpecks {
             case "embers" -> {
                 p = Fx.spawn(Fx.SPECK, x, y, z, dx * 1.6, (0.45 + 0.3 * r.nextDouble()) * size, dz * 1.6, (0.045f + r.nextFloat() * 0.035f) * size, 1.1f, light, c);
                 Fx.tune(p, -0.25f, 0.5f, 0, -0.8f);
+            }
+            case "petals" -> {
+                p = Fx.spawn(Fx.PETAL, x, y, z, dx * 3, -0.20 * size, dz * 3, (0.085f + r.nextFloat() * 0.03f) * size, 1.9f, light, c);
+                Fx.tune(p, 0.05f, 0.5f, 2.0f, -0.1f);
+            }
+            case "bolts" -> {
+                p = Fx.spawn(Fx.SPARK, x, y, z, dx * 1.5, 0.16 * size, dz * 1.5, (0.095f + r.nextFloat() * 0.035f) * size, 0.55f, 0xFFFFFF, c);
+                Fx.tune(p, 0, 0.6f, 0, 0.1f);
+            }
+            case "skulls", "crowns", "hammers" -> {
+                byte sign = mark.specks().equals("skulls") ? Fx.SKULL : mark.specks().equals("crowns") ? Fx.CROWN : Fx.HAMMER;
+                p = Fx.spawn(sign, x, y, z, dx, 0.30 * size, dz, (0.085f + r.nextFloat() * 0.03f) * size, 1.3f, light, c);
+                Fx.tune(p, 0, 0.5f, 0, 0);
+            }
+            case "souls" -> {
+                p = Fx.spawn(Fx.SOUL, x, y, z, dx * 1.4, 0.46 * size, dz * 1.4, (0.085f + r.nextFloat() * 0.035f) * size, 1.6f, light, c);
+                Fx.tune(p, -0.1f, 0.6f, 0, -0.3f);
             }
             default -> {
                 p = Fx.spawn(Fx.SPECK, x, y, z, dx * 5, (0.5 + 0.5 * r.nextDouble()) * size, dz * 5, (0.04f + r.nextFloat() * 0.03f) * size, 0.75f, 0xFFFFFF, c);

@@ -127,7 +127,7 @@
  *   PUT    shop/packs            (owner – it is money) { packs: [{ hammers, price, badge? }] } → { packs } ([]: the standard ones) – edited in the Hammer+ tab
  *   PUT    shop/settings         (owner) { daily?, deal?, dealPick? { key | null (random), today }, kinds? { kind: price }
  *                                  (the panel no longer sends them), items? { key: price | 0 | null }, plus?, plusPercent?,
- *                                  reforge? { on, color, glow, specks, text } („Przekuwanie” – src/web/reforge.js) }
+ *                                  reforge? { on, <extra>: price } („Przekuwanie” – src/web/reforge.js) }
  *   PUT    shop/limited          (owner) „Edycje limitowane” (src/web/limited.js): { key, from (ms | null – od zaraz), until
  *                                  (ms), outOfPlus? (take it out of the Hammer+ set) } | { key, end: true } | { key,
  *                                  clear: true } → { change, row, outOfPlus, … GET shop }; 409 with inPlus: true while it is in
@@ -215,6 +215,7 @@ const contests = require('./contests');
 const contact = () => require('./contact'); // (it uses line / block from this file)
 const codes = require('./codes');
 const shop = require('./shop'); // „Sklep” – młotki
+const reforge = require('./reforge'); // „Przekuwanie”
 const limited = require('./limited'); // „Edycja limitowana”: until when a thing can be got
 const giveawayRewardsLib = require('../features/giveawayrewards'); // the giveaway prize picker and its labels
 const giftcodes = require('./giftcodes'); // „Kod-prezent” – młotki, Hammer+ and looks in one code
@@ -1483,7 +1484,7 @@ async function api(req, res, url, h) {
         body.supportPercent !== undefined || body.supportDays !== undefined ? (saved.supportPercent ? `Wspieraj twórcę: ${saved.supportPercent}% dla twórcy przez ${saved.supportDays} dni` : 'Wspieraj twórcę wyłączone') : null,
         body.giftPlus !== undefined ? `prezenty dla znajomych: ${saved.giftPlus ? 'ze zniżką z Hammer+' : 'pełna cena'}` : null,
         body.plus && Object.keys(body.plus).length ? `w Hammer+: ${saved.things.filter((t) => t.plus).length} z ${saved.things.length} rzeczy` : null,
-        body.reforge !== undefined ? (saved.reforge.on ? `przekuwanie: kolor ${saved.reforge.color} 🔨, blask ${saved.reforge.glow} 🔨, cząsteczki ${saved.reforge.specks} 🔨, napis ${saved.reforge.text} 🔨, imię zwierzaka ${saved.reforge.name} 🔨` : 'przekuwanie wyłączone') : null,
+        body.reforge !== undefined ? (saved.reforge.on ? `przekuwanie: ${reforge.pricesLine(saved.reforge, ' 🔨')}` : 'przekuwanie wyłączone') : null,
       ].filter(Boolean);
       await log(`🔨 Sklep launchera – ${parts.join(' · ') || 'ustawienia zapisane'}`, { coin: true });
       return h.send(res, 200, saved);

@@ -455,7 +455,7 @@ class SpraysTest {
 
     @Test
     void everyPictureIsThere() throws Exception {
-        assertEquals(24, Styles.SPRAYS.size());
+        assertEquals(39, Styles.SPRAYS.size());
         for (String id : Styles.SPRAYS) {
             BufferedImage t = ImageIO.read(SpraysTest.class.getResourceAsStream("/assets/hammerclient/textures/sprays/" + id + ".png"));
             assertEquals(256, t.getWidth(), id);

@@ -52,7 +52,8 @@ class PetTricksTest {
     @Test
     void everyPetHasEveryTrickAndComesBackToItself() {
         List<Cosmetics.Item> pets = pets();
-        assertEquals(28, pets.size(), "three of them from the seasons");
+        assertEquals(3, pets.stream().filter(p -> p.season > 0).count(), "three of them from the seasons");
+        assertTrue(pets.size() > 30, pets.size() + " pets");
         float[] f = new float[PetMoves.SIZE];
         for (Cosmetics.Item item : pets) {
             PetMoves.Build build = new PetMoves.Build(item);
