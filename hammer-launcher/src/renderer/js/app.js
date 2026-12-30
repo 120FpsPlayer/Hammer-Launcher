@@ -386,6 +386,11 @@
   HS.setPlus = setPlus;
   api.on('plus:status', setPlus);
   // the website told what the account holds (seconds after a start, a game that ended…): the figures and an open Szafa follow
+  // „Wygląd menu w grze” picked in the game's panel: Ustawienia → Gra shows it too
+  api.on('menus:changed', async () => {
+    state.settings = await api.settings.get().catch(() => state.settings);
+    bus.emit('settings', state.settings);
+  });
   api.on('codes:changed', () => {
     bus.emit('looks');
     bus.emit('codes');

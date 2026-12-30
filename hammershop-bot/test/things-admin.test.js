@@ -46,7 +46,7 @@ const pw = playwright();
 /** Three players; one thing was given to everybody last week, an item on a code exists. */
 async function seed(now = Date.now()) {
   const d = webStore.shop(true);
-  for (const k of ['drops', 'titleRules', 'limited']) delete d[k];
+  for (const k of ['drops', 'titleRules', 'limited', 'welcome']) delete d[k];
   d.wallets = {};
   webStore.codes(true).items = [];
   const players = webStore.communityPart('players', () => ({}));
@@ -57,6 +57,8 @@ async function seed(now = Date.now()) {
   sessions.remember(MC.Bartek, 'Bartek', now - 25 * DAY);
   titles.forget();
   codes.addItem({ type: 'cosmetic', slot: 'cape', ref: 'galaxy', name: 'Peleryna premierowa', code: 'PREMIERA', og: true, maxPeople: 50, price: 400 }, OWNER.id);
+  const offers = require('../src/web/offers');
+  if (!offers.list().length) offers.add({ name: 'Pakiet startowy', price: 1500, billing: 'once', plus: 'days', plusDays: 45, hammers: 500, things: ['pet/duck'], active: false }, OWNER.id);
   await drops.create({ parts: [{ type: 'thing', key: 'pet/duck' }, { type: 'hammers', amount: 100 }], who: { type: 'all' }, name: 'Na dobry początek', until: now + 5 * DAY }, { by: OWNER.id, now: now - 7 * DAY });
 }
 
@@ -105,6 +107,38 @@ test('/admin → „Przedmioty” in a real browser at 1366 and 390 px', { skip:
     assert.equal(await page.locator('#things-players').textContent(), 'w launcherze: 3 osoby');
     assert.match(await page.locator('.things-drop').first().textContent(), /Na dobry początek.*Trwa.*100 🔨.*Zwierzak: Kaczuszka.*wszyscy gracze launchera · nowi gracze do .+dostało 3 osoby/s);
     await narrow('the tab');
+
+    // „Prezent na start”: a tab of its own – a switch, days of Hammer+, młotki, a thing, or a set taken from an offer
+    await openTab(page, 'nastart');
+    assert.equal(await page.locator('#nowi-state').textContent(), 'Wyłączony');
+    assert.equal(await page.locator('#things-give').isVisible(), false, 'nothing of „Daj graczom” beside it');
+    await page.locator('#nowi-on').check();
+    await page.locator('#nowi-save').click();
+    assert.match(await page.locator('#nowi-error').textContent(), /Wybierz, co dostaje nowy gracz/);
+    await page.locator('#nowi-offer').selectOption({ label: 'Pakiet startowy' });
+    assert.deepEqual([await page.locator('#nowi-plus').inputValue(), await page.locator('#nowi-hammers').inputValue(), await page.locator('#nowi-parts .things-chip').count()], ['45', '500', 3]);
+    await page.locator('#nowi-plus').selectOption('3');
+    await page.locator('#nowi-pick-open').click();
+    await page.locator('#nowi-pick-search').fill('korona');
+    await page.locator('#nowi-pick-list .gw-thing[data-key="hat/crown"]').click();
+    await page.locator('#nowi-text').fill('Miło, że jesteś! Baw się dobrze.');
+    assert.equal(await page.locator('#nowi-dirty').isVisible(), true);
+    await narrow('„Prezent na start”');
+    await shot('nastart', '#nowi-form');
+    await page.locator('#nowi-save').click();
+    await page.locator('#nowi-state', { hasText: 'Działa' }).waitFor();
+    assert.equal(await page.locator('#nowi-dirty').isVisible(), false);
+    assert.equal(await page.locator('#nowi-count').textContent(), 'Czeka na pierwszego nowego gracza.');
+    assert.deepEqual(webStore.shop().welcome.parts.map((x) => x.key ?? x.days ?? x.amount), [3, 500, 'pet/duck', 'hat/crown']);
+    // off again: the set waits
+    await page.locator('#nowi-on').uncheck();
+    await page.locator('#nowi-save').click();
+    await page.locator('#nowi-state', { hasText: 'Wyłączony' }).waitFor();
+    assert.equal(await page.locator('#nowi-parts .things-chip').count(), 4);
+    webStore.shop(true).drops.splice(0, 1); // (the list below starts with what was given before)
+    await page.reload();
+    await openTab(page, 'daj');
+    await page.locator('.things-drop').first().waitFor();
 
     // „Daj graczom”: nothing picked is said; the OG title and młotki for everybody, new players until a day
     await page.locator('#things-send').click();

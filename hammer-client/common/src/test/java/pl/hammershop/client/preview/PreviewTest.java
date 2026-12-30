@@ -58,6 +58,53 @@ class PreviewTest {
         g.gradient(0, g.height() * 6 / 10, g.width(), g.height(), 0xFF5E9E4A, 0xFF2F5E27);
     }
 
+    /** „Wygląd menu gry”: two pictures to pick from, at the top of the client's own settings. */
+    @Test
+    void menuStyles() throws Exception {
+        platform.inWorld = true;
+        Hammer.config().menusAt = 0;
+        shot("78-menu-look", ModMenuScreen.settings(), 1920, 1080, 3, true, 0, 0);
+        pl.hammershop.client.core.MenuStyle.pick("classic");
+        assertFalse(Hammer.config().serversScreen);
+        assertFalse(Hammer.config().pauseScreen);
+        assertTrue(Hammer.config().gameScreens);
+        shot("78-menu-look-classic", ModMenuScreen.settings(), 1366, 768, 2, true, 0, 0);
+        pl.hammershop.client.core.MenuStyle.one(() -> Hammer.config().serversScreen = true);
+        assertEquals("own", pl.hammershop.client.core.MenuStyle.current(Hammer.config()));
+        String told = java.nio.file.Files.readString(platform.configDir().resolve("hammerclient-menus.json"));
+        assertTrue(told.contains("\"style\":\"own\""), told);
+        pl.hammershop.client.core.MenuStyle.pick("hammer");
+    }
+
+    /** Pingi: the wheel, and marks in the world – near, far, at the edge of the screen. */
+    @Test
+    void pings() throws Exception {
+        platform.inWorld = true;
+        shot("79-pings-wheel", new pl.hammershop.client.screens.PingsScreen(), 1366, 768, 2, true, 341 + 60, 192 - 10);
+        for (Object[] m : new Object[][] {{"here", 3.0, -1.0, -12.0}, {"danger", -9.0, 2.0, -30.0}, {"loot", 60.0, 0.0, -4.0}}) {
+            platform.aimed = new double[] {platform.x() + (double) m[1], platform.y() + (double) m[2], platform.z() + (double) m[3]};
+            pl.hammershop.client.core.Pings.tick();
+            platform.pressed.add("ping");
+            platform.heldKeys.add("ping");
+            pl.hammershop.client.core.Pings.tick();
+            platform.heldKeys.remove("ping");
+            pl.hammershop.client.core.Pings.ping((String) m[0]);
+            pl.hammershop.client.core.Pings.tick();
+            Thread.sleep(470);
+        }
+        assertTrue(pl.hammershop.client.core.Pings.marks().size() >= 3);
+        Hammer.renderHud(new Java2DGfx(1366, 768, 2)); // (the field of view is known from the first frame on)
+        Java2DGfx g = new Java2DGfx(1366, 768, 2);
+        fakeWorld(g);
+        Hammer.renderHud(g);
+        g.save(new File(out, "79-pings-world.png"));
+        // out of the world: nothing of it stays for the next one
+        platform.inWorld = false;
+        pl.hammershop.client.core.Pings.tick();
+        assertEquals(0, pl.hammershop.client.core.Pings.marks().size());
+        platform.inWorld = true;
+    }
+
     @Test
     void mainMenu() throws Exception {
         platform.inWorld = false;
@@ -250,7 +297,8 @@ class PreviewTest {
         }
         // 101 + 9 effects and moods + the 13 of the „Wydajność” tab and the new HUDs + Graffiti and „Wejście z efektem” + „Tytuły nad nickiem”
         // + „Co teraz gra” and „Tekst piosenki” + „Wiadomości znajomych” + „Kuźnia stylów” + „Chód i poza” + „Licznik TNT”
-        assertEquals(123 + 2 + 1 + 2 + 1 + 1 + 1 + 1, Modules.ALL.size());
+        // + „Pingi” + „Nasycenie kolorów”
+        assertEquals(123 + 2 + 1 + 2 + 1 + 1 + 1 + 1 + 1 + 1, Modules.ALL.size());
     }
 
     @Test
@@ -392,6 +440,15 @@ class PreviewTest {
             }
         }
         assertEquals(files.get("en_us"), files.get("pl_pl"), "en_us.json and pl_pl.json have the same entries");
+        for (String lang : files.keySet()) {
+            // the same name twice: the later one wins without a word, and something else loses its text
+            var seen = new java.util.HashSet<String>();
+            try (var in = PreviewTest.class.getResourceAsStream("/assets/hammerclient/lang/" + lang + ".json")) {
+                for (var m = java.util.regex.Pattern.compile("(?m)^\\s*\"([^\"]+)\"\\s*:").matcher(new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8)); m.find(); ) assertTrue(seen.add(m.group(1)), lang + ": twice " + m.group(1));
+            }
+        }
+        var ids = new java.util.HashSet<String>();
+        for (var m : Modules.ALL) assertTrue(ids.add(m.id), "two modules with the id " + m.id);
         for (pl.hammershop.client.api.Keys k : pl.hammershop.client.api.Keys.values()) {
             assertTrue(files.get("en_us").contains("hammerclient.key." + k.id), "the panel's text of key " + k.id);
             assertTrue(files.get("en_us").contains(k.binding()), "the game's Controls text of key " + k.id);

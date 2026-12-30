@@ -124,6 +124,7 @@ public final class FabricPlatform implements Platform, Game {
             case REACTIONS -> InputConstants.KEY_Z;
             case SPRAY -> InputConstants.KEY_V;
             case CHAT -> InputConstants.KEY_N;
+            case PING -> InputConstants.KEY_X;
             default -> InputConstants.UNKNOWN.getValue();
         };
     }
@@ -251,8 +252,8 @@ public final class FabricPlatform implements Platform, Game {
         //#endif
     }
 
-    //#if MC >= 1.21.8
     private static int photoFilter;
+    //#if MC >= 1.21.8
     private static boolean photoFailed;
     //#endif
 
@@ -283,6 +284,14 @@ public final class FabricPlatform implements Platform, Game {
             photoFailed = true;
             pl.hammershop.client.core.Log.info("Photo filters turned off: " + e);
         }
+        //#else
+        // the same colours with a pass of our own (ColorPass)
+        if (!ready || Minecraft.getInstance().level == null) return;
+        String effect = pl.hammershop.client.core.ColorGrade.active();
+        if (effect != null) ColorPass.draw(pl.hammershop.client.core.ColorGrade.byName(effect));
+        int saturation = pl.hammershop.client.core.ColorGrade.saturation();
+        if (saturation != 100) ColorPass.draw(pl.hammershop.client.core.ColorGrade.saturation(saturation));
+        if (photoFilter > 0) ColorPass.draw(pl.hammershop.client.core.ColorGrade.of(pl.hammershop.client.core.PhotoMode.look(photoFilter)));
         //#endif
     }
 
@@ -294,7 +303,12 @@ public final class FabricPlatform implements Platform, Game {
      * filter – one small post effect per look and strength (ColorGrade).
      */
     private static void colorGradePass(Minecraft mc) {
-        String effect = pl.hammershop.client.core.ColorGrade.active();
+        gradeEffect(mc, pl.hammershop.client.core.ColorGrade.active());
+        int saturation = pl.hammershop.client.core.ColorGrade.saturation(); // „Nasycenie kolorów”, over the filter
+        if (saturation != 100) gradeEffect(mc, pl.hammershop.client.core.ColorGrade.satEffect(saturation));
+    }
+
+    private static void gradeEffect(Minecraft mc, String effect) {
         if (!ready || effect == null || gradeFailed || mc.level == null) return;
         net.minecraft.client.renderer.PostChain chain = mc.getShaderManager().getPostChain(
                 Identifier.fromNamespaceAndPath("hammerclient", effect), net.minecraft.client.renderer.LevelTargetBundle.MAIN_TARGETS);
@@ -2142,7 +2156,8 @@ public final class FabricPlatform implements Platform, Game {
         // the block outline's thickness is a setting of the game's own drawing only from 1.21.11 on (OutlineMixin)
         // motion blur needs post effects whose targets live from frame to frame (1.21.6 on)
         //#if MC < 1.21.8
-        if (feature == Feature.MOTION_BLUR || feature == Feature.PHOTO_FILTERS) return false;
+        if (feature == Feature.MOTION_BLUR) return false;
+        if (feature == Feature.PHOTO_FILTERS || feature == Feature.SATURATION) return ColorPass.works();
         //#else
         if (feature == Feature.PHOTO_FILTERS) return !photoFailed;
         //#endif
@@ -2399,14 +2414,35 @@ public final class FabricPlatform implements Platform, Game {
 
     @Override
     public void softSound(int kind) {
-        // 0 = a warning: one low, quiet note; 1 = the timer: a clear bell
-        var sound = kind == 1 ? SoundEvents.NOTE_BLOCK_BELL : SoundEvents.NOTE_BLOCK_BASS;
-        float pitch = kind == 1 ? 1.2F : 0.8F;
+        // 0 = a warning: one low, quiet note; 1 = the timer: a clear bell; 2 = a ping: a short bright drop
+        var sound = kind == 1 ? SoundEvents.NOTE_BLOCK_BELL : kind == 2 ? SoundEvents.NOTE_BLOCK_PLING : SoundEvents.NOTE_BLOCK_BASS;
+        float pitch = kind == 1 ? 1.2F : kind == 2 ? 1.75F : 0.8F;
         //#if MC >= 26.4
-        mc().getSoundManager().play(SimpleSoundInstance.forUI(sound, pitch, kind == 1 ? 0.7F : 0.45F));
+        mc().getSoundManager().play(SimpleSoundInstance.forUI(sound, pitch, kind == 1 ? 0.7F : kind == 2 ? 0.6F : 0.45F));
         //#else
         mc().getSoundManager().play(SimpleSoundInstance.forUI(sound, pitch));
         //#endif
+    }
+
+    @Override
+    public boolean aimBlock(double[] out, double reach) {
+        LocalPlayer me = player();
+        if (me == null || mc().level == null) return false;
+        net.minecraft.world.phys.Vec3 eye = me.getEyePosition(1.0F), way = me.getViewVector(1.0F);
+        // (what one can walk into: a ping is not caught by the grass and the flowers in front of it)
+        BlockHitResult hit = mc().level.clip(new net.minecraft.world.level.ClipContext(eye, eye.add(way.x * reach, way.y * reach, way.z * reach),
+            net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, me));
+        if (hit.getType() != HitResult.Type.BLOCK) return false;
+        out[0] = hit.getLocation().x;
+        out[1] = hit.getLocation().y;
+        out[2] = hit.getLocation().z;
+        return true;
+    }
+
+    @Override
+    public long worldHome() {
+        pl.hammershop.client.core.Sprays.World w = pl.hammershop.client.core.Sprays.world;
+        return w == null ? 0 : w.home();
     }
 
     @Override
@@ -2434,9 +2470,7 @@ public final class FabricPlatform implements Platform, Game {
 
     @Override
     public void photoFilter(int index) {
-        //#if MC >= 1.21.8
         photoFilter = Math.max(0, Math.min(pl.hammershop.client.core.PhotoMode.FILTERS.length - 1, index));
-        //#endif
     }
 
     @Override

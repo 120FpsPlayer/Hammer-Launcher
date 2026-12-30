@@ -4,6 +4,7 @@ import pl.hammershop.client.Hammer;
 import pl.hammershop.client.api.Keys;
 import pl.hammershop.client.api.Platform;
 import pl.hammershop.client.core.Config;
+import pl.hammershop.client.core.MenuStyle;
 import pl.hammershop.client.core.Skies;
 import pl.hammershop.client.module.HudModule;
 import pl.hammershop.client.module.Module;
@@ -759,6 +760,71 @@ public class ModMenuScreen extends UiScreen {
     }
 
     /** The accent colour of the client as a row of dots. */
+    /** „Wygląd menu gry”: our own screens, or the game's own arrangement in our look – two pictures, one click ({@link MenuStyle}). */
+    private float menuStyles(Ui ui, float x, float y, float w) {
+        Draw d = ui.d;
+        String now = MenuStyle.current(Hammer.config());
+        float gap = 8, cw = (w - gap) / 2f, ph = Math.min(92, cw * 0.5f), h = ph + 34;
+        for (int i = 0; i < 2; i++) {
+            String style = i == 0 ? MenuStyle.HAMMER : MenuStyle.CLASSIC;
+            float cx = x + i * (cw + gap);
+            boolean on = style.equals(now), hot = ui.hover(cx, y, cw, h);
+            float a = ui.hoverAnim("menus." + style, hot || on);
+            if (Glass.on()) Glass.tile(d, cx, y, cw, h, 8, a, on ? 0.6f : 0, 1);
+            else d.panel(cx, y, cw, h, 8, Draw.mix(Theme.CARD, Theme.CARD_HOVER, a), Draw.mix(Theme.LINE, Theme.accent(), a));
+            menuPicture(d, i == 0, cx + 6, y + 6, cw - 12, ph - 6);
+            d.text(Hammer.t("settings.menus." + style), cx + 9, y + ph + 5, 9, on ? Theme.accentLight() : Theme.TEXT, Font.BOLD);
+            d.text(d.ellipsis(Hammer.t("settings.menus." + style + ".sub"), cw - 18, 7, Font.MEDIUM), cx + 9, y + ph + 17.5f, 7, Theme.MUTED, Font.MEDIUM);
+            if (on) {
+                d.frame(cx, y, cw, h, 8, 1.2f, Theme.accent());
+                d.circle(cx + cw - 13, y + 13, 6.5f, Theme.accent());
+                d.check(cx + cw - 16.2f, y + 9.8f, 6.4f, Theme.INK);
+            }
+            if (ui.click(cx, y, cw, h) && !on) {
+                Hammer.platform().clickSound();
+                MenuStyle.pick(style);
+            }
+        }
+        if (MenuStyle.OWN.equals(now)) d.text(Hammer.t("settings.menus.own"), x + 2, y + h + 4, 7.5f, Theme.DIM, Font.MEDIUM);
+        return y + h + (MenuStyle.OWN.equals(now) ? 16 : 2);
+    }
+
+    /** The list of servers in small, as either look has it. */
+    private static void menuPicture(Draw d, boolean own, float x, float y, float w, float h) {
+        d.rgradient(x, y, w, h, 5, 0xFF2A1A10, 0xFF120B08);
+        d.glow(x + w * 0.72f, y + h * 0.9f, h * 0.7f, Draw.alpha(Theme.accent(), 0.22f));
+        int ink = 0xFFE9DDD0;
+        if (own) {
+            float list = w * 0.55f, row = (h - 22) / 3f;
+            for (int i = 0; i < 3; i++) {
+                float ry = y + 5 + i * (row + 2);
+                d.rrect(x + 5, ry, list, row, 3, 0x38FFFFFF);
+                d.rrect(x + 8, ry + 2.5f, row - 5, row - 5, 2, i == 0 ? Theme.accent() : i == 1 ? 0xFF5FD98C : 0xFF4FB4FF);
+                d.rrect(x + 8 + row, ry + row * 0.3f, list * 0.4f, 1.8f, 0.9f, ink);
+                d.rrect(x + 8 + row, ry + row * 0.62f, list * 0.28f, 1.4f, 0.7f, Draw.alpha(ink, 0.45f));
+            }
+            d.rrect(x + list + 10, y + 5, w - list - 15, h - 20, 4, 0x2EFFFFFF);
+            d.circle(x + list + 10 + (w - list - 15) / 2f, y + h * 0.34f, 5, Draw.alpha(Theme.accent(), 0.9f));
+            d.rrect(x + list + 10 + (w - list - 15) * 0.2f, y + h * 0.52f, (w - list - 15) * 0.6f, 1.8f, 0.9f, ink);
+            d.rrect(x + 5, y + h - 11, w * 0.24f, 7, 3, Theme.accent());
+            d.rrect(x + 8 + w * 0.24f, y + h - 11, w * 0.24f, 7, 3, 0x40FFFFFF);
+        } else {
+            float list = w * 0.6f, lx = x + (w - list) / 2f, pane = h - 24;
+            d.fill(x, y + 4, w, pane, 0x70000000);
+            d.fill(x, y + 4, w, 0.75f, Draw.alpha(Theme.accentLight(), 0.8f));
+            d.fill(x, y + 4 + pane, w, 0.75f, Draw.alpha(Theme.accentLight(), 0.8f));
+            float row = (pane - 4) / 3f;
+            for (int i = 0; i < 3; i++) {
+                float ry = y + 6 + i * row;
+                d.rrect(lx, ry, row - 2, row - 2, 1, i == 0 ? Theme.accent() : i == 1 ? 0xFF5FD98C : 0xFF4FB4FF);
+                d.rrect(lx + row + 1, ry + row * 0.18f, list * 0.42f, 1.8f, 0.9f, ink);
+                d.rrect(lx + row + 1, ry + row * 0.52f, list * 0.3f, 1.4f, 0.7f, Draw.alpha(ink, 0.45f));
+            }
+            d.rrect(lx + list + 3, y + 7, 2, pane * 0.5f, 1, Theme.accentLight());
+            for (int r = 0; r < 2; r++) for (int i = 0; i < 3; i++) d.rrect(lx + i * (list / 3f), y + h - 17 + r * 8, list / 3f - 2, 6, 2.5f, 0x4AFFFFFF);
+        }
+    }
+
     private void accentRow(Ui ui, float x, float y, float w, float rowH) {
         Draw d = ui.d;
         Config cfg = Hammer.config();
@@ -887,6 +953,10 @@ public class ModMenuScreen extends UiScreen {
         ui.beginScroll("client", x - 4, top, w + 8, height, clientHeight);
         float y = top + 2;
 
+        if (MenuStyle.offered()) {
+            y = section(d, Hammer.t("settings.menus"), x, y);
+            y = menuStyles(ui, x, y, w) + 6;
+        }
         y = section(d, Hammer.t("settings.look"), x, y);
         accentRow(ui, x, y, w, rowH);
         y += rowH;
@@ -895,7 +965,7 @@ public class ModMenuScreen extends UiScreen {
         y = toggleRow(ui, "pause", Hammer.t("settings.pause_buttons"), cfg.pauseButtons, x, y, w, rowH, v -> cfg.pauseButtons = v);
         // our own screens in place of the game's (only where this game version can)
         if (Hammer.platform().supports(Platform.Feature.PAUSE_SCREEN)) {
-            y = toggleRow(ui, "pausescreen", Hammer.t("settings.pause_screen"), cfg.pauseScreen, x, y, w, rowH, v -> cfg.pauseScreen = v);
+            y = toggleRow(ui, "pausescreen", Hammer.t("settings.pause_screen"), cfg.pauseScreen, x, y, w, rowH, v -> MenuStyle.one(() -> cfg.pauseScreen = v));
         }
         if (Hammer.platform().supports(Platform.Feature.LOADING_SCREENS)) {
             y = toggleRow(ui, "loadingscreens", Hammer.t("settings.loading_screens"), cfg.loadingScreens, x, y, w, rowH, v -> cfg.loadingScreens = v);
@@ -904,16 +974,16 @@ public class ModMenuScreen extends UiScreen {
             y = toggleRow(ui, "gamescreens", Hammer.t("settings.game_screens"), cfg.gameScreens, x, y, w, rowH, v -> cfg.gameScreens = v);
         }
         if (Hammer.platform().supports(Platform.Feature.WORLDS_SCREEN)) {
-            y = toggleRow(ui, "worldsscreen", Hammer.t("settings.worlds_screen"), cfg.worldsScreen, x, y, w, rowH, v -> cfg.worldsScreen = v);
+            y = toggleRow(ui, "worldsscreen", Hammer.t("settings.worlds_screen"), cfg.worldsScreen, x, y, w, rowH, v -> MenuStyle.one(() -> cfg.worldsScreen = v));
         }
         if (Hammer.platform().supports(Platform.Feature.REALMS_SCREEN)) {
-            y = toggleRow(ui, "realmsscreen", Hammer.t("settings.realms_screen"), cfg.realmsScreen, x, y, w, rowH, v -> cfg.realmsScreen = v);
+            y = toggleRow(ui, "realmsscreen", Hammer.t("settings.realms_screen"), cfg.realmsScreen, x, y, w, rowH, v -> MenuStyle.one(() -> cfg.realmsScreen = v));
         }
         if (Hammer.platform().supports(Platform.Feature.SERVERS_SCREEN)) {
-            y = toggleRow(ui, "serversscreen", Hammer.t("settings.servers_screen"), cfg.serversScreen, x, y, w, rowH, v -> cfg.serversScreen = v);
+            y = toggleRow(ui, "serversscreen", Hammer.t("settings.servers_screen"), cfg.serversScreen, x, y, w, rowH, v -> MenuStyle.one(() -> cfg.serversScreen = v));
         }
         if (Hammer.platform().supports(Platform.Feature.OPTIONS_SCREEN)) {
-            y = toggleRow(ui, "optionsscreen", Hammer.t("settings.options_screen"), cfg.settingsScreen, x, y, w, rowH, v -> cfg.settingsScreen = v);
+            y = toggleRow(ui, "optionsscreen", Hammer.t("settings.options_screen"), cfg.settingsScreen, x, y, w, rowH, v -> MenuStyle.one(() -> cfg.settingsScreen = v));
         }
         String bg = plusChoice(ui, "menubg", Hammer.t("settings.menu_background"), Config.MENU_BACKGROUNDS, "bg_", cfg.menuBackgroundInUse(), x, y, w, rowH, 160);
         if (bg != null) cfg.menuBackground = bg;

@@ -268,17 +268,22 @@ public final class Minimap extends HudModule {
         float centre = inset + map / 2f;
         for (Waypoints.Point p : Waypoints.of(c.game.worldKey())) {
             if (!p.visible || (p.dim != null && !p.dim.isEmpty() && !p.dim.equals(dim))) continue;
-            float x = centre + (float) ((p.x + 0.5 - px) * k);
-            float y = centre + (float) ((p.z + 0.5 - pz) * k);
-            float lo = inset + 3.5f;
-            float hi = inset + map - 3.5f;
-            boolean edge = x < lo || x > hi || y < lo || y > hi;
-            x = Math.max(lo, Math.min(hi, x));
-            y = Math.max(lo, Math.min(hi, y));
-            float d = edge ? 3 : 4;
-            c.d.rrect(x - d / 2f - 0.5f, y - d / 2f - 0.5f, d + 1, d + 1, (d + 1) / 2f, 0xC0000000);
-            c.d.rrect(x - d / 2f, y - d / 2f, d, d, d / 2f, Draw.alpha(p.color | 0xFF000000, edge ? 0.7f : 1f));
+            mark(c, centre + (float) ((p.x + 0.5 - px) * k), centre + (float) ((p.z + 0.5 - pz) * k), inset, map, p.color);
         }
+        if (pl.hammershop.client.module.Modules.pings == null || !pl.hammershop.client.module.Modules.pings.maps()) return;
+        for (pl.hammershop.client.core.Pings.Mark m : pl.hammershop.client.core.Pings.marks()) mark(c, centre + (float) ((m.x - px) * k), centre + (float) ((m.z - pz) * k), inset, map, m.color());
+    }
+
+    /** A dot at (x, y) of the map – what lies past it stays at its edge, smaller. */
+    private static void mark(HudCanvas c, float x, float y, float inset, float map, int color) {
+        float lo = inset + 3.5f;
+        float hi = inset + map - 3.5f;
+        boolean edge = x < lo || x > hi || y < lo || y > hi;
+        x = Math.max(lo, Math.min(hi, x));
+        y = Math.max(lo, Math.min(hi, y));
+        float d = edge ? 3 : 4;
+        c.d.rrect(x - d / 2f - 0.5f, y - d / 2f - 0.5f, d + 1, d + 1, (d + 1) / 2f, 0xC0000000);
+        c.d.rrect(x - d / 2f, y - d / 2f, d, d, d / 2f, Draw.alpha(color | 0xFF000000, edge ? 0.7f : 1f));
     }
 
     // The arrow as runs of pixels {x, y, width, colour} round its middle, kept until the view turns or the size changes.

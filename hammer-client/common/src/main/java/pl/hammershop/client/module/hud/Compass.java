@@ -66,8 +66,16 @@ public final class Compass extends HudModule {
     /** The markers for this moment (waypoints of this world and dimension, the nearest first when there are many). */
     public List<Marker> markers(pl.hammershop.client.api.Game g, float w, boolean editor) {
         List<Marker> out = new ArrayList<>();
-        if (!waypoints.on() && !death.on()) return out;
         float heading = bearing(g.yaw());
+        if (Modules.pings != null && Modules.pings.maps()) {
+            for (pl.hammershop.client.core.Pings.Mark m : pl.hammershop.client.core.Pings.marks()) {
+                if (out.size() >= MAX_MARKERS) break;
+                float side = side(bearingTo(m.x - g.x(), m.z - g.z()), heading);
+                double dx = m.x - g.x(), dy = m.y - g.y(), dz = m.z - g.z();
+                out.add(new Marker(onStrip(side, w), m.color(), false, Math.abs(side) > VISIBLE / 2f, pl.hammershop.client.Hammer.streamer() != null ? "" : m.name, Math.sqrt(dx * dx + dy * dy + dz * dz), side));
+            }
+        }
+        if (!waypoints.on() && !death.on()) return out;
         String dim = g.dimension();
         List<Waypoints.Point> near = new ArrayList<>();
         for (Waypoints.Point p : Waypoints.of(g.worldKey())) {

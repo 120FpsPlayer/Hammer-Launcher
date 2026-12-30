@@ -44,6 +44,13 @@ public final class FakePlatform implements Platform, Game {
     public void photoFilter(int index) { filter = index; }
     public void screenshot(java.util.function.Consumer<String> done) { shots++; done.accept("Zapisano zrzut ekranu jako 2026-12-14_18.00.00.png"); }
     public void softSound(int kind) { softSounds.add(kind); }
+    /** The block looked at ({x, y, z}); null = none in reach. */
+    public double[] aimed;
+    public boolean aimBlock(double[] out, double reach) {
+        if (aimed == null) return false;
+        System.arraycopy(aimed, 0, out, 0, 3);
+        return true;
+    }
     public void actionBar(String text) { actionBars.add(text); }
     public void showVanilla(Vanilla which, UiScreen back) { opened.add("vanilla:" + which); }
     /** Why the game would keep the player out of Realms (null = it would not). */

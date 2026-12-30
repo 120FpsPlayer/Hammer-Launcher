@@ -17,6 +17,8 @@
  *                          { action: 'read', room, upTo }  { action: 'typing', room }  { action: 'delete', room, id }
  *                          { action: 'switch', on } (the whole chat off for this account: nobody writes to it, `chat` answers { off: true })
  *                          { action: 'block' | 'unblock', mc }  { action: 'report', room, id, reason, note }
+ *                          { action: 'ping', … } – a mark in the world for friends on the same server; `GET chat` with
+ *                          `pings=<id>` brings them (pings.js)
  *
  *   room (as sent) = { id, kind, name, icon, owner, members [mc], unread, muted, last, rev, can (may I write), why? }
  *   message        = { id, by, at, text, join?, sys?: { kind, who?, name? }, deleted?, blocked?, nonce? (one's own) }
@@ -30,6 +32,7 @@
 const crypto = require('node:crypto');
 const store = require('./chatstore');
 const sessions = require('./launcherSession');
+const pings = require('./pings');
 
 const TEXT_MAX = 500;
 const LINES_MAX = 10;
@@ -132,7 +135,11 @@ function wake(mcs) {
 const lastGift = (mc) => Math.max(require('./drops').lastFor(mc) ?? 0, require('./friendgifts').lastFor(mc) ?? 0, require('./shop').toldAt(mc) ?? 0) || null; // (toldAt: something was taken from it)
 /** Something else came for these accounts (a present): their launchers' waiting questions are answered now. */
 const nudge = (mcs) => wake(mcs);
-function waitFor(mc, ms, res) {
+/** A ping: only the games that ask for them are woken. */
+const wakeGames = (mcs) => {
+  for (const mc of mcs) for (const go of [...(waiters.get(mc) ?? [])]) if (go.pings) go();
+};
+function waitFor(mc, ms, res, { pings: wantsPings = false } = {}) {
   return new Promise((resolve) => {
     const set = waiters.get(mc) ?? new Set();
     let timer = null;
@@ -143,6 +150,7 @@ function waitFor(mc, ms, res) {
       res?.off?.('close', done);
       resolve();
     };
+    done.pings = wantsPings;
     timer = setTimeout(done, ms);
     timer.unref?.();
     set.add(done);
@@ -477,13 +485,16 @@ async function api(route, req, res, url, method, ctx) {
     if (isOff(mc)) return ok({ rev: store.data().rev, reset: false, off: true, ids: [], rooms: [], people: {}, typing: [], blocks: [], ban: null, gifts });
     const since = Math.max(0, Math.floor(Number(url.searchParams.get('since')) || 0));
     const wait = Math.min(WAIT_MAX, Math.max(0, Number(url.searchParams.get('wait')) || 0));
+    const heard = url.searchParams.has('pings') ? Math.max(0, Math.floor(Number(url.searchParams.get('pings')) || 0)) : null; // (a game that knows pings)
+    if (heard !== null) pings.heard(mc);
     let answer = news(mc, since);
-    if (!answer && wait) {
-      await waitFor(mc, wait * 1000, res);
+    if (!answer && wait && !(heard !== null && pings.since(mc, heard).length)) {
+      await waitFor(mc, wait * 1000, res, { pings: heard !== null });
       if (res.destroyed) return undefined;
       if (isOff(mc)) return api(route, req, res, url, method, ctx); // switched off meanwhile, on another device
     }
-    return ok({ ...(answer ?? news(mc, since, Date.now(), { always: true })), gifts: lastGift(mc) });
+    const marks = heard === null ? [] : pings.since(mc, heard);
+    return ok({ ...(answer ?? news(mc, since, Date.now(), { always: true })), gifts: lastGift(mc), ...(marks.length && { pings: marks }) });
   }
   const now = Date.now();
   const body = await ctx.jsonBody(req, 8 * 1024);
@@ -495,6 +506,12 @@ async function api(route, req, res, url, method, ctx) {
     return ok({ message: messageFor(message, mc, people), ...roomOut(room) });
   }
   switch (body.action) {
+    case 'ping': {
+      if (community().blocked(mc)) throw problem(403, banText(mc, now));
+      const { id, to } = pings.send(mc, body, Object.keys(friendsOf(mc)).filter((f) => areFriends(f, mc) && !hasBlocked(mc, f) && !hasBlocked(f, mc) && !isOff(f)), now);
+      wakeGames(to);
+      return ok({ ok: true, id, to: to.length });
+    }
     case 'group':
       return ok(roomOut(createGroup(mc, body, now)));
     case 'edit':
@@ -614,6 +631,7 @@ function start() {
 function _reset(opts) {
   store._reset(opts);
   for (const m of [paces, waiters, typing, left]) m.clear();
+  pings._reset();
 }
 
 module.exports = {

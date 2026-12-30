@@ -98,9 +98,49 @@ public final class ColorGrade {
         return FILTERS[Math.max(0, Math.min(FILTERS.length - 1, filter))] + "_" + Math.max(1, Math.min(STEPS, step));
     }
 
+    // ───────────── „Nasycenie kolorów” ─────────────
+
+    /** The saturation goes from 0 (grey) over 100 (as the game draws it) to 200 % in steps of ten. */
+    public static final int SAT_MAX = 200, SAT_STEP = 10;
+
+    /** The nearest percent there is an effect for. */
+    public static int percent(float saturation) {
+        return Math.max(0, Math.min(SAT_MAX, Math.round(saturation / SAT_STEP) * SAT_STEP));
+    }
+
+    /** The fourteen numbers of a saturation: no lift, no contrast, no vignette – only the colours. */
+    public static float[] saturation(int percent) {
+        return look(percent / 100f, 1f, 1f, 1f, 0f, 0f, 0f, 1f, 0f);
+    }
+
+    /** The effect's name ("saturation_140"). */
+    public static String satEffect(int percent) {
+        return "saturation_" + percent;
+    }
+
+    /** The saturation to show now in percent, 100 = nothing to do. */
+    public static int saturation() {
+        pl.hammershop.client.module.feature.Visuals.Saturation m = pl.hammershop.client.module.Modules.saturation;
+        return m == null || !m.enabled() ? 100 : m.percent();
+    }
+
     // ───────────── the filter of this moment ─────────────
 
     private static volatile String active;
+
+    /** The numbers of an effect by its name ("grade_noir_4") – for the game versions where we draw it ourselves. */
+    public static float[] byName(String effect) {
+        int cut = effect.lastIndexOf('_');
+        return at(index(effect.substring(0, cut)), Integer.parseInt(effect.substring(cut + 1)));
+    }
+
+    /** Photo mode's filter as the same fourteen numbers. */
+    public static float[] of(float[][] rows) {
+        float[] out = new float[14];
+        for (int i = 0; i < 9; i++) out[i] = rows[i / 3][i % 3];
+        out[12] = 1f;
+        return out;
+    }
 
     /** The effect to run now ("grade_noir_4"), or null – set by the module every tick. */
     public static String active() {
@@ -121,7 +161,11 @@ public final class ColorGrade {
 
     /** The post effect file of a look at a strength (the placeholders are filled in by the build, like photo mode's). */
     public static String json(int filter, int step) {
-        float[] m = at(filter, step);
+        return json(at(filter, step));
+    }
+
+    /** The effect file of fourteen numbers. */
+    public static String json(float[] m) {
         return "{\n  \"targets\": {\n    \"swap\": {}\n  },\n  \"passes\": [\n    {\n      \"vertex_shader\": \"${vertex}\",\n      \"fragment_shader\": \"hammerclient:post/grade\",\n"
                 + "      \"inputs\": [\n        {\n          \"sampler_name\": \"In\",\n          \"target\": \"minecraft:main\"\n        }\n      ],\n      \"output\": \"swap\",\n"
                 + "      \"uniforms\": {\n        \"GradeConfig\": [\n"

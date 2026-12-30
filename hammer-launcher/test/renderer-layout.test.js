@@ -766,6 +766,30 @@ ui('Ustawienia keeps every setting under the name it is stored by: the switches 
   });
 });
 
+ui('Ustawienia → Gra → „Wygląd menu w grze”: two pictures, a click picks one; what was picked in the game shows here too', async () => {
+  await withLauncher({}, async ({ page, nav, until }) => {
+    await nav('Ustawienia');
+    await page.locator('.set-cat', { hasText: 'Gra' }).first().click();
+    const lit = () => page.locator('.menu-tile.on').evaluateAll((all) => all.map((t) => t.dataset.menus));
+    assert.deepEqual(await lit(), ['hammer'], 'never picked: the Hammer screens, as the game has them');
+    await until(() => [...document.querySelectorAll('.menu-tile img')].every((i) => i.complete && i.naturalWidth > 300));
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/menu-w-grze.png` });
+    await page.locator('.menu-tile', { hasText: 'Klasyczny' }).click();
+    await until(() => document.querySelector('.menu-tile.on')?.dataset.menus === 'classic');
+    assert.equal(await page.evaluate(async () => (await window.hs.settings.get()).gameMenus.style), 'classic');
+    // the game told: single screens were switched there by hand – no picture is lit, a line says why
+    await page.evaluate(async () => {
+      await window.hs.settings.set({ gameMenus: { at: Date.now() + 5, style: 'own' } });
+      window.__emit('menus:changed', {});
+    });
+    await until(() => !document.querySelector('.menu-tile.on'));
+    assert.match(await page.locator('.menu-pick .hint').textContent(), /W grze masz własny zestaw/);
+    // found by the words a player would type
+    await page.locator('.settings-page input[type=search], input[aria-label="Szukaj ustawienia"]').first().fill('klasyczny');
+    await until(() => document.querySelector('.menu-pick .set-row.hit'));
+  });
+});
+
 /* ── Graj ── */
 ui('Graj on a screen with Windows\' scaling: the figure is as tall as the place in the scene says, whatever the pixels, and grows with the window', async () => {
   for (const scale of [1, 1.5])

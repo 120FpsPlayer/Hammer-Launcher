@@ -242,6 +242,27 @@ class MoodsTest {
     }
 
     @Test
+    void saturationKeepsGreyAndLight() {
+        // grey stays grey at every step, 0 % leaves only light, 100 % changes nothing, 200 % pushes a colour further from grey
+        for (int percent = 0; percent <= ColorGrade.SAT_MAX; percent += ColorGrade.SAT_STEP) {
+            float[] m = ColorGrade.saturation(percent);
+            for (int r = 0; r < 3; r++) assertEquals(1f, m[r * 3] + m[r * 3 + 1] + m[r * 3 + 2], 1e-5f);
+            assertEquals(1f, m[12]);
+            assertEquals(0f, m[13]);
+        }
+        float[] grey = ColorGrade.saturation(0), same = ColorGrade.saturation(100), strong = ColorGrade.saturation(200);
+        for (int c = 0; c < 3; c++) assertEquals(grey[c], grey[3 + c], 1e-6f);
+        for (int i = 0; i < 9; i++) assertEquals(i % 4 == 0 ? 1f : 0f, same[i], 1e-6f);
+        assertTrue(strong[0] > 1.6f && strong[1] < 0f);
+        assertEquals(140, ColorGrade.percent(143f));
+        assertEquals(200, ColorGrade.percent(999f));
+        assertEquals(0, ColorGrade.percent(-5f));
+        // the older games draw the same numbers themselves
+        assertArrayEquals(ColorGrade.at(ColorGrade.index("grade_noir"), 3), ColorGrade.byName("grade_noir_3"));
+        assertEquals(PhotoMode.look(1)[2][1], ColorGrade.of(PhotoMode.look(1))[7]);
+    }
+
+    @Test
     void theEffectFilesAreWrittenFromTheCode() throws Exception {
         // versions/…/post_effect/grade_<name>_<step>.json come from ColorGrade.json (./gradlew :common:gradeEffects)
         Path effects = Path.of("..", "versions", "src", "main", "resources", "assets", "hammerclient", "post_effect");
@@ -258,6 +279,11 @@ class MoodsTest {
         }
         try (var all = Files.list(effects)) {
             assertEquals(n, all.filter(p -> p.getFileName().toString().startsWith("grade_")).count(), "no stale effect files");
+        }
+        for (int percent = 0; percent <= ColorGrade.SAT_MAX; percent += ColorGrade.SAT_STEP) {
+            Path file = effects.resolve(ColorGrade.satEffect(percent) + ".json");
+            assertEquals(percent != 100, Files.exists(file), file + " – run ./gradlew :common:gradeEffects");
+            if (percent != 100) assertEquals(ColorGrade.json(ColorGrade.saturation(percent)), Files.readString(file), file.getFileName() + " – run ./gradlew :common:gradeEffects");
         }
         String shader = Files.readString(effects.resolve("..").resolve("shaders").resolve("post").resolve("grade.fsh"));
         for (String name : List.of("GradeConfig", "Red", "Green", "Blue", "Lift", "Shape")) assertTrue(shader.contains(name), name);

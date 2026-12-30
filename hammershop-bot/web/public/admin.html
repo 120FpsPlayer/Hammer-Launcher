@@ -58,7 +58,7 @@
       <div class="nav-sub" role="tablist" aria-label="Hammer+ i płatności" data-of="plus" hidden><button role="tab" type="button" data-tab="plus">Kody Hammer+</button><button role="tab" type="button" data-tab="cennik" data-in="plus">Cennik w złotych</button><!--launcher--><button role="tab" type="button" data-tab="oferty" data-in="plus">Oferty i subskrypcje</button><!--/launcher--><!--shop--><button role="tab" type="button" data-tab="polecenia" data-in="plus">Zaproś znajomego</button><!--/shop--><button role="tab" type="button" data-tab="zamowienia">Zamówienia</button></div>
       <!--launcher--><div class="nav-sub" role="tablist" aria-label="Sklep" data-of="sklep" hidden><button role="tab" type="button" data-tab="ceny" data-in="sklep">Ceny rzeczy</button><button role="tab" type="button" data-tab="sklep">Zniżki, prezent i okazja dnia</button><button role="tab" type="button" data-tab="limitowane" data-in="sklep">Edycje limitowane</button><button role="tab" type="button" data-tab="przekuwanie" data-in="sklep">Przekuwanie</button><button role="tab" type="button" data-tab="sezony">Sezony</button><button role="tab" type="button" data-tab="przedmioty">Rzeczy i kto je ma</button><button role="tab" type="button" data-tab="tytuly" data-in="przedmioty">Tytuły do zdobycia</button></div>
       <div class="nav-sub" role="tablist" aria-label="Kody" data-of="kody" hidden><button role="tab" type="button" data-tab="kody">Rabaty i twórcy</button><button role="tab" type="button" data-tab="kody-przedmioty" data-in="kody">Przedmioty na kod</button><button role="tab" type="button" data-tab="kody-prezenty" data-in="kody">Kody-prezenty</button></div>
-      <div class="nav-sub" role="tablist" aria-label="Gracze" data-of="gracze" hidden><button role="tab" type="button" data-tab="gracz" data-in="przedmioty">Sprawdź gracza</button><button role="tab" type="button" data-tab="daj" data-in="przedmioty">Daj graczom</button><button role="tab" type="button" data-tab="mlotki" data-in="sklep">Młotki graczy</button><button role="tab" type="button" data-tab="polecenia" data-in="plus">Zaproś znajomego</button></div><!--/launcher-->
+      <div class="nav-sub" role="tablist" aria-label="Gracze" data-of="gracze" hidden><button role="tab" type="button" data-tab="gracz" data-in="przedmioty">Sprawdź gracza</button><button role="tab" type="button" data-tab="daj" data-in="przedmioty">Daj graczom</button><button role="tab" type="button" data-tab="nastart" data-in="przedmioty">Prezent na start</button><button role="tab" type="button" data-tab="mlotki" data-in="sklep">Młotki graczy</button><button role="tab" type="button" data-tab="polecenia" data-in="plus">Zaproś znajomego</button></div><!--/launcher-->
       <div class="nav-sub" role="tablist" aria-label="Społeczność" data-of="spolecznosc" hidden><button role="tab" type="button" data-tab="spolecznosc">Galeria<span class="count" id="community-count" hidden></span></button><!--launcher--><button role="tab" type="button" data-tab="czat" data-in="spolecznosc">Zgłoszenia z czatu</button><!--/launcher--><button role="tab" type="button" data-tab="ranking" data-in="spolecznosc">Ranking FPS i blokady</button><!--launcher--><button role="tab" type="button" data-tab="konkursy">Konkurs na zrzut</button><button role="tab" type="button" data-tab="glosowanie">Głosowanie</button><!--/launcher--></div>
       <div class="nav-sub" role="tablist" aria-label="Discord" data-of="discord" hidden><button role="tab" type="button" data-tab="ogloszenia">Ogłoszenia</button><!--launcher--><button role="tab" type="button" data-tab="giveaway" data-in="konkursy">Giveawaye</button><button role="tab" type="button" data-tab="partnerstwa">Partnerzy i streamerzy</button><button role="tab" type="button" data-tab="media">Media<span class="count" id="media-count" hidden></span></button><!--/launcher--></div>
       <div class="nav-sub" role="tablist" aria-label="Wiadomości" data-of="wiadomosci" hidden><button role="tab" type="button" data-tab="wiadomosci">Wiadomości<span class="count" id="msg-count" hidden></span></button></div>
@@ -905,6 +905,34 @@
       </form>
 
       <div class="card stack" data-view="daj"><div class="row"><h2>📦 Co już rozdałeś</h2><span class="muted small" id="things-drops-count"></span></div><p class="muted small">Pomyłka? <b>„Cofnij”</b> zabiera tylko to, co dało to jedno rozdanie.</p><div class="list" id="things-drops"></div></div>
+
+      <form class="card fields things-give things-start" data-view="nastart" id="nowi-form" novalidate>
+        <div class="row"><h2>🎉 Prezent na start</h2><span class="pill" id="nowi-state"></span><label class="check right start-switch"><input type="checkbox" id="nowi-on" role="switch"> <span id="nowi-on-text">Wyłączony</span></label></div>
+        <p class="muted small">Gdy jest włączony, <b>każdy, kto pierwszy raz zainstaluje launcher i zaloguje się kontem Minecraft</b>, dostaje to od razu na konto – raz i sam nic nie wpisuje. W launcherze zobaczy okienko „Prezent dla Ciebie!”. Kto już grał przez launcher, nic nie dostaje.</p>
+        <p class="small" id="nowi-count" aria-live="polite"></p>
+        <fieldset class="stack">
+          <legend>Co dostaje nowy gracz</legend>
+          <div class="things-parts" id="nowi-parts" aria-live="polite"></div>
+          <div class="row things-add">
+            <label class="things-inline"><span>Hammer+</span><select id="nowi-plus"></select></label>
+            <label class="things-inline"><span>Młotki 🔨</span><input type="number" id="nowi-hammers" min="1" step="1" placeholder="0" inputmode="numeric"></label>
+            <button class="btn small" type="button" id="nowi-pick-open" aria-expanded="false" aria-controls="nowi-pick">+ Rzecz z launchera</button>
+            <label class="things-inline" id="nowi-offer-row"><span>Weź zestaw z oferty</span><select id="nowi-offer"></select></label>
+          </div>
+          <div class="stack" id="nowi-pick" hidden>
+            <input type="search" id="nowi-pick-search" maxlength="60" placeholder="Szukaj: skrzydła, korona, peleryna…" aria-label="Szukaj rzeczy na start" autocomplete="off" spellcheck="false">
+            <div class="seg gw-kinds" id="nowi-pick-shelves" role="group" aria-label="Rodzaj rzeczy"></div>
+            <div class="gw-things" id="nowi-pick-list" role="group" aria-label="Rzeczy na start"></div>
+          </div>
+        </fieldset>
+        <div class="fields two">
+          <label>Nazwa prezentu (widzi ją gracz)<input type="text" id="nowi-name" maxlength="60" placeholder="Prezent na start"></label>
+          <label>Kilka słów od Ciebie (opcjonalnie)<input type="text" id="nowi-text" maxlength="200" placeholder="np. Miło, że jesteś! Baw się dobrze."></label>
+        </div>
+        <div class="things-notify" id="nowi-notify"></div>
+        <p class="notice bad small" id="nowi-error" role="alert" hidden></p>
+        <div class="row"><button class="btn primary" type="submit" id="nowi-save">Zapisz</button><button class="btn" type="button" id="nowi-undo">Cofnij zmiany</button><span class="muted small" id="nowi-dirty" hidden>Masz niezapisane zmiany.</span></div>
+      </form>
 
       <div class="card stack" data-view="tytuly"><div class="row"><h2>🏷️ Tytuły do zdobycia</h2></div><p class="muted small">Tych tytułów nie da się kupić – gracz dostaje je sam, gdy spełni warunek. Tu zmieniasz warunek i datę. Kto już ma tytuł, zatrzymuje go, chyba że odznaczysz to przy zapisie.</p><div class="list" id="things-titles"></div></div>
 

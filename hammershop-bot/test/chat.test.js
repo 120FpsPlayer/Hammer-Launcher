@@ -342,3 +342,42 @@ test('a present („Daj graczom”): the launcher that waits hears of it at once
   assert.deepEqual([ala.rev, ala.rooms, ala.reset], [start.rev, [], false], 'the conversations are as they were');
   assert.equal(bartek.gifts, null);
 });
+
+test('pingi (30 December): a mark goes to friends whose games listen – at once, only there, and it is gone after a moment', async () => {
+  reset();
+  const pings = require('../src/web/pings');
+  const place = 'ab'.repeat(16);
+  const mark = { action: 'ping', kind: 'danger', place, x: 120.46, y: 64, z: -8.1 };
+  const start = await sync('Bartek');
+  // nobody plays: it goes to nobody, and a launcher that waits is left alone
+  const launcher = sync('Bartek', start.rev, 1);
+  await new Promise((r) => setTimeout(r, 40));
+  const alone = await post('Ala', mark);
+  assert.deepEqual([alone.status, alone.body.to], [200, 0]);
+  assert.equal((await launcher).pings, undefined);
+  // Bartek's game listens; so does the game of somebody who is no friend, and of one who blocked Ala
+  chat.setBlock(MC.Darek, MC.Ala, true);
+  const listen = (name, id = 0, wait = 20) => call(name, 'GET', `chat?since=${start.rev}&wait=${wait}&pings=${id}`).then((r) => r.body);
+  const asked = Date.now();
+  const games = [listen('Bartek'), listen('Obcy', 0, 1), listen('Darek', 0, 1)];
+  await new Promise((r) => setTimeout(r, pings.GAP_MS));
+  const sent = await post('Ala', mark);
+  assert.equal(sent.body.to, 1);
+  const [bartek, stranger, blocked] = await Promise.all(games);
+  assert.ok(Date.now() - asked < 5000);
+  const [got] = bartek.pings;
+  assert.deepEqual([got.id, got.by, got.kind, got.place, got.x, got.y, got.z], [sent.body.id, MC.Ala, 'danger', place, 120.5, 64, -8.1]);
+  assert.ok(got.ago >= 0 && got.ago < 2000);
+  assert.deepEqual([stranger.pings, blocked.pings], [undefined, undefined]);
+  // heard once; one that came between two questions is not lost
+  assert.equal((await listen('Bartek', got.id, 0)).pings, undefined);
+  await new Promise((r) => setTimeout(r, pings.GAP_MS));
+  const next = await post('Ala', { ...mark, kind: 'here' });
+  assert.deepEqual((await listen('Bartek', got.id, 20)).pings.map((p) => p.id), [next.body.id]);
+  assert.deepEqual(pings.since(MC.Bartek, 0, Date.now() + pings.LIFE_MS + 1), [], 'nothing is kept');
+  // what makes no sense, and too many
+  for (const bad of [{ kind: 'atak' }, { place: 'mc.example.com' }, { x: 'tu' }, { x: 1e12 }]) assert.ok([400, 429].includes((await post('Ala', { ...mark, ...bad })).status), JSON.stringify(bad));
+  const many = [];
+  for (let i = 0; i < 3; i += 1) many.push((await post('Ala', mark)).status);
+  assert.ok(many.includes(429));
+});

@@ -473,7 +473,7 @@
       icon: 'monitor',
       title: 'Gra',
       words: 'okno gry game',
-      rows: [['Rozdzielczość okna', 'rozmiar szerokosc wysokosc'], ['Pełny ekran', 'fullscreen'], ['Po uruchomieniu gry', 'ukryj zasobnik minimalizuj'], ['Zamknij launcher po wyjściu z gry'], ['Wersje snapshot', 'testowe wersje'], ['Muzyka w grze', 'spotify youtube piosenka tekst karaoke co teraz gra'], ['Serwer specjalny na liście', 'partner serwery multiplayer lista'], ['Status w Discordzie', 'rich presence rpc'], ['Tryb laptopa', 'bateria laptop'], ['Moc trybu laptopa', 'bateria oszczedzanie'], ['Podsumowanie po grze', 'sesja czas gry']],
+      rows: [['Wygląd menu w grze', 'customowy klasyczny hud ekran serwery ustawienia esc vanilla menu'], ['Rozdzielczość okna', 'rozmiar szerokosc wysokosc'], ['Pełny ekran', 'fullscreen'], ['Po uruchomieniu gry', 'ukryj zasobnik minimalizuj'], ['Zamknij launcher po wyjściu z gry'], ['Wersje snapshot', 'testowe wersje'], ['Muzyka w grze', 'spotify youtube piosenka tekst karaoke co teraz gra'], ['Serwer specjalny na liście', 'partner serwery multiplayer lista'], ['Status w Discordzie', 'rich presence rpc'], ['Tryb laptopa', 'bateria laptop'], ['Moc trybu laptopa', 'bateria oszczedzanie'], ['Podsumowanie po grze', 'sesja czas gry']],
     },
     { id: 'java', icon: 'java', title: 'Java i pamięć', words: 'ram jvm', rows: [['Domyślna pamięć RAM', 'ram pamiec'], ['Domyślne flagi Javy', 'g1gc zgc jvm'], ['Własne argumenty Javy', 'jvm args'], ['Własna Java', 'sciezka java path']] },
     { id: 'sound', icon: 'volume', title: 'Dźwięk i powiadomienia', words: 'muzyka glosnosc sound', rows: [['Muzyka w launcherze'], ['Głośność muzyki'], ['Dźwięki przycisków', 'klikniecia'], ['Znajomy wszedł do gry', 'powiadomienie okienko'], ['Prezent od Hammer Launchera', 'powiadomienie okienko mlotki'], ['Nowa wiadomość na czacie', 'czat powiadomienie wycisz'], ['Pokazuj treść wiadomości', 'czat powiadomienie streamer']] },
@@ -549,9 +549,11 @@
     }
     const jvmArgs = h('textarea.input', { rows: 2, value: s().customJvmArgs ?? '', placeholder: 'np. -XX:+UseLargePages', onchange: (e) => set({ customJvmArgs: e.target.value }) });
 
+    const menus = gameMenus();
     const gameCard = h(
       'section.card',
       h('div.card-head', icon('monitor'), h('h2', 'Gra')),
+      menus.el,
       row('Rozdzielczość okna', 'Rozmiar okna gry przy starcie.', h('div.row', w, h('span.dim', '×'), hh)),
       row('Pełny ekran', 'Uruchamiaj grę od razu na pełnym ekranie.', HS.saved(HS.toggle(res.fullscreen), (v) => set({ resolution: { ...s().resolution, fullscreen: v } }))),
       row('Po uruchomieniu gry', 'Ukryty launcher czeka w zasobniku obok zegara i wraca po wyjściu z gry.', HS.saved(HS.select([{ value: 'hide', label: 'Ukryj do zasobnika' }, { value: 'minimize', label: 'Zminimalizuj' }, { value: 'keep', label: 'Zostaw otwarty' }], s().afterLaunch), (v) => set({ afterLaunch: v }))),
@@ -694,7 +696,7 @@
     showRam();
     let season = state.feed?.season ?? null;
     const seasonChanged = (feed) => feed?.season !== season && ((season = feed?.season ?? null), look.draw()); // the „Motyw świąteczny” row comes and goes with the shop's switch
-    const offs = [bus.on('accounts', acc.draw), bus.calm('game', disk.draw), bus.calm('feed', seasonChanged), bus.on('settings', sound.draw)];
+    const offs = [bus.on('accounts', acc.draw), bus.calm('game', disk.draw), bus.calm('feed', seasonChanged), bus.on('settings', sound.draw), bus.calm('settings', () => menus.el.isConnected && menus.draw())];
     return () => {
       alive = false;
       live = null;
@@ -703,6 +705,37 @@
       updates.stop();
       offs.forEach((f) => f());
     };
+  }
+
+  /**
+   * „Wygląd menu w grze”: the two looks of the game's own menus as pictures (gamemenus.js) – our own screens, or the arrangement of
+   * Minecraft in the Hammer style. The same choice stands in the game's panel, and what was picked last counts; single screens
+   * switched by hand there = „own”: neither tile is lit, a line says so.
+   */
+  const MENUS = [
+    { id: 'hammer', label: 'Customowy', hint: 'Własne ekrany Hammera: serwery, światy, ustawienia i Esc' },
+    { id: 'classic', label: 'Klasyczny', hint: 'Układ jak w Minecrafcie, w kolorach i szkle Hammera' },
+  ];
+  function gameMenus() {
+    const box = h('div.menu-pick');
+    function draw() {
+      const now = state.settings.gameMenus?.style ?? 'hammer';
+      clear(box,
+        h('div.set-row', h('div.txt', h('b', 'Wygląd menu w grze'), h('small', 'Jak wyglądają „Wiele graczy”, „Jeden gracz”, ustawienia i menu Esc w grze z Hammer Client. To samo zmienisz w grze: Hammer Mody → Ustawienia. Działa od razu, także w otwartej grze.'))),
+        h('div.menu-grid', { role: 'group', 'aria-label': 'Wygląd menu w grze' },
+          MENUS.map((m) => {
+            const on = m.id === now;
+            return h(`button.menu-tile${on ? '.on' : ''}`,
+              { type: 'button', 'data-menus': m.id, 'aria-pressed': String(on), title: on ? `„${m.label}” jest włączony` : `Włącz „${m.label}”`, onclick: () => !on && attempt(() => state.setSettings({ gameMenus: { style: m.id } })).then(draw) },
+              h('img', { src: `assets/menus/${m.id}.webp`, alt: '', loading: 'lazy' }),
+              h('b', m.label),
+              h('small', m.hint),
+              on ? HS.chip('Włączony', 'gold', 'check') : h('span.menu-off', 'Wybierz'));
+          })),
+        now === 'own' ? h('p.hint', 'W grze masz własny zestaw: część ekranów customowa, część klasyczna. Kliknij jeden z obrazków, a wszystkie będą takie same.') : null);
+    }
+    draw();
+    return { el: box, draw };
   }
 
   /** Ustawienia from elsewhere: a category (`show`), or one setting lit up (`reveal`) – the page opens when it is not. */

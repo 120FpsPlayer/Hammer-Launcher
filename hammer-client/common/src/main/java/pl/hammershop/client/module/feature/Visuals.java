@@ -354,6 +354,20 @@ public final class Visuals {
         }
     }
 
+    /** „Nasycenie kolorów”: the picture of the world in stronger or paler colours, 0 % (grey) to 200 % – the HUD and the menus stay as they are. */
+    public static final class Saturation extends Module {
+        private final Setting.Slider amount = slider("sat_amount", 140f, 0f, 200f, 10f, "%");
+
+        public Saturation() {
+            super("colorsaturation", "contrast", Category.VISUAL, false);
+        }
+
+        /** The percent there is an effect for (tens). */
+        public int percent() {
+            return pl.hammershop.client.core.ColorGrade.percent(amount.value());
+        }
+    }
+
     /** Item physics: dropped items keep still on the ground (no bobbing, no turning) and flat ones lie down. */
     public static final class ItemPhysics extends Module {
         private final Setting.Bool still = bool("physics_still", true);

@@ -78,7 +78,7 @@ final class GameText {
             int pen = 0;
             for (Span s : line) {
                 String styled = ServerText.styled(s);
-                d.g.mcText(styled, pen, 0, s.rgb() < 0 ? MOTD : 0xFF000000 | s.rgb(), true);
+                d.g.mcText(styled, pen, 0, s.rgb() < 0 ? MOTD : SpanText.readable(s.rgb()), true);
                 pen += d.g.mcTextWidth(styled);
             }
             d.pop();

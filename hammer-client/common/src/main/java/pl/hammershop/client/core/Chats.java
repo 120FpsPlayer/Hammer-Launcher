@@ -286,22 +286,25 @@ public final class Chats {
     /** The asking thread. It holds nothing of the chat itself: what came goes to the game's thread. */
     private static void ask(int mine) {
         long since = 0;
+        long heard = 0; // the last ping („Pingi”: friends' marks come with the same answers)
         int fails = 0;
         while (mine == run) {
             long asked = System.currentTimeMillis();
             long sleep = 0;
             try {
-                JsonObject o = call("GET", "/chat?since=" + since + "&wait=" + (since == 0 ? 0 : WAIT), null, WAIT + 15);
+                JsonObject o = call("GET", "/chat?since=" + since + "&wait=" + (since == 0 ? 0 : WAIT) + "&pings=" + heard, null, WAIT + 15);
                 if (mine != run) return;
                 fails = 0;
                 boolean first = since == 0;
                 since = Math.max(1, num(o, "rev"));
+                List<JsonObject> marks = objects(o, "pings", 20);
+                for (JsonObject p : marks) heard = Math.max(heard, num(p, "id"));
                 me = Friends.account();
                 DONE.add(() -> {
                     if (mine == run) accept(o, first);
                 });
                 if (flag(o, "off")) return; // switched off: nothing to ask until the player switches it on
-                if (!first && objects(o, "rooms", 1).isEmpty() && objects(o, "typing", 1).isEmpty() && System.currentTimeMillis() - asked < 1000) sleep = 2000; // let go at once with nothing in it: not in a circle
+                if (!first && objects(o, "rooms", 1).isEmpty() && objects(o, "typing", 1).isEmpty() && marks.isEmpty() && System.currentTimeMillis() - asked < 1000) sleep = 2000; // let go at once with nothing in it: not in a circle
             } catch (Refused e) {
                 fails++;
                 boolean missing = e.status == 404;
@@ -381,6 +384,7 @@ public final class Chats {
             for (JsonElement e : list) if (e.isJsonPrimitive()) BLOCKED.add(e.getAsString());
         }
         ban = str(o, "ban", 300);
+        for (JsonObject p : objects(o, "pings", 20)) Pings.accept(p);
         TYPING.clear();
         long now = System.currentTimeMillis();
         for (JsonObject t : objects(o, "typing", 50)) TYPING.put(str(t, "room", 20) + " " + str(t, "mc", 32), now + TYPING_MS);
@@ -625,6 +629,24 @@ public final class Chats {
         });
     }
 
+    /** Friends' games can hear this one: „Znajomi” and the chat are on and the website answers. */
+    static boolean listening() {
+        return status == Status.ON;
+    }
+
+    /** A ping for friends on the same server ({@link Pings}); `then` learns how many games it went to. */
+    static void ping(String kind, String place, double x, double y, double z, java.util.function.IntConsumer then) {
+        JsonObject body = new JsonObject();
+        body.addProperty("action", "ping");
+        body.addProperty("kind", kind);
+        body.addProperty("place", place);
+        body.addProperty("x", x);
+        body.addProperty("y", y);
+        body.addProperty("z", z);
+        send("POST", "/chat", body, o -> then.accept((int) num(o, "to")), why -> {
+        }); // (one that did not go is on the player's own screen all the same)
+    }
+
     private static JsonObject action(String action, Room r) {
         JsonObject body = new JsonObject();
         body.addProperty("action", action);
@@ -742,7 +764,7 @@ public final class Chats {
         return s.length() > max ? s.substring(0, max) : s;
     }
 
-    private static String str(JsonObject o, String key, int max) {
+    static String str(JsonObject o, String key, int max) {
         return lines(o, key, max).replace('\n', ' ');
     }
 
@@ -750,7 +772,7 @@ public final class Chats {
         return o.get(key) instanceof JsonPrimitive p && p.isBoolean() && p.getAsBoolean();
     }
 
-    private static long num(JsonObject o, String key) {
+    static long num(JsonObject o, String key) {
         try {
             return o.get(key) instanceof JsonPrimitive p && p.isNumber() ? p.getAsLong() : 0;
         } catch (RuntimeException e) {

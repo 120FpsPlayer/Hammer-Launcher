@@ -1813,6 +1813,22 @@ AI panel („Jarvis”) begins with nothing else.
     links are read too: whose film it is and which mark is missing stands on the card. **TikTok shows no films of small accounts there** (seen with the owner's own: 22 films, none listed) – the panel says so,
     those creators paste. Instagram, Facebook, X always by link. Never TikTok's signed API or somebody's sign-in. TikTok refuses after two or three quick questions (429) – keep the slow pace. YouTube ran
     only against stand-ins (the host is closed here).
+  - **Pingi** (30 December, idea from another client's TikTok: „żeby można pingować”; free, module `pings`, on by default): **X** marks the place under the crosshair, held X = a wheel of six kinds (`core/Pings`,
+    `screens/PingsScreen`, `module/feature/PingModule`; at most 160 blocks, 6 of one's own). Seen by **friends with Znajomi and the chat on** who are on the same server with Hammer Client: a pin with nick and distance, an arrow at
+    the screen's edge, a mark on the minimap and compass. Goes through the chat's waiting question (`GET chat?pings=<id>`, `POST chat { action: 'ping' }`, bot `src/web/pings.js`, memory only, 15 s). The website learns neither server nor
+    place: a hash of the server's name and dimension, and x / z shifted by a number made of the same (`Pings.Place`). **The legit line: a block one looks at oneself – never a player or a mob, nothing follows anybody.** A friend's live
+    position is not to be added. **A new key needs a line in `FabricPlatform.defaultKey` and `LegacyKeys.defaultKey`**, else it is bound to nothing (`PingsTest`). Seen live on 26.4.1 against the bot's real code, both ways. Live hint: the
+    mod talks only to https – a stand-in website needs a certificate the game trusts.
+  - **„Wygląd menu w grze”: „Customowy” or „Klasyczny”** (the owner, with four pictures: „2 opcje … klasyczny, tylko że w stylu Hammera, czy ten customowy … i tak samo w grze”): one choice with two doors, the last pick counts – launcher
+    Ustawienia → Gra (two pictures, `src/main/gamemenus.js`, setting `gameMenus { at, style }`) and the game's panel → Ustawienia (`core/MenuStyle`); `menus` in `hammerclient-launcher.json` ⇄ `config/hammerclient-menus.json`.
+    „Klasyczny” switches our five screens (servers, worlds, settings, Realms, Esc) off; the game's own ones then stand in our style, from 1.20.5 on lists, rows, scroll bar and titles too (`ListDressMixin`, `ScrollDressMixin`,
+    `TitleDressMixin`, all `require = 0`); older ones keep buttons, fields and the scene. Single switches mixed by hand = „own”, never sent back as an order.
+  - **„Nasycenie kolorów”** (a streaming friend of his asks for it; module `colorsaturation`, tab Wygląd, 0–200 % in tens, off by default, free): the world and the hand, never the HUD. From 1.21.6 a post effect per step
+    (`post_effect/saturation_*.json`, written with the grades by `./gradlew :common:gradeEffects`), before that our own OpenGL pass over the picture (`fabric/ColorPass`, `GlState` shared with `GlassBlur`), on 1.8.9 `LegacyColors`. The same
+    pass gave **„Filtr kolorów” and photo mode's filters to 1.16.5 – 1.21.5**. **Two modules or two settings must never share an id** (`saturation` is the hunger HUD; `PreviewTest` watches ids and lang keys now).
+  - **„Prezent na start”** (the owner: „każdy, kto zainstaluje pierwszy raz i dołączy, dostaje Hammer+ na parę dni … wybrać, czy młotki też, jakiś zestaw, jakaś z ofert … on czy off”; bot only, live after „Wdróż”): /admin → Gracze → „Prezent
+    na start” (owner only) – a switch and what a new player gets: days of Hammer+, młotki, things, or a set taken from one of his offers. `drops.js` `setWelcome` / `welcomeJson` (`store.shop().welcome`): a „rozdanie” of the kind `welcome` that
+    is open as long as the switch is on; **new = the Minecraft account was first seen by the launcher after it was switched on**, once per account for good, whatever the set is later. Off until he switches it on – nothing was set for him.
   - His first film (kjega16) is blocked in this container's country – he has to send it as a file.
 - **License: all rights reserved, repository stays public** (the owner's final decision, 9 December – MIT, GPL and a
   private repository were all tried that day and dropped; „nie można nic kopiować”). `LICENSE.md` (Polish, then

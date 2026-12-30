@@ -273,6 +273,7 @@ class EveryModuleTest {
         e.put("outline", () -> Hammer.outlineColor(0x66000000) != 0x66000000);
         e.put("hitcolor", () -> Hammer.hitTint(0xB2FF0000) != 0xB2FF0000); // (that is the game's own red)
         e.put("hitboxes", () -> Hammer.hitboxes() != null);
+        e.put("pings", () -> pl.hammershop.client.core.Pings.on());
         e.put("tnttimer", () -> Hammer.tntTimer() != null);
         e.put("chunkborders", () -> Hammer.chunkBorders() != null);
         e.put("hands", () -> Hammer.hand(true) != null && !java.util.Arrays.equals(new float[] {1, 0, 0}, Hammer.hand(true)));
@@ -307,6 +308,7 @@ class EveryModuleTest {
         e.put("jumpring", () -> FxHub.jumpRing() != null);
         e.put("dissolve", () -> FxHub.dissolve() != null);
         e.put("neongrid", () -> FxHub.grid() != null);
+        e.put("colorsaturation", () -> pl.hammershop.client.core.ColorGrade.saturation() != 100);
         e.put("colorfilter", () -> FxHub.colorFilter() != null && FxHub.colorFilter().effect() != null);
         e.put("turbo", Glass::saving);
         e.put("entitylimit", () -> Hammer.limitsEntities() && Hammer.hideEntity(pl.hammershop.client.module.feature.Perf.ITEM, 250_000, 1));

@@ -21,6 +21,7 @@ public enum Keys {
     DUO("duo", 85), // U – accept a duo emote invite (free in vanilla and in Hammer)
     REACTIONS("reactions", 90), // Z – the reactions over the head (free in vanilla and in Hammer)
     CHAT("chat", 78), // N – the chat with friends (free in vanilla and in Hammer)
+    PING("ping", 88), // X – a ping where one looks: a tap „tutaj”, holding it the wheel (creative's hotbars aside, free in vanilla)
     SPRAY("spray", 86); // V – graffiti: a tap sprays, holding it opens the picker (free in vanilla and in Hammer)
 
     public final String id;

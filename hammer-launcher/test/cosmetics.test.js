@@ -527,6 +527,31 @@ test('„Efekty”: a running game gets a pick at once, and a change made in its
   await s.afterSessions();
 });
 
+test('„Wygląd menu w grze”: picked here it reaches a running game at once, picked in the game it comes back', async () => {
+  const events = [];
+  const { s, instance, launcherFile, child } = setup({ emit: (channel, payload) => events.push([channel, payload]) });
+  await s.launch(instance.id);
+  assert.equal(launcherFile().menus, undefined, 'never picked: nothing is said');
+  s.settings.set({ gameMenus: { style: 'classic' } });
+  assert.equal(launcherFile().menus.style, 'classic');
+  const told = path.join(instance.dir, 'config', 'hammerclient-menus.json');
+  const at = Date.now() + 5000;
+  fs.writeFileSync(told, JSON.stringify({ at, style: 'hammer' }));
+  for (let i = 0; i < 60 && s.settings.get().gameMenus.style !== 'hammer'; i++) await new Promise((r) => setTimeout(r, 100));
+  assert.deepEqual(s.settings.get().gameMenus, { at, style: 'hammer' });
+  assert.ok(events.some(([c]) => c === 'menus:changed'), 'open settings hear of it');
+  assert.deepEqual(launcherFile().menus, { at, style: 'hammer' }, 'and every other running game');
+  // single screens switched by hand in the last moment: „own” – kept here, never sent back as an order
+  fs.writeFileSync(told, JSON.stringify({ at: at + 10, style: 'own' }));
+  child().emit('exit', 0, null);
+  await s.afterSessions();
+  assert.equal(s.settings.get().gameMenus.style, 'own');
+  await s.launch(instance.id);
+  assert.equal(launcherFile().menus, undefined);
+  child().emit('exit', 0, null);
+  await s.afterSessions();
+});
+
 test('„Kuźnia stylów” in the game and the Szafa are one: a skin put on there is worn here, told to the website, and written back', async () => {
   const events = [];
   const { s, shop, instance, launcherFile, child, code } = setup({ emit: (channel, payload) => events.push([channel, payload]) });

@@ -83,6 +83,8 @@ public final class Config {
     public boolean loadingScreens = true;
     /** The game's other screens in the Hammer look: messages and questions, „Nie żyjesz!”, every button, slider and tab of its menus. */
     public boolean gameScreens = true;
+    /** When „Wygląd menu gry” was last picked, here or in the launcher (ms) – see {@link MenuStyle}. */
+    public long menusAt;
     /** When each effect of the launcher's „Efekty” tab was last picked, here or in the launcher (ms) – see {@link EffectSync}. */
     public Map<String, Long> effectsAt = new LinkedHashMap<>();
     /** Graffiti was moved off a key another mod uses (once: afterwards the key is the player's own business). */
@@ -369,6 +371,7 @@ public final class Config {
             readLook(o);
             readOptions(o.get("options"));
             effectsWaiting = o.get("effects") instanceof JsonObject e ? e : null;
+            MenuStyle.read(this, o.get("menus"));
         } catch (Exception e) {
             Log.warn("Nieprawidłowy plik od launchera", e);
         }
@@ -410,6 +413,7 @@ public final class Config {
             readLook(o);
             readOptions(o.get("options"));
             effectsWaiting = o.get("effects") instanceof JsonObject e ? e : null;
+            MenuStyle.read(this, o.get("menus"));
             launcherStamp = stamp;
             return true;
         } catch (Exception e) {

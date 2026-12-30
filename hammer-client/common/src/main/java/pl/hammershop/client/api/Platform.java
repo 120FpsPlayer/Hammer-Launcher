@@ -267,7 +267,17 @@ public interface Platform {
     default void screenshot(java.util.function.Consumer<String> done) {
     }
 
-    /** A quiet sound of ours: 0 = a warning (low durability, hunger …), 1 = the kitchen timer's bell. */
+    /** The first solid block on the line of sight, at most `reach` blocks away: {x, y, z} of the spot into `out`; false when there is none. */
+    default boolean aimBlock(double[] out, double reach) {
+        return false;
+    }
+
+    /** Where the compass points – the world's spawn, packed into one number; the game tells it to every player. */
+    default long worldHome() {
+        return 0;
+    }
+
+    /** A quiet sound of ours: 0 = a warning (low durability, hunger …), 1 = the kitchen timer's bell, 2 = a ping. */
     default void softSound(int kind) {
         pingSound();
     }
@@ -624,8 +634,10 @@ public interface Platform {
         SKY,
         /** Tryb foto: the third-person camera can be moved closer / further and tilted. */
         PHOTO,
-        /** Tryb foto: colour filters over the world (post effects, 1.21.6 on – like motion blur). */
+        /** Colour filters over the world (Tryb foto, „Filtr kolorów”): post effects from 1.21.6 on, a pass of our own before. */
         PHOTO_FILTERS,
+        /** „Nasycenie kolorów”: the picture of the world can be drawn with stronger or paler colours. */
+        SATURATION,
         /** The game's scoreboard, boss bar, title and action bar can be moved in the HUD editor. */
         VANILLA_HUD,
         /** Titles: a picture can be drawn over a player's name tag in the world. */

@@ -128,6 +128,61 @@ public final class GameWidgets {
         if (chosen) d.rrect(x + w * 0.28f, y + h - 2, w * 0.44f, 1.25f, 0.6f, Draw.alpha(Theme.accentLight(), alpha));
     }
 
+    // ───────────── lists: servers, worlds, options, packs, keys … ─────────────
+
+    /** What a list stands on: a dark pane with a warm hairline over and under it. */
+    public static void list(Gfx g, float x, float y, float w, float h) {
+        Draw d = new Draw(g);
+        d.gradient(x, y, w, h, 0x8C140D09, 0xA60C0806);
+    }
+
+    public static void edges(Gfx g, float x, float y, float w, float h) {
+        Draw d = new Draw(g);
+        for (float at : new float[] {y - 1, y + h}) {
+            d.fill(x, at, w, 1, Draw.alpha(Theme.LINE_STRONG, 0.8f));
+            d.hgradient(x + w * 0.18f, at, w * 0.32f, 1, 0, Draw.alpha(Theme.accent(), 0), Draw.alpha(Theme.accentLight(), 0.85f));
+            d.hgradient(x + w * 0.5f, at, w * 0.32f, 1, 0, Draw.alpha(Theme.accentLight(), 0.85f), Draw.alpha(Theme.accent(), 0));
+        }
+    }
+
+    /** A tall row of a list (a server, a world, a pack) on a card of its own; `hot`: the mouse is on it. */
+    public static void row(Gfx g, Object row, float x, float y, float w, float h, boolean hot) {
+        Draw d = new Draw(g);
+        float a = ease(row, hot);
+        d.rrect(x, y, w, h, 5, Draw.alpha(Draw.mix(0xFF1D1410, 0xFF3A2417, a), 0.62f));
+        d.frame(x, y, w, h, 5, 0.75f, Draw.alpha(Draw.mix(Theme.LINE_STRONG, Theme.accent(), a), 0.45f + 0.35f * a));
+    }
+
+    /** The picked row. */
+    public static void selection(Gfx g, float x, float y, float w, float h) {
+        Draw d = new Draw(g);
+        d.glow(x + 6, y + h / 2f, h * 0.9f, Draw.alpha(Theme.accent(), 0.16f));
+        d.rrect(x, y, w, h, 5, Draw.alpha(Theme.accent(), 0.14f));
+        d.frame(x, y, w, h, 5, 1f, Draw.alpha(Theme.accentLight(), 0.95f));
+        d.rrect(x - 0.5f, y + h * 0.24f, 2, h * 0.52f, 1, Theme.accentLight());
+    }
+
+    /** The scroll bar: the track and what one drags. */
+    public static void scrollbar(Gfx g, Object list, float x, float y, float h, float at, float size, boolean hot) {
+        Draw d = new Draw(g);
+        float a = ease(list, hot);
+        d.rrect(x + 1.5f, y + 2, 3, h - 4, 1.5f, 0x5AFFE9D2);
+        float w = 3 + a;
+        d.rgradient(x + 3 - w / 2f, at + 1, w, size - 2, w / 2f, Theme.accentLight(), Theme.accent());
+    }
+
+    /** The title over one of the game's screens, in our typeface with a spark under it; false = it has letters we do not have. */
+    public static boolean title(Gfx g, String text, float cx, float y, float h) {
+        Draw d = new Draw(g);
+        if (text.isEmpty() || !Font.BOLD.covers(text)) return false;
+        float size = 12.5f, tw = d.textWidth(text, size, Font.BOLD);
+        d.glow(cx, y + h / 2f, Math.min(90, tw * 0.8f), Draw.alpha(Theme.accent(), 0.10f));
+        d.textIn(text, cx - tw / 2f, y - 1.5f, h, size, Theme.TEXT, Font.BOLD);
+        float line = Math.min(46, tw * 0.7f);
+        d.rrect(cx - line / 2f, y + h + 3.5f, line, 1.5f, 0.75f, Theme.accent());
+        return true;
+    }
+
     /** What stands behind the game's menus outside a world: the living Hammer scene in place of the game's panorama. */
     public static void backdrop(Gfx g, float mouseX, float mouseY) {
         Ui ui = new Ui(g, SCENE, NO_INPUT, mouseX, mouseY);

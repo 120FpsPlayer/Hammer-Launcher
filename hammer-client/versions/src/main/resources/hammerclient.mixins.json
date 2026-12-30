@@ -118,6 +118,9 @@
     "FieldDressMixin",
     "OldFieldDressMixin",
     "OldListDressMixin",
+    "ListDressMixin",
+    "ScrollDressMixin",
+    "TitleDressMixin",
     "NewWorldDressMixin",
     "BackdropDressMixin",
     "DialogMixin"

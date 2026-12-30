@@ -190,6 +190,15 @@ public class MixCheck {
         return n;
     }
 
+    /** Is parameter `i` of a handler marked with @Coerce? */
+    static boolean coerced(MethodNode h, int i) {
+        for (List<AnnotationNode>[] all : java.util.Arrays.asList(h.visibleParameterAnnotations, h.invisibleParameterAnnotations)) {
+            if (all == null || i >= all.length || all[i] == null) continue;
+            for (AnnotationNode an : all[i]) if (an.desc.endsWith("/injection/Coerce;")) return true;
+        }
+        return false;
+    }
+
     static String args(Type[] t, int from, int to) {
         StringBuilder b = new StringBuilder();
         for (int i = from; i < to; i++) b.append(t[i].getDescriptor());
@@ -279,6 +288,8 @@ public class MixCheck {
                     if (inject) {
                         int ci = -1;
                         for (int i = 0; i < ha.length; i++) if (ha[i].getDescriptor().contains("mixin/injection/callback/CallbackInfo")) { ci = i; break; }
+                        // @Coerce: a handler may take a supertype of what the game passes (a class our code cannot name)
+                        if (ci == ta.length) for (int i = 0; i < ci; i++) if (coerced(h, i)) ha[i] = ta[i];
                         if (ci < 0) bad(h.name + ": no CallbackInfo");
                         else if (ci != 0 && !args(ha, 0, ci).equals(args(ta, 0, ta.length)))
                             bad(h.name + ": handler args (" + args(ha, 0, ci) + ") ≠ target " + m.name + m.desc);

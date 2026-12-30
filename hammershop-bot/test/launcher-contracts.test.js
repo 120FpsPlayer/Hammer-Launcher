@@ -254,3 +254,22 @@ test('2.1.1: the site speaks of the seasons, reforging, the glass and the Kuźni
   assert.match(at('..', 'hammer-launcher', 'src', 'renderer', 'views', 'settings.js'), /row\('Serwer specjalny na liście'/);
   assert.ok(help.includes('„Serwer specjalny na liście”') && at('web', 'pages', 'prywatnosc.html').includes('„Serwer specjalny”'));
 });
+
+test('Pingi and „Wygląd menu w grze”: the site, the help and the privacy page say what the game and the launcher have', () => {
+  const read = (...f) => fs.readFileSync(path.join(__dirname, '..', ...f), 'utf8').replace(/&nbsp;/g, ' ');
+  const mod = path.join('..', 'hammer-client', 'common', 'src', 'main');
+  const lang = JSON.parse(read(mod, 'resources', 'assets', 'hammerclient', 'lang', 'pl_pl.json'));
+  const page = read('web', 'pages', 'funkcje.html');
+  const help = read('web', 'pages', 'pomoc.html');
+  for (const kind of require('../src/web/pings').KINDS) assert.ok(page.includes(lang[`hammerclient.pings.kind.${kind}`].replace('!', '')), `Funkcje names „${lang[`hammerclient.pings.kind.${kind}`]}”`);
+  assert.match(read(mod, 'java', 'pl', 'hammershop', 'client', 'api', 'Keys.java'), /PING\("ping", 88\)/, 'the key is X, as the pages say');
+  for (const text of [page, help]) assert.match(text, /wciśnij <b>X<\/b>/);
+  assert.match(read('web', 'pages', 'prywatnosc.html'), /<b>Pingi<\/b>/);
+  const settings = read('..', 'hammer-launcher', 'src', 'renderer', 'views', 'settings.js');
+  for (const name of ['Wygląd menu w grze', 'Klasyczny']) {
+    assert.ok(settings.includes(`'${name}'`), name);
+    assert.ok(help.includes(`„${name}”`), `Pomoc names „${name}” as the launcher does`);
+  }
+  assert.ok(help.includes(`„${lang['hammerclient.module.pings']}”`));
+  assert.ok(page.includes(`<b>${lang['hammerclient.module.colorsaturation']}</b>`));
+});

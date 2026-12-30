@@ -6,14 +6,9 @@ import net.minecraft.resources.Identifier;
 import pl.hammershop.client.core.Log;
 import pl.hammershop.client.ui.Glass;
 //#if MC < 1.21.6
-import org.lwjgl.opengl.GL;
 import org.lwjgl.opengl.GL11;
-import org.lwjgl.opengl.GL13;
-import org.lwjgl.opengl.GL14;
-import org.lwjgl.opengl.GL15;
 import org.lwjgl.opengl.GL20;
 import org.lwjgl.opengl.GL30;
-import org.lwjgl.opengl.GL33;
 //#endif
 
 /**
@@ -167,12 +162,10 @@ public final class GlassBlur {
     private static final int LEVELS = 4;
     private static int program;
     private static int uSize, uReach, uMode;
-    private static int vertexArray, corners;
     /** The levels: [0] W × H (and the finished picture in [LEVELS]), then half of it, and again. */
     private static final int[] textures = new int[LEVELS + 1];
     private static final int[] buffers = new int[LEVELS + 1];
 
-    private static final String HEAD = "#version ";
     private static final String VERTEX = """
 
             in vec2 Corner;
@@ -255,40 +248,14 @@ public final class GlassBlur {
         //#endif
     }
 
-    private static int shader(int kind, String source) {
-        int id = GL20.glCreateShader(kind);
-        GL20.glShaderSource(id, source);
-        GL20.glCompileShader(id);
-        if (GL20.glGetShaderi(id, GL20.GL_COMPILE_STATUS) == 0) throw new IllegalStateException(GL20.glGetShaderInfoLog(id, 2000));
-        return id;
-    }
-
     /** Everything that is made once. Called with the game's state already put aside. */
     private static void prepare() {
-        String version = GL.getCapabilities().OpenGL32 ? "150" : "130";
-        int v = shader(GL20.GL_VERTEX_SHADER, HEAD + version + VERTEX), f = shader(GL20.GL_FRAGMENT_SHADER, HEAD + version + FRAGMENT);
-        int p = GL20.glCreateProgram();
-        GL20.glAttachShader(p, v);
-        GL20.glAttachShader(p, f);
-        GL20.glBindAttribLocation(p, 0, "Corner");
-        GL30.glBindFragDataLocation(p, 0, "color");
-        GL20.glLinkProgram(p);
-        GL20.glDeleteShader(v);
-        GL20.glDeleteShader(f);
-        if (GL20.glGetProgrami(p, GL20.GL_LINK_STATUS) == 0) throw new IllegalStateException(GL20.glGetProgramInfoLog(p, 2000));
+        int p = GlState.program(VERTEX, FRAGMENT);
         GL20.glUseProgram(p);
         GL20.glUniform1i(GL20.glGetUniformLocation(p, "Picture"), 0);
         uSize = GL20.glGetUniformLocation(p, "Size");
         uReach = GL20.glGetUniformLocation(p, "Reach");
         uMode = GL20.glGetUniformLocation(p, "Mode");
-
-        vertexArray = GL30.glGenVertexArrays();
-        corners = GL15.glGenBuffers();
-        GL30.glBindVertexArray(vertexArray);
-        GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, corners);
-        GL15.glBufferData(GL15.GL_ARRAY_BUFFER, new float[] {-1, -1, 3, -1, -1, 3}, GL15.GL_STATIC_DRAW); // one triangle over everything
-        GL20.glEnableVertexAttribArray(0);
-        GL20.glVertexAttribPointer(0, 2, GL11.GL_FLOAT, false, 0, 0L);
 
         Picture picture = new Picture();
         for (int i = 0; i <= LEVELS; i++) {
@@ -332,45 +299,21 @@ public final class GlassBlur {
         GL20.glUniform4f(uSize, fromW, fromH, width(to), height(to));
         GL20.glUniform1f(uReach, reach);
         GL20.glUniform1i(uMode, mode);
-        GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, 3);
+        GlState.triangle();
     }
-
-    private static final int[] SWITCHES = {GL11.GL_BLEND, GL11.GL_DEPTH_TEST, GL11.GL_CULL_FACE, GL11.GL_SCISSOR_TEST, GL11.GL_STENCIL_TEST};
 
     private static void make() {
         com.mojang.blaze3d.pipeline.RenderTarget main = Minecraft.getInstance().getMainRenderTarget();
-        if (!GL.getCapabilities().OpenGL30) {
+        if (!GlState.possible()) {
             fail("karta graficzna ma za stare OpenGL", null);
             return;
         }
-        // everything touched below is read first and put back: the game keeps its own notes about what is bound
-        int fbDraw = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING), fbRead = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);
-        int usedProgram = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM), array = GL11.glGetInteger(GL30.GL_VERTEX_ARRAY_BINDING), buffer = GL11.glGetInteger(GL15.GL_ARRAY_BUFFER_BINDING);
-        int unit = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
-        GL13.glActiveTexture(GL13.GL_TEXTURE0);
-        int bound = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
-        int sampler = GL.getCapabilities().OpenGL33 ? GL11.glGetInteger(GL33.GL_SAMPLER_BINDING) : 0;
-        int[] view = new int[4], mask = new int[4];
-        GL11.glGetIntegerv(GL11.GL_VIEWPORT, view);
-        GL11.glGetIntegerv(GL11.GL_COLOR_WRITEMASK, mask);
-        boolean[] on = new boolean[SWITCHES.length];
-        for (int i = 0; i < on.length; i++) {
-            on[i] = GL11.glIsEnabled(SWITCHES[i]);
-            if (on[i]) GL11.glDisable(SWITCHES[i]);
-        }
-        try {
-            if (sampler != 0) GL33.glBindSampler(0, 0);
-            GL11.glColorMask(true, true, true, true);
+        try (GlState state = new GlState()) {
             if (program == 0) prepare();
             GL20.glUseProgram(program);
-            GL30.glBindVertexArray(vertexArray);
             float[] step = STEPS[Glass.blurStep() - 1];
             int levels = (int) step[0];
-            //#if MC >= 1.21.5
-            int frame = ((com.mojang.blaze3d.opengl.GlTexture) main.getColorTexture()).glId();
-            //#else
-            int frame = main.getColorTextureId();
-            //#endif
+            int frame = GlState.frame(main);
             pass(frame, main.width, main.height, 0, 0, 0f);
             for (int i = 0; i < levels; i++) pass(textures[i], width(i), height(i), i + 1, 1, step[1]);
             for (int i = levels; i > 1; i--) pass(textures[i], width(i), height(i), i - 1, 2, step[1]);
@@ -378,18 +321,6 @@ public final class GlassBlur {
             made = true;
         } catch (RuntimeException | LinkageError e) {
             fail("nie udało się go narysować", e);
-        } finally {
-            for (int i = 0; i < on.length; i++) if (on[i]) GL11.glEnable(SWITCHES[i]);
-            GL11.glColorMask(mask[0] != 0, mask[1] != 0, mask[2] != 0, mask[3] != 0);
-            GL11.glViewport(view[0], view[1], view[2], view[3]);
-            GL11.glBindTexture(GL11.GL_TEXTURE_2D, bound);
-            if (sampler != 0) GL33.glBindSampler(0, sampler);
-            GL13.glActiveTexture(unit);
-            GL30.glBindVertexArray(array);
-            GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, buffer);
-            GL20.glUseProgram(usedProgram);
-            GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, fbRead);
-            GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, fbDraw);
         }
     }
     //#endif

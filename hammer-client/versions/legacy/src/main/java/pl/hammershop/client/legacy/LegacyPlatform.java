@@ -554,7 +554,7 @@ public final class LegacyPlatform implements Platform, Game {
     @Override
     public boolean supports(Feature feature) {
         return switch (feature) {
-            case ZOOM, CROSSHAIR, COMBO, FULLBRIGHT, CAPES, WAYPOINTS, SOUND_VOLUMES, PAUSE_SCREEN, STYLES, TAB_BADGE -> true;
+            case ZOOM, CROSSHAIR, COMBO, FULLBRIGHT, CAPES, WAYPOINTS, SOUND_VOLUMES, PAUSE_SCREEN, STYLES, TAB_BADGE, SATURATION -> true;
             default -> false;
         };
     }
@@ -639,6 +639,27 @@ public final class LegacyPlatform implements Platform, Game {
     @Override
     public void pingSound() {
         mc().getSoundManager().play(PositionedSoundInstance.master(new Identifier("random.orb"), 1.6F));
+    }
+
+    @Override
+    public boolean aimBlock(double[] out, double reach) {
+        MinecraftClient mc = mc();
+        if (mc.player == null || mc.world == null) return false;
+        net.minecraft.util.math.Vec3d eye = new net.minecraft.util.math.Vec3d(mc.player.x, mc.player.y + mc.player.getEyeHeight(), mc.player.z), way = mc.player.getRotationVector(1.0F);
+        BlockHitResult hit = mc.world.rayTrace(eye, new net.minecraft.util.math.Vec3d(eye.x + way.x * reach, eye.y + way.y * reach, eye.z + way.z * reach), false, true, false);
+        if (hit == null || hit.type != BlockHitResult.Type.BLOCK) return false;
+        out[0] = hit.pos.x;
+        out[1] = hit.pos.y;
+        out[2] = hit.pos.z;
+        return true;
+    }
+
+    @Override
+    public long worldHome() {
+        if (mc().world == null) return 0;
+        BlockPos p = mc().world.getSpawnPos();
+        // packed the way the newer games pack it: a friend on another version stands in the same place
+        return (p.getX() & 0x3FFFFFFL) << 38 | (p.getZ() & 0x3FFFFFFL) << 12 | p.getY() & 0xFFFL;
     }
 
     @Override

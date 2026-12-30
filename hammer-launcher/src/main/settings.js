@@ -10,6 +10,7 @@ const FREE_CAPES = freeCapes();
 const { idsOf } = require('./cosmetics');
 const { cleanEffects } = require('./gameeffects');
 const { cleanAt: cleanLookAt } = require('./gamelook');
+const { cleanMenus } = require('./gamemenus');
 /** Dodatki na postać: the wings, hats and pets that exist (cosmetics.json). */
 const WINGS = idsOf('wings');
 const HATS = idsOf('hat');
@@ -105,6 +106,7 @@ const DEFAULT_SETTINGS = Object.freeze({
   cosmeticAura: '', // an effect round the player
   // ── end of the wardrobe ──
   gameLookAt: {}, // { sword: ms, … } – up to which pick of an item skin made in the game (Kuźnia stylów) the launcher knows (gamelook.js)
+  gameMenus: null, // „Menu w grze”: { at, style: 'hammer' | 'classic' | 'own' } – the look of the game's menus, the same in its panel (gamemenus.js); null = never picked
   gameEffects: {}, // Efekty (Hammer Client 3.0.3): { killfx: { at, on, set }, … } – what one sees on one's own screen, the same in the game's panel (gameeffects.js)
   cloudAuto: false, // cloud copy: fetch at start, send after each game session
   // Motywy launchera: the colours of the whole window and a moving background behind it (src/renderer/js/themes.js)
@@ -216,6 +218,7 @@ function sanitize(patch, base = DEFAULT_SETTINGS) {
   if (typeof patch.cosmeticTrail === 'string' && (!patch.cosmeticTrail || TRAILS.has(patch.cosmeticTrail))) out.cosmeticTrail = patch.cosmeticTrail;
   for (const [key, ids] of Object.entries(ITEM_SKINS)) if (typeof patch[key] === 'string' && (!patch[key] || ids.has(patch[key]))) out[key] = patch[key];
   if (patch.gameEffects && typeof patch.gameEffects === 'object') out.gameEffects = cleanEffects(patch.gameEffects);
+  if ('gameMenus' in patch) out.gameMenus = cleanMenus(patch.gameMenus);
   if (patch.gameLookAt && typeof patch.gameLookAt === 'object') out.gameLookAt = cleanLookAt(patch.gameLookAt);
   if ('cosmeticHalo' in patch) out.cosmeticHalo = Boolean(patch.cosmeticHalo);
   if (typeof patch.cosmeticHaloStyle === 'string' && (!patch.cosmeticHaloStyle || HALOS.has(patch.cosmeticHaloStyle))) out.cosmeticHaloStyle = patch.cosmeticHaloStyle;

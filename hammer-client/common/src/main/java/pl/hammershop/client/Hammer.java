@@ -189,6 +189,7 @@ public final class Hammer {
         Presence.tick();
         pl.hammershop.client.core.Friends.tick();
         pl.hammershop.client.core.Chats.tick();
+        pl.hammershop.client.core.Pings.tick();
         pl.hammershop.client.core.Emotes.tick();
         pl.hammershop.client.core.Duo.tick();
         pl.hammershop.client.core.SharedKeys.tick(platform);
@@ -335,6 +336,7 @@ public final class Hammer {
             UiScreen over = platform.shown();
             if (config.hudVisible && !(over != null && over.hidesHud())) {
                 if (Modules.waypoints != null && Modules.waypoints.enabled()) Waypoints.render(d, platform.game());
+                pl.hammershop.client.core.Pings.render(d, platform.game());
                 if (Modules.crosshair != null && Modules.crosshair.enabled() && !(Modules.crosshair.hiddenInThirdPerson() && platform.cameraMode() != 0)) {
                     Modules.crosshair.render(d, g.width() / 2f, g.height() / 2f);
                 }

@@ -732,6 +732,18 @@ button.chip.plus-chip:hover{background:rgba(var(--gold-glow),.2);border-color:rg
 .theme-tile small{color:var(--dim);font-size:11px;height:24px;line-height:24px}
 .theme-tile .chip{height:24px;align-self:center}
 .theme-tile.locked b{color:var(--dim)}
+/* „Wygląd menu w grze” (Ustawienia → Gra): the two looks as real pictures of the game */
+.menu-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:0 0 14px}
+.menu-tile{display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 7px 10px;border-radius:var(--r2);background:var(--bg2);border:1px solid var(--line);text-align:center;color:var(--text);min-width:0;cursor:pointer;transition:border-color .15s,background .15s}
+.menu-tile:hover{border-color:var(--line2)}
+.menu-tile.on{border-color:rgba(var(--gold-glow),.65);background:rgba(var(--gold-glow),.07);box-shadow:0 0 22px rgba(var(--gold-glow),.12)}
+.menu-tile img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:7px;border:1px solid rgba(255,255,255,.07);margin-bottom:5px}
+.menu-tile b{font-size:13.5px}
+.menu-tile small{color:var(--muted);font-size:11.5px;line-height:1.4;min-height:32px}
+.menu-tile .chip,.menu-off{height:24px;margin-top:4px}
+.menu-off{display:inline-flex;align-items:center;padding:0 12px;border-radius:999px;border:1px solid var(--line2);font-size:11.5px;color:var(--muted)}
+.menu-tile:hover .menu-off{color:var(--text)}
+.menu-pick .hint{margin:-4px 0 14px}
 .theme-pic{position:relative;height:74px;border-radius:7px;overflow:hidden;border:1px solid rgba(255,255,255,.06)}
 .theme-pic>*{position:absolute}
 .theme-pic .sky,.theme-pic canvas{inset:0;width:100%;height:100%}

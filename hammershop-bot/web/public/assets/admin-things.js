@@ -1,6 +1,6 @@
 /* /admin → „Przedmioty” (src/web/thingsadmin.js): every thing of the launcher in one place. „Daj graczom” – a thing, młotki
    or Hammer+ for everybody, for the ones who play, for chosen nicknames, also for whoever comes until a day; what was given,
-   with „Cofnij”; the titles to earn and what each asks for (OG: until when one has to sign in); every thing with its price,
+   with „Cofnij”; „Prezent na start” – the switch for what every new player gets; the titles to earn and what each asks for (OG: until when one has to sign in); every thing with its price,
    its dates, Hammer+ and who has it; one player's things. Prices and dates are saved by the Sklep's own routes. Only the
    owner changes anything – the server checks it too. Uses the helpers admin.js gives (window.HSAdmin). */
 (function () {
@@ -90,14 +90,15 @@
     if ($('things-plus').value !== '') out.push({ type: 'plus', days: Number($('things-plus').value) });
     return out;
   }
-  /** What the form gives, in words – as the launcher will say it. */
-  var note = noteField(null, function () {
-    return parts().map(function (p) {
+  /** What a set gives, in words – as the launcher will say it. */
+  function wordsOf(list) {
+    return list.map(function (p) {
       if (p.type === 'hammers') return '+' + pl(p.amount) + ' ' + word(p.amount, 'młotek', 'młotki', 'młotków');
       if (p.type === 'plus') return p.days ? 'Hammer+ na ' + pl(p.days) + ' ' + (p.days === 1 ? 'dzień' : 'dni') : 'Hammer+ na zawsze';
       return (thingOf(p.key) || {}).label || '';
     }).filter(Boolean);
-  });
+  }
+  var note = noteField(null, function () { return wordsOf(parts()); });
   $('things-notify').appendChild(note.box);
   function form() {
     var type = who();
@@ -274,14 +275,15 @@
     return el('div', { class: 'item things-drop ' + d.state, 'data-id': d.id }, [
       el('div', { class: 'row' }, [el('span', { class: 'title', text: d.name }), el('span', { class: 'pill ' + STATE[d.state][1], text: STATE[d.state][0] })]),
       el('div', { class: 'things-gave' }, d.parts.map(function (p) { return el('span', { class: 'pill', text: p }); })),
-      el('div', { class: 'small', text: 'Dla: ' + d.whoText + (d.state === 'open' ? ' · nowi gracze do ' + moment(d.until) + ' (' + D.until(d.until) + ')' : '') }),
+      el('div', { class: 'small', text: 'Dla: ' + d.whoText + (d.state === 'open' && d.until ? ' · nowi gracze do ' + moment(d.until) + ' (' + D.until(d.until) + ')' : '') }),
       el('div', { class: 'muted small', text: facts }),
       d.why ? el('div', { class: 'small things-why', text: '⚠️ ' + d.why + ' Spróbujemy jeszcze raz, gdy gracz wejdzie do launchera.' }) : null,
       el('div', { class: 'row' }, [
         btn('Kto dostał (' + (d.people + d.had + d.failed) + ')', function () { opened[d.id] = opened[d.id] ? null : {}; drawDrops(); }),
-        canEdit() && d.state !== 'undone' ? btn('Edytuj', function () { opened[d.id + ':edit'] = !opened[d.id + ':edit']; drawDrops(); }) : null,
-        canEdit() && d.state === 'open' ? btn('Zakończ teraz', function () { change(d, { end: true }, 'Nowi gracze już tego nie dostaną.').catch(A.oops); }) : null,
-        canEdit() && d.state !== 'undone' ? btn('Cofnij', function () {
+        d.welcome && d.state === 'open' ? btn('Zmień w „Prezent na start”', function () { A.reveal($('nowi-form'), { block: 'start', behavior: 'smooth' }); }) : null,
+        canEdit() && d.state !== 'undone' && !d.welcome ? btn('Edytuj', function () { opened[d.id + ':edit'] = !opened[d.id + ':edit']; drawDrops(); }) : null,
+        canEdit() && d.state === 'open' && !d.welcome ? btn('Zakończ teraz', function () { change(d, { end: true }, 'Nowi gracze już tego nie dostaną.').catch(A.oops); }) : null,
+        canEdit() && d.state !== 'undone' && !(d.welcome && d.state === 'open') ? btn('Cofnij', function () {
           A.confirmBox('Cofnąć „' + d.name + '”?', 'Zabierzemy to, co dało to rozdanie: ' + d.parts.join(', ') + '. ' + (d.hammers ? 'Z młotków wróci tyle, ile gracz jeszcze ma. ' : '') + (d.plus ? 'Hammer+ zostaje. ' : '') + 'Kto miał rzecz wcześniej, dalej ją ma.', 'Cofnij rozdanie').then(function (yes) {
             if (!yes) return null;
             return A.api('DELETE', 'things/drops/' + d.id).then(function (r) { took(r); A.toast('Cofnięte – zabrano od ' + r.undone.people + ' ' + (r.undone.people === 1 ? 'osoby' : 'osób') + '.'); });
@@ -297,6 +299,122 @@
     var open = data.drops.filter(function (d) { return d.state === 'open'; }).length;
     $('things-drops-count').textContent = data.drops.length ? 'razem ' + data.drops.length + (open ? ' · trwa: ' + open : '') : '';
   }
+
+  // ───────────── „Prezent na start” ─────────────
+  var start = { keys: [], shelf: '', query: '', was: '', shown: null };
+  function startParts() {
+    var out = [];
+    if ($('nowi-plus').value !== '') out.push({ type: 'plus', days: Number($('nowi-plus').value) });
+    var hammers = Number($('nowi-hammers').value);
+    if (hammers > 0) out.push({ type: 'hammers', amount: hammers });
+    return out.concat(start.keys.map(function (key) { return { type: 'thing', key: key }; }));
+  }
+  var startNote = noteField(null, function () { return wordsOf(startParts()); });
+  $('nowi-notify').appendChild(startNote.box);
+  var startBody = function () { return { on: $('nowi-on').checked, parts: startParts(), name: $('nowi-name').value.trim(), text: $('nowi-text').value.trim(), notify: startNote.get() }; };
+  var startFail = function (text) { $('nowi-error').textContent = text || ''; $('nowi-error').hidden = !text; };
+  /** The days in the list, and one of a set that is not there (an offer of 45 days). */
+  function plusValue(select, days) {
+    var v = days === null || days === undefined ? '' : String(days);
+    if (![].some.call(select.options, function (o) { return o.value === v; })) select.insertBefore(el('option', { value: v, text: v + ' dni' }), select.lastChild);
+    select.value = v;
+  }
+  function startFill(parts) {
+    var one = function (type) { return parts.find(function (p) { return p.type === type; }) || null; };
+    plusValue($('nowi-plus'), one('plus') ? one('plus').days : null);
+    $('nowi-hammers').value = one('hammers') ? String(one('hammers').amount) : '';
+    start.keys = parts.filter(function (p) { return p.type === 'thing'; }).map(function (p) { return p.key; });
+  }
+  function startLook() {
+    var on = $('nowi-on').checked;
+    $('nowi-on-text').textContent = on ? 'Włączony' : 'Wyłączony';
+    var saved = Boolean(data && data.welcome.on);
+    $('nowi-state').textContent = on !== saved ? (on ? 'Włączy się po zapisaniu' : 'Wyłączy się po zapisaniu') : on ? 'Działa' : 'Wyłączony';
+    $('nowi-state').className = 'pill ' + (on !== saved ? 'gold' : on ? 'ok' : '');
+    var box = $('nowi-parts');
+    box.textContent = '';
+    startParts().forEach(function (p) {
+      var t = p.type === 'thing' ? thingOf(p.key) : null;
+      if (p.type === 'thing' && !t) return;
+      box.appendChild(el('span', { class: 'things-chip' }, [t ? T.picture(t) : el('span', { 'aria-hidden': 'true', text: p.type === 'plus' ? '💎' : '🔨' }), el('b', { text: wordsOf([p])[0] }),
+        el('button', { type: 'button', 'aria-label': 'Usuń: ' + wordsOf([p])[0], title: 'Usuń', text: '×', onclick: function () {
+          if (p.type === 'plus') $('nowi-plus').value = '';
+          else if (p.type === 'hammers') $('nowi-hammers').value = '';
+          else start.keys = start.keys.filter(function (k) { return k !== p.key; });
+          startLook(); startPick();
+        } })]));
+    });
+    if (!box.children.length) box.appendChild(el('span', { class: 'muted small', text: 'Jeszcze nic. Wybierz dni Hammer+, wpisz młotki albo dodaj rzecz.' }));
+    startNote.look();
+    $('nowi-dirty').hidden = JSON.stringify(startBody()) === start.was;
+    $('nowi-undo').hidden = $('nowi-dirty').hidden;
+    startFail('');
+  }
+  function startPick() {
+    if ($('nowi-pick').hidden) return;
+    var free = data.things.filter(function (t) { return !(t.limited && t.limited.state !== 'runs') && !(t.item && (t.item.left === 0 || t.item.state === 'expired')); });
+    T.shelves($('nowi-pick-shelves'), free, start.shelf, function (id) { start.shelf = id; startPick(); $('nowi-pick-list').scrollTop = 0; });
+    var box = $('nowi-pick-list');
+    var at = box.scrollTop;
+    var list = T.list(free, start.shelf, start.query);
+    box.textContent = '';
+    list.forEach(function (t) {
+      var on = start.keys.indexOf(t.key) >= 0;
+      box.appendChild(T.tile(t, on, (on ? 'Usuń: ' : 'Dodaj: ') + t.label, function () {
+        if (on) start.keys = start.keys.filter(function (k) { return k !== t.key; });
+        else if (startParts().length < data.limits.parts) start.keys.push(t.key);
+        else { A.toast('Najwyżej ' + data.limits.parts + ' rzeczy w jednym prezencie.', true); return; }
+        startLook(); startPick();
+      }));
+    });
+    if (!list.length) box.appendChild(T.none(start.query));
+    box.scrollTop = at;
+  }
+  /** The form as it is saved (again) – unless the owner is in the middle of changing it. */
+  function drawStart(again) {
+    var w = data.welcome;
+    var ed = canEdit();
+    [].forEach.call($('nowi-form').querySelectorAll('input, select, button'), function (x) { x.disabled = !ed; });
+    $('nowi-count').textContent = w.people ? 'Dostało go już ' + people(w.people) + (w.last ? ', ostatnio ' + A.when(w.last) : '') + '.' + (w.on && w.now && w.now.failed ? ' ⚠️ U ' + w.now.failed + ' się nie udało: ' + w.now.why : '') : w.on ? 'Czeka na pierwszego nowego gracza.' : 'Jeszcze nikt go nie dostał.';
+    var sel = $('nowi-offer');
+    sel.textContent = '';
+    sel.appendChild(el('option', { value: '', text: 'wybierz…' }));
+    data.offers.forEach(function (o) { sel.appendChild(el('option', { value: o.id, text: o.name })); });
+    $('nowi-offer-row').hidden = !data.offers.length;
+    if (!again && start.shown && !$('nowi-dirty').hidden) { startPick(); return; }
+    start.shown = true;
+    $('nowi-on').checked = w.on;
+    $('nowi-name').value = w.name === 'Prezent na start' ? '' : w.name;
+    $('nowi-text').value = w.text;
+    startNote.set(w.notify);
+    startFill(w.parts);
+    start.was = JSON.stringify(startBody());
+    startLook(); startPick();
+  }
+  $('nowi-form').addEventListener('input', function (event) { if (event.target.id === 'nowi-pick-search') { start.query = event.target.value; startPick(); $('nowi-pick-list').scrollTop = 0; } else if (event.target.id !== 'nowi-offer') startLook(); });
+  $('nowi-pick-search').addEventListener('keydown', function (event) { if (event.key === 'Enter') event.preventDefault(); });
+  $('nowi-pick-open').addEventListener('click', function () { var on = $('nowi-pick').hidden; $('nowi-pick').hidden = !on; $('nowi-pick-open').setAttribute('aria-expanded', String(on)); startPick(); });
+  $('nowi-offer').addEventListener('change', function () {
+    var o = data.offers.find(function (x) { return x.id === $('nowi-offer').value; });
+    $('nowi-offer').value = '';
+    if (!o) return;
+    startFill(o.parts);
+    startLook(); startPick();
+    A.toast('Wzięte z oferty „' + o.name + '”. Możesz jeszcze coś zmienić, potem kliknij „Zapisz”.');
+  });
+  $('nowi-undo').addEventListener('click', function () { drawStart(true); });
+  $('nowi-form').addEventListener('submit', function (event) {
+    event.preventDefault();
+    var b = startBody();
+    if (b.on && !b.parts.length) { startFail('Wybierz, co dostaje nowy gracz: Hammer+, młotki albo rzecz.'); return; }
+    startFail('');
+    A.busy(event.target, A.api('PUT', 'things/welcome', b).then(function (r) {
+      data = r;
+      drawStart(true);
+      draw();
+      A.toast(b.on ? 'Zapisane. Każdy nowy gracz dostanie: ' + wordsOf(b.parts).join(', ') + '.' : 'Zapisane. Prezent na start jest wyłączony.');
+    })).catch(function (err) { startFail(err.message); });
+  });
 
   // ───────────── Titles to earn ─────────────
   var TITLE_STATE = { on: ['Do zdobycia', 'ok'], over: ['Czas minął', ''], off: ['Wyłączony', ''] };
@@ -592,15 +710,16 @@
     $('things-n-active').textContent = '7 dni: ' + pl(p.week) + ' · 30 dni: ' + pl(p.month);
     $('things-n-plus').textContent = people(p.plus);
     $('things-hammers').max = String(data.limits.hammers);
-    var plus = $('things-plus');
-    if (!plus.options.length) {
+    $('nowi-hammers').max = String(data.limits.hammers);
+    [$('things-plus'), $('nowi-plus')].forEach(function (plus) {
+      if (plus.options.length) return;
       plus.appendChild(el('option', { value: '', text: 'nie' }));
       data.plusDays.forEach(function (d) { plus.appendChild(el('option', { value: String(d), text: d + ' ' + (d === 1 ? 'dzień' : 'dni') })); });
       plus.appendChild(el('option', { value: '0', text: 'na zawsze' }));
-    }
+    });
     give.keys = give.keys.filter(thingOf);
     note.look();
-    drawParts(); drawPick(); drawWho(); drawDrops(); drawTitles(); drawAll();
+    drawParts(); drawPick(); drawWho(); drawDrops(); drawStart(false); drawTitles(); drawAll();
   }
   A.tab('przedmioty', function () { return A.api('GET', 'things').then(took); });
   window.HSThings = { give: fill, open: openThing };

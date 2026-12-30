@@ -19,7 +19,8 @@
     "ScreenButtons",
     "ScreenMixin",
     "SoundVolumeMixin",
-    "TabMixin"
+    "TabMixin",
+    "WorldColorsMixin"
   ],
   "injectors": {
     "defaultRequire": 1

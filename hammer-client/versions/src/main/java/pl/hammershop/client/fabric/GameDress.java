@@ -183,6 +183,60 @@ public final class GameDress {
         return on() && draw(g, () -> GameWidgets.field(FabricPlatform.GFX, w, x, y, width, height, active(w), w.isFocused()));
     }
 
+    //#if MC >= 1.20.5
+    // ───────────── lists and titles ─────────────
+
+    public static boolean list(GuiGraphicsExtractor g, AbstractWidget w) {
+        return on() && draw(g, () -> GameWidgets.list(FabricPlatform.GFX, x(w), y(w), w.getWidth(), w.getHeight()));
+    }
+
+    public static boolean edges(GuiGraphicsExtractor g, AbstractWidget w) {
+        return on() && draw(g, () -> GameWidgets.edges(FabricPlatform.GFX, x(w), y(w), w.getWidth(), w.getHeight()));
+    }
+
+    /** A card under a tall row; the rows of the options are buttons already and stay bare. */
+    public static void row(GuiGraphicsExtractor g, Object row, int x, int y, int width, int height) {
+        if (!on() || height < 28) return;
+        Minecraft mc = Minecraft.getInstance();
+        float mx = FabricPlatform.mouseX(mc), my = FabricPlatform.mouseY(mc);
+        // a hair of room between two rows, whatever the game counts as a row
+        //#if MC >= 1.21.9
+        float left = x - 2, top = y + 0.5f, w = width + 4, h = height - 1;
+        //#else
+        float left = x - 2, top = y - 1.5f, w = width, h = height + 3;
+        //#endif
+        draw(g, () -> GameWidgets.row(FabricPlatform.GFX, row, left, top, w, h, mx >= x && mx < x + width && my >= y && my < y + height));
+    }
+
+    public static boolean selection(GuiGraphicsExtractor g, int x, int y, int width, int height) {
+        // the very place of the row itself
+        //#if MC >= 1.21.9
+        float left = x - 2, top = y + 0.5f, w = width + 4, h = height - 1;
+        //#else
+        float left = x, top = y + 0.5f, w = width, h = height - 1;
+        //#endif
+        return on() && draw(g, () -> GameWidgets.selection(FabricPlatform.GFX, left, top, w, h));
+    }
+
+    public static boolean scrollbar(GuiGraphicsExtractor g, AbstractWidget w, int x, int at, int size) {
+        if (!on()) return false;
+        Minecraft mc = Minecraft.getInstance();
+        float mx = FabricPlatform.mouseX(mc), my = FabricPlatform.mouseY(mc);
+        return draw(g, () -> GameWidgets.scrollbar(FabricPlatform.GFX, w, x, y(w), w.getHeight(), at, size, mx >= x - 1 && mx < x + 7 && my >= y(w) && my < y(w) + w.getHeight()));
+    }
+
+    /** The words that name the whole screen, over it. Any other line of text stays the game's. */
+    public static boolean title(GuiGraphicsExtractor g, AbstractWidget w) {
+        if (!on()) return false;
+        Screen screen = FabricPlatform.screen();
+        if (screen == null || screen.getTitle() == null || w.getMessage() == null || !w.getMessage().equals(screen.getTitle()) || colour(w.getMessage()) == null) return false;
+        boolean[] done = {false};
+        String text = words(w.getMessage());
+        draw(g, () -> done[0] = GameWidgets.title(FabricPlatform.GFX, text, x(w) + w.getWidth() / 2f, y(w), w.getHeight()));
+        return done[0];
+    }
+    //#endif
+
     /** What stands behind the game's menus when no world is open; not behind the game's own title screen. */
     public static boolean backdrop(GuiGraphicsExtractor g, Screen screen) {
         if (!on() || screen instanceof net.minecraft.client.gui.screens.TitleScreen || Minecraft.getInstance().level != null) return false;

@@ -514,7 +514,7 @@ public class ServersScreen extends UiScreen {
             boolean over = !modal && ui.hover(sx - 3, sy - 3, 17, 17);
             float sa = ui.hoverAnim(sid, over);
             if (star) d.glow(sx + 5.5f, sy + 5.5f, 9, Draw.alpha(Theme.WARN, 0.32f * come));
-            d.icon("star", sx - sa, sy - sa, 11 + 2 * sa, star ? Draw.alpha(Theme.WARN, come) : Draw.alpha(Draw.mix(0xFF4A3B2E, Theme.MUTED, sa), come));
+            d.icon("star", sx - sa, sy - sa, 11 + 2 * sa, star ? Draw.alpha(Theme.WARN, come) : Draw.alpha(Draw.mix(0xFF9A8571, Theme.TEXT, sa), come));
             if (over) ui.tooltip(Hammer.t(star ? "servers.star.off" : "servers.star.on"));
             if (over && ui.click(sx - 3, sy - 3, 17, 17)) {
                 ServerMemory.toggleStar(e.address());

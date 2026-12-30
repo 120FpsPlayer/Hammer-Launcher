@@ -32,7 +32,7 @@ const person = (id, name) => ({ id, username: name.toLowerCase(), global_name: n
 const OWNER = person('1', 'Szef');
 const ADMIN = person('200000000000000077', 'Admin');
 const DAY = 86_400_000;
-const MC = { Steve: '8667ba71b85a4004af54457a9734eed7', Alex: '6ab4317889fd490597f60f67d9d76fd9', Notch: '069a79f444e94726a5befca90e38aaf5', Jeb: '853c80ef3c3749fdaa49938b674adae6', Grumm: 'e6b5c088068044df9e1b9bf11792291b' };
+const MC = { Steve: '8667ba71b85a4004af54457a9734eed7', Alex: '6ab4317889fd490597f60f67d9d76fd9', Notch: '069a79f444e94726a5befca90e38aaf5', Jeb: '853c80ef3c3749fdaa49938b674adae6', Grumm: 'e6b5c088068044df9e1b9bf11792291b', Nowy: '0f0e0d0c0b0a49098807060504030201' };
 const account = (nick) => ({ mc: MC[nick], name: nick });
 
 let fakes;
@@ -96,7 +96,7 @@ async function admin(method, route, body, user = OWNER) {
 const items = async (nick, version = '2.0.6') => (await realFetch(`${base}/api/launcher/items`, { headers: { 'x-minecraft-token': `token-${nick}`, 'user-agent': `HammerLauncher/${version}`, 'x-forwarded-for': nextIp() } })).json();
 
 function reset() {
-  for (const k of ['drops', 'wallets', 'titleRules', 'limited']) delete webStore.shop(true)[k];
+  for (const k of ['drops', 'wallets', 'titleRules', 'limited', 'welcome']) delete webStore.shop(true)[k];
   webStore.shop(true).wallets = {};
   const players = webStore.communityPart('players', () => ({}));
   for (const k of Object.keys(players)) delete players[k];
@@ -233,6 +233,69 @@ test('whom it is for: who plays, who came before a date, who has Hammer+, chosen
   // „Kto dostał”, searched by nick
   const people = await admin('GET', `things/drops/${id}/people?q=grumm`);
   assert.deepEqual(people.body.items.map((p) => [p.nick, p.status]), [['Grumm', 'given']]);
+});
+
+test('„Prezent na start”: a switch – every account that comes for the first time gets it once, whatever it gives later; who was here gets nothing', async () => {
+  seed();
+  const parts = [{ type: 'thing', key: 'wings/galaxy' }, { type: 'hammers', amount: 100 }];
+  assert.deepEqual([(await admin('GET', 'things')).body.welcome.on, (await admin('GET', 'things')).body.welcome.name], [false, 'Prezent na start']);
+  assert.equal((await admin('PUT', 'things/welcome', { on: true, parts })).status, 200);
+  assert.equal((await admin('PUT', 'things/welcome', { on: true, parts }, ADMIN)).status, 403, 'only the owner');
+  assert.match(logs.at(-1), /Prezent na start \*\*włączony\*\*: każdy nowy gracz dostaje .*100 młotków/);
+
+  await items('Steve'); // here for a year
+  assert.ok(!holds('Steve', 'wings/galaxy'));
+  sessions.remember(MC.Nowy, 'Nowy', Date.now()); // the launcher signs in, then asks what the account holds
+  const first = await items('Nowy');
+  assert.deepEqual([first.gifts.length, first.gifts[0].name, first.gifts[0].hammers.amount, first.unlocked.wings.includes('galaxy')], [1, 'Prezent na start', 100, true]);
+  await items('Nowy');
+  assert.equal(shop.balanceOf(MC.Nowy), 100, 'once');
+
+  // other words: the same present goes on; other things: a new one – and nobody gets two
+  let w = (await admin('PUT', 'things/welcome', { name: 'Witaj!', text: 'Miło, że jesteś' })).body.welcome;
+  const running = w.drop;
+  assert.deepEqual([w.on, w.name, w.people, drops.byId(running).name], [true, 'Witaj!', 1, 'Witaj!']);
+  w = (await admin('PUT', 'things/welcome', { parts: [{ type: 'hammers', amount: 40 }] })).body.welcome;
+  assert.notEqual(w.drop, running);
+  assert.deepEqual([drops.open(drops.byId(running)), drops.open(drops.byId(w.drop)), w.people], [false, true, 1]);
+  await items('Nowy');
+  assert.equal(shop.balanceOf(MC.Nowy), 100);
+
+  // the running one is changed in its own place only; off = the next newcomer gets nothing, the set waits
+  assert.equal((await admin('PUT', `things/drops/${w.drop}`, { end: true })).status, 409);
+  assert.equal((await admin('DELETE', `things/drops/${w.drop}`)).status, 409);
+  w = (await admin('PUT', 'things/welcome', { on: false })).body.welcome;
+  assert.deepEqual([w.on, w.parts.length, w.drop, drops.list().some((d) => drops.open(d))], [false, 1, null, false]);
+  const players = webStore.communityPart('players', () => ({}));
+  delete players[MC.Nowy];
+  for (const d of drops.list()) delete d.got[MC.Nowy];
+  sessions.remember(MC.Nowy, 'Nowy', Date.now());
+  assert.equal((await items('Nowy')).gifts.length, 0);
+  // on again: who came while it was off is no newcomer any more
+  assert.equal((await admin('PUT', 'things/welcome', { on: true })).status, 200);
+  players[MC.Nowy].first -= 60_000;
+  assert.equal((await items('Nowy')).gifts.length, 0);
+
+  // nothing to give: said, and the switch stays as it was
+  const none = await admin('PUT', 'things/welcome', { parts: [] });
+  assert.equal(none.status, 400);
+  assert.match(none.body.error, /Wybierz, co dostaje nowy gracz/);
+  assert.equal((await admin('GET', 'things')).body.welcome.on, true);
+});
+
+test('„Prezent na start” from an offer; a limited edition that ended falls out of it, the rest is still given', async () => {
+  seed();
+  const offer = require('../src/web/offers').add({ name: 'Pakiet startowy', price: 1500, billing: 'once', plus: 'days', plusDays: 7, hammers: 500, things: ['pet/duck'], active: false }, OWNER.id);
+  const set = (await admin('GET', 'things')).body.offers.find((o) => o.id === offer.id);
+  assert.deepEqual(set.parts, [{ type: 'plus', days: 7 }, { type: 'hammers', amount: 500 }, { type: 'thing', key: 'pet/duck' }]);
+  await admin('PUT', 'things/welcome', { on: true, parts: [{ type: 'hammers', amount: 30 }, { type: 'thing', key: 'pet/duck' }] });
+  webStore.shop(true).limited = { 'pet/duck': { from: null, until: Date.now() - 1000, at: Date.now() - DAY, by: OWNER.id } };
+  sessions.remember(MC.Nowy, 'Nowy', Date.now());
+  const got = await items('Nowy');
+  assert.equal(shop.balanceOf(MC.Nowy), 30);
+  assert.ok(!holds('Nowy', 'pet/duck'), 'nobody new gets a thing whose time is over');
+  assert.equal(got.gifts[0].hammers.amount, 30);
+  assert.equal((await admin('GET', 'things')).body.welcome.now.failed, 1);
 });
 
 test('an item with a number of pieces: the longest here get them first, the rest is told and tried again; Hammer+ comes with it', async () => {

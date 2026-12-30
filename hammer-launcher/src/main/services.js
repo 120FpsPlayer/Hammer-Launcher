@@ -39,6 +39,7 @@ const { updateNotice, writeGameNotice } = require('./updatenotice');
 const gameShare = require('./gameshare');
 const gameEffects = require('./gameeffects');
 const gameLook = require('./gamelook');
+const gameMenus = require('./gamemenus');
 const { createNowPlaying } = require('./nowplaying');
 const { createLyrics } = require('./lyrics');
 const serverList = require('./servers');
@@ -408,6 +409,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       if (Boolean(saved.powerPlan) !== Boolean(before.powerPlan)) (saved.powerPlan ? powerUp() : powerDown());
       // „Muzyka w grze” switched: a running game shows or drops the song at once.
       if (saved.musicInGame !== before.musicInGame) music?.changed();
+      if (JSON.stringify(saved.gameMenus) !== JSON.stringify(before.gameMenus)) lookToGames();
       return saved;
     },
   };
@@ -1304,6 +1306,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     if (as === playerId()) await Promise.race([Promise.all([codeItems.refresh().catch(() => null), reforge.refresh().catch(() => null)]), new Promise((r) => setTimeout(r, 1500).unref?.())]);
     // a game started while an update waits hears about it in its chat; after the update the old note goes
     writeGameNotice(instance.dir, updateNotice(selfUpdate.status()));
+    menusFromGame(instance);
     effectsFromGame(instance); // changed in this game's panel while the launcher was closed
     if (as === playerId()) lookFromGame(instance); // (an item skin picked in its „Kuźnia stylów” the same)
     const args = { links: { discordUrl: invite ? `https://discord.gg/${invite}` : '', shopUrl: config.shopUrl, plusUrl: plusPage(config), brand: config.brand }, ...asAccount(as, lookForGame), api: shop.base(), season: seasonForGame(), graphics: graphicsPreset(instance), turbo: maxFps.status(instance).weak.on, cardInside: drawsInside(instance) };
@@ -2572,7 +2575,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
   function lookForGame() {
     const st = plus.status();
     const cape = wornCape();
-    return { plus: { active: st.active, until: st.until }, cape, capeDesign: cape === DESIGN_CAPE ? savedDesign() : '', cosmetics: wornCosmetics(), unlocked: codeItems.unlocked(), plusSet: codeItems.plusSet(), effects: settings.get().gameEffects, friends: settings.get().friendsOn, forge: wornForge(cape), itemsAt: settings.get().gameLookAt };
+    return { plus: { active: st.active, until: st.until }, cape, capeDesign: cape === DESIGN_CAPE ? savedDesign() : '', cosmetics: wornCosmetics(), unlocked: codeItems.unlocked(), plusSet: codeItems.plusSet(), effects: settings.get().gameEffects, friends: settings.get().friendsOn, forge: wornForge(cape), itemsAt: settings.get().gameLookAt, menus: settings.get().gameMenus };
   }
 
   /**
@@ -3050,12 +3053,29 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       return false;
     }
   }
+  /** „Menu w grze” picked in this game's panel (gamemenus.js). True when that was news. Never throws. */
+  function menusFromGame(instance) {
+    try {
+      const found = gameMenus.newer(settings.get().gameMenus, gameMenus.readTold(instance.dir), now());
+      if (!found) return false;
+      settings.set({ gameMenus: found });
+      emit('menus:changed', found);
+      return true;
+    } catch {
+      return false;
+    }
+  }
   function watchEffects(instance) {
     stopEffects(instance.id, { look: false });
     let seen = gameEffects.toldAt(instance.dir);
     let seenLook = gameLook.toldAt(instance.dir);
+    let seenMenus = gameMenus.toldAt(instance.dir);
     const timer = setInterval(() => {
-      const [at, lookAt] = [gameEffects.toldAt(instance.dir), gameLook.toldAt(instance.dir)];
+      const [at, lookAt, menusAt] = [gameEffects.toldAt(instance.dir), gameLook.toldAt(instance.dir), gameMenus.toldAt(instance.dir)];
+      if (menusAt !== seenMenus) {
+        seenMenus = menusAt;
+        if (menusFromGame(instance)) lookToGames();
+      }
       if (at === seen && lookAt === seenLook) return;
       const [effects, look] = [at !== seen && effectsFromGame(instance), lookAt !== seenLook && lookFromGame(instance)];
       [seen, seenLook] = [at, lookAt];
@@ -3069,7 +3089,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     clearInterval(effectWatchers.get(instanceId));
     effectWatchers.delete(instanceId);
     const instance = look ? instances.get(instanceId) : null; // changed in the last moment before the game closed
-    if (instance) (effectsFromGame(instance), lookFromGame(instance));
+    if (instance) (menusFromGame(instance), effectsFromGame(instance), lookFromGame(instance));
   }
   /** What the „Efekty” tab shows: every effect with its options, the pictures and what is picked ({ id: { at, on, set } }). */
   const effectState = () => ({ effects: gameEffects.LIST, pictures: effectPictures, picked: settings.get().gameEffects, plus: plus.status().active });

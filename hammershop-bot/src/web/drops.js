@@ -18,11 +18,18 @@
  * Until (optional) – „nowi też”: whoever comes to the launcher up to that moment gets it as well, by itself (onPlayer – the
  * launcher's own question for its items). That is „do którego dnia można go odebrać”.
  *
+ * „Prezent na start” (the owner, 30 December: „każdy, kto zainstaluje pierwszy raz i dołączy, dostaje Hammer+ na parę dni … można
+ * edytować i wybrać … i czy ta funkcja jest on czy off”) – the same thing with a switch in place of a date: while it is on, every
+ * Minecraft account that signs in to the launcher for the first time gets it, once and for all (setWelcome, below). What it gives
+ * may change at any time: the running one ends and a new one goes on, and nobody gets two.
+ *
  * Kept in the shop's data, next to the wallets it writes to – one file, one save, so a stop in between cannot give twice:
  *
  *   store.shop().drops = [{ id (10 hex), name (what the player reads), text, parts [part] (as a gift code's –
  *     src/web/giftcodes.js), who { type: 'all' | 'active' | 'before' | 'plus' | 'nicks', days?, before? (ms) }, until (ms) |
  *     null, quiet (no window in the launcher), notify { title, text } | null, at, by, got { mc: { at, r, nick?, why? } }, undone? (ms) }]
+ *     (a „Prezent na start” has welcome: true and who { type: 'new', since } – accounts first seen from then on)
+ *   store.shop().welcome = { on, name, text, parts, notify, since (ms, when it was switched on) | null, drop (the running one's id) | null, at, by }
  *   r: one letter per part, in their order – g given, h had it already, f failed (tried again when the player comes),
  *   x taken back („Cofnij”).
  */
@@ -59,7 +66,7 @@ function all() {
 }
 const byId = (id) => list().find((d) => d.id === String(id ?? '')) ?? null;
 /** New players still get it. */
-const open = (drop, now = Date.now()) => !drop.undone && drop.until !== null && now < drop.until;
+const open = (drop, now = Date.now()) => !drop.undone && (drop.until === null ? drop.welcome === true : now < drop.until);
 
 /** Every account the website knows: whoever signed in to the launcher, and every wallet. [{ mc, name, seen, first }] – the longest here first. */
 function players() {
@@ -91,6 +98,7 @@ function fits(who, p, { at, plusOf }) {
   if (who.type === 'active') return p.seen >= at - who.days * 86_400_000;
   if (who.type === 'before') return p.first > 0 && p.first < who.before;
   if (who.type === 'plus') return Boolean(plusOf?.(p.mc));
+  if (who.type === 'new') return p.first >= who.since; // „Prezent na start”
   return false;
 }
 /** In words, after „Dla:”. */
@@ -99,6 +107,7 @@ function whoText(who, count = null) {
   if (who.type === 'active') return `gracze z ostatnich ${who.days} dni`;
   if (who.type === 'before') return `gracze, którzy zalogowali się przed: ${moment(who.before)}`;
   if (who.type === 'plus') return 'gracze z aktywnym Hammer+';
+  if (who.type === 'new') return 'każdy, kto pierwszy raz zaloguje się w launcherze';
   return count === 1 ? 'jeden gracz' : 'wybrani gracze';
 }
 
@@ -172,7 +181,8 @@ async function give(drop, account, { grantPlus = null, now = Date.now() } = {}) 
           shop.giveHammers(account, part.amount, drop.name, { now: rec.at });
           put(i, 'g');
         } else if (part.type === 'thing') {
-          const given = shop.giveThing(account, part.key, { now: rec.at, wonAt: drop.at });
+          // (an edition that ended between the drop and this player's coming is over for them too)
+          const given = shop.giveThing(account, part.key, { now: rec.at, wonAt: rec.at });
           put(i, given.had ? 'h' : 'g');
         } else {
           const r = typeof grantPlus === 'function' ? await grantPlus({ mc: account.mc, nick: account.name || account.mc, days: part.days, ref: `drop:${drop.id}:${account.mc}`, now }) : null;
@@ -230,6 +240,7 @@ async function onPlayer(account, { grantPlus = null, plusOf = null, now = Date.n
     const rec = Object.hasOwn(drop.got, account.mc) ? drop.got[account.mc] : null;
     if (rec ? !/[-f]/.test(rec.r) || now - rec.at > RETRY_MS : !open(drop, now)) continue;
     if (!rec) {
+      if (drop.welcome && list().some((d) => d.welcome && Object.hasOwn(d.got, account.mc))) continue; // one start, one present
       const known = store.communityPeek('players')?.[account.mc];
       // (somebody who comes now is active; who has never been here came just now)
       if (!fits(drop.who, { mc: account.mc, seen: now, first: known?.first ?? known?.seen ?? now }, { at: now, plusOf })) continue;
@@ -237,6 +248,61 @@ async function onPlayer(account, { grantPlus = null, plusOf = null, now = Date.n
     if (await give(drop, { mc: account.mc, name: line(account.name, 16) }, { grantPlus, now })) came.push(drop.name);
   }
   return came;
+}
+
+// ───────────── „Prezent na start” ─────────────
+
+const WELCOME_RUNS = 'To jest włączony „Prezent na start” – zmienisz go albo wyłączysz w zakładce Gracze → Prezent na start.';
+const WELCOME_NAME = 'Prezent na start';
+const NO_WELCOME = Object.freeze({ on: false, name: WELCOME_NAME, text: '', parts: [], notify: null, since: null, drop: null, at: null, by: null });
+const welcome = () => ({ ...NO_WELCOME, ...store.shop().welcome });
+const sameParts = (a, b) => JSON.stringify(a.map((p) => [p.type, p.key ?? p.amount ?? p.days])) === JSON.stringify(b.map((p) => [p.type, p.key ?? p.amount ?? p.days]));
+
+/** As the panel shows it: the switch, what it gives, how many got it so far. */
+function welcomeJson(now = Date.now()) {
+  const w = welcome();
+  const mine = list().filter((d) => d.welcome);
+  return {
+    on: w.on, name: w.name, text: w.text, parts: w.parts.map((p) => ({ ...p, label: rewardsLib().partLabel(p) })), notify: w.notify ? { ...w.notify } : null, since: w.on ? w.since : null, at: w.at, by: w.by,
+    drop: w.on ? w.drop : null, people: mine.reduce((n, d) => n + (d.undone ? 0 : counts(d).people), 0),
+    // since the start of this very set – and what could not be given, with the reason
+    now: w.on && byId(w.drop) ? counts(byId(w.drop)) : null, last: mine.reduce((max, d) => Math.max(max, ...Object.values(d.got).map((r) => r.at)), 0) || null,
+  };
+}
+
+/**
+ * The owner saves it: { on?, name?, text?, parts?, notify? } – what is not named stays. Switched on (or given other things while it is
+ * on), a new drop runs from here; switched off, it stops and the set waits for the next time. → welcomeJson
+ */
+function setWelcome(body, { by = null, now = Date.now() } = {}) {
+  const b = Object(body);
+  const was = welcome();
+  const w = {
+    ...was,
+    ...(b.on !== undefined && { on: b.on === true }),
+    ...(b.name !== undefined && { name: line(b.name, 60) || WELCOME_NAME }),
+    ...(b.text !== undefined && { text: line(b.text, 200) }),
+    ...(b.notify !== undefined && { notify: cleanNotify(b.notify) }),
+    ...(b.parts !== undefined && { parts: Array.isArray(b.parts) && b.parts.length ? giftcodes.cleanParts(b.parts) : [] }),
+    at: now, by: by ? String(by) : null,
+  };
+  if (w.on && !w.parts.length) throw problem(400, 'Wybierz, co dostaje nowy gracz: Hammer+, młotki albo rzecz.');
+  const drops = all();
+  const running = drops.find((d) => d.id === was.drop && d.welcome && open(d, now)) ?? null;
+  if (running && w.on && sameParts(running.parts, w.parts)) Object.assign(running, { name: w.name, text: w.text, notify: w.notify });
+  else {
+    if (running) running.until = now;
+    w.drop = null;
+    w.since = w.on ? (running && was.since) || now : null; // (another set, the same start: who came a second ago is still new)
+    if (w.on) {
+      const drop = { id: crypto.randomBytes(5).toString('hex'), name: w.name, text: w.text, parts: w.parts, who: { type: 'new', since: w.since }, until: null, quiet: false, notify: w.notify, welcome: true, at: now, by: w.by, got: {} };
+      drops.unshift(drop);
+      w.drop = drop.id;
+    }
+  }
+  store.shop(true).welcome = w;
+  store.saveShop();
+  return welcomeJson(now);
 }
 
 const RESULT = { g: 'granted', h: 'had' };
@@ -290,6 +356,7 @@ function row(drop, now = Date.now()) {
   return {
     id: drop.id, name: drop.name, text: drop.text, parts: drop.parts.map((p) => rewardsLib().partLabel(p)), keys: drop.parts.filter((p) => p.type === 'thing').map((p) => p.key),
     who: drop.who, whoText: whoText(drop.who, Object.keys(drop.got).length), until: drop.until, quiet: Boolean(drop.quiet), notify: drop.notify ? { ...drop.notify } : null, at: drop.at, by: drop.by ?? null, undone: drop.undone ?? null,
+    ...(drop.welcome && { welcome: true }),
     state: drop.undone ? 'undone' : open(drop, now) ? 'open' : drop.until ? 'over' : 'done', ...c, plus: drop.parts.some((p) => p.type === 'plus'), hammers: drop.parts.some((p) => p.type === 'hammers'),
   };
 }
@@ -304,11 +371,13 @@ function edit(id, body = {}, { now = Date.now() } = {}) {
   const drop = all().find((d) => d.id === String(id));
   if (!drop) throw problem(404, 'Nie ma takiego rozdania – odśwież stronę.');
   if (drop.undone) throw problem(409, 'To rozdanie jest cofnięte.');
+  if (drop.welcome && open(drop, now)) throw problem(409, WELCOME_RUNS);
   if (body.end === true) {
     if (!open(drop, now)) throw problem(409, 'Nowi gracze już go nie dostają.');
     drop.until = now;
   } else {
     if (body.until !== undefined) {
+      if (drop.welcome) throw problem(400, 'Nowym graczom daje „Prezent na start” – włącz go w jego zakładce.');
       if (drop.who.type === 'nicks') throw problem(400, 'To było dla wybranych nicków – daj to innym osobnym przyciskiem.');
       const until = body.until === null || body.until === '' ? null : Number(body.until);
       if (until !== null && (!Number.isFinite(until) || until <= now || until > now + MAX_AHEAD_MS)) throw problem(400, 'Nowi gracze do kiedy: wybierz datę w przyszłości (najdalej za trzy lata).');
@@ -331,6 +400,7 @@ function undo(id, { now = Date.now() } = {}) {
   const drop = all().find((d) => d.id === String(id));
   if (!drop) throw problem(404, 'Nie ma takiego rozdania – odśwież stronę.');
   if (drop.undone) throw problem(409, 'To rozdanie jest już cofnięte.');
+  if (drop.welcome && open(drop, now)) throw problem(409, WELCOME_RUNS);
   const taken = { things: 0, people: 0, hammers: 0 };
   drop.undone = now; // (first: nobody gets it any more while it is being taken)
   for (const [mc, rec] of Object.entries(drop.got)) {
@@ -355,4 +425,4 @@ function undo(id, { now = Date.now() } = {}) {
   return { drop, ...taken };
 }
 
-module.exports = { NOTIFY, NOTIFY_FROM, lastFor, TYPES, MAX_NICKS, MAX_ACTIVE_DAYS, SHOWN_MS, list, byId, open, players, audience, preview, create, onPlayer, forAccount, newestAt, counts, row, rows, peopleOf, edit, undo, whoText };
+module.exports = { welcomeJson, setWelcome, NOTIFY, NOTIFY_FROM, lastFor, TYPES, MAX_NICKS, MAX_ACTIVE_DAYS, SHOWN_MS, list, byId, open, players, audience, preview, create, onPlayer, forAccount, newestAt, counts, row, rows, peopleOf, edit, undo, whoText };

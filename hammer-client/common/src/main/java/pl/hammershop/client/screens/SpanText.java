@@ -51,7 +51,7 @@ final class SpanText {
             String text = s.text();
             if (text.isEmpty()) continue;
             Font f = font(s);
-            int colour = Draw.alpha(s.rgb() < 0 ? usual : 0xFF000000 | s.rgb(), alpha * ((usual >>> 24) / 255f));
+            int colour = Draw.alpha(s.rgb() < 0 ? usual : readable(s.rgb()), alpha * ((usual >>> 24) / 255f));
             boolean own = f.covers(text);
             float w = own ? d.textWidth(text, size, f) : gameWidth(d, text, size);
             boolean last = at + w > end;
@@ -67,6 +67,12 @@ final class SpanText {
             if (last) break;
         }
         return at - x;
+    }
+
+    /** A server's own colour, only lighter when it is one of the dark ones (dark red, dark blue, black): our glass is dark. */
+    static int readable(int rgb) {
+        float light = 0.30f * (rgb >> 16 & 255) / 255f + 0.59f * (rgb >> 8 & 255) / 255f + 0.11f * (rgb & 255) / 255f;
+        return light >= 0.42f ? 0xFF000000 | rgb : Draw.mix(0xFF000000 | rgb, 0xFFFFFFFF, Math.min(0.55f, (0.42f - light) * 1.35f));
     }
 
     /** A dim fallback for a line that is empty. */

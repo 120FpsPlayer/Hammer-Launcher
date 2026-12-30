@@ -22,6 +22,8 @@
  *                                        notify? { title, text } | null (the note on the player's screen) }
  *   PUT    things/drops/<id>             { name?, text?, quiet?, notify?, until? } | { end: true }
  *   DELETE things/drops/<id>             „Cofnij”
+ *   PUT    things/welcome                „Prezent na start” { on?, parts?, name?, text?, notify? } (drops.js setWelcome); its state is
+ *                                        `welcome` of GET things, `offers` there: the owner's offers as sets of parts to start from
  *   POST   things/take                   { key, mc, item? } – a thing from one account; { mc, hammers: N | 'all' } – młotki (never more
  *                                        than there are) → { taken, hammers }; { mc, plus: true } – its whole Hammer+
  *                                        (src/features/hammerplus.js takeAway)
@@ -88,8 +90,10 @@ function overview(h, { owner, now = Date.now() }) {
   const all = drops.players();
   const has = plusOf(h);
   const seen = (days) => all.filter((p) => p.seen >= now - days * DAY).length;
+  const things = thingsJson(now);
+  const welcome = drops.welcomeJson(now);
   return {
-    things: thingsJson(now), titles: titles.rows(now), drops: drops.rows(now).map((d) => ({ ...d, by: named(d.by) })),
+    things, welcome: { ...welcome, by: named(welcome.by) }, offers: offerSets(new Set(things.map((t) => t.key))), titles: titles.rows(now), drops: drops.rows(now).map((d) => ({ ...d, by: named(d.by) })),
     players: { all: all.length, week: seen(7), month: seen(30), plus: all.filter((p) => has(p.mc)).length },
     limits: { nicks: drops.MAX_NICKS, days: drops.MAX_ACTIVE_DAYS, hammers: shop.MAX_PRIZE, parts: giftcodes.MAX_PARTS, notify: drops.NOTIFY },
     // the note on the screen: the launcher that shows it, and whether the published one is still older
@@ -97,6 +101,13 @@ function overview(h, { owner, now = Date.now() }) {
     plusDays: [1, 3, 7, 14, 30, 90], canEdit: owner, now,
   };
 }
+
+/** What an offer gives, as the parts of a present (Hammer+ of every month: one month). Empty ones and what is not there any more fall out. */
+function offerParts(o, things) {
+  const plus = o.plus ? { type: 'plus', days: o.plus.forever ? 0 : o.plus.days ?? 30 } : null;
+  return [plus, o.hammers ? { type: 'hammers', amount: o.hammers } : null, ...(o.things ?? []).filter((k) => things.has(k)).map((key) => ({ type: 'thing', key }))].filter(Boolean);
+}
+const offerSets = (things) => offers.list().map((o) => ({ id: o.id, name: o.name, parts: offerParts(o, things) })).filter((o) => o.parts.length);
 
 /** Everything one account has: from the wallet, from items on a code, the titles it earned. */
 function playerJson(h, account, now = Date.now()) {
@@ -207,6 +218,15 @@ async function handle(req, res, url, h, { arg, method, owner, log, user }) {
       await log(`🎀 Cofnięte rozdanie „${gone.drop.name}”: zabrano od ${people2(gone.people)}${gone.hammers ? ` (w tym ${number(gone.hammers)} 🔨)` : ''}`, { coin: true });
       return h.send(res, 200, { undone: { people: gone.people, things: gone.things, hammers: gone.hammers }, ...overview(h, { owner, now }) });
     }
+  }
+
+  if (kind === 'welcome' && method === 'PUT') {
+    const was = drops.welcomeJson(now);
+    const w = drops.setWelcome(body, { by: user.id, now });
+    const gives = w.parts.length ? partsLog(w) : 'nic';
+    if (w.on !== was.on) await log(w.on ? `🎉 Prezent na start **włączony**: każdy nowy gracz dostaje ${gives}` : `🎉 Prezent na start **wyłączony** – dostało go ${people(w.people)}`, { coin: true });
+    else await log(`🎉 Prezent na start zmieniony${w.on ? '' : ' (wyłączony)'}: ${gives}`, { coin: true });
+    return h.send(res, 200, overview(h, { owner, now }));
   }
 
   if (kind === 'take' && method === 'POST') {

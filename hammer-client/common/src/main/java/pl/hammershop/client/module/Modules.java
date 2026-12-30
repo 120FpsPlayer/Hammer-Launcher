@@ -62,6 +62,7 @@ public final class Modules {
     public static Visuals.HitColor hitColor;
     public static Visuals.Hitboxes hitboxes;
     public static pl.hammershop.client.module.feature.TntTimer tntTimer;
+    public static pl.hammershop.client.module.feature.PingModule pings;
     public static pl.hammershop.client.module.feature.SkyModule sky;
     public static pl.hammershop.client.module.feature.Effects.LandingWave landingWave;
     public static pl.hammershop.client.module.feature.Effects.Ambience ambience;
@@ -87,6 +88,7 @@ public final class Modules {
     public static Visuals.OldAnimations oldAnimations;
     public static Visuals.ItemPhysics itemPhysics;
     public static Visuals.MotionBlur motionBlur;
+    public static Visuals.Saturation saturation;
     public static Visuals.GlintColor glintColor;
     /** „Kuźnia stylów”: the look of swords, tools, armour, crystals, blocks, fire … ({@link pl.hammershop.client.core.Styles208}). */
     public static pl.hammershop.client.module.feature.StyleForge styleForge;
@@ -214,6 +216,7 @@ public final class Modules {
         oldAnimations = null;
         itemPhysics = null;
         motionBlur = null;
+        saturation = null;
         glintColor = null;
         styleForge = null;
         sounds = null;
@@ -298,6 +301,7 @@ public final class Modules {
         if (p.supports(Feature.REACTIONS)) add(reactions = new pl.hammershop.client.module.feature.ReactionsModule());
         if (p.supports(Feature.GRAFFITI)) add(graffiti = new pl.hammershop.client.module.feature.GraffitiModule());
         if (p.supports(Feature.ENTRANCES)) add(entrance = new pl.hammershop.client.module.feature.EntranceModule());
+        add(pings = new pl.hammershop.client.module.feature.PingModule());
         add(new Tweaks.ToggleSprint());
         add(autoSprint = new Tweaks.AutoSprint());
         add(autoWalk = new Tweaks.AutoWalk());
@@ -347,6 +351,7 @@ public final class Modules {
             add(swordTrail = new pl.hammershop.client.module.feature.FxModules.SwordTrailModule());
             add(aura = new pl.hammershop.client.module.feature.FxModules.Aura());
         }
+        if (p.supports(Feature.SATURATION)) add(saturation = new Visuals.Saturation());
         add(new Tweaks.NoHurtCam());
         add(new Tweaks.StaticFov());
         // world (the „Świat” tab)
