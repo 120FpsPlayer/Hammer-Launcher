@@ -84,6 +84,30 @@ async function healing(round, tries = 2) {
   }
 }
 
+/** An archive that cannot be read: it arrived damaged (what yauzl, zlib and the installer library say about one). */
+const brokenArchive = (e) => /^(InvalidZip|BadForgeInstallerJar)/.test(e?.name ?? '') || /^Z_(DATA|BUF)_ERROR$/.test(e?.code ?? '')
+  || /central directory|local file header|unexpected end of file|too many length|incorrect (header|data) check|invalid (stored block|distance|block type|code length|literal)/i.test(e?.message ?? '');
+
+/**
+ * Forge's and NeoForge's installer comes without a checksum and is taken for whole when its last bytes are: one damaged in the middle would
+ * be kept and never fetched again – that instance could not be installed any more. Such a jar is deleted and fetched anew.
+ * `project` is its folder under libraries: ['net', 'minecraftforge', 'forge'].
+ */
+async function wholeInstaller(paths, project, version, round, tries = 2) {
+  for (let left = tries; ; left -= 1) {
+    try {
+      return await round();
+    } catch (err) {
+      const all = flatErrors(err);
+      if (left <= 0 || !all.length || !all.every((e) => brokenArchive(e?.cause ?? e) || brokenArchive(e))) throw err;
+      const home = path.join(paths.root, 'libraries', ...project);
+      for (const dir of fs.existsSync(home) ? fs.readdirSync(home).filter((name) => name.includes(version)) : []) {
+        for (const file of fs.readdirSync(path.join(home, dir))) if (/-(installer\.jar|universal\.zip)$/.test(file)) fs.rmSync(path.join(home, dir, file), { force: true });
+      }
+    }
+  }
+}
+
 /** One readable Polish sentence for download / install errors (AggregateError has no message of its own). */
 function describeError(err) {
   const parts = new Set();
@@ -100,7 +124,7 @@ function describeError(err) {
     let text;
     if (NET_CODES[code]) text = NET_CODES[code];
     else if (inner?.name === 'TimeoutError') text = NET_CODES.ETIMEDOUT;
-    else if (/Checksum/i.test(e?.name ?? '')) text = 'Pobrany plik jest uszkodzony';
+    else if (/Checksum/i.test(e?.name ?? '') || brokenArchive(inner) || brokenArchive(e)) text = 'Pobrany plik jest uszkodzony';
     else if (inner?.statusCode ?? e?.statusCode) text = `Serwer zwrócił błąd ${inner?.statusCode ?? e?.statusCode}`;
     else text = (e?.message || inner?.message || e?.name || '').trim();
     if (text) parts.add(host ? `${text} (${host})` : text);
@@ -176,11 +200,15 @@ async function ensureLoader(paths, instance, { java, progress, dispatcher } = {}
   else if (loader === 'fabric') id = await installer.installFabric({ minecraftVersion: mcVersion, version, minecraft: paths.root, dispatcher, fetch: inTime() });
   else if (loader === 'quilt') id = await installer.installQuiltVersion({ minecraftVersion: mcVersion, version, minecraft: paths.root, dispatcher, fetch: inTime() });
   else if (loader === 'neoforge') {
-    const task = installer.installNeoForgedTask('neoforge', version, paths.root, { java, side: 'client', dispatcher });
-    id = await task.startAndWait(progress?.context('loader', task, 'Instalacja NeoForge'));
+    id = await wholeInstaller(paths, ['net', 'neoforged', 'neoforge'], version, () => {
+      const task = installer.installNeoForgedTask('neoforge', version, paths.root, { java, side: 'client', dispatcher });
+      return task.startAndWait(progress?.context('loader', task, 'Instalacja NeoForge'));
+    });
   } else if (loader === 'forge') {
-    const task = installer.installForgeTask({ version, mcversion: mcVersion }, paths.root, { java, side: 'client', dispatcher });
-    id = await task.startAndWait(progress?.context('loader', task, 'Instalacja Forge'));
+    id = await wholeInstaller(paths, ['net', 'minecraftforge', 'forge'], version, () => {
+      const task = installer.installForgeTask({ version, mcversion: mcVersion }, paths.root, { java, side: 'client', dispatcher });
+      return task.startAndWait(progress?.context('loader', task, 'Instalacja Forge'));
+    });
   } else throw new Error(`Nieznany loader: ${loader}`);
   // Libraries of the loader itself.
   const resolved = await Version.parse(paths.root, id);
@@ -241,4 +269,4 @@ async function prepareInstance({ paths, instance, settings, progress, instances,
   }
 }
 
-module.exports = { healing, prepareInstance, ensureMinecraft, ensureLoader, createDispatcher, describeError, validVersionJson, gameJarOk, LOADER_NAMES, versionJsonPath };
+module.exports = { healing, wholeInstaller, prepareInstance, ensureMinecraft, ensureLoader, createDispatcher, describeError, validVersionJson, gameJarOk, LOADER_NAMES, versionJsonPath };

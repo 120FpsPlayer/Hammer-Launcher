@@ -1129,6 +1129,7 @@ AI panel („Jarvis”) begins with nothing else.
   Sodium and does not say so). On Windows the test clicks the X through a small program compiled before the first game (PowerShell beside a running
   game needed half a minute and the click was never sent – „STILL RUNNING … THE TEST could not click the X” is the test's fault, not the game's).
   Also there: one of the few thousand files of a new version arriving damaged stopped the start – `installer.healing` fetches it again by itself.
+  (30 December: Forge's and NeoForge's installer has no checksum, and one damaged in the middle was kept for good – `installer.wholeInstaller` deletes it and fetches it anew.)
   And once in a few hundred starts C2ME's threads run into Mixin while it is still setting up („Konflikt modów (Mixin)”, `ConcurrentModificationException`
   in `MixinCoprocessors`, 26.4.1): `launch.js` `STUMBLED` starts the game once more by itself (event `again`), never after three minutes, never twice.
   **The launcher names the guilty mod** (the owner, 26 December, a player's recording: „pisze, że jakieś problemy z kartą graficzną” after `/totemTweaks` on

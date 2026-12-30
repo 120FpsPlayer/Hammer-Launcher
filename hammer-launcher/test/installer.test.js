@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const http = require('node:http');
 const { download } = require('@xmcl/file-transfer');
-const { createDispatcher, describeError, healing, validVersionJson, gameJarOk } = require('../src/main/installer');
+const { createDispatcher, describeError, healing, wholeInstaller, validVersionJson, gameJarOk } = require('../src/main/installer');
 const versions = require('../src/main/versions');
 const { fetchRuntimeManifest, runtimePlatform } = require('../src/main/java');
 const { tmpDir, mockFetch } = require('./helpers');
@@ -163,4 +163,51 @@ test('a file that arrives damaged is fetched again by itself; any other trouble 
     srv.close();
     await dispatcher.close();
   }
+});
+
+test('Forge: an installer damaged in the middle is deleted and fetched anew – kept, it would break that instance for good', async () => {
+  const { open, readAllEntries } = require('@xmcl/unzip');
+  const root = tmpDir();
+  const home = path.join(root, 'libraries', 'net', 'minecraftforge', 'forge');
+  const jar = path.join(home, '1.20.1-47.4.1', 'forge-1.20.1-47.4.1-installer.jar');
+  const other = path.join(home, '1.20.1-47.3.0', 'forge-1.20.1-47.3.0-installer.jar');
+  for (const f of [jar, other]) fs.mkdirSync(path.dirname(f), { recursive: true });
+  const zip = new (require('adm-zip'))();
+  zip.addFile('install_profile.json', Buffer.from('{}'));
+  zip.addFile('version.json', Buffer.from('{}'));
+  const good = zip.toBuffer();
+  const bad = Buffer.from(good);
+  bad.writeUInt32LE(0xfea83ea2, bad.indexOf(Buffer.from([0x50, 0x4b, 0x01, 0x02]))); // the list of files spoilt, the end of the archive whole
+  fs.writeFileSync(other, good);
+  // what the library does: a jar that is there and opens is not fetched again, then its files are read
+  let fetched = 0;
+  let damaged = 1;
+  const round = async () => {
+    const there = await open(jar, { lazyEntries: true, autoClose: false }).then((z) => (z.close(), true), () => false);
+    if (!there) fs.writeFileSync(jar, (fetched += 1) <= damaged ? bad : good);
+    const z = await open(jar, { lazyEntries: true, autoClose: false });
+    try {
+      return (await readAllEntries(z)).length;
+    } finally {
+      z.close();
+    }
+  };
+  const paths = { root };
+  const project = ['net', 'minecraftforge', 'forge'];
+  await assert.rejects(round(), (e) => /central directory/.test(e.message) && /^Pobrany plik jest uszkodzony/.test(describeError(e)));
+  await assert.rejects(round(), /central directory/);
+  assert.equal(fetched, 1, 'left alone it is never fetched again');
+  assert.equal(await wholeInstaller(paths, project, '47.4.1', round), 2);
+  assert.equal(fetched, 2);
+  assert.ok(fs.existsSync(other), 'the installer of another version stays');
+  // damaged every time: three rounds, then the player reads why
+  fs.rmSync(jar);
+  fetched = 0;
+  damaged = 99;
+  await assert.rejects(wholeInstaller(paths, project, '47.4.1', round), (e) => /^Pobrany plik jest uszkodzony/.test(describeError(e)));
+  assert.equal(fetched, 3);
+  // any other trouble is an error at once
+  let rounds = 0;
+  await assert.rejects(wholeInstaller(paths, project, '47.4.1', async () => { rounds += 1; throw Object.assign(new Error('full'), { code: 'ENOSPC' }); }), (e) => /Brak miejsca/.test(describeError(e)));
+  assert.equal(rounds, 1);
 });
