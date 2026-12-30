@@ -2426,6 +2426,24 @@ async function main() {
     }
     if (n !== expected) errors.push(`${selector}: ${n} zamiast ${expected}`);
   };
+  /** Nothing in the open dialog may stick out of it. */
+  const modalFits = async (where) => {
+    const bad = await page.evaluate(() => {
+      const box = document.querySelector('.overlay:last-child .modal');
+      if (!box) return ['nie ma okna'];
+      const out = [];
+      const b = box.getBoundingClientRect();
+      if (b.right > innerWidth - 8 || b.bottom > innerHeight - 8 || b.left < 8 || b.top < 8) out.push('okno nie mieści się w launcherze');
+      const body = box.querySelector('.modal-body');
+      if (body.scrollWidth > body.clientWidth + 1) out.push(`treść okna jest szersza niż okno o ${body.scrollWidth - body.clientWidth} px`);
+      for (const el of box.querySelectorAll('.modal-foot .btn, .modal-body .btn, .modal-body .chip, .modal-body .input')) {
+        const r = el.getBoundingClientRect();
+        if (r.width && (r.right > b.right - 4 || r.left < b.left + 4)) out.push(`element wystaje poza okno (${el.textContent.trim().slice(0, 30) || el.className})`);
+      }
+      return out;
+    });
+    for (const text of bad) errors.push(`${where}: ${text}`);
+  };
   await nav('Serwery');
   await count('.server-row', 5);
   await page.locator('.server-row button[title="Przesuń niżej"]').first().click();
@@ -2777,7 +2795,7 @@ async function main() {
   await plusPill();
   await count('#tb-plus', 0);
   await count('.plus-badge', 0);
-  await count('.perk', 14);
+  await count('.perk', 13); // (the skies are free for everybody since 2.1.1)
   await shot('40-hammerplus-wylaczony');
   await fits('Hammer+ wyłączony');
   await small('40b-hammerplus-wylaczony-male-okno', () => fits('Hammer+ wyłączony, małe okno'));
@@ -3796,24 +3814,6 @@ async function main() {
   const modalBtn = (text) => page.locator('.modal button', { hasText: text }).last();
   const menuItem = (text) => page.locator('.menu button', { hasText: text });
   const release = () => page.evaluate(() => window.__release?.());
-  /** Nothing in the open dialog may stick out of it. */
-  const modalFits = async (where) => {
-    const bad = await page.evaluate(() => {
-      const box = document.querySelector('.overlay:last-child .modal');
-      if (!box) return ['nie ma okna'];
-      const out = [];
-      const b = box.getBoundingClientRect();
-      if (b.right > innerWidth - 8 || b.bottom > innerHeight - 8 || b.left < 8 || b.top < 8) out.push('okno nie mieści się w launcherze');
-      const body = box.querySelector('.modal-body');
-      if (body.scrollWidth > body.clientWidth + 1) out.push(`treść okna jest szersza niż okno o ${body.scrollWidth - body.clientWidth} px`);
-      for (const el of box.querySelectorAll('.modal-foot .btn, .modal-body .btn, .modal-body .chip, .modal-body .input')) {
-        const r = el.getBoundingClientRect();
-        if (r.width && (r.right > b.right - 4 || r.left < b.left + 4)) out.push(`element wystaje poza okno (${el.textContent.trim().slice(0, 30) || el.className})`);
-      }
-      return out;
-    });
-    for (const text of bad) errors.push(`${where}: ${text}`);
-  };
   await noToasts();
   await page.evaluate(() => HS.state.selectInstance('hammershop'));
 
