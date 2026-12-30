@@ -180,6 +180,23 @@ public final class Emotes {
         return id != null && DUO.contains(id); // (null: an empty slot of the wheel)
     }
 
+    /**
+     * How high an emote reaches over the neck (blocks of the model): a cup held up, a rabbit out of a hat, a leap – the name and
+     * the title glide over it while it plays, and back down.
+     */
+    public static float overhead(Playing p, long now) {
+        if (p == null) return 0;
+        float most = switch (p.id()) {
+            case "trophy" -> 1.75f; // (over the hops with it too)
+            case "magic" -> 1.2f;
+            case "hero" -> 1.9f;
+            case "backflip" -> 1.6f;
+            default -> 0;
+        };
+        float t = (now - p.startedAt()) / 1000f, whole = length(p.id()) / 1000f;
+        return most == 0 || t <= 0 || t >= whole ? 0 : most * ramp(t, 0, 0.3f) * (1 - ramp(t, whole - 0.45f, whole));
+    }
+
     /** How long an emote plays (ms). */
     public static int length(String id) {
         Integer ms = LENGTH_MS.get(id);

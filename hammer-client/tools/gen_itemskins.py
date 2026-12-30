@@ -3,12 +3,10 @@
 
     python3 tools/gen_itemskins.py [--mod-only] [--sheet <file.png>]
 
-What is drawn is in tools/itemskins.json: the slots (sword, pickaxe, bow …), the themes with their colours, and one
-16×16 picture per theme and slot written as sixteen rows of sixteen letters – a letter is a colour of the theme's
-"legend", a dot is empty. The bow has four pictures (idle and three steps of pulling, with the arrow); its shapes are
-shared by every theme ("bow" at the top of the file), only the colours differ. A theme with "frames" moves: each frame
-gives some letters another colour, the game shows them one after another (a .png.mcmeta beside the texture). The
-outline never changes between frames, so the item keeps one shape in the hand.
+The slots (sword, pickaxe, bow …) and how each is held are in tools/itemskins.json; the pictures and boxes come from
+tools/gen_itemskins2.py (the looks of the Sklep) and gen_season_items.py (the seasons'). A skin with more than one frame moves:
+the game shows them one after another (a .png.mcmeta beside the texture). The outline never changes between frames, so the item
+keeps one shape in the hand.
 
 The mod gets, for every skin <id> = <slot>_<theme>:
     common/src/main/resources/assets/hammerclient/textures/item/<id>.png (+ .png.mcmeta when it moves)
@@ -28,7 +26,7 @@ The launcher gets the same pictures enlarged, for its tiles:
 --mod-only leaves the launcher's files alone. --sheet writes a contact sheet of every skin (large and at the game's
 size, on a dark and a light background) for looking at them critically.
 
-A new kind of flat item is a new entry in "slots" and one more picture per theme – nothing else here.
+The 16×16 letter pictures ("themes" in itemskins.json, build()) are the first look of the six old skins, kept to look back at.
 """
 import contextlib
 import json
@@ -180,8 +178,8 @@ def clean(folder, keep, suffixes):
 
 
 def at_its_own(s):
-    """The seasons' shield and trident have twice the texels: what reads their boxes has to know."""
-    if not s.get('season'):
+    """The seasons' shield and trident and those of gen_itemskins2.py have twice the texels: what reads their boxes has to know."""
+    if not (s.get('season') or s.get('fine')):
         return contextlib.nullcontext()
     import gen_season_items
     return gen_season_items.fine()
@@ -278,23 +276,20 @@ def sheet(skins, path):
 def main():
     with open(DATA, encoding='utf-8') as f:
         data = json.load(f)
-    ids = set()
-    for slot in data['slots']:
-        for theme in data['themes']:
-            sid = f"{slot['id']}_{theme['id']}"
-            if sid in ids or len(sid) > 32:
-                raise ValueError(f'bad or repeated id {sid}')
-            ids.add(sid)
-    skins = build(data)
+    import gen_itemskins2  # the looks of the Sklep, drawn anew on 30 December (the letter pictures of itemskins.json are no longer used)
+    skins = gen_itemskins2.skins(data['slots'])
     import gen_season_items  # the same six kinds in the look of every season
     skins += gen_season_items.skins(data['slots'])
+    ids = [s['id'] for s in skins]
+    if len(set(ids)) != len(ids) or max(map(len, ids)) > 32:
+        raise ValueError('a bad or repeated id')
     write_mod(data, skins)
     if not MOD_ONLY:
         write_launcher(data, skins)
     if '--sheet' in sys.argv:
         sheet(skins, sys.argv[sys.argv.index('--sheet') + 1])
     moving = sum(1 for s in skins if len(s['textures'][s['id']]) > 1)
-    print(f"{len(skins)} item skins ({len(data['slots'])} slots × {len(data['themes']) + len(gen_season_items.THEMES)} themes, {moving} moving) → mod" + ('' if MOD_ONLY else ' and launcher'))
+    print(f"{len(skins)} item skins ({len(data['slots'])} slots × {len(ids) // len(data['slots'])} looks, {moving} moving) → mod" + ('' if MOD_ONLY else ' and launcher'))
 
 
 if __name__ == '__main__':

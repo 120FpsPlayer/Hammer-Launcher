@@ -160,36 +160,36 @@
     "id": "flame",
     "name": "Płomień",
     "nameEn": "Flame",
-    "frames": 16,
-    "fps": 10
+    "frames": 24,
+    "fps": 12
   },
   {
     "id": "sparks",
     "name": "Iskry",
     "nameEn": "Sparks",
-    "frames": 16,
-    "fps": 10
+    "frames": 24,
+    "fps": 12
   },
   {
     "id": "waves",
     "name": "Fale",
     "nameEn": "Waves",
-    "frames": 16,
-    "fps": 10
+    "frames": 24,
+    "fps": 12
   },
   {
     "id": "aurora",
     "name": "Zorza",
     "nameEn": "Aurora",
-    "frames": 16,
-    "fps": 10
+    "frames": 24,
+    "fps": 12
   },
   {
     "id": "galaxy",
     "name": "Galaktyka",
     "nameEn": "Galaxy",
-    "frames": 16,
-    "fps": 10
+    "frames": 24,
+    "fps": 12
   },
   {
     "id": "lava",
@@ -258,6 +258,90 @@
     "id": "fireworks",
     "name": "Fajerwerki",
     "nameEn": "Fireworks",
+    "frames": 24,
+    "fps": 12
+  },
+  {
+    "id": "dragonfire",
+    "name": "Smoczy ogień",
+    "nameEn": "Dragonfire",
+    "frames": 24,
+    "fps": 12
+  },
+  {
+    "id": "jadedragon",
+    "name": "Nefrytowy smok",
+    "nameEn": "Jade Dragon",
+    "frames": 24,
+    "fps": 12
+  },
+  {
+    "id": "ronin",
+    "name": "Wędrowny samuraj",
+    "nameEn": "Wandering Samurai",
+    "frames": 24,
+    "fps": 12
+  },
+  {
+    "id": "blackhole",
+    "name": "Pożeracz gwiazd",
+    "nameEn": "Star Eater",
+    "frames": 24,
+    "fps": 12
+  },
+  {
+    "id": "wolfmoon",
+    "name": "Wilczy księżyc",
+    "nameEn": "Wolf Moon",
+    "frames": 24,
+    "fps": 12
+  },
+  {
+    "id": "nightexpress",
+    "name": "Nocny ekspres",
+    "nameEn": "Night Express",
+    "frames": 24,
+    "fps": 12
+  },
+  {
+    "id": "clockwork",
+    "name": "Serce zegara",
+    "nameEn": "Heart of the Clock",
+    "frames": 24,
+    "fps": 12
+  },
+  {
+    "id": "koipond",
+    "name": "Staw koi",
+    "nameEn": "Koi Pond",
+    "frames": 24,
+    "fps": 12
+  },
+  {
+    "id": "skyisland",
+    "name": "Podniebna wyspa",
+    "nameEn": "Sky Island",
+    "frames": 24,
+    "fps": 12
+  },
+  {
+    "id": "stainedglass",
+    "name": "Witraż",
+    "nameEn": "Stained Glass",
+    "frames": 24,
+    "fps": 12
+  },
+  {
+    "id": "crystalcave",
+    "name": "Kryształowa grota",
+    "nameEn": "Crystal Cave",
+    "frames": 24,
+    "fps": 12
+  },
+  {
+    "id": "spellbook",
+    "name": "Księga zaklęć",
+    "nameEn": "Spellbook",
     "frames": 24,
     "fps": 12
   },

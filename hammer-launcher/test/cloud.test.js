@@ -606,8 +606,8 @@ test('services: the Hammer+ cape is stored in the launcher and shared with the s
   const said = (r) => ({ selected: r.selected, shared: r.shared, note: r.note });
   const { capes, ...state } = s.plus.capes();
   assert.deepEqual(capes.slice(0, 6), [{ id: 'hammer', name: 'Hammer', free: true }, { id: 'gold', name: 'Złota', free: false }, { id: 'ember', name: 'Żar', free: true }, { id: 'royal', name: 'Królewska', free: false }, { id: 'frost', name: 'Mróz', free: false }, { id: 'crimson', name: 'Karmazyn', free: false }]);
-  assert.deepEqual(capes.find((c) => c.id === 'flame'), { id: 'flame', name: 'Płomień', free: false, frames: 16, fps: 10 });
-  assert.deepEqual([capes.length, capes.filter((c) => c.frames).length, capes.filter((c) => c.free).length], [49, 18, 2], 'every cape of the game (three of a season), 18 moving, two for everybody');
+  assert.deepEqual(capes.find((c) => c.id === 'flame'), { id: 'flame', name: 'Płomień', free: false, frames: 24, fps: 12 });
+  assert.deepEqual([capes.length, capes.filter((c) => c.frames).length, capes.filter((c) => c.free).length], [61, 30, 2], 'every cape of the game (three of a season), 30 moving, two for everybody');
   assert.deepEqual(state, {
     selected: '', on: true, lastMojang: '', custom: null, design: '', mayDesign: true, mayCustom: true, plus: true, items: [], owned: [],
     inPlus: capes.filter((c) => !c.free && !c.season).map((c) => c.id), // Hammer+ wears every cape but a season's (the owner, 27 December)

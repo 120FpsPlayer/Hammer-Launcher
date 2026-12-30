@@ -45,7 +45,7 @@ button.wd-status:hover{background:rgba(var(--glow),.26)}
 .wd-tabs{display:flex;flex-wrap:wrap;gap:6px;padding:13px 20px 0}
 .wd-tab{display:inline-flex;align-items:center;gap:7px;height:33px;padding:0 11px;border-radius:12px;font-size:12px;font-weight:700;color:var(--text);background:var(--soft-bg);border:1px solid var(--soft-line);box-shadow:var(--soft-shadow);text-shadow:0 1px 3px rgba(0,0,0,.45);transition:border-color .15s,background .15s}
 .wd-tab svg.i{width:13px;height:13px;opacity:.85}
-.wd-tab .isk-mark{width:15px;height:15px;image-rendering:pixelated}
+.wd-tab .isk-mark{width:17px;height:17px}
 .wd-tab:hover{border-color:rgba(var(--g-edge),.55)}
 .wd-tab i:not(.i){font-style:normal;font-size:10.5px;font-weight:700;color:var(--muted)}
 .wd-tab.on{color:var(--accent-ink);text-shadow:none;border-color:transparent;background:linear-gradient(180deg,var(--accent-hi),var(--accent) 60%,var(--accent3));box-shadow:0 8px 22px rgba(var(--glow),.42),inset 0 1px 0 rgba(255,255,255,.7)}
@@ -106,7 +106,7 @@ button.wd-status:hover{background:rgba(var(--glow),.26)}
 .wd-tile.k-cape .wd-pic>:not(.wd-lock){height:78px}
 .wd-tile.k-cape.locked .wd-pic>:not(.wd-lock){height:72px}
 .wd-tile.k-cape .none{display:grid;place-items:center;width:50px;height:78px;border-radius:9px;border:1.5px dashed rgba(var(--g-edge),.34);color:var(--accent-hi)}
-.wd-tile.k-item .isk-pic{width:66px;height:66px}
+.wd-tile.k-item .isk-pic{width:88px;height:88px}
 .wd-tile.k-title,.wd-grid.titles .wd-tile{height:92px}
 .wd-tile.k-title .ttl-img{max-width:100%;height:auto;max-height:28px}
 .wd-tile.k-title .wd-pic{position:static}
@@ -320,6 +320,7 @@ button.shop-wallet{display:inline-flex;cursor:pointer;color:var(--text)}
 .shop-panel .shop-item{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:3px;min-height:186px;padding:0 9px 11px;background:var(--soft-bg);border-color:var(--soft-line);color:var(--text)}
 .shop-panel .shop-item-pic{width:calc(100% + 18px);height:108px;margin:0 -9px 5px;background:none;border:0;border-radius:15px 15px 0 0}
 .shop-panel .shop-item>b{width:100%;text-align:center;font-size:12.6px}
+.shop-panel .shop-item>b.longer{font-size:11px;letter-spacing:-.2px;line-height:1.55}
 .shop-panel .shop-item>small{font-size:10.8px;color:var(--muted)}
 /* what the running Hammer+ lends: said in words, and under it what the price is for */
 .shop-lent{display:inline-flex;align-items:center;justify-content:center;gap:5px;max-width:100%;padding:2px 8px;border-radius:9px;font-size:10.6px;font-weight:700;line-height:1.35;white-space:nowrap;color:var(--gold2);background:rgba(var(--gold-glow),.1);border:1px solid rgba(var(--gold-glow),.34)}

@@ -195,4 +195,21 @@ class BigEmotesTest {
             before = far;
         }
     }
+
+    /** The title and the name glide over a cup that is held up, and are back when it is over. */
+    @Test
+    void theNameGlidesOverWhatIsHeldUp() {
+        Emotes.Playing cup = new Emotes.Playing("trophy", 1000);
+        assertEquals(0, Emotes.overhead(null, 1000));
+        assertEquals(0, Emotes.overhead(new Emotes.Playing("wave", 1000), 2000));
+        assertEquals(0, Emotes.overhead(cup, 1000));
+        assertTrue(Emotes.overhead(cup, 2500) > 1.2f);
+        float before = 0;
+        for (long ms = 1000; ms <= 1000 + Emotes.length("trophy"); ms += 16) {
+            float now = Emotes.overhead(cup, ms);
+            assertTrue(Math.abs(now - before) < 0.2f, "no jump at " + ms);
+            before = now;
+        }
+        assertEquals(0, Emotes.overhead(cup, 1000 + Emotes.length("trophy")), 1e-6f);
+    }
 }

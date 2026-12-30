@@ -13,6 +13,7 @@
  *                        worn or shown (models.js `from` says which picture is in which season)
  *   season-<id>.js       window.HS_FIGURE_SEASON['<id>'] – the same for one thing of the Sklep whose light moves (the big wings):
  *                        six or eight pictures that nobody who does not look at it has to wait for
+ *   season-items-<look>.js  … and for the item skins of one look (sword_fire, bow_fire …)
  *   capes/<id>.js        window.HS_FIGURE_CAPES['<id>'] – one cape each, loaded when it is worn: only the part of the
  *                        picture a cape shows (the elytra beside it is left out)
  *
@@ -207,7 +208,7 @@ function build() {
   }
   const skins = {};
   const held = json('itemskins.json'); // { sword: [ids] …, season: { id: n } }
-  for (const [slot, ids] of Object.entries(held)) if (Array.isArray(ids)) for (const id of ids) skins[id] = skinOf(slot, id, of(held.season?.[id]));
+  for (const [slot, ids] of Object.entries(held)) if (Array.isArray(ids)) for (const id of ids) skins[id] = skinOf(slot, id, of(held.season?.[id] || `items-${id.split('_').pop()}`));
   const moving = Object.fromEntries((cosmetics.capes ?? []).map((c) => [c.id, { n: c.frames, fps: c.fps }]));
   const still = json('capes.json').map((c) => c.id);
   const capes = Object.fromEntries([...new Set([...still, ...Object.keys(moving)])].map((id) => [id, moving[id] ?? {}]));

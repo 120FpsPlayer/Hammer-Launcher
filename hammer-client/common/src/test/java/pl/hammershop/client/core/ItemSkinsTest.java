@@ -48,9 +48,9 @@ class ItemSkinsTest {
         for (String slot : ItemSkins.SLOTS) {
             List<String> themes = new ArrayList<>();
             for (String id : ItemSkins.ids(slot)) themes.add(id.substring(id.indexOf('_') + 1));
-            assertEquals(List.of("hammer", "fire", "ice", "neon", "emerald", "cosmic", "phoenix", "frostheart", "abyss"), themes, slot);
+            assertEquals(List.of("hammer", "fire", "ice", "neon", "emerald", "cosmic", "vampire", "sakura", "dragon", "bone", "phoenix", "frostheart", "abyss"), themes, slot);
             // (the last three came with a season: nobody can buy them)
-            assertEquals(List.of(0, 0, 0, 0, 0, 0, 1, 2, 3), ItemSkins.ids(slot).stream().map(ItemSkins::season).toList(), slot);
+            assertEquals(List.of(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3), ItemSkins.ids(slot).stream().map(ItemSkins::season).toList(), slot);
             for (String id : ItemSkins.ids(slot)) {
                 assertTrue(id.matches("[a-z0-9_-]{1,32}") && id.startsWith(slot + "_"), id);
                 assertTrue(seen.add(id), id + " twice");

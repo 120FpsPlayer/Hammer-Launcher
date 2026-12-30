@@ -253,10 +253,14 @@ const LATER_MOVING = Object.freeze({
   lava: 'ember', digital: 'frost', winternight: 'frost', storm: 'royal', portal: 'royal', rainbow: 'gold', neoncity: 'royal', reef: 'frost', equalizer: 'royal',
   fireworks: 'crimson',
 });
+/** … and with Hammer Client 3.0.5. */
+const NEW_MOVING = Object.freeze({
+  dragonfire: 'ember', jadedragon: 'crimson', ronin: 'royal', blackhole: 'royal', wolfmoon: 'frost', nightexpress: 'royal', clockwork: 'gold', koipond: 'frost', skyisland: 'frost', stainedglass: 'royal', crystalcave: 'royal', spellbook: 'royal',
+});
 /** The capes of the seasons (all moving – Hammer Client 3.0.5). One added to seasonthings.js without a line here gets the Hammer cape. */
 const SEASON_CAPES = Object.freeze({ ...Object.fromEntries(seasonThings.idsOf('cape').map((id) => [id, 'hammer'])), s1phoenix: 'ember', s2aurora: 'frost', s3tide: 'royal' });
 /** The moving capes and the still cape Hammer Clients older than 2.4 are told instead (they know only the still ones). */
-const MOVING_CAPES = Object.freeze({ flame: 'ember', sparks: 'royal', waves: 'frost', aurora: 'frost', galaxy: 'royal', ...LATER_MOVING, ...SEASON_CAPES });
+const MOVING_CAPES = Object.freeze({ flame: 'ember', sparks: 'royal', waves: 'frost', aurora: 'frost', galaxy: 'royal', ...LATER_MOVING, ...NEW_MOVING, ...SEASON_CAPES });
 /**
  * Kreator peleryny (Hammer+, or bought in the Sklep as cape/design): a designed cape is a code – pattern-base-accent-emblem-emblemColour-trim – the mod and the
  * launcher draw from (hammer-client/tools/gen_capedesign.py; a test compares these lists with the mod's capedesign.json).
@@ -278,7 +282,7 @@ const MOVING_BEFORE_26 = new Set(['flame', 'sparks', 'waves']);
 /** The capes only Hammer Client 3.0.3 and newer can draw: the later still ones and the later moving ones. */
 const SINCE_303 = new Set([...Object.keys(LATER_CAPES), ...Object.keys(LATER_MOVING)]);
 /** … and only Hammer Client 3.0.5 and newer: the seasons' (it is also the first that reads `forge`). */
-const SINCE_305 = new Set(Object.keys(SEASON_CAPES));
+const SINCE_305 = new Set([...Object.keys(NEW_MOVING), ...Object.keys(SEASON_CAPES)]);
 /** Is this a Hammer Client older than that version, '2.6.0' (its User-Agent: HammerClient/<version>)? Unknown – no. */
 function clientBefore(userAgent, version) {
   const m = /^HammerClient\/(\d+)\.(\d+)\.(\d+)/.exec(String(userAgent ?? ''));

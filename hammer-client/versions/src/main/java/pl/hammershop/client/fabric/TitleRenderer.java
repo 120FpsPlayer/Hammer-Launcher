@@ -195,8 +195,12 @@ public final class TitleRenderer {
         return Cosmetics.nameLift((float) peak(player, player == Minecraft.getInstance().player));
     }
 
-    /** How high the hat, the mask and the halo this player wears reach over the neck (none under a helmet). */
+    /** How high the hat, the mask and the halo this player wears reach over the neck (none under a helmet) – or what their emote holds up. */
     private static double peak(AbstractClientPlayer player, boolean self) {
+        return Math.max(worn(player, self), pl.hammershop.client.core.Emotes.overhead(FabricPlatform.emoteOf(player), System.currentTimeMillis()));
+    }
+
+    private static double worn(AbstractClientPlayer player, boolean self) {
         Cosmetics.Look look = Capes.look(self ? player.getStringUUID() : FabricPlatform.accountOf(player), self);
         String face = look == null ? null : look.worn(Cosmetics.FACE);
         if (look == null || look.hat() == null && look.halo() == null && face == null) return 0;

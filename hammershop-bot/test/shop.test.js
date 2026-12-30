@@ -304,7 +304,7 @@ test('item skins: a bought one works without Hammer+ – worn, seen by others, i
   const listed = items.items.find((i) => i.shop);
   assert.deepEqual({ type: listed.type, slot: listed.slot, ref: listed.ref, name: listed.name }, { type: 'cosmetic', slot: 'sword', ref: 'sword_fire', name: 'Skórka miecza: Ognisty' });
   // the owner sets the kind's price in the panel like any other
-  assert.deepEqual(shop.settingsJson().kinds.find((k) => k.id === 'itemSkin'), { id: 'itemSkin', name: 'Skórka przedmiotu', price: 450, standard: 450, things: 36 });
+  assert.deepEqual(shop.settingsJson().kinds.find((k) => k.id === 'itemSkin'), { id: 'itemSkin', name: 'Skórka przedmiotu', price: 450, standard: 450, things: shop.FOR_SALE.filter((e) => codes.ITEM_SKIN_SLOTS.includes(e.kind)).length });
 });
 
 test('Hammer+ in the Sklep: worn without buying, bought for good at half the price – stacked with „Okazja dnia”, both shown; the owner\'s switches', async (t) => {

@@ -552,7 +552,7 @@ ui('Sklep: four tabs; Witryna with the day\'s deal on the player\'s own figure, 
     await until(() => document.querySelector('.shop-item[data-key="title/title_ninja"] .shop-plusprice b')?.textContent === '100');
     // the search goes over every shelf
     await page.locator('.shop-panel .wd-search-input').fill('smocz');
-    await until(() => document.querySelector('.shop-item[data-key="wings/dragon"]') && document.querySelectorAll('.shop-item').length < 16);
+    await until(() => document.querySelector('.shop-item[data-key="wings/dragon"]') && document.querySelectorAll('.shop-item').length < 40);
     assert.equal(await page.locator('.shop-tab.on').count(), 0);
     // bought: „Twoje”, hidden by „Ukryj kupione”
     await page.locator('.shop-item[data-key="wings/dragon"]').click();

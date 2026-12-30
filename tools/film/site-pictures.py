@@ -50,18 +50,16 @@ FX = [
 
 # The wardrobe on a player: (file, capture, box) → 340×360
 LOOKS = [
-    ('szafa-bluza', '26.4.1-wide-02-hoodie-front', None), ('szafa-garnitur', '26.4.1-wide-11-suit-front', None),
-    ('szafa-kimono', '26.4.1-wide-15-kimono-front', None), ('szafa-skafander', '26.4.1-wide-16-space-front', None),
-    ('szafa-puchowka', '26.4.1-wide-17-puffer-front', None), ('szafa-sweter', '26.4.1-wide-18-xmas-front', None),
-    ('szafa-galaktyczne', '26.4.1-wide-33-galaxy-back', None), ('szafa-mechaniczne', '26.4.1-wide-32-mech-back', None),
+    *((f'szafa-{n}', f's-{n}', None) for n in ('smok', 'krol', 'ninja', 'skafander', 'kimono', 'bluza')),
+    *((f'szafa-{n}', f's-{n}', (433, 196, 933, 725)) for n in ('galaktyczne', 'mechaniczne')),  # (from behind, the wings spread)
 ]
-LOOK_BOX = (483, 196, 883, 620)
+LOOK_BOX = (483, 228, 883, 652)
 
 # „Styl”: (file, capture, box, size). Entrances at dusk, shields held up, a pet dancing along.
 STYLE = [
     *((f'wejscie-{n}', f'wejscie-{n}', (183, 8, 1183, 758), (640, 480)) for n in ('piorun', 'portal', 'ogien', 'lod', 'promien', 'cyfrowe')),
-    *((f'tarcza-{s}', f'26.4.1-items-{s}-3-block-front', (563, 326, 803, 626), (288, 360))
-      for s in ('hammer', 'fire', 'ice', 'neon', 'emerald', 'cosmic')),
+    *((f'tarcza-{s}', f't-{s}', (600, 342, 808, 602), (288, 360))
+      for s in ('hammer', 'fire', 'ice', 'emerald', 'cosmic', 'vampire', 'sakura', 'dragon', 'bone')),
     ('zwierzak-taniec', '26.4.1-p-09-along-4', (392, 250, 892, 625), (800, 600)),
 ]
 

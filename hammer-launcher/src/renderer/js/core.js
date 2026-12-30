@@ -376,28 +376,58 @@
   }
 
   /**
+   * The side of a cape others see, cut out of its picture: { film, w, h, frames } – a canvas with the 10×16 faces of every
+   * frame beside one another. A moving cape's own picture is a strip of up to 512×6144 pixels (12 MB in memory) of which
+   * a tile needs a tenth: it is cut once and let go, so a page full of moving capes stays light. The launcher's own ones are kept.
+   */
+  const capeFilms = new Map();
+  function capeFilm(src, frames) {
+    const key = `${src}|${frames}`;
+    if (capeFilms.has(key)) return capeFilms.get(key);
+    const film = new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => {
+        const k = img.naturalWidth / 64; // high-resolution capes keep the same layout
+        const n = frames || Math.max(1, Math.round(img.naturalHeight / (32 * k)));
+        const w = Math.max(10, Math.round(10 * k));
+        const height = Math.max(16, Math.round(16 * k));
+        const canvas = document.createElement('canvas');
+        canvas.width = w * n;
+        canvas.height = height;
+        const g = canvas.getContext('2d');
+        g.imageSmoothingEnabled = false;
+        for (let i = 0; i < n; i += 1) g.drawImage(img, k, k + i * 32 * k, 10 * k, 16 * k, i * w, 0, w, height);
+        resolve({ film: canvas, w, h: height, frames: n });
+      };
+      img.onerror = reject;
+      img.src = src;
+    });
+    if (src.startsWith('assets/capes/')) capeFilms.set(key, film);
+    film.catch(() => capeFilms.delete(key));
+    return film;
+  }
+
+  /**
    * A cape as the player sees it from behind (the 10×16 outer side of the cape texture). `src` is a cape of the
    * account (https or data URL) or one of the launcher's own Hammer+ capes (assets/capes/<id>.png). frames / fps: a
-   * moving cape – its picture is a strip of `frames` cape pictures one under the other, played in a loop.
+   * moving cape – its picture is a strip of `frames` cape pictures one under the other, played in a loop (0: count them).
    */
   function capeView(src, height = 64, { frames = 1, fps = 10 } = {}) {
     const unit = Math.max(1, Math.round(height / 16));
     const canvas = h('canvas.cape-view', { width: 10 * unit, height: 16 * unit, role: 'img', 'aria-label': frames > 1 ? 'Ruchoma peleryna' : 'Peleryna' });
     if (!src || !CAPE_SRC.test(src)) return canvas;
-    const img = new Image();
-    img.onload = () => {
-      const g = canvas.getContext('2d');
-      const k = img.naturalWidth / 64; // high-resolution capes keep the same layout
-      if (!frames) frames = Math.max(1, Math.round(img.naturalHeight / (32 * k)));
-      g.imageSmoothingEnabled = false;
-      const paint = (n) => {
-        g.clearRect(0, 0, canvas.width, canvas.height);
-        g.drawImage(img, k, k + (n % frames) * 32 * k, 10 * k, 16 * k, 0, 0, canvas.width, canvas.height);
-      };
-      if (frames > 1) animate(canvas, fps, paint);
-      else paint(0);
-    };
-    img.src = src;
+    capeFilm(src, frames)
+      .then(({ film, w, h: high, frames: n }) => {
+        const g = canvas.getContext('2d');
+        g.imageSmoothingEnabled = false;
+        const paint = (i) => {
+          g.clearRect(0, 0, canvas.width, canvas.height);
+          g.drawImage(film, (i % n) * w, 0, w, high, 0, 0, canvas.width, canvas.height);
+        };
+        if (n > 1) animate(canvas, fps, paint);
+        else paint(0);
+      })
+      .catch(() => {});
     return canvas;
   }
 

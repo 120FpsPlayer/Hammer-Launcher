@@ -1794,6 +1794,72 @@ def _big(iid):
     return iid, mod[0], ui[0] if ui else None
 
 
+def moving_capes():
+    """The moving capes as the game reads them: frames, speed, and what an older client shows instead."""
+    import gen_capes2
+    import gen_capes3  # made anew on 30 December, and twelve new ones
+    import gen_season_capes
+    entry = lambda cid, own, fallback, **more: {'id': cid, 'frames': own.FRAMES, 'fps': own.FPS, 'fallback': fallback, **more}  # noqa: E731
+    first = sys.modules[__name__]
+    anew = lambda cid, own: gen_capes3 if cid in gen_capes3.MOVING else own  # noqa: E731
+    capes = [entry(cid, anew(cid, first), fallback) for cid, (_, _, fallback) in ANIMATED.items()]
+    capes += [entry(cid, anew(cid, gen_capes2), c[4]) for cid, c in gen_capes2.MOVING.items()]
+    capes += [entry(cid, gen_capes3, c[4]) for cid, c in gen_capes3.MOVING.items() if cid not in ANIMATED and cid not in gen_capes2.MOVING]
+    return capes + [entry(cid, gen_season_capes, c[4], season=c[5]) for cid, c in gen_season_capes.CAPES.items()]
+
+
+def _cape3(cid):
+    import gen_capes3
+    strip, to = gen_capes3.strip(cid), os.path.join(MOD, 'textures', 'capes', cid + '.png')
+    if cid in gen_capes3.STILL:
+        strip.save(to, optimize=True)
+    else:
+        gen_capes3.save_palette(strip, to)
+    return cid
+
+
+def launcher_capes():
+    """The launcher's pictures of every cape: the mod's, with only the side others see left in (a third of the size)."""
+    if MOD_ONLY:
+        return
+    import gen_capes
+    for cid in [c['id'] for c in json.load(open(os.path.join(MOD, 'capes.json'), encoding='utf-8'))]:
+        im = Image.open(os.path.join(MOD, 'textures', 'capes', cid + '.png'))
+        u = im.width // 64
+        a = np.array(im)
+        y = np.arange(im.height)[:, None] % (32 * u)
+        x = np.arange(im.width)[None]
+        off = (x < u) | (x >= 11 * u) | (y < u) | (y >= 17 * u)
+        to = os.path.join(gen_capes.LAUNCHER, cid + '.png')
+        if im.mode == 'P':
+            clear = im.info['transparency']
+            a[off] = clear if isinstance(clear, int) else clear.index(0)
+            out = Image.fromarray(a, 'P')
+            out.putpalette(im.getpalette())
+            out.save(to, optimize=True, transparency=clear)
+        else:
+            a[off] = 0
+            Image.fromarray(a, im.mode).save(to, optimize=True)
+
+
+def capes_only(only=None):
+    """--capes [id,id…]: only the capes of gen_capes3.py, painted by a few processes at once, and the lists of all capes."""
+    from multiprocessing import Pool
+    import gen_capes
+    import gen_capes3
+    with Pool(int(os.environ.get('PAINTERS', 3)), maxtasksperchild=1) as pool:
+        for cid in pool.imap_unordered(_cape3, only or list(gen_capes3.CAPES), chunksize=1):
+            print(cid, end=' ', flush=True)
+    path = os.path.join(MOD, 'cosmetics.json')
+    data = json.load(open(path, encoding='utf-8'))
+    data['capes'] = moving_capes()
+    with open(path, 'w', encoding='utf-8') as f:
+        dump_models(data, f)
+    gen_capes.write_lists()
+    launcher_capes()
+    print('→ mod and launcher')
+
+
 def dump_models(data, f):
     """cosmetics.json: a line for every thing – with thousands of boxes a number a line made it six megabytes, which the game reads at its start."""
     line = lambda v: json.dumps(v, ensure_ascii=False, separators=(',', ':'))  # noqa: E731
@@ -1838,6 +1904,9 @@ def big_only(only=None):
 
 
 def main():
+    if '--capes' in sys.argv:
+        at = sys.argv.index('--capes') + 1
+        return capes_only(sys.argv[at].split(',') if at < len(sys.argv) and not sys.argv[at].startswith('-') else None)
     if '--big' in sys.argv:
         at = sys.argv.index('--big') + 1
         return big_only(sys.argv[at].split(',') if at < len(sys.argv) and not sys.argv[at].startswith('-') else None)
@@ -1845,15 +1914,22 @@ def main():
     cape_dirs = [os.path.join(MOD, 'textures', 'capes')] + ([] if MOD_ONLY else [os.path.join(LAUNCHER, 'capes')])
     for out in cape_dirs:
         os.makedirs(out, exist_ok=True)
+    import gen_capes3
     for cid in ANIMATED:
+        if cid in gen_capes3.MOVING:
+            continue
         strip = cape_strip(cid)
         for out in cape_dirs:
             save_small(strip, os.path.join(out, cid + '.png'))
     import gen_capes2  # the newer moving capes, smoother and with their own number of frames
     for cid in gen_capes2.MOVING:
+        if cid in gen_capes3.MOVING:
+            continue
         strip = gen_capes2.moving_strip(cid)
         for out in cape_dirs:
             gen_capes2.save_palette(strip, os.path.join(out, cid + '.png'))
+    for cid in gen_capes3.MOVING:
+        _cape3(cid)
     import gen_season_capes
     import season_pictures
     SEASON.load(sys.modules[__name__])
@@ -1972,9 +2048,7 @@ def main():
         for view in ('front', 'back'):
             season_pictures.save_png(pic, os.path.join(ui_dir, f'trail_{tid}-{view}.png'))
         ui_items.append({'id': tid, 'slot': 'trail', 'file': f'trail_{tid}', 'season': trail['season'], 'name': trail['name'], 'nameEn': trail['nameEn'], 'front': {**place, 'under': True}, 'back': place})
-    capes = [{'id': cid, 'frames': FRAMES, 'fps': FPS, 'fallback': fallback} for cid, (_, _, fallback) in ANIMATED.items()]
-    capes += [{'id': cid, 'frames': gen_capes2.FRAMES, 'fps': gen_capes2.FPS, 'fallback': c[4]} for cid, c in gen_capes2.MOVING.items()]
-    capes += [{'id': cid, 'frames': gen_season_capes.FRAMES, 'fps': gen_season_capes.FPS, 'fallback': c[4], 'season': c[5]} for cid, c in gen_season_capes.CAPES.items()]
+    capes = moving_capes()
     with open(os.path.join(MOD, 'cosmetics.json'), 'w', encoding='utf-8') as f:
         dump_models({'version': 1, 'capes': capes, 'items': mod_items, 'trails': mod_trails}, f)
     with open(os.path.join(ui_dir, 'cosmetics.json'), 'w', encoding='utf-8') as f:
@@ -1990,6 +2064,7 @@ def main():
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import gen_capes  # noqa: E402 – the same folder
     gen_capes.write_lists()
+    launcher_capes()
 
 
 if __name__ == '__main__':

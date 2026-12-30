@@ -118,7 +118,7 @@
   /** The shelf of a kind: the item skins share „Przedmioty”, the clothes „Ubrania”, face and back „Akcesoria”. */
   const shelfOf = (kind) => (ITEM_KINDS.includes(kind) ? 'items' : MOVE_KINDS.includes(kind) ? 'moves' : (WORN_SHELF[kind] ?? kind));
   /** Each skin's own light behind its picture („r,g,b”), by the last part of its id (sword_fire → fire). */
-  const ITEM_TONES = { hammer: '255,190,92', fire: '255,118,46', ice: '125,196,255', neon: '255,92,214', emerald: '72,222,138', cosmic: '160,112,255' };
+  const ITEM_TONES = { hammer: '255,190,92', fire: '255,118,46', ice: '125,196,255', neon: '255,92,214', emerald: '72,222,138', cosmic: '160,112,255', vampire: '236,64,72', sakura: '255,150,198', dragon: '255,184,72', bone: '160,230,84', phoenix: '255,130,40', frostheart: '120,214,255', abyss: '54,206,200' };
   /**
    * The picture of an item skin: { id, frames, frameMs } of the launcher's list (assets/itemskins: the 16×16 item
    * drawn 8×; a moving one is a strip of its frames side by side, played here like in the game) on its own light.
@@ -233,7 +233,8 @@
   /** On a tile the kind stands under the name, so a cape goes by its own name alone – „Czerwone słońce” fits, „Peleryna Czerwone słońce” does not. */
   function tileName(e) {
     const short = e.kind === 'cape' ? (e.id === 'custom' ? 'Własny obrazek' : (capeInfo(e.id)?.name ?? null)) : null;
-    return short ? h('b.ellipsis', { title: nameText(e) }, short) : nameEl(e, 'b.ellipsis');
+    const small = (short || nameText(e)).length > 17 ? '.longer' : '';
+    return short ? h(`b.ellipsis${small}`, { title: nameText(e) }, short) : nameEl(e, `b.ellipsis${small}`);
   }
   /** … and where there is little room every thing goes by it: „Anielskie”, not „Anielskie skrzydła” (the title says the whole). */
   function miniName(e) {

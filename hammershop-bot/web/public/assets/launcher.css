@@ -420,8 +420,8 @@ html[data-part="launcher"] #launcher, html[data-part="hammer-client"] #hammer-cl
 .ring-track .cape:nth-child(4) { --i: 3; } .ring-track .cape:nth-child(5) { --i: 4; } .ring-track .cape:nth-child(6) { --i: 5; }
 .ring-track .cape:nth-child(7) { --i: 6; } .ring-track .cape:nth-child(8) { --i: 7; } .ring-track .cape:nth-child(9) { --i: 8; }
 .cape-art { display: block; width: 45px; height: 72px; margin-bottom: 8px; border-radius: 3px; background-size: 45px 72px; background-repeat: no-repeat; image-rendering: pixelated; box-shadow: 0 10px 22px -8px rgba(0, 0, 0, .9), 0 0 0 1px rgba(0, 0, 0, .5); }
-.cape.moving .cape-art { background-size: 45px 1152px; animation: cape 1.6s steps(16) infinite; }
-@keyframes cape { to { background-position: 0 -1152px; } }
+.cape.moving .cape-art { background-size: 45px 1728px; animation: cape 2s steps(24) infinite; }
+@keyframes cape { to { background-position: 0 -1728px; } }
 .c-flame { background-image: url(/assets/launcher/cape-flame.png); }
 .c-sparks { background-image: url(/assets/launcher/cape-sparks.png); }
 .c-waves { background-image: url(/assets/launcher/cape-waves.png); }

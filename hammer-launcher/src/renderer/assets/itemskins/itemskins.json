@@ -38,7 +38,9 @@
       "name": "Hammer",
       "nameEn": "Hammer",
       "full": "Miecz Hammer",
-      "fullEn": "Hammer sword"
+      "fullEn": "Hammer sword",
+      "frames": 6,
+      "frameMs": 200
     },
     {
       "id": "sword_fire",
@@ -47,7 +49,7 @@
       "nameEn": "Fire",
       "full": "Ognisty miecz",
       "fullEn": "Fire sword",
-      "frames": 3,
+      "frames": 6,
       "frameMs": 150
     },
     {
@@ -56,7 +58,9 @@
       "name": "Lodowy",
       "nameEn": "Ice",
       "full": "Lodowy miecz",
-      "fullEn": "Ice sword"
+      "fullEn": "Ice sword",
+      "frames": 6,
+      "frameMs": 200
     },
     {
       "id": "sword_neon",
@@ -64,7 +68,9 @@
       "name": "Neonowy",
       "nameEn": "Neon",
       "full": "Neonowy miecz",
-      "fullEn": "Neon sword"
+      "fullEn": "Neon sword",
+      "frames": 6,
+      "frameMs": 150
     },
     {
       "id": "sword_emerald",
@@ -72,7 +78,9 @@
       "name": "Szmaragdowy",
       "nameEn": "Emerald",
       "full": "Szmaragdowy miecz",
-      "fullEn": "Emerald sword"
+      "fullEn": "Emerald sword",
+      "frames": 6,
+      "frameMs": 200
     },
     {
       "id": "sword_cosmic",
@@ -81,8 +89,48 @@
       "nameEn": "Cosmic",
       "full": "Kosmiczny miecz",
       "fullEn": "Cosmic sword",
-      "frames": 3,
-      "frameMs": 400
+      "frames": 6,
+      "frameMs": 200
+    },
+    {
+      "id": "sword_vampire",
+      "slot": "sword",
+      "name": "Wampirzy",
+      "nameEn": "Vampire",
+      "full": "Wampirzy miecz",
+      "fullEn": "Vampire sword",
+      "frames": 6,
+      "frameMs": 200
+    },
+    {
+      "id": "sword_sakura",
+      "slot": "sword",
+      "name": "Sakura",
+      "nameEn": "Sakura",
+      "full": "Miecz Sakura",
+      "fullEn": "Sakura sword",
+      "frames": 6,
+      "frameMs": 200
+    },
+    {
+      "id": "sword_dragon",
+      "slot": "sword",
+      "name": "Smoczy",
+      "nameEn": "Dragon",
+      "full": "Smoczy miecz",
+      "fullEn": "Dragon sword",
+      "frames": 6,
+      "frameMs": 200
+    },
+    {
+      "id": "sword_bone",
+      "slot": "sword",
+      "name": "Kościany",
+      "nameEn": "Bone",
+      "full": "Kościany miecz",
+      "fullEn": "Bone sword",
+      "frames": 6,
+      "frameMs": 200
     },
     {
       "id": "pickaxe_hammer",
@@ -90,7 +138,9 @@
       "name": "Hammer",
       "nameEn": "Hammer",
       "full": "Kilof Hammer",
-      "fullEn": "Hammer pickaxe"
+      "fullEn": "Hammer pickaxe",
+      "frames": 6,
+      "frameMs": 200
     },
     {
       "id": "pickaxe_fire",
@@ -99,7 +149,7 @@
       "nameEn": "Fire",
       "full": "Ognisty kilof",
       "fullEn": "Fire pickaxe",
-      "frames": 3,
+      "frames": 6,
       "frameMs": 150
     },
     {
@@ -108,7 +158,9 @@
       "name": "Lodowy",
       "nameEn": "Ice",
       "full": "Lodowy kilof",
-      "fullEn": "Ice pickaxe"
+      "fullEn": "Ice pickaxe",
+      "frames": 6,
+      "frameMs": 200
     },
     {
       "id": "pickaxe_neon",
@@ -116,7 +168,9 @@
       "name": "Neonowy",
       "nameEn": "Neon",
       "full": "Neonowy kilof",
-      "fullEn": "Neon pickaxe"
+      "fullEn": "Neon pickaxe",
+      "frames": 6,
+      "frameMs": 150
     },
     {
       "id": "pickaxe_emerald",
@@ -124,7 +178,9 @@
       "name": "Szmaragdowy",
       "nameEn": "Emerald",
       "full": "Szmaragdowy kilof",
-      "fullEn": "Emerald pickaxe"
+      "fullEn": "Emerald pickaxe",
+      "frames": 6,
+      "frameMs": 200
     },
     {
       "id": "pickaxe_cosmic",
@@ -133,8 +189,48 @@
       "nameEn": "Cosmic",
       "full": "Kosmiczny kilof",
       "fullEn": "Cosmic pickaxe",
-      "frames": 3,
-      "frameMs": 400
+      "frames": 6,
+      "frameMs": 200
+    },
+    {
+      "id": "pickaxe_vampire",
+      "slot": "pickaxe",
+      "name": "Wampirzy",
+      "nameEn": "Vampire",
+      "full": "Wampirzy kilof",
+      "fullEn": "Vampire pickaxe",
+      "frames": 6,
+      "frameMs": 200
+    },
+    {
+      "id": "pickaxe_sakura",
+      "slot": "pickaxe",
+      "name": "Sakura",
+      "nameEn": "Sakura",
+      "full": "Kilof Sakura",
+      "fullEn": "Sakura pickaxe",
+      "frames": 6,
+      "frameMs": 200
+    },
+    {
+      "id": "pickaxe_dragon",
+      "slot": "pickaxe",
+      "name": "Smoczy",
+      "nameEn": "Dragon",
+      "full": "Smoczy kilof",
+      "fullEn": "Dragon pickaxe",
+      "frames": 6,
+      "frameMs": 200
+    },
+    {
+      "id": "pickaxe_bone",
+      "slot": "pickaxe",
+      "name": "Kościany",
+      "nameEn": "Bone",
+      "full": "Kościany kilof",
+      "fullEn": "Bone pickaxe",
+      "frames": 6,
+      "frameMs": 200
     },
     {
       "id": "bow_hammer",
@@ -142,7 +238,9 @@
       "name": "Hammer",
       "nameEn": "Hammer",
       "full": "Łuk Hammer",
-      "fullEn": "Hammer bow"
+      "fullEn": "Hammer bow",
+      "frames": 6,
+      "frameMs": 200
     },
     {
       "id": "bow_fire",
@@ -151,7 +249,7 @@
       "nameEn": "Fire",
       "full": "Ognisty łuk",
       "fullEn": "Fire bow",
-      "frames": 3,
+      "frames": 6,
       "frameMs": 150
     },
     {
@@ -160,7 +258,9 @@
       "name": "Lodowy",
       "nameEn": "Ice",
       "full": "Lodowy łuk",
-      "fullEn": "Ice bow"
+      "fullEn": "Ice bow",
+      "frames": 6,
+      "frameMs": 200
     },
     {
       "id": "bow_neon",
@@ -168,7 +268,9 @@
       "name": "Neonowy",
       "nameEn": "Neon",
       "full": "Neonowy łuk",
-      "fullEn": "Neon bow"
+      "fullEn": "Neon bow",
+      "frames": 6,
+      "frameMs": 150
     },
     {
       "id": "bow_emerald",
@@ -176,7 +278,9 @@
       "name": "Szmaragdowy",
       "nameEn": "Emerald",
       "full": "Szmaragdowy łuk",
-      "fullEn": "Emerald bow"
+      "fullEn": "Emerald bow",
+      "frames": 6,
+      "frameMs": 200
     },
     {
       "id": "bow_cosmic",
@@ -185,8 +289,48 @@
       "nameEn": "Cosmic",
       "full": "Kosmiczny łuk",
       "fullEn": "Cosmic bow",
-      "frames": 3,
-      "frameMs": 400
+      "frames": 6,
+      "frameMs": 200
+    },
+    {
+      "id": "bow_vampire",
+      "slot": "bow",
+      "name": "Wampirzy",
+      "nameEn": "Vampire",
+      "full": "Wampirzy łuk",
+      "fullEn": "Vampire bow",
+      "frames": 6,
+      "frameMs": 200
+    },
+    {
+      "id": "bow_sakura",
+      "slot": "bow",
+      "name": "Sakura",
+      "nameEn": "Sakura",
+      "full": "Łuk Sakura",
+      "fullEn": "Sakura bow",
+      "frames": 6,
+      "frameMs": 200
+    },
+    {
+      "id": "bow_dragon",
+      "slot": "bow",
+      "name": "Smoczy",
+      "nameEn": "Dragon",
+      "full": "Smoczy łuk",
+      "fullEn": "Dragon bow",
+      "frames": 6,
+      "frameMs": 200
+    },
+    {
+      "id": "bow_bone",
+      "slot": "bow",
+      "name": "Kościany",
+      "nameEn": "Bone",
+      "full": "Kościany łuk",
+      "fullEn": "Bone bow",
+      "frames": 6,
+      "frameMs": 200
     },
     {
       "id": "shield_hammer",
@@ -194,7 +338,9 @@
       "name": "Hammer",
       "nameEn": "Hammer",
       "full": "Tarcza Hammer",
-      "fullEn": "Hammer shield"
+      "fullEn": "Hammer shield",
+      "frames": 6,
+      "frameMs": 200
     },
     {
       "id": "shield_fire",
@@ -203,7 +349,7 @@
       "nameEn": "Fire",
       "full": "Ognista tarcza",
       "fullEn": "Fire shield",
-      "frames": 8,
+      "frames": 6,
       "frameMs": 150
     },
     {
@@ -212,7 +358,9 @@
       "name": "Lodowy",
       "nameEn": "Ice",
       "full": "Lodowa tarcza",
-      "fullEn": "Ice shield"
+      "fullEn": "Ice shield",
+      "frames": 6,
+      "frameMs": 200
     },
     {
       "id": "shield_neon",
@@ -220,7 +368,9 @@
       "name": "Neonowy",
       "nameEn": "Neon",
       "full": "Neonowa tarcza",
-      "fullEn": "Neon shield"
+      "fullEn": "Neon shield",
+      "frames": 6,
+      "frameMs": 150
     },
     {
       "id": "shield_emerald",
@@ -228,7 +378,9 @@
       "name": "Szmaragdowy",
       "nameEn": "Emerald",
       "full": "Szmaragdowa tarcza",
-      "fullEn": "Emerald shield"
+      "fullEn": "Emerald shield",
+      "frames": 6,
+      "frameMs": 200
     },
     {
       "id": "shield_cosmic",
@@ -238,7 +390,47 @@
       "full": "Kosmiczna tarcza",
       "fullEn": "Cosmic shield",
       "frames": 6,
-      "frameMs": 400
+      "frameMs": 200
+    },
+    {
+      "id": "shield_vampire",
+      "slot": "shield",
+      "name": "Wampirzy",
+      "nameEn": "Vampire",
+      "full": "Wampirza tarcza",
+      "fullEn": "Vampire shield",
+      "frames": 6,
+      "frameMs": 200
+    },
+    {
+      "id": "shield_sakura",
+      "slot": "shield",
+      "name": "Sakura",
+      "nameEn": "Sakura",
+      "full": "Tarcza Sakura",
+      "fullEn": "Sakura shield",
+      "frames": 6,
+      "frameMs": 200
+    },
+    {
+      "id": "shield_dragon",
+      "slot": "shield",
+      "name": "Smoczy",
+      "nameEn": "Dragon",
+      "full": "Smocza tarcza",
+      "fullEn": "Dragon shield",
+      "frames": 6,
+      "frameMs": 200
+    },
+    {
+      "id": "shield_bone",
+      "slot": "shield",
+      "name": "Kościany",
+      "nameEn": "Bone",
+      "full": "Kościana tarcza",
+      "fullEn": "Bone shield",
+      "frames": 6,
+      "frameMs": 200
     },
     {
       "id": "axe_hammer",
@@ -246,7 +438,9 @@
       "name": "Hammer",
       "nameEn": "Hammer",
       "full": "Siekiera Hammer",
-      "fullEn": "Hammer axe"
+      "fullEn": "Hammer axe",
+      "frames": 6,
+      "frameMs": 200
     },
     {
       "id": "axe_fire",
@@ -255,7 +449,7 @@
       "nameEn": "Fire",
       "full": "Ognista siekiera",
       "fullEn": "Fire axe",
-      "frames": 3,
+      "frames": 6,
       "frameMs": 150
     },
     {
@@ -264,7 +458,9 @@
       "name": "Lodowy",
       "nameEn": "Ice",
       "full": "Lodowa siekiera",
-      "fullEn": "Ice axe"
+      "fullEn": "Ice axe",
+      "frames": 6,
+      "frameMs": 200
     },
     {
       "id": "axe_neon",
@@ -272,7 +468,9 @@
       "name": "Neonowy",
       "nameEn": "Neon",
       "full": "Neonowa siekiera",
-      "fullEn": "Neon axe"
+      "fullEn": "Neon axe",
+      "frames": 6,
+      "frameMs": 150
     },
     {
       "id": "axe_emerald",
@@ -280,7 +478,9 @@
       "name": "Szmaragdowy",
       "nameEn": "Emerald",
       "full": "Szmaragdowa siekiera",
-      "fullEn": "Emerald axe"
+      "fullEn": "Emerald axe",
+      "frames": 6,
+      "frameMs": 200
     },
     {
       "id": "axe_cosmic",
@@ -289,8 +489,48 @@
       "nameEn": "Cosmic",
       "full": "Kosmiczna siekiera",
       "fullEn": "Cosmic axe",
-      "frames": 3,
-      "frameMs": 400
+      "frames": 6,
+      "frameMs": 200
+    },
+    {
+      "id": "axe_vampire",
+      "slot": "axe",
+      "name": "Wampirzy",
+      "nameEn": "Vampire",
+      "full": "Wampirza siekiera",
+      "fullEn": "Vampire axe",
+      "frames": 6,
+      "frameMs": 200
+    },
+    {
+      "id": "axe_sakura",
+      "slot": "axe",
+      "name": "Sakura",
+      "nameEn": "Sakura",
+      "full": "Siekiera Sakura",
+      "fullEn": "Sakura axe",
+      "frames": 6,
+      "frameMs": 200
+    },
+    {
+      "id": "axe_dragon",
+      "slot": "axe",
+      "name": "Smoczy",
+      "nameEn": "Dragon",
+      "full": "Smocza siekiera",
+      "fullEn": "Dragon axe",
+      "frames": 6,
+      "frameMs": 200
+    },
+    {
+      "id": "axe_bone",
+      "slot": "axe",
+      "name": "Kościany",
+      "nameEn": "Bone",
+      "full": "Kościana siekiera",
+      "fullEn": "Bone axe",
+      "frames": 6,
+      "frameMs": 200
     },
     {
       "id": "trident_hammer",
@@ -298,7 +538,9 @@
       "name": "Hammer",
       "nameEn": "Hammer",
       "full": "Trójząb Hammer",
-      "fullEn": "Hammer trident"
+      "fullEn": "Hammer trident",
+      "frames": 6,
+      "frameMs": 200
     },
     {
       "id": "trident_fire",
@@ -307,7 +549,7 @@
       "nameEn": "Fire",
       "full": "Ognisty trójząb",
       "fullEn": "Fire trident",
-      "frames": 8,
+      "frames": 6,
       "frameMs": 150
     },
     {
@@ -316,7 +558,9 @@
       "name": "Lodowy",
       "nameEn": "Ice",
       "full": "Lodowy trójząb",
-      "fullEn": "Ice trident"
+      "fullEn": "Ice trident",
+      "frames": 6,
+      "frameMs": 200
     },
     {
       "id": "trident_neon",
@@ -324,7 +568,9 @@
       "name": "Neonowy",
       "nameEn": "Neon",
       "full": "Neonowy trójząb",
-      "fullEn": "Neon trident"
+      "fullEn": "Neon trident",
+      "frames": 6,
+      "frameMs": 150
     },
     {
       "id": "trident_emerald",
@@ -332,7 +578,9 @@
       "name": "Szmaragdowy",
       "nameEn": "Emerald",
       "full": "Szmaragdowy trójząb",
-      "fullEn": "Emerald trident"
+      "fullEn": "Emerald trident",
+      "frames": 6,
+      "frameMs": 200
     },
     {
       "id": "trident_cosmic",
@@ -342,7 +590,47 @@
       "full": "Kosmiczny trójząb",
       "fullEn": "Cosmic trident",
       "frames": 6,
-      "frameMs": 400
+      "frameMs": 200
+    },
+    {
+      "id": "trident_vampire",
+      "slot": "trident",
+      "name": "Wampirzy",
+      "nameEn": "Vampire",
+      "full": "Wampirzy trójząb",
+      "fullEn": "Vampire trident",
+      "frames": 6,
+      "frameMs": 200
+    },
+    {
+      "id": "trident_sakura",
+      "slot": "trident",
+      "name": "Sakura",
+      "nameEn": "Sakura",
+      "full": "Trójząb Sakura",
+      "fullEn": "Sakura trident",
+      "frames": 6,
+      "frameMs": 200
+    },
+    {
+      "id": "trident_dragon",
+      "slot": "trident",
+      "name": "Smoczy",
+      "nameEn": "Dragon",
+      "full": "Smoczy trójząb",
+      "fullEn": "Dragon trident",
+      "frames": 6,
+      "frameMs": 200
+    },
+    {
+      "id": "trident_bone",
+      "slot": "trident",
+      "name": "Kościany",
+      "nameEn": "Bone",
+      "full": "Kościany trójząb",
+      "fullEn": "Bone trident",
+      "frames": 6,
+      "frameMs": 200
     },
     {
       "id": "sword_phoenix",

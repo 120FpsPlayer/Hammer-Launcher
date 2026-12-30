@@ -826,12 +826,12 @@ class PreviewTest {
         // moving capes: strips of frames, known to the client and shown in turn
         for (String id : new String[] {"flame", "sparks", "waves"}) {
             var cape = pl.hammershop.client.core.Cosmetics.movingCape(id);
-            assertTrue(cape != null && cape.frames() >= 8 && cape.frames() <= 16 && cape.fps() == 10, id);
+            assertTrue(cape != null && cape.frames() == 24 && cape.fps() == 12, id);
             assertTrue(pl.hammershop.client.core.Capes.known(id));
             var strip = javax.imageio.ImageIO.read(getClass().getResource("/assets/hammerclient/textures/capes/" + id + ".png"));
             assertEquals(strip.getWidth() / 2 * cape.frames(), strip.getHeight(), id + " is a strip of " + cape.frames() + " cape pictures");
             assertEquals(0, cape.frameAt(0));
-            assertEquals(1, cape.frameAt(100));
+            assertEquals(1, cape.frameAt(100)); // (12 a second)
             assertEquals(0, cape.frameAt(1000L * cape.frames() / cape.fps()), "a loop");
         }
         assertEquals(null, pl.hammershop.client.core.Cosmetics.movingCape("gold"), "a still cape");

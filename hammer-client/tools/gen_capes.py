@@ -118,10 +118,14 @@ def write_lists():
     """capes.json for the mod and the launcher: the still capes, then the moving ones (gen_cosmetics.py)."""
     import gen_capes2  # the same folder
     import gen_cosmetics
+    moves = lambda own: {'frames': own.FRAMES, 'fps': own.FPS}  # noqa: E731
+    import gen_capes3  # the ones made anew (30 December) and the twelve after them
+    from_ = lambda cid, first: gen_capes3 if cid in gen_capes3.MOVING else first  # noqa: E731
     listing = [{'id': cid, 'name': CAPES[cid][0], 'nameEn': CAPES[cid][1], **({'free': True} if cid in FREE else {})} for cid in CAPES]
     listing += [{'id': cid, 'name': c[0], 'nameEn': c[1]} for cid, c in gen_capes2.STILL.items()]
-    listing += [{'id': cid, 'name': pl, 'nameEn': en, 'frames': gen_cosmetics.FRAMES, 'fps': gen_cosmetics.FPS} for cid, (pl, en, _) in gen_cosmetics.ANIMATED.items()]
-    listing += [{'id': cid, 'name': c[0], 'nameEn': c[1], 'frames': gen_capes2.FRAMES, 'fps': gen_capes2.FPS} for cid, c in gen_capes2.MOVING.items()]
+    listing += [{'id': cid, 'name': pl, 'nameEn': en, **moves(from_(cid, gen_cosmetics))} for cid, (pl, en, _) in gen_cosmetics.ANIMATED.items()]
+    listing += [{'id': cid, 'name': c[0], 'nameEn': c[1], **moves(from_(cid, gen_capes2))} for cid, c in gen_capes2.MOVING.items()]
+    listing += [{'id': cid, 'name': c[0], 'nameEn': c[1], **moves(gen_capes3)} for cid, c in gen_capes3.MOVING.items() if cid not in gen_cosmetics.ANIMATED and cid not in gen_capes2.MOVING]
     import gen_season_capes  # the seasons' capes, never sold
     listing += [{'id': cid, 'name': c[0], 'nameEn': c[1], 'frames': gen_season_capes.FRAMES, 'fps': gen_season_capes.FPS, 'season': c[5]} for cid, c in gen_season_capes.CAPES.items()]
     for index in [os.path.join(MOD, 'capes.json')] + ([] if MOD_ONLY else [os.path.join(LAUNCHER, 'capes.json')]):
@@ -131,17 +135,17 @@ def write_lists():
 
 
 def main():
-    outs = [os.path.join(MOD, 'textures', 'capes')] + ([] if MOD_ONLY else [LAUNCHER])
-    for out in outs:
-        os.makedirs(out, exist_ok=True)
-        for cid in CAPES:
-            cape(cid).save(os.path.join(out, cid + '.png'), optimize=True)
+    out = os.path.join(MOD, 'textures', 'capes')
+    os.makedirs(out, exist_ok=True)
     import gen_capes2  # the capes with a picture of their own
+    import gen_capes3  # a scene of its own round the hammer of each
+    for cid in CAPES:
+        (gen_capes3.strip(cid) if cid in gen_capes3.STILL else cape(cid)).save(os.path.join(out, cid + '.png'), optimize=True)
     for cid in gen_capes2.STILL:
-        picture = gen_capes2.still_cape(cid)
-        for out in outs:
-            picture.save(os.path.join(out, cid + '.png'), optimize=True)
+        gen_capes2.still_cape(cid).save(os.path.join(out, cid + '.png'), optimize=True)
     write_lists()
+    import gen_cosmetics
+    gen_cosmetics.launcher_capes()  # (what others see of every cape – the moving ones as they stand in the mod)
     print(f'{len(CAPES) + len(gen_capes2.STILL)} capes → mod' + ('' if MOD_ONLY else ' and launcher'))
 
 

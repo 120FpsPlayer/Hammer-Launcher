@@ -277,7 +277,7 @@ function mock() {
   // The launcher's own list (assets/capes/capes.json, handed over as window.__capes) – the first eleven without it.
   const CAPES = window.__capes?.map(({ id, name, free, frames, fps, season }) => ({ id, name, free: Boolean(free), ...(frames && { frames, fps }), ...(season && { season }) })) ?? [
     ...[['hammer', 'Hammer', true], ['gold', 'Złota'], ['ember', 'Żar', true], ['royal', 'Królewska'], ['frost', 'Mróz'], ['crimson', 'Karmazyn']].map(([id, name, free]) => ({ id, name, free: Boolean(free) })),
-    ...[['flame', 'Płomień'], ['sparks', 'Iskry'], ['waves', 'Fale'], ['aurora', 'Zorza'], ['galaxy', 'Galaktyka']].map(([id, name]) => ({ id, name, free: false, frames: 16, fps: 10 })),
+    ...[['flame', 'Płomień'], ['sparks', 'Iskry'], ['waves', 'Fale'], ['aurora', 'Zorza'], ['galaxy', 'Galaktyka']].map(([id, name]) => ({ id, name, free: false, frames: 24, fps: 12 })),
   ];
   // Dodatki na postać (Hammer+): the real list (cosmetics.json, put on the page by the preview script before this) –
   // and the item skins of Przedmioty (itemskins.json: the six items in the hand).

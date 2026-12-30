@@ -80,7 +80,7 @@ const GONE = 'Tego nie ma już w sklepie – odśwież sklep.';
 const PROMO_LABEL = 16; // what the launcher keeps of a code's label (hammer-launcher/src/main/hammers.js cleanPromo)
 
 /** The moving capes cost more than the still ones (the launcher's capes.json says which move). */
-const MOVING_CAPES = ['flame', 'sparks', 'waves', 'aurora', 'galaxy', 'lava', 'digital', 'winternight', 'storm', 'portal', 'rainbow', 'neoncity', 'reef', 'equalizer', 'fireworks', ...seasonThings.idsOf('cape')];
+const MOVING_CAPES = ['flame', 'sparks', 'waves', 'aurora', 'galaxy', 'lava', 'digital', 'winternight', 'storm', 'portal', 'rainbow', 'neoncity', 'reef', 'equalizer', 'fireworks', 'dragonfire', 'jadedragon', 'ronin', 'blackhole', 'wolfmoon', 'nightexpress', 'clockwork', 'koipond', 'skyisland', 'stainedglass', 'crystalcave', 'spellbook', ...seasonThings.idsOf('cape')];
 /** No cape of its own but the right to wear one's own: the designer and a cape from one's own picture (plusset.FEATURES). */
 const CAPE_MAKERS = ['design', 'custom'];
 /**
@@ -226,6 +226,8 @@ const discounted = (price, percent) => Math.max(5, Math.round((price * (100 - pe
  * The thing the owner picked for „Okazja dnia” (/admin → Sklep): its entry while the pick holds – for good
  * (dealDay null) or only on that Polish day – and the thing is on sale; null: the day's own random thing.
  */
+/** The capes that came with launcher 2.1.1 (NEW_IN_211 – the list of 2.0.6 beside it is „everything since redsun” without them). */
+const NEW_CAPES_IN_211 = Object.freeze(['dragonfire', 'jadedragon', 'ronin', 'blackhole', 'wolfmoon', 'nightexpress', 'clockwork', 'koipond', 'skyisland', 'stainedglass', 'crystalcave', 'spellbook']);
 /**
  * What came with launcher 2.0.6 (22–23 December): the whole wardrobe and the new capes, pets, hats, wings, halos and
  * trails – and the cape designer / own cape picture sold for młotki (an older launcher has only Hammer+ for them). A
@@ -236,7 +238,7 @@ const discounted = (price, percent) => Math.max(5, Math.round((price * (100 - pe
  * tests – nothing waits. The panel's price list and the pickers (offers, giveaways, gift codes) show everything.
  */
 const NEW_IN_206 = Object.freeze({
-  cape: codes.UNLOCKS.cape.slice(codes.UNLOCKS.cape.indexOf('redsun')).filter((id) => !seasonOf(`cape/${id}`)),
+  cape: codes.UNLOCKS.cape.slice(codes.UNLOCKS.cape.indexOf('redsun')).filter((id) => !seasonOf(`cape/${id}`) && !NEW_CAPES_IN_211.includes(id)),
   wings: ['batwings', 'fairy', 'mech', 'galaxy',
     'dragonfly', 'leafwings', 'crystalwings', 'bonewings', 'pixelwings', 'cloudwings',
   ],
@@ -260,6 +262,7 @@ const NEW_KINDS_IN_206 = Object.freeze(['spray', 'entrance', 'title', 'shield', 
 const NEW_KINDS_IN_211 = Object.freeze(['walk', 'pose', 'petName']);
 /** … and single things: the black wings (30 December; the big wings made anew keep their old ids – an older launcher draws the old ones). */
 const NEW_IN_211 = Object.freeze({
+  cape: NEW_CAPES_IN_211,
   emote: ['backflip', 'breakdance', 'hero', 'meditate', 'dj', 'rich', 'trophy', 'boom', 'magic'],
   spray: ['spray_samurai', 'spray_dragonring', 'spray_shark', 'spray_fireskull', 'spray_astronaut', 'spray_robot', 'spray_stormwolf', 'spray_can', 'spray_dagger', 'spray_tntcube', 'spray_mushking', 'spray_catmask', 'spray_diamondhand', 'spray_wow', 'spray_koi'],
   wings: ['blackwings'],
@@ -274,6 +277,12 @@ const NEW_IN_211 = Object.freeze({
   face: ['kitsune', 'skullmask', 'ledmask'],
   back: ['twinblades', 'soulscythe', 'dragonegg', 'aquarium'],
   aura: ['spiritdragon', 'swordstorm', 'lotus'],
+  sword: ['sword_vampire', 'sword_sakura', 'sword_dragon', 'sword_bone'],
+  pickaxe: ['pickaxe_vampire', 'pickaxe_sakura', 'pickaxe_dragon', 'pickaxe_bone'],
+  bow: ['bow_vampire', 'bow_sakura', 'bow_dragon', 'bow_bone'],
+  shield: ['shield_vampire', 'shield_sakura', 'shield_dragon', 'shield_bone'],
+  axe: ['axe_vampire', 'axe_sakura', 'axe_dragon', 'axe_bone'],
+  trident: ['trident_vampire', 'trident_sakura', 'trident_dragon', 'trident_bone'],
 });
 /** The launcher a thing came with, when an older one cannot draw it – null: every launcher of the shop has it. */
 const sinceOf = (e) => (e.season ? seasonThings.LAUNCHER : NEW_KINDS_IN_211.includes(e.kind) || NEW_IN_211[e.kind]?.includes(e.id) ? '2.1.1' : codes.WARDROBE_SLOTS.includes(e.kind) || NEW_KINDS_IN_206.includes(e.kind) || NEW_IN_206[e.kind]?.includes(e.id) ? WAITS_FOR : null);
