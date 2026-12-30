@@ -29,7 +29,7 @@
  * można zmieniać w kuźni”): `locked` lists them; what was reforged before that rule stays as it is and can still be put back.
  *
  *   GET  reforge   X-Hammer-Session → { on, prices { color, glow, pulse, specks, text, font, text2, text3, name }, things { '<kind>/<id>': Forge (as it looks now) },
- *                  styles { '<kind>/<id>': Styles }, locked ['<kind>/<id>'] }
+ *                  styles { '<kind>/<id>': Styles }, maxStyles (how many a thing may have), locked ['<kind>/<id>'] }
  *   POST reforge   X-Hammer-Session, { key, style?: a style's number | 'new', buy: ['color', …], set: { color?, glow?, pulse?, specks?, text?, at?, ink?, font?, text2?, at2?, text3?, at3?, name?, tint? } } → { forge, styles, hammers }
  *                  style: which one is changed (left out: the one that is worn, else a new one) – it is worn from then on; buy: the extras
  *                  paid for now (one the style has already costs nothing); set: only what is given changes, null switches an extra
@@ -65,8 +65,8 @@ const SPECKS = Object.freeze(['sparks', 'snow', 'hearts', 'stars', 'bubbles', 'l
 /** What a glow may do, and the letters there are (the plain ones have no name: null). The same lists: launcher js/forgecolor.js, the mod's core/Forge. */
 const PULSES = Object.freeze(['breath', 'rainbow', 'flash']);
 const FONTS = Object.freeze(['pixel', 'gothic', 'comic', 'script', 'future', 'army', 'rock', 'glitch']);
-/** How many styles one thing may have. */
-const MAX_STYLES = 20;
+/** How many styles one thing may have beside its original (the owner, 30 December: „max 3 style na każdy przedmiot”). */
+const MAX_STYLES = 3;
 /** What belongs to a pet itself and not to one of its styles. */
 const OWN = Object.freeze({ pet: ['name', 'font'] });
 const TEXT_MAX = 12;
@@ -275,7 +275,7 @@ function reforge(account, body = {}, { plusUntil = null, now = Date.now() } = {}
   const ofPet = (k) => mine.includes(k) || (k === 'tint' && mine.length > 0);
   const part = (own) => ({ has: EXTRAS.filter((k) => owned.includes(k) && mine.includes(k) === own), ...Object.fromEntries(Object.entries({ ...(own ? (rec?.own ?? {}) : (rec?.styles[id] ?? {})), ...values }).filter(([k]) => k !== 'has' && ofPet(k) === own)) });
   const looks = fresh.some((k) => !mine.includes(k)) || Object.keys(values).some((k) => !ofPet(k));
-  if (looks && !id && numbersOf(rec).length >= MAX_STYLES) throw problem(409, `„${thing.name}” ma już ${MAX_STYLES} stylów – więcej się nie zmieści. Zmień jeden z nich.`);
+  if (looks && !id && numbersOf(rec).length >= MAX_STYLES) throw problem(409, `„${thing.name}” ma już ${MAX_STYLES} style – więcej się nie zmieści. Zmień jeden z nich.`);
   const cost = fresh.reduce((sum, k) => sum + set[k], 0);
   const balance = shop.balanceOf(account.mc);
   if (cost > balance) throw problem(402, `Brakuje Ci ${cost - balance} ${shop.HAMMER} – to kosztuje ${cost} ${shop.HAMMER}, a masz ${balance} ${shop.HAMMER}. Młotki kupisz w zakładce „Hammer+ i młotki”.`);
@@ -342,7 +342,7 @@ async function api(req, res, method, { send, fail, limited, jsonBody, who, plusU
   const noStore = { 'cache-control': 'no-store' };
   if (method === 'GET') {
     const { on, ...prices } = settings();
-    return send(res, 200, { on, prices, things: thingsOf(account.mc), styles: stylesOf(account.mc), locked: lockedOf(account.mc), hammers: shop.balanceOf(account.mc) }, noStore);
+    return send(res, 200, { on, prices, things: thingsOf(account.mc), styles: stylesOf(account.mc), maxStyles: MAX_STYLES, locked: lockedOf(account.mc), hammers: shop.balanceOf(account.mc) }, noStore);
   }
   const body = await jsonBody(req, 2048);
   const { forge, styles, hammers, season } = (body?.wear !== undefined ? wear : reforge)(account, body, { plusUntil: plusUntil(account.mc) });

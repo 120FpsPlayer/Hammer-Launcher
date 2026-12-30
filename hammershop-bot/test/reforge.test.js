@@ -62,7 +62,7 @@ const looks = async (nick, client = '3.0.5') => (await call('GET', `capes?uuids=
 
 test('bought once per thing, then changed, switched off and on for nothing', async () => {
   shop.giveThing(who('Ola'), 'sword/sword_fire');
-  assert.deepEqual(ok(await call('GET', 'reforge', { nick: 'Ola' })), { on: true, prices: { color: 100, glow: 100, pulse: 75, specks: 150, text: 50, font: 50, text2: 75, text3: 100, name: 100 }, things: {}, styles: {}, locked: [], hammers: 0 });
+  assert.deepEqual(ok(await call('GET', 'reforge', { nick: 'Ola' })), { on: true, prices: { color: 100, glow: 100, pulse: 75, specks: 150, text: 50, font: 50, text2: 75, text3: 100, name: 100 }, things: {}, styles: {}, maxStyles: 3, locked: [], hammers: 0 });
   refused(await forge('Ola', { key: 'sword/sword_fire', buy: ['color'], set: { color: '#FF9F43' } }), 402, /Brakuje Ci 100 🔨 – to kosztuje 100 🔨, a masz 0 🔨/);
   assert.deepEqual(reforge.thingsOf(MC.Ola), {}, 'nothing was written');
   shop.grant(who('Ola'), 1000);
@@ -298,10 +298,11 @@ test('several styles on one thing: each paid and kept for good, the original sta
   refused(await forge('Kuba', { key: 'wings/phoenix', wear: 0 }), 404, /Nie ma takiego stylu/);
   refused(await forge('Kuba', { key, style: 'new', set: {} }), 400, /Wybierz, co zmienić/);
   const had = shop.balanceOf(MC.Kuba);
-  for (let n = 4; n <= reforge.MAX_STYLES; n += 1) ok(await forge('Kuba', { key, style: 'new', buy: ['color'], set: { color: 'abcdef' } }));
-  refused(await forge('Kuba', { key, style: 'new', buy: ['color'], set: { color: 'abcdef' } }), 409, /ma już 20 stylów/);
-  assert.equal(shop.balanceOf(MC.Kuba), had - (reforge.MAX_STYLES - 3) * 100);
-  assert.equal(ok(await call('GET', 'reforge', { nick: 'Kuba' })).styles[key].list.length, reforge.MAX_STYLES);
+  assert.equal(reforge.MAX_STYLES, 3, 'three beside the original (the owner)');
+  refused(await forge('Kuba', { key, style: 'new', buy: ['color'], set: { color: 'abcdef' } }), 409, /ma już 3 style – więcej się nie zmieści/);
+  assert.equal(shop.balanceOf(MC.Kuba), had, 'nothing was taken');
+  const now = ok(await call('GET', 'reforge', { nick: 'Kuba' }));
+  assert.deepEqual([now.styles[key].list.length, now.maxStyles], [3, 3]);
   // the team takes words off every style
   ok(await forge('Kuba', { key, style: 1, buy: ['text'], set: { text: 'RAZ' } }));
   ok(await forge('Kuba', { key, style: 2, buy: ['text'], set: { text: 'DWA' } }));
