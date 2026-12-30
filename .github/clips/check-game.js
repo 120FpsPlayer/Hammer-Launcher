@@ -41,10 +41,24 @@ function look(file) {
 }
 
 (async () => {
+  let sample = true;
+  if (process.env.SAMPLE) {
+    // a window of our own with moving pictures, and a tone where the computer's sound would come
+    const out = path.join(OUT, 'probka');
+    const { MESA: _m, ...env } = process.env;
+    const r = spawnSync(require(path.join(L, 'node_modules/electron')), [path.join(__dirname, 'check-clips.js')], { encoding: 'utf8', timeout: 90_000, env: { ...env, TONE: '1', KEEP_MS: '17000', CLIPS_OUT: out } });
+    console.log(`${r.stdout}\n${r.stderr}`.split('\n').filter((l) => l.trim() && !/ERROR:|WARNING:|OpenH264/.test(l)).join('\n'));
+    const file = fs.existsSync(path.join(out, 'ostatni.txt')) ? fs.readFileSync(path.join(out, 'ostatni.txt'), 'utf8') : null;
+    const seen = file ? look(file) : null;
+    const loud = file ? /max_volume: (-?[\d.]+)/.exec(spawnSync('ffmpeg', ['-hide_banner', '-nostdin', '-i', file, '-af', 'volumedetect', '-vn', '-f', 'null', '-'], { encoding: 'utf8' }).stderr)?.[1] : null;
+    const long = file ? spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_name,start_time,duration', '-of', 'csv=p=0', file], { encoding: 'utf8' }).stdout.trim().replace(/\s+/g, ' | ') : null;
+    sample = Boolean(seen && seen.bright > 6 && seen.moves > 0 && loud > -40);
+    console.log(`${sample ? '✅' : '❌'} próbka z dźwiękiem: ${JSON.stringify({ ...seen, loud, long })}`);
+  }
   services.settings.set({ gpuPreference: false, processPriority: 'normal', memoryMb: 2560, concurrentDownloads: 24 });
   const inst = services.instances.create({ name: 'Klipy', mcVersion: MC, loader: 'fabric', optimized: false, hammerClient: true });
   const said = [];
-  let ok = true;
+  let ok = sample;
   for (const full of [false, true]) {
     ready = false;
     services.settings.set({ resolution: { width: 1280, height: 720, fullscreen: full } });

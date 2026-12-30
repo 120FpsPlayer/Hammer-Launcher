@@ -2415,7 +2415,8 @@ public final class FabricPlatform implements Platform, Game {
 
     @Override
     public int[] pictureSize() {
-        return new int[] {mc.getWindow().getWidth(), mc.getWindow().getHeight()};
+        var window = Minecraft.getInstance().getWindow();
+        return new int[] {window.getWidth(), window.getHeight()};
     }
 
     @Override

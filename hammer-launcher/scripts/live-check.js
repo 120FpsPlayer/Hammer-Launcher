@@ -28,6 +28,9 @@ const { useSystemProxy } = require('../src/main/proxy');
 const { isLegacy } = require('../src/main/legacyfabric');
 
 useSystemProxy();
+// As in the launcher (Electron): a promise nobody listens to yet is a line in the log, not the end. The Forge installer starts unpacking
+// several files at once – with a damaged download the first one fails before anybody waits for it, and wholeInstaller then fetches it anew.
+process.on('unhandledRejection', (err) => console.log(`   (niezłapany błąd: ${err?.message ?? err})`));
 
 const args = new Set(process.argv.slice(2));
 const NO_GAME = args.has('--no-game');

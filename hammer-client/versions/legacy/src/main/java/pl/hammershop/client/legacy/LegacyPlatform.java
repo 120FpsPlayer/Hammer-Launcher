@@ -482,7 +482,7 @@ public final class LegacyPlatform implements Platform, Game {
 
     @Override
     public int[] pictureSize() {
-        return new int[] {mc.width, mc.height};
+        return new int[] {mc().width, mc().height};
     }
 
     @Override
