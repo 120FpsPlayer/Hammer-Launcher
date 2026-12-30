@@ -1811,8 +1811,8 @@ function mock() {
       setCapeOn: async (on, last) => (await wait(120), (plus.capeOn = Boolean(on)), typeof last === 'string' && (plus.lastMojang = last), { ...capeState(), shared: true, note: null }),
       pickCape: async () => (await wait(150), needMaker('custom'), (plus.customCape = capeArt('#1d4ed8', '#93c5fd')), (plus.cape = 'custom'), (plus.capeOn = true), { ...capeState(), shared: true, note: 'Własną pelerynę widzisz tylko Ty – inni gracze z Hammer Client nie widzą wtedy żadnej peleryny Hammer.' }),
       removeCape: async () => (await wait(120), (plus.customCape = null), plus.cape === 'custom' && (plus.cape = ''), { ...capeState(), shared: true, note: null }),
-      // Kreator peleryny: the design is a short code – the launcher checks it with js/capedesign.js.
-      saveDesign: async (code) => (await wait(150), needMaker('design'), window.HS_CAPE_DESIGN.parse(code) ? Object.assign(plus, { capeDesign: code, cape: 'design', capeOn: true }) : null, { ...capeState(), shared: true, note: null }),
+      // Kreator peleryny: the design is a short code – the launcher checks it with js/capedesign2.js.
+      saveDesign: async (code) => (await wait(150), needMaker('design'), window.HS_CAPE_DESIGN2.any.valid(code) ? Object.assign(plus, { capeDesign: code, cape: 'design', capeOn: true }) : null, { ...capeState(), shared: true, note: null }),
       cosmetics: async () => cosmeticState(),
       setCosmetic: async (slot, value) => {
         await wait(120);
@@ -3734,19 +3734,31 @@ async function main() {
   await count(thing('cape/flame', '.on'), 1);
   await noToasts();
   await shot('67-szafa-peleryny-hammerplus');
-  // Kreator peleryny (Hammer+): a pattern, two colours, an emblem and a trim, seen on the cape and the figure – saved, it goes on at once.
+  // Kreator peleryny (Hammer+): shapes put on the cape, each in its place, over a ground with a trim, seen on the figure – saved, it goes on at once.
   await page.locator(thing('designer')).click();
   await page.waitForTimeout(500);
-  await count('.cdz-tile.on', 2);
+  await count('.cdz-layer', 3);
   await count('.cdz-figure canvas', 1);
   await shot('68f2-kreator-peleryny');
+  await page.locator('.cdz-tab[data-tab="ground"]').click();
   await page.locator('.cdz-tile[data-id="stars"]').click();
   await page.locator('.cdz-swatch[title="#3b1f7a"]').first().click();
-  await page.locator('.cdz-tile[data-id="moon"]').click();
-  await page.locator('.cdz .seg button').nth(2).click();
+  await shot('68f2b-kreator-peleryny-tlo');
+  await page.locator('.cdz-tab[data-tab="shapes"]').click();
+  await page.locator('.cdz-shape[data-shape="moon"]').click();
+  await page.locator('.cdz-act[data-do="mirror"]').click();
   await page.waitForTimeout(400);
-  await count('.cdz-tile.on[data-id="moon"]', 1);
+  await count('.cdz-layer', 4);
+  await count('.cdz-frame.twin:not([hidden])', 1);
   await shot('68f3-kreator-peleryny-projekt');
+  await modalFits('Kreator peleryny');
+  await small('68f3b-kreator-peleryny-male-okno', () => modalFits('Kreator peleryny, małe okno'));
+  await page.locator('.cdz-tab[data-tab="trim"]').click();
+  await page.locator('.cdz-tile[data-id="studs"]').click();
+  await shot('68f3c-kreator-peleryny-obszycie');
+  await page.locator('.cdz-tab[data-tab="ready"]').click();
+  await count('.cdz-tile[data-ready]', 12);
+  await shot('68f3d-kreator-peleryny-gotowe');
   await page.locator('.modal-foot .btn.primary').click();
   await page.waitForTimeout(500);
   await count('.modal', 0);
@@ -4924,7 +4936,7 @@ async function main() {
   // The designer opens for everybody; saving asks for Hammer+ or the purchase – the design waits behind the Sklep's window.
   await page.locator('.wd-tile[data-thing="designer"]').click();
   await page.waitForTimeout(500);
-  await page.locator('.cdz-tile[data-id="crown"]').click();
+  await page.locator('.cdz-shape[data-shape="crown"]').click();
   await count('.cdz-foot .btn', 3);
   await shot('184-kreator-peleryny-bez-hammerplus');
   await modalFits('Kreator peleryny bez Hammer+');
@@ -4939,7 +4951,7 @@ async function main() {
   await page.locator('.shop-buy-foot .btn.primary').click(); // „Wróć do projektu”
   await page.waitForTimeout(400);
   await count('.modal', 1);
-  await count('.cdz-tile.on[data-id="crown"]', 1);
+  await count('.cdz-layer', 4);
   await count('.cdz-foot .btn', 2);
   await page.locator('.cdz-foot .btn.primary').click();
   await page.waitForTimeout(600);

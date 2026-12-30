@@ -521,11 +521,6 @@ test('designed capes (Kreator peleryny, Hammer+): the code is stored and told to
   const mc = account();
   const code = plus.issue({ mc, days: 30 });
   const lookup = async (...who) => (await call('GET', `/api/launcher/capes?uuids=${who.join(',')}`)).body;
-  // the same building blocks as Hammer Client's (hammer-client/tools/gen_capedesign.py writes them)
-  const mod = JSON.parse(require('node:fs').readFileSync(require('node:path').join(__dirname, '../../hammer-client/common/src/main/resources/assets/hammerclient/capedesign.json'), 'utf8'));
-  assert.deepEqual(launcher.CAPE_DESIGN, { patterns: mod.patterns.map((p) => p.id), emblems: mod.emblems.map((e) => e.id), trims: mod.trims.map((t) => t.id) });
-  assert.ok(launcher.validDesign(mod.default));
-
   const design = 'stripes-1b2a4a-ffbd78-hammer-ffd166-gold';
   const set = await call('PUT', '/api/launcher/cape', { code, body: { cape: 'design', design, cosmetics: { wings: 'angel', halo: true, haloStyle: 'halofrost' } } });
   assert.equal(set.status, 200);
@@ -551,6 +546,16 @@ test('designed capes (Kreator peleryny, Hammer+): the code is stored and told to
   await call('PUT', '/api/launcher/cape', { code, body: { cape: 'gold' } });
   assert.equal(webStore.capeDesignOf(mc), null);
   assert.deepEqual(await lookup(mc), { capes: { [mc]: 'gold' }, looks: { [mc]: { cape: 'gold', wings: 'angel', halo: true, haloStyle: 'halofrost' } } });
+
+  // a cape of layers (30 December): the newest Hammer Client gets the code as it is, one before 3.0.5 a design of the first kind like it
+  const layered = 'k2012a1810e0402f31ffd166-132828222200ffd1663k';
+  assert.equal((await call('PUT', '/api/launcher/cape', { code, body: { cape: 'design', design: layered } })).status, 200);
+  assert.equal(webStore.capeDesignOf(mc), layered);
+  assert.equal((await lookup(mc)).looks[mc].capeDesign, layered);
+  assert.equal((await asClient('3.0.5', mc)).looks[mc].capeDesign, layered);
+  assert.equal((await asClient('3.0.4', mc)).looks[mc].capeDesign, 'gradient-2a1810-e0402f-none-e0402f-gold');
+  assert.equal((await asClient('2.5.2', mc)).looks[mc].cape, 'hammer');
+  await call('PUT', '/api/launcher/cape', { code, body: { cape: 'gold' } });
 
   // only a valid code – anything else is a 400 and nothing changes
   for (const bad of [undefined, null, '', 'plaid-1b2a4a-ffbd78-hammer-ffd166-gold', 'stripes-1b2a4a-ffbd78-creeper-ffd166-gold', 'stripes-1b2a4a-ffbd78-hammer-ffd166-glitter', 'stripes-1B2A4A-ffbd78-hammer-ffd166-gold', 'stripes-1b2a4a-ffbd78-hammer-ffd166', `${design}-x`, 42, { design }]) {

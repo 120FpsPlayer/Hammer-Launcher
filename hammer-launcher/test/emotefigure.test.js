@@ -108,10 +108,12 @@ test('the walks and the poses: every one the wardrobe has is baked and goes roun
     for (const frames of all) {
       assert.ok(Math.abs(((frames.length - 1) * 1000) / m.fps - m.ms) <= 1, `${id}: frames for the whole round`);
       assert.deepEqual(frames.at(-1), frames[0], `${id}: the last frame is the first one again`);
-      // the body stays over the feet: the hips and the neck within a few pixels of a standing player's
+      // the body stays over the feet: the hips and the neck within a few pixels of a standing player's (the ninja runs bent
+      // far forward with the head in its place, so the hips go further back – the mod's MovesTest holds the head and the chest)
+      const behind = id === 'walk_ninja' ? 5.8 : 4.2;
       for (const f of frames) {
         const [hx, hy, hz, neck] = [(f[24] + f[30]) / 2, f[25], f[26], f[1]].map((v) => v / MOVES.pos);
-        assert.ok(Math.abs(hx) < 2.6 && Math.abs(hz) < 4.2 && Math.abs(hy - 12) < 2.5 && Math.abs(neck) < 3.2, `${id}: ${[hx, hy, hz, neck]}`);
+        assert.ok(Math.abs(hx) < 2.6 && Math.abs(hz) < behind && Math.abs(hy - 12) < 2.5 && Math.abs(neck) < 3.2, `${id}: ${[hx, hy, hz, neck]}`);
       }
     }
     // with an item the right hand is somewhere else than without one – but for who shows it

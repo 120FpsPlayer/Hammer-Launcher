@@ -797,7 +797,7 @@
         });
       const small = (text) => h('small', text);
       const own = [
-        ownTile({ key: 'designer', pic: h('div.none.cdz-new', icon('brush'), h('span.cdz-spark', { 'aria-hidden': 'true' })), name: 'Kreator', sub: small('Zaprojektuj'), title: 'Zaprojektuj własną pelerynę – wzór, kolory, znak i obszycie', onClick: openDesigner }),
+        ownTile({ key: 'designer', pic: h('div.none.cdz-new', icon('brush'), h('span.cdz-spark', { 'aria-hidden': 'true' })), name: 'Kreator', sub: small('Zaprojektuj'), title: 'Zaprojektuj własną pelerynę – układasz ją z kształtów, każdy tam, gdzie chcesz', onClick: openDesigner }),
         hammer.design
           ? ownTile({ key: 'design', pic: HS.capeDesign.faceCanvas(hammer.design, '.tile'), name: 'Twój projekt', sub: mayDesign ? small('Z kreatora') : lockedSub('cape/design'), locked: !mayDesign, active: designActive, look: { src: HS.capeDesign.designUrl(hammer.design) }, title: !mayDesign ? 'Twój projekt z kreatora – założysz go z Hammer+ albo po zakupie za młotki' : designActive ? 'Nosisz swój projekt z kreatora' : 'Załóż swój projekt z kreatora', onClick: (el) => (!mayDesign ? openLocked('cape/design') : designActive ? openDesigner() : wearHammer(el, 'design', 'Założono Twój projekt z kreatora.')) })
           : null,

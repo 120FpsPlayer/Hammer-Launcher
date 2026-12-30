@@ -51,7 +51,7 @@ class CapeDesignTest {
     @Test
     void writesAPngTheGameCanRead() throws Exception {
         CapeDesign.Design d = CapeDesign.parse("stars-3b1f7a-ffd166-moon-ffd166-silver");
-        byte[] png = CapeDesign.png(d);
+        byte[] png = CapeDesign.picture("stars-3b1f7a-ffd166-moon-ffd166-silver");
         java.awt.image.BufferedImage img = javax.imageio.ImageIO.read(new ByteArrayInputStream(png));
         assertNotNull(img);
         assertEquals(CapeDesign.W, img.getWidth());

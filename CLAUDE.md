@@ -1236,6 +1236,16 @@ AI panel („Jarvis”) begins with nothing else.
   discord.js's cache and are asked from Discord; `awake` – an archived post takes no edits or deletions). Texts above and
   below that say „channel” for a partner or streamer mean the post now. `test/partner-forum.test.js` (forums, moving,
   ping, live), `test/partners.test.js` runs with „Własny kanał”. Ran only against the fake Discord.
+- **Streamer = Media** (bot only, live after „Wdróż”; the owner, 30 December: „żeby media i streamer były jedną rangą … i żeby streamerzy automatycznie też dostali te swoje …
+  daj po prostu kategorię Media i pod tym zostań-media, forum streamerzy, filmy-media, a pod tym kanałem kanały streamerskie”; `src/features/streamermedia.js`). It overrides what
+  stands below about a separate 🎥 Streamer role, the category 🎥 STREAMERZY and #o-streamerach – **do not bring them back**:
+  - One role **🎬 Streamer / Media** (key `media`), one category 🎬 MEDIA. A server built before is put together once at the start (`mergeRole`, `mergeCategory`, marker `mediaMerged`): everybody with 🎥 Streamer gets the
+    one role and only then the old one goes; what Discord refuses is tried again every two hours. #o-streamerach goes when only the bot wrote on it (its text is the second card of #zostań-media).
+  - **Every streamer from „Partnerzy i streamerzy” is a creator in „Media” by themselves** (`link`, `enter`), with the accounts from their card. Who they are on Discord (`p.member`) is chosen in the form, or found **only
+    among people who already hold the role** (same account in „Media”, who made the invite to their server, the same name) – never by a name alone: anybody can take one. Not found → the panel asks „Kto to na Discordzie?”, one
+    click (`POST partners/<id>/member`). What the team typed in „Media” is never overwritten; off the streamers' list = out of „Media”, unless the team changed the entry; „Usuń z Media” is remembered (`memberOff`).
+  - Streams count like films in every text („2–3 filmy albo streamy tygodniowo”); the ticket is **Streamer / Media**, „Partnerstwo” is for servers only. Whoever came in during a month gets no „za mało filmów” for it (`wholeMonth`).
+    `test/streamermedia.test.js`. Ran only against the fake Discord.
 - **🎬 Media** (bot only, live after „Wdróż”; the owner, 20 December: „media dostaje hammer+ i 1000 młotków
   miesięcznie, role media i kanał, gdzie może wysyłać swoje video, ale za to musi najmniej 2-3 video wysłać na
   tiktoka/instagrama … z hashtagiem #hammerclient i tagiem @hammerlauncherclient”): the role **🎬 Media** (key `media`,
@@ -1841,6 +1851,17 @@ AI panel („Jarvis”) begins with nothing else.
     nicknames, „W grze” and „W launcherze” (window open, no game; the tray does not count); a click on a nick opens „Sprawdź gracza”. Bot: `src/web/herenow.js` (memory only, 5 minutes; `PUT /api/launcher/here`, `GET /api/admin/here`), launcher 2.1.1: `src/main/herenow.js`
     (every two minutes: the account, launcher or game, Minecraft's version, Hammer Client or not – **never a server or a world**). **Everybody is named, also „niewidoczny”** (his words the same day: „niewidoczny może być dla znajomych, a nie dla mnie w panelu”); the switch in Znajomi and
     the privacy page say so. An older launcher is known from any call with the account's session (`hear`), Znajomi and Hammer Client on a server; an unknown nick is asked from Mojang. Without a name stay only games of an older launcher that says no account.
+  - **Kreator peleryny 2** (30 December, a picture of the old one: „dodawać kształty różne … żeby było więcej tego, i żebym ja mógł decydować, gdzie i jak to jest ułożone”): a cape is a ground
+    (34 patterns, 5 sizes, two colours), a trim (12, over or under the shapes) and **up to 16 layers** – 87 shapes, each dragged, stretched, turned, mirrored, coloured, outlined and moved over or under the others right on
+    the cape; 12 ready designs, undo, „Losuj”; a design not saved is there again when the window opens. Still only a code (`k2…`, at most 360 characters – described in `js/capedesign2.js`): the launcher (`js/capedesign2.js`)
+    and the mod (`core/CapeDesign2`) take the same integer steps. Shapes, patterns and names: `hammer-client/tools/gen_capedesign2.py` – **a code names them by their place in the list: add at the end only**, then set the
+    numbers in the bot (`capecode.js` `LAYERED`) and run `node hammer-client/tools/capedesign2-fixture.js`. Codes of the first Kreator go on working (`any` in the js, `CapeDesign.valid` / `picture` / `drawn` in the mod –
+    drawn beside the game, never in a frame) and open as layers; a Hammer Client before 3.0.5 is told a simpler design (`capecode.forOlder`). No political or religious signs among the shapes. Seen live on 1.21.4.
+  - **Every sky is free** (30 December: „nieba … za darmo masz wszystkie”): all 28 and every big object on them, for everybody, from Hammer Client 3.0.5 on; no text may call a sky a part of Hammer+. `PLUS_SKIES` (launcher),
+    `plusset.ALWAYS` (bot) and `unlocked.skies` stay only for older clients. „Deszcz meteorów” and the aurora of the module „Efekty na niebie” are still Hammer+ – he spoke of skies only; told him.
+  - **Kuźnia stylów in the game: a window per kind** (30 December, a picture of the row of 22 round buttons): „Z Szafy” is one button per kind of item („Kilofy”, „Siekiery”, „Miecze”…) with what is worn; a click opens a window with all
+    of that kind (`StyleForgeScreen.skins`, `Ui.openWindow` – any screen may open one: a click beside it or Esc closes it).
+  - **The ninja walk anew** (his recording): what looked weak was `squat` – it spreads the legs apart at the hips, 22° at 0.9; keep it at or under 0.35 for anything that runs. `Moves` has `HOP` going down where the step is longest, so the feet stay at the ground.
   - His first film (kjega16) is blocked in this container's country – he has to send it as a file.
 - **License: all rights reserved, repository stays public** (the owner's final decision, 9 December – MIT, GPL and a
   private repository were all tried that day and dropped; „nie można nic kopiować”). `LICENSE.md` (Polish, then

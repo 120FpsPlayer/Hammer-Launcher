@@ -39,7 +39,7 @@
  *                         without Hammer+: header X-Minecraft-Token = the account's own Minecraft sign-in, checked with
  *                         Mojang (never stored) – cosmetics can only be taken off that way. cape "design" (Kreator
  *                         peleryny – Hammer+, or bought: cape/design) needs `design`: a code like "stripes-1b2a4a-ffbd78-hammer-ffd166-gold"
- *                         (CAPE_DESIGN – every Hammer Client draws the same cape from it, no picture is uploaded)
+ *                         (capecode.js – every Hammer Client draws the same cape from it, no picture is uploaded)
  *                         A cape or cosmetic the account holds through a code („Mam kod”, src/web/codes.js) can be worn
  *                         both ways, also without Hammer+: an item cape is "item/<key>" (a picture – older Hammer Clients
  *                         are told the Hammer cape; newer ones download GET items/<key>.png), kept for as long as the item.
@@ -234,6 +234,7 @@ const seasons = require('./seasons'); // „Sezon” – 30 levels a month, won 
 const seasonThings = require('./seasonthings'); // … and the looks each of them gives
 const hudcodes = require('./hudcodes');
 const forgecodes = require('./forgecodes');
+const capecode = require('./capecode'); // the codes of designed capes (Kreator peleryny)
 const reforge = require('./reforge'); // „Przekuwanie” – an own colour, glow, specks, an engraved word
 const offers = require('./offers'); // „Oferty i subskrypcje” – their icons and banners (the rest goes through shopPay)
 const consent = require('./consent'); // the box „Chcę dostać zakup od razu…” before a payment
@@ -265,15 +266,10 @@ const SEASON_CAPES = Object.freeze({ ...Object.fromEntries(seasonThings.idsOf('c
 /** The moving capes and the still cape Hammer Clients older than 2.4 are told instead (they know only the still ones). */
 const MOVING_CAPES = Object.freeze({ flame: 'ember', sparks: 'royal', waves: 'frost', aurora: 'frost', galaxy: 'royal', ...LATER_MOVING, ...NEW_MOVING, ...SEASON_CAPES });
 /**
- * Kreator peleryny (Hammer+, or bought in the Sklep as cape/design): a designed cape is a code – pattern-base-accent-emblem-emblemColour-trim – the mod and the
- * launcher draw from (hammer-client/tools/gen_capedesign.py; a test compares these lists with the mod's capedesign.json).
- * Older Hammer Clients are told the Hammer cape instead.
+ * Kreator peleryny (Hammer+, or bought in the Sklep as cape/design): a designed cape is a code the mod and the launcher draw from –
+ * capecode.js knows which codes there are. Older Hammer Clients are told the Hammer cape instead, those before 3.0.5 a simpler
+ * design for a cape of layers.
  */
-const CAPE_DESIGN = Object.freeze({
-  patterns: ['solid', 'gradient', 'stripes', 'vstripes', 'split', 'diagonal', 'checker', 'chevron', 'dots', 'stars'],
-  emblems: ['none', 'hammer', 'star', 'heart', 'sword', 'crown', 'diamond', 'bolt', 'skull', 'flame', 'moon'],
-  trims: ['none', 'gold', 'silver', 'accent', 'dark'],
-});
 const DESIGN_CAPE = 'design';
 const DESIGN_FALLBACK = 'hammer';
 /**
@@ -293,12 +289,6 @@ function clientBefore(userAgent, version) {
   const than = version.split('.').map(Number);
   for (let i = 0; i < 3; i += 1) if (Number(m[i + 1]) !== than[i]) return Number(m[i + 1]) < than[i];
   return false;
-}
-const DESIGN_CODE = /^([a-z]+)-[0-9a-f]{6}-[0-9a-f]{6}-([a-z]+)-[0-9a-f]{6}-([a-z]+)$/;
-/** Is this a design code the Hammer Clients can draw? */
-function validDesign(code) {
-  const m = typeof code === 'string' && code.length <= 64 ? DESIGN_CODE.exec(code) : null;
-  return Boolean(m) && CAPE_DESIGN.patterns.includes(m[1]) && CAPE_DESIGN.emblems.includes(m[2]) && CAPE_DESIGN.trims.includes(m[3]);
 }
 const ALL_CAPES = [...CAPES, ...Object.keys(MOVING_CAPES), DESIGN_CAPE];
 /**
@@ -401,7 +391,7 @@ function heldLook(mc, look, { plus = false } = {}) {
 /** body.design: the code of a designed cape – needed (and only allowed) with cape "design". */
 function designBody(cape, design) {
   if (cape !== DESIGN_CAPE) return null;
-  if (!validDesign(design)) throw problem(400, 'Peleryna z kreatora potrzebuje poprawnego projektu (pole „design”) – zapisz ją ponownie w Hammer Launcherze.');
+  if (!capecode.valid(design)) throw problem(400, 'Peleryna z kreatora potrzebuje poprawnego projektu (pole „design”) – zapisz ją ponownie w Hammer Launcherze.');
   return design;
 }
 
@@ -1242,7 +1232,7 @@ async function api(req, res, url, { send, fail, limited, featured, publicUrl = (
         looks[uuid] = { cape: capes[uuid], ...look };
         continue;
       }
-      if (special || look || forge) looks[uuid] = { ...(cape && { cape }), ...(design && { capeDesign: design }), ...look, ...(forge && { forge }) };
+      if (special || look || forge) looks[uuid] = { ...(cape && { cape }), ...(design && { capeDesign: before305 ? capecode.forOlder(design) : design }), ...look, ...(forge && { forge }) };
     }
     return send(res, 200, Object.keys(looks).length ? { capes, looks } : { capes });
   }
@@ -1510,4 +1500,4 @@ function join(req, res, url, { send }) {
   return send(res, 200, joinHtml(url), { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': joinCsp() });
 }
 
-module.exports = { api, join, joinHtml, feed, launcherVersion, onlineNow, onlinePeople, namedPeople, setProfileFetch, CAPES, FREE_CAPES, MOVING_CAPES, COSMETICS, CAPE_DESIGN, validDesign, EMOTES, FREE_EMOTES, EMOTE_MS, EMOTE_GAP_MS, DUO_EMOTES, FREE_DUO_EMOTES, DUO_INVITE_MS, DUO_GAP_MS, DUO_LEAD_MS, REACTIONS, REACT_MS, REACT_GAP_MS, CLOUD_LIMIT, MAX_UUIDS, PRESENCE_MS, PREFIX };
+module.exports = { api, join, joinHtml, feed, launcherVersion, onlineNow, onlinePeople, namedPeople, setProfileFetch, CAPES, FREE_CAPES, MOVING_CAPES, COSMETICS, EMOTES, FREE_EMOTES, EMOTE_MS, EMOTE_GAP_MS, DUO_EMOTES, FREE_DUO_EMOTES, DUO_INVITE_MS, DUO_GAP_MS, DUO_LEAD_MS, REACTIONS, REACT_MS, REACT_GAP_MS, CLOUD_LIMIT, MAX_UUIDS, PRESENCE_MS, PREFIX };

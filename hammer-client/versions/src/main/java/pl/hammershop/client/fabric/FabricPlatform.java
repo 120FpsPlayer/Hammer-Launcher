@@ -946,25 +946,24 @@ public final class FabricPlatform implements Platform, Game {
 
     /** Designed capes (Kreator peleryny) whose texture is made already (true) or could not be made (false). */
     private static final Map<String, Boolean> DESIGNS = new HashMap<>();
-    /** At most this many different designs get a texture (32 KB each) – a crowded server cannot fill the memory. */
-    private static final int MAX_DESIGNS = 512;
+    /** At most this many different designs get a texture (half a megabyte each) – a crowded server cannot fill the memory. */
+    private static final int MAX_DESIGNS = 160;
 
     /**
      * Draws a designed cape ("design/&lt;code&gt;") into the texture hammerclient:textures/capes/design/&lt;code&gt;.png –
-     * once per design, on the render thread. The pixels come from the code (CapeDesign), the same as in the launcher.
+     * once per design; the pixels come from the code (CapeDesign, drawn beside the game), the same as in the launcher. False until it is there.
      */
     private static boolean designCape(String id) {
         Boolean known = DESIGNS.get(id);
         if (known != null) return known;
         if (DESIGNS.size() >= MAX_DESIGNS) return false;
+        byte[] png = pl.hammershop.client.core.CapeDesign.drawn(id.substring(pl.hammershop.client.core.CapeDesign.PREFIX.length()));
+        if (png == null) return false; // being drawn: asked again next frame
         boolean ok = false;
-        pl.hammershop.client.core.CapeDesign.Design design = pl.hammershop.client.core.CapeDesign.parse(id.substring(pl.hammershop.client.core.CapeDesign.PREFIX.length()));
-        if (design != null) {
-            try {
-                ok = image("capes/" + id, new java.io.ByteArrayInputStream(pl.hammershop.client.core.CapeDesign.png(design))) != null;
-            } catch (Exception e) {
-                Log.warn("Nie udało się narysować peleryny z kreatora", e);
-            }
+        try {
+            ok = png.length > 0 && image("capes/" + id, new java.io.ByteArrayInputStream(png)) != null;
+        } catch (Exception e) {
+            Log.warn("Nie udało się narysować peleryny z kreatora", e);
         }
         DESIGNS.put(id, ok);
         return ok;

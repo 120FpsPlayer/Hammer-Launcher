@@ -34,6 +34,8 @@ const ICONS = {
   volume: 'solid/volume-high', 'volume-low': 'solid/volume-low', 'volume-off': 'solid/volume-xmark', crop: 'solid/crop-simple', keyboard: 'solid/keyboard',
   battery: 'solid/battery-half', laptop: 'solid/laptop', font: 'solid/font', gamepad: 'solid/gamepad', mouse: 'solid/computer-mouse', bell: 'solid/bell',
   'arrow-right-in': 'solid/right-to-bracket', stamp: 'solid/stamp', video: 'solid/video',
+  // Kreator peleryny
+  shapes: 'solid/shapes', redo: 'solid/arrow-rotate-right', 'flip-x': 'solid/left-right', 'flip-y': 'solid/up-down', turn: 'solid/rotate',
   // Czat
   chat: 'solid/comments', reply: 'solid/reply', flag: 'solid/flag', 'bell-off': 'solid/bell-slash', 'user-minus': 'solid/user-minus',
   // „Mój serwer”

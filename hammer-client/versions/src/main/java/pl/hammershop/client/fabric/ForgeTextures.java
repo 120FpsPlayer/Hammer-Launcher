@@ -188,9 +188,9 @@ final class ForgeTextures {
         String key = "cape/" + id + '/' + Integer.toHexString(color);
         return get(key, () -> {
             if (id.startsWith(CapeDesign.PREFIX)) {
-                CapeDesign.Design d = CapeDesign.parse(id.substring(CapeDesign.PREFIX.length()));
-                if (d == null) return null;
-                Platform.Raw r = GameTextures.decode(new java.io.ByteArrayInputStream(CapeDesign.png(d)));
+                byte[] png = CapeDesign.picture(id.substring(CapeDesign.PREFIX.length()));
+                if (png == null) return null;
+                Platform.Raw r = GameTextures.decode(new java.io.ByteArrayInputStream(png));
                 return r == null ? null : new Ready(key, new int[][] {ForgeColor.apply(r.argb(), color)}, r.w(), r.h(), 1);
             }
             Platform.Raw r = raw("capes/" + id);

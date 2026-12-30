@@ -69,6 +69,125 @@ const translated = (page) => page.evaluate(() => new Promise((done) => requestAn
 const fits = async (page, where) => assert.deepEqual(await page.evaluate(() => [document.getElementById('view').scrollWidth - document.getElementById('view').clientWidth, document.documentElement.scrollWidth - document.documentElement.clientWidth]), [0, 0], where);
 const thing = (key) => `.wd-tile[data-thing="${key}"]`;
 
+/* ── Kreator peleryny ── */
+ui('Kreator peleryny: a shape is added, dragged, stretched, turned and layered right on the cape; undone, kept when the window closes, saved', async () => {
+  await withLauncher({}, async ({ page, until }) => {
+    await page.evaluate(() => window.__plus(true));
+    const open = async () => {
+      await page.evaluate(() => void HS.openCapeDesigner());
+      await page.waitForSelector('.cdz-cape');
+    };
+    await open();
+    const D = "window.HS_CAPE_DESIGN2";
+    const names = () => page.locator('.cdz-layer-name span').allInnerTexts();
+    const slide = (id) => page.locator(`[data-slide="${id}"]`).inputValue().then(Number);
+    assert.deepEqual(await names(), ['Błysk', 'Młotek', 'Słońce'], 'the topmost first');
+    assert.equal(await page.locator('.cdz-shape').count(), await page.evaluate(`${D}.DATA.shapes.length`), 'every shape to add');
+    await page.locator('.cdz-chip[data-group="animals"]').click();
+    assert.ok((await page.locator('.cdz-shape').count()) < 20);
+    await page.locator('.cdz-shape[data-shape="cat"]').click();
+    assert.deepEqual(await names(), ['Kot', 'Błysk', 'Młotek', 'Słońce']);
+
+    // dragged with the mouse: to the left edge of the cape and near its middle line, which holds it
+    const board = await page.locator('.cdz-board').boundingBox();
+    const at = (x, y) => [board.x + (x / 80) * board.width, board.y + (y / 128) * board.height];
+    const drag = async (from, to) => {
+      await page.mouse.move(...from);
+      await page.mouse.down();
+      await page.mouse.move((from[0] + to[0]) / 2, (from[1] + to[1]) / 2);
+      await page.mouse.move(...to);
+      await page.mouse.up();
+    };
+    const middle = async (sel) => page.locator(sel).boundingBox().then((b) => [b.x + b.width / 2, b.y + b.height / 2]);
+    let [x, y] = [await slide('x'), await slide('y')];
+    await drag(at(x + 0.5, y + 6.5), at(20.5, 71.5));
+    assert.deepEqual([await slide('x'), await slide('y')], [20, 64], 'moved with the mouse, and held by the middle line');
+    // the corner makes it bigger, the side wider, the circle turns it
+    const size = await slide('size');
+    await drag(await middle('.cdz-frame:not(.twin) .cdz-grip.br'), at(20 + 34, 64 + 34));
+    assert.ok((await slide('size')) > size * 1.5, 'stretched by the corner');
+    const [w, ht] = [await slide('w'), await slide('h')];
+    await drag(await middle('.cdz-frame:not(.twin) .cdz-grip.e'), at(20 + 10, 64));
+    assert.ok((await slide('w')) < w / 2 && (await slide('h')) === ht, 'only narrower');
+    await drag(await middle('.cdz-turn'), at(20 + 40, 64));
+    assert.equal(await slide('r'), 90, 'a quarter turn');
+    // the keyboard moves it by a pixel
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('Shift+ArrowDown');
+    await until(() => document.querySelector('[data-slide="x"]').value === '21' && document.querySelector('[data-slide="y"]').value === '72');
+
+    // both sides, a colour, the look; one place lower among the layers
+    await page.locator('[data-do="mirror"]').click();
+    await page.waitForSelector('.cdz-frame.twin:not([hidden])');
+    await page.locator('.cdz-swatch[title="#5ad1ff"]').click();
+    await page.locator('.cdz-look .seg button', { hasText: 'Poświata' }).click();
+    await page.locator('.cdz-layer.on [data-do="down"]').click();
+    assert.deepEqual(await names(), ['Błysk', 'Kot', 'Młotek', 'Słońce']);
+    // a click on the cape picks what lies there, one beside everything picks nothing
+    await page.mouse.click(...at(76, 124));
+    assert.equal(await page.locator('.cdz-layer.on').count(), 0);
+    await page.mouse.click(...at(40, 45));
+    assert.equal(await page.locator('.cdz-layer.on').innerText(), 'Młotek');
+    await page.keyboard.press('Delete');
+    assert.deepEqual(await names(), ['Błysk', 'Kot', 'Słońce']);
+    await page.keyboard.press('Control+z');
+    assert.deepEqual(await names(), ['Błysk', 'Kot', 'Młotek', 'Słońce'], 'undone');
+
+    // the ground and the trim
+    await page.locator('.cdz-tab[data-tab="ground"]').click();
+    await page.locator('.cdz-tile[data-id="scales"]').click();
+    await page.locator('.cdz-tab[data-tab="trim"]').click();
+    await page.locator('.cdz-tile[data-id="studs"]').click();
+    await page.locator('.cdz-panel .seg button', { hasText: 'Kształty na wierzchu' }).click();
+
+    // closed without saving: the design is there again; saved, it is worn exactly so
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('.cdz').count(), 0);
+    await open();
+    assert.deepEqual(await names(), ['Błysk', 'Kot', 'Młotek', 'Słońce']);
+    await page.locator('.cdz-foot .btn.primary').click();
+    await until(() => !document.querySelector('.cdz'));
+    const saved = await page.evaluate(`HS.api.plus.capes().then((c) => ({ on: c.selected, d: ${D}.parse(c.design) }))`);
+    assert.equal(saved.on, 'design');
+    const cat = saved.d.layers[2];
+    assert.deepEqual([saved.d.pattern, saved.d.frame, saved.d.frameUnder, saved.d.layers.map((l) => l.shape)], ['scales', 'studs', true, ['sun', 'hammer', 'cat', 'sparkle']]);
+    assert.deepEqual([cat.x, cat.y, cat.r, cat.mirror, cat.color, cat.edge], [21, 72, 90, true, '5ad1ff', 'glow']);
+    // … and opening it again shows the saved one
+    await open();
+    assert.deepEqual(await names(), ['Błysk', 'Kot', 'Młotek', 'Słońce']);
+  });
+});
+
+ui('Kreator peleryny: a design from before the layers opens as layers; ready ones, the limit, and a small window in English', async () => {
+  await withLauncher({ width: 1040, height: 660, lang: 'en' }, async ({ page }) => {
+    await page.evaluate(() => (window.__plus(true), HS.api.plus.saveDesign('stripes-1b2a4a-ffbd78-crown-ffd166-silver')));
+    await page.evaluate(() => void HS.openCapeDesigner());
+    await page.waitForSelector('.cdz-cape');
+    await translated(page);
+    assert.deepEqual(await page.locator('.cdz-layer-name span').allInnerTexts(), ['Crown']);
+    for (const tab of ['shapes', 'one', 'ground', 'trim', 'ready']) {
+      await page.locator(`.cdz-tab[data-tab="${tab}"]`).click();
+      await translated(page);
+      const seen = await page.evaluate(() => {
+        const m = document.querySelector('.modal');
+        const r = m.getBoundingClientRect();
+        const body = m.querySelector('.modal-body');
+        const texts = [m.innerText, ...[...m.querySelectorAll('[title],[aria-label]')].flatMap((e) => [e.title, e.getAttribute('aria-label') ?? ''])].join(' ');
+        return { inside: r.top >= 0 && r.left >= 0 && r.bottom <= innerHeight && r.right <= innerWidth, over: [body.scrollWidth - body.clientWidth, body.scrollHeight - body.clientHeight, m.querySelector('.cdz-panel').scrollWidth - m.querySelector('.cdz-panel').clientWidth], polish: texts.match(/[^ ]*[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ][^ ]*/g) };
+      });
+      assert.deepEqual([seen.inside, seen.over, seen.polish], [true, [0, 0, 0], null], tab);
+    }
+    await page.locator('.cdz-tile[data-ready]').nth(2).click();
+    assert.deepEqual(await page.locator('.cdz-layer-name span').allInnerTexts().then((l) => l.length), 3);
+    // sixteen shapes and no more
+    await page.locator('.cdz-layer-name').first().click();
+    for (let k = 0; k < 15; k++) await page.locator('[data-do="twice"]').click();
+    assert.equal(await page.locator('.cdz-layer').count(), 16);
+    await page.locator('[data-do="random"]').click();
+    assert.ok((await page.locator('.cdz-layer').count()) >= 1);
+  });
+});
+
 /* ── Szafa ── */
 ui('Szafa: the player\'s own figure wears what is put on; under the mouse a thing is tried on; „Na sobie” takes it off; Graj hears it', async () => {
   await withLauncher({}, async ({ page, nav, until }) => {

@@ -26,6 +26,8 @@ import java.util.zip.Deflater;
  *
  * The texture is the Minecraft cape layout at twice the usual size (128×64): the outside (what others see from behind)
  * is 20×32 pixels at (2, 2), the inside at (24, 2), the edges around them and the elytra part at (44, 0).
+ *
+ * Since 30 December the launcher makes capes of layers ({@link CapeDesign2}); a code of this first kind goes on working.
  */
 public final class CapeDesign {
     public static final int W = 128;
@@ -68,9 +70,50 @@ public final class CapeDesign {
         return new Design(code, pattern, rgb(m.group(2)), rgb(m.group(3)), emblem, rgb(m.group(5)), trim);
     }
 
-    /** Is this a valid design code? */
+    /** Is this a valid design code – of this first Kreator or of the one with layers ({@link CapeDesign2})? */
     public static boolean valid(String code) {
-        return parse(code) != null;
+        return parse(code) != null || CapeDesign2.parse(code) != null;
+    }
+
+    /** The texture of a design code as a PNG file, or null for an invalid one. (A cape of many layers takes some milliseconds.) */
+    public static byte[] picture(String code) {
+        Design d = parse(code);
+        if (d != null) return png(pixels(d), W, H);
+        CapeDesign2.Design two = CapeDesign2.parse(code);
+        return two == null ? null : png(CapeDesign2.pixels(two), CapeDesign2.W, CapeDesign2.H);
+    }
+
+    private static final byte[] NONE = {};
+    private static final Map<String, byte[]> DRAWN = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final java.util.Set<String> DRAWING = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private static java.util.concurrent.ExecutorService painter;
+
+    /**
+     * The same, drawn beside the game so no frame waits for it: null while it is on its way (ask again in the next frame), an empty
+     * array when there is no picture; handed out once.
+     */
+    public static synchronized byte[] drawn(String code) {
+        byte[] done = DRAWN.remove(code);
+        if (done != null) return done;
+        if (DRAWING.add(code)) {
+            if (painter == null) painter = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+                Thread t = new Thread(r, "Hammer-Peleryny");
+                t.setDaemon(true);
+                t.setPriority(Thread.MIN_PRIORITY + 1);
+                return t;
+            });
+            painter.execute(() -> {
+                byte[] png = null;
+                try {
+                    png = picture(code);
+                } catch (RuntimeException e) {
+                    Log.warn("Nie udało się narysować peleryny z kreatora", e);
+                }
+                DRAWN.put(code, png == null ? NONE : png);
+                DRAWING.remove(code);
+            });
+        }
+        return null;
     }
 
     private static int[] rgb(String hex) {
@@ -191,14 +234,13 @@ public final class CapeDesign {
         return String.format("%08x", h);
     }
 
-    /** The texture as a PNG file (RGBA, 8 bits) – for the game's image loader. */
-    public static byte[] png(Design d) {
-        int[] px = pixels(d);
-        byte[] raw = new byte[H * (W * 4 + 1)];
+    /** A picture as a PNG file (RGBA, 8 bits) – for the game's image loader. */
+    static byte[] png(int[] px, int w, int h) {
+        byte[] raw = new byte[h * (w * 4 + 1)];
         int k = 0;
-        for (int y = 0; y < H; y++) {
+        for (int y = 0; y < h; y++) {
             raw[k++] = 0; // no filter
-            for (int x = 0; x < W * 4; x++) raw[k++] = (byte) px[y * W * 4 + x];
+            for (int x = 0; x < w * 4; x++) raw[k++] = (byte) px[y * w * 4 + x];
         }
         Deflater deflater = new Deflater(Deflater.BEST_SPEED);
         deflater.setInput(raw);
@@ -210,8 +252,8 @@ public final class CapeDesign {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         out.writeBytes(new byte[] {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'});
         byte[] header = new byte[13];
-        putInt(header, 0, W);
-        putInt(header, 4, H);
+        putInt(header, 0, w);
+        putInt(header, 4, h);
         header[8] = 8; // bits per channel
         header[9] = 6; // RGBA
         chunk(out, "IHDR", header);

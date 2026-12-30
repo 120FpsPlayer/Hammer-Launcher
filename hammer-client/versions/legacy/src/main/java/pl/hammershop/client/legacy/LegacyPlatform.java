@@ -401,15 +401,14 @@ public final class LegacyPlatform implements Platform, Game {
     private static boolean designCape(String id) {
         Boolean known = DESIGNS.get(id);
         if (known != null) return known;
-        if (DESIGNS.size() >= 512) return false;
+        if (DESIGNS.size() >= 160) return false;
+        byte[] png = pl.hammershop.client.core.CapeDesign.drawn(id.substring(pl.hammershop.client.core.CapeDesign.PREFIX.length()));
+        if (png == null) return false; // being drawn: asked again next frame
         boolean ok = false;
-        pl.hammershop.client.core.CapeDesign.Design design = pl.hammershop.client.core.CapeDesign.parse(id.substring(pl.hammershop.client.core.CapeDesign.PREFIX.length()));
-        if (design != null) {
-            try {
-                ok = texture("capes/" + id, ImageIO.read(new java.io.ByteArrayInputStream(pl.hammershop.client.core.CapeDesign.png(design)))) != null;
-            } catch (Exception e) {
-                Log.warn("Nie udało się narysować peleryny z kreatora", e);
-            }
+        try {
+            ok = png.length > 0 && texture("capes/" + id, ImageIO.read(new java.io.ByteArrayInputStream(png))) != null;
+        } catch (Exception e) {
+            Log.warn("Nie udało się narysować peleryny z kreatora", e);
         }
         DESIGNS.put(id, ok);
         return ok;

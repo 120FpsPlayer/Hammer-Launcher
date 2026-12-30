@@ -176,7 +176,7 @@ function launcherFile({ links = {}, plus = null, cape = '', capeDesign = '', api
     brand: links.brand || 'HammerShop',
     plus: { active, until },
     cape: typeof cape === 'string' && (/^[a-z0-9_-]{1,32}$/.test(cape) || /^item\/[0-9a-f]{16}$/.test(cape)) ? cape : '',
-    ...(cape === 'design' && typeof capeDesign === 'string' && /^[a-z0-9-]{1,64}$/.test(capeDesign) && { capeDesign }),
+    ...(cape === 'design' && typeof capeDesign === 'string' && /^[a-z0-9-]{1,400}$/.test(capeDesign) && { capeDesign }),
     api: typeof api === 'string' && /^https?:\/\//.test(api) ? api : '',
     ...(https(links.plusUrl) && { plusUrl: https(links.plusUrl) }), // only with a website – the file stays as it was otherwise
     ...lookOf(cosmetics),

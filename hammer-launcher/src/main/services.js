@@ -68,7 +68,7 @@ const friendJoin = require('./friendjoin');
 const cloudSync = require('./cloud');
 const { createBackgrounds, createMenuBackground, EXTENSIONS, pngSize } = require('./background');
 const { loadCapes, CUSTOM: CUSTOM_CAPE, DESIGN: DESIGN_CAPE } = require('./capes');
-const capeDesigns = require('../renderer/js/capedesign');
+const capeDesigns = require('../renderer/js/capedesign2').any; // the codes of both kinds
 const { loadCosmetics, cleanLook, wearsAny, SLOTS: COSMETIC_SLOTS, KEYS: COSMETIC_KEYS, STYLE_SLOTS, ITEM_SKIN_SLOTS, WARDROBE_SLOTS } = require('./cosmetics');
 /** The slots kept apart from the five first ones: item skins, the style (title, entrance, walk, pose), the wardrobe – each settings key holds an id or ''. */
 const MORE_SLOTS = [...ITEM_SKIN_SLOTS, ...STYLE_SLOTS, ...WARDROBE_SLOTS];
@@ -2716,10 +2716,10 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     return { ...capeState(), ...(await shareCape()) };
   }
 
-  /** Kreator peleryny (Hammer+ or bought): saves the design (a code – renderer/js/capedesign.js) and puts it on at once. */
+  /** Kreator peleryny (Hammer+ or bought): saves the design (a code – renderer/js/capedesign2.js) and puts it on at once. */
   async function saveCapeDesign(code) {
     needMaker(DESIGN_CAPE);
-    if (!capeDesigns.parse(code)) throw new Error('Ten projekt peleryny jest uszkodzony – zaprojektuj ją jeszcze raz.');
+    if (!capeDesigns.valid(code)) throw new Error('Ten projekt peleryny jest uszkodzony – zaprojektuj ją jeszcze raz.');
     settings.set({ capeDesign: code, hammerCape: DESIGN_CAPE, capeOn: true });
     return { ...capeState(), ...(await shareCape()) };
   }
