@@ -173,9 +173,9 @@ ui('Kreator peleryny: a design from before the layers opens as layers; ready one
         const r = m.getBoundingClientRect();
         const body = m.querySelector('.modal-body');
         const texts = [m.innerText, ...[...m.querySelectorAll('[title],[aria-label]')].flatMap((e) => [e.title, e.getAttribute('aria-label') ?? ''])].join(' ');
-        return { inside: r.top >= 0 && r.left >= 0 && r.bottom <= innerHeight && r.right <= innerWidth, over: [body.scrollWidth - body.clientWidth, body.scrollHeight - body.clientHeight, m.querySelector('.cdz-panel').scrollWidth - m.querySelector('.cdz-panel').clientWidth], polish: texts.match(/[^ ]*[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ][^ ]*/g) };
+        return { inside: r.top >= 0 && r.left >= 0 && r.bottom <= innerHeight && r.right <= innerWidth, over: [body.scrollWidth - body.clientWidth, body.scrollHeight - body.clientHeight, m.querySelector('.cdz-panel').scrollWidth - m.querySelector('.cdz-panel').clientWidth, m.querySelector('.cdz-tabs').scrollWidth - m.querySelector('.cdz-tabs').clientWidth], polish: texts.match(/[^ ]*[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ][^ ]*/g) };
       });
-      assert.deepEqual([seen.inside, seen.over, seen.polish], [true, [0, 0, 0], null], tab);
+      assert.deepEqual([seen.inside, seen.over, seen.polish], [true, [0, 0, 0, 0], null], tab);
     }
     await page.locator('.cdz-tile[data-ready]').nth(2).click();
     assert.deepEqual(await page.locator('.cdz-layer-name span').allInnerTexts().then((l) => l.length), 3);

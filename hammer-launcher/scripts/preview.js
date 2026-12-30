@@ -2436,7 +2436,7 @@ async function main() {
       if (b.right > innerWidth - 8 || b.bottom > innerHeight - 8 || b.left < 8 || b.top < 8) out.push('okno nie mieści się w launcherze');
       const body = box.querySelector('.modal-body');
       if (body.scrollWidth > body.clientWidth + 1) out.push(`treść okna jest szersza niż okno o ${body.scrollWidth - body.clientWidth} px`);
-      for (const el of box.querySelectorAll('.modal-foot .btn, .modal-body .btn, .modal-body .chip, .modal-body .input')) {
+      for (const el of box.querySelectorAll('.modal-foot .btn, .modal-body .btn, .modal-body .chip, .modal-body .input, .modal-body .cdz-tab')) {
         const r = el.getBoundingClientRect();
         if (r.width && (r.right > b.right - 4 || r.left < b.left + 4)) out.push(`element wystaje poza okno (${el.textContent.trim().slice(0, 30) || el.className})`);
       }
@@ -4951,7 +4951,7 @@ async function main() {
   await page.locator('.shop-buy-foot .btn.primary').click(); // „Wróć do projektu”
   await page.waitForTimeout(400);
   await count('.modal', 1);
-  await count('.cdz-layer', 4);
+  await count('.cdz-layer', 5); // the four of the design they had, and the crown
   await count('.cdz-foot .btn', 2);
   await page.locator('.cdz-foot .btn.primary').click();
   await page.waitForTimeout(600);
