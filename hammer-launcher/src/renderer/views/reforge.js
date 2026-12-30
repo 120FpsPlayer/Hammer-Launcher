@@ -184,6 +184,7 @@
       if (!show) return;
       const after = Object.fromEntries(Object.entries(draft).filter(([k, v]) => v && (k !== 'ink' || FORGE.words(draft).length)));
       page.classList.toggle('for-pet', kind === 'pet');
+      page.classList.toggle('for-wings', kind === 'wings');
       for (const [where, names, look] of [['left', ['left', 'a'], show.look], ['right', ['right', 'b'], { ...show.look, forge: { [kind]: Object.keys(after).length ? after : null } }]]) {
         const spot = HS.figure3d?.spot(SCENE, ...names);
         const behind = ['cape', 'back', 'wings'].includes(kind);
@@ -217,7 +218,7 @@
       }
       const many = FORGE.words(draft).length;
       const bits = [draft.color && 'kolor', draft.glow && 'blask', draft.specks && 'cząsteczki', many && (many > 1 ? `${many} napisy` : 'napis'), draft.name && 'imię'].filter(Boolean);
-      clear(plates.left, h('b', 'Przed'), h('small', h('span', nameOf(picked)), h('span', ' – jak u każdego')));
+      clear(plates.left, h('b', 'Przed'), h('small', ...(page.classList.contains('for-wings') ? [h('span', 'jak u każdego')] : [h('span', nameOf(picked)), h('span', ' – jak u każdego')])));
       clear(plates.right, h('b', 'Po'), h('small', bits.length ? h('span', `Twoje: ${bits.join(', ')}`) : h('span', 'Wybierz coś poniżej')));
       page.style.setProperty('--rf', draft.glow ? `#${draft.glow}` : draft.color ? `#${draft.color}` : '#8fd3ff');
     }
