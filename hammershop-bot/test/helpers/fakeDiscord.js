@@ -807,7 +807,7 @@ class FakeGuild {
         const remote = code && remoteInvites.get(code);
         if (!remote) throw Object.assign(apiError(10006, 'Unknown Invite'), { status: 404 });
         if (remote.fail) throw remote.fail;
-        return { code, guild: remote.guild, memberCount: remote.memberCount, expiresTimestamp: remote.expiresTimestamp };
+        return { code, guild: remote.guild, memberCount: remote.memberCount, expiresTimestamp: remote.expiresTimestamp, inviter: remote.inviterId ? { id: remote.inviterId } : null, inviterId: remote.inviterId };
       },
     };
     this.client.guilds.cache.set(this.id, this);
@@ -1188,10 +1188,10 @@ FakeGuild.prototype.disableInvites = async function disableInvites(disabled = tr
 const remoteInvites = new Map();
 /**
  * An invite to another server, as Discord answers GET /invites/<code>?with_counts=true. icon: the server's icon address
- * (null – none); expiresAt: ms (null – never); fail: an error fetchInvite throws instead (Discord down).
+ * (null – none); expiresAt: ms (null – never); inviterId: who made it; fail: an error fetchInvite throws instead (Discord down).
  */
-function addRemoteInvite({ code = `p${nextId().slice(-8)}`, name = 'Serwer partnera', guildId = nextId(), icon = null, members = 1234, expiresAt = null, fail = null } = {}) {
-  const invite = { code, guild: { id: guildId, name, iconURL: () => icon }, memberCount: members, expiresTimestamp: expiresAt, fail };
+function addRemoteInvite({ code = `p${nextId().slice(-8)}`, name = 'Serwer partnera', guildId = nextId(), icon = null, members = 1234, expiresAt = null, fail = null, inviterId = null } = {}) {
+  const invite = { code, guild: { id: guildId, name, iconURL: () => icon }, memberCount: members, expiresTimestamp: expiresAt, fail, inviterId };
   remoteInvites.set(code, invite);
   return { ...invite, url: `https://discord.gg/${code}` };
 }

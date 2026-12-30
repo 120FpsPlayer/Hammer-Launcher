@@ -1124,6 +1124,8 @@ const panelPartners = {
   announce: (partner, what, by) => require('./partners').announce(needGuild(), partner, what, by),
   /** „Bump”: a new post on top with one ping → { partner, warning, pinged } | null (no such partner) */
   bump: (id) => require('./partners').bump(needGuild(), id),
+  /** A streamer's Discord account (null: nobody) → { partner, role, name } | null (no such streamer) */
+  member: (id, member, by) => require('./partners').member(needGuild(), id, member, by),
   remove: (id, opts) => require('./partners').remove(needGuild(), id, opts),
   dropLogo: (name) => require('./partners').dropLogo(name),
 };

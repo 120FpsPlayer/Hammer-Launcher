@@ -24,15 +24,13 @@ const ROLES = [
   // The people behind our partner servers – handed out by the team. No permissions of its own (a member like everyone
   // else), only listed above 💎 Hammer+; src/features/partnerrole.js makes it when the bot starts.
   { key: 'partner', name: '🤝 Partner', color: 0x4ade80, perms: 'none', hoist: true, icon: '🤝' },
-  // Our streamers (the 🎥 STREAMERZY category) and partners who stream (the 🎥 Streamer add-on of a partnership,
-  // src/features/streamers.js) – handed out by the team, no permissions of its own; listed right under 🤝 Partner.
-  // src/features/partnerrole.js makes it when the bot starts.
-  { key: 'streamer', name: '🎥 Streamer', color: 0x9146ff, perms: 'none', hoist: true, icon: '🎥' },
-  // Media creators (the owner, 20 December: „media dostaje hammer+ i 1000 młotków miesięcznie … musi najmniej 2-3 video
-  // wysłać na tiktoka/instagrama … z hashtagiem #hammerclient i tagiem @hammerlauncherclient”) – handed out by the team
-  // after a 🎬 Media ticket, no permissions of its own; it may post on #📹 filmy-media, and src/features/media.js pays
-  // its holders a monthly gift code. src/features/partnerrole.js makes it when the bot starts.
-  { key: 'media', name: '🎬 Media', color: 0xff4d8d, perms: 'none', hoist: true, icon: '🎬' },
+  // Everybody who shows us to their viewers – films and streams alike (the owner, 20 December: „media dostaje hammer+ i 1000
+  // młotków miesięcznie … musi najmniej 2-3 video wysłać na tiktoka/instagrama … z hashtagiem #hammerclient i tagiem
+  // @hammerlauncherclient”; 30 December: „żeby media i streamer były jedną rangą … media to też streamer, a streamer to też
+  // media”). Given in /admin → „Media” or with a streamer in „Partnerzy i streamerzy” (src/features/streamermedia.js), no
+  // permissions of its own; it may post on #📹 filmy-media, and src/features/media.js pays its holders a monthly gift code.
+  // The old 🎥 Streamer role of a server built before goes into this one at the next start.
+  { key: 'media', name: '🎬 Streamer / Media', was: ['🎬 Media'], color: 0xff4d8d, perms: 'none', hoist: true, icon: '🎬' },
   // People who work with us in another way than a partner server, streams or films (the owner, 28 December: „dodaj rolę
   // współpraca do Discorda też”) – handed out by the team, no permissions of its own. Made at start by partnerrole.js.
   { key: 'collab', name: '💼 Współpraca', color: 0x2dd4bf, perms: 'none', hoist: true, icon: '💼' },
@@ -147,39 +145,30 @@ const CATEGORIES = [
     ],
   },
   {
-    // The Media programme in a category of its own (the owner, 30 December: „kanały te z media mają własną kategorię Media
-    // i potem te 2 kanały”) – they stood in 💬 SPOŁECZNOŚĆ before; src/features/layoutsync.js moves them once.
+    // One category for everybody who films or streams (the owner, 30 December: „daj po prostu kategorię Media i pod tym
+    // zostań-media, forum streamerzy, filmy-media, a pod tym kanałem będą kanały streamerskie”). Under 💬 SPOŁECZNOŚĆ, above
+    // the partners' category (19 December). On a server built before, src/features/layoutsync.js puts 🎬 MEDIA and
+    // 🎥 STREAMERZY together once.
+    //   zostań-media   what a Streamer / Media gets and is asked for
+    //   streamerzy     a post per streamer from the panel's „Partnerzy i streamerzy” (the kind „Streamer / Media”,
+    //                  src/features/partners.js): stream channels, their own Discord and Minecraft server, „🔴 na żywo” while
+    //                  they stream (src/features/streamers.js)
+    //   filmy-media    the creators' own films and streams – src/features/media.js counts them for the monthly reward
+    //   🎥┃nick         under them: a streamer with „Własny kanał” – made by the bot, not part of this layout, so
+    //                  /build only:update never removes them
     key: 'catMedia',
     name: '🎬 MEDIA',
     profile: 'public',
     channels: [
-      // The Media programme (the owner, 20 December): what Media gets and asks, then the creators' own films – only 🎬 Media
-      // posts there; src/features/media.js counts the film links for the monthly reward. Made on a server built before
-      // by src/features/layoutsync.js.
-      text('media', '🎬 zostań-media', { profile: 'readonly', posters: ['support'], topic: 'Program Media – nagrywasz filmy o Hammer Launcher? Co miesiąc Hammer+ i 1000 młotków. Jak dołączyć – w karcie.', post: 'media' }),
-      text('mediaVideos', '📹 filmy-media', { profile: 'readonly', posters: ['media', 'support'], topic: 'Filmy naszych twórców Media – link do filmu z #hammerclient i @hammerlauncherclient. Wrzucać mogą osoby z rangą 🎬 Media.', post: 'mediaVideos' }),
-    ],
-  },
-  {
-    // Streamers from the same tab (the kind „Streamer”, src/features/partners.js): each streamer gets a post on the
-    // forum (the owner, 24 December: „kanał forum, bo inaczej tych kanałów się tyle narobi”) – or, when „Własny kanał”
-    // is ticked, a read-only channel here, made by the bot (not part of this layout – /build only:update never removes
-    // them) – with their stream channels, their own Discord and Minecraft server when they have them, and a „🔴 na
-    // żywo” message while they stream (src/features/streamers.js). Members read; the team and the bot post. Under 💬 SPOŁECZNOŚĆ, above the
-    // partners' category (the owner, 19 December: „daj kategorie partnerstw i streamerów pod kategorię społeczność, i
-    // żeby streamer był nad partnerstwami” – src/features/layoutsync.js moves them once on a server built before).
-    key: 'catStreamers',
-    name: '🎥 STREAMERZY',
-    profile: 'public',
-    channels: [
-      text('streamers', '🎬 o-streamerach', { profile: 'readonly', posters: ['support'], topic: 'Nasi streamerzy – i jak zostać jednym z nich. Ping o nowym streamerze: rola Ping partnerski na #role.', topicWas: ['Nasi streamerzy – i jak zostać jednym z nich.', 'Nasi streamerzy – i jak zostać jednym z nich. Ping partnerski codziennie o 18:00 – rola na #role.'], post: 'streamers' }),
-      forum('streamersForum', '🎥 streamerzy', { posters: ['support'], topic: 'Nasi streamerzy – każdy ma tu swój post: linki do streamów i informacja „🔴 na żywo”, gdy streamuje. Posty dodaje zespół. Chcesz dołączyć? Napisz ticket „Partnerstwo”.' }),
+      text('media', '🎬 zostań-media', { profile: 'readonly', posters: ['support'], topic: 'Nagrywasz filmy albo streamujesz z Hammer Launcherem? Co miesiąc Hammer+ i 1000 młotków. Jak dołączyć – w karcie.', topicWas: ['Program Media – nagrywasz filmy o Hammer Launcher? Co miesiąc Hammer+ i 1000 młotków. Jak dołączyć – w karcie.'], post: 'media' }),
+      forum('streamersForum', '🎥 streamerzy', { posters: ['support'], movedFrom: ['catStreamers'], topic: 'Nasi streamerzy – każdy ma tu swój post: linki do streamów i informacja „🔴 na żywo”, gdy streamuje. Posty dodaje zespół. Chcesz dołączyć? Napisz ticket „Streamer / Media”.', topicWas: ['Nasi streamerzy – każdy ma tu swój post: linki do streamów i informacja „🔴 na żywo”, gdy streamuje. Posty dodaje zespół. Chcesz dołączyć? Napisz ticket „Partnerstwo”.'] }),
+      text('mediaVideos', '📹 filmy-media', { profile: 'readonly', posters: ['media', 'support'], topic: 'Filmy i streamy naszych twórców – z #hammerclient i @hammerlauncherclient. Wrzucać mogą osoby z rangą 🎬 Streamer / Media.', topicWas: ['Filmy naszych twórców Media – link do filmu z #hammerclient i @hammerlauncherclient. Wrzucać mogą osoby z rangą 🎬 Media.'], post: 'mediaVideos' }),
     ],
   },
   {
     // Partnerships from the admin panel's „Partnerstwa” tab (src/features/partners.js): each partner with a Discord
     // server gets a post on the forum – the big ones, with „Własny kanał” ticked, a read-only channel here, made by the
-    // bot (not part of this layout – /build only:update never removes them). Members read; the team and the bot post. Right under 🎥 STREAMERZY.
+    // bot (not part of this layout – /build only:update never removes them). Members read; the team and the bot post. Right under 🎬 MEDIA.
     key: 'catPartnerships',
     name: '🤝 PARTNERSTWA',
     profile: 'public',

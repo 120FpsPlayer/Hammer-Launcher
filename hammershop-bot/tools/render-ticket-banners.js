@@ -29,7 +29,7 @@ const KINDS = {
   reward: ['ODBIERZ NAGRODĘ', 'Gratulacje – to Twoja wygrana!', 'gift'],
   partner: ['PARTNERSTWO', 'Zróbmy coś razem', 'handshake'],
   apply: ['REKRUTACJA', 'Dołącz do naszego zespołu', 'user-plus'],
-  media: ['MEDIA', 'Nagrywasz? Chodź do nas', 'clapperboard'],
+  media: ['STREAMER / MEDIA', 'Nagrywasz? Streamujesz? Chodź do nas', 'clapperboard'],
   other: ['INNE', 'Pytania, pomysły i propozycje', 'comments'],
 };
 

@@ -1,5 +1,5 @@
-/* /admin → „Media”: the creators of the 🎬 Media programme (Discord account, Minecraft nick, accounts on video
-   platforms) and their films waiting for the team – approve / reject, the same as the cards on #📋 logi-serwera.
+/* /admin → „Media”: the creators of the 🎬 Media programme – streamers are among them by themselves – (Discord
+   account, Minecraft nick, accounts on video platforms) and their films waiting for the team – approve / reject, the same as the cards on #📋 logi-serwera.
    Uses the helpers admin.js gives (window.HSAdmin); the routes are src/web/mediaadmin.js. */
 (function () {
   'use strict';
@@ -9,7 +9,7 @@
   var el = A.el;
   var PLATFORMS = ['tiktok', 'youtube', 'instagram', 'x', 'twitch', 'kick', 'facebook'];
   var NO_AVATAR = 'https://cdn.discordapp.com/embed/avatars/0.png';
-  var state = { data: null, pick: null, editing: null, hits: [], on: -1, asked: 0, timer: null, touched: false };
+  var state = { data: null, editing: null };
 
   var plural = function (n, one, few, many) {
     var t = n % 10, h = n % 100;
@@ -37,19 +37,33 @@
     count.hidden = !pending;
     count.textContent = String(pending);
     $('media-setup').hidden = d.connected && d.roleReady;
-    $('media-setup').textContent = !d.connected ? 'Bot nie jest połączony z Discordem – lista pokaże się, gdy wróci.' : 'Na serwerze nie ma jeszcze rangi 🎬 Media – bot zrobi ją sam przy następnym starcie po „Wdróż”.';
+    $('media-setup').textContent = !d.connected ? 'Bot nie jest połączony z Discordem – lista pokaże się, gdy wróci.' : 'Na serwerze nie ma jeszcze rangi 🎬 Streamer / Media – bot zrobi ją sam przy następnym starcie po „Wdróż”.';
     $('media-waiting').hidden = !d.waiting;
     if (d.waiting) $('media-waiting').textContent = 'Nagrody za ' + d.waiting.monthName + ' czekają, aż sprawdzicie jeszcze ' + d.waiting.pending + ' ' + plural(d.waiting.pending, 'film', 'filmy', 'filmów') + ' z tego miesiąca. Najpóźniej ' + d.waiting.day + '. dnia o ' + d.waiting.hour + ':00 bot rozda nagrody bez nich.';
     $('media-pending-count').textContent = pending ? pending + ' ' + plural(pending, 'czeka', 'czekają', 'czeka') : '';
     drawList($('media-pending'), d.pending, filmItem, 'Nic nie czeka – każdy film z #📹 filmy-media jest sprawdzony.');
     $('media-month-title').textContent = 'Twórcy – ' + (d.monthName || 'ten miesiąc');
-    $('media-month-note').textContent = d.connected ? 'Do nagrody (Hammer+ na ' + d.plusDays + ' dni i ' + d.hammers + ' młotków) trzeba ' + d.min + ' zatwierdzonych filmów w miesiącu, chyba że ktoś ma własną nagrodę – twórcom piszemy tylko „' + d.weekly + ' filmy tygodniowo”. Nagrody za ' + (d.previous ? d.previous.monthName : 'poprzedni miesiąc') + (d.previous && d.previous.paid ? ' są już rozdane.' : ' bot rozda 1. dnia o 12:00, gdy wszystko będzie sprawdzone.') : '';
+    $('media-month-note').textContent = d.connected ? 'Do nagrody (Hammer+ na ' + d.plusDays + ' dni i ' + d.hammers + ' młotków) trzeba ' + d.min + ' zatwierdzonych filmów albo streamów w miesiącu, chyba że ktoś ma własną nagrodę – twórcom piszemy tylko „' + d.weekly + ' filmy albo streamy tygodniowo”. Nagrody za ' + (d.previous ? d.previous.monthName : 'poprzedni miesiąc') + (d.previous && d.previous.paid ? ' są już rozdane.' : ' bot rozda 1. dnia o 12:00, gdy wszystko będzie sprawdzone.') : '';
     if (d.connected) $('media-terms-mode').options[0].textContent = 'Jak wszyscy – ' + coins(d.hammers) + ' i Hammer+ na ' + d.plusDays + ' dni';
     lockTerms();
+    drawUnknown(d.unknown || []);
     var creators = d.creators || [];
     $('media-creators-count').textContent = creators.length ? creators.length + ' ' + plural(creators.length, 'twórca', 'twórców', 'twórców') : '';
-    drawList($('media-creators'), creators, creatorItem, 'Nie ma jeszcze twórców Media. Dodaj pierwszego w formularzu wyżej – po tickecie 🎬 Media.');
+    drawList($('media-creators'), creators, creatorItem, 'Nie ma jeszcze twórców Media. Dodaj pierwszego w formularzu wyżej – po tickecie 🎬 Streamer / Media.');
     drawList($('media-recent'), d.recent, filmItem, 'Jeszcze nic nie sprawdzono.');
+  }
+  /** Streamers from „Partnerzy i streamerzy” the bot could not find on Discord: who it probably is, one click each. */
+  function drawUnknown(list) {
+    var box = $('media-unknown');
+    if (box.contains(document.activeElement) && document.activeElement !== document.body) return; // (not under the finger)
+    box.textContent = '';
+    box.hidden = !list.length;
+    if (!list.length) return;
+    box.appendChild(el('b', { text: list.length === 1 ? 'Ten streamer nie jest jeszcze w Media' : 'Ci streamerzy nie są jeszcze w Media' }));
+    box.appendChild(el('span', { class: 'small', text: 'Bot nie wie, które konto Discord do kogo należy. Kliknij właściwe – rangę i konta doda sam.' }));
+    list.forEach(function (p) {
+      box.appendChild(el('div', { class: 'row media-unknown-row' }, [el('b', { text: p.name }), A.whoIsIt(p, load), el('button', { class: 'btn small', type: 'button', text: 'Inne konto…', onclick: function () { A.editPartner(p.id); } })]));
+    });
   }
   function drawList(box, items, row, none) {
     box.textContent = '';
@@ -128,8 +142,9 @@
       return say ? el('div', { class: 'media-match warn', text: platformName(k) + ' ' + say }) : null;
     }).filter(Boolean);
     var flags = [];
-    if (!c.registered) flags.push(el('span', { class: 'pill warn', title: 'Ma rangę 🎬 Media, ale nie wpisano jego kont – bot nie sprawdzi linków. Kliknij „Wpisz konta”.', text: 'brak kont w panelu' }));
-    if (c.registered && !c.hasRole) flags.push(el('span', { class: 'pill warn', title: c.onServer ? 'Nie ma rangi 🎬 Media – nie może wrzucać filmów ani dostać nagrody. „Edytuj” → „Zapisz” da ją z powrotem.' : 'Tej osoby nie ma na serwerze.', text: c.onServer ? 'bez rangi 🎬 Media' : 'nie ma go na serwerze' }));
+    if (!c.registered) flags.push(el('span', { class: 'pill warn', title: 'Ma rangę 🎬 Streamer / Media, ale nie wpisano jego kont – bot nie sprawdzi linków. Kliknij „Wpisz konta”.', text: 'brak kont w panelu' }));
+    if (c.streamer) flags.push(el('span', { class: 'pill', title: 'Ma post na forum streamerów – karta: ' + c.streamer.name, text: '🎥 streamer' }));
+    if (c.registered && !c.hasRole) flags.push(el('span', { class: 'pill warn', title: c.onServer ? 'Nie ma rangi 🎬 Streamer / Media – nie może wrzucać filmów ani dostać nagrody. „Edytuj” → „Zapisz” da ją z powrotem.' : 'Tej osoby nie ma na serwerze.', text: c.onServer ? 'bez rangi 🎬 Streamer / Media' : 'nie ma go na serwerze' }));
     var prev = c.previous || {};
     var prevText = state.data && state.data.previous ? state.data.previous.monthName + ': ' + prev.ok + ' zatw.' + (prev.paid === 'sent' ? ' · kod wysłany' : prev.paid === 'closed' ? ' · zamknięte priv – kod w Kody-prezenty' : prev.paid === 'reminded' ? ' · bez nagrody' : '') : '';
     return el('div', { class: 'item media-creator' + (state.editing === c.id ? ' plan-editing' : '') }, [
@@ -153,10 +168,10 @@
     return p ? p.name : k;
   }
   function remove(c) {
-    A.confirmBox('Usunąć ' + (c.name || 'twórcę') + ' z Media?', 'Jego konta znikną z panelu, a bot zabierze mu rangę 🎬 Media (kanał z filmami i nagroda). Zatwierdzone filmy zostają w historii.', 'Usuń z Media').then(function (yes) {
+    A.confirmBox('Usunąć ' + (c.name || 'twórcę') + ' z Media?', (c.streamer ? 'To streamer z zakładki „Partnerzy i streamerzy” – jego post na forum zostaje. ' : '') + 'Jego konta znikną z panelu, a bot zabierze mu rangę 🎬 Streamer / Media (kanał z filmami i nagroda). Zatwierdzone filmy zostają w historii.', 'Usuń z Media').then(function (yes) {
       if (!yes) return;
       return A.api('DELETE', 'media/creators/' + c.id + '?role=1').then(function (d) {
-        A.toast(d.role === 'taken' ? 'Usunięto – ranga 🎬 Media zabrana.' : 'Usunięto z Media.');
+        A.toast(d.role === 'taken' ? 'Usunięto – ranga 🎬 Streamer / Media zabrana.' : 'Usunięto z Media.');
         if (state.editing === c.id) reset();
         draw(d);
       });
@@ -220,62 +235,12 @@
   $('media-terms').addEventListener('change', sayTerms);
 
   // ── The form ──
-  function pick(m) {
-    state.pick = m;
-    $('media-chosen').hidden = !m;
-    $('media-searchbox').hidden = Boolean(m);
-    results(null);
-    if (!m) { $('media-search').value = ''; return; }
-    $('media-chosen-name').textContent = m.name || m.id;
-    $('media-chosen-user').textContent = m.username ? '@' + m.username : 'ID ' + m.id;
-    var img = $('media-chosen-avatar');
-    img.src = m.avatar || NO_AVATAR;
-  }
-  function results(list, query) {
-    var box = $('media-results');
-    box.textContent = '';
-    state.hits = list || [];
-    state.on = -1;
-    $('media-search').setAttribute('aria-expanded', list ? 'true' : 'false');
-    box.hidden = !list;
-    if (!list) return;
-    if (!list.length) { box.appendChild(el('div', { class: 'creator-empty', text: 'Nikogo o nicku „' + query + '” na serwerze. Sprawdź pisownię – albo wklej ID konta.' })); return; }
-    list.forEach(function (m, i) {
-      box.appendChild(el('button', { class: 'creator-hit', type: 'button', role: 'option', id: 'media-hit-' + i, onclick: function () { pick(m); } }, [
-        avatar(m.avatar), el('span', { class: 'creator-who' }, [el('b', { text: m.name || m.id }), el('span', { class: 'muted small', text: m.username ? '@' + m.username : 'ID ' + m.id })]),
-      ]));
-    });
-  }
-  function move(step) {
-    var hits = $('media-results').querySelectorAll('.creator-hit');
-    if (!hits.length) return;
-    state.on = (state.on + step + hits.length) % hits.length;
-    hits.forEach(function (h, i) { h.classList.toggle('on', i === state.on); });
-    $('media-search').setAttribute('aria-activedescendant', hits[state.on].id);
-  }
-  $('media-search').addEventListener('input', function () {
-    var q = $('media-search').value.trim().replace(/^@/, '');
-    clearTimeout(state.timer);
-    if (q.length < 2) { results(null); return; }
-    state.timer = setTimeout(function () {
-      var asked = ++state.asked;
-      A.api('GET', 'media/members?q=' + encodeURIComponent(q)).then(function (r) {
-        if (asked === state.asked && $('media-search').value.trim().replace(/^@/, '') === q) results(r.members || [], q);
-      }).catch(function (err) { if (asked === state.asked) { results(null); A.toast(err.message, true); } });
-    }, 220);
-  });
-  $('media-search').addEventListener('keydown', function (event) {
-    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') { event.preventDefault(); move(event.key === 'ArrowDown' ? 1 : -1); }
-    else if (event.key === 'Enter' && !$('media-results').hidden && state.hits.length) { event.preventDefault(); pick(state.hits[Math.max(0, state.on)]); }
-    else if (event.key === 'Escape') results(null);
-  });
-  $('media-search').addEventListener('blur', function () { setTimeout(function () { if (!document.activeElement || !document.activeElement.classList.contains('creator-hit')) results(null); }, 150); });
-  $('media-chosen-clear').addEventListener('click', function () { pick(null); $('media-search').focus(); });
+  var member = A.memberPicker('media');
 
   function edit(c) {
     state.editing = c.id;
-    pick({ id: c.id, name: c.name, username: null, avatar: c.avatar });
-    $('media-chosen-clear').hidden = true; // the account of a creator being edited stays (remove and add again to move it)
+    member.set({ id: c.id, name: c.name, username: null, avatar: c.avatar });
+    member.lock(true); // the account of a creator being edited stays (remove and add again to move it)
     $('media-mc').value = c.mc || '';
     $('media-note').value = c.note || '';
     PLATFORMS.forEach(function (k) { $('media-acc-' + k).value = c.accounts && c.accounts[k] ? '@' + c.accounts[k] : ''; });
@@ -294,8 +259,8 @@
     $('media-form').reset();
     $('media-role').checked = true;
     fillTerms(null);
-    pick(null);
-    $('media-chosen-clear').hidden = false;
+    member.set(null);
+    member.lock(false);
     $('media-form-title').textContent = 'Nowy twórca Media';
     $('media-save').textContent = 'Zapisz twórcę';
     $('media-cancel').hidden = true;
@@ -306,12 +271,12 @@
     event.preventDefault();
     var err = $('media-error');
     err.hidden = true;
-    if (!state.pick) { err.textContent = 'Wybierz konto Discord twórcy – wpisz jego nick i kliknij go na liście.'; err.hidden = false; $('media-search').focus(); return; }
+    if (!member.get()) { err.textContent = 'Wybierz konto Discord twórcy – wpisz jego nick i kliknij go na liście.'; err.hidden = false; $('media-search').focus(); return; }
     var accounts = {};
     PLATFORMS.forEach(function (k) { var v = $('media-acc-' + k).value.trim(); if (v) accounts[k] = v; });
-    var body = { discord: state.pick.id, mc: $('media-mc').value.trim(), accounts: accounts, note: $('media-note').value.trim(), role: $('media-role').checked, terms: readTerms(), tell: $('media-tell').checked };
+    var body = { discord: member.get().id, mc: $('media-mc').value.trim(), accounts: accounts, note: $('media-note').value.trim(), role: $('media-role').checked, terms: readTerms(), tell: $('media-tell').checked };
     A.busy($('media-form'), A.api('POST', 'media/creators', body)).then(function (d) {
-      var role = { given: ' Dostał(a) rangę 🎬 Media.', missing: ' Rangi 🎬 Media jeszcze nie ma na serwerze.', none: ' Tej osoby nie ma na serwerze – rangi nie dało się dać.', failed: ' Nie udało się dać rangi 🎬 Media – sprawdź uprawnienia bota.' }[d.role] || '';
+      var role = { given: ' Dostał(a) rangę 🎬 Streamer / Media.', missing: ' Rangi 🎬 Streamer / Media jeszcze nie ma na serwerze.', none: ' Tej osoby nie ma na serwerze – rangi nie dało się dać.', failed: ' Nie udało się dać rangi 🎬 Streamer / Media – sprawdź uprawnienia bota.' }[d.role] || '';
       var told = { sent: ' Napisałem na priv, co dostaje.', closed: ' Ma zamknięte priv – wiadomość nie doszła.' }[d.told] || '';
       A.toast((d.added ? 'Twórca dodany.' : 'Zapisano zmiany.') + role + told, d.role === 'failed' || d.role === 'none' || d.told === 'closed');
       reset();

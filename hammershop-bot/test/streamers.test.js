@@ -139,7 +139,7 @@ test('a stream starts: one post on the partner\'s channel with the title, the ga
   assert.deepEqual(p.streamer.live, {});
 });
 
-test('a streamer of our own (the kind „streamer”, a channel under 🎥 STREAMERZY and no Discord server of their own): the live post lands on their channel and goes when the stream ends', async () => {
+test('a streamer of our own (the kind „streamer”, a channel under 🎬 MEDIA and no Discord server of their own): the live post lands on their channel and goes when the stream ends', async () => {
   const own = await guild.channels.create({ name: 'streamik' });
   const p = {
     id: 's1',

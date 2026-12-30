@@ -3,9 +3,9 @@
 // Partnerships on the Hammer Launcher server: the 🤝 PARTNERSTWA category (/build, /build only:update, made by the
 // feature itself), the admin panel's „Partnerstwa” tab – a partner's Discord server gets a channel with a card, its
 // Minecraft server goes to the launcher's featured list – the logo upload, the announcements, and the website's
-// „Partnerzy” page. And the streamers: the 🎥 STREAMERZY category right above it (both under 💬 SPOŁECZNOŚĆ – moved there
+// „Partnerzy” page. And the streamers: the 🎬 MEDIA category right above it (both under 💬 SPOŁECZNOŚĆ – moved there
 // once on a server built before, src/features/layoutsync.js), a channel per streamer (the kind
-// „Streamer”: stream channels required, their own Discord and Minecraft server optional), the kind change that moves
+// „Streamer / Media”: stream channels required, their own Discord and Minecraft server optional), the kind change that moves
 // the channel between the two categories, the two lists counted apart, the page's section „Streamerzy”. The partners here
 // have „Własny kanał” ticked (`api` adds it) – the posts on the forums, what everybody gets without it, are in
 // partner-forum.test.js. Over real HTTP
@@ -63,7 +63,7 @@ test.before(async () => {
   webStore.load();
   site = createWebServer({
     catalog: website.catalog, info: () => ({ invite: 'https://discord.gg/hammerlauncher' }), onLogin: website.onLogin, isMember: website.isMember, currency: () => 'pln',
-    featured: website.featuredForLauncher, level: website.panelLevel, log: website.panelLog, featuredAdmin: website.panelFeatured, announcements: website.panelAnnouncements, partners: website.panelPartners,
+    featured: website.featuredForLauncher, level: website.panelLevel, log: website.panelLog, featuredAdmin: website.panelFeatured, announcements: website.panelAnnouncements, partners: website.panelPartners, media: website.panelMedia,
   });
   await new Promise((r) => site.listen(0, '127.0.0.1', r));
   site.unref();
@@ -128,8 +128,8 @@ function categoryOrder(g = guild) {
   const keyOf = Object.fromEntries(Object.entries(db.build(g.id).categories).map(([key, id]) => [id, key]));
   return [...g.channels.cache.values()].filter((c) => c.type === ChannelType.GuildCategory).sort((a, b) => a.position - b.position || (BigInt(a.id) < BigInt(b.id) ? -1 : 1)).map((c) => keyOf[c.id] ?? c.name);
 }
-const streamersCategory = () => guild.channels.cache.get(db.build(guild.id).categories.catStreamers);
-const ORDER = ['catStats', 'catWelcome', 'catLauncher', 'catPartner', 'catSupport', 'catCommunity', 'catMedia', 'catStreamers', 'catPartnerships', 'catStaff', 'catLogs', 'catTickets', 'catClosed'];
+const streamersCategory = () => guild.channels.cache.get(db.build(guild.id).categories.catMedia);
+const ORDER = ['catStats', 'catWelcome', 'catLauncher', 'catPartner', 'catSupport', 'catCommunity', 'catMedia', 'catPartnerships', 'catStaff', 'catLogs', 'catTickets', 'catClosed'];
 
 /** A PNG of any size (a real one – zlib and CRCs). */
 function png(width, height) {
@@ -161,7 +161,7 @@ const cleanUp = async () => {
   for (const p of [...partners.list(guild.id)]) await partners.remove(guild, p.id);
 };
 
-test('/build: 🤝 PARTNERSTWA under 💬 SPOŁECZNOŚĆ, right after 🎥 STREAMERZY – #o-partnerstwach in it, read-only for members, the team and the bot write', () => {
+test('/build: 🤝 PARTNERSTWA under 💬 SPOŁECZNOŚĆ, right after 🎬 MEDIA – #o-partnerstwach in it, read-only for members, the team and the bot write', () => {
   assert.deepEqual(CATEGORIES.map((c) => c.key), ORDER);
   assert.deepEqual(categoryOrder(), ORDER);
   const cat = category();
@@ -197,7 +197,7 @@ test('/build only:update on a server built before partnerships: the category and
   const { partnerships: _ch, ...channels } = b.channels;
   const { partnerships: _p, ...posts } = b.posts;
   db.setBuild(g.id, { ...b, categories, channels, posts });
-  assert.deepEqual(categoryOrder(g).slice(5, 9), ['catCommunity', 'catMedia', 'catStreamers', 'catStaff']);
+  assert.deepEqual(categoryOrder(g).slice(5, 9), ['catCommunity', 'catMedia', 'catStaff', 'catLogs']);
   const run = async () => {
     const i = createInteraction({ guild: g, member: g.members.cache.get(g.ownerId) ?? g.addMember(g.ownerId), kind: 'command', commandName: 'build', options: { only: 'update' } });
     await handle(i, commands);
@@ -206,7 +206,7 @@ test('/build only:update on a server built before partnerships: the category and
   const out = await run();
   assert.match(out, /Serwer zaktualizowany/);
   assert.match(out, /PARTNERSTWA/);
-  assert.deepEqual(categoryOrder(g), ORDER, 'Discord puts a new category at the bottom – the bot moves it under STREAMERZY');
+  assert.deepEqual(categoryOrder(g), ORDER, 'Discord puts a new category at the bottom – the bot moves it under MEDIA');
   const info = g.channels.cache.get(db.build(g.id).channels.partnerships);
   assert.equal(info.parentId, db.build(g.id).categories.catPartnerships);
   assert.match(text(info), /Jak zostać partnerem\?/);
@@ -231,7 +231,7 @@ test('who may manage partners: the owner and admins, only from the panel – mem
   };
   await wrong({ name: '  ' }, 'Wpisz nazwę partnera.');
   await wrong({ name: 'x'.repeat(41) }, 'Nazwa może mieć najwyżej 40 znaków (teraz 41).');
-  await wrong({ kind: 'facebook' }, 'Wybierz rodzaj współpracy: Discord, Minecraft, Discord + Minecraft albo Streamer.');
+  await wrong({ kind: 'facebook' }, 'Wybierz rodzaj współpracy: Discord, Minecraft, Discord + Minecraft albo Streamer / Media.');
   await wrong({ description: '' }, 'Napisz kilka słów o partnerze – opis pokaże się na karcie.');
   await wrong({ description: 'x'.repeat(2001) }, 'Opis może mieć najwyżej 2000 znaków (teraz 2001).');
   await wrong({ address: '' }, 'Wpisz adres serwera Minecraft partnera, np. mc.partner.pl.');
@@ -576,51 +576,53 @@ test('🎥 Streamer: an add-on to Discord (Discord + Streamer, Discord + Minecra
   }
 });
 
-// ───────────── 🎥 Streamers: a category of their own, a channel per streamer ─────────────
+// ───────────── 🎥 Streamers: 🎬 MEDIA, together with the films (30 December) ─────────────
 const childrenOf = (cat) => guild.channels.cache.filter((c) => c.parentId === cat.id).map((c) => c.id);
 const labelsOf = (card) => [...JSON.stringify(card.components.map((c) => c.toJSON())).matchAll(/"label":"([^"]+)"/g)].map((m) => m[1]);
 
-test('/build: 🎥 STREAMERZY right under 💬 SPOŁECZNOŚĆ, above 🤝 PARTNERSTWA – #o-streamerach in it, read-only: who the streamers are, the „🔴 na żywo” note, how to become one; /build only:update adds both – once', async () => {
+test('/build: 🎬 MEDIA right under 💬 SPOŁECZNOŚĆ, above 🤝 PARTNERSTWA – #zostań-media, the streamers\' forum, #filmy-media; the first says what a streamer gets; /build only:update adds them – once', async () => {
   const cat = streamersCategory();
-  assert.equal(cat.name, '〔 🎥 STREAMERZY 〕');
-  assert.deepEqual(categoryOrder().slice(5, 10), ['catCommunity', 'catMedia', 'catStreamers', 'catPartnerships', 'catStaff']);
-  const info = channel('streamers');
-  assert.equal(info.parentId, cat.id);
-  assert.equal(info.name, '🎬┃ᴏ-ꜱᴛʀᴇᴀᴍᴇʀᴀᴄʜ');
-  assert.equal(info.topic, 'Nasi streamerzy – i jak zostać jednym z nich. Ping o nowym streamerze: rola Ping partnerski na #role.');
-  assert.deepEqual(childrenOf(cat), [info.id, channel('streamersForum').id], 'the forum under it, nothing else before the first streamer');
+  assert.equal(cat.name, '〔 🎬 MEDIA 〕');
+  assert.deepEqual(categoryOrder().slice(5, 9), ['catCommunity', 'catMedia', 'catPartnerships', 'catStaff']);
+  const info = channel('media');
+  const inOrder = (g, c) => [...g.channels.cache.values()].filter((x) => x.parentId === c.id).sort((x, y) => x.position - y.position).map((x) => x.id);
+  assert.deepEqual(inOrder(guild, cat), [info.id, channel('streamersForum').id, channel('mediaVideos').id], 'the owner\'s order: zostań-media, streamerzy, filmy-media');
+  assert.equal(db.build(guild.id).channels.streamers, undefined, 'no #o-streamerach any more');
   const post = text(info);
-  assert.match(post, /^# 🎥 Streamerzy\nTwórcy, u których zobaczysz \*\*Hammer Launcher\*\* na żywo\. Każdy streamer ma swój post na <#\d+>: linki do streamów/);
-  assert.match(post, /### 🔴 Na żywo\n> Gdy streamer zacznie stream na Twitchu, YouTubie, Kicku albo TikToku, w jego poście pojawi się informacja \*\*„🔴 na żywo”\*\*/);
-  // one ping about a new streamer, in their post – the role, never @everyone
+  assert.match(post, /^# 🎬 Streamer \/ Media\nNagrywasz filmy o Minecrafcie \*\*albo streamujesz\*\*\? To u nas jedna ranga\./);
+  assert.match(post, /\*\*Streamy liczą się tak samo jak filmy\*\*/);
+  assert.match(post, new RegExp(`Jak dołączyć\\?\\n> \\*\\*1\\.\\*\\* Otwórz ticket \\*\\*🎬 Streamer / Media\\*\\* na <#${channel('tickets').id}>[\\s\\S]*rangę <@&${db.roleId(guild.id, 'media')}>`));
+  // the second card: the post on the forum, „🔴 na żywo”, their own server, one ping about a new streamer – the role, never @everyone
+  assert.match(post, new RegExp(`# 🔴 Streamujesz\\? Masz u nas swój post\\nKażdy streamer ma post na <#${channel('streamersForum').id}>: linki do streamów`));
+  assert.match(post, /### 🔴 Na żywo\n> Gdy zaczniesz stream na Twitchu, YouTubie, Kicku albo TikToku, w Twoim poście pojawi się \*\*„🔴 na żywo”\*\*/);
   assert.match(post, new RegExp(`> Gdy dołączy nowy streamer – i gdy podbijemy jego post – bot pinguje w nim rolę <@&${db.roleId(guild.id, 'pingPartners')}> – \\*\\*nigdy @everyone\\*\\*\\. Chcesz te pingi\\? Wybierz rolę na <#${channel('roles').id}>`));
-  assert.match(post, new RegExp(`Jak zostać streamerem\\?\\n> \\*\\*1\\.\\*\\* Napisz do nas – ticketem \\*\\*🤝 Partnerstwo\\*\\* na <#${channel('tickets').id}>[\\s\\S]*rangę <@&${db.roleId(guild.id, 'streamer')}>[\\s\\S]*ogłaszamy na <#${channel('announcements').id}>`));
-  // With the website's address set: the contact form (topic „Współpraca”) and the page's section.
+  assert.match(post, new RegExp(`ogłaszamy na <#${channel('announcements').id}>`));
+  // With the website's address set: the page's section.
   const { postsFor } = require('../src/builder/content.launcher');
   const x = { guild, ch: (k) => `<#${db.channelId(guild.id, k)}>`, link: () => null, url: () => null, role: (k, fallback) => fallback, E: () => '•', icon: null, brand: 'Hammer Launcher' };
-  const withSite = postsFor('streamers', x, null)[0].payload;
-  assert.match(textOf(withSite), /przez formularz kontaktowy na stronie \(temat \*\*Współpraca\*\*\) albo ticketem/);
-  assert.ok(JSON.stringify(withSite.components.map((c) => c.toJSON())).includes(`"url":"${base}/partnerzy#streamerzy"`));
+  const [, streams] = postsFor('media', x, null);
+  assert.ok(JSON.stringify(streams.payload.components.map((c) => c.toJSON())).includes(`"url":"${base}/partnerzy#streamerzy"`));
   const member = guild.members.cache.get(MEMBER.id);
   const support = guild.addMember('200000000000000404', [db.roleId(guild.id, 'member'), db.roleId(guild.id, 'support')]);
   assert.equal(info.permissionsFor(member).has(PermissionFlagsBits.ViewChannel), true, 'members read');
   assert.equal(info.permissionsFor(member).has(PermissionFlagsBits.SendMessages), false, 'members do not write');
   assert.equal(info.permissionsFor(support).has(PermissionFlagsBits.SendMessages), true, 'Support writes');
-  // The channel guide in #informacje and the staff guide name it.
-  assert.match(text(channel('information')), new RegExp(`### 🎥 Streamerzy\\n> <#${info.id}> – nasi streamerzy i jak zostać jednym z nich`));
-  assert.match(text(channel('staffChat')), /rodzaj \*\*Streamer\*\* – post na forum streamerów[^\n]*duży serwer: zaznacz \*\*Własny kanał\*\*/);
+  // The channel guide in #informacje and the staff guide name them; #o-partnerstwach sends a streamer there.
+  assert.match(text(channel('information')), new RegExp(`### 🎬 Media\\n> <#${info.id}> – nagrywasz albo streamujesz\\? Zobacz, co za to dostajesz\\n> <#${channel('streamersForum').id}> – nasi streamerzy i kto jest teraz na żywo\\n> <#${channel('mediaVideos').id}> – filmy i streamy naszych twórców`));
+  assert.match(text(channel('staffChat')), /rodzaj \*\*Streamer \/ Media\*\* – post na forum streamerów[^\n]*duży serwer: zaznacz \*\*Własny kanał\*\*/);
+  assert.match(text(channel('partnerships')), new RegExp(`Streamujesz albo nagrywasz filmy\\?\\*\\* To ranga <@&${db.roleId(guild.id, 'media')}> – co dostajesz i jak dołączyć, przeczytasz na <#${info.id}>`));
 
-  // A server built before the streamers: /build only:update puts the category in its place, with the channel and its post.
+  // A server without them: /build only:update puts the category in its place, with the channels and their posts.
   const g = new FakeGuild({ ownerId: OWNER.id });
   await buildServer({ guild: g, mode: 'add', invokerId: g.ownerId });
   const b = db.build(g.id);
-  await g.channels.cache.get(b.channels.streamers).delete();
-  await g.channels.cache.get(b.categories.catStreamers).delete();
-  const { catStreamers: _c, ...categories } = b.categories;
-  const { streamers: _ch, ...channels } = b.channels;
-  const { streamers: _p, ...posts } = b.posts;
-  db.setBuild(g.id, { ...b, categories, channels, posts });
-  assert.deepEqual(categoryOrder(g).slice(5, 9), ['catCommunity', 'catMedia', 'catPartnerships', 'catStaff']);
+  const mine = ['media', 'streamersForum', 'mediaVideos'];
+  for (const key of mine) await g.channels.cache.get(b.channels[key]).delete();
+  await g.channels.cache.get(b.categories.catMedia).delete();
+  const { catMedia: _c, ...categories } = b.categories;
+  const without = (o) => Object.fromEntries(Object.entries(o).filter(([k]) => !mine.includes(k)));
+  db.setBuild(g.id, { ...b, categories, channels: without(b.channels), posts: without(b.posts) });
+  assert.deepEqual(categoryOrder(g).slice(5, 8), ['catCommunity', 'catPartnerships', 'catStaff']);
   const run = async () => {
     const i = createInteraction({ guild: g, member: g.members.cache.get(g.ownerId) ?? g.addMember(g.ownerId), kind: 'command', commandName: 'build', options: { only: 'update' } });
     await handle(i, commands);
@@ -628,31 +630,25 @@ test('/build: 🎥 STREAMERZY right under 💬 SPOŁECZNOŚĆ, above 🤝 PARTNE
   };
   const out = await run();
   assert.match(out, /Serwer zaktualizowany/);
-  assert.match(out, /STREAMERZY/);
+  assert.match(out, /MEDIA/);
   assert.deepEqual(categoryOrder(g), ORDER, 'the new category goes right under SPOŁECZNOŚĆ, above PARTNERSTWA');
-  const made = g.channels.cache.get(db.build(g.id).channels.streamers);
-  assert.equal(made.parentId, db.build(g.id).categories.catStreamers);
-  assert.match(text(made), /Jak zostać streamerem\?/);
+  const now = () => db.build(g.id).channels;
+  const newCat = g.channels.cache.get(db.build(g.id).categories.catMedia);
+  assert.deepEqual(inOrder(g, newCat), mine.map((key) => now()[key]));
+  assert.match(text(g.channels.cache.get(now().media)), /Jak dołączyć\?/);
   assert.match(await run(), /nic – serwer ma już wszystkie kanały i role/);
 
-  // The other way round – the first streamer came before /build only:update (the feature made the category itself):
-  // the update adds #o-streamerach above the streamer's channel and leaves that channel alone.
-  await made.delete();
-  const { streamers: _gone, ...left } = db.build(g.id).channels;
-  db.setBuild(g.id, { ...db.build(g.id), channels: left });
+  // „Własny kanał”: under the three, and the update leaves it alone.
   const { partner } = await partners.add(g, streamer({ ownChannel: true }), OWNER.id);
   const own = g.channels.cache.get(partner.discord.channelId);
-  assert.equal(own.parentId, db.build(g.id).categories.catStreamers);
-  assert.match(await run(), /Serwer zaktualizowany/);
-  const again = g.channels.cache.get(db.build(g.id).channels.streamers);
-  assert.equal(again.parentId, own.parentId);
-  assert.equal(again.position, 0, 'the info channel is put first in the category');
+  assert.equal(inOrder(g, newCat).at(-1), own.id, 'under #filmy-media');
+  await run();
   assert.ok(g.channels.cache.has(own.id), 'the streamer\'s channel is not in the layout – the update leaves it');
   assert.equal(own.messageList.length, 2, 'the card and the ping');
   await partners.remove(g, partner.id);
 });
 
-test('a streamer with only a Twitch channel: a read-only channel 🎥┃nick under 🎥 STREAMERZY with a card that says „Streamer” – no invite, no server in the launcher; the panel lists it with where its channel is', async () => {
+test('a streamer with only a Twitch channel: a read-only channel 🎥┃nick under 🎬 MEDIA with a card that says „Streamer / Media” – no invite, no server in the launcher; the panel lists it with where its channel is', async () => {
   const before = { featured: featured.list(guild.id).length, partners: childrenOf(category()).length };
   const res = await add(streamer());
   assert.equal(res.status, 200, JSON.stringify(res.body));
@@ -665,7 +661,7 @@ test('a streamer with only a Twitch channel: a read-only channel 🎥┃nick und
   assert.ok(channelId && messageId && Number.isInteger(look));
   assert.deepEqual([p.streamer.twitch, p.streamer.youtube, p.streamer.kick, p.streamer.tiktok], ['streamik', null, null, null]);
   const ch = guild.channels.cache.get(channelId);
-  assert.equal(ch.parentId, streamersCategory().id, 'under 🎥 STREAMERZY');
+  assert.equal(ch.parentId, streamersCategory().id, 'under 🎬 MEDIA');
   assert.equal(childrenOf(category()).length, before.partners, 'nothing new under 🤝 PARTNERSTWA');
   assert.equal(ch.name, '🎥┃ꜱᴛʀᴇᴀᴍɪᴋ', 'the server\'s channel style, with 🎥');
   assert.equal(ch.topic, 'Streamer Hammer Launcher – Streamuje survival i budowanie – wieczorami, prawie codziennie.');
@@ -678,7 +674,7 @@ test('a streamer with only a Twitch channel: a read-only channel 🎥┃nick und
   const card = ch.messageList[0].body;
   assert.equal(ch.messageList[0].id, messageId);
   const words = textOf(card);
-  assert.match(words, /^# 🎥 Streamik\nStreamuje survival i budowanie – wieczorami, prawie codziennie\.[\s\S]*> 🎥 \*\*Streamy:\*\* \[Twitch\]\(https:\/\/www\.twitch\.tv\/streamik\)[\s\S]*-# Streamer Hammer Launcher · z nami od <t:\d+:D>/);
+  assert.match(words, /^# 🎥 Streamik\nStreamuje survival i budowanie – wieczorami, prawie codziennie\.[\s\S]*> 🎥 \*\*Streamy:\*\* \[Twitch\]\(https:\/\/www\.twitch\.tv\/streamik\)[\s\S]*-# Streamer \/ Media Hammer Launcher · z nami od <t:\d+:D>/);
   assert.doesNotMatch(words, /Serwer Discord|Serwer Minecraft|na serwerze Discord|partner Hammer Launcher|Polecanych serwerach/, 'only what the streamer has');
   assert.deepEqual(labelsOf(card), ['Twitch'], 'a button to the stream – no „Dołącz do serwera” without an invite');
   assert.ok(JSON.stringify(card.components.map((c) => c.toJSON())).includes('"url":"https://www.twitch.tv/streamik"'));
@@ -688,15 +684,15 @@ test('a streamer with only a Twitch channel: a read-only channel 🎥┃nick und
   // The panel's journal files a streamer's lines under the same tab as the partners'.
   const { areaOf } = require('../src/web/activity');
   assert.deepEqual(['🎥 Nowy streamer: **Streamik**', '🎥 Zmieniono streamera: **Streamik**', '🎥 Usunięto streamera **Streamik**', '🤝 Nowe partnerstwo: **Kraina** (Discord)'].map(areaOf), ['partners', 'partners', 'partners', 'partners']);
-  // The panel's list: „Streamer”, the channel and the category it sits in; both lists counted.
+  // The panel's list: „Streamer / Media”, the channel and the category it sits in; both lists counted.
   const list = await api('GET', 'partners');
   const row = list.body.partners[0];
-  assert.deepEqual([row.name, row.kind, row.kindLabel, row.discord.invite, row.discord.guildName, row.discord.memberCount, row.minecraft], ['Streamik', 'streamer', 'Streamer', null, null, null, null]);
-  assert.deepEqual(row.discord.channel, { id: ch.id, name: ch.name, url: `https://discord.com/channels/${guild.id}/${ch.id}`, category: '〔 🎥 STREAMERZY 〕', post: false });
+  assert.deepEqual([row.name, row.kind, row.kindLabel, row.discord.invite, row.discord.guildName, row.discord.memberCount, row.minecraft], ['Streamik', 'streamer', 'Streamer / Media', null, null, null, null]);
+  assert.deepEqual(row.discord.channel, { id: ch.id, name: ch.name, url: `https://discord.com/channels/${guild.id}/${ch.id}`, category: '〔 🎬 MEDIA 〕', post: false });
   assert.deepEqual(row.streamer.links.map((l) => l.url), ['https://www.twitch.tv/streamik']);
   const info = list.body.info;
   assert.deepEqual([info.category.id, info.count, info.max], [category().id, 0, partners.MAX_PARTNERS], 'no partner');
-  assert.deepEqual(info.streamers, { category: { id: streamersCategory().id, name: '〔 🎥 STREAMERZY 〕' }, forum: { id: channel('streamersForum').id, name: channel('streamersForum').name }, count: 1, max: partners.MAX_STREAMERS }, 'one streamer');
+  assert.deepEqual(info.streamers, { category: { id: streamersCategory().id, name: '〔 🎬 MEDIA 〕' }, forum: { id: channel('streamersForum').id, name: channel('streamersForum').name }, count: 1, max: partners.MAX_STREAMERS }, 'one streamer');
   // The form's checks speak of a streamer: a stream channel is the one thing they must have.
   const wrong = async (fields, message) => {
     const r = await add(streamer({ name: 'Inny Streamer', ...fields }));
@@ -710,7 +706,7 @@ test('a streamer with only a Twitch channel: a read-only channel 🎥┃nick und
   await wrong({ invite: 'https://discord.gg/nie-ma-takiego' }, 'To zaproszenie nie działa – wygasło albo zostało usunięte. Poproś streamera o nowe, bezterminowe zaproszenie (przy tworzeniu zaproszenia: „Wygasa po: Nigdy”).');
   await wrong({ name: 'streamik' }, 'Streamer o nazwie „Streamik” jest już na liście – wybierz inną nazwę albo edytuj tamtego streamera.');
   assert.equal(partners.list(guild.id).length, 1, 'nothing kept from the refused forms');
-  assert.equal(childrenOf(streamersCategory()).length, 3, '#o-streamerach, the forum and the one streamer – no channel left behind');
+  assert.equal(childrenOf(streamersCategory()).length, 4, '#zostań-media, the forum, #filmy-media and the one streamer – no channel left behind');
   // Taking the streamer off removes the channel.
   const gone = await api('DELETE', `partners/${p.id}`);
   assert.deepEqual([gone.status, gone.body], [200, { ok: true, announced: null }]);
@@ -725,14 +721,14 @@ test('a streamer with a Discord server and a Minecraft server of their own: both
   const p = partners.list(guild.id)[0];
   assert.deepEqual([p.kind, p.discord.invite, p.discord.code, p.discord.guildName, p.discord.memberCount], ['streamer', invite.url, invite.code, 'Ekipa Streamika', 842]);
   const ch = guild.channels.cache.get(p.discord.channelId);
-  assert.equal(ch.parentId, streamersCategory().id, 'a streamer\'s channel is under 🎥 STREAMERZY also with a server of their own');
+  assert.equal(ch.parentId, streamersCategory().id, 'a streamer\'s channel is under 🎬 MEDIA also with a server of their own');
   assert.equal(ch.name, '🎥┃ꜱᴛʀᴇᴀᴍɪᴋ');
   const card = ch.messageList[0].body;
   const words = textOf(card);
   // The streams first, then their Discord server by its own name with the people, then the Minecraft address.
   assert.match(words, /> 🎥 \*\*Streamy:\*\* \[Twitch\]\(https:\/\/www\.twitch\.tv\/streamik\) · \[YouTube\]\(https:\/\/www\.youtube\.com\/@streamik\)\n> \S+ \*\*Serwer Discord:\*\* Ekipa Streamika · 842 osoby\n> 🎮 \*\*Serwer Minecraft:\*\* `mc\.streamik\.pl` · 1\.21\.4 – 26\.3 · Fabric\n/);
   assert.match(words, /znajdziesz też w Hammer Launcherze, w „Polecanych serwerach”/);
-  assert.match(words, /-# Streamer Hammer Launcher · z nami od <t:\d+:D>/);
+  assert.match(words, /-# Streamer \/ Media Hammer Launcher · z nami od <t:\d+:D>/);
   assert.deepEqual(labelsOf(card), ['Twitch', 'YouTube', 'Dołącz do serwera'], 'the streams, then the invite');
   const json = JSON.stringify(card.components.map((c) => c.toJSON()));
   assert.ok(json.includes(`"url":"${invite.url}"`));
@@ -743,7 +739,7 @@ test('a streamer with a Discord server and a Minecraft server of their own: both
   assert.deepEqual(p.minecraft.tags, ['survival'], 'kept without the tag the bot adds');
   assert.ok(JSON.stringify((await call('GET', '/api/launcher/featured', { who: null })).body).includes('"address":"mc.streamik.pl"'));
   const row = (await api('GET', 'partners')).body.partners[0];
-  assert.deepEqual([row.kindLabel, row.discord.invite, row.discord.guildName, row.discord.memberCount, row.minecraft.address, row.minecraft.featured], ['Streamer', invite.url, 'Ekipa Streamika', 842, 'mc.streamik.pl', true]);
+  assert.deepEqual([row.kindLabel, row.discord.invite, row.discord.guildName, row.discord.memberCount, row.minecraft.address, row.minecraft.featured], ['Streamer / Media', invite.url, 'Ekipa Streamika', 842, 'mc.streamik.pl', true]);
   // Their Discord server cannot be someone else's too, and a dead invite is said about a streamer.
   const again = await add(discordPartner({ name: 'Inna nazwa', invite: invite.url }));
   assert.deepEqual([again.status, again.body.error], [400, 'Serwer Discord z tego zaproszenia jest już na liście – to serwer streamera „Streamik”.']);
@@ -774,23 +770,23 @@ test('a streamer with a Discord server and a Minecraft server of their own: both
   await cleanUp();
 });
 
-test('the streamer feature makes 🎥 STREAMERZY itself when the server has none – right under 🤝 PARTNERSTWA', async () => {
+test('the streamer feature makes 🎬 MEDIA itself when the server has none – right above 🤝 PARTNERSTWA', async () => {
   const b = db.build(guild.id);
-  const info = channel('streamers');
-  await info.setParent(null);
+  const inside = ['media', 'streamersForum', 'mediaVideos'].map(channel);
+  for (const c of inside) await c.setParent(null);
   await streamersCategory().delete();
-  assert.equal(categoryOrder().includes('catStreamers'), false);
+  assert.equal(categoryOrder().includes('catMedia'), false);
   assert.equal((await api('GET', 'partners')).body.info.streamers.category, null, 'the tab says the category is not there yet');
   const res = await add(streamer({ name: 'Pierwszy Streamer' }));
   assert.equal(res.status, 200, JSON.stringify(res.body));
   assert.deepEqual(categoryOrder(), ORDER, 'in its place, not at the bottom of the server');
-  assert.notEqual(db.build(guild.id).categories.catStreamers, b.categories.catStreamers);
-  assert.equal(streamersCategory().name, '〔 🎥 STREAMERZY 〕');
+  assert.notEqual(db.build(guild.id).categories.catMedia, b.categories.catMedia);
+  assert.equal(streamersCategory().name, '〔 🎬 MEDIA 〕');
   assert.equal(db.build(guild.id).categories.catPartnerships, b.categories.catPartnerships, 'the partners\' category is left alone');
   const ch = guild.channels.cache.get(partners.find(guild.id, 'pierwszy-streamer').discord.channelId);
   assert.equal(ch.parentId, streamersCategory().id);
   assert.equal(ch.permissionsFor(guild.members.cache.get(MEMBER.id)).has(PermissionFlagsBits.SendMessages), false, 'read-only there too');
-  await info.setParent(streamersCategory().id);
+  for (const c of inside) await c.setParent(streamersCategory().id);
   await cleanUp();
 });
 
@@ -812,7 +808,7 @@ test('changing the kind between a partner and a streamer moves the channel to th
     moves.push([id, options]);
     return setParent.call(this, id, options);
   };
-  // Partner → streamer: the invite kept (their own server now), the channel under 🎥 STREAMERZY as 🎥┃zmienny.
+  // Partner → streamer: the invite kept (their own server now), the channel under 🎬 MEDIA as 🎥┃zmienny.
   const toStreamer = await api('PUT', `partners/${p.id}`, { body: streamer({ name: 'Zmienny', invite: invite.url, twitch: 'zmienny' }) });
   assert.equal(toStreamer.status, 200, JSON.stringify(toStreamer.body));
   assert.equal(toStreamer.body.warning, null);
@@ -825,8 +821,8 @@ test('changing the kind between a partner and a streamer moves the channel to th
   assert.equal(ch.permissionsFor(member).has(PermissionFlagsBits.SendMessages), false, 'still read-only');
   assert.equal(ch.topic, 'Streamer Hammer Launcher – Streamuje survival i budowanie – wieczorami, prawie codziennie.');
   assert.deepEqual([ch.messageList[0].id, ch.messageList.length], [cardId, 2], 'the card edited in place, no second ping');
-  assert.match(textOf(ch.messageList[0].body), /^# 🎥 Zmienny\n[\s\S]*\*\*Serwer Discord:\*\* Zmienny · 310 osób[\s\S]*-# Streamer Hammer Launcher · z nami od/);
-  assert.equal(toStreamer.body.partner.discord.channel.category, '〔 🎥 STREAMERZY 〕');
+  assert.match(textOf(ch.messageList[0].body), /^# 🎥 Zmienny\n[\s\S]*\*\*Serwer Discord:\*\* Zmienny · 310 osób[\s\S]*-# Streamer \/ Media Hammer Launcher · z nami od/);
+  assert.equal(toStreamer.body.partner.discord.channel.category, '〔 🎬 MEDIA 〕');
   assert.deepEqual(childrenOf(category()).includes(ch.id), false);
   // Saved again as a streamer: nothing moves.
   await api('PUT', `partners/${p.id}`, { body: streamer({ name: 'Zmienny', invite: invite.url, twitch: 'zmienny', description: 'Nowy opis.' }) });
@@ -859,7 +855,7 @@ test('changing the kind between a partner and a streamer moves the channel to th
   assert.equal(guild.channels.cache.has(ch.id), false, 'the channel is deleted');
   assert.deepEqual([p.kind, p.discord, p.streamer], ['minecraft', null, null]);
   assert.deepEqual(featured.find(guild.id, p.minecraft.featuredId).tags, ['partner', 'skyblock', 'ekonomia']);
-  // Minecraft → streamer with the same server: a new channel under 🎥 STREAMERZY, the launcher's entry now says „streamer”.
+  // Minecraft → streamer with the same server: a new channel under 🎬 MEDIA, the launcher's entry now says „streamer”.
   const fid = p.minecraft.featuredId;
   const fresh = await api('PUT', `partners/${p.id}`, { body: streamer({ name: 'Zmienny', twitch: 'zmienny', address: 'mc.zmienny.pl', tags: 'skyblock' }) });
   assert.equal(fresh.status, 200, JSON.stringify(fresh.body));
@@ -944,9 +940,9 @@ test('the „Partnerzy” page: streamers in a section „Streamerzy” of their
   await add(streamer({ name: 'Solo <b>', twitch: 'solo_gra' }));
   const list = partners.publicList(guild.id);
   assert.deepEqual(list.map((x) => [x.name, x.kind, x.kindLabel, x.invite, x.members, x.address]), [
-    ['Solo <b>', 'streamer', 'Streamer', null, null, null],
+    ['Solo <b>', 'streamer', 'Streamer / Media', null, null, null],
     ['Kraina Craftu', 'discord', 'Discord + Streamer', list[1].invite, 1532, null],
-    ['Streamik', 'streamer', 'Streamer', invite.url, 842, 'mc.streamik.pl'],
+    ['Streamik', 'streamer', 'Streamer / Media', invite.url, 842, 'mc.streamik.pl'],
   ]);
   assert.deepEqual(list[0].streams, [{ platform: 'twitch', label: 'Twitch', url: 'https://www.twitch.tv/solo_gra', live: false }]);
   assert.ok(!('addedBy' in list[0]), 'nothing about who added what');
@@ -1424,7 +1420,7 @@ test('the „Partnerzy” page in a real browser at 1366 and 390 px: no console 
   }
 });
 
-test('the tab in a real browser, the kind „Streamer”: the stream channels first and required, Discord and Minecraft „opcjonalnie”, the list says „Streamer” and where the channel is – also on a phone', { skip: !pw && 'Playwright is not installed' }, async () => {
+test('the tab in a real browser, the kind „Streamer”: the stream channels first and required, Discord and Minecraft „opcjonalnie”, the list says „Streamer / Media” and where the channel is – also on a phone', { skip: !pw && 'Playwright is not installed' }, async () => {
   const browser = await pw.chromium.launch(fs.existsSync('/opt/pw-browsers/chromium') ? { executablePath: '/opt/pw-browsers/chromium' } : {});
   const shots = process.env.HS_SHOTS;
   try {
@@ -1446,13 +1442,13 @@ test('the tab in a real browser, the kind „Streamer”: the stream channels fi
       await page.goto(`${base}/admin#partnerstwa`);
       await page.locator('#partner-list .partner-item').first().waitFor();
       assert.equal(await page.locator('#partner-count').textContent(), 'partnerzy: 1 · streamerzy: 0 · własny kanał: 1');
-      assert.deepEqual(await page.locator('#partner-kinds .ann-kind').allTextContents(), ['Discord', 'Minecraft', 'Discord + Minecraft', 'Streamer']);
+      assert.deepEqual(await page.locator('#partner-kinds .ann-kind').allTextContents(), ['Discord', 'Minecraft', 'Discord + Minecraft', 'Streamer / Media']);
       // The fourth chip: the channels (required) first; Discord and Minecraft only when their button is clicked; no add-on tick.
-      await page.locator('#partner-kinds .ann-kind', { hasText: /^Streamer$/ }).click();
+      await page.locator('#partner-kinds .ann-kind', { hasText: /^Streamer \/ Media$/ }).click();
       assert.deepEqual(await shown('partner-streams', 'partner-has', 'partner-discord', 'partner-minecraft', 'partner-streamer-row'), [true, true, false, false, false]);
       assert.deepEqual(await page.locator('#partner-has .ann-kind').allTextContents(), ['Discord', 'Minecraft']);
       assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('#partner-form > fieldset.partner-block')].map((f) => f.id)), ['partner-streams', 'partner-discord', 'partner-minecraft'], 'the channels come first');
-      assert.deepEqual(await page.locator('#partner-form-title, #partner-save').allTextContents(), ['Nowy streamer', 'Dodaj streamera']);
+      assert.deepEqual(await page.locator('#partner-form-title, #partner-save').allTextContents(), ['Nowy streamer / media', 'Dodaj streamera']);
       assert.deepEqual(
         await Promise.all(['name-label', 'streams-legend', 'discord-legend', 'invite-label', 'minecraft-legend', 'address-label', 'tags-hint', 'announce-label'].map((id) => page.locator(`#partner-${id}`).textContent())),
         ['Nazwa streamera', '🎥 Kanały streamera (przynajmniej jeden)', 'Discord streamera', 'Link zaproszenia na jego serwer', 'Serwer Minecraft streamera', 'Adres serwera', 'Do 5 – tag „streamer” bot dodaje sam.', 'Ogłoś nowego streamera na #📢 ogłoszenia (bez pingu)'],
@@ -1463,6 +1459,15 @@ test('the tab in a real browser, the kind „Streamer”: the stream channels fi
       await page.locator('#partner-save').click();
       assert.equal(await page.locator('#partner-error').textContent(), 'Wpisz nazwę streamera.');
       const name = `Streamik ${w}`;
+      // who they are on Discord: picked by nick – the rank and the entry in „Media” come with the same save
+      const nick = `kanalowy${w}`;
+      const who = guild.addMember(`2000000000000${w === 390 ? '11390' : '11366'}`, [db.roleId(guild.id, 'member')]);
+      Object.assign(who.user, { username: nick, globalName: `Kanałowy ${w}` });
+      who.displayName = `Kanałowy ${w}`;
+      assert.equal(await page.locator('#partner-who').isVisible(), true);
+      await page.locator('#partner-member-search').fill('kanalowy');
+      await page.locator('#partner-member-results .creator-hit', { hasText: nick }).click();
+      assert.equal(await page.locator('#partner-member-chosen-name').textContent(), `Kanałowy ${w}`);
       await page.locator('#partner-name').fill(name);
       await page.locator('#partner-save').click();
       assert.equal(await page.locator('#partner-error').textContent(), 'Napisz kilka słów o streamerze – opis pokaże się na karcie.');
@@ -1494,10 +1499,13 @@ test('the tab in a real browser, the kind „Streamer”: the stream channels fi
       assert.match(await page.locator('#toast').textContent(), /Streamer dodany\./);
       const p = partners.list(guild.id).find((x) => x.name === name);
       assert.deepEqual([p.kind, p.discord.invite, p.minecraft, p.streamer.twitch, p.streamer.youtube], ['streamer', null, null, `streamik${w}`, `@streamik${w}`]);
+      const media = require('../src/features/media');
+      assert.deepEqual([p.member, who.roles.cache.has(db.roleId(guild.id, 'media')), media.creatorOf(guild.id, who.id)?.accounts], [who.id, true, { twitch: `streamik${w}`, youtube: `streamik${w}` }]);
+      assert.match(await item.textContent(), new RegExp(`🎬 w Media jako Kanałowy ${w}`));
       const forum = channel('streamersForum');
       assert.deepEqual([guild.channels.cache.get(p.discord.channelId).parentId, p.ownChannel], [forum.id, false], 'nothing ticked: a post on the forum');
       // The list: the pill, the post with its forum, the streams – no invite, no address.
-      assert.equal(await item.locator('.partner-kind').textContent(), 'Streamer');
+      assert.equal(await item.locator('.partner-kind').textContent(), 'Streamer / Media');
       assert.ok(await item.locator('.partner-kind.kind-streamer').count(), 'the pill has the streamer colour');
       assert.equal(await item.locator('a.btn').first().textContent(), 'Post na forum');
       assert.equal(await item.locator('.partner-where').textContent(), `#${forum.name}`);
@@ -1535,14 +1543,14 @@ test('the tab in a real browser, the kind „Streamer”: the stream channels fi
       await page.waitForFunction(() => /Zapisano/.test(document.getElementById('toast').textContent));
       await item.locator('code.partner-ip').waitFor();
       assert.deepEqual([p.discord.invite, p.discord.memberCount, featured.find(guild.id, p.minecraft.featuredId).tags], [invite.url, 842, ['streamer', 'survival']]);
-      assert.equal(await item.locator('.partner-kind').textContent(), 'Streamer');
+      assert.equal(await item.locator('.partner-kind').textContent(), 'Streamer / Media');
       assert.equal(await item.locator(`a[href="${invite.url}"]`).count(), 1, 'the invite is on the row now');
       assert.equal(await item.locator('code.partner-ip').textContent(), `mc.streamik${w}.pl · 1.21.4`);
       assert.equal(await wide(), true, `${w}: no sideways scrolling`);
       if (shots) {
         // The picture the owner sees: the kind „Streamer” chosen, a streamer on the list (the toast gone first).
         await page.locator('#toast').waitFor({ state: 'hidden', timeout: 10_000 });
-        await page.locator('#partner-kinds .ann-kind', { hasText: /^Streamer$/ }).click();
+        await page.locator('#partner-kinds .ann-kind', { hasText: /^Streamer \/ Media$/ }).click();
         await page.locator('#partner-name').fill('Nowy Streamer');
         await page.locator('#partner-twitch').fill('https://twitch.tv/nowystreamer');
         await page.evaluate(() => window.scrollTo(0, 0));

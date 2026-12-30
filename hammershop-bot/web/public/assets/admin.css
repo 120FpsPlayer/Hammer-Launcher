@@ -901,6 +901,10 @@ label.check.gw-premium b { color: #6ee7a7; }
 .media-accs { gap: 6px; }
 .media-acc-pill.seen { border-color: #5fd08a55; }
 .media-blind { display: grid; gap: 6px; }
+/* streamers whose Discord account nobody has said yet: who it may be, one click each */
+.who-is { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+#media-unknown { display: grid; gap: 8px; }
+.media-unknown-row { gap: 10px; }
 .media-title { font-size: 13px; line-height: 1.45; color: var(--soft); overflow-wrap: anywhere; }
 .media-acc-pill { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; }
 .media-acc-pill .creator-label { font-weight: 700; }

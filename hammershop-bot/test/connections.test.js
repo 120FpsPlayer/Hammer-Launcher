@@ -727,7 +727,7 @@ test('Hammer AI knows the whole panel: connections, partners and streamers, cont
     assert.deepEqual([state.partnerstwa.partnerzy, state.partnerstwa.streamerzy], [1, 1]);
     assert.match(state.partnerstwa.miejsce_na_discordzie, /posty na forum.*własny kanał ma 0.*Edytuj → „Własny kanał”/);
     const streamik = state.partnerstwa.lista.find((p) => p.nazwa === 'Streamik');
-    assert.deepEqual([streamik.rodzaj, streamik.streamy, streamik.na_discordzie], ['Streamer', ['Twitch'], 'post na forum']);
+    assert.deepEqual([streamik.rodzaj, streamik.streamy, streamik.na_discordzie], ['Streamer / Media', ['Twitch'], 'post na forum']);
     const blokowo = state.partnerstwa.lista.find((p) => p.nazwa === 'Blokowo');
     assert.deepEqual([blokowo.serwer_minecraft, blokowo.w_polecanych], ['play.blokowo.pl', true]);
     assert.deepEqual(state.polecane_serwery.lista.map((s) => [s.nazwa, s.adres, s.tagi.includes('partner')]), [['Blokowo', 'play.blokowo.pl', true]]);

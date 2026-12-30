@@ -3,12 +3,12 @@
 /**
  * /admin → „Media” (the owner, 20 December: „na admin panelu … muszę wpisać tam jego dane, nicki z youtube i tiktoka
  * itd … potem link zatwierdzić trzeba, w panelu admin lub na kanale w logach serwera”) – the creators of the 🎬 Media
- * programme and their films waiting for the team. Everything lives in the bot (src/features/media.js, reached through
- * h.media from src/features/website.js panelMedia); this file is only the routes:
+ * programme (streamers from „Partnerzy i streamerzy” are among them by themselves – src/features/streamermedia.js) and
+ * their films waiting for the team. Everything lives in the bot (src/features/media.js, reached through h.media from src/features/website.js panelMedia); this file is only the routes:
  *
  *   GET    media                 → the tab: creators with this month's films, films to check, recently checked
  *   GET    media/members?q=      → Discord members for the picker (by nick)
- *   POST   media/creators        { discord, mc, accounts: { tiktok, youtube, … }, note, role, terms?, tell? } → saved (+ 🎬 Media role);
+ *   POST   media/creators        { discord, mc, accounts: { tiktok, youtube, … }, note, role, terms?, tell? } → saved (+ the 🎬 Streamer / Media role);
  *                                terms = what this one gets and for how many films (null = like everybody, left out = as it was) –
  *                                only 👑 CEO and 🔱 Co-CEO change it, it is worth młotki and Hammer+; tell = a DM with it
  *   DELETE media/creators/<id>?role=1 → removed (+ the role taken)
@@ -46,7 +46,7 @@ async function handle(req, res, url, h, ctx) {
     const accounts = Object.entries(c.accounts)
       .map(([k, nick]) => `${out.platforms?.[k] ?? k} @${nick}`)
       .join(', ');
-    const role = { given: ' · dostał(a) rangę 🎬 Media', missing: ' · ⚠️ nie ma jeszcze rangi 🎬 Media na serwerze', none: ' · ⚠️ tej osoby nie ma na serwerze', failed: ' · ⚠️ nie udało się dać rangi 🎬 Media' }[out.role] ?? '';
+    const role = { given: ' · dostał(a) rangę 🎬 Streamer / Media', missing: ' · ⚠️ nie ma jeszcze rangi 🎬 Streamer / Media na serwerze', none: ' · ⚠️ tej osoby nie ma na serwerze', failed: ' · ⚠️ nie udało się dać rangi 🎬 Streamer / Media' }[out.role] ?? '';
     await log(`🎬 ${out.added ? 'Nowy twórca Media' : 'Zmienione dane twórcy Media'}: <@${c.id}>${c.mc ? ` (Minecraft: ${c.mc})` : ''} – ${accounts}${role}${out.termsChanged ? `\n🎁 Nagroda: ${out.termsText ? out.termsText.join(' · ') : 'jak wszyscy'}` : ''}${out.told === 'sent' ? ' · wysłano na priv' : out.told === 'closed' ? ' · ⚠️ zamknięte priv' : ''}`);
     return send({ creator: c, added: out.added, role: out.role, told: out.told ?? null, ...(await view()) });
   }
@@ -55,7 +55,7 @@ async function handle(req, res, url, h, ctx) {
   if (creatorOf && method === 'DELETE') {
     const takeRole = url.searchParams.get('role') !== '0';
     const out = await media.remove(creatorOf[1], { role: takeRole });
-    await log(`🎬 Usunięty twórca Media: <@${out.creator.id}>${out.role === 'taken' ? ' · ranga 🎬 Media zabrana' : ''}`);
+    await log(`🎬 Usunięty twórca Media: <@${out.creator.id}>${out.role === 'taken' ? ' · ranga 🎬 Streamer / Media zabrana' : ''}`);
     return send({ removed: out.creator.id, role: out.role, ...(await view()) });
   }
 

@@ -78,14 +78,8 @@ function rolesPanels(guild) {
               : 'osoby z serwerów, z którymi współpracujemy – nadaje ją zespół',
           ],
           [
-            'streamer',
-            profile.launcher
-              ? `nasi streamerzy – nadaje ją zespół; każdy ma swój post na ${ch('streamersForum') || 'forum w kategorii 🎥 STREAMERZY'}, a gdy wejdzie na live, bot da tam znać${ch('streamers') ? ` (więcej na ${ch('streamers')})` : ''}`
-              : 'nasi streamerzy i partnerzy, którzy streamują – gdy wejdą na live, damy znać na ich kanale; nadaje ją zespół',
-          ],
-          [
             'media',
-            `twórcy filmów o Hammer Launcherze – nadaje ją zespół po tickecie 🎬 Media; co miesiąc Hammer+ i 1000 młotków za 2–3 filmy tygodniowo${ch('media') ? ` (więcej na ${ch('media')})` : ''}`,
+            `streamerzy i twórcy filmów z Hammer Launcherem – nadaje ją zespół po tickecie 🎬 Streamer / Media; co miesiąc Hammer+ i 1000 młotków za 2–3 filmy albo streamy tygodniowo${ch('streamersForum') ? `, streamerzy mają swój post na ${ch('streamersForum')}` : ''}${ch('media') ? ` (więcej na ${ch('media')})` : ''}`,
           ],
           ['collab', `osoby, z którymi robimy coś razem: grafiki, pomysły, wspólne akcje – nadaje ją zespół; masz propozycję? Otwórz ticket${on('tickets')}`],
           ['hammerPlus', 'nadawana automatycznie, dopóki działa Twój Hammer+ – kupisz go w launcherze: Sklep → „Hammer+ i młotki”'],

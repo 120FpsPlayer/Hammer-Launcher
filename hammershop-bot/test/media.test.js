@@ -69,17 +69,21 @@ const TEAM = '200000000000000299';
 
 test('the role, both channels with their cards, and the ticket type', () => {
   const role = guild.roles.cache.get(db.roleId(guild.id, 'media'));
-  assert.ok(role, 'the 🎬 Media role exists');
-  assert.match(role.name, /Media/);
+  assert.ok(role, 'one role for films and streams');
+  assert.equal(role.name, '🎬 Streamer / Media');
+  assert.equal(guild.roles.cache.some((r) => /^🎥 Streamer$|^🎬 Media$/.test(r.name)), false);
   assert.ok(ch('media') && ch('mediaVideos'), 'both channels exist');
-  const info = textOf(ch('media').messageList.at(-1));
-  for (const words of ['1000 młotków', 'Hammer+ na 31 dni', '#hammerclient', '@hammerlauncherclient', '2–3 filmy tygodniowo', 'Mam kod', 'ticket **🎬 Media**', '**zatwierdzi zespół**', '**zatwierdzone**']) assert.ok(info.includes(words), words);
+  const [info, streams] = ch('media').messageList.map(textOf).filter((t) => /Streamer \/ Media|Streamujesz\?/.test(t));
+  for (const words of ['1000 młotków', 'Hammer+ na 31 dni', '#hammerclient', '@hammerlauncherclient', '2–3 filmy albo streamy tygodniowo', 'Streamy liczą się tak samo jak filmy', 'Mam kod', 'ticket **🎬 Streamer / Media**', '**zatwierdzi zespół**', '**zatwierdzone**']) assert.ok(info.includes(words), words);
   const videos = textOf(ch('mediaVideos').messageList.at(-1));
-  assert.match(videos, /Filmy twórców Media/);
+  assert.match(videos, /Filmy i streamy naszych twórców/);
+  assert.match(streams, /na żywo/);
   for (const mark of ['⏳', '✅', '❌', '🔁']) assert.ok(videos.includes(mark), mark);
-  for (const card of [info, videos]) assert.equal(/min\. 7|7 film|siedem/.test(card), false, 'only „2–3 filmy tygodniowo”');
+  for (const card of [info, videos]) assert.equal(/min\. 7|7 film|siedem/.test(card), false, 'only „2–3 … tygodniowo”');
   const type = config.ticketTypes.find((t) => t.id === 'media');
-  assert.ok(type && type.questions.length <= 5, 'the 🎬 Media ticket');
+  assert.ok(type && type.questions.length <= 5, 'the ticket');
+  assert.equal(type.label, 'Streamer / Media');
+  for (const q of type.questions) assert.ok(q.label.length <= 45 && (q.placeholder ?? '').length <= 100, q.label); // (Discord's limits of a form)
   assert.ok(gifts.KINDS.includes('media'));
 });
 
@@ -144,7 +148,7 @@ test('a post waits for the team: ⏳, a card on #logi-serwera with the account c
   const film = filmOf('tiktok.com/@kanalA/video/1');
   assert.equal(film.status, 'pending');
   const card = textOf(cardOf(film));
-  assert.match(card, /Film Media do sprawdzenia/);
+  assert.match(card, /## 🎬 Film do sprawdzenia/);
   assert.match(card, /zgadza się z panelem – TikTok \*\*@kanala\*\*/);
   assert.match(card, new RegExp(`media:ok:${film.id}`));
   assert.match(card, new RegExp(`media:no:${film.id}`));
@@ -182,7 +186,7 @@ test('„Zatwierdź” / „Odrzuć” on Discord: only the team; the card, the 
   assert.equal(film.status, 'ok');
   assert.equal(film.by, TEAM);
   const drawn = JSON.stringify(ok.state.updates.at(-1));
-  assert.match(drawn, /Film Media zatwierdzony/);
+  assert.match(drawn, /Film zatwierdzony/);
   assert.match(drawn, /Jednak odrzuć/);
   assert.equal(drawn.includes(`media:ok:${film.id}`), false);
   assert.equal(media.countOf(guild.id, '2026-11', A), 1);
@@ -235,7 +239,7 @@ test('/admin → „Media”: the overview, approve in the panel (the card follo
   assert.equal(answer.film.status, 'ok');
   assert.equal(film.by, TEAM);
   assert.equal(card.edits, edits + 1, 'the card on #logi-serwera is drawn again');
-  assert.match(textOf(card), /Film Media zatwierdzony/);
+  assert.match(textOf(card), /Film zatwierdzony/);
   assert.equal(media.countOf(guild.id, '2026-11', A), 2);
   await assert.rejects(call('POST', `films/${film.id}`, { status: 'maybe' }), /Nieznana decyzja/);
   await assert.rejects(call('POST', 'films/ffffffffff', { status: 'ok' }), /nie ma na liście/);
@@ -275,6 +279,8 @@ test('the 1st at 12:00 Polish time pays the month before – after the team chec
   await approve('youtu.be/one');
   assert.equal(media.countOf(guild.id, '2026-11', A), 6);
 
+  for (const id of [A, B, C]) media.creatorOf(guild.id, id).addedAt = at('2026-10-20T12:00:00Z'); // in the programme for the whole month
+
   // films still waiting hold the payout (one note in the log) …
   const client = { guilds: { cache: new Map([[guild.id, guild]]) } };
   guild.dms.length = 0;
@@ -300,7 +306,7 @@ test('the 1st at 12:00 Polish time pays the month before – after the team chec
   assert.equal(gift.maxUses, 1);
   assert.equal(gift.source.kind, 'media');
   assert.match(toA[0].payload.content, /Sklep → „Hammer\+ i młotki” → „Mam kod”/);
-  assert.match(guild.dms.find((d) => d.to === B).payload.content, /\*\*2–3 filmy tygodniowo\*\*/, 'one film → a reminder');
+  assert.match(guild.dms.find((d) => d.to === B).payload.content, /do nagrody trzeba ich \*\*2–3 tygodniowo\*\*/, 'one film → a reminder');
   assert.equal(guild.dms.some((d) => d.to === STRANGER), false, 'no role → nothing');
   assert.ok(gifts.bySource(`media:${guild.id}:${C}:2026-11`), 'closed DMs still have their code for the team');
   const log = ch('serverLogs').messageList.at(-1).content;
@@ -366,7 +372,7 @@ test('through the panel: only 👑 CEO and 🔱 Co-CEO set it, the creator hears
   assert.equal(out.told, 'sent');
   assert.deepEqual(media.creatorOf(guild.id, B).terms, { hammers: 0, plusDays: 0, min: 0, streams: true, perFilm: 100, perStream: 250 });
   assert.match(logs[0], /🎁 Nagroda: 100 młotków za każdy zatwierdzony film · 250 młotków za każdy zatwierdzony stream · wysłano na priv/);
-  assert.match(guild.dms[0].payload.content, /Twoja nagroda w programie Media[\s\S]*100 młotków za każdy zatwierdzony film/);
+  assert.match(guild.dms[0].payload.content, /Twoja nagroda – Streamer \/ Media[\s\S]*100 młotków za każdy zatwierdzony film/);
   // the rest of the team still edits the accounts – the reward they see goes back unchanged
   const { out: kept } = await call('POST', 'creators', { ...form, note: 'nowy ticket' }, false);
   assert.equal(kept.leader, false);

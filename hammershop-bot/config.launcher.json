@@ -141,18 +141,18 @@
       "label": "Partnerstwo",
       "emoji": "🤝",
       "icon": "group",
-      "description": "Masz serwer Discord, Minecraft albo streamujesz? Zaproponuj współpracę",
+      "description": "Masz serwer Discord albo Minecraft? Zaproponuj współpracę",
       "color": "#60BEFF",
-      "hint": "Wyślij tu zaproszenie na swój serwer albo link do kanału i napisz kilka słów o tym, co robicie.",
+      "hint": "Wyślij tu zaproszenie na swój serwer i napisz kilka słów o tym, co robicie.",
       "channelPrefix": "partnerstwo",
       "ai": false,
       "staffRoles": [],
       "questions": [
-        { "id": "name", "label": "Nazwa serwera, projektu albo kanału", "style": "short", "placeholder": "Np. Kraina Craftu", "required": true, "maxLength": 100 },
-        { "id": "kind", "label": "Jaka współpraca?", "style": "short", "placeholder": "Discord, Minecraft, oba albo streamer", "required": true, "maxLength": 60 },
-        { "id": "links", "label": "Linki: Discord, serwer albo Twoje streamy", "style": "short", "placeholder": "Np. discord.gg/… · play.twojserwer.pl · twitch.tv/…", "required": true, "maxLength": 300 },
-        { "id": "size", "label": "Ile osób macie?", "style": "short", "placeholder": "Np. 500 na Discordzie, 30 graczy online, 200 widzów", "required": false, "maxLength": 100 },
-        { "id": "details", "label": "Co proponujesz?", "style": "paragraph", "placeholder": "Napisz kilka zdań o swoim serwerze albo kanale i o tym, jak chcesz współpracować.", "required": true, "maxLength": 1000 }
+        { "id": "name", "label": "Nazwa serwera albo projektu", "style": "short", "placeholder": "Np. Kraina Craftu", "required": true, "maxLength": 100 },
+        { "id": "kind", "label": "Jaka współpraca?", "style": "short", "placeholder": "Discord, Minecraft albo oba", "required": true, "maxLength": 60 },
+        { "id": "links", "label": "Linki: Discord albo adres serwera", "style": "short", "placeholder": "Np. discord.gg/… · play.twojserwer.pl", "required": true, "maxLength": 300 },
+        { "id": "size", "label": "Ile osób macie?", "style": "short", "placeholder": "Np. 500 na Discordzie, 30 graczy online", "required": false, "maxLength": 100 },
+        { "id": "details", "label": "Co proponujesz?", "style": "paragraph", "placeholder": "Napisz kilka zdań o swoim serwerze i o tym, jak chcesz współpracować.", "required": true, "maxLength": 1000 }
       ]
     },
     {
@@ -175,21 +175,21 @@
     },
     {
       "id": "media",
-      "label": "Media",
+      "label": "Streamer / Media",
       "emoji": "🎬",
       "icon": "camera",
-      "description": "Nagrywasz filmy o Hammer Launcher? Dołącz do programu Media",
+      "description": "Nagrywasz filmy albo streamujesz? Dołącz do nas i zgarniaj nagrody",
       "color": "#BE82FF",
-      "hint": "Wyślij tu linki do dwóch–trzech swoich filmów – zespół je obejrzy i odpisze.",
+      "hint": "Wyślij tu linki do dwóch–trzech swoich filmów albo do kanału, na którym streamujesz – zespół zobaczy i odpisze.",
       "channelPrefix": "media",
       "ai": false,
       "staffRoles": [],
       "questions": [
         { "id": "nick", "label": "Twój nick w Minecrafcie", "style": "short", "placeholder": "Na to konto co miesiąc dostaniesz kod z nagrodą", "required": true, "maxLength": 16 },
-        { "id": "links", "label": "Linki do Twoich profili", "style": "short", "placeholder": "Np. tiktok.com/@… · instagram.com/… · youtube.com/@…", "required": true, "maxLength": 300 },
-        { "id": "size", "label": "Ile masz obserwujących / wyświetleń?", "style": "short", "placeholder": "Np. 2 000 obserwujących, filmy po 5 000 wyświetleń", "required": false, "maxLength": 100 },
-        { "id": "sample", "label": "Link do przykładowego filmu", "style": "short", "placeholder": "Najlepiej o Minecrafcie – może być każdy Twój film", "required": false, "maxLength": 300 },
-        { "id": "details", "label": "Jakie filmy chcesz nagrywać?", "style": "paragraph", "placeholder": "Kilka zdań: co pokażesz, jak często wrzucasz filmy, dlaczego chcesz dołączyć.", "required": true, "maxLength": 1000 }
+        { "id": "links", "label": "Linki do Twoich kanałów i profili", "style": "short", "placeholder": "Np. tiktok.com/@… · youtube.com/@… · twitch.tv/… · kick.com/…", "required": true, "maxLength": 300 },
+        { "id": "size", "label": "Ile masz obserwujących / widzów?", "style": "short", "placeholder": "Np. 2 000 obserwujących, filmy po 5 000 wyświetleń, 20 widzów na live", "required": false, "maxLength": 100 },
+        { "id": "sample", "label": "Link do przykładowego filmu albo streama", "style": "short", "placeholder": "Najlepiej o Minecrafcie – może być każdy", "required": false, "maxLength": 300 },
+        { "id": "details", "label": "Jakie filmy albo streamy chcesz robić?", "style": "paragraph", "placeholder": "Kilka zdań: co pokażesz, jak często, dlaczego chcesz dołączyć. Masz własny serwer? Dopisz go tutaj.", "required": true, "maxLength": 1000 }
       ]
     },
     {

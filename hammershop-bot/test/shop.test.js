@@ -216,11 +216,12 @@ test('the catalogue matches what the launcher API and Hammer Client know', () =>
   for (const kind of ['walk', 'pose']) assert.deepEqual(shop.FOR_SALE.filter((e) => e.kind === kind).map((e) => e.id), styles[kind], kind);
   assert.deepEqual([shop.KINDS.walk, shop.KINDS.pose], [{ name: 'Chód', price: 400 }, { name: 'Poza', price: 300 }]);
   assert.deepEqual(require('../src/web/ingame').TRICKS, styles.trick);
-  // the skies: the mod's own list after its free ones
+  // the skies: the mod's own list after the six that were free from the start (every one is free from Hammer Client 3.0.5
+  // on; the rest stay in the bot's list for older clients and for what somebody bought)
   const java = fs.readFileSync(path.join(__dirname, '..', '..', 'hammer-client', 'common', 'src', 'main', 'java', 'pl', 'hammershop', 'client', 'core', 'Skies.java'), 'utf8');
   const ids = [...java.slice(java.indexOf('String[] IDS'), java.indexOf('};', java.indexOf('String[] IDS'))).matchAll(/"(sky_[a-z]+)"/g)].map((m) => m[1]);
-  const free = Number(/int FREE = (\d+)/.exec(java)[1]);
-  assert.deepEqual(Object.keys(shop.SKIES), ids.slice(free));
+  assert.equal(/\bFREE\b/.test(java), false, 'no sky of the mod is locked');
+  assert.deepEqual(Object.keys(shop.SKIES), ids.slice(6));
   const pl = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'hammer-client', 'common', 'src', 'main', 'resources', 'assets', 'hammerclient', 'lang', 'pl_pl.json'), 'utf8'));
   for (const [id, name] of Object.entries(shop.SKIES)) assert.equal(name, pl[`hammerclient.option.${id}`], id);
   // ids of the bought things never repeat and never look like a real item's

@@ -83,7 +83,14 @@ test('/admin → „Media” in a real browser at 1366 and 390 px', { skip: !pw 
   webAuth.setClientId('123');
   webStore.load();
   await seed(guild);
-  const site = createWebServer({ catalog: website.catalog, info: () => ({}), onLogin: website.onLogin, isMember: website.isMember, currency: () => 'pln', level: website.panelLevel, log: website.panelLog, media: website.panelMedia });
+  // two streamers from „Partnerzy i streamerzy” whose Discord accounts nobody has said (30 December: streamer = Media)
+  for (const [n, name] of [['1', 'Gwiazda'], ['2', 'Pixelowa']]) {
+    const m = guild.addMember(`20000000000000041${n}`, []);
+    Object.assign(m.user, { username: name.toLowerCase(), globalName: name });
+    m.displayName = name;
+    await website.panelPartners.add({ name: `${name} TV`, kind: 'streamer', description: 'Streamuje survival.', twitch: `${name.toLowerCase()}tv` }, OWNER.id);
+  }
+  const site = createWebServer({ catalog: website.catalog, info: () => ({}), onLogin: website.onLogin, isMember: website.isMember, currency: () => 'pln', level: website.panelLevel, log: website.panelLog, media: website.panelMedia, partners: website.panelPartners });
   await new Promise((r) => site.listen(0, '127.0.0.1', r));
   site.unref();
   const base = `http://127.0.0.1:${site.address().port}`;
@@ -117,6 +124,16 @@ test('/admin → „Media” in a real browser at 1366 and 390 px', { skip: !pw 
     assert.match(await page.locator('#media-creators').textContent(), /5 \/ 7 zatwierdzonych/);
     assert.match(await page.locator('#media-creators').textContent(), /brak kont w panelu/);
     if (shots) await page.screenshot({ path: path.join(shots, `media-${w}.png`), fullPage: true });
+    // who a streamer is on Discord: one click – the rank, and the accounts from their card
+    const [name, id] = w === 1366 ? ['Gwiazda', '200000000000000411'] : ['Pixelowa', '200000000000000412'];
+    const unknown = page.locator('#media-unknown .media-unknown-row', { hasText: `${name} TV` });
+    assert.match(await page.locator('#media-unknown').textContent(), w === 1366 ? /Ci streamerzy nie są jeszcze w Media/ : /Ten streamer nie jest jeszcze w Media/);
+    await unknown.getByRole('button', { name: `To ${name}` }).click();
+    const linked = page.locator('#media-creators .media-creator', { hasText: name });
+    await linked.waitFor();
+    assert.match(await linked.textContent(), /🎥 streamer/);
+    assert.deepEqual([media.creatorOf(guild.id, id).accounts, guild.members.cache.get(id).roles.cache.has(db.roleId(guild.id, 'media'))], [{ twitch: `${name.toLowerCase()}tv` }, true]);
+    assert.equal(await unknown.count(), 0);
     // approve one from the panel (the first time only – the second width sees it done)
     if (w === 1366) {
       const item = page.locator('#media-pending .media-film', { hasText: 'tiktok.com/@blokowy/video/7450001' });

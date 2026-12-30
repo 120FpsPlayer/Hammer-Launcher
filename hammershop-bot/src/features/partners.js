@@ -15,12 +15,13 @@
  *   + Streamer  an add-on to a partnership with Discord (src/features/streamers.js): the partner's Twitch, YouTube, Kick
  *               and TikTok – buttons on the card, and a „🔴 na żywo” post on the partner's channel while a stream is on
  *               (deleted when it ends)
- *   streamer    a streamer of their own (not an add-on): a post on the forum 🎥 streamerzy under 🎥 STREAMERZY – the
- *               category right above 🤝 PARTNERSTWA, both under 💬 SPOŁECZNOŚĆ – with a card that says „Streamer”: the
+ *   streamer    a streamer of their own (not an add-on; „Streamer / Media” in every text): a post on the forum 🎥 streamerzy
+ *               under 🎬 MEDIA – the category right above 🤝 PARTNERSTWA, both under 💬 SPOŁECZNOŚĆ – with a card: the
  *               stream channels (at least one), and – only when they have them – their own Discord server (the invite is
  *               optional) and their Minecraft server (optional; on the launcher's featured list with the tag
  *               „streamer”: the launcher shows tags to players as they are). The „🔴 na żywo” messages go to that
- *               place
+ *               place. With their Discord account known (p.member) they are in the Media programme by themselves:
+ *               the 🎬 Streamer / Media role and their accounts in /admin → „Media” (src/features/streamermedia.js)
  *
  * Whoever is added gets one ping for the 🤝 Ping partnerski role in their new place – once and never again
  * (src/features/partnerpings.js).
@@ -50,6 +51,7 @@
  *     „Własny kanał”), minecraft: { address, mc, mcTo (the
  *     newest version of a range | null), loader, pack, tags (without „partner” / „streamer”), special („Serwer
  *     specjalny”: always at the top of the launcher's list, in a golden frame), featuredId } | null,
+ *     member, memberFrom, memberOff, memberAsked (a streamer's Discord account – src/features/streamermedia.js),
  *     streamer (src/features/streamers.js) | null, pinged (when their one ping went | null: not yet), addedBy, addedAt, updatedBy, updatedAt }] – in the order they were added
  *
  * p.discord holds OUR channel or post for every kind that has one – also for a streamer without a Discord server of their own:
@@ -74,11 +76,11 @@ const streamers = require('./streamers');
 const pings = require('./partnerpings');
 
 const KINDS = ['discord', 'minecraft', 'both', 'streamer'];
-const KIND_LABELS = { discord: 'Discord', minecraft: 'Minecraft', both: 'Discord + Minecraft', streamer: 'Streamer' };
+const KIND_LABELS = { discord: 'Discord', minecraft: 'Minecraft', both: 'Discord + Minecraft', streamer: 'Streamer / Media' };
 const STREAMER = 'streamer';
 /** A streamer of their own (the kind) – not a partner server with the 🎥 Streamer add-on. Takes a partner or a kind. */
 const isStreamer = (x) => (x?.kind ?? x) === STREAMER;
-/** „Discord + Minecraft + Streamer” – and just „Streamer” for a streamer of their own. */
+/** „Discord + Minecraft + Streamer” – and just „Streamer / Media” for a streamer of their own. */
 const kindLabel = (p) => (isStreamer(p) ? KIND_LABELS.streamer : `${KIND_LABELS[p.kind] ?? p.kind}${p.streamer ? ' + Streamer' : ''}`);
 const MAX_PARTNERS = 300; // posts on a forum – Discord has room for more, this is a sensible end of the list
 const MAX_STREAMERS = 300; // the two lists are counted apart
@@ -91,12 +93,12 @@ const LIMITS = { name: 40, description: 2000, invite: 200, tags: featured.MAX_TA
 /** How much of the description a Discord message shows – a message holds 4000 characters with everything else. */
 const CARD_DESCRIPTION = 3200;
 const ANNOUNCED_DESCRIPTION = 3000;
-/** The card's layout: a card drawn with an older one is drawn again at the next refresh round (2: markdown in the description, 3: „damy znać tutaj” – a post is no channel). */
-const CARD_LOOK = 3;
+/** The card's layout: a card drawn with an older one is drawn again at the next refresh round (2: markdown in the description, 3: „damy znać tutaj” – a post is no channel, 4: „Streamer / Media”). */
+const CARD_LOOK = 4;
 /** „Bump” of the same partner again: not within a minute (a second click of the same hand). */
 const BUMP_PAUSE = 60_000;
 const CATEGORY = 'catPartnerships';
-const STREAMER_CATEGORY = 'catStreamers';
+const STREAMER_CATEGORY = 'catMedia'; // (🎥 STREAMERZY until 30 December)
 const categoryOf = (x) => (isStreamer(x) ? STREAMER_CATEGORY : CATEGORY);
 /** The forums the posts are on (layout.launcher.js). */
 const FORUM = 'partnersForum';
@@ -211,7 +213,7 @@ function fieldsOf(body) {
   const name = clean(body.name);
   if (!name) throw new UserError(`Wpisz nazwę ${w.gen}.`);
   if (name.length > LIMITS.name) throw new UserError(`Nazwa może mieć najwyżej ${LIMITS.name} znaków (teraz ${name.length}).`);
-  if (!KINDS.includes(body.kind)) throw new UserError('Wybierz rodzaj współpracy: Discord, Minecraft, Discord + Minecraft albo Streamer.');
+  if (!KINDS.includes(body.kind)) throw new UserError('Wybierz rodzaj współpracy: Discord, Minecraft, Discord + Minecraft albo Streamer / Media.');
   const own = isStreamer(body.kind);
   const description = cleanLines(body.description);
   if (!description) throw new UserError(`Napisz kilka słów o ${w.loc} – opis pokaże się na karcie.`);
@@ -232,7 +234,9 @@ function fieldsOf(body) {
   }
   // „Własny kanał” – undefined: not said (a change keeps what it was); a Minecraft server alone has no place on Discord
   const ownChannel = typeof body.ownChannel === 'boolean' ? body.ownChannel && body.kind !== 'minecraft' : undefined;
-  if (own) return { name, kind: body.kind, description, icon, invite, minecraft, streamer: channels, ownChannel };
+  // the streamer's Discord account – undefined: not said (kept, or looked for), '' : nobody
+  const member = own && body.member !== undefined ? clean(body.member) : undefined;
+  if (own) return { name, kind: body.kind, description, icon, invite, minecraft, streamer: channels, ownChannel, member };
   const wantsStreamer = body.streamer === true || body.streamer === 'true' || body.streamer === '1' || body.streamer === 'on';
   if (wantsStreamer && !hasDiscord(body.kind)) throw new UserError('Streamer działa razem z Discordem – informacja o live idzie do posta partnera. Wybierz „Discord” albo „Discord + Minecraft”.');
   const streamer = wantsStreamer ? streamers.fieldsOf(body) : null;
@@ -287,7 +291,7 @@ const categoryLayout = (key = CATEGORY) => require('../builder/layout').CATEGORI
 /** A partner's or a streamer's channel: read-only for members, the team (with Support) and the bot write – like #o-partnerstwach. */
 const CHANNEL = { profile: 'readonly', posters: ['support'] };
 
-/** 🤝 PARTNERSTWA or 🎥 STREAMERZY (key) – made (in its place in the layout) when /build has not made it yet. */
+/** 🤝 PARTNERSTWA or 🎬 MEDIA (key) – made (in its place in the layout) when /build has not made it yet. */
 async function ensureCategory(guild, key = CATEGORY) {
   const build = db.build(guild.id);
   const layout = categoryLayout(key);
@@ -357,7 +361,7 @@ function card(guild, p) {
     c.addTextDisplayComponents(text([...facts, ...notes].join('\n')));
   }
   c.addSeparatorComponents(divider());
-  c.addTextDisplayComponents(text(own ? `-# Streamer ${config.brand.name} · z nami od ${ts(p.addedAt, 'D')}` : `-# ${kindLabel(p)} · partner ${config.brand.name} od ${ts(p.addedAt, 'D')}`));
+  c.addTextDisplayComponents(text(own ? `-# Streamer / Media ${config.brand.name} · z nami od ${ts(p.addedAt, 'D')}` : `-# ${kindLabel(p)} · partner ${config.brand.name} od ${ts(p.addedAt, 'D')}`));
   const join = p.discord?.invite ? linkBtn(p.discord.invite, 'Dołącz do serwera', ce(guild, 'group')) : null;
   const watch = channels.map((l) => linkBtn(l.url, l.label, STREAM_EMOJI[l.platform]));
   const buttons = (own ? [...watch, join] : [join, ...watch]).filter(Boolean);
@@ -530,6 +534,28 @@ const serverOf = (invite) => ({ invite: invite ? `https://discord.gg/${invite.co
 /** Who gets a channel of ours: a partner with a Discord server (an invite) – and every streamer, with or without one. */
 const wantsChannel = (kind, invite) => Boolean(invite) || isStreamer(kind);
 
+/**
+ * A streamer is Media too (src/features/streamermedia.js): with the Discord account from the form, or the one the bot
+ * finds, they get the role and their accounts in „Media”. Never stops the save: the streamer is on the list already.
+ * → a text for the panel | null
+ */
+async function intoMedia(guild, p, member, by) {
+  const streamermedia = require('./streamermedia');
+  if (!isStreamer(p)) {
+    if (p.member || p.memberOff) await streamermedia.leave(guild, p).catch(() => null);
+    delete p.memberOff;
+    return null;
+  }
+  try {
+    if (member !== undefined && (member || p.member)) await streamermedia.setMember(guild, p, member, { by });
+    if (p.member) await streamermedia.enter(guild, p, { by }); // (the channels on the card may have changed)
+    else await streamermedia.link(guild, { tell: false });
+    return null;
+  } catch (err) {
+    return `Streamer jest zapisany, ale bez konta Discord: ${err?.message ?? err}`;
+  }
+}
+
 /** Two things to tell the panel at once → one text, or null. */
 const both = (...warnings) => warnings.filter(Boolean).join(' ') || null;
 /** When a partner's one ping went: whoever was added before 27 December and has a place here had the evening pings. */
@@ -567,7 +593,7 @@ async function addNow(guild, body, by, { logo } = {}) {
   }
   list(guild.id).push(p);
   db.save();
-  return { partner: p, warning: both(placed?.warning, await pings.welcome(guild, p)) };
+  return { partner: p, warning: both(placed?.warning, await intoMedia(guild, p, f.member, by), await pings.welcome(guild, p)) };
 }
 
 /**
@@ -630,7 +656,7 @@ async function updateNow(guild, id, body, by, { logo } = {}) {
   Object.assign(p, next);
   db.save();
   await clearOld(guild, p);
-  return { partner: p, warning: both(warning, await pings.welcome(guild, p)) }; // (their first place here, or a ping Discord did not take)
+  return { partner: p, warning: both(warning, await intoMedia(guild, p, f.member, by), await pings.welcome(guild, p)) }; // (their first place here, or a ping Discord did not take)
 }
 
 /**
@@ -642,12 +668,23 @@ async function removeNow(guild, id, { keepLogo = false } = {}) {
   if (!p) return null;
   if (p.discord?.channelId) await deleteChannel(guild, p.discord.channelId, words(p));
   await clearOld(guild, p);
+  // off the streamers' list = out of Media, when the bot put them there (an entry the team wrote stays)
+  const media = p.member ? await require('./streamermedia').leave(guild, p, { ended: true }).catch(() => null) : null;
   if (p.minecraft?.featuredId) featured.remove(guild.id, p.minecraft.featuredId);
   if (!keepLogo) logos.remove(p.logo);
   const g = db.guild(guild.id);
   g.partners = g.partners.filter((x) => x !== p);
   db.save();
+  if (media) p.media = media; // (for the log line: did the role go too)
   return p;
+}
+
+/** The panel's one click on „to ta osoba”: the streamer's Discord account → { partner, role, name } | null (no such streamer). */
+async function memberNow(guild, id, value, by) {
+  const p = find(guild.id, id);
+  if (!p) return null;
+  const r = await require('./streamermedia').setMember(guild, p, value, { by });
+  return { partner: p, role: r?.role ?? null, name: r?.name ?? null };
 }
 
 /** Every own channel of a list under its info card and forum, `first` before the others. A refusal leaves them as they are. */
@@ -696,6 +733,7 @@ const add = (guild, ...rest) => inLine(guild, () => addNow(guild, ...rest));
 const bump = (guild, id) => inLine(guild, () => bumpNow(guild, id));
 const update = (guild, ...rest) => inLine(guild, () => updateNow(guild, ...rest));
 const remove = (guild, ...rest) => inLine(guild, () => removeNow(guild, ...rest));
+const member = (guild, ...rest) => inLine(guild, () => memberNow(guild, ...rest));
 
 // ───────────── From channels to the forums (24 December) ─────────────
 /** Did anyone but the bot write on this channel → true | false | undefined (Discord did not answer). */
@@ -825,6 +863,9 @@ function panelRow(guild, p) {
     ownChannel: Boolean(p.ownChannel),
     minecraft: p.minecraft ? { address: p.minecraft.address, mc: p.minecraft.mc, mcTo: p.minecraft.mcTo ?? null, version: versionText(p.minecraft), loader: p.minecraft.loader, pack: p.minecraft.pack, tags: p.minecraft.tags, special: p.minecraft.special === true, featured: Boolean(guild && p.minecraft.featuredId && featured.find(guild.id, p.minecraft.featuredId)) } : null,
     streamer: p.streamer ? { ...Object.fromEntries(streamers.PLATFORMS.map((x) => [x, p.streamer[x] ?? null])), links: streamers.links(p.streamer), live: streamers.liveNow(p.streamer) } : null,
+    // (a streamer) who they are on Discord – and when nobody has said it, who it probably is
+    member: isStreamer(p) && guild && p.member ? require('./streamermedia').person(guild, p.member) : null,
+    guesses: isStreamer(p) && guild && !p.member && !p.memberOff ? require('./streamermedia').guesses(guild, p) : [],
     bumpedAt: p.bumpedAt ?? null, addedBy: p.addedBy ?? null, addedAt: p.addedAt, updatedAt: p.updatedAt ?? p.addedAt,
   };
 }
@@ -915,6 +956,9 @@ async function refreshAll(client) {
     for (const guild of client?.guilds?.cache?.values?.() ?? []) {
       if (!db.guild(guild.id).partners?.length) continue;
       if (db.build(guild.id)) await moveToForums(guild).catch((err) => console.warn('🤝 Partnerzy – przenoszenie na forum:', err?.message ?? err)); // whoever could not be moved at the start
+      // …and whoever has no Media entry yet: a streamer whose Discord account can be told now
+      const streamermedia = require('./streamermedia');
+      if (db.build(guild.id)) await streamermedia.mergeAll({ guilds: { cache: new Map([[guild.id, guild]]) } }).then(() => streamermedia.link(guild)).catch((err) => console.warn('🎬 Streamer / Media:', err?.message ?? err));
       await refreshCounts(guild).catch((err) => console.warn('🤝 Partnerzy – odświeżanie liczby osób:', err?.message ?? err));
     }
   } finally {
@@ -961,5 +1005,5 @@ function status(guild) {
 module.exports = {
   KINDS, KIND_LABELS, MAX_PARTNERS, MAX_STREAMERS, MAX_OWN, LIMITS, CATEGORY, STREAMER_CATEGORY, FORUM, STREAMER_FORUM, PARTNER_TAG, STREAMER_TAG, isStreamer,
   list, find, parseInvite, resolveInvite, fieldsOf, versionRange, versionText, kindLabel, channelName, card, ensureCategory, ensureForum, moveToForums, moveAllToForums,
-  add, update, bump, remove, announce, BUMP_PAUSE, panelList, panelRow, publicList, status, refreshCounts, REFRESH_MS, dropLogo: (name) => logos.remove(name),
+  add, update, bump, remove, member, announce, BUMP_PAUSE, panelList, panelRow, publicList, status, refreshCounts, REFRESH_MS, dropLogo: (name) => logos.remove(name),
 };

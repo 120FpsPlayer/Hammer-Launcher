@@ -211,13 +211,19 @@ async function removeRetired(guild, { reason = `Aktualizacja ${config.brand.name
   const build = db.build(guild.id);
   if (!build) throw new Error('Ten serwer nie został jeszcze zbudowany.');
   const res = { channels: [], categories: [], roles: [], errors: [] };
+  // 🎥 Streamer and 🎥 STREAMERZY go into 🎬 Streamer / Media first (the start of the bot does it; here for one that could not):
+  // deleted like any other retired role, it would take the streamers' rank with it.
+  const { mergeRole, mergeCategory } = require('../features/streamermedia');
+  await mergeRole(guild).catch(() => null);
+  await mergeCategory(guild).catch(() => null);
+  const merged = db.build(guild.id);
   const wantedChannels = new Set(CATEGORIES.flatMap((c) => c.channels.filter(channelWanted).map((ch) => ch.key)));
   const wantedCategories = new Set(CATEGORIES.map((c) => c.key));
   const wantedRoles = new Set(ROLES.map((r) => r.key));
-  const channels = { ...build.channels };
-  const categories = { ...build.categories };
-  const roles = { ...build.roles };
-  const posts = { ...build.posts };
+  const channels = { ...merged.channels };
+  const categories = { ...merged.categories };
+  const roles = { ...merged.roles };
+  const posts = { ...merged.posts };
   const forget = (store, key) => {
     delete store[key];
     delete posts[key];

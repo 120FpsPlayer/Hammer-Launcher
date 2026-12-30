@@ -67,13 +67,15 @@
  *                                loader?, pack?, tags?, streamer? (the add-on, with Discord), twitch?, youtube?, kick?,
  *                                tiktok?, special? („Serwer specjalny” – always at the top of the launcher's list, in a
  *                                golden frame), ownChannel? („Własny kanał” – else a post on the
- *                                forum), logo?, announce? } → { partner, warning, announced } – the place, the card,
+ *                                forum), member? (a streamer's Discord account), logo?, announce? } → { partner, warning, announced } – the place, the card,
  *                                the featured server (src/features/partners.js, streamers.js); announce: a card on
- *                                #📢 ogłoszenia, no ping. kind 'streamer': a channel under 🎥 STREAMERZY – at least one
+ *                                #📢 ogłoszenia, no ping. kind 'streamer': a post under 🎬 MEDIA – at least one
  *                                of twitch / youtube / kick / tiktok, the invite and the Minecraft fields optional
  *   PUT    partners/<id>         the same fields (logo: a new token, null to take it off, left out to keep it)
  *   POST   partners/<id>/bump    „Bump”: their post is made anew on top of the forum (own channel: over the others), the
  *                                old one goes, one ping of 🤝 Ping partnerski → { partner, warning, pinged }
+ *   POST   partners/<id>/member  { member } – a streamer's Discord account (null: nobody): the 🎬 Streamer / Media role and
+ *                                the entry in „Media” come by themselves (src/features/streamermedia.js) → { partner, role }
  *   DELETE partners/<id>[?announce=1]  ends it: the channel, the featured server, the logo; announce – a goodbye card
  *   GET    pings                 (owner) → „Powiadomienia” (src/features/pingsdm.js): { roles, channels, job }
  *   POST   pings/dm              (owner) { role (id or name, "" = the verified role), again?, text?, ask? } → { job } – the
@@ -1433,6 +1435,7 @@ async function api(req, res, url, h) {
       streamer: b.streamer === true, twitch: line(b.twitch, 200) || null, youtube: line(b.youtube, 200) || null, kick: line(b.kick, 200) || null, tiktok: line(b.tiktok, 200) || null,
       ownChannel: typeof b.ownChannel === 'boolean' ? b.ownChannel : undefined, // „Własny kanał” – left out: as it was
       special: typeof b.special === 'boolean' ? b.special : undefined, // „Serwer specjalny” – left out: as it was
+      member: b.member === undefined ? undefined : line(b.member, 40) || '', // a streamer's Discord account – left out: as it was
     });
     /** A card on #📢 ogłoszenia (kept in the „Ogłoszenia” tab's history) → { ok, url } | { ok: false, error } – never fails the change itself. */
     const announced = async (partner, what) => {
@@ -1449,7 +1452,7 @@ async function api(req, res, url, h) {
       const { partner, warning } = await h.partners.add(fields(b), user.id, logoOf(b.logo) ?? undefined);
       const news = b.announce === true ? await announced(partner, 'start') : null;
       const row = partnerRow(h.partners.row(partner));
-      await log(`${row.kind === 'streamer' ? `🎥 Nowy streamer: **${plainName(row.name)}**` : `🤝 Nowe partnerstwo: **${plainName(row.name)}** (${row.kindLabel})`}${news?.ok ? ' – ogłoszone na Discordzie' : ''}`);
+      await log(`${row.kind === 'streamer' ? `🎥 Nowy streamer: **${plainName(row.name)}**${row.member ? ` (<@${row.member.id}>) – jest też w Media` : ''}` : `🤝 Nowe partnerstwo: **${plainName(row.name)}** (${row.kindLabel})`}${news?.ok ? ' – ogłoszone na Discordzie' : ''}`);
       return h.send(res, 200, { partner: row, warning, announced: news });
     }
     const bumped = method === 'POST' && /^([^/]+)\/bump$/.exec(arg)?.[1];
@@ -1458,6 +1461,15 @@ async function api(req, res, url, h) {
       if (!r) return h.fail(res, 404, 'Nie ma takiego partnera – może ktoś go właśnie usunął. Odśwież stronę.');
       await log(`⬆️ Bump: **${plainName(r.partner.name)}** ma nowy post na samej górze${r.pinged ? ', z pingiem 🤝 Ping partnerski' : ' (bez pingu)'}`);
       return h.send(res, 200, { partner: partnerRow(h.partners.row(r.partner)), warning: r.warning, pinged: r.pinged });
+    }
+    // „To ta osoba”: a streamer's Discord account in one click – the role and the Media entry come by themselves
+    const whose = method === 'POST' && /^([^/]+)\/member$/.exec(arg)?.[1];
+    if (whose) {
+      const r = await h.partners.member(whose, Object(body).member ?? null, user.id);
+      if (!r) return h.fail(res, 404, 'Nie ma takiego streamera – może ktoś go właśnie usunął. Odśwież stronę.');
+      const row = partnerRow(h.partners.row(r.partner));
+      await log(row.member ? `🎥 Zmieniono streamera: **${plainName(row.name)}** to <@${row.member.id}> – jest też w Media${r.role === 'given' ? ', z rangą 🎬 Streamer / Media' : ''}` : `🎥 Zmieniono streamera: **${plainName(row.name)}** – bez konta Discord`);
+      return h.send(res, 200, { partner: row, role: r.role });
     }
     if (!arg || arg.includes('/')) return h.fail(res, 404, 'Nie znaleziono');
     if (method === 'PUT') {
@@ -1474,8 +1486,8 @@ async function api(req, res, url, h) {
       if (!partner) return h.fail(res, 404, 'Nie ma takiego partnera – może ktoś go właśnie usunął. Odśwież stronę.');
       const news = url.searchParams.get('announce') === '1' ? await announced(partner, 'end') : null;
       h.partners.dropLogo(partner.logo);
-      await log(`${partner.kind === 'streamer' ? `🎥 Usunięto streamera **${plainName(partner.name)}**` : `🤝 Zakończono partnerstwo z **${plainName(partner.name)}**`}${news?.ok ? ' – ogłoszone na Discordzie' : ''}`);
-      return h.send(res, 200, { ok: true, announced: news });
+      await log(`${partner.kind === 'streamer' ? `🎥 Usunięto streamera **${plainName(partner.name)}**${partner.media?.removed ? ' – także z Media' : partner.media ? ' (w Media zostaje – jego wpis był zmieniany ręcznie)' : ''}` : `🤝 Zakończono partnerstwo z **${plainName(partner.name)}**`}${news?.ok ? ' – ogłoszone na Discordzie' : ''}`);
+      return h.send(res, 200, { ok: true, announced: news, ...(partner.media && { media: partner.media }) });
     }
   }
 

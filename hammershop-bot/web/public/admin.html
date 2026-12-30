@@ -565,19 +565,32 @@
 
     <!--launcher-->
     <!-- Partnerstwa: a partner's Discord server gets a channel under 🤝 PARTNERSTWA, its Minecraft server goes to „Polecane serwery”;
-         the kind „Streamer” gets a channel under 🎥 STREAMERZY (stream channels required, own Discord / Minecraft server optional) -->
+         the kind „Streamer / Media” gets a post under 🎬 MEDIA (stream channels required, own Discord / Minecraft server optional) -->
     <section class="tab" id="tab-partnerstwa" role="tabpanel" hidden>
       <div class="notice warn" id="partner-setup" hidden></div>
       <div class="grid-2 wide-left">
         <form class="card fields" id="partner-form" novalidate>
           <div><h2 id="partner-form-title">Nowe partnerstwo</h2><p class="muted small"><b>Discord</b> – bot sprawdzi zaproszenie i zrobi partnerowi post na forum <b>🤝 partnerzy</b>, z kartą i przyciskiem „Dołącz do serwera” (duży serwer: zaznacz <b>Własny kanał</b>); zaraz po dodaniu bot <b>raz</b> pinguje tam rolę <b>🤝 Ping partnerski</b> (nie @everyone – dostają go tylko ci, którzy wybrali tę rolę po weryfikacji albo na #role). Później pinguje tylko wtedy, gdy klikniesz przy nim <b>Bump</b> – wtedy robi mu nowy post na samej górze. <b>Minecraft</b> – serwer trafi do „Polecanych serwerów” w launcherze. Każdy partner jest też na stronie <a href="/partnerzy" target="_blank" rel="noopener">Partnerzy</a>.</p>
-          <p class="muted small partner-streamer-note"><b>🎥 Streamer</b> – bot zrobi mu post na forum <b>🎥 streamerzy</b>, nie w partnerstwach: z kartą „Streamer”, linkami do streamów i informacją <b>🔴 na żywo</b>, gdy streamuje. Jeśli streamer ma własny serwer Discord albo Minecraft, kliknij pod rodzajem <b>Discord</b> i&nbsp;/&nbsp;albo <b>Minecraft</b> – pokażą się zwykłe pola. Zaraz po dodaniu bot raz pinguje tam rolę <b>🤝 Ping partnerski</b> (nie @everyone) – „Nowy streamer …”. Na stronie ma osobną sekcję „Streamerzy”.</p></div>
+          <p class="muted small partner-streamer-note"><b>🎬 Streamer / Media</b> – to jedna ranga. Bot zrobi mu post na forum <b>🎥 streamerzy</b> w kategorii 🎬 MEDIA: z linkami do streamów i informacją <b>🔴 na żywo</b>, gdy streamuje. Wybierz też jego konto Discord – wtedy sam dostanie rangę i trafi do zakładki <b>Media</b> z tymi samymi kontami. Jeśli streamer ma własny serwer Discord albo Minecraft, kliknij pod rodzajem <b>Discord</b> i&nbsp;/&nbsp;albo <b>Minecraft</b> – pokażą się zwykłe pola. Zaraz po dodaniu bot raz pinguje tam rolę <b>🤝 Ping partnerski</b> (nie @everyone) – „Nowy streamer …”. Na stronie ma osobną sekcję „Streamerzy”.</p></div>
           <fieldset><legend>Rodzaj współpracy</legend><div class="ann-chips" id="partner-kinds">
             <label class="ann-kind kind-discord"><input type="radio" name="partner-kind" value="discord" checked><i class="ann-dot"></i>Discord</label>
             <label class="ann-kind kind-minecraft"><input type="radio" name="partner-kind" value="minecraft"><i class="ann-dot"></i>Minecraft</label>
             <label class="ann-kind kind-both"><input type="radio" name="partner-kind" value="both"><i class="ann-dot"></i>Discord + Minecraft</label>
-            <label class="ann-kind kind-streamer"><input type="radio" name="partner-kind" value="streamer"><i class="ann-dot"></i>Streamer</label>
+            <label class="ann-kind kind-streamer"><input type="radio" name="partner-kind" value="streamer"><i class="ann-dot"></i>Streamer / Media</label>
           </div></fieldset>
+          <fieldset id="partner-who" hidden><legend>Konto Discord streamera</legend>
+            <div class="creator-pick">
+              <div class="creator-chosen" id="partner-member-chosen" hidden>
+                <img class="creator-avatar" id="partner-member-chosen-avatar" alt="" width="28" height="28" referrerpolicy="no-referrer">
+                <span class="creator-who"><b id="partner-member-chosen-name"></b><span class="muted small" id="partner-member-chosen-user"></span></span>
+                <button class="btn small" type="button" id="partner-member-chosen-clear">Zmień</button>
+              </div>
+              <div class="creator-search" id="partner-member-searchbox">
+                <input type="search" id="partner-member-search" maxlength="40" placeholder="Zacznij pisać nick z serwera, np. nickgra" aria-label="Konto Discord streamera – nick z serwera" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="partner-member-results" aria-autocomplete="list">
+                <div class="creator-results" id="partner-member-results" role="listbox" hidden></div>
+              </div>
+            </div>
+            <span class="hint">Bot da mu rangę <b>🎬 Streamer / Media</b> i wpisze go do <b>Media</b> z kontami z tej karty – nic więcej nie klikasz. Nie wybierzesz? Bot sam poszuka go wśród osób z tą rangą.</span></fieldset>
           <fieldset id="partner-has" hidden><legend>Co jeszcze ma streamer? (opcjonalnie)</legend><div class="ann-chips">
             <label class="ann-kind kind-discord"><input type="checkbox" id="partner-has-discord"><i class="ann-dot"></i>Discord</label>
             <label class="ann-kind kind-minecraft"><input type="checkbox" id="partner-has-mc"><i class="ann-dot"></i>Minecraft</label>
@@ -599,7 +612,7 @@
             <label><span id="partner-invite-label">Link zaproszenia na serwer partnera</span><input type="url" id="partner-invite" maxlength="200" placeholder="https://discord.gg/…" autocomplete="off" spellcheck="false"><span class="hint" id="partner-invite-hint">Bez terminu ważności („Wygasa po: Nigdy”) – bot sprawdzi je w Discordzie i weźmie z niego nazwę, ikonę i liczbę osób.</span></label>
             <label class="check partner-streamer-row" id="partner-streamer-row" hidden><input type="checkbox" id="partner-streamer"><span>🎥 <b>Stary dodatek „Streamer”</b> tego partnera – kanały streamów i informacja o live u niego. Nowych już się nie dodaje (streamer to osobny rodzaj); odznacz, żeby go zdjąć.</span></label>
           </fieldset>
-          <fieldset class="partner-block" id="partner-streams" hidden><legend id="partner-streams-legend">🎥 Streamer</legend>
+          <fieldset class="partner-block" id="partner-streams" hidden><legend id="partner-streams-legend">🎥 Kanały streamera</legend>
             <div class="fields two">
               <label>Twitch<input type="text" id="partner-twitch" maxlength="200" placeholder="https://twitch.tv/nazwa albo nazwa" autocomplete="off" spellcheck="false"></label>
               <label>YouTube<input type="text" id="partner-youtube" maxlength="200" placeholder="https://youtube.com/@nazwa albo @nazwa" autocomplete="off" spellcheck="false"></label>
@@ -642,14 +655,15 @@
     <section class="tab" id="tab-media" role="tabpanel" hidden>
       <p class="notice warn" id="media-waiting" role="status" hidden></p>
       <p class="notice warn" id="media-setup" hidden></p>
+      <div class="notice" id="media-unknown" hidden></div>
       <div class="grid-2 wide-left">
         <div class="card stack">
-          <div class="row"><h2>Filmy do sprawdzenia</h2><span class="muted small" id="media-pending-count"></span></div>
-          <p class="muted small">Liczą się <b>tylko filmy zatwierdzone przez zespół</b>. Nowe filmy z TikToka i YouTube oraz streamy z <b>#hammerclient</b> bot znajduje sam na kontach wpisanych niżej, resztę twórca wkleja na <b>#📹 filmy-media</b>. Zatwierdź, gdy film jest z konta tego twórcy (bot sam to sprawdza), ma <b>#hammerclient</b> i <b>@hammerlauncherclient</b> i pokazuje prawdziwą grę. To samo da się kliknąć na Discordzie – karta każdego filmu jest na <b>#📋 logi-serwera</b>.</p>
+          <div class="row"><h2>Filmy i streamy do sprawdzenia</h2><span class="muted small" id="media-pending-count"></span></div>
+          <p class="muted small">Liczą się <b>tylko filmy i streamy zatwierdzone przez zespół</b>. Nowe filmy z TikToka i YouTube oraz streamy z <b>#hammerclient</b> bot znajduje sam na kontach wpisanych niżej, resztę twórca wkleja na <b>#📹 filmy-media</b>. Zatwierdź, gdy film jest z konta tego twórcy (bot sam to sprawdza), ma <b>#hammerclient</b> i <b>@hammerlauncherclient</b> i pokazuje prawdziwą grę. To samo da się kliknąć na Discordzie – karta każdego filmu jest na <b>#📋 logi-serwera</b>.</p>
           <div class="list" id="media-pending"></div>
         </div>
         <form class="card fields" id="media-form" novalidate>
-          <div><h2 id="media-form-title">Nowy twórca Media</h2><p class="muted small">Wpisz konta, z których twórca wrzuca filmy – bot sprawdzi po nich każdy link z <b>#📹 filmy-media</b>. Zapis daje mu rangę <b>🎬 Media</b>. Co dostaje i za ile filmów – wybierzesz niżej.</p></div>
+          <div><h2 id="media-form-title">Nowy twórca Media</h2><p class="muted small">Streamerzy z zakładki <b>Partnerzy i streamerzy</b> są tu sami – to jedna ranga. Tutaj dodajesz osobę, która nagrywa filmy i nie ma posta na forum: wpisz konta, z których wrzuca – bot sprawdzi po nich każdy link z <b>#📹 filmy-media</b>. Zapis daje rangę <b>🎬 Streamer / Media</b>. Co dostaje i za ile filmów – wybierzesz niżej.</p></div>
           <div class="creator-pick">
             <label for="media-search">Konto Discord – nick z serwera</label>
             <div class="creator-chosen" id="media-chosen" hidden>
@@ -696,7 +710,7 @@
             <span class="hint" id="media-terms-hint">0 = tego nie dostaje. Liczy się to, co jest tu ustawione w dniu wypłaty (1. dnia miesiąca). Nagrodę zmieniają tylko 👑 CEO i 🔱 Co-CEO.</span>
           </fieldset>
           <label>Notatka (opcjonalnie)<input type="text" id="media-note" maxlength="200" placeholder="np. od 20 grudnia, ticket media-nick" autocomplete="off"></label>
-          <label class="check"><input type="checkbox" id="media-role" checked> Daj rangę 🎬 Media na Discordzie</label>
+          <label class="check"><input type="checkbox" id="media-role" checked> Daj rangę 🎬 Streamer / Media na Discordzie</label>
           <p class="notice bad small" id="media-error" role="alert" hidden></p>
           <div class="row"><button class="btn primary" type="submit" id="media-save">Zapisz twórcę</button><button class="btn" type="button" id="media-cancel" hidden>Anuluj edycję</button></div>
         </form>

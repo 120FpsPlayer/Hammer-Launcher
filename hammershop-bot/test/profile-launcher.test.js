@@ -97,24 +97,24 @@ test('the profile: its own name, logo, rules and ticket types laid over the shop
 test('/build makes the Hammer Launcher server: its name, its mark as the icon, its own channels and roles – no shop', () => {
   assert.equal(guild.name, 'Hammer Launcher');
   assert.equal(path.basename(guild.iconSet), 'logo-launcher.png');
-  for (const key of ['verify', 'rules', 'welcome', 'information', 'announcements', 'roles', 'launcher', 'updates', 'news', 'plus', 'offers', 'faq', 'status', 'hammershop', 'partnerships', 'partnersForum', 'streamers', 'streamersForum', 'tickets', 'bugs', 'suggestions', 'chat', 'giveaways', 'leaderboard', 'boosters', 'statMembers', 'statVersion', 'statDownloads', 'ticketLogs', 'backups']) {
+  for (const key of ['verify', 'rules', 'welcome', 'information', 'announcements', 'roles', 'launcher', 'updates', 'news', 'plus', 'offers', 'faq', 'status', 'hammershop', 'partnerships', 'partnersForum', 'media', 'streamersForum', 'mediaVideos', 'tickets', 'bugs', 'suggestions', 'chat', 'giveaways', 'leaderboard', 'boosters', 'statMembers', 'statVersion', 'statDownloads', 'ticketLogs', 'backups']) {
     assert.ok(channel(key), `#${key}`);
   }
-  for (const key of ['shop', 'howToBuy', 'payments', 'restocks', 'vouches', 'proofs', 'sales', 'statShop', 'statVouches', 'roadmap', 'servers']) assert.equal(db.channelId(guild.id, key), null, `no #${key}`);
-  assert.equal(CATEGORIES.reduce((n, c) => n + c.channels.length, 0), 40); // + 🤝 partnerzy and 🎥 streamerzy (forums), 📋 o-partnerstwach, 📶 status, 🎬 o-streamerach, 🔥 oferty-dnia, 🎬 zostań-media, 📹 filmy-media (🕹️ Gra teraz, 🗺️ plany and 🎮 serwery are gone)
+  for (const key of ['shop', 'howToBuy', 'payments', 'restocks', 'vouches', 'proofs', 'sales', 'statShop', 'statVouches', 'roadmap', 'servers', 'streamers']) assert.equal(db.channelId(guild.id, key), null, `no #${key}`);
+  assert.equal(CATEGORIES.reduce((n, c) => n + c.channels.length, 0), 39); // + 🤝 partnerzy and 🎥 streamerzy (forums), 📋 o-partnerstwach, 📶 status, 🔥 oferty-dnia, 🎬 zostań-media, 📹 filmy-media (🕹️ Gra teraz, 🗺️ plany, 🎮 serwery and 🎬 o-streamerach are gone)
   // No #zrzuty-ekranu; the download channel has the 📥 tray; #czat is for talking – no bot cards there.
   assert.equal(db.channelId(guild.id, 'screenshots'), null, 'no #zrzuty-ekranu');
   assert.match(channel('launcher').name, /📥/);
   assert.match(channel('statDownloads').name, /^📥/);
   assert.equal(channel('chat').messageList.length, 0, 'no cards in #czat');
-  assert.deepEqual(CATEGORIES.map((c) => c.key), ['catStats', 'catWelcome', 'catLauncher', 'catPartner', 'catSupport', 'catCommunity', 'catMedia', 'catStreamers', 'catPartnerships', 'catStaff', 'catLogs', 'catTickets', 'catClosed']);
+  assert.deepEqual(CATEGORIES.map((c) => c.key), ['catStats', 'catWelcome', 'catLauncher', 'catPartner', 'catSupport', 'catCommunity', 'catMedia', 'catPartnerships', 'catStaff', 'catLogs', 'catTickets', 'catClosed']);
 
   const names = guild.roles.cache.map((r) => r.name);
   for (const name of ['🔨 Hammer Launcher', '👑 CEO', '💻 Developer', '🧪 Tester', '✅ Członek', '🚀 Aktualizacje']) assert.ok(names.includes(name), name);
   for (const name of ['🔨 HammerShop', '💼 Sprzedawca', '🛍️ Klient', '🧡 Stały Klient', '📦 Dostawy']) assert.ok(!names.includes(name), `no ${name}`);
   // A small team: the bot, CEO, Co-CEO, Developer and Support – then Tester, Hammer+, Boty, Członek and the pings.
   for (const name of ['🔥 Manager', '🛡️ Administrator', '⚔️ Moderator', '🌱 Stażysta']) assert.ok(!names.includes(name), `no ${name}`);
-  assert.deepEqual(ROLES.filter((r) => !r.separator).map((r) => r.name), ['🔨 Hammer Launcher', '👑 CEO', '🔱 Co-CEO', '💻 Developer', '🎧 Support', '🚀 Booster', '🧪 Tester', '🤝 Partner', '🎥 Streamer', '🎬 Media', '💼 Współpraca', '💎 Hammer+', '🤖 Boty', '✅ Członek', '📢 Ogłoszenia', '🚀 Aktualizacje', '🎉 Ping giveaway', '🤝 Ping partnerski', '🛒 Ping sklep']);
+  assert.deepEqual(ROLES.filter((r) => !r.separator).map((r) => r.name), ['🔨 Hammer Launcher', '👑 CEO', '🔱 Co-CEO', '💻 Developer', '🎧 Support', '🚀 Booster', '🧪 Tester', '🤝 Partner', '🎬 Streamer / Media', '💼 Współpraca', '💎 Hammer+', '🤖 Boty', '✅ Członek', '📢 Ogłoszenia', '🚀 Aktualizacje', '🎉 Ping giveaway', '🤝 Ping partnerski', '🛒 Ping sklep']);
   assert.equal(ROLES[0].key, 'brand');
   // A developer is one of the bot's admins.
   const dev = guild.addMember('300000000000000001', [db.roleId(guild.id, 'developer')]);
@@ -154,24 +154,30 @@ test('🤝 Partner: no permissions of its own, listed above 💎 Hammer+ – and
   assert.equal(r.name, 'Partner');
   assert.equal((await partnerRole.role(iconic)).id, r.id);
 
-  // 🎥 Streamer: the same kind of role, right under 🤝 Partner – /build makes it, and the bot on a server without it.
-  const streamer = guild.roles.cache.get(id('streamer'));
-  assert.ok(streamer, '/build makes 🎥 Streamer');
+  // 🎬 Streamer / Media: the same kind of role, right under 🤝 Partner – one for films and streams (30 December) – /build
+  // makes it, and the bot on a server without it; one still called 🎬 Media is the same role (streamermedia.js renames it).
+  const streamer = guild.roles.cache.get(id('media'));
+  assert.ok(streamer, '/build makes 🎬 Streamer / Media');
+  assert.equal(id('streamer'), null, 'no 🎥 Streamer beside it');
   assert.equal(streamer.permissions.bitfield, 0n);
-  assert.ok(pos('partner') > pos('streamer') && pos('streamer') > pos('hammerPlus'), 'between 🤝 Partner and 💎 Hammer+');
-  assert.match(channelText('roles'), new RegExp(`<@&${streamer.id}> – nasi streamerzy – nadaje ją zespół; każdy ma swój post na <#${db.channelId(guild.id, 'streamersForum')}>`));
-  assert.match(channelText('partnerships'), new RegExp(`🎥 \\*\\*Streamujesz\\?\\*\\*[\\s\\S]*dostaniesz rangę <@&${streamer.id}>`));
-  const s = await partnerRole.role(old, 'streamer');
-  assert.equal(s.name, '🎥 Streamer');
+  assert.ok(pos('partner') > pos('media') && pos('media') > pos('hammerPlus'), 'between 🤝 Partner and 💎 Hammer+');
+  assert.match(channelText('roles'), new RegExp(`<@&${streamer.id}> – streamerzy i twórcy filmów z Hammer Launcherem – nadaje ją zespół[\\s\\S]*2–3 filmy albo streamy tygodniowo, streamerzy mają swój post na <#${db.channelId(guild.id, 'streamersForum')}>`));
+  assert.match(channelText('partnerships'), new RegExp(`🎥 \\*\\*Streamujesz albo nagrywasz filmy\\?\\*\\* To ranga <@&${streamer.id}>`));
+  const s = await partnerRole.role(old, 'media');
+  assert.equal(s.name, '🎬 Streamer / Media');
   assert.equal(s.position, plus.position + 1, 'right above 💎 Hammer+ (Discord pushes 🤝 Partner, made before it, one up)');
-  assert.equal(db.roleId(old.id, 'streamer'), s.id);
-  assert.equal((await partnerRole.role(old, 'streamer')).id, s.id, 'never a second one');
+  assert.equal(db.roleId(old.id, 'media'), s.id);
+  assert.equal((await partnerRole.role(old, 'media')).id, s.id, 'never a second one');
+  const earlier = new FakeGuild({});
+  db.guild(earlier.id);
+  const byName = await earlier.roles.create({ name: '🎬 Media', permissions: 0n });
+  assert.equal((await partnerRole.role(earlier, 'media')).id, byName.id);
 
-  // 💼 Współpraca (the owner, 28 December): the same kind again – under 🎬 Media, above 💎 Hammer+; one made by hand is taken over.
+  // 💼 Współpraca (the owner, 28 December): the same kind again – under 🎬 Streamer / Media, above 💎 Hammer+; one made by hand is taken over.
   const collab = guild.roles.cache.get(id('collab'));
   assert.ok(collab, '/build makes 💼 Współpraca');
   assert.equal(collab.permissions.bitfield, 0n);
-  assert.ok(pos('media') > pos('collab') && pos('collab') > pos('hammerPlus'), 'between 🎬 Media and 💎 Hammer+');
+  assert.ok(pos('media') > pos('collab') && pos('collab') > pos('hammerPlus'), 'between 🎬 Streamer / Media and 💎 Hammer+');
   assert.match(channelText('roles'), new RegExp(`<@&${collab.id}> – osoby, z którymi robimy coś razem`));
   const byHand = await old.roles.create({ name: 'Współpraca', permissions: 0n });
   assert.equal((await partnerRole.role(old, 'collab')).id, byHand.id, 'the one the team made already');

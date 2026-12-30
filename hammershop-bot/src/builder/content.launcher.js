@@ -78,9 +78,8 @@ function information(x, build) {
         `> ${x.ch('tickets')} – otwórz ticket (zrzuty ekranu i linki wyślesz w nim bez problemu)\n> ${x.ch('bugs')} – jak zgłosić błąd\n> ${x.ch('suggestions')} – Twoje pomysły na nowe funkcje\n` +
         `### ${x.E('chat')} Społeczność\n` +
         `> ${x.ch('chat')} · ${x.ch('giveaways')} · ${x.ch('leaderboard')}` +
-        (x.url('media') ? `\n### 🎬 Media\n> ${x.ch('media')} – nagrywasz filmy? Zobacz, co za to dostajesz\n> ${x.ch('mediaVideos')} – filmy naszych twórców` : '') +
-        // under Społeczność, streamers above partners – the order of the server's categories (layout.launcher.js)
-        (x.url('streamers') ? `\n### 🎥 Streamerzy\n> ${x.ch('streamers')} – nasi streamerzy i jak zostać jednym z nich` : '') +
+        // under Społeczność, films and streams above partners – the order of the server's categories (layout.launcher.js)
+        (x.url('media') ? `\n### 🎬 Media\n> ${x.ch('media')} – nagrywasz albo streamujesz? Zobacz, co za to dostajesz\n${x.url('streamersForum') ? `> ${x.ch('streamersForum')} – nasi streamerzy i kto jest teraz na żywo\n` : ''}> ${x.ch('mediaVideos')} – filmy i streamy naszych twórców` : '') +
         (x.url('partnerships') ? `\n### ${x.E('group')} Partnerstwa\n> ${x.ch('partnerships')} – nasi partnerzy i jak zostać jednym z nich` : ''),
     ),
   );
@@ -91,7 +90,7 @@ function information(x, build) {
       `# ${x.E('shield')} Nasz zespół\nLudzie, dzięki którym **${x.brand}** działa.\n` +
         `> ${x.role('founder')} · ${x.role('coowner')} – prowadzą projekt i giveawaye\n> ${x.role('developer')} – tworzy launcher i Hammer Client\n` +
         `> ${x.role('support')} – odpowiada na tickety i pytania\n> ${x.role('tester')} – testuje nowe wersje przed wydaniem\n` +
-        `-# Wszystkie role – ${x.role('hammerPlus', '💎 Hammer+')}, ${x.role('booster', '🚀 Booster')}, ${x.role('partner', '🤝 Partner')}, ${x.role('streamer', '🎥 Streamer')}, ${x.role('collab', '💼 Współpraca')} i role z pingami – opisaliśmy na ${x.ch('roles')}.`,
+        `-# Wszystkie role – ${x.role('hammerPlus', '💎 Hammer+')}, ${x.role('booster', '🚀 Booster')}, ${x.role('partner', '🤝 Partner')}, ${x.role('media', '🎬 Streamer / Media')}, ${x.role('collab', '💼 Współpraca')} i role z pingami – opisaliśmy na ${x.ch('roles')}.`,
     ),
   );
   team.addSeparatorComponents(divider());
@@ -304,7 +303,7 @@ function faq(x) {
     [
       'Skąd się biorą inne role?',
       `${x.role('hammerPlus', '💎 Hammer+')} bot daje sam, dopóki działa Twój Hammer+ (wystarczy włączony Discord na komputerze z launcherem). ${x.role('booster', '🚀 Booster')} – sam, zaraz po boostcie serwera. ` +
-        `${x.role('partner', '🤝 Partner')} i ${x.role('streamer', '🎥 Streamer')} – nadaje zespół po ticketcie **Partnerstwo** na ${x.ch('tickets')}, a ${x.role('collab', '💼 Współpraca')} – osobom, z którymi robimy coś razem. Kto jest kim, zobaczysz na ${x.ch('roles')}.`,
+        `${x.role('partner', '🤝 Partner')} – nadaje zespół po tickecie **Partnerstwo** na ${x.ch('tickets')}, ${x.role('media', '🎬 Streamer / Media')} – po tickecie **Streamer / Media** (filmy i streamy, więcej na ${x.ch('media', '#zostań-media')}), a ${x.role('collab', '💼 Współpraca')} – osobom, z którymi robimy coś razem. Kto jest kim, zobaczysz na ${x.ch('roles')}.`,
     ],
   ];
   const list = (pairs) => pairs.map(([q, a]) => `**${x.E('arrow_right')} ${q}**\n> ${a}`).join('\n\n');
@@ -519,7 +518,7 @@ function partnerships(x) {
         `> **1.** Napisz do nas – ${site() && config.contact?.email ? 'przez formularz kontaktowy na stronie (temat **Współpraca**) albo ' : ''}ticketem **🤝 Partnerstwo** na ${x.ch('tickets')}\n` +
         '> **2.** Opowiedz o swoim serwerze: link do Discorda albo adres serwera Minecraft i ilu macie graczy\n' +
         `> **3.** Odpiszemy – a gdy się dogadamy, Twój serwer pojawi się tutaj i w launcherze, a Ty dostaniesz rangę ${x.role('partner', '🤝 Partner')}\n` +
-        `> 🎥 **Streamujesz?** Podaj w tickecie swój Twitch, YouTube, Kick albo TikTok – dostaniesz rangę ${x.role('streamer', '🎥 Streamer')} i swój post na ${x.ch('streamersForum', 'forum streamerów')}, a gdy wejdziesz na live, bot da w nim znać (więcej na ${x.ch('streamers', '#o-streamerach')})\n` +
+        `> 🎥 **Streamujesz albo nagrywasz filmy?** To ranga ${x.role('media', '🎬 Streamer / Media')} – co dostajesz i jak dołączyć, przeczytasz na ${x.ch('media', '#zostań-media')}\n` +
         `### ${x.E('bell')} Ping partnerski\n` +
         `> Gdy dodamy nowego partnera albo streamera – i gdy podbijemy jego post – bot pinguje w nim rolę ${x.role('pingPartners', '🤝 Ping partnerski')} – **nigdy @everyone**. Chcesz te pingi? Wybierz rolę na ${x.ch('roles')}.\n` +
         `-# Nowe partnerstwa ogłaszamy na ${x.ch('announcements')}.`,
@@ -535,54 +534,18 @@ function partnerships(x) {
 }
 
 /**
- * #o-streamerach – the start of the 🎥 STREAMERZY category: who the streamers are, what their channels show and how
- * to become one. The streamers' posts are on the forum right under it (src/features/partners.js makes them from the admin panel's
- * „Partnerstwa” tab, the kind „Streamer”).
- */
-function streamersInfo(x) {
-  const c = container(COLORS.brand);
-  header(
-    c,
-    `# 🎥 Streamerzy\nTwórcy, u których zobaczysz **${x.brand}** na żywo. ` +
-      `Każdy streamer ma swój post na ${x.ch('streamersForum', 'forum streamerów')}: linki do streamów, a jeśli ma własny serwer Discord albo Minecraft – także zaproszenie i adres.`,
-    x.icon,
-  );
-  c.addSeparatorComponents(divider());
-  c.addTextDisplayComponents(
-    text(
-      '### 🔴 Na żywo\n' +
-        '> Gdy streamer zacznie stream na Twitchu, YouTubie, Kicku albo TikToku, w jego poście pojawi się informacja **„🔴 na żywo”** z linkiem do streama\n' +
-        '> Gdy stream się skończy, bot sam ją usunie – na kanale zawsze widać, kto gra właśnie teraz\n' +
-        `> Gdy dołączy nowy streamer – i gdy podbijemy jego post – bot pinguje w nim rolę ${x.role('pingPartners', '🤝 Ping partnerski')} – **nigdy @everyone**. Chcesz te pingi? Wybierz rolę na ${x.ch('roles')}\n` +
-        `### ${x.E('pencil')} Jak zostać streamerem?\n` +
-        `> **1.** Napisz do nas – ${site() && config.contact?.email ? 'przez formularz kontaktowy na stronie (temat **Współpraca**) albo ' : ''}ticketem **🤝 Partnerstwo** na ${x.ch('tickets')}\n` +
-        '> **2.** Podaj linki do swoich kanałów: Twitch, YouTube, Kick albo TikTok – wystarczy jeden\n' +
-        '> **3.** Masz własny serwer Discord albo Minecraft? Dopisz zaproszenie i adres – pokażemy je w Twoim poście, a serwer Minecraft także w launcherze, w **Polecanych serwerach** (z tagiem „streamer”)\n' +
-        `> **4.** Odpiszemy – a gdy się dogadamy, dostaniesz swój post na forum i rangę ${x.role('streamer', '🎥 Streamer')}\n` +
-        `-# Nowych streamerów ogłaszamy na ${x.ch('announcements')}.`,
-    ),
-  );
-  const links = [
-    site() && config.contact?.email ? linkBtn(`${site()}/kontakt`, 'Napisz do nas', ce(x.guild, 'mail')) : null,
-    site() ? linkBtn(`${site()}/partnerzy#streamerzy`, 'Nasi streamerzy', '🎥') : null,
-    x.link('tickets', 'Tickety', 'ticket'),
-  ].filter(Boolean);
-  if (links.length) c.addActionRowComponents(row(...links));
-  return card(c);
-}
-
-/**
- * #🎬 zostań-media – the Media programme (the owner, 20 December: „media dostaje hammer+ i 1000 młotków miesięcznie …
- * musi najmniej 2-3 video wysłać na tiktoka/instagrama lub gdzieś tam z hashtagiem #hammerclient i tagiem
- * @hammerlauncherclient”): what Media gets, what it asks for, how to join and how the monthly code comes
- * (src/features/media.js – the numbers come from there).
+ * #🎬 zostań-media – 🎬 Streamer / Media, one rank for films and streams (the owner, 20 December: „media dostaje hammer+ i
+ * 1000 młotków miesięcznie … musi najmniej 2-3 video wysłać na tiktoka/instagrama lub gdzieś tam z hashtagiem
+ * #hammerclient i tagiem @hammerlauncherclient”; 30 December: „media to też streamer, a streamer to też media … streamy też
+ * się liczą”): what one gets, what is asked for, how to join and how the monthly code comes (src/features/media.js – the
+ * numbers come from there).
  */
 function mediaInfo(x) {
   const media = require('../features/media');
   const c = container(COLORS.brand);
   header(
     c,
-    `# 🎬 Program Media\nNagrywasz filmy o Minecrafcie? Pokazuj w nich **${x.brand}** i **Hammer Client** – a my co miesiąc dajemy Ci za to **Hammer+** i **${media.HAMMERS} młotków**.`,
+    `# 🎬 Streamer / Media\nNagrywasz filmy o Minecrafcie **albo streamujesz**? To u nas jedna ranga. Pokazuj **${x.brand}** i **Hammer Client** – a my co miesiąc dajemy Ci za to **Hammer+** i **${media.HAMMERS} młotków**.`,
     x.icon,
   );
   c.addSeparatorComponents(divider());
@@ -591,29 +554,63 @@ function mediaInfo(x) {
       `### ${x.E('gift')} Co dostajesz – co miesiąc\n` +
         `> ${x.E('diamond')} **Hammer+ na ${media.PLUS_DAYS} dni** – cała szafa ze Sklepu: peleryny, ubrania, dodatki, emotki\n` +
         `> ${x.E('mlotek')} **${media.HAMMERS} młotków** – na rzeczy ze Sklepu w launcherze (z Hammer+ zakupy są tańsze)\n` +
-        `> 🎬 Rangę ${x.role('media', '🎬 Media')} – widać Cię osobno na liście członków\n` +
-        `> 📹 Swoje filmy wrzucasz na ${x.ch('mediaVideos')} – zobaczy je cała społeczność\n` +
+        `> 🎬 Rangę ${x.role('media', '🎬 Streamer / Media')} – widać Cię osobno na liście członków\n` +
+        `> 📹 Twoje filmy i streamy są na ${x.ch('mediaVideos')} – zobaczy je cała społeczność\n` +
         `> ${x.E('star')} Możesz też poprosić o **własny kod twórcy** – za zakupy z Twoim kodem dostajesz młotki\n` +
         `### ${x.E('check')} Co musisz zrobić\n` +
-        `> **1.** Wrzucaj **${media.WEEKLY} filmy tygodniowo** na TikToka, Instagrama, YouTube Shorts albo inną platformę\n` +
-        '> **2.** W opisie każdego filmu: hashtag **#hammerclient** i oznaczenie **@hammerlauncherclient**\n' +
-        `> **3.** Na filmie widać ${x.brand} albo Hammer Client – prawdziwa gra, bez zmyślonych liczb FPS\n` +
-        `> **4.** Nowy film z TikToka albo YouTube bot zwykle znajduje sam i pokazuje na ${x.ch('mediaVideos')}. Po godzinie go tam nie ma albo jest z innej platformy? Wklej tam link – w tym samym miesiącu, w którym go dodałeś\n` +
-        '> **5.** Liczą się tylko filmy, które **zatwierdzi zespół** – z Twoich kont, z hashtagiem i oznaczeniem\n' +
-        '-# Zespół ma w panelu Twoje konta (TikTok, YouTube, Instagram…) i sprawdza, czy link jest z nich. Film bez hashtagu i oznaczenia albo cudzy film zespół odrzuci – wtedy się nie liczy. Za oszukiwanie (kupione wyświetlenia, cudze filmy) zabieramy rangę.\n' +
+        `> **1.** Wrzucaj **${media.WEEKLY} filmy albo streamy tygodniowo** – TikTok, YouTube, Instagram, Twitch, Kick albo inna platforma. **Streamy liczą się tak samo jak filmy**\n` +
+        '> **2.** Film: w opisie **#hammerclient** i **@hammerlauncherclient**. Stream: to samo w tytule\n' +
+        `> **3.** Na filmie albo streamie widać ${x.brand} albo Hammer Client – prawdziwa gra, bez zmyślonych liczb FPS\n` +
+        `> **4.** Nowe filmy z TikToka i YouTube oraz streamy bot zwykle znajduje sam i pokazuje na ${x.ch('mediaVideos')}. Po godzinie czegoś tam nie ma? Wklej tam link – w tym samym miesiącu, w którym to było\n` +
+        '> **5.** Liczy się to, co **zatwierdzi zespół** – z Twoich kont, z hashtagiem i oznaczeniem\n' +
+        '-# Zespół ma w panelu Twoje konta (TikTok, YouTube, Twitch, Kick…) i sprawdza, czy link jest z nich. Za oszukiwanie (kupione wyświetlenia, cudze filmy) zabieramy rangę.\n' +
         `### ${x.E('pencil')} Jak dołączyć?\n` +
-        `> **1.** Otwórz ticket **🎬 Media** na ${x.ch('tickets')}\n` +
-        '> **2.** Podaj nick w Minecrafcie, linki do swoich profili i przykładowy film\n' +
-        `> **3.** Zespół obejrzy Twoje konto – jeśli pasuje, wpisze Twoje profile do panelu, dostaniesz rangę ${x.role('media', '🎬 Media')} i możesz zaczynać\n` +
-        '-# Masz nowe konto albo zmieniłeś/aś nick? Napisz w tickecie – zespół dopisze je w panelu, inaczej filmy z niego nie przejdą.\n' +
+        `> **1.** Otwórz ticket **🎬 Streamer / Media** na ${x.ch('tickets')}\n` +
+        '> **2.** Podaj nick w Minecrafcie, linki do swoich kanałów i przykładowy film albo stream\n' +
+        `> **3.** Zespół zobaczy Twoje konto – jeśli pasuje, dostaniesz rangę ${x.role('media', '🎬 Streamer / Media')} i możesz zaczynać\n` +
+        '-# Masz nowe konto albo zmieniłeś/aś nick? Napisz w tickecie – inaczej filmy z niego nie przejdą.\n' +
         `### ${x.E('clock')} Jak przychodzi nagroda?\n` +
-        `> Na początku każdego miesiąca – gdy zespół sprawdzi wszystkie filmy – bot liczy Twoje **zatwierdzone** filmy z ${x.ch('mediaVideos')} z poprzedniego miesiąca\n` +
-        `> Wrzucałeś/aś ${media.WEEKLY} filmy tygodniowo? Dostajesz **na priv kod** – wpisz go w launcherze: **Sklep → „Hammer+ i młotki” → „Mam kod”** (kod działa ${media.CODE_DAYS} dni)\n` +
-        '> Za mało filmów? Nagroda za ten miesiąc przepada – bot przypomni Ci na priv\n' +
+        `> Na początku każdego miesiąca bot liczy Twoje **zatwierdzone** filmy i streamy z poprzedniego miesiąca\n` +
+        `> Było ich ${media.WEEKLY} tygodniowo? Dostajesz **na priv kod** – wpisz go w launcherze: **Sklep → „Hammer+ i młotki” → „Mam kod”** (działa ${media.CODE_DAYS} dni)\n` +
+        '> Za mało? Nagroda za ten miesiąc przepada – bot przypomni Ci na priv\n' +
         '-# Miej otwarte wiadomości prywatne z tego serwera – inaczej bot nie wyśle Ci kodu (wtedy napisz ticket).',
     ),
   );
-  const links = [x.link('tickets', 'Zgłoś się – ticket Media', 'ticket'), x.link('mediaVideos', 'Filmy twórców', 'camera')].filter(Boolean);
+  const links = [x.link('tickets', 'Zgłoś się – ticket', 'ticket'), x.link('mediaVideos', 'Filmy i streamy', 'camera')].filter(Boolean);
+  if (links.length) c.addActionRowComponents(row(...links));
+  return card(c);
+}
+
+/**
+ * The second card of #🎬 zostań-media, for those who stream (until 30 December the channel #o-streamerach): their post on
+ * the forum right under it (src/features/partners.js makes it from the admin panel's „Partnerzy i streamerzy”), „🔴 na
+ * żywo”, their own server, the ping.
+ */
+function streamersInfo(x) {
+  const c = container(COLORS.brand);
+  header(
+    c,
+    `# 🔴 Streamujesz? Masz u nas swój post\n` +
+      `Każdy streamer ma post na ${x.ch('streamersForum', 'forum streamerów')}: linki do streamów, a jeśli ma własny serwer Discord albo Minecraft – także zaproszenie i adres. Najwięksi mają w tej kategorii własny kanał.`,
+    x.icon,
+  );
+  c.addSeparatorComponents(divider());
+  c.addTextDisplayComponents(
+    text(
+      '### 🔴 Na żywo\n' +
+        '> Gdy zaczniesz stream na Twitchu, YouTubie, Kicku albo TikToku, w Twoim poście pojawi się **„🔴 na żywo”** z linkiem\n' +
+        '> Gdy stream się skończy, bot sam to usunie – zawsze widać, kto gra właśnie teraz\n' +
+        `> Gdy dołączy nowy streamer – i gdy podbijemy jego post – bot pinguje w nim rolę ${x.role('pingPartners', '🤝 Ping partnerski')} – **nigdy @everyone**. Chcesz te pingi? Wybierz rolę na ${x.ch('roles')}\n` +
+        `### ${x.E('pencil')} Co podać w tickecie\n` +
+        '> Linki do kanałów: Twitch, YouTube, Kick albo TikTok – wystarczy jeden\n' +
+        '> Masz własny serwer Discord albo Minecraft? Dopisz zaproszenie i adres – pokażemy je w Twoim poście, a serwer Minecraft także w launcherze, w **Polecanych serwerach** (z tagiem „streamer”)\n' +
+        `-# Nowych streamerów ogłaszamy na ${x.ch('announcements')}.`,
+    ),
+  );
+  const links = [
+    site() ? linkBtn(`${site()}/partnerzy#streamerzy`, 'Nasi streamerzy', '🎥') : null,
+    x.link('tickets', 'Tickety', 'ticket'),
+  ].filter(Boolean);
   if (links.length) c.addActionRowComponents(row(...links));
   return card(c);
 }
@@ -622,16 +619,16 @@ function mediaInfo(x) {
 function mediaVideosInfo(x) {
   const media = require('../features/media');
   const c = container(COLORS.brand);
-  header(c, `# 📹 Filmy twórców Media\nTu twórcy z rangą ${x.role('media', '🎬 Media')} wrzucają linki do swoich filmów o **${x.brand}**. Oglądaj, lajkuj i komentuj!`, x.icon);
+  header(c, `# 📹 Filmy i streamy naszych twórców\nTu osoby z rangą ${x.role('media', '🎬 Streamer / Media')} wrzucają linki do swoich filmów i streamów z **${x.brand}**. Oglądaj, lajkuj i komentuj!`, x.icon);
   c.addSeparatorComponents(divider());
   c.addTextDisplayComponents(
     text(
       `### ${x.E('info')} Dla twórców\n` +
         '> Bot sam zagląda na Twoje konta i wrzuca tu nowe filmy z TikToka i YouTube oraz streamy, które mają **#hammerclient** albo **@hammerlauncherclient** w opisie lub tytule\n' +
-        '> Po godzinie Twojego filmu tu nie ma (np. małe konto na TikToku) albo jest z innej platformy (Instagram, Facebook, X)? Wklej link – może być kilka w jednej wiadomości\n' +
-        '> Każdy film sprawdza zespół: ⏳ – czeka na sprawdzenie, ✅ – zatwierdzony i się liczy, ❌ – odrzucony, 🔁 – ten film już był\n' +
-        '> Liczą się filmy z Twoich kont, które zespół ma w panelu – z **#hammerclient** i **@hammerlauncherclient** i prawdziwą grą\n' +
-        `> Wrzucaj **${media.WEEKLY} filmy tygodniowo** – zasady i nagroda na ${x.ch('media')}\n` +
+        '> Po godzinie Twojego filmu albo streama tu nie ma (np. małe konto na TikToku) albo jest z innej platformy (Instagram, Facebook, X)? Wklej link – może być kilka w jednej wiadomości\n' +
+        '> Każdy film i stream sprawdza zespół: ⏳ – czeka na sprawdzenie, ✅ – zatwierdzony i się liczy, ❌ – odrzucony, 🔁 – ten link już był\n' +
+        '> Liczą się filmy i streamy z Twoich kont, które zespół ma w panelu – z **#hammerclient** i **@hammerlauncherclient** (stream: w tytule) i prawdziwą grą\n' +
+        `> **${media.WEEKLY} filmy albo streamy tygodniowo** – zasady i nagroda na ${x.ch('media')}\n` +
         '-# Usunięta wiadomość przestaje się liczyć.',
     ),
   );
@@ -698,7 +695,7 @@ function staff(x) {
         '> Hammer+ i młotki z launchera (Sklep → „Hammer+ i młotki”) trafiają na konto same. Złe konto albo kod nie działa → sprawdź kod, w razie potrzeby wystaw nowy\n' +
         `### ${x.E('rocket')} Launcher i strona\n> Panel admina na stronie${site() ? ` (${site()}/admin)` : ''}: **aktualności** i **komunikat** widoczne w launcherze, **wersje launchera**, **Sklep** (ceny, paczki młotków, prezent dzienny, Okazja dnia), **Kody**, **Konkursy**, polecane serwery\n` +
         `> Nowe wersje i aktualności z panelu pojawiają się same na ${x.ch('updates')} i ${x.ch('news')} · \`${slash('launcher')}\` pokazuje aktualną wersję · \`${slash('featured add')}\` – polecane serwery\n` +
-        `> **Partnerstwa** – zakładka w panelu: wpisujesz Discord i/lub serwer Minecraft partnera, bot robi mu post na forum partnerów i dodaje serwer do polecanych w launcherze · rodzaj **Streamer** – post na forum streamerów z linkami do streamów · duży serwer: zaznacz **Własny kanał**\n` +
+        `> **Partnerstwa** – zakładka w panelu: wpisujesz Discord i/lub serwer Minecraft partnera, bot robi mu post na forum partnerów i dodaje serwer do polecanych w launcherze · rodzaj **Streamer / Media** – post na forum streamerów z linkami do streamów, ranga i wpis w **Media** same się robią · duży serwer: zaznacz **Własny kanał**\n` +
         `### ${x.E('gift')} Giveawaye (tylko ${x.role('founder', 'CEO')} i ${x.role('coowner', 'Co-CEO')})\n> \`${slash('giveaway start')}\` · \`${slash('giveaway end')}\` · \`${slash('giveaway reroll')}\` albo panel → Konkursy – nagrody wydaje bot: młotki, Hammer+, rzeczy ze Sklepu i przedmioty na kod\n` +
         `### ${x.E('shield')} Społeczność i bezpieczeństwo\n> \`${slash('announce')}\` – ładne ogłoszenie z opcjonalnym banerem i pingiem · \`${slash('lockdown')}\` / \`${slash('unlock')}\` – blokada serwera przy raidzie\n` +
         `### ${x.E('refresh')} Zmiana tekstów\n> Karty bota poprawiają się same: po „Wdróż” bot przy starcie edytuje na miejscu każdą kartę, której tekst się zmienił · ręcznie: \`${slash('build')} tylko:panels\`\n` +
@@ -746,10 +743,8 @@ function postsFor(key, x, build) {
       return [{ banner: 'hammershop' }, hammershop(x)];
     case 'partnerships':
       return [partnerships(x)];
-    case 'streamers':
-      return [streamersInfo(x)];
     case 'media':
-      return [mediaInfo(x)];
+      return [mediaInfo(x), streamersInfo(x)];
     case 'mediaVideos':
       return [mediaVideosInfo(x)];
     case 'staff':

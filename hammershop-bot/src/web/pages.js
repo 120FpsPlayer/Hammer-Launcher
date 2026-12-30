@@ -403,7 +403,7 @@ function partnerCards(list = []) {
       `<div class="partners">${streamers.map(card).join('')}</div>`,
     );
   }
-  return `${parts.join('')}<p class="partners-apply reveal">Prowadzisz serwer albo streamujesz i&nbsp;chcesz zostać naszym partnerem? <a href="${BASE}/kontakt">Napisz do nas</a> – w&nbsp;formularzu wybierz temat „Współpraca”.</p>`;
+  return `${parts.join('')}<p class="partners-apply reveal">Prowadzisz serwer, streamujesz albo nagrywasz filmy i&nbsp;chcesz z&nbsp;nami działać? <a href="${BASE}/kontakt">Napisz do nas</a> – w&nbsp;formularzu wybierz temat „Współpraca”.</p>`;
 }
 
 /**

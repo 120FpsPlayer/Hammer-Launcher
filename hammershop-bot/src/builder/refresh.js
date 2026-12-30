@@ -206,7 +206,7 @@ async function syncTopics(guild, res = { errors: [] }) {
     for (const ch of cat.channels) {
       if (!ch.topic || !ch.topicWas?.length) continue;
       const channel = guild.channels.cache.get(build?.channels?.[ch.key] ?? '');
-      if (!channel || !TEXT_TYPES.includes(channel.type) || channel.topic === ch.topic || !ch.topicWas.includes(channel.topic ?? '')) continue;
+      if (!channel || ![...TEXT_TYPES, ChannelType.GuildForum].includes(channel.type) || channel.topic === ch.topic || !ch.topicWas.includes(channel.topic ?? '')) continue;
       try {
         await channel.edit({ topic: ch.topic, reason: 'Nowy opis kanału' });
         changed += 1;

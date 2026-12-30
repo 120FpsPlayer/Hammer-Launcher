@@ -56,10 +56,10 @@ async function before() {
   return { guild, list, old: list.map((p) => place(guild, p)) };
 }
 
-test('/zbuduj makes the two forums: under #o-partnerstwach and #o-streamerach, read-only for members, the newest post on top', async () => {
+test('/zbuduj makes the two forums: under #o-partnerstwach and #zostań-media, read-only for members, the newest post on top', async () => {
   const guild = await server();
   const cats = db.build(guild.id).categories;
-  for (const [f, info, cat, name] of [[forum(guild), 'partnerships', 'catPartnerships', /^🤝┃/], [streamersForum(guild), 'streamers', 'catStreamers', /^🎥┃/]]) {
+  for (const [f, info, cat, name] of [[forum(guild), 'partnerships', 'catPartnerships', /^🤝┃/], [streamersForum(guild), 'media', 'catMedia', /^🎥┃/]]) {
     assert.equal(f.type, ChannelType.GuildForum);
     assert.match(f.name, name);
     assert.equal(f.parentId, cats[cat]);
@@ -73,7 +73,7 @@ test('/zbuduj makes the two forums: under #o-partnerstwach and #o-streamerach, r
     assert.deepEqual([can(support, 'SendMessages'), can(support, 'SendMessagesInThreads')], [true, true], 'the team writes');
   }
   assert.match(words(at(guild, 'partnerships')), new RegExp(`Każdy partner z serwerem Discord ma swój post na <#${forum(guild).id}>.*największe serwery mają w tej kategorii własny kanał`));
-  assert.match(words(at(guild, 'streamers')), new RegExp(`Każdy streamer ma swój post na <#${streamersForum(guild).id}>`));
+  assert.match(words(at(guild, 'media')), new RegExp(`Każdy streamer ma post na <#${streamersForum(guild).id}>`));
 });
 
 test('a new partner is a post on the forum with the same card – no channel; saved again it is edited in place, ending deletes the post', async () => {
