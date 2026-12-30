@@ -93,6 +93,8 @@ const CARD_DESCRIPTION = 3200;
 const ANNOUNCED_DESCRIPTION = 3000;
 /** The card's layout: a card drawn with an older one is drawn again at the next refresh round (2: markdown in the description, 3: „damy znać tutaj” – a post is no channel). */
 const CARD_LOOK = 3;
+/** „Bump” of the same partner again: not within a minute (a second click of the same hand). */
+const BUMP_PAUSE = 60_000;
 const CATEGORY = 'catPartnerships';
 const STREAMER_CATEGORY = 'catStreamers';
 const categoryOf = (x) => (isStreamer(x) ? STREAMER_CATEGORY : CATEGORY);
@@ -648,7 +650,50 @@ async function removeNow(guild, id, { keepLogo = false } = {}) {
   return p;
 }
 
+/** Every own channel of a list under its info card and forum, `first` before the others. A refusal leaves them as they are. */
+async function ownChannelFirst(guild, p, first) {
+  const at = (c) => c.rawPosition ?? c.position ?? 0;
+  const inside = [...guild.channels.cache.values()].filter((c) => c.parentId === first.parentId && c.id !== first.id && !c.isThread?.()).sort((a, b) => at(a) - at(b));
+  const owns = new Set(list(guild.id).filter((x) => x.ownChannel).map((x) => x.discord?.channelId));
+  const n = inside.findIndex((c) => owns.has(c.id));
+  if (n === -1) return; // (nobody else's channel is there)
+  const order = [...inside.slice(0, n), first, ...inside.slice(n)];
+  await guild.channels.setPositions(order.map((c, position) => ({ channel: c.id, position }))).catch((err) => console.warn(`🤝 Partnerzy: kolejność kanałów (${p.name}):`, describe(err)));
+}
+
+/**
+ * „Bump” (the owner, 30 December: „jak nacisnę bump koło jednego z partnerów lub streamerów … usuwa ten kanał aktualny i
+ * robi nowy na samą górę z pingiem”): the partner's post is made anew – the newest stands on top of the forum – and the old
+ * one goes; „Własny kanał”: a new channel over the others of the list. One ping of 🤝 Ping partnerski in it, only for this
+ * click. The new place first: whatever fails, nobody is left without one. → { partner, warning, pinged }
+ */
+async function bumpNow(guild, id) {
+  const p = find(guild.id, id);
+  if (!p) return null;
+  const w = words(p);
+  if (!p.discord) throw problem(409, `${p.name} ma tylko serwer Minecraft – nie ma ${isStreamer(p) ? 'swojego posta' : 'posta'} na Discordzie, więc nie ma czego podbić.`);
+  const left = (p.bumpedAt ?? 0) + BUMP_PAUSE - Date.now();
+  if (left > 0) throw problem(429, `${p.name} był podbity przed chwilą – następny bump za ${Math.ceil(left / 1000)} s.`);
+  const old = await spot(guild, p.discord.channelId);
+  if (old === undefined) throw silent(w, 'podbić');
+  await clearOld(guild, p); // (a place left over from an earlier move, if Discord lets it go now)
+  const post = !p.ownChannel;
+  const made = post ? await createPost(guild, p) : null;
+  const placed = post ? { channelId: made.id, messageId: made.id } : await placeChannel(guild, p, null, null);
+  Object.assign(p.discord, placeFields({ ...placed, post, leaving: old?.id ?? null }));
+  delete p.discord.missing;
+  if (p.streamer) p.streamer.live = {}; // („🔴 na żywo” went with the old place – the next look at the streams posts it here)
+  p.bumpedAt = Date.now();
+  db.save(); // before the old place goes: a bot stopped here knows the new one, and `leaving` says what is left to do
+  if (!post) await ownChannelFirst(guild, p, guild.channels.cache.get(placed.channelId));
+  await clearOld(guild, p);
+  const ping = await pings.bump(guild, p);
+  const stays = p.discord.leaving ? `Nowy ${post ? 'post' : 'kanał'} jest na górze, ale Discord nie pozwolił jeszcze usunąć starego – bot spróbuje sam jeszcze raz.` : null;
+  return { partner: p, warning: both(placed.warning, stays, ping.warning), pinged: ping.sent };
+}
+
 const add = (guild, ...rest) => inLine(guild, () => addNow(guild, ...rest));
+const bump = (guild, id) => inLine(guild, () => bumpNow(guild, id));
 const update = (guild, ...rest) => inLine(guild, () => updateNow(guild, ...rest));
 const remove = (guild, ...rest) => inLine(guild, () => removeNow(guild, ...rest));
 
@@ -780,7 +825,7 @@ function panelRow(guild, p) {
     ownChannel: Boolean(p.ownChannel),
     minecraft: p.minecraft ? { address: p.minecraft.address, mc: p.minecraft.mc, mcTo: p.minecraft.mcTo ?? null, version: versionText(p.minecraft), loader: p.minecraft.loader, pack: p.minecraft.pack, tags: p.minecraft.tags, special: p.minecraft.special === true, featured: Boolean(guild && p.minecraft.featuredId && featured.find(guild.id, p.minecraft.featuredId)) } : null,
     streamer: p.streamer ? { ...Object.fromEntries(streamers.PLATFORMS.map((x) => [x, p.streamer[x] ?? null])), links: streamers.links(p.streamer), live: streamers.liveNow(p.streamer) } : null,
-    addedBy: p.addedBy ?? null, addedAt: p.addedAt, updatedAt: p.updatedAt ?? p.addedAt,
+    bumpedAt: p.bumpedAt ?? null, addedBy: p.addedBy ?? null, addedAt: p.addedAt, updatedAt: p.updatedAt ?? p.addedAt,
   };
 }
 
@@ -916,5 +961,5 @@ function status(guild) {
 module.exports = {
   KINDS, KIND_LABELS, MAX_PARTNERS, MAX_STREAMERS, MAX_OWN, LIMITS, CATEGORY, STREAMER_CATEGORY, FORUM, STREAMER_FORUM, PARTNER_TAG, STREAMER_TAG, isStreamer,
   list, find, parseInvite, resolveInvite, fieldsOf, versionRange, versionText, kindLabel, channelName, card, ensureCategory, ensureForum, moveToForums, moveAllToForums,
-  add, update, remove, announce, panelList, panelRow, publicList, status, refreshCounts, REFRESH_MS, dropLogo: (name) => logos.remove(name),
+  add, update, bump, remove, announce, BUMP_PAUSE, panelList, panelRow, publicList, status, refreshCounts, REFRESH_MS, dropLogo: (name) => logos.remove(name),
 };

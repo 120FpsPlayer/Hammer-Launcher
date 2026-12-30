@@ -522,7 +522,7 @@ function forAgent(currency = 'pln', { full = false, now = Date.now() } = {}) {
       przychod_co_miesiac: money(monthly, currency),
       ...(full && { lista: subs.slice(0, 30).map((s) => ({ konto: s.nick, oferta: s.name, cena: money(s.amount, s.currency), stan: STATE_PL[subState(s, now)], do: when(s.periodEnd), oplacone_miesiace: s.payments ?? 0 })) }),
     },
-    gdzie: 'Panel admina → Hammer+ → „Oferty i subskrypcje”',
+    gdzie: 'Panel admina → Hammer+ i płatności → „Oferty i subskrypcje”',
   };
 }
 

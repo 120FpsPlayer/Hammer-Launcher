@@ -10,6 +10,7 @@ global.fetch = realFetch;
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const { navLines } = require('./helpers/panelNav');
 const fs = require('node:fs');
 const path = require('node:path');
 const { FakeGuild } = require('./helpers/fakeDiscord');
@@ -163,7 +164,7 @@ test('the voting from the panel to the page, in a browser', { skip: pw ? false :
     await admin.goto(`${base}/api/shop/auth/start?next=admin`);
     await admin.goto(`${base}/admin#glosowanie`);
     await admin.locator('#votes-list .empty, #votes-list .votes-item').first().waitFor();
-    if (w > 1000) assert.equal(await admin.evaluate(() => new Set([...document.querySelectorAll('.tabs button')].map((b) => b.offsetTop)).size), 1, 'all the tabs on one line');
+    if (w > 1000) assert.deepEqual(await navLines(admin), [1, 1], 'the parts and the tabs each on one line');
     if (w === 1366) {
       // a voting made with two ready ideas and two of one's own
       const visitor = await open(2);

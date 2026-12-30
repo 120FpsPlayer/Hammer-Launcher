@@ -77,7 +77,7 @@ test('/admin → „Zgłoszenia z czatu” in a real browser at 1366 and 390 px'
     page.on('console', (m) => m.type() === 'error' && !/favicon|Failed to load resource/.test(m.text()) && problems.push(m.text()));
     fakes.state.user = OWNER;
     await page.goto(`${base}/api/shop/auth/start?next=admin`);
-    await page.goto(`${base}/admin#spolecznosc`);
+    await page.goto(`${base}/admin#czat`);
     const card = page.locator('.chat-report').first();
     await card.waitFor();
     assert.match(await card.textContent(), /Obraża albo grozi · Bartek_99.*czeka.*rozmowa dwóch osób · zgłasza Ala_Buduje.*oddasz mi te diamenty\?.*spadaj, jesteś beznadziejna.*Dopisek: tak jest codziennie/s);

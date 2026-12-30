@@ -11,6 +11,7 @@ global.fetch = realFetch;
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const { navLines } = require('./helpers/panelNav');
 const fs = require('node:fs');
 const path = require('node:path');
 const { FakeGuild, FakeMessage } = require('./helpers/fakeDiscord');
@@ -109,7 +110,7 @@ test('/admin → „Media” in a real browser at 1366 and 390 px', { skip: !pw 
     await page.goto(`${base}/admin#media`);
     await page.locator('#media-pending .media-film').first().waitFor();
     assert.equal(await page.locator('#media-count').textContent(), w === 1366 ? '4' : '3', 'pending films on the tab');
-    if (w > 1000) assert.equal(await page.evaluate(() => new Set([...document.querySelectorAll('.tabs button')].map((b) => b.offsetTop)).size), 1, 'all the tabs on one line – also with the Media count');
+    if (w > 1000) assert.deepEqual(await navLines(page), [1, 1], 'the parts and the tabs each on one line');
     assert.match(await page.locator('#media-pending').textContent(), /W linku jest @ktos\.inny, a w panelu TikTok @blokowy/);
     assert.match(await page.locator('#media-pending').textContent(), /Z tego linku nie widać konta/);
     assert.match(await page.locator('#media-pending').textContent(), /Tego twórcy nie ma w panelu/);

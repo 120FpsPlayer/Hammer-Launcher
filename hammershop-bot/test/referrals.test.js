@@ -569,11 +569,11 @@ test('the real page: signed out it asks for Discord to download; signed in it do
       assert.deepEqual(problems, []);
       await tab.context().close();
     }
-    // The admin panel's Hammer+ tab: the programme in numbers.
+    // The admin panel: Gracze → „Zaproś znajomego” – the programme in numbers.
     const panel = await (await browser.newContext({ viewport: { width: 1366, height: 900 } })).newPage();
     fakes.state.user = OWNER;
     await panel.goto(`${base}/api/shop/auth/start?next=admin`);
-    await panel.goto(`${base}/admin#plus`);
+    await panel.goto(`${base}/admin#polecenia`);
     await panel.locator('#ref-top tr', { hasText: 'Polecajacy' }).waitFor();
     assert.equal(await panel.locator('#ref-totals .stat').count(), 6);
     if (shots) {

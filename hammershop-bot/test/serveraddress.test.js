@@ -259,7 +259,7 @@ test('switched off, no session, a blocked account, Cloudflare that refuses – n
   assert.match(row().text, /nie widzi domeny hammerclient\.com/);
   cf.zones = ['hammerclient.com'];
   assert.equal((await p.put('Wafelek')).status, 200);
-  assert.deepEqual([row().state, row().action.tab], ['ok', 'serwery']);
+  assert.deepEqual([row().state, row().action.tab], ['ok', 'adresy']);
   assert.ok(!JSON.stringify(connections.forAgent({})).includes(KEY));
 
   // Cloudflare away at the next start: the server keeps the name it has, a new one waits
@@ -371,7 +371,7 @@ test('/admin → „Polecane serwery”: the names, taking one away for good and
     page.on('console', (m) => m.type() === 'error' && !/Failed to load resource/.test(m.text()) && problems.push(m.text()));
     fakes.state.user = { id: '1', username: 'szef', global_name: 'Szef', avatar: null };
     await page.goto(`${root}/api/shop/auth/start?next=admin`);
-    await page.goto(`${root}/admin#serwery`);
+    await page.goto(`${root}/admin#adresy`);
     const items = page.locator('#addresses-list .item');
     await items.first().waitFor();
     if (w === 1366) {

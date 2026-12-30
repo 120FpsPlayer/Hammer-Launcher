@@ -229,7 +229,7 @@ test('/admin → Konkursy in a real browser: the calendar picks the end, „Edyt
     page.on('console', (m) => m.type() === 'error' && !/Failed to load resource/.test(m.text()) && problems.push(`console: ${m.text()}`));
     fakes.state.user = OWNER;
     await page.goto(`${base}/api/shop/auth/start?next=admin`);
-    await page.goto(`${base}/admin#konkursy`);
+    await page.goto(`${base}/admin#giveaway`);
     await page.locator('#gw-list .item').first().waitFor();
 
     // The end: a field with a calendar; by default tomorrow, on a full hour.

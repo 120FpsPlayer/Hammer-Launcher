@@ -10,6 +10,7 @@ global.fetch = realFetch;
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const { openTab, navLines } = require('./helpers/panelNav');
 const fs = require('node:fs');
 const path = require('node:path');
 const { FakeGuild } = require('./helpers/fakeDiscord');
@@ -107,7 +108,7 @@ test('/admin → „Sezony” in a real browser at 1366 and 390 px', { skip: !pw
     assert.match(await now.locator('.sz-level[data-level="1"]').textContent(), /Biały wilk.*odebrało 13.*odebrało 4.*👥 23/s);
     await narrow('the running season');
     await shot('sezony-teraz', '#sezony-now');
-    if (w > 1000) assert.equal(await page.evaluate(() => new Set([...document.querySelectorAll('.tabs button')].map((b) => b.offsetTop)).size), 1, 'all the tabs on one line at 1366 px');
+    if (w > 1000) assert.deepEqual(await navLines(page), [1, 1], 'the parts and the tabs each on one line');
 
     // its own form: the levels somebody has reached are locked, the ones above change
     await now.getByRole('button', { name: 'Edytuj' }).click();
@@ -282,8 +283,9 @@ test('/admin → „Sezony” in a real browser at 1366 and 390 px', { skip: !pw
     if (shots) await page.screenshot({ path: path.join(shots, `sezony-cala-${w}.png`), fullPage: true });
 
     // „Sklep” → „Przekuwanie”: the prices and the switch; a title's switch „W Hammer+” stands off for good
-    await page.locator('.tabs button[data-tab="sklep"]').click();
+    await openTab(page, 'ceny');
     await page.locator('#shop-things .shop-thing').first().waitFor();
+    await openTab(page, 'przekuwanie');
     assert.equal(await page.locator('#reforge-color').getAttribute('placeholder'), '100');
     await page.locator('#reforge-color').fill('80');
     await shot('sklep-przekuwanie', '#shop-reforge-form');
@@ -293,7 +295,8 @@ test('/admin → „Sezony” in a real browser at 1366 and 390 px', { skip: !pw
     assert.match(logs.at(-1), /przekuwanie: kolor 80 🔨, blask 100 🔨/);
     await page.waitForFunction(() => document.querySelector('#reforge-color').value === '80' && !document.querySelector('#shop-things input[data-plus]').disabled);
     assert.deepEqual(await page.evaluate(() => ['title/title_legend', 'cape/galaxy'].map((k) => { const n = document.querySelector(`#shop-things input[data-plus="${k}"]`); return [n.checked, n.disabled]; })), [[false, true], [true, false]]);
-    assert.match(await page.locator('#shop-plus-sum').textContent(), new RegExp(`Z Hammer\\+ gracz nosi: ${shop.settingsJson().things.filter((t) => t.plus).length} z ${shop.FOR_SALE.length} rzeczy katalogu – wszystko oprócz tytułów i limitowanych\\. Na zawsze kupuje o 50% taniej`));
+    assert.match(await page.locator('#shop-plus-sum').textContent(), new RegExp(`Z Hammer\\+ gracz nosi ${shop.settingsJson().things.filter((t) => t.plus).length} z ${shop.FOR_SALE.length} rzeczy, a na zawsze kupuje o 50% taniej`));
+    await openTab(page, 'ceny');
     await page.locator('#shop-prices-form button[type="submit"]').click(); // every switch and price at once: nothing changes
     await toast('Ceny zapisane');
     assert.deepEqual(webStore.shop().plusSet, {});

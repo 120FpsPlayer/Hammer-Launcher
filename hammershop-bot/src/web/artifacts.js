@@ -3,7 +3,7 @@
 /**
  * „Pobierz instalator z GitHuba” – Hammer AI fetches the newest Windows installer that GitHub Actions built
  * (artifact „Hammer-Launcher-Windows” of DEPLOY_BRANCH) straight onto the server, next to the files uploaded in
- * Panel admina → Wersje launchera. Publishing stays a separate click (the release card).
+ * Panel admina → Launcher → Wersje launchera. Publishing stays a separate click (the release card).
  *
  * GitHub gives artifacts only with a token, even for a public repository: GITHUB_TOKEN in .env – a fine-grained token
  * with read-only access to this one repository's „Contents” and „Actions” (Contents: the bot's own deploy, src/web/deploy.js). Without it the installer is uploaded in the panel as before.

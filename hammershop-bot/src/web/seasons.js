@@ -495,7 +495,7 @@ function tick({ plusUntil = () => null, ready = true, now = Date.now() } = {}) {
       const done = stored(i).ended ? null : finish(i, { plusUntil, now });
       if (!done) continue;
       const s = season(i);
-      lines.push(`🏅 Skończył się **Sezon ${i} „${s.name}”** – grało: ${s.people}, najwyższy poziom wbiło: ${s.reached[LEVELS]}. Nieodebrane nagrody rozdane same: ${done.given} (${done.hammers} 🔨) dla ${done.people} graczy${done.failed ? ` · ⚠️ nie udało się: ${done.failed}` : ''}. Jest w archiwum: Panel admina → „Sezony”.`);
+      lines.push(`🏅 Skończył się **Sezon ${i} „${s.name}”** – grało: ${s.people}, najwyższy poziom wbiło: ${s.reached[LEVELS]}. Nieodebrane nagrody rozdane same: ${done.given} (${done.hammers} 🔨) dla ${done.people} graczy${done.failed ? ` · ⚠️ nie udało się: ${done.failed}` : ''}. Jest w archiwum: Panel admina → Sklep → „Sezony”.`);
     }
   }
   for (const i of Object.keys(root().players ?? {})) {
@@ -508,7 +508,7 @@ function tick({ plusUntil = () => null, ready = true, now = Date.now() } = {}) {
   if (!isReady(next) && now >= fromOf(next) - WARN_DAYS * DAY && !own(root().warned, String(next))) {
     (all().warned ??= {})[next] = now;
     store.saveShop();
-    lines.push(`🏅 **Sezon ${next}** rusza ${limited.moment(fromOf(next))}, a nikt go jeszcze nie przygotował. Zrób go w Panel admina → „Sezony” – inaczej zrobi się sam: „Sezon ${next}”, same młotki na obu ścieżkach.`);
+    lines.push(`🏅 **Sezon ${next}** rusza ${limited.moment(fromOf(next))}, a nikt go jeszcze nie przygotował. Zrób go w Panel admina → Sklep → „Sezony” – inaczej zrobi się sam: „Sezon ${next}”, same młotki na obu ścieżkach.`);
   }
   return lines;
 }

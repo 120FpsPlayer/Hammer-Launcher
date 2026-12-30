@@ -201,7 +201,7 @@
     }
     drawParts(); drawWho(); effect();
     if (!keys.length) openPick(true);
-    $('things-give').scrollIntoView({ block: 'start', behavior: 'smooth' });
+    A.reveal($('things-give'), { block: 'start', behavior: 'smooth' });
   }
   function openPick(on) {
     $('things-pick').hidden = !on;
@@ -381,7 +381,7 @@
   function openThing(key) {
     all.key = key;
     drawAll();
-    $('things-all').scrollIntoView({ block: 'start', behavior: 'smooth' });
+    A.reveal($('things-all'), { block: 'start', behavior: 'smooth' });
   }
   var save = function (promise, said) { return promise.then(function () { return reload(); }).then(function () { A.toast(said); }); };
   /** The dates of a thing: a limited edition of the Sklep's catalogue, or an item's own „od – do”. */
@@ -482,7 +482,7 @@
         btn('🎁 Daj wszystkim', function () { fill([t.key]); }, 'primary'),
         one,
         t.item ? btn('Edytuj wszystko (nazwa, kod, limit…)', function () { window.HSCodes.edit(t.item.id).catch(A.oops); }) : null,
-        t.earned ? btn('Zmień warunek i datę', function () { titleOpen = t.key.split('/')[1]; drawTitles(); document.querySelector('.things-title[data-id="' + titleOpen + '"]').scrollIntoView({ block: 'center', behavior: 'smooth' }); }) : null,
+        t.earned ? btn('Zmień warunek i datę', function () { titleOpen = t.key.split('/')[1]; drawTitles(); A.reveal(document.querySelector('.things-title[data-id="' + titleOpen + '"]'), { block: 'center', behavior: 'smooth' }); }) : null,
       ]));
       if (!t.earned) box.appendChild(el('div', { class: 'things-sets' }, [t.plusFixed ? null : dates(t), money(t)]));
     }

@@ -14,6 +14,7 @@ global.fetch = realFetch;
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const { navLines, openTab } = require('./helpers/panelNav');
 const crypto = require('node:crypto');
 const zlib = require('node:zlib');
 const { FakeGuild } = require('./helpers/fakeDiscord');
@@ -944,7 +945,7 @@ test('in a real browser at 1366 and 390 px: the „Kody” tab makes a code and 
       await page.goto(`${base}/api/shop/auth/start?next=admin`);
       await page.goto(`${base}/admin#kody`);
       await page.locator('#promo-list .code-item').first().waitFor();
-      if (w > 1000) assert.equal(await page.evaluate(() => new Set([...document.querySelectorAll('.tabs button')].map((b) => b.offsetTop)).size), 1, `all the tabs on one line (${await page.evaluate(() => { const t = document.querySelector('.tabs'); return [...t.children].reduce((s, b) => s + b.getBoundingClientRect().width, 0) + ' / ' + t.clientWidth; })})`);
+      if (w > 1000) assert.deepEqual(await navLines(page), [1, 1], 'the parts and the tabs each on one line');
 
       // A creator code through the form: „Losuj” makes it from the creator's name.
       await page.locator('.ann-kind', { hasText: 'Kod twórcy' }).click();
@@ -1077,6 +1078,7 @@ test('in a real browser at 1366 and 390 px: the „Kody” tab makes a code and 
       assert.deepEqual(codes.findPromo(`PROC${w}`).percents, { plans: { p7: 50, pinf: 25 }, packs: {} });
 
       // A cape from a photo: the panel makes the texture, shows it, sends it; the item is on the list with its picture.
+      await openTab(page, 'kody-przedmioty');
       await page.locator('.ann-kind', { hasText: 'Peleryna z obrazka' }).click();
       await page.locator('#item-name').fill(`Peleryna ${w}`);
       await page.locator('#item-code').fill(`foto${w}`);

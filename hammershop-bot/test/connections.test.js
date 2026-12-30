@@ -571,7 +571,7 @@ test('ways across in a real browser: a tab → Hammer AI already on that subject
       // a link from elsewhere into the open panel (/admin#sklep) opens that tab
       await page.evaluate(() => { location.hash = '#sklep'; });
       await page.locator('#tab-sklep:not([hidden])').waitFor();
-      assert.equal(await page.locator('.tabs button[aria-selected="true"]').textContent(), 'Sklep');
+      assert.deepEqual(await page.locator('.tabs [aria-selected="true"], .tabs [aria-pressed="true"]').evaluateAll((n) => n.map((b) => b.textContent.replace(/^[^A-Z]+/, ''))), ['Sklep', 'Zniżki, prezent i okazja dnia']);
       await page.locator('#shop-gift-form .launcher-eta').scrollIntoViewIfNeeded();
       assert.equal(await noSideScroll(page), true);
       if (shots) await page.screenshot({ path: `${shots}/zakladka-sklep-launcher-${w}.png` });
@@ -601,14 +601,14 @@ test('ways across in a real browser: a tab → Hammer AI already on that subject
       // ── Hammer AI's cards lead back to the right tab ──
       const cards = page.locator('#chat .draft.action');
       await cards.first().waitFor();
-      assert.equal(await cards.nth(0).locator('a.panel-go').evaluate((a) => `${a.textContent}|${a.getAttribute('href')}`), 'albo zrób to w panelu →|/admin#sklep');
+      assert.equal(await cards.nth(0).locator('a.panel-go').evaluate((a) => `${a.textContent}|${a.getAttribute('href')}`), 'albo zrób to w panelu →|/admin#mlotki');
       assert.equal(await cards.nth(1).locator('a.panel-go').evaluate((a) => `${a.textContent}|${a.getAttribute('href')}`), 'Otwórz w panelu →|/admin#kody');
       assert.equal(await noSideScroll(page), true);
       if (shots) await page.screenshot({ path: `${shots}/hammer-ai-temat-${w}.png` });
       // „Zrób to” → done, and the way to see it in the panel
       await cards.nth(0).locator('button', { hasText: 'Zrób to' }).click();
       await cards.nth(0).locator('a.panel-go', { hasText: 'Zobacz to w panelu →' }).waitFor();
-      assert.equal(await cards.nth(0).locator('a.panel-go').getAttribute('href'), '/admin#sklep');
+      assert.equal(await cards.nth(0).locator('a.panel-go').getAttribute('href'), '/admin#mlotki');
       // the journal in Hammer AI: the same list, kinds with icons, links into the panel
       await page.goto(`${base}/agent?temat=kody#panel`);
       await page.locator('#journal li .j-kind').first().waitFor();
@@ -735,7 +735,7 @@ test('Hammer AI knows the whole panel: connections, partners and streamers, cont
     assert.match(state.motyw_sezonowy.teraz, /wygląd$/);
     assert.equal(state.konkursy.ile, 0);
     assert.equal(typeof state.zamowienia.oplacone_30_dni.ile, 'number');
-    assert.equal(state.gdzie_kliknac['partner albo streamer (dodanie, zmiana, usunięcie, logo)'], 'Panel admina → Partnerstwa');
+    assert.equal(state.gdzie_kliknac['partner albo streamer (dodanie, zmiana, bump, usunięcie, logo)'], 'Discord → Partnerzy i streamerzy');
     assert.ok(!/giveaway/i.test(answers.a1), 'giveaways come with their own change – nothing is said about them here');
     // never a secret: states are words
     for (const secret of [env.stripeKey, env.token, env.web?.clientSecret, process.env.HAMMER_PLUS_PRIVATE_KEY].filter((s) => typeof s === 'string' && s.length > 5)) assert.ok(!JSON.stringify(answers).includes(secret));
@@ -808,7 +808,7 @@ test('the two more cards in a real browser: a featured server added and taken of
       const cards = page.locator('#chat .draft.action');
       await cards.nth(2).waitFor();
       assert.deepEqual(await cards.locator('> b').allTextContents(), ['⭐ Polecany serwer w launcherze', '⭐ Polecany serwer w launcherze', '🎄 Motyw sezonowy']);
-      assert.deepEqual(await cards.locator('a.panel-go').evaluateAll((list) => list.map((a) => a.getAttribute('href'))), ['/admin#serwery', '/admin#serwery', '/admin#komunikat']);
+      assert.deepEqual(await cards.locator('a.panel-go').evaluateAll((list) => list.map((a) => a.getAttribute('href'))), ['/admin#serwery', '/admin#serwery', '/admin#motyw']);
       assert.deepEqual(await cards.locator('.card-eta').allTextContents(), [
         'Launcher pokaże go przy następnym odświeżeniu – zwykle w ciągu 5 minut.',
         'Launcher przestanie go pokazywać przy następnym odświeżeniu – zwykle w ciągu 5 minut.',

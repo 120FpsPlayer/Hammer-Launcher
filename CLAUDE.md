@@ -1508,7 +1508,7 @@ AI panel („Jarvis”) begins with nothing else.
   [link](https://…), lists): it works on the card and in the announcement, the website shows the same formatting, the
   launcher and the channel topic get the words without the markers (`src/lib/discordMarkdown.js`); cards drawn before
   are drawn again once by the next refresh round (`CARD_LOOK`).
-  **The partner ping** (`src/features/partnerpings.js` `welcome`): **once, the moment a partner or a streamer is added, and never again** (the
+  **The partner ping** (`src/features/partnerpings.js` `welcome`): **once, the moment a partner or a streamer is added, then only when the team clicks „Bump”** (the
   owner, 27 December: „usuń tę funkcję ping partnerski każdego dnia o 18 … raz odrazu po dodaniu, bo inaczej duży spam jest” – it was
   every day at 18:00 before; do not bring a daily one back). The **🤝 Ping partnerski** role (key `pingPartners`) – **never @everyone**, no
   role → no ping – in their own post or channel, under the card: „🤝 Nowy partner … / 🎥 Nowy streamer …”. `p.pinged` keeps when (null: not yet – a
@@ -1782,6 +1782,14 @@ AI panel („Jarvis”) begins with nothing else.
     - **The title over the head on Graj** was missing because what the account holds came after the figure was dressed: `codeitems.js` `onChange` → `codes:changed` → 'looks'.
     - **The bot on Claude with his monthly API credit** (his plan gives 100 US$ a month to the Console organization „Hammer Launcher Client”; it is gone when not used): `ai/client.js` – with `ANTHROPIC_API_KEY` in the bot's `.env` tickets and Hammer AI use Claude, and when the credit is used up, the key is
       wrong or the service is busy, Groq stands in by itself and Claude comes back later (`giveWay`, `standIn`; Pulpit → „Połączenia” says it, the inbox `ai` too). Keep `GROQ_API_KEY`. The key is never asked for in chat. Until he has deployed this, three lines are needed: `AI_PROVIDER`, `ANTHROPIC_API_KEY`, `AI_MODEL`.
+    - **/admin in parts** („poukładaj wszystkie te rzeczy lepiej … jak tak, to twórz nowe”): nine parts on top (Pulpit, Launcher, Hammer+ i płatności, Sklep, Kody, Gracze, Społeczność, Discord, Wiadomości), under them
+      the tabs of the open one – 36 in all –, „Szukaj w panelu…” and the map „Co gdzie jest” on the Pulpit. In `admin.html` a tab is a button `data-tab` (its address: `/admin#ceny`), `data-in` = the section `#tab-…` whose
+      cards it shows, `data-view` on a card = the tab it stands on. **A new card needs a `data-view`, a new tab a button in the right `.nav-sub`**, and its place goes into `agentmore.js` `WHERE`, `agent.js` `PANEL_TAB` and
+      `connections.js`. To lead to something: `HSAdmin.reveal(node)`; in a test `openTab(page, 'ceny')` (`test/helpers/panelNav.js`). `test/admin-nav.test.js` opens every tab at 1366 and 390.
+    - **„Ceny rzeczy”** (Sklep; „trzeba scrollować i za duża strona … w kategoriach”): nearly five hundred prices, one kind on the screen at a time (`CATS` / `KIND_NAME` in `admin.js` – a new kind of the Sklep needs a place there, the
+      test counts), the search goes through all of them, „Zapisz ceny” stands in sight and saves what was changed in every kind. In `admin.js` `el(…)` takes any `on…` handler; a POST needs a body (`{}`).
+    - **„Bump” of a partner or streamer** („usuwa ten kanał aktualny i robi nowy na samą górę z pingiem”; /admin → Discord → „Partnerzy i streamerzy”): `partners.bump` – a new post on the forum (own channel: a new one over the
+      others), the old one goes with what stood under it, one ping of 🤝 Ping partnerski. **Only for a click of the team, never by itself**; the same one again after a minute. Seen only on the fake Discord.
   - His first film (kjega16) is blocked in this container's country – he has to send it as a file.
 - **License: all rights reserved, repository stays public** (the owner's final decision, 9 December – MIT, GPL and a
   private repository were all tried that day and dropped; „nie można nic kopiować”). `LICENSE.md` (Polish, then

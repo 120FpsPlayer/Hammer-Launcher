@@ -10,6 +10,7 @@ global.fetch = realFetch;
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const { openTab } = require('./helpers/panelNav');
 const fs = require('node:fs');
 const path = require('node:path');
 const { FakeGuild } = require('./helpers/fakeDiscord');
@@ -99,7 +100,7 @@ test('/admin → „Przedmioty” in a real browser at 1366 and 390 px', { skip:
     const shot = async (name, target) => (shots ? page.locator(target).screenshot({ path: path.join(shots, `${name}-${w}.png`) }) : null);
     fakes.state.user = OWNER;
     await page.goto(`${base}/api/shop/auth/start?next=admin`);
-    await page.goto(`${base}/admin#przedmioty`);
+    await page.goto(`${base}/admin#daj`);
     await page.locator('.things-drop').first().waitFor();
     assert.equal(await page.locator('#things-players').textContent(), 'w launcherze: 3 osoby');
     assert.match(await page.locator('.things-drop').first().textContent(), /Na dobry początek.*Trwa.*100 🔨.*Zwierzak: Kaczuszka.*wszyscy gracze launchera · nowi gracze do .+dostało 3 osoby/s);
@@ -166,6 +167,7 @@ test('/admin → „Przedmioty” in a real browser at 1366 and 390 px', { skip:
     await page.locator('#things-clear').click();
 
     // OG: its date moved – how many have it now and after is said before saving
+    await openTab(page, 'tytuly');
     const og = page.locator('.things-title[data-id="title_og"]');
     assert.match(await og.textContent(), /przed 2027 rokiem.*zdobyło 3 osoby/s);
     await og.getByRole('button', { name: 'Zmień warunek i datę' }).click();
@@ -181,6 +183,7 @@ test('/admin → „Przedmioty” in a real browser at 1366 and 390 px', { skip:
     await shot('przedmioty-tytuly', '#things-titles');
 
     // every thing: one opened – a price, a date, a player who gets it, who has it, „Zabierz”
+    await openTab(page, 'przedmioty');
     await page.locator('#things-search').fill('kaczuszka');
     await page.locator('#things-list .gw-thing[data-key="pet/duck"]').click();
     const ed = page.locator('#things-editor');
@@ -211,7 +214,7 @@ test('/admin → „Przedmioty” in a real browser at 1366 and 390 px', { skip:
     await page.locator('#item-form-title', { hasText: 'Edycja: Peleryna premierowa' }).waitFor();
 
     // one player
-    await page.locator('.tabs button[data-tab="przedmioty"]').click();
+    await openTab(page, 'gracz');
     await page.locator('#things-player-nick').fill('kamyk');
     await page.locator('#things-player-form button').click();
     await page.locator('#things-player .things-own').first().waitFor();

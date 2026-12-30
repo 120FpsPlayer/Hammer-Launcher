@@ -36,38 +36,52 @@
 
   <div class="panel" id="panel" hidden>
     <div class="notice changed" id="changed" role="status" hidden><span id="changed-text"></span> <button class="btn small" type="button" id="changed-reload">Odśwież</button></div>
-    <nav class="tabs" role="tablist" aria-label="Sekcje panelu">
-      <button role="tab" data-tab="pulpit" aria-selected="true">Pulpit</button>
-      <button role="tab" data-tab="aktualnosci">Aktualności</button>
-      <button role="tab" data-tab="ogloszenia">Ogłoszenia</button>
-      <button role="tab" data-tab="komunikat">Komunikat</button>
-      <button role="tab" data-tab="wersje">Wersje<span class="tab-more">&nbsp;launchera</span></button>
-      <button role="tab" data-tab="plus">Hammer+</button>
-      <!--launcher--><button role="tab" data-tab="przedmioty">Przedmioty</button><button role="tab" data-tab="kody">Kody</button><button role="tab" data-tab="sklep">Sklep</button><button role="tab" data-tab="sezony">Sezony</button><!--/launcher-->
-      <button role="tab" data-tab="serwery">Serwery<span class="tab-more">&nbsp;polecane</span></button>
-      <!--launcher--><button role="tab" data-tab="partnerstwa">Partnerstwa</button><button role="tab" data-tab="media">Media<span class="count" id="media-count" hidden></span></button><!--/launcher-->
-      <button role="tab" data-tab="spolecznosc">Społeczność<span class="count" id="community-count" hidden></span></button>
-      <!--launcher--><button role="tab" data-tab="konkursy">Konkursy</button><button role="tab" data-tab="glosowanie">Głosowanie</button><!--/launcher-->
-      <button role="tab" data-tab="zamowienia">Zamówienia</button>
-      <button role="tab" data-tab="wiadomosci">Wiadomości<span class="count" id="msg-count" hidden></span></button>
+    <!-- The way through the panel (the owner, 30 December: „poukładaj wszystkie te rzeczy lepiej”): parts on top, the tabs of the open part under them.
+         data-tab: what the address says (/admin#sezony); data-in: the section that holds its cards (they carry data-view), when it is not its own. -->
+    <nav class="tabs" id="nav" aria-label="Działy panelu">
+      <div class="nav-top">
+        <div class="nav-groups" id="nav-groups">
+          <button type="button" data-group="start"><i aria-hidden="true">🏠</i>Pulpit</button>
+          <button type="button" data-group="launcher"><i aria-hidden="true">🚀</i>Launcher</button>
+          <button type="button" data-group="plus"><i aria-hidden="true">💳</i>Hammer+ i płatności</button>
+          <!--launcher--><button type="button" data-group="sklep"><i aria-hidden="true">🛒</i>Sklep</button>
+          <button type="button" data-group="kody"><i aria-hidden="true">🎟️</i>Kody</button>
+          <button type="button" data-group="gracze"><i aria-hidden="true">👤</i>Gracze</button><!--/launcher-->
+          <button type="button" data-group="spolecznosc"><i aria-hidden="true">🎉</i>Społeczność</button>
+          <button type="button" data-group="discord"><i aria-hidden="true">📢</i>Discord</button>
+          <button type="button" data-group="wiadomosci"><i aria-hidden="true">✉️</i>Wiadomości</button>
+        </div>
+        <div class="nav-find"><input type="search" id="nav-find" placeholder="Szukaj w panelu…" aria-label="Szukaj w panelu" autocomplete="off" spellcheck="false"><div class="nav-hits" id="nav-hits" hidden></div></div>
+      </div>
+      <div class="nav-sub" role="tablist" aria-label="Pulpit" data-of="start"><button role="tab" type="button" data-tab="pulpit">Przegląd</button><button role="tab" type="button" data-tab="statystyki" data-in="pulpit">Statystyki</button></div>
+      <div class="nav-sub" role="tablist" aria-label="Launcher" data-of="launcher" hidden><button role="tab" type="button" data-tab="wersje">Wersje launchera</button><button role="tab" type="button" data-tab="aktualnosci">Aktualności</button><button role="tab" type="button" data-tab="komunikat">Komunikat</button><button role="tab" type="button" data-tab="motyw" data-in="komunikat">Motyw sezonowy</button><button role="tab" type="button" data-tab="serwery">Polecane serwery</button><!--launcher--><button role="tab" type="button" data-tab="adresy" data-in="serwery">Adresy serwerów graczy</button><!--/launcher--></div>
+      <div class="nav-sub" role="tablist" aria-label="Hammer+ i płatności" data-of="plus" hidden><button role="tab" type="button" data-tab="plus">Kody Hammer+</button><button role="tab" type="button" data-tab="cennik" data-in="plus">Cennik w złotych</button><!--launcher--><button role="tab" type="button" data-tab="oferty" data-in="plus">Oferty i subskrypcje</button><!--/launcher--><!--shop--><button role="tab" type="button" data-tab="polecenia" data-in="plus">Zaproś znajomego</button><!--/shop--><button role="tab" type="button" data-tab="zamowienia">Zamówienia</button></div>
+      <!--launcher--><div class="nav-sub" role="tablist" aria-label="Sklep" data-of="sklep" hidden><button role="tab" type="button" data-tab="ceny" data-in="sklep">Ceny rzeczy</button><button role="tab" type="button" data-tab="sklep">Zniżki, prezent i okazja dnia</button><button role="tab" type="button" data-tab="limitowane" data-in="sklep">Edycje limitowane</button><button role="tab" type="button" data-tab="przekuwanie" data-in="sklep">Przekuwanie</button><button role="tab" type="button" data-tab="sezony">Sezony</button><button role="tab" type="button" data-tab="przedmioty">Rzeczy i kto je ma</button><button role="tab" type="button" data-tab="tytuly" data-in="przedmioty">Tytuły do zdobycia</button></div>
+      <div class="nav-sub" role="tablist" aria-label="Kody" data-of="kody" hidden><button role="tab" type="button" data-tab="kody">Rabaty i twórcy</button><button role="tab" type="button" data-tab="kody-przedmioty" data-in="kody">Przedmioty na kod</button><button role="tab" type="button" data-tab="kody-prezenty" data-in="kody">Kody-prezenty</button></div>
+      <div class="nav-sub" role="tablist" aria-label="Gracze" data-of="gracze" hidden><button role="tab" type="button" data-tab="gracz" data-in="przedmioty">Sprawdź gracza</button><button role="tab" type="button" data-tab="daj" data-in="przedmioty">Daj graczom</button><button role="tab" type="button" data-tab="mlotki" data-in="sklep">Młotki graczy</button><button role="tab" type="button" data-tab="polecenia" data-in="plus">Zaproś znajomego</button></div><!--/launcher-->
+      <div class="nav-sub" role="tablist" aria-label="Społeczność" data-of="spolecznosc" hidden><button role="tab" type="button" data-tab="spolecznosc">Galeria<span class="count" id="community-count" hidden></span></button><!--launcher--><button role="tab" type="button" data-tab="czat" data-in="spolecznosc">Zgłoszenia z czatu</button><!--/launcher--><button role="tab" type="button" data-tab="ranking" data-in="spolecznosc">Ranking FPS i blokady</button><!--launcher--><button role="tab" type="button" data-tab="konkursy">Konkurs na zrzut</button><button role="tab" type="button" data-tab="glosowanie">Głosowanie</button><!--/launcher--></div>
+      <div class="nav-sub" role="tablist" aria-label="Discord" data-of="discord" hidden><button role="tab" type="button" data-tab="ogloszenia">Ogłoszenia</button><!--launcher--><button role="tab" type="button" data-tab="giveaway" data-in="konkursy">Giveawaye</button><button role="tab" type="button" data-tab="partnerstwa">Partnerzy i streamerzy</button><button role="tab" type="button" data-tab="media">Media<span class="count" id="media-count" hidden></span></button><!--/launcher--></div>
+      <div class="nav-sub" role="tablist" aria-label="Wiadomości" data-of="wiadomosci" hidden><button role="tab" type="button" data-tab="wiadomosci">Wiadomości<span class="count" id="msg-count" hidden></span></button></div>
     </nav>
+    <p class="card muted" id="nav-nothing" role="status" hidden>Ta zakładka jest tylko dla 👑 CEO i 🔱 Co-CEO – na Twoim koncie nic tu nie ma.</p>
 
     <!-- Pulpit -->
     <section class="tab" id="tab-pulpit" role="tabpanel">
       <div class="notice warn" id="setup" hidden></div>
-      <!--launcher--><div class="card premiere-pulpit" id="premiere-pulpit" hidden>
+      <!--launcher--><div class="card premiere-pulpit" data-view="pulpit" id="premiere-pulpit" hidden>
         <div class="row"><h2>🚀 Premiera</h2><span class="pill" id="pp-badge"></span><a class="btn small primary right" href="/agent" id="pp-go">Otwórz w Hammer AI</a></div>
         <p class="pp-title" id="pp-title"></p>
         <ul class="pp-list" id="pp-list"></ul>
       </div><!--/launcher-->
-      <div class="stats" id="stats"></div>
+      <div class="stats" id="stats" data-view="pulpit"></div>
+      <div class="card nav-map-card" data-view="pulpit"><h2>Co gdzie jest</h2><div class="nav-map" id="nav-map"></div></div>
       <!-- „Połączenia”: Discord, the launcher, Hammer AI, Stripe – one row each (GET /api/admin/connections) -->
-      <div class="card links-card" id="links-card" hidden>
+      <div class="card links-card" data-view="pulpit" id="links-card" hidden>
         <div class="row"><h2>Połączenia</h2><span class="pill" id="links-badge"></span><button class="btn small right" type="button" id="links-refresh">Odśwież</button></div>
         <p class="muted small">Czy panel, Discord, launcher<!--launcher-->, Hammer AI<!--/launcher--> i płatności działają razem – i co kliknąć, gdy coś nie gra.</p>
         <ul class="links" id="links"></ul>
       </div>
-      <div class="grid-2 pulpit-live">
+      <div class="grid-2 pulpit-live" data-view="pulpit">
         <!--launcher--><div class="card ai-pulpit" id="ai-pulpit" hidden>
           <div class="row"><h2>🤖 Hammer AI</h2><span class="pill" id="ai-badge"></span><a class="btn small right" href="/agent">Otwórz Hammer AI</a></div>
           <p class="muted small">Ten sam stan, co w Hammer AI: bot na serwerze, zadania dla Claude Code i zgłoszenia graczy.</p>
@@ -79,12 +93,12 @@
           <ol class="journal" id="journal"></ol>
         </div>
       </div>
-      <div class="grid-2">
+      <div class="grid-2" data-view="statystyki">
         <div class="card"><h2>Uruchomienia launchera</h2><p class="muted small">Różne komputery dziennie, ostatnie 14 dni. Liczymy tylko liczby – bez adresów i kont.</p><div class="chart" id="chart-launches"></div></div>
         <div class="card"><h2>Pobrania instalatora</h2><p class="muted small">Kliknięcia „Pobierz” dziennie, ostatnie 14 dni.</p><div class="chart" id="chart-downloads"></div></div>
       </div>
-      <div class="card"><h2>Wersje launchera używane dzisiaj</h2><div id="versions" class="row"></div></div>
-      <div class="card reset-card" id="reset-card" hidden>
+      <div class="card" data-view="statystyki"><h2>Wersje launchera używane dzisiaj</h2><div id="versions" class="row"></div></div>
+      <div class="card reset-card" data-view="statystyki" id="reset-card" hidden>
         <div class="row"><h2>Zerowanie statystyk</h2><button class="btn small danger right" type="button" id="reset-open">Wyzeruj statystyki</button></div>
         <p class="muted small">Pobrania (dziennie, przy wersjach i przy kontach) i uruchomienia launchera wrócą do zera – na stronie, w panelu i na kanale „📥 Pobrania” na Discordzie. Zamówienia, kody Hammer+, konta, nagrody z poleceń, aktualności, wersje launchera i ustawienia zostają.</p>
         <!--launcher--><div class="start-box" id="start-box"><div class="row start-row"><h2>Start od zera (przed premierą)</h2><button class="btn small danger right" type="button" id="start-open">Start od zera</button></div>
@@ -176,7 +190,7 @@
 
     <!-- Komunikat -->
     <section class="tab" id="tab-komunikat" role="tabpanel" hidden>
-      <div class="grid-2">
+      <div class="grid-2" data-view="komunikat">
         <form class="card fields" id="alert-form">
           <div><h2>Komunikat w launcherze</h2><p class="muted small">Pasek na samej górze launchera, widoczny na każdym ekranie – np. przerwa techniczna, ważna zmiana, event. Naraz jest jeden komunikat.</p></div>
           <label>Treść<input type="text" id="alert-text" maxlength="240" required placeholder="np. Dziś 20:00–21:00 przerwa techniczna serwera."></label>
@@ -189,7 +203,7 @@
         </form>
         <div class="card"><h2>Teraz w launcherze</h2><div id="alert-now" class="stack"></div></div>
       </div>
-      <form class="card fields" id="season-form">
+      <form class="card fields" data-view="motyw" id="season-form">
         <div><h2>Motyw sezonowy</h2><p class="muted small">Świąteczny wygląd w launcherze (śnieg i światełka), w menu Hammer Client i na Discordzie (świąteczna ikona serwera i 🎄 przed nazwą). Zwykły wygląd nigdzie się nie zmienia – wraca dokładnie taki, jaki był, gdy wybierzesz „Zwykły” albo gdy minie 6 stycznia. Gracze mogą wyłączyć śnieg u siebie w ustawieniach launchera.</p></div>
         <div class="fields two">
           <label>Motyw<select id="season-mode"><option value="auto">Automatycznie (święta od 1 grudnia do 6 stycznia)</option><option value="christmas">Świąteczny – do odwołania</option><option value="normal">Zwykły</option></select></label>
@@ -240,7 +254,7 @@
     <!-- Hammer+ -->
     <section class="tab" id="tab-plus" role="tabpanel" hidden>
       <div class="notice warn" id="plus-setup" hidden></div>
-      <div class="grid-2">
+      <div class="grid-2" data-view="plus">
         <form class="card fields" id="grant-form">
           <div><h2>Wystaw kod</h2><p class="muted small">Kod jest przypisany do konta Minecraft – działa tylko na nim. Nick sprawdzamy w Mojang.</p></div>
           <div class="fields two">
@@ -257,20 +271,20 @@
           <div id="check-result" hidden></div>
         </form>
       </div>
-      <form class="card fields" id="plans-form">
+      <form class="card fields" data-view="cennik" id="plans-form">
         <div><h2>Cennik na stronie (Stripe)</h2><p class="muted small">Plany, które można kupić kartą na stronie launchera. Po płatności kupujący od razu dostaje kod – na stronie i w wiadomości na Discordzie. Pusta lista = sprzedaż wyłączona.</p></div>
         <div class="stack" id="plans-rows"></div>
         <div class="row"><button class="btn" type="button" id="plan-add">Dodaj plan</button><button class="btn primary" type="submit" id="plans-save">Zapisz cennik</button><span class="muted small" id="plans-note"></span></div>
       </form>
       <!--launcher-->
       <!-- Paczki młotków, oferty i subskrypcje: everything sold for real money in one tab (web/public/assets/admin-offers.js) -->
-      <form class="card fields money-card" id="shop-packs-form">
+      <form class="card fields money-card" data-view="cennik" id="shop-packs-form">
         <div><h2>Paczki młotków 🔨 (Stripe)</h2><p class="muted small">Co gracz kupuje kartą w launcherze (Sklep → „Hammer+ i młotki”). Każdy wiersz: ile młotków, cena w złotych i – jeśli chcesz – znaczek na paczce (np. „Najczęściej wybierana”). <b>100 🔨 ≈ 1 zł</b>. Wszystkie rzeczy kupione pojedynczo powinny kosztować dużo więcej niż Hammer+ na zawsze. Pusta lista = paczki standardowe (1000 / 2500 / 5000).</p></div>
         <p class="notice warn small" id="packs-owner" hidden>Paczki zmienia tylko właściciel – to pieniądze sklepu. Tu widzisz, jak są ustawione.</p>
         <div class="stack" id="shop-packs"></div>
         <div class="row"><button class="btn" type="button" id="shop-pack-add">Dodaj paczkę</button><button class="btn primary" type="submit">Zapisz paczki</button><span class="muted small" id="shop-packs-note"></span></div>
       </form>
-      <div class="card money-card" id="offers-card">
+      <div class="card money-card" data-view="oferty" id="offers-card">
         <div class="row"><h2>Oferty i subskrypcje</h2><button class="btn gold right" type="button" id="offer-new">Nowa oferta</button></div>
         <p class="muted small">Twoje oferty za prawdziwe pieniądze: Hammer+, młotki i rzeczy ze Sklepu w jednym pakiecie – <b>jednorazowo</b> albo jako <b>subskrypcja co miesiąc</b> (gracz anuluje ją w launcherze, działa wtedy do końca opłaconego miesiąca). Oferty „na banerze” są w dużym banerze na górze Sklepu, wszystkie – w zakładce „Hammer+ i młotki”. Kody rabatowe działają na nie, gdy zaznaczysz to w zakładce Kody.</p>
         <p class="notice warn small" id="offers-owner" hidden>Oferty dodaje i zmienia tylko właściciel – to pieniądze sklepu. Tu widzisz, jak są ustawione.</p>
@@ -327,21 +341,21 @@
         </form>
         <div class="offer-list" id="offer-list"></div>
       </div>
-      <div class="card money-card" id="subs-card">
+      <div class="card money-card" data-view="oferty" id="subs-card">
         <h2>Subskrypcje</h2>
         <p class="muted small">Kto ma subskrypcję i do kiedy. „Anuluj” – działa do końca opłaconego miesiąca i więcej nie pobiera. „Zakończ teraz” – kończy od razu (bez zwrotu – zwrot zrobisz w panelu Stripe). Każdy opłacony miesiąc bot dopisuje sam, raz na fakturę.</p>
         <div class="stats" id="subs-stats"></div>
         <div class="table-wrap"><table><thead><tr><th>Konto</th><th>Oferta</th><th>Cena</th><th>Stan</th><th>Do</th><th>Miesiące</th><th></th></tr></thead><tbody id="subs-list"></tbody></table></div>
       </div>
       <!--/launcher-->
-      <div class="card"><h2>Ostatnio wystawione</h2><div class="table-wrap"><table><thead><tr><th>Nick</th><th>Ważny</th><th>Skąd</th><th>Kiedy</th></tr></thead><tbody id="grants-list"></tbody></table></div></div>
-      <div class="card"><h2>Zaproś znajomego</h2><p class="muted small">Program poleceń na stronie launchera: polecający dostaje +1 dzień Hammer+ za każdego znajomego, który pobierze launcher z jego linku i zaloguje się w nim swoim kontem Minecraft (każdy znajomy i każde konto Minecraft liczy się raz). Kto ma już Hammer+ na zawsze, dostaje zamiast dnia +20 młotków 🔨 na to konto.</p><div class="stats" id="ref-totals"></div><div class="table-wrap"><table><thead><tr><th>Kto</th><th>Poleconych</th><th>Pobrało</th><th>Zalogowało się</th><th>Dni zdobyte</th><th>Do odebrania</th><th>Młotki 🔨</th></tr></thead><tbody id="ref-top"></tbody></table></div></div>
+      <div class="card" data-view="plus"><h2>Ostatnio wystawione</h2><div class="table-wrap"><table><thead><tr><th>Nick</th><th>Ważny</th><th>Skąd</th><th>Kiedy</th></tr></thead><tbody id="grants-list"></tbody></table></div></div>
+      <div class="card" data-view="polecenia"><h2>Zaproś znajomego</h2><p class="muted small">Program poleceń na stronie launchera: polecający dostaje +1 dzień Hammer+ za każdego znajomego, który pobierze launcher z jego linku i zaloguje się w nim swoim kontem Minecraft (każdy znajomy i każde konto Minecraft liczy się raz). Kto ma już Hammer+ na zawsze, dostaje zamiast dnia +20 młotków 🔨 na to konto.</p><div class="stats" id="ref-totals"></div><div class="table-wrap"><table><thead><tr><th>Kto</th><th>Poleconych</th><th>Pobrało</th><th>Zalogowało się</th><th>Dni zdobyte</th><th>Do odebrania</th><th>Młotki 🔨</th></tr></thead><tbody id="ref-top"></tbody></table></div></div>
     </section>
 
     <!--launcher-->
     <!-- Kody: promo / creator codes for Hammer+ on the website, items a player gets with a code in the launcher (src/web/codes.js) -->
     <section class="tab" id="tab-kody" role="tabpanel" hidden>
-      <div class="grid-2 wide-left">
+      <div class="grid-2 wide-left" data-view="kody">
         <form class="card fields" id="promo-form" novalidate>
           <div><h2 id="promo-form-title">Kod promocyjny albo kod twórcy</h2><p class="muted small">Rabat na Hammer+, na paczki młotków 🔨 i na oferty z launchera. Kupujący wpisuje kod w okienku „Dla którego konta Minecraft?” (Hammer+ na stronie) albo w launcherze: Sklep → „Hammer+ i młotki” → przy zakupie, w okienku płatności – i od razu widzi, ile zapłaci. <b>Kod twórcy / streamera</b> to rabat dla widzów jednej osoby i działa <b>na wszystko</b> – tu widać, ile osób kupiło z jej kodem, bot wysyła jej szczegóły kodu na priv i daje znać o każdym zakupie, a twórca może dostawać <b>młotki 🔨 za każdy zakup</b> z jego kodem. Ten sam kod widzowie wpisują w Sklepie z kosmetykami w „Wspieraj twórcę” – bez rabatu, a twórca dostaje procent w młotkach.</p></div>
           <p class="notice warn small" id="promo-owner" hidden>Kody z rabatem dodaje i zmienia tylko właściciel – to pieniądze sklepu. Tu widzisz, jak działają.</p>
@@ -410,7 +424,7 @@
         </div>
       </div>
 
-      <div class="grid-2 wide-left">
+      <div class="grid-2 wide-left" data-view="kody-przedmioty">
         <form class="card fields" id="item-form" novalidate>
           <div><h2 id="item-form-title">Przedmiot na kod</h2><p class="muted small">Gracz wpisuje kod w Hammer Launcherze: <b>Szafa → „Mam kod”</b> i dostaje rzecz na swoje konto Minecraft – bez Hammer+ i bez młotków. Dasz tak wszystko, co jest w launcherze: <b>tytuł nad nickiem, wejście, graffiti, ubranie, skrzydła, zwierzaka, pelerynę, skórkę miecza, emotkę…</b> – albo własną pelerynę z obrazka i skina. Ty decydujesz, ile osób może to dostać, kto i na jak długo.</p></div>
           <fieldset><legend>Co daje kod</legend><div class="ann-chips" id="item-types">
@@ -467,7 +481,7 @@
       </div>
 
       <!-- Kody-prezenty (src/web/giftcodes.js): a whole set in one code – młotki, Hammer+, Sklep things, items on a code -->
-      <div class="grid-2 wide-left" id="gift-box" hidden>
+      <div class="grid-2 wide-left" data-view="kody-prezenty" id="gift-box" hidden>
         <form class="card fields" id="gift-form" novalidate>
           <div><h2>🎁 Kod-prezent</h2><p class="muted small">Jeden kod, a w nim cały pakiet: <strong>młotki 🔨</strong>, <strong>Hammer+</strong> na ileś dni albo na zawsze, <strong>rzeczy z launchera</strong> (tytuły, wejścia, graffiti, ubrania, peleryny, emotki…) i <strong>przedmioty na kod</strong>. Gracz wpisuje go w Hammer Launcherze: <b>Szafa → „Mam kod”</b> – wszystko trafia od razu na konto Minecraft, na którym jest zalogowany. Jedno konto może użyć kodu raz. Kody-prezenty robią 👑 CEO i 🔱 Co-CEO – jak giveawaye.</p></div>
           <fieldset class="gw-prizes"><legend>Co jest w kodzie</legend>
@@ -508,7 +522,7 @@
 
     <!-- Polecane serwery -->
     <section class="tab" id="tab-serwery" role="tabpanel" hidden>
-      <div class="grid-2 wide-left">
+      <div class="grid-2 wide-left" data-view="serwery">
         <form class="card fields" id="server-form">
           <div><h2>Dodaj polecany serwer</h2><p class="muted small">Lista „Polecane serwery” w launcherze – gracz dołącza jednym kliknięciem. Zmiany widać najpóźniej po 5 minutach.</p></div>
           <div class="fields two">
@@ -531,7 +545,7 @@
       </div>
       <!--launcher-->
       <!-- „Mój serwer”: a server made in the launcher under its own name on this domain (src/web/serveraddress.js) -->
-      <div class="card" id="addresses-card">
+      <div class="card" data-view="adresy" id="addresses-card">
         <h2>Adresy serwerów graczy</h2>
         <p class="muted small">Kto postawi serwer w launcherze („Mój serwer”), dostaje adres z jego nazwą. Launcher zajmuje go sam przy uruchomieniu serwera, a nieużywany przez 30 dni wraca do puli.</p>
         <p class="notice" id="addresses-state" hidden></p>
@@ -548,7 +562,7 @@
       <div class="notice warn" id="partner-setup" hidden></div>
       <div class="grid-2 wide-left">
         <form class="card fields" id="partner-form" novalidate>
-          <div><h2 id="partner-form-title">Nowe partnerstwo</h2><p class="muted small"><b>Discord</b> – bot sprawdzi zaproszenie i zrobi partnerowi post na forum <b>🤝 partnerzy</b>, z kartą i przyciskiem „Dołącz do serwera” (duży serwer: zaznacz <b>Własny kanał</b>); zaraz po dodaniu bot <b>raz</b> pinguje tam rolę <b>🤝 Ping partnerski</b> (nie @everyone – dostają go tylko ci, którzy wybrali tę rolę po weryfikacji albo na #role). Później już nie pinguje, także po edycji. <b>Minecraft</b> – serwer trafi do „Polecanych serwerów” w launcherze. Każdy partner jest też na stronie <a href="/partnerzy" target="_blank" rel="noopener">Partnerzy</a>.</p>
+          <div><h2 id="partner-form-title">Nowe partnerstwo</h2><p class="muted small"><b>Discord</b> – bot sprawdzi zaproszenie i zrobi partnerowi post na forum <b>🤝 partnerzy</b>, z kartą i przyciskiem „Dołącz do serwera” (duży serwer: zaznacz <b>Własny kanał</b>); zaraz po dodaniu bot <b>raz</b> pinguje tam rolę <b>🤝 Ping partnerski</b> (nie @everyone – dostają go tylko ci, którzy wybrali tę rolę po weryfikacji albo na #role). Później pinguje tylko wtedy, gdy klikniesz przy nim <b>Bump</b> – wtedy robi mu nowy post na samej górze. <b>Minecraft</b> – serwer trafi do „Polecanych serwerów” w launcherze. Każdy partner jest też na stronie <a href="/partnerzy" target="_blank" rel="noopener">Partnerzy</a>.</p>
           <p class="muted small partner-streamer-note"><b>🎥 Streamer</b> – bot zrobi mu post na forum <b>🎥 streamerzy</b>, nie w partnerstwach: z kartą „Streamer”, linkami do streamów i informacją <b>🔴 na żywo</b>, gdy streamuje. Jeśli streamer ma własny serwer Discord albo Minecraft, kliknij pod rodzajem <b>Discord</b> i&nbsp;/&nbsp;albo <b>Minecraft</b> – pokażą się zwykłe pola. Zaraz po dodaniu bot raz pinguje tam rolę <b>🤝 Ping partnerski</b> (nie @everyone) – „Nowy streamer …”. Na stronie ma osobną sekcję „Streamerzy”.</p></div>
           <fieldset><legend>Rodzaj współpracy</legend><div class="ann-chips" id="partner-kinds">
             <label class="ann-kind kind-discord"><input type="radio" name="partner-kind" value="discord" checked><i class="ann-dot"></i>Discord</label>
@@ -705,7 +719,7 @@
     <!-- Zamówienia -->
     <!-- Społeczność: the launcher's gallery (waiting pictures to approve), the FPS ranking, accounts shut out -->
     <section class="tab" id="tab-spolecznosc" role="tabpanel" hidden>
-      <div class="card">
+      <div class="card" data-view="spolecznosc">
         <div class="row"><h2 class="grow">Galeria graczy</h2><div class="seg" id="gallery-states" role="group" aria-label="Które zrzuty">
           <button type="button" class="btn small" data-state="pending" aria-pressed="true">Czekają</button>
           <button type="button" class="btn small" data-state="approved" aria-pressed="false">Na stronie</button>
@@ -715,13 +729,13 @@
         <div class="community-stats" id="community-stats"></div>
         <div class="pictures" id="gallery-list"></div>
       </div>
-      <!--launcher--><div class="card stack" id="chat-reports-card">
+      <!--launcher--><div class="card stack" data-view="czat" id="chat-reports-card">
         <div class="row"><h2 class="grow">🚩 Zgłoszenia z czatu</h2><span class="muted small" id="chat-stats"></span></div>
         <p class="muted small">Wiadomości, które zgłosili gracze, razem z kilkoma wcześniejszymi. <b>Innych rozmów nie da się tu przeczytać.</b> Po karze autor nie może pisać, ale dalej gra i widzi znajomych.</p>
         <div class="list" id="chat-reports"></div>
         <div class="stack" id="chat-bans-box" hidden><h3>Nie mogą pisać na czacie</h3><div class="list" id="chat-bans"></div></div>
       </div><!--/launcher-->
-      <div class="grid-2">
+      <div class="grid-2" data-view="ranking">
         <div class="card">
           <h2>Ranking FPS</h2>
           <p class="muted small">Najlepszy wynik gracza na każdej karcie graficznej. Usuń wynik, który wygląda na oszustwo.</p>
@@ -738,7 +752,7 @@
     <!--launcher-->
     <!-- Konkursy: the screenshot contest on /konkurs (src/web/contests.js) – entries are players' approved gallery pictures -->
     <section class="tab" id="tab-konkursy" role="tabpanel" hidden>
-      <div class="grid-2 wide-left">
+      <div class="grid-2 wide-left" data-view="konkursy">
         <form class="card fields" id="contest-form" novalidate>
           <div><h2 id="contest-form-title">Nowy konkurs na zrzut ekranu</h2><p class="muted small">Gracze zgłaszają swoje zatwierdzone zrzuty z galerii (jedno konto Minecraft – jeden zrzut) i głosują na stronie <a href="/konkurs" target="_blank" rel="noopener">/konkurs</a> – jeden głos na konto Discord z połączonym kontem Minecraft. Po końcu zatwierdzasz zwycięzców: nagrody trafiają na konta Minecraft zwycięskich zgłoszeń jako kody Hammer+ (jak w /hammerplus nadaj) i idą do zwycięzców w wiadomości prywatnej. Miejsce może też dawać <strong>kod-prezent</strong> – młotki, Hammer+ i rzeczy w jednym kodzie.</p></div>
           <label>Tytuł<input type="text" id="contest-title" maxlength="60" placeholder="np. Najpiękniejszy zachód słońca" autocomplete="off"></label>
@@ -772,7 +786,7 @@
       <!-- Giveawaye na Discordzie: start with any prize the bot hands out itself (młotki, Hammer+, a look of the Sklep, an
            item on a code – the same for everyone or per place), end early, reroll – what /giveaway does
            (src/features/giveaways.js, src/features/giveawayrewards.js) -->
-      <div class="grid-2 wide-left gw-block" id="giveaways">
+      <div class="grid-2 wide-left gw-block" data-view="giveaway" id="giveaways">
         <div class="card stack gw-leaders" id="gw-leaders" hidden>
           <h2>Giveaway na Discordzie</h2>
           <p class="muted small">Giveawaye prowadzą tylko <strong>👑 CEO</strong> i <strong>🔱 Co-CEO</strong> – zaczynają je, kończą i losują ponownie. Obok widzisz trwające i ostatnie giveawaye oraz to, kto już odebrał nagrodę.</p>
@@ -828,7 +842,7 @@
     <section class="tab" id="tab-przedmioty" role="tabpanel" hidden>
       <p class="notice warn small" id="things-owner" hidden>Tu możesz tylko patrzeć – rozdaje i zmienia właściciel serwera.</p>
 
-      <form class="card fields things-give" id="things-give" novalidate>
+      <form class="card fields things-give" data-view="daj" id="things-give" novalidate>
         <div class="row"><h2>🎁 Daj graczom</h2><span class="muted small" id="things-players"></span></div>
         <p class="muted small">Wybierz, co i komu dać. Po kliknięciu <b>„Daj teraz”</b> rzecz jest od razu na koncie – gracz nic nie wpisuje. W launcherze zobaczy okienko „Prezent dla Ciebie!”.</p>
         <fieldset class="stack">
@@ -870,11 +884,11 @@
         <div class="row"><button class="btn primary" type="submit" id="things-send">🎁 Daj teraz</button><button class="btn" type="button" id="things-clear">Wyczyść</button></div>
       </form>
 
-      <div class="card stack"><div class="row"><h2>📦 Co już rozdałeś</h2><span class="muted small" id="things-drops-count"></span></div><p class="muted small">Pomyłka? <b>„Cofnij”</b> zabiera tylko to, co dało to jedno rozdanie.</p><div class="list" id="things-drops"></div></div>
+      <div class="card stack" data-view="daj"><div class="row"><h2>📦 Co już rozdałeś</h2><span class="muted small" id="things-drops-count"></span></div><p class="muted small">Pomyłka? <b>„Cofnij”</b> zabiera tylko to, co dało to jedno rozdanie.</p><div class="list" id="things-drops"></div></div>
 
-      <div class="card stack"><div class="row"><h2>🏷️ Tytuły do zdobycia</h2></div><p class="muted small">Tych tytułów nie da się kupić – gracz dostaje je sam, gdy spełni warunek. Tu zmieniasz warunek i datę. Kto już ma tytuł, zatrzymuje go, chyba że odznaczysz to przy zapisie.</p><div class="list" id="things-titles"></div></div>
+      <div class="card stack" data-view="tytuly"><div class="row"><h2>🏷️ Tytuły do zdobycia</h2></div><p class="muted small">Tych tytułów nie da się kupić – gracz dostaje je sam, gdy spełni warunek. Tu zmieniasz warunek i datę. Kto już ma tytuł, zatrzymuje go, chyba że odznaczysz to przy zapisie.</p><div class="list" id="things-titles"></div></div>
 
-      <div class="card stack" id="things-all">
+      <div class="card stack" data-view="przedmioty" id="things-all">
         <div class="row"><h2>🗂️ Wszystkie rzeczy</h2><span class="muted small" id="things-count"></span></div>
         <p class="muted small">Kliknij rzecz, żeby zmienić jej cenę, datę albo Hammer+, zobaczyć, kto ją ma, i ją dać.</p>
         <div class="things-editor" id="things-editor" hidden></div>
@@ -886,7 +900,7 @@
         <div class="gw-things things-grid" id="things-list" role="group" aria-label="Wszystkie rzeczy"></div>
       </div>
 
-      <div class="card stack">
+      <div class="card stack" data-view="gracz">
         <h2>🔎 Sprawdź gracza</h2>
         <p class="muted small">Wszystko, co ma jedno konto Minecraft. Możesz mu coś dać albo zabrać.</p>
         <form class="row" id="things-player-form"><input type="text" id="things-player-nick" maxlength="16" placeholder="Nick Minecraft" aria-label="Nick Minecraft" autocomplete="off" spellcheck="false"><button class="btn primary" type="submit">Pokaż</button></form>
@@ -940,18 +954,13 @@
 
     <!-- Sklep: młotki – the launcher's currency (src/web/shop.js): the packs, the prices, the daily gift, „Daj młotki” -->
     <section class="tab" id="tab-sklep" role="tabpanel" hidden>
-      <div class="card">
+      <p class="notice warn small" id="shop-owner" hidden>Ceny i młotki zmienia tylko właściciel – to pieniądze sklepu. Tu widzisz, jak są ustawione.</p>
+      <div class="card" data-view="sklep">
         <h2>Sklep w launcherze – młotki 🔨</h2>
-        <p class="muted small">Gracze kupują paczki młotków kartą (Stripe) prosto z launchera i wydają je w Sklepie: na pojedyncze rzeczy wyglądu (na zawsze, także bez Hammer+) i na przedmioty z ceną z zakładki „Kody” (peleryny z obrazka, skiny, limitowane OG). Z aktywnym Hammer+ gracz nosi cały katalog oprócz tytułów, edycji limitowanych i rzeczy na kod – a na zawsze kupuje taniej o zniżkę z Hammer+. Portfel jest przypisany do konta Minecraft.</p>
-        <p class="notice warn small" id="shop-owner" hidden>Ceny i młotki zmienia tylko właściciel – to pieniądze sklepu. Tu widzisz, jak są ustawione.</p>
+        <p class="muted small">Gracze kupują paczki młotków kartą (Stripe) prosto z launchera i wydają je w Sklepie: na pojedyncze rzeczy wyglądu (na zawsze, także bez Hammer+) i na przedmioty z ceną z „Kody” → „Przedmioty na kod” (peleryny z obrazka, skiny, limitowane OG). Z aktywnym Hammer+ gracz nosi cały katalog oprócz tytułów, edycji limitowanych i rzeczy na kod – a na zawsze kupuje taniej o zniżkę z Hammer+. Portfel jest przypisany do konta Minecraft.</p>
         <div class="stats" id="shop-stats"></div>
       </div>
-      <div class="grid-2">
-        <div class="card shop-packs-link" id="shop-packs-link">
-          <div><h2>Paczki młotków (Stripe)</h2><p class="muted small">Paczki młotków ustawisz w zakładce <b>Hammer+</b> – razem z cennikiem Hammer+ i ofertami, żeby wszystkie ceny za prawdziwe pieniądze były w jednym miejscu.</p></div>
-          <div class="stack shop-packs-now" id="shop-packs-now"></div>
-          <div class="row"><button class="btn primary" type="button" id="shop-packs-go">Paczki młotków ustawisz w zakładce Hammer+</button></div>
-        </div>
+      <div data-view="sklep">
         <form class="card fields" id="shop-gift-form">
           <div><h2>Hammer+ w Sklepie, prezent, okazja dnia i twórcy</h2><p class="muted small">Gracz z aktywnym Hammer+ odbiera młotki raz dziennie w launcherze i płaci mniej za każdą rzecz z katalogu, którą chce mieć na zawsze (poza przedmiotami z „Kodów” i rzeczami z sezonów, które mają własną cenę). Okazja dnia: jedna rzecz ze sklepu jest tańsza – dla wszystkich ta sama; sam ją wybierasz albo zostawiasz „Losowa” (co dzień inna). Z Hammer+ obie zniżki się łączą.</p></div>
           <div class="fields three">
@@ -964,7 +973,7 @@
             <label>Na ile<select id="shop-deal-for"><option value="always">Aż zmienię</option><option value="today">Tylko dziś (jutro znowu losowa)</option></select><span class="hint">Liczy się polski dzień – od północy</span></label>
           </div>
           <p class="muted small" id="shop-today"></p>
-          <div class="shop-support-head"><h3>💛 Wspieraj twórcę</h3><p class="muted small">W Sklepie launchera gracz klika „Wspieraj twórcę” i wpisuje kod twórcy (z zakładki „Kody”). Ceny się <b>nie zmieniają</b> – twórca dostaje ten procent z każdego zakupu za młotki jako nowe młotki na swoje konto Minecraft. Po tylu dniach gracz wpisuje kod jeszcze raz.</p></div>
+          <div class="shop-support-head"><h3>💛 Wspieraj twórcę</h3><p class="muted small">W Sklepie launchera gracz klika „Wspieraj twórcę” i wpisuje kod twórcy (z „Kody” → „Rabaty i twórcy”). Ceny się <b>nie zmieniają</b> – twórca dostaje ten procent z każdego zakupu za młotki jako nowe młotki na swoje konto Minecraft. Po tylu dniach gracz wpisuje kod jeszcze raz.</p></div>
           <div class="fields two shop-support">
             <label>Procent dla twórcy<input type="number" id="shop-support-percent" min="0" max="50" step="1" required><span class="hint" id="shop-support-percent-hint">0 = wyłączone</span></label>
             <label>Ile dni działa wpisany kod<input type="number" id="shop-support-days" min="1" max="60" step="1" required><span class="hint" id="shop-support-days-hint">potem gracz wpisuje go jeszcze raz</span></label>
@@ -975,7 +984,7 @@
         </form>
       </div>
       <!-- Przekuwanie: an own colour, glow, specks, an engraved word on a thing one has for good (src/web/reforge.js) -->
-      <form class="card fields shop-reforge" id="shop-reforge-form" novalidate>
+      <form class="card fields shop-reforge" data-view="przekuwanie" id="shop-reforge-form" novalidate>
         <div class="row"><h2>⚒️ Przekuwanie</h2><label class="check right"><input type="checkbox" id="reforge-on"> <span>Włączone</span></label></div>
         <p class="muted small">Gracz dokupuje do rzeczy, którą <b>ma na zawsze</b>, własny kolor, blask (z efektem: oddech, tęcza, błysk) albo cząsteczki, a do skrzydeł i skórki miecza, kilofa, siekiery, łuku, tarczy i trójzębu – do trzech napisów po 12 znaków w wybranym kroju pisma. Swój projekt może wysłać innym na kod (KU-…): kto go wpisze, płaci za brakujące dodatki tak samo. Zwierzakowi może dać imię (do 16 znaków, w wybranym kolorze) – także temu, którego tylko nosi z Hammer+. Brzydkie słowa są blokowane, a imię albo napis usuniesz w „Przedmioty” → „Sprawdź gracza”. Każdy dodatek płaci raz dla jednej rzeczy, potem zmienia go, ile chce. Widzą to inni gracze z Hammer Client. Zniżka z Hammer+ tu nie działa.</p>
         <div class="shop-reforge-prices">
@@ -992,9 +1001,9 @@
         <div class="row"><button class="btn primary" type="submit">Zapisz ceny przekuwania</button><span class="muted small">Puste pole = cena standardowa, 0 = za darmo.</span></div>
       </form>
       <!-- Edycje limitowane: a thing that can be got only until a date (src/web/limited.js, web/public/assets/admin-limited.js) -->
-      <div class="card stack limited-card" id="limited-card">
+      <div class="card stack limited-card" data-view="limitowane" id="limited-card">
         <div class="row"><h2>⏳ Edycje limitowane</h2><span class="muted small" id="limited-count"></span><button class="btn small primary right" type="button" id="limited-new" hidden>Dodaj edycję limitowaną</button></div>
-        <p class="muted small">Rzecz ze Sklepu, którą można zdobyć <b>tylko do wybranej daty</b>. Potem nikt nowy jej nie dostanie – mają ją już tylko ci, którzy zdążyli. W launcherze ma znaczek „LIMITOWANA”, odliczanie i własną półkę na górze Sklepu. Peleryny z obrazka, skiny i OG z zakładki „Kody” mają własną datę – ustawisz ją przy przedmiocie.</p>
+        <p class="muted small">Rzecz ze Sklepu, którą można zdobyć <b>tylko do wybranej daty</b>. Potem nikt nowy jej nie dostanie – mają ją już tylko ci, którzy zdążyli. W launcherze ma znaczek „LIMITOWANA”, odliczanie i własną półkę na górze Sklepu. Peleryny z obrazka, skiny i OG z „Kody” → „Przedmioty na kod” mają własną datę – ustawisz ją przy przedmiocie.</p>
         <form class="fields limited-form" id="limited-form" hidden novalidate>
           <h3 id="limited-form-title">Nowa edycja limitowana</h3>
           <div class="item-picked" id="limited-picked" aria-live="polite"></div>
@@ -1014,19 +1023,18 @@
         </form>
         <div class="list" id="limited-list"></div>
       </div>
-      <form class="card fields" id="shop-prices-form">
-        <div><h2>Cennik rzeczy (młotki) i Hammer+</h2><p class="muted small">Każda rzecz ma swoją cenę – kupiona jest na zawsze, także bez Hammer+. Wpisz cenę przy rzeczy; <b>puste pole</b> = cena standardowa (szara liczba w polu), <b>0</b> = nie sprzedawaj. Przełącznik „W Hammer+”: gracz z aktywnym Hammer+ nosi tę rzecz, dopóki Hammer+ działa, i może ją kupić taniej na zawsze. Domyślnie w Hammer+ jest wszystko oprócz tytułów (te zawsze kosztują młotki) i edycji limitowanych – możesz wyłączyć pojedynczą rzecz.</p></div>
-        <p class="shop-plus-sum small" id="shop-plus-sum"></p>
-        <div class="row shop-things-tools">
-          <input type="search" id="shop-things-find" placeholder="Szukaj rzeczy…" aria-label="Szukaj rzeczy" autocomplete="off" spellcheck="false">
-          <select id="shop-things-kind" aria-label="Rodzaj rzeczy"></select>
-          <button class="btn small" type="button" id="shop-plus-default">Wszystko z powrotem w Hammer+</button>
-          <span class="muted small" id="shop-things-count"></span>
+      <form class="card fields prices" data-view="ceny" id="shop-prices-form">
+        <div class="row prices-head">
+          <div class="grow"><h2>Ceny rzeczy</h2><p class="muted small"><b>Puste pole</b> = cena standardowa (szara liczba), <b>0</b> = nie do kupienia. <b>✓ H+</b> = nosi to każdy, kto ma aktywny Hammer+. ⏳ = edycja limitowana.</p></div>
+          <input type="search" id="shop-things-find" placeholder="Szukaj we wszystkich…" aria-label="Szukaj rzeczy" autocomplete="off" spellcheck="false">
+          <select id="shop-things-kind" aria-label="Które rzeczy pokazać"></select>
         </div>
+        <div class="prices-cats" id="prices-cats" role="group" aria-label="Rodzaj rzeczy"></div>
+        <div class="prices-subs" id="prices-subs" role="group" aria-label="Dokładniej"></div>
         <div class="shop-things" id="shop-things"></div>
-        <div class="row"><button class="btn primary" type="submit">Zapisz ceny</button><span class="muted small" id="shop-prices-note">Ceny i „W Hammer+” działają po „Zapisz ceny”. ⏳ otwiera edycję limitowaną.</span></div>
+        <div class="row prices-foot"><button class="btn primary" type="submit">Zapisz ceny</button><span class="small" id="shop-things-count"></span><span class="muted small grow" id="shop-plus-sum"></span><button class="btn small" type="button" id="shop-plus-default">Wszystko z powrotem w Hammer+</button></div>
       </form>
-      <div class="grid-2">
+      <div class="grid-2" data-view="mlotki">
         <form class="card fields" id="shop-grant-form">
           <div><h2>Daj młotki</h2><p class="muted small">Nagroda, przeprosiny albo korekta. Liczba z minusem zabiera młotki (nigdy poniżej zera). Gracz widzi opis w historii swojego portfela.</p></div>
           <div class="fields two">
@@ -1039,7 +1047,7 @@
         </form>
         <div class="card"><h2>Najbogatsze portfele</h2><div class="table-wrap"><table><thead><tr><th>Nick</th><th>Młotki</th><th>Kupione rzeczy</th><th>Wydane</th></tr></thead><tbody id="shop-top"></tbody></table></div></div>
       </div>
-      <div class="card"><h2>Ostatnie ruchy</h2><div class="table-wrap"><table><thead><tr><th>Kiedy</th><th>Nick</th><th>Młotki</th><th>Co</th></tr></thead><tbody id="shop-recent"></tbody></table></div></div>
+      <div class="card" data-view="mlotki"><h2>Ostatnie ruchy</h2><div class="table-wrap"><table><thead><tr><th>Kiedy</th><th>Nick</th><th>Młotki</th><th>Co</th></tr></thead><tbody id="shop-recent"></tbody></table></div></div>
     </section>
     <!--/launcher-->
 

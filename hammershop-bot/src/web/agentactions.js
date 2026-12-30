@@ -17,7 +17,7 @@
  * reroll; "lista" and "nagrody" only read – ctx.giveaways, the bot's panelGiveaways; src/features/giveawayrewards.js),
  * and a gift code (kod_prezent → POST /api/admin/codes/gifts: młotki, Hammer+ and looks in one code – src/web/giftcodes.js).
  * edycja_limitowana → PUT /api/admin/shop/limited: until when a thing of the Sklep can be got (src/web/limited.js).
- * What it cannot: upload files (the installer is uploaded in Panel admina → Wersje launchera) or change code (that is
+ * What it cannot: upload files (the installer is uploaded in Panel admina → Launcher → Wersje launchera) or change code (that is
  * a task for Claude Code – przygotuj_zadanie).
  *
  * prepare(name, input, ctx) → { text } for the model, and pushes { kind: 'panel', type, op?, fields, … } onto ctx.actions.
@@ -73,7 +73,7 @@ const TOOLS = [
   {
     name: 'opublikuj_wersje',
     description:
-      `Przygotuj publikację wersji launchera z instalatora, który JUŻ jest wgrany na serwer (Panel admina → Wersje launchera → Wgraj instalator). ${CARD} ` +
+      `Przygotuj publikację wersji launchera z instalatora, który JUŻ jest wgrany na serwer (Panel admina → Launcher → Wersje launchera → Wgraj instalator). ${CARD} ` +
       'Po publikacji strona daje ten instalator do pobrania, a zainstalowane launchery same się aktualizują. Plików nie wgrywasz – gdy nic nie czeka, powiedz właścicielowi, żeby wgrał .exe w panelu.',
     strict: true,
     input_schema: object({
@@ -125,7 +125,7 @@ const TOOLS = [
     name: 'daj_mlotki',
     description:
       `Przygotuj dopisanie (albo zabranie) młotków 🔨 – waluty Sklepu w Hammer Launcherze – na koncie Minecraft gracza: nagroda w konkursie, przeprosiny za błąd, korekta. ${CARD} ` +
-      'Ceny w sklepie, paczki młotków i dzienny prezent z Hammer+ właściciel zmienia w Panel admina → Sklep (aktualne wartości są w stan_panelu → sklep).',
+      'Ceny w sklepie, paczki młotków i dzienny prezent z Hammer+ właściciel zmienia w Panel admina → Sklep (paczki: Hammer+ i płatności → Cennik w złotych; aktualne wartości są w stan_panelu → sklep).',
     strict: true,
     input_schema: object({
       nick: str('Nick Minecraft gracza'),
@@ -174,7 +174,7 @@ const TOOLS = [
     name: 'przedmiot_na_kod',
     description:
       `Przygotuj przedmiot na kod: gracz wpisuje kod w Hammer Launcherze (Szafa → „Mam kod”) i dostaje jedną rzecz na swoje konto – bez Hammer+: tytuł (rangę) nad nickiem, wejście z efektem, chód, pozę, graffiti, ubranie, dodatek, pelerynę, skórkę przedmiotu albo emotkę. ${CARD} ` +
-      'Kilka rzeczy naraz, młotki albo Hammer+ → kod_prezent. Pelerynę albo skina z obrazka robi się w Panel admina → Kody (tam wgrywa się obrazek) – wtedy powiedz to właścicielowi zamiast przygotowywać kartę.',
+      'Kilka rzeczy naraz, młotki albo Hammer+ → kod_prezent. Pelerynę albo skina z obrazka robi się w Panel admina → Kody → „Przedmioty na kod” (tam wgrywa się obrazek) – wtedy powiedz to właścicielowi zamiast przygotowywać kartę.',
     strict: true,
     input_schema: object({
       nazwa: str('Nazwa, którą zobaczą gracze, np. „Korona Zimy 2026”'),
@@ -727,7 +727,7 @@ function prepare(name, input, ctx) {
 
     case 'opublikuj_wersje': {
       const waiting = waitingInstallers();
-      if (!waiting.length) return 'Na serwerze nie czeka żaden nowy instalator. Powiedz właścicielowi: Panel admina → Wersje launchera → „1. Wgraj instalator” (plik Hammer-Launcher-Setup-x.y.z.exe z GitHub Actions i jego .blockmap), potem napisz do mnie jeszcze raz.';
+      if (!waiting.length) return 'Na serwerze nie czeka żaden nowy instalator. Powiedz właścicielowi: Panel admina → Launcher → Wersje launchera → „1. Wgraj instalator” (plik Hammer-Launcher-Setup-x.y.z.exe z GitHub Actions i jego .blockmap), potem napisz do mnie jeszcze raz.';
       const wanted = oneLine(input.plik, 160);
       const file = wanted ? waiting.find((f) => f.name.toLowerCase() === wanted.toLowerCase())?.name : waiting[0].name;
       if (!file) return `Nie ma takiego wgranego pliku. Czekają: ${waiting.map((f) => f.name).join(', ')}.`;
@@ -855,7 +855,7 @@ function prepare(name, input, ctx) {
       const allowed = every?.filter((x) => !shop.seasonOf(`${slot}/${x}`)); // (a season's things are only won – src/web/seasons.js)
       if (!allowed) return `Rodzaj: emote, ${Object.keys(codes.UNLOCKS).join(', ')}.`;
       const won = thingId(slot, input.ktory, every);
-      if (shop.seasonOf(`${slot}/${won}`)) return `${require('./seasons').refusal(`${slot}/${won}`)} Nie da się jej dać kodem ani kartą – powiedz to właścicielowi (rzeczy ze skończonych sezonów dodaje do Sklepu sam: Panel admina → „Sezony”).`;
+      if (shop.seasonOf(`${slot}/${won}`)) return `${require('./seasons').refusal(`${slot}/${won}`)} Nie da się jej dać kodem ani kartą – powiedz to właścicielowi (rzeczy ze skończonych sezonów dodaje do Sklepu sam: Panel admina → Sklep → „Sezony”).`;
       const id = thingId(slot, input.ktory, allowed);
       if (slot === 'title' && codes.OWNER_TITLES.includes(id)) return 'Tytuł „CEO” ma tylko właściciel, na swoim koncie Minecraft – nie da się go dać na kod. Zaproponuj inny tytuł.';
       if (slot === 'title' && codes.PLUS_TITLES.includes(id)) return 'Tytuł „Hammer+” nosi każdy, kto ma włączony Hammer+ – osobno nie da się go dać. Daj samo Hammer+ (kod_hammer_plus albo kod_prezent) albo inny tytuł.';

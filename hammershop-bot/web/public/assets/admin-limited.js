@@ -40,7 +40,7 @@
     state.shelf = '';
     fail('');
     draw();
-    $('limited-form').scrollIntoView({ block: 'center', behavior: 'smooth' });
+    A.reveal($('limited-form'), { block: 'center', behavior: 'smooth' });
   }
   function close() {
     $('limited-form').hidden = true;

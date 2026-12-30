@@ -95,7 +95,7 @@ function readiness(ctx = {}) {
   const p = info();
   const items = [];
   const add = (id, ok, label, hint = '') => items.push({ id, ok, label, hint });
-  add('release', Boolean(p.release), p.release ? `Wersja launchera ${p.release.version} jest wgrana` : 'Brak wersji launchera na stronie', p.release ? '' : 'Panel admina → Wersje launchera → wgraj Hammer-Launcher-Setup-x.y.z.exe (i .blockmap).');
+  add('release', Boolean(p.release), p.release ? `Wersja launchera ${p.release.version} jest wgrana` : 'Brak wersji launchera na stronie', p.release ? '' : 'Panel admina → Launcher → Wersje launchera → wgraj Hammer-Launcher-Setup-x.y.z.exe (i .blockmap).');
   add('switch', p.locked || p.openedAt ? true : null, p.locked ? 'Pobieranie czeka na premierę (zablokowane)' : p.openedAt ? 'Pobieranie jest otwarte – premiera ruszyła' : 'Pobieranie jest otwarte (bez blokady przed premierą)', p.locked ? 'W dniu premiery powiedz Hammer AI „startujemy” albo kliknij „Startujemy” na Pulpicie.' : p.openedAt ? '' : 'Chcesz otworzyć pobieranie dopiero w dniu premiery? Zablokuj je teraz.');
   add('date', p.date ? true : null, p.label ? `Data premiery na stronie: ${p.label}${p.time ? `, ${p.time}` : ''}` : 'Na stronie nie ma daty premiery', p.label ? '' : 'config.launcher.json → "launch": { "date": "RRRR-MM-DD" }.');
   add('auth', ctx.authReady ?? null, ctx.authReady ? 'Logowanie przez Discorda działa' : 'Logowanie przez Discorda nie jest ustawione', ctx.authReady ? '' : '.env: PUBLIC_URL i DISCORD_CLIENT_SECRET, a w Developer Portal przekierowanie <PUBLIC_URL>/api/shop/auth/callback.');

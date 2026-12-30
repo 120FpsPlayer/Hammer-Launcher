@@ -340,7 +340,7 @@ test('the dialog in a browser at 390 and 1366 px: what goes and what stays, PREM
       const problems = [];
       tab.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
       await tab.clock.install();
-      await tab.goto(`${base}/admin`, { waitUntil: 'networkidle' });
+      await tab.goto(`${base}/admin#statystyki`, { waitUntil: 'networkidle' });
       await tab.locator('#start-open').click();
       const dialog = tab.locator('#start-dialog');
       assert.ok(await dialog.isVisible(), `${viewport.width}: the dialog is open`);

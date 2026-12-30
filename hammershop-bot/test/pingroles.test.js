@@ -66,7 +66,7 @@ test('/zbuduj makes 🤝 Ping partnerski with the other notification roles, and 
   assert.equal(BigInt(r.permissions?.bitfield ?? r.permissions ?? 0n), 0n, 'no permissions of its own');
   const ids = ch(guild, 'roles').messageList.flatMap((m) => customIds(m.body));
   for (const key of PINGS) assert.ok(ids.includes(`sr:${key}`), `#role button for ${key}`);
-  assert.match(ch(guild, 'roles').messageList.map((m) => textOf(m.body)).join('\n'), /Ping partnerski\*\* – nowy partner albo streamer \(raz, zaraz po dodaniu\) · w jego poście/);
+  assert.match(ch(guild, 'roles').messageList.map((m) => textOf(m.body)).join('\n'), /Ping partnerski\*\* – nowy partner albo streamer i bump jego posta · w jego poście/);
 });
 
 /** An interaction from a DM: no guild, no member – like Discord sends it. */

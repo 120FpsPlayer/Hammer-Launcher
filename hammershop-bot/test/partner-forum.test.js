@@ -255,3 +255,84 @@ test('a forum someone deleted comes back with the next partner; one Discord refu
   const s = await add(guild, streamer({ ownChannel: true }));
   assert.equal(place(guild, s).type, ChannelType.GuildText);
 });
+
+test('„Bump”: a new post on top of the forum with one ping, the old one gone – a partner, a streamer, a channel of their own; a second click waits a minute', async () => {
+  const guild = await server();
+  const role = db.roleId(guild.id, 'pingPartners');
+  const p = await add(guild, discordPartner());
+  const other = await add(guild, discordPartner({ name: 'Wioska' }));
+  const s = await add(guild, streamer());
+  const old = place(guild, p);
+  p.discord.missing = true;
+  const { warning, pinged } = await partners.bump(guild, p.id);
+  assert.deepEqual([warning, pinged], [null, true]);
+  const now = place(guild, p);
+  assert.notEqual(now.id, old.id);
+  assert.ok(BigInt(now.id) > BigInt(place(guild, other).id), 'the newest post stands on top');
+  assert.equal(now.parentId, forum(guild).id);
+  assert.equal(guild.channels.cache.has(old.id), false, 'the old post is gone');
+  assert.equal(p.discord.leaving, undefined);
+  assert.equal(p.discord.messageId, now.id);
+  assert.equal(now.messageList.length, 2, 'the card and one ping');
+  assert.match(textOf(now.messageList[0].body), /Kraina Craftu/);
+  const ping = now.messageList[1].body;
+  assert.match(ping.content, new RegExp(`^<@&${role}> 🤝 Zajrzyj do naszego partnera \\*\\*Kraina Craftu\\*\\*!`));
+  assert.deepEqual(ping.allowedMentions, { roles: [role] });
+  assert.ok(Math.abs(partners.panelRow(guild, p).bumpedAt - Date.now()) < 5000);
+  // the same hand once more: nothing happens; a minute later it works again, and a save pings nobody
+  await assert.rejects(partners.bump(guild, p.id), (e) => e.status === 429 && /przed chwilą/.test(e.message));
+  assert.equal(place(guild, p).id, now.id);
+  p.bumpedAt -= partners.BUMP_PAUSE;
+  assert.equal((await partners.bump(guild, p.id)).pinged, true);
+  await partners.update(guild, p.id, { ...discordPartner(), name: p.name, invite: p.discord.invite }, OWNER);
+  assert.equal(place(guild, p).messageList.length, 2);
+
+  // a streamer: „🔴 na żywo” is posted again in the new place by the next look
+  s.streamer.live = { twitch: { channelId: s.discord.channelId, messageId: '1', url: 'x', title: 'x', since: 1, missed: 0 } };
+  await partners.bump(guild, s.id);
+  assert.deepEqual(s.streamer.live, {});
+  assert.match(place(guild, s).messageList[1].body.content, /🎥 Zajrzyj do streamera \*\*Streamik\*\*!/);
+  assert.equal(place(guild, s).parentId, streamersForum(guild).id);
+
+  // „Własny kanał”: a new channel right over the others, under the info card and the forum
+  const big = [];
+  for (const name of ['Duzy A', 'Duzy B', 'Duzy C']) big.push(await add(guild, discordPartner({ name, ownChannel: true })));
+  const before = place(guild, big[2]);
+  await partners.bump(guild, big[2].id);
+  assert.equal(guild.channels.cache.has(before.id), false);
+  const top = place(guild, big[2]);
+  assert.equal(top.type, ChannelType.GuildText);
+  const inside = [...guild.channels.cache.values()].filter((c) => c.parentId === top.parentId && !c.isThread?.()).sort((a, b) => a.position - b.position).map((c) => c.id);
+  assert.deepEqual(inside.slice(-3), [top.id, place(guild, big[0]).id, place(guild, big[1]).id]);
+  assert.deepEqual(new Set(inside.slice(0, -3)), new Set([at(guild, 'partnerships').id, forum(guild).id]));
+
+  // only a Minecraft server: nothing to bump; nobody: null; no role: done without a ping, and said
+  const mc = await add(guild, { name: 'Tylko MC', kind: 'minecraft', description: 'Serwer.', address: 'mc.example.com', mc: '1.21.8' });
+  await assert.rejects(partners.bump(guild, mc.id), (e) => e.status === 409 && /tylko serwer Minecraft/.test(e.message));
+  assert.equal(await partners.bump(guild, 'nie-ma'), null);
+  guild.roles.cache.delete(role);
+  const quiet = await partners.bump(guild, other.id);
+  assert.equal(quiet.pinged, false);
+  assert.match(quiet.warning, /bez pingu/);
+  assert.equal(place(guild, other).messageList.length, 1);
+});
+
+test('„Bump” when Discord fails: no new post → the old one stays; the old one will not go → both are kept and it goes later', async () => {
+  const guild = await server();
+  const p = await add(guild, discordPartner());
+  const old = place(guild, p);
+  guild.refusePosts = true;
+  await assert.rejects(partners.bump(guild, p.id), (e) => e.status === 502);
+  assert.equal(place(guild, p).id, old.id);
+  assert.equal(p.bumpedAt, undefined, 'and it can be tried again at once');
+  guild.refusePosts = false;
+  const remove = old.delete;
+  old.delete = async () => { throw new Error('Internal Server Error'); };
+  const { warning, pinged } = await partners.bump(guild, p.id);
+  assert.equal(pinged, true);
+  assert.match(warning, /Discord nie pozwolił jeszcze usunąć starego/);
+  assert.equal(p.discord.leaving, old.id);
+  old.delete = remove;
+  await partners.refreshCounts(guild);
+  assert.equal(guild.channels.cache.has(old.id), false);
+});

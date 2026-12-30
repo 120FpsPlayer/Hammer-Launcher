@@ -11,6 +11,7 @@ global.fetch = realFetch;
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const { openTab } = require('./helpers/panelNav');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const net = require('node:net');
@@ -277,7 +278,7 @@ test('the admin panel on the owner\'s phone: no tab is wider than the screen (a 
     await page.goto(`${base}/admin`, { waitUntil: 'networkidle' });
     const wide = {};
     for (const tab of ['pulpit', 'aktualnosci', 'komunikat', 'wersje', 'plus', 'serwery', 'zamowienia', 'wiadomosci']) {
-      await page.locator(`[data-tab="${tab}"]`).first().click();
+      await openTab(page, tab);
       await page.waitForTimeout(250);
       // A page wider than the phone makes the browser zoom out: the layout width grows past the screen.
       const extra = await page.evaluate(() => Math.max(document.documentElement.scrollWidth, window.innerWidth) - screen.width);
@@ -285,7 +286,7 @@ test('the admin panel on the owner\'s phone: no tab is wider than the screen (a 
     }
     assert.deepEqual(wide, {}, 'tabs wider than the phone (px too wide)');
     // „Usuń” on the current version says what it does to the site – the download and the updates stop.
-    await page.locator('[data-tab="wersje"]').first().click();
+    await openTab(page, 'wersje');
     await page.locator('#releases-list tr', { hasText: 'aktualna' }).locator('button', { hasText: 'Usuń' }).click();
     assert.match(await page.locator('#confirm-text').innerText(), /To jest aktualna wersja – strona przestanie dawać launcher do pobrania, a aktualizacje się zatrzymają/);
     await page.locator('#confirm-no').click();

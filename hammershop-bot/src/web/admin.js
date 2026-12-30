@@ -71,6 +71,8 @@
  *                                #📢 ogłoszenia, no ping. kind 'streamer': a channel under 🎥 STREAMERZY – at least one
  *                                of twitch / youtube / kick / tiktok, the invite and the Minecraft fields optional
  *   PUT    partners/<id>         the same fields (logo: a new token, null to take it off, left out to keep it)
+ *   POST   partners/<id>/bump    „Bump”: their post is made anew on top of the forum (own channel: over the others), the
+ *                                old one goes, one ping of 🤝 Ping partnerski → { partner, warning, pinged }
  *   DELETE partners/<id>[?announce=1]  ends it: the channel, the featured server, the logo; announce – a goodbye card
  *   GET    pings                 (owner) → „Powiadomienia” (src/features/pingsdm.js): { roles, channels, job }
  *   POST   pings/dm              (owner) { role (id or name, "" = the verified role), again?, text?, ask? } → { job } – the
@@ -1442,6 +1444,13 @@ async function api(req, res, url, h) {
       const row = partnerRow(h.partners.row(partner));
       await log(`${row.kind === 'streamer' ? `🎥 Nowy streamer: **${plainName(row.name)}**` : `🤝 Nowe partnerstwo: **${plainName(row.name)}** (${row.kindLabel})`}${news?.ok ? ' – ogłoszone na Discordzie' : ''}`);
       return h.send(res, 200, { partner: row, warning, announced: news });
+    }
+    const bumped = method === 'POST' && /^([^/]+)\/bump$/.exec(arg)?.[1];
+    if (bumped) {
+      const r = await h.partners.bump(bumped);
+      if (!r) return h.fail(res, 404, 'Nie ma takiego partnera – może ktoś go właśnie usunął. Odśwież stronę.');
+      await log(`⬆️ Bump: **${plainName(r.partner.name)}** ma nowy post na samej górze${r.pinged ? ', z pingiem 🤝 Ping partnerski' : ' (bez pingu)'}`);
+      return h.send(res, 200, { partner: partnerRow(h.partners.row(r.partner)), warning: r.warning, pinged: r.pinged });
     }
     if (!arg || arg.includes('/')) return h.fail(res, 404, 'Nie znaleziono');
     if (method === 'PUT') {

@@ -83,7 +83,7 @@ test('never again: no edit, move, change of kind, new post or refresh round ping
   assert.equal(pingsIn(place(guild, p)).length, 0);
   assert.equal(p.pinged, at);
   // the evening round is gone for good
-  assert.deepEqual(Object.keys(pings).sort(), ['ROLE_KEY', 'pingBody', 'welcome']);
+  assert.deepEqual(Object.keys(pings).sort(), ['ROLE_KEY', 'bump', 'pingBody', 'welcome']);
   assert.doesNotMatch(require('node:fs').readFileSync(require.resolve('../src/features/partnerpings'), 'utf8'), /setInterval|setTimeout|hooks\.on/);
 });
 

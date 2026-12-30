@@ -11,6 +11,7 @@ global.fetch = realFetch;
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const { openTab } = require('./helpers/panelNav');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -181,10 +182,10 @@ test('the panel in a real browser: no „Plany” tab, the other tabs work – o
       assert.equal(await page.locator('#tab-plany').count(), 0);
       assert.equal(await page.locator('section.tab:not([hidden])').count(), 1, 'one tab shown');
       for (const tab of ['ogloszenia', 'komunikat', 'partnerstwa']) {
-        await page.locator(`.tabs button[data-tab="${tab}"]`).click();
+        await openTab(page, tab);
         assert.equal(await page.locator(`#tab-${tab}`).isVisible(), true, tab);
       }
-      await page.locator('.tabs button[data-tab="ogloszenia"]').click();
+      await openTab(page, 'ogloszenia');
       if (shots) await page.screenshot({ path: `${shots}/panel-bez-planow-${w}.png`, fullPage: w > 500 });
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1), 'nothing wider than the screen');
       assert.deepEqual(problems, []);

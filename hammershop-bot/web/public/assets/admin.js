@@ -7,7 +7,7 @@
     Object.keys(props || {}).forEach(function (k) {
       if (k === 'class') node.className = props[k];
       else if (k === 'text') node.textContent = props[k];
-      else if (k === 'onclick') node.addEventListener('click', props[k]);
+      else if (k.slice(0, 2) === 'on') node.addEventListener(k.slice(2), props[k]); // (as an attribute the page's CSP would block it)
       else node.setAttribute(k, props[k]);
     });
     (children || []).forEach(function (c) { if (c) node.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); });
@@ -277,33 +277,155 @@
     };
   }
 
-  // ── Tabs ──
+  // ── The way through the panel: parts (Launcher, Sklep, Gracze …), the tabs of the open part, a search ──
+  // A tab is a section of its own (#tab-<name>) or a few cards of one (data-in: which; the cards say data-view) – a section is
+  // loaded once for all its tabs, so a form keeps what is typed while one looks at the tab beside it.
   var loaders = {};
   var extraLoaders = { plus: [] }; // more parts of a tab, from another file (admin-offers.js) – window.HSAdmin.on(tab, fn)
-  var current = 'pulpit';
-  var dirty = {}; // a tab whose form someone is filling in – a change made elsewhere does not wipe it, it asks first
-  function show(tab) {
-    current = tab;
-    dirty[tab] = false;
-    $('changed').hidden = true;
-    document.querySelectorAll('.tabs button').forEach(function (b) { b.setAttribute('aria-selected', String(b.dataset.tab === tab)); });
-    // On a phone the tabs scroll sideways in their own strip: the open one moves to its middle (the strip only, never the page).
-    var strip = document.querySelector('.tabs');
-    var chosen = strip && strip.querySelector('[aria-selected="true"]');
-    if (chosen && strip.scrollWidth > strip.clientWidth) strip.scrollLeft += chosen.getBoundingClientRect().left - strip.getBoundingClientRect().left - (strip.clientWidth - chosen.offsetWidth) / 2;
-    document.querySelectorAll('.tab').forEach(function (s) { s.hidden = s.id !== 'tab-' + tab; });
-    try { history.replaceState(null, '', '#' + tab); } catch (e) { /* fine */ }
-    if (loaders[tab]) loaders[tab]().catch(oops);
+  var current = ''; // the open section
+  var view = ''; // the open tab
+  var dirty = {}; // a section whose form someone is filling in – a change made elsewhere does not wipe it, it asks first
+  var loaded = {}; // the sections whose data has come
+  var visited = {}; // the tab last open in each part: the part opens there again
+  var nav = $('nav');
+  /** What a tab needs is on this page (HammerShop's panel has fewer parts). */
+  var tabs = [].slice.call(nav.querySelectorAll('[data-tab]')).filter(function (b) {
+    var section = $('tab-' + (b.dataset.in || b.dataset.tab));
+    var there = section && (!b.dataset.in || section.querySelector('[data-view="' + b.dataset.tab + '"]'));
+    if (!there) b.remove();
+    return there;
+  });
+  function tabOf(name) { return tabs.find(function (b) { return b.dataset.tab === name; }) || null; }
+  function sectionOf(name) { var b = tabOf(name); return b ? b.dataset.in || name : name; }
+  function partOf(name) { var b = tabOf(name); return b ? b.closest('.nav-sub').dataset.of : ''; }
+  function tabsIn(part) { return tabs.filter(function (b) { return b.closest('.nav-sub').dataset.of === part; }); }
+  /** A row that scrolls sideways on a phone: the lit one moves to its middle (the row only, never the page). */
+  function middle(row, chosen) {
+    if (chosen && row.scrollWidth > row.clientWidth) row.scrollLeft += chosen.getBoundingClientRect().left - row.getBoundingClientRect().left - (row.clientWidth - chosen.offsetWidth) / 2;
   }
-  document.querySelectorAll('.tabs button').forEach(function (b) { b.addEventListener('click', function () { show(b.dataset.tab); }); });
+  function show(name) {
+    var section = sectionOf(name);
+    var again = section !== current || name === view; // (the tab beside it in the same section: nothing is loaded again)
+    if (section !== current) dirty[section] = false;
+    current = section;
+    view = name;
+    $('changed').hidden = true;
+    var part = partOf(name);
+    visited[part] = name;
+    tabs.forEach(function (b) { b.setAttribute('aria-selected', String(b.dataset.tab === name)); });
+    nav.querySelectorAll('[data-group]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.group === part)); });
+    nav.querySelectorAll('.nav-sub').forEach(function (row) { row.hidden = row.dataset.of !== part || tabsIn(part).length < 2; });
+    middle($('nav-groups'), nav.querySelector('[data-group="' + part + '"]'));
+    var row = nav.querySelector('.nav-sub[data-of="' + part + '"]');
+    if (row) middle(row, tabOf(name));
+    document.querySelectorAll('.tab').forEach(function (s) { s.hidden = s.id !== 'tab-' + section; });
+    var open = $('tab-' + section);
+    if (open) open.querySelectorAll('[data-view]').forEach(function (card) { card.classList.toggle('off-view', card.dataset.view !== name); });
+    try { history.replaceState(null, '', '#' + name); } catch (e) { /* fine */ }
+    nothing();
+    if (again && loaders[section]) loaders[section]().then(function () { loaded[section] = true; nothing(); }, oops);
+  }
+  /** Every card of the open tab is put away for this person (gift codes: only the CEO and the Co-CEO) – then it says so. */
+  function nothing() {
+    var cards = [].slice.call(document.querySelectorAll('#tab-' + current + ' [data-view="' + view + '"]'));
+    $('nav-nothing').hidden = !loaded[current] || !cards.length || cards.some(function (c) { return !c.hidden; });
+  }
+  /** Something on another tab is to be seen (a form that opens, a list): its tab first, then there. → the node */
+  function reveal(node, how) {
+    var card = node && node.closest('[data-view]');
+    var section = node && node.closest('.tab');
+    if (card && card.dataset.view !== view) show(card.dataset.view);
+    else if (!card && section && section.id !== 'tab-' + current) show(section.id.slice(4));
+    if (node && how) node.scrollIntoView(how);
+    return node;
+  }
+  tabs.forEach(function (b) { b.addEventListener('click', function () { show(b.dataset.tab); }); });
+  nav.querySelectorAll('[data-group]').forEach(function (b) {
+    var mine = tabsIn(b.dataset.group);
+    if (!mine.length) { b.remove(); return; }
+    b.addEventListener('click', function () { show(visited[b.dataset.group] || mine[0].dataset.tab); });
+  });
+  /** A number on a tab (films to check, messages) shows on its part too, so it is seen from everywhere. */
+  function countParts() {
+    nav.querySelectorAll('[data-group]').forEach(function (b) {
+      var sum = tabsIn(b.dataset.group).reduce(function (n, t) { var c = t.querySelector('.count'); return n + (c && !c.hidden ? parseInt(c.textContent, 10) || 0 : 0); }, 0);
+      var badge = b.querySelector('.count');
+      if (!badge) { if (!sum) return; badge = b.appendChild(el('span', { class: 'count' })); }
+      badge.hidden = !sum;
+      badge.textContent = sum > 99 ? '99+' : String(sum);
+    });
+  }
+  tabs.forEach(function (b) { var c = b.querySelector('.count'); if (c) new MutationObserver(countParts).observe(c, { attributes: true, childList: true, characterData: true, subtree: true }); });
+
+  /** What stands on a tab, in words: its name, its part, the headings of its cards – for the search and the map on the Pulpit. */
+  function headingsOf(name) {
+    var section = $('tab-' + sectionOf(name));
+    if (!section) return [];
+    return [].slice.call(section.querySelectorAll('h2, h3, legend')).filter(function (n) { var card = n.closest('[data-view]'); return !card || card.dataset.view === name; }).map(function (n) { return n.textContent.trim(); }).filter(Boolean);
+  }
+  function nameOf(b) { return [].slice.call(b.childNodes).filter(function (n) { return n.nodeType === 3; }).map(function (n) { return n.textContent; }).join('').trim(); }
+  function partName(part) { var b = nav.querySelector('[data-group="' + part + '"]'); return b ? nameOf(b) : ''; }
+  (function search() {
+    var field = $('nav-find');
+    var hits = $('nav-hits');
+    var at = 0;
+    function find() {
+      var words = fold(field.value).trim().split(/\s+/).filter(Boolean);
+      if (!words.length) return [];
+      return tabs.map(function (b) {
+        var name = nameOf(b);
+        var heads = headingsOf(b.dataset.tab);
+        var own = fold(name + ' ' + partName(partOf(b.dataset.tab)));
+        var all = own + ' ' + fold(heads.join(' '));
+        if (!words.every(function (w) { return all.indexOf(w) >= 0; })) return null;
+        var head = words.every(function (w) { return own.indexOf(w) >= 0; }) ? '' : heads.find(function (t) { return words.some(function (w) { return fold(t).indexOf(w) >= 0; }); }) || '';
+        return { tab: b.dataset.tab, name: name, head: head, rank: fold(name).indexOf(words[0]) === 0 ? 0 : head ? 2 : 1 };
+      }).filter(Boolean).sort(function (a, b) { return a.rank - b.rank; }).slice(0, 8);
+    }
+    function go(tab) { field.value = ''; draw(); field.blur(); show(tab); }
+    function draw() {
+      var list = find();
+      at = Math.min(at, Math.max(0, list.length - 1));
+      hits.textContent = '';
+      hits.hidden = !field.value.trim();
+      list.forEach(function (h, i) {
+        hits.appendChild(el('button', { type: 'button', class: i === at ? 'on' : '', 'data-go': h.tab, onmousedown: function (event) { event.preventDefault(); }, onclick: function () { go(h.tab); } }, [
+          el('b', { text: h.name }), el('span', { class: 'muted small', text: [partName(partOf(h.tab)), h.head].filter(Boolean).join(' · ') }),
+        ]));
+      });
+      if (!list.length) hits.appendChild(el('p', { class: 'muted small', text: 'Nie ma tego w panelu.' }));
+      return list;
+    }
+    field.addEventListener('input', function () { at = 0; draw(); });
+    field.addEventListener('blur', function () { hits.hidden = true; });
+    field.addEventListener('focus', function () { if (field.value.trim()) draw(); });
+    field.addEventListener('keydown', function (event) {
+      var list = find();
+      if (event.key === 'Escape') { field.value = ''; draw(); } else if (event.key === 'Enter' && list[at]) { event.preventDefault(); go(list[at].tab); } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault();
+        at = (at + (event.key === 'ArrowDown' ? 1 : list.length - 1)) % Math.max(1, list.length);
+        draw();
+      }
+    });
+  })();
+  /** „Co gdzie jest” on the Pulpit: every part with its tabs, all at once. */
+  (function map() {
+    var box = $('nav-map');
+    if (!box) return;
+    nav.querySelectorAll('[data-group]').forEach(function (g) {
+      if (g.dataset.group === 'start') return;
+      box.appendChild(el('div', { class: 'nav-map-part' }, [el('b', {}, [el('i', { 'aria-hidden': 'true', text: g.querySelector('i').textContent }), partName(g.dataset.group)]), el('div', {}, tabsIn(g.dataset.group).map(function (t) { return el('button', { type: 'button', class: 'link', 'data-go': t.dataset.tab, text: nameOf(t), onclick: function () { show(t.dataset.tab); window.scrollTo({ top: 0 }); } }); }))]));
+    });
+  })();
   document.querySelectorAll('.tab').forEach(function (section) {
     section.addEventListener('input', function () { dirty[section.id.slice(4)] = true; });
   });
 
   // ── „Dziennik zmian”: the panel and Hammer AI are one – a change made elsewhere (Hammer AI, another admin, Claude Code)
   // shows up here within seconds: a short note, the list on the Pulpit, and the open tab it touched loads again ──
+  function hereOr(tab, other) { return tabOf(tab) ? tab : other; }
   var SOURCE_LABEL = { panel: 'Panel', agent: 'Hammer AI', claude: 'Claude Code', bot: 'Bot' };
-  var AREA_TAB = { things: 'przedmioty', seasons: 'sezony', codes: 'kody', shop: 'sklep', offers: 'plus', orders: 'zamowienia', discord: 'pulpit', news: 'aktualnosci', alert: 'komunikat', season: 'komunikat', releases: 'wersje', plus: 'plus', announcements: 'ogloszenia', messages: 'wiadomosci', partners: 'partnerstwa', media: 'media', featured: 'serwery', community: 'spolecznosc', contests: 'konkursy', votes: 'glosowanie', stats: 'pulpit', premiere: 'pulpit', bot: 'pulpit', tasks: 'pulpit' };
+  var AREA_TAB = { things: hereOr('daj', 'przedmioty'), seasons: 'sezony', codes: 'kody', shop: 'sklep', offers: hereOr('oferty', 'plus'), orders: 'zamowienia', discord: 'pulpit', news: 'aktualnosci', alert: 'komunikat', season: 'motyw', releases: 'wersje', plus: 'plus', announcements: 'ogloszenia', messages: 'wiadomosci', partners: 'partnerstwa', media: 'media', featured: 'serwery', community: 'spolecznosc', contests: 'konkursy', votes: 'glosowanie', stats: 'pulpit', premiere: 'pulpit', bot: 'pulpit', tasks: 'pulpit' };
   // Where a line that lives in Hammer AI leads (the owner's page, Hammer Launcher's site): its part of /agent.
   var AREA_AGENT = { tasks: 'claude', bot: 'bot', pings: 'panel' };
   /** Hammer AI is there for this person: the owner, on Hammer Launcher's site. */
@@ -319,7 +441,7 @@
   function journalRow(i) {
     var tab = AREA_TAB[i.area];
     var deck = AREA_AGENT[i.area];
-    var go = deck ? (hasAgent() ? el('a', { class: 'small', href: '/agent#' + deck, text: 'Hammer AI →' }) : null) : tab && tab !== 'pulpit' && $('tab-' + tab) ? el('button', { class: 'link small', type: 'button', text: 'otwórz →', onclick: function () { show(tab); } }) : null;
+    var go = deck ? (hasAgent() ? el('a', { class: 'small', href: '/agent#' + deck, text: 'Hammer AI →' }) : null) : tab && tab !== 'pulpit' && tabOf(tab) ? el('button', { class: 'link small', type: 'button', text: 'otwórz →', onclick: function () { show(tab); } }) : null;
     // the kind of change (shop, codes, streamers…) as a small lit tile, then who made it: the panel, Hammer AI, Claude Code or the bot itself
     return el('li', { class: 'j-' + i.source + ' k-' + i.area }, [
       el('span', { class: 'j-kind', title: i.label || '', 'aria-hidden': 'true', text: i.icon || '•' }),
@@ -344,7 +466,8 @@
     if (journalPager && journalPager.state.page === 1 && !journalPager.state.q) journalPager.load().catch(function () { /* the next tick tries again */ });
   }
   /** A change made elsewhere touched the open tab: load it again – unless someone is typing there, then ask. */
-  function touched(tab, item) {
+  function touched(name, item) {
+    var tab = sectionOf(name);
     if (tab !== current || !loaders[tab]) return;
     var section = $('tab-' + tab);
     // (a list's search field is not a form: the list loads again around what is typed there)
@@ -1392,12 +1515,13 @@
         if (p.minecraft.special) links.push(el('span', { class: 'pill gold', title: 'Zawsze na górze „Polecanych serwerów” w launcherze, w złotej ramce', text: '👑 serwer specjalny' }));
         if (!p.minecraft.featured) links.push(el('span', { class: 'pill warn', title: 'Ktoś usunął go z „Polecanych serwerów” – „Edytuj” i „Zapisz zmiany” doda go z powrotem.', text: 'nie ma go w polecanych' }));
       }
-      var facts = [p.discord && p.discord.memberCount ? people(p.discord.memberCount) + ' na Discordzie' : '', 'dodany ' + when(p.addedAt) + (p.addedBy ? ' · ' + (p.addedBy.name || p.addedBy.id) : '')].filter(Boolean).join(' · ');
+      var facts = [p.discord && p.discord.memberCount ? people(p.discord.memberCount) + ' na Discordzie' : '', 'dodany ' + when(p.addedAt) + (p.addedBy ? ' · ' + (p.addedBy.name || p.addedBy.id) : ''), p.bumpedAt ? 'bump ' + when(p.bumpedAt) : ''].filter(Boolean).join(' · ');
       return el('div', { class: 'item partner-item' + (part.editing === p.id ? ' plan-editing' : '') }, [
         el('div', { class: 'partner-row' }, [logo, el('div', { class: 'grow' }, [el('div', { class: 'row' }, [el('span', { class: 'title', text: p.name }), badge(p)]), el('div', { class: 'muted small', text: facts })])]),
         el('div', { class: 'body', text: p.description }),
         links.length ? el('div', { class: 'row partner-links' }, links) : null,
         el('div', { class: 'row' }, [
+          p.discord ? el('button', { class: 'btn small partner-bump', type: 'button', title: 'Nowy post na samej górze, z pingiem', text: '⬆ Bump', onclick: function () { askBump(p); } }) : null,
           el('button', { class: 'btn small', type: 'button', text: 'Edytuj', onclick: function () { edit(p); draw(); } }),
           el('button', { class: 'btn small danger', type: 'button', text: own ? 'Usuń' : 'Zakończ', onclick: function () { askDelete(p); } }),
         ]),
@@ -1415,6 +1539,19 @@
       var owns = part.list.filter(function (p) { return p.kind === 'streamer'; }).length;
       var channels = part.list.filter(function (p) { return p.ownChannel; }).length;
       $('partner-count').textContent = info.max ? 'partnerzy: ' + (part.list.length - owns) + (st.max ? ' · streamerzy: ' + owns : '') + (channels ? ' · własny kanał: ' + channels : '') : '';
+    }
+
+    /** „Bump”: the post goes and comes back as the newest, with a ping for 🤝 Ping partnerski – said first, one click = one ping. */
+    function askBump(p) {
+      var post = !(p.discord.channel && !p.discord.channel.post) && !p.ownChannel;
+      confirmBox('Podbić ' + p.name + ' na samą górę?', 'Bot usunie obecny ' + (post ? 'post (razem z tym, co ktoś pod nim napisał), zrobi nowy na samej górze forum' : 'kanał (razem z tym, co ktoś na nim napisał), zrobi nowy nad kanałami innych') + ' i wyśle w nim jeden ping roli 🤝 Ping partnerski.' + (p.bumpedAt ? ' Ostatni bump: ' + when(p.bumpedAt) + '.' : ''), '⬆ Bump').then(function (yes) {
+        if (!yes) return null;
+        toast('Robię bump: ' + p.name + '…');
+        return api('POST', 'partners/' + encodeURIComponent(p.id) + '/bump', {}).then(function (r) {
+          toast(r.warning || p.name + ' jest na samej górze – ping wysłany.', Boolean(r.warning));
+          return loaders.partnerstwa();
+        });
+      }).catch(oops);
     }
 
     /** „Zakończ”: what goes, and the goodbye on #📢 ogłoszenia (ticked by default). */
@@ -2243,7 +2380,7 @@
     $('item-cancel').addEventListener('click', function () { itemReset(); drawItems(); });
     /** „Przedmioty” opens an item's own form here (assets/admin-things.js). */
     window.HSCodes = { edit: function (id) {
-      show('kody');
+      show('kody-przedmioty');
       return loaders.kody().then(function () { var i = k.data.items.find(function (x) { return x.id === id; }); if (i) itemEdit(i); });
     } };
 
@@ -3333,15 +3470,6 @@
     var shop = { data: null };
     var pl = function (n) { return Number(n).toLocaleString('pl-PL'); };
     var WHY = { pack: 'paczka (karta)', daily: 'prezent z Hammer+', buy: 'zakup w sklepie', gift: 'od właściciela', taken: 'korekta', creator: 'kod twórcy', support: 'wsparcie twórcy', season: 'nagroda z sezonu', reforge: 'przekuwanie', present: 'prezent dla znajomego' }; // (= MOVE_WHY in src/web/admin.js)
-    // The packs of młotki are set in the Hammer+ tab (one editor – admin-offers.js); here only what is on sale now.
-    function packsNow(r) {
-      var box = $('shop-packs-now');
-      box.textContent = '';
-      r.packs.forEach(function (p) {
-        box.appendChild(el('div', { class: 'shop-pack-now' }, [el('b', { text: pl(p.hammers) + ' 🔨' }), el('span', { text: money(p.price, r.currency) }), p.badge ? el('span', { class: 'pill gold', text: p.badge }) : null, p.bonus ? el('span', { class: 'muted small', text: '+' + p.bonus + '% młotków' }) : null]));
-      });
-      if (r.standardPacks) box.appendChild(el('span', { class: 'muted small', text: 'To paczki standardowe.' }));
-    }
     function ledgerRow(l, withNick) {
       return el('tr', {}, [
         el('td', { class: 'nowrap muted small', text: when(l.at) }),
@@ -3384,7 +3512,6 @@
         [[r.stats.wallets, 'portfeli graczy'], [pl(r.stats.hammers), 'młotków w portfelach'], [pl(r.stats.got), 'młotków trafiło do graczy'], [pl(r.stats.spent), 'młotków wydanych w sklepie'], [r.stats.things, 'kupionych rzeczy']].forEach(function (x) {
           stats.appendChild(el('div', { class: 'stat' }, [el('b', { text: String(x[0]) }), el('span', { text: x[1] })]));
         });
-        packsNow(r);
         $('shop-daily').value = r.daily;
         $('shop-deal').value = r.deal;
         $('shop-plus-percent').value = r.plusPercent;
@@ -3405,61 +3532,13 @@
             field.placeholder = String(r.reforgeStandard[k]);
           });
         }
-        // „Cennik rzeczy”: every thing with its own price, grouped by kind (an empty field – the kind's standard price)
-        var standard = {};
-        r.kinds.forEach(function (k) { standard[k.id] = k; });
-        var things = $('shop-things');
-        things.textContent = '';
-        var kindPick = $('shop-things-kind');
-        var wasKind = kindPick.value;
-        kindPick.textContent = '';
-        kindPick.appendChild(el('option', { value: '', text: 'Wszystkie rodzaje (' + r.things.length + ')' }));
-        var limitedCount = r.things.filter(function (t) { return t.limited; }).length;
-        if (limitedCount) kindPick.appendChild(el('option', { value: 'limited', text: '⏳ Limitowane (' + limitedCount + ')' }));
-        r.kinds.forEach(function (k) {
-          var list = r.things.filter(function (t) { return t.kind === k.id; });
-          if (!list.length) return;
-          kindPick.appendChild(el('option', { value: k.id, text: k.name + ' (' + list.length + ')' }));
-          var grid = el('div', { class: 'shop-things-grid' });
-          list.forEach(function (t) {
-            // one thing: its name, the switch „W Hammer+” (free with Hammer+) and its price
-            var plus = el('input', { type: 'checkbox', 'data-plus': t.key, 'data-default': t.plusDefault ? '1' : '' });
-            plus.checked = t.plus;
-            if (t.plusFixed || t.plusNever || t.limited) plus.setAttribute('data-fixed', '1'); // always in Hammer+ (Kreator peleryny, własna peleryna) – or never: a title, a limited edition
-            var price = el('input', { type: 'number', min: '0', max: '1000000', step: '1', value: t.own ? String(t.price) : '', placeholder: String(k.price), 'data-key': t.key, 'aria-label': 'Cena: ' + t.name });
-            var edition = t.limited ? limitedText(t) : '';
-            var row = el('div', { class: 'shop-thing' + (t.plus !== t.plusDefault && !t.limited ? ' moved' : '') + (t.own && t.price === 0 ? ' off' : '') + (t.limited ? ' limited ' + t.limited.state : ''), 'data-name': t.name.toLowerCase(), 'data-limited': t.limited ? t.limited.state : '' }, [
-              // (the kind is the group's heading – „Emotka: Machanie” reads „Machanie” here)
-              el('span', { class: 'shop-thing-name', title: t.name }, [t.name.indexOf(k.name + ': ') === 0 ? t.name.slice(k.name.length + 2) : t.name, edition ? el('small', { class: 'shop-thing-limited', text: edition }) : null]),
-              t.plusFixed ? el('span', { class: 'shop-limit-none' }) : el('button', { class: 'shop-limit' + (t.limited ? ' on' : ''), type: 'button', title: t.limited ? 'Edycja limitowana – kliknij, żeby zmienić datę' : 'Zrób z tego edycję limitowaną (tylko do wybranej daty)', 'aria-label': 'Edycja limitowana: ' + t.name, text: '⏳', onclick: function () { if (window.HSLimited) window.HSLimited.open(t.key); } }),
-              el('label', { class: 'shop-inplus', title: t.limited ? 'Limitowanej rzeczy Hammer+ nie pożycza' : t.plusNever ? 'Tytuły zawsze kosztują młotki – także z Hammer+' : t.plusFixed ? 'Zawsze w Hammer+ – tego przełącznika nie da się wyłączyć' : 'Gracz z aktywnym Hammer+ nosi to, dopóki Hammer+ działa' }, [plus, el('span', { text: 'W Hammer+' })]),
-              price,
-            ]);
-            plus.addEventListener('change', function () { row.classList.toggle('moved', plus.checked !== Boolean(plus.dataset.default)); shopPlusSum(); });
-            price.addEventListener('input', function () { row.classList.toggle('off', price.value.trim() === '0'); });
-            grid.appendChild(row);
-          });
-          things.appendChild(el('section', { class: 'shop-kind', 'data-kind': k.id }, [
-            el('h3', {}, [el('span', { text: k.name }), el('span', { class: 'muted small', text: list.length + ' · standardowo ' + k.price + ' 🔨 (ok. ' + money(k.price, r.currency) + ')' })]),
-            grid,
-          ]));
-        });
-        if (wasKind && kindPick.querySelector('option[value="' + wasKind + '"]')) kindPick.value = wasKind;
-        var own = r.things.filter(function (t) { return t.own; }).length;
-        $('shop-things-count').textContent = own ? own + ' z własną ceną' : 'wszystkie w cenie standardowej';
-        shopThingsFilter();
-        shopPlusSum();
-        document.querySelectorAll('#tab-sklep form input, #tab-sklep form button, #tab-sklep form select').forEach(function (n) { n.disabled = n.hasAttribute('data-fixed') || (!r.canEdit && n.id !== 'shop-things-find' && n.id !== 'shop-things-kind'); });
+        pricesDraw(r);
+        document.querySelectorAll('#tab-sklep form input, #tab-sklep form button, #tab-sklep form select').forEach(function (n) { n.disabled = n.hasAttribute('data-fixed') || (!r.canEdit && n.id !== 'shop-things-find' && n.id !== 'shop-things-kind' && !n.closest('.prices-cats, .prices-subs')); });
         (extraLoaders.sklep || []).forEach(function (fn) { fn(r); });
         shopDealFor();
         return Promise.all([walletsPager.load(), movesPager.load()]);
       });
     };
-    $('shop-packs-go').addEventListener('click', function () {
-      show('plus');
-      var form = $('shop-packs-form');
-      if (form) setTimeout(function () { form.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60);
-    });
     /* „Okazja dnia”: which thing (random each day or the owner's pick) and for how long, with what it is today */
     function shopDeal(r) {
       var pick = $('shop-deal-pick');
@@ -3486,37 +3565,152 @@
       var body = { daily: Number($('shop-daily').value), deal: Number($('shop-deal').value), plusPercent: Number($('shop-plus-percent').value), supportPercent: Number($('shop-support-percent').value), supportDays: Number($('shop-support-days').value), giftPlus: $('shop-gift-plus').checked, dealPick: { key: key || null, today: Boolean(key) && $('shop-deal-for').value === 'today' } };
       busy(event.target, api('PUT', 'shop/settings', body)).then(function () { toast('Zapisane – launcher pokaże to przy następnym odświeżeniu Sklepu.'); return loaders.sklep(); }).catch(oops);
     });
-    /* the price list: a search by name and a pick of one kind */
-    function shopThingsFilter() {
-      var find = $('shop-things-find').value.trim().toLowerCase();
-      var kind = $('shop-things-kind').value;
-      var onlyLimited = kind === 'limited';
-      var shown = 0;
-      document.querySelectorAll('#shop-things .shop-kind').forEach(function (box) {
-        var inKind = !kind || onlyLimited || box.dataset.kind === kind;
-        var any = 0;
-        box.querySelectorAll('.shop-thing').forEach(function (row) {
-          var on = inKind && (!onlyLimited || row.dataset.limited) && (!find || row.dataset.name.indexOf(find) !== -1);
-          row.hidden = !on;
-          if (on) any++;
-        });
-        box.hidden = !any;
-        shown += any;
+    /* ── „Ceny rzeczy” (the owner, 30 December: „trzeba scrollować i za duża strona … w kategoriach”): nearly five hundred things, so one
+       kind is on the screen at a time – a category (Dodatki), then a kind of it (Czapki). A search or „ze zmienioną ceną” looks through all.
+       Every row stays in the page, only hidden, so „Zapisz ceny” sends what was changed anywhere. ── */
+    var CATS = [
+      { id: 'clothes', icon: '👕', name: 'Ubrania', kinds: ['shirt', 'pants', 'shoes', 'hands'] },
+      { id: 'extras', icon: '🎩', name: 'Dodatki', kinds: ['wings', 'hat', 'face', 'neck', 'back', 'pet'] },
+      { id: 'cape', icon: '🧣', name: 'Peleryny', kinds: ['cape', 'capeMoving', 'capeMaker'] },
+      { id: 'glow', icon: '✨', name: 'Poświata', kinds: ['halo', 'aura', 'trail'] },
+      { id: 'items', icon: '🗡️', name: 'Przedmioty', kinds: ['sword', 'pickaxe', 'axe', 'bow', 'shield', 'trident'] },
+      { id: 'style', icon: '💃', name: 'Emotki i styl', kinds: ['emote', 'walk', 'pose', 'spray', 'title', 'entrance'] },
+      { id: 'other', icon: '🎁', name: 'Inne', kinds: [] }, // a kind added later, until it gets its place
+    ];
+    var KIND_NAME = { shirt: 'Koszulki i bluzy', pants: 'Spodnie', shoes: 'Buty', hands: 'Na dłonie', wings: 'Skrzydła', hat: 'Czapki', face: 'Na twarz', neck: 'Na szyję', back: 'Na plecy', pet: 'Zwierzaki', cape: 'Zwykłe', capeMoving: 'Ruchome', capeMaker: 'Własna peleryna', halo: 'Aureole', aura: 'Aury', trail: 'Smugi', sword: 'Miecz', pickaxe: 'Kilof', axe: 'Siekiera', bow: 'Łuk', shield: 'Tarcza', trident: 'Trójząb', emote: 'Emotki', walk: 'Chód', pose: 'Pozy', spray: 'Graffiti', title: 'Tytuły', entrance: 'Wejścia' };
+    var prices = { cat: 'clothes', kind: '', rows: [] };
+    /** The kind a thing is listed under: the price's own, for the skins of items the item. */
+    function kindIn(t) { return t.kind === 'itemSkin' ? t.key.split('/')[0] : t.kind; }
+    function catOf(kind) { return CATS.find(function (c) { return c.kinds.indexOf(kind) >= 0; }) || CATS[CATS.length - 1]; }
+    function pricesDraw(r) {
+      var box = $('shop-things');
+      var standard = {};
+      r.kinds.forEach(function (k) { standard[k.id] = k; });
+      var pictures = {};
+      (r.looks || []).forEach(function (t) { pictures[t.key] = t; });
+      var pick = $('shop-things-kind');
+      var was = pick.value;
+      pick.textContent = '';
+      var limitedCount = r.things.filter(function (t) { return t.limited; }).length;
+      [['', 'Pokaż wszystkie'], ['own', 'Ze zmienioną ceną'], ['noplus', 'Poza Hammer+'], ['off', 'Nie do kupienia (0)']].concat(limitedCount ? [['limited', '⏳ Limitowane (' + limitedCount + ')']] : []).forEach(function (o) { pick.appendChild(el('option', { value: o[0], text: o[1] })); });
+      if (was && pick.querySelector('option[value="' + was + '"]')) pick.value = was;
+      box.textContent = '';
+      prices.rows = r.things.map(function (t) {
+        var k = standard[t.kind];
+        // one thing: its picture and name, the switch „W Hammer+” (worn for free with it) and its price
+        var plus = el('input', { type: 'checkbox', 'data-plus': t.key, 'data-default': t.plusDefault ? '1' : '' });
+        plus.checked = t.plus;
+        if (t.plusFixed || t.plusNever || t.limited) plus.setAttribute('data-fixed', '1'); // always in Hammer+ (Kreator peleryny, własna peleryna) – or never: a title, a limited edition
+        var price = el('input', { type: 'number', min: '0', max: '1000000', step: '1', value: t.own ? String(t.price) : '', placeholder: String(k.price), 'data-key': t.key, 'aria-label': 'Cena: ' + t.name });
+        var edition = t.limited ? limitedText(t) : '';
+        var row = el('div', { class: 'shop-thing' + (t.limited ? ' limited ' + t.limited.state : ''), 'data-limited': t.limited ? t.limited.state : '' }, [
+          thingPicture(pictures[t.key] || { icon: catOf(kindIn(t)).icon }),
+          // (the kind stands over the list – „Emotka: Machanie” reads „Machanie” here)
+          el('span', { class: 'shop-thing-name', title: t.name }, [t.name.indexOf(': ') > 0 ? t.name.slice(t.name.indexOf(': ') + 2) : t.name, edition ? el('small', { class: 'shop-thing-limited', text: edition }) : null]),
+          t.plusFixed ? el('span', { class: 'shop-limit-none' }) : el('button', { class: 'shop-limit' + (t.limited ? ' on' : ''), type: 'button', title: t.limited ? 'Edycja limitowana – kliknij, żeby zmienić datę' : 'Zrób z tego edycję limitowaną (tylko do wybranej daty)', 'aria-label': 'Edycja limitowana: ' + t.name, text: '⏳', onclick: function () { if (window.HSLimited) window.HSLimited.open(t.key); } }),
+          el('label', { class: 'shop-inplus', title: t.limited ? 'Limitowanej rzeczy Hammer+ nie pożycza' : t.plusNever ? 'Tytuły zawsze kosztują młotki – także z Hammer+' : t.plusFixed ? 'Zawsze w Hammer+ – tego przełącznika nie da się wyłączyć' : 'Gracz z aktywnym Hammer+ nosi to, dopóki Hammer+ działa' }, [plus, el('span', { text: 'H+', 'aria-label': 'W Hammer+' })]),
+          price,
+        ]);
+        var item = { t: t, row: row, plus: plus, price: price, kind: kindIn(t), text: fold(t.name + ' ' + k.name + ' ' + (KIND_NAME[kindIn(t)] || '') + ' ' + t.key), had: { price: price.value, plus: t.plus } };
+        var changed = function () { mark(item); pricesCount(); };
+        plus.addEventListener('change', changed);
+        price.addEventListener('input', changed);
+        mark(item);
+        return item;
       });
-      $('shop-things').dataset.empty = shown ? '' : 'Nic nie pasuje do wyszukiwania.';
+      // the rows, kind by kind in the order of the categories; every kind says its standard price once
+      CATS.forEach(function (c) {
+        var kinds = c.id === 'other' ? prices.rows.map(function (i) { return i.kind; }).filter(function (k, n, all) { return all.indexOf(k) === n && catOf(k) === c; }) : c.kinds;
+        kinds.forEach(function (kind) {
+          var list = prices.rows.filter(function (i) { return i.kind === kind; });
+          if (!list.length) return;
+          var k = standard[list[0].t.kind];
+          var all = el('input', { type: 'number', min: '0', max: '1000000', step: '1', inputmode: 'numeric', placeholder: 'cena', 'aria-label': 'Jedna cena dla wszystkich: ' + (KIND_NAME[kind] || k.name) });
+          box.appendChild(el('section', { class: 'shop-kind', 'data-kind': kind }, [
+            el('div', { class: 'row shop-kind-head' }, [
+              el('h3', { text: c.name === KIND_NAME[kind] ? c.name : c.name + ' – ' + (KIND_NAME[kind] || k.name) }),
+              el('span', { class: 'muted small grow', text: list.length + ' · standardowo ' + k.price + ' 🔨 (ok. ' + money(k.price, r.currency) + ')' }),
+              el('span', { class: 'row shop-kind-all' }, [all, el('button', { class: 'btn small', type: 'button', text: 'Wpisz wszystkim', title: 'Ta cena przy każdej rzeczy tego rodzaju – puste pole: cena standardowa', onclick: function () {
+                list.forEach(function (i) { i.price.value = all.value.trim(); mark(i); });
+                pricesCount();
+              } })]),
+            ]),
+            el('div', { class: 'shop-things-grid' }, list.map(function (i) { return i.row; })),
+          ]));
+        });
+      });
+      pricesShow();
+      pricesCount();
     }
-    $('shop-things-find').addEventListener('input', shopThingsFilter);
-    $('shop-things-kind').addEventListener('change', shopThingsFilter);
-    /* „W Hammer+”: how many things a player with Hammer+ gets for free, by kind – as the switches stand now */
-    function shopPlusSum() {
-      var on = document.querySelectorAll('#shop-things input[data-plus]:checked');
-      var moved = document.querySelectorAll('#shop-things .shop-thing.moved').length;
-      var all = document.querySelectorAll('#shop-things input[data-plus]').length;
-      $('shop-plus-sum').textContent = 'Z Hammer+ gracz nosi: ' + on.length + ' z ' + all + ' rzeczy katalogu' + (moved ? ' · ' + moved + ' inaczej niż domyślnie' : ' – wszystko oprócz tytułów i limitowanych') + '. Na zawsze kupuje ' + ($('shop-plus-percent').value > 0 ? 'o ' + $('shop-plus-percent').value + '% taniej.' : 'w normalnej cenie.');
+    /** How a row looks as it stands now: changed and not saved yet, another „W Hammer+” than usual, not for sale. */
+    function mark(i) {
+      i.changed = i.price.value.trim() !== i.had.price || i.plus.checked !== i.had.plus;
+      i.row.classList.toggle('changed', i.changed);
+      i.row.classList.toggle('moved', !i.t.limited && i.plus.checked !== i.t.plusDefault);
+      i.row.classList.toggle('off', i.price.value.trim() === '0');
+      i.row.classList.toggle('own', i.price.value.trim() !== '');
     }
+    /** What is on the screen: one kind of the open category – with a search or a filter whatever fits, of every kind. */
+    function pricesShow() {
+      var words = fold($('shop-things-find').value).trim().split(/\s+/).filter(Boolean);
+      var only = $('shop-things-kind').value;
+      var everywhere = Boolean(words.length || only);
+      var has = function (kind) { return prices.rows.some(function (i) { return i.kind === kind; }); };
+      var kinds = (prices.cat === 'other' ? prices.rows.map(function (i) { return i.kind; }).filter(function (k, n, all) { return all.indexOf(k) === n && catOf(k).id === 'other'; }) : CATS.find(function (c) { return c.id === prices.cat; }).kinds).filter(has);
+      if (kinds.indexOf(prices.kind) < 0) prices.kind = kinds[0] || '';
+      var shown = 0;
+      prices.rows.forEach(function (i) {
+        var fits = everywhere
+          ? words.every(function (w) { return i.text.indexOf(w) >= 0; }) && (!only || (only === 'own' ? i.price.value.trim() !== '' : only === 'noplus' ? !i.plus.checked : only === 'off' ? i.price.value.trim() === '0' : Boolean(i.t.limited)))
+          : i.kind === prices.kind;
+        i.row.hidden = !fits;
+        if (fits) shown += 1;
+      });
+      document.querySelectorAll('#shop-things .shop-kind').forEach(function (box) { box.hidden = !box.querySelector('.shop-thing:not([hidden])'); });
+      $('shop-things').dataset.empty = shown ? '' : words.length ? 'Nic nie pasuje do „' + $('shop-things-find').value.trim() + '”.' : 'Nie ma takich rzeczy.';
+      $('shop-things').classList.toggle('found', everywhere);
+      var button = function (id, on, children, go) { return el('button', { type: 'button', 'data-id': id, 'aria-pressed': String(on), onclick: go }, children); };
+      var number = function (list) { return el('span', { class: 'n', text: String(list.length) }); };
+      var dot = function (list) { return list.some(function (i) { return i.changed; }) ? el('i', { class: 'dot', title: 'Tu są niezapisane zmiany' }) : null; };
+      var cats = $('prices-cats');
+      cats.textContent = '';
+      CATS.forEach(function (c) {
+        var list = prices.rows.filter(function (i) { return catOf(i.kind) === c; });
+        if (list.length) cats.appendChild(button(c.id, !everywhere && c.id === prices.cat, [el('span', { class: 'e', 'aria-hidden': 'true', text: c.icon }), el('b', { text: c.name }), number(list), dot(list)], function () { $('shop-things-find').value = ''; $('shop-things-kind').value = ''; prices.cat = c.id; prices.kind = ''; pricesShow(); }));
+      });
+      var subs = $('prices-subs');
+      subs.textContent = '';
+      subs.hidden = everywhere || kinds.length < 2;
+      kinds.forEach(function (kind) {
+        var list = prices.rows.filter(function (i) { return i.kind === kind; });
+        subs.appendChild(button(kind, kind === prices.kind, [el('b', { text: KIND_NAME[kind] || list[0].t.kind }), number(list), dot(list)], function () { prices.kind = kind; pricesShow(); }));
+      });
+    }
+    /** The line beside „Zapisz ceny”: what waits to be saved, and what a player with Hammer+ wears – as the switches stand now. */
+    function pricesCount() {
+      var waiting = prices.rows.filter(function (i) { return i.changed; }).length;
+      var own = prices.rows.filter(function (i) { return i.price.value.trim() !== ''; }).length;
+      var count = $('shop-things-count');
+      count.textContent = waiting ? 'Do zapisania: ' + waiting : own ? own + ' z własną ceną' : 'wszystkie w cenie standardowej';
+      count.classList.toggle('waits', waiting > 0);
+      $('shop-prices-form').classList.toggle('unsaved', waiting > 0);
+      var on = prices.rows.filter(function (i) { return i.plus.checked; }).length;
+      $('shop-plus-sum').textContent = 'Z Hammer+ gracz nosi ' + on + ' z ' + prices.rows.length + ' rzeczy, a na zawsze kupuje ' + ($('shop-plus-percent').value > 0 ? 'o ' + $('shop-plus-percent').value + '% taniej.' : 'w normalnej cenie.');
+      ['prices-cats', 'prices-subs'].forEach(function (id) {
+        $(id).querySelectorAll('button').forEach(function (b) {
+          var has = prices.rows.some(function (i) { return i.changed && (id === 'prices-cats' ? catOf(i.kind).id : i.kind) === b.dataset.id; });
+          var dot = b.querySelector('.dot');
+          if (has && !dot) b.appendChild(el('i', { class: 'dot', title: 'Tu są niezapisane zmiany' }));
+          else if (!has && dot) dot.remove();
+        });
+      });
+    }
+    $('shop-things-find').addEventListener('input', pricesShow);
+    $('shop-things-find').addEventListener('keydown', function (event) { if (event.key === 'Enter') event.preventDefault(); }); // (a search, not „Zapisz ceny”)
+    $('shop-things-kind').addEventListener('change', pricesShow);
     $('shop-plus-default').addEventListener('click', function () {
-      document.querySelectorAll('#shop-things input[data-plus]').forEach(function (n) { if (n.hasAttribute('data-fixed')) return; n.checked = Boolean(n.dataset.default); n.closest('.shop-thing').classList.remove('moved'); });
-      shopPlusSum();
+      prices.rows.forEach(function (i) { if (i.plus.hasAttribute('data-fixed')) return; i.plus.checked = i.t.plusDefault; mark(i); });
+      pricesCount();
     });
     /* „Przekuwanie”: switched on, and the price of each extra (src/web/reforge.js) – an empty field is the standard price */
     var REFORGE = ['color', 'glow', 'pulse', 'specks', 'text', 'font', 'text2', 'text3', 'name'];
@@ -4050,7 +4244,7 @@
 
   // ── One control room: from every tab a way to Hammer AI, already on that subject (/agent?temat=<tab>) ──
   /** A tab this site has (the shop's panel has no „Kody”, „Sklep”, „Partnerstwa”, „Konkursy”). */
-  function tabExists(tab) { return Boolean(tab && loaders[tab] && $('tab-' + tab)); }
+  function tabExists(tab) { return Boolean(tab && tabOf(tab) && loaders[sectionOf(tab)]); }
   // [what Hammer AI can do in this area, the link's words] – „Zrób to z Hammer AI” where it has a tool that prepares
   // the change, „Zapytaj Hammer AI” where it knows the state and the change itself stays a click in this tab.
   var AI_TAB = {
@@ -4060,11 +4254,11 @@
     wersje: ['Hammer AI pobierze instalator z GitHuba i przygotuje publikację wersji.', 'Zrób to z Hammer AI'],
     plus: ['Hammer AI zmieni cennik Hammer+ i wystawi kod dla gracza.', 'Zrób to z Hammer AI'],
     kody: ['Hammer AI zrobi kod rabatowy, kod twórcy z nagrodą i przedmiot na kod.', 'Zrób to z Hammer AI'],
-    sklep: ['Hammer AI da albo zabierze młotki graczowi i powie, jak idzie Sklep. Ceny i paczki zmieniasz tutaj.', 'Zrób to z Hammer AI'],
+    sklep: ['Hammer AI da albo zabierze młotki graczowi i powie, jak idzie Sklep. Ceny zmieniasz tutaj.', 'Zrób to z Hammer AI'],
     serwery: ['Hammer AI doda albo usunie polecany serwer.', 'Zrób to z Hammer AI'],
     partnerstwa: ['Hammer AI zna partnerów i streamerów. Dodajesz i zmieniasz ich tutaj – tu wgrywa się logo.', 'Zapytaj Hammer AI'],
     spolecznosc: ['Hammer AI zna galerię i zgłoszenia graczy. Zdjęcia zatwierdzasz tutaj.', 'Zapytaj Hammer AI'],
-    konkursy: ['Hammer AI zna trwający konkurs i jego zgłoszenia. Tworzysz go i rozstrzygasz tutaj.', 'Zapytaj Hammer AI'],
+    konkursy: ['Hammer AI zna trwające konkursy i giveawaye. Tworzysz je i rozstrzygasz tutaj.', 'Zapytaj Hammer AI'],
     zamowienia: ['Hammer AI policzy wpłaty z tygodnia i miesiąca.', 'Zapytaj Hammer AI'],
     wiadomosci: ['Hammer AI powie, ile wiadomości czeka. Odpowiadasz na nie tutaj.', 'Zapytaj Hammer AI'],
   };
@@ -4101,6 +4295,8 @@
     api: api, el: el, toast: toast, oops: oops, confirmBox: confirmBox, busy: busy, money: money, when: when,
     me: function () { return me; },
     show: function (tab) { show(tab); },
+    /** The tab of this node is opened first, then it is scrolled to. */
+    reveal: reveal,
     current: function () { return current; },
     /** The tab's data again, as when it is opened. */
     reload: function (tab) { return loaders[tab] ? loaders[tab]() : Promise.resolve(); },
@@ -4157,7 +4353,7 @@
     // A link from Hammer AI („Otwórz w panelu” → /admin#kody) into a panel that is already open in this browser tab.
     window.addEventListener('hashchange', function () {
       var tab = location.hash.slice(1);
-      if (tabExists(tab) && tab !== current && !$('panel').hidden) show(tab);
+      if (tabExists(tab) && tab !== view && !$('panel').hidden) show(tab);
     });
     pollUnread();
     setInterval(pollUnread, 60000);

@@ -50,25 +50,31 @@ const hooksOf = (ctx) => ctx?.h ?? (ctx?.actions ? HOOKS.get(ctx.actions) : null
 
 /* ───────────── What the panel has that Hammer AI has no card for ───────────── */
 const WHERE = Object.freeze({
-  'partner albo streamer (dodanie, zmiana, usunięcie, logo)': 'Panel admina → Partnerstwa',
-  'konkurs na zrzut (nowy, zamknięcie, zwycięzcy)': 'Panel admina → Konkursy',
-  'sezon: nagrody na poziomach, nowy sezon, archiwum, rzecz z dawnego sezonu do Sklepu': 'Panel admina → Sezony',
-  'ceny w Sklepie i przekuwania, dzienny prezent, okazja dnia, co jest w Hammer+ i zniżka z Hammer+': 'Panel admina → Sklep',
-  'cennik Hammer+, paczki młotków (ile i za ile), oferty za prawdziwe pieniądze i subskrypcje (anulowanie)': 'Panel admina → Hammer+',
-  'danie rzeczy, młotków albo Hammer+ wszystkim graczom naraz (też nowym do wybranej daty) i cofnięcie tego': 'Panel admina → Przedmioty → „Daj graczom”',
-  'zmiana warunku albo daty tytułu do zdobycia (OG, Weteran…), kto ma daną rzecz, zabranie rzeczy graczowi': 'Panel admina → Przedmioty',
-  'peleryna z obrazka albo skórka na kod (wgranie pliku), zmiana i usunięcie kodu': 'Panel admina → Kody',
-  'wgranie instalatora launchera z komputera': 'Panel admina → Wersje launchera → „1. Wgraj instalator”',
-  'powrót do starszej wersji launchera, usunięcie wersji': 'Panel admina → Wersje launchera',
-  'poprawienie albo usunięcie aktualności': 'Panel admina → Aktualności',
-  'usunięcie ogłoszenia z Discorda': 'Panel admina → Ogłoszenia',
-  'sprawdzenie, czy kod Hammer+ jest prawdziwy': 'Panel admina → Hammer+ → „Sprawdź kod”',
-  'galeria graczy (akceptacja zrzutów), ranking, zablokowani, zgłoszenia z czatu i blokady pisania': 'Panel admina → Społeczność',
-  'zamówienia i e-maile do kupujących': 'Panel admina → Zamówienia',
-  'wiadomości z formularza kontaktowego (odpowiedź, usunięcie)': 'Panel admina → Wiadomości',
-  'brakujące emotki serwera Discord': 'Panel admina → Pulpit → „Połączenia” → przycisk przy Discordzie (albo /zbuduj tylko:emojis)',
+  'dział → zakładka': 'wszystko poniżej jest w Panelu admina (/admin)',
+  'partner albo streamer (dodanie, zmiana, bump, usunięcie, logo)': 'Discord → Partnerzy i streamerzy',
+  'konkurs na zrzut (nowy, zamknięcie, zwycięzcy)': 'Społeczność → Konkurs na zrzut',
+  'sezon: daty, nagrody, nowy, archiwum': 'Sklep → Sezony',
+  'cena rzeczy, co jest w Hammer+': 'Sklep → Ceny rzeczy',
+  'dzienny prezent, okazja dnia, zniżka z Hammer+': 'Sklep → Zniżki, prezent i okazja dnia',
+  'ceny przekuwania': 'Sklep → Przekuwanie',
+  'cennik Hammer+ i paczki młotków': 'Hammer+ i płatności → Cennik w złotych',
+  'oferty za złotówki i subskrypcje': 'Hammer+ i płatności → Oferty i subskrypcje',
+  'danie rzeczy, młotków albo Hammer+ wszystkim naraz i cofnięcie tego': 'Gracze → Daj graczom',
+  'zabranie graczowi Hammer+, młotków albo rzeczy': 'Gracze → Sprawdź gracza',
+  'kto ma daną rzecz': 'Sklep → Rzeczy i kto je ma',
+  'warunek albo data tytułu do zdobycia (OG, Weteran…)': 'Sklep → Tytuły do zdobycia',
+  'peleryna z obrazka albo skórka na kod, zmiana i usunięcie kodu': 'Kody → Przedmioty na kod',
+  'wgranie instalatora launchera z komputera': 'Launcher → Wersje launchera → 1. Wgraj instalator',
+  'powrót do starszej wersji, usunięcie wersji': 'Launcher → Wersje launchera',
+  'poprawienie albo usunięcie aktualności': 'Launcher → Aktualności',
+  'usunięcie ogłoszenia z Discorda': 'Discord → Ogłoszenia',
+  'czy kod Hammer+ jest prawdziwy': 'Hammer+ i płatności → Kody Hammer+ → Sprawdź kod',
+  'galeria graczy, ranking, zablokowani, zgłoszenia z czatu i blokady pisania': 'Społeczność',
+  'zamówienia i e-maile do kupujących': 'Hammer+ i płatności → Zamówienia',
+  'wiadomości z formularza kontaktowego': 'Wiadomości',
+  'brakujące emotki serwera Discord': 'Pulpit → Połączenia → przycisk przy Discordzie (albo /zbuduj tylko:emojis)',
   'brakujące kanały i role serwera Discord': 'komenda /zbuduj tylko:update na Discordzie',
-  'wyzerowanie statystyk i „Zacznij od nowa”': 'Panel admina → Pulpit (tylko właściciel, z potwierdzeniem)',
+  'wyzerowanie statystyk i „Zacznij od nowa”': 'Pulpit → Statystyki (tylko właściciel)',
 });
 
 /* ───────────── stan_panelu: the newer areas ───────────── */
@@ -81,7 +87,7 @@ function partnersState(h, full) {
   return {
     partnerzy: info?.count ?? rows.filter((p) => p.kind !== 'streamer').length,
     streamerzy: info?.streamers?.count ?? rows.filter((p) => p.kind === 'streamer').length,
-    ...(info && { miejsce_na_discordzie: `posty na forum (partnerzy i streamerzy osobno); własny kanał ma ${info.ownChannels ?? 0} – ustawia się go w Panel admina → Partnerstwa → Edytuj → „Własny kanał”` }),
+    ...(info && { miejsce_na_discordzie: `posty na forum (partnerzy i streamerzy osobno); własny kanał ma ${info.ownChannels ?? 0} – ustawia się go w Panel admina → Discord → „Partnerzy i streamerzy” → Edytuj → „Własny kanał”` }),
     lista: shown.map((p) => ({
       nazwa: p.name,
       rodzaj: p.kindLabel ?? p.kind,
@@ -245,7 +251,7 @@ const TOOLS = [
     name: 'polecany_serwer',
     description:
       `Przygotuj dodanie serwera Minecraft do listy „Polecane serwery” w launcherze albo zdjęcie go z tej listy. ${CARD} ` +
-      'Serwer partnera albo streamera trafia na listę sam z zakładki Partnerstwa – tu dodajesz tylko zwykłe polecane serwery. Aktualna lista: stan_panelu → polecane_serwery. ' +
+      'Serwer partnera albo streamera trafia na listę sam z panelu (Discord → „Partnerzy i streamerzy”) – tu dodajesz tylko zwykłe polecane serwery. Aktualna lista: stan_panelu → polecane_serwery. ' +
       `Kolejności nie ustawiasz: serwery same ${featured.BUMP_EVERY} po kolei trafiają na górę listy w launcherze (stan_panelu → polecane_serwery → na_gorze).`,
     strict: true,
     input_schema: object({
@@ -295,7 +301,7 @@ function prepareFeatured(input, ctx) {
     const [hit] = close;
     const partner = (hit.tags ?? []).some((t) => t === 'partner' || t === 'streamer');
     if (!push(ctx, { type: 'featured', op: 'remove', refresh, fields: { id: hit.id, name: hit.name, address: hit.address, partner } })) return FULL;
-    return READY(`Zdejmij polecany serwer ${hit.name}`) + (partner ? ' To serwer partnera albo streamera: z listy w launcherze zniknie, jego karta na Discordzie zostaje (Panel admina → Partnerstwa).' : '');
+    return READY(`Zdejmij polecany serwer ${hit.name}`) + (partner ? ' To serwer partnera albo streamera: z listy w launcherze zniknie, jego karta na Discordzie zostaje (Panel admina → Discord → „Partnerzy i streamerzy”).' : '');
   }
   const name = oneLine(input.nazwa, 80);
   const description = oneLine(input.opis, 400);

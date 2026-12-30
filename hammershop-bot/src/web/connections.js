@@ -213,7 +213,7 @@ function addressesRow() {
   if (a.ok === false) return row('servers', 'bad', title, `${a.text} Do tego czasu serwery graczy mają adresy z playit.gg.`);
   if (a.ok === null) return row('servers', 'off', title, 'Sprawdzam klucz Cloudflare – odśwież za chwilę.');
   const count = `${a.used} z ${a.max}`;
-  const action = { label: 'Zobacz adresy', tab: 'serwery' };
+  const action = { label: 'Zobacz adresy', tab: 'adresy' };
   if (a.used >= a.max * 0.9) return row('servers', 'warn', title, `Serwery graczy dostają adresy ….${where}, ale zajętych jest już ${count} – potem nowe zostaną przy playit.gg.`, { action });
   return row('servers', 'ok', title, `Serwer z launchera dostaje swój adres, np. moj-survival.${where} – zajęte: ${count}.`, { action });
 }

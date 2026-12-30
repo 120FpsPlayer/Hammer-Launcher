@@ -319,7 +319,7 @@ test('the pager in a real browser at 1366 and 390 px: a page, „Starsze →”,
     await card.locator('.pager-q').fill('xyz');
     await page.locator('#grants-list td.empty', { hasText: 'Nic nie pasuje do „xyz”.' }).waitFor();
     // a list given whole (the messages, the releases…) and one the server pages sit side by side: the giveaways
-    await page.goto(`${base}/admin#konkursy`);
+    await page.goto(`${base}/admin#giveaway`);
     const gw = page.locator('.card', { has: page.locator('#gw-list') });
     await gw.locator('.pager-info', { hasText: 'Strona 1 z 6 · 60 wpisów' }).waitFor();
     await gw.locator('.pager-q').fill('McGracz17');

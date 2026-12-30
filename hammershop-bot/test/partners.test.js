@@ -18,6 +18,7 @@ global.fetch = realFetch;
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const { navLines } = require('./helpers/panelNav');
 const fs = require('node:fs');
 const path = require('node:path');
 const zlib = require('node:zlib');
@@ -592,7 +593,7 @@ test('/build: 🎥 STREAMERZY right under 💬 SPOŁECZNOŚĆ, above 🤝 PARTNE
   assert.match(post, /^# 🎥 Streamerzy\nTwórcy, u których zobaczysz \*\*Hammer Launcher\*\* na żywo\. Każdy streamer ma swój post na <#\d+>: linki do streamów/);
   assert.match(post, /### 🔴 Na żywo\n> Gdy streamer zacznie stream na Twitchu, YouTubie albo Kicku, w jego poście pojawi się informacja \*\*„🔴 na żywo”\*\*/);
   // one ping about a new streamer, in their post – the role, never @everyone
-  assert.match(post, new RegExp(`> Gdy dołączy nowy streamer, bot \\*\\*raz\\*\\* pinguje w jego poście rolę <@&${db.roleId(guild.id, 'pingPartners')}> – \\*\\*nigdy @everyone\\*\\*\\. Chcesz te pingi\\? Wybierz rolę na <#${channel('roles').id}>`));
+  assert.match(post, new RegExp(`> Gdy dołączy nowy streamer – i gdy podbijemy jego post – bot pinguje w nim rolę <@&${db.roleId(guild.id, 'pingPartners')}> – \\*\\*nigdy @everyone\\*\\*\\. Chcesz te pingi\\? Wybierz rolę na <#${channel('roles').id}>`));
   assert.match(post, new RegExp(`Jak zostać streamerem\\?\\n> \\*\\*1\\.\\*\\* Napisz do nas – ticketem \\*\\*🤝 Partnerstwo\\*\\* na <#${channel('tickets').id}>[\\s\\S]*rangę <@&${db.roleId(guild.id, 'streamer')}>[\\s\\S]*ogłaszamy na <#${channel('announcements').id}>`));
   // With the website's address set: the contact form (topic „Współpraca”) and the page's section.
   const { postsFor } = require('../src/builder/content.launcher');
@@ -1253,7 +1254,7 @@ test('the tab in a real browser: the kind chips switch the blocks, a logo goes u
       await page.goto(`${base}/api/shop/auth/start?next=admin`);
       await page.goto(`${base}/admin#partnerstwa`);
       await page.locator('#partner-list .empty').waitFor();
-      if (w > 1000) assert.equal(await page.evaluate(() => new Set([...document.querySelectorAll('.tabs button')].map((b) => b.offsetTop)).size), 1, 'all the tabs on one line');
+      if (w > 1000) assert.deepEqual(await navLines(page), [1, 1], 'the parts and the tabs each on one line');
       // The chips: Discord shows the invite, Minecraft the server fields, both – both.
       assert.deepEqual([await page.locator('#partner-discord').isVisible(), await page.locator('#partner-minecraft').isVisible()], [true, false]);
       await page.locator('#partner-kinds .ann-kind', { hasText: /^Minecraft$/ }).click();
@@ -1302,6 +1303,17 @@ test('the tab in a real browser: the kind chips switch the blocks, a logo goes u
       assert.equal(await item.locator('code.partner-ip').textContent(), `mc${w}.partner.pl · 1.21.4 – 26.3`);
       assert.equal(await page.locator('#partner-streams').isVisible(), false, 'no channels on a partner form');
       assert.match(await page.locator('#toast').textContent(), /Partner dodany i ogłoszony na Discordzie\./);
+      // „Bump”: said first, then a new channel with one ping (what happens on Discord: partner-forum.test.js)
+      const before = p.discord.channelId;
+      await item.getByRole('button', { name: 'Bump' }).click();
+      assert.match(await page.locator('#confirm-text').textContent(), /Bot usunie obecny kanał .*zrobi nowy nad kanałami innych i wyśle w nim jeden ping roli 🤝 Ping partnerski\.$/);
+      await page.locator('#confirm-yes').click();
+      await page.locator('#toast', { hasText: `${name} jest na samej górze – ping wysłany.` }).waitFor();
+      await page.locator('#partner-list .partner-item', { hasText: name }).locator('.muted', { hasText: '· bump' }).waitFor();
+      assert.notEqual(p.discord.channelId, before);
+      await item.getByRole('button', { name: 'Bump' }).click();
+      await page.locator('#confirm-yes').click();
+      await page.locator('#toast', { hasText: 'był podbity przed chwilą' }).waitFor();
       assert.equal(await page.locator('#partner-name').inputValue(), '', 'the form is ready for the next one');
       assert.match(await page.locator('#partner-logo-hint').textContent(), /^PNG, JPG, WebP albo GIF/, 'the logo hint is back to its first words');
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true, 'no sideways scrolling');

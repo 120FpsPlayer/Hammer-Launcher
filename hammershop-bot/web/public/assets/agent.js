@@ -941,8 +941,8 @@
     return null;
   }
   // The way back: each kind of card belongs to a tab of the admin panel – „Otwórz w panelu” leads there (/admin#kody).
-  const PANEL_TAB = { plan: 'plus', release: 'wersje', news: 'aktualnosci', announcement: 'ogloszenia', alert: 'komunikat', grant: 'plus', hammers: 'sklep', promo: 'kody', codeitem: 'kody', limited: 'sklep', gift: 'kody', featured: 'serwery', season: 'komunikat' };
-  const PANEL_TAB_NAME = { plus: 'Hammer+', wersje: 'Wersje launchera', aktualnosci: 'Aktualności', ogloszenia: 'Ogłoszenia', komunikat: 'Komunikat', sklep: 'Sklep', kody: 'Kody', serwery: 'Polecane serwery' };
+  const PANEL_TAB = { plan: 'cennik', release: 'wersje', news: 'aktualnosci', announcement: 'ogloszenia', alert: 'komunikat', grant: 'plus', hammers: 'mlotki', promo: 'kody', codeitem: 'kody-przedmioty', limited: 'limitowane', gift: 'kody-prezenty', featured: 'serwery', season: 'motyw' };
+  const PANEL_TAB_NAME = { cennik: 'Cennik w złotych', mlotki: 'Młotki graczy', 'kody-przedmioty': 'Przedmioty na kod', limitowane: 'Edycje limitowane', 'kody-prezenty': 'Kody-prezenty', motyw: 'Motyw sezonowy', plus: 'Kody Hammer+', wersje: 'Wersje launchera', aktualnosci: 'Aktualności', ogloszenia: 'Ogłoszenia', komunikat: 'Komunikat', sklep: 'Sklep', kody: 'Kody', serwery: 'Polecane serwery' };
   function panelLink(a, text) {
     const tab = PANEL_TAB[a.type];
     return tab ? el('a', { class: 'small panel-go', href: '/admin#' + tab, title: 'Panel admina → ' + (PANEL_TAB_NAME[tab] || tab), text: text || 'Otwórz w panelu →' }) : null;
@@ -1197,7 +1197,7 @@
     if (box.dataset.key === key) return; // the same state: the form (and what the owner typed in it) stays
     box.dataset.key = key;
     if (p.locked && p.release) box.replaceChildren(startForm());
-    else if (p.locked) box.replaceChildren(el('p', { class: 'muted small', text: 'Najpierw instalator na stronę: zakładka „Bot i GitHub” → „Instalator z GitHuba” (albo Panel admina → Wersje launchera, także plik z komputera) – potem możesz wystartować.' }));
+    else if (p.locked) box.replaceChildren(el('p', { class: 'muted small', text: 'Najpierw instalator na stronę: zakładka „Bot i GitHub” → „Instalator z GitHuba” (albo Panel admina → Launcher → Wersje launchera, także plik z komputera) – potem możesz wystartować.' }));
     else if (!p.openedAt) box.replaceChildren(lockButton());
     else box.replaceChildren();
     const sub = p.locked ? 'Premiera ' + (when || p.label || '') : p.openedAt ? 'Po premierze 🚀' : null;

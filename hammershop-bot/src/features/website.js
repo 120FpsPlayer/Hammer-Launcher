@@ -1122,6 +1122,8 @@ const panelPartners = {
   row: (partner) => require('./partners').panelRow(guildOf(), partner),
   /** 'start' | 'end' → the card on #📢 ogłoszenia (no ping) → { url, channelId, messageId, crossposted, title } */
   announce: (partner, what, by) => require('./partners').announce(needGuild(), partner, what, by),
+  /** „Bump”: a new post on top with one ping → { partner, warning, pinged } | null (no such partner) */
+  bump: (id) => require('./partners').bump(needGuild(), id),
   remove: (id, opts) => require('./partners').remove(needGuild(), id, opts),
   dropLogo: (name) => require('./partners').dropLogo(name),
 };

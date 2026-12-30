@@ -11,6 +11,7 @@ global.fetch = realFetch;
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const { openTab } = require('./helpers/panelNav');
 const fs = require('node:fs');
 const path = require('node:path');
 const { FakeGuild } = require('./helpers/fakeDiscord');
@@ -91,7 +92,7 @@ test('/admin → „Edycje limitowane” in a real browser at 1366 and 390 px', 
     const shot = async (name, target = '#limited-card') => (shots ? page.locator(target).screenshot({ path: path.join(shots, `${name}-${w}.png`) }) : null);
     fakes.state.user = OWNER;
     await page.goto(`${base}/api/shop/auth/start?next=admin`);
-    await page.goto(`${base}/admin#sklep`);
+    await page.goto(`${base}/admin#limitowane`);
     const row = (key) => page.locator(`.limited-row[data-key="${key}"]`);
     await row('wings/galaxy').waitFor();
     assert.deepEqual(await page.locator('.limited-row').evaluateAll((list) => list.map((n) => [n.dataset.key, n.querySelector('.pill').textContent])), [['wings/galaxy', 'Trwa'], ['title/title_ninja', 'Czeka'], ['pet/unicorn', 'Zakończona']]);
@@ -101,6 +102,7 @@ test('/admin → „Edycje limitowane” in a real browser at 1366 and 390 px', 
     await shot('admin-limitowane');
 
     // the price list: the filter, the dates under the name, the Hammer+ switch of a limited thing stands off for good
+    await openTab(page, 'ceny');
     await page.locator('#shop-things-kind').selectOption('limited');
     assert.equal(await page.locator('#shop-things .shop-thing:visible').count(), 3);
     assert.match(await page.locator('#shop-things .shop-thing:visible', { hasText: 'Galaktyczne' }).textContent(), /⏳ do \d\d\.\d\d, \d\d:\d\d/);
@@ -112,6 +114,7 @@ test('/admin → „Edycje limitowane” in a real browser at 1366 and 390 px', 
     await page.locator('#toast', { hasText: 'Ceny zapisane' }).waitFor();
 
     // a new edition: nothing picked is said, the picker with a search, a thing Hammer+ lends now (nearly all of them)
+    await openTab(page, 'limitowane');
     await page.locator('#limited-new').click();
     await page.locator('#limited-form button[type="submit"]').click();
     assert.match(await page.locator('#limited-error').textContent(), /Kliknij na liście rzecz/);
@@ -140,13 +143,16 @@ test('/admin → „Edycje limitowane” in a real browser at 1366 and 390 px', 
     assert.ok(Math.abs(until - (Date.now() + 7 * DAY)) <= HOUR + 60_000);
 
     // ⏳ in the price list opens the same form; the edition that is over warns before it is opened again
+    await openTab(page, 'ceny');
     await page.locator('#shop-things-kind').selectOption('');
     await page.locator('#shop-things-find').fill('jednorożec');
     await page.locator('#shop-things .shop-thing:visible .shop-limit').first().click();
     assert.equal(await page.locator('#limited-form-title').textContent(), 'Otwórz tę edycję jeszcze raz');
     assert.match(await page.locator('#limited-effect').textContent(), /Ta edycja już się skończyła/);
     await page.locator('#limited-cancel').click();
+    await openTab(page, 'ceny');
     await page.locator('#shop-things-find').fill('');
+    await openTab(page, 'limitowane');
 
     // „Zakończ teraz”: said first who keeps it
     await row('wings/galaxy').getByRole('button', { name: 'Zakończ teraz' }).click();
@@ -158,7 +164,7 @@ test('/admin → „Edycje limitowane” in a real browser at 1366 and 390 px', 
     await narrow('the tab');
 
     // „Kody”: what the date of an item means, said for this very item
-    await page.locator('.tabs button[data-tab="kody"]').click();
+    await openTab(page, 'kody-przedmioty');
     await page.locator('#item-list .code-item').first().waitFor();
     const list = await page.locator('#item-list').textContent();
     assert.match(list, /⏳ edycja limitowana do .+ – potem mają go tylko ci, którzy zdążyli/);
@@ -175,6 +181,7 @@ test('/admin → „Edycje limitowane” in a real browser at 1366 and 390 px', 
     await shot('admin-przedmiot-data', '#item-form .code-who');
     await shot('admin-przedmioty', '#item-list');
     // the gift code says until when it gives a limited thing
+    await openTab(page, 'kody-prezenty');
     await page.locator('#gift-search').fill('ninja');
     await page.locator('#gift-things .gw-thing[data-key="title/title_ninja"]').click();
     assert.match(await page.locator('#gift-limited').textContent(), /„Ninja” to edycja limitowana – kod da ją od .+ do .+ Reszta kodu działa dalej\./);

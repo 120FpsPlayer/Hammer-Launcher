@@ -175,7 +175,7 @@ function forAgent({ full = false, now = Date.now() } = {}) {
     zasady: rulesText((s ?? next).xp),
     ...(s && { poziomy: s.levels.map((l) => `${l.level}: ${l.free.map((r) => r.label).join(' + ') || '–'} | złota: ${l.plus.map((r) => r.label).join(' + ')}`) }),
     archiwum: Array.from({ length: over }, (_, i) => over - i).slice(0, 12).map((x) => `Sezon ${x} „${seasons.nameOf(x)}”`),
-    gdzie: 'Panel admina → „Sezony” (daty od–do, młotki na poziomach, reszta nagród – zmiany tylko tam)',
+    gdzie: 'Panel admina → Sklep → „Sezony” (daty od–do, młotki na poziomach, reszta nagród – zmiany tylko tam)',
   };
 }
 

@@ -355,7 +355,7 @@ test('/admin → Konkursy in a real browser: the „Tylko Minecraft premium” b
     page.on('console', (m) => m.type() === 'error' && !/Failed to load resource/.test(m.text()) && problems.push(`console: ${m.text()}`));
     web.state.user = OWNER;
     await page.goto(`${base}/api/shop/auth/start?next=admin`);
-    await page.goto(`${base}/admin#konkursy`);
+    await page.goto(`${base}/admin#giveaway`);
     await page.locator('#gw-list .item').first().waitFor();
 
     // a new giveaway: the box is ticked by default

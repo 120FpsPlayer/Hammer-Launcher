@@ -877,7 +877,7 @@ async function api(req, res, url, h) {
     if (method === 'POST' && route === 'premiere/open') {
       if (h.limited(req, 'premiere', 6)) return h.fail(res, 429, 'Za szybko – odczekaj minutę.');
       const body = (await h.jsonBody(req)) ?? {};
-      if (!store.currentRelease()) throw problem(409, 'Na stronie nie ma jeszcze wersji launchera – najpierw wgraj instalator (Panel admina → Wersje launchera).');
+      if (!store.currentRelease()) throw problem(409, 'Na stronie nie ma jeszcze wersji launchera – najpierw wgraj instalator (Panel admina → Launcher → Wersje launchera).');
       // checked before anything changes: a mistake in the announcement must not leave the premiere half-done
       const fields = body.announce ? require('./admin').announcementFields({ kind: 'wazne', ...Object(body.announce) }, true) : null;
       const was = store.getPremiere();
