@@ -598,7 +598,7 @@ function mediaInfo(x) {
         `> **1.** Wrzucaj **${media.WEEKLY} filmy tygodniowo** na TikToka, Instagrama, YouTube Shorts albo inną platformę\n` +
         '> **2.** W opisie każdego filmu: hashtag **#hammerclient** i oznaczenie **@hammerlauncherclient**\n' +
         `> **3.** Na filmie widać ${x.brand} albo Hammer Client – prawdziwa gra, bez zmyślonych liczb FPS\n` +
-        `> **4.** Link do każdego filmu wrzuć na ${x.ch('mediaVideos')} – w tym samym miesiącu, w którym go dodałeś\n` +
+        `> **4.** Nowy film z TikToka albo YouTube bot zwykle znajduje sam i pokazuje na ${x.ch('mediaVideos')}. Po godzinie go tam nie ma albo jest z innej platformy? Wklej tam link – w tym samym miesiącu, w którym go dodałeś\n` +
         '> **5.** Liczą się tylko filmy, które **zatwierdzi zespół** – z Twoich kont, z hashtagiem i oznaczeniem\n' +
         '-# Zespół ma w panelu Twoje konta (TikTok, YouTube, Instagram…) i sprawdza, czy link jest z nich. Film bez hashtagu i oznaczenia albo cudzy film zespół odrzuci – wtedy się nie liczy. Za oszukiwanie (kupione wyświetlenia, cudze filmy) zabieramy rangę.\n' +
         `### ${x.E('pencil')} Jak dołączyć?\n` +
@@ -627,7 +627,8 @@ function mediaVideosInfo(x) {
   c.addTextDisplayComponents(
     text(
       `### ${x.E('info')} Dla twórców\n` +
-        '> Wklej link do filmu (TikTok, Instagram, YouTube, Facebook, X, Twitch, Kick) – może być kilka w jednej wiadomości\n' +
+        '> Bot sam zagląda na Twoje konta i wrzuca tu nowe filmy z TikToka i YouTube oraz streamy, które mają **#hammerclient** albo **@hammerlauncherclient** w opisie lub tytule\n' +
+        '> Po godzinie Twojego filmu tu nie ma (np. małe konto na TikToku) albo jest z innej platformy (Instagram, Facebook, X)? Wklej link – może być kilka w jednej wiadomości\n' +
         '> Każdy film sprawdza zespół: ⏳ – czeka na sprawdzenie, ✅ – zatwierdzony i się liczy, ❌ – odrzucony, 🔁 – ten film już był\n' +
         '> Liczą się filmy z Twoich kont, które zespół ma w panelu – z **#hammerclient** i **@hammerlauncherclient** i prawdziwą grą\n' +
         `> Wrzucaj **${media.WEEKLY} filmy tygodniowo** – zasady i nagroda na ${x.ch('media')}\n` +

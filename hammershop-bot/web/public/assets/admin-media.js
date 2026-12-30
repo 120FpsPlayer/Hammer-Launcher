@@ -65,6 +65,7 @@
       avatar(f.avatar),
       el('span', { class: 'creator-who' }, [el('b', { text: f.name || f.user }), el('span', { class: 'muted small', text: (f.mc ? 'Minecraft: ' + f.mc + ' · ' : '') + (f.at ? A.when(f.at) : f.monthName) })]),
       f.kind === 'stream' ? el('span', { class: 'pill', text: '🔴 stream' }) : null,
+      f.auto ? el('span', { class: 'pill', title: 'Bot znalazł ten film na koncie twórcy – nikt nie wklejał linku', text: '🤖 znalazł bot' }) : null,
       el('span', { class: 'pill ' + st[0], text: st[1] }),
     ].filter(Boolean));
     var link = el('a', { class: 'media-link', href: f.url, target: '_blank', rel: 'noopener noreferrer' }, [
@@ -72,6 +73,8 @@
       el('span', { class: 'media-url', text: f.link }),
     ]);
     var match = el('div', { class: 'media-match ' + (MATCH[f.match.result] || 'warn'), text: f.match.text });
+    var title = f.title ? el('div', { class: 'media-title', text: f.title }) : null;
+    var marks = f.marks ? el('div', { class: 'media-match ' + (f.marks.ok ? 'ok' : 'warn'), text: f.marks.text }) : null;
     var who = f.status === 'ok' || f.status === 'no' ? el('div', { class: 'muted small', text: (f.status === 'ok' ? 'Zatwierdził(a) ' : 'Odrzucił(a) ') + (f.byName || 'zespół') + (f.decidedAt ? ' · ' + A.when(f.decidedAt) : '') }) : null;
     var buttons = [];
     if (!f.locked && f.status === 'pending') {
@@ -91,7 +94,7 @@
     }
     if (f.status !== 'gone') buttons.push(el('a', { class: 'btn small', href: f.url, target: '_blank', rel: 'noopener noreferrer', text: 'Otwórz film ↗' }));
     if (f.locked && f.status !== 'gone') buttons.push(el('span', { class: 'muted small', text: 'Miesiąc rozliczony' }));
-    return el('div', { class: 'item media-film st-' + f.status }, [head, link, match, who, buttons.length ? el('div', { class: 'row' }, buttons) : null]);
+    return el('div', { class: 'item media-film st-' + f.status }, [head, link, title, match, marks, who, buttons.length ? el('div', { class: 'row' }, buttons) : null]);
   }
   function decide(f, status, button) {
     var box = button.closest('.item');
@@ -116,8 +119,14 @@
       if (ok >= min) bar.classList.add('done');
     }
     var accounts = Object.keys(c.accounts || {}).map(function (k) {
-      return el('span', { class: 'pill media-acc-pill' }, [el('span', { class: 'creator-label st-' + k, text: platformName(k) }), ' @' + c.accounts[k]]);
+      var seen = (c.watch || {})[k];
+      return el('span', { class: 'pill media-acc-pill' + (seen && seen.state === 'ok' ? ' seen' : ''), title: seen && seen.state === 'ok' ? 'Bot sam widzi nowe filmy z tego konta' : null }, [el('span', { class: 'creator-label st-' + k, text: platformName(k) }), ' @' + c.accounts[k], seen && seen.state === 'ok' ? ' 🤖' : ''].filter(Boolean));
     });
+    // what the bot cannot see by itself, and what then
+    var blind = Object.keys(c.watch || {}).map(function (k) {
+      var say = { empty: 'nie pokazuje botowi filmów z tego konta (zwykle małe konto) – niech wkleja linki', private: 'to konto jest prywatne – niech wkleja linki albo zmieni je na publiczne', missing: 'nie ma konta o tym nicku – popraw je w „Edytuj”', refused: 'chwilowo nie odpowiada botowi – spróbuje znowu sam' }[c.watch[k].state];
+      return say ? el('div', { class: 'media-match warn', text: platformName(k) + ' ' + say }) : null;
+    }).filter(Boolean);
     var flags = [];
     if (!c.registered) flags.push(el('span', { class: 'pill warn', title: 'Ma rangę 🎬 Media, ale nie wpisano jego kont – bot nie sprawdzi linków. Kliknij „Wpisz konta”.', text: 'brak kont w panelu' }));
     if (c.registered && !c.hasRole) flags.push(el('span', { class: 'pill warn', title: c.onServer ? 'Nie ma rangi 🎬 Media – nie może wrzucać filmów ani dostać nagrody. „Edytuj” → „Zapisz” da ją z powrotem.' : 'Tej osoby nie ma na serwerze.', text: c.onServer ? 'bez rangi 🎬 Media' : 'nie ma go na serwerze' }));
@@ -131,6 +140,7 @@
       bar,
       terms ? el('div', { class: 'media-terms-line', text: '🎁 Własna nagroda: ' + c.termsText.join(' · ') + (terms.streams ? '' : ' · streamy się nie liczą') }) : null,
       accounts.length ? el('div', { class: 'row media-accs' }, accounts) : null,
+      blind.length ? el('div', { class: 'media-blind' }, blind) : null,
       el('div', { class: 'row' }, [
         el('button', { class: 'btn small', type: 'button', text: c.registered ? 'Edytuj' : 'Wpisz konta', onclick: function () { edit(c); } }),
         c.registered ? el('button', { class: 'btn small danger', type: 'button', text: 'Usuń z Media', onclick: function () { remove(c); } }) : null,

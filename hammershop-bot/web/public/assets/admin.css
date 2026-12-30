@@ -890,6 +890,9 @@ label.check.gw-premium b { color: #6ee7a7; }
 .media-film.st-gone { opacity: .72; }
 .media-progress.done div { background: linear-gradient(90deg, #2fae66, #7ee2a2); box-shadow: 0 0 14px #5fd08a66; }
 .media-accs { gap: 6px; }
+.media-acc-pill.seen { border-color: #5fd08a55; }
+.media-blind { display: grid; gap: 6px; }
+.media-title { font-size: 13px; line-height: 1.45; color: var(--soft); overflow-wrap: anywhere; }
 .media-acc-pill { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; }
 .media-acc-pill .creator-label { font-weight: 700; }
 .media-creator .row .right { margin-left: auto; }

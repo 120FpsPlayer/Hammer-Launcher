@@ -375,14 +375,14 @@ test('through the panel: only 👑 CEO and 🔱 Co-CEO set it, the creator hears
 
   // January: two films, the same Twitch channel on two days (and twice on one), a video that was a stream
   const jan = (d) => at(`2027-01-${d}T18:00:00Z`);
-  await media.onMessage(post(B, 'https://www.tiktok.com/@bbb/video/1 https://www.tiktok.com/@bbb/video/2', jan('05')));
+  await media.onMessage(post(B, 'https://www.tiktok.com/@bbb/video/801 https://www.tiktok.com/@bbb/video/802', jan('05')));
   assert.deepEqual(await media.onMessage(post(B, 'https://www.twitch.tv/bbb', jan('06'))), ['twitch.tv/bbb']);
   assert.deepEqual(await media.onMessage(post(B, 'https://www.twitch.tv/bbb', jan('06') + 3_600_000)), [], 'the same day again');
   assert.deepEqual(await media.onMessage(post(B, 'https://www.twitch.tv/bbb', jan('09'))), ['twitch.tv/bbb']);
-  await media.onMessage(post(B, 'https://www.tiktok.com/@bbb/video/3', jan('12')));
+  await media.onMessage(post(B, 'https://www.tiktok.com/@bbb/video/803', jan('12')));
   for (const f of films().filter((x) => x.user === B && x.month === '2027-01')) await media.decide(guild, f.id, 'ok', { by: TEAM });
   assert.deepEqual(media.score(guild.id, '2027-01', B), { films: 3, streams: 2, counted: 5 });
-  const third = filmOf('tiktok.com/@bbb/video/3');
+  const third = filmOf('tiktok.com/@bbb/video/803');
   await call('POST', `films/${third.id}`, { kind: 'stream' }, false);
   assert.deepEqual(media.score(guild.id, '2027-01', B), { films: 2, streams: 3, counted: 5 });
   assert.match(textOf(cardOf(third)), /Własna nagroda/);

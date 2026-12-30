@@ -154,6 +154,19 @@ test('/admin → „Media” in a real browser at 1366 and 390 px', { skip: !pw 
       await page.locator('#media-cancel').click();
     }
     if (w === 390) {
+      // what the bot found by itself, and an account it cannot see (30 December)
+      const mc = db.guild(guild.id).media;
+      const c = mc.creators['200000000000000404'];
+      mc.watch = { [c.id]: { tiktok: { for: c.accounts.tiktok, at: Date.now(), state: 'empty' }, youtube: { for: c.accounts.youtube, at: Date.now(), state: 'ok' } } };
+      await media.found(guild, c.id, [{ link: 'youtube.com/shorts/abcdefghijk', url: 'https://www.youtube.com/shorts/abcdefghijk', at: Date.now(), title: 'Gram na Hammer Client #hammerclient', platform: 'youtube', marks: { tag: true, at: false, ours: true } }]);
+      await page.reload();
+      await page.locator('#media-pending .media-film', { hasText: 'znalazł bot' }).waitFor();
+      const auto = page.locator('#media-pending .media-film', { hasText: 'znalazł bot' });
+      assert.match(await auto.textContent(), /Gram na Hammer Client #hammerclient.*To jego film.*nie ma @hammerlauncherclient/);
+      if (shots) await auto.screenshot({ path: path.join(shots, 'media-auto.png') });
+      const who = page.locator('#media-creators .media-creator', { hasText: '@kreatywny_mc' });
+      assert.match(await who.textContent(), /TikTok nie pokazuje botowi filmów z tego konta/);
+      if (shots) await who.screenshot({ path: path.join(shots, 'media-who.png') });
       await page.locator('#media-terms-mode').selectOption('own');
       if (shots) await page.locator('#media-form').screenshot({ path: path.join(shots, 'media-form-390.png') });
     }

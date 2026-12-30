@@ -268,7 +268,7 @@ async function youtube(channelIds) {
   return out;
 }
 
-const tiktokAt = { rest: 0, next: 0 }; // until when TikTok is left alone; where the next round starts when there are many names
+const tiktokAt = { rest: 0, next: {} }; // until when TikTok is left alone; where the next round starts when there are many names (per list)
 let pause = (ms) => new Promise((done) => setTimeout(done, ms));
 
 /**
@@ -276,14 +276,14 @@ let pause = (ms) => new Promise((done) => setTimeout(done, ms));
  * this time. An answer names the account's last room: status 2 = on now, 4 = over; „user_not_found” is also what an account
  * that never went live gets. Anything else is a refusal → the error (what was learned before it is not used: next time).
  */
-async function tiktok(names, now = Date.now()) {
+async function tiktok(names, now = Date.now(), list = 'partners') {
   if (now < tiktokAt.rest) return null;
   const out = new Map();
   out.unsure = new Set();
-  const start = names.length > TIKTOK_ROUND ? tiktokAt.next % names.length : 0;
+  const start = names.length > TIKTOK_ROUND ? (tiktokAt.next[list] ?? 0) % names.length : 0;
   const turn = [...names.slice(start), ...names.slice(0, start)];
   for (const name of turn.slice(TIKTOK_ROUND)) out.unsure.add(name);
-  tiktokAt.next = start + TIKTOK_ROUND;
+  tiktokAt.next[list] = start + TIKTOK_ROUND;
   for (const [i, name] of turn.slice(0, TIKTOK_ROUND).entries()) {
     if (i) await pause(TIKTOK_GAP_MS);
     let body;
@@ -301,6 +301,9 @@ async function tiktok(names, now = Date.now()) {
   }
   return out;
 }
+
+/** Who of these names is live – for others than the partners (🎬 Media: src/features/mediawatch.js). → the Map, or null while TikTok is left alone. */
+const liveOf = (platform, names, now = Date.now()) => ({ twitch, kick, tiktok: (list) => tiktok(list, now, 'media') })[platform](names);
 
 // ───────────── The posts on the partner's channel ─────────────
 const plain = (value) => require('discord.js').escapeMarkdown(String(value ?? ''), { maskedLink: true, heading: true, bulletedList: true, numberedList: true });
@@ -484,7 +487,7 @@ hooks.on('ready', (client) => {
 
 module.exports = {
   PLATFORMS, FOLLOWED, LABELS, ON, KEYS, POLL_MS, MISSED_TO_END,
-  fieldsOf, channelUrl, links, carry, parse: (platform, raw) => PARSE[platform](raw), liveCard, round, status, liveNow, dropPosts, configured, setFetch,
+  fieldsOf, channelUrl, links, carry, parse: (platform, raw) => PARSE[platform](raw), liveCard, round, status, liveNow, dropPosts, configured, setFetch, liveOf, youtubeChannel,
   TIKTOK_REST_MS, TIKTOK_ROUND, STALE_MS,
-  _reset: () => (tokens.clear(), warned.clear(), trouble.clear(), (tiktokAt.rest = 0), (tiktokAt.next = 0), (pause = async () => {})),
+  _reset: () => (tokens.clear(), warned.clear(), trouble.clear(), (tiktokAt.rest = 0), (tiktokAt.next = {}), (pause = async () => {})),
 };

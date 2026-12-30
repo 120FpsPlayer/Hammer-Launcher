@@ -145,6 +145,7 @@ function cleanNick(raw) {
       return null;
     }
   }
+  if (/^UC[A-Za-z0-9_-]{22}$/.test(s)) return s; // a YouTube channel's number – its letters' case matters
   s = s.replace(/^@+/, '').toLowerCase();
   return /^[\p{L}\p{N}._-]{1,40}$/u.test(s) ? s : null;
 }
@@ -201,8 +202,15 @@ function isChannel(link) {
   return ((platform === 'twitch' || platform === 'kick') && path.length === 1 && kindOf(link) === 'stream') || (path.at(-1) === 'live' && kindOf(link) === 'stream');
 }
 const dayParts = new Intl.DateTimeFormat('en-CA', { timeZone: ZONE, year: 'numeric', month: '2-digit', day: '2-digit' });
-/** What makes a film one film: its link – a channel's together with the Polish day. */
-const keyOf = (f) => (isChannel(f.link) ? `${f.link}|${f.at ? dayParts.format(new Date(f.at)) : ''}` : f.link);
+/** The number of a TikTok or YouTube film in its link, whichever way the link is written – or null. */
+function filmNumber(link) {
+  const tiktok = /^tiktok\.com\/@[^/]+\/(?:video|photo)\/(\d+)/.exec(link)?.[1];
+  if (tiktok) return `tiktok:${tiktok}`;
+  const youtube = /^(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|shorts\/|live\/|embed\/))([A-Za-z0-9_-]{11})(?:$|[/?])/.exec(link)?.[1];
+  return youtube ? `youtube:${youtube}` : null;
+}
+/** What makes a film one film: its number, else its link – a channel's together with the Polish day. */
+const keyOf = (f) => (isChannel(f.link) ? `${f.link}|${f.at ? dayParts.format(new Date(f.at)) : ''}` : filmNumber(f.link) ?? f.link);
 
 function state(guildId) {
   const g = db.guild(guildId);
@@ -363,22 +371,23 @@ function removeCreator(guildId, id) {
 
 /** Does the film's link name the creator's own account? → { result, platform, nick, expected }. */
 function matchOf(guildId, film) {
-  const { platform, nick } = accountOf(film.link);
+  const { platform, nick: inLink } = accountOf(film.link);
+  const nick = film.author ?? inLink; // (author: what the film's own page says – mediawatch.js)
   const creator = creatorOf(guildId, film.user);
   const expected = creator?.accounts?.[platform] ?? null;
   let result;
   if (!creator) result = 'unregistered';
   else if (!expected) result = 'noaccount';
-  else if (!nick) result = 'unknown';
+  else if (!nick || (platform === 'youtube' && nick.startsWith('UC') !== expected.startsWith('UC'))) result = 'unknown'; // (a channel's number says nothing about a @name)
   else result = nick === expected ? 'yes' : 'no';
-  return { result, platform, nick, expected };
+  return { result, platform, nick, expected, page: Boolean(film.author) };
 }
 
 /** One line about the match for the card and the panel. */
 function matchText(m) {
   const p = PLATFORMS[m.platform]?.name ?? 'tej platformie';
-  if (m.result === 'yes') return `✅ Konto z linku zgadza się z panelem – ${p} **@${m.nick}**`;
-  if (m.result === 'no') return `⚠️ W linku jest **@${m.nick}**, a w panelu ${p} **@${m.expected}** – to może nie być jego film`;
+  if (m.result === 'yes') return m.page ? `✅ To jego film – jest na koncie ${p} **@${m.nick}**` : `✅ Konto z linku zgadza się z panelem – ${p} **@${m.nick}**`;
+  if (m.result === 'no') return `⚠️ ${m.page ? 'Ten film jest z konta' : 'W linku jest'} **@${m.nick}**, a w panelu ${p} **@${m.expected}** – to może nie być jego film`;
   if (m.result === 'unknown') return `❔ Z tego linku nie widać konta – otwórz film i sprawdź, czy to ${p} **@${m.expected}**`;
   if (m.result === 'noaccount') return `⚠️ W panelu nie ma jego konta ${p}${m.nick ? ` (w linku: **@${m.nick}**)` : ''} – dopisz je w /admin → Media albo sprawdź sam`;
   return `⚠️ Tego twórcy nie ma w panelu (/admin → Media) – dopisz jego konta${m.nick ? `; w linku: **@${m.nick}**` : ''}`;
@@ -394,6 +403,16 @@ const LOOK = {
 };
 
 const unix = (ms) => Math.floor(ms / 1000);
+const plainText = (value) => require('discord.js').escapeMarkdown(String(value ?? ''), { maskedLink: true, heading: true, bulletedList: true, numberedList: true });
+
+/** Whether the film's own words carry the hashtag and our account – one line, or null while nobody has read them. */
+function marksText(film) {
+  if (!film.marks) return null;
+  const { tag, at } = film.marks;
+  if (tag && at) return '✅ W opisie jest #hammerclient i @hammerlauncherclient';
+  const missing = [tag ? null : '#hammerclient', at ? null : '@hammerlauncherclient'].filter(Boolean).join(' ani ');
+  return `⚠️ W ${platformOf(film.link) === 'youtube' || filmKind(film) === 'stream' ? 'tytule i opisie' : 'opisie'} nie ma ${missing}${film.marks.ours && !tag && !at ? ' (jest tylko nazwa)' : ''}`;
+}
 
 function openUrl(film) {
   const raw = /^https:\/\/[^\s]{1,500}$/.test(film.url ?? '') ? film.url : `https://${film.link}`;
@@ -412,14 +431,17 @@ function filmCard(guild, film) {
       `## ${look.title}\n` +
         `<@${film.user}>${creator?.mc ? ` · Minecraft: **${creator.mc}**` : ''}\n` +
         `**${filmKind(film) === 'stream' ? 'Stream' : 'Link'}:** ${openUrl(film)}\n` +
-        `**Konto:** ${matchText(m)}`,
+        `**Konto:** ${matchText(m)}` +
+        (film.marks ? `\n**Oznaczenie:** ${marksText(film)}` : '') +
+        (film.title ? `\n> ${plainText(film.title.replace(/\s+/g, ' ').slice(0, 200))}` : ''),
     ),
   );
   c.addSeparatorComponents(divider());
   const lines = [`**${monthIn(film.month).replace(/^w/, 'W')}:** ${t.ok} zatwierdzonych · ${t.pending} czeka · ${t.no} odrzuconych`];
   if (creator?.terms) lines.push(`🎁 Własna nagroda: ${termsLines(creator.terms).join(' · ')}${filmKind(film) === 'stream' && !creator.terms.streams ? '\n⚠️ To stream – u tej osoby streamy się nie liczą' : ''}`);
   if (film.status === 'ok' || film.status === 'no') lines.push(`${film.status === 'ok' ? '✅ Zatwierdzone' : '❌ Odrzucone'} przez ${film.by ? `<@${film.by}>` : 'zespół'}${film.decidedAt ? ` · <t:${unix(film.decidedAt)}:R>` : ''}`);
-  if (film.status === 'gone') lines.push('Post z filmem usunięto z #filmy-media – ten film się nie liczy.');
+  if (film.auto) lines.push('🤖 Film znalazł bot na koncie twórcy');
+  if (film.status === 'gone') lines.push(film.twin ? 'To ten sam film, który jest już na liście – liczy się raz.' : 'Post z filmem usunięto z #filmy-media – ten film się nie liczy.');
   if (paid) lines.push('Ten miesiąc jest już rozliczony – zmiana nie zmieni nagrody.');
   c.addTextDisplayComponents(text(lines.join('\n')));
   const buttons = [];
@@ -484,7 +506,9 @@ async function onMessage(message) {
   const taken = new Set(Object.values(s.films).filter((f) => f.status !== 'gone').map(keyOf));
   const fresh = links.filter((link) => !taken.has(keyOf({ link, at })));
   if (!fresh.length) {
-    await message.react?.(AGAIN)?.catch?.(() => {});
+    // the bot found it first (mediawatch.js): the creator sees where their film stands, not „już był”
+    const own = Object.values(s.films).find((f) => f.auto && f.user === message.author.id && f.status !== 'gone' && links.some((link) => keyOf({ link, at }) === keyOf(f)));
+    await message.react?.(own ? MARKS[own.status] : AGAIN)?.catch?.(() => {});
     return [];
   }
   const month = clock(at).month;
@@ -499,6 +523,70 @@ async function onMessage(message) {
   await message.react?.(MARKS.pending)?.catch?.(() => {});
   for (const film of films) await postCard(guild, film);
   return fresh;
+}
+
+/** What was learned about a film from its own page or the creator's account: whose it is, its words. The waiting card says it. */
+async function learn(guild, film, { author = null, title = null, marks = null, link = null, url = null }, now = Date.now()) {
+  film.checkedAt = now;
+  if (author) film.author = author;
+  if (title !== null) film.title = String(title).slice(0, 300);
+  if (marks) film.marks = marks;
+  if (link && link !== film.link) {
+    film.link = link;
+    if (url) film.url = url;
+  }
+  // a short link that turned out to be a film already on the list
+  const twin = film.status === 'pending' && filmList(guild.id).find((f) => f !== film && f.user === film.user && f.status !== 'gone' && keyOf(f) === keyOf(film));
+  if (twin) Object.assign(film, { was: film.status, status: 'gone', twin: twin.id });
+  db.save();
+  if (film.status === 'pending' || twin) await redrawCard(guild, film).catch(() => false);
+  return film;
+}
+
+const PLACE = { tiktok: 'na TikToku', youtube: 'na YouTubie', twitch: 'na Twitchu', kick: 'na Kicku', instagram: 'na Instagramie', facebook: 'na Facebooku', x: 'na X' };
+
+/**
+ * What the bot saw on a creator's account (mediawatch.js): [{ link, url, at, title, platform, marks: { tag, at, ours }, kind? }].
+ * Films about us that are new – since the creator is on the list, in a month not paid yet – go to the team like a pasted
+ * link, with a post on #📹 filmy-media; one already on the list only learns whose it is and what its words say.
+ * → the films added.
+ */
+async function found(guild, userId, list, { now = Date.now() } = {}) {
+  const s = state(guild.id);
+  const creator = s.creators[userId];
+  if (!creator) return [];
+  const added = [];
+  const thisMonth = clock(now).month;
+  for (const x of list) {
+    const key = keyOf(x);
+    const same = filmList(guild.id).filter((f) => keyOf(f) === key);
+    const author = creator.accounts?.[x.platform] ?? null;
+    for (const f of same) if (!f.checkedAt) await learn(guild, f, { author, title: x.title, marks: x.marks }, now);
+    if (same.some((f) => f.user === userId)) continue; // (a deleted one too: whoever deleted it meant it)
+    if (!x.marks?.ours || x.at < (creator.addedAt ?? 0) || x.at > now + 3_600_000) continue;
+    const month = clock(x.at).month;
+    if (s.paid[month]?.done || (month !== thisMonth && month !== previousMonth(thisMonth))) continue;
+    const id = crypto.randomBytes(5).toString('hex');
+    added.push((s.films[id] = { id, user: userId, link: x.link, url: x.url, messageId: null, channelId: null, month, at: x.at, status: 'pending', by: null, decidedAt: null, logChannelId: null, logMessageId: null, auto: true, author, title: String(x.title ?? '').slice(0, 300), marks: x.marks, checkedAt: now, ...(x.kind && x.kind !== kindOf(x.link) && { kind: x.kind }) }));
+  }
+  if (!added.length) return added;
+  prune(s, thisMonth);
+  db.save();
+  const channel = guild.channels.cache.get(db.channelId(guild.id, CHANNEL_KEY));
+  for (let i = 0; i < added.length; i += 5) {
+    const part = added.slice(i, i + 5);
+    const stream = part.every((f) => filmKind(f) === 'stream');
+    const what = part.length === 1 ? (stream ? 'stream' : 'nowy film') : stream ? streamsWord(part.length) : filmsWord(part.length);
+    const content = `📹 <@${userId}> – ${what} ${PLACE[platformOf(part[0].link)] ?? ''}:\n${part.map((f) => openUrl(f)).join('\n')}\n-# Znalazł go bot, linku nie trzeba wklejać. ⏳ Teraz sprawdzi go zespół.`.replace('Znalazł go bot', part.length > 1 ? 'Znalazł je bot' : 'Znalazł go bot').replace('sprawdzi go zespół', part.length > 1 ? 'sprawdzi je zespół' : 'sprawdzi go zespół');
+    const sent = await channel?.send?.({ content, allowedMentions: { parse: [] } }).catch(() => null);
+    if (sent?.id) {
+      for (const f of part) Object.assign(f, { messageId: sent.id, channelId: channel.id });
+      db.save();
+      await sent.react?.(MARKS.pending)?.catch?.(() => {});
+    }
+    for (const f of part) await postCard(guild, f);
+  }
+  return added;
 }
 
 /** A deleted post stops counting; its log cards say so. → how many films it held. */
@@ -606,6 +694,9 @@ function filmJson(guild, f) {
     monthName: monthName(f.month),
     at: f.at,
     kind: filmKind(f),
+    auto: Boolean(f.auto),
+    title: f.title || null,
+    marks: f.marks ? { ok: Boolean(f.marks.tag && f.marks.at), text: marksText(f) } : null,
     ownTerms: Boolean(creatorOf(guild.id, f.user)?.terms),
     status: f.status,
     was: f.was ?? null,
@@ -643,6 +734,7 @@ async function overview(guild, { now = Date.now() } = {}) {
         terms: c?.terms ?? null,
         termsText: c?.terms ? termsLines(c.terms) : null,
         addedAt: c?.addedAt ?? null,
+        watch: c ? require('./mediawatch').stateOf(guild.id, c) : {},
         month: tally(guild.id, month, id),
         score: score(guild.id, month, id),
         reward: rewardOf(termsOf(guild.id, id), score(guild.id, month, id)),
@@ -937,6 +1029,9 @@ module.exports = {
   rewardOf,
   score,
   setKind,
+  learn,
+  found,
+  keyOf,
   filmsOf,
   tally,
   creatorOf,

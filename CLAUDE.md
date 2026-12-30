@@ -1807,6 +1807,12 @@ AI panel („Jarvis”) begins with nothing else.
   - **TikTok „🔴 na żywo”** (30 December, his link to TikTok-Live-Connector): `src/features/streamers.js` `tiktok` asks www.tiktok.com/api-live/user/room by the name alone (status 2 = on, 4 = over;
     „user_not_found” = never live) – no key, no library, not an official API: a refusal means 20 minutes of rest and a line in the panel, nothing is posted on a guess, a live post nobody could confirm for an hour goes.
     Checked against the real TikTok on 30 December from here; from WispByte not yet.
+  - **Media: films count by themselves** (30 December: „żeby sprawdzało jakoś, czy to ich film … żeby nie musieli wklejać linku”; `src/features/mediawatch.js`, `media.found` / `learn`): the bot looks at the
+    accounts typed in /admin → „Media”, one a minute, each twice an hour – TikTok's page for showing a profile elsewhere (`/embed/@nick`), YouTube's public feed – and who is live (Twitch, Kick, TikTok); what
+    names #hammerclient, @hammerlauncherclient or Hammer Client / Launcher is posted on #filmy-media and waits for the team like a pasted link (**the team still approves every film**). Pasted TikTok and YouTube
+    links are read too: whose film it is and which mark is missing stands on the card. **TikTok shows no films of small accounts there** (seen with the owner's own: 22 films, none listed) – the panel says so,
+    those creators paste. Instagram, Facebook, X always by link. Never TikTok's signed API or somebody's sign-in. TikTok refuses after two or three quick questions (429) – keep the slow pace. YouTube ran
+    only against stand-ins (the host is closed here).
   - His first film (kjega16) is blocked in this container's country – he has to send it as a file.
 - **License: all rights reserved, repository stays public** (the owner's final decision, 9 December – MIT, GPL and a
   private repository were all tried that day and dropped; „nie można nic kopiować”). `LICENSE.md` (Polish, then
