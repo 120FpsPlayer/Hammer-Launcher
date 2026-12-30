@@ -167,7 +167,7 @@
     const change = async (patch, okText = null) => {
       const res = await attempt(() => api.effects.set(open, patch), okText ?? undefined);
       if (res) data = res;
-      redraw();
+      HS.afterPress(redraw); // (the answer may come while the next tile or button is already pressed – its click would be lost)
     };
 
     const tile = ({ key, pic, name, sub, active, set, lock = false }) => {

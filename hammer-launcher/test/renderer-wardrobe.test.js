@@ -482,6 +482,16 @@ ui('Szafa → Efekty: every effect with its tiles and options, picked, set, swit
     await page.locator('.fxo-head .btn').click();
     await until(() => window.__effectsPicked.killfx.set.kill_amount === 1 && window.__effectsPicked.killfx.set['kill_color.chroma'] === false);
     assert.equal((await picked('killfx')).set.kill_style, 'kill_cards', '„Przywróć domyślne” keeps the picked effect');
+    // a tile pressed while the answer to the last pick is still on its way: the page waits for the release, the click counts
+    await page.locator('.wd-tile.fxt[data-effect="kill_hearts"]').hover();
+    const hearts = await page.locator('.wd-tile.fxt[data-effect="kill_hearts"]').boundingBox();
+    await page.mouse.move(hearts.x + hearts.width / 2, hearts.y + hearts.height / 2);
+    await page.evaluate(() => document.querySelector('.wd-tile.fxt[data-effect="killfx:none"]').click());
+    await page.mouse.down();
+    await until(() => window.__effectsPicked.killfx.on === false);
+    await page.waitForTimeout(200);
+    await page.mouse.up();
+    await until(() => window.__effectsPicked.killfx.on && window.__effectsPicked.killfx.set.kill_style === 'kill_hearts');
     for (const [id, n] of [['hitfx', 9], ['swordtrail', 7], ['aura', 5], ['jumpring', 5], ['dissolve', 3], ['glintcolor', 10]]) {
       await page.locator(`.wd-places .wd-place[data-slot="${id}"]`).click();
       await until((i) => document.querySelector('.effects-card')?.dataset.effectCard === i, id);
