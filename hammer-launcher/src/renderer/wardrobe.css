@@ -106,7 +106,8 @@ button.wd-status:hover{background:rgba(var(--glow),.26)}
 .wd-tile.k-cape .wd-pic>:not(.wd-lock){height:78px}
 .wd-tile.k-cape.locked .wd-pic>:not(.wd-lock){height:72px}
 .wd-tile.k-cape .none{display:grid;place-items:center;width:50px;height:78px;border-radius:9px;border:1.5px dashed rgba(var(--g-edge),.34);color:var(--accent-hi)}
-.wd-tile.k-item .isk-pic{width:88px;height:88px}
+.wd-tile.k-item .isk-pic{width:80px;height:80px}
+.wd-tile.k-item.locked .isk-pic{width:72px;height:72px} /* (room for the price under the name) */
 .wd-tile.k-title,.wd-grid.titles .wd-tile{height:92px}
 .wd-tile.k-title .ttl-img{max-width:100%;height:auto;max-height:28px}
 .wd-tile.k-title .wd-pic{position:static}

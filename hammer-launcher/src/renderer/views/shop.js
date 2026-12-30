@@ -596,7 +596,7 @@
     if (isMaker(e)) return 'Wgrywasz własny obrazek (PNG 64×32 albo większy) i nosisz go jako pelerynę. Kupujesz raz, a obrazek zmieniasz, ile razy chcesz. Widzisz ją tylko Ty – inni gracze nie widzą obrazków z cudzych komputerów.';
     if (kind === 'emote' && DUO_EMOTES.has(e.kind === 'exclusive' ? e.emote : e.id)) return 'Gracie ją we dwoje: w grze przytrzymaj H, stań przy graczu z Hammer Client, spójrz na niego i wybierz ją na stronie „W duecie” – on przyjmuje klawiszem U.';
     if (kind === 'emote') return 'Odpalasz ją w grze klawiszem H (koło emotek). Widzą ją gracze, którzy też mają Hammer Client.';
-    if (kind === 'sky') return 'Wybierasz je w grze: Hammer Client → Świat → Niebo. Widzisz je tylko Ty – potrzebny jest Hammer Client 2.9 albo nowszy.';
+    if (kind === 'sky') return 'Wybierasz je w grze: Hammer Client → Świat → Niebo. Widzisz je tylko Ty – potrzebny jest Hammer Client.';
     if (kind === 'skin') return 'Skórka trafia na Twoje konto Microsoft i do „Twoich skórek” – widzą ją wszyscy gracze.';
     if (kind === 'pet') return 'Chodzi albo lata przy Tobie w grze. Widzisz go Ty i gracze, którzy też mają Hammer Client.';
     if (kind === 'trail') return 'Ciągnie się za Tobą, kiedy idziesz. Widzisz ją Ty (w widoku F5) i gracze, którzy też mają Hammer Client.';
@@ -608,17 +608,17 @@
     if (kind === 'face') return 'Siedzi na twarzy Twojej skórki – pod hełmem tego nie widać. Widzisz to Ty (w widoku F5) i gracze, którzy też mają Hammer Client.';
     if (kind === 'back') return 'Wisi na plecach Twojej skórki – z elytrą tego nie widać. Widzisz to Ty (w widoku F5) i gracze, którzy też mają Hammer Client.';
     if (kind === 'aura') return 'Krąży wokół Ciebie w grze. Widzisz ją Ty (w widoku F5) i gracze, którzy też mają Hammer Client.';
-    if (kind === 'sword') return 'Tak wygląda każdy miecz w Twojej ręce – drewniany, żelazny, diamentowy… Na pasku i w ekwipunku zostaje zwykły. Widzisz to Ty i gracze, którzy też mają Hammer Client 2.9 albo nowszy.';
-    if (kind === 'pickaxe') return 'Tak wygląda każdy kilof w Twojej ręce – drewniany, żelazny, diamentowy… Na pasku i w ekwipunku zostaje zwykły. Widzisz to Ty i gracze, którzy też mają Hammer Client 2.9 albo nowszy.';
-    if (kind === 'axe') return 'Tak wygląda każda siekiera w Twojej ręce – drewniana, żelazna, diamentowa… Na pasku i w ekwipunku zostaje zwykła. Widzisz to Ty i gracze, którzy też mają Hammer Client 3.0.3 albo nowszy.';
-    if (kind === 'shield') return 'Tak wygląda tarcza w Twojej ręce – także gdy się zasłaniasz. Tarcza z własnym wzorem z krosna zostaje bez zmian. Widzisz to Ty i gracze, którzy też mają Hammer Client 3.0.3 albo nowszy.';
-    if (kind === 'trident') return 'Tak wygląda trójząb w Twojej ręce – także przed rzutem. Na pasku i w ekwipunku zostaje zwykły. Widzisz to Ty i gracze, którzy też mają Hammer Client 3.0.3 albo nowszy.';
-    if (kind === 'title') return 'Stoi nad Twoim nickiem. Widzisz go Ty (w widoku F5) i gracze, którzy też mają Hammer Client 3.0.3 albo nowszy.';
-    if (kind === 'entrance') return 'Odpala się tam, gdzie stoisz, kiedy wchodzisz na serwer. Widzisz je Ty i gracze obok, którzy też mają Hammer Client 3.0.3 albo nowszy.';
+    if (kind === 'sword') return 'Tak wygląda każdy miecz w Twojej ręce – drewniany, żelazny, diamentowy… Na pasku i w ekwipunku zostaje zwykły. Widzisz to Ty i gracze, którzy też mają Hammer Client.';
+    if (kind === 'pickaxe') return 'Tak wygląda każdy kilof w Twojej ręce – drewniany, żelazny, diamentowy… Na pasku i w ekwipunku zostaje zwykły. Widzisz to Ty i gracze, którzy też mają Hammer Client.';
+    if (kind === 'axe') return 'Tak wygląda każda siekiera w Twojej ręce – drewniana, żelazna, diamentowa… Na pasku i w ekwipunku zostaje zwykła. Widzisz to Ty i gracze, którzy też mają Hammer Client.';
+    if (kind === 'shield') return 'Tak wygląda tarcza w Twojej ręce – także gdy się zasłaniasz. Tarcza z własnym wzorem z krosna zostaje bez zmian. Widzisz to Ty i gracze, którzy też mają Hammer Client.';
+    if (kind === 'trident') return 'Tak wygląda trójząb w Twojej ręce – także przed rzutem. Na pasku i w ekwipunku zostaje zwykły. Widzisz to Ty i gracze, którzy też mają Hammer Client.';
+    if (kind === 'title') return 'Stoi nad Twoim nickiem. Widzisz go Ty (w widoku F5) i gracze, którzy też mają Hammer Client.';
+    if (kind === 'entrance') return 'Odpala się tam, gdzie stoisz, kiedy wchodzisz na serwer. Widzisz je Ty i gracze obok, którzy też mają Hammer Client.';
     if (kind === 'walk') return 'Tak chodzi i biega Twoja postać w grze. To tylko wygląd – prędkość i hitbox się nie zmieniają, a cios, łuk i tarcza wyglądają jak zawsze. Widzisz to Ty (w widoku F5) i gracze, którzy też mają Hammer Client.';
     if (kind === 'pose') return 'Tak stoi Twoja postać, kiedy nic nie robisz – z pierwszym krokiem albo ciosem poza znika. Widzisz ją Ty (w widoku F5) i gracze, którzy też mają Hammer Client.';
-    if (kind === 'spray') return 'Malujesz je w grze: spójrz na ścianę albo pod siebie i wciśnij V albo wybierz wzór z koła emotek (H, strona „Graffiti”). Widzisz je Ty i gracze, którzy też mają Hammer Client 3.0.3 albo nowszy – bloki na serwerze się nie zmieniają.';
-    if (kind === 'bow') return 'Tak wygląda łuk w Twojej ręce – także naciągnięty. Na pasku i w ekwipunku zostaje zwykły. Widzisz to Ty i gracze, którzy też mają Hammer Client 2.9 albo nowszy.';
+    if (kind === 'spray') return 'Malujesz je w grze: spójrz na ścianę albo pod siebie i wciśnij V albo wybierz wzór z koła emotek (H, strona „Graffiti”). Widzisz je Ty i gracze, którzy też mają Hammer Client – bloki na serwerze się nie zmieniają.';
+    if (kind === 'bow') return 'Tak wygląda łuk w Twojej ręce – także naciągnięty. Na pasku i w ekwipunku zostaje zwykły. Widzisz to Ty i gracze, którzy też mają Hammer Client.';
     return 'Rysuje to Hammer Client – widzisz to Ty i gracze, którzy też mają Hammer Client.';
   }
 
