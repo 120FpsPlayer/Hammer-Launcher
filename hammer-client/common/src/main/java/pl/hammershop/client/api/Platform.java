@@ -277,6 +277,11 @@ public interface Platform {
         return 0;
     }
 
+    /** How big the game's picture is, in real pixels, without the window's frame: { width, height }; null when nobody knows. */
+    default int[] pictureSize() {
+        return null;
+    }
+
     /** A quiet sound of ours: 0 = a warning (low durability, hunger …), 1 = the kitchen timer's bell, 2 = a ping. */
     default void softSound(int kind) {
         pingSound();

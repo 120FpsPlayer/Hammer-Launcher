@@ -481,6 +481,11 @@ public final class LegacyPlatform implements Platform, Game {
     }
 
     @Override
+    public int[] pictureSize() {
+        return new int[] {mc.width, mc.height};
+    }
+
+    @Override
     public boolean setImage(String name, int[] argb, int w, int h) {
         if (argb == null || w <= 0 || h <= 0 || argb.length < w * h) return false;
         try {

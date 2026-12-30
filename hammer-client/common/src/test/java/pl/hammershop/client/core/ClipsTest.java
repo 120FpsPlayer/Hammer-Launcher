@@ -84,6 +84,11 @@ class ClipsTest {
         press();
         assertEquals(Lang.t("clips.note.starting"), Clips.note());
         assertFalse(Files.exists(order), "nothing was asked for");
+        // the size of the picture is told by itself, with the order of before – never a new one
+        platform.picture = new int[] {1280, 720};
+        launcher("{\"v\":1,\"on\":true,\"seconds\":30,\"ready\":false,\"x\":1}");
+        assertEquals("{\"id\":0,\"why\":\"key\",\"w\":1280,\"h\":720}", Files.readString(order));
+        platform.picture = null;
         // rubbish in the file changes nothing and breaks nothing
         for (String text : new String[] {"{", "[]", "null", "{\"on\":{}}", "{\"done\":7}"}) launcher(text);
         // the launcher is closed: its file is gone

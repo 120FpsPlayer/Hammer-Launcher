@@ -52,7 +52,7 @@ function look(file) {
     for (let i = 0; i < 700 && !ready && child.exitCode === null; i += 1) await sleep(300);
     await sleep(4000);
     const out = path.join(OUT, `${MC}-${full ? 'pelny-ekran' : 'okno'}`);
-    const r = spawnSync(require(path.join(L, 'node_modules/electron')), [path.join(__dirname, 'check-clips.js')], { encoding: 'utf8', timeout: 150_000, env: { ...process.env, GAME_DIR: services.instances.dir(inst.id), MC, ASK: '1', KEEP_MS: '12000', CLIPS_OUT: out } });
+    const r = spawnSync(require(path.join(L, 'node_modules/electron')), [path.join(__dirname, 'check-clips.js')], { encoding: 'utf8', timeout: 150_000, env: { ...process.env, GAME_DIR: services.instances.dir(inst.id), MC, ASK: '1', ...(!full && MC !== '1.8.9' && { INNER: '1280x720' }), KEEP_MS: '12000', CLIPS_OUT: out } });
     console.log(`${r.stdout}\n${r.stderr}`.split('\n').filter((l) => l.trim() && !/ERROR:|WARNING:|OpenH264/.test(l)).join('\n'));
     const file = fs.existsSync(path.join(out, 'ostatni.txt')) ? fs.readFileSync(path.join(out, 'ostatni.txt'), 'utf8') : null;
     const seen = file ? look(file) : null;

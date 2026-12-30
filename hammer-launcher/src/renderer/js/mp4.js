@@ -133,5 +133,21 @@
     return join([type, index(start), u32(data + 8), text('mdat'), ...order.map(({ c }) => c.data)]);
   }
 
-  return { mp4, runs, lengths };
+  /**
+   * The part of the window's picture that is the game: Windows gives the window with its title bar and its thin edges. inner { w, h } is
+   * what the game says about itself; when that cannot be the inside of this window, the whole picture stays. Even numbers – the picture's
+   * colours are kept for pairs of pixels.
+   */
+  function crop(width, height, inner) {
+    const whole = { x: 0, y: 0, width, height, whole: true };
+    const [side, top] = [width - inner?.w, height - inner?.h];
+    if (!(side >= 0 && side <= 40 && top >= 0 && top <= 120) || (!side && !top)) return whole;
+    const edge = side >> 1; // left, right and below alike
+    const x = edge + (edge & 1);
+    const above = Math.max(0, top - edge);
+    const y = above + (above & 1);
+    return { x, y, width: (edge + inner.w - x) & ~1, height: (above + inner.h - y) & ~1, whole: false };
+  }
+
+  return { mp4, crop, runs, lengths };
 });

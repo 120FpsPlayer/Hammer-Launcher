@@ -46,6 +46,7 @@ public final class FakePlatform implements Platform, Game {
     public void softSound(int kind) { softSounds.add(kind); }
     /** The block looked at ({x, y, z}); null = none in reach. */
     public double[] aimed;
+    public int[] picture; // how big the game's picture is, null: nobody knows
     public boolean aimBlock(double[] out, double reach) {
         if (aimed == null) return false;
         System.arraycopy(aimed, 0, out, 0, 3);
@@ -179,6 +180,11 @@ public final class FakePlatform implements Platform, Game {
     /** What loadImage answers ({width, height}); null = no picture. The names asked for are kept in loaded. */
     public int[] imageSize = null;
     public final java.util.List<String> loaded = new java.util.ArrayList<>();
+
+    @Override
+    public int[] pictureSize() {
+        return picture;
+    }
 
     @Override
     public int[] loadImage(String name, Path file) {

@@ -2414,6 +2414,11 @@ public final class FabricPlatform implements Platform, Game {
     }
 
     @Override
+    public int[] pictureSize() {
+        return new int[] {mc.getWindow().getWidth(), mc.getWindow().getHeight()};
+    }
+
+    @Override
     public void softSound(int kind) {
         // 0 = a warning: one low, quiet note; 1 = the timer: a clear bell; 2 = a ping: a short bright drop
         var sound = kind == 1 ? SoundEvents.NOTE_BLOCK_BELL : kind == 2 ? SoundEvents.NOTE_BLOCK_PLING : SoundEvents.NOTE_BLOCK_BASS;

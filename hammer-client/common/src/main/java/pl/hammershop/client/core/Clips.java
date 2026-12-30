@@ -25,7 +25,7 @@ import java.nio.file.StandardCopyOption;
  *
  * <pre>
  * hammerclient-clips.json  (the launcher)  { on, seconds, ready, done { id, ok, seconds, error } }
- * hammerclient-clip.json   (the game)      { id, why: "key" | "kill" | "death" }
+ * hammerclient-clip.json   (the game)      { id, why: "key" | "kill" | "death", w, h } – w × h: the game's picture without the window's frame
  * </pre>
  *
  * When the player wants it, a player beaten or an own death asks by itself, a moment later – so the clip shows how it ended.
@@ -45,6 +45,9 @@ public final class Clips {
     private static int ticks;
     private static long asked; // the id of the order that waits for an answer, 0 = none
     private static long askedAt;
+    private static long lastId;
+    private static String lastWhy = "key";
+    private static int w, h; // the size the launcher knows
     private static long first, saveAt; // an event of the game that will become a clip
     private static String why = "";
     private static String note = "", icon = "";
@@ -90,21 +93,40 @@ public final class Clips {
         else if (!state.on()) say("clips.note.off", "info", false, now);
         else if (!state.ready()) say("clips.note.starting", "timer", false, now);
         else {
-            long id = Math.max(now, askedAt + 1);
-            JsonObject o = new JsonObject();
-            o.add("id", new JsonPrimitive(id));
-            o.add("why", new JsonPrimitive(reason));
-            Path file = Hammer.platform().configDir().resolve(ORDER), part = file.resolveSibling(ORDER + ".tmp");
-            try {
-                Files.write(part, o.toString().getBytes(StandardCharsets.UTF_8));
-                Files.move(part, file, StandardCopyOption.REPLACE_EXISTING);
-                asked = id;
+            lastId = Math.max(now, lastId + 1);
+            lastWhy = reason;
+            if (write()) {
+                asked = lastId;
                 askedAt = now;
                 say("clips.note.saving", "video", true, now);
-            } catch (IOException e) {
-                say("clips.note.failed", "error", false, now);
-            }
+            } else say("clips.note.failed", "error", false, now);
         }
+    }
+
+    /** The game's file: the last order (the launcher takes each once) and the size of the picture. */
+    private static boolean write() {
+        JsonObject o = new JsonObject();
+        o.add("id", new JsonPrimitive(lastId));
+        o.add("why", new JsonPrimitive(lastWhy));
+        o.add("w", new JsonPrimitive(w));
+        o.add("h", new JsonPrimitive(h));
+        Path file = Hammer.platform().configDir().resolve(ORDER), part = file.resolveSibling(ORDER + ".tmp");
+        try {
+            Files.write(part, o.toString().getBytes(StandardCharsets.UTF_8));
+            Files.move(part, file, StandardCopyOption.REPLACE_EXISTING);
+            return true;
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
+    /** The launcher records the window; told how big the picture in it is, it leaves the window's frame out. */
+    private static void size() {
+        int[] now = Hammer.platform().pictureSize();
+        if (now == null || now[0] < 1 || now[1] < 1 || now[0] == w && now[1] == h) return;
+        w = now[0];
+        h = now[1];
+        write();
     }
 
     private static void look(Path dir, long now) {
@@ -119,6 +141,7 @@ public final class Clips {
             read = text;
             take(text, now);
         }
+        if (state.on()) size();
         if (asked != 0 && now - askedAt > WAIT_MS) {
             asked = 0;
             say("clips.note.failed", "error", false, now);
@@ -180,7 +203,8 @@ public final class Clips {
     static void forget() {
         state = new State(false, false, false, 0);
         read = "";
-        asked = askedAt = first = saveAt = noteAt = 0;
+        asked = askedAt = lastId = first = saveAt = noteAt = 0;
+        w = h = 0;
         note = why = icon = "";
     }
 

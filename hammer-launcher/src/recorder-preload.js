@@ -1,9 +1,9 @@
 'use strict';
 
-/** The bridge of the hidden recording window („Klipy z gry” – renderer/recorder.html): three orders in, three answers out, nothing else. */
+/** The bridge of the hidden recording window („Klipy z gry” – renderer/recorder.html): four orders in, three answers out, nothing else. */
 const { contextBridge, ipcRenderer } = require('electron');
 
-const ORDERS = ['start', 'save', 'stop'];
+const ORDERS = ['start', 'size', 'save', 'stop'];
 const ANSWERS = ['ready', 'state', 'file'];
 
 contextBridge.exposeInMainWorld('hammerClips', {

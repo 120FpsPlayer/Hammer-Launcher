@@ -57,6 +57,9 @@ app.whenReady().then(async () => {
     const made = [];
     const clips = createClips({ recorder, folder: () => OUT, settings: () => ({ on: true, seconds: 15, quality: QUALITY, sound: true }), onClip: (c) => made.push(c), log: (l) => console.log('·', l) });
     clips.started('gra', game, VERSION);
+    // INNER=1280x720: what the game says about its picture (a Hammer Client that does not say it yet)
+    const [w, h] = (process.env.INNER || '').split('x').map(Number);
+    if (h) fs.writeFileSync(path.join(game, 'config', ORDER), JSON.stringify({ id: 0, why: 'key', w, h }));
     const state = () => JSON.parse(fs.readFileSync(path.join(game, 'config', STATE), 'utf8'));
     for (let i = 0; i < 100 && !state().ready; i++) await wait(200);
     if (!state().ready) throw new Error('nagrywanie się nie zaczęło');
@@ -64,7 +67,7 @@ app.whenReady().then(async () => {
     cpu();
     await wait(Number(process.env.KEEP_MS || 20_000));
     console.log('procesor:', Math.round(cpu()), '%');
-    if (!REAL || process.env.ASK) fs.writeFileSync(path.join(game, 'config', ORDER), JSON.stringify({ id: Date.now(), why: 'key' }));
+    if (!REAL || process.env.ASK) fs.writeFileSync(path.join(game, 'config', ORDER), JSON.stringify({ id: Date.now(), why: 'key', ...(h && { w, h }) }));
     else console.log('czekam na klawisz w grze');
     for (let i = 0; i < 300 && !made.length; i++) await wait(200);
     await wait(1500); // the note in the game

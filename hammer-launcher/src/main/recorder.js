@@ -4,7 +4,7 @@
  * The Electron side of „Klipy z gry” (clips.js decides, renderer/js/recorder.js records): one hidden window, made only while something is to be
  * recorded and gone right after – with the switch off there is nothing.
  *
- * createRecorder({ BrowserWindow, ipcMain, desktopCapturer, page, preload }) → { windows(), start(options), save(order), stop(), on(fn) }
+ * createRecorder({ BrowserWindow, ipcMain, desktopCapturer, page, preload }) → { windows(), start(options), size(inner), save(order), stop(), on(fn) }
  */
 function createRecorder({ BrowserWindow, ipcMain, desktopCapturer, page, preload, idleMs = 3000 }) {
   let win = null;
@@ -54,6 +54,7 @@ function createRecorder({ BrowserWindow, ipcMain, desktopCapturer, page, preload
       await open();
       send('start', options);
     },
+    size: (inner) => send('size', inner),
     save: (order) => send('save', order),
     stop() {
       send('stop', {});

@@ -10,7 +10,7 @@ const path = require('node:path');
 const { EventEmitter } = require('node:events');
 const { STATE, ORDER, QUALITY, cleanClips, gameWindow, clipName, createClips, listClips, clipPath } = require('../src/main/clips');
 const { createRecorder } = require('../src/main/recorder');
-const { mp4 } = require('../src/renderer/js/mp4');
+const { mp4, crop } = require('../src/renderer/js/mp4');
 
 const tick = () => new Promise((r) => setImmediate(r));
 const temp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'hammer-klipy-test-'));
@@ -37,7 +37,7 @@ function world(options = {}) {
   let hear = null;
   let t = 1_798_650_000_000;
   let windows = [{ id: 'window:5', name: 'Minecraft 1.21.4' }];
-  const recorder = { windows: async () => windows, start: (o) => calls.push(['start', o]), save: (o) => calls.push(['save', o]), stop: () => calls.push(['stop']), on: (fn) => (hear = fn) };
+  const recorder = { windows: async () => windows, start: (o) => calls.push(['start', o]), save: (o) => calls.push(['save', o]), stop: () => calls.push(['stop']), size: (s) => calls.push(['size', s]), on: (fn) => (hear = fn) };
   const settings = { on: true, seconds: 30, quality: 'normal', sound: true, ...options };
   const made = [];
   const clips = createClips({ recorder, folder: () => out, settings: () => settings, onClip: (c) => made.push(c), now: () => t, setTimer: () => ({ unref() {} }), clearTimer: () => {} });
@@ -65,6 +65,9 @@ test('a game starts: its window is recorded, the key makes a file, the game is t
   w.windows([]); // the game has no window yet
   await w.look();
   assert.equal(w.calls.length, 0);
+  assert.equal(w.clips.status().error, null);
+  await w.look(95_000);
+  assert.match(w.clips.status().error, /nie widzę okna gry/);
   w.windows([{ id: 'window:5', name: 'Minecraft 1.21.4' }]);
   await w.look();
   assert.deepEqual(w.calls, [['start', { source: 'window:5', seconds: 30, sound: true, ...QUALITY.normal }]]);
@@ -212,6 +215,37 @@ test('the hidden window: made once, only its own page is heard, gone a moment af
   assert.equal(heard.at(-1)[1].on, false);
   await r.start({});
   assert.equal(made.length, 3);
+});
+
+test('the frame of the window is cut off, whatever stands around it', () => {
+  assert.deepEqual(crop(1282, 752, { w: 1280, h: 720 }), { x: 2, y: 32, width: 1278, height: 718, whole: false }, 'as on Windows: a title bar of 31, edges of 1');
+  assert.equal(crop(1920, 1080, { w: 1920, h: 1080 }).whole, true, 'full screen');
+  for (const inner of [undefined, {}, { w: 1280, h: 1080 }, { w: 1922, h: 1080 }, { w: 960, h: 540 }]) assert.equal(crop(1920, 1080, inner).whole, true, JSON.stringify(inner));
+  for (let side = 0; side < 20; side += 1) {
+    for (let top = side; top < 60; top += 1) {
+      const c = crop(1280 + side, 720 + top, { w: 1280, h: 720 });
+      if (c.whole) continue;
+      assert.ok(![c.x, c.y, c.width, c.height].some((n) => n % 2) && c.x + c.width <= 1280 + side && c.y + c.height <= 720 + top, `${side} × ${top}`);
+      assert.ok(c.x >= side >> 1 && c.y >= top - (side >> 1) && c.width >= 1277 && c.height >= 717);
+    }
+  }
+});
+
+test('the game tells how big its picture is: at the start and when the window changes, without asking for a clip', async () => {
+  const w = world();
+  w.clips.started('a', w.dir, '1.21.4');
+  fs.writeFileSync(w.file(ORDER), JSON.stringify({ id: 0, why: 'key', w: 1280, h: 720 }));
+  await w.look(); // reads the size after looking for the window
+  await w.look();
+  assert.equal(w.state().done, undefined, 'and no answer to a question nobody asked');
+  w.say('state', { on: true, width: 1, height: 1 });
+  fs.writeFileSync(w.file(ORDER), JSON.stringify({ id: 0, why: 'key', w: 1600, h: 900 }));
+  await w.look();
+  assert.deepEqual(w.calls.filter((c) => c[0] !== 'start').at(-1), ['size', { w: 1600, h: 900 }]);
+  assert.ok(!w.calls.some((c) => c[0] === 'save'), 'nobody asked for a clip');
+  w.clips.changed();
+  await w.look();
+  assert.deepEqual(w.calls.at(-1)[1].inner, { w: 1600, h: 900 }, 'the next recording knows it from the start');
 });
 
 /* ── the MP4 ── */

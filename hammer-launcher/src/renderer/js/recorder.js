@@ -8,6 +8,7 @@
  * player asks; then the kept pieces go into an MP4 (js/mp4.js) without being encoded again.
  *
  *   start { source, seconds, fps, height, bitrate, sound }  → 'state' { on, width, height, hardware, sound } | 'state' { on: false, error }
+ *   size  { w, h }                                         the game's picture inside its window: the window's frame is cut off
  *   save  { id, seconds }                                   → 'file' { id, bytes, seconds, width, height, sound } | 'file' { id, error }
  *   stop
  *
@@ -84,12 +85,13 @@
         frame.close(); // more pictures than wanted
         continue;
       }
-      const now = `${frame.displayWidth}x${frame.displayHeight}`;
+      const part = window.HS_MP4.crop(frame.displayWidth, frame.displayHeight, r.inner);
+      const now = `${frame.displayWidth}x${frame.displayHeight} ${part.width}x${part.height}`;
       if (now !== size) {
         // another size (the first picture, a resized window, full screen): one file holds one size, so it starts anew
         size = now;
-        const scale = Math.min(1, r.height / frame.displayHeight, (r.height * 32) / 9 / frame.displayWidth);
-        const [width, height] = [even(frame.displayWidth * scale), even(frame.displayHeight * scale)];
+        const scale = Math.min(1, r.height / part.height, (r.height * 32) / 9 / part.width);
+        const [width, height] = [even(part.width * scale), even(part.height * scale)];
         const c = width >= 128 && height >= 128 ? await config(width, height, r) : null;
         if (rec !== r) return frame.close();
         if (!c) {
@@ -130,7 +132,7 @@
       const keyFrame = time - lastKey >= KEY_US;
       if (keyFrame) lastKey = time;
       last = time;
-      const mineTime = new VideoFrame(frame, { timestamp: Math.round(time) });
+      const mineTime = new VideoFrame(frame, part.whole ? { timestamp: Math.round(time) } : { timestamp: Math.round(time), visibleRect: { x: part.x, y: part.y, width: part.width, height: part.height } });
       encoder.encode(mineTime, { keyFrame });
       mineTime.close();
       frame.close();
@@ -232,6 +234,7 @@
   }
 
   bridge.on('start', start);
+  bridge.on('size', (inner) => rec && (rec.inner = inner));
   bridge.on('save', save);
   bridge.on('stop', stop);
   bridge.send('ready', {});

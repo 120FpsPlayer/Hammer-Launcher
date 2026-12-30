@@ -12,7 +12,7 @@
  * keeps the folder. The game and the launcher speak with small files in the instance's config folder:
  *
  *   hammerclient-clips.json      (the launcher)  { v: 1, on, seconds, ready, at, done?: { id, ok, seconds, error } } – while a game runs
- *   hammerclient-clip.json       (the game)      { id, why: 'key' | 'kill' | 'death' } – „save it now”
+ *   hammerclient-clip.json       (the game)      { id, why: 'key' | 'kill' | 'death', w, h } – „save it now”; w × h: the picture without the window's frame
  */
 
 const fs = require('node:fs');
@@ -35,6 +35,7 @@ const LOOK_MS = 400;
 const FIND_MS = 2000; // how often the game's window is looked for
 const AGAIN_MS = 15_000; // after a recording that broke
 const TRIES = 4;
+const LOST_MS = 90_000; // a game that has no window of that name for so long: Ustawienia say it
 const WAIT_MS = 30_000; // the longest a clip may take to be put together
 const NAME = /^[^\\/:*?"<>|]+\.mp4$/i;
 
@@ -66,11 +67,11 @@ const clipName = (ms) => {
 };
 
 /**
- * recorder: { windows() → [{ id, name }], start(options), save({ id, seconds }), stop(), on(fn: ('state' | 'file', payload)) }
+ * recorder: { windows() → [{ id, name }], start(options), size({ w, h }), save({ id, seconds }), stop(), on(fn: ('state' | 'file', payload)) }
  * folder(): where the videos go; onClip({ file, … } | { error }): a clip was made (or not) – the launcher's note.
  */
 function createClips({ recorder, folder, settings, onClip = () => {}, now = Date.now, log = () => {}, setTimer = setInterval, clearTimer = clearInterval }) {
-  const games = new Map(); // instance id → { dir, version, seen (the last order's id) }
+  const games = new Map(); // instance id → { dir, version, seen (the last order's id), since }
   let timer = null;
   let live = null; // { id (instance), ready, since }
   let lookAt = 0;
@@ -111,10 +112,12 @@ function createClips({ recorder, folder, settings, onClip = () => {}, now = Date
     lookAt = now() + FIND_MS;
     try {
       const found = gameWindow(await recorder.windows(), game.version);
+      if (!found && now() - game.since > LOST_MS) broke = 'nie widzę okna gry – jakiś mod mógł zmienić jego nazwę.';
       if (!found || live || !games.has(id) || !options().on) return;
+      broke = null;
       const o = options();
       live = { id, ready: false, since: now() };
-      recorder.start({ source: found.id, seconds: o.seconds, sound: o.sound, ...QUALITY[o.quality] });
+      recorder.start({ source: found.id, seconds: o.seconds, sound: o.sound, ...QUALITY[o.quality], ...(game.inner && { inner: game.inner }) });
     } catch (err) {
       log(`klipy: ${err.message}`);
     } finally {
@@ -130,7 +133,12 @@ function createClips({ recorder, folder, settings, onClip = () => {}, now = Date
     } catch {
       return; // none, or half-written
     }
-    if (!Number.isSafeInteger(raw?.id) || raw.id === game.seen || !WHY.includes(raw.why)) return;
+    const [w, h] = [raw?.w, raw?.h];
+    if (Number.isInteger(w) && Number.isInteger(h) && w > 0 && h > 0 && (w !== game.inner?.w || h !== game.inner?.h)) {
+      game.inner = { w, h };
+      if (live?.id === id) recorder.size(game.inner);
+    }
+    if (!(Number.isSafeInteger(raw?.id) && raw.id > 0) || raw.id === game.seen || !WHY.includes(raw.why)) return;
     game.seen = raw.id;
     const no = (error) => {
       game.done = { id: raw.id, ok: false, error };
@@ -211,7 +219,7 @@ function createClips({ recorder, folder, settings, onClip = () => {}, now = Date
       } catch {
         // none
       }
-      games.set(id, { dir, version, seen, done: null, text: null });
+      games.set(id, { dir, version, seen, done: null, text: null, since: now() });
       tries = 0;
       lookAt = 0;
       write(id);

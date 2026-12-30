@@ -48,7 +48,7 @@ jobs:
         if: matrix.mc == '1.21.4'
         shell: bash
         run: |
-          CLIPS_OUT="$RUNNER_TEMP\\klipy\\probka" TONE=1 KEEP_MS=17000 hammer-launcher/node_modules/electron/dist/electron.exe .github/clips/check-clips.js 2>&1 | grep -v "ERROR:\|WARNING:"
+          CLIPS_OUT="$RUNNER_TEMP\\klipy\\probka" TONE=1 KEEP_MS=17000 "$(node -p "require('./hammer-launcher/node_modules/electron')")" .github/clips/check-clips.js 2>&1 | grep -v "ERROR:\|WARNING:"
           ffmpeg -hide_banner -nostdin -v error -i "$(cat "$RUNNER_TEMP/klipy/probka/ostatni.txt")" -f null - && ffprobe -v error -show_entries stream=codec_name,width,height,duration,nb_frames,channels -of default=nw=1 "$(cat "$RUNNER_TEMP/klipy/probka/ostatni.txt")"
       - name: Hammer Client (ostatnia udana budowa)
         if: always()
@@ -69,6 +69,15 @@ jobs:
         env:
           MC: ${{ matrix.mc }}
           GALLIUM_DRIVER: llvmpipe
+      - name: Klatki (JPEG w base64 – żeby dało się je obejrzeć z logu)
+        if: always()
+        shell: bash
+        run: |
+          for f in $(cd "$RUNNER_TEMP/klipy" && ls -d *); do
+            F="$(cat "$RUNNER_TEMP/klipy/$f/ostatni.txt")" || continue
+            ffmpeg -hide_banner -nostdin -v error -y -ss 5 -i "$F" -frames:v 1 -vf "scale=640:-2" -q:v 8 "$RUNNER_TEMP/k.jpg"
+            echo "KLATKA $f $(base64 -w0 "$RUNNER_TEMP/k.jpg")"
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
