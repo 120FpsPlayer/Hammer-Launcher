@@ -273,3 +273,18 @@ test('Pingi and „Wygląd menu w grze”: the site, the help and the privacy pa
   assert.ok(help.includes(`„${lang['hammerclient.module.pings']}”`));
   assert.ok(page.includes(`<b>${lang['hammerclient.module.colorsaturation']}</b>`));
 });
+
+test('Klipy z gry: the pages say the key, the lengths, the switch and the folder as the game and the launcher have them', () => {
+  const read = (...f) => fs.readFileSync(path.join(__dirname, '..', ...f), 'utf8').replace(/&nbsp;/g, ' ');
+  const { SECONDS, DEFAULTS, QUALITY } = require('../../hammer-launcher/src/main/clips');
+  const [page, help] = [read('web', 'pages', 'funkcje.html'), read('web', 'pages', 'pomoc.html')];
+  assert.match(read('..', 'hammer-client', 'common', 'src', 'main', 'java', 'pl', 'hammershop', 'client', 'api', 'Keys.java'), /CLIP\("clip", 297\)/, 'the key is F8');
+  assert.match(page, /Wciśnij <b>F8<\/b>/);
+  assert.match(help, /wciśnij <b>F8<\/b>/);
+  assert.ok(page.includes(`Od ${SECONDS[0]} do ${SECONDS.at(-1)} sekund, do ${QUALITY.high.height}p i ${QUALITY.high.fps} klatek`));
+  assert.equal(DEFAULTS.on, false, '„wyłączone, dopóki sam ich nie włączysz”');
+  const settings = `${read('..', 'hammer-launcher', 'src', 'renderer', 'views', 'settings.js')}${read('..', 'hammer-launcher', 'src', 'renderer', 'views', 'clips.js')}`;
+  for (const name of ['Klipy z gry', 'Dźwięk w klipach']) assert.ok(settings.includes(`'${name}'`) && help.includes(`„${name}”`), name);
+  assert.ok(help.includes('Filmy → Hammer Klipy') && read('..', 'hammer-launcher', 'src', 'main', 'main.js').includes("app.getPath('videos'), 'Hammer Klipy'"));
+  assert.match(read('web', 'pages', 'prywatnosc.html'), /<b>Klipy z gry<\/b>/);
+});

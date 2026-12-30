@@ -63,6 +63,12 @@ app.whenReady().then(async () => {
     const state = () => JSON.parse(fs.readFileSync(path.join(game, 'config', STATE), 'utf8'));
     for (let i = 0; i < 100 && !state().ready; i++) await wait(200);
     if (!state().ready) throw new Error('nagrywanie się nie zaczęło');
+    if (process.env.TONE) {
+      // (the recorder began before its page had the tone: once more, in the same window)
+      await wait(1500);
+      clips.changed();
+      for (let i = 0; i < 100 && !state().ready; i++) await wait(200);
+    }
     const cpu = () => app.getAppMetrics().reduce((n, m) => n + m.cpu.percentCPUUsage, 0);
     cpu();
     await wait(Number(process.env.KEEP_MS || 20_000));
