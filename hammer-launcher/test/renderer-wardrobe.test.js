@@ -498,7 +498,7 @@ ui('Szafa → Efekty: what is picked is seen on the big figure – „Energia”
     await page.locator(thing('entrance/entrance_beam')).click();
     await page.mouse.move(300, 400);
     await until(() => [...document.querySelector('.wd-figure').children].map((c) => c.className.split(' ').slice(0, 2).join(' ')).join('|') === 'wd-show|ent-stage back|fig3 drag|ent-stage front');
-    assert.ok(await page.evaluate(() => [...document.querySelectorAll('.ent-stage img')].every((i) => i.naturalWidth === 640 && i.src.includes('entrance_beam'))));
+    await until(() => [...document.querySelectorAll('.ent-stage img')].every((i) => i.naturalWidth === 640 && i.src.includes('entrance_beam'))); // (the pictures take a moment to load)
     // another place: it goes
     await page.locator('.wd-tab[data-tab="extras"]').click();
     await until(() => !document.querySelector('.ent-stage'));

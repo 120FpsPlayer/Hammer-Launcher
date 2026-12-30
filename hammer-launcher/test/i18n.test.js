@@ -262,7 +262,10 @@ test('a text that reads differently in another place has a context', () => {
 
 test('the capes of Hammer+ are called in the dictionary what capes.json calls them in English', () => {
   const capes = JSON.parse(fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'assets', 'capes', 'capes.json'), 'utf8'));
-  for (const cape of capes) assert.equal(en.t(cape.name), cape.nameEn, cape.id);
+  for (const cape of capes) {
+    assert.equal(en.t(cape.name), cape.nameEn, cape.id);
+    if (!cape.season) assert.equal(en.t(`Peleryna ${cape.name}`), `${cape.nameEn} cape`, `${cape.id} – a name of two words stands in the rule „Peleryna (…)” of en.json`);
+  }
 });
 
 test('the item skins are called in the dictionary what itemskins.json calls them in English', () => {

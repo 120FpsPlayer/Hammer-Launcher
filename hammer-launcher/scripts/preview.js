@@ -24,6 +24,14 @@ const PAGE = `file://${path.join(__dirname, '..', 'src', 'renderer', 'index.html
 // The capes the launcher really has: the mock lists them, the checks below count them.
 const CAPE_LIST = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'assets', 'capes', 'capes.json'), 'utf8'));
 const PAID_CAPES = CAPE_LIST.filter((c) => !c.free && !c.season).length;
+// … and how much of everything else the Sklep sells: [kind of the shelf → things], from the same lists the launcher reads.
+const listOf = (...p) => JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'assets', ...p), 'utf8'));
+const COSMETIC_LIST = listOf('cosmetics', 'cosmetics.json').filter((c) => !c.season);
+const ITEM_LIST = listOf('itemskins', 'itemskins.json').items.filter((c) => !c.season);
+const SPRAY_LIST = listOf('styles', 'styles.json').sprays.filter((c) => !c.season);
+const PAID_EMOTES = require('../src/main/plusset').EMOTES.length;
+const FREE_EMOTES = 4;
+const sold = (...slots) => COSMETIC_LIST.filter((c) => slots.includes(c.slot)).length;
 
 /* Runs inside the page before the app scripts: a believable fake launcher. */
 function mock() {
@@ -2828,16 +2836,16 @@ async function main() {
   await wardrobe('extras', 'wings');
   await shot('48b-szafa-dodatki-bez-hammerplus');
   await small('48b2-szafa-dodatki-bez-hammerplus-male-okno', () => fits('Szafa → Dodatki, małe okno'));
-  // Przedmioty: the six items one at a time, thirty-six skins with a price; a locked one in the Sklep's window – in the figure's hand.
+  // Przedmioty: the six items one at a time, every skin with a price; a locked one in the Sklep's window – in the figure's hand.
   let lockedItems = 0;
   for (const slot of ['sword', 'pickaxe', 'bow', 'shield', 'axe', 'trident']) {
     await wardrobe('items', slot);
     await count('.wd-tile.on', 1);
     lockedItems += await page.locator('.wd-tile.locked').count();
   }
-  if (lockedItems !== 36) errors.push(`Szafa → Przedmioty bez Hammer+: ${lockedItems} zamkniętych kafelków zamiast 36`);
+  if (lockedItems !== ITEM_LIST.length) errors.push(`Szafa → Przedmioty bez Hammer+: ${lockedItems} zamkniętych kafelków zamiast ${ITEM_LIST.length}`);
   await wardrobe('items', 'sword');
-  await count('.wd-tile .isk-pic.moving', 2); // the fire and the cosmic sword move
+  await count('.wd-tile .isk-pic.moving', ITEM_LIST.filter((c) => c.slot === 'sword' && c.frames > 1).length);
   await shot('48b4-szafa-przedmioty-bez-hammerplus');
   await fits('Szafa → Przedmioty');
   await page.locator(thing('sword/sword_fire')).click();
@@ -2929,17 +2937,17 @@ async function main() {
     await fits(`Szafa → Styl → ${slot}`);
   }
   await small('48b10b-szafa-styl-male-okno', () => fits('Szafa → Styl, małe okno'));
-  // … 24 graffiti (four are free) and the emotes.
+  // … the graffiti (four are free) and the emotes.
   await wardrobe('styles', 'spray');
-  await count('.wd-tile.k-spray', 24);
+  await count('.wd-tile.k-spray', SPRAY_LIST.length);
   await count('.wd-tile.k-spray:not(.locked)', 4);
   await shot('48b11-szafa-styl-graffiti');
-  // Emotki: four free ones (the high five is played by two), the other twenty-three with a price; every one shows its figure.
+  // Emotki: four free ones (the high five is played by two), the others with a price; every one shows its figure.
   await wardrobe('styles', 'emote');
-  await count('.wd-tile.k-emote', 27);
-  await count('.wd-tile.k-emote.locked', 23);
+  await count('.wd-tile.k-emote', PAID_EMOTES + FREE_EMOTES);
+  await count('.wd-tile.k-emote.locked', PAID_EMOTES);
   await count('.wd-tile.k-emote .wd-duo', 3);
-  await page.waitForFunction(() => document.querySelectorAll('.wd-tile .hemote-ico.has-fig canvas.emote-still').length === 27, null, { timeout: 30000 }).catch(() => errors.push('Szafa → Emotki: nie każda emotka ma figurkę'));
+  await page.waitForFunction((n) => document.querySelectorAll('.wd-tile .hemote-ico.has-fig canvas.emote-still').length === n, PAID_EMOTES + FREE_EMOTES, { timeout: 30000 }).catch(() => errors.push('Szafa → Emotki: nie każda emotka ma figurkę'));
   await shot('48b3-szafa-emotki-bez-hammerplus');
   await page.locator(thing('emote/shrug')).click();
   await page.waitForSelector('.modal .emote-view .shop-stage.live .emote-canvas', { timeout: 30000 }).catch(() => errors.push('Szafa → Emotki: emotka nie gra w oknie'));
@@ -2995,10 +3003,10 @@ async function main() {
   await small('48g2-sklep-male-okno', () => fits('Sklep, małe okno'));
   await page.locator('.shop-all').click();
   await page.waitForTimeout(500);
-  await count('.shop-tab', 17); // „Wszystko” and the 16 shelves – no sky shelf (skies are not sold)
+  await count('.shop-tab', 18); // „Wszystko”, „Nowe rzeczy” and the 16 shelves – no sky shelf (skies are not sold)
   await shot('48h-katalog');
   await small('48h0-katalog-male-okno', () => fits('Katalog, małe okno'));
-  for (const [tab, n] of [['clothes', 64], ['cape', PAID_CAPES + 2], ['wings', 15], ['halo', 12], ['hat', 32], ['gear', 36], ['pet', 25], ['aura', 12], ['trail', 16], ['title', 20], ['entrance', 12], ['moves', 18], ['spray', 20], ['items', 36], ['emote', 23]]) {
+  for (const [tab, n] of [['clothes', sold('shirt', 'pants', 'shoes', 'hands')], ['cape', PAID_CAPES + 2], ['wings', sold('wings')], ['halo', sold('halo')], ['hat', sold('hat')], ['gear', sold('face', 'neck', 'back')], ['pet', sold('pet')], ['aura', sold('aura')], ['trail', sold('trail')], ['title', 20], ['entrance', 12], ['moves', 18], ['spray', SPRAY_LIST.filter((c) => !c.free).length], ['items', ITEM_LIST.length], ['emote', PAID_EMOTES]]) {
     await page.locator(`.shop-tab[data-tab="${tab}"]`).click();
     await page.waitForTimeout(150);
     await page.locator('.shop-scroll').evaluate((el) => ((el.scrollTop = el.scrollHeight), new Promise((r) => setTimeout(r, 120))));
@@ -3024,7 +3032,7 @@ async function main() {
   await page.locator('.shop-tab[data-tab="emote"]').click();
   // Emotki in the Sklep: every tile shows the emote on the player's own skin; its window plays it in a loop – a duo
   // emote together with Hammer Bot, with „Ty” and „Hammer Bot” under the two.
-  await page.waitForFunction(() => document.querySelectorAll('.shop-item .shop-emote.has-fig canvas.emote-still').length === 23, null, { timeout: 30000 }).catch(() => errors.push('Sklep → Emotki: nie każda emotka ma figurkę'));
+  await page.waitForFunction((n) => document.querySelectorAll('.shop-item .shop-emote.has-fig canvas.emote-still').length === n, PAID_EMOTES, { timeout: 30000 }).catch(() => errors.push('Sklep → Emotki: nie każda emotka ma figurkę'));
   await page.locator('.shop-item[data-key="emote/jacks"]').click();
   await page.waitForSelector('.modal .shop-stage.live .emote-canvas', { timeout: 30000 }).catch(() => errors.push('Sklep: emotka nie gra w oknie'));
   await page.waitForTimeout(1300);
