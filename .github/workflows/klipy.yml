@@ -1,0 +1,77 @@
+name: Klipy z gry (Windows)
+
+# Does „Klipy z gry” really record on Windows – a window of our own with a tone, then the real game in a window and in full screen
+# (.github/clips)? On its own, not a part of the installer's build. The videos are kept for a day to be looked at.
+on:
+  push:
+    paths:
+      - '.github/clips/**'
+      - '.github/workflows/klipy.yml'
+      - 'hammer-launcher/src/main/clips.js'
+      - 'hammer-launcher/src/main/recorder.js'
+      - 'hammer-launcher/src/renderer/js/recorder.js'
+      - 'hammer-launcher/src/renderer/js/mp4.js'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: klipy-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  record:
+    name: Nagrywanie (${{ matrix.mc }})
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        mc: ['1.21.4', '26.4.1', '1.8.9']
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: hammer-launcher/package-lock.json
+      - run: npm ci
+        working-directory: hammer-launcher
+      - name: ffmpeg
+        shell: bash
+        run: ffmpeg -version | head -1 || choco install ffmpeg -y --no-progress | tail -3
+      - name: Okno z obrazem i dźwiękiem
+        if: matrix.mc == '1.21.4'
+        shell: bash
+        run: |
+          CLIPS_OUT="$RUNNER_TEMP\\klipy\\probka" TONE=1 KEEP_MS=17000 hammer-launcher/node_modules/electron/dist/electron.exe .github/clips/check-clips.js 2>&1 | grep -v "ERROR:\|WARNING:"
+          ffmpeg -hide_banner -nostdin -v error -i "$(cat "$RUNNER_TEMP/klipy/probka/ostatni.txt")" -f null - && ffprobe -v error -show_entries stream=codec_name,width,height,duration,nb_frames,channels -of default=nw=1 "$(cat "$RUNNER_TEMP/klipy/probka/ostatni.txt")"
+      - name: Hammer Client (ostatnia udana budowa)
+        if: always()
+        shell: bash
+        run: |
+          RUN=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/hammer-launcher.yml/runs?branch=$GITHUB_REF_NAME&status=success&per_page=1" --jq '.workflow_runs[0].id')
+          gh run download "$RUN" -n hammer-client -D hammer-launcher/resources/hammer-client
+      - name: Mesa (OpenGL bez karty graficznej)
+        if: always()
+        shell: bash
+        run: |
+          gh release download -R pal1000/mesa-dist-win -p '*-release-msvc.7z' -D mesa-dl
+          7z x mesa-dl/*.7z -omesa x64/ -y > /dev/null
+      - name: Prawdziwa gra – okno i pełny ekran
+        if: always()
+        shell: bash
+        run: MESA="$(cygpath -w "$PWD/mesa/x64")" CLIPS_OUT="$RUNNER_TEMP\\klipy" node .github/clips/check-game.js
+        env:
+          MC: ${{ matrix.mc }}
+          GALLIUM_DRIVER: llvmpipe
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: klipy-${{ matrix.mc }}
+          path: ${{ runner.temp }}/klipy
+          retention-days: 1
