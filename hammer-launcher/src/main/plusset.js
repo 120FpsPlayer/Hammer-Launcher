@@ -16,9 +16,9 @@
  * account's items (GET /api/launcher/items → `plusSet`, codeitems.js keeps it). DEFAULT_PLUS_SET – every thing of the
  * launcher's own lists that is for sale, without the titles – is for a start before the website ever answered.
  *
- * Skies are no thing of the Sklep (the owner, 18 December: „niebo to jest część klienta, a nie kosmetyków”): Hammer+
- * gives every sky of the „Niebo” module (PLUS_SKIES – the skies after Hammer Client's free ones, Skies.java), whatever
- * the website's set says, so the game shows them all as Hammer+'s; a sky bought before stays in `unlocked`.
+ * Skies are no thing of the Sklep (the owner, 18 December: „niebo to jest część klienta, a nie kosmetyków”);
+ * since Hammer Client 3.0.5 every one is free for everybody (30 December). PLUS_SKIES – those that needed Hammer+ before – still go
+ * into the game's file, for an older Hammer Client somebody may have there.
  *
  * Shape: the `unlocked` shape of Hammer Client – one list per LISTS below – and the launcher writes it into the game's file
  * as `plusSet` (hammerclient.js), so Hammer Client shows these as Hammer+'s and the rest as the Sklep's.
@@ -40,7 +40,7 @@ const STYLE_SLOTS = Object.freeze(['title', 'entrance', 'walk', 'pose']);
 const LISTS = Object.freeze(['capes', 'wings', 'halo', 'hat', 'pet', 'trail', 'emotes', 'skies', ...ITEM_SKIN_SLOTS, ...STYLE_SLOTS, 'spray', ...WARDROBE_SLOTS]);
 /** The lists that came after 2.0.1: a website from before them names none – the default set of that kind holds until it does. */
 const LATER_LISTS = Object.freeze(['shield', 'axe', 'trident', ...STYLE_SLOTS, 'spray', ...WARDROBE_SLOTS]);
-/** Every sky of Hammer Client's „Niebo” after its free ones, in the mod's order – all of them come with Hammer+. */
+/** The skies of Hammer Client's „Niebo” that needed Hammer+ before 3.0.5, in the mod's order. */
 const PLUS_SKIES = Object.freeze([
   'sky_space', 'sky_blackhole', 'sky_eclipse', 'sky_retro', 'sky_nebula', 'sky_bloodmoon', 'sky_golden', 'sky_dawn', 'sky_pastel', 'sky_icy', 'sky_storm',
   'sky_toxic', 'sky_ocean', 'sky_alien', 'sky_rainbow', 'sky_cherry', 'sky_amethyst', 'sky_neon', 'sky_ringworld', 'sky_moonrise', 'sky_comet', 'sky_violet',

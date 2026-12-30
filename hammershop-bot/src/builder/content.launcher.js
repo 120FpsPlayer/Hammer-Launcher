@@ -191,7 +191,7 @@ function plus(x) {
   c.addTextDisplayComponents(
     text(
       `### ${x.E('sparkles')} Co dostajesz od razu\n` +
-        `> ${x.E('crown')} **Cała szafa ze Sklepu** – peleryny (też ruchome), ubrania, skrzydła, aureole, aury, czapki, zwierzaki, smugi, emotki, wejścia z efektem, chód i pozy, graffiti i skórki przedmiotów – nosisz wszystko, dopóki Hammer+ działa, a do tego masz wszystkie nieba w grze (osobno są tylko tytuły, edycje limitowane i rzeczy na kod)\n` +
+        `> ${x.E('crown')} **Cała szafa ze Sklepu** – peleryny (też ruchome), ubrania, skrzydła, aureole, aury, czapki, zwierzaki, smugi, emotki, wejścia z efektem, chód i pozy, graffiti i skórki przedmiotów – nosisz wszystko, dopóki Hammer+ działa (osobno są tylko tytuły, edycje limitowane i rzeczy na kod)\n` +
         `> ${x.E('trophy')} **Złota ścieżka w Sezonie** – co miesiąc 30 poziomów za samo granie, nagroda na każdym i więcej XP; co odbierzesz, zostaje na zawsze\n` +
         `> ${x.E('mlotek')} **10 młotków codziennie** za darmo i **50% taniej w Sklepie** – co kupisz za młotki, zostaje na zawsze, także bez Hammer+\n` +
         `> ${x.E('brush')} Motywy launchera z ruchomym tłem (np. Nether i End), własne kolory i tła, własne tło menu w grze\n` +
@@ -659,7 +659,7 @@ function client(x) {
         `> ${x.E('music')} **Co teraz gra** i duże **słowa piosenki**, które świecą razem z muzyką\n` +
         `### ${x.E('moon')} Zakładka „Świat” – tylko u Ciebie\n` +
         `> ${x.E('sparkles')} **Klimaty** – dziesięć gotowych nastrojów świata (np. Cyber, Sakura, Kosmos): niebo, mgła, drobinki i kolory jednym kliknięciem\n` +
-        `> ${x.E('sun')} **Niebo** – 28 nieb z pełnymi ustawieniami: kolory, warstwy, obiekt na niebie i jakość\n` +
+        `> ${x.E('sun')} **Niebo** – 28 nieb, wszystkie za darmo, z pełnymi ustawieniami: kolory, warstwy, obiekt na niebie i jakość\n` +
         `> ${x.E('cloud')} **Mokry świat**, chmury, mgła, własna pogoda i pora dnia – także „jak na zegarku”\n` +
         `> ${x.E('sparkles')} Cząsteczki otoczenia, efekty na niebie, fala przy lądowaniu, animacje bloków, ślady stóp, oddech na mrozie i **Filtr kolorów**\n` +
         `### ${x.E('flame')} Efekty i wydajność\n` +

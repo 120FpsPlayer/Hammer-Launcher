@@ -66,7 +66,6 @@ class MoodsTest {
         @Override
         public boolean locked(String module, String key, String option) {
             if (plus) return false;
-            if (key.equals("sky")) return Skies.index(option) >= Skies.FREE;
             if (key.equals("amb_kind")) return Arrays.asList(AmbientParticles.MODES).indexOf(option) >= AmbientParticles.FREE;
             return false;
         }
@@ -143,27 +142,22 @@ class MoodsTest {
     }
 
     @Test
-    void hammerPlusSkiesAndParticlesStayHammerPlus() {
+    void everybodyGetsTheMoodsOwnSkyAndOnlyParticlesStayHammerPlus() {
         Fake free = player(), plus = player();
         plus.plus = true;
-        int plusSkies = 0;
         for (int i = 0; i < Moods.ALL.length; i++) {
             Moods.apply(free, i);
             Moods.apply(plus, i);
             String sky = (String) free.values.get("sky").get("sky"), own = (String) plus.values.get("sky").get("sky");
-            assertTrue(Skies.index(sky) >= 0 && Skies.index(sky) < Skies.FREE, Moods.IDS[i] + " without Hammer+: a free sky, got " + sky);
-            assertEquals(Moods.ALL[i].value("sky", "sky"), own, "with Hammer+: the mood's own sky");
-            if (Skies.index(own) >= Skies.FREE) {
-                plusSkies++;
-                assertTrue(!sky.equals(own));
-            } else assertNull(free.values.get("sky").get("palette"), "a free sky needs no palette to stand in");
+            assertTrue(Skies.index(sky) >= 0, sky);
+            assertEquals(Moods.ALL[i].value("sky", "sky"), sky, "the mood's own sky for everybody");
+            assertEquals(own, sky);
             Object kind = free.values.get("ambience").get("amb_kind");
             if (free.enabled("ambience")) {
                 assertNotNull(kind);
                 assertTrue(Arrays.asList(AmbientParticles.MODES).indexOf(kind) < AmbientParticles.FREE, Moods.IDS[i] + ": free particles only, got " + kind);
             }
         }
-        assertTrue(plusSkies >= 6, "most moods have a Hammer+ sky of their own");
         // „Płonący świat”: embers are Hammer+ and have no free twin – the module stays off, the mood's own specks still fall
         Moods.apply(free, Moods.index("mood_inferno"));
         assertFalse(free.enabled("ambience"));

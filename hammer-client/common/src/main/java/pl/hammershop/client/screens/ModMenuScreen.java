@@ -901,7 +901,7 @@ public class ModMenuScreen extends UiScreen {
         return rows * (tileW * 9f / 16f + SKY_LABEL) + (rows - 1) * SKY_GAP;
     }
 
-    /** Every sky as a small picture: a click picks it (and switches Niebo on); Hammer+ ones carry a lock without it. */
+    /** Every sky as a small picture: a click picks it (and switches Niebo on). All of them are free. */
     private void skyGrid(Ui ui, SkyModule sky, float x, float y, float w) {
         Draw d = ui.d;
         Setting.Choice choice = sky.choice();
@@ -915,26 +915,21 @@ public class ModMenuScreen extends UiScreen {
             float ty = y + (i / cols) * (imgH + SKY_LABEL + SKY_GAP);
             boolean hot = ui.hover(tx, ty, tileW, imgH + SKY_LABEL);
             boolean on = i == picked;
-            boolean locked = choice.locked(i);
             d.rrect(tx, ty, tileW, imgH + SKY_LABEL, 8, Draw.alpha(on ? Theme.accent() : 0xFFFFFFFF, on ? 0.16f : hot ? 0.07f : 0.03f));
             d.region("skies", texW, texH, (i % SKY_COLS) * SKY_TILE_W, (i / SKY_COLS) * SKY_TILE_H, SKY_TILE_W, SKY_TILE_H,
-                    tx + 2, ty + 2, tileW - 4, imgH - 2, locked ? 0xFF8A8A8A : 0xFFFFFFFF);
-            if (hot && !locked) d.fill(tx + 2, ty + 2, tileW - 4, imgH - 2, 0x14FFFFFF);
-            if (locked) PlusBadge.lock(d, tx + tileW - 6, ty + 6, 13, choice.covered(i) ? "Hammer+" : Hammer.t("plus.shop_badge"));
+                    tx + 2, ty + 2, tileW - 4, imgH - 2, 0xFFFFFFFF);
+            if (hot) d.fill(tx + 2, ty + 2, tileW - 4, imgH - 2, 0x14FFFFFF);
             if (on) {
                 d.frame(tx, ty, tileW, imgH + SKY_LABEL, 8, 1.5f, Theme.accent());
                 d.glow(tx + tileW / 2f, ty + imgH / 2f, tileW * 0.55f, Draw.alpha(Theme.accent(), 0.12f));
             }
             String name = Hammer.t("option." + Skies.IDS[i]);
             d.textCentered(d.ellipsis(name, tileW - 8, 7.5f, Font.MEDIUM), tx + tileW / 2f, ty + imgH + 3, 7.5f,
-                    on ? Theme.accentLight() : locked ? Theme.DIM : Theme.TEXT, Font.MEDIUM);
+                    on ? Theme.accentLight() : Theme.TEXT, Font.MEDIUM);
             if (ui.click(tx, ty, tileW, imgH + SKY_LABEL)) {
-                if (locked) plusHint(ui, !choice.covered(i));
-                else {
-                    choice.set(i);
-                    if (!sky.enabled()) sky.setEnabled(true);
-                    Hammer.platform().clickSound();
-                }
+                choice.set(i);
+                if (!sky.enabled()) sky.setEnabled(true);
+                Hammer.platform().clickSound();
             }
         }
     }

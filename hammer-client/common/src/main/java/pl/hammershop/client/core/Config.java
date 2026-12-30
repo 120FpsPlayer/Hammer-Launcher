@@ -551,6 +551,7 @@ public final class Config {
     public static final String UNLOCKED_CAPES = "capes";
     public static final String UNLOCKED_EMOTES = "emotes";
     /** Skies of the Niebo module unlocked with a code: ids exactly as {@link Skies#IDS} ("sky_blackhole" …). */
+    /** Skies from before every one was free: still read from the launcher's file, no longer needed for anything. */
     public static final String UNLOCKED_SKIES = "skies";
     public static final List<String> UNLOCK_SLOTS = withItemSkins(List.of(UNLOCKED_CAPES, Cosmetics.WINGS, Cosmetics.HALO, Cosmetics.HAT, Cosmetics.PET, Cosmetics.TRAIL, UNLOCKED_EMOTES, UNLOCKED_SKIES));
 

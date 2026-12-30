@@ -583,7 +583,7 @@
       'section.card.sm-plus-card',
       h('span.sm-plus-glow', { 'aria-hidden': 'true' }),
       h('div.card-head', h('span.sm-plus-mark', icon('crown')), h('h2.grow', 'Hammer+'), status),
-      h('p.sm-plus-what', 'Nosisz całą szafę od razu: peleryny, skrzydła, ubrania, zwierzaki, emotki, skórki przedmiotów i nieba. Do tego złota ścieżka sezonu – co z niej weźmiesz, zostaje na zawsze – i codziennie młotki w prezencie. Osobno kupuje się tylko tytuły, edycje limitowane i rzeczy z kodów. Zero przewagi w grze.'),
+      h('p.sm-plus-what', 'Nosisz całą szafę od razu: peleryny, skrzydła, ubrania, zwierzaki, emotki i skórki przedmiotów. Do tego złota ścieżka sezonu – co z niej weźmiesz, zostaje na zawsze – i codziennie młotki w prezencie. Osobno kupuje się tylko tytuły, edycje limitowane i rzeczy z kodów. Zero przewagi w grze.'),
       plans.length ? h('div.sm-plans', plans) : h('p.muted', 'Hammer+ kupisz teraz na stronie hammerclient.com.'),
       plans.length && !forever
         ? h(

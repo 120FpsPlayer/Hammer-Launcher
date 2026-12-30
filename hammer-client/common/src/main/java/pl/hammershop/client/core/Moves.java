@@ -119,24 +119,25 @@ public final class Moves {
         float squat = 0;
         switch (id) {
             case "walk_ninja" -> {
-                // low and fast: the chest almost level when running, the hips behind it, both arms swept back like blades with
-                // the hands trembling in the wind; long quick steps under a trunk that hardly moves
-                float low = 0.25f + 0.17f * run;
-                float reach = (0.92f + 0.2f * run) * a;
-                legs(pose, reach * q, -reach * q);
-                float wind = (0.025f + 0.02f * run) * a;
-                float back = 0.72f + 0.2f * run;
-                arm(pose, RIGHT_ARM, back + 0.07f * q * a + wind * sin(5 * c), 0, 0.24f + wind * sin(4 * c + 1));
-                arm(pose, LEFT_ARM, back - 0.07f * q * a + wind * sin(5 * c + 2), 0, -0.24f - wind * sin(4 * c + 2.4));
+                // the run everybody knows from the cartoons: the whole trunk thrown forward from the hips and quite still, both
+                // arms straight back beside it like the tails of a scarf, the hands trembling in the wind; under it the legs do
+                // all the work – long, quick, one right behind the other, the hips lowest where the step is longest, so the feet
+                // stay at the ground instead of flying over it
+                float low = 0.3f + 0.22f * run;
+                float reach = (0.86f + 0.24f * run) * a, fore = 0.1f + 0.08f * run;
+                legs(pose, reach * q - fore * a, -reach * q - fore * a);
+                float wind = (0.018f + 0.022f * run) * a, late = cos(c - 0.6);
+                float back = 0.68f + 0.04f * run;
+                arm(pose, RIGHT_ARM, back + 0.045f * late * a + wind * sin(5 * c), 0, 0.09f + wind * sin(4 * c + 1));
+                arm(pose, LEFT_ARM, back - 0.045f * late * a + wind * sin(5 * c + 2), 0, -0.09f - wind * sin(4 * c + 2.4));
                 // (a blade in the hand is held a little lower, so its point does not drag over the ground)
-                held(pose, RIGHT_ARM, holdR, 0.42f + 0.1f * run + 0.05f * q * a, 0, 0.3f);
-                held(pose, LEFT_ARM, holdL, 0.42f + 0.1f * run - 0.05f * q * a, 0, -0.3f);
-                pose[BODY + 1] = 0.09f * q * a;
-                pose[Emotes.BEND] = low + 0.025f * cos(2 * c - 0.5f) * a;
-                pose[Emotes.LEAN] = 0.1f * turn;
-                pose[Emotes.GLIDE_Z] = 12 * sin(low) * 0.8f;
-                squat = 0.55f + 0.35f * run;
-                pose[Emotes.HOP] = 0.55f * s * s * a;
+                held(pose, RIGHT_ARM, holdR, 0.42f + 0.08f * run + 0.05f * late * a, 0, 0.16f);
+                held(pose, LEFT_ARM, holdL, 0.42f + 0.08f * run - 0.05f * late * a, 0, -0.16f);
+                pose[BODY + 1] = 0.05f * late * a;
+                pose[Emotes.BEND] = low + 0.02f * cos(2 * c - 0.5f) * a;
+                pose[Emotes.LEAN] = 0.13f * turn;
+                pose[Emotes.GLIDE_Z] = 16 * sin(low) - 2.6f;
+                pose[Emotes.HOP] = (0.5f * s * s - 1.15f * q * q) * a;
             }
             case "walk_king" -> {
                 // stately: a long step, a breath, the next one – the chest out, the chin up, the left hand on the small of
@@ -242,7 +243,7 @@ public final class Moves {
                 pose[Emotes.GLIDE_Z] = 1.9f;
                 pose[Emotes.SWAY] = 0.95f * s * a;
                 pose[Emotes.LEAN] = -0.04f * late * a;
-                squat = 0.9f;
+                squat = 0.35f;
                 pose[Emotes.HOP] = 1.15f * rise * a;
                 float over = hold(sin(cycle * TAU / 2), 0.5f);
                 head(pose, 0.03f * rise * a, 0.2f * over, 0.07f * late * a);
@@ -324,7 +325,7 @@ public final class Moves {
                 pose[Emotes.GLIDE_Z] = 12 * sin(nose) * 0.62f;
                 pose[Emotes.LEAN] = bank;
                 pose[Emotes.SWAY] = -4 * bank;
-                pose[Emotes.HOP] = (0.5f * s * s - 0.5f) * a;
+                pose[Emotes.HOP] = (0.5f * s * s - 1.5f * q * q) * a; // (lowest where the step is longest: the feet stay at the ground)
                 head(pose, 0, 0, 0.45f * bank);
             }
             default -> pose[Emotes.WEIGHT] = 0;

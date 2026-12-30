@@ -17,7 +17,7 @@ import java.util.Map;
  * „Klimaty”: one click gives the whole world a mood ({@link Moods}) – it sets Niebo, Mgła, Cząsteczki otoczenia, Pora
  * dnia, Filtr kolorów and Siatka together and adds the mood's own specks in the air. Picked from picture tiles in the
  * module panel. What those modules were set to before is kept with this module's settings (per profile) and given
- * back exactly by „Wyłącz klimat” or the module's switch. Free; a Hammer+ sky or particle kind in a mood is used only
+ * back exactly by „Wyłącz klimat” or the module's switch. Free; a Hammer+ particle kind in a mood is used only
  * by a player who has it, everyone else gets the nearest free one.
  */
 public final class MoodsModule extends FxModules.Effect implements PanelHeader {

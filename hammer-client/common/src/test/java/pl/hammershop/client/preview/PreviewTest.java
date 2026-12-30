@@ -1577,7 +1577,7 @@ class PreviewTest {
 
     /**
      * Hammer+ with the launcher's set ("plusSet", 16 December): what the set gives plays and is picked, the rest is locked
-     * and marked „Sklep” (bought in the launcher's shop) instead of „Hammer+” – on the emote wheel and on the sky grid.
+     * and marked „Sklep” (bought in the launcher's shop) instead of „Hammer+” on the emote wheel.
      */
     @Test
     void plusSetLocksWhatIsBought() throws Exception {
@@ -1608,28 +1608,16 @@ class PreviewTest {
             assertFalse(pl.hammershop.client.core.Emotes.unlocked("hug"));
             assertTrue(pl.hammershop.client.core.Emotes.unlocked("highfive"), "the free duo emote");
 
-            // the sky grid: Hammer+ gives every sky (they are part of the client, not sold – 18 December), even when the
-            // set from an older launcher lists only four; nothing on the grid says „Sklep”
-            assertTrue(Modules.sky.pick("sky_space"));
-            assertTrue(Modules.sky.pick("sky_nebula"), "outside the old set of four: still Hammer+");
-            assertFalse(Modules.sky.choice().locked(pl.hammershop.client.core.Skies.index("sky_nebula")));
-            assertTrue(Modules.sky.choice().covered(pl.hammershop.client.core.Skies.index("sky_nebula")));
-            assertFalse(Modules.sky.choice().locked(pl.hammershop.client.core.Skies.index("sky_blue")), "a free sky");
-            shot("91-sky-plusset", new ModMenuScreen(Modules.sky), 1920, 1080, 3, true, 0, 0);
-
-            // without Hammer+ the set's things say „Hammer+”, the rest „Sklep”
+            // without Hammer+ the set's things say „Hammer+”, the rest „Sklep”; the skies are everybody's (30 December)
             cfg.plusActive = false;
-            assertTrue(Modules.sky.choice().locked(pl.hammershop.client.core.Skies.index("sky_space")));
-            assertTrue(Modules.sky.choice().covered(pl.hammershop.client.core.Skies.index("sky_space")));
-            assertTrue(Modules.sky.choice().locked(pl.hammershop.client.core.Skies.index("sky_nebula")), "every Hammer+ sky says „Hammer+”");
-            assertTrue(Modules.sky.choice().covered(pl.hammershop.client.core.Skies.index("sky_nebula")));
+            for (String id : pl.hammershop.client.core.Skies.IDS) assertTrue(Modules.sky.pick(id) && Modules.sky.sky().equals(id), id + " is free");
+            Modules.sky.pick("sky_nebula");
             shot("90d-emotes-plusset-without-plus", new pl.hammershop.client.screens.EmotesScreen(0), 1920, 1080, 3, true, 381, 209);
-            shot("91b-sky-plusset-without-plus", new ModMenuScreen(Modules.sky), 1920, 1080, 3, true, 0, 0);
+            shot("91-sky-free", new ModMenuScreen(Modules.sky), 1920, 1080, 3, true, 0, 0);
 
-            // an older launcher (no set): Hammer+ gives every emote and sky, as before
+            // an older launcher (no set): Hammer+ gives every emote, as before
             cfg.plusActive = true;
             set.set(cfg, null);
-            assertTrue(Modules.sky.pick("sky_nebula"));
             pl.hammershop.client.core.Emotes.play("floss");
             assertEquals("floss", pl.hammershop.client.core.Emotes.own().id());
             pl.hammershop.client.core.Emotes.stop();
@@ -2080,41 +2068,24 @@ class PreviewTest {
         assertTrue(Hammer.config().reloadLook(), "the launcher file is read again");
     }
 
+    /** Every sky and every big object on it is free (the owner, 30 December) – and a sky somebody once unlocked with a code simply goes on working. */
     @Test
-    void aSkyUnlockedWithACodeNeedsNoHammerPlus() throws Exception {
+    void everySkyIsFree() throws Exception {
         var cfg = Hammer.config();
         var sky = (pl.hammershop.client.module.feature.SkyModule) Modules.byId("sky");
         String before = Files.readString(platform.dir.resolve("hammerclient-launcher.json"));
-        int hole = pl.hammershop.client.core.Skies.index("sky_blackhole"), eclipse = pl.hammershop.client.core.Skies.index("sky_eclipse");
-        String fallback = pl.hammershop.client.core.Skies.IDS[3];
         try {
             cfg.plusActive = false;
             sky.resetSettings();
-            assertEquals(fallback, sky.sky());
-            assertFalse(sky.choice().locked(0), "the free skies are everyone's");
-            assertTrue(sky.choice().locked(hole), "a Hammer+ sky without Hammer+");
-            assertFalse(sky.pick("sky_blackhole"));
-            assertEquals(fallback, sky.sky());
-
-            // the launcher says the player unlocked the black hole with a code
-            launcherFile("{\"discordUrl\":\"https://discord.gg/gRqFb6MmWX\",\"unlocked\":{\"skies\":[\"sky_blackhole\"]}}", 5000);
-            assertFalse(Hammer.plus());
-            assertFalse(sky.choice().locked(hole), "theirs without Hammer+: no lock in the panel");
-            assertTrue(sky.choice().locked(eclipse), "the other Hammer+ skies stay locked");
+            for (var s : sky.settings) if (s instanceof pl.hammershop.client.module.Setting.Choice c) for (int i = 0; i < c.options.length; i++) assertFalse(c.locked(i), c.id + ": " + c.options[i]);
             assertTrue(sky.pick("sky_blackhole"));
+            launcherFile("{\"discordUrl\":\"https://discord.gg/gRqFb6MmWX\",\"unlocked\":{\"skies\":[\"sky_blackhole\"]}}", 5000);
             assertEquals("sky_blackhole", sky.sky());
-            assertFalse(sky.pick("sky_eclipse"));
-            assertEquals("sky_blackhole", sky.sky(), "the pick stays");
+            assertTrue(sky.pick("sky_eclipse"));
+            assertFalse(sky.pick("sky_nope"));
+            assertEquals("sky_eclipse", sky.sky(), "the pick stays");
             sky.setEnabled(true);
-            shot("60-sky-unlocked-with-a-code", new ModMenuScreen(sky), 1920, 1080, 3, true, 0, 0);
-            sky.data().enabled = null;
-
-            // the code is gone (the list no longer has it): back to the default; with Hammer+ the pick is usable again
-            launcherFile(before, 10000);
-            assertTrue(sky.choice().locked(hole));
-            assertEquals(fallback, sky.sky());
-            cfg.plusActive = true;
-            assertEquals("sky_blackhole", sky.sky());
+            shot("60-sky-free", new ModMenuScreen(sky), 1920, 1080, 3, true, 0, 0);
         } finally {
             cfg.plusActive = false;
             sky.resetSettings();

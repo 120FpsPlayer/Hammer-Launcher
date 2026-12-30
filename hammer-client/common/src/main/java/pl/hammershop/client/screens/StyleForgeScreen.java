@@ -30,7 +30,9 @@ import java.util.List;
  * glow, the shine, the size, moving colours. Every click shows in the game at once. A look can be kept under a name or sent
  * to a friend as a short code. The colour of a hit and the hitboxes are the settings of those modules, shown here too.
  *
- * <p>„Z Szafy”: under a sword, a tool, the shield and the bow stand the item skins the player has in the launcher. A click
+ * <p>„Z Szafy”: under a sword, a tool, the shield and the bow stands one button for every kind of item („Kilofy”, „Siekiery”…,
+ * the owner, 30 December) with what is worn on it; a click opens a window with all the item skins of that kind the player has in
+ * the launcher ({@link #skins}). A click there
  * puts one on – here and in the launcher ({@link LookSync}) – and it is what the forge works on: as it was made in the
  * launcher, with what „Przekuwanie” gave it, until a style is laid over it; „Przywróć” gives that very skin back.
  */
@@ -182,48 +184,119 @@ public final class StyleForgeScreen extends UiScreen {
     private int closetSize, closetNext;
     private int[] closet = {};
     private boolean closetReady;
+    /** Where the forge itself stands: the window of a kind is laid over it. */
+    private float[] over = {0, 0, 0, 0};
 
-    /** „Z Szafy”: for every kind of item of this entry first the game's own, then the player's skins. */
+    /** „Z Szafy”: a button for every kind of item of this entry – what is worn on it, and how many there are to choose from. */
     private void closet(Ui ui, float x, float y, float w) {
         Draw d = ui.d;
+        List<String> kinds = Styles208Things.slots(group);
+        String head = Hammer.t("forge.closet");
+        d.textIn(head, x + 1, y, 30, 8.2f, 0xE6F7EFE7, Font.BOLD);
+        float left = d.textWidth(head, 8.2f, Font.BOLD) + 11, gap = 7, bw = Math.min(190, (w - left - gap * (kinds.size() - 1)) / kinds.size()), px = x + left;
+        for (String slot : kinds) {
+            String on = worn(slot);
+            int many = mine(slot).size();
+            boolean hot = ui.hover(px, y, bw, 30), shown = on == null ? thing.equals(group) : on.equals(thing);
+            float a = ui.hoverAnim("kind." + slot, hot || ui.windowOpen("skins." + slot));
+            ui.mark("closet." + slot, px, y, bw, 30);
+            Look.tile(d, px, y, bw, 30, 10, Math.max(a, on != null ? 0.45f : 0));
+            if (shown && on != null) Look.ring(d, px, y, bw, 30, 10, Draw.alpha(Theme.accentLight(), 0.8f));
+            int at = placeOf(slot, on);
+            if (closetReady && at >= 0) picture(d, at, px + 5, y + 3, 24 * (1 + 0.06f * a), 0xFFFFFFFF);
+            float tw = bw - 52;
+            d.text(d.ellipsis(Hammer.t("forge.ks." + slot), tw, 8.6f, Font.BOLD), px + 34, y + 5, 8.6f, 0xFFFFFFFF, Font.BOLD);
+            d.text(d.ellipsis(on == null ? Hammer.t(many == 0 ? "forge.closet_empty" : "forge.closet_none") : Hammer.t("itemskin." + on), tw, 7.2f, Font.MEDIUM), px + 34, y + 16.5f, 7.2f, on == null ? 0xB3F7EFE7 : Theme.accentLight(), Font.MEDIUM);
+            d.icon("right", px + bw - 15, y + 10.5f, 9, Draw.mix(0x99F7EFE7, 0xFFFFFFFF, a));
+            if (ui.click(px, y, bw, 30)) {
+                platform.clickSound();
+                openSkins(ui, slot);
+            }
+            px += bw + gap;
+        }
+    }
+
+    private void openSkins(Ui ui, String slot) {
+        naming = null;
+        ui.resetScroll("skins");
+        float at = ui.time;
+        ui.openWindow("skins." + slot, u -> skins(u, slot, u.time - at));
+    }
+
+    /** Which picture of the sheet shows this skin (id null: the item without one), or -1. */
+    private int placeOf(String slot, String id) {
+        for (int i = 0; i < places.size(); i++) if (places.get(i).slot().equals(slot) && java.util.Objects.equals(places.get(i).id(), id)) return i;
+        return -1;
+    }
+
+    private void picture(Draw d, int i, float x, float y, float side, int tint) {
+        d.region(CLOSET, closetSize * places.size(), closetSize, closetSize * i, 0, closetSize, closetSize, x, y, side, side, tint);
+    }
+
+    /** What there is to choose from in this entry: for every kind first the item without a skin, then the player's skins. */
+    private void places(Draw d) {
         List<Place> all = new ArrayList<>();
-        for (String slot : Styles208Things.slots(group)) {
+        if (closet()) for (String slot : Styles208Things.slots(group)) {
             all.add(new Place(slot, null));
             for (String id : mine(slot)) all.add(new Place(slot, id));
         }
         places = all;
-        int kinds = Styles208Things.slots(group).size();
-        boolean none = all.size() == kinds;
-        String head = Hammer.t("forge.closet");
-        d.textIn(head, x + 1, y, 30, 8.2f, 0xE6F7EFE7, Font.BOLD);
-        float left = d.textWidth(head, 8.2f, Font.BOLD) + 11, gap = 4, between = (kinds - 1) * 7f, side = Math.min(30, (w - left - between - gap * (all.size() - 1)) / all.size());
-        closetPictures(Math.max(10, Math.round((side - 4) * d.unit())));
-        float px = x + left, top = y + (30 - side) / 2;
-        String before = null;
-        for (int i = 0; i < all.size(); i++) {
-            Place p = all.get(i);
-            if (before != null && !before.equals(p.slot())) {
-                d.fill(px + 1.2f, top + 4, 1, side - 8, 0x4DFFFFFF);
-                px += 7;
-            }
-            before = p.slot();
-            boolean on = p.id() == null ? worn(p.slot()) == null : p.id().equals(worn(p.slot())), shown = p.id() == null ? on && thing.equals(group) : p.id().equals(thing), hot = ui.hover(px, top, side, side);
-            float a = ui.hoverAnim("closet." + p.slot() + "." + p.id(), hot);
-            ui.mark("closet." + (p.id() == null ? p.slot() : p.id()), px, top, side, side);
-            Look.tile(d, px, top, side, side, 8, Math.max(a, on ? 0.6f : 0));
-            if (on) Look.ring(d, px, top, side, side, 8, shown ? Theme.accentLight() : Draw.alpha(Theme.accentLight(), 0.45f));
-            float in = (side - 4) * (1 + 0.08f * a), off = (side - in) / 2;
-            if (closetReady) d.region(CLOSET, closetSize * all.size(), closetSize, closetSize * i, 0, closetSize, closetSize, px + off, top + off, in, in, on || hot ? 0xFFFFFFFF : 0xD9FFFFFF);
+        if (!all.isEmpty()) closetPictures(Math.max(10, Math.round(44 * d.unit())));
+    }
+
+    /** The window of one kind: every skin the player has, big and with its name, over the forge; a click puts it on. */
+    private float[] skins(Ui ui, String kind, float age) {
+        Draw d = ui.d;
+        float x = over[0], y = over[1], w = over[2], h = over[3];
+        List<Place> mine = new ArrayList<>();
+        for (Place p : places) if (p.slot().equals(kind)) mine.add(p);
+        if (mine.isEmpty()) { // (the launcher took the skins away, or another entry came)
+            ui.closeWindow();
+            return over;
+        }
+        float in = Hammer.animations() ? Math.min(1, age / 0.16f) : 1, ease = 1 - (1 - in) * (1 - in);
+        d.rrect(x, y, w, h, 16, Draw.alpha(0xFF0E0908, 0.66f * ease));
+        boolean none = mine.size() == 1;
+        int cols = Math.min(5, Math.max(3, mine.size()));
+        float gap = 8, tw = 92, th = 84, pw = Math.min(w - 40, cols * (tw + gap) - gap + 32);
+        cols = Math.max(2, Math.min(cols, (int) ((pw - 32 + gap) / (tw + gap))));
+        tw = (pw - 32 - gap * (cols - 1)) / cols;
+        int rows = (mine.size() + cols - 1) / cols;
+        float body = rows * (th + gap) - gap, foot = none ? 30 : 0, ph = Math.min(h - 30, 46 + body + 16 + foot), px = x + (w - pw) / 2, py = y + (h - ph) / 2 + (1 - ease) * 10;
+        ui.mark("skins", px, py, pw, ph);
+        Look.panel(d, px, py, pw, ph, 14);
+        d.text(Hammer.t("forge.ks." + kind), px + 16, py + 11, 12, 0xFFFFFFFF, Font.BOLD);
+        d.text(Hammer.t(none ? "forge.closet_empty" : "forge.closet_pick"), px + 16, py + 26.5f, 7.6f, 0xCCF7EFE7, Font.MEDIUM);
+        if (ui.iconButton("skins.close", "close", px + pw - 32, py + 11, 20, null)) ui.closeWindow();
+        float top = py + 44, view = ph - 44 - 10 - foot;
+        ui.beginScroll("skins", px + 10, top, pw - 20, view, body + 6);
+        for (int i = 0; i < mine.size(); i++) {
+            Place p = mine.get(i);
+            float tx = px + 16 + i % cols * (tw + gap), ty = top + 3 + i / cols * (th + gap);
+            boolean on = p.id() == null ? worn(p.slot()) == null : p.id().equals(worn(p.slot())), hot = ui.hover(tx, ty, tw, th);
+            float a = ui.hoverAnim("skin." + p.slot() + "." + p.id(), hot);
+            ui.mark("skin." + (p.id() == null ? p.slot() : p.id()), tx, ty, tw, th);
+            Look.tile(d, tx, ty, tw, th, 11, Math.max(a, on ? 0.6f : 0));
+            if (on) Look.ring(d, tx, ty, tw, th, 11, Theme.accentLight());
+            float side = 48 * (1 + 0.08f * a);
+            int at = placeOf(p.slot(), p.id());
+            if (closetReady && at >= 0) picture(d, at, tx + (tw - side) / 2, ty + 32 - side / 2, side, 0xFFFFFFFF);
             // a dot: this skin has a style of the forge
-            if (forge.spec(p.id() == null ? group : p.id()) != null) d.circle(px + side - 4, top + 4, 2, Theme.accentLight());
-            if (hot) ui.tooltip(p.id() == null ? Hammer.t("forge.k." + p.slot()) + " · " + Hammer.t("forge.closet_none") : Hammer.t("itemskin." + p.id()));
-            if (ui.click(px, top, side, side)) {
+            if (forge.spec(p.id() == null ? group : p.id()) != null) d.circle(tx + tw - 9, ty + 9, 2.6f, Theme.accentLight());
+            String name = Hammer.t(p.id() == null ? "forge.closet_none" : "itemskin." + p.id());
+            float size = d.textWidth(name, 8.2f, Font.BOLD) <= tw - 8 ? 8.2f : 7.2f;
+            d.textCentered(d.ellipsis(name, tw - 6, size, Font.BOLD), tx + tw / 2, ty + (on ? 61 : 65), size, 0xFFFFFFFF, Font.BOLD);
+            if (on) d.textCentered(Hammer.t("forge.closet_on"), tx + tw / 2, ty + 71.5f, 6.8f, Theme.accentLight(), Font.BOLD);
+            if (ui.click(tx, ty, tw, th)) {
                 platform.clickSound();
                 put(ui, p, on);
+                ui.closeWindow();
+                break;
             }
-            px += side + gap;
         }
-        if (none) d.textIn(d.ellipsis(Hammer.t("forge.closet_hint"), x + w - px - 4, 7.8f, Font.MEDIUM), px + 4, y, 30, 7.8f, 0xB3F7EFE7, Font.MEDIUM);
+        ui.endScroll();
+        if (none) d.textCentered(d.ellipsis(Hammer.t("forge.closet_hint"), pw - 24, 7.8f, Font.MEDIUM), px + pw / 2, py + ph - 25, 7.8f, 0xCCF7EFE7, Font.MEDIUM);
+        return new float[] {px, py, pw, ph};
     }
 
     private void put(Ui ui, Place p, boolean on) {
@@ -336,10 +409,12 @@ public final class StyleForgeScreen extends UiScreen {
         else Backdrop.menu(ui, false);
         float w = Math.min(880, ui.w - 24), h = Math.min(520, ui.h - 22), x = (ui.w - w) / 2, y = (ui.h - h) / 2 + (1 - in) * 14;
         Look.panel(d, x, y, w, h, 16);
+        over = new float[] {x, y, w, h};
         if (forge == null || scene == null) {
             d.textCentered(Hammer.t("forge.none"), x + w / 2, y + h / 2 - 6, 11, Theme.MUTED, Font.BOLD);
             return;
         }
+        places(d);
         float left = Math.min(150, w * 0.19f), right = Math.min(182, w * 0.235f);
         list(ui, x + 12, y + 12, left, h - 24);
         float mx = x + 12 + left + 12, mw = w - 24 - left - right - 24;

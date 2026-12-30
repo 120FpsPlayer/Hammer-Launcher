@@ -21,7 +21,6 @@ class SkiesTest {
     @Test
     void theOrderAndTheFreeSkiesStay() {
         assertEquals(28, Skies.IDS.length);
-        assertEquals(6, Skies.FREE);
         assertEquals("sky_blue", Skies.IDS[0]);
         assertEquals("sky_hellfire", Skies.IDS[5]);
         assertEquals("sky_space", Skies.IDS[6]);

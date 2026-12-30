@@ -20,7 +20,7 @@ import java.util.Random;
  * render thread only (the drawing helpers share their scratch fields).
  */
 public final class Skies {
-    /** Option ids, in the order of the picker. The first {@link #FREE} are for everyone, the rest need Hammer+. */
+    /** Option ids, in the order of the picker. Every one is for everybody (the owner, 30 December: „za darmo masz wszystkie”; until then all but six needed Hammer+). */
     public static final String[] IDS = {
             "sky_blue", "sky_sunset", "sky_starry", "sky_galaxy", "sky_aurora", "sky_hellfire",
             "sky_space", "sky_blackhole", "sky_eclipse", "sky_retro", "sky_nebula", "sky_bloodmoon",
@@ -28,7 +28,6 @@ public final class Skies {
             "sky_ocean", "sky_alien", "sky_rainbow", "sky_cherry", "sky_amethyst", "sky_neon",
             "sky_ringworld", "sky_moonrise", "sky_comet", "sky_violet",
     };
-    public static final int FREE = 6;
 
     /** Dome: azimuth segments and the elevations (degrees) of its rings – denser near the horizon. */
     static final int SEGMENTS = 72;

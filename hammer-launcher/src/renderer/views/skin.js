@@ -1085,7 +1085,7 @@
       if (item.type === 'skin') return item.variant === 'slim' ? 'Skórka – smukła' : 'Skórka';
       if (item.type === 'cosmetic' && item.slot === 'cape') return HS.capeDesign.isMaker(item.ref) ? 'Twoja własna peleryna' : 'Peleryna Hammer+';
       if (item.type === 'cosmetic') return HS.shopUi.kindLabel({ kind: item.slot }); // the Sklep's own names, one for every place
-      return item.type === 'sky' ? 'Niebo Hammer+' : 'Emotka Hammer+';
+      return item.type === 'sky' ? 'Niebo' : 'Emotka Hammer+';
     }
     /** Is it on the player now? (A skin cannot be told apart once it is on the account – it always offers „Załóż”.) */
     function itemWorn(item) {

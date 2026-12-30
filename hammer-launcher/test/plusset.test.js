@@ -22,12 +22,12 @@ test('the default set is everything the website sells – all kinds, moving cape
     // (one's own capes come with Hammer+ as a feature – services.js mayMake –, they are never listed)
     if (kind !== 'title' && !['cape/design', 'cape/custom'].includes(key)) wants[SHAPE[kind]].push(id);
   }
-  // skies are no thing of the Sklep (the owner, 18 December): Hammer+ gives every one – the mod's skies after its free ones
+  // skies are no thing of the Sklep (the owner, 18 December) and free for everybody since Hammer Client 3.0.5; the list says which ones an older client asks Hammer+ for – all after the first six
   assert.deepEqual(wants.skies, []);
   const java = fs.readFileSync(path.join(REPO, 'hammer-client', 'common', 'src', 'main', 'java', 'pl', 'hammershop', 'client', 'core', 'Skies.java'), 'utf8');
   const ids = [...java.slice(java.indexOf('String[] IDS'), java.indexOf('};', java.indexOf('String[] IDS'))).matchAll(/"(sky_[a-z]+)"/g)].map((m) => m[1]);
   wants.title = ['title_plus'];
-  wants.skies = ids.slice(Number(/int FREE = (\d+)/.exec(java)[1]));
+  wants.skies = ids.slice(6);
   assert.deepEqual([...PLUS_SKIES], wants.skies);
   for (const list of LISTS) assert.deepEqual([...DEFAULT_PLUS_SET[list]].sort(), [...wants[list]].sort(), list);
   // … and just what the website itself says Hammer+ gives (written out there, key by key)

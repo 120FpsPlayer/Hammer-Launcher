@@ -58,7 +58,7 @@
     walk: ['Chód', 'Chód i pozy', 'walk'],
     pose: ['Poza', 'Chód i pozy', 'person'],
   };
-  // no shelf for skies: they are part of Hammer Client, not cosmetics – Hammer+ gives every one (the owner, 18 December);
+  // no shelf for skies: they are part of Hammer Client, not cosmetics – and free for everybody (the owner, 30 December);
   // `sky` above stays for a sky owned from before or given on a code
   const ORDER = ['exclusive', 'clothes', 'cape', 'wings', 'hat', 'gear', 'pet', 'halo', 'aura', 'trail', 'title', 'entrance', 'moves', 'spray', 'items', 'emote'];
   /** The emotes of Hammer Client's wheel: [name, icon]. */
@@ -76,7 +76,7 @@
   /** The emotes played by two (the wheel's page „W duecie”): Piątka is free, the other two are bought (or in Hammer+'s set when the owner puts them there). */
   const DUO_EMOTES = new Set(['highfive', 'hug', 'duodance']);
   const duoMark = () => h('span.duo-mark', { title: 'Gracie ją we dwoje – drugi gracz też potrzebuje Hammer Client' }, icon('users'), 'w duecie');
-  /** The Hammer+ skies of the „Niebo” module (Hammer Client → Świat). */
+  /** The skies a code could unlock before every one was free, of the „Niebo” module (Hammer Client → Świat). */
   const SKIES = {
     sky_space: 'Kosmos', sky_blackhole: 'Czarna dziura', sky_eclipse: 'Zaćmienie', sky_retro: 'Retro', sky_nebula: 'Mgławica', sky_bloodmoon: 'Krwawy księżyc',
     sky_golden: 'Złota godzina', sky_dawn: 'Świt', sky_pastel: 'Pastele', sky_icy: 'Lodowe niebo', sky_storm: 'Burza', sky_toxic: 'Toksyczne niebo', sky_ocean: 'Głębia oceanu',

@@ -124,9 +124,26 @@ class StyleForgeScreenTest {
             StyleForgeScreen s = open("sword");
             assertEquals("sword_ice", s.shown(), "it opens on what is in the hand");
             assertNotNull(s.state.probe.get("made"), "how the launcher reforged it is said");
-            assertNull(s.state.probe.get("closet.sword_neon"), "only what the player may wear");
+            assertNull(s.state.probe.get("skin.sword_ice"), "the row holds a button for the kind, not every sword");
             for (int i = 0; i < 8; i++) frame(s, W, H, 0, 0);
             frame(s, W, H, 0, 0).save(new File(out, "F-kuznia-szafa.png"));
+            // the window of the swords: a click beside it only closes it, so does the cross
+            click(s, "closet.sword");
+            assertNotNull(s.state.probe.get("skin.sword"));
+            assertNotNull(s.state.probe.get("skin.sword_ice"));
+            assertNull(s.state.probe.get("skin.sword_neon"), "only what the player may wear");
+            for (int i = 0; i < 40; i++) frame(s, W, H, 0, 0);
+            frame(s, W, H, 0, 0).save(new File(out, "F-kuznia-szafa-miecze.png"));
+            click(s, "entry.tools");
+            assertEquals("sword_ice", s.shown(), "a click beside the window does nothing else");
+            s.state.probe.clear();
+            frame(s, W, H, 0, 0);
+            assertNull(s.state.probe.get("skins"), "closed");
+            click(s, "closet.sword");
+            click(s, "skins.close");
+            s.state.probe.clear();
+            frame(s, W, H, 0, 0);
+            assertNull(s.state.probe.get("skins"), "closed by the cross");
 
             // a style over the skin: only that skin, not the game's sword and no other skin
             click(s, "look.neon");
@@ -140,7 +157,7 @@ class StyleForgeScreenTest {
             assertNotNull(c.forge.get("sword"), "what was reforged in the launcher stays");
 
             // another skin: worn at once, and the launcher is told
-            click(s, "closet.sword_fire");
+            wear(s, "sword", "sword_fire");
             assertEquals("sword_fire", c.itemSkins.get("sword"));
             assertNull(c.forge.get("sword"), "the letters of the other one are not carried over");
             assertEquals("sword_fire", s.shown());
@@ -159,20 +176,24 @@ class StyleForgeScreenTest {
             assertNotNull(c.forge.get("sword"));
 
             // taken off: the game's own sword, told as ""
-            click(s, "closet.sword");
+            wear(s, "sword", "sword");
             assertNull(c.itemSkins.get("sword"));
             assertEquals("sword", s.shown());
             assertEquals("", com.google.gson.JsonParser.parseString(Files.readString(told)).getAsJsonObject().getAsJsonObject("items").getAsJsonObject("sword").get("id").getAsString());
             // … and put on again it looks as it was reforged at once
-            click(s, "closet.sword_ice");
+            wear(s, "sword", "sword_ice");
             assertEquals("KOWAL", c.forge.get("sword").words().get(0).text());
 
             // a skin that is not the player's is never put on; tools have two kinds of skins side by side
             assertFalse(pl.hammershop.client.core.LookSync.pick("sword", "sword_cosmic"));
             StyleForgeScreen tools = open("tools");
-            assertNotNull(tools.state.probe.get("closet.pickaxe_neon"));
+            assertNotNull(tools.state.probe.get("closet.pickaxe"));
             assertNotNull(tools.state.probe.get("closet.axe"));
-            click(tools, "closet.pickaxe_neon");
+            click(tools, "closet.axe");
+            assertNotNull(tools.state.probe.get("skin.axe"));
+            assertNull(tools.state.probe.get("skin.axe_neon"), "no axes yet: the window says so");
+            click(tools, "skins.close");
+            wear(tools, "pickaxe", "pickaxe_neon");
             assertEquals("pickaxe_neon", tools.shown());
             for (int i = 0; i < 8; i++) frame(tools, W, H, 0, 0);
             frame(tools, W, H, 0, 0).save(new File(out, "F-kuznia-szafa-narzedzia.png"));
@@ -181,6 +202,12 @@ class StyleForgeScreenTest {
             Files.deleteIfExists(told);
             Hammer.init(platform);
         }
+    }
+
+    /** The window of a kind, and in it this skin. */
+    private static void wear(StyleForgeScreen s, String kind, String skin) {
+        click(s, "closet." + kind);
+        click(s, "skin." + skin);
     }
 
     private static int stamps;

@@ -14,7 +14,8 @@
  *   · items on a code – they are no things of the catalogue.
  *
  * Skies are not things of the Sklep (the owner, 18 December: „niebo to jest część klienta, a nie kosmetyków”): Hammer+
- * gives every sky of Hammer Client (ALWAYS – no switch, no price), the first six stay free for everybody.
+ * says yes to every sky (ALWAYS – no switch, no price). Since 30 December every sky is free for everybody anyway (Hammer
+ * Client 3.0.5); the list only goes on for launchers and clients from before that.
  *
  * What stays whatever the set says: what an account owns (bought in the Sklep – also while Hammer+ ran: „Zostaw na
  * zawsze” –, an item on a code, a prize, a season – codes.ownedBy) and what is free for everybody (the capes Hammer and

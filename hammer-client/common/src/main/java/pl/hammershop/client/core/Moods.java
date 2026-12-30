@@ -9,8 +9,8 @@ import java.util.Map;
  * „Klimaty”: ready moods of the whole world – one click sets the sky, the fog, the particles in the air, the time of
  * day, the colour filter and the neon grid together („Noir”, „Fioletowa noc”, „Płonący świat” …). A mood only writes
  * the settings of those modules, as the player could by hand; what they were before is kept ({@link #backup}) and
- * given back exactly when the mood is switched off ({@link #restore}). Hammer+ skies and particles stay Hammer+: a
- * player without them gets the nearest free ones. Only data and the saving / restoring here – the module panel and the
+ * given back exactly when the mood is switched off ({@link #restore}). Hammer+ particles stay Hammer+: a
+ * player without it gets the nearest free ones (the skies are free for everybody). Only data and the saving / restoring here – the module panel and the
  * modules themselves are reached through {@link Target}.
  */
 public final class Moods {
@@ -70,8 +70,6 @@ public final class Moods {
         private final Map<String, Map<String, Object>> free = new LinkedHashMap<>();
         /** module → switched off when its choice is locked and there is no free one. */
         private final List<String> offWhenLocked = new ArrayList<>();
-        /** Settings written only together with the free sky (a palette that brings it near the mood's own sky). */
-        private final Map<String, Object> withFreeSky = new LinkedHashMap<>();
 
         Mood(String id, boolean needsFilter, int air, int top, int horizon, int ground) {
             this.id = id;
@@ -101,15 +99,9 @@ public final class Moods {
             return this;
         }
 
-        /** The sky: the mood's own (may be Hammer+), the free one for everyone else and the palette that goes with the free one. */
-        Mood sky(String own, String freeSky, String freePalette) {
-            on("sky").put("sky", "sky", own);
-            if (freeSky != null) free.get("sky").put("sky", freeSky);
-            if (freePalette != null) {
-                withFreeSky.put("palette", freePalette);
-                withFreeSky.put("pal_mix", 0.85);
-            }
-            return this;
+        /** The sky (all of them are free, so everybody gets the mood's own). */
+        Mood sky(String id) {
+            return on("sky").put("sky", "sky", id);
         }
 
         Mood fog(String mode, int rgb) {
@@ -151,34 +143,34 @@ public final class Moods {
 
     public static final Mood[] ALL = {
             new Mood("mood_noir", true, FxScenes.AIR_ASH, 0x2A2A2A, 0x8C8C8C, 0x1A1A1A)
-                    .sky("sky_storm", "sky_blue", "pal_mono").put("sky", "satur", 0f).put("sky", "world_tint", 1.2f).put("sky", "motes", 0.15f)
+                    .sky("sky_storm").put("sky", "satur", 0f).put("sky", "world_tint", 1.2f).put("sky", "motes", 0.15f)
                     .fog("fog_thick", 0x9A9A9A).ambience("amb_ash", "amb_motes", 1f).filter("grade_noir", 100),
             new Mood("mood_violet", false, FxScenes.AIR_DREAM, 0x1A0A3A, 0x8A3AD8, 0x241040)
-                    .sky("sky_violet", "sky_aurora", "pal_violet").put("sky", "aurora", 1.6f).put("sky", "stars", 1.4f).put("sky", "world_tint", 1.3f).put("sky", "motes", 0.45f)
+                    .sky("sky_violet").put("sky", "aurora", 1.6f).put("sky", "stars", 1.4f).put("sky", "world_tint", 1.3f).put("sky", "motes", 0.45f)
                     .fog("fog_light", 0x3A1E66).ambience("amb_magic", "amb_fireflies", 1f).time("time_night").filter("grade_violet", 50),
             new Mood("mood_inferno", false, FxScenes.AIR_EMBERS, 0x3A0A04, 0xFF6A1F, 0x2A0C06)
-                    .sky("sky_hellfire", null, null).put("sky", "world_tint", 1.5f).put("sky", "bloom", 1.4f).put("sky", "motes", 0.5f)
+                    .sky("sky_hellfire").put("sky", "world_tint", 1.5f).put("sky", "bloom", 1.4f).put("sky", "motes", 0.5f)
                     .fog("fog_thick", 0xC8501E).ambience("amb_embers", null, 1.5f).time("time_sunset").filter("grade_ember", 75),
             new Mood("mood_sakura", false, FxScenes.AIR_PETALS, 0xFFB8D8, 0xFFE6F0, 0x7FB86A)
-                    .sky("sky_cherry", "sky_sunset", "pal_pink").put("sky", "world_tint", 1.1f).put("sky", "motes", 0.35f)
+                    .sky("sky_cherry").put("sky", "world_tint", 1.1f).put("sky", "motes", 0.35f)
                     .fog("fog_light", 0xFFD6E6).ambience("amb_cherry", "amb_leaves", 1.25f).time("time_morning").filter("grade_dream", 50),
             new Mood("mood_winter", false, FxScenes.AIR_SNOW, 0x9CC4E8, 0xF0F8FF, 0xE8F0F8)
-                    .sky("sky_icy", "sky_blue", "pal_ice").put("sky", "world_tint", 1.2f).put("sky", "motes", 0.2f)
+                    .sky("sky_icy").put("sky", "world_tint", 1.2f).put("sky", "motes", 0.2f)
                     .fog("fog_mist", 0xE6F0FA).ambience("amb_snow", "amb_snow", 1.5f).time("time_morning").filter("grade_cold", 50),
             new Mood("mood_cyber", false, FxScenes.AIR_NEON, 0x0A0420, 0xFF3AD8, 0x0C1030)
-                    .sky("sky_neon", "sky_galaxy", "pal_violet").put("sky", "bloom", 1.5f).put("sky", "world_tint", 1.2f).put("sky", "motes", 0.3f)
+                    .sky("sky_neon").put("sky", "bloom", 1.5f).put("sky", "world_tint", 1.2f).put("sky", "motes", 0.3f)
                     .fog("fog_light", 0x1E0A3C).time("time_night").filter("grade_neon", 75).grid(0x3AF0FF, 0xFF3AD8),
             new Mood("mood_dream", false, FxScenes.AIR_DREAM, 0xC8B8FF, 0xFFD8F0, 0xB8A8D8)
-                    .sky("sky_pastel", "sky_sunset", "pal_pink").put("sky", "bright", 1.1f).put("sky", "world_tint", 1.3f).put("sky", "motes", 0.6f)
+                    .sky("sky_pastel").put("sky", "bright", 1.1f).put("sky", "world_tint", 1.3f).put("sky", "motes", 0.6f)
                     .fog("fog_mist", 0xF0D8FF).ambience("amb_magic", "amb_motes", 1f).time("time_sunrise").filter("grade_dream", 100),
             new Mood("mood_ocean", false, FxScenes.AIR_BUBBLES, 0x06284A, 0x1E8AB8, 0x0A3A50)
-                    .sky("sky_ocean", "sky_blue", "pal_ocean").put("sky", "world_tint", 1.5f).put("sky", "motes", 0.4f)
+                    .sky("sky_ocean").put("sky", "world_tint", 1.5f).put("sky", "motes", 0.4f)
                     .fog("fog_thick", 0x0E4A6E).time("time_noon").filter("grade_deep", 75),
             new Mood("mood_golden", false, FxScenes.AIR_FIREFLIES, 0xFF9A3A, 0xFFE08A, 0x8A6A2A)
-                    .sky("sky_golden", "sky_sunset", "pal_gold").put("sky", "horizon", 1.4f).put("sky", "world_tint", 1.2f).put("sky", "motes", 0.5f)
+                    .sky("sky_golden").put("sky", "horizon", 1.4f).put("sky", "world_tint", 1.2f).put("sky", "motes", 0.5f)
                     .fog("fog_light", 0xFFC878).ambience("amb_motes", "amb_motes", 1.25f).time("time_sunset").filter("grade_warm", 75),
             new Mood("mood_cosmos", false, FxScenes.AIR_DREAM, 0x05040F, 0x3A2A8A, 0x0A0A18)
-                    .sky("sky_blackhole", "sky_galaxy", null).put("sky", "stars", 1.6f).put("sky", "meteors", 2f).put("sky", "world_tint", 0.8f).put("sky", "motes", 0.25f)
+                    .sky("sky_blackhole").put("sky", "stars", 1.6f).put("sky", "meteors", 2f).put("sky", "world_tint", 0.8f).put("sky", "motes", 0.25f)
                     .fog("fog_none", -1).time("time_midnight").filter("grade_vivid", 50),
     };
 
@@ -238,7 +230,6 @@ public final class Moods {
             if (!t.present(module)) continue;
             Map<String, Object> values = t.values(module);
             boolean on = mood.turnsOn(module);
-            boolean freeSky = false;
             for (String key : e.getValue()) {
                 Object v = mood.value(module, key);
                 if (v instanceof String option && t.locked(module, key, option)) {
@@ -246,15 +237,11 @@ public final class Moods {
                     if (other == null) {
                         if (mood.offWhenLocked.contains(module)) on = false;
                         v = null;
-                    } else {
-                        v = other;
-                        if (module.equals("sky") && key.equals("sky")) freeSky = true;
-                    }
+                    } else v = other;
                 }
                 if (v == null) values.remove(key);
                 else values.put(key, v);
             }
-            if (freeSky) values.putAll(mood.withFreeSky);
             if (on != t.enabled(module)) t.setEnabled(module, on);
         }
     }

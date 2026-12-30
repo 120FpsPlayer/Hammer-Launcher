@@ -6,9 +6,7 @@ import pl.hammershop.client.module.Setting;
 
 /**
  * Niebo: one of our own skies ({@link Skies}) instead of the game's – a galaxy, an aurora, hellfire, a sunset, a black
- * hole … The first {@link Skies#FREE} are for everyone; of the rest, Hammer+ gives those of its set (the launcher file's
- * "plusSet.skies" – every one from an older launcher) and the others are the player's once bought in the launcher's shop
- * or unlocked with a code ("unlocked.skies"). Only on your screen; the time of day,
+ * hole … All of them, and every big object on them, are free for everybody (the owner, 30 December). Only on your screen; the time of day,
  * the time changer and the rain still change it. Picked in the module panel (the „Świat” tab), where every part of it
  * can be set: its colours (a ready palette or two of your own), light and colour, how much of each layer it shows, the
  * big object on it (which one, how big, where), the motion, how much of its colour the world takes, the specks in the
@@ -65,17 +63,9 @@ public final class SkyModule extends Module {
 
     public SkyModule() {
         super("sky", "sky", Category.WORLD, false);
-        sky.premiumFrom = Skies.FREE;
-        // a sky unlocked with a code in the launcher ("unlocked.skies") is the player's own, with or without Hammer+
-        sky.owned = i -> pl.hammershop.client.Hammer.config() != null && pl.hammershop.client.Hammer.config().owns(pl.hammershop.client.core.Config.UNLOCKED_SKIES, Skies.IDS[i]);
-        // Hammer+ gives every sky: they are part of the client, not cosmetics, and the Sklep no longer sells them (the
-        // owner, 18 December) – whatever "plusSet.skies" says (a launcher before that sent four)
-        sky.inPlus = i -> true;
         fog.shown = () -> false;
         palDark.shown = palLight.shown = () -> palette.get() == Skies.PAL_CUSTOM;
         palMix.shown = () -> palette.get() != 0;
-        // the big objects of the new skies are Hammer+, like those skies (the sky's own object and none are for everyone)
-        hero.premiumFrom = 2;
         heroSize.shown = heroAz.shown = heroEl.shown = heroPalette.shown = () -> hero.get() != 1;
     }
 
@@ -84,7 +74,7 @@ public final class SkyModule extends Module {
         return s;
     }
 
-    /** The picked sky's id (a Hammer+ one falls back to the default once it is neither covered by Hammer+ nor owned). */
+    /** The picked sky's id. */
     public String sky() {
         return Skies.IDS[Math.max(0, Math.min(Skies.IDS.length - 1, sky.get()))];
     }
@@ -98,10 +88,10 @@ public final class SkyModule extends Module {
         return palette;
     }
 
-    /** Picks a sky by id; false for an unknown one or a Hammer+ one the player neither has Hammer+ for nor owns. */
+    /** Picks a sky by id; false for an unknown one. */
     public boolean pick(String id) {
         int i = Skies.index(id);
-        if (i < 0 || sky.locked(i)) return false;
+        if (i < 0) return false;
         sky.set(i);
         return true;
     }

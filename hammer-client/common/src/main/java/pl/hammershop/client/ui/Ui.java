@@ -90,6 +90,28 @@ public final class Ui {
         d.pop();
     }
 
+    /** Opens a window of the screen's own over everything else (a click beside it or Esc closes it): `draw` paints it every frame and returns where it stands. */
+    public void openWindow(String id, java.util.function.Function<Ui, float[]> draw) {
+        st.popup = new UiState.Popup() {
+            public String id() {
+                return id;
+            }
+
+            public float[] draw(Ui ui) {
+                return draw.apply(ui);
+            }
+        };
+        st.popupRect = null;
+    }
+
+    public void closeWindow() {
+        st.closePopup();
+    }
+
+    public boolean windowOpen(String id) {
+        return st.popup != null && st.popup.id().equals(id);
+    }
+
     // ───────────── state helpers ─────────────
 
     private static boolean inside(float px, float py, float x, float y, float w, float h) {
