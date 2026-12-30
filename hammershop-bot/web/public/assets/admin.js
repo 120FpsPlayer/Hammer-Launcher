@@ -637,7 +637,51 @@
     b.disabled = true;
     linksPulpit().then(function () { b.disabled = false; });
   });
+  /* „Kto jest teraz online” (src/web/herenow.js): two lists of nicknames – in a game, and with only the launcher open */
+  function forHow(since) {
+    var min = Math.floor((Date.now() - since) / 60000);
+    return min < 1 ? 'od chwili' : min < 60 ? 'od ' + min + ' min' : 'od ' + Math.floor(min / 60) + ' h ' + (min % 60) + ' min';
+  }
+  function hereSide(id, part, none) {
+    var box = $(id);
+    box.querySelector('.pill').textContent = String(part.count);
+    var list = box.querySelector('.here-list');
+    list.textContent = '';
+    part.people.forEach(function (p) {
+      var more = [p.client ? 'Hammer Client' : null, p.version ? 'Minecraft ' + p.version : null, p.launcher ? 'launcher ' + p.launcher : null, p.since ? forHow(p.since) : null].filter(Boolean).join(' · ');
+      list.appendChild(el('button', {
+        class: 'here-who' + (p.client ? ' client' : ''), type: 'button', title: p.unknown ? 'Mojang nie podał jeszcze nicka tego konta' : 'Zobacz gracza ' + p.name,
+        onclick: function () {
+          if (p.unknown) return;
+          reveal($('things-player-form'));
+          $('things-player-nick').value = p.name;
+          $('things-player-form').requestSubmit();
+        },
+      }, [el('b', { text: p.unknown ? 'konto ' + p.name + '…' : p.name }), more ? el('small', { text: more }) : null]));
+    });
+    if (!part.people.length) list.appendChild(el('p', { class: 'muted small', text: part.count ? 'Grają ze starszego launchera, który nie mówi, kto gra (' + part.count + ').' : none }));
+    var under = box.querySelector('section > p');
+    under.hidden = !(part.unnamed && part.people.length);
+    under.textContent = part.unnamed ? 'I jeszcze ' + part.unnamed + ' bez nicka – ze starszego launchera, który nie mówi, kto gra. Po aktualizacji też się tu pokażą.' : '';
+  }
+  function herePulpit() {
+    if (!$('here')) return Promise.resolve();
+    return api('GET', 'here').then(function (h) {
+      hereSide('here-game', h.game, 'Teraz nikt nie gra.');
+      hereSide('here-launcher', h.launcher, 'Teraz nikt nie ma otwartego samego launchera.');
+      $('here').hidden = false;
+    }).catch(function () { /* the lists stay – the next look tries again */ });
+  }
+  if ($('here-refresh')) {
+    $('here-refresh').addEventListener('click', function () {
+      var b = $('here-refresh');
+      b.disabled = true;
+      herePulpit().then(function () { b.disabled = false; });
+    });
+    setInterval(function () { if (view === 'pulpit' && !document.hidden && !$('panel').hidden) herePulpit(); }, 30000);
+  }
   loaders.pulpit = function () {
+    herePulpit();
     premierePulpit();
     aiPulpit();
     linksPulpit();
@@ -647,7 +691,10 @@
       stats.textContent = '';
       var stat = function (value, label, note) { stats.appendChild(el('div', { class: 'stat' }, [el('b', { text: String(value) }), el('span', { text: label }), note ? el('small', { text: note }) : null])); };
       stat(o.launches.today, 'launcherów dzisiaj', 'różne komputery, które dziś go uruchomiły');
-      stat(o.playing || 0, 'gra teraz na Hammer Client', 'gracze na serwerach, z ostatnich 5 minut');
+      if (o.here) {
+        stat(o.here.game, 'gra teraz w Minecrafta', 'z Hammer Client: ' + o.here.client + ' · nicki niżej');
+        stat(o.here.launcher, 'ma otwarty launcher', 'jeszcze bez włączonej gry · nicki niżej');
+      } else stat(o.playing || 0, 'gra teraz na Hammer Client', 'gracze na serwerach, z ostatnich 5 minut');
       stat(o.downloads.total30, 'pobrań w 30 dni', 'razem: ' + (o.downloads.total || 0) + ' · ' + (o.release ? 'aktualna wersja ' + o.release.version : 'brak opublikowanej wersji'));
       stat(o.plus.active, 'aktywnych kont Hammer+', o.plus.plans ? 'planów w sprzedaży: ' + o.plus.plans : 'sprzedaż na stronie wyłączona');
       stat(money(o.orders.revenue30, currency), 'ze strony w 30 dni', o.orders.paid30 + ' zamówień · 7 dni: ' + money(o.orders.revenue7, currency));

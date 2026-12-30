@@ -243,7 +243,7 @@
         'details.card.privacy',
         { open: HS.remember('friends.privacy') === true, ontoggle: () => HS.remember('friends.privacy', box.open) },
         h('summary.card-head', icon('eye'), h('h2.grow', 'Prywatność'), says, icon('chevron-down', 'fold')),
-        row('Widoczny dla znajomych', 'Wyłącz, a znajomi zobaczą Cię jako offline – launcher nie wyśle wtedy nic o Tobie.', HS.saved(HS.toggle(status.visible), (v) => set({ visible: v }))),
+        row('Widoczny dla znajomych', 'Wyłącz, a znajomi zobaczą Cię jako offline. Zespół Hammer Launchera dalej widzi, kto jest online.', HS.saved(HS.toggle(status.visible), (v) => set({ visible: v }))),
         row('Pokazuj serwer, na którym grasz', 'Znajomi zobaczą adres serwera i dołączą jednym kliknięciem. Wyłączone: widzą tylko „W grze” i wersję Minecrafta.', HS.saved(HS.toggle(status.shareServer), (v) => set({ shareServer: v }))),
         row('Czat ze znajomymi', 'Piszą do Ciebie tylko znajomi i osoby z Twoich grup. Wyłączone: nikt do Ciebie nie napisze.', HS.toggle(HS.chatUi.enabled(), (v) => attempt(() => api.chat.setOn(v)).then(draw))),
         // „Znajomy wszedł do gry” – the same switch as in Ustawienia → Dźwięk i powiadomienia

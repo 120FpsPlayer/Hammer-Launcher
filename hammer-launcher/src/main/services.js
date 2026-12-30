@@ -59,6 +59,7 @@ const { createShopApi } = require('./shopapi');
 const { createCodeItems, isItemCape } = require('./codeitems');
 const { plusCovers } = require('./plusset'); // what an active Hammer+ gives for free – the rest is bought in the Sklep
 const { createPlaying } = require('./playing');
+const { createHere } = require('./herenow');
 const { createReferral } = require('./referral');
 const { TIP: MEDAL_TIP } = require('./medal');
 const { createLan, worldName: lanWorldName } = require('./lan');
@@ -122,7 +123,7 @@ const { createDispatcher } = require('./installer');
  * recorder (recorder.js – a hidden window) + clipsDir(): „Klipy z gry”; without them nothing is recorded.
  * `hostParts` replaces pieces of „Mój serwer” in the tests (host.js, playit.js).
  */
-function createServices({ root, config, accounts, emit = () => {}, fetchFn = (...a) => fetch(...a), presence = null, gpuInfo = () => null, display = () => null, launchFn, clientDir = null, clientJar = null, trash = null, versionsApi = versions, officialDir = null, pickFile = null, saveFile = null, convertImage = null, copyImage = null, capes = loadCapes(), now = () => Date.now(), prepareFn = prepareInstance, t = (text) => text, gameLanguage = () => 'pl_pl', appVersion = APP_VERSION, updater = null, updateSupport = { supported: false, reason: 'dev' }, updateLog = () => {}, downloadKey = () => null, medalRunning = async () => false, onBattery = () => false, importPlaces = null, openUrl = null, powerRun = null, powerPlatform = process.platform, pingFn = ping, mediaSource = null, squarePicture = null, recorder = null, clipsDir = null, hostParts = {}, giftsSpread = 30_000 }) {
+function createServices({ root, config, accounts, emit = () => {}, fetchFn = (...a) => fetch(...a), presence = null, gpuInfo = () => null, display = () => null, launchFn, clientDir = null, clientJar = null, trash = null, versionsApi = versions, officialDir = null, pickFile = null, saveFile = null, convertImage = null, copyImage = null, capes = loadCapes(), now = () => Date.now(), prepareFn = prepareInstance, t = (text) => text, gameLanguage = () => 'pl_pl', appVersion = APP_VERSION, updater = null, updateSupport = { supported: false, reason: 'dev' }, updateLog = () => {}, downloadKey = () => null, medalRunning = async () => false, onBattery = () => false, importPlaces = null, openUrl = null, powerRun = null, powerPlatform = process.platform, pingFn = ping, mediaSource = null, squarePicture = null, recorder = null, clipsDir = null, windowOpen = () => true, hostParts = {}, giftsSpread = 30_000 }) {
   const paths = createPaths(root);
   fs.mkdirSync(paths.instances, { recursive: true });
   // A launcher that has been used before (it has its settings) – told apart from a fresh install for „Co nowego”.
@@ -160,6 +161,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     }
   }
   const playsAs = new Map(); // instance id → the account its game was started with
+  const clientIn = new Map(); // instance id → is Hammer Client in the game started last
   const plus = createPlus({ file: path.join(root, 'plus.json'), publicKey: config.plusPublicKey, selected: selectedAccount, accounts: allAccounts, now });
   const plusKey = (st) => JSON.stringify([st.active, st.until, st.reason, st.account?.id ?? null, st.selected?.id ?? null]);
   let plusSeen = plusKey(plus.status());
@@ -390,6 +392,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
         restorePlus().catch(() => null); // Hammer+ follows the account: its code comes from the shop when it is not here
         checkGifts().catch(() => null); // …and what the team gave it
       }
+      if (saved.selectedAccount !== before.selectedAccount) here.beat();
       // Czat: another account's conversations, or friends switched on or off (a running game hears of it too).
       if (chatting && (saved.selectedAccount !== before.selectedAccount || saved.friendsOn !== before.friendsOn)) {
         chat.start();
@@ -485,6 +488,15 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
   });
   // Przekuwanie (reforge.js): an own colour, a glow, specks and an engraved word on what one has for good.
   const reforge = createReforge({ dir: path.join(root, 'items'), call: (...args) => social.call(...args), account: () => selectedAccount(), emit, onChange: () => lookToGames(), onPaid: () => Promise.all([hammers.refresh(), season.refresh()]), now });
+  // „Kto jest teraz online” on the team's panel (herenow.js): the launcher is open, or a game runs – every two minutes, nothing else.
+  const here = createHere({
+    call: (...args) => social.call(...args),
+    account: () => selectedAccount(),
+    accountOf: (instanceId) => playsAs.get(instanceId) ?? null,
+    instance: (id) => ({ mcVersion: instances.get(id)?.mcVersion, client: clientIn.get(id) === true }),
+    games,
+    open: windowOpen,
+  });
   // Sezon (season.js): 30 levels a month won by playing. What is taken is held like a bought thing.
   const season = createSeason({
     call: (...args) => social.call(...args),
@@ -1253,6 +1265,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       if (!benchmark) laptopBefore(instance);
       let child = null;
       playsAs.set(instance.id, mine);
+      clientIn.set(instance.id, clientActive);
       try {
         child = await games.start({ instance, options, priority: priorityFor(instance, s), benchmark: Boolean(benchmark), onExit: () => presence?.clear() });
         powerUp();
@@ -3153,6 +3166,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
 
   return {
     playingNow,
+    here,
     /** Whether the window wears the festive icon now: the shop's „Motyw sezonowy” and the player's „Motyw świąteczny”. */
     festive: () => seasonForGame() === 'christmas',
     /** Znajomi, Ranking FPS, Zgłoś błąd, Galeria graczy – the website's community (social.js). */

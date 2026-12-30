@@ -1127,7 +1127,7 @@ async function handle(req, res) {
       discord: hooks.discord, // „Połączenia” on the Pulpit
       giveaways: hooks.giveaways,
       media: hooks.media, // „Media” – creators and their films (src/web/mediaadmin.js)
-      publicUrl: () => web().publicUrl, authReady, paymentsReady, webhookReady, paymentsTest, unknownProxy, playing: () => launcher.onlineNow(), invitesPaused: () => Boolean(hooks.invitesPaused?.()), ownInviteFailing: () => Boolean(hooks.ownInviteFailing?.()),
+      publicUrl: () => web().publicUrl, authReady, paymentsReady, webhookReady, paymentsTest, unknownProxy, playing: () => launcher.onlineNow(), people: () => launcher.onlinePeople(), namedPeople: () => launcher.namedPeople(), invitesPaused: () => Boolean(hooks.invitesPaused?.()), ownInviteFailing: () => Boolean(hooks.ownInviteFailing?.()),
       statsReset: () => hooks.statsReset?.(), startOver: (what) => hooks.startOver?.(what), invite: () => hooks.info().invite || null,
       seasonChanged: () => hooks.seasonChanged?.(), seasonDiscord: () => hooks.seasonDiscord?.() ?? null,
       contestPrize: (prize) => hooks.profiles.prize(prize),
@@ -1139,7 +1139,7 @@ async function handle(req, res) {
   if (profile.launcher && p.startsWith(agentPanel.PREFIX)) {
     return agentPanel.api(req, res, url, {
       send, fail, jsonBody, userOf, limited, originOk, headers: HEADERS,
-      level: (id) => hooks.level(id), log: (t, o) => (activity.record(t, { source: 'agent', req }), hooks.log(t, o)), publicUrl: () => web().publicUrl, playing: () => launcher.onlineNow(), plusActive: () => hooks.plus?.active?.() ?? null, authReady, paymentsReady, paymentsTest, webhookReady, unknownProxy, invitesPaused: () => Boolean(hooks.invitesPaused?.()), announcements: hooks.announcements, currency: () => hooks.currency(),
+      level: (id) => hooks.level(id), log: (t, o) => (activity.record(t, { source: 'agent', req }), hooks.log(t, o)), publicUrl: () => web().publicUrl, playing: () => launcher.onlineNow(), people: () => launcher.onlinePeople(), namedPeople: () => launcher.namedPeople(), plusActive: () => hooks.plus?.active?.() ?? null, authReady, paymentsReady, paymentsTest, webhookReady, unknownProxy, invitesPaused: () => Boolean(hooks.invitesPaused?.()), announcements: hooks.announcements, currency: () => hooks.currency(),
       featured: hooks.featuredAdmin, partners: hooks.partners, pings: hooks.pings,
       discord: hooks.discord, // „Połączenia” – the same rows as the panel's Pulpit
       giveaways: hooks.giveaways,

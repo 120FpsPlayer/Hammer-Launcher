@@ -118,6 +118,8 @@
  *                         above the account's player for the Hammer Clients around (GET emotes). Free for everyone;
  *                         one per REACT_GAP_MS per account, 120 a minute per address; counts as "playing" like an
  *                         emote. In memory for REACT_MS, never written down.
+ *   PUT here              { state: 'launcher' | 'game' | 'gone', client?, version? } + X-Hammer-Session → { ok } – the launcher is open, or a game
+ *                         runs (launcher 2.1.1+, every two minutes): „Kto jest teraz online” on the panel's Pulpit (src/web/herenow.js)
  *   PUT playing           { session: "<random id>", playing: true | false } → { ok } – public. A launcher (2.11.3+) says
  *                         "a game is running here" every two minutes while one runs, and false when it ends. `session`
  *                         is a random id made for that one game session – no account, no name. Kept in memory for five
@@ -220,6 +222,7 @@ const launcherSession = require('./launcherSession');
 const codes = require('./codes'); // „Mam kod” – items on a code (capes from a picture, skins, cosmetics, emotes)
 const giftcodes = require('./giftcodes'); // „Mam kod” – gift codes: młotki, Hammer+, looks and items in one code
 const serveraddress = require('./serveraddress'); // „Mój serwer” under its own name: moj-survival.hammerclient.com
+const herenow = require('./herenow'); // „Kto jest teraz online” – the panel's Pulpit
 const ingame = require('./ingame'); // Graffiti, wejścia z efektem, sztuczki zwierzaka (Hammer Client 3.0.3)
 const chat = require('./chat'); // „Czat ze znajomymi”
 const drops = require('./drops'); // „Rozdania”: things the owner gave to everybody
@@ -623,7 +626,7 @@ function notForShop(codeRaw) {
   return [404, 'Nie ma takiego kodu – sprawdź pisownię.'];
 }
 
-const ROUTES = { health: ['GET'], featured: ['GET'], news: ['GET'], capes: ['GET'], accounts: ['GET'], presence: ['PUT'], playing: ['PUT'], cloud: ['GET', 'PUT'], cape: ['PUT'], plus: ['GET', 'DELETE'], 'plus/holder': ['PUT'], welcome: ['POST'], emote: ['POST'], emotes: ['GET'], duo: ['POST'], react: ['POST'], items: ['GET'], 'items/redeem': ['POST'] };
+const ROUTES = { health: ['GET'], featured: ['GET'], news: ['GET'], capes: ['GET'], accounts: ['GET'], presence: ['PUT'], playing: ['PUT'], here: ['PUT'], cloud: ['GET', 'PUT'], cape: ['PUT'], plus: ['GET', 'DELETE'], 'plus/holder': ['PUT'], welcome: ['POST'], emote: ['POST'], emotes: ['GET'], duo: ['POST'], react: ['POST'], items: ['GET'], 'items/redeem': ['POST'] };
 
 // ── Who plays on Hammer Client right now: account → { until, home }. Only in memory – gone with a restart, back within a minute. ──
 const present = new Map();
@@ -1056,6 +1059,26 @@ function onlineNow(now = Date.now()) {
   for (const home of new Set([...games.keys(), ...clients.keys()])) n += Math.min(HOUSEHOLD, Math.max(games.get(home) ?? 0, clients.get(home) ?? 0));
   return n;
 }
+/** Who has the launcher open and who is in a game, by nickname – for the panel (src/web/herenow.js). */
+function onlinePeople(now = Date.now()) {
+  return herenow.snapshot(
+    {
+      present: [...present].filter(([, p]) => p.until > now).map(([mc, p]) => [mc, p.until - PRESENCE_MS]),
+      activity: [...community._activity].filter(([, a]) => a.until > now).map(([mc, a]) => [mc, { state: a.state, version: a.version, at: a.until - community.ACTIVITY_MS }]),
+      games: onlineNow(now),
+      nameOf: community.nameOf,
+    },
+    now,
+  );
+}
+/** The same for the lists themselves: nicknames nobody told the website yet are asked from Mojang first. */
+async function namedPeople() {
+  const first = onlinePeople();
+  const unknown = [...first.game.people, ...first.launcher.people].filter((p) => p.unknown).map((p) => p.mc);
+  if (!unknown.length) return first;
+  await herenow.lookUp(unknown);
+  return onlinePeople();
+}
 const MAX_NEWS = 12;
 // Who started the launcher today is only ever kept as a salted hash, in memory, until midnight – enough to count
 // "launchers today" without storing a single address.
@@ -1089,6 +1112,14 @@ async function api(req, res, url, { send, fail, limited, featured, publicUrl = (
   if (method === 'OPTIONS') {
     return send(res, 204, '', { 'access-control-allow-methods': 'GET, PUT, POST, DELETE, OPTIONS', 'access-control-allow-headers': 'authorization, content-type, x-minecraft-token, x-hammer-session, x-hammer-download', 'access-control-max-age': '86400' });
   }
+  // „Kto jest teraz online”: whoever calls with an account's own session is there – Hammer Client out of a game, an older launcher open
+  if (profile.launcher && req.headers[community.SESSION_HEADER]) {
+    const ua = String(req.headers['user-agent'] ?? '');
+    const client = /^HammerClient\/\d/.test(ua);
+    const by = launcherVersion(ua);
+    const caller = client || by ? launcherSession.verify(req.headers[community.SESSION_HEADER]) : null;
+    if (caller) herenow.hear(caller.mc, { client, launcher: by });
+  }
   // Emotki: their own limits instead of the general one (see emoteRoute).
   if (route === 'emote' || route === 'emotes' || route === 'duo' || route === 'react') return emoteRoute(route, req, res, url, method, { send, fail, limited, plusOf, ip });
   // Graffiti, the entrance to a server, a pet's tricks – their own limits too (src/web/ingame.js).
@@ -1098,6 +1129,16 @@ async function api(req, res, url, { send, fail, limited, featured, publicUrl = (
       who: (r) => launcherSession.verify(r.headers[community.SESSION_HEADER]),
       playing: (mc) => announce(mc, ip(req), { proven: true }),
     });
+  }
+  // „Kto jest teraz online”: every open launcher says it every two minutes, and many share one address.
+  if (route === 'here' && profile.launcher) {
+    if (method !== 'PUT') return fail(res, 405, 'Niedozwolona metoda');
+    if (limited(req, 'launcher-here', 600)) return fail(res, 429, SLOW_DOWN);
+    const who = launcherSession.verify(req.headers[community.SESSION_HEADER]);
+    if (!who) return fail(res, 401, 'Zaloguj się w launcherze.');
+    const body = await jsonBody(req, 1024);
+    if (!herenow.say(who.mc, body, launcherVersion(req.headers['user-agent']))) return fail(res, 400, 'Nieprawidłowe zgłoszenie.');
+    return send(res, 200, { ok: true }, { 'cache-control': 'no-store' });
   }
   // „Sezon” and „Przekuwanie” – a launcher says „still playing” every five minutes, and many share one address (src/web/seasons.js).
   const sessionOf = (r) => launcherSession.verify(r.headers[community.SESSION_HEADER]);
@@ -1469,4 +1510,4 @@ function join(req, res, url, { send }) {
   return send(res, 200, joinHtml(url), { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': joinCsp() });
 }
 
-module.exports = { api, join, joinHtml, feed, launcherVersion, onlineNow, setProfileFetch, CAPES, FREE_CAPES, MOVING_CAPES, COSMETICS, CAPE_DESIGN, validDesign, EMOTES, FREE_EMOTES, EMOTE_MS, EMOTE_GAP_MS, DUO_EMOTES, FREE_DUO_EMOTES, DUO_INVITE_MS, DUO_GAP_MS, DUO_LEAD_MS, REACTIONS, REACT_MS, REACT_GAP_MS, CLOUD_LIMIT, MAX_UUIDS, PRESENCE_MS, PREFIX };
+module.exports = { api, join, joinHtml, feed, launcherVersion, onlineNow, onlinePeople, namedPeople, setProfileFetch, CAPES, FREE_CAPES, MOVING_CAPES, COSMETICS, CAPE_DESIGN, validDesign, EMOTES, FREE_EMOTES, EMOTE_MS, EMOTE_GAP_MS, DUO_EMOTES, FREE_DUO_EMOTES, DUO_INVITE_MS, DUO_GAP_MS, DUO_LEAD_MS, REACTIONS, REACT_MS, REACT_GAP_MS, CLOUD_LIMIT, MAX_UUIDS, PRESENCE_MS, PREFIX };

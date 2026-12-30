@@ -664,5 +664,5 @@ module.exports = {
   ROUTES, SESSION_HEADER, api, gpuKey, compare, publicRanking, adminRanking, removeRanking, publicGallery, publicPictureFile, pictureFile, pictureInfo,
   adminGallery, setPictureState, removePicture, getPicture, setBlocked, blockedList, blocked, unfriend, overview, getReport, updateReport, reportPath, reportList, linkOf, setLink, scrub, friendsList,
   active, bestResult, picturesOf, friendCount, pictureUrl, line, block, nameOf, areFriends,
-  _activity: activity,
+  _activity: activity, ACTIVITY_MS,
 };

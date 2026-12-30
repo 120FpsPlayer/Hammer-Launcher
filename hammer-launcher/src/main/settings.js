@@ -68,7 +68,7 @@ const DEFAULT_SETTINGS = Object.freeze({
   tutorialAgain: false, // the tour shows once more after the update that made it longer (migrate → version 3): its first card says it is new
   // Znajomi (social.js): off until the player opens the tab – only then does the launcher say „I am here” every minute
   friendsOn: false,
-  friendsVisible: true, // off = invisible: friends see the player offline, nothing about them is sent
+  friendsVisible: true, // off = invisible: friends see the player offline (the team's panel still does – herenow.js)
   friendsShareServer: true, // friends see the server the player is on (off = only „w grze”)
   reportDiscord: '', // „Zgłoś błąd”: the Discord name the player gave last time
   // Hammer+ (the values below only work while Hammer+ is active – see PLUS_ONLY)

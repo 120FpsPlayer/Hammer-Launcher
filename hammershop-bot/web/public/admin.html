@@ -74,6 +74,14 @@
         <ul class="pp-list" id="pp-list"></ul>
       </div><!--/launcher-->
       <div class="stats" id="stats" data-view="pulpit"></div>
+      <!--launcher--><div class="card here-card" data-view="pulpit" id="here" hidden>
+        <div class="row"><h2>Kto jest teraz online</h2><button class="btn small right" type="button" id="here-refresh">Odśwież</button></div>
+        <p class="muted small">Kliknij nick, żeby zobaczyć wszystko o graczu. Lista odświeża się sama.</p>
+        <div class="here-cols">
+          <section id="here-game" aria-labelledby="here-game-h"><h3 id="here-game-h">🎮 W grze <span class="pill ok"></span></h3><div class="here-list"></div><p class="muted small"></p></section>
+          <section id="here-launcher" aria-labelledby="here-launcher-h"><h3 id="here-launcher-h">🔨 W launcherze <span class="pill"></span></h3><div class="here-list"></div><p class="muted small"></p></section>
+        </div>
+      </div><!--/launcher-->
       <div class="card nav-map-card" data-view="pulpit"><h2>Co gdzie jest</h2><div class="nav-map" id="nav-map"></div></div>
       <!-- „Połączenia”: Discord, the launcher, Hammer AI, Stripe – one row each (GET /api/admin/connections) -->
       <div class="card links-card" data-view="pulpit" id="links-card" hidden>

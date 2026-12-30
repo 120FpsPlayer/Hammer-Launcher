@@ -123,6 +123,7 @@ if (!app.requestSingleInstanceLock()) {
       return;
     }
     parked = false;
+    services?.here.beat();
     if (win.isMinimized()) win.restore();
     win.show();
     win.focus();
@@ -548,11 +549,13 @@ if (!app.requestSingleInstanceLock()) {
       opened.setMinimumSize(width, height);
     });
     parked = false;
+    services?.here.beat();
     win.once('ready-to-show', () => opened.show());
     win.on('close', (event) => {
       if (!staysHidden({ tray: TRAY_OS, server: serverRunning(), quitting, sessionEnding })) return;
       event.preventDefault();
       parked = true;
+      services?.here.beat(); // (in the tray: no longer „in the launcher”)
       opened.hide();
       syncTray();
     });
@@ -563,6 +566,7 @@ if (!app.requestSingleInstanceLock()) {
       if (win !== opened) return;
       win = null;
       parked = false;
+      services?.here.beat(); // (in the tray: no longer „in the launcher”)
     });
     // Back in front of the player: a quiet look at the shop's news and messages (never more often than once a minute).
     win.on('focus', () => services?.news.refresh().catch(() => null));
@@ -750,6 +754,7 @@ if (!app.requestSingleInstanceLock()) {
       squarePicture: (data) => squarePicture(nativeImage, data),
       // „Klipy z gry”: a hidden window that records only the game's own window (recorder.js), and the folder of the videos.
       recorder: createRecorder({ BrowserWindow, ipcMain, desktopCapturer, page: path.join(__dirname, '..', 'renderer', 'recorder.html'), preload: path.join(__dirname, '..', 'recorder-preload.js') }),
+      windowOpen: hasWindow,
       clipsDir: () => path.join(app.getPath('videos'), 'Hammer Klipy'),
       // Tło menu w grze: any picture → PNG that fits the given size, proportions kept (Hammer Client takes 1920×1080).
       convertImage: (data, { maxWidth, maxHeight, format = 'png', quality = 88 }) => {
@@ -1376,6 +1381,7 @@ if (!app.requestSingleInstanceLock()) {
     setTimeout(() => services.referral.retry().catch(() => null), 20_000).unref?.();
     setInterval(() => services.referral.watch().catch(() => null), 5 * 60_000).unref?.();
     services.chat.start(); // Czat: only with Znajomi switched on
+    services.here.start();
     services.social.start(); // Znajomi: „jestem w launcherze” every minute – only once the player switched friends on
   });
 

@@ -11,6 +11,7 @@
  *
  *   GET    me                    → { user, level }
  *   GET    overview              → numbers for the dashboard
+ *   GET    here              who is online: { game { count, client, unnamed, people [{ mc, name, client, version, since }] }, launcher { count, unnamed, people } } (src/web/herenow.js)
  *   POST   stats/reset           (owner) { confirm: 'ZERUJ' } – „Wyzeruj statystyki”: downloads and launcher starts
  *                                back to 0 (store.resetStats – nothing else) → { ok, before, overview }
  *   POST   start-over            (owner, Hammer Launcher's site) { confirm: 'PREMIERA' } – „Start od zera (przed
@@ -390,6 +391,10 @@ function series(map, days, pick = (v) => v ?? 0, now = Date.now()) {
   return out;
 }
 
+const hereCounts = (h) => {
+  const p = h.people?.();
+  return p ? { game: p.game.count, client: p.game.client, launcher: p.launcher.count } : null;
+};
 function overview(h) {
   const now = Date.now();
   const st = store.stats();
@@ -404,6 +409,7 @@ function overview(h) {
     downloads: { days: series(st.downloads, 14, undefined, now), total30: series(st.downloads, 30, undefined, now).reduce((s, d) => s + d.value, 0), total: store.downloadsTotal() }, // total: as „📥 Pobrania” on Discord
     launches: { days: launches, today: today.unique, versions: today.versions },
     playing: h.playing?.() ?? 0, // accounts in a game with Hammer Client right now
+    here: hereCounts(h), // in a game / with the launcher open (GET here says who)
     orders: { paid7: since(7).length, revenue7: sum(since(7)), paid30: since(30).length, revenue30: sum(since(30)), currency: h.currency() },
     accounts: { users: Object.keys(state.users).length, cloud: Object.keys(state.cloud).length, capes: Object.keys(state.capes).length },
     plus: { ready: plusLib.ready(), active: h.plus.active(), plans: store.plusPlans().length },
@@ -814,6 +820,7 @@ async function api(req, res, url, h) {
     if (route === 'me') return h.send(res, 200, { user: { id: user.id, name: user.name ?? user.username, avatar: user.avatar ? `https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.png?size=64` : null }, level, launcher: require('./connections').refreshNotes() });
     // „Połączenia” on the Pulpit: Discord, the launcher, Hammer AI, Stripe – one row each (src/web/connections.js)
     if (route === 'connections') return h.send(res, 200, require('./connections').overview(h, { owner }), { 'cache-control': 'no-store' });
+    if (route === 'here') return h.send(res, 200, (await h.namedPeople?.()) ?? { game: { count: 0, client: 0, unnamed: 0, people: [] }, launcher: { count: 0, unnamed: 0, people: [] } }, { 'cache-control': 'no-store' });
     if (route === 'overview') return h.send(res, 200, overview(h));
     if (route === 'news') return h.send(res, 200, { news: store.newsList().map((n) => ({ ...publicNews(n), by: n.by ?? null, discord: n.discord ?? null })) });
     if (route === 'alert') return h.send(res, 200, { alert: publicAlert(store.getAlert()) });
