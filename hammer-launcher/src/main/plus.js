@@ -240,6 +240,22 @@ function createPlus({ file, publicKey: keyText = '', selected = () => null, acco
   }
 
   /**
+   * The website says the owner took Hammer+ from the account of this stored code (services → refreshPlus): the code goes for
+   * good. `fresh`: Hammer+ given to it again since – stored in its place. → true when something changed.
+   */
+  function taken(text, fresh = null) {
+    const codes = load();
+    const gone = parseCode(text);
+    if (!gone || !codes.includes(text)) return false;
+    const next = fresh ? parseCode(fresh) : null;
+    const good = next && next.mc === gone.mc && next.code !== gone.code && signedBy(next, key) && !expired(next, now());
+    save([...(good ? [next.code] : []), ...codes.filter((c) => c !== text && !(good && parseCode(c)?.mc === next.mc))]);
+    return true;
+  }
+  /** Is a code stored for the account that is from before this moment (ms)? Hammer+ was taken from it then – the website is asked. */
+  const holdsFrom = (id, at) => stored().good.some((c) => c.mc === cleanUuid(id) && c.iat * 1000 <= at);
+
+  /**
    * Takes the selected account's code the shop handed back for its Minecraft sign-in (services → restorePlus: Hammer+
    * belongs to the account, so a launcher on another computer gets it by itself). Only a genuine, running code of the
    * selected account that lasts longer than the one stored for it, and never for an account whose code was removed here
@@ -266,7 +282,7 @@ function createPlus({ file, publicKey: keyText = '', selected = () => null, acco
     if (removedHere().includes(mc)) save(load(), removedHere().filter((m) => m !== mc));
   }
 
-  return { status, activate, remove, token, need, held, adopt, restore, removedByHand, signedIn, runs, configured: Boolean(key) };
+  return { status, activate, remove, token, need, held, adopt, taken, holdsFrom, restore, removedByHand, signedIn, runs, configured: Boolean(key) };
 }
 
 module.exports = { createPlus, parseCode, verifyCode, publicKey, cleanUuid, PREFIX };

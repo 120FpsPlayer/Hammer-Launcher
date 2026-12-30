@@ -8,8 +8,9 @@
    Sklep; only „Przekuj” pays, and only on one's own. The words of an engraving are put where one likes in a window with the item
    up close („Wygląd napisu”: the letters, their colour, along it, across it, how big – never off the thing); a second and a third
    engraving stand beside the first. „Projekty”: ready designs to try on, and one's own under a short code (KU-…) that others type in here – they
-   see it on their own thing and pay for the extras like anybody. „Cofnij” takes the last change of what is being picked back. „Przywróć wygląd” takes everything off again:
-   the młotki do not come back, but what was paid for stays paid. What came with a code is not for the forge (`locked`).
+   see it on their own thing and pay for the extras like anybody. „Cofnij” takes the last change of what is being picked back. What came with a code is not for the forge (`locked`).
+   Styles (the owner, 30 December): a thing may have several, each paid for and kept for good; the row beside its name has the original, all of them
+   and „Nowy styl” – a click wears one, for nothing. „Co przekuwasz?” starts with all of one's styles; Szafa has the same row (stylesRow).
    HS.reforgeUi.open('wings/dragon') opens it on a thing. */
 
 (() => {
@@ -51,7 +52,64 @@
   /** What belongs to an extra and costs nothing: [name, the extra]. */
   const BELONGS = [['at', 'text'], ['at2', 'text2'], ['at3', 'text3'], ['ink', 'text'], ['tint', 'name']];
 
+  /* ── styles: what one has made already ── */
+  /**
+   * A picture in the colours of a style: a filter over it (the picture's own file may not be read pixel by pixel in the window). The
+   * brightness stays the picture's, the colour is the style's – close to what the figure and the game show. el → el.
+   */
+  function dressed(el, f) {
+    if (!el || !f) return el;
+    const all = [];
+    if (f.color) {
+      const id = `rf-dye-${f.color}`;
+      if (!document.getElementById(id)) {
+        const of = [0, 2, 4].map((i) => parseInt(f.color.slice(i, i + 2), 16) / 255);
+        const top = Math.max(...of, 0.01);
+        const NS = 'http://www.w3.org/2000/svg';
+        const svg = document.createElementNS(NS, 'svg');
+        svg.setAttribute('class', 'rf-dyes');
+        svg.setAttribute('aria-hidden', 'true');
+        const filter = document.createElementNS(NS, 'filter');
+        filter.id = id;
+        filter.setAttribute('color-interpolation-filters', 'sRGB');
+        const matrix = document.createElementNS(NS, 'feColorMatrix');
+        matrix.setAttribute('type', 'matrix');
+        const row = (v) => [0.42, 0.72, 0.3].map((k) => (k * (0.12 + 0.88 * (v / top)) * (0.55 + 0.45 * top)).toFixed(4)).join(' ');
+        matrix.setAttribute('values', `${of.map((v) => `${row(v)} 0 0`).join(' ')} 0 0 0 1 0`);
+        filter.append(matrix);
+        svg.append(filter);
+        document.body.append(svg);
+      }
+      all.push(`url(#${id})`);
+    }
+    if (f.glow) all.push(`drop-shadow(0 0 5px #${f.glow})`);
+    if (all.length) el.style.filter = all.join(' ');
+    return el;
+  }
+  /**
+   * The row of a thing's styles: the original, every style, „Nowy styl”. locked: they wait for Hammer+. styles: { on, list } (reforge.js state().styles); now: the one that is lit
+   * ('new' for a new one – left out: the one that is worn); pick(id | 0): a click; fresh(): „Nowy styl” – left out: no such button.
+   */
+  function stylesRow(styles, { now = styles.on, pick, fresh = null, locked = false }) {
+    const one = (id, name, f) =>
+      h(
+        `button.rf-style${now === id ? '.on' : ''}${styles.on === id && !locked ? '.worn' : ''}`,
+        { type: 'button', 'data-style': String(id), 'aria-pressed': String(styles.on === id), title: locked ? 'Zablokowany, dopóki nie masz Hammer+ albo tej rzeczy na zawsze' : styles.on === id ? 'Ten wygląd nosisz' : 'Kliknij, żeby nosić ten wygląd', style: f ? { '--c': `#${f.color ?? f.glow ?? 'cfd3dc'}`, '--g': f.glow ? `#${f.glow}` : 'transparent' } : null, onclick: (e) => pick(id, e.currentTarget) },
+        h('i', { 'aria-hidden': 'true' }),
+        h('span', name),
+        locked && id ? icon('lock') : styles.on === id && !locked ? icon('check') : null,
+      );
+    return h(
+      'div.rf-styles',
+      { role: 'group', 'aria-label': 'Styl tej rzeczy' },
+      one(0, 'Oryginał', null),
+      styles.list.map((f, i) => one(f.id, `Styl ${i + 1}`, f)),
+      fresh ? h(`button.rf-style.new${now === 'new' ? '.on' : ''}`, { type: 'button', 'data-style': 'new', title: 'Zrób kolejny styl – poprzednie i oryginał zostają', onclick: fresh }, icon('plus'), h('span', 'Nowy styl')) : null,
+    );
+  }
+
   let picked = null; // the thing on the anvil, '<kind>/<id>'
+  let wanted = null; // which style of it is to be opened: a number, 'new' – null: the one that is worn
   api.on?.('reforge:update', (st) => bus.emit('reforge', st));
 
   function render(root) {
@@ -59,6 +117,8 @@
     let failed = null;
     let forge = null; // { on, prices, things }
     let held = null; // what the account has for good, by list (codes.state().unlocked)
+    let style = 'new'; // which style is on the anvil: its number, or a new one
+    const drafts = new Map(); // what was being picked on another style and not paid yet: '<key>|<style>' → draft
     let draft = {}; // what is picked now: every extra and what belongs to it, null = off
     let past = []; // what it was before the last changes („Cofnij”)
     let said = 'text'; // the engraving that is being written: text, text2, text3
@@ -88,31 +148,38 @@
       const [kind, id] = split(key);
       return Boolean(held && (held[LIST_OF[kind] ?? kind] ?? []).includes(id));
     };
-    /** May this account reforge it: its own for good – or with „Hammer+ na zawsze” whatever Hammer+ gives. */
     /** It came with a code: it stays as it was made. */
     const coded = (key) => Boolean(forge?.locked?.includes(key));
-    const mayForge = (key) => !coded(key) && (owned(key) || (ui().current()?.plusUntil === 0 && Boolean(ui().entryOf(key)?.plus)));
-    /** A pet that a running Hammer+ lends may have a name too (nothing of the pet itself changes – the website allows it). */
-    const lentPet = (key) => split(key)[0] === 'pet' && !coded(key) && !mayForge(key) && Boolean(ui().current()?.plus && ui().entryOf(key)?.plus);
-    /** May what is picked now be saved? On a lent pet only its name. */
-    const maySave = () => mayForge(picked) || (lentPet(picked) && extras().every((k) => k === 'name' || k === 'font' || (draft[k] ?? null) === (saved()[k] ?? null)));
+    /** A running Hammer+ lends it: it is worn and reforged like one's own – while Hammer+ runs (the owner, 30 December). */
+    const lent = (key) => !owned(key) && !coded(key) && Boolean(ui().current()?.plus && ui().entryOf(key)?.plus);
+    const mayForge = (key) => !coded(key) && (owned(key) || lent(key));
+    /** Reforged with Hammer+ that has ended: the styles wait – for Hammer+, or for the thing to be bought for good. */
+    const waits = (key) => Boolean(stylesOf(key)) && !coded(key) && !mayForge(key);
     const entryOf = (key) => {
       const [kind, id] = split(key);
       return ui().entryOf(key) ?? { key, kind, id, name: id };
     };
     const nameOf = (key) => ui().nameText(entryOf(key));
-    /** Every thing that can be reforged: one's own first, then the rest of the Sklep; `code`: what came with a code and cannot. */
+    /** Every thing that can be reforged: one's own, what Hammer+ lends (`plus`), then the rest of the Sklep; `code`: what came with a code and cannot. */
     function things() {
       const mine = [];
       for (const kind of FORGE.KINDS) for (const id of held?.[LIST_OF[kind] ?? kind] ?? []) if (!(kind === 'cape' && (/^item\//.test(id) || ['design', 'custom'].includes(id)))) mine.push(`${kind}/${id}`);
       const code = mine.filter(coded);
       for (const key of code) mine.splice(mine.indexOf(key), 1);
-      const lent = ui().current()?.plusUntil === 0;
       const rest = (ui().current()?.catalogue ?? []).filter((e) => FORGE.KINDS.includes(e.kind) && !['cape/design', 'cape/custom'].includes(e.key) && !mine.includes(e.key) && !coded(e.key)).map((e) => e.key);
-      const named = rest.filter(lentPet);
-      return { mine: lent ? [...mine, ...rest.filter(mayForge)] : mine, rest: (lent ? rest.filter((k) => !mayForge(k)) : rest).filter((k) => !named.includes(k)), code, named };
+      return { mine, plus: rest.filter(lent), rest: rest.filter((k) => !lent(k)), code };
     }
-    const saved = () => forge?.things[picked] ?? { has: [], color: null, glow: null, specks: null, text: null };
+    const stylesOf = (key = picked) => forge?.styles?.[key] ?? null;
+    /** May another style be made? A thing has at most three beside the original (the owner, 30 December). */
+    const roomFor = (key) => (stylesOf(key)?.list.length ?? 0) < (forge?.maxStyles ?? 3);
+    /** The style on the anvil as it is saved; a new one has nothing yet – but a pet keeps its name. */
+    function saved() {
+      const mine = stylesOf()?.list.find((f) => f.id === style);
+      if (mine) return mine;
+      const now = forge?.things[picked];
+      const ofPet = split(picked)[0] === 'pet' && now ? { has: now.has.filter((k) => k === 'name' || k === 'font'), name: now.name ?? null, font: now.font ?? null, tint: now.tint ?? null } : { has: [] };
+      return { color: null, glow: null, specks: null, text: null, ...ofPet };
+    }
     const extras = () => FORGE.extrasOf(split(picked)[0]);
     const has = (k) => saved().has.includes(k);
     /**
@@ -149,6 +216,8 @@
       return set;
     }
     const changed = () => Object.keys(changes()).length > 0;
+    /** Three styles already and the original on the anvil: only what belongs to a pet itself (its name) can still be changed there. */
+    const noRoom = () => style === 'new' && !roomFor(picked) && !(split(picked)[0] === 'pet' && Object.keys(changes()).every((k) => ['name', 'tint', 'font'].includes(k)));
     const drafted = (s) => ({ ...Object.fromEntries(extras().map((k) => [k, s[k] ?? null])), ...Object.fromEntries(BELONGS.map(([k]) => [k, s[k] ?? null])) });
     /** Something else is picked: the draft before it can be had back. what: changes of the same thing one after another (a slider, typing) count as one. */
     let last = { what: '', at: 0 };
@@ -159,12 +228,13 @@
       draft = { ...draft, ...next };
       shared = '';
     }
-    /** Is anything on it now that could be taken off? */
-    const worked = () => FORGE.shows(saved());
-
-    function choose(key) {
+    /** A thing on the anvil – with one of its styles, or a new one (left out: the style that is worn). */
+    function choose(key, id = null) {
+      if (picked && forge && changed()) drafts.set(`${picked}|${style}`, draft);
       picked = key;
-      draft = drafted(saved());
+      const st = stylesOf(key);
+      style = st?.list.some((f) => f.id === (id ?? st.on)) ? (id ?? st.on) : 'new';
+      draft = drafts.get(`${key}|${style}`) ?? drafted(saved());
       past = [];
       shared = '';
       said = 'text';
@@ -414,6 +484,20 @@
       );
     }
 
+    /** Another style is worn, or the original: for nothing – and it is the one on the anvil. */
+    let saving = null; // what is being saved right now: another style is put on after it, never before
+    async function wearStyle(key, id, el) {
+      await saving?.catch?.(() => null);
+      if (!alive) return;
+      if (stylesOf(key)?.on !== id) {
+        const res = await HS.busy(el, () => attempt(() => api.reforge.wear(key, id)));
+        if (!res || !alive) return;
+        if (res.state) forge = res.state;
+        bus.emit('looks');
+      }
+      choose(key, id || null);
+    }
+
     /* ── picking the thing ── */
     const field = h('input.wd-search-input', { type: 'search', placeholder: 'Szukaj rzeczy…', 'aria-label': 'Szukaj rzeczy do przekucia', autocomplete: 'off', spellcheck: 'false' });
     field.addEventListener('input', HS.debounce(() => ((words = field.value.trim()), drawList()), 120));
@@ -427,18 +511,33 @@
       const fits = (key) => !find || HS.plain(`${nameOf(key)} ${ui().kindLabel(entryOf(key))}`).includes(find);
       const mine = all.mine.filter(fits);
       const code = all.code.filter(fits);
-      const named = all.named.filter(fits);
-      const rest = others || find || !mine.length ? all.rest.filter(fits).slice(0, 120) : [];
+      const lentNow = all.plus.filter(fits);
+      const rest = others || find || !(mine.length || lentNow.length) ? all.rest.filter(fits).slice(0, 120) : [];
+      // everything one has made already, the newest of each thing first
+      const made = [...all.mine, ...all.code, ...all.plus, ...all.rest].filter(fits).flatMap((key) => (stylesOf(key)?.list ?? []).map((f, i) => [key, f, i + 1]).reverse());
+      const madeTile = ([key, f, n]) => {
+        const [kind] = split(key);
+        const locked = waits(key);
+        const worn = stylesOf(key).on === f.id && !locked;
+        return h(
+          `button.wd-tile.slot.rf-mine${locked ? '.locked' : ''}.k-${ui().ITEM_KINDS.includes(kind) ? 'item' : kind}${key === picked && style === f.id ? '.on.gold' : ''}`,
+          { type: 'button', 'data-made': `${key}#${f.id}`, title: locked ? 'Zablokowany, dopóki nie masz Hammer+ albo tej rzeczy na zawsze' : 'Kliknij, żeby nosić ten wygląd', onclick: (e) => (coded(key) || locked ? choose(key, f.id) : wearStyle(key, f.id, e.currentTarget)) },
+          h('span.wd-pic', dressed(ui().pic(entryOf(key), 72), f), locked ? h('i.wd-lock', { 'aria-hidden': 'true' }, icon('lock')) : null),
+          h('b.ellipsis', { title: nameOf(key) }, nameOf(key)),
+          h('small', h('span.rf-done', icon('hammer'), h('span', `Styl ${n}`), FORGE.words(f).length ? HS.raw(h('span.ellipsis', `„${FORGE.words(f)[0].text}”`)) : null)),
+          worn ? h('i.ok-dot', { title: 'Ten wygląd nosisz' }, icon('check')) : null,
+        );
+      };
       const tile = (key) => {
         const [kind] = split(key);
         const f = forge?.things[key];
         return h(
-          `button.wd-tile.slot.k-${ui().ITEM_KINDS.includes(kind) ? 'item' : kind}${key === picked ? '.on.gold' : ''}${coded(key) ? '.coded' : ''}`,
-          { type: 'button', 'data-thing': key, onclick: () => choose(key) },
+          `button.wd-tile.slot.k-${ui().ITEM_KINDS.includes(kind) ? 'item' : kind}${key === picked && !(stylesOf(key) && style !== 'new') ? '.on.gold' : ''}${coded(key) ? '.coded' : ''}`,
+          { type: 'button', 'data-thing': key, onclick: () => choose(key, stylesOf(key) && roomFor(key) ? 'new' : null) },
           h('span.wd-pic', ui().pic(entryOf(key), 72)),
           h('b.ellipsis', { title: nameOf(key) }, nameOf(key)),
-          h('small', f?.has.length ? h('span.rf-done', icon('hammer'), h('span', 'Przekute')) : ui().kindLabel(entryOf(key))),
-          key === picked ? h('i.ok-dot', icon('check')) : null,
+          h('small', stylesOf(key) || f?.has.length ? h('span.rf-done', icon('hammer'), h('span', stylesOf(key) ? `${stylesOf(key).list.length} ${fmt.plural(stylesOf(key).list.length, 'styl', 'style', 'stylów')}` : 'Ma imię')) : ui().kindLabel(entryOf(key))),
+          key === picked && !(stylesOf(key) && style !== 'new') ? h('i.ok-dot', icon('check')) : null,
         );
       };
       const typing = document.activeElement === field;
@@ -449,8 +548,9 @@
         h('div.wd-bar', h('span.wd-now', h('span', 'Twoje na zawsze'), ' ', h('b', String(mine.length))), h('span.grow'), h('label.wd-mine', HS.toggle(others, (v) => ((others = v), drawList())), h('span', 'Pokaż też inne – przymierzanie nic nie kosztuje'))),
         h(
           'div.wd-scroll',
-          mine.length ? h('div.wd-grid', mine.map(tile)) : h('p.wd-note', icon('info'), h('span', find ? 'Nie masz rzeczy o takiej nazwie.' : 'Przekuwasz rzeczy, które masz na zawsze – kupione, z kodu albo z sezonu. Na razie przymierz kolory na dowolnej rzeczy ze Sklepu.')),
-          named.length ? [h('h3.wd-group', h('span', 'Zwierzaki z Hammer+ – możesz dać im imię')), h('div.wd-grid', named.map(tile))] : null,
+          made.length ? [h('h3.wd-group.rf-made-head', h('span', 'Twoje style z Kuźni'), ' ', h('b', String(made.length))), h('div.wd-grid', made.map(madeTile)), h('h3.wd-group', h('span', 'Zrób nowy styl'))] : null,
+          mine.length ? h('div.wd-grid', mine.map(tile)) : h('p.wd-note', icon('info'), h('span', find ? 'Nie masz rzeczy o takiej nazwie.' : lentNow.length ? 'Nie masz jeszcze rzeczy na zawsze – ale te z Hammer+ też możesz przekuć.' : 'Przekuwasz to, co masz: rzeczy kupione, z sezonu i te z Hammer+. Na razie przymierz kolory na dowolnej rzeczy ze Sklepu.')),
+          lentNow.length ? [h('h3.wd-group', h('span', 'Masz z Hammer+ – style działają, dopóki masz Hammer+')), h('div.wd-grid', lentNow.map(tile))] : null,
           code.length ? [h('h3.wd-group', h('span', 'Z kodu – nie do przekucia')), h('div.wd-grid', code.map(tile))] : null,
           rest.length ? [h('h3.wd-group', h('span', 'Ze Sklepu – na próbę')), h('div.wd-grid', rest.map(tile))] : null,
         ),
@@ -538,7 +638,7 @@
     function foot() {
       const st = ui().current();
       const sum = cost();
-      const mine = maySave();
+      const mine = mayForge(picked);
       const short = Math.max(0, sum - (st?.hammers ?? 0));
       const n = toPay().length;
       const go = h('button.go.rf-go', { type: 'button', disabled: forge?.on === false || (mine && !changed()) }, icon('hammer'));
@@ -548,8 +648,12 @@
       } else if (!mine) {
         const e = ui().entryOf(picked);
         go.disabled = !e || e.owned;
-        go.append(h('span', 'Najpierw kup tę rzecz'), e ? ui().coins(e.price) : '');
+        if (waits(picked)) go.replaceChildren(icon('lock'));
+        go.append(h('span', waits(picked) ? 'Kup na zawsze' : 'Najpierw kup tę rzecz'), e ? ui().coins(e.price) : '');
         go.onclick = () => ui().itemDialog(picked, { onDone: () => refreshHeld().then(draw) });
+      } else if (noRoom()) {
+        go.disabled = true;
+        go.append(h('span', 'Masz już 3 style'));
       } else if (short) {
         go.disabled = false;
         go.append(h('span', 'Brakuje Ci'), ui().coins(short));
@@ -559,9 +663,8 @@
         go.onclick = () => apply(go);
       }
       const back = h('button.btn.icon.rf-back', { type: 'button', disabled: !past.length, title: 'Cofnij ostatnią zmianę', 'aria-label': 'Cofnij ostatnią zmianę', onclick: () => ((draft = past.pop()), (shared = ''), (last = { what: '', at: 0 }), draft[said] || (said = 'text'), drawPlace(), drawDock(), drawFigures()) }, icon('undo'));
-      const more = coded(picked) || lentPet(picked) ? null : [h(`button.btn.rf-book${designs ? '.on' : ''}`, { type: 'button', title: 'Gotowe projekty i kody', onclick: () => ((designs = !designs), (placing = false), drawPlace(), drawDock()) }, HS.line('grid'), h('span', 'Projekty')), h('button.btn.rf-luck', { type: 'button', title: 'Wylosuj wygląd – na próbę, za darmo', onclick: chance }, HS.line('dice'), h('span', 'Losuj'))];
-      const undo = worked() ? h('button.btn.rf-undo', { type: 'button', title: 'Zdejmij z tej rzeczy wszystko, co przekute', onclick: (e) => restore(e.currentTarget) }, icon('undo'), h('span', 'Przywróć wygląd')) : null;
-      clear(payBox, h('p', icon('info'), h('span', coded(picked) ? 'Tę rzecz masz z kodu – takich rzeczy nie da się przekuć.' : lentPet(picked) ? 'Tego zwierzaka masz z Hammer+: możesz dać mu imię. Kolor, blask i cząsteczki – gdy kupisz go na zawsze.' : forge?.on === false ? 'Kuźnia jest teraz zamknięta – spróbuj później.' : ui().ITEM_KINDS.includes(split(picked)[0]) ? 'Płacisz raz, widzą to inni gracze z Hammer Client. W grze ta rzecz czeka w „Kuźni stylów” (prawy Shift) – tam dołożysz jej styl tylko dla siebie.' : 'Płacisz raz za każdy dodatek. Zostaje na zawsze i widzą go inni gracze z Hammer Client.')), back, more, undo, go);
+      const more = coded(picked) ? null : [h(`button.btn.rf-book${designs ? '.on' : ''}`, { type: 'button', title: 'Gotowe projekty i kody', onclick: () => ((designs = !designs), (placing = false), drawPlace(), drawDock()) }, HS.line('grid'), h('span', 'Projekty')), h('button.btn.rf-luck', { type: 'button', title: 'Wylosuj wygląd – na próbę, za darmo', onclick: chance }, HS.line('dice'), h('span', 'Losuj'))];
+      clear(payBox, h('p', icon('info'), h('span', coded(picked) ? 'Tę rzecz masz z kodu – takich rzeczy nie da się przekuć.' : waits(picked) ? 'Twoje style są zapisane, ale zablokowane: Hammer+ się skończył. Wrócą, gdy znowu masz Hammer+ albo kupisz tę rzecz na zawsze.' : noRoom() ? 'Ta rzecz ma już 3 style – więcej się nie zmieści. Wybierz jeden u góry, żeby go zmienić.' : lent(picked) ? 'Masz tę rzecz z Hammer+. Styl zostaje zapisany, a nosisz go, dopóki działa Hammer+ – albo zawsze, gdy kupisz rzecz na zawsze.' : forge?.on === false ? 'Kuźnia jest teraz zamknięta – spróbuj później.' : ui().ITEM_KINDS.includes(split(picked)[0]) ? 'Każdy styl masz na zawsze, a oryginał zostaje. W grze ta rzecz czeka w „Kuźni stylów” (prawy Shift) – tam dołożysz jej wygląd tylko dla siebie.' : 'Każdy styl płacisz raz i masz go na zawsze, a oryginał zostaje. Widzą go inni gracze z Hammer Client.')), back, more, go);
     }
     function drawDock() {
       if (!picked) return;
@@ -592,31 +695,21 @@
         h('h1', 'Przekuwanie'),
         h('p', 'Ta sama rzecz, ale tylko Twoja'),
         picked
-          ? h('button.glass-btn.rf-pick', { type: 'button', 'aria-expanded': String(choosing), title: 'Wybierz inną rzecz', onclick: () => ((choosing = !choosing), drawList(), choosing && setTimeout(() => field.focus(), 40)) }, h('span.rf-pick-pic', ui().pic(entryOf(picked), 40)), h('span.rf-pick-txt', h('b.ellipsis', nameOf(picked)), h('small', coded(picked) ? 'Z kodu – nie do przekucia' : lentPet(picked) ? 'Z Hammer+ – możesz dać imię' : mayForge(picked) ? ui().kindLabel(entryOf(picked)) : 'Na próbę – jeszcze nie Twoja')), icon('chevron-down'))
+          ? h('div.rf-row', h('button.glass-btn.rf-pick', { type: 'button', 'aria-expanded': String(choosing), title: 'Wybierz inną rzecz', onclick: () => ((choosing = !choosing), drawList(), choosing && setTimeout(() => field.focus(), 40)) }, h('span.rf-pick-pic', ui().pic(entryOf(picked), 40)), h('span.rf-pick-txt', h('b.ellipsis', nameOf(picked)), h('small', coded(picked) ? 'Z kodu – nie do przekucia' : waits(picked) ? 'Zablokowane – potrzebny Hammer+' : lent(picked) ? 'Masz z Hammer+' : mayForge(picked) ? ui().kindLabel(entryOf(picked)) : 'Na próbę – jeszcze nie Twoja')), icon('chevron-down')), stylesOf() ? stylesRow(stylesOf(), { now: style === 'new' && stylesOf().on === 0 && !changed() ? 0 : style, locked: waits(picked), pick: (id, el) => (waits(picked) ? choose(picked, id || 'new') : wearStyle(picked, id, el)), fresh: mayForge(picked) && roomFor(picked) ? () => choose(picked, 'new') : null }) : null)
           : null,
       );
     }
 
-    /** Everything off this thing again: it looks as it did. No młotki come back – and what was paid for can be switched on again for nothing. */
-    async function restore(btn) {
-      if (!(await HS.confirmDialog({ title: 'Przywrócić zwykły wygląd?', text: `„${nameOf(picked)}” będzie wyglądać jak przed przekuciem. Młotki nie wracają, ale opłacone dodatki zostają Twoje – włączysz je znowu za darmo.`, confirm: 'Przywróć wygląd' }))) return;
-      await HS.busy(btn, async () => {
-        const key = picked;
-        const res = await attempt(() => api.reforge.apply(key, { buy: [], set: Object.fromEntries(FORGE.extrasOf(split(key)[0]).map((k) => [k, null])) }), 'Przywrócono zwykły wygląd.');
-        if (!res) return;
-        if (res.state) forge = res.state;
-        bus.emit('looks');
-        if (key === picked) choose(key);
-      });
-    }
     async function apply(btn) {
       const buy = toPay();
       const set = changes();
       const sent = draft;
-      await HS.busy(btn, async () => {
-        const res = await attempt(() => api.reforge.apply(picked, { buy, set }));
+      saving = HS.busy(btn, async () => {
+        const res = await attempt(() => api.reforge.apply(picked, { style, buy, set }));
         if (!res) return;
         if (res.state) forge = res.state;
+        drafts.delete(`${picked}|${style}`);
+        if (res.styles?.on) style = res.styles.on; // (a new one has its number now)
         // (what somebody has already picked anew while the website was answering stays)
         const meanwhile = draft !== sent;
         if (!meanwhile) ((draft = drafted(saved())), (past = []));
@@ -627,13 +720,14 @@
         clear(strike, ui().fx.embers(34, `strike${Date.now()}`, 260));
         setTimeout(() => page.classList.remove('struck'), 1300);
         HS.sound?.play?.('success');
-        HS.toast('ok', buy.length ? 'Przekute! Od teraz ta rzecz wygląda tak tylko u Ciebie.' : 'Zapisane.');
+        HS.toast('ok', buy.length ? 'Przekute! Styl jest zapisany na zawsze – oryginał też zostaje.' : 'Zapisane.');
         HS.seasonUi.gained(res.season);
         bus.emit('looks');
         ui().load({ force: true }).catch(() => {});
         if (meanwhile) follow();
         else draw();
       });
+      await saving;
     }
 
     function draw() {
@@ -680,13 +774,16 @@
         forge = kept ?? forge;
         if (!alive) return;
         if (!picked) {
-          const { mine } = things();
+          const { mine: own, plus } = things();
+          const mine = [...own, ...plus];
           // what is worn and one's own first, else the newest of one's own, else something to try on
           picked = mine.find((key) => worn?.[split(key)[0]] === split(key)[1]) ?? mine[0] ?? (ui().entryOf(TRY) ? TRY : things().rest[0] ?? null);
         }
         // (what was picked or typed in the first moment, before all of this had come, stays)
         const early = { ...draft };
-        if (picked && !Object.keys(early).length) choose(picked);
+        const which = wanted;
+        wanted = null;
+        if (picked && !Object.keys(early).length) choose(picked, which);
         else if (picked) {
           draft = { ...drafted(saved()), ...early };
           follow();
@@ -698,7 +795,7 @@
         forge = fresh;
         // (a field somebody has just clicked into stays the same one – unless the website knows something else about this thing)
         const typing = dock.contains(document.activeElement?.closest?.('input') ?? null);
-        if (picked && still && !(typing && JSON.stringify(saved()) === was)) choose(picked);
+        if (picked && still && !(typing && JSON.stringify(saved()) === was)) choose(picked, which ?? (stylesOf()?.list.some((f) => f.id === style) ? style : null));
         else follow();
       } catch (err) {
         failed = err?.message ?? String(err);
@@ -727,7 +824,7 @@
         if (dock.contains(document.activeElement?.closest?.('input') ?? null)) foot();
         else drawDock();
       }),
-      bus.on('accounts', () => ((skinNow = null), (picked = null), (forge = null), load())),
+      bus.on('accounts', () => ((skinNow = null), (picked = null), (forge = null), (draft = {}), (style = 'new'), drafts.clear(), load())),
     ];
     return () => {
       alive = false;
@@ -739,11 +836,13 @@
 
   HS.views.reforge = { title: 'Przekuwanie', icon: 'hammer', parent: 'shop', scene: SCENE, lively: true, render };
   HS.reforgeUi = {
-    open(key) {
+    /** style: which one of the thing's styles – a number, 'new'; left out: the one that is worn. */
+    open(key, style = null) {
       if (key) picked = key;
+      wanted = style;
       if (HS.nav?.current() === 'reforge') HS.refreshView();
       else HS.go('reforge');
     },
-    SPECKS,
+    SPECKS, stylesRow, dressed,
   };
 })();

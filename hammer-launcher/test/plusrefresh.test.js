@@ -89,3 +89,26 @@ test('an expired code still asks – and Hammer+ comes back when the account was
   assert.deepEqual([res.renewed, res.status.active, res.status.until], [true, true, 0]);
   assert.equal(asked.length, 1);
 });
+
+test('Hammer+ taken away by the owner: the code leaves the launcher at once, Hammer+ ends in the window; one given again comes in its place', async () => {
+  let offer = { code: null, until: null, taken: true };
+  const { s, keys, tick } = setup((k, code) => (typeof offer === 'function' ? offer(k, code) : offer));
+  const seen = [];
+  s.on?.('plus:status', (st) => seen.push(st.active));
+  const old = keys.code({ id: 'aaaaaaaaaaaaaaaa', mc: GRACZ.id, exp: 0, iat: NOW / 1000 - DAY });
+  s.plus.activate(old);
+  assert.equal(s.plus.status().active, true);
+  const res = await s.plus.renew();
+  assert.deepEqual([res.renewed, res.status.active, res.status.hasCode], [false, false, false]);
+  // given again: the new code in place of the old one – also a shorter one
+  tick(11 * 60_000);
+  s.plus.activate(old);
+  const until = NOW / 1000 + 7 * DAY;
+  offer = (k, code) => (code === old ? { code: k.code({ id: 'cccccccccccccccc', mc: GRACZ.id, exp: until, iat: NOW / 1000 }), until, taken: true } : { code: null, until });
+  const again = await s.plus.renew();
+  assert.deepEqual([again.status.active, again.status.until], [true, until]);
+  // somebody else's code in the answer is never stored
+  tick(11 * 60_000);
+  offer = (k) => ({ code: k.code({ id: 'dddddddddddddddd', mc: 'ffffffffffffffffffffffffffffffff', exp: 0 }), until: 0, taken: true });
+  assert.equal((await s.plus.renew()).status.hasCode, false);
+});

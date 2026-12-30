@@ -232,6 +232,8 @@
     let note = null; // why the picked look is not visible to other players (yet)
     let figure = null; // the 3D view – null on a computer without WebGL
     let forged = null; // what is reforged of what is worn, by slot
+    let maxStyles = 3; // how many a thing may have
+    let styles = {}; // the styles from the Kuźnia: { '<kind>/<id>': { on, list } } (reforge.js)
     let run = 0;
     let alive = true;
 
@@ -384,11 +386,11 @@
       const el = h(
         `button.wd-tile.slot.${t.cls}${t.active ? '.on.gold' : ''}${t.locked ? '.locked' : ''}${closed ? '.closed' : ''}`,
         { type: 'button', 'data-thing': t.key, 'aria-pressed': String(Boolean(t.active)), title: t.active ? 'Masz to na sobie' : editionTitle(t.key, t.locked, t.locked ? 'Kliknij, żeby zobaczyć i kupić' : t.title), onclick: () => (t.kind === 'entrance' && happen(t.id), t.locked ? openLocked(t.key) : t.active && t.kind !== 'emote' ? showStrip(t) : t.wear(el)) },
-        h('span.wd-pic', t.pic(), t.locked ? h('i.wd-lock', { 'aria-hidden': 'true' }, icon('lock')) : null, t.duo ? h('i.wd-duo', { title: 'Gracie ją we dwoje' }, icon('users')) : null),
+        h('span.wd-pic', picOf(t), t.locked ? h('i.wd-lock', { 'aria-hidden': 'true' }, icon('lock')) : null, t.duo ? h('i.wd-duo', { title: 'Gracie ją we dwoje' }, icon('users')) : null),
         h(`b.ellipsis${t.name.length > 16 ? '.longer' : t.name.length > 14 ? '.long' : ''}`, { title: t.full }, t.name),
         kind ? h('small.wd-kind', t.kindName) : subOf(t),
         t.active ? h('i.ok-dot', { title: 'Na sobie' }, icon('check')) : null,
-        editionMark(t.key, t.locked) ?? (HS.fresh.is(t.key) ? h('i.new-mark', 'Nowe') : null),
+        editionMark(t.key, t.locked) ?? (styles[t.key] && !t.locked ? h('i.wd-forged', { title: 'Ma style z Kuźni' }, icon('hammer')) : HS.fresh.is(t.key) ? h('i.new-mark', 'Nowe') : null),
       );
       el.addEventListener('pointerenter', () => preview(t));
       el.addEventListener('pointerleave', () => preview(null));
@@ -577,12 +579,24 @@
     const refreshForge = () =>
       Promise.resolve()
         .then(() => api.reforge?.worn())
-        .then((f) => {
-          if (!alive || JSON.stringify(f ?? null) === JSON.stringify(forged)) return;
+        .then(async (f) => {
+          const all = await api.reforge?.state();
+          const now = all?.styles ?? {};
+          maxStyles = all?.maxStyles ?? 3;
+          if (!alive) return;
+          if (JSON.stringify(now) !== JSON.stringify(styles)) {
+            styles = now;
+            if (data) HS.afterPress(() => alive && !typingNow() && draw());
+          }
+          if (JSON.stringify(f ?? null) === JSON.stringify(forged)) return;
           forged = f ?? null;
           pose();
         })
         .catch(() => {});
+    /** The style a thing is worn in – null: the original. */
+    const styleNow = (key) => styles[key]?.list.find((f) => f.id === styles[key].on) ?? null;
+    /** The thing's picture in the colours of the style it is worn in. */
+    const picOf = (t) => HS.reforgeUi.dressed(t.pic(), styleNow(t.key));
     /** The new state after a change of the skin: redraw, and let the title bar show the new head. */
     async function show(res) {
       if (!alive) return;
@@ -627,7 +641,7 @@
         const c = looks[slot] && looks.items.find((x) => x.slot === slot && x.id === looks[slot]);
         if (!c) continue;
         const t = cosmeticThing(c);
-        list.push({ slot, label: t.kindName, name: t.full, pic: t.pic(), off: (el) => put(el, slot, '') });
+        list.push({ slot, label: t.kindName, name: t.full, pic: picOf(t), off: (el) => put(el, slot, '') });
       }
       return list;
     }
@@ -691,18 +705,29 @@
     function stripOf(t) {
       if (!t || t.locked || t.free || t.kind === 'emote' || t.kind === 'spray') return null;
       const e = t.lent ? shopEntry(t.key) : null;
-      const forge = HS_FORGE_KINDS.includes(t.kind) && (t.own || HS.shopUi.current()?.plusUntil === 0) ? h('button.btn.sm', { type: 'button', title: t.kind === 'pet' ? 'Własny kolor, blask, cząsteczki i imię nad zwierzakiem' : 'Własny kolor, blask, cząsteczki i napis', onclick: () => HS.reforgeUi.open(t.key) }, icon('hammer'), 'Przekuj') : null;
-      // (a pet Hammer+ lends cannot be reforged – but it may have a name)
-      const name = t.kind === 'pet' && !forge ? h('button.btn.sm', { type: 'button', title: 'Własny napis nad zwierzakiem – widzą go inni gracze z Hammer Client', onclick: () => HS.reforgeUi.open(t.key) }, HS.line('paw'), 'Nadaj imię') : null;
-      return h(
+      // (one's own, and what Hammer+ lends while it runs)
+      const forge = HS_FORGE_KINDS.includes(t.kind) ? h('button.btn.sm', { type: 'button', title: t.kind === 'pet' ? 'Własny kolor, blask, cząsteczki i imię nad zwierzakiem' : 'Własny kolor, blask, cząsteczki i napis', onclick: () => HS.reforgeUi.open(t.key) }, icon('hammer'), 'Przekuj') : null;
+      // the styles made in the Kuźnia: which one is worn, or the original – and another one (the owner, 30 December)
+      const mine = styles[t.key];
+      const row = mine
+        ? h('div.wd-strip-styles', { 'data-strip-styles': t.key }, HS.reforgeUi.stylesRow(mine, {
+          pick: (id, el) => id !== mine.on && HS.busy(el, async () => {
+            const res = await attempt(() => api.reforge.wear(t.key, id));
+            if (!res || !alive) return;
+            styles = res.state?.styles ?? styles;
+            dressed();
+          }),
+          fresh: forge && mine.list.length < maxStyles ? () => HS.reforgeUi.open(t.key, 'new') : null,
+        }))
+        : null;
+      return [row, h(
         'div.wd-strip',
         { 'data-strip': t.key },
-        h('span.wd-strip-pic', t.pic()),
+        h('span.wd-strip-pic', picOf(t)),
         h('div.grow', h('b.ellipsis', t.full), h('small', t.own ? 'Jest Twoje na zawsze' : 'Masz to, dopóki działa Hammer+')),
         e ? h('button.btn.sm.gold', { type: 'button', title: 'Kup raz – zostaje także bez Hammer+', onclick: () => HS.shopUi.itemDialog(t.key, { onDone: afterShop }) }, 'Kup na zawsze', HS.shopUi.coins(e.price)) : null,
         forge,
-        name,
-      );
+      )];
     }
     const HS_FORGE_KINDS = window.HS_FORGE.KINDS;
 

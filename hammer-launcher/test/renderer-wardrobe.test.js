@@ -1011,22 +1011,22 @@ ui('Przekuwanie: a second engraving, letters and their colour, what the glow doe
   });
 });
 
-ui('Przekuwanie: a pet\'s own name – over the pet on the right figure at once, in its colour; a pet Hammer+ lends takes a name and nothing else; in the Szafa it stands over the pet too', async () => {
+ui('Przekuwanie: a pet\'s own name – over the pet on the right figure at once, in its colour, also on a pet Hammer+ lends; in the Szafa it stands over the pet too', async () => {
   await withLauncher({}, async ({ page, until }) => {
     await page.evaluate(async () => { window.__plus(true); await HS.shopUi.load({ force: true }); await window.hs.plus.setCosmetic('pet', 'fox'); });
     await page.evaluate(() => HS.reforgeUi.open('pet/fox'));
     await page.locator('.x-name .rf-word').waitFor();
     assert.equal(await page.locator('.rf-extra.x-text').count(), 0, 'a name in the place of the word');
-    assert.match(await page.locator('.rf-pick').innerText(), /Lisek[\s\S]*możesz dać imię/);
+    assert.match(await page.locator('.rf-pick').innerText(), /Lisek[\s\S]*Masz z Hammer\+/);
     await page.locator('.x-name .rf-word').fill('Pan Żbik');
     await page.locator('.x-name [data-tint="3ae07a"]').click();
     await until(() => document.querySelector('.rf-figure.right .fig3-name')?.textContent === 'Pan Żbik');
     assert.equal(await page.locator('.rf-figure.left .fig3-name').count(), 0, 'before: no name');
     const seat = await page.evaluate(() => { const r = document.querySelector('.rf-figure.right .fig3-name').getBoundingClientRect(); return [r.left >= 0, r.right <= innerWidth, r.top > 100, r.bottom < document.querySelector('.rf-dock').getBoundingClientRect().top]; });
     assert.deepEqual(seat, [true, true, true, true], 'whole, over the dock');
-    // a lent pet: the colour of the pet itself asks to buy it first
+    // a lent pet is reforged like one's own while Hammer+ runs
     await page.locator('.x-color [data-color="38b6ff"]').click();
-    await until(() => /Najpierw kup tę rzecz/.test(document.querySelector('.rf-go').innerText));
+    await until(() => /Przekuj za\s*200/.test(document.querySelector('.rf-go').innerText));
     await page.locator('.x-color .swatch.none').click();
     await until(() => /Przekuj za\s*100/.test(document.querySelector('.rf-go').innerText));
     await page.locator('.rf-go').click();
@@ -1038,7 +1038,7 @@ ui('Przekuwanie: a pet\'s own name – over the pet on the right figure at once,
     await until(() => window.hs.reforge.state().then((s) => s.things['pet/fox'].name === 'Rudy'));
     await page.evaluate(() => HS.go('skin'));
     await until(() => document.querySelector('.wd-figure .fig3-name, .page .fig3-name')?.textContent === 'Rudy');
-    // Przywróć wygląd: the name goes, on the figure too
+    // the name goes: on the figure too
     await page.evaluate(() => window.__forge({ 'pet/fox': { has: ['name'], name: null, tint: null } }));
     await page.evaluate(() => HS.bus.emit('looks'));
     await until(() => !document.querySelector('.fig3-name'));
@@ -1085,12 +1085,12 @@ ui('Przekuwanie: a word typed in the first moment stays when the lists and the w
   });
 });
 
-ui('Przekuwanie: where the word stands is one\'s own choice; „Przywróć wygląd” takes everything off and says what comes back; a thing from a code is not for the forge', async () => {
+ui('Przekuwanie: where the word stands is one\'s own choice; the original is one click away; a thing from a code is not for the forge', async () => {
   await withLauncher({}, async ({ page, until }) => {
     await page.evaluate(async () => { window.__wallet({ hammers: 900 }); await window.hs.hammers.buy('sword/sword_fire'); HS.bus.emit('codes'); HS.reforgeUi.open('sword/sword_fire'); });
     await until(() => /Ognisty miecz/.test(document.querySelector('.rf-pick')?.textContent ?? ''));
     assert.ok(await page.locator('.rf-where').isDisabled(), 'no word yet');
-    assert.equal(await page.locator('.rf-undo').count(), 0, 'nothing to take off');
+    assert.equal(await page.locator('.rf-styles').count(), 0, 'no style yet');
     await page.locator('.rf-word').fill('Mistrz');
     await page.locator('.rf-where').click();
     // the item up close, live, with three sliders under it – the way the words run on a sword
@@ -1112,14 +1112,12 @@ ui('Przekuwanie: where the word stands is one\'s own choice; „Przywróć wygl�
     await until(() => document.querySelector('.rf-place').hidden && /^\s*Zapisz\s*$/.test(document.querySelector('.rf-go').innerText));
     await page.locator('.rf-go').click();
     await until(() => window.hs.reforge.state().then((s) => s.things['sword/sword_fire'].at === null));
-    // back to how it was made: no młotki come back, what was paid for stays paid
+    // the original again: for nothing, and what was paid for waits in its style
     const had = await page.evaluate(async () => (await window.hs.hammers.state()).hammers);
-    await page.locator('.rf-undo').click();
-    await page.locator('.modal', { hasText: 'Młotki nie wracają, ale opłacone dodatki zostają Twoje' }).waitFor();
-    await page.locator('.modal .btn', { hasText: 'Przywróć wygląd' }).click();
-    await until(() => !document.querySelector('.rf-undo') && document.querySelector('.rf-word').value === '');
-    const after = await page.evaluate(async () => ({ forge: (await window.hs.reforge.state()).things['sword/sword_fire'], hammers: (await window.hs.hammers.state()).hammers }));
-    assert.deepEqual([after.forge.has, after.forge.text, after.hammers], [['text'], null, had]);
+    await page.locator('.rf-styles [data-style="0"]').click();
+    await until(() => document.querySelector('.rf-style.worn')?.dataset.style === '0' && document.querySelector('.rf-word').value === '');
+    const after = await page.evaluate(async () => ({ state: await window.hs.reforge.state(), hammers: (await window.hs.hammers.state()).hammers }));
+    assert.deepEqual([after.state.things['sword/sword_fire'] ?? null, after.state.styles['sword/sword_fire'].list.map((f) => f.text), after.hammers], [null, ['Mistrz'], had]);
     // from a code: shown apart, tried on, never changed
     await page.evaluate(() => { window.__forgeLocked = ['sword/sword_fire']; return window.hs.reforge.refresh(); });
     await until(() => /Rzecz z kodu/.test(document.querySelector('.rf-go').innerText) && document.querySelector('.rf-go').disabled);
@@ -1127,6 +1125,103 @@ ui('Przekuwanie: where the word stands is one\'s own choice; „Przywróć wygl�
     await page.locator('.rf-pick').click();
     await until(() => document.querySelector('.rf-list .wd-tile.coded[data-thing="sword/sword_fire"]'));
     assert.match(await page.locator('.rf-list').innerText(), /Z kodu – nie do przekucia/i);
+  });
+});
+
+ui('styles from the Kuźnia: several on one thing, each paid for and kept, the original stays; „Twoje style z Kuźni” in the list; the Szafa picks which one is worn', async () => {
+  await withLauncher({}, async ({ page, nav, until }) => {
+    const styles = (key = 'wings/blackwings') => page.evaluate(async (k) => { const s = (await window.hs.reforge.state()).styles[k]; return s && [s.on, s.list.map((f) => f.color)]; }, key);
+    const balance = () => page.evaluate(async () => (await window.hs.hammers.state()).hammers);
+    await page.evaluate(async () => { window.__wallet({ hammers: 2000 }); for (const k of ['wings/blackwings', 'hat/crown']) await window.hs.hammers.buy(k); HS.bus.emit('codes'); HS.reforgeUi.open('wings/blackwings'); });
+    await until(() => /Czarne skrzydła/.test(document.querySelector('.rf-pick')?.textContent ?? '') && !document.querySelector('.x-color .swatch[disabled]'));
+    const start = await balance();
+    await page.locator('.x-color [data-color="38b6ff"]').click();
+    await until(() => /Przekuj za\s*100/.test(document.querySelector('.rf-go').innerText));
+    await page.locator('.rf-go').click();
+    await until(() => document.querySelector('.rf-style.worn')?.dataset.style === '1');
+    // a new one: nothing on it, the full price again, the first stays as it was
+    await page.locator('.rf-style.new').click();
+    await until(() => document.querySelector('.rf-style.new.on') && document.querySelectorAll('.rf-extra .chip.ok').length === 0);
+    await page.locator('.x-color [data-color="ff3b46"]').click();
+    // looked at the first one in between: what was being picked is still there
+    await page.locator('.rf-style[data-style="1"]').click();
+    await until(() => document.querySelector('.rf-style[data-style="1"].on'));
+    await page.locator('.rf-style.new').click();
+    await until(() => /Przekuj za\s*100/.test(document.querySelector('.rf-go').innerText));
+    await page.locator('.rf-go').click();
+    await until(() => document.querySelector('.rf-style.worn')?.dataset.style === '2');
+    assert.deepEqual([await styles(), start - (await balance())], [[2, ['38b6ff', 'ff3b46']], 200]);
+    // the third is the last one: „Nowy styl” is gone, each of the three can still be changed
+    await page.locator('.rf-style.new').click();
+    await until(() => document.querySelector('.rf-style.new.on'));
+    await page.locator('.x-color [data-color="3ae07a"]').click();
+    await until(() => /Przekuj za\s*100/.test(document.querySelector('.rf-go').innerText));
+    await page.locator('.rf-go').click();
+    await until(() => document.querySelector('.rf-style.worn')?.dataset.style === '3' && !document.querySelector('.rf-style.new'));
+    await page.locator('.rf-style[data-style="0"]').click();
+    await until(() => document.querySelector('.rf-style.worn')?.dataset.style === '0');
+    await page.locator('.x-color [data-color="ffc83a"]').click();
+    await until(() => /Masz już 3 style/.test(document.querySelector('.rf-go').innerText) && document.querySelector('.rf-go').disabled);
+    await page.evaluate(() => { const r = window.__forge; r({ 'wings/blackwings': [{ has: ['color'], color: '38b6ff' }, { has: ['color'], color: 'ff3b46' }] }); HS.reforgeUi.open('wings/blackwings'); });
+    await until(() => document.querySelectorAll('.rf-style[data-style]').length === 4 && document.querySelector('.rf-style.worn')?.dataset.style === '2'); // (two again for the rest)
+    // the list: every style made, then the things for a new one
+    await page.locator('.rf-pick').click();
+    await until(() => document.querySelectorAll('.rf-list .rf-mine').length === 2);
+    assert.match(await page.locator('.rf-list').innerText(), /Twoje style z Kuźni\s*2[\s\S]*Zrób nowy styl/);
+    assert.match(await page.locator('.rf-list .wd-tile[data-thing="wings/blackwings"]').innerText(), /2 style/);
+    await page.locator('.rf-mine[data-made="wings/blackwings#1"]').click();
+    await until(() => document.querySelector('.rf-list').hidden && document.querySelector('.rf-style.worn')?.dataset.style === '1');
+    await fits(page, 'Przekuwanie');
+    // the Szafa: the same row under the tiles – for nothing, on the figure at once
+    await page.evaluate(() => window.hs.plus.setCosmetic('wings', 'blackwings'));
+    await nav('Szafa');
+    await page.locator('.wd-panel .rf-styles').waitFor();
+    assert.ok(await page.locator('.wd-tile[data-thing="wings/blackwings"] .wd-forged').count(), 'the tile says it has styles');
+    await page.locator('.wd-panel .rf-style[data-style="0"]').click();
+    await until(() => document.querySelector('.wd-panel .rf-style.worn')?.dataset.style === '0');
+    assert.deepEqual([await page.evaluate(() => window.hs.reforge.worn()), await styles()], [null, [0, ['38b6ff', 'ff3b46']]]);
+    await page.locator('.wd-panel .rf-style[data-style="2"]').click();
+    await until(() => window.hs.reforge.worn().then((w) => w?.wings?.color === 'ff3b46'));
+    assert.equal(start - (await balance()), 300, 'changing costs nothing');
+    await fits(page, 'Szafa');
+    // „Nowy styl” leads to the anvil, with a new one on it
+    await page.locator('.wd-panel .rf-style.new').click();
+    await until(() => HS.nav.current() === 'reforge' && document.querySelector('.rf-style.new.on'));
+    // a thing with no style has no row
+    await page.evaluate(() => HS.reforgeUi.open('hat/crown'));
+    await until(() => /Korona/.test(document.querySelector('.rf-pick').textContent) && !document.querySelector('.rf-styles'));
+  });
+});
+
+ui('styles made with Hammer+: while it runs what it lends is reforged; when it ends they are saved but locked, and come back with Hammer+ or with the thing bought for good', async () => {
+  await withLauncher({}, async ({ page, until }) => {
+    await page.evaluate(async () => { window.__wallet({ hammers: 3000 }); window.__plus(true); await HS.shopUi.load({ force: true }); HS.reforgeUi.open('wings/angel'); });
+    await until(() => /Anielskie skrzydła[\s\S]*Masz z Hammer\+/.test(document.querySelector('.rf-pick')?.innerText ?? ''));
+    assert.match(await page.locator('.rf-pay p').innerText(), /nosisz go, dopóki działa Hammer\+/, 'said before anything is paid');
+    await page.locator('.x-color [data-color="38b6ff"]').click();
+    await until(() => /Przekuj za\s*100/.test(document.querySelector('.rf-go').innerText));
+    await page.locator('.rf-go').click();
+    await until(() => document.querySelector('.rf-style.worn')?.dataset.style === '1');
+    await page.locator('.rf-pick').click();
+    await until(() => document.querySelector('.rf-list .rf-mine:not(.locked)') && /Masz z Hammer\+ – style działają/.test(document.querySelector('.rf-list').innerText));
+    await page.locator('.rf-list .wd-head .btn.icon').click();
+    // Hammer+ ends
+    await page.evaluate(async () => { window.__plus(false); await HS.shopUi.load({ force: true }); HS.reforgeUi.open('wings/angel'); });
+    await until(() => /Zablokowane – potrzebny Hammer\+/.test(document.querySelector('.rf-pick')?.innerText ?? ''));
+    assert.match(await page.locator('.rf-pay p').innerText(), /zapisane, ale zablokowane[\s\S]*kupisz tę rzecz na zawsze/);
+    assert.match(await page.locator('.rf-go').innerText(), /Kup na zawsze\s*700/);
+    assert.deepEqual([await page.locator('.rf-style.worn').count(), await page.locator('.rf-style.new').count()], [0, 0]);
+    await page.locator('.rf-pick').click();
+    await page.locator('.rf-list .rf-mine.locked .wd-lock').waitFor();
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/przekuwanie-zablokowane.png` });
+    // a click opens it to look at – nothing is worn, nothing is asked of the website
+    await page.locator('.rf-list .rf-mine.locked').click();
+    await until(() => document.querySelector('.rf-list').hidden && document.querySelector('.rf-style[data-style="1"].on'));
+    await fits(page, 'Przekuwanie');
+    // the thing bought for good: the style is there again, without Hammer+
+    await page.evaluate(async () => { await window.hs.hammers.buy('wings/angel'); HS.bus.emit('codes'); await HS.shopUi.load({ force: true }); });
+    await page.evaluate(() => HS.reforgeUi.open('wings/angel'));
+    await until(() => document.querySelector('.rf-style.worn')?.dataset.style === '1' && !/Zablokowane/.test(document.querySelector('.rf-pick').innerText));
   });
 });
 

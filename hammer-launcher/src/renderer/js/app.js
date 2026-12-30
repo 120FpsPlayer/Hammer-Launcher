@@ -380,10 +380,16 @@
     HS.applyTheme();
     drawAccount();
     bus.emit('plus', st);
+    if (was !== HS.plusOn()) bus.emit('looks'); // (what Hammer+ lends goes on or comes off the figure)
     if (current && (was !== HS.plusOn() || current === 'plus')) HS.afterPress(HS.refreshView);
   }
   HS.setPlus = setPlus;
   api.on('plus:status', setPlus);
+  // the website told what the account holds (seconds after a start, a game that ended…): the figures and an open Szafa follow
+  api.on('codes:changed', () => {
+    bus.emit('looks');
+    bus.emit('codes');
+  });
   /** A longer Hammer+ code (a renewal or a referral reward) is picked up from the shop by itself. */
   async function refreshPlus() {
     const res = await api.plus.renew?.().catch(() => null);

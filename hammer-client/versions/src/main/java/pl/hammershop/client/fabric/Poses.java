@@ -74,6 +74,32 @@ public final class Poses {
         //#endif
     }
 
+    /**
+     * Everything drawn from here on stands a little nearer to the camera, on the straight line to it: the picture stays the same, only
+     * what lies in one place no longer fights for it ({@link pl.hammershop.client.core.Cosmetics#LAYER}). The camera is where this space
+     * begins, so its rows are simply made smaller (the direction of the faces is a matrix of its own and stays).
+     */
+    public static void nearer(PoseStack pose, float by) {
+        if (by == 1) return;
+        //#if MC >= 1.19.3
+        pose.last().pose().scaleLocal(by);
+        //#else
+        pl.hammershop.client.fabric.mixin.MatrixAccessor a = (pl.hammershop.client.fabric.mixin.MatrixAccessor) (Object) pose.last().pose();
+        a.hammer$m00(a.hammer$m00() * by);
+        a.hammer$m01(a.hammer$m01() * by);
+        a.hammer$m02(a.hammer$m02() * by);
+        a.hammer$m03(a.hammer$m03() * by);
+        a.hammer$m10(a.hammer$m10() * by);
+        a.hammer$m11(a.hammer$m11() * by);
+        a.hammer$m12(a.hammer$m12() * by);
+        a.hammer$m13(a.hammer$m13() * by);
+        a.hammer$m20(a.hammer$m20() * by);
+        a.hammer$m21(a.hammer$m21() * by);
+        a.hammer$m22(a.hammer$m22() * by);
+        a.hammer$m23(a.hammer$m23() * by);
+        //#endif
+    }
+
     /** Turns around the vertical axis. */
     public static void rotateY(PoseStack pose, float radians) {
         //#if MC >= 1.19.3

@@ -138,6 +138,37 @@ test('asking, paying and changing; the last answer stays for a start without a c
   await assert.rejects(again.apply('title/title_boss', { buy: ['color'] }), /nie da się przekuć/);
 });
 
+test('styles: every one checked, a new one, another one worn, the original', async (t) => {
+  const list = [{ id: 1, has: ['color'], color: '38B6FF' }, { id: 4, has: ['glow'], glow: 'ff00aa' }, { id: 'x', has: ['color'] }, null];
+  const site = { things: { 'wings/angel': { has: ['color'], color: '38b6ff' } } };
+  const { forge, seen, dir } = make(t, site);
+  const answers = { 'GET /reforge': () => ({ on: true, prices: {}, things: site.things, styles: { 'wings/angel': { on: 1, list }, 'title/title_boss': { on: 1, list }, 'hat/crown': { on: 7, list: [] } } }) };
+  const f = createReforge({ dir, account: () => ({ id: 'ab-cd' }), onChange: () => (seen.changes += 1), call: async (method, where, body) => (seen.calls.push([method, where, body]), answers[`${method} ${where}`](body)) });
+  const st = await f.refresh();
+  assert.equal(st.maxStyles, 3);
+  assert.deepEqual(Object.keys(st.styles), ['wings/angel'], 'only things of the forge, only with styles');
+  assert.deepEqual([st.styles['wings/angel'].on, st.styles['wings/angel'].list.map((s) => [s.id, s.color, s.glow])], [1, [[1, '38b6ff', null], [4, null, 'ff00aa']]]);
+  // another one is worn: the figure and the game's file follow at once
+  answers['POST /reforge'] = () => ({ forge: { has: ['glow'], glow: 'ff00aa' }, styles: { on: 4, list }, hammers: 5 });
+  const res = await f.wearStyle('wings/angel', 4);
+  assert.deepEqual(seen.calls.at(-1), ['POST', '/reforge', { key: 'wings/angel', wear: 4 }]);
+  assert.equal(res.state.styles['wings/angel'].on, 4);
+  assert.deepEqual(f.worn({ wings: 'angel' }), { wings: { glow: 'ff00aa' } });
+  // the original
+  answers['POST /reforge'] = () => ({ forge: { has: [] }, styles: { on: 0, list }, hammers: 5 });
+  await f.wearStyle('wings/angel', 0);
+  assert.equal(f.worn({ wings: 'angel' }), null);
+  // a new one, and changing one that is there
+  await f.apply('wings/angel', { style: 'new', buy: ['color'], set: { color: '#112233' } });
+  assert.deepEqual(seen.calls.at(-1)[2], { key: 'wings/angel', style: 'new', buy: ['color'], set: { color: '112233' } });
+  await f.apply('wings/angel', { style: 4, buy: [], set: { glow: '#112233' } });
+  assert.equal(seen.calls.at(-1)[2].style, 4);
+  // a website from before styles: nothing is missing
+  answers['GET /reforge'] = () => ({ on: true, prices: {}, things: site.things });
+  assert.deepEqual((await f.refresh()).styles, {});
+  assert.ok(forge().state().things['wings/angel'], 'kept for a start without a connection');
+});
+
 test('the game\'s file: only what is worn, by its slot, every value checked – and nothing at all without it', () => {
   const things = { 'cape/gold': { has: ['color'], color: 'ff0000' }, 'sword/sword_fire': { has: ['text', 'glow'], glow: '00ffff', text: 'Kowal' }, 'hat/crown': { has: ['color'], color: null } };
   assert.deepEqual(wornForge(things, { cape: 'gold', sword: 'sword_fire', hat: 'crown', wings: 'angel' }), { cape: { color: 'ff0000' }, sword: { glow: '00ffff', text: 'Kowal' } });

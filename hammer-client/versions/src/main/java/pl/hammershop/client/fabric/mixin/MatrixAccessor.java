@@ -1,11 +1,11 @@
 package pl.hammershop.client.fabric.mixin;
 
-//#if MC < 1.17
+//#if MC < 1.19.3
 import com.mojang.math.Matrix4f;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Accessor;
 
-/** Before 1.17 a Matrix4f could not be loaded from numbers: its cells are set one by one (see Poses). */
+/** The cells of the game's own Matrix4f (before 1.19.3): before 1.17 it could not be loaded from numbers, and none of them can be scaled from the outside (see Poses). */
 @Mixin(Matrix4f.class)
 public interface MatrixAccessor {
     @Accessor("m00")
@@ -55,5 +55,41 @@ public interface MatrixAccessor {
 
     @Accessor("m33")
     void hammer$m33(float value);
+
+    @Accessor("m00")
+    float hammer$m00();
+
+    @Accessor("m01")
+    float hammer$m01();
+
+    @Accessor("m02")
+    float hammer$m02();
+
+    @Accessor("m03")
+    float hammer$m03();
+
+    @Accessor("m10")
+    float hammer$m10();
+
+    @Accessor("m11")
+    float hammer$m11();
+
+    @Accessor("m12")
+    float hammer$m12();
+
+    @Accessor("m13")
+    float hammer$m13();
+
+    @Accessor("m20")
+    float hammer$m20();
+
+    @Accessor("m21")
+    float hammer$m21();
+
+    @Accessor("m22")
+    float hammer$m22();
+
+    @Accessor("m23")
+    float hammer$m23();
 }
 //#endif

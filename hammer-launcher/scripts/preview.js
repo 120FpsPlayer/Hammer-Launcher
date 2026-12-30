@@ -618,15 +618,34 @@ function mock() {
   };
 
   /* ── Przekuwanie (src/main/reforge.js, the website's reforge.js) ── */
-  const forge = { on: true, prices: { color: 100, glow: 100, pulse: 75, specks: 150, text: 50, font: 50, text2: 75, text3: 100, name: 100 }, things: {}, codes: {} };
+  const forge = { on: true, prices: { color: 100, glow: 100, pulse: 75, specks: 150, text: 50, font: 50, text2: 75, text3: 100, name: 100 }, recs: {}, codes: {} };
+  // (a thing: { on, last, own (a pet's name and its letters), styles { number: values } }, as the website keeps it)
+  const ownOf = (key) => (key.startsWith('pet/') ? ['name', 'font', 'tint'] : []);
+  const oneOf = (rec, id) => {
+    const style = rec.styles[id] ?? null;
+    return { ...style, ...rec.own, has: [...(style?.has ?? []), ...(rec.own?.has ?? [])] };
+  };
+  const stylesNow = (rec) => ({ on: rec.styles[rec.on] ? rec.on : 0, list: Object.keys(rec.styles).map((id) => ({ id: Number(id), ...oneOf(rec, id) })) });
+  const recOf = (key, list) => {
+    const rec = { on: 0, last: 0, own: null, styles: {} };
+    for (const f of [list].flat()) {
+      const pick = (own) => ({ ...Object.fromEntries(Object.entries(f).filter(([k, v]) => k !== 'has' && v !== undefined && ownOf(key).includes(k) === own)), has: (f.has ?? []).filter((k) => ownOf(key).includes(k) === own) });
+      const [own, looks] = [pick(true), pick(false)];
+      if (own.has.length) rec.own = own;
+      if (looks.has.length) rec.styles[(rec.on = rec.last += 1)] = looks;
+    }
+    return rec;
+  };
   const FORGED = ['cape', 'wings', 'halo', 'hat', 'pet', 'trail', ...WARDROBE, 'sword', 'pickaxe', 'bow', 'shield', 'axe', 'trident'];
-  const forgeState = () => ({ on: forge.on, prices: { ...forge.prices }, things: structuredClone(forge.things), locked: [...(window.__forgeLocked ?? [])], at: Date.now() });
-  window.__forge = (things) => (Object.assign(forge.things, things), window.__emit('reforge:update', forgeState()));
+  const forgeState = () => ({ on: forge.on, prices: { ...forge.prices }, things: structuredClone(Object.fromEntries(Object.entries(forge.recs).map(([k, rec]) => [k, oneOf(rec, rec.on)]).filter(([, f]) => f.has.length))), styles: structuredClone(Object.fromEntries(Object.entries(forge.recs).filter(([, rec]) => rec.last).map(([k, rec]) => [k, stylesNow(rec)]))), maxStyles: 3, locked: [...(window.__forgeLocked ?? [])], at: Date.now() });
+  /** { key: how it is reforged – or a list: its styles, the last one is worn }. */
+  window.__forge = (things) => (Object.assign(forge.recs, Object.fromEntries(Object.entries(things).map(([k, f]) => [k, recOf(k, f)]))), window.__emit('reforge:update', forgeState()));
   const forgeWorn = () => {
     const out = {};
     for (const [slot, id] of Object.entries({ ...wornLook(), cape: capeOk(plus.cape) ? plus.cape : '' })) {
-      const f = id && forge.things[`${slot}/${id}`];
-      if (f) out[slot] = Object.fromEntries(['color', 'glow', 'pulse', 'specks', 'text', 'at', 'font', 'ink', 'text2', 'at2', 'text3', 'at3', 'name', 'tint'].filter((k) => f[k]).map((k) => [k, f[k]]));
+      const rec = id && forge.recs[`${slot}/${id}`];
+      const f = rec && oneOf(rec, rec.on);
+      if (f && ['color', 'glow', 'specks', 'text', 'name'].some((k) => f[k])) out[slot] = Object.fromEntries(['color', 'glow', 'pulse', 'specks', 'text', 'at', 'font', 'ink', 'text2', 'at2', 'text3', 'at3', 'name', 'tint'].filter((k) => f[k]).map((k) => [k, f[k]]));
     }
     return Object.keys(out).length ? out : null;
   };
@@ -1836,12 +1855,23 @@ function mock() {
       state: async () => forgeState(),
       refresh: async () => (await wait(80), shopGuard(), window.__emit('reforge:update', forgeState()), forgeState()),
       worn: async () => forgeWorn(),
-      apply: async (key, { buy = [], set = {} } = {}) => {
+      wear: async (key, id) => {
+        await wait(120);
+        shopGuard();
+        const rec = forge.recs[key];
+        if (!rec || (id && !rec.styles[id])) throw new Error('Nie ma takiego stylu – odśwież launcher.');
+        rec.on = id;
+        window.__emit('reforge:update', forgeState());
+        return { forge: oneOf(rec, rec.on), styles: rec.last ? stylesNow(rec) : null, state: forgeState() };
+      },
+      apply: async (key, { buy = [], set = {}, style = null } = {}) => {
         await wait(250);
         shopGuard();
         const kind = key.split('/')[0];
         if (!FORGED.includes(kind)) throw new Error('Tego nie da się przekuć.');
-        const f = (forge.things[key] ??= { has: [] });
+        const rec = (forge.recs[key] ??= { on: 0, last: 0, own: null, styles: {} });
+        const at = style === 'new' ? 0 : (style ?? rec.on);
+        const f = structuredClone(oneOf(rec, at));
         const cost = buy.filter((k) => !f.has.includes(k)).reduce((n, k) => n + forge.prices[k], 0);
         if (wallet.hammers < cost) throw new Error(`Brakuje Ci ${cost - wallet.hammers} młotków.`);
         if (/admin/i.test([set.text, set.text2, set.text3, set.name].filter(Boolean).join(' '))) throw new Error('Tego słowa nie da się wykuć – wybierz inne.');
@@ -1850,10 +1880,14 @@ function mock() {
         f.has = [...new Set([...f.has, ...buy])];
         for (const [k, v] of Object.entries(set)) if (f.has.includes(k)) f[k] = v || null;
         for (const [k, extra] of [['at', 'text'], ['at2', 'text2'], ['at3', 'text3'], ['ink', 'text'], ['tint', 'name']]) if (k in set && f.has.includes(extra)) f[k] = set[k];
+        const mine = (own) => ({ ...Object.fromEntries(Object.entries(f).filter(([k]) => k !== 'has' && ownOf(key).includes(k) === own)), has: f.has.filter((k) => ownOf(key).includes(k) === own) });
+        if (!at && mine(false).has.length && Object.keys(rec.styles).length >= 3) throw new Error('Ta rzecz ma już 3 style – więcej się nie zmieści. Wybierz jeden u góry, żeby go zmienić.');
+        if (mine(true).has.length) rec.own = mine(true);
+        if (mine(false).has.length) rec.styles[(rec.on = at || (rec.last += 1))] = mine(false);
         shopTell();
         window.__emit('reforge:update', forgeState());
         const season = cost ? seasonBuy(cost) : null;
-        return { forge: { ...f, has: [...f.has] }, hammers: wallet.hammers, state: forgeState(), ...(season && { season }) };
+        return { forge: { ...f, has: [...f.has] }, styles: rec.last ? stylesNow(rec) : null, hammers: wallet.hammers, state: forgeState(), ...(season && { season }) };
       },
       share: async (design) => {
         await wait(200);

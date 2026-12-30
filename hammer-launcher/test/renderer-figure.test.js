@@ -129,6 +129,48 @@ ui('a speck of a reforged thing starts in one place and keeps it, also when a pe
   });
 });
 
+ui('two things worn together never fight for one place: a bracer on the cuff of a suit of armour, gloves on a robe, boots on trousers', async () => {
+  await withFigure(async (page) => {
+    // The arms sway by a hair from picture to picture. A pixel that jumps to another colour and right back (A, B, A) is a side
+    // the computer guessed about – that is the flicker one sees (the owner's recording of 30 December).
+    const flicker = (look, layers) =>
+      page.evaluate(
+        async ({ look, layers }) => {
+          HS.figure3d.tune({ quality: 0, layers });
+          const view = HS.figure3d.mount(host(420, 520), { skin: { src: testSkin(), slim: false }, look, follow: false, still: true, shadow: 0, yaw: 0.1 });
+          await view.ready;
+          for (let i = 0; i < 100 && view.el.width < 100; i++) await new Promise((done) => setTimeout(done, 30));
+          const seen = [];
+          HS.figure3d.measure(24, (n, read) => seen.push(read()));
+          view.stop();
+          HS.figure3d.tune({ quality: 2, layers: true });
+          const far = (a, b, i) => Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]);
+          let jumps = 0;
+          for (let f = 1; f < seen.length - 1; f++) for (let i = 0; i < seen[f].length; i += 4) if (far(seen[f], seen[f - 1], i) > 60 && far(seen[f], seen[f + 1], i) > 60 && far(seen[f - 1], seen[f + 1], i) < 20) jumps += 1;
+          return { jumps, size: view.el.width };
+        },
+        { look, layers },
+      );
+    for (const [look, was] of [
+      [{ shirt: 'knightarmor', hands: 'goldbracelets' }, 3000], // (what he recorded)
+      [{ shirt: 'knightarmor', hands: 'ninjabracers' }, 3000],
+      [{ shirt: 'wizardrobe', hands: 'dragonclaws' }, 0],
+      [{ shoes: 'cyberboots', pants: 'wizardpants' }, 0],
+    ]) {
+      const [guessed, sure] = [await flicker(look, false), await flicker(look, true)];
+      if (process.env.HAMMER_SHOW) console.log(JSON.stringify(look), 'without layers', guessed, '· with', sure);
+      assert.ok(guessed.size > 100 && guessed.jumps >= was, `the test sees the flicker where there is one: ${JSON.stringify(look)} ${guessed.jumps}`);
+      assert.ok(sure.jumps < 900 && sure.jumps <= guessed.jumps + 60, `${JSON.stringify(look)}: ${sure.jumps} pixels jumped (${guessed.jumps} without the layers)`); // (the rest is the edge of what moves)
+    }
+  });
+});
+
+ui('what lies on top is the same in the launcher and in the game', async () => {
+  const java = fs.readFileSync(require('node:path').join(__dirname, '../../hammer-client/common/src/main/java/pl/hammershop/client/core/Cosmetics.java'), 'utf8');
+  const table = Object.fromEntries([.../LAYER = Map\.of\(([^;]*)\);/.exec(java)[1].matchAll(/([A-Z]+), (\d)/g)].map(([, slot, n]) => [slot.toLowerCase(), Number(n)]));
+  await withFigure(async (page) => assert.deepEqual(await page.evaluate(() => HS.figure3d.LAYER), table));
+});
+
 ui('every item lies in the hand inside its picture, and alone it fills the window „Gdzie ma być napis?” from the middle', async () => {
   await withFigure(async (page) => {
     const seen = await page.evaluate(async () => {

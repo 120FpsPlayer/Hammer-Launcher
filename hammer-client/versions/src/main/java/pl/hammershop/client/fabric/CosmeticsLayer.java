@@ -170,6 +170,7 @@ public final class CosmeticsLayer extends RenderLayer<AbstractClientPlayer, Play
     private void item(PoseStack pose, MultiBufferSource out, int light, HumanoidModel<?> model, Cosmetics.Item item, Cosmetics.Motion motion, float lift, Forge.Mark mark) {
     //#endif
         if (item == null) return;
+        float nearer = Cosmetics.nearer(item.slot); // (two things worn together never fight for one place)
         RenderType[] types = this.types.computeIfAbsent(item.file, file -> new RenderType[Cosmetics.DRAWS * item.frames]);
         int look = CosmeticsLayer.look, frame = FarLook.plain(look) ? 0 : item.frameAt(System.currentTimeMillis());
         // reforged: the same picture in the player's colour, bright in the dark and with a soft light round it
@@ -191,6 +192,7 @@ public final class CosmeticsLayer extends RenderLayer<AbstractClientPlayer, Play
             if (quads.length == 0 && !letters) continue;
             if (!Cosmetics.wornMatrix(item, i, motion, lift, PART, MOVE)) continue;
             pose.pushPose();
+            Poses.nearer(pose, nearer);
             switch (part.bone) {
                 case HEAD -> model.head.translateAndRotate(pose);
                 case BODY -> model.body.translateAndRotate(pose);

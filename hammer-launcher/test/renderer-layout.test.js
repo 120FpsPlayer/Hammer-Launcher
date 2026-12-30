@@ -792,6 +792,20 @@ ui('Graj on a screen with Windows\' scaling: the figure is as tall as the place 
     });
 });
 
+ui('Graj: a title and a hat the website told of after the start stand on the figure at once – and go when Hammer+ that lends the hat ends', async () => {
+  await withLauncher({}, async ({ page, until }) => {
+    await until(() => document.querySelector('.home-plate b')?.textContent === 'HammerGracz' && HS.figure3d.debug().stages.some((s) => s.wears));
+    assert.equal(await page.locator('.home-plate .ttl-pic, .home-plate img, .home-plate canvas').count(), 0);
+    // (the main process knows more now: what is worn is asked for again)
+    await page.evaluate(async () => {
+      const was = await window.hs.plus.cosmetics();
+      window.hs.plus.cosmetics = async () => ({ ...was, title: 'title_og', hat: 'crown' });
+      window.__emit('codes:changed');
+    });
+    await until(() => document.querySelector('.home-plate')?.children.length === 2 && HS.figure3d.debug().stages.some((s) => s.wears?.includes('hat/crown')));
+  });
+});
+
 ui('Graj: the dock with GRAJ, „Wróć do gry”, friends in a game and one card with everything else – and nothing is gone', async () => {
   await withLauncher({ patch: recordGames }, async ({ page, until }) => {
     await page.locator('.home-friends').waitFor();

@@ -121,6 +121,27 @@ test('codeitems: redeem and refresh keep the answer per account, the pictures co
   assert.deepEqual((await items.refresh()).items, []);
 });
 
+test('codeitems: a new answer that changes what can be worn is told – the same one again is not (the title over the head that stayed away, 30 December)', async () => {
+  const shop = fakeShop([CROWN]);
+  const { createShopApi } = require('../src/main/shopapi');
+  const told = [];
+  const items = createCodeItems({ dir: tmpDir(), shop: createShopApi({ config: { website: 'https://hammershop.pl' }, fetchFn: shop.fetch, version: '2.1.1' }), auth: async () => ({ id: MC, accessToken: 'mc-token' }), account: () => ({ id: MC }), onChange: (mc) => told.push([mc, items.unlocked().title]) });
+  const TITLE = { id: 'e5f6a7b8c9', name: 'Tytuł: OG', type: 'cosmetic', og: false, plusOnly: false, n: 1, until: null, at: 1, slot: 'title', ref: 'title_og', earned: true };
+  await items.refresh();
+  assert.deepEqual(told, [[MC, []]], 'the first answer: a crown');
+  await items.refresh();
+  assert.equal(told.length, 1, 'the same again says nothing');
+  shop.held = [CROWN, TITLE];
+  await items.refresh();
+  assert.deepEqual(told[1], [MC, ['title_og']], 'kept before it is told');
+  shop.plusSet = { capes: ['gold'], hat: ['crown'] };
+  await items.refresh();
+  assert.equal(told.length, 3, 'Hammer+ gives something else now');
+  shop.mode = 'down';
+  await items.refresh();
+  assert.equal(told.length, 3);
+});
+
 test('codeitems: the titles to earn come with the items, checked, and are kept for a start without the internet', async () => {
   const { cleanTitles } = require('../src/main/codeitems');
   const OG = { id: 'title_og', name: 'OG', how: 'Zaloguj się w Hammer Launcherze przed 2027 rokiem', have: 1, need: 1, done: true };

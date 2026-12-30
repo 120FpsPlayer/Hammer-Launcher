@@ -191,13 +191,17 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     plusAsked = now();
     if (force) plusLooked.delete(cleanUuid(selectedAccount()?.id ?? '')); // Hammer+ was just paid in the Sklep: the account's own code now
     let renewed = false;
+    let gone = false;
     for (const code of plus.held().slice(0, 5)) {
       const res = await shop.freshPlus(code).catch(() => null);
-      if (res?.code && plus.adopt(res.code)) renewed = true;
+      if (res?.taken) gone = plus.taken(code, res.code) || gone; // the owner took Hammer+ from this account
+      else if (res?.code && plus.adopt(res.code)) renewed = true;
     }
     const { restored } = await restorePlus({ quiet: true }).catch(() => ({ restored: false })); // no code here yet: the account's own
     await reportPlus(); // the codes held now – also a renewal just picked up – for the Discord role
-    return { renewed, restored, status: plusChanged() };
+    const status = plusChanged();
+    if (gone) shareCape().catch(() => null); // what the account owns itself is still worn – others see that
+    return { renewed, restored, status };
   }
   /**
    * Hammer+ belongs to the Minecraft account, not the computer: when the selected account holds no running code here (a
@@ -408,7 +412,17 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     },
   };
   const shop = createShopApi({ config, fetchFn, version: appVersion });
-  codeItems = createCodeItems({ dir: path.join(root, 'items'), shop, auth: () => accounts.launchAuth(settings.get().selectedAccount), account: () => selectedAccount(), now });
+  /**
+   * The website has just said that the selected account holds something else than the launcher knew (at the first start after an
+   * install it knew nothing): what one wears of it shows in the window – the title over the head on Graj stayed away until the next
+   * page (the owner, 30 December) – and in a game that runs.
+   */
+  function ownedChanged(mc) {
+    if (cleanUuid(mc) !== cleanUuid(selectedAccount()?.id ?? '')) return;
+    emit('codes:changed');
+    lookToGames();
+  }
+  codeItems = createCodeItems({ dir: path.join(root, 'items'), shop, auth: () => accounts.launchAuth(settings.get().selectedAccount), account: () => selectedAccount(), now, onChange: ownedChanged, onPlusTaken: (mc, at) => plus.holdsFrom(mc, at) && refreshPlus({ force: true }).catch(() => null) });
   const backgrounds = createBackgrounds({ dir: path.join(root, 'theme') });
   const menuBackground = createMenuBackground({ dir: path.join(root, 'theme'), convert: convertImage });
 
@@ -443,7 +457,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
   const social = createSocial({ shop, accounts, account: () => selectedAccount(), settings: store, emit, now, activity: () => socialActivity() });
   // Czat (chat.js): messages between friends and in groups, with the same session.
   let chatting = false; // services.chat.start() was called (the launcher is up)
-  const chat = createChat({ call: social.call, account: () => selectedAccount(), settings: store, emit, now, onGift: () => setTimeout(() => checkGifts().catch(() => null), Math.random() * Math.min(giftsSpread, 4000)).unref?.() });
+  const chat = createChat({ call: social.call, account: () => selectedAccount(), settings: store, emit, now, onGift: () => setTimeout(() => (hammers.refresh().catch(() => null), checkGifts().catch(() => null)), Math.random() * Math.min(giftsSpread, 4000)).unref?.() });
   // Sklep i młotki 🔨 (hammers.js): the website keeps the wallet; what was bought is held like an item on a code, so a
   // running game hears about it at once (lookToGames).
   const hammers = createHammers({
@@ -3615,6 +3629,8 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       state: () => reforge.state(),
       refresh: () => reforge.refresh(),
       apply: (key, what) => reforge.apply(key, what),
+      /** Another style of a thing, or the original (0): for nothing. */
+      wear: (key, id) => reforge.wearStyle(key, id),
       share: (design) => reforge.share(design),
       find: (code) => reforge.find(code),
       worn: () => wornForge(),

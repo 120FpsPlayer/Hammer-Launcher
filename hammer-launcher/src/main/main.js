@@ -1114,7 +1114,8 @@ if (!app.requestSingleInstanceLock()) {
     handle('reforge:state', () => s().reforge.state());
     handle('reforge:refresh', () => s().reforge.refresh());
     handle('reforge:worn', () => s().reforge.worn());
-    handle('reforge:apply', (key, what) => s().reforge.apply(typeof key === 'string' ? key.slice(0, 60) : '', { buy: Array.isArray(what?.buy) ? what.buy.slice(0, 9).map(String) : [], set: what?.set && typeof what.set === 'object' ? what.set : {} }));
+    handle('reforge:apply', (key, what) => s().reforge.apply(typeof key === 'string' ? key.slice(0, 60) : '', { buy: Array.isArray(what?.buy) ? what.buy.slice(0, 9).map(String) : [], set: what?.set && typeof what.set === 'object' ? what.set : {}, style: what?.style === 'new' || Number.isInteger(what?.style) ? what.style : null }));
+    handle('reforge:wear', (key, id) => s().reforge.wear(typeof key === 'string' ? key.slice(0, 60) : '', Number(id)));
 
     handle('reforge:share', (design) => s().reforge.share(design && typeof design === 'object' ? design : {}));
     handle('reforge:find', (code) => s().reforge.find(typeof code === 'string' ? code.slice(0, 40) : ''));

@@ -52,6 +52,14 @@
   const ITEM_SLOTS = ['sword', 'pickaxe', 'axe', 'bow', 'shield', 'trident'];
   /** What lies under comes first, as in the game (core/Cosmetics WORN_SLOTS, then wings, hat, halo). */
   const ORDER = ['pants', 'shoes', 'shirt', 'hands', 'neck', 'face', 'back', 'aura', 'wings', 'hat', 'halo'];
+  /**
+   * Which of two things lies on top where a side of one stands in the very place of a side of the other: the cuff of a suit of
+   * armour and the rim of a bracer (the owner's recording of 30 December: they flickered – the computer cannot tell which is in
+   * front and guesses anew for every picture). Each thing alone is taken care of by hammer-client/tools/settle.py; things worn
+   * together stand this many steps nearer to us, far too little to see. The same table as the mod's Cosmetics.LAYER.
+   */
+  const LAYER = { pants: 1, shoes: 2, shirt: 3, hands: 4, neck: 4, back: 5, wings: 6, face: 1, hat: 2, halo: 3 };
+  const LAYER_STEP = 0.00012; // of the depth from the nearest to the furthest: a fiftieth of a pixel of the skin
 
   /* ───────────── the mod's models and pictures ───────────── */
 
@@ -1032,9 +1040,9 @@
     let now = null;
     return {
       start: () => ((n = 0), (batches = []), (now = null)),
-      batch(pic, way) {
-        if (now && now.pic === pic && now.way === way) return;
-        now = { pic, way, from: n, count: 0 };
+      batch(pic, way, layer = 0) {
+        if (now && now.pic === pic && now.way === way && now.layer === layer) return;
+        now = { pic, way, layer, from: n, count: 0 };
         batches.push(now);
       },
       room(quads) {
@@ -1240,6 +1248,7 @@
       const g = glowNow(f, ms);
       const pic = one.pics[Math.floor((ms * one.item.fps) / 1000) % one.pics.length];
       const from = out.count;
+      const layer = LAYER[one.slot] ?? 0;
       const said = f && one.slot === 'wings' ? FORGE.words(f) : [];
       const bits = said.map((word) => wingWords(one.item, word, f.font));
       const ink = said.length ? inkOf(f, g) : null;
@@ -1248,15 +1257,15 @@
         if (!partMatrix(one.item, i, one.slot === 'pet' ? movePet : move, lift, tmp)) return;
         const alpha = Math.min(1, scratch[7]);
         M.mul(tmp2, matrixOf(p.bone), tmp);
-        for (const bit of bits) if (bit[i]) soft.push([bit[i].pic, bit[i].quads, Float32Array.from(tmp2), { ...ink, lit: true }, 'soft']);
+        for (const bit of bits) if (bit[i]) soft.push([bit[i].pic, bit[i].quads, Float32Array.from(tmp2), { ...ink, lit: true }, 'soft', layer]);
         if (!p.quads.length) return;
         const way = wayOf(p);
         const bright = way === 'lit' || way === 'soft';
         const draw = { color: way === 'solid' ? WHITE : [1, 1, 1, alpha], lit: bright, glow: g ?? (bright ? [1, 1, 1, (one.slot === 'pet' ? -0.14 : -0.5) * alpha] : DARK) };
         if (way === 'solid') {
-          out.batch(pic, 'solid');
+          out.batch(pic, 'solid', layer);
           putQuads(out, p.quads, tmp2, draw);
-        } else (way === 'soft' ? soft : glass).push([pic, p.quads, Float32Array.from(tmp2), draw, way]);
+        } else (way === 'soft' ? soft : glass).push([pic, p.quads, Float32Array.from(tmp2), draw, way, layer]);
       });
       if (f?.specks) spots.push({ slot: one.slot, from, to: out.count, forge: f, n: 14 });
     };
@@ -1280,8 +1289,8 @@
 
     // see-through things after everything solid, pure light last
     for (const list of [glass, soft])
-      for (const [pic, quads, mat, draw, way] of list) {
-        out.batch(pic, way);
+      for (const [pic, quads, mat, draw, way, layer] of list) {
+        out.batch(pic, way, layer);
         putQuads(out, quads, mat, draw);
       }
     const things = out.count;
@@ -1555,18 +1564,19 @@
 
   const VERT = `
 attribute vec3 aPos; attribute vec2 aUv; attribute vec3 aNor; attribute vec4 aCol; attribute vec4 aGlow; attribute vec4 aBox;
-uniform mat4 uView; uniform mat4 uPlace; uniform mat4 uLamp;
+uniform mat4 uView; uniform mat4 uPlace; uniform mat4 uLamp; uniform float uLayer;
 varying vec2 vUv; varying vec3 vNor; varying vec4 vCol; varying vec4 vGlow; varying vec4 vLamp; varying vec4 vBox; varying vec3 vAt;
 void main() {
   vec4 p = uPlace * vec4(aPos, 1.0);
   vAt = p.xyz; vNor = (uPlace * vec4(aNor, 0.0)).xyz; vUv = aUv; vCol = aCol; vGlow = aGlow; vBox = aBox;
   vLamp = uLamp * vec4(p.xyz + vNor * 0.3, 1.0); // (asked a little above the side: a side never throws a shadow on itself – that was a grid of dots)
   gl_Position = uView * p;
+  gl_Position.z -= uLayer * gl_Position.w; // (LAYER: nothing moves on the screen)
 }`;
   /* uWay 0: the picture · 1: only what gives light (for the glow) · 2: depth from the lamp · 3: the shadow on the floor */
   const FRAG = `
 precision highp float;
-uniform sampler2D uPic; uniform sampler2D uDepth; uniform int uWay; uniform float uCut; uniform float uSelf; uniform mat4 uView;
+uniform sampler2D uPic; uniform sampler2D uDepth; uniform int uWay; uniform float uCut; uniform float uSelf; uniform mat4 uView; uniform float uLayer;
 uniform vec3 uKeyDir; uniform vec3 uRimDir; uniform vec3 uSky; uniform vec3 uGround; uniform vec3 uKey; uniform vec3 uRim;
 varying vec2 vUv; varying vec3 vNor; varying vec4 vCol; varying vec4 vGlow; varying vec4 vLamp; varying vec4 vBox; varying vec3 vAt;
 vec4 deep(float d) { vec4 e = fract(d * vec4(1.0, 255.0, 65025.0, 16581375.0)); return e - e.yzww * vec4(1.0/255.0, 1.0/255.0, 1.0/255.0, 0.0); }
@@ -1584,7 +1594,7 @@ void main() {
   // deeper than it does is left out. (Only that way round: the other half are real, almost flat sides – the top of a flipper.)
   if (uWay < 2) {
     vec4 q = uView * vec4(vAt, 1.0);
-    if (gl_FragCoord.z - 0.5 - 0.5 * q.z / q.w > 0.0003) discard;
+    if (gl_FragCoord.z - 0.5 - 0.5 * (q.z / q.w - uLayer) > 0.0003) discard;
   }
   if (uWay == 2) { gl_FragColor = deep(gl_FragCoord.z); return; }
   if (uWay == 3) { gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
@@ -1868,6 +1878,7 @@ void main() {
       for (const b of frameData.batches) {
         if (!b.count || !ways.includes(b.way)) continue;
         before?.(b);
+        gl.uniform1f(P.u.uLayer, tune.layers === false ? 0 : (b.layer ?? 0) * LAYER_STEP);
         gl.bindTexture(gl.TEXTURE_2D, textureOf(r, b.pic));
         gl.drawArrays(gl.TRIANGLES, b.from, b.count);
       }
@@ -2629,10 +2640,10 @@ void main() {
     return can;
   }
   HS.figure3d = {
-    works, mount, still, me, lookFrom, spot, forget, release, load, pictureBox, debug, itemOf, POSES,
+    works, mount, still, me, lookFrom, spot, forget, release, load, pictureBox, debug, itemOf, POSES, LAYER,
     /** For the tests and the pictures: a fixed quality instead of the computer's own pace. */
     tune: (o) => Object.assign(tune, o, { fixed: true }),
-    /** One frame's drawing measured to the end (the graphics card included): milliseconds. each(i): called after every frame (the tests look at them). */
+    /** One frame's drawing measured to the end (the graphics card included): milliseconds. each(i, read): called after every frame (the tests look at them); read() → its pixels. */
     measure(n = 20, each = null) {
       const st = [...stages].find((x) => x.fig);
       const r = renderer();
@@ -2642,7 +2653,12 @@ void main() {
       for (let i = 0; i < n; i++) {
         render(st, st.canvas.width, st.canvas.height, i * 16);
         r.gl.readPixels(0, 0, 1, 1, r.gl.RGBA, r.gl.UNSIGNED_BYTE, px);
-        each?.(i);
+        each?.(i, () => {
+          const [w, h] = [st.canvas.width, st.canvas.height];
+          const all = new Uint8Array(w * h * 4); // (from the lowest row up)
+          r.gl.readPixels(0, r.canvas.height - h, w, h, r.gl.RGBA, r.gl.UNSIGNED_BYTE, all);
+          return all;
+        });
       }
       return (performance.now() - from) / n;
     },

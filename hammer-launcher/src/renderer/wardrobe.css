@@ -589,6 +589,28 @@ button.sn-slot{cursor:pointer}
 .rf-pick-txt b{font-size:13.5px}
 .rf-pick-txt small{font-size:11px;font-weight:600;color:var(--muted)}
 .rf-pick>svg.i{width:11px;height:11px}
+.rf-page .rf-text{max-width:min(720px,66%)}
+.rf-row{display:grid;justify-items:start;gap:9px}
+/* the styles of a thing: the original, each of its own, a new one (also in Szafa) */
+.rf-styles{display:flex;flex-wrap:wrap;gap:7px;min-width:0;max-height:120px;overflow-y:auto;scrollbar-width:none;padding:1px}
+.rf-styles::-webkit-scrollbar{display:none}
+.rf-style{display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 12px 0 7px;border-radius:12px;border:1px solid rgba(var(--g-edge),.24);background:rgba(18,12,20,.5);color:var(--text);font-size:12.3px;font-weight:700;white-space:nowrap;cursor:pointer;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);transition:border-color .16s,transform .16s,background .16s}
+.rf-style:hover{border-color:rgba(var(--g-light),.6);transform:translateY(-1px)}
+.rf-style>i{flex:none;width:20px;height:20px;border-radius:7px;background:linear-gradient(145deg,color-mix(in srgb,var(--c,#9aa0ad) 72%,#fff),var(--c,#9aa0ad) 45%,color-mix(in srgb,var(--c,#9aa0ad) 62%,#000));box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 0 9px var(--g,transparent)}
+.rf-style>svg.i{width:11px;height:11px;color:var(--ok,#5fe39a)}
+.rf-style.new{padding-left:11px;border-style:dashed}
+.rf-style.new>svg.i{color:var(--accent-hi)}
+.rf-style.on{border-color:var(--accent-hi);background:linear-gradient(180deg,color-mix(in srgb,var(--accent) 34%,transparent),color-mix(in srgb,var(--accent) 14%,transparent)),rgba(24,14,14,.74);box-shadow:0 0 0 1px var(--accent-hi),0 0 18px -6px var(--accent)}
+.rf-dyes{position:absolute;width:0;height:0;overflow:hidden}
+.rf-made-head b{font-weight:800;color:var(--accent-hi)}
+.rf-mine small .rf-done{max-width:100%}
+.rf-mine .rf-done .ellipsis{color:var(--muted)}
+.wd-strip-styles{padding:9px 20px 0;border-top:1px solid rgba(var(--g-edge),.16);background:rgba(var(--g-light),.05)}
+.wd-strip-styles+.wd-strip{border-top:0;padding-top:8px}
+.wd-strip-styles .rf-styles{align-items:center;max-height:82px}
+.wd-strip-styles .rf-style{height:30px;background:rgba(var(--g-light),.08);-webkit-backdrop-filter:none;backdrop-filter:none}
+.wd-tile .wd-forged{position:absolute;left:8px;top:8px;display:grid;place-items:center;width:20px;height:20px;border-radius:7px;background:rgba(18,12,20,.55);color:var(--accent-hi)}
+.wd-tile .wd-forged svg.i{width:10px;height:10px}
 .rf-plate{left:var(--fig-x,50%);top:var(--fig-y,60%);visibility:hidden;z-index:1}
 .rf-figure.figured .rf-plate{visibility:visible}
 /* (beside the figure's chest, between it and the anvil – by its feet the dock would cover them) */

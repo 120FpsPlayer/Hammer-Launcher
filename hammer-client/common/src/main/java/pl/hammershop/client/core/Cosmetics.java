@@ -46,6 +46,21 @@ public final class Cosmetics {
     public static final List<String> WORN_SLOTS = List.of(PANTS, SHOES, SHIRT, HANDS, NECK, FACE, BACK, AURA);
 
     /**
+     * Which of two things lies on top where a side of one stands in the very place of a side of the other – the cuff of a suit of armour
+     * and the rim of a bracer flickered (30 December): no graphics card can tell which is in front, it guesses anew for every picture.
+     * One thing alone is taken care of by tools/settle.py; things worn together are drawn this many steps ({@link #LAYER_STEP}) nearer to the
+     * camera, in a straight line towards it – nothing moves on the screen. The launcher's figure has the same table (js/figure3d.js).
+     */
+    public static final Map<String, Integer> LAYER = Map.of(PANTS, 1, SHOES, 2, SHIRT, 3, HANDS, 4, NECK, 4, BACK, 5, WINGS, 6, FACE, 1, HAT, 2, HALO, 3);
+    /** One step nearer: a part of the way to the camera (the game's own trick for such things is twice as much). */
+    public static final float LAYER_STEP = 1f / 8192;
+
+    /** By how much everything about a thing of this slot is made smaller towards the camera (1: not at all). */
+    public static float nearer(String slot) {
+        return 1 - LAYER.getOrDefault(slot, 0) * LAYER_STEP;
+    }
+
+    /**
      * What a player wears: a cape (null = none), wings, a halo, a hat, a pet and a trail (ids, null = none), and the
      * wardrobe – slot ({@link #WORN_SLOTS}) → id, only the slots that hold something.
      */

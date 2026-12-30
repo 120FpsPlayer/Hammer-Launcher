@@ -158,9 +158,10 @@ function unlockedOf(items) {
 
 /**
  * dir: <launcher folder>/items. shop: shopapi (codeItems, itemPicture). auth(): the selected account's Minecraft sign-in
- * { accessToken, id } (accounts.launchAuth). account(): the selected account { id } – without a sign-in.
+ * { accessToken, id } (accounts.launchAuth). account(): the selected account { id } – without a sign-in. onChange(mc): the
+ * website's answer holds something else than the one kept (a title, a thing, Hammer+'s set) – what is worn may look another way now.
  */
-function createCodeItems({ dir, shop, auth, account, now = () => Date.now() }) {
+function createCodeItems({ dir, shop, auth, account, now = () => Date.now(), onChange = () => {}, onPlusTaken = () => {} }) {
   const file = path.join(dir, 'owned.json');
   let cache = null;
   function read() {
@@ -201,6 +202,8 @@ function createCodeItems({ dir, shop, auth, account, now = () => Date.now() }) {
     const items = (Array.isArray(answer?.items) ? answer.items : []).slice(0, MAX_ITEMS).map(cleanItem).filter(Boolean);
     const titles = cleanTitles(answer?.titles);
     const gifts = cleanPresents(answer?.gifts);
+    const wearable = () => JSON.stringify([held(mc).map((i) => [i.type, i.slot ?? null, i.ref ?? i.cape ?? i.emote ?? i.sky ?? null, i.picture ?? null, i.until ?? null]), plusSet()]);
+    const before = wearable();
     read()[uuid(mc)] = { at: now(), items, ...(titles && { titles }), ...(gifts.length && { gifts }) };
     const set = cleanPlusSet(answer?.plusSet); // (an older website says nothing: the last set stays)
     if (set) read()._plus = { at: now(), set, percent: cleanPlusPercent(answer.plusPercent) };
@@ -221,6 +224,8 @@ function createCodeItems({ dir, shop, auth, account, now = () => Date.now() }) {
           }
         }),
     );
+    if (wearable() !== before) onChange(uuid(mc));
+    if (Number.isSafeInteger(answer?.plusTaken) && answer.plusTaken > 0) onPlusTaken(uuid(mc), answer.plusTaken);
     return items;
   }
 

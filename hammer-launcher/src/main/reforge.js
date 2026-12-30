@@ -2,13 +2,14 @@
 
 /**
  * „Przekuwanie” – the launcher's part (the website's: hammershop-bot/src/web/reforge.js): an own colour, a glow, specks and an
- * engraved word on a look one has for good. Each extra is paid once with młotki, then changed as often as one likes. The
+ * engraved word on a look one has for good. A thing may have several styles, each paid for and kept for good (each extra once per
+ * style, then changed as often as one likes); which one is worn – or the original – is picked for nothing. The
  * website keeps what is reforged; the launcher keeps its last answer per account in <launcher folder>/items/forge.json, so
  * a game started without a connection looks the same.
  *
  * A pet takes a name of its own instead of an engraving – that one also a pet Hammer+ only lends (the website decides).
  *
- *   state = { on, prices { <extra>: młotki }, things { '<kind>/<id>': Forge }, locked ['<kind>/<id>'] (got with a code: not for the forge), at }
+ *   state = { on, prices { <extra>: młotki }, things { '<kind>/<id>': Forge – as it looks now }, styles { '<kind>/<id>': { on: number | 0 (the original), list: [{ id, …Forge }] } }, locked ['<kind>/<id>'] (got with a code: not for the forge), at }
  *   Forge = { has [extras paid for], color 'rrggbb' | null, glow 'rrggbb' | null, specks | null, text | null, at [along, across, size] | null,
  *           pulse?, font?, ink?, text2?, at2?, text3?, at3?, name?, tint? } (js/forgecolor.js clean)
  *
@@ -46,10 +47,27 @@ const cleanThings = (raw) =>
       .map(([key, forge]) => [key, kindOf(key) ? FORGE.clean(forge, kindOf(key)) : null])
       .filter(([, forge]) => forge),
   );
+/** The styles of the things: every one checked like a thing; what is worn must be among them. */
+const MAX_STYLES = 40;
+function cleanStylesOf(raw, kind) {
+  const list = (Array.isArray(raw?.list) ? raw.list : [])
+    .slice(0, MAX_STYLES)
+    .map((s) => [s?.id, FORGE.clean(s, kind)])
+    .filter(([id, forge]) => Number.isInteger(id) && id > 0 && forge)
+    .map(([id, forge]) => ({ id, ...forge }));
+  return list.length ? { on: list.some((s) => s.id === raw.on) ? raw.on : 0, list } : null;
+}
+const cleanStyles = (raw) =>
+  Object.fromEntries(
+    Object.entries(raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {})
+      .slice(0, MAX_THINGS)
+      .map(([key, st]) => [key, kindOf(key) ? cleanStylesOf(st, kindOf(key)) : null])
+      .filter(([, st]) => st),
+  );
 function cleanState(raw) {
   if (!raw || typeof raw !== 'object' || !raw.prices || typeof raw.prices !== 'object') return null;
   const price = (k) => (Number.isInteger(raw.prices[k]) && raw.prices[k] >= 0 && raw.prices[k] <= 1e6 ? raw.prices[k] : PRICES[k]);
-  return { on: raw.on !== false, prices: Object.fromEntries(FORGE.EXTRAS.map((k) => [k, price(k)])), things: cleanThings(raw.things), locked: (Array.isArray(raw.locked) ? raw.locked : []).filter(kindOf).slice(0, MAX_THINGS) };
+  return { on: raw.on !== false, prices: Object.fromEntries(FORGE.EXTRAS.map((k) => [k, price(k)])), things: cleanThings(raw.things), styles: cleanStyles(raw.styles), maxStyles: Number.isInteger(raw.maxStyles) && raw.maxStyles > 0 ? Math.min(raw.maxStyles, MAX_STYLES) : 3, locked: (Array.isArray(raw.locked) ? raw.locked : []).filter(kindOf).slice(0, MAX_THINGS) };
 }
 
 /**
@@ -119,10 +137,11 @@ function createReforge({ dir, call, account, emit = () => {}, onChange = () => {
     return keep(a.id, clean);
   }
   /**
-   * Pays for the extras in `buy` and sets the values in `set` (null switches one off) → { forge, hammers, state, season? { xp, level, up } }. The
+   * Pays for the extras in `buy` and sets the values in `set` (null switches one off) → { forge, styles, hammers, state, season? { xp, level, up } }.
+   * style: the number of the style it is about, 'new' for another one (left out: the one that is worn, else a new one) – worn from then on. The
    * website's refusals (not enough młotki, not one's own for good, a word that may not be used) are thrown as they are.
    */
-  async function apply(key, { buy = [], set = {} } = {}) {
+  async function apply(key, { buy = [], set = {}, style = null } = {}) {
     const a = who();
     const kind = kindOf(key);
     if (!kind) throw new Error('Tego nie da się przekuć.');
@@ -141,14 +160,29 @@ function createReforge({ dir, call, account, emit = () => {}, onChange = () => {
     if (may.includes('text') && set && typeof set === 'object' && Object.hasOwn(set, 'ink')) values.ink = FORGE.hex(set.ink);
     // the colour of a pet's name, too
     if (may.includes('name') && set && typeof set === 'object' && Object.hasOwn(set, 'tint')) values.tint = FORGE.hex(set.tint);
-    const res = await call('POST', '/reforge', { key, buy: wants, set: values });
-    const forge = FORGE.clean(res?.forge, kind);
-    if (!forge) throw new Error('Kuźnia odpowiedziała inaczej, niż powinna – spróbuj za chwilę.');
-    const now2 = state() ?? { on: true, prices: { ...PRICES }, things: {}, locked: [] };
-    const st = keep(a.id, { on: now2.on, prices: now2.prices, locked: now2.locked, things: { ...now2.things, [key]: forge } });
+    const res = await call('POST', '/reforge', { key, ...((style === 'new' || Number.isInteger(style)) && { style }), buy: wants, set: values });
+    const { forge, styles, st } = took(a.id, key, kind, res);
     if (wants.length) await Promise.resolve(onPaid(res?.hammers)).catch(() => null);
     const season = cleanGain(res?.season); // (XP in the season for the młotki)
-    return { forge, hammers: Number.isInteger(res?.hammers) ? res.hammers : null, state: st, ...(season && { season }) };
+    return { forge, styles, hammers: Number.isInteger(res?.hammers) ? res.hammers : null, state: st, ...(season && { season }) };
+  }
+  /** The website's answer about one thing goes into what is kept → { forge, styles, st (everything) }. */
+  function took(id, key, kind, res) {
+    const forge = FORGE.clean(res?.forge, kind); // (null: the original – nothing is on the thing now)
+    if (!forge && !Array.isArray(res?.forge?.has)) throw new Error('Kuźnia odpowiedziała inaczej, niż powinna – spróbuj za chwilę.');
+    const styles = cleanStylesOf(res?.styles, kind);
+    const was = state() ?? { on: true, prices: { ...PRICES }, things: {}, styles: {}, locked: [] };
+    const { [key]: _, ...others } = was.styles;
+    const { [key]: __, ...things } = was.things;
+    return { forge, styles, st: keep(id, { on: was.on, prices: was.prices, maxStyles: was.maxStyles, locked: was.locked, things: { ...things, ...(forge && { [key]: forge }) }, styles: { ...others, ...(styles && { [key]: styles }) } }) };
+  }
+  /** Another style of a thing is worn, or the original (0) – costs nothing. → { forge, styles, state } */
+  async function wearStyle(key, id) {
+    const a = who();
+    const kind = kindOf(key);
+    if (!kind || !Number.isInteger(id) || id < 0) throw new Error('Nie ma takiego stylu – odśwież stronę.');
+    const { forge, styles, st } = took(a.id, key, kind, await call('POST', '/reforge', { key, wear: id }));
+    return { forge, styles, state: st };
   }
 
   /** „Kod projektu” (the website's forgecodes.js): this design under a short code → { code }. */
@@ -172,7 +206,7 @@ function createReforge({ dir, call, account, emit = () => {}, onChange = () => {
     return { code: res.code, design: { kind: d.kind, ...Object.fromEntries(Object.entries(rest).filter(([, v]) => v)) } };
   }
 
-  return { state, things, refresh, apply, share, find, worn: (worn) => wornForge(things(), worn) };
+  return { state, things, refresh, apply, wearStyle, share, find, worn: (worn) => wornForge(things(), worn) };
 }
 
-module.exports = { createReforge, cleanState, cleanThings, wornForge, kindOf, PRICES };
+module.exports = { createReforge, cleanState, cleanThings, cleanStyles, wornForge, kindOf, PRICES };
