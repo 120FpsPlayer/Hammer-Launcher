@@ -1057,6 +1057,11 @@ label.check.gw-premium b { color: #6ee7a7; }
 .things-now form { gap: 8px; }
 .things-now input { width: 170px; }
 .things-sets { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+.things-takes { display: grid; gap: 10px; margin-top: 14px; padding: 12px 14px 14px; border: 1px solid #ff6b6b3d; border-radius: 12px; background: #ff5a5a0a; }
+.things-takes legend { padding: 0 6px; font-size: 13px; font-weight: 700; color: #ffb1a6; }
+.things-takes .row { flex-wrap: wrap; gap: 8px 10px; }
+.things-takes .row > .small:first-child { flex: 0 0 190px; }
+.things-takes .things-amount { width: 110px; }
 .things-owned { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 8px; margin-top: 14px; }
 .things-own { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: #ffffff04; }
 .things-own .grow { min-width: 0; overflow-wrap: anywhere; }

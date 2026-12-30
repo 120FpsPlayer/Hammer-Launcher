@@ -509,6 +509,37 @@
   $('things-filter').addEventListener('change', function () { all.filter = $('things-filter').value; all.shelf = ''; drawAll(); });
 
   // ───────────── One player ─────────────
+  /** Hammer+ and młotki taken from a player (the owner, 30 December: „żebym mógł komuś zabrać Hammer+ i młotki”). */
+  function takeMoney(p) {
+    var who = p.account.nick;
+    var again = p.subs && p.subs.length ? ' Uwaga: ma działającą subskrypcję „' + p.subs[0] + '” – następna płatność znów to odda. Anuluj ją w Hammer+ → „Oferty i subskrypcje”.' : '';
+    var send = function (body, done) {
+      return A.api('POST', 'things/take', Object.assign({ mc: p.account.mc, nick: who }, body)).then(function (r) { A.toast(done(r)); return check(who).then(reload); });
+    };
+    var amount = el('input', { type: 'number', min: '1', max: String(p.hammers), step: '1', inputmode: 'numeric', placeholder: 'ile', 'aria-label': 'Ile młotków zabrać', class: 'things-amount' });
+    var hammers = p.hammers > 0 ? el('form', { class: 'row' }, [
+      el('span', { class: 'small', text: 'Młotki (' + pl(p.hammers) + ' 🔨)' }), amount,
+      el('button', { class: 'btn small danger', type: 'submit', text: 'Zabierz młotki' }),
+      btn('Wszystkie', function () { amount.value = String(p.hammers); amount.focus(); }),
+    ]) : null;
+    if (hammers) hammers.addEventListener('submit', function (event) {
+      event.preventDefault();
+      var n = Math.min(Number(amount.value), p.hammers);
+      if (!(n >= 1) || n !== Math.floor(n)) { amount.focus(); A.toast('Wpisz, ile młotków zabrać.', true); return; }
+      A.confirmBox('Zabrać ' + pl(n) + ' 🔨 graczowi ' + who + '?', 'Zostanie mu ' + pl(p.hammers - n) + ' 🔨. To, co już kupił, zostaje.', 'Zabierz').then(function (yes) {
+        return yes ? send({ hammers: n }, function (r) { return 'Zabrane: ' + pl(r.taken) + ' 🔨. Zostało ' + pl(r.hammers) + ' 🔨.'; }) : null;
+      }).catch(A.oops);
+    });
+    var plus = p.plus !== null ? el('div', { class: 'row' }, [
+      el('span', { class: 'small', text: p.plus === 0 ? 'Hammer+ na zawsze' : 'Hammer+ do ' + day(p.plus * 1000) }),
+      btn('Zabierz Hammer+', function () {
+        A.confirmBox('Zabrać Hammer+ graczowi ' + who + '?', 'Straci od razu wszystko z Hammer+ i rangę na Discordzie, a jego kod przestanie działać. Rzeczy kupione za młotki zostają. Pieniądze za kupiony Hammer+ nie wracają same.' + again, 'Zabierz Hammer+').then(function (yes) {
+          return yes ? send({ plus: true }, function () { return who + ' nie ma już Hammer+.'; }) : null;
+        }).catch(A.oops);
+      }, 'danger'),
+    ]) : null;
+    return el('fieldset', { class: 'things-takes' }, [el('legend', { text: 'Zabierz' }), plus, hammers]);
+  }
   function drawPlayer(p) {
     var box = $('things-player');
     box.textContent = '';
@@ -521,6 +552,7 @@
       ]),
       canEdit() ? btn('🎁 Daj coś temu graczowi', function () { fill([], p.account.nick); }, 'primary') : null,
     ]));
+    if (canEdit() && (p.hammers > 0 || p.plus !== null)) box.appendChild(takeMoney(p));
     var list = el('div', { class: 'things-owned' });
     p.things.forEach(function (t) {
       var VIA = { earned: 'zdobyty', item: 'z kodu', wallet: '' };

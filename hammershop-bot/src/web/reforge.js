@@ -2,7 +2,7 @@
 
 /**
  * Przekuwanie (the owner, 27 December: „przekuwasz swoje rzeczy: własny kolor, blask, cząsteczki, nick na mieczu”) – extras for a
- * look one has for good, bought with młotki. Only the looks of it: other players with Hammer Client see them too, nothing
+ * look one has, bought with młotki. Only the looks of it: other players with Hammer Client see them too, nothing
  * in the game changes.
  *
  *   color   an own colour (the thing is dyed – the mod and the launcher's figure do it the same way)
@@ -15,28 +15,36 @@
  *   text2, text3   a second and a third engraving, each with a place of its own – after the first (the owner, 30 December: „żeby można
  *           dodać więcej tekstu, oczywiście extra koszty”). The colour of all words (`ink`) belongs to the first and costs nothing.
  *   name    a pet's own name, 1–16 characters over the pet (the owner, 29 December: „imię zwierzaka … własny napis nad
- *           zwierzakiem, widzą go inni gracze Hammera. Brzydkie słowa są blokowane”); its colour (`tint`) belongs to it. The one
- *           extra a pet that Hammer+ only lends may have too: nothing of the pet itself changes, and it waits for the pet.
+ *           zwierzakiem, widzą go inni gracze Hammera. Brzydkie słowa są blokowane”); its colour (`tint`) belongs to it. 
  *
- * Each extra is paid once per thing; after that it is changed, switched off and on again as often as one likes. Hammer+
- * takes nothing off. Which things: one the account has for good (bought, won in a season, a gift, an item on a code
- * without an end) – what Hammer+ only lends would go away with it, so only „Hammer+ na zawsze” may reforge that. Never a thing
+ * Styles (the owner, 30 December: „możesz parę różnych kuźni sobie zrobić … ten styl się zapisuje … ale ten oryginalny też ciągle jest … w szafie
+ * przycisk, którym możesz wybrać, jaki styl chcesz”): a thing may have several looks from the forge, each kept for good. An extra is paid
+ * once per style; after that it is changed, switched off and on again as often as one likes. A new style is paid like the first one. The
+ * thing itself never changes: which style is worn – or none, the original – is picked for nothing. A pet's name (and its letters) belongs to the
+ * pet, not to a style: it stays whichever is worn. Hammer+ takes nothing off. Which things: one the account has for good (bought, won in a season, a gift) and,
+ * while Hammer+ runs, everything Hammer+ lends (the owner, 30 December: „jeżeli masz Hammer+, to normalnie używasz, ale jak ci się skończy,
+ * to nie możesz używać stylów … są zapisane, ale nie możesz ich używać, dopóki nie kupisz Hammer+ od nowa lub nie kupisz rzeczy na zawsze”): the
+ * styles stay in the wallet, the thing cannot be worn, so neither can they – and both come back together. Never a thing
  * got with a code – an item on a code, a code-gift (the owner, 28 December: „te rzeczy, które odbiera się za kod, żeby ich nie
  * można zmieniać w kuźni”): `locked` lists them; what was reforged before that rule stays as it is and can still be put back.
  *
- *   GET  reforge   X-Hammer-Session → { on, prices { color, glow, pulse, specks, text, font, text2, text3, name }, things { '<kind>/<id>': Forge }, locked ['<kind>/<id>'] }
- *   POST reforge   X-Hammer-Session, { key, buy: ['color', …], set: { color?, glow?, pulse?, specks?, text?, at?, ink?, font?, text2?, at2?, text3?, at3?, name?, tint? } } → { forge, hammers }
- *                  buy: the extras paid for now (one the thing has already costs nothing); set: only what is given changes,
- *                  null switches an extra off. 402 not enough młotki, 403 not the account's for good, 400 a bad value.
+ *   GET  reforge   X-Hammer-Session → { on, prices { color, glow, pulse, specks, text, font, text2, text3, name }, things { '<kind>/<id>': Forge (as it looks now) },
+ *                  styles { '<kind>/<id>': Styles }, locked ['<kind>/<id>'] }
+ *   POST reforge   X-Hammer-Session, { key, style?: a style's number | 'new', buy: ['color', …], set: { color?, glow?, pulse?, specks?, text?, at?, ink?, font?, text2?, at2?, text3?, at3?, name?, tint? } } → { forge, styles, hammers }
+ *                  style: which one is changed (left out: the one that is worn, else a new one) – it is worn from then on; buy: the extras
+ *                  paid for now (one the style has already costs nothing); set: only what is given changes, null switches an extra
+ *                  off. 402 not enough młotki, 403 not the account's for good, 400 a bad value, 409 too many styles (MAX_STYLES).
+ *   POST reforge   X-Hammer-Session, { key, wear: a style's number | 0 } → { forge, styles, hammers } – 0: the original. Costs nothing.
+ *   Styles = { on: the number of the one that is worn | 0, list: [{ id: number, …Forge }] } – oldest first; a pet's name is in each of them.
  *   Forge = { has: ['color', 'glow', 'specks', 'text'], color: 'ff9f43' | null, glow: 'rrggbb' | null, specks: 'sparks' | null,
  *             text: 'NICK' | null, at: [x, y, size] | null (−100 … 100 along the item and across it, 70 … 130 %; null = the usual place),
  *             name: 'Reksio' | null, tint: 'rrggbb' | null (null = white) – these two only a pet has;
  *             pulse, font, text2, at2, text3, at3, ink – only where the extra they belong to has been paid for }
- * „Przywróć wygląd” in the launcher is a set with every value null: the thing looks as it did, what was paid for stays paid.
  *
  * Other players get it with the look (wornBy → GET capes, looks[uuid].forge): only for what is worn in that slot, in short keys.
- * Kept in the wallet it was paid from: wallet.forge = { '<kind>/<id>': { has, color, glow, specks, text, place, name, tint, pulse, font, ink,
- * text2, place2, text3, place3, at (when) } }. The prices are the owner's (/admin → „Sklep” → „Przekuwanie”): store.shop().reforge = { on, <extra>: price }.
+ * Kept in the wallet it was paid from: wallet.forge = { '<kind>/<id>': { on, last (the highest number given), own? { has, name, font, tint } (a pet's),
+ * styles { <number>: { has, color, glow, specks, text, place, pulse, font, ink, text2, place2, text3, place3, at (when) } } } } – before styles there
+ * was one flat record; it reads as style 1 (recordOf). The prices are the owner's (/admin → „Sklep” → „Przekuwanie”): store.shop().reforge = { on, <extra>: price }.
  * A whole design under a code that others take over – and pay for like anybody: src/web/forgecodes.js.
  */
 
@@ -57,6 +65,10 @@ const SPECKS = Object.freeze(['sparks', 'snow', 'hearts', 'stars', 'bubbles', 'l
 /** What a glow may do, and the letters there are (the plain ones have no name: null). The same lists: launcher js/forgecolor.js, the mod's core/Forge. */
 const PULSES = Object.freeze(['breath', 'rainbow', 'flash']);
 const FONTS = Object.freeze(['pixel', 'gothic', 'comic', 'script', 'future', 'army', 'rock', 'glitch']);
+/** How many styles one thing may have. */
+const MAX_STYLES = 20;
+/** What belongs to a pet itself and not to one of its styles. */
+const OWN = Object.freeze({ pet: ['name', 'font'] });
 const TEXT_MAX = 12;
 const NAME_MAX = 16;
 const TEXT = /^[A-Za-z0-9ĄĆĘŁŃÓŚŹŻąćęłńóśźż _!-]+$/;
@@ -157,17 +169,38 @@ function thingOf(keyRaw) {
   if (!extras) throw problem(400, `Tego nie da się przekuć: „${entry.name}”.`);
   return { key: entry.key, kind: entry.kind, id: entry.id, name: shop.labelOf(entry), extras };
 }
-/** May the account reforge it: it has it for good – or Hammer+ forever lends it (then it stays with them all the same). */
-const mayReforge = (mc, key, { plusUntil = null, now = Date.now() } = {}) => !shop.codeKeys(mc, now).has(key) && (shop.heldKeys(mc, now, { forGood: true }).has(key) || (plusUntil === 0 && plusset.covers(key)));
-/** A name alone: also a pet that a running Hammer+ only lends (plusUntil: when it ends, unix s, 0 = never, null = none). */
-const mayName = (mc, key, { plusUntil = null, now = Date.now() } = {}) => !shop.codeKeys(mc, now).has(key) && (shop.heldKeys(mc, now, { forGood: true }).has(key) || (plusUntil !== null && (plusUntil === 0 || plusUntil * 1000 > now) && plusset.covers(key)));
+/** A running Hammer+ lends it now (plusUntil: when it ends, unix s, 0 = never, null = none). */
+const lends = (key, { plusUntil = null, now = Date.now() } = {}) => plusUntil !== null && (plusUntil === 0 || plusUntil * 1000 > now) && plusset.covers(key);
+/** May the account reforge it: it has it for good, or its Hammer+ lends it now – never a thing from a code. */
+const mayReforge = (mc, key, { plusUntil = null, now = Date.now() } = {}) => !shop.codeKeys(mc, now).has(key) && (shop.heldKeys(mc, now, { forGood: true }).has(key) || lends(key, { plusUntil, now }));
+/** May it be worn at all now – then in any of its styles (one from a code keeps those of before the rule). */
+const mayWear = (mc, key, { plusUntil = null, now = Date.now() } = {}) => shop.heldKeys(mc, now).has(key) || lends(key, { plusUntil, now });
+const again = (rec) => (numbersOf(rec).length ? ' Twoje style są zapisane i wrócą razem z tą rzeczą.' : '');
 /** The account's things that came with a code – none of them can be reforged: ['<kind>/<id>']. */
 const lockedOf = (mc, now = Date.now()) => [...shop.codeKeys(mc, now)].filter((key) => Object.hasOwn(KINDS, key.split('/')[0]));
 
-const recordOf = (mc, key) => {
+/** What is kept of a thing: { on, last, own, styles } – null when it was never on the anvil. A flat record of the first days is its style 1. */
+function recordOf(mc, key) {
   const forge = shop.walletOf(mc)?.forge;
-  return forge && Object.hasOwn(forge, key) ? forge[key] : null;
-};
+  const r = forge && Object.hasOwn(forge, key) ? forge[key] : null;
+  if (!r) return null;
+  if (r.styles) return { on: r.on ?? 0, last: r.last ?? 0, own: r.own ?? null, styles: r.styles };
+  const mine = OWN[key.split('/')[0]];
+  if (!mine) return { on: 1, last: 1, own: null, styles: { 1: r } };
+  const { name = null, tint = null, font = null, ...rest } = r;
+  const has = r.has ?? [];
+  const looks = has.filter((k) => !mine.includes(k));
+  return { on: looks.length ? 1 : 0, last: 1, own: has.some((k) => mine.includes(k)) ? { has: has.filter((k) => mine.includes(k)), name, tint, font } : null, styles: looks.length ? { 1: { ...rest, has: looks } } : {} };
+}
+/** One style of a thing together with what belongs to the thing itself, as one flat record – null when there is neither. */
+function styleOf(rec, id) {
+  const style = rec && id ? (rec.styles[id] ?? null) : null;
+  if (!style && !rec?.own) return null;
+  return { ...(style ?? {}), ...(rec.own ?? {}), has: [...(style?.has ?? []), ...(rec.own?.has ?? [])] };
+}
+/** How the thing looks now: the style that is worn (or none) and a pet's name. */
+const lookOf = (rec) => styleOf(rec, rec?.on);
+const numbersOf = (rec) => Object.keys(rec?.styles ?? {}).map(Number).sort((a, b) => a - b);
 const publicForge = (r) => {
   const has = (k) => Boolean(r?.has?.includes(k));
   return {
@@ -177,8 +210,26 @@ const publicForge = (r) => {
     ...(has('name') && { name: r.name ?? null, tint: r.name ? (r.tint ?? null) : null }),
   };
 };
-/** Every reforged thing of an account: { '<kind>/<id>': Forge }. */
-const thingsOf = (mc) => Object.fromEntries(Object.entries(shop.walletOf(mc)?.forge ?? {}).map(([key, r]) => [key, publicForge(r)]));
+/** Every reforged thing of an account as it looks now: { '<kind>/<id>': Forge } – one worn as the original is a Forge with nothing on. */
+const thingsOf = (mc) => Object.fromEntries(Object.keys(shop.walletOf(mc)?.forge ?? {}).map((key) => [key, publicForge(lookOf(recordOf(mc, key)))]));
+const publicStyles = (rec) => ({ on: rec.styles[rec.on] ? rec.on : 0, list: numbersOf(rec).map((id) => ({ id, ...publicForge(styleOf(rec, id)) })) });
+/** The styles of every thing that has some: { '<kind>/<id>': Styles }. */
+const stylesOf = (mc) => Object.fromEntries(Object.keys(shop.walletOf(mc)?.forge ?? {}).map((key) => [key, publicStyles(recordOf(mc, key))]).filter(([, st]) => st.list.length));
+
+/** Another style of a thing is worn, or the original (0): costs nothing. A style only for a thing one may wear now, the original always. → { forge, styles, hammers, name } */
+function wear(account, body = {}, { plusUntil = null, now = Date.now() } = {}) {
+  const thing = thingOf(body.key);
+  const rec = recordOf(account.mc, thing.key);
+  const id = Number(body.wear);
+  if (!rec || !Number.isInteger(id) || (id !== 0 && !rec.styles[id])) throw problem(404, 'Nie ma takiego stylu – odśwież launcher.');
+  if (id && !mayWear(account.mc, thing.key, { plusUntil, now })) throw problem(403, `„${thing.name}” nie jest teraz Twoje – włącz znowu Hammer+ albo kup tę rzecz na zawsze.${again(rec)}`);
+  if (rec.on !== id) {
+    shop.walletOf(account.mc, true).forge[thing.key] = { ...rec, on: id };
+    store.saveShop();
+  }
+  const saved = recordOf(account.mc, thing.key);
+  return { forge: publicForge(lookOf(saved)), styles: publicStyles(saved), hammers: shop.balanceOf(account.mc), name: thing.name };
+}
 
 /** One thing reforged: extras bought, values set. → { forge, hammers, cost, bought, name } */
 function reforge(account, body = {}, { plusUntil = null, now = Date.now() } = {}) {
@@ -186,14 +237,18 @@ function reforge(account, body = {}, { plusUntil = null, now = Date.now() } = {}
   if (!set.on) throw problem(409, 'Przekuwanie jest teraz wyłączone. To, co masz przekute, zostaje.');
   const thing = thingOf(body.key);
   const given = body.set && typeof body.set === 'object' && !Array.isArray(body.set) ? body.set : {};
+  const rec = recordOf(account.mc, thing.key);
+  // which style is on the anvil: the one that is named, the one that is worn, else a new one
+  const asked = body.style;
+  if (asked !== undefined && asked !== null && asked !== 'new' && !rec?.styles[asked]) throw problem(404, 'Nie ma takiego stylu – odśwież launcher.');
+  const id = asked === 'new' ? 0 : Number(asked ?? (rec?.styles[rec.on] ? rec.on : 0));
   // (back to how it was: always allowed for what is reforged already)
-  const undo = Boolean(recordOf(account.mc, thing.key)) && !(Array.isArray(body.buy) && body.buy.length) && Object.values(given).length > 0 && Object.values(given).every((v) => v === null);
+  const undo = Boolean(rec) && !(Array.isArray(body.buy) && body.buy.length) && Object.values(given).length > 0 && Object.values(given).every((v) => v === null);
   if (!undo && shop.codeKeys(account.mc, now).has(thing.key)) throw problem(403, `„${thing.name}” masz z kodu – takich rzeczy nie da się przekuć.`);
-  const onlyName = thing.kind === 'pet' && [...(Array.isArray(body.buy) ? body.buy : []), ...Object.keys(given)].every((k) => k === 'name' || k === 'tint' || k === 'font');
-  if (!undo && !(onlyName ? mayName : mayReforge)(account.mc, thing.key, { plusUntil, now })) {
-    throw problem(403, plusset.covers(thing.key) ? `Przekuwać można tylko rzeczy, które masz na zawsze. „${thing.name}” kup w Sklepie („Kup na zawsze”) i wróć tutaj.` : `Najpierw zdobądź „${thing.name}” – przekuwać można tylko rzeczy, które masz na zawsze.`);
+  if (!undo && !mayReforge(account.mc, thing.key, { plusUntil, now })) {
+    throw problem(403, plusset.covers(thing.key) ? `„${thing.name}” przekujesz, gdy masz Hammer+ albo kupisz tę rzecz na zawsze w Sklepie.${again(rec)}` : `Najpierw zdobądź „${thing.name}” – przekuwać można tylko to, co masz.${again(rec)}`);
   }
-  const before = recordOf(account.mc, thing.key);
+  const before = styleOf(rec, id);
   const has = publicForge(before).has;
   const buy = [...new Set(Array.isArray(body.buy) ? body.buy.map(String) : [])];
   for (const k of buy) if (!EXTRAS.includes(k)) throw problem(400, `Nie ma takiego dodatku: ${line(k).slice(0, 20)}.`);
@@ -215,30 +270,49 @@ function reforge(account, body = {}, { plusUntil = null, now = Date.now() } = {}
   for (const [name, kept, extra, check] of BELONGS) if (Object.hasOwn(given, name) && given[name] !== undefined && owned.includes(extra)) values[kept] = given[name] === null ? null : check(given[name]);
   wordsTogether({ ...(before ?? {}), ...values });
   if (!fresh.length && !Object.keys(values).length) throw problem(400, 'Wybierz, co zmienić.');
+  // a pet's name and its letters stay with the pet, the rest goes into the style
+  const mine = OWN[thing.kind] ?? [];
+  const ofPet = (k) => mine.includes(k) || (k === 'tint' && mine.length > 0);
+  const part = (own) => ({ has: EXTRAS.filter((k) => owned.includes(k) && mine.includes(k) === own), ...Object.fromEntries(Object.entries({ ...(own ? (rec?.own ?? {}) : (rec?.styles[id] ?? {})), ...values }).filter(([k]) => k !== 'has' && ofPet(k) === own)) });
+  const looks = fresh.some((k) => !mine.includes(k)) || Object.keys(values).some((k) => !ofPet(k));
+  if (looks && !id && numbersOf(rec).length >= MAX_STYLES) throw problem(409, `„${thing.name}” ma już ${MAX_STYLES} stylów – więcej się nie zmieści. Zmień jeden z nich.`);
   const cost = fresh.reduce((sum, k) => sum + set[k], 0);
   const balance = shop.balanceOf(account.mc);
   if (cost > balance) throw problem(402, `Brakuje Ci ${cost - balance} ${shop.HAMMER} – to kosztuje ${cost} ${shop.HAMMER}, a masz ${balance} ${shop.HAMMER}. Młotki kupisz w zakładce „Hammer+ i młotki”.`);
   const wallet = shop.walletOf(account.mc, true);
   wallet.forge ??= {};
-  wallet.forge[thing.key] = { ...(before ?? {}), has: EXTRAS.filter((k) => owned.includes(k)), ...values, at: now };
+  const own = part(true);
+  const number = looks ? id || (rec?.last ?? 0) + 1 : 0;
+  wallet.forge[thing.key] = {
+    on: number || (rec?.on ?? 0), last: Math.max(rec?.last ?? 0, number),
+    ...(own.has.length && { own }), styles: { ...(rec?.styles ?? {}), ...(number && { [number]: { ...part(false), at: now } }) },
+  };
   let paid = null;
   const plus = plusUntil === 0 || (Number.isFinite(plusUntil) && plusUntil * 1000 > now);
   if (cost) paid = shop.spend(account, cost, 'reforge', `Przekuwanie: ${thing.name} (${fresh.length > 3 ? `${fresh.length} ${fresh.length > 4 ? 'dodatków' : 'dodatki'}` : fresh.map((k) => EXTRA_NAMES[k]).join(', ')})`, { key: thing.key, plus, now });
   else store.saveShop();
-  return { forge: publicForge(wallet.forge[thing.key]), hammers: shop.balanceOf(account.mc), cost, bought: fresh, name: thing.name, ...(paid?.season && { season: paid.season }) };
+  const saved = recordOf(account.mc, thing.key);
+  return { forge: publicForge(lookOf(saved)), styles: publicStyles(saved), hammers: shop.balanceOf(account.mc), cost, bought: fresh, name: thing.name, ...(paid?.season && { season: paid.season }) };
 }
 
-/** Player-written words off a thing for good – /admin (src/web/thingsadmin.js): what was paid for stays, only the words go. → the words | null */
+/** Everything written on a thing, in all its styles: [the words of each]. */
+const writtenOn = (rec) => [rec?.own?.name, ...numbersOf(rec).map((id) => [rec.styles[id].text, rec.styles[id].text2, rec.styles[id].text3].filter(Boolean).join(' · '))].filter(Boolean);
+/** Player-written words off a thing for good, in every style – /admin (src/web/thingsadmin.js): what was paid for stays, only the words go. → the words | null */
 function wipe(mc, key) {
-  const r = recordOf(mc, key);
-  const words = r?.name || [r?.text, r?.text2, r?.text3].filter(Boolean).join(' · ') || null;
+  const rec = recordOf(mc, key);
+  const words = writtenOn(rec).join(' · ') || null;
   if (!words) return null;
-  Object.assign(r, r.name ? { name: null } : { text: null, text2: null, text3: null });
+  const { own, styles } = rec;
+  shop.walletOf(mc, true).forge[key] = { on: rec.on, last: rec.last, ...(own && { own: { ...own, name: null } }), styles: Object.fromEntries(Object.entries(styles).map(([id, r]) => [id, { ...r, text: null, text2: null, text3: null }])) };
   store.saveShop();
   return words;
 }
 /** Every word an account wrote on its things: [{ key, thing, what 'imię' | 'napis', words }]. */
-const wordsBy = (mc) => Object.entries(shop.walletOf(mc)?.forge ?? {}).filter(([, r]) => r?.name || r?.text || r?.text2 || r?.text3).map(([key, r]) => ({ key, thing: shop.BY_KEY.has(key) ? shop.labelOf(shop.BY_KEY.get(key)) : key, what: r.name ? 'imię' : 'napis', words: r.name || [r.text, r.text2, r.text3].filter(Boolean).join(' · ') }));
+const wordsBy = (mc) =>
+  Object.keys(shop.walletOf(mc)?.forge ?? {})
+    .map((key) => ({ key, rec: recordOf(mc, key) }))
+    .filter(({ rec }) => writtenOn(rec).length)
+    .map(({ key, rec }) => ({ key, thing: shop.BY_KEY.has(key) ? shop.labelOf(shop.BY_KEY.get(key)) : key, what: rec.own?.name ? 'imię' : 'napis', words: writtenOn(rec).join(' · ') }));
 
 /**
  * The reforged extras of what an account wears, for the players around: { '<slot>': { c, g, s, t, p (where the words stand), n (a pet's name), k (its colour),
@@ -248,7 +322,7 @@ function wornBy(mc, worn) {
   if (!shop.walletOf(mc)?.forge) return null;
   const out = {};
   for (const [slot, id] of worn) {
-    const r = Object.hasOwn(KINDS, slot) ? recordOf(mc, `${slot}/${id}`) : null;
+    const r = Object.hasOwn(KINDS, slot) ? lookOf(recordOf(mc, `${slot}/${id}`)) : null;
     if (!r) continue;
     const short = { ...(r.color && { c: r.color }), ...(r.glow && { g: r.glow }), ...(r.specks && { s: r.specks }), ...(r.text && { t: r.text }), ...(r.text && r.place && { p: r.place }), ...(r.name && { n: r.name }), ...(r.name && r.tint && { k: r.tint }),
       ...(r.glow && r.pulse && { e: r.pulse }), ...((r.text || r.text2 || r.text3 || r.name) && r.font && { f: r.font }), ...((r.text || r.text2 || r.text3) && r.ink && { i: r.ink }),
@@ -268,10 +342,11 @@ async function api(req, res, method, { send, fail, limited, jsonBody, who, plusU
   const noStore = { 'cache-control': 'no-store' };
   if (method === 'GET') {
     const { on, ...prices } = settings();
-    return send(res, 200, { on, prices, things: thingsOf(account.mc), locked: lockedOf(account.mc), hammers: shop.balanceOf(account.mc) }, noStore);
+    return send(res, 200, { on, prices, things: thingsOf(account.mc), styles: stylesOf(account.mc), locked: lockedOf(account.mc), hammers: shop.balanceOf(account.mc) }, noStore);
   }
-  const { forge, hammers, season } = reforge(account, await jsonBody(req, 2048), { plusUntil: plusUntil(account.mc) });
-  return send(res, 200, { forge, hammers, ...(season && { season }) }, noStore);
+  const body = await jsonBody(req, 2048);
+  const { forge, styles, hammers, season } = (body?.wear !== undefined ? wear : reforge)(account, body, { plusUntil: plusUntil(account.mc) });
+  return send(res, 200, { forge, styles, hammers, ...(season && { season }) }, noStore);
 }
 
-module.exports = { PLACE, NAME_MAX, CLEAN, BELONGS, NEEDS, PULSES, FONTS, wordsTogether, mayName, wipe, wordsBy, lockedOf, EXTRAS, EXTRA_NAMES, PRICES, SPECKS, TEXT_MAX, KINDS, settings, cleanSettings, pricesLine, thingOf, mayReforge, thingsOf, reforge, wornBy, api };
+module.exports = { PLACE, NAME_MAX, CLEAN, BELONGS, NEEDS, PULSES, FONTS, wordsTogether, wipe, wordsBy, lockedOf, EXTRAS, EXTRA_NAMES, PRICES, SPECKS, TEXT_MAX, KINDS, settings, cleanSettings, pricesLine, thingOf, mayReforge, thingsOf, stylesOf, MAX_STYLES, reforge, wear, wornBy, api };

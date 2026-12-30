@@ -55,21 +55,23 @@ async function call(method, route, { nick, body, headers = {} } = {}) {
 const ok = (res) => (assert.equal(res.status, 200, JSON.stringify(res.body)), res.body);
 const refused = (res, status, pattern) => (assert.equal(res.status, status, JSON.stringify(res.body)), assert.match(res.body.error, pattern));
 const forge = (nick, body) => call('POST', 'reforge', { nick, body });
+/** An answer without the list of styles (that has tests of its own). */
+const plain = ({ styles, ...rest }) => (assert.ok(Array.isArray(styles.list)), rest);
 const wear = (nick, body) => call('PUT', 'cape', { body, headers: { 'x-minecraft-token': `token-${nick}` } });
 const looks = async (nick, client = '3.0.5') => (await call('GET', `capes?uuids=${MC[nick]}`, { headers: { 'user-agent': `HammerClient/${client} (1.21.8)` } })).body.looks?.[MC[nick]] ?? null;
 
 test('bought once per thing, then changed, switched off and on for nothing', async () => {
   shop.giveThing(who('Ola'), 'sword/sword_fire');
-  assert.deepEqual(ok(await call('GET', 'reforge', { nick: 'Ola' })), { on: true, prices: { color: 100, glow: 100, pulse: 75, specks: 150, text: 50, font: 50, text2: 75, text3: 100, name: 100 }, things: {}, locked: [], hammers: 0 });
+  assert.deepEqual(ok(await call('GET', 'reforge', { nick: 'Ola' })), { on: true, prices: { color: 100, glow: 100, pulse: 75, specks: 150, text: 50, font: 50, text2: 75, text3: 100, name: 100 }, things: {}, styles: {}, locked: [], hammers: 0 });
   refused(await forge('Ola', { key: 'sword/sword_fire', buy: ['color'], set: { color: '#FF9F43' } }), 402, /Brakuje Ci 100 🔨 – to kosztuje 100 🔨, a masz 0 🔨/);
   assert.deepEqual(reforge.thingsOf(MC.Ola), {}, 'nothing was written');
   shop.grant(who('Ola'), 1000);
   const first = ok(await forge('Ola', { key: 'sword/sword_fire', buy: ['color', 'text'], set: { color: '#FF9F43', text: '  Żółw  _1! ', at: null } }));
-  assert.deepEqual(first, { forge: { has: ['color', 'text'], color: 'ff9f43', glow: null, specks: null, text: 'Żółw _1!', at: null }, hammers: 850 });
+  assert.deepEqual(plain(first), { forge: { has: ['color', 'text'], color: 'ff9f43', glow: null, specks: null, text: 'Żółw _1!', at: null }, hammers: 850 });
   // paid for already: changing is free, also when the launcher says „buy” again
-  assert.deepEqual(ok(await forge('Ola', { key: 'sword/sword_fire', buy: ['color'], set: { color: '00ff00', text: null, at: null } })), { forge: { has: ['color', 'text'], color: '00ff00', glow: null, specks: null, text: null, at: null }, hammers: 850 });
+  assert.deepEqual(plain(ok(await forge('Ola', { key: 'sword/sword_fire', buy: ['color'], set: { color: '00ff00', text: null, at: null } }))), { forge: { has: ['color', 'text'], color: '00ff00', glow: null, specks: null, text: null, at: null }, hammers: 850 });
   assert.equal(ok(await forge('Ola', { key: 'sword/sword_fire', set: { text: 'OLA', at: null } })).hammers, 850);
-  assert.deepEqual(ok(await forge('Ola', { key: 'sword/sword_fire', buy: ['glow', 'specks'], set: { glow: '#ffffff', specks: 'embers' } })), { forge: { has: ['color', 'glow', 'specks', 'text'], color: '00ff00', glow: 'ffffff', specks: 'embers', text: 'OLA', at: null }, hammers: 600 });
+  assert.deepEqual(plain(ok(await forge('Ola', { key: 'sword/sword_fire', buy: ['glow', 'specks'], set: { glow: '#ffffff', specks: 'embers' } }))), { forge: { has: ['color', 'glow', 'specks', 'text'], color: '00ff00', glow: 'ffffff', specks: 'embers', text: 'OLA', at: null }, hammers: 600 });
   assert.deepEqual(shop.walletOf(MC.Ola).ledger.slice(0, 2).map((l) => [l.d, l.why, l.text, l.key]), [[-250, 'reforge', 'Przekuwanie: Skórka miecza: Ognisty (blask, cząsteczki)', 'sword/sword_fire'], [-150, 'reforge', 'Przekuwanie: Skórka miecza: Ognisty (kolor, napis)', 'sword/sword_fire']]);
   assert.deepEqual(Object.keys(ok(await call('GET', 'reforge', { nick: 'Ola' })).things), ['sword/sword_fire']);
   refused(await call('GET', 'reforge'), 401, /Sesja/);
@@ -102,11 +104,10 @@ test('bad values and things that cannot be reforged take nothing', async () => {
   assert.deepEqual(Object.keys(reforge.KINDS).sort(), ['cape', 'wings', 'halo', 'hat', 'pet', 'shirt', 'pants', 'shoes', 'hands', 'neck', 'face', 'back', 'aura', 'trail', 'sword', 'pickaxe', 'axe', 'bow', 'shield', 'trident'].sort());
 });
 
-test('only what one has for good: not what Hammer+ lends for a month, nor a code for some days – Hammer+ forever may', async () => {
+test('what one has: for good, or lent by Hammer+ while it runs – then the styles wait for Hammer+ or for the thing (the owner, 30 December); never a thing from a code', async () => {
   shop.grant(who('Kuba'), 1000);
-  refused(await forge('Kuba', { key: 'wings/angel', buy: ['color'], set: { color: 'ff0000' } }), 403, /„Skrzydła: Anielskie” kup w Sklepie \(„Kup na zawsze”\)/);
+  refused(await forge('Kuba', { key: 'wings/angel', buy: ['color'], set: { color: 'ff0000' } }), 403, /„Skrzydła: Anielskie” przekujesz, gdy masz Hammer\+ albo kupisz tę rzecz na zawsze w Sklepie\.$/);
   plusUntil.set(MC.Kuba, Math.floor(Date.now() / 1000) + 86_400);
-  refused(await forge('Kuba', { key: 'wings/angel', buy: ['color'], set: { color: 'ff0000' } }), 403, /na zawsze/);
   const item = codes.addItem({ type: 'cosmetic', slot: 'wings', ref: 'angel', name: 'Na tydzień', code: 'TYDZIEN', days: 7 }, '1');
   codes.redeem('TYDZIEN', who('Kuba'));
   refused(await forge('Kuba', { key: 'wings/angel', buy: ['color'], set: { color: 'ff0000' } }), 403, /masz z kodu/);
@@ -118,10 +119,23 @@ test('only what one has for good: not what Hammer+ lends for a month, nor a code
   shop.grant(who('Kuba'), -100);
   plusUntil.set(MC.Kuba, 0);
   assert.equal(ok(await forge('Kuba', { key: 'wings/angel', buy: ['color'], set: { color: 'ff0000' } })).hammers, 800);
+  // Hammer+ is over: the style is kept, neither changed nor put on – only the original; with Hammer+ again it is all there
+  ok(await call('POST', 'reforge', { nick: 'Kuba', body: { key: 'wings/angel', wear: 0 } }));
+  plusUntil.set(MC.Kuba, Math.floor(Date.now() / 1000) - 60);
+  for (const body of [{ wear: 1 }, { style: 1, set: { color: '00ff00' } }, { style: 'new', buy: ['glow'], set: { glow: '00ff00' } }]) refused(await forge('Kuba', { key: 'wings/angel', ...body }), 403, /Twoje style są zapisane i wrócą razem z tą rzeczą/);
+  ok(await forge('Kuba', { key: 'wings/angel', wear: 0 }));
+  assert.deepEqual(ok(await call('GET', 'reforge', { nick: 'Kuba' })).styles['wings/angel'].list.map((x) => x.color), ['ff0000']);
+  plusUntil.set(MC.Kuba, Math.floor(Date.now() / 1000) + 86_400);
+  assert.equal(ok(await forge('Kuba', { key: 'wings/angel', wear: 1 })).forge.color, 'ff0000');
+  plusUntil.set(MC.Kuba, 0);
   refused(await forge('Kuba', { key: 'wings/s1phoenix', buy: ['color'] }), 403, /Najpierw zdobądź „Skrzydła Feniksa”/);
   shop.giveThing(who('Kuba'), 'wings/s1phoenix', { season: 1 });
   assert.equal(ok(await forge('Kuba', { key: 'wings/s1phoenix', buy: ['specks'], set: { specks: 'embers' } })).hammers, 650, 'a thing won in a season');
   plusUntil.delete(MC.Kuba);
+  // … or the thing bought for good, without Hammer+
+  refused(await forge('Kuba', { key: 'wings/angel', style: 1, set: { color: '00ff00' } }), 403, /Twoje style są zapisane/);
+  shop.giveThing(who('Kuba'), 'wings/angel');
+  assert.equal(ok(await forge('Kuba', { key: 'wings/angel', style: 1, set: { color: '00ff00' } })).hammers, 650);
 });
 
 test('a thing out of a code is not for the forge – not even with Hammer+ forever; bought with młotki it is', async () => {
@@ -156,7 +170,7 @@ test('where the engraving stands: chosen for nothing, inside its limits; „Przy
   ok(await wear('Ola', { cape: null, cosmetics: { sword: 'sword_fire' } }));
   assert.deepEqual((await looks('Ola')).forge.sword, { c: '00ff00', g: 'ffffff', s: 'embers', t: 'OLA', p: [40, -100, 120] });
   const back = ok(await forge('Ola', { key, set: { color: null, glow: null, specks: null, text: null, at: null } }));
-  assert.deepEqual(back, { forge: { has: ['color', 'glow', 'specks', 'text'], color: null, glow: null, specks: null, text: null, at: null }, hammers: paid }, 'nothing comes back, nothing is lost');
+  assert.deepEqual(plain(back), { forge: { has: ['color', 'glow', 'specks', 'text'], color: null, glow: null, specks: null, text: null, at: null }, hammers: paid }, 'nothing comes back, nothing is lost');
   assert.equal((await looks('Ola'))?.forge, undefined);
   const again = ok(await forge('Ola', { key, set: { color: '00ff00', glow: 'ffffff', specks: 'embers', text: 'OLA' } }));
   assert.deepEqual([again.hammers, again.forge.at], [paid, null], 'switched on again for nothing');
@@ -232,18 +246,16 @@ test('a pet\'s own name: paid once per pet, its colour for nothing, clean words,
   refused(await forge('Iga', { key: 'pet/fox', buy: ['name'], set: { name: 'Reksio', tint: 'zielony' } }), 400, /Kolor imienia/);
   assert.equal(shop.balanceOf(MC.Iga), before, 'nothing was taken');
   const named = ok(await forge('Iga', { key: 'pet/fox', buy: ['name'], set: { name: ' Pan  Żbik! ', tint: '#3AE07A' } }));
-  assert.deepEqual(named, { forge: { has: ['name'], color: null, glow: null, specks: null, text: null, at: null, name: 'Pan Żbik!', tint: '3ae07a' }, hammers: before - 100 });
+  assert.deepEqual(named, { styles: { on: 0, list: [] }, forge: { has: ['name'], color: null, glow: null, specks: null, text: null, at: null, name: 'Pan Żbik!', tint: '3ae07a' }, hammers: before - 100 });
   assert.equal(ok(await forge('Iga', { key: 'pet/fox', set: { name: 'Reksio', tint: null } })).hammers, before - 100, 'another name costs nothing');
   ok(await wear('Iga', { cape: null, cosmetics: { pet: 'fox' } }));
   assert.deepEqual((await looks('Iga')).forge, { pet: { n: 'Reksio' } });
   ok(await forge('Iga', { key: 'pet/fox', set: { tint: 'ff5cc8' } }));
   assert.deepEqual((await looks('Iga')).forge, { pet: { n: 'Reksio', k: 'ff5cc8' } });
-  // lent by a running Hammer+: the name may be bought, the colour of the pet may not
+  // lent by a running Hammer+: reforged like one's own, for as long as it runs
   refused(await forge('Iga', { key: 'pet/bee', buy: ['name'], set: { name: 'Maja' } }), 403, /na zawsze/);
   plusUntil.set(MC.Iga, Math.floor(Date.now() / 1000) + 86_400);
   assert.equal(ok(await forge('Iga', { key: 'pet/bee', buy: ['name'], set: { name: 'Maja' } })).forge.name, 'Maja');
-  refused(await forge('Iga', { key: 'pet/bee', buy: ['color'], set: { color: 'ff0000' } }), 403, /na zawsze/);
-  refused(await forge('Iga', { key: 'pet/bee', buy: ['name', 'color'], set: { name: 'Maja', color: 'ff0000' } }), 403, /na zawsze/);
   plusUntil.set(MC.Iga, Math.floor(Date.now() / 1000) - 60);
   refused(await forge('Iga', { key: 'pet/bee', set: { name: 'Gucio' } }), 403, /na zawsze/);
   plusUntil.delete(MC.Iga);
@@ -253,6 +265,69 @@ test('a pet\'s own name: paid once per pet, its colour for nothing, clean words,
   assert.equal(reforge.wipe(MC.Iga, 'pet/fox'), null);
   assert.equal((await looks('Iga'))?.forge, undefined);
   assert.equal(ok(await forge('Iga', { key: 'pet/fox', set: { name: 'Azor' } })).hammers, before - 200);
+});
+
+test('several styles on one thing: each paid and kept for good, the original stays – which one is worn is picked for nothing (the owner, 30 December)', async () => {
+  const key = 'wings/blackwings';
+  shop.giveThing(who('Kuba'), key);
+  shop.grant(who('Kuba'), 5000);
+  ok(await wear('Kuba', { cape: null, cosmetics: { wings: 'blackwings' } }));
+  const start = shop.balanceOf(MC.Kuba);
+  const seen = async () => (await looks('Kuba'))?.forge?.wings ?? null;
+  // the first one: no style is named, so it is a new one
+  const one = ok(await forge('Kuba', { key, buy: ['color', 'glow'], set: { color: 'ff0000', glow: 'ffaa00' } }));
+  assert.deepEqual([one.styles.on, one.styles.list.map((s) => [s.id, s.color, s.glow]), one.hammers], [1, [[1, 'ff0000', 'ffaa00']], start - 200]);
+  // a second one is paid like the first and worn at once; the first stays as it is
+  const two = ok(await forge('Kuba', { key, style: 'new', buy: ['color', 'specks'], set: { color: '0000ff', specks: 'snow' } }));
+  assert.deepEqual([two.styles.on, two.styles.list.map((s) => [s.id, s.color, s.glow, s.specks, s.has]), two.hammers], [2, [[1, 'ff0000', 'ffaa00', null, ['color', 'glow']], [2, '0000ff', null, 'snow', ['color', 'specks']]], start - 450]);
+  assert.deepEqual([two.forge.color, await seen()], ['0000ff', { c: '0000ff', s: 'snow' }]);
+  // the original, and back: free, seen by others
+  const plainOne = ok(await forge('Kuba', { key, wear: 0 }));
+  assert.deepEqual([plainOne.styles.on, plainOne.styles.list.length, plainOne.forge.color, plainOne.forge.has, plainOne.hammers, await seen()], [0, 2, null, [], start - 450, null]);
+  assert.deepEqual([ok(await forge('Kuba', { key, wear: 1 })).styles.on, await seen()], [1, { c: 'ff0000', g: 'ffaa00' }]);
+  // a style is changed for nothing, what it has not yet is paid – and it is worn from then on
+  const changed = ok(await forge('Kuba', { key, style: 2, buy: ['color', 'glow'], set: { color: '00ffff', glow: 'ffffff' } }));
+  assert.deepEqual([changed.styles.on, changed.styles.list.map((s) => s.color), changed.hammers], [2, ['ff0000', '00ffff'], start - 550]);
+  // with the original worn, no style named: a new one again
+  ok(await forge('Kuba', { key, wear: 0 }));
+  refused(await forge('Kuba', { key, set: { color: '123456' } }), 400, /nie ma jeszcze dodatku „kolor”/);
+  assert.equal(ok(await forge('Kuba', { key, buy: ['color'], set: { color: '123456' } })).styles.on, 3);
+  // what is not there, words that may not stand together, too many
+  for (const body of [{ wear: 9 }, { wear: 'x' }, { wear: 1.5 }]) refused(await forge('Kuba', { key, ...body }), 404, /Nie ma takiego stylu/);
+  refused(await forge('Kuba', { key, style: 9, set: { color: null } }), 404, /Nie ma takiego stylu/);
+  refused(await forge('Kuba', { key: 'wings/phoenix', wear: 0 }), 404, /Nie ma takiego stylu/);
+  refused(await forge('Kuba', { key, style: 'new', set: {} }), 400, /Wybierz, co zmienić/);
+  const had = shop.balanceOf(MC.Kuba);
+  for (let n = 4; n <= reforge.MAX_STYLES; n += 1) ok(await forge('Kuba', { key, style: 'new', buy: ['color'], set: { color: 'abcdef' } }));
+  refused(await forge('Kuba', { key, style: 'new', buy: ['color'], set: { color: 'abcdef' } }), 409, /ma już 20 stylów/);
+  assert.equal(shop.balanceOf(MC.Kuba), had - (reforge.MAX_STYLES - 3) * 100);
+  assert.equal(ok(await call('GET', 'reforge', { nick: 'Kuba' })).styles[key].list.length, reforge.MAX_STYLES);
+  // the team takes words off every style
+  ok(await forge('Kuba', { key, style: 1, buy: ['text'], set: { text: 'RAZ' } }));
+  ok(await forge('Kuba', { key, style: 2, buy: ['text'], set: { text: 'DWA' } }));
+  assert.equal(reforge.wordsBy(MC.Kuba).find((w) => w.key === key).words, 'RAZ · DWA');
+  assert.equal(reforge.wipe(MC.Kuba, key), 'RAZ · DWA');
+  assert.deepEqual([reforge.wipe(MC.Kuba, key), reforge.stylesOf(MC.Kuba)[key].list[0].color], [null, 'ff0000']);
+});
+
+test('a pet: its name stays with it whichever style is worn; a record from before the styles reads as style 1', async () => {
+  shop.giveThing(who('Kuba'), 'pet/cat');
+  ok(await forge('Kuba', { key: 'pet/cat', buy: ['name', 'font'], set: { name: 'Mruczek', font: 'comic' } }));
+  const red = ok(await forge('Kuba', { key: 'pet/cat', buy: ['color'], set: { color: 'ff0000' } }));
+  assert.deepEqual([red.styles.on, red.styles.list.map((s) => [s.color, s.name, s.font])], [1, [['ff0000', 'Mruczek', 'comic']]]);
+  const blue = ok(await forge('Kuba', { key: 'pet/cat', style: 'new', buy: ['name', 'color'], set: { color: '0000ff', name: 'Filemon' } }));
+  assert.deepEqual([blue.styles.list.map((s) => [s.color, s.name]), blue.forge.has], [[['ff0000', 'Filemon'], ['0000ff', 'Filemon']], ['color', 'font', 'name']], 'the name is paid once per pet');
+  const plainOne = ok(await forge('Kuba', { key: 'pet/cat', wear: 0 }));
+  assert.deepEqual([plainOne.forge.color, plainOne.forge.name, plainOne.styles.on], [null, 'Filemon', 0]);
+  ok(await wear('Kuba', { cape: null, cosmetics: { pet: 'cat' } }));
+  assert.deepEqual((await looks('Kuba')).forge, { pet: { n: 'Filemon', f: 'comic' } });
+
+  Object.assign(shop.walletOf(MC.Kuba).forge, { 'pet/dog': { has: ['color', 'name'], color: '00ff00', name: 'Reksio', tint: 'ffffff', at: 1 }, 'hat/crown': { has: ['color', 'glow'], color: 'ffcc00', glow: null, at: 1 }, 'pet/panda': { has: ['name'], name: 'Bambus', at: 1 } });
+  for (const k of ['pet/dog', 'hat/crown', 'pet/panda']) shop.giveThing(who('Kuba'), k);
+  const all = ok(await call('GET', 'reforge', { nick: 'Kuba' }));
+  assert.deepEqual([all.styles['pet/dog'].on, all.things['pet/dog'].color, all.things['pet/dog'].name, all.styles['hat/crown'].on, all.things['hat/crown'].color, all.styles['pet/panda'], all.things['pet/panda'].name], [1, '00ff00', 'Reksio', 1, 'ffcc00', undefined, 'Bambus']);
+  const next = ok(await forge('Kuba', { key: 'hat/crown', style: 'new', buy: ['color'], set: { color: 'ffffff' } }));
+  assert.deepEqual(next.styles.list.map((s) => [s.id, s.color]), [[1, 'ffcc00'], [2, 'ffffff']]);
 });
 
 test('others see it: on what is worn in that slot, in short keys – an older Hammer Client is not told', async () => {

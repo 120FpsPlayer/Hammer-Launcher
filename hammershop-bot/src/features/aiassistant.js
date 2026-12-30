@@ -63,7 +63,7 @@ const format = require('./ai/format');
 const knowledge = require('./ai/knowledge');
 
 const FALLBACK_BETA = 'server-side-fallback-2026-07-01'; // Claude: refusal fallbacks – a declined request is retried on another model
-const EFFORT = 'low'; // chat / support – Opus 5.5 always thinks, effort keeps it short (gpt-oss on Groq: reasoning_effort)
+const EFFORT = 'low'; // chat / support – Opus always thinks, effort keeps it short (gpt-oss on Groq: reasoning_effort)
 const MAX_ITERATIONS = 6; // model calls per answer (tool round trips)
 const MAX_REPLIES = 25; // per ticket – then the team takes over
 const HOURLY_CAP = 20; // answers per author per hour, across tickets
@@ -84,11 +84,11 @@ const timing = { debounce: 4000, open: 2500, typing: 8000 };
 let pause = null; // { until (ms – Infinity: until the bot is restarted), reason: 'limit' | 'auth' | 'model' | 'config' | 'billing' }
 
 /** The assistant's break – null when there is none (or it is over). */
-const paused = () => (pause && Date.now() < pause.until ? pause : null);
+const paused = () => (pause && Date.now() < pause.until && pause.who === ai.provider() ? pause : null); // another provider answers now – its break is not this one's
 /** ms: how long (a free limit: at most an hour); Infinity: until a restart (a key or model only .env can fix). */
 function pauseFor(reason, ms) {
   const until = ms === Infinity ? Infinity : Date.now() + Math.min(Math.max(ms, 1000), MAX_PAUSE_MS);
-  if (!paused()) pause = { since: Date.now(), until, reason };
+  if (!paused()) pause = { since: Date.now(), until, reason, who: ai.provider() };
   else if (pause.until < until) pause = { ...pause, until, reason }; // the same break, only longer
   return pause;
 }
@@ -98,7 +98,7 @@ const PAUSE_REASONS = {
   auth: 'klucz API został odrzucony – popraw go w .env i uruchom bota ponownie',
   model: 'żaden model z listy nie działa na tym koncie – włącz je w ustawieniach Groq albo popraw AI_MODEL w .env (sprawdzam ponownie co 30 minut)',
   config: 'klucz API albo model został odrzucony – popraw .env i uruchom bota ponownie',
-  billing: 'brak środków na koncie Anthropic',
+  billing: 'skończył się kredyt albo limit wydatków Claude API',
 };
 
 const globallyOn = (guildId) => db.guild(guildId).aiAssistant?.enabled !== false;
@@ -376,7 +376,7 @@ const textOf = (content) =>
  */
 async function converse(messages, ctx) {
   const client = ai.client();
-  let usedTools = false;
+  let usedTools = Boolean(ctx.toolsRan); // Claude ran some before Groq took the ticket over
   let retried = false;
   for (let i = 0; i < MAX_ITERATIONS; i += 1) {
     const params = request(messages, ctx.type);
@@ -386,6 +386,12 @@ async function converse(messages, ctx) {
     const content = echoable(response.content ?? []);
     const stopReason = response.stop_reason;
     if (stopReason === 'refusal') return { kind: 'refusal' };
+    if (stopReason === 'schema_enforcement_failed') {
+      // Claude's tool call never matched its form: nothing in this answer may be used, asking again usually helps.
+      if (retried) return { kind: 'cut' };
+      retried = true;
+      continue;
+    }
     const uses = content.filter((b) => b.type === 'tool_use');
     if (stopReason === 'tool_use' && uses.length) {
       usedTools = true;
@@ -396,6 +402,7 @@ async function converse(messages, ctx) {
         results.push({ type: 'tool_result', tool_use_id: use.id, content: r.content, ...(r.isError && { is_error: true }) });
       }
       messages.push({ role: 'user', content: results }); // all results of one turn in one message
+      ctx.toolsRan = true;
       if (ctx.escalated) return { kind: 'escalated' };
       continue;
     }
@@ -485,7 +492,8 @@ async function answer(channel) {
   const budget = ai.budget();
   // More than the turns kept: the ticket's own cards and notices are in the channel too.
   const list = await channel.messages.fetch({ limit: Math.min(50, budget.history * 3) }).catch(() => null);
-  const convo = buildConversation(guild, ticket, type, list ? [...list.values()].reverse() : [], budget);
+  const said = list ? [...list.values()].reverse() : [];
+  let convo = buildConversation(guild, ticket, type, said, budget);
   if (!convo) return;
   if ((ticket.ai.replies ?? 0) >= MAX_REPLIES) return escalate(channel, { reason: `Asystent AI wykorzystał limit ${MAX_REPLIES} odpowiedzi w tym tickecie.`, source: 'limit' });
   if (recentReplies(ticket.ownerId) >= HOURLY_CAP) return escalate(channel, { reason: `Autor dostał już ${HOURLY_CAP} odpowiedzi asystenta w ciągu godziny.`, source: 'limit' });
@@ -523,7 +531,13 @@ async function answer(channel) {
   const opening = !ticket.ai.greeted && !(ticket.ai.msgIds ?? []).length;
   s.stopTyping = startTyping(channel);
   try {
-    outcome = await converse(convo.messages, ctx);
+    outcome = await converse(convo.messages, ctx).catch((err) => {
+      if (!ai.giveWay(err)) throw err;
+      // Claude can't answer (no credit left, overloaded…) – Groq does, with its shorter version of the ticket. After a
+      // tool that already ran, the conversation goes on where it stopped: nothing is done twice.
+      if (!ctx.toolsRan) convo = buildConversation(guild, ticket, type, said, ai.budget()) ?? convo;
+      return converse(convo.messages, ctx);
+    });
   } catch (err) {
     s.stopTyping?.();
     return opening ? openingFailed(channel, err) : failed(channel, err);
@@ -582,10 +596,11 @@ function classify(err) {
   }
   const A = ai.Anthropic();
   if (!err || !A) return 'bug';
+  if (ai.claudeTrouble(err) === 'billing') return 'billing'; // (no credit left comes as a plain 400)
   if (err instanceof A.AuthenticationError || err instanceof A.PermissionDeniedError || err instanceof A.NotFoundError) return 'config';
   if (err instanceof A.BadRequestError) return 'request';
   if (err instanceof A.RateLimitError || err instanceof A.InternalServerError || err instanceof A.APIConnectionError) return 'transient';
-  if (err instanceof A.APIError) return err.type === 'billing_error' || err.status === 402 ? 'billing' : 'transient';
+  if (err instanceof A.APIError) return 'transient';
   return 'bug';
 }
 
@@ -612,7 +627,7 @@ function announcePause(kind, err) {
         ? `🤖 Asystent AI (Groq): ${names} nie działa na Twoim koncie (nie istnieje, został wycofany albo jest wyłączony w ustawieniach Groq). Zablokowane modele włączysz w console.groq.com → Settings → Project → Limits; inne, aktualne modele z https://console.groq.com/docs/models wpiszesz w .env jako AI_MODEL=… (kilka po przecinku). Asystent wstrzymany do ${until} – potem sprawdzi modele ponownie, bez restartu.`
         : `🤖 Asystent AI (${who}): dostawca nie zna modelu „${ai.model()}” – popraw AI_MODEL w .env. Asystent wstrzymany do ${until} – potem spróbuje ponownie, bez restartu.`,
     config: `🤖 Asystent AI: Claude API odrzuciło klucz ANTHROPIC_API_KEY albo nie zna modelu AI_MODEL – popraw .env i uruchom bota ponownie. Asystent wstrzymany do ${until}.`,
-    billing: `🤖 Asystent AI: brak środków na koncie Anthropic (console.anthropic.com → Billing) – asystent wstrzymany do ${until}.`,
+    billing: `🤖 Asystent AI: skończył się kredyt albo limit wydatków Claude API (platform.claude.com → Billing) – asystent wstrzymany do ${until}. Z darmowym GROQ_API_KEY w .env odpowiadałby w tym czasie Groq.`,
   };
   console.error(lines[kind]);
 }
@@ -1219,7 +1234,7 @@ hooks.on('ready', () => {
   if (p === 'no-key') {
     console.warn('🤖 Asystent AI: brak klucza w .env – asystent w ticketach jest wyłączony. Nagrody z giveawayów odbiera się przyciskami, a „człowiek” woła zespół. Darmowy klucz: GROQ_API_KEY z console.groq.com (README → „Asystent AI w ticketach”).');
   } else if (p) console.warn(`🤖 Asystent AI jest wyłączony: ${PROBLEMS[p].replace(/`/g, '')}`);
-  else if (ai.provider() === 'claude') console.log(`🤖 Asystent AI w ticketach: ${ai.label()} · model ${ai.model()} · odmowy obsługuje model zapasowy.`);
+  else if (ai.provider() === 'claude') console.log(`🤖 Asystent AI w ticketach: ${ai.label()} · model ${ai.model()} · odmowy obsługuje model zapasowy${process.env.GROQ_API_KEY?.trim() ? ' · gdy skończy się kredyt, odpowiada darmowy Groq' : ''}.`);
   else {
     // Groq: what this account really has (its model list) – models Groq retired or doesn't give this account are left out.
     ai.available()

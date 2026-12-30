@@ -22,7 +22,9 @@
  *                                        notify? { title, text } | null (the note on the player's screen) }
  *   PUT    things/drops/<id>             { name?, text?, quiet?, notify?, until? } | { end: true }
  *   DELETE things/drops/<id>             „Cofnij”
- *   POST   things/take                   { key, mc, item? } – from one account
+ *   POST   things/take                   { key, mc, item? } – a thing from one account; { mc, hammers: N | 'all' } – młotki (never more
+ *                                        than there are) → { taken, hammers }; { mc, plus: true } – its whole Hammer+
+ *                                        (src/features/hammerplus.js takeAway)
  *   POST   things/titles/<id>/preview    what a new rule would change: { had, after, lost, kept }
  *   PUT    things/titles/<id>            { need?, before?, until?, off?, keep? } | { reset: true, keep? }
  */
@@ -37,6 +39,7 @@ const limited = require('./limited');
 const store = require('./store');
 const paging = require('./paging');
 const giftcodes = require('./giftcodes');
+const offers = require('./offers');
 const { plural } = require('../lib/utils');
 
 const rewards = () => require('../features/giveawayrewards');
@@ -114,6 +117,7 @@ function playerJson(h, account, now = Date.now()) {
   }
   return {
     account: { mc: account.mc, nick: account.nick }, known: known && { first: known.first ?? null, seen: known.seen ?? null }, hammers: shop.balanceOf(account.mc), plus: h.plus?.until?.(account.mc) ?? null,
+    subs: offers.subsOf(account.mc).filter(offers.live).map((x) => x.name), // the next payment of a running subscription gives again
     things: [...out.values()].sort((a, b) => (b.at ?? 0) - (a.at ?? 0)), titles: titles.progress(account.mc, now),
     words: reforge.wordsBy(account.mc), // what they wrote on their things: an engraving, a pet's name
   };
@@ -208,7 +212,28 @@ async function handle(req, res, url, h, { arg, method, owner, log, user }) {
   if (kind === 'take' && method === 'POST') {
     const key = String(body.key ?? '');
     const mc = String(body.mc ?? '');
-    const from = store.communityPeek('players')?.[mc]?.name || shop.walletOf(mc)?.nick || mc.slice(0, 8);
+    const from = store.communityPeek('players')?.[mc]?.name || shop.walletOf(mc)?.nick || line(body.nick, 16) || mc.slice(0, 8);
+    // (the player's launcher asks for everything again: within seconds with Znajomi on, else at its next look)
+    const tell = () => (shop.told(mc, now), chat.nudge([mc]));
+    if (body.hammers !== undefined || body.plus !== undefined) {
+      if (!/^[0-9a-f]{32}$/.test(mc)) return h.fail(res, 400, 'Najpierw sprawdź gracza.');
+      if (body.plus === true) {
+        const gone = await h.plus.take(mc);
+        if (!gone) return h.fail(res, 409, `${from} nie ma teraz Hammer+.`);
+        store.endPlus(mc);
+        tell();
+        await log(`💎 Zabrano Hammer+ graczowi \`${from}\` – miał(a) ${gone.until === 0 ? 'na zawsze' : `do ${limited.moment(gone.until * 1000)}`}`);
+        return h.send(res, 200, { ok: true });
+      }
+      const has = shop.balanceOf(mc);
+      const amount = body.hammers === 'all' ? has : Number(body.hammers);
+      if (!has) return h.fail(res, 409, `${from} nie ma żadnych młotków.`);
+      if (!Number.isInteger(amount) || amount < 1) return h.fail(res, 400, 'Wpisz, ile młotków zabrać – liczba całkowita od 1.');
+      const done = shop.grant({ mc, name: from }, -Math.min(amount, has), { note: 'Zabrane przez zespół', now });
+      tell();
+      await log(`🔨 Zabrano ${number(-done.amount)} 🔨 graczowi \`${from}\` – zostało ${number(done.hammers)} 🔨`, { coin: true });
+      return h.send(res, 200, { ok: true, taken: -done.amount, hammers: done.hammers });
+    }
     const onCode = /^item\/([0-9a-f]{10})$/.exec(key)?.[1] ?? (/^[0-9a-f]{10}$/.test(String(body.item ?? '')) ? body.item : null);
     const title = EARNED_KEY.exec(key)?.[1];
     const name = onCode ? codes.findItem(onCode)?.name : (rewards().looks().find((t) => t.key === key) ?? rewards().seasonLooks().get(key))?.label;
@@ -220,6 +245,7 @@ async function handle(req, res, url, h, { arg, method, owner, log, user }) {
     }
     if (!gone) return h.fail(res, 404, 'Ten gracz już tego nie ma – odśwież stronę.');
     titles.forget(mc);
+    tell();
     await log(`🎀 Zabrano „${name ?? key}” graczowi \`${from}\``);
     return h.send(res, 200, { ok: true });
   }

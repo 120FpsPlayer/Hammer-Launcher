@@ -609,14 +609,19 @@ Modele, które nie prowadzą rozmów (np. Prompt Guard, Whisper), bot pomija. Gd
 w konsoli, co poprawić, i przez 30 minut działa bez AI – potem sprawdza modele ponownie.
 
 **Inny dostawca (`AI_PROVIDER` w `.env`):**
-- `auto` (domyślnie) – Groq, gdy jest `GROQ_API_KEY`; inaczej Claude, gdy jest `ANTHROPIC_API_KEY`; inaczej bez AI.
+- `auto` (domyślnie) – Claude, gdy jest `ANTHROPIC_API_KEY`; inaczej Groq, gdy jest `GROQ_API_KEY`; inaczej bez AI.
+  **Oba klucze naraz:** odpowiada Claude, a gdy skończy się jego kredyt (albo Claude jest przeciążony), to samo pytanie
+  dostaje darmowy Groq. Bot sprawdza Claude co godzinę i sam do niego wraca. Stan widać w panelu → Pulpit → „Połączenia”.
 - **Gemini** (też ma darmowy plan): `AI_PROVIDER=openai`, `AI_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai`,
   `AI_API_KEY=` (klucz z aistudio.google.com → Get API key), `AI_MODEL=gemini-2.5-flash`. Tak samo działa każdy inny
   dostawca zgodny z OpenAI – wystarczy jego adres, klucz i nazwa modelu.
-- **Claude** (płatny, najlepszy): `AI_PROVIDER=claude` (albo tylko `ANTHROPIC_API_KEY` bez klucza Groq) i klucz z
-  **console.anthropic.com** → *API Keys* (najpierw doładuj środki w *Billing*). Domyślny model `claude-opus-5-5`
-  (4 $ za milion tokenów wejścia, 20 $ za milion wyjścia; instrukcja asystenta jest zapamiętywana – *prompt caching* – więc
-  typowa odpowiedź to ok. 1–2 centy). Odmowy modelu Claude API samo ponawia na modelu zapasowym (*refusal fallbacks*).
+- **Claude** (najlepszy): wystarczy `ANTHROPIC_API_KEY` – klucz z **platform.claude.com** → *API keys*. Plan Claude Max
+  ma w cenie co miesiąc kredyt na API (claude.ai → *Settings → Billing → API credits*); klucz musi być z podłączonej tam
+  organizacji, a niewykorzystany kredyt przepada z końcem okresu. Bez kredytu doładuj środki w *Billing*. Domyślny model
+  `claude-opus-5-6` (4 $ za milion tokenów wejścia, 20 $ za milion wyjścia; instrukcja i narzędzia są zapamiętywane –
+  *prompt caching* – więc typowa odpowiedź to kilka centów; Anthropic trzyma rozmowy z tym modelem 30 dni). Odmowy modelu
+  w ticketach Claude API samo ponawia na modelu zapasowym (*refusal fallbacks*). Hammer AI potrzebuje modelu nowszego niż 5.5
+  – starsze przyjmują najwyżej 20 narzędzi w jednym pytaniu.
 
 Przy chwilowym błędzie dostawcy autor dostaje krótką wiadomość, a przy kolejnym bot woła zespół. Odrzucony klucz
 wstrzymuje asystenta do ponownego uruchomienia bota, a lista, w której żaden model nie działa – na 30 minut; dokładna

@@ -905,6 +905,12 @@ const prizePaid = (key) => {
 const reforge = () => require('./reforge');
 
 // ───────────── The owner's side (the panel's „Sklep”, Hammer AI) ─────────────
+/** Something was taken from this account: its launcher, when it waits with the chat's question, asks for everything again (chat.js lastGift). */
+function told(mc, now = Date.now()) {
+  walletOf(mc, true).told = now;
+  store.saveShop();
+}
+const toldAt = (mc) => walletOf(mc)?.told ?? null;
 /** Młotki given (or taken: a negative number, never below zero) by the owner. → { amount, hammers } */
 function grant(account, amountRaw, { note = '', now = Date.now() } = {}) {
   const amount = Number(amountRaw);
@@ -1194,5 +1200,5 @@ module.exports = {
   HAMMER, KINDS, SKIES, MOVING_CAPES, CAPE_MAKERS, DEFAULT_PACKS, BUILT_IN, FOR_SALE, NEW_IN_206, NEW_KINDS_IN_206, NEW_IN_211, NEW_KINDS_IN_211, onShelf, waitsFor, needsLauncher, shelfPrice, olderThan, DAILY, DEAL, MAX_PACKS, MAX_PRIZE, SUPPORT_PERCENT, SUPPORT_DAYS,
   support, stopSupport, supportJson, supportReward, supportersOf, supportTerms,
   dayOf, untilMidnight, dealOf, priceOf, priceFor, withPlus, plusUnlocked, plusPercent, basePrice, packs, packsJson, catalogue, dailyOf, stateFor, balanceOf, walletOf, walletRow,
-  buy, spend, brings, claim, packOrder, promoFor, rewardCreator, creditOrder, grant, prize, prizeThing, giveThing, giveHammers, takeThing, prizePaid, heldKeys, codeKeys, setPacks, setSettings, settingsJson, setLimited, limitedRows, limitedNow, ownersOf, ownerCounts, ownerRows, editionsFor, editionOf, adminJson, walletRows, moveRows, virtualId, labelOf,
+  buy, spend, brings, claim, packOrder, promoFor, rewardCreator, creditOrder, grant, told, toldAt, prize, prizeThing, giveThing, giveHammers, takeThing, prizePaid, heldKeys, codeKeys, setPacks, setSettings, settingsJson, setLimited, limitedRows, limitedNow, ownersOf, ownerCounts, ownerRows, editionsFor, editionOf, adminJson, walletRows, moveRows, virtualId, labelOf,
 };

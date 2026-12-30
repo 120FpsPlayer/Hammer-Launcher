@@ -892,7 +892,7 @@ const panelPlus = {
   /** The newest issued codes (limit: Infinity – every one kept, for the panel's pages and search). */
   recent: (limit = 50) => {
     const id = guildIdOf();
-    return id ? require('./hammerplus').recent(id, limit).map((r) => ({ id: r.id, nick: r.nick, exp: r.exp, by: r.by ?? null, at: r.at, source: r.source ?? null })) : [];
+    return id ? require('./hammerplus').recent(id, limit).map((r) => ({ id: r.id, nick: r.nick, exp: r.exp, by: r.by ?? null, at: r.at, source: r.source ?? null, ...(r.takenAt && { takenAt: r.takenAt }) })) : [];
   },
   inspect: (code) => {
     const r = require('./hammerplus').inspect(needGuildId(), code);
@@ -949,6 +949,13 @@ const panelPlus = {
   hold: (payload, discord) => require('./plusrole').held(payload, discord),
   /** The account's code was removed from a launcher: the role goes (plusrole.released). */
   release: (payload) => require('./plusrole').released(payload),
+  /** Hammer+ taken from an account by the owner → { until: what it had } | null (it has none). */
+  take: (mc) => require('./plusrole').taken(needGuildId(), mc),
+  /** When it was taken from the account last (ms) | null – its launcher then asks about the code it holds. */
+  takenAt: (mc) => {
+    const id = guildIdOf();
+    return id ? require('./hammerplus').takenAt(id, mc) : null;
+  },
   /** Hammer+ from a gift code (src/web/giftcodes.js) – once per use, added to the time the account still has. */
   gift: ({ mc, nick, days, ref, now }) => require('./hammerplus').grantOnce(needGuildId(), { mc, nick, days, ref, now, source: 'gift' }),
 };

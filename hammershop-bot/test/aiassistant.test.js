@@ -74,7 +74,7 @@ const response = (content, stopReason) => ({
   id: `msg_${crypto.randomBytes(6).toString('hex')}`,
   type: 'message',
   role: 'assistant',
-  model: 'claude-opus-5-5',
+  model: 'claude-opus-5-6',
   content,
   stop_reason: stopReason,
   stop_details: null,
@@ -111,7 +111,7 @@ function giveaway({ prize, winners, entries = winners, plusDays = null, endsAt =
   return gw;
 }
 
-test('a new ticket: the assistant reads the form and writes first – Opus 5.5, low effort, refusal fallbacks, a cached prompt, strict tools', async () => {
+test('a new ticket: the assistant reads the form and writes first – Opus 5.6, low effort, refusal fallbacks, a cached prompt, strict tools', async () => {
   await server();
   const client = fakeClient(say('Cześć! Jestem asystentem AI. Czarny ekran to zwykle mody – wyślij proszę log.'), say('Dzięki!'));
   assistant.setClient(client);
@@ -119,9 +119,9 @@ test('a new ticket: the assistant reads the form and writes first – Opus 5.5, 
 
   assert.equal(client.calls.length, 1);
   const req = client.calls[0];
-  assert.equal(req.model, 'claude-opus-5-5');
+  assert.equal(req.model, 'claude-opus-5-6');
   assert.deepEqual(req.output_config, { effort: 'low' });
-  assert.equal(req.thinking, undefined, 'thinking cannot be turned off on Opus 5.5 – it is left to the default');
+  assert.equal(req.thinking, undefined, 'thinking cannot be turned off on Opus 5.6 – it is left to the default');
   assert.deepEqual(req.betas, ['server-side-fallback-2026-07-01']);
   assert.equal(req.fallbacks, 'default');
   assert.deepEqual(req.tool_choice, { type: 'auto' }, 'forced tool choice is a 400 on this model');
@@ -446,7 +446,7 @@ test('/asystent wylacz turns it off on the whole server (admins only), /asystent
   assert.equal(assistant.globallyOn(guild.id), true);
   const status = createInteraction({ guild, member: admin, kind: 'command', commandName: 'assistant', subcommand: 'status', channel });
   await assistantCommand.execute(status);
-  assert.match(textOf(lastResponse(status)), /claude-opus-5-5/);
+  assert.match(textOf(lastResponse(status)), /claude-opus-5-6/);
 });
 
 test('the buttons on the first answer: the author calls the team, staff switch it off', async () => {
@@ -545,7 +545,7 @@ test('with the real SDK: the request goes out with the fallback beta header, fal
   assert.match(req.headers.get('anthropic-beta'), /server-side-fallback-2026-07-01/);
   assert.equal(req.body.fallbacks, 'default');
   assert.equal(req.body.betas, undefined, 'betas become the header, not a body field');
-  assert.equal(req.body.model, 'claude-opus-5-5');
+  assert.equal(req.body.model, 'claude-opus-5-6');
   assert.deepEqual(req.body.output_config, { effort: 'low' });
   assert.deepEqual(req.body.system[0].cache_control, { type: 'ephemeral' });
   assert.match(aiMessages(channel)[0].content, /^Cześć! Jestem asystentem AI Hammera\.\n\n/);
@@ -556,7 +556,7 @@ test('after a refusal fallback the blocks before the switch are not sent back �
     { type: 'thinking', thinking: '', signature: 'a' },
     { type: 'tool_use', id: 't0', name: 'moje_wygrane', input: {} },
     { type: 'text', text: 'Sprawdzam…' },
-    { type: 'fallback', from: { model: 'claude-opus-5-5' }, to: { model: 'claude-opus-4-8' } },
+    { type: 'fallback', from: { model: 'claude-opus-5-6' }, to: { model: 'claude-opus-4-8' } },
     { type: 'thinking', thinking: '', signature: 'b' },
     { type: 'tool_use', id: 't1', name: 'moje_wygrane', input: {} },
   ];

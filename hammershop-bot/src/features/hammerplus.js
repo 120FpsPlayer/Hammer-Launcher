@@ -10,7 +10,10 @@
  *     id – the code's own ID (16 hex) · mc – the Minecraft UUID (32 hex) · nick – as Mojang spells it
  *     exp – unix seconds, 0 = never expires · by – the staff member's user ID · at – when it was issued (ms)
  *
- * The launcher checks codes offline, so a code can't be taken back – it stops working when it expires.
+ * The launcher checks codes offline. Hammer+ can still be taken from an account (takeAway – /admin → „Przedmioty” → „Sprawdź
+ * gracza”, the owner, 30 December 2026): its records get takenAt, db.guild(id).plusTaken[mc] keeps the moment, and the website
+ * refuses every code from before it from then on (plus.setRefused) – so nothing of Hammer+ works on the account, nobody sees it,
+ * the role goes, and a launcher from 2.1.1 on deletes the code when the website tells it (an older one keeps only what it draws itself).
  */
 
 const { env } = require('../env');
@@ -35,7 +38,7 @@ function kept(list, now = Date.now()) {
   const at = Math.floor(now / 1000);
   return list
     .filter((r) => {
-      if (over <= 0 || r.exp === 0 || r.exp > at) return true;
+      if (over <= 0 || (!r.takenAt && (r.exp === 0 || r.exp > at))) return true;
       over -= 1;
       return false;
     })
@@ -71,6 +74,8 @@ function requireKey() {
 /** "na zawsze" / "do <date> (<in 3 days>)" – how long a code works. */
 const validity = (exp) => (exp === 0 ? 'na zawsze' : `do ${ts(exp * 1000, 'f')} (${ts(exp * 1000, 'R')})`);
 const expired = (exp, now = Date.now()) => exp !== 0 && Math.floor(now / 1000) >= exp;
+/** An issued code that gives nothing any more: it ended, or the owner took it back. */
+const over = (c, now = Date.now()) => Boolean(c.takenAt) || expired(c.exp, now);
 
 /**
  * A Minecraft nick → { mc (32 hex), nick (Mojang's spelling) }. Throws a UserError when there is no such account or
@@ -95,6 +100,7 @@ async function lookup(nick, fetchFn = fetcher ?? globalThis.fetch) {
 }
 
 const codes = (guildId) => db.guild(guildId).plusCodes;
+let issuing = false; // a code is being made this very moment (grantKnown) – never one that was taken back
 const find = (guildId, id) => codes(guildId).find((c) => c.id === id) ?? null;
 /** The newest first. */
 const recent = (guildId, limit = 15) => [...codes(guildId)].sort((a, b) => b.at - a.at).slice(0, limit);
@@ -123,9 +129,12 @@ function grantKnown(guildId, { mc, nick, days, by = null, now = Date.now(), sour
   let payload;
   try {
     code = plus.issue({ mc: account.mc, days, now });
+    issuing = true; // (Hammer+ given again to an account it was taken from a moment ago: this code is not written down yet)
     payload = plus.verify(code, { now });
   } catch (err) {
     throw err instanceof plus.PlusError ? new UserError(err.message) : err;
+  } finally {
+    issuing = false;
   }
   const record = {
     id: payload.id, mc: payload.mc, nick: account.nick, exp: payload.exp, by: by ?? null, at: now, ...(source && { source }), ...(discordId && { discordId: String(discordId) }),
@@ -192,7 +201,7 @@ function inspect(guildId, code, now = Date.now()) {
 
 /** When the account's Hammer+ ends according to what was issued here: unix seconds, 0 = never, null = it has none running. */
 function runningUntil(guildId, mc, now = Date.now()) {
-  const live = codes(guildId).filter((c) => c.mc === mc && !expired(c.exp, now));
+  const live = codes(guildId).filter((c) => c.mc === mc && !over(c, now));
   if (!live.length) return null;
   return live.some((c) => c.exp === 0) ? 0 : Math.max(...live.map((c) => c.exp));
 }
@@ -210,7 +219,7 @@ function freshCode(guildId, mc, haveExp, now = Date.now()) {
   const have = haveExp === null ? -1 : haveExp;
   if (!plus.ready() || typeof mc !== 'string' || !Number.isInteger(have)) return null;
   const issued = codes(guildId)
-    .filter((c) => c.mc === mc && !expired(c.exp, now) && Number.isInteger(c.at))
+    .filter((c) => c.mc === mc && !over(c, now) && Number.isInteger(c.at))
     .map((c) => ({ id: c.id, exp: c.exp, iat: Math.floor(c.at / 1000) }));
   const reported = Object.entries(held(guildId))
     .filter(([id, h]) => h.mc === mc && !expired(h.exp, now) && Number.isInteger(h.iat) && /^[0-9a-f]{16}$/.test(id))
@@ -289,12 +298,39 @@ function release(guildId, { mc }, now = Date.now()) {
     delete list[key];
   }
   for (const c of codes(guildId)) {
-    if (c.mc !== mc || expired(c.exp, now)) continue;
+    if (c.mc !== mc || over(c, now)) continue;
     c.removedAt = now;
     if (c.discordId) ids.add(c.discordId);
   }
   db.save();
   return [...ids];
+}
+
+/** When the owner took Hammer+ from the account (ms) – null: never. */
+const takenAt = (guildId, mc) => (Object.hasOwn(db.guild(guildId).plusTaken, mc) ? db.guild(guildId).plusTaken[mc] : null);
+/** Is this genuine code ({ id, mc, iat }) one the owner took back? A code written down here says so itself; any other by its time. */
+function isTaken(guildId, { id, mc, iat }) {
+  const at = issuing ? null : takenAt(guildId, mc);
+  if (at === null) return false;
+  const record = find(guildId, id);
+  return record ? Boolean(record.takenAt) : iat * 1000 <= at;
+}
+plus.setRefused((payload) => db.allGuildIds().some((id) => isTaken(id, payload)));
+
+/**
+ * Hammer+ taken from an account: every code it has stops working at once, whatever it came from; a new one given later works.
+ * → { until (what it had: unix s, 0 = forever), discord: the IDs that may lose the 💎 role } | null (it has no Hammer+)
+ */
+function takeAway(guildId, mc, now = Date.now()) {
+  const g = db.guild(guildId);
+  const reported = Object.values(held(guildId)).filter((h) => h.mc === mc && !expired(h.exp, now));
+  const until = runningUntil(guildId, mc, now) ?? (reported.length ? (reported.some((h) => h.exp === 0) ? 0 : Math.max(...reported.map((h) => h.exp))) : null);
+  if (until === null) return null;
+  const discord = release(guildId, { mc }, now);
+  for (const c of codes(guildId)) if (c.mc === mc) c.takenAt ??= now;
+  g.plusTaken[mc] = now;
+  db.save();
+  return { until, discord };
 }
 
 /**
@@ -305,7 +341,7 @@ function roleHolders(guildId, now = Date.now()) {
   const discord = new Set();
   const accounts = new Set();
   for (const c of codes(guildId)) {
-    if (expired(c.exp, now) || c.removedAt) continue;
+    if (over(c, now) || c.removedAt) continue;
     accounts.add(c.mc);
     if (c.discordId) discord.add(c.discordId);
   }
@@ -324,7 +360,7 @@ function roleHolders(guildId, now = Date.now()) {
  */
 function holders(guildId, now = Date.now()) {
   const out = new Map();
-  for (const c of [...codes(guildId)].sort((a, b) => a.at - b.at)) if (c.mc && !expired(c.exp, now) && !c.removedAt) out.set(c.mc, c.nick ?? out.get(c.mc) ?? null);
+  for (const c of [...codes(guildId)].sort((a, b) => a.at - b.at)) if (c.mc && !over(c, now) && !c.removedAt) out.set(c.mc, c.nick ?? out.get(c.mc) ?? null);
   for (const h of Object.values(held(guildId))) if (h.mc && !expired(h.exp, now) && !stale(h, now) && !out.has(h.mc)) out.set(h.mc, null);
   return out;
 }
@@ -332,7 +368,7 @@ function holders(guildId, now = Date.now()) {
 /** The next moment the role may have to go from somebody (a code ends, a held code goes stale): ms, or null. */
 function nextRoleChange(guildId, now = Date.now()) {
   const times = [];
-  for (const c of codes(guildId)) if (c.exp && !expired(c.exp, now) && !c.removedAt) times.push(c.exp * 1000);
+  for (const c of codes(guildId)) if (c.exp && !over(c, now) && !c.removedAt) times.push(c.exp * 1000);
   for (const h of Object.values(held(guildId))) {
     if (expired(h.exp, now) || stale(h, now)) continue;
     if (h.exp) times.push(h.exp * 1000);
@@ -345,18 +381,18 @@ function nextRoleChange(guildId, now = Date.now()) {
 const anyRoleSource = (guildId) => codes(guildId).some((c) => c.discordId) || Object.keys(held(guildId)).length > 0;
 
 /** How many Minecraft accounts have Hammer+ running right now. */
-const activeAccounts = (guildId, now = Date.now()) => new Set(codes(guildId).filter((c) => !expired(c.exp, now)).map((c) => c.mc)).size;
+const activeAccounts = (guildId, now = Date.now()) => new Set(codes(guildId).filter((c) => !over(c, now)).map((c) => c.mc)).size;
 
 /** One line of /hammerplus list: "🟢 `Notch` · na zawsze · wystawiony przez <@1> · 2 dni temu". */
 function line(record, now = Date.now()) {
-  const gone = expired(record.exp, now);
+  const gone = over(record, now);
   const from =
     record.source === 'website' ? `kupiony na stronie${record.by ? ` przez <@${record.by}>` : ''}`
       : record.source === 'referral' ? `nagroda za polecenie${record.discordId ? ` dla <@${record.discordId}>` : ''}` // „Zaproś znajomego”
         : record.source === 'contest' ? `nagroda w konkursie${record.discordId ? ` dla <@${record.discordId}>` : ''}` // the screenshot contest (/konkurs)
         : record.source === 'gift' ? 'z kodu-prezentu' // a gift code entered in the launcher (src/web/giftcodes.js)
         : `wystawiony przez ${record.by ? `<@${record.by}>` : 'bota'}`;
-  return `${gone ? '⌛' : '🟢'} \`${truncate(record.nick, 20)}\` · ${gone ? `wygasł ${ts(record.exp * 1000, 'R')}` : validity(record.exp)} · ${from} · ${ts(record.at, 'R')}`;
+  return `${gone ? '⌛' : '🟢'} \`${truncate(record.nick, 20)}\` · ${record.takenAt ? `zabrany ${ts(record.takenAt, 'R')}` : gone ? `wygasł ${ts(record.exp * 1000, 'R')}` : validity(record.exp)} · ${from} · ${ts(record.at, 'R')}`;
 }
 
 /** The start-up line about the signing key – null when all is well (or on the shop server, which sells no Hammer+). */
@@ -375,4 +411,4 @@ hooks.on('ready', () => {
   if (warning) console.warn(warning);
 });
 
-module.exports = { lookup, grant, grantKnown, grantOnce, runningUntil, freshCode, activeAccounts, inspect, codes, find, recent, line, validity, expired, setupHelp, requireKey, setFetch, keyWarning, MAX_DAYS, KEEP, kept, hold, release, roleHolders, holders, nextRoleChange, anyRoleSource, held, HELD_STALE_MS };
+module.exports = { lookup, grant, grantKnown, grantOnce, runningUntil, freshCode, activeAccounts, inspect, codes, find, recent, line, validity, expired, setupHelp, requireKey, setFetch, keyWarning, MAX_DAYS, KEEP, kept, hold, release, takeAway, takenAt, roleHolders, holders, nextRoleChange, anyRoleSource, held, HELD_STALE_MS };

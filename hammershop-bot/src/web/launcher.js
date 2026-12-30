@@ -503,7 +503,8 @@ function account(req, res) {
  * proves which account it is) and gets the code that runs longest for that Minecraft account – a renewal bought on the
  * website or a referral reward, issued after the code in the launcher. The answer is the very code the bot sent in the
  * DM (codes are rebuilt from what was written down, see hammerplus.freshCode), so nothing new is issued here.
- * → { code: "HP1.…" | null, until (unix seconds, 0 = never, null = none running) }
+ * → { code: "HP1.…" | null, until (unix seconds, 0 = never, null = none running), taken?: true – the owner took Hammer+ from
+ * the account (hammerplus.takeAway): the code that was sent is worth nothing, the launcher deletes it }
  */
 function plusRefresh(req, res, { send, fail, limited, freshCode }) {
   if (limited(req, 'launcher-plus', 30)) return fail(res, 429, SLOW_DOWN);
@@ -512,19 +513,21 @@ function plusRefresh(req, res, { send, fail, limited, freshCode }) {
   if (!m) return fail(res, 401, 'Brak kodu Hammer+.');
   let payload;
   let running = true;
+  let taken = false;
   try {
     payload = plus.verify(m[1]);
   } catch (err) {
     if (!(err instanceof plus.PlusError)) throw err;
-    if (err.reason !== 'expired' || !err.payload) return fail(res, 401, err.message);
-    payload = err.payload; // expired, but genuine
+    if (!['expired', 'taken'].includes(err.reason) || !err.payload) return fail(res, 401, err.message);
+    payload = err.payload; // expired (or taken back by the owner), but genuine
     running = false;
+    taken = err.reason === 'taken'; // the launcher deletes this code; Hammer+ given again since comes along
   }
-  const fresh = freshCode(payload.mc, payload.exp);
+  const fresh = freshCode(payload.mc, taken ? null : payload.exp);
   if (fresh?.code) store.seenPlus(payload.mc, fresh.exp); // the account's cape and cosmetics are shown again at once
   // The code typed in by hand is the newest one already (a renewal pasted from the e-mail): the cape stays visible for as long as it runs.
   else if (running) store.seenPlus(payload.mc, payload.exp);
-  return send(res, 200, { code: fresh?.code ?? null, until: fresh?.until ?? null }, { 'cache-control': 'no-store' });
+  return send(res, 200, { code: fresh?.code ?? null, until: fresh?.until ?? null, ...(taken && { taken: true }) }, { 'cache-control': 'no-store' });
 }
 
 /**
@@ -561,8 +564,8 @@ async function plusHolder(req, res, method, { send, fail, limited, hold, release
     payload = plus.verify(m[1]);
   } catch (err) {
     if (!(err instanceof plus.PlusError)) throw err;
-    if (err.reason !== 'expired' || !err.payload) return fail(res, 401, err.message);
-    payload = err.payload; // expired, but genuine: it may still be removed
+    if (!['expired', 'taken'].includes(err.reason) || !err.payload) return fail(res, 401, err.message);
+    payload = err.payload; // expired or taken back, but genuine: it may still be removed
     running = false;
   }
   if (method === 'DELETE') {
@@ -1078,7 +1081,7 @@ function feed(publicUrl, now = Date.now()) {
  * /api/launcher/… – h: { send, fail, limited } (the website's own helpers: security headers, per-IP limits) and
  * featured() → the featured servers: { servers, bumpedAt, nextBumpAt } (featured.launcherList), or a plain list.
  */
-async function api(req, res, url, { send, fail, limited, featured, publicUrl = () => '', ip = () => null, plusOf = () => false, plusHolders = () => new Map(), plusUntil = () => null, freshCode = () => null, plusHold = null, plusRelease = null, welcome = () => ({ counted: false }), bugReport = null, galleryAdded = null, chatReported = null, shopPay = null, profileChanged = () => null, giftPlus = null, giftUsed = () => null, serverNamed = () => null }) {
+async function api(req, res, url, { send, fail, limited, featured, publicUrl = () => '', ip = () => null, plusOf = () => false, plusHolders = () => new Map(), plusTaken = () => null, plusUntil = () => null, freshCode = () => null, plusHold = null, plusRelease = null, welcome = () => ({ counted: false }), bugReport = null, galleryAdded = null, chatReported = null, shopPay = null, profileChanged = () => null, giftPlus = null, giftUsed = () => null, serverNamed = () => null }) {
   const route = url.pathname.slice(PREFIX.length);
   const method = req.method === 'HEAD' ? 'GET' : req.method;
   // The launcher calls from its own window, not from a page of this site – and never with a cookie: the code is in a header.
@@ -1319,6 +1322,7 @@ async function api(req, res, url, { send, fail, limited, featured, publicUrl = (
         plusPercent: plusset.percent(),
         titles: titles.progress(who.mc), // how far the account is with the titles to earn
         ...(waiting && { season: waiting }), // the rewards of the season that wait for a click
+        ...(plusTaken(who.mc) && { plusTaken: plusTaken(who.mc) }), // when the owner took Hammer+ from it: the launcher asks about the code it holds
         gifts: giftsFor(who.mc, launcherVersion(req.headers['user-agent'])), // what the owner gave („Prezent dla Ciebie!” – the launcher shows each once)
       },
       { 'cache-control': 'no-store' },

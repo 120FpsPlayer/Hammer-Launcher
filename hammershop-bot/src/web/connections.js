@@ -187,6 +187,11 @@ function agentRow() {
   if (!ai.configured()) {
     return row('agent', 'warn', title, 'Hammer AI nie ma jeszcze klucza do AI w pliku .env – strona działa (wdrożenia, zadania, dziennik), ale na pytania nie odpowie.', { notes: [deployed], action: { label: 'Otwórz Hammer AI', href: '/agent#bot' } });
   }
+  const rest = ai.standIn();
+  if (rest && rest.reason !== 'busy') {
+    const what = { billing: 'Skończył się kredyt albo limit wydatków Claude API – do odnowienia', auth: 'Claude API odrzuciło klucz ANTHROPIC_API_KEY z pliku .env – na razie', model: 'Claude API nie zna modelu z linii AI_MODEL w pliku .env – na razie' }[rest.reason];
+    return row('agent', 'warn', title, `${what} w ticketach i w Hammer AI odpowiada darmowy Groq.`, { notes: [rest.reason === 'billing' ? 'Stan kredytu: platform.claude.com → Billing. Gdy przyjdzie nowy, bot wraca do Claude sam w ciągu godziny.' : 'Popraw linię i zapisz plik .env – bot wczyta ją sam.', deployed], action: { label: 'Otwórz Hammer AI', href: '/agent#bot' } });
+  }
   if (proposals) {
     return row('agent', 'warn', title, `Hammer AI działa – ${count(proposals, 'plan', 'plany', 'planów')} od Claude Code ${plural(proposals, 'czeka', 'czekają', 'czeka')} na Twoją zgodę.`, { notes: [deployed], action: { label: proposals === 1 ? 'Zobacz plan' : 'Zobacz plany', href: '/agent#claude' } });
   }

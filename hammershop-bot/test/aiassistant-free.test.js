@@ -337,7 +337,7 @@ test('a tool this ticket does not offer cannot be run, even if the model names i
   assert.equal(gw.claims, undefined);
 });
 
-test('AI_PROVIDER=openai: any OpenAI-compatible API, e.g. Gemini; auto picks Groq first, then Claude', async () => {
+test('AI_PROVIDER=openai: any OpenAI-compatible API, e.g. Gemini; auto picks Claude first, then Groq', async () => {
   await server({ AI_PROVIDER: 'openai', AI_BASE_URL: 'https://generativelanguage.googleapis.com/v1beta/openai', AI_API_KEY: 'gemini-test-key', AI_MODEL: 'gemini-2.5-flash' });
   const { channel, author } = await open('support');
   const calls = groq(say('Cześć z Gemini!'));
@@ -352,10 +352,12 @@ test('AI_PROVIDER=openai: any OpenAI-compatible API, e.g. Gemini; auto picks Gro
   assert.equal(ai.problem(), 'openai-incomplete');
   assert.match(assistant.unavailableText(), /AI_BASE_URL.*AI_API_KEY.*AI_MODEL/);
   useEnv({ ANTHROPIC_API_KEY: 'sk-ant-test' });
-  assert.deepEqual([ai.provider(), ai.model(), ai.compact()], ['claude', 'claude-opus-5-5', false]);
+  assert.deepEqual([ai.provider(), ai.model(), ai.compact()], ['claude', 'claude-opus-5-6', false]);
   useEnv({ ANTHROPIC_API_KEY: 'sk-ant-test', AI_MODEL: 'claude-opus-5-5, claude-sonnet-5-5' });
   assert.deepEqual(ai.models(), ['claude-opus-5-5'], 'Claude stays one model');
   useEnv({ ANTHROPIC_API_KEY: 'sk-ant-test', GROQ_API_KEY: 'gsk_x' });
+  assert.equal(ai.provider(), 'claude', 'Groq only stands in for Claude');
+  useEnv({ AI_PROVIDER: 'groq', ANTHROPIC_API_KEY: 'sk-ant-test', GROQ_API_KEY: 'gsk_x' });
   assert.equal(ai.provider(), 'groq');
   useEnv({ AI_PROVIDER: 'gemini' });
   assert.equal(ai.problem(), 'bad-provider');

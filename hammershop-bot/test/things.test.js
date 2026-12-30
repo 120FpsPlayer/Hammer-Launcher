@@ -15,6 +15,7 @@ const { FakeGuild } = require('./helpers/fakeDiscord');
 const { startFakes, useFakes } = require('./helpers/webFakes');
 const website = require('../src/features/website');
 const hammerplus = require('../src/features/hammerplus');
+const plus = require('../src/lib/plus');
 const launcher = require('../src/web/launcher');
 const webStore = require('../src/web/store');
 const webAuth = require('../src/web/discord');
@@ -369,4 +370,60 @@ test('who has a thing, one player’s things, „Zabierz” – and only the own
   for (const [method, route, body] of [['POST', 'things/drops', { parts: [{ type: 'hammers', amount: 5 }], who: { type: 'all' } }], ['DELETE', 'things/drops/x'], ['PUT', 'things/titles/title_og', { reset: true }], ['POST', 'things/take', { key: 'hat/crown', mc: MC.Alex }]]) {
     assert.equal((await admin(method, route, body, ADMIN)).status, 403, `${method} ${route}`);
   }
+});
+
+test('taken from a player: Hammer+ (its code is worth nothing from then on, a new one works) and młotki – with a line in the log, only by the owner', async () => {
+  seed();
+  const guildId = website.guildOf().id;
+  const launcherAsks = async (code, method = 'GET', route = 'plus', body = null) => {
+    const res = await realFetch(`${base}/api/launcher/${route}`, { method, headers: { authorization: `Bearer ${code}`, 'x-forwarded-for': nextIp(), ...(body && { 'content-type': 'application/json' }) }, ...(body && { body: JSON.stringify(body) }) });
+    return { status: res.status, body: await res.json().catch(() => ({})) };
+  };
+  // two codes on one account (bought twice) and one written down nowhere (issued elsewhere with the same key)
+  const old = hammerplus.grantKnown(guildId, { mc: MC.Steve, nick: 'Steve', days: 30, now: Date.now() - 5 * DAY });
+  const forever = hammerplus.grantKnown(guildId, { mc: MC.Steve, nick: 'Steve', days: 0, now: Date.now() - 3 * DAY });
+  const foreign = plus.issue({ mc: MC.Steve, days: 0, now: Date.now() - 2 * DAY });
+  const alex = hammerplus.grantKnown(guildId, { mc: MC.Alex, nick: 'Alex', days: 30 });
+  webStore.setCape(MC.Steve, 'galaxy', 0);
+  webStore.setCosmetics(MC.Steve, { wings: 'galaxy' }, 0);
+  assert.equal(webStore.capeOf(MC.Steve), 'galaxy');
+  shop.giveHammers(account('Steve'), 500, 'na start');
+  shop.giveThing(account('Steve'), 'hat/crown');
+  assert.equal((await admin('GET', 'things/player?nick=steve')).body.plus, 0);
+
+  assert.equal((await admin('POST', 'things/take', { mc: MC.Steve, plus: true }, ADMIN)).status, 403, 'only the owner');
+  assert.equal(website.panelPlus.until(MC.Steve), 0);
+  assert.equal((await admin('POST', 'things/take', { mc: MC.Steve, plus: true })).status, 200);
+  assert.deepEqual([website.panelPlus.until(MC.Steve), website.panelPlus.running(MC.Steve), website.panelPlus.holders().has(MC.Steve)], [null, false, false]);
+  assert.deepEqual([webStore.capeOf(MC.Steve), webStore.cosmeticsOf(MC.Steve)], [null, null], 'nobody sees it any more');
+  assert.match(logs.at(-1), /Zabrano Hammer\+ graczowi `Steve` – miał\(a\) na zawsze/);
+  // the launcher is told: this code is gone – whichever of them it holds
+  for (const code of [old.code, forever.code, foreign]) {
+    assert.deepEqual((await launcherAsks(code)).body, { code: null, until: null, taken: true });
+    assert.match((await launcherAsks(code, 'PUT', 'plus/holder', { discord: null })).body.error, /wyłączony|wygasł/);
+  }
+  assert.equal(website.panelPlus.running(MC.Steve), false, 'reporting it brings nothing back');
+  assert.ok((await items('Steve', '2.1.1')).plusTaken > 0);
+  assert.equal('plusTaken' in (await items('Alex', '2.1.1')), false);
+  assert.deepEqual([website.panelPlus.running(MC.Alex), 'taken' in (await launcherAsks(alex.code)).body], [true, false], 'nobody else is touched');
+  assert.ok(holds('Steve', 'hat/crown'), 'what was bought stays');
+  assert.equal((await admin('POST', 'things/take', { mc: MC.Steve, plus: true })).status, 409, 'nothing left to take');
+  // given again: a new code works, and a launcher that still holds the old one gets it
+  const again = hammerplus.grantKnown(guildId, { mc: MC.Steve, nick: 'Steve', days: 7 });
+  assert.equal(website.panelPlus.until(MC.Steve), again.record.exp);
+  assert.deepEqual((await launcherAsks(forever.code)).body, { code: again.code, until: again.record.exp, taken: true });
+  assert.equal('taken' in (await launcherAsks(again.code)).body, false);
+
+  // młotki: some, never more than there are, all
+  const take = (hammers, user) => admin('POST', 'things/take', { mc: MC.Steve, hammers }, user);
+  assert.equal((await take(100, ADMIN)).status, 403);
+  for (const bad of [0, -5, 1.5, 'dużo']) assert.equal((await take(bad)).status, 400, String(bad));
+  const before = shop.toldAt(MC.Steve);
+  const some = await take(120);
+  assert.deepEqual([some.body.taken, some.body.hammers, shop.balanceOf(MC.Steve)], [120, 380, 380]);
+  assert.ok(shop.toldAt(MC.Steve) >= before);
+  assert.match(logs.at(-1), /Zabrano 120 🔨 graczowi `Steve` – zostało 380 🔨/);
+  assert.equal(shop.walletOf(MC.Steve).ledger[0].why, 'taken');
+  assert.deepEqual((await take(9999)).body.hammers, 0);
+  assert.equal((await take('all')).status, 409);
 });

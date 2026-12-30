@@ -24,6 +24,7 @@ const titles = require('../src/web/titles');
 const sessions = require('../src/web/launcherSession');
 const hammerplus = require('../src/features/hammerplus');
 const { env } = require('../src/env');
+env.plusPrivateKey = require('node:crypto').generateKeyPairSync('ed25519').privateKey.export({ format: 'der', type: 'pkcs8' }).toString('base64'); // (a key of this test only)
 const { createWebServer } = require('../src/web/server');
 
 const OWNER = { id: '1', username: 'szef', global_name: 'Szef', avatar: null };
@@ -217,6 +218,26 @@ test('/admin → „Przedmioty” in a real browser at 1366 and 390 px', { skip:
     assert.match(await page.locator('#things-player').textContent(), /Kamyk.*100 🔨 · bez Hammer\+ · w launcherze od .*Kaczuszka.*OG.*Weteran Zagraj 100 godzin/s);
     await narrow('the player');
     await shot('przedmioty-gracz', '#things-player');
+    // Hammer+ and młotki taken: asked first, then said – the rest of the wallet and the things stay
+    hammerplus.grantKnown(website.guildOf().id, { mc: MC.Kamyk, nick: 'Kamyk', days: 30 });
+    await page.locator('#things-player-form button').click();
+    const takes = page.locator('#things-player .things-takes');
+    await takes.getByRole('button', { name: 'Zabierz Hammer+' }).waitFor();
+    await narrow('what can be taken');
+    await shot('przedmioty-zabierz', '#things-player');
+    await takes.locator('.things-amount').fill('30');
+    await takes.getByRole('button', { name: 'Zabierz młotki' }).click();
+    assert.match(await page.locator('#confirm-title').textContent(), /Zabrać 30 🔨 graczowi Kamyk/);
+    assert.match(await page.locator('#confirm-text').textContent(), /Zostanie mu 70 🔨/);
+    await page.locator('#confirm-yes').click();
+    await page.locator('#things-player .things-head', { hasText: '70 🔨' }).waitFor();
+    await takes.getByRole('button', { name: 'Zabierz Hammer+' }).click();
+    assert.match(await page.locator('#confirm-text').textContent(), /kod przestanie działać.+Rzeczy kupione za młotki zostają/);
+    if (shots) await page.screenshot({ path: path.join(shots, `przedmioty-zabierz-pytanie-${w}.png`) });
+    await page.locator('#confirm-yes').click();
+    await page.locator('#things-player .things-head', { hasText: 'bez Hammer+' }).waitFor();
+    assert.deepEqual([shop.balanceOf(MC.Kamyk), website.panelPlus.running(MC.Kamyk)], [70, false]);
+    assert.equal(await takes.getByRole('button', { name: 'Zabierz Hammer+' }).count(), 0);
     if (shots) await page.screenshot({ path: path.join(shots, `przedmioty-cala-${w}.png`), fullPage: true });
     assert.deepEqual(problems, [], `${w}: the panel`);
     shop.setSettings({ items: { 'pet/duck': null } });

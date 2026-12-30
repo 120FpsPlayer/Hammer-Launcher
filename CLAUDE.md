@@ -1609,7 +1609,7 @@ AI panel („Jarvis”) begins with nothing else.
     seasons give **one at most** per place – never put a second one in yourself; „+ druga” / „+ trzecia” in /admin are his. One click takes the whole place; what cannot be given now stays open (`p.h`). On a level somebody has
     reached he can still add a reward or młotki – who took the level already gets it at once.
   - **Przekuwanie** (`src/web/reforge.js`; `core/Forge`, `ForgeColor`, `ForgeSpecks`; launcher `views/reforge.js`, `js/forgecolor.js`): own colour 100, glow 100, specks 150, a word 50 młotków (the owner's to
-    change) on a thing one owns for good; paid once per extra, changed freely; words go through the bad-word filter; the colour formula is the same in the mod and the launcher (`forge-colors.json` in both tests).
+    change) on a thing one owns for good or Hammer+ lends (see „Styles” in the round of 30 December); paid once per extra and style, changed freely; words go through the bad-word filter; the colour formula is the same in the mod and the launcher (`forge-colors.json` in both tests).
     Purchases here count for „Wspieraj twórcę” too.
   - **The launcher over 3D scenes**: eight places in the rail (`js/app.js` `RAIL`, `PARENT`, `TABS`, `IN_INSTANCE`; page ids unchanged) – Graj, Instancje (floating islands; Mody, Światy, Zrzuty are
     inside), Serwery (+ Mój serwer), Znajomi (+ Czat), Szafa (id `skin`), Sklep (Sezon, Witryna, „Hammer+ i młotki”, Przekuwanie), Więcej FPS, Ustawienia (+ Konsola). „Zgłoś błąd”, „Skróty” and the version are in the
@@ -1662,7 +1662,7 @@ AI panel („Jarvis”) begins with nothing else.
     - **`hammer-client/tools/mixcheck/check.sh`** compares every built mixin with its game in 15 seconds (CI runs it after the build): a mixin that names something its version does not have compiles
       well and closes the game when that screen opens for the first time. Run it after every change to a mixin.
     - **Kuźnia**: the place of the words (`at` = [along −100…100, across −100…100, size 70…130], free; one table for launcher and mod: `forgecolor.js` `PLACES` = `ItemMesh` `PLACES`, tied by a test; they
-      never leave the item), „Przywróć wygląd” (no młotki back, what was paid for stays paid) and `locked`: what came with a code cannot be reforged (`shop.codeKeys` – also with Hammer+ forever).
+      never leave the item), the original look one click away (styles, 30 December) and `locked`: what came with a code cannot be reforged (`shop.codeKeys` – also with Hammer+ forever).
     - **Title „Hammer+”** (`title_plus`, `codes.PLUS_TITLES`): the one title Hammer+ gives, only while it runs; never sold, earned, given or in a code. 36 titles in all with „CEO” and the seasons'.
   - **Faster everywhere, the look untouched** (the owner, 28 December: „musisz wszystko zrobić szybsze, żeby nie lagowało tak podczas wszystkich ładowań … ale żeby ciągle był taki sam”).
     What it was, and what must stay so:
@@ -1769,6 +1769,19 @@ AI panel („Jarvis”) begins with nothing else.
     - **„Nowe”**: what came with this launcher wears a green mark, stands first in its place in the Szafa and has the tab „Nowe rzeczy” in the catalogue (`js/freshthings.js` – the website's `NEW_IN_211`, a test keeps them equal; the next version starts a new list).
     - The mod's `cosmetics.json` holds a line per thing (`gen_cosmetics.dump_models`) – a number a line made it four megabytes, which every game reads at its start.
     - Hammer AI's `dzial_panelu` „sklep” may be 9000 characters long (`SHOP_LIMIT`): over four hundred things by name.
+  - **His questions of 30 December** (after the installer of 0ad1386; all of it needs „Wdróż” and a newer build than that one):
+    - **Styles** (Przekuwanie: „możesz parę różnych kuźni sobie zrobić … ten oryginalny też ciągle jest … w szafie przycisk, którym możesz wybrać, jaki styl chcesz”): a thing has the original and up to 20 styles (`reforge.js` `wallet.forge[key]` = `{ on, last, own, styles }`,
+      a flat record of before reads as style 1). Every style is paid on its own and kept for good; picking which one is worn – in Przekuwanie, in „Co przekuwasz?” → „Twoje style z Kuźni”, in the Szafa under the tiles (`HS.reforgeUi.stylesRow`) – is free (`POST reforge { key, wear }`).
+      A pet's name and its letters belong to the pet, not to a style. There is no „Przywróć wygląd” any more.
+    - **With Hammer+ one reforges what Hammer+ lends too** („jeżeli masz Hammer+, to normalnie używasz … jak się skończy … są zapisane, ale nie możesz ich używać, dopóki nie kupisz Hammer+ od nowa lub nie kupisz rzeczy na zawsze”): `mayReforge` / `mayWear` = owned for good or lent now; after
+      Hammer+ the styles show with a lock and come back by themselves. The page says so before anything is paid, and so does the regulamin. Never a thing from a code.
+    - **/admin → „Przedmioty” → „Sprawdź gracza” → „Zabierz”** (owner only): a number of młotki, the whole Hammer+, single things. A Hammer+ code is checked offline, so taking it = `hammerplus.takeAway`: the records get `takenAt`, `db.guild(id).plusTaken[mc]` keeps the moment, `lib/plus.verify`
+      refuses every code from before it (`setRefused`); a code given later works. A 2.1.1 launcher deletes the code (`GET plus` → `taken: true`; asked at once through `shop.told` + `chat.nudge`, or `plusTaken` in the items' answer); an older one keeps only what it draws by itself. A
+      running subscription gives Hammer+ again with its next payment – the panel says it.
+    - **What is worn together never fights for the same place** (his recording: bracers and a sleeve flickered): `LAYER` in `js/figure3d.js` = `Cosmetics.LAYER` in the mod (a test compares them) – pants, shoes, shirt, hands, neck, back, wings, each a hair nearer to the eye; a new slot needs a line in both.
+    - **The title over the head on Graj** was missing because what the account holds came after the figure was dressed: `codeitems.js` `onChange` → `codes:changed` → 'looks'.
+    - **The bot on Claude with his monthly API credit** (his plan gives 100 US$ a month to the Console organization „Hammer Launcher Client”; it is gone when not used): `ai/client.js` – with `ANTHROPIC_API_KEY` in the bot's `.env` tickets and Hammer AI use Claude, and when the credit is used up, the key is
+      wrong or the service is busy, Groq stands in by itself and Claude comes back later (`giveWay`, `standIn`; Pulpit → „Połączenia” says it, the inbox `ai` too). Keep `GROQ_API_KEY`. The key is never asked for in chat. Until he has deployed this, three lines are needed: `AI_PROVIDER`, `ANTHROPIC_API_KEY`, `AI_MODEL`.
   - His first film (kjega16) is blocked in this container's country – he has to send it as a file.
 - **License: all rights reserved, repository stays public** (the owner's final decision, 9 December – MIT, GPL and a
   private repository were all tried that day and dropped; „nie można nic kopiować”). `LICENSE.md` (Polish, then
@@ -1836,7 +1849,7 @@ Do **not** build these until he asks; remind him of them when he asks what could
   always included).
 - `POST https://hammerclient.com/api/agent/report` `{ task, state: proposal|working|done|failed|note, text, session,
   commit? }` – `commit` only for an `approved` task.
-- **Hammer AI on free Groq** (the owner, 18 December: „hammer ai … nie działa taki 75% czasu”): one question used to
+- **Hammer AI on free Groq** (now only the stand-in for Claude, see 30 December; the owner, 18 December: „hammer ai … nie działa taki 75% czasu”): one question used to
   send all 27 tools with their descriptions (~10 k tokens), over the per-minute limit of most free Groq models, so
   answers ran out of models („Model AI ma teraz przerwę”). On a compact provider (`ai.compact()`) a request now carries
   the reading tools (`CORE_TOOLS`), the card tools whose topic the owner's words name (`TOPIC_TOOLS`, accents dropped;

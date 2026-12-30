@@ -180,6 +180,7 @@ function guild(guildId) {
   g.abandoned ??= {}; // abandoned-order codes sent: { [ticketChannelId]: { userId, sentAt, code } } – src/features/abandoned.js
   g.plusCodes ??= []; // Hammer+ codes issued with /hammerplus: [{ id, mc, nick, exp, by, at }] – never the code itself – src/features/hammerplus.js
   g.plusHeld ??= {}; // codes a launcher reported it holds, with the Discord account for the 💎 Hammer+ role – src/features/hammerplus.js
+  g.plusTaken ??= {}; // accounts the owner took Hammer+ from: { <Minecraft UUID>: when (ms) } – every code from before that moment is refused – src/features/hammerplus.js
   g.featuredServers ??= []; // servers featured in Hammer Launcher: [{ id, name, address, description, tags, icon, mc, loader, pack, addedBy, addedAt }] – src/features/featured.js
   g.featuredBump ??= null; // which featured server is on top of the launcher's list now: { id, addedAt, slot } – src/features/featured.js (bump)
   g.partners ??= []; // partnerships and streamers (Hammer Launcher server): [{ id, name, kind, description, icon, logo, discord, minecraft, streamer, addedBy, addedAt, updatedBy, updatedAt }] – src/features/partners.js

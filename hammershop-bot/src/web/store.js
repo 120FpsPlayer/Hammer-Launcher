@@ -347,6 +347,15 @@ function seenPlus(mc, exp) {
   if (changed) save();
 }
 
+/** The owner took Hammer+ from the account: what was put on with it is no longer shown to others (what it owns comes back when its launcher tells the look again). */
+function endPlus(mc) {
+  const entry = own(state.capes, mc);
+  const look = state.cosmetics ? own(state.cosmetics, mc) : null;
+  if (entry && !entry.free && !entry.item) entry.exp = 1;
+  if (look && !look.item) look.exp = 1;
+  save();
+}
+
 /** The cape others see on this account – null without one, or once its Hammer+ has run out. */
 function capeOf(mc, now = Date.now()) {
   const entry = own(state.capes, mc);
@@ -806,7 +815,7 @@ function referralOverview(limit = 10) {
 
 module.exports = {
   load, flush, upsertUser, createSession, sessionUser, endSession, createOrder, getOrder, orderByStripe, orderByRequest, ordersOf, updateOrder, markPaid,
-  cloudOf, saveCloud, setCape, seenPlus, capeOf, capeDesignOf, setCosmetics, cosmeticsOf, wornThroughCodes,
+  cloudOf, saveCloud, setCape, seenPlus, endPlus, capeOf, capeDesignOf, setCosmetics, cosmeticsOf, wornThroughCodes,
   newsList, getNews, addNews, updateNews, removeNews, getAlert, setAlert, getSeason, setSeason,
   releases, getRelease, currentRelease, saveRelease, setCurrentRelease, removeRelease,
   plusPlans, setPlusPlans, downloadsTotal, countDownload, countLaunch, stats, allOrders, dayOf,

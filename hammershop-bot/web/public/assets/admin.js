@@ -1045,7 +1045,7 @@
   var grantsPager = pager({
     box: $('grants-list'), size: 25, cols: 4, fetch: served('plus/grants'), empty: 'Nie wystawiono jeszcze żadnego kodu.',
     row: function (g) {
-      return el('tr', {}, [el('td', { class: 'mono', text: g.nick }), el('td', { text: validity(g.exp) }), el('td', { class: 'muted', text: g.label || 'wystawiony ręcznie' }), el('td', { class: 'nowrap muted', text: when(g.at) })]);
+      return el('tr', {}, [el('td', { class: 'mono', text: g.nick }), el('td', { text: g.takenAt ? 'zabrany ' + when(g.takenAt) : validity(g.exp) }), el('td', { class: 'muted', text: g.label || 'wystawiony ręcznie' }), el('td', { class: 'nowrap muted', text: when(g.at) })]);
     },
   });
   // „Zaproś znajomego”: the totals, then everyone who brought somebody – the most first, a page at a time.

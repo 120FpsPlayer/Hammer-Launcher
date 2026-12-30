@@ -129,7 +129,7 @@ function wake(mcs) {
   for (const mc of mcs) for (const go of [...(waiters.get(mc) ?? [])]) go();
 }
 /** When something was last given to this account – by the team (src/web/drops.js) or by a friend (src/web/friendgifts.js); null: never. */
-const lastGift = (mc) => Math.max(require('./drops').lastFor(mc) ?? 0, require('./friendgifts').lastFor(mc) ?? 0) || null;
+const lastGift = (mc) => Math.max(require('./drops').lastFor(mc) ?? 0, require('./friendgifts').lastFor(mc) ?? 0, require('./shop').toldAt(mc) ?? 0) || null; // (toldAt: something was taken from it)
 /** Something else came for these accounts (a present): their launchers' waiting questions are answered now. */
 const nudge = (mcs) => wake(mcs);
 function waitFor(mc, ms, res) {

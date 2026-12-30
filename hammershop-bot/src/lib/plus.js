@@ -29,7 +29,7 @@ const ANY_UUID = /^[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{
 
 /**
  * Why a code can't be issued or isn't accepted – the message is in Polish and safe to show.
- * reason: 'nokey' | 'input' | 'malformed' | 'signature' | 'expired'; payload – what an expired code says (it was ours).
+ * reason: 'nokey' | 'input' | 'malformed' | 'signature' | 'expired' | 'taken'; payload – what an expired or taken code says (it was ours).
  */
 class PlusError extends Error {
   constructor(message, reason, payload = null) {
@@ -44,6 +44,11 @@ const NO_KEY = 'Hammer+ nie jest jeszcze skonfigurowany – brakuje klucza podpi
 const MALFORMED = 'To nie jest kod Hammer+. Kod zaczyna się od „HP1.” – wklej go w całości, bez spacji.';
 const BAD_SIGNATURE = `Ten kod Hammer+ jest nieprawidłowy – podpis się nie zgadza (kod został zmieniony albo nie pochodzi z ${require('./config').brand?.name ?? 'HammerShop'}).`;
 const EXPIRED = 'Ten kod Hammer+ już wygasł.';
+const TAKEN = 'Hammer+ na tym koncie został wyłączony przez zespół – ten kod już nie działa.';
+
+/** Whether a genuine code was taken back by the owner – told by src/features/hammerplus.js (this file knows no database). */
+let refused = () => false;
+const setRefused = (fn) => (refused = fn ?? (() => false));
 
 // ───────────── The key ─────────────
 let cached = { raw: null, pair: null };
@@ -126,8 +131,9 @@ function verify(code, { now = Date.now() } = {}) {
   const hex = (value, pattern) => typeof value === 'string' && pattern.test(value);
   if (!payload || typeof payload !== 'object' || !hex(payload.id, ID) || !hex(payload.mc, UUID) || !isTime(payload.exp) || !isTime(payload.iat)) throw new PlusError(MALFORMED, 'malformed');
   const clean = { id: payload.id, mc: payload.mc, exp: payload.exp, iat: payload.iat };
+  if (refused(clean)) throw new PlusError(TAKEN, 'taken', clean);
   if (clean.exp !== 0 && Math.floor(now / 1000) >= clean.exp) throw new PlusError(EXPIRED, 'expired', clean);
   return clean;
 }
 
-module.exports = { PlusError, ready, status, issue, verify, publicKey, normalizeUuid, MAX_DAYS };
+module.exports = { PlusError, ready, status, issue, verify, publicKey, normalizeUuid, setRefused, MAX_DAYS };

@@ -4,14 +4,19 @@
  * Which AI the assistant in tickets talks to (src/features/aiassistant.js) – chosen in .env:
  *
  *   AI_PROVIDER = auto (default) | groq | claude | openai
- *     auto    Groq when GROQ_API_KEY is set, else Claude when ANTHROPIC_API_KEY is set, else none (the no-AI mode:
+ *     auto    Claude when ANTHROPIC_API_KEY is set, else Groq when GROQ_API_KEY is set, else none (the no-AI mode:
  *             prizes are claimed with buttons, „człowiek” still calls the team)
  *     groq    free – GROQ_API_KEY from console.groq.com; a chain of free models (DEFAULT_CHAINS.groq) unless AI_MODEL
- *     claude  paid – ANTHROPIC_API_KEY, the official Anthropic SDK; model claude-opus-5-5 unless AI_MODEL (one model)
+ *     claude  paid – ANTHROPIC_API_KEY, the official Anthropic SDK; model claude-opus-5-6 unless AI_MODEL (one model)
  *     openai  any OpenAI-compatible API (e.g. Gemini) – AI_BASE_URL + AI_API_KEY + AI_MODEL
  *
  *   AI_MODEL may be a comma-separated list: the free plans limit every model separately, so when one model's limit
- *   runs out the next one answers (src/features/ai/models.js, ./openai.js). Claude uses the first entry only.
+ *   runs out the next one answers (src/features/ai/models.js, ./openai.js). Claude uses its first claude-… entry only,
+ *   Groq everything else on the list.
+ *
+ * Both keys set: Claude answers and free Groq stands in for it (giveWay) – when the credit runs out (the monthly API
+ * credit of a Claude plan is gone until the next one comes), when the key is refused, or for a minute when Claude is
+ * overloaded. Claude is asked again by itself once the break is over.
  *
  * Every provider is used with the same Anthropic-shaped request and response: Claude through its SDK, Groq and the
  * OpenAI-compatible ones through the adapter in ./openai.js (plain fetch). Tests put a fake client here with setClient().
@@ -24,7 +29,7 @@ const PROVIDERS = ['groq', 'claude', 'openai'];
 /** Groq's free chat models, best first (names change on Groq – a model it no longer knows is skipped by itself). */
 const DEFAULT_CHAINS = {
   groq: ['openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'llama-3.3-70b-versatile', 'meta-llama/llama-4-scout-17b-16e-instruct', 'qwen/qwen3-32b'],
-  claude: ['claude-opus-5-5'],
+  claude: ['claude-opus-5-6'],
 };
 const DEFAULT_MODELS = { groq: DEFAULT_CHAINS.groq[0], claude: DEFAULT_CHAINS.claude[0] };
 const GROQ_URL = 'https://api.groq.com/openai/v1';
@@ -60,20 +65,69 @@ const Anthropic = () => {
 function setClient(fake, { provider = 'claude' } = {}) {
   injected = fake ?? null;
   injectedProvider = provider;
+  rest = null;
 }
 
 const wanted = () => str('AI_PROVIDER').toLowerCase() || 'auto';
 
-/** 'groq' | 'claude' | 'openai' | null (no AI). */
-function provider() {
+/** The provider .env asks for, before anybody stands in for it. */
+function chosen() {
   if (injected) return injectedProvider;
   const want = wanted();
   if (PROVIDERS.includes(want)) return want;
   if (want !== 'auto') return null;
+  if (str('ANTHROPIC_API_KEY') && (Anthropic() || !str('GROQ_API_KEY'))) return 'claude';
   if (str('GROQ_API_KEY')) return 'groq';
-  if (str('ANTHROPIC_API_KEY')) return 'claude';
   return null;
 }
+
+/** Claude's break while Groq stands in: how long, by what went wrong. A failed question costs nothing, so an hour is enough. */
+const REST_MS = { billing: 3_600_000, auth: 3_600_000, model: 1_800_000, busy: 60_000 };
+const REST_WHY = {
+  billing: 'skończył się kredyt albo limit wydatków Claude API',
+  auth: 'Claude API odrzuciło klucz ANTHROPIC_API_KEY',
+  model: 'Claude API nie zna modelu z AI_MODEL',
+  busy: 'Claude jest chwilowo przeciążony',
+};
+let rest = null; // { reason, since, until, key }
+
+/** Who stands in for Claude right now → { reason, why, since, until } | null. */
+function standIn(now = Date.now()) {
+  if (!rest || chosen() !== 'claude' || !str('GROQ_API_KEY')) return null;
+  if (now >= rest.until || rest.key !== str('ANTHROPIC_API_KEY')) return null; // over, or a new key was saved in .env
+  const { reason, since, until } = rest;
+  return { reason, why: REST_WHY[reason], since, until };
+}
+
+/**
+ * What is wrong with Claude itself: 'billing' (no credit left, or a spend limit reached) | 'auth' (the key) | 'model' |
+ * 'busy' (overloaded, too many questions, no connection) | null (the request – another provider would not help).
+ * No credit comes as a plain 400 or a 402, a spend limit as a 400 or a 429 – only the text or the code tells them.
+ */
+function claudeTrouble(err) {
+  const A = Anthropic();
+  if (!err || !A || !(err instanceof A.APIError)) return null;
+  const code = err.error?.error?.details?.error_code ?? null;
+  if (err.type === 'billing_error' || err.status === 402 || code === 'enforced_spend_limit_reached' || /credit balance is too low|reached your (specified )?(workspace )?API usage limits/i.test(err.message ?? '')) return 'billing';
+  if (err instanceof A.AuthenticationError || err instanceof A.PermissionDeniedError) return 'auth';
+  if (err instanceof A.NotFoundError) return 'model';
+  if (err instanceof A.RateLimitError || err instanceof A.InternalServerError || err instanceof A.APIConnectionError) return 'busy';
+  return null;
+}
+
+/** A question to Claude failed: when it is Claude's own trouble and Groq has a key, Groq takes over → true (ask again). */
+function giveWay(err, now = Date.now()) {
+  if (chosen() !== 'claude' || standIn(now) || !str('GROQ_API_KEY')) return false;
+  const reason = claudeTrouble(err);
+  if (!reason) return false;
+  const again = rest?.reason === reason && now - rest.until < REST_MS[reason]; // still the same trouble – said already
+  rest = { reason, since: again ? rest.since : now, until: now + REST_MS[reason], key: str('ANTHROPIC_API_KEY') };
+  if (!again) console.warn(`🤖 AI: ${REST_WHY[reason]} – odpowiada darmowy Groq, a bot sam wraca do Claude, gdy ten znów działa.${reason === 'billing' ? ' Stan kredytu: platform.claude.com → Billing.' : ''}`);
+  return true;
+}
+
+/** 'groq' | 'claude' | 'openai' | null (no AI). */
+const provider = () => (standIn() ? 'groq' : chosen());
 
 /**
  * Models that cannot hold a conversation – safety classifiers (Prompt Guard, Llama Guard), speech-to-text, text-to-speech,
@@ -82,6 +136,10 @@ function provider() {
 const NOT_CHAT = /(prompt-guard|llama-guard|safeguard|whisper|distil-whisper|\btts\b|-tts|playai|orpheus|embed|moderation|rerank)/i;
 let warnedModel = null;
 
+/** AI_MODEL's entries for this provider: Claude's own names are not Groq's, and the other way round. */
+const listedFor = (p) =>
+  [...new Set(str('AI_MODEL').split(',').map((m) => m.trim()).filter(Boolean))].filter((m) => (p === 'claude' ? /^claude-/i.test(m) : p === 'groq' ? !/^claude-/i.test(m) : true));
+
 /**
  * The models to use, in order – AI_MODEL (a comma-separated list) or the provider's default chain. Models that can't
  * chat are dropped from the list (said once); when nothing is left, the default chain is used.
@@ -89,7 +147,7 @@ let warnedModel = null;
 function models() {
   const p = provider();
   const raw = str('AI_MODEL');
-  const listed = [...new Set(raw.split(',').map((m) => m.trim()).filter(Boolean))];
+  const listed = listedFor(p);
   const dropped = listed.filter((m) => NOT_CHAT.test(m));
   const chat = listed.filter((m) => !NOT_CHAT.test(m));
   const fallback = DEFAULT_CHAINS[p] ?? [];
@@ -124,7 +182,7 @@ async function available() {
   const have = new Set(list.map((m) => m.id));
   const kept = chain.filter((m) => have.has(m));
   const missing = chain.filter((m) => !have.has(m));
-  const spare = str('AI_MODEL')
+  const spare = listedFor('groq').length
     ? []
     : list
         .filter((m) => SPARE.test(m.id) && !NOT_CHAT.test(m.id) && !/compound|vision|audio/i.test(m.id) && !chain.includes(m.id))
@@ -146,7 +204,7 @@ const compact = () => {
 
 /** Why there is no AI – null when it is configured. */
 function problem() {
-  if (injected) return null;
+  if (injected || standIn()) return null;
   const want = wanted();
   if (want !== 'auto' && !PROVIDERS.includes(want)) return 'bad-provider';
   const p = provider();
@@ -162,7 +220,7 @@ const configured = () => !problem();
 
 /** The client – null when not configured. Claude: one SDK client (it retries 429/5xx itself); the others: the adapter. */
 function client() {
-  if (injected) return injected;
+  if (injected && !standIn()) return injected;
   if (problem()) return null;
   const p = provider();
   if (p === 'claude') {
@@ -179,7 +237,7 @@ function client() {
 
 /** "Groq", "Claude (Anthropic)", "zgodne z OpenAI (generativelanguage.googleapis.com)" – for /asystent status and logs. */
 function label(p = provider()) {
-  if (p === 'groq') return 'Groq (darmowy)';
+  if (p === 'groq') return standIn() ? 'Groq (darmowy, zastępuje Claude)' : 'Groq (darmowy)';
   if (p === 'claude') return 'Claude (Anthropic)';
   if (p === 'openai') {
     let host = str('AI_BASE_URL');
@@ -209,4 +267,4 @@ const budget = () =>
     ? { history: 6, messageChars: 400, formChars: 1600, knowledgeChars: 2000, maxTokens: 1500 }
     : { history: 30, messageChars: 1500, formChars: 3000, knowledgeChars: 6000, maxTokens: 8000 };
 
-module.exports = { DEFAULT_MODELS, DEFAULT_CHAINS, KEY_VARS, GROQ_URL, NOT_CHAT, provider, model, models, available, compact, client, configured, problem, label, budget, setClient, Anthropic };
+module.exports = { DEFAULT_MODELS, DEFAULT_CHAINS, KEY_VARS, GROQ_URL, NOT_CHAT, provider, model, models, available, compact, client, configured, problem, label, budget, setClient, standIn, giveWay, claudeTrouble, Anthropic };

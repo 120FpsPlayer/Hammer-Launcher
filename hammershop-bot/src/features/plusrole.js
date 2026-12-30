@@ -186,10 +186,20 @@ async function released(payload, now = Date.now()) {
   return removed;
 }
 
+/** The owner took Hammer+ from an account (hammerplus.takeAway): the role goes with it. → { until } | null (it had none) */
+async function taken(guildId, mc, now = Date.now()) {
+  const gone = hp().takeAway(guildId, mc, now);
+  if (!gone) return null;
+  const guild = siteGuild();
+  const ids = new Set([...gone.discord, ...links().filter((l) => l.mc === mc && l.discord).map((l) => l.discord)]);
+  if (guild) for (const id of ids) await sync(guild, id, now).catch(() => null);
+  return { until: gone.until };
+}
+
 // Joined the server after buying (or came back): the role straight away.
 hooks.on('memberAdd', (member) => {
   if (member.user?.bot || siteGuild()?.id !== member.guild.id) return;
   if (hasPlus(member.guild.id, member.id)) sync(member.guild, member.id).catch(() => null);
 });
 
-module.exports = { ROLE_KEY, ROLE_NAME, activeUsers, hasPlus, foreverOf, role, sync, syncAll, held, released, sweep };
+module.exports = { ROLE_KEY, ROLE_NAME, activeUsers, hasPlus, foreverOf, role, sync, syncAll, held, released, taken, sweep };
