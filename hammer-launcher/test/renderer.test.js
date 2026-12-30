@@ -1633,10 +1633,15 @@ ui('Polecane serwery in English: the dots under both rows are named in English t
   };
   await withLauncher({ patch, lang: 'en', width: 1040, height: 660 }, async ({ page, until }) => {
     await page.evaluate(() => HS.go('servers'));
-    await until(() => document.querySelectorAll('.srv-top .feat-dots .sb-dot').length > 3 && !document.querySelector('.srv-top .sb-dot[aria-label*="strona"]'));
-    const names = await page.evaluate(() => [...document.querySelectorAll('.srv-top .feat-dots .sb-dot')].map((d) => d.getAttribute('aria-label')));
-    assert.ok(names.some((x) => /^Special servers – page 1 of \d$/.test(x)) && names.some((x) => /^Featured servers – page 2 of \d$/.test(x)), names.join(' | '));
-    assert.ok(names.every((x) => /^(Special|Featured) servers – page \d of \d$/.test(x)), names.join(' | '));
+    // (the rows count their pages again once their size is known: fresh dots are Polish for a moment, then the translation takes them)
+    const english = () => {
+      const names = [...document.querySelectorAll('.srv-top .feat-dots .sb-dot')].map((d) => d.getAttribute('aria-label'));
+      const has = (re) => names.some((x) => re.test(x));
+      return names.length > 3 && names.every((x) => /^(Special|Featured) servers – page \d of \d$/.test(x)) && has(/^Special servers – page 1 of \d$/) && has(/^Featured servers – page 2 of \d$/);
+    };
+    await until(english);
+    await page.waitForTimeout(400);
+    await until(english);
   });
 });
 
