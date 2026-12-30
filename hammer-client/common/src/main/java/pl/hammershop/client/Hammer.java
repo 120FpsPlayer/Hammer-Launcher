@@ -190,6 +190,7 @@ public final class Hammer {
         pl.hammershop.client.core.Friends.tick();
         pl.hammershop.client.core.Chats.tick();
         pl.hammershop.client.core.Pings.tick();
+        pl.hammershop.client.core.Clips.tick();
         pl.hammershop.client.core.Emotes.tick();
         pl.hammershop.client.core.Duo.tick();
         pl.hammershop.client.core.SharedKeys.tick(platform);
@@ -345,6 +346,7 @@ public final class Hammer {
             // duo invites and the own reaction's echo: also with the HUD hidden – an invite is not missed
             float sw = d.g.width() / d.scale(), sh = d.g.height() / d.scale();
             pl.hammershop.client.core.Duo.render(d, sw, sh);
+            pl.hammershop.client.core.Clips.render(d, sw);
             pl.hammershop.client.core.Reactions.renderEcho(d, sw, sh, platform.cameraMode());
             Benchmark.frame(d, platform); // on top of the HUD, and also when the HUD is hidden
             afkVeil(d);

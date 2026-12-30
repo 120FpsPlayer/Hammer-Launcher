@@ -125,6 +125,7 @@ public final class FabricPlatform implements Platform, Game {
             case SPRAY -> InputConstants.KEY_V;
             case CHAT -> InputConstants.KEY_N;
             case PING -> InputConstants.KEY_X;
+            case CLIP -> InputConstants.KEY_F8;
             default -> InputConstants.UNKNOWN.getValue();
         };
     }

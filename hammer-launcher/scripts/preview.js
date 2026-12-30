@@ -127,7 +127,7 @@ function mock() {
   }
 
   const now = Date.now();
-  const settings = { memoryMb: null, jvmPreset: 'recommended', customJvmArgs: '', javaPath: '', afterLaunch: 'hide', processPriority: 'above_normal', resolution: { width: 1280, height: 720, fullscreen: false }, showSnapshots: false, discordRpc: true, gpuPreference: true, concurrentDownloads: 16, selectedInstance: 'hammershop', selectedAccount: 'acc1', closeOnExit: false, language: 'auto', accent: 'orange', accentColor: '', background: '', heroStyle: 'classic', autoBackup: true, autoBackupKeep: 5, hammerCape: '', cloudAuto: false, playSummary: true, modUpdateCheck: true, screenshotShareAsk: true, autoUpdate: true, closedAlert: '', newsSeenAt: now - 30 * 3600e3, tutorialDone: true, laptopMode: true, laptopLevel: 'light', powerPlan: false, friendNotify: true, soundMuted: false, musicOn: true, musicVolume: 25, uiSounds: true, recentServers: [] };
+  const settings = { clips: { on: false, seconds: 30, quality: 'normal', sound: true }, memoryMb: null, jvmPreset: 'recommended', customJvmArgs: '', javaPath: '', afterLaunch: 'hide', processPriority: 'above_normal', resolution: { width: 1280, height: 720, fullscreen: false }, showSnapshots: false, discordRpc: true, gpuPreference: true, concurrentDownloads: 16, selectedInstance: 'hammershop', selectedAccount: 'acc1', closeOnExit: false, language: 'auto', accent: 'orange', accentColor: '', background: '', heroStyle: 'classic', autoBackup: true, autoBackupKeep: 5, hammerCape: '', cloudAuto: false, playSummary: true, modUpdateCheck: true, screenshotShareAsk: true, autoUpdate: true, closedAlert: '', newsSeenAt: now - 30 * 3600e3, tutorialDone: true, laptopMode: true, laptopLevel: 'light', powerPlan: false, friendNotify: true, soundMuted: false, musicOn: true, musicVolume: 25, uiSounds: true, recentServers: [] };
   const instances = [
     { id: 'hammershop', name: 'Hammer', mcVersion: '1.21.1', loader: 'fabric', icon: 'hammer', optimized: true, hammerClient: true, memoryMb: null, playTimeMs: 46 * 3600e3 + 25 * 60e3, lastPlayed: now - 3 * 3600e3, createdAt: now - 40 * 864e5 },
     { id: 'survival', name: 'Survival z ekipą', mcVersion: '1.20.1', loader: 'forge', icon: 'grass', optimized: true, memoryMb: 6144, playTimeMs: 12 * 3600e3, lastPlayed: now - 2 * 864e5, createdAt: now - 20 * 864e5 },
@@ -1055,6 +1055,13 @@ function mock() {
       remove: async () => true,
       install: async () => ({ installed: ['x'], skipped: [], warnings: [] }),
       import: async () => [],
+    },
+    // „Klipy z gry” (src/main/clips.js): window.__clips = the videos of the folder
+    clips: {
+      list: async () => (await wait(80), (window.__clips ?? []).map((c) => ({ ...c }))),
+      status: async () => ({ available: true, on: settings.clips.on, recording: false, games: 0, error: window.__clipsBroke ?? null }),
+      show: async (file) => (window.__clipShown = file, true), play: async (file) => (window.__clipPlayed = file, true), folder: async () => (window.__clipShown = 'folder', true),
+      remove: async (file) => ((window.__clips = window.__clips.filter((c) => c.file !== file)), true),
     },
     benchmark: {
       info: async (id) => (await wait(120), { ...benchInfo(id), running: benchNow?.id === id }),
@@ -5500,7 +5507,7 @@ async function main() {
     // Ustawienia: every category by itself, then the search
     await page.evaluate(() => window.HS.go('settings'));
     await page.locator('.set-cats').waitFor();
-    await count('.set-cat:not(.set-all)', 10);
+    await count('.set-cat:not(.set-all)', 11);
     for (const id of ['accounts', 'game', 'java', 'sound', 'files', 'look', 'backup', 'disk', 'updates', 'about']) {
       await page.evaluate((cat) => window.HS.settingsUi.show(cat), id);
       await count('.settings > .card:not([hidden])', 1);

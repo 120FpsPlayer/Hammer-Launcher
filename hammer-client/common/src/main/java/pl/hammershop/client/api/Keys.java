@@ -22,6 +22,7 @@ public enum Keys {
     REACTIONS("reactions", 90), // Z – the reactions over the head (free in vanilla and in Hammer)
     CHAT("chat", 78), // N – the chat with friends (free in vanilla and in Hammer)
     PING("ping", 88), // X – a ping where one looks: a tap „tutaj”, holding it the wheel (creative's hotbars aside, free in vanilla)
+    CLIP("clip", 297), // F8 – „Klipy”: the last seconds as a video (free in vanilla)
     SPRAY("spray", 86); // V – graffiti: a tap sprays, holding it opens the picker (free in vanilla and in Hammer)
 
     public final String id;

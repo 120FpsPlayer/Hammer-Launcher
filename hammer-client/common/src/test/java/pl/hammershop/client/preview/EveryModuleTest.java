@@ -308,6 +308,7 @@ class EveryModuleTest {
         e.put("jumpring", () -> FxHub.jumpRing() != null);
         e.put("dissolve", () -> FxHub.dissolve() != null);
         e.put("neongrid", () -> FxHub.grid() != null);
+        e.put("clips", () -> Modules.clips.enabled());
         e.put("colorsaturation", () -> pl.hammershop.client.core.ColorGrade.saturation() != 100);
         e.put("colorfilter", () -> FxHub.colorFilter() != null && FxHub.colorFilter().effect() != null);
         e.put("turbo", Glass::saving);

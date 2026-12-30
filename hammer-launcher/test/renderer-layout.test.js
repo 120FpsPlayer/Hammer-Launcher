@@ -521,7 +521,7 @@ ui('Szukaj finds every setting that Ustawienia shows, and the sheet with the sho
       );
     });
     assert.deepEqual(lost, []);
-    assert.equal(await page.evaluate(() => new Set(HS.settingsUi.index().map((s) => s.cat)).size), 10);
+    assert.equal(await page.evaluate(() => new Set(HS.settingsUi.index().map((s) => s.cat)).size), 11);
 
     // „?” – not while typing
     await page.locator('.set-search input').click();
@@ -668,11 +668,11 @@ ui('the instance’s page keeps up: a running game shows „Zatrzymaj grę”, t
 });
 
 /* ── Ustawienia ── */
-ui('Ustawienia: ten categories on the left, one card at a time, remembered; the search finds rows in every category and Esc gives the page back', async () => {
+ui('Ustawienia: eleven categories on the left, one card at a time, remembered; the search finds rows in every category and Esc gives the page back', async () => {
   await withLauncher({}, async ({ page, nav, until }) => {
     await nav('Ustawienia');
     const cats = await page.evaluate(() => [...document.querySelectorAll('.set-cat:not(.set-all)')].map((c) => c.textContent));
-    assert.deepEqual(cats, ['Konta Microsoft', 'Gra', 'Java i pamięć', 'Dźwięk i powiadomienia', 'Pobieranie i pliki', 'Wygląd', 'Kopie światów i chmura', 'Miejsce na dysku', 'Aktualizacje launchera', 'O launcherze']);
+    assert.deepEqual(cats, ['Konta Microsoft', 'Gra', 'Klipy z gry', 'Java i pamięć', 'Dźwięk i powiadomienia', 'Pobieranie i pliki', 'Wygląd', 'Kopie światów i chmura', 'Miejsce na dysku', 'Aktualizacje launchera', 'O launcherze']);
     const shown = () => page.evaluate(() => [...document.querySelectorAll('.settings > .card:not([hidden]) .card-head h2')].map((x) => x.firstChild.textContent.trim()));
     assert.deepEqual(await shown(), ['Konta Microsoft']);
     // every category has its card, and only that one
@@ -763,6 +763,50 @@ ui('Ustawienia keeps every setting under the name it is stored by: the switches 
     const saved = await until(() => window.__saved.length >= 4 && window.__saved);
     // (the keys of the version before the categories: „Pełny ekran” lives inside `resolution`)
     assert.deepEqual([...new Set(saved)].sort(), ['closeOnExit', 'modUpdateCheck', 'resolution', 'uiSounds']);
+  });
+});
+
+ui('Klipy z gry: off until switched on; Galeria → „Klipy” shows the videos, one opens, plays, goes to the trash – and a new one appears by itself', async () => {
+  const film = require('node:url').pathToFileURL(path.join(__dirname, 'fixtures', 'klip.webm')).href;
+  await withLauncher({ patch: `window.__clips = [1, 2, 3].map((n) => ({ file: 'Hammer 2026-12-30 18.0' + n + '.00.mp4', url: ${JSON.stringify(film)}, size: 30e6 + n, takenAt: Date.now() - n * 60000 }));` }, async ({ page, nav, until }) => {
+    const settings = () => page.evaluate(async () => (await window.hs.settings.get()).clips);
+    // Ustawienia → „Klipy z gry”: one switch, the rest only once it is on
+    await page.evaluate(() => HS.settingsUi.show('clips'));
+    const card = page.locator('.clip-card');
+    await card.waitFor();
+    assert.equal(await card.locator('.set-row').count(), 1);
+    await card.locator('input[type=checkbox]').first().evaluate((e) => e.click());
+    await until(() => document.querySelectorAll('.clip-card .set-row').length === 5);
+    await card.locator('select').first().selectOption('60');
+    await card.locator('select').nth(1).selectOption('light');
+    await until(async () => (await window.hs.settings.get()).clips.quality === 'light');
+    assert.deepEqual(await settings(), { on: true, seconds: 60, quality: 'light', sound: true });
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/klipy-ustawienia.png` });
+    // Galeria → Klipy
+    await card.getByText('Zobacz klipy').click();
+    await until(() => document.querySelectorAll('.shot.clip').length === 3);
+    await until(() => [...document.querySelectorAll('.clip-time')].every((t) => t.textContent === '0:02'));
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/klipy-galeria.png` });
+    await page.locator('.shot.clip').first().click();
+    await until(() => document.querySelector('.clip-box video')?.readyState >= 2);
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/klipy-podglad.png` });
+    await page.locator('.clip-box').getByText('Pokaż w folderze').click();
+    await until(() => window.__clipShown === 'Hammer 2026-12-30 18.01.00.mp4');
+    await page.locator('.clip-box').getByText('Usuń').click();
+    await page.locator('#modal-root .overlay').getByRole('button', { name: 'Usuń' }).click();
+    await until(() => document.querySelectorAll('.shot.clip').length === 2);
+    await page.keyboard.press('Escape');
+    await until(() => !document.querySelector('.clip-box'));
+    // one more saved in the game while the page is open
+    await page.evaluate(() => {
+      window.__clips = [{ ...window.__clips[0], file: 'Hammer 2026-12-30 19.00.00.mp4', takenAt: Date.now() }, ...window.__clips];
+      window.__emit('clips:new', { file: 'x', seconds: 30, why: 'key' });
+    });
+    await until(() => document.querySelectorAll('.shot.clip').length === 3);
+    // back to the screenshots, and an instance's own pictures always open there
+    await page.getByRole('button', { name: 'Zrzuty' }).last().click();
+    await until(() => document.querySelectorAll('.shot:not(.clip)').length > 0 && !document.querySelector('.shot.clip'));
+    await nav('Graj');
   });
 });
 

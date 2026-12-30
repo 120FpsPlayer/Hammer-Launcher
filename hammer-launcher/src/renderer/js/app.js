@@ -391,6 +391,8 @@
     state.settings = await api.settings.get().catch(() => state.settings);
     bus.emit('settings', state.settings);
   });
+  // a clip saved in the game: an open Galeria shows it
+  api.on('clips:new', () => bus.emit('clips'));
   api.on('codes:changed', () => {
     bus.emit('looks');
     bus.emit('codes');

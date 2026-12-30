@@ -11,6 +11,7 @@ const { idsOf } = require('./cosmetics');
 const { cleanEffects } = require('./gameeffects');
 const { cleanAt: cleanLookAt } = require('./gamelook');
 const { cleanMenus } = require('./gamemenus');
+const { DEFAULTS: CLIP_DEFAULTS, cleanClips } = require('./clips');
 /** Dodatki na postać: the wings, hats and pets that exist (cosmetics.json). */
 const WINGS = idsOf('wings');
 const HATS = idsOf('hat');
@@ -36,6 +37,7 @@ const DEFAULT_SETTINGS = Object.freeze({
   showSnapshots: false,
   discordRpc: true,
   musicInGame: true, // „Muzyka w grze”: the song that plays on the computer for Hammer Client's „Co teraz gra” (nowplaying.js)
+  clips: CLIP_DEFAULTS, // „Klipy z gry”: { on, seconds, quality, sound } – off until the player switches it on (clips.js)
   specialServers: true, // „Serwer specjalny na liście”: a partner's special server is added once to the game's server list (specialservers.js)
   medalTipShown: false, // Medal's own Discord status: where to turn it off was said once (medal.js)
   gpuPreference: true, // Windows: ask for the faster graphics card for Java (laptops with two GPUs)
@@ -218,6 +220,7 @@ function sanitize(patch, base = DEFAULT_SETTINGS) {
   if (typeof patch.cosmeticTrail === 'string' && (!patch.cosmeticTrail || TRAILS.has(patch.cosmeticTrail))) out.cosmeticTrail = patch.cosmeticTrail;
   for (const [key, ids] of Object.entries(ITEM_SKINS)) if (typeof patch[key] === 'string' && (!patch[key] || ids.has(patch[key]))) out[key] = patch[key];
   if (patch.gameEffects && typeof patch.gameEffects === 'object') out.gameEffects = cleanEffects(patch.gameEffects);
+  if (patch.clips && typeof patch.clips === 'object') out.clips = cleanClips({ ...out.clips, ...patch.clips });
   if ('gameMenus' in patch) out.gameMenus = cleanMenus(patch.gameMenus);
   if (patch.gameLookAt && typeof patch.gameLookAt === 'object') out.gameLookAt = cleanLookAt(patch.gameLookAt);
   if ('cosmeticHalo' in patch) out.cosmeticHalo = Boolean(patch.cosmeticHalo);

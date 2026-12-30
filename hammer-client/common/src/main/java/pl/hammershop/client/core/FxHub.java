@@ -130,6 +130,7 @@ public final class FxHub {
         MINE[mineNext] = id;
         MINE_AT[mineNext] = now;
         mineNext = (mineNext + 1) % MINE.length;
+        if (player) Clips.event("kill");
         FxModules.KillEffects m = kills();
         if (m == null || !m.counts(player)) return;
         int[] c = FxScenes.colors(player ? "player" : type);

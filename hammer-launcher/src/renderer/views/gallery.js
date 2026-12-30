@@ -7,6 +7,7 @@
   const { api, h, clear, icon, fmt, bus, state, attempt } = HS;
 
   let openFilter = null; // HS.openGallery(instanceId): the instance the next visit shows
+  let half = 'shots'; // Zrzuty | Klipy (views/clips.js) – as it was left
   let shareInfo = null; // { available, hours, service, ask } – asked once per visit of the tab
 
   const hoursText = (n) => `${n} ${fmt.plural(n, 'godzinie', 'godzinach', 'godzinach')}`;
@@ -244,6 +245,7 @@
     const grid = h('div');
     const count = h('span.dim', { style: { whiteSpace: 'nowrap' } });
     const sel = h('select.select.gallery-pick', { 'aria-label': 'Instancja', style: { width: 'auto', minWidth: '220px', maxWidth: '300px' }, onchange: (e) => ((filter = e.target.value), (shown = 60), load()) });
+    const clips = HS.clipsUi.mount(grid, count);
     const drawSel = () =>
       clear(
         sel,
@@ -286,11 +288,20 @@
       } catch (err) {
         failed = err?.message ?? String(err);
       }
-      if (mine !== asked) return; // („Wszystkie instancje” takes longer than one: its answer must not lie under that one's name)
+      if (mine !== asked || half !== 'shots') return; // („Wszystkie instancje” takes longer than one: its answer must not lie under that one's name)
       shots = found;
       error = failed;
       draw();
     }
+
+    const mineBtn = h('button.btn.icon', { type: 'button', title: 'Moje zrzuty w galerii', 'aria-label': 'Moje zrzuty w galerii', onclick: (e) => mineDialog(e.currentTarget) }, icon('images'));
+    /** The half that is picked: the screenshots, or the clips (which belong to no instance). */
+    const open = () => {
+      const shot = half === 'shots';
+      mineBtn.hidden = sel.hidden = !shot;
+      asked += 1;
+      return shot ? load() : clips.load();
+    };
 
     clear(
       root,
@@ -299,21 +310,33 @@
         HS.pageHead({
           icon: 'image',
           title: 'Galeria',
-          text: 'Twoje zrzuty ekranu ze wszystkich instancji. Kliknij, aby powiększyć, edytować, skopiować albo usunąć.',
-          actions: [count, h('button.btn.icon', { type: 'button', title: 'Moje zrzuty w galerii', 'aria-label': 'Moje zrzuty w galerii', onclick: (e) => mineDialog(e.currentTarget) }, icon('images')), sel, h('button.btn.icon', { title: 'Odśwież', 'aria-label': 'Odśwież', onclick: load }, icon('refresh'))],
+          text: 'Twoje zrzuty ekranu i klipy z gry. Kliknij, aby powiększyć, edytować, skopiować albo usunąć.',
+          actions: [
+            count,
+            HS.seg([{ value: 'shots', label: 'Zrzuty', icon: 'image' }, { value: 'clips', label: 'Klipy', icon: 'video' }], half, (v) => ((half = v), open())),
+            mineBtn,
+            sel,
+            h('button.btn.icon', { title: 'Odśwież', 'aria-label': 'Odśwież', onclick: () => open() }, icon('refresh')),
+          ],
         }),
         grid,
       ),
     );
     drawSel();
-    load();
-    const off = bus.calm('instances', drawSel);
-    return off;
+    open();
+    const offs = [bus.calm('instances', drawSel), bus.calm('clips', () => half === 'clips' && clips.load())];
+    return () => offs.forEach((f) => f());
   }
 
   /** Opens the Galeria tab showing the screenshots of one instance. */
   HS.openGallery = (instanceId) => {
     openFilter = instanceId ?? null;
+    half = 'shots';
+    HS.go('gallery');
+  };
+  /** …and showing the clips. */
+  HS.openClips = () => {
+    half = 'clips';
     HS.go('gallery');
   };
   /** The next drawing of the page shows one instance only (the instance's own page draws Galeria inside itself). */

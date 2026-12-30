@@ -73,6 +73,7 @@ public final class Stats {
             deaths++;
             pl.hammershop.client.Hammer.session().died();
             Waypoints.died(g);
+            Clips.event("death");
         } else if (!alive && nowAlive) {
             var point = pl.hammershop.client.module.Modules.deathPoint;
             if (point != null && point.enabled()) point.respawned(p);

@@ -93,6 +93,8 @@ const api = {
     read: (id, file) => call('gallery:read', id, file),
     saveEdit: (id, file, bytes) => call('gallery:save-edit', id, file, bytes),
   },
+  // „Klipy z gry”: [{ file, url, size, takenAt }] of Filmy → Hammer Klipy
+  clips: { list: () => call('clips:list'), status: () => call('clips:status'), show: (file) => call('clips:show', file), play: (file) => call('clips:play', file), remove: (file) => call('clips:remove', file), folder: () => call('clips:folder') },
   benchmark: { info: (id) => call('benchmark:info', id), start: (id, opts) => call('benchmark:start', id, opts), running: () => call('benchmark:running') },
   power: { info: () => call('power:info') },
   play: { summary: () => call('play:summary'), dismiss: () => call('play:dismiss') },

@@ -63,6 +63,7 @@ public final class Modules {
     public static Visuals.Hitboxes hitboxes;
     public static pl.hammershop.client.module.feature.TntTimer tntTimer;
     public static pl.hammershop.client.module.feature.PingModule pings;
+    public static pl.hammershop.client.module.feature.ClipsModule clips;
     public static pl.hammershop.client.module.feature.SkyModule sky;
     public static pl.hammershop.client.module.feature.Effects.LandingWave landingWave;
     public static pl.hammershop.client.module.feature.Effects.Ambience ambience;
@@ -217,6 +218,7 @@ public final class Modules {
         itemPhysics = null;
         motionBlur = null;
         saturation = null;
+        clips = null;
         glintColor = null;
         styleForge = null;
         sounds = null;
@@ -302,6 +304,7 @@ public final class Modules {
         if (p.supports(Feature.GRAFFITI)) add(graffiti = new pl.hammershop.client.module.feature.GraffitiModule());
         if (p.supports(Feature.ENTRANCES)) add(entrance = new pl.hammershop.client.module.feature.EntranceModule());
         add(pings = new pl.hammershop.client.module.feature.PingModule());
+        add(clips = new pl.hammershop.client.module.feature.ClipsModule());
         add(new Tweaks.ToggleSprint());
         add(autoSprint = new Tweaks.AutoSprint());
         add(autoWalk = new Tweaks.AutoWalk());

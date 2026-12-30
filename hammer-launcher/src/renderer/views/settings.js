@@ -475,6 +475,7 @@
       words: 'okno gry game',
       rows: [['Wygląd menu w grze', 'customowy klasyczny hud ekran serwery ustawienia esc vanilla menu'], ['Rozdzielczość okna', 'rozmiar szerokosc wysokosc'], ['Pełny ekran', 'fullscreen'], ['Po uruchomieniu gry', 'ukryj zasobnik minimalizuj'], ['Zamknij launcher po wyjściu z gry'], ['Wersje snapshot', 'testowe wersje'], ['Muzyka w grze', 'spotify youtube piosenka tekst karaoke co teraz gra'], ['Serwer specjalny na liście', 'partner serwery multiplayer lista'], ['Status w Discordzie', 'rich presence rpc'], ['Tryb laptopa', 'bateria laptop'], ['Moc trybu laptopa', 'bateria oszczedzanie'], ['Podsumowanie po grze', 'sesja czas gry']],
     },
+    { id: 'clips', icon: 'video', title: 'Klipy z gry', words: 'klip film wideo nagrywanie replay clip f8 tiktok', rows: [['Nagrywaj klipy', 'klip film wideo replay f8 dlugosc jakosc 1080p 720p dzwiek discord']] },
     { id: 'java', icon: 'java', title: 'Java i pamięć', words: 'ram jvm', rows: [['Domyślna pamięć RAM', 'ram pamiec'], ['Domyślne flagi Javy', 'g1gc zgc jvm'], ['Własne argumenty Javy', 'jvm args'], ['Własna Java', 'sciezka java path']] },
     { id: 'sound', icon: 'volume', title: 'Dźwięk i powiadomienia', words: 'muzyka glosnosc sound', rows: [['Muzyka w launcherze'], ['Głośność muzyki'], ['Dźwięki przycisków', 'klikniecia'], ['Znajomy wszedł do gry', 'powiadomienie okienko'], ['Prezent od Hammer Launchera', 'powiadomienie okienko mlotki'], ['Nowa wiadomość na czacie', 'czat powiadomienie wycisz'], ['Pokazuj treść wiadomości', 'czat powiadomienie streamer']] },
     { id: 'files', icon: 'download', title: 'Pobieranie i pliki', words: 'folder dysk download', rows: [['Równoległe pobierania', 'szybkosc pobierania'], ['Sprawdzaj aktualizacje modów w tle'], ['Folder launchera', 'gdzie sa pliki'], ['Pytaj przed udostępnieniem zrzutu ekranu', 'link galeria']] },
@@ -550,6 +551,7 @@
     const jvmArgs = h('textarea.input', { rows: 2, value: s().customJvmArgs ?? '', placeholder: 'np. -XX:+UseLargePages', onchange: (e) => set({ customJvmArgs: e.target.value }) });
 
     const menus = gameMenus();
+    const clips = HS.clipsUi.card(row);
     const gameCard = h(
       'section.card',
       h('div.card-head', icon('monitor'), h('h2', 'Gra')),
@@ -602,7 +604,7 @@
     );
 
     /* The categories: one card each, picked from the list on the left – or found with the search field. */
-    const cards = { accounts: acc.el, game: gameCard, java: javaCard, sound: sound.el, files: filesCard, look: look.el, backup: plusCard(), disk: disk.el, updates: updates.el, about: aboutCard };
+    const cards = { accounts: acc.el, game: gameCard, clips: clips.el, java: javaCard, sound: sound.el, files: filesCard, look: look.el, backup: plusCard(), disk: disk.el, updates: updates.el, about: aboutCard };
     for (const [id, el] of Object.entries(cards)) el.dataset.cat = id;
     // ('all' = „Wszystkie naraz”: every card one under another, the page as it was before the categories)
     let cat = HS.remember('settings.cat') === 'all' || CATS.some((c) => c.id === HS.remember('settings.cat')) ? HS.remember('settings.cat') : CATS[0].id;

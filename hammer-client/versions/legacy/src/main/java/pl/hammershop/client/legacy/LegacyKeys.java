@@ -24,6 +24,7 @@ final class LegacyKeys {
             case TODO -> Keyboard.KEY_K;
             case CHAT -> Keyboard.KEY_N;
             case PING -> Keyboard.KEY_X;
+            case CLIP -> Keyboard.KEY_F8;
             case DUO -> Keyboard.KEY_U;
             case REACTIONS -> Keyboard.KEY_Z;
             default -> Keyboard.KEY_NONE;

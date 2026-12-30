@@ -8,7 +8,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { execFile } = require('node:child_process');
-const { app, BrowserWindow, ipcMain, shell, safeStorage, dialog, Menu, Tray, nativeImage, utilityProcess, clipboard, ClipboardItem, Notification, screen, powerMonitor, powerSaveBlocker } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, safeStorage, dialog, Menu, Tray, nativeImage, utilityProcess, clipboard, ClipboardItem, Notification, screen, powerMonitor, powerSaveBlocker, desktopCapturer } = require('electron');
 const { loadConfig } = require('./config');
 const { defaultRoot } = require('./paths');
 const { findDownloadKey } = require('./referral');
@@ -33,6 +33,7 @@ const { keepZoom, startSize, leastSize } = require('./uizoom');
 const { staysHidden } = require('./windowlife');
 const { roots: importRoots } = require('./otherclients');
 const { createOverlayNotes } = require('./overlaynote');
+const { createRecorder } = require('./recorder');
 const { plan: planGifts } = require('./giftnotice');
 const { freeName } = require('./fsutil');
 
@@ -747,6 +748,9 @@ if (!app.requestSingleInstanceLock()) {
       // „Co teraz gra” in the game (nowplaying.js): Windows' media session, read in a process of its own – and its cover.
       mediaSource: createMediaSource({ fork: (...a) => utilityProcess.fork(...a) }),
       squarePicture: (data) => squarePicture(nativeImage, data),
+      // „Klipy z gry”: a hidden window that records only the game's own window (recorder.js), and the folder of the videos.
+      recorder: createRecorder({ BrowserWindow, ipcMain, desktopCapturer, page: path.join(__dirname, '..', 'renderer', 'recorder.html'), preload: path.join(__dirname, '..', 'recorder-preload.js') }),
+      clipsDir: () => path.join(app.getPath('videos'), 'Hammer Klipy'),
       // Tło menu w grze: any picture → PNG that fits the given size, proportions kept (Hammer Client takes 1920×1080).
       convertImage: (data, { maxWidth, maxHeight, format = 'png', quality = 88 }) => {
         const image = nativeImage.createFromBuffer(data);
@@ -985,6 +989,22 @@ if (!app.requestSingleInstanceLock()) {
     // „Udostępnij link”: the upload to the configured host happens here, and only after the player's yes.
     handle('gallery:share-info', () => s().gallery.shareInfo());
     handle('gallery:share', (id, file, opts) => s().gallery.share(id, file, { agreed: opts?.agreed === true, remember: opts?.remember === true }));
+
+    // „Klipy z gry”: the videos of Filmy → Hammer Klipy.
+    handle('clips:list', () => s().clips.list());
+    handle('clips:status', () => s().clips.status());
+    handle('clips:show', (file) => shell.showItemInFolder(s().clips.file(str(file))));
+    handle('clips:play', async (file) => {
+      const problem = await shell.openPath(s().clips.file(str(file)));
+      if (problem) throw new Error('Windows nie ma programu, który otwiera filmy MP4.');
+      return true;
+    });
+    handle('clips:remove', (file) => s().clips.remove(str(file)));
+    handle('clips:folder', () => {
+      const dir = s().clips.folder();
+      fs.mkdirSync(dir, { recursive: true });
+      return shell.openPath(dir);
+    });
 
     // Test FPS, the summary after a game, and mod updates with their restore points.
     handle('benchmark:info', (id) => s().benchmark.info(id));

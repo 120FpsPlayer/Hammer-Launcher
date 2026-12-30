@@ -41,6 +41,7 @@ const gameEffects = require('./gameeffects');
 const gameLook = require('./gamelook');
 const gameMenus = require('./gamemenus');
 const { createNowPlaying } = require('./nowplaying');
+const { createClips, listClips, clipPath } = require('./clips');
 const { createLyrics } = require('./lyrics');
 const serverList = require('./servers');
 const worldSaves = require('./worlds');
@@ -118,9 +119,10 @@ const { createDispatcher } = require('./installer');
  * `openUrl(url)` opens an https address in the system browser (main.js) – the payment page of a pack of młotki.
  * `mediaSource` reads the song that plays on the computer (mediasource.js) and `squarePicture(bytes)` makes its cover a
  * square PNG – „Co teraz gra” in the game; without them the game hears nothing about music.
+ * recorder (recorder.js – a hidden window) + clipsDir(): „Klipy z gry”; without them nothing is recorded.
  * `hostParts` replaces pieces of „Mój serwer” in the tests (host.js, playit.js).
  */
-function createServices({ root, config, accounts, emit = () => {}, fetchFn = (...a) => fetch(...a), presence = null, gpuInfo = () => null, display = () => null, launchFn, clientDir = null, clientJar = null, trash = null, versionsApi = versions, officialDir = null, pickFile = null, saveFile = null, convertImage = null, copyImage = null, capes = loadCapes(), now = () => Date.now(), prepareFn = prepareInstance, t = (text) => text, gameLanguage = () => 'pl_pl', appVersion = APP_VERSION, updater = null, updateSupport = { supported: false, reason: 'dev' }, updateLog = () => {}, downloadKey = () => null, medalRunning = async () => false, onBattery = () => false, importPlaces = null, openUrl = null, powerRun = null, powerPlatform = process.platform, pingFn = ping, mediaSource = null, squarePicture = null, hostParts = {}, giftsSpread = 30_000 }) {
+function createServices({ root, config, accounts, emit = () => {}, fetchFn = (...a) => fetch(...a), presence = null, gpuInfo = () => null, display = () => null, launchFn, clientDir = null, clientJar = null, trash = null, versionsApi = versions, officialDir = null, pickFile = null, saveFile = null, convertImage = null, copyImage = null, capes = loadCapes(), now = () => Date.now(), prepareFn = prepareInstance, t = (text) => text, gameLanguage = () => 'pl_pl', appVersion = APP_VERSION, updater = null, updateSupport = { supported: false, reason: 'dev' }, updateLog = () => {}, downloadKey = () => null, medalRunning = async () => false, onBattery = () => false, importPlaces = null, openUrl = null, powerRun = null, powerPlatform = process.platform, pingFn = ping, mediaSource = null, squarePicture = null, recorder = null, clipsDir = null, hostParts = {}, giftsSpread = 30_000 }) {
   const paths = createPaths(root);
   fs.mkdirSync(paths.instances, { recursive: true });
   // A launcher that has been used before (it has its settings) – told apart from a fresh install for „Co nowego”.
@@ -368,6 +370,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     return null;
   }
   let music = null; // „Co teraz gra” (nowplaying.js) – made below
+  let clipper = null; // „Klipy z gry” (clips.js) – made below
   /** The settings with the Hammer+ gate in front: a change that switches a paid feature on needs Hammer+ (or a code). */
   const settings = {
     get: store.get,
@@ -409,6 +412,8 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       if (Boolean(saved.powerPlan) !== Boolean(before.powerPlan)) (saved.powerPlan ? powerUp() : powerDown());
       // „Muzyka w grze” switched: a running game shows or drops the song at once.
       if (saved.musicInGame !== before.musicInGame) music?.changed();
+      // „Klipy z gry”: on, off, longer, better – a game that runs is recorded so from now on.
+      if (JSON.stringify(saved.clips) !== JSON.stringify(before.clips)) clipper?.changed();
       if (JSON.stringify(saved.gameMenus) !== JSON.stringify(before.gameMenus)) lookToGames();
       return saved;
     },
@@ -673,6 +678,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       stopShare(e.instanceId);
       stopEffects(e.instanceId);
       music?.stopped(e.instanceId);
+      clipper?.stopped(e.instanceId);
     }
     if (e.state === 'running' || e.state === 'exited' || e.state === 'crashed') social.friends.beat();
   });
@@ -1258,6 +1264,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       if (clientActive) startShare(instance);
       if (clientActive) watchEffects(instance);
       if (clientActive) music?.started(instance.id, instance.dir);
+      if (clientActive) clipper?.started(instance.id, instance.dir, instance.mcVersion);
       if (joinAddress) {
         gameServers.set(instance.id, joinAddress);
         // The Jump List's „Dołącz” (shortcuts.js): the servers joined last.
@@ -3129,6 +3136,14 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     music = createNowPlaying({ source: mediaSource, square: squarePicture, enabled: () => settings.get().musicInGame !== false, now, lyrics: createLyrics({ cacheDir: path.join(paths.cache, 'lyrics'), fetchFn, version: appVersion ?? undefined }) });
   }
 
+  /*
+   * „Klipy z gry” (clips.js): while a game with Hammer Client runs and the switch is on, its last seconds are kept; a key in the
+   * game makes them a video in the player's Filmy → Hammer Klipy. The window hears of a new one (Galeria → Klipy).
+   */
+  if (recorder && clipsDir) {
+    clipper = createClips({ recorder, folder: clipsDir, settings: () => settings.get().clips, now, log: updateLog, onClip: (clip) => clip.file && emit('clips:new', { file: clip.name, seconds: clip.seconds, why: clip.why }) });
+  }
+
   /** A screenshot for Galeria graczy: made a JPEG of at most 2560×1440 (a PNG from a 4K screen is too big) and sent. */
   async function uploadPicture(instanceId, file, opts = {}) {
     let bytes = fs.readFileSync(screenshotPath(need(instanceId), file));
@@ -3405,6 +3420,17 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       shareInfo: () => screenShare.info(),
       /** Uploads one screenshot of an instance to the configured host: { url, hours, expiresAt }. Needs the player's yes. */
       share: (instanceId, file, opts) => screenShare.share(screenshotPath(need(instanceId), file), { agreed: opts?.agreed === true, remember: opts?.remember === true }),
+    },
+    /** „Klipy z gry”: the videos in the folder; removing one puts it into the system's trash. */
+    clips: {
+      list: () => (clipsDir ? listClips(clipsDir()) : []),
+      file: (file) => clipPath(clipsDir(), file),
+      folder: () => clipsDir(),
+      remove: async (file) => {
+        await trash(clipPath(clipsDir(), file));
+        return true;
+      },
+      status: () => ({ available: Boolean(clipper), ...clipper?.status() }),
     },
     /** Test FPS (Optymalizacja): the card's data, the start, and which instances are being measured right now. */
     benchmark: { info: benchmarkInfo, start: startBenchmark, running: () => [...benchRuns.keys()] },
