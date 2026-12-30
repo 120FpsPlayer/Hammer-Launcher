@@ -243,12 +243,14 @@ public final class CosmeticsLayer extends RenderLayer<AbstractClientPlayer, Play
         long now = System.currentTimeMillis();
         int dark = 0xD9000000 | mark.rim(now), pale = 0xFF000000 | mark.letters(now);
         RenderType under = lettersType(letters.texture(), Cosmetics.CLEAR), over = lettersType(letters.texture(), Cosmetics.LIT);
+        // (only the word on our side: where a letter reaches past the wing's edge, the back of the other one's looked out like a shadow)
+        int side = Poses.side(pose);
         //#if MC >= 1.21.9
-        out.submitCustomGeometry(pose, under, (p, vc) -> vertices(p, vc, letters.edge(), light, dark, true));
-        out.submitCustomGeometry(pose, over, (p, vc) -> vertices(p, vc, letters.quads(), FULL_BRIGHT, pale, true));
+        out.submitCustomGeometry(pose, under, (p, vc) -> vertices(p, vc, letters.edge(), light, dark, true, -1, side));
+        out.submitCustomGeometry(pose, over, (p, vc) -> vertices(p, vc, letters.quads(), FULL_BRIGHT, pale, true, -1, side));
         //#else
-        vertices(pose.last(), out.getBuffer(under), letters.edge(), light, dark, true);
-        vertices(pose.last(), out.getBuffer(over), letters.quads(), FULL_BRIGHT, pale, true);
+        vertices(pose.last(), out.getBuffer(under), letters.edge(), light, dark, true, -1, side);
+        vertices(pose.last(), out.getBuffer(over), letters.quads(), FULL_BRIGHT, pale, true, -1, side);
         //#endif
     }
 
@@ -293,6 +295,11 @@ public final class CosmeticsLayer extends RenderLayer<AbstractClientPlayer, Play
      * letters engraved on a sword were lit from below there, and grey.
      */
     static void vertices(PoseStack.Pose pose, VertexConsumer vc, float[] q, int light, int color, boolean lit, int up) {
+        vertices(pose, vc, q, light, color, lit, up, 0);
+    }
+
+    /** side: only the faces that look towards z (1) or away from it (-1); 0: all of them. */
+    static void vertices(PoseStack.Pose pose, VertexConsumer vc, float[] q, int light, int color, boolean lit, int up, int side) {
         //#if MC >= 1.19.3
         // the game's own way for its models: the four corners turned by hand (no object is made for any of them), the normal
         // once a face, and every vertex handed over whole
@@ -304,6 +311,7 @@ public final class CosmeticsLayer extends RenderLayer<AbstractClientPlayer, Play
         float alpha = (color >>> 24) / 255f, red = (color >> 16 & 255) / 255f, green = (color >> 8 & 255) / 255f, blue = (color & 255) / 255f;
         //#endif
         for (int f = 0; f + 4 * Cosmetics.STRIDE <= q.length; f += 4 * Cosmetics.STRIDE) {
+            if (side * q[f + 7] < 0) continue;
             float a = lit ? 0 : q[f + 5], b = lit ? up : q[f + 6], c = lit ? 0 : q[f + 7];
             float nx = n00 * a + n10 * b + n20 * c, ny = n01 * a + n11 * b + n21 * c, nz = n02 * a + n12 * b + n22 * c;
             float length = (float) Math.sqrt(nx * nx + ny * ny + nz * nz);
@@ -331,6 +339,7 @@ public final class CosmeticsLayer extends RenderLayer<AbstractClientPlayer, Play
         }
         //#else
         for (int i = 0; i < q.length; i += Cosmetics.STRIDE) {
+            if (side * q[i + 7] < 0) continue;
             Vtx.full(vc, pose, q[i], q[i + 1], q[i + 2], color, q[i + 3], q[i + 4], OverlayTexture.NO_OVERLAY, light,
                     lit ? 0 : q[i + 5], lit ? up : q[i + 6], lit ? 0 : q[i + 7]);
         }

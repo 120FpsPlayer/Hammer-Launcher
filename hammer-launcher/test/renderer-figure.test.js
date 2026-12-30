@@ -171,6 +171,44 @@ ui('what lies on top is the same in the launcher and in the game', async () => {
   await withFigure(async (page) => assert.deepEqual(await page.evaluate(() => HS.figure3d.LAYER), table));
 });
 
+ui('a word on the wings: every letter whole on one piece, and only the side that looks at us is drawn', async () => {
+  // (30 December: „KRUK” was cut where the pieces meet, and through the gaps of the mechanical wings the back of the other side's letters looked: „XRUX”)
+  await withFigure(async (page) => {
+    const seen = await page.evaluate(async () => {
+      await HS.figure3d.load();
+      const out = [];
+      for (const id of ['mech', 'dragon', 'angel', 'blackwings', 'butterfly', 'galaxy']) {
+        for (const text of ['KRUK', 'HammerGracz']) {
+          const bits = Object.values(HS.figure3d.wingWords(HS.figure3d.itemOf('wings', id), { text, at: null }, null));
+          const ends = bits[0].pic.ends.map((t) => 0.5 + bits[0].pic.part * (t - 0.5));
+          const strips = (face) => bits.filter((b) => b[face]).map((b) => { const u = [3, 11, 19, 27].map((i) => b[face][i]); return [Math.min(...u), Math.max(...u)]; });
+          // from behind and from the front: how many corners more than without the word
+          const corners = [];
+          for (const yaw of [Math.PI, 0]) for (const forge of [{ wings: { text } }, {}]) {
+            const view = HS.figure3d.mount(host(200, 260), { skin: { src: testSkin(), slim: false }, look: { wings: id, forge }, follow: false, still: true, shadow: 0, yaw });
+            await view.ready;
+            await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+            corners.push(HS.figure3d.debug().stages[0].corners);
+            view.stop();
+          }
+          out.push({ id, text, ends, behind: strips(1), front: strips(-1), more: [corners[0] - corners[1], corners[2] - corners[3]] });
+        }
+      }
+      return out;
+    });
+    for (const { id, text, ends, behind, front, more } of seen) {
+      assert.equal(ends.length, text.length + 1);
+      for (const strips of [behind, front]) {
+        const near = (u) => ends.some((e) => Math.abs(e - u) < 0.017);
+        assert.ok(strips.every(([a, b]) => near(a) && near(b)), `${id} „${text}”: a strip begins and ends between two letters ${JSON.stringify(strips)}`);
+        // (both wings: the whole word twice)
+        assert.ok(Math.abs(strips.reduce((sum, [a, b]) => sum + b - a, 0) - 2 * (ends.at(-1) - ends[0])) < 0.031 * strips.length, `${id} „${text}”: nothing lost, nothing twice`);
+      }
+      assert.deepEqual(more, [behind.length * 6, front.length * 6], `${id} „${text}”: one side at a time`);
+    }
+  });
+});
+
 ui('every item lies in the hand inside its picture, and alone it fills the window „Gdzie ma być napis?” from the middle', async () => {
   await withFigure(async (page) => {
     const seen = await page.evaluate(async () => {

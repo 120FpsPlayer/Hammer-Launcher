@@ -100,6 +100,21 @@ public final class Poses {
         //#endif
     }
 
+    /**
+     * On which side of this space's xy-plane the viewer is: 1 where z grows, -1 where it falls – 0 on a figure in a window (scaled
+     * up many times), where the camera does not stand at the beginning of the outer space.
+     */
+    public static int side(PoseStack pose) {
+        //#if MC >= 1.19.3
+        org.joml.Matrix4f m = pose.last().pose();
+        float x = m.m20(), y = m.m21(), z = m.m22(), away = x * m.m30() + y * m.m31() + z * m.m32();
+        //#else
+        pl.hammershop.client.fabric.mixin.MatrixAccessor a = (pl.hammershop.client.fabric.mixin.MatrixAccessor) (Object) pose.last().pose();
+        float x = a.hammer$m02(), y = a.hammer$m12(), z = a.hammer$m22(), away = x * a.hammer$m03() + y * a.hammer$m13() + z * a.hammer$m23();
+        //#endif
+        return x * x + y * y + z * z > 64 ? 0 : away < 0 ? 1 : -1;
+    }
+
     /** Turns around the vertical axis. */
     public static void rotateY(PoseStack pose, float radians) {
         //#if MC >= 1.19.3

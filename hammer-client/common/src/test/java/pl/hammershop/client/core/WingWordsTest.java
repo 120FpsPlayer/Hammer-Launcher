@@ -87,24 +87,35 @@ class WingWordsTest {
     }
 
     @Test
-    void aLetterOverAJointIsCutInTwoThatMeet() {
-        Cosmetics.Item angel = Cosmetics.item(Cosmetics.WINGS, "angel");
-        ItemMesh.Letters[] words = WingWords.of(angel, new Forge.Word("MMMMMMMM", null), null);
-        int with = 0;
-        for (int i = 0; i < words.length; i++) {
-            if (words[i] == null) continue;
-            with++;
-            Cosmetics.Part p = angel.parts.get(i);
-            // nothing of a bit reaches back before its own piece
-            if (p.anim == Cosmetics.Anim.FOLD_LEFT) for (int o = 0; o < words[i].quads().length; o += Cosmetics.STRIDE) assertTrue(words[i].quads()[o] > -1e-4f);
-            assertEquals(words[i].quads().length * 4, words[i].edge().length, "a dark edge four times round");
+    void everyLetterIsWholeAndMovesWithOnePiece() {
+        for (Cosmetics.Item item : wings()) {
+            for (String text : new String[] {"KRUK", "MMMMMMMM", "GG", "HammerGracz"}) {
+                ItemMesh.Letters[] words = WingWords.of(item, new Forge.Word(text, null), null);
+                int letters = 0;
+                java.util.Set<Float> wide = new java.util.TreeSet<>();
+                for (ItemMesh.Letters l : words) {
+                    if (l == null) continue;
+                    float[] q = l.quads();
+                    letters += q.length / (4 * Cosmetics.STRIDE);
+                    for (int o = 0; o < q.length; o += 4 * Cosmetics.STRIDE) wide.add(Math.round(Math.abs(q[o + Cosmetics.STRIDE] - q[o]) * 1e4f) / 1e4f);
+                    assertEquals(q.length * 4, l.edge().length, "a dark edge four times round");
+                }
+                assertEquals(text.length() * 4, letters, item.id + " „" + text + "”: on both wings, from both sides, once each");
+                assertEquals(text.chars().distinct().count(), wide.size(), item.id + " „" + text + "”: the same letter is as wide wherever it stands");
+            }
         }
-        assertTrue(with >= 6, "on three pieces of each wing at least: " + with);
-        float total = 0;
-        for (ItemMesh.Letters l : words) if (l != null) for (int o = 0; o < l.quads().length; o += 4 * Cosmetics.STRIDE) total += Math.abs(l.quads()[o + Cosmetics.STRIDE] - l.quads()[o]);
-        ItemMesh.Letters[] one = WingWords.of(angel, new Forge.Word("M", null), null);
-        float single = 0;
-        for (ItemMesh.Letters l : one) if (l != null) for (int o = 0; o < l.quads().length; o += 4 * Cosmetics.STRIDE) single += Math.abs(l.quads()[o + Cosmetics.STRIDE] - l.quads()[o]);
-        assertTrue(total > single * 3, "nothing gets lost at the joints: " + total + " " + single);
+        // a long word goes over the joints: on three pieces of each wing at least, and the letters keep their order
+        ItemMesh.Letters[] words = WingWords.of(Cosmetics.item(Cosmetics.WINGS, "angel"), new Forge.Word("MMMMMMMM", null), null);
+        assertTrue(java.util.Arrays.stream(words).filter(java.util.Objects::nonNull).count() >= 6);
+        List<float[]> all = corners(Cosmetics.item(Cosmetics.WINGS, "angel"), words, 1);
+        List<Float> middles = new ArrayList<>();
+        for (int i = 0; i < all.size(); i += 4) if (all.get(i)[4] > 0) middles.add((all.get(i)[0] + all.get(i + 1)[0]) / 2);
+        middles.sort(null);
+        float least = 99, most = 0;
+        for (int i = 1; i < middles.size(); i++) {
+            least = Math.min(least, middles.get(i) - middles.get(i - 1));
+            most = Math.max(most, middles.get(i) - middles.get(i - 1));
+        }
+        assertTrue(least > 1 && most > least + 0.05f && most < least * 1.2f, "one step after another, a little more over a joint: " + least + " " + most);
     }
 }

@@ -976,7 +976,10 @@
     g.strokeText(text, 0, 2 + down);
     g.fillStyle = '#fff';
     g.fillText(text, 0, down);
-    return keep(words, key, { canvas, part: Math.min(1, (wide * k + 26) / 512), smooth: true }, 32);
+    const part = Math.min(1, (wide * k + 26) / 512);
+    // where each letter begins and ends in the strip that is laid on a thing (0 … 1)
+    const ends = [...text].map((_, i) => 0.5 + ((g.measureText(text.slice(0, i + 1)).width - wide / 2) * k) / 512 / part);
+    return keep(words, key, { canvas, part, ends: [0, ...ends.slice(0, -1), 1], smooth: true }, 32);
   }
 
   /* ───────────── what a figure wears, ready to draw ───────────── */
@@ -1257,7 +1260,13 @@
         if (!partMatrix(one.item, i, one.slot === 'pet' ? movePet : move, lift, tmp)) return;
         const alpha = Math.min(1, scratch[7]);
         M.mul(tmp2, matrixOf(p.bone), tmp);
-        for (const bit of bits) if (bit[i]) soft.push([bit[i].pic, bit[i].quads, Float32Array.from(tmp2), { ...ink, lit: true }, 'soft', layer]);
+        for (const bit of bits) {
+          if (!bit[i]) continue;
+          // (only the word on our side: where a wing has a gap or a letter reaches past its edge, the back of the other one's looked through)
+          const [x, y, z] = [tmp2[8], tmp2[9], tmp2[10]];
+          const side = !st.eye ? 0 : x * (st.eye[0] - tmp2[12]) + y * (st.eye[1] - tmp2[13]) + z * (st.eye[2] - tmp2[14]) > 0 ? 1 : -1;
+          for (const face of [1, -1]) if (side * face >= 0 && bit[i][face]) soft.push([bit[i].pic, bit[i][face], Float32Array.from(tmp2), { ...ink, lit: true }, 'soft', layer]);
+        }
         if (!p.quads.length) return;
         const way = wayOf(p);
         const bright = way === 'lit' || way === 'soft';
@@ -1421,7 +1430,9 @@
 
   /**
    * A word on a pair of wings (the mod's core/WingWords): the whole of it on each wing, right way round from behind and from the
-   * front, cut where the wing's pieces meet – every bit moves with its own piece. → { part's index: { pic, quads } }
+   * front. A wing beats in pieces: every letter moves with the piece its middle lies on, whole – cut at the joint, the bend
+   * swallowed a part of it. → { part's index: { pic, 1: the quads seen
+   * from behind, -1: from the front } }
    */
   const written = new Map();
   function wingWords(item, word, font) {
@@ -1446,21 +1457,23 @@
     for (const side of [1, -1]) {
       const pieces = item.parts.map((p, i) => [p, i]).filter(([p]) => sideOf(p) === side);
       pieces.forEach(([p, i], n) => {
-        const [from, to] = [n ? Math.abs(p.x) : -999, n + 1 < pieces.length ? Math.abs(pieces[n + 1][0].x) : 999];
         const middle = root + at.x * size;
-        const sides = [];
         for (const face of [1, -1]) {
           // (seen from behind one reads towards −x: a body's space is turned upside down, its left hand is at +x)
           const [a, z] = [middle + (side * face * w) / 2, middle - (side * face * w) / 2];
-          const share = (v) => clamp((v - a) / (z - a));
-          const [t0, t1] = [Math.min(share(from), share(to)), Math.max(share(from), share(to))];
-          if (t1 - t0 < 1e-3) continue;
-          const X = (t) => side * (a + (z - a) * t) - p.x;
+          const lies = (j) => { const c = a + ((z - a) * (pic.ends[j] + pic.ends[j + 1])) / 2; return pieces.filter(([q], k) => k && Math.abs(q.x) <= c).length; };
+          const letters = pic.ends.slice(1).map((t, j) => [pic.ends[j], t, lies(j)]);
+          const mine = letters.filter((l) => l[2] === n);
+          if (!mine.length) continue;
+          const [t0, t1] = [mine[0][0], mine.at(-1)[1]];
+          // (the letters on a piece beside the word's own one step a little away from the joint: bent towards us, they would lie on one another)
+          const own = Math.round(letters.reduce((sum, l) => sum + l[2], 0) / letters.length);
+          const aside = (n - own) * Math.max(face > 0 && over > 1 ? 0.45 * size : 0, Math.min(0.6 * size, (0.13 * w) / letters.length));
+          const X = (t) => side * (a + (z - a) * t + aside) - p.x;
           const U = (t) => 0.5 + pic.part * (t - 0.5);
           const Y = (up) => -(at.y * size + up);
-          sides.push([[[X(t0), Y(hh / 2), face * over, U(t0), 0], [X(t1), Y(hh / 2), face * over, U(t1), 0], [X(t1), Y(-hh / 2), face * over, U(t1), 1], [X(t0), Y(-hh / 2), face * over, U(t0), 1]], [0, 0, face]]);
+          (out[i] ??= { pic })[face] = pack([[[[X(t0), Y(hh / 2), face * over, U(t0), 0], [X(t1), Y(hh / 2), face * over, U(t1), 0], [X(t1), Y(-hh / 2), face * over, U(t1), 1], [X(t0), Y(-hh / 2), face * over, U(t0), 1]], [0, 0, face]]]);
         }
-        if (sides.length) out[i] = { pic, quads: pack(sides) };
       });
     }
     return keep(written, key, out, 24);
@@ -1835,6 +1848,7 @@ void main() {
     const [cy, sy, cp, sp] = [Math.cos(yaw), Math.sin(yaw), Math.cos(st.pitch), Math.sin(st.pitch)];
     st.right = [cy, 0, sy];
     st.up = [-sp * sy, -cp, sp * cy];
+    st.eye = [FAR * cp * sy, FLOOR - FAR * sp, -FAR * cp * cy];
     build(st.fig, st, ms, frameData);
     const t1 = performance.now();
 
@@ -2640,7 +2654,7 @@ void main() {
     return can;
   }
   HS.figure3d = {
-    works, mount, still, me, lookFrom, spot, forget, release, load, pictureBox, debug, itemOf, POSES, LAYER,
+    works, mount, still, me, lookFrom, spot, forget, release, load, pictureBox, debug, itemOf, wingWords, POSES, LAYER,
     /** For the tests and the pictures: a fixed quality instead of the computer's own pace. */
     tune: (o) => Object.assign(tune, o, { fixed: true }),
     /** One frame's drawing measured to the end (the graphics card included): milliseconds. each(i, read): called after every frame (the tests look at them); read() → its pixels. */
