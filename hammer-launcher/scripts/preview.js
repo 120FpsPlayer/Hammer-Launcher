@@ -3252,7 +3252,10 @@ async function main() {
   await page.locator('.rf-go').click();
   await page.waitForTimeout(900);
   await count('.rf-extra .chip.ok', 4);
-  await count('.rf-undo', 1);
+  // … it is the thing's first style now: worn, with the original and „Nowy styl” beside it
+  await count('.rf-styles .rf-style', 3);
+  await count('.rf-styles [data-style="1"].worn', 1);
+  await shot('48t7-przekuwanie-style');
   await noToasts();
   await page.locator('.rf-pick').click();
   await page.waitForTimeout(300);

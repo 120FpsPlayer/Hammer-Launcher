@@ -661,7 +661,7 @@ button.sn-slot{cursor:pointer}
 .rf-pay p svg.i{flex:none;width:13px;height:13px;color:var(--accent-hi)}
 .rf-go{flex:none;height:48px;font-size:16px;padding:0 24px;border-radius:16px}
 .rf-go .hm-amt{font-size:15px}
-.rf-undo,.rf-book,.rf-luck,.rf-back{flex:none;height:40px;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+.rf-book,.rf-luck,.rf-back{flex:none;height:40px;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
 .rf-back,.rf-book,.rf-luck{-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
 .rf-back{width:40px}
 .rf-back svg.i{width:14px;height:14px}
