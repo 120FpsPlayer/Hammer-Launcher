@@ -16,6 +16,7 @@ export const lerp = (a, b, t) => a + (b - a) * t;
 export const prog = (f, a, b) => clamp((f - a) / (b - a));
 export const smooth = (t) => t * t * (3 - 2 * t);
 export const ease = {
+  inOutCubic: (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2),
   outCubic: (t) => 1 - (1 - t) ** 3,
   outQuint: (t) => 1 - (1 - t) ** 5,
   outExpo: (t) => (t >= 1 ? 1 : 1 - 2 ** (-10 * t)),
@@ -364,7 +365,7 @@ function hammerGeometry() {
   return g;
 }
 const hammerMaterial = new THREE.ShaderMaterial({
-  uniforms: { uLight: { value: new THREE.Vector3(0.35, 0.8, 0.6).normalize() }, uHeat: { value: 0 }, uAlpha: { value: 1 }, uRim: { value: 0.5 } },
+  uniforms: { uLight: { value: new THREE.Vector3(0.35, 0.8, 0.6).normalize() }, uHeat: { value: 0 }, uAlpha: { value: 1 }, uRim: { value: 0.5 }, uDeep: { value: 0 } },
   vertexShader: `
     attribute vec3 color;
     varying vec3 vColor; varying vec3 vN; varying vec2 vUv; varying vec3 vView;
@@ -376,14 +377,14 @@ const hammerMaterial = new THREE.ShaderMaterial({
       gl_Position = projectionMatrix * viewMatrix * wp;
     }`,
   fragmentShader: `
-    uniform vec3 uLight; uniform float uHeat; uniform float uAlpha; uniform float uRim;
+    uniform vec3 uLight; uniform float uHeat; uniform float uAlpha; uniform float uRim; uniform float uDeep;
     varying vec3 vColor; varying vec3 vN; varying vec2 vUv; varying vec3 vView;
     void main() {
       vec3 n = normalize(vN);
       float d = max(dot(n, uLight), 0.0);
       float edge = min(min(vUv.x, 1.0 - vUv.x), min(vUv.y, 1.0 - vUv.y));
       float seam = mix(0.72, 1.0, smoothstep(0.0, 0.07, edge));
-      vec3 col = vColor * (0.80 + 0.34 * d) * seam;
+      vec3 col = vColor * (0.80 - 0.50 * uDeep + (0.34 + 0.46 * uDeep) * d) * mix(seam, seam * seam, uDeep);
       vec3 h = normalize(uLight + vView);
       col += vec3(1.0, 0.93, 0.78) * pow(max(dot(n, h), 0.0), 26.0) * 0.38;
       float rim = pow(1.0 - max(dot(n, vView), 0.0), 2.6);
@@ -402,7 +403,7 @@ hammer.visible = false;
 scene.add(hammer);
 export const hammerLook = hammerMaterial.uniforms;
 /** Places the hammer: position (3D units), Euler angles in degrees, size of one voxel in pixels. */
-export function setHammer({ pos, rot = [0, 0, 0], voxel = 40, heat = 0, alpha = 1, pivot = 5, rim = 0.5 }) {
+export function setHammer({ pos, rot = [0, 0, 0], voxel = 40, heat = 0, alpha = 1, pivot = 5, rim = 0.5, deep = 0 }) {
   hammer.visible = alpha > 0;
   hammer.position.copy(pos);
   hammer.rotation.set(THREE.MathUtils.degToRad(rot[0]), THREE.MathUtils.degToRad(rot[1]), THREE.MathUtils.degToRad(rot[2]), 'ZYX');
@@ -411,6 +412,7 @@ export function setHammer({ pos, rot = [0, 0, 0], voxel = 40, heat = 0, alpha = 
   hammerLook.uHeat.value = heat;
   hammerLook.uAlpha.value = alpha;
   hammerLook.uRim.value = rim;
+  hammerLook.uDeep.value = deep; // 1 = stronger light and shadow on its sides (from TikTok #22 on)
 }
 
 // A floating window: a picture on a plane with round corners, a thin lit edge, a light sweep and a soft shadow.

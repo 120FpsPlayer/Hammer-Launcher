@@ -10,7 +10,7 @@ trap 'end; exit 143' TERM INT
 ./xvfb16.sh $W $H > /dev/null 9>&-
 ( cd mock16; rm -f state.json; : > requests.log; setsid python3 emotemock.py 8497 requests.log > mock.out 2>&1 9>&- & echo $! > $F/work/mock.pgid )
 ./server16.sh start $CLOCK 9>&- || { end; exit 5; }
-python3 cfg16.py $I ${CFG:-} || exit 1
+python3 ${CFGPY:-cfg16.py} $I ${CFG:-} || exit 1
 export DISPLAY=:97 LIBGL_ALWAYS_SOFTWARE=1 XDG_RUNTIME_DIR=/tmp/film16-xdg; mkdir -p $XDG_RUNTIME_DIR
 : > live/mc-$V/game.log; rm -f $I/config/film.txt
 CL=""; [ "$CLOCK" != 1 ] && CL="--clock=$CLOCK"

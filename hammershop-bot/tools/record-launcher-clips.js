@@ -41,10 +41,9 @@ const KEEP = ARGS.includes('--keep'); // keep the raw frames (in the system's te
 const SHEET = opt('sheet', '') || null; // --sheet=<folder>: a contact sheet of every clip there (to look at, not served)
 const STILLS_ONLY = ARGS.includes('--stills'); // the still screenshots of the page (into --shots=, default: the folder above the clips)
 const SHOTS = path.resolve(opt('shots', path.dirname(OUT)));
-const WIDTH = 1280;
-const HEIGHT = 800;
-const SCALE = 2; // drawn at 2×, scaled down to 1280×800
-const FPS = 30;
+// (the films of tools/film take other sizes: REC_SIZE=1040x1849x2 REC_FPS=60)
+const [WIDTH, HEIGHT, SCALE] = (process.env.REC_SIZE ?? '1280x800x2').split('x').map(Number); // drawn at 2×, scaled down to 1280×800
+const FPS = Number(process.env.REC_FPS ?? 30);
 const STEP = 1000 / FPS;
 const LOOP_FADE = 0.7; // seconds: the end fades into the beginning, so the loop has no jump
 
@@ -217,7 +216,7 @@ function recorder(page, dir) {
     },
     async tick(count = 1) {
       for (let i = 0; i < count; i++) {
-        await page.clock.runFor(n % 3 === 2 ? 34 : 33);
+        await page.clock.runFor(Math.round(((n + 1) * 1000) / FPS) - Math.round((n * 1000) / FPS));
         await page.evaluate(stepAnimations, STEP);
         await page.screenshot({ path: path.join(dir, `f${String(n).padStart(5, '0')}.jpg`), type: 'jpeg', quality: 95 });
         camStep();
@@ -846,7 +845,9 @@ async function main() {
   console.log(`Gotowe – pliki w ${path.relative(process.cwd(), where) || where}`);
 }
 
-main().catch((err) => {
+module.exports = { open, recorder, stepAnimations, playwright, LAUNCHER, WIDTH, HEIGHT, SCALE, FPS, STEP };
+
+if (require.main === module) main().catch((err) => {
   console.error(err.message ?? err);
   process.exit(1);
 });

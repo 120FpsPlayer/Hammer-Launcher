@@ -1119,3 +1119,24 @@ rec-launcher20.js        the launcher's „Mój serwer” → takes/launcher20/*
 env -u DISPLAY node render.js --film=18 --workers=3 && CRF=19 ./build.sh hammer-launcher-tiktok-18 work/frames18 work/audio/track18.wav "Odpowiadam hejterom"
 ```
 An instanced mesh of three.js is measured once: a burst that starts with nothing in it was never drawn (`frustumCulled = false`).
+
+# TikTok #22 „LINK W BIO” (a story in 3D, with a voice) and #23 „SEZON 1 – KUŹNIA FENIKSA”
+Brief: `briefs/tiktok-22-23.md`. #22: 150 BPM, 2424 frames = 40.4 s; #23: 128.6 BPM (BEAT = 28), 1568 frames = 26.1 s.
+```
+story/room.py            the room and the boy in Blender (pip „bpy” 5.x in its own venv, Cycles): `Room`, `Boy` (joints, a face, `reach()` = a hand that
+                         goes to a place), `Cam`;  story/shots.py = the ten shots, 30 pictures a second:
+                         python shots.py <shot> --draft | --scale=.62 --spp=20 --out=../takes/clips/3d-<shot>
+story/voice.py lines.py  the boy's lines: Supertonic 3 (Polish, its own ready voice no. 5 – nobody is imitated) through sherpa-onnx in a venv of its own;
+                         every line is read several times, Whisper writes down what it hears, the liveliest take that was heard right wins
+story/speak.py           → work/story/voice/<id>.wav (6 % higher) + mouth.json (how far the mouth is open on every picture – shots.py talk())
+story/ui.js site.js screens.py   the boring clips, this repository's own website as pictures, what the monitor shows
+rec-launcher22.js        the launcher's real pages in an upright window (1040×1849) → takes/clips/l-<take>/ ; --wide = Graj for the monitor; --fast = to look
+cfg22.py takes22.py      the game: CFGPY=cfg22.py CLOCK=0.05 ./session16.sh takes22.py <take> … (./convq16.sh beside it); SCOUT=1 CLOCK=1 … = one picture
+                         of every place, to look first. New orders of the remote: forge, mods, menu, esc, servers, hudedit, ping, emote, spray
+render/film22.js film23.js, audio22.py audio23.py
+env -u DISPLAY node render.js --film=22 && CRF=20 ./build.sh hammer-launcher-tiktok-22 work/frames22 work/audio/track22.wav "Link w bio"
+```
+Learned: an upright window (1080×2040) shows the player and the sky best – the camera behind him at pitch −4, the sky's own object at its yaw (`SKY`);
+a chunk that is not there yet hides the player too, so wait 45 s after a far teleport on the slowed clock; creative clicks break blocks (`block_drops
+false`, `kill @e[type=item]`); the game's notice about chat stands in the corner for five game seconds (`quiet`).
+Never committed: models, voices, frames, takes, films.

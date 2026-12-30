@@ -13,6 +13,7 @@ for i in cos['items']: u.setdefault(i['slot'], []).append(i['id'])
 u['trail'] = [t['id'] for t in cos.get('trails', [])]
 for s, ids in json.load(open(R + 'itemskins.json')).items(): u[s] = ids
 u['title'] = st['title']['sold'] + st['title']['earned'] + st['title'].get('owner', []); u['entrance'] = st['entrance']; u['spray'] = st['spray']['free'] + st['spray']['sold']
+u['emotes'] = ['s1forging', 's2skate', 's3swim']                 # (the seasons' emotes are never lent by Hammer+)
 for k in u: u[k] = sorted(set(u[k])) if isinstance(u[k], list) else u[k]
 o['plus'] = {'active': True, 'until': 0}
 if o.get('graphics'): o['graphics'] = ''

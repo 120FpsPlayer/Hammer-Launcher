@@ -15,6 +15,7 @@ import java.util.concurrent.Executor;
  * For filming only (never shipped): does what a click in Hammer Client's own panel does – switches a module, picks an
  * option, a mood, „Wypróbuj” of an entrance – when a line lands in config/film.txt, so a take needs no panel on screen.
  *   look | cam <yaw> <pitch> | eyes | other <uuid> <index>
+ *   forge <thing> | mods | menu | esc | servers | hudedit | ping <kind> | emote <id> | spray <id>
  *   on <module> | off <module> | set <module> <setting> <value> | mood <index|-1> | enter <index> | reset <module>
  */
 public final class FilmRemote implements ClientModInitializer {
@@ -62,6 +63,15 @@ public final class FilmRemote implements ClientModInitializer {
                 case "enter" -> Entrances.tryOut(Integer.parseInt(a[1]));
                 case "panel" -> Hammer.open(new pl.hammershop.client.screens.ModMenuScreen(Modules.byId(a[1])));
                 case "close" -> Hammer.platform().show(null);
+                case "forge" -> Hammer.open(new pl.hammershop.client.screens.StyleForgeScreen(a[1]));
+                case "menu" -> Hammer.open(new pl.hammershop.client.screens.MainMenuScreen());
+                case "esc" -> Hammer.open(new pl.hammershop.client.screens.GameMenuScreen());
+                case "servers" -> Hammer.open(new pl.hammershop.client.screens.ServersScreen());
+                case "hudedit" -> Hammer.open(new pl.hammershop.client.screens.HudEditorScreen());
+                case "mods" -> Hammer.open(new pl.hammershop.client.screens.ModMenuScreen());
+                case "ping" -> pl.hammershop.client.core.Pings.ping(a[1]);
+                case "emote" -> pl.hammershop.client.core.Emotes.play(a[1]);
+                case "spray" -> pl.hammershop.client.core.Sprays.fromWheel(a[1]);
                 case "look" -> Hammer.config().reloadLook();
                 case "other" -> {
                     var m = Entrances.class.getDeclaredMethod("begin", String.class, int.class, long.class, long.class);
