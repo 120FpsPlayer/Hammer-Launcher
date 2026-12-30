@@ -228,8 +228,11 @@
       draft = { ...draft, ...next };
       shared = '';
     }
-    /** A thing on the anvil – with one of its styles, or a new one (left out: the style that is worn). */
-    function choose(key, id = null) {
+    /**
+     * A thing on the anvil – with one of its styles, or a new one (left out: the style that is worn). again: nobody picked it – the website's
+     * answer came: the list or the window one has opened meanwhile stays open.
+     */
+    function choose(key, id = null, again = false) {
       if (picked && forge && changed()) drafts.set(`${picked}|${style}`, draft);
       picked = key;
       const st = stylesOf(key);
@@ -238,8 +241,7 @@
       past = [];
       shared = '';
       said = 'text';
-      choosing = false;
-      placing = false;
+      if (!again) choosing = placing = false;
       draw();
     }
 
@@ -783,7 +785,7 @@
         const early = { ...draft };
         const which = wanted;
         wanted = null;
-        if (picked && !Object.keys(early).length) choose(picked, which);
+        if (picked && !Object.keys(early).length) choose(picked, which, true);
         else if (picked) {
           draft = { ...drafted(saved()), ...early };
           follow();
@@ -795,7 +797,7 @@
         forge = fresh;
         // (a field somebody has just clicked into stays the same one – unless the website knows something else about this thing)
         const typing = dock.contains(document.activeElement?.closest?.('input') ?? null);
-        if (picked && still && !(typing && JSON.stringify(saved()) === was)) choose(picked, which ?? (stylesOf()?.list.some((f) => f.id === style) ? style : null));
+        if (picked && still && !(typing && JSON.stringify(saved()) === was)) choose(picked, which ?? (stylesOf()?.list.some((f) => f.id === style) ? style : null), true);
         else follow();
       } catch (err) {
         failed = err?.message ?? String(err);

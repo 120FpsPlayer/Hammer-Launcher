@@ -1164,6 +1164,20 @@ ui('styles from the Kuźnia: several on one thing, each paid for and kept, the o
     await until(() => /Masz już 3 style/.test(document.querySelector('.rf-go').innerText) && document.querySelector('.rf-go').disabled);
     await page.evaluate(() => { const r = window.__forge; r({ 'wings/blackwings': [{ has: ['color'], color: '38b6ff' }, { has: ['color'], color: 'ff3b46' }] }); HS.reforgeUi.open('wings/blackwings'); });
     await until(() => document.querySelectorAll('.rf-style[data-style]').length === 4 && document.querySelector('.rf-style.worn')?.dataset.style === '2'); // (two again for the rest)
+    // a website that answers late does not close the list one has opened meanwhile
+    await page.evaluate(() => {
+      const { refresh } = window.hs.reforge;
+      window.hs.reforge.refresh = async () => { await new Promise((r) => (window.__late = r)); window.hs.reforge.refresh = refresh; return refresh(); };
+      HS.reforgeUi.open('wings/blackwings');
+    });
+    await until(() => window.__late && document.querySelectorAll('.rf-style[data-style]').length === 4);
+    await page.locator('.rf-pick').click();
+    await until(() => !document.querySelector('.rf-list').hidden);
+    await page.evaluate(() => window.__late());
+    await page.waitForTimeout(500);
+    assert.equal(await page.locator('.rf-list').isVisible(), true, 'still open');
+    await page.keyboard.press('Escape');
+    await until(() => document.querySelector('.rf-list').hidden);
     // the list: every style made, then the things for a new one
     await page.locator('.rf-pick').click();
     await until(() => document.querySelectorAll('.rf-list .rf-mine').length === 2);
