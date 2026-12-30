@@ -104,8 +104,9 @@ async function server() {
   });
   const s = await host.create({ name: 'Test', kind: 'vanilla', mcVersion: MC, memoryMb: 1024, eula: true, seed: 'hammer', fields: { 'online-mode': false, 'white-list': false, 'view-distance': 5 } });
   await host.start(s.id);
-  for (let i = 0; i < 240 && host.get(s.id).state !== 'running' && host.get(s.id).state !== 'stopped'; i += 1) await sleep(500);
-  if (host.get(s.id).state !== 'running') throw new Error(`the server did not start: ${host.get(s.id).error}`);
+  // (four minutes: on a busy runner two were not always enough – the server is only this test's help, moj-serwer.yml is about servers)
+  for (let i = 0; i < 480 && host.get(s.id).state !== 'running' && host.get(s.id).state !== 'stopped'; i += 1) await sleep(500);
+  if (host.get(s.id).state !== 'running') throw new Error(`the server did not start: ${host.get(s.id).error ?? `still „${host.get(s.id).state}” after four minutes`}\n${host.log(s.id).slice(-15).map((l) => l.line ?? l).join('\n')}`);
   return { said: () => host.log(s.id).slice(-25).map((l) => l.line ?? l).join('\n'), joined: () => host.log(s.id).some((l) => /HammerGracz joined the game/.test(l.line ?? l)), address: 'localhost:25565', world: path.join(dir, s.id, 'server', 'world'), stop: () => host.stop(s.id, { ms: 240_000 }) };
 }
 
