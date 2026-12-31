@@ -7,7 +7,7 @@ run time). All rights reserved – see `LICENSE.md` in the root.
 ## What it does
 | Page | |
 | --- | --- |
-| Start | the core (a turbine whose 60 lamps show how much is done), BOOST = the advised tweaks in one go, what holds this computer back (60 Hz on a 165 Hz screen, XMP off, the cable in the wrong socket…) |
+| Start | laid out like „Graj” in the launcher: a rocket (it takes off while BOOST works or a game runs), the computer and what holds it back (60 Hz on a 165 Hz screen, XMP off, the cable in the wrong socket…), the dock with the game, how much is done and BOOST / GRAJ |
 | Gry | games of Steam, Epic, Riot, Battle.net, Ubisoft, Xbox, Roblox, Hammer Launcher and any .exe; ping to their servers, graphics presets (Fortnite), tips |
 | Tweaki | every setting with a switch, an honest word on how much it gives, and exactly what it writes; „Tego nie ruszamy” = the myths |
 | Ping | one server live, „Gdzie jest lag?” (router → provider → internet → server), ping while the line is full, DNS |
@@ -28,9 +28,12 @@ run time). All rights reserved – see `LICENSE.md` in the root.
 - `facts.js` – the computer and the judge · `src/ps/*.ps1` – what only PowerShell knows · `games.js`, `session.js`, `powerplan.js`, `net.js`, `clean.js`, `startup.js`, `fpstest.js`, `gameconfig.js`.
 - `src/catalog/catalog.json` – games, servers, tips, myths: **data, not code**, written by `node scripts/gen-catalog.js`. Later the website sends the same file, edited in /admin
   (`catalog.js` `merge` takes only what has the right shape; it can never bring a new change of Windows; `hiddenTweaks` hides one). The app would keep it as `boost/catalog.json`.
-- `src/renderer` – the window; `js/stage.js` (the picture with depth behind the pages), `js/turbine.js` (the core).
-- `tools/art` – every picture, modelled in Python and rendered with Blender's Cycles: `python core.py`, `icons.py`, `switches.py`, `scenes.py`, `appicon.py`, then `python finish.py`
-  (`python3 -m venv /opt/bl/v && /opt/bl/v/bin/pip install bpy pillow numpy svgelements`; `ART_Q=0.25` = a draft in seconds).
+- `src/renderer` – the window. **It wears Hammer Launcher's glass** (the owner, 31 December: „przyciski i wygląd HUD i GUI takie same … szklany jak w launcherze, tylko bez minecraftowego stylu”): `styles.css` takes the
+  tokens, panels, buttons, switches, the rail and the dock from the launcher's `glass.css` / `layout.css`, the letters (Montserrat) and the icons are the same too. A change of the glass there belongs here as well.
+  `js/stage.js` – the scene behind the pages (it has a map of depth and turns a little with the mouse) and the embers.
+- `tools/art` – the scenes: Hammer's warm evening with islands and lamps as in the launcher, but smooth and round, **never blocks** – one monument per page. Modelled in Python, rendered with Blender's Cycles:
+  `python world.py [start,ping…]`, `appicon.py` (the icon and the hammer of the title bar), then `python finish.py`
+  (`python3 -m venv /opt/bl/v && /opt/bl/v/bin/pip install bpy pillow numpy`; `ART_Q=0.25` = a draft in seconds).
 
 ## Working on it
 ```
@@ -41,4 +44,4 @@ npm run preview          # pictures of every page → preview/
 `.github/workflows/hammer-boost.yml` does the rest on a real Windows: `scripts/check-windows.js` switches every tweak on and off and looks into the registry, starts a „game”,
 measures ping and frames; `scripts/check-app.js` installs the finished installer, presses BOOST and takes everything back. The installer is the artifact **Hammer-Boost-Windows**.
 
-Credits: icons Font Awesome Free (CC BY 4.0, outlines only), letters Saira and Onest (OFL), PresentMon (Intel, MIT).
+Credits: icons Font Awesome Free (CC BY 4.0), letters Montserrat (OFL), PresentMon (Intel, MIT).

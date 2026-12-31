@@ -4,19 +4,11 @@
 HB.pages.games = (root, input) => {
   const { el, state, call, clear, count, bus, time, num, pingClass } = HB;
   const SHOPS = { steam: 'Steam', epic: 'Epic Games', riot: 'Riot', battlenet: 'Battle.net', ubisoft: 'Ubisoft', xbox: 'Xbox', roblox: 'Roblox', hammer: 'Hammer Launcher', own: 'Dodana przez Ciebie', inne: 'Na tym komputerze' };
-  const icons = (HB.icons ??= new Map());
   let open = input?.id ?? null;
   const best = (HB.best ??= new Map());
 
   function cover(g, big = false) {
-    const box = el('span.plate', { css: { '--c': g.color } });
-    if (!g.art) {
-      // the program's own icon; without one the first letters, cut in metal
-      const letters = () => box.append(el('span.mono', g.name.split(/[\s:/-]+/).filter(Boolean).slice(0, 2).map((w) => (/^\d+$/.test(w) ? w : w[0].toUpperCase())).join('')));
-      const put = (src) => (src ? box.append(el('img', { src, alt: '' })) : letters());
-      if (icons.has(g.id)) put(icons.get(g.id));
-      else call('icon', { id: g.id }).then((src) => (icons.set(g.id, src), put(src)), letters);
-    }
+    const box = el('span.plate', { css: { '--c': g.color } }, !g.art && HB.tile(g));
     const p = state.played[g.id];
     return [g.art ? el('img.art', { src: g.art, alt: '', loading: 'lazy' }) : box, best.has(g.id) && el(`span.best.${pingClass(best.get(g.id))}`, `${Math.round(best.get(g.id))} ms`),
       el('span.foot', el('b', g.name), el('small', big || !p ? SHOPS[g.from] ?? '' : time(p.seconds)))];
@@ -35,11 +27,11 @@ HB.pages.games = (root, input) => {
     }
   }
   function shelf() {
-    clear(root, el('header.head', el('div', el('h1', 'Twoje gry'), el('p', state.games.length ? 'Uruchom grę stąd albo jak zawsze. Boost i tak ją zauważy.' : 'Szukam w Steamie, Epicu, Riocie, Battle.net, Ubisofcie, Xboxie i Robloksie.')), el('div.right', HB.button('.quiet', 'Szukaj ponownie', async () => {
+    clear(root, HB.head('games', 'Twoje gry', state.games.length ? 'Uruchom grę stąd albo jak zawsze. Boost i tak ją zauważy.' : 'Szukam w Steamie, Epicu, Riocie, Battle.net, Ubisofcie, Xboxie i Robloksie.', HB.button('', [HB.icon('refresh'), 'Szukaj ponownie'], async () => {
       state.games = await call('games');
       bus.emit('games');
-    }))),
-    el('div.shelf', state.games.map((g) => el('button.game', { onclick: () => ((open = g.id), draw()), 'aria-label': g.name }, cover(g))), el('button.game.add', { onclick: add }, el('i'), el('b', 'Dodaj grę'), el('small', 'Wskaż jej plik .exe'))));
+    })),
+    el('div.shelf', state.games.map((g) => el('button.game', { onclick: () => ((open = g.id), draw()), 'aria-label': g.name }, cover(g))), el('button.game.add', { onclick: add }, el('i', HB.icon('plus')), el('b', 'Dodaj grę'), el('small', 'Wskaż jej plik .exe'))));
   }
 
   function one(g) {
@@ -85,7 +77,7 @@ HB.pages.games = (root, input) => {
     });
     const p = state.played[g.id];
     const own = g.from === 'own';
-    clear(root, el('header.head', el('div', el('button.link', { onclick: () => ((open = null), draw()) }, 'Wszystkie gry'), el('h1', g.name))),
+    clear(root, el('header.head', el('button.btn', { 'aria-label': 'Wszystkie gry', onclick: () => ((open = null), draw()) }, HB.icon('back')), el('div', el('h1', g.name), el('p', SHOPS[g.from] ?? ''))),
       el('div.one',
         el('div.cover', el('div.game', cover(g, true)),
           g.canStart && HB.button('.hot.big', 'Graj', async () => {

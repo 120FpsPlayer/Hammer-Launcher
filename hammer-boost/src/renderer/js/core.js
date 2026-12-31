@@ -24,7 +24,20 @@ window.HB = (() => {
     for (const kid of kids.flat(3)) if (kid !== null && kid !== undefined && kid !== false) n.append(kid);
     return n;
   }
-  const icon = (name, on = false) => el('img', { src: `assets/icons/${name}${on ? '-on' : ''}.webp`, alt: '', draggable: 'false' });
+  const SVG = 'http://www.w3.org/2000/svg';
+  const draw = (cls, box, paths) => {
+    const s = document.createElementNS(SVG, 'svg');
+    s.setAttribute('viewBox', box);
+    s.setAttribute('class', cls);
+    s.setAttribute('aria-hidden', 'true');
+    for (const d of paths) s.appendChild(document.createElementNS(SVG, 'path')).setAttribute('d', d);
+    return s;
+  };
+  /** The filled icons, and the light line ones of the rail and the dock – the same as in Hammer Launcher. */
+  const icon = (name) => draw('i', ...(window.HB_ICONS[name] ?? window.HB_ICONS.info));
+  const line = (name) => draw('l', '0 0 24 24', window.HB_LINES[name] ?? window.HB_LINES.settings);
+  /** The head of a page: its sign, its name, one sentence. */
+  const head = (mark, title, text, ...right) => el('header.head', el('span.mark', icon(mark)), el('div', el('h1', title), text && el('p', text)), right.length > 0 && el('div.right', right));
   const clear = (n, ...kids) => {
     n.replaceChildren(...kids.flat(3).filter(Boolean));
     return n;
@@ -112,9 +125,12 @@ window.HB = (() => {
   /** A button that shows it is working and never runs twice. */
   function button(cls, label, job, props = {}) {
     const b = el(`button.btn${cls}`, props, label);
+    let sign = null;
     b.addEventListener('click', async () => {
       if (b.disabled) return;
       b.disabled = true;
+      sign = b.querySelector(':scope>svg');
+      if (sign) sign.style.setProperty('display', 'none');
       b.prepend(el('i.spin'));
       try {
         await job(b);
@@ -123,9 +139,39 @@ window.HB = (() => {
       } finally {
         b.disabled = false;
         b.querySelector('.spin')?.remove();
+        sign?.style.removeProperty('display');
       }
     });
     return b;
+  }
+  /** A small list under (or over) a button: items { label, small, tile, on, pick() }. */
+  function menu(at, items) {
+    document.querySelector('.menu')?.remove();
+    const box = el('div.menu', { role: 'menu' }, items.map((x) => el(`button${x.on ? '.on' : ''}`, { role: 'menuitem', onclick: () => (shut(), x.pick()) }, x.tile, el('span', x.label, x.small && el('small', x.small)))));
+    const away = (e) => box.contains(e.target) || shut();
+    const keys = (e) => e.key === 'Escape' && shut();
+    function shut() {
+      box.remove();
+      removeEventListener('pointerdown', away, true);
+      removeEventListener('keydown', keys, true);
+    }
+    document.getElementById('layer').append(box);
+    const r = at.getBoundingClientRect();
+    box.style.setProperty('left', `${Math.min(r.left, innerWidth - box.offsetWidth - 12)}px`);
+    box.style.setProperty('top', `${r.bottom + 8 + box.offsetHeight < innerHeight ? r.bottom + 8 : Math.max(12, r.top - box.offsetHeight - 10)}px`);
+    addEventListener('pointerdown', away, true);
+    addEventListener('keydown', keys, true);
+    box.querySelector('button')?.focus();
+  }
+  const icons = new Map();
+  /** A game's square: its cover, the icon of its program, or its first letters. */
+  function tile(g) {
+    const t = el('span.tile', { css: { '--c': g.color } });
+    const letters = () => t.append(g.name.split(/[\s:/-]+/).filter(Boolean).slice(0, 2).map((w) => (/^\d+$/.test(w) ? w : w[0].toUpperCase())).join(''));
+    const put = (src) => (src ? t.append(el('img', { src, alt: '' })) : letters());
+    if (icons.has(g.id)) put(icons.get(g.id));
+    else api.call('icon', { id: g.id }).then((src) => (icons.set(g.id, src), put(src)), letters);
+    return t;
   }
   const toggle = (on, label, onchange) => {
     const b = el('button.switch', { role: 'switch', 'aria-checked': String(Boolean(on)), 'aria-label': label });
@@ -195,5 +241,5 @@ window.HB = (() => {
   const todo = () => tweaks().filter((t) => t.advised && !t.on && !t.fit);
   const ready = () => tweaks().filter((t) => t.advised && t.on);
 
-  return { api, el, icon, clear, bus, forms, count, size, time, num, when, pingClass, toast, oops, sheet, ask, button, toggle, gain, sound, state, call, tweaks, todo, ready, pages: {} };
+  return { api, el, icon, line, head, clear, bus, forms, count, size, time, num, when, pingClass, toast, oops, sheet, ask, button, menu, tile, toggle, gain, sound, state, call, tweaks, todo, ready, pages: {} };
 })();

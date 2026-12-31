@@ -24,8 +24,8 @@ HB.pages.fps = (root, input) => {
     drawKinds();
     draw();
   });
-  root.append(el('header.head', el('div', el('h1', 'Test FPS'), el('p', 'Zmierz to samo miejsce w grze przed zmianami i po nich. Wtedy widać, ile naprawdę zyskałeś.'))),
-    el('section.panel', el('div.fpsgo', el('label', 'Gra', pick), kinds, go), el('p', { css: { 'margin-top': '12px', color: 'var(--dim)', 'font-size': '13px' } }, 'Liczy PresentMon od Intela, ten sam, którego używają recenzenci. Czyta raporty Windowsa i nie dotyka gry.')), out);
+  root.append(HB.head('fps', 'Test FPS', 'Zmierz to samo miejsce w grze przed zmianami i po nich. Wtedy widać, ile naprawdę zyskałeś.'),
+    el('section.panel', el('div.fpsgo', el('label', 'Gra', pick), kinds, go), el('p.fine', 'Liczy PresentMon od Intela, ten sam, którego używają recenzenci. Czyta raporty Windowsa i nie dotyka gry.')), out);
 
   function line(canvas, t) {
     requestAnimationFrame(() => {
@@ -40,23 +40,23 @@ HB.pages.fps = (root, input) => {
       const top = Math.max(...t.graph) * 1.1;
       c.beginPath();
       t.graph.forEach((v, i) => c.lineTo((w * i) / (t.graph.length - 1), h - 3 - ((h - 6) * v) / top));
-      c.strokeStyle = '#ffab4c';
+      c.strokeStyle = '#ffbd78';
       c.lineWidth = 1.8;
       c.stroke();
     });
   }
   function draw() {
     const list = state.fps ?? [];
-    if (!list.length) return void clear(out, el('div.empty', { css: { 'margin-top': '40px' } }, el('b', 'Jeszcze nic nie zmierzyliśmy'), 'Pierwszy pomiar najlepiej zrobić przed włączeniem BOOST.'));
+    if (!list.length) return void clear(out, el('div.panel.empty.gapped', el('b', 'Jeszcze nic nie zmierzyliśmy'), 'Pierwszy pomiar najlepiej zrobić przed włączeniem BOOST.'));
     const id = list[0].game;
     const a = list.find((t) => t.game === id && t.label === 'before');
     const b = list.find((t) => t.game === id && t.label === 'after' && (!a || t.at > a.at));
     const newest = list[0];
     const plus = a && b ? Math.round(((b.avg - a.avg) / a.avg) * 100) : null;
     const lim = LIMIT[newest.limit];
-    clear(out, a && b && el('section.panel', { css: { 'margin-top': '16px' } }, el('h2', newest.name), el('div.vs', el('div', el('div.big', String(a.avg), el('small', 'FPS')), el('p', `Przed. Najgorsze chwile: ${a.low1} FPS`)), el(`div.plus${plus < 0 ? '.down' : ''}`, `${plus > 0 ? '+' : ''}${plus}%`), el('div', el('div.big', String(b.avg), el('small', 'FPS')), el('p', `Po. Najgorsze chwile: ${b.low1} FPS`))), Math.abs(plus) < 4 && el('div.verdict', el('p', 'Różnica do 3% to zwykły rozrzut między meczami. Ten komputer był już dobrze ustawiony.'))),
-      lim && el(`div.verdict`, { css: { margin: '16px 0' } }, el('b', lim[0]), el('p', lim[1])),
-      el('section.tests', { css: { 'margin-top': '16px' } }, list.map((t) => {
+    clear(out, a && b && el('section.panel.gapped', el('h2', newest.name), el('div.vs', el('div', el('div.huge', String(a.avg), el('small', 'FPS')), el('p', `Przed. Najgorsze chwile: ${a.low1} FPS`)), el(`div.plus${plus < 0 ? '.down' : ''}`, `${plus > 0 ? '+' : ''}${plus}%`), el('div', el('div.huge', String(b.avg), el('small', 'FPS')), el('p', `Po. Najgorsze chwile: ${b.low1} FPS`))), Math.abs(plus) < 4 && el('div.verdict', el('p', 'Różnica do 3% to zwykły rozrzut między meczami. Ten komputer był już dobrze ustawiony.'))),
+      lim && el('div.verdict.bare.gapped', el('b', lim[0]), el('p', lim[1])),
+      el('section.tests.gapped', list.map((t) => {
         const c = el('canvas');
         line(c, t);
         return el('article.panel.test', el('div', el('b', t.name), el('small', `${t.label === 'before' ? 'Przed' : t.label === 'after' ? 'Po' : ''} · ${when(t.at)}`)), el('div', el('span.n', String(t.avg)), el('small', 'średnio')), el('div', el('span.n', String(t.low1)), el('small', 'najgorszy 1%')), el('div', el('span.n', String(t.stutters)), el('small', 'przycięcia')), c, el('button.x', { 'aria-label': 'Usuń pomiar', onclick: async () => {

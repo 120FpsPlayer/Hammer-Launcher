@@ -111,7 +111,7 @@ if (require.main === module) {
     await shot('start', made(), null, 2500);
     await shot('start-gotowe', made((d) => (ready(d), (d.findings = d.findings.filter((f) => f.id === 'xmp')))), null, 2600);
     await shot('start-gra', made((d) => (ready(d), (d.session = { id: 'fortnite', name: 'Fortnite', at: Date.now() - 2_460_000, done: [{ ok: true, text: 'Pełna moc procesora' }, { ok: false, text: 'Anti-cheat pilnuje tej gry i nie pozwala zmienić jej priorytetu. To normalne.' }, { ok: true, text: 'Zamknięto: onedrive' }] }))), null, 2600);
-    await shot('boost', made(), async (p) => { await p.click('.say .btn.hot'); });
+    await shot('boost', made(), async (p) => { await p.click('.dock .go'); });
     await shot('gry', made(), go('games'));
     await shot('gra', made(), go('games', { id: 'fortnite' }), 2200);
     await shot('tweaki', made(), go('tweaks'));

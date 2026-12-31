@@ -8,12 +8,14 @@ HB.pages.tweaks = (root, input) => {
   let chosen = null;
   const tabs = el('div.tabs', { role: 'tablist' });
   const body = el('div');
-  const head = el('div.right');
-  root.append(el('header.head', el('div', el('h1', 'Tweaki'), el('p', 'Przy każdym piszemy wprost, ile daje. Zmieniamy tylko ustawienia Windowsa, więc anti-cheat nie ma się do czego przyczepić.')), head), tabs, body);
+  const more = el('div.right');
+  const top = HB.head('tweaks', 'Tweaki', 'Przy każdym piszemy wprost, ile daje. Zmieniamy tylko ustawienia Windowsa, więc anti-cheat nie ma się do czego przyczepić.');
+  top.append(more);
+  root.append(top, tabs, body);
 
   function detail(t) {
     return el('aside.panel.detail', { 'aria-live': 'polite' }, el('h2', t.title), el('p', t.what), HB.gain(t.gain), t.fit ? el('p.why', t.fit) : null, t.note && el('div.note', t.note),
-      el('div.tags', { css: { 'margin-top': '16px', display: 'flex', gap: '6px', 'flex-wrap': 'wrap' } }, t.scope === 'machine' && el('span.tag', 'Windows zapyta o zgodę'), t.restart === 'pc' && el('span.tag', 'Działa po restarcie'), t.on && el('span.tag.good', t.ours ? `Włączone przez Boost, ${HB.when(t.ours)}` : 'Było już włączone')),
+      el('div.tags', t.scope === 'machine' && el('span.tag', 'Windows zapyta o zgodę'), t.restart === 'pc' && el('span.tag', 'Działa po restarcie'), t.on && el('span.tag.good', t.ours ? `Włączone przez Boost, ${HB.when(t.ours)}` : 'Było już włączone')),
       t.changes.length > 0 && el('details', el('summary', 'Co dokładnie zmienia?'), el('ul.keys', t.changes.map((c) => el('li', el('b', `${c.name} = ${c.to}`), c.where)))));
   }
   function row(t) {
@@ -29,9 +31,9 @@ HB.pages.tweaks = (root, input) => {
       return el(`button${id === cat ? '.on' : ''}`, { role: 'tab', 'aria-selected': String(id === cat), onclick: () => ((cat = id), (chosen = null), draw()) }, name, n > 0 && el('small', String(n)));
     }));
     const todo = HB.todo();
-    clear(head, todo.length > 0 && el('button.btn.hot', { onclick: () => HB.boost().catch(HB.oops) }, `Włącz polecane (${todo.length})`));
+    clear(more, todo.length > 0 && el('button.btn.hot', { onclick: () => HB.boost().catch(HB.oops) }, `Włącz polecane (${todo.length})`));
     if (cat === 'myths') {
-      clear(body, el('p', { css: { 'margin-bottom': '16px', color: 'var(--soft)', 'max-width': '70ch' } }, 'Te porady krążą w filmikach i płatnych „optimizerach”. Nic nie dają albo szkodzą, dlatego ich tu nie ma.'), el('div.myths', state.catalog.myths.map((m) => el('section.panel', el('h2', m.title), el('p', m.text)))));
+      clear(body, el('p.lead', 'Te porady krążą w filmikach i płatnych „optimizerach”. Nic nie dają albo szkodzą, dlatego ich tu nie ma.'), el('div.myths', state.catalog.myths.map((m) => el('section.panel', el('h2', m.title), el('p', m.text)))));
       return;
     }
     const list = HB.tweaks().filter(CATS.find((c) => c[0] === cat)[2]);

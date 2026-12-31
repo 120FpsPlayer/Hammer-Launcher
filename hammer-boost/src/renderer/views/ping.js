@@ -37,7 +37,7 @@ HB.pages.ping = (root, input) => {
     clear(path, STOPS.map(([ic, name, id]) => {
       const r = seen[id];
       const bad = r && (r.loss >= 5 || r.jitter > 8);
-      return el(`li${id === null ? '' : r === undefined ? (running ? '.run' : '') : r === null ? '' : bad ? '.bad' : '.ok'}`, icon(ic), name, el('b', id === null ? '' : r === undefined ? (running ? '…' : '') : r === null ? 'milczy' : `${num(r.ms)} ms`), r && (r.loss > 0 || r.jitter > 3) && el('small', r.loss > 0 ? `zgubione ${r.loss}%` : `skoki ${num(r.jitter)} ms`));
+      return el(`li${id === null ? '' : r === undefined ? (running ? '.run' : '') : r === null ? '' : bad ? '.bad' : '.ok'}`, el('span.at.soft', icon(ic)), name, el('b', id === null ? '' : r === undefined ? (running ? '…' : '') : r === null ? 'milczy' : `${num(r.ms)} ms`), r && (r.loss > 0 || r.jitter > 3) && el('small', r.loss > 0 ? `zgubione ${r.loss}%` : `skoki ${num(r.jitter)} ms`));
     }));
   }
   drawPath();
@@ -94,7 +94,7 @@ HB.pages.ping = (root, input) => {
     })));
   }
 
-  root.append(el('header.head', el('div', el('h1', 'Ping'), el('p', 'Odległości od serwera nie skrócimy. Za to pokażemy, co psuje ping po drodze, i naprawimy to, co leży po Twojej stronie.')), el('div.right', el('button.btn.quiet', { onclick: () => HB.go('tweaks', { cat: 'net' }) }, 'Tweaki internetu'))), live, el('div.tools', where, loadTest, names));
+  root.append(HB.head('ping', 'Ping', 'Odległości od serwera nie skrócimy. Za to pokażemy, co psuje ping po drodze, i naprawimy to, co leży po Twojej stronie.', el('button.btn', { onclick: () => HB.go('tweaks', { cat: 'net' }) }, icon('tweaks'), 'Tweaki internetu')), live, el('div.tools', where, loadTest, names));
 
   function draw() {
     const w = graph.clientWidth;
@@ -112,21 +112,21 @@ HB.pages.ping = (root, input) => {
     const top = Math.max(60, Math.ceil((Math.max(0, ...got) * 1.25) / 20) * 20);
     const X = (i) => 44 + ((w - 58) * i) / (LEN - 1);
     const Y = (v) => h - 18 - ((h - 34) * Math.min(v, top)) / top;
-    c.font = '600 11px Saira';
+    c.font = '600 11px Montserrat';
     c.textAlign = 'right';
     for (let i = 0; i <= 4; i += 1) {
       const v = (top / 4) * i;
-      c.fillStyle = 'rgba(255,240,222,.42)';
+      c.fillStyle = 'rgba(255,228,190,.6)';
       c.fillText(String(Math.round(v)), 34, Y(v) + 4);
-      c.fillStyle = 'rgba(255,240,222,.07)';
+      c.fillStyle = 'rgba(255,228,190,.12)';
       c.fillRect(44, Y(v), w - 58, 1);
     }
     const off = LEN - times.length;
     c.lineJoin = 'round';
     const g = c.createLinearGradient(0, 0, 0, h);
-    g.addColorStop(0, '#ff5a2a');
-    g.addColorStop(0.5, '#ffb04f');
-    g.addColorStop(1, '#93e0a4');
+    g.addColorStop(0, '#ff7a7a');
+    g.addColorStop(0.5, '#ffb45c');
+    g.addColorStop(1, '#5ee08d');
     // each stretch without a lost one is a shape of its own
     const runs = [];
     times.forEach((t, i) => (t === null ? runs.push([]) : (runs.length ? runs : (runs.push([]), runs)).at(-1).push([X(i + off), Y(t)])));
@@ -139,7 +139,7 @@ HB.pages.ping = (root, input) => {
       c.lineTo(r.at(-1)[0], h - 18);
       c.lineTo(r[0][0], h - 18);
       c.closePath();
-      c.globalAlpha = 0.13;
+      c.globalAlpha = 0.2;
       c.fillStyle = g;
       c.fill();
       c.globalAlpha = 1;
