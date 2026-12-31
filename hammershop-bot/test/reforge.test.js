@@ -101,7 +101,7 @@ test('bad values and things that cannot be reforged take nothing', async () => {
   refused(await forge('Ola', { key: 'wings/nic', buy: ['color'] }), 400, /Nie ma takiej rzeczy/);
   assert.equal(shop.balanceOf(MC.Ola), before);
   assert.deepEqual(reforge.KINDS.trail, ['color']);
-  assert.deepEqual(Object.keys(reforge.KINDS).sort(), ['cape', 'wings', 'halo', 'hat', 'pet', 'shirt', 'pants', 'shoes', 'hands', 'neck', 'face', 'back', 'aura', 'trail', 'sword', 'pickaxe', 'axe', 'bow', 'shield', 'trident'].sort());
+  assert.deepEqual(Object.keys(reforge.KINDS).sort(), ['cape', 'wings', 'halo', 'hat', 'pet', 'shirt', 'pants', 'shoes', 'hands', 'neck', 'face', 'back', 'aura', 'trail', 'sword', 'pickaxe', 'axe', 'bow', 'shield', 'trident', 'rod'].sort());
 });
 
 test('what one has: for good, or lent by Hammer+ while it runs – then the styles wait for Hammer+ or for the thing (the owner, 30 December); never a thing from a code', async () => {

@@ -1151,6 +1151,12 @@ async function handle(req, res) {
   }
   // „Głosowanie” (src/web/polls.js): players choose what comes next.
   if (profile.launcher && (p === polls.PREFIX || p.startsWith(`${polls.PREFIX}/`))) return polls.api(req, res, url, { send, fail, jsonBody, userOf, limited, originOk });
+  // „Sezon”: how far the signed-in player is (src/web/seasonpage.js – the page itself is drawn on the server).
+  if (profile.launcher && p === '/api/season/me') {
+    if (req.method !== 'GET') return fail(res, 405, 'Niedozwolona metoda');
+    if (limited(req, 'season-me', 120)) return fail(res, 429, 'Zwolnij trochę i spróbuj ponownie.');
+    return send(res, 200, require('./seasonpage').me(userOf(req), { plusOf: (mc) => Boolean(hooks.plus?.running?.(mc)) }), { 'cache-control': 'no-store' });
+  }
   if (profile.launcher && (p === '/api/contest' || p.startsWith('/api/contest/'))) return contests.api(req, res, url, { send, fail, jsonBody, userOf, limited, originOk });
   if (!p.startsWith('/api/shop/')) {
     if (req.method !== 'GET' && req.method !== 'HEAD') return fail(res, 405, 'Niedozwolona metoda');

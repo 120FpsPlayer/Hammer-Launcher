@@ -24,6 +24,7 @@ public final class OldKeys {
     public static final int KEY_UP = GLFW.GLFW_KEY_UP;
     public static final int KEY_DOWN = GLFW.GLFW_KEY_DOWN;
     public static final int KEY_G = GLFW.GLFW_KEY_G;
+    public static final int KEY_LSHIFT = GLFW.GLFW_KEY_LEFT_SHIFT;
     public static final int KEY_RSHIFT = GLFW.GLFW_KEY_RIGHT_SHIFT;
     public static final int KEY_LALT = GLFW.GLFW_KEY_LEFT_ALT;
     public static final int KEY_F6 = GLFW.GLFW_KEY_F6;
@@ -44,7 +45,10 @@ public final class OldKeys {
     public static final int KEY_X = GLFW.GLFW_KEY_X;
     public static final int KEY_I = GLFW.GLFW_KEY_I;
     public static final int KEY_O = GLFW.GLFW_KEY_O;
+    public static final int KEY_PAGEUP = GLFW.GLFW_KEY_PAGE_UP;
+    public static final int KEY_PAGEDOWN = GLFW.GLFW_KEY_PAGE_DOWN;
     public static final int KEY_COMMA = GLFW.GLFW_KEY_COMMA;
+    public static final int KEY_PERIOD = GLFW.GLFW_KEY_PERIOD;
     public static final int KEY_LBRACKET = GLFW.GLFW_KEY_LEFT_BRACKET;
     public static final int KEY_RBRACKET = GLFW.GLFW_KEY_RIGHT_BRACKET;
     public static final int KEY_APOSTROPHE = GLFW.GLFW_KEY_APOSTROPHE;
@@ -53,7 +57,6 @@ public final class OldKeys {
     public static final int KEY_HOME = GLFW.GLFW_KEY_HOME;
     public static final int KEY_END = GLFW.GLFW_KEY_END;
     public static final int KEY_INSERT = GLFW.GLFW_KEY_INSERT;
-    public static final int KEY_PERIOD = GLFW.GLFW_KEY_PERIOD;
     public static final int KEY_SEMICOLON = GLFW.GLFW_KEY_SEMICOLON;
     public static final int KEY_BACKSLASH = GLFW.GLFW_KEY_BACKSLASH;
     public static final int KEY_F7 = GLFW.GLFW_KEY_F7;

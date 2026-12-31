@@ -87,6 +87,16 @@ public final class Clips {
         saveAt = what.equals("death") ? now + AFTER_DEATH_MS : Math.min(now + AFTER_KILL_MS, first + STREAK_MS);
     }
 
+    /** A clip can be saved now: the launcher is there, switched on, and records. */
+    public static boolean ready() {
+        return module() != null && state.there() && state.on() && state.ready() && asked == 0;
+    }
+
+    /** A replay was just played for a clip. */
+    public static void replay() {
+        save("key", System.currentTimeMillis());
+    }
+
     static void save(String reason, long now) {
         if (asked != 0) return; // one is being put together
         if (!state.there()) say("clips.note.launcher", "info", false, now);

@@ -367,7 +367,14 @@ async function publish({ version, file, blockmap = null, notes = '', minVersion 
   // The files of a release that was replaced or pushed out of the list are not needed any more.
   const inUse = new Set(store.releases().flatMap((r) => [r.file, r.blockmap]).filter(Boolean));
   for (const old of [before, ...dropped].filter(Boolean)) for (const name of [old.file, old.blockmap]) if (name && !inUse.has(name)) removeFile(name);
-  if (makeCurrent) store.setCurrentRelease(version);
+  if (makeCurrent) makeCurrentRelease(version);
+  return release;
+}
+
+/** This version is the one everybody gets from now on. Launchers whose question waits here (the chat) hear it at once, the others within a minute (GET /api/launcher/release). */
+function makeCurrentRelease(version) {
+  const release = store.setCurrentRelease(version);
+  if (release) require('./chat').releaseOut();
   return release;
 }
 
@@ -581,4 +588,4 @@ function serve(req, res, name, { send, fail, headers, private: personal = false,
   return stream.pipe(res);
 }
 
-module.exports = { DIR, compareVersions, isVersion, isFileName, filesOnDisk, hashFile, receive, resumeAt, diskFree, publish, remove, latestYml, publicInfo, downloadPath, parseRange, parseRanges, serve, fileOf, removeFile, signatureOf, signatureFits, updateKey, UPDATE_KEY };
+module.exports = { DIR, compareVersions, isVersion, isFileName, filesOnDisk, hashFile, receive, resumeAt, diskFree, publish, remove, latestYml, publicInfo, downloadPath, parseRange, parseRanges, serve, fileOf, removeFile, signatureOf, signatureFits, updateKey, UPDATE_KEY, makeCurrentRelease };

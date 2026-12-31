@@ -11,6 +11,9 @@ on:
       - 'hammer-launcher/src/main/recorder.js'
       - 'hammer-launcher/src/renderer/js/recorder.js'
       - 'hammer-launcher/src/renderer/js/mp4.js'
+      - 'hammer-launcher/src/renderer/js/mp4read.js'
+      - 'hammer-launcher/src/renderer/js/clipexport.js'
+      - 'hammer-launcher/src/main/clipedit.js'
   workflow_dispatch:
 
 permissions:
@@ -64,6 +67,13 @@ jobs:
           MC: ${{ matrix.mc }}
           SAMPLE: ${{ matrix.mc == '1.21.4' && '1' || '' }}
           GALLIUM_DRIVER: llvmpipe
+      - name: Montaż nagranego klipu (H.264 i AAC z Windowsa)
+        if: always()
+        shell: bash
+        working-directory: hammer-launcher
+        run: |
+          D="$(ls -d "$RUNNER_TEMP"/klipy/*/ | head -1)"
+          CLIP="$(cat "$D/ostatni.txt")" timeout 300 npx electron ../.github/clips/check-montage.js
       - name: Klatki (JPEG w base64 – żeby dało się je obejrzeć z logu)
         if: always()
         shell: bash

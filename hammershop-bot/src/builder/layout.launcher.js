@@ -49,6 +49,8 @@ const ROLES = [
   { key: 'pingPartners', name: '🤝 Ping partnerski', color: 0, perms: 'none' },
   // The daily ping on #🔥 oferty-dnia at 12:00 mentions this role instead of @everyone (src/features/offersping.js).
   { key: 'pingShop', name: '🛒 Ping sklep', color: 0, perms: 'none' },
+  // A mission, a new season, the owner's own event on #📅 wydarzenia (src/features/events.js – the owner, 31 December).
+  { key: 'pingEvents', name: '📅 Ping wydarzenia', color: 0, perms: 'none' },
 ];
 
 const text = (key, name, opts = {}) => ({ key, name, kind: 'text', profile: 'public', ...opts });
@@ -103,6 +105,9 @@ const CATEGORIES = [
       // the shop changes) and short cards about new offers, packs and price cuts. On a server built before it, the bot
       // makes it once at the next start (src/features/layoutsync.js).
       text('offers', '🔥 oferty-dnia', { profile: 'readonly', topic: 'Co dziś jest w Sklepie: okazja dnia, nowe paczki młotków, oferty Hammer+ i przeceny.', post: 'offers' }),
+      // What goes on now: the missions („zagraj 30 minut → 100 młotków”), the season, giveaways, the owner's own events – one live
+      // card and a card when something starts (src/features/events.js, which also keeps Discord's own calendar).
+      text('events', '📅 wydarzenia', { profile: 'readonly', topic: 'Co się teraz dzieje: misje za młotki, sezon, giveawaye i wydarzenia. Ping: rola Ping wydarzenia na #role.', post: 'events' }),
       text('faq', '❓ faq', { profile: 'readonly', topic: 'Najczęściej zadawane pytania o launcher, Hammer Client, Hammer+ i młotki.', topicWas: ['Najczęściej zadawane pytania o launcher.'], post: 'faq' }),
       // „Status usług”: when Microsoft's sign-in, Mojang's downloads, Modrinth or Fabric stop working, the bot posts it
       // here by itself (src/features/statusalarm.js) – and edits it to „Naprawione” when it works again. A server built
@@ -138,6 +143,8 @@ const CATEGORIES = [
     channels: [
       // A chat channel carries no bot cards – just the conversation.
       text('chat', '💬 czat', { topic: 'Ogólny czat – piszemy kulturalnie i po polsku.', slowmode: 3 }),
+      // „Szukam ekipy”: a form, a card with „Dołączam”, a thread for those who join (src/features/lfg.js – the owner, 31 December).
+      text('lfg', '🎮 szukam-ekipy', { profile: 'board', topic: 'Nie masz z kim grać? Kliknij „Szukam ekipy” na karcie – napisz, w co gracie i ilu ludzi szukasz.', post: 'lfg' }),
       // (#🎮 serwery is gone – the owner, 17 December; src/features/layoutsync.js deletes the old channel once.)
       text('giveaways', '🎉 giveawaye', { profile: 'readonly', topic: 'Giveawaye – młotki, Hammer+ i rzeczy ze Sklepu. Kliknij Dołącz, żeby wziąć udział!', topicWas: ['Giveawaye – kliknij Dołącz, żeby wziąć udział!'], post: 'giveaways' }),
       text('leaderboard', '🏆 ranking', { profile: 'readonly', topic: 'Najaktywniejsi członkowie.', post: 'leaderboard' }),
@@ -176,6 +183,14 @@ const CATEGORIES = [
       text('partnerships', '📋 o-partnerstwach', { nameWas: ['📋 współpraca'], profile: 'readonly', posters: ['support'], topic: 'Nasi partnerzy – i jak zostać jednym z nich. Ping o nowym partnerze: rola Ping partnerski na #role.', topicWas: ['Nasi partnerzy – i jak zostać jednym z nich.', 'Nasi partnerzy – i jak zostać jednym z nich. Ping partnerski codziennie o 18:00 – rola na #role.'], post: 'partnerships' }),
       forum('partnersForum', '🤝 partnerzy', { posters: ['support'], topic: 'Nasi partnerzy – każdy ma tu swój post z zaproszeniem na serwer. Posty dodaje zespół. Chcesz dołączyć? Napisz ticket „Partnerstwo”.' }),
     ],
+  },
+  {
+    // Voice rooms on demand (src/features/voicerooms.js – the owner, 31 December): whoever joins „➕ Stwórz pokój” gets a room of
+    // their own under it, gone when the last one leaves. The rooms are made by the bot, not part of this layout.
+    key: 'catVoice',
+    name: '🔊 POKOJE GŁOSOWE',
+    profile: 'public',
+    channels: [voice('voiceCreate', '➕ Stwórz pokój')],
   },
   {
     key: 'catStaff',

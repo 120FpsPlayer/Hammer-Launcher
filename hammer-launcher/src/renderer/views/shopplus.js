@@ -697,6 +697,7 @@
       creator: ['star', 'Nagroda za Twój kod twórcy'],
       season: ['fire', null],
       reforge: ['hammer', null],
+      event: ['bolt', 'Nagroda za misję'], // „Wydarzenia”: zagraj 30 minut …
       present: ['gift', null], // „Prezent dla Steve: Kapelusz” – bought for a friend
     };
     const row = (l) => {

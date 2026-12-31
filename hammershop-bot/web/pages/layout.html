@@ -14,10 +14,10 @@
 <meta property="og:url" content="{{canonical}}">
 <meta property="og:title" content="{{og_title}}">
 <meta property="og:description" content="{{description}}">
-<meta property="og:image" content="{{origin}}/assets/launcher/og.jpg">
+<meta property="og:image" content="{{origin}}{{og_image}}">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Hammer Launcher – graj więcej, kombinuj mniej">
+<meta property="og:image:alt" content="{{og_alt}}">
 <meta name="twitter:card" content="summary_large_image">
 <!--shop--><link rel="icon" href="/assets/hammershop-icon.png"><!--/shop--><!--launcher--><link rel="icon" href="/assets/launcher/favicon-32{{xmas}}.png" sizes="32x32"><link rel="icon" href="/assets/launcher/favicon-16{{xmas}}.png" sizes="16x16"><link rel="icon" href="/assets/launcher-icon{{xmas}}.png" sizes="256x256"><link rel="apple-touch-icon" href="/assets/launcher-icon{{xmas}}.png"><!--/launcher-->
 <link rel="preload" href="/assets/fonts/montserrat-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
@@ -80,6 +80,7 @@
       <a href="{{home}}" data-nav="start">Launcher</a><!--/shop--><!--launcher--><a class="menu-only" href="{{home}}" data-nav="start">Start</a><!--/launcher-->
       <a href="{{base}}/funkcje" data-nav="funkcje">Funkcje</a>
       <a href="{{base}}/hammer-plus" data-nav="hammer-plus">Hammer+</a>
+      <!--launcher--><a href="{{base}}/sezon" data-nav="sezon">Sezon</a><!--/launcher-->
       <a href="{{base}}/polecaj" data-nav="polecaj">Polecaj</a>
       <!--launcher--><a href="{{base}}/partnerzy" data-nav="partnerzy">Partnerzy</a><!--/launcher-->
       <a href="{{base}}/aktualnosci" data-nav="aktualnosci">Aktualności</a>
@@ -131,7 +132,8 @@
     <nav class="foot-links" aria-label="Hammer+">
       <h2>Hammer+</h2>
       <a href="{{base}}/hammer-plus" data-nav="hammer-plus">Hammer+</a>
-      <!--launcher--><a href="{{base}}/mlotki" data-nav="mlotki">Młotki 🔨</a><!--/launcher-->
+      <!--launcher--><a href="{{base}}/sezon" data-nav="sezon">Sezon</a>
+      <a href="{{base}}/mlotki" data-nav="mlotki">Młotki 🔨</a><!--/launcher-->
       <a href="{{base}}/polecaj" data-nav="polecaj">Zaproś znajomego</a>
       <!--launcher--><a href="{{base}}/hammershop" data-nav="hammershop">HammerShop</a>
       <a href="{{base}}/partnerzy" data-nav="partnerzy">Partnerzy</a><!--/launcher--><!--shop--><a href="/">Sklep HammerShop</a><!--/shop-->

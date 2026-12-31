@@ -37,7 +37,7 @@ LOOKS = {
 FLAT = {}      # look → { slot: painter(p, t[, state]) }
 FRONTS = {}    # look → painter(t) → Face
 TRIDENTS = {}  # look → builder(bench)
-SLOTS = ('sword', 'pickaxe', 'axe', 'bow', 'shield', 'trident')
+SLOTS = ('sword', 'pickaxe', 'axe', 'bow', 'rod', 'shield', 'trident')
 
 
 class Pic(K.Pic):
@@ -3204,17 +3204,29 @@ TRIDENTS['bone'] = bo_trident
 
 
 # ───────────────────────────── what the generator takes ─────────────────────────────
+def states(slot):
+    """The pictures of a flat skin beside its first one: a bow's steps, a rod with its line out."""
+    return PULL if slot == 'bow' else ('', 'cast') if slot == 'rod' else ('',)
+
+
+def painter(look, slot):
+    if slot == 'rod':       # (they are painted in a file of their own, with the brushes of this one)
+        import gen_itemskins_rods
+        return gen_itemskins_rods.RODS[look]
+    return FLAT[look][slot]
+
+
 def flat(look, slot):
     """The textures of a flat skin: { its name's ending: [frame, …] }."""
     th = LOOKS[look]
     K.Pic.tint = th['tint']
     out = {}
-    for state in (PULL if slot == 'bow' else ('',)):
+    for state in states(slot):
         frames = []
         for f in range(th['frames']):
             p = Pic(16, 16, 4, seed=sum(map(ord, look + slot)))
             head_()
-            FLAT[look][slot](p, f / th['frames'], *([state] if slot == 'bow' else []))
+            painter(look, slot)(p, f / th['frames'], *([state] if slot in ('bow', 'rod') else []))
             head_()
             a = p.array()
             a[..., 3] = np.where(a[..., 3] > 110, 255, 0)

@@ -252,7 +252,7 @@ function reforge(account, body = {}, { plusUntil = null, now = Date.now() } = {}
   const has = publicForge(before).has;
   const buy = [...new Set(Array.isArray(body.buy) ? body.buy.map(String) : [])];
   for (const k of buy) if (!EXTRAS.includes(k)) throw problem(400, `Nie ma takiego dodatku: ${line(k).slice(0, 20)}.`);
-  for (const k of buy) if (!thing.extras.includes(k)) throw problem(400, k.startsWith('text') ? 'Napis da się wykuć tylko na skrzydłach, mieczu, kilofie, siekierze, łuku, tarczy i trójzębie.' : k === 'name' ? 'Imię może mieć tylko zwierzak.' : `Dla „${thing.name}” nie ma dodatku „${EXTRA_NAMES[k]}”.`);
+  for (const k of buy) if (!thing.extras.includes(k)) throw problem(400, k.startsWith('text') ? 'Napis da się wykuć tylko na skrzydłach, mieczu, kilofie, siekierze, łuku, tarczy, trójzębie i wędce.' : k === 'name' ? 'Imię może mieć tylko zwierzak.' : `Dla „${thing.name}” nie ma dodatku „${EXTRA_NAMES[k]}”.`);
   const fresh = buy.filter((k) => !has.includes(k));
   const owned = [...has, ...fresh];
   for (const k of fresh) if (NEEDS[k] && !NEEDS[k].some((x) => owned.includes(x))) throw problem(400, NEEDS_SAY[k]);

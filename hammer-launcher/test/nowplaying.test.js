@@ -10,7 +10,7 @@ const path = require('node:path');
 const { EventEmitter } = require('node:events');
 const { createNowPlaying, cleanSession, pickSession, playerName, coverSquare, squarePicture, REQUEST, ANSWER, BEAT_MS, SETTLE_MS, RETRY_MS } = require('../src/main/nowplaying');
 const { createMediaSource } = require('../src/main/mediasource');
-const { shape } = require('../src/main/mediasession');
+const { shape, volume } = require('../src/main/mediasession');
 const { tmpDir } = require('./helpers');
 
 const START = 1_800_000_000_000;
@@ -27,11 +27,13 @@ const session = (over = {}) => {
 function world({ supported = true, find = async () => ({ state: 'synced', lines: LINES }), square = async () => PNG } = {}) {
   const dir = tmpDir();
   fs.mkdirSync(path.join(dir, 'config'));
-  const w = { dir, clock: START, on: true, handlers: null, starts: 0, stops: 0, covers: [], asked: [], timer: null };
+  const w = { dir, clock: START, on: true, handlers: null, starts: 0, stops: 0, covers: [], asked: [], pressed: [], mixed: [], timer: null };
   const source = {
     supported,
     start: (h) => { w.handlers = h; w.starts += 1; },
     cover: (key, id) => w.covers.push({ key, id }),
+    control: (...a) => (w.pressed.push(a), true),
+    volume: (a) => (w.mixed.push(a), true),
     stop: () => { w.handlers = null; w.stops += 1; },
   };
   w.music = createNowPlaying({
@@ -86,7 +88,7 @@ test('the song, its cover and its words reach the game', async () => {
   w.open();
   await w.plays(1000, session());
   let a = w.answer();
-  assert.deepEqual({ ...a, lyrics: a.lyrics.state }, { v: 1, status: 'ok', app: 'Spotify', title: 'Neonowa noc', artist: 'Hammer Beats', album: 'Kuźnia', durationMs: 204_000, positionMs: 10_000, at: w.clock, playing: true, cover: '', lyrics: 'loading' });
+  assert.deepEqual({ ...a, lyrics: a.lyrics.state }, { v: 1, status: 'ok', app: 'Spotify', title: 'Neonowa noc', artist: 'Hammer Beats', album: 'Kuźnia', durationMs: 204_000, positionMs: 10_000, at: w.clock, playing: true, cover: '', lyrics: 'loading', controls: true });
   assert.deepEqual(w.covers.map((c) => c.id), ['Spotify.exe']);
   await w.handlers.cover(w.covers[0].key, JPEG, 'Neonowa noc');
   a = w.answer();
@@ -298,4 +300,94 @@ test('the reader runs in a process of its own, only on Windows; one that dies is
   assert.equal(children.at(-1).child.killed, true);
   t.mock.timers.tick(60_000);
   assert.equal(children.length, 6, 'stopped stays stopped');
+});
+
+/* ── the keys and buttons of the game (Hammer Client 3.0.6) ── */
+
+test('a key pressed in the game goes to the player whose song is shown – once, and the game hears what came of it', async () => {
+  const w = world();
+  w.open({ want: true, lyrics: false });
+  await w.plays(1000, session({ id: 'Chrome', track: { title: 'Film' }, playback: { status: 'Paused' } }), session());
+  assert.equal(w.answer().controls, true);
+  w.wish({ want: true, lyrics: false, order: { id: w.clock, do: 'next' } });
+  w.timer();
+  w.timer();
+  assert.deepEqual(w.pressed, [[w.clock, 'next', 'Spotify.exe']], 'one press, the shown player');
+  w.handlers.done(w.clock, true, '');
+  assert.deepEqual(w.answer().done, { id: w.clock, ok: true, reason: '' });
+  const first = w.clock;
+  w.clock += 500;
+  w.wish({ want: true, lyrics: false, order: { id: w.clock, do: 'toggle' } });
+  w.timer();
+  w.handlers.done(w.clock, false, 'UNSUPPORTED_OPERATION');
+  assert.deepEqual(w.answer().done, { id: w.clock, ok: false, reason: 'refused' });
+  // an order of another kind, one from before this game, one that waited too long: nothing
+  const before = w.pressed.length;
+  for (const order of [{ id: w.clock + 1, do: 'shutdown' }, { id: first - 60_000, do: 'next' }, { id: 'x', do: 'next' }]) (w.wish({ want: true, order }), w.timer());
+  const late = w.clock + 10;
+  w.clock += 20_000;
+  w.wish({ want: true, order: { id: late, do: 'next' } });
+  w.timer();
+  assert.equal(w.pressed.length, before);
+  // nothing plays: said so
+  await w.plays(1000);
+  w.wish({ want: true, order: { id: w.clock, do: 'next' } });
+  w.timer();
+  assert.equal(w.pressed.length, before);
+});
+
+test('the volume: set for the shown player only, followed while a slider is on the screen', async () => {
+  const w = world();
+  w.open({ want: true, lyrics: false });
+  await w.plays(1000, session());
+  assert.equal('volume' in w.answer(), false, 'nobody asked yet');
+  w.wish({ want: true, order: { id: w.clock, do: 'volume', to: 140.4 } });
+  w.timer();
+  assert.deepEqual(w.mixed, [{ seq: w.clock, id: 'Spotify.exe', name: 'Spotify', to: 100 }]);
+  w.wish({ want: true, order: { id: w.clock + 1, do: 'volume', by: -5 } });
+  w.timer();
+  assert.deepEqual(w.mixed[1], { seq: w.clock + 1, id: 'Spotify.exe', name: 'Spotify', by: -5 });
+  w.handlers.volume('Spotify.exe', 100);
+  w.handlers.done(w.clock, true, '');
+  assert.equal(w.answer().volume, 100);
+  w.mixed.length = 0;
+  w.timer();
+  assert.equal(w.mixed.length, 0);
+  w.wish({ want: true, mix: true });
+  w.timer();
+  w.timer();
+  assert.deepEqual(w.mixed, [{ id: 'Spotify.exe', name: 'Spotify' }, { id: 'Spotify.exe', name: 'Spotify' }]);
+  w.handlers.volume('Spotify.exe', null);
+  assert.equal('volume' in w.answer(), false, 'this player has none');
+});
+
+test('peek: a pressed key does not wait for the next round', async () => {
+  const w = world();
+  w.open({ want: true, lyrics: false });
+  await w.plays(1000, session());
+  w.music.peek();
+  w.wish({ want: true, order: { id: w.clock, do: 'previous' } });
+  const file = path.join(w.dir, 'config', REQUEST);
+  fs.utimesSync(file, new Date(), new Date(Date.now() + 5000));
+  w.music.peek();
+  assert.equal(w.pressed.length, 1);
+  w.music.peek();
+  assert.equal(w.pressed.length, 1);
+});
+
+test('mixerOf / volume: only the entries of that player in Windows’ mixer', () => {
+  const entry = (appName, name = '') => ({ appName, name, volume: 0.5, mute: false });
+  const spotify = [entry('C:\\Users\\x\\AppData\\Roaming\\Spotify\\Spotify.exe'), entry('C:\\Users\\x\\AppData\\Roaming\\Spotify\\Spotify.exe', 'Spotify')];
+  const others = [entry('C:\\Games\\runtime\\bin\\javaw.exe', 'Minecraft'), entry('C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', 'Google Chrome'), entry('C:\\x\\odtwarzacz.exe')];
+  const mixer = { devices: [{ type: 0, sessions: [...spotify, others[0]] }, { type: 0, sessions: others.slice(1) }, { type: 1, sessions: [entry('C:\\Spotify.exe')] }] };
+  assert.equal(volume({ id: 'SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify', name: null }, null, mixer), 50);
+  assert.equal(volume({ id: 'Spotify.exe', name: 'Spotify' }, 20, mixer), 20);
+  assert.deepEqual(spotify.map((e) => e.volume), [0.2, 0.2]);
+  assert.deepEqual(others.map((e) => e.volume), [0.5, 0.5, 0.5], 'the game and the browser stay');
+  others[1].mute = true;
+  assert.equal(volume({ id: 'Chrome', name: null }, null, mixer), 0);
+  assert.equal(volume({ id: 'Chrome', name: null }, 30, mixer), 30);
+  assert.equal(others[1].mute, false, 'made louder: heard again');
+  assert.equal(volume({ id: 'C:\\inne\\odtwarzacz.exe', name: 'coś' }, 80, mixer), 80, 'an unknown player by its file');
+  assert.equal(volume({ id: 'firefox.exe', name: null }, 80, mixer), null);
 });

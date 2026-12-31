@@ -49,6 +49,7 @@ public final class Modules {
     public static Tweaks.AutoWalk autoWalk;
     public static TabPing tabPing;
     public static TabBadge tabBadge;
+    public static pl.hammershop.client.module.feature.FriendColor friendColor;
     public static pl.hammershop.client.module.feature.TitlesModule titles;
     public static pl.hammershop.client.module.feature.MovesModule moves;
     public static pl.hammershop.client.module.feature.EmotesModule emotes;
@@ -63,6 +64,10 @@ public final class Modules {
     public static Visuals.Hitboxes hitboxes;
     public static pl.hammershop.client.module.feature.TntTimer tntTimer;
     public static pl.hammershop.client.module.feature.PingModule pings;
+    public static pl.hammershop.client.module.hud.MeasureHud measure;
+    public static pl.hammershop.client.module.feature.PlanModule plans;
+    public static pl.hammershop.client.module.feature.ReplayModule replay;
+    public static pl.hammershop.client.module.feature.AnvilModule anvil;
     public static pl.hammershop.client.module.feature.ClipsModule clips;
     public static pl.hammershop.client.module.feature.SkyModule sky;
     public static pl.hammershop.client.module.feature.Effects.LandingWave landingWave;
@@ -181,6 +186,7 @@ public final class Modules {
         worldMap = null;
         tabPing = null;
         tabBadge = null;
+        friendColor = null;
         titles = null;
         moves = null;
         emotes = null;
@@ -219,6 +225,10 @@ public final class Modules {
         motionBlur = null;
         saturation = null;
         clips = null;
+        measure = null;
+        plans = null;
+        replay = null;
+        anvil = null;
         glintColor = null;
         styleForge = null;
         sounds = null;
@@ -305,6 +315,10 @@ public final class Modules {
         if (p.supports(Feature.ENTRANCES)) add(entrance = new pl.hammershop.client.module.feature.EntranceModule());
         add(pings = new pl.hammershop.client.module.feature.PingModule());
         add(clips = new pl.hammershop.client.module.feature.ClipsModule());
+        add(measure = new pl.hammershop.client.module.hud.MeasureHud());
+        if (p.supports(Feature.REPLAYS)) add(replay = new pl.hammershop.client.module.feature.ReplayModule());
+        if (p.supports(Feature.PLANS)) add(plans = new pl.hammershop.client.module.feature.PlanModule());
+        if (p.supports(Feature.GAME_SCREENS)) add(anvil = new pl.hammershop.client.module.feature.AnvilModule());
         add(new Tweaks.ToggleSprint());
         add(autoSprint = new Tweaks.AutoSprint());
         add(autoWalk = new Tweaks.AutoWalk());
@@ -332,6 +346,7 @@ public final class Modules {
         if (p.supports(Feature.FULLBRIGHT)) add(new Tweaks.Fullbright());
         if (p.supports(Feature.TAB_PING)) add(tabPing = new TabPing());
         if (p.supports(Feature.TAB_BADGE)) add(tabBadge = new TabBadge());
+        if (p.supports(Feature.TAB_BADGE)) add(friendColor = new pl.hammershop.client.module.feature.FriendColor(p.supports(Feature.VISUALS)));
         if (p.supports(Feature.TITLES)) add(titles = new pl.hammershop.client.module.feature.TitlesModule());
         if (p.supports(Feature.EMOTES)) add(moves = new pl.hammershop.client.module.feature.MovesModule()); // (where an emote can pose the player, a walk can)
         if (p.supports(Feature.OVERLAYS)) add(overlays = new Overlays());

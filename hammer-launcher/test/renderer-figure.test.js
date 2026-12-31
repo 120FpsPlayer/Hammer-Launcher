@@ -212,7 +212,7 @@ ui('a word on the wings: every letter whole on one piece, and only the side that
 ui('every item lies in the hand inside its picture, and alone it fills the window „Gdzie ma być napis?” from the middle', async () => {
   await withFigure(async (page) => {
     const seen = await page.evaluate(async () => {
-      const kinds = { sword: 'sword_emerald', pickaxe: 'pickaxe_fire', axe: 'axe_ice', bow: 'bow_neon', shield: 'shield_hammer', trident: 'trident_cosmic' };
+      const kinds = { sword: 'sword_emerald', pickaxe: 'pickaxe_fire', axe: 'axe_ice', bow: 'bow_neon', shield: 'shield_hammer', trident: 'trident_cosmic', rod: 'rod_dragon' };
       const box = ({ data, w, h }) => {
         let [l, t, r, b] = [w, h, -1, -1];
         for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (data[(y * w + x) * 4 + 3] > 24) ((l = Math.min(l, x)), (r = Math.max(r, x)), (t = Math.min(t, y)), (b = Math.max(b, y)));

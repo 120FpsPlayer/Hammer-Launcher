@@ -35,10 +35,10 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { DEFAULT_PLUS_SET, LISTS, WARDROBE_SLOTS, ITEM_SKIN_SLOTS, STYLE_SLOTS, cleanPlusSet, cleanPlusPercent } = require('./plusset');
+const { DEFAULT_PLUS_SET, LISTS, WARDROBE_SLOTS, TRAVEL_SLOTS, ITEM_SKIN_SLOTS, STYLE_SLOTS, cleanPlusSet, cleanPlusPercent } = require('./plusset');
 
 const TYPES = ['cape', 'skin', 'cosmetic', 'emote', 'sky'];
-const SLOTS = ['cape', 'wings', 'halo', 'hat', 'pet', 'trail', ...ITEM_SKIN_SLOTS, ...STYLE_SLOTS, 'spray', ...WARDROBE_SLOTS];
+const SLOTS = ['cape', 'wings', 'halo', 'hat', 'pet', 'trail', ...ITEM_SKIN_SLOTS, ...STYLE_SLOTS, 'spray', ...WARDROBE_SLOTS, ...TRAVEL_SLOTS];
 const ITEM_CAPE = /^item\/([0-9a-f]{10})([0-9a-f]{6})$/;
 const ID = /^[a-z0-9_-]{1,32}$/;
 const MAX_ITEMS = 1000; // far above what the Sklep sells (369 things) and an account can get with codes – nothing bought may ever fall off

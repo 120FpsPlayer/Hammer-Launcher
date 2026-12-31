@@ -231,6 +231,53 @@ ui('Szafa: the player\'s own figure wears what is put on; under the mouse a thin
   });
 });
 
+ui('Szafa: „W drodze” – the elytra is on the figure while its place is open, a boat and a horse stand beside it; the fishing rod lies in the hand; the Sklep shows them', async () => {
+  await withLauncher({}, async ({ page, nav, until }) => {
+    await page.evaluate(() => window.__plus(true));
+    await nav('Szafa');
+    await until(() => HS.figure3d.debug().stages.some((s) => s.wears));
+    await page.locator('.wd-tab[data-tab="extras"]').click();
+    assert.deepEqual(await page.locator('.wd-place').evaluateAll((b) => b.map((x) => x.dataset.slot)), ['wings', 'hat', 'face', 'neck', 'back', 'pet', 'elytra', 'boat', 'horse']);
+    assert.equal(await page.evaluate(() => new Set([...document.querySelectorAll('.wd-place')].map((b) => b.offsetTop)).size), 1, 'nine places in one line');
+    await page.locator(thing('wings/angel')).click();
+    await page.locator(`${thing('wings/angel')}.on`).waitFor();
+    // the elytra lies where the wings and the cape are: they make room for it, only here
+    await page.locator('.wd-place[data-slot="elytra"]').click();
+    assert.equal(await page.locator('.wd-tile .ely-pic').count(), sold(COSMETICS, 'elytra').length);
+    await page.locator(thing('elytra/elytra_dragon')).click();
+    await page.locator(`${thing('elytra/elytra_dragon')}.on`).waitFor();
+    await page.mouse.move(300, 300);
+    await until(() => HS.figure3d.debug().stages.some((s) => s.wears?.includes('elytra/elytra_dragon') && !s.wears.includes('cape') && !s.wears.includes('wings/angel')));
+    await page.locator('.wd-place[data-slot="hat"]').click();
+    await until(() => HS.figure3d.debug().stages.some((s) => s.wears?.includes('wings/angel') && !s.wears.includes('elytra/elytra_dragon')));
+    // a boat and a horse: a picture of the thing beside the figure – under the mouse, and once it is picked
+    await page.locator('.wd-place[data-slot="boat"]').click();
+    await page.locator(thing('boat/boat_duck')).hover();
+    await until(() => document.querySelector('.wd-show:not([hidden]) .ride-pic img')?.getAttribute('src') === 'assets/rides/boat_duck.webp');
+    await page.locator(thing('boat/boat_drakkar')).click();
+    await page.locator('.wd-worn[data-worn="boat"]').waitFor();
+    await page.mouse.move(300, 300);
+    await until(() => document.querySelector('.wd-show:not([hidden]) .ride-pic img')?.getAttribute('src') === 'assets/rides/boat_drakkar.webp');
+    await page.locator('.wd-place[data-slot="horse"]').click();
+    await until(() => !document.querySelector('.wd-show .ride-pic'));
+    assert.deepEqual(await page.evaluate(async () => { const c = await window.hs.plus.cosmetics(); return [c.elytra, c.boat, c.horse]; }), ['elytra_dragon', 'boat_drakkar', '']);
+    // the rod like every other item; it can be reforged, the other three cannot
+    await page.locator('.wd-tab[data-tab="items"]').click();
+    await page.locator('.wd-place[data-slot="rod"]').click();
+    await page.locator(thing('rod/rod_neon')).click();
+    await until(() => HS.figure3d.debug().stages.some((s) => s.wears?.includes('rod/rod_neon')));
+    assert.deepEqual(await page.evaluate(() => ['rod', 'elytra', 'boat', 'horse'].map((k) => window.HS_FORGE.KINDS.includes(k))), [true, false, false, false]);
+    await fits(page, 'Szafa');
+    // the Sklep: a shelf of their own, and the window of a boat with it from the front and from behind
+    await nav('Sklep');
+    await page.evaluate(() => HS.shopUi.openCatalog('travel'));
+    await until((n) => document.querySelectorAll('.shop-item').length === n, ['elytra', 'boat', 'horse'].reduce((n, slot) => n + sold(COSMETICS, slot).length, 0));
+    await page.evaluate(() => void HS.shopUi.itemDialog('boat/boat_shark'));
+    await until(() => [...document.querySelectorAll('.modal .shop-stage.k-ride img')].map((i) => i.getAttribute('src')).join() === 'assets/rides/boat_shark.webp,assets/rides/boat_shark-back.webp');
+    assert.match(await page.locator('.modal .shop-buy').innerText(), /Rekin ludojad[\s\S]*Stoi wokół każdej łódki i tratwy/);
+  });
+});
+
 ui('Szafa: Hammer+ wears everything but titles – with „Kup na zawsze” under what is on; without it every thing has its price; a purchase stays', async () => {
   await withLauncher({}, async ({ page, nav, until }) => {
     await nav('Szafa');
@@ -714,7 +761,7 @@ ui('Sklep with Hammer+: a thing it lends keeps its price – „Kup na zawsze”
     await page.locator('.shop-podium.main .shop-plate').click();
     await page.locator('.modal .shop-buy-lent').waitFor();
     assert.equal(await page.locator('.modal .shop-buy-line.off').count(), 2, 'the deal and Hammer+');
-    assert.deepEqual((await page.locator('.modal .shop-buy-foot .btn').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim()), ['Zamknij', 'Podaruj', 'Przywołaj', 'Kup na zawsze 280']);
+    assert.deepEqual((await page.locator('.modal .shop-buy-foot .btn').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim()), ['Zamknij', 'Na listę życzeń', 'Podaruj', 'Przywołaj', 'Kup na zawsze 280']);
     await page.locator('.modal .shop-buy-foot .btn', { hasText: 'Przywołaj' }).click();
     await until(() => !document.querySelector('.modal'));
     assert.equal(await page.evaluate(async () => (await window.hs.plus.cosmetics()).pet), 'fox');

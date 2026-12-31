@@ -19,7 +19,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Item skins in the game (see {@link ItemSkins}): the sword, pickaxe, bow, axe, shield or trident in a player's hand is
+ * Item skins in the game (see {@link ItemSkins}): the sword, pickaxe, bow, axe, shield, trident or fishing rod in a player's hand is
  * drawn with the skin's model instead of its own – in first person, in third person and on other players, in either hand. The game
  * draws the very same item (its enchantment glint, the bow's pull, the hand's movement); only the model is another.
  * The icon in the inventory and on the hotbar stays the real item, so nobody mistakes what they hold. An item a
@@ -69,6 +69,7 @@ public final class ItemSkinRenderer {
         if (stack.getItem() == Items.BOW) return ItemSkins.BOW;
         if (stack.getItem() == Items.SHIELD) return designed(stack) ? null : ItemSkins.SHIELD;
         if (stack.getItem() == Items.TRIDENT) return ItemSkins.TRIDENT;
+        if (stack.getItem() == Items.FISHING_ROD) return ItemSkins.ROD;
         return null;
     }
 
@@ -112,7 +113,7 @@ public final class ItemSkinRenderer {
             if (slot == null || custom(stack)) return null;
             String account = FabricPlatform.lookAccount(player);
             if (account == null) return null;
-            String id = ItemSkins.of(account, player == Minecraft.getInstance().player, slot);
+            String id = ItemSkins.of(account, ReplayFigures.me(player), slot);
             return id == null ? null : MODELS.computeIfAbsent(id, k -> Identifier.fromNamespaceAndPath(ItemSkins.NAMESPACE, k));
         } catch (RuntimeException e) {
             return null; // a skin must never stop an item from being drawn
@@ -125,7 +126,7 @@ public final class ItemSkinRenderer {
             String slot = stack == null || stack.isEmpty() ? null : slot(stack);
             if (slot == null || custom(stack)) return null;
             String account = FabricPlatform.lookAccount(player);
-            return account != null && ItemSkins.of(account, player == Minecraft.getInstance().player, slot) != null ? slot : null;
+            return account != null && ItemSkins.of(account, ReplayFigures.me(player), slot) != null ? slot : null;
         } catch (RuntimeException e) {
             return null;
         }

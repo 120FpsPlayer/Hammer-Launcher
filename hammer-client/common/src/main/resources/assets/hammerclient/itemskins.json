@@ -89,6 +89,18 @@
     "trident_frostheart",
     "trident_abyss"
   ],
+  "rod": [
+    "rod_hammer",
+    "rod_fire",
+    "rod_ice",
+    "rod_neon",
+    "rod_emerald",
+    "rod_cosmic",
+    "rod_vampire",
+    "rod_sakura",
+    "rod_dragon",
+    "rod_bone"
+  ],
   "season": {
     "sword_phoenix": 1,
     "sword_frostheart": 2,

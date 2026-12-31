@@ -409,7 +409,9 @@ test('moving capes and cosmetics (Hammer+): others see them next to the cape –
   const skins = JSON.parse(require('node:fs').readFileSync(require('node:path').join(__dirname, '../../hammer-client/common/src/main/resources/assets/hammerclient/itemskins.json'), 'utf8'));
   // … and the titles, entrances, walks and poses as its styles.json lists them
   const styles = JSON.parse(require('node:fs').readFileSync(require('node:path').join(__dirname, '../../hammer-client/common/src/main/resources/assets/hammerclient/styles.json'), 'utf8'));
-  const wardrobe = Object.fromEntries(codes.WARDROBE_SLOTS.map((slot) => [slot, ids(slot)]));
+  const elytra = JSON.parse(require('node:fs').readFileSync(require('node:path').join(__dirname, '../../hammer-client/common/src/main/resources/assets/hammerclient/elytra.json'), 'utf8')).elytra.map((e) => e.id);
+  const wardrobe = { ...Object.fromEntries(codes.WARDROBE_SLOTS.map((slot) => [slot, ids(slot)])), elytra, boat: ids('boat'), horse: ids('horse') };
+  assert.deepEqual(codes.TRAVEL_SLOTS, ['elytra', 'boat', 'horse']);
   assert.deepEqual(codes.WARDROBE_SLOTS, ['shirt', 'pants', 'shoes', 'hands', 'neck', 'face', 'back', 'aura']);
   for (const slot of codes.WARDROBE_SLOTS) assert.ok(wardrobe[slot].length >= 6, `${slot}: something to choose from`);
   const slotOf = (slot) => (slot === 'haloStyle' ? 'halo' : slot);
@@ -786,6 +788,23 @@ test('the wardrobe (22 December): clothes, shoes, things on the face and the bac
   assert.deepEqual([kinds.shirt, kinds.pants, kinds.shoes, kinds.face, kinds.back, kinds.aura], [500, 400, 250, 250, 400, 600]);
   for (const slot of codes.WARDROBE_SLOTS) assert.equal(shop.FOR_SALE.filter((e) => e.kind === slot).length, without(slot, codes.UNLOCKS[slot]).length, slot);
   assert.ok(!shop.FOR_SALE.some((e) => e.kind === 'sky'), 'skies stay unsold');
+});
+
+test('„W drodze” and the fishing rod (31 December): an elytra, a boat, a horse and a rod are worn by slot and seen by others', async () => {
+  reset();
+  const mc = account();
+  const code = plus.issue({ mc, days: 30 });
+  const put = (body) => call('PUT', '/api/launcher/cape', { code, body });
+  const outfit = { elytra: 'elytra_dragon', boat: 'boat_duck', horse: 'horse_knight', rod: 'rod_fire' };
+  assert.equal((await put({ cape: 'gold', cosmetics: { hat: 'crown', ...outfit } })).status, 200);
+  const looks = async () => (await call('GET', `/api/launcher/capes?uuids=${mc}`)).body.looks[mc];
+  assert.deepEqual(await looks(), { cape: 'gold', hat: 'crown', ...outfit });
+  // a launcher from before them sends no such slot: they come off, the rest stays
+  assert.equal((await put({ cape: 'gold', cosmetics: { hat: 'crown' } })).status, 200);
+  assert.deepEqual(await looks(), { cape: 'gold', hat: 'crown' });
+  for (const cosmetics of [{ boat: 'horse_knight' }, { horse: 'boat_duck' }, { elytra: 'dragon' }, { rod: 'bow_fire' }, { boat: true }]) isError(await put({ cape: 'gold', cosmetics }), 400, /Nieznany dodatek/);
+  const kinds = Object.fromEntries(Object.entries(shop.KINDS).map(([id, k]) => [id, k.price]));
+  assert.deepEqual([kinds.itemSkin, kinds.elytra, kinds.boat, kinds.horse], [450, 500, 500, 500]);
 });
 
 test('cloud data and capes survive a restart (data/web.json)', async () => {

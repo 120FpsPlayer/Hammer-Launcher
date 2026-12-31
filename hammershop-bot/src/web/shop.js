@@ -113,7 +113,7 @@ const KINDS = Object.freeze({
   face: { name: 'Na twarz', price: 250 },
   back: { name: 'Na plecy', price: 400 },
   aura: { name: 'Aura', price: 600 },
-  // the price of every item skin (sword, pickaxe, bow, shield, axe, trident – codes.ITEM_SKIN_SLOTS), whichever slot it dresses
+  // the price of every item skin (sword, pickaxe, bow, shield, axe, trident, rod – codes.ITEM_SKIN_SLOTS), whichever slot it dresses
   itemSkin: { name: 'Skórka przedmiotu', price: 450 },
   // launcher 2.0.6: a title over the nickname, what is seen where a player joins, graffiti for the walls
   title: { name: 'Tytuł nad nickiem', price: 200 },
@@ -122,6 +122,10 @@ const KINDS = Object.freeze({
   walk: { name: 'Chód', price: 400 },
   pose: { name: 'Poza', price: 300 },
   spray: { name: 'Graffiti', price: 200 },
+  // launcher 2.1.2: the look of the elytra, things round the boat and on the horse (codes.TRAVEL_SLOTS)
+  elytra: { name: 'Elytra', price: 500 },
+  boat: { name: 'Na łódkę', price: 500 },
+  horse: { name: 'Na konia', price: 500 },
 });
 /** The packs until the owner sets his own: price in the smallest unit of the site's currency (grosze). */
 const DEFAULT_PACKS = Object.freeze([
@@ -143,7 +147,7 @@ const BUILT_IN = (() => {
     out.push(Object.freeze({ key: `${kind}/${id}`, kind, id, name, priceKind, sale: sale && !season, ...(season && { season }) }));
   };
   for (const id of codes.UNLOCKS.cape) add('cape', id, codes.NAMES.cape[id], MOVING_CAPES.includes(id) ? 'capeMoving' : CAPE_MAKERS.includes(id) ? 'capeMaker' : 'cape');
-  for (const slot of ['wings', 'halo', 'hat', 'pet', 'trail', ...codes.WARDROBE_SLOTS]) for (const id of codes.UNLOCKS[slot]) add(slot, id, codes.NAMES[slot][id]);
+  for (const slot of ['wings', 'halo', 'hat', 'pet', 'trail', ...codes.WARDROBE_SLOTS, ...codes.TRAVEL_SLOTS]) for (const id of codes.UNLOCKS[slot]) add(slot, id, codes.NAMES[slot][id]);
   for (const id of codes.UNLOCK_EMOTES) add('emote', id, codes.NAMES.emote[id]);
   for (const [id, name] of Object.entries(SKIES)) add('sky', id, name, null, false);
   for (const slot of codes.ITEM_SKIN_SLOTS) for (const id of codes.UNLOCKS[slot]) add(slot, id, codes.NAMES[slot][id], 'itemSkin');
@@ -160,7 +164,8 @@ const BY_KEY = new Map(BUILT_IN.map((e) => [e.key, e]));
 /** What the Sklep sells (and the owner prices, puts in the deal, gives in offers, giveaways and gift codes). */
 const FOR_SALE = Object.freeze(BUILT_IN.filter((e) => e.sale));
 const SALE = new Map(FOR_SALE.map((e) => [e.key, e]));
-const labelOf = (entry) => (entry.priceKind === 'capeMaker' || entry.season ? entry.name : `${KINDS[entry.kind]?.name ?? (entry.kind === 'sky' ? 'Niebo' : codes.SLOT_NAMES[entry.kind])}: ${entry.name}`);
+// (a look of the elytra says the word itself – „Smocza elytra” –, after its kind it is said once: „Elytra: Smocza”)
+const labelOf = (entry) => (entry.priceKind === 'capeMaker' || entry.season ? entry.name : `${KINDS[entry.kind]?.name ?? (entry.kind === 'sky' ? 'Niebo' : codes.SLOT_NAMES[entry.kind])}: ${entry.kind === 'elytra' ? entry.name.replace(/\s?elytra\s?/i, '') : entry.name}`);
 
 /**
  * A bought thing of the catalogue as an item (codes.js reads it like an item on a code). Its id is made from the key,
@@ -284,8 +289,13 @@ const NEW_IN_211 = Object.freeze({
   axe: ['axe_vampire', 'axe_sakura', 'axe_dragon', 'axe_bone'],
   trident: ['trident_vampire', 'trident_sakura', 'trident_dragon', 'trident_bone'],
 });
+/** What came with launcher 2.1.2 (31 December): the emotes for a crew – and whole kinds: the look of a fishing rod, of the elytra, things for a boat and a horse. */
+const NEW_IN_212 = Object.freeze({
+  emote: ['teamwave', 'teamdance', 'teamband', 'teamcamp', 'trumpet', 'drums'],
+});
+const NEW_KINDS_IN_212 = Object.freeze(['rod', 'elytra', 'boat', 'horse']);
 /** The launcher a thing came with, when an older one cannot draw it – null: every launcher of the shop has it. */
-const sinceOf = (e) => (e.season ? seasonThings.LAUNCHER : NEW_KINDS_IN_211.includes(e.kind) || NEW_IN_211[e.kind]?.includes(e.id) ? '2.1.1' : codes.WARDROBE_SLOTS.includes(e.kind) || NEW_KINDS_IN_206.includes(e.kind) || NEW_IN_206[e.kind]?.includes(e.id) ? WAITS_FOR : null);
+const sinceOf = (e) => (e.season ? seasonThings.LAUNCHER : NEW_KINDS_IN_212.includes(e.kind) || NEW_IN_212[e.kind]?.includes(e.id) ? '2.1.2' : NEW_KINDS_IN_211.includes(e.kind) || NEW_IN_211[e.kind]?.includes(e.id) ? '2.1.1' : codes.WARDROBE_SLOTS.includes(e.kind) || NEW_KINDS_IN_206.includes(e.kind) || NEW_IN_206[e.kind]?.includes(e.id) ? WAITS_FOR : null);
 /** Is version a older than version b ('2.0.5' < '2.0.6' < '2.0.10')? An unreadable one counts as older. */
 function olderThan(a, b) {
   const parts = (v) => (/^\d{1,4}\.\d{1,4}\.\d{1,4}/.test(String(v ?? '')) ? String(v).split('.').slice(0, 3).map((n) => parseInt(n, 10)) : [0, 0, 0]);
@@ -502,7 +512,7 @@ function catalogue(account, { plus = false, now = Date.now(), launcher = null } 
       ...(plus && cheaper < normal && data().giftPlus !== true && { giftPrice: normal }), // (a present for a friend: friendgifts.js)
       ...(price < base && { was: base }), ...(today && { deal: deal.percent }),
       ...(cheaper < normal && (plus ? { plusOff: plusset.percent() } : e.priceKind !== 'capeMaker' && { plusPrice: cheaper })),
-      ...(e.priceKind === 'capeMoving' && { moving: true }), ...(e.kind === 'emote' && codes.DUO_EMOTES.includes(e.id) && { duo: true }),
+      ...(e.priceKind === 'capeMoving' && { moving: true }), ...(e.kind === 'emote' && codes.DUO_EMOTES.includes(e.id) && { duo: true }), ...(e.kind === 'emote' && codes.CREW_EMOTES.includes(e.id) && { crew: true }),
       ...(edition && { limited: limited.publicOf(edition), ...(owned && got.has(e.key) && { got: got.get(e.key) }) }),
     });
   }
@@ -561,7 +571,8 @@ function stateFor(account, { plus = false, now = Date.now(), currency = 'pln', p
     currency,
     deal: deal ? { key: deal.key, percent: deal.percent, endsIn: untilMidnight(now) } : null,
     catalogue: catalogue(account, { plus, now, launcher }),
-    history: (w?.ledger ?? []).slice(0, 12),
+    // (a launcher drops the lines of a kind it does not know: to one from before the missions such a line is a present)
+    history: (w?.ledger ?? []).slice(0, 12).map((l) => (l.why === 'event' && launcher && olderThan(launcher, EVENT_WHY_FROM) ? { ...l, why: 'gift' } : l)),
     // „Wspieraj twórcę”: the percent and the days (percent 0 – the owner turned it off), the creator supported now and
     // the support that ended (its days are over, or the code stopped working) – the launcher asks for the code again
     supportPercent: supportPercent(),
@@ -804,14 +815,15 @@ function creditOrder(order, now = Date.now()) {
 }
 
 // ───────────── Prizes ─────────────
+const EVENT_WHY_FROM = '2.1.2'; // the first launcher that knows the wallet lines of missions (why: 'event')
 /**
  * A prize in młotki, paid once. `key` names the win (a giveaway: 'giveaway:<guild>:<giveaway>:<winner>'); the payment
  * is written under it in the same save as the wallet, so whoever asks again – a second click, another route, a bot
  * that restarted in between – gets the first payment back and nothing moves. The amount is the caller's own number
- * (the giveaway record), never anything a player sent.
+ * (the giveaway record), never anything a player sent. why: the kind of the wallet's line ('event': a mission – events.js).
  * → { amount, hammers (the balance now), mc, nick, at, already }
  */
-function prize(keyRaw, account, amountRaw, { note = '', now = Date.now() } = {}) {
+function prize(keyRaw, account, amountRaw, { note = '', now = Date.now(), why = 'gift' } = {}) {
   const key = line(keyRaw, 120);
   const amount = Number(amountRaw);
   if (!key) throw problem(400, 'Nagroda bez klucza – nie wiadomo, za co jest.');
@@ -821,7 +833,7 @@ function prize(keyRaw, account, amountRaw, { note = '', now = Date.now() } = {})
   d.prizes ??= {};
   const paid = Object.hasOwn(d.prizes, key) ? d.prizes[key] : null;
   if (paid) return { ...paid, hammers: balanceOf(paid.mc), already: true };
-  const w = move(account.mc, amount, 'gift', line(note, 80) || 'Nagroda od Hammer Launchera', { nick: account.name ?? account.nick, now, capped: false });
+  const w = move(account.mc, amount, why, line(note, 80) || 'Nagroda od Hammer Launchera', { nick: account.name ?? account.nick, now, capped: false });
   d.prizes[key] = { amount, mc: account.mc, nick: w.nick, at: now };
   store.saveShop();
   return { ...d.prizes[key], hammers: w.balance, already: false };
@@ -1197,7 +1209,7 @@ function adminJson(currency = 'pln', now = Date.now()) {
 
 module.exports = {
   BY_KEY, GONE, seasonOf, shelfOf, windowOf, move, setShelf, titleOf, sinceOf,
-  HAMMER, KINDS, SKIES, MOVING_CAPES, CAPE_MAKERS, DEFAULT_PACKS, BUILT_IN, FOR_SALE, NEW_IN_206, NEW_KINDS_IN_206, NEW_IN_211, NEW_KINDS_IN_211, onShelf, waitsFor, needsLauncher, shelfPrice, olderThan, DAILY, DEAL, MAX_PACKS, MAX_PRIZE, SUPPORT_PERCENT, SUPPORT_DAYS,
+  HAMMER, KINDS, SKIES, MOVING_CAPES, CAPE_MAKERS, DEFAULT_PACKS, BUILT_IN, FOR_SALE, NEW_IN_206, NEW_KINDS_IN_206, NEW_IN_211, NEW_KINDS_IN_211, NEW_IN_212, NEW_KINDS_IN_212, onShelf, waitsFor, needsLauncher, shelfPrice, olderThan, DAILY, DEAL, MAX_PACKS, MAX_PRIZE, SUPPORT_PERCENT, SUPPORT_DAYS,
   support, stopSupport, supportJson, supportReward, supportersOf, supportTerms,
   dayOf, untilMidnight, dealOf, priceOf, priceFor, withPlus, plusUnlocked, plusPercent, basePrice, packs, packsJson, catalogue, dailyOf, stateFor, balanceOf, walletOf, walletRow,
   buy, spend, brings, claim, packOrder, promoFor, rewardCreator, creditOrder, grant, told, toldAt, prize, prizeThing, giveThing, giveHammers, takeThing, prizePaid, heldKeys, codeKeys, setPacks, setSettings, settingsJson, setLimited, limitedRows, limitedNow, ownersOf, ownerCounts, ownerRows, editionsFor, editionOf, adminJson, walletRows, moveRows, virtualId, labelOf,

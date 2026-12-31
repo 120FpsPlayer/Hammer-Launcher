@@ -18,7 +18,7 @@ const path = require('node:path');
 const TOLD = 'hammerclient-look.json';
 /** A time from the game further ahead than this is a clock that was wrong – it counts as now. */
 const AHEAD_MS = 60_000;
-const SLOTS = Object.freeze(['sword', 'pickaxe', 'axe', 'bow', 'shield', 'trident']);
+const SLOTS = Object.freeze(['sword', 'pickaxe', 'axe', 'bow', 'shield', 'trident', 'rod']);
 
 /** { sword: ms, … } – known places with a whole number only (settings.json, the launcher's file). */
 function cleanAt(raw) {

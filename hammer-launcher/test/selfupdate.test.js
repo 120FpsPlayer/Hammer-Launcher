@@ -875,7 +875,7 @@ test('the reinstall guard: only a version that is still running holds the update
   assert.equal(note, null);
 });
 
-test('services: „Jest nowa aktualizacja” – a notification once per version and state, a note in the chat of the game that runs', async () => {
+test('services: „Jest nowa aktualizacja” – a notification once per version, a note in the chat of the game that runs', async () => {
   const updater = fakeUpdater();
   const events = [];
   const root = tmpDir();
@@ -898,14 +898,14 @@ test('services: „Jest nowa aktualizacja” – a notification once per version
   updater.finish(info);
   await tick();
   assert.equal(s.selfUpdate.status().status, 'ready');
-  assert.deepEqual(notes(), ['new:2.6.1', 'ready:2.6.1'], 'downloaded – told once more: it installs by itself');
-  assert.deepEqual(JSON.parse(fs.readFileSync(gameFile, 'utf8')), { version: '2.6.1', ready: true });
+  assert.deepEqual(notes(), ['new:2.6.1'], 'downloaded – the player knows it already');
+  assert.deepEqual(JSON.parse(fs.readFileSync(gameFile, 'utf8')), { version: '2.6.1', ready: false }, 'the running game is told once');
 
   // a launcher started again with the same update waiting does not tell it twice
   const again = [];
   const s2 = createServices({ root, config: { website: 'https://hammershop.pl' }, accounts: {}, fetchFn: async () => Promise.reject(new TypeError('offline')), appVersion: '2.6.0', updater: fakeUpdater(), updateSupport: SUPPORTED, emit: (channel, payload) => again.push({ channel, payload }) });
-  assert.equal(s2.settings.get().updateNotified, 'ready:2.6.1', 'kept in the settings');
+  assert.equal(s2.settings.get().updateNotified, 'new:2.6.1', 'kept in the settings');
   s2.settings.set({ updateNotified: '<script>' });
-  assert.equal(s2.settings.get().updateNotified, 'ready:2.6.1', 'only a key of this shape is kept');
+  assert.equal(s2.settings.get().updateNotified, 'new:2.6.1', 'only a key of this shape is kept');
   assert.deepEqual(again.filter((e) => e.channel === 'update:notify'), []);
 });

@@ -69,7 +69,7 @@ test('layout: #⭐ hammer-plus-i-młotki, right under it the read-only #🔥 ofe
   assert.equal(offersCh.profile, 'readonly');
   assert.match(offersCh.topic, /okazja dnia/);
   assert.equal(layoutChannel('servers'), undefined);
-  assert.deepEqual(order(guild, 'catLauncher'), ['launcher', 'updates', 'news', 'plus', 'offers', 'faq', 'status']);
+  assert.deepEqual(order(guild, 'catLauncher'), ['launcher', 'updates', 'news', 'plus', 'offers', 'events', 'faq', 'status']);
   assert.equal(channel('plus').name, style.textChannelName(style.channelName('⭐ hammer-plus-i-młotki')));
   assert.equal(channel('offers').name, style.textChannelName(style.channelName('🔥 oferty-dnia')));
   assert.equal(channel('offers').topic, offersCh.topic);
@@ -408,7 +408,7 @@ test('at the next start: #🎮 serwery is deleted once, #🔥 oferty-dnia made o
   assert.equal(made.name, style.textChannelName(style.channelName('🔥 oferty-dnia')));
   assert.equal(made.topic, layoutChannel('offers').topic);
   assert.equal(made.parentId, db.build(g.id).categories.catLauncher);
-  assert.deepEqual(order(g, 'catLauncher'), ['launcher', 'updates', 'news', 'plus', 'offers', 'faq', 'status']);
+  assert.deepEqual(order(g, 'catLauncher'), ['launcher', 'updates', 'news', 'plus', 'offers', 'events', 'faq', 'status']);
   assert.equal(g.channels.cache.size, before, 'one gone, one made');
   assert.deepEqual(Object.fromEntries(Object.entries(db.build(g.id).channels).filter(([k]) => k !== 'offers')), keep, 'every other channel stays remembered');
   // read-only like #hammer-plus-i-młotki

@@ -53,8 +53,9 @@ class EmoteFigureTest {
     void pagesOfEightGoingRound() {
         int pages = Emotes.pages();
         int more = Emotes.sprayPage() < 0 ? 0 : 1; // („Graffiti” is there while its module is on)
-        assertEquals((Emotes.IDS.size() + 7) / 8 + 2 + more, pages, "the emotes played alone, then „W duecie”, „Zwierzak” and „Graffiti”");
-        assertEquals(pages - 2 - more, Emotes.duoPage());
+        assertEquals((Emotes.IDS.size() + 7) / 8 + 3 + more, pages, "the emotes played alone, then „W duecie”, „W ekipie”, „Zwierzak” and „Graffiti”");
+        assertEquals(pages - 3 - more, Emotes.duoPage());
+        assertEquals(pages - 2 - more, Emotes.crewPage());
         assertEquals(pages - 1 - more, Emotes.petPage());
         if (more == 1) assertEquals(pages - 1, Emotes.sprayPage());
         assertTrue(pages >= 3);

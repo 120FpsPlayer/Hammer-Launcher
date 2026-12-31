@@ -24,7 +24,7 @@ import season_look as look  # noqa: E402
 
 ITEMS, PROPS, TRAILS, PAINT = {}, {}, {}, {}
 BIG = {}  # things of the Sklep made the same way, of no season – new ones, and old ones made anew under their old ids (they take the old ones' place)
-BIG_FILES = ('gen_wings', 'gen_big_hats', 'gen_big_clothes', 'gen_big_extras', 'gen_big_pets')
+BIG_FILES = ('gen_wings', 'gen_big_hats', 'gen_big_clothes', 'gen_big_extras', 'gen_big_pets', 'gen_big_boats', 'gen_big_horses')
 # what a season has beside these: titles (tools/titleicons.py, titles.json), entrances and emotes (the client's own code moves them)
 TITLES = {'title_s1phoenix': 1, 'title_s1smith': 1, 'title_s2winter': 2, 'title_s2heart': 2, 'title_s3abyss': 3, 'title_s3diver': 3}
 ENTRANCES = {'entrance_s1rebirth': ('Odrodzenie', 'Rebirth', 1), 'entrance_s2blizzard': ('Zamieć', 'Blizzard', 2), 'entrance_s3wave': ('Wielka fala', 'Big wave', 3)}
@@ -319,7 +319,7 @@ def entry_of(key, item, areas, tw, th):
                 q[more] = p[more]
         parts.append(q)
     e = {'id': item['id'], 'slot': item['slot'], **({'file': key, 'season': item['season']} if item['season'] else {}), 'texture': [tw, th], 'density': item['density'], 'glow': item.get('glow', False), 'parts': parts}
-    for more in ('frames', 'fps', 'wing', 'gait'):
+    for more in ('frames', 'fps', 'wing', 'gait', 'low'):
         if more in item:
             e[more] = item[more]
     if item['slot'] == 'pet':

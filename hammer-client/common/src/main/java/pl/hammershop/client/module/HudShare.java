@@ -28,7 +28,7 @@ import java.util.Set;
  */
 public final class HudShare {
     /** Elements that do something for their player: whether they are on, and how they work, is never taken from a code. */
-    public static final Set<String> OWN = Set.of("streamer", "togglesprint", "autowalk", "durability", "lowhealth", "lowfood", "invfull", "breakreminder", "todo", "friendchat", "timer", "lag");
+    public static final Set<String> OWN = Set.of("streamer", "togglesprint", "autowalk", "durability", "lowhealth", "lowfood", "invfull", "breakreminder", "todo", "friendchat", "timer", "lag", "measure");
     /** Of those these settings are a look too (with every colour and the size). */
     private static final Set<String> LOOKS = Set.of("format", "background", "shadow");
     /** Settings that are about this player's computer, not about the look. */

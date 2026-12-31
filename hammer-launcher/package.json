@@ -1,7 +1,7 @@
 {
   "name": "hammer-launcher",
   "productName": "Hammer Launcher",
-  "version": "2.1.1",
+  "version": "2.1.2",
   "description": "Hammer Launcher – launcher Minecrafta z Hammer Client. Pomoc i kontakt: hammerclient.com",
   "main": "src/main/main.js",
   "author": {
@@ -34,6 +34,7 @@
   },
   "optionalDependencies": {
     "@coooookies/windows-smtc-monitor-win32-x64-msvc": "1.0.12",
+    "native-sound-mixer": "3.4.6-win",
     "now-playing-media": "0.2.0"
   },
   "devDependencies": {
@@ -59,12 +60,16 @@
       "!node_modules/now-playing-media/dist",
       "!node_modules/now-playing-media/prebuilds/*/*-sidecar*",
       "!node_modules/now-playing-media/prebuilds/{linux,darwin}-*",
-      "!node_modules/now-playing-media/prebuilds/win32-arm64-msvc"
+      "!node_modules/now-playing-media/prebuilds/win32-arm64-msvc",
+      "!node_modules/native-sound-mixer/dist/@types",
+      "!node_modules/native-sound-mixer/dist/*.js",
+      "!node_modules/native-sound-mixer/dist/addons/linux-*"
     ],
     "asar": true,
     "asarUnpack": [
       "node_modules/now-playing-media/prebuilds/**/*.node",
-      "node_modules/@coooookies/**/*.node"
+      "node_modules/@coooookies/**/*.node",
+      "node_modules/native-sound-mixer/dist/addons/*.node"
     ],
     "publish": [
       {

@@ -125,7 +125,7 @@ public final class MadeTextures implements Platform.Textures {
 
     @Override
     public String text(String path) {
-        if (path.equals("minecraft:models/item/handheld.json") || path.equals("minecraft:models/item/bow.json")) return HELD;
+        if (path.equals("minecraft:models/item/handheld.json") || path.equals("minecraft:models/item/handheld_rod.json") || path.equals("minecraft:models/item/bow.json")) return HELD;
         try (InputStream in = ours(path)) {
             return in == null ? null : new String(in.readAllBytes(), StandardCharsets.UTF_8);
         } catch (IOException e) {

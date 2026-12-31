@@ -51,7 +51,7 @@
     }
 
     function draw() {
-      const friends = [...offer.friends].sort((a, b) => Number(a.has) - Number(b.has) || RANK[a.status] - RANK[b.status] || a.name.localeCompare(b.name, 'pl'));
+      const friends = [...offer.friends].sort((a, b) => Number(a.has) - Number(b.has) || Number(Boolean(b.wants)) - Number(Boolean(a.wants)) || RANK[a.status] - RANK[b.status] || a.name.localeCompare(b.name, 'pl'));
       if (!friends.length) {
         clear(
           body,
@@ -76,7 +76,7 @@
                   `button.gf-friend.${f.status}${f.mc === picked ? '.on' : ''}`,
                   { type: 'button', role: 'radio', 'aria-checked': String(f.mc === picked), disabled: f.has, 'data-mc': f.mc, onclick: () => ((picked = f.mc), drawList(), drawPrice()) },
                   h('span.friend-head', HS.head({ name: f.name }, 34), h(`i.fdot.${f.status}`)),
-                  h('span.gf-who', HS.raw(h('b.ellipsis', f.name)), h('small', f.has ? 'Ma to już na zawsze' : SAYS[f.status])),
+                  h('span.gf-who', HS.raw(h('b.ellipsis', f.name)), h('small', f.has ? 'Ma to już na zawsze' : f.wants ? h('span.gf-wants', icon('heart'), 'Ma to na liście życzeń') : SAYS[f.status])),
                   h('span.gf-tick', { 'aria-hidden': 'true' }, icon('check')),
                 ),
               )
@@ -170,6 +170,7 @@
     const grid = h('div.gf-grid');
     const scroll = h('div.gf-scroll', grid);
     let rest = [];
+    let wishes = []; // what the friend wishes for – first of all
     const more = () => {
       const next = rest.slice(shown, shown + 48);
       shown += next.length;
@@ -178,7 +179,7 @@
           h(
             'button.gf-item.slot',
             { type: 'button', 'data-key': e.key, title: ui().nameText(e), onclick: () => (m.close(), open(e.key, { to: friend.mc })) },
-            h('span.gf-item-pic', ui().pic(e)),
+            h('span.gf-item-pic', ui().pic(e), wishes.includes(e.key) ? h('i.gf-heart', { title: 'Na liście życzeń' }, icon('heart')) : null),
             h('b.ellipsis', ui().nameText(e)),
             ui().coins(e.giftPrice ?? e.price),
           ),
@@ -190,9 +191,9 @@
       const all = (ui().current()?.catalogue ?? []).filter(canGive);
       const kinds = ui().ORDER.filter((k) => all.some((e) => ui().shelfOf(e.kind) === k));
       const words = HS.plain(query);
-      rest = all.filter((e) => (words ? HS.plain(`${ui().nameText(e)} ${ui().kindLabel(e)}`).includes(words) : shelf === 'all' || ui().shelfOf(e.kind) === shelf));
+      rest = all.filter((e) => (words ? HS.plain(`${ui().nameText(e)} ${ui().kindLabel(e)}`).includes(words) : shelf === 'wish' ? wishes.includes(e.key) : shelf === 'all' || ui().shelfOf(e.kind) === shelf));
       shown = 0;
-      clear(tabs, [['all', 'Wszystko', 'store'], ...kinds.map((k) => [k, ui().KINDS[k][1], ui().KINDS[k][2]])].map(([id, label, ic]) => h(`button.wd-tab${shelf === id && !words ? '.on' : ''}`, { type: 'button', role: 'tab', 'aria-selected': String(shelf === id), 'data-tab': id, onclick: () => ((shelf = id), (query = field.value = ''), draw()) }, icon(ic), h('span', label))));
+      clear(tabs, [...(wishes.length ? [['wish', 'Lista życzeń', 'heart']] : []), ['all', 'Wszystko', 'store'], ...kinds.map((k) => [k, ui().KINDS[k][1], ui().KINDS[k][2]])].map(([id, label, ic]) => h(`button.wd-tab${shelf === id && !words ? '.on' : ''}`, { type: 'button', role: 'tab', 'aria-selected': String(shelf === id), 'data-tab': id, onclick: () => ((shelf = id), (query = field.value = ''), draw()) }, icon(ic), h('span', label))));
       clear(grid, rest.length ? null : HS.empty('search', 'Nie ma takiej rzeczy', 'Spróbuj innej nazwy albo rodzaju, np. „skrzydła”.'));
       scroll.scrollTop = 0;
       more();
@@ -200,7 +201,10 @@
     const start = async () => {
       clear(body, h('div.gf-wait', h('span.spinner')));
       try {
-        await Promise.all([ui().load(), ui().loadLists()]);
+        const [theirs] = await Promise.all([api.hammers.wishesOf(friend.mc).catch(() => null), ui().load(), ui().loadLists()]);
+        // (only what the Sklep sells right now, in the order of their list)
+        wishes = (theirs?.things ?? []).map((t) => t.key).filter((key) => canGive(ui().entryOf(key)));
+        if (wishes.length) shelf = 'wish';
       } catch (err) {
         if (m.box.isConnected) clear(body, HS.empty('store', 'Sklep jest teraz niedostępny', err.message, h('button.btn', { type: 'button', onclick: start }, icon('refresh'), 'Spróbuj ponownie')));
         return;

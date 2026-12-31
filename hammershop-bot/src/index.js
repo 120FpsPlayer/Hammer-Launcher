@@ -48,6 +48,8 @@ const client = new Client({
     GatewayIntentBits.MessageContent,
     GatewayIntentBits.GuildExpressions,
     GatewayIntentBits.GuildInvites,
+    // who is in which voice channel – only for the voice rooms of the Hammer Launcher server (src/features/voicerooms.js); not a privileged one
+    ...(profile.launcher ? [GatewayIntentBits.GuildVoiceStates] : []),
   ],
   partials: [Partials.Channel, Partials.Message, Partials.GuildMember],
   rest: {
@@ -141,6 +143,7 @@ const DISCORD_EVENTS = {
   [Events.MessageDelete]: 'messageDelete',
   [Events.MessageCreate]: 'messageCreate',
   [Events.MessageUpdate]: 'messageUpdate',
+  [Events.VoiceStateUpdate]: 'voiceState', // (old state, new state) – comes only with the intent above
   [Events.GuildCreate]: 'guildCreate', // the bot was added (or re-added) to a server after the start
 };
 for (const [event, name] of Object.entries(DISCORD_EVENTS)) client.on(event, (...args) => hooks.emit(name, ...args));

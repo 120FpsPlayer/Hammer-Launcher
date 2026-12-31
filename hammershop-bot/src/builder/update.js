@@ -182,6 +182,27 @@ async function addChannel(guild, key, { reason = `Aktualizacja ${config.brand.na
   return channel;
 }
 
+/**
+ * Makes ONE category of layout.js, with its channels, on a server built before it existed – where layout.js has it – unless the
+ * server already remembers one for that key (deleted by hand it stays deleted until /build only:update). → [its channels] | null
+ */
+async function addCategory(guild, key, { reason = `Aktualizacja ${config.brand.name}` } = {}) {
+  const build = db.build(guild.id);
+  const cat = CATEGORIES.find((c) => c.key === key);
+  if (!build || !cat || Object.hasOwn(build.categories ?? {}, key)) return null;
+  const resolve = overwriteResolver(guild, build.roles ?? {});
+  const category = await guild.channels.create({ name: style.categoryName(cat.name), type: ChannelType.GuildCategory, permissionOverwrites: resolve(profile(cat.profile)), reason });
+  const now = db.build(guild.id);
+  db.setBuild(guild.id, { ...now, categories: { ...(now.categories ?? {}), [key]: category.id } });
+  await placeCategory(guild, key, db.build(guild.id).categories).catch((err) => console.warn('[kanały] miejsce kategorii:', describeError(err)));
+  const made = [];
+  for (const ch of cat.channels) {
+    const channel = await addChannel(guild, ch.key, { reason });
+    if (channel) made.push(channel);
+  }
+  return made;
+}
+
 /** The server's categories from top to bottom, the way Discord shows them (position, then age). */
 function sortedCategories(guild) {
   const at = (c) => c.rawPosition ?? c.position ?? 0;
@@ -318,4 +339,4 @@ async function restyleRoles(guild, roles, { roleIcons = false, reason, onError =
   return changed;
 }
 
-module.exports = { addMissing, addChannel, removeRetired, restyleRoles, placeCategory };
+module.exports = { addMissing, addChannel, addCategory, removeRetired, restyleRoles, placeCategory };

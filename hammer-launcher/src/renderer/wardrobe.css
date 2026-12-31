@@ -91,6 +91,32 @@ button.wd-status:hover{background:rgba(var(--glow),.26)}
 .wd-cos img{max-width:76px;max-height:64px;width:100%;height:100%;object-fit:contain;image-rendering:pixelated;filter:drop-shadow(0 6px 8px rgba(10,3,0,.42))}
 .wd-cos.pet img,.wd-cos.back img,.wd-cos.shirt img,.wd-cos.pants img{max-height:72px}
 .wd-cos.trail img,.wd-cos.aura img{max-width:88px}
+/* „W drodze”: rendered pictures, not pixel art – a boat or a horse with the thing on it; both wings of an elytra, their film runs under the mouse */
+.wd-cos:is(.boat,.horse) img,.shop-cos:is(.boat,.horse,.elytra) img,.ride-pic img{image-rendering:auto}
+.wd-cos:is(.boat,.horse) img{max-width:100px;max-height:82px}
+.wd-tile.locked .wd-cos:is(.boat,.horse) img{max-height:74px}
+.ride-pic{display:grid;place-items:center;width:100%;height:100%}
+.ride-pic img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 10px 14px rgba(10,3,0,.45))}
+.ely-pic{display:block;flex:none;width:106px;height:106px;margin:-11px 0;background:var(--still) 50% 50%/contain no-repeat;filter:drop-shadow(0 6px 8px rgba(10,3,0,.42))}
+.wd-tile.locked .ely-pic{width:96px;height:96px;margin:-13px 0}
+:is(.wd-pic,.wd-strip-pic,.wd-worn-pic,.shop-mini-pic,.shop-item-pic)>.ely-pic{max-width:none;max-height:none} /* (always square: a frame of the film is) */
+.wd-tile:hover .ely-pic,.shop-item:hover .ely-pic,.shop-stage .ely-pic,.shop-deal-pic .ely-pic{background:var(--film) 0 0/auto 100% no-repeat;animation:isk-frames var(--dur,1200ms) steps(var(--frames,12),jump-none) infinite}
+.wd-strip-pic .ely-pic{width:44px;height:44px;margin:0}
+.wd-worn-pic .ely-pic{width:50px;height:50px;margin:0}
+.shop-mini-pic .ely-pic{width:72px;height:72px;max-height:none;margin:-6px 0}
+.shop-item-pic .ely-pic{width:124px;height:124px}
+.shop-item-pic .shop-cos:is(.boat,.horse){width:116px;height:100px}
+.shop-deal-pic .ely-pic{width:150px;height:150px;margin:0}
+.shop-stage .ely-pic{width:256px;height:256px;margin:0;align-self:center}
+.gf-pic .ely-pic{width:120px;height:120px}
+.gf-pic.small .ely-pic{width:76px;height:76px}
+.gf-item .ely-pic{width:86px;height:86px}
+.shop-stage.k-ride{align-items:center;padding:12px} /* big from the front, small from behind in the corner */
+.shop-stage.k-ride .ride-pic{width:236px;height:236px;margin:-6px 24px 18px 0}
+.shop-stage.k-ride .ride-pic.small{position:absolute;right:10px;bottom:10px;width:92px;height:92px;margin:0;padding:6px;border-radius:14px;border:1px solid var(--line2);background:rgba(0,0,0,.28)}
+.wd-show .ride-pic img{filter:drop-shadow(0 16px 18px rgba(10,3,0,.5))}
+@media (prefers-reduced-motion:reduce){.wd-tile:hover .ely-pic,.shop-item:hover .ely-pic,.shop-stage .ely-pic,.shop-deal-pic .ely-pic{animation:none}}
+:root.fx-hold .ely-pic{animation-play-state:paused}
 .wd-tile:hover .wd-pic>:not(.wd-lock){transform:translateY(-2px) scale(1.05);transition:transform .16s}
 .wd-tile.locked .wd-pic>:not(.wd-lock){filter:brightness(.62) saturate(.75)}
 .wd-tile.locked:hover .wd-pic>:not(.wd-lock){filter:none}

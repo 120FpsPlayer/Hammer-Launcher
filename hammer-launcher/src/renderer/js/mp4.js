@@ -6,7 +6,9 @@
  *
  * mp4({ video: { width, height, description (avcC), chunks }, audio: { rate, channels, description (AudioSpecificConfig), chunks } | null })
  *   → Uint8Array. A chunk: { data: Uint8Array, at (µs), key? }. Times start where the first picture stands; sound from before it is left out
- *   by the caller. The first picture must be a key frame.
+ *   by the caller. The first picture must be a key frame. video.color: { primaries, transfer, matrix, full } – the numbers of H.264; without
+ *   it BT.709, as the graphics card packs the pictures of a recorded window.
+ * pieces(…) – the same file as { head, data: [Uint8Array], size }: „Montaż” writes a long film piece by piece instead of holding it twice.
  */
 (function (root, make) {
   if (typeof module === 'object' && module.exports) module.exports = make();
@@ -84,18 +86,19 @@
     );
   }
 
-  function mp4({ video, audio = null }) {
+  function pieces({ video, audio = null }) {
     if (!video?.chunks?.length || !video.chunks[0].key) throw new Error('mp4: the first picture has to be a key frame');
     const sound = audio?.chunks?.length ? audio : null;
     // picture and sound beside each other in the file, in the order they are played
     const order = [...video.chunks.map((c) => ({ c, v: true })), ...(sound ? sound.chunks.map((c) => ({ c, v: false })) : [])].sort((a, b) => a.c.at - b.c.at || Number(b.v) - Number(a.v));
     const MOVIE = 1000;
     const durations = { v: lengths(video.chunks, SCALE, SCALE / 60), a: sound ? sound.chunks.map(() => 1024) : [] };
+    const { primaries = 1, transfer = 1, matrix = 1, full: whole = false } = video.color ?? {};
     const visual = box(
       'avc1',
       zeros(6), u16(1), zeros(16), u16(video.width), u16(video.height), u32(0x480000), u32(0x480000), u32(0), u16(1), zeros(32), u16(0x18), [0xff, 0xff],
       box('avcC', video.description),
-      box('colr', text('nclx'), u16(1), u16(1), u16(1), [0]), // BT.709, as the browser encodes it
+      box('colr', text('nclx'), u16(primaries), u16(transfer), u16(matrix), [whole ? 128 : 0]),
     );
     const audible = sound ? box('mp4a', zeros(6), u16(1), zeros(8), u16(sound.channels), u16(16), u32(0), u32(sound.rate * 65536), esds(sound.description, 160_000)) : null;
     // the sound may start a moment after the first picture: an empty stretch before it
@@ -130,7 +133,12 @@
     const size = index(0).length; // (the offsets change nothing about its length)
     const data = order.reduce((n, { c }) => n + c.data.length, 0);
     const start = type.length + size + 8;
-    return join([type, index(start), u32(data + 8), text('mdat'), ...order.map(({ c }) => c.data)]);
+    const head = join([type, index(start), u32(data + 8), text('mdat')]);
+    return { head, data: order.map(({ c }) => c.data), size: head.length + data };
+  }
+  function mp4(film) {
+    const { head, data } = pieces(film);
+    return join([head, ...data]);
   }
 
   /**
@@ -149,5 +157,5 @@
     return { x, y, width: (edge + inner.w - x) & ~1, height: (above + inner.h - y) & ~1, whole: false };
   }
 
-  return { mp4, crop, runs, lengths };
+  return { mp4, pieces, crop, runs, lengths };
 });

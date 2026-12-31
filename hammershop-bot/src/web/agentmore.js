@@ -54,6 +54,7 @@ const WHERE = Object.freeze({
   'partner albo streamer (dodanie, zmiana, bump, usunięcie, logo)': 'Discord → Partnerzy i streamerzy',
   'konkurs na zrzut (nowy, zamknięcie, zwycięzcy)': 'Społeczność → Konkurs na zrzut',
   'sezon: daty, nagrody, nowy, archiwum': 'Sklep → Sezony',
+  'misje i własne wydarzenie': 'Discord → Wydarzenia',
   'cena rzeczy, co jest w Hammer+': 'Sklep → Ceny rzeczy',
   'dzienny prezent, okazja dnia, zniżka z Hammer+': 'Sklep → Zniżki, prezent i okazja dnia',
   'ceny przekuwania': 'Sklep → Przekuwanie',
@@ -65,8 +66,7 @@ const WHERE = Object.freeze({
   'kto ma daną rzecz': 'Sklep → Rzeczy i kto je ma',
   'warunek albo data tytułu do zdobycia (OG, Weteran…)': 'Sklep → Tytuły do zdobycia',
   'peleryna z obrazka albo skórka na kod, zmiana i usunięcie kodu': 'Kody → Przedmioty na kod',
-  'wgranie instalatora launchera z komputera': 'Launcher → Wersje launchera → 1. Wgraj instalator',
-  'powrót do starszej wersji, usunięcie wersji': 'Launcher → Wersje launchera',
+  'wgranie instalatora z komputera, powrót do starszej wersji, usunięcie wersji': 'Launcher → Wersje launchera',
   'poprawienie albo usunięcie aktualności': 'Launcher → Aktualności',
   'usunięcie ogłoszenia z Discorda': 'Discord → Ogłoszenia',
   'czy kod Hammer+ jest prawdziwy': 'Hammer+ i płatności → Kody Hammer+ → Sprawdź kod',
@@ -162,6 +162,7 @@ function state(ctx, { full = false, now = Date.now() } = {}) {
   if (profile.launcher && h?.partners?.list) part('partnerstwa', () => partnersState(h, full));
   if (profile.launcher) part('konkursy', () => contestsState(now, full));
   if (profile.launcher) part('sezon', () => require('./seasonsadmin').forAgent({ full, now }));
+  if (profile.launcher) part('wydarzenia', () => require('./eventsadmin').forAgent({ full, now }));
   if (h?.featured?.list) {
     part('polecane_serwery', () => {
       const servers = h.featured.list();
@@ -243,7 +244,7 @@ const TOOLS = [
     name: 'dzial_panelu',
     description:
       'Jeden dział panelu admina w całości – gdy stan_panelu pokazał listę skróconą (pole „skrocone”) albo potrzebujesz szczegółów. ' +
-      'Działy to nazwy pól ze stan_panelu, m.in.: polaczenia (Discord, launcher, Hammer AI, płatności – czy działa i co kliknąć), partnerstwa (partnerzy i streamerzy), konkursy, sezon (30 poziomów: od kiedy do kiedy trwa, nagrody, ilu graczy, archiwum), polecane_serwery, ' +
+      'Działy to nazwy pól ze stan_panelu, m.in.: polaczenia (Discord, launcher, Hammer AI, płatności – czy działa i co kliknąć), partnerstwa (partnerzy i streamerzy), konkursy, sezon (30 poziomów: od kiedy do kiedy trwa, nagrody, ilu graczy, archiwum), wydarzenia (losowe misje, ich plan, własne wydarzenia), polecane_serwery, ' +
       'motyw_sezonowy, ostatnie_ogloszenia, zamowienia, wiadomosci, galeria, kody_rabatowe, przedmioty_na_kod, sklep, plany_hammer_plus, oferty_i_subskrypcje (oferty za prawdziwe pieniądze i subskrypcje co miesiąc), gdzie_kliknac (czego nie robisz kartą i gdzie właściciel to kliknie).',
     strict: true,
     input_schema: object({ dzial: str('Nazwa działu, np. "partnerstwa" albo "polaczenia"') }),

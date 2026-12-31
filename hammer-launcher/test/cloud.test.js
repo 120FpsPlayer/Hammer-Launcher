@@ -135,7 +135,7 @@ test('shop API: a shop that is not online fails softly, always with the same fri
 });
 
 /** The rest of the wardrobe with nothing on. */
-const NOTHING = { cosmeticTrail: '', cosmeticShirt: '', cosmeticPants: '', cosmeticShoes: '', cosmeticHands: '', cosmeticNeck: '', cosmeticFace: '', cosmeticBack: '', cosmeticAura: '', cosmeticSword: '', cosmeticPickaxe: '', cosmeticBow: '', cosmeticShield: '', cosmeticAxe: '', cosmeticTrident: '', cosmeticTitle: '', cosmeticEntrance: '', cosmeticWalk: '', cosmeticPose: '' };
+const NOTHING = { cosmeticTrail: '', cosmeticShirt: '', cosmeticPants: '', cosmeticShoes: '', cosmeticHands: '', cosmeticNeck: '', cosmeticFace: '', cosmeticBack: '', cosmeticAura: '', cosmeticSword: '', cosmeticPickaxe: '', cosmeticBow: '', cosmeticShield: '', cosmeticAxe: '', cosmeticTrident: '', cosmeticRod: '', cosmeticElytra: '', cosmeticBoat: '', cosmeticHorse: '', cosmeticTitle: '', cosmeticEntrance: '', cosmeticWalk: '', cosmeticPose: '' };
 
 /** Two instances in a launcher folder, each with servers and the mod's HUD file. */
 function computer() {

@@ -136,6 +136,39 @@ public final class HitboxRenderer {
     }
     //#endif
 
+    /** `n` lines relative to the camera, six numbers and one colour each – the plans and the tape measure draw theirs here. The arrays are kept as they are until the frame is drawn. */
+    //#if MC >= 1.21.9
+    static void lines(PoseStack pose, SubmitNodeCollector out, float[] l, int[] c, int n, float thick) {
+    //#else
+    static void lines(PoseStack pose, MultiBufferSource out, float[] l, int[] c, int n, float thick) {
+    //#endif
+        if (n == 0) return;
+        //#if MC >= 1.21.11
+        float width = Minecraft.getInstance().getWindow().getAppropriateLineWidth() * thick;
+        out.submitCustomGeometry(pose, RenderTypes.lines(), (p, vc) -> write(p, vc, l, c, 0, n, width));
+        //#elif MC >= 1.21.9
+        out.submitCustomGeometry(pose, RenderType.lines(), (p, vc) -> write(p, vc, l, c, 0, n, 1));
+        //#else
+        write(pose.last(), out.getBuffer(RenderType.lines()), l, c, 0, n, 1);
+        //#endif
+    }
+
+    /** `n` corners of plain coloured quads (four each); they test the depth and never write it. */
+    //#if MC >= 1.21.9
+    static void plain(PoseStack pose, SubmitNodeCollector out, float[] xyz, int[] argb, int n) {
+    //#else
+    static void plain(PoseStack pose, MultiBufferSource out, float[] xyz, int[] argb, int n) {
+    //#endif
+        if (n == 0) return;
+        //#if MC >= 1.21.11
+        out.submitCustomGeometry(pose, RenderTypes.debugQuads(), (p, vc) -> quads(p, vc, xyz, argb, n));
+        //#elif MC >= 1.21.9
+        out.submitCustomGeometry(pose, RenderType.debugStructureQuads(), (p, vc) -> quads(p, vc, xyz, argb, n));
+        //#else
+        quads(pose.last(), out.getBuffer(RenderType.debugStructureQuads()), xyz, argb, n);
+        //#endif
+    }
+
     private static final int FX_MAX = 24;
     private static final float[] FX_LINES = new float[FX_MAX * 12 * 6];
     private static final int[] FX_COLORS = new int[FX_MAX * 12];

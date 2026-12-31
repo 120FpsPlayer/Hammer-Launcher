@@ -52,8 +52,10 @@ class BigEmotesTest {
 
     @Test
     void theyStandAtTheEndOfTheList() {
-        assertEquals(NEW, Emotes.IDS.subList(Emotes.IDS.size() - NEW.size(), Emotes.IDS.size()), "older clients and the website know the list by its order");
-        assertEquals("chicken", Emotes.IDS.get(Emotes.IDS.size() - NEW.size() - 1));
+        int from = Emotes.IDS.indexOf("backflip");
+        assertEquals(NEW, Emotes.IDS.subList(from, from + NEW.size()), "older clients and the website know the list by its order");
+        assertEquals("chicken", Emotes.IDS.get(from - 1));
+        assertEquals(List.of("trumpet", "drums"), Emotes.IDS.subList(from + NEW.size(), Emotes.IDS.size()), "the instruments came after them");
         for (String id : NEW) assertFalse(Emotes.free(id) || Emotes.duo(id) || Emotes.SEASON.contains(id), id);
     }
 
@@ -153,7 +155,7 @@ class BigEmotesTest {
         assertEquals("goldcup", EmoteEffects.prop("trophy"));
         assertEquals("shades", EmoteEffects.prop("boom"));
         assertEquals("magichat", EmoteEffects.prop("magic"));
-        for (String id : List.of("backflip", "breakdance", "hero", "meditate")) {
+        for (String id : List.of("backflip", "hero", "meditate")) {
             assertNull(EmoteEffects.prop(id), id);
             assertFalse(EmoteEffects.holding(id, 1.5f), id);
         }

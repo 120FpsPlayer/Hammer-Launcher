@@ -64,6 +64,8 @@ public final class CosmeticsLayer extends RenderLayer<AbstractClientPlayer, Play
     /** Only touched on the render thread: one animation and one matrix reused for every part. */
     private static final float[] MOVE = new float[Cosmetics.MOVE];
     private static final float[] PART = new float[16];
+    /** How far what stands on the ground beside a figure is turned (radians) while an emote is played together. */
+    private static float groundTurn;
     //#if MC >= 1.20.5
     private static final Matrix4f TURN = new Matrix4f();
     //#endif
@@ -110,7 +112,7 @@ public final class CosmeticsLayer extends RenderLayer<AbstractClientPlayer, Play
     /** The player a render state was made from (other entities drawn like players – mannequins – get nothing). */
     private static AbstractClientPlayer player(int id) {
         var level = Minecraft.getInstance().level;
-        return level != null && level.getEntity(id) instanceof AbstractClientPlayer p ? p : null;
+        return level != null && ReplayFigures.byId(level, id) instanceof AbstractClientPlayer p ? p : null;
     }
 
     //#if MC >= 1.21.9
@@ -154,8 +156,13 @@ public final class CosmeticsLayer extends RenderLayer<AbstractClientPlayer, Play
             // the prop of an emote (a guitar, boxing gloves) – for everybody who plays it, Hammer+ cosmetics or not
             Emotes.Playing emote = FarLook.plain(look) ? null : FabricPlatform.emoteOf(player);
             if (emote != null && EmoteEffects.holding(emote.id(), emote.seconds(System.currentTimeMillis()))) {
-                Cosmetics.Item prop = EmoteEffects.propItem(emote.id(), worn == null ? null : worn.look());
-                if (prop != null) item(pose, out, light, model, prop, REST, 0, null);
+                Cosmetics.Item prop = EmoteEffects.propItem(emote.id(), emote.role(), worn == null ? null : worn.look());
+                if (prop != null) {
+                    // what stands on the ground (a drum kit, the amplifiers) turns with the figure to the others who play
+                    groundTurn = emote.duo() ? FabricPlatform.groupTurn(player, emote) : 0;
+                    item(pose, out, light, model, prop, REST, 0, null);
+                    groundTurn = 0;
+                }
             }
         } catch (RuntimeException e) {
             // a cosmetic must never take the game down: they are switched off for this session instead
@@ -191,6 +198,7 @@ public final class CosmeticsLayer extends RenderLayer<AbstractClientPlayer, Play
             float[] quads = FarLook.quads(part, look);
             if (quads.length == 0 && !letters) continue;
             if (!Cosmetics.wornMatrix(item, i, motion, lift, PART, MOVE)) continue;
+            if (groundTurn != 0 && part.bone == Cosmetics.Bone.ROOT) Cosmetics.turned(PART, groundTurn);
             pose.pushPose();
             Poses.nearer(pose, nearer);
             switch (part.bone) {

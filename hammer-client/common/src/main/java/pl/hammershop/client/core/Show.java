@@ -24,7 +24,7 @@ public final class Show {
     }
 
     public static boolean busy() {
-        return misting != null || Entrances.playing();
+        return misting != null || Entrances.playing() || EmoteShow.busy();
     }
 
     /**
@@ -40,6 +40,7 @@ public final class Show {
             else mist(PEN, m, t, firstPerson, px, py, pz, body);
         }
         if (Entrances.playing()) Entrances.draw(PEN, now, firstPerson);
+        if (EmoteShow.busy()) EmoteShow.draw(PEN, now);
         return PEN.vertices;
     }
 

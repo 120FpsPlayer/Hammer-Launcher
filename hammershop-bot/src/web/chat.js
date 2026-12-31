@@ -9,6 +9,8 @@
  *                          With nothing new the answer waits up to `wait` (25) seconds for something – so a message is there at
  *                          once and nobody has to ask every second. ids: every conversation there is (one that is missing is
  *                          gone); reset: the numbers started over, forget what you have
+ *                          gifts: when something was last given to this account; release: the launcher's newest version (both
+ *                          answer a waiting question at once – services.js there asks for the rest)
  *   GET  chat/room?id=&before=<id>  → { id, messages (50, oldest first), more, people }
  *   POST chat              { to: <mc> | room, text, join?, nonce } → { message, room } – to a friend, or into a conversation
  *                          { action: 'group', name, icon, members } → { room }    { action: 'edit', room, name, icon }
@@ -131,10 +133,13 @@ const waiters = new Map(); // mc → Set(wake)
 function wake(mcs) {
   for (const mc of mcs) for (const go of [...(waiters.get(mc) ?? [])]) go();
 }
-/** When something was last given to this account – by the team (src/web/drops.js) or by a friend (src/web/friendgifts.js); null: never. */
-const lastGift = (mc) => Math.max(require('./drops').lastFor(mc) ?? 0, require('./friendgifts').lastFor(mc) ?? 0, require('./shop').toldAt(mc) ?? 0) || null; // (toldAt: something was taken from it)
+/** When something was last given to this account – by the team (src/web/drops.js) or by a friend (src/web/friendgifts.js) or for a mission (src/web/events.js); null: never. */
+const lastGift = (mc) => Math.max(require('./drops').lastFor(mc) ?? 0, require('./friendgifts').lastFor(mc) ?? 0, require('./events').lastFor(mc) ?? 0, require('./shop').toldAt(mc) ?? 0) || null; // (toldAt: something was taken from it)
 /** Something else came for these accounts (a present): their launchers' waiting questions are answered now. */
 const nudge = (mcs) => wake(mcs);
+/** A new version of the launcher is out: everybody who waits hears of it now (`release` in the answer – the launcher then looks at latest.yml). */
+const releaseOut = () => wake([...waiters.keys()]);
+const release = () => require('./store').currentRelease()?.version ?? null;
 /** A ping: only the games that ask for them are woken. */
 const wakeGames = (mcs) => {
   for (const mc of mcs) for (const go of [...(waiters.get(mc) ?? [])]) if (go.pings) go();
@@ -482,7 +487,7 @@ async function api(route, req, res, url, method, ctx) {
   }
   if (method === 'GET') {
     const gifts = lastGift(mc); // („Daj graczom”: a present for this account – the launcher then asks for it at once)
-    if (isOff(mc)) return ok({ rev: store.data().rev, reset: false, off: true, ids: [], rooms: [], people: {}, typing: [], blocks: [], ban: null, gifts });
+    if (isOff(mc)) return ok({ rev: store.data().rev, reset: false, off: true, ids: [], rooms: [], people: {}, typing: [], blocks: [], ban: null, gifts, release: release() });
     const since = Math.max(0, Math.floor(Number(url.searchParams.get('since')) || 0));
     const wait = Math.min(WAIT_MAX, Math.max(0, Number(url.searchParams.get('wait')) || 0));
     const heard = url.searchParams.has('pings') ? Math.max(0, Math.floor(Number(url.searchParams.get('pings')) || 0)) : null; // (a game that knows pings)
@@ -494,7 +499,7 @@ async function api(route, req, res, url, method, ctx) {
       if (isOff(mc)) return api(route, req, res, url, method, ctx); // switched off meanwhile, on another device
     }
     const marks = heard === null ? [] : pings.since(mc, heard);
-    return ok({ ...(answer ?? news(mc, since, Date.now(), { always: true })), gifts: lastGift(mc), ...(marks.length && { pings: marks }) });
+    return ok({ ...(answer ?? news(mc, since, Date.now(), { always: true })), gifts: lastGift(mc), release: release(), ...(marks.length && { pings: marks }) });
   }
   const now = Date.now();
   const body = await ctx.jsonBody(req, 8 * 1024);
@@ -636,5 +641,5 @@ function _reset(opts) {
 
 module.exports = {
   ROUTES, api, start, news, send, createGroup, setBlock, hasBlocked, friendship, report, overview, reportList, banList, setBan, settle, dmId, cleanJoin, REPORT_REASONS, ICONS, TEXT_MAX, GROUP_MEMBERS, GROUPS_MAX, PAGE,
-  WAIT_MAX, nudge, _reset, _waiters: waiters,
+  WAIT_MAX, nudge, releaseOut, _reset, _waiters: waiters,
 };

@@ -1,6 +1,7 @@
 package pl.hammershop.client.module.hud;
 
 import pl.hammershop.client.Hammer;
+import pl.hammershop.client.api.Keys;
 import pl.hammershop.client.api.Platform;
 import pl.hammershop.client.core.CoverArt;
 import pl.hammershop.client.core.Lang;
@@ -85,7 +86,10 @@ public final class MusicHuds {
 
         @Override
         public String note() {
-            return state(this);
+            String s = state(this);
+            if (!enabled() || !Music.controls() || Music.song() == null) return s;
+            Platform p = Hammer.platform();
+            return s + "\n" + Lang.t("module.nowplaying.note.keys", p.keyName(Keys.MUSIC_PLAY.id), p.keyName(Keys.MUSIC_NEXT.id), p.keyName(Keys.MUSIC_PREVIOUS.id), p.keyName(Keys.MUSIC_LOUDER.id), p.keyName(Keys.MUSIC_QUIETER.id));
         }
 
         private MusicStage.Paused whenPaused() {
@@ -110,7 +114,36 @@ public final class MusicHuds {
             c.size(width(l), height(l));
             if (song != null) last = sample ? Music.samplePosition() : Music.position(); // (sliding away it stands still)
             paint(hud, c.d, c.platform, l, last);
+            if (!sample) pressed(c.d, width(l), height(l));
         }
+
+        /** What was just pressed (Keys.MUSIC_…), over the card for a moment: the button – or how loud the player is now. */
+        private static void pressed(Draw d, float w, float h) {
+            String what = Music.pressed(PRESSED_MS);
+            if (what.isEmpty()) return;
+            float age = Music.pressedAgo(), a = Math.min(1f, age / 90f) * Math.min(1f, (PRESSED_MS - age) / 260f);
+            float grow = Hammer.animations() ? 0.82f + 0.18f * MusicStage.soft(age / 160f) : 1f;
+            if (what.equals("volume")) {
+                int loud = Music.volume();
+                if (loud < 0) return; // (the launcher asks Windows first)
+                float bw = Math.min(118, w - 20), bh = 17, x = (w - bw) / 2, y = (h - bh) / 2;
+                d.shadow(x, y, bw, bh, 7, Draw.alpha(0xFF000000, 0.5f * a));
+                d.panel(x, y, bw, bh, bh / 2, Draw.alpha(0xFF140E08, 0.94f * a), Draw.alpha(Theme.accent(), 0.5f * a));
+                d.icon(loud == 0 ? "mute" : loud < 45 ? "quieter" : "volume", x + 7, y + 4.5f, 8, Draw.alpha(Theme.accentLight(), a));
+                float line = bw - 52;
+                d.rrect(x + 20, y + bh / 2 - 1.5f, line, 3, 1.5f, Draw.alpha(0xFFFFFFFF, 0.16f * a));
+                if (loud > 0) d.rrect(x + 20, y + bh / 2 - 1.5f, Math.max(3, line * loud / 100f), 3, 1.5f, Draw.alpha(Theme.accent(), a));
+                d.textRight(loud + "%", x + bw - 8, y + 4.8f, 7.5f, Draw.alpha(Theme.TEXT, a), Font.BOLD);
+                return;
+            }
+            float r = Math.min(h / 2 - 1, 11) * grow, cx = w / 2, cy = h / 2;
+            d.glow(cx, cy, r * 2.1f, Draw.alpha(0xFF000000, 0.55f * a));
+            d.circle(cx, cy, r, Draw.alpha(0xFF140E08, 0.94f * a));
+            String icon = what.equals("toggle") ? Music.playing() ? "play" : "hold" : what;
+            d.icon(icon, cx - r * 0.5f, cy - r * 0.5f, r, Draw.alpha(Theme.accentLight(), a));
+        }
+
+        private static final long PRESSED_MS = 1300;
 
         @Override
         public float headerHeight(float w) {

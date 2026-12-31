@@ -51,7 +51,8 @@ public final class Emotes {
     public static final List<String> IDS = List.of("nod", "headshake", "shrug",
             "wave", "dance", "clap", "cheer", "bow", "facepalm", "point", "dab",
             "floss", "robot", "guitar", "zombie", "salute", "tpose", "laugh", "cry", "kick", "think", "boxing", "jacks", "chicken",
-            "backflip", "breakdance", "hero", "meditate", "dj", "rich", "trophy", "boom", "magic");
+            "backflip", "breakdance", "hero", "meditate", "dj", "rich", "trophy", "boom", "magic",
+            "trumpet", "drums");
     /**
      * The emotes of the seasons („Sezon”, {@link Seasons}): won by playing in their month, never lent by Hammer+ and never
      * sold. The wheel shows them only to who has them, right after the others ({@link #at}).
@@ -66,8 +67,14 @@ public final class Emotes {
      */
     public static final List<String> DUO = List.of("highfive", "hug", "duodance");
     public static final List<String> FREE_DUO = List.of("highfive");
-    /** Where the duo emotes sit on their page: top, bottom right, bottom left – the 1st, 4th and 6th slice. */
-    private static final int[] DUO_SLOTS = {0, 3, 5};
+    /**
+     * Emotki dla ekipy: played by up to {@link Duo#CREW} at once, everybody turned to the middle of the group. One calls whoever is
+     * around ({@link Duo#call}), all who joined start together; only who calls must own it. The page „W ekipie” of the wheel.
+     */
+    public static final List<String> CREW = List.of("teamhands", "teamwave", "teamdance", "teamband", "teamcamp");
+    public static final List<String> FREE_CREW = List.of("teamhands");
+    /** Where the duo emotes sit on their page: top, bottom right, bottom left – the 1st, 4th and 6th slice; and those of the crew. */
+    private static final int[] DUO_SLOTS = {0, 3, 5}, CREW_SLOTS = {0, 2, 3, 5, 6};
     private static final Map<String, Integer> LENGTH_MS = Map.ofEntries(
             Map.entry("nod", 1800), Map.entry("headshake", 1800), Map.entry("shrug", 2200),
             Map.entry("wave", 2600), Map.entry("dance", 5600), Map.entry("clap", 2600), Map.entry("cheer", 2600), Map.entry("bow", 2400),
@@ -78,7 +85,9 @@ public final class Emotes {
             Map.entry("backflip", 2800), Map.entry("breakdance", 5600), Map.entry("hero", 3800), Map.entry("meditate", 5000), Map.entry("dj", 5600),
             Map.entry("rich", 4000), Map.entry("trophy", 4000), Map.entry("boom", 4400), Map.entry("magic", 4800),
             Map.entry("s1forging", 4400), Map.entry("s2skate", 5200), Map.entry("s3swim", 5200),
-            Map.entry("highfive", 3200), Map.entry("hug", 4200), Map.entry("duodance", 6000));
+            Map.entry("highfive", 3200), Map.entry("hug", 4200), Map.entry("duodance", 6000),
+            Map.entry("teamhands", 4400), Map.entry("teamwave", 5400), Map.entry("teamdance", 7600),
+            Map.entry("trumpet", 4800), Map.entry("drums", 5800), Map.entry("teamband", 9600), Map.entry("teamcamp", 9600));
 
     public static final int HEAD = 0;
     public static final int BODY = 3;
@@ -130,15 +139,25 @@ public final class Emotes {
     /**
      * An emote that plays: which one and when it started (System.currentTimeMillis() – a duo emote is learnt a moment
      * before it starts, so this can lie ahead). One in a duo also has the partner's account (`with`, 32 hex digits) and
-     * its half: role 0 = who invited, 1 = who accepted.
+     * its half: role 0 = who invited, 1 = who accepted. In a crew `crew` holds everybody's accounts, `role` the place in it.
      */
-    public record Playing(String id, long startedAt, String with, int role) {
+    public record Playing(String id, long startedAt, String with, int role, List<String> crew) {
         public Playing(String id, long startedAt) {
-            this(id, startedAt, null, 0);
+            this(id, startedAt, null, 0, null);
         }
 
+        public Playing(String id, long startedAt, String with, int role) {
+            this(id, startedAt, with, role, null);
+        }
+
+        /** Played together with others – a pair or a crew: the drawn body turns to them. */
         public boolean duo() {
-            return with != null;
+            return with != null || crew != null;
+        }
+
+        /** How many play it together. */
+        public int count() {
+            return crew != null ? crew.size() : with != null ? 2 : 1;
         }
 
         public float seconds(long now) {
@@ -180,6 +199,11 @@ public final class Emotes {
         return id != null && DUO.contains(id); // (null: an empty slot of the wheel)
     }
 
+    /** An emote for a crew ({@link #CREW}). */
+    public static boolean crew(String id) {
+        return id != null && CREW.contains(id);
+    }
+
     /**
      * How high an emote reaches over the neck (blocks of the model): a cup held up, a rabbit out of a hat, a leap – the name and
      * the title glide over it while it plays, and back down.
@@ -188,6 +212,8 @@ public final class Emotes {
         if (p == null) return 0;
         float most = switch (p.id()) {
             case "trophy" -> 1.75f; // (over the hops with it too)
+            case "trumpet" -> 1.2f;
+            case "guitar", "teamband" -> 0.5f;
             case "magic" -> 1.2f;
             case "hero" -> 1.9f;
             case "backflip" -> 1.6f;
@@ -224,7 +250,7 @@ public final class Emotes {
      */
     public static boolean allowed(String id, boolean plus, Config c) {
         if (!known(id)) return false;
-        if (free(id) || FREE_DUO.contains(id)) return true;
+        if (free(id) || FREE_DUO.contains(id) || FREE_CREW.contains(id)) return true;
         return c == null ? plus : c.mayUse(plus, Config.UNLOCKED_EMOTES, id);
     }
 
@@ -255,6 +281,11 @@ public final class Emotes {
         return petPage() + (Sprays.on() ? 2 : 1);
     }
 
+    /** The page after „W duecie”, „W ekipie”: the emotes for a crew ({@link #CREW}). */
+    public static int crewPage() {
+        return duoPage() + 1;
+    }
+
     /** The page after the emotes played alone, „W duecie”: the duo emotes ({@link #DUO}). */
     public static int duoPage() {
         return (wheel().size() + PAGE - 1) / PAGE;
@@ -262,7 +293,7 @@ public final class Emotes {
 
     /** The page „Zwierzak”: the tricks of the player's pet ({@link PetTricks#at} – no emotes there). */
     public static int petPage() {
-        return duoPage() + 1;
+        return duoPage() + 2;
     }
 
     /** The page „Graffiti”, the last one: seven pictures ({@link Sprays#wheel}) and the way to all of them; -1 without graffiti. */
@@ -274,6 +305,10 @@ public final class Emotes {
     public static String at(int page, int slot) {
         if (page == duoPage()) {
             for (int k = 0; k < DUO_SLOTS.length && k < DUO.size(); k++) if (DUO_SLOTS[k] == slot) return DUO.get(k);
+            return null;
+        }
+        if (page == crewPage()) {
+            for (int k = 0; k < CREW_SLOTS.length && k < CREW.size(); k++) if (CREW_SLOTS[k] == slot) return CREW.get(k);
             return null;
         }
         int i = page * PAGE + slot;
@@ -294,7 +329,7 @@ public final class Emotes {
 
     /** Starts an emote (from the wheel); another one that plays stops. A Hammer+ one does nothing without Hammer+ (unless owned through a code). */
     public static void play(String id) {
-        if (!unlocked(id) || duo(id)) return;
+        if (!unlocked(id) || duo(id) || crew(id)) return;
         begin(new Playing(id, System.currentTimeMillis()));
         send(id);
     }
@@ -306,7 +341,7 @@ public final class Emotes {
     static void playDuo(Playing p) {
         if (p == null || !p.duo() || !available()) return;
         Playing before = own;
-        if (before != null && before.id.equals(p.id) && p.with.equals(before.with) && Math.abs(before.startedAt - p.startedAt) < 1500) return;
+        if (before != null && before.id.equals(p.id) && java.util.Objects.equals(p.with, before.with) && java.util.Objects.equals(p.crew, before.crew) && Math.abs(before.startedAt - p.startedAt) < 1500) return;
         begin(p);
     }
 
@@ -340,6 +375,11 @@ public final class Emotes {
         }
     }
 
+    /** Somebody around plays an emote (or just did). */
+    static boolean anybody() {
+        return own != null || !OTHERS.isEmpty();
+    }
+
     /** The emote a player plays now (account id as 32 hex digits), or null. Called for every drawn player – it never waits. */
     public static Playing of(String uuid, boolean self) {
         long now = System.currentTimeMillis();
@@ -364,7 +404,7 @@ public final class Emotes {
     /** Fills `pose` for an emote that plays (from {@link #of}) at the moment `now`; false when there is none to show. */
     public static boolean poseAt(Playing p, long now, float[] pose) {
         if (p == null) return false;
-        pose(p.id, p.seconds(now), p.role, pose);
+        pose(p.id, p.seconds(now), p.role, p.count(), pose);
         return pose[WEIGHT] > 0;
     }
 
@@ -550,7 +590,7 @@ public final class Emotes {
                 continue;
             }
             Playing before = OTHERS.get(uuid);
-            if (before != null && before.id.equals(p.id) && java.util.Objects.equals(before.with, p.with) && Math.abs(before.startedAt - p.startedAt) < 1500) continue;
+            if (before != null && before.id.equals(p.id) && java.util.Objects.equals(before.with, p.with) && java.util.Objects.equals(before.crew, p.crew) && Math.abs(before.startedAt - p.startedAt) < 1500) continue;
             if (p.over(now)) OTHERS.remove(uuid);
             else OTHERS.put(uuid, p);
         }
@@ -558,6 +598,7 @@ public final class Emotes {
         Entrances.accept(asked, o.get("entrances") instanceof JsonObject r ? r : null, now);
         PetTricks.accept(asked, o.get("tricks") instanceof JsonObject r ? r : null, now);
         if (o.get("invite") instanceof JsonObject invite) Duo.offered(invite, now);
+        Duo.gathered(o.get("crew") instanceof JsonObject c ? c : null, now);
     }
 
     /** One entry of the answer's "emotes" as it plays here, or null (nothing, an unknown emote, a duo without a partner). */
@@ -567,7 +608,14 @@ public final class Emotes {
         String id = o.get("emote") instanceof JsonPrimitive v ? v.getAsString() : null;
         if (!known(id)) return null;
         long ago = o.get("ago") instanceof JsonPrimitive v ? v.getAsLong() : 0;
-        if (!duo(id)) return new Playing(id, now - Math.max(0, Math.min(KEEP_MS, ago)));
+        if (!duo(id) && !crew(id)) return new Playing(id, now - Math.max(0, Math.min(KEEP_MS, ago)));
+        if (crew(id)) {
+            List<String> all = new ArrayList<>();
+            if (o.get("crew") instanceof com.google.gson.JsonArray a) for (JsonElement x : a) if (x instanceof JsonPrimitive v && v.getAsString().matches("[0-9a-f]{32}") && all.size() < Duo.CREW) all.add(v.getAsString());
+            int place = o.get("role") instanceof JsonPrimitive v ? v.getAsInt() : 0;
+            if (all.size() < 2 || place < 0 || place >= all.size()) return null;
+            return new Playing(id, now - Math.max(-Duo.LEAD_MAX_MS, Math.min(KEEP_MS, ago)), null, place, List.copyOf(all));
+        }
         String with = o.get("with") instanceof JsonPrimitive v ? v.getAsString() : "";
         int role = o.get("role") instanceof JsonPrimitive v && v.getAsInt() == 1 ? 1 : 0;
         if (!with.matches("[0-9a-f]{32}")) return null;
@@ -598,7 +646,7 @@ public final class Emotes {
     // ───────────── poses ─────────────
 
     private static final float PI = (float) Math.PI;
-    private static final float TAU = (float) (Math.PI * 2);
+    static final float TAU = (float) (Math.PI * 2);
 
     // Moments the particles of EmoteEffects go by – the same numbers the poses use, so a flash sits on its clap.
     /** Claps: the hands first meet at CLAP_FIRST seconds, then CLAP_RATE times a second, CLAP_COUNT times in all. */
@@ -731,29 +779,35 @@ public final class Emotes {
             case "highfive" -> HIGHFIVE_HIT;
             case "hug" -> 1.9f;
             case "duodance" -> 2.6f;
+            case "teamhands" -> 1.35f;
+            case "teamwave" -> 2.2f;
+            case "teamdance" -> 3.0f;
+            case "trumpet" -> 1.7f;
+            case "drums" -> 2.4f;
+            case "teamband", "teamcamp" -> 4.2f;
             default -> length(id) / 1000f * 0.42f;
         };
     }
 
-    private static float sin(double v) {
+    static float sin(double v) {
         return (float) Math.sin(v);
     }
 
-    private static float cos(double v) {
+    static float cos(double v) {
         return (float) Math.cos(v);
     }
 
-    private static float clamp(float t) {
+    static float clamp(float t) {
         return t < 0 ? 0 : t > 1 ? 1 : t;
     }
 
-    private static float smooth(float t) {
+    static float smooth(float t) {
         t = clamp(t);
         return t * t * (3 - 2 * t);
     }
 
     /** 0 before `from`, 1 after `to` (seconds), eased at both ends. */
-    private static float ramp(float t, float from, float to) {
+    static float ramp(float t, float from, float to) {
         return smooth((t - from) / (to - from));
     }
 
@@ -770,19 +824,19 @@ public final class Emotes {
     }
 
     /** Like {@link #ramp}, but it shoots a little past 1 and comes back: a move that snaps into place. */
-    private static float snap(float t, float from, float to) {
+    static float snap(float t, float from, float to) {
         float v = clamp((t - from) / (to - from)) - 1;
         return 1 + 2.70158f * v * v * v + 1.70158f * v * v;
     }
 
     /** 0 → 1 → 0: rises from `from` to `top`, falls until `to`. */
-    private static float bump(float t, float from, float top, float to) {
+    static float bump(float t, float from, float top, float to) {
         if (t <= from || t >= to) return 0;
         return t < top ? smooth((t - from) / (top - from)) : smooth((to - t) / (to - top));
     }
 
     /** The height of a jump from `from` to `to`: 0 at both ends, 1 in the middle. */
-    private static float arc(float t, float from, float to) {
+    static float arc(float t, float from, float to) {
         float v = (t - from) / (to - from);
         return v <= 0 || v >= 1 ? 0 : 4 * v * (1 - v);
     }
@@ -817,7 +871,7 @@ public final class Emotes {
     }
 
     /** What is left of a move that stopped at `at`: it rings on, `rate` times a second, dying away. */
-    private static float ring(float t, float at, float rate, float fade) {
+    static float ring(float t, float at, float rate, float fade) {
         if (t < at) return 0;
         float u = t - at;
         return (float) (Math.exp(-fade * u) * Math.sin(u * TAU * rate));
@@ -870,12 +924,25 @@ public final class Emotes {
      * shoulder of their own (so their arms cross), the one who accepted a moment later.
      */
     public static void pose(String id, float t, int role, float[] pose) {
+        pose(id, t, role, crew(id) ? 3 : 2, pose);
+    }
+
+    /** … `count`: how many play it together (a wave goes round all of them). */
+    public static void pose(String id, float t, int role, int count, float[] pose) {
         float len = length(id) / 1000f;
         boolean second = role == 1 && duo(id);
         // the hug: who accepted follows a moment behind (the weight still eases in and out on the shared clock)
-        poseOf(id, second && "hug".equals(id) ? t - 0.08f : t, len, pose);
-        if (pose[WEIGHT] > 0) pose[WEIGHT] = t < 0 || t > len ? 0 : Math.min(smooth(t / 0.22f), smooth((len - t) / 0.3f));
+        if (BandEmotes.has(id)) BandEmotes.pose(id, t, len, role, Math.max(1, count), pose);
+        else if (crew(id)) CrewEmotes.pose(id, t, len, role, Math.max(1, count), pose);
+        else poseOf(id, second && "hug".equals(id) ? t - 0.08f : t, len, pose);
+        if (pose[WEIGHT] > 0) pose[WEIGHT] = weight(id, t);
         if (second && !"hug".equals(id)) mirror(pose);
+    }
+
+    /** How much of the figure is the emote's at this moment: it comes in and goes out softly (0 … 1). */
+    public static float weight(String id, float t) {
+        float len = length(id) / 1000f;
+        return t < 0 || t > len ? 0 : Math.min(smooth(t / 0.22f), smooth((len - t) / 0.3f));
     }
 
     /** The pose as seen in a mirror: left and right swapped, every turn and tilt the other way round. */
@@ -900,7 +967,8 @@ public final class Emotes {
         pose[GLIDE_X] = -pose[GLIDE_X];
     }
 
-    private static void poseOf(String id, float t, float len, float[] pose) {
+    /** A figure standing as the game has it: every joint left alone, nothing bent, moved or turned. */
+    static void blank(float[] pose) {
         Arrays.fill(pose, 0, HEAD + 18, Float.NaN);
         pose[BEND] = 0;
         pose[LEAN] = 0;
@@ -915,6 +983,10 @@ public final class Emotes {
         pose[ROLL] = 0;
         pose[TWIST] = 0;
         pose[WEIGHT] = 1;
+    }
+
+    private static void poseOf(String id, float t, float len, float[] pose) {
+        blank(pose);
         // how deep the knees give (model pixels): the hips sink and the feet slide apart, so they stay on the ground
         float squat = 0;
         switch (id) {
@@ -1682,6 +1754,11 @@ public final class Emotes {
             case "magic" -> magic(t, pose);
             default -> pose[WEIGHT] = 0;
         }
+        squat(pose, squat);
+    }
+
+    /** The knees give by so many model pixels: the hips sink and the feet slide apart, so they stay on the ground. */
+    static void squat(float[] pose, float squat) {
         if (squat > 0) {
             float a = (float) Math.acos(1 - Math.min(squat, 6) / 12);
             pose[HOP] -= squat;
@@ -1694,12 +1771,12 @@ public final class Emotes {
      * Legs walking two steps between `from` and `to` (seconds): -1 … 1, the right leg forward first, then the left;
      * 0 outside.
      */
-    private static float stride(float t, float from, float to) {
+    static float stride(float t, float from, float to) {
         if (t <= from || t >= to) return 0;
         return sin((t - from) / (to - from) * TAU) * (float) Math.pow(sin((t - from) / (to - from) * PI), 0.4);
     }
 
-    private static void arm(float[] pose, int at, float x, float y, float z) {
+    static void arm(float[] pose, int at, float x, float y, float z) {
         pose[at] = x;
         pose[at + 1] = y;
         pose[at + 2] = z;

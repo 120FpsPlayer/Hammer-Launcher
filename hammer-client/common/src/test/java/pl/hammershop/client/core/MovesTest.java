@@ -29,6 +29,16 @@ class MovesTest {
                     }
                 }
             }
+            for (float run : new float[] {0, 0.5f, 1}) for (boolean knee : new boolean[] {true, false}) {
+                for (float pace = -1; pace <= 1; pace += 0.02f) {
+                    Moves.leap(pace, run, knee, h[0], h[1], pose);
+                    at.take("jump", "pace " + pace + ", run " + run + ", knee " + knee + ", hands " + h[0] + " " + h[1], pose);
+                }
+                for (float t = 0; t <= 1; t += 0.02f) {
+                    Moves.land(t, run, h[0], h[1], pose);
+                    at.take("landing", t + ", on the move " + run + ", hands " + h[0] + " " + h[1], pose);
+                }
+            }
             for (String id : Styles.POSES) {
                 for (float t = 0; t < Moves.seconds(id); t += 0.017f) {
                     Moves.pose(id, t, h[0], h[1], pose);
@@ -36,6 +46,38 @@ class MovesTest {
                 }
             }
         }
+    }
+
+    /** The jump: one knee and the other arm go up, the next time it is the other side's turn – the very mirror of it; at its ends it is a stand. */
+    @Test
+    void theJumpTakesTurns() {
+        float[] a = new float[Emotes.SIZE], c = new float[Emotes.SIZE];
+        for (float pace = -1; pace <= 1; pace += 0.1f) {
+            Moves.leap(pace, 0.3f, true, 0, 0, a);
+            Moves.leap(pace, 0.3f, false, 0, 0, c);
+            Emotes.mirror(c);
+            for (int i = 0; i < Emotes.SIZE; i++) assertEquals(a[i], c[i], 1e-5, "pace " + pace + ", number " + i);
+        }
+        Moves.leap(1, 0, true, 0, 0, a);
+        assertTrue(a[Emotes.RIGHT_LEG] < -0.8f && a[Emotes.LEFT_ARM] < -2.2f && a[Emotes.LEFT_LEG] > 0 && a[Emotes.RIGHT_ARM] > 0.3f, "off the ground");
+        Moves.leap(1, 0, false, 1, 1, a);
+        assertTrue(a[Emotes.RIGHT_ARM] > -1.3f, "a sword is not waved over the head: " + a[Emotes.RIGHT_ARM]);
+        Moves.leap(-1, 0, true, 0, 0, a);
+        assertTrue(aside(a, Emotes.RIGHT_ARM) < -0.9f && aside(a, Emotes.LEFT_ARM) > 0.9f, "wings on the way down");
+        for (float pace = -1; pace <= 1; pace += 0.05f) for (float run : new float[] {0, 0.5f, 1}) {
+            Moves.leap(pace, run, true, 0, 0, a);
+            assertTrue(aside(a, Emotes.LEFT_ARM) > -0.05f && aside(a, Emotes.RIGHT_ARM) < 0.05f, "no arm across the face or the chest: pace " + pace + ", run " + run);
+        }
+        for (float t : new float[] {0, 1}) {
+            Moves.land(t, 0, 0, 0, a);
+            assertEquals(0, a[Emotes.HOP], 1e-4);
+            assertEquals(0, a[Emotes.BEND], 1e-4);
+        }
+    }
+
+    /** Where the hand of a turned arm points: below 0 to the player's right, above 0 to the left. */
+    private static float aside(float[] pose, int arm) {
+        return (float) (-Math.sin(pose[arm + 2]) * Math.cos(pose[arm]));
     }
 
     @Test

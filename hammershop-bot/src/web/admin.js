@@ -124,6 +124,7 @@
  *                                  today, dealPick, kinds, things, stats, top, recent, currency, minimum, canEdit }
  *   …      things…               „Przedmioty”: every thing, rozdania („daj wszystkim”), titles to earn – src/web/thingsadmin.js
  *   …      seasons…              „Sezony”: the running one, the coming ones, the archive with „Dodaj do Sklepu” – src/web/seasonsadmin.js
+ *   …      events…               „Wydarzenia”: random missions, the owner's events, what was before – src/web/eventsadmin.js
  *   GET    shop/wallet?nick=     → { wallet | null, account { mc, nick } } – one account's młotki, purchases and history
  *   GET    shop/wallets?q=&page=&limit=  → „Najbogatsze portfele”: every wallet, the most młotki first – { items: [{ mc,
  *                                  nick, hammers, things, spent }], total, page, pages, limit, q }
@@ -613,7 +614,7 @@ function grantsPage(h, url) {
 }
 
 /** What a line of a wallet is, in the words of „Ostatnie ruchy” (= MOVE_WHY in web/public/assets/admin.js). */
-const MOVE_WHY = { pack: 'paczka (karta)', daily: 'prezent z Hammer+', buy: 'zakup w sklepie', gift: 'od właściciela', taken: 'korekta', creator: 'kod twórcy', support: 'wsparcie twórcy', season: 'nagroda z sezonu', reforge: 'przekuwanie', present: 'prezent dla znajomego' };
+const MOVE_WHY = { pack: 'paczka (karta)', daily: 'prezent z Hammer+', buy: 'zakup w sklepie', gift: 'od właściciela', taken: 'korekta', creator: 'kod twórcy', support: 'wsparcie twórcy', season: 'nagroda z sezonu', reforge: 'przekuwanie', present: 'prezent dla znajomego', event: 'nagroda za misję' };
 
 /**
  * How one of an order's e-mails went (src/features/website.js – buyerMail, purchaseMail): { state: 'sent' | 'pending'
@@ -922,6 +923,7 @@ async function api(req, res, url, h) {
     // „Przedmioty”: every thing of the launcher, rozdania, titles to earn, one player (src/web/thingsadmin.js)
     if (head === 'things' && profile.launcher) return require('./thingsadmin').handle(req, res, url, h, { arg, method, owner, log, user });
     if (head === 'seasons' && profile.launcher) return require('./seasonsadmin').handle(req, res, h, { arg, method, owner, log, user }); // „Sezony”
+    if (head === 'events' && profile.launcher) return require('./eventsadmin').handle(req, res, h, { arg, method, owner, log, user }); // „Wydarzenia”
     if (head === 'media' && profile.launcher) return require('./mediaadmin').handle(req, res, url, h, { head, arg, method, owner, log, user, leader: () => giveawayLeader(user) });
     return h.fail(res, 404, 'Nie znaleziono');
   }
@@ -1001,6 +1003,8 @@ async function api(req, res, url, h) {
   if (head === 'media' && profile.launcher) return require('./mediaadmin').handle(req, res, url, h, { head, arg, method, owner, log, user, leader: () => giveawayLeader(user) });
   if (head === 'things' && profile.launcher) return require('./thingsadmin').handle(req, res, url, h, { arg, method, owner, log, user });
   if (head === 'seasons' && profile.launcher) return require('./seasonsadmin').handle(req, res, h, { arg, method, owner, log, user });
+  // „Wydarzenia”: the random missions, the owner's events (src/web/eventsadmin.js)
+  if (head === 'events' && profile.launcher) return require('./eventsadmin').handle(req, res, h, { arg, method, owner, log, user });
 
   const body = method === 'DELETE' ? {} : await h.jsonBody(req);
 
@@ -1286,7 +1290,7 @@ async function api(req, res, url, h) {
     if (method === 'POST' && arg === 'current') {
       const version = body.version == null ? null : line(body.version, 40);
       if (version !== null && !store.getRelease(version)) return h.fail(res, 404, 'Nie ma takiej wersji.');
-      store.setCurrentRelease(version);
+      releases.makeCurrentRelease(version);
       await log(version ? `🚀 Aktualną wersją launchera jest teraz **${version}**` : '🚀 Ukryto pobieranie launchera (brak aktualnej wersji)');
       return h.send(res, 200, { current: version });
     }

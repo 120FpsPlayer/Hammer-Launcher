@@ -418,9 +418,14 @@
   api.on('gifts:new', (list) => HS.codeGift.presents(list));
   const askPresents = () => api.codes.presents?.().catch(() => null);
   /** Its note on the screen was clicked: the present's window comes by itself; with none, the page where it lies. */
-  function openGifts({ page } = {}) {
+  function openGifts({ page, thing } = {}) {
     askPresents();
     if (page === 'skin' || page === 'shop') HS.go(page);
+    if (page === 'catalog') {
+      // (a thing of the „Lista życzeń” that costs less now: its shelf, and its window over it)
+      HS.shopUi.openCatalog('wish');
+      if (typeof thing === 'string') Promise.resolve(HS.shopUi.load()).then(() => HS.shopUi.entryOf(thing) && HS.shopUi.itemDialog(thing)).catch(() => null);
+    }
   }
   api.on('gifts:open', openGifts);
   setTimeout(askPresents, 7000);
@@ -476,6 +481,12 @@
     bus.emit('game');
     try {
       await state.selectInstance(instanceId);
+      if (!(await HS.modScanUi.before(instanceId))) {
+        // „Skaner modów”: a dangerous file, and the player said no
+        state.running.delete(instanceId);
+        state.benchmarks.delete(instanceId);
+        return;
+      }
       const res = benchmark ? await api.benchmark.start(instanceId, { world, worldName, seconds: benchmark.seconds }) : await api.game.launch(instanceId, { join, server, world });
       if (state.running.get(instanceId) === 'preparing') state.running.set(instanceId, 'starting');
       if (benchmark) toast('info', `Uruchamiam test FPS (${benchmark.seconds} s). Nie zamykaj gry – po pomiarze zamknie się sama.`, 7000);

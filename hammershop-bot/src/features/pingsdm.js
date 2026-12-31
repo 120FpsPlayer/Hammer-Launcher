@@ -124,6 +124,7 @@ const PING_WORDS = Object.freeze([
   [/giveaway|konkurs|losowan/, 'pingGiveaways'],
   [/sklep|ofert|okazj|promocj/, 'pingShop'],
   [/partner/, 'pingPartners'],
+  [/wydarzen|misj|event/, 'pingEvents'],
   [/ogloszen|nowosc/, 'pingAnnouncements'],
   [/aktualizac|wersj|update/, 'pingUpdates'],
   [/dostaw|restock/, 'pingRestocks'],

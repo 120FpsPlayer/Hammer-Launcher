@@ -12,7 +12,7 @@
  *   · a few words may go with it (TEXT letters, through the bad-word filter, no links);
  *   · nothing is taken back: the launcher says so before the button. The owner can still take a thing away in /admin.
  *
- *   GET  shop/gift?key=   → { gift { key, name, price, was?, balance, left (today), text (letters), friends [{ mc, name, status, has }] } }
+ *   GET  shop/gift?key=   → { gift { key, name, price, was?, balance, left (today), text (letters), friends [{ mc, name, status, has, wants? (on their „Lista życzeń”) }] } }
  *   POST shop/gift        { key, to, text?, price (what the player saw), requestId } → { given { id, key, name, to { mc, name },
  *                         price, hammers, support? }, shop }   402 too few młotki, 403 not a friend, 409 has it / dearer now,
  *                         410 an edition that is over, 429 more than A_DAY; the same requestId again is the same gift.
@@ -87,7 +87,7 @@ const givenToday = (mc, now) => list().filter((g) => g.from.mc === mc && shop.da
 /** What the launcher's window needs: the price and the friends, each with „ma to już”. */
 function offer(account, key, { plus = false, now = Date.now() } = {}) {
   const thing = thingOf(key, { plus, now });
-  const friends = community().friendsList(account.mc, now).friends.map((f) => ({ mc: f.mc, name: f.name, status: f.status, has: hasIt(f.mc, thing, now) }));
+  const friends = community().friendsList(account.mc, now).friends.map((f) => ({ mc: f.mc, name: f.name, status: f.status, has: hasIt(f.mc, thing, now), ...(require('./wishes').wants(f.mc, thing.key, now) && { wants: true }) }));
   return { key: thing.key, name: thing.name, price: thing.price, ...(thing.was && { was: thing.was }), balance: shop.balanceOf(account.mc), left: Math.max(0, A_DAY - givenToday(account.mc, now)), text: TEXT, friends };
 }
 

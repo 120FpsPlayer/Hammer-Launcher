@@ -19,11 +19,12 @@ const PETS = idsOf('pet');
 const TRAILS = idsOf('trail');
 const HALOS = idsOf('halo');
 const ITEM_SKINS = {
-  cosmeticSword: idsOf('sword'), cosmeticPickaxe: idsOf('pickaxe'), cosmeticBow: idsOf('bow'), cosmeticShield: idsOf('shield'), cosmeticAxe: idsOf('axe'), cosmeticTrident: idsOf('trident'),
+  cosmeticSword: idsOf('sword'), cosmeticPickaxe: idsOf('pickaxe'), cosmeticBow: idsOf('bow'), cosmeticShield: idsOf('shield'), cosmeticAxe: idsOf('axe'), cosmeticTrident: idsOf('trident'), cosmeticRod: idsOf('rod'),
   cosmeticTitle: idsOf('title'), cosmeticEntrance: idsOf('entrance'), // the title over the nickname, the entrance to a server (Hammer Client 3.0.3)
   cosmeticWalk: idsOf('walk'), cosmeticPose: idsOf('pose'), // how the player walks and how they stand (launcher 2.1.1)
   // the wardrobe (cosmetics.js WARDROBE_SLOTS): kept and checked the same way – an id of its slot, or ''
   cosmeticShirt: idsOf('shirt'), cosmeticPants: idsOf('pants'), cosmeticShoes: idsOf('shoes'), cosmeticHands: idsOf('hands'), cosmeticNeck: idsOf('neck'), cosmeticFace: idsOf('face'), cosmeticBack: idsOf('back'), cosmeticAura: idsOf('aura'),
+  cosmeticElytra: idsOf('elytra'), cosmeticBoat: idsOf('boat'), cosmeticHorse: idsOf('horse'), // „W drodze” (cosmetics.js TRAVEL_SLOTS)
 };
 
 const DEFAULT_SETTINGS = Object.freeze({
@@ -58,6 +59,7 @@ const DEFAULT_SETTINGS = Object.freeze({
   updateTried: null, // { version, from }: the update the launcher last started installing, and the version it ran then (selfupdate.js)
   updateNotified: '', // „ready:1.0.4” / „new:1.0.4”: the update the Windows notification has already told about (updatenotice.js)
   closedAlert: '', // the id of the shop's message the player closed – it stays closed until the shop sends another one
+  eventClosed: '', // the event of „Wydarzenia” whose plate on Graj was closed
   homeFolded: false, // Graj: the card on the right („Nowości”, „Serwery”, „Więcej”) is folded to its head
   instancesView: 'isles', // Instancje: 'isles' – the floating islands, 'grid' – all of them as cards
   closedContest: '', // the id of the screenshot contest whose home-screen banner the player closed
@@ -93,6 +95,7 @@ const DEFAULT_SETTINGS = Object.freeze({
   cosmeticShield: '', // … of the shield, the axe and the trident (Hammer Client 3.0.3)
   cosmeticAxe: '',
   cosmeticTrident: '',
+  cosmeticRod: '', // … of the fishing rod (Hammer Client 3.0.6)
   cosmeticTitle: '', // Tytuł nad nickiem (Hammer Client 3.0.3): an id from styles.json ('' = none)
   cosmeticEntrance: '', // Wejście z efektem: what shows where the player joins a server ('' = nothing)
   cosmeticWalk: '', // Chód (launcher 2.1.1): how the player walks – an id from styles.json ('' = as the game does it)
@@ -106,6 +109,9 @@ const DEFAULT_SETTINGS = Object.freeze({
   cosmeticFace: '', // glasses, a mask…
   cosmeticBack: '', // a backpack, a sword on the back…
   cosmeticAura: '', // an effect round the player
+  cosmeticElytra: '', // „W drodze” (2.1.2, Hammer Client 3.0.6): the look of the elytra …
+  cosmeticBoat: '', // … what stands round the boat one steers
+  cosmeticHorse: '', // … and on the horse one rides
   // ── end of the wardrobe ──
   gameLookAt: {}, // { sword: ms, … } – up to which pick of an item skin made in the game (Kuźnia stylów) the launcher knows (gamelook.js)
   gameMenus: null, // „Menu w grze”: { at, style: 'hammer' | 'classic' | 'own' } – the look of the game's menus, the same in its panel (gamemenus.js); null = never picked
@@ -124,6 +130,7 @@ const DEFAULT_SETTINGS = Object.freeze({
   laptopCleaned: false, // battery values Hammer Launcher 1.0.5 left behind were looked for and taken off once (laptop.js planRepair)
   // „Znajomy wszedł do gry” (friendnotice.js): a note in the corner of the screen when a friend starts playing
   friendNotify: true,
+  wishNotify: true, // „Taniej z Twojej listy życzeń” (wishwatch.js): a note when something on it costs less
   giftNotify: true, // „Masz prezent!” (giftnotice.js): a note when the team gives this account something
   // Czat (chat.js): messages between friends and in groups – with Znajomi switched on. (The chat itself is on or off for the
   // account, kept by the website: the same in the game and on another computer.)
@@ -167,6 +174,7 @@ const PLUS_ONLY = {
   cosmeticShield: [(v) => !v, 'Skórki przedmiotów'],
   cosmeticAxe: [(v) => !v, 'Skórki przedmiotów'],
   cosmeticTrident: [(v) => !v, 'Skórki przedmiotów'],
+  cosmeticRod: [(v) => !v, 'Skórki przedmiotów'],
   cosmeticTitle: [(v) => !v, 'Tytuły nad nickiem'],
   cosmeticEntrance: [(v) => !v, 'Wejścia z efektem'],
   cosmeticWalk: [(v) => !v, 'Chód i pozy'],
@@ -179,6 +187,9 @@ const PLUS_ONLY = {
   cosmeticFace: [(v) => !v, 'Ubrania i dodatki'],
   cosmeticBack: [(v) => !v, 'Ubrania i dodatki'],
   cosmeticAura: [(v) => !v, 'Ubrania i dodatki'],
+  cosmeticElytra: [(v) => !v, 'Ubrania i dodatki'],
+  cosmeticBoat: [(v) => !v, 'Ubrania i dodatki'],
+  cosmeticHorse: [(v) => !v, 'Ubrania i dodatki'],
   cloudAuto: [(v) => !v, 'Automatyczna synchronizacja z chmurą'],
   theme: [(v) => v === 'default', 'Motywy launchera'],
 };
@@ -239,6 +250,7 @@ function sanitize(patch, base = DEFAULT_SETTINGS) {
   if (typeof patch.updateNotified === 'string' && /^((ready|new):\d{1,9}\.\d{1,9}\.\d{1,9}(-[0-9A-Za-z.-]{1,40})?)?$/.test(patch.updateNotified)) out.updateNotified = patch.updateNotified;
   if (typeof patch.closedAlert === 'string' && /^[A-Za-z0-9_.:-]{0,64}$/.test(patch.closedAlert)) out.closedAlert = patch.closedAlert;
   if (['isles', 'grid'].includes(patch.instancesView)) out.instancesView = patch.instancesView;
+  if ('eventClosed' in patch) out.eventClosed = /^[0-9a-f]{0,32}$/.test(patch.eventClosed ?? '') ? patch.eventClosed : '';
   if ('homeFolded' in patch) out.homeFolded = Boolean(patch.homeFolded);
   if (typeof patch.closedContest === 'string' && /^[A-Za-z0-9_.:-]{0,64}$/.test(patch.closedContest)) out.closedContest = patch.closedContest;
   if ('season' in patch) out.season = patch.season === 'christmas' ? 'christmas' : null;
@@ -255,7 +267,7 @@ function sanitize(patch, base = DEFAULT_SETTINGS) {
   if ('glassBlur' in patch) out.glassBlur = Boolean(patch.glassBlur);
   if ('themeMotion' in patch) out.themeMotion = Boolean(patch.themeMotion);
   // Tryb laptopa, Znajomy wszedł do gry, Muzyka w launcherze
-  for (const key of ['laptopMode', 'laptopCleaned', 'smallVram', 'powerPlan', 'friendNotify', 'giftNotify', 'chatNotify', 'chatPreview', 'soundMuted', 'musicOn', 'uiSounds']) if (key in patch) out[key] = Boolean(patch[key]);
+  for (const key of ['laptopMode', 'laptopCleaned', 'smallVram', 'powerPlan', 'friendNotify', 'giftNotify', 'wishNotify', 'chatNotify', 'chatPreview', 'soundMuted', 'musicOn', 'uiSounds']) if (key in patch) out[key] = Boolean(patch[key]);
   if (['light', 'saver', 'max'].includes(patch.laptopLevel)) out.laptopLevel = patch.laptopLevel;
   if ('musicVolume' in patch) out.musicVolume = clampInt(patch.musicVolume, 0, 100, base.musicVolume);
   if ('recentServers' in patch) out.recentServers = cleanRecentServers(patch.recentServers);

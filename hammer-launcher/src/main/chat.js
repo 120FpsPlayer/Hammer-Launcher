@@ -67,9 +67,9 @@ function cleanRoom(r) {
 /**
  * call: social.call (the website with the account's session) · account(): the playing account · settings: the launcher's ·
  * emit(channel, payload) · onGift(): the website says this account was given something since the last answer (services.js
- * checkGifts – `gifts` in the answer: when that was) · sleep(ms): for the tests.
+ * checkGifts – `gifts` in the answer: when that was) · onRelease(version): the launcher's newest version, in every answer · sleep(ms): for the tests.
  */
-function createChat({ call, account, settings, emit = () => {}, onGift = () => {}, now = () => Date.now(), sleep = (ms) => new Promise((r) => setTimeout(r, ms).unref?.()), wait = WAIT }) {
+function createChat({ call, account, settings, emit = () => {}, onGift = () => {}, onRelease = () => {}, now = () => Date.now(), sleep = (ms) => new Promise((r) => setTimeout(r, ms).unref?.()), wait = WAIT }) {
   let run = 0; // the loop that counts – a number behind this one is over
   let looping = false;
   let s = blank();
@@ -173,6 +173,7 @@ function createChat({ call, account, settings, emit = () => {}, onGift = () => {
           if (s.gifts !== null && given > s.gifts) onGift(); // (the first answer only says how it stands – the start asks by itself)
           s.gifts = given;
         }
+        if (typeof body.release === 'string') onRelease(body.release);
         const known = s.rev;
         // an answer at once with nothing in it (the website let us go for another game of this account): not in a circle
         if (!take(body) && known && now() - asked < 1000) await sleep(2000);

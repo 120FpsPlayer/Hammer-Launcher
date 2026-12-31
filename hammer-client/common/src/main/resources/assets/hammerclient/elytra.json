@@ -1,0 +1,54 @@
+{
+ "elytra": [
+  {
+   "id": "elytra_dragon",
+   "frames": 12,
+   "fps": 8
+  },
+  {
+   "id": "elytra_angel",
+   "frames": 12,
+   "fps": 8
+  },
+  {
+   "id": "elytra_hussar",
+   "frames": 12,
+   "fps": 8
+  },
+  {
+   "id": "elytra_butterfly",
+   "frames": 12,
+   "fps": 8
+  },
+  {
+   "id": "elytra_galaxy",
+   "frames": 16,
+   "fps": 8
+  },
+  {
+   "id": "elytra_fire",
+   "frames": 12,
+   "fps": 12
+  },
+  {
+   "id": "elytra_ice",
+   "frames": 12,
+   "fps": 8
+  },
+  {
+   "id": "elytra_neon",
+   "frames": 12,
+   "fps": 10
+  },
+  {
+   "id": "elytra_mech",
+   "frames": 12,
+   "fps": 8
+  },
+  {
+   "id": "elytra_sakura",
+   "frames": 12,
+   "fps": 8
+  }
+ ]
+}

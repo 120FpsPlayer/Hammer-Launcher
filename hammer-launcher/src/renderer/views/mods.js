@@ -560,6 +560,7 @@
           h('span.grow'),
           updAll,
           updBtn,
+          ui.type === 'mod' && i.loader !== 'vanilla' ? HS.modScanUi.button(inst) : null,
           h('button.btn', { onclick: (e) => HS.busy(e.currentTarget, async () => ((await attempt(() => api.content.import(i.id, ui.type, []))) ?? []).length && load()) }, icon('plus'), 'Dodaj pliki'),
           h('button.btn.icon', { title: 'Otwórz folder', 'aria-label': 'Otwórz folder', onclick: () => attempt(() => api.app.openFolder(i.id, { mod: 'mods', resourcepack: 'resourcepacks', shader: 'shaderpacks' }[ui.type])) }, icon('folder')),
         ),

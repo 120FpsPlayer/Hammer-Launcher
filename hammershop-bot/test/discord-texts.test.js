@@ -111,10 +111,10 @@ test('the cards follow the bot\'s texts by themselves: only changed cards are ed
   assert.ok(res.channels > 10, `${res.channels} channels`);
   assert.equal(res.sent, 0, 'nothing sent anew');
   assert.equal(res.removed, 0, 'nothing removed');
-  assert.ok(res.edited >= cards - 2, `${res.edited} edits for ${cards} cards`); // #📶 status and #🔥 oferty-dnia keep their own cards
+  assert.ok(res.edited >= cards - 4, `${res.edited} edits for ${cards} cards`); // #📶 status, #🔥 oferty-dnia, #📅 wydarzenia and #🎮 szukam-ekipy keep their own cards
   for (const [key, ids] of Object.entries(before)) assert.deepEqual(channel(key)?.messageList.map((m) => m.id) ?? [], ids, `#${key}: the same messages`);
   assert.ok(channel('plus').messageList.every((m, i) => (m.edits ?? 0) > editsBefore[i] || m.files?.length), '#hammer-plus-i-młotki: its cards edited in place');
-  const { status, offers, ...redrawn } = db.build(guild.id).posts;
+  const { status, offers, events, lfg, ...redrawn } = db.build(guild.id).posts;
   assert.ok(Object.values(redrawn).flat().filter((p) => p.type === 'card').every((p) => p.hash), 'every card has its fingerprint again');
   const again = await refresh.refreshChanged(guild);
   assert.deepEqual([again.channels, again.edited, again.sent], [0, 0, 0]);

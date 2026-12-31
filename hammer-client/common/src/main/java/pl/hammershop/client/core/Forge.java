@@ -128,7 +128,7 @@ public final class Forge {
     private static List<String> slots() {
         List<String> out = new java.util.ArrayList<>(List.of(CAPE, Cosmetics.WINGS, Cosmetics.HALO, Cosmetics.HAT, Cosmetics.PET, Cosmetics.TRAIL));
         out.addAll(Cosmetics.WORN_SLOTS);
-        out.addAll(List.of(ItemSkins.SWORD, ItemSkins.PICKAXE, ItemSkins.AXE, ItemSkins.BOW, ItemSkins.SHIELD, ItemSkins.TRIDENT));
+        out.addAll(List.of(ItemSkins.SWORD, ItemSkins.PICKAXE, ItemSkins.AXE, ItemSkins.BOW, ItemSkins.SHIELD, ItemSkins.TRIDENT, ItemSkins.ROD));
         return List.copyOf(out);
     }
 

@@ -38,6 +38,18 @@ public final class FakePlatform implements Platform, Game {
     public int filter;
     public int shots;
     public final List<Integer> softSounds = new ArrayList<>();
+    /** The block looked at {x, y, z, dx, dy, dz}, null: none (Platform.aimedBlock). */
+    public int[] aimedAt;
+    public boolean aimedBlock(int[] out, double reach) {
+        if (aimedAt == null) return false;
+        System.arraycopy(aimedAt, 0, out, 0, 6);
+        return true;
+    }
+    public pl.hammershop.client.core.Replay.Stage stage;
+    public pl.hammershop.client.core.Replay.Stage replayStage() { return stage; }
+    public final List<Enchanted> enchanted = new ArrayList<>();
+    public List<Enchanted> enchantedItems() { return enchanted; }
+    public boolean enchantFits(Object stack, String id) { return true; }
     public final List<String> actionBars = new ArrayList<>();
     public boolean hudHidden() { return hudHidden; }
     public void setHudHidden(boolean hidden) { hudHidden = hidden; }

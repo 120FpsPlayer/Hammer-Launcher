@@ -60,10 +60,13 @@ class UpdateNoticeTest {
         ticks(UpdateNotice.CHECK_EVERY);
         assertEquals(1, p.chat.size());
         assertTrue(p.chat.get(0).contains("Wyszła nowa aktualizacja Hammer Launcher 1.0.4"), p.chat.get(0));
-        write("{\"version\":\"1.0.4\",\"ready\":true}", 3_000_000); // downloaded – now it says it is ready
+        write("{\"version\":\"1.0.4\",\"ready\":true}", 3_000_000); // downloaded meanwhile: the player knows already
+        ticks(UpdateNotice.CHECK_EVERY);
+        assertEquals(1, p.chat.size(), "once per version, whatever its state");
+        write("{\"version\":\"1.0.5\",\"ready\":false,\"loading\":true}", 4_000_000);
         ticks(UpdateNotice.CHECK_EVERY);
         assertEquals(2, p.chat.size());
-        assertTrue(p.chat.get(1).contains("gotowa"), p.chat.get(1));
+        assertTrue(p.chat.get(1).contains("1.0.5") && p.chat.get(1).contains("już ją pobiera"), p.chat.get(1));
     }
 
     @Test

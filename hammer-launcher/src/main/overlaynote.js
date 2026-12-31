@@ -12,7 +12,8 @@
  * gets the texts in its address and shows them as plain text; it plays a short chime unless the launcher is muted.
  *
  * kind 'gift': a present from the team (giftnotice.js) – golden, with a gift in place of the hammer, a line taller and on the
- * screen a little longer.
+ * screen a little longer. kind 'update': a new version of the launcher (updatenotice.js) – an arrow in the place of the green dot.
+ * kind 'wish': something on the player's „Lista życzeń” costs less (wishwatch.js) – a heart there.
  *
  * createOverlayNotes({ BrowserWindow, screen, page, platform }) → { show({ title, body, sound, onClick, kind }) → true | false,
  * close() }. show() is false when no note could be made – the caller then uses the system notification instead.
@@ -24,7 +25,7 @@ const WIDTH = 392;
 const HEIGHT = 108;
 const MARGIN = 18;
 const SHOW_MS = 7000;
-const KINDS = { gift: { ms: 10_000, height: 126 } }; // the kinds with a look of their own: how long they stay, how tall (three lines of words)
+const KINDS = { gift: { ms: 10_000, height: 126 }, update: { ms: 10_000, height: 126 }, wish: { ms: 9000, height: 126 } }; // the kinds with a look of their own: how long they stay, how tall (three lines of words)
 const MAX_TEXT = 160;
 
 /** The place of the note: the bottom right corner of the screen's work area (above the taskbar), MARGIN from the edges. */

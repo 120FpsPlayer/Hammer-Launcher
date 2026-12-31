@@ -96,6 +96,10 @@ test('the website describes the wardrobe, the Hammer+ set and the moods as the s
   assert.match(funkcje, new RegExp(`${capes.length} peleryn, w tym ${capes.filter((c) => c.frames).length} ruchomych`));
   const wall = [...funkcje.matchAll(/<li( class="moving")?><i aria-hidden="true"><img loading="lazy" src="\/assets\/launcher\/cape-([a-z]+)\.png"[^>]*><\/i><b>([^<]+)<\/b><\/li>/g)].map((m) => [m[2], m[3], Boolean(m[1])]);
   assert.equal(wall.length, 20);
+  // the emotes: as many as the game has – alone, in two and in a crew, the seasons' too
+  const emotes = fs.readFileSync(path.join(__dirname, '..', '..', 'hammer-client', 'common', 'src', 'main', 'java', 'pl', 'hammershop', 'client', 'core', 'Emotes.java'), 'utf8');
+  const listOf = (name) => [...new RegExp(`${name} = List\\.of\\(([^)]*)\\)`).exec(emotes)[1].matchAll(/"(\w+)"/g)].length;
+  assert.match(funkcje, new RegExp(`data-emotes>${listOf('IDS') + listOf('DUO') + listOf('CREW') + listOf('SEASON')} emotek<`));
   assert.deepEqual(wall, wall.map(([id]) => capes.find((c) => c.id === id)).map((c) => [c.id, c.name, Boolean(c.frames)]));
   // every cape has its picture on the site (the wall, and the panel's list of prizes)
   for (const c of capes) assert.ok(fs.existsSync(path.join(__dirname, '..', 'web', 'public', 'assets', 'launcher', `cape-${c.id}.png`)), `cape-${c.id}.png – python3 tools/render-capes.py`);
@@ -104,6 +108,7 @@ test('the website describes the wardrobe, the Hammer+ set and the moods as the s
   assert.deepEqual(strip, {
     'koszulek i bluz': count('shirt'), 'par spodni': count('pants'), 'par butów': count('shoes'), 'rzeczy na dłonie': count('hands'), 'rzeczy na szyję': count('neck'), 'rzeczy na twarz': count('face'), 'rzeczy na plecy': count('back'), aur: count('aura'),
     czapek: count('hat'), zwierzaków: count('pet'), peleryn: capes.length, skrzydeł: count('wings'), aureol: count('halo'), smug: count('trail'),
+    wędek: count('rod'), elytr: count('elytra'), łódek: count('boat'), 'strojów dla konia': count('horse'),
   });
   // Styl: every graffiti and every title of the launcher stands on the page with its picture, the earned ones apart
   const styles = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'hammer-launcher', 'src', 'renderer', 'assets', 'styles', 'styles.json'), 'utf8'));
@@ -123,7 +128,7 @@ test('the website describes the wardrobe, the Hammer+ set and the moods as the s
   const names = new Set(things.map((t) => t.name));
   const worn = [...funkcje.matchAll(/<figure class="look-card[^>]*>[\s\S]*?<figcaption><b>[^<]+<\/b><span>([^<]+)<\/span>/g)].flatMap((m) => m[1].split(' · '));
   assert.ok(worn.length >= 30, `${worn.length} things under the outfits`);
-  for (const name of worn) assert.ok(names.has(name.replace(/^Skrzydła /, '')), `„${name}” is in the shop's catalogue`);
+  for (const name of worn) assert.ok(names.has(name) || names.has(name.replace(/^Skrzydła /, '')), `„${name}” is in the shop's catalogue`);
   // what /hammer-plus gives as examples of the set is in the default Hammer+ set
   const inSet = new Set(things.filter((t) => plusset.DEFAULT_KEYS.includes(t.key)).map((t) => t.name));
   const examples = page('hammer-plus').match(/Garderoba w cenie[^<]*– np\. ([^<]+)/)[1].replace(/ i /g, ', ').split(', ').map((s) => s.trim()).filter(Boolean);

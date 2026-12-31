@@ -29,6 +29,11 @@
       "id": "trident",
       "name": "Trójząb",
       "nameEn": "Trident"
+    },
+    {
+      "id": "rod",
+      "name": "Wędka",
+      "nameEn": "Fishing rod"
     }
   ],
   "items": [
@@ -629,6 +634,106 @@
       "nameEn": "Bone",
       "full": "Kościany trójząb",
       "fullEn": "Bone trident",
+      "frames": 6,
+      "frameMs": 200
+    },
+    {
+      "id": "rod_hammer",
+      "slot": "rod",
+      "name": "Hammer",
+      "nameEn": "Hammer",
+      "full": "Wędka Hammer",
+      "fullEn": "Hammer fishing rod",
+      "frames": 6,
+      "frameMs": 200
+    },
+    {
+      "id": "rod_fire",
+      "slot": "rod",
+      "name": "Ognisty",
+      "nameEn": "Fire",
+      "full": "Ognista wędka",
+      "fullEn": "Fire fishing rod",
+      "frames": 6,
+      "frameMs": 150
+    },
+    {
+      "id": "rod_ice",
+      "slot": "rod",
+      "name": "Lodowy",
+      "nameEn": "Ice",
+      "full": "Lodowa wędka",
+      "fullEn": "Ice fishing rod",
+      "frames": 6,
+      "frameMs": 200
+    },
+    {
+      "id": "rod_neon",
+      "slot": "rod",
+      "name": "Neonowy",
+      "nameEn": "Neon",
+      "full": "Neonowa wędka",
+      "fullEn": "Neon fishing rod",
+      "frames": 6,
+      "frameMs": 150
+    },
+    {
+      "id": "rod_emerald",
+      "slot": "rod",
+      "name": "Szmaragdowy",
+      "nameEn": "Emerald",
+      "full": "Szmaragdowa wędka",
+      "fullEn": "Emerald fishing rod",
+      "frames": 6,
+      "frameMs": 200
+    },
+    {
+      "id": "rod_cosmic",
+      "slot": "rod",
+      "name": "Kosmiczny",
+      "nameEn": "Cosmic",
+      "full": "Kosmiczna wędka",
+      "fullEn": "Cosmic fishing rod",
+      "frames": 6,
+      "frameMs": 200
+    },
+    {
+      "id": "rod_vampire",
+      "slot": "rod",
+      "name": "Wampirzy",
+      "nameEn": "Vampire",
+      "full": "Wampirza wędka",
+      "fullEn": "Vampire fishing rod",
+      "frames": 6,
+      "frameMs": 200
+    },
+    {
+      "id": "rod_sakura",
+      "slot": "rod",
+      "name": "Sakura",
+      "nameEn": "Sakura",
+      "full": "Wędka Sakura",
+      "fullEn": "Sakura fishing rod",
+      "frames": 6,
+      "frameMs": 200
+    },
+    {
+      "id": "rod_dragon",
+      "slot": "rod",
+      "name": "Smoczy",
+      "nameEn": "Dragon",
+      "full": "Smocza wędka",
+      "fullEn": "Dragon fishing rod",
+      "frames": 6,
+      "frameMs": 200
+    },
+    {
+      "id": "rod_bone",
+      "slot": "rod",
+      "name": "Kościany",
+      "nameEn": "Bone",
+      "full": "Kościana wędka",
+      "fullEn": "Bone fishing rod",
       "frames": 6,
       "frameMs": 200
     },

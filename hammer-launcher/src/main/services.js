@@ -35,13 +35,15 @@ const { LOADER_NAMES } = require('./installer');
 const { createCommunity } = require('./community');
 const { listScreenshots, removeScreenshot, screenshotPath, readScreenshot, saveEdited } = require('./gallery');
 const { loadHammerClient, syncHammerClient, rewriteLauncherFile, plusPage, javaNeed, supports } = require('./hammerclient');
-const { updateNotice, writeGameNotice } = require('./updatenotice');
+const { updateNotice, writeGameNotice, told: updateTold } = require('./updatenotice');
+const { createReleaseWatch } = require('./releasewatch');
 const gameShare = require('./gameshare');
 const gameEffects = require('./gameeffects');
 const gameLook = require('./gamelook');
 const gameMenus = require('./gamemenus');
 const { createNowPlaying } = require('./nowplaying');
 const { createClips, listClips, clipPath } = require('./clips');
+const { createClipEdit } = require('./clipedit');
 const { createLyrics } = require('./lyrics');
 const serverList = require('./servers');
 const worldSaves = require('./worlds');
@@ -50,6 +52,8 @@ const { shareLog, redact, tail } = require('./logshare');
 const { createSocial } = require('./social');
 const { createChat, cleanJoin } = require('./chat');
 const { createHammers } = require('./hammers');
+const { createWishWatch } = require('./wishwatch');
+const { createEventNow } = require('./eventnow');
 const { createSeason } = require('./season');
 const { createReforge } = require('./reforge');
 const { createBundles } = require('./bundles');
@@ -69,9 +73,9 @@ const cloudSync = require('./cloud');
 const { createBackgrounds, createMenuBackground, EXTENSIONS, pngSize } = require('./background');
 const { loadCapes, CUSTOM: CUSTOM_CAPE, DESIGN: DESIGN_CAPE } = require('./capes');
 const capeDesigns = require('../renderer/js/capedesign2').any; // the codes of both kinds
-const { loadCosmetics, cleanLook, wearsAny, SLOTS: COSMETIC_SLOTS, KEYS: COSMETIC_KEYS, STYLE_SLOTS, ITEM_SKIN_SLOTS, WARDROBE_SLOTS } = require('./cosmetics');
+const { loadCosmetics, cleanLook, wearsAny, SLOTS: COSMETIC_SLOTS, KEYS: COSMETIC_KEYS, STYLE_SLOTS, ITEM_SKIN_SLOTS, WARDROBE_SLOTS, TRAVEL_SLOTS } = require('./cosmetics');
 /** The slots kept apart from the five first ones: item skins, the style (title, entrance, walk, pose), the wardrobe – each settings key holds an id or ''. */
-const MORE_SLOTS = [...ITEM_SKIN_SLOTS, ...STYLE_SLOTS, ...WARDROBE_SLOTS];
+const MORE_SLOTS = [...ITEM_SKIN_SLOTS, ...STYLE_SLOTS, ...WARDROBE_SLOTS, ...TRAVEL_SLOTS];
 const autoBackup = require('./autobackup');
 const officialGame = require('./official');
 const recipes = require('./recipe');
@@ -92,6 +96,8 @@ const { rememberServer } = require('./shortcuts');
 const drawApi = require('./drawapi');
 const gameGpu = require('./gamegpu');
 const modCheck = require('./modcheck');
+const { createModScan } = require('./modscan');
+const { createNetTest } = require('./nettest');
 const modFit = require('./modfit');
 const preflight = require('./preflight');
 const { createPotato } = require('./potato');
@@ -479,9 +485,21 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
   const social = createSocial({ shop, accounts, account: () => selectedAccount(), settings: store, emit, now, activity: () => socialActivity() });
   // Czat (chat.js): messages between friends and in groups, with the same session.
   let chatting = false; // services.chat.start() was called (the launcher is up)
-  const chat = createChat({ call: social.call, account: () => selectedAccount(), settings: store, emit, now, onGift: () => setTimeout(() => (hammers.refresh().catch(() => null), checkGifts().catch(() => null)), Math.random() * Math.min(giftsSpread, 4000)).unref?.() });
+  const chat = createChat({ call: social.call, account: () => selectedAccount(), settings: store, emit, now, onRelease: (version) => releaseWatch.heard(version), onGift: () => setTimeout(() => (hammers.refresh().catch(() => null), checkGifts().catch(() => null)), Math.random() * Math.min(giftsSpread, 4000)).unref?.() });
   // Sklep i młotki 🔨 (hammers.js): the website keeps the wallet; what was bought is held like an item on a code, so a
   // running game hears about it at once (lookToGames).
+  // „Taniej z Twojej listy życzeń” (wishwatch.js): the Sklep's state says it; asked again by itself a few minutes after the Polish midnight,
+  // when „Okazja dnia” is another one – only for an account that has something on its list.
+  const wishWatch = createWishWatch({ file: path.join(root, 'items', 'wishes.json'), emit, on: () => store.get().wishNotify !== false, now });
+  let wishTimer = null;
+  const wishState = (st) => {
+    wishWatch.heard(st);
+    clearTimeout(wishTimer);
+    const left = st.daily?.resetsIn;
+    if (!st.wishes?.keys.length || !(left > 0)) return;
+    wishTimer = setTimeout(() => hammers.refresh().catch(() => null), left + (2 + Math.random() * 18) * 60_000);
+    wishTimer.unref?.();
+  };
   const hammers = createHammers({
     call: (...args) => social.call(...args),
     account: () => selectedAccount(),
@@ -496,6 +514,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     // Hammer+ bought in „Hammer+ i młotki” (a plan or an offer): its code comes now, not with the six-hour round
     onPlus: () => refreshPlus({ force: true }),
     onXp: () => season.refresh(),
+    onState: wishState,
     now,
   });
   // Przekuwanie (reforge.js): an own colour, a glow, specks and an engraved word on what one has for good.
@@ -510,7 +529,10 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     open: windowOpen,
   });
   // Sezon (season.js): 30 levels a month won by playing. What is taken is held like a bought thing.
+  // „Wydarzenia” (eventnow.js): the mission of the day; its minutes are the season's.
+  const eventNow = createEventNow({ call: (...args) => social.call(...args), emit, now });
   const season = createSeason({
+    onPlayed: (answer) => eventNow.heard(answer),
     call: (...args) => social.call(...args),
     account: () => selectedAccount(),
     accountOf: (instanceId) => playsAs.get(instanceId) ?? playerId(),
@@ -590,6 +612,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
   /** „Motyw sezonowy” as the game gets it: the shop's season, unless the player turned „Motyw świąteczny” off. */
   const seasonForGame = () => (store.get().seasonTheme !== false ? feed.peek().season : null);
   // A game that runs or is being started: the launcher never restarts or installs under it.
+  const gameNoticed = new Map(); // instance → the version its running game was told about
   const selfUpdate = createSelfUpdate({
     updater,
     version: appVersion,
@@ -604,15 +627,19 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       // „Co nowego” of a downloaded update is kept: after it installs it is shown once, even when the shop is offline then.
       if (state.status === 'ready' && state.latest && state.notes && store.get().updateNotes?.version !== state.latest) store.set({ updateNotes: { version: state.latest, notes: state.notes } });
       emit('selfupdate:state', state);
-      // „Jest nowa aktualizacja”: a Windows notification once per version (main.js) and a line in the chat of every
-      // game that runs now (updatenotice.js → Hammer Client).
+      // „Jest nowa aktualizacja”: a note above everything once per version (main.js) and a card and a line in the chat of
+      // every game that runs now (updatenotice.js → Hammer Client).
       const notice = updateNotice(state);
       if (!notice) return;
-      if (store.get().updateNotified !== notice.key) {
+      if (!updateTold(store.get().updateNotified, notice)) {
         store.set({ updateNotified: notice.key });
         emit('update:notify', notice);
       }
-      for (const id of games.running.keys()) writeGameNotice(instances.get(id)?.dir, notice);
+      for (const id of games.running.keys()) {
+        if (gameNoticed.get(id) === notice.version) continue; // (the state changes with every per cent of the download)
+        gameNoticed.set(id, notice.version);
+        writeGameNotice(instances.get(id)?.dir, notice);
+      }
     },
     log: updateLog,
     // An update that installed and still left this version running is not installed again by itself (a loop).
@@ -620,6 +647,13 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     remember: (attempt) => store.set({ updateTried: attempt }),
     now,
     userAgent: userAgent(appVersion),
+  });
+  // A new version is told within a minute or two of its publishing (releasewatch.js); the notes come with the shop's news.
+  const releaseWatch = createReleaseWatch({
+    ask: async () => (await shop.communityPublic('/release'))?.version ?? null,
+    current: appVersion,
+    found: () => Promise.all([selfUpdate.check(), feed.refresh({ force: true })]),
+    now,
   });
 
   const sharing = recipes.createSharing({ instances, content, modrinth, versionsApi, serverList });
@@ -1337,7 +1371,9 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     // what the account holds through codes, asked again – a slow site does not hold the start back (the copy from before counts)
     if (as === playerId()) await Promise.race([Promise.all([codeItems.refresh().catch(() => null), reforge.refresh().catch(() => null)]), new Promise((r) => setTimeout(r, 1500).unref?.())]);
     // a game started while an update waits hears about it in its chat; after the update the old note goes
-    writeGameNotice(instance.dir, updateNotice(selfUpdate.status()));
+    const update = updateNotice(selfUpdate.status());
+    writeGameNotice(instance.dir, update);
+    if (update) gameNoticed.set(instance.id, update.version);
     menusFromGame(instance);
     effectsFromGame(instance); // changed in this game's panel while the launcher was closed
     if (as === playerId()) lookFromGame(instance); // (an item skin picked in its „Kuźnia stylów” the same)
@@ -1456,6 +1492,21 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       contentTasks.delete(instance.id);
     }
   }
+
+  /** „Skaner modów” (modscan.js): asked for by the player, by itself when a jar appears, and before a start (views/modscan.js). */
+  const modScanner = createModScan({ content, modrinth, mayHaveHammer: (i) => supports(i, hammerClient()) && i.hammerClient !== false, file: path.join(paths.root, 'modscan.json'), instances: () => instances.list(), now, log: updateLog, say: ({ instance, items }) => emit('modscan:found', { instanceId: instance.id, name: instance.name, items }) });
+  const netTest = createNetTest({ ping: pingFn, fetchFn, now });
+  /** „Zamień na wersję z Modrinth”: the project's own file goes in, the one nobody published is switched off – never deleted. */
+  const swapMod = (id, file) =>
+    contentTask(id, 'podmiana moda zmienia pliki, których gra właśnie używa', async (instance) => {
+      const like = modScanner.last(instance)?.items.find((i) => i.file === file)?.like;
+      if (!like) throw new Error('Najpierw przeskanuj mody jeszcze raz.');
+      content.setIndexEntry(instance, 'mod', file, null); // (what the list remembers about this file is not true: without it the real one would count as installed)
+      const res = await content.install(instance, { projectId: like.id });
+      const here = content.list(instance, 'mod');
+      if (here.some((m) => m.projectId === like.id && m.file !== file)) content.setEnabled(instance, 'mod', file, false);
+      return { title: like.title, warnings: res.warnings };
+    });
 
   /**
    * The Java an instance starts with: its own Java, else what the game version asks for (a guess until installed) –
@@ -3168,6 +3219,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
   if (recorder && clipsDir) {
     clipper = createClips({ recorder, folder: clipsDir, settings: () => settings.get().clips, now, log: updateLog, onClip: (clip) => clip.file && emit('clips:new', { file: clip.name, seconds: clip.seconds, why: clip.why }) });
   }
+  const clipEdit = clipsDir ? createClipEdit({ folder: clipsDir, dir: path.join(paths.root, 'clip-projects'), pickFile, now }) : null; // „Montaż”
 
   /** A screenshot for Galeria graczy: made a JPEG of at most 2560×1440 (a PNG from a 4K screen is too big) and sent. */
   async function uploadPicture(instanceId, file, opts = {}) {
@@ -3346,6 +3398,15 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
         }),
     },
     ping: (address) => ping(address),
+    /** „Test internetu” (nettest.js): the way from the computer to the player's servers, measured in about fifteen seconds. Event: 'nettest:step'. */
+    netTest: {
+      start: async (id) => {
+        const instance = id ? instances.get(id) : null;
+        const own = instance ? serverList.list(instance).map((s) => ({ name: s.name || s.address, address: s.address, own: true })) : [];
+        const others = (await featured.list().catch(() => [])).map((s) => ({ name: s.name, address: s.address, own: false }));
+        return netTest.start({ servers: [...own, ...others], onStep: (step, result) => emit('nettest:step', { step, result }) });
+      },
+    },
     /** Aktualności and the message bar – from the shop's /news (or newsUrl), else the built-in tips. Nothing here throws. */
     news: {
       /** { news, source, alert, release, ok, fetchedAt, seenAt } – the first call waits a moment for the shop, never long. */
@@ -3389,6 +3450,8 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
         await afterSessions();
         return selfUpdate.update();
       },
+      /** Asks for the newest version once a minute from now on (main.js, once the launcher has started). */
+      watch: () => releaseWatch.start(),
       installOnQuit: (exitCode) => selfUpdate.installOnQuit(exitCode),
       /** The launcher sits in the tray with no window: the update installs quietly – after what the last game session left running. */
       installQuietly: async () => {
@@ -3454,8 +3517,11 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       folder: () => clipsDir(),
       remove: async (file) => {
         await trash(clipPath(clipsDir(), file));
+        clipEdit?.forget(file);
         return true;
       },
+      /** „Montaż” – see clipedit.js. */
+      edit: clipEdit,
       status: () => ({ available: Boolean(clipper), ...clipper?.status() }),
     },
     /** Test FPS (Optymalizacja): the card's data, the start, and which instances are being measured right now. */
@@ -3504,6 +3570,19 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       run: () => updateWatch.run(),
     },
     repairInstance,
+    /** „Skaner modów”: scan(id) → what is known about every jar (modscan.js), before(id) → the dangerous ones, off / allow / replace(id, file). */
+    modScan: {
+      scan: (id) => modScanner.scan(need(id), { onProgress: (p) => emit('task:progress', { instanceId: id, scope: 'modscan', ...p }) }),
+      last: (id) => modScanner.last(need(id)),
+      before: (id) => modScanner.before(need(id)),
+      allow: (id, file) => modScanner.allow(need(id), file),
+      off: (id, file) => content.setEnabled(need(id), 'mod', file, false),
+      replace: swapMod,
+      look: () => modScanner.look(),
+      soon: () => modScanner.soon(),
+      start: () => modScanner.start(),
+      stop: () => modScanner.stop(),
+    },
     servers: {
       list: (id) => serverList.list(seedServers(need(id))),
       /** Whether this computer has an official Minecraft with a server list to bring over. */
@@ -3686,6 +3765,9 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       buy: (key, price) => hammers.buy(key, price),
       giftOffer: (key) => hammers.giftOffer(key),
       gift: (body) => hammers.gift(body),
+      wish: (key, on) => hammers.wish(key, on),
+      wishesHidden: (hidden) => hammers.wishesHidden(hidden),
+      wishesOf: (mc) => hammers.wishesOf(mc),
       claim: () => hammers.claim(),
       promo: (code, opts) => hammers.promo(code, { all: opts?.all === true }),
       checkout: (what, code, consent) => hammers.checkout(what, code, consent),
@@ -3699,6 +3781,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
      * asks it, claim({ level, path } | { all: true }) → { got, failed, state }. Events: 'season:update' (a new state) and
      * 'season:level' (a level was reached while playing).
      */
+    event: { state: () => eventNow.state(), refresh: () => eventNow.refresh(), watch: () => eventNow.watch() },
     season: {
       state: () => season.state(),
       refresh: () => season.refresh(),

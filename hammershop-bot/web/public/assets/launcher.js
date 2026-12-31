@@ -2,7 +2,7 @@
    the page has its elements: the header (who is signed in, the menu on small screens), the download buttons (after a
    Discord sign-in), the news, Hammer+ bought by card and „Twoje kody”, „Zaproś znajomego”, the contact form, the
    partners' „Kopiuj IP”, the FPS ranking, the players' gallery, „Status usług” (/status), the player profiles (/profil,
-   /profil/polacz) and the screenshot contest (/konkurs). At the end: the look (scroll reveal, the feature tabs and clips, the three parts of the
+   /profil/polacz), the season's page (/sezon) and the screenshot contest (/konkurs). At the end: the look (scroll reveal, the feature tabs and clips, the three parts of the
    Funkcje page, 3D, the theme deck). */
 (function () {
   'use strict';
@@ -220,6 +220,75 @@
       if (when) when.textContent = days === 0 ? 'dziś' + hour : days === 1 ? 'jutro' + hour : 'za ' + days + ' dni';
     }, 60000);
   })();
+
+  // ── „Sezon” (/sezon – drawn by the server, src/web/seasonpage.js): the season's own colours, the countdown by the server's clock (at its
+  // end the page is asked for anew: the season has started), how much is left, and the signed-in player's level. ──
+  function seasonPage() {
+    all('.ss-page').forEach(function (page) {
+      ['c1', 'c2'].forEach(function (k) {
+        var c = page.getAttribute('data-' + k);
+        if (/^#[0-9a-f]{6}$/i.test(c || '')) page.style.setProperty('--' + k, c);
+      });
+    });
+    var clock = $('season-clock');
+    var left = $('season-left');
+    var timed = clock || left;
+    if (timed) {
+      var to = Number(timed.getAttribute('data-to'));
+      var skew = (Number(timed.getAttribute('data-now')) || Date.now()) - Date.now();
+      var over = false;
+      var two = function (n) { return (n < 10 ? '0' : '') + n; };
+      var put = function (key, value, word) {
+        var number = clock.querySelector('[data-u="' + key + '"]');
+        if (number.textContent !== value) number.textContent = value;
+        if (word) clock.querySelector('[data-w="' + key + '"]').textContent = word;
+      };
+      var tick = function () {
+        var ms = to - (Date.now() + skew);
+        if (ms <= 0) {
+          // once, and not everybody in the same second
+          if (!over) { over = true; setTimeout(function () { location.reload(); }, 1500 + Math.random() * 4000); }
+          ms = 0;
+        }
+        var s = Math.floor(ms / 1000);
+        if (clock) {
+          var d = Math.floor(s / 86400), h = Math.floor(s / 3600) % 24;
+          put('d', String(d), dayWord(d));
+          put('h', two(h), pl(h, 'godzina', 'godziny', 'godzin'));
+          put('m', two(Math.floor(s / 60) % 60));
+          put('s', two(s % 60));
+        } else if (s > 0) {
+          var days = Math.ceil(ms / 86400000), hours = Math.max(1, Math.ceil(ms / 3600000));
+          left.textContent = ms >= 86400000 ? (days === 1 ? 'został 1 dzień' : 'zostało ' + days + ' dni') : hours === 1 ? 'została ostatnia godzina' : pl(hours, 'została', 'zostały', 'zostało') + ' ' + hours + ' ' + pl(hours, 'godzina', 'godziny', 'godzin');
+        }
+      };
+      tick();
+      setInterval(tick, clock ? 1000 : 60000);
+    }
+  }
+  seasonPage();
+  function seasonLevel() {
+    var box = $('season-me');
+    if (!box || !session.user) return;
+    api('/api/season/me').then(function (d) {
+      if (!d.season) return;
+      box.textContent = '';
+      if (!d.linked) {
+        box.appendChild(el('span', {}, ['Chcesz widzieć tu swój poziom? Połącz konto Minecraft: w launcherze Ustawienia → Konta Microsoft → „Zobacz swój profil”.']));
+      } else {
+        d.players.slice(0, 3).forEach(function (p) {
+          box.appendChild(el('div', { class: 'ss-me-row' }, [
+            el('b', { text: String(p.level), title: 'Poziom sezonu' }),
+            el('span', { class: 'who-nick', text: p.name }),
+            el('span', { text: p.level >= 30 ? 'Wszystkie poziomy wbite – gratulacje!' : 'Twój poziom: ' + p.level + ' z 30' + (p.plus ? ' · złota ścieżka' : '') }),
+          ]));
+        });
+        var best = d.players[0] ? d.players[0].level : 0;
+        all('.ss-level').forEach(function (li) { li.classList.toggle('got', Number(li.getAttribute('data-level')) <= best); });
+      }
+      box.hidden = false;
+    }).catch(function () { /* the page is whole without it */ });
+  }
 
   // ── Aktualności: the current version and what the admin panel published ──
   function showNews(feed) {
@@ -1183,6 +1252,7 @@
   if ($('plans')) asked.push(api('/api/shop/plus').catch(function () { return plus; }));
   Promise.all(asked).then(function (r) {
     session = r[0];
+    seasonLevel();
     site = r[1];
     signedKnown = true;
     showUser();

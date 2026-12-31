@@ -14,6 +14,7 @@
  *   season-<id>.js       window.HS_FIGURE_SEASON['<id>'] – the same for one thing of the Sklep whose light moves (the big wings):
  *                        six or eight pictures that nobody who does not look at it has to wait for
  *   season-items-<look>.js  … and for the item skins of one look (sword_fire, bow_fire …)
+ *   ../emotes/props.js   window.HS_EMOTE_PROPS = { items, pics } – what some emotes hold (a guitar, a drum kit), for js/emoteshow.js
  *   capes/<id>.js        window.HS_FIGURE_CAPES['<id>'] – one cape each, loaded when it is worn: only the part of the
  *                        picture a cape shows (the elytra beside it is left out)
  *
@@ -32,8 +33,10 @@ const MOD = path.join(__dirname, '..', '..', 'hammer-client', 'common', 'src', '
 const OUT = path.join(__dirname, '..', 'src', 'renderer', 'assets', 'figure');
 /** The part of a cape picture (64 × 32 units) the cape itself uses: the unfolded 10 × 16 × 1 box. */
 const CAPE = { w: 22, h: 17 };
-/** The slots of cosmetics.json the figure can wear (a prop belongs to an emote). */
-const SKIP = ['prop'];
+/** What the figure cannot wear: a prop belongs to an emote; what stands round a boat and on a horse is shown as a picture (assets/rides). */
+const SKIP = ['prop', 'boat', 'horse'];
+/** … and worn things an emote puts on whoever has none of their own (EmoteEffects.propItem). */
+const ALSO_PROPS = ['shoes/s2skates'];
 
 const json = (...p) => JSON.parse(fs.readFileSync(path.join(MOD, ...p), 'utf8'));
 const picture = (...p) => fs.readFileSync(path.join(MOD, 'textures', ...p));
@@ -70,6 +73,23 @@ function shortItem(item) {
       x: p.boxes.map((b) => [...round(b.origin), ...round(b.size), ...round(b.uv), ...(b.inflate || b.mirror ? [round(b.inflate ?? 0)] : []), ...(b.mirror ? [1] : [])]),
     })),
   };
+}
+
+/**
+ * A look of the elytra (textures/elytra/<id>.png: frames under one another, each the piece of the game's texture the two wings
+ * show): the game's own two boxes, the right one the mirror of the left. Every second frame does for a figure this small.
+ */
+function elytraOf(e, pics) {
+  const { width, height, data } = decode(picture('elytra', `${e.id}.png`));
+  const h = height / e.frames;
+  const n = e.frames > 4 ? Math.floor(e.frames / 2) : e.frames;
+  const every = e.frames / n;
+  for (let f = 0; f < n; f += 1) {
+    const from = f * every * h * width * 4;
+    pics[`c/${e.id}${f ? `_f${f}` : ''}`] = dataUrl(small({ width, height: h, data: Buffer.from(data.subarray(from, from + h * width * 4)) }));
+  }
+  const wing = (side) => ({ b: 'body', o: [side * 5, 0, 2], a: side > 0 ? 'elytraL' : 'elytraR', x: [[side > 0 ? -10 : 0, 0, 0, 10, 20, 2, 0, 0, 1, ...(side > 0 ? [] : [1])]] });
+  return { s: 'elytra', t: [width, h], d: width / 24, ...(n > 1 && { n, fps: round(e.fps / every) }), p: [wing(1), wing(-1)] };
 }
 
 /** How an item skin's picture moves: { n (frames under one another), ms (each) }. */
@@ -196,7 +216,15 @@ function build() {
   const seasons = {}; // { n – or the id of a thing with moving pictures: { key: data URL } }
   const of = (n) => (n ? (seasons[n] ??= {}) : pics);
   const items = {};
+  const props = { items: {}, pics: {} };
   for (const item of cosmetics.items) {
+    if (item.slot === 'prop' || ALSO_PROPS.includes(`${item.slot}/${item.id}`)) {
+      props.items[`${item.slot}/${item.id}`] = shortItem(item);
+      for (let n = 0; n < Math.max(1, item.frames ?? 1); n += 1) {
+        const name = n ? `${item.file ?? item.id}_f${n}` : item.file ?? item.id;
+        props.pics[name] = dataUrl(picture('cosmetics', `${name}.png`));
+      }
+    }
     if (SKIP.includes(item.slot)) continue;
     // (an id is only one within its slot – cape, wings and a pet of a season share theirs; the file's name is its own)
     items[`${item.slot}/${item.id}`] = shortItem(item);
@@ -206,6 +234,7 @@ function build() {
       of(item.season || (item.frames > 1 ? item.id : 0))[`c/${name}`] = dataUrl(picture('cosmetics', `${name}.png`));
     }
   }
+  for (const e of json('elytra.json').elytra) items[`elytra/${e.id}`] = elytraOf(e, of(e.id));
   const skins = {};
   const held = json('itemskins.json'); // { sword: [ids] …, season: { id: n } }
   for (const [slot, ids] of Object.entries(held)) if (Array.isArray(ids)) for (const id of ids) skins[id] = skinOf(slot, id, of(held.season?.[id] || `items-${id.split('_').pop()}`));
@@ -218,6 +247,7 @@ function build() {
   const from = Object.fromEntries(Object.entries(seasons).flatMap(([n, list]) => Object.keys(list).map((key) => [key, Number(n) || n])));
   const files = {
     'models.js': `${HEAD}window.HS_FIGURE={\nitems:{\n${lines(items)}\n},\nskins:{\n${lines(skins)}\n},\ntrails:{\n${lines(trails)}\n},\ncapes:${JSON.stringify(capes)},\nfrom:${JSON.stringify(from)}\n};\n`,
+    '../emotes/props.js': `${HEAD}window.HS_EMOTE_PROPS={\nitems:{\n${lines(props.items)}\n},\npics:{\n${lines(props.pics)}\n}\n};\n`,
     'textures.js': `${HEAD}window.HS_FIGURE_PICS={\n${lines(pics)}\n};\n`,
     ...Object.fromEntries(Object.entries(seasons).map(([n, list]) => [`season-${n}.js`, `${HEAD}(window.HS_FIGURE_SEASON??={})[${JSON.stringify(Number(n) || n)}]={\n${lines(list)}\n};\n`])),
   };

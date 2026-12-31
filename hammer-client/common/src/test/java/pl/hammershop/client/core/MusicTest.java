@@ -220,4 +220,68 @@ class MusicTest {
         assertFalse(Music.sample().lines.isEmpty());
         assertTrue(Music.samplePosition() < Music.sample().durationMs);
     }
+
+    private static final String PLAYS = "\"status\":\"ok\",\"app\":\"Spotify\",\"title\":\"Neonowa noc\",\"artist\":\"Hammer Beats\",\"album\":\"Kuźnia\",\"durationMs\":204000,\"positionMs\":1000,\"playing\":true";
+
+    @Test
+    void theButtonsGoToTheLauncherAndTheCardShowsThem() throws Exception {
+        Music.tick(platform, true, false);
+        // nothing plays, or a launcher from before: a word why, no order
+        Music.press(platform, "next");
+        assertEquals(Lang.t("music.press.nothing"), platform.actionBars.get(platform.actionBars.size() - 1));
+        answer("{\"v\":1," + PLAYS + ",\"at\":" + now + "}");
+        Music.press(platform, "next");
+        assertEquals(Lang.t("music.press.launcher"), platform.actionBars.get(platform.actionBars.size() - 1));
+        assertFalse(wish().has("order"));
+        answer("{\"v\":1," + PLAYS + ",\"at\":" + now + ",\"controls\":true}");
+        assertEquals(-1, Music.volume());
+        Music.press(platform, "next");
+        JsonObject order = wish().getAsJsonObject("order");
+        assertEquals("next", order.get("do").getAsString());
+        assertTrue(wish().get("want").getAsBoolean(), "the song is still wanted");
+        long first = order.get("id").getAsLong();
+        assertTrue(first >= now);
+        Music.press(platform, "toggle");
+        assertFalse(Music.playing(), "at once on the card");
+        long second = wish().getAsJsonObject("order").get("id").getAsLong();
+        assertTrue(second > first, "also in the same millisecond");
+        assertEquals("toggle", Music.pressed(500));
+        now += 1000;
+        assertEquals("", Music.pressed(500));
+        // the player refuses: said over the hotbar, once
+        platform.actionBars.clear();
+        answer("{\"v\":1," + PLAYS + ",\"at\":" + now + ",\"controls\":true,\"done\":{\"id\":" + second + ",\"ok\":false,\"reason\":\"refused\"}}");
+        Music.keys(platform);
+        assertEquals(Lang.t("music.press.refused"), platform.actionBars.get(platform.actionBars.size() - 1));
+        platform.actionBars.clear();
+        Music.keys(platform);
+        assertTrue(platform.actionBars.isEmpty());
+    }
+
+    @Test
+    void louderAndQuieterGoFromWhereThePlayerIs() throws Exception {
+        Music.tick(platform, true, false);
+        answer("{\"v\":1," + PLAYS + ",\"at\":" + now + ",\"controls\":true}");
+        platform.pressed.add(pl.hammershop.client.api.Keys.MUSIC_LOUDER.id);
+        Music.keys(platform);
+        assertEquals(5, wish().getAsJsonObject("order").get("by").getAsInt(), "how loud it is only the launcher knows");
+        assertEquals(-1, Music.volume());
+        answer("{\"v\":1," + PLAYS + ",\"at\":" + now + ",\"controls\":true,\"volume\":45}");
+        assertEquals(45, Music.volume());
+        platform.pressed.add(pl.hammershop.client.api.Keys.MUSIC_QUIETER.id);
+        Music.keys(platform);
+        assertEquals(40, Music.volume());
+        // a slider: the number itself; an old answer does not pull it back while the hand is on it
+        Music.setVolume(platform, 130);
+        assertEquals(100, wish().getAsJsonObject("order").get("to").getAsInt());
+        answer("{\"v\":1," + PLAYS + ",\"at\":" + now + ",\"controls\":true,\"volume\":40}");
+        assertEquals(100, Music.volume());
+        now += 1500;
+        answer("{\"v\":1," + PLAYS + ",\"at\":" + now + ",\"controls\":true,\"volume\":80}");
+        assertEquals(80, Music.volume());
+        Music.mix(platform, true);
+        assertTrue(wish().get("mix").getAsBoolean());
+        Music.mix(platform, false);
+        assertFalse(wish().has("mix"));
+    }
 }

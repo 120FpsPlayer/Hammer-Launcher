@@ -11,6 +11,8 @@
   document.getElementById('note-body').textContent = q.get('body') || '';
   const note = document.getElementById('note');
   if (q.get('kind') === 'gift') note.classList.add('gift'); // „Masz prezent!” – golden, a gift in place of the hammer
+  if (q.get('kind') === 'update') note.classList.add('update'); // „Nowa aktualizacja” – an arrow beside the hammer
+  if (q.get('kind') === 'wish') note.classList.add('wish'); // „Taniej z Twojej listy życzeń” – a heart beside the hammer
   const bar = document.getElementById('note-bar');
   bar.animate([{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)' }], { duration: ms, easing: 'linear', fill: 'forwards' });
   setTimeout(() => note.classList.add('out'), ms - 400);

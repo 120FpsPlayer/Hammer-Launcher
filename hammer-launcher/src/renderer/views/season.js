@@ -522,7 +522,7 @@
         h('button.go.shop-plus-go', { type: 'button', onclick: () => ui().openPacks() }, cheapest && shop.payments ? h('span', `Od ${cheapest.text.replace(/,00(?=\s)/, '')}`) : h('span', 'Zobacz Hammer+')),
       );
     }
-    const WHY = { daily: 'Dzienny cel', every: 'Granie', hammers: 'Zakup za młotki', money: 'Zakup w Sklepie' };
+    const WHY = { daily: 'Dzienny cel', every: 'Granie', hammers: 'Zakup za młotki', money: 'Zakup w Sklepie', event: 'Nagroda za misję' };
     /** Everything that gives XP, with this account's own numbers. */
     function xpDialog(s, me) {
       const row = (ic, title, note, value, cls = '') => h(`div.sn-from${cls}`, h('span.sn-step-ico', icon(ic)), h('div', h('b', title), note ? h('small', note) : null), h('strong', value));

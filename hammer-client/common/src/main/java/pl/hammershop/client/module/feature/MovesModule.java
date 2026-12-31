@@ -14,6 +14,7 @@ import pl.hammershop.client.ui.Ui;
 public final class MovesModule extends Module implements PanelHeader {
     private final Setting.Bool others = bool("others", true);
     private final Setting.Bool own = bool("own", true);
+    private final Setting.Bool jump = bool("jump", true);
 
     public MovesModule() {
         super("moves", "steps", Category.VISUAL, true);
@@ -27,6 +28,11 @@ public final class MovesModule extends Module implements PanelHeader {
     /** „Mój chód i moja poza”: on your own figure in third person and in the inventory (others see them all the same). */
     public boolean own() {
         return enabled() && own.on();
+    }
+
+    /** „Animacja skoku”: the one jump of everybody with Hammer Client. */
+    public boolean jump() {
+        return enabled() && jump.on();
     }
 
     @Override

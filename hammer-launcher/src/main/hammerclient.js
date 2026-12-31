@@ -19,7 +19,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { join } = require('./clientpack');
-const { cleanPlusSet, LISTS, WARDROBE_SLOTS, ITEM_SKIN_SLOTS, STYLE_SLOTS } = require('./plusset');
+const { cleanPlusSet, LISTS, WARDROBE_SLOTS, TRAVEL_SLOTS, ITEM_SKIN_SLOTS, STYLE_SLOTS } = require('./plusset');
 const FORGE = require('../renderer/js/forgecolor');
 const { isLegacy } = require('./legacyfabric');
 const { cleanEffects } = require('./gameeffects');
@@ -261,7 +261,7 @@ function lookOf(look) {
   const trail = id(look?.trail);
   // the item skins (Hammer Client 2.9: sword, pickaxe, bow – an older one ignores them), only the ones worn
   // … and the wardrobe (Hammer Client 3.0.3: shirt, pants, shoes, hands, neck, face, back, aura), the title and the entrance (3.0.3), the same way
-  const skins = Object.fromEntries([...ITEM_SKIN_SLOTS, ...WARDROBE_SLOTS, ...STYLE_SLOTS].map((s) => [s, id(look?.[s])]).filter(([, v]) => v));
+  const skins = Object.fromEntries([...ITEM_SKIN_SLOTS, ...WARDROBE_SLOTS, ...TRAVEL_SLOTS, ...STYLE_SLOTS].map((s) => [s, id(look?.[s])]).filter(([, v]) => v));
   const clean = { wings: id(look?.wings), halo: Boolean(halo), ...(halo && { haloStyle: halo }), hat: id(look?.hat), pet: id(look?.pet), ...(trail && { trail }), ...skins };
   return clean.wings || clean.halo || clean.hat || clean.pet || trail || Object.keys(skins).length ? { cosmetics: clean } : {};
 }

@@ -15,6 +15,9 @@ public final class EmotesModule extends Module {
     private final Setting.Bool petdance = bool("petdance", true);
     private final Setting.Bool pettricks = bool("pettricks", true);
     private final Setting.Bool petnames = bool("petnames", true);
+    private final Setting.Bool lights = bool("emotelights", true);
+    private final Setting.Bool music = bool("emotemusic", true);
+    private final Setting.Slider loud = slider("emotevolume", 60, 10, 100, 5, "%");
 
     public EmotesModule() {
         super("emotes", "emote", Category.GAMEPLAY, true);
@@ -23,6 +26,16 @@ public final class EmotesModule extends Module {
     /** Turn the camera to the front while your emote plays (when it was in first person). */
     public boolean camera() {
         return enabled() && camera.on();
+    }
+
+    /** „Światła emotek”: the light show round whoever plays one. */
+    public boolean lights() {
+        return lights.on();
+    }
+
+    /** „Muzyka emotek”: how loud the tunes are (0: off). */
+    public float music() {
+        return enabled() && music.on() ? loud.get() / 100f : 0;
     }
 
     /** Show the emotes of other players. */

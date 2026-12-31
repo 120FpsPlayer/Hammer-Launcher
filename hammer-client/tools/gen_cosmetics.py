@@ -819,14 +819,6 @@ def glove(side):
 
 
 PROPS = {
-    # an electric guitar held across the belly: the body by the right hand, the neck up to the left hand (the air
-    # guitar pose of Emotes.pose "guitar")
-    'guitar': {'slot': 'prop', 'density': 2, 'parts': [{'bone': 'body', 'pivot': [-1.5, 9.5, -4.0], 'rot': [12, 0, 70], 'boxes': [
-        box((-4, -1, -1), (8, 6, 2), 'gbody'),
-        box((-3, -4, -1), (6, 3, 2), 'gtop'),
-        box((-1, -15, -0.5), (2, 11, 1), 'gneck'),
-        box((-1.5, -18, -0.75), (3, 3, 1.5), 'ghead'),
-    ]}]},
     # red boxing gloves with white cuffs on both hands
     'gloves': {'slot': 'prop', 'density': 2, 'parts': [glove('rightArm'), glove('leftArm')]},
 }
@@ -850,7 +842,7 @@ ITEMS.update(_new)
 for _iid, _style in gen_wardrobe.WING_STYLES.items():
     ITEMS[_iid]['wing'] = _style
 # every kind together, in the order the launcher shows the kinds
-SLOT_ORDER = ('wings', 'halo', 'hat', 'pet', 'shirt', 'pants', 'shoes', 'hands', 'neck', 'face', 'back', 'aura')
+SLOT_ORDER = ('wings', 'halo', 'hat', 'pet', 'shirt', 'pants', 'shoes', 'hands', 'neck', 'face', 'back', 'aura', 'boat', 'horse')
 # (and the wings as they always stood on their shelf – most of them come from gen_wings.py now)
 WINGS_ORDER = ('angel', 'dragon', 'butterfly', 'phoenix', 'icewings', 'batwings', 'fairy', 'mech', 'galaxy', 'dragonfly', 'leafwings', 'crystalwings', 'bonewings', 'pixelwings', 'cloudwings', 'blackwings')
 ITEMS = dict(sorted(ITEMS.items(), key=lambda kv: SLOT_ORDER.index(kv[1]['slot'])))
@@ -858,51 +850,8 @@ import gen_season as SEASON  # noqa: E402 – the things of the seasons (after a
 
 
 def paint_prop(iid, px, areas, k):
-    """Our own pixel art for the props: a cherry-red guitar with a pickguard, pickups and strings; red gloves."""
-    if iid == 'guitar':
-        red, red_l, red_d, black, white, chrome, wood, wood_d, fret = (200, 30, 40), (240, 80, 70), (120, 14, 24), (26, 22, 26), (236, 232, 222), (190, 196, 206), (92, 58, 36), (62, 38, 24), (214, 206, 190)
-
-        def burst(x, y, w, h):
-            # sunburst: light in the middle, dark at the rim, a black binding round the edge
-            if x == 0 or y == 0 or x == w - 1 or y == h - 1:
-                return black
-            r = math.hypot((x + 0.5) / w - 0.5, (y + 0.5) / h - 0.5) * 2
-            return lerp(red_l, red_d, min(1, r * 1.1))
-
-        def body_front(x, y, w, h):
-            c = burst(x, y, w, h)
-            mid = w // 2
-            if 3 <= y <= h - 4 and abs(x + 0.5 - mid) < 3.5 and y > h * 0.3:
-                c = white  # pickguard
-            if y in (round(h * 0.4), round(h * 0.62)) and abs(x + 0.5 - mid) < 3:
-                c = black  # pickups
-            if y == round(h * 0.82) and abs(x + 0.5 - mid) < 3:
-                c = chrome  # bridge
-            if x in (mid - 1, mid) and y < round(h * 0.82):
-                c = chrome  # strings
-            return c
-
-        def top_front(x, y, w, h):
-            c = burst(x, y + h // 2, w, h * 2)
-            if x in (w // 2 - 1, w // 2):
-                c = chrome
-            return c
-
-        def neck_front(x, y, w, h):
-            if y % 4 == 3:
-                return fret
-            return chrome if x in (1, w - 2) and w > 3 else wood_d
-
-        def head(x, y, w, h):
-            if x in (0, w - 1) and y % 2 == 1:
-                return chrome  # tuners
-            return black
-
-        paint_box(px, areas['gbody'], k, {'front': body_front, 'all': lambda x, y, w, h: red_d if 0 < x < w - 1 and 0 < y < h - 1 else black})
-        paint_box(px, areas['gtop'], k, {'front': top_front, 'all': lambda x, y, w, h: red_d if 0 < x < w - 1 else black})
-        paint_box(px, areas['gneck'], k, {'front': neck_front, 'all': lambda x, y, w, h: wood})
-        paint_box(px, areas['ghead'], k, {'all': head})
-    elif iid == 'gloves':
+    """Our own pixel art for the props that are painted here: red gloves (the others: gen_big_props.py, gen_band.py)."""
+    if iid == 'gloves':
         red, red_l, red_d, white, white_d, lace = (206, 32, 40), (246, 92, 86), (128, 16, 26), (244, 242, 236), (200, 196, 190), (180, 176, 170)
 
         def leather(x, y, w, h):
@@ -1777,6 +1726,11 @@ def painted_like_a_season(key, item, name, tex_dir, ui_dir, mod_items, ui_items)
     if entry['slot'] == 'prop':
         return
     ui = {'id': entry['id'], 'slot': entry['slot'], **({'file': name, 'season': entry['season']} if entry.get('season') else {}), 'name': item['name'], 'nameEn': item['nameEn']}
+    if entry['slot'] in ('boat', 'horse'):      # nothing of it is on the figure: big pictures of it on a plain boat or horse
+        import gen_big_boats
+        gen_big_boats.pictures(entry, texs, os.path.join(ui_dir, '..', 'rides'), name)
+        ui_items.append(ui)
+        return
     for view in ('front', 'back'):
         pic, place = season_pictures.flat(entry, texs[0], view)
         if pic is not None:
@@ -1894,6 +1848,8 @@ def big_only(only=None):
                 continue
             # a new one: after the last of its slot, before the next slot and the seasons' things
             here = [i for i, e in enumerate(items) if not e.get('season') and e['slot'] == entry['slot']]
+            if not here:       # (the first of a slot: after the last one of the slots before it)
+                here = [i for i, e in enumerate(items) if not e.get('season') and e['slot'] in SLOT_ORDER[:SLOT_ORDER.index(entry['slot'])]]
             items.insert(here[-1] + 1, entry)
     with open(mod_file, 'w', encoding='utf-8') as f:
         dump_models(mod, f)
@@ -1935,6 +1891,8 @@ def main():
     SEASON.load(sys.modules[__name__])
     import gen_big_props  # what the emotes of 30 December hold: a DJ's desk, a cup, a magician's hat …
     gen_big_props.install(SEASON)
+    import gen_band  # … and those of 31 December: guitar and amplifiers, drums, trumpet, a mirror ball …
+    gen_band.install(SEASON)
     for cid in gen_season_capes.CAPES:
         strip = gen_season_capes.strip(cid)
         for out in cape_dirs:
@@ -2051,6 +2009,8 @@ def main():
     capes = moving_capes()
     with open(os.path.join(MOD, 'cosmetics.json'), 'w', encoding='utf-8') as f:
         dump_models({'version': 1, 'capes': capes, 'items': mod_items, 'trails': mod_trails}, f)
+    import gen_elytra      # (the looks of the elytra are pictures only: textures/elytra, elytra.json)
+    ui_items = gen_elytra.listed(ui_items)
     with open(os.path.join(ui_dir, 'cosmetics.json'), 'w', encoding='utf-8') as f:
         json.dump(ui_items, f, ensure_ascii=False, indent=2)
         f.write('\n')

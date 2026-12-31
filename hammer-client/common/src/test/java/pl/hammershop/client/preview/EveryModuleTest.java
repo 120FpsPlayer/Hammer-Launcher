@@ -335,7 +335,36 @@ class EveryModuleTest {
             return limit < 240;
         });
         e.put("ownname", Hammer::ownNameTag);
+        e.put("replay", () -> opens(Keys.REPLAY));
+        e.put("plans", () -> {
+            platform.shown = null;
+            platform.pressed.clear();
+            platform.pressed.add(Keys.MEASURE.id);
+            platform.heldKeys.add(Keys.MEASURE.id);
+            Hammer.tick();
+            sleep(500);
+            Hammer.tick();
+            platform.pressed.clear();
+            platform.heldKeys.clear();
+            boolean open = platform.shown != null;
+            platform.shown = null;
+            Hammer.tick();
+            return open;
+        });
+        e.put("anvil", () -> Hammer.enchantTip("minecraft:mending", true, false) != null);
+        e.put("friendcolor", () -> {
+            String friend = "0123456789abcdef0123456789abcdef";
+            befriend(friend);
+            boolean colored = Hammer.friendColor(friend, false) != -1;
+            befriend(null);
+            return colored;
+        });
         return e;
+    }
+
+    private static void befriend(String account) {
+        List<pl.hammershop.client.core.Friends.Friend> all = account == null ? List.of() : List.of(new pl.hammershop.client.core.Friends.Friend(account, "Steve", "online", "", "", 0));
+        pl.hammershop.client.core.Friends.put(new pl.hammershop.client.core.Friends.List_(all, List.of(), List.of(), List.of()));
     }
 
     private static void sleep(long ms) {

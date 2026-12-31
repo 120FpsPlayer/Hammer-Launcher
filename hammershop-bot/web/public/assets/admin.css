@@ -1308,3 +1308,23 @@ button.sz-slot:disabled { opacity: .55; cursor: not-allowed; }
   .prices-foot { margin: 0 -16px -18px; padding: 10px 16px; gap: 8px 12px; }
   .prices-foot #shop-plus-sum, .prices-foot #shop-plus-default { display: none; }
 }
+
+/* „Wydarzenia” (admin-events.js) */
+#tab-wydarzenia > * + * { margin-top: 16px; }
+.ev-plays { width: 100%; }
+.ev-plays td { vertical-align: middle; }
+.ev-plays input[type="number"] { width: 84px; }
+.ev-plays tr.off td:not(:first-child) { opacity: .45; }
+.ev-hours { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; color: var(--soft); }
+.ev-hours input[type="number"] { width: 62px; }
+.ev-item .row { align-items: center; }
+.ev-item .ev-top { flex-wrap: nowrap; }
+.ev-item .ev-top .grow { min-width: 0; }
+.ev-icon { display: grid; place-items: center; flex: none; width: 38px; height: 38px; border-radius: 11px; background: linear-gradient(160deg, #ffb34733, #ff7a1a14); border: 1px solid #ffb34738; font-size: 19px; }
+.ev-item.k-play .ev-icon { background: linear-gradient(160deg, #4ad68233, #4ad68210); border-color: #4ad68240; }
+.ev-item.k-double .ev-icon { background: linear-gradient(160deg, #b074ff3d, #b074ff12); border-color: #b074ff4d; }
+.ev-item.k-info .ev-icon { background: linear-gradient(160deg, #3ebeff33, #3ebeff10); border-color: #3ebeff40; }
+@media (max-width: 560px) {
+  .ev-plays th, .ev-plays td { padding-inline: 8px; }
+  .ev-plays input[type="number"] { width: 66px; }
+}

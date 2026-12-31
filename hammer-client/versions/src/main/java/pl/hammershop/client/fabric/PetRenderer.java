@@ -83,7 +83,7 @@ public final class PetRenderer {
     //#else
     private static void draw(PoseStack pose, MultiBufferSource out) {
     //#endif
-        if (failed || pose == null || out == null || Pets.all().isEmpty()) return;
+        if (failed || pose == null || out == null || Pets.all().isEmpty() || ReplayFigures.on()) return; // (they stand where they are now)
         ClientLevel level = Minecraft.getInstance().level;
         if (level == null) return;
         try {
@@ -188,7 +188,7 @@ public final class PetRenderer {
     }
 
     /** The block and sky light at a point, packed the way the game's shaders read it. */
-    private static int light(ClientLevel level, double x, double y, double z) {
+    static int light(ClientLevel level, double x, double y, double z) {
         AT.set(net.minecraft.util.Mth.floor(x), net.minecraft.util.Mth.floor(y), net.minecraft.util.Mth.floor(z));
         //#if MC >= 26.2
         return net.minecraft.util.LightCoordsUtil.getLightCoords(level, AT);

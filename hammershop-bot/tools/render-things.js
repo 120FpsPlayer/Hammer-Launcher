@@ -10,6 +10,7 @@
  *
  *   node tools/render-things.js            (Playwright's Chromium; about half a minute)
  *   node tools/render-things.js --season   (only the seasons' things)
+ *   node tools/render-things.js --missing  (only what has no picture yet)
  *
  * Run it after a new cosmetic, item skin, entrance, walk, pose, graffiti or emote – test/code-things.test.js says which are missing.
  */
@@ -26,7 +27,8 @@ const OUT = path.join(__dirname, '..', 'web', 'public', 'assets', 'launcher', 'r
 const SIZE = 128;
 const SEASON_SIZE = 192;
 const BACK = ['wings', 'back']; // seen from behind, as in the launcher (views/shop.js BACK_PICS)
-const ITEM_SKINS = ['sword', 'pickaxe', 'bow', 'shield', 'axe', 'trident'];
+const ITEM_SKINS = ['sword', 'pickaxe', 'bow', 'shield', 'axe', 'trident', 'rod'];
+const BIG = ['elytra', 'boat', 'horse']; // smooth pictures; the elytra's is a film like a moving item skin
 
 /** Where the launcher keeps the picture of a thing – null: drawn (an emote) or on the website already (a cape, a title). */
 function source({ kind, id, season }) {
@@ -35,12 +37,15 @@ function source({ kind, id, season }) {
   if (kind === 'spray') return `assets/sprays/${id}.png`;
   if (kind === 'entrance') return `assets/entrances/${id}.png`;
   if (ITEM_SKINS.includes(kind)) return `assets/itemskins/${id}.png`;
+  if (kind === 'elytra') return `assets/elytra/${id}.webp`;
+  if (BIG.includes(kind)) return `assets/rides/${id}.webp`;
   return `assets/cosmetics/${id}-${BACK.includes(kind) ? 'back' : 'front'}.png`;
 }
 
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
-  const things = shop.BUILT_IN.filter((e) => e.season || (!process.argv.includes('--season') && !['sky', 'cape', 'title'].includes(e.kind)));
+  const things = shop.BUILT_IN.filter((e) => e.season || (!process.argv.includes('--season') && !['sky', 'cape', 'title'].includes(e.kind)))
+    .filter((e) => !process.argv.includes('--missing') || !fs.existsSync(path.join(OUT, `${e.kind}-${e.id}.webp`)));
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const page = await browser.newPage({ deviceScaleFactor: 1 });
   page.on('pageerror', (err) => console.error('page:', err.message));
@@ -84,9 +89,9 @@ function source({ kind, id, season }) {
         img.src = src;
         await img.decode();
         // a moving item skin is a strip of frames: the first one
-        const w = skin ? img.naturalHeight : img.naturalWidth;
+        const w = skin || kind === 'elytra' ? img.naturalHeight : img.naturalWidth;
         const h = img.naturalHeight;
-        if (skin || season || ['spray', 'entrance'].includes(kind)) {
+        if (skin || season || ['spray', 'entrance', 'elytra', 'boat', 'horse'].includes(kind)) {
           const k = Math.min(1, SIZE / Math.max(w, h));
           g.imageSmoothingQuality = 'high';
           g.drawImage(img, 0, 0, w, h, Math.round((SIZE - w * k) / 2), Math.round((SIZE - h * k) / 2), Math.round(w * k), Math.round(h * k));

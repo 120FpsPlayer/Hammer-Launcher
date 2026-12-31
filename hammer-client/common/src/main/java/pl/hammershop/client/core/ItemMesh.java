@@ -386,7 +386,8 @@ public final class ItemMesh {
             ItemSkins.AXE, new float[] {6.3f, 6.3f, 45, 8.8f, 2.4f, 3.8f, 2.6f, 0, 8.62f, 7.38f},
             ItemSkins.BOW, new float[] {6.6f, 9.4f, 45, 9.5f, 2.3f, 2.6f, 1.8f, 0, 8.62f, 7.38f},
             ItemSkins.SHIELD, new float[] {0, 0, 0, 9.4f, 3.2f, 2.6f, 8.8f, 75, 2.42f, 0.92f},
-            ItemSkins.TRIDENT, new float[] {0, -2.4f, 90, 7.4f, 1.5f, 5.4f, 0.4f, 0, 0.78f, -0.78f});
+            ItemSkins.TRIDENT, new float[] {0, -2.4f, 90, 7.4f, 1.5f, 5.4f, 0.4f, 0, 0.78f, -0.78f},
+            ItemSkins.ROD, new float[] {9.9f, 9.9f, 45, 9.2f, 1.6f, 2.6f, 0.4f, 0, 8.62f, 7.38f});
 
     private static final Map<String, Letters> LETTERS = new HashMap<>();
 

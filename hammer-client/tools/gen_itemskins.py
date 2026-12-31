@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draws the item skins of Hammer Client: a sword, a pickaxe, a bow, a shield, an axe and a trident with a look of their own.
+"""Draws the item skins of Hammer Client: a sword, a pickaxe, a bow, a shield, an axe, a trident and a fishing rod with a look of their own.
 
     python3 tools/gen_itemskins.py [--mod-only] [--sheet <file.png>]
 
@@ -14,7 +14,8 @@ The mod gets, for every skin <id> = <slot>_<theme>:
     common/src/main/resources/assets/hammerclient/items/<id>.json           (the item model Minecraft 1.21.4+ asks for)
     common/src/main/resources/assets/hammerclient/itemskins.json            (the ids per slot – core/ItemSkins.java)
 and for a bow also <id>_pulling_0 … _2 (texture + model). The bow's model carries the "overrides" Minecraft up to 1.21.3
-reads; newer versions take the pulling steps from items/<id>.json and ignore them.
+reads; newer versions take the pulling steps from items/<id>.json and ignore them. A rod has <id>_cast the same way: the picture
+without its line, while the line is out (gen_itemskins_rods.py; the seasons have no rod).
 
 A slot with a "model" (the shield, the trident) is no flat picture but boxes with a texture, built and painted by
 tools/gen_itemskins3d.py: <id>.png (64×64), <id>_glow.png (what shines in the dark, when there is any), the model <id>
@@ -47,6 +48,7 @@ TILE = 8  # launcher: picture pixels per texture pixel
 PULLING = ('pulling_0', 'pulling_1', 'pulling_2')
 # the same steps as the game's own bow: from when on a pulled bow shows which picture
 PULL_AT = (0.65, 0.9)
+CAST = 'cast'  # a fishing rod whose line is out
 
 
 def rgba(text):
@@ -114,6 +116,8 @@ def plain(name):
 
 def item_definition(skin, bow):
     """items/<id>.json – what Minecraft 1.21.4+ draws for an item whose model is hammerclient:<id>. bow: the bow, or the pose of a 3D one."""
+    if bow == CAST:
+        return {'model': {'type': 'minecraft:condition', 'property': 'minecraft:fishing_rod/cast', 'on_false': plain(skin), 'on_true': plain(f'{skin}_{bow}')}}
     if isinstance(bow, str):
         return {'model': {'type': 'minecraft:condition', 'property': 'minecraft:using_item', 'on_false': plain(skin), 'on_true': plain(f'{skin}_{bow}')}}
     if not bow:
@@ -134,6 +138,11 @@ def bow_overrides(skin):
     out = [{'predicate': {'pulling': 1}, 'model': f'hammerclient:item/{skin}_{PULLING[0]}'}]
     out += [{'predicate': {'pulling': 1, 'pull': at}, 'model': f'hammerclient:item/{skin}_{PULLING[i + 1]}'} for i, at in enumerate(PULL_AT)]
     return out
+
+
+def cast_overrides(skin):
+    """A rod whose line is out, for Minecraft up to 1.21.3 (the property "cast")."""
+    return [{'predicate': {CAST: 1}, 'model': f'hammerclient:item/{skin}_{CAST}'}]
 
 
 def full_name(pattern, noun):
@@ -193,7 +202,7 @@ def write_mod(data, skins):
         os.makedirs(d, exist_ok=True)
     kept_tex, kept_models, kept_items = set(), set(), set()
     for s in skins:
-        bow = s['slot'] == 'bow'
+        bow, rod = s['slot'] == 'bow', s['slot'] == 'rod'
         for name, frames in s['textures'].items():
             strip(frames).save(os.path.join(tex_dir, name + '.png'), optimize=True)
             kept_tex.add(name + '.png')
@@ -203,7 +212,7 @@ def write_mod(data, skins):
             if s['made']:
                 continue
             # a pulling step hangs on the skin's own idle model, as the game's bow_pulling_0 hangs on item/bow
-            write_json(os.path.join(model_dir, name + '.json'), model(s['parent'], name, bow_overrides(s['id']) if bow and name == s['id'] else None))
+            write_json(os.path.join(model_dir, name + '.json'), model(s['parent'], name, bow_overrides(s['id']) if bow and name == s['id'] else cast_overrides(s['id']) if rod and name == s['id'] else None))
             kept_models.add(name + '.json')
         if s['made']:
             with at_its_own(s):
@@ -211,7 +220,7 @@ def write_mod(data, skins):
             for name, value in models.items():
                 solid.write_model(os.path.join(model_dir, name + '.json'), value)
                 kept_models.add(name + '.json')
-        write_json(os.path.join(item_dir, s['id'] + '.json'), item_definition(s['id'], solid.USED[s['kind']][0] if s['made'] else bow))
+        write_json(os.path.join(item_dir, s['id'] + '.json'), item_definition(s['id'], solid.USED[s['kind']][0] if s['made'] else CAST if rod else bow))
         kept_items.add(s['id'] + '.json')
     clean(tex_dir, kept_tex, ('.png', '.png.mcmeta'))
     clean(model_dir, kept_models, ('.json',))
@@ -279,7 +288,7 @@ def main():
     import gen_itemskins2  # the looks of the Sklep, drawn anew on 30 December (the letter pictures of itemskins.json are no longer used)
     skins = gen_itemskins2.skins(data['slots'])
     import gen_season_items  # the same six kinds in the look of every season
-    skins += gen_season_items.skins(data['slots'])
+    skins += gen_season_items.skins([slot for slot in data['slots'] if slot['id'] != 'rod'])
     ids = [s['id'] for s in skins]
     if len(set(ids)) != len(ids) or max(map(len, ids)) > 32:
         raise ValueError('a bad or repeated id')
@@ -289,7 +298,7 @@ def main():
     if '--sheet' in sys.argv:
         sheet(skins, sys.argv[sys.argv.index('--sheet') + 1])
     moving = sum(1 for s in skins if len(s['textures'][s['id']]) > 1)
-    print(f"{len(skins)} item skins ({len(data['slots'])} slots × {len(ids) // len(data['slots'])} looks, {moving} moving) → mod" + ('' if MOD_ONLY else ' and launcher'))
+    print(f"{len(skins)} item skins ({len(data['slots'])} slots, {moving} moving) → mod" + ('' if MOD_ONLY else ' and launcher'))
 
 
 if __name__ == '__main__':

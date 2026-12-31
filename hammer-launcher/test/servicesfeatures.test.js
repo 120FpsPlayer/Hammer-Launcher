@@ -454,7 +454,7 @@ test('another account picked while a game is being prepared: the game, its look,
   const keys = plusKeys();
   const code = keys.code({ mc: ALA.id });
   const clientDir = tmpDir('hc');
-  fs.writeFileSync(path.join(clientDir, 'versions.json'), JSON.stringify({ version: '3.0.5', jars: [{ file: 'x.jar', minecraft: ['1.21.1'] }] }));
+  fs.writeFileSync(path.join(clientDir, 'versions.json'), JSON.stringify({ version: '3.0.6', jars: [{ file: 'x.jar', minecraft: ['1.21.1'] }] }));
   fs.writeFileSync(path.join(clientDir, 'x.jar'), 'jar');
   const clock = { now: Date.now() };
   const calls = [];

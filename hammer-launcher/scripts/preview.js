@@ -5,6 +5,7 @@
  * screenshot of every screen. Usage: node scripts/preview.js [outDir] [scale] [--lang=en] [--collect] [--compare=<dir>]
  * Needs Playwright with Chromium (npx playwright install chromium) – used for development only.
  *
+ * --only=tools: just „Montaż klipów”, „Skaner modów” and „Test internetu” (scripts/preview-tools.js).
  * Without switches the run is Polish. --lang=en (or HAMMER_LANG=en) runs the same steps in English and fails
  * when Polish is left on a screen; --collect lists every text of the interface – see scripts/preview-i18n.js.
  */
@@ -288,10 +289,11 @@ function mock() {
     ...[['flame', 'Płomień'], ['sparks', 'Iskry'], ['waves', 'Fale'], ['aurora', 'Zorza'], ['galaxy', 'Galaktyka']].map(([id, name]) => ({ id, name, free: false, frames: 24, fps: 12 })),
   ];
   // Dodatki na postać (Hammer+): the real list (cosmetics.json, put on the page by the preview script before this) –
-  // and the item skins of Przedmioty (itemskins.json: the six items in the hand).
+  // and the item skins of Przedmioty (itemskins.json: the seven items in the hand).
   // (the wardrobe – shirt, pants, shoes, hands, neck, face, back, aura – is worn the same way)
-  const WARDROBE = ['shirt', 'pants', 'shoes', 'hands', 'neck', 'face', 'back', 'aura'];
-  const NO_LOOK = { wings: '', halo: '', hat: '', pet: '', trail: '', sword: '', pickaxe: '', bow: '', shield: '', axe: '', trident: '', title: '', entrance: '', walk: '', pose: '', ...Object.fromEntries(WARDROBE.map((slot) => [slot, ''])) };
+  // (… and „W drodze”: the elytra, a boat, a horse)
+  const WARDROBE = ['shirt', 'pants', 'shoes', 'hands', 'neck', 'face', 'back', 'aura', 'elytra', 'boat', 'horse'];
+  const NO_LOOK = { wings: '', halo: '', hat: '', pet: '', trail: '', sword: '', pickaxe: '', bow: '', shield: '', axe: '', trident: '', rod: '', title: '', entrance: '', walk: '', pose: '', ...Object.fromEntries(WARDROBE.map((slot) => [slot, ''])) };
   const ITEM_SKINS = (window.__itemskins ?? []).map((i) => ({ id: i.id, slot: i.slot, name: i.name, full: i.full, frames: i.frames ?? 1, frameMs: i.frameMs ?? 200, ...(i.season && { season: i.season }), front: null, back: null }));
   // Styl (styles.json): the titles over the nickname and the entrances – worn like a cosmetic; the graffiti – had, picked in the game
   const STYLES = (window.__styles?.items ?? []).map((i) => ({ id: i.id, slot: i.slot, name: i.name, ...(i.earned && { earned: true }), ...(i.owner && { owner: true }), ...(i.plus && { plus: true }), ...(i.season && { season: i.season }), front: null, back: null }));
@@ -358,7 +360,7 @@ function mock() {
     return gift;
   };
   const codeUnlocked = () => {
-    const out = { capes: [], wings: [], halo: [], hat: [], pet: [], trail: [], sword: [], pickaxe: [], bow: [], shield: [], axe: [], trident: [], title: [...EARNED, ...(window.__ceo ? ['title_ceo'] : [])], entrance: [], walk: [], pose: [], spray: [], emotes: [], skies: [], ...Object.fromEntries(WARDROBE.map((slot) => [slot, []])) };
+    const out = { capes: [], wings: [], halo: [], hat: [], pet: [], trail: [], sword: [], pickaxe: [], bow: [], shield: [], axe: [], trident: [], rod: [], title: [...EARNED, ...(window.__ceo ? ['title_ceo'] : [])], entrance: [], walk: [], pose: [], spray: [], emotes: [], skies: [], ...Object.fromEntries(WARDROBE.map((slot) => [slot, []])) };
     for (const i of plus.codeItems) {
       if (i.type === 'cape') out.capes.push(i.cape);
       if (i.type === 'cosmetic') (i.slot === 'cape' ? out.capes : out[i.slot]).push(i.ref);
@@ -374,9 +376,9 @@ function mock() {
   const PLUS_SET = {
     capes: CAPES.filter((c) => !c.free && !c.season).map((c) => c.id),
     ...Object.fromEntries(['wings', 'halo', 'hat', 'pet', 'trail', ...WARDROBE].map((slot) => [slot, sold(window.__cosmetics ?? [], slot)])),
-    ...Object.fromEntries(['sword', 'pickaxe', 'bow', 'shield', 'axe', 'trident'].map((slot) => [slot, sold(ITEM_SKINS, slot)])),
+    ...Object.fromEntries(['sword', 'pickaxe', 'bow', 'shield', 'axe', 'trident', 'rod'].map((slot) => [slot, sold(ITEM_SKINS, slot)])),
     title: STYLES.filter((c) => c.plus).map((c) => c.id), entrance: sold(STYLES, 'entrance'), walk: sold(STYLES, 'walk'), pose: sold(STYLES, 'pose'), spray: SPRAYS.filter((c) => !c.season).map((c) => c.id),
-    emotes: ['wave', 'dance', 'clap', 'cheer', 'bow', 'facepalm', 'point', 'dab', 'floss', 'robot', 'guitar', 'zombie', 'salute', 'tpose', 'laugh', 'cry', 'kick', 'think', 'boxing', 'jacks', 'chicken', 'backflip', 'breakdance', 'hero', 'meditate', 'dj', 'rich', 'trophy', 'boom', 'magic', 'hug', 'duodance'],
+    emotes: ['wave', 'dance', 'clap', 'cheer', 'bow', 'facepalm', 'point', 'dab', 'floss', 'robot', 'guitar', 'zombie', 'salute', 'tpose', 'laugh', 'cry', 'kick', 'think', 'boxing', 'jacks', 'chicken', 'backflip', 'breakdance', 'hero', 'meditate', 'dj', 'rich', 'trophy', 'boom', 'magic', 'trumpet', 'drums', 'hug', 'duodance', 'teamwave', 'teamdance', 'teamband', 'teamcamp'],
     skies: ['sky_space', 'sky_blackhole', 'sky_eclipse', 'sky_retro'],
   };
   plus.set = structuredClone(PLUS_SET);
@@ -392,8 +394,8 @@ function mock() {
   const viaPlus = (slot, id) => plus.active && inPlusSet(slot, id);
   const codesState = () => ({ items: plus.codeItems.map((i) => ({ ...i, ...(editions[keyOfItem(i)] && { limited: { ...editions[keyOfItem(i)] } }) })), unlocked: codeUnlocked(), plusSet: structuredClone(plus.set), plusPercent: PLUS_PERCENT, titles: STYLES.length ? GOALS.map((t) => ({ ...t })) : [] });
   const wornLook = () => Object.fromEntries(Object.entries(plus.look).map(([slot, id]) => [slot, id && (viaPlus(slot, id) || (codeUnlocked()[slot] ?? []).includes(id)) ? id : '']));
-  const LOOK_SLOTS = ['wings', 'halo', 'hat', 'pet', 'trail', 'sword', 'pickaxe', 'bow', 'shield', 'axe', 'trident', 'title', 'entrance', 'walk', 'pose', ...WARDROBE];
-  const cosmeticState = () => ({ items: [...(window.__cosmetics ?? []).map((c) => ({ id: c.id, slot: c.slot, name: c.name, ...(c.file && { file: c.file }), ...(c.season && { season: c.season }), front: c.front, back: c.back })), ...HELD.map((c) => ({ ...c }))], ...NO_LOOK, ...wornLook(), plus: plus.active, owned: Object.fromEntries(LOOK_SLOTS.map((slot) => [slot, codeUnlocked()[slot]])), inPlus: Object.fromEntries(LOOK_SLOTS.map((slot) => [slot, [...plus.set[slot]]])) });
+  const LOOK_SLOTS = ['wings', 'halo', 'hat', 'pet', 'trail', 'sword', 'pickaxe', 'bow', 'shield', 'axe', 'trident', 'rod', 'title', 'entrance', 'walk', 'pose', ...WARDROBE];
+  const cosmeticState = () => ({ items: [...(window.__cosmetics ?? []).map((c) => ({ id: c.id, slot: c.slot, name: c.name, ...(c.file && { file: c.file }), ...(c.frames && { frames: c.frames, frameMs: c.frameMs }), ...(c.season && { season: c.season }), front: c.front, back: c.back })), ...HELD.map((c) => ({ ...c }))], ...NO_LOOK, ...wornLook(), plus: plus.active, owned: Object.fromEntries(LOOK_SLOTS.map((slot) => [slot, codeUnlocked()[slot]])), inPlus: Object.fromEntries(LOOK_SLOTS.map((slot) => [slot, [...plus.set[slot]]])) });
   // one's own cape: with Hammer+, or bought once in the Sklep (services.js mayMake)
   const mayMake = (id) => plus.active || codeUnlocked().capes.includes(id);
   const needMaker = (id) => {
@@ -408,8 +410,8 @@ function mock() {
   // Sklep i młotki 🔨 (src/main/hammers.js): the wallet of the account, the website's catalogue with its default prices
   // (hammershop-bot/src/web/shop.js), two things only the Sklep has, the day's deal and three packs. What is bought is
   // held like an item on a code (shop: true), so the wardrobe opens it.
-  const SHOP_PRICE = { emote: 150, trail: 300, halo: 300, hat: 350, cape: 400, sword: 450, pickaxe: 450, bow: 450, shield: 450, axe: 450, trident: 450, title: 200, entrance: 450, walk: 400, pose: 300, spray: 200, wings: 700, pet: 800, shirt: 500, pants: 400, shoes: 250, hands: 250, neck: 250, face: 250, back: 400, aura: 600 };
-  const SHOP_EMOTES = ['wave', 'dance', 'clap', 'cheer', 'bow', 'facepalm', 'point', 'dab', 'floss', 'robot', 'guitar', 'zombie', 'salute', 'tpose', 'laugh', 'cry', 'kick', 'think', 'boxing', 'jacks', 'chicken', 'backflip', 'breakdance', 'hero', 'meditate', 'dj', 'rich', 'trophy', 'boom', 'magic', 'hug', 'duodance'];
+  const SHOP_PRICE = { emote: 150, trail: 300, halo: 300, hat: 350, cape: 400, sword: 450, pickaxe: 450, bow: 450, shield: 450, axe: 450, trident: 450, rod: 450, elytra: 500, boat: 500, horse: 500, title: 200, entrance: 450, walk: 400, pose: 300, spray: 200, wings: 700, pet: 800, shirt: 500, pants: 400, shoes: 250, hands: 250, neck: 250, face: 250, back: 400, aura: 600 };
+  const SHOP_EMOTES = ['wave', 'dance', 'clap', 'cheer', 'bow', 'facepalm', 'point', 'dab', 'floss', 'robot', 'guitar', 'zombie', 'salute', 'tpose', 'laugh', 'cry', 'kick', 'think', 'boxing', 'jacks', 'chicken', 'backflip', 'breakdance', 'hero', 'meditate', 'dj', 'rich', 'trophy', 'boom', 'magic', 'trumpet', 'drums', 'hug', 'duodance', 'teamwave', 'teamdance', 'teamband', 'teamcamp'];
   const SHOP_DEAL = { key: 'pet/fox', percent: 30 };
   const SHOP_PACKS = [{ id: 'p1000', hammers: 1000, price: 1000, text: '10,00 zł', bonus: 0 }, { id: 'p2500', hammers: 2500, price: 2200, text: '22,00 zł', bonus: 14 }, { id: 'p5000', hammers: 5000, price: 4000, text: '40,00 zł', bonus: 25 }];
   const wallet = {
@@ -443,7 +445,7 @@ function mock() {
       ...ITEM_SKINS.filter((c) => !c.season).map((c) => built(c.slot, c.id, c.name)),
       ...STYLES.filter((c) => !c.earned && !c.season && !c.plus).map((c) => built(c.slot, c.id, c.name)),
       ...SPRAYS.filter((c) => !c.season).map((c) => built('spray', c.id, c.name)),
-      ...SHOP_EMOTES.map((id) => built('emote', id, id, ['hug', 'duodance'].includes(id) ? { duo: true } : {})),
+      ...SHOP_EMOTES.map((id) => built('emote', id, id, ['hug', 'duodance'].includes(id) ? { duo: true } : /^team/.test(id) ? { crew: true } : {})),
       // no skies: they are part of the client, not sold (hammershop-bot/src/web/shop.js FOR_SALE)
       // „OG”: a thing of a season that is over, put into the Sklep by the owner (window.__ogThings = [[key, name, season]])
       ...(window.__ogThings ?? []).map(([key, name, n]) => ({ ...built(key.split('/')[0], key.split('/')[1], name), price: SHOP_PRICE[key.split('/')[0]], was: undefined, inPlus: undefined, plusOff: undefined, plusPrice: undefined, plus: false, og: true, season: n, seasonName: SEASONS[n]?.name ?? `Sezon ${n}` })),
@@ -478,7 +480,13 @@ function mock() {
     shopCatalogue()
       .filter((e) => e.owned || !['over', 'waits'].includes(editionState(e.key)))
       .map((e) => (editions[e.key] ? { ...e, limited: { ...editions[e.key] }, ...(e.owned && { got: plus.codeItems.find((i) => i.shopKey === e.key)?.at ?? Date.now() }) } : e));
+  // „Lista życzeń” – window.__noWishes: a website before it
+  const wishes = { keys: [], hidden: false };
+  window.__wishes = wishes;
+  const wishThing = (key) => shopCatalogue().filter((e) => e.key === key).map((e) => ({ key, name: e.name, price: e.price, ...(e.was && { was: e.was }) }))[0];
+  const wishState = () => ({ keys: [...wishes.keys], hidden: wishes.hidden, cheaper: wishes.keys.map(wishThing).filter((t) => t?.was) });
   const shopState = () => ({
+    wishes: window.__noWishes ? null : wishState(),
     skew: 0, limited: Object.fromEntries(Object.entries(editions).filter(([key]) => !key.startsWith('item/')).map(([key, x]) => [key, { ...x }])),
     hammers: wallet.hammers, plus: plus.active, plusPercent: PLUS_PERCENT, daily: { amount: 10, available: plus.active && !wallet.claimed, claimed: wallet.claimed, resetsIn: 7 * 3600e3 + 12 * 60e3 },
     payments: wallet.payments, packs: SHOP_PACKS.map((p) => ({ ...p })), currency: 'pln', deal: shopOwned(SHOP_DEAL.key) ? null : { ...SHOP_DEAL, endsIn: 7 * 3600e3 + 12 * 60e3 },
@@ -487,6 +495,18 @@ function mock() {
     // „Wspieraj twórcę” (hammershop-bot/src/web/shop.js supportJson) – window.__noSupport: a website before 2.0.1
     ...(!window.__noSupport && { supportPercent: 10, supportDays: 14, support: wallet.support && { ...wallet.support }, supportEnded: wallet.supportEnded && { ...wallet.supportEnded } }),
   });
+  window.__event = (kind = 'play', over = {}) => {
+    const t = Date.now();
+    const base = { id: 'ab12cd34ef', from: t - 3600e3, until: t + 5 * 3600e3, text: '', minutes: null, reward: null, me: null };
+    const one = {
+      play: { ...base, kind: 'play', title: 'Misja: zagraj 30 minut', minutes: 30, reward: { hammers: 100 }, me: { minutes: 12, done: false } },
+      done: { ...base, kind: 'play', title: 'Misja: zagraj 30 minut', minutes: 30, reward: { hammers: 100 }, me: { minutes: 30, done: true, hammers: 100 } },
+      double: { ...base, kind: 'double', title: 'Podwójne XP sezonu', text: 'Każda minuta gry liczy się podwójnie.', reward: { double: 2 } },
+      info: { ...base, kind: 'info', title: 'Sezon 2 „Lodowe Serce” wystartował!', text: 'Nowe skrzydła, zwierzak i 30 poziomów nagród czekają w Sklepie → Sezon.' },
+    }[kind];
+    window.__eventNow = { event: one ? { ...one, ...over } : null, next: null, skew: 0 };
+    window.__emit('event:update', window.__eventNow);
+  };
   const shopTell = () => {
     const st = shopState();
     window.__emit('hammers:update', st);
@@ -636,7 +656,7 @@ function mock() {
     }
     return rec;
   };
-  const FORGED = ['cape', 'wings', 'halo', 'hat', 'pet', 'trail', ...WARDROBE, 'sword', 'pickaxe', 'bow', 'shield', 'axe', 'trident'];
+  const FORGED = ['cape', 'wings', 'halo', 'hat', 'pet', 'trail', ...WARDROBE.filter((slot) => !['elytra', 'boat', 'horse'].includes(slot)), 'sword', 'pickaxe', 'bow', 'shield', 'axe', 'trident', 'rod'];
   const forgeState = () => ({ on: forge.on, prices: { ...forge.prices }, things: structuredClone(Object.fromEntries(Object.entries(forge.recs).map(([k, rec]) => [k, oneOf(rec, rec.on)]).filter(([, f]) => f.has.length))), styles: structuredClone(Object.fromEntries(Object.entries(forge.recs).filter(([, rec]) => rec.last).map(([k, rec]) => [k, stylesNow(rec)]))), maxStyles: 3, locked: [...(window.__forgeLocked ?? [])], at: Date.now() });
   /** { key: how it is reforged – or a list: its styles, the last one is worn }. */
   window.__forge = (things) => (Object.assign(forge.recs, Object.fromEntries(Object.entries(things).map(([k, f]) => [k, recOf(k, f)]))), window.__emit('reforge:update', forgeState()));
@@ -986,6 +1006,20 @@ function mock() {
     const mods = OPT_EXTRAS.map(({ lib, ...m }) => ({ ...m, available: m.available !== false, installed: on.includes(m.slug), on: on.includes(m.slug), version: m.available === false ? null : { number: '1.0.0' }, companions: [] }));
     return { supported: true, mods: [], groups: OPT_EXTRA_GROUPS.map((g) => ({ ...g, mods: mods.filter((m) => m.group === g.key) })) };
   };
+  const NET = {
+    at: 1, link: { kind: 'wifi', signal: 47, band: '2.4', vpn: false, hotspot: false, known: true },
+    router: { ms: 9, jitter: 31, worst: 214, loss: 0.2, sent: 10 }, internet: { ms: 38, jitter: 36, worst: 260, loss: 0.1, sent: 10, ok: true }, dns: { ms: 24, failed: 0, asked: 3 }, speed: { mbps: 21.4, loaded: 96 },
+    servers: [{ name: 'Survival z ekipą', address: 'a.pl', own: true, online: true, ms: 44, jitter: 29, worst: 190, loss: 0, sent: 5 }, { name: 'Hypixel', address: 'mc.hypixel.net', own: true, online: true, ms: 121, jitter: 33, worst: 240, loss: 0.2, sent: 5 }, { name: 'Stary serwer', address: 'b.pl', own: true, online: false, ms: null, jitter: 0, worst: null, loss: 0, sent: 0 }],
+    computer: { cpu: 0.23, freeMb: 6240, totalMb: 16384 },
+  };
+  // what „Skaner modów” finds here: the mods of the list are known, one file calls itself Zoomify, one nobody knows
+  const verdicts = (items) => ({ at: Date.now(), offline: false, items, counts: Object.fromEntries(['danger', 'changed', 'unknown', 'unchecked', 'known', 'ours'].map((v) => [v, items.filter((i) => i.verdict === v).length])) });
+  const scanned = () => verdicts([
+    { file: 'Zoomify-2.14.2-modified.jar', enabled: true, title: 'Zoomify', version: '2.14.2', icon: null, verdict: 'changed', signs: [], like: { id: 'zoom', title: 'Zoomify', slug: 'zoomify' }, known: null, allowed: false },
+    { file: 'moj-mod-1.0.jar', enabled: true, title: 'Mój mod', version: '1.0', icon: null, verdict: 'unknown', signs: [], like: null, known: null, allowed: false },
+    ...installed.map((m) => ({ file: m.file, enabled: m.enabled, title: m.title, version: m.versionNumber ?? null, icon: m.iconUrl ?? null, verdict: 'known', signs: [], like: null, known: {}, allowed: false })),
+  ]);
+  const changedBy = (res, what, file) => verdicts(res.items.map((i) => (i.file !== file ? i : what === 'off' ? { ...i, enabled: false } : what === 'replace' ? { ...i, verdict: 'known', signs: [] } : { ...i, allowed: true })));
   window.hs = {
     on(ch, fn) {
       if (!listeners.has(ch)) listeners.set(ch, new Set());
@@ -1040,6 +1074,16 @@ function mock() {
         return selfState();
       },
     },
+    // „Test internetu” (src/main/nettest.js): window.__net = what was measured
+    netTest: {
+      start: async () => {
+        const r = structuredClone(window.__net ?? NET);
+        const pace = window.__netPace ?? 250;
+        for (const [step, result] of [['link', r.link], ['router', r.router], ['servers', r.servers], ['internet', r.internet], ['speed', r.speed]]) (await wait(pace), window.__emit('nettest:step', { step, result }));
+        await wait(pace);
+        return r;
+      },
+    },
     server: { ping: async (address) => (address === 'nowy.example.pl' ? new Promise(() => {}) : (await wait(), PINGS[address] ?? { online: true, latency: 23, version: '1.21.4', players: { online: 137, max: 500 } })) },
     accounts: { list: async () => (window.__noAccount ? [] : accounts.map((a) => ({ ...a, skinUrl: skinLib.find((x) => x.id === wardrobe.worn)?.dataUrl ?? null }))), login: async () => accounts[0], remove: async () => true, select: async () => true },
     versions: {
@@ -1056,12 +1100,25 @@ function mock() {
       install: async () => ({ installed: ['x'], skipped: [], warnings: [] }),
       import: async () => [],
     },
+    // „Skaner modów” (src/main/modscan.js): window.__modscan = another answer, window.__risk = what stands in the way of a start
+    modScan: {
+      scan: async (id) => {
+        for (const [n, m] of installed.entries()) (window.__emit('task:progress', { instanceId: id, scope: 'modscan', done: n, total: installed.length, label: m.title }), await wait(25));
+        window.__emit('task:progress', { instanceId: id, scope: 'modscan', done: 1, total: 1, label: 'Porównuję z Modrinth…' });
+        return structuredClone(window.__modscan ?? scanned());
+      },
+      last: async () => null,
+      before: async () => window.__risk ?? [],
+      ...Object.fromEntries(['allow', 'off', 'replace'].map((what) => [what, async (id, file) => (await wait(60), (window.__modscanned ??= []).push([what, file]), window.__modscan && (window.__modscan = changedBy(window.__modscan, what, file)), what === 'replace' ? { title: 'Zoomify', warnings: [] } : true)])),
+    },
     // „Klipy z gry” (src/main/clips.js): window.__clips = the videos of the folder
     clips: {
       list: async () => (await wait(80), (window.__clips ?? []).map((c) => ({ ...c }))),
       status: async () => ({ available: true, on: settings.clips.on, recording: false, games: 0, error: window.__clipsBroke ?? null }),
       show: async (file) => (window.__clipShown = file, true), play: async (file) => (window.__clipPlayed = file, true), folder: async () => (window.__clipShown = 'folder', true),
       remove: async (file) => ((window.__clips = window.__clips.filter((c) => c.file !== file)), true),
+      // „Montaż”: the real clipedit.js behind it, on real files (scripts/preview-clips.js)
+      montage: Object.fromEntries(['open', 'read', 'save', 'pick', 'music', 'start', 'write', 'done', 'cancel'].map((name) => [name, (...a) => window.__montage(name, a)])),
     },
     benchmark: {
       info: async (id) => (await wait(120), { ...benchInfo(id), running: benchNow?.id === id }),
@@ -1839,6 +1896,8 @@ function mock() {
       pull: async () => (await wait(200), (plus.asked = true), cloudAnswer('pull')),
       startup: async () => ({ skipped: true }),
     },
+    // „Wydarzenia”: window.__event('play' | 'done' | 'double' | 'info' | null)
+    event: { state: async () => window.__eventNow ?? null },
     season: {
       state: async () => (window.__noAccount || se.mode === 'offline' ? null : seasonState()),
       refresh: async () => {
@@ -1963,13 +2022,21 @@ function mock() {
         return { bought: { key, name: entry.name, price: entry.price, hammers: wallet.hammers, ...(support && { support }), ...(season && { season }) }, shop: shopTell() };
       },
       // „Prezent dla znajomego” – the bot's own answers (hammershop-bot/src/web/friendgifts.js); window.__given: what went out
+      wish: async (key, on) => {
+        await wait(80);
+        shopGuard();
+        wishes.keys = [...(on ? [key] : []), ...wishes.keys.filter((k) => k !== key)];
+        return shopTell();
+      },
+      wishesHidden: async (hidden) => ((wishes.hidden = hidden), shopTell()),
+      wishesOf: async (mc) => ({ name: FRIENDS.find((f) => f.mc === mc)?.name ?? '', hidden: false, things: (window.__friendWishes ?? []).map(wishThing).filter(Boolean) }),
       giftOffer: async (key) => {
         await wait(150);
         shopGuard();
         const entry = shopCatalogue().find((e) => e.key === key);
         if (!entry) throw new Error('Tego nie ma już w sklepie.');
         const price = entry.giftPrice ?? entry.price;
-        return { key, name: entry.name, price, was: entry.deal ? entry.was : null, balance: wallet.hammers, left: 20 - (window.__given ?? []).length, text: 60, friends: (window.__noFriends ? [] : FRIENDS).map((f) => ({ mc: f.mc, name: f.name, status: f.status, has: f.name === 'Bartek2010' || (window.__given ?? []).some((g) => g.key === key && g.to === f.mc) })), requestId: '00000000-0000-4000-8000-000000000001' };
+        return { key, name: entry.name, price, was: entry.deal ? entry.was : null, balance: wallet.hammers, left: 20 - (window.__given ?? []).length, text: 60, friends: (window.__noFriends ? [] : FRIENDS).map((f) => ({ mc: f.mc, name: f.name, status: f.status, has: f.name === 'Bartek2010' || (window.__given ?? []).some((g) => g.key === key && g.to === f.mc), ...((window.__friendWishes ?? []).includes(key) && f.status === 'offline' && { wants: true }) })), requestId: '00000000-0000-4000-8000-000000000001' };
       },
       gift: async (body) => {
         await wait(250);
@@ -2244,6 +2311,13 @@ async function main() {
   };
   const closeModal = () => page.keyboard.press('Escape');
 
+  if (SWITCH.only === 'tools') {
+    await require('./preview-tools').walk({ page, shot, errors });
+    await language.finish(page, errors);
+    await browser.close();
+    if (errors.length) (console.error(errors.join('\n')), (process.exitCode = 1));
+    return;
+  }
   await shot('01-graj');
   await page.locator('.view').evaluate((v) => (v.scrollTop = v.scrollHeight));
   await shot('01b-graj-sklep');
@@ -2883,7 +2957,7 @@ async function main() {
   // Every place: „Bez …” is on, everything of the clothes, wings, halos, hats, pets, trails… is dark with a price.
   let lockedLooks = 0;
   const allLooks = await page.evaluate(() => window.__cosmetics.filter((c) => !c.season).length);
-  for (const slot of ['shirt', 'pants', 'shoes', 'hands', 'hat', 'face', 'neck', 'back', 'wings', 'pet', 'halo', 'aura', 'trail']) {
+  for (const slot of ['shirt', 'pants', 'shoes', 'hands', 'hat', 'face', 'neck', 'back', 'wings', 'pet', 'elytra', 'boat', 'horse', 'halo', 'aura', 'trail']) {
     await wardrobe('extras', slot);
     await count('.wd-tile.on', 1);
     await count('.wd-tile.locked:not(:has(.hm-amt))', 0);
@@ -2897,7 +2971,7 @@ async function main() {
   await small('48b2-szafa-dodatki-bez-hammerplus-male-okno', () => fits('Szafa → Dodatki, małe okno'));
   // Przedmioty: the six items one at a time, every skin with a price; a locked one in the Sklep's window – in the figure's hand.
   let lockedItems = 0;
-  for (const slot of ['sword', 'pickaxe', 'bow', 'shield', 'axe', 'trident']) {
+  for (const slot of ['sword', 'pickaxe', 'bow', 'shield', 'axe', 'trident', 'rod']) {
     await wardrobe('items', slot);
     await count('.wd-tile.on', 1);
     lockedItems += await page.locator('.wd-tile.locked').count();
@@ -5542,6 +5616,9 @@ async function main() {
     await page.locator('.set-search input').fill('');
     await page.evaluate(() => window.HS.settingsUi.show('accounts'));
   }
+
+  /* ── Montaż klipów, Skaner modów, Test internetu (scripts/preview-tools.js; alone: --only=tools) ── */
+  await require('./preview-tools').walk({ page, shot, errors });
 
   /* ── Ustawienia → Język / Language: the other language applies at once; back again, every text is as it was ── */
   await nav('Ustawienia');

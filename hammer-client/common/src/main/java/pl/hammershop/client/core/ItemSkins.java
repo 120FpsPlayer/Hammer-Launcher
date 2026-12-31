@@ -15,7 +15,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Item skins („Skórki przedmiotów”): a sword, a pickaxe, a bow, a shield, an axe and a trident with a look of their own. A cosmetic like a cape –
+ * Item skins („Skórki przedmiotów”): a sword, a pickaxe, a bow, a shield, an axe, a trident and a fishing rod with a look of their own. A cosmetic like a cape –
  * picked in the launcher, worn with Hammer+ or when the player owns that one (the launcher's "unlocked"), and seen by
  * the player and by other Hammer Client players. Only what is drawn changes: the item in the hand stays the very item
  * the server knows, with its enchantment glint and the bow's pull; nothing is sent to the Minecraft server.
@@ -33,6 +33,8 @@ public final class ItemSkins {
     public static final String SHIELD = "shield";
     public static final String AXE = "axe";
     public static final String TRIDENT = "trident";
+    /** A fishing rod (Hammer Client 3.0.6) – with a second picture for when its line is out; the seasons have none. */
+    public static final String ROD = "rod";
     /** The namespace of the skins' models and textures. */
     public static final String NAMESPACE = "hammerclient";
 
@@ -40,7 +42,7 @@ public final class ItemSkins {
     /** The skins the seasons gave → their season („season” in the file); they stand in the slots' lists like the others. */
     private static final Map<String, Integer> SEASONS = new LinkedHashMap<>();
     private static final Map<String, List<String>> SKINS = load();
-    /** The slots, in the file's order (sword, pickaxe, bow, shield, axe, trident). */
+    /** The slots, in the file's order (sword, pickaxe, bow, shield, axe, trident, rod). */
     public static final List<String> SLOTS = List.copyOf(SKINS.keySet());
 
     /** What the shop said other players hold, account id → slot → skin. Filled by {@link Capes} with every answer. */

@@ -5,9 +5,12 @@
  *
  * The game asks, the launcher answers – with two small files in the instance's config folder:
  *
- *   hammerclient-music.json        (the game writes)  { want, lyrics, at }: its modules „Co teraz gra” / „Tekst piosenki”
+ *   hammerclient-music.json        (the game writes)  { want, lyrics, at, mix?, order? { id, do, to? } }: its modules „Co teraz gra” /
+ *                                  „Tekst piosenki”; mix: a volume slider is on its screen; order: a button or a key was pressed
+ *                                  (Hammer Client 3.0.6) – do: 'toggle' | 'next' | 'previous' | 'volume' (to: 0–100, or by: ±), each id once
  *   hammerclient-nowplaying.json   (the launcher)     { v: 1, status, app, title, artist, album, durationMs, positionMs,
- *                                  at, playing, cover, lyrics: { state, lines: [{ t, text }] } }
+ *                                  at, playing, cover, lyrics: { state, lines: [{ t, text }] }, controls: true, volume?,
+ *                                  done? { id, ok, reason } – what came of the last order }
  *   hammerclient-cover-<8 hex>.png                    the cover, square, at most 256 px – `cover` names it
  *
  *   status  'ok' (an empty title: nothing plays) | 'off' (switched off in the launcher) | 'unsupported' (not Windows, or
@@ -29,6 +32,9 @@ const ANSWER = 'hammerclient-nowplaying.json';
 const COVER = /^hammerclient-cover-[0-9a-f]{8}\.png$/;
 
 const LOOK_MS = 1000;
+const QUICK_MS = 150; // a pressed key is obeyed this soon: only the date of the game's file is looked at
+const ORDERS = ['toggle', 'next', 'previous', 'volume'];
+const ORDER_MS = 8000; // an older one is not obeyed any more (the launcher slept)
 const COVER_PX = 256;
 /** The file is written again this often while a song plays / stands – so the game sees the launcher is there. */
 const BEAT_MS = 5000;
@@ -112,7 +118,9 @@ function readWish(dir, startedAt) {
     const raw = JSON.parse(fs.readFileSync(path.join(dir, 'config', REQUEST), 'utf8'));
     const at = Number(raw?.at);
     if (raw?.want !== true || !Number.isFinite(at) || at < startedAt) return { want: false, lyrics: false };
-    return { want: true, lyrics: raw.lyrics === true };
+    const o = raw.order;
+    const order = o && Number.isSafeInteger(o.id) && o.id >= startedAt && ORDERS.includes(o.do) && (o.do !== 'volume' || Number.isFinite(o.to) || Number.isFinite(o.by)) ? { id: o.id, do: o.do, ...(o.do === 'volume' && (Number.isFinite(o.to) ? { to: Math.max(0, Math.min(100, Math.round(o.to))) } : { by: Math.max(-100, Math.min(100, Math.round(o.by))) })) } : null;
+    return { want: true, lyrics: raw.lyrics === true, ...(raw.mix === true && { mix: true }), ...(order && { order }) };
   } catch {
     return { want: false, lyrics: false };
   }
@@ -178,9 +186,11 @@ function squarePicture(nativeImage, bytes) {
  * @param {(bytes: Buffer) => Buffer|Promise<Buffer>} o.square     a picture → a square PNG of at most 256 px (nativeImage)
  * @param {() => boolean} o.enabled  the switch „Muzyka w grze”
  */
-function createNowPlaying({ source, lyrics, square, enabled = () => true, now = Date.now, setTimer = setInterval, clearTimer = clearInterval }) {
-  const games = new Map(); // instance id → { dir, since, want, lyrics, wrote, again, cover }
+function createNowPlaying({ source, lyrics, square, enabled = () => true, now = Date.now, setTimer = setInterval, clearTimer = clearInterval, quick = setTimer === setInterval }) {
+  const games = new Map(); // instance id → { dir, since, want, lyrics, mix, wrote, again, cover, order (the last one obeyed), done, stamp }
   let timer = null;
+  let quickTimer = null;
+  let level = { id: '', value: null }; // how loud a player is, 0–100
   let reading = false;
   let broken = false; // the source gave up; tried again with the next game
   let song = null; // the session shown, with `key`, `at`, and what is known about its clock
@@ -318,6 +328,9 @@ function createNowPlaying({ source, lyrics, square, enabled = () => true, now = 
       at: song.at,
       playing: song.playing,
       cover: cover.key === song.key ? cover.file : '',
+      controls: true,
+      ...(level.id === song.id && level.value !== null && { volume: level.value }),
+      ...(game.done && { done: game.done }),
       lyrics: game.lyrics ? { state: words.state === 'off' ? 'loading' : words.state, lines: words.state === 'synced' ? words.lines : [] } : { state: 'off', lines: [] },
     };
   }
@@ -344,12 +357,55 @@ function createNowPlaying({ source, lyrics, square, enabled = () => true, now = 
     }
   }
 
+  // ── what the player pressed in the game ──
+
+  /** One order, once: straight to the player whose song the game shows. What came of it goes back into the game's file. */
+  function obey(game, order) {
+    if (order.id <= game.order) return;
+    game.order = order.id;
+    const answer = (ok, reason = '') => {
+      game.done = { id: order.id, ok, reason };
+      game.again = true;
+    };
+    if (now() - order.id > ORDER_MS) return;
+    if (!song || !reading) return void answer(false, 'none');
+    const sent = order.do === 'volume' ? source.volume?.({ seq: order.id, id: song.id, name: song.app, ...('to' in order ? { to: order.to } : { by: order.by }) }) : source.control?.(order.id, order.do, song.id);
+    if (sent === false || sent === undefined) answer(false, 'busy');
+  }
+  function done(seq, ok, reason) {
+    for (const game of games.values()) if (game.order === seq) Object.assign(game, { done: { id: seq, ok, reason: ok ? '' : reason === 'UNSUPPORTED_OPERATION' || reason === 'NO_VOLUME' ? 'refused' : 'failed' }, again: true });
+    write();
+  }
+  function heardVolume(id, value) {
+    if (level.id === id && level.value === value) return;
+    level = { id, value };
+    if (song?.id === id) write(true);
+  }
+  /** Between two looks: has a game written something? Only the file's date is asked for. */
+  function peek() {
+    for (const game of games.values()) {
+      let stamp = 0;
+      try {
+        stamp = fs.statSync(path.join(game.dir, 'config', REQUEST)).mtimeMs;
+      } catch {
+        continue; // nothing asked yet
+      }
+      if (stamp !== game.stamp) {
+        game.stamp = stamp;
+        look();
+        return;
+      }
+    }
+  }
+
   // ── on and off ──
 
   function look() {
     let changed = false;
     for (const game of games.values()) {
-      const wish = readWish(game.dir, game.since);
+      const { order, ...wish } = { mix: false, ...readWish(game.dir, game.since) };
+      if (order) obey(game, order);
+      game.mix = wish.mix;
       if (wish.want === game.want && wish.lyrics === game.lyrics) continue;
       const stopped = game.want && !wish.want;
       Object.assign(game, wish);
@@ -366,6 +422,8 @@ function createNowPlaying({ source, lyrics, square, enabled = () => true, now = 
       source.start({
         sessions,
         cover: gotCover,
+        done,
+        volume: heardVolume,
         failed: () => {
           reading = false;
           broken = true;
@@ -382,6 +440,8 @@ function createNowPlaying({ source, lyrics, square, enabled = () => true, now = 
       changed = true;
     }
     if (changed && song) lookForWords(now());
+    // a slider is on a game's screen: it follows the mixer of Windows
+    if (song && reading && wanting().some((g) => g.mix)) source.volume?.({ id: song.id, name: song.app });
     write(changed);
   }
 
@@ -392,10 +452,12 @@ function createNowPlaying({ source, lyrics, square, enabled = () => true, now = 
       this.stopped(id);
       broken = false;
       tidy(dir, { all: true }); // what an earlier game left behind; this one writes its wish once it is up
-      games.set(id, { dir, since: now() - 5000, want: false, lyrics: false, wrote: 0, again: false, cover: '' });
+      games.set(id, { dir, since: now() - 5000, want: false, lyrics: false, mix: false, wrote: 0, again: false, cover: '', order: 0, done: null, stamp: 0 });
       if (!timer) {
         timer = setTimer(look, LOOK_MS);
         timer.unref?.();
+        if (quick) quickTimer = setInterval(peek, QUICK_MS);
+        quickTimer?.unref?.();
       }
     },
     stopped(id) {
@@ -406,6 +468,8 @@ function createNowPlaying({ source, lyrics, square, enabled = () => true, now = 
       if (!games.size && timer) {
         clearTimer(timer);
         timer = null;
+        clearInterval(quickTimer);
+        quickTimer = null;
       }
       if (!wanting().length && reading) {
         reading = false;
@@ -416,6 +480,7 @@ function createNowPlaying({ source, lyrics, square, enabled = () => true, now = 
     },
     /** The switch „Muzyka w grze” was moved: running games hear it at once. */
     changed: () => games.size && look(),
+    peek,
     stop() {
       for (const id of [...games.keys()]) this.stopped(id);
     },

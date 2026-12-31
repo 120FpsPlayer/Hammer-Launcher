@@ -179,7 +179,7 @@ const TOOLS = [
     input_schema: object({
       nazwa: str('Nazwa, którą zobaczą gracze, np. „Korona Zimy 2026”'),
       kod: str('Kod, np. KORONA2026 (4–24 znaki), albo "" = wymyśl sam'),
-      rodzaj: oneOf(['cape', 'wings', 'halo', 'hat', 'pet', 'trail', 'emote', ...codes.ITEM_SKIN_SLOTS, ...codes.STYLE_SLOTS, 'spray', ...codes.WARDROBE_SLOTS], 'cape = jedna z peleryn Hammer+, wings, halo, hat, pet, trail (smuga), emote, skórka przedmiotu: sword (miecz), pickaxe (kilof), bow (łuk), shield (tarcza), axe (siekiera), trident (trójząb), title (tytuł, „ranga” nad nickiem), entrance (wejście z efektem), walk (chód, np. ninja), pose (poza, np. skrzyżowane ręce), spray (graffiti); garderoba: shirt (koszulka / bluza), pants (spodnie), shoes (buty), hands (na dłonie), neck (na szyję), face (na twarz), back (na plecy), aura'),
+      rodzaj: oneOf(['cape', 'wings', 'halo', 'hat', 'pet', 'trail', 'emote', ...codes.ITEM_SKIN_SLOTS, ...codes.STYLE_SLOTS, 'spray', ...codes.WARDROBE_SLOTS, ...codes.TRAVEL_SLOTS], 'cape = jedna z peleryn Hammer+, wings, halo, hat, pet, trail (smuga), emote, skórka przedmiotu: sword (miecz), pickaxe (kilof), bow (łuk), shield (tarcza), axe (siekiera), trident (trójząb), rod (wędka), title (tytuł, „ranga” nad nickiem), entrance (wejście z efektem), walk (chód, np. ninja), pose (poza, np. skrzyżowane ręce), spray (graffiti); garderoba: shirt (koszulka / bluza), pants (spodnie), shoes (buty), hands (na dłonie), neck (na szyję), face (na twarz), back (na plecy), aura; w drodze: elytra (wygląd elytry), boat (na łódkę), horse (na konia)'),
       ktory: str('Nazwa albo id rzeczy, np. „Król PvP”, „Anielskie”, crown, sword_fire – gdy nie wiesz, wpisz, co powiedział właściciel: w odpowiedzi dostaniesz listę'),
       ile_osob: int('Ile osób może go dostać (0 = bez limitu)'),
       na_ile_dni: int('Na ile dni od wpisania kodu gracz dostaje rzecz (0 = na zawsze)'),
@@ -197,7 +197,7 @@ const TOOLS = [
     strict: true,
     input_schema: object({
       operacja: oneOf(['ustaw', 'zakoncz'], 'ustaw albo zakoncz'),
-      rodzaj: oneOf(['cape', 'wings', 'halo', 'hat', 'pet', 'trail', 'emote', ...codes.ITEM_SKIN_SLOTS, ...codes.STYLE_SLOTS, 'spray', ...codes.WARDROBE_SLOTS], 'Rodzaj rzeczy – jak w przedmiot_na_kod'),
+      rodzaj: oneOf(['cape', 'wings', 'halo', 'hat', 'pet', 'trail', 'emote', ...codes.ITEM_SKIN_SLOTS, ...codes.STYLE_SLOTS, 'spray', ...codes.WARDROBE_SLOTS, ...codes.TRAVEL_SLOTS], 'Rodzaj rzeczy – jak w przedmiot_na_kod'),
       ktory: str('Nazwa albo id rzeczy, np. „Galaktyczne”, pirate – gdy nie wiesz, wpisz, co powiedział właściciel: w odpowiedzi dostaniesz listę'),
       do_kiedy: str('Koniec w polskim czasie: RRRR-MM-DD GG:MM, np. „2026-12-31 18:00”; przy "zakoncz": ""'),
       od_kiedy: str('Początek w polskim czasie: RRRR-MM-DD GG:MM albo "" = od zaraz'),
@@ -206,7 +206,7 @@ const TOOLS = [
   {
     name: 'powiadomienia_na_priv',
     description:
-      'Przygotuj wysłanie na priv do każdej zweryfikowanej osoby z daną rolą na Discordzie – np. „wyślij każdemu z rolą Członek” – albo listy „Powiadomienia” (wybór ról z pingami: Ogłoszenia, Ping giveaway, Aktualizacje, Ping partnerski, Ping sklep), ' +
+      'Przygotuj wysłanie na priv do każdej zweryfikowanej osoby z daną rolą na Discordzie – np. „wyślij każdemu z rolą Członek” – albo listy „Powiadomienia” (wybór ról z pingami: Ogłoszenia, Ping giveaway, Aktualizacje, Ping partnerski, Ping sklep, Ping wydarzenia), ' +
       'albo – gdy właściciel mówi o JEDNEJ roli z pingami („wyślij każdemu na pv embed z rolą ping giveaway”, „zapytaj wszystkich, czy chcą pingi o giveawayach”) – pytania o tę jedną rolę: pytanie = jej nazwa („giveaway”, „sklep”, „partner”…); ' +
       'każdy dostaje kartę z nazwą roli, pytaniem (np. „Czy chcesz dostawać powiadomienia o giveawayach?”) i przyciskami „Tak, chcę” / „Nie, dzięki”, a kto ma już tę rolę, nie jest pytany. ' +
       `${CARD} Bot wysyła powoli (jedna wiadomość co ok. 3 s, żeby Discord nie uznał tego za spam) i każdemu tylko raz: kto już dostał listę (też tę po weryfikacji) albo to samo pytanie, jest pomijany, chyba że ponownie = true. ` +
@@ -215,7 +215,7 @@ const TOOLS = [
     input_schema: object({
       operacja: oneOf(['wyslij', 'zatrzymaj'], 'wyslij albo zatrzymaj'),
       rola: str('Nazwa albo ID roli, np. „Członek”, „Partner”; "" = rola zweryfikowanych (Członek)'),
-      pytanie: str('Jedna rola z pingami, o którą zapytać („giveaway”, „sklep”, „partner”, „ogłoszenia”, „aktualizacje”) albo "" = cała lista „Powiadomienia”'),
+      pytanie: str('Jedna rola z pingami, o którą zapytać („giveaway”, „sklep”, „partner”, „wydarzenia”, „ogłoszenia”, „aktualizacje”) albo "" = cała lista „Powiadomienia”'),
       ponownie: bool('Czy wysłać też tym, którzy już dostali listę (albo to pytanie) – zwykle false'),
       tekst: str('Własne pierwsze zdanie listy albo – przy pytaniu – własne pytanie (do 500 znaków); "" = domyślne („Czy chcesz dostawać powiadomienia o giveawayach?” / „Cześć! Wybierz z listy…”)'),
     }),
@@ -332,6 +332,13 @@ function limitedLine(rows, most = 4) {
   return `${said}${list.length > most ? ` · i ${list.length - most} ${list.length - most === 1 ? 'inna' : 'innych'}` : ''}`;
 }
 
+/** The standard price of every kind, the kinds of one price together: „400: Peleryna, Spodnie, Na plecy · 450: …”. */
+function byStandard(kinds) {
+  const prices = new Map();
+  for (const k of kinds) prices.set(k.price, [...(prices.get(k.price) ?? []), k.name]);
+  return [...prices].sort(([a], [b]) => a - b).map(([price, names]) => `${price}: ${names.join(', ')}`).join(' · ');
+}
+
 function shopState(currency, { full = false } = {}) {
   const a = shop.adminJson(currency);
   const own = a.things.filter((t) => t.own);
@@ -343,7 +350,7 @@ function shopState(currency, { full = false } = {}) {
     // every thing has its own price; a thing without one costs the standard price of its kind
     ceny_wlasne: own.length ? Object.fromEntries(own.map((t) => [t.name, t.price])) : 'brak – każda rzecz kosztuje cenę standardową swojego rodzaju',
     // (one line – stan_panelu has to stay short; in full every price stands beside its things)
-    ceny_standardowe: full ? 'widać w ceny_rzeczy' : a.kinds.map((k) => `${k.name} ${k.price}`).join(', '),
+    ceny_standardowe: full ? 'widać w ceny_rzeczy' : byStandard(a.kinds),
     // (in full: per kind one line per price – „500: Bluza Hammer, Garnitur, …” – so a few hundred things fit one answer)
     ceny_rzeczy: full ? byPrice(a.things) : 'cena każdej rzeczy: dzial_panelu "sklep"',
     // what Hammer+ lends while it runs (the switches „W Hammer+”) and what it takes off when one buys

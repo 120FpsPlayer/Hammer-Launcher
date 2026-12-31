@@ -124,6 +124,79 @@ class MoversTest {
         assertEquals(1, p.m.on);
     }
 
+    /** A jump as the game does it (twelve ticks): seen at once, gone with the ground, then the landing; every other time the other knee. */
+    @Test
+    void aJumpIsSeenFromTheGroundToTheGround() {
+        Player p = new Player().pass(500);
+        boolean[] knees = new boolean[2];
+        for (int n = 0; n < 2; n++) {
+            float v = 0.42f;
+            p.s.grounded = false;
+            for (int tick = 0; tick < 12; tick++) {
+                p.s.rise = v;
+                p.pass(50);
+                v = (v - 0.08f) * 0.98f;
+                if (tick >= 2) assertEquals(1, p.m.air, "in the air at tick " + tick);
+            }
+            assertTrue(p.m.leaps && p.m.pace < -0.5f, "coming down: " + p.m.pace);
+            knees[n] = p.m.knee;
+            p.s.rise = 0;
+            p.s.grounded = true;
+            p.pass(16);
+            assertEquals(p.now, p.m.landAt);
+            p.pass(400);
+            assertEquals(0, p.m.air);
+            assertTrue(p.now - p.m.landAt > Movers.LAND_MS);
+        }
+        assertTrue(knees[0] != knees[1], "the knees take turns");
+    }
+
+    /** Hop, hop, hop: the game does not always tell of the moment another player's feet touched the ground in between. */
+    @Test
+    void oneJumpAfterAnotherWithoutTheGround() {
+        Player p = new Player().pass(500);
+        p.s.grounded = false;
+        boolean knee = false;
+        for (int n = 0; n < 4; n++) {
+            float v = 0.42f;
+            for (int tick = 0; tick < 12; tick++) {
+                p.s.rise = v;
+                p.pass(50);
+                v = (v - 0.08f) * 0.98f;
+                if (n > 0 || tick >= 2) assertEquals(1, p.m.air, "jump " + n + ", tick " + tick);
+                if (tick == 2) {
+                    assertTrue(p.m.pace > 0.3f, "going up: " + p.m.pace);
+                    if (n > 0) assertTrue(p.m.knee != knee, "the other knee");
+                    knee = p.m.knee;
+                }
+            }
+        }
+    }
+
+    /** A step down a stair is no jump, a long fall is one, and whoever floats, flies or hangs in the air stands as the game has them. */
+    @Test
+    void whatIsNoJump() {
+        Player p = new Player().walking().pass(500);
+        p.s.grounded = false;
+        p.s.rise = -0.3f;
+        p.pass(250);
+        assertEquals(0, p.m.air, "a stair");
+        p.s.rise = -0.7f;
+        p.pass(250);
+        assertEquals(1, p.m.air, "off a cliff");
+        p.pass(3000);
+        assertEquals(1, p.m.air, "and all the way down");
+        p.s.rise = -0.05f;
+        p.pass(200);
+        assertEquals(0, p.m.air, "slow falling");
+        Player q = new Player().pass(500);
+        q.s.grounded = false;
+        q.s.floats = true;
+        q.s.rise = 0.3f;
+        q.pass(300);
+        assertEquals(0, q.m.air, "in water, or flying");
+    }
+
     @Test
     void anotherOnePickedInTheLauncherChangesPlacesSoftly() {
         Player p = new Player().walking().pass(1000);

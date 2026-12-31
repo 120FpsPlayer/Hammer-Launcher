@@ -57,6 +57,9 @@ public final class Friends {
     }
 
     private static volatile List_ list = List_.EMPTY;
+    /** The accounts of the list, for the many who ask while a frame is drawn; made anew with each new list. */
+    private static volatile Set<String> accounts = Set.of();
+    private static volatile List_ accountsOf = List_.EMPTY;
     private static volatile boolean loaded;
     private static volatile String session = "";
     private static volatile long sessionUntil;
@@ -112,6 +115,23 @@ public final class Friends {
 
     public static List_ list() {
         return list;
+    }
+
+    /** This account (32 hex digits) is a friend. */
+    public static boolean isFriend(String account) {
+        List_ now = list;
+        if (now != accountsOf) {
+            Set<String> next = new HashSet<>();
+            for (Friend f : now.friends()) next.add(f.mc());
+            accounts = next;
+            accountsOf = now;
+        }
+        return !accounts.isEmpty() && accounts.contains(account);
+    }
+
+    /** Tests: these are the friends. */
+    public static void put(List_ next) {
+        list = next;
     }
 
     public static boolean loaded() {

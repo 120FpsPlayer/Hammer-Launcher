@@ -25,19 +25,26 @@ const ITEM_FILE = path.join(__dirname, '..', 'renderer', 'assets', 'itemskins', 
  * over the skin – a shirt or hoodie (body + arms), trousers (legs), shoes – a thing on the face, a thing on the back
  * and an aura round the player. One per slot, in cosmetics.json like the hats; drawn by Hammer Client from 3.0.3.
  */
-const { WARDROBE_SLOTS, ITEM_SKIN_SLOTS, STYLE_SLOTS } = require('./plusset');
+const { WARDROBE_SLOTS, TRAVEL_SLOTS, ITEM_SKIN_SLOTS, STYLE_SLOTS } = require('./plusset');
+/**
+ * „W drodze” (2.1.2, the owner: „elytra, koń, łódka”): what stands round one's boat and on one's horse (pictures:
+ * src/renderer/assets/rides/<id>.webp and <id>-back.webp) and the looks of the elytra (src/renderer/assets/elytra/<id>.webp and
+ * <id>-film.webp: `frames` side by side, each shown `frameMs`; hammer-client/tools/gen_elytra.py) – in cosmetics.json like the
+ * hats, with no flat picture on the figure (front / back null).
+ */
 /**
  * Tytuł nad nickiem and Wejście z efektem (Hammer Client 3.0.3), Chód and Poza (2.1.1) – worn like a cosmetic, with no picture on the figure;
  * and the graffiti, picked in the game. styles.json = { items: [{ id, slot, name, earned? }], sprays: [{ id, name, free? }] }
  * – the website's own lists (hammershop-bot/src/web/codes.js, compared by test/plusset.test.js).
  */
 const STYLE_FILE = path.join(__dirname, '..', 'renderer', 'assets', 'styles', 'styles.json');
-const SLOTS = ['wings', 'halo', 'hat', 'pet', 'trail', ...WARDROBE_SLOTS, ...ITEM_SKIN_SLOTS, ...STYLE_SLOTS];
+const SLOTS = ['wings', 'halo', 'hat', 'pet', 'trail', ...WARDROBE_SLOTS, ...TRAVEL_SLOTS, ...ITEM_SKIN_SLOTS, ...STYLE_SLOTS];
 /** The settings key of each slot (settings.js). */
 const KEYS = {
   wings: 'cosmeticWings', halo: 'cosmeticHalo', hat: 'cosmeticHat', pet: 'cosmeticPet', trail: 'cosmeticTrail', sword: 'cosmeticSword', pickaxe: 'cosmeticPickaxe', bow: 'cosmeticBow',
-  shield: 'cosmeticShield', axe: 'cosmeticAxe', trident: 'cosmeticTrident', title: 'cosmeticTitle', entrance: 'cosmeticEntrance', walk: 'cosmeticWalk', pose: 'cosmeticPose',
+  shield: 'cosmeticShield', axe: 'cosmeticAxe', trident: 'cosmeticTrident', rod: 'cosmeticRod', title: 'cosmeticTitle', entrance: 'cosmeticEntrance', walk: 'cosmeticWalk', pose: 'cosmeticPose',
   shirt: 'cosmeticShirt', pants: 'cosmeticPants', shoes: 'cosmeticShoes', hands: 'cosmeticHands', neck: 'cosmeticNeck', face: 'cosmeticFace', back: 'cosmeticBack', aura: 'cosmeticAura',
+  elytra: 'cosmeticElytra', boat: 'cosmeticBoat', horse: 'cosmeticHorse',
 };
 
 /**
@@ -82,10 +89,16 @@ function loadFigure(file) {
     if (typeof id !== 'string' || !/^[a-z0-9_-]{1,32}$/.test(id) || seen.has(`${entry.slot}/${id}`) || !SLOTS.includes(entry.slot) || ITEM_SKIN_SLOTS.includes(entry.slot)) continue;
     seen.add(`${entry.slot}/${id}`);
     const file = typeof entry.file === 'string' && /^[a-z0-9_-]{1,40}$/.test(entry.file) ? { file: entry.file } : {};
-    out.push({ id, slot: entry.slot, name: typeof entry.name === 'string' && entry.name.trim() ? entry.name.trim().slice(0, 40) : id, ...file, ...seasonOf(entry), front: place(entry.front), back: place(entry.back) });
+    out.push({ id, slot: entry.slot, name: typeof entry.name === 'string' && entry.name.trim() ? entry.name.trim().slice(0, 40) : id, ...file, ...(entry.frames > 1 && film(entry)), ...seasonOf(entry), front: place(entry.front), back: place(entry.back) });
   }
   return out;
 }
+
+/** A moving picture is a strip of frames side by side, each shown frameMs. */
+const film = (entry) => ({
+  frames: Number.isInteger(entry.frames) && entry.frames > 1 && entry.frames <= 16 ? entry.frames : 1,
+  frameMs: Number.isInteger(entry.frameMs) && entry.frameMs >= 50 && entry.frameMs <= 2000 ? entry.frameMs : 200,
+});
 
 /**
  * The item skins of itemskins.json – no pictures on the figure (front / back null); full: „Ognisty miecz”; frames /
@@ -106,9 +119,7 @@ function loadItemSkins(file) {
     if (typeof id !== 'string' || !/^[a-z0-9_-]{1,32}$/.test(id) || seen.has(id) || !ITEM_SKIN_SLOTS.includes(entry.slot)) continue;
     seen.add(id);
     const name = typeof entry.name === 'string' && entry.name.trim() ? entry.name.trim().slice(0, 40) : id;
-    // a moving one is a strip of frames side by side, each shown frameMs
-    const frames = Number.isInteger(entry.frames) && entry.frames > 1 && entry.frames <= 16 ? entry.frames : 1;
-    const frameMs = Number.isInteger(entry.frameMs) && entry.frameMs >= 50 && entry.frameMs <= 2000 ? entry.frameMs : 200;
+    const { frames, frameMs } = film(entry);
     out.push({ id, slot: entry.slot, name, full: typeof entry.full === 'string' && entry.full.trim() ? entry.full.trim().slice(0, 60) : name, frames, frameMs, ...seasonOf(entry), front: null, back: null });
   }
   return out;
@@ -138,17 +149,17 @@ const fileOf = (c) => c.file ?? c.id;
 const idsOf = (slot, list = loadCosmetics()) => new Set(list.filter((c) => c.slot === slot).map((c) => c.id));
 
 /**
- * What a player wears, cleaned: { wings, halo, hat, pet, trail, shirt, pants, shoes, hands, neck, face, back, aura, sword, pickaxe, bow, shield, axe, trident, title, entrance, walk, pose } – ids, '' = none; unknown ids count as none. `halo: true` (what
+ * What a player wears, cleaned: { wings, halo, hat, pet, trail, shirt, pants, shoes, hands, neck, face, back, aura, sword, pickaxe, bow, shield, axe, trident, rod, title, entrance, walk, pose, elytra, boat, horse } – ids, '' = none; unknown ids count as none. `halo: true` (what
  * launchers before 1.0.3 kept – there was one halo then) is the golden one, 'halo'.
  */
 function cleanLook(look, list = loadCosmetics()) {
   const known = (slot, id) => typeof id === 'string' && list.some((c) => c.slot === slot && c.id === id);
   const pick = (slot) => (known(slot, look?.[slot]) ? look[slot] : '');
   const halo = look?.halo === true ? 'halo' : look?.halo;
-  return { wings: pick('wings'), halo: known('halo', halo) ? halo : '', hat: pick('hat'), pet: pick('pet'), trail: pick('trail'), ...Object.fromEntries(WARDROBE_SLOTS.map((slot) => [slot, pick(slot)])), ...Object.fromEntries([...ITEM_SKIN_SLOTS, ...STYLE_SLOTS].map((slot) => [slot, pick(slot)])) };
+  return { wings: pick('wings'), halo: known('halo', halo) ? halo : '', hat: pick('hat'), pet: pick('pet'), trail: pick('trail'), ...Object.fromEntries([...WARDROBE_SLOTS, ...TRAVEL_SLOTS].map((slot) => [slot, pick(slot)])), ...Object.fromEntries([...ITEM_SKIN_SLOTS, ...STYLE_SLOTS].map((slot) => [slot, pick(slot)])) };
 }
 
 /** Is anything worn? */
 const wearsAny = (look) => Boolean(look && SLOTS.some((s) => look[s]));
 
-module.exports = { loadCosmetics, fileOf, idsOf, cleanLook, wearsAny, SLOTS, ITEM_SKIN_SLOTS, STYLE_SLOTS, WARDROBE_SLOTS, KEYS, FILE, ITEM_FILE, STYLE_FILE };
+module.exports = { loadCosmetics, fileOf, idsOf, cleanLook, wearsAny, SLOTS, ITEM_SKIN_SLOTS, STYLE_SLOTS, WARDROBE_SLOTS, TRAVEL_SLOTS, KEYS, FILE, ITEM_FILE, STYLE_FILE };

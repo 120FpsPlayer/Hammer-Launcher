@@ -34,7 +34,10 @@ const { staysHidden } = require('./windowlife');
 const { roots: importRoots } = require('./otherclients');
 const { createOverlayNotes } = require('./overlaynote');
 const { createRecorder } = require('./recorder');
+const { registerClipEdit } = require('./clipedit');
+const { registerModScan } = require('./modscan');
 const { plan: planGifts } = require('./giftnotice');
+const { words: wishWords } = require('./wishwatch');
 const { freeName } = require('./fsutil');
 
 useSystemProxy(); // networks that require a proxy (HTTPS_PROXY) – without it the launcher would look offline there
@@ -193,6 +196,8 @@ if (!app.requestSingleInstanceLock()) {
    */
   function updateNotify(notice) {
     const { title, body } = noticeText(notice, language() === 'en' ? 'en' : 'pl');
+    // the launcher's own note first: Windows keeps its notifications quiet while a game runs in full screen
+    if (overlayNotes.show({ title, body, kind: 'update', sound: services?.settings.get().soundMuted !== true, onClick: showWindow })) return;
     try {
       if (tray && process.platform === 'win32') tray.displayBalloon({ title, content: body, iconType: 'info' });
       else if (Notification.isSupported()) {
@@ -292,10 +297,22 @@ if (!app.requestSingleInstanceLock()) {
       // no note on this system – the window still shows the present
     }
   }
-  function openGifts(page) {
+  /* ── „Taniej z Twojej listy życzeń” (wishwatch.js): not while the launcher is in front – the heart in the Sklep says it there. ── */
+  function wishNotify({ things, key }) {
+    if (win && !win.isDestroyed() && win.isFocused()) return;
+    const { title, body } = wishWords(things, T);
+    const open = () => openGifts('catalog', key);
+    if (overlayNotes.show({ title, body, kind: 'wish', sound: services?.settings.get().soundMuted !== true, onClick: open })) return;
+    try {
+      if (tray && process.platform === 'win32') balloon({ title, content: body }, open);
+    } catch {
+      // no note on this system – the Sklep shows it
+    }
+  }
+  function openGifts(page, thing = null) {
     showWindow();
-    if (windowReady && win && !win.isDestroyed()) send('gifts:open', { page });
-    else pendingGifts = { page };
+    if (windowReady && win && !win.isDestroyed()) send('gifts:open', { page, thing });
+    else pendingGifts = { page, thing };
   }
 
   /* ── „Gra działa na słabszej karcie” (gamegpu.js): the game draws on the card built into the processor although the
@@ -693,6 +710,7 @@ if (!app.requestSingleInstanceLock()) {
         if (channel === 'friends:update') friendWatch(payload);
         if (channel === 'chat:note') chatNote(payload);
         if (channel === 'gifts:new') giftNotify(payload);
+        if (channel === 'wish:cheaper') wishNotify(payload);
         if (channel === 'game:gpu') gpuNote(payload);
         if (channel === 'instances:changed' || (channel === 'game:state' && payload?.state === 'running')) refreshJumpList();
       },
@@ -882,6 +900,7 @@ if (!app.requestSingleInstanceLock()) {
     handle('selfupdate:update', () => s().selfUpdate.update());
     handle('selfupdate:whats-new', () => s().selfUpdate.whatsNew());
     handle('selfupdate:seen', () => s().selfUpdate.seen());
+    handle('nettest:start', (id) => s().netTest.start(str(id)));
     handle('server:ping', (address) => s().ping(address || config.server?.address));
 
     handle('accounts:list', () => s().accounts.list());
@@ -960,8 +979,11 @@ if (!app.requestSingleInstanceLock()) {
         if (res.canceled) return [];
         files = res.filePaths;
       }
+      if (type === 'mod') s().modScan.soon();
       return s().content.importFiles(instance, type, files); // only .jar for mods and .zip for packs – see content.js
     });
+
+    registerModScan(handle, () => s().modScan); // „Skaner modów”
 
     handle('modrinth:search', (params) => s().modrinth.search(params));
     handle('modrinth:project', (id) => s().modrinth.project(id));
@@ -1005,6 +1027,7 @@ if (!app.requestSingleInstanceLock()) {
       return true;
     });
     handle('clips:remove', (file) => s().clips.remove(str(file)));
+    registerClipEdit(handle, () => s().clips.edit); // „Montaż”
     handle('clips:folder', () => {
       const dir = s().clips.folder();
       fs.mkdirSync(dir, { recursive: true });
@@ -1119,6 +1142,9 @@ if (!app.requestSingleInstanceLock()) {
     handle('hammers:buy', (key, price) => s().hammers.buy(typeof key === 'string' ? key.slice(0, 60) : '', price));
     handle('hammers:claim', () => s().hammers.claim());
     handle('hammers:gift-offer', (key) => s().hammers.giftOffer(typeof key === 'string' ? key.slice(0, 60) : ''));
+    handle('hammers:wish', (key, on) => s().hammers.wish(typeof key === 'string' ? key.slice(0, 60) : '', on === true));
+    handle('hammers:wishes-hidden', (hidden) => s().hammers.wishesHidden(hidden === true));
+    handle('hammers:wishes-of', (mc) => s().hammers.wishesOf(typeof mc === 'string' ? mc.slice(0, 40) : ''));
     handle('hammers:gift', (b) => s().hammers.gift(Object.fromEntries(['key', 'to', 'text', 'requestId'].filter((k) => typeof b?.[k] === 'string').map((k) => [k, b[k].slice(0, 200)]).concat([['price', b?.price]]))));
     handle('hammers:promo', (code, all) => s().hammers.promo(typeof code === 'string' ? code.slice(0, 40) : '', { all: all === true }));
     // what to pay: a pack id, or { pack } | { plan } | { offer } – only that one short field is passed on
@@ -1133,6 +1159,7 @@ if (!app.requestSingleInstanceLock()) {
     // „Wspieraj twórcę”: a creator code to support (prices stay) – or { stop: true }
     handle('hammers:support', (code) => (code && typeof code === 'object' && code.stop === true ? s().hammers.stopSupport() : s().hammers.support(typeof code === 'string' ? code.slice(0, 40) : '')));
     // Sezon (season.js) and Przekuwanie (reforge.js)
+    handle('event:state', () => s().event.state());
     handle('season:state', () => s().season.state());
     handle('season:refresh', () => s().season.refresh());
     handle('season:claim', (what) => s().season.claim(what?.all === true ? { all: true } : { level: Number(what?.level), path: what?.path === 'plus' ? 'plus' : 'free' }));
@@ -1370,10 +1397,13 @@ if (!app.requestSingleInstanceLock()) {
     syncTray();
     refreshJumpList(); // Windows: „Graj” and „Dołącz” in the taskbar icon's menu
     services.selfUpdate.start(); // the launcher's own update: a first look a few seconds from now, then every hour
+    services.event.watch(); // „Wydarzenia”: what goes on now (eventnow.js)
+    services.selfUpdate.watch(); // … and one word a minute: is there a newer one? (releasewatch.js)
     // „Tryb laptopa”: switched off → nothing of it stays in any instance; the power cable is followed while a game runs
     setTimeout(() => services?.laptop.start(), 5000).unref?.(); // (a little after the start: its note needs the window)
     services.power.start(); // a power plan a closed launcher left switched for a game goes back
     for (const event of ['on-ac', 'on-battery']) powerMonitor.on(event, () => services?.laptop.power());
+    services.modScan.start(); // „Skaner modów”: a jar that appears by itself is looked at
     services.updates.start(); // mod updates: a quiet look shortly after the start, then every six hours
     services.news.start(); // the shop's news and messages: a quiet look every ten minutes
     // „Zaproś znajomego”: a sign-in that has not counted yet is told again – a little after the start, and whenever the

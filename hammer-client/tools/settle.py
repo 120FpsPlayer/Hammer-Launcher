@@ -19,6 +19,11 @@ SKIN = {
     'rightArm': ((-3, -2, -2), (4, 12, 4), 0.25), 'leftArm': ((-1, -2, -2), (4, 12, 4), 0.25),
     'rightLeg': ((-2, 0, -2), (4, 12, 4), 0.25), 'leftLeg': ((-2, 0, -2), (4, 12, 4), 0.25),
 }
+# what a boat's and a horse's things lie on (gen_big_boats.py, gen_big_horses.py): the game's hull, the horse's body – with the saddle and the armour it may wear
+RIDES = {
+    'boat': (((8, -3, -14), (2, 6, 28), 0), ((-10, -3, -14), (2, 6, 28), 0), ((-8, -3, -16), (16, 6, 2), 0), ((-9, -3, 14), (18, 6, 2), 0), ((-8, 3, -14), (16, 3, 28), 0)),
+    'horse': (((-5, 3, -12), (10, 10, 22), 0.05), ((-5, 3, -12), (10, 10, 22), 0.1), ((-5, 3, -4), (10, 9, 9), 0.5)),
+}
 X, Y, Z = np.eye(3)
 
 
@@ -64,13 +69,12 @@ def placed(entry, pic):
     return out
 
 
-def skin_sides(bones):
-    """The player's own sides, both layers – a cosmetic never lies exactly in one of them."""
+def skin_sides(bones, slot=None):
+    """The player's own sides, both layers – a cosmetic never lies exactly in one of them. A boat's, a horse's: the hull's, the body's."""
     whole = np.full((1, 1), 255)
     out = []
-    for bone in sorted(bones & SKIN.keys()):
-        corner, size, off = SKIN[bone]
-        for grow in (0, off):
+    for bone, (corner, size, off) in [(b, SKIN[b]) for b in sorted(bones & SKIN.keys())] + [('root', r) for r in RIDES.get(slot, ())]:
+        for grow in (0, off) if off else (0,):
             b = {'origin': corner, 'size': size, 'uv': (0, 0), 'inflate': grow}
             (w, h, d), o, s = size, np.array(corner, float) - grow, np.array(size, float) + 2 * grow
             for n, at, right, down in ((-Y, Z, X, -Z), (Y, Y + Z, X, -Z), (-X, Z, -Z, Y), (-Z, 0 * X, X, Y), (X, X, Z, Y), (Z, X + Z, -X, Y)):
@@ -103,7 +107,7 @@ def shared(a, b):
 def fights(entry, pic):
     """[(part, box) of the one on top, what it lies in, how many pixels] – every pair of sides that share a place."""
     own = placed(entry, pic)
-    all_ = skin_sides({s[2] for s in own}) + own
+    all_ = skin_sides({s[2] for s in own}, entry['slot']) + own
     first = len(all_) - len(own)
     # (light laid over light leaves no depth behind, and what circles never stands where it stands at rest: those do not fight)
     light = [p.get('anim') == 'orbit' or (p.get('glow', entry.get('glow', False)) and p.get('anim') in ('glow', 'glint', 'pulse')) for p in entry['parts']]

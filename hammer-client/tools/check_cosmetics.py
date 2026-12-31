@@ -86,6 +86,9 @@ def loose(it, pic):
             corner, size = np.array(bone[0], float), np.array(bone[1], float)
             q = np.concatenate([pts[k] for k in ks])
             far = min(far, float(np.sqrt((np.maximum(np.maximum(corner - q, q - corner - size), 0) ** 2).sum(1)).min()) - 0.5)
+        for corner, size, _ in settle.RIDES.get(it['slot'], ()):       # (a boat's hull, a horse's body)
+            q = np.concatenate([pts[k] for k in ks])
+            far = min(far, float(np.sqrt((np.maximum(np.maximum(np.array(corner) - q, q - np.array(corner) - np.array(size)), 0) ** 2).sum(1)).min()) - 0.5)
         if far > (WINGS if it['slot'] == 'wings' else NEAR):
             out.append((ks, round(far, 2)))
     return out

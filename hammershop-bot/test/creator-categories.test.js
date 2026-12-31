@@ -17,9 +17,9 @@ const { buildServer } = require('../src/builder/executor');
 const { CATEGORIES } = require('../src/builder/layout');
 const layoutsync = require('../src/features/layoutsync');
 
-const ORDER = ['catStats', 'catWelcome', 'catLauncher', 'catPartner', 'catSupport', 'catCommunity', 'catMedia', 'catPartnerships', 'catStaff', 'catLogs', 'catTickets', 'catClosed'];
+const ORDER = ['catStats', 'catWelcome', 'catLauncher', 'catPartner', 'catSupport', 'catCommunity', 'catMedia', 'catPartnerships', 'catVoice', 'catStaff', 'catLogs', 'catTickets', 'catClosed'];
 /** An older order: the creators' categories right after 🛒 HAMMERSHOP, partners first (17–19 December). */
-const OLD = ['catStats', 'catWelcome', 'catLauncher', 'catPartner', 'catPartnerships', 'catMedia', 'catSupport', 'catCommunity', 'catStaff', 'catLogs', 'catTickets', 'catClosed'];
+const OLD = ['catStats', 'catWelcome', 'catLauncher', 'catPartner', 'catPartnerships', 'catMedia', 'catSupport', 'catCommunity', 'catVoice', 'catStaff', 'catLogs', 'catTickets', 'catClosed'];
 
 async function built() {
   const guild = new FakeGuild({ ownerId: '1' });

@@ -33,12 +33,20 @@ import java.util.concurrent.TimeUnit;
  * must own the emote ({@link Emotes#FREE_DUO} everyone may invite to); the invited player needs just Hammer Client.
  * „Zaproszenia do emotek w duecie” off (Emotki's settings): invites are never shown. The names come from the game's own
  * player list, as in the chat – streamer mode swaps only the player's own nick ({@link #shown}).
+ *
+ * <p>Emotki dla ekipy ({@link Emotes#CREW}) go the same way for up to {@link #CREW} players: one calls everybody within {@link #CREW_RANGE}
+ * blocks ({@link #call}), each of them sees the same card and joins with the same key, and the website starts it for all who came – as soon
+ * as everybody asked is there, or ten seconds later ({@link Crew}).
  */
 public final class Duo {
     /** Whom an invite can go to: the player looked at, or the nearest in front, this many blocks away at most. */
     public static final double RANGE = 5;
     /** Accepting needs the two this close (blocks). */
     public static final double ACCEPT_RANGE = 3.5;
+    /** The most that play a crew emote, how far one may stand to be called, and to join (blocks). */
+    public static final int CREW = 5;
+    public static final double CREW_RANGE = 6;
+    public static final double CREW_JOIN = 7;
     /** An invite waits this long (the website says how long is left; this is the most). */
     public static final long INVITE_MS = 15_000;
     /** A duo is told to the players at most this long before it starts (the website starts it 1.2 s after accepting). */
@@ -65,6 +73,18 @@ public final class Duo {
         }
     }
 
+    /** A crew this player called or joined that still waits for the others: how many are there, how many were asked, when it starts. */
+    public record Crew(String from, String emote, int joined, int asked, long at, long starts) {
+        public float left(long now) {
+            return starts <= at ? 0 : Math.max(0, Math.min(1, (starts - now) / (float) (starts - at)));
+        }
+
+        public boolean over(long now) {
+            return now >= starts;
+        }
+    }
+
+    private static volatile Crew crew;
     private static volatile Offer offer;
     private static volatile Sent sent;
     private static volatile String note = "";
@@ -84,6 +104,33 @@ public final class Duo {
             case "duodance" -> 0.76;
             default -> 0.8;
         };
+    }
+
+    /** … and how far from the middle of the group each of a crew of `count` wants to be: shoulder to shoulder in the dance, a pile of hands. */
+    public static double circle(String id, int count) {
+        int n = Math.max(2, Math.min(CREW, count));
+        // (a drum kit and a fire need room)
+        if ("teamband".equals(id)) return 2.1 + 0.15 * Math.max(0, n - 3);
+        if ("teamcamp".equals(id)) return 1.35 + 0.12 * Math.max(0, n - 3);
+        return "teamdance".equals(id) ? Math.max(0.62, 1.16 / (2 * Math.sin(Math.PI / n))) : 0.72 + 0.06 * Math.max(0, n - 3);
+    }
+
+    /** {@link #reach} for whoever plays it with others: `distance` to the partner – or, in a crew, to the middle of the group. */
+    public static float reach(String id, double distance, int count) {
+        if (!Emotes.crew(id)) return reach(id, distance);
+        return distance > 0 ? (float) (Math.max(0, Math.min(1.5, distance - circle(id, count))) * 16) : 0;
+    }
+
+    /** Whom a crew emote calls: the nearest within {@link #CREW_RANGE} blocks, {@link #CREW} − 1 at most. */
+    static List<Game.Nearby> around(double x, double y, double z, List<Game.Nearby> players) {
+        List<Game.Nearby> out = new java.util.ArrayList<>();
+        for (Game.Nearby p : players) if (p.uuid() != null && away(x, y, z, p) <= CREW_RANGE) out.add(p);
+        out.sort(java.util.Comparator.comparingDouble(p -> away(x, y, z, p)));
+        return out;
+    }
+
+    private static double away(double x, double y, double z, Game.Nearby p) {
+        return Math.sqrt((p.x() - x) * (p.x() - x) + (p.y() - y) * (p.y() - y) + (p.z() - z) * (p.z() - z));
     }
 
     /**
@@ -183,7 +230,33 @@ public final class Duo {
     /** This player's own invite waits for an answer (the poll asks about the player's own account meanwhile). */
     public static boolean waiting() {
         Sent s = sent;
-        return s != null && System.currentTimeMillis() < s.until;
+        Crew c = crew;
+        long now = System.currentTimeMillis();
+        return s != null && now < s.until || c != null && now < c.starts + 1500;
+    }
+
+    public static Crew crew() {
+        return crew;
+    }
+
+    /** The answer's "crew" { from, emote, joined, asked, in }: the crew this player is in and that still waits; null: there is none (any more). */
+    static void gathered(JsonObject o, long now) {
+        Crew before = crew;
+        if (o == null) {
+            // (gone from the website a moment before it starts here: the bar runs out by itself)
+            if (before != null && before.starts - now > LEAD_MAX_MS) crew = null;
+            return;
+        }
+        String from = str(o, "from"), emote = str(o, "emote");
+        if (!from.matches("[0-9a-f]{32}") || !Emotes.crew(emote)) return;
+        long in = Math.max(0, Math.min(INVITE_MS, num(o, "in", 0)));
+        int joined = (int) Math.max(1, Math.min(CREW, num(o, "joined", 1))), asked = (int) Math.max(joined, Math.min(CREW, num(o, "asked", joined)));
+        boolean same = before != null && before.from.equals(from) && before.emote.equals(emote);
+        // the same one keeps its bar, unless it starts sooner now (everybody is there)
+        long starts = same && Math.abs(before.starts - (now + in)) < 900 ? before.starts : now + in;
+        crew = new Crew(from, emote, joined, asked, same ? before.at : now, starts);
+        Offer w = offer;
+        if (w != null && w.from.equals(from)) offer = null;
     }
 
     public static Offer offer() {
@@ -212,7 +285,7 @@ public final class Duo {
         if (!listening() || o == null) return;
         String from = str(o, "from");
         String emote = str(o, "emote");
-        if (!from.matches("[0-9a-f]{32}") || !Emotes.duo(emote)) return;
+        if (!from.matches("[0-9a-f]{32}") || !Emotes.duo(emote) && !Emotes.crew(emote)) return;
         long left = Math.max(0, Math.min(INVITE_MS, num(o, "left", INVITE_MS)));
         long ago = Math.max(0, Math.min(INVITE_MS, num(o, "ago", 0)));
         if (left <= 0) return;
@@ -228,7 +301,8 @@ public final class Duo {
     static void started(Emotes.Playing p, long now) {
         if (p == null || !p.duo() || p.over(now)) return;
         Sent s = sent;
-        if (s != null && p.with().equals(s.to)) sent = null;
+        if (s != null && s.to.equals(p.with())) sent = null;
+        if (p.crew() != null) crew = null;
         Emotes.playDuo(p);
     }
 
@@ -237,6 +311,7 @@ public final class Duo {
         LATER.clear();
         offer = null;
         sent = null;
+        crew = null;
         note = "";
         noteAt = 0;
     }
@@ -253,6 +328,8 @@ public final class Duo {
         if (o != null && (o.over(now) || !listening() || !g.inWorld())) offer = o = null;
         Sent s = sent;
         if (s != null && (now >= s.until || !g.inWorld())) sent = null;
+        Crew cr = crew;
+        if (cr != null && (now > cr.starts + 2500 || !g.inWorld())) crew = null;
         if (p.keyPressed(Keys.DUO.id) && o != null && p.inGameFocus()) accept(o);
     }
 
@@ -293,6 +370,40 @@ public final class Duo {
         });
     }
 
+    /** From the wheel: calls everybody around to the crew emote `id`. */
+    public static void call(String id) {
+        Platform p = Hammer.platform();
+        Config c = Hammer.config();
+        if (p == null || !Emotes.crew(id) || !Emotes.available()) return;
+        Game g = p.game();
+        if (!g.inWorld() || g.alone()) {
+            note(Lang.t("crew.alone"));
+            return;
+        }
+        List<Game.Nearby> to = around(g.x(), g.y(), g.z(), g.playersAround(CREW_RANGE + 1));
+        if (to.isEmpty()) {
+            note(Lang.t("crew.nobody"));
+            return;
+        }
+        if (c == null || c.api.isEmpty() || busy) return;
+        JsonObject body = new JsonObject();
+        body.addProperty("crew", id);
+        com.google.gson.JsonArray who = new com.google.gson.JsonArray();
+        for (Game.Nearby n : to) if (who.size() < 12) who.add(new JsonPrimitive(n.uuid()));
+        body.add("to", who);
+        call(c, body, res -> {
+            int code = res.statusCode();
+            if (code == 200) {
+                gathered(json(res.body()).get("crew") instanceof JsonObject o ? o : null, arrived);
+                note("");
+            } else if (code == 403) note(Lang.t("emotes.locked"));
+            else if (code == 404) note(Lang.t("crew.no_hammer"));
+            else if (code == 409) note(Lang.t("crew.busy"));
+            else if (code == 429) note(Lang.t("duo.slow"));
+            else note(Lang.t("duo.failed"));
+        });
+    }
+
     /** The accept key with an invite waiting: the two close enough → the website starts it for both. */
     private static void accept(Offer o) {
         Platform p = Hammer.platform();
@@ -300,7 +411,7 @@ public final class Duo {
         Game g = p.game();
         Game.Nearby from = null;
         for (Game.Nearby pl : g.playersAround(ACCEPT_RANGE + 12)) if (o.from.equals(pl.uuid())) from = pl;
-        if (!closeEnough(g.x(), g.y(), g.z(), from)) {
+        if (Emotes.crew(o.emote) ? from == null || away(g.x(), g.y(), g.z(), from) > CREW_JOIN : !closeEnough(g.x(), g.y(), g.z(), from)) {
             note(Lang.t("duo.closer", shown(o.name)));
             return;
         }
@@ -314,6 +425,7 @@ public final class Duo {
                 String emote = str(a, "emote");
                 long in = Math.max(0, Math.min(LEAD_MAX_MS, num(a, "in", 0)));
                 offer = null;
+                if (a.get("crew") instanceof JsonObject gathering) gathered(gathering, arrived);
                 if (Emotes.duo(emote)) Emotes.playDuo(new Emotes.Playing(emote, arrived + in, o.from, 1));
             } else if (res.statusCode() == 410) {
                 offer = null;
@@ -414,14 +526,19 @@ public final class Duo {
         long now = System.currentTimeMillis();
         Offer o = offer;
         Sent s = sent;
+        Crew cr = crew;
         String n = note(now);
         float y = 34;
         if (o != null && !o.over(now)) {
             String key = Hammer.platform().keyName(Keys.DUO.id);
-            card(d, sw / 2f, y, Lang.t("duo.invites", shown(o.name), Lang.t("emote." + o.emote)), Lang.t("duo.press", key), key, o.left(now), now - o.at, true);
+            boolean many = Emotes.crew(o.emote);
+            card(d, sw / 2f, y, Lang.t(many ? "crew.invites" : "duo.invites", shown(o.name), Lang.t("emote." + o.emote)), Lang.t(many ? "crew.press" : "duo.press", key), key, o.left(now), now - o.at, true, many);
             y += 46;
+        } else if (cr != null && !cr.over(now)) {
+            card(d, sw / 2f, y, Lang.t("crew.waiting", Lang.t("emote." + cr.emote), cr.joined, cr.asked), null, null, cr.left(now), now - cr.at, false, true);
+            y += 36;
         } else if (s != null && now < s.until) {
-            card(d, sw / 2f, y, Lang.t("duo.waiting", shown(s.name), Lang.t("emote." + s.emote)), null, null, s.left(now), now - s.at, false);
+            card(d, sw / 2f, y, Lang.t("duo.waiting", shown(s.name), Lang.t("emote." + s.emote)), null, null, s.left(now), now - s.at, false, false);
             y += 36;
         }
         if (!n.isEmpty()) {
@@ -437,7 +554,7 @@ public final class Duo {
     }
 
     /** One card: a line, the key to press (or none), the bar of what is left; it pops in during its first 0.3 s. */
-    private static void card(Draw d, float cx, float y, String line, String hint, String key, float left, long age, boolean invite) {
+    private static void card(Draw d, float cx, float y, String line, String hint, String key, float left, long age, boolean invite, boolean many) {
         float pop = Math.min(1, age / 300f);
         float in = 1 - (1 - pop) * (1 - pop) * (1 - pop);
         float lw = d.textWidth(line, 8.5f, Font.BOLD);
@@ -450,9 +567,10 @@ public final class Duo {
         if (invite) d.glow(cx, top + h / 2f, w * 0.6f, Draw.alpha(accent, 0.16f * in));
         d.shadow(x, top, w, h, 9, Draw.alpha(0xFF000000, 0.45f * in));
         d.panel(x, top, w, h, 9, Draw.alpha(Theme.PANEL_SOLID, 0.95f * in), Draw.alpha(Draw.mix(Theme.LINE_STRONG, accent, invite ? 0.55f : 0.25f), in));
-        // the „2” badge: a duo
+        // the „2” badge: a duo – or the crew's sign
         d.circle(x + 15, top + 13, 8, Draw.alpha(accent, 0.9f * in));
-        d.textCentered("2", x + 15, top + 13 - d.lineHeight(8, Font.BOLD) / 2f, 8, Draw.alpha(0xFF1A120B, in), Font.BOLD);
+        if (many) d.icon("crew", x + 10.5f, top + 8.5f, 9, Draw.alpha(0xFF1A120B, in));
+        else d.textCentered("2", x + 15, top + 13 - d.lineHeight(8, Font.BOLD) / 2f, 8, Draw.alpha(0xFF1A120B, in), Font.BOLD);
         d.text(line, x + 30, top + 7, 8.5f, Draw.alpha(Theme.TEXT, in), Font.BOLD);
         if (hint != null) {
             // „naciśnij [U], żeby przyjąć”: the key's real name in a little key cap

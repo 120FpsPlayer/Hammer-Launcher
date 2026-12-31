@@ -20,6 +20,8 @@ public final class SharedKeys {
      */
     private static final Keys[] MOVABLE = {
         Keys.EMOTES, Keys.MAP, Keys.WAYPOINTS, Keys.ZOOM, Keys.PHOTO, Keys.REACTIONS, Keys.FREELOOK, Keys.AUTOWALK, Keys.DUO, Keys.SESSION, Keys.TODO, Keys.CHAT, Keys.PING, Keys.CLIP,
+        Keys.MUSIC_PLAY, Keys.MUSIC_NEXT, Keys.MUSIC_PREVIOUS, Keys.MUSIC_LOUDER, Keys.MUSIC_QUIETER,
+        Keys.MEASURE, Keys.REPLAY, Keys.PLAN_UP, Keys.PLAN_DOWN,
     };
 
     private static boolean checked;

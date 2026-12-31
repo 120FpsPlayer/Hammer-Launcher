@@ -804,7 +804,7 @@ test('cosmetics and emotes on a code are worn without Hammer+ – only those, an
   for (const code of ['SKRZYDLA', 'TANIEC', 'ZLOTA', 'LUKOGNIA']) ok(await redeem('Dinnerbone', code));
   const mine = ok(await call('GET', '/api/launcher/items', { headers: mcToken('Dinnerbone') }));
   delete mine.unlocked.title; // (the earned ones – test/titles.test.js)
-  assert.deepEqual(mine.unlocked, { capes: ['gold'], wings: ['angel'], halo: [], hat: [], pet: [], trail: [], emotes: ['dance'], skies: [], sword: [], pickaxe: [], bow: ['bow_fire'], shield: [], axe: [], trident: [], entrance: [], walk: [], pose: [], spray: [], shirt: [], pants: [], shoes: [], hands: [], neck: [], face: [], back: [], aura: [] });
+  assert.deepEqual(mine.unlocked, { capes: ['gold'], wings: ['angel'], halo: [], hat: [], pet: [], trail: [], emotes: ['dance'], skies: [], sword: [], pickaxe: [], bow: ['bow_fire'], shield: [], axe: [], trident: [], rod: [], entrance: [], walk: [], pose: [], spray: [], shirt: [], pants: [], shoes: [], hands: [], neck: [], face: [], back: [], aura: [], elytra: [], boat: [], horse: [] });
   assert.equal(mine.items.find((i) => i.code === 'LUKOGNIA')?.slot ?? mine.items.find((i) => i.ref === 'bow_fire').slot, 'bow');
 
   // Worn: the wings and the gold cape it holds; a hat it does not hold is refused.
@@ -837,7 +837,7 @@ test('everything the launcher has can be on a code: titles (also the ones to ear
   const make = (code, slot, ref, more = {}) => call('POST', '/api/admin/codes/items', { who: OWNER, body: { code, name: `Z kodu ${code}`, type: 'cosmetic', slot, ref, ...more } });
   // one of every kind there is: the panel takes it, the launcher gets it with its place, Hammer Client may use it
   const kinds = Object.keys(codes.UNLOCKS);
-  assert.ok(['title', 'entrance', 'spray', 'shirt', 'pants', 'shoes', 'hands', 'neck', 'face', 'back', 'aura', 'shield', 'axe', 'trident', 'pet', 'trail'].every((kind) => kinds.includes(kind)));
+  assert.ok(['title', 'entrance', 'spray', 'shirt', 'pants', 'shoes', 'hands', 'neck', 'face', 'back', 'aura', 'shield', 'axe', 'trident', 'rod', 'elytra', 'boat', 'horse', 'pet', 'trail'].every((kind) => kinds.includes(kind)));
   for (const kind of kinds) {
     const ref = plain(kind, codes.UNLOCKS[kind]).at(-1); // (the seasons' things stand after it – no code gives one)
     const { item } = ok(await make(`RZECZ-${kind.toUpperCase()}`, kind, ref));

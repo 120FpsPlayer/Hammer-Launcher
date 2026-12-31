@@ -20,6 +20,8 @@ public final class FxHub {
         int THUNDER = 0, BLAST = 1, ORB = 2, POP = 3, DING = 4, GLASS = 5, ANVIL = 6, CRIT = 7, WHOOSH = 8, BIG_BLAST = 9, LEVEL_UP = 10;
         /** „Wejście z efektem”. */
         int MIRROR = 11, LAUNCH = 12, TWINKLE = 13, BOOM = 14, FIRE = 15, HISS = 16, SWEEP = 17, BEACON = 18;
+        /** The first of the sixteen note blocks ({@link EmoteTunes}: harp, bass, snare, hat, …). */
+        int NOTES = 19;
 
         void play(int sound, double x, double y, double z, float volume, float pitch);
     }

@@ -97,24 +97,24 @@ test('the profile: its own name, logo, rules and ticket types laid over the shop
 test('/build makes the Hammer Launcher server: its name, its mark as the icon, its own channels and roles – no shop', () => {
   assert.equal(guild.name, 'Hammer Launcher');
   assert.equal(path.basename(guild.iconSet), 'logo-launcher.png');
-  for (const key of ['verify', 'rules', 'welcome', 'information', 'announcements', 'roles', 'launcher', 'updates', 'news', 'plus', 'offers', 'faq', 'status', 'hammershop', 'partnerships', 'partnersForum', 'media', 'streamersForum', 'mediaVideos', 'tickets', 'bugs', 'suggestions', 'chat', 'giveaways', 'leaderboard', 'boosters', 'statMembers', 'statVersion', 'statDownloads', 'ticketLogs', 'backups']) {
+  for (const key of ['verify', 'rules', 'welcome', 'information', 'announcements', 'roles', 'launcher', 'updates', 'news', 'plus', 'offers', 'events', 'lfg', 'voiceCreate', 'faq', 'status', 'hammershop', 'partnerships', 'partnersForum', 'media', 'streamersForum', 'mediaVideos', 'tickets', 'bugs', 'suggestions', 'chat', 'giveaways', 'leaderboard', 'boosters', 'statMembers', 'statVersion', 'statDownloads', 'ticketLogs', 'backups']) {
     assert.ok(channel(key), `#${key}`);
   }
   for (const key of ['shop', 'howToBuy', 'payments', 'restocks', 'vouches', 'proofs', 'sales', 'statShop', 'statVouches', 'roadmap', 'servers', 'streamers']) assert.equal(db.channelId(guild.id, key), null, `no #${key}`);
-  assert.equal(CATEGORIES.reduce((n, c) => n + c.channels.length, 0), 39); // + 🤝 partnerzy and 🎥 streamerzy (forums), 📋 o-partnerstwach, 📶 status, 🔥 oferty-dnia, 🎬 zostań-media, 📹 filmy-media (🕹️ Gra teraz, 🗺️ plany, 🎮 serwery and 🎬 o-streamerach are gone)
+  assert.equal(CATEGORIES.reduce((n, c) => n + c.channels.length, 0), 42); // + 📅 wydarzenia, 🎮 szukam-ekipy, ➕ Stwórz pokój, 🤝 partnerzy and 🎥 streamerzy (forums), 📋 o-partnerstwach, 📶 status, 🔥 oferty-dnia, 🎬 zostań-media, 📹 filmy-media (🕹️ Gra teraz, 🗺️ plany, 🎮 serwery and 🎬 o-streamerach are gone)
   // No #zrzuty-ekranu; the download channel has the 📥 tray; #czat is for talking – no bot cards there.
   assert.equal(db.channelId(guild.id, 'screenshots'), null, 'no #zrzuty-ekranu');
   assert.match(channel('launcher').name, /📥/);
   assert.match(channel('statDownloads').name, /^📥/);
   assert.equal(channel('chat').messageList.length, 0, 'no cards in #czat');
-  assert.deepEqual(CATEGORIES.map((c) => c.key), ['catStats', 'catWelcome', 'catLauncher', 'catPartner', 'catSupport', 'catCommunity', 'catMedia', 'catPartnerships', 'catStaff', 'catLogs', 'catTickets', 'catClosed']);
+  assert.deepEqual(CATEGORIES.map((c) => c.key), ['catStats', 'catWelcome', 'catLauncher', 'catPartner', 'catSupport', 'catCommunity', 'catMedia', 'catPartnerships', 'catVoice', 'catStaff', 'catLogs', 'catTickets', 'catClosed']);
 
   const names = guild.roles.cache.map((r) => r.name);
   for (const name of ['🔨 Hammer Launcher', '👑 CEO', '💻 Developer', '🧪 Tester', '✅ Członek', '🚀 Aktualizacje']) assert.ok(names.includes(name), name);
   for (const name of ['🔨 HammerShop', '💼 Sprzedawca', '🛍️ Klient', '🧡 Stały Klient', '📦 Dostawy']) assert.ok(!names.includes(name), `no ${name}`);
   // A small team: the bot, CEO, Co-CEO, Developer and Support – then Tester, Hammer+, Boty, Członek and the pings.
   for (const name of ['🔥 Manager', '🛡️ Administrator', '⚔️ Moderator', '🌱 Stażysta']) assert.ok(!names.includes(name), `no ${name}`);
-  assert.deepEqual(ROLES.filter((r) => !r.separator).map((r) => r.name), ['🔨 Hammer Launcher', '👑 CEO', '🔱 Co-CEO', '💻 Developer', '🎧 Support', '🚀 Booster', '🧪 Tester', '🤝 Partner', '🎬 Streamer / Media', '💼 Współpraca', '💎 Hammer+', '🤖 Boty', '✅ Członek', '📢 Ogłoszenia', '🚀 Aktualizacje', '🎉 Ping giveaway', '🤝 Ping partnerski', '🛒 Ping sklep']);
+  assert.deepEqual(ROLES.filter((r) => !r.separator).map((r) => r.name), ['🔨 Hammer Launcher', '👑 CEO', '🔱 Co-CEO', '💻 Developer', '🎧 Support', '🚀 Booster', '🧪 Tester', '🤝 Partner', '🎬 Streamer / Media', '💼 Współpraca', '💎 Hammer+', '🤖 Boty', '✅ Członek', '📢 Ogłoszenia', '🚀 Aktualizacje', '🎉 Ping giveaway', '🤝 Ping partnerski', '🛒 Ping sklep', '📅 Ping wydarzenia']);
   assert.equal(ROLES[0].key, 'brand');
   // A developer is one of the bot's admins.
   const dev = guild.addMember('300000000000000001', [db.roleId(guild.id, 'developer')]);

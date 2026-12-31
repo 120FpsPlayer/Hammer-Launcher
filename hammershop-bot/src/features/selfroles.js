@@ -21,6 +21,8 @@ const SELF_ROLES = [
   ...(profile.launcher ? [{ key: 'pingPartners', label: 'Ping partnerski', icon: 'group', description: 'nowy partner albo streamer i bump jego posta', where: 'w jego poście' }] : []),
   // …and the Sklep: one ping a day at 12:00 on #🔥 oferty-dnia (src/features/offersping.js).
   ...(profile.launcher ? [{ key: 'pingShop', label: 'Ping sklep', icon: 'cart', description: 'codziennie o 12:00 – oferty dnia w Sklepie', channel: 'offers' }] : []),
+  // …and what goes on: a mission for młotki, a new season, an event – when it starts (src/features/events.js).
+  ...(profile.launcher ? [{ key: 'pingEvents', label: 'Ping wydarzenia', icon: 'calendar', description: 'misje za młotki, nowy sezon i wydarzenia – gdy się zaczynają', channel: 'events' }] : []),
 ];
 
 /** The notification roles this server really has. */
@@ -292,6 +294,7 @@ const ASK = Object.freeze({
   pingRestocks: { question: 'Czy chcesz dostawać powiadomienia o nowych produktach i dostawach?', detail: 'Pingniemy Cię przy nowych produktach i dostawach.' },
   pingPartners: { question: 'Czy chcesz dostawać ping o naszych partnerach i streamerach?', detail: 'Pingniemy Cię, gdy dołączy do nas nowy partner albo streamer – i czasem, gdy podbijemy jego post.' },
   pingShop: { question: 'Czy chcesz dostawać ping o ofertach dnia w Sklepie?', detail: 'Raz dziennie o 12:00 – Okazja dnia i oferty w Sklepie.' },
+  pingEvents: { question: 'Czy chcesz dostawać ping o wydarzeniach?', detail: 'Pingniemy Cię, gdy zaczyna się misja za młotki (najwyżej raz dziennie), nowy sezon albo wydarzenie.' },
 });
 
 /** The notification role a question is about. → its SELF_ROLES entry or null */
@@ -358,15 +361,17 @@ async function handleDmAsk(interaction, action, [guildId, key] = []) {
 hooks.route(DM_SCOPE, { select: handleDmPick, button: handleDmAsk, dm: true });
 
 /**
- * A notification role on a server built before it existed (🤝 Ping partnerski, 🛒 Ping sklep): made the moment the bot
+ * A notification role on a server built before it existed (🤝 Ping partnerski, 🛒 Ping sklep, 📅 Ping wydarzenia): made the moment the bot
  * starts (the layout has it, so /zbuduj makes it too). Only where the layout has it (the launcher's server). → the
  * role and whether it was new, or null.
  */
 const PARTNER_PING = 'pingPartners';
 const SHOP_PING = 'pingShop';
+const EVENTS_PING = 'pingEvents';
 const LATER_PINGS = Object.freeze({
   [PARTNER_PING]: { log: '🤝 Ping partnerski', reason: 'Rola do pingów o partnerach (zamiast @everyone)', made: 'pingi o partnerach idą już tylko do osób, które ją wybiorą' },
   [SHOP_PING]: { log: '🛒 Ping sklep', reason: 'Rola do pingu o ofertach dnia (zamiast @everyone)', made: 'ping o ofertach dnia idzie tylko do osób, które ją wybiorą' },
+  [EVENTS_PING]: { log: '📅 Ping wydarzenia', reason: 'Rola do pingów o wydarzeniach (zamiast @everyone)', made: 'pingi o misjach, sezonie i wydarzeniach idą tylko do osób, które ją wybiorą' },
 });
 async function ensurePingRole(guild, key) {
   const about = LATER_PINGS[key];
@@ -469,6 +474,6 @@ hooks.on('ready', (client) => {
 });
 
 module.exports = {
-  SELF_ROLES, PARTNER_PING, SHOP_PING, DM_SCOPE, OWN_LIST, ASK, available, pingLine, rolesPanels, handleButton, pickerRow, handlePick, dmPanel, sendPickerDm, handleDmPick, askPanel, handleDmAsk,
+  SELF_ROLES, PARTNER_PING, SHOP_PING, EVENTS_PING, DM_SCOPE, OWN_LIST, ASK, available, pingLine, rolesPanels, handleButton, pickerRow, handlePick, dmPanel, sendPickerDm, handleDmPick, askPanel, handleDmAsk,
   ensurePartnerPing, ensurePingRoles, renameOldPings,
 };

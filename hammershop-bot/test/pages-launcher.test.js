@@ -40,6 +40,7 @@ const SITE = [
   ['/funkcje', 'Funkcje – Hammer Launcher', /Wszystko do grania/],
   ['/hammer-plus', 'Hammer+ – Hammer Launcher', /Launcher po Twojemu/],
   ['/mlotki', 'Młotki – Sklep w launcherze – Hammer Launcher', /Młotki <span class="mlotek detailed"/],
+  ['/sezon', /^Sezon \d+ · .+ – Hammer Launcher$/, /Sezon \d/],
   ['/polecaj', 'Zaproś znajomego – Hammer Launcher', /\+1 dzień Hammer\+/],
   ['/aktualnosci', 'Aktualności – Hammer Launcher', /Aktualności/],
   ['/ranking', 'Ranking FPS – Hammer Launcher', /Ranking FPS/],
@@ -143,13 +144,14 @@ test('every page answers with its own title, description and address – and mar
     assert.match(res.headers.get('content-type'), /text\/html/, address);
     assert.match(res.headers.get('content-security-policy'), /script-src 'self'; style-src 'self'/, address);
     assert.equal(res.headers.get('x-robots-tag'), null, address);
-    assert.equal(/<title>([^<]*)<\/title>/.exec(html)[1], title, address);
-    titles.add(title);
+    if (title instanceof RegExp) assert.match(/<title>([^<]*)<\/title>/.exec(html)[1], title, address);
+    else assert.equal(/<title>([^<]*)<\/title>/.exec(html)[1], title, address);
+    titles.add(String(title));
     descriptions.add(/<meta name="description" content="([^"]+)">/.exec(html)[1]);
     assert.ok(html.includes(`<link rel="canonical" href="${base}${address}">`), `${address}: canonical`);
     assert.ok(html.includes(`<meta property="og:url" content="${base}${address}">`), `${address}: og:url`);
     assert.match(html, /<meta property="og:title" content="[^"]+">/, address);
-    assert.match(html, new RegExp(`<meta property="og:image" content="${base}/assets/_v/[0-9a-f]{8}/launcher/og\\.jpg">`), address);
+    assert.match(html, new RegExp(`<meta property="og:image" content="${base}/assets/_v/[0-9a-f]{8}/launcher/${address === '/sezon' ? 'hala-\\d(?:-start)?' : 'og'}\\.jpg">`), address); // (a season has its own picture – season-page.test.js)
     // One <h1>, the page's own; nothing of the sources' markers is left; no inline script or style (the CSP forbids them).
     assert.equal(html.match(/<h1[ >]/g).length, 1, address);
     assert.match(/<h1[^>]*>([\s\S]*?)<\/h1>/.exec(html)[1], h1, address);
@@ -286,7 +288,7 @@ test('Funkcje is one page with three parts: the switcher and the parts are in th
   assert.match(css, /html\[data-part\] \.part \{ display: none;/);
   for (const part of ['launcher', 'hammer-client', 'wyglad']) assert.ok(css.includes(`html[data-part="${part}"] #${part}`), part);
   // The menu: one item for all three parts; the footer and the start page lead straight to a part.
-  assert.match(html, /<nav class="nav"[^>]*>[\s\S]*?<a href="\/funkcje" aria-current="page">Funkcje<\/a>\s*<a href="\/hammer-plus">Hammer\+<\/a>\s*<a href="\/polecaj">Polecaj<\/a>\s*<a href="\/partnerzy">Partnerzy<\/a>\s*<a href="\/aktualnosci">Aktualności<\/a>\s*<a href="\/pomoc">Pomoc<\/a>\s*<a href="\/kontakt">Kontakt<\/a>/);
+  assert.match(html, /<nav class="nav"[^>]*>[\s\S]*?<a href="\/funkcje" aria-current="page">Funkcje<\/a>\s*<a href="\/hammer-plus">Hammer\+<\/a>\s*<a href="\/sezon">Sezon<\/a>\s*<a href="\/polecaj">Polecaj<\/a>\s*<a href="\/partnerzy">Partnerzy<\/a>\s*<a href="\/aktualnosci">Aktualności<\/a>\s*<a href="\/pomoc">Pomoc<\/a>\s*<a href="\/kontakt">Kontakt<\/a>/);
   assert.doesNotMatch(html, /href="\/(hammer-client|wyglad)"/);
   assert.match(html, /<a href="\/funkcje#hammer-client">Hammer Client<\/a>\s*<a href="\/funkcje#wyglad">Wygląd<\/a>/);
   const start = (await call('GET', '/')).body;
@@ -419,7 +421,8 @@ test('the real pages in a browser: the menu, old #links, „Twoje kody” withou
           await tab.locator(`footer a[href="${address}"]`).first().click();
         }
         await tab.waitForURL(base + address);
-        assert.equal(await tab.title(), title);
+        const said = await tab.title();
+        assert.ok(title instanceof RegExp ? title.test(said) : said === title, `${address}: ${said}`);
         assert.equal(await fits(), true, `${address} at ${w}: no sideways scrolling`);
         assert.equal(await tab.locator('h1').count(), 1, address);
         if (w >= 1240) assert.equal(await tab.evaluate(() => new Set([...document.querySelectorAll('#nav a')].filter((a) => a.offsetParent).map((a) => a.getBoundingClientRect().top)).size), 1, 'the menu stays on one line');

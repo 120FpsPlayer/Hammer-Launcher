@@ -24,6 +24,8 @@ public final class EmoteEffects {
     private static final int[] MAGIC = {0xB45CFF, 0xFFD84A, 0x6AE8FF};
     /** The breaths of the one who meditates: when he leaves the ground, twice in the air, and when he is back. */
     private static final float[] BREATHS = {0.6f, 1.9f, 3.2f, 4.45f};
+    /** Particles of something solid – they stay beside a light show. */
+    private static final java.util.Set<String> MATTER = java.util.Set.of("poof", "crit", "lava", "falling_water", "splash", "bubble_pop");
     /** Model pixels to a block, as the game draws a player (15/16 of the model's size). */
     private static final double PIXELS = 16 / 0.9375;
 
@@ -32,9 +34,22 @@ public final class EmoteEffects {
 
     /** The prop an emote holds (the id of a cosmetics.json item of the slot "prop"), or null. */
     public static String prop(String emote) {
+        return prop(emote, 0);
+    }
+
+    /** … in an emote played together: `role` is the place in the group – a band has another instrument for everybody. */
+    public static String prop(String emote, int role) {
         if (emote == null) return null;
         return switch (emote) {
             case "guitar" -> "guitar";
+            case "trumpet" -> "trumpet";
+            case "dance" -> "discoball";
+            case "breakdance" -> "blaster";
+            case "cheer" -> "pompoms";
+            case "floss" -> "glowsticks";
+            case "drums" -> "drumkit";
+            case "teamband" -> BandEmotes.BAND[Math.floorMod(role, BandEmotes.BAND.length)];
+            case "teamcamp" -> BandEmotes.CAMP[Math.floorMod(role, BandEmotes.CAMP.length)];
             case "boxing" -> "gloves";
             case "s1forging" -> "s1anvil";
             case "dj" -> "djdesk";
@@ -51,8 +66,12 @@ public final class EmoteEffects {
      * whoever wears no shoes of their own; null for nothing.
      */
     public static Cosmetics.Item propItem(String emote, Cosmetics.Look look) {
+        return propItem(emote, 0, look);
+    }
+
+    public static Cosmetics.Item propItem(String emote, int role, Cosmetics.Look look) {
         if ("s2skate".equals(emote)) return look != null && look.worn(Cosmetics.SHOES) != null ? null : Cosmetics.item(Cosmetics.SHOES, "s2skates");
-        return Cosmetics.item(prop(emote));
+        return Cosmetics.item(prop(emote, role));
     }
 
     /**
@@ -87,11 +106,27 @@ public final class EmoteEffects {
      * comes from the inviter's side only, half-way between them, so it is never doubled.
      */
     public static void tick(String emote, float t, int role, double x, double y, double z, float yaw, double apart, Random rnd, Trails.Spawner out) {
+        tick(emote, t, role, 2, x, y, z, yaw, apart, rnd, out);
+    }
+
+    /** … and for a crew of `count` ({@link Emotes#CREW}): `yaw` looks to the middle of the group, `apart` is twice the way there. */
+    public static void tick(String emote, float t, int role, int count, double x, double y, double z, float yaw, double apart, Random rnd, Trails.Spawner out) {
         if (emote == null || out == null || t < 0 || t > Emotes.length(emote) / 1000f) return;
+        if (EmoteShow.seen()) {
+            // the light show draws what these specks once stood for: only smoke, chips and drops are left of them
+            Trails.Spawner all = out;
+            out = (type, px, py, pz, color, size, vx, vy, vz) -> {
+                if (MATTER.contains(type)) all.spawn(type, px, py, pz, color, size, vx, vy, vz);
+            };
+        }
         Frame f = new Frame(x, y, z, yaw);
         int tick = Math.round(t / TICK);
         if (Emotes.duo(emote)) {
             duo(emote, t, tick, role, f, Math.max(0.6, Math.min(4, apart)), rnd, out);
+            return;
+        }
+        if (Emotes.crew(emote)) {
+            crew(emote, t, tick, role, count, f, Math.max(0.3, Math.min(3, apart / 2)), rnd, out);
             return;
         }
         switch (emote) {
@@ -605,6 +640,46 @@ public final class EmoteEffects {
 
     private static void sound(int sound, double x, double y, double z, float volume, float pitch) {
         if (FxHub.sounds != null) FxHub.sounds.play(sound, x, y, z, volume, pitch);
+    }
+
+    /** A crew's: what belongs to all of them comes out of the middle, from who called it only. */
+    private static void crew(String emote, float t, int tick, int role, int count, Frame f, double mid, Random rnd, Trails.Spawner out) {
+        boolean first = role == 0;
+        switch (emote) {
+            case "teamhands" -> {
+                for (float p : CrewEmotes.PUMPS) if (first && at(t, p)) f.burst(out, "crit", 6, mid, 0, 0.12, 1.0, 0.14, 0.05);
+                if (first && at(t, CrewEmotes.THROW)) {
+                    for (int i = 0; i < 26; i++) {
+                        double a = i * Math.PI * 2 / 13, s = 0.05 + rnd.nextDouble() * 0.12;
+                        f.put(out, "firework", mid, 0, 1.7 + rnd.nextDouble() * 0.5, CONFETTI[i % CONFETTI.length], 1f, Math.cos(a) * s, 0.12 + rnd.nextDouble() * 0.16, Math.sin(a) * s);
+                    }
+                }
+                if (at(t, CrewEmotes.THROW)) f.burst(out, "electric_spark", 6, 0.2, 2.1, 0.08, 0.06);
+            }
+            case "teamwave" -> {
+                for (int r = 0; r < CrewEmotes.WAVE_ROUNDS; r++) {
+                    if (!at(t, CrewEmotes.up(role, count, r))) continue;
+                    for (int i = 0; i < 7; i++) f.put(out, "dust", (rnd.nextDouble() - 0.5) * 0.7, (rnd.nextDouble() - 0.5) * 0.9, 2.1 + rnd.nextDouble() * 0.5, DISCO[(role * 2 + i) % DISCO.length], 1.2f, 0, 0.05, 0);
+                    f.put(out, "firework", 0, 0, 2.3, CONFETTI[role % CONFETTI.length], 1f, 0, 0.08, 0);
+                }
+            }
+            case "teamdance" -> {
+                float b = CrewEmotes.beat(t), before = CrewEmotes.beat(t - TICK);
+                if (b < CrewEmotes.DANCE_BEATS && Math.floor(b) != Math.floor(before) && (int) b % Math.max(1, count) == role) f.note(out, (rnd.nextDouble() - 0.5) * 0.5, (rnd.nextDouble() - 0.5) * 0.6, 2.2 + rnd.nextDouble() * 0.2, rnd.nextInt(24) / 24.0);
+                if (first && b > 0 && b < CrewEmotes.DANCE_BEATS && tick % 3 == 0) {
+                    double a = b * Math.PI / 4;
+                    f.put(out, "dust", mid + Math.cos(a) * mid * 0.6, Math.sin(a) * mid * 0.6, 0.15, DISCO[tick / 3 % DISCO.length], 1.3f, 0, 0.02, 0);
+                }
+                if (first && at(t, CrewEmotes.DANCE_END)) {
+                    for (int i = 0; i < 22; i++) {
+                        double a = i * Math.PI * 2 / 11;
+                        f.put(out, "firework", mid, 0, 1.4, CONFETTI[i % CONFETTI.length], 1f, Math.cos(a) * 0.12, 0.14 + rnd.nextDouble() * 0.14, Math.sin(a) * 0.12);
+                    }
+                }
+            }
+            default -> {
+            }
+        }
     }
 
     private static void duo(String emote, float t, int tick, int role, Frame f, double apart, Random rnd, Trails.Spawner out) {

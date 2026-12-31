@@ -193,7 +193,7 @@ test('the catalogue matches what the launcher API and Hammer Client know', () =>
   // every thing the shop sells is something the look check accepts – and nothing Hammer+ has is missing
   for (const slot of ['wings', 'hat', 'pet', 'trail']) assert.deepEqual(shop.BUILT_IN.filter((e) => e.kind === slot).map((e) => e.id), launcher.COSMETICS[slot], slot);
   assert.deepEqual(shop.BUILT_IN.filter((e) => e.kind === 'halo').map((e) => e.id), launcher.COSMETICS.haloStyle);
-  assert.deepEqual(shop.BUILT_IN.filter((e) => e.kind === 'emote').map((e) => e.id).sort(), [...launcher.EMOTES.filter((e) => !launcher.FREE_EMOTES.includes(e)), ...launcher.DUO_EMOTES.filter((e) => !launcher.FREE_DUO_EMOTES.includes(e))].sort());
+  assert.deepEqual(shop.BUILT_IN.filter((e) => e.kind === 'emote').map((e) => e.id).sort(), [...launcher.EMOTES.filter((e) => !launcher.FREE_EMOTES.includes(e)), ...launcher.DUO_EMOTES.filter((e) => !launcher.FREE_DUO_EMOTES.includes(e)), ...codes.CREW_EMOTES].sort());
   assert.deepEqual(shop.BUILT_IN.filter((e) => e.kind === 'cape' && e.priceKind !== 'capeMaker').map((e) => e.id).sort(), [...launcher.CAPES, ...Object.keys(launcher.MOVING_CAPES)].filter((c) => !launcher.FREE_CAPES.includes(c)).sort());
   assert.deepEqual(shop.MOVING_CAPES, Object.keys(launcher.MOVING_CAPES));
   // the item skins: all of Hammer Client's (itemskins.json), one price kind for every slot
@@ -458,7 +458,7 @@ test('the panel: packs, prices, the gift and „Daj młotki” – the owner onl
   const seen = ok(await call('GET', '/api/admin/shop', { who: ADMIN }));
   assert.equal(seen.canEdit, false);
   const first = ok(await call('GET', '/api/admin/shop', { who: OWNER }));
-  assert.deepEqual([first.canEdit, first.standardPacks, first.daily, first.deal, first.kinds.length, first.things.length], [true, true, 10, 30, 23, shop.FOR_SALE.length]);
+  assert.deepEqual([first.canEdit, first.standardPacks, first.daily, first.deal, first.kinds.length, first.things.length], [true, true, 10, 30, 26, shop.FOR_SALE.length]);
   assert.ok(!first.things.some((x) => x.key.startsWith('sky/')), 'skies are not in the price list');
   assert.ok(first.stats.wallets >= 4 && first.stats.spent >= 700 && first.top.length && first.recent.length);
 
@@ -472,7 +472,7 @@ test('the panel: packs, prices, the gift and „Daj młotki” – the owner onl
   assert.equal(ok(await call('PUT', '/api/admin/shop/packs', { who: OWNER, body: { packs: [] } })).packs.length, 3);
 
   // prices by kind, one thing's own price, a thing off the shelf, the gift, the deal off
-  refused(await call('PUT', '/api/admin/shop/settings', { who: OWNER, body: { kinds: { boat: 5 } } }), 400, /Nieznany rodzaj/);
+  refused(await call('PUT', '/api/admin/shop/settings', { who: OWNER, body: { kinds: { car: 5 } } }), 400, /Nieznany rodzaj/);
   refused(await call('PUT', '/api/admin/shop/settings', { who: OWNER, body: { daily: 5000 } }), 400, /od 0 do 1000/);
   const saved = ok(await call('PUT', '/api/admin/shop/settings', { who: OWNER, body: { daily: 25, deal: 0, kinds: { pet: 900 }, items: { 'pet/bee': 450, 'hat/santa': 0 } } }));
   assert.deepEqual([saved.daily, saved.deal, saved.today, saved.kinds.find((k) => k.id === 'pet').price], [25, 0, null, 900]);
@@ -530,7 +530,7 @@ test('Hammer AI: młotki for a player as a card, the shop in the panel state', (
   const state = agentActions.panelState(ctx).sklep;
   assert.deepEqual(state.paczki_mlotkow.map((p) => [p.mlotki, p.cena]), [[1000, 10], [2500, 22], [5000, 40]]);
   assert.equal(state.mlotki_dziennie_z_hammer_plus, 10);
-  assert.match(state.ceny_standardowe, /Skrzydła 700, .*Tytuł nad nickiem 200, Wejście z efektem 450, Chód 400, Poza 300, Graffiti 200/);
+  assert.match(state.ceny_standardowe, /200: Tytuł nad nickiem, Graffiti .*300: .*Poza.*400: .*Chód.*450: .*Wejście z efektem.*500: .*Elytra, Na łódkę, Na konia.*700: Skrzydła/);
   assert.match(state.ceny_rzeczy, /dzial_panelu "sklep"/, 'stan_panelu stays short – the whole price list is one area away');
   assert.equal(typeof state.okazja_dnia.wybrana_recznie, 'boolean');
   // own prices are listed in the short state, a thing without one is not

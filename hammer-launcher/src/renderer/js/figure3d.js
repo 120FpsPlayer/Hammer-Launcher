@@ -49,7 +49,7 @@
   const TICK = 50;
   /** The most pixels one figure is drawn with. */
   const MOST = 1_500_000;
-  const ITEM_SLOTS = ['sword', 'pickaxe', 'axe', 'bow', 'shield', 'trident'];
+  const ITEM_SLOTS = ['sword', 'pickaxe', 'axe', 'bow', 'shield', 'trident', 'rod'];
   /** What lies under comes first, as in the game (core/Cosmetics WORN_SLOTS, then wings, hat, halo). */
   const ORDER = ['pants', 'shoes', 'shirt', 'hands', 'neck', 'face', 'back', 'aura', 'wings', 'hat', 'halo'];
   /**
@@ -59,6 +59,8 @@
    * together stand this many steps nearer to us, far too little to see. The same table as the mod's Cosmetics.LAYER.
    */
   const LAYER = { pants: 1, shoes: 2, shirt: 3, hands: 4, neck: 4, back: 5, wings: 6, face: 1, hat: 2, halo: 3 };
+  /** The elytra lies on the back in the place of these three – so it is only on the figure when it is asked for (look.elytra), and they are not then. */
+  const UNDER_ELYTRA = ['cape', 'wings', 'back'];
   const LAYER_STEP = 0.00012; // of the depth from the nearest to the furthest: a fiftieth of a pixel of the skin
 
   /* ───────────── the mod's models and pictures ───────────── */
@@ -339,6 +341,15 @@
     out[0] = out[1] = out[2] = out[3] = out[4] = out[5] = 0;
     out[6] = out[7] = 1;
     switch (p.anim) {
+      case 'elytraL': case 'elytraR': {
+        // folded on the back as in the game, then slowly spread, so that both can be seen
+        const s = p.anim === 'elytraL' ? 1 : -1;
+        const w = 0.5 - 0.5 * Math.cos((t * TAU) / 130 + 0.9);
+        out[3] = 0.262 + 0.1 * w;
+        out[4] = s * 0.09 * w;
+        out[5] = -s * (0.262 + 0.82 * w * w * (3 - 2 * w));
+        return;
+      }
       case 'flapL': case 'flapR': case 'foldL': case 'foldR': {
         const w = item.wing;
         const left = p.anim.endsWith('L');
@@ -610,9 +621,10 @@
     axe: { low: [[3.6, 3.6], [0.2, 0.34, 0.12]], high: [[2.2, 2.2], [0.5, 0.28, 0.1]] },
     bow: { low: [[5.1, 10.9], [-0.7, Math.PI - 0.36, 0.1]] }, // (the string towards the archer)
     trident: { low: [[0, -4, 0], [-0.14, 0.5, 0.06]] },
+    rod: { low: [[3.4, 3.4], [0.3, 0.34, 0.12]], high: [[2.3, 2.3], [0.5, 0.28, 0.1]] },
   };
   /** The item alone, up close (mount near): turned in its own plane so that the engraved words lie nearly level – and which way round. */
-  const CLOSE = { sword: -0.68, pickaxe: -0.68, axe: -0.68, bow: -0.68, trident: 1.66, shield: 0 };
+  const CLOSE = { sword: -0.68, pickaxe: -0.68, axe: -0.68, bow: -0.68, trident: 1.66, rod: -0.68, shield: 0 };
 
   /* ───────────── the item in the hand ───────────── */
 
@@ -984,11 +996,11 @@
 
   /* ───────────── what a figure wears, ready to draw ───────────── */
 
-  const wornIds = (look) => ORDER.filter((slot) => look?.[slot]).map((slot) => [slot, look[slot]]);
+  const wornIds = (look) => [...ORDER.filter((slot) => look?.[slot] && !(look.elytra && UNDER_ELYTRA.includes(slot))), ...(look?.elytra ? ['elytra'] : [])].map((slot) => [slot, look[slot]]);
   /** Which item the hand holds: the one asked for (look.hold), else the first that is worn (a shield goes to the other arm). */
   function heldIds(look) {
     const has = (slot) => (look?.[slot] ? look[slot] : null);
-    const main = look?.hold && look.hold !== 'shield' && has(look.hold) ? look.hold : look?.hold === 'shield' ? null : ['sword', 'trident', 'axe', 'pickaxe', 'bow'].find(has);
+    const main = look?.hold && look.hold !== 'shield' && has(look.hold) ? look.hold : look?.hold === 'shield' ? null : ['sword', 'trident', 'axe', 'pickaxe', 'bow', 'rod'].find(has);
     return { main: main ? [main, look[main]] : null, off: has('shield') && (!look.hold || look.hold === 'shield') ? ['shield', look.shield] : null };
   }
   /**
@@ -1016,7 +1028,7 @@
       return { slot: pair[0], item, pic: inColor(await picOf(`i/${item.id}`), `i/${item.id}`, f?.color), glowPic: item.glowPic ? inColor(item.glowPic, `i/${item.id}_glow`, f?.color) : null, forge: f };
     };
     const capeOf = async () => {
-      const c = typeof look?.cape === 'string' ? { id: look.cape } : look?.cape;
+      const c = look?.elytra ? null : typeof look?.cape === 'string' ? { id: look.cape } : look?.cape;
       if (!c || (!c.id && !c.src)) return null;
       const known = c.id && window.HS_FIGURE.capes?.[c.id];
       const key = known ? `cape/${c.id}` : `cape/src:${c.src}`;

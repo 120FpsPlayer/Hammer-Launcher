@@ -61,7 +61,8 @@
     { id: 'clothes', icon: '👕', name: 'Ubrania', kinds: ['shirt', 'pants', 'shoes', 'hands'] },
     { id: 'extras', icon: '🎩', name: 'Dodatki', kinds: ['wings', 'hat', 'pet', 'face', 'neck', 'back'] },
     { id: 'glow', icon: '✨', name: 'Poświata', kinds: ['halo', 'aura', 'trail'] },
-    { id: 'items', icon: '🗡️', name: 'Skórki przedmiotów', kinds: ['sword', 'pickaxe', 'bow', 'shield', 'axe', 'trident'] },
+    { id: 'items', icon: '🗡️', name: 'Skórki przedmiotów', kinds: ['sword', 'pickaxe', 'bow', 'shield', 'axe', 'trident', 'rod'] },
+    { id: 'travel', icon: '🐎', name: 'W drodze', kinds: ['elytra', 'boat', 'horse'] },
     { id: 'emote', icon: '💃', name: 'Emotki', kinds: ['emote'] },
     { id: 'other', icon: '🎁', name: 'Inne', kinds: [] }, // a kind added later, until it gets its shelf
     { id: 'item', icon: '🎁', name: 'Przedmioty na kod', kinds: ['item'] },
@@ -425,7 +426,7 @@
   // shows up here within seconds: a short note, the list on the Pulpit, and the open tab it touched loads again ──
   function hereOr(tab, other) { return tabOf(tab) ? tab : other; }
   var SOURCE_LABEL = { panel: 'Panel', agent: 'Hammer AI', claude: 'Claude Code', bot: 'Bot' };
-  var AREA_TAB = { things: hereOr('daj', 'przedmioty'), seasons: 'sezony', codes: 'kody', shop: 'sklep', offers: hereOr('oferty', 'plus'), orders: 'zamowienia', discord: 'pulpit', news: 'aktualnosci', alert: 'komunikat', season: 'motyw', releases: 'wersje', plus: 'plus', announcements: 'ogloszenia', messages: 'wiadomosci', partners: 'partnerstwa', media: 'media', featured: 'serwery', community: 'spolecznosc', contests: 'konkursy', votes: 'glosowanie', stats: 'pulpit', premiere: 'pulpit', bot: 'pulpit', tasks: 'pulpit' };
+  var AREA_TAB = { things: hereOr('daj', 'przedmioty'), seasons: 'sezony', events: 'wydarzenia', codes: 'kody', shop: 'sklep', offers: hereOr('oferty', 'plus'), orders: 'zamowienia', discord: 'pulpit', news: 'aktualnosci', alert: 'komunikat', season: 'motyw', releases: 'wersje', plus: 'plus', announcements: 'ogloszenia', messages: 'wiadomosci', partners: 'partnerstwa', media: 'media', featured: 'serwery', community: 'spolecznosc', contests: 'konkursy', votes: 'glosowanie', stats: 'pulpit', premiere: 'pulpit', bot: 'pulpit', tasks: 'pulpit' };
   // Where a line that lives in Hammer AI leads (the owner's page, Hammer Launcher's site): its part of /agent.
   var AREA_AGENT = { tasks: 'claude', bot: 'bot', pings: 'panel' };
   /** Hammer AI is there for this person: the owner, on Hammer Launcher's site. */
@@ -3627,7 +3628,7 @@
     if (!$('tab-sklep')) return;
     var shop = { data: null };
     var pl = function (n) { return Number(n).toLocaleString('pl-PL'); };
-    var WHY = { pack: 'paczka (karta)', daily: 'prezent z Hammer+', buy: 'zakup w sklepie', gift: 'od właściciela', taken: 'korekta', creator: 'kod twórcy', support: 'wsparcie twórcy', season: 'nagroda z sezonu', reforge: 'przekuwanie', present: 'prezent dla znajomego' }; // (= MOVE_WHY in src/web/admin.js)
+    var WHY = { pack: 'paczka (karta)', daily: 'prezent z Hammer+', buy: 'zakup w sklepie', gift: 'od właściciela', taken: 'korekta', creator: 'kod twórcy', support: 'wsparcie twórcy', season: 'nagroda z sezonu', reforge: 'przekuwanie', present: 'prezent dla znajomego', event: 'nagroda za misję' }; // (= MOVE_WHY in src/web/admin.js)
     function ledgerRow(l, withNick) {
       return el('tr', {}, [
         el('td', { class: 'nowrap muted small', text: when(l.at) }),
@@ -3731,11 +3732,12 @@
       { id: 'extras', icon: '🎩', name: 'Dodatki', kinds: ['wings', 'hat', 'face', 'neck', 'back', 'pet'] },
       { id: 'cape', icon: '🧣', name: 'Peleryny', kinds: ['cape', 'capeMoving', 'capeMaker'] },
       { id: 'glow', icon: '✨', name: 'Poświata', kinds: ['halo', 'aura', 'trail'] },
-      { id: 'items', icon: '🗡️', name: 'Przedmioty', kinds: ['sword', 'pickaxe', 'axe', 'bow', 'shield', 'trident'] },
+      { id: 'items', icon: '🗡️', name: 'Przedmioty', kinds: ['sword', 'pickaxe', 'axe', 'bow', 'shield', 'trident', 'rod'] },
+      { id: 'travel', icon: '🐎', name: 'W drodze', kinds: ['elytra', 'boat', 'horse'] },
       { id: 'style', icon: '💃', name: 'Emotki i styl', kinds: ['emote', 'walk', 'pose', 'spray', 'title', 'entrance'] },
       { id: 'other', icon: '🎁', name: 'Inne', kinds: [] }, // a kind added later, until it gets its place
     ];
-    var KIND_NAME = { shirt: 'Koszulki i bluzy', pants: 'Spodnie', shoes: 'Buty', hands: 'Na dłonie', wings: 'Skrzydła', hat: 'Czapki', face: 'Na twarz', neck: 'Na szyję', back: 'Na plecy', pet: 'Zwierzaki', cape: 'Zwykłe', capeMoving: 'Ruchome', capeMaker: 'Własna peleryna', halo: 'Aureole', aura: 'Aury', trail: 'Smugi', sword: 'Miecz', pickaxe: 'Kilof', axe: 'Siekiera', bow: 'Łuk', shield: 'Tarcza', trident: 'Trójząb', emote: 'Emotki', walk: 'Chód', pose: 'Pozy', spray: 'Graffiti', title: 'Tytuły', entrance: 'Wejścia' };
+    var KIND_NAME = { shirt: 'Koszulki i bluzy', pants: 'Spodnie', shoes: 'Buty', hands: 'Na dłonie', wings: 'Skrzydła', hat: 'Czapki', face: 'Na twarz', neck: 'Na szyję', back: 'Na plecy', pet: 'Zwierzaki', cape: 'Zwykłe', capeMoving: 'Ruchome', capeMaker: 'Własna peleryna', halo: 'Aureole', aura: 'Aury', trail: 'Smugi', sword: 'Miecz', pickaxe: 'Kilof', axe: 'Siekiera', bow: 'Łuk', shield: 'Tarcza', trident: 'Trójząb', rod: 'Wędka', elytra: 'Elytra', boat: 'Łódka', horse: 'Koń', emote: 'Emotki', walk: 'Chód', pose: 'Pozy', spray: 'Graffiti', title: 'Tytuły', entrance: 'Wejścia' };
     var prices = { cat: 'clothes', kind: '', rows: [] };
     /** The kind a thing is listed under: the price's own, for the skins of items the item. */
     function kindIn(t) { return t.kind === 'itemSkin' ? t.key.split('/')[0] : t.kind; }

@@ -285,6 +285,7 @@ public class GameMenuScreen extends UiScreen {
         Draw d = ui.d;
         boolean session = Modules.pauseMenu.session();
         List<Module> quick = Modules.pauseMenu.switches() ? PauseOverlay.switches() : List.of();
+        boolean music = Modules.nowPlaying != null && Modules.nowPlaying.enabled() && MusicBar.there();
         boolean starred = false;
         for (Module m : quick) starred |= m.favorite();
         float w = SIDE_W;
@@ -292,7 +293,7 @@ public class GameMenuScreen extends UiScreen {
         if (x < Math.max(30, ui.w * 0.07f) + MENU_W + 24) return; // a narrow window: the game's menu matters more
         List<String[]> own = shortcuts();
         float buttons = ((own.size() + 1) / 2) * 30;
-        float h = 16 + (session ? 92 : 0) + (quick.isEmpty() ? 0 : 18 + quick.size() * 23 + (starred ? 0 : 12) + 4) + buttons + 6;
+        float h = 16 + (session ? 92 : 0) + (music ? MusicBar.H + 12 : 0) + (quick.isEmpty() ? 0 : 18 + quick.size() * 23 + (starred ? 0 : 12) + 4) + buttons + 6;
         while (h > ui.h - 40 && quick.size() > 1) { // a low window: fewer switches
             quick = quick.subList(0, quick.size() - 1);
             h -= 23;
@@ -321,6 +322,11 @@ public class GameMenuScreen extends UiScreen {
                 d.text(d.ellipsis(tiles[i][2], tw - 14, 7, Font.MEDIUM), tx + 8, row + 62, 7, Theme.DIM, Font.MEDIUM);
             }
             row += 92;
+        }
+        if (music) {
+            MusicBar.render(ui, ix, row, iw);
+            d.fill(ix, row + MusicBar.H + 1.5f, iw, 0.75f, Theme.LINE);
+            row += MusicBar.H + 12;
         }
         if (!quick.isEmpty()) {
             d.icon("star", ix, row + 0.5f, 9, Theme.accent());

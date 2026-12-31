@@ -34,6 +34,11 @@ const ICONS = {
   volume: 'solid/volume-high', 'volume-low': 'solid/volume-low', 'volume-off': 'solid/volume-xmark', crop: 'solid/crop-simple', keyboard: 'solid/keyboard',
   battery: 'solid/battery-half', laptop: 'solid/laptop', font: 'solid/font', gamepad: 'solid/gamepad', mouse: 'solid/computer-mouse', bell: 'solid/bell',
   'arrow-right-in': 'solid/right-to-bracket', stamp: 'solid/stamp', video: 'solid/video',
+  // Montaż klipów, Skaner modów, Test internetu
+  scissors: 'solid/scissors', pause: 'solid/pause', 'step-back': 'solid/backward-step', 'step-on': 'solid/forward-step', film: 'solid/film',
+  cable: 'solid/ethernet', router: 'solid/house-signal', 'file-check': 'solid/file-shield', virus: 'solid/shield-virus', question: 'solid/circle-question',
+  // „W drodze”: the elytra, a boat, a horse
+  elytra: 'solid/dove', boat: 'solid/sailboat', horse: 'solid/horse', route: 'solid/route',
   // Kreator peleryny
   shapes: 'solid/shapes', redo: 'solid/arrow-rotate-right', 'flip-x': 'solid/left-right', 'flip-y': 'solid/up-down', turn: 'solid/rotate',
   // Czat

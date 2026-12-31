@@ -143,10 +143,28 @@ public final class Fx {
             rect(x, y, z, rx * cos + ux * sin, ry * cos + uy * sin, rz * cos + uz * sin, -rx * sin + ux * cos, -ry * sin + uy * cos, -rz * sin + uz * cos, hw, hh, c);
         }
 
+        /** As {@link #glow}, for whoever stands right beside it: the more of the screen a light takes, the thinner it is – no flash blinds. */
+        public void lamp(float x, float y, float z, float radius, int rgb, float alpha) {
+            float near = (x * x + y * y + z * z) / (radius * radius * 5);
+            glow(x, y, z, radius, rgb, near < 1 ? alpha * (0.3f + 0.7f * near) : alpha);
+        }
+
         /** A soft round light that faces the camera: `rgb` at `alpha` in the middle, nothing at the rim. */
         public void glow(float x, float y, float z, float radius, int rgb, float alpha) {
             int mid = argb(rgb, alpha), rim = rgb & 0xFFFFFF;
             if ((mid >>> 24) == 0 || !room(4)) return;
+            if (radius * radius > 0.16f * (x * x + y * y + z * z) && room(8)) {
+                // so big on the screen that eight sides would be seen: sixteen
+                for (int i = 0; i < 8; i++) {
+                    int k = i * 4;
+                    float a0 = ROUND[k] * radius, b0 = ROUND[k + 1] * radius, a1 = ROUND[k + 2] * radius, b1 = ROUND[k + 3] * radius;
+                    float a2 = ROUND[(k + 4) % 32] * radius, b2 = ROUND[(k + 5) % 32] * radius;
+                    quad(x, y, z, x + rx * a0 + ux * b0, y + ry * a0 + uy * b0, z + rz * a0 + uz * b0,
+                            x + rx * a1 + ux * b1, y + ry * a1 + uy * b1, z + rz * a1 + uz * b1,
+                            x + rx * a2 + ux * b2, y + ry * a2 + uy * b2, z + rz * a2 + uz * b2, mid, rim, rim, rim);
+                }
+                return;
+            }
             for (int i = 0; i < 4; i++) {
                 // each quad covers two of the eight pieces
                 float a0 = OCT[i * 4] * radius, b0 = OCT[i * 4 + 1] * radius;
@@ -244,12 +262,16 @@ public final class Fx {
 
     static final float TAU = (float) (Math.PI * 2);
     /** Eight points of a unit circle (x, y pairs), the first again at the end. */
-    private static final float[] OCT = new float[18];
+    private static final float[] OCT = new float[18], ROUND = new float[32];
 
     static {
         for (int i = 0; i <= 8; i++) {
             OCT[i * 2 % 18] = (float) Math.cos(i * Math.PI / 4);
             OCT[(i * 2 + 1) % 18] = (float) Math.sin(i * Math.PI / 4);
+        }
+        for (int i = 0; i < 16; i++) {
+            ROUND[i * 2] = (float) Math.cos(i * Math.PI / 8);
+            ROUND[i * 2 + 1] = (float) Math.sin(i * Math.PI / 8);
         }
     }
 

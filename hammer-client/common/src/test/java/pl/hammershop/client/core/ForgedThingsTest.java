@@ -30,6 +30,7 @@ class ForgedThingsTest {
             if (slot.equals(ItemSkins.BOW)) states.addAll(List.of("_pulling_0", "_pulling_1", "_pulling_2"));
             if (slot.equals(ItemSkins.SHIELD)) states.add("_blocking");
             if (slot.equals(ItemSkins.TRIDENT)) states.add("_throwing");
+            if (slot.equals(ItemSkins.ROD)) states.add("_cast");
             for (String id : ItemSkins.ids(slot)) {
                 if (getClass().getResource("/assets/hammerclient/models/item/" + id + ".json") == null) continue; // (a season's, drawn a moment later than its name)
                 for (String state : states) {

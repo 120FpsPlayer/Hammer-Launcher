@@ -62,6 +62,7 @@
  *                         how many rewards of the season wait for a click (left out while no season runs). A launcher from
  *                         before the seasons is not told of their things – it has no pictures of them.
  *   GET season, POST season/play, POST season/claim – „Sezon”: 30 levels a month (src/web/seasons.js – the whole API is there)
+ *   GET event             „Wydarzenia”: what goes on now – a mission („zagraj 30 minut”), double XP, the owner's event – and how far the account is (src/web/events.js)
  *   GET, POST reforge     „Przekuwanie”: an own colour, glow, specks, an engraved word (src/web/reforge.js)
  *   GET, POST hud         „Układ HUD na kod” – how a player's HUD looks, under a short code: src/web/hudcodes.js
  *   GET, POST forge       „Kod projektu” – how a thing was reforged, under a short code others take over (and pay for): src/web/forgecodes.js
@@ -109,6 +110,10 @@
  *                         may hold one waiting invite (409 while another account's waits) and the inviting account
  *                         holds one too (a new one takes the earlier back; { invite: null } takes it back); one invite
  *                         per DUO_GAP_MS per account, 60 calls a minute per address. It waits DUO_INVITE_MS.
+ *                         { crew: "<id>", to: ["<uuid>", …] } calls everybody around (four at most) to a crew emote; it
+ *                         starts for all who joined CREW_WAIT_MS later, or as soon as everybody asked is there. Answers
+ *                         { ok, crew: { from, emote, joined, asked, in } } – the same `crew` comes with GET emotes (own
+ *                         session) while it waits; what plays then has `crew` (the accounts) and `role` in `emotes`.
  *                         { accept: "<uuid of who invited>" } → { ok, emote, with, role: 1, in } – only the invited
  *                         account can; the emote then starts for both accounts at the same moment, `in` ms from now
  *                         (DUO_LEAD_MS – so both and the players around learn it before it begins); 410 when no such
@@ -118,6 +123,8 @@
  *                         above the account's player for the Hammer Clients around (GET emotes). Free for everyone;
  *                         one per REACT_GAP_MS per account, 120 a minute per address; counts as "playing" like an
  *                         emote. In memory for REACT_MS, never written down.
+ *   GET release           → { version } – the launcher's newest version, or null. Launcher 2.1.2+ asks once a minute, so an update is
+ *                         told to the player within a minute or two; the chat's waiting question says it at once (src/web/chat.js)
  *   PUT here              { state: 'launcher' | 'game' | 'gone', client?, version? } + X-Hammer-Session → { ok } – the launcher is open, or a game
  *                         runs (launcher 2.1.1+, every two minutes): „Kto jest teraz online” on the panel's Pulpit (src/web/herenow.js)
  *   PUT playing           { session: "<random id>", playing: true | false } → { ok } – public. A launcher (2.11.3+) says
@@ -175,6 +182,7 @@
  *                         running subscriptions read back).
  *   POST shop/buy         { key } → { bought { key, name, price, hammers }, shop }      402: not enough młotki, 409: the
  *                         account has it for good already (what its Hammer+ only lends can be bought – „Kup na zawsze”)
+ *   GET / POST shop/wish  „Lista życzeń” – one's own things to have one day, a friend's (src/web/wishes.js)
  *   GET / POST shop/gift  „Prezent dla znajomego” – a thing of the Sklep for a friend (src/web/friendgifts.js)
  *   POST shop/claim       → { claimed, shop } – the daily młotki of an active Hammer+     403 without one, 409 twice a day
  *   POST shop/support     { code } | { stop: true } → { support, shop } – „Wspieraj twórcę”: for shop.supportDays the
@@ -226,7 +234,9 @@ const herenow = require('./herenow'); // „Kto jest teraz online” – the pan
 const ingame = require('./ingame'); // Graffiti, wejścia z efektem, sztuczki zwierzaka (Hammer Client 3.0.3)
 const chat = require('./chat'); // „Czat ze znajomymi”
 const drops = require('./drops'); // „Rozdania”: things the owner gave to everybody
-const friendgifts = require('./friendgifts'); // „Prezent dla znajomego”: a thing bought for a friend
+const events = require('./events'); // „Wydarzenia”: missions for playing, the owner's events
+const friendgifts = require('./friendgifts');
+const wishes = require('./wishes'); // „Prezent dla znajomego”: a thing bought for a friend
 const titles = require('./titles'); // the titles to earn (a source of codes.ownedBy)
 const shop = require('./shop'); // „Sklep” – młotki, the wallets, what an account bought (a source of codes.ownedBy)
 const plusset = require('./plusset'); // what an active Hammer+ lends – the rest is bought in the Sklep
@@ -310,9 +320,11 @@ const COSMETICS = Object.freeze({
   ...Object.fromEntries(codes.STYLE_SLOTS.map((slot) => [slot, slot === 'title' ? Object.freeze([...codes.UNLOCKS.title, ...codes.OWNER_TITLES, ...codes.PLUS_TITLES]) : codes.UNLOCKS[slot]])),
   // the wardrobe: shirt, pants, shoes, hands, neck, face, back, aura (a Hammer Client that does not know a slot ignores it)
   ...Object.fromEntries(codes.WARDROBE_SLOTS.map((slot) => [slot, codes.UNLOCKS[slot]])),
+  // „W drodze”: the elytra, the boat, the horse (Hammer Client 3.0.6)
+  ...Object.fromEntries(codes.TRAVEL_SLOTS.map((slot) => [slot, codes.UNLOCKS[slot]])),
 });
 /** The slots that came after the first ones: a launcher that does not send one wears nothing there. */
-const LATER_SLOTS = Object.freeze([...codes.ITEM_SKIN_SLOTS, ...codes.STYLE_SLOTS, ...codes.WARDROBE_SLOTS]);
+const LATER_SLOTS = Object.freeze([...codes.ITEM_SKIN_SLOTS, ...codes.STYLE_SLOTS, ...codes.WARDROBE_SLOTS, ...codes.TRAVEL_SLOTS]);
 /** The slots worn by id: everything but the halo (true / false + haloStyle). */
 const LOOK_SLOTS = Object.freeze(['wings', 'hat', 'pet', 'trail', ...LATER_SLOTS]);
 const MOJANG_PROFILE = 'https://api.minecraftservices.com/minecraft/profile';
@@ -693,7 +705,7 @@ const EMOTES = Object.freeze([
   ...FREE_EMOTES,
   'wave', 'dance', 'clap', 'cheer', 'bow', 'facepalm', 'point', 'dab',
   'floss', 'robot', 'guitar', 'zombie', 'salute', 'tpose', 'laugh', 'cry', 'kick', 'think', 'boxing', 'jacks', 'chicken',
-  'backflip', 'breakdance', 'hero', 'meditate', 'dj', 'rich', 'trophy', 'boom', 'magic',
+  'backflip', 'breakdance', 'hero', 'meditate', 'dj', 'rich', 'trophy', 'boom', 'magic', 'trumpet', 'drums',
   ...seasonThings.idsOf('emote'), // the seasons' (Hammer Client 3.0.5)
 ]);
 const EMOTE_MS = 10_000; // an emote is shown to others for at most this long after it started
@@ -730,12 +742,14 @@ function setEmote(mc, emote, now = Date.now()) {
 
 /**
  * { emote, ago } of an account whose emote started at most EMOTE_MS ago – null otherwise. One in a duo also says
- * `with` (the partner's account) and `role`, and is told a moment before it starts (`ago` below zero).
+ * `with` (the partner's account) and `role`, one of a crew `crew` (everybody's accounts, `role` = the place in that list);
+ * both are told a moment before they start (`ago` below zero).
  */
 function emoteOf(mc, now = Date.now()) {
   const e = emoting.get(mc);
   const ago = e ? now - e.at : Infinity;
-  if (!e?.emote || ago > EMOTE_MS || ago < (e.with ? -DUO_LEAD_MS : 0)) return null;
+  if (!e?.emote || ago > EMOTE_MS || ago < (e.with || e.crew ? -DUO_LEAD_MS : 0)) return null;
+  if (e.crew) return { emote: e.emote, ago, crew: e.crew, role: e.role };
   return e.with ? { emote: e.emote, ago, with: e.with, role: e.role } : { emote: e.emote, ago };
 }
 
@@ -763,10 +777,53 @@ function sweepInvites(now) {
   }
 }
 
+/** How long an invite waits: one to a crew only until the crew is told to start. */
+const inviteMs = (i) => (i.crew ? CREW_WAIT_MS - DUO_LEAD_MS : DUO_INVITE_MS);
+
 /** The invite that waits for an account right now: { from, emote, at } – null when none (or it ran out). */
 function inviteFor(mc, now = Date.now()) {
   const i = invites.get(mc);
-  return i && now - i.at >= 0 && now - i.at <= DUO_INVITE_MS ? i : null;
+  return i && now - i.at >= 0 && now - i.at <= inviteMs(i) ? i : null;
+}
+
+// ── Emotki dla ekipy: one invites everybody around (three to five play), all who joined start together. Only in memory. ──
+/** The crew emotes everyone may start (Emotes.FREE_CREW in the mod says the same). */
+const FREE_CREW_EMOTES = Object.freeze(['teamhands']);
+/** Every crew emote (Emotes.CREW in the mod): only who starts it must own it. */
+const CREW_EMOTES = Object.freeze([...FREE_CREW_EMOTES, ...codes.CREW_EMOTES]);
+const CREW_MOST = 5; // who starts it and four more
+const CREW_WAIT_MS = 10_000; // it starts this long after the invitation – or as soon as everybody asked has joined
+const gathering = new Map(); // who invited → { from, emote, at, startAt, asked: [mc], joined: [mc, who invited first] }
+
+/** Starts what is due: a crew whose time has come plays – with two and more; nobody joined → nothing happens. */
+function settleCrews(now) {
+  for (const [from, g] of gathering) {
+    if (now < g.startAt - DUO_LEAD_MS) continue;
+    gathering.delete(from);
+    for (const mc of g.asked) if (invites.get(mc)?.from === from) invites.delete(mc);
+    if (g.joined.length < 2 || now - g.startAt > EMOTE_MS) continue;
+    g.joined.forEach((mc, role) => {
+      const before = emoting.get(mc);
+      if (before?.with && emoting.get(before.with)?.with === mc) emoting.delete(before.with);
+      emoting.set(mc, { emote: g.emote, at: g.startAt, crew: g.joined, role });
+    });
+  }
+}
+
+/** The crew an account has joined (or called) and that still waits: what its own Hammer Client shows. */
+function crewOf(mc, now) {
+  for (const g of gathering.values()) if (g.joined.includes(mc)) return { from: g.from, emote: g.emote, joined: g.joined.length, asked: g.asked.length + 1, in: Math.max(0, g.startAt - now) };
+  return null;
+}
+
+/** One leaves a crew that is being gathered (called off by who invited: it is gone). */
+function leaveCrew(mc) {
+  const own = gathering.get(mc);
+  if (own) {
+    gathering.delete(mc);
+    for (const to of own.asked) if (invites.get(to)?.from === mc) invites.delete(to);
+  }
+  for (const g of gathering.values()) if (g.from !== mc && g.joined.includes(mc)) g.joined = g.joined.filter((x) => x !== mc);
 }
 
 // ── Reakcje: the reaction that pops up above an account's player – account → { reaction, at }. Only in memory. ──
@@ -803,11 +860,24 @@ async function socialRoute(route, req, res, { send, fail, limited, plusOf, ip })
     return ok();
   }
   sweepInvites(now);
+  settleCrews(now);
+  if (Object.hasOwn(body, 'crew')) return crewCall(body, who, now, { req, res, fail, ok, plusOf, ip });
   if (Object.hasOwn(body, 'accept')) {
     const from = typeof body.accept === 'string' ? plus.normalizeUuid(body.accept) : null;
     const invite = inviteFor(who.mc, now);
     if (!from || invite?.from !== from) return fail(res, 410, 'To zaproszenie już wygasło.');
     invites.delete(who.mc);
+    if (invite.crew) {
+      const g = gathering.get(from);
+      if (!g) return fail(res, 410, 'To zaproszenie już wygasło.');
+      leaveCrew(who.mc); // (one crew at a time)
+      g.joined = [...g.joined, who.mc];
+      if (g.joined.length === g.asked.length + 1) g.startAt = Math.min(g.startAt, now + DUO_LEAD_MS); // everybody is here
+      announce(who.mc, ip(req), { proven: true });
+      const crew = crewOf(who.mc, now);
+      settleCrews(now);
+      return ok({ crew });
+    }
     // Whatever either of them played (also another duo) ends: its partner's half too.
     for (const mc of [from, who.mc]) {
       const before = emoting.get(mc);
@@ -847,6 +917,33 @@ async function socialRoute(route, req, res, { send, fail, limited, plusOf, ip })
   return ok({ expires: DUO_INVITE_MS });
 }
 
+/** POST duo { crew: "<id>", to: ["<uuid>", …] } – calls everybody around to one emote; { crew: null } – calls it off, or leaves one. */
+function crewCall(body, who, now, { req, res, fail, ok, plusOf, ip }) {
+  if (body.crew === null) {
+    leaveCrew(who.mc);
+    return ok();
+  }
+  const emote = body.crew;
+  if (!CREW_EMOTES.includes(emote)) return fail(res, 400, `Nieznana emotka dla ekipy. Do wyboru: ${CREW_EMOTES.join(', ')} – albo null, żeby ją odwołać.`);
+  const to = [...new Set((Array.isArray(body.to) ? body.to : []).slice(0, 12).map((u) => (typeof u === 'string' ? plus.normalizeUuid(u) : null)))].filter((mc) => mc && mc !== who.mc);
+  if (to.length === 0) return fail(res, 400, 'Brakuje pola „to” – kont graczy, których zapraszasz.');
+  if (!FREE_CREW_EMOTES.includes(emote) && !mayEmote(who.mc, emote, plusOf)) return fail(res, 403, plusset.refusal(`emote/${emote}`, codes.NAMES.emote[emote], Boolean(plusOf(who.mc))));
+  const mine = inviting.get(who.mc);
+  if (mine && now - mine.at < DUO_GAP_MS) return fail(res, 429, SLOW_DOWN);
+  const here = to.filter((mc) => isPresent(mc, now));
+  if (here.length === 0) return fail(res, 404, 'Nikt obok nie gra teraz na Hammer Client.');
+  leaveCrew(who.mc);
+  if (mine?.to && invites.get(mine.to)?.from === who.mc) invites.delete(mine.to);
+  const asked = here.filter((mc) => { const w = inviteFor(mc, now); return !w || w.from === who.mc; }).slice(0, CREW_MOST - 1);
+  if (asked.length === 0) return fail(res, 409, 'Wszyscy obok mają już zaproszenie – spróbuj za chwilę.');
+  if (gathering.size >= MAX_INVITES) gathering.clear(); // flooded: forget, it lasts seconds anyway
+  gathering.set(who.mc, { from: who.mc, emote, at: now, startAt: now + CREW_WAIT_MS, asked, joined: [who.mc] });
+  for (const mc of asked) invites.set(mc, { from: who.mc, emote, at: now, crew: true });
+  inviting.set(who.mc, { to: null, at: now });
+  announce(who.mc, ip(req), { proven: true });
+  return ok({ crew: crewOf(who.mc, now) });
+}
+
 /** May the account play this (not free) emote: one of Hammer+'s set with Hammer+ running, or one it holds. */
 const mayEmote = (mc, emote, plusOf) => codes.emoteUntil(mc, emote) !== null || (plusset.coversSlot('emote', emote) && Boolean(plusOf(mc)));
 
@@ -862,6 +959,7 @@ async function emoteRoute(route, req, res, url, method, { send, fail, limited, p
     if (asked.length > MAX_UUIDS) return fail(res, 400, `Najwyżej ${MAX_UUIDS} kont w jednym zapytaniu.`);
     const now = Date.now();
     sweepEmotes(now);
+    settleCrews(now);
     const emotes = {};
     const reactions = {};
     const entrances = {};
@@ -882,12 +980,14 @@ async function emoteRoute(route, req, res, url, method, { send, fail, limited, p
     // older Hammer Clients send it, gets the answer it always got).
     const own = req.headers[community.SESSION_HEADER] ? launcherSession.verify(req.headers[community.SESSION_HEADER]) : null;
     const invite = own ? inviteFor(own.mc, now) : null;
+    const crew = own ? crewOf(own.mc, now) : null;
     return send(res, 200, {
       now, emotes,
       ...(Object.keys(reactions).length > 0 && { reactions }),
       ...(Object.keys(entrances).length > 0 && { entrances }),
       ...(Object.keys(tricks).length > 0 && { tricks }),
-      ...(invite && { invite: { from: invite.from, emote: invite.emote, ago: now - invite.at, left: DUO_INVITE_MS - (now - invite.at) } }),
+      ...(invite && { invite: { from: invite.from, emote: invite.emote, ago: now - invite.at, left: inviteMs(invite) - (now - invite.at) } }),
+      ...(crew && { crew }),
     }, { 'cache-control': 'no-store' });
   }
   if (route === 'duo' || route === 'react') return socialRoute(route, req, res, { send, fail, limited, plusOf, ip });
@@ -909,10 +1009,10 @@ async function emoteRoute(route, req, res, url, method, { send, fail, limited, p
 }
 
 /** „Prezent dla Ciebie!”: from the team and from friends, the newest first – the launcher shows each once. */
-const giftsFor = (mc, launcher) => [...drops.forAccount(mc, Date.now(), { launcher }), ...friendgifts.forAccount(mc, Date.now(), { launcher })].sort((a, b) => b.at - a.at);
+const giftsFor = (mc, launcher) => [...drops.forAccount(mc, Date.now(), { launcher }), ...friendgifts.forAccount(mc, Date.now(), { launcher }), ...events.forAccount(mc, Date.now(), { launcher })].sort((a, b) => b.at - a.at);
 
 // ── „Sklep”: młotki 🔨 – the wallet of the account behind the launcher's session (src/web/shop.js) ──
-const SHOP_ROUTES = { shop: 'GET', 'shop/buy': 'POST', 'shop/gift': ['GET', 'POST'], 'shop/claim': 'POST', 'shop/support': 'POST', 'shop/promo': 'POST', 'shop/checkout': 'POST', 'shop/subscription': 'POST' };
+const SHOP_ROUTES = { shop: 'GET', 'shop/buy': 'POST', 'shop/gift': ['GET', 'POST'], 'shop/wish': ['GET', 'POST'], 'shop/claim': 'POST', 'shop/support': 'POST', 'shop/promo': 'POST', 'shop/checkout': 'POST', 'shop/subscription': 'POST' };
 /**
  * pay: the website's side of card payments (src/web/server.js) – { ready(), currency(), checkout(who, body) → { url,
  * order }, promo(who, code, body) – the prices with a code, check(mc) – asks Stripe about the account's open payments,
@@ -933,7 +1033,7 @@ async function shopRoute(route, req, res, url, method, { send, fail, limited, pl
     } catch (err) {
       console.warn('[launcher] oferty w Sklepie:', err.message); // the wallet still answers
     }
-    return { ...base, ...more };
+    return { ...base, wishes: wishes.stateFor(who.mc, { plus: plusOf(who.mc) }), ...more };
   };
   const answer = (extra = {}) => send(res, 200, { ...extra, shop: state() }, { 'cache-control': 'no-store' });
   if (route === 'shop') {
@@ -945,6 +1045,12 @@ async function shopRoute(route, req, res, url, method, { send, fail, limited, pl
     // „Prezent dla znajomego”: the price and who has it already
     if (limited(req, 'launcher-shop-gift', 30)) return fail(res, 429, SLOW_DOWN);
     return send(res, 200, { gift: friendgifts.offer(who, url.searchParams.get('key'), { plus: plusOf(who.mc) }) }, { 'cache-control': 'no-store' });
+  }
+  if (route === 'shop/wish') {
+    if (limited(req, 'launcher-shop-wish', 60)) return fail(res, 429, SLOW_DOWN);
+    if (method === 'GET') return send(res, 200, { wishes: wishes.ofFriend(who, plus.normalizeUuid(url.searchParams.get('of') ?? ''), { plus: plusOf(who.mc) && friendgifts.plusCounts() }) }, { 'cache-control': 'no-store' });
+    wishes.change(who, await jsonBody(req, EMOTE_LIMIT));
+    return answer();
   }
   if (limited(req, 'launcher-shop', 30)) return fail(res, 429, SLOW_DOWN);
   const body = await jsonBody(req, CAPE_LIMIT);
@@ -1086,7 +1192,7 @@ function feed(publicUrl, now = Date.now()) {
     release: releases.publicInfo(publicUrl),
     season: season.current(store.getSeason().mode, now), // 'christmas' | null – the panel's „Motyw sezonowy”
     premiere: require('./premiere').publicInfo(), // { locked, label } – the download button waits for the premiere
-    gifts: drops.newestAt(), // when something was last given to players („Daj teraz”) – a launcher then asks for its items at once
+    gifts: Math.max(drops.newestAt() ?? 0, profile.launcher ? events.newestAt() ?? 0 : 0) || null, // when something was last given to players („Daj teraz”, a mission) – a launcher then asks for its items at once
   };
 }
 
@@ -1130,11 +1236,19 @@ async function api(req, res, url, { send, fail, limited, featured, publicUrl = (
     if (!herenow.say(who.mc, body, launcherVersion(req.headers['user-agent']))) return fail(res, 400, 'Nieprawidłowe zgłoszenie.');
     return send(res, 200, { ok: true }, { 'cache-control': 'no-store' });
   }
+  // The newest launcher, asked by every open launcher once a minute – a word, nothing counted or written down.
+  if (route === 'release' && profile.launcher) {
+    if (method !== 'GET') return fail(res, 405, 'Niedozwolona metoda');
+    if (limited(req, 'launcher-release', 1200)) return fail(res, 429, SLOW_DOWN);
+    return send(res, 200, { version: store.currentRelease()?.version ?? null }, { 'cache-control': 'public, max-age=10' });
+  }
   // „Sezon” and „Przekuwanie” – a launcher says „still playing” every five minutes, and many share one address (src/web/seasons.js).
   const sessionOf = (r) => launcherSession.verify(r.headers[community.SESSION_HEADER]);
   if (Object.hasOwn(seasons.ROUTES, route) && profile.launcher) {
     return seasons.api(route, req, res, url, method, { send, fail, limited, jsonBody, plusOf, who: sessionOf, session: (r) => Boolean(r.headers[community.SESSION_HEADER]) });
   }
+  // „Wydarzenia”: the mission or the owner's event that runs now (src/web/events.js).
+  if (route === 'event' && profile.launcher) return events.api(req, res, method, { send, fail, limited, who: sessionOf, session: (r) => Boolean(r.headers[community.SESSION_HEADER]) });
   if (route === 'reforge' && profile.launcher) return reforge.api(req, res, method, { send, fail, limited, jsonBody, who: sessionOf, plusUntil });
   // „Układ HUD na kod” – copied and typed in the game's HUD editor (src/web/hudcodes.js).
   if (route === 'hud' && profile.launcher) return hudcodes.api(req, res, url, method, { send, fail, limited, jsonBody, who: sessionOf });
@@ -1502,4 +1616,4 @@ function join(req, res, url, { send }) {
   return send(res, 200, joinHtml(url), { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': joinCsp() });
 }
 
-module.exports = { api, join, joinHtml, feed, launcherVersion, onlineNow, onlinePeople, namedPeople, setProfileFetch, CAPES, FREE_CAPES, MOVING_CAPES, COSMETICS, EMOTES, FREE_EMOTES, EMOTE_MS, EMOTE_GAP_MS, DUO_EMOTES, FREE_DUO_EMOTES, DUO_INVITE_MS, DUO_GAP_MS, DUO_LEAD_MS, REACTIONS, REACT_MS, REACT_GAP_MS, CLOUD_LIMIT, MAX_UUIDS, PRESENCE_MS, PREFIX };
+module.exports = { api, join, joinHtml, feed, launcherVersion, onlineNow, onlinePeople, namedPeople, setProfileFetch, CAPES, FREE_CAPES, MOVING_CAPES, COSMETICS, EMOTES, FREE_EMOTES, EMOTE_MS, EMOTE_GAP_MS, DUO_EMOTES, FREE_DUO_EMOTES, CREW_EMOTES, FREE_CREW_EMOTES, CREW_WAIT_MS, CREW_MOST, DUO_INVITE_MS, DUO_GAP_MS, DUO_LEAD_MS, REACTIONS, REACT_MS, REACT_GAP_MS, CLOUD_LIMIT, MAX_UUIDS, PRESENCE_MS, PREFIX };

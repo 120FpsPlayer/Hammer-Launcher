@@ -129,6 +129,44 @@ class GameMenuTest {
     }
 
     @Test
+    void theSongOnTheComputerHasItsButtonsHere() throws Exception {
+        pl.hammershop.client.core.Music.direct = true;
+        try {
+            pl.hammershop.client.core.Music.reset();
+            Hammer.tick();
+            GameMenuScreen screen = open(W, H);
+            assertFalse(screen.state.probe.containsKey("music.next"), "no song, no buttons");
+            pl.hammershop.client.core.Music.put(pl.hammershop.client.core.Music.sample(), 42_000, true);
+            pl.hammershop.client.core.Music.put(true, 65);
+            screen = open(W, H);
+            frame(screen, W, H, 0, 0).save(new File(out, "T-menu-muzyka.png"));
+            click(screen, "music.next");
+            assertEquals("next", pl.hammershop.client.core.Music.pressed(2000));
+            click(screen, "music.toggle");
+            assertFalse(pl.hammershop.client.core.Music.playing());
+            click(screen, "music.volume"); // in the middle of the slider
+            assertEquals(50, pl.hammershop.client.core.Music.volume(), 2);
+            click(screen, "music.mute");
+            assertEquals(0, pl.hammershop.client.core.Music.volume());
+            click(screen, "music.mute");
+            assertEquals(50, pl.hammershop.client.core.Music.volume(), 2);
+            // the same press on the HUD's card
+            platform.shown = null;
+            for (String what : new String[] {"volume", "next"}) {
+                if (what.equals("next")) pl.hammershop.client.core.Music.press(platform, what);
+                Thread.sleep(120);
+                Java2DGfx g = new Java2DGfx(W, H, 2);
+                Hammer.renderHud(g);
+                g.save(new File(out, "T-hud-muzyka-" + what + ".png"));
+            }
+            assertEquals(0, Hammer.problemCount());
+        } finally {
+            pl.hammershop.client.core.Music.reset();
+            pl.hammershop.client.core.Music.direct = false;
+        }
+    }
+
+    @Test
     void theWorldIsCalledWhatThePlayerCalledIt() {
         platform.solo = true;
         platform.worldKey = "sp:World"; // the folder

@@ -81,6 +81,8 @@ function profile(name, { posters = [] } = {}) {
       return [];
     case 'readonly':
       return [ow(E, [], [...SEND, 'AddReactions']), ow('member', ['AddReactions']), ...allowFor(writers, POST)];
+    case 'board': // like readonly, but the threads the bot makes under its posts are for everybody (#🎮 szukam-ekipy)
+      return [ow(E, [], ['SendMessages', 'CreatePublicThreads', 'CreatePrivateThreads', 'AddReactions']), ow('member', ['AddReactions', 'SendMessagesInThreads']), ...allowFor(writers, POST)];
     case 'botsOnly':
       return [ow(E, [], [...SEND]), ow('member', ['AddReactions']), ...allowFor([...G.admins, ...G.bots], POST)];
     case 'verify':

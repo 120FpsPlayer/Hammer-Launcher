@@ -24,9 +24,10 @@ const style = require('./style');
 const TEXT_TYPES = [ChannelType.GuildText, ChannelType.GuildAnnouncement];
 /**
  * Cards something else keeps up to date – never here: #📶 status (src/features/statusalarm.js moves and edits it) and
- * #🔥 oferty-dnia (src/features/offersboard.js posts it anew every day and edits it when the shop changes).
+ * #🔥 oferty-dnia (src/features/offersboard.js posts it anew every day and edits it when the shop changes), #📅 wydarzenia
+ * (src/features/events.js) and #🎮 szukam-ekipy (src/features/lfg.js) – both stay the newest message of their channel.
  */
-const LIVE_POSTS = new Set(['status', 'offers']);
+const LIVE_POSTS = new Set(['status', 'offers', 'events', 'lfg']);
 
 /** Deletes the tracked /build messages of a channel (only those – nothing a person wrote). → how many were deleted. */
 async function removePosts(channel, tracked) {

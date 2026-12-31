@@ -9,7 +9,7 @@
  *             levels [{ level, free [Reward], plus [Reward] }] (up to three rewards in a place) } | null, next { n, name, from } | null,
  *             me { level, xp, need (XP of this level, XP to the next), total, today (XP won today), minutes (played today),
  *                  daily [{ minutes, xp, done }] (once a day), every { minutes, xp, left (minutes) | null }, shop { got, max },
- *                  gains [{ at, xp, why: 'daily' | 'every' | 'hammers' | 'money', minutes? }] (the last ones), bonus (% of Hammer+ now),
+ *                  gains [{ at, xp, why: 'daily' | 'every' | 'hammers' | 'money' | 'event', minutes? }] (the last ones), bonus (% of Hammer+ now),
  *                  plus, claimed { free [], plus [] }, waiting, locked } | null,
  *             last { n, name, level, got [Reward] } | null, skew, at, account }
  *   Rules = { level, daily [{ minutes, xp }], every { minutes, xp }, dayMinutes, hammers (XP for 100 młotków spent), zloty (for 1 zł), shopMax, plus (%) }
@@ -38,7 +38,7 @@ const THING = /^([a-z]{2,16})\/([a-z0-9_-]{1,40})$/;
 const PICTURE = /^\/api\/launcher\/items\/[0-9a-f]{16}\.png$/;
 
 const PER_PLACE = 3;
-const WHY = ['daily', 'every', 'hammers', 'money'];
+const WHY = ['daily', 'every', 'hammers', 'money', 'event'];
 const cleanDaily = (list) => (Array.isArray(list) ? list : []).slice(0, 6).filter((d) => int(d?.minutes, 1440) && int(d.xp, 1e6) !== null);
 const cleanEvery = (raw) => (int(raw?.minutes, 1440) && int(raw.xp, 1e6) !== null ? { minutes: raw.minutes, xp: raw.xp } : { minutes: 30, xp: 0 });
 /** What gives XP this season – the numbers without Hammer+. */
@@ -104,7 +104,7 @@ function cleanState(raw) {
  * running games ('state' events, isRunning). onGot(rewards): something was taken – the wardrobe, the wallet and the
  * running game follow. pictureOf(path): the bytes of an item's picture. emit('season:update', state).
  */
-function createSeason({ call, account, accountOf = () => account()?.id ?? '', games = null, emit = () => {}, onGot = async () => {}, pictureOf = async () => null, now = () => Date.now(), timers = { setTimeout, clearTimeout } }) {
+function createSeason({ call, account, accountOf = () => account()?.id ?? '', games = null, emit = () => {}, onGot = async () => {}, onPlayed = () => {}, pictureOf = async () => null, now = () => Date.now(), timers = { setTimeout, clearTimeout } }) {
   const known = new Map(); // account id ('' = none) → state
   const pictures = new Map(); // path → data URL
   const idOf = () => account()?.id ?? '';
@@ -195,6 +195,7 @@ function createSeason({ call, account, accountOf = () => account()?.id ?? '', ga
       const res = await call('POST', '/season/play', { minutes }, { as: id });
       clock.since = at;
       clock.none = false;
+      onPlayed(res); // (the mission of „Wydarzenia” counts the same minutes – eventnow.js)
       if (!res?.me) return true; // no season runs
       if (!known.has(id) && idOf() === id) await refresh().catch(() => null); // (the page was never opened: the names for the note)
       keepMe(id, res.me);

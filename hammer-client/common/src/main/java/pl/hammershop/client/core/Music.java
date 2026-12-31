@@ -3,6 +3,7 @@ package pl.hammershop.client.core;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import pl.hammershop.client.api.Keys;
 import pl.hammershop.client.api.Platform;
 
 import java.nio.charset.StandardCharsets;
@@ -21,14 +22,18 @@ import java.util.regex.Pattern;
  * (hammer-launcher/src/main/nowplaying.js) and only does so while we ask for it – two small files in the config folder:
  *
  * <pre>
- *   hammerclient-music.json       we write      { want, lyrics, at }
+ *   hammerclient-music.json       we write      { want, lyrics, at, mix?, order? { id, do, to? | by? } }
  *   hammerclient-nowplaying.json  the launcher  { v, status, app, title, artist, album, durationMs, positionMs, at,
- *                                                 playing, cover, lyrics: { state, lines: [{ t, text }] } }
+ *                                                 playing, cover, lyrics: { state, lines: [{ t, text }] },
+ *                                                 controls, volume?, done? { id, ok, reason } }
  * </pre>
  *
  * The file is read on a thread of our own, at most twice a second. Between two writings the time runs on here
  * ({@link Clock}), so the words glide with the song; a file nobody has written for a while means the launcher is gone.
  * Nothing about the song goes to the Minecraft server, into the chat or to our website.
+ *
+ * <p>The next song, the one before, play / pause and how loud that player is ({@link #press}, {@link #setVolume}): an order in our
+ * file, which the launcher hands to the player through Windows – only when the player pressed a key or a button.
  */
 public final class Music {
     public static final String REQUEST = "hammerclient-music.json";
@@ -156,6 +161,20 @@ public final class Music {
     private static boolean wished; // the wish was written at least once in this game
     private static int ticks;
 
+    // ── the buttons ──
+    /** What the player pressed last, and when – the card on the HUD shows it for a moment. */
+    private static volatile String pressed = "";
+    private static volatile long pressedAt;
+    private static volatile boolean controls; // this launcher can do it
+    private static volatile int volume = -1; // 0–100, -1: not known (or this player has none)
+    private static long volumeSetAt;
+    private static boolean mix; // a volume slider is on the screen
+    private static JsonObject order;
+    private static volatile long orderId;
+    private static volatile String refused = "";
+    private static int holding;
+    static final int STEP = 5;
+
     private Music() {
     }
 
@@ -208,6 +227,9 @@ public final class Music {
             o.addProperty("want", wants);
             o.addProperty("lyrics", words);
             o.addProperty("at", now);
+            if (mix) o.addProperty("mix", true);
+            JsonObject pressedNow = order;
+            if (pressedNow != null) o.add("order", pressedNow);
             try {
                 Files.createDirectories(dir);
                 Files.write(file, o.toString().getBytes(StandardCharsets.UTF_8));
@@ -279,6 +301,12 @@ public final class Music {
             playing = false;
             return;
         }
+        controls = yes(o, "controls");
+        if (now - volumeSetAt > 900 || volume < 0) volume = o.has("volume") ? (int) Math.min(100, num(o, "volume")) : -1; // (a slider that is being moved stays where the hand is)
+        if (o.get("done") instanceof JsonObject done && orderId != 0 && num(done, "id") == orderId) {
+            orderId = 0;
+            if (!yes(done, "ok")) refused = str(done, "reason", 20);
+        }
         String artist = str(o, "artist", 200), album = str(o, "album", 200), app = str(o, "app", 40);
         Song was = song;
         boolean fresh = was == null || !was.same(title, artist, album, app);
@@ -328,6 +356,99 @@ public final class Music {
         }
         song.lines = List.copyOf(out);
         song.linesHash = hash;
+    }
+
+    // ───────────── the buttons ─────────────
+
+    /** „toggle”, „next” or „previous”: pressed in the game, done by the player on the computer. */
+    public static void press(Platform p, String what) {
+        if (!ready(p)) return;
+        if (what.equals("toggle")) playing = !playing; // (at once on the card; the launcher says how it really is a moment later)
+        send(p, what, -1, 0);
+    }
+
+    /** How loud the song's player is, 0–100 – as in Windows' own volume mixer; the game stays as loud as it is. */
+    public static void setVolume(Platform p, int to) {
+        if (!ready(p)) return;
+        to = Math.max(0, Math.min(100, to));
+        volumeSetAt = time.getAsLong();
+        if (to == volume && pressed.equals("volume") && volumeSetAt - pressedAt < 200) return;
+        volume = to;
+        send(p, "volume", to, 0);
+    }
+
+    /** Louder or quieter by so much: the launcher knows from where. */
+    private static void louder(Platform p, int by) {
+        if (!ready(p)) return;
+        volumeSetAt = time.getAsLong();
+        if (volume >= 0) volume = Math.max(0, Math.min(100, volume + by));
+        send(p, "volume", -1, by);
+    }
+
+    /** There is a song to steer; else a word over the hotbar why not. */
+    private static boolean ready(Platform p) {
+        String why = song() == null ? "music.press.nothing" : !controls ? "music.press.launcher" : null;
+        if (why != null) p.actionBar(Lang.t(why));
+        return why == null;
+    }
+
+    private static void send(Platform p, String what, int to, int by) {
+        long now = time.getAsLong();
+        pressed = what;
+        pressedAt = now;
+        orderId = Math.max(now, orderId + 1);
+        JsonObject o = new JsonObject();
+        o.addProperty("id", orderId);
+        o.addProperty("do", what);
+        if (to >= 0) o.addProperty("to", to);
+        if (by != 0) o.addProperty("by", by);
+        order = o;
+        wish(p.configDir(), want, wantWords, true);
+    }
+
+    /** The keys (Keys.MUSIC_…), while the module is on and nothing is open over the game. */
+    public static void keys(Platform p) {
+        if (p.keyPressed(Keys.MUSIC_PLAY.id)) press(p, "toggle");
+        if (p.keyPressed(Keys.MUSIC_NEXT.id)) press(p, "next");
+        if (p.keyPressed(Keys.MUSIC_PREVIOUS.id)) press(p, "previous");
+        boolean up = p.keyPressed(Keys.MUSIC_LOUDER.id), down = p.keyPressed(Keys.MUSIC_QUIETER.id);
+        boolean held = p.keyHeld(Keys.MUSIC_LOUDER.id) || p.keyHeld(Keys.MUSIC_QUIETER.id);
+        holding = held ? holding + 1 : 0;
+        if (holding > 8 && holding % 3 == 0 && song() != null) {
+            up |= p.keyHeld(Keys.MUSIC_LOUDER.id);
+            down |= p.keyHeld(Keys.MUSIC_QUIETER.id);
+        }
+        if (up != down) louder(p, up ? STEP : -STEP);
+        if (!refused.isEmpty()) {
+            p.actionBar(Lang.t(refused.equals("refused") ? pressed.equals("volume") ? "music.press.no_volume" : "music.press.refused" : "music.press.failed"));
+            refused = "";
+        }
+    }
+
+    /** A volume slider is (not) on the screen now: the launcher then follows Windows' mixer. */
+    public static void mix(Platform p, boolean on) {
+        if (mix == on) return;
+        mix = on;
+        if (want) wish(p.configDir(), true, wantWords, true);
+    }
+
+    public static boolean controls() {
+        return controls;
+    }
+
+    /** 0–100, or -1 while nobody knows. */
+    public static int volume() {
+        return volume;
+    }
+
+    /** What was pressed in the last `ms` milliseconds („toggle”, „next”, „previous”, „volume”), or „”. */
+    public static String pressed(long ms) {
+        return time.getAsLong() - pressedAt < ms ? pressed : "";
+    }
+
+    /** How long ago that was, in ms. */
+    public static long pressedAgo() {
+        return time.getAsLong() - pressedAt;
     }
 
     // ───────────── for the HUD ─────────────
@@ -386,9 +507,21 @@ public final class Music {
         began = 0;
         ticks = 0;
         sample = null;
+        pressed = refused = "";
+        pressedAt = orderId = volumeSetAt = 0;
+        controls = mix = false;
+        volume = -1;
+        order = null;
+        holding = 0;
         synchronized (CLOCK) {
             CLOCK.set(0, 0, false, 0, true);
         }
+    }
+
+    /** Tests: as if this launcher could steer the player. */
+    public static void put(boolean can, int loud) {
+        controls = can;
+        volume = loud;
     }
 
     /** Tests: put a song in as if the launcher had said it. */

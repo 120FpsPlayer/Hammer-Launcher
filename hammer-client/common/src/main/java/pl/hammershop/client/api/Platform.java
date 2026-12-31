@@ -272,6 +272,11 @@ public interface Platform {
         return false;
     }
 
+    /** The block on the line of sight, at most `reach` blocks away: {x, y, z, and the way out of the side looked at: dx, dy, dz} into `out`; false when there is none. */
+    default boolean aimedBlock(int[] out, double reach) {
+        return false;
+    }
+
     /** Where the compass points – the world's spawn, packed into one number; the game tells it to every player. */
     default long worldHome() {
         return 0;
@@ -620,6 +625,40 @@ public interface Platform {
         return null;
     }
 
+    // ───────────── „Powtórki” ─────────────
+
+    /** The game's side of {@code core/Replay}: who is seen now, and their figures. null: this version cannot. */
+    default pl.hammershop.client.core.Replay.Stage replayStage() {
+        return null;
+    }
+
+    /** The game's own screen that is open now (kept, to go back to it: {@link #showAgain}), null: ours or none. */
+    default Object screenNow() {
+        return null;
+    }
+
+    default void showAgain(Object screen) {
+    }
+
+    // ───────────── enchantments („Pomocnik kowadła”) ─────────────
+
+    /**
+     * An item in the anvil or the inventory that has – or could have – enchantments. ids („minecraft:sharpness”) with their `levels` and,
+     * in the game's words, `shown` („Ostrość V”); `work`: what the anvil adds for its visits there; `stack` for {@link Gfx#item}.
+     */
+    record Enchanted(Object stack, String name, boolean book, java.util.List<String> ids, int[] levels, java.util.List<String> shown, int work, int count) {
+    }
+
+    /** The anvil's two places first (when one is open), then the inventory. */
+    default java.util.List<Enchanted> enchantedItems() {
+        return java.util.List.of();
+    }
+
+    /** This enchantment may be on this item (of {@link #enchantedItems}). */
+    default boolean enchantFits(Object stack, String id) {
+        return false;
+    }
+
     /** Features that need hooks a game version may lack; modules for unsupported ones are hidden. */
     default boolean supports(Feature feature) {
         return true;
@@ -679,6 +718,10 @@ public interface Platform {
         LOADING_SCREENS,
         /** The game's messages, questions, buttons and menu backgrounds can be drawn in our look ({@code screens/DialogScreen}, {@code GameWidgets}). */
         GAME_SCREENS,
+        /** „Powtórki”: figures can stand in the place of the real ones ({@link #replayStage}). */
+        REPLAYS,
+        /** „Hologram budowli”: ghosts of blocks can be drawn in the world ({@code core/Plans.World}). */
+        PLANS,
         /** „Kuźnia stylów”: the game's pictures can be painted over in place ({@link #textures}). */
         STYLES,
         /** … things in a hand can be drawn bigger, bright in the dark and with a light round them (and reforged item skins at all). */

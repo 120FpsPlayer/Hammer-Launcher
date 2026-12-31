@@ -573,6 +573,71 @@ public final class Moves {
         };
     }
 
+    // ───────────── the jump ─────────────
+
+    /**
+     * One moment in the air – the one jump everybody with Hammer Client has: off the ground with a knee and the other arm thrown up, tucked
+     * up at the top, the arms open like wings on the way down. Running it is a leap: one leg far ahead, the other far behind.
+     *
+     * @param pace  how fast the player goes up (1 just off the ground … 0 at the top … -1 coming down)
+     * @param run   0 on the spot … 1 sprinting
+     * @param right the right knee goes up this time (the next jump it is the left one's turn)
+     */
+    public static void leap(float pace, float run, boolean right, float holdR, float holdL, float[] pose) {
+        clear(pose);
+        float k = Math.max(-1, Math.min(1, pace)), up = Math.max(0, k), down = Math.max(0, -k), top = 1 - Math.abs(k), r = clamp(run), o = 1 - r;
+        up = up * up * (3 - 2 * up);
+        down = down * down * (3 - 2 * down);
+        top = 1 - up - down;
+        int knee = right ? RIGHT_LEG : LEFT_LEG, other = right ? LEFT_LEG : RIGHT_LEG, high = right ? LEFT_ARM : RIGHT_ARM, low = right ? RIGHT_ARM : LEFT_ARM;
+        float out = right ? -1 : 1; // the side of the arm that goes up (the right one: 1)
+        pose[knee] = o * (-1.05f * up - 1.0f * top - 0.3f * down) + r * (-1.15f * up - 1.25f * top - 0.62f * down);
+        pose[other] = o * (0.34f * up - 0.42f * top + 0.1f * down) + r * (0.8f * up + 0.92f * top + 0.34f * down);
+        pose[RIGHT_LEG + 2] = o * (0.05f * top + 0.15f * down);
+        pose[LEFT_LEG + 2] = -pose[RIGHT_LEG + 2];
+        // (an arm that points up is opened the other way round: from over the shoulder out to the side, never across the face)
+        arm(pose, high, o * (-2.85f * up - 2.95f * top - 3.0f * down) + r * (-2.4f * up - 1.8f * top - 0.8f * down), 0,
+            out * (o * (-0.34f * up - 0.95f * top - 1.42f * down) + r * (-0.24f * up + 0.1f * top + 0.95f * down)));
+        arm(pose, low, o * (0.62f * up - 0.3f * top - 0.35f * down) + r * (0.95f * up + 0.8f * top + 0.1f * down), 0,
+            -out * (o * (0.3f * up + 1.15f * top + 1.6f * down) + r * (0.22f * up + 0.4f * top + 0.9f * down)));
+        // a sword, a block: the hand keeps it in front, so it is not waved about over the head
+        held(pose, RIGHT_ARM, holdR, -0.55f - 0.55f * up - 0.25f * top, 0, 0.18f + 0.3f * top + 0.5f * down);
+        held(pose, LEFT_ARM, holdL, -0.55f - 0.55f * up - 0.25f * top, 0, -0.18f - 0.3f * top - 0.5f * down);
+        pose[BODY + 1] = out * -0.13f * (up + 0.6f * top);
+        float bend = o * (-0.07f * up + 0.1f * top + 0.12f * down) + r * (0.16f * up + 0.2f * top + 0.1f * down);
+        pose[Emotes.BEND] = bend;
+        pose[Emotes.GLIDE_Z] = Math.max(0, 16 * sin(bend) - 2.2f);
+        pose[Emotes.HOP] = 0.5f * up + 1.2f * top + 0.2f * down;
+        head(pose, -0.1f * up + 0.06f * top + 0.12f * down, 0, 0);
+    }
+
+    /**
+     * Back on the ground: the knees give, the arms swing down and back, and all of it springs up again.
+     *
+     * @param t    0 (the feet touch) … 1 (over)
+     * @param move how fast the player goes on (0 … 1): whoever runs on hardly bows
+     */
+    public static void land(float t, float move, float holdR, float holdL, float[] pose) {
+        clear(pose);
+        float q = clamp(t), deep = (q < 0.28f ? soft(q / 0.28f) : 1 - soft((q - 0.28f) / 0.72f)) * (1 - 0.55f * clamp(move)), spring = bump(q, 0.55f, 0.75f, 1);
+        arm(pose, RIGHT_ARM, 0.75f * deep - 0.12f * spring, 0, 0.1f + 0.4f * deep);
+        arm(pose, LEFT_ARM, 0.75f * deep - 0.12f * spring, 0, -0.1f - 0.4f * deep);
+        held(pose, RIGHT_ARM, holdR, -0.32f + 0.2f * deep, 0, 0.06f + 0.16f * deep);
+        held(pose, LEFT_ARM, holdL, -0.32f + 0.2f * deep, 0, -0.06f - 0.16f * deep);
+        float bend = 0.2f * deep;
+        pose[Emotes.BEND] = bend;
+        pose[Emotes.GLIDE_Z] = Math.max(0, 16 * sin(bend) - 2.2f);
+        legs(pose, -0.12f * deep, 0.12f * deep);
+        head(pose, 0.1f * deep, 0, 0);
+        sink(pose, 1.7f * deep);
+        pose[Emotes.HOP] += 0.35f * spring;
+    }
+
+    private static float soft(float v) {
+        float q = clamp(v);
+        return q * q * (3 - 2 * q);
+    }
+
     // ───────────── laying it over the model ─────────────
 
     /**

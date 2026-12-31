@@ -119,6 +119,17 @@ public final class Hammer {
         return AFK;
     }
 
+    private static final pl.hammershop.client.core.Replay REPLAY = new pl.hammershop.client.core.Replay();
+
+    public static pl.hammershop.client.core.Replay replay() {
+        return REPLAY;
+    }
+
+    /** There is a kill, a death or some seconds to watch again. */
+    public static boolean canReplay() {
+        return config != null && REPLAY.any(platform);
+    }
+
     public static pl.hammershop.client.core.PhotoMode photo() {
         return PHOTO;
     }
@@ -191,6 +202,8 @@ public final class Hammer {
         pl.hammershop.client.core.Chats.tick();
         pl.hammershop.client.core.Pings.tick();
         pl.hammershop.client.core.Clips.tick();
+        pl.hammershop.client.core.Measure.tick();
+        pl.hammershop.client.core.Plans.tick();
         pl.hammershop.client.core.Emotes.tick();
         pl.hammershop.client.core.Duo.tick();
         pl.hammershop.client.core.SharedKeys.tick(platform);
@@ -199,6 +212,8 @@ public final class Hammer {
         pl.hammershop.client.core.UpdateNotice.tick(platform);
         pl.hammershop.client.core.ScreenshotShare.tick(platform);
         pl.hammershop.client.core.Music.tick(platform, Modules.nowPlaying != null && Modules.nowPlaying.enabled(), Modules.lyrics != null && Modules.lyrics.enabled());
+        if (Modules.nowPlaying != null && Modules.nowPlaying.enabled() && platform.inGameFocus()) pl.hammershop.client.core.Music.keys(platform);
+        pl.hammershop.client.core.Music.mix(platform, platform.shown() instanceof pl.hammershop.client.screens.GameMenuScreen);
         if (platform.keyPressed(Keys.EMOTES.id) && inWorld && platform.inGameFocus() && Modules.emotes != null && Modules.emotes.enabled()) open(new pl.hammershop.client.screens.EmotesScreen());
         if (platform.keyPressed(Keys.REACTIONS.id) && inWorld && platform.inGameFocus() && pl.hammershop.client.core.Reactions.on()) open(new pl.hammershop.client.screens.ReactionsScreen());
         if (platform.keyPressed(Keys.FRIENDS.id) && platform.inGameFocus()) open(new pl.hammershop.client.screens.FriendsScreen());
@@ -214,6 +229,7 @@ public final class Hammer {
         if (platform.keyPressed(Keys.CHUNKS.id) && inWorld && Modules.chunkBorders != null) switchModule(Modules.chunkBorders);
         if (platform.keyPressed(Keys.STREAMER.id) && Modules.streamer != null) switchModule(Modules.streamer);
         if (platform.keyPressed(Keys.PHOTO.id) && inWorld && platform.inGameFocus() && Modules.photo != null && Modules.photo.enabled()) open(new pl.hammershop.client.screens.PhotoScreen());
+        if (platform.keyPressed(Keys.REPLAY.id) && inWorld && platform.inGameFocus() && Modules.replay != null && Modules.replay.enabled()) open(new pl.hammershop.client.screens.ReplayScreen(null));
         if (platform.keyPressed(Keys.SESSION.id) && inWorld && platform.inGameFocus() && Modules.summary != null && Modules.summary.enabled()) open(new pl.hammershop.client.screens.SessionScreen());
         if (platform.keyPressed(Keys.TODO.id) && inWorld && platform.inGameFocus() && Modules.todo != null && Modules.todo.enabled()) open(new pl.hammershop.client.screens.TodoScreen());
         if (platform.keyPressed(Keys.TIMER.id) && Modules.timer != null && Modules.timer.enabled()) Modules.timer.press();
@@ -223,6 +239,7 @@ public final class Hammer {
             card.parent = menu;
             open(card);
         }
+        REPLAY.tick(platform);
         PHOTO.tick(platform, Modules.photo != null ? Modules.photo.filterIndex() : 0);
         if (platform.shown() instanceof pl.hammershop.client.screens.SessionScreen card) card.tick(platform);
         String world = inWorld ? g.worldKey() : "";
@@ -347,6 +364,8 @@ public final class Hammer {
             float sw = d.g.width() / d.scale(), sh = d.g.height() / d.scale();
             pl.hammershop.client.core.Duo.render(d, sw, sh);
             pl.hammershop.client.core.Clips.render(d, sw);
+            pl.hammershop.client.core.UpdateNotice.render(d, sw, false);
+            pl.hammershop.client.screens.ReplayScreen.hint(d, sw, sh);
             pl.hammershop.client.core.Reactions.renderEcho(d, sw, sh, platform.cameraMode());
             Benchmark.frame(d, platform); // on top of the HUD, and also when the HUD is hidden
             afkVeil(d);
@@ -457,6 +476,7 @@ public final class Hammer {
             screen.render(ui);
             // a friend writes while the player is in our main menu or „Menu gry”, where there is no HUD
             if (Modules.friendChat != null && Modules.friendChat.enabled() && (screen instanceof MainMenuScreen || screen instanceof pl.hammershop.client.screens.GameMenuScreen)) Modules.friendChat.overMenu(ui.d, ui.w, screen instanceof MainMenuScreen ? 44 : 10);
+            if (screen instanceof MainMenuScreen || screen instanceof pl.hammershop.client.screens.GameMenuScreen) pl.hammershop.client.core.UpdateNotice.render(ui.d, ui.w, true);
             ui.end();
             return true;
         } catch (RuntimeException e) {
@@ -626,6 +646,32 @@ public final class Hammer {
 
     private static boolean pauseBroken;
 
+    private static final pl.hammershop.client.screens.AnvilHelp ANVIL = new pl.hammershop.client.screens.AnvilHelp();
+    private static boolean anvilBroken;
+
+    /** „Pomocnik kowadła” beside the open anvil, whose window goes from `left` to `right`. */
+    public static void renderAnvil(Gfx g, float left, float right, float mouseX, float mouseY) {
+        if (config == null || anvilBroken || Modules.anvil == null || !Modules.anvil.enabled() || !Modules.anvil.plan()) return;
+        try {
+            ANVIL.render(g, left, right, mouseX, mouseY);
+        } catch (RuntimeException e) {
+            anvilBroken = true; // the anvil itself stays as it is
+            Log.warn("Pomocnik kowadła nie narysował się – wyłączam go do końca gry", e);
+        }
+    }
+
+    /** A click beside the anvil; true = our plate took it. */
+    public static boolean anvilClick(float mouseX, float mouseY) {
+        return config != null && !anvilBroken && Modules.anvil != null && Modules.anvil.enabled() && Modules.anvil.plan() && ANVIL.click(mouseX, mouseY);
+    }
+
+    /** What this enchantment does („minecraft:mending”), in one line – null when it is not to be written under it. */
+    public static String enchantTip(String id, boolean book, boolean shift) {
+        if (config == null || Modules.anvil == null || !Modules.anvil.enabled() || !Modules.anvil.tips(book, shift)) return null;
+        String key = "enchant." + id.replaceFirst("^minecraft:", "");
+        return Lang.has(key) ? Lang.t(key) : null;
+    }
+
     /** Something of ours is on the pause menu: the buttons, or the „Menu pauzy Hammer” panel. */
     private static boolean pauseOverlay() {
         return config.pauseButtons || Modules.pauseMenu != null && Modules.pauseMenu.enabled();
@@ -657,6 +703,7 @@ public final class Hammer {
 
     public static void attacked(double distance, int entityId) {
         STATS.attacked(distance, entityId);
+        REPLAY.hit(entityId);
     }
 
     private static double lastFov = 70;
@@ -682,6 +729,12 @@ public final class Hammer {
      */
     public static int tabBadge(String uuid, boolean self) {
         return Presence.of(uuid, self);
+    }
+
+    /** „Znajomi na kolorowo”: the colour (RGB) of this friend's name on the player list or over their head, -1 for everybody else. */
+    public static int friendColor(String account, boolean overHead) {
+        var m = Modules.friendColor;
+        return m != null && config != null && m.enabled() ? m.of(account, overHead) : -1;
     }
 
     public static boolean tabPing() {
@@ -970,7 +1023,13 @@ public final class Hammer {
 
     /** The third-person camera's distance from the player: photo mode's own, else the game's. */
     public static float cameraDistance(float vanilla) {
+        if (REPLAY.active()) return REPLAY.distance();
         return PHOTO.active() && Modules.photo != null ? Modules.photo.distance.value() : pl.hammershop.client.core.Arrival.cameraDistance(vanilla);
+    }
+
+    /** The point the third-person camera goes round, axis 0 … 2: in a replay where the figure was, else the game's own. */
+    public static double cameraAt(int axis, double vanilla) {
+        return REPLAY.active() ? REPLAY.focus(axis) : vanilla;
     }
 
     /** The camera's tilt to the side in radians (0 = the game's level horizon): photo mode's. */
@@ -1148,7 +1207,7 @@ public final class Hammer {
 
     /** The camera looks somewhere else than the player: freelook, or photo mode circling them. */
     public static boolean freelook() {
-        return PHOTO.active() || Modules.freelook != null && Modules.freelook.active();
+        return PHOTO.active() || REPLAY.active() || Modules.freelook != null && Modules.freelook.active();
     }
 
     /** Where the camera looks: freelook's and photo mode's own way, else the player's – with the flight of an entrance round it. */
@@ -1161,16 +1220,16 @@ public final class Hammer {
     }
 
     public static void freelookTurn(double dx, double dy) {
-        if (PHOTO.active()) return; // photo mode turns with a drag on its own screen
+        if (PHOTO.active() || REPLAY.active()) return; // photo mode turns with a drag on its own screen
         if (Modules.freelook != null) Modules.freelook.turn(dx, dy);
     }
 
     public static float freelookYaw() {
-        return PHOTO.active() ? PHOTO.yaw() : Modules.freelook.yaw();
+        return REPLAY.active() ? REPLAY.yaw() : PHOTO.active() ? PHOTO.yaw() : Modules.freelook.yaw();
     }
 
     public static float freelookPitch() {
-        return PHOTO.active() ? PHOTO.pitch() : Modules.freelook.pitch();
+        return REPLAY.active() ? REPLAY.pitch() : PHOTO.active() ? PHOTO.pitch() : Modules.freelook.pitch();
     }
 
     public static void shutdown() {

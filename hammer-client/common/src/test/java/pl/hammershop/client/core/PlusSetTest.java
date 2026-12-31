@@ -213,7 +213,7 @@ class PlusSetTest {
             }
             Matcher skin = Pattern.compile("skins\\('([a-z]+)'").matcher(blocks.group(2));
             assertTrue(skin.find());
-            for (String slot : ItemSkins.SLOTS) assertEquals(season, Seasons.of(slot, slot + "_" + skin.group(1)));
+            for (String slot : ItemSkins.SLOTS) if (!slot.equals(ItemSkins.ROD)) assertEquals(season, Seasons.of(slot, slot + "_" + skin.group(1)));
         }
         assertEquals(3, seasons);
         assertEquals(60, things, "twenty looks a season beside the six item skins");
@@ -249,10 +249,10 @@ class PlusSetTest {
             String kind = k.substring(0, k.indexOf('/')), id = k.substring(k.indexOf('/') + 1);
             boolean known = switch (kind) {
                 case "cape" -> Capes.known(id) && !Capes.FREE.contains(id);
-                case "wings", "halo", "hat", "pet", "shirt", "pants", "shoes", "hands", "neck", "face", "back", "aura" -> Cosmetics.valid(kind, id) != null;
+                case "wings", "halo", "hat", "pet", "shirt", "pants", "shoes", "hands", "neck", "face", "back", "aura", "elytra", "boat", "horse" -> Cosmetics.valid(kind, id) != null;
                 case "trail" -> Cosmetics.trail(id) != null;
                 case "emote" -> Emotes.known(id) && !Emotes.free(id) && !Emotes.FREE_DUO.contains(id);
-                case "sword", "pickaxe", "bow", "shield", "axe", "trident" -> ItemSkins.valid(kind, id) != null;
+                case "sword", "pickaxe", "bow", "shield", "axe", "trident", "rod" -> ItemSkins.valid(kind, id) != null;
                 case "entrance", "walk", "pose", "spray" -> Styles.valid(kind, id) != null && !Styles.FREE_SPRAYS.contains(id);
                 default -> false; // no sky (Hammer+ gives every one by itself – SkyModule) and no title
             };
@@ -264,6 +264,8 @@ class PlusSetTest {
         for (Cosmetics.Item item : Cosmetics.items()) {
             if (item.season == 0 && !item.slot.equals("prop")) assertTrue(keys.contains(item.slot + "/" + item.id), item.slot + "/" + item.id + " – in hammershop-bot/src/web/plusset.js?");
         }
+        for (String id : Cosmetics.elytras().keySet()) assertTrue(keys.contains("elytra/" + id), id);
+        for (String id : ItemSkins.ids(ItemSkins.ROD)) assertTrue(keys.contains("rod/" + id), id);
         assertEquals(keys.size(), new java.util.HashSet<>(keys).size());
 
         // with it a running Hammer+ wears everything – and only while it runs

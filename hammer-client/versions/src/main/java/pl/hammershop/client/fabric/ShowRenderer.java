@@ -140,6 +140,7 @@ public final class ShowRenderer {
         //#else
         float yaw = camera.getYRot(), pitch = camera.getXRot();
         //#endif
+        FabricPlatform.emoteShows(mc.level, c, partial);
         double px = p.xo + (p.getX() - p.xo) * partial, py = p.yo + (p.getY() - p.yo) * partial, pz = p.zo + (p.getZ() - p.zo) * partial;
         return Show.frame(System.currentTimeMillis(), c.x, c.y, c.z, yaw, pitch, mc.options.getCameraType().isFirstPerson(), px, py, pz, p.yBodyRotO + (p.yBodyRot - p.yBodyRotO) * partial);
     }

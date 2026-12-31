@@ -29,6 +29,8 @@ public final class DialogScreen {
         LOST,
         /** A question with „yes” and „no”. */
         ASK,
+        /** A server wants its resource pack to be used ({@link PackScreen}). */
+        PACK,
         /** A web address that would open in the browser. */
         LINK,
         /** Something to read, one button. */
@@ -61,6 +63,9 @@ public final class DialogScreen {
         public List<Span> text = List.of();
         /** A quiet line under the title: the server's name. */
         public String place = "";
+        /** PACK: the server does not let anybody in without it, and the server's icon (a texture) or null. */
+        public boolean required;
+        public String icon;
         /** DEATH: the score line. */
         public List<Span> score = List.of();
         public final List<Choice> choices = new ArrayList<>();
@@ -70,6 +75,8 @@ public final class DialogScreen {
             this.kind = kind;
             title = text = score = List.of();
             place = "";
+            required = false;
+            icon = null;
             spare.addAll(choices);
             choices.clear();
             return this;
@@ -144,6 +151,11 @@ public final class DialogScreen {
         float bh = 20 / scale; // the game's buttons are 20 of its pixels high, they keep that
         float w = Math.min(s.kind == Kind.LOST ? 430 : 400, ui.w - 40);
         float inner = w - 44;
+
+        if (s.kind == Kind.PACK && s.choices.size() == 2 && s.choices.get(0).ticked == null && s.choices.get(1).ticked == null) {
+            PackScreen.draw(ui, s, in);
+            return;
+        }
 
         // ── how tall it gets ──
         List<Choice> ticks = new ArrayList<>(), buttons = new ArrayList<>();
@@ -251,7 +263,7 @@ public final class DialogScreen {
         return rows;
     }
 
-    private static void place(Choice c, float x, float y, float w, float h, float scale) {
+    static void place(Choice c, float x, float y, float w, float h, float scale) {
         c.x = Math.round(x * scale);
         c.y = Math.round(y * scale);
         c.w = Math.max(20, Math.round((x + w) * scale) - c.x);
@@ -277,7 +289,7 @@ public final class DialogScreen {
     }
 
     /** Cut into lines by the widths they are really drawn with (ours, or the game's font for letters we do not have). */
-    private static List<List<Span>> wrap(Draw d, List<Span> text, float size, float maxW, int lines, boolean bold) {
+    static List<List<Span>> wrap(Draw d, List<Span> text, float size, float maxW, int lines, boolean bold) {
         if (!SpanText.covered(text)) return ServerText.lines(text, GameText.widthPx(d, maxW, size * 0.86f), lines, d.g::mcTextWidth);
         return ServerText.lines(text, Math.round(maxW * 20), lines, piece -> {
             boolean heavy = bold || piece.contains("§l");
@@ -285,7 +297,7 @@ public final class DialogScreen {
         });
     }
 
-    private static void centered(Draw d, List<Span> line, float mid, float y, float size, float maxW, int usual, float alpha, boolean bold) {
+    static void centered(Draw d, List<Span> line, float mid, float y, float size, float maxW, int usual, float alpha, boolean bold) {
         List<Span> run = line;
         if (bold) {
             run = new ArrayList<>(line.size());
@@ -295,7 +307,7 @@ public final class DialogScreen {
         SpanText.line(d, run, mid - w / 2f, y, size, maxW + 1, usual, alpha);
     }
 
-    private static float placeWidth(Draw d, String text) {
+    static float placeWidth(Draw d, String text) {
         return Font.MEDIUM.covers(text) ? d.textWidth(text, 8.5f, Font.MEDIUM) : d.g.mcTextWidth(text) * GameText.fontPx(d, 8.5f) / d.unit();
     }
 
@@ -309,7 +321,7 @@ public final class DialogScreen {
     private static int tone(Kind kind) {
         return switch (kind) {
             case LOST -> 0xFFFF7A5C;
-            case ASK -> Theme.WARN;
+            case ASK, PACK -> Theme.WARN;
             default -> Theme.accentLight();
         };
     }
@@ -318,12 +330,22 @@ public final class DialogScreen {
         return switch (kind) {
             case LOST -> "wifi";
             case ASK -> "warning";
+            case PACK -> "palette";
             case LINK -> "link";
             default -> "info";
         };
     }
 
     // ───────────── „Nie żyjesz!” ─────────────
+
+    private static float[] replayAt; // our own button there, in our units, and how many GUI pixels one of them is
+
+    /** A click on the death screen (GUI pixels); true = on „Powtórka”. */
+    public static boolean replayClicked(double mx, double my) {
+        float[] r = replayAt;
+        return r != null && mx >= r[0] * r[4] && mx < (r[0] + r[2]) * r[4] && my >= r[1] * r[4] && my < (r[1] + r[3]) * r[4];
+    }
+
 
     private void death(Ui ui, State s) {
         Draw d = ui.d;
@@ -338,7 +360,8 @@ public final class DialogScreen {
         float scale = d.scale(), bh = 20 / scale, mid = ui.w / 2f;
         float w = Math.min(300, ui.w - 60);
         List<List<Span>> cause = s.text.isEmpty() ? List.of() : wrap(d, s.text, 10.5f, Math.min(460, ui.w - 60), 3, false);
-        float foot = s.choices.size() * (bh + GAP);
+        boolean again = Hammer.canReplay();
+        float foot = (s.choices.size() + (again ? 1 : 0)) * (bh + GAP);
         float h = 96 + cause.size() * 14 + (s.score.isEmpty() ? 0 : 30) + 14 + foot;
         float y = Math.max(20, (ui.h - h) / 2f - 6);
 
@@ -371,6 +394,12 @@ public final class DialogScreen {
             place(c, mid - w / 2f, row, w, bh, scale);
             button(ui, "death." + i, c, mid - w / 2f, row, w, bh, i == 0);
             row += bh + GAP;
+        }
+        replayAt = null;
+        if (again) {
+            // (no widget of the game stands under this one: the click comes to {@link #click})
+            ui.button("death.replay", Hammer.t("replay.watch"), "replay", mid - w / 2f, row, w, bh, Ui.Style.SECONDARY);
+            replayAt = new float[] {mid - w / 2f, row, w, bh, scale};
         }
     }
 }

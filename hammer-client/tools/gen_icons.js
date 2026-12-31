@@ -54,6 +54,10 @@ const ICONS = {
   send: 'paper-plane', flag: 'flag',
   // „Licznik TNT”
   bomb: 'bomb',
+  // the launcher's update; the song's buttons; the tape measure, the anvil's helper, the hologram, the replays; the new places of cosmetics
+  download: 'download', play: 'play', hold: 'pause', next: 'forward-step', previous: 'backward-step', quieter: 'volume-low', mute: 'volume-xmark',
+  measure: 'ruler-combined', anvil: 'gavel', plan: 'compass-drafting', replay: 'clapperboard', book: 'book-open', crew: 'people-group', folder: 'folder-open',
+  horse: 'horse', boat: 'sailboat', fish: 'fish',
 };
 
 (async () => {

@@ -61,4 +61,14 @@ html,body{width:100%;height:100%;background:transparent;overflow:hidden;font-fam
 .note-sparks i:nth-child(1){--x:-30px;--y:-34px}.note-sparks i:nth-child(2){--x:-12px;--y:-42px}.note-sparks i:nth-child(3){--x:12px;--y:-40px}.note-sparks i:nth-child(4){--x:34px;--y:-30px}
 .note-sparks i:nth-child(5){--x:40px;--y:-6px}.note-sparks i:nth-child(6){--x:-38px;--y:-8px}.note-sparks i:nth-child(7){--x:26px;--y:-46px}.note-sparks i:nth-child(8){--x:-24px;--y:-48px}
 @keyframes note-spark{0%{opacity:0;transform:none}8%{opacity:1}55%{opacity:.8}70%,100%{opacity:0;transform:translate(var(--x),var(--y)) rotate(160deg) scale(.6)}}
+/* „Nowa aktualizacja” (kind 'update'): a golden arrow that keeps coming down in the place of the green dot */
+.note.update{border-color:rgba(255,193,90,.55);box-shadow:0 0 0 1px rgba(0,0,0,.55),0 6px 18px rgba(0,0,0,.55),0 0 26px rgba(255,170,70,.36),inset 0 1px 0 rgba(255,228,180,.16)}
+.note.update .note-body{-webkit-line-clamp:3}
+.note.update .note-dot{width:21px;height:21px;right:-6px;bottom:-6px;background:linear-gradient(145deg,#ffd98a,#ff9a35);box-shadow:0 0 12px rgba(255,176,70,.8);overflow:hidden}
+.note.update .note-dot::after{inset:3px;border:0;border-radius:0;background:#2a1708;clip-path:polygon(38% 0,62% 0,62% 48%,92% 48%,50% 100%,8% 48%,38% 48%);animation:note-down 1.5s ease-in-out infinite}
+.note.wish{border-color:rgba(255,122,150,.5);box-shadow:0 0 0 1px rgba(0,0,0,.55),0 6px 18px rgba(0,0,0,.55),0 0 26px rgba(255,110,140,.32),inset 0 1px 0 rgba(255,210,220,.16)}
+.note.wish .note-body{-webkit-line-clamp:3}
+.note.wish .note-dot{width:21px;height:21px;right:-6px;bottom:-6px;background:linear-gradient(145deg,#ff9ab0,#e8446a);box-shadow:0 0 12px rgba(255,110,140,.8)}
+.note.wish .note-dot::after{inset:4px;border:0;border-radius:0;background:#fff;clip-path:polygon(50% 100%,6% 54%,0 34%,6% 12%,26% 2%,42% 8%,50% 20%,58% 8%,74% 2%,94% 12%,100% 34%,94% 54%);animation:none}
+@keyframes note-down{0%{transform:translateY(-120%)}45%,60%{transform:none}100%{transform:translateY(120%)}}
 @media (prefers-reduced-motion:reduce){.note,.note.out,.note::before,.note-glow,.note-dot::after,.note.gift .note-gift,.note-sparks i{animation:none}}

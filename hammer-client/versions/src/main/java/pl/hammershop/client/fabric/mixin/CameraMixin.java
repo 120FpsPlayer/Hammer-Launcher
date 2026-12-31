@@ -53,6 +53,22 @@ public abstract class CameraMixin {
     }
     //#endif
 
+    // A replay: the camera stands where the figure stood, before the game moves it back (and stops it at the first block).
+    @ModifyVariable(method = "setPosition(DDD)V", at = @At("HEAD"), argsOnly = true, ordinal = 0)
+    private double hammer$x(double x) {
+        return Hammer.cameraAt(0, x);
+    }
+
+    @ModifyVariable(method = "setPosition(DDD)V", at = @At("HEAD"), argsOnly = true, ordinal = 1)
+    private double hammer$y(double y) {
+        return Hammer.cameraAt(1, y);
+    }
+
+    @ModifyVariable(method = "setPosition(DDD)V", at = @At("HEAD"), argsOnly = true, ordinal = 2)
+    private double hammer$z(double z) {
+        return Hammer.cameraAt(2, z);
+    }
+
     /** How far behind the player the camera may go; the method itself then stops at the first block in the way. */
     @ModifyVariable(method = "getMaxZoom", at = @At("HEAD"), argsOnly = true)
     //#if MC >= 1.21

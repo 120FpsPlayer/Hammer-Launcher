@@ -29,6 +29,7 @@ function launcherHelp(interaction, cmd) {
         `🐛 Błąd w launcherze? Jak go zgłosić: ${channel('bugs', 'zgłoś-błąd')} · 💡 pomysły: ${channel('suggestions', 'propozycje')}`,
         `⭐ Hammer+ i młotki 🔨 – co dają i jak je zdobyć: ${channel('plus', 'hammer-plus-i-młotki')}`,
         `🔥 Okazja dnia, oferty i paczki młotków – co dziś jest taniej: ${channel('offers', 'oferty-dnia')}`,
+        `📅 Misje za młotki, sezon i wydarzenia: ${channel('events', 'wydarzenia')} · 🎮 Szukasz ludzi do gry? ${channel('lfg', 'szukam-ekipy')}`,
       ]
         .filter(Boolean)
         .join('\n'),

@@ -95,6 +95,20 @@ class DialogScreenTest {
         s.add("Usuń dane z pamięci podręcznej", true, false, true);
         draw("U-backup", s, 1366, 768);
 
+        // a server and its resource pack: demanded, with words of its own full of drawn lines; asked for; in a small window
+        s.clear(Kind.PACK).place = "mc.przyklad.pl";
+        s.required = true;
+        s.title = List.of(span("Ten serwer wymaga użycia niestandardowej paczki zasobów."));
+        s.text = List.of(new Span("PRZYKLAD.PL\n", 0xFFAA00, Span.BOLD), new Span("Aby zagrać na naszym serwerze\nmusisz zezwolić na instalację\nPaczki zasobów.\n", 0xAAAAAA, 0),
+            new Span("▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬\n            ❚\n            ▼", 0x55FFFF, 0));
+        s.add("Kontynuuj", true, false, null);
+        s.add("Rozłącz", true, false, null);
+        draw("U-pack", s, 1366, 768);
+        draw("U-pack-small", s, 854, 480);
+        s.required = false;
+        s.text = List.of();
+        draw("U-pack-free", s, 1366, 768);
+
         platform.inWorld = true;
         s.clear(Kind.LINK);
         s.title = List.of(span("Czy na pewno chcesz otworzyć ten odnośnik?"));

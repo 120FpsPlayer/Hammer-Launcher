@@ -55,6 +55,8 @@ const api = {
   news: { feed: () => call('news:feed'), refresh: () => call('news:refresh'), closeAlert: () => call('news:close-alert'), seen: () => call('news:seen') },
   selfUpdate: { status: () => call('selfupdate:status'), check: () => call('selfupdate:check'), download: () => call('selfupdate:download'), install: () => call('selfupdate:install'), update: () => call('selfupdate:update'), whatsNew: () => call('selfupdate:whats-new'), seen: () => call('selfupdate:seen') },
   server: { ping: (address) => call('server:ping', address) },
+  // „Test internetu” – event: 'nettest:step' { step, result }
+  netTest: { start: (instanceId) => call('nettest:start', instanceId) },
   accounts: { list: () => call('accounts:list'), login: () => call('accounts:login'), remove: (id) => call('accounts:remove', id), select: (id) => call('accounts:select', id) },
   versions: { minecraft: (opts) => call('versions:minecraft', opts), loaders: (loader, mc) => call('versions:loaders', loader, mc) },
   instances: {
@@ -79,6 +81,8 @@ const api = {
     install: (id, what) => call('content:install', id, what),
     import: (id, type, paths) => call('content:import', id, type, paths),
   },
+  // „Skaner modów”: what is known about the jars of an instance; off / allow / replace one of them. Event: 'modscan:found' (a new jar was looked at by itself)
+  modScan: Object.fromEntries(['scan', 'last', 'before', 'allow', 'off', 'replace'].map((name) => [name, (id, file) => call(`modscan:${name}`, id, file)])),
   modrinth: { search: (p) => call('modrinth:search', p), project: (id) => call('modrinth:project', id), versions: (id, f) => call('modrinth:versions', id, f), categories: () => call('modrinth:categories') },
   modpacks: { install: (what) => call('modpacks:install', what), import: () => call('modpacks:import') },
   community: { discord: () => call('community:discord'), shop: (o) => call('community:shop', o) },
@@ -94,7 +98,9 @@ const api = {
     saveEdit: (id, file, bytes) => call('gallery:save-edit', id, file, bytes),
   },
   // „Klipy z gry”: [{ file, url, size, takenAt }] of Filmy → Hammer Klipy
-  clips: { list: () => call('clips:list'), status: () => call('clips:status'), show: (file) => call('clips:show', file), play: (file) => call('clips:play', file), remove: (file) => call('clips:remove', file), folder: () => call('clips:folder') },
+  clips: { list: () => call('clips:list'), status: () => call('clips:status'), show: (file) => call('clips:show', file), play: (file) => call('clips:play', file), remove: (file) => call('clips:remove', file), folder: () => call('clips:folder'),
+    // „Montaż” (views/clipeditor.js): a clip by pieces, the finished film by pieces, what was done to a clip, the music
+    montage: { open: (file) => call('clipedit:open', file), read: (file, offset, length) => call('clipedit:read', file, offset, length), save: (file, project) => call('clipedit:save', file, project), pick: () => call('clipedit:pick'), music: (what) => call('clipedit:music', what), start: (file) => call('clipedit:start', file), write: (token, bytes) => call('clipedit:write', token, bytes), done: (token) => call('clipedit:done', token), cancel: (token) => call('clipedit:cancel', token) } },
   benchmark: { info: (id) => call('benchmark:info', id), start: (id, opts) => call('benchmark:start', id, opts), running: () => call('benchmark:running') },
   power: { info: () => call('power:info') },
   play: { summary: () => call('play:summary'), dismiss: () => call('play:dismiss') },
@@ -261,6 +267,10 @@ const api = {
     // „Prezent dla znajomego”: giftOffer(key) – the price and the friends; gift({ key, to, text, price, requestId })
     giftOffer: (key) => call('hammers:gift-offer', key),
     gift: (body) => call('hammers:gift', body),
+    // „Lista życzeń”: wish(key, on) – onto the list or off it; wishesHidden(hidden) – friends do not see it; wishesOf(mc) – a friend's
+    wish: (key, on) => call('hammers:wish', key, on),
+    wishesHidden: (hidden) => call('hammers:wishes-hidden', hidden),
+    wishesOf: (mc) => call('hammers:wishes-of', mc),
     claim: () => call('hammers:claim'),
     promo: (code, all) => call('hammers:promo', code, all === true),
     checkout: (what, code, consent) => call('hammers:checkout', what, code, consent),
@@ -270,6 +280,7 @@ const api = {
     support: (code) => call('hammers:support', code),
   },
   // Sezon: 30 levels a month won by playing; claim({ level, path: 'free' | 'plus' }) or claim({ all: true })
+  event: { state: () => call('event:state') }, // „Wydarzenia” – what goes on now; 'event:update' says when it changes
   season: { state: () => call('season:state'), refresh: () => call('season:refresh'), claim: (what) => call('season:claim', what) },
   // Przekuwanie: prices and what is reforged; apply('<kind>/<id>', { style: number | 'new', buy: ['color', …], set: { color, glow, specks, text … } });
   // wear('<kind>/<id>', number | 0) – which style of it is worn (0: the original);

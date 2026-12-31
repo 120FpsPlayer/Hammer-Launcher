@@ -108,9 +108,9 @@ public final class TitleRenderer {
             float rx = (float) -Math.cos(yaw), rz = (float) -Math.sin(yaw);
             float ux = (float) (-fy * rz), uy = (float) (rz * fx - rx * fz), uz = (float) (rx * fy);
             boolean scores = FabricPlatform.scoresUnderNames(level);
-            for (AbstractClientPlayer player : level.players()) {
+            for (AbstractClientPlayer player : ReplayFigures.players(level)) {
                 if (drawn >= MOST) break;
-                boolean self = player == mc.player;
+                boolean self = ReplayFigures.me(player);
                 if (self && firstPerson || !player.isAlive()) continue;
                 String id = Titles.of(self ? null : FabricPlatform.accountOf(player), self);
                 if (id == null) continue;

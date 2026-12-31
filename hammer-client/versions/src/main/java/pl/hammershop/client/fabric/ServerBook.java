@@ -260,7 +260,11 @@ final class ServerBook implements Platform.Servers {
     }
 
     /** The server's icon as a texture our screens can draw (64 × 64, as the game demands), or null. */
-    private String texture(Object icon) {
+    static String icon(ServerData d) {
+        return texture(iconOf(d));
+    }
+
+    private static String texture(Object icon) {
         byte[] png;
         try {
             if (icon instanceof byte[] bytes) png = bytes;

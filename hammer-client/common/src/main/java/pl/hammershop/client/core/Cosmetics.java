@@ -45,6 +45,23 @@ public final class Cosmetics {
      */
     public static final List<String> WORN_SLOTS = List.of(PANTS, SHOES, SHIRT, HANDS, NECK, FACE, BACK, AURA);
 
+    // „W drodze” (Hammer Client 3.0.6): what a player travels with
+    /** What the game draws on the elytra they wear – a picture ({@link Elytra}), no model. */
+    public static final String ELYTRA = "elytra";
+    /** Round the boat they steer, on the horse they ride ({@link Rides}): models in the vehicle's own space. */
+    public static final String BOAT = "boat";
+    public static final String HORSE = "horse";
+    /** Three more slots of {@link Look#worn}, only not drawn on the player's bones – an older Hammer Client does not know them. */
+    public static final List<String> TRAVEL_SLOTS = List.of(ELYTRA, BOAT, HORSE);
+    /** Every slot of {@link Look#worn}. */
+    private static final List<String> WORN = both(WORN_SLOTS, TRAVEL_SLOTS);
+
+    private static List<String> both(List<String> a, List<String> b) {
+        List<String> out = new ArrayList<>(a);
+        out.addAll(b);
+        return List.copyOf(out);
+    }
+
     /**
      * Which of two things lies on top where a side of one stands in the very place of a side of the other – the cuff of a suit of armour
      * and the rim of a bracer flickered (30 December): no graphics card can tell which is in front, it guesses anew for every picture.
@@ -62,7 +79,7 @@ public final class Cosmetics {
 
     /**
      * What a player wears: a cape (null = none), wings, a halo, a hat, a pet and a trail (ids, null = none), and the
-     * wardrobe – slot ({@link #WORN_SLOTS}) → id, only the slots that hold something.
+     * wardrobe – slot ({@link #WORN_SLOTS}, {@link #TRAVEL_SLOTS}) → id, only the slots that hold something.
      */
     public record Look(String cape, String wings, String halo, String hat, String pet, String trail, Map<String, String> worn) {
         public static final Look NONE = new Look(null, null, null, null, null, null);
@@ -81,7 +98,7 @@ public final class Cosmetics {
             return wings == null && halo == null && hat == null && pet == null && trail == null && worn.isEmpty();
         }
 
-        /** The item of a wardrobe slot ({@link #WORN_SLOTS}), or null. */
+        /** The item of a wardrobe slot ({@link #WORN_SLOTS}, {@link #TRAVEL_SLOTS}), or null. */
         public String worn(String slot) {
             return worn.get(slot);
         }
@@ -115,6 +132,8 @@ public final class Cosmetics {
     public static final int HIDE_CHEST = 2;
     public static final int HIDE_LEGS = 4;
     public static final int HIDE_FEET = 8;
+    /** Not armour: a boat's part that stands up in front of its driver's eyes – in first person it is drawn lower ({@link Item#low}). */
+    public static final int HIDE_EYES = 16;
 
     /** The ways a part is drawn – see {@link Part#draw}. */
     public static final int SOLID = 0;
@@ -240,6 +259,8 @@ public final class Cosmetics {
         public final WingStyle wing;
         /** How a walking pet goes: "trot" (four legs), "waddle" (a penguin), "hop" (a slime), "crawl" (a turtle). */
         public final String gait;
+        /** How much lower its driver sees what stands in front of their eyes ({@link #HIDE_EYES}; blocks). */
+        public final float low;
 
         /** The highest and the lowest point (blocks on its bone, y grows downwards) – of what always shows. */
         public final float top;
@@ -254,10 +275,11 @@ public final class Cosmetics {
         }
 
         Item(String id, String slot, boolean glow, List<Part> parts, boolean walks, float hover, WingStyle wing, String gait) {
-            this(id, slot, glow, parts, walks, hover, wing, gait, id, 0, 1, 0);
+            this(id, slot, glow, parts, walks, hover, wing, gait, id, 0, 1, 0, 0);
         }
 
-        Item(String id, String slot, boolean glow, List<Part> parts, boolean walks, float hover, WingStyle wing, String gait, String file, int season, int frames, int fps) {
+        Item(String id, String slot, boolean glow, List<Part> parts, boolean walks, float hover, WingStyle wing, String gait, String file, int season, int frames, int fps, float low) {
+            this.low = low;
             this.file = file;
             this.season = season;
             this.frames = frames;
@@ -395,6 +417,19 @@ public final class Cosmetics {
         }
     }
 
+    /**
+     * A look of the elytra: its picture (textures/elytra/&lt;id&gt;.png) holds only the piece of the game's texture an elytra reads,
+     * a strip of `frames` of them, shown `fps` per second (tools/gen_elytra.py).
+     */
+    public record Elytra(String id, int frames, int fps) {
+        /** Where that piece lies in the game's texture of 64 × 32: x, y, width, height. */
+        public static final int X = 22, Y = 0, W = 24, H = 22;
+
+        public int frameAt(long millis) {
+            return frames > 1 ? (int) ((millis * fps / 1000) % frames) : 0;
+        }
+    }
+
     public static final int STRIDE = 8;
     private static final double TAU = 2 * Math.PI;
     private static final String FILE = "/assets/hammerclient/cosmetics.json";
@@ -427,6 +462,31 @@ public final class Cosmetics {
             Log.warn("Nie udało się wczytać dodatków (cosmetics.json)", e);
             return new Catalog(Map.of(), Map.of(), Map.of(), Map.of());
         }
+    }
+
+    private static volatile Map<String, Elytra> elytras;
+
+    /** The look of the elytra with this id, or null. */
+    public static Elytra elytra(String id) {
+        return id == null ? null : elytras().get(id);
+    }
+
+    /** Every look of the elytra, in the order of the file. */
+    public static Map<String, Elytra> elytras() {
+        Map<String, Elytra> all = elytras;
+        if (all != null) return all;
+        Map<String, Elytra> out = new LinkedHashMap<>();
+        try (InputStream in = Cosmetics.class.getResourceAsStream("/assets/hammerclient/elytra.json")) {
+            if (in == null) throw new IllegalStateException("brak elytra.json");
+            for (JsonElement e : pl.hammershop.client.core.Json.parse(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject().getAsJsonArray("elytra")) {
+                JsonObject o = e.getAsJsonObject();
+                String id = o.get("id").getAsString();
+                out.put(id, new Elytra(id, Math.max(1, Math.min(32, (int) number(o, "frames", 1))), Math.max(1, Math.min(30, (int) number(o, "fps", 8)))));
+            }
+        } catch (Exception e) {
+            Log.warn("Nie udało się wczytać wyglądów elytry", e);
+        }
+        return elytras = Collections.unmodifiableMap(out);
     }
 
     /** The cosmetic with this id, or null – where the slot is known, {@link #item(String, String)} is the one to ask: an id belongs to its slot. */
@@ -472,6 +532,7 @@ public final class Cosmetics {
     /** An id of a cosmetic of this slot – anything else is null. */
     public static String valid(String slot, String id) {
         if (TRAIL.equals(slot)) return trail(id) != null ? id : null;
+        if (ELYTRA.equals(slot)) return elytra(id) != null ? id : null;
         return item(slot, id) != null ? id : null;
     }
 
@@ -487,7 +548,7 @@ public final class Cosmetics {
     static Look own(Config c, boolean plus) {
         if (c == null) return Look.NONE;
         Map<String, String> worn = new LinkedHashMap<>();
-        for (String slot : WORN_SLOTS) {
+        for (String slot : WORN) {
             String id = mine(c, slot, c.worn.get(slot), plus);
             if (id != null) worn.put(slot, id);
         }
@@ -496,12 +557,12 @@ public final class Cosmetics {
 
     /**
      * The wardrobe of a look in JSON ({"shirt": "hoodie", "pants": …}): slot → id for every slot of
-     * {@link #WORN_SLOTS} that holds an item this client knows; the rest is left out.
+     * {@link #WORN_SLOTS} and {@link #TRAVEL_SLOTS} that holds an item this client knows; the rest is left out.
      */
     public static Map<String, String> wornOf(JsonObject o) {
         Map<String, String> worn = new LinkedHashMap<>();
         if (o == null) return worn;
-        for (String slot : WORN_SLOTS) {
+        for (String slot : WORN) {
             String id = valid(slot, text(o, slot));
             if (id != null) worn.put(slot, id);
         }
@@ -526,7 +587,7 @@ public final class Cosmetics {
 
     /**
      * What the shop's server says one player wears: {"cape":…, "capeDesign":…, "wings":…, "halo":true, "haloStyle":…,
-     * "hat":…, "pet":…, "trail":…, "shirt":…, "pants":…, "shoes":…, "hands":…, "neck":…, "back":…, "face":…, "aura":…} – unknown ids are dropped. A designed cape is "cape": "design" with its code in "capeDesign"; an
+     * "hat":…, "pet":…, "trail":…, "shirt":…, "pants":…, "shoes":…, "hands":…, "neck":…, "back":…, "face":…, "aura":…, "elytra":…, "boat":…, "horse":…} – unknown ids are dropped. A designed cape is "cape": "design" with its code in "capeDesign"; an
      * item cape (Przedmioty na kod) is "cape": "item/&lt;key&gt;" – its picture comes from the shop ({@link ItemCapes}).
      */
     public static Look parseLook(JsonElement e) {
@@ -780,6 +841,16 @@ public final class Cosmetics {
         rotate(out, scratch[3], scratch[4], scratch[5]);
         if (scratch[6] != 1) scale(out, scratch[6]);
         return true;
+    }
+
+    /** Turns a finished matrix round the figure's own middle by `angle` (radians): what stands on the ground in an emote played together. */
+    public static void turned(float[] m, float angle) {
+        float c = (float) Math.cos(angle), s = (float) Math.sin(angle);
+        for (int col = 0; col < 16; col += 4) {
+            float x = m[col], z = m[col + 2];
+            m[col] = c * x + s * z;
+            m[col + 2] = -s * x + c * z;
+        }
     }
 
     // ───────────── pets ─────────────
@@ -1170,27 +1241,35 @@ public final class Cosmetics {
             boolean glow = o.has("glow") && o.get("glow").getAsBoolean();
             List<Part> parts = new ArrayList<>();
             JsonArray list = o.getAsJsonArray("parts");
+            // (a boat's and a horse's: what never moves is one draw however many joints it was built of)
+            boolean ride = BOAT.equals(text(o, "slot")) || HORSE.equals(text(o, "slot"));
             // where each part of the file ended up: parents are counted by place in the file
             int[] placed = new int[list.size()];
             for (int n = 0; n < list.size(); n++) {
                 Part part = part(list.get(n).getAsJsonObject(), density, tw, th, glow, placed, n);
-                Part last = parts.isEmpty() ? null : parts.get(parts.size() - 1);
+                if (ride && part.anim == Anim.NONE && part.parent < 0) part = at0(part);
+                int same = parts.size() - 1;
+                if (ride && part.anim == Anim.NONE && part.parent < 0) while (same >= 0 && !(parts.get(same).anim == Anim.NONE && parts.get(same).parent < 0 && parts.get(same).glow == part.glow && parts.get(same).clear == part.clear && parts.get(same).hide == part.hide)) same--;
+                Part last = same < 0 ? null : parts.get(same);
                 // parts that hang at the same place and move together become one (the halo's ring is one draw, not
                 // twelve) – not a pet's, and not one that hangs on another part
                 if (last != null && part.bone != Bone.PET && part.parent < 0 && last.parent < 0 && last.bone == part.bone && last.anim == part.anim && last.px == part.px && last.py == part.py
                         && last.pz == part.pz && last.phase == part.phase && last.rate == part.rate && last.glow == part.glow && last.clear == part.clear && last.arms == part.arms && last.hide == part.hide) {
                     float[] both = java.util.Arrays.copyOf(last.quads, last.quads.length + part.quads.length);
                     System.arraycopy(part.quads, 0, both, last.quads.length, part.quads.length);
-                    parts.set(parts.size() - 1, new Part(part.bone, part.px, part.py, part.pz, part.anim, -1, both, part.phase, part.rate, part.glow, part.clear, part.arms, part.hide));
-                } else parts.add(part);
-                placed[n] = parts.size() - 1;
+                    parts.set(same, new Part(part.bone, part.px, part.py, part.pz, part.anim, -1, both, part.phase, part.rate, part.glow, part.clear, part.arms, part.hide));
+                } else {
+                    parts.add(part);
+                    same = parts.size() - 1;
+                }
+                placed[n] = same;
             }
             String id = o.get("id").getAsString();
             boolean walks = "walk".equals(text(o, "move"));
             float hover = o.has("hover") ? o.get("hover").getAsFloat() : 1.5f;
             String file = text(o, "file");
             Item item = new Item(id, o.get("slot").getAsString(), glow, Collections.unmodifiableList(parts), walks, hover, wingStyle(o.get("wing")), text(o, "gait"),
-                    file == null ? id : file, (int) number(o, "season", 0), Math.max(1, Math.min(32, (int) number(o, "frames", 1))), Math.max(1, Math.min(30, (int) number(o, "fps", 8))));
+                    file == null ? id : file, (int) number(o, "season", 0), Math.max(1, Math.min(32, (int) number(o, "frames", 1))), Math.max(1, Math.min(30, (int) number(o, "fps", 8))), number(o, "low", 0) / 16);
             items.put(item.slot + '/' + id, item);
             byId.putIfAbsent(id, item);
         }
@@ -1212,6 +1291,17 @@ public final class Cosmetics {
             }
         }
         return new Catalog(Collections.unmodifiableMap(items), Collections.unmodifiableMap(byId), Collections.unmodifiableMap(capes), Collections.unmodifiableMap(trails));
+    }
+
+    /** A part that never moves, its corners counted from the thing's middle instead of its own joint. */
+    private static Part at0(Part p) {
+        float[] q = p.quads.clone();
+        for (int i = 0; i < q.length; i += STRIDE) {
+            q[i] += p.px;
+            q[i + 1] += p.py;
+            q[i + 2] += p.pz;
+        }
+        return new Part(p.bone, 0, 0, 0, p.anim, -1, q, 0, 1, p.glow, p.clear, p.arms, p.hide);
     }
 
     private static WingStyle wingStyle(JsonElement e) {
@@ -1306,7 +1396,7 @@ public final class Cosmetics {
         String armsFor = text(o, "arms");
         int arms = "wide".equals(armsFor) ? ARMS_WIDE : "slim".equals(armsFor) ? ARMS_SLIM : ARMS_ANY;
         String under = text(o, "hide");
-        int hide = "head".equals(under) ? HIDE_HEAD : "chest".equals(under) ? HIDE_CHEST : "legs".equals(under) ? HIDE_LEGS : "feet".equals(under) ? HIDE_FEET : 0;
+        int hide = "head".equals(under) ? HIDE_HEAD : "chest".equals(under) ? HIDE_CHEST : "legs".equals(under) ? HIDE_LEGS : "feet".equals(under) ? HIDE_FEET : "eyes".equals(under) ? HIDE_EYES : 0;
         return new Part(bone, pivot[0] / 16f, pivot[1] / 16f, pivot[2] / 16f, anim, parent, data, number(o, "phase", 0), number(o, "rate", 1), glow, clear, arms, hide);
     }
 

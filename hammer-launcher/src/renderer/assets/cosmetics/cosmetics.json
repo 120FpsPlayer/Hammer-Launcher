@@ -4460,6 +4460,182 @@
     }
   },
   {
+    "id": "elytra_dragon",
+    "slot": "elytra",
+    "name": "Smocza elytra",
+    "nameEn": "Dragon elytra",
+    "frames": 12,
+    "frameMs": 125
+  },
+  {
+    "id": "elytra_angel",
+    "slot": "elytra",
+    "name": "Anielska elytra",
+    "nameEn": "Angel elytra",
+    "frames": 12,
+    "frameMs": 125
+  },
+  {
+    "id": "elytra_hussar",
+    "slot": "elytra",
+    "name": "Husarska elytra",
+    "nameEn": "Winged hussar elytra",
+    "frames": 12,
+    "frameMs": 125
+  },
+  {
+    "id": "elytra_butterfly",
+    "slot": "elytra",
+    "name": "Motyla elytra",
+    "nameEn": "Butterfly elytra",
+    "frames": 12,
+    "frameMs": 125
+  },
+  {
+    "id": "elytra_galaxy",
+    "slot": "elytra",
+    "name": "Galaktyczna elytra",
+    "nameEn": "Galaxy elytra",
+    "frames": 16,
+    "frameMs": 125
+  },
+  {
+    "id": "elytra_fire",
+    "slot": "elytra",
+    "name": "Płonąca elytra",
+    "nameEn": "Burning elytra",
+    "frames": 12,
+    "frameMs": 83
+  },
+  {
+    "id": "elytra_ice",
+    "slot": "elytra",
+    "name": "Lodowa elytra",
+    "nameEn": "Ice elytra",
+    "frames": 12,
+    "frameMs": 125
+  },
+  {
+    "id": "elytra_neon",
+    "slot": "elytra",
+    "name": "Neonowa elytra",
+    "nameEn": "Neon elytra",
+    "frames": 12,
+    "frameMs": 100
+  },
+  {
+    "id": "elytra_mech",
+    "slot": "elytra",
+    "name": "Mechaniczna elytra",
+    "nameEn": "Clockwork elytra",
+    "frames": 12,
+    "frameMs": 125
+  },
+  {
+    "id": "elytra_sakura",
+    "slot": "elytra",
+    "name": "Elytra Sakura",
+    "nameEn": "Sakura elytra",
+    "frames": 12,
+    "frameMs": 125
+  },
+  {
+    "id": "boat_drakkar",
+    "slot": "boat",
+    "name": "Drakkar",
+    "nameEn": "Viking longship"
+  },
+  {
+    "id": "boat_duck",
+    "slot": "boat",
+    "name": "Gumowa kaczka",
+    "nameEn": "Rubber duck"
+  },
+  {
+    "id": "boat_flamingo",
+    "slot": "boat",
+    "name": "Dmuchany flaming",
+    "nameEn": "Inflatable flamingo"
+  },
+  {
+    "id": "boat_shark",
+    "slot": "boat",
+    "name": "Rekin ludojad",
+    "nameEn": "Man-eating shark"
+  },
+  {
+    "id": "boat_gondola",
+    "slot": "boat",
+    "name": "Gondola",
+    "nameEn": "Gondola"
+  },
+  {
+    "id": "boat_pirate",
+    "slot": "boat",
+    "name": "Statek piracki",
+    "nameEn": "Pirate ship"
+  },
+  {
+    "id": "boat_rocket",
+    "slot": "boat",
+    "name": "Odrzutowa motorówka",
+    "nameEn": "Jet speedboat"
+  },
+  {
+    "id": "boat_icedragon",
+    "slot": "boat",
+    "name": "Lodowy smok",
+    "nameEn": "Ice dragon"
+  },
+  {
+    "id": "horse_knight",
+    "slot": "horse",
+    "name": "Rycerski kropierz",
+    "nameEn": "Knight's caparison"
+  },
+  {
+    "id": "horse_dragon",
+    "slot": "horse",
+    "name": "Smocza zbroja na konia",
+    "nameEn": "Dragon horse armour"
+  },
+  {
+    "id": "horse_pegasus",
+    "slot": "horse",
+    "name": "Skrzydła pegaza",
+    "nameEn": "Pegasus wings"
+  },
+  {
+    "id": "horse_royal",
+    "slot": "horse",
+    "name": "Królewski czaprak",
+    "nameEn": "Royal saddlecloth"
+  },
+  {
+    "id": "horse_neon",
+    "slot": "horse",
+    "name": "Neonowy rumak",
+    "nameEn": "Neon steed"
+  },
+  {
+    "id": "horse_travel",
+    "slot": "horse",
+    "name": "Sakwy podróżnika",
+    "nameEn": "Traveller's saddlebags"
+  },
+  {
+    "id": "horse_winter",
+    "slot": "horse",
+    "name": "Zimowy kulig",
+    "nameEn": "Winter sleigh ride"
+  },
+  {
+    "id": "horse_sakura",
+    "slot": "horse",
+    "name": "Gałęzie wiśni",
+    "nameEn": "Cherry boughs"
+  },
+  {
     "id": "sparkle",
     "slot": "trail",
     "name": "Iskierki",

@@ -20,7 +20,7 @@ function run(name, window = {}) {
 
 test('the models, the pictures and the capes are the mod\'s', { skip: fs.existsSync(MOD) ? false : 'hammer-client is not here' }, () => {
   const made = build();
-  const names = [...fs.readdirSync(OUT).filter((f) => f.endsWith('.js')), ...fs.readdirSync(path.join(OUT, 'capes')).map((f) => `capes/${f}`)].sort();
+  const names = [...fs.readdirSync(OUT).filter((f) => f.endsWith('.js')), ...fs.readdirSync(path.join(OUT, 'capes')).map((f) => `capes/${f}`), '../emotes/props.js'].sort(); // (what an emote holds lies with the emotes)
   assert.deepEqual(names, Object.keys(made.files).sort(), HINT);
   // (git on Windows checks a text out with its own line ends)
   for (const name of names.filter((n) => !n.startsWith('capes/'))) assert.ok(fs.readFileSync(path.join(OUT, name), 'utf8').replace(/\r\n/g, '\n') === made.files[name], `${name} – ${HINT}`);
@@ -44,6 +44,7 @@ test('everything the wardrobe can put on has a model and its pictures', () => {
   const none = [];
   for (const c of loadCosmetics()) {
     if (['title', 'entrance'].includes(c.slot)) continue;
+    if (['boat', 'horse'].includes(c.slot)) continue; // (not on the figure: pictures of their own, assets/rides – test/cosmetics.test.js)
     if (['walk', 'pose'].includes(c.slot)) {
       if (!MOVES.moves[c.id]) none.push(`moves.js ${c.id}`); // (the figure itself moves: test/emotefigure.test.js)
       continue;

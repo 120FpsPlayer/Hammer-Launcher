@@ -22,7 +22,7 @@
   const PULSES = ['breath', 'rainbow', 'flash'];
   /** The letters beside our plain ones: id → how much bigger a font is written so that its capitals are as tall as Montserrat's (hammer-client/tools/gen_forge_fonts.py prints it; assets/fonts/forge-<id>.woff2, family „Hammer Forge <id>”). */
   const FONTS = { pixel: 1.079, gothic: 0.872, comic: 0.946, script: 0.792, future: 1, army: 1.079, rock: 0.866, glitch: 1 };
-  const ITEM_SLOTS = ['sword', 'pickaxe', 'axe', 'bow', 'shield', 'trident'];
+  const ITEM_SLOTS = ['sword', 'pickaxe', 'axe', 'bow', 'shield', 'trident', 'rod'];
   /** The kinds of things that can be reforged. (Not: titles, entrances, graffiti, emotes.) */
   const KINDS = ['cape', 'wings', 'halo', 'hat', 'pet', 'shirt', 'pants', 'shoes', 'hands', 'neck', 'face', 'back', 'aura', 'trail', ...ITEM_SLOTS];
   const TEXT_MAX = 12;
@@ -55,6 +55,7 @@
    * and the tallest they may be, how far they may move along that way and across it, the usual place across (−100 … 100).
    */
   const PLACES = { sword: [9.9, 9.9, 45, 10.2, 2.7, 3, 1.1, 0], pickaxe: [6.7, 6.7, 45, 9.4, 2.4, 3.4, 2.2, 0], axe: [6.3, 6.3, 45, 8.8, 2.4, 3.8, 2.6, 0], bow: [6.6, 9.4, 45, 9.5, 2.3, 2.6, 1.8, 0], shield: [0, 0, 0, 9.4, 3.2, 2.6, 8.8, 75], trident: [0, -2.4, 90, 7.4, 1.5, 5.4, 0.4, 0],
+    rod: [9.9, 9.9, 45, 9.2, 1.6, 2.6, 0.4, 0],
     // (a pair of wings: outwards from the back and up from the joint, on a wing 30 wide – core/WingWords PLACE)
     wings: [15.5, -1.5, 0, 19, 5.2, 6, 9, 0] };
   /** The chosen place [along, across, size] – −100 … 100 each way and 40 … 130 %; null for the usual one (and for nonsense). */

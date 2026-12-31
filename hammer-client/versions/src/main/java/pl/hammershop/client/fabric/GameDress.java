@@ -353,7 +353,26 @@ public final class GameDress {
         } else return null;
         s.title = title == null ? List.of() : ServerBook.spans(title);
         s.text = text == null ? List.of() : ServerBook.spans(text);
+        if (s.kind == Kind.ASK && title != null) pack(s, title.getString());
         return s;
+    }
+
+    /** „This server requires / recommends its resource pack”: known by the game's own sentence in the language that is on. */
+    private static void pack(State s, String title) {
+        boolean must = title.equals(net.minecraft.client.resources.language.I18n.get("multiplayer.requiredTexturePrompt.line1"));
+        if (!must && !title.equals(net.minecraft.client.resources.language.I18n.get("multiplayer.texturePrompt.line1"))) return;
+        s.kind = Kind.PACK;
+        s.required = must;
+        // what the server itself says stands behind the game's „Message from server:”
+        String all = net.minecraft.client.resources.language.I18n.get("multiplayer.texturePrompt.serverPrompt", "\u0001", "\u0002");
+        int from = all.indexOf('\u0001'), to = all.indexOf('\u0002');
+        s.text = from < 0 || to < from ? List.of() : pl.hammershop.client.core.PackNote.after(s.text, all.substring(from + 1, to));
+        ServerData server = LoadingPainter.server();
+        if (Hammer.streamerServer()) s.place = Hammer.t("summary.hidden_server");
+        else if (server != null) {
+            s.place = LoadingPainter.serverName(server);
+            s.icon = ServerBook.icon(server);
+        }
     }
 
     /** „Połącz ponownie”: the server the game was on or on its way to. */

@@ -291,7 +291,7 @@
       gfx: () => [h('div.grid.g2.opt-pair', gfxCard, shaderCard.el)],
       java: () => [h('div.grid.g2.opt-pair', ramCard, jvmCard)],
       system: () => [sysCard],
-      fps: () => [bench.el],
+      fps: () => [bench.el, HS.netTestUi.card()],
     };
     function drawTabs() {
       const missing = modPlan?.mods.filter((m) => m.available && !m.installed).length ?? 0;
@@ -512,7 +512,7 @@
       stateText.textContent = good === kinds.length ? 'Wszystko w porządku' : `W porządku: ${good} z ${kinds.length}`;
       clear(
         stateBox,
-        h('div.opt-state-head', h('b', 'Stan tej instancji'), h('span', `„${i.name}” · Minecraft ${i.mcVersion}`)),
+        h('div.opt-state-head', h('b', 'Stan tej instancji'), h('span', `„${i.name}” · Minecraft ${i.mcVersion}`), i.loader === 'vanilla' ? null : h('div.grow.opt-scan', HS.modScanUi.button(inst, '.sm'))),
         h(
           'div.opt-stats',
           tile(mods[0], 'bolt', 'Mody FPS', mods[1], () => goTo('mods'), 'Mody wydajnościowe z zestawu podstawowego'),

@@ -96,8 +96,8 @@ function createModrinth({ fetchFn = (...a) => fetch(...a), userAgent = USER_AGEN
       const hit = res?.hits?.find((h) => h.project_id === projectId);
       return typeof hit?.author === 'string' && hit.author ? hit.author : null;
     },
-    /** sha1 → version, for files that are on Modrinth. */
-    versionsByHashes: async (hashes) => (hashes.length ? (await request('/version_files', { body: { hashes, algorithm: 'sha1' } })) ?? {} : {}),
+    /** sha1 (or sha512) → version, for files that are on Modrinth. */
+    versionsByHashes: async (hashes, algorithm = 'sha1') => (hashes.length ? (await request('/version_files', { body: { hashes, algorithm } })) ?? {} : {}),
     /** sha1 → the newest version for these loaders / game versions (update check). */
     updates: async (hashes, { loaders, gameVersions }) => (hashes.length ? (await request('/version_files/update', { body: { hashes, algorithm: 'sha1', loaders, game_versions: gameVersions } })) ?? {} : {}),
     categories: () => request('/tag/category').then((c) => c ?? []),

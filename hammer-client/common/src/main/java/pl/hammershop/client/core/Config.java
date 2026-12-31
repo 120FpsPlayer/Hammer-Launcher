@@ -451,7 +451,7 @@ public final class Config {
             pet = id(look.get("pet"));
             trail = id(look.get("trail"));
             Map<String, String> wardrobe = new LinkedHashMap<>();
-            for (String slot : Cosmetics.WORN_SLOTS) {
+            for (List<String> slots : List.of(Cosmetics.WORN_SLOTS, Cosmetics.TRAVEL_SLOTS)) for (String slot : slots) {
                 String picked = id(look.get(slot));
                 if (!picked.isEmpty()) wardrobe.put(slot, picked);
             }
@@ -556,14 +556,16 @@ public final class Config {
     public static final List<String> UNLOCK_SLOTS = withItemSkins(List.of(UNLOCKED_CAPES, Cosmetics.WINGS, Cosmetics.HALO, Cosmetics.HAT, Cosmetics.PET, Cosmetics.TRAIL, UNLOCKED_EMOTES, UNLOCKED_SKIES));
 
     /**
-     * … and the slots of the item skins ("sword", "pickaxe", "bow" – see {@link ItemSkins}): ids as in itemskins.json;
-     * and the wardrobe's ({@link Cosmetics#WORN_SLOTS}: "shirt", "pants", "shoes", "hands", "neck", "back", "face", "aura");
+     * … and the slots of the item skins ("sword", "pickaxe", "bow", "rod" – see {@link ItemSkins}): ids as in itemskins.json;
+     * and the wardrobe's ({@link Cosmetics#WORN_SLOTS}: "shirt", "pants", "shoes", "hands", "neck", "back", "face", "aura") and what one travels with
+     * ({@link Cosmetics#TRAVEL_SLOTS}: "elytra", "boat", "horse");
      * and {@link Styles}' ("title", "entrance", "walk", "pose", "spray").
      */
     private static List<String> withItemSkins(List<String> slots) {
         List<String> out = new java.util.ArrayList<>(slots);
         out.addAll(ItemSkins.SLOTS);
         out.addAll(Cosmetics.WORN_SLOTS);
+        out.addAll(Cosmetics.TRAVEL_SLOTS);
         out.addAll(Styles.WORN);
         out.add(Styles.SPRAY);
         return List.copyOf(out);

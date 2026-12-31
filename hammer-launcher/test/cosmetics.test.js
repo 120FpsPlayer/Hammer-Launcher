@@ -9,7 +9,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { EventEmitter } = require('node:events');
 const { createServices } = require('../src/main/services');
-const { loadCosmetics, fileOf, cleanLook, idsOf, ITEM_SKIN_SLOTS, STYLE_SLOTS } = require('../src/main/cosmetics');
+const { loadCosmetics, fileOf, cleanLook, idsOf, ITEM_SKIN_SLOTS, STYLE_SLOTS, TRAVEL_SLOTS } = require('../src/main/cosmetics');
 const { loadCapes } = require('../src/main/capes');
 const { sanitize, plusOnly } = require('../src/main/settings');
 const { tmpDir, plusKeys } = require('./helpers');
@@ -81,7 +81,7 @@ const [WINGS, HALOS, HATS, PETS, TRAILS] = ['wings', 'halo', 'hat', 'pet', 'trai
 const WALKERS = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'hammer-client', 'common', 'src', 'main', 'resources', 'assets', 'hammerclient', 'cosmetics.json'), 'utf8')).items.filter((i) => i.slot === 'pet' && !i.season && i.move === 'walk').map((i) => i.id);
 // the wardrobe (22 December): clothes over the skin, things on the hands, round the neck, on the face and on the back, an aura
 const WARDROBE = Object.fromEntries(['shirt', 'pants', 'shoes', 'hands', 'neck', 'face', 'back', 'aura'].map((slot) => [slot, idsAt(slot)]));
-const BARE = { ...({ shirt: '', pants: '', shoes: '', hands: '', neck: '', face: '', back: '', aura: '' }), shield: '', axe: '', trident: '', title: '', entrance: '', walk: '', pose: '' };
+const BARE = { ...({ shirt: '', pants: '', shoes: '', hands: '', neck: '', face: '', back: '', aura: '' }), shield: '', axe: '', trident: '', rod: '', title: '', entrance: '', walk: '', pose: '', elytra: '', boat: '', horse: '' };
 
 test("a season's things: an id belongs to its slot, their pictures have a name of their own, the season is passed on", () => {
   const dir = tmpDir('season');
@@ -132,20 +132,26 @@ test('the list: wings, a halo, hats, pets and trails from cosmetics.json – the
   // (the titles, entrances, walks and poses after them: test/plusset.test.js)
   // (and what the seasons gave: the test after this one)
   const all = loadCosmetics().filter((c) => !STYLE_SLOTS.includes(c.slot) && !c.season);
-  const list = all.filter((c) => !ITEM_SKIN_SLOTS.includes(c.slot));
+  const list = all.filter((c) => !ITEM_SKIN_SLOTS.includes(c.slot) && !TRAVEL_SLOTS.includes(c.slot));
+  const travel = all.filter((c) => TRAVEL_SLOTS.includes(c.slot));
+  // „W drodze”: nothing flat on the figure – a picture of the thing round a boat or on a horse from the front and from behind, a film of the elytra
+  const assets = path.join(__dirname, '..', 'src', 'renderer', 'assets');
+  for (const slot of TRAVEL_SLOTS) assert.deepEqual(travel.filter((c) => c.slot === slot).map((c) => [c.id, c.name, c.front, c.back]), idsAt(slot).map((id) => [id, SITE.NAMES[slot][id], null, null]), slot);
+  for (const c of travel) for (const file of c.slot === 'elytra' ? [`elytra/${c.id}.webp`, `elytra/${c.id}-film.webp`] : [`rides/${c.id}.webp`, `rides/${c.id}-back.webp`]) assert.ok(fs.existsSync(path.join(assets, file)), file);
+  assert.ok(travel.filter((c) => c.slot === 'elytra').every((c) => c.frames >= 8 && c.frames <= 16 && c.frameMs >= 50));
   // the item skins come after them, from their own file, with no picture on the figure
   const skins = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'assets', 'itemskins', 'itemskins.json'), 'utf8')).items.filter((i) => !i.season);
-  assert.deepEqual(all.slice(list.length).map((c) => [c.id, c.slot, c.name, c.full, c.front, c.back]), skins.map((i) => [i.id, i.slot, i.name, i.full, null, null]));
+  assert.deepEqual(all.slice(list.length + travel.length).map((c) => [c.id, c.slot, c.name, c.full, c.front, c.back]), skins.map((i) => [i.id, i.slot, i.name, i.full, null, null]));
   for (const i of skins) assert.ok(fs.existsSync(path.join(__dirname, '..', 'src', 'renderer', 'assets', 'itemskins', `${i.id}.png`)), `${i.id}.png`);
   // a moving one is a strip of its frames side by side (128 px each), a still one a single picture
-  assert.deepEqual(all.slice(list.length).map((c) => [c.id, c.frames, c.frameMs]), skins.map((i) => [i.id, i.frames ?? 1, i.frameMs ?? 200]));
+  assert.deepEqual(all.slice(list.length + travel.length).map((c) => [c.id, c.frames, c.frameMs]), skins.map((i) => [i.id, i.frames ?? 1, i.frameMs ?? 200]));
   for (const i of skins) assert.equal(fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'assets', 'itemskins', `${i.id}.png`)).readUInt32BE(16), 128 * (i.frames ?? 1), `${i.id}.png width`);
   assert.deepEqual(list.map((c) => [c.id, c.slot]), [...WINGS.map((id) => [id, 'wings']), ...HALOS.map((id) => [id, 'halo']), ...HATS.map((id) => [id, 'hat']), ...PETS.map((id) => [id, 'pet']), ...Object.entries(WARDROBE).flatMap(([slot, ids]) => ids.map((id) => [id, slot])), ...TRAILS.map((id) => [id, 'trail'])]);
   assert.deepEqual(list.map((c) => c.name), list.map((c) => SITE.NAMES[c.slot][c.id]), 'named as on the website');
   assert.equal(new Set(list.map((c) => c.name)).size, list.length, 'and no two alike');
   assert.ok(list.every((c) => c.front && c.back), 'every placement is usable (pets beside the figure too)');
   const dir = path.join(__dirname, '..', 'src', 'renderer', 'assets', 'cosmetics');
-  const raw = JSON.parse(fs.readFileSync(path.join(dir, 'cosmetics.json'), 'utf8')).filter((c) => !c.season);
+  const raw = JSON.parse(fs.readFileSync(path.join(dir, 'cosmetics.json'), 'utf8')).filter((c) => !c.season && !TRAVEL_SLOTS.includes(c.slot));
   for (const c of raw) {
     for (const view of ['front', 'back']) {
       assert.ok(fs.existsSync(path.join(dir, `${c.id}-${view}.png`)), `${c.id}-${view}.png`);
@@ -189,7 +195,8 @@ test('the list: wings, a halo, hats, pets and trails from cosmetics.json – the
   assert.deepEqual(cleanLook({ halo: 'halofire', hat: 'halofire' }), { wings: '', halo: 'halofire', hat: '', pet: '', trail: '', sword: '', pickaxe: '', bow: '', ...BARE });
   assert.deepEqual(cleanLook({ sword: 'sword_fire', pickaxe: 'bow_ice', bow: 'bow_ice' }), { wings: '', halo: '', hat: '', pet: '', trail: '', sword: 'sword_fire', pickaxe: '', bow: 'bow_ice', ...BARE }, 'item skins: only those of their slot');
   // the wardrobe: one id per slot, only an id of that very slot
-  assert.deepEqual(cleanLook({ shirt: 'hoodie', pants: 'hoodie', shoes: 'sneakers', face: 'crown', back: 'backpack', aura: 'stars' }), { wings: '', halo: '', hat: '', pet: '', trail: '', sword: '', pickaxe: '', bow: '', shirt: 'hoodie', pants: '', shoes: 'sneakers', hands: '', neck: '', face: '', back: 'backpack', aura: 'stars', shield: '', axe: '', trident: '', title: '', entrance: '', walk: '', pose: '' });
+  assert.deepEqual(cleanLook({ shirt: 'hoodie', pants: 'hoodie', shoes: 'sneakers', face: 'crown', back: 'backpack', aura: 'stars' }), { wings: '', halo: '', hat: '', pet: '', trail: '', sword: '', pickaxe: '', bow: '', shirt: 'hoodie', pants: '', shoes: 'sneakers', hands: '', neck: '', face: '', back: 'backpack', aura: 'stars', shield: '', axe: '', trident: '', rod: '', title: '', entrance: '', walk: '', pose: '', elytra: '', boat: '', horse: '' });
+  assert.deepEqual(TRAVEL_SLOTS.map((slot) => cleanLook({ elytra: 'elytra_ice', boat: 'horse_royal', horse: 'horse_royal', rod: 'rod_bone' })[slot]), ['elytra_ice', '', 'horse_royal']);
   // the title and the entrance: worn the same way, no picture on the figure
   const styles = cleanLook({ title: 'title_og', entrance: 'entrance_portal', sword: 'title_og', walk: 'walk_ninja', pose: 'walk_ninja' });
   assert.deepEqual([styles.title, styles.entrance, styles.sword, styles.walk, styles.pose], ['title_og', 'entrance_portal', '', 'walk_ninja', '']);
@@ -235,7 +242,7 @@ test('without Hammer+: the Dodatki are visible but locked – putting one on is 
   const { s, shop, play, launcherFile } = setup();
   const state = s.plus.cosmetics();
   assert.equal(state.plus, false);
-  assert.equal(state.items.filter((c) => !STYLE_SLOTS.includes(c.slot)).length, JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'assets', 'cosmetics', 'cosmetics.json'), 'utf8')).length + idsOf('sword').size * ['sword', 'pickaxe', 'bow', 'shield', 'axe', 'trident'].filter((slot) => idsOf(slot).size).length); // the Dodatki (with the wardrobe, and 13 a season) and the item skins
+  assert.equal(state.items.filter((c) => !STYLE_SLOTS.includes(c.slot)).length, JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'assets', 'cosmetics', 'cosmetics.json'), 'utf8')).length + idsOf('rod').size + idsOf('sword').size * ['sword', 'pickaxe', 'bow', 'shield', 'axe', 'trident'].filter((slot) => idsOf(slot).size).length); // the Dodatki (with the wardrobe, and 13 a season) and the item skins
   assert.deepEqual(look(state), NONE);
   await assert.rejects(s.plus.setCosmetic('wings', 'angel'), /Dodatki na postać/);
   await assert.rejects(s.plus.setCosmetic('halo', true), /Dodatki na postać/);
@@ -654,8 +661,8 @@ test('the models: no sheet without thickness (it flickers), no hat over the eyes
 test('„Nowe”: the tiles marked in the Szafa and the Sklep are what the website says came with this launcher', () => {
   const window = {};
   require('node:vm').runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'js', 'freshthings.js'), 'utf8'), { window });
-  const { FOR_SALE, NEW_IN_211, NEW_KINDS_IN_211 } = require('../../hammershop-bot/src/web/shop');
-  const site = FOR_SALE.filter((e) => NEW_IN_211[e.kind]?.includes(e.id) || (NEW_KINDS_IN_211.includes(e.kind) && ['walk', 'pose'].includes(e.kind))).map((e) => e.key);
+  const { FOR_SALE, NEW_IN_212, NEW_KINDS_IN_212 } = require('../../hammershop-bot/src/web/shop');
+  const site = FOR_SALE.filter((e) => NEW_IN_212[e.kind]?.includes(e.id) || NEW_KINDS_IN_212.includes(e.kind)).map((e) => e.key);
   assert.deepEqual([...window.HS.fresh.KEYS], site);
   assert.deepEqual([...window.HS.fresh.first(['cape/gold', site[3], 'pet/fox', site[0]], (k) => k)], [site[3], site[0], 'cape/gold', 'pet/fox'], 'first, the rest in its order');
 });

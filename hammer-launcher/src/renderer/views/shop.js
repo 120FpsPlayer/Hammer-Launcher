@@ -29,7 +29,7 @@
     trail: ['Smuga', 'Smugi', 'wind'],
     emote: ['Emotka', 'Emotki', 'smile'],
     sky: ['Niebo', 'Niebo', 'cloud-sun'],
-    // Skórki przedmiotów: six kinds of the website's catalogue, one shelf here („items”)
+    // Skórki przedmiotów: seven kinds of the website's catalogue, one shelf here („items”)
     items: ['Skórka przedmiotu', 'Przedmioty', 'hammer'],
     sword: ['Skórka miecza', 'Przedmioty', 'hammer'],
     pickaxe: ['Skórka kilofa', 'Przedmioty', 'hammer'],
@@ -37,6 +37,7 @@
     shield: ['Skórka tarczy', 'Przedmioty', 'hammer'],
     axe: ['Skórka siekiery', 'Przedmioty', 'hammer'],
     trident: ['Skórka trójzębu', 'Przedmioty', 'hammer'],
+    rod: ['Skórka wędki', 'Przedmioty', 'hammer'],
     // The wardrobe (Hammer Client 3.0.3): six kinds of the website's catalogue on three shelves here –
     // „Ubrania” (shirt, pants, shoes), „Akcesoria” (face, back) and „Aury”
     clothes: ['Ubranie', 'Ubrania', 'shirt'],
@@ -49,6 +50,11 @@
     neck: ['Na szyję', 'Akcesoria', 'medal'],
     back: ['Na plecy', 'Akcesoria', 'bag'],
     aura: ['Aura', 'Aury', 'sun'],
+    // W drodze (Hammer Client 3.0.6): how the elytra looks, what stands round one's boat and on one's horse
+    travel: ['Na drogę', 'W drodze', 'route'],
+    elytra: ['Elytra', 'W drodze', 'elytra'],
+    boat: ['Na łódkę', 'W drodze', 'boat'],
+    horse: ['Na konia', 'W drodze', 'horse'],
     // Styl (Hammer Client 3.0.3): what others notice first – a title over the nickname, an entrance to a server, graffiti
     title: ['Tytuł nad nickiem', 'Tytuły', 'medal'],
     entrance: ['Wejście z efektem', 'Wejścia', 'bolt'],
@@ -60,7 +66,7 @@
   };
   // no shelf for skies: they are part of Hammer Client, not cosmetics – and free for everybody (the owner, 30 December);
   // `sky` above stays for a sky owned from before or given on a code
-  const ORDER = ['exclusive', 'clothes', 'cape', 'wings', 'hat', 'gear', 'pet', 'halo', 'aura', 'trail', 'title', 'entrance', 'moves', 'spray', 'items', 'emote'];
+  const ORDER = ['exclusive', 'clothes', 'cape', 'wings', 'hat', 'gear', 'pet', 'travel', 'halo', 'aura', 'trail', 'title', 'entrance', 'moves', 'spray', 'items', 'emote'];
   /** The emotes of Hammer Client's wheel: [name, icon]. */
   const EMOTES = {
     wave: ['Machanie', 'hand'], dance: ['Taniec', 'music'], clap: ['Oklaski', 'clap'], cheer: ['Radość', 'cheers'], bow: ['Ukłon', 'pray'], facepalm: ['Facepalm', 'meh'],
@@ -70,12 +76,20 @@
     backflip: ['Salto w tył', 'refresh'], breakdance: ['Breakdance', 'music'], hero: ['Superbohater', 'bolt'], meditate: ['Medytacja', 'moon'], dj: ['DJ', 'volume'],
     rich: ['Deszcz monet', 'coins'], trophy: ['Zwycięstwo', 'crown'], boom: ['Wybuch', 'fire'], magic: ['Magik', 'hat-wizard'],
     hug: ['Przytulas', 'heart'], duodance: ['Taniec we dwoje', 'music'],
+    teamwave: ['Fala ekipy', 'users'], teamdance: ['Taniec ekipy', 'music'], teamband: ['Kapela', 'music'], teamcamp: ['Ognisko', 'fire'],
+    trumpet: ['Trąbka', 'music'], drums: ['Perkusja', 'music'],
     // of a season („Sezon”): won, not sold
     s1forging: ['Kucie', 'hammer'], s2skate: ['Jazda na lodzie', 'run'], s3swim: ['Pływanie', 'person'],
   };
   /** The emotes played by two (the wheel's page „W duecie”): Piątka is free, the other two are bought (or in Hammer+'s set when the owner puts them there). */
   const DUO_EMOTES = new Set(['highfive', 'hug', 'duodance']);
-  const duoMark = () => h('span.duo-mark', { title: 'Gracie ją we dwoje – drugi gracz też potrzebuje Hammer Client' }, icon('users'), 'w duecie');
+  /** Played by up to five (Emotes.CREW in the mod); „Ręce na środek” is free. */
+  const CREW_EMOTES = new Set(['teamhands', 'teamwave', 'teamdance', 'teamband', 'teamcamp']);
+  const emoteKind = (id) => (CREW_EMOTES.has(id) ? 'Emotka dla ekipy' : DUO_EMOTES.has(id) ? 'Emotka w duecie' : 'Emotka');
+  /** The mark of an emote played with others – null for the ones played alone. */
+  const duoMark = (id) => (CREW_EMOTES.has(id)
+    ? h('span.duo-mark', { title: 'Gracie ją w ekipie, do 5 osób – każdy potrzebuje Hammer Client' }, icon('users'), 'w ekipie')
+    : DUO_EMOTES.has(id) ? h('span.duo-mark', { title: 'Gracie ją we dwoje – drugi gracz też potrzebuje Hammer Client' }, icon('users'), 'w duecie') : null);
   /** The skies a code could unlock before every one was free, of the „Niebo” module (Hammer Client → Świat). */
   const SKIES = {
     sky_space: 'Kosmos', sky_blackhole: 'Czarna dziura', sky_eclipse: 'Zaćmienie', sky_retro: 'Retro', sky_nebula: 'Mgławica', sky_bloodmoon: 'Krwawy księżyc',
@@ -95,8 +109,8 @@
   const FRESH_MS = 60_000;
   const SHELF = 6; // things on the shelf „Limitowane” at the top – the rest on its tab
 
-  /* ── Skórki przedmiotów: the sword, the pickaxe, the bow, the shield, the axe and the trident in the hand ── */
-  const ITEM_KINDS = ['sword', 'pickaxe', 'bow', 'shield', 'axe', 'trident'];
+  /* ── Skórki przedmiotów: the sword, the pickaxe, the bow, the shield, the axe, the trident and the fishing rod in the hand ── */
+  const ITEM_KINDS = ['sword', 'pickaxe', 'bow', 'shield', 'axe', 'trident', 'rod'];
   /** „Chód” and „Poza”: how the figure itself moves – shown by the player's own skin (js/emotefigure.js). */
   const MOVE_KINDS = ['walk', 'pose'];
   /** Styl: worn like a cosmetic, but no model on the figure – the title over the nickname, the entrance to a server, the walk and the pose. */
@@ -105,10 +119,20 @@
   /** The wardrobe's kinds (worn like a hat – one per place), and the shelf each stands on. */
   const WORN_KINDS = ['shirt', 'pants', 'shoes', 'hands', 'neck', 'face', 'back', 'aura'];
   const WORN_SHELF = { shirt: 'clothes', pants: 'clothes', shoes: 'clothes', hands: 'clothes', neck: 'gear', face: 'gear', back: 'gear' };
+  /** „W drodze”: worn like a hat, one of each – the elytra on the back, the other two round a boat and on a horse. */
+  const TRAVEL_KINDS = ['elytra', 'boat', 'horse'];
   /** The kinds whose picture shows the thing from behind – it is worn on the back. */
   const BACK_PICS = ['wings', 'back'];
   /** The flat picture of a cosmetic: { id, slot, file? } of the launcher's list (`file`: an id of a season is shared by several slots). */
-  const cosPic = (c, view = BACK_PICS.includes(c.slot) ? 'back' : 'front') => `assets/cosmetics/${c.file ?? c.id}-${view}.png`;
+  const cosPic = (c, view = BACK_PICS.includes(c.slot) ? 'back' : 'front') =>
+    c.slot === 'elytra' ? `assets/elytra/${c.id}.webp` : TRAVEL_KINDS.includes(c.slot) ? `assets/rides/${c.id}${view === 'back' ? '-back' : ''}.webp` : `assets/cosmetics/${c.file ?? c.id}-${view}.png`;
+  /** Both wings of an elytra's look, half open; its frames run when the mouse is on it (assets/elytra: <id>.webp one frame, <id>-film.webp all of them side by side). */
+  function elytraPic(c, cls = '') {
+    const frames = Math.max(1, c?.frames ?? 1);
+    return h(`span.ely-pic${cls}`, { 'aria-hidden': 'true', style: { '--still': `url("assets/elytra/${c.id}.webp")`, '--film': `url("assets/elytra/${c.id}-film.webp")`, '--frames': String(frames), '--dur': `${frames * (c?.frameMs ?? 100)}ms` } });
+  }
+  /** What stands round a boat or on a horse, on the very boat or horse – from the front, or from behind. */
+  const ridePic = (id, view = 'front', cls = '') => h(`span.ride-pic${cls}`, h('img', { src: cosPic({ slot: 'boat', id }, view), alt: '', draggable: 'false' }));
   /** The season a thing was won in (its number) – null for every other thing. */
   const seasonOf = (key) => {
     const [kind, id] = String(key).split('/');
@@ -116,7 +140,7 @@
     return (kind === 'cape' ? capeInfo(id) : cosInfo(kind, id))?.season ?? null;
   };
   /** The shelf of a kind: the item skins share „Przedmioty”, the clothes „Ubrania”, face and back „Akcesoria”. */
-  const shelfOf = (kind) => (ITEM_KINDS.includes(kind) ? 'items' : MOVE_KINDS.includes(kind) ? 'moves' : (WORN_SHELF[kind] ?? kind));
+  const shelfOf = (kind) => (ITEM_KINDS.includes(kind) ? 'items' : MOVE_KINDS.includes(kind) ? 'moves' : TRAVEL_KINDS.includes(kind) ? 'travel' : (WORN_SHELF[kind] ?? kind));
   /** Each skin's own light behind its picture („r,g,b”), by the last part of its id (sword_fire → fire). */
   const ITEM_TONES = { hammer: '255,190,92', fire: '255,118,46', ice: '125,196,255', neon: '255,92,214', emerald: '72,222,138', cosmic: '160,112,255', vampire: '236,64,72', sakura: '255,150,198', dragon: '255,184,72', bone: '160,230,84', phoenix: '255,130,40', frostheart: '120,214,255', abyss: '54,206,200' };
   /**
@@ -216,7 +240,7 @@
   let mine = null; // the player's own design and picture – { design, custom } from the last loadLists
   /** What a thing is, without its name: „Peleryna”, „Ruchoma peleryna”, „Dodatek – Czapka” … */
   function kindLabel(e) {
-    if (e.kind === 'emote' && DUO_EMOTES.has(e.id)) return 'Emotka w duecie';
+    if (e.kind === 'emote' && (DUO_EMOTES.has(e.id) || CREW_EMOTES.has(e.id))) return emoteKind(e.id);
     if (isMaker(e)) return 'Twoja własna peleryna';
     if (e.kind !== 'exclusive') return e.kind === 'cape' && e.moving ? 'Ruchoma peleryna' : KINDS[e.kind][0];
     if (e.type === 'cape') return 'Peleryna z obrazka';
@@ -228,7 +252,7 @@
   /** The slot and id a thing is worn with: { slot, id } for a cape or a cosmetic – null for what is not worn here. */
   function wearOf(e) {
     if (e.kind === 'exclusive') return e.type === 'cosmetic' && e.slot !== 'spray' ? { slot: e.slot, id: e.ref } : null;
-    return ['cape', 'wings', 'halo', 'hat', 'pet', 'trail', ...WORN_KINDS, ...ITEM_KINDS, ...STYLE_KINDS].includes(e.kind) ? { slot: e.kind, id: e.id } : null;
+    return ['cape', 'wings', 'halo', 'hat', 'pet', 'trail', ...WORN_KINDS, ...TRAVEL_KINDS, ...ITEM_KINDS, ...STYLE_KINDS].includes(e.kind) ? { slot: e.kind, id: e.id } : null;
   }
   /** On a tile the kind stands under the name, so a cape goes by its own name alone – „Czerwone słońce” fits, „Peleryna Czerwone słońce” does not. */
   function tileName(e) {
@@ -274,6 +298,7 @@
       if (e.slot === 'cape') return HS.capeView(`assets/capes/${e.ref}.png`, size, { frames: capeInfo(e.ref)?.frames ?? 1, fps: capeInfo(e.ref)?.fps ?? 10 });
       if (ITEM_KINDS.includes(e.slot)) return itemSkinPic(cosInfo(e.slot, e.ref) ?? { id: e.ref });
       if (KINDS_OF_STYLE.includes(e.slot)) return stylePic(e.slot, e.ref, nameText(e), size);
+      if (e.slot === 'elytra') return elytraPic(cosInfo('elytra', e.ref) ?? { id: e.ref });
       return h(`div.shop-cos.${e.slot}`, h('img', { src: cosPic(cosInfo(e.slot, e.ref) ?? { slot: e.slot, id: e.ref }), alt: '', draggable: 'false' }));
     }
     if (isMaker(e)) return HS.capeDesign.makerPic(e.id, size, mine?.[e.id]);
@@ -282,6 +307,7 @@
     if (e.kind === 'sky') return h('img.shop-sky', { src: `assets/skies/${e.id.replace(/^sky_/, '')}.png`, alt: '', draggable: 'false' });
     if (ITEM_KINDS.includes(e.kind)) return itemSkinPic(cosInfo(e.kind, e.id) ?? { id: e.id });
     if (KINDS_OF_STYLE.includes(e.kind)) return stylePic(e.kind, e.id, nameText(e), size);
+    if (e.kind === 'elytra') return elytraPic(cosInfo('elytra', e.id) ?? { id: e.id });
     return h(`div.shop-cos.${e.kind}`, h('img', { src: cosPic(cosInfo(e.kind, e.id) ?? { slot: e.kind, id: e.id }), alt: '', draggable: 'false' }));
   }
 
@@ -290,7 +316,7 @@
    * until it is drawn, and for good on a computer without WebGL. The icon stays as a small mark in the corner.
    */
   function emotePic(id, size = 76) {
-    const el = h('div.shop-emote', icon(EMOTES[id]?.[1] ?? 'smile'), DUO_EMOTES.has(id) ? duoMark() : null);
+    const el = h('div.shop-emote', icon(EMOTES[id]?.[1] ?? 'smile'), duoMark(id));
     // on a tile the head stays under the badges in the corner
     HS.emoteFigure?.into(el, id, { skin: figureSkin, width: size > 100 ? 150 : 112, height: size > 100 ? 146 : 112, ...(size > 100 ? {} : { tall: 0.76, over: 0.21 }) });
     return el;
@@ -385,7 +411,7 @@
 
   /* ── putting a bought thing on ── */
   const SPRAY_HOW = 'Graffiti malujesz w grze: spójrz na ścianę albo pod siebie i wciśnij V albo H → „Graffiti”.';
-  const WORN_SAYS = { pet: 'Zwierzak jest przy Tobie.', title: 'Tytuł jest nad Twoim nickiem – zobaczysz go w grze w widoku F5.', entrance: 'Gotowe – odpali się, gdy wejdziesz na serwer.', walk: 'Gotowe – tak chodzisz w grze. Siebie zobaczysz w widoku F5.', pose: 'Gotowe – tak stoisz w grze. Siebie zobaczysz w widoku F5.' };
+  const WORN_SAYS = { elytra: 'Gotowe – tak wygląda Twoja elytra. Zobaczysz ją w grze w widoku F5.', boat: 'Gotowe – zobaczysz to, gdy wsiądziesz do łódki.', horse: 'Gotowe – zobaczysz to, gdy wsiądziesz na konia.', pet: 'Zwierzak jest przy Tobie.', title: 'Tytuł jest nad Twoim nickiem – zobaczysz go w grze w widoku F5.', entrance: 'Gotowe – odpali się, gdy wejdziesz na serwer.', walk: 'Gotowe – tak chodzisz w grze. Siebie zobaczysz w widoku F5.', pose: 'Gotowe – tak stoisz w grze. Siebie zobaczysz w widoku F5.' };
   /** onDone(): the look changed later – in the designer that „Otwórz Kreator” opens. */
   async function wear(e, onDone = () => {}) {
     const w = wearOf(e);
@@ -470,15 +496,15 @@
    * the launcher's robot. Until it is drawn (and for good on a computer without WebGL) the plain icon stands there.
    */
   function emoteStage(id) {
-    const duo = DUO_EMOTES.has(id);
+    const who = CREW_EMOTES.has(id) ? 'Ty i dwa Hammer Boty – w grze resztę ekipy grają inni gracze.' : DUO_EMOTES.has(id) ? 'Ty i Hammer Bot – w grze drugą połowę gra inny gracz.' : 'Tak zagra ją Twoja postać.';
     const glow = () => h('span.shop-stage-glow', { 'aria-hidden': 'true' });
-    const box = h('div.shop-stage.k-emote', glow(), h('div.shop-emote', icon(EMOTES[id]?.[1] ?? 'smile'), duo ? duoMark() : null));
+    const box = h('div.shop-stage.k-emote', glow(), h('div.shop-emote', icon(EMOTES[id]?.[1] ?? 'smile'), duoMark(id)));
     figureSkin(true)
       .then((skin) => (box.isConnected ? HS.emoteFigure?.stage(id, { skin }) : null))
       .then((el) => {
         if (!el || !box.isConnected) return;
         box.classList.add('live');
-        clear(box, glow(), h('span.emote-light', { 'aria-hidden': 'true' }), el, duo ? duoMark() : null, h('p.emote-who', duo ? 'Ty i Hammer Bot – w grze drugą połowę gra inny gracz.' : 'Tak zagra ją Twoja postać.'));
+        clear(box, glow(), el, duoMark(id), h('p.emote-who', who));
       })
       .catch(() => {});
     return box;
@@ -509,8 +535,8 @@
     if (kind === 'title') return { look: {}, yaw: 0.2, pose: 'stand' };
     if (kind === 'walk') return { look: {}, yaw: 0.6, pose: 'stand', play: id };
     if (kind === 'pose') return { look: { pose: id }, yaw: 0.34, pose: 'stand' };
-    if (!wearOf({ kind, id })) return null;
-    return { look: { [kind]: id }, yaw: kind === 'back' ? Math.PI - 0.6 : 0.28, pose: 'stand' };
+    if (['boat', 'horse'].includes(kind) || !wearOf({ kind, id })) return null; // (what stands round a boat or on a horse has pictures of its own)
+    return { look: { [kind]: id }, yaw: kind === 'back' || kind === 'elytra' ? Math.PI - 0.6 : 0.28, pose: 'stand' };
   }
   /** The order things are painted on the flat figure: clothes lie on the skin, the rest goes over them. */
   const PAINT_ORDER = ['pants', 'shoes', 'shirt', 'hands', 'neck', 'aura', 'trail', 'back', 'wings', 'face', 'hat', 'halo', 'pet'];
@@ -567,6 +593,9 @@
     if (emote) return emoteStage(emote);
     const style = e.kind === 'exclusive' ? (e.type === 'cosmetic' ? e.slot : null) : e.kind;
     if (KINDS_OF_STYLE.includes(style)) return styleStage(style, e.kind === 'exclusive' ? e.ref : e.id, nameText(e));
+    // on the very boat or horse, from the front and from behind; an elytra with its wings half open
+    if (['boat', 'horse'].includes(style)) return h(`div.shop-stage.k-ride.k-${style}`, h('span.shop-stage-glow', { 'aria-hidden': 'true' }), ridePic(e.kind === 'exclusive' ? e.ref : e.id), ridePic(e.kind === 'exclusive' ? e.ref : e.id, 'back', '.small'));
+    if (style === 'elytra') return h('div.shop-stage.k-elytra', h('span.shop-stage-glow', { 'aria-hidden': 'true' }), pic(e, 132));
     const box = h(`div.shop-stage.k-${e.kind === 'exclusive' ? (e.type === 'cosmetic' ? e.slot : e.type) : e.kind}`, h('span.shop-stage-glow', { 'aria-hidden': 'true' }), pic(e, 132));
     const w = wearOf(e);
     const capeSrc = isMaker(e) ? HS.capeDesign.makerUrl(e.id, mine?.[e.id]) : e.kind === 'cape' ? `assets/capes/${e.id}.png` : e.kind === 'exclusive' && e.type === 'cape' ? e.image : e.kind === 'exclusive' && e.slot === 'cape' ? `assets/capes/${e.ref}.png` : null;
@@ -594,6 +623,7 @@
     const kind = kindOf(e);
     if (isMaker(e) && e.id === 'design') return 'Sam projektujesz pelerynę: wzór, dowolne kolory, znak i obszycie. Kupujesz raz, a projekt zmieniasz, ile razy chcesz. Widzisz ją Ty i gracze, którzy też mają Hammer Client.';
     if (isMaker(e)) return 'Wgrywasz własny obrazek (PNG 64×32 albo większy) i nosisz go jako pelerynę. Kupujesz raz, a obrazek zmieniasz, ile razy chcesz. Widzisz ją tylko Ty – inni gracze nie widzą obrazków z cudzych komputerów.';
+    if (kind === 'emote' && CREW_EMOTES.has(e.kind === 'exclusive' ? e.emote : e.id)) return 'Gracie ją całą ekipą, do 5 osób: w grze przytrzymaj H i wybierz ją na stronie „W ekipie” – wszyscy obok z Hammer Client dostają zaproszenie i dołączają klawiszem U.';
     if (kind === 'emote' && DUO_EMOTES.has(e.kind === 'exclusive' ? e.emote : e.id)) return 'Gracie ją we dwoje: w grze przytrzymaj H, stań przy graczu z Hammer Client, spójrz na niego i wybierz ją na stronie „W duecie” – on przyjmuje klawiszem U.';
     if (kind === 'emote') return 'Odpalasz ją w grze klawiszem H (koło emotek). Widzą ją gracze, którzy też mają Hammer Client.';
     if (kind === 'sky') return 'Wybierasz je w grze: Hammer Client → Świat → Niebo. Widzisz je tylko Ty – potrzebny jest Hammer Client.';
@@ -613,6 +643,10 @@
     if (kind === 'axe') return 'Tak wygląda każda siekiera w Twojej ręce – drewniana, żelazna, diamentowa… Na pasku i w ekwipunku zostaje zwykła. Widzisz to Ty i gracze, którzy też mają Hammer Client.';
     if (kind === 'shield') return 'Tak wygląda tarcza w Twojej ręce – także gdy się zasłaniasz. Tarcza z własnym wzorem z krosna zostaje bez zmian. Widzisz to Ty i gracze, którzy też mają Hammer Client.';
     if (kind === 'trident') return 'Tak wygląda trójząb w Twojej ręce – także przed rzutem. Na pasku i w ekwipunku zostaje zwykły. Widzisz to Ty i gracze, którzy też mają Hammer Client.';
+    if (kind === 'rod') return 'Tak wygląda wędka w Twojej ręce – także zarzucona. Na pasku i w ekwipunku zostaje zwykła. Widzisz to Ty i gracze, którzy też mają Hammer Client.';
+    if (kind === 'elytra') return 'Tak wygląda Twoja elytra – złożona na plecach i rozłożona w locie. W grze zakładasz zwykłą elytrę. Widzisz to Ty (w widoku F5) i gracze, którzy też mają Hammer Client.';
+    if (kind === 'boat') return 'Stoi wokół każdej łódki i tratwy, w której wiosłujesz – zwykłej i ze skrzynią. To tylko wygląd: łódka pływa jak zawsze. Widzisz to Ty i gracze, którzy też mają Hammer Client.';
+    if (kind === 'horse') return 'Leży na koniu, ośle albo mule, kiedy na nim jedziesz. To tylko wygląd: koń biega i skacze jak zawsze. Widzisz to Ty i gracze, którzy też mają Hammer Client.';
     if (kind === 'title') return 'Stoi nad Twoim nickiem. Widzisz go Ty (w widoku F5) i gracze, którzy też mają Hammer Client.';
     if (kind === 'entrance') return 'Odpala się tam, gdzie stoisz, kiedy wchodzisz na serwer. Widzisz je Ty i gracze obok, którzy też mają Hammer Client.';
     if (kind === 'walk') return 'Tak chodzi i biega Twoja postać w grze. To tylko wygląd – prędkość i hitbox się nie zmieniają, a cios, łuk i tarcza wyglądają jak zawsze. Widzisz to Ty (w widoku F5) i gracze, którzy też mają Hammer Client.';
@@ -754,7 +788,7 @@
         });
       };
       const maker = isMaker(e);
-      const put = h('button.btn.primary', { type: 'button' }, icon(maker ? (e.id === 'design' ? 'brush' : 'upload') : 'check'), maker ? (within ? 'Wróć do projektu' : e.id === 'design' ? 'Otwórz Kreator' : 'Wgraj obrazek') : e.kind === 'pet' || e.slot === 'pet' ? 'Przywołaj' : 'Załóż teraz');
+      const put = h('button.btn.primary', { type: 'button' }, icon(maker ? (e.id === 'design' ? 'brush' : 'upload') : 'check'), maker ? (within ? 'Wróć do projektu' : e.id === 'design' ? 'Otwórz Kreator' : 'Wgraj obrazek') : e.kind === 'pet' || e.slot === 'pet' ? 'Przywołaj' : ['boat', 'horse'].includes(kindOf(e)) ? 'Wybierz teraz' : 'Załóż teraz');
       put.onclick = () =>
         HS.busy(put, async () => {
           if (within) return m.close();
@@ -771,6 +805,7 @@
         foot,
         h('button.btn.ghost', { type: 'button', onclick: () => m.close() }, e.owned || inPlus ? 'Zamknij' : 'Anuluj'),
         tryIt,
+        within ? null : heart(e, { wide: true, onDone: () => (again(), onDone()) }),
         HS.giftUi.canGive(e) && !e.locked && !within ? h('button.btn.gf-open', { type: 'button', title: 'Kup to komuś ze znajomych', onclick: () => (m.close(), HS.giftUi.open(key, { onDone })) }, icon('gift'), 'Podaruj') : null,
         // (lent by Hammer+: it can be put on at once, and bought for good)
         (e.owned || inPlus) && wearable ? (inPlus ? (put.classList.remove('primary'), put) : put) : null,
@@ -953,7 +988,7 @@
     const st = current();
     const r = seeded(`witryna ${polishDay()}`);
     const free = shelves(st).filter((e) => e.kind !== 'exclusive' && !e.owned && !editionState(e) && !isMaker(e) && !not.includes(e.key));
-    const kinds = [['wings', 'cape', 'back'], ['shirt', 'hat', 'halo'], ['pet', 'aura'], ['sword', 'axe', 'bow', 'trident', 'shield', 'pickaxe'], ['title', 'entrance', 'walk', 'pose'], ['emote', 'spray'], ['pants', 'shoes', 'hands'], ['face', 'neck', 'trail']];
+    const kinds = [['wings', 'cape', 'back'], ['shirt', 'hat', 'halo'], ['pet', 'aura'], ['sword', 'axe', 'bow', 'trident', 'shield', 'pickaxe', 'rod', 'elytra'], ['title', 'entrance', 'walk', 'pose'], ['emote', 'spray'], ['pants', 'shoes', 'hands'], ['face', 'neck', 'trail']];
     const out = [];
     for (const group of kinds) {
       const kind = group[Math.floor(r() * group.length)];
@@ -1192,6 +1227,37 @@
   let query = '';
   let missingOnly = false;
 
+  /* ── „Lista życzeń”: a heart on a thing one does not have yet. Friends see the list when they give a present. ── */
+  const wishesOf = () => current()?.wishes ?? null;
+  const wished = (key) => Boolean(wishesOf()?.keys.includes(key));
+  const canWish = (e) => Boolean(wishesOf()) && !e.owned && e.kind !== 'petName';
+  async function setWish(e, on) {
+    const st = await attempt(() => api.hammers.wish(e.key, on));
+    if (!st) return false;
+    HS.sound?.play?.('click');
+    if (on && !wishSaid) HS.toast('ok', 'Na liście życzeń. Dam znać, gdy będzie taniej – a znajomi zobaczą, co Ci podarować.', 4500);
+    wishSaid ||= on;
+    return true;
+  }
+  let wishSaid = false; // (said once while the launcher runs: the heart itself shows the rest)
+  /** The heart: `wide` – with words, for a thing's window. */
+  function heart(e, { wide = false, onDone = () => {} } = {}) {
+    if (!canWish(e)) return null;
+    const on = wished(e.key);
+    const says = on ? 'Zdejmij z listy życzeń' : 'Na listę życzeń';
+    const click = (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      el.classList.toggle('on', !on);
+      setWish(e, !on).then((ok) => (ok ? onDone() : el.classList.toggle('on', on)));
+    };
+    // (on a tile it stands in a button, so it is no button itself)
+    const el = wide
+      ? h(`button.btn.wish-wide${on ? '.on' : ''}`, { type: 'button', title: says, onclick: click }, icon('heart'), on ? 'Na liście życzeń' : 'Na listę życzeń')
+      : h(`span.wish-heart${on ? '.on' : ''}`, { role: 'button', tabindex: '0', title: says, 'aria-label': `${says}: ${nameText(e)}`, 'aria-pressed': String(on), onclick: click, onkeydown: (ev) => (ev.key === 'Enter' || ev.key === ' ') && click(ev) }, icon('heart'));
+    return el;
+  }
+
   /** One thing in the grid of „Cały katalog”. */
   function tile(e, onDone) {
     const st = current();
@@ -1200,7 +1266,7 @@
       e.deal ? h('span.shop-badge.deal.fx-beat', `−${st.deal?.percent ?? 0}%`) : null,
       editionState(e) ? lim.badge() : HS.fresh.is(e.key) ? h('span.shop-badge.new', 'Nowe') : null,
       e.season ? h('span.shop-badge.og', { title: `Nagroda z sezonu „${e.seasonName ?? e.season}”` }, icon('gem'), `OG · Sezon ${e.season}`) : e.og ? h('span.shop-badge.og', icon('gem'), 'OG') : null,
-      e.moving || (cosInfo(e.kind, e.id)?.frames ?? 1) > 1 ? h('span.shop-badge.move', 'Ruchoma') : null,
+      e.moving || (e.kind !== 'elytra' && (cosInfo(e.kind, e.id)?.frames ?? 1) > 1) ? h('span.shop-badge.move', 'Ruchoma') : null,
       e.left != null && !e.owned && e.left <= 20 ? h('span.shop-badge.left', e.left ? `Zostało ${e.left}` : 'Wyprzedane') : null,
     ];
     // without Hammer+: what a thing it does not give would cost with it („100 🔨 z Hammer+”)
@@ -1208,7 +1274,7 @@
     return h(
       `button.shop-item.slot.k-${kindOf(e)}${editionState(e) ? '.lim' : ''}${e.owned ? '.owned' : ''}${lent ? '.inplus' : ''}${e.deal ? '.deal' : ''}${e.kind === 'exclusive' ? '.excl' : ''}`,
       { type: 'button', 'data-key': e.key, title: e.owned ? 'Masz to – kliknij, żeby zobaczyć' : lent ? 'Posiadasz to z Hammer+ – kliknij, żeby kupić na zawsze' : 'Kliknij, żeby zobaczyć i kupić', onclick: () => itemDialog(e.key, { onDone }) },
-      h('div.shop-item-pic', h('span.shop-item-glow', { 'aria-hidden': 'true' }), pic(e), h('div.shop-badges', badges)),
+      h('div.shop-item-pic', h('span.shop-item-glow', { 'aria-hidden': 'true' }), pic(e), h('div.shop-badges', badges), heart(e, { onDone })),
       tileName(e),
       h('small', kindLabel(e)),
       lent ? lentEl() : null,
@@ -1246,9 +1312,10 @@
       const all = shelves(st);
       const kinds = ORDER.filter((k) => all.some((e) => shelfOf(e.kind) === k));
       const og = all.filter((e) => e.season);
-      const tabs = [['all', 'Wszystko', 'store'], ...(all.some((e) => HS.fresh.is(e.key)) ? [['new', 'Nowe rzeczy', 'sparkles']] : []), ...(limitedNow().length ? [['limited', KINDS.limited[1], 'clock']] : []), ...(og.length ? [['og', 'OG z sezonów', 'gem']] : []), ...kinds.map((k) => [k, KINDS[k][1], KINDS[k][2]])];
+      const mine = wishesOf();
+      const tabs = [['all', 'Wszystko', 'store'], ...(mine?.keys.length || tab === 'wish' ? [['wish', 'Lista życzeń', 'heart']] : []), ...(all.some((e) => HS.fresh.is(e.key)) ? [['new', 'Nowe rzeczy', 'sparkles']] : []), ...(limitedNow().length ? [['limited', KINDS.limited[1], 'clock']] : []), ...(og.length ? [['og', 'OG z sezonów', 'gem']] : []), ...kinds.map((k) => [k, KINDS[k][1], KINDS[k][2]])];
       if (!tabs.some((t) => t[0] === tab)) tab = 'all';
-      const onTab = (e, id) => (id === 'all' ? true : id === 'new' ? HS.fresh.is(e.key) : id === 'limited' ? editionState(e) === 'runs' : id === 'og' ? Boolean(e.season) : shelfOf(e.kind) === id);
+      const onTab = (e, id) => (id === 'all' ? true : id === 'wish' ? wished(e.key) : id === 'new' ? HS.fresh.is(e.key) : id === 'limited' ? editionState(e) === 'runs' : id === 'og' ? Boolean(e.season) : shelfOf(e.kind) === id);
       const words = HS.plain(query);
       const list = (words ? all.filter((e) => HS.plain(`${nameText(e)} ${kindLabel(e)}`).includes(words)) : tab === 'limited' ? limitedNow() : all.filter((e) => onTab(e, tab)))
         .filter((e) => !missingOnly || !e.owned)
@@ -1257,7 +1324,8 @@
       if (!at) shown = 60;
       panel.dataset.tab = `${tab}|${words}`;
       const typing = document.activeElement === field;
-      const filter = h('label.wd-mine.shop-filter', HS.toggle(missingOnly, (v) => ((missingOnly = v), draw())), h('span', 'Ukryj kupione'));
+      const wishing = tab === 'wish' && !words;
+      const filter = wishing && mine ? h('label.wd-mine.shop-filter', HS.toggle(!mine.hidden, (v) => attempt(() => api.hammers.wishesHidden(!v))), h('span', 'Znajomi ją widzą')) : h('label.wd-mine.shop-filter', HS.toggle(missingOnly, (v) => ((missingOnly = v), draw())), h('span', 'Ukryj kupione'));
       const more = () => {
         const rest = list.slice(shown, shown + 60);
         shown += rest.length;
@@ -1265,7 +1333,7 @@
       };
       const grid = h('div.shop-items', list.slice(0, shown).map((e) => tile(e, draw)));
       scroll.onscroll = () => shown < list.length && scroll.scrollTop + scroll.clientHeight > scroll.scrollHeight - 500 && more();
-      clear(scroll, list.length ? grid : HS.empty(words ? 'search' : 'check-circle', words ? 'Nie ma takiej rzeczy' : 'Masz już wszystko z tej półki', words ? 'Spróbuj innej nazwy albo rodzaju, np. „skrzydła”.' : 'Zajrzyj do innych kategorii – albo wróć jutro po nową okazję dnia.'));
+      clear(scroll, list.length ? grid : wishing ? HS.empty('heart', 'Lista życzeń jest pusta', 'Kliknij serduszko na rzeczy w Sklepie. Dostaniesz znać, gdy będzie taniej, a znajomi zobaczą, co Ci podarować.') : HS.empty(words ? 'search' : 'check-circle', words ? 'Nie ma takiej rzeczy' : 'Masz już wszystko z tej półki', words ? 'Spróbuj innej nazwy albo rodzaju, np. „skrzydła”.' : 'Zajrzyj do innych kategorii – albo wróć jutro po nową okazję dnia.'));
       const wallet = h('button.pill.glass-soft.shop-wallet', { type: 'button', title: 'Twoje młotki – kliknij, żeby zobaczyć historię i paczki', onclick: openPacks }, coins(st.hammers), icon('plus'));
       clear(
         panel,
@@ -1276,7 +1344,7 @@
           tabs.map(([id, label, ic]) =>
             h(`button.wd-tab.shop-tab${tab === id && !words ? '.on' : ''}`, { type: 'button', role: 'tab', 'aria-selected': String(tab === id), 'data-tab': id, onclick: () => ((tab = id), (query = field.value = ''), draw()) }, id === 'items' ? itemMark() : icon(ic), h('span', label), h('i', String(all.filter((e) => onTab(e, id)).length)))),
         ),
-        h('div.wd-bar', h('span.wd-now', words ? h('span', `Szukasz: „${query}”`) : h('span', tabs.find((t) => t[0] === tab)[1]), ' ', h('b', String(list.length))), h('span.grow'), h('small.dim', 'Kupione rzeczy zostają na Twoim koncie na zawsze.'), filter),
+        h('div.wd-bar', h('span.wd-now', words ? h('span', `Szukasz: „${query}”`) : h('span', tabs.find((t) => t[0] === tab)[1]), ' ', h('b', String(list.length))), h('span.grow'), h('small.dim', wishing ? 'Dostaniesz znać, gdy coś z listy będzie taniej.' : 'Kupione rzeczy zostają na Twoim koncie na zawsze.'), filter),
         scroll,
       );
       scroll.scrollTop = at;
@@ -1309,9 +1377,9 @@
   HS.views.catalog = { title: 'Katalog', icon: 'store', parent: 'shop', scene: SCENE, lively: false, render: renderCatalog };
   /** „Cały katalog” on a shelf: HS.shopUi.openCatalog('clothes') – a kind works too ('shirt' → „Ubrania”). */
   function openCatalog(to = 'all', words = '') {
-    tab = shelfOf(to);
+    tab = to === 'wish' ? 'wish' : shelfOf(to);
     query = words;
     HS.go('catalog');
   }
-  HS.shopUi = { KINDS, ORDER, shelfOf, fullName, coin, coins, load, current, entryOf, editionOf, onShelf, hasIt, itemDialog, openPacks, openCatalog, plusCard, pic, cosPic, aboutOf, seasonOf, kindOf, figureOf, flatFigure, leaves, loadLists, skinForPreview, figureSkin, drawPill, nameText, kindLabel, EMOTES, SKIES, SPRAYS, FREE_SPRAYS, ITEM_KINDS, WORN_KINDS, KINDS_OF_STYLE, stylePic, titlePic, nameTag, entrancePic, sprayPic, styleStage, SPRAY_HOW, BACK_PICS, itemSkinPic, itemMark, MOVE_KINDS, DUO_EMOTES, duoMark, fx, supportDialog, supportButton, supportEnded, supportOf, emoteStage, emoteAbout, mannequin };
+  HS.shopUi = { elytraPic, ridePic, TRAVEL_KINDS, CREW_EMOTES, emoteKind, KINDS, ORDER, shelfOf, fullName, coin, coins, load, current, entryOf, editionOf, onShelf, hasIt, itemDialog, openPacks, openCatalog, plusCard, pic, cosPic, aboutOf, seasonOf, kindOf, figureOf, flatFigure, leaves, loadLists, skinForPreview, figureSkin, drawPill, nameText, kindLabel, EMOTES, SKIES, SPRAYS, FREE_SPRAYS, ITEM_KINDS, WORN_KINDS, KINDS_OF_STYLE, stylePic, titlePic, nameTag, entrancePic, sprayPic, styleStage, SPRAY_HOW, BACK_PICS, itemSkinPic, itemMark, MOVE_KINDS, DUO_EMOTES, duoMark, fx, supportDialog, supportButton, supportEnded, supportOf, emoteStage, emoteAbout, mannequin };
 })();

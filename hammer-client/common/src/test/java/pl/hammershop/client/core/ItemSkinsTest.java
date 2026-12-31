@@ -42,15 +42,17 @@ class ItemSkinsTest {
     }
 
     @Test
-    void sixSlotsWithTheSameThemesTheSeasonsLast() {
-        assertEquals(List.of(ItemSkins.SWORD, ItemSkins.PICKAXE, ItemSkins.BOW, ItemSkins.SHIELD, ItemSkins.AXE, ItemSkins.TRIDENT), ItemSkins.SLOTS);
+    void sevenSlotsWithTheSameThemesTheSeasonsLast() {
+        assertEquals(List.of(ItemSkins.SWORD, ItemSkins.PICKAXE, ItemSkins.BOW, ItemSkins.SHIELD, ItemSkins.AXE, ItemSkins.TRIDENT, ItemSkins.ROD), ItemSkins.SLOTS);
         Set<String> seen = new HashSet<>();
         for (String slot : ItemSkins.SLOTS) {
             List<String> themes = new ArrayList<>();
             for (String id : ItemSkins.ids(slot)) themes.add(id.substring(id.indexOf('_') + 1));
-            assertEquals(List.of("hammer", "fire", "ice", "neon", "emerald", "cosmic", "vampire", "sakura", "dragon", "bone", "phoenix", "frostheart", "abyss"), themes, slot);
+            // (a fishing rod has none of the seasons')
+            int sold = 10, all = ItemSkins.ROD.equals(slot) ? sold : 13;
+            assertEquals(List.of("hammer", "fire", "ice", "neon", "emerald", "cosmic", "vampire", "sakura", "dragon", "bone", "phoenix", "frostheart", "abyss").subList(0, all), themes, slot);
             // (the last three came with a season: nobody can buy them)
-            assertEquals(List.of(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3), ItemSkins.ids(slot).stream().map(ItemSkins::season).toList(), slot);
+            assertEquals(List.of(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3).subList(0, all), ItemSkins.ids(slot).stream().map(ItemSkins::season).toList(), slot);
             for (String id : ItemSkins.ids(slot)) {
                 assertTrue(id.matches("[a-z0-9_-]{1,32}") && id.startsWith(slot + "_"), id);
                 assertTrue(seen.add(id), id + " twice");
@@ -73,10 +75,11 @@ class ItemSkinsTest {
             for (String id : ItemSkins.ids(slot)) {
                 List<String> textures = new ArrayList<>(List.of(id));
                 if (ItemSkins.BOW.equals(slot)) for (int i = 0; i < 3; i++) textures.add(id + "_pulling_" + i);
+                if (ItemSkins.ROD.equals(slot)) textures.add(id + "_cast");
                 for (String name : textures) {
                     assertTrue(exists(ASSETS + "textures/item/" + name + ".png"), name + ".png");
                     JsonObject model = json(ASSETS + "models/item/" + name + ".json");
-                    assertEquals(ItemSkins.BOW.equals(slot) ? "minecraft:item/bow" : "minecraft:item/handheld", model.get("parent").getAsString(), name);
+                    assertEquals(ItemSkins.BOW.equals(slot) ? "minecraft:item/bow" : ItemSkins.ROD.equals(slot) ? "minecraft:item/handheld_rod" : "minecraft:item/handheld", model.get("parent").getAsString(), name);
                     assertEquals("hammerclient:item/" + name, model.getAsJsonObject("textures").get("layer0").getAsString());
                 }
                 JsonObject item = json(ASSETS + "items/" + id + ".json").getAsJsonObject("model");
@@ -91,6 +94,12 @@ class ItemSkinsTest {
                     assertEquals(2, pulled.getAsJsonArray("entries").size());
                     // … and for Minecraft up to 1.21.3 the same in the model's "overrides"
                     assertEquals(3, json(ASSETS + "models/item/" + id + ".json").getAsJsonArray("overrides").size());
+                } else if (ItemSkins.ROD.equals(slot)) {
+                    // a rod whose line is out: the game's own question, and the same for Minecraft up to 1.21.3
+                    assertEquals("minecraft:fishing_rod/cast", item.get("property").getAsString());
+                    assertEquals("hammerclient:item/" + id, item.getAsJsonObject("on_false").get("model").getAsString());
+                    assertEquals("hammerclient:item/" + id + "_cast", item.getAsJsonObject("on_true").get("model").getAsString());
+                    assertEquals(1, json(ASSETS + "models/item/" + id + ".json").getAsJsonArray("overrides").get(0).getAsJsonObject().getAsJsonObject("predicate").get("cast").getAsInt());
                 } else {
                     assertEquals("hammerclient:item/" + id, item.get("model").getAsString());
                 }

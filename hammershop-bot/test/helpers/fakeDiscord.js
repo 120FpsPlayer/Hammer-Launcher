@@ -376,9 +376,17 @@ class FakeMessage {
     return this;
   }
 
-  async startThread({ name }) {
+  /** A public thread under a message: it has the message's own id (like Discord), and no second one can be made. */
+  async startThread({ name, autoArchiveDuration = 1440 }) {
     if (!name || name.length > 100) throw apiError(50035, 'thread name');
-    return { name };
+    if (![60, 1440, 4320, 10080].includes(autoArchiveDuration)) throw apiError(50035, 'auto_archive_duration');
+    if (this.guild.refuseThreads) throw apiError(50013, 'Missing Permissions');
+    if (this.guild.channels.cache.has(this.id)) throw apiError(160004, 'A thread has already been created for this message');
+    const thread = new FakePost(this.channel, { name, autoArchiveDuration, appliedTags: [] });
+    thread.id = this.id;
+    this.guild.channels.cache.set(thread.id, thread);
+    this.guild.log.push(['threadCreate', name]);
+    return thread;
   }
 }
 
@@ -469,6 +477,11 @@ class FakeChannel {
     return `https://discord.com/channels/${this.guild.id}/${this.id}`;
   }
 
+  /** Who is in a voice channel (FakeMember.voice). */
+  get members() {
+    return this.guild.members.cache.filter((m) => m.voiceChannelId === this.id);
+  }
+
   isThread() {
     return false;
   }
@@ -515,7 +528,7 @@ class FakeChannel {
 
   async send(body) {
     if (typeof body === 'string') body = { content: body };
-    if (![ChannelType.GuildText, ChannelType.GuildAnnouncement].includes(this.type)) throw apiError(50008, 'Cannot send messages in a non-text channel');
+    if (![ChannelType.GuildText, ChannelType.GuildAnnouncement, ChannelType.GuildVoice].includes(this.type)) throw apiError(50008, 'Cannot send messages in a non-text channel');
     validateMessage(body, this.guild);
     const msg = new FakeMessage(this, body);
     this.messageList.push(msg);
@@ -759,6 +772,30 @@ class FakeMember {
     return 'https://cdn.discordapp.com/embed/avatars/0.png';
   }
 
+  /**
+   * discord.js's member.voice: moving or disconnecting somebody. What the bot does tells it nothing back here – a test sends the
+   * voiceStateUpdate by itself (guild.voiceMoves: every move the bot made).
+   */
+  get voice() {
+    const member = this;
+    return {
+      get channelId() {
+        return member.voiceChannelId ?? null;
+      },
+      async setChannel(channel) {
+        const id = channel?.id ?? channel ?? null;
+        if (!member.voiceChannelId) throw apiError(40032, 'Target user is not connected to voice.');
+        if (id && !member.guild.channels.cache.has(id)) throw apiError(10003, 'Unknown Channel');
+        (member.guild.voiceMoves ??= []).push([member.id, member.voiceChannelId, id]);
+        member.voiceChannelId = id;
+        return member;
+      },
+      disconnect() {
+        return this.setChannel(null);
+      },
+    };
+  }
+
   toString() {
     return `<@${this.id}>`;
   }
@@ -965,6 +1002,44 @@ class FakeGuild {
         };
         this.cache.set(rule.id, rule);
         return rule;
+      },
+    };
+
+    /** Discord's calendar (GuildScheduledEventManager): the rules of external events – a place, an end, no start in the past. */
+    const status = { 1: [2, 4], 2: [3, 4] }; // scheduled → active / cancelled, active → completed / cancelled
+    const checkEvent = (ev) => {
+      if (!ev.name || ev.name.length > 100) throw apiError(50035, `event name: ${ev.name}`);
+      if (ev.description && ev.description.length > 1000) throw apiError(50035, 'event description > 1000');
+      if (ev.entityType === 3 && (!ev.entityMetadata?.location || ev.entityMetadata.location.length > 100)) throw apiError(50035, 'an external event needs a location (1-100)');
+      if (ev.entityType === 3 && !ev.scheduledEndTime) throw apiError(50035, 'an external event needs an end');
+      if (ev.scheduledEndTime && +ev.scheduledEndTime <= +ev.scheduledStartTime) throw apiError(50035, 'Cannot schedule event to end before it starts');
+    };
+    this.scheduledEvents = {
+      cache: new Collection(),
+      refuse: false,
+      async create(data) {
+        if (this.refuse) throw apiError(50013, 'Missing Permissions');
+        if (+data.scheduledStartTime <= Date.now()) throw apiError(50035, 'Cannot schedule event in the past.');
+        if (data.privacyLevel !== 2) throw apiError(50035, 'privacy_level');
+        if (this.cache.filter((x) => x.status <= 2).size >= 100) throw apiError(30038, 'Maximum number of uncompleted guild scheduled events reached (100)');
+        const ev = { ...data, id: nextId(), status: 1, creatorId: 'bot' };
+        checkEvent(ev);
+        this.cache.set(ev.id, ev);
+        return ev;
+      },
+      async edit(id, patch) {
+        const ev = this.cache.get(id?.id ?? id);
+        if (!ev) throw Object.assign(apiError(10070, 'Unknown Guild Scheduled Event'), { status: 404 });
+        if (patch.status !== undefined && patch.status !== ev.status && !status[ev.status]?.includes(patch.status)) throw apiError(50035, 'invalid status');
+        if (patch.scheduledStartTime && ev.status === 2) throw apiError(50035, 'cannot move the start of an active event');
+        const next = { ...ev, ...patch };
+        checkEvent(next);
+        Object.assign(ev, next);
+        ev.edits = (ev.edits ?? 0) + 1;
+        return ev;
+      },
+      async delete(id) {
+        if (!this.cache.delete(id?.id ?? id)) throw Object.assign(apiError(10070, 'Unknown Guild Scheduled Event'), { status: 404 });
       },
     };
 

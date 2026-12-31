@@ -57,11 +57,11 @@
  *          season { n, name, line, theme, colors, from, until, xp (seasonxp.publicRules), levels [{ level, free [reward], plus [reward] }] }
  *          me { level, xp (into the level), need (what is missing to the next one), total, today (XP made today), minutes (of play
  *               that counted today), daily [{ minutes, xp, done }], every { minutes, xp, left (minutes to the next; null: the day is
- *               full) }, shop { got, max }, gains [{ at, xp, why: 'daily' | 'every' | 'hammers' | 'money', minutes? }], bonus (per
- *               cent more now), plus, claimed { free [level], plus [level] }, waiting (rewards to take now), locked (golden ones
+ *               full) }, shop { got, max }, gains [{ at, xp, why: 'daily' | 'every' | 'hammers' | 'money' | 'event' (a mission), minutes? }], bonus (per
+ *               cent more now), times? (2 while „Podwójne XP” runs – already in the numbers), plus, claimed { free [level], plus [level] }, waiting (rewards to take now), locked (golden ones
  *               reached that wait for Hammer+) } – every XP in it is what this account really gets, Hammer+ included
  *          last { n, name, level, got [reward] } – what the season before handed out by itself (shown for LAST_DAYS days)
- *   POST season/play   { minutes } → { me }
+ *   POST season/play   { minutes } → { me, event? (the mission these minutes count for – src/web/events.js) }
  *   POST season/claim  { level, path: 'free' | 'plus' } | { all: true } → { got [reward], me, hammers, failed? [{ name, reason }] }
  */
 
@@ -270,6 +270,8 @@ function give(account, r, s, level, now) {
 }
 
 // ───────────── Players ─────────────
+/** How many times XP for playing counts now: 2 while „Podwójne XP sezonu” runs (events.js needs this file – asked late). */
+const boost = (now) => require('./events').boost(now);
 const playersOf = (n) => own(root().players, String(n)) ?? {};
 const playerOf = (n, mc) => own(playersOf(n), mc);
 const levelOf = (s, p) => (p ? Math.min(LEVELS, Math.floor((p.x ?? 0) / s.xp.level)) : 0);
@@ -289,15 +291,16 @@ function meJson(s, mc, { plus = false, now = Date.now() } = {}) {
   const total = p?.x ?? 0;
   const free = open(s, p, false).length;
   const gold = open(s, p, true).length;
-  const gives = (n) => xp.withPlus(s.xp, n, plus);
+  const times = boost(now); // („Podwójne XP” runs: what is still to come counts twice)
+  const gives = (n, of = times) => xp.withPlus(s.xp, n, plus) * of;
   const seconds = today?.t ?? 0;
   const left = xp.EVERY * 60 - (p?.r ?? 0);
   return {
     level, xp: level >= LEVELS ? 0 : total % s.xp.level, need: level >= LEVELS ? 0 : s.xp.level - (total % s.xp.level), total, today: today?.y ?? 0, minutes: Math.floor(seconds / 60),
-    daily: xp.DAILY_MINUTES.map((minutes, i) => ({ minutes, xp: gives(s.xp.daily[i]), done: Boolean(today?.b?.includes(minutes)) })),
+    daily: xp.DAILY_MINUTES.map((minutes, i) => ({ minutes, xp: gives(s.xp.daily[i], today?.b?.includes(minutes) ? 1 : times), done: Boolean(today?.b?.includes(minutes)) })),
     every: { minutes: xp.EVERY, xp: gives(s.xp.each), left: seconds + left > s.xp.hours * 3600 ? null : Math.ceil(left / 60) },
     shop: { got: p?.m ?? 0, max: s.xp.shopMax }, gains: (p?.z ?? []).map(([at, n, why, minutes]) => ({ at, xp: n, why, ...(minutes && { minutes }) })),
-    bonus: plus ? s.xp.plus : 0, plus: Boolean(plus), claimed: { free: [...(p?.f ?? [])], plus: [...(p?.g ?? [])] }, waiting: free + (plus ? gold : 0), locked: plus ? 0 : gold,
+    bonus: plus ? s.xp.plus : 0, ...(times > 1 && { times }), plus: Boolean(plus), claimed: { free: [...(p?.f ?? [])], plus: [...(p?.g ?? [])] }, waiting: free + (plus ? gold : 0), locked: plus ? 0 : gold,
   };
 }
 /** How many rewards wait for the account now – GET items → `season`. null: no season, or nothing of it for this account. */
@@ -343,9 +346,19 @@ function play(account, minutes, { plus = false, now = Date.now() } = {}) {
   p.t += seconds;
   p.r = got.rest;
   p.b = got.taken;
-  for (const g of got.gains) gain(s, p, xp.withPlus(s.xp, g.xp, plus), g.why, now, g.minutes);
+  const times = boost(now);
+  for (const g of got.gains) gain(s, p, xp.withPlus(s.xp, g.xp, plus) * times, g.why, now, g.minutes);
   store.saveShopLater();
   return meJson(s, account.mc, { plus, now });
+}
+
+/** XP a mission gives (src/web/events.js) – not a part of what purchases may give. → what the account got (0: no season runs, or level 30) */
+function award(account, amount, { plus = false, now = Date.now() } = {}) {
+  const s = current(now);
+  if (!s || !(amount > 0)) return 0;
+  const got = gain(s, recordOf(s, account, now), xp.withPlus(s.xp, amount, plus), 'event', now);
+  if (got) store.saveShop();
+  return got;
 }
 
 /**
@@ -551,7 +564,13 @@ async function api(route, req, res, url, method, { send, fail, limited: tooMany,
   const answer = (body) => send(res, 200, body, { 'cache-control': 'no-store' });
   if (route === 'season') return answer(stateFor(account, { plus }));
   const body = await jsonBody(req, 1024);
-  if (route === 'season/play') return answer({ me: play(account, body.minutes, { plus }) });
+  if (route === 'season/play') {
+    const me = play(account, body.minutes, { plus });
+    // the same minutes count for the mission that runs (src/web/events.js) – also between seasons
+    const event = require('./events').play(account, body.minutes, { plus });
+    const s = event?.done && me ? current() : null;
+    return answer({ me: s ? meJson(s, account.mc, { plus }) : me, ...(event && { event }) });
+  }
   return answer(claim(account, body, { plus }));
 }
 
@@ -785,5 +804,5 @@ function shelve(key, { price = null, until = null } = {}, { by = null, now = Dat
 module.exports = {
   LEVELS, PER_PLACE, MIN_DAYS, CREDIT_MAX_S, FAIR_MINUTES, LIMITS, THEMES, READY, AHEAD, WARN_DAYS, KEEP_DAYS, LAST_DAYS, ROUTES,
   monthOf, numberOf, startOf, fromOf, untilOf, numberAt, stateAt, daysOf, season, stored, isReady, nameOf, current, known, usedIn, unused, refusal, publicReward, rewardWords,
-  playersOf, playerOf, levelOf, meJson, waitingFor, play, bought, claim, finish, tick, stateFor, publicSeason, api, save, drop, shelve, highest, automatic,
+  playersOf, playerOf, levelOf, meJson, waitingFor, play, award, bought, claim, finish, tick, stateFor, publicSeason, api, save, drop, shelve, highest, automatic,
 };

@@ -22,6 +22,15 @@ public enum Keys {
     REACTIONS("reactions", 90), // Z – the reactions over the head (free in vanilla and in Hammer)
     CHAT("chat", 78), // N – the chat with friends (free in vanilla and in Hammer)
     PING("ping", 88), // X – a ping where one looks: a tap „tutaj”, holding it the wheel (creative's hotbars aside, free in vanilla)
+    MUSIC_PLAY("music_play", 46), // . – the song on the computer: play / pause (free in vanilla, as are the four arrows)
+    MUSIC_NEXT("music_next", 262), // → – the next song
+    MUSIC_PREVIOUS("music_previous", 263), // ← – the one before
+    MUSIC_LOUDER("music_louder", 265), // ↑ – that player louder …
+    MUSIC_QUIETER("music_quieter", 264), // ↓ – … and quieter; the game's own sounds stay as they are
+    MEASURE("measure", 73), // I – „Miarka”: a tap sets a corner, holding it opens the plans (free in vanilla)
+    REPLAY("replay", 298), // F9 – „Powtórka” (free in vanilla)
+    PLAN_UP("plan_up", 266), // Page Up / Page Down – the hologram's layer (free in vanilla)
+    PLAN_DOWN("plan_down", 267),
     CLIP("clip", 297), // F8 – „Klipy”: the last seconds as a video (free in vanilla)
     SPRAY("spray", 86); // V – graffiti: a tap sprays, holding it opens the picker (free in vanilla and in Hammer)
 

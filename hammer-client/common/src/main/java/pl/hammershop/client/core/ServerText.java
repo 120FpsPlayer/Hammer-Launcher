@@ -23,6 +23,21 @@ public final class ServerText {
     private ServerText() {
     }
 
+    /** Which of the sixteen old colours (0–15, as after „§”) is the closest to this one. */
+    public static int nearest(int rgb) {
+        int best = 15;
+        long far = Long.MAX_VALUE;
+        for (int i = 1; i < 16; i++) { // (never black: it cannot be read on the player list)
+            int c = LEGACY[i], r = (c >> 16 & 255) - (rgb >> 16 & 255), g = (c >> 8 & 255) - (rgb >> 8 & 255), b = (c & 255) - (rgb & 255);
+            long d = 3L * r * r + 4L * g * g + 2L * b * b;
+            if (d < far) {
+                far = d;
+                best = i;
+            }
+        }
+        return best;
+    }
+
     /** A text with "§" codes (old servers, games in the local network) as spans: colours 0–9 a–f, k l m n o, r. */
     public static List<Span> fromLegacy(String text) {
         List<Span> out = new ArrayList<>();

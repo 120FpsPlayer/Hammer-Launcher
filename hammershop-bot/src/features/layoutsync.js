@@ -27,6 +27,9 @@
  * forums 🤝 partnerzy and 🎥 streamerzy, and then every partner and streamer without „Własny kanał” moves from a channel
  * of their own to a post there (src/features/partners.js moveToForums).
  *
+ * And of 31 December (the owner: „szukam ekipy … kanały głosowe na żądanie … kalendarz wydarzeń”): #📅 wydarzenia, #🎮 szukam-ekipy
+ * and the category 🔊 POKOJE GŁOSOWE with „➕ Stwórz pokój” – once each, like #🔥 oferty-dnia.
+ *
  * And of 30 December (the owner: „kanały te z media mają własną kategorię Media”, then „media i streamer jedna ranga … daj
  * po prostu kategorię Media”): one role 🎬 Streamer / Media and one category 🎬 MEDIA for both – #🎬 zostań-media, the forum
  * 🎥 streamerzy, #📹 filmy-media and the streamers' own channels – once (marker `mediaMerged`), and every streamer from the
@@ -46,7 +49,12 @@ const ADDED = [
   { key: 'mediaVideos', reason: 'Nowy kanał: Filmy twórców Media', log: '[media]', role: 'media' },
   { key: 'streamersForum', reason: 'Nowe forum: streamerzy', log: '[partnerstwa]' },
   { key: 'partnersForum', reason: 'Nowe forum: partnerzy', log: '[partnerstwa]' },
+  // 31 December („szukam ekipy, kanały głosowe na żądanie, kalendarz wydarzeń”): src/features/lfg.js, events.js, voicerooms.js
+  { key: 'events', reason: 'Nowy kanał: Wydarzenia', log: '[wydarzenia]' },
+  { key: 'lfg', reason: 'Nowy kanał: Szukam ekipy', log: '[szukam-ekipy]' },
 ];
+/** … and whole categories, each with its channels. */
+const ADDED_CATEGORIES = [{ key: 'catVoice', reason: 'Pokoje głosowe na żądanie', log: '[pokoje]' }];
 
 /** Deletes the bot's #🎮 serwery on every server built before, once. → how many channels were deleted. */
 async function removeRetiredServers(client) {
@@ -92,6 +100,11 @@ async function addNewChannels(client) {
       if (add.role) await require('./partnerrole').role(guild, add.role).catch((err) => console.warn(add.log, 'ranga:', err?.message ?? err));
       const channel = await addChannel(guild, add.key, { reason: add.reason }).catch((err) => console.warn(add.log, 'nowy kanał:', err?.message ?? err));
       if (channel) made.push(channel);
+    }
+    for (const add of ADDED_CATEGORIES) {
+      if (!layout.CATEGORIES.some((c) => c.key === add.key)) continue;
+      const channels = await require('../builder/update').addCategory(guild, add.key, { reason: add.reason }).catch((err) => console.warn(add.log, 'nowa kategoria:', err?.message ?? err));
+      if (channels) made.push(...channels);
     }
   }
   return made;

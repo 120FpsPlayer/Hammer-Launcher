@@ -297,8 +297,8 @@ class PreviewTest {
         }
         // 101 + 9 effects and moods + the 13 of the „Wydajność” tab and the new HUDs + Graffiti and „Wejście z efektem” + „Tytuły nad nickiem”
         // + „Co teraz gra” and „Tekst piosenki” + „Wiadomości znajomych” + „Kuźnia stylów” + „Chód i poza” + „Licznik TNT”
-        // + „Pingi” + „Nasycenie kolorów” + „Klipy”
-        assertEquals(123 + 2 + 1 + 2 + 1 + 1 + 1 + 1 + 1 + 1 + 1, Modules.ALL.size());
+        // + „Pingi” + „Nasycenie kolorów” + „Klipy” + „Powtórki”, „Hologram budowli”, „Miarka”, „Pomocnik kowadła” and „Znajomi na kolorowo”
+        assertEquals(123 + 2 + 1 + 2 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 5, Modules.ALL.size());
     }
 
     @Test
@@ -780,7 +780,11 @@ class PreviewTest {
                 "glasses", "sunglasses", "ninjamask", "bandana", "eyepatch", "cybervisor", "respirator", "monocle", "skigoggles", "glasses3d", "heartglasses", "onimask",
                 "beard", "vrheadset", "kitsune", "skullmask", "ledmask", "backpack", "katana", "jetpack", "backguitar", "quiver", "backshield", "turtleshell", "balloons", "skateboard", "teddy",
                 "banner", "anchor", "boombox", "battleaxe", "twinblades", "soulscythe", "dragonegg", "aquarium", "magiccircle", "stars", "planets", "bubble", "lanterns", "firering", "energyrings", "stormcloud",
-                "heartaura", "blizzard", "butterflies", "musicaura", "spiritdragon", "swordstorm", "lotus", "guitar", "gloves", "djdesk", "purse", "goldcup", "shades", "magichat"), items.stream().filter(i -> i.season == 0).map(i -> i.id).toList());
+                "heartaura", "blizzard", "butterflies", "musicaura", "spiritdragon", "swordstorm", "lotus",
+                "boat_drakkar", "boat_duck", "boat_flamingo", "boat_shark", "boat_gondola", "boat_pirate", "boat_rocket", "boat_icedragon",
+                "horse_knight", "horse_dragon", "horse_pegasus", "horse_royal", "horse_neon", "horse_travel", "horse_winter", "horse_sakura",
+                "gloves", "djdesk", "purse", "goldcup", "shades", "magichat",
+                "guitar", "drumkit", "trumpet", "keytar", "micstand", "campguitar", "marshmallow", "tambourine", "discoball", "blaster", "pompoms", "glowsticks"), items.stream().filter(i -> i.season == 0).map(i -> i.id).toList());
         // … and what the seasons give, twelve things to wear a month (and the anvil of „Kucie”), under the names of their files: an id belongs to its slot
         assertEquals(java.util.List.of("wings_s1phoenix", "halo_s1embers", "hat_s1smith", "pet_s1phoenix", "shirt_s1apron", "pants_s1smith", "shoes_s1magma", "hands_s1lava", "neck_s1amulet", "face_s1ashmask", "back_s1hammer", "aura_s1forge",
                 "wings_s2queen", "halo_s2icecrown", "hat_s2hood", "pet_s2wolf", "shirt_s2coat", "pants_s2frost", "shoes_s2skates", "hands_s2frost", "neck_s2locket", "face_s2mask", "back_s2shards", "aura_s2aurora",
@@ -788,7 +792,7 @@ class PreviewTest {
                 "prop_s1anvil"), items.stream().filter(i -> i.season > 0).map(i -> i.file).toList());
         // the props of emotes are not worn (no slot of the look takes them), so they need no name
         for (var item : items) if (!item.slot.equals("prop")) assertFalse(Hammer.t("cosmetic." + item.file).startsWith("cosmetic."), item.file + " has a name in the game");
-        for (String slot : new String[] {"wings", "halo", "hat", "pet", "shirt", "pants", "shoes", "hands", "neck", "face", "back", "aura"}) assertEquals(null, pl.hammershop.client.core.Cosmetics.valid(slot, "guitar"), "a prop is no " + slot);
+        for (String slot : new String[] {"wings", "halo", "hat", "pet", "shirt", "pants", "shoes", "hands", "neck", "face", "back", "aura", "boat", "horse"}) assertEquals(null, pl.hammershop.client.core.Cosmetics.valid(slot, "guitar"), "a prop is no " + slot);
         for (var item : items) {
             for (int f = 0; f < item.frames; f++) assertTrue(getClass().getResource("/assets/hammerclient/" + item.texture(f)) != null, item.texture(f) + " is there");
             assertSame(item, pl.hammershop.client.core.Cosmetics.item(item.slot, item.id), item.file);
@@ -902,17 +906,22 @@ class PreviewTest {
         // the guitar hangs in front of the body, its neck out to the left; the gloves are on the ends of both arms
         var guitar = pl.hammershop.client.core.Cosmetics.item("guitar");
         assertEquals("prop", guitar.slot);
+        float far = -9;
+        int worn = 0;
         for (var part : guitar.parts) {
+            if (part.bone == pl.hammershop.client.core.Cosmetics.Bone.ROOT) continue; // (the amplifiers behind)
             assertEquals(pl.hammershop.client.core.Cosmetics.Bone.BODY, part.bone);
+            worn++;
             float front = 9;
             float left = -9;
             for (int i = 0; i < part.quads.length; i += pl.hammershop.client.core.Cosmetics.STRIDE) {
                 front = Math.min(front, part.quads[i + 2] + part.pz);
                 left = Math.max(left, part.quads[i] + part.px);
             }
-            assertTrue(front < -2f / 16, "in front of the body (its front is at -2 pixels)");
-            assertTrue(left > 8f / 16, "the neck reaches out to the left");
+            far = Math.max(far, left);
+            if (left > 8f / 16) assertTrue(front < -2f / 16, "in front of the body (its front is at -2 pixels)");
         }
+        assertTrue(worn > 0 && far > 8f / 16, "the neck reaches out to the left");
         var gloves = pl.hammershop.client.core.Cosmetics.item("gloves");
         assertEquals("prop", gloves.slot);
         assertEquals(java.util.List.of(pl.hammershop.client.core.Cosmetics.Bone.RIGHT_ARM, pl.hammershop.client.core.Cosmetics.Bone.LEFT_ARM), gloves.parts.stream().map(p -> p.bone).toList());

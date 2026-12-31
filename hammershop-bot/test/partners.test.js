@@ -129,7 +129,7 @@ function categoryOrder(g = guild) {
   return [...g.channels.cache.values()].filter((c) => c.type === ChannelType.GuildCategory).sort((a, b) => a.position - b.position || (BigInt(a.id) < BigInt(b.id) ? -1 : 1)).map((c) => keyOf[c.id] ?? c.name);
 }
 const streamersCategory = () => guild.channels.cache.get(db.build(guild.id).categories.catMedia);
-const ORDER = ['catStats', 'catWelcome', 'catLauncher', 'catPartner', 'catSupport', 'catCommunity', 'catMedia', 'catPartnerships', 'catStaff', 'catLogs', 'catTickets', 'catClosed'];
+const ORDER = ['catStats', 'catWelcome', 'catLauncher', 'catPartner', 'catSupport', 'catCommunity', 'catMedia', 'catPartnerships', 'catVoice', 'catStaff', 'catLogs', 'catTickets', 'catClosed'];
 
 /** A PNG of any size (a real one – zlib and CRCs). */
 function png(width, height) {
@@ -197,7 +197,7 @@ test('/build only:update on a server built before partnerships: the category and
   const { partnerships: _ch, ...channels } = b.channels;
   const { partnerships: _p, ...posts } = b.posts;
   db.setBuild(g.id, { ...b, categories, channels, posts });
-  assert.deepEqual(categoryOrder(g).slice(5, 9), ['catCommunity', 'catMedia', 'catStaff', 'catLogs']);
+  assert.deepEqual(categoryOrder(g).slice(5, 9), ['catCommunity', 'catMedia', 'catVoice', 'catStaff']);
   const run = async () => {
     const i = createInteraction({ guild: g, member: g.members.cache.get(g.ownerId) ?? g.addMember(g.ownerId), kind: 'command', commandName: 'build', options: { only: 'update' } });
     await handle(i, commands);
@@ -583,7 +583,7 @@ const labelsOf = (card) => [...JSON.stringify(card.components.map((c) => c.toJSO
 test('/build: 🎬 MEDIA right under 💬 SPOŁECZNOŚĆ, above 🤝 PARTNERSTWA – #zostań-media, the streamers\' forum, #filmy-media; the first says what a streamer gets; /build only:update adds them – once', async () => {
   const cat = streamersCategory();
   assert.equal(cat.name, '〔 🎬 MEDIA 〕');
-  assert.deepEqual(categoryOrder().slice(5, 9), ['catCommunity', 'catMedia', 'catPartnerships', 'catStaff']);
+  assert.deepEqual(categoryOrder().slice(5, 10), ['catCommunity', 'catMedia', 'catPartnerships', 'catVoice', 'catStaff']);
   const info = channel('media');
   const inOrder = (g, c) => [...g.channels.cache.values()].filter((x) => x.parentId === c.id).sort((x, y) => x.position - y.position).map((x) => x.id);
   assert.deepEqual(inOrder(guild, cat), [info.id, channel('streamersForum').id, channel('mediaVideos').id], 'the owner\'s order: zostań-media, streamerzy, filmy-media');
@@ -622,7 +622,7 @@ test('/build: 🎬 MEDIA right under 💬 SPOŁECZNOŚĆ, above 🤝 PARTNERSTWA
   const { catMedia: _c, ...categories } = b.categories;
   const without = (o) => Object.fromEntries(Object.entries(o).filter(([k]) => !mine.includes(k)));
   db.setBuild(g.id, { ...b, categories, channels: without(b.channels), posts: without(b.posts) });
-  assert.deepEqual(categoryOrder(g).slice(5, 8), ['catCommunity', 'catPartnerships', 'catStaff']);
+  assert.deepEqual(categoryOrder(g).slice(5, 9), ['catCommunity', 'catPartnerships', 'catVoice', 'catStaff']);
   const run = async () => {
     const i = createInteraction({ guild: g, member: g.members.cache.get(g.ownerId) ?? g.addMember(g.ownerId), kind: 'command', commandName: 'build', options: { only: 'update' } });
     await handle(i, commands);

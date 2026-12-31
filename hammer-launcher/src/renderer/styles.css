@@ -1864,7 +1864,19 @@ textarea.input.prose{font-family:inherit;font-size:13.5px;line-height:1.5}
 .shop-emote{width:62px;height:62px;border-radius:50%;display:grid;place-items:center;color:var(--accent2);background:radial-gradient(circle at 35% 30%,rgba(var(--glow),.32),rgba(var(--glow),.07) 72%);border:1px solid rgba(var(--glow),.35);box-shadow:0 0 22px rgba(var(--glow),.2),inset 0 1px rgba(255,255,255,.1)}
 .shop-emote svg.i{width:28px;height:28px}
 .shop-none{width:55px;height:88px;border-radius:6px;border:1px dashed var(--line2);display:grid;place-items:center;color:var(--dim)}
-.shop-badges{position:absolute;left:6px;top:6px;right:6px;display:flex;flex-wrap:wrap;gap:4px;pointer-events:none}
+.wish-heart{position:absolute;right:6px;top:6px;z-index:2;display:grid;place-items:center;width:26px;height:26px;border-radius:13px;color:rgba(255,236,226,.62);background:rgba(20,12,8,.52);border:1px solid rgba(255,255,255,.12);opacity:0;transform:scale(.9);transition:opacity .16s,transform .16s,color .16s,background .16s}
+.wish-heart svg.i{width:13px;height:13px}
+.shop-item:hover .wish-heart,.shop-item:focus-within .wish-heart,.wish-heart.on{opacity:1;transform:none}
+.wish-heart:hover{color:#fff;background:rgba(232,68,106,.5)}
+.wish-heart.on,.gf-heart{color:#fff;background:linear-gradient(145deg,#ff8aa4,#e0406a);border-color:rgba(255,190,205,.5);box-shadow:0 0 12px rgba(255,100,135,.5)}
+.btn.wish-wide svg.i{color:#ff8aa4}
+.btn.wish-wide.on{border-color:rgba(255,138,164,.5)}
+.gf-heart{position:absolute;right:5px;top:5px;display:grid;place-items:center;width:20px;height:20px;border-radius:10px}
+.gf-heart svg.i{width:10px;height:10px}
+.gf-item-pic{position:relative}
+.gf-wants{display:inline-flex;align-items:center;gap:5px;color:#ff9ab0}
+.gf-wants svg.i{width:10px;height:10px}
+.shop-badges{position:absolute;left:6px;top:6px;right:34px;display:flex;flex-wrap:wrap;gap:4px;pointer-events:none}
 .shop-badge{display:inline-flex;align-items:center;gap:3px;height:19px;padding:0 7px;border-radius:10px;font-size:10px;font-weight:800;letter-spacing:.02em;color:var(--text);background:rgba(14,11,9,.78);border:1px solid var(--line2);backdrop-filter:blur(4px)}
 .shop-badge svg.i{width:9px;height:9px}
 .shop-badge.deal{color:var(--gold-ink);border-color:transparent;background:linear-gradient(180deg,var(--gold2),var(--gold));box-shadow:0 0 10px rgba(var(--gold-glow),.5)}
@@ -2488,14 +2500,16 @@ textarea.input.prose{font-family:inherit;font-size:13.5px;line-height:1.5}
 /* ══ Optymalizacja 2 – END ══ */
 
 /* ══ Emotki na żywo (js/emotefigure.js) – the player's skin doing an emote: the Sklep's stage and tiles, Szafa → Emotki ══ */
-.shop-stage.live{flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;padding:10px 10px 12px;min-height:306px}
+.shop-stage.live{flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;padding:10px 10px 12px;min-height:366px}
 .shop-stage.live .shop-stage-glow{bottom:-10px}
-.emote-light{position:absolute;left:0;right:0;top:0;height:80%;pointer-events:none;background:linear-gradient(180deg,rgba(var(--gold-glow),.14),rgba(var(--glow),.05) 55%,transparent);clip-path:polygon(40% 0,60% 0,96% 100%,4% 100%)}
-.shop-stage.live>.emote-light{position:absolute}
 .emote-stage{position:relative;width:100%;min-width:0;display:flex;flex-direction:column;align-items:center}
-.emote-stage:before{content:"";position:absolute;left:14%;right:14%;top:196px;height:36px;border-radius:50%;background:radial-gradient(closest-side,rgba(var(--glow),.44),rgba(var(--gold-glow),.12) 60%,transparent);pointer-events:none}
+.emote-stage:before{content:"";position:absolute;left:14%;right:14%;top:252px;height:36px;border-radius:50%;background:radial-gradient(closest-side,rgba(var(--glow),.44),rgba(var(--gold-glow),.12) 60%,transparent);pointer-events:none}
 .emote-stage.duo:before{left:5%;right:5%}
-.emote-canvas{position:relative;display:block;width:100%;height:232px}
+.emote-canvas{position:relative;display:block;width:100%;height:292px}
+.emote-sound{position:absolute;right:0;top:0;display:grid;place-items:center;width:32px;height:32px;padding:0;border-radius:50%;color:var(--muted);background:rgba(18,13,9,.72);border:1px solid rgba(255,255,255,.14);cursor:pointer;transition:color .15s,border-color .15s,box-shadow .15s}
+.emote-sound svg.i{width:15px;height:15px}
+.emote-sound:hover{color:var(--text);border-color:rgba(var(--glow),.5)}
+.emote-sound.on{color:var(--gold2);border-color:rgba(var(--gold-glow),.6);box-shadow:0 0 14px rgba(var(--gold-glow),.3)}
 .emote-names{position:relative;width:100%;height:22px;margin-top:1px}
 .emote-name{position:absolute;top:0;left:50%;transform:translateX(-50%);height:20px;padding:0 10px;border-radius:10px;font-size:11px;font-weight:800;line-height:19px;letter-spacing:.02em;white-space:nowrap;color:var(--accent-hi);background:rgba(var(--glow),.14);border:1px solid rgba(var(--glow),.38);box-shadow:0 0 12px rgba(var(--glow),.18)}
 .emote-name.bot{color:var(--gold2);background:rgba(var(--gold-glow),.1);border-color:rgba(var(--gold-glow),.42);box-shadow:0 0 12px rgba(var(--gold-glow),.16)}
@@ -2505,7 +2519,7 @@ textarea.input.prose{font-family:inherit;font-size:13.5px;line-height:1.5}
 .shop-emote.has-fig{position:relative;isolation:isolate;width:112px;height:112px;border-radius:0;border:0;background:none;box-shadow:none}
 .shop-emote.has-fig:before{content:"";position:absolute;z-index:-1;left:50%;top:46%;width:84px;height:84px;margin:-42px 0 0 -42px;border-radius:50%;background:radial-gradient(circle at 40% 32%,rgba(var(--glow),.24),rgba(var(--glow),.04) 70%,transparent 72%)}
 .shop-emote.has-fig:after{content:"";position:absolute;z-index:-1;left:18%;right:18%;bottom:1px;height:16px;border-radius:50%;background:radial-gradient(closest-side,rgba(var(--glow),.5),transparent)}
-.shop-emote.has-fig>canvas{position:relative;display:block;width:100%;height:100%;transition:transform .18s}
+.shop-emote.has-fig>canvas{position:relative;display:block;width:100%;height:100%;transition:transform .18s;-webkit-mask-image:radial-gradient(closest-side,#000 74%,transparent);mask-image:radial-gradient(closest-side,#000 74%,transparent)}
 .shop-emote.has-fig>svg.i{position:absolute;right:-4px;bottom:8px;box-sizing:border-box;width:24px;height:24px;padding:5px;border-radius:50%;color:var(--accent2);background:rgba(18,13,9,.86);border:1px solid rgba(var(--glow),.42);box-shadow:0 0 10px rgba(var(--glow),.25)}
 .shop-emote.has-fig .duo-mark{bottom:1px}
 .shop-item:hover .shop-emote.has-fig>canvas{transform:translateY(-2px) scale(1.05)}

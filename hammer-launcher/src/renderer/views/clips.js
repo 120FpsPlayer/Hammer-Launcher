@@ -43,6 +43,7 @@
         'div.lb-top',
         icon('video'),
         h('div.grow.ellipsis', title, ' ', sub),
+        h('button.btn.sm.primary', { type: 'button', title: 'Przytnij, dodaj napis i muzykę, zapisz pionowo na TikToka', 'data-act': 'montage', onclick: () => { const cur = now(); close(); HS.clipEditor.open(cur); } }, icon('scissors'), 'Montuj'),
         h('button.btn.sm', { type: 'button', title: 'Stąd przeciągniesz film na Discorda albo wyślesz na telefon', onclick: () => attempt(() => api.clips.show(now().file)) }, icon('folder'), 'Pokaż w folderze'),
         h('button.btn.sm', { type: 'button', onclick: () => (video.pause(), attempt(() => api.clips.play(now().file))) }, icon('external'), 'Otwórz w odtwarzaczu'),
         h(

@@ -114,7 +114,7 @@ public final class Styles208Things {
     // ───────────── the item skins of the launcher's Szafa ─────────────
 
     /** The kinds of items with skins ({@link ItemSkins}) an entry of the list dresses, in order. */
-    private static final Map<String, List<String>> SLOTS = Map.of("sword", List.of(ItemSkins.SWORD), "tools", List.of(ItemSkins.PICKAXE, ItemSkins.AXE), "shield", List.of(ItemSkins.SHIELD),
+    private static final Map<String, List<String>> SLOTS = Map.of("sword", List.of(ItemSkins.SWORD), "tools", List.of(ItemSkins.PICKAXE, ItemSkins.AXE, ItemSkins.ROD), "shield", List.of(ItemSkins.SHIELD),
             "bow", List.of(ItemSkins.BOW, ItemSkins.TRIDENT));
 
     /**
@@ -133,6 +133,7 @@ public final class Styles208Things {
                     String own = ItemSkins.NAMESPACE + ":item/" + id;
                     List<Paint> paints = new ArrayList<>(List.of(new Paint(own, model ? Layout.MODEL : Layout.ITEM, null)));
                     if (slot.equals(ItemSkins.BOW)) for (int i = 0; i < 3; i++) paints.add(new Paint(own + "_pulling_" + i, Layout.ITEM, null));
+                    if (slot.equals(ItemSkins.ROD)) paints.add(new Paint(own + "_cast", Layout.ITEM, null));
                     out.put(id, new Thing(id, group.getKey(), Stage.SKIN, List.copyOf(paints), slot.equals(ItemSkins.SWORD), false, 1, true, true, null, 50, own));
                 }
             }
@@ -140,7 +141,7 @@ public final class Styles208Things {
         return out;
     }
 
-    /** The kinds of items an entry of the list has skins for („tools”: pickaxe and axe) – empty for the others. */
+    /** The kinds of items an entry of the list has skins for („tools”: pickaxe, axe and fishing rod) – empty for the others. */
     public static List<String> slots(String group) {
         return SLOTS.getOrDefault(group, List.of());
     }

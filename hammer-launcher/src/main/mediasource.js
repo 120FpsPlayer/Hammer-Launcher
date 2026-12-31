@@ -5,7 +5,8 @@
  * lives while a game wants to show the song. A crash there – these are native modules – never reaches the launcher:
  * the process is started again a few times, then the source gives up until the next game.
  *
- * A source: { supported, start({ sessions(list, at), cover(key, bytes), failed(reason) }), cover(key, id), stop() }.
+ * A source: { supported, start({ sessions(list, at), cover(key, bytes), done(seq, ok, reason), volume(id, value), failed(reason) }),
+ * cover(key, id), control(seq, command, id), volume({ seq, id, name, to | by }), stop() } – the last two only do what the player pressed.
  * main.js gives `fork` (Electron's utilityProcess.fork); without it, or outside Windows, nothing is supported.
  */
 
@@ -77,11 +78,23 @@ function createMediaSource({ fork = null, platform = process.platform, arch = pr
         tries = 0;
         to.sessions(Array.isArray(m.sessions) ? m.sessions : [], Number(m.at) || Date.now());
       } else if (m?.type === 'cover') to.cover(String(m.key ?? ''), m.bytes?.length ? Buffer.from(m.bytes) : null, String(m.title ?? ''));
+      else if (m?.type === 'done') to.done?.(Number(m.seq) || 0, m.ok === true, String(m.reason ?? ''));
+      else if (m?.type === 'volume') to.volume?.(String(m.id ?? ''), Number.isFinite(m.value) ? m.value : null);
       else if (m?.type === 'failed') again(String(m.reason ?? ''));
     });
     mine.on('exit', () => {
       if (child === mine) again('proces się zamknął');
     });
+  }
+
+  /** false: the process is just being replaced. */
+  function post(message) {
+    try {
+      child?.postMessage(message);
+      return Boolean(child);
+    } catch {
+      return false;
+    }
   }
 
   return {
@@ -99,6 +112,8 @@ function createMediaSource({ fork = null, platform = process.platform, arch = pr
         // the process is just being replaced: the song stays without a cover
       }
     },
+    control: (seq, command, id) => post({ type: 'control', seq, command, id }),
+    volume: ({ seq = 0, id, name = null, to: level = null, by = null }) => post({ type: 'volume', seq, id, name, to: level, by }),
     stop() {
       to = null;
       clearTimeout(timer);

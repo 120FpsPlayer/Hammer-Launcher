@@ -83,7 +83,7 @@ public final class HeldLook {
             if (skin != null) {
                 String account = FabricPlatform.lookAccount(player);
                 slot = ItemSkinRenderer.skinned(stack, player);
-                mark = slot == null ? null : Forge.of(account, player == Minecraft.getInstance().player, slot);
+                mark = slot == null ? null : Forge.of(account, ReplayFigures.me(player), slot);
             }
         } catch (RuntimeException e) {
             fail(e);
@@ -156,8 +156,9 @@ public final class HeldLook {
 
     // ───────────── which model ─────────────
 
-    /** The model of the item right now ("" = as it lies there): a bow being drawn, a shield held up, a trident about to be thrown. */
+    /** The model of the item right now ("" = as it lies there): a bow being drawn, a shield held up, a trident about to be thrown, a rod with its line out. */
     private static String state(ItemStack stack, LivingEntity holder, boolean skin) {
+        if (stack.getItem() == Items.FISHING_ROD) return cast(stack, holder) ? "_cast" : "";
         if (!holder.isUsingItem() || holder.getUseItem() != stack) return "";
         if (stack.getItem() == Items.BOW) {
             float pull = holder.getTicksUsingItem() / 20f;
@@ -166,6 +167,12 @@ public final class HeldLook {
         if (stack.getItem() == Items.SHIELD) return "_blocking";
         if (stack.getItem() == Items.TRIDENT) return "_throwing";
         return "";
+    }
+
+    /** Its line is out – asked as the game does for its own rod: with one in each hand it is the main hand's. */
+    private static boolean cast(ItemStack rod, LivingEntity holder) {
+        if (!(holder instanceof net.minecraft.world.entity.player.Player p) || p.fishing == null) return false;
+        return p.getMainHandItem() == rod || p.getOffhandItem() == rod && p.getMainHandItem().getItem() != Items.FISHING_ROD;
     }
 
     private static final Map<String, ItemMesh> MESHES = new HashMap<>();
@@ -369,6 +376,6 @@ public final class HeldLook {
     /** The player with this entity id, or null. */
     public static AbstractClientPlayer player(int id) {
         var level = Minecraft.getInstance().level;
-        return level != null && level.getEntity(id) instanceof AbstractClientPlayer p ? p : null;
+        return level != null && ReplayFigures.byId(level, id) instanceof AbstractClientPlayer p ? p : null;
     }
 }

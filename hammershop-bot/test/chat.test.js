@@ -325,6 +325,26 @@ test('a launcher that goes away leaves nobody waiting; a session waits in at mos
   await Promise.all(many);
 });
 
+test('a new version of the launcher: everybody who waits hears it at once, everybody else with one word a minute (GET release)', async () => {
+  reset();
+  const release = (version) => webStore.saveRelease({ version, file: `Hammer-Launcher-Setup-${version}.exe`, size: 1, sha512: 'x', at: Date.now(), notes: '' });
+  const word = async () => (await realFetch(`${base}/api/launcher/release`)).json();
+  assert.deepEqual(await word(), { version: null });
+  const start = await sync('Ala');
+  assert.equal(start.release, null);
+  const waiting = [sync('Ala', start.rev, 20), sync('Obcy', (await sync('Obcy')).rev, 20)];
+  await new Promise((r) => setTimeout(r, 60));
+  const at = Date.now();
+  release('9.0.1');
+  require('../src/web/releases').makeCurrentRelease('9.0.1');
+  assert.deepEqual((await Promise.all(waiting)).map((a) => a.release), ['9.0.1', '9.0.1']);
+  assert.ok(Date.now() - at < 1500, 'at once');
+  assert.deepEqual(await word(), { version: '9.0.1' });
+  assert.equal((await realFetch(`${base}/api/launcher/release`, { method: 'POST' })).status, 405);
+  webStore.setCurrentRelease(null);
+  webStore.removeRelease('9.0.1');
+});
+
 test('a present („Daj graczom”): the launcher that waits hears of it at once – and only the one it is for', async () => {
   reset();
   const drops = require('../src/web/drops');

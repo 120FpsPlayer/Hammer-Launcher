@@ -704,7 +704,7 @@ async function record(browser, mock, page0, name, clip, version) {
 
 /**
  * The page's screenshots of the launcher, from the same interface and data as the clips (1240×780 window, drawn at 2×):
- * the hero (hero-1400.webp, hero-820.webp, graj.jpg), the feature tabs (instancje / mody / optymalizacja / sklep /
+ * the hero (hero-1400.webp, hero-820.webp, graj.jpg), the seasons' halls (hala-1…3), the feature tabs (instancje / mody / optymalizacja / sklep /
  * skorka / znajomi – .webp + .jpg, 1100 px; sezon-1…3 and przekuwanie – .webp), the theme deck (motyw-*.webp – Graj in every theme,
  * Hammer+ on). The picture for sharing (og.jpg) is not one of them: it is a drawing with words of its own, made by
  * render-og-image.js from the new hero – the last step here. (A plain screenshot stood in its place from 22 to 26 December.)
@@ -743,6 +743,20 @@ const STILLS = [
       await settle(1500);
     },
   })),
+  // the season's hall alone – the figure with the prize of level 30 and nothing of the window: the top of /sezon (a wide picture, one for
+  // phones) and the picture of its shared link; „-start”: with nobody in it, for a season whose prizes are not shown yet
+  ...[1, 2, 3].flatMap((n) => ['', '-start'].map((empty) => ({
+    name: `hala-${n}${empty}`,
+    plus: true,
+    size: { width: 1500, height: 860 },
+    css: `#app, #app * { visibility: hidden !important; }${empty ? '' : ' #app .sn-figure, #app .sn-figure * { visibility: visible !important; }'}`,
+    files: [[`hala-${n}${empty}.webp`, 1800], [`hala-${n}${empty}-820.webp`, 820, 'crop=ih*0.95:ih:(iw-ow)/2:0'], [`hala-${n}${empty}.jpg`, 1200, 'crop=iw*0.86:iw*0.86*630/1200:(iw-ow)/2:ih*0.13']],
+    async before(page, settle) {
+      await page.evaluate((k) => window.__season({ n: k, level: 12, claimed: { free: [1], plus: [1] } }), n);
+      await nav(page, 'season');
+      await settle(2500);
+    },
+  }))),
   {
     name: 'przekuwanie',
     plus: true,
@@ -763,9 +777,9 @@ const STILLS = [
 const THEME_STILLS = [['default', 'motyw-domyslny'], ['nether', 'motyw-nether'], ['end', 'motyw-end'], ['ocean', 'motyw-ocean'], ['cherry', 'motyw-wisnia'], ['deepdark', 'motyw-mrok']];
 
 /** One PNG → the page's files: WebP (quality 78) or JPEG, scaled to the width given. */
-function encodeStill(png, file, width) {
+function encodeStill(png, file, width, crop = '') {
   const out = path.join(SHOTS, file);
-  const scale = `scale=${width}:-2:flags=lanczos`;
+  const scale = `${crop ? `${crop},` : ''}scale=${width}:-2:flags=lanczos`;
   if (file.endsWith('.webp')) ffmpeg(['-i', png, '-vf', scale, '-c:v', 'libwebp', '-quality', '78', '-compression_level', '6', out]);
   else ffmpeg(['-i', png, '-vf', scale, '-q:v', '4', out]);
   return `${file} ${Math.round(fs.statSync(out).size / 1024)} KB`;
@@ -783,18 +797,19 @@ async function stills(browser, mock, page0, version, only) {
   try {
     for (const still of STILLS) {
       if (only.length && !only.includes(still.name)) continue;
-      const { context, page, errors } = await open(browser, mock, page0, version, { width: 1240, height: 780, cursor: false });
+      const { context, page, errors } = await open(browser, mock, page0, version, { width: 1240, height: 780, ...still.size, cursor: false });
       const settle = settler(page);
       if (still.plus) await page.evaluate(() => window.__plus(true));
       await settle(300);
       await still.before(page, settle);
       await settle(1600);
       await noToasts(page);
+      if (still.css) await page.addStyleTag({ content: still.css });
       const png = path.join(dir, `${still.name}.png`);
       await page.screenshot({ path: png });
       await context.close();
       if (errors.length) console.warn(`  ${still.name}: błędy na stronie launchera: ${errors.join(' | ')}`);
-      console.log(`✓ ${still.files.map(([file, width]) => encodeStill(png, file, width)).join(', ')}`);
+      console.log(`✓ ${still.files.map(([file, width, crop]) => encodeStill(png, file, width, crop)).join(', ')}`);
     }
     if (only.length && !only.includes('motywy')) return;
     const { context, page } = await open(browser, mock, page0, version, { width: 1240, height: 780, cursor: false });

@@ -9,6 +9,8 @@
    „Chód” and „Poza” (ids walk_… and pose_…) come the same way from assets/emotes/moves.js (core/MoveBakeTest.java): they go
    round without a rest, and a pose has a figure of its own for a hand that holds something.
 
+   Round the figures stands the light show of the emote, and in their hands is what it plays on – both the game's own (emoteshow.js).
+
    Drawn with WebGL: the player model's boxes with the skin on them (both layers, the second one a little bigger and cut
    out where the skin is see-through), sharp pixels, a depth buffer (arms cross the body in a hug), soft light by side
    and a soft shadow on the floor that shrinks when the figure hops.
@@ -24,6 +26,8 @@
   const HS = window.HS;
   const { h } = HS;
 
+  const SCENES_SRC = 'assets/emotes/scenes.js';
+  const PROPS_SRC = 'assets/emotes/props.js';
   const RIGS_SRC = 'assets/emotes/rigs.js';
   const MOVES_SRC = 'assets/emotes/moves.js';
   const BOT_SRC = 'assets/emotes/hammer-bot.js';
@@ -38,7 +42,11 @@
   /** Two figures face each other; the view is turned so the player's face shows. */
   const YAW_DUO = 0.42;
   /** How big a moving picture shows its figures: a standing one's share of the height, the air round the whole emote. */
-  const FRAME = { solo: { tall: 0.8, air: 0.04 }, duo: { tall: 0.76, air: 0.03 } };
+  const FRAME = { solo: { tall: 0.8, air: 0.04 }, duo: { tall: 0.76, air: 0.03 }, crew: { tall: 0.72, air: 0.03 } };
+  /** The room of a light show round the middle (model pixels: to a side, up from the floor). */
+  const SHOW_ROOM = { solo: [29, 50], duo: [34, 50], crew: [40, 54] };
+  /** A crew's three stand in a circle: the player at the back, facing us, two Hammer Bots in front to the left and the right (angles from the back). */
+  const CREW_AT = [0, 1.9, -1.9];
   /** The floor: the feet of a standing figure (model pixels below the neck). */
   const FLOOR = 24;
   /** Light from the upper left, a little from the front (view space, towards the light) – as on the game's wheel. */
@@ -61,7 +69,12 @@
     });
   /** The emotes (rigs.js) and the buddy's skin – loaded when first needed, never at the launcher's start. */
   function loadData() {
-    rigsAsked ??= Promise.all([window.HS_EMOTE_RIGS ? null : addScript(RIGS_SRC), window.HS_HAMMER_BOT ? null : addScript(BOT_SRC)])
+    rigsAsked ??= Promise.all([
+      window.HS_EMOTE_RIGS ? null : addScript(RIGS_SRC),
+      window.HS_HAMMER_BOT ? null : addScript(BOT_SRC),
+      window.HS_EMOTE_SCENES ? null : addScript(SCENES_SRC).catch(() => null), // (without them the figure still moves)
+      window.HS_EMOTE_PROPS ? null : addScript(PROPS_SRC).catch(() => null),
+    ])
       .then(() => {
         if (!window.HS_EMOTE_RIGS?.emotes || !window.HS_HAMMER_BOT) throw new Error('emote data');
         return window.HS_EMOTE_RIGS;
@@ -129,7 +142,7 @@
       return { n, pos, quat };
     });
     const loop = isMove(id);
-    const clip = { id, ms: e.ms, fps: e.fps ?? data.fps, still: e.still, duo: Boolean(e.duo), apart: e.apart ?? 0, loop, figures: loop ? figures.slice(0, 1) : figures, held: loop ? figures : null, bounds: new Map() };
+    const clip = { id, ms: e.ms, fps: e.fps ?? data.fps, still: e.still, duo: Boolean(e.duo), crew: Boolean(e.crew), apart: e.apart ?? 0, props: e.props ?? null, loop, figures: loop ? figures.slice(0, 1) : figures, held: loop ? figures : null, bounds: new Map() };
     clips.set(id, clip);
     return clip;
   }
@@ -366,6 +379,58 @@ void main() {
   gl_FragColor = vec4(0.0, 0.0, 0.0, a);
 }`;
 
+  /** What a figure holds: the same light as the figure's; its glowing parts at their full colour. */
+  const PROP_VERT = `
+attribute vec3 aPos;
+attribute vec2 aUv;
+attribute vec3 aNor;
+attribute float aBone;
+uniform mat4 uPart[8];
+uniform mat4 uScene;
+uniform mat3 uTurn;
+uniform vec3 uLight;
+varying vec2 vUv;
+varying float vLight;
+void main() {
+  mat4 m = uPart[int(aBone + 0.5)];
+  vec3 n = normalize(uTurn * (m * vec4(aNor, 0.0)).xyz);
+  vLight = 0.62 + 0.42 * max(0.0, dot(n, uLight)) + 0.05 * max(0.0, -n.y);
+  vUv = aUv;
+  gl_Position = uScene * (m * vec4(aPos, 1.0));
+}`;
+  const PROP_FRAG = `
+precision mediump float;
+uniform sampler2D uSkin;
+uniform float uLit;
+varying vec2 vUv;
+varying float vLight;
+void main() {
+  vec4 c = texture2D(uSkin, vUv);
+  if (uLit < 0.5) {
+    if (c.a < 0.5) discard;
+    gl_FragColor = vec4(c.rgb * vLight, 1.0);
+  } else {
+    if (c.a < 0.02) discard;
+    gl_FragColor = vec4(c.rgb * c.a, c.a);
+  }
+}`;
+  /** The light show: coloured quads. */
+  const SHOW_VERT = `
+attribute vec3 aPos;
+attribute vec4 aColor;
+uniform mat4 uView;
+varying vec4 vColor;
+void main() {
+  vColor = aColor;
+  gl_Position = uView * vec4(aPos, 1.0);
+}`;
+  const SHOW_FRAG = `
+precision mediump float;
+varying vec4 vColor;
+void main() {
+  gl_FragColor = vec4(vColor.rgb * vColor.a, vColor.a);
+}`;
+
   let R = null;
   let broken = 0;
   let releaseTimer = 0;
@@ -414,6 +479,15 @@ void main() {
       r.sat = gl.getAttribLocation(r.shadow, 'aCorner');
       r.sun = {};
       for (const name of ['uView', 'uCentre', 'uRadius', 'uAlpha']) r.sun[name] = gl.getUniformLocation(r.shadow, name);
+      r.prop = program(gl, PROP_VERT, PROP_FRAG);
+      r.pat = {};
+      for (const name of ['aPos', 'aUv', 'aNor', 'aBone']) r.pat[name] = gl.getAttribLocation(r.prop, name);
+      r.pun = {};
+      for (const name of ['uPart', 'uScene', 'uTurn', 'uLight', 'uSkin', 'uLit']) r.pun[name] = gl.getUniformLocation(r.prop, name);
+      r.show = program(gl, SHOW_VERT, SHOW_FRAG);
+      r.wat = { aPos: gl.getAttribLocation(r.show, 'aPos'), aColor: gl.getAttribLocation(r.show, 'aColor') };
+      r.wun = gl.getUniformLocation(r.show, 'uView');
+      r.lights = gl.createBuffer();
       r.quad = gl.createBuffer();
       gl.bindBuffer(gl.ARRAY_BUFFER, r.quad);
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, 1, 1, -1, -1, 1, 1, -1, 1]), gl.STATIC_DRAW);
@@ -448,18 +522,21 @@ void main() {
   };
 
   function textureOf(r, skin) {
-    let tex = r.textures.get(skin.canvas);
+    return pictureOf(r, skin.canvas);
+  }
+  function pictureOf(r, picture) {
+    let tex = r.textures.get(picture);
     if (tex) return tex;
     const gl = r.gl;
     tex = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, tex);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, skin.canvas);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, picture);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    r.textures.set(skin.canvas, tex);
+    r.textures.set(picture, tex);
     return tex;
   }
   function bufferOf(r, slim) {
@@ -479,18 +556,20 @@ void main() {
   /**
    * What is drawn: the emote, who plays it (skin + slim arms per figure) and where each one stands – a figure alone
    * in the middle; the two of a duo emote `apart` model pixels from each other, turned face to face (the player on
-   * the left).
+   * the left); the three of a crew emote round the middle of their circle, `apart` from it.
    */
   function sceneOf(clip, people) {
-    const duo = clip.figures.length > 1;
-    const yaw = duo ? YAW_DUO : YAW_SOLO;
+    const crew = clip.crew;
+    const duo = clip.figures.length > 1 && !crew;
+    const yaw = duo ? YAW_DUO : crew ? 0.12 : YAW_SOLO;
     const view = mul3(rotX(PITCH), rotY(yaw));
     const figs = clip.figures.map((fig, i) => {
-      const turn = duo ? (i === 0 ? -Math.PI / 2 : Math.PI / 2) : 0;
-      const x = duo ? (i === 0 ? -1 : 1) * (clip.apart / 2) : 0;
-      return { fig, skin: people[i].skin, slim: Boolean(people[i].slim), place: rotY(turn), x, turn: mul3(view, rotY(turn)), mats: new Float32Array(96) };
+      const turn = duo ? (i === 0 ? -Math.PI / 2 : Math.PI / 2) : crew ? CREW_AT[i] : 0;
+      const x = duo ? (i === 0 ? -1 : 1) * (clip.apart / 2) : crew ? Math.sin(CREW_AT[i]) * clip.apart : 0;
+      const z = crew ? Math.cos(CREW_AT[i]) * clip.apart : 0;
+      return { fig, skin: people[i].skin, slim: Boolean(people[i].slim), prop: people[i].prop, place: rotY(turn), x, z, turn: mul3(view, rotY(turn)), mats: new Float32Array(96) };
     });
-    return { clip, duo, view, figs, key: duo ? 'duo' : 'solo' };
+    return { clip, duo, view, figs, key: duo ? 'duo' : crew ? 'crew' : 'solo' };
   }
   const rotX = (a) => [1, 0, 0, 0, Math.cos(a), -Math.sin(a), 0, Math.sin(a), Math.cos(a)];
   const rotY = (a) => [Math.cos(a), 0, Math.sin(a), 0, 1, 0, -Math.sin(a), 0, Math.cos(a)];
@@ -526,12 +605,17 @@ void main() {
           for (let c = 0; c < 8; c++) {
             const p = through(mats, part, box[0] - grow + (c & 1) * (box[3] + 2 * grow), box[1] - grow + ((c >> 1) & 1) * (box[4] + 2 * grow), box[2] - grow + ((c >> 2) & 1) * (box[5] + 2 * grow));
             const s = apply3(f.place, p[0], p[1], p[2]);
-            add(apply3(scene.view, s[0] + f.x, s[1], s[2]));
+            add(apply3(scene.view, s[0] + f.x, s[1], s[2] + f.z));
           }
         });
       }
       // the shadow under where the figure stands
-      for (const [dx, dz] of [[-7, 0], [7, 0], [0, -5], [0, 5]]) add(apply3(scene.view, f.x + dx, FLOOR, dz));
+      for (const [dx, dz] of [[-7, 0], [7, 0], [0, -5], [0, 5]]) add(apply3(scene.view, f.x + dx, FLOOR, f.z + dz));
+    }
+    // … and most of its light show – a moving picture has room for it
+    if (to > from && !scene.clip.loop && HS.emoteShow) {
+      const [side, high] = SHOW_ROOM[scene.key];
+      for (const x of [-side, side]) add([x, apply3(scene.view, 0, FLOOR - high, 0)[1], 0]);
     }
     scene.clip.bounds.set(key, b);
     return b;
@@ -597,7 +681,7 @@ void main() {
       const hop = Math.max(0, 12 - (f.mats[4 * 16 + 13] + f.mats[5 * 16 + 13]) / 2);
       const c = apply3(f.place, mx, 0, mz);
       const k = Math.max(0.45, 1 - hop / 22);
-      gl.uniform3f(r.sun.uCentre, c[0] + f.x, FLOOR, c[2]);
+      gl.uniform3f(r.sun.uCentre, c[0] + f.x, FLOOR, c[2] + f.z);
       gl.uniform2f(r.sun.uRadius, 7.2 * k, 5.2 * k);
       gl.uniform1f(r.sun.uAlpha, 0.42 * Math.max(0.35, 1 - hop / 12));
       gl.drawArrays(gl.TRIANGLES, 0, 6);
@@ -620,7 +704,7 @@ void main() {
       for (let col = 0; col < 3; col++) {
         for (let row = 0; row < 4; row++) m[col * 4 + row] = view[row] * P[col] + view[4 + row] * P[3 + col] + view[8 + row] * P[6 + col];
       }
-      for (let row = 0; row < 4; row++) m[12 + row] = view[row] * f.x + view[12 + row];
+      for (let row = 0; row < 4; row++) m[12 + row] = view[row] * f.x + view[8 + row] * f.z + view[12 + row];
       gl.uniformMatrix4fv(r.un.uScene, false, m);
       const T = f.turn;
       gl.uniformMatrix3fv(r.un.uTurn, false, new Float32Array([T[0], T[3], T[6], T[1], T[4], T[7], T[2], T[5], T[8]]));
@@ -633,10 +717,93 @@ void main() {
         gl.vertexAttribPointer(r.at[name], size, gl.FLOAT, false, bytes, at);
       }
       gl.drawArrays(gl.TRIANGLES, 0, meshOf(f.slim).count);
+      f.scene = m;
     }
+    for (const name of Object.keys(r.at)) gl.disableVertexAttribArray(r.at[name]);
+    if (scene.clip.loop) {
+      gl.disable(gl.SCISSOR_TEST);
+      stats.frames += 1;
+      return true;
+    }
+    const t = frame / scene.clip.fps;
+    held3d(r, scene, t);
+    lights(r, scene, t, view);
     gl.disable(gl.SCISSOR_TEST);
     stats.frames += 1;
     return true;
+  }
+  /** What the figures hold at a moment, over them in the same depth. */
+  function held3d(r, scene, t) {
+    const gl = r.gl;
+    const mats = new Float32Array(128);
+    let on = false;
+    scene.figs.forEach((f, i) => {
+      const has = scene.clip.props?.[i];
+      if (!has || t < has[1] || t > has[2] || !f.prop) return;
+      const { mesh, pics } = f.prop;
+      if (!on) {
+        on = true;
+        gl.useProgram(r.prop);
+        gl.uniform3f(r.pun.uLight, LIGHT[0], LIGHT[1], LIGHT[2]);
+        gl.uniform1i(r.pun.uSkin, 0);
+      }
+      mats.set(f.mats);
+      mats.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1], 96);
+      const { x, z, rate } = mesh.spin ?? { x: 0, z: 0, rate: 0 };
+      const c = Math.cos((t * 20 * Math.PI * 2 * rate) / 220); // (once round in eleven seconds – the game counts in ticks)
+      const n = Math.sin((t * 20 * Math.PI * 2 * rate) / 220);
+      mats.set([c, 0, -n, 0, 0, 1, 0, 0, n, 0, c, 0, x - c * x - n * z, 0, z + n * x - c * z, 1], 112);
+      const T = f.turn;
+      gl.uniformMatrix4fv(r.pun.uScene, false, f.scene);
+      gl.uniformMatrix3fv(r.pun.uTurn, false, new Float32Array([T[0], T[3], T[6], T[1], T[4], T[7], T[2], T[5], T[8]]));
+      gl.uniformMatrix4fv(r.pun.uPart, false, mats);
+      gl.bindTexture(gl.TEXTURE_2D, pictureOf(r, pics[Math.floor(t * mesh.fps) % pics.length]));
+      let buf = r.buffers.get(mesh.key);
+      if (!buf) {
+        buf = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+        gl.bufferData(gl.ARRAY_BUFFER, mesh.data, gl.STATIC_DRAW);
+        r.buffers.set(mesh.key, buf);
+      }
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+      for (const [name, size, at] of [['aPos', 3, 0], ['aUv', 2, 12], ['aNor', 3, 20], ['aBone', 1, 32]]) {
+        gl.enableVertexAttribArray(r.pat[name]);
+        gl.vertexAttribPointer(r.pat[name], size, gl.FLOAT, false, 36, at);
+      }
+      gl.disable(gl.BLEND);
+      gl.depthMask(true);
+      gl.uniform1f(r.pun.uLit, 0);
+      if (mesh.solid) gl.drawArrays(gl.TRIANGLES, 0, mesh.solid);
+      if (mesh.count > mesh.solid) {
+        gl.enable(gl.BLEND);
+        gl.depthMask(false);
+        gl.uniform1f(r.pun.uLit, 1);
+        gl.drawArrays(gl.TRIANGLES, mesh.solid, mesh.count - mesh.solid);
+      }
+    });
+    if (on) for (const name of Object.keys(r.pat)) gl.disableVertexAttribArray(r.pat[name]);
+  }
+  /** The light show at a moment: behind the figures where it is behind them, over them where it is in front. */
+  function lights(r, scene, t, view) {
+    const made = HS.emoteShow?.quads(scene, t);
+    if (!made) return;
+    const gl = r.gl;
+    gl.useProgram(r.show);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthMask(false);
+    gl.uniformMatrix4fv(r.wun, false, view);
+    gl.bindBuffer(gl.ARRAY_BUFFER, r.lights);
+    gl.bufferData(gl.ARRAY_BUFFER, made.data.subarray(0, made.count * 7), gl.DYNAMIC_DRAW);
+    gl.enableVertexAttribArray(r.wat.aPos);
+    gl.vertexAttribPointer(r.wat.aPos, 3, gl.FLOAT, false, 28, 0);
+    gl.enableVertexAttribArray(r.wat.aColor);
+    gl.vertexAttribPointer(r.wat.aColor, 4, gl.FLOAT, false, 28, 12);
+    gl.drawArrays(gl.TRIANGLES, 0, made.count);
+    gl.disableVertexAttribArray(r.wat.aPos);
+    gl.disableVertexAttribArray(r.wat.aColor);
+    gl.depthMask(true);
   }
   /** Copies the frame just drawn to a picture on the page. */
   function copyTo(canvas, w, h) {
@@ -660,7 +827,12 @@ void main() {
       slim = false;
     }
     if (!mine || (clip.figures.length > 1 && !bot)) return null;
-    return clip.figures.length > 1 ? [{ skin: mine, slim }, { skin: bot, slim: false }] : [{ skin: mine, slim }];
+    const props = await Promise.all(clip.figures.map(async (_, i) => {
+      const mesh = clip.props?.[i] ? HS.emoteShow?.propMesh(clip.props[i][0]) : null;
+      const pics = mesh ? await HS.emoteShow.propPics(mesh) : null;
+      return pics ? { mesh, pics } : null;
+    }));
+    return clip.figures.map((_, i) => ({ ...(i === 0 ? { skin: mine, slim } : { skin: bot, slim: false }), prop: props[i] }));
   }
 
   const held = () => document.hidden || document.documentElement.classList.contains('fx-hold');
@@ -692,6 +864,8 @@ void main() {
       const at = (now - st.t0) % (lead + clip.ms + (clip.loop ? 0 : REST_MS));
       frame = at < lead ? 0 : Math.min(last, ((at - lead) / clip.ms) * last);
       st.moment = frame;
+      if (st.loud) HS.emoteTune?.play(clip.id, st.heard, frame / clip.fps);
+      st.heard = frame / clip.fps;
     }
     if (!render(st.scene, w, h, frame, st.fit)) return;
     copyTo(st.canvas, w, h);
@@ -703,7 +877,7 @@ void main() {
     if (!st.names || st.namesFor === w) return;
     st.namesFor = w;
     st.scene.figs.forEach((f, i) => {
-      const v = apply3(st.scene.view, f.x, FLOOR, 0);
+      const v = apply3(st.scene.view, f.x, FLOOR, f.z);
       const x = ((v[0] - st.fit.cx) * st.fit.s + w / 2) / w;
       st.names[i]?.style.setProperty('left', `${(x * 100).toFixed(2)}%`);
     });
@@ -773,7 +947,7 @@ void main() {
    * slim arms, and the picture to use when there is none. Answers the element, or null when it cannot be shown (no
    * WebGL, an emote the launcher does not know) – the caller then keeps what it had.
    */
-  async function stage(id, { skin = null, width = 276, height = 232, names: withNames = true } = {}) {
+  async function stage(id, { skin = null, width = 300, height = 292, names: withNames = true } = {}) {
     try {
       await dataFor(id);
     } catch {
@@ -786,12 +960,13 @@ void main() {
     const canvas = h('canvas.emote-canvas', { width, height, 'aria-hidden': 'true' });
     const st = { canvas, scene: sceneOf(clip, people), width, height, born: performance.now(), seen: false, settled: false, still: lessMotion(), t0: 0, fit: null, painted: 0, moment: 0, names: null };
     const duo = clip.figures.length > 1;
-    const labels = withNames ? (duo ? [h('span.emote-name.me', 'Ty'), h('span.emote-name.bot', 'Hammer Bot')] : [h('span.emote-name.me', 'Ty')]) : [];
+    const labels = withNames ? (clip.crew ? [h('span.emote-name.me', 'Ty i Twoja ekipa')] : duo ? [h('span.emote-name.me', 'Ty'), h('span.emote-name.bot', 'Hammer Bot')] : [h('span.emote-name.me', 'Ty')]) : [];
     st.names = labels;
     const el = h(`div.emote-stage${duo ? '.duo' : ''}${st.still ? '.still' : ''}`, { 'data-emote': id }, canvas, labels.length ? h('div.emote-names', labels) : null);
     // the first picture at once (the telling moment), so the stage is never empty – also when nothing may move
     paint(st, 0);
     stages.add(st);
+    if (HS.emoteTune?.has(id) && !st.still) el.append(HS.emoteTune.button((loud) => (st.loud = loud)));
     // (the element is put on the page by the caller right after this: the loop finds it there)
     queueMicrotask(() => setTimeout(kick, 0));
     return el;

@@ -33,13 +33,15 @@ const path = require('node:path');
  * nothing of these slots and leaves them be.
  */
 const WARDROBE_SLOTS = Object.freeze(['shirt', 'pants', 'shoes', 'hands', 'neck', 'face', 'back', 'aura']);
-/** Skórki przedmiotów: the items whose look in the hand can change (shield, axe, trident: Hammer Client 3.0.3). */
-const ITEM_SKIN_SLOTS = Object.freeze(['sword', 'pickaxe', 'bow', 'shield', 'axe', 'trident']);
+/** „W drodze” (launcher 2.1.2, Hammer Client 3.0.6): the look of the elytra, what stands round one's boat and on one's horse – worn by id in the same way. */
+const TRAVEL_SLOTS = Object.freeze(['elytra', 'boat', 'horse']);
+/** Skórki przedmiotów: the items whose look in the hand can change (shield, axe, trident: Hammer Client 3.0.3; the fishing rod: 3.0.6). */
+const ITEM_SKIN_SLOTS = Object.freeze(['sword', 'pickaxe', 'bow', 'shield', 'axe', 'trident', 'rod']);
 /** The title over the nickname and the entrance to a server (Hammer Client 3.0.3), how the player walks and how they stand (launcher 2.1.1) – worn, one of each. */
 const STYLE_SLOTS = Object.freeze(['title', 'entrance', 'walk', 'pose']);
-const LISTS = Object.freeze(['capes', 'wings', 'halo', 'hat', 'pet', 'trail', 'emotes', 'skies', ...ITEM_SKIN_SLOTS, ...STYLE_SLOTS, 'spray', ...WARDROBE_SLOTS]);
+const LISTS = Object.freeze(['capes', 'wings', 'halo', 'hat', 'pet', 'trail', 'emotes', 'skies', ...ITEM_SKIN_SLOTS, ...STYLE_SLOTS, 'spray', ...WARDROBE_SLOTS, ...TRAVEL_SLOTS]);
 /** The lists that came after 2.0.1: a website from before them names none – the default set of that kind holds until it does. */
-const LATER_LISTS = Object.freeze(['shield', 'axe', 'trident', ...STYLE_SLOTS, 'spray', ...WARDROBE_SLOTS]);
+const LATER_LISTS = Object.freeze(['shield', 'axe', 'trident', 'rod', ...STYLE_SLOTS, 'spray', ...WARDROBE_SLOTS, ...TRAVEL_SLOTS]);
 /** The skies of Hammer Client's „Niebo” that needed Hammer+ before 3.0.5, in the mod's order. */
 const PLUS_SKIES = Object.freeze([
   'sky_space', 'sky_blackhole', 'sky_eclipse', 'sky_retro', 'sky_nebula', 'sky_bloodmoon', 'sky_golden', 'sky_dawn', 'sky_pastel', 'sky_icy', 'sky_storm',
@@ -47,8 +49,8 @@ const PLUS_SKIES = Object.freeze([
 ]);
 /** The title of who has Hammer+ (styles.json `plus`) – always in the set, whatever the website's says. */
 const PLUS_TITLES = Object.freeze(['title_plus']);
-/** The emotes of the Sklep (Hammer Client's wheel; the last two are played by two) – named only in the pages otherwise. */
-const EMOTES = Object.freeze(['wave', 'dance', 'clap', 'cheer', 'bow', 'facepalm', 'point', 'dab', 'floss', 'robot', 'guitar', 'zombie', 'salute', 'tpose', 'laugh', 'cry', 'kick', 'think', 'boxing', 'jacks', 'chicken', 'backflip', 'breakdance', 'hero', 'meditate', 'dj', 'rich', 'trophy', 'boom', 'magic', 'hug', 'duodance']);
+/** The emotes of the Sklep (Hammer Client's wheel; the last four are played with others) – named only in the pages otherwise. */
+const EMOTES = Object.freeze(['wave', 'dance', 'clap', 'cheer', 'bow', 'facepalm', 'point', 'dab', 'floss', 'robot', 'guitar', 'zombie', 'salute', 'tpose', 'laugh', 'cry', 'kick', 'think', 'boxing', 'jacks', 'chicken', 'backflip', 'breakdance', 'hero', 'meditate', 'dj', 'rich', 'trophy', 'boom', 'magic', 'trumpet', 'drums', 'hug', 'duodance', 'teamwave', 'teamdance', 'teamband', 'teamcamp']);
 /** Everything the launcher knows that is sold, by list – without titles, seasons' things and what is free or only earned. */
 function everything() {
   const read = (...file) => {
@@ -90,4 +92,4 @@ const listOf = (slot) => ({ cape: 'capes', emote: 'emotes', sky: 'skies' })[slot
 /** Does this set give the thing (slot: cape, emote, sky or a list's own name)? */
 const plusCovers = (set, slot, id) => Boolean(id) && (set?.[listOf(slot)] ?? []).includes(id);
 
-module.exports = { PLUS_SKIES, PLUS_TITLES, EMOTES, DEFAULT_PLUS_SET, DEFAULT_PLUS_PERCENT, LISTS, WARDROBE_SLOTS, ITEM_SKIN_SLOTS, STYLE_SLOTS, cleanPlusSet, cleanPlusPercent, plusCovers, listOf };
+module.exports = { PLUS_SKIES, PLUS_TITLES, EMOTES, DEFAULT_PLUS_SET, DEFAULT_PLUS_PERCENT, LISTS, WARDROBE_SLOTS, TRAVEL_SLOTS, ITEM_SKIN_SLOTS, STYLE_SLOTS, cleanPlusSet, cleanPlusPercent, plusCovers, listOf };

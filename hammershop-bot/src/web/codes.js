@@ -163,6 +163,12 @@ const UNLOCKS = seasonThings.withIds({
   shield: ['shield_hammer', 'shield_fire', 'shield_ice', 'shield_neon', 'shield_emerald', 'shield_cosmic', 'shield_vampire', 'shield_sakura', 'shield_dragon', 'shield_bone'],
   axe: ['axe_hammer', 'axe_fire', 'axe_ice', 'axe_neon', 'axe_emerald', 'axe_cosmic', 'axe_vampire', 'axe_sakura', 'axe_dragon', 'axe_bone'],
   trident: ['trident_hammer', 'trident_fire', 'trident_ice', 'trident_neon', 'trident_emerald', 'trident_cosmic', 'trident_vampire', 'trident_sakura', 'trident_dragon', 'trident_bone'],
+  // … and of a fishing rod (launcher 2.1.2, Hammer Client 3.0.6)
+  rod: ['rod_hammer', 'rod_fire', 'rod_ice', 'rod_neon', 'rod_emerald', 'rod_cosmic', 'rod_vampire', 'rod_sakura', 'rod_dragon', 'rod_bone'],
+  // „W drodze” (2.1.2): what the game draws on a player's elytra, things round their boat and on their horse
+  elytra: ['elytra_dragon', 'elytra_angel', 'elytra_hussar', 'elytra_butterfly', 'elytra_galaxy', 'elytra_fire', 'elytra_ice', 'elytra_neon', 'elytra_mech', 'elytra_sakura'],
+  boat: ['boat_drakkar', 'boat_duck', 'boat_flamingo', 'boat_shark', 'boat_gondola', 'boat_pirate', 'boat_rocket', 'boat_icedragon'],
+  horse: ['horse_knight', 'horse_dragon', 'horse_pegasus', 'horse_royal', 'horse_neon', 'horse_travel', 'horse_winter', 'horse_sakura'],
   // a title over the nickname, as players with Hammer Client see it (2.0.6): the ones the Sklep sells, then the ones to
   // earn (EARNED_TITLES – src/web/titles.js). Never a rank of a server (admin, moderator, VIP…): nobody may be fooled.
   title: ['title_pvpking', 'title_builder', 'title_legend', 'title_boss', 'title_redstoner', 'title_miner', 'title_explorer', 'title_sniper', 'title_dragonslayer', 'title_nightowl', 'title_speedrunner', 'title_survivor',
@@ -179,7 +185,7 @@ const UNLOCKS = seasonThings.withIds({
     'spray_samurai', 'spray_dragonring', 'spray_shark', 'spray_fireskull', 'spray_astronaut', 'spray_robot', 'spray_stormwolf', 'spray_can', 'spray_dagger', 'spray_tntcube', 'spray_mushking', 'spray_catmask', 'spray_diamondhand', 'spray_wow', 'spray_koi'],
 });
 /** The slots of the item skins (a part of UNLOCKS): worn like cosmetics, drawn on the item in the hand. */
-const ITEM_SKIN_SLOTS = Object.freeze(['sword', 'pickaxe', 'bow', 'shield', 'axe', 'trident']);
+const ITEM_SKIN_SLOTS = Object.freeze(['sword', 'pickaxe', 'bow', 'shield', 'axe', 'trident', 'rod']);
 /** The slots of a style (a part of UNLOCKS): worn by id like a hat, but nothing on the figure – a title over the nickname, the entrance to a server (2.0.6), a way of walking and a pose (2.1.1). */
 const STYLE_SLOTS = Object.freeze(['title', 'entrance', 'walk', 'pose']);
 /** Graffiti: held like a cosmetic (slot 'spray') but never worn – picked in the game. These are everybody's (Sprays.FREE in the mod says the same). */
@@ -195,13 +201,18 @@ const OWNER_TITLES = Object.freeze(['title_ceo']);
 const PLUS_TITLES = Object.freeze(['title_plus']);
 /** The slots of the wardrobe (a part of UNLOCKS): worn by id like wings or a hat – one thing per slot. */
 const WARDROBE_SLOTS = Object.freeze(['shirt', 'pants', 'shoes', 'hands', 'neck', 'face', 'back', 'aura']);
+/** „W drodze” (launcher 2.1.2, a part of UNLOCKS): worn by id like the wardrobe, seen on the elytra, round the boat and on the horse – never reforged. */
+const TRAVEL_SLOTS = Object.freeze(['elytra', 'boat', 'horse']);
 /** The Hammer+ emotes played by two (Emotki w duecie) – only who invites must own one; the free „Piątka” is not here. */
 const DUO_EMOTES = Object.freeze(['hug', 'duodance']);
-const UNLOCK_EMOTES = Object.freeze(['wave', 'dance', 'clap', 'cheer', 'bow', 'facepalm', 'point', 'dab', 'floss', 'robot', 'guitar', 'zombie', 'salute', 'tpose', 'laugh', 'cry', 'kick', 'think', 'boxing', 'jacks', 'chicken', 'backflip', 'breakdance', 'hero', 'meditate', 'dj', 'rich', 'trophy', 'boom', 'magic', ...DUO_EMOTES, ...seasonThings.idsOf('emote')]);
+/** Played by three to five (Hammer Client 3.0.6); the third, „Ręce na środek”, is free for everybody. */
+const CREW_EMOTES = Object.freeze(['teamwave', 'teamdance', 'teamband', 'teamcamp']);
+const UNLOCK_EMOTES = Object.freeze(['wave', 'dance', 'clap', 'cheer', 'bow', 'facepalm', 'point', 'dab', 'floss', 'robot', 'guitar', 'zombie', 'salute', 'tpose', 'laugh', 'cry', 'kick', 'think', 'boxing', 'jacks', 'chicken', 'backflip', 'breakdance', 'hero', 'meditate', 'dj', 'rich', 'trophy', 'boom', 'magic', 'trumpet', 'drums', ...DUO_EMOTES, ...CREW_EMOTES, ...seasonThings.idsOf('emote')]);
 const SLOT_NAMES = {
   cape: 'Peleryna', wings: 'Skrzydła', halo: 'Aureola', hat: 'Czapka', pet: 'Zwierzak', trail: 'Smuga',
   shirt: 'Koszulka / bluza', pants: 'Spodnie', shoes: 'Buty', hands: 'Na dłonie', neck: 'Na szyję', face: 'Na twarz', back: 'Na plecy', aura: 'Aura',
-  sword: 'Skórka miecza', pickaxe: 'Skórka kilofa', bow: 'Skórka łuku', shield: 'Skórka tarczy', axe: 'Skórka siekiery', trident: 'Skórka trójzębu',
+  sword: 'Skórka miecza', pickaxe: 'Skórka kilofa', bow: 'Skórka łuku', shield: 'Skórka tarczy', axe: 'Skórka siekiery', trident: 'Skórka trójzębu', rod: 'Skórka wędki',
+  elytra: 'Elytra', boat: 'Na łódkę', horse: 'Na konia',
   title: 'Tytuł nad nickiem', entrance: 'Wejście z efektem', walk: 'Chód', pose: 'Poza', spray: 'Graffiti',
 };
 /** Their Polish names – as the launcher (capes.json, cosmetics.json) and the mod (pl_pl.json) call them. */
@@ -280,6 +291,10 @@ const NAMES = seasonThings.withNames({
   shield: { shield_hammer: 'Hammer', shield_fire: 'Ognista', shield_ice: 'Lodowa', shield_neon: 'Neonowa', shield_emerald: 'Szmaragdowa', shield_cosmic: 'Kosmiczna', shield_vampire: 'Wampirza', shield_sakura: 'Sakura', shield_dragon: 'Smocza', shield_bone: 'Kościana' },
   axe: { axe_hammer: 'Hammer', axe_fire: 'Ognista', axe_ice: 'Lodowa', axe_neon: 'Neonowa', axe_emerald: 'Szmaragdowa', axe_cosmic: 'Kosmiczna', axe_vampire: 'Wampirza', axe_sakura: 'Sakura', axe_dragon: 'Smocza', axe_bone: 'Kościana' },
   trident: { trident_hammer: 'Hammer', trident_fire: 'Ognisty', trident_ice: 'Lodowy', trident_neon: 'Neonowy', trident_emerald: 'Szmaragdowy', trident_cosmic: 'Kosmiczny', trident_vampire: 'Wampirzy', trident_sakura: 'Sakura', trident_dragon: 'Smoczy', trident_bone: 'Kościany' },
+  rod: { rod_hammer: 'Hammer', rod_fire: 'Ognista', rod_ice: 'Lodowa', rod_neon: 'Neonowa', rod_emerald: 'Szmaragdowa', rod_cosmic: 'Kosmiczna', rod_vampire: 'Wampirza', rod_sakura: 'Sakura', rod_dragon: 'Smocza', rod_bone: 'Kościana' },
+  elytra: { elytra_dragon: 'Smocza elytra', elytra_angel: 'Anielska elytra', elytra_hussar: 'Husarska elytra', elytra_butterfly: 'Motyla elytra', elytra_galaxy: 'Galaktyczna elytra', elytra_fire: 'Płonąca elytra', elytra_ice: 'Lodowa elytra', elytra_neon: 'Neonowa elytra', elytra_mech: 'Mechaniczna elytra', elytra_sakura: 'Elytra Sakura' },
+  boat: { boat_drakkar: 'Drakkar', boat_duck: 'Gumowa kaczka', boat_flamingo: 'Dmuchany flaming', boat_shark: 'Rekin ludojad', boat_gondola: 'Gondola', boat_pirate: 'Statek piracki', boat_rocket: 'Odrzutowa motorówka', boat_icedragon: 'Lodowy smok' },
+  horse: { horse_knight: 'Rycerski kropierz', horse_dragon: 'Smocza zbroja na konia', horse_pegasus: 'Skrzydła pegaza', horse_royal: 'Królewski czaprak', horse_neon: 'Neonowy rumak', horse_travel: 'Sakwy podróżnika', horse_winter: 'Zimowy kulig', horse_sakura: 'Gałęzie wiśni' },
   title: {
     title_pvpking: 'Król PvP', title_builder: 'Budowniczy', title_legend: 'Legenda', title_boss: 'Szef', title_redstoner: 'Mistrz redstone', title_miner: 'Górnik', title_explorer: 'Odkrywca', title_sniper: 'Snajper',
     title_dragonslayer: 'Pogromca smoka', title_nightowl: 'Nocny marek', title_speedrunner: 'Speedrunner', title_survivor: 'Ocalały', title_ninja: 'Ninja', title_afkmaster: 'Mistrz AFK', title_millionaire: 'Milioner',
@@ -298,7 +313,7 @@ const NAMES = seasonThings.withNames({
     spray_rocket: 'Rakieta', spray_pizza: 'Pizza', spray_rose: 'Róża', spray_eye: 'Oko', spray_bigwave: 'Wielka fala', spray_wolf: 'Wilk', spray_kitty: 'Kotek', spray_duck: 'Kaczka', spray_lol: 'LOL', spray_rip: 'RIP', spray_boom: 'BUM!',
     spray_samurai: 'Samuraj', spray_dragonring: 'Smoczy krąg', spray_shark: 'Rekin ze ściany', spray_fireskull: 'Płonąca czaszka', spray_astronaut: 'Kosmiczne słodycze', spray_robot: 'Zbuntowany robot', spray_stormwolf: 'Burzowy wilk', spray_can: 'Szalona puszka', spray_dagger: 'Róża i sztylet', spray_tntcube: 'Zaraz wybuchnie', spray_mushking: 'Król grzybów', spray_catmask: 'Zamaskowany kot', spray_diamondhand: 'Diamentowa dłoń', spray_wow: 'WOW', spray_koi: 'Karp koi',
   },
-  emote: { wave: 'Machanie', dance: 'Taniec', clap: 'Oklaski', cheer: 'Radość', bow: 'Ukłon', facepalm: 'Facepalm', point: 'Tam!', dab: 'Dab', floss: 'Floss', robot: 'Robot', guitar: 'Gitara', zombie: 'Zombie', salute: 'Salut', tpose: 'T-pose', laugh: 'Beka', cry: 'Płacz', kick: 'Kopniak', think: 'Hmm…', boxing: 'Boks', jacks: 'Pajacyki', chicken: 'Kurczak', backflip: 'Salto w tył', breakdance: 'Breakdance', hero: 'Superbohater', meditate: 'Medytacja', dj: 'DJ', rich: 'Deszcz monet', trophy: 'Zwycięstwo', boom: 'Wybuch', magic: 'Magik', hug: 'Przytulas', duodance: 'Taniec we dwoje' },
+  emote: { wave: 'Machanie', dance: 'Taniec', clap: 'Oklaski', cheer: 'Radość', bow: 'Ukłon', facepalm: 'Facepalm', point: 'Tam!', dab: 'Dab', floss: 'Floss', robot: 'Robot', guitar: 'Gitara', zombie: 'Zombie', salute: 'Salut', tpose: 'T-pose', laugh: 'Beka', cry: 'Płacz', kick: 'Kopniak', think: 'Hmm…', boxing: 'Boks', jacks: 'Pajacyki', chicken: 'Kurczak', backflip: 'Salto w tył', breakdance: 'Breakdance', hero: 'Superbohater', meditate: 'Medytacja', dj: 'DJ', rich: 'Deszcz monet', trophy: 'Zwycięstwo', boom: 'Wybuch', magic: 'Magik', hug: 'Przytulas', duodance: 'Taniec we dwoje', teamwave: 'Fala ekipy', teamdance: 'Taniec ekipy', trumpet: 'Trąbka', drums: 'Perkusja', teamband: 'Kapela', teamcamp: 'Ognisko' },
 });
 const TYPE_NAMES = { cape: 'Peleryna z obrazka', skin: 'Skin', cosmetic: 'Rzecz z launchera', emote: 'Emotka' };
 /** What an item on a code is, in a word or three: „Tytuł nad nickiem”, „Skrzydła”, „Emotka”, „Peleryna z obrazka”. */
@@ -1076,14 +1091,14 @@ function publicItem(item, owner = null) {
 
 /**
  * What the launcher writes for Hammer Client – the ids usable without Hammer+: { capes, wings, halo, hat, pet, trail,
- * emotes, skies, sword, pickaxe, bow, shield, axe, trident, shirt, pants, shoes, hands, neck, face, back, aura, title,
+ * emotes, skies, sword, pickaxe, bow, shield, axe, trident, rod, shirt, pants, shoes, hands, neck, face, back, aura, elytra, boat, horse, title,
  * entrance, walk, pose, spray } (trail and the item skins: bought in
  * „Sklep” or on a code; skies: on a code or bought before 18 December – Hammer+ gives every sky; a launcher before
  * 2.0.1 does not read them; the wardrobe slots: a launcher or a Hammer Client that does not know them leaves them be).
  * season false: without the things won in a season.
  */
 function unlocked(mc, now = Date.now(), { season = true } = {}) {
-  const out = { capes: [], wings: [], halo: [], hat: [], pet: [], trail: [], emotes: [], skies: [], ...Object.fromEntries([...ITEM_SKIN_SLOTS, ...WARDROBE_SLOTS, ...STYLE_SLOTS, 'spray'].map((slot) => [slot, []])) };
+  const out = { capes: [], wings: [], halo: [], hat: [], pet: [], trail: [], emotes: [], skies: [], ...Object.fromEntries([...ITEM_SKIN_SLOTS, ...WARDROBE_SLOTS, ...TRAVEL_SLOTS, ...STYLE_SLOTS, 'spray'].map((slot) => [slot, []])) };
   for (const { item } of ownedBy(mc, now)) {
     if (item.season && !season) continue; // (a launcher and a Hammer Client that do not know the seasons' things)
     if (item.type === 'cape' && capeId(item)) out.capes.push(capeId(item));
@@ -1117,7 +1132,7 @@ function itemRow(item, now = Date.now()) {
 }
 
 module.exports = {
-  CODE, PROMO_KINDS, CREATOR_PLATFORMS, ITEM_TYPES, UNLOCKS, ITEM_SKIN_SLOTS, WARDROBE_SLOTS, STYLE_SLOTS, FREE_SPRAYS, EARNED_TITLES, OWNER_TITLES, PLUS_TITLES, UNLOCK_EMOTES, DUO_EMOTES, SLOT_NAMES, TYPE_NAMES, kindName, NAMES, HOLD_MS, PICTURE_LIMIT,
+  CODE, PROMO_KINDS, CREATOR_PLATFORMS, ITEM_TYPES, UNLOCKS, ITEM_SKIN_SLOTS, WARDROBE_SLOTS, TRAVEL_SLOTS, STYLE_SLOTS, FREE_SPRAYS, EARNED_TITLES, OWNER_TITLES, PLUS_TITLES, UNLOCK_EMOTES, DUO_EMOTES, CREW_EMOTES, SLOT_NAMES, TYPE_NAMES, kindName, NAMES, HOLD_MS, PICTURE_LIMIT,
   normalize, taken, promos, findPromo, addPromo, updatePromo, removePromo, promoFields, quote, recordUse, promoRow, promoLabel, told, supported, heldBy, isLimited, minimum, money,
   ownPercent, percentOf, discounts, spanLabel, discountList,
   REWARD_TYPES, MAX_REWARD, rewardOf, rewardLabel, rewarded,

@@ -51,7 +51,7 @@ function embers(seed, tint) {
 const face = [600, 800, 900].flatMap((w) => ['latin-ext', 'latin'].map((set) =>
   `@font-face{font-family:M;font-weight:${w};src:url(data:font/woff2;base64,${fs.readFileSync(path.join(FONT, `montserrat-${set}-${w}-normal.woff2`)).toString('base64')}) format('woff2');unicode-range:${set === 'latin' ? 'U+0000-00FF,U+2000-206F' : 'U+0100-02AF'};}`)).join('');
 
-function html([title, line, icon], tint, i) {
+function html([title, line, icon], tint, i, label = 'TICKET') {
   const svg = fs.readFileSync(path.join(FA, 'svgs', 'solid', `${icon}.svg`), 'utf8');
   return `<!doctype html><meta charset="utf-8"><style>${face}
 *{box-sizing:border-box;margin:0}body{width:${W}px;height:${H}px;overflow:hidden;font-family:M;color:#fff;position:relative;
@@ -69,7 +69,7 @@ h1{font-weight:900;font-size:${title.length > 14 ? 50 : 72}px;line-height:1.06;l
 p{font-weight:600;font-size:23px;color:#f3d9bf}
 .h{position:absolute;right:30px;top:16px;width:236px;height:236px;object-fit:contain;filter:drop-shadow(0 0 26px rgba(255,150,40,.62)) drop-shadow(0 12px 18px rgba(0,0,0,.65))}
 </style><div class="grid"></div><div class="rays"></div>${embers(7919 * (i + 3), tint)}<div class="tile">${svg}</div>
-<div class="t"><span class="k">TICKET</span><h1>${title}</h1><p>${line}</p></div><img class="h" src="${MARK}" alt=""><div class="edge b"></div>`;
+<div class="t"><span class="k">${label}</span><h1>${title}</h1><p>${line}</p></div><img class="h" src="${MARK}" alt=""><div class="edge b"></div>`;
 }
 
 async function main() {
@@ -88,4 +88,4 @@ async function main() {
   await browser.close();
 }
 if (require.main === module) main();
-module.exports = { KINDS };
+module.exports = { KINDS, W, H, html };

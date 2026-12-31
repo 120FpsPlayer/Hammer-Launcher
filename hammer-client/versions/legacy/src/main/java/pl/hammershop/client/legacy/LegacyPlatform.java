@@ -329,7 +329,9 @@ public final class LegacyPlatform implements Platform, Game {
             UUID id = entry.getProfile().getId();
             AbstractClientPlayerEntity me = mc().player;
             boolean self = me != null && id.equals(me.getUuid()) || entry.getProfile().getName() != null && entry.getProfile().getName().equals(mc().getSession().getUsername());
-            int kind = Hammer.tabBadge(self ? hex(id) : account(id, entry.getProfile().getName()), self);
+            String who = self ? hex(id) : account(id, entry.getProfile().getName());
+            if (!self) name = friendName(name, who, entry.getProfile().getName());
+            int kind = Hammer.tabBadge(who, self);
             if (kind != 1 && kind != 2) return name;
             tabBadge = kind;
             tabName = (kind == 2 ? "    " : "   ") + name;
@@ -338,6 +340,20 @@ public final class LegacyPlatform implements Platform, Game {
             tabBadge = 0;
             return name;
         }
+    }
+
+    /** „Znajomi na kolorowo” on the player list: these games write one of sixteen colours, so the nearest one – the colours round the nick go on after it. */
+    private static String friendName(String name, String account, String nick) {
+        int rgb = Hammer.friendColor(account, false);
+        if (rgb < 0) return name;
+        String color = "\u00a7" + Integer.toHexString(pl.hammershop.client.core.ServerText.nearest(rgb));
+        int[] at = pl.hammershop.client.module.feature.FriendColor.nick(name.replaceAll("\u00a7.", "\u0001\u0001"), nick);
+        String heart = pl.hammershop.client.module.Modules.friendColor.heart() ? color + "\u2764 \u00a7r" : "";
+        if (at == null) return heart + name;
+        String before = name.substring(0, at[0]);
+        StringBuilder codes = new StringBuilder("\u00a7r");
+        for (int i = 0; i + 1 < before.length(); i++) if (before.charAt(i) == '\u00a7') codes.append(before, i, i + 2);
+        return heart + before + color + name.substring(at[0], at[1]) + codes + name.substring(at[1]);
     }
 
     /** „Tryb streamera” in the chat: your nick becomes the name picked for the stream, a private message only says that one came. */
@@ -655,6 +671,22 @@ public final class LegacyPlatform implements Platform, Game {
         out[0] = hit.pos.x;
         out[1] = hit.pos.y;
         out[2] = hit.pos.z;
+        return true;
+    }
+
+    @Override
+    public boolean aimedBlock(int[] out, double reach) {
+        MinecraftClient mc = mc();
+        if (mc.player == null || mc.world == null) return false;
+        net.minecraft.util.math.Vec3d eye = new net.minecraft.util.math.Vec3d(mc.player.x, mc.player.y + mc.player.getEyeHeight(), mc.player.z), way = mc.player.getRotationVector(1.0F);
+        BlockHitResult hit = mc.world.rayTrace(eye, new net.minecraft.util.math.Vec3d(eye.x + way.x * reach, eye.y + way.y * reach, eye.z + way.z * reach), false, false, false);
+        if (hit == null || hit.type != BlockHitResult.Type.BLOCK) return false;
+        out[0] = hit.getBlockPos().getX();
+        out[1] = hit.getBlockPos().getY();
+        out[2] = hit.getBlockPos().getZ();
+        out[3] = hit.direction.getOffsetX();
+        out[4] = hit.direction.getOffsetY();
+        out[5] = hit.direction.getOffsetZ();
         return true;
     }
 

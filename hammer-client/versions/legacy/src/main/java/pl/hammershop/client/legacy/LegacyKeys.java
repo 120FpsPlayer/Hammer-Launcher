@@ -25,6 +25,15 @@ final class LegacyKeys {
             case CHAT -> Keyboard.KEY_N;
             case PING -> Keyboard.KEY_X;
             case CLIP -> Keyboard.KEY_F8;
+            case MEASURE -> Keyboard.KEY_I;
+            case REPLAY -> Keyboard.KEY_F9;
+            case PLAN_UP -> Keyboard.KEY_PRIOR;
+            case PLAN_DOWN -> Keyboard.KEY_NEXT;
+            case MUSIC_PLAY -> Keyboard.KEY_PERIOD;
+            case MUSIC_NEXT -> Keyboard.KEY_RIGHT;
+            case MUSIC_PREVIOUS -> Keyboard.KEY_LEFT;
+            case MUSIC_LOUDER -> Keyboard.KEY_UP;
+            case MUSIC_QUIETER -> Keyboard.KEY_DOWN;
             case DUO -> Keyboard.KEY_U;
             case REACTIONS -> Keyboard.KEY_Z;
             default -> Keyboard.KEY_NONE;

@@ -11,6 +11,7 @@ public final class HammerClientMod implements ClientModInitializer {
         ClassWarmup.start(FabricPlatform::loadHookedClasses);
         try {
             PetRenderer.register();
+            RideRenderer.register();
             TitleRenderer.register(); // before the reactions: they pop above a title
             ReactionRenderer.register();
         } catch (LinkageError e) {
@@ -42,6 +43,16 @@ public final class HammerClientMod implements ClientModInitializer {
             ShowRenderer.register();
         } catch (LinkageError e) {
             Log.warn("Graffiti i wejścia z efektem wyłączone – brak potrzebnej części Fabric API", e);
+        }
+        try {
+            EnchantTips.register();
+        } catch (LinkageError e) {
+            Log.warn("Opisy zaklęć wyłączone – brak potrzebnej części Fabric API", e);
+        }
+        try {
+            PlanRenderer.register();
+        } catch (LinkageError e) {
+            Log.warn("Hologram budowli wyłączony – brak potrzebnej części Fabric API", e);
         }
         try {
             SkyRenderer.register();

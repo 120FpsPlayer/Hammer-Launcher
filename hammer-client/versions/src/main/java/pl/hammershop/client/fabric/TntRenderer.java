@@ -76,7 +76,7 @@ public final class TntRenderer {
     private static void draw(PoseStack pose, MultiBufferSource out) {
     //#endif
         TntTimer m = Hammer.tntTimer();
-        if (failed || m == null || pose == null || out == null) return;
+        if (failed || m == null || pose == null || out == null || ReplayFigures.on()) return;
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
         if (level == null || mc.player == null) return;

@@ -8,7 +8,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { PLUS_SKIES, PLUS_TITLES, DEFAULT_PLUS_SET, DEFAULT_PLUS_PERCENT, LISTS, WARDROBE_SLOTS, ITEM_SKIN_SLOTS, STYLE_SLOTS, cleanPlusSet, cleanPlusPercent, plusCovers, listOf } = require('../src/main/plusset');
+const { PLUS_SKIES, PLUS_TITLES, DEFAULT_PLUS_SET, DEFAULT_PLUS_PERCENT, LISTS, WARDROBE_SLOTS, TRAVEL_SLOTS, ITEM_SKIN_SLOTS, STYLE_SLOTS, cleanPlusSet, cleanPlusPercent, plusCovers, listOf } = require('../src/main/plusset');
 const { launcherFile } = require('../src/main/hammerclient');
 
 const REPO = path.join(__dirname, '..', '..');
@@ -40,7 +40,7 @@ test('the default set is everything the website sells – all kinds, moving cape
   assert.equal(DEFAULT_PLUS_PERCENT, Number(/const PERCENT = (\d+);/.exec(bot)[1]));
   // the slots are named the same in the website's code and here; every id fits the shape the game reads
   const site = require(path.join(REPO, 'hammershop-bot', 'src', 'web', 'codes.js'));
-  assert.deepEqual([[...WARDROBE_SLOTS], [...ITEM_SKIN_SLOTS], [...STYLE_SLOTS]], [[...site.WARDROBE_SLOTS], [...site.ITEM_SKIN_SLOTS], [...site.STYLE_SLOTS]]);
+  assert.deepEqual([[...WARDROBE_SLOTS], [...TRAVEL_SLOTS], [...ITEM_SKIN_SLOTS], [...STYLE_SLOTS]], [[...site.WARDROBE_SLOTS], [...site.TRAVEL_SLOTS], [...site.ITEM_SKIN_SLOTS], [...site.STYLE_SLOTS]]);
   assert.deepEqual(cleanPlusSet(DEFAULT_PLUS_SET), structuredClone(DEFAULT_PLUS_SET));
   for (const id of ['flame', 'galaxy']) assert.equal(plusCovers(DEFAULT_PLUS_SET, 'cape', id), true, id);
   for (const id of ['hug', 'duodance']) assert.equal(plusCovers(DEFAULT_PLUS_SET, 'emote', id), true, id);
@@ -84,7 +84,7 @@ test('the website\'s set and percent are checked; a slot finds its list', () => 
   assert.equal(cleanPlusSet('all'), null);
   const clean = cleanPlusSet({ capes: ['gold', 'flame', 'gold', '../x', 5], hat: 'crown', admin: ['x'], skies: ['sky_space'] });
   // (a website from before a kind names no list of it: the default set of that kind holds until it does)
-  const later = Object.fromEntries(['shield', 'axe', 'trident', 'spray', ...STYLE_SLOTS, ...WARDROBE_SLOTS].map((slot) => [slot, [...DEFAULT_PLUS_SET[slot]]]));
+  const later = Object.fromEntries(['shield', 'axe', 'trident', 'rod', 'spray', ...STYLE_SLOTS, ...WARDROBE_SLOTS, ...TRAVEL_SLOTS].map((slot) => [slot, [...DEFAULT_PLUS_SET[slot]]]));
   assert.deepEqual(clean, { capes: ['gold', 'flame'], wings: [], halo: [], hat: [], pet: [], trail: [], emotes: [], skies: [...PLUS_SKIES], sword: [], pickaxe: [], bow: [], ...later });
   // … and once the website names them, its word counts – also an empty list (the owner switched every one off)
   assert.deepEqual([cleanPlusSet({ shirt: [], pants: ['hakama', 'x y'] }).shirt, cleanPlusSet({ shirt: [], pants: ['hakama', 'x y'] }).pants, cleanPlusSet({ shirt: [] }).aura], [[], ['hakama'], [...DEFAULT_PLUS_SET.aura]]);

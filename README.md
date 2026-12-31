@@ -44,9 +44,11 @@
 - 🗂️ **Instancje** – każda z własnymi modami, światami i ustawieniami. **Vanilla, Fabric, Quilt, Forge i NeoForge**, dowolna wersja gry.
 - ⚡ **Optymalizacja** – RAM dobrany do komputera, flagi Javy, **mody wydajnościowe** (Sodium, Lithium, FerriteCore i inne), presety grafiki i **Test FPS**, który porówna wynik przed i po.
 - 🧩 **Mody z Modrinth** – wyszukiwarka modów, paczek tekstur, **shaderów** i paczek modów. Zależności instalują się same, a każdą aktualizację da się cofnąć.
-- 🔨 **Hammer Client** – nasz mod do gry: własne menu, panel modułów pod **prawym Shiftem**, **HUD z edytorem**, minimapa, waypointy, zoom, znajomi w grze. Działa na Minecrafcie **od 1.8.9 do 26.4** (1.8.9, 1.16.5, 1.17.1, 1.18.2, 1.19.1–1.19.4 i każda wersja od 1.20; na 1.8.9 lżejsza wersja – menu, panel, HUD, minimapa, zoom, przełączany sprint – bez nieba, emotek i kosmetyków 3D).
+- 🔨 **Hammer Client** – nasz mod do gry: własne menu, panel modułów pod **prawym Shiftem**, **HUD z edytorem**, minimapa, waypointy, zoom, znajomi w grze, **powtórki 3D** i **hologram budowli**. Działa na Minecrafcie **od 1.8.9 do 26.4** (1.8.9, 1.16.5, 1.17.1, 1.18.2, 1.19.1–1.19.4 i każda wersja od 1.20; na 1.8.9 lżejsza wersja – menu, panel, HUD, minimapa, zoom, przełączany sprint – bez nieba, emotek i kosmetyków 3D).
 - 👕 **Skórki i peleryny** – podgląd postaci, zmiana skórki bez wchodzenia na minecraft.net, darmowe peleryny Hammer.
 - 🌍 **Serwery, światy i znajomi** – status serwerów na żywo, kopie zapasowe światów, zaproszenia jednym linkiem i gra ze znajomymi.
+- 🎬 **Klipy i montaż** – jeden klawisz zapisuje ostatnie sekundy gry, a launcher przytnie klip, doda napis i zapisze go pionowo na TikToka.
+- 🛡️ **Skaner modów i Test internetu** – sprawdzi, czy pliki modów są takie jak na Modrinth, i powie, co laguje: Wi-Fi, internet, serwer czy komputer.
 - 🩺 **Pomoc przy crashu** – gdy gra się wyłączy, launcher wyjaśni **po polsku**, co się stało i co zrobić.
 - 🔒 **Bezpieczeństwo** – logowanie przez **oficjalne okno Microsoftu**, launcher nigdy nie widzi hasła, a aktualizacje instaluje tylko z **naszym podpisem**.
 

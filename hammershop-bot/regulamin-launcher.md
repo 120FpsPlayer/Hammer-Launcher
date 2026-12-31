@@ -47,7 +47,7 @@ To zasady naszego serwera Discord i korzystania z **{brand}**. Będąc tutaj alb
 > **4.2** Hammer+ i młotki kupujesz w launcherze (**Sklep → „Hammer+ i młotki”**) – płatność obsługuje Stripe. Hammer+ może być subskrypcją co miesiąc; anulujesz ją w każdej chwili w launcherze. Hammer+, młotki i kupione rzeczy są przypisane do **konta Minecraft**, na którym jesteś zalogowany w launcherze, i działają tylko na nim.
 > **4.3** **Nie przyjmujemy zwrotów** – to produkty cyfrowe. To treść cyfrowa dostarczana natychmiast – kupując, zgadzasz się na jej natychmiastowe dostarczenie i przyjmujesz do wiadomości, że po dostarczeniu nie przysługuje prawo odstąpienia od umowy. Młotków nie da się wymienić na pieniądze ani przenieść na inne konto. Pełne zasady zakupów są w regulaminie na naszej stronie.
 > **4.4** Coś nie działa albo kupiłeś coś na złe konto? Otwórz ticket **Hammer+ i płatności** – każdą sprawę sprawdzamy i naprawiamy, co się da.
-> **4.5** Nagrody z giveawayów (młotki, Hammer+, rzeczy ze Sklepu, kody) odbierasz w ciągu 48 godzin od losowania; kod wpisujesz w launcherze w **„Mam kod”**.
+> **4.5** Nagrody z giveawayów (młotki, Hammer+, rzeczy ze Sklepu, kody) odbierasz w ciągu 48 godzin od losowania; kod wpisujesz w launcherze w **„Mam kod”**. Nagroda za misję z {#events} przychodzi na konto Minecraft sama, raz na misję; misję możemy zmienić albo zakończyć wcześniej.
 > **4.6** Sprzedawanie i odsprzedawanie kodów, młotków i kont jest zabronione. Za Hammer+ albo młotki zdobyte nieuczciwie (np. cofnięta płatność) grozi ich utrata i ban na serwerze.
 
 ## {e:question} §5 · Pomoc i zgłaszanie błędów

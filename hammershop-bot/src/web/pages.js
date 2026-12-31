@@ -7,6 +7,8 @@
  *   funkcje        /funkcje        three parts, one shown at a time: the launcher (the clips, 3 steps to play),
  *                                  #hammer-client (the client in the game) and #wyglad (themes, capes, cosmetics)
  *   hammer-plus    /hammer-plus    what Hammer+ gives, the plans, „Twoje kody”
+ *   sezon          /sezon          the season that runs (or the next one, with a countdown): all 30 levels – drawn on every visit by
+ *                                  src/web/seasonpage.js, its title and description too (Hammer Launcher's own site only)
  *   polecaj        /polecaj        „Zaproś znajomego”
  *   aktualnosci    /aktualnosci    the current version and the news
  *   ranking        /ranking        the FPS ranking: results of the launcher's FPS test that players sent (src/web/community.js)
@@ -93,6 +95,12 @@ const PAGES = [
     id: 'mlotki', slug: 'mlotki', file: 'mlotki.html', only: 'launcher',
     title: `Młotki – Sklep w launcherze – ${BRAND}`,
     description: 'Młotki to waluta Sklepu w Hammer Launcherze: kupujesz za nie ubrania, peleryny, skrzydła, czapki, zwierzaki, emotki i skórki przedmiotów – po jednej rzeczy, na zawsze. Gracze z Hammer+ dostają młotki codziennie.',
+  },
+  {
+    id: 'sezon', slug: 'sezon', file: 'sezon.html', only: 'launcher',
+    // (what a visitor reads comes from src/web/seasonpage.js: „Sezon 1 · Kuźnia Feniksa” – this is for a moment without its data)
+    title: `Sezon – ${BRAND}`,
+    description: 'Sezon w Hammer Launcherze: 30 poziomów za samo granie w Minecrafta, nagrody i odliczanie.',
   },
   {
     id: 'polecaj', slug: 'polecaj', file: 'polecaj.html',
@@ -327,6 +335,7 @@ function launchStrip(launch = config.launch, now = Date.now()) {
 // ── „Partnerzy”: one card per partner, then the section „Streamerzy” with one card per streamer (src/features/partners.js
 // publicList, the kind „streamer”) – plain HTML, no inline style (the CSP) ──
 const PLACE = '\u0000partners\u0000'; // where the cards go – put in last, after the page's own replacements
+const SEASON_PLACE = '\u0000season\u0000'; // … and for the season (src/web/seasonpage.js – names from the panel are in it)
 const PLAYER_PLACE = '\u0000player\u0000'; // the same for a public profile's card (src/web/profiles.js playerPage)
 
 /** A picture address a card may show: the site's own logo files (/partnerzy/logo/…) or https. */
@@ -421,15 +430,30 @@ function seasonNow(now = Date.now()) {
   }
 }
 
+/** The „Sezon” page as it is now – null when its data cannot be read (the page then says so itself). */
+function seasonView(now) {
+  try {
+    return require('./seasonpage').view(now);
+  } catch (err) {
+    console.warn('🌐 Strona: sezon:', err?.message ?? err);
+    return null;
+  }
+}
+
 function render(page, origin = '', { now = Date.now(), partners = [], season = seasonNow(now), card = '' } = {}) {
   const read = (file) => fs.readFileSync(path.join(DIR, file), 'utf8');
   const festive = season === 'christmas';
   const partner = config.partner ?? {};
   const contact = String(config.contact?.email ?? '').trim();
+  // „Sezon”: its name is the page's title, for search engines and shared links too
+  const run = page.id === 'sezon' ? seasonView(now) : null;
   const values = {
-    title: esc(page.title),
-    og_title: esc(page.ogTitle ?? page.title),
-    description: esc(page.description),
+    title: esc(run ? `${run.title} – ${BRAND}` : page.title),
+    og_title: esc(run?.title ?? page.ogTitle ?? page.title),
+    description: esc(run?.description ?? page.description),
+    og_image: run?.image ?? '/assets/launcher/og.jpg',
+    og_alt: esc(run?.image ? `${run.title} – ${BRAND}` : 'Hammer Launcher – graj więcej, kombinuj mniej'),
+    season_page: run ? SEASON_PLACE : '',
     canonical: esc(`${origin}${page.missing ? HOME : page.path ?? pathOf(page.id)}`),
     origin: esc(origin),
     robots: page.missing || page.personal ? '<meta name="robots" content="noindex">' : '',
@@ -462,6 +486,7 @@ function render(page, origin = '', { now = Date.now(), partners = [], season = s
   if (page.id === 'funkcje' && profile.launcher) html = html.replace(/(<span data-earn="(title_[a-z]+)">)[^<]*/g, (all, tag, id) => { const how = require('./titles').publicHow(id, now); return how ? `${tag}${esc(how)}` : all; });
   // What people typed in the panel goes in last: nothing in it is taken for a page marker or an /assets/ address.
   if (page.id === 'gracz') return html.replace(PLAYER_PLACE, () => card);
+  if (run) return html.replace(SEASON_PLACE, () => run.html);
   return page.id === 'partnerzy' ? html.replace(PLACE, () => partnerCards(partners)) : html;
 }
 

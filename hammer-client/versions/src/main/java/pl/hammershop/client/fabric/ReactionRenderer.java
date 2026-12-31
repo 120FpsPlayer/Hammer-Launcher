@@ -69,7 +69,7 @@ public final class ReactionRenderer {
     //#else
     private static void draw(PoseStack pose, MultiBufferSource out) {
     //#endif
-        if (failed || pose == null || out == null || !Reactions.on()) return;
+        if (failed || pose == null || out == null || !Reactions.on() || ReplayFigures.on()) return;
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
         if (level == null) return;

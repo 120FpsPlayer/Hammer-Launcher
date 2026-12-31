@@ -49,7 +49,7 @@ import java.nio.charset.StandardCharsets;
  */
 public class EmotesScreen extends UiScreen {
     private static final int STOP = -2;
-    private static final EmoteFigure.Look PLUS_LOOK = new EmoteFigure.Look(0xFFF2DCC2, 0xFFE8892F, 0xFF4E3726, 0xFF20150D, PlusBadge.GOLD);
+    static final EmoteFigure.Look PLUS_LOOK = new EmoteFigure.Look(0xFFF2DCC2, 0xFFE8892F, 0xFF4E3726, 0xFF20150D, PlusBadge.GOLD);
     private static final EmoteFigure.Look LOCKED_LOOK = new EmoteFigure.Look(0xFFA59C93, 0xFF7A7067, 0xFF4D4640, 0xFF26211D, 0xFF8F8478);
     /** How long the "this one comes with Hammer+" note stays (seconds). */
     private static final float NOTE_S = 2.2f;
@@ -266,12 +266,15 @@ public class EmotesScreen extends UiScreen {
                     Draw.alpha(Draw.mix(Theme.DIM, locked ? PlusBadge.GOLD : Theme.accentLight(), h), in), Font.BOLD);
                 continue;
             }
-            if (Emotes.duo(id)) {
+            if (Emotes.duo(id) || Emotes.crew(id)) {
                 // a pair facing each other, the „2” mark by them
                 float tall = (outer - inner) * 0.6f * (1 + 0.07f * h);
                 if (h > 0.01f) d.glow(sx, sy, (outer - inner) * 0.6f, Draw.alpha(locked ? PlusBadge.GOLD : Theme.accentLight(), (locked ? 0.14f : 0.2f) * h * fade));
-                pair(d, id, hot ? ui.time % (Emotes.length(id) / 1000f) : Emotes.still(id), sx, sy - (locked ? tall * 0.12f : 0), tall, locked, (0.8f + 0.2f * h) * fade);
-                twoMark(d, sx + tall * 0.62f, sy - tall * 0.62f, 0.85f, fade);
+                float when = hot ? ui.time % (Emotes.length(id) / 1000f) : Emotes.still(id);
+                if (Emotes.crew(id)) crowd(d, id, when, sx, sy - (locked ? tall * 0.12f : 0), tall, locked, (0.8f + 0.2f * h) * fade);
+                else pair(d, id, when, sx, sy - (locked ? tall * 0.12f : 0), tall, locked, (0.8f + 0.2f * h) * fade);
+                if (Emotes.crew(id)) crewMark(d, sx + tall * 0.62f, sy - tall * 0.62f, 0.85f, fade);
+                else twoMark(d, sx + tall * 0.62f, sy - tall * 0.62f, 0.85f, fade);
                 if (locked) lockMark(d, Emotes.inPlus(id, Hammer.config()), sx, sy + tall * 0.4f, Math.max(0.6f, Math.min(1.1f, tall / 46f)), fade);
                 double na = a - step * 0.36;
                 float nr = outer - Math.max(10, outer * 0.08f);
@@ -340,8 +343,8 @@ public class EmotesScreen extends UiScreen {
         }
 
         // above the wheel: what this is and its key
-        boolean duoPage = page == Emotes.duoPage();
-        String title = Hammer.t(duoPage ? "emotes.duo.title" : petPage ? "emotes.pet.title" : sprayPage ? "spray.title" : page * Emotes.PAGE >= Emotes.IDS.size() ? "emotes.season.title" : "emotes.title");
+        boolean crewPage = page == Emotes.crewPage(), duoPage = page == Emotes.duoPage() || crewPage;
+        String title = Hammer.t(crewPage ? "emotes.crew.title" : duoPage ? "emotes.duo.title" : petPage ? "emotes.pet.title" : sprayPage ? "spray.title" : page * Emotes.PAGE >= Emotes.IDS.size() ? "emotes.season.title" : "emotes.title");
         String key = p.keyName(Keys.EMOTES.id);
         float kw = Math.max(16, d.textWidth(key, 7.5f, Font.BOLD) + 10);
         float tw = d.textWidth(title, 9, Font.BOLD) + kw + 44;
@@ -349,7 +352,8 @@ public class EmotesScreen extends UiScreen {
         float ty = cy - outer - 32;
         d.shadow(tx, ty, tw, 22, 8, Draw.alpha(0xFF000000, 0.35f * in));
         d.panel(tx, ty, tw, 22, 11, Draw.alpha(Theme.PANEL_SOLID, 0.92f * in), Draw.alpha(duoPage || petPage || sprayPage ? Draw.mix(Theme.LINE_STRONG, Theme.accent(), 0.5f) : Theme.LINE_STRONG, in));
-        if (duoPage) twoMark(d, tx + 15, ty + 11, 1, in);
+        if (crewPage) crewMark(d, tx + 15, ty + 11, 1, in);
+        else if (duoPage) twoMark(d, tx + 15, ty + 11, 1, in);
         else d.icon(petPage ? "pet" : sprayPage ? "palette" : "emote", tx + 10, ty + 6, 10, Draw.alpha(Theme.accent(), in));
         d.textIn(title, tx + 25, ty, 22, 9, Draw.alpha(Theme.TEXT, in), Font.BOLD);
         float kx = tx + tw - kw - 8;
@@ -370,16 +374,16 @@ public class EmotesScreen extends UiScreen {
         } else if (hovered >= 0) {
             String id = Emotes.at(page, hovered);
             d.textCentered(Hammer.t("emote." + id), cx, below, 17, Draw.alpha(Theme.TEXT, in), Font.BOLD);
-            boolean two = Emotes.duo(id);
+            boolean many = Emotes.crew(id), two = Emotes.duo(id) || many;
             if (locked(id, plus)) lockLine(d, cx, below + 24, lockText(id), in);
-            else if (two && Hammer.game().alone()) d.textCentered(Hammer.t("emotes.duo.alone"), cx, below + 24, 7.5f, Draw.alpha(Theme.accentLight(), in), Font.MEDIUM);
-            else if (two) d.textCentered(Hammer.t(released ? "emotes.duo.click" : "emotes.duo.release", key), cx, below + 24, 7.5f, Draw.alpha(Theme.DIM, in), Font.MEDIUM);
+            else if (two && Hammer.game().alone()) d.textCentered(Hammer.t(many ? "emotes.crew.alone" : "emotes.duo.alone"), cx, below + 24, 7.5f, Draw.alpha(Theme.accentLight(), in), Font.MEDIUM);
+            else if (two) d.textCentered(Hammer.t(many ? released ? "emotes.crew.click" : "emotes.crew.release" : released ? "emotes.duo.click" : "emotes.duo.release", key), cx, below + 24, 7.5f, Draw.alpha(Theme.DIM, in), Font.MEDIUM);
             else d.textCentered(Hammer.t(released ? "emotes.click" : "emotes.release", key), cx, below + 24, 7.5f, Draw.alpha(Theme.DIM, in), Font.MEDIUM);
         } else if (hovered == STOP) {
             d.textCentered(Hammer.t("emotes.stop"), cx, below, 17, Draw.alpha(Theme.TEXT, in), Font.BOLD);
         } else if (duoPage) {
             boolean alone = Hammer.game().alone();
-            d.textCentered(Hammer.t(alone ? "emotes.duo.alone" : "emotes.duo.hint"), cx, below + 3, 8, Draw.alpha(alone ? Theme.accentLight() : Theme.MUTED, in), Font.MEDIUM);
+            d.textCentered(Hammer.t(alone ? crewPage ? "emotes.crew.alone" : "emotes.duo.alone" : crewPage ? "emotes.crew.hint" : "emotes.duo.hint"), cx, below + 3, 8, Draw.alpha(alone ? Theme.accentLight() : Theme.MUTED, in), Font.MEDIUM);
             d.textCentered(Hammer.t("emotes.pages"), cx, below + 19, 7.5f, Draw.alpha(Theme.DIM, in), Font.MEDIUM);
         } else {
             d.textCentered(Hammer.t("emotes.hint"), cx, below + 3, 8, Draw.alpha(Theme.MUTED, in), Font.MEDIUM);
@@ -577,6 +581,7 @@ public class EmotesScreen extends UiScreen {
         }
         Hammer.platform().clickSound();
         if (Emotes.duo(id)) Duo.invite(id);
+        else if (Emotes.crew(id)) Duo.call(id);
         else Emotes.play(id);
         Hammer.back(this);
         return true;
@@ -602,6 +607,33 @@ public class EmotesScreen extends UiScreen {
             float yaw = side * ((float) Math.PI / 2 - 0.5f);
             EmoteFigure.draw(d, pose, x + side * gap / 2f, y, tall, yaw, look, alpha * (locked ? 0.88f : 1));
         }
+    }
+
+    /** A crew emote's slice: three of them in a circle, seen a little from above – the two in front from the side, the third facing us. */
+    private void crowd(Draw d, String id, float t, float x, float y, float tall, boolean locked, float alpha) {
+        double from = Duo.circle(id, 3) + 0.35;
+        float reach = Duo.reach(id, from, 3);
+        EmoteFigure.Look look = locked ? LOCKED_LOOK : PLUS_LOOK;
+        for (int role = 2; role >= 0; role--) {
+            Emotes.pose(id, t, role, 3, pose);
+            pose[Emotes.WEIGHT] = 1;
+            pose[Emotes.FACE] = 0;
+            pose[Emotes.STEP] = (Float.isNaN(pose[Emotes.STEP]) ? 0 : pose[Emotes.STEP]) * reach;
+            float side = role == 0 ? -1 : role == 1 ? 1 : 0;
+            // the third stands behind the other two: smaller, higher, his face to us
+            float size = role == 2 ? tall * 0.8f : tall * 0.86f;
+            float yaw = role == 2 ? 0 : side * ((float) Math.PI / 2 + 0.35f);
+            EmoteFigure.draw(d, pose, x + side * (float) from * tall * 0.4f, y + (role == 2 ? -tall * 0.1f : tall * 0.06f), size, yaw, look, alpha * (locked ? 0.88f : 1) * (role == 2 ? 0.92f : 1));
+        }
+    }
+
+    /** The mark of the emotes for a crew: three heads on the accent coin. */
+    static void crewMark(Draw d, float cx, float cy, float s, float alpha) {
+        float r = 6.5f * s;
+        d.glow(cx, cy, r * 2.2f, Draw.alpha(Theme.accent(), 0.35f * alpha));
+        d.circle(cx, cy, r, Draw.alpha(Theme.accent(), alpha));
+        d.circle(cx, cy, r - 1.2f * s, Draw.alpha(Draw.mix(Theme.accent(), 0xFFFFFFFF, 0.18f), alpha));
+        d.icon("crew", cx - 4.2f * s, cy - 4.2f * s, 8.4f * s, Draw.alpha(0xFF1B0F07, alpha));
     }
 
     /** The „2” mark of the emotes played by two: a small accent coin with a 2, centred on (cx, cy). */

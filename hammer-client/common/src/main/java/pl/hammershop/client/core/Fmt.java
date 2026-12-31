@@ -29,6 +29,13 @@ public final class Fmt {
         return s.toString();
     }
 
+    /** 1234567 → „1 234 567” (“1,234,567”). */
+    public static String grouped(long n) {
+        StringBuilder s = new StringBuilder(Long.toString(Math.abs(n)));
+        for (int i = s.length() - 3; i > 0; i -= 3) s.insert(i, comma ? ' ' : ',');
+        return n < 0 ? "-" + s : s.toString();
+    }
+
     /** 3725 s → "1:02:05", 125 s → "2:05". */
     public static String clock(long seconds) {
         long h = seconds / 3600;

@@ -126,6 +126,15 @@ public final class FabricPlatform implements Platform, Game {
             case CHAT -> InputConstants.KEY_N;
             case PING -> InputConstants.KEY_X;
             case CLIP -> InputConstants.KEY_F8;
+            case MEASURE -> InputConstants.KEY_I;
+            case REPLAY -> InputConstants.KEY_F9;
+            case PLAN_UP -> InputConstants.KEY_PAGEUP;
+            case PLAN_DOWN -> InputConstants.KEY_PAGEDOWN;
+            case MUSIC_PLAY -> InputConstants.KEY_PERIOD;
+            case MUSIC_NEXT -> InputConstants.KEY_RIGHT;
+            case MUSIC_PREVIOUS -> InputConstants.KEY_LEFT;
+            case MUSIC_LOUDER -> InputConstants.KEY_UP;
+            case MUSIC_QUIETER -> InputConstants.KEY_DOWN;
             default -> InputConstants.UNKNOWN.getValue();
         };
     }
@@ -405,7 +414,7 @@ public final class FabricPlatform implements Platform, Game {
         //#endif
     }
 
-    private static boolean grounded(net.minecraft.world.entity.Entity e) {
+    static boolean grounded(net.minecraft.world.entity.Entity e) {
         //#if MC >= 1.20
         return e.onGround();
         //#else
@@ -619,10 +628,37 @@ public final class FabricPlatform implements Platform, Game {
             Component shown = name;
             var streamer = Hammer.streamer();
             if (streamer != null && streamer.hideNick()) shown = hideNick(name, streamer.alias());
-            int kind = Hammer.tabBadge(self ? hex(id) : account(id, nameOf(info.getProfile())), self);
+            String who = self ? hex(id) : account(id, nameOf(info.getProfile()));
+            int kind = Hammer.tabBadge(who, self);
+            if (!self) {
+                Component friend = friendName(shown, who, nameOf(info.getProfile()), false);
+                if (friend != null) shown = friend;
+            }
             if (kind != 1 && kind != 2) return shown == name ? null : shown;
             // An empty parent, so the name keeps its own colours and the badge its own font.
             return Component.empty().append(badge(kind)).append(shown);
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    /** „Znajomi na kolorowo”: the name of a friend in the player's colour, a heart before it; null for everybody else. The rest of it (a rank, a team) stays as it is. */
+    static Component friendName(Component name, String account, String nick, boolean overHead) {
+        if (name == null) return null;
+        int rgb = Hammer.friendColor(account, overHead);
+        if (rgb < 0) return null;
+        int[] at = pl.hammershop.client.module.feature.FriendColor.nick(name.getString(), nick);
+        net.minecraft.network.chat.TextColor color = net.minecraft.network.chat.TextColor.fromRgb(rgb);
+        Component shown = at == null ? name : restyle(name, at, k -> st -> st.withColor(color));
+        if (!pl.hammershop.client.module.Modules.friendColor.heart()) return shown;
+        return Component.empty().append(Component.literal("\u2764 ").withStyle(net.minecraft.network.chat.Style.EMPTY.withColor(color))).append(shown);
+    }
+
+    /** The name the game is about to write over this player's head – a friend's in colour, else null (NameLiftMixin). */
+    public static Component overHead(net.minecraft.client.player.AbstractClientPlayer player, Component name) {
+        if (!ready || name == null || player == null || ReplayFigures.me(player)) return null;
+        try {
+            return friendName(name, accountOf(player), nameOf(player.getGameProfile()), true);
         } catch (RuntimeException e) {
             return null;
         }
@@ -881,28 +917,30 @@ public final class FabricPlatform implements Platform, Game {
         if (!ready || skin == null || player == null) return null;
         try {
             CapeEntry e = entry(player);
-            String id = Hammer.cape(e.uuid, player == mc().player);
-            if (id == null) return null;
+            String id = capeReady(Hammer.cape(e.uuid, ReplayFigures.me(player)));
+            pl.hammershop.client.core.Cosmetics.Elytra elytra = elytraOf(e, ReplayFigures.me(player));
+            if (id == null && elytra == null) return null;
             pl.hammershop.client.core.Cosmetics.MovingCape moving = pl.hammershop.client.core.Cosmetics.movingCape(id);
-            if (moving != null && !movingCape(moving)) return null;
-            if (id.startsWith(pl.hammershop.client.core.CapeDesign.PREFIX) && !designCape(id)) return null;
-            if (id.startsWith(pl.hammershop.client.core.ItemCapes.PREFIX) && !itemCape(id)) return null;
-            int frame = moving != null ? moving.frameAt(System.currentTimeMillis()) : 0;
-            ForgeTextures.Made forged = forgedCape(e, player == mc().player, id);
-            String worn = forged == null ? id : id + '#' + forged.frames[0];
+            int still = moving != null ? moving.frameAt(System.currentTimeMillis()) : 0, capes = moving != null ? moving.frames() : 1;
+            ForgeTextures.Made forged = id == null ? null : forgedCape(e, ReplayFigures.me(player), id);
+            String worn = (forged == null ? id : id + '#' + forged.frames[0]) + (elytra == null ? "" : '+' + elytra.id());
             if (e.skin != skin || !worn.equals(e.cape)) {
                 e.skin = skin;
                 e.cape = worn;
-                e.results = new Object[moving != null ? moving.frames() : 1];
+                e.results = new Object[capes * (elytra != null ? elytra.frames() : 1)];
             }
+            // (a moving cape and a moving elytra each run at a pace of their own)
+            int wings = elytra == null ? 0 : elytra.frameAt(System.currentTimeMillis()), frame = still + capes * wings;
             if (e.results[frame] == null) {
-                String name = moving != null ? "capes/" + id + "/" + frame : "capes/" + id;
-                Identifier texture = forged != null ? forged.frames[Math.min(frame, forged.frames.length - 1)] : Identifier.fromNamespaceAndPath("hammerclient", "textures/" + name + ".png");
+                // (no Hammer cape: the player's own one stays; a look of the elytra wins over the elytra part of any cape)
+                String name = moving != null ? "capes/" + id + "/" + still : "capes/" + id;
+                Identifier texture = id == null ? null : forged != null ? forged.frames[Math.min(still, forged.frames.length - 1)] : Identifier.fromNamespaceAndPath("hammerclient", "textures/" + name + ".png");
                 //#if MC >= 1.21.9
-                net.minecraft.core.ClientAsset.Texture asset = new net.minecraft.core.ClientAsset.ResourceTexture(Identifier.fromNamespaceAndPath("hammerclient", name), texture);
-                e.results[frame] = new net.minecraft.world.entity.player.PlayerSkin(skin.body(), asset, skin.elytra(), skin.model(), skin.secure());
+                net.minecraft.core.ClientAsset.Texture asset = texture == null ? skin.cape() : new net.minecraft.core.ClientAsset.ResourceTexture(Identifier.fromNamespaceAndPath("hammerclient", name), texture);
+                net.minecraft.core.ClientAsset.Texture folded = elytra == null ? skin.elytra() : new net.minecraft.core.ClientAsset.ResourceTexture(Identifier.fromNamespaceAndPath("hammerclient", "elytra/" + elytra.id() + "/" + wings), elytraFrame(elytra, wings));
+                e.results[frame] = new net.minecraft.world.entity.player.PlayerSkin(skin.body(), asset, folded, skin.model(), skin.secure());
                 //#else
-                e.results[frame] = new net.minecraft.client.resources.PlayerSkin(skin.texture(), skin.textureUrl(), texture, skin.elytraTexture(), skin.model(), skin.secure());
+                e.results[frame] = new net.minecraft.client.resources.PlayerSkin(skin.texture(), skin.textureUrl(), texture == null ? skin.capeTexture() : texture, elytra == null ? skin.elytraTexture() : elytraFrame(elytra, wings), skin.model(), skin.secure());
                 //#endif
             }
             //#if MC >= 1.21.9
@@ -920,14 +958,11 @@ public final class FabricPlatform implements Platform, Game {
         if (!ready || player == null) return null;
         try {
             CapeEntry e = entry(player);
-            String id = Hammer.cape(e.uuid, player == mc().player);
+            String id = capeReady(Hammer.cape(e.uuid, ReplayFigures.me(player)));
             if (id == null) return null;
             pl.hammershop.client.core.Cosmetics.MovingCape moving = pl.hammershop.client.core.Cosmetics.movingCape(id);
-            if (moving != null && !movingCape(moving)) return null;
-            if (id.startsWith(pl.hammershop.client.core.CapeDesign.PREFIX) && !designCape(id)) return null;
-            if (id.startsWith(pl.hammershop.client.core.ItemCapes.PREFIX) && !itemCape(id)) return null;
             int frame = moving != null ? moving.frameAt(System.currentTimeMillis()) : 0;
-            ForgeTextures.Made forged = forgedCape(e, player == mc().player, id);
+            ForgeTextures.Made forged = forgedCape(e, ReplayFigures.me(player), id);
             String worn = forged == null ? id : id + '#' + forged.frames[0];
             if (!worn.equals(e.cape)) {
                 e.cape = worn;
@@ -942,7 +977,91 @@ public final class FabricPlatform implements Platform, Game {
             return null;
         }
     }
+
+    /** … and so was the elytra: the look this player wears, or null to leave it alone. */
+    public static Identifier elytraTexture(net.minecraft.client.player.AbstractClientPlayer player) {
+        if (!ready || player == null) return null;
+        try {
+            pl.hammershop.client.core.Cosmetics.Elytra elytra = elytraOf(entry(player), ReplayFigures.me(player));
+            return elytra == null ? null : elytraFrame(elytra, elytra.frameAt(System.currentTimeMillis()));
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
     //#endif
+
+    /** This cape once its pictures are there; null while they are on their way (or not to be had) – then the player's own cape is drawn. */
+    private static String capeReady(String id) {
+        if (id == null) return null;
+        pl.hammershop.client.core.Cosmetics.MovingCape moving = pl.hammershop.client.core.Cosmetics.movingCape(id);
+        if (moving != null && !movingCape(moving)) return null;
+        if (id.startsWith(pl.hammershop.client.core.CapeDesign.PREFIX) && !designCape(id)) return null;
+        return id.startsWith(pl.hammershop.client.core.ItemCapes.PREFIX) && !itemCape(id) ? null : id;
+    }
+
+    // ───────────── the elytra („W drodze”) ─────────────
+
+    /** The look of the elytra a player wears, once its pictures are textures – or null. */
+    private static pl.hammershop.client.core.Cosmetics.Elytra elytraOf(CapeEntry e, boolean self) {
+        pl.hammershop.client.core.Cosmetics.Look look = Hammer.look(e.uuid, self);
+        pl.hammershop.client.core.Cosmetics.Elytra elytra = look == null ? null : pl.hammershop.client.core.Cosmetics.elytra(look.worn(pl.hammershop.client.core.Cosmetics.ELYTRA));
+        return elytra != null && elytraMade(elytra) ? elytra : null;
+    }
+
+    private static Identifier elytraFrame(pl.hammershop.client.core.Cosmetics.Elytra elytra, int frame) {
+        return ELYTRA_FRAMES.get(elytra.id())[frame];
+    }
+
+    /** The textures of the elytras seen so far, one a frame (empty: could not be made). */
+    private static final Map<String, Identifier[]> ELYTRA_FRAMES = new HashMap<>();
+
+    /**
+     * Lays every frame of an elytra's strip (textures/elytra/&lt;id&gt;.png: only the piece the game reads) where the game looks for it
+     * on a texture of 64 × 32 units: hammerclient:textures/elytra/&lt;id&gt;/&lt;frame&gt;.png – once, on the render thread.
+     */
+    private static boolean elytraMade(pl.hammershop.client.core.Cosmetics.Elytra elytra) {
+        Identifier[] known = ELYTRA_FRAMES.get(elytra.id());
+        if (known != null) return known.length > 0;
+        Identifier[] frames = new Identifier[elytra.frames()];
+        try (java.io.InputStream in = FabricPlatform.class.getResourceAsStream("/assets/hammerclient/textures/elytra/" + elytra.id() + ".png")) {
+            if (in == null) throw new java.io.FileNotFoundException(elytra.id());
+            com.mojang.blaze3d.platform.NativeImage strip = com.mojang.blaze3d.platform.NativeImage.read(in);
+            try {
+                int w = strip.getWidth(), h = strip.getHeight() / elytra.frames(), k = w / pl.hammershop.client.core.Cosmetics.Elytra.W;
+                if (k < 1 || w != k * pl.hammershop.client.core.Cosmetics.Elytra.W || h != k * pl.hammershop.client.core.Cosmetics.Elytra.H || strip.getHeight() != h * elytra.frames()) throw new IllegalStateException("zły rozmiar " + w + "×" + strip.getHeight());
+                int x = k * pl.hammershop.client.core.Cosmetics.Elytra.X, y = k * pl.hammershop.client.core.Cosmetics.Elytra.Y;
+                for (int f = 0; f < frames.length; f++) {
+                    com.mojang.blaze3d.platform.NativeImage frame = new com.mojang.blaze3d.platform.NativeImage(64 * k, 32 * k, true);
+                    //#if MC >= 1.19.3
+                    strip.copyRect(frame, 0, f * h, x, y, w, h, false, false);
+                    //#else
+                    for (int py = 0; py < h; py++) for (int px = 0; px < w; px++) frame.setPixelRGBA(x + px, y + py, strip.getPixelRGBA(px, f * h + py));
+                    //#endif
+                    String name = "elytra/" + elytra.id() + "/" + f;
+                    frames[f] = Identifier.fromNamespaceAndPath("hammerclient", "textures/" + name + ".png");
+                    texture(frames[f], "hammerclient " + name, frame);
+                }
+            } finally {
+                strip.close();
+            }
+        } catch (Exception e) {
+            Log.warn("Nie udało się przygotować wyglądu elytry " + elytra.id(), e);
+            frames = new Identifier[0];
+        }
+        ELYTRA_FRAMES.put(elytra.id(), frames);
+        return frames.length > 0;
+    }
+
+    /** A picture made here as the texture `id` (closed by the game, or once it is on the graphics card). */
+    private static void texture(Identifier id, String label, com.mojang.blaze3d.platform.NativeImage image) {
+        //#if MC >= 26.4
+        ownTexture(id, label, image);
+        //#elif MC >= 1.21.5
+        mc().getTextureManager().register(id, new net.minecraft.client.renderer.texture.DynamicTexture(() -> label, image));
+        //#else
+        mc().getTextureManager().register(id, new net.minecraft.client.renderer.texture.DynamicTexture(image));
+        //#endif
+    }
 
     /** Designed capes (Kreator peleryny) whose texture is made already (true) or could not be made (false). */
     private static final Map<String, Boolean> DESIGNS = new HashMap<>();
@@ -1103,7 +1222,7 @@ public final class FabricPlatform implements Platform, Game {
         if (!ready || player == null) return -1;
         try {
             CapeEntry e = entry(player);
-            boolean self = player == mc().player;
+            boolean self = ReplayFigures.me(player);
             pl.hammershop.client.core.Forge.Mark mark = pl.hammershop.client.core.Forge.of(e.uuid, self, pl.hammershop.client.core.Forge.CAPE);
             return mark == null || !mark.glows() || Hammer.cape(e.uuid, self) == null ? -1 : Math.round(100 * mark.strength(System.currentTimeMillis())) << 24 | mark.light(System.currentTimeMillis());
         } catch (RuntimeException e) {
@@ -1119,14 +1238,14 @@ public final class FabricPlatform implements Platform, Game {
     public static Worn worn(net.minecraft.client.player.AbstractClientPlayer player, float ticks) {
         if (!ready) return null;
         CapeEntry e = entry(player);
-        pl.hammershop.client.core.Cosmetics.Look look = Hammer.look(e.uuid, player == mc().player);
+        pl.hammershop.client.core.Cosmetics.Look look = Hammer.look(e.uuid, ReplayFigures.me(player));
         if (look == null) return null;
         boolean air = player.isFallFlying() || (!grounded(player) && !player.isInWater() && !player.isPassenger());
         float partial = Math.max(0, Math.min(1, ticks - player.tickCount));
         double dx = player.getX() - player.xo;
         double dz = player.getZ() - player.zo;
         e.motion.advance(ticks, air, player.isCrouching(), Math.sqrt(dx * dx + dz * dz), player.getViewYRot(partial), player.yo + (player.getY() - player.yo) * partial);
-        return new Worn(look, e.motion, e.uuid, player == mc().player);
+        return new Worn(look, e.motion, e.uuid, ReplayFigures.me(player));
     }
 
     // ───────────── pets ─────────────
@@ -1198,6 +1317,9 @@ public final class FabricPlatform implements Platform, Game {
         return spawningTrail;
     }
 
+    /** When the emotes' tunes were last looked at (ms). */
+    private static long tunedAt;
+
     /** Every tick: the Hammer+ trails of the players around who are walking ({@link pl.hammershop.client.core.Trails}). */
     private static void trails() {
         Minecraft mc = mc();
@@ -1205,7 +1327,10 @@ public final class FabricPlatform implements Platform, Game {
         if (level == null || !ready || trailsFailed) return;
         try {
             long time = level.getGameTime();
-            long now = System.currentTimeMillis();
+            long now = System.currentTimeMillis(), before = now - tunedAt > 500 ? now - 50 : tunedAt;
+            tunedAt = now;
+            int playing = 0;
+            float loud = pl.hammershop.client.module.Modules.emotes == null ? 0 : pl.hammershop.client.module.Modules.emotes.music();
             net.minecraft.world.phys.Vec3 eye = camera() == null ? null : cameraPosition();
             for (net.minecraft.client.player.AbstractClientPlayer player : level.players()) {
                 if (player.isInvisible() || player.isSpectator() || player.isSleeping() || !player.isAlive()) continue;
@@ -1219,17 +1344,19 @@ public final class FabricPlatform implements Platform, Game {
                 if (!pl.hammershop.client.core.FarLook.plain(pl.hammershop.client.core.FarLook.at(farAway(player), player == mc.player))) forgeSpecks(player, look, time);
                 // the particles of an emote (notes from a guitar, confetti over a cheer …) – for everybody who plays one
                 pl.hammershop.client.core.Emotes.Playing emote = emoteOf(player);
+                // its tune: one's own a little louder than the others', and never a whole crowd at once
+                if (emote != null && loud > 0 && playing++ < 6) pl.hammershop.client.core.EmoteTunes.play(emote.id(), emote.seconds(before), emote.seconds(now), emote.role(), loud * (player == mc.player ? 0.75f : 0.55f), player.getX(), player.getY(), player.getZ());
                 if (emote != null && emote.duo()) {
                     // a duo's: from the body turned to the partner, the shared ones half-way between the two
-                    net.minecraft.client.player.AbstractClientPlayer partner = partnerOf(player, emote);
                     float yaw = player.yBodyRot;
                     double apart = 0;
-                    if (partner != null) {
-                        double dx = partner.getX() - player.getX(), dz = partner.getZ() - player.getZ();
+                    if (othersOf(player, emote)) {
+                        double dx = OTHERS_AT[0] - player.getX(), dz = OTHERS_AT[1] - player.getZ();
                         apart = Math.sqrt(dx * dx + dz * dz);
                         if (apart > 1e-3) yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
+                        if (emote.crew() != null) apart *= 2; // (to the middle of the group, and as far again)
                     }
-                    pl.hammershop.client.core.EmoteEffects.tick(emote.id(), emote.seconds(now), emote.role(), player.getX(), player.getY(), player.getZ(), yaw, apart, TRAIL_RANDOM, SPAWN);
+                    pl.hammershop.client.core.EmoteEffects.tick(emote.id(), emote.seconds(now), emote.role(), emote.count(), player.getX(), player.getY(), player.getZ(), yaw, apart, TRAIL_RANDOM, SPAWN);
                 } else if (emote != null) {
                     pl.hammershop.client.core.EmoteEffects.tick(emote.id(), emote.seconds(now), player.getX(), player.getY(), player.getZ(), player.yBodyRot, TRAIL_RANDOM, SPAWN);
                 }
@@ -1403,7 +1530,7 @@ public final class FabricPlatform implements Platform, Game {
     /** Dissolving mobs only this near the camera (blocks, squared). */
     private static final double FX_RANGE_SQ = 32 * 32;
 
-    private static String entityType(net.minecraft.world.entity.Entity e) {
+    static String entityType(net.minecraft.world.entity.Entity e) {
         return net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).getPath();
     }
 
@@ -1477,7 +1604,11 @@ public final class FabricPlatform implements Platform, Game {
             "entity.arrow.hit_player", "block.glass.break", "block.anvil.land", "entity.player.attack.crit", "entity.enderman.teleport",
             "entity.firework_rocket.large_blast", "entity.player.levelup",
             "entity.illusioner.mirror_move", "entity.firework_rocket.launch", "entity.firework_rocket.twinkle", "entity.generic.explode",
-            "item.firecharge.use", "block.fire.extinguish", "entity.player.attack.sweep", "block.beacon.activate"};
+            "item.firecharge.use", "block.fire.extinguish", "entity.player.attack.sweep", "block.beacon.activate",
+            // the note blocks (FxHub.Sounds.NOTES, in the order of EmoteTunes)
+            "block.note_block.harp", "block.note_block.bass", "block.note_block.snare", "block.note_block.hat", "block.note_block.basedrum", "block.note_block.bell", "block.note_block.flute", "block.note_block.chime",
+            "block.note_block.guitar", "block.note_block.xylophone", "block.note_block.iron_xylophone", "block.note_block.cow_bell", "block.note_block.didgeridoo", "block.note_block.bit", "block.note_block.banjo", "block.note_block.pling"
+    };
     private static final net.minecraft.sounds.SoundEvent[] FX_SOUNDS = new net.minecraft.sounds.SoundEvent[FX_SOUND_IDS.length];
 
     /** A built-in sound of the game for an effect, played only for the player at that place. */
@@ -1774,7 +1905,7 @@ public final class FabricPlatform implements Platform, Game {
      * the website too, a moment later) – the pose, the prop and the particles all go by this.
      */
     public static pl.hammershop.client.core.Emotes.Playing emoteOf(net.minecraft.client.player.AbstractClientPlayer player) {
-        if (!ready || emoteFailed || player == null) return null;
+        if (!ready || emoteFailed || player == null || ReplayFigures.figure(player)) return null; // (an emote of now has no place in a replay)
         boolean self = player == mc().player;
         if (!self && Math.abs(player.getX() - player.xo) + Math.abs(player.getZ() - player.zo) > 0.06) return null;
         return pl.hammershop.client.core.Emotes.of(self ? null : entry(player).uuid, self);
@@ -1787,7 +1918,7 @@ public final class FabricPlatform implements Platform, Game {
      */
     public static void emotePose(net.minecraft.client.model.HumanoidModel<?> model, int entityId, float limb, float speed, net.minecraft.client.model.HumanoidModel.ArmPose right, net.minecraft.client.model.HumanoidModel.ArmPose left) {
         var level = mc().level;
-        if (level != null && level.getEntity(entityId) instanceof net.minecraft.client.player.AbstractClientPlayer player) emotePose(model, player, limb, speed, right, left);
+        if (level != null && ReplayFigures.byId(level, entityId) instanceof net.minecraft.client.player.AbstractClientPlayer player) emotePose(model, player, limb, speed, right, left);
     }
 
     public static void emotePose(net.minecraft.client.model.HumanoidModel<?> model, net.minecraft.client.player.AbstractClientPlayer player, float limb, float speed, net.minecraft.client.model.HumanoidModel.ArmPose right, net.minecraft.client.model.HumanoidModel.ArmPose left) {
@@ -1834,17 +1965,53 @@ public final class FabricPlatform implements Platform, Game {
      * never moves or turns.
      */
     private static void faceThePartner(net.minecraft.client.player.AbstractClientPlayer player, pl.hammershop.client.core.Emotes.Playing emote) {
-        net.minecraft.client.player.AbstractClientPlayer partner = partnerOf(player, emote);
         int step = pl.hammershop.client.core.Emotes.STEP;
-        if (partner == null) {
+        if (!othersOf(player, emote)) {
             EMOTE[pl.hammershop.client.core.Emotes.FACE] = 0;
             EMOTE[step] = 0;
             return;
         }
-        double dx = partner.getX() - player.getX(), dz = partner.getZ() - player.getZ();
-        EMOTE[pl.hammershop.client.core.Emotes.FACE] = pl.hammershop.client.core.Duo.face(player.yBodyRot, player.getX(), player.getZ(), partner.getX(), partner.getZ());
+        double dx = OTHERS_AT[0] - player.getX(), dz = OTHERS_AT[1] - player.getZ();
+        EMOTE[pl.hammershop.client.core.Emotes.FACE] = pl.hammershop.client.core.Duo.face(player.yBodyRot, player.getX(), player.getZ(), OTHERS_AT[0], OTHERS_AT[1]);
         float s = Float.isNaN(EMOTE[step]) ? 0 : EMOTE[step];
-        EMOTE[step] = s * pl.hammershop.client.core.Duo.reach(emote.id(), Math.sqrt(dx * dx + dz * dz));
+        EMOTE[step] = s * pl.hammershop.client.core.Duo.reach(emote.id(), Math.sqrt(dx * dx + dz * dz), emote.count());
+    }
+
+    /** How far the drawn body of somebody in an emote played together is turned to the others at this moment (radians). */
+    static float groupTurn(net.minecraft.client.player.AbstractClientPlayer player, pl.hammershop.client.core.Emotes.Playing emote) {
+        if (!othersOf(player, emote)) return 0;
+        return pl.hammershop.client.core.Duo.face(player.yBodyRot, player.getX(), player.getZ(), OTHERS_AT[0], OTHERS_AT[1])
+                * pl.hammershop.client.core.Emotes.weight(emote.id(), emote.seconds(System.currentTimeMillis()));
+    }
+
+    /** Everybody who plays an emote in this frame, for the light shows (ShowRenderer). `partial`: how far between two ticks this frame is. */
+    static void emoteShows(ClientLevel level, net.minecraft.world.phys.Vec3 eye, float partial) {
+        pl.hammershop.client.core.EmoteShow.begin();
+        if (!ready || emoteFailed || !pl.hammershop.client.core.EmoteShow.on()) return;
+        long now = System.currentTimeMillis();
+        for (net.minecraft.client.player.AbstractClientPlayer player : level.players()) {
+            if (player.isInvisible() || player.isSpectator() || player.isSleeping() || !player.isAlive()) continue;
+            pl.hammershop.client.core.Emotes.Playing emote = emoteOf(player);
+            if (emote == null) continue;
+            double x = player.xo + (player.getX() - player.xo) * partial, y = player.yo + (player.getY() - player.yo) * partial, z = player.zo + (player.getZ() - player.zo) * partial;
+            float yaw = player.yBodyRotO + (player.yBodyRot - player.yBodyRotO) * partial;
+            double ahead = 0;
+            if (emote.duo() && othersOf(player, emote)) {
+                double dx = OTHERS_AT[0] - x, dz = OTHERS_AT[1] - z;
+                ahead = Math.sqrt(dx * dx + dz * dz);
+                if (ahead > 1e-3) yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
+                if (emote.crew() == null) ahead /= 2; // (half-way to the partner)
+            }
+            double away = Math.sqrt(eye.distanceToSqr(x, y + 1, z));
+            pl.hammershop.client.core.EmoteShow.add(emote.id(), emote.seconds(now), emote.role(), emote.count(), (float) Math.min(4, ahead), x, y, z, yaw, player.getId(), away);
+        }
+    }
+
+    /** The light somebody who plays an emote is drawn in ({@link pl.hammershop.client.core.EmoteShow#lit}, EmoteLightMixin). */
+    public static int stageLight(net.minecraft.world.entity.Entity entity, int packed) {
+        if (!ready || emoteFailed || !(entity instanceof net.minecraft.client.player.AbstractClientPlayer player)) return packed;
+        pl.hammershop.client.core.Emotes.Playing emote = emoteOf(player);
+        return emote == null ? packed : pl.hammershop.client.core.EmoteShow.lit(packed, emote.id(), emote.seconds(System.currentTimeMillis()));
     }
 
     /** A score stands under the names now (the scoreboard's „below name” place): the name itself is a line higher then. */
@@ -1861,10 +2028,39 @@ public final class FabricPlatform implements Platform, Game {
         return entry(player).uuid;
     }
 
+    private static final double[] OTHERS_AT = new double[2];
+
+    /** Where an emote played together looks (x, z in OTHERS_AT): the partner of a pair, the middle of a crew. false: nobody of them is here. */
+    private static boolean othersOf(net.minecraft.client.player.AbstractClientPlayer player, pl.hammershop.client.core.Emotes.Playing emote) {
+        if (emote == null) return false;
+        if (emote.crew() == null) {
+            net.minecraft.client.player.AbstractClientPlayer p = partnerOf(player, emote);
+            if (p == null) return false;
+            OTHERS_AT[0] = p.getX();
+            OTHERS_AT[1] = p.getZ();
+            return true;
+        }
+        var level = mc().level;
+        if (level == null) return false;
+        double x = 0, z = 0;
+        int n = 0;
+        for (net.minecraft.client.player.AbstractClientPlayer p : level.players()) {
+            if (p.isSpectator() || !emote.crew().contains(p == mc().player ? INSTANCE.playerUuid() : entry(p).uuid)) continue;
+            x += p.getX();
+            z += p.getZ();
+            n++;
+        }
+        if (n < 2) return false;
+        OTHERS_AT[0] = x / n;
+        OTHERS_AT[1] = z / n;
+        double dx = OTHERS_AT[0] - player.getX(), dz = OTHERS_AT[1] - player.getZ();
+        return dx * dx + dz * dz < 64; // (one of them left: the others do not reach across the map)
+    }
+
     /** The player a duo emote is played with, when drawn now (yourself included – it may be you), or null. */
     private static net.minecraft.client.player.AbstractClientPlayer partnerOf(net.minecraft.client.player.AbstractClientPlayer player, pl.hammershop.client.core.Emotes.Playing emote) {
         var level = mc().level;
-        if (level == null || emote == null || !emote.duo()) return null;
+        if (level == null || emote == null || emote.with() == null) return null;
         for (net.minecraft.client.player.AbstractClientPlayer p : level.players()) {
             if (p == player || p.isSpectator()) continue;
             String id = p == mc().player ? INSTANCE.playerUuid() : entry(p).uuid;
@@ -1894,7 +2090,7 @@ public final class FabricPlatform implements Platform, Game {
      * words for it, so that arm stays the game's.
      */
     private static void movePose(net.minecraft.client.model.HumanoidModel<?> m, net.minecraft.client.player.AbstractClientPlayer p, float limb, float speed, net.minecraft.client.model.HumanoidModel.ArmPose right, net.minecraft.client.model.HumanoidModel.ArmPose left, boolean emote) {
-        boolean self = p == mc().player;
+        boolean self = ReplayFigures.me(p);
         String who = self ? INSTANCE.playerUuid() : entry(p).uuid;
         pl.hammershop.client.core.Movers.Seen s = SEEN;
         s.limb = limb;
@@ -1902,6 +2098,8 @@ public final class FabricPlatform implements Platform, Game {
         s.bodyYaw = p.yBodyRot;
         s.sprinting = p.isSprinting();
         s.grounded = grounded(p);
+        s.rise = (float) (p.getY() - p.yo);
+        s.floats = p.isInWater() || abilities(p).flying;
         s.hurt = p.hurtTime > 0;
         s.upright = !emote && p.getPose() == net.minecraft.world.entity.Pose.STANDING && p.getSwimAmount(1) <= 0 && !p.isPassenger() && !p.onClimbable()
             && !p.isFallFlying() && !p.isAutoSpinAttack() && !p.isSpectator() && p.deathTime <= 0;
@@ -2060,8 +2258,65 @@ public final class FabricPlatform implements Platform, Game {
         ((ChatAccessor) chat).hammerRefreshTrimmed();
     }
 
+    private static long anvilDrawn;
+
+    /** The open anvil is drawn: our plate beside it (its window is 176 wide). */
+    public static void anvilOverlay(GuiGraphicsExtractor g, int left) {
+        if (!ok()) return;
+        Minecraft mc = mc();
+        GFX.begin(g);
+        try {
+            Hammer.renderAnvil(GFX, left, left + 176, mouseX(mc), mouseY(mc));
+        } finally {
+            GFX.end();
+        }
+        anvilDrawn = System.nanoTime();
+    }
+
+    @Override
+    public pl.hammershop.client.core.Replay.Stage replayStage() {
+        return ReplayFigures.INSTANCE;
+    }
+
+    @Override
+    public Object screenNow() {
+        return screen() instanceof BridgeScreen ? null : screen();
+    }
+
+    @Override
+    public void showAgain(Object screen) {
+        setScreen((Screen) screen);
+    }
+
+    @Override
+    public java.util.List<Enchanted> enchantedItems() {
+        return EnchantTips.items(player());
+    }
+
+    @Override
+    public boolean enchantFits(Object stack, String id) {
+        return EnchantTips.fits(stack, id);
+    }
+
+    static boolean running() {
+        return ready;
+    }
+
+    static boolean shiftHeld() {
+        return physicalDown(InputConstants.KEY_LSHIFT) || physicalDown(InputConstants.KEY_RSHIFT);
+    }
+
     /** A left click while the pause menu (with our buttons) is showing; true = one of our buttons took it. */
     public static boolean pauseClick() {
+        if (ready && screen() instanceof net.minecraft.client.gui.screens.DeathScreen death) {
+            if (!Hammer.canReplay() || !pl.hammershop.client.screens.DialogScreen.replayClicked(mouseX(mc()), mouseY(mc()))) return false;
+            INSTANCE.clickSound();
+            Hammer.open(new pl.hammershop.client.screens.ReplayScreen(death));
+            return true;
+        }
+        if (ready && screen() instanceof net.minecraft.client.gui.screens.inventory.AnvilScreen) {
+            return System.nanoTime() - anvilDrawn < 500_000_000L && Hammer.anvilClick(mouseX(mc()), mouseY(mc()));
+        }
         if (ready && screen() instanceof net.minecraft.client.gui.screens.ChatScreen) {
             if (System.nanoTime() - chatTabsDrawn > 500_000_000L) return false;
             Minecraft mc = mc();
@@ -2442,6 +2697,23 @@ public final class FabricPlatform implements Platform, Game {
         out[0] = hit.getLocation().x;
         out[1] = hit.getLocation().y;
         out[2] = hit.getLocation().z;
+        return true;
+    }
+
+    @Override
+    public boolean aimedBlock(int[] out, double reach) {
+        LocalPlayer me = player();
+        if (me == null || mc().level == null) return false;
+        net.minecraft.world.phys.Vec3 eye = me.getEyePosition(1.0F), way = me.getViewVector(1.0F);
+        BlockHitResult hit = mc().level.clip(new net.minecraft.world.level.ClipContext(eye, eye.add(way.x * reach, way.y * reach, way.z * reach),
+            net.minecraft.world.level.ClipContext.Block.OUTLINE, net.minecraft.world.level.ClipContext.Fluid.NONE, me));
+        if (hit.getType() != HitResult.Type.BLOCK) return false;
+        out[0] = hit.getBlockPos().getX();
+        out[1] = hit.getBlockPos().getY();
+        out[2] = hit.getBlockPos().getZ();
+        out[3] = hit.getDirection().getStepX();
+        out[4] = hit.getDirection().getStepY();
+        out[5] = hit.getDirection().getStepZ();
         return true;
     }
 

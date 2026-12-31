@@ -88,15 +88,19 @@ const DEFAULT_KEYS = Object.freeze([
   'aura/magiccircle', 'aura/stars', 'aura/planets', 'aura/bubble', 'aura/lanterns', 'aura/firering', 'aura/energyrings', 'aura/stormcloud', 'aura/heartaura',
   'aura/blizzard', 'aura/butterflies', 'aura/musicaura',
   'aura/spiritdragon', 'aura/swordstorm', 'aura/lotus',
+  'elytra/elytra_dragon', 'elytra/elytra_angel', 'elytra/elytra_hussar', 'elytra/elytra_butterfly', 'elytra/elytra_galaxy', 'elytra/elytra_fire', 'elytra/elytra_ice', 'elytra/elytra_neon', 'elytra/elytra_mech', 'elytra/elytra_sakura',
+  'boat/boat_drakkar', 'boat/boat_duck', 'boat/boat_flamingo', 'boat/boat_shark', 'boat/boat_gondola', 'boat/boat_pirate', 'boat/boat_rocket', 'boat/boat_icedragon',
+  'horse/horse_knight', 'horse/horse_dragon', 'horse/horse_pegasus', 'horse/horse_royal', 'horse/horse_neon', 'horse/horse_travel', 'horse/horse_winter', 'horse/horse_sakura',
   'emote/wave', 'emote/dance', 'emote/clap', 'emote/cheer', 'emote/bow', 'emote/facepalm', 'emote/point', 'emote/dab', 'emote/floss', 'emote/robot', 'emote/guitar',
-  'emote/zombie', 'emote/salute', 'emote/tpose', 'emote/laugh', 'emote/cry', 'emote/kick', 'emote/think', 'emote/boxing', 'emote/jacks', 'emote/chicken', 'emote/backflip', 'emote/breakdance', 'emote/hero', 'emote/meditate', 'emote/dj', 'emote/rich', 'emote/trophy', 'emote/boom', 'emote/magic', 'emote/hug',
-  'emote/duodance',
+  'emote/zombie', 'emote/salute', 'emote/tpose', 'emote/laugh', 'emote/cry', 'emote/kick', 'emote/think', 'emote/boxing', 'emote/jacks', 'emote/chicken', 'emote/backflip', 'emote/breakdance', 'emote/hero', 'emote/meditate', 'emote/dj', 'emote/rich', 'emote/trophy', 'emote/boom', 'emote/magic', 'emote/trumpet', 'emote/drums', 'emote/hug',
+  'emote/duodance', 'emote/teamwave', 'emote/teamdance', 'emote/teamband', 'emote/teamcamp',
   'sword/sword_hammer', 'sword/sword_fire', 'sword/sword_ice', 'sword/sword_neon', 'sword/sword_emerald', 'sword/sword_cosmic', 'sword/sword_vampire', 'sword/sword_sakura', 'sword/sword_dragon', 'sword/sword_bone',
   'pickaxe/pickaxe_hammer', 'pickaxe/pickaxe_fire', 'pickaxe/pickaxe_ice', 'pickaxe/pickaxe_neon', 'pickaxe/pickaxe_emerald', 'pickaxe/pickaxe_cosmic', 'pickaxe/pickaxe_vampire', 'pickaxe/pickaxe_sakura', 'pickaxe/pickaxe_dragon', 'pickaxe/pickaxe_bone',
   'bow/bow_hammer', 'bow/bow_fire', 'bow/bow_ice', 'bow/bow_neon', 'bow/bow_emerald', 'bow/bow_cosmic', 'bow/bow_vampire', 'bow/bow_sakura', 'bow/bow_dragon', 'bow/bow_bone',
   'shield/shield_hammer', 'shield/shield_fire', 'shield/shield_ice', 'shield/shield_neon', 'shield/shield_emerald', 'shield/shield_cosmic', 'shield/shield_vampire', 'shield/shield_sakura', 'shield/shield_dragon', 'shield/shield_bone',
   'axe/axe_hammer', 'axe/axe_fire', 'axe/axe_ice', 'axe/axe_neon', 'axe/axe_emerald', 'axe/axe_cosmic', 'axe/axe_vampire', 'axe/axe_sakura', 'axe/axe_dragon', 'axe/axe_bone',
   'trident/trident_hammer', 'trident/trident_fire', 'trident/trident_ice', 'trident/trident_neon', 'trident/trident_emerald', 'trident/trident_cosmic', 'trident/trident_vampire', 'trident/trident_sakura', 'trident/trident_dragon', 'trident/trident_bone',
+  'rod/rod_hammer', 'rod/rod_fire', 'rod/rod_ice', 'rod/rod_neon', 'rod/rod_emerald', 'rod/rod_cosmic', 'rod/rod_vampire', 'rod/rod_sakura', 'rod/rod_dragon', 'rod/rod_bone',
   'entrance/entrance_lightning', 'entrance/entrance_portal', 'entrance/entrance_fireworks', 'entrance/entrance_confetti', 'entrance/entrance_hammerfall',
   'entrance/entrance_meteor', 'entrance/entrance_smoke', 'entrance/entrance_beam', 'entrance/entrance_blossom', 'entrance/entrance_iceburst',
   'entrance/entrance_firepillar', 'entrance/entrance_glitch',
@@ -128,7 +132,7 @@ const MAX_PERCENT = 90;
 /** The lists of the launcher's and the mod's `unlocked` shape, by the catalogue's kind. */
 const SHAPE = Object.freeze({
   cape: 'capes', wings: 'wings', halo: 'halo', hat: 'hat', pet: 'pet', trail: 'trail', emote: 'emotes', sky: 'skies', sword: 'sword', pickaxe: 'pickaxe', bow: 'bow',
-  shield: 'shield', axe: 'axe', trident: 'trident', title: 'title', entrance: 'entrance', walk: 'walk', pose: 'pose', spray: 'spray',
+  shield: 'shield', axe: 'axe', trident: 'trident', rod: 'rod', elytra: 'elytra', boat: 'boat', horse: 'horse', title: 'title', entrance: 'entrance', walk: 'walk', pose: 'pose', spray: 'spray',
   shirt: 'shirt', pants: 'pants', shoes: 'shoes', hands: 'hands', neck: 'neck', face: 'face', back: 'back', aura: 'aura',
 });
 
@@ -158,7 +162,7 @@ function percent() {
 
 /**
  * The set now in the `unlocked` shape of the launcher and Hammer Client: { capes, wings, halo, hat, pet, trail,
- * emotes, skies, sword, pickaxe, bow, shield, axe, trident, title, entrance, walk, pose, spray, shirt, pants, shoes, hands, neck,
+ * emotes, skies, sword, pickaxe, bow, shield, axe, trident, rod, elytra, boat, horse, title, entrance, walk, pose, spray, shirt, pants, shoes, hands, neck,
  * face, back, aura } – the keys given (the catalogue's) decide what can be in it.
  */
 function unlockedShape(keys) {

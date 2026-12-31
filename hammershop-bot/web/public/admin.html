@@ -60,7 +60,7 @@
       <div class="nav-sub" role="tablist" aria-label="Kody" data-of="kody" hidden><button role="tab" type="button" data-tab="kody">Rabaty i twórcy</button><button role="tab" type="button" data-tab="kody-przedmioty" data-in="kody">Przedmioty na kod</button><button role="tab" type="button" data-tab="kody-prezenty" data-in="kody">Kody-prezenty</button></div>
       <div class="nav-sub" role="tablist" aria-label="Gracze" data-of="gracze" hidden><button role="tab" type="button" data-tab="gracz" data-in="przedmioty">Sprawdź gracza</button><button role="tab" type="button" data-tab="daj" data-in="przedmioty">Daj graczom</button><button role="tab" type="button" data-tab="nastart" data-in="przedmioty">Prezent na start</button><button role="tab" type="button" data-tab="mlotki" data-in="sklep">Młotki graczy</button><button role="tab" type="button" data-tab="polecenia" data-in="plus">Zaproś znajomego</button></div><!--/launcher-->
       <div class="nav-sub" role="tablist" aria-label="Społeczność" data-of="spolecznosc" hidden><button role="tab" type="button" data-tab="spolecznosc">Galeria<span class="count" id="community-count" hidden></span></button><!--launcher--><button role="tab" type="button" data-tab="czat" data-in="spolecznosc">Zgłoszenia z czatu</button><!--/launcher--><button role="tab" type="button" data-tab="ranking" data-in="spolecznosc">Ranking FPS i blokady</button><!--launcher--><button role="tab" type="button" data-tab="konkursy">Konkurs na zrzut</button><button role="tab" type="button" data-tab="glosowanie">Głosowanie</button><!--/launcher--></div>
-      <div class="nav-sub" role="tablist" aria-label="Discord" data-of="discord" hidden><button role="tab" type="button" data-tab="ogloszenia">Ogłoszenia</button><!--launcher--><button role="tab" type="button" data-tab="giveaway" data-in="konkursy">Giveawaye</button><button role="tab" type="button" data-tab="partnerstwa">Partnerzy i streamerzy</button><button role="tab" type="button" data-tab="media">Media<span class="count" id="media-count" hidden></span></button><!--/launcher--></div>
+      <div class="nav-sub" role="tablist" aria-label="Discord" data-of="discord" hidden><button role="tab" type="button" data-tab="ogloszenia">Ogłoszenia</button><!--launcher--><button role="tab" type="button" data-tab="wydarzenia">Wydarzenia</button><button role="tab" type="button" data-tab="giveaway" data-in="konkursy">Giveawaye</button><button role="tab" type="button" data-tab="partnerstwa">Partnerzy i streamerzy</button><button role="tab" type="button" data-tab="media">Media<span class="count" id="media-count" hidden></span></button><!--/launcher--></div>
       <div class="nav-sub" role="tablist" aria-label="Wiadomości" data-of="wiadomosci" hidden><button role="tab" type="button" data-tab="wiadomosci">Wiadomości<span class="count" id="msg-count" hidden></span></button></div>
     </nav>
     <p class="card muted" id="nav-nothing" role="status" hidden>Ta zakładka jest tylko dla 👑 CEO i 🔱 Co-CEO – na Twoim koncie nic tu nie ma.</p>
@@ -729,6 +729,67 @@
     <!--/launcher-->
 
     <!--launcher-->
+    <!-- 📅 Wydarzenia: the random missions, the owner's own events, what was before (web/public/assets/admin-events.js) -->
+    <section class="tab" id="tab-wydarzenia" role="tabpanel" hidden>
+      <p class="notice warn" id="ev-waits" hidden></p>
+      <p class="notice small" id="ev-readonly" hidden>Wydarzenia ustawia tylko właściciel, bo rozdają młotki – tutaj zobaczysz, co trwa i co jest w planie. <b>Planu nie zdradzaj graczom</b> – misje są niespodzianką.</p>
+      <div class="card stack" id="ev-now-card">
+        <div class="row"><h2>Teraz trwa</h2><span class="muted small right" id="ev-week"></span></div>
+        <div class="list" id="ev-now"></div>
+      </div>
+      <div class="grid-2">
+        <form class="card fields" id="ev-settings" novalidate>
+          <div><h2>Losowe misje</h2><p class="muted small">Bot sam losuje dzień i godzinę (start między 14:00 a 19:00, koniec o 23:59). Gracz gra przez launcher, a nagroda przychodzi sama – raz na konto Minecraft. Najwyżej jedna misja dziennie, nigdy dwie naraz.</p></div>
+          <label class="check"><input type="checkbox" id="ev-on"> <b>Losowe misje są włączone</b></label>
+          <label>Ile w tygodniu<select id="ev-week-count"><option value="0">0 – żadnej</option><option value="1">1 misja</option><option value="2">2 misje</option><option value="3">3 misje</option><option value="4">4 misje</option><option value="5">5 misji</option><option value="6">6 misji</option><option value="7">7 – codziennie</option></select></label>
+          <div class="table-wrap"><table class="ev-plays"><thead><tr><th>Co może wypaść</th><th>Młotki</th><th>XP sezonu</th></tr></thead><tbody id="ev-plays">
+                <tr data-minutes="20"><td><label class="check"><input type="checkbox" data-f="on"> Zagraj 20 minut</label></td><td><input type="number" data-f="hammers" min="0" max="100" step="5" inputmode="numeric" aria-label="Młotki za 20 minut"></td><td><input type="number" data-f="xp" min="0" max="1000" step="50" inputmode="numeric" aria-label="XP sezonu za 20 minut"></td></tr>
+                <tr data-minutes="30"><td><label class="check"><input type="checkbox" data-f="on"> Zagraj 30 minut</label></td><td><input type="number" data-f="hammers" min="0" max="100" step="5" inputmode="numeric" aria-label="Młotki za 30 minut"></td><td><input type="number" data-f="xp" min="0" max="1000" step="50" inputmode="numeric" aria-label="XP sezonu za 30 minut"></td></tr>
+                <tr data-minutes="45"><td><label class="check"><input type="checkbox" data-f="on"> Zagraj 45 minut</label></td><td><input type="number" data-f="hammers" min="0" max="100" step="5" inputmode="numeric" aria-label="Młotki za 45 minut"></td><td><input type="number" data-f="xp" min="0" max="1000" step="50" inputmode="numeric" aria-label="XP sezonu za 45 minut"></td></tr>
+                <tr data-minutes="60"><td><label class="check"><input type="checkbox" data-f="on"> Zagraj 60 minut</label></td><td><input type="number" data-f="hammers" min="0" max="100" step="5" inputmode="numeric" aria-label="Młotki za 60 minut"></td><td><input type="number" data-f="xp" min="0" max="1000" step="50" inputmode="numeric" aria-label="XP sezonu za 60 minut"></td></tr>
+                <tr id="ev-double"><td><label class="check"><input type="checkbox" id="ev-double-on"> Podwójne XP sezonu</label></td><td colspan="2"><label class="ev-hours">przez <input type="number" id="ev-double-hours" min="1" max="5" step="1" inputmode="numeric"> godz. wieczorem</label></td></tr>
+          </tbody></table></div>
+          <span class="hint" id="ev-limits">Najwyżej 100 młotków za misję i 200 za wszystkie misje w jednym tygodniu – tego bot nie przekroczy. XP działa tylko, gdy trwa sezon. Zmiana losuje plan od nowa.</span>
+          <p class="notice bad small" id="ev-settings-error" role="alert" hidden></p>
+          <div class="row"><button class="btn primary" type="submit" id="ev-settings-save">Zapisz</button><button class="btn" type="button" id="ev-random">🎲 Zrób nową losową teraz</button></div>
+        </form>
+        <div class="card stack">
+          <h2>Wylosowany plan</h2>
+          <p class="muted small">Ten i następny tydzień. Widzi go tylko zespół – gracze dowiadują się w chwili startu.</p>
+          <div class="list" id="ev-plan"></div>
+        </div>
+      </div>
+      <div class="grid-2">
+        <form class="card fields" id="ev-form" novalidate>
+          <div><h2 id="ev-form-title">Twoje wydarzenie</h2><p class="muted small">Trafia na kanał <b>#📅 wydarzenia</b> i do kalendarza serwera Discord od razu, a w chwili startu bot wysyła kartę.</p></div>
+          <label>Nazwa<input type="text" id="ev-title" maxlength="60" placeholder="np. Turniej budowania" autocomplete="off"></label>
+          <label>Opis (opcjonalnie)<textarea id="ev-text" maxlength="300" rows="3" placeholder="np. Budujemy zimowy domek. Zrzuty wrzuć do galerii w launcherze."></textarea></label>
+          <div class="fields two">
+            <label>Początek<input type="datetime-local" id="ev-from" data-dt-future data-dt-quick></label>
+            <label>Koniec<input type="datetime-local" id="ev-until" data-dt-future></label>
+          </div>
+          <label class="check"><input type="checkbox" id="ev-task"> Z nagrodą za granie</label>
+          <div class="fields three" id="ev-task-box" hidden>
+            <label>Ile minut zagrać<input type="number" id="ev-minutes" min="10" max="240" step="5" value="30" inputmode="numeric"></label>
+            <label>Młotki<input type="number" id="ev-hammers" min="0" max="100" step="5" value="50" inputmode="numeric"></label>
+            <label>XP sezonu<input type="number" id="ev-xp" min="0" max="1000" step="50" value="0" inputmode="numeric"></label>
+          </div>
+          <label class="check"><input type="checkbox" id="ev-ping" checked> Ping roli <b>📅 Ping wydarzenia</b> na starcie</label>
+          <p class="notice bad small" id="ev-error" role="alert" hidden></p>
+          <div class="row"><button class="btn primary" type="submit" id="ev-save">Dodaj wydarzenie</button><button class="btn" type="button" id="ev-cancel" hidden>Anuluj edycję</button></div>
+        </form>
+        <div class="card stack">
+          <h2>Zaplanowane przez Ciebie</h2>
+          <div class="list" id="ev-coming"></div>
+        </div>
+      </div>
+      <div class="card stack">
+        <h2>Historia</h2>
+        <p class="muted small">Ile osób grało, ile zrobiło misję i ile młotków dostały razem.</p>
+        <div class="table-wrap"><table><thead><tr><th>Kiedy</th><th>Co</th><th>Grało</th><th>Zrobiło</th><th>Wypłacone</th></tr></thead><tbody id="ev-history"></tbody></table></div>
+      </div>
+    </section>
+
     <!-- 🗳️ Głosowanie: what comes next, chosen by the players on /glosowanie (web/public/assets/admin-votes.js) -->
     <section class="tab" id="tab-glosowanie" role="tabpanel" hidden>
       <div class="grid-2 wide-left">
@@ -1250,6 +1311,6 @@
 <div class="toast" id="toast" role="status" hidden></div>
 <script src="/assets/admin-dates.js"></script>
 <script src="/assets/admin.js"></script>
-<!--launcher--><script src="/assets/admin-offers.js"></script><script src="/assets/admin-media.js"></script><script src="/assets/admin-votes.js"></script><script src="/assets/admin-seasons.js"></script><script src="/assets/admin-limited.js"></script><script src="/assets/admin-things.js"></script><!--/launcher-->
+<!--launcher--><script src="/assets/admin-offers.js"></script><script src="/assets/admin-media.js"></script><script src="/assets/admin-votes.js"></script><script src="/assets/admin-seasons.js"></script><script src="/assets/admin-events.js"></script><script src="/assets/admin-limited.js"></script><script src="/assets/admin-things.js"></script><!--/launcher-->
 </body>
 </html>

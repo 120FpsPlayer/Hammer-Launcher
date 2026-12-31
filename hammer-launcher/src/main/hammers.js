@@ -62,13 +62,13 @@
  */
 
 const crypto = require('node:crypto');
-const { cleanPlusPercent, WARDROBE_SLOTS, ITEM_SKIN_SLOTS, STYLE_SLOTS } = require('./plusset');
+const { cleanPlusPercent, WARDROBE_SLOTS, TRAVEL_SLOTS, ITEM_SKIN_SLOTS, STYLE_SLOTS } = require('./plusset');
 const { cleanGain } = require('./season');
 
-const KINDS = ['cape', 'wings', 'halo', 'hat', 'pet', 'trail', 'emote', 'sky', ...ITEM_SKIN_SLOTS, ...STYLE_SLOTS, 'spray', ...WARDROBE_SLOTS, 'exclusive'];
+const KINDS = ['cape', 'wings', 'halo', 'hat', 'pet', 'trail', 'emote', 'sky', ...ITEM_SKIN_SLOTS, ...STYLE_SLOTS, 'spray', ...WARDROBE_SLOTS, ...TRAVEL_SLOTS, 'exclusive'];
 const TYPES = ['cape', 'skin', 'cosmetic', 'emote', 'sky'];
-const SLOTS = ['cape', 'wings', 'halo', 'hat', 'pet', 'trail', ...ITEM_SKIN_SLOTS, ...STYLE_SLOTS, 'spray', ...WARDROBE_SLOTS];
-const WHY = ['pack', 'daily', 'buy', 'gift', 'taken', 'creator', 'support', 'season', 'reforge', 'present'];
+const SLOTS = ['cape', 'wings', 'halo', 'hat', 'pet', 'trail', ...ITEM_SKIN_SLOTS, ...STYLE_SLOTS, 'spray', ...WARDROBE_SLOTS, ...TRAVEL_SLOTS];
+const WHY = ['pack', 'daily', 'buy', 'gift', 'taken', 'creator', 'support', 'season', 'reforge', 'present', 'event'];
 const PROMO_CODE = /^[A-Z0-9_-]{4,24}$/;
 const PACK = /^p\d{1,7}$/;
 const ID = /^[a-z0-9_-]{1,32}$/;
@@ -124,6 +124,7 @@ function cleanEntry(raw) {
     if (int(raw.giftPrice, 1e7) > price) entry.giftPrice = raw.giftPrice; // what it costs as a present: without the discount of one's own Hammer+
     if (raw.moving === true) entry.moving = true;
     if (raw.duo === true && raw.kind === 'emote') entry.duo = true;
+    if (raw.crew === true && raw.kind === 'emote') entry.crew = true;
     if (int(raw.season, 9999)) Object.assign(entry, { og: true, season: raw.season, seasonName: text(raw.seasonName, 40) });
     return entry;
   }
@@ -217,6 +218,18 @@ function cleanSupport(raw, ended = false) {
   return { code, creator: text(raw.creator, 40) || code, since, until, ...(why && { why }) };
 }
 
+/** „Lista życzeń”: { keys, hidden (from friends), cheaper [{ key, name, price, was }] } – null from a website that has none yet. */
+function cleanWishes(raw) {
+  if (!raw || typeof raw !== 'object' || !Array.isArray(raw.keys)) return null;
+  return { keys: raw.keys.filter((k) => typeof k === 'string' && KEY.test(k)).slice(0, 60), hidden: raw.hidden === true, cheaper: (Array.isArray(raw.cheaper) ? raw.cheaper : []).map(cleanWish).filter((w) => w?.was).slice(0, 60) };
+}
+function cleanWish(raw) {
+  const price = int(raw?.price, 1e7);
+  if (!price || typeof raw.key !== 'string' || !KEY.test(raw.key)) return null;
+  const was = int(raw.was, 1e7);
+  return { key: raw.key, name: text(raw.name, 60) || 'Przedmiot', price, ...(was > price && { was }) };
+}
+
 /** The website's whole answer, cleaned – null when it is not a shop state at all. */
 function cleanState(raw) {
   if (!raw || typeof raw !== 'object' || int(raw.hammers) == null || !Array.isArray(raw.catalogue)) return null;
@@ -248,6 +261,7 @@ function cleanState(raw) {
     supportPercent: int(raw.supportPercent, 100) ?? 0,
     supportDays: int(raw.supportDays, 365) ?? 0,
     support: cleanSupport(raw.support),
+    wishes: cleanWishes(raw.wishes),
     supportEnded: raw.support ? null : cleanSupport(raw.supportEnded, true),
     currency: /^[a-z]{3}$/.test(raw.currency ?? '') ? raw.currency : 'pln',
     time: int(raw.now, 1e14) || null, // the website's clock when it answered – keep() makes `skew` of it
@@ -328,7 +342,7 @@ const NO_SUCH = { pack: 'Nie ma już takiej paczki – odśwież Sklep.', plan: 
  * changed what the account holds (the running game's file is written again). onPlus(): the account's Hammer+ changed
  * on the website (a plan or an offer was paid) – the launcher asks for its code now.
  */
-function createHammers({ call, account, codeItems = null, pictureOf = async () => null, openUrl = async () => {}, emit = () => {}, onChange = () => {}, onPlus = () => {}, onXp = () => {}, now = () => Date.now() }) {
+function createHammers({ call, account, codeItems = null, pictureOf = async () => null, openUrl = async () => {}, emit = () => {}, onChange = () => {}, onPlus = () => {}, onXp = () => {}, onState = () => {}, now = () => Date.now() }) {
   const known = new Map(); // account id → the last state
   const pictures = new Map(); // picture path → data URL
 
@@ -380,6 +394,7 @@ function createHammers({ call, account, codeItems = null, pictureOf = async () =
     const state = { ...(await withPictures(rest)), skew: time ? time - got : 0, at: now(), account: { id: a.id, name: a.name ?? '' } };
     known.set(a.id, state);
     emit('hammers:update', state);
+    onState(state);
     return state;
   }
 
@@ -472,9 +487,28 @@ function createHammers({ call, account, codeItems = null, pictureOf = async () =
     const was = int(g.was, 1e7);
     return {
       key, name: text(g.name, 60), price, was: was > price ? was : null, balance: int(g.balance) ?? 0, left: int(g.left, 1000) ?? 0, text: int(g.text, 200) ?? 0,
-      friends: g.friends.slice(0, 500).map((f) => (f && MC.test(f.mc ?? '') && NICK.test(f.name ?? '') ? { mc: f.mc, name: f.name, status: ['playing', 'online'].includes(f.status) ? f.status : 'offline', has: f.has === true } : null)).filter(Boolean),
+      friends: g.friends.slice(0, 500).map((f) => (f && MC.test(f.mc ?? '') && NICK.test(f.name ?? '') ? { mc: f.mc, name: f.name, status: ['playing', 'online'].includes(f.status) ? f.status : 'offline', has: f.has === true, ...(f.wants === true && { wants: true }) } : null)).filter(Boolean),
       requestId: crypto.randomUUID(),
     };
+  }
+
+  /** „Lista życzeń”: a thing onto it or off it → the shop. */
+  async function wish(key, on) {
+    const a = who();
+    if (typeof key !== 'string' || !KEY.test(key)) throw new Error('Tej rzeczy nie ma już w sklepie – odśwież Sklep.');
+    return keep(a, (await call('POST', '/shop/wish', { key, on: on === true }))?.shop);
+  }
+  /** Friends may see the list, or not. */
+  async function wishesHidden(hidden) {
+    const a = who();
+    return keep(a, (await call('POST', '/shop/wish', { hidden: hidden === true }))?.shop);
+  }
+  /** What a friend wishes for → { name, hidden, things [{ key, name, price, was? }] }. */
+  async function wishesOf(mc) {
+    who();
+    if (!MC.test(mc ?? '')) throw new Error('Wybierz znajomego.');
+    const w = (await call('GET', `/shop/wish?of=${mc}`))?.wishes;
+    return { name: text(w?.name, 16), hidden: w?.hidden === true, things: (Array.isArray(w?.things) ? w.things : []).map(cleanWish).filter(Boolean).slice(0, 60) };
   }
 
   /** Gives it: { key, to, text, price (seen), requestId } → { given { id, key, name, to { mc, name }, price, support?, season? }, shop }. */
@@ -607,7 +641,7 @@ function createHammers({ call, account, codeItems = null, pictureOf = async () =
     return { promo };
   }
 
-  return { state, refresh, buy, giftOffer, gift, claim, promo, checkout, subscription, code, support, stopSupport };
+  return { state, refresh, buy, giftOffer, gift, wish, wishesHidden, wishesOf, claim, promo, checkout, subscription, code, support, stopSupport };
 }
 
 module.exports = { createHammers, cleanState, cleanEntry, cleanPromo, cleanCode, cleanSupport, checkoutUrl, cleanOffer, cleanPlan, cleanSub, cleanEdition, payTarget, KINDS };

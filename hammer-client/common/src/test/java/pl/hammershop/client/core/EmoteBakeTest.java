@@ -85,6 +85,7 @@ class EmoteBakeTest {
         JsonObject emotes = data(bake()).getAsJsonObject("emotes");
         List<String> all = new ArrayList<>(Emotes.IDS);
         all.addAll(Emotes.DUO);
+        all.addAll(Emotes.CREW);
         all.addAll(Emotes.SEASON);
         assertEquals(all.size(), emotes.entrySet().size());
         float[] stand = new float[EmoteRig.SIZE];
@@ -96,7 +97,7 @@ class EmoteBakeTest {
             assertEquals(0, Emotes.length(id) * FPS % 1000, id + ": a whole number of frames");
             int frames = Emotes.length(id) * FPS / 1000 + 1;
             JsonArray rigs = e.getAsJsonArray("rigs");
-            assertEquals(Emotes.duo(id) ? 2 : 1, rigs.size(), id);
+            assertEquals(Emotes.crew(id) ? 3 : Emotes.duo(id) ? 2 : 1, rigs.size(), id);
             for (JsonElement r : rigs) {
                 int[][] f = frames(r.getAsJsonObject());
                 assertEquals(frames, f.length, id + ": frames");
@@ -113,6 +114,34 @@ class EmoteBakeTest {
 
     // ───────────── baking ─────────────
 
+    private static String hits(BandEmotes.Hit[] hits) {
+        StringBuilder all = new StringBuilder("[");
+        for (BandEmotes.Hit q : hits) {
+            float[] at = BandEmotes.DRUMS[q.drum()];
+            all.append(all.length() > 1 ? "," : "").append(String.format(Locale.ROOT, "[%.3f,%.1f,%.1f,%.1f,%d]", q.t(), at[0], at[1], at[2], q.drum()));
+        }
+        return all.append(']').toString();
+    }
+
+    /** What each figure holds and from when to when: ,"props":[["guitar",0.12,3.88],null] – left out when nobody holds anything. */
+    private static void props(StringBuilder out, String id, int figures) {
+        StringBuilder all = new StringBuilder();
+        boolean any = false;
+        for (int role = 0; role < figures; role++) {
+            Cosmetics.Item item = EmoteEffects.propItem(id, role, null);
+            int from = -1, to = -1;
+            for (int i = 0; i <= Emotes.length(id) / 10; i++) {
+                if (!EmoteEffects.holding(id, i / 100f)) continue;
+                if (from < 0) from = i;
+                to = i;
+            }
+            boolean holds = item != null && from >= 0;
+            any |= holds;
+            all.append(role > 0 ? "," : "").append(holds ? String.format(Locale.ROOT, "[\"%s/%s\",%.2f,%.2f]", item.slot, item.id, from / 100f, to / 100f) : "null");
+        }
+        if (any) out.append(",\"props\":[").append(all).append(']');
+    }
+
     /** The whole file as the launcher keeps it. */
     static String bake() {
         StringBuilder out = new StringBuilder(400_000);
@@ -120,23 +149,35 @@ class EmoteBakeTest {
         out.append("{\"v\":1,\"fps\":").append(FPS).append(",\"pos\":").append(POS).append(",\"rot\":").append(ROT).append(",\n\"emotes\":{\n");
         List<String> all = new ArrayList<>(Emotes.IDS);
         all.addAll(Emotes.DUO);
+        all.addAll(Emotes.CREW);
         all.addAll(Emotes.SEASON);
         Map<String, int[][][]> baked = new java.util.LinkedHashMap<>();
         for (int n = 0; n < all.size(); n++) {
             String id = all.get(n);
             boolean duo = Emotes.duo(id);
-            double apart = Duo.contact(id) + ROOM;
-            int[][][] rigs = new int[duo ? 2 : 1][][];
-            for (int role = 0; role < rigs.length; role++) rigs[role] = sample(id, role, duo ? Duo.reach(id, apart) : 0);
+            boolean crew = Emotes.crew(id); // three in a circle: `apart` is how far from its middle each of them stands
+            double apart = crew ? Duo.circle(id, 3) + ROOM / 2 : Duo.contact(id) + ROOM;
+            int[][][] rigs = new int[crew ? 3 : duo ? 2 : 1][][];
+            for (int role = 0; role < rigs.length; role++) rigs[role] = sample(id, role, crew ? Duo.reach(id, apart, 3) : duo ? Duo.reach(id, apart) : 0);
             baked.put(id, rigs);
             out.append('"').append(id).append("\":{\"ms\":").append(Emotes.length(id)).append(",\"still\":").append(Float.toString(Emotes.still(id)));
-            if (duo) out.append(",\"duo\":true,\"apart\":").append(String.format(Locale.ROOT, "%.2f", apart * 16));
+            if (duo || crew) out.append(crew ? ",\"crew\":true,\"apart\":" : ",\"duo\":true,\"apart\":").append(String.format(Locale.ROOT, "%.2f", apart * 16));
+            props(out, id, rigs.length);
             out.append(",\"rigs\":[");
             for (int role = 0; role < rigs.length; role++) {
                 if (role > 0) out.append(",\n");
                 rig(out, rigs[role]);
             }
             out.append("]}").append(n + 1 < all.size() ? ",\n" : "\n");
+        }
+        // what the drummers strike: when, where (model pixels), which drum – their lights stand there (EmoteScenes)
+        out.append("},\n\"hits\":{\"drums\":").append(hits(BandEmotes.DRUM_HITS)).append(",\n\"teamband\":").append(hits(BandEmotes.BAND_HITS));
+        // the tunes: [when, which note block, how high, how loud], everybody's part together
+        out.append("},\n\"tunes\":{\n");
+        for (int n = 0; n < all.size(); n++) {
+            StringBuilder notes = new StringBuilder();
+            for (EmoteTunes.Note q : EmoteTunes.of(all.get(n))) notes.append(notes.length() > 0 ? "," : "").append(String.format(Locale.ROOT, "[%.3f,%d,%d,%.2f]", q.t(), q.instrument(), q.pitch(), q.volume()));
+            out.append('"').append(all.get(n)).append("\":[").append(notes).append(n + 1 < all.size() ? "],\n" : "]\n");
         }
         out.append("},\n\"marks\":[");
         for (int part = 0; part < 6; part++) {
@@ -275,7 +316,7 @@ class EmoteBakeTest {
             JsonObject x = a.getAsJsonObject(id);
             JsonObject y = entry.getValue().getAsJsonObject();
             if (x == null) return id + " is missing";
-            for (String key : new String[] {"ms", "still", "duo", "apart"}) {
+            for (String key : new String[] {"ms", "still", "duo", "crew", "apart"}) {
                 if (y.has(key) != x.has(key) || (y.has(key) && !y.get(key).equals(x.get(key)))) return id + ": " + key;
             }
             JsonArray xr = x.getAsJsonArray("rigs");

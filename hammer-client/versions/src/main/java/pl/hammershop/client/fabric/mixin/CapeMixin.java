@@ -28,5 +28,17 @@ public abstract class CapeMixin {
         net.minecraft.resources.Identifier cape = FabricPlatform.capeTexture((AbstractClientPlayer) (Object) this);
         if (cape != null) cir.setReturnValue(cape);
     }
+
+    // … and the elytra two questions: is there a picture of the player's own, and which. A look of the elytra answers both.
+    @Inject(method = "isElytraLoaded", at = @At("RETURN"), cancellable = true)
+    private void hammer$ownElytra(CallbackInfoReturnable<Boolean> cir) {
+        if (!cir.getReturnValueZ() && FabricPlatform.elytraTexture((AbstractClientPlayer) (Object) this) != null) cir.setReturnValue(true);
+    }
+
+    @Inject(method = "getElytraTextureLocation", at = @At("RETURN"), cancellable = true)
+    private void hammer$elytra(CallbackInfoReturnable<net.minecraft.resources.Identifier> cir) {
+        net.minecraft.resources.Identifier elytra = FabricPlatform.elytraTexture((AbstractClientPlayer) (Object) this);
+        if (elytra != null) cir.setReturnValue(elytra);
+    }
     //#endif
 }

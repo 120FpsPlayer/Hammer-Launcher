@@ -6,7 +6,8 @@
     {"id": "bow", "name": "Łuk", "nameEn": "Bow", "parent": "minecraft:item/bow"},
     {"id": "shield", "name": "Tarcza", "nameEn": "Shield", "feminine": true, "model": "shield"},
     {"id": "axe", "name": "Siekiera", "nameEn": "Axe", "feminine": true, "parent": "minecraft:item/handheld"},
-    {"id": "trident", "name": "Trójząb", "nameEn": "Trident", "model": "trident"}
+    {"id": "trident", "name": "Trójząb", "nameEn": "Trident", "model": "trident"},
+    {"id": "rod", "name": "Wędka", "nameEn": "Fishing rod", "feminine": true, "parent": "minecraft:item/handheld_rod"}
   ],
   "bow": {
     "idle": [

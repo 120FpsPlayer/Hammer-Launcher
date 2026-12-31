@@ -70,6 +70,7 @@
     // the pages that are a tab of another place
     for (const id of ['mods', 'worlds', 'gallery', 'host']) list.push({ kind: 'page', id: `page:${id}`, icon: HS.views[id].icon, title: HS.views[id].title, words: PAGE_WORDS[id] ?? '', run: () => HS.go(id) });
     const inside = (id, parent, ic, title, words, run) => list.push({ kind: 'page', id: `page:${id}`, icon: ic, title, sub: HS.views[parent].title, words, run });
+    inside('clips', 'gallery', 'video', 'Klipy', 'klip film montaz montuj tiktok shorts przytnij napisy muzyka zwolnione tempo edytor filmu', () => HS.openClips());
     inside('plus', 'shop', 'crown', 'Hammer+', 'hammer plus premium', () => HS.go('plus'));
     inside('season', 'shop', 'fire', 'Sezon', 'sezon battle pass poziomy nagrody zlota sciezka karnet', () => HS.go('season'));
     inside('shop-catalog', 'shop', 'store', 'Cały katalog', 'katalog wszystkie rzeczy polki sklep', () => HS.shopUi.openCatalog());
@@ -127,6 +128,7 @@
     if (i && !playing && !i.pending) add('play', 'play', 'Graj', 'start uruchom play', () => HS.play(i.id), i.name);
     add('optimize-all', 'magic', 'Zoptymalizuj wszystko', 'fps boost optymalizacja wiecej fps wydajnosc', optimizeAll);
     add('new-instance', 'plus', 'Nowa instancja', 'utworz dodaj instancje wersja', () => HS.editInstance());
+    add('net-test', 'wifi', 'Test internetu', 'lag laguje lagi ping wifi wi-fi internet lacze router predkosc speedtest cofa packet loss', () => HS.netTestUi.open());
     add('fps-test', 'heartbeat', 'Test FPS', 'benchmark sprawdz fps', () => HS.openBenchmark(i?.id));
     add('code-shop', 'key', 'Wklej kod Hammer+ albo na młotki', 'mam kod hammer+ mlotki prezent giveaway', () => (HS.shopUi.openPacks(), afterPage('money', '.sm-mycode-card input')));
     add('code-item', 'gift', 'Wklej kod na przedmiot', 'mam kod peleryna skorka przedmiot giveaway', () => HS.skinUi.open('codes'));
@@ -134,6 +136,7 @@
     add('invite', 'invite', 'Mam zaproszenie', 'wklej link zaproszenie serwer znajomy', () => HS.inviteUi.pasteDialog());
     add('import-launcher', 'import', 'Importuj z innego launchera', 'lunar client dawn feather badlion labymod curseforge prism multimc modrinth atlauncher gdlauncher przenies', () => HS.importerUi.open());
     add('updates', 'refresh', 'Sprawdź aktualizacje modów', 'aktualizuj mody update', () => HS.openUpdates(i?.id));
+    if (i && i.loader !== 'vanilla') add('modscan', 'file-check', 'Skanuj mody', 'skaner modow wirus bezpieczenstwo podmieniony nieznany sprawdz mody antywirus zlosliwy', () => HS.modScanUi.open(i), i.name);
     if (i) {
       add('bring', 'arrow-right-in', 'Przenieś światy z innego klienta', 'lunar client dawn feather badlion labymod minecraft swiaty ustawienia serwery import', () => HS.bringUi.open(i), i.name);
       add('quick', 'sliders', 'Szybkie ustawienia gry', 'fov glosnosc czulosc klawisze opcje', () => HS.gameOptionsUi.open(i), i.name);

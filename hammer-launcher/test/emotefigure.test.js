@@ -64,13 +64,15 @@ test('the baked emotes cover every emote the launcher shows, for its whole lengt
   const sold = keys(/const EMOTES = \{([\s\S]*?)\n {2}\};/.exec(shop)[1]);
   const free = keys(/const FREE_EMOTES = \{([^}]*)\}/.exec(skin)[1]);
   const duo = [.../const DUO_EMOTES = new Set\(\[([^\]]*)\]\)/.exec(shop)[1].matchAll(/'(\w+)'/g)].map((m) => m[1]);
-  assert.ok(sold.length >= 23 && free.length === 4 && duo.length === 3, 'the lists were read');
-  const all = new Set([...sold, ...free, ...duo]);
+  const crew = [.../const CREW_EMOTES = new Set\(\[([^\]]*)\]\)/.exec(shop)[1].matchAll(/'(\w+)'/g)].map((m) => m[1]);
+  assert.ok(sold.length >= 23 && free.length === 5 && duo.length === 3 && crew.length === 5, 'the lists were read');
+  const all = new Set([...sold, ...free, ...duo, ...crew]);
   assert.deepEqual([...all].filter((id) => !RIGS.emotes[id]), [], 'every emote of the Sklep and of Skórka is baked');
   assert.deepEqual(Object.keys(RIGS.emotes).filter((id) => !all.has(id)), [], 'and nothing the launcher does not show');
   for (const [id, e] of Object.entries(RIGS.emotes)) {
     assert.equal(Boolean(e.duo), duo.includes(id), `${id}: played by two`);
-    assert.equal(e.rigs.length, e.duo ? 2 : 1, `${id}: figures`);
+    assert.equal(Boolean(e.crew), crew.includes(id), `${id}: played by a crew`);
+    assert.equal(e.rigs.length, e.crew ? 3 : e.duo ? 2 : 1, `${id}: figures`);
     if (e.duo) assert.ok(e.apart > 16 && e.apart < 40, `${id}: how far apart the two stand`);
     assert.ok(e.still > 0 && e.still < e.ms / 1000, `${id}: the telling moment`);
     for (const rig of e.rigs) {
@@ -125,13 +127,43 @@ test('the walks and the poses: every one the wardrobe has is baked and goes roun
   assert.ok(fs.statSync(path.join(ROOT, 'src', 'renderer', 'assets', 'emotes', 'moves.js')).size < 400 * 1024, 'well under 400 KB');
 });
 
+test('the light shows are the game\'s own, of today, and every emote has one – and what is held has its model and pictures', () => {
+  const tool = path.join(ROOT, '..', 'hammer-client', 'tools', 'scenes2js.js');
+  if (fs.existsSync(tool)) {
+    const { translate, OUT } = require(tool);
+    assert.equal(fs.readFileSync(OUT, 'utf8'), translate(), 'run: node hammer-client/tools/scenes2js.js');
+  }
+  const scenes = read('src', 'renderer', 'assets', 'emotes', 'scenes.js');
+  for (const id of Object.keys(RIGS.emotes)) assert.ok(scenes.includes(`case '${id}':`), `${id}: a show of its own`);
+  const window = {};
+  new Function('window', read('src', 'renderer', 'assets', 'emotes', 'props.js'))(window);
+  const props = window.HS_EMOTE_PROPS;
+  let held = 0;
+  for (const [id, e] of Object.entries(RIGS.emotes)) {
+    for (const one of e.props ?? []) {
+      if (!one) continue;
+      held += 1;
+      const item = props.items[one[0]];
+      assert.ok(item, `${id}: ${one[0]} – run: node scripts/gen-figure.js`);
+      for (let n = 0; n < (item.n ?? 1); n += 1) assert.ok(props.pics[`${item.f ?? one[0].split('/')[1]}${n ? `_f${n}` : ''}`], `${id}: picture ${n} of ${one[0]}`);
+      assert.ok(one[1] >= 0 && one[1] < one[2] && one[2] <= e.ms / 1000, `${id}: from when to when`);
+    }
+  }
+  assert.ok(held >= 14, `${held} things are held`);
+  // the tunes: on the note block's two octaves, inside their emote; only the two that make a noise of their own are without
+  for (const [id, notes] of Object.entries(RIGS.tunes)) {
+    assert.equal(notes.length === 0, ['boom', 's1forging'].includes(id), id);
+    for (const [t, which, pitch, loud] of notes) assert.ok(t >= 0 && t < RIGS.emotes[id].ms / 1000 && which >= 0 && which < 16 && pitch >= 0 && pitch <= 25 && loud > 0 && loud <= 1, id);
+  }
+});
+
 test('rigs.js says where it comes from and how to write it again', () => {
   const head = read('src', 'renderer', 'assets', 'emotes', 'rigs.js').slice(0, 600);
   assert.match(head, /EmoteBakeTest\.java/);
   assert.match(head, /HAMMER_BAKE_EMOTES=1 \.\/gradlew :common:cleanTest :common:test --tests '\*EmoteBakeTest\*'/);
   const source = path.join(ROOT, '..', 'hammer-client', 'common', 'src', 'test', 'java', 'pl', 'hammershop', 'client', 'core', 'EmoteBakeTest.java');
   if (fs.existsSync(source)) assert.match(fs.readFileSync(source, 'utf8'), /assets", "emotes", "rigs\.js"/);
-  assert.ok(fs.statSync(path.join(ROOT, 'src', 'renderer', 'assets', 'emotes', 'rigs.js')).size < 400 * 1024, 'well under 400 KB');
+  assert.ok(fs.statSync(path.join(ROOT, 'src', 'renderer', 'assets', 'emotes', 'rigs.js')).size < 900 * 1024, 'well under 900 KB (three figures for each crew emote, and the tunes)');
 });
 
 test('Hammer Bot\'s skin is what scripts/gen-hammerbot.js draws', () => {
@@ -243,6 +275,19 @@ ui('Sklep → an emote\'s window: the player\'s skin plays it, moving, and closi
     await openEmote('dance');
     await page.locator('.shop-stage.live .emote-canvas').waitFor();
     await until(() => window.HS.emoteFigure.debug().looping && window.HS.emoteFigure.debug().context);
+  });
+});
+
+ui('a crew emote shows three: the player and two Hammer Bots in a circle', async () => {
+  await withLauncher({}, async ({ page, until, openEmote, look }) => {
+    await openEmote('teamdance');
+    await page.locator('.shop-stage.live .emote-stage .emote-canvas').waitFor();
+    assert.deepEqual(await page.locator('.shop-stage.live .emote-name').allTextContents(), ['Ty i Twoja ekipa']);
+    assert.match(await page.locator('.shop-stage.live .emote-who').textContent(), /dwa Hammer Boty/);
+    assert.equal((await page.locator('.shop-stage.live > .duo-mark').textContent()).trim(), 'w ekipie');
+    await until(() => window.HS.emoteFigure.debug().painted[0] > 3);
+    assert.ok((await look('.shop-stage .emote-canvas')).painted > 5000);
+    if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
   });
 });
 
