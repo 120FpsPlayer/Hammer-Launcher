@@ -4,9 +4,10 @@
 // (--fast: 6 pictures a second at 1×, to look at)
 const path = require('node:path'); const fs = require('node:fs');
 const FAST = process.argv.includes('--fast'); const WIDE = process.argv.includes('--wide'); // --wide: 60 pictures of Graj for the monitor in the 3D room
-process.env.REC_SIZE = WIDE ? '1600x900x1' : FAST ? '1040x1849x1' : '1040x1849x1.5'; process.env.REC_FPS = WIDE ? '30' : FAST ? '10' : '60';
+const SIDE = process.argv.includes('--side'); // --side: a window that lies (the wings do not go behind the panel); the film cuts the figure out
+process.env.REC_SIZE = WIDE ? '1600x900x1' : SIDE ? `1600x900x${FAST ? 1 : 2}` : FAST ? '1040x1849x1' : '1040x1849x1.5'; process.env.REC_FPS = WIDE ? '30' : FAST ? '10' : '60';
 const T = require('../../hammershop-bot/tools/record-launcher-clips.js'); const { mock, PAGE } = require(path.join(T.LAUNCHER, 'scripts', 'preview.js'));
-const W = 1040, H = 1849; const thing = (k) => `.wd-panel [data-thing="${k}"]`;
+const [W, H] = SIDE ? [1600, 900] : [1040, 1849]; const thing = (k) => `.wd-panel [data-thing="${k}"]`;
 const HERO = { wings: 'dragon', shirt: 'streetjacket', pants: 'streetcargo', shoes: 'highkicks', hat: 'headphones', pet: 'fox' };
 const S1 = { wings: 's1phoenix', shirt: 's1apron', pants: 's1smith', shoes: 's1magma', hands: 's1lava', hat: 's1smith', pet: 's1phoenix', neck: 's1amulet' };
 const go = (page, id) => page.evaluate((x) => HS.go(x), id);
@@ -18,6 +19,8 @@ const TAKES = {
   /** Szafa: four pairs of wings, one after the other, on his own figure. */
   wings: { page: 'skin', wears: HERO, async before(page, r) { await page.locator('.wd-tab[data-tab="extras"]').click(); await page.locator('.wd-place[data-slot="wings"]').click(); await r.settle(600); await r.place(W * 0.62, H * 0.3); },
     async run(page, r) { for (const k of ['wings/angel', 'wings/phoenix', 'wings/galaxy', 'wings/dragon']) { await r.click(thing(k), { seconds: 0.18 }); await r.wait(0.24); } } },
+  /** The same in a lying window (--side), where the whole width of the wings is seen beside the panel. */
+  spread: { page: 'skin', wears: HERO, async before(page, r) { await TAKES.wings.before(page, r); await r.place(W * 0.7, H * 0.5); }, run: (page, r) => TAKES.wings.run(page, r) },
   /** Kreator peleryny: ready designs, a shape dragged across the cape. */
   cape: { page: 'skin', wears: HERO, async before(page, r) { await page.locator('.wd-tab[data-tab="capes"]').click(); await r.settle(400); await page.locator('.wd-panel', { hasText: 'Kreator' }).locator('text=Kreator').first().click(); await r.settle(900); await page.locator('.cdz-tab[data-tab="ready"]').click(); await r.settle(500); await r.place(W * 0.6, H * 0.55); },
     async run(page, r) { const t = page.locator('[data-ready]'); for (const n of [3, 7, 1]) { await r.click(t.nth(n), { seconds: 0.2 }); await r.wait(0.3); } await r.wait(0.3); } },

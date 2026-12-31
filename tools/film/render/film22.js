@@ -29,7 +29,12 @@ const GAME = 'contrast(1.05) saturate(1.16)';
 /** The game (its window is 2040 rows high: the hotbar stays outside). */
 const game = async (ctx, clip, i, o = {}) => put(ctx, await pic(clip, i), { y0: 34, cut: 86, look: GAME, ...o });
 /** The room: n = picture of the shot (from 1). */
-const room = async (ctx, shot, n, o = {}) => put(ctx, await pic(`3d-${shot}`, n - 1), { look: 'contrast(1.04) saturate(1.06)', ...o });
+/** Blender names a picture after its frame, and these shots do not start at 1. */
+const FIRST = { power: 5, sit: 9, scroll: 7, click: 6, dive: 7 };
+const room = async (ctx, shot, n, o = {}) => {
+  const clip = `3d-${shot}`, a = FIRST[shot] ?? 1, has = COUNTS[clip] ?? 0; if (!has) MISSING.add(clip);
+  put(ctx, has ? await E.img(`/takes/clips/${clip}/${pad4(clamp(Math.round(n), a, a + has - 1))}.jpg`) : null, { look: 'contrast(1.04) saturate(1.06)', ...o });
+};
 const app = async (ctx, take, i, o = {}) => put(ctx, await pic(`l-${take}`, i), o);
 const back = (t, s = 1.7) => 1 + (s + 1) * (t - 1) ** 3 + s * (t - 1) ** 2;
 
@@ -40,14 +45,26 @@ function shade(ctx, top = 0.55, bottom = 0.6, h1 = 620, h2 = 900, tint = '14,7,3
   let g = ctx.createLinearGradient(0, 0, 0, h1); g.addColorStop(0, `rgba(${tint},${top})`); g.addColorStop(1, `rgba(${tint},0)`); ctx.fillStyle = g; ctx.fillRect(0, 0, W, h1);
   g = ctx.createLinearGradient(0, H - h2, 0, H); g.addColorStop(0, `rgba(${tint},0)`); g.addColorStop(1, `rgba(${tint},${bottom})`); ctx.fillStyle = g; ctx.fillRect(0, H - h2, W, h2);
 }
+/** The Szafa in its lying window, the figure cut out with the whole width of its wings; above and below a blurred copy of the same picture. */
+function spread(ctx, im, g) {
+  const c = im.width / 1600, k = 1.02 + 0.05 * prog(g, 0, 72), w = 660 / k, x = 442 - w / 2, y0 = 74, h = 826, H1 = (h * W) / 660, Y = 296;
+  ctx.save(); ctx.filter = 'blur(44px) brightness(.62) saturate(1.2)'; ctx.drawImage(im, 190 * c, 60 * c, 460 * c, 818 * c, -80, -80, W + 160, H + 160); ctx.restore();
+  const cv = spread.cv ??= new OffscreenCanvas(W, H), q = cv.getContext('2d'); q.globalCompositeOperation = 'source-over'; q.clearRect(0, 0, W, H); q.imageSmoothingQuality = 'high'; q.drawImage(im, x * c, (y0 + (h - h / k) * 0.55) * c, w * c, (h / k) * c, 0, Y, W, H1);
+  const m = q.createLinearGradient(0, Y, 0, Y + H1); m.addColorStop(0, 'rgba(0,0,0,0)'); m.addColorStop(0.1, '#000'); m.addColorStop(0.93, '#000'); m.addColorStop(1, 'rgba(0,0,0,0)'); q.globalCompositeOperation = 'destination-in'; q.fillStyle = m; q.fillRect(0, 0, W, H);
+  ctx.save(); ctx.filter = 'contrast(1.05) saturate(1.08)'; ctx.drawImage(cv, 0, 0); ctx.restore();
+}
 /** What he says, a few words at a time; the word he is at is gold. */
 function captions(ctx, f) {
-  for (const [k, f0] of Object.entries(VOICE)) {
-    const len = (MOUTH[k]?.sec ?? 1.2) * 60; if (f < f0 - 2 || f > f0 + len + 10) continue;
+  // Never over his mouth; and never beside big letters that say the same (the advert's name, the last sign).
+  if ((f >= T.ad2 && f < T.test) || f >= VOICE.link + 58) return;
+  const y = (f >= T.face && f < T.click) || (f >= T.kurde && f < T.wings) || (f >= T.wow && f < T.turn) ? 336 : f >= T.feed && f < T.ad ? 1010 : f >= T.wings && f < T.cape ? 1500 : f >= T.cape && f < T.season ? 1300 : 1172;
+  const said = Object.entries(VOICE).filter(([, f0]) => f >= f0 - 1).slice(-1); // one line at a time: the next one takes the place of the last
+  for (const [k, f0] of said) {
+    const len = (MOUTH[k]?.sec ?? 1.2) * 60; if (f > f0 + len + 10) continue;
     const words = WORDS[k].split(' '), w = words.map((x) => x.replace(/[^\p{L}]/gu, '').length + (/[…!?,]/.test(x) ? 2.4 : 1.1)), all = w.reduce((a, b) => a + b, 0); let acc = 0; const at = w.map((x) => { const a = acc; acc += x; return f0 + (a / all) * len; });
     let cur = 0; at.forEach((a, i) => { if (f >= a) cur = i; });
     const groups = []; let g = []; words.forEach((x, i) => { g.push(i); const n = g.reduce((a, j) => a + words[j].length, 0); if (/[!?…]$/.test(x) || n > 13 || (words[i + 1] && n + words[i + 1].length > 17)) { groups.push(g); g = []; } }); if (g.length) groups.push(g);
-    const G = groups.find((x) => x.includes(cur)); const t0 = at[G[0]], pop = f < t0 + 7 ? back(prog(f, t0 - 1, t0 + 7), 2.2) : 1, out = 1 - prog(f, f0 + len + 4, f0 + len + 10), y = 1172;
+    const G = groups.find((x) => x.includes(cur)); const t0 = at[G[0]], pop = f < t0 + 7 ? back(prog(f, t0 - 1, t0 + 7), 2.2) : 1, out = 1 - prog(f, f0 + len + 4, f0 + len + 10);
     ctx.save(); ctx.globalAlpha = out; ctx.translate(W / 2, y); ctx.scale(pop, pop); ctx.font = '900 92px Montserrat'; ctx.textBaseline = 'alphabetic'; ctx.lineJoin = 'round'; const gap = 26; let ws = G.map((i) => ctx.measureText(words[i].toUpperCase()).width), tot = ws.reduce((a, b) => a + b, 0) + gap * (G.length - 1); const s = Math.min(1, 800 / tot); ctx.scale(s, s); let x = -tot / 2;
     G.forEach((i, n) => { const word = words[i].toUpperCase(), on = i === cur, k2 = on ? 1 + 0.07 * hit(f, at[i], 4) : 1; ctx.save(); ctx.translate(x + ws[n] / 2, 0); ctx.scale(k2, k2); ctx.textAlign = 'center'; ctx.lineWidth = 22; ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.strokeText(word, 0, 7); ctx.strokeStyle = '#0d0805'; ctx.strokeText(word, 0, 0); ctx.fillStyle = on ? GOLD : WHITE; ctx.fillText(word, 0, 0); ctx.restore(); x += ws[n] + gap; });
     ctx.restore();
@@ -109,16 +126,21 @@ async function profile(ctx, f, press) {
 
 // ───────────────────────────── the film ─────────────────────────────
 async function coverPic(ctx, k = 1) {
-  await room(ctx, 'wow', 14, { z: 1.06, cy: 0.45 }); shade(ctx, 0.55, 0.85, 700, 1000);
-  E.type(ctx, 'KLIKNĄŁEM', W / 2, 1010, { size: 170, maxWidth: 860, fill: F_WHITE, stroke: INK, lineWidth: 30, skew: -0.08, scale: k }); E.type(ctx, 'W REKLAMĘ…', W / 2, 1172, { size: 170, maxWidth: 860, fill: F_GOLD, stroke: INK, lineWidth: 30, skew: -0.08, scale: k }); ctx.save(); ctx.fillStyle = ORANGE; ctx.shadowColor = ORANGE; ctx.shadowBlur = 30; ctx.fillRect(W / 2 - 260, 1210, 520, 11); ctx.restore();
+  // The picture stands lower than in the film (the wall above it is its own top, mirrored), so the letters fit over his head and the whole face is seen.
+  const im = await E.img('/takes/clips/3d-wow/0014.jpg'), D = 236; ctx.save(); ctx.filter = 'contrast(1.05) saturate(1.1)'; ctx.drawImage(im, 0, D, W, H); ctx.translate(0, 2 * D); ctx.scale(1, -1); ctx.drawImage(im, 0, D, W, H); ctx.restore();
+  shade(ctx, 0.5, 0.5, 760, 360);
+  E.type(ctx, 'KLIKNĄŁEM', W / 2, 452, { size: 176, maxWidth: 880, fill: F_WHITE, stroke: INK, lineWidth: 30, skew: -0.08, scale: k }); E.type(ctx, 'W REKLAMĘ…', W / 2, 622, { size: 176, maxWidth: 880, fill: F_GOLD, stroke: INK, lineWidth: 30, skew: -0.08, scale: k }); ctx.save(); ctx.fillStyle = ORANGE; ctx.shadowColor = ORANGE; ctx.shadowBlur = 30; ctx.fillRect(W / 2 - 260, 664, 520, 11); ctx.restore();
 }
 const ON = [T.wings, T.cape, T.season, T.reforge, T.fps, T.graj, T.menu, T.panel, T.kuznia, T.tnt, T.enter, T.dance, T.fly];
 async function draw(ctx, f, post) {
   const half = (a, first = 1) => first + Math.floor((f - a) / 2);           // the room's picture at this frame
+  // The room is rendered with its own light: the finishing glow only on the dark shots, else the face burns out.
+  const GLOW = [[0, 0.03], [T.cover, 0.16], [T.sit, 0.2], [T.scroll, 0.05], [T.feed, null], [T.face, 0.03], [T.ad2, null], [T.test, 0.03], [T.prof, null], [T.dive, 0.08], [T.home, null], [T.kurde, 0.03], [T.wings, 0.06], [T.cape, null], [T.wow, 0.03], [T.end, null]];
+  const glow = GLOW.filter(([a]) => a <= f).pop()[1]; if (glow !== null) post.bloom = glow;
   if (f < T.cover) { await coverPic(ctx, 1 + 0.02 * f); post.zoom = 1 + 0.012 * f; if (f > 6) { post.glitch = 0.5; post.split = 14; } return; }
   if (f < T.sit) { await room(ctx, 'power', half(T.cover, 5)); post.flash = 0.12 * hit(f, T.cover, 3); post.zoom += 0.05 * hit(f, 16, 6); }
-  else if (f < T.scroll) { await room(ctx, 'sit', half(T.sit, 9)); post.zoom += 0.03 * hit(f, T.sit + 22, 6); }
-  else if (f < T.feed) { await room(ctx, 'scroll', half(T.scroll, 7)); const o = prog(f, T.feed - 8, T.feed); post.radial = 0.05 * o; post.zoom += 0.25 * ease.inCubic(o); }
+  else if (f < T.scroll) { await room(ctx, 'sit', half(T.sit, 9), { look: 'brightness(1.45) contrast(1.06) saturate(1.05)' }); post.zoom += 0.03 * hit(f, T.sit + 22, 6); }
+  else if (f < T.feed) { await room(ctx, 'scroll', half(T.scroll, 7), { look: `brightness(${lerp(1.14, 0.9, prog(f, T.scroll + 26, T.scroll + 62)).toFixed(3)}) contrast(1.03) saturate(1.05)` }); const o = prog(f, T.feed - 8, T.feed); post.radial = 0.05 * o; post.zoom += 0.25 * ease.inCubic(o); }
   else if (f < T.face || (f >= T.ad2 && f < T.test) || (f >= T.prof && f < T.prof + 20)) {
     if (f < T.ad) post.bloom = 0.06; const LIST = ['a', 'b', 'c', 'ad'], SW = [T.feed + 26, T.feed + 50, T.ad - 20]; page(ctx); let pos = 0; SW.forEach((s) => { pos += ease.outCubic(prog(f, s, s + 13)); }); const g = f - (T.ad - 10), full = f < T.face ? ease.inOutCubic(prog(f, T.ad + 30, T.ad + 48)) : f < T.test ? 1 : 1 - ease.outCubic(prog(f, T.prof, T.prof + 9));
     for (let i = 0; i < 4; i++) await card(ctx, LIST[i], (i - pos) * (COL.h + 40), i === 3 ? Math.max(0, g) : f - T.feed); icons(ctx, LIST[Math.min(3, Math.round(pos))], f, 1 - full);
@@ -142,8 +164,8 @@ async function draw(ctx, f, post) {
   else if (f < T.home) { await room(ctx, 'dive', half(T.dive, 7)); post.flash = 0.5 * hit(f, T.dive, 4); post.flashColor = '#ffb45a'; const o = prog(f, T.home - 14, T.home); post.zoom += 0.5 * ease.inCubic(o); post.radial = 0.07 * o; post.shift = [2 * noise(f * 0.9, 3) * o * 6, 2 * noise(f * 0.9, 5) * o * 6]; }
   else if (f < T.kurde) { const g = f - T.home; await app(ctx, 'home', g + 4, { z: 1.4 - 0.22 * ease.outCubic(prog(g, 0, 40)), cx: 0.25, cy: 0.7 }); drop(post, f, T.home); E.sparks(ctx, f, T.home, 540, 1000, { n: 120, power: 2, life: 44 }); }
   else if (f < T.wings) await room(ctx, 'kurde', half(T.kurde));
-  else if (f < T.cape) { const g = f - T.wings; await app(ctx, 'wings', 8 + g * 1.55, { z: 1.5 - 0.1 * prog(g, 0, 72), cx: 0.06, cy: 0.5 }); shade(ctx, 0.6, 0.5, 560, 700); title(ctx, 'SKRZYDŁA', f, T.wings, T.cape, { tag: 'Hammer+ / Sklep' }); for (let i = 0; i < 3; i++) post.zoom += 0.02 * hit(f, T.wings + i * B, 5); }
-  else if (f < T.season) { const g = f - T.cape; await app(ctx, 'cape', 13 + g * 1.5, { z: 1.5 - 0.06 * prog(g, 0, 72), cx: 0.74, cy: 0.3 }); shade(ctx, 0.6, 0.5, 520, 700); title(ctx, 'WŁASNA PELERYNA', f, T.cape, T.season, { tag: 'Hammer+ / Sklep' }); }
+  else if (f < T.cape) { const g = f - T.wings, im = await pic('l-spread', 6 + g * 1.55); await spread(ctx, im, g); title(ctx, 'SKRZYDŁA', f, T.wings, T.cape, { tag: 'Hammer+ / Sklep' }); for (let i = 0; i < 3; i++) post.zoom += 0.02 * hit(f, T.wings + i * B, 5); }
+  else if (f < T.season) { const g = f - T.cape; await app(ctx, 'cape', 13 + g * 1.5, { z: 1.5 - 0.06 * prog(g, 0, 72), cx: 0.74, cy: 0.15 }); shade(ctx, 0.6, 0.5, 520, 700); title(ctx, 'WŁASNA PELERYNA', f, T.cape, T.season, { tag: 'Hammer+ / Sklep' }); }
   else if (f < T.reforge) { const g = f - T.season; await app(ctx, 'season', g + 6, { z: 1.12 + 0.06 * prog(g, 0, 48), cy: 0.42 }); shade(ctx, 0.75, 0.4, 560, 500); title(ctx, 'NOWY SEZON', f, T.season, T.reforge, { sub: 'co miesiąc' }); }
   else if (f < T.fps) { const g = f - T.reforge; await app(ctx, 'forge', 26 + g * 2, { z: 1.18, cy: 0.42 }); shade(ctx, 0.7, 0.5, 560, 700); title(ctx, 'PRZEKUWANIE', f, T.reforge, T.fps, { sub: 'kolor, blask i napis po Twojemu' }); }
   else if (f < T.graj) { const g = f - T.fps; await app(ctx, 'fps', 26 + g * 1.4, { z: 1.2, cy: 0.3 }); shade(ctx, 0.7, 0.5, 560, 700); title(ctx, 'WIĘCEJ FPS', f, T.fps, T.graj, { sub: 'jednym kliknięciem' }); }
@@ -159,7 +181,7 @@ async function draw(ctx, f, post) {
   else if (f < T.fly) { const g = f - T.dance; await game(ctx, "dance", 72 + g * 1.5, { z: 1.08 }); shade(ctx, 0.35, 0.35, 560, 500); title(ctx, 'EMOTKI', f, T.dance, T.fly, { tag: 'Hammer+ / Sklep' }); }
   else if (f < T.wow) { const g = f - T.fly; await game(ctx, 'fly', 20 + g * 1.4, { z: 1.08 }); }
   else if (f < T.turn) await room(ctx, 'wow', half(T.wow));
-  else if (f < T.end) { await room(ctx, 'turn', half(T.turn)); const l = VOICE.link + 58; if (f >= l) { const g = f - l, y = 1420 + 26 * Math.abs(Math.sin(g * 0.16)); E.slam(ctx, 'LINK W BIO', 470, 1370, f, l, { size: 92, maxWidth: 620, fill: F_GOLD, stroke: INK, lineWidth: 18, skew: -0.08 }); ctx.save(); ctx.translate(470, y); ctx.fillStyle = GOLD; ctx.strokeStyle = INK; ctx.lineWidth = 12; ctx.lineJoin = 'round'; ctx.beginPath(); ctx.moveTo(-60, 0); ctx.lineTo(60, 0); ctx.lineTo(0, 62); ctx.closePath(); ctx.stroke(); ctx.fill(); ctx.restore(); } }
+  else if (f < T.end) { await room(ctx, 'turn', half(T.turn)); const l = VOICE.link + 58; if (f >= l) { const g = f - l, y = 1262 + 26 * Math.abs(Math.sin(g * 0.16)); E.slam(ctx, 'LINK W BIO', W / 2, 1206, f, l, { size: 132, maxWidth: 800, fill: F_GOLD, stroke: INK, lineWidth: 24, skew: -0.08 }); ctx.save(); ctx.translate(W / 2, y); ctx.fillStyle = GOLD; ctx.strokeStyle = INK; ctx.lineWidth = 12; ctx.lineJoin = 'round'; ctx.beginPath(); ctx.moveTo(-60, 0); ctx.lineTo(60, 0); ctx.lineTo(0, 62); ctx.closePath(); ctx.stroke(); ctx.fill(); ctx.restore(); } }
   else {                                                             // the end card
     const g = f - T.end, L = ['sky_ringworld', 's1back', 'sky_blackhole', 'fly'], k = Math.floor(g / B) % 4; await game(ctx, L[k], 10 + (g % B), { z: 1.12, look: 'brightness(.5) saturate(1.2)' }); shade(ctx, 0.5, 0.75, 900, 1000); E.embers(ctx, f, { n: 60, alpha: 0.9 }); const e = ease.outBack(prog(g, 0, 14), 1.4);
     E.setHammer({ pos: E.px(540, 560 + (1 - e) * -900 + 12 * Math.sin(g * 0.07), 60), rot: [10, 28 + 20 * Math.sin(g * 0.05), 34], voxel: 30, heat: 0.02 + 0.5 * hit(g, 12, 6), alpha: 1, pivot: 5, rim: 0.16, deep: 1 }); solid(ctx); E.setHammer({ pos: E.px(0, 0), alpha: 0 }); E.sparks(ctx, g, 12, 540, 760, { n: 90, power: 1.4, life: 44 });

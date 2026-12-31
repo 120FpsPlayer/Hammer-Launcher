@@ -1131,6 +1131,8 @@ story/voice.py lines.py  the boy's lines: Supertonic 3 (Polish, its own ready vo
 story/speak.py           → work/story/voice/<id>.wav (6 % higher) + mouth.json (how far the mouth is open on every picture – shots.py talk())
 story/ui.js site.js screens.py   the boring clips, this repository's own website as pictures, what the monitor shows
 rec-launcher22.js        the launcher's real pages in an upright window (1040×1849) → takes/clips/l-<take>/ ; --wide = Graj for the monitor; --fast = to look
+                         `--side spread` = the Szafa in a lying window (1600×900 at 2×), where the whole width of the wings is seen; film22 `spread()` cuts it out
+                         The room's pictures have their own light: `GLOW` in film22 keeps the engine's bloom low there, else faces burn out
 cfg22.py takes22.py      the game: CFGPY=cfg22.py CLOCK=0.05 ./session16.sh takes22.py <take> … (./convq16.sh beside it); SCOUT=1 CLOCK=1 … = one picture
                          of every place, to look first. New orders of the remote: forge, mods, menu, esc, servers, hudedit, ping, emote, spray
 render/film22.js film23.js, audio22.py audio23.py

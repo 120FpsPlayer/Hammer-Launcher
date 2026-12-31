@@ -1863,6 +1863,9 @@ AI panel („Jarvis”) begins with nothing else.
     of that kind (`StyleForgeScreen.skins`, `Ui.openWindow` – any screen may open one: a click beside it or Esc closes it).
   - **The ninja walk anew** (his recording): what looked weak was `squat` – it spreads the legs apart at the hips, 22° at 0.9; keep it at or under 0.35 for anything that runs. `Moves` has `HOP` going down where the step is longest, so the feet stay at the ground.
   - His first film (kjega16) is blocked in this container's country – he has to send it as a file.
+  - **Films with a story and a voice** (31 December: „taki animowany … że chłop odpala kompa … dodaj też głos”): TikTok #22 is the pattern – a room and a boy of our own in Blender (`tools/film/story`: `room.py`, `shots.py`; about
+    40 s a picture on this machine, so 2–4 hours for a film – start that first), a Polish voice from a free program with its own ready voice (Supertonic 3, `lines.py` / `speak.py`; nobody is imitated, every line checked by a
+    speech recogniser) and a mouth that follows its loudness; captions never over the mouth. #23 „Sezon 1” is an ordinary trailer. Both show things of 2.1.1: to be posted after it is published. Order of work: `README.md` there, `briefs/tiktok-22-23.md`.
 - **License: all rights reserved, repository stays public** (the owner's final decision, 9 December – MIT, GPL and a
   private repository were all tried that day and dropped; „nie można nic kopiować”). `LICENSE.md` (Polish, then
   English): the code is public for viewing only – no copying, use, changes, builds or distribution; ideas may inspire,
