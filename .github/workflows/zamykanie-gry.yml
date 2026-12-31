@@ -13,6 +13,9 @@ on:
       only:
         description: 'screen = tylko „Pełny ekran a inne okna”'
         default: ''
+      build:
+        description: 'Numer budowania instalatora, z którego wziąć Hammer Client (puste = ostatnie udane)'
+        default: ''
 
 permissions:
   contents: read
@@ -46,6 +49,7 @@ jobs:
     env:
       ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
       GH_TOKEN: ${{ github.token }}
+      BUILD: ${{ inputs.build }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -58,7 +62,8 @@ jobs:
       - name: Hammer Client (ostatnia udana budowa)
         shell: bash
         run: |
-          RUN=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/hammer-launcher.yml/runs?branch=$GITHUB_REF_NAME&status=success&per_page=1" --jq '.workflow_runs[0].id')
+          RUN="$BUILD"
+          [ -n "$RUN" ] || RUN=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/hammer-launcher.yml/runs?branch=$GITHUB_REF_NAME&status=success&per_page=1" --jq '.workflow_runs[0].id')
           gh run download "$RUN" -n hammer-client -D hammer-launcher/resources/hammer-client
           ls hammer-launcher/resources/hammer-client | head -3
       - name: Mesa (OpenGL bez karty graficznej)
@@ -87,6 +92,7 @@ jobs:
     env:
       ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
       GH_TOKEN: ${{ github.token }}
+      BUILD: ${{ inputs.build }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -99,7 +105,8 @@ jobs:
       - name: Hammer Client (ostatnia udana budowa)
         shell: bash
         run: |
-          RUN=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/hammer-launcher.yml/runs?branch=$GITHUB_REF_NAME&status=success&per_page=1" --jq '.workflow_runs[0].id')
+          RUN="$BUILD"
+          [ -n "$RUN" ] || RUN=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/hammer-launcher.yml/runs?branch=$GITHUB_REF_NAME&status=success&per_page=1" --jq '.workflow_runs[0].id')
           gh run download "$RUN" -n hammer-client -D hammer-launcher/resources/hammer-client
           ls hammer-launcher/resources/hammer-client | head -3
       - name: Mesa (OpenGL bez karty graficznej)

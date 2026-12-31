@@ -68,14 +68,16 @@ class Watch : Form {
     Console.WriteLine("{\"over\":" + (there.ToArgb() == pink.ToArgb() ? "true" : "false") + ",\"beside\":\"" + beside.R + " " + beside.G + " " + beside.B + "\"," + Game(game) + ",\"screen\":[" + screen.Width + "," + screen.Height + "]}");
     shot.Save(System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "chat.png")); f.Close();
   }
+  static IntPtr Window(string id) { return System.Diagnostics.Process.GetProcessById(int.Parse(id)).MainWindowHandle; }
   [STAThread] static void Main(string[] a) {
     if (a.Length < 2) { Application.Run(new Watch()); return; }
-    var game = System.Diagnostics.Process.GetProcessById(int.Parse(a[1])).MainWindowHandle;
+    var game = Window(a[1]);
     if (a[0] == "chat") { Chat(game); return; }
     if (a[0] == "f11") {
       SetForegroundWindow(game); System.Threading.Thread.Sleep(300);
       PostMessage(game, 0x100, (IntPtr) 0x7A, (IntPtr) 0x00570001); System.Threading.Thread.Sleep(120); PostMessage(game, 0x101, (IntPtr) 0x7A, unchecked((IntPtr) (int) 0xC0570001));
       System.Threading.Thread.Sleep(3500);
+      game = Window(a[1]); // (up to 1.12 the game closes its window and opens another one)
     }
     Console.WriteLine("{" + Game(game) + "}");
   }
@@ -147,9 +149,10 @@ const services = createServices({
     console.log(`── ${{ old: 'the old way: --fullscreen', new: 'now: a line in options.txt', bare: '„Pełny ekran bez ramki”' }[way]} (menu ${ready ? 'opened' : 'DID NOT OPEN'}; ${(full.stdout || '').trim()})\n${seen.join('\n')}`);
     if (!ready) console.log(lines.slice(-60).join('\n'));
   }
-  // the monitor is the game's from edge to edge (one column more is the game's own trick against drivers), without a frame, never over the chat
-  const fills = (w) => w && !w.failed && !w.frame && !w.top && !w.hidden && w.box[0] === 0 && w.box[1] === 0 && w.box[2] - bare.chat.screen[0] >= 0 && w.box[2] - bare.chat.screen[0] <= 1 && w.box[3] === bare.chat.screen[1];
-  const framed = (w) => w && !w.failed && w.frame && w.box[2] < bare.chat.screen[0] + 40 && !w.hidden;
+  // the monitor is the game's from edge to edge (one column more is a trick against drivers), never over the chat. Whether there is a
+  // frame the box says: with one it begins beyond the edge – from 26.3 on Windows still says „frame” of a window whose frame nobody sees.
+  const fills = (w) => w && !w.failed && !w.top && !w.hidden && w.box[0] === 0 && w.box[1] === 0 && w.box[2] - bare.chat.screen[0] >= 0 && w.box[2] - bare.chat.screen[0] <= 1 && w.box[3] === bare.chat.screen[1];
+  const framed = (w) => w && !w.failed && w.frame && w.box[2] > 0 && !fills(w) && !w.hidden;
   const seen = Boolean(bare.chat?.screen) && bare.chat.over && fills(bare.chat);
   const bareOk = seen && framed(bare.window) && fills(bare.again) && changes.bare?.length === 1;
   const ok = ready && changes.new.length === 1 && bareOk;

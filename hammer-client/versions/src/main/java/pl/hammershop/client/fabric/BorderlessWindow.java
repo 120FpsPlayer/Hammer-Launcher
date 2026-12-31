@@ -4,7 +4,7 @@ import pl.hammershop.client.core.WindowFrame;
 
 import java.util.Locale;
 
-/** The game's window as BorderlessMixin made it (up to 1.21.11; newer games do it themselves). */
+/** The game's window as BorderlessMixin made it (up to 26.2; newer games do it themselves). */
 public interface BorderlessWindow {
     String OS = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
     boolean WINDOWS = OS.contains("win") && !OS.contains("darwin");
