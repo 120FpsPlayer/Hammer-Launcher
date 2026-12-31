@@ -29,10 +29,10 @@ run time). All rights reserved – see `LICENSE.md` in the root.
 - `src/catalog/catalog.json` – games, servers, tips, myths: **data, not code**, written by `node scripts/gen-catalog.js`. Later the website sends the same file, edited in /admin
   (`catalog.js` `merge` takes only what has the right shape; it can never bring a new change of Windows; `hiddenTweaks` hides one). The app would keep it as `boost/catalog.json`.
 - `src/renderer` – the window. **It wears Hammer Launcher's glass** (the owner, 31 December: „przyciski i wygląd HUD i GUI takie same … szklany jak w launcherze, tylko bez minecraftowego stylu”): `styles.css` takes the
-  tokens, panels, buttons, switches, the rail and the dock from the launcher's `glass.css` / `layout.css`, the letters (Montserrat) and the icons are the same too. A change of the glass there belongs here as well.
+  tokens, panels, buttons, switches, the rail and the dock from the launcher's `glass.css` / `layout.css`, the letters (Montserrat), the icons, the hammer in the title bar and the app's own icon are the very same files too. A change of the glass there belongs here as well.
   `js/stage.js` – the scene behind the pages (it has a map of depth and turns a little with the mouse) and the embers.
 - `tools/art` – the scenes: Hammer's warm evening with islands and lamps as in the launcher, but smooth and round, **never blocks** – one monument per page. Modelled in Python, rendered with Blender's Cycles:
-  `python world.py [start,ping…]`, `appicon.py` (the icon and the hammer of the title bar), then `python finish.py`
+  `python world.py [start,ping…]`, then `python finish.py`
   (`python3 -m venv /opt/bl/v && /opt/bl/v/bin/pip install bpy pillow numpy`; `ART_Q=0.25` = a draft in seconds).
 
 ## Working on it
