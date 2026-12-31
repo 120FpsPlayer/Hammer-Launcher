@@ -73,6 +73,15 @@ test('pierwszy raz: sprawdzanie, dopóki nic nie wiadomo', async (t) => {
   return undefined;
 });
 
+test('Windows nie odpowiedział: widać to i można spróbować jeszcze raz', async (t) => {
+  if (!browser) return t.skip('brak Chromium');
+  const { page } = await open(browser, server.url, quick((d) => Object.assign(d, { fresh: true, lookFails: 1 })));
+  await page.click('.say .btn:has-text("Spróbuj ponownie")');
+  await page.waitForSelector('.say .btn:has-text("BOOST")');
+  await page.close();
+  return undefined;
+});
+
 screen('wszystko włączone: Graj uruchamia ostatnią grę', (d) => d.tweaks.forEach((t) => t.advised && (t.on = true)), async (page) => {
   await page.waitForSelector('.say .btn.hot');
   await page.click('.say .btn.hot');
@@ -187,6 +196,12 @@ for (const [w, h] of [[1040, 660], [1320, 840], [1829, 983]]) {
         const v = document.getElementById('view');
         const rail = document.getElementById('rail');
         const cut = [...v.querySelectorAll('.btn,h1,h2')].filter((n) => n.offsetParent && n.scrollWidth > n.clientWidth + 1 && getComputedStyle(n).display !== 'inline').map((n) => n.textContent.slice(0, 40));
+        const box = v.getBoundingClientRect();
+        const finds = v.querySelector('.finds')?.getBoundingClientRect().top ?? box.bottom;
+        for (const n of v.querySelectorAll('.side .panel,.say,.core .cap')) {
+          const b = n.getBoundingClientRect();
+          if (b.height && (b.top < box.top - 1 || b.bottom > finds + 1)) cut.push(`${n.className}: ${Math.round(b.top)}–${Math.round(b.bottom)}`);
+        }
         return { wide: v.scrollWidth - v.clientWidth, rail: rail.scrollHeight - rail.clientHeight, cut, start: document.body.dataset.page === 'start' ? v.scrollHeight - v.clientHeight : 0 };
       });
       assert.ok(r.wide <= 1 && r.rail <= 1 && r.start <= 1, `${id}: ${JSON.stringify(r)}`);

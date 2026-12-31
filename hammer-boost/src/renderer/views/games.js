@@ -10,10 +10,12 @@ HB.pages.games = (root, input) => {
 
   function cover(g, big = false) {
     const box = el('span.plate', { css: { '--c': g.color } });
-    const put = (src) => src && box.append(el('img', { src, alt: '' }));
     if (!g.art) {
+      // the program's own icon; without one the first letters, cut in metal
+      const letters = () => box.append(el('span.mono', g.name.split(/[\s:/-]+/).filter(Boolean).slice(0, 2).map((w) => (/^\d+$/.test(w) ? w : w[0].toUpperCase())).join('')));
+      const put = (src) => (src ? box.append(el('img', { src, alt: '' })) : letters());
       if (icons.has(g.id)) put(icons.get(g.id));
-      else call('icon', { id: g.id }).then((src) => (icons.set(g.id, src ?? 'assets/icons/games.webp'), put(icons.get(g.id))), () => put('assets/icons/games.webp'));
+      else call('icon', { id: g.id }).then((src) => (icons.set(g.id, src), put(src)), letters);
     }
     const p = state.played[g.id];
     return [g.art ? el('img.art', { src: g.art, alt: '', loading: 'lazy' }) : box, best.has(g.id) && el(`span.best.${pingClass(best.get(g.id))}`, `${Math.round(best.get(g.id))} ms`),

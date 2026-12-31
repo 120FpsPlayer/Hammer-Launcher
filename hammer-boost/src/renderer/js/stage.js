@@ -114,8 +114,12 @@ HB.stage = (() => {
   let asked = '';
   return {
     async show(name) {
-      if (!gl || asked === name) return;
+      if (asked === name) return;
       asked = name;
+      if (!gl) { // a computer without WebGL: the same picture, only still
+        canvas.style.background = `#0b0a0b url(assets/bg/${name}.webp) center/cover`;
+        return;
+      }
       try {
         const t = await texture(name);
         if (asked !== name) return;

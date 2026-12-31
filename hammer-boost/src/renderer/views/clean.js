@@ -9,8 +9,10 @@ HB.pages.clean = (root, input) => {
   const body = el('section.panel');
   root.append(el('header.head', el('div', el('h1', 'Porządki'), el('p', 'Mniej programów w tle to więcej procesora i pamięci dla gry.'))), tabs, body);
   let turn = 0;
+  let alive = () => true; // is the tab that drew this still the open one?
   const load = (what, job) => {
     const mine = ++turn;
+    alive = () => mine === turn;
     clear(body, el('div.empty', el('b', what)));
     job().then((r) => mine === turn && r(), (err) => mine === turn && clear(body, el('div.empty', el('b', 'Nie udało się tego odczytać'), err.message)));
   };
@@ -18,8 +20,10 @@ HB.pages.clean = (root, input) => {
 
   const views = {
     startup: () => load('Sprawdzam, co startuje z Windowsem…', async () => {
+      const here = alive;
       let list = await call('startupList');
       const draw = () => {
+        if (!here()) return;
         const on = list.filter((x) => x.on).length;
         clear(body, el('h2', `${count(on, 'program startuje', 'programy startują', 'programów startuje')} razem z Windowsem`), el('p', 'Wyłączony program dalej działa. Po prostu otworzysz go sam, kiedy będzie potrzebny.'), el('div.things', { css: { 'margin-top': '14px' } }, list.map((x) => el(`div.thing${x.on ? '' : '.dim'}`, el('span'), el('div', el('b', x.name.replace(/\.(lnk|exe)$/i, '')), el('p', x.note || x.exe)), x.on && ADVICE[x.advice] ? el(ADVICE[x.advice][0], ADVICE[x.advice][1]) : el('span'), HB.toggle(x.on, x.name, async (want) => {
           list = await call('startupSet', { id: x.id, on: want });
@@ -30,8 +34,10 @@ HB.pages.clean = (root, input) => {
       return draw;
     }),
     programs: () => load('Liczę pamięć i procesor…', async () => {
+      const here = alive;
       let list = await call('programs');
       const draw = () => {
+        if (!here()) return;
         const auto = new Set(state.settings.closeApps);
         clear(body, el('h2', 'Co działa w tle'), el('p', 'Zaznacz to, co Boost ma grzecznie zamykać, gdy zaczynasz grać. Niczego nie zamykamy na siłę.'), el('div.things', { css: { 'margin-top': '14px' } }, list.map((x) => {
           const t = el('button.tick', { role: 'checkbox', 'aria-checked': String(auto.has(x.id)), 'aria-label': `Zamykaj ${x.name} przed grą` });
@@ -55,9 +61,11 @@ HB.pages.clean = (root, input) => {
       return draw;
     }),
     files: () => load('Liczę zbędne pliki…', async () => {
+      const here = alive;
       let list = await call('cleanScan');
       const chosen = new Set(list.filter((p) => p.base && p.bytes).map((p) => p.id));
       const draw = () => {
+        if (!here()) return;
         const sum = list.filter((p) => chosen.has(p.id)).reduce((n, p) => n + p.bytes, 0);
         clear(body, el('h2', 'Zbędne pliki'), el('p', 'Zajęte pliki zostają. Zdjęć, zapisów gier i pobranych rzeczy nie dotykamy.'), el('div.things', { css: { 'margin-top': '14px' } }, list.map((p) => {
           const t = el('button.tick', { role: 'checkbox', 'aria-checked': String(chosen.has(p.id)), 'aria-label': p.name });

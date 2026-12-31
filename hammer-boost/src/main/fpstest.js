@@ -77,7 +77,7 @@ function createMeasure({ tool, run, tmp = path.join(process.env.SystemRoot || 'C
       if (!names.length) throw new Error(r.code === 0 ? 'Gra nie narysowała ani jednej klatki.' : `Pomiar się nie udał (${(r.err || r.out).trim().split(/\r?\n/)[0]?.slice(0, 160) || r.code}).`);
       const data = parse(fs.readFileSync(path.join(dir, names[0]), 'utf8'));
       const result = judge(data);
-      if (!result) throw new Error('Za mało klatek. Wróć do gry przed sygnałem i nie minimalizuj jej podczas pomiaru.');
+      if (!result) throw new Error('Za mało klatek. Wróć do gry w ciągu 10 sekund i nie minimalizuj jej podczas pomiaru.');
       return { result };
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });

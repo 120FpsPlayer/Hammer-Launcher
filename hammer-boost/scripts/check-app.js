@@ -67,10 +67,13 @@ const ok = (name, cond, more = '') => {
   ok('widać to w rejestrze', (await dvr())?.data === '0');
   await sleep(2000);
   await page.screenshot({ path: path.join(OUT, '4-gotowe.png') });
+  const look = async (name) => console.log(`OBRAZ ${name} ${(await page.screenshot({ type: 'jpeg', quality: 45, scale: 'css' })).toString('base64')}`); // (to be seen from the log too)
+  await look('gotowe');
   for (const [i, id] of ['games', 'tweaks', 'ping', 'clean', 'fps', 'history', 'settings'].entries()) {
     await page.evaluate((p) => window.HB.go(p), id);
     await sleep(id === 'ping' ? 5000 : 2500);
     await page.screenshot({ path: path.join(OUT, `${5 + i}-${id}.png`) });
+    if (id === 'tweaks' || id === 'clean') await look(id);
   }
   const back = await page.evaluate(() => window.boost.call('revert', { ids: null }));
   ok('„Cofnij wszystko”', back.failed.length === 0 && back.history.ours.length === 0, JSON.stringify(back.failed));
@@ -93,7 +96,8 @@ const ok = (name, cond, more = '') => {
   await page.evaluate(() => window.HB.go('start'));
   const { doJobs } = require('../src/main/elevated');
   const { helperTools } = require('../src/main/app');
-  const [fps] = await doJobs([{ do: 'measure', exe: 'Hammer Boost.exe', delay: 0, seconds: 8 }], helperTools({ tool: path.join(path.dirname(exe), 'resources', 'tools', 'PresentMon.exe') }));
+  await page.evaluate(() => window.dispatchEvent(new PointerEvent('pointermove', { clientX: 100, clientY: 100 })));
+  const [fps] = await doJobs([{ do: 'measure', exe: process.env.FPS_EXE || 'Hammer Boost.exe', delay: 0, seconds: 8 }], helperTools({ tool: path.join(path.dirname(exe), 'resources', 'tools', 'PresentMon.exe') }));
   console.log('  klatki tego okna:', JSON.stringify(fps).slice(0, 500));
 
   await page.evaluate(() => window.boost.call('set', { key: 'tray', value: false }));

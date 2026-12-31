@@ -19,9 +19,17 @@ module.exports = (data) => {
   let ticker = null;
   let tests = s.fps;
   const calls = (window.fakeCalls = []);
+  const lookNow = () => api.lookX();
   const api = {
     start: () => ({ version: '0.1.0', facts: s.facts, findings: s.findings, known: !s.fresh, games: s.fresh ? [] : s.games, catalog: s.catalog, settings: s.settings, session: s.session ?? null, played: s.played, fps: tests, hasTool: true, weak: false, admin: false, platform: 'win32' }),
-    look: async () => (await wait(s.fresh ? 1e9 : 60 * speed), { facts: s.facts, findings: s.findings, games: s.games, weak: false }),
+    look: async () => {
+      if (s.lookFails) {
+        if (s.lookFails++ === 1) throw new Error('Windows nie odpowiedział na czas.');
+        s.fresh = false;
+      }
+      return lookNow();
+    },
+    lookX: async () => (await wait(s.fresh ? 1e9 : 60 * speed), { facts: s.facts, findings: s.findings, games: s.games, weak: false }),
     tweaks: async () => (await wait(40), copy(s.tweaks)),
     apply: async ({ ids }) => {
       for (const [i, id] of ids.entries()) {

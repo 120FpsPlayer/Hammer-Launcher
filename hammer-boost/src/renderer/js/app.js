@@ -113,11 +113,15 @@
   /** Looks at the computer, the games and the settings again. */
   HB.look = async () => {
     state.looking = true;
+    state.failed = null;
     bus.emit('facts');
     try {
       if (state.known) HB.reload().catch(() => null); // (what is known from the last time shows at once)
       Object.assign(state, await call('look'), { known: true });
       await HB.reload();
+    } catch (err) {
+      if (!state.known) state.failed = err.message;
+      throw err;
     } finally {
       state.looking = false;
       bus.emit('facts');

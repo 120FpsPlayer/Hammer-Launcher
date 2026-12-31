@@ -1,0 +1,44 @@
+# Hammer Boost
+
+A Windows app for more FPS and a steadier ping in every game (Fortnite, CS2, VALORANT…): it looks at the computer, switches on the settings of Windows that
+really help *this* computer, runs games with full power and takes everything back. Part of Hammer Client, an app of its own (Electron, no dependencies at
+run time). All rights reserved – see `LICENSE.md` in the root.
+
+## What it does
+| Page | |
+| --- | --- |
+| Start | the core (a turbine whose 60 lamps show how much is done), BOOST = the advised tweaks in one go, what holds this computer back (60 Hz on a 165 Hz screen, XMP off, the cable in the wrong socket…) |
+| Gry | games of Steam, Epic, Riot, Battle.net, Ubisoft, Xbox, Roblox, Hammer Launcher and any .exe; ping to their servers, graphics presets (Fortnite), tips |
+| Tweaki | every setting with a switch, an honest word on how much it gives, and exactly what it writes; „Tego nie ruszamy” = the myths |
+| Ping | one server live, „Gdzie jest lag?” (router → provider → internet → server), ping while the line is full, DNS |
+| Porządki | what starts with Windows, what runs now (and is closed when a game starts), files nobody needs |
+| Test FPS | real frames before and after (Intel's PresentMon), what limits the game – card or processor |
+| Cofnij | every change one by one or all at once |
+
+## Rules
+- **Honest**: `gain` in `src/main/tweaks.js` says what a tweak really gives. No invented points, no „+200 FPS”, no RAM cleaners.
+- **Safe**: only settings of Windows; nothing in a game's memory or files except Fortnite's own settings file (with a copy). Defender, updates, the firewall and memory
+  protection are never switched off. The app runs without administrator rights; what needs them goes through one question of Windows (`elevated.js`).
+- **Everything goes back**: before a change the old value is in `journal.json` (also „there was none”); a value somebody changed later is left alone.
+- **Light**: while a game runs nothing is drawn and the list of programs is not read.
+
+## Where is what
+- `src/main/app.js` – all parts together without Electron; `api` = all the window may ask for. `main.js` – the window, the tray, `hb://`.
+- `tweaks.js` (the list) → `ops.js` (how each kind is read, done, taken back) → `engine.js` (journal) → `elevated.js` (the second copy with rights).
+- `facts.js` – the computer and the judge · `src/ps/*.ps1` – what only PowerShell knows · `games.js`, `session.js`, `powerplan.js`, `net.js`, `clean.js`, `startup.js`, `fpstest.js`, `gameconfig.js`.
+- `src/catalog/catalog.json` – games, servers, tips, myths: **data, not code**, written by `node scripts/gen-catalog.js`. Later the website sends the same file, edited in /admin
+  (`catalog.js` `merge` takes only what has the right shape; it can never bring a new change of Windows; `hiddenTweaks` hides one). The app would keep it as `boost/catalog.json`.
+- `src/renderer` – the window; `js/stage.js` (the picture with depth behind the pages), `js/turbine.js` (the core).
+- `tools/art` – every picture, modelled in Python and rendered with Blender's Cycles: `python core.py`, `icons.py`, `switches.py`, `scenes.py`, `appicon.py`, then `python finish.py`
+  (`python3 -m venv /opt/bl/v && /opt/bl/v/bin/pip install bpy pillow numpy svgelements`; `ART_Q=0.25` = a draft in seconds).
+
+## Working on it
+```
+npm install
+npm test                 # everything but Windows itself; the window in Chromium with a made-up computer (scripts/fake.js)
+npm run preview          # pictures of every page → preview/
+```
+`.github/workflows/hammer-boost.yml` does the rest on a real Windows: `scripts/check-windows.js` switches every tweak on and off and looks into the registry, starts a „game”,
+measures ping and frames; `scripts/check-app.js` installs the finished installer, presses BOOST and takes everything back. The installer is the artifact **Hammer-Boost-Windows**.
+
+Credits: icons Font Awesome Free (CC BY 4.0, outlines only), letters Saira and Onest (OFL), PresentMon (Intel, MIT).

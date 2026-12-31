@@ -51,6 +51,7 @@ HB.pages.start = (root) => {
       return [el('h1', el('em', s.name), ' ma teraz całą moc'), el('p', 'Gdy zamkniesz grę, wszystko samo wróci do normy.'), list];
     }
     if (busy) return [el('h1', 'Rozpędzam komputer'), el('p', busy.admin ? 'Windows pyta o zgodę. Kliknij „Tak” w jego oknie.' : `${busy.title}…`), el('div.meter', { css: { '--w': `${Math.round(((busy.i + 1) / busy.of) * 100)}%` } }, el('i'))];
+    if (state.failed) return [el('h1', 'Nie udało się sprawdzić komputera'), el('p', state.failed), el('div.acts', HB.button('.hot.big', 'Spróbuj ponownie', () => HB.look()))];
     if (!state.known || !state.tweaks) return [el('h1', 'Sprawdzam Twój komputer'), el('p', 'Procesor, kartę, pamięć, monitor, internet i gry. To potrwa kilka sekund.')];
     if (todo) {
       return [el('h1', el('em', String(todo)), ` ${HB.forms(todo, 'ustawienie czeka', 'ustawienia czekają', 'ustawień czeka')} na włączenie`), el('p', 'Dobrane do Twojego sprzętu. Najpierw zobaczysz listę, a każdą zmianę możesz cofnąć.'),
@@ -83,14 +84,14 @@ HB.pages.start = (root) => {
     const loading = !state.known || !state.tweaks;
     clear(say, words());
     clear(side, state.known ? panels() : []);
-    clear(cap, loading ? 'Sprawdzam…' : [el('b', `${on} / ${list.length}`), HB.forms(list.length, 'ustawienie', 'ustawienia', 'ustawień')]);
+    clear(cap, state.failed ? 'Brak danych' : loading ? 'Sprawdzam…' : [el('b', `${on} / ${list.length}`), HB.forms(list.length, 'ustawienie', 'ustawienia', 'ustawień')]);
     press.setAttribute('aria-label', HB.todo().length ? 'Włącz BOOST' : 'Graj');
     const bad = state.known ? state.findings : [];
     clear(finds, bad.map((f) => el(`article.panel.find${f.level === 'big' ? '.big' : ''}`, icon({ ram: 'ram', gpu: 'gpu', net: 'net', wifi: 'wifi', disk: 'disk', monitor: 'monitor', battery: 'battery', shield: 'shield', power: 'power' }[f.icon] ?? 'warning'), el('b', f.title), el('p', { title: f.text }, f.text), HB.fixButton(f))));
     finds.hidden = !bad.length;
     if (busy) turbine.set({ heat: 1.1, speed: 420, run: false, part: (on + (busy.i ?? 0)) / Math.max(1, list.length) });
     else if (state.session) turbine.set({ heat: 1, speed: 140, run: false, part: 1 });
-    else if (loading) turbine.set({ heat: 0.2, speed: 40, run: true });
+    else if (loading) turbine.set(state.failed ? { heat: 0.1, speed: 3, run: false, part: 0 } : { heat: 0.2, speed: 40, run: true });
     else turbine.set({ heat: list.length && on === list.length ? 0.72 : 0.2 + 0.4 * (on / Math.max(1, list.length)), speed: on === list.length ? 16 : 7, run: false, part: list.length ? on / list.length : 0 });
   }
   finds.addEventListener('wheel', (e) => {

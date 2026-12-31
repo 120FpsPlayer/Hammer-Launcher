@@ -7,6 +7,7 @@
  */
 
 const os = require('node:os');
+const { nameOf } = require('./clean');
 
 /** „tasklist /fo csv /nh” → [{ name (lower case), pid }] */
 function tasks(text) {
@@ -73,7 +74,7 @@ function createSession({ games, settings, run, power, whois, onChange = () => {}
     for (const exe of s.closeApps ?? []) {
       if (!/^[\p{L}\p{N} ._()+&'-]{1,80}\.exe$/iu.test(exe) || game.exes.includes(exe)) continue;
       const r = await run('taskkill.exe', ['/im', exe], { encoding: 'latin1' }); // (asked to close, never forced: nothing unsaved is lost)
-      if (r.code === 0) step('close', true, `Zamknięto: ${exe.replace(/\.exe$/i, '')}`);
+      if (r.code === 0) step('close', true, `Zamknięto: ${nameOf(exe)}`);
     }
   }
   async function end() {

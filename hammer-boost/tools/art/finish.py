@@ -22,7 +22,7 @@ def backgrounds():
     rng = np.random.default_rng(3)
     for f in sorted(glob.glob(os.path.join(OUT, 'bg-*.png'))):
         n = os.path.basename(f)[3:-4]
-        if n.endswith('-depth') or Image.open(f).size[0] < 1900: continue
+        if n.endswith('-depth') or (Image.open(f).size[0] < 1600 and '--draft' not in os.sys.argv): continue
         im = Image.open(f).convert('RGB'); a = bloom(im); h, w, _ = a.shape
         a = a + rng.normal(0, .006, (h, w, 1))  # a little grain: no stripes in the dark
         Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8)).save(os.path.join(TO, 'bg', n + '.webp'), quality=84, method=6)

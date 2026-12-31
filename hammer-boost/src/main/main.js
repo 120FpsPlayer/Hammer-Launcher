@@ -91,7 +91,7 @@ function start() {
     if (ended || !boost) return;
     e.preventDefault();
     ended = true;
-    Promise.race([boost.end(), new Promise((r) => setTimeout(r, 4000))]).finally(() => app.quit()); // (the player's own power plan goes back)
+    Promise.race([boost.end(), new Promise((r) => setTimeout(r, 4000))]).finally(() => app.exit(0)); // (the player's own power plan goes back; a second quit() after a held one does nothing)
   });
 
   app.whenReady().then(() => {
@@ -118,7 +118,7 @@ function start() {
         return f && fs.existsSync(f) ? fileOf(f) : new Response('', { status: 404 });
       }
       const f = path.normalize(path.join(PAGES, name));
-      return url.host === 'app' && f.startsWith(PAGES + path.sep) ? fileOf(f) : new Response('', { status: 404 });
+      return url.host === 'app' && f.startsWith(PAGES + path.sep) && fs.existsSync(f) ? fileOf(f) : new Response('', { status: 404 });
     });
     ipcMain.handle('hb:call', async (e, name, input) => {
       if (e.senderFrame !== win?.webContents.mainFrame) return { error: 'Nie stąd.' };

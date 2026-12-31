@@ -127,4 +127,7 @@ function programs(raw, games = [], root = 'c:\\windows') {
   return [...by.values()].map(({ ms, ...e }) => ({ ...e, cpu: Math.round((ms / 10 / (raw.cores || 1)) * 10) / 10 })).filter((e) => e.mb >= 40 || e.cpu >= 1 || e.advice).sort((a, b) => b.mb - a.mb);
 }
 
-module.exports = { createClean, places, files, programs, NEVER };
+/** „onedrive.exe” → „OneDrive” */
+const nameOf = (exe) => WORDS[String(exe).toLowerCase()]?.[0] ?? String(exe).replace(/\.exe$/i, '');
+
+module.exports = { nameOf, createClean, places, files, programs, NEVER };

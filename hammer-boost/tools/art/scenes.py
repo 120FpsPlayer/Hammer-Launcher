@@ -5,7 +5,7 @@ The left side and the middle stay dark: that is where the panels are.
 """
 from kit import *
 
-W, H = 1920, 1080
+W, H = 1664, 936
 random.seed(7)
 
 
@@ -19,7 +19,7 @@ def haze(size, at, density=.02, color=(1, .8, .6)):
 
 def start():
     """The hall the core hangs in."""
-    reset(130, exposure=.1)
+    reset(60, exposure=.1)
     floor = mat('floor', (.02, .02, .022), .0, .12, coat=.8, rough_var=.1, bump=.02, scale=3)
     box((60, 60, .2), (0, 10, -4.6), floor, 'floor', 0)
     wall = mat('wall', (.03, .03, .033), .9, .42, rough_var=.12, scale=2, bump=.05)
@@ -58,7 +58,7 @@ def key(ch, x, y, m, lit, w=1.0, tilt=0):
 
 def games():
     """WASD, close."""
-    reset(130, exposure=.15)
+    reset(60, exposure=.15)
     cap = mat('cap', (.018, .018, .02), 0, .46, bump=.08, scale=260, rough_var=.06); hotcap = mat('hotcap', (.75, .16, .02), 0, .42, bump=.06, scale=260, coat=.2)
     lit = hot(7, 'letter', (1, .45, .14)); dim = hot(2.2, 'letter2', (1, .5, .2))
     rows = [('1234567890-=', 1.5, 1), ('QWERTYUIOP[]', 0, 1.5), ('ASDFGHJKL;', -1.5, 1.75), ('ZXCVBNM,./', -3, 2.25)]
@@ -77,7 +77,7 @@ def games():
 
 def tweaks():
     """The heart of a board: a processor under a cooler of copper and fins."""
-    reset(130, exposure=.1)
+    reset(60, exposure=.1)
     pcb = mat('pcb', (.008, .010, .012), 0, .34, coat=.5, bump=.03, scale=30); trace = mat('trace', (.5, .22, .06), 1, .35); chip = mat('chip', (.01, .01, .011), 0, .4, bump=.05, scale=200); solder = mat('solder', (.7, .7, .72), 1, .25)
     box((40, 30, .2), (0, 0, -.1), pcb, 'pcb', 0)
     for k in range(110):  # traces run in bundles, turning by 45 degrees
@@ -106,7 +106,7 @@ def tweaks():
 
 def ping():
     """Light in glass: a bundle of fibres that opens towards us, every end a small lamp."""
-    reset(120, exposure=.1)
+    reset(60, exposure=.1)
     glass = [mat(f'fibre{k}', c, .2, .1, coat=1, emit=(1, .24, .03), power=p) for k, (c, p) in enumerate([((.05, .045, .042), .0), ((.06, .05, .045), .035), ((.05, .04, .04), .1)])]
     tips = [hot(p, f'tip{k}', c) for k, (p, c) in enumerate([(9, (1, .2, .02)), (13, (1, .34, .06)), (12, (1, .6, .3)), (5, (1, .14, .012))])]
     box((60, 60, .2), (0, 8, -4.2), mat('table', (.012, .012, .014), 0, .14, coat=.6), 'table', 0)
@@ -125,7 +125,7 @@ def ping():
 
 def clean():
     """An open disk: polished platters and the arm over them."""
-    reset(130, exposure=.05)
+    reset(60, exposure=.05)
     mirror = mat('platter', (.5, .48, .46), 1, .13, aniso=.6); box((40, 40, .3), (0, 0, -1.6), black(), 'base', .05)
     for k in range(3): p = lathe([(1.5, 0), (1.5, .06), (6.4, .06), (6.4, 0)], mirror, 'platter', 256, bev=.015); p.rotation_euler = (math.pi / 2, 0, 0); p.location = (3.4, 1.5, -1.0 + k * .5)
     h = lathe([(0.001, .5), (1.0, .5), (1.3, .42), (1.5, .2), (1.5, -.2)], titan(), 'hub', 128, bev=.02); h.rotation_euler = (math.pi / 2, 0, 0); h.location = (3.4, 1.5, .05)
@@ -140,7 +140,7 @@ def clean():
 
 def fps():
     """A rev counter, the needle high."""
-    reset(130, exposure=.1)
+    reset(60, exposure=.1)
     lathe([(0.001, .3), (4.1, .3), (4.1, .1), (4.3, -.35), (4.6, -.5), (4.95, -.5), (5.1, -.3), (5.1, 1)], black(), 'case', 256, bev=.03); lathe([(4.42, -.46), (4.55, -.56), (4.75, -.56), (4.86, -.5)], titan(), 'rim', 256, bev=.012)
     face = mat('face', (.012, .012, .014), .3, .4, rough_var=.1, scale=80); lathe([(0.001, .26), (4.08, .26)], face, 'face', 192)
     A0, A1 = math.radians(225), math.radians(-45)
@@ -180,7 +180,7 @@ def gear(r, teeth, depth, m, hole=.3, spokes=5, name='gear'):
 
 def gears():
     """The inside of a watch: every step back is one tooth."""
-    reset(130, exposure=.05)
+    reset(60, exposure=.05)
     box((40, 40, .3), (0, 0, -1.3), mat('plate', (.05, .048, .046), 1, .3, rough_var=.1, bump=.02, scale=20, aniso=.6), 'plate', 0)
     brass = mat('brass', (.9, .45, .14), 1, .22, rough_var=.08, scale=40)
     for r, t, at, m, turn in [(4.2, 64, (4.6, 1.2, -.3), brass, 0), (2.1, 30, (-1.2, 2.4, .1), titan(), .1), (1.5, 24, (1.5, -2.9, .35), titan(), .05), (3.0, 48, (8.9, -3.4, .2), steel(), 0), (1.0, 14, (4.6, 1.2, .35), titan(), 0), (2.4, 38, (-4.6, -1.4, -.5), brass, .04), (1.2, 18, (-1.5, -4.2, 0), steel(), 0)]:
