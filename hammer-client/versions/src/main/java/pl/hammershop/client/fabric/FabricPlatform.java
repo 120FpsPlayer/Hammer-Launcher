@@ -2430,7 +2430,7 @@ public final class FabricPlatform implements Platform, Game {
 
     @Override
     public boolean borderless() {
-        //#if MC >= 26.1
+        //#if MC >= 26.3
         return !mc().options.exclusiveFullscreen().get(); // the game's full screen is one without a frame unless this is on
         //#else
         return Hammer.config().borderless;
@@ -2455,7 +2455,7 @@ public final class FabricPlatform implements Platform, Game {
 
     private static void frame(boolean on, boolean byHand) {
         Minecraft mc = mc();
-        //#if MC >= 26.1
+        //#if MC >= 26.3
         // switched off in the launcher the game's own option stays as the player has it
         if ((on || byHand) && mc.options.exclusiveFullscreen().get() == on) mc.options.exclusiveFullscreen().set(!on);
         //#else
