@@ -12,11 +12,10 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 const sys = require('../src/main/sys');
 const { createRegistry } = require('../src/main/registry');
-const { createApp, helperTools } = require('../src/main/app');
+const { createApp } = require('../src/main/app');
 const { createPowerPlan, guids } = require('../src/main/powerplan');
 const { TWEAKS, fits } = require('../src/main/tweaks');
 const { createNet } = require('../src/main/net');
-const { doJobs } = require('../src/main/elevated');
 
 const TOOL = path.join(__dirname, '..', 'resources', 'tools', 'PresentMon.exe');
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hb-check-'));
@@ -233,24 +232,6 @@ const part = async (name, fn) => {
     ok('programy w tle', Array.isArray(p), p.map((x) => `${x.name} ${x.mb} MB ${x.cpu}%`).join(', '));
     const c = await app.api.cleanScan();
     ok('zbędne pliki policzone', c.length === 5, c.map((x) => `${x.id} ${x.count}`).join(', '));
-  });
-
-  await part('PresentMon', async () => {
-    if (!fs.existsSync(TOOL)) return void ok('jest PresentMon.exe', false);
-    const help = await sys.run(TOOL, ['--help'], { full: true, timeout: 15_000 });
-    console.log((help.out + help.err).split(/\r?\n/).slice(0, 90).join('\n'));
-    const cs = path.join(process.env.SystemRoot, 'Microsoft.NET', 'Framework64', 'v4.0.30319', 'csc.exe');
-    const exe = path.join(dir, 'Klatki-Test.exe');
-    const c = await sys.run(cs, ['/nologo', '/platform:x64', `/out:${exe}`, '/r:System.Windows.Forms.dll', path.join(__dirname, 'frames.cs')], { full: true });
-    ok('mała gra zbudowana', fs.existsSync(exe), (c.out + c.err).slice(0, 300));
-    let said = '';
-    const game = spawn(exe, ['16'], { stdio: ['ignore', 'pipe', 'pipe'] });
-    game.stdout.on('data', (d) => (said += d));
-    await sleep(2500);
-    const [a] = await doJobs([{ do: 'measure', exe: 'klatki-test.exe', delay: 1, seconds: 8 }], helperTools({ tool: TOOL }));
-    await new Promise((r) => (game.exitCode === null ? game.once('exit', r) : r()));
-    console.log('  gra mówi:', said.trim(), '| pomiar:', JSON.stringify(a).slice(0, 500));
-    ok('policzone prawdziwe klatki', a.result?.avg > 60 && a.result.avg < 130 && a.result.seconds >= 6 && a.result.low1 < a.result.avg, a.error ?? `${a.result.avg} FPS, najgorszy 1% ${a.result.low1}, przycięcia ${a.result.stutters}`);
   });
 
   fs.rmSync(dir, { recursive: true, force: true });

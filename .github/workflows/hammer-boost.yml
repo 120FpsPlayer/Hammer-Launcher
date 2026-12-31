@@ -61,7 +61,10 @@ jobs:
       - name: PresentMon
         shell: bash
         run: node scripts/get-presentmon.js
+      - name: Prawdziwe klatki
+        run: node scripts/check-frames.js
       - name: Tweaki, plan zasilania, gry, sieć, porządki
+        if: always()
         run: node scripts/check-windows.js
 
   installer:
