@@ -172,7 +172,7 @@ select.field option{background:#1c1919;color:var(--ink)}
 .core .cap b{font:800 21px/1 var(--num);font-stretch:112%;color:var(--gold)}
 .side{align-self:center;display:grid;grid-template-columns:minmax(0,1fr);min-width:0;gap:14px;perspective:1500px;z-index:2}
 .side .panel{transform:rotateY(calc(-9deg + var(--px)*2.4deg)) rotateX(calc(var(--py)*-1.6deg));transform-origin:100% 50%;padding:15px 18px}
-.side dl{margin:0;display:grid;gap:8px}
+.side dl{margin:0;display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
 .side dl div{display:flex;justify-content:space-between;gap:12px;align-items:baseline}
 .side dt{color:var(--dim);font-size:13px;flex:none}
 .side dd{margin:0;text-align:right;font-weight:650;font-size:13.5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
