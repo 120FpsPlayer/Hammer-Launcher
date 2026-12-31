@@ -27,7 +27,7 @@ let ready = false;
 let old = false;
 const lines = [];
 
-const SOURCE = `
+const SOURCE = String.raw`
 using System; using System.Drawing; using System.Runtime.InteropServices; using System.Windows.Forms;
 class Watch : Form {
   [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Ansi)] struct Mode {
