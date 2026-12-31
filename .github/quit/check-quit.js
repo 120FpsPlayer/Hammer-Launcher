@@ -117,6 +117,9 @@ async function play(inst, from, opts) {
   lines.length = 0;
   states.length = 0;
   await services.launch(inst.id, { server: opts.server, world: opts.world });
+  // The server runs on the same machine, and a game without a graphics card takes every processor for its pictures: on 31 December the
+  // server of 26.4 let the player in only when the game was gone, four minutes later. So the game steps back a little there.
+  if (from === 'server') try { os.setPriority(child.pid, os.constants.priority.PRIORITY_BELOW_NORMAL); } catch { /* (then it is only slower) */ }
   const t0 = Date.now();
   const there = () => {
     if (from === 'server' && !state.inside && opts.joined?.()) state.inside = Date.now(); // (1.8.9 does not write the chat into its log)
