@@ -2989,5 +2989,6 @@
   "hammerclient.setting.moves.jump": "Jump animation (one for everybody)",
   "hammerclient.settings.window": "Game window",
   "hammerclient.settings.borderless": "Borderless full screen",
-  "hammerclient.settings.borderless.sub": "The game still fills the screen, but windows that stay on top – a live chat, for example – are seen over it. F11 turns full screen on and off."
+  "hammerclient.settings.borderless.sub": "The game still fills the screen, but windows that stay on top – a live chat, for example – are seen over it. F11 turns full screen on and off.",
+  "hammerclient.benchmark.behind": "FPS test is waiting – click the game's window (behind others it slows down by itself)"
 }

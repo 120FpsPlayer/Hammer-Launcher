@@ -113,6 +113,18 @@ public interface Platform {
     /** Turns the player by this many degrees (the FPS test pans the camera in singleplayer). */
     void turnPlayer(float yawDelta);
 
+    /** The game's window is the one in front (what the keyboard writes into). */
+    default boolean windowActive() {
+        return true;
+    }
+
+    /**
+     * An FPS test begins (true) or is over: during one a game behind another window does not open its pause menu – the world
+     * would stand still and the test would measure the menu. A menu it has opened already goes. The player's own setting stays.
+     */
+    default void testing(boolean on) {
+    }
+
     /**
      * Loads a PNG from disk as the texture `name` (usable with {@link Gfx#image}); returns {width, height}, or null
      * when the file is missing, too big or not a picture. Call it from the render thread.

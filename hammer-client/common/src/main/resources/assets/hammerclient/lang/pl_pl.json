@@ -2989,5 +2989,6 @@
   "hammerclient.setting.moves.jump": "Animacja skoku (jedna dla wszystkich)",
   "hammerclient.settings.window": "Okno gry",
   "hammerclient.settings.borderless": "Pełny ekran bez ramki",
-  "hammerclient.settings.borderless.sub": "Gra dalej zajmuje cały ekran, ale okienka „zawsze na wierzchu” – np. czat z live'a – zostają nad nią. F11 włącza i wyłącza pełny ekran."
+  "hammerclient.settings.borderless.sub": "Gra dalej zajmuje cały ekran, ale okienka „zawsze na wierzchu” – np. czat z live'a – zostają nad nią. F11 włącza i wyłącza pełny ekran.",
+  "hammerclient.benchmark.behind": "Test FPS czeka – kliknij w okno gry (w tle gra sama zwalnia)"
 }

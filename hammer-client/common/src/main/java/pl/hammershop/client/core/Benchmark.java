@@ -19,12 +19,22 @@ import java.util.Arrays;
  * loaded, measures every frame for that long (slowly turning the camera in singleplayer so the whole surroundings
  * are drawn), writes the result to config/hammerclient/benchmark.json and – with -Dhammerclient.benchmark.quit=true
  * – closes the game.
+ *
+ * Only frames of a game in front count: behind another window the game slows itself down (our „Mniej FPS w tle”, Dynamic FPS),
+ * and a player who clicked back into the launcher got a result of a few FPS. The test stops while the game is behind and says
+ * so ({@link #WAIT} seconds in all, then it measures anyway and the result carries „behind”). Nobody touches the mouse during a
+ * test either, and the game's own limit of 30 FPS after a minute without input would come into the middle of it: see
+ * FramerateMixin and {@link pl.hammershop.client.Hammer#framerateLimit}.
  */
 public final class Benchmark {
     private static final int SECONDS = seconds(System.getProperty("hammerclient.benchmark"));
     private static final boolean QUIT = Boolean.parseBoolean(System.getProperty("hammerclient.benchmark.quit", "false"));
     /** Time for the chunks around the player to load before measuring starts. */
     private static final float WARMUP = 6f;
+    /** How long the test waits for the game to come to the front, all pauses together. */
+    static final float WAIT = 45f;
+    /** Frames right after it came back do not count: the first ones still belong to the slow game. */
+    private static final long CALM = 700_000_000L;
 
     private static long worldSince;
     private static long startedAt;
@@ -34,6 +44,7 @@ public final class Benchmark {
     private static boolean done;
     private static String result;
     private static long resultAt;
+    private static final Front FRONT = new Front();
 
     private Benchmark() {
     }
@@ -64,6 +75,7 @@ public final class Benchmark {
         if (worldSince == 0) {
             worldSince = now;
             last = now;
+            p.testing(true);
             return;
         }
         float dt = (now - last) / 1e9f;
@@ -71,6 +83,11 @@ public final class Benchmark {
         float inWorld = (now - worldSince) / 1e9f;
         if (inWorld < WARMUP) {
             banner(d, Lang.t("benchmark.warmup"), inWorld / WARMUP);
+            return;
+        }
+        if (!FRONT.counts(p.windowActive(), now, dt)) {
+            if (startedAt != 0) startedAt += (long) (dt * 1e9f); // (the clock of the test stands still meanwhile)
+            banner(d, Lang.t(FRONT.away ? "benchmark.behind" : "benchmark.warmup"), FRONT.away ? 1f - FRONT.waited / WAIT : 1f);
             return;
         }
         if (startedAt == 0) {
@@ -85,6 +102,28 @@ public final class Benchmark {
         float elapsed = (now - startedAt) / 1e9f;
         banner(d, Lang.t("benchmark.running", (int) Math.ceil(Math.max(0, SECONDS - elapsed))), elapsed / SECONDS);
         if (elapsed >= SECONDS) finish(p, elapsed);
+    }
+
+    /** Is the game in front, so that this frame counts? */
+    static final class Front {
+        /** Seconds the test has waited so far. */
+        float waited;
+        /** It waits right now. */
+        boolean away;
+        /** The waiting is used up and the game was still behind: the result is lower than the game really runs. */
+        boolean behind;
+        private long calmUntil;
+
+        boolean counts(boolean front, long now, float dt) {
+            away = !front && waited < WAIT;
+            if (away) {
+                waited += dt;
+                calmUntil = now + CALM;
+                return false;
+            }
+            if (!front) behind = true;
+            return now >= calmUntil;
+        }
     }
 
     /** {average, 1% low, lowest, highest} frames per second of these frame times (seconds each). */
@@ -106,6 +145,7 @@ public final class Benchmark {
 
     private static void finish(Platform p, float elapsed) {
         done = true;
+        p.testing(false);
         double[] s = summary(times, count);
         JsonObject o = new JsonObject();
         o.addProperty("version", Hammer.version());
@@ -116,6 +156,7 @@ public final class Benchmark {
         o.addProperty("low1", round1(s[1]));
         o.addProperty("min", round1(s[2]));
         o.addProperty("max", round1(s[3]));
+        if (FRONT.behind) o.addProperty("behind", true);
         o.addProperty("finishedAt", System.currentTimeMillis());
         try {
             Path dir = p.configDir().resolve("hammerclient");

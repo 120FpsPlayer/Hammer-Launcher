@@ -361,3 +361,19 @@ test('services: the test is refused where it cannot work', async () => {
   assert.equal((await old.s.benchmark.info(old.instance.id)).reason, 'old');
   await assert.rejects(old.s.benchmark.start(old.instance.id, { world: 'Nasz świat' }), /wymaga Hammer Client 2\.2\.0/);
 });
+
+test('FPS test: a game that stayed behind another window – the result says so, is compared with nothing and gives one piece of advice', () => {
+  const dir = tmpDir();
+  fs.mkdirSync(path.join(dir, 'config', 'hammerclient'), { recursive: true });
+  fs.writeFileSync(bench.resultFile({ dir }), JSON.stringify({ ...RESULT, behind: true, finishedAt: Date.now() }));
+  const taken = bench.takeResult({ dir }, { since: 1 });
+  assert.equal(taken.result.behind, true);
+  const saved = bench.record({ dir }, { ...taken.result, at: Date.now(), optimization: ['Sodium'] });
+  assert.equal(saved.run.behind, true);
+  assert.equal(bench.compare(saved.run, { ...saved.run, behind: undefined }), null);
+  assert.equal(bench.compare({ ...saved.run, behind: undefined }, saved.run), null);
+  const tips = bench.advice(saved.run, {});
+  assert.equal(tips.length, 1);
+  assert.match(tips[0].text, /za innym oknem/);
+  assert.ok(!('behind' in bench.parseResult(JSON.stringify({ ...RESULT, finishedAt: Date.now() }))), 'an ordinary result has no such word');
+});

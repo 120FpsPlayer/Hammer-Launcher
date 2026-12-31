@@ -345,8 +345,9 @@ test('graphics presets change only their keys and work for old and new video set
     assert.equal(OPTION_PRESETS[key].values.cloudRange, '32', key);
   }
   assert.equal(OPTION_PRESETS.balanced.values.cloudRange, '64');
-  for (const key of ['chunkSectionFadeInTime', 'textureFiltering', 'cloudRange', 'inactivityFpsLimit']) assert.ok(!(key in OPTION_PRESETS.quality.values), key);
-  assert.equal(OPTION_PRESETS.low.values.inactivityFpsLimit, '"afk"');
+  for (const key of ['chunkSectionFadeInTime', 'textureFiltering', 'cloudRange']) assert.ok(!(key in OPTION_PRESETS.quality.values), key);
+  // …and none lets the game fall to 30 FPS because nobody touched the mouse for a minute.
+  for (const p of Object.values(OPTION_PRESETS)) assert.equal(p.values.inactivityFpsLimit, '"minimized"', p.label);
 });
 
 test('graphics presets: the frame limit follows the monitor – never more frames than it can show, except for PvP', () => {

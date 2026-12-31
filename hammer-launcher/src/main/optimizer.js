@@ -155,23 +155,24 @@ const FANCY = { graphicsMode: '1', graphicsPreset: '"custom"', cutoutLeaves: 'tr
 // Keys of the newest versions (read on 26.4, ignored by older games): chunkSectionFadeInTime 0 = a new chunk is drawn
 // at once instead of fading in for 0.75 s (no see-through pass over fresh terrain); textureFiltering 0 = none (the
 // cheapest); cloudRange = how far clouds are drawn, in chunks (the game's own value is 128); inactivityFpsLimit
-// "afk" = the game slows down by itself when nobody touches it, not only when it is minimised.
+// "minimized" = the game slows down only when its window is minimised. Its own value, "afk", also draws 30 frames a second once
+// nobody has touched the mouse for a minute (steadyfps.js takes it off where a preset was written before).
 const OPTION_PRESETS = {
   low: {
     label: 'Słaby komputer',
-    values: { ...FAST, renderDistance: '6', simulationDistance: '5', maxFps: '120', enableVsync: 'false', entityShadows: 'false', particles: '2', biomeBlendRadius: '0', ao: 'false', renderClouds: '"false"', mipmapLevels: '0', entityDistanceScaling: '0.5', menuBackgroundBlurriness: '0', prioritizeChunkUpdates: '0', chunkSectionFadeInTime: '0.0', textureFiltering: '0', cloudRange: '32', inactivityFpsLimit: '"afk"' },
+    values: { ...FAST, renderDistance: '6', simulationDistance: '5', maxFps: '120', enableVsync: 'false', entityShadows: 'false', particles: '2', biomeBlendRadius: '0', ao: 'false', renderClouds: '"false"', mipmapLevels: '0', entityDistanceScaling: '0.5', menuBackgroundBlurriness: '0', prioritizeChunkUpdates: '0', chunkSectionFadeInTime: '0.0', textureFiltering: '0', cloudRange: '32', inactivityFpsLimit: '"minimized"' },
   },
   fps: {
     label: 'Maks. FPS',
-    values: { ...FAST, renderDistance: '8', simulationDistance: '6', maxFps: '260', enableVsync: 'false', entityShadows: 'false', particles: '2', biomeBlendRadius: '0', ao: 'false', renderClouds: '"false"', mipmapLevels: '2', entityDistanceScaling: '0.75', prioritizeChunkUpdates: '0', chunkSectionFadeInTime: '0.0', textureFiltering: '0', cloudRange: '32' },
+    values: { ...FAST, renderDistance: '8', simulationDistance: '6', maxFps: '260', enableVsync: 'false', entityShadows: 'false', particles: '2', biomeBlendRadius: '0', ao: 'false', renderClouds: '"false"', mipmapLevels: '2', entityDistanceScaling: '0.75', prioritizeChunkUpdates: '0', chunkSectionFadeInTime: '0.0', textureFiltering: '0', cloudRange: '32', inactivityFpsLimit: '"minimized"' },
   },
   balanced: {
     label: 'Zrównoważony',
-    values: { ...FANCY, renderDistance: '12', simulationDistance: '8', maxFps: '144', enableVsync: 'false', entityShadows: 'true', particles: '1', biomeBlendRadius: '2', ao: 'true', renderClouds: '"fast"', mipmapLevels: '4', entityDistanceScaling: '1.0', prioritizeChunkUpdates: '0', cloudRange: '64', inactivityFpsLimit: '"afk"' },
+    values: { ...FANCY, renderDistance: '12', simulationDistance: '8', maxFps: '144', enableVsync: 'false', entityShadows: 'true', particles: '1', biomeBlendRadius: '2', ao: 'true', renderClouds: '"fast"', mipmapLevels: '4', entityDistanceScaling: '1.0', prioritizeChunkUpdates: '0', cloudRange: '64', inactivityFpsLimit: '"minimized"' },
   },
   quality: {
     label: 'Jakość',
-    values: { ...FANCY, renderDistance: '16', simulationDistance: '10', maxFps: '260', enableVsync: 'true', entityShadows: 'true', particles: '0', biomeBlendRadius: '5', ao: 'true', renderClouds: '"true"', mipmapLevels: '4', entityDistanceScaling: '1.0', prioritizeChunkUpdates: '0' },
+    values: { ...FANCY, renderDistance: '16', simulationDistance: '10', maxFps: '260', enableVsync: 'true', entityShadows: 'true', particles: '0', biomeBlendRadius: '5', ao: 'true', renderClouds: '"true"', mipmapLevels: '4', entityDistanceScaling: '1.0', prioritizeChunkUpdates: '0', inactivityFpsLimit: '"minimized"' },
   },
 };
 
@@ -614,12 +615,13 @@ function createOptimizer({ modrinth, content }) {
    * adds Iris (Oculus on Forge). threads: how many the processor has – mods that need more are left out (the mode
    * asks for it: on two cores there is nowhere to move the work to).
    */
-  async function plan(instance, { turbo = false, weak = false, shaders = false, threads = null, extras: wantExtras = false } = {}) {
+  async function plan(instance, { turbo = false, weak = false, shaders = false, threads = null, extras: wantExtras = false, only = null } = {}) {
     // The page's „Ulepszenia gry” asks through the same call: { extras: true } → { supported, mods: [], groups } –
     // never mixed with the performance mods, so „Zoptymalizuj wszystko” cannot install one of them.
     if (wantExtras) return { mods: [], ...(await extras(instance)) };
     if (instance.loader === 'vanilla') return { supported: false, mods: [] };
     const wanted = PERFORMANCE_MODS.filter((m) => m.tier === 'core' || (turbo && m.tier === 'turbo') || (weak && m.tier === 'weak') || (shaders && m.tier === 'shaders')).filter((m) => threads == null || !m.threads || threads >= m.threads);
+    if (only) wanted.splice(0, wanted.length, ...PERFORMANCE_MODS.filter((m) => only.includes(m.slug))); // (what had no build for this game last time)
     // Mods that came with a modpack or were copied in by hand are not in the launcher's list yet: they are matched with
     // Modrinth first, so a second copy of a mod the pack already has is not put next to it. Best effort.
     await identify(instance);

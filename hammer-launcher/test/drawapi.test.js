@@ -98,3 +98,27 @@ for (const [cards, api] of [[['AMD Radeon(TM) Graphics'], 'opengl'], [['AMD Rade
     assert.equal(launcherFile({ cardInside: api === 'opengl' }).cardInside, api === 'opengl' ? true : undefined);
   });
 }
+
+test('„Silnik grafiki”: what the player picks is written and kept, „Automatycznie” gives the choice back to the game and the launcher', () => {
+  const i = instance('version:4903\npreferredGraphicsBackend:"default"\nlang:pl_pl\n');
+  assert.deepEqual(drawApi.shown(i), { value: 'auto', picked: null });
+  Object.assign(i, drawApi.choose(i, 'vulkan'));
+  assert.match(text(i), /^preferredGraphicsBackend:"vulkan"$/m);
+  assert.match(text(i), /^lang:pl_pl$/m);
+  assert.deepEqual(drawApi.shown(i), { value: 'vulkan', picked: null });
+  assert.equal(drawApi.before(i), false, 'a small card does not take the choice away');
+  Object.assign(i, drawApi.choose(i, 'opengl'));
+  assert.deepEqual(drawApi.shown(i), { value: 'opengl', picked: null });
+  Object.assign(i, drawApi.choose(i, 'auto'));
+  assert.match(text(i), /^preferredGraphicsBackend:"default"$/m);
+  assert.equal(drawApi.before(i), true, 'and then the launcher may choose again');
+  i.drawApi = 'opengl';
+  assert.deepEqual(drawApi.shown(i), { value: 'auto', picked: 'opengl' }, 'its own choice is shown as „Automatycznie”, with a word about it');
+});
+
+test('„Silnik grafiki” is there from 26.2 on only', () => {
+  const old = instance('maxFps:120\n', '1.21.11');
+  assert.equal(drawApi.shown(old), null);
+  assert.throws(() => drawApi.choose(old, 'vulkan'), /od Minecrafta 26\.2/);
+  assert.throws(() => drawApi.choose(instance('maxFps:120\n'), 'directx'), /Nieznany/);
+});

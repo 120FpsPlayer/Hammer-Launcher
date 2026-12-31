@@ -2489,6 +2489,9 @@ textarea.input.prose{font-family:inherit;font-size:13.5px;line-height:1.5}
 .opt-extra small.opt-extra-note svg.i{width:11px;height:11px;flex:none;margin-top:2px}
 .opt-extras-foot,.opt-ram-how{display:flex;align-items:flex-start;gap:8px;margin-top:12px}
 .opt-ram-how{margin-top:6px}
+.opt-engine{margin-top:12px;padding-bottom:0}
+.opt-engine .select{width:auto;min-width:180px}
+.opt-late b{font-weight:600;color:var(--text)}
 .opt-extras-foot svg.i,.opt-ram-how svg.i{width:13px;height:13px;flex:none;margin-top:1px;color:var(--accent)}
 .opt-added{list-style:none;display:grid;gap:5px;margin:6px 0 0;padding:0}
 .opt-added li{font-size:12.5px;line-height:1.4;color:var(--muted)}

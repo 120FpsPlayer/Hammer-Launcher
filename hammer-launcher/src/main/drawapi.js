@@ -52,4 +52,28 @@ function before(instance) {
   }
 }
 
-module.exports = { hasChoice, chosen, afterCrash, before, KEY, OPENGL };
+/**
+ * „Silnik grafiki” in Więcej FPS → Grafika: 'auto' (the game's own choice, and OpenGL where `before` finds it better), 'vulkan' or
+ * 'opengl'. → what the instance keeps ({ drawApi, drawApiBy }).
+ */
+function choose(instance, value) {
+  if (!hasChoice(instance.mcVersion)) throw new Error('Wybór silnika grafiki jest od Minecrafta 26.2.');
+  if (!['auto', 'vulkan', OPENGL].includes(value)) throw new Error('Nieznany silnik grafiki.');
+  writeOptionsFile(instance.dir, { [KEY]: value === 'auto' ? '"default"' : `"${value}"` });
+  return value === 'auto' ? { drawApi: null, drawApiBy: null } : { drawApi: value, drawApiBy: 'player' };
+}
+
+/** What the page shows: null (this game has no choice) or { value: 'auto' | 'vulkan' | 'opengl', picked: what the launcher chose itself, or null }. */
+function shown(instance) {
+  if (!hasChoice(instance.mcVersion)) return null;
+  let now = 'default';
+  try {
+    now = chosen(instance.dir);
+  } catch {
+    // options.txt cannot be read this moment
+  }
+  const own = now === OPENGL && instance.drawApi === OPENGL && instance.drawApiBy !== 'player';
+  return { value: own || !['vulkan', OPENGL].includes(now) ? 'auto' : now, picked: own ? OPENGL : null };
+}
+
+module.exports = { hasChoice, chosen, afterCrash, before, choose, shown, KEY, OPENGL };

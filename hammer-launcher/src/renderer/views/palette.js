@@ -188,6 +188,7 @@
     fps('Pamięć RAM', 'memory', 'ram pamiec gry', 'java');
     fps('Flagi Javy', 'java', 'java g1gc zgc flagi', 'java');
     fps('Ustawienia grafiki', 'palette', 'grafika presety slaby komputer maks fps jakosc', 'gfx');
+    fps('Silnik grafiki', 'cpu', 'vulkan opengl api sterownik render', 'gfx');
     fps('Mody wydajnościowe', 'bolt', 'sodium lithium mody fps', 'mods');
     fps('Shadery dopasowane do komputera', 'sun', 'shadery iris', 'gfx');
     fps('System', 'cpu', 'priorytet karta graficzna plan zasilania', 'system');

@@ -95,6 +95,7 @@ const { createImporter } = require('./importer');
 const { createBringer } = require('./bring');
 const { rememberServer } = require('./shortcuts');
 const drawApi = require('./drawapi');
+const steadyFps = require('./steadyfps');
 const gameGpu = require('./gamegpu');
 const modCheck = require('./modcheck');
 const { createModScan } = require('./modscan');
@@ -1151,6 +1152,38 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       // never in the way of the launcher's start
     }
   }
+  /* ── performance mods with no build for this game yet ── */
+  const LATE_EVERY = 20 * 3600_000;
+  const LATE_WAIT = 4000;
+  /** After an optimisation: the mods whose authors have not made a build for this game yet – asked about again once a day. */
+  function lateOf(instance, planned) {
+    const slugs = planned.mods.filter((m) => !m.available && !m.error).map((m) => m.slug);
+    return slugs.length ? { for: `${instance.mcVersion}|${instance.loader}`, slugs, at: now() } : null;
+  }
+  /** Before a start: did one of them come out in the meantime? Then it goes in by itself. Never in the way of the start: four seconds at most. */
+  async function takeLateMods(instance, progress) {
+    const late = instance.lateMods;
+    if (!instance.optimized || !late?.slugs?.length || late.for !== `${instance.mcVersion}|${instance.loader}` || Math.abs(now() - late.at) < LATE_EVERY) return instance;
+    let timer;
+    try {
+      const planned = await Promise.race([optimizer.plan(instance, { only: late.slugs }), new Promise((r) => (timer = setTimeout(r, LATE_WAIT, null)))]);
+      if (!planned) return instances.patchInternal(instance.id, { lateMods: { ...late, at: now() } }) ?? instance;
+      const done = planned.mods.some((m) => m.available && !m.installed) ? await optimizer.installMods(instance, planned, { onProgress: (p) => progress.update('mods', p.done, p.total, p.label) }) : null;
+      const names = (done?.added ?? []).map((m) => m.name);
+      if (names.length) {
+        emit('toast', { kind: 'ok', text: `${names.join(', ')}: wyszła wersja na Minecrafta ${instance.mcVersion}, więc launcher dodał to do modów FPS.` });
+        emit('instances:changed', { instanceId: instance.id });
+      }
+      const failed = new Set(done?.failed ?? []);
+      const left = planned.mods.filter((m) => m.error || !m.available || failed.has(m.name)).map((m) => m.slug);
+      return instances.patchInternal(instance.id, { lateMods: left.length ? { ...late, slugs: left, at: now() } : null }) ?? instance;
+    } catch {
+      return instances.patchInternal(instance.id, { lateMods: { ...late, at: now() } }) ?? instance; // (no connection: tomorrow)
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   /** A game closed with the switch off: what it wrote last may be the battery values – the player's go back now. */
   function laptopAfterGame(instance) {
     laptopSent.delete(instance.id);
@@ -1217,12 +1250,13 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
           const failed = [...new Set(done?.failed ?? [])];
           const tries = failed.length ? (instance.optimizeTries ?? 0) + 1 : 0;
           const giveUp = tries >= 3;
-          instance = instances.patchInternal(instance.id, !failed.length || giveUp ? { optimizedFor: optKey, optimizeTries: 0 } : { optimizeTries: tries });
+          instance = instances.patchInternal(instance.id, !failed.length || giveUp ? { optimizedFor: optKey, optimizeTries: 0, lateMods: lateOf(instance, planned) } : { optimizeTries: tries });
           if (failed.length) emit('toast', { kind: 'warning', text: giveUp ? `Nie udało się pobrać modów wydajnościowych: ${failed.join(', ')}. Dodasz je w zakładce Optymalizacja.` : `Nie udało się pobrać modów wydajnościowych: ${failed.join(', ')}. Launcher spróbuje ponownie przy następnym starcie gry.` });
         } catch (err) {
           emit('toast', { kind: 'warning', text: `Nie udało się dodać modów wydajnościowych: ${err.message}` });
         }
       }
+      if (!benchmark) instance = await takeLateMods(instance, progress);
       // A performance mod an earlier launcher put in where its build crashes this game version is switched off.
       const crashing = disableCrashing(instance);
       if (crashing.length) emit('toast', { kind: 'info', text: `Wyłączono ${crashing.join(', ')} – ta wersja moda nie działa z Minecraftem ${instance.mcVersion} i psuła start gry.` });
@@ -1253,6 +1287,9 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       // Video settings nobody has set yet: the preset for this computer, before Hammer Client is told which one it is.
       // Not for an FPS test – it measures the settings as they are and leaves the instance untouched.
       if (!benchmark) instance = autoGraphics(instance);
+      // Two frame limits nobody asked for: 30 FPS after a minute without a touch, 1 FPS behind another window (steadyfps.js).
+      const steady = benchmark ? null : steadyFps.before(instance, { ours: Boolean(instance.optimized || OPTION_PRESETS[instance.graphicsAuto] || graphicsPreset(instance)), client: fpsTest.availability(instance, hammerClient()).ok });
+      if (steady) instance = instances.patchInternal(instance.id, { steady }) ?? instance;
       gameLangCase(instance);
       if (!benchmark) instance = fullScreen(instance);
       if ((settings.get().smallVram || drawsInside()) && drawApi.before(instance)) instance = instances.patchInternal(instance.id, { drawApi: drawApi.OPENGL }) ?? instance;
@@ -1609,6 +1646,8 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     return {
       system: sys,
       current,
+      // „Silnik grafiki” (26.2 and newer): Vulkan or OpenGL
+      drawApi: drawApi.shown(instance),
       // „Słaby komp / laptop” and „Potato graphics” – what is on here, and whether this looks like a computer for them
       boost: { ...maxFps.status(instance), advised: weakComputer({ totalMem: sys.totalMem, cpuCores: sys.cpuCores, gpu: sys.gpus.length ? sys.gpus : sys.gpu }), memoryMb: weakMemory(sys.totalMem, { modCount, loader: instance.loader }) },
       gameGpu: seen,
@@ -1643,8 +1682,13 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       optimizing.delete(instanceId);
     }
   }
-  async function optimize(instanceId, { mods = true, turbo = false, shaders = false, optionsPreset = null, memoryMb, jvmPreset, extras = null, fix = null } = {}) {
+  async function optimize(instanceId, { mods = true, turbo = false, shaders = false, optionsPreset = null, memoryMb, jvmPreset, extras = null, fix = null, engine = null } = {}) {
     let instance = need(instanceId);
+    if (engine) {
+      instance = idle(instanceId, 'zapisuje ustawienia jeszcze raz przy wyjściu');
+      instance = instances.patchInternal(instance.id, drawApi.choose(instance, engine)) ?? instance;
+      return { drawApi: drawApi.shown(instance) };
+    }
     // ── Optymalizacja: „Ulepszenia gry” (switches) and the one-click fix of mods that fight each other ──
     // Both are single small jobs of their own: nothing else of an optimisation runs with them.
     const strings = (list) => [list].flat().filter((x) => typeof x === 'string').slice(0, 64);
@@ -1672,7 +1716,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
         result.added?.push({ slug: m.slug, name: m.name, why: m.why, tier: m.tier });
       }
       if (back.length) maxFps.taken(instance, [...back.map((m) => m.version.projectId), ...wakeLibraries(instance, undone)]);
-      instance = instances.patchInternal(instance.id, { optimized: true, optimizedFor: `${instance.mcVersion}|${instance.loader}` });
+      instance = instances.patchInternal(instance.id, { optimized: true, optimizedFor: `${instance.mcVersion}|${instance.loader}`, lateMods: lateOf(instance, planned) });
       // The newest builds of some Turbo mods ask for a current mod loader.
       if (turbo && instance.loaderVersion) result.warnings.push('Dodatki Turbo mogą wymagać najnowszego loadera – jeśli gra zgłosi niezgodne mody, ustaw w instancji wersję loadera „Najnowsza zalecana”.');
     }
