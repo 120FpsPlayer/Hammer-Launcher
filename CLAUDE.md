@@ -1550,6 +1550,10 @@ AI panel („Jarvis”) begins with nothing else.
   /zbuduj, /setup, a new overflow category, and a ticket opened / reopened / closed / deleted (one run at a time per
   server, `exemptTicketsSoon`; the owner reported on 11 December that partners still had to send invites by DM). Scam
   links, slurs and mention spam stay blocked in tickets; #chat keeps „no links, no files”.
+  **Links on #📹 filmy-media** (the owner, 31 December: „żeby na kanale filmy-media [ranga Streamer / Media] mogli wstawiać linki do swoich live, sociali”; live after „Wdróż”): the same
+  AutoMod rules skip that one channel – only 🎬 Streamer / Media and the team can write there (`automod.js` `mediaFree`, `mediaChannel`; a hand-made rule against platforms or endings too, there only) –, the chat
+  filter reads no swear words out of an address there, and a profile's link (`media.isProfile`: tiktok.com/@nick, youtube.com/@nick…) is welcome but no film: no card for the team. Never exempt the *role*:
+  he wants it on this channel only. `test/medialinks.test.js`. Ran only against the fake Discord.
   **„📥 Pobrania” never goes down** (the owner, 16 December: he deleted old installers in /admin → Wersje and the
   Discord count fell from 39 to 12): the total is `store.downloadsTotal()` = the releases on the list + `releases.gone`,
   the downloads of every release deleted or pushed out by newer ones (`keepDownloads`); a data file without `gone`

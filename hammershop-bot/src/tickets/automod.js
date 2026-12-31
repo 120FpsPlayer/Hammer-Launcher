@@ -15,6 +15,11 @@
  * deleted ticket is taken off again. Scam links, slurs and mention spam stay blocked in tickets too, and the rest of the
  * server keeps every rule. Only the exempt channels of a rule are changed, nothing else about it.
  *
+ * #📹 filmy-media is exempt the same way (the owner, 31 December: „na kanale filmy-media ludzie z rangą Streamer / Media
+ * mogą wysyłać linki … bo teraz im to usuwa przez czat moda”): only that role and the team can write there, and what they
+ * write is links – to films, streams and their profiles. There a hand-made rule against single platforms or endings
+ * (tiktok, twitch.tv, .com) is left out as well. Every other channel keeps every rule, also for them.
+ *
  * Done when /zbuduj makes the rules (executor.automodRules), on start, when a ticket is opened, reopened, closed or
  * deleted, when a new overflow category is made and when /setup changes the ticket category. Channels someone exempted
  * by hand are kept.
@@ -33,6 +38,10 @@ const MAX_EXEMPT = 50; // Discord's limit of exempt channels per rule
 /** A keyword or regex of a hand-made rule that is about links or server invites. */
 const LINKISH = /https?|:\/\/|\bwww\b|\binvite\b|discord(?:app)?\W{0,3}(?:gg|com\W{0,3}invite)|\.gg\b|\bdsc\W{0,3}gg/i;
 
+/** What a hand-made rule against whole platforms or endings is made of – it would block a creator's own links. */
+const PLATFORM = /tiktok|youtu\W{0,3}be|twitch|\bkick\W{0,3}com|instagram|facebook|\bfb\W{0,3}watch|twitter|\bx\W{0,3}com\b|^\W*(?:com|pl|tv|be|net|org|gg|me|eu|io)\W*$/i;
+const MEDIA_CHANNEL = 'mediaVideos';
+
 const named = (name, ends) => ends.some((s) => String(name ?? '').endsWith(` · ${s}`));
 
 /**
@@ -45,8 +54,22 @@ function ticketFree(rule) {
   if (rule.eventType != null && rule.eventType !== E.MessageSend) return false;
   if (rule.triggerType === T.Spam) return true;
   if (rule.triggerType !== T.Keyword) return false; // slurs presets, mention spam, member profiles: never
-  const tm = rule.triggerMetadata ?? {};
-  return [...(tm.keywordFilter ?? []), ...(tm.regexPatterns ?? [])].some((k) => LINKISH.test(String(k)));
+  return wordsOf(rule).some((k) => LINKISH.test(k));
+}
+const wordsOf = (rule) => [...(rule.triggerMetadata?.keywordFilter ?? []), ...(rule.triggerMetadata?.regexPatterns ?? [])].map(String);
+
+/** Whether #📹 filmy-media is exempt from this rule: whatever leaves tickets alone, and a hand-made rule against platforms. */
+function mediaFree(rule) {
+  if (ticketFree(rule)) return true;
+  if (typeof rule === 'string' || !rule || named(rule.name, STAY_ON) || rule.triggerType !== T.Keyword) return false;
+  if (rule.eventType != null && rule.eventType !== E.MessageSend) return false;
+  return wordsOf(rule).some((k) => PLATFORM.test(k));
+}
+
+/** #📹 filmy-media, when this server has it. */
+function mediaChannel(guild) {
+  const id = db.channelId(guild.id, MEDIA_CHANNEL);
+  return id && guild.channels.cache.has(id) ? id : null;
 }
 
 /** The categories open tickets live in (the closed one is not needed – nobody but the team writes there). */
@@ -66,27 +89,30 @@ function openTicketChannels(guild) {
 const sameSet = (a, b) => a.length === b.length && a.every((x) => b.includes(x));
 
 /**
- * Brings the exempt channels of every ticket-free AutoMod rule up to date: the ticket categories and the open tickets
- * in, closed and deleted tickets out, channels exempted by hand kept (the categories first, then those, then the newest
- * tickets – at most 50).
+ * Brings the exempt channels of every ticket-free AutoMod rule up to date: the ticket categories, #📹 filmy-media and the
+ * open tickets in, closed and deleted tickets out, channels exempted by hand kept (the categories and filmy-media first,
+ * then those, then the newest tickets – at most 50).
  * @returns {Promise<{ updated: string[], errors: string[] }>}
  */
-async function exemptTickets(guild, { reason = 'Screeny i linki w ticketach' } = {}) {
+async function exemptTickets(guild, { reason = 'Linki w ticketach i na filmy-media' } = {}) {
   const res = { updated: [], errors: [] };
   if (!guild?.autoModerationRules) return res;
   const cats = ticketCategories(guild);
   const open = openTicketChannels(guild);
-  const ours = (id) => cats.includes(id) || db.getTicket(id)?.guildId === guild.id;
+  const media = mediaChannel(guild);
   const rules = await guild.autoModerationRules.fetch().catch((err) => {
     res.errors.push(`Reguły AutoMod: ${err?.message ?? err}`);
     return null;
   });
   for (const rule of rules?.values() ?? []) {
-    if (!ticketFree(rule)) continue;
+    const tickets = ticketFree(rule);
+    if (!tickets && !(media && mediaFree(rule))) continue;
+    const fixed = [...(tickets ? cats : []), ...(media ? [media] : [])];
+    const ours = (id) => fixed.includes(id) || (tickets && db.getTicket(id)?.guildId === guild.id);
     const have = [...(rule.exemptChannels?.keys?.() ?? [])];
     const byHand = have.filter((id) => !ours(id) && guild.channels.cache.has(id));
-    const next = [...new Set([...cats, ...byHand, ...open])].slice(0, MAX_EXEMPT);
-    // Only the tickets' part decides – a rule is not edited just because a channel exempted by hand is gone.
+    const next = [...new Set([...fixed, ...byHand, ...(tickets ? open : [])])].slice(0, MAX_EXEMPT);
+    // Only our own part decides – a rule is not edited just because a channel exempted by hand is gone.
     if (sameSet(next.filter(ours), have.filter(ours))) continue;
     try {
       await rule.edit({ exemptChannels: next, reason });
@@ -101,7 +127,7 @@ async function exemptTickets(guild, { reason = 'Screeny i linki w ticketach' } =
 /** exemptTickets with its outcome in the console – for the moments nobody waits for an answer. */
 async function exemptTicketsQuietly(guild) {
   const res = await exemptTickets(guild).catch((err) => ({ updated: [], errors: [err?.message ?? String(err)] }));
-  if (res.updated.length) console.log(`🎫 Tickety: screeny, linki i zaproszenia w ticketach przechodzą przez AutoMod (${res.updated.map((n) => `„${n}”`).join(', ')}).`);
+  if (res.updated.length) console.log(`🎫 AutoMod: screeny, linki i zaproszenia przechodzą w ticketach i na filmy-media (${res.updated.map((n) => `„${n}”`).join(', ')}).`);
   for (const e of res.errors) console.warn(`🎫 Tickety – nie udało się zwolnić ticketów z reguły AutoMod ${e}`);
   return res;
 }
@@ -146,4 +172,4 @@ hooks.on('ticketClosed', ({ channel }) => {
   exemptTicketsSoon(channel?.guild);
 });
 
-module.exports = { TICKET_FREE, STAY_ON, MAX_EXEMPT, LINKISH, ticketFree, ticketCategories, openTicketChannels, exemptTickets, exemptTicketsQuietly, exemptTicketsSoon, settled };
+module.exports = { TICKET_FREE, STAY_ON, MAX_EXEMPT, LINKISH, PLATFORM, ticketFree, mediaFree, mediaChannel, ticketCategories, openTicketChannels, exemptTickets, exemptTicketsQuietly, exemptTicketsSoon, settled };

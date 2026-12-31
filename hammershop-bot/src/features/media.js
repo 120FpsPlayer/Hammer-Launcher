@@ -116,14 +116,36 @@ function normalize(raw) {
   if (!VIDEO_HOSTS.some((h) => host === h || host.endsWith(`.${h}`))) return null;
   const path = u.pathname.replace(/\/+$/, '');
   if (!path) return null; // a bare platform address is not a film
-  const v = host.endsWith('youtube.com') && path === '/watch' ? u.searchParams.get('v') : null;
-  if (host.endsWith('youtube.com') && path === '/watch' && !v) return null;
+  const watch = path === '/watch' && (host.endsWith('youtube.com') || host.endsWith('facebook.com')); // the film's number is in the query
+  const v = watch ? u.searchParams.get('v') : null;
+  if (watch && !v) return null;
   return `${host}${path}${v ? `?v=${v}` : ''}`;
 }
 
-/** The distinct film links in a message's text. */
+/** The distinct film links in a message's text – a link to somebody's profile is welcome there too, only it is no film. */
 function linksOf(content) {
-  return [...new Set((String(content ?? '').match(URL_RE) ?? []).map(normalize).filter(Boolean))].slice(0, 10);
+  return [...new Set((String(content ?? '').match(URL_RE) ?? []).map(normalize).filter((link) => link && !isProfile(link)))].slice(0, 10);
+}
+
+const YOUTUBE_TABS = ['videos', 'shorts', 'streams', 'featured', 'playlists', 'community', 'about', 'posts'];
+/**
+ * The address of a profile („moje sociale”): tiktok.com/@nick, youtube.com/@nick, instagram.com/nick, x.com/nick,
+ * facebook.com/nick. Twitch and Kick have one address for the profile and the stream – that one is the stream.
+ */
+function isProfile(link) {
+  const platform = platformOf(link);
+  const [host, ...rest] = String(link ?? '').split('?')[0].split('/');
+  const path = rest.filter(Boolean);
+  const first = path[0] ?? '';
+  if (platform === 'tiktok') return host === 'tiktok.com' && path.length === 1 && first.startsWith('@');
+  if (platform === 'youtube') {
+    const at = first.startsWith('@') ? 1 : ['c', 'channel', 'user'].includes(first) ? 2 : 0;
+    return Boolean(at) && host === 'youtube.com' && (path.length <= at || (path.length === at + 1 && YOUTUBE_TABS.includes(path[at])));
+  }
+  if (platform === 'instagram') return path.length === 1 && !['reel', 'reels', 'p', 'tv', 'stories'].includes(first);
+  if (platform === 'x') return path.length === 1 && host !== 'pic.twitter.com';
+  if (platform === 'facebook') return host === 'facebook.com' && path.length === 1 && !['watch', 'reel', 'share', 'story.php', 'permalink.php', 'photo.php'].includes(first);
+  return false;
 }
 
 /** The platform key of a normalized link ('tiktok', 'youtube', …) or null. */
@@ -183,15 +205,15 @@ function accountOf(link) {
   return { platform, nick };
 }
 
-/** A film or a stream? Twitch and Kick channels and recordings, YouTube /live/ and a TikTok or Facebook live – their clips are films. */
+/** A film or a stream? Twitch and Kick channels and recordings, YouTube /live/ and a TikTok, Facebook or Instagram live – their clips are films. */
 function kindOf(link) {
   const [host, ...rest] = String(link ?? '').split('?')[0].split('/');
   const platform = platformOf(link);
   const path = rest.filter(Boolean);
   if (platform === 'twitch') return host.startsWith('clips.') || path.includes('clip') ? 'film' : 'stream';
   if (platform === 'kick') return path.includes('clips') || path.includes('clip') ? 'film' : 'stream';
-  if (platform === 'youtube') return path[0] === 'live' ? 'stream' : 'film';
-  if (platform === 'tiktok' || platform === 'facebook') return path.at(-1) === 'live' ? 'stream' : 'film';
+  if (platform === 'youtube') return path[0] === 'live' || path.at(-1) === 'live' ? 'stream' : 'film'; // youtube.com/live/…, youtube.com/@nick/live
+  if (platform === 'tiktok' || platform === 'facebook' || platform === 'instagram') return path.at(-1) === 'live' ? 'stream' : 'film';
   return 'film';
 }
 const filmKind = (f) => f.kind ?? kindOf(f.link);
@@ -1027,6 +1049,7 @@ hooks.on('ready', (client) => {
 });
 
 module.exports = {
+  isProfile,
   stateOf: state,
   giveRole,
   wholeMonth,

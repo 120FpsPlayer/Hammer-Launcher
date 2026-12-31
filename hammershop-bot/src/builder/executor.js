@@ -132,8 +132,8 @@ const INVITE_REGEX = '(?i)(discord\\.(gg|io|me|li)|discord(app)?\\.com/invite|ds
 
 /**
  * The bot's AutoMod rules – named after the server's brand, which members also see when AutoMod blocks a message.
- * ticketCategoryIds: the ticket categories, exempt from the ticket-free rules (spam, invites) – screenshots and links
- * are fine in a ticket (src/tickets/automod.js).
+ * ticketCategoryIds: the ticket categories (and #filmy-media), exempt from the ticket-free rules (spam, invites) –
+ * screenshots and links are fine there (src/tickets/automod.js).
  */
 function automodRules(alertChannelId, exemptRoleIds, ticketCategoryIds = []) {
   const brand = config.brand.name;
@@ -629,7 +629,7 @@ async function buildServer({ guild, mode = 'add', invokerId, keepChannelIds = []
     const existing = [...((await guild.autoModerationRules.fetch().catch(() => null))?.values() ?? [])];
     const exempt = [...GROUPS.staff, 'bots'].map((k) => R.roles[k]).filter(Boolean);
     let keywordRules = existing.filter((r) => r.triggerType === AutoModerationRuleTriggerType.Keyword).length;
-    for (const rule of automodRules(id('automodLogs'), exempt, [R.categories.catTickets])) {
+    for (const rule of automodRules(id('automodLogs'), exempt, [R.categories.catTickets, id('mediaVideos')])) {
       if (SINGLE_TRIGGERS.has(rule.triggerType) && existing.some((r) => r.triggerType === rule.triggerType)) {
         R.warnings.push(`Reguła AutoMod „${rule.name}” pominięta – serwer ma już regułę tego typu.`);
         continue;

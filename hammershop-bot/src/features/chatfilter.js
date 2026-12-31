@@ -4,7 +4,7 @@
  * Chat filter (config.chatFilter) – no links in #chat, no swearing or slurs.
  *
  *   links      blocked in the channels listed in chatFilter.noLinks (default #chat) – GIFs (tenor, giphy) are fine;
- *              never in a ticket (screenshots and links are fine there – src/tickets/automod.js)
+ *              never in a ticket or on #filmy-media (links are fine there – src/tickets/automod.js)
  *   slurs      racist / hateful words – blocked everywhere (chatFilter.slurs: "everywhere" | "public" | "off")
  *   profanity  swearing – blocked in public channels, not in tickets (chatFilter.profanity: same values)
  * Words come from src/lib/badwords.js (many languages) plus chatFilter.extraWords; chatFilter.allowedWords are let through.
@@ -183,8 +183,14 @@ function applies(mode, channel) {
   return true;
 }
 
+/** #📹 filmy-media: only 🎬 Streamer / Media and the team write there, and what they write is links. */
+function inMedia(channel) {
+  const id = db.channelId(channel.guild.id, 'mediaVideos');
+  return Boolean(id) && (channel.id === id || (channel.isThread?.() && channel.parentId === id));
+}
+
 function noLinkChannel(channel) {
-  if (inTicket(channel)) return false; // links to other sites are fine in a ticket
+  if (inTicket(channel) || inMedia(channel)) return false; // links to other sites are fine in a ticket
   const ids = (settings().noLinks ?? ['chat']).map((k) => db.channelId(channel.guild.id, k) ?? k);
   return ids.includes(channel.id) || (channel.isThread?.() && ids.includes(channel.parentId));
 }
@@ -202,7 +208,8 @@ function verdict(message) {
   const kinds = [];
   if (applies(cfg.slurs ?? 'everywhere', channel)) kinds.push('slur');
   if (applies(cfg.profanity ?? 'public', channel)) kinds.push('profanity');
-  const bad = kinds.length ? findBadWord(text, { kinds }) : null;
+  // An address is no speech: the letters of a film's number or of a nick ("youtu.be/…2mF") now and then read as a word.
+  const bad = kinds.length ? findBadWord(inMedia(channel) ? text.replace(/https?:\/\/\S+/gi, ' ') : text, { kinds }) : null;
   if (bad) return { reason: bad.kind === 'slur' ? 'Obelgi / mowa nienawiści' : 'Przekleństwa', notice: bad.kind === 'slur' ? 'mowa nienawiści nie jest tu tolerowana.' : 'prosimy bez przekleństw.', detail: bad.term };
   return null;
 }
@@ -254,4 +261,4 @@ hooks.on('messageUpdate', async (before, after) => {
   if (message) await check(message).catch((err) => console.warn('[chatfilter]', err.message));
 });
 
-module.exports = { base, tokens, findBadWord, findLink, allowedDomains, verdict, check, isPublic, inTicket };
+module.exports = { base, tokens, findBadWord, findLink, allowedDomains, verdict, check, isPublic, inTicket, inMedia };

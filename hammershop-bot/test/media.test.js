@@ -95,6 +95,17 @@ test('film links: one way of writing, only video platforms; the account a link n
   assert.equal(media.normalize('https://example.com/video/1'), null);
   assert.deepEqual(media.linksOf('a https://tiktok.com/@a/video/1 b https://www.tiktok.com/@a/video/1/ c https://instagram.com/reel/X'), ['tiktok.com/@a/video/1', 'instagram.com/reel/X']);
 
+  assert.equal(media.normalize('https://www.facebook.com/watch/?v=77&ref=x'), 'facebook.com/watch?v=77', 'two Facebook films are two');
+  assert.equal(media.normalize('https://www.facebook.com/watch/'), null);
+
+  // a link to one's own profile is welcome on the channel, only no film: nothing waits for the team
+  for (const url of ['https://www.tiktok.com/@nick', 'https://tiktok.com/@nick?lang=pl', 'https://youtube.com/@nick', 'https://www.youtube.com/@nick/videos', 'https://www.youtube.com/channel/UCabcdefghijklmnopqrstuv', 'https://instagram.com/nick/', 'https://x.com/nick', 'https://www.facebook.com/nick', 'https://www.facebook.com/profile.php?id=1']) {
+    assert.deepEqual(media.linksOf(url), [], url);
+  }
+  for (const url of ['https://vm.tiktok.com/ZMabc/', 'https://www.tiktok.com/@nick/live', 'https://www.youtube.com/@nick/live', 'https://www.youtube.com/@nick/shorts/x', 'https://youtube.com/shorts/x', 'https://twitch.tv/nick', 'https://kick.com/nick', 'https://www.instagram.com/reel/C1/', 'https://www.instagram.com/nick/live/', 'https://x.com/nick/status/1', 'https://www.facebook.com/reel/1', 'https://fb.watch/abc/']) {
+    assert.equal(media.linksOf(url).length, 1, url);
+  }
+
   const acc = (url) => media.accountOf(media.normalize(url));
   assert.deepEqual(acc('https://www.tiktok.com/@Nick.One/video/1'), { platform: 'tiktok', nick: 'nick.one' });
   assert.deepEqual(acc('https://vm.tiktok.com/ZMabc/'), { platform: 'tiktok', nick: null }, 'a short link names nobody');
@@ -335,7 +346,7 @@ test('waiting films hold the payout only until the 3rd at 12:00', async () => {
 // ── A reward of one's own (the owner, 30 December: „mam gościa, który ma Hammer+ … chcę mu młotki dawać za filmiki, streamy …
 // żebym mógł wybrać, co dostaje, ile filmików”) ──
 test('a film or a stream: by the link; a channel\'s link is another stream on another day', () => {
-  for (const l of ['twitch.tv/nick', 'twitch.tv/videos/123', 'kick.com/nick', 'kick.com/nick/videos/9', 'youtube.com/live/abc', 'tiktok.com/@nick/live']) assert.equal(media.kindOf(l), 'stream', l);
+  for (const l of ['twitch.tv/nick', 'twitch.tv/videos/123', 'kick.com/nick', 'kick.com/nick/videos/9', 'youtube.com/live/abc', 'youtube.com/@nick/live', 'instagram.com/nick/live', 'tiktok.com/@nick/live']) assert.equal(media.kindOf(l), 'stream', l);
   for (const l of ['clips.twitch.tv/Abc', 'twitch.tv/nick/clip/Abc', 'kick.com/nick/clips/9', 'youtube.com/shorts/abc', 'youtu.be/abc', 'tiktok.com/@nick/video/1', 'instagram.com/reel/x', 'x.com/nick/status/1']) assert.equal(media.kindOf(l), 'film', l);
   assert.equal(media.isChannel('twitch.tv/nick'), true);
   assert.equal(media.isChannel('twitch.tv/videos/123'), false);

@@ -170,6 +170,7 @@ async function addChannel(guild, key, { reason = `Aktualizacja ${config.brand.na
     db.setBuild(guild.id, { ...now, channels: { ...(now.channels ?? {}), ...patch.channels }, posts: { ...(now.posts ?? {}), ...patch.posts } });
   };
   remember({ channels: { [key]: channel.id } });
+  if (key === 'mediaVideos') void require('../tickets/automod').exemptTicketsSoon(guild); // the creators' links pass AutoMod there
   if (ch.post) {
     const sent = await publish(channel, ch.post).catch((err) => console.warn(`[kanały] #${channel.name}:`, describeError(err)));
     if (sent) remember({ posts: { [key]: sent } });

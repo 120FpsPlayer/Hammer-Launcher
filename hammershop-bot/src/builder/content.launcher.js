@@ -626,6 +626,7 @@ function mediaVideosInfo(x) {
       `### ${x.E('info')} Dla twórców\n` +
         '> Bot sam zagląda na Twoje konta i wrzuca tu nowe filmy z TikToka i YouTube oraz streamy, które mają **#hammerclient** albo **@hammerlauncherclient** w opisie lub tytule\n' +
         '> Po godzinie Twojego filmu albo streama tu nie ma (np. małe konto na TikToku) albo jest z innej platformy (Instagram, Facebook, X)? Wklej link – może być kilka w jednej wiadomości\n' +
+        '> Linki do swojego live, sociali i Discorda też możesz tu wrzucać – sam profil nie liczy się jako film\n' +
         '> Każdy film i stream sprawdza zespół: ⏳ – czeka na sprawdzenie, ✅ – zatwierdzony i się liczy, ❌ – odrzucony, 🔁 – ten link już był\n' +
         '> Liczą się filmy i streamy z Twoich kont, które zespół ma w panelu – z **#hammerclient** i **@hammerlauncherclient** (stream: w tytule) i prawdziwą grą\n' +
         `> **${media.WEEKLY} filmy albo streamy tygodniowo** – zasady i nagroda na ${x.ch('media')}\n` +
