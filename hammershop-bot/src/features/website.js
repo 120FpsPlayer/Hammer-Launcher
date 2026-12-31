@@ -767,6 +767,7 @@ async function deliverPlus(order) {
         ? `Hammer+ dla konta ${record.nick} jest gotowy – Hammer Launcher włączy go sam w ciągu chwili (na tym koncie Minecraft).`
         : `Kod Hammer+ dla konta ${record.nick} jest gotowy – znajdziesz go na stronie launchera (strona Hammer+) i w wiadomości prywatnej na Discordzie. Wpisz go w Hammer Launcherze: Sklep → „Hammer+ i młotki” → „Mam kod”.`,
     });
+    if (fromLauncher) require('./plusrole').given(p.mc).catch(() => null);
     const roleState = guild && !fromLauncher ? await require('./plusrole').sync(guild, order.userId).catch(() => 'failed') : null; // 💎 Hammer+ role
     const user = fromLauncher ? null : await client?.users?.fetch?.(order.userId).catch(() => null);
     const sent = fromLauncher ? null : await Promise.resolve()
@@ -943,6 +944,7 @@ const panelPlus = {
       grant = days === 0 ? 0 : Math.min(hp.MAX_DAYS, days + extra);
     }
     const got = hp.grantKnown(guildId, { mc, nick, days: grant, by, now, source });
+    require('./plusrole').given(mc).catch(() => null); // 💎 Hammer+ on Discord
     return { ...got, until: got.record.exp ? got.record.exp * 1000 : 0 };
   },
   /** A launcher holds this code, with this Discord account on its computer → the 💎 Hammer+ role's state (plusrole.held). */
@@ -957,7 +959,13 @@ const panelPlus = {
     return id ? require('./hammerplus').takenAt(id, mc) : null;
   },
   /** Hammer+ from a gift code (src/web/giftcodes.js) – once per use, added to the time the account still has. */
-  gift: ({ mc, nick, days, ref, now }) => require('./hammerplus').grantOnce(needGuildId(), { mc, nick, days, ref, now, source: 'gift' }),
+  gift: ({ mc, nick, days, ref, now }) => {
+    const got = require('./hammerplus').grantOnce(needGuildId(), { mc, nick, days, ref, now, source: 'gift' });
+    if (!got.again && !got.had) require('./plusrole').given(mc).catch(() => null); // 💎 Hammer+ on Discord
+    return got;
+  },
+  /** A launcher signed in to this Minecraft account named the Discord app beside it (plusrole.seen). */
+  seen: (mc, discord) => require('./plusrole').seen(mc, discord),
 };
 
 /**

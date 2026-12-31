@@ -254,6 +254,12 @@ function freshCode(guildId, mc, haveExp, now = Date.now()) {
  *
  * A held code that no launcher has reported for HELD_STALE_MS (the launcher was uninstalled, the computer is gone…)
  * stops giving the role; the next report brings it back.
+ *
+ *   db.guild(id).plusDiscord = { "<Minecraft account>": { discord (user ID), at (ms – a launcher's last word) } }
+ *   Which Discord account stands beside a Minecraft account – from the report above and from its sign-in in the launcher.
+ *   Discord is often closed at the very moment Hammer+ comes (a present for a new player, a start before Discord's own):
+ *   „no Discord app found” then means „not known now”, never „nobody's” (the owner, 31 December: three days of Hammer+ on
+ *   trial and no role). Forgotten like a held code, HELD_STALE_MS after the last word.
  */
 const HELD_STALE_MS = 30 * 86_400_000;
 const HELD_MAX = 5000;
@@ -264,17 +270,43 @@ const held = (guildId) => {
   return g.plusHeld;
 };
 const stale = (h, now = Date.now()) => !Number.isFinite(h?.seen) || now - h.seen > HELD_STALE_MS;
+const beside = (guildId) => {
+  const g = db.guild(guildId);
+  if (!g.plusDiscord || typeof g.plusDiscord !== 'object' || Array.isArray(g.plusDiscord)) g.plusDiscord = {};
+  return g.plusDiscord;
+};
+
+/** The Discord account a launcher last named beside this Minecraft account → its user ID | null (never, or too long ago). */
+function discordOf(guildId, mc, now = Date.now()) {
+  const known = Object.hasOwn(beside(guildId), mc) ? beside(guildId)[mc] : null;
+  return known && now - known.at <= HELD_STALE_MS ? known.discord : null;
+}
+
+/** A launcher signed in to this Minecraft account named the Discord account beside it. → the one known before, when another; else null. */
+function noteDiscord(guildId, mc, discord, now = Date.now()) {
+  if (!/^[0-9a-f]{32}$/.test(String(mc)) || !DISCORD_ID.test(String(discord ?? ''))) return null;
+  const list = beside(guildId);
+  const before = discordOf(guildId, mc, now);
+  for (const [key, k] of Object.entries(list)) if (!(now - k?.at <= HELD_STALE_MS)) delete list[key];
+  list[mc] = { discord: String(discord), at: now };
+  const keys = Object.keys(list);
+  if (keys.length > HELD_MAX) keys.sort((a, b) => list[a].at - list[b].at).slice(0, keys.length - HELD_MAX).forEach((k) => delete list[k]);
+  db.save();
+  return before !== null && before !== String(discord) ? before : null;
+}
 
 /**
  * A launcher holds this code (payload of a verified, running code: { id, mc, exp }) and the Discord app on its computer
- * is signed in to `discord` (a user ID, or null – no Discord app found). → { previous (the Discord ID this code gave the
- * role to before, when another one), discord }. Clears removedAt of the account's records: Hammer+ is back in a launcher.
+ * is signed in to `discord` (a user ID, or null – no Discord app found: then the one known before stays). → { previous
+ * (the Discord ID this code gave the role to before, when another one), discord (the one it gives it to now) }. Clears removedAt of the account's records: Hammer+ is back in a launcher.
  */
 function hold(guildId, { id, mc, exp, iat }, discord, now = Date.now()) {
   if (typeof id !== 'string' || !/^[0-9a-f]{32}$/.test(String(mc)) || !Number.isInteger(exp)) throw new UserError('Nieprawidłowy kod Hammer+.');
-  const who = DISCORD_ID.test(String(discord ?? '')) ? String(discord) : null;
   const list = held(guildId);
   const before = list[id] ?? null;
+  const known = discordOf(guildId, mc, now);
+  const who = DISCORD_ID.test(String(discord ?? '')) ? String(discord) : before?.discord ?? known;
+  if (who) noteDiscord(guildId, mc, who, now);
   // Pruned here, not by a timer: ended codes, then the longest unseen, when there are too many.
   for (const [key, h] of Object.entries(list)) if (expired(h.exp, now)) delete list[key];
   list[id] = { mc, exp, ...(Number.isSafeInteger(iat) && iat >= 0 && { iat }), discord: who, at: before?.at ?? now, seen: now };
@@ -282,7 +314,7 @@ function hold(guildId, { id, mc, exp, iat }, discord, now = Date.now()) {
   if (keys.length > HELD_MAX) keys.sort((a, b) => list[a].seen - list[b].seen).slice(0, keys.length - HELD_MAX).forEach((k) => delete list[k]);
   for (const c of codes(guildId)) if (c.mc === mc && c.removedAt) delete c.removedAt;
   db.save();
-  return { previous: before?.discord && before.discord !== who ? before.discord : null, discord: who };
+  return { previous: [before?.discord, known].find((d) => d && d !== who) ?? null, discord: who };
 }
 
 /**
@@ -302,6 +334,8 @@ function release(guildId, { mc }, now = Date.now()) {
     c.removedAt = now;
     if (c.discordId) ids.add(c.discordId);
   }
+  const known = discordOf(guildId, mc, now);
+  if (known) ids.add(known);
   db.save();
   return [...ids];
 }
@@ -350,6 +384,10 @@ function roleHolders(guildId, now = Date.now()) {
     accounts.add(h.mc);
     if (h.discord) discord.add(h.discord);
   }
+  for (const mc of accounts) {
+    const known = discordOf(guildId, mc, now);
+    if (known) discord.add(known);
+  }
   return { discord, accounts };
 }
 
@@ -378,7 +416,7 @@ function nextRoleChange(guildId, now = Date.now()) {
 }
 
 /** Whether anything at all can give the role (so the sweep can skip a server that sells no Hammer+ yet). */
-const anyRoleSource = (guildId) => codes(guildId).some((c) => c.discordId) || Object.keys(held(guildId)).length > 0;
+const anyRoleSource = (guildId) => codes(guildId).some((c) => c.discordId) || Object.keys(held(guildId)).length > 0 || Object.keys(beside(guildId)).length > 0;
 
 /** How many Minecraft accounts have Hammer+ running right now. */
 const activeAccounts = (guildId, now = Date.now()) => new Set(codes(guildId).filter((c) => !over(c, now)).map((c) => c.mc)).size;
@@ -411,4 +449,4 @@ hooks.on('ready', () => {
   if (warning) console.warn(warning);
 });
 
-module.exports = { lookup, grant, grantKnown, grantOnce, runningUntil, freshCode, activeAccounts, inspect, codes, find, recent, line, validity, expired, setupHelp, requireKey, setFetch, keyWarning, MAX_DAYS, KEEP, kept, hold, release, takeAway, takenAt, roleHolders, holders, nextRoleChange, anyRoleSource, held, HELD_STALE_MS };
+module.exports = { lookup, grant, grantKnown, grantOnce, runningUntil, freshCode, activeAccounts, inspect, codes, find, recent, line, validity, expired, setupHelp, requireKey, setFetch, keyWarning, MAX_DAYS, KEEP, kept, hold, release, takeAway, takenAt, roleHolders, holders, nextRoleChange, anyRoleSource, held, discordOf, noteDiscord, HELD_STALE_MS };

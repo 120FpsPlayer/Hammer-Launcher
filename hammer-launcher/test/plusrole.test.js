@@ -32,7 +32,7 @@ function setup({ discord = { id: '300000000000000042', name: 'Kowal' }, role = '
     config: { brand: 'HammerShop', website: 'https://hammerclient.com', plusPublicKey: keys.publicKey, server: { address: '' } },
     accounts: { list: () => [GRACZ] },
     fetchFn,
-    presence: { set: async () => true, clear: async () => {}, whoami: async () => discord },
+    presence: { set: async () => true, clear: async () => {}, whoami: async () => (typeof discord === 'function' ? discord() : discord) },
     emit: (channel, payload) => events.push({ channel, payload }),
     now: () => clock,
   });
@@ -74,6 +74,33 @@ test('no Discord app on this computer: the code is reported without an account; 
   assert.equal(s.plus.role().role, 'no-discord');
   role = 'not-member';
   assert.equal((await s.plus.role(true)).role, 'not-member');
+});
+
+test('Discord opened after the launcher: a look every five minutes tells the shop once – and again only for another account or code', async () => {
+  let who = null;
+  let role = 'offline';
+  const { s, keys, calls } = setup({ discord: () => who, role: () => role });
+  const told = () => calls.filter((c) => c.route === '/plus/holder').map((c) => c.body.discord);
+  await s.plus.watchRole();
+  assert.deepEqual(told(), [], 'no Hammer+: nobody is asked');
+  s.plus.activate(keys.code({ mc: GRACZ.id, exp: NOW / 1000 + 3 * DAY }));
+  await wait();
+  await s.plus.watchRole();
+  assert.deepEqual(told(), [null], 'Discord still closed: nothing new to say');
+  who = { id: '300000000000000042', name: 'Kowal' };
+  await s.plus.watchRole();
+  assert.deepEqual(told(), [null, who.id]);
+  role = 'added'; // the bot was away for a moment: said again
+  assert.equal((await s.plus.watchRole()).role, 'added');
+  await s.plus.watchRole();
+  assert.deepEqual(told(), [null, who.id, who.id], 'told once');
+  who = { id: '300000000000000043', name: 'Brat' };
+  await s.plus.watchRole();
+  assert.equal(told().at(-1), who.id);
+  s.plus.activate(keys.code({ mc: GRACZ.id, exp: 0 }));
+  await wait();
+  await s.plus.watchRole();
+  assert.equal(told().length, 5, 'another code: told with it, once');
 });
 
 test('an expired code is not reported for the role – the shop takes it away by itself when the code ends', async () => {

@@ -1380,6 +1380,8 @@ if (!app.requestSingleInstanceLock()) {
     // Discord app names a new account (a look every five minutes, nothing sent when nothing is new) – no „Potwierdź”.
     setTimeout(() => services.referral.retry().catch(() => null), 20_000).unref?.();
     setInterval(() => services.referral.watch().catch(() => null), 5 * 60_000).unref?.();
+    // The 💎 Hammer+ role on Discord: the Discord app opened after the launcher (the same look, nothing sent when nothing is new).
+    setInterval(() => services.plus.watchRole().catch(() => null), 5 * 60_000).unref?.();
     services.chat.start(); // Czat: only with Znajomi switched on
     services.here.start();
     services.social.start(); // Znajomi: „jestem w launcherze” every minute – only once the player switched friends on

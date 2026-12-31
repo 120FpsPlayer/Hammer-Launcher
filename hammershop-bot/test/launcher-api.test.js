@@ -997,7 +997,8 @@ test('PUT plus/holder and DELETE plus: the launcher says which code it holds –
   const hold = (c, discord) => call('PUT', '/api/launcher/plus/holder', { code: c, body: { discord } });
   assert.deepEqual((await hold(code, user)).body, { role: 'added', until: record.exp });
   assert.ok(has());
-  assert.deepEqual((await hold(code, null)).body, { role: 'no-discord', until: record.exp }, 'no Discord app on that computer');
+  assert.deepEqual((await hold(code, null)).body, { role: 'kept', until: record.exp }, 'Discord closed for a while: the role stays');
+  assert.ok(has());
   assert.equal((await hold(code, 'ktos#1234')).status, 400);
   assert.equal((await hold(`${code.slice(0, -4)}AAAA`, user)).status, 401);
   assert.equal((await call('PUT', '/api/launcher/plus/holder', { body: { discord: user } })).status, 401);

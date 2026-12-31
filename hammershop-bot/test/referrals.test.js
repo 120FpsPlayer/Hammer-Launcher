@@ -647,4 +647,23 @@ test('on its own, without „Potwierdź”: the Discord app beside the launcher 
   assert.equal((await hello('tok-kumpel7', FRIEND6.id)).body.counted, false);
   await new Promise((r) => setTimeout(r, 50));
   assert.equal(webStore.referralStats(REFERRER.id).earned, earned + 1);
+
+  // Hammer+ on trial („Prezent na start”): the sign-in said whose Discord it is, so the 💎 role comes with the present – with
+  // Discord closed by then, without a click, without a linked profile (the owner, 31 December).
+  const drops = require('../src/web/drops');
+  const roleOf = () => guild.roles.cache.find((r) => r.name === '💎 Hammer+');
+  const has = () => Boolean(roleOf() && guild.members.cache.get(FRIEND7.id)?.roles.cache.has(roleOf().id));
+  if (!guild.members.cache.has(FRIEND7.id)) guild.addMember(FRIEND7.id);
+  assert.equal(hammerplus.runningUntil(guild.id, MC.Kumpel7), null);
+  assert.equal(has(), false);
+  drops.setWelcome({ on: true, parts: [{ type: 'plus', days: 3 }] }, { by: 'test' });
+  try {
+    await hello('tok-kumpel7', FRIEND7.id);
+    const items = await call('GET', '/api/launcher/items', { origin: '', headers: { 'x-forwarded-for': '172.16.9.9', 'user-agent': 'Hammer-Launcher/2.1.1', 'x-minecraft-token': 'tok-kumpel7' } });
+    assert.equal(items.status, 200);
+    assert.ok(hammerplus.runningUntil(guild.id, MC.Kumpel7) > 0, 'three days of Hammer+');
+    await until(has);
+  } finally {
+    drops.setWelcome({ on: false }, { by: 'test' });
+  }
 });

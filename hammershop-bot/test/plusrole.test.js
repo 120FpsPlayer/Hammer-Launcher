@@ -181,6 +181,67 @@ test('another Discord app on that computer takes the role over; a code not repor
   assert.equal(await plusrole.held(payloadOf(code, now + 32 * DAY), second, now + 32 * DAY), 'added');
 });
 
+test('Discord closed when the launcher reports: the role stays – also when a longer code takes the place of the old one', async () => {
+  const guild = new FakeGuild();
+  website._setClient(guild.client);
+  const now = Date.now();
+  const user = '300000000000000018';
+  guild.addMember(user);
+  const account = mc();
+  const trial = hammerplus.grantOnce(guild.id, { mc: account, nick: 'Probny', days: 3, ref: 'drop:start', source: 'gift', now });
+  assert.equal(await plusrole.held(payloadOf(trial.code, now), user, now), 'added');
+  assert.equal(await plusrole.held(payloadOf(trial.code, now), null, now + 3_600_000), 'kept', 'the launcher started before Discord');
+  assert.ok(has(guild, user));
+  // won: Hammer+ for good – a code the launcher holds without Discord running
+  const forever = hammerplus.grantOnce(guild.id, { mc: account, nick: 'Probny', days: 0, ref: 'gift:win', source: 'gift', now: now + DAY });
+  assert.equal(await plusrole.held(payloadOf(forever.code, now + DAY), null, now + DAY), 'kept');
+  assert.equal(await plusrole.sync(guild, user, now + 4 * DAY), 'kept', 'the three days are over, Hammer+ is not');
+  assert.deepEqual(plusrole.foreverOf(guild.id, user, now + 4 * DAY), { mc: account, nick: 'Probny' });
+});
+
+test('Hammer+ on trial for a new player: the sign-in in the launcher says whose Discord it is, the role comes with the present', async () => {
+  const guild = new FakeGuild();
+  website._setClient(guild.client);
+  const now = Date.now();
+  const [user, late, outside] = ['300000000000000019', '300000000000000020', '300000000000000021'];
+  guild.addMember(user);
+  guild.addMember(late);
+  // Discord runs at the sign-in, the present comes after it
+  const a = mc();
+  assert.equal(await plusrole.seen(a, user, now), null, 'no Hammer+ yet: nothing to give');
+  assert.equal(has(guild, user), false);
+  hammerplus.grantOnce(guild.id, { mc: a, nick: 'Nowy', days: 3, ref: 'drop:a', source: 'gift', now });
+  assert.equal(await plusrole.given(a, now), 1);
+  assert.ok(has(guild, user));
+  assert.equal(await plusrole.sync(guild, user, now + 4 * DAY), 'removed', 'for exactly as long as it runs');
+  // the present first, Discord opened a few minutes later (the launcher asks again every five)
+  const b = mc();
+  hammerplus.grantOnce(guild.id, { mc: b, nick: 'Pozniej', days: 3, ref: 'drop:b', source: 'gift', now });
+  assert.equal(await plusrole.given(b, now), 0, 'nobody knows whose Discord it is');
+  assert.equal(await plusrole.seen(b, late, now + 300_000), 'added');
+  // not on our Discord yet: the role waits for them at the door
+  const c = mc();
+  hammerplus.grantOnce(guild.id, { mc: c, nick: 'ZaDrzwiami', days: 3, ref: 'drop:c', source: 'gift', now });
+  guild.unknownMembers = new Set([outside]);
+  assert.equal(await plusrole.seen(c, outside, now), 'not-member');
+  guild.unknownMembers.clear();
+  guild.addMember(outside);
+  assert.ok(plusrole.hasPlus(guild.id, outside, now));
+  await plusrole.syncAll(guild, now);
+  assert.ok(has(guild, outside));
+  // another Discord app beside the same account: the role goes over; a code taken out of the launcher by hand gives none
+  const next = '300000000000000022';
+  guild.addMember(next);
+  assert.equal(await plusrole.seen(b, next, now + DAY), 'added');
+  assert.deepEqual([has(guild, late), has(guild, next)], [false, true]);
+  await plusrole.released({ mc: b }, now + DAY);
+  assert.equal(has(guild, next), false);
+  assert.equal(await plusrole.seen(b, next, now + DAY), null);
+  // nonsense is not written down
+  assert.equal(hammerplus.noteDiscord(guild.id, 'nie-uuid', user), null);
+  assert.equal(hammerplus.discordOf(guild.id, c, now + 31 * DAY), null, 'forgotten after 30 days without a word');
+});
+
 test('a code this server never wrote down (same key, issued elsewhere) still gives the role when a launcher holds it', async () => {
   const guild = new FakeGuild();
   website._setClient(guild.client);

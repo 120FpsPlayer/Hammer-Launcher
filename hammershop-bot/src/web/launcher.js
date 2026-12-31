@@ -155,7 +155,7 @@
  *                         gets it by itself. Both answer the very code from the DM; nothing new is issued.
  *   PUT plus/holder       Bearer (a running code), { discord: "<Discord user ID>" | null } – this code is in the launcher
  *                         and the Discord app on that computer is signed in to that account (null: no Discord app
- *                         found). When the code is pasted, at start and every few hours. → { role, until } – role:
+ *                         found – the one a launcher named before stays). When the code is pasted, at start and every few hours. → { role, until } – role:
  *                         'added' | 'kept' | 'not-member' | 'none' | 'failed' | 'no-discord' | 'offline'; until: the
  *                         code's end (unix s, 0 = never). The role stays for as long as the code runs.
  *   DELETE plus           Bearer (the code, also an expired one – it still proves the account) – the code was removed
@@ -1094,7 +1094,7 @@ function feed(publicUrl, now = Date.now()) {
  * /api/launcher/… – h: { send, fail, limited } (the website's own helpers: security headers, per-IP limits) and
  * featured() → the featured servers: { servers, bumpedAt, nextBumpAt } (featured.launcherList), or a plain list.
  */
-async function api(req, res, url, { send, fail, limited, featured, publicUrl = () => '', ip = () => null, plusOf = () => false, plusHolders = () => new Map(), plusTaken = () => null, plusUntil = () => null, freshCode = () => null, plusHold = null, plusRelease = null, welcome = () => ({ counted: false }), bugReport = null, galleryAdded = null, chatReported = null, shopPay = null, profileChanged = () => null, giftPlus = null, giftUsed = () => null, serverNamed = () => null }) {
+async function api(req, res, url, { send, fail, limited, featured, publicUrl = () => '', ip = () => null, plusOf = () => false, plusHolders = () => new Map(), plusTaken = () => null, plusUntil = () => null, freshCode = () => null, plusHold = null, plusRelease = null, plusSeen = null, welcome = () => ({ counted: false }), bugReport = null, galleryAdded = null, chatReported = null, shopPay = null, profileChanged = () => null, giftPlus = null, giftUsed = () => null, serverNamed = () => null }) {
   const route = url.pathname.slice(PREFIX.length);
   const method = req.method === 'HEAD' ? 'GET' : req.method;
   // The launcher calls from its own window, not from a page of this site – and never with a cookie: the code is in a header.
@@ -1291,7 +1291,9 @@ async function api(req, res, url, { send, fail, limited, featured, publicUrl = (
     const download = String(req.headers['x-hammer-download'] ?? '').trim().slice(0, 200);
     // the Discord app running beside the launcher (2.0.2 on) – a referred friend counts without „Potwierdź”
     const discord = String(req.headers['x-discord-user'] ?? '').trim();
-    return send(res, 200, await welcome(account, ip(req), download || null, /^\d{15,22}$/.test(discord) ? discord : null), { 'cache-control': 'no-store' });
+    const who = /^\d{15,22}$/.test(discord) ? discord : null;
+    if (who) Promise.resolve().then(() => plusSeen?.(account.mc, who)).catch(() => null); // … and the 💎 Hammer+ role knows whose it is
+    return send(res, 200, await welcome(account, ip(req), download || null, who), { 'cache-control': 'no-store' });
   }
   if (route === 'cape' && minecraftToken && !req.headers.authorization) {
     if (limited(req, 'launcher-write', 30)) return fail(res, 429, SLOW_DOWN);

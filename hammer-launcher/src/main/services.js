@@ -250,6 +250,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
    * role null when nothing was asked; told to the window as 'plus:role'.
    */
   let plusRole = { role: null, name: null, at: 0 };
+  let plusBeside = null; // the Discord account the shop heard last with the code of the selected account – null: none yet
   async function reportPlus() {
     const running = plus.held().filter((code) => plus.runs(code)).slice(0, 5);
     if (!running.length) return plusRole;
@@ -261,10 +262,21 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       if (res && (code === mine || !answer)) answer = res;
     }
     if (answer) {
+      plusBeside = me?.id && answer.role !== 'offline' ? `${mine}|${me.id}` : null; // (the bot away: said again)
       plusRole = { role: answer.role, name: me?.name ?? null, at: now() };
       emit('plus:role', plusRole);
     }
     return plusRole;
+  }
+  /**
+   * Discord often starts after the launcher, or is not open when Hammer+ comes: a look every five minutes (main.js) – the
+   * Discord app on this computer is asked, and the shop only when it names an account that was not told with this code yet.
+   */
+  async function watchPlusRole() {
+    const mine = plus.token();
+    if (!mine) return plusRole;
+    const me = (await presence?.whoami?.().catch(() => null)) ?? null;
+    return me?.id && plusBeside !== `${mine}|${me.id}` ? reportPlus() : plusRole;
   }
   /** A code (or every code of an account) left the launcher: the shop hears it, so the Discord role goes too. */
   function releasePlus(before) {
@@ -3723,6 +3735,8 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       },
       /** The 💎 Hammer+ role on Discord as the shop answered last: { role, name, at } – see reportPlus. check: ask again now. */
       role: (check = false) => (check ? reportPlus() : plusRole),
+      /** Discord opened after the launcher (or another account there): the role follows – see watchPlusRole. */
+      watchRole: () => watchPlusRole(),
       /**
        * An account signed in (accounts:login, before it is picked): its Hammer+ follows it again – also after its code
        * was removed here by hand – and the shop is asked about it at once (restorePlus, when it is picked or refreshed).

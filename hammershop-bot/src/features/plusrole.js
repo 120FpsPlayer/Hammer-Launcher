@@ -9,7 +9,9 @@
  * linked to a Discord account on the website's profile (src/web/profiles.js – proven in the launcher, confirmed with the
  * Discord sign-in) counts for that Discord account, however its Hammer+ was bought. And a code pasted in a launcher
  * (1.0.3+) counts for the Discord account of the Discord app on that computer – the launcher reports the code it holds
- * (hammerplus.hold), so a code from the team gives the role too, for exactly as long as it runs (0 = forever).
+ * (hammerplus.hold), so a code from the team gives the role too, for exactly as long as it runs (0 = forever). That
+ * account is remembered beside the Minecraft account, from its sign-in in the launcher on (hammerplus.noteDiscord), so
+ * Hammer+ that comes while Discord is closed – a present for a new player – gives the role as well.
  *
  * Removed from the launcher (hammerplus.release) → that account's Hammer+ gives nobody the role any more, until a code
  * of it is in a launcher again. A held code no launcher reported for 30 days stops counting the same way.
@@ -63,6 +65,7 @@ function foreverOf(guildId, userId, now = Date.now()) {
   for (const h of Object.values(hp().held(guildId))) {
     if (h.discord === id && h.exp === 0 && Number.isFinite(h.seen) && now - h.seen <= hp().HELD_STALE_MS) return { mc: h.mc, nick: nickOf(h.mc) };
   }
+  for (const c of all) if (hp().discordOf(guildId, c.mc, now) === id && forever(c.mc)) return { mc: c.mc, nick: nickOf(c.mc) };
   for (const l of links()) if (l.discord === id && forever(l.mc)) return { mc: l.mc, nick: nickOf(l.mc) };
   return null;
 }
@@ -164,7 +167,7 @@ hooks.on('ready', () => {
 /**
  * A launcher reported the code it holds (src/web/launcher.js → PUT plus/holder): the role for that Discord account now,
  * and off the one this code gave it to before (another Discord app on that computer). → the sync answer for `discord`
- * ('added' | 'kept' | 'not-member' | 'none' | 'failed'), 'no-discord' without one, 'offline' without the server.
+ * ('added' | 'kept' | 'not-member' | 'none' | 'failed'), 'no-discord' when nobody knows one, 'offline' without the server.
  */
 async function held(payload, discord, now = Date.now()) {
   const guild = siteGuild();
@@ -173,6 +176,33 @@ async function held(payload, discord, now = Date.now()) {
   if (previous) await sync(guild, previous, now).catch(() => null);
   plan(guild.id, now);
   return who ? sync(guild, who, now) : 'no-discord';
+}
+
+/**
+ * A sign-in in the launcher named the Discord account beside this Minecraft account (POST welcome): remembered, and the
+ * role follows when the account has Hammer+ already. → the sync answer, or null (nothing to give, no server).
+ */
+async function seen(mc, discord, now = Date.now()) {
+  const guild = siteGuild();
+  if (!guild) return null;
+  const previous = hp().noteDiscord(guild.id, mc, discord, now);
+  if (previous) await sync(guild, previous, now).catch(() => null);
+  return hasPlus(guild.id, discord, now) ? sync(guild, discord, now) : null;
+}
+
+/** Hammer+ was given to this Minecraft account just now (a present, a gift code, bought in the launcher): the role at once. */
+async function given(mc, now = Date.now()) {
+  const guild = siteGuild();
+  if (!guild) return 0;
+  const ids = new Set(hp().codes(guild.id).filter((c) => c.mc === mc && c.discordId).map((c) => c.discordId));
+  for (const h of Object.values(hp().held(guild.id))) if (h.mc === mc && h.discord) ids.add(h.discord);
+  for (const l of links()) if (l.mc === mc && l.discord) ids.add(l.discord);
+  const known = hp().discordOf(guild.id, mc, now);
+  if (known) ids.add(known);
+  let added = 0;
+  for (const id of ids) if ((await sync(guild, id, now).catch(() => 'failed')) === 'added') added += 1;
+  plan(guild.id, now);
+  return added;
 }
 
 /** The account's code was removed from a launcher (DELETE plus): the role goes from everyone it came from that account. */
@@ -202,4 +232,4 @@ hooks.on('memberAdd', (member) => {
   if (hasPlus(member.guild.id, member.id)) sync(member.guild, member.id).catch(() => null);
 });
 
-module.exports = { ROLE_KEY, ROLE_NAME, activeUsers, hasPlus, foreverOf, role, sync, syncAll, held, released, taken, sweep };
+module.exports = { ROLE_KEY, ROLE_NAME, activeUsers, hasPlus, foreverOf, role, sync, syncAll, held, seen, given, released, taken, sweep };
