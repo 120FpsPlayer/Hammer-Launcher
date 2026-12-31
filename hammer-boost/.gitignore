@@ -1,0 +1,7 @@
+node_modules/
+dist/
+preview/
+resources/tools/*
+!resources/tools/README.md
+tools/art/out/
+__pycache__/

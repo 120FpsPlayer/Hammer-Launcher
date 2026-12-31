@@ -1,0 +1,196 @@
+'use strict';
+
+/** The window itself, in Chromium with a made-up computer (scripts/fake.js): what a player clicks, and what the app is then asked to do. */
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { serve, made, open } = require('../scripts/preview');
+
+let chromium;
+try {
+  chromium = require('playwright').chromium;
+} catch {
+  // not installed: the tests below are skipped
+}
+let browser;
+let server;
+test.before(async () => {
+  server = await serve();
+  browser = await chromium?.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }).catch(() => null);
+});
+test.after(async () => {
+  await browser?.close();
+  server.close();
+});
+const quick = (change = () => {}) => made((d) => {
+  d.speed = 0.05;
+  d.settings.motion = false;
+  change(d);
+});
+const screen = (name, change, fn, size) => test(name, async (t) => {
+  if (!browser) return t.skip('brak Chromium');
+  const { page, errors } = await open(browser, server.url, quick(change), size);
+  await page.waitForFunction(() => window.HB?.state.tweaks);
+  await fn(page);
+  assert.deepEqual(errors, []);
+  await page.close();
+  return undefined;
+});
+const calls = (page, name) => page.evaluate((n) => window.fakeCalls.filter((c) => c[0] === n).map((c) => c[1]), name);
+const text = (page, sel) => page.locator(sel).first().innerText();
+
+screen('BOOST: lista, odznaczenie jednego, włączenie, gotowe', undefined, async (page) => {
+  const n = await page.evaluate(() => window.HB.todo().length);
+  assert.ok(n >= 5);
+  assert.match(await text(page, '.say h1'), new RegExp(`${n}\\s+ustawie`));
+  await page.click('.say .btn.hot');
+  await page.click('.sheet .tick >> nth=1');
+  assert.match(await text(page, '.sheet .foot .hot'), new RegExp(`Włącz ${n - 1} `));
+  await page.click('.sheet .foot .hot');
+  await page.waitForFunction(() => window.HB.todo().length === 1);
+  const [asked] = await calls(page, 'apply');
+  assert.equal(asked.ids.length, n - 1);
+  await page.waitForFunction(() => /1\s+ustawienie czeka/.test(document.querySelector('.say h1').innerText));
+  await page.click('.say .btn.hot');
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('.sheet').count(), 0);
+  assert.equal((await calls(page, 'apply')).length, 1, 'Esc niczego nie włącza');
+});
+
+screen('BOOST klika się też w samą turbinę', undefined, async (page) => {
+  await page.click('.core button');
+  assert.equal(await page.locator('.sheet').count(), 1);
+});
+
+test('pierwszy raz: sprawdzanie, dopóki nic nie wiadomo', async (t) => {
+  if (!browser) return t.skip('brak Chromium');
+  const { page, errors } = await open(browser, server.url, quick((d) => (d.fresh = true)));
+  await page.waitForSelector('.say h1');
+  assert.match(await text(page, '.say h1'), /Sprawdzam/);
+  assert.equal(await page.locator('.find').count(), 0);
+  assert.deepEqual(errors, []);
+  await page.close();
+  return undefined;
+});
+
+screen('wszystko włączone: Graj uruchamia ostatnią grę', (d) => d.tweaks.forEach((t) => t.advised && (t.on = true)), async (page) => {
+  await page.waitForSelector('.say .btn.hot');
+  await page.click('.say .btn.hot');
+  assert.deepEqual(await calls(page, 'play'), [{ id: 'fortnite' }]);
+});
+
+screen('gra działa: napis, a potem tło stoi', undefined, async (page) => {
+  await page.evaluate(() => window.fakeSay('session', { id: 'cs2', name: 'Counter-Strike 2', at: Date.now(), done: [{ ok: true, text: 'Pełna moc procesora' }] }));
+  assert.match(await text(page, '.say h1'), /Counter-Strike 2/);
+  assert.match(await text(page, '#status'), /Counter-Strike 2/);
+  await page.waitForFunction(() => window.HB.stage.held());
+  await page.evaluate(() => window.fakeSay('session', null));
+  assert.equal(await page.evaluate(() => window.HB.stage.held()), false);
+});
+
+screen('monitor na 60 Hz: ustawienie i „Wróć”, gdy obraz zniknął', undefined, async (page) => {
+  await page.click('.find .btn >> nth=0');
+  await page.waitForSelector('.sheet');
+  await page.click('.sheet .btn.quiet');
+  await page.waitForFunction(() => window.fakeCalls.filter((c) => c[0] === 'fix').length === 2);
+  assert.deepEqual((await calls(page, 'fix')).map((c) => c.hz), [165, 60]);
+});
+
+screen('tweaki: przełącznik, szczegóły, cudze ustawienie nie jest „cofane”', undefined, async (page) => {
+  await page.evaluate(() => window.HB.go('tweaks'));
+  const row = (name) => page.locator('.tw', { hasText: name });
+  await row('Bez nagrywania w tle').click();
+  assert.match(await text(page, '.detail h2'), /Bez nagrywania/);
+  await row('Bez nagrywania w tle').locator('.switch').click();
+  await page.waitForFunction(() => window.HB.state.tweaks.find((t) => t.id === 'gamedvr').on);
+  await row('Bez nagrywania w tle').locator('.switch').click();
+  await page.waitForFunction(() => !window.HB.state.tweaks.find((t) => t.id === 'gamedvr').on);
+  await row('Tryb gry Windowsa').locator('.switch').click();
+  await page.waitForSelector('.toast');
+  assert.deepEqual((await calls(page, 'revert')).map((c) => c.ids), [['gamedvr']]);
+  await page.click('.tabs button:has-text("Tego nie ruszamy")');
+  assert.ok((await page.locator('.myths .panel').count()) >= 6);
+});
+
+screen('gry: lista, strona gry, własny adres, ukrycie', undefined, async (page) => {
+  await page.click('#rail [data-page=games]');
+  await page.click('.game:has-text("Counter-Strike 2")');
+  await page.waitForFunction(() => /ms/.test(document.querySelector('.servers b')?.textContent));
+  await page.fill('.field[aria-label="Adres serwera"]', '185.12.44.10:27015');
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('.servers li:has-text("185.12.44.10:27015")');
+  await page.click('.servers .x');
+  await page.waitForFunction(() => !document.querySelector('.servers .x'));
+  await page.click('.cover .btn:has-text("Ukryj")');
+  await page.click('.sheet .foot .btn >> nth=1');
+  await page.waitForFunction(() => document.querySelector('.shelf') && !/Counter-Strike/.test(document.querySelector('.shelf').textContent));
+});
+
+screen('ping: na żywo, gdzie jest lag, pod obciążeniem, DNS', undefined, async (page) => {
+  await page.click('#rail [data-page=ping]');
+  await page.waitForFunction(() => /\d/.test(document.querySelector('.live .ms').textContent));
+  for (const b of await page.$$('.tools .right .btn')) await b.click();
+  await page.waitForSelector('.waypath .bad');
+  await page.waitForSelector('.verdict b');
+  assert.match(await text(page, '.verdict b'), /dostawcy/);
+  await page.waitForSelector('.grade');
+  await page.click('.dns li:has-text("Cloudflare") .btn');
+  await page.waitForSelector('.dns .tag.good');
+  await page.click('#rail [data-page=start]');
+  assert.equal((await calls(page, 'unwatch')).length, 1, 'poza stroną nic już nie pinguje');
+});
+
+screen('porządki: autostart, programy, pliki', undefined, async (page) => {
+  await page.click('#rail [data-page=clean]');
+  await page.locator('.thing', { hasText: 'OneDrive' }).locator('.switch').click();
+  await page.waitForFunction(() => window.fakeCalls.some((c) => c[0] === 'startupSet' && c[1].on === false));
+  await page.click('.tabs button >> nth=1');
+  await page.locator('.thing', { hasText: 'Wallpaper Engine' }).locator('.tick').click();
+  assert.deepEqual((await calls(page, 'closeApps'))[0].list.sort(), ['onedrive.exe', 'wallpaper64.exe']);
+  await page.click('.tabs button >> nth=2');
+  await page.click('.btn.hot:has-text("Usuń")');
+  await page.click('.sheet .foot .hot');
+  await page.waitForSelector('.toast.good');
+  assert.equal((await calls(page, 'cleanRun'))[0].ids.includes('shaders'), false, 'shaderów nie kasujemy bez pytania');
+});
+
+screen('test FPS: przed i po', undefined, async (page) => {
+  await page.click('#rail [data-page=fps]');
+  for (const label of ['before', 'after']) {
+    await page.click('.fpsgo .btn.hot');
+    await page.click('.sheet .foot .hot');
+    await page.waitForFunction((l) => window.fakeCalls.some((c) => c[0] === 'measure' && c[1].label === l), label);
+    await page.waitForFunction(() => !document.querySelector('.fpsgo .btn').disabled);
+  }
+  assert.equal(await page.locator('.test').count(), 2);
+  assert.match(await text(page, '.vs .plus'), /0%/);
+});
+
+screen('cofnij: jedno, a potem wszystko', undefined, async (page) => {
+  await page.evaluate(() => window.boost.call('apply', { ids: ['gamedvr', 'mouse', 'p2p'] }));
+  await page.click('#rail [data-page=history]');
+  await page.waitForFunction(() => document.querySelectorAll('.two .thing').length === 3);
+  await page.click('.two .thing .btn >> nth=0');
+  await page.waitForFunction(() => document.querySelectorAll('.two .thing').length === 2);
+  await page.click('.head .btn');
+  await page.click('.sheet .foot .hot');
+  await page.waitForFunction(() => document.querySelectorAll('.two .thing').length === 0);
+  assert.equal((await calls(page, 'revert')).at(-1).ids, null);
+});
+
+for (const [w, h] of [[1040, 660], [1320, 840], [1829, 983]]) {
+  screen(`nic nie wystaje poza okno: ${w}×${h}`, undefined, async (page) => {
+    for (const id of ['start', 'games', 'tweaks', 'ping', 'clean', 'fps', 'history', 'settings']) {
+      await page.evaluate((p) => window.HB.go(p), id);
+      await page.waitForTimeout(120);
+      const r = await page.evaluate(() => {
+        const v = document.getElementById('view');
+        const rail = document.getElementById('rail');
+        const cut = [...v.querySelectorAll('.btn,h1,h2')].filter((n) => n.offsetParent && n.scrollWidth > n.clientWidth + 1 && getComputedStyle(n).display !== 'inline').map((n) => n.textContent.slice(0, 40));
+        return { wide: v.scrollWidth - v.clientWidth, rail: rail.scrollHeight - rail.clientHeight, cut, start: document.body.dataset.page === 'start' ? v.scrollHeight - v.clientHeight : 0 };
+      });
+      assert.ok(r.wide <= 1 && r.rail <= 1 && r.start <= 1, `${id}: ${JSON.stringify(r)}`);
+      assert.deepEqual(r.cut, [], `${id}: ucięte napisy`);
+    }
+  }, { width: w, height: h });
+}
