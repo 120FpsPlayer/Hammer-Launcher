@@ -1,0 +1,101 @@
+name: Hammer Boost
+
+on:
+  push:
+    paths:
+      - 'hammer-boost/**'
+      - '.github/workflows/hammer-boost.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: boost-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: hammer-boost
+
+jobs:
+  test:
+    name: Testy
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: hammer-boost/package-lock.json
+      - run: npm ci
+      - name: Chromium do testów okna
+        run: for i in 1 2 3; do npx playwright install --with-deps chromium && break; sleep 20; done
+      - run: npm test
+      - name: Podgląd okna
+        run: node scripts/preview.js preview
+      - uses: actions/upload-artifact@v4
+        continue-on-error: true
+        with:
+          name: podglad-hammer-boost
+          path: hammer-boost/preview/*.png
+          retention-days: 14
+
+  # Every tweak on a real Windows: switched on, seen, taken back – with the app's own code.
+  windows:
+    name: Prawdziwy Windows
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: PresentMon
+        shell: bash
+        run: node scripts/get-presentmon.js || node scripts/get-presentmon.js --newest
+      - name: Tweaki, plan zasilania, gry, sieć, porządki
+        run: node scripts/check-windows.js
+
+  installer:
+    name: Instalator dla Windows
+    runs-on: windows-latest
+    timeout-minutes: 25
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: hammer-boost/package-lock.json
+      - run: npm ci
+      - name: PresentMon
+        shell: bash
+        run: node scripts/get-presentmon.js || node scripts/get-presentmon.js --newest
+      - run: npm run dist:win
+      - name: Zainstalowana aplikacja naprawdę działa
+        run: node scripts/check-app.js
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hammer-boost-na-windowsie
+          path: hammer-boost/okno
+          if-no-files-found: ignore
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Hammer-Boost-Windows
+          path: |
+            hammer-boost/dist/Hammer-Boost-Setup-*.exe
+            hammer-boost/dist/Hammer-Boost-*-portable.exe
+          if-no-files-found: error
+          retention-days: 30

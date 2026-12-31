@@ -1,0 +1,60 @@
+{
+  "name": "hammer-boost",
+  "productName": "Hammer Boost",
+  "version": "0.1.0",
+  "description": "Hammer Boost – więcej FPS i równy ping w każdej grze. Pomoc i kontakt: hammerclient.com",
+  "main": "src/main/main.js",
+  "author": { "name": "Hammer Client", "url": "https://hammerclient.com" },
+  "homepage": "https://hammerclient.com",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test --test-reporter=spec test/*.test.js",
+    "preview": "node scripts/preview.js",
+    "dist:win": "electron-builder --win nsis portable --x64 --publish never"
+  },
+  "engines": { "node": ">=20" },
+  "devDependencies": {
+    "@fontsource-variable/onest": "^5.2.8",
+    "@fontsource-variable/saira": "^5.2.8",
+    "@fortawesome/fontawesome-free": "^7.3.1",
+    "electron": "^45.2.3",
+    "electron-builder": "^26.18.0",
+    "playwright": "1.63.0"
+  },
+  "build": {
+    "appId": "pl.hammershop.boost",
+    "productName": "Hammer Boost",
+    "copyright": "© 2026 Hammer Client · hammerclient.com",
+    "directories": { "output": "dist", "buildResources": "build" },
+    "files": ["src/**/*", "package.json", "!**/*.map"],
+    "extraResources": [{ "from": "resources/tools", "to": "tools" }],
+    "asar": true,
+    "electronFuses": {
+      "runAsNode": false,
+      "enableCookieEncryption": true,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "enableEmbeddedAsarIntegrityValidation": true,
+      "onlyLoadAppFromAsar": true
+    },
+    "electronLanguages": ["pl", "en-US"],
+    "win": { "icon": "build/icon.ico", "artifactName": "Hammer-Boost-${version}.${ext}" },
+    "portable": { "artifactName": "Hammer-Boost-${version}-portable.${ext}" },
+    "nsis": {
+      "oneClick": false,
+      "include": "build/installer.nsh",
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Hammer Boost",
+      "language": "1045",
+      "installerLanguages": ["pl_PL"],
+      "artifactName": "Hammer-Boost-Setup-${version}.${ext}",
+      "uninstallUrlHelp": "https://hammerclient.com/pomoc",
+      "uninstallUrlInfoAbout": "https://hammerclient.com"
+    }
+  }
+}
