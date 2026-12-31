@@ -57,7 +57,7 @@ button.wd-status:hover{background:rgba(var(--glow),.26)}
 .wd-place{position:relative;height:28px;padding:0 9px;border-radius:10px;font-size:12px;font-weight:600;color:var(--muted);border:1px solid transparent}
 .wd-bar:has(.many){gap:8px}
 .wd-places.many{gap:0} /* nine places in one line at 1506 (the owner's screen), with „Za darmo” beside them and with „Tylko moje” */
-.wd-places.many .wd-place{padding:0 5px;font-size:11.6px}
+.wd-places.many .wd-place{flex:1 1 auto;max-width:92px;padding:0 2px;font-size:11.6px;text-align:center} /* (they share what room is left, so letters a hair wider do not break the line) */
 .wd-bar:has(.many) .wd-mine{gap:5px;font-size:11.4px}
 .wd-places.many .wd-dot{right:-1px;top:1px}
 .wd-bar>.chip{flex:none}

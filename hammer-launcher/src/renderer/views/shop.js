@@ -1254,7 +1254,7 @@
     // (on a tile it stands in a button, so it is no button itself)
     const el = wide
       ? h(`button.btn.wish-wide${on ? '.on' : ''}`, { type: 'button', title: says, onclick: click }, icon('heart'), on ? 'Na liście życzeń' : 'Na listę życzeń')
-      : h(`span.wish-heart${on ? '.on' : ''}`, { role: 'button', tabindex: '0', title: says, 'aria-label': `${says}: ${nameText(e)}`, 'aria-pressed': String(on), onclick: click, onkeydown: (ev) => (ev.key === 'Enter' || ev.key === ' ') && click(ev) }, icon('heart'));
+      : h(`span.wish-heart${on ? '.on' : ''}`, { role: 'button', tabindex: '0', title: says, 'aria-label': `${HS.t(says)}: ${HS.t(nameText(e))}`, 'aria-pressed': String(on), onclick: click, onkeydown: (ev) => (ev.key === 'Enter' || ev.key === ' ') && click(ev) }, icon('heart'));
     return el;
   }
 

@@ -31,7 +31,7 @@ const COSMETIC_LIST = listOf('cosmetics', 'cosmetics.json').filter((c) => !c.sea
 const ITEM_LIST = listOf('itemskins', 'itemskins.json').items.filter((c) => !c.season);
 const SPRAY_LIST = listOf('styles', 'styles.json').sprays.filter((c) => !c.season);
 const PAID_EMOTES = require('../src/main/plusset').EMOTES.length;
-const FREE_EMOTES = 4;
+const FREE_EMOTES = 5; // Tak, Nie, Nie wiem, „Piątka” and „Ręce na środek”
 const sold = (...slots) => COSMETIC_LIST.filter((c) => slots.includes(c.slot)).length;
 
 /* Runs inside the page before the app scripts: a believable fake launcher. */
@@ -3079,7 +3079,7 @@ async function main() {
   await wardrobe('styles', 'emote');
   await count('.wd-tile.k-emote', PAID_EMOTES + FREE_EMOTES);
   await count('.wd-tile.k-emote.locked', PAID_EMOTES);
-  await count('.wd-tile.k-emote .wd-duo', 3);
+  await count('.wd-tile.k-emote .wd-duo', 8); // three for two, five for a crew
   await page.waitForFunction((n) => document.querySelectorAll('.wd-tile .hemote-ico.has-fig canvas.emote-still').length === n, PAID_EMOTES + FREE_EMOTES, { timeout: 30000 }).catch(() => errors.push('Szafa → Emotki: nie każda emotka ma figurkę'));
   await shot('48b3-szafa-emotki-bez-hammerplus');
   await page.locator(thing('emote/shrug')).click();
@@ -3099,7 +3099,7 @@ async function main() {
   // Szukaj: over every kind at once.
   await page.locator('.wd-panel .wd-search-input').fill('ognist');
   await page.waitForTimeout(500);
-  await count('.wd-tile', 8);
+  await count('.wd-tile', 9);
   await shot('48b12-szafa-szukaj');
   await page.locator('.wd-panel .wd-search-input').press('Escape');
 
@@ -3136,7 +3136,7 @@ async function main() {
   await small('48g2-sklep-male-okno', () => fits('Sklep, małe okno'));
   await page.locator('.shop-all').click();
   await page.waitForTimeout(500);
-  await count('.shop-tab', 18); // „Wszystko”, „Nowe rzeczy” and the 16 shelves – no sky shelf (skies are not sold)
+  await count('.shop-tab', 19); // „Wszystko”, „Nowe rzeczy” and the 17 shelves – no sky shelf (skies are not sold)
   await shot('48h-katalog');
   await small('48h0-katalog-male-okno', () => fits('Katalog, małe okno'));
   for (const [tab, n] of [['clothes', sold('shirt', 'pants', 'shoes', 'hands')], ['cape', PAID_CAPES + 2], ['wings', sold('wings')], ['halo', sold('halo')], ['hat', sold('hat')], ['gear', sold('face', 'neck', 'back')], ['pet', sold('pet')], ['aura', sold('aura')], ['trail', sold('trail')], ['title', 20], ['entrance', 12], ['moves', 18], ['spray', SPRAY_LIST.filter((c) => !c.free).length], ['items', ITEM_LIST.length], ['emote', PAID_EMOTES]]) {
@@ -3145,7 +3145,7 @@ async function main() {
     await page.locator('.shop-scroll').evaluate((el) => ((el.scrollTop = el.scrollHeight), new Promise((r) => setTimeout(r, 120))));
     await count('.shop-item', n);
     await page.locator('.shop-scroll').evaluate((el) => (el.scrollTop = 0));
-    if (tab === 'emote') await count('.shop-item .duo-mark', 2);
+    if (tab === 'emote') await count('.shop-item .duo-mark', 6); // two for two, four for a crew
     if (['clothes', 'gear', 'aura', 'cape', 'pet', 'title', 'entrance', 'moves', 'spray', 'items', 'emote'].includes(tab)) {
       await page.waitForTimeout(350);
       await shot(`48h-katalog-${tab}`);
