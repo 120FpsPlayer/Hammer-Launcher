@@ -131,7 +131,7 @@ test('the light shows are the game\'s own, of today, and every emote has one –
   const tool = path.join(ROOT, '..', 'hammer-client', 'tools', 'scenes2js.js');
   if (fs.existsSync(tool)) {
     const { translate, OUT } = require(tool);
-    assert.equal(fs.readFileSync(OUT, 'utf8'), translate(), 'run: node hammer-client/tools/scenes2js.js');
+    assert.equal(fs.readFileSync(OUT, 'utf8').replace(/\r\n/g, '\n'), translate(), 'run: node hammer-client/tools/scenes2js.js');
   }
   const scenes = read('src', 'renderer', 'assets', 'emotes', 'scenes.js');
   for (const id of Object.keys(RIGS.emotes)) assert.ok(scenes.includes(`case '${id}':`), `${id}: a show of its own`);

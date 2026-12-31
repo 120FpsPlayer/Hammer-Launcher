@@ -14,13 +14,15 @@ const path = require('node:path');
 
 const CORE = path.join(__dirname, '..', 'common', 'src', 'main', 'java', 'pl', 'hammershop', 'client', 'core');
 const OUT = path.join(__dirname, '..', '..', 'hammer-launcher', 'src', 'renderer', 'assets', 'emotes', 'scenes.js');
+/** A text file with the line ends of Unix – Git on Windows writes its own ones. */
+const read = (file) => fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
 
 const NUMBER = /(?<![\w.])(\d+(?:\.\d+)?|\.\d+)[fFdD]\b/g;
 const strip = (code) => code.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '$1');
 
 /** The constants of a class: { NAME: 'value as JavaScript' } – numbers, sums of them and lists. */
 function constants(name) {
-  const code = strip(fs.readFileSync(path.join(CORE, `${name}.java`), 'utf8'));
+  const code = strip(read(path.join(CORE, `${name}.java`)));
   const found = {};
   for (const [, type, list] of code.matchAll(/static final (float|int|boolean)(?:\[\])* ([A-Z_][^;]*);/g)) {
     // several in one line: „A = 1f, B = 2f” – but not the commas inside of { }
@@ -43,7 +45,7 @@ function constants(name) {
 }
 
 function translate() {
-  let code = fs.readFileSync(path.join(CORE, 'EmoteScenes.java'), 'utf8');
+  let code = read(path.join(CORE, 'EmoteScenes.java'));
   code = code.replace(/\/\/@native[\s\S]*?\/\/@end/, '');
   code = strip(code);
   const kept = new Map();
@@ -125,7 +127,7 @@ module.exports = { translate, OUT };
 if (require.main === module) {
   const now = translate();
   if (process.argv.includes('--check')) {
-    const is = fs.existsSync(OUT) ? fs.readFileSync(OUT, 'utf8') : '';
+    const is = fs.existsSync(OUT) ? read(OUT) : '';
     if (is !== now) {
       console.error('scenes.js is not what EmoteScenes.java says now – run: node hammer-client/tools/scenes2js.js');
       process.exit(1);
