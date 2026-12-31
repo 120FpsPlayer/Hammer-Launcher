@@ -52,8 +52,8 @@ svg.l{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 #stage{opacity:0;transition:opacity .9s ease-out}
 #stage.on{opacity:1}
 #stage.plain{background:radial-gradient(60% 70% at 72% 62%,rgba(255,150,58,.42),transparent),radial-gradient(50% 60% at 18% 22%,rgba(150,30,70,.4),transparent),#1a0b10}
-#shade{transition:opacity .4s;background:linear-gradient(180deg,rgba(14,5,2,.72),rgba(14,5,2,.5) 18%,rgba(14,5,2,.3) 42%,rgba(14,5,2,.3) 70%,rgba(14,5,2,.55)),linear-gradient(90deg,rgba(14,5,2,.5),transparent 16%)}
-body[data-page=start] #shade{background:linear-gradient(180deg,rgba(14,5,2,.6),rgba(14,5,2,.16) 14%,transparent 24%,transparent 60%,rgba(14,5,2,.62)),linear-gradient(90deg,rgba(20,7,6,.66),rgba(20,7,6,.3) 30%,transparent 50%)}
+#shade{transition:opacity .4s;background:linear-gradient(180deg,rgba(14,5,2,.72),rgba(14,5,2,.5) 18%,rgba(14,5,2,.3) 42%,rgba(14,5,2,.3) 70%,rgba(14,5,2,.55))}
+body[data-page=start] #shade{background:linear-gradient(180deg,rgba(14,5,2,.6),rgba(14,5,2,.16) 14%,transparent 24%,transparent 60%,rgba(14,5,2,.62)),linear-gradient(90deg,rgba(20,7,6,.42),rgba(20,7,6,.2) 30%,transparent 50%)}
 
 /* ── title bar ── */
 #bar{position:fixed;inset:0 0 auto;height:var(--bar-h);display:flex;align-items:center;-webkit-app-region:drag;z-index:20;text-shadow:0 1px 6px rgba(0,0,0,.7)}

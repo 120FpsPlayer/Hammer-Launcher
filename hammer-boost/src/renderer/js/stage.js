@@ -92,9 +92,11 @@ void main(){
   k+=mix(b,c,.35)*exp(-pow(X+8.-shock*16.,2.)*1.1)*step(.001,shock)*(.25+.5*d);
   k*=mix(1.,.62,far)*glow;
   // bright places stay warm: never white, never yellow (under dark glass yellow turns olive)
-  k.g=min(k.g,k.r*.62);k.b=min(k.b,k.r*.44);
+  k.g=min(k.g,k.r*.6);k.b=min(k.b,k.r*.38);
   float t=k.r;
   if(t>.7)k*=(.7+.3*(1.-exp(-(t-.7)/.42)))/t;
+  // to the left, under the words, the waves lie in a deep warm shade (black glass over a bright wave would look muddy)
+  k*=mix(vec3(1.),vec3(.58,.40,.36),smoothstep(-.2,-2.6,P.x));
   float side=smoothstep(1.,.8,abs(Q.x));
   if(bloom>.5){o=vec4(k*smoothstep(.42,.85,dot(k,vec3(.4,.5,.1)))*fade*side,fade);return;}
   o=vec4(k,1.)*fade*side*mix(.97,.86,far);}`;
