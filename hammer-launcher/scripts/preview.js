@@ -1263,6 +1263,7 @@ function mock() {
               { key: 'mods', title: 'Mody: zestaw podstawowy', text: 'Sprawdzone mody, bezpieczne dla każdego komputera. Twój procesor ma 12 wątków, więc możesz też włączyć dodatki Turbo (przełącznik przy liście modów) – szybciej wczytują świat.' },
             ],
           },
+          drawApi: window.__drawApi ?? null, // („Silnik grafiki”: Minecraft 26.2 and newer)
           presets: { low: 'Słaby komputer', fps: 'Maks. FPS', balanced: 'Zrównoważony', quality: 'Jakość' },
           maxFps: { low: 120, fps: 260, balanced: 144, quality: 260 },
           java: { major, known: true, own: false, zgc: major >= 21 },
@@ -1292,6 +1293,7 @@ function mock() {
       ] }),
       apply: async (id, opts) => {
         await wait(200);
+        if (opts?.engine) return { drawApi: (window.__drawApi = { value: opts.engine, picked: null }) };
         // „Ulepszenia gry”: a switch → the mod goes in (with its library) or its file is switched off.
         if (opts?.extras) {
           const on = optExtrasOn(id);

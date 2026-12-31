@@ -94,7 +94,8 @@ function parseResult(text) {
   if (avg == null || low1 == null || min == null || max == null || finishedAt == null || !(avg > 0)) return null;
   const frames = Number.isInteger(raw.frames) && raw.frames >= 0 ? raw.frames : null;
   const seconds = typeof raw.seconds === 'number' && Number.isFinite(raw.seconds) && raw.seconds > 0 && raw.seconds <= 3600 ? Math.round(raw.seconds * 10) / 10 : null;
-  return { avg, low1, min, max, frames, seconds, mc: short(raw.mc), version: short(raw.version), finishedAt };
+  // (`behind`: the game was behind another window for the whole patience of the test – it slows itself down there)
+  return { avg, low1, min, max, frames, seconds, mc: short(raw.mc), version: short(raw.version), finishedAt, ...(raw.behind === true && { behind: true }) };
 }
 
 /** Removes a result left from an earlier run (before a test starts). */
@@ -156,6 +157,7 @@ function cleanRun(raw) {
     graphics: cleanGraphics(raw.graphics),
     // the graphics card the game drew on (Sodium names it in the log) – only when it is known
     ...(short(raw.gpu, 60) ? { gpu: short(raw.gpu, 60) } : {}),
+    ...(raw.behind === true && { behind: true }),
   };
 }
 
@@ -195,6 +197,7 @@ const signed = (n) => (n > 0 ? `+${n}` : n < 0 ? `−${Math.abs(n)}` : '0');
  * without something to compare with. Results depend on the place in the world, hence `sameWorld`.
  */
 function compare(previous, run) {
+  if (previous?.behind || run?.behind) return null; // (a game behind another window says nothing about its FPS)
   const avg = previous && run ? percent(run.avg, previous.avg) : null;
   if (avg == null) return null;
   return { avg, low1: percent(run.low1, previous.low1), text: avg === 0 ? 'bez zmian średnio' : `${signed(avg)}% średnio`, sameWorld: Boolean(previous.world && previous.world === run.world) };
@@ -217,6 +220,7 @@ const TURBO_NAMES = ['C2ME', 'ScalableLux'];
  */
 function advice(run, ctx = {}) {
   if (!run) return [];
+  if (run.behind) return [{ kind: 'tip', text: 'Okno gry było za innym oknem, a wtedy gra sama zwalnia – ten wynik jest zaniżony. Zrób test jeszcze raz i nie klikaj w tym czasie w inne okna.' }];
   const out = [];
   const g = run.graphics;
   const same = sameGraphics(g, ctx.graphics);

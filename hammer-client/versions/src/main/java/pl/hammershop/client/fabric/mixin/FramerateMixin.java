@@ -17,6 +17,14 @@ import pl.hammershop.client.Hammer;
 @Mixin(Minecraft.class)
 //#endif
 public abstract class FramerateMixin {
+    //#if MC >= 1.21.2
+    /** During an FPS test nobody touches the mouse: the game must not take that for a player who went away (30 FPS after a minute). */
+    @Inject(method = "getFramerateLimit()I", at = @At("HEAD"))
+    private void hammer$test(CallbackInfoReturnable<Integer> cir) {
+        if (pl.hammershop.client.core.Benchmark.running()) ((com.mojang.blaze3d.platform.FramerateLimitTracker) (Object) this).onInputReceived();
+    }
+
+    //#endif
     @Inject(method = "getFramerateLimit()I", at = @At("RETURN"), cancellable = true)
     private void hammer$background(CallbackInfoReturnable<Integer> cir) {
         Minecraft mc = Minecraft.getInstance();

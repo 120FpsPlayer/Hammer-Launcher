@@ -984,6 +984,7 @@ public final class Hammer {
 
     /** The frame limit while the window is (not) the active one – lower in the background when the module is on. */
     public static int framerateLimit(int vanilla, boolean focused) {
+        if (Benchmark.running()) return vanilla; // (an FPS test measures the game, not our own brakes)
         var m = Modules.backgroundFps;
         int limit = m != null && config != null && m.enabled() ? m.limit(vanilla, focused) : vanilla;
         var menu = Modules.menuFps;

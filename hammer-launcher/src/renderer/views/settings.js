@@ -626,18 +626,25 @@
     /** The words nobody sees that also find a row („fullscreen” → „Pełny ekran”) – the ones Szukaj uses (CATS). */
     const hidden = (id, unit) => {
       const name = unit.querySelector('.txt b, h3, b')?.textContent.trim() ?? '';
-      const row = CATS.find((c) => c.id === id).rows.find(([title]) => name.startsWith(title) || window.HS_I18N.readings(title).some((t) => name.startsWith(t)));
+      // (the longest name that fits: „Pełny ekran bez ramki” begins like „Pełny ekran”)
+      const fits = CATS.find((c) => c.id === id).rows.filter(([title]) => name.startsWith(title) || window.HS_I18N.readings(title).some((t) => name.startsWith(t)));
+      const row = fits.sort((a, b) => b[0].length - a[0].length)[0];
       return row?.[1] ?? '';
     };
     function sync() {
       const q = search.value.trim();
       const hits = {};
+      // a short word that stands somewhere by itself („RAM”) is not looked for inside of longer ones („ramki”)
+      const word = q.toLowerCase();
+      const says = (text) => text.toLowerCase().split(/[^\p{L}\p{N}]+/u).includes(word);
+      const texts = (id, unit) => [unit.textContent, hidden(id, unit)];
+      const alone = q.length > 0 && q.length <= 4 && Object.entries(cards).some(([id, el]) => [...el.querySelectorAll(UNITS)].some((u) => texts(id, u).some(says)));
       pane.classList.toggle('searching', Boolean(q));
       for (const [id, el] of Object.entries(cards)) {
         const whole = q ? HS.fuzzy(q, el.querySelector('.card-head h2')?.textContent ?? '') >= 55 : false;
         let found = 0;
         for (const unit of el.querySelectorAll(UNITS)) {
-          const hit = Boolean(q) && !whole && Math.max(HS.fuzzy(q, unit.textContent), HS.fuzzy(q, hidden(id, unit))) >= 55;
+          const hit = Boolean(q) && !whole && (alone ? texts(id, unit).some(says) : Math.max(...texts(id, unit).map((t) => HS.fuzzy(q, t))) >= 55);
           unit.classList.toggle('hit', hit);
           if (hit) found += 1;
         }

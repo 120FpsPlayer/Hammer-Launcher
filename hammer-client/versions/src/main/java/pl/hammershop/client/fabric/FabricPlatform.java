@@ -3325,6 +3325,28 @@ public final class FabricPlatform implements Platform, Game {
     }
 
     @Override
+    public boolean windowActive() {
+        return mc().isWindowActive();
+    }
+
+    /** What the player has set for „pause when the window is left”, while a test has it off. */
+    private Boolean pauses;
+
+    @Override
+    public void testing(boolean on) {
+        net.minecraft.client.Options o = mc().options;
+        if (o == null) return;
+        if (on) {
+            if (pauses == null) pauses = o.pauseOnLostFocus;
+            o.pauseOnLostFocus = false;
+            if (!windowActive() && game().menuOpen()) setScreen(null);
+        } else if (pauses != null) {
+            o.pauseOnLostFocus = pauses;
+            pauses = null;
+        }
+    }
+
+    @Override
     public void turnPlayer(float yawDelta) {
         LocalPlayer p = player();
         //#if MC >= 1.17

@@ -37,7 +37,7 @@ function launcher() {
     }
     if (/\/project\/[^/]+\/version/.test(u)) return json(VERSIONS[decodeURIComponent(u.split('/project/')[1].split('/')[0])] ?? []);
     if (/\/project\/[^/?]+$/.test(u)) return json(PROJECTS[decodeURIComponent(u.split('/project/')[1])] ?? null);
-    if (/\/version\/[^/]+$/.test(u)) return json([SODIUM, CLOTH, CULLING].find((v) => v.id === u.split('/version/')[1]) ?? null);
+    if (/\/version\/[^/]+$/.test(u)) return json(Object.values(VERSIONS).flat().find((v) => v.id === u.split('/version/')[1]) ?? null);
     return Promise.reject(new Error('offline')); // the shop, the news – not part of this
   };
   const services = createServices({
@@ -180,4 +180,25 @@ test('a graphics preset chosen while the game runs is saved when the game closes
   // With the game closed it is written at once.
   const now = await services.applyOptimization(instance.id, { mods: false, optionsPreset: 'quality' });
   assert.equal(now.summary.optionsPreset.later, false);
+});
+
+test('a performance mod with no build for this game yet goes in by itself once it is out – asked about once a day, never twice', async () => {
+  const { services, instance, toasts, play } = launcher();
+  const first = await play();
+  assert.ok(first.saved.lateMods.slugs.includes('krypton'), 'remembered: nobody has made it for this game yet');
+  assert.equal(first.saved.lateMods.for, '1.21.1|fabric');
+  VERSIONS.krypton = [mrVersion({ id: 'kry1', projectId: 'Pkrypton', file: { name: 'krypton.jar', body: (FILES['krypton.jar'] = jar('krypton')) } })];
+  PROJECTS.Pkrypton = { id: 'Pkrypton', slug: 'krypton', title: 'Krypton' };
+  try {
+    toasts.length = 0;
+    assert.ok(!(await play()).mods.includes('krypton.jar'), 'the same day: not asked again');
+    services.instances.patchInternal(instance.id, { lateMods: { ...first.saved.lateMods, at: Date.now() - 25 * 3600_000 } });
+    const later = await play();
+    assert.ok(later.mods.includes('krypton.jar'));
+    assert.ok(!later.saved.lateMods?.slugs.includes('krypton'));
+    assert.ok(toasts.some((t) => /^Krypton: wyszła wersja na Minecrafta 1\.21\.1/.test(t)), toasts.join(' | '));
+  } finally {
+    delete VERSIONS.krypton;
+    delete PROJECTS.Pkrypton;
+  }
 });

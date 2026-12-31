@@ -138,7 +138,7 @@
                 'div',
                 added.length ? h('ul.opt-added', added.map((a) => h('li', h('b', a.name), h('span', a.why)))) : count ? h('p', `${mods.installed.join(', ')}.`) : h('p', 'Wszystkie pasujące mody były już zainstalowane.'),
                 added.length && libs ? h('p', `Do tego biblioteki, których te mody potrzebują: ${libs}.`) : null,
-                mods.missing?.length ? h('p', `Jeszcze niedostępne dla Minecrafta ${instance.mcVersion}: ${mods.missing.join(', ')}.`) : null,
+                mods.missing?.length ? h('p.opt-late', h('b', `Czekają na wersję dla Minecrafta ${instance.mcVersion}: ${mods.missing.join(', ')}. `), 'To nie błąd – gra działa bez tego, a launcher sam to doda, gdy wyjdzie.') : null,
                 mods.failed?.length ? h('p', `Nie udało się pobrać: ${mods.failed.join(', ')}. Kliknij „Zainstaluj” w sekcji „Mody FPS”, żeby spróbować jeszcze raz.`) : null,
               ),
             )
@@ -690,12 +690,36 @@
       const rec = info.recommendation.optionsPreset;
       const btn = h('button.btn', {}, icon('check'), 'Zastosuj');
       btn.onclick = () => HS.busy(btn, () => applyGfx(gfx));
+      // „Silnik grafiki” (Minecraft 26.2 and newer): which of the two is faster depends on the card and its driver
+      const engine = info.drawApi;
+      const pickEngine = async (value) => {
+        const i = inst();
+        const res = await attempt(() => api.optimizer.apply(i.id, { engine: value }), 'Zapisano. Zobaczysz to przy następnym uruchomieniu gry.');
+        if (res && inst()?.id === i.id) info.drawApi = res.drawApi;
+        drawGfx();
+      };
+      const engineRow = engine
+        ? h(
+            'div.set-row.opt-engine',
+            h('div.txt', h('b', 'Silnik grafiki'), h('small', engine.picked === 'opengl' ? 'Teraz OpenGL – launcher dobrał go do Twojej karty. Nie wiesz, który szybszy? Zrób Test FPS na jednym i na drugim.' : 'Czym gra rysuje obraz. Nie wiesz, który szybszy? Zrób Test FPS na jednym i na drugim.')),
+            HS.select(
+              [
+                { value: 'auto', label: 'Automatycznie' },
+                { value: 'vulkan', label: 'Vulkan (nowszy)' },
+                { value: 'opengl', label: 'OpenGL (starszy)' },
+              ],
+              engine.value,
+              pickEngine,
+            ),
+          )
+        : null;
       clear(
         gfxCard,
         h('div.card-head', icon('palette'), h('h2.grow', 'Ustawienia grafiki'), btn),
         presetGrid(gfxList(info).map((p) => ({ ...p, tag: p.value === rec ? 'Zalecane' : null })), gfx, (v) => ((gfx = v), drawGfx())),
         info.boost?.weak.on && info.boost.weak.graphics === 'mode' ? h('p.hint.warn', { style: { marginTop: '10px' } }, 'Włączony jest tryb „Słaby komp / laptop”. Wybór zestawu zmieni samą grafikę – mody, pamięć i priorytet zostaną z trybu.') : null,
         h('p.hint', { style: { marginTop: '10px' } }, 'Zmienia ustawienia gry tej instancji (odległość renderowania, cienie, cząsteczki, limit FPS, VSync…). Limit FPS launcher dobiera do odświeżania monitora – klatek ponad nie i tak nie widać. Klawisze i reszta zostają.'),
+        engineRow,
       );
     }
 

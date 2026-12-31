@@ -1175,6 +1175,28 @@ public final class LegacyPlatform implements Platform, Game {
     }
 
     @Override
+    public boolean windowActive() {
+        return org.lwjgl.opengl.Display.isActive();
+    }
+
+    /** What the player has set for „pause when the window is left”, while a test has it off. */
+    private Boolean pauses;
+
+    @Override
+    public void testing(boolean on) {
+        GameOptions o = mc().options;
+        if (o == null) return;
+        if (on) {
+            if (pauses == null) pauses = o.pauseOnLostFocus;
+            o.pauseOnLostFocus = false;
+            if (!windowActive() && mc().currentScreen != null) mc().setScreen(null);
+        } else if (pauses != null) {
+            o.pauseOnLostFocus = pauses;
+            pauses = null;
+        }
+    }
+
+    @Override
     public void turnPlayer(float yawDelta) {
         if (mc().player != null) mc().player.yaw += yawDelta;
     }
