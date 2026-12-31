@@ -85,6 +85,9 @@ public final class Config {
     public boolean gameScreens = true;
     /** When „Wygląd menu gry” was last picked, here or in the launcher (ms) – see {@link MenuStyle}. */
     public long menusAt;
+    /** „Pełny ekran bez ramki” and when it was last picked, here or in the launcher (ms) – see {@link WindowFrame}. */
+    public boolean borderless;
+    public long borderlessAt;
     /** When each effect of the launcher's „Efekty” tab was last picked, here or in the launcher (ms) – see {@link EffectSync}. */
     public Map<String, Long> effectsAt = new LinkedHashMap<>();
     /** Graffiti was moved off a key another mod uses (once: afterwards the key is the player's own business). */
@@ -372,6 +375,7 @@ public final class Config {
             readOptions(o.get("options"));
             effectsWaiting = o.get("effects") instanceof JsonObject e ? e : null;
             MenuStyle.read(this, o.get("menus"));
+            WindowFrame.read(this, o.get("borderless")); // (before the game's window is there: it is made that way)
         } catch (Exception e) {
             Log.warn("Nieprawidłowy plik od launchera", e);
         }
@@ -414,11 +418,21 @@ public final class Config {
             readOptions(o.get("options"));
             effectsWaiting = o.get("effects") instanceof JsonObject e ? e : null;
             MenuStyle.read(this, o.get("menus"));
+            windowWaiting |= WindowFrame.read(this, o.get("borderless"));
             launcherStamp = stamp;
             return true;
         } catch (Exception e) {
             return false; // half-written or held by the launcher this very moment: the next round reads it
         }
+    }
+
+    private transient boolean windowWaiting;
+
+    /** The launcher switched „Pełny ekran bez ramki” while the game runs – told once. */
+    public boolean takeWindow() {
+        boolean w = windowWaiting;
+        windowWaiting = false;
+        return w;
     }
 
     private static boolean friends(JsonObject o) {

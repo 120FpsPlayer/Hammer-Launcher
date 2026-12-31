@@ -15,6 +15,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import pl.hammershop.client.legacy.LegacyHooks;
 import pl.hammershop.client.legacy.LegacyPlatform;
+import pl.hammershop.client.legacy.LegacyWindow;
 
 import java.util.List;
 
@@ -45,6 +46,21 @@ public abstract class MinecraftMixin {
     @Redirect(method = "tick", at = @At(value = "INVOKE", target = "Lnet/minecraft/entity/player/PlayerInventory;scrollInHotbar(I)V"))
     private void hammer$scroll(PlayerInventory inventory, int amount) {
         if (!LegacyPlatform.scroll(amount)) inventory.scrollInHotbar(amount);
+    }
+
+    @Shadow
+    private int width;
+
+    /** „Pełny ekran bez ramki”: a window without a frame where the game would take the monitor for itself. */
+    @Redirect(method = {"setDisplayBounds", "toggleFullscreen"}, at = @At(value = "INVOKE", target = "Lorg/lwjgl/opengl/Display;setFullscreen(Z)V", remap = false))
+    private void hammer$fullscreen(boolean full) throws org.lwjgl.LWJGLException {
+        LegacyWindow.fullscreen(full);
+    }
+
+    /** (at the start the game asks the window how wide it is – the column beyond the monitor is not its to draw) */
+    @Inject(method = "setDisplayBounds", at = @At("TAIL"))
+    private void hammer$visible(CallbackInfo ci) {
+        width -= LegacyWindow.more;
     }
 
     /** „Mniej FPS w tle” and „Tryb AFK”: a lower frame limit while the window is in the background or nobody plays. */

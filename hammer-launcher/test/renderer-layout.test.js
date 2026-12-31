@@ -754,7 +754,7 @@ ui('Ustawienia keeps every setting under the name it is stored by: the switches 
     await nav('Ustawienia');
     const flip = async (cat, row) => {
       await page.locator('.set-cat', { hasText: cat }).click();
-      await page.locator('.settings > .card:not([hidden]) .set-row', { hasText: row }).locator('.switch').click();
+      await page.locator('.settings > .card:not([hidden]) .set-row').filter({ has: page.getByText(row, { exact: true }) }).locator('.switch').click();
     };
     await flip('Gra', 'Pełny ekran');
     await flip('Gra', 'Zamknij launcher po wyjściu z gry');
@@ -763,6 +763,19 @@ ui('Ustawienia keeps every setting under the name it is stored by: the switches 
     const saved = await until(() => window.__saved.length >= 4 && window.__saved);
     // (the keys of the version before the categories: „Pełny ekran” lives inside `resolution`)
     assert.deepEqual([...new Set(saved)].sort(), ['closeOnExit', 'modUpdateCheck', 'resolution', 'uiSounds']);
+    // „Pełny ekran bez ramki” brings „Pełny ekran” along; off again it leaves that one as it is
+    const both = () => page.evaluate(() => ['Pełny ekran', 'Pełny ekran bez ramki'].map((t) => [...document.querySelectorAll('.set-row')].find((r) => r.querySelector('b')?.textContent === t).querySelector('input').checked));
+    await flip('Gra', 'Pełny ekran');
+    await until(() => window.__saved.length >= 5);
+    assert.deepEqual(await both(), [false, false]);
+    await flip('Gra', 'Pełny ekran bez ramki');
+    await until(() => window.__saved.includes('borderless'));
+    await until(() => [...document.querySelectorAll('.set-row')].find((r) => r.querySelector('b')?.textContent === 'Pełny ekran').querySelector('input').checked);
+    assert.deepEqual(await both(), [true, true]);
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/bez-ramki.png` });
+    await flip('Gra', 'Pełny ekran bez ramki');
+    await until(async () => (await window.hs.settings.get()).borderless?.on === false);
+    assert.deepEqual(await both(), [true, false]);
   });
 });
 

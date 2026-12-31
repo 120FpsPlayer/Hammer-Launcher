@@ -88,13 +88,18 @@ public final class MenuStyle {
     }
 
     private static void write(Config c, String style) {
-        if (c.directory() == null) return;
         JsonObject o = new JsonObject();
         o.addProperty("at", c.menusAt);
         o.addProperty("style", style);
-        Path file = c.directory().resolve(FILE);
+        write(c, FILE, o);
+    }
+
+    /** A small file for the launcher in the game's config folder – there whole or not at all. */
+    static void write(Config c, String name, JsonObject o) {
+        if (c.directory() == null) return;
+        Path file = c.directory().resolve(name);
         try {
-            Path part = c.directory().resolve(FILE + ".tmp");
+            Path part = c.directory().resolve(name + ".tmp");
             Files.writeString(part, o.toString(), StandardCharsets.UTF_8);
             try {
                 Files.move(part, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
@@ -102,7 +107,7 @@ public final class MenuStyle {
                 Files.move(part, file, StandardCopyOption.REPLACE_EXISTING);
             }
         } catch (Exception e) {
-            Log.warn("Nie udało się zapisać wyglądu menu dla launchera", e);
+            Log.warn("Nie udało się zapisać pliku dla launchera: " + name, e);
         }
     }
 }

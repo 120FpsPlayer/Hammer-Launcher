@@ -187,6 +187,7 @@ public final class Hammer {
         if (config != null && ++lookTicks % 40 == 0 && config.reloadLook()) {
             Capes.lookAgain();
             pl.hammershop.client.core.EffectSync.apply(config.takeEffects());
+            if (config.takeWindow() && platform.supports(Platform.Feature.BORDERLESS)) platform.borderless(config.borderless, false);
         }
         // an effect changed in the module panel: the launcher hears about it
         if (config != null && lookTicks % 10 == 0) pl.hammershop.client.core.EffectSync.watch();

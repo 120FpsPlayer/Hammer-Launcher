@@ -574,9 +574,25 @@ public final class LegacyPlatform implements Platform, Game {
     @Override
     public boolean supports(Feature feature) {
         return switch (feature) {
-            case ZOOM, CROSSHAIR, COMBO, FULLBRIGHT, CAPES, WAYPOINTS, SOUND_VOLUMES, PAUSE_SCREEN, STYLES, TAB_BADGE, SATURATION -> true;
+            case ZOOM, CROSSHAIR, COMBO, FULLBRIGHT, CAPES, WAYPOINTS, SOUND_VOLUMES, PAUSE_SCREEN, STYLES, TAB_BADGE, SATURATION, BORDERLESS -> true;
             default -> false;
         };
+    }
+
+    @Override
+    public void borderless(boolean on, boolean byHand) {
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (!mc.isFullscreen()) {
+            if (on) mc.toggleFullscreen();
+        } else if (LegacyWindow.bare() != LegacyWindow.wanted()) {
+            try {
+                LegacyWindow.fullscreen(true);
+                org.lwjgl.opengl.Display.setVSyncEnabled(mc.options.vsync);
+            } catch (org.lwjgl.LWJGLException e) {
+                Log.warn("Nie udało się zmienić pełnego ekranu", e);
+            }
+        }
+        mc.options.save();
     }
 
     @Override

@@ -41,6 +41,7 @@ const gameShare = require('./gameshare');
 const gameEffects = require('./gameeffects');
 const gameLook = require('./gamelook');
 const gameMenus = require('./gamemenus');
+const gameWindow = require('./gamewindow');
 const { createNowPlaying } = require('./nowplaying');
 const { createClips, listClips, clipPath } = require('./clips');
 const { createClipEdit } = require('./clipedit');
@@ -435,7 +436,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       if (saved.musicInGame !== before.musicInGame) music?.changed();
       // „Klipy z gry”: on, off, longer, better – a game that runs is recorded so from now on.
       if (JSON.stringify(saved.clips) !== JSON.stringify(before.clips)) clipper?.changed();
-      if (JSON.stringify(saved.gameMenus) !== JSON.stringify(before.gameMenus)) lookToGames();
+      if (JSON.stringify([saved.gameMenus, saved.borderless]) !== JSON.stringify([before.gameMenus, before.borderless])) lookToGames();
       return saved;
     },
   };
@@ -1375,6 +1376,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     writeGameNotice(instance.dir, update);
     if (update) gameNoticed.set(instance.id, update.version);
     menusFromGame(instance);
+    windowFromGame(instance);
     effectsFromGame(instance); // changed in this game's panel while the launcher was closed
     if (as === playerId()) lookFromGame(instance); // (an item skin picked in its „Kuźnia stylów” the same)
     const args = { links: { discordUrl: invite ? `https://discord.gg/${invite}` : '', shopUrl: config.shopUrl, plusUrl: plusPage(config), brand: config.brand }, ...asAccount(as, lookForGame), api: shop.base(), season: seasonForGame(), graphics: graphicsPreset(instance), turbo: maxFps.status(instance).weak.on, cardInside: drawsInside(instance) };
@@ -2658,7 +2660,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
   function lookForGame() {
     const st = plus.status();
     const cape = wornCape();
-    return { plus: { active: st.active, until: st.until }, cape, capeDesign: cape === DESIGN_CAPE ? savedDesign() : '', cosmetics: wornCosmetics(), unlocked: codeItems.unlocked(), plusSet: codeItems.plusSet(), effects: settings.get().gameEffects, friends: settings.get().friendsOn, forge: wornForge(cape), itemsAt: settings.get().gameLookAt, menus: settings.get().gameMenus };
+    return { plus: { active: st.active, until: st.until }, cape, capeDesign: cape === DESIGN_CAPE ? savedDesign() : '', cosmetics: wornCosmetics(), unlocked: codeItems.unlocked(), plusSet: codeItems.plusSet(), effects: settings.get().gameEffects, friends: settings.get().friendsOn, forge: wornForge(cape), itemsAt: settings.get().gameLookAt, menus: settings.get().gameMenus, borderless: settings.get().borderless };
   }
 
   /**
@@ -3148,16 +3150,34 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       return false;
     }
   }
+  /** „Pełny ekran bez ramki” switched in this game's panel (gamewindow.js). True when that was news. Never throws. */
+  function windowFromGame(instance) {
+    try {
+      const found = gameWindow.newer(settings.get().borderless, gameWindow.readTold(instance.dir), now());
+      if (!found) return false;
+      settings.set({ borderless: found });
+      emit('menus:changed', found);
+      return true;
+    } catch {
+      return false;
+    }
+  }
   function watchEffects(instance) {
     stopEffects(instance.id, { look: false });
     let seen = gameEffects.toldAt(instance.dir);
     let seenLook = gameLook.toldAt(instance.dir);
     let seenMenus = gameMenus.toldAt(instance.dir);
+    let seenWindow = gameWindow.toldAt(instance.dir);
     const timer = setInterval(() => {
       const [at, lookAt, menusAt] = [gameEffects.toldAt(instance.dir), gameLook.toldAt(instance.dir), gameMenus.toldAt(instance.dir)];
       if (menusAt !== seenMenus) {
         seenMenus = menusAt;
         if (menusFromGame(instance)) lookToGames();
+      }
+      const windowAt = gameWindow.toldAt(instance.dir);
+      if (windowAt !== seenWindow) {
+        seenWindow = windowAt;
+        if (windowFromGame(instance)) lookToGames();
       }
       if (at === seen && lookAt === seenLook) return;
       const [effects, look] = [at !== seen && effectsFromGame(instance), lookAt !== seenLook && lookFromGame(instance)];
@@ -3172,7 +3192,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     clearInterval(effectWatchers.get(instanceId));
     effectWatchers.delete(instanceId);
     const instance = look ? instances.get(instanceId) : null; // changed in the last moment before the game closed
-    if (instance) (menusFromGame(instance), effectsFromGame(instance), lookFromGame(instance));
+    if (instance) (menusFromGame(instance), windowFromGame(instance), effectsFromGame(instance), lookFromGame(instance));
   }
   /** What the „Efekty” tab shows: every effect with its options, the pictures and what is picked ({ id: { at, on, set } }). */
   const effectState = () => ({ effects: gameEffects.LIST, pictures: effectPictures, picked: settings.get().gameEffects, plus: plus.status().active });

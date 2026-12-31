@@ -196,6 +196,9 @@ public class OptionsScreen extends UiScreen {
             for (String key : s.keys()) {
                 GameOption o = all.get(key);
                 if (o != null) rows.add(option(o));
+                // (newer games have this option themselves: „exclusiveFullscreen”)
+                if (key.equals("fullscreen") && !all.containsKey("exclusiveFullscreen") && pl.hammershop.client.core.WindowFrame.offered())
+                    rows.add(flag("borderless", pl.hammershop.client.core.WindowFrame::shown, pl.hammershop.client.core.WindowFrame::pick));
             }
             section(s.title(), rows, out);
         }

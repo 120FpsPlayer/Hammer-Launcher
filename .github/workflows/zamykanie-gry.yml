@@ -75,7 +75,7 @@ jobs:
           SET: turbo
           GALLIUM_DRIVER: llvmpipe
 
-  # „Pełny ekran” must not touch the monitor's resolution: Windows would squeeze every other program's window (.github/quit/check-screen.js)
+  # „Pełny ekran” must not touch the monitor's resolution, and without a frame a chat stays over it: Windows would squeeze every other program's window (.github/quit/check-screen.js)
   screen:
     name: Pełny ekran a inne okna (${{ matrix.mc }})
     runs-on: windows-latest
@@ -83,7 +83,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mc: ['1.21.4', '26.4.1']
+        mc: ['1.8.9', '1.16.5', '1.21.4', '26.2', '26.4.1']
     env:
       ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
       GH_TOKEN: ${{ github.token }}
@@ -114,3 +114,10 @@ jobs:
         env:
           MC: ${{ matrix.mc }}
           GALLIUM_DRIVER: llvmpipe
+          SHOTS: ${{ github.workspace }}/okno
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: okno-${{ matrix.mc }}
+          path: okno
+          if-no-files-found: ignore

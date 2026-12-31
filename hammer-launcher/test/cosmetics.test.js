@@ -666,3 +666,23 @@ test('„Nowe”: the tiles marked in the Szafa and the Sklep are what the websi
   assert.deepEqual([...window.HS.fresh.KEYS], site);
   assert.deepEqual([...window.HS.fresh.first(['cape/gold', site[3], 'pet/fox', site[0]], (k) => k)], [site[3], site[0], 'cape/gold', 'pet/fox'], 'first, the rest in its order');
 });
+
+test('„Pełny ekran bez ramki”: switched here it reaches a running game at once, switched in the game it comes back', async () => {
+  const events = [];
+  const { s, instance, launcherFile, child } = setup({ emit: (channel, payload) => events.push([channel, payload]) });
+  await s.launch(instance.id);
+  assert.equal(launcherFile().borderless, undefined, 'never picked: nothing is said');
+  s.settings.set({ borderless: { on: true } });
+  assert.equal(launcherFile().borderless.on, true);
+  const told = path.join(instance.dir, 'config', 'hammerclient-window.json');
+  const at = Date.now() + 5000;
+  fs.writeFileSync(told, JSON.stringify({ at, on: false }));
+  for (let i = 0; i < 60 && s.settings.get().borderless.on; i++) await new Promise((r) => setTimeout(r, 100));
+  assert.deepEqual(s.settings.get().borderless, { at, on: false });
+  assert.ok(events.some(([c]) => c === 'menus:changed'), 'open settings hear of it');
+  // … and in the last moment before the game closed
+  fs.writeFileSync(told, JSON.stringify({ at: at + 10, on: true }));
+  child().emit('exit', 0, null);
+  await s.afterSessions();
+  assert.deepEqual(s.settings.get().borderless, { at: at + 10, on: true });
+});

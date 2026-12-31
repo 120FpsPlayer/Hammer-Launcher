@@ -474,7 +474,7 @@
       icon: 'monitor',
       title: 'Gra',
       words: 'okno gry game',
-      rows: [['Wygląd menu w grze', 'customowy klasyczny hud ekran serwery ustawienia esc vanilla menu'], ['Rozdzielczość okna', 'rozmiar szerokosc wysokosc'], ['Pełny ekran', 'fullscreen'], ['Po uruchomieniu gry', 'ukryj zasobnik minimalizuj'], ['Zamknij launcher po wyjściu z gry'], ['Wersje snapshot', 'testowe wersje'], ['Muzyka w grze', 'spotify youtube piosenka tekst karaoke co teraz gra'], ['Serwer specjalny na liście', 'partner serwery multiplayer lista'], ['Status w Discordzie', 'rich presence rpc'], ['Tryb laptopa', 'bateria laptop'], ['Moc trybu laptopa', 'bateria oszczedzanie'], ['Podsumowanie po grze', 'sesja czas gry']],
+      rows: [['Wygląd menu w grze', 'customowy klasyczny hud ekran serwery ustawienia esc vanilla menu'], ['Rozdzielczość okna', 'rozmiar szerokosc wysokosc'], ['Pełny ekran', 'fullscreen'], ['Pełny ekran bez ramki', 'borderless okno czat live stream obs alt tab windowed'], ['Po uruchomieniu gry', 'ukryj zasobnik minimalizuj'], ['Zamknij launcher po wyjściu z gry'], ['Wersje snapshot', 'testowe wersje'], ['Muzyka w grze', 'spotify youtube piosenka tekst karaoke co teraz gra'], ['Serwer specjalny na liście', 'partner serwery multiplayer lista'], ['Status w Discordzie', 'rich presence rpc'], ['Tryb laptopa', 'bateria laptop'], ['Moc trybu laptopa', 'bateria oszczedzanie'], ['Podsumowanie po grze', 'sesja czas gry']],
     },
     { id: 'clips', icon: 'video', title: 'Klipy z gry', words: 'klip film wideo nagrywanie replay clip f8 tiktok', rows: [['Nagrywaj klipy', 'klip film wideo replay f8 dlugosc jakosc 1080p 720p dzwiek discord']] },
     { id: 'java', icon: 'java', title: 'Java i pamięć', words: 'ram jvm', rows: [['Domyślna pamięć RAM', 'ram pamiec'], ['Domyślne flagi Javy', 'g1gc zgc jvm'], ['Własne argumenty Javy', 'jvm args'], ['Własna Java', 'sciezka java path']] },
@@ -552,13 +552,20 @@
     const jvmArgs = h('textarea.input', { rows: 2, value: s().customJvmArgs ?? '', placeholder: 'np. -XX:+UseLargePages', onchange: (e) => set({ customJvmArgs: e.target.value }) });
 
     const menus = gameMenus();
+    // (switched on, the second one brings the first along – and both follow a change made in the game)
+    const [full, bare] = [HS.toggle(res.fullscreen), HS.toggle(s().borderless?.on)];
+    const drawWindow = () => {
+      full.querySelector('input').checked = Boolean(s().resolution?.fullscreen);
+      bare.querySelector('input').checked = Boolean(s().borderless?.on);
+    };
     const clips = HS.clipsUi.card(row);
     const gameCard = h(
       'section.card',
       h('div.card-head', icon('monitor'), h('h2', 'Gra')),
       menus.el,
       row('Rozdzielczość okna', 'Rozmiar okna gry przy starcie.', h('div.row', w, h('span.dim', '×'), hh)),
-      row('Pełny ekran', 'Uruchamiaj grę od razu na pełnym ekranie.', HS.saved(HS.toggle(res.fullscreen), (v) => set({ resolution: { ...s().resolution, fullscreen: v } }))),
+      row('Pełny ekran', 'Uruchamiaj grę od razu na pełnym ekranie.', HS.saved(full, (v) => set({ resolution: { ...s().resolution, fullscreen: v } }))),
+      row('Pełny ekran bez ramki', 'Gra dalej zajmuje cały ekran, ale okienka „zawsze na wierzchu” – na przykład czat z live’a – zostają nad nią, a Alt+Tab działa od razu. Działa z Hammer Client, to samo zmienisz w grze.', HS.saved(bare, (v) => set({ borderless: { on: v }, ...(v && { resolution: { ...s().resolution, fullscreen: true } }) }))),
       row('Po uruchomieniu gry', 'Ukryty launcher czeka w zasobniku obok zegara i wraca po wyjściu z gry.', HS.saved(HS.select([{ value: 'hide', label: 'Ukryj do zasobnika' }, { value: 'minimize', label: 'Zminimalizuj' }, { value: 'keep', label: 'Zostaw otwarty' }], s().afterLaunch), (v) => set({ afterLaunch: v }))),
       row('Zamknij launcher po wyjściu z gry', 'Gdy wyjdziesz z gry, launcher zamknie się sam – nie zostanie w tle.', HS.saved(HS.toggle(s().closeOnExit), (v) => set({ closeOnExit: v }))),
       row('Wersje snapshot', 'Pokazuj testowe wersje Minecrafta przy tworzeniu instancji.', HS.saved(HS.toggle(s().showSnapshots), (v) => set({ showSnapshots: v }))),
@@ -699,7 +706,7 @@
     showRam();
     let season = state.feed?.season ?? null;
     const seasonChanged = (feed) => feed?.season !== season && ((season = feed?.season ?? null), look.draw()); // the „Motyw świąteczny” row comes and goes with the shop's switch
-    const offs = [bus.on('accounts', acc.draw), bus.calm('game', disk.draw), bus.calm('feed', seasonChanged), bus.on('settings', sound.draw), bus.calm('settings', () => menus.el.isConnected && menus.draw())];
+    const offs = [bus.on('accounts', acc.draw), bus.calm('game', disk.draw), bus.calm('feed', seasonChanged), bus.on('settings', sound.draw), bus.on('settings', drawWindow), bus.calm('settings', () => menus.el.isConnected && menus.draw())];
     return () => {
       alive = false;
       live = null;

@@ -25,6 +25,7 @@ const { isLegacy } = require('./legacyfabric');
 const { cleanEffects } = require('./gameeffects');
 const { cleanAt } = require('./gamelook');
 const { menusOf } = require('./gamemenus');
+const { windowOf } = require('./gamewindow');
 
 const INDEX = 'versions.json';
 const FILE = 'hammer-client.jar';
@@ -166,7 +167,7 @@ function supports(instance, client = NONE) {
  *   options: { id, set: { maxFps, renderDistance, … } } – only in a file written again for a running game: the
  *         game's own video options to set now (Hammer Client 2.8.1, „Tryb laptopa” – see orderOf below).
  */
-function launcherFile({ links = {}, plus = null, cape = '', capeDesign = '', api = '', cosmetics = null, season = null, unlocked = null, plusSet = null, options = null, graphics = null, turbo = false, cardInside = false, effects = null, friends = false, forge = null, itemsAt = null, menus = null } = {}) {
+function launcherFile({ links = {}, plus = null, cape = '', capeDesign = '', api = '', cosmetics = null, season = null, unlocked = null, plusSet = null, options = null, graphics = null, turbo = false, cardInside = false, effects = null, friends = false, forge = null, itemsAt = null, menus = null, borderless = null } = {}) {
   const https = (u) => (typeof u === 'string' && u.startsWith('https://') ? u : '');
   const active = Boolean(plus?.active);
   const until = active && Number.isInteger(plus.until) && plus.until > 0 ? plus.until : 0;
@@ -182,6 +183,7 @@ function launcherFile({ links = {}, plus = null, cape = '', capeDesign = '', api
     ...lookOf(cosmetics),
     ...forgeOf(forge),
     ...(Object.keys(cleanAt(itemsAt)).length && { itemsAt: cleanAt(itemsAt) }), // up to which pick of an item skin made in the game the launcher knows (gamelook.js)
+    ...windowOf(borderless), // „Pełny ekran bez ramki” (gamewindow.js)
     ...menusOf(menus), // „Menu w grze”: the look of the game's menus (gamemenus.js)
     ...(season === 'christmas' && { season: 'christmas' }),
     ...unlockedOf(unlocked),
@@ -271,7 +273,7 @@ function lookOf(look) {
  * client: the result of loadHammerClient(). links, plus, cape and api go into config/hammerclient-launcher.json
  * (see launcherFile above).
  */
-async function syncHammerClient({ instance, client = NONE, content, links = {}, plus = null, cape = '', capeDesign = '', api = '', cosmetics = null, season = null, unlocked = null, plusSet = null, graphics = null, turbo = false, cardInside = false, effects = null, friends = false, forge = null, itemsAt = null, menus = null }) {
+async function syncHammerClient({ instance, client = NONE, content, links = {}, plus = null, cape = '', capeDesign = '', api = '', cosmetics = null, season = null, unlocked = null, plusSet = null, graphics = null, turbo = false, cardInside = false, effects = null, friends = false, forge = null, itemsAt = null, menus = null, borderless = null }) {
   const mods = path.join(instance.dir, 'mods');
   const target = path.join(mods, FILE);
   const supported = supports(instance, client);
@@ -312,7 +314,7 @@ async function syncHammerClient({ instance, client = NONE, content, links = {}, 
   const file = path.join(configDir, 'hammerclient-launcher.json');
   try {
     fs.mkdirSync(configDir, { recursive: true });
-    fs.writeFileSync(file, JSON.stringify(launcherFile({ links, plus, cape, capeDesign, api, cosmetics, season, unlocked, plusSet, graphics, turbo, cardInside, effects, friends, forge, itemsAt, menus }), null, 2));
+    fs.writeFileSync(file, JSON.stringify(launcherFile({ links, plus, cape, capeDesign, api, cosmetics, season, unlocked, plusSet, graphics, turbo, cardInside, effects, friends, forge, itemsAt, menus, borderless }), null, 2));
   } catch (err) {
     try {
       fs.rmSync(file, { force: true });

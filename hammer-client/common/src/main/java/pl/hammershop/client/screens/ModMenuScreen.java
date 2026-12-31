@@ -952,6 +952,15 @@ public class ModMenuScreen extends UiScreen {
             y = section(d, Hammer.t("settings.menus"), x, y);
             y = menuStyles(ui, x, y, w) + 6;
         }
+        if (pl.hammershop.client.core.WindowFrame.offered()) {
+            y = section(d, Hammer.t("settings.window"), x, y);
+            y = toggleRow(ui, "borderless", Hammer.t("settings.borderless"), pl.hammershop.client.core.WindowFrame.shown(), x, y, w, rowH, pl.hammershop.client.core.WindowFrame::pick);
+            for (String line : d.wrap(Hammer.t("settings.borderless.sub"), w - 8, 8, Font.MEDIUM, 3)) {
+                d.text(line, x + 4, y, 8, Theme.MUTED, Font.MEDIUM);
+                y += 11;
+            }
+            y += 8;
+        }
         y = section(d, Hammer.t("settings.look"), x, y);
         accentRow(ui, x, y, w, rowH);
         y += rowH;

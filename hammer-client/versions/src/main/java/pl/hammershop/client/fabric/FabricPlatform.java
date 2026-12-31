@@ -429,6 +429,7 @@ public final class FabricPlatform implements Platform, Game {
             open.run();
         }
         OwnScreens.tick();
+        firstFrame();
         if (!ok()) return;
         ticks++;
         ClassWarmup.tick(mc().level != null);
@@ -2421,6 +2422,53 @@ public final class FabricPlatform implements Platform, Game {
         //#else
         return feature != Feature.OUTLINE_WIDTH;
         //#endif
+    }
+
+    // ───────────── „Pełny ekran bez ramki” ─────────────
+
+    private static boolean windowSeen;
+
+    @Override
+    public boolean borderless() {
+        //#if MC >= 26.1
+        return !mc().options.exclusiveFullscreen().get(); // the game's full screen is one without a frame unless this is on
+        //#else
+        return Hammer.config().borderless;
+        //#endif
+    }
+
+    @Override
+    public void borderless(boolean on, boolean byHand) {
+        Minecraft mc = mc();
+        if (mc.getWindow() == null || mc.options == null) return;
+        frame(on, byHand);
+        //#if MC >= 1.19
+        if (on && !mc.options.fullscreen().get()) mc.options.fullscreen().set(true);
+        //#else
+        if (on && !mc.getWindow().isFullscreen()) {
+            mc.getWindow().toggleFullScreen();
+            mc.options.fullscreen = mc.getWindow().isFullscreen();
+        }
+        //#endif
+        mc.options.save();
+    }
+
+    private static void frame(boolean on, boolean byHand) {
+        Minecraft mc = mc();
+        //#if MC >= 26.1
+        // switched off in the launcher the game's own option stays as the player has it
+        if ((on || byHand) && mc.options.exclusiveFullscreen().get() == on) mc.options.exclusiveFullscreen().set(!on);
+        //#else
+        BorderlessWindow window = (BorderlessWindow) (Object) mc.getWindow();
+        if (window.hammer$bare() != BorderlessWindow.wanted()) window.hammer$again();
+        //#endif
+    }
+
+    /** Once, when the game runs: a window made before our settings were read. */
+    private static void firstFrame() {
+        if (windowSeen || Hammer.config() == null || mc().getWindow() == null) return;
+        windowSeen = true;
+        if (Hammer.config().borderless) frame(true, false);
     }
 
     @Override

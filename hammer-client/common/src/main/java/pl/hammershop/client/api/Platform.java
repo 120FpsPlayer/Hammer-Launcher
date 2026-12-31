@@ -496,6 +496,18 @@ public interface Platform {
         return null;
     }
 
+    /** Full screen has no frame ({@link pl.hammershop.client.core.WindowFrame}) – where the game has an option for it: what that says. */
+    default boolean borderless() {
+        return pl.hammershop.client.Hammer.config().borderless;
+    }
+
+    /**
+     * „Pełny ekran bez ramki” was switched: a game that fills the screen changes at once, and switched on it fills the screen. `byHand`: here, by
+     * the player (not by the launcher).
+     */
+    default void borderless(boolean on, boolean byHand) {
+    }
+
     /** The game's server list for {@link pl.hammershop.client.screens.ServersScreen}; null where {@link Feature#SERVERS_SCREEN} is missing. */
     default Servers servers() {
         return null;
@@ -718,6 +730,8 @@ public interface Platform {
         LOADING_SCREENS,
         /** The game's messages, questions, buttons and menu backgrounds can be drawn in our look ({@code screens/DialogScreen}, {@code GameWidgets}). */
         GAME_SCREENS,
+        /** „Pełny ekran bez ramki”: full screen can be a window without a frame ({@link #borderless(boolean, boolean)}). */
+        BORDERLESS,
         /** „Powtórki”: figures can stand in the place of the real ones ({@link #replayStage}). */
         REPLAYS,
         /** „Hologram budowli”: ghosts of blocks can be drawn in the world ({@code core/Plans.World}). */

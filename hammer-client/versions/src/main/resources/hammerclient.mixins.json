@@ -78,6 +78,7 @@
     "GraphicsPresetMixin",
     "PingFailedMixin",
     "BlockLimitMixin",
+    "BorderlessMixin",
     "NameLiftMixin",
     "EmoteLightMixin",
     "NameShownAccessor",

@@ -145,6 +145,8 @@
     "Spam"
   ],
   "strings": {
+    "Pełny ekran bez ramki": "Borderless full screen",
+    "Gra dalej zajmuje cały ekran, ale okienka „zawsze na wierzchu” – na przykład czat z live’a – zostają nad nią, a Alt+Tab działa od razu. Działa z Hammer Client, to samo zmienisz w grze.": "The game still fills the screen, but windows that stay on top – a live chat, for example – are seen over it, and Alt+Tab works at once. Works with Hammer Client; you can change it in the game too.",
     "Wybierz teraz": "Use it now",
     "Na drogę": "For the road",
     "W drodze": "On the road",

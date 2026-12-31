@@ -11,6 +11,7 @@ const { idsOf } = require('./cosmetics');
 const { cleanEffects } = require('./gameeffects');
 const { cleanAt: cleanLookAt } = require('./gamelook');
 const { cleanMenus } = require('./gamemenus');
+const { cleanWindow } = require('./gamewindow');
 const { DEFAULTS: CLIP_DEFAULTS, cleanClips } = require('./clips');
 /** Dodatki na postać: the wings, hats and pets that exist (cosmetics.json). */
 const WINGS = idsOf('wings');
@@ -114,6 +115,7 @@ const DEFAULT_SETTINGS = Object.freeze({
   cosmeticHorse: '', // … and on the horse one rides
   // ── end of the wardrobe ──
   gameLookAt: {}, // { sword: ms, … } – up to which pick of an item skin made in the game (Kuźnia stylów) the launcher knows (gamelook.js)
+  borderless: null, // „Pełny ekran bez ramki”: { at, on } – the same switch as in the game's panel (gamewindow.js)
   gameMenus: null, // „Menu w grze”: { at, style: 'hammer' | 'classic' | 'own' } – the look of the game's menus, the same in its panel (gamemenus.js); null = never picked
   gameEffects: {}, // Efekty (Hammer Client 3.0.3): { killfx: { at, on, set }, … } – what one sees on one's own screen, the same in the game's panel (gameeffects.js)
   cloudAuto: false, // cloud copy: fetch at start, send after each game session
@@ -233,6 +235,7 @@ function sanitize(patch, base = DEFAULT_SETTINGS) {
   if (patch.gameEffects && typeof patch.gameEffects === 'object') out.gameEffects = cleanEffects(patch.gameEffects);
   if (patch.clips && typeof patch.clips === 'object') out.clips = cleanClips({ ...out.clips, ...patch.clips });
   if ('gameMenus' in patch) out.gameMenus = cleanMenus(patch.gameMenus);
+  if ('borderless' in patch) out.borderless = cleanWindow(patch.borderless);
   if (patch.gameLookAt && typeof patch.gameLookAt === 'object') out.gameLookAt = cleanLookAt(patch.gameLookAt);
   if ('cosmeticHalo' in patch) out.cosmeticHalo = Boolean(patch.cosmeticHalo);
   if (typeof patch.cosmeticHaloStyle === 'string' && (!patch.cosmeticHaloStyle || HALOS.has(patch.cosmeticHaloStyle))) out.cosmeticHaloStyle = patch.cosmeticHaloStyle;
