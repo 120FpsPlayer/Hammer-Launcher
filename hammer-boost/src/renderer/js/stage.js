@@ -85,7 +85,7 @@ HB.stage = (() => {
       const screen = innerWidth / innerHeight;
       const pic = 16 / 9;
       gl.uniform2f(u.s, screen > pic ? 1 : screen / pic, screen > pic ? pic / screen : 1);
-      gl.uniform2f(u.m, x * 0.021, y * 0.015);
+      gl.uniform2f(u.m, x * 0.012, y * 0.009);
       gl.uniform1f(u.k, mix * mix * (3 - 2 * mix));
       [...(from ?? to), ...to].forEach((t, i) => {
         gl.activeTexture(gl.TEXTURE0 + i);

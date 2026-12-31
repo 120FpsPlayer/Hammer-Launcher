@@ -253,6 +253,7 @@ body[data-page=start] #toasts{bottom:calc(var(--edge) + 116px)}
 .done .m div b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .done .m div span{color:var(--muted);font-weight:600;font-size:12px;white-space:nowrap}
 .dock .go{margin-left:auto;flex:none;min-width:220px;height:70px;font-size:26px}
+.dock .go:has(>svg.i):not(.running){font-size:20px}
 @media (max-width:1200px){.side{width:288px}.say{width:min(420px,calc(100% - 312px))}.pickgame{max-width:230px;gap:11px}.pickgame .tile{--s:52px}.pickgame b{font-size:16px}.dock .go{min-width:172px;height:62px;font-size:22px;padding:0 20px}.done .m div span{display:none}}
 @media (max-height:760px){.side .specs .low{display:none}}
 
