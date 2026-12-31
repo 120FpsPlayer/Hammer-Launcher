@@ -2,7 +2,7 @@
 
 /**
  * „Test FPS” on a real Windows: a little program that really draws (scripts/frames.cs, DirectX 11 on the processor) is measured by the very same code the app
- * uses – about 100 pictures a second with one stutter a second. When it fails, PresentMon is asked in other ways too and says what it saw.
+ * uses – 60 to 100 pictures a second with one stutter a second. When it fails, PresentMon is asked in other ways too and says what it saw.
  */
 
 const fs = require('node:fs');
@@ -26,13 +26,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const [a] = await doJobs([{ do: 'measure', exe: 'Klatki-Test.exe', delay: 1, seconds: 8 }], helperTools({ tool: TOOL }));
   console.log(JSON.stringify(a).slice(0, 700));
   const r = a.result;
-  const ok = r && r.avg > 60 && r.avg < 130 && r.seconds >= 6 && r.low1 < r.avg;
+  const ok = r && r.avg > 40 && r.avg < 110 && r.seconds >= 6 && r.low1 < r.avg && r.stutters >= 4;
   if (!ok) {
     const tries = {
       'jak w aplikacji': ['--process_name', 'Klatki-Test.exe', '--output_file', path.join(dir, '1.csv'), '--delay', '1', '--timed', '4', '--terminate_after_timed', '--no_console_stats', '--stop_existing_session'],
       'bez zwłoki': ['--process_name', 'Klatki-Test.exe', '--output_file', path.join(dir, '2.csv'), '--timed', '4', '--terminate_after_timed', '--no_console_stats', '--stop_existing_session'],
       'po numerze': ['--process_id', String(game.pid), '--output_file', path.join(dir, '3.csv'), '--timed', '4', '--terminate_after_timed', '--no_console_stats', '--stop_existing_session'],
       wszystko: ['--output_stdout', '--timed', '4', '--terminate_after_timed', '--stop_existing_session'],
+      'bez ekranu': ['--output_stdout', '--no_track_display', '--no_track_input', '--timed', '4', '--terminate_after_timed', '--stop_existing_session'],
       'bez GPU i ekranu': ['--output_stdout', '--no_track_gpu', '--no_track_display', '--no_track_input', '--timed', '4', '--terminate_after_timed', '--stop_existing_session'],
     };
     for (const [name, args] of Object.entries(tries)) {

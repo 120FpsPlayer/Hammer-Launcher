@@ -1,4 +1,4 @@
-// A little „game” for the check on Windows: a window that shows a picture about 100 times a second through DirectX 11 (drawn by the processor – there
+// A little „game” for the check on Windows: a window that shows a picture 60 to 100 times a second through DirectX 11 (drawn by the processor – there
 // is no graphics card on GitHub's computers), so „Test FPS” has real frames to count. Compiled by scripts/check-windows.js with Windows' own csc.exe.
 using System;
 using System.Diagnostics;
@@ -26,8 +26,7 @@ static class Frames {
     var t = Stopwatch.StartNew(); int n = 0; int seconds = int.Parse(a[0]);
     while (t.Elapsed.TotalSeconds < seconds) {
       present(swap, 0, 0); n++; Application.DoEvents();
-      while (t.Elapsed.TotalMilliseconds < n * 10) Thread.Sleep(1);
-      if (n % 100 == 0) Thread.Sleep(50); // a stutter once a second
+      Thread.Sleep(n % 80 == 0 ? 60 : 10); // a stutter about once a second
     }
     Console.WriteLine(n + " klatek w " + seconds + " s");
     return 0;

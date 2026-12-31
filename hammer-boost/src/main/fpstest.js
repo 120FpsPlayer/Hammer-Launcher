@@ -68,17 +68,19 @@ function createMeasure({ tool, run, tmp = path.join(process.env.SystemRoot || 'C
     const dir = path.join(tmp, `hammer-boost-${randomBytes(8).toString('hex')}`);
     fs.mkdirSync(dir);
     const file = path.join(dir, 'PresentMon.exe');
-    const csv = path.join(dir, 'frames.csv');
     try {
       fs.copyFileSync(tool, file);
       if (createHash('sha256').update(fs.readFileSync(file)).digest('hex') !== PRESENTMON.sha256) throw new Error('Program do pomiaru jest uszkodzony. Zainstaluj aplikację ponownie.');
-      const r = await run(file, ['--process_name', exe, '--output_file', csv, '--delay', String(delay), '--timed', String(seconds), '--terminate_after_timed', '--no_console_stats', '--stop_existing_session', '--session_name', 'HammerBoost'], { full: true, timeout: (delay + seconds + 30) * 1000 });
-      const names = fs.readdirSync(dir).filter((f) => /\.csv$/i.test(f));
-      if (!names.length) throw new Error(r.code === 0 ? 'Gra nie narysowała ani jednej klatki.' : `Pomiar się nie udał (${(r.err || r.out).trim().split(/\r?\n/)[0]?.slice(0, 160) || r.code}).`);
-      const data = parse(fs.readFileSync(path.join(dir, names[0]), 'utf8'));
-      const result = judge(data);
-      if (!result) throw new Error('Za mało klatek. Wróć do gry w ciągu 10 sekund i nie minimalizuj jej podczas pomiaru.');
-      return { result };
+      // Two at the same time: the full one also follows the graphics card and the screen (what limits the game?) – and says nothing at all where a
+      // driver or a virtual screen keeps quiet about them. The plain one only counts the pictures and always knows.
+      const one = (name, more) => run(file, ['--process_name', exe, '--output_file', path.join(dir, `${name}.csv`), '--delay', String(delay), '--timed', String(seconds), '--terminate_after_timed', '--no_console_stats', '--stop_existing_session', '--session_name', `HammerBoost-${name}`, ...more], { full: true, timeout: (delay + seconds + 30) * 1000 });
+      const answers = await Promise.all([one('full', ['--no_track_input']), one('plain', ['--no_track_gpu', '--no_track_display', '--no_track_input'])]);
+      const data = ['full', 'plain'].map((n) => (fs.existsSync(path.join(dir, `${n}.csv`)) ? parse(fs.readFileSync(path.join(dir, `${n}.csv`), 'utf8')) : { frames: [], gpu: [] }));
+      const result = judge(data[0].frames.length >= data[1].frames.length * 0.8 ? data[0] : data[1]) ?? judge(data[1]);
+      if (result) return { result };
+      const bad = answers.find((r) => r.code !== 0);
+      if (bad && !data[1].frames.length) throw new Error(`Pomiar się nie udał (${(bad.err || bad.out).trim().split(/\r?\n/)[0]?.slice(0, 160) || bad.code}).`);
+      throw new Error(data[1].frames.length ? 'Za mało klatek. Wróć do gry w ciągu 10 sekund i nie minimalizuj jej podczas pomiaru.' : 'Gra nie narysowała ani jednej klatki.');
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }

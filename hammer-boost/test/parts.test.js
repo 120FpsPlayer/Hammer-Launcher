@@ -251,3 +251,35 @@ test('klatki: PresentMon 1.x i 2.x, średnia, najgorszy 1%, co ogranicza', () =>
   assert.equal(fps.judge(fps.parse('')), null);
   assert.equal(fps.judge(fps.parse('a,b\n1,2')), null);
 });
+
+test('pomiar: sprawdzona kopia programu, prosty pomiar ratuje pełny, po sobie sprząta', async () => {
+  const d = tmp();
+  const tool = put(path.join(d, 'PresentMon.exe'), 'program');
+  const sha = require('node:crypto').createHash('sha256').update('program').digest('hex');
+  const keep = fps.PRESENTMON.sha256;
+  const csv = (n) => `Application,SwapChainAddress,MsBetweenPresents,MsGPUBusy\n${Array.from({ length: n }, () => 'g.exe,0x1,8,7.9').join('\n')}`;
+  let full = 0;
+  const ran = [];
+  const run = async (f, a) => {
+    ran.push(a);
+    const out = a[a.indexOf('--output_file') + 1];
+    const n = out.endsWith('full.csv') ? full : 500;
+    if (n) fs.writeFileSync(out, csv(n));
+    return { code: 0, out: '', err: '' };
+  };
+  const work = path.join(d, 'Temp');
+  fs.mkdirSync(work);
+  const measure = fps.createMeasure({ tool, run, tmp: work });
+  await assert.rejects(measure({ exe: 'g.exe', delay: 0, seconds: 5 }), /uszkodzony/);
+  assert.equal(ran.length, 0, 'zły plik nigdy nie rusza');
+  fps.PRESENTMON.sha256 = sha;
+  try {
+    assert.equal((await measure({ exe: 'g.exe', delay: 0, seconds: 5 })).result.avg, 125);
+    full = 500;
+    assert.equal((await measure({ exe: 'g.exe', delay: 0, seconds: 5 })).result.limit, 'gpu');
+    assert.notEqual(ran[0][ran[0].indexOf('--session_name') + 1], ran[1][ran[1].indexOf('--session_name') + 1]);
+  } finally {
+    fps.PRESENTMON.sha256 = keep;
+  }
+  assert.deepEqual(fs.readdirSync(work), []);
+});
