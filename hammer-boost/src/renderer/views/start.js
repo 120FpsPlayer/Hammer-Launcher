@@ -75,7 +75,8 @@ HB.pages.start = (root) => {
     const go = state.session ? el('button.btn.running.big.go', { onclick: () => HB.go('games', { id: state.session.id }) }, icon('games'), 'W grze')
       : busy || (loading && !state.failed) ? el('button.btn.hot.big.go', { disabled: true }, el('i.spin'), busy ? 'Startuję' : 'Sprawdzam')
         : left > 0 ? el('button.btn.hot.big.go', { onclick: boost }, line('bolt'), 'BOOST')
-          : el('button.btn.hot.big.go', { onclick: play }, line('play'), 'GRAJ');
+          : g ? el('button.btn.hot.big.go', { onclick: play }, line('play'), 'GRAJ')
+            : el('button.btn.hot.big.go', { onclick: () => HB.go('games') }, icon('plus'), 'Dodaj grę');
     return [
       g ? el('button.pickgame', { onclick: chooser, 'aria-label': `Gra: ${g.name}. Wybierz inną` }, HB.tile(g), el('span', el('b', el('span', g.name), icon('down')), el('small', played ? `Zagrane: ${time(played.seconds)}` : 'Jeszcze bez Boosta')))
         : el('button.pickgame', { onclick: () => HB.go('games') }, el('span.tile', icon('plus')), el('span', el('b', el('span', 'Dodaj grę')), el('small', loading ? 'Szukam gier…' : 'Nie znalazłem żadnej'))),

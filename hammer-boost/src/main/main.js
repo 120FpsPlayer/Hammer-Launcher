@@ -143,7 +143,7 @@ function start() {
       }
     });
     if (process.platform === 'win32') {
-      tray = new Tray(nativeImage.createFromPath(ICON).resize({ width: 32, height: 32 }));
+      tray = new Tray(path.join(PAGES, 'assets', 'tray.ico'));
       tray.setToolTip('Hammer Boost');
       tray.setContextMenu(Menu.buildFromTemplate([{ label: 'Otwórz Hammer Boost', click: show }, { type: 'separator' }, { label: 'Zakończ', click: () => ((quitting = true), app.quit()) }]));
       tray.on('click', show);

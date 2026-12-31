@@ -26,9 +26,9 @@ def backgrounds():
         far = 1 - np.asarray(Image.open(f[:-4] + '-depth.png').convert('L').resize((w, h), Image.BILINEAR), np.float32)[..., None] / 255
         a = a + (np.array([.86, .40, .20]) - a) * np.clip((far - .35) / .6, 0, 1) * (far < .97) * .30  # the air between us and the far hills
         a = a + rng.normal(0, .006, (h, w, 1))  # a little grain: no stripes in the dark
-        Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8)).save(os.path.join(TO, 'bg', n + '.webp'), quality=84, method=6)
-        d = Image.open(os.path.join(OUT, f'bg-{n}-depth.png')).convert('L').resize((480, 270), Image.LANCZOS).filter(ImageFilter.MaxFilter(3)).filter(ImageFilter.GaussianBlur(3))
-        d.save(os.path.join(TO, 'bg', n + '-depth.webp'), quality=90, method=6); print('bg', n)
+        Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8)).save(os.path.join(TO, 'bg', n + '.webp'), quality=92, method=6)
+        d = Image.open(os.path.join(OUT, f'bg-{n}-depth.png')).convert('L').resize((480, 270), Image.LANCZOS).filter(ImageFilter.MaxFilter(11)).filter(ImageFilter.GaussianBlur(11))  # soft: a thin mast must not bend
+        d.save(os.path.join(TO, 'bg', n + '-depth.webp'), lossless=True, method=6); print('bg', n)
 
 
 if __name__ == '__main__':

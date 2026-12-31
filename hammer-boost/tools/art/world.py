@@ -163,9 +163,9 @@ def start(lit=False):
     world((.6, 3, 3.4), [(-7.4, 6.5, 1.35), (-10.6, 10, 1.7), (7.6, 9.5, 1.5), (11.5, 14, 1.9), (-5.2, 12.5, 1.1), (5.2, 15, 1.2)], lamps=[(-3.1, .6), (4.3, .9), (-5.8, 4.2), (6.2, 5.2)], stones=[(-.3 + math.sin(k * .7) * .35, -9 + k * 1.15) for k in range(9)], **far())
     pad((.6, 3)); lift = 1.75 if lit else .62
     rocket(.6, 3, lift + .35, lit)
-    for k in range(9):  # the tower beside it
+    for dx in (-.24, .24): cyl(.05, 5.3, (3.0 + dx, 3.6, 3.0), rust(), 'mast', 'Z', 24, .01)  # the tower beside it
+    for k in range(9):
         z = .7 + k * .56
-        for dx in (-.24, .24): cyl(.045, .6, (3.0 + dx, 3.6, z), rust(), 'mast', 'Z', 16, .01)
         b = cyl(.03, .7, (3.0, 3.6, z), cream(), 'brace', 'X', 12, .005); b.rotation_euler = (0, math.radians(90 + (38 if k % 2 else -38)), 0)
     if not lit:
         for z in (2.6, 4.1): cyl(.06, 1.35, (2.2, 3.4, z), cream(), 'arm', 'X', 16, .02)
