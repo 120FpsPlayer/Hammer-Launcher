@@ -8,20 +8,23 @@
 </head>
 <body>
 <canvas id="stage" aria-hidden="true"></canvas>
+<canvas id="embers" aria-hidden="true"></canvas>
 <div id="shade" aria-hidden="true"></div>
 <header id="bar">
-  <div class="brand"><img src="assets/icon.png" alt="" width="26" height="26"><b>Hammer</b><span>Boost</span><em>test</em></div>
-  <div id="status" class="status" role="status"></div>
+  <div class="brand"><img src="assets/mark.png" alt=""><span>Hammer Boost</span><span class="beta">test</span><span class="credit"><em>by HammerShop</em><i></i><span>developed by <strong>120FpsPlayer</strong></span></span></div>
+  <div class="tb-right">
+    <div id="status" class="pill glass" role="status"></div>
+    <button id="w-sound" class="round glass" aria-label="Dźwięki"></button>
+  </div>
   <div class="win"><button id="w-min" aria-label="Minimalizuj"></button><button id="w-max" aria-label="Powiększ"></button><button id="w-close" aria-label="Zamknij"></button></div>
 </header>
-<nav id="rail" aria-label="Menu"></nav>
+<nav id="rail" class="glass" aria-label="Menu"></nav>
 <main id="view" tabindex="-1"></main>
 <div id="toasts" role="status" aria-live="polite"></div>
 <div id="layer"></div>
-<script src="assets/core/core.js"></script>
+<script src="js/icons.js"></script>
 <script src="js/core.js"></script>
 <script src="js/stage.js"></script>
-<script src="js/turbine.js"></script>
 <script src="js/boost.js"></script>
 <script src="views/start.js"></script>
 <script src="views/games.js"></script>

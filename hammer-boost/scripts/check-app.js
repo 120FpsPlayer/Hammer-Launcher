@@ -55,7 +55,7 @@ const ok = (name, cond, more = '') => {
   const reg = createRegistry();
   const dvr = () => reg.get('HKCU\\System\\GameConfigStore', 'GameDVR_Enabled');
   const before = await dvr();
-  await page.click('.say .btn.hot');
+  await page.click('.dock .go');
   await page.waitForSelector('.sheet .foot .btn.hot');
   await sleep(500);
   await page.screenshot({ path: path.join(OUT, '2-lista.png') });

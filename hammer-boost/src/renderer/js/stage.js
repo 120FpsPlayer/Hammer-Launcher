@@ -1,7 +1,7 @@
 'use strict';
 
-/* The picture behind the page. It has a map of how far everything is, so it turns a little with the mouse, like a real thing behind glass.
-   Draws only while something moves: a still mouse costs nothing. */
+/* The scene behind the page (tools/art/world.py). It has a map of how far everything is, so it turns a little with the mouse; over it a few embers, as in
+   Hammer Launcher. The scene is drawn only while something moves; the embers about 20 times a second, and only on Start. */
 HB.stage = (() => {
   const canvas = document.getElementById('stage');
   const gl = canvas.getContext('webgl', { alpha: false, antialias: false, powerPreference: 'low-power' });
@@ -93,7 +93,6 @@ HB.stage = (() => {
       });
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
-    HB.bus.emit('look', { x, y });
     if (mix < 1 || Math.abs(mx - x) > 0.002 || Math.abs(my - y) > 0.002) wake();
     else last = 0;
   }
@@ -110,14 +109,68 @@ HB.stage = (() => {
     mx = my = 0;
     wake();
   });
-  size();
+  /* the embers: soft warm specks that rise and burn out */
+  const air = document.getElementById('embers');
+  const pen = air.getContext('2d');
+  const speck = document.createElement('canvas');
+  speck.width = speck.height = 32;
+  {
+    const c = speck.getContext('2d');
+    const g = c.createRadialGradient(16, 16, 0, 16, 16, 16);
+    [[0, 'rgba(255,244,214,1)'], [0.16, 'rgba(255,150,58,.95)'], [0.45, 'rgba(255,150,58,.26)'], [1, 'rgba(255,150,58,0)']].forEach(([a, b]) => g.addColorStop(a, b));
+    c.fillStyle = g;
+    c.fillRect(0, 0, 32, 32);
+  }
+  const born = (anywhere) => ({ x: Math.random() * innerWidth, y: anywhere ? Math.random() * innerHeight : innerHeight + 8, r: 2.4 + Math.random() * 5, vy: 7 + Math.random() * 20, sway: 3 + Math.random() * 9, t: Math.random() * 6.28, life: anywhere ? 0.3 + Math.random() * 0.7 : 1, fade: 1 / (12 + Math.random() * 16), a: 0.35 + Math.random() * 0.6 });
+  let parts = [];
+  let beat = 0;
+  let then = 0;
+  const quiet = () => hold || document.body.dataset.page !== 'start' || root.classList.contains('still') || matchMedia('(prefers-reduced-motion:reduce)').matches;
+  function glowing() {
+    if (quiet()) {
+      clearInterval(beat);
+      beat = 0;
+      pen.clearRect(0, 0, air.width, air.height);
+      return;
+    }
+    const now = performance.now();
+    const dt = Math.min(0.2, (now - then) / 1000);
+    then = now;
+    pen.clearRect(0, 0, air.width, air.height);
+    const fast = asked === 'start-go' ? 3.2 : 1;
+    parts = parts.map((p) => {
+      const q = { ...p, t: p.t + dt, y: p.y - p.vy * dt * fast, x: p.x + Math.sin(p.t) * p.sway * dt, life: p.life - p.fade * dt * fast };
+      return q.life <= 0 || q.y < -10 ? born(false) : q;
+    });
+    for (const p of parts) {
+      pen.globalAlpha = Math.max(0, p.a * Math.min(1, p.life * 3) * (0.78 + 0.22 * Math.sin(p.t * 3)));
+      pen.drawImage(speck, p.x - p.r * 2, p.y - p.r * 2, p.r * 4, p.r * 4);
+    }
+  }
+  function light() {
+    if (quiet()) return glowing();
+    if (air.width !== innerWidth || air.height !== innerHeight) {
+      air.width = innerWidth;
+      air.height = innerHeight;
+    }
+    const n = Math.min(56, Math.round((34 * innerWidth * innerHeight) / (1366 * 768)));
+    parts = Array.from({ length: n }, (_, i) => parts[i] ?? born(true));
+    if (!beat) {
+      then = performance.now();
+      beat = setInterval(glowing, 50);
+    }
+    return undefined;
+  }
   let asked = '';
+  addEventListener('resize', light);
+  size();
   return {
     async show(name) {
+      light();
       if (asked === name) return;
       asked = name;
       if (!gl) { // a computer without WebGL: the same picture, only still
-        canvas.style.background = `#0b0a0b url(assets/bg/${name}.webp) center/cover`;
+        canvas.style.background = `#1a0b10 url(assets/bg/${name}.webp) center/cover`;
         return;
       }
       try {
@@ -135,11 +188,13 @@ HB.stage = (() => {
     hold(on) {
       hold = on;
       if (!on) wake();
+      light();
     },
     held: () => hold,
     calm() {
       mx = my = 0;
       wake();
+      light();
     },
   };
 })();

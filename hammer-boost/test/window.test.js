@@ -43,7 +43,7 @@ screen('BOOST: lista, odznaczenie jednego, włączenie, gotowe', undefined, asyn
   const n = await page.evaluate(() => window.HB.todo().length);
   assert.ok(n >= 5);
   assert.match(await text(page, '.say h1'), new RegExp(`${n}\\s+ustawie`));
-  await page.click('.say .btn.hot');
+  await page.click('.dock .go');
   await page.click('.sheet .tick >> nth=1');
   assert.match(await text(page, '.sheet .foot .hot'), new RegExp(`Włącz ${n - 1} `));
   await page.click('.sheet .foot .hot');
@@ -51,15 +51,20 @@ screen('BOOST: lista, odznaczenie jednego, włączenie, gotowe', undefined, asyn
   const [asked] = await calls(page, 'apply');
   assert.equal(asked.ids.length, n - 1);
   await page.waitForFunction(() => /1\s+ustawienie czeka/.test(document.querySelector('.say h1').innerText));
-  await page.click('.say .btn.hot');
+  await page.click('.dock .go:not(:disabled)');
   await page.keyboard.press('Escape');
   assert.equal(await page.locator('.sheet').count(), 0);
   assert.equal((await calls(page, 'apply')).length, 1, 'Esc niczego nie włącza');
 });
 
-screen('BOOST klika się też w samą turbinę', undefined, async (page) => {
-  await page.click('.core button');
-  assert.equal(await page.locator('.sheet').count(), 1);
+screen('wybór gry w doku: menu, Esc, druga gra zostaje', undefined, async (page) => {
+  await page.click('.pickgame');
+  assert.ok((await page.locator('.menu button').count()) >= 7);
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('.menu').count(), 0);
+  await page.click('.pickgame');
+  await page.click('.menu button:has-text("VALORANT")');
+  assert.match(await text(page, '.pickgame'), /VALORANT/);
 });
 
 test('pierwszy raz: sprawdzanie, dopóki nic nie wiadomo', async (t) => {
@@ -77,14 +82,13 @@ test('Windows nie odpowiedział: widać to i można spróbować jeszcze raz', as
   if (!browser) return t.skip('brak Chromium');
   const { page } = await open(browser, server.url, quick((d) => Object.assign(d, { fresh: true, lookFails: 1 })));
   await page.click('.say .btn:has-text("Spróbuj ponownie")');
-  await page.waitForSelector('.say .btn:has-text("BOOST")');
+  await page.waitForSelector('.dock .go:has-text("BOOST")');
   await page.close();
   return undefined;
 });
 
 screen('wszystko włączone: Graj uruchamia ostatnią grę', (d) => d.tweaks.forEach((t) => t.advised && (t.on = true)), async (page) => {
-  await page.waitForSelector('.say .btn.hot');
-  await page.click('.say .btn.hot');
+  await page.click('.dock .go:has-text("GRAJ")');
   assert.deepEqual(await calls(page, 'play'), [{ id: 'fortnite' }]);
 });
 
@@ -195,12 +199,13 @@ for (const [w, h] of [[1040, 660], [1320, 840], [1829, 983]]) {
       const r = await page.evaluate(() => {
         const v = document.getElementById('view');
         const rail = document.getElementById('rail');
-        const cut = [...v.querySelectorAll('.btn,h1,h2')].filter((n) => n.offsetParent && n.scrollWidth > n.clientWidth + 1 && getComputedStyle(n).display !== 'inline').map((n) => n.textContent.slice(0, 40));
+        const cut = [...v.querySelectorAll('.btn,h1,h2,.dock .n b')].filter((n) => n.offsetParent && n.scrollWidth > n.clientWidth + 1 && getComputedStyle(n).display !== 'inline').map((n) => n.textContent.slice(0, 40));
         const box = v.getBoundingClientRect();
-        const finds = v.querySelector('.finds')?.getBoundingClientRect().top ?? box.bottom;
-        for (const n of v.querySelectorAll('.side .panel,.say,.core .cap')) {
+        const foot = v.querySelector('.dock')?.getBoundingClientRect().top ?? box.bottom;
+        const right = v.querySelector('.side')?.getBoundingClientRect().left ?? innerWidth;
+        for (const n of v.querySelectorAll('.side .panel,.say,.say h1')) {
           const b = n.getBoundingClientRect();
-          if (b.height && (b.top < box.top - 1 || b.bottom > finds + 1 || b.right > innerWidth + 1)) cut.push(`${n.className}: ${Math.round(b.top)}–${Math.round(b.bottom)}`);
+          if (b.height && (b.top < box.top - 1 || b.bottom > foot + 1 || b.right > (n.closest('.side') ? innerWidth : right) + 1)) cut.push(`${n.className}: ${Math.round(b.top)}–${Math.round(b.bottom)}`);
         }
         return { wide: v.scrollWidth - v.clientWidth, rail: rail.scrollHeight - rail.clientHeight, cut, start: document.body.dataset.page === 'start' ? v.scrollHeight - v.clientHeight : 0 };
       });

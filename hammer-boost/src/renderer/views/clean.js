@@ -7,7 +7,7 @@ HB.pages.clean = (root, input) => {
   const TABS = [['startup', 'Start z Windowsem'], ['programs', 'Działa teraz'], ['files', 'Zbędne pliki']];
   const tabs = el('div.tabs', { role: 'tablist' });
   const body = el('section.panel');
-  root.append(el('header.head', el('div', el('h1', 'Porządki'), el('p', 'Mniej programów w tle to więcej procesora i pamięci dla gry.'))), tabs, body);
+  root.append(HB.head('clean', 'Porządki', 'Mniej programów w tle to więcej procesora i pamięci dla gry.'), tabs, body);
   let turn = 0;
   let alive = () => true; // is the tab that drew this still the open one?
   const load = (what, job) => {
