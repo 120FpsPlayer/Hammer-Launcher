@@ -82,11 +82,30 @@ const quiet = (page, selector) =>
     }
   }, selector);
 
+/**
+ * The middle of a button for the bare mouse: in the middle of the page, standing still and really the thing under the mouse there.
+ * (page.mouse does not look: a button that had come to lie under the top bar was pressed through it, and nothing happened.)
+ */
+async function aim(page, locator) {
+  const el = await locator.first().elementHandle();
+  for (let i = 0, last = null; i < 100; i += 1) {
+    const at = await el.evaluate((b) => {
+      b.scrollIntoView({ block: 'center', behavior: 'instant' });
+      const q = b.getBoundingClientRect();
+      const [x, y] = [q.x + q.width / 2, q.y + q.height / 2];
+      return { x, y, hit: b.isConnected && b.contains(document.elementFromPoint(x, y)) };
+    });
+    if (at.hit && last?.x === at.x && last?.y === at.y) return at;
+    last = at.hit ? at : null;
+    await page.waitForTimeout(50);
+  }
+  throw new Error(`nothing to press there: ${await el.evaluate((b) => b.outerHTML.slice(0, 200))}`);
+}
+
 /** A click with one progress event of a downloading game between the press and the release of the mouse button. */
 async function clickDuringDownload(page, locator) {
-  await locator.first().scrollIntoViewIfNeeded();
-  const box = await locator.first().boundingBox();
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  const at = await aim(page, locator);
+  await page.mouse.move(at.x, at.y);
   await page.mouse.down();
   await page.evaluate(() => window.__emit('game:progress', { instanceId: 'survival', stage: 'minecraft', label: 'Pobieranie Minecrafta', done: 412, total: 1000, percent: 41 }));
   await page.mouse.up();
@@ -1350,10 +1369,8 @@ ui('Sklep → „Hammer+ i młotki”: „Mam kod” right above „Zaproś znaj
     // website came): the click still counts, and the answer stands on the new card
     await page.locator('.sm-mycode-input').fill('korona');
     await quiet(page, '.sm-mycode-card');
-    const use = page.locator('.sm-mycode-form .btn.gold');
-    await use.scrollIntoViewIfNeeded();
-    const box = await use.boundingBox();
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    const at = await aim(page, page.locator('.sm-mycode-form .btn.gold'));
+    await page.mouse.move(at.x, at.y);
     await page.mouse.down();
     await page.evaluate(() => {
       document.querySelector('.sm-mycode-card').dataset.before = '1';
@@ -1664,8 +1681,8 @@ ui('Znajomi: the list that comes every minute takes neither the typed nickname n
     await page.keyboard.type('X');
     assert.equal(await nick.inputValue(), 'JaneXk', 'typed on in the same place');
     // the press of „Dołącz do gry” and its release belong to one button, whatever comes between them
-    const at = await page.locator('.friend .join-game').first().boundingBox();
-    await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+    const at = await aim(page, page.locator('.friend .join-game'));
+    await page.mouse.move(at.x, at.y);
     await page.mouse.down();
     await heartbeat(page);
     await page.mouse.up();
