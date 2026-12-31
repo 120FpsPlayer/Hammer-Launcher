@@ -68,14 +68,15 @@ function made(change = () => {}) {
   return d;
 }
 
-/** Opens the window with it; errors → everything the page complained about. */
-async function open(browser, url, data, { width = 1320, height = 840, scale = 1 } = {}) {
+/** Opens the window with it; errors → everything the page complained about. before: a script that runs in the page ahead of everything else. */
+async function open(browser, url, data, { width = 1320, height = 840, scale = 1, before = null } = {}) {
   const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: scale, locale: 'pl-PL' });
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => ['error', 'warning'].includes(m.type()) && !/GPU stall|WebGL.*performance|GL Driver/i.test(m.text()) && errors.push(m.text()));
   page.on('requestfailed', (r) => errors.push(`${r.url()} ${r.failure()?.errorText}`));
   await page.addInitScript(fake, data);
+  if (before) await page.addInitScript(before);
   await page.goto(url);
   return { page, errors };
 }

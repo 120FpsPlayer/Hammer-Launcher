@@ -21,7 +21,7 @@ HB.pages.settings = (root) => {
     el('section.panel', el('div.phead', HB.icon('settings'), el('h2', 'Aplikacja')),
       sw('login', 'Startuj razem z Windowsem', 'Cicho, tylko ikona przy zegarze. Zajmuje niewiele pamięci.'),
       sw('tray', 'Zamykanie chowa do zegara', 'Boost dalej pilnuje gier. Całkiem zamkniesz go prawym przyciskiem na ikonie.'),
-      sw('motion', 'Ruch 3D', 'Obraz za panelami rusza się za myszą, a w powietrzu latają iskry. Podczas gry i tak wszystko stoi.'),
+      sw('motion', 'Ruchome tło', 'Fale za panelami płyną i reagują na mysz. Podczas gry i tak wszystko stoi.'),
       sw('sounds', 'Dźwięki', 'Krótkie kliknięcia przełączników.')),
     el('section.panel', el('div.phead', HB.icon('shield'), el('h2', 'O aplikacji')),
       el('div.row', el('div', el('b', `Hammer Boost ${state.version ?? ''}`), el('p', 'Wersja testowa. Wyniki zostają na Twoim komputerze i nigdzie ich nie wysyłamy.')), HB.button('.sm.quiet', 'Folder z danymi', () => call('openDir'))),

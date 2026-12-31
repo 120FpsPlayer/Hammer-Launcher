@@ -51,7 +51,7 @@ function start() {
 
   function createWindow() {
     win = new BrowserWindow({
-      width: 1320, height: 840, minWidth: 1040, minHeight: 660, show: false, frame: false, backgroundColor: '#0b0a0b', title: 'Hammer Boost', icon: ICON,
+      width: 1320, height: 840, minWidth: 1040, minHeight: 660, show: false, frame: false, backgroundColor: '#1a0b10', title: 'Hammer Boost', icon: ICON,
       webPreferences: { preload: path.join(__dirname, '..', 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false },
     });
     win.removeMenu();

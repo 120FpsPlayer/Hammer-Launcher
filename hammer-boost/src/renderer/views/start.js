@@ -1,6 +1,6 @@
 'use strict';
 
-/* Start, laid out like „Graj” in Hammer Launcher: the scene (the rocket waits; it takes off while BOOST works or a game runs), one sentence on how this
+/* Start, laid out like „Graj” in Hammer Launcher: the waves (they race while BOOST works or a game starts), one sentence on how this
    computer stands, glass on the right – the computer and what holds it back – and the dock: the game, how much is done, the big button. */
 HB.pages.start = (root) => {
   const { el, state, icon, line, clear, bus, call, num, time } = HB;
@@ -92,7 +92,7 @@ HB.pages.start = (root) => {
     clear(dock, base());
     const ul = side.querySelector('.finds ul');
     if (ul) ul.scrollTop = list;
-    HB.stage.show(busy || state.session ? 'start-go' : 'start');
+    HB.stage.show('start', Boolean(busy || state.session));
   }
   const offs = ['facts', 'tweaks', 'games', 'session', 'played'].map((n) => bus.on(n, draw));
   draw();

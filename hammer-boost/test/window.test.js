@@ -101,6 +101,64 @@ screen('gra działa: napis, a potem tło stoi', undefined, async (page) => {
   assert.equal(await page.evaluate(() => window.HB.stage.held()), false);
 });
 
+/** Counts what the background paints; card: what the computer says it draws with. */
+const counting = (card) => `(() => {
+  const g = WebGL2RenderingContext.prototype;
+  const { drawElements, getParameter } = g;
+  window.painted = 0;
+  g.drawElements = function (...a) { window.painted += 1; return drawElements.apply(this, a); };
+  g.getParameter = function (n) { return n === 37446 ? ${JSON.stringify(card)} : getParameter.call(this, n); };
+})()`;
+const painted = (page) => page.evaluate(() => window.painted);
+/** Waits until nothing is painted for half a second. */
+const stands = (page) => page.waitForFunction(() => {
+  const w = window;
+  if (w.lastPainted !== w.painted) [w.lastPainted, w.since] = [w.painted, Date.now()];
+  return Date.now() - w.since > 500;
+}, null, { polling: 100 });
+const flows = async (page) => {
+  const n = await painted(page);
+  await page.waitForFunction((m) => window.painted > m + 24, n);
+};
+
+screen('tło płynie; stoi podczas gry, z wyłączonym ruchem i schowane', (d) => (d.settings.motion = true), async (page) => {
+  await page.waitForSelector('#stage.on');
+  await flows(page);
+  for (const id of ['games', 'tweaks', 'ping', 'clean', 'fps', 'history', 'settings', 'start']) {
+    await page.evaluate((p) => window.HB.go(p), id);
+    await flows(page);
+  }
+  await page.evaluate(() => window.fakeSay('session', { id: 'cs2', name: 'Counter-Strike 2', at: Date.now(), done: [] }));
+  await page.waitForFunction(() => window.HB.stage.held());
+  await stands(page);
+  await page.evaluate(() => window.fakeSay('session', null));
+  await flows(page);
+  await page.evaluate(() => window.fakeSay('seen', false));
+  await stands(page);
+  await page.evaluate(() => window.fakeSay('seen', true));
+  await flows(page);
+  await page.evaluate(() => window.HB.go('settings'));
+  await page.click('.row:has-text("Ruchome tło") [role=switch]');
+  await stands(page);
+  const n = await painted(page);
+  await page.evaluate(() => window.HB.go('ping'));
+  await stands(page);
+  assert.ok((await painted(page)) > n, 'inna strona ma swój obraz, tylko nieruchomy');
+}, { width: 1040, height: 660, before: counting('ANGLE (NVIDIA, GeForce RTX 4060)') });
+
+screen('komputer, który rysuje procesorem: jeden obraz na stronę', (d) => (d.settings.motion = true), async (page) => {
+  await page.waitForSelector('#stage.on');
+  await stands(page);
+  assert.ok((await painted(page)) > 0);
+}, { width: 1040, height: 660, before: counting('ANGLE (Microsoft, Microsoft Basic Render Driver)') });
+
+screen('bez WebGL: zwykłe ciepłe tło, wszystko działa', undefined, async (page) => {
+  assert.equal(await page.locator('#stage.plain.on').count(), 1);
+  await page.click('#rail [data-page=tweaks]');
+  await page.click('#rail [data-page=start]');
+  assert.match(await text(page, '.dock .go'), /BOOST/);
+}, { before: 'HTMLCanvasElement.prototype.getContext = () => null' });
+
 screen('monitor na 60 Hz: ustawienie i „Wróć”, gdy obraz zniknął', undefined, async (page) => {
   await page.click('.find .btn >> nth=0');
   await page.waitForSelector('.sheet');

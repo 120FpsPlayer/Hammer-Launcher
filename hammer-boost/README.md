@@ -7,7 +7,7 @@ run time). All rights reserved – see `LICENSE.md` in the root.
 ## What it does
 | Page | |
 | --- | --- |
-| Start | laid out like „Graj” in the launcher: a rocket (it takes off while BOOST works or a game runs), the computer and what holds it back (60 Hz on a 165 Hz screen, XMP off, the cable in the wrong socket…), the dock with the game, how much is done and BOOST / GRAJ |
+| Start | laid out like „Graj” in the launcher: the waves behind it (they race while BOOST works or a game starts), the computer and what holds it back (60 Hz on a 165 Hz screen, XMP off, the cable in the wrong socket…), the dock with the game, how much is done and BOOST / GRAJ |
 | Gry | games of Steam, Epic, Riot, Battle.net, Ubisoft, Xbox, Roblox, Hammer Launcher and any .exe; ping to their servers, graphics presets (Fortnite), tips |
 | Tweaki | every setting with a switch, an honest word on how much it gives, and exactly what it writes; „Tego nie ruszamy” = the myths |
 | Ping | one server live, „Gdzie jest lag?” (router → provider → internet → server), ping while the line is full, DNS |
@@ -20,7 +20,7 @@ run time). All rights reserved – see `LICENSE.md` in the root.
 - **Safe**: only settings of Windows; nothing in a game's memory or files except Fortnite's own settings file (with a copy). Defender, updates, the firewall and memory
   protection are never switched off. The app runs without administrator rights; what needs them goes through one question of Windows (`elevated.js`).
 - **Everything goes back**: before a change the old value is in `journal.json` (also „there was none”); a value somebody changed later is left alone.
-- **Light**: while a game runs nothing is drawn and the list of programs is not read.
+- **Light**: while a game runs, and after 20 seconds behind another window, nothing is drawn; the list of programs is not read then either.
 
 ## Where is what
 - `src/main/app.js` – all parts together without Electron; `api` = all the window may ask for. `main.js` – the window, the tray, `hb://`.
@@ -30,10 +30,10 @@ run time). All rights reserved – see `LICENSE.md` in the root.
   (`catalog.js` `merge` takes only what has the right shape; it can never bring a new change of Windows; `hiddenTweaks` hides one). The app would keep it as `boost/catalog.json`.
 - `src/renderer` – the window. **It wears Hammer Launcher's glass** (the owner, 31 December: „przyciski i wygląd HUD i GUI takie same … szklany jak w launcherze, tylko bez minecraftowego stylu”): `styles.css` takes the
   tokens, panels, buttons, switches, the rail and the dock from the launcher's `glass.css` / `layout.css`, the letters (Montserrat), the icons, the hammer in the title bar and the app's own icon are the very same files too. A change of the glass there belongs here as well.
-  `js/stage.js` – the scene behind the pages (it has a map of depth and turns a little with the mouse) and the embers.
-- `tools/art` – the scenes: Hammer's warm evening with islands and lamps as in the launcher, but smooth and round, **never blocks** – one monument per page. Modelled in Python, rendered with Blender's Cycles:
-  `python world.py [start,ping…]`, then `python finish.py`
-  (`python3 -m venv /opt/bl/v && /opt/bl/v/bin/pip install bpy pillow numpy`; `ART_Q=0.25` = a draft in seconds).
+  `js/stage.js` – the background: **waves of silk and glass that flow all the time**, worked out by the graphics card (WebGL 2, no pictures). `MOODS` holds one row of numbers per page – slope, swing, twist, width, speed, colours –
+  and the same waves glide from one row to the next; BOOST makes them race. About 30 pictures a second when calm, up to 60 while something happens, fewer points on a card that does not keep up, one still picture without movement or a real
+  graphics card, a plain warm evening without WebGL. **No objects in it** (the owner, 31 December, of a rocket and a gamepad modelled in Blender: „nie że rakieta czy jakiś pad … tylko takie dopasowane ruchome fajne tło”).
+  `node scripts/film.js film.mp4` shows how it moves, on any computer.
 
 ## Working on it
 ```

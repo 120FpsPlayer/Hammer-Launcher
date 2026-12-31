@@ -4,7 +4,6 @@
 (() => {
   const { el, state, call, bus, clear, pages, icon, line, time } = HB;
   const RAIL = [['start', 'Start'], ['games', 'Gry'], ['tweaks', 'Tweaki'], ['ping', 'Ping'], ['clean', 'Porządki'], ['fps', 'Test FPS'], null, ['history', 'Cofnij'], ['settings', 'Ustawienia']];
-  const BACK = { start: 'start', games: 'games', tweaks: 'tweaks', ping: 'ping', clean: 'clean', fps: 'fps', history: 'time', settings: 'time' };
   const view = document.getElementById('view');
   const rail = document.getElementById('rail');
   let page = null;
@@ -28,7 +27,7 @@
       if (b.dataset.page === name) b.setAttribute('aria-current', 'page');
       else b.removeAttribute('aria-current');
     }
-    HB.stage.show(name === 'start' && state.session ? 'start-go' : BACK[name]);
+    HB.stage.show(name, name === 'start' && Boolean(state.session));
     view.classList.toggle('flat', name === 'start');
     const root = el('div.page');
     clear(view, root);
@@ -69,12 +68,21 @@
 
   /* While a game runs, or nobody sees the window, nothing moves here: every bit of the computer belongs to the game. */
   let seen = true;
+  let behind = false;
   const rest = () => {
-    const hold = Boolean(state.session) || !seen || document.hidden;
+    const hold = Boolean(state.session) || !seen || behind || document.hidden;
     HB.stage.hold(hold);
     document.documentElement.classList.toggle('hold', hold);
   };
   document.addEventListener('visibilitychange', rest);
+  // twenty seconds behind another window: that may be a game Boost does not know
+  let away = 0;
+  addEventListener('blur', () => (away = setTimeout(() => ((behind = true), rest()), 20_000)));
+  addEventListener('focus', () => {
+    clearTimeout(away);
+    behind = false;
+    rest();
+  });
   HB.motion = () => {
     document.documentElement.classList.toggle('still', state.settings.motion === false);
     HB.stage.calm();

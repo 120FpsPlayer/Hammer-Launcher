@@ -1,6 +1,6 @@
 /* Hammer Boost – the same glass as Hammer Launcher's (hammer-launcher/src/renderer/glass.css, layout.css): the tokens, the panels, the buttons, the rail and
-   the dock are taken from there, so the two look like one family. Behind them a smooth evening scene (tools/art/world.py), never blocks.
-   Order: letters · tokens · frame (scene, title bar, rail, view) · parts (glass, buttons, switches, …) · the pages. */
+   the dock are taken from there, so the two look like one family. Behind them the waves of js/stage.js: they flow, no objects, no blocks.
+   Order: letters · tokens · frame (the waves, title bar, rail, view) · parts (glass, buttons, switches, …) · the pages. */
 @font-face{font-family:Montserrat;font-weight:500;src:url(assets/fonts/montserrat-latin-500-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2212}
 @font-face{font-family:Montserrat;font-weight:500;src:url(assets/fonts/montserrat-latin-ext-500-normal.woff2) format("woff2");unicode-range:U+0100-02AF,U+1E00-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
 @font-face{font-family:Montserrat;font-weight:600;src:url(assets/fonts/montserrat-latin-600-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2212}
@@ -30,7 +30,6 @@
   --text:#fff6ea; --muted:#eed9c3; --dim:#d2b99f;
   --bar-h:62px; --rail-w:78px; --edge:16px; --stage-l:110px; --stage-r:18px;
   --font:Montserrat,"Segoe UI",system-ui,sans-serif;
-  --px:0; --py:0;
   color-scheme:dark;
 }
 *{box-sizing:border-box;margin:0;padding:0}
@@ -48,10 +47,13 @@ svg.l{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 ::-webkit-scrollbar-thumb:hover{background-color:rgba(var(--g-edge),.5)}
 ::selection{background:rgba(var(--glow),.4)}
 
-/* ── the scene ── */
-#stage,#embers,#shade{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
-#shade{transition:opacity .4s;background:linear-gradient(180deg,rgba(14,5,2,.76),rgba(14,5,2,.6) 20%,rgba(14,5,2,.42) 46%,rgba(14,5,2,.42) 66%,rgba(14,5,2,.68)),linear-gradient(90deg,rgba(14,5,2,.55),transparent 16%)}
-body[data-page=start] #shade{background:linear-gradient(180deg,rgba(14,5,2,.6),rgba(14,5,2,.16) 14%,transparent 24%,transparent 60%,rgba(14,5,2,.62)),linear-gradient(90deg,rgba(20,7,6,.62),rgba(20,7,6,.24) 30%,transparent 50%)}
+/* ── the waves ── */
+#stage,#shade{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+#stage{opacity:0;transition:opacity .9s ease-out}
+#stage.on{opacity:1}
+#stage.plain{background:radial-gradient(60% 70% at 72% 62%,rgba(255,150,58,.42),transparent),radial-gradient(50% 60% at 18% 22%,rgba(150,30,70,.4),transparent),#1a0b10}
+#shade{transition:opacity .4s;background:linear-gradient(180deg,rgba(14,5,2,.72),rgba(14,5,2,.5) 18%,rgba(14,5,2,.3) 42%,rgba(14,5,2,.3) 70%,rgba(14,5,2,.55)),linear-gradient(90deg,rgba(14,5,2,.5),transparent 16%)}
+body[data-page=start] #shade{background:linear-gradient(180deg,rgba(14,5,2,.6),rgba(14,5,2,.16) 14%,transparent 24%,transparent 60%,rgba(14,5,2,.62)),linear-gradient(90deg,rgba(20,7,6,.66),rgba(20,7,6,.3) 30%,transparent 50%)}
 
 /* ── title bar ── */
 #bar{position:fixed;inset:0 0 auto;height:var(--bar-h);display:flex;align-items:center;-webkit-app-region:drag;z-index:20;text-shadow:0 1px 6px rgba(0,0,0,.7)}
