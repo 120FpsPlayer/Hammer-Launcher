@@ -139,6 +139,7 @@ const TWEAKS = [
     id: 'nicpower', cat: 'net', level: 'base', scope: 'machine', gain: 'mid', restart: 'none',
     title: 'Karta sieciowa nie zasypia',
     what: 'Wyłącza oszczędzanie energii karty sieciowej (Energy Efficient Ethernet i podobne), które budzi ją z opóźnieniem.',
+    flag: 'internet mrugnie',
     note: 'Internet zniknie na kilka sekund, bo karta musi się uruchomić od nowa. Nie rób tego w trakcie meczu.',
     fits: (f) => (f.nic?.saving?.length ? true : f.nic?.savingOff ? true : 'Sterownik Twojej karty nie ma takich ustawień.'),
     ops: (f) => [{ k: 'nic', guid: f.nic?.guid ?? '' }],

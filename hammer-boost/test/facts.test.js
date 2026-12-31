@@ -47,6 +47,11 @@ test('nazwy po ludzku', () => {
   assert.equal(gpuName('AMD Radeon(TM) RX 6700 XT'), 'Radeon RX 6700 XT');
 });
 
+test('jedna rzecz zamiast listy: to samo', () => {
+  const f = factsOf({ ...base, ram: base.ram[0], gpus: base.gpus[0], disks: base.disks[0], screens: { ...base.screens[0], all: 144 } });
+  assert.deepEqual([f.ramGb, f.gpus.length, f.disks.length, f.screens[0].all], [16, 1, 1, [144]]);
+});
+
 test('Windows, który prawie nic nie powiedział, niczego nie psuje', () => {
   for (const p of [null, {}, { gpus: [] }, { screens: null, ram: null }]) assert.deepEqual(judge(factsOf(p), NOW), []);
 });

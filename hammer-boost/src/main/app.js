@@ -18,7 +18,7 @@ const { factsOf, judge } = require('./facts');
 const { createGames } = require('./games');
 const catalogs = require('./catalog');
 const { createNet, RESOLVERS } = require('./net');
-const { createClean, programs } = require('./clean');
+const { createClean, programs, NAMES } = require('./clean');
 const { createStartup } = require('./startup');
 const { createPowerPlan } = require('./powerplan');
 const { createSession } = require('./session');
@@ -131,7 +131,7 @@ function createApp({ dir, emit = () => {}, exe = process.execPath, args = [], to
   const api = {
     /** All that is known at once (from the last time, so the window is there immediately). */
     async start() {
-      return { version: require('../../package.json').version, facts, findings: probe ? judge(facts) : [], known: Boolean(probe), games: list.map(publicGame), catalog: { myths: catalog.myths, hidden: catalog.hiddenTweaks, games: catalog.games.map((g) => ({ id: g.id, name: g.name, color: g.color, servers: g.servers })), dns: RESOLVERS }, settings, session: session.state(), played: played(), fps: fpsTests(), hasTool: Boolean(tool && fs.existsSync(tool)), weak: weak(facts), admin: await sys.isAdmin(), platform: process.platform };
+      return { version: require('../../package.json').version, facts, findings: probe ? judge(facts) : [], known: Boolean(probe), games: list.map(publicGame), catalog: { myths: catalog.myths, hidden: catalog.hiddenTweaks, games: catalog.games.map((g) => ({ id: g.id, name: g.name, color: g.color, servers: g.servers })), dns: RESOLVERS }, settings, session: session.state(), played: played(), fps: fpsTests(), hasTool: Boolean(tool && fs.existsSync(tool)), weak: weak(facts), names: NAMES, admin: await sys.isAdmin(), platform: process.platform };
     },
     async look() {
       await lookAtComputer();
@@ -285,7 +285,7 @@ function createApp({ dir, emit = () => {}, exe = process.execPath, args = [], to
     async measure({ id, label }) {
       const g = gameOf(id);
       const now = await run('tasklist.exe', ['/fo', 'csv', '/nh'], { encoding: 'latin1' });
-      const exeName = (g.exes.find((e) => now.out.toLowerCase().includes(`"${e}"`)) ?? null) || fail(`Najpierw uruchom grę: ${g.name}.`);
+      const exeName = [...now.out.matchAll(/^"([^"]+)"/gm)].map((m) => m[1]).find((n) => g.exes.includes(n.toLowerCase())) ?? fail(`Najpierw uruchom grę: ${g.name}.`);
       const a = await elevate([{ do: 'measure', exe: exeName, delay: 10, seconds: 30 }], { timeout: 180_000 });
       if (a.cancelled) fail(a.why);
       if (a[0]?.error) fail(a[0].error);

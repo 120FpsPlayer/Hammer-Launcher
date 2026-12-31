@@ -10,7 +10,7 @@ HB.pages.settings = (root) => {
     return state.settings[key];
   }));
   const apps = el('p');
-  const names = () => clear(apps, state.settings.closeApps.length ? `Teraz: ${state.settings.closeApps.map((x) => x.replace(/\.exe$/, '')).join(', ')}.` : 'Na razie nic nie zamykamy.');
+  const names = () => clear(apps, state.settings.closeApps.length ? `Teraz: ${state.settings.closeApps.map((x) => state.names?.[x] ?? x.replace(/\.exe$/, '')).join(', ')}.` : 'Na razie nic nie zamykamy.');
   names();
   root.append(el('header.head', el('div', el('h1', 'Ustawienia'))),
     el('section.panel', el('div.phead', HB.icon('games'), el('h2', 'Gdy uruchomisz grę')),

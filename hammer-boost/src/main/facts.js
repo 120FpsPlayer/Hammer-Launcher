@@ -37,15 +37,17 @@ function ratedSpeed(part) {
   return null;
 }
 
+/** PowerShell gives a list of one thing sometimes as the thing itself. */
+const many = (v) => [v ?? []].flat().filter(Boolean);
 const gb = (mb) => Math.round((mb / 1024) * 10) / 10;
 
 /** probe: what probe.ps1 said (parts may be missing). gameExes, games: from games.js. nicList: the card's energy settings. */
 function factsOf(probe, { gameExes = [], games = [], nicList = [] } = {}) {
   const p = probe ?? {};
-  const cards = (p.gpus ?? []).filter((g) => g.pnp === 'PCI' && !/Basic|Remote|Virtual|Parsec|IddCx|Meta /i.test(g.name));
+  const cards = many(p.gpus).filter((g) => g.pnp === 'PCI' && !/Basic|Remote|Virtual|Parsec|IddCx|Meta /i.test(g.name));
   const dedicated = cards.filter((g) => isDedicated(g.name));
   const main = dedicated[0] ?? cards[0] ?? null;
-  const sticks = (p.ram ?? []).filter((r) => r.gb > 0);
+  const sticks = many(p.ram).filter((r) => r.gb > 0);
   const ramGb = sticks.reduce((n, r) => n + r.gb, 0) || (p.os?.totalMb ? Math.round(gb(p.os.totalMb)) : 0);
   const rated = Math.min(...sticks.map((s) => Math.max(ratedSpeed(s.part) ?? 0, s.speed ?? 0) || Infinity));
   const now = Math.min(...sticks.map((s) => s.now || Infinity));
@@ -65,9 +67,9 @@ function factsOf(probe, { gameExes = [], games = [], nicList = [] } = {}) {
     dedicated: dedicated.map((g) => g.name),
     hagsCard: cards.some((g) => HAGS.test(g.name)),
     frameGenCard: cards.some((g) => FRAMEGEN.test(g.name)),
-    screens: (p.screens ?? []).map((s) => ({ ...s, all: Array.isArray(s.all) ? s.all : [s.all].filter(Boolean) })),
-    disks: p.disks ?? [],
-    nic: p.nic ? { ...p.nic, dns: [p.nic.dns].flat().filter(Boolean), list: nicList, saving: nicList.filter((x) => x.value !== '0'), savingOff: nicList.length > 0 && nicList.every((x) => x.value === '0') } : null,
+    screens: many(p.screens).map((s) => ({ ...s, all: many(s.all) })),
+    disks: many(p.disks),
+    nic: p.nic ? { ...p.nic, dns: many(p.nic.dns), list: nicList, saving: nicList.filter((x) => x.value !== '0'), savingOff: nicList.length > 0 && nicList.every((x) => x.value === '0') } : null,
     autotuning: p.autotuning ?? null,
     hvci: p.vbs?.hvci ?? null,
     secureBoot: p.secureBoot ?? null,
@@ -117,4 +119,4 @@ function judge(f, now = Date.now()) {
   return out.sort((a, b) => rank[a.level] - rank[b.level]);
 }
 
-module.exports = { factsOf, judge, ratedSpeed, isIntegrated, isDedicated, cpuName, gpuName, DRIVERS };
+module.exports = { many, factsOf, judge, ratedSpeed, isIntegrated, isDedicated, cpuName, gpuName, DRIVERS };

@@ -21,7 +21,7 @@ module.exports = (data) => {
   const calls = (window.fakeCalls = []);
   const lookNow = () => api.lookX();
   const api = {
-    start: () => ({ version: '0.1.0', facts: s.facts, findings: s.findings, known: !s.fresh, games: s.fresh ? [] : s.games, catalog: s.catalog, settings: s.settings, session: s.session ?? null, played: s.played, fps: tests, hasTool: true, weak: false, admin: false, platform: 'win32' }),
+    start: () => ({ version: '0.1.0', facts: s.facts, findings: s.findings, known: !s.fresh, games: s.fresh ? [] : s.games, catalog: s.catalog, settings: s.settings, session: s.session ?? null, played: s.played, fps: tests, hasTool: true, weak: false, names: { 'onedrive.exe': 'OneDrive' }, admin: false, platform: 'win32' }),
     look: async () => {
       if (s.lookFails) {
         if (s.lookFails++ === 1) throw new Error('Windows nie odpowiedział na czas.');

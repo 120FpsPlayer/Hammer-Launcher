@@ -1,6 +1,6 @@
 node_modules/
 dist/
-preview/
+preview*/
 resources/tools/*
 !resources/tools/README.md
 tools/art/out/

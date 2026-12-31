@@ -115,7 +115,7 @@ const WORDS = {
 /** raw: procs.ps1 → programs (all processes of one file together), the heaviest first. games: names of games, never offered for closing. */
 function programs(raw, games = [], root = 'c:\\windows') {
   const by = new Map();
-  for (const p of raw?.list ?? []) {
+  for (const p of [raw?.list ?? []].flat()) {
     const id = String(p.name).toLowerCase();
     if (NEVER.test(id) || !p.path || p.path.toLowerCase().startsWith(root) || games.includes(id)) continue;
     const e = by.get(id) ?? { id, name: WORDS[id]?.[0] || p.text || p.name.replace(/\.exe$/i, ''), note: WORDS[id]?.[1] ?? '', advice: WORDS[id]?.[2] ?? false, path: p.path, mb: 0, ms: 0, count: 0 };
@@ -130,4 +130,6 @@ function programs(raw, games = [], root = 'c:\\windows') {
 /** „onedrive.exe” → „OneDrive” */
 const nameOf = (exe) => WORDS[String(exe).toLowerCase()]?.[0] ?? String(exe).replace(/\.exe$/i, '');
 
-module.exports = { nameOf, createClean, places, files, programs, NEVER };
+const NAMES = Object.fromEntries(Object.entries(WORDS).map(([exe, w]) => [exe, w[0]]));
+
+module.exports = { NAMES, nameOf, createClean, places, files, programs, NEVER };

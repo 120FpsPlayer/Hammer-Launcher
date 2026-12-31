@@ -239,9 +239,18 @@ const part = async (name, fn) => {
     if (!fs.existsSync(TOOL)) return void ok('jest PresentMon.exe', false);
     const help = await sys.run(TOOL, ['--help'], { full: true, timeout: 15_000 });
     console.log((help.out + help.err).split(/\r?\n/).slice(0, 90).join('\n'));
-    const [a] = await doJobs([{ do: 'measure', exe: process.env.FPS_EXE || 'dwm.exe', delay: 0, seconds: 6 }], helperTools({ tool: TOOL }));
-    console.log('  ', JSON.stringify(a).slice(0, 700));
-    ok('program do pomiaru uruchamia się', Boolean(a.result) || /klat/.test(a.error ?? ''), a.error ?? '');
+    const cs = path.join(process.env.SystemRoot, 'Microsoft.NET', 'Framework64', 'v4.0.30319', 'csc.exe');
+    const exe = path.join(dir, 'Klatki-Test.exe');
+    const c = await sys.run(cs, ['/nologo', '/platform:x64', `/out:${exe}`, '/r:System.Windows.Forms.dll', path.join(__dirname, 'frames.cs')], { full: true });
+    ok('mała gra zbudowana', fs.existsSync(exe), (c.out + c.err).slice(0, 300));
+    let said = '';
+    const game = spawn(exe, ['16'], { stdio: ['ignore', 'pipe', 'pipe'] });
+    game.stdout.on('data', (d) => (said += d));
+    await sleep(2500);
+    const [a] = await doJobs([{ do: 'measure', exe: 'klatki-test.exe', delay: 1, seconds: 8 }], helperTools({ tool: TOOL }));
+    await new Promise((r) => (game.exitCode === null ? game.once('exit', r) : r()));
+    console.log('  gra mówi:', said.trim(), '| pomiar:', JSON.stringify(a).slice(0, 500));
+    ok('policzone prawdziwe klatki', a.result?.avg > 60 && a.result.avg < 130 && a.result.seconds >= 6 && a.result.low1 < a.result.avg, a.error ?? `${a.result.avg} FPS, najgorszy 1% ${a.result.low1}, przycięcia ${a.result.stutters}`);
   });
 
   fs.rmSync(dir, { recursive: true, force: true });

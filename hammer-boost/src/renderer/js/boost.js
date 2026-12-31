@@ -62,7 +62,7 @@
           go.textContent = label();
           go.disabled = !chosen.size;
         });
-        return el('li.thing', tick, el('div', el('b', t.title), el('p', t.what)), el('div.tags', t.restart !== 'none' && el('span.tag', RESTART[t.restart])), HB.gain(t.gain));
+        return el('li.thing', tick, el('div', el('b', t.title), el('p', t.what)), el('div.tags', t.flag && el('span.tag', t.flag), t.restart !== 'none' && el('span.tag', RESTART[t.restart])), HB.gain(t.gain));
       })));
     }, {
       wide: true,

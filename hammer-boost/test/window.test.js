@@ -188,7 +188,7 @@ screen('cofnij: jedno, a potem wszystko', undefined, async (page) => {
 });
 
 for (const [w, h] of [[1040, 660], [1320, 840], [1829, 983]]) {
-  screen(`nic nie wystaje poza okno: ${w}×${h}`, undefined, async (page) => {
+  screen(`nic nie wystaje poza okno: ${w}×${h}`, (d) => Object.assign(d.facts, { os: { ...d.facts.os, name: 'Windows 11 Pro for Workstations Insider Preview' }, gpu: { ...d.facts.gpu, name: 'GeForce RTX 5070 Ti Laptop GPU with Max-Q Design' } }), async (page) => {
     for (const id of ['start', 'games', 'tweaks', 'ping', 'clean', 'fps', 'history', 'settings']) {
       await page.evaluate((p) => window.HB.go(p), id);
       await page.waitForTimeout(120);
@@ -200,7 +200,7 @@ for (const [w, h] of [[1040, 660], [1320, 840], [1829, 983]]) {
         const finds = v.querySelector('.finds')?.getBoundingClientRect().top ?? box.bottom;
         for (const n of v.querySelectorAll('.side .panel,.say,.core .cap')) {
           const b = n.getBoundingClientRect();
-          if (b.height && (b.top < box.top - 1 || b.bottom > finds + 1)) cut.push(`${n.className}: ${Math.round(b.top)}–${Math.round(b.bottom)}`);
+          if (b.height && (b.top < box.top - 1 || b.bottom > finds + 1 || b.right > innerWidth + 1)) cut.push(`${n.className}: ${Math.round(b.top)}–${Math.round(b.bottom)}`);
         }
         return { wide: v.scrollWidth - v.clientWidth, rail: rail.scrollHeight - rail.clientHeight, cut, start: document.body.dataset.page === 'start' ? v.scrollHeight - v.clientHeight : 0 };
       });
