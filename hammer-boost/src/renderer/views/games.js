@@ -106,8 +106,8 @@ HB.pages.games = (root, input) => {
             await navigator.clipboard.writeText(g.launch);
             HB.toast('Skopiowane', '', 'good');
           }))),
-          g.hammer !== undefined && g.id === 'minecraft' && el('section.panel', el('div.phead', HB.icon('rocket'), el('h2', 'Hammer Launcher')), el('p', g.hammer ? 'Jest na tym komputerze. Mody na FPS ustawisz w nim jednym kliknięciem.' : 'Darmowy launcher z modami na FPS dobranymi do Twojego komputera.'), !g.hammer && el('div.row', el('div'), HB.button('.sm', 'Pobierz', () => call('open', 'https://hammerclient.com')))),
-          g.tips.length > 0 && el('section.panel.full', el('div.phead', HB.icon('rocket'), el('h2', 'Co ustawić w samej grze')), el('ul.tips', g.tips.map((t) => el('li', el('span', t))))))));
+          g.id === 'minecraft' && el('section.panel', el('div.phead', HB.icon('rocket'), el('h2', 'Hammer Launcher')), el('p', g.hammer ? 'Jest na tym komputerze. Mody na FPS ustawisz w nim jednym kliknięciem.' : 'Darmowy launcher z modami na FPS dobranymi do Twojego komputera.'), !g.hammer && el('div.row', el('div'), HB.button('.sm', 'Pobierz', () => call('open', 'https://hammerclient.com')))),
+          g.tips.length > 0 && el(`section.panel${g.config || g.launch || g.id === 'minecraft' ? '' : '.full'}`, el('div.phead', HB.icon('rocket'), el('h2', 'Co ustawić w samej grze')), el('ul.tips', g.tips.map((t) => el('li', el('span', t))))))));
     servers();
     if (g.servers.length) measure();
     return off;

@@ -60,7 +60,7 @@ jobs:
           node-version: 22
       - name: PresentMon
         shell: bash
-        run: node scripts/get-presentmon.js || node scripts/get-presentmon.js --newest
+        run: node scripts/get-presentmon.js
       - name: Tweaki, plan zasilania, gry, sieć, porządki
         run: node scripts/check-windows.js
 
@@ -80,7 +80,7 @@ jobs:
       - run: npm ci
       - name: PresentMon
         shell: bash
-        run: node scripts/get-presentmon.js || node scripts/get-presentmon.js --newest
+        run: node scripts/get-presentmon.js
       - run: npm run dist:win
       - name: Zainstalowana aplikacja naprawdę działa
         run: node scripts/check-app.js

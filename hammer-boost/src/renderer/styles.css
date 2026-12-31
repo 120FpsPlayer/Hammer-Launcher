@@ -269,13 +269,15 @@ summary{cursor:pointer;color:var(--gold);font-weight:600;font-size:13.5px}
 .tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:16px}
 .tools .full{grid-column:1/-1}
 .waypath{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;margin:6px 0 4px;position:relative}
-.waypath li{position:relative;display:grid;justify-items:center;gap:2px;text-align:center;font-size:13px;color:var(--soft)}
+.waypath li{position:relative;display:grid;align-content:start;justify-items:center;gap:2px;text-align:center;font-size:13px;color:var(--soft)}
 .waypath img{width:70px;height:70px;position:relative;z-index:1}
 .waypath li+li:before{content:"";position:absolute;top:33px;right:calc(50% + 40px);left:calc(-50% + 40px);height:5px;border-radius:4px;background:#0d0b0c;box-shadow:inset 0 1px 3px #000,0 1px 0 rgba(255,246,235,.14)}
 .waypath li+li.ok:before{background:linear-gradient(90deg,#5fae72,var(--good));box-shadow:0 0 12px rgba(120,220,145,.4)}
 .waypath li+li.bad:before{background:linear-gradient(90deg,#c22f1c,var(--bad));box-shadow:0 0 16px rgba(255,80,50,.8)}
 .waypath li+li.run:before{background:linear-gradient(90deg,#1a1514 20%,var(--hot) 50%,#1a1514 80%) 0 0/200% 100%;animation:flow 1.1s linear infinite}
 @keyframes flow{from{background-position:200% 0}to{background-position:0 0}}
+
+.waypath small{color:var(--dim)}
 .waypath b{font:750 17px/1.2 var(--num);color:var(--ink);min-height:21px}
 .verdict{margin-top:14px;padding:14px 16px;border-radius:13px;background:rgba(5,4,5,.5);box-shadow:inset 3px 0 0 var(--gold)}
 .verdict.ok{box-shadow:inset 3px 0 0 var(--good)}.verdict.bad{box-shadow:inset 3px 0 0 var(--bad)}

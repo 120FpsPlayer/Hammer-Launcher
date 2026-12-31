@@ -21,6 +21,7 @@ function ratedSpeed(part) {
     [/^CM[A-Z0-9]+M\d[A-Z](\d{4})/, (m) => +m[1]], // Corsair
     [/^KF[345](\d{2})[CRS]/, (m) => +m[1] * 100], // Kingston Fury: KF432C16 → 3200, KF556 → 5600
     [/^HX[34](\d{2})C/, (m) => +m[1] * 100],
+    [/^KHX(\d{4})C/, (m) => +m[1]],
     [/^BL[A-Z0-9]*G(\d{2})C/, (m) => +m[1] * 100], // Crucial Ballistix
     [/^CP\d+G(\d{2})C/, (m) => +m[1] * 100],
     [/^P[SV][A-Z0-9]*?\d+G(\d{4})C/, (m) => +m[1] * (+m[1] < 1000 ? 10 : 1)], // Patriot

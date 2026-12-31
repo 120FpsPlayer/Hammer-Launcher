@@ -14,7 +14,7 @@ function fakeRegistry(start = {}) {
   const exec = async (file, args) => {
     calls.push([file, args]);
     if (file === 'cmd.exe') {
-      const key = /query "(.+)"$/.exec(args[3])[1];
+      const key = /query "(.+)""$/.exec(args[3])[1];
       const m = keys.get(key);
       if (!m) return { code: 1, out: '' };
       return { code: 0, out: `\r\n${key}\r\n${[...m].map(([n, v]) => `    ${n}    ${v.type}    ${/DWORD|QWORD/.test(v.type) ? `0x${BigInt(v.data).toString(16)}` : v.data}`).join('\r\n')}\r\n\r\n` };

@@ -41,7 +41,7 @@ const part = async (name, fn) => {
 (async () => {
   const reg = createRegistry();
   const events = [];
-  const app = createApp({ dir, tool: TOOL, emit: (n, d) => events.push([n, d]), exe: 'none' });
+  const app = createApp({ dir, tool: TOOL, emit: (n, d) => events.push([n, d]), exe: 'none', parts: { bend: (f) => ({ ...f, gpus: ['a', 'b'], hagsCard: true }) } }); // (a server has one card – the entries are written all the same)
 
   await part('rejestr z polskimi literami', async () => {
     const key = 'HKCU\\Software\\HammerBoostTest';
@@ -80,8 +80,6 @@ const part = async (name, fn) => {
   await part('każdy tweak na prawdziwym Windowsie', async () => {
     app.saveSettings({ own: [{ id: 'own-test', name: 'Żółty Wóz', exe: gameExe }] });
     await app.api.games();
-    const facts = { ...app.facts(), gpus: ['a', 'b'], hagsCard: true };
-    Object.assign(app.facts(), facts); // (a server has one card – the entries are written all the same)
     const values = async (t) => {
       const out = [];
       for (const op of t.ops(app.facts())) if (op.key) out.push([op.key, op.name, await reg.get(op.key, op.name)]);

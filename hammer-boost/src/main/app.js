@@ -61,9 +61,10 @@ function createApp({ dir, emit = () => {}, exe = process.execPath, args = [], to
   let probe = readJson(file('probe.json'), null);
   let nicList = [];
   let list = [];
-  let facts = factsOf(probe);
+  const bend = parts.bend ?? ((f) => f); // (the check on Windows says „as if there were two graphics cards”)
+  let facts = bend(factsOf(probe));
   const isJava = (e) => /javaw?\.exe$/i.test(e);
-  const refresh = () => (facts = factsOf(probe, { gameExes: list.map((g) => g.exe).filter((e) => e && !isJava(e)), games: list, nicList }));
+  const refresh = () => (facts = bend(factsOf(probe, { gameExes: list.map((g) => g.exe).filter((e) => e && !isJava(e)), games: list, nicList })));
   const finder = createGames({ reg, catalog: () => catalog.games, own: () => settings.own });
   let looking = null;
   const findGames = () => (looking ??= finder.find().then((l) => {

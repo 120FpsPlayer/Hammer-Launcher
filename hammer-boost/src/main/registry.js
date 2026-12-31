@@ -32,7 +32,8 @@ function createRegistry({ exec = run } = {}) {
   /** A key's values; an empty map when there is no such key. Read through a code page of all letters (names of games have ł and ż). */
   async function key(k) {
     if (!SAFE_KEY.test(k)) throw new Error(`Zły klucz rejestru: ${k}`);
-    const r = await exec('cmd.exe', ['/d', '/s', '/c', `chcp 65001>nul & reg.exe query "${k}"`], { timeout: 15_000 });
+    // (cmd takes the whole line between the outer quotes as it is; Node must not put a \ before the inner ones)
+    const r = await exec('cmd.exe', ['/d', '/s', '/c', `"chcp 65001>nul & reg.exe query "${k}""`], { timeout: 15_000, verbatim: true });
     return parse(r.out);
   }
   async function get(k, name) {

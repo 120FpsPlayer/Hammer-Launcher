@@ -1,0 +1,52 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { factsOf, judge, ratedSpeed, isIntegrated, isDedicated, cpuName, gpuName } = require('../src/main/facts');
+
+const NOW = Date.parse('2026-12-31');
+const gpu = (name, more = {}) => ({ name, driver: '1', date: '2026-12-01', pnp: 'PCI', vramMb: 8192, ...more });
+const stick = (part, now, speed = now, more = {}) => ({ gb: 16, speed, now, type: 26, part, slot: 'DIMM', bank: 'BANK 0', ...more });
+const base = { os: { name: 'Microsoft Windows 11 Pro', build: 26200, upHours: 5, totalMb: 32000 }, cpu: { name: 'Intel(R) Core(TM) i5-13400F', threads: 16 }, laptop: false, ram: [stick('F4-3200C16-8GVKB', 3200), stick('F4-3200C16-8GVKB', 3200)], gpus: [gpu('NVIDIA GeForce RTX 3060')], disks: [{ letter: 'C', gb: 500, freeGb: 200, media: 'SSD' }], nic: { guid: '{x}', index: 3, kind: 'cable', mbps: 1000, dns: '1.1.1.1' }, autotuning: 'Normal', vbs: { hvci: false }, pagefile: true, screens: [{ id: 'a', card: 'NVIDIA GeForce RTX 3060', w: 1920, h: 1080, hz: 144, maxHz: 144, main: true, all: [60, 144] }] };
+const found = (change, more) => judge(factsOf({ ...base, ...change }, more), NOW).map((x) => x.id);
+
+test('dobrze ustawiony komputer: nic do poprawy', () => assert.deepEqual(found({}), []));
+
+test('prawdziwa szybkość pamięci z nazwy kości', () => {
+  for (const [part, mhz] of [['F4-3600C16-8GVKC', 3600], ['F5-6000J3038F16GX2', 6000], ['CMK16GX4M2B3200C16', 3200], ['CMH32GX5M2B6000C36', 6000], ['KF432C16BB/8', 3200], ['KF560C36-16', 6000], ['KHX3200C16D4/8GX', 3200], ['BL8G32C16U4B.8FE', 3200], ['TEAMGROUP-UD4-3200', 3200], ['M471A1K43DB1-CTD', null], ['', null], [undefined, null]]) assert.equal(ratedSpeed(part), mhz, String(part));
+});
+
+test('co trzyma komputer, od najważniejszego', () => {
+  assert.deepEqual(found({ ram: [stick('F4-3600C16-8GVKC', 2133), stick('F4-3600C16-8GVKC', 2133)] }), ['xmp']);
+  assert.deepEqual(found({ ram: [stick('CT16G4DFRA32A', 3200)] }), ['single']);
+  assert.deepEqual(found({ screens: [{ ...base.screens[0], hz: 60, maxHz: 165 }] }), ['hz']);
+  assert.deepEqual(found({ screens: [{ ...base.screens[0], hz: 60, maxHz: 61 }] }), []);
+  assert.deepEqual(found({ gpus: [gpu('NVIDIA GeForce RTX 3060'), gpu('Intel(R) UHD Graphics 730')], screens: [{ ...base.screens[0], card: 'Intel(R) UHD Graphics 730' }] }), ['cable']);
+  assert.deepEqual(found({ laptop: true, gpus: [gpu('NVIDIA GeForce RTX 3060 Laptop GPU'), gpu('Intel(R) UHD Graphics')], screens: [{ ...base.screens[0], card: 'Intel(R) UHD Graphics' }], battery: { percent: 60, discharging: true } }), ['battery']);
+  assert.deepEqual(found({ autotuning: 'Disabled', nic: { ...base.nic, mbps: 100 } }), ['autotuning', 'slowcable']);
+  assert.deepEqual(found({ nic: { ...base.nic, kind: 'wifi', mbps: 433 } }), ['wifi']);
+  assert.deepEqual(found({ gpus: [gpu('NVIDIA GeForce RTX 3060', { date: '2025-12-01' })] }), ['driver']);
+  assert.deepEqual(found({ disks: [{ letter: 'C', gb: 500, freeGb: 9 }, { letter: 'D', gb: 900, freeGb: 400, media: 'HDD' }] }, { games: [{ dir: 'D:\\Gry\\X' }] }), ['disk-C', 'hdd-D']);
+  assert.deepEqual(found({ pagefile: false, vbs: { hvci: true }, os: { ...base.os, upHours: 400 } }), ['pagefile', 'uptime', 'hvci']);
+  assert.deepEqual(found({ ram: [stick('', 2666, 2666, { gb: 8, type: 30, slot: 'Onboard' })] }), ['ram'], 'wlutowana pamięć: ani XMP, ani druga kość');
+});
+
+test('karty: w procesorze czy osobna', () => {
+  for (const n of ['Intel(R) UHD Graphics 630', 'Intel(R) Iris(R) Xe Graphics', 'AMD Radeon(TM) Graphics', 'AMD Radeon(TM) Vega 8 Graphics', 'AMD Radeon 780M Graphics', 'Intel(R) Arc(TM) Graphics']) assert.deepEqual([isIntegrated(n), isDedicated(n)], [true, false], n);
+  for (const n of ['NVIDIA GeForce GTX 1650', 'AMD Radeon RX 6600', 'AMD Radeon RX 580 Series', 'Intel(R) Arc(TM) A750 Graphics', 'Intel(R) Arc(TM) B580 Graphics', 'NVIDIA GeForce RTX 5070 Laptop GPU']) assert.deepEqual([isIntegrated(n), isDedicated(n)], [false, true], n);
+  const f = factsOf({ ...base, gpus: [gpu('Parsec Virtual Display Adapter', { pnp: 'ROOT' }), gpu('AMD Radeon(TM) Graphics'), gpu('NVIDIA GeForce RTX 4070')] });
+  assert.deepEqual([f.gpus.length, f.gpu.name, f.frameGenCard, f.hagsCard, f.onlyIntegrated], [2, 'GeForce RTX 4070', true, true, false]);
+  assert.equal(factsOf({ ...base, cpu: { name: 'AMD Ryzen 9 7950X3D 16-Core Processor' } }).x3dTwin, true);
+  assert.equal(factsOf({ ...base, cpu: { name: 'AMD Ryzen 7 7800X3D 8-Core Processor' } }).x3dTwin, false);
+});
+
+test('nazwy po ludzku', () => {
+  assert.equal(cpuName('13th Gen Intel(R) Core(TM) i7-13700K'), 'Intel Core i7-13700K');
+  assert.equal(cpuName('AMD Ryzen 5 5600X 6-Core Processor             '), 'AMD Ryzen 5 5600X');
+  assert.equal(cpuName('AMD Ryzen 7 5700U with Radeon Graphics'), 'AMD Ryzen 7 5700U');
+  assert.equal(gpuName('AMD Radeon(TM) RX 6700 XT'), 'Radeon RX 6700 XT');
+});
+
+test('Windows, który prawie nic nie powiedział, niczego nie psuje', () => {
+  for (const p of [null, {}, { gpus: [] }, { screens: null, ram: null }]) assert.deepEqual(judge(factsOf(p), NOW), []);
+});

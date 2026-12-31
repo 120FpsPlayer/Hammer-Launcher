@@ -15,9 +15,9 @@ const system = (file) => (WIN ? path.join(ROOT, 'System32', file) : file);
 const POWERSHELL = path.join(ROOT, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
 
 /** run('reg.exe', ['query', …]) → { code, out, err }. Never throws: a program that is not there is a code of its own. */
-function run(file, args = [], { timeout = 20_000, encoding = 'utf8', env, input, full = false } = {}) {
+function run(file, args = [], { timeout = 20_000, encoding = 'utf8', env, input, full = false, verbatim = false } = {}) {
   return new Promise((resolve) => {
-    const child = execFile(full ? file : system(file), args, { windowsHide: true, timeout, encoding, maxBuffer: 32 * 1024 * 1024, env: env ? { ...process.env, ...env } : process.env }, (err, stdout, stderr) =>
+    const child = execFile(full ? file : system(file), args, { windowsHide: true, windowsVerbatimArguments: verbatim, timeout, encoding, maxBuffer: 32 * 1024 * 1024, env: env ? { ...process.env, ...env } : process.env }, (err, stdout, stderr) =>
       resolve({ code: err ? (typeof err.code === 'number' ? err.code : -1) : 0, out: String(stdout ?? ''), err: String(stderr ?? ''), missing: err?.code === 'ENOENT', timedOut: Boolean(err?.killed) }),
     );
     if (input !== undefined) child.stdin?.end(input);

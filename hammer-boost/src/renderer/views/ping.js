@@ -123,31 +123,27 @@ HB.pages.ping = (root, input) => {
     }
     const off = LEN - times.length;
     c.lineJoin = 'round';
-    const run = () => {
-      let pen = false;
-      c.beginPath();
-      times.forEach((t, i) => {
-        if (t === null) return void (pen = false);
-        pen ? c.lineTo(X(i + off), Y(t)) : c.moveTo(X(i + off), Y(t));
-        pen = true;
-      });
-    };
-    if (got.length > 1) {
-      const g = c.createLinearGradient(0, 0, 0, h);
-      g.addColorStop(0, '#ff5a2a');
-      g.addColorStop(0.5, '#ffb04f');
-      g.addColorStop(1, '#93e0a4');
-      const first = times.findIndex((t) => t !== null);
-      c.save();
-      run();
-      c.lineTo(X(LEN - 1), h - 18);
-      c.lineTo(X(first + off), h - 18);
+    const g = c.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, '#ff5a2a');
+    g.addColorStop(0.5, '#ffb04f');
+    g.addColorStop(1, '#93e0a4');
+    // each stretch without a lost one is a shape of its own
+    const runs = [];
+    times.forEach((t, i) => (t === null ? runs.push([]) : (runs.length ? runs : (runs.push([]), runs)).at(-1).push([X(i + off), Y(t)])));
+    for (const r of runs.filter((x) => x.length > 1)) {
+      const line = () => {
+        c.beginPath();
+        r.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
+      };
+      line();
+      c.lineTo(r.at(-1)[0], h - 18);
+      c.lineTo(r[0][0], h - 18);
       c.closePath();
-      c.globalAlpha = 0.14;
+      c.globalAlpha = 0.13;
       c.fillStyle = g;
       c.fill();
-      c.restore();
-      run();
+      c.globalAlpha = 1;
+      line();
       c.strokeStyle = g;
       c.lineWidth = 2.6;
       c.shadowColor = 'rgba(255,130,40,.7)';
