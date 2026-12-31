@@ -982,6 +982,12 @@ public final class Hammer {
         return m != null && m.enabled();
     }
 
+    /** „Mniej FPS w tle” is on: behind another window its number counts. */
+    public static boolean limitsBehind() {
+        var m = Modules.backgroundFps;
+        return m != null && config != null && m.enabled();
+    }
+
     /** The frame limit while the window is (not) the active one – lower in the background when the module is on. */
     public static int framerateLimit(int vanilla, boolean focused) {
         if (Benchmark.running()) return vanilla; // (an FPS test measures the game, not our own brakes)
