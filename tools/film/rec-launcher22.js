@@ -19,7 +19,7 @@ const TAKES = {
   wings: { page: 'skin', wears: HERO, async before(page, r) { await page.locator('.wd-tab[data-tab="extras"]').click(); await page.locator('.wd-place[data-slot="wings"]').click(); await r.settle(600); await r.place(W * 0.62, H * 0.3); },
     async run(page, r) { for (const k of ['wings/angel', 'wings/phoenix', 'wings/galaxy', 'wings/dragon']) { await r.click(thing(k), { seconds: 0.18 }); await r.wait(0.24); } } },
   /** Kreator peleryny: ready designs, a shape dragged across the cape. */
-  cape: { page: 'skin', wears: HERO, async before(page, r) { await page.locator('.wd-tab[data-tab="capes"]').click(); await r.settle(400); await page.locator('.wd-panel', { hasText: 'Kreator' }).locator('text=Kreator').first().click(); await r.settle(900); },
+  cape: { page: 'skin', wears: HERO, async before(page, r) { await page.locator('.wd-tab[data-tab="capes"]').click(); await r.settle(400); await page.locator('.wd-panel', { hasText: 'Kreator' }).locator('text=Kreator').first().click(); await r.settle(900); await page.locator('.cdz-tab[data-tab="ready"]').click(); await r.settle(500); await r.place(W * 0.6, H * 0.55); },
     async run(page, r) { const t = page.locator('[data-ready]'); for (const n of [3, 7, 1]) { await r.click(t.nth(n), { seconds: 0.2 }); await r.wait(0.3); } await r.wait(0.3); } },
   /** Sezon 1. */
   season: { page: 'season', wears: S1, async before(page, r) { await page.evaluate(() => window.__season({ n: 1, level: 12, claimed: { free: [1, 3, 5, 8, 10], plus: [1, 2, 3, 4, 5, 6, 7, 8, 9] } })); await r.settle(900); },

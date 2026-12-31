@@ -1,13 +1,13 @@
 """The soundtrack of TikTok #23 („SEZON 1 – KUŹNIA FENIKSA”), made here (no samples, no voices): a trailer in the forge at 128.6 BPM – anvils on the
 beat, low brass, a choir of saws, taiko; it lifts by three semitones for „tylko w styczniu”.  python3 audio23.py [out.wav] → work/audio/track23.wav
-One beat = 28 frames, a bar = 112, 14 bars = 1568 frames; the grid is the one of render/film23.js – change both. The last beat runs into frame 0."""
+One beat = 28 frames, a bar = 112, 13 bars = 1456 frames; the grid is the one of render/film23.js – change both. The last beat runs into frame 0."""
 import os, sys
 import numpy as np
 import audio as A
 from audio import SR, anvil, boom, click, crash, drive, expdec, fade, filt, hat, kick, master, noise, place, reese, reverb, reverb_ir, reverse, riser, smash, snare, supersaw, tom, whoosh, write_wav
 from audio5 import bass808, blip, clap, thunk
 from audio6 import glock, pop
-F = os.path.dirname(os.path.abspath(__file__)); FPS, BF, BARS = 60, 28, 14; S16 = BF / FPS / 4; N = int(round(BARS * 4 * BF / FPS * SR)); rng = A.rng
+F = os.path.dirname(os.path.abspath(__file__)); FPS, BF, BARS = 60, 28, 13; S16 = BF / FPS / 4; N = int(round(BARS * 4 * BF / FPS * SR)); rng = A.rng
 fr = lambda f: f / FPS
 at = lambda bar, s=0.0: (bar * 16 + s) * S16
 # Dm – Bb – Gm – A: the old way of saying „something wakes up”
@@ -61,11 +61,11 @@ def build():
     for f, m in ((1132, 74), (1160, 81)): P(thunk(130), f + 6, .5); P(glock(m, 1.0), f + 6, .4); P(whoosh(.3, 500, 6000), f - 6, .34)
     P(riser(fr(58), 260, 10500), 1174, .34); [place(drums, sn, at(10, 12 + .5 * k), gain=.07 + .045 * k) for k in range(8)]
     # ── only in January, and the end ──
-    beat(11); beat(12); beat(13, 0, 12); [P(whoosh(.2, 1000, 9000), 1232 + 28 * i - 8, .34, (-.5, .5)[i % 2]) or P(anvil(.7), 1232 + 28 * i, .3) for i in range(4)]
+    beat(11); beat(12); [P(whoosh(.2, 1000, 9000), 1232 + 28 * i - 8, .34, (-.5, .5)[i % 2]) or P(anvil(.7), 1232 + 28 * i, .3) for i in range(4)]
     for f, g in ((1232, 1.0), (1344, .9)): P(boom(1.7, 82, 31, .48), f, g); P(crash(1.8), f, .34); P(smash(.5), f, .25)
-    P(anvil(1.6), 1356, .5); P(pop(86), 1374, .6); P(reverse(crash(.8)), 1568 - 48, .3); P(riser(fr(40), 300, 8000), 1528, .22)
+    P(anvil(1.6), 1356, .5); P(pop(86), 1374, .6); P(reverse(crash(.8)), 1456 - 48, .3); P(riser(fr(40), 300, 8000), 1416, .22)
     d = duck[:, None]; ha = int(.013 * SR); mus2 = mus.copy(); mus2[ha:, 1] = mus[:-ha, 0] * .94; echo = np.zeros_like(lead); q = int(3 * S16 * SR); echo[q:, 0] += lead[:-q, 1] * .34; echo[2 * q:, 1] += lead[:-2 * q, 0] * .2
-    m = reverb(drums, IR_ROOM, wet=.12) + low * (.25 + .75 * d) * .82 + reverb(wide(mus2, 1.6), IR_HALL, wet=.24) * (.22 + .78 * d) + reverb(lead + wide(echo, 1.6), IR_HALL, wet=.26) * .95 + reverb(fx, IR_HALL, wet=.12)
+    m = reverb(drums, IR_ROOM, wet=.12) + low * (.25 + .75 * d) * .68 + reverb(wide(mus2, 1.6), IR_HALL, wet=.24) * (.22 + .78 * d) * 2.3 + reverb(lead + wide(echo, 1.6), IR_HALL, wet=.26) * 2.5 + reverb(fx, IR_HALL, wet=.12)
     n = int(.008 * SR)
     for f in (S, 224): a, b = int(fr(f - 5) * SR), int(fr(f) * SR); m[a - n:a] *= np.linspace(1, 0, n)[:, None]; m[a:b] = 0
     m[-200:] *= np.linspace(1, .6, 200)[:, None]; return m

@@ -35,7 +35,7 @@ const FILM = __dirname;
 const arg = (name, fallback) => (process.argv.slice(2).find((a) => a.startsWith(`--${name}=`)) ?? `=${fallback}`).split('=').slice(1).join('=');
 // which film: '' = TikTok #4 (render/film.html, work/frames …), '5' = TikTok #5 (render/film5.html, work/frames5 …), '6' = TikTok #6
 const WHICH = arg('film', '');
-const TOTAL = { '': 1092, 5: 1344, 6: 1248, 7: 1176, 8: 1400, 9: 1404, 10: 1352, 11: 1288, 12: 1496, 13: 1188, 14: 1392, 15: 1344, 16: 1500, 17: 1408, 18: 1560, 19: 1399, 20: 1128, 21: 1248, 22: 2424, 23: 1568 }[WHICH];
+const TOTAL = { '': 1092, 5: 1344, 6: 1248, 7: 1176, 8: 1400, 9: 1404, 10: 1352, 11: 1288, 12: 1496, 13: 1188, 14: 1392, 15: 1344, 16: 1500, 17: 1408, 18: 1560, 19: 1399, 20: 1128, 21: 1248, 22: 2424, 23: 1456 }[WHICH];
 const PAGE = `/render/film${WHICH}.html`;
 const WORKERS = Number(arg('workers', 4));
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json', '.jpg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2', '.svg': 'image/svg+xml' };

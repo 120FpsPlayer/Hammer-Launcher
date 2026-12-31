@@ -1121,7 +1121,7 @@ env -u DISPLAY node render.js --film=18 --workers=3 && CRF=19 ./build.sh hammer-
 An instanced mesh of three.js is measured once: a burst that starts with nothing in it was never drawn (`frustumCulled = false`).
 
 # TikTok #22 „LINK W BIO” (a story in 3D, with a voice) and #23 „SEZON 1 – KUŹNIA FENIKSA”
-Brief: `briefs/tiktok-22-23.md`. #22: 150 BPM, 2424 frames = 40.4 s; #23: 128.6 BPM (BEAT = 28), 1568 frames = 26.1 s.
+Brief: `briefs/tiktok-22-23.md`. #22: 150 BPM, 2424 frames = 40.4 s; #23: 128.6 BPM (BEAT = 28), 1456 frames = 24.3 s.
 ```
 story/room.py            the room and the boy in Blender (pip „bpy” 5.x in its own venv, Cycles): `Room`, `Boy` (joints, a face, `reach()` = a hand that
                          goes to a place), `Cam`;  story/shots.py = the ten shots, 30 pictures a second:

@@ -94,7 +94,7 @@ def build():
     # the cuts: air, then weight
     for i, f in enumerate([T[k] for k in ('kurde', 'wings', 'cape', 'season', 'reforge', 'fps', 'graj', 'panel', 'kuznia', 'tnt', 'dance', 'fly')] + [T['wings'] + 24, T['wings'] + 48]): P(whoosh(.24, 700, 7500, peak=.6), f - 10, .36, (-.4, .4)[i % 2]); P(thunk(140), f, .36)
     for i in range(6): f = T['skies'] + 24 * i; P(whoosh(.2, 1200, 9000), f - 8, .3, (-.5, .5)[i % 2]); P(glock((88, 91, 95, 93, 96, 100)[i] , 1.0), f, .3, (.4, -.4)[i % 2])
-    for f in (T['kuznia'] + 20, T['kuznia'] + 42, T['kuznia'] + 62): P(click(), f, .8); P(anvil(.6), f, .22)
+    for f in (T['kuznia'] + 6, T['kuznia'] + 27, T['kuznia'] + 50): P(click(), f, .8); P(anvil(.6), f, .22)
     for k in range(5): P(blip(1400 + 160 * k, 1400 + 160 * k, .03), T['tnt'] + 6 + 11 * k, .34)            # the fuse
     x = T['tnt'] + 60; P(boom(1.6, 70, 28, .5), x, 1.1); P(smash(1.0), x, .55); P(filt(noise(1.2), 'lp', 900) * expdec(1.2, .3), x, .7)
     P(glass(.9), T['enter'], .3); P(filt(noise(.5), 'hp', 2500) * expdec(.5, .05), T['enter'] + 6, .5); P(boom(1.2, 74, 32, .35), T['enter'] + 6, .7); P(whoosh(1.1, 300, 4200), T['fly'] - 6, .4)
