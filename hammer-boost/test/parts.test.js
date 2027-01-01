@@ -17,6 +17,7 @@ const { createClean, programs } = require('../src/main/clean');
 const { createStartup, isOn, mark, exeOf, APPROVED_HKCU } = require('../src/main/startup');
 const { createPowerPlan, HIGH, BALANCED, BEST, ONCE } = require('../src/main/powerplan');
 const { createSession, tasks } = require('../src/main/session');
+const { createCalm, LEAVE, SOFT } = require('../src/main/calm');
 const { createGameConfig, change } = require('../src/main/gameconfig');
 const fps = require('../src/main/fpstest');
 
@@ -300,6 +301,40 @@ test('gra: zauważona, z pierwszeństwem, po niej wszystko wraca', async () => {
   assert.equal(s.state(), null, 'program w Javie to nie Minecraft');
   await s.stop();
   assert.deepEqual(tasks('INFO: brak\r\n"A b.exe","12","x"'), [{ name: 'a b.exe', pid: 12 }]);
+});
+
+test('programy w tle ustępują grze i wracają – także po nagłym zamknięciu aplikacji', async () => {
+  const file = path.join(tmp(), 'calm.json');
+  const asked = [];
+  const ps = async (name, i) => {
+    assert.equal(name, 'calm');
+    asked.push(i);
+    return { list: i.do === 'on' ? [{ pid: 100 + asked.length, name: 'chrome.exe', start: '1', control: 0, state: 0, eco: false }, { pid: 200 + asked.length, name: 'updater.exe', start: '2', control: 0, state: 0, eco: true }] : i.list };
+  };
+  assert.deepEqual(await createCalm({ file, ps }).on({ pid: 7, exes: ['gra.exe'] }), { programs: 2, processes: 2 });
+  assert.ok(asked[0].game === 7 && asked[0].leave.includes('gra.exe') && asked[0].leave.includes('discord.exe') && asked[0].soft.includes('chrome.exe'));
+  const again = createCalm({ file, ps }); // (the app fell over and was opened again in the middle of the game)
+  assert.deepEqual(await again.on({ pid: 7 }), { programs: 2, processes: 4 });
+  assert.deepEqual(asked[1].skip, [101, 201]);
+  assert.deepEqual([await again.off(), fs.existsSync(file), await again.off()], [{ back: 4 }, false, { back: 0 }]);
+  assert.deepEqual(asked[2].list.map((x) => x.pid), [101, 201, 102, 202]);
+  assert.equal(LEAVE.some((x) => SOFT.includes(x)), false);
+  // in a game: at the start, for what is opened later, and back at the end
+  let clock = 0;
+  let live = true;
+  const log = [];
+  const s = createSession({ games: () => [{ id: 'cs2', name: 'CS2', exes: ['cs2.exe'] }], settings: () => ({ session: true, calm: true }), run: async () => ({ code: 0, out: '"cs2.exe","5","c"' }), power: { raise: async () => ({}), lower: async () => ({}) }, calm: { on: async (g) => (log.push(g.pid), { programs: 12, processes: 40 }), off: async () => log.push('off') }, whois: async () => null, isAlive: () => live, now: () => clock, every: 1e8, watch: 1e8, settle: 1 });
+  s.start();
+  await s.tick();
+  assert.deepEqual(s.state().done, [{ what: 'calm', ok: true, text: 'Ustępuje grze: 12 programów w tle' }]);
+  clock = 61_000;
+  await s.tick();
+  clock = 122_000;
+  await s.tick();
+  live = false;
+  await s.tick();
+  assert.deepEqual(log, ['off', 5, 5, 'off']);
+  await s.stop();
 });
 
 test('gra: prawdziwa przed narzędziem ze Steama, serwer w Javie to nie gra, kabel laptopa w trakcie', async () => {

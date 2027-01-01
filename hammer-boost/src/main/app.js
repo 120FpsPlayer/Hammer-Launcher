@@ -22,13 +22,14 @@ const { createClean, programs, NAMES } = require('./clean');
 const { createStartup } = require('./startup');
 const { createPowerPlan } = require('./powerplan');
 const { createSession } = require('./session');
+const { createCalm } = require('./calm');
 const { createGameConfig } = require('./gameconfig');
 const { createMeasure } = require('./fpstest');
 const { weak } = require('./tweaks');
 const { createAccess } = require('./access');
 
-const DEFAULTS = { session: true, power: true, priority: true, closeApps: [], tray: true, trayTold: false, login: false, sounds: true, motion: true, welcome: false, own: [], hidden: [], servers: {}, last: null };
-const SWITCHES = ['session', 'power', 'priority', 'tray', 'trayTold', 'login', 'sounds', 'motion', 'welcome'];
+const DEFAULTS = { session: true, power: true, priority: true, calm: true, closeApps: [], tray: true, trayTold: false, login: false, sounds: true, motion: true, welcome: false, own: [], hidden: [], servers: {}, last: null };
+const SWITCHES = ['session', 'power', 'priority', 'calm', 'tray', 'trayTold', 'login', 'sounds', 'motion', 'welcome'];
 /** What works also without access (access.js): getting in, looking, and above all taking back what was changed. */
 const OPEN_ALWAYS = new Set(['start', 'look', 'tweaks', 'history', 'revert', 'set', 'openDir', 'icon', 'games', 'unwatch', 'configState', 'configRestore', 'access', 'accessTrial', 'accessCode', 'accessBuy', 'accessAgain', 'accessGiveUp', 'accessLeave', 'accessSubscription']);
 const EXE_NAME = /^[\p{L}\p{N} ._()+&'!-]{1,80}\.exe$/iu;
@@ -102,9 +103,10 @@ function createApp({ dir, emit = () => {}, battery, exe = process.execPath, args
   const config = createGameConfig({ dir: file('gry'), running: isRunning });
 
   /* games being played */
+  const calm = createCalm({ file: file('calm.json'), ps });
   const played = () => readJson(file('played.json'), {});
   const session = createSession({
-    games: () => list.filter((g) => g.exes.length).map((g) => ({ ...g, known: g.known || g.from === 'own' })), settings: () => (access.allowed() ? settings : { ...settings, session: false }), run, power, startExe, whois: (pid) => ps('whois', { pid }),
+    games: () => list.filter((g) => g.exes.length).map((g) => ({ ...g, known: g.known || g.from === 'own' })), settings: () => (access.allowed() ? settings : { ...settings, session: false }), run, power, calm, startExe, whois: (pid) => ps('whois', { pid }),
     onChange: (s) => emit('session', s),
     onEnd: (e) => {
       const p = played();

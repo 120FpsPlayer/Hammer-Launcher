@@ -1,7 +1,8 @@
 'use strict';
 
 /**
- * While a game runs: full power, the game a little before other programs, chosen programs closed – and everything back when it ends.
+ * While a game runs: full power, the game a little before other programs, everything in the background a step back (calm.js), chosen programs closed – and everything
+ * back when it ends.
  * Light on purpose: the list of programs is asked for every few seconds only while NO game runs; during a game „is this one still there?” costs
  * nothing, and the list is looked at once in a while (is the number still the game's, did the real game start after a tool?).
  */
@@ -23,21 +24,25 @@ const alive = (pid) => {
 };
 /** Programs that keep files safe are started again after the game – what the player closed for good measure (a browser, Discord) stays closed. */
 const RESUME = { 'onedrive.exe': ['/background'], 'dropbox.exe': ['/systemstartup'], 'googledrivefs.exe': [] };
+const many = (n, one, few, more) => (n === 1 ? one : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? few : more);
 const IS_JAVA = /^javaw?\.exe$/;
 /** Java is Minecraft when its window says so; a server somebody runs at home has no window (or one called „Minecraft server”). */
 const isMinecraft = (w) => /minecraft|hammer|lunar client|badlion|labymod|feather/i.test(`${w?.title}`) && !/minecraft server|serwer/i.test(`${w?.title}`);
 
 /**
- * games() → [{ id, name, exes, known }] · settings() → { session, power, priority, closeApps: ['onedrive.exe'] } · whois(pid) → { path, title }
+ * games() → [{ id, name, exes, known }] · settings() → { session, power, priority, calm, closeApps: ['onedrive.exe'] } · whois(pid) → { path, title }
+ * calm: createCalm() – programs opened in the middle of a game step back too (looked at after a minute, then every ten: each look costs a moment of the processor)
  * startExe(path, args) · onChange(state | null), onEnd({ id, name, seconds })
  */
-function createSession({ games, settings, run, power, whois, startExe = () => {}, onChange = () => {}, onEnd = () => {}, now = Date.now, isAlive = alive, raisePriority = (pid) => os.setPriority(pid, os.constants.priority.PRIORITY_ABOVE_NORMAL), every = 6000, watch = 2500, settle = 4000, again = 30_000 }) {
+function createSession({ games, settings, run, power, calm = { on: async () => null, off: async () => {} }, whois, startExe = () => {}, onChange = () => {}, onEnd = () => {}, now = Date.now, isAlive = alive, raisePriority = (pid) => os.setPriority(pid, os.constants.priority.PRIORITY_ABOVE_NORMAL), every = 6000, watch = 2500, settle = 4000, again = 30_000, calmAgain = [60_000, 600_000] }) {
   let state = null;
   let timer = null;
   let busy = false;
   let stopped = true;
   let looked = 0;
   let resume = [];
+  let calmed = 0; // when the background was looked at last, and how often
+  let calmTimes = 0;
   const javas = new Map(); // pid → { at, yes }: PowerShell is not asked about the same program every few seconds
   const plan = (ms) => {
     clearTimeout(timer);
@@ -88,6 +93,21 @@ function createSession({ games, settings, run, power, whois, startExe = () => {}
       }
     }
     await closeApps(s.closeApps ?? [], game, at);
+    calmTimes = 0;
+    await quiet(game.exes, at);
+  }
+  /** Everything else the player has open makes room for the game. */
+  async function quiet(exes, at) {
+    calmed = now();
+    calmTimes += 1;
+    if (!settings().calm || state?.at !== at) return;
+    try {
+      const r = await calm.on({ pid: state.pid, exes });
+      if (r?.programs) state?.at === at && (state.done = state.done.filter((d) => d.what !== 'calm'), step(at, 'calm', true, `Ustępuje grze: ${r.programs} ${many(r.programs, 'program', 'programy', 'programów')} w tle`));
+      if (state?.at !== at) await calm.off(); // (the game ended while Windows was being asked)
+    } catch {
+      step(at, 'calm', false, 'Windows nie pozwolił odsunąć programów w tle.');
+    }
   }
   /** Asked to close, never forced: nothing unsaved is lost. Said only once it is really gone. */
   async function closeApps(wanted, game, at) {
@@ -121,7 +141,7 @@ function createSession({ games, settings, run, power, whois, startExe = () => {}
   async function end() {
     const was = state;
     state = null;
-    await power.lower();
+    await Promise.all([power.lower(), calm.off().catch(() => null)]);
     bringBack();
     say();
     onEnd({ id: was.id, name: was.name, at: was.at, seconds: Math.round((now() - was.at) / 1000) });
@@ -131,6 +151,7 @@ function createSession({ games, settings, run, power, whois, startExe = () => {}
     busy = true;
     try {
       if (state && !isAlive(state.pid)) await end();
+      else if (state && now() - calmed >= calmAgain[Math.min(calmTimes, calmAgain.length) - 1]) await quiet(games().find((g) => g.id === state.id)?.exes ?? [state.exe], state.at);
       else if (state && now() - looked >= again) {
         looked = now();
         const all = await list();
@@ -154,13 +175,13 @@ function createSession({ games, settings, run, power, whois, startExe = () => {}
   return {
     start() {
       stopped = false;
-      power.lower().finally(() => plan(1500)); // (a plan left behind by a closed app goes back first)
+      Promise.all([power.lower(), calm.off().catch(() => null)]).finally(() => plan(1500)); // (what a closed app left behind goes back first)
     },
     async stop() {
       stopped = true;
       clearTimeout(timer);
       if (state) {
-        await power.lower();
+        await Promise.all([power.lower(), calm.off().catch(() => null)]);
         bringBack();
       }
     },
