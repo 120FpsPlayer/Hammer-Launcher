@@ -1,6 +1,7 @@
 'use strict';
 /* Sklep → „Sezon” (main: season.js; the website: hammershop-bot/src/web/seasons.js). A season is a month, or as long as the owner sets it: 30 levels
-   won with XP (for playing – four goals a day and every half an hour – and a little for what is bought), a free path for everybody and a golden one with Hammer+; what is taken stays for good and is never sold.
+   won with XP (for playing – four goals a day and every half an hour – and a little for what is bought), a free path for everybody and a golden one with Hammer+
+   or this season's battle pass (battlepass.js); what is taken stays for good and is never sold.
 
    The page is a hall (a scene of its own per season): the player's own figure on the podium wears the prize of level 30 – and
    whatever reward is under the mouse –, two more prizes float beside it, in the dock lies the track: levels in a row that is
@@ -11,7 +12,8 @@
      HS.seasonUi.mini(host)    the small bar for Graj → { el, stop }
      HS.seasonUi.load()        asks the website quietly        HS.seasonUi.current()   the last answer for this account
      HS.seasonUi.gained(xp)    „+350 XP w sezonie” after a purchase
-     HS.seasonUi.waiting()     rewards one can take now        HS.seasonUi.pic(reward) a reward's picture */
+     HS.seasonUi.waiting()     rewards one can take now        HS.seasonUi.pic(reward) a reward's picture
+     HS.seasonUi.ask()         asks the website anew – every place that shows the season follows */
 
 (() => {
   const { api, h, clear, icon, fmt, bus, state, attempt } = HS;
@@ -124,6 +126,7 @@
         clear(el, h('span.sn-mini-ico', icon('fire')), h('span.sn-mini-txt', h('b', `Sezon ${soon.n} – ${soon.name}`), h('small', h('span', 'Rusza za'), ' ', h('b', until(soon.from)))));
         return;
       }
+      const sale = HS.passUi?.offer();
       el.title = me.level >= LEVELS ? `Sezon ${s.n} – ${s.name}: poziom ${me.level} z ${LEVELS}` : `Poziom ${me.level} z ${LEVELS} – brakuje ${xpOf(me.need)} do poziomu ${me.level + 1}`;
       el.style.setProperty('--s1', s.colors[0]);
       el.style.setProperty('--s2', s.colors[1]);
@@ -137,6 +140,8 @@
           h('span.sn-mini-line', h('b.ellipsis', s.name), h('small', me.level >= LEVELS ? h('span', 'Wszystko wbite!') : h('span', ofLevel(me)))),
           h('span.gbar', h('i', { style: { '--w': `${(share(me) * 100).toFixed(1)}%` } })),
         ),
+        // (a promotion of the battle pass: seen from the first page)
+        sale?.full ? h('span.sn-mini-off', 'Battle pass', ` −${sale.percent}%`) : null,
         waiting() ? h('span.sn-mini-wait', { title: 'Nagrody do odebrania' }, icon('gift'), h('b', String(waiting()))) : prize ? h('span.slot.sn-mini-prize', { title: `Poziom ${next.level}: ${nameOf(prize)}` }, pic(prize, 34)) : null,
       );
     };
@@ -355,7 +360,8 @@
       const reached = Boolean(me && me.level >= l.level);
       const open = reached && !taken && (path === 'free' || me.plus);
       const locked = path === 'plus' && !me?.plus;
-      const word = taken ? 'Odebrane – jest Twoje na zawsze' : open ? 'Kliknij, żeby odebrać' : locked && reached ? 'Czeka na złotej ścieżce – odbierzesz to z Hammer+' : locked ? 'Złota ścieżka – z Hammer+' : `Na poziomie ${l.level}`;
+      const sold = Boolean(HS.passUi.offer());
+      const word = taken ? 'Odebrane – jest Twoje na zawsze' : open ? 'Kliknij, żeby odebrać' : locked && reached ? (sold ? 'Czeka na złotej ścieżce – odbierzesz to z battle passem albo Hammer+' : 'Czeka na złotej ścieżce – odbierzesz to z Hammer+') : locked ? (sold ? 'Złota ścieżka – z battle passem albo Hammer+' : 'Złota ścieżka – z Hammer+') : `Na poziomie ${l.level}`;
       const el = h(
         `button.slot.sn-slot.${path}${path === 'plus' ? '.gold' : ''}${taken ? '.taken' : ''}${open ? '.open' : ''}${reached ? '' : '.ahead'}${locked ? '.locked' : ''}${l.level === LEVELS ? '.last' : ''}`,
         { type: 'button', 'data-reward': `${l.level}:${path}`, title: `${names(list)} – ${word}`, 'aria-label': `Poziom ${l.level}: ${names(list)}. ${word}`, onclick: () => (open ? take(el, { level: l.level, path }) : info(l, path, me)) },
@@ -377,6 +383,7 @@
       const taken = me?.claimed[path].includes(l.level);
       const show = wearable(r);
       const s = current().season;
+      const cost = HS.passUi.offer();
       const box = show && HS.figure3d?.works() ? h('div.sn-got-figure') : h('div.sn-got-big', pic(r, 150));
       let v = null;
       const m = HS.modal({
@@ -398,10 +405,15 @@
             r.type === 'thing' ? h('p.hint', ui().aboutOf(entry(r))) : null,
             taken
               ? h('div.shop-buy-own', icon('check-circle'), h('div', h('b', 'Masz to'), h('small', 'Jest Twoje na zawsze – także bez Hammer+ i po tym sezonie.')))
-              : h('p.sn-need', icon(me && me.level >= l.level ? 'crown' : 'play'), h('span', me && me.level >= l.level ? 'Poziom już wbity. Z Hammer+ odbierzesz to od razu.' : `Brakuje Ci ${xpOf(Math.max(0, l.level * s.xp.level - (me?.total ?? 0)))} – to ${fmt.count(l.level - (me?.level ?? 0), 'poziom', 'poziomy', 'poziomów')}.`), path === 'plus' && !me?.plus && !(me && me.level >= l.level) ? h('span', 'Potrzebny jest też aktywny Hammer+.') : null),
+              : h('p.sn-need', icon(me && me.level >= l.level ? 'crown' : 'play'), h('span', me && me.level >= l.level ? (cost ? 'Poziom już wbity. Z battle passem albo Hammer+ odbierzesz to od razu.' : 'Poziom już wbity. Z Hammer+ odbierzesz to od razu.') : `Brakuje Ci ${xpOf(Math.max(0, l.level * s.xp.level - (me?.total ?? 0)))} – to ${fmt.count(l.level - (me?.level ?? 0), 'poziom', 'poziomy', 'poziomów')}.`), path === 'plus' && !me?.plus && !(me && me.level >= l.level) ? h('span', cost ? 'Potrzebny jest też battle pass albo Hammer+.' : 'Potrzebny jest też aktywny Hammer+.') : null),
           ),
         ),
-        foot: [h('button.btn.ghost', { type: 'button', onclick: () => m.close() }, 'Zamknij'), path === 'plus' && !me?.plus && !taken ? h('button.btn.gold', { type: 'button', onclick: () => (m.close(), HS.shopUi.openPacks()) }, icon('crown'), 'Zobacz Hammer+') : null],
+        foot: [h('button.btn.ghost', { type: 'button', onclick: () => m.close() }, 'Zamknij'), ...(path === 'plus' && !me?.plus && !taken
+          ? [
+              h(`button.btn${cost ? '' : '.gold'}`, { type: 'button', onclick: () => (m.close(), HS.shopUi.openPacks()) }, icon('crown'), 'Zobacz Hammer+'),
+              cost ? h('button.btn.gold.bp-buy', { type: 'button', onclick: () => (m.close(), HS.passUi.dialog(draw)) }, h('span', 'Battle pass'), HS.passUi.price(cost)) : null,
+            ]
+          : [])],
       });
       if (show && HS.figure3d?.works())
         ui().skinForPreview().then((skin) => {
@@ -426,7 +438,7 @@
           last ? h('span.sn-next', 'Wszystkie poziomy wbite!') : me ? h('span.sn-next', h('b', ofLevel(me)), h('span.sn-need-xp', h('span', ' – '), h('span', `brakuje ${xpOf(me.need)} do poziomu ${me.level + 1}`))) : null,
           h('span.grow'),
           me?.waiting ? all : null,
-          h('span.sn-legend', h('i.free'), 'dla każdego', h('i.plus'), 'z Hammer+'),
+          h('span.sn-legend', h('i.free'), 'dla każdego', h('i.plus'), s.pass ? 'złota ścieżka' : 'z Hammer+'),
         ),
         h(
           'div.sn-rows',
@@ -480,7 +492,7 @@
           'div.sn-steps',
           step(1, 'Grasz', 'Uruchamiasz Minecrafta w Hammer Launcherze. Liczy się każda gra.', 'play'),
           step(2, 'Zbierasz XP', 'Raz dziennie za 10, 20, 30 i 60 minut gry, a do tego za każde pół godziny. Z Hammer+ dostajesz więcej.', 'star'),
-          step(3, 'Zbierasz nagrody', 'Dla każdego młotki i kilka rzeczy. Z Hammer+ nagroda na każdym poziomie.', 'gift'),
+          step(3, 'Zbierasz nagrody', 'Dla każdego młotki i kilka rzeczy. Z Hammer+ albo battle passem nagroda na każdym poziomie.', 'gift'),
           step(4, 'Zostają na zawsze', 'Po sezonie nikt nowy ich już nie zdobędzie i nie kupi.', 'gem'),
         ),
       );
@@ -510,10 +522,20 @@
         h('button.sn-xp-more', { type: 'button', onclick: () => xpDialog(s, me) }, h('span', 'Skąd biorę XP?'), icon('chevron-right')),
       );
     }
-    /** Without Hammer+: what the golden path gives, low enough to leave the prize under it in sight. */
+    /** The golden path is closed: the battle pass for młotki and Hammer+ – low enough to leave the prize under it in sight. */
     function goldCard(s, me) {
       const shop = ui().current();
       if (!shop) return null;
+      const cost = HS.passUi.offer();
+      if (cost)
+        return h(
+          'section.glass.shop-plus-card.sn-gold.sn-pass',
+          { 'data-pass': '' },
+          h('div.sn-gold-head', h('span.sn-pass-ico', icon('crown')), h('div', h('b', 'Złota ścieżka'), me.locked ? h('small.hot', fmt.count(me.locked, 'nagroda już czeka', 'nagrody już czekają', 'nagród już czeka')) : h('small', 'Nagroda na każdym poziomie')), cost.full ? HS.raw(h('i.bp-off', `−${cost.percent}%`)) : null),
+          h('button.go.shop-plus-go', { type: 'button', onclick: () => HS.passUi.dialog(draw) }, h('span', 'Battle pass'), HS.passUi.price(cost)),
+          HS.passUi.promoLeft(cost),
+          h('button.sn-pass-plus', { type: 'button', onclick: () => ui().openPacks() }, h('span', 'Albo Hammer+ i cały Sklep'), icon('chevron-right')),
+        );
       const cheapest = (shop.plans ?? []).reduce((a, p) => (!a || p.price < a.price ? p : a), null);
       return h(
         'section.glass.shop-plus-card.sn-gold',
@@ -632,6 +654,7 @@
             ? h(
                 'section.glass.sn-mine',
                 h('b.shop-plus-title', h('img', { src: 'assets/hammer-mark-48.png', alt: '', width: '30', height: '30' }), 'Złota ścieżka'),
+                me.pass && !me.hammerPlus ? h('p.sn-gold-note', icon('crown'), h('span', 'Masz battle pass tego sezonu')) : null,
                 h('div.sn-mine-row', h('span', 'Odebrane nagrody'), h('b', `${rewards(s, me)} / ${rewards(s)}`)),
               )
             : null,
@@ -672,5 +695,10 @@
   }
 
   HS.views.season = { title: 'Sezon', icon: 'fire', parent: 'shop', scene: sceneNow, lively: true, render };
-  HS.seasonUi = { mini, load, current, waiting, upcoming, gained, pic, nameOf, kindOf, reveal, scene: sceneNow };
+  /** A new state somebody else got (the battle pass was bought). */
+  const took = (st) => {
+    if (st) state.season = st;
+    bus.emit('season', current());
+  };
+  HS.seasonUi = { mini, load, ask: () => quiet(true), took, now: clock, lastDay, current, waiting, upcoming, gained, pic, nameOf, kindOf, reveal, scene: sceneNow };
 })();

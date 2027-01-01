@@ -258,7 +258,7 @@ test('/admin → „Przedmioty” in a real browser at 1366 and 390 px', { skip:
     // Hammer+ and młotki taken: asked first, then said – the rest of the wallet and the things stay
     hammerplus.grantKnown(website.guildOf().id, { mc: MC.Kamyk, nick: 'Kamyk', days: 30 });
     await page.locator('#things-player-form button').click();
-    const takes = page.locator('#things-player .things-takes');
+    const takes = page.locator('#things-player .things-takes:not(.things-passes)');
     await takes.getByRole('button', { name: 'Zabierz Hammer+' }).waitFor();
     await narrow('what can be taken');
     await shot('przedmioty-zabierz', '#things-player');
@@ -275,6 +275,20 @@ test('/admin → „Przedmioty” in a real browser at 1366 and 390 px', { skip:
     await page.locator('#things-player .things-head', { hasText: 'bez Hammer+' }).waitFor();
     assert.deepEqual([shop.balanceOf(MC.Kamyk), website.panelPlus.running(MC.Kamyk)], [70, false]);
     assert.equal(await takes.getByRole('button', { name: 'Zabierz Hammer+' }).count(), 0);
+    // a battle pass for free, and taken back (src/web/battlepass.js)
+    const passes = page.locator('#things-player .things-passes');
+    assert.match(await passes.textContent(), /Nie ma żadnego\.🎟️ Daj za darmo: Sezon \d+/);
+    await passes.getByRole('button', { name: /Daj za darmo/ }).click();
+    await page.locator('#confirm-yes').click();
+    await passes.locator('.row', { hasText: 'od nas' }).waitFor();
+    const held = require('../src/web/battlepass').listFor(MC.Kamyk);
+    assert.deepEqual(held.map((x) => x.via), ['gift']);
+    await narrow('battle passes');
+    await shot('przedmioty-battle-pass', '#things-player');
+    await passes.getByRole('button', { name: 'Zabierz' }).click();
+    await page.locator('#confirm-yes').click();
+    await passes.getByText('Nie ma żadnego.').waitFor();
+    assert.equal(require('../src/web/battlepass').listFor(MC.Kamyk).length, 0);
     if (shots) await page.screenshot({ path: path.join(shots, `przedmioty-cala-${w}.png`), fullPage: true });
     assert.deepEqual(problems, [], `${w}: the panel`);
     shop.setSettings({ items: { 'pet/duck': null } });

@@ -37,6 +37,20 @@
     if (plus.forever) return 'Hammer+ na zawsze';
     return `Hammer+ na ${fmt.count(plus.days, 'dzień', 'dni', 'dni')}`;
   }
+  /** Which season the battle pass of an offer is for on this account (the website says it: the one that runs, or the next one without a pass). */
+  const passSeason = (o) => (o.passFor ? `Battle pass na Sezon ${o.passFor.n} – ${o.passFor.name}` : 'Złota ścieżka jednego sezonu');
+  /** Before paying for an offer with a battle pass: which season it is for – and that a running Hammer+ opens the golden path anyway. */
+  function passNote(o, st) {
+    const text =
+      st.plusUntil === 0
+        ? 'Masz Hammer+ na zawsze, więc złota ścieżka jest u Ciebie zawsze otwarta – battle pass z tej oferty nic Ci nie doda.'
+        : st.plus
+          ? 'Masz Hammer+, więc złota ścieżka jest już otwarta. Battle pass przyda się, gdy Hammer+ skończy się przed końcem sezonu.'
+          : o.passFor && !o.passFor.first
+            ? `Battle pass na teraz już masz – ten będzie na Sezon ${o.passFor.n} – ${o.passFor.name}.`
+            : null;
+    return text ? h('p.muted.sm-buy-note', text) : null;
+  }
   /** The parts of an offer as small chips: Hammer+, młotki, the things (by the launcher's own names when it knows them). */
   function givesChips(o) {
     const thing = (t) => {
@@ -46,6 +60,7 @@
     return [
       o.plus ? h('span.offer-give.plus', icon('crown'), h('span', plusWords(o.plus))) : null,
       o.hammers ? h('span.offer-give.coins', ui().coins(o.hammers), monthly(o) ? h('span', 'co miesiąc') : null) : null,
+      o.pass ? h('span.offer-give.plus', { title: passSeason(o) }, icon('crown'), h('span', 'Battle pass'), monthly(o) ? h('span', 'co miesiąc') : null) : null,
       ...o.things.map(thing),
     ];
   }
@@ -76,14 +91,16 @@
 
   /* ── paying in the browser ── */
   /** What the account has now – the window that waits for Stripe compares it with what comes. */
-  function snapshot(st) {
+  function snapshot(st, item = null) {
     return {
+      passFor: passOf(st, item),
       hammers: st?.hammers ?? 0,
       plusUntil: st?.plusUntil ?? null,
       owned: st?.catalogue.filter((e) => e.owned).length ?? 0,
       subs: (st?.subscriptions ?? []).filter((s) => s.state !== 'ended').map((s) => s.id),
     };
   }
+  const passOf = (st, item) => st?.offers.find((o) => o.id === item?.id)?.passFor?.n ?? null;
   /** Did the payment arrive? A pack: more młotki; Hammer+: it moved; an offer: anything of it. */
   function arrived(kind, item, before, st) {
     if (!st) return false;
@@ -91,6 +108,8 @@
     if (kind === 'pack') return st.hammers > before.hammers;
     if (kind === 'plan') return plusMoved;
     if (monthly(item)) return st.subscriptions.some((s) => s.offer === item.id && s.state !== 'ended' && !before.subs.includes(s.id));
+    // (a battle pass came: the next one of this offer would be for another season)
+    if (item.pass && before.passFor && passOf(st, item) && passOf(st, item) !== before.passFor) return true;
     return st.hammers > before.hammers || plusMoved || st.catalogue.filter((e) => e.owned).length > before.owned;
   }
 
@@ -145,6 +164,7 @@
         m.close();
         HS.sound?.play?.('success');
         HS.toast('ok', thanks[kind], 7000);
+        if (item.pass) HS.seasonUi.ask(); // the golden path is open now
         onPaid();
         return;
       }
@@ -285,6 +305,7 @@
           `div.sm-buy.k-${kind}`,
           h('div.sm-buy-what', h('div.sm-buy-mark', what.mark), h('div.grow', what.name, st.account?.name ? h('small', h('span', 'Konto:'), ' ', HS.raw(h('b', st.account.name))) : null), priceBox),
           noteBox,
+          item.pass ? passNote(item, st) : null,
           codeBox,
           h(
             'label.sm-consent',
@@ -322,7 +343,7 @@
     if (!st) return;
     const chosen = await buyDialog(kind, item, st);
     if (!chosen) return;
-    const before = snapshot(st);
+    const before = snapshot(st, item);
     await HS.busy(btn, async () => {
       const res = await attempt(() => api.hammers.checkout({ [kind]: item.id }, chosen.code, true));
       if (!res) return;
@@ -840,7 +861,7 @@
     const st = current();
     const website = String(state.info?.config?.website ?? 'https://hammerclient.com').replace(/\/+$/, '');
     const invite = HS.plusUi?.referralCard?.(website, { forever: st.plusUntil === 0 }) ?? null;
-    return h('div.shop-money', h('div.sm-main', plusCard(st, draw), offersCard(st, draw), packsCard(st, draw)), h('div.sm-side', subsCard(st), codeCard(st, draw), invite, factsCard(), historyCard(st)));
+    return h('div.shop-money', h('div.sm-main', plusCard(st, draw), HS.passUi.card(draw), offersCard(st, draw), packsCard(st, draw)), h('div.sm-side', subsCard(st), codeCard(st, draw), invite, factsCard(), historyCard(st)));
   }
 
   /** The page: the head with the wallet on it, then the tab's cards. */
@@ -855,7 +876,7 @@
       const signed = state.account && !state.account.needsLogin;
       clear(
         head,
-        h('div', h('h1', 'Hammer+ i młotki'), h('p', 'Wszystko, za co płacisz prawdziwymi pieniędzmi – i kody, które coś dają.')),
+        h('div', h('h1', 'Hammer+ i młotki'), h('p', 'Hammer+, battle pass, oferty i paczki młotków – i kody, które coś dają.')),
         st ? h('div.actions', ui().supportButton(draw), h('div.shop-wallet.glass.pill', ui().coins(st.hammers)), h('button.btn.icon', { type: 'button', title: 'Odśwież', 'aria-label': 'Odśwież', onclick: () => reload(true) }, icon('refresh'))) : null,
       );
       if (!signed) return void clear(body, h('div.card', HS.empty('store', 'Zaloguj się, żeby wejść do Sklepu', 'Młotki i zakupy są przypisane do Twojego konta Minecraft – po zalogowaniu masz je na każdym komputerze.', h('button.btn.primary', { onclick: () => HS.login() }, icon('user-plus'), 'Zaloguj się kontem Microsoft'))));
@@ -867,7 +888,7 @@
       failed = null;
       draw();
       try {
-        await Promise.all([ui().loadLists(), ui().load({ force })]);
+        await Promise.all([ui().loadLists(), ui().load({ force }), HS.seasonUi.load({ force }).catch(() => null)]); // (the season: its battle pass)
       } catch (err) {
         failed = err.message;
         if (force && current() && alive) HS.toast('warning', err.message, 6000);
@@ -876,7 +897,7 @@
     }
     clear(root, h('div.page.shop-page.money-page', head, body));
     reload();
-    const offs = [HS.bus.calm('hammers', draw), HS.bus.calm('limited', draw), HS.bus.calm('accounts', draw)];
+    const offs = [HS.bus.calm('hammers', draw), HS.bus.calm('limited', draw), HS.bus.calm('season', draw), HS.bus.calm('accounts', draw)];
     return () => {
       alive = false;
       offs.forEach((off) => off());

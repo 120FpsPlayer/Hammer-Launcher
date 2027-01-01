@@ -15,7 +15,8 @@
  *                                        plusFixed?, limited?, earned?, owners, item?, waits? }], titles, drops, players
  *                                        { all, week, month, plus }, limits, canEdit, now }
  *   GET    things/owners?key=&q=&page=   who has a thing – { items [{ mc, nick, at, via, item?, until }], … } (src/web/paging.js)
- *   GET    things/player?nick=           one account: { account, known { first, seen } | null, hammers, plus, things, titles }
+ *   GET    things/player?nick=           one account: { account, known { first, seen } | null, hammers, plus, things, titles,
+ *                                        passes [{ n, name, at, via, price?, of? }], passNext { n, name } } (battle passes – battlepass.js)
  *   GET    things/drops/<id>/people      who got a „rozdanie”
  *   POST   things/drops/preview          what would happen: { people, had, short, hammers, words, whoText, missing [nick] }
  *   POST   things/drops                  „Daj teraz” { parts, who { type, days?, before?, nicks? }, until?, name?, text?, quiet?,
@@ -26,7 +27,8 @@
  *                                        `welcome` of GET things, `offers` there: the owner's offers as sets of parts to start from
  *   POST   things/take                   { key, mc, item? } – a thing from one account; { mc, hammers: N | 'all' } – młotki (never more
  *                                        than there are) → { taken, hammers }; { mc, plus: true } – its whole Hammer+
- *                                        (src/features/hammerplus.js takeAway)
+ *                                        (src/features/hammerplus.js takeAway); { mc, pass: n } – the battle pass of season n
+ *   POST   things/pass                   { mc, nick } – a battle pass for free: the season that runs, or the next one it has none for
  *   POST   things/titles/<id>/preview    what a new rule would change: { had, after, lost, kept }
  *   PUT    things/titles/<id>            { need?, before?, until?, off?, keep? } | { reset: true, keep? }
  */
@@ -35,6 +37,7 @@ const drops = require('./drops');
 const chat = require('./chat');
 const titles = require('./titles');
 const reforge = require('./reforge');
+const battlepass = require('./battlepass');
 const shop = require('./shop');
 const codes = require('./codes');
 const limited = require('./limited');
@@ -130,6 +133,7 @@ function playerJson(h, account, now = Date.now()) {
     account: { mc: account.mc, nick: account.nick }, known: known && { first: known.first ?? null, seen: known.seen ?? null }, hammers: shop.balanceOf(account.mc), plus: h.plus?.until?.(account.mc) ?? null,
     subs: offers.subsOf(account.mc).filter(offers.live).map((x) => x.name), // the next payment of a running subscription gives again
     things: [...out.values()].sort((a, b) => (b.at ?? 0) - (a.at ?? 0)), titles: titles.progress(account.mc, now),
+    passes: battlepass.listFor(account.mc), passNext: battlepass.nextFor(account.mc, now),
     words: reforge.wordsBy(account.mc), // what they wrote on their things: an engraving, a pet's name
   };
 }
@@ -235,6 +239,13 @@ async function handle(req, res, url, h, { arg, method, owner, log, user }) {
     const from = store.communityPeek('players')?.[mc]?.name || shop.walletOf(mc)?.nick || line(body.nick, 16) || mc.slice(0, 8);
     // (the player's launcher asks for everything again: within seconds with Znajomi on, else at its next look)
     const tell = () => (shop.told(mc, now), chat.nudge([mc]));
+    if (body.pass !== undefined) {
+      const gone = battlepass.take(mc, Number(body.pass));
+      if (!gone) return h.fail(res, 409, `${from} nie ma tego battle passa – odśwież stronę.`);
+      tell();
+      await log(`🏅 Zabrano „${gone.name}” graczowi \`${from}\` – odebrane już nagrody zostają`);
+      return h.send(res, 200, { ok: true });
+    }
     if (body.hammers !== undefined || body.plus !== undefined) {
       if (!/^[0-9a-f]{32}$/.test(mc)) return h.fail(res, 400, 'Najpierw sprawdź gracza.');
       if (body.plus === true) {
@@ -268,6 +279,18 @@ async function handle(req, res, url, h, { arg, method, owner, log, user }) {
     tell();
     await log(`🎀 Zabrano „${name ?? key}” graczowi \`${from}\``);
     return h.send(res, 200, { ok: true });
+  }
+
+  if (kind === 'pass' && method === 'POST') {
+    const mc = String(body.mc ?? '');
+    if (!/^[0-9a-f]{32}$/.test(mc)) return h.fail(res, 400, 'Najpierw sprawdź gracza.');
+    const from = store.communityPeek('players')?.[mc]?.name || shop.walletOf(mc)?.nick || line(body.nick, 16) || mc.slice(0, 8);
+    if (battlepass.nextFor(mc, now).full) return h.fail(res, 409, `${from} ma już battle passy na ${battlepass.AHEAD} sezony.`);
+    const given = battlepass.grant({ mc, name: from }, { via: 'gift', now });
+    shop.told(mc, now);
+    chat.nudge([mc]);
+    await log(`🏅 „${given.name}” za darmo dla gracza \`${from}\``);
+    return h.send(res, 200, { ok: true, given });
   }
 
   // A word a player wrote on a thing (an engraving, a pet's name) taken off – the extra stays paid, they may write another.

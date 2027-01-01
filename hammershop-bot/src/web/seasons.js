@@ -11,8 +11,9 @@
  * not over, in /admin → „Sezony” → „Daty”. What nobody set follows by itself (fromOf / untilOf): a season starts with its month
  * or when the one before it ends, and ends with a month – at least MIN_DAYS after its start – or when the next one is set to
  * start. So moving one moves the ones after it; between two set dates there may be days with no season at all. 30 levels, two paths filled by the same play:
- * the free one (some levels have a reward) and the golden one (a reward on every level – to be taken while Hammer+ runs;
- * who gets Hammer+ later takes every golden level reached so far). Both are a click in the launcher („Odbierz”); what
+ * the free one (some levels have a reward) and the golden one (a reward on every level – to be taken while Hammer+ runs or with
+ * this season's battle pass, bought for młotki or in an offer: src/web/battlepass.js; who gets either later takes every golden level
+ * reached so far). Both are a click in the launcher („Odbierz”); what
  * was reached and not taken is handed out by itself when the month is over (finish).
  *
  * Levels are made of XP (src/web/seasonxp.js – the numbers, one set for every season unless the owner changes one's in the panel):
@@ -54,15 +55,19 @@
  *
  * The launcher's API (header X-Hammer-Session – the community session):
  *   GET  season        → { now, season | null (before Sezon 1), next { n, name, from } | null, me | null (no session), last? }
- *          season { n, name, line, theme, colors, from, until, xp (seasonxp.publicRules), levels [{ level, free [reward], plus [reward] }] }
+ *          season { n, name, line, theme, colors, from, until, xp (seasonxp.publicRules), pass (battlepass.quote:
+ *            { price, full?, percent?, until? } | null – not sold), levels [{ level, free [reward], plus [reward] }] }
  *          me { level, xp (into the level), need (what is missing to the next one), total, today (XP made today), minutes (of play
  *               that counted today), daily [{ minutes, xp, done }], every { minutes, xp, left (minutes to the next; null: the day is
  *               full) }, shop { got, max }, gains [{ at, xp, why: 'daily' | 'every' | 'hammers' | 'money' | 'event' (a mission), minutes? }], bonus (per
- *               cent more now), times? (2 while „Podwójne XP” runs – already in the numbers), plus, claimed { free [level], plus [level] }, waiting (rewards to take now), locked (golden ones
- *               reached that wait for Hammer+) } – every XP in it is what this account really gets, Hammer+ included
+ *               cent more now), times? (2 while „Podwójne XP” runs – already in the numbers), plus (the golden path is open – by Hammer+ or
+ *               by the pass: a launcher from before the pass knows only this), hammerPlus, pass (this season's battle pass is theirs), claimed { free [level], plus [level] }, waiting (rewards to take now), locked (golden ones
+ *               reached that wait for Hammer+ or the pass) } – every XP in it is what this account really gets, Hammer+ included
  *          last { n, name, level, got [reward] } – what the season before handed out by itself (shown for LAST_DAYS days)
  *   POST season/play   { minutes } → { me, event? (the mission these minutes count for – src/web/events.js) }
  *   POST season/claim  { level, path: 'free' | 'plus' } | { all: true } → { got [reward], me, hammers, failed? [{ name, reason }] }
+ *   POST season/pass   { price (the one the player saw) } → { bought { n, name, price, support?, season? }, me, hammers }   402: not enough
+ *                      młotki, 409: has it, has Hammer+, not sold, dearer now
  */
 
 const store = require('./store');
@@ -71,6 +76,7 @@ const shop = require('./shop');
 const limited = require('./limited');
 const seasonThings = require('./seasonthings');
 const xp = require('./seasonxp');
+const battlepass = require('./battlepass');
 
 const { LEVELS } = xp;
 // One call counts for half an hour at most. The launcher calls every five minutes and, when the site did not answer (its
@@ -286,6 +292,8 @@ const open = (s, p, plusPath) => {
 /** The account's side of the season (see the API at the top). */
 function meJson(s, mc, { plus = false, now = Date.now() } = {}) {
   const p = playerOf(s.n, mc);
+  const pass = battlepass.holds(s.n, mc);
+  const golden = Boolean(plus) || pass;
   const today = p && p.d === shop.dayOf(now) ? p : null;
   const level = levelOf(s, p);
   const total = p?.x ?? 0;
@@ -300,7 +308,7 @@ function meJson(s, mc, { plus = false, now = Date.now() } = {}) {
     daily: xp.DAILY_MINUTES.map((minutes, i) => ({ minutes, xp: gives(s.xp.daily[i], today?.b?.includes(minutes) ? 1 : times), done: Boolean(today?.b?.includes(minutes)) })),
     every: { minutes: xp.EVERY, xp: gives(s.xp.each), left: seconds + left > s.xp.hours * 3600 ? null : Math.ceil(left / 60) },
     shop: { got: p?.m ?? 0, max: s.xp.shopMax }, gains: (p?.z ?? []).map(([at, n, why, minutes]) => ({ at, xp: n, why, ...(minutes && { minutes }) })),
-    bonus: plus ? s.xp.plus : 0, ...(times > 1 && { times }), plus: Boolean(plus), claimed: { free: [...(p?.f ?? [])], plus: [...(p?.g ?? [])] }, waiting: free + (plus ? gold : 0), locked: plus ? 0 : gold,
+    bonus: plus ? s.xp.plus : 0, ...(times > 1 && { times }), plus: golden, hammerPlus: Boolean(plus), pass, claimed: { free: [...(p?.f ?? [])], plus: [...(p?.g ?? [])] }, waiting: free + (golden ? gold : 0), locked: golden ? 0 : gold,
   };
 }
 /** How many rewards wait for the account now – GET items → `season`. null: no season, or nothing of it for this account. */
@@ -419,11 +427,12 @@ function claim(account, body = {}, { plus = false, now = Date.now() } = {}) {
     throw problem(409, `Sezon ${next} rusza ${limited.moment(fromOf(next))} – ${next === 1 ? 'jeszcze nie ma' : 'teraz nie ma'} czego odbierać.`);
   }
   const p = playerOf(s.n, account.mc);
+  const golden = plus || battlepass.holds(s.n, account.mc);
   const got = [];
   const failed = [];
   if (body.all === true) {
     for (const plusPath of [false, true]) {
-      if (plusPath && !plus) continue;
+      if (plusPath && !golden) continue;
       for (const level of open(s, p, plusPath)) {
         const taken = take(s, p, account, level, plusPath, now);
         got.push(...taken.got);
@@ -434,10 +443,10 @@ function claim(account, body = {}, { plus = false, now = Date.now() } = {}) {
     const level = Number(body.level);
     const plusPath = body.path === 'plus';
     if (!Number.isInteger(level) || level < 1 || level > LEVELS || !['free', 'plus'].includes(body.path)) throw problem(400, 'Wybierz poziom i ścieżkę.');
-    if (!s.levels[level - 1][plusPath ? 1 : 0].length) throw problem(409, 'Na tym poziomie nie ma nagrody za darmo – jest na złotej ścieżce, z Hammer+.');
+    if (!s.levels[level - 1][plusPath ? 1 : 0].length) throw problem(409, 'Na tym poziomie nie ma nagrody za darmo – jest na złotej ścieżce, z Hammer+ albo battle passem.');
     if (level > levelOf(s, p)) throw problem(409, `Poziom ${level} jeszcze przed Tobą – wbijesz go, grając.`);
     if ((plusPath ? p.g : p.f).includes(level)) throw problem(409, 'Ta nagroda jest już odebrana.');
-    if (plusPath && !plus) throw problem(403, 'Złota ścieżka jest z Hammer+ – gdy go włączysz, odbierzesz wszystkie poziomy, które już masz.');
+    if (plusPath && !golden) throw problem(403, 'Złota ścieżka jest z Hammer+ albo z battle passem – z jednym z nich odbierzesz wszystkie poziomy, które już masz.');
     const taken = take(s, p, account, level, plusPath, now);
     if (!taken.got.length && taken.failed.length) throw problem(409, taken.failed[0].reason);
     got.push(...taken.got);
@@ -450,7 +459,7 @@ function claim(account, body = {}, { plus = false, now = Date.now() } = {}) {
 // ───────────── The end of a season ─────────────
 /**
  * A season that is over: everybody gets what they reached and did not take – the free path always, the golden one when Hammer+
- * ran at the last credit or runs at the end. plusUntil(mc): unix s, 0 = forever, null = none. Once (season.ended).
+ * ran at the last credit or runs at the end, or with the season's battle pass. plusUntil(mc): unix s, 0 = forever, null = none. Once (season.ended).
  * → { people, given, hammers, failed } | null (already done)
  */
 function finish(n, { plusUntil = () => null, now = Date.now() } = {}) {
@@ -461,7 +470,7 @@ function finish(n, { plusUntil = () => null, now = Date.now() } = {}) {
   const reached = Array.from({ length: LEVELS + 1 }, () => 0);
   for (const [mc, p] of Object.entries(playersOf(n))) {
     reached[levelOf(s, p)] += 1;
-    let golden = p.p;
+    let golden = p.p || battlepass.holds(n, mc);
     if (!golden) {
       const until = plusUntil(mc);
       golden = until === 0 || (Number.isFinite(until) && until * 1000 >= s.until);
@@ -482,7 +491,7 @@ function finish(n, { plusUntil = () => null, now = Date.now() } = {}) {
       sum.people += 1;
     }
   }
-  Object.assign(kept, { until: s.until, ended: now, people: reached.reduce((a, b) => a + b, 0), reached });
+  Object.assign(kept, { until: s.until, ended: now, people: reached.reduce((a, b) => a + b, 0), reached, passes: battlepass.countOf(n) });
   store.saveShop();
   return sum;
 }
@@ -514,6 +523,7 @@ function tick({ plusUntil = () => null, ready = true, now = Date.now() } = {}) {
   for (const i of Object.keys(root().players ?? {})) {
     if (stored(i)?.ended && now > untilOf(Number(i)) + KEEP_DAYS * DAY) {
       delete all().players[i];
+      battlepass.forget(i);
       store.saveShop();
     }
   }
@@ -527,9 +537,9 @@ function tick({ plusUntil = () => null, ready = true, now = Date.now() } = {}) {
 }
 
 // ───────────── What the launcher shows ─────────────
-function publicSeason(s) {
+function publicSeason(s, now = Date.now()) {
   return {
-    n: s.n, name: s.name, line: s.line, theme: s.theme, colors: [...s.colors], from: s.from, until: s.until, xp: xp.publicRules(s.xp),
+    n: s.n, name: s.name, line: s.line, theme: s.theme, colors: [...s.colors], from: s.from, until: s.until, xp: xp.publicRules(s.xp), pass: battlepass.quote(s, now),
     levels: s.levels.map(([free, plus], i) => ({ level: i + 1, free: free.map(publicReward), plus: plus.map(publicReward) })),
   };
 }
@@ -547,15 +557,15 @@ function stateFor(account, { plus = false, now = Date.now() } = {}) {
   const next = season(numberAt(now) + 1);
   const last = account ? lastFor(account.mc, now) : null;
   return {
-    now, season: s ? publicSeason(s) : null, next: { n: next.n, name: next.name, from: next.from },
+    now, season: s ? publicSeason(s, now) : null, next: { n: next.n, name: next.name, from: next.from },
     me: account && s ? meJson(s, account.mc, { plus, now }) : null, ...(last && { last }),
   };
 }
 
-const ROUTES = { season: 'GET', 'season/play': 'POST', 'season/claim': 'POST' };
+const ROUTES = { season: 'GET', 'season/play': 'POST', 'season/claim': 'POST', 'season/pass': 'POST' };
 const SLOW_DOWN = 'Zwolnij trochę i spróbuj ponownie.';
-/** The launcher's three calls. who(req): the account of its session | null; session(req): it sent one at all. */
-async function api(route, req, res, url, method, { send, fail, limited: tooMany, jsonBody, plusOf, who, session }) {
+/** The launcher's calls. bought(who, bought): a purchase for the team's log (server.js). who(req): the account of its session | null; session(req): it sent one at all. */
+async function api(route, req, res, url, method, { send, fail, limited: tooMany, jsonBody, plusOf, who, session, bought: tell = () => {} }) {
   if (ROUTES[route] !== method) return fail(res, 405, 'Niedozwolona metoda');
   if (tooMany(req, `launcher-${route}`, 240)) return fail(res, 429, SLOW_DOWN); // (many players share one address)
   const account = who(req);
@@ -570,6 +580,12 @@ async function api(route, req, res, url, method, { send, fail, limited: tooMany,
     const event = require('./events').play(account, body.minutes, { plus });
     const s = event?.done && me ? current() : null;
     return answer({ me: s ? meJson(s, account.mc, { plus }) : me, ...(event && { event }) });
+  }
+  if (route === 'season/pass') {
+    const got = battlepass.buy(account, { plus, seen: body.price });
+    Promise.resolve().then(() => tell(account, got)).catch(() => null);
+    const { hammers, ...what } = got;
+    return answer({ bought: what, me: meJson(current(), account.mc, { plus }), hammers });
   }
   return answer(claim(account, body, { plus }));
 }

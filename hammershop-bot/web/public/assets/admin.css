@@ -747,6 +747,10 @@ input[type="datetime-local"]:focus { outline: none; border-color: var(--accent);
 /* the editor */
 .offer-form { margin: 14px 0 4px; padding: 16px; border: 1px solid #ffd16633; border-radius: 14px; background: #0000002e; }
 .offer-form[hidden] { display: none; }
+.offer-form .offer-fields, .offer-form .offer-fields > *, .offer-form label { min-width: 0; }
+.offer-form select { max-width: 100%; min-width: 0; }
+.offer-form .code-row > select { flex: 1 1 auto; width: 0; }
+.offer-form .offer-pass > span { min-width: 0; overflow-wrap: anywhere; }
 .offer-edit { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 18px; align-items: start; }
 .offer-fields { display: grid; gap: 12px; min-width: 0; }
 .offer-fields h3 { margin: 0; font-size: 15px; color: #fff3d6; }
@@ -1102,6 +1106,9 @@ label.check.gw-premium b { color: #6ee7a7; }
 .things-takes .row { flex-wrap: wrap; gap: 8px 10px; }
 .things-takes .row > .small:first-child { flex: 0 0 190px; }
 .things-takes .things-amount { width: 110px; }
+.things-passes { border-color: #ffb45e3d; background: #ffb45e0a; }
+.things-passes legend { color: #ffd08a; }
+.things-passes .row > .small:first-child { flex: 1 1 220px; }
 .things-owned { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 8px; margin-top: 14px; }
 .things-own { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: #ffffff04; }
 .things-own .grow { min-width: 0; overflow-wrap: anywhere; }
@@ -1115,6 +1122,18 @@ label.check.gw-premium b { color: #6ee7a7; }
   .things-title .partner-row { flex-wrap: wrap; }
   .things-inline { width: 100%; justify-content: space-between; }
 }
+
+/* „Battle pass za młotki”: the price as the players see it */
+.sz-pass { border-color: #ffb45e4d; background: radial-gradient(60% 220px at 100% 0%, #ff8a2f26, transparent 72%), var(--card, #15121a); }
+.sz-pass > .row { flex-wrap: wrap; gap: 8px 10px; }
+.sz-pass-price { display: inline-flex; align-items: baseline; gap: 8px; font-variant-numeric: tabular-nums; }
+.sz-pass-price s { color: var(--muted); font-size: .9em; }
+.sz-pass-price b { color: #ffd08a; font-weight: 800; }
+.sz-pass > .row .sz-pass-price b { font-size: 21px; }
+.sz-pass-off { padding: 2px 8px; border-radius: 999px; background: linear-gradient(120deg, #ffb45e, #ff6a2b); color: #1d0f05; font-size: 12px; font-weight: 800; }
+.sz-pass-quick { gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+.sz-pass-quick .btn[aria-pressed="true"] { border-color: #ffb45e; color: #ffd08a; background: #ffb45e24; }
+.offer-pass { align-items: flex-start; }
 
 /* ── „Sezony” (assets/admin-seasons.js): everything of one season is lit in its two colours, --sz-a and --sz-b ── */
 .sz-now, .sz-card, .sz-editor { --sz-a: #ffb45e; --sz-b: #ff6a2b; }

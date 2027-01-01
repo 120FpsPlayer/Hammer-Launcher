@@ -61,7 +61,7 @@
  *                         gave to everybody lately (src/web/drops.js), shown once by the launcher; season: { waiting } –
  *                         how many rewards of the season wait for a click (left out while no season runs). A launcher from
  *                         before the seasons is not told of their things – it has no pictures of them.
- *   GET season, POST season/play, POST season/claim – „Sezon”: 30 levels a month (src/web/seasons.js – the whole API is there)
+ *   GET season, POST season/play, POST season/claim, POST season/pass – „Sezon”: 30 levels a month (src/web/seasons.js – the whole API is there)
  *   GET event             „Wydarzenia”: what goes on now – a mission („zagraj 30 minut”), double XP, the owner's event – and how far the account is (src/web/events.js)
  *   GET, POST reforge     „Przekuwanie”: an own colour, glow, specks, an engraved word (src/web/reforge.js)
  *   GET, POST hud         „Układ HUD na kod” – how a player's HUD looks, under a short code: src/web/hudcodes.js
@@ -1245,7 +1245,7 @@ async function api(req, res, url, { send, fail, limited, featured, publicUrl = (
   // „Sezon” and „Przekuwanie” – a launcher says „still playing” every five minutes, and many share one address (src/web/seasons.js).
   const sessionOf = (r) => launcherSession.verify(r.headers[community.SESSION_HEADER]);
   if (Object.hasOwn(seasons.ROUTES, route) && profile.launcher) {
-    return seasons.api(route, req, res, url, method, { send, fail, limited, jsonBody, plusOf, who: sessionOf, session: (r) => Boolean(r.headers[community.SESSION_HEADER]) });
+    return seasons.api(route, req, res, url, method, { send, fail, limited, jsonBody, plusOf, who: sessionOf, session: (r) => Boolean(r.headers[community.SESSION_HEADER]), bought: (who, bought) => shopPay?.bought?.(who, bought) });
   }
   // „Wydarzenia”: the mission or the owner's event that runs now (src/web/events.js).
   if (route === 'event' && profile.launcher) return events.api(req, res, method, { send, fail, limited, who: sessionOf, session: (r) => Boolean(r.headers[community.SESSION_HEADER]) });

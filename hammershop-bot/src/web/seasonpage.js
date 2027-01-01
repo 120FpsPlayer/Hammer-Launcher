@@ -17,6 +17,7 @@
 
 const seasons = require('./seasons');
 const xp = require('./seasonxp');
+const battlepass = require('./battlepass');
 const { stampAssets } = require('./stamp');
 const { dateText, numberFormat } = require('../lib/intl');
 
@@ -66,7 +67,7 @@ const prize = (r) => `<span class="ss-prize${r.coins ? ' coins' : ''}">${picture
 function levelCard([free, plus], i) {
   const n = i + 1;
   const cell = (list, gold) =>
-    `<div class="ss-cell ${gold ? 'gold' : 'free'}${list.length ? '' : ' none'}"><span class="ss-path">${gold ? 'Z Hammer+' : 'Za darmo'}</span>${list.length ? list.map((r) => prize(reward(r))).join('') : '<span class="ss-empty">–</span>'}</div>`;
+    `<div class="ss-cell ${gold ? 'gold' : 'free'}${list.length ? '' : ' none'}"><span class="ss-path">${gold ? 'Złota ścieżka' : 'Za darmo'}</span>${list.length ? list.map((r) => prize(reward(r))).join('') : '<span class="ss-empty">–</span>'}</div>`;
   return `<li class="ss-level${n % 10 === 0 ? ' mile' : ''}${n === seasons.LEVELS ? ' last' : ''}" data-level="${n}"><span class="ss-n"><small>Poziom</small>${n}<i class="ss-got" aria-hidden="true">${ico('check')}</i></span>${cell(plus, true)}${cell(free, false)}</li>`;
 }
 /** All 30 levels. */
@@ -82,7 +83,7 @@ const showcase = (s) =>
   `<div class="ss-big">${biggest(s)
     .map(([raw, level, gold], i) => {
       const r = reward(raw);
-      return `<figure class="ss-star${i === 0 ? ' first' : ''} reveal"${i ? ` data-d="${Math.min(i, 3)}"` : ''}><span class="ss-star-pic">${picture(r, 192)}</span><figcaption><b>${esc(r.name)}</b><small>${esc(r.what)} · poziom ${level}</small><span class="ss-tag ${gold ? 'gold' : 'free'}">${gold ? 'Z Hammer+' : 'Za darmo'}</span></figcaption></figure>`;
+      return `<figure class="ss-star${i === 0 ? ' first' : ''} reveal"${i ? ` data-d="${Math.min(i, 3)}"` : ''}><span class="ss-star-pic">${picture(r, 192)}</span><figcaption><b>${esc(r.name)}</b><small>${esc(r.what)} · poziom ${level}</small><span class="ss-tag ${gold ? 'gold' : 'free'}">${gold ? 'Złota ścieżka' : 'Za darmo'}</span></figcaption></figure>`;
     })
     .join('')}</div>`;
 
@@ -136,7 +137,7 @@ function how() {
       ${step('gauge', 'Codziennie cztery cele', `XP raz dziennie za <b>${daily} minut</b> gry. O&nbsp;północy cele wracają.`)}
       ${step('refresh', `Za każde ${xp.EVERY} minut`, 'Grasz dłużej? Kolejne XP wpada co pół godziny.', 1)}
       ${step('crown', 'Trochę za zakupy', 'Zakupy w&nbsp;Sklepie też dają XP, ale tylko do limitu – cały sezon wbijesz samym graniem.', 2)}
-      ${step('spark', 'Z&nbsp;Hammer+ szybciej', 'Więcej XP za wszystko i&nbsp;<b>złota ścieżka</b>: nagroda na każdym poziomie, także na tych wbitych wcześniej.', 3)}
+      ${step('spark', 'Z&nbsp;Hammer+ szybciej', 'Więcej XP za wszystko i&nbsp;<b>złota ścieżka</b>: nagroda na każdym poziomie, także na tych wbitych wcześniej. Samą złotą ścieżkę otwiera też battle pass.', 3)}
     </ol>
     <p class="muted ss-note">Co wbijesz, zostaje na Twoim koncie Minecraft <b>na zawsze</b>. Nieodebrane nagrody bot rozdaje sam, gdy sezon się kończy. Poziom, XP i&nbsp;nagrody masz w&nbsp;launcherze: <b>Sklep → „Sezon”</b>. Zasady: <a href="/regulamin#sezon">Regulamin</a>.</p>
   </div></section>`;
@@ -154,11 +155,20 @@ function others({ before, next, now }) {
   return `<section class="section" id="sezony" aria-labelledby="page-h"><div class="wrap">${nextCard}${past}</div></section>`;
 }
 
-const rewardsSection = (s, title, sub, over = 'Nagrody') =>
+/** What the battle pass costs while its season runs – with a promotion the old price crossed out. '' when it is not sold (yet). */
+function passLine(s, now) {
+  const cost = s.shown && seasons.stateAt(s.n, now) === 'running' ? battlepass.announced(s, now) : null;
+  if (!cost) return '';
+  const price = cost.full ? `<s>${pl(cost.full)}</s> <b>${pl(cost.price)} 🔨</b> <span class="ss-off">−${cost.percent}%</span>` : `<b>${pl(cost.price)} 🔨</b>`;
+  return `<div class="ss-pass reveal"><span class="ti">${ico('crown')}</span><div><p><b>Battle pass</b> – cała złota ścieżka tego sezonu bez Hammer+</p><p class="ss-pass-price">${price}${cost.until ? `<small>promocja do ${esc(startDay(cost.until))}</small>` : ''}</p><p class="muted">Kupujesz go za <a href="/mlotki">młotki</a> w&nbsp;launcherze: Sklep → „Sezon”. Odbierzesz też nagrody z&nbsp;poziomów, które już masz.</p></div></div>`;
+}
+
+const rewardsSection = (s, title, sub, { over = 'Nagrody', now = Date.now() } = {}) =>
   `<section class="section" id="nagrody" aria-labelledby="rewards-h"><div class="wrap">
     <div class="sec-head reveal"><p class="eyebrow">${ico('gift')}${over}</p><h2 id="rewards-h">${title}</h2><p class="sub">${sub}</p></div>
     ${showcase(s)}
-    <div class="ss-legend reveal"><span class="ss-tag gold">Z Hammer+</span><span>złota ścieżka – nagroda na każdym poziomie</span><span class="ss-tag free">Za darmo</span><span>dla każdego, bez żadnego zakupu</span></div>
+    <div class="ss-legend reveal"><span class="ss-tag gold">Złota ścieżka</span><span>z Hammer+ albo battle passem – nagroda na każdym poziomie</span><span class="ss-tag free">Za darmo</span><span>dla każdego, bez żadnego zakupu</span></div>
+    ${passLine(s, now)}
     ${track(s)}
   </div></section>`;
 
@@ -179,11 +189,11 @@ function view(now = Date.now()) {
   const html = [
     `<div${colours(s)}>`,
     hero(s, { state: running ? 'running' : 'coming', now }),
-    s.shown ? rewardsSection(s, running ? 'Wszystkie nagrody sezonu' : 'Co będzie do wbicia', running ? 'Rzeczy z&nbsp;sezonu zdobędziesz <b>tylko do jego końca</b> – później nie da się ich kupić ani dostać inaczej.' : 'Rzeczy z&nbsp;sezonu zdobędziesz <b>tylko, gdy trwa</b> – później nie da się ich kupić ani dostać inaczej.') : '',
+    s.shown ? rewardsSection(s, running ? 'Wszystkie nagrody sezonu' : 'Co będzie do wbicia', running ? 'Rzeczy z&nbsp;sezonu zdobędziesz <b>tylko do jego końca</b> – później nie da się ich kupić ani dostać inaczej.' : 'Rzeczy z&nbsp;sezonu zdobędziesz <b>tylko, gdy trwa</b> – później nie da się ich kupić ani dostać inaczej.', { now }) : '',
     how(),
     others({ before: last ? before.filter((x) => x.n !== last.n) : before, next, now }),
     '</div>',
-    last ? `<div${colours(last)}>${rewardsSection(last, esc(headOf(last)).replace(' ', '&nbsp;'), `Trwał do ${esc(lastDay(last.until))}. Te rzeczy mają już tylko ci, którzy je wbili.`, 'Ostatni sezon')}</div>` : '',
+    last ? `<div${colours(last)}>${rewardsSection(last, esc(headOf(last)).replace(' ', '&nbsp;'), `Trwał do ${esc(lastDay(last.until))}. Te rzeczy mają już tylko ci, którzy je wbili.`, { over: 'Ostatni sezon', now })}</div>` : '',
   ].join('\n');
   return { title: headOf(s), description, image: hallOf(s) ? `${hallOf(s)}.jpg` : null, html: stampAssets(html) };
 }

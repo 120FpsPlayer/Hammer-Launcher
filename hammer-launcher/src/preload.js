@@ -281,7 +281,7 @@ const api = {
   },
   // Sezon: 30 levels a month won by playing; claim({ level, path: 'free' | 'plus' }) or claim({ all: true })
   event: { state: () => call('event:state') }, // „Wydarzenia” – what goes on now; 'event:update' says when it changes
-  season: { state: () => call('season:state'), refresh: () => call('season:refresh'), claim: (what) => call('season:claim', what) },
+  season: { state: () => call('season:state'), refresh: () => call('season:refresh'), claim: (what) => call('season:claim', what), buyPass: (price) => call('season:pass', price) },
   // Przekuwanie: prices and what is reforged; apply('<kind>/<id>', { style: number | 'new', buy: ['color', …], set: { color, glow, specks, text … } });
   // wear('<kind>/<id>', number | 0) – which style of it is worn (0: the original);
   // share(design) → { code }, find('KU-…') → { code, design } („Kod projektu”)

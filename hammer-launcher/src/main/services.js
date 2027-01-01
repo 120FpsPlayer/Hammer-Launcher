@@ -546,6 +546,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       if (got.some((r) => r.type === 'hammers')) await hammers.refresh().catch(() => null);
       lookToGames();
     },
+    onSpent: () => hammers.refresh(),
     now,
   });
   /** What the game draws, by slot, for the reforged extras – the cape too. */
@@ -3842,7 +3843,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     },
     /**
      * Sezon (season.js): state() – the website's last answer for the selected account (null before the first), refresh()
-     * asks it, claim({ level, path } | { all: true }) → { got, failed, state }. Events: 'season:update' (a new state) and
+     * asks it, claim({ level, path } | { all: true }) → { got, failed, state }, buyPass(price) – the battle pass for młotki. Events: 'season:update' (a new state) and
      * 'season:level' (a level was reached while playing).
      */
     event: { state: () => eventNow.state(), refresh: () => eventNow.refresh(), watch: () => eventNow.watch() },
@@ -3850,6 +3851,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       state: () => season.state(),
       refresh: () => season.refresh(),
       claim: (what) => season.claim(what),
+      buyPass: (price) => season.buyPass(price),
     },
     /**
      * Przekuwanie (reforge.js): state() – prices and what is reforged ('<kind>/<id>' → Forge), refresh(), apply(key, { buy,

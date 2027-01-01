@@ -16,10 +16,12 @@
  *   DELETE seasons/<n>        a coming one goes back to how it was (the ready one, or „zrobi się sam”)
  *   POST   seasons/shelf      { key, price, until? (ms | null) } „Dodaj do Sklepu” – only a thing of a season that is over;
  *                             { key, remove: true } „Zdejmij ze Sklepu” → { season, … the list }
+ *   PUT    seasons/pass       { on, price (null: the standard one), percent (0: no promotion), from, until } – „Battle pass za młotki”: what the
+ *                             golden path costs without Hammer+ (src/web/battlepass.js) → the list; it is `pass` in every list
  *
  *   season = { n, month, monthName („styczeń 2027”, or its days when they are not one month), state 'running' | 'coming' | 'past',
  *              name, line, theme, colors, from, until, days, setFrom · setUntil (the owner's own dates), xp { level, daily [4], each, hours,
- *              hammers, zloty, shopMax, plus }, takes (days with 90 minutes a day), auto (nobody made it), made (changed in the panel), prepared (one of the ready ones), people, finished (how many reached level 30),
+ *              hammers, zloty, shopMax, plus }, takes (days with 90 minutes a day), auto (nobody made it), made (changed in the panel), prepared (one of the ready ones), people, finished (how many reached level 30), passes { all, hammers, offer } (battle passes),
  *              levels [{ level, free [reward], plus [reward], got { free, plus }, players (how many reached it), editable }] – up to
  *              perPlace rewards in a place; on a level that is not editable one more can still be put beside them
  *   A reward carries what the page draws: label, picture, icon – and in the archive: owners, price (what its kind usually
@@ -32,6 +34,7 @@ const codes = require('./codes');
 const limited = require('./limited');
 const seasonThings = require('./seasonthings');
 const xp = require('./seasonxp');
+const battlepass = require('./battlepass');
 const { dateText } = require('../lib/intl');
 
 const rewards = () => require('../features/giveawayrewards');
@@ -75,7 +78,7 @@ function row(n, ctx, { levels = true } = {}) {
   return {
     n, month: s.month, monthName: monthName(n), state, name: s.name, line: s.line, theme: s.theme, colors: s.colors, from: s.from, until: s.until, days: seasons.daysOf(n), setFrom: Number.isFinite(kept?.from) && !kept.begun, setUntil: Number.isFinite(kept?.until) && !kept.ended,
     xp: s.xp, takes: xp.daysAt(s.xp, 90), auto: Boolean(s.auto), made: Boolean(s.by), ready: seasons.isReady(n), prepared: Object.hasOwn(seasons.READY, n), ended: s.ended ?? null,
-    people: reached(0), finished: reached(seasons.LEVELS), taken: Object.values(s.got ?? {}).reduce((a, b) => a + b, 0),
+    people: reached(0), finished: reached(seasons.LEVELS), taken: Object.values(s.got ?? {}).reduce((a, b) => a + b, 0), passes: battlepass.countOf(n),
     ...(levels
       ? {
         levels: s.levels.map(([free, plus], i) => ({
@@ -97,7 +100,7 @@ function overview({ owner = false, now = Date.now() } = {}) {
   const months = Array.from({ length: seasons.AHEAD }, (_, i) => n + 1 + i).filter((x) => !seasons.isReady(x)).map((x) => ({ n: x, month: seasons.monthOf(x), name: monthName(x) }));
   return {
     now, running: running ? row(n, ctx) : null, coming: coming.map((x) => row(x, ctx)), archive: Array.from({ length: past }, (_, i) => past - i).map((x) => row(x, ctx, { levels: false })),
-    months, canEdit: owner,
+    months, canEdit: owner, pass: battlepass.adminJson(now),
     // what a new season can give: an ordinary thing of the Sklep, a season thing not used yet, an item on a code made for it
     things: rewards().looks().filter((t) => !t.earned && t.limited?.state !== 'over'),
     pool: seasons.unused().map((t) => ctx.looks.get(t.key)).filter(Boolean),
@@ -132,6 +135,11 @@ async function handle(req, res, h, { arg, method, owner, log, user }) {
     const { season } = seasons.save(wanted, body, { by: user.id, now });
     await log(`🏅 Nowy ${words(season)}`);
     return answer({ saved: season.n });
+  }
+  if (method === 'PUT' && arg === 'pass') {
+    battlepass.setSettings(body, { by: user.id, now });
+    await log(`🏅 Battle pass: ${battlepass.words(now)}`, { coin: true });
+    return answer();
   }
   if (method === 'PUT' && n !== null) {
     const before = seasons.season(n);
@@ -173,9 +181,10 @@ function forAgent({ full = false, now = Date.now() } = {}) {
     teraz, ...(s && { gra: s.people, wbili_30: s.finished }),
     nastepny: `Sezon ${next.n} „${next.name}”${seasons.isReady(n + 1) ? '' : ' (nieprzygotowany – zrobi się sam, same młotki)'}`,
     zasady: rulesText((s ?? next).xp),
+    battle_pass: `${battlepass.words(now)}. Otwiera złotą ścieżkę jednego sezonu bez Hammer+; może też być w ofercie albo subskrypcji${s ? `. W tym sezonie: ${s.passes.all} (za młotki ${s.passes.hammers}, z ofert ${s.passes.offer})` : ''}`,
     ...(s && { poziomy: s.levels.map((l) => `${l.level}: ${l.free.map((r) => r.label).join(' + ') || '–'} | złota: ${l.plus.map((r) => r.label).join(' + ')}`) }),
     archiwum: Array.from({ length: over }, (_, i) => over - i).slice(0, 12).map((x) => `Sezon ${x} „${seasons.nameOf(x)}”`),
-    gdzie: 'Panel admina → Sklep → „Sezony” (daty od–do, młotki na poziomach, reszta nagród – zmiany tylko tam)',
+    gdzie: 'Panel admina → Sklep → „Sezony” (daty od–do, młotki na poziomach, reszta nagród, cena i promocja battle passa – zmiany tylko tam)',
   };
 }
 

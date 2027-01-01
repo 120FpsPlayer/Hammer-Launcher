@@ -940,7 +940,7 @@ ui('Sezon: the rail opens it; the track with two paths, what waits is taken with
     assert.equal(await page.locator('.sn-slot.plus.locked .sn-lock').count(), 12);
     assert.match(await page.locator('.shop-plus-card').innerText(), /12 nagród już czeka/);
     await page.locator('.sn-slot[data-reward="12:plus"]').click();
-    assert.match(await page.locator('.modal').innerText(), /Tylko w Sezonie 1[\s\S]*Poziom już wbity\. Z Hammer\+ odbierzesz to od razu\./);
+    assert.match(await page.locator('.modal').innerText(), /Tylko w Sezonie 1[\s\S]*Poziom już wbity\. Z battle passem albo Hammer\+ odbierzesz to od razu\./);
     await page.keyboard.press('Escape');
     await until(() => !document.querySelector('.modal'));
     // Hammer+ on: twelve open at once, all taken with one button
@@ -959,6 +959,72 @@ ui('Sezon: the rail opens it; the track with two paths, what waits is taken with
     await nav('Sezon');
     await until(() => document.querySelector('.sn-dock'));
     await fits(page, 'Sezon');
+  });
+});
+
+ui('Battle pass: bought for młotki on the season\'s page – its price, a promotion, what one is short of – and the golden path opens, without Hammer+', async () => {
+  await withLauncher({}, async ({ page, nav, until }) => {
+    await page.evaluate(() => window.__season({ pass: { price: 420, full: 600, percent: 30, until: Date.now() + 2 * 864e5 + 3600e3 } }));
+    // the promotion is seen on Graj already
+    await nav('Graj');
+    await until(() => /Battle pass −30%/.test(document.querySelector('.sn-mini-off')?.textContent ?? ''));
+    await nav('Sezon');
+    const card = page.locator('.sn-pass');
+    await card.waitFor();
+    assert.match(await card.innerText(), /Złota ścieżka\s*12 nagród już czeka\s*−30%\s*Battle pass\s*600\s*420/);
+    for (const size of [{ width: 1040, height: 660 }, { width: 1506, height: 809 }]) {
+      await page.setViewportSize(size);
+      await until(() => { const a = document.querySelector('.sn-pass').getBoundingClientRect(); const b = document.querySelector('.sn-dock').getBoundingClientRect(); return a.bottom <= b.top && document.querySelector('.sn-pass .shop-plus-go').scrollWidth <= document.querySelector('.sn-pass .shop-plus-go').clientWidth; });
+    }
+    await page.setViewportSize({ width: 1366, height: 768 });
+    // a locked reward leads to it too; too few młotki: the window says how many are missing and nothing can be bought
+    await page.evaluate(() => window.__wallet({ hammers: 400 }));
+    await page.locator('.sn-slot[data-reward="12:plus"]').click();
+    await page.locator('.modal .bp-buy').click();
+    await until(() => /brakuje Ci/.test(document.querySelector('.modal .bp-wallet')?.textContent ?? ''));
+    assert.deepEqual([await page.locator('.modal .bp-wallet.short').innerText(), await page.locator('.modal .bp-buy').isDisabled()].map((x) => (typeof x === 'string' ? x.replace(/\s+/g, ' ') : x)), ['Masz 400 – brakuje Ci 20', true]);
+    assert.match(await page.locator('.modal').innerText(), /Promocja jeszcze 2 dni[\s\S]*Cała złota ścieżka tego sezonu[\s\S]*12 nagród czeka już teraz[\s\S]*400 młotków wraca do Ciebie[\s\S]*To nie jest Hammer\+[\s\S]*Kup młotki/);
+    await page.keyboard.press('Escape');
+    await until(() => !document.querySelector('.modal'));
+    // enough: bought at the price on the button, the golden path is open and „Odbierz wszystko” takes it
+    await page.evaluate(() => window.__wallet({ hammers: 1000 }));
+    await card.locator('.shop-plus-go').click();
+    await until(() => /zostanie Ci/.test(document.querySelector('.modal .bp-wallet')?.textContent ?? ''));
+    await page.locator('.modal .bp-buy').click();
+    await until(() => !document.querySelector('.modal') && document.querySelectorAll('.sn-slot.plus.open').length === 12);
+    await until(() => [...document.querySelectorAll('.toast')].some((t) => /Battle pass odblokowany! 13 nagród czeka na Ciebie\./.test(t.textContent)));
+    assert.match(await page.locator('.sn-mine').innerText(), /Masz battle pass tego sezonu/);
+    assert.equal(await page.locator('#tb-hammers').innerText(), '580');
+    assert.equal(await page.locator('.sn-pass').count(), 0);
+    assert.equal(await page.evaluate(() => HS.plusOn()), false, 'nothing else of Hammer+');
+    await page.locator('.sn-all').click();
+    await until(() => document.querySelectorAll('.sn-slot.open').length === 0);
+    await page.keyboard.press('Escape');
+    // „Hammer+ i młotki”: the card says one has it; without it, it sells it; and an offer with a pass says for which season it is
+    await page.evaluate(() => HS.shopUi.openPacks());
+    await until(() => /Złota ścieżka jest Twoja do końca sezonu/.test(document.querySelector('.bp-card')?.textContent ?? ''));
+    await page.evaluate(() => { window.__season({ hasPass: false }); });
+    await page.locator('.bp-card .btn.gold').click();
+    await page.locator('.modal .bp').waitFor();
+    await page.keyboard.press('Escape');
+    await until(() => !document.querySelector('.modal'));
+    await page.evaluate(() => { window.__passOffer = true; window.__season({ hasPass: true }); window.__wallet({ hammers: 580 }); });
+    await page.locator('.sm-offer[data-offer="o0000000006"]').waitFor();
+    assert.match(await page.locator('.sm-offer[data-offer="o0000000006"] .sb-gives').innerText(), /1[\s\u00a0]?000[\s\S]*Battle pass/);
+    await page.locator('.sm-offer[data-offer="o0000000006"] .btn.gold').click();
+    await page.locator('.modal .sm-buy').waitFor();
+    assert.match(await page.locator('.modal').innerText(), /Battle pass na teraz już masz – ten będzie na Sezon 2 – Lodowe Serce\./);
+    await page.keyboard.press('Escape');
+    await until(() => !document.querySelector('.modal'));
+    await page.evaluate(() => window.__season({ hasPass: false }));
+    await fits(page, 'Hammer+ i młotki');
+    // Hammer+ has the golden path in itself: nothing to sell
+    await page.evaluate(() => window.__plus(true));
+    await until(() => !document.querySelector('.bp-card'));
+    // switched off by the owner: the page is as it was before
+    await page.evaluate(() => { window.__plus(false); window.__season({ pass: null }); });
+    await nav('Sezon');
+    await until(() => /Hammer\+/.test(document.querySelector('.sn-gold')?.textContent ?? '') && !document.querySelector('.sn-pass'));
   });
 });
 
@@ -990,7 +1056,7 @@ ui('Sezon: a place with two and three rewards – all of them in the slot, one c
     // nothing in the slot sticks out of it, and the level is as wide as it needs
     assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.sn-slot:has(.sn-slot-pic+.sn-slot-pic)')].map((el) => { const b = el.getBoundingClientRect(); return [...el.querySelectorAll('.sn-slot-pic')].every((p) => { const r = p.getBoundingClientRect(); return r.left >= b.left - 1 && r.right <= b.right + 1 && r.width > 40; }); })), [true, true, true]);
     await page.locator('.sn-slot[data-reward="13:plus"]').click();
-    assert.match(await page.locator('.modal').innerText(), /Na tym poziomie dostajesz 3 rzeczy naraz:[\s\S]*Brakuje Ci 100 XP – to 1 poziom\.\s*Potrzebny jest też aktywny Hammer\+\./);
+    assert.match(await page.locator('.modal').innerText(), /Na tym poziomie dostajesz 3 rzeczy naraz:[\s\S]*Brakuje Ci 100 XP – to 1 poziom\.\s*Potrzebny jest też battle pass albo Hammer\+\./);
     assert.equal(await page.locator('.modal .sn-both-one').count(), 3);
     await page.locator('.modal .sn-both-one').nth(1).click();
     await until(() => /Lisek/.test(document.querySelector('.modal h3')?.textContent ?? '') && document.querySelectorAll('.modal').length === 1);

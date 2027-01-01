@@ -1163,6 +1163,7 @@ if (!app.requestSingleInstanceLock()) {
     handle('season:state', () => s().season.state());
     handle('season:refresh', () => s().season.refresh());
     handle('season:claim', (what) => s().season.claim(what?.all === true ? { all: true } : { level: Number(what?.level), path: what?.path === 'plus' ? 'plus' : 'free' }));
+    handle('season:pass', (price) => s().season.buyPass(Number(price)));
     handle('reforge:state', () => s().reforge.state());
     handle('reforge:refresh', () => s().reforge.refresh());
     handle('reforge:worn', () => s().reforge.worn());

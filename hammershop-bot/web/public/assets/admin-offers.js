@@ -93,6 +93,7 @@
     if (o.plus === 'forever') parts.push('Hammer+ na zawsze');
     if (o.plus === 'month') parts.push('Hammer+ na każdy opłacony miesiąc');
     if (o.hammers > 0) parts.push(pl(o.hammers) + ' 🔨' + (o.billing === 'month' ? ' co miesiąc' : ''));
+    if (o.pass) parts.push('Battle pass' + (o.billing === 'month' ? ' co miesiąc' : ''));
     o.things.forEach(function (k) { parts.push(thingName(k)); });
     return parts.join(' + ');
   }
@@ -121,7 +122,7 @@
     return {
       name: $('offer-name').value.trim(), line: $('offer-line').value.trim(), badge: $('offer-badge').value.trim(), billing: BILLING(),
       price: grosze($('offer-price').value), order: $('offer-order').value.trim() === '' ? '' : Number($('offer-order').value),
-      plus: $('offer-plus').value, plusDays: Number($('offer-days').value), hammers: Number($('offer-hammers').value || 0), things: state.things.slice(),
+      plus: $('offer-plus').value, plusDays: Number($('offer-days').value), hammers: Number($('offer-hammers').value || 0), pass: $('offer-pass').checked, things: state.things.slice(),
       icon: $('offer-icon').value.trim(), iconPic: state.iconPic, iconBg: $('offer-icon-bg').value !== 'none', bannerPic: state.bannerPic, colors: [$('offer-color-a').value, $('offer-color-b').value],
       active: $('offer-active').checked, featured: $('offer-featured').checked,
     };
@@ -135,6 +136,7 @@
     f.plus = $('offer-plus').value;
     $('offer-days-row').hidden = f.plus !== 'days';
     $('offer-hammers-when').textContent = monthly ? '(co miesiąc)' : '(od razu)';
+    $('offer-pass-when').textContent = f.pass && f.plus !== 'none' ? '– Hammer+ ma już w sobie złotą ścieżkę, więc battle pass przyda się tylko wtedy, gdy Hammer+ się skończy' : monthly ? '– z każdą płatnością: na trwający sezon, a kto go już ma, na następny' : '– złota ścieżka trwającego sezonu, a kto ją już ma, dostaje następny';
     $('offer-price-label').textContent = monthly ? 'Cena za miesiąc (zł)' : 'Cena (zł)';
     var d = state.offers;
     $('offer-price-hint').textContent = d ? 'Od ' + A.money(d.minimum, d.currency) + ' do ' + A.money(d.max, d.currency) + '. Ok. ' + (f.price > 0 ? pl(f.price) + ' 🔨 w paczkach (100 🔨 ≈ 1 zł).' : '100 🔨 ≈ 1 zł.') : '';
@@ -144,7 +146,7 @@
     var box = $('offer-preview');
     box.textContent = '';
     box.appendChild(banner(f));
-    $('offer-gives').textContent = givesText(f) ? 'Daje: ' + givesText(f) + (monthly ? '. Rzeczy ze Sklepu – raz, przy pierwszej płatności.' : '.') : 'Oferta musi coś dawać: Hammer+, młotki albo rzeczy ze Sklepu.';
+    $('offer-gives').textContent = givesText(f) ? 'Daje: ' + givesText(f) + (monthly ? '. Rzeczy ze Sklepu – raz, przy pierwszej płatności.' : '.') : 'Oferta musi coś dawać: Hammer+, młotki, battle pass albo rzeczy ze Sklepu.';
     drawThings();
   }
   function drawThings() {
@@ -182,6 +184,7 @@
     $('offer-plus').value = !o || !o.plus ? 'none' : o.plus.forever ? 'forever' : o.plus.monthly ? 'month' : 'days';
     $('offer-days').value = o && o.plus && o.plus.days ? String(o.plus.days) : '30';
     $('offer-hammers').value = o && o.hammers ? String(o.hammers) : '';
+    $('offer-pass').checked = Boolean(o && o.pass);
     $('offer-icon').value = o ? o.icon || '' : '🎁';
     $('offer-icon-bg').value = o && o.iconBg === false ? 'none' : 'tile';
     var colors = (o && o.colors) || state.offers.defaultColors;
@@ -273,7 +276,7 @@
       : !(f.price >= d.minimum && f.price <= d.max) ? ['Cena: od ' + A.money(d.minimum, d.currency) + ' do ' + A.money(d.max, d.currency) + ' – wpisz kwotę w złotych, np. 19.99.', 'offer-price']
         : f.plus === 'days' && !(Number.isInteger(f.plusDays) && f.plusDays >= 1 && f.plusDays <= 3650) ? ['Hammer+: liczba dni od 1 do 3650.', 'offer-days']
           : !(Number.isInteger(f.hammers) && f.hammers >= 0 && f.hammers <= d.maxHammers) ? ['Młotki: liczba od 0 do ' + pl(d.maxHammers) + '.', 'offer-hammers']
-            : f.plus === 'none' && !f.hammers && !f.things.length ? ['Oferta musi coś dawać: Hammer+, młotki albo rzeczy ze Sklepu.', 'offer-plus'] : null;
+            : f.plus === 'none' && !f.hammers && !f.pass && !f.things.length ? ['Oferta musi coś dawać: Hammer+, młotki, battle pass albo rzeczy ze Sklepu.', 'offer-plus'] : null;
     if (wrong) { say(wrong[0]); $(wrong[1]).focus(); return; }
     var editing = state.editing;
     A.busy(event.target, editing ? A.api('PUT', 'offers/' + editing, f) : A.api('POST', 'offers', f)).then(function (r) {

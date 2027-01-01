@@ -1000,8 +1000,8 @@ Object.assign(module.exports, { codes, saveCodes: () => save() });
  *            the reforged extras – src/web/reforge.js } } },
  *          packs [{ id, hammers, price }] (unset: the defaults), daily, deal (percent), kinds { kind: price },
  *          items { '<kind>/<id>': price – 0 = not sold }, plusSet · plusPercent (src/web/plusset.js), limited (limited.js),
- *          drops (drops.js), titleRules (titles.js), reforge (the prices of przekuwanie), seasons { list, players, warned }
- *          (seasons.js – every season there ever was), seasonShelf (a past season's things the owner sells again) }
+ *          drops (drops.js), titleRules (titles.js), reforge (the prices of przekuwanie), seasons { list, players, passes, warned }
+ *          (seasons.js – every season there ever was), battlePass (battlepass.js – its price and promotion), seasonShelf (a past season's things the owner sells again) }
  * – the key is there once anybody used the shop: reading never adds it (create). „Start od zera” keeps it: players paid
  * for what is in the wallets.
  */

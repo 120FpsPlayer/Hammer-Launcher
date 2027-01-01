@@ -319,6 +319,7 @@
                 <label id="offer-days-row">Ile dni Hammer+<input type="number" id="offer-days" min="1" max="3650" step="1" placeholder="np. 30"></label>
               </div>
               <label>Młotki 🔨 <span class="muted small" id="offer-hammers-when">(od razu)</span><input type="number" id="offer-hammers" min="0" max="100000" step="1" placeholder="0 = bez młotków"></label>
+              <label class="check offer-pass"><input type="checkbox" id="offer-pass"> <span>🎟️ Battle pass <span class="muted small" id="offer-pass-when"></span></span></label>
               <div class="offer-things">
                 <span class="pf-label">Rzeczy ze Sklepu (na zawsze, najwyżej <span id="offer-things-max">6</span>)</span>
                 <div class="offer-things-chosen" id="offer-things-chosen"></div>
@@ -1085,6 +1086,24 @@
 
     <!-- Sezony: the season that runs, the coming ones, the archive of every past one (src/web/seasonsadmin.js, assets/admin-seasons.js) -->
     <section class="tab" id="tab-sezony" role="tabpanel" hidden>
+      <!-- the golden path without Hammer+: its price in młotki and a promotion (src/web/battlepass.js) -->
+      <form class="card fields sz-pass" id="pass-form" novalidate>
+        <div class="row"><h2>🎟️ Battle pass za młotki</h2><span class="pill" id="pass-state"></span><span class="sz-pass-price right" id="pass-price-now" aria-live="polite"></span></div>
+        <p class="muted small" id="pass-about">Kto nie ma Hammer+, otwiera nim złotą ścieżkę jednego sezonu – także nagrody z poziomów, które już wbił. Możesz go też dodać do oferty albo subskrypcji: Hammer+ i płatności → „Oferty i subskrypcje”.</p>
+        <label class="check"><input type="checkbox" id="pass-on"> Można go kupić za młotki</label>
+        <div class="fields two">
+          <label>Cena w młotkach 🔨<input type="number" id="pass-price" min="1" max="100000" step="1" inputmode="numeric"><span class="hint" id="pass-price-hint"></span></label>
+          <label>Promocja w %<input type="number" id="pass-percent" min="0" max="90" step="1" inputmode="numeric" placeholder="0 = bez promocji"><span class="row sz-pass-quick" id="pass-quick"></span></label>
+        </div>
+        <div class="fields two" id="pass-when">
+          <label>Promocja od (opcjonalnie)<input type="datetime-local" id="pass-from" data-dt-future data-dt-quick><span class="hint">Puste = od razu</span></label>
+          <label>Promocja do (opcjonalnie)<input type="datetime-local" id="pass-until" data-dt-future data-dt-quick data-dt-said="pass-until-said"><span class="hint" id="pass-until-said">Puste = aż ją wyłączysz</span></label>
+        </div>
+        <p class="notice small" id="pass-said" aria-live="polite"></p>
+        <p class="notice bad small" id="pass-warn" hidden></p>
+        <p class="notice bad small" id="pass-error" role="alert" hidden></p>
+        <div class="row"><button class="btn primary" type="submit" id="pass-save">Zapisz</button><button class="btn" type="button" id="pass-stop" hidden>Zakończ promocję</button><span class="muted small right" id="pass-sold"></span></div>
+      </form>
       <div id="sezony-now" aria-live="off"></div>
       <form class="card fields sz-editor" id="sezony-form" hidden novalidate>
         <div class="row"><h2 id="sezony-form-title">Nowy sezon</h2><button class="btn small right" type="button" id="sezony-close">Zamknij</button></div>
