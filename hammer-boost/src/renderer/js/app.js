@@ -165,6 +165,7 @@
       if (state.known) HB.reload().catch(() => null); // (what is known from the last time shows at once)
       Object.assign(state, await call('look'), { known: true });
       await HB.reload();
+      state.gfx = await call('graphics').catch(() => ({}));
     } catch (err) {
       if (!state.known) state.failed = err.message;
       throw err;

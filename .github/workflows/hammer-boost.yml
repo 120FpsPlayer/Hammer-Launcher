@@ -63,6 +63,9 @@ jobs:
         run: node scripts/get-presentmon.js
       - name: Prawdziwe klatki
         run: node scripts/check-frames.js
+      - name: Programy w tle ustępują grze (zmierzone)
+        if: always()
+        run: node scripts/check-calm.js
       - name: Tweaki, plan zasilania, gry, sieć, porządki
         if: always()
         run: node scripts/check-windows.js

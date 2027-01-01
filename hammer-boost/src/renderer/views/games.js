@@ -94,31 +94,38 @@ HB.pages.games = (root, input) => {
             draw();
           })),
         el('div.cols',
+          g.config && graphics(g),
           (g.servers.length > 0 || g.net !== 'none') && el('section.panel.full', el('div.phead', HB.icon('ping'), el('div', el('h2', 'Ping do serwerów'), g.servers.some((s) => s.near) && el('p', 'Gra nie podaje adresów swoich serwerów, więc mierzymy do centrów danych w tych miastach. W grze zobaczysz podobne liczby.')), el('div.right', g.servers.length > 0 && HB.button('.sm.quiet', 'Zmierz ponownie', measure))), list, form),
-          g.config === 'fortnite' && fortnite(),
           g.launch && el('section.panel', el('div.phead', HB.icon('settings'), el('h2', 'Opcje uruchamiania')), el('p', 'W Steamie: prawy przycisk na grze → Właściwości → Opcje uruchamiania.'), el('div.row', el('div', el('code', g.launch)), HB.button('.sm', 'Kopiuj', async () => {
             await navigator.clipboard.writeText(g.launch);
             HB.toast('Skopiowane', '', 'good');
           }))),
           g.id === 'minecraft' && el('section.panel', el('div.phead', HB.icon('rocket'), el('h2', 'Hammer Launcher')), el('p', g.hammer ? 'Jest na tym komputerze. Mody na FPS ustawisz w nim jednym kliknięciem.' : 'Darmowy launcher z modami na FPS dobranymi do Twojego komputera.'), !g.hammer && el('div.row', el('div'), HB.button('.sm', 'Pobierz', () => call('open', 'https://hammerclient.com')))),
-          g.tips.length > 0 && el(`section.panel${g.config || g.launch || g.id === 'minecraft' ? '' : '.full'}`, el('div.phead', HB.icon('rocket'), el('h2', 'Co ustawić w samej grze')), el('ul.tips', g.tips.map((t) => el('li', el('span', t))))))));
+          g.tips.length > 0 && el(`section.panel${g.launch || g.id === 'minecraft' ? '' : '.full'}`, el('div.phead', HB.icon('rocket'), el('h2', 'Co ustawić w samej grze')), el('ul.tips', g.tips.map((t) => el('li', el('span', t))))))));
     servers();
     if (g.servers.length) measure();
     return off;
   }
-  function fortnite() {
-    const box = el('section.panel', el('div.phead', HB.icon('gpu'), el('h2', 'Grafika jednym kliknięciem')));
-    const body = el('div');
-    box.append(body);
-    const put = (s) => clear(body, !s.there ? el('p', 'Uruchom Fortnite choć raz, żeby gra zapisała swoje ustawienia.') : s.presets.map((p) => el('div.row', el('div', el('b', p.name), el('p', p.what)), HB.button('.sm', 'Ustaw', async () => {
-      const r = await call('configApply', { preset: p.id });
+  /** Graphics in one click, and how sharp the 3D picture is – the two things that give the most FPS of all. */
+  function graphics(g) {
+    const body = el('div.gfx');
+    const box = el('section.panel.full', el('div.phead', HB.icon('gpu'), el('h2', 'Grafika jednym kliknięciem')), body);
+    const act = async (name, input, good) => {
+      const r = await call(name, { game: g.id, ...input });
+      (state.gfx ??= {})[g.id] = r;
       put(r);
-      HB.toast(r.changed ? `Ustawione: ${p.name}` : 'Już tak było', r.changed ? `Zmieniono ${count(r.changed, 'wartość', 'wartości', 'wartości')} w ustawieniach Fortnite.` : '', 'good');
-    }))), s.copy && el('div.row', el('div', el('p', 'Twoje ustawienia sprzed zmiany są zapisane.')), HB.button('.sm.quiet', 'Przywróć moje', async () => {
-      put(await call('configRestore'));
-      HB.toast('Wróciły Twoje ustawienia', '', 'good');
-    })));
-    call('configState').then(put, HB.oops);
+      if (good) HB.toast(good[0], good[1]?.(r) ?? '', 'good');
+    };
+    const put = (s) => s && clear(body,
+      !s.there ? el('p', `Uruchom ${g.name} choć raz, żeby gra zapisała swoje ustawienia.`) : [
+        s.gives && el('p.gives', s.gives),
+        s.presets.map((p) => el(`div.row${s.active === p.id ? '.on' : ''}`, el('div', el('b', p.name), el('p', p.what)), s.active === p.id ? el('span.tag.good', 'Ustawione')
+          : HB.button('.sm', 'Ustaw', () => act('configApply', { preset: p.id, scale: s.scale?.set ?? null }, [`Ustawione: ${p.name}`, (r) => (r.changed ? `Zmieniono ${count(r.changed, 'wartość', 'wartości', 'wartości')} w ustawieniach gry.` : 'Już tak było.')])))),
+        s.scale && el('div.row.scale', el('div', el('b', s.scale.name), el('p', 'Im mniej, tym więcej FPS na słabej karcie. Obraz jest mniej ostry, menu zostaje ostre.')),
+          el('div.tabs', s.scale.list.map((n) => el(`button${s.scale.now === n ? '.on' : ''}`, { onclick: () => act('configApply', { preset: s.active, scale: n }, [`${s.scale.name}: ${n}%`]).catch(HB.oops) }, `${n}%`)))),
+        s.note && el('p.fine', s.note)],
+      s.copy && el('div.row', el('div', el('p', 'Twoje ustawienia sprzed zmiany są zapisane.')), HB.button('.sm.quiet', 'Przywróć moje', () => act('configRestore', {}, ['Wróciły Twoje ustawienia']))));
+    call('configState', { game: g.id }).then(put, HB.oops);
     return box;
   }
 

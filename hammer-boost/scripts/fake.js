@@ -24,7 +24,7 @@ module.exports = (data) => {
   const seen = () => copy({ ...acc, ok: ['trial', 'active'].includes(acc.state), left: acc.until ? Math.max(0, acc.until - Date.now()) : null });
   const lookNow = () => api.lookX();
   const api = {
-    start: () => ({ version: '0.1.0', facts: s.facts, findings: s.findings, known: !s.fresh, games: s.fresh ? [] : s.games, catalog: s.catalog, settings: s.settings, session: s.session ?? null, played: s.played, fps: tests, hasTool: true, weak: false, names: { 'onedrive.exe': 'OneDrive' }, admin: false, platform: 'win32', access: seen() }),
+    start: () => ({ version: '0.2.0', facts: s.facts, findings: s.findings, proofs: s.proofs, known: !s.fresh, games: s.fresh ? [] : s.games, catalog: s.catalog, settings: s.settings, session: s.session ?? null, played: s.played, fps: tests, hasTool: true, weak: false, names: { 'onedrive.exe': 'OneDrive' }, admin: false, platform: 'win32', access: seen() }),
     look: async () => {
       if (s.lookFails) {
         if (s.lookFails++ === 1) throw new Error('Windows nie odpowiedział na czas.');
@@ -50,9 +50,10 @@ module.exports = (data) => {
       for (const t of s.tweaks) if (list.includes(t.id)) Object.assign(t, { on: false, ours: null });
       for (const id of list) ours.splice(ours.findIndex((t) => t.id === id), 1);
       log.unshift({ at: Date.now(), what: 'off', ids: list });
+      if (!ids) for (const g of Object.values(s.graphics ?? {})) Object.assign(g, { copy: false, active: null });
       return { done: list, failed: [], theirs: 0, tweaks: copy(s.tweaks), history: api.history() };
     },
-    history: () => ({ log: copy(log), ours: ours.map((t) => ({ id: t.id, title: t.title, at: t.ours, admin: t.scope === 'machine', changes: t.changes.map((c) => ({ ...c, before: 'brak wpisu' })) })), plan: false }),
+    history: () => ({ log: copy(log), ours: ours.map((t) => ({ id: t.id, title: t.title, at: t.ours, admin: t.scope === 'machine', changes: t.changes.map((c) => ({ ...c, before: 'brak wpisu' })) })), plan: false, graphics: Object.values(s.graphics ?? {}).filter((g) => g.copy).map((g) => ({ id: g.game, name: s.games.find((x) => x.id === g.game)?.name })) }),
     set: ({ key, value }) => ((s.settings[key] = value), copy(s.settings)),
     closeApps: ({ list }) => ((s.settings.closeApps = list), copy(s.settings)),
     games: () => copy(s.games),
@@ -67,9 +68,15 @@ module.exports = (data) => {
       g.servers = g.servers.filter((x) => x.id !== id);
       return copy(s.games);
     },
-    configState: () => ({ there: true, copy: Boolean(own.fn), presets: s.presets }),
-    configApply: () => ((own.fn = true), { changed: 11, ...api.configState() }),
-    configRestore: () => ((own.fn = false), api.configState()),
+    graphics: () => copy(s.graphics),
+    configState: ({ game }) => copy(s.graphics[game]),
+    configApply: ({ game, preset, scale }) => {
+      const g = s.graphics[game];
+      Object.assign(g, { copy: true, active: preset });
+      if (g.scale && scale) Object.assign(g.scale, { now: scale, set: scale });
+      return { changed: 11, ...copy(g) };
+    },
+    configRestore: ({ game }) => copy(Object.assign(s.graphics[game], { copy: false, active: null })),
     pings: async ({ game }) => {
       const list = s.games.find((g) => g.id === game).servers;
       const out = [];
@@ -97,7 +104,14 @@ module.exports = (data) => {
       }
       return { ...r, verdict: { who: 'provider', level: 'bad', title: 'Lag robi się u dostawcy', text: 'Do routera jest równo, a tuż za nim ping skacze. Zrób test pod obciążeniem obok. Jeśli nikt nic nie pobiera, zgłoś to dostawcy i pokaż mu ten wynik.' } };
     },
-    load: async () => (await wait(300), { calm: { ms: 12 }, full: { ms: 74 }, more: 62, mbps: 284, grade: 'C' }),
+    load: async ({ only } = {}) => {
+      await wait(300);
+      const up = { full: { ms: own.cap ? 19 : 164 }, more: own.cap ? 7 : 152, mbps: own.cap ? 33 : 37, grade: own.cap ? 'A' : 'D' };
+      return only ? { calm: { ms: 12 }, up } : { calm: { ms: 12 }, full: { ms: 74 }, more: 62, mbps: 284, grade: 'C', up };
+    },
+    checked: ({ id }) => copy((s.findings = s.findings.filter((f) => f.id !== id))),
+    cap: () => ({ mbps: own.cap ?? null, missing: 0 }),
+    capSet: ({ mbps }) => ({ mbps: (own.cap = mbps === null ? null : Math.round(mbps * 9) / 10) }),
     dnsTest: async () => (await wait(200), [{ id: 'cloudflare', name: 'Cloudflare', servers: ['1.1.1.1'], note: 'Szybki, nie zapisuje historii', ms: 11 }, { id: 'google', name: 'Google', servers: ['8.8.8.8'], note: 'Szybki i niezawodny', ms: 15 }, { id: 'current', name: 'Twój obecny', servers: ['192.168.1.1'], note: 'Od dostawcy lub routera', ms: 29 }, { id: 'quad9', name: 'Quad9', servers: ['9.9.9.9'], note: 'Blokuje znane strony z wirusami', ms: 33 }]),
     dnsSet: ({ id }) => ((s.facts.nic.dns = [id === 'cloudflare' ? '1.1.1.1' : '192.168.1.1']), (s.facts.nic.dnsFixed = s.facts.nic.dnsOurs = id !== null), { facts: copy(s.facts) }),
     fix: ({ what, hz }) => {
@@ -121,7 +135,7 @@ module.exports = (data) => {
     closeProgram: ({ id }) => ((s.programs = s.programs.filter((p) => p.id !== id)), copy(s.programs)),
     measure: ({ id, label }) => {
       const g = Array.from({ length: 120 }, (_, i) => Math.round(182 + Math.sin(i / 7) * 14 - (i % 37 === 9 ? 70 : 0)));
-      tests = [{ id: `t${tests.length + 1}`, game: id, name: s.games.find((x) => x.id === id).name, at: Date.now(), label, avg: 184, low1: 121, low01: 88, frames: 5520, seconds: 30, stutters: 3, gpuShare: 71, limit: 'cpu', graph: g }, ...tests];
+      tests = [{ id: `t${tests.length + 1}`, game: id, name: s.games.find((x) => x.id === id).name, at: Date.now(), label, avg: 184, low1: 121, low01: 88, frames: 5520, seconds: 30, stutters: 3, gpuShare: 71, limit: 'cpu', graph: g, brakes: [], load: { gpuTemp: 71, gpuBusy: 71, vram: 63, cpuBusy: 84, others: 4 } }, ...tests];
       return copy(tests);
     },
     fpsRemove: ({ id }) => ((tests = tests.filter((t) => t.id !== id)), copy(tests)),

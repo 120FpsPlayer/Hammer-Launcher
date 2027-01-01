@@ -3,7 +3,7 @@
 HB.pages.settings = (root) => {
   const { el, state, call, clear, bus, count } = HB;
   root.classList.add('narrow');
-  const sw = (key, title, text) => el('div.row', el('div', el('b', title), el('p', text)), HB.toggle(state.settings[key], title, async (v) => {
+  const sw = (key, title, text) => el('div.row', el('div', el('b', title), el('p', text), HB.proof(state.proofs?.[key])), HB.toggle(state.settings[key], title, async (v) => {
     state.settings = await call('set', { key, value: v });
     bus.emit('settings');
     if (key === 'motion') HB.motion();
@@ -38,7 +38,9 @@ HB.pages.settings = (root) => {
     el('section.panel', el('div.phead', HB.icon('games'), el('h2', 'Gdy uruchomisz grę')),
       sw('session', 'Pilnuj gier', 'Boost sam zauważy grę i włączy to, co niżej. Po grze zasilanie wraca do tego, co było.'),
       sw('power', 'Pełna moc procesora', state.facts?.laptop ? 'Na czas gry laptop przechodzi w tryb „Najlepsza wydajność”. Tylko na ładowarce.' : 'Własny plan zasilania tylko na czas gry. Twój zwykły plan zostaje nietknięty.'),
-      sw('priority', 'Gra przed innymi programami', 'Wyższy priorytet niż programy w tle. Gry z mocnym anti-cheatem mogą na to nie pozwolić.'),
+      sw('calm', 'Programy w tle na bok', 'Na czas gry przeglądarka, launchery i aktualizatory oddają jej procesor. Nic się nie zamyka, a po grze wszystko wraca. Discord, mysz i nagrywanie działają jak zwykle.'),
+        state.facts?.nic?.kind === 'wifi' && sw('wifi', 'Spokojne Wi-Fi', 'Na czas gry karta Wi-Fi przestaje szukać innych sieci. To szukanie co minutę potrafi podnieść ping o kilkaset milisekund.'),
+        sw('priority', 'Gra przed innymi programami', 'Wyższy priorytet niż programy w tle. Gry z mocnym anti-cheatem mogą na to nie pozwolić.'),
       el('div.row', el('div', el('b', 'Zamykaj programy'), apps), el('button.btn.sm', { onclick: () => HB.go('clean', { tab: 'programs' }) }, 'Wybierz'))),
     el('section.panel', el('div.phead', HB.icon('settings'), el('h2', 'Aplikacja')),
       sw('login', 'Startuj razem z Windowsem', 'Cicho, tylko ikona przy zegarze. Zajmuje niewiele pamięci.'),

@@ -1,7 +1,7 @@
 {
   "name": "hammer-boost",
   "productName": "Hammer Boost",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Hammer Boost – więcej FPS i równy ping w każdej grze. Pomoc i kontakt: hammerclient.com",
   "main": "src/main/main.js",
   "author": {

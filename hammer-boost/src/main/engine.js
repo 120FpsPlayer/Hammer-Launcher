@@ -15,7 +15,7 @@ const { TWEAKS, byId, fits, advised } = require('./tweaks');
 
 const entriesOf = (e) => (e ? [{ ctx: e.ctx, ops: e.ops ?? [] }, ...(e.more ?? [])] : []);
 const idOf = (op) => [op.k, op.key, op.name, op.field, op.what, op.guid].filter((x) => x !== undefined).join('|').toLowerCase();
-const ctxOf = (f) => ({ nic: f.nic?.guid ? { guid: f.nic.guid, list: f.nic.list ?? [] } : null, gameExes: f.gameExes ?? [], build: f.build ?? 0, ...(f.hagsOn && { hagsOn: true }), ...(f.dns && { dns: f.dns }) });
+const ctxOf = (f) => ({ nic: f.nic?.guid ? { guid: f.nic.guid, list: f.nic.list ?? [] } : null, gameExes: f.gameExes ?? [], build: f.build ?? 0, ...(f.hagsOn && { hagsOn: true }), ...(f.dns && { dns: f.dns }), ...(f.cap && { cap: f.cap }) });
 
 /** Runs one tweak on: first everything is read (→ onPlan), then written. Used here and by the elevated helper. */
 async function turnOn(tweak, ctx, ops, { onPlan = () => {}, known = [] } = {}) {
@@ -229,6 +229,9 @@ function describe(list, entries = null) {
     if (op.k === 'dns') return { where: 'Karta sieciowa', name: 'DNS', to: op.servers.join(', '), ...(entries ? { before: entries.find((e) => e.op === op)?.before?.v4?.join(', ') || 'od routera' } : {}) };
     if (op.k === 'reg') return { where: op.key, name: op.name, to: op.data, ...(entries ? { before } : {}) };
     if (op.k === 'pair') return { where: op.key, name: `${op.name} → ${op.field}`, to: op.data, ...(entries ? { before } : {}) };
+    if (op.k === 'cap') return { where: 'Zasady QoS Windowsa', name: 'wysyłanie z tego komputera', to: `najwyżej ${Math.round(op.bps / 1e5) / 10} Mb/s, gry osobno`, ...(entries ? { before: 'bez limitu' } : {}) };
+    if (op.k === 'plan') return { where: 'Plan zasilania', name: 'oszczędzanie Wi-Fi na ładowarce', to: 'wyłączone', ...(entries ? { before: String(entries.find((e) => e.op === op)?.before ?? '') } : {}) };
+    if (op.k === 'defender') return { where: 'Microsoft Defender', name: 'zaplanowane skanowanie', to: `do ${op.want.load}% procesora, niski priorytet`, ...(entries ? { before: `do ${entries.find((e) => e.op === op)?.before?.load ?? 50}%` } : {}) };
     if (op.k === 'nic') return { where: 'Karta sieciowa', name: 'Oszczędzanie energii', to: 'wyłączone' };
     return { where: 'Zasady QoS Windowsa', name: (op.exes ?? []).join(', ') || 'gry', to: 'DSCP 46' };
   });

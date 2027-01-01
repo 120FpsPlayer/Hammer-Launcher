@@ -117,8 +117,9 @@ function createGames({ reg, catalog, env = process.env, own = () => [], exists =
     return { id: known?.id ?? `${from}-${String(name).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').slice(0, 60)}`, name: known?.name ?? name, dir, exe: file, exes: [...new Set([...(known?.exe ?? []), ...(file ? [path.basename(file)] : [])].map((e) => e.toLowerCase()))], from, start, art, known: Boolean(known) };
   }
 
+  const steamRoot = async () => (await reg.get('HKCU\\Software\\Valve\\Steam', 'SteamPath'))?.data?.replace(/\//g, '\\') ?? (await reg.get('HKLM\\SOFTWARE\\WOW6432Node\\Valve\\Steam', 'InstallPath'))?.data ?? null;
   async function steam() {
-    const root = (await reg.get('HKCU\\Software\\Valve\\Steam', 'SteamPath'))?.data?.replace(/\//g, '\\') ?? (await reg.get('HKLM\\SOFTWARE\\WOW6432Node\\Valve\\Steam', 'InstallPath'))?.data;
+    const root = await steamRoot();
     if (!root) return [];
     const list = vdf(read(path.join(root, 'steamapps', 'libraryfolders.vdf'))).libraryfolders ?? {};
     const libs = [...new Set([root, ...Object.values(list).map((l) => (typeof l === 'object' ? l.path : null)).filter(Boolean)].map((p) => path.normalize(p)))];
@@ -247,7 +248,7 @@ function createGames({ reg, catalog, env = process.env, own = () => [], exists =
     for (const g of [...parts.flat(), ...own().map((o) => ({ id: o.id, name: o.name, dir: path.dirname(o.exe), exe: o.exe, exes: [path.basename(o.exe).toLowerCase()], from: 'own', start: { exe: o.exe, args: [] }, art: null, known: false }))].filter(Boolean)) if (!out.has(g.id)) out.set(g.id, g);
     return [...out.values()];
   }
-  return { find };
+  return { find, steamRoot };
 }
 
 module.exports = { createGames, vdf, mainExe, publisherId, appOf, NOT_A_GAME, APP };

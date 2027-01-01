@@ -14,13 +14,30 @@
    "epic": "Fortnite",
    "kind": "shooter",
    "net": "udp",
-   "config": "fortnite",
    "servers": [
     {
      "id": "eu",
      "name": "Europa",
      "how": "icmp",
      "host": "ping-eu.ds.on.epicgames.com"
+    },
+    {
+     "id": "de",
+     "name": "Frankfurt",
+     "how": "icmp",
+     "host": "ping-de.ds.on.epicgames.com"
+    },
+    {
+     "id": "fr",
+     "name": "Paryż",
+     "how": "icmp",
+     "host": "ping-fr.ds.on.epicgames.com"
+    },
+    {
+     "id": "gb",
+     "name": "Londyn",
+     "how": "icmp",
+     "host": "ping-gb.ds.on.epicgames.com"
     },
     {
      "id": "nae",
@@ -141,6 +158,13 @@
    "kind": "shooter",
    "net": "udp",
    "servers": [
+    {
+     "id": "waw",
+     "name": "Warszawa",
+     "how": "tcp",
+     "host": "storage.europe-central2.rep.googleapis.com",
+     "near": true
+    },
     {
      "id": "fra",
      "name": "Frankfurt",
@@ -499,38 +523,31 @@
    "net": "udp",
    "servers": [
     {
-     "id": "fra",
-     "name": "Frankfurt",
+     "id": "weu",
+     "name": "Holandia",
      "how": "tcp",
-     "host": "dynamodb.eu-central-1.amazonaws.com",
+     "host": "westeurope.api.cognitive.microsoft.com",
      "near": true
     },
     {
-     "id": "par",
-     "name": "Paryż",
+     "id": "neu",
+     "name": "Irlandia",
      "how": "tcp",
-     "host": "dynamodb.eu-west-3.amazonaws.com",
+     "host": "northeurope.api.cognitive.microsoft.com",
      "near": true
     },
     {
-     "id": "lon",
-     "name": "Londyn",
+     "id": "uks",
+     "name": "Anglia",
      "how": "tcp",
-     "host": "dynamodb.eu-west-2.amazonaws.com",
+     "host": "uksouth.api.cognitive.microsoft.com",
      "near": true
     },
     {
-     "id": "sto",
-     "name": "Sztokholm",
-     "how": "tcp",
-     "host": "dynamodb.eu-north-1.amazonaws.com",
-     "near": true
-    },
-    {
-     "id": "vir",
+     "id": "eus",
      "name": "USA Wschód",
      "how": "tcp",
-     "host": "dynamodb.us-east-1.amazonaws.com",
+     "host": "eastus.api.cognitive.microsoft.com",
      "near": true
     }
    ],
@@ -1546,7 +1563,32 @@
   {
    "id": "priosep",
    "title": "Win32PrioritySeparation = 26",
-   "text": "Na zwykłym Windowsie to prawie dokładnie to samo, co ustawienie domyślne."
+   "text": "Na zwykłym Windowsie to dokładnie to samo, co ustawienie domyślne."
+  },
+  {
+   "id": "mmcss",
+   "title": "„GPU Priority 8” i SystemResponsiveness 0",
+   "text": "Microsoft sam pisze, że „GPU Priority” nie jest używane, a zero działa tak jak domyślne 20. To najczęściej kopiowany tweak, który nic nie robi."
+  },
+  {
+   "id": "msi",
+   "title": "Tryb MSI i przypinanie przerwań",
+   "text": "Windows od lat sam włącza MSI tam, gdzie się da. Nikt nie pokazał pomiaru z zyskiem, za to źle ustawione potrafi zatrzymać start komputera."
+  },
+  {
+   "id": "nvinspector",
+   "title": "NVIDIA Profile Inspector i tajne opcje",
+   "text": "Zmierzone różnice to około 2 FPS, a „maksymalna wydajność” dla wszystkiego grzeje kartę także na pulpicie. THE FINALS zakazuje używania tego programu."
+  },
+  {
+   "id": "sysmain",
+   "title": "Wyłączanie SysMain i indeksowania",
+   "text": "LTT Labs sprawdziło skrypty wyłączające dziesiątki usług: najwyżej 2 FPS w jedną albo drugą stronę. Programy za to otwierają się wolniej."
+  },
+  {
+   "id": "memcomp",
+   "title": "Wyłączanie kompresji pamięci",
+   "text": "W teście na laptopie dane 35 razy częściej lądowały potem na dysku. Gra wtedy przycina, zamiast przyspieszyć."
   },
   {
    "id": "timer",

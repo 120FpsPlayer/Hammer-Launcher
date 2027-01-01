@@ -21,6 +21,7 @@ function withField(text, field, value) {
 }
 
 const number = (v, op) => (/^\d{1,9}$/.test(v?.data ?? '') ? Number(v.data) : op.base);
+const scan = (v) => (v && Number.isInteger(v.load) && v.load >= 5 && v.load <= 100 ? { low: v.low === true, load: v.load, full: v.full === true } : null);
 const IP = /^(?:\d{1,3}\.){3}\d{1,3}$|^[0-9a-f:]{2,45}(?:%\w+)?$/i;
 const addresses = (list) => [list ?? []].flat().map(String).filter((a) => IP.test(a)).slice(0, 8);
 
@@ -113,6 +114,51 @@ function createOps({ reg, ps }) {
       revert: () => ps('qos', { do: 'set', exes: [] }).then(() => 'done'),
     },
   };
+  /** How Windows' antivirus scans on its own: gently. Whether it protects is never asked about and never changed. */
+  kinds.defender = {
+    async read(op) {
+      const before = scan(await ps('defender', { do: 'read' }));
+      if (!before) throw new Error('Defender nie odpowiada – pewnie masz innego antywirusa.');
+      return { good: before.low === op.want.low && before.load <= op.want.load && before.full === op.want.full, before };
+    },
+    async apply(op) {
+      const now = scan(await ps('defender', { do: 'read' }));
+      return ps('defender', { do: 'set', ...op.want, load: Math.min(op.want.load, now?.load ?? op.want.load) }); // (never more than it took before)
+    },
+    async revert(op, before) {
+      const now = scan(await ps('defender', { do: 'read' }).catch(() => null));
+      if (!now) return 'done'; // another antivirus has taken over since
+      if (now.load !== Math.min(op.want.load, before?.load ?? op.want.load)) return now.load === before?.load ? 'done' : 'theirs';
+      const old = scan(before);
+      if (old) await ps('defender', { do: 'set', ...old });
+      return 'done';
+    },
+  };
+  /** What this computer may send at most, all together (games have a rule of their own). bps: bits a second. */
+  kinds.cap = {
+    async read(op) {
+      const r = await ps('cap', { do: 'read' });
+      return { good: r?.there === true && Math.abs(r.bps - op.bps) < op.bps * 0.05, before: null };
+    },
+    apply: (op) => ps('cap', { do: 'set', bps: op.bps, exes: op.exes }),
+    revert: () => ps('cap', { do: 'off' }).then(() => 'done'),
+  };
+  /** One number of the power plan in use, on mains (Wi-Fi at full strength on a laptop, whose plan is its maker's and stays). */
+  const index = (v) => (Number.isInteger(v) && v >= 0 && v < 1000 ? v : null);
+  kinds.plan = {
+    async read(op) {
+      const now = index((await ps('plan', { do: 'read', group: op.group, what: op.what }))?.ac);
+      if (now === null) throw new Error('Ten komputer nie ma takiego ustawienia.');
+      return { good: now === op.value, before: now };
+    },
+    apply: (op) => ps('plan', { do: 'set', group: op.group, what: op.what, value: op.value }),
+    async revert(op, before) {
+      const now = index((await ps('plan', { do: 'read', group: op.group, what: op.what }).catch(() => null))?.ac);
+      if (now === null || now !== op.value) return now === null || now === before ? 'done' : 'theirs';
+      if (index(before) !== null) await ps('plan', { do: 'set', group: op.group, what: op.what, value: before });
+      return 'done';
+    },
+  };
   /** Names of pages → addresses: which servers this network card asks. `before`: the addresses that stood there by hand (none: from the router). */
   kinds.dns = {
     async read(op) {
@@ -136,4 +182,4 @@ function createOps({ reg, ps }) {
   };
 }
 
-module.exports = { createOps, addresses, pairs, fieldOf, withField };
+module.exports = { createOps, addresses, scan, pairs, fieldOf, withField };

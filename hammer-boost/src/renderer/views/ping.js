@@ -51,28 +51,61 @@ HB.pages.ping = (root, input) => {
     clear(verdict, el(`div.verdict.${v.level === 'ok' ? 'ok' : v.level === 'bad' ? 'bad' : 'far'}`, el('b', v.title), el('p', v.text)));
   }))), path, verdict);
 
-  /* the line full */
+  /* the line full: what a download and an upload do to the ping – and the place we can keep free for the game */
   const full = el('div');
-  const GRADE = { 'A+': 'Idealnie. Pobieranie nie psuje Ci pingu.', A: 'Bardzo dobrze. Ledwo to poczujesz.', B: 'W porządku, ale przy dużym pobieraniu ping lekko rośnie.', C: 'Gdy ktoś w domu coś pobiera albo ogląda, poczujesz to w meczu.', D: 'Jeden film w domu potrafi zepsuć Ci mecz.', F: 'Każde pobieranie kładzie grę.' };
-  const loadTest = el('section.panel', el('div.phead', icon('fps'), el('div', el('h2', 'Ping, gdy ktoś pobiera'), el('p', 'Na 10 sekund zapychamy łącze i patrzymy, co się stanie z pingiem. Przy szybkim łączu pobierze to nawet 1 GB.')), el('div.right', HB.button('', 'Sprawdź', async () => {
+  const DOWN = { 'A+': 'Idealnie. Pobieranie nie psuje Ci pingu.', A: 'Bardzo dobrze. Ledwo to poczujesz.', B: 'W porządku. Przy dużym pobieraniu ping lekko rośnie.', C: 'Gdy ktoś w domu coś pobiera, poczujesz to w meczu.', D: 'Jeden film w domu potrafi zepsuć Ci mecz.', F: 'Każde pobieranie kładzie grę.' };
+  const UP = { 'A+': 'Idealnie. Stream i kopie plików nie ruszają pingu.', A: 'Bardzo dobrze.', B: 'W porządku, ping lekko rośnie.', C: 'Stream albo kopia zdjęć w tle psuje Ci ping.', D: 'Gdy coś się wysyła, mecz zaczyna lagować.', F: 'Każde wysyłanie kładzie grę.' };
+  const grade = (r, calm, words, name, verb) => el('div.grade', el('b', r.grade), el('div', el('h3', name), el('p', words[r.grade]), el('p', `Spokojnie ${num(calm.ms)} ms, ${verb} ${r.full.ms === null ? 'bez odpowiedzi' : `${num(r.full.ms)} ms`}. Szybkość ${num(r.mbps)} Mb/s.`)));
+  const say = (s) => (s.phase === 'calm' ? `Spokojne łącze: ${num(s.ms)} ms` : `${s.phase === 'up' ? 'Wysyłam' : 'Pobieram'} pełną parą: ping ${num(s.ms)} ms${s.mbps ? ` · ${num(s.mbps)} Mb/s` : ''}`);
+  /** One measurement with its words on the way. */
+  async function measured(box, input) {
     const line = el('p', 'Najpierw spokojne łącze…');
-    clear(full, line);
-    const off = bus.on('load', (s) => (line.textContent = s.phase === 'calm' ? `Spokojne łącze: ${num(s.ms)} ms` : `Pełne łącze: ${num(s.ms)} ms${s.mbps ? ` · ${num(s.mbps)} Mb/s` : ''}`));
+    clear(box, line);
+    const off = bus.on('load', (s) => (line.textContent = say(s)));
     try {
-      const r = await call('load');
-      const poor = ['C', 'D', 'F'].includes(r.grade);
-      clear(full, el('div.grade', el('b', r.grade), el('div', el('p', GRADE[r.grade]), el('p', `Spokojnie ${num(r.calm.ms)} ms, przy pobieraniu ${num(r.full.ms)} ms. Szybkość ${num(r.mbps)} Mb/s.`))), poor && el('div.verdict', el('b', 'Co z tym zrobić'), el('p', 'W ustawieniach routera poszukaj „QoS”, „Smart Queue” albo „Bufferbloat” i włącz. Jeśli tego nie ma, ustaw w Steamie i Epicu limit pobierania na 80% swojej szybkości.')));
+      return await call('load', input);
     } catch (err) {
-      clear(full);
+      clear(box);
       throw err;
     } finally {
       off();
     }
-  }))), full);
+  }
+  const room = el('div');
+  /** The limit for sending: on, off, and what it did. was: the measurement from before it. */
+  async function drawRoom(was = null, now = null) {
+    const { mbps, missing } = await call('cap');
+    clear(room, was && now && el('div.vs.small', el('div', el('div.huge', num(was.full.ms), el('small', 'ms')), el('p', 'Ping przy wysyłaniu, przed')), el(`div.plus${now.full.ms > was.full.ms ? '.down' : ''}`, `${now.full.ms > was.full.ms ? '+' : '−'}${num(Math.abs(Math.round(was.full.ms - now.full.ms)))} ms`), el('div', el('div.huge', num(now.full.ms), el('small', 'ms')), el('p', 'Po'))),
+      mbps && el('div.row', el('div', el('b', 'Miejsce na łączu dla gry: włączone'), el('p', `Ten komputer wysyła najwyżej ${num(mbps)} Mb/s, a gry, Discord i TeamSpeak idą przed resztą. Po zmianie internetu zmierz jeszcze raz.`)), missing > 0 && HB.button('.sm', `Dodaj nowe gry (${missing})`, async () => {
+        await call('capSet', { mbps: mbps / 0.9 });
+        HB.sound('done');
+        drawRoom();
+      }), HB.button('.sm.quiet', 'Wyłącz', async () => {
+        await call('capSet', { mbps: null });
+        HB.toast('Limit zdjęty', 'Wysyłanie znów leci pełną parą.', 'good');
+        drawRoom();
+      })));
+  }
+  const loadTest = el('section.panel.full.line', el('div.phead', icon('fps'), el('div', el('h2', 'Ping przy zajętym łączu'), el('p', 'Zapychamy łącze pobieraniem, a potem wysyłaniem, i patrzymy na ping. Trwa 25 sekund, przy szybkim łączu zużyje nawet 2 GB.')), el('div.right', HB.button('', 'Sprawdź', async () => {
+    clear(room);
+    const r = await measured(full);
+    const bad = (x) => x && ['C', 'D', 'F'].includes(x.grade);
+    clear(full, el('div.grades', grade(r, r.calm, DOWN, 'Pobieranie', 'przy pobieraniu'), r.up && grade(r.up, r.calm, UP, 'Wysyłanie', 'przy wysyłaniu')),
+      r.up && r.up.mbps && !['A+', 'A'].includes(r.up.grade) && el('div.verdict', el('b', 'To naprawimy od razu'), el('p', 'Zostawimy grze 10% łącza, a gry i rozmowy pójdą przed resztą. Gdy coś się wysyła, wolniejsze będą strony w przeglądarce, nie mecz. W pomiarze z sieci ping spadł tak ze 160 do 24 ms.'), el('div.acts', HB.button('.hot', 'Zostaw miejsce dla gry', async () => {
+        await call('capSet', { mbps: r.up.mbps });
+        const again = await measured(full, { only: 'up' });
+        clear(full, el('div.grades', grade(again.up, again.calm, UP, 'Wysyłanie po zmianie', 'przy wysyłaniu')));
+        HB.sound('done');
+        await drawRoom(r.up, again.up);
+      }))),
+      bad(r) && el('div.verdict', el('b', 'Pobieranie: to naprawi router'), el('p', 'Włącz w nim „SQM”, „Smart Queue”, „QoS” albo „Kontrolę bufferbloat” i ustaw 85–90% swojej szybkości. W teście dwóch takich samych modemów ping pod obciążeniem wynosił wtedy 15–30 ms zamiast 250 ms. Nie masz tego? Ustaw w Steamie i Epicu limit pobierania na 80%.')));
+    await drawRoom();
+  }))), full, room);
+  drawRoom().catch(() => null);
 
   /* names */
   const dns = el('ul.dns');
-  const names = el('section.panel', el('div.phead', icon('globe'), el('div', el('h2', 'DNS'), el('p', 'Nie zmienia pingu w meczu, ale szybciej otwiera strony, sklepy i lobby.')), el('div.right', HB.button('', 'Porównaj', async () => {
+  const names = el('section.panel.full', el('div.phead', icon('globe'), el('div', el('h2', 'DNS'), el('p', 'Nie zmienia pingu w meczu, ale szybciej otwiera strony, sklepy i lobby.')), el('div.right', HB.button('', 'Porównaj', async () => {
     clear(dns, el('li', 'Pytam każdy o te same strony…'));
     showDns(await call('dnsTest'));
   }))), dns);

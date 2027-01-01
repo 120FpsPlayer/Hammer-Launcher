@@ -9,6 +9,12 @@ Part 'board' { $x = @(Cim Win32_BaseBoard)[0]; $c = @(Cim Win32_ComputerSystem)[
 Part 'laptop' { $t = @((Cim Win32_SystemEnclosure).ChassisTypes); [bool]($t | Where-Object { $_ -in 8, 9, 10, 11, 12, 14, 18, 21, 30, 31, 32 }) }
 Part 'desktop' { $t = @((Cim Win32_SystemEnclosure).ChassisTypes); [bool]($t | Where-Object { $_ -in 3, 4, 5, 6, 7, 13, 15, 16, 23, 24, 35, 36 }) }
 Part 'recording' { (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\GameDVR' -ErrorAction Stop).HistoricalCaptureEnabled -eq 1 }
+# Programs that run now (names only): some overlays take frames even when nobody uses them.
+Part 'running' { $me = (Get-Process -Id $PID).SessionId; ,@(Get-Process | Where-Object SessionId -eq $me | ForEach-Object { "$($_.ProcessName).exe".ToLower() } | Sort-Object -Unique) }
+# How much the Wi-Fi card saves on mains (0 = not at all; missing: this computer has no such setting).
+Part 'wifiPower' { $n = @([regex]::Matches((& "$env:SystemRoot\System32\powercfg.exe" /q SCHEME_CURRENT 19cbb8fa-5279-450e-9fac-8a3d5fedd0c1 12bbebe6-58d6-4636-95bb-3217ef867c1a | Out-String), '0x([0-9a-fA-F]{8})')); if ($n.Count -ge 2) { [Convert]::ToInt32($n[$n.Count - 2].Groups[1].Value, 16) } }
+# How Defender scans on its own (never whether it protects).
+Part 'defender' { $d = Get-MpPreference -ErrorAction Stop; [ordered]@{ low = [bool]$d.EnableLowCpuPriority; load = [int]$d.ScanAvgCPULoadFactor; full = [bool]$d.DisableCpuThrottleOnIdleScans } }
 Part 'battery' { $b = @(Cim Win32_Battery); if ($b.Count) { [ordered]@{ percent = $b[0].EstimatedChargeRemaining; discharging = ($b[0].BatteryStatus -in 1, 4, 5) } } }
 Part 'ram' { ,@(Cim Win32_PhysicalMemory | ForEach-Object { [ordered]@{ gb = [math]::Round($_.Capacity / 1GB, 1); speed = $_.Speed; now = $_.ConfiguredClockSpeed; type = $_.SMBIOSMemoryType; part = "$($_.PartNumber)".Trim(); maker = "$($_.Manufacturer)".Trim(); slot = $_.DeviceLocator; bank = $_.BankLabel } }) }
 Part 'gpus' {

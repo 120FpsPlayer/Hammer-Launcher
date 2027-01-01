@@ -8,7 +8,7 @@ const NOW = Date.parse('2026-12-31');
 const gpu = (name, more = {}) => ({ name, driver: '1', date: '2026-12-01', pnp: 'PCI', vramMb: 8192, ...more });
 const stick = (part, now, speed = now, more = {}) => ({ gb: 16, speed, now, type: 26, part, slot: 'DIMM', bank: 'BANK 0', ...more });
 const base = { os: { name: 'Microsoft Windows 11 Pro', build: 26200, upHours: 5, totalMb: 32000 }, cpu: { name: 'Intel(R) Core(TM) i5-13400F', threads: 16 }, laptop: false, ram: [stick('F4-3200C16-8GVKB', 3200), stick('F4-3200C16-8GVKB', 3200)], gpus: [gpu('NVIDIA GeForce RTX 3060')], disks: [{ letter: 'C', gb: 500, freeGb: 200, media: 'SSD' }], nic: { guid: '{x}', index: 3, kind: 'cable', mbps: 1000, dns: '1.1.1.1' }, autotuning: 'Normal', vbs: { hvci: false }, pagefile: true, screens: [{ id: 'a', card: 'NVIDIA GeForce RTX 3060', w: 1920, h: 1080, hz: 144, maxHz: 144, main: true, all: [60, 144] }] };
-const found = (change, more) => judge(factsOf({ ...base, ...change }, more), NOW).map((x) => x.id);
+const found = (change, more) => judge(factsOf({ ...base, ...change }, more), { now: NOW }).map((x) => x.id);
 
 test('dobrze ustawiony komputer: nic do poprawy', () => assert.deepEqual(found({}), []));
 
@@ -22,17 +22,25 @@ test('co trzyma komputer, od najważniejszego', () => {
   assert.deepEqual(found({ screens: [{ ...base.screens[0], hz: 60, maxHz: 165 }] }), ['hz']);
   assert.deepEqual(found({ screens: [{ ...base.screens[0], hz: 60, maxHz: 61 }] }), []);
   assert.deepEqual(found({ gpus: [gpu('NVIDIA GeForce RTX 3060'), gpu('Intel(R) UHD Graphics 730')], screens: [{ ...base.screens[0], card: 'Intel(R) UHD Graphics 730' }] }), ['cable']);
-  assert.deepEqual(found({ laptop: true, gpus: [gpu('NVIDIA GeForce RTX 3060 Laptop GPU'), gpu('Intel(R) UHD Graphics')], screens: [{ ...base.screens[0], card: 'Intel(R) UHD Graphics' }], battery: { percent: 60, discharging: true } }), ['battery', 'mux']);
+  assert.deepEqual(found({ laptop: true, gpus: [gpu('NVIDIA GeForce RTX 3060 Laptop GPU'), gpu('Intel(R) UHD Graphics')], screens: [{ ...base.screens[0], card: 'Intel(R) UHD Graphics' }], battery: { percent: 60, discharging: true } }), ['battery', 'laptopmode', 'mux']);
   assert.deepEqual(found({ autotuning: 'Disabled', nic: { ...base.nic, mbps: 100 } }), ['autotuning', 'slowcable']);
-  assert.deepEqual(found({ nic: { ...base.nic, kind: 'wifi', mbps: 433 } }), ['wifi']);
+  assert.deepEqual(found({ nic: { ...base.nic, kind: 'wifi', mbps: 433 } }), ['wifi', 'location']);
   assert.deepEqual(found({ gpus: [gpu('NVIDIA GeForce RTX 3060', { date: '2025-12-01' })] }), ['driver']);
   assert.deepEqual(found({ disks: [{ letter: 'C', gb: 500, freeGb: 9 }, { letter: 'D', gb: 900, freeGb: 400, media: 'HDD' }] }, { games: [{ dir: 'D:\\Gry\\X' }] }), ['disk-C', 'hdd-D']);
   assert.deepEqual(found({ pagefile: false, vbs: { hvci: true }, os: { ...base.os, upHours: 400 } }), ['pagefile', 'uptime', 'hvci']);
   assert.deepEqual(found({ ram: [stick('', 2666, 2666, { gb: 8, type: 30, slot: 'Onboard' })] }), ['ram'], 'wlutowana pamięć: ani XMP, ani druga kość');
   // no false alarms
   assert.deepEqual(found({ ram: [stick('F4-3200C16-8GVKB', 1600), stick('F4-3200C16-8GVKB', 1600)] }), [], 'płyta podaje zegar, czyli połowę');
-  assert.deepEqual(found({ laptop: true, ram: [stick('KF556S40IB-16', 5200), stick('KF556S40IB-16', 5200)] }), [], 'laptop nie ma XMP');
+  assert.deepEqual(found({ laptop: true, ram: [stick('KF556S40IB-16', 5200), stick('KF556S40IB-16', 5200)] }), ['laptopmode'], 'laptop nie ma XMP');
   assert.equal(factsOf({ ...base, laptop: false, desktop: true, battery: { discharging: false } }).laptop, false, 'komputer z UPS-em to nie laptop');
+  // what only the player can see: shown until „Zrobione”, with the steps of the maker of this very laptop
+  const lap = (maker, checked = []) => judge(factsOf({ ...base, laptop: true, board: { maker } }), { now: NOW, checked });
+  assert.deepEqual([lap('LENOVO')[0].id, lap('LENOVO', ['laptopmode']).length], ['laptopmode', 0]);
+  assert.match(lap('LENOVO')[0].steps[0], /Fn \+ Q/);
+  assert.match(lap('Nieznana firma')[0].steps[0], /producenta/);
+  assert.ok(lap('ASUSTeK COMPUTER INC.')[0].proof.url.startsWith('https://'));
+  assert.deepEqual(found({ running: ['explorer.exe', 'NVIDIA Overlay.exe'] }), ['nvfilters']);
+  assert.deepEqual(found({ gpus: [gpu('Intel(R) Arc(TM) B580 Graphics')], screens: [{ ...base.screens[0], card: 'Intel(R) Arc(TM) B580 Graphics' }] }), ['arcbar']);
   // and what is new
   assert.deepEqual(found({ bar1: 256 }), ['rebar']);
   assert.deepEqual(found({ bar1: 16384 }), []);
@@ -70,5 +78,5 @@ test('jedna rzecz zamiast listy: to samo', () => {
 });
 
 test('Windows, który prawie nic nie powiedział, niczego nie psuje', () => {
-  for (const p of [null, {}, { gpus: [] }, { screens: null, ram: null }]) assert.deepEqual(judge(factsOf(p), NOW), []);
+  for (const p of [null, {}, { gpus: [] }, { screens: null, ram: null }]) assert.deepEqual(judge(factsOf(p), { now: NOW }), []);
 });

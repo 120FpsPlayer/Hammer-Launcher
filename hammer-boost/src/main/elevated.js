@@ -14,7 +14,7 @@ const path = require('node:path');
 const { createHash, randomBytes } = require('node:crypto');
 const { byId, GUID, EXE } = require('./tweaks');
 const { turnOn, turnOff, idOf } = require('./engine');
-const { addresses } = require('./ops');
+const { addresses, scan } = require('./ops');
 
 const FLAG = '--hb-admin=';
 const SUM = '--hb-sum=';
@@ -31,6 +31,7 @@ function cleanCtx(ctx) {
     gameExes: (Array.isArray(ctx?.gameExes) ? ctx.gameExes : []).map(String).filter((e) => EXE.test(e.split('\\').pop())).slice(0, 200),
     build: Number(ctx?.build) || 0,
     ...(ctx?.hagsOn === true && { hagsOn: true }),
+    ...(Number.isInteger(ctx?.cap) && ctx.cap >= 5e5 && ctx.cap <= 1e10 && { cap: ctx.cap }),
     ...(Array.isArray(ctx?.dns) && addresses(ctx.dns).length > 0 && { dns: addresses(ctx.dns).slice(0, 4) }),
   };
 }
@@ -42,6 +43,8 @@ function cleanOps(tweak, ctx, list) {
     const op = own.find((o) => x?.op && idOf(o) === idOf(x.op));
     if (!op) return null;
     if (op.k === 'dns') return { op, before: { v4: addresses(x.before?.v4), v6: addresses(x.before?.v6) } };
+    if (op.k === 'plan') return { op, before: Number.isInteger(x.before) ? x.before : null };
+    if (op.k === 'defender') return { op, before: scan(x.before) };
     if (op.k !== 'reg') return { op, before: Array.isArray(x.before) ? x.before : null };
     const before = cleanValue(x.before);
     return before === undefined ? null : { op, before };

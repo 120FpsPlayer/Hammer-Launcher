@@ -13,7 +13,7 @@
  *   { k:'reg', key, name, type, data, good:[…] }  one value; `good` = other values that are just as well (null = there is none)
  *   { k:'pair', key, name, field, data }          one „field=value;” inside a text (DirectX' settings)
  *   { k:'bit', key, name, clear, base }           one bit of a number kept as text, the others stay
- *   { k:'nic' | 'dns' | 'qos' | 'live', … }       done by src/ps/*.ps1 (handlers in ops.js)
+ *   { k:'nic' | 'dns' | 'qos' | 'cap' | 'plan' | 'live' | 'defender', … }  done by src/ps/*.ps1 (handlers in ops.js)
  * scope 'machine' needs administrator rights (one question of Windows for a whole batch), 'user' does not.
  * restart: when it counts – 'none' at once, 'game' from the next start of the game, 'pc' after a restart. hidden: not in the list (Ping has it).
  * guarded: a player's own account may not read it. level 'base' belongs to BOOST, 'more' is offered beside it, 'adv' only for who knows why.
@@ -34,6 +34,10 @@ const ACCESS = 'HKCU\\Control Panel\\Accessibility';
 const GUID = /^\{[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}\}$/i;
 
 const WIN11 = 22000;
+/** Who goes before everybody else when this computer sends: the games, Minecraft's Java, what one talks with – and Windows' curl, with which Ping looks how a game fares. */
+const TALK = ['discord.exe', 'discordptb.exe', 'discordcanary.exe', 'ts3client_win64.exe', 'teamspeak.exe', 'mumble.exe', 'zoom.exe', 'ms-teams.exe', 'javaw.exe', 'java.exe', 'curl.exe'];
+const firstOnLine = (f) => [...new Set([...gameExes(f), ...TALK])];
+const gameExes = (f) => [...new Set((f.gameExes ?? []).map((e) => e.split('\\').pop().toLowerCase()))].filter((e) => EXE.test(e)).slice(0, 60);
 const weak = (f) => Boolean(f && ((f.ramGb && f.ramGb <= 8.5) || f.onlyIntegrated));
 
 const TWEAKS = [
@@ -101,7 +105,8 @@ const TWEAKS = [
     ops: () => ['SilentInstalledAppsEnabled', 'SystemPaneSuggestionsEnabled', 'SoftLandingEnabled', 'SubscribedContent-338388Enabled', 'SubscribedContent-338389Enabled', 'SubscribedContent-310093Enabled'].map((n) => dword(CDM, n, 0)),
   },
   {
-    id: 'mmcss', cat: 'fps', level: 'adv', scope: 'machine', gain: 'depends', restart: 'pc',
+    // (Microsoft's own page: „GPU Priority” is not used, values under 10 become 20, and no game was ever seen asking for the „Games” task. Not offered any more – only taken back.)
+    id: 'mmcss', cat: 'fps', level: 'adv', scope: 'machine', gain: 'depends', restart: 'pc', hidden: true,
     title: 'Więcej procesora dla gier (MMCSS)',
     what: 'Windows zostawia programom w tle 10% procesora zamiast 20%, gdy działa coś ważnego, np. dźwięk gry.',
     note: 'Znany tweak z internetu. Gry zgłaszają w ten sposób głównie dźwięk, więc FPS najczęściej się nie zmieni.',
@@ -111,6 +116,21 @@ const TWEAKS = [
       dword(`${MM}\\Tasks\\Games`, 'Priority', 6),
       text(`${MM}\\Tasks\\Games`, 'Scheduling Category', 'High'),
     ],
+  },
+  {
+    id: 'defender', cat: 'fps', level: 'base', scope: 'machine', gain: 'small', restart: 'none',
+    title: 'Defender nie przeszkadza w grze',
+    what: 'Ochrona działa cały czas, ale zaplanowane skanowanie dysku bierze najwyżej około 20% procesora zamiast 50% i ustępuje grze.',
+    fits: (f) => (f.defender ? true : 'Masz innego antywirusa. Włącz w nim „Tryb gry”.'),
+    ops: () => [{ k: 'defender', want: { low: true, load: 20, full: false } }],
+  },
+  {
+    id: 'widgets', cat: 'fps', level: 'more', scope: 'machine', gain: 'small', restart: 'pc',
+    title: 'Bez panelu Widżety',
+    what: 'Pogoda i wiadomości na pasku to osobna przeglądarka w pamięci. Na 8 GB RAM lepiej oddać to miejsce grze.',
+    fits: (f) => (f.build >= WIN11 ? true : 'To ma tylko Windows 11.'),
+    advised: weak,
+    ops: () => [dword('HKLM\\SOFTWARE\\Policies\\Microsoft\\Dsh', 'AllowNewsAndInterests', 0)],
   },
   /* ── mouse and keyboard ── */
   {
@@ -141,6 +161,20 @@ const TWEAKS = [
     ops: () => [dword('HKU\\S-1-5-20\\Software\\Microsoft\\Windows\\CurrentVersion\\DeliveryOptimization\\Settings', 'DownloadMode', 0)],
   },
   {
+    id: 'updates', cat: 'net', level: 'base', scope: 'machine', gain: 'small', restart: 'none',
+    title: 'Aktualizacje nie zjadają łącza',
+    what: 'Gdy Windows sam coś pobiera w tle, bierze najwyżej 10% łącza. Gdy klikniesz „Pobierz” Ty, leci z pełną prędkością.',
+    note: 'W ustawieniach Windows Update zobaczysz „zarządzane przez organizację”. To przez ten wpis i nic złego.',
+    ops: () => [dword('HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\DeliveryOptimization', 'DOPercentageMaxBackgroundBandwidth', 10)],
+  },
+  {
+    id: 'wifipower', cat: 'net', level: 'base', scope: 'machine', gain: 'depends', restart: 'none',
+    title: 'Wi-Fi z pełną mocą na ładowarce',
+    what: 'Karta Wi-Fi w laptopie przysypia między pakietami. Na niektórych kartach ping skacze przez to do kilkuset milisekund.',
+    fits: (f) => (f.nic?.kind !== 'wifi' ? 'Nie grasz przez Wi-Fi.' : f.wifiPower === null ? 'Ten komputer nie ma takiego ustawienia.' : f.laptop ? true : 'W komputerze stacjonarnym robi to nasz plan na czas gry.'),
+    ops: () => [{ k: 'plan', group: '19cbb8fa-5279-450e-9fac-8a3d5fedd0c1', what: '12bbebe6-58d6-4636-95bb-3217ef867c1a', value: 0 }],
+  },
+  {
     id: 'nicpower', cat: 'net', level: 'base', scope: 'machine', gain: 'depends', restart: 'none',
     title: 'Karta sieciowa nie zasypia',
     what: 'Wyłącza oszczędzanie energii karty sieciowej (Energy Efficient Ethernet i podobne), które budzi ją z opóźnieniem. Pomaga, gdy ping skacze mimo kabla.',
@@ -156,7 +190,7 @@ const TWEAKS = [
     note: 'Działa tylko w jedną stronę: od Ciebie do serwera. Część routerów ignoruje te oznaczenia.',
     fits: (f) => (f.gameExes?.length ? true : 'Najpierw dodaj jakąś grę.'),
     advised: (f) => f.nic?.kind === 'wifi',
-    ops: (f) => [text('HKLM\\SYSTEM\\CurrentControlSet\\Services\\Tcpip\\QoS', 'Do not use NLA', 1), { k: 'qos', exes: [...new Set((f.gameExes ?? []).map((e) => e.split('\\').pop().toLowerCase()))].filter((e) => EXE.test(e)).slice(0, 60) }],
+    ops: (f) => [text('HKLM\\SYSTEM\\CurrentControlSet\\Services\\Tcpip\\QoS', 'Do not use NLA', 1), { k: 'qos', exes: gameExes(f) }],
   },
   {
     id: 'nagle', cat: 'net', level: 'adv', scope: 'machine', gain: 'depends', restart: 'pc',
@@ -170,7 +204,8 @@ const TWEAKS = [
     },
   },
   {
-    id: 'throttle', cat: 'net', level: 'adv', scope: 'machine', gain: 'depends', restart: 'pc',
+    // (measured by others: no gain for a game, and with it off the card's driver had more to do. Not offered any more – only taken back.)
+    id: 'throttle', cat: 'net', level: 'adv', scope: 'machine', gain: 'depends', restart: 'pc', hidden: true,
     title: 'Bez limitu pakietów przy muzyce',
     what: 'Windows zwalnia sieć, kiedy gra dźwięk lub film. To zdejmuje ten limit.',
     note: 'Limit czuć dopiero przy bardzo szybkim pobieraniu. Na sam ping w grze zwykle nie ma wpływu.',
@@ -184,6 +219,13 @@ const TWEAKS = [
     fits: (f) => (f.dns?.length && GUID.test(f.nic?.guid ?? '') ? true : 'DNS wybierzesz w zakładce Ping.'),
     ops: (f) => (f.dns?.length ? [{ k: 'dns', guid: f.nic?.guid ?? '', servers: f.dns }] : []),
   },
+  {
+    id: 'upcap', cat: 'net', level: 'adv', scope: 'machine', gain: 'big', restart: 'none', hidden: true,
+    title: 'Miejsce na łączu dla gry',
+    what: 'Wszystko, co ten komputer wysyła, dostaje razem najwyżej 90% łącza, a gry i rozmowy idą przed resztą. Dzięki temu ping nie rośnie, gdy w tle idzie kopia, film albo stream.',
+    fits: (f) => (f.cap ? true : 'Zmierzysz i włączysz to w zakładce Ping.'),
+    ops: (f) => (f.cap ? [{ k: 'cap', bps: f.cap, exes: firstOnLine(f) }] : []),
+  },
 ];
 
 const EXE = /^[\p{L}\p{N} ._()+&'!-]{1,80}\.exe$/iu;
@@ -194,4 +236,4 @@ const fits = (t, facts) => (t.fits ? t.fits(facts) : true);
 /** Part of BOOST on this computer? */
 const advised = (t, facts) => fits(t, facts) === true && (t.advised ? Boolean(t.advised(facts)) : t.level === 'base');
 
-module.exports = { TWEAKS, byId, fits, advised, weak, GUID, EXE, GPUPREF, WIN11 };
+module.exports = { TWEAKS, firstOnLine, byId, fits, advised, weak, GUID, EXE, GPUPREF, WIN11 };
