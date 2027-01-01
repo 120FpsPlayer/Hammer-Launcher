@@ -76,8 +76,6 @@ async function seed(guild) {
 }
 
 test('/admin → „Media” in a real browser at 1366 and 390 px', { skip: !pw && 'Playwright is not installed' }, async (t) => {
-  // (a fixed day: what a season, a month or a year changes must not depend on when the tests run)
-  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-20T12:00:00+01:00') });
   const fakes = await startFakes();
   const guild = new FakeGuild({ ownerId: OWNER.id, humans: 0 });
   await buildServer({ guild, mode: 'add', invokerId: guild.ownerId });

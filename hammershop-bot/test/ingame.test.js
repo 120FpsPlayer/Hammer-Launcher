@@ -190,7 +190,6 @@ test('a pet\'s tricks: free, „siad” holds until the player says otherwise, t
 });
 
 test('titles to earn: what the website knows about the account gives them, they are worn like bought ones and never sold', async (t) => {
-  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-20T12:00:00+01:00') }); // („OG”: who signed in before 2027)
   reset();
   titles.forget();
   const me = player();

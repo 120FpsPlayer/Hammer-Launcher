@@ -47,8 +47,6 @@ let ip = 0;
 const sids = {};
 
 test.before(async () => {
-  // (a fixed day before the first season: what a season or a year changes must not depend on when the tests run)
-  test.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-20T12:00:00+01:00') });
   fakes = await startFakes();
   guild = new FakeGuild({ ownerId: OWNER.id });
   db.guild(guild.id);
@@ -80,7 +78,6 @@ test.before(async () => {
   for (const u of [OWNER, ADMIN]) sids[u.id] = await signIn(u);
 });
 test.after(() => {
-  test.mock.timers.reset();
   site?.close();
   fakes?.server.close();
   launcher.setProfileFetch(null);

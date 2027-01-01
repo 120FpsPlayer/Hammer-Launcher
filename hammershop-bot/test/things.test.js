@@ -44,8 +44,6 @@ const sids = {};
 const nextIp = () => `10.91.${Math.floor(++ip / 250)}.${(ip % 250) + 1}`;
 
 test.before(async () => {
-  // (a fixed day before the first season: what a season or a year changes must not depend on when the tests run)
-  test.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-20T12:00:00+01:00') });
   fakes = await startFakes();
   const guild = new FakeGuild({ ownerId: OWNER.id });
   db.guild(guild.id);
@@ -76,7 +74,6 @@ test.before(async () => {
   for (const u of [OWNER, ADMIN]) sids[u.id] = await signIn(u);
 });
 test.after(() => {
-  test.mock.timers.reset();
   hammerplus.setFetch(null);
   launcher.setProfileFetch(null);
   site?.close();
