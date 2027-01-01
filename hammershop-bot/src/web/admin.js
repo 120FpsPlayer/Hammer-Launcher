@@ -125,6 +125,7 @@
  *   …      things…               „Przedmioty”: every thing, rozdania („daj wszystkim”), titles to earn – src/web/thingsadmin.js
  *   …      seasons…              „Sezony”: the running one, the coming ones, the archive with „Dodaj do Sklepu” – src/web/seasonsadmin.js
  *   …      events…               „Wydarzenia”: random missions, the owner's events, what was before – src/web/eventsadmin.js
+ *   …      boost…                „Hammer Boost”: prices, free days, codes, who bought – src/web/boostadmin.js
  *   GET    shop/wallet?nick=     → { wallet | null, account { mc, nick } } – one account's młotki, purchases and history
  *   GET    shop/wallets?q=&page=&limit=  → „Najbogatsze portfele”: every wallet, the most młotki first – { items: [{ mc,
  *                                  nick, hammers, things, spent }], total, page, pages, limit, q }
@@ -924,6 +925,7 @@ async function api(req, res, url, h) {
     if (head === 'things' && profile.launcher) return require('./thingsadmin').handle(req, res, url, h, { arg, method, owner, log, user });
     if (head === 'seasons' && profile.launcher) return require('./seasonsadmin').handle(req, res, h, { arg, method, owner, log, user }); // „Sezony”
     if (head === 'events' && profile.launcher) return require('./eventsadmin').handle(req, res, h, { arg, method, owner, log, user }); // „Wydarzenia”
+    if (head === 'boost' && profile.launcher) return require('./boostadmin').handle(req, res, url, h, { arg, method, owner, log, user, pay: h.boostPay }); // „Hammer Boost”
     if (head === 'media' && profile.launcher) return require('./mediaadmin').handle(req, res, url, h, { head, arg, method, owner, log, user, leader: () => giveawayLeader(user) });
     return h.fail(res, 404, 'Nie znaleziono');
   }
@@ -1005,6 +1007,7 @@ async function api(req, res, url, h) {
   if (head === 'seasons' && profile.launcher) return require('./seasonsadmin').handle(req, res, h, { arg, method, owner, log, user });
   // „Wydarzenia”: the random missions, the owner's events (src/web/eventsadmin.js)
   if (head === 'events' && profile.launcher) return require('./eventsadmin').handle(req, res, h, { arg, method, owner, log, user });
+  if (head === 'boost' && profile.launcher) return require('./boostadmin').handle(req, res, url, h, { arg, method, owner, log, user, pay: h.boostPay });
 
   const body = method === 'DELETE' ? {} : await h.jsonBody(req);
 

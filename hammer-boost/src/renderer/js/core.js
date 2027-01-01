@@ -70,6 +70,7 @@ window.HB = (() => {
     const clock = d.toLocaleTimeString('pl', { hour: '2-digit', minute: '2-digit' });
     return day(d) === day(today) ? `dziś, ${clock}` : day(d) === day(new Date(today - 86_400_000)) ? `wczoraj, ${clock}` : `${d.toLocaleDateString('pl', { day: 'numeric', month: 'short' })}, ${clock}`;
   };
+  const day = (at) => new Date(at).toLocaleDateString('pl', { day: 'numeric', month: 'long', year: 'numeric' });
   const pingClass = (ms) => (ms === null || ms === undefined ? 'p-bad' : ms <= 45 ? 'p-good' : ms <= 90 ? 'p-mid' : 'p-bad');
 
   /* messages and windows */
@@ -83,7 +84,7 @@ window.HB = (() => {
   const oops = (err) => toast('Nie udało się', err?.message ?? String(err), 'bad');
 
   /** A window over the page. build(body, close) fills it; → a promise of what close(value) said (null: Esc or a click beside it). */
-  function sheet(title, text, build, { wide = false, foot = null, stay = false } = {}) {
+  function sheet(title, text, build, { wide = false, foot = null, stay = false, onfoot = null } = {}) {
     return new Promise((done) => {
       const before = document.activeElement;
       const body = el('div.body');
@@ -112,6 +113,7 @@ window.HB = (() => {
       };
       const box = el(`div.sheet.panel${wide ? '.wide' : ''}`, el('h2', title), text && el('p', text), body);
       if (foot) box.append(el('div.foot', foot(close)));
+      onfoot?.(box.querySelector('.foot'));
       over.append(box);
       over.addEventListener('pointerdown', (e) => e.target === over && !stay && close());
       build?.(body, close);
@@ -234,12 +236,19 @@ window.HB = (() => {
     }
   }
 
-  const state = { facts: {}, findings: [], games: [], tweaks: null, settings: {}, session: null, catalog: { myths: [], games: [], hidden: [], dns: [] }, played: {}, fps: [], known: false };
+  /** An access code with its „Kopiuj”. */
+  const codeRow = (code) => el('div.coderow', el('code', code), el('button.btn.sm', { onclick: async (e) => {
+    const b = e.currentTarget;
+    await navigator.clipboard.writeText(code).then(() => (b.textContent = 'Skopiowany'), () => (b.textContent = 'Zaznacz i skopiuj'));
+    setTimeout(() => (b.textContent = 'Kopiuj'), 1600);
+  } }, 'Kopiuj'));
+
+  const state = { access: null, facts: {}, findings: [], games: [], tweaks: null, settings: {}, session: null, catalog: { myths: [], games: [], hidden: [], dns: [] }, played: {}, fps: [], known: false };
   const call = (name, input) => api.call(name, input);
   /** The tweaks shown here: not hidden by the catalogue. */
   const tweaks = () => (state.tweaks ?? []).filter((t) => !state.catalog.hidden.includes(t.id));
   const todo = () => tweaks().filter((t) => t.advised && !t.on && !t.fit);
   const ready = () => tweaks().filter((t) => t.advised && t.on);
 
-  return { api, el, icon, line, head, clear, bus, forms, count, size, time, num, when, pingClass, toast, oops, sheet, ask, button, menu, tile, toggle, gain, sound, state, call, tweaks, todo, ready, pages: {} };
+  return { api, el, icon, line, head, clear, bus, forms, count, size, time, num, when, day, codeRow, pingClass, toast, oops, sheet, ask, button, menu, tile, toggle, gain, sound, state, call, tweaks, todo, ready, pages: {} };
 })();

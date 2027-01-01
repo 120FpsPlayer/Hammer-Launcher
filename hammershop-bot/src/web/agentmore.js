@@ -59,7 +59,7 @@ const WHERE = Object.freeze({
   'dzienny prezent, okazja dnia, zniżka z Hammer+': 'Sklep → Zniżki, prezent i okazja dnia',
   'ceny przekuwania': 'Sklep → Przekuwanie',
   'cennik Hammer+ i paczki młotków': 'Hammer+ i płatności → Cennik w złotych',
-  'oferty za złotówki i subskrypcje': 'Hammer+ i płatności → Oferty i subskrypcje',
+  'oferty za złotówki i subskrypcje': 'Hammer+ i płatności → Oferty i subskrypcje (obok: Hammer Boost)',
   'danie czegoś wszystkim naraz i cofnięcie': 'Gracze → Daj graczom',
   'prezent dla nowych graczy': 'Gracze → Prezent na start',
   'zabranie graczowi Hammer+, młotków albo rzeczy': 'Gracze → Sprawdź gracza',
@@ -131,8 +131,8 @@ function ordersState(now) {
     return Object.entries(by).map(([currency, cents]) => `${(cents / 100).toFixed(2).replace('.', ',')} ${currency}`).join(' + ') || '0';
   };
   const kinds = (list) => {
-    const by = { 'Hammer+': 0, 'paczki młotków': 0, inne: 0 };
-    for (const o of list) by[o.kind === 'hammers' ? 'paczki młotków' : o.plus ? 'Hammer+' : 'inne'] += 1;
+    const by = { 'Hammer+': 0, 'paczki młotków': 0, 'Hammer Boost': 0, inne: 0 };
+    for (const o of list) by[o.kind === 'hammers' ? 'paczki młotków' : o.kind === 'boost' ? 'Hammer Boost' : o.plus ? 'Hammer+' : 'inne'] += 1;
     return Object.fromEntries(Object.entries(by).filter(([, n]) => n));
   };
   const last = [...paid].sort((a, b) => b.paidAt - a.paidAt)[0];
@@ -163,6 +163,7 @@ function state(ctx, { full = false, now = Date.now() } = {}) {
   if (profile.launcher) part('konkursy', () => contestsState(now, full));
   if (profile.launcher) part('sezon', () => require('./seasonsadmin').forAgent({ full, now }));
   if (profile.launcher) part('wydarzenia', () => require('./eventsadmin').forAgent({ full, now }));
+  if (profile.launcher && full) part('hammer_boost', () => require('./boostadmin').forAgent({ currency: ctx?.currency?.() ?? h?.currency?.() ?? 'pln' })); // (only when asked for one area: the short state is full to the brim)
   if (h?.featured?.list) {
     part('polecane_serwery', () => {
       const servers = h.featured.list();
@@ -244,7 +245,7 @@ const TOOLS = [
     name: 'dzial_panelu',
     description:
       'Jeden dział panelu admina w całości – gdy stan_panelu pokazał listę skróconą (pole „skrocone”) albo potrzebujesz szczegółów. ' +
-      'Działy to nazwy pól ze stan_panelu, m.in.: polaczenia (Discord, launcher, Hammer AI, płatności – czy działa i co kliknąć), partnerstwa (partnerzy i streamerzy), konkursy, sezon (30 poziomów: od kiedy do kiedy trwa, nagrody, ilu graczy, archiwum), wydarzenia (losowe misje, ich plan, własne wydarzenia), polecane_serwery, ' +
+      'Działy to nazwy pól ze stan_panelu, m.in.: polaczenia (Discord, launcher, Hammer AI, płatności – czy działa i co kliknąć), partnerstwa (partnerzy i streamerzy), konkursy, sezon (30 poziomów: od kiedy do kiedy trwa, nagrody, ilu graczy, archiwum), hammer_boost (dostęp do aplikacji: kto ma, ceny), wydarzenia (losowe misje, ich plan, własne wydarzenia), polecane_serwery, ' +
       'motyw_sezonowy, ostatnie_ogloszenia, zamowienia, wiadomosci, galeria, kody_rabatowe, przedmioty_na_kod, sklep, plany_hammer_plus, oferty_i_subskrypcje (oferty za prawdziwe pieniądze i subskrypcje co miesiąc), gdzie_kliknac (czego nie robisz kartą i gdzie właściciel to kliknie).',
     strict: true,
     input_schema: object({ dzial: str('Nazwa działu, np. "partnerstwa" albo "polaczenia"') }),

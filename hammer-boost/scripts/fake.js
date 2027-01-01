@@ -19,9 +19,12 @@ module.exports = (data) => {
   let ticker = null;
   let tests = s.fps;
   const calls = (window.fakeCalls = []);
+  const DAY = 86_400_000;
+  const acc = s.access;
+  const seen = () => copy({ ...acc, ok: ['trial', 'active'].includes(acc.state), left: acc.until ? Math.max(0, acc.until - Date.now()) : null });
   const lookNow = () => api.lookX();
   const api = {
-    start: () => ({ version: '0.1.0', facts: s.facts, findings: s.findings, known: !s.fresh, games: s.fresh ? [] : s.games, catalog: s.catalog, settings: s.settings, session: s.session ?? null, played: s.played, fps: tests, hasTool: true, weak: false, names: { 'onedrive.exe': 'OneDrive' }, admin: false, platform: 'win32' }),
+    start: () => ({ version: '0.1.0', facts: s.facts, findings: s.findings, known: !s.fresh, games: s.fresh ? [] : s.games, catalog: s.catalog, settings: s.settings, session: s.session ?? null, played: s.played, fps: tests, hasTool: true, weak: false, names: { 'onedrive.exe': 'OneDrive' }, admin: false, platform: 'win32', access: seen() }),
     look: async () => {
       if (s.lookFails) {
         if (s.lookFails++ === 1) throw new Error('Windows nie odpowiedział na czas.');
@@ -122,6 +125,23 @@ module.exports = (data) => {
       return copy(tests);
     },
     fpsRemove: ({ id }) => ((tests = tests.filter((t) => t.id !== id)), copy(tests)),
+    access: () => seen(),
+    accessTrial: () => (Object.assign(acc, { state: 'trial', until: Date.now() + 3 * DAY, kind: 'trial' }), (acc.trial.used = true), seen()),
+    accessCode: ({ code }) => {
+      if (!/^HB-/i.test(code)) throw new Error('Nie ma takiego kodu. Sprawdź, czy przepisałeś go bez błędu.');
+      Object.assign(acc, { state: 'active', until: Date.now() + 31 * DAY, kind: 'gift', code: code.toUpperCase() });
+      return seen();
+    },
+    accessBuy: ({ plan, consent }) => {
+      if (!consent) throw new Error('Zaznacz zgodę na natychmiastowe dostarczenie, żeby przejść do płatności.');
+      acc.waiting = { plan };
+      if (s.pays) setTimeout(() => (Object.assign(acc, { waiting: null, state: 'active', until: Date.now() + 31 * DAY, kind: plan, code: 'HB-7K2M-9QXR-4TWZ', devices: 1, sub: plan === 'sub' ? { state: 'active', periodEnd: Date.now() + 31 * DAY, text: '9,99 zł' } : null }), say('access', seen())), s.pays);
+      return seen();
+    },
+    accessAgain: () => seen(),
+    accessGiveUp: () => ((acc.waiting = null), seen()),
+    accessLeave: () => (Object.assign(acc, { state: 'over', until: null, code: null }), seen()),
+    accessSubscription: ({ action }) => ((acc.sub.state = action === 'cancel' ? 'ending' : 'active'), seen()),
     openDir: () => null, window: () => null, open: () => null,
   };
   window.fakeSay = say;

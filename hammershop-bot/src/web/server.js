@@ -81,6 +81,7 @@ const serviceStatus = require('./status');
 const codes = require('./codes'); // „Kody” – promo / creator codes and items on a code
 const shop = require('./shop'); // „Sklep” – młotki 🔨: the wallets, the packs, what was bought
 const seasons = require('./seasons'); // „Sezon” – money paid gives some XP in it
+const boostPayLib = require('./boostpay'); // Hammer Boost: access bought in the app (hammer-boost/)
 const offerPayLib = require('./offerpay'); // Hammer+ and the owner's offers / subscriptions bought in the launcher
 const consent = require('./consent'); // „Chcę dostać zakup od razu…” – the box before every payment of a digital product
 const plusLib = require('../lib/plus');
@@ -431,7 +432,7 @@ const botLog = (text, opts) => (activity.record(text, { source: 'bot' }), hooks.
  * the code, the role) is sent once the order is handed over, so nothing goes to Discord from here.
  */
 function journalPaid(paid) {
-  if (paid.kind === 'offer') return; // src/web/offerpay.js writes the line once it handed the offer out
+  if (paid.kind === 'offer' || paid.kind === 'boost') return; // src/web/offerpay.js / boostpay.js write the line once it is handed out
   const sum = codes.money(paid.amount, paid.currency);
   const plan = store.plusPlans().find((x) => x.id === paid.plus?.plan)?.name;
   const text =
@@ -458,6 +459,7 @@ function paidXp(account, grosze) {
 const fromLauncher = (order) => String(order?.userId ?? '').startsWith('mc:');
 /** Who paid, for the team's log lines: the Minecraft account for the launcher's orders, the Discord mention otherwise. */
 function buyerText(order) {
+  if (order.kind === 'boost') return 'kogoś w Hammer Boost';
   const nick = order.kind === 'hammers' ? order.hammers?.nick : order.kind === 'offer' ? order.offer?.nick : order.plus?.nick;
   return fromLauncher(order) ? `konto \`${nick ?? '?'}\`` : `<@${order.userId}>`;
 }
@@ -509,6 +511,7 @@ async function settle(order, session, { fresh = false } = {}) {
       // (a subscription: with each of its paid months – src/web/offerpay.js)
       if (!paid.offer?.monthly) paidXp(paid.kind === 'hammers' ? paid.hammers : paid.kind === 'offer' ? paid.offer : paid.plus, paid.amount);
       if (paid.kind === 'offer') await offerPay.afterPaid(paid, session).catch((err) => console.warn(`[web] oferta ${paid.id}:`, err.message));
+      if (paid.kind === 'boost') await boostPay.afterPaid(paid, session).catch((err) => console.warn(`[web] Hammer Boost ${paid.id}:`, err.message));
       if (paid.promo) {
         const used = codes.recordUse(paid);
         // A creator code: the creator's młotki go into their wallet at once (needs nothing from Discord), they hear
@@ -749,6 +752,14 @@ const offerPay = offerPayLib.create({
   paidXp,
   returnPath: () => pages.pathOf('mlotki'),
 });
+/** Hammer Boost (src/web/boostpay.js): the same Stripe account, the access itself in src/web/boost.js. */
+const boostPay = boostPayLib.create({
+  currency: () => hooks.currency(),
+  paymentsReady,
+  settle: (order, session, opts) => settle(order, session, opts),
+  log: (text) => botLog(text),
+  returnPath: () => pages.pathOf('boost'),
+});
 const shopPay = {
   ready: () => paymentsReady(),
   currency: () => hooks.currency(),
@@ -801,7 +812,7 @@ async function webhook(req, res) {
   // A subscription's month (invoice.*) or its change (customer.subscription.*) – src/web/offerpay.js. A failure answers
   // 500, so Stripe sends the notice again (each invoice is credited once whichever way it comes).
   try {
-    if (await offerPay.onEvent(event)) return send(res, 200, { received: true });
+    if ((await boostPay.onEvent(event)) || (await offerPay.onEvent(event))) return send(res, 200, { received: true });
   } catch (err) {
     console.warn(`[web] webhook ${event.type}:`, err.message);
     return fail(res, 500, 'Nie udało się teraz obsłużyć powiadomienia.');
@@ -1118,6 +1129,8 @@ async function handle(req, res) {
     // „Kod-prezent” (src/web/giftcodes.js): its Hammer+ from the bot's server, and one line for the log and the „Dziennik zmian”.
     giftPlus: (args) => (hooks.plus?.gift ? hooks.plus.gift(args) : null), giftUsed: (text) => botLog(text, { coin: true }),
     serverNamed: (text) => botLog(text) }); // „Mój serwer” got its name (src/web/serveraddress.js)
+  // Hammer Boost, the app for every game (hammer-boost/): its free days, codes and payments (src/web/boostpay.js).
+  if (profile.launcher && p.startsWith(boostPayLib.PREFIX)) return boostPay.api(req, res, url, { send, fail, jsonBody, limited });
   // The admin panel (src/web/admin.js).
   if (p.startsWith(admin.PREFIX)) {
     return admin.api(req, res, url, {
@@ -1132,6 +1145,7 @@ async function handle(req, res) {
       seasonChanged: () => hooks.seasonChanged?.(), seasonDiscord: () => hooks.seasonDiscord?.() ?? null,
       contestPrize: (prize) => hooks.profiles.prize(prize),
       contestGift: (gift) => (hooks.profiles.gift ? hooks.profiles.gift(gift) : false), // a contest place's gift code by DM
+      boostPay, // „Hammer Boost” (src/web/boostadmin.js): a subscription cancelled from the panel
       offerPay, // „Oferty i subskrypcje” in the Hammer+ tab (src/web/offersadmin.js): cancel / resume a subscription
     });
   }
@@ -1307,6 +1321,7 @@ function createWebServer(h = {}) {
     checking = true;
     recheckPending()
       .catch((err) => console.warn('[web] sprawdzanie otwartych zamówień:', err.message))
+      .then(() => boostPay.recheck())
       .then(() => offerPay.recheck()) // the subscriptions whose month ended – also without any webhook
       .catch((err) => console.warn('[web] sprawdzanie subskrypcji:', err.message))
       .finally(() => (checking = false));
@@ -1316,4 +1331,4 @@ function createWebServer(h = {}) {
   return server;
 }
 
-module.exports = { createWebServer, authReady, paymentsReady, webhookReady, paymentsTest, plusOnSale, recheckPending, recheckOffers: (now) => offerPay.recheck(now), clientIp };
+module.exports = { createWebServer, authReady, paymentsReady, webhookReady, paymentsTest, plusOnSale, recheckPending, recheckOffers: (now) => offerPay.recheck(now), recheckBoost: (now) => boostPay.recheck(now), clientIp };

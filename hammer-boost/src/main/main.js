@@ -8,7 +8,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { spawn } = require('node:child_process');
-const { app, BrowserWindow, Menu, Tray, dialog, ipcMain, nativeImage, net, protocol, session: sessions, shell } = require('electron');
+const { app, BrowserWindow, Menu, Tray, dialog, ipcMain, nativeImage, net, protocol, safeStorage, session: sessions, shell } = require('electron');
 const { FLAG, serve } = require('./elevated');
 const { createApp, helperTools } = require('./app');
 
@@ -28,7 +28,7 @@ if (process.argv.some((a) => a.startsWith(FLAG))) {
 
 /** What the window may open outside: these pages of Windows and https addresses of these places. */
 const WINDOWS = { perf: ['SystemPropertiesPerformance.exe'], coreisolation: 'windowsdefender://coreisolation/', graphics: 'ms-settings:display-advancedgraphics', display: 'ms-settings:display', power: 'ms-settings:powersleep', taskmgr: ['Taskmgr.exe'], update: 'ms-settings:windowsupdate' };
-const LINKS = /^https:\/\/(www\.)?(hammerclient\.com|nvidia\.com|amd\.com|intel\.com|epicgames\.com|discord\.gg)(\/|$)/;
+const LINKS = /^https:\/\/(www\.)?(hammerclient\.com|checkout\.stripe\.com|nvidia\.com|amd\.com|intel\.com|epicgames\.com|discord\.gg)(\/|$)/;
 const GAMES = /^(steam|com\.epicgames\.launcher|battlenet|uplay|origin2|link2ea|roblox):\/\//;
 
 function start() {
@@ -106,6 +106,8 @@ function start() {
       startExe: (exe, args) => spawn(exe, args, { cwd: path.dirname(exe), detached: true, stdio: 'ignore' }).on('error', () => shell.openPath(exe)).unref(),
       pickExe: async () => (await dialog.showOpenDialog(win, { title: 'Wskaż plik gry', filters: [{ name: 'Program gry', extensions: ['exe'] }], properties: ['openFile'] })).filePaths?.[0] ?? null,
       iconOf: async (exe) => (await app.getFileIcon(exe, { size: 'large' })).toDataURL(),
+      // what the website said about the access is sealed by Windows for this user (DPAPI)
+      seal: safeStorage.isEncryptionAvailable() ? { seal: (text) => safeStorage.encryptString(text), open: (data) => safeStorage.decryptString(data) } : undefined,
       onSettings: (s) => app.isPackaged && app.setLoginItemSettings({ openAtLogin: s.login, args: ['--background'] }),
     });
     // hb://app/… = the window's own files · hb://art/<game> = the cover of a game that was found, from the player's own disk. Nothing else.

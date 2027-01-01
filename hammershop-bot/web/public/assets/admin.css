@@ -1347,3 +1347,8 @@ button.sz-slot:disabled { opacity: .55; cursor: not-allowed; }
   .ev-plays th, .ev-plays td { padding-inline: 8px; }
   .ev-plays input[type="number"] { width: 66px; }
 }
+
+/* „Hammer Boost” (admin-boost.js) */
+.hb-codes { display: flex; flex-wrap: wrap; gap: 8px; }
+.hb-codes .code-big { user-select: all; }
+.hb-days input { width: 90px; }

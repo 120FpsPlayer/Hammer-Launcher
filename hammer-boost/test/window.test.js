@@ -57,6 +57,50 @@ screen('BOOST: lista, odznaczenie jednego, włączenie, gotowe', undefined, asyn
   assert.equal((await calls(page, 'apply')).length, 1, 'Esc niczego nie włącza');
 });
 
+const door = (o) => (d) => {
+  d.settings.motion = false;
+  Object.assign(d.access, { until: null, kind: null, code: null, devices: null, trial: { days: 3, used: o.state !== 'new' } }, o);
+};
+screen('wejście: bez dostępu nie ma nic poza drzwiami, darmowe dni otwierają aplikację', door({ state: 'new' }), async (page) => {
+  assert.equal(await page.evaluate(() => document.body.dataset.page), 'enter');
+  assert.equal(await page.locator('#rail').isVisible(), false);
+  await page.keyboard.press('Control+3');
+  await page.evaluate(() => window.HB.go('tweaks'));
+  assert.equal(await page.evaluate(() => document.body.dataset.page), 'enter');
+  assert.deepEqual(await page.locator('.plan h2').allInnerTexts(), ['1 miesiąc', 'Subskrypcja', '1 rok']);
+  assert.match(await text(page, '#bar .credit'), /by Hammer Launcher[\s\S]*developed by 120FpsPlayer/i);
+  await page.click('.start .btn:has-text("3 dni za darmo")');
+  await page.waitForSelector('.dock .go');
+  assert.match(await text(page, '#pass'), /Próba: 3 dni/);
+  await page.evaluate(() => window.fakeSay('access', { ...window.HB.state.access, ok: false, state: 'over', left: 0 }));
+  await page.waitForSelector('.enter h1:has-text("Darmowe dni się skończyły")');
+  assert.equal(await page.locator('.start .btn').count(), 0, 'darmowych dni nie ma drugi raz');
+});
+screen('zakup: bez zgody nie ma płatności; po zapłacie kod i wejście', (d) => (door({ state: 'over' })(d), (d.pays = 120)), async (page) => {
+  await page.click('.plan:has-text("Subskrypcja") .btn');
+  assert.equal(await page.locator('.sheet .foot .hot').isDisabled(), true);
+  await page.click('.agree span');
+  await page.click('.sheet .foot .hot');
+  await page.waitForSelector('.waiting');
+  assert.deepEqual(await calls(page, 'accessBuy'), [{ plan: 'sub', consent: true }]);
+  await page.waitForSelector('.paid code:has-text("HB-7K2M-9QXR-4TWZ")');
+  await page.click('.sheet .foot .hot');
+  await page.waitForSelector('.dock .go');
+  await page.click('#rail [data-page=settings]');
+  assert.match(await text(page, '.door'), /Subskrypcja[\s\S]*Odnowi się/);
+  await page.click('.door .btn:has-text("Anuluj subskrypcję")');
+  await page.click('.sheet .foot .btn:has-text("Anuluj subskrypcję")');
+  await page.waitForSelector('.door .btn:has-text("Wznów")');
+});
+screen('kod: zły jest odrzucony, dobry wpuszcza', door({ state: 'over' }), async (page) => {
+  await page.fill('.code input', 'nic');
+  await page.click('.code .btn');
+  await page.waitForSelector('.toast.bad:has-text("Nie ma takiego kodu")');
+  await page.fill('.code input', 'hb-abcd-efgh-jkmn');
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('.dock .go');
+});
+
 screen('wybór gry w doku: menu, Esc, druga gra zostaje', undefined, async (page) => {
   await page.click('.pickgame');
   assert.ok((await page.locator('.menu button').count()) >= 7);
@@ -249,6 +293,18 @@ screen('cofnij: jedno, a potem wszystko', undefined, async (page) => {
   assert.equal((await calls(page, 'revert')).at(-1).ids, null);
 });
 
+for (const [w, h] of [[1040, 660], [1320, 840]]) {
+  for (const state of ['new', 'over', 'ask']) {
+    screen(`drzwi mieszczą się w oknie: ${state}, ${w}×${h}`, door({ state }), async (page) => {
+      const r = await page.evaluate(() => {
+        const v = document.getElementById('view');
+        return { high: v.scrollHeight - v.clientHeight, wide: v.scrollWidth - v.clientWidth, cut: [...v.querySelectorAll('.btn,h1,h2,b,small')].filter((n) => n.scrollWidth > n.clientWidth + 1 && getComputedStyle(n).display !== 'inline').map((n) => n.textContent) };
+      });
+      assert.ok(r.high <= 1 && r.wide <= 1, JSON.stringify(r));
+      assert.deepEqual(r.cut, []);
+    }, { width: w, height: h });
+  }
+}
 for (const [w, h] of [[1040, 660], [1320, 840], [1829, 983]]) {
   screen(`nic nie wystaje poza okno: ${w}×${h}`, (d) => Object.assign(d.facts, { os: { ...d.facts.os, name: 'Windows 11 Pro for Workstations Insider Preview' }, gpu: { ...d.facts.gpu, name: 'GeForce RTX 5070 Ti Laptop GPU with Max-Q Design' } }), async (page) => {
     for (const id of ['start', 'games', 'tweaks', 'ping', 'clean', 'fps', 'history', 'settings']) {
