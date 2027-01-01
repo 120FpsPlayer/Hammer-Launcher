@@ -263,6 +263,7 @@ public final class Glass {
         r = Math.min(r, Math.min(w, h) / 2f);
         int steps = Mesh.steps(r * d.unit());
         Mesh m = M;
+        d.g.plate(x0, y0, x0 + w, y0 + h);
 
         // the shadow lies round the plate only – never under it, or see-through glass would turn grey
         float strength = Hammer.config().glassShadow / 40f * dark * alpha;
@@ -278,12 +279,15 @@ public final class Glass {
             }
         }
 
+        d.g.layer(Sketch.GLASS);
         String picture = blurStep() > 0 ? d.g.glass() : null;
         if (picture != null) body(d, m, picture, x0, y0, w, h, r, l.light, alpha, css, steps);
 
         int under = picture != null ? l.haze : l.tint;
         int c0 = over(l.film0, under), c1 = over(l.film1, under), c2 = over(l.film2, under);
+        d.g.layer(Sketch.FILM);
         film(d, x0, y0, w, h, r, Draw.alpha(c0, alpha), Draw.alpha(c1, alpha), Draw.alpha(c2, alpha), l.rim, 0.36f * l.rimAlpha * alpha, 0.78f * l.rimAlpha * alpha);
+        d.g.layer(Sketch.CONTENT);
     }
 
     /** The blurred picture in the plate; near the rim it is bent outwards, as light in the edge of thick glass. */

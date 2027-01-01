@@ -94,6 +94,8 @@ public final class Config {
     public boolean sprayKeyMoved = false;
     /** The other keys of ours that were moved like that ({@link SharedKeys}): ids of {@link pl.hammershop.client.api.Keys}. */
     public List<String> keysMoved = new ArrayList<>();
+    /** „Strażnik FPS” has said once what it does and where it is switched off. */
+    public boolean guardTold;
     public boolean animations = true;
     public boolean hudVisible = true;
     public boolean welcomed = false;
@@ -197,6 +199,8 @@ public final class Config {
     public transient String graphics = "";
     /** The launcher's „Słaby komp / laptop” is on for this game: „Tryb turbo” goes on by itself (Perf.Turbo.launcher). */
     public transient boolean turbo;
+    /** The launcher has set this game up for FPS: „Strażnik FPS” is on until the player switches it off. */
+    public transient boolean guard;
     /** The launcher says: this game draws on the card inside the processor (Radeon Graphics, Intel UHD …) – {@link PresetGuard}. */
     public transient boolean cardInside;
 
@@ -362,6 +366,7 @@ public final class Config {
             season = season(o.get("season")); // first: a broken value further on must not take the season away
             graphics = o.get("graphics") instanceof JsonPrimitive g && g.getAsString().matches("low|fps|balanced|quality") ? g.getAsString() : "";
             turbo = o.get("turbo") instanceof JsonPrimitive t && t.isBoolean() && t.getAsBoolean();
+            guard = o.get("guard") instanceof JsonPrimitive w && w.isBoolean() && w.getAsBoolean();
             cardInside = o.get("cardInside") instanceof JsonPrimitive c && c.isBoolean() && c.getAsBoolean();
             unlocked = unlocked(o.get("unlocked")); // the same: what the player owns stays theirs
             plusSet = plusSet(o.get("plusSet"));
@@ -398,6 +403,7 @@ public final class Config {
             if (o == null) return false;
             Map<String, Set<String>> owned = unlocked(o.get("unlocked"));
             Map<String, Set<String>> covered = plusSet(o.get("plusSet"));
+            guard = o.get("guard") instanceof JsonPrimitive w && w.isBoolean() && w.getAsBoolean();
             plusActive = false;
             plusUntil = 0;
             cape = "";
@@ -705,8 +711,17 @@ public final class Config {
         return "default";
     }
 
+    // (asked for by every module, many times a frame: the map is looked into only when another profile is picked – none is ever put in the place of another)
+    private transient Profile activeNow;
+    private transient String activeKey;
+
     public Profile active() {
-        return profiles.get(profile);
+        Profile p = activeNow;
+        if (p == null || activeKey != profile) {
+            activeNow = p = profiles.get(profile);
+            activeKey = profile;
+        }
+        return p;
     }
 
     public ModuleData module(String id) {

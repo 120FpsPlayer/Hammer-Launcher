@@ -224,7 +224,17 @@ public final class FakePlatform implements Platform, Game {
 
     // Game
     public boolean inWorld() { return inWorld; }
-    public int fps() { return 240; }
+    public int fps = 240;
+    /** The game's video options (null: none can be read). */
+    public Map<String, String> video;
+    public Map<String, String> videoNow() { return video == null ? Map.of() : new HashMap<>(video); }
+    public void gameOptions(Map<String, String> values) { tryOptions(values); }
+    public Map<String, String> tryOptions(Map<String, String> values) {
+        Map<String, String> before = new HashMap<>();
+        if (video != null) for (Map.Entry<String, String> e : values.entrySet()) if (video.containsKey(e.getKey())) before.put(e.getKey(), video.put(e.getKey(), e.getValue()));
+        return before;
+    }
+    public int fps() { return fps; }
     public String playerName() { return "HammerGracz"; }
     public double px = 128.5, py = 71, pz = -342.3;
     public double x() { return px; }

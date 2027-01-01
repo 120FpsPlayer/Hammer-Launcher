@@ -500,7 +500,7 @@ public class ModMenuScreen extends UiScreen {
         }
         float left = x + bh + 6, room = w - bh - 6;
         // modules that open a screen of their own: the same button the key gives
-        String open = m == Modules.photo ? "photo.open" : m == Modules.summary ? "summary.open" : m == Modules.todo ? "todo.open" : null;
+        String open = m == Modules.photo ? "photo.open" : m == Modules.summary ? "summary.open" : m == Modules.todo ? "todo.open" : m == Modules.fpsGuard ? "tuner.open" : null;
         boolean place = m instanceof HudModule, draws = m instanceof pl.hammershop.client.module.feature.Crosshair;
         int buttons = (place ? 1 : 0) + (open != null ? 1 : 0) + (draws ? 1 : 0);
         if (buttons == 0) return;
@@ -513,8 +513,8 @@ public class ModMenuScreen extends UiScreen {
             }
             bx -= each + 6;
         }
-        if (open != null && ui.button("open", Hammer.t(open), m.icon, Math.max(left, bx), y, each, bh, place ? Ui.Style.SECONDARY : Ui.Style.PRIMARY, Hammer.game().inWorld() && m.enabled())) {
-            UiScreen s = m == Modules.photo ? new PhotoScreen() : m == Modules.summary ? new SessionScreen() : new TodoScreen();
+        if (open != null && ui.button("open", Hammer.t(open), m.icon, Math.max(left, bx), y, each, bh, place ? Ui.Style.SECONDARY : Ui.Style.PRIMARY, Hammer.game().inWorld() && (m.enabled() || m == Modules.fpsGuard))) {
+            UiScreen s = m == Modules.photo ? new PhotoScreen() : m == Modules.summary ? new SessionScreen() : m == Modules.fpsGuard ? new TuneScreen(null) : new TodoScreen();
             if (m != Modules.photo) s.parent = this; // photo mode goes straight back to the game
             Hammer.open(s);
         }

@@ -11,7 +11,9 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.util.Identifier;
 import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL15;
 import pl.hammershop.client.api.Gfx;
+import pl.hammershop.client.api.KeptMesh;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
@@ -148,6 +150,65 @@ final class LegacyGfx implements Gfx {
         t.draw();
         GlStateManager.shadeModel(GL11.GL_FLAT);
         GlStateManager.enableTexture();
+    }
+
+    /** A mesh of the HUD in the graphics card's own memory: sent once when it changes, then drawn with one call a frame. */
+    private static final class Buffer {
+        private static final int STRIDE = 20; // x, y, u, v, colour
+        private static java.nio.ByteBuffer room;
+        private final int id = GL15.glGenBuffers();
+        private int version = -1;
+
+        void send(KeptMesh m) {
+            version = m.version;
+            int bytes = m.corners * STRIDE;
+            if (room == null || room.capacity() < bytes) room = org.lwjgl.BufferUtils.createByteBuffer(Math.max(1 << 16, bytes * 3 / 2));
+            room.clear();
+            for (int i = 0; i < m.corners; i++) {
+                int c = m.argb[i];
+                room.putFloat(m.xy[i * 2]).putFloat(m.xy[i * 2 + 1]);
+                room.putFloat(m.uv[i * 2]).putFloat(m.uv[i * 2 + 1]);
+                room.put((byte) (c >> 16)).put((byte) (c >> 8)).put((byte) c).put((byte) (c >>> 24));
+            }
+            room.flip();
+            GL15.glBufferData(GL15.GL_ARRAY_BUFFER, room, GL15.GL_DYNAMIC_DRAW);
+        }
+    }
+
+    @Override
+    public void kept(KeptMesh m) {
+        if (m.corners == 0) return;
+        flush();
+        if (m.clip != null) clip(m.clip[0], m.clip[1], m.clip[2], m.clip[3]);
+        if (m.texture == null) GlStateManager.disableTexture();
+        else {
+            mc.getTextureManager().bindTexture(id(m.texture));
+            GlStateManager.enableTexture();
+        }
+        GlStateManager.enableBlend();
+        GlStateManager.shadeModel(GL11.GL_SMOOTH);
+        GlStateManager.color(1f, 1f, 1f, 1f);
+        Buffer b = m.own instanceof Buffer k ? k : null;
+        if (b == null) m.own = b = new Buffer();
+        GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, b.id);
+        if (b.version != m.version) b.send(m);
+        GL11.glVertexPointer(2, GL11.GL_FLOAT, Buffer.STRIDE, 0L);
+        GL11.glEnableClientState(GL11.GL_VERTEX_ARRAY);
+        GL11.glColorPointer(4, GL11.GL_UNSIGNED_BYTE, Buffer.STRIDE, 16L);
+        GL11.glEnableClientState(GL11.GL_COLOR_ARRAY);
+        if (m.texture != null) {
+            GL11.glTexCoordPointer(2, GL11.GL_FLOAT, Buffer.STRIDE, 8L);
+            GL11.glEnableClientState(GL11.GL_TEXTURE_COORD_ARRAY);
+        }
+        GL11.glDrawArrays(GL11.GL_QUADS, 0, m.corners);
+        GL11.glDisableClientState(GL11.GL_VERTEX_ARRAY);
+        GL11.glDisableClientState(GL11.GL_COLOR_ARRAY);
+        if (m.texture != null) GL11.glDisableClientState(GL11.GL_TEXTURE_COORD_ARRAY);
+        GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, 0);
+        GlStateManager.clearColor(); // (the card's own colour is the last corner's now – the game must not think it knows it)
+        GlStateManager.shadeModel(GL11.GL_FLAT);
+        GlStateManager.enableTexture();
+        if (m.clip != null) unclip();
     }
 
     private void flush() {

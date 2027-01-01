@@ -1036,7 +1036,8 @@ if (!app.requestSingleInstanceLock()) {
 
     // Test FPS, the summary after a game, and mod updates with their restore points.
     handle('benchmark:info', (id) => s().benchmark.info(id));
-    handle('benchmark:start', (id, opts) => s().benchmark.start(id, { world: str(opts?.world), worldName: str(opts?.worldName), seconds: Number(opts?.seconds) }));
+    handle('benchmark:start', (id, opts) => s().benchmark.start(id, { world: str(opts?.world), worldName: str(opts?.worldName), seconds: Number(opts?.seconds), tune: Number.isFinite(opts?.tune) ? Number(opts.tune) : null }));
+    handle('benchmark:undo-tuning', (id) => s().benchmark.undoTuning(id));
     handle('benchmark:running', () => s().benchmark.running());
     handle('power:info', () => s().power.info());
     handle('play:summary', () => s().play.summary());

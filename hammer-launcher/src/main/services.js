@@ -95,6 +95,7 @@ const { createImporter } = require('./importer');
 const { createBringer } = require('./bring');
 const { rememberServer } = require('./shortcuts');
 const drawApi = require('./drawapi');
+const tuning = require('./tuning');
 const steadyFps = require('./steadyfps');
 const gameGpu = require('./gamegpu');
 const modCheck = require('./modcheck');
@@ -425,6 +426,11 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       if (saved.autoUpdate !== before.autoUpdate) selfUpdate.refresh();
       // „Motyw świąteczny” switched: the window's icon follows at once (the hat on or off).
       if (saved.seasonTheme !== before.seasonTheme) emit('look:festive', seasonForGame() === 'christmas');
+      // „Strażnik FPS” switched: a running game hears of it at once.
+      if (saved.fpsGuard !== before.fpsGuard) {
+        for (const kept of launchedWith.values()) kept.args.guard = saved.fpsGuard !== false;
+        lookToGames();
+      }
       // „Tryb laptopa” switched off: the player's own graphics come back now – in every instance, a running game with
       // Hammer Client included. Switched on: a game that runs on battery gets the lighter graphics at once.
       if (before.laptopMode !== false && saved.laptopMode === false) laptopOff();
@@ -1330,10 +1336,13 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       if (!benchmark) startNotes(instance, options.maxMemory, modCount);
       if (benchmark) {
         if (!options.quickPlaySingleplayer) throw new Error('Ta wersja Minecrafta nie otwiera świata sama, więc test FPS w niej nie zadziała.');
-        options = fpsTest.withBenchmark(options, benchmark.seconds);
-        fpsTest.clearResult(instance); // a result left by an earlier run must not be taken for this one
+        const tunes = benchmark.tune != null; // „Dostrój do mojego komputera”: the game tries its settings instead (tuning.js)
+        options = tunes ? tuning.withTuning(options, benchmark.tune) : fpsTest.withBenchmark(options, benchmark.seconds);
+        if (tunes) tuning.before(instance);
+        else fpsTest.clearResult(instance); // a result left by an earlier run must not be taken for this one
         benchRuns.set(instance.id, {
           startedAt: now(),
+          ...(tunes && { tune: tuning.clampGoal(benchmark.tune) }),
           seconds: fpsTest.clampSeconds(benchmark.seconds),
           world: openWorld,
           worldName: benchmark.worldName ?? openWorld,
@@ -1417,7 +1426,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     windowFromGame(instance);
     effectsFromGame(instance); // changed in this game's panel while the launcher was closed
     if (as === playerId()) lookFromGame(instance); // (an item skin picked in its „Kuźnia stylów” the same)
-    const args = { links: { discordUrl: invite ? `https://discord.gg/${invite}` : '', shopUrl: config.shopUrl, plusUrl: plusPage(config), brand: config.brand }, ...asAccount(as, lookForGame), api: shop.base(), season: seasonForGame(), graphics: graphicsPreset(instance), turbo: maxFps.status(instance).weak.on, cardInside: drawsInside(instance) };
+    const args = { links: { discordUrl: invite ? `https://discord.gg/${invite}` : '', shopUrl: config.shopUrl, plusUrl: plusPage(config), brand: config.brand }, ...asAccount(as, lookForGame), api: shop.base(), season: seasonForGame(), graphics: graphicsPreset(instance), turbo: maxFps.status(instance).weak.on, guard: settings.get().fpsGuard !== false, cardInside: drawsInside(instance) };
     const { cape, plus: st } = args;
     const res = await syncHammerClient({ instance, client: hammerClient(), content, ...args });
     if (res.active) launchedWith.set(instance.id, { args, account: as });
@@ -1443,7 +1452,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     const can = fpsTest.availability(instance, hammerClient());
     const worlds = can.ok ? (await worldSaves.list(instance)).filter((w) => !w.broken).map((w) => ({ folder: w.folder, name: w.name, lastPlayed: w.lastPlayed, iconUrl: w.iconUrl })) : [];
     const history = fpsTest.history(instance);
-    return { available: can.ok, reason: can.reason, note: can.note, lengths: [...fpsTest.LENGTHS], seconds: fpsTest.DEFAULT_SECONDS, worlds, running: benchRuns.has(instance.id), history, comparison: fpsTest.compare(history[1], history[0]), advice: history.length ? benchmarkAdvice(instance, history[0]) : [] };
+    return { available: can.ok, reason: can.reason, note: can.note, lengths: [...fpsTest.LENGTHS], seconds: fpsTest.DEFAULT_SECONDS, worlds, running: benchRuns.has(instance.id), tunes: can.ok && tuning.clientTunes(hammerClient()), screenHz: refreshHz() ?? null, tuned: tuning.last(instance), history, comparison: fpsTest.compare(history[1], history[0]), advice: history.length ? benchmarkAdvice(instance, history[0]) : [] };
   }
 
   /** „Co dalej?” under the newest result: tips from its numbers, the computer and the instance as it is now. */
@@ -1469,13 +1478,14 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
   }
 
   /** „Uruchom test”: starts the game straight into `world` with the test arguments for this one start. */
-  async function startBenchmark(instanceId, { world, worldName, seconds } = {}) {
+  async function startBenchmark(instanceId, { world, worldName, seconds, tune = null } = {}) {
     const instance = need(instanceId);
     const can = fpsTest.availability(instance, hammerClient());
     if (!can.ok) throw new Error(can.note);
     if (!world) throw new Error('Wybierz świat, w którym launcher ma zmierzyć FPS.');
+    if (tune != null && !tuning.clientTunes(hammerClient())) throw new Error('Ta wersja Hammer Client nie umie jeszcze dostrajać gry. Zaktualizuj launcher.');
     const folder = path.basename(worldSaves.worldDir(instance, world)); // throws when there is no such world
-    return launch(instance.id, { world: folder, benchmark: { seconds: fpsTest.clampSeconds(seconds), worldName: short(worldName, 80) || folder } });
+    return launch(instance.id, { world: folder, benchmark: { ...(tune != null && { tune: tuning.clampGoal(tune) }), seconds: fpsTest.clampSeconds(seconds), worldName: short(worldName, 80) || folder } });
   }
 
   /**
@@ -1484,6 +1494,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
    * { instanceId, ok: true, run, previous, comparison } or { instanceId, ok: false, reason, reasons }.
    */
   function finishBenchmark(instance, bench, e) {
+    if (bench.tune != null) return finishTuning(instance, bench, e);
     const taken = fpsTest.takeResult(instance, { since: bench.startedAt });
     let payload;
     if (taken.ok) {
@@ -1501,6 +1512,24 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     }
     emit('benchmark:done', payload);
     return payload;
+  }
+
+  /** The same for „Dostrój do mojego komputera”: 'benchmark:done' with { instanceId, ok, tuning } – what was, what is, what was changed for it. */
+  function finishTuning(instance, bench, e) {
+    const taken = tuning.take(instance, { since: bench.startedAt, world: bench.world, worldName: bench.worldName });
+    const stopped = Boolean(e.stopped) || (e.state === 'crashed' && e.code == null);
+    const payload = taken.ok
+      ? { instanceId: instance.id, ok: true, tuning: taken.result }
+      : { instanceId: instance.id, ok: false, tuning: null, reason: taken.reason, reasons: tuning.failureReasons(taken.reason, { crashed: e.state === 'crashed' && !stopped, stopped }), tuned: true };
+    if (taken.ok && Object.keys(taken.result.now).length) instances.patchInternal(instance.id, { graphicsAuto: 'own' }); // (these settings are this player's now: no preset goes over them by itself)
+    emit('benchmark:done', payload);
+    return payload;
+  }
+
+  /** „Cofnij”: the settings from before the last tuning of this instance. → { back: how many settings } */
+  function undoTuning(instanceId) {
+    const instance = idle(instanceId, 'zapisuje ustawienia jeszcze raz przy wyjściu');
+    return { back: tuning.undo(instance).length };
   }
 
   /** „Podsumowanie gry” for a session that just ended – kept until it is dismissed or the next game starts. */
@@ -1622,6 +1651,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
    * Everything the Optymalizacja tab shows: the computer, the recommendation with its reasons ("Dlaczego?"), the
    * Java of the instance and the exact flags each preset would start the game with.
    */
+  const canTune = (instance) => fpsTest.availability(instance, hammerClient()).ok && tuning.clientTunes(hammerClient());
   async function optimizerInfo(instanceId) {
     const instance = need(instanceId);
     const s = settings.get();
@@ -1649,8 +1679,11 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       current,
       // „Silnik grafiki” (26.2 and newer): Vulkan or OpenGL
       drawApi: drawApi.shown(instance),
+      // „Strażnik FPS” lives in Hammer Client
+      guard: canTune(instance),
+      tuned: tuning.last(instance),
       // „Słaby komp / laptop” and „Potato graphics” – what is on here, and whether this looks like a computer for them
-      boost: { ...maxFps.status(instance), advised: weakComputer({ totalMem: sys.totalMem, cpuCores: sys.cpuCores, gpu: sys.gpus.length ? sys.gpus : sys.gpu }), memoryMb: weakMemory(sys.totalMem, { modCount, loader: instance.loader }) },
+      boost: { ...maxFps.status(instance), tunes: canTune(instance), advised: weakComputer({ totalMem: sys.totalMem, cpuCores: sys.cpuCores, gpu: sys.gpus.length ? sys.gpus : sys.gpu }), memoryMb: weakMemory(sys.totalMem, { modCount, loader: instance.loader }) },
       gameGpu: seen,
       modCount,
       recommendation,
@@ -3590,7 +3623,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       status: () => ({ available: Boolean(clipper), ...clipper?.status() }),
     },
     /** Test FPS (Optymalizacja): the card's data, the start, and which instances are being measured right now. */
-    benchmark: { info: benchmarkInfo, start: startBenchmark, running: () => [...benchRuns.keys()] },
+    benchmark: { info: benchmarkInfo, start: startBenchmark, undoTuning, running: () => [...benchRuns.keys()] },
     /** „Podsumowanie gry”: the summary of the last session (null when there is none) and its dismissal. */
     play: {
       summary: () => lastSummary,

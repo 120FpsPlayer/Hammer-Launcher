@@ -125,6 +125,7 @@ public final class Modules {
 
     // ── the „Wydajność” tab and the HUDs of the big update (one block: fields, then addPerformance below) ──
     public static pl.hammershop.client.module.feature.Perf.Turbo turbo;
+    public static pl.hammershop.client.module.feature.Perf.Guard fpsGuard;
     public static pl.hammershop.client.module.feature.Perf.EntityLimit entityLimit;
     public static pl.hammershop.client.module.feature.Perf.BlockLimit blockLimit;
     public static pl.hammershop.client.module.feature.Perf.NameLimit nameLimit;
@@ -132,6 +133,7 @@ public final class Modules {
     public static pl.hammershop.client.module.feature.Perf.MenuFps menuFps;
     public static pl.hammershop.client.module.feature.Perf.OwnName ownName;
     public static pl.hammershop.client.module.hud.PerfHuds.Pickups pickups;
+    public static pl.hammershop.client.module.hud.PerfHuds.Stats perfStats;
 
     /**
      * The tab's order: turbo first, then the limits, then what moved here from other tabs (their ids are unchanged, so
@@ -140,6 +142,7 @@ public final class Modules {
      */
     private static void addPerformance(Platform p) {
         turbo = null;
+        fpsGuard = null;
         entityLimit = null;
         blockLimit = null;
         nameLimit = null;
@@ -151,6 +154,7 @@ public final class Modules {
         List<Module> moved = new ArrayList<>();
         for (Module m : new Module[] {particles, backgroundFps, afk}) if (m != null && ALL.remove(m)) moved.add(m);
         if (hooks) {
+            add(fpsGuard = new pl.hammershop.client.module.feature.Perf.Guard());
             add(turbo = new pl.hammershop.client.module.feature.Perf.Turbo());
             add(entityLimit = new pl.hammershop.client.module.feature.Perf.EntityLimit());
             add(blockLimit = new pl.hammershop.client.module.feature.Perf.BlockLimit());
@@ -159,7 +163,7 @@ public final class Modules {
         }
         for (Module m : moved) add(m);
         if (hooks) add(menuFps = new pl.hammershop.client.module.feature.Perf.MenuFps());
-        add(new pl.hammershop.client.module.hud.PerfHuds.Stats());
+        add(perfStats = new pl.hammershop.client.module.hud.PerfHuds.Stats());
         add(new pl.hammershop.client.module.hud.PerfHuds.PingGraph());
         if (p.supports(Feature.TPS)) add(new pl.hammershop.client.module.hud.PerfHuds.Lag());
         if (hooks) {

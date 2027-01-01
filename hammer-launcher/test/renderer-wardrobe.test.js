@@ -254,12 +254,18 @@ ui('Szafa: „W drodze” – the elytra is on the figure while its place is ope
     await page.locator('.wd-place[data-slot="boat"]').click();
     await page.locator(thing('boat/boat_duck')).hover();
     await until(() => document.querySelector('.wd-show:not([hidden]) .ride-pic img')?.getAttribute('src') === 'assets/rides/boat_duck.webp');
+    // … whole: in front of the figure, and the big wings behind which it stood make room (the owner, 1 January: „nie widać stylu łódek … za skrzydłami”)
+    await until(() => HS.figure3d.debug().stages.some((s) => s.wears && !s.wears.includes('wings/angel')));
+    assert.deepEqual(await page.evaluate(() => { const el = document.querySelector('.wd-show'); const b = el.getBoundingClientRect(); return [el === el.parentElement.lastElementChild, b.right <= document.querySelector('.wd-panel').getBoundingClientRect().left, b.width >= 200]; }), [true, true, true]);
     await page.locator(thing('boat/boat_drakkar')).click();
     await page.locator('.wd-worn[data-worn="boat"]').waitFor();
     await page.mouse.move(300, 300);
     await until(() => document.querySelector('.wd-show:not([hidden]) .ride-pic img')?.getAttribute('src') === 'assets/rides/boat_drakkar.webp');
     await page.locator('.wd-place[data-slot="horse"]').click();
     await until(() => !document.querySelector('.wd-show .ride-pic'));
+    await until(() => HS.figure3d.debug().stages.some((s) => s.wears?.includes('wings/angel')), null); // (nothing to ride is looked at: the wings are back)
+    await page.locator('.wd-tab[data-tab="capes"]').click();
+    await until(() => HS.figure3d.debug().stages.some((s) => s.wears && !s.wears.includes('wings/angel'))); // (and a cape is seen whole)
     assert.deepEqual(await page.evaluate(async () => { const c = await window.hs.plus.cosmetics(); return [c.elytra, c.boat, c.horse]; }), ['elytra_dragon', 'boat_drakkar', '']);
     // the rod like every other item; it can be reforged, the other three cannot
     await page.locator('.wd-tab[data-tab="items"]').click();

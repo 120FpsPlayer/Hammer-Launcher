@@ -293,7 +293,7 @@ test('services: every start writes Hammer+ of the playing account into the mod\'
 
   assert.deepEqual(await s.hammerClient.sync(i.id), { active: true });
   // plusSet: what Hammer+ gives (the shop is offline – the default set), written with or without Hammer+
-  assert.deepEqual(read(), { discordUrl: 'https://discord.gg/hammer', shopUrl: 'https://hammershop.pl/sklep', plusUrl: 'https://hammershop.pl/launcher#plus', brand: 'HammerShop', plus: { active: false, until: 0 }, cape: '', api: 'https://hammershop.pl/api/launcher', plusSet: structuredClone(DEFAULT_PLUS_SET), share: true });
+  assert.deepEqual(read(), { discordUrl: 'https://discord.gg/hammer', shopUrl: 'https://hammershop.pl/sklep', plusUrl: 'https://hammershop.pl/launcher#plus', brand: 'HammerShop', plus: { active: false, until: 0 }, cape: '', api: 'https://hammershop.pl/api/launcher', plusSet: structuredClone(DEFAULT_PLUS_SET), share: true, guard: true });
 
   const until = Math.floor(Date.now() / 1000) + 30 * 86400;
   s.plus.activate(keys.code({ mc: gracz.id, exp: until }));

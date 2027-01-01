@@ -167,6 +167,7 @@ public final class Hammer {
         Game g = platform.game();
         boolean inWorld = g.inWorld();
         long now = System.currentTimeMillis();
+        if (inWorld && !g.menuOpen() && pl.hammershop.client.core.Tuner.news() != null) open(new pl.hammershop.client.screens.TuneScreen());
         if (inWorld) {
             SESSION.tick(g.worldKey(), g.x(), g.y(), g.z(), g.flying(), now);
             if (g.singleplayer() && !g.worldKey().equals(namedKey)) learnName(g.worldKey());
@@ -342,20 +343,64 @@ public final class Hammer {
         namedAs = name;
     }
 
+    /** Once for every frame of the game, before it is drawn – the HUD may be drawn less often (other mods do that). */
+    public static void frame() {
+        if (platform == null || config == null) return;
+        if (!platform.game().inWorld()) {
+            if (pl.hammershop.client.core.Tuner.running()) pl.hammershop.client.core.Tuner.cancel(platform);
+            return;
+        }
+        try {
+            STATS.frame(platform);
+            pl.hammershop.client.module.feature.Perf.frame();
+            if (Modules.perfStats != null && Modules.perfStats.enabled()) Modules.perfStats.frame();
+            if (Modules.fpsGuard != null && Modules.fpsGuard.enabled()) Modules.fpsGuard.frame(platform);
+            Benchmark.frame(platform);
+            pl.hammershop.client.core.Tuner.frame(platform, STATS.lastFrame);
+        } catch (RuntimeException e) {
+            problem("Błąd w obsłudze klatki", e);
+        }
+    }
+
+    /** The frame whose marks are on the screen already ({@link #renderMarks}). */
+    private static long marksAt = -1;
+
+    /** What stands at a place in the world – waypoints and pings: it moves with every frame, or it would swim over the picture. */
+    private static void marks(Draw d) {
+        if (Modules.waypoints != null && Modules.waypoints.enabled()) Waypoints.render(d, platform.game());
+        pl.hammershop.client.core.Pings.render(d, platform.game());
+    }
+
+    /**
+     * The marks alone, before the HUD – where another mod draws the HUD less often than the world (Gnetum: every third frame, at
+     * most 60 times a second).
+     */
+    public static void renderMarks(Gfx g) {
+        if (platform == null || config == null || !platform.game().inWorld()) return;
+        marksAt = STATS.frames;
+        UiScreen over = platform.shown();
+        if (!config.hudVisible || over != null && over.hidesHud()) return;
+        Draw d = new Draw(g);
+        try {
+            marks(d);
+        } catch (RuntimeException e) {
+            d.unwind();
+            problem("Znaczniki w świecie nie narysowały się", e);
+        }
+    }
+
     /** Draws the HUD modules (and the custom crosshair) over the game. A failure never reaches the game. */
     public static void renderHud(Gfx g) {
         if (platform == null || !platform.game().inWorld()) return;
         Draw d = new Draw(g);
         try {
-            STATS.frame(platform);
             if (Modules.worldMap != null && Modules.worldMap.enabled()) Modules.worldMap.frame();
             WelcomeHint.render(d);
             rainDrops(d);
             warningVignettes(d);
             UiScreen over = platform.shown();
             if (config.hudVisible && !(over != null && over.hidesHud())) {
-                if (Modules.waypoints != null && Modules.waypoints.enabled()) Waypoints.render(d, platform.game());
-                pl.hammershop.client.core.Pings.render(d, platform.game());
+                if (marksAt != STATS.frames) marks(d);
                 if (Modules.crosshair != null && Modules.crosshair.enabled() && !(Modules.crosshair.hiddenInThirdPerson() && platform.cameraMode() != 0)) {
                     Modules.crosshair.render(d, g.width() / 2f, g.height() / 2f);
                 }
@@ -368,7 +413,7 @@ public final class Hammer {
             pl.hammershop.client.core.UpdateNotice.render(d, sw, false);
             pl.hammershop.client.screens.ReplayScreen.hint(d, sw, sh);
             pl.hammershop.client.core.Reactions.renderEcho(d, sw, sh, platform.cameraMode());
-            Benchmark.frame(d, platform); // on top of the HUD, and also when the HUD is hidden
+            Benchmark.render(d); // on top of the HUD, and also when the HUD is hidden
             afkVeil(d);
         } catch (RuntimeException e) {
             d.unwind();
@@ -426,6 +471,11 @@ public final class Hammer {
         return problems;
     }
 
+    /** After a test that breaks something on purpose. */
+    public static void forgetProblems() {
+        problems = 0;
+    }
+
     /** Logs a failure of ours at most once every ten seconds (a broken frame would repeat it 60 times a second). */
     private static void problem(String what, Throwable e) {
         problems++;
@@ -435,10 +485,21 @@ public final class Hammer {
         Log.warn(what, e);
     }
 
+    private static final pl.hammershop.client.module.KeptHud KEPT_HUD = new pl.hammershop.client.module.KeptHud();
+
+    /** A module of the HUD failed while it was drawn. */
+    public static void hudProblem(HudModule m, RuntimeException e) {
+        problem("Moduł " + m.id + " nie narysował się", e);
+    }
+
     /** All enabled HUD modules at their places; the editor draws them too, with sample content. */
     public static void drawHud(Draw d, boolean editor) {
         boolean smooth = "hammer".equals(config.hudFont);
         Game game = platform.game();
+        if (!editor && platform.keepsHud() && pl.hammershop.client.core.BenchPlan.flag("kept")) {
+            KEPT_HUD.draw(d, game, platform, smooth);
+            return;
+        }
         float sw = d.g.width() / d.scale();
         float sh = d.g.height() / d.scale();
         arrangeHud(d, sw, sh, editor);
@@ -912,6 +973,7 @@ public final class Hammer {
         var m = Modules.particles;
         if (config == null) return true;
         if (m != null && m.enabled() && !m.keep(kind)) return false;
+        if (Modules.fpsGuard != null && !Modules.fpsGuard.keepParticle()) return false;
         var turbo = Modules.turbo;
         return turbo == null || !turbo.enabled() || turbo.keepParticle();
     }
@@ -926,18 +988,18 @@ public final class Hammer {
     /** Cheap first questions for the platform, asked for every entity / block entity of every frame. */
     public static boolean limitsEntities() {
         var m = Modules.entityLimit;
-        return m != null && config != null && m.enabled();
+        return m != null && config != null && (m.enabled() || Modules.fpsGuard != null && Modules.fpsGuard.limits());
     }
 
     public static boolean limitsBlocks() {
         var m = Modules.blockLimit;
-        return m != null && config != null && m.enabled();
+        return m != null && config != null && (m.enabled() || Modules.fpsGuard != null && Modules.fpsGuard.limits());
     }
 
     /** The entity with this id, of this kind (Perf.ITEM …), this far from the camera (squared), is not drawn in this frame. */
     public static boolean hideEntity(int kind, double distSq, int id) {
         var m = Modules.entityLimit;
-        if (m == null || config == null || kind < 0 || !m.enabled() || !m.hides(kind, distSq)) return false;
+        if (m == null || config == null || kind < 0 || !(m.enabled() && m.hides(kind, distSq) || Modules.fpsGuard != null && Modules.fpsGuard.hides(kind, distSq))) return false;
         pl.hammershop.client.module.feature.Perf.hidEntity(id);
         return true;
     }
@@ -945,12 +1007,13 @@ public final class Hammer {
     /** A block entity of this kind (Perf.CHEST …) at this block is not drawn in this frame. */
     public static boolean hideBlockEntity(int kind, double x, double y, double z) {
         var m = Modules.blockLimit;
-        if (m == null || config == null || kind < 0 || !m.enabled()) return false;
+        if (m == null || config == null || kind < 0) return false;
         Game g = platform.game();
         double dx = x - g.cameraX();
         double dy = y - g.cameraY();
         double dz = z - g.cameraZ();
-        if (!m.hides(kind, dx * dx + dy * dy + dz * dz)) return false;
+        double distSq = dx * dx + dy * dy + dz * dz;
+        if (!(m.enabled() && m.hides(kind, distSq) || Modules.fpsGuard != null && Modules.fpsGuard.hidesBlock(distSq))) return false;
         pl.hammershop.client.module.feature.Perf.hidBlock((int) Math.floor(x), (int) Math.floor(y), (int) Math.floor(z));
         return true;
     }
@@ -959,6 +1022,26 @@ public final class Hammer {
     public static boolean hideName(boolean player, double distSq) {
         var m = Modules.nameLimit;
         return m != null && config != null && m.enabled() && m.hides(player, distSq);
+    }
+
+    /** „Strażnik FPS”: what the fog's distance is multiplied with, for a view of so many blocks (1 = as it is). */
+    public static float guardFog(float view) {
+        return config == null || Modules.fpsGuard == null ? 1f : Modules.fpsGuard.fogScale(view);
+    }
+
+    /**
+     * Our own looks are drawn in their light form: a light graphics preset of the launcher, „Tryb turbo”, the launcher's weak
+     * mode – or „Strażnik FPS” needs the frames right now.
+     */
+    public static boolean strained() {
+        if (config == null) return false;
+        return config.turbo || "low".equals(config.graphics) || "fps".equals(config.graphics) || Modules.turbo != null && Modules.turbo.enabled() || Modules.fpsGuard != null && Modules.fpsGuard.lightEffects();
+    }
+
+    /** The player is away („Tryb AFK”): fewer frames are meant. */
+    public static boolean away() {
+        var m = Modules.afk;
+        return m != null && m.enabled() && AFK.fade(System.currentTimeMillis(), m.afterMs()) > 0;
     }
 
     /** Block textures stand still: „Bez animacji tekstur”, or „Tryb turbo” with that switch. */

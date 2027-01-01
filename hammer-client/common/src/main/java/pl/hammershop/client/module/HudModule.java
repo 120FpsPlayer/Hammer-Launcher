@@ -22,6 +22,8 @@ public abstract class HudModule extends Module {
     /** Where the automatic layout put it (GUI pixels). */
     float autoX;
     float autoY;
+    /** What {@link KeptHud} keeps of it between two frames. */
+    KeptHud.Kept kept;
     /** In the HUD editor: how far beside its place (GUI pixels) and how big (1 = its size) it is drawn this moment – it glides there. */
     public float glideX, glideY, glideS = 1;
 
@@ -45,6 +47,11 @@ public abstract class HudModule extends Module {
     }
 
     protected abstract void draw(HudCanvas c);
+
+    /** Turns with the player's view, or moves all the time: it is never left alone for longer than a few milliseconds. */
+    public boolean lively() {
+        return false;
+    }
 
     public final void render(HudCanvas c) {
         c.w = 0;

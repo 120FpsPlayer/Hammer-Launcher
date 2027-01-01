@@ -14,6 +14,7 @@ public abstract class MinecraftMixin {
     @Inject(method = "runTick", at = @At("HEAD"))
     private void hammer$pace(CallbackInfo ci) {
         pl.hammershop.client.fabric.LoadingPainter.pace((Minecraft) (Object) this);
+        FabricPlatform.frame();
     }
 
     @Inject(method = "tick", at = @At("TAIL"))

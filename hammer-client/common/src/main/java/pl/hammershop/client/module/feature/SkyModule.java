@@ -128,6 +128,7 @@ public final class SkyModule extends Module {
 
     /** „Jakość”: {@link Skies.Look#LOW} … {@link Skies.Look#ULTRA}. */
     public int quality() {
+        if (pl.hammershop.client.module.Modules.fpsGuard != null && pl.hammershop.client.module.Modules.fpsGuard.lightEffects()) return Skies.Look.LOW;
         return quality.get();
     }
 

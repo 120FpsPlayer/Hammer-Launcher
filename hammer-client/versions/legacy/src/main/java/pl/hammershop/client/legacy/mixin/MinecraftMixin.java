@@ -30,6 +30,12 @@ public abstract class MinecraftMixin {
         LegacyPlatform.tick();
     }
 
+    /** Once for every frame. */
+    @Inject(method = "runGameLoop", at = @At("HEAD"))
+    private void hammer$frame(CallbackInfo ci) {
+        LegacyPlatform.frame();
+    }
+
     /** The vanilla title screen becomes our main menu. */
     @ModifyVariable(method = "setScreen", at = @At("HEAD"), argsOnly = true)
     private Screen hammer$swap(Screen screen) {

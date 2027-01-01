@@ -41,6 +41,12 @@ public final class Compass extends HudModule {
         super("compass", "compass", false, Anchor.TOP_CENTER);
     }
 
+    /** The strip slides along with the view. */
+    @Override
+    public boolean lively() {
+        return true;
+    }
+
     /** Compass bearing of Minecraft's yaw: 0 = north, 90 = east (yaw 0 looks south). */
     public static float bearing(float yaw) {
         return ((yaw + 180f) % 360f + 360f) % 360f;

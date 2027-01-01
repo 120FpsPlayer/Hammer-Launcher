@@ -73,6 +73,12 @@ public final class Minimap extends HudModule {
         super("minimap", "map", false, Anchor.TOP_RIGHT);
     }
 
+    /** It turns with the view and runs along under the player. */
+    @Override
+    public boolean lively() {
+        return true;
+    }
+
     @Override
     protected void draw(HudCanvas c) {
         float s = size.value();
@@ -191,6 +197,7 @@ public final class Minimap extends HudModule {
         if (!filling && cursor == 0 && passEnded != 0 && now - passEnded < (cave ? CAVE_PAUSE_NS : PASS_PAUSE_NS)) return;
         int total = span * span;
         int done = 0;
+        long budget = pl.hammershop.client.Hammer.stats().share(BUDGET_NS);
         while (cursor < total) {
             int i = cursor++;
             if (filling && low[i] != UNKNOWN) continue;
@@ -204,7 +211,7 @@ public final class Minimap extends HudModule {
                     dirty = true;
                 }
             }
-            if ((++done & 63) == 0 && System.nanoTime() - now > BUDGET_NS) return;
+            if ((++done & 63) == 0 && System.nanoTime() - now > budget) return;
         }
         // the end of a pass: after filling, check everything once right away; then wait a moment
         cursor = 0;

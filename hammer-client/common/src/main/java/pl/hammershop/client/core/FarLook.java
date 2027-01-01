@@ -63,7 +63,7 @@ public final class FarLook {
         if (now - told < 4_000_000 && now >= told) return;
         told = now;
         Config c = Hammer.config();
-        boolean strained = Modules.turbo != null && Modules.turbo.enabled() || c != null && ("low".equals(c.graphics) || "fps".equals(c.graphics));
+        boolean strained = Hammer.strained();
         camera(Hammer.lastFov(), height, strained);
     }
 

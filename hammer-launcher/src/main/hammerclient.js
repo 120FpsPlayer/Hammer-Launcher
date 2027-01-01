@@ -160,6 +160,7 @@ function supports(instance, client = NONE) {
  *         mod takes each one that is newer than its own, at its start and in a running game.
  *   turbo: true – „Słaby komp / laptop” is on in this instance (maxfps.js): Hammer Client 3.0.3 switches its „Tryb turbo” on
  *         by itself, and off again at the first start without it. Only there while the mode is on.
+ *   guard: true – „Strażnik FPS” (Perf.Guard of Hammer Client 3.0.7) is on until the player switches it off in the game
  *   cardInside: true – this game draws on the card inside the processor (Radeon Graphics, Intel UHD …): Hammer Client 3.0.5 leaves the
  *         heavy parts of the game's own „Bajeczna” off there (PresetGuard).
  *   forge: { '<slot>': { color?, glow?, specks?, text?, at? (where the words stand) } } – „Przekuwanie” (reforge.js): the extras of what is worn, by its
@@ -167,7 +168,7 @@ function supports(instance, client = NONE) {
  *   options: { id, set: { maxFps, renderDistance, … } } – only in a file written again for a running game: the
  *         game's own video options to set now (Hammer Client 2.8.1, „Tryb laptopa” – see orderOf below).
  */
-function launcherFile({ links = {}, plus = null, cape = '', capeDesign = '', api = '', cosmetics = null, season = null, unlocked = null, plusSet = null, options = null, graphics = null, turbo = false, cardInside = false, effects = null, friends = false, forge = null, itemsAt = null, menus = null, borderless = null } = {}) {
+function launcherFile({ links = {}, plus = null, cape = '', capeDesign = '', api = '', cosmetics = null, season = null, unlocked = null, plusSet = null, options = null, graphics = null, turbo = false, guard = false, cardInside = false, effects = null, friends = false, forge = null, itemsAt = null, menus = null, borderless = null } = {}) {
   const https = (u) => (typeof u === 'string' && u.startsWith('https://') ? u : '');
   const active = Boolean(plus?.active);
   const until = active && Number.isInteger(plus.until) && plus.until > 0 ? plus.until : 0;
@@ -191,6 +192,7 @@ function launcherFile({ links = {}, plus = null, cape = '', capeDesign = '', api
     // the game's graphics preset („Słaby komputer” …): Hammer Client 3.0.1 sets its own sky quality low for the light two
     ...(GRAPHICS.includes(graphics) && { graphics }),
     ...(turbo === true && { turbo: true }),
+    ...(guard === true && { guard: true }),
     ...(cardInside === true && { cardInside: true }),
     share: true,
     ...(effects && Object.keys(cleanEffects(effects)).length && { effects: cleanEffects(effects) }),
@@ -273,7 +275,7 @@ function lookOf(look) {
  * client: the result of loadHammerClient(). links, plus, cape and api go into config/hammerclient-launcher.json
  * (see launcherFile above).
  */
-async function syncHammerClient({ instance, client = NONE, content, links = {}, plus = null, cape = '', capeDesign = '', api = '', cosmetics = null, season = null, unlocked = null, plusSet = null, graphics = null, turbo = false, cardInside = false, effects = null, friends = false, forge = null, itemsAt = null, menus = null, borderless = null }) {
+async function syncHammerClient({ instance, client = NONE, content, links = {}, plus = null, cape = '', capeDesign = '', api = '', cosmetics = null, season = null, unlocked = null, plusSet = null, graphics = null, turbo = false, guard = false, cardInside = false, effects = null, friends = false, forge = null, itemsAt = null, menus = null, borderless = null }) {
   const mods = path.join(instance.dir, 'mods');
   const target = path.join(mods, FILE);
   const supported = supports(instance, client);
@@ -314,7 +316,7 @@ async function syncHammerClient({ instance, client = NONE, content, links = {}, 
   const file = path.join(configDir, 'hammerclient-launcher.json');
   try {
     fs.mkdirSync(configDir, { recursive: true });
-    fs.writeFileSync(file, JSON.stringify(launcherFile({ links, plus, cape, capeDesign, api, cosmetics, season, unlocked, plusSet, graphics, turbo, cardInside, effects, friends, forge, itemsAt, menus, borderless }), null, 2));
+    fs.writeFileSync(file, JSON.stringify(launcherFile({ links, plus, cape, capeDesign, api, cosmetics, season, unlocked, plusSet, graphics, turbo, guard, cardInside, effects, friends, forge, itemsAt, menus, borderless }), null, 2));
   } catch (err) {
     try {
       fs.rmSync(file, { force: true });

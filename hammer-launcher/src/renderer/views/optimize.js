@@ -479,6 +479,28 @@
           h('div.opt-boost-txt', h('b', 'Potato graphics', b.potato.on ? HS.chip('Włączone', 'ok') : null), h('p', 'Tekstury z kilku pikseli i nic się nie rusza, więc jest mniej do rysowania. Gra wygląda jak ziemniak – napisy i HUD zostają ostre.')),
           h('div.opt-boost-acts', potato),
         ),
+        b.tunes ? tuneRow(i) : null,
+      );
+    }
+
+    /** „Dostrój do mojego komputera”: the game tries its settings on this computer and keeps what really helps (views/tuning.js). */
+    function tuneRow(i) {
+      const t = info.tuned;
+      const on = t && !t.undone && Object.keys(t.now).length > 0;
+      const go = h('button.btn.primary', { type: 'button', disabled: working || state.running.has(i.id) }, icon('play'), on ? 'Jeszcze raz' : 'Dostrój');
+      go.onclick = () => HS.busy(go, () => HS.tuneUi.ask(i));
+      const back = on ? h('button.btn.ghost', { type: 'button', disabled: state.running.has(i.id) }, icon('undo'), 'Cofnij') : null;
+      if (back) back.onclick = () => HS.busy(back, () => HS.tuneUi.undo(i));
+      return h(
+        `section.opt-boost.tune${on ? '.on' : ''}`,
+        { 'data-tour': 'tune' },
+        h('span.opt-boost-icon', icon('gauge')),
+        h(
+          'div.opt-boost-txt',
+          h('b', 'Dostrój do mojego komputera', on ? HS.chip(`${fmt.fps(t.before[0])} → ${fmt.fps(t.after[0])} FPS`, 'ok') : null),
+          h('p', on && t.worldName ? `Sprawdzone na tym komputerze w świecie „${t.worldName}”. Zmienione jest tylko to, co naprawdę dało klatki.` : on ? 'Sprawdzone na tym komputerze. Zmienione jest tylko to, co naprawdę dało klatki.' : 'Gra sama sprawdza po kolei, co na tym komputerze naprawdę daje klatki, i zmienia tylko to. Na koniec widzisz, ile było i ile jest.'),
+        ),
+        h('div.opt-boost-acts', back, go),
       );
     }
 
@@ -719,6 +741,7 @@
         presetGrid(gfxList(info).map((p) => ({ ...p, tag: p.value === rec ? 'Zalecane' : null })), gfx, (v) => ((gfx = v), drawGfx())),
         info.boost?.weak.on && info.boost.weak.graphics === 'mode' ? h('p.hint.warn', { style: { marginTop: '10px' } }, 'Włączony jest tryb „Słaby komp / laptop”. Wybór zestawu zmieni samą grafikę – mody, pamięć i priorytet zostaną z trybu.') : null,
         h('p.hint', { style: { marginTop: '10px' } }, 'Zmienia ustawienia gry tej instancji (odległość renderowania, cienie, cząsteczki, limit FPS, VSync…). Limit FPS launcher dobiera do odświeżania monitora – klatek ponad nie i tak nie widać. Klawisze i reszta zostają.'),
+        info.guard ? setRow('Strażnik FPS', 'Pilnuje, żeby gra nie spadała poniżej 60 FPS. Gdy robi się ciężko, na chwilę chowa dalekie drobiazgi i przybliża mgłę, a potem sam wszystko oddaje. Graczy nie ukrywa nigdy. Dokładniej ustawisz go w grze: Hammer Mody → Wydajność.', HS.saved(HS.toggle(state.settings.fpsGuard !== false), (v) => attempt(() => state.setSettings({ fpsGuard: v }))), 'guard') : null,
         engineRow,
       );
     }
@@ -1017,7 +1040,7 @@
     // A test of this instance ended while the page is open: its result is the news – „Test FPS” opens by itself
     // (the toast has no „Zobacz wynik” link on this page, the card used to be in view).
     const benchDone = (res) => res?.instanceId === inst()?.id && HS.optimizeUi.open('fps');
-    const offs = [bus.on('settings', refresh), bus.calm('instances', refresh), bus.calm('benchmark', benchDone)];
+    const offs = [bus.on('settings', refresh), bus.calm('instances', refresh), bus.calm('benchmark', benchDone), bus.calm('tuned', (res) => res?.instanceId === inst()?.id && load())];
     return () => {
       planRun += 1;
       extrasRun += 1;

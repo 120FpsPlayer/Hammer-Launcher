@@ -101,7 +101,7 @@ const api = {
   clips: { list: () => call('clips:list'), status: () => call('clips:status'), show: (file) => call('clips:show', file), play: (file) => call('clips:play', file), remove: (file) => call('clips:remove', file), folder: () => call('clips:folder'),
     // „Montaż” (views/clipeditor.js): a clip by pieces, the finished film by pieces, what was done to a clip, the music
     montage: { open: (file) => call('clipedit:open', file), read: (file, offset, length) => call('clipedit:read', file, offset, length), save: (file, project) => call('clipedit:save', file, project), pick: () => call('clipedit:pick'), music: (what) => call('clipedit:music', what), start: (file) => call('clipedit:start', file), write: (token, bytes) => call('clipedit:write', token, bytes), done: (token) => call('clipedit:done', token), cancel: (token) => call('clipedit:cancel', token) } },
-  benchmark: { info: (id) => call('benchmark:info', id), start: (id, opts) => call('benchmark:start', id, opts), running: () => call('benchmark:running') },
+  benchmark: { info: (id) => call('benchmark:info', id), start: (id, opts) => call('benchmark:start', id, opts), running: () => call('benchmark:running'), undoTuning: (id) => call('benchmark:undo-tuning', id) },
   power: { info: () => call('power:info') },
   play: { summary: () => call('play:summary'), dismiss: () => call('play:dismiss') },
   updates: {

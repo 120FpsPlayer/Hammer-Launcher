@@ -181,6 +181,28 @@ public final class LegacyPlatform implements Platform, Game {
         return menu == null ? screen : new LegacyScreen(menu);
     }
 
+    public static void frame() {
+        if (ready) Hammer.frame();
+    }
+
+    @Override
+    public boolean keepsHud() {
+        return true;
+    }
+
+    @Override
+    public int screenHz() {
+        int hz = org.lwjgl.opengl.Display.getDisplayMode() == null ? 0 : org.lwjgl.opengl.Display.getDisplayMode().getFrequency();
+        return hz >= 24 && hz <= 1000 ? hz : 60;
+    }
+
+    @Override
+    public int frameLimit() {
+        GameOptions o = mc().options;
+        int most = o.maxFramerate >= 260 ? 0 : o.maxFramerate, hz = screenHz();
+        return o.vsync ? most > 0 ? Math.min(most, hz) : hz : most;
+    }
+
     public static void hud() {
         if (!ok()) return;
         pollKeys(false);
@@ -1095,38 +1117,83 @@ public final class LegacyPlatform implements Platform, Game {
 
     @Override
     public void gameOptions(Map<String, String> values) {
+        if (video(values, null)) mc().options.save();
+    }
+
+    @Override
+    public Map<String, String> tryOptions(Map<String, String> values) {
+        Map<String, String> before = new java.util.LinkedHashMap<>();
+        video(values, before);
+        return before;
+    }
+
+    private static final String[] VIDEO = {"maxFps", "vsync", "renderDistance", "entityShadows", "particles", "clouds"};
+    private static final String[] CLOUDS = {"off", "fast", "fancy"};
+
+    @Override
+    public Map<String, String> videoNow() {
+        Map<String, String> out = new java.util.LinkedHashMap<>();
+        if (mc().options == null) return out;
+        for (String key : VIDEO) out.put(key, video(mc().options, key));
+        return out;
+    }
+
+    private static String video(GameOptions o, String key) {
+        return switch (key) {
+            case "maxFps" -> String.valueOf(o.maxFramerate);
+            case "vsync" -> String.valueOf(o.vsync);
+            case "renderDistance" -> String.valueOf(o.viewDistance);
+            case "entityShadows" -> String.valueOf(o.entityShadows);
+            case "particles" -> String.valueOf(o.particle);
+            case "clouds" -> CLOUDS[Math.max(0, Math.min(2, o.cloudMode))];
+            default -> null;
+        };
+    }
+
+    private static boolean video(Map<String, String> values, Map<String, String> before) {
         GameOptions o = mc().options;
-        if (o == null || values == null) return;
+        if (o == null || values == null) return false;
         boolean changed = false;
         for (Map.Entry<String, String> e : values.entrySet()) {
             try {
+                String was = video(o, e.getKey()), value = e.getValue().trim();
                 switch (e.getKey()) {
                     case "maxFps" -> {
-                        int fps = Integer.parseInt(e.getValue().trim());
+                        int fps = Integer.parseInt(value);
                         if (fps < 10 || fps > 260) continue;
                         o.maxFramerate = fps;
                     }
+                    case "vsync" -> {
+                        o.vsync = Boolean.parseBoolean(value);
+                        org.lwjgl.opengl.Display.setVSyncEnabled(o.vsync);
+                    }
                     case "renderDistance" -> {
-                        int view = Integer.parseInt(e.getValue().trim());
+                        int view = Integer.parseInt(value);
                         if (view < 2 || view > 32) continue;
                         o.viewDistance = view;
                     }
                     case "particles" -> {
-                        int p = Integer.parseInt(e.getValue().trim());
+                        int p = Integer.parseInt(value);
                         if (p < 0 || p > 2) continue;
                         o.particle = p;
                     }
-                    case "entityShadows" -> o.entityShadows = Boolean.parseBoolean(e.getValue().trim());
+                    case "entityShadows" -> o.entityShadows = Boolean.parseBoolean(value);
+                    case "clouds" -> {
+                        int c = java.util.Arrays.asList(CLOUDS).indexOf(value);
+                        if (c < 0) continue;
+                        o.cloudMode = c;
+                    }
                     default -> {
                         continue;
                     }
                 }
+                if (before != null && was != null) before.put(e.getKey(), was);
                 changed = true;
             } catch (RuntimeException ignored) {
                 // a value this game does not take is skipped
             }
         }
-        if (changed) o.save();
+        return changed;
     }
 
     @Override

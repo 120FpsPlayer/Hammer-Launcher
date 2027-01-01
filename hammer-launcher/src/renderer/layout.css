@@ -730,6 +730,29 @@ details[open]>summary .fold{transform:rotate(180deg)}
 /* (side by side in a small window: each has half the width the query above asks about) */
 @media (max-width:1180px){.opt-boost:has(.opt-boost-acts>:nth-child(2)){grid-template-columns:auto minmax(0,1fr)}.opt-boost:has(.opt-boost-acts>:nth-child(2))>.opt-boost-acts{grid-column:1/-1;flex-wrap:wrap}.opt-boost-acts:has(>:nth-child(2))>*{flex:1 1 auto;justify-content:center}}
 @media (max-width:1180px){.opt-top{grid-template-columns:minmax(0,1fr)}.opt-boosts{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:none}.opt-tab{padding:0 12px;font-size:12.5px}.auto-acts .go{flex:0 1 320px;height:54px;font-size:18px}.auto-acts .glass-btn{height:54px}}
+/* „Dostrój do mojego komputera” (views/tuning.js) */
+@media (max-width:1180px){.opt-boost.tune{grid-column:1/-1}}
+.tune{display:grid;gap:14px}
+.tune-goals{display:grid;gap:9px}
+.tune-goal{display:flex;align-items:center;gap:13px;width:100%;padding:12px 15px;border-radius:15px;text-align:left;border:1px solid var(--soft-line);background:linear-gradient(160deg,rgba(var(--g-light),.1),rgba(var(--g-foot),.42));transition:border-color .15s,transform .15s}
+.tune-goal:hover{border-color:rgba(var(--glow),.75);transform:translateY(-1px)}
+.tune-goal>svg.i:last-child{width:12px;height:12px;color:var(--muted);flex:none}
+.tune-icon{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:11px;background:rgba(var(--glow),.16);color:var(--accent-hi)}
+.tune-txt{flex:1 1 auto;min-width:0;display:grid;gap:2px}
+.tune-txt b{font-size:14px}
+.tune-txt small{color:var(--muted);font-size:12px;line-height:1.4}
+.tune-result{display:grid;gap:12px}
+.tune-numbers{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 12px}
+.tune-numbers .was{font-size:25px;font-weight:800;color:var(--muted)}
+.tune-numbers>svg.i{width:17px;height:17px;color:var(--accent);align-self:center}
+.tune-numbers b{font-size:46px;line-height:1;font-weight:900;letter-spacing:-.03em;color:var(--accent-hi);text-shadow:0 0 34px rgba(var(--glow),.55)}
+.tune-numbers small{font-weight:800;color:var(--muted);margin-left:-5px}
+.tune-numbers .chip{align-self:center;margin-left:auto}
+.tune-rows{display:grid;gap:7px;margin:0;padding:0;list-style:none}
+.tune-rows li{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:12px;background:rgba(var(--g-light),.07);font-size:13.5px}
+.tune-rows svg.i{width:12px;height:12px;color:var(--ok);flex:none}
+.tune-rows b{color:var(--accent-hi)}
+.tune-fail{margin:0;padding-left:18px;display:grid;gap:6px;color:var(--muted)}
 /* ── Konsola ── */
 .console{height:calc(100vh - 62px - 208px);min-height:220px;border-radius:var(--g-r);border-color:rgba(var(--g-edge),.24);background:linear-gradient(180deg,rgba(8,4,2,.72),rgba(8,4,2,.84));-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:inset 0 1px 0 rgba(var(--g-light),.2),0 18px 44px rgba(10,3,0,.4)}
 /* ── Ustawienia: the categories in a pane of their own ── */

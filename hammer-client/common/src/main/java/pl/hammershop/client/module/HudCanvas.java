@@ -154,7 +154,11 @@ public final class HudCanvas {
             d.rrect(x, y, w, h, 2.5f, Draw.mix(ground, lit, on));
             return;
         }
-        if (on > 0.01f) d.shadow(x, y, w, h, 5, Draw.alpha(lit | 0xFF000000, 0.40f * on));
+        if (on > 0.01f) {
+            d.g.layer(pl.hammershop.client.ui.Sketch.SHADOW); // (it lies under the plate, like a shadow)
+            d.shadow(x, y, w, h, 5, Draw.alpha(lit | 0xFF000000, 0.40f * on));
+            d.g.layer(pl.hammershop.client.ui.Sketch.CONTENT);
+        }
         plate(x, y, w, h, ground, 1f);
         if (on > 0.01f) {
             float r = Glass.round(corner(w, h));

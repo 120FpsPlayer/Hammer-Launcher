@@ -42,6 +42,7 @@ const DEFAULT_SETTINGS = Object.freeze({
   clips: CLIP_DEFAULTS, // „Klipy z gry”: { on, seconds, quality, sound } – off until the player switches it on (clips.js)
   specialServers: true, // „Serwer specjalny na liście”: a partner's special server is added once to the game's server list (specialservers.js)
   medalTipShown: false, // Medal's own Discord status: where to turn it off was said once (medal.js)
+  fpsGuard: true, // „Strażnik FPS”: Hammer Client keeps the game from falling below 60 FPS (Hammer Client 3.0.7, module `fpsguard`; the game's own switch wins)
   gpuPreference: true, // Windows: ask for the faster graphics card for Java (laptops with two GPUs)
   concurrentDownloads: 16,
   selectedInstance: null,
@@ -270,7 +271,7 @@ function sanitize(patch, base = DEFAULT_SETTINGS) {
   if ('glassBlur' in patch) out.glassBlur = Boolean(patch.glassBlur);
   if ('themeMotion' in patch) out.themeMotion = Boolean(patch.themeMotion);
   // Tryb laptopa, Znajomy wszedł do gry, Muzyka w launcherze
-  for (const key of ['laptopMode', 'laptopCleaned', 'smallVram', 'powerPlan', 'friendNotify', 'giftNotify', 'wishNotify', 'chatNotify', 'chatPreview', 'soundMuted', 'musicOn', 'uiSounds']) if (key in patch) out[key] = Boolean(patch[key]);
+  for (const key of ['laptopMode', 'laptopCleaned', 'fpsGuard', 'smallVram', 'powerPlan', 'friendNotify', 'giftNotify', 'wishNotify', 'chatNotify', 'chatPreview', 'soundMuted', 'musicOn', 'uiSounds']) if (key in patch) out[key] = Boolean(patch[key]);
   if (['light', 'saver', 'max'].includes(patch.laptopLevel)) out.laptopLevel = patch.laptopLevel;
   if ('musicVolume' in patch) out.musicVolume = clampInt(patch.musicVolume, 0, 100, base.musicVolume);
   if ('recentServers' in patch) out.recentServers = cleanRecentServers(patch.recentServers);

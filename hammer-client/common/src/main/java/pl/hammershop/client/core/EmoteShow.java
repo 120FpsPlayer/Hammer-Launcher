@@ -84,7 +84,7 @@ public final class EmoteShow {
 
     static void draw(Fx.Pen pen, long now) {
         if (n > 0) drawnAt = now;
-        boolean weak = Hammer.config() != null && ("fps".equals(Hammer.config().graphics) || "low".equals(Hammer.config().graphics) || Hammer.config().turbo);
+        boolean weak = Hammer.strained();
         for (int i = 0; i < n; i++) {
             // (from inside of it – first person – the view stays free)
             pen.clear = AWAY[i] < 1.2 ? 2.2f : 0;

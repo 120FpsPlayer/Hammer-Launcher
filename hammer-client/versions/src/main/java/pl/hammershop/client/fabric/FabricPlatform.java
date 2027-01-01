@@ -512,26 +512,21 @@ public final class FabricPlatform implements Platform, Game {
         return menu == null ? screen : new BridgeScreen(menu);
     }
 
+    private static long polled;
+
+    /** Once for every turn of the game's loop, that is once for every frame – before anything of it is drawn. */
+    public static void frame() {
+        if (!ready) return;
+        long now = System.nanoTime();
+        if (now - polled >= 4_000_000) { // (no finger is quicker)
+            polled = now;
+            pollKeys(false);
+        }
+        Hammer.frame();
+    }
+
     public static void hud(GuiGraphicsExtractor g) {
-        if (!ok()) return;
-        pollKeys(false);
-        Minecraft mc = mc();
-        //#if MC >= 26.2
-        if (mc.gui.hud.isHidden()) return;
-        //#else
-        if (mc.options.hideGui) return;
-        //#endif
-        // (not showDebugScreen since 1.21.9: there that is true for anything of F3 that is on – F3+B alone took the whole HUD away)
-        //#if MC >= 1.21.11
-        if (mc.debugEntries.isOverlayVisible()) return;
-        //#elif MC >= 1.21.9
-        if (mc.debugEntries.isF3Visible()) return;
-        //#elif MC >= 1.20.2
-        if (mc.getDebugOverlay().showDebugScreen()) return;
-        //#else
-        if (mc.options.renderDebug) return;
-        //#endif
-        if (screen() instanceof BridgeScreen b && b.ui instanceof HudEditorScreen) return; // the editor draws the HUD itself
+        if (!ok() || !hudShown()) return;
         GFX.begin(g);
         try {
             Hammer.renderHud(GFX);
@@ -539,6 +534,46 @@ public final class FabricPlatform implements Platform, Game {
             GFX.end();
         }
     }
+
+    /** Not hidden with F1, not under the debug screen. */
+    private static boolean hudShown() {
+        Minecraft mc = mc();
+        //#if MC >= 26.2
+        if (mc.gui.hud.isHidden()) return false;
+        //#else
+        if (mc.options.hideGui) return false;
+        //#endif
+        // (not showDebugScreen since 1.21.9: there that is true for anything of F3 that is on – F3+B alone took the whole HUD away)
+        //#if MC >= 1.21.11
+        if (mc.debugEntries.isOverlayVisible()) return false;
+        //#elif MC >= 1.21.9
+        if (mc.debugEntries.isF3Visible()) return false;
+        //#elif MC >= 1.20.2
+        if (mc.getDebugOverlay().showDebugScreen()) return false;
+        //#else
+        if (mc.options.renderDebug) return false;
+        //#endif
+        return !(screen() instanceof BridgeScreen b && b.ui instanceof HudEditorScreen); // the editor draws the HUD itself
+    }
+
+    /** Gnetum keeps the HUD as a picture of its own and brings it up to date every few frames. */
+    private static final boolean HUD_IN_PASSES = net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("gnetum");
+
+    //#if MC >= 1.21
+    /** Just before the game's HUD, with every frame: what stands at a place in the world, where the HUD itself is drawn less often. */
+    public static void marks(GuiGraphicsExtractor g) {
+        if (!HUD_IN_PASSES || !ready || !hudShown()) return;
+        GFX.begin(g);
+        try {
+            Hammer.renderMarks(GFX);
+        } finally {
+            GFX.end();
+            //#if MC < 1.21.6
+            g.flush(); // (what waits in the game's buffers would be drawn into that mod's picture)
+            //#endif
+        }
+    }
+    //#endif
 
     /** The player list draws a ping: true = we drew the number, the vanilla bars are skipped. */
     public static boolean tabPing(GuiGraphicsExtractor g, int width, int x, int y, int latency) {
@@ -3192,75 +3227,41 @@ public final class FabricPlatform implements Platform, Game {
      */
     @Override
     public void gameOptions(java.util.Map<String, String> values) {
+        if (video(values, null)) mc().options.save();
+    }
+
+    @Override
+    public java.util.Map<String, String> tryOptions(java.util.Map<String, String> values) {
+        java.util.Map<String, String> before = new java.util.LinkedHashMap<>();
+        video(values, before);
+        return before;
+    }
+
+    /** Sets video options now; `before` (may be null) gets what each of them was. → did any change? */
+    @Override
+    public java.util.Map<String, String> videoNow() {
+        java.util.Map<String, String> out = mc().options == null ? new java.util.LinkedHashMap<>() : Opts.now(mc(), mc().options);
+        if (!out.isEmpty()) out.put("glass", String.valueOf(Hammer.config().glassBlur));
+        return out;
+    }
+
+    private static boolean video(java.util.Map<String, String> values, java.util.Map<String, String> before) {
         Minecraft mc = mc();
-        if (mc == null || mc.options == null || values == null || values.isEmpty()) return;
+        if (mc == null || mc.options == null || values == null || values.isEmpty()) return false;
         Options o = mc.options;
         boolean changed = false;
-        //#if MC < 1.19
         for (java.util.Map.Entry<String, String> e : values.entrySet()) {
             try {
+                String was = before == null ? null : Opts.video(mc, o, e.getKey());
                 if (!Opts.setVideo(mc, o, e.getKey(), e.getValue())) continue;
+                if (was != null) before.put(e.getKey(), was);
                 changed = true;
             } catch (RuntimeException ex) {
                 Log.warn("Launcher: ustawienie gry „" + e.getKey() + "” nie zmieniło się", ex);
             }
         }
-        //#else
-        for (java.util.Map.Entry<String, String> e : values.entrySet()) {
-            try {
-                String v = e.getValue();
-                switch (e.getKey()) {
-                    case "maxFps" -> {
-                        setNumber(o.framerateLimit(), Integer.parseInt(v), 10, 260);
-                        // the limiter itself gets the exact number too (the option's own step would make 144 a 140)
-                        int limit = o.framerateLimit().get();
-                        //#if MC >= 1.21.2
-                        mc.getFramerateLimitTracker().setFramerateLimit(limit);
-                        //#else
-                        mc.getWindow().setFramerateLimit(limit);
-                        //#endif
-                    }
-                    case "renderDistance" -> setNumber(o.renderDistance(), Integer.parseInt(v), 2, 64);
-                    case "simulationDistance" -> setNumber(o.simulationDistance(), Integer.parseInt(v), 5, 64);
-                    case "entityShadows" -> o.entityShadows().set(Boolean.parseBoolean(v));
-                    case "particles" -> setChoice(o.particles(), Integer.parseInt(v));
-                    default -> {
-                        continue;
-                    }
-                }
-                changed = true;
-            } catch (RuntimeException ex) {
-                Log.warn("Launcher: ustawienie gry „" + e.getKey() + "” nie zmieniło się", ex);
-            }
-        }
-        //#endif
-        if (changed) o.save();
+        return changed;
     }
-
-    /**
-     * A whole-number option: set as the options screen would (the game follows at once). A value this game does not
-     * take (a view distance above its limit) leaves the option as it was. The frame limit lives on a grid of tens
-     * there – a value between two steps (144, 165) is then put in exactly, so the file keeps the player's own number.
-     */
-    //#if MC >= 1.19
-    private static void setNumber(net.minecraft.client.OptionInstance<Integer> option, int value, int min, int max) {
-        if (value < min || value > max) return;
-        int before = option.get();
-        option.set(value);
-        int now = option.get();
-        if (now == value) return;
-        boolean sameStep = now == value / 10 * 10; // (only the frame limit rounds; the others take a value or refuse it)
-        ((OptionAccessor) (Object) option).setHammerValue(sameStep ? value : before);
-    }
-
-    /** An option that is one of a few choices, by its number in options.txt (particles: 0 all, 1 decreased, 2 minimal). */
-    @SuppressWarnings({"unchecked", "rawtypes"})
-    private static void setChoice(net.minecraft.client.OptionInstance option, int index) {
-        Object current = option.get();
-        Object[] all = current == null ? null : current.getClass().getEnumConstants();
-        if (all != null && index >= 0 && index < all.length) option.set(all[index]);
-    }
-    //#endif
 
     @Override
     public double gamma() {
@@ -3322,6 +3323,31 @@ public final class FabricPlatform implements Platform, Game {
     public boolean entityDead(int entityId) {
         ClientLevel level = mc().level;
         return level != null && level.getEntity(entityId) instanceof LivingEntity e && e.isDeadOrDying();
+    }
+
+    @Override
+    public boolean keepsHud() {
+        return true;
+    }
+
+    @Override
+    public int screenHz() {
+        try {
+            //#if MC >= 26.3
+            var monitor = mc().getWindow().findBestMonitor();
+            int hz = monitor == null ? 0 : Math.round(monitor.currentMode().getRefreshRate());
+            //#else
+            int hz = mc().getWindow().getRefreshRate();
+            //#endif
+            return hz >= 24 && hz <= 1000 ? hz : 60;
+        } catch (RuntimeException e) {
+            return 60;
+        }
+    }
+
+    @Override
+    public int frameLimit() {
+        return Opts.frameLimit(mc().options, screenHz());
     }
 
     @Override

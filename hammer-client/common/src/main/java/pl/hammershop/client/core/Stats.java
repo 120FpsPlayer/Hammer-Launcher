@@ -39,6 +39,10 @@ public final class Stats {
 
     /** Every frame while playing. */
     public void frame(Platform p) {
+        frames++;
+        long t = System.nanoTime();
+        lastFrame = at == 0 ? 0 : Math.min(1f, (t - at) / 1e9f);
+        at = t;
         boolean focus = p.inGameFocus();
         boolean l = focus && p.mouseHeld(0);
         boolean r = focus && p.mouseHeld(1);
@@ -47,6 +51,20 @@ public final class Stats {
         if (r && !wasRight) right.addLast(now);
         wasLeft = l;
         wasRight = r;
+    }
+
+    /** Frames of the game since it was started (drawn while in a world). */
+    public long frames;
+    /** How long the last one took, in seconds (1 at most). */
+    public float lastFrame;
+    private long at;
+
+    /**
+     * How long something that is spread over many frames (the map reading the land) may take from this one: a small share of a
+     * frame – a game at 500 FPS must not fall to 400 for it –, `most` nanoseconds at the longest.
+     */
+    public long share(long most) {
+        return Math.max(60_000L, Math.min(most, (long) (lastFrame * 6e7f)));
     }
 
     /** 20 times per second. */

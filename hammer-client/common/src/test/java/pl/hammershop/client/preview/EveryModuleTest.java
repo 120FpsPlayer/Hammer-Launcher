@@ -311,6 +311,11 @@ class EveryModuleTest {
         e.put("clips", () -> Modules.clips.enabled());
         e.put("colorsaturation", () -> pl.hammershop.client.core.ColorGrade.saturation() != 100);
         e.put("colorfilter", () -> FxHub.colorFilter() != null && FxHub.colorFilter().effect() != null);
+        e.put("fpsguard", () -> {
+            Modules.fpsGuard.onDisable(); // (it starts from nothing)
+            for (int i = 0; i < 12; i++) Modules.fpsGuard.sees(20 + i); // (a slow game that gets better with every step)
+            return Hammer.hideEntity(pl.hammershop.client.module.feature.Perf.ITEM, 250_000, 2) && Hammer.guardFog(192) < 1f;
+        });
         e.put("turbo", Glass::saving);
         e.put("entitylimit", () -> Hammer.limitsEntities() && Hammer.hideEntity(pl.hammershop.client.module.feature.Perf.ITEM, 250_000, 1));
         e.put("blocklimit", () -> Hammer.limitsBlocks() && Hammer.hideBlockEntity(pl.hammershop.client.module.feature.Perf.CHEST, 9000, 60, 9000));

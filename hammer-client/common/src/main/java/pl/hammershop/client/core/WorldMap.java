@@ -205,7 +205,7 @@ public final class WorldMap {
             read = true;
             int state = scanChunk(p, cx, cz, cave);
             scanned.put(ck, now + (cave ? CAVE_MS : state < 0 ? RETRY_MS : RESCAN_MS));
-            if (System.nanoTime() - start > BUDGET_NS) break;
+            if (System.nanoTime() - start > pl.hammershop.client.Hammer.stats().share(BUDGET_NS)) break;
         }
         if (!rest && !read) {
             quietUntil = now + 250; // all of it is known: looked through again a moment later, not with every frame

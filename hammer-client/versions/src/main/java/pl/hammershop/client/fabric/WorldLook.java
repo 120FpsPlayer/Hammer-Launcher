@@ -59,6 +59,15 @@ public final class WorldLook {
      * – under water and in lava only when the player wants and never thicker – and never with blindness or darkness.
      */
     public static float fogScale(Camera camera) {
+        float k = playersFog(camera);
+        Minecraft mc = Minecraft.getInstance();
+        if (camera == null || mc.player == null || FabricPlatform.dimmed(mc.player) || !SkyRenderer.inAir(camera)) return k;
+        // „Strażnik FPS”: what lies behind the fog is not drawn
+        float guard = Hammer.guardFog(Opts.view(mc.options) * 16f);
+        return guard < 1f ? Math.min(1f, k) * guard : k;
+    }
+
+    private static float playersFog(Camera camera) {
         World.Fog m = Hammer.fog();
         // Niebo's „Barwa świata” above 100 % brings the fog nearer too
         if (m == null || camera == null) return SkyRenderer.fogScale(camera);

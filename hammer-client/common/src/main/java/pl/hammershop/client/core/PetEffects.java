@@ -29,7 +29,7 @@ public final class PetEffects {
     /** Every tick: the particles of every pet no further than √rangeSq from the camera. */
     public static void tick(double ex, double ey, double ez, double rangeSq, Random rnd, Trails.Spawner out) {
         Config c = pl.hammershop.client.Hammer.config();
-        boolean few = c != null && ("low".equals(c.graphics) || "fps".equals(c.graphics));
+        boolean few = pl.hammershop.client.Hammer.strained();
         for (Pets.Pet p : Pets.all()) {
             double dx = p.x - ex, dy = p.y - ey, dz = p.z - ez;
             if (dx * dx + dy * dy + dz * dz > rangeSq) continue;

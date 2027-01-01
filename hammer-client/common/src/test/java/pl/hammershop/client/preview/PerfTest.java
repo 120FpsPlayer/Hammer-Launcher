@@ -79,7 +79,7 @@ class PerfTest {
     void theTabHoldsItsModulesAndTheMovedOnesKeepTheirIds() {
         List<String> ids = new ArrayList<>();
         for (Module m : Modules.ALL) if (m.category == Module.Category.PERFORMANCE) ids.add(m.id);
-        assertEquals(List.of("turbo", "entitylimit", "blocklimit", "namelimit", "noanimations", "particles", "backgroundfps", "afk", "menufps", "perfstats"), ids, "turbo first, then the limits, then what moved here");
+        assertEquals(List.of("fpsguard", "turbo", "entitylimit", "blocklimit", "namelimit", "noanimations", "particles", "backgroundfps", "afk", "menufps", "perfstats"), ids, "the guard and turbo first, then the limits, then what moved here");
         // saved settings are found by the id: the three that moved must keep theirs, and their old default state
         assertTrue(module("backgroundfps").enabled(), "„Mniej FPS w tle” is still on by default");
         assertFalse(module("particles").enabled());

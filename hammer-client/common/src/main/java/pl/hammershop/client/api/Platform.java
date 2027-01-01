@@ -71,6 +71,22 @@ public interface Platform {
     default void gameOptions(java.util.Map<String, String> values) {
     }
 
+    /**
+     * The same for a moment only: nothing is written to options.txt. → what those keys were before, so they can be put back with
+     * another call. More keys than the launcher's own orders: vsync (true / false), fov, clouds (off / fast / fancy), entityDistance (0.5 … 5).
+     */
+    default java.util.Map<String, String> tryOptions(java.util.Map<String, String> values) {
+        return java.util.Map.of();
+    }
+
+    /**
+     * How the game's video options are set now, in the words {@link #tryOptions} takes: maxFps, vsync, renderDistance,
+     * simulationDistance, entityShadows, particles, clouds, entityDistance – those this game has. Empty: nothing can be read here.
+     */
+    default java.util.Map<String, String> videoNow() {
+        return java.util.Map.of();
+    }
+
     // Vanilla options our modules switch.
     boolean toggleSprint();
 
@@ -112,6 +128,24 @@ public interface Platform {
 
     /** Turns the player by this many degrees (the FPS test pans the camera in singleplayer). */
     void turnPlayer(float yawDelta);
+
+    /**
+     * The HUD may be kept from one frame to the next and drawn from {@link KeptMesh}es ({@link pl.hammershop.client.module.KeptHud});
+     * false = every module draws itself with every frame (pictures, tests).
+     */
+    default boolean keepsHud() {
+        return false;
+    }
+
+    /** How many pictures a second the screen shows that the game's window is on. */
+    default int screenHz() {
+        return 60;
+    }
+
+    /** The most frames a second the game draws by its own settings: the frame limit, or the screen with VSync; 0 = no limit. */
+    default int frameLimit() {
+        return 0;
+    }
 
     /** The game's window is the one in front (what the keyboard writes into). */
     default boolean windowActive() {

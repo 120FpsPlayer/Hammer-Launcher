@@ -106,6 +106,8 @@
   const FREE_EMOTES = { nod: ['Tak', 'check'], headshake: ['Nie', 'close'], shrug: ['Nie wiem', 'meh'], highfive: ['Piątka', 'hand'], teamhands: ['Ręce na środek', 'hand'] };
   /** Where the moving picture of an effect stands in the room (shares of its picture): on the ledge behind the platform. */
   const LEDGE = { x: 0.42, y: 0.49 };
+  /** … and where a boat or a horse stands: on the platform itself, beside the figure. */
+  const SHORE = { x: 0.445, y: 0.665 };
   /** The places one sees from behind: the figure turns round for them. */
   const FROM_BEHIND = ['back', 'elytra'];
   /** The places nobody sees on the figure itself: a picture of the thing stands beside it. */
@@ -464,6 +466,11 @@
       if (ITEM_SLOTS.some(([s]) => s === slot)) look.hold = look[slot] ? slot : undefined;
       // (its own elytra only while one looks at that place: it lies over the cape and the wings)
       if (slot === 'elytra' && !t) look.elytra = looks.elytra || null;
+      // (a boat or a horse is what one looks at: big wings, what is on the back and the pet would hide it or stand in its place –
+      // they make room, only here)
+      if (rideNow()) look.wings = look.back = look.pet = null;
+      // (a cape the same: from behind, the roots of big wings lie over the upper half of it)
+      if (slot === 'cape') look.wings = look.back = null;
       if (t) look.forge = { ...look.forge, [t.kind]: null };
       drawName(t?.kind === 'title' ? t : null);
       if (!figure) return drawFlat(look);
@@ -524,16 +531,18 @@
       if (beside.dataset.what !== (what?.key ?? '')) {
         beside.dataset.what = what?.key ?? '';
         beside.dataset.feet = String(what?.feet ?? 0.82);
+        beside.classList.toggle('ride', Boolean(what?.ride));
         clear(beside, what?.el());
       }
-      if (!beside.isConnected) figureBox.prepend(beside); // (behind the figure: whatever is big on the player's back stays whole)
+      // (an effect behind the figure: whatever is big on the player's back stays whole; a boat or a horse in front of it – it is what one came for)
+      if (what?.ride ? beside !== figureBox.lastElementChild : beside !== figureBox.firstElementChild) what?.ride ? figureBox.append(beside) : figureBox.prepend(beside);
       placeBeside();
     }
     /** A boat's or a horse's thing beside the figure: the one under the mouse, else what one has while its place is open. */
     function rideNow() {
       const slot = shown?.kind ?? (tab === 'extras' && !query ? place.extras : null);
       const id = RIDES.includes(slot) ? (shown ? shown.id : looks[slot]) : null;
-      return id ? { key: `${slot}/${id}`, feet: 0.8, el: () => HS.shopUi.ridePic(id) } : null;
+      return id ? { key: `${slot}/${id}`, feet: 0.8, ride: true, el: () => HS.shopUi.ridePic(id) } : null;
     }
     /** On the ledge behind the pet's place, between the figure and the panel – where there is no room for it, it is left out. */
     function placeBeside() {
@@ -541,12 +550,14 @@
       const pic = HS.figure3d.pictureBox();
       const [x, s] = [px('--fig-x'), px('--fig-s')];
       if (!pic || !(s > 0)) return void (beside.hidden = true);
-      const room = [x + 12 * s, panel.getBoundingClientRect().left - 14]; // (the room drifts a few points after the mouse, and this with it)
-      const size = Math.min(room[1] - room[0], 25 * s, 330);
+      const ride = beside.classList.contains('ride');
+      const room = [x + (ride ? 8 : 12) * s, panel.getBoundingClientRect().left - 14]; // (the room drifts a few points after the mouse, and this with it)
+      const size = Math.min(room[1] - room[0], (ride ? 32 : 25) * s, ride ? 440 : 330);
       beside.hidden = !beside.dataset.what || size < 112;
       if (beside.hidden) return;
-      const at = Math.min(room[1] - size / 2, Math.max(room[0] + size / 2, pic.x + LEDGE.x * pic.w));
-      Object.assign(beside.style, { left: `${Math.round(at - size / 2)}px`, top: `${Math.round(pic.y + LEDGE.y * pic.h - size * Number(beside.dataset.feet))}px`, width: `${Math.round(size)}px` });
+      const stands = ride ? SHORE : LEDGE;
+      const at = Math.min(room[1] - size / 2, Math.max(room[0] + size / 2, pic.x + stands.x * pic.w));
+      Object.assign(beside.style, { left: `${Math.round(at - size / 2)}px`, top: `${Math.round(pic.y + stands.y * pic.h - size * Number(beside.dataset.feet))}px`, width: `${Math.round(size)}px` });
     }
     // A tall hat with a halo over it would stand in the nickname: the figure is then a little smaller.
     let squeeze = 1;

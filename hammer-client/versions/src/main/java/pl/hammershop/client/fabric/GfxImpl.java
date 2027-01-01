@@ -252,26 +252,27 @@ final class GfxImpl implements Gfx {
         quad(texture, x, y, x + w, y + h, u / texW, v / texH, (u + uw) / texW, (v + vh) / texH, argb, argb);
     }
 
+    private net.minecraft.client.gui.render.TextureSetup setup(String texture) {
+        if (texture == null) return net.minecraft.client.gui.render.TextureSetup.noTexture();
+        if (texture.equals(GlassBlur.TEXTURE)) return GlassBlur.setup();
+        //#if MC >= 26.4
+        net.minecraft.client.renderer.texture.TextureHandle t = mc.getTextureManager().getTexture(id(texture));
+        return net.minecraft.client.gui.render.TextureSetup.singleTexture(t.textureView(), t.sampler());
+        //#elif MC >= 1.21.11
+        net.minecraft.client.renderer.texture.AbstractTexture t = mc.getTextureManager().getTexture(id(texture));
+        return net.minecraft.client.gui.render.TextureSetup.singleTexture(t.getTextureView(), t.getSampler());
+        //#else
+        return net.minecraft.client.gui.render.TextureSetup.singleTexture(mc.getTextureManager().getTexture(id(texture)).getTextureView());
+        //#endif
+    }
+
     /** What was joined goes to the game, which draws the whole frame later. */
     private void flush() {
         int corners = shapeCorners;
         if (corners == 0) return;
         shapeCorners = 0;
         String texture = shapeTexture;
-        net.minecraft.client.gui.render.TextureSetup setup;
-        if (texture == null) setup = net.minecraft.client.gui.render.TextureSetup.noTexture();
-        else if (texture.equals(GlassBlur.TEXTURE)) setup = GlassBlur.setup();
-        else {
-            //#if MC >= 26.4
-            net.minecraft.client.renderer.texture.TextureHandle t = mc.getTextureManager().getTexture(id(texture));
-            setup = net.minecraft.client.gui.render.TextureSetup.singleTexture(t.textureView(), t.sampler());
-            //#elif MC >= 1.21.11
-            net.minecraft.client.renderer.texture.AbstractTexture t = mc.getTextureManager().getTexture(id(texture));
-            setup = net.minecraft.client.gui.render.TextureSetup.singleTexture(t.getTextureView(), t.getSampler());
-            //#else
-            setup = net.minecraft.client.gui.render.TextureSetup.singleTexture(mc.getTextureManager().getTexture(id(texture)).getTextureView());
-            //#endif
-        }
+        net.minecraft.client.gui.render.TextureSetup setup = setup(texture);
         if (setup == null) return;
         int l = (int) Math.floor(left), t0 = (int) Math.floor(top);
         net.minecraft.client.gui.navigation.ScreenRectangle bounds = new net.minecraft.client.gui.navigation.ScreenRectangle(l, t0, (int) Math.ceil(right) - l, (int) Math.ceil(bottom) - t0);
@@ -286,6 +287,91 @@ final class GfxImpl implements Gfx {
         ((pl.hammershop.client.fabric.mixin.GuiGraphicsAccessor) g).getHammerState().addGuiElement(shape);
         //#else
         ((pl.hammershop.client.fabric.mixin.GuiGraphicsAccessor) g).getHammerState().submitGuiElement(shape);
+        //#endif
+    }
+
+    /** A mesh that stays for many frames is handed over as it is; the game asks it for its corners when it draws. */
+    @Override
+    public void kept(pl.hammershop.client.api.KeptMesh m) {
+        flush();
+        net.minecraft.client.gui.render.TextureSetup setup = setup(m.texture);
+        if (setup == null || m.corners == 0) return;
+        KeptShape shape = m.own instanceof KeptShape s ? s : null;
+        if (shape == null) m.own = shape = new KeptShape(m);
+        shape.setup = setup;
+        int l = Math.max(0, (int) Math.floor(m.left)), t = Math.max(0, (int) Math.floor(m.top));
+        int r = Math.min(g.guiWidth(), (int) Math.ceil(m.right)), b = Math.min(g.guiHeight(), (int) Math.ceil(m.bottom));
+        shape.clip = m.clip == null ? null : rectangle(m.clip[0], m.clip[1], m.clip[2], m.clip[3]);
+        if (m.clip != null) {
+            l = Math.max(l, m.clip[0]);
+            t = Math.max(t, m.clip[1]);
+            r = Math.min(r, m.clip[2]);
+            b = Math.min(b, m.clip[3]);
+        }
+        if (r <= l || b <= t) return;
+        if (shape.bounds == null || shape.bounds.left() != l || shape.bounds.top() != t || shape.bounds.right() != r || shape.bounds.bottom() != b) shape.bounds = rectangle(l, t, r, b);
+        //#if MC >= 26.1
+        ((pl.hammershop.client.fabric.mixin.GuiGraphicsAccessor) g).getHammerState().addGuiElement(shape);
+        //#else
+        ((pl.hammershop.client.fabric.mixin.GuiGraphicsAccessor) g).getHammerState().submitGuiElement(shape);
+        //#endif
+    }
+
+    private net.minecraft.client.gui.navigation.ScreenRectangle rectangle(int x1, int y1, int x2, int y2) {
+        x1 = Math.max(0, Math.min(x1, g.guiWidth()));
+        y1 = Math.max(0, Math.min(y1, g.guiHeight()));
+        return new net.minecraft.client.gui.navigation.ScreenRectangle(x1, y1, Math.max(0, Math.min(x2, g.guiWidth()) - x1), Math.max(0, Math.min(y2, g.guiHeight()) - y1));
+    }
+
+    private static final class KeptShape implements net.minecraft.client.renderer.state.gui.GuiElementRenderState {
+        private final pl.hammershop.client.api.KeptMesh mesh;
+        private final Bulk.Bytes bytes = new Bulk.Bytes();
+        private net.minecraft.client.gui.render.TextureSetup setup;
+        private net.minecraft.client.gui.navigation.ScreenRectangle clip, bounds;
+
+        KeptShape(pl.hammershop.client.api.KeptMesh mesh) {
+            this.mesh = mesh;
+        }
+
+        @Override
+        //#if MC >= 26.4
+        public GuiPipeline pipeline() {
+            return mesh.texture == null ? GuiPipeline.DEFAULT : GuiPipeline.TEXTURED;
+        }
+        //#elif MC >= 26.3
+        public com.mojang.renderpearl.api.pipeline.RenderPipeline pipeline() {
+            return mesh.texture == null ? RenderPipelines.GUI : RenderPipelines.GUI_TEXTURED;
+        }
+        //#else
+        public com.mojang.blaze3d.pipeline.RenderPipeline pipeline() {
+            return mesh.texture == null ? RenderPipelines.GUI : RenderPipelines.GUI_TEXTURED;
+        }
+        //#endif
+
+        @Override
+        public net.minecraft.client.gui.render.TextureSetup textureSetup() {
+            return setup;
+        }
+
+        @Override
+        public net.minecraft.client.gui.navigation.ScreenRectangle scissorArea() {
+            return clip;
+        }
+
+        @Override
+        public net.minecraft.client.gui.navigation.ScreenRectangle bounds() {
+            return bounds;
+        }
+
+        @Override
+        //#if MC >= 1.21.9
+        public void buildVertices(com.mojang.blaze3d.vertex.VertexConsumer to) {
+            Bulk.write(to, mesh, bytes, 0f);
+        }
+        //#else
+        public void buildVertices(com.mojang.blaze3d.vertex.VertexConsumer to, float z) {
+            Bulk.write(to, mesh, bytes, z);
+        }
         //#endif
     }
 
@@ -344,6 +430,34 @@ final class GfxImpl implements Gfx {
             v.setColor(argb[i]);
         }
     }
+
+    //#if MC >= 1.21.5
+    @Override
+    public void kept(pl.hammershop.client.api.KeptMesh m) {
+        if (m.corners == 0) return;
+        if (m.clip != null) clip(m.clip[0], m.clip[1], m.clip[2], m.clip[3]);
+        next(m.texture == null ? DrawOrder.FILL : m.texture);
+        com.mojang.blaze3d.vertex.VertexConsumer to = ((pl.hammershop.client.fabric.mixin.GuiGraphicsAccessor) g).getHammerSource()
+                .getBuffer(m.texture == null ? RenderType.gui() : RenderType.guiTextured(id(m.texture)));
+        org.joml.Matrix4f p = g.pose().last().pose();
+        Bulk.write(to, m, p.m00(), p.m01(), p.m10(), p.m11(), p.m30(), p.m31(), p.m32());
+        if (m.clip != null) unclip();
+    }
+    //#else
+    /** A mesh that stays for many frames lies in the graphics card's own memory; only a changed one is sent again. */
+    @Override
+    public void kept(pl.hammershop.client.api.KeptMesh m) {
+        if (m.corners == 0) return;
+        flush();
+        paint();
+        if (m.clip != null) clip(m.clip[0], m.clip[1], m.clip[2], m.clip[3]);
+        RenderType type = m.texture == null ? RenderType.gui() : RenderType.guiTextured(id(m.texture));
+        type.setupRenderState();
+        KeptBuffer.of(m).draw(g.pose().last().pose());
+        type.clearRenderState();
+        if (m.clip != null) unclip();
+    }
+    //#endif
     //#else
     @Override
     public void mesh(String texture, float[] xy, float[] uv, int[] argb, int corners) {
@@ -468,21 +582,31 @@ final class GfxImpl implements Gfx {
         //#endif
         batch = null;
         if (mesh == null) return;
-        int c = batchKind == TINTED ? batchColor : -1;
+        ready(batchKind, batchTexture, batchKind == TINTED ? batchColor : -1);
+        //#if MC >= 1.19
+        BufferUploader.drawWithShader(mesh);
+        //#else
+        BufferUploader.end(mesh);
+        //#endif
+        done(batchKind);
+    }
+
+    /** The shader, the picture, the tint and the blending for a batch of this kind. */
+    private static void ready(int kind, Identifier texture, int c) {
         //#if MC >= 1.17
-        if (batchKind != PLAIN) RenderSystem.setShaderTexture(0, batchTexture);
-        if (batchKind == TINTED) RenderSystem.setShader(GameRenderer::getPositionTexShader);
-        else if (batchKind == PLAIN) RenderSystem.setShader(GameRenderer::getPositionColorShader);
+        if (kind != PLAIN) RenderSystem.setShaderTexture(0, texture);
+        if (kind == TINTED) RenderSystem.setShader(GameRenderer::getPositionTexShader);
+        else if (kind == PLAIN) RenderSystem.setShader(GameRenderer::getPositionColorShader);
         else RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
         //#if MC < 1.19.4
-        if (batchKind == PLAIN) RenderSystem.disableTexture();
+        if (kind == PLAIN) RenderSystem.disableTexture();
         //#endif
         RenderSystem.setShaderColor(((c >> 16) & 255) / 255f, ((c >> 8) & 255) / 255f, (c & 255) / 255f, (c >>> 24) / 255f);
         //#else
         // (1.16 and older draw with the fixed-function pipeline; its alpha test would cut soft edges the same way)
-        if (batchKind == PLAIN) RenderSystem.disableTexture();
+        if (kind == PLAIN) RenderSystem.disableTexture();
         else {
-            Minecraft.getInstance().getTextureManager().bind(batchTexture);
+            Minecraft.getInstance().getTextureManager().bind(texture);
             RenderSystem.enableTexture();
         }
         RenderSystem.shadeModel(org.lwjgl.opengl.GL11.GL_SMOOTH);
@@ -491,15 +615,14 @@ final class GfxImpl implements Gfx {
         //#endif
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
-        //#if MC >= 1.19
-        BufferUploader.drawWithShader(mesh);
-        //#else
-        BufferUploader.end(mesh);
-        //#endif
+    }
+
+    /** … and the game's own state again. */
+    private static void done(int kind) {
         //#if MC >= 1.17
         RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
         //#if MC < 1.19.4
-        if (batchKind == PLAIN) RenderSystem.enableTexture();
+        if (kind == PLAIN) RenderSystem.enableTexture();
         //#endif
         //#else
         RenderSystem.color4f(1f, 1f, 1f, 1f);
@@ -507,6 +630,36 @@ final class GfxImpl implements Gfx {
         RenderSystem.enableTexture();
         RenderSystem.defaultAlphaFunc();
         //#endif
+    }
+
+    @Override
+    public boolean tintsApart() {
+        return true; // (see above: one tint for a whole picture, or a colour per corner)
+    }
+
+    @Override
+    public void kept(pl.hammershop.client.api.KeptMesh m) {
+        if (m.corners == 0) return;
+        flush();
+        if (m.clip != null) clip(m.clip[0], m.clip[1], m.clip[2], m.clip[3]);
+        int kind = m.texture == null ? PLAIN : m.tinted ? TINTED : COLORED;
+        //#if MC >= 1.17
+        // (in the graphics card's own memory; only a changed one is sent again)
+        KeptBuffer buffer = KeptBuffer.of(m);
+        ready(kind, m.texture == null ? null : id(m.texture), kind == TINTED ? m.tint : -1);
+        buffer.draw(g.pose().last().pose());
+        done(kind);
+        //#else
+        if (kind == TINTED) {
+            batchTexture = id(m.texture);
+            batchColor = m.tint;
+            open(TINTED);
+            Matrix4f p = g.pose().last().pose();
+            for (int i = 0; i < m.corners; i++) batch.vertex(p, m.xy[i * 2], m.xy[i * 2 + 1], 0).uv(m.uv[i * 2], m.uv[i * 2 + 1]).endVertex();
+        } else mesh(m.texture, m.xy, m.uv, m.argb, m.corners);
+        flush();
+        //#endif
+        if (m.clip != null) unclip();
     }
 
     @Override

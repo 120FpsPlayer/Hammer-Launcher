@@ -45,6 +45,13 @@ public final class PerfHuds {
             order = 6;
         }
 
+        /** Once for every frame of the game (the HUD is drawn less often); a gap – a loading screen – is not a frame. */
+        public void frame() {
+            long now = System.nanoTime();
+            if (last != 0 && now - last < 1_000_000_000L) frame((now - last) / 1e6f);
+            last = now;
+        }
+
         /** One frame took this long. */
         public void frame(float millis) {
             ms[next] = millis;
@@ -77,10 +84,6 @@ public final class PerfHuds {
         @Override
         protected void lines(Game g, boolean editor, List<String[]> out) {
             long now = System.nanoTime();
-            // a gap (the HUD was hidden, a loading screen) is not a frame
-            if (last != 0 && now - last < 1_000_000_000L) frame((now - last) / 1e6f);
-            last = now;
-            Perf.frame();
             if (now - computedAt > 500_000_000L) {
                 compute();
                 computedAt = now;
@@ -89,6 +92,8 @@ public final class PerfHuds {
             if (avg.on()) out.add(line(Lang.t("hud.stats_avg"), Math.round(sample ? 144 : avgFps) + " FPS"));
             if (low.on()) out.add(line(Lang.t("hud.stats_low"), Math.round(sample ? 97 : lowFps) + " FPS"));
             if (frame.on()) out.add(line(Lang.t("hud.stats_frame"), Fmt.num(sample ? 6.9 : frameMs, 1) + " ms"));
+            var guard = pl.hammershop.client.module.Modules.fpsGuard;
+            if (guard != null && guard.steps() > 0) out.add(line(Lang.t("hud.stats_guard"), Lang.t("hud.stats_guard_step", guard.steps(), pl.hammershop.client.core.FpsGuard.STEPS)));
             if (hidden.on()) {
                 int e = sample ? 12 : Perf.hiddenEntities();
                 int b = sample ? 3 : Perf.hiddenBlocks();

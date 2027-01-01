@@ -20,7 +20,7 @@ public final class FpsGraph extends HudModule {
     private int count;
     private int next;
     private long started;
-    private int frames;
+    private long from;
 
     public FpsGraph() {
         super("fpsgraph", "graph", false, Anchor.BOTTOM_LEFT);
@@ -42,15 +42,15 @@ public final class FpsGraph extends HudModule {
     protected void draw(HudCanvas c) {
         long now = System.nanoTime();
         // Not drawn for a while (the module or the whole HUD was off): the gap is not a frame.
+        long frames = pl.hammershop.client.Hammer.stats().frames; // (counted by the game's own loop: the HUD is drawn less often)
         if (started == 0 || now - started > 2_000_000_000L) {
             started = now;
-            frames = 0;
+            from = frames;
         }
-        frames++;
         if (now - started >= STEP) {
-            add(frames * 1e9f / (now - started));
+            add((frames - from) * 1e9f / (now - started));
             started = now;
-            frames = 0;
+            from = frames;
         }
         if (count == 0 && c.editor) for (int i = 0; i < SAMPLES; i++) add(200 + 40 * (float) Math.sin(i * 0.45) - (i % 13 == 7 ? 110 : 0));
 

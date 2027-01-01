@@ -30,7 +30,13 @@ public final class Benchmark {
     private static final int SECONDS = seconds(System.getProperty("hammerclient.benchmark"));
     private static final boolean QUIT = Boolean.parseBoolean(System.getProperty("hammerclient.benchmark.quit", "false"));
     /** Time for the chunks around the player to load before measuring starts. */
-    private static final float WARMUP = 6f;
+    private static final float WARMUP = number("hammerclient.benchmark.warmup", 6f);
+    /** Several settings taking turns in this one game ({@link BenchPlan}); null for the ordinary test. */
+    private static final BenchPlan PLAN = BenchPlan.parse(System.getProperty("hammerclient.benchmark.plan"), number("hammerclient.benchmark.slice", 3f),
+            number("hammerclient.benchmark.settle", 0.6f), (int) number("hammerclient.benchmark.rounds", 4f));
+    /** Frames longer than this (ms) are written to the log one by one, for whoever looks for what makes them long. */
+    private static final float SLOW = number("hammerclient.benchmark.slow", Float.MAX_VALUE);
+    private static final boolean STILL = Boolean.parseBoolean(System.getProperty("hammerclient.benchmark.still", "false"));
     /** How long the test waits for the game to come to the front, all pauses together. */
     static final float WAIT = 45f;
     /** Frames right after it came back do not count: the first ones still belong to the slow game. */
@@ -59,17 +65,32 @@ public final class Benchmark {
         }
     }
 
-    /** A test was asked for and has not finished yet. */
-    public static boolean running() {
-        return SECONDS > 0 && !done;
+    private static float number(String property, float usual) {
+        try {
+            return Float.parseFloat(System.getProperty(property, String.valueOf(usual)));
+        } catch (NumberFormatException e) {
+            return usual;
+        }
     }
 
-    /** Every HUD frame while in a world. */
-    public static void frame(Draw d, Platform p) {
+    /** A test was asked for and has not finished yet. */
+    public static boolean running() {
+        return Tuner.running() || SECONDS > 0 && !done;
+    }
+
+    private static String shown;
+    private static float progress;
+
+    /**
+     * Every frame of the game while in a world – once for each picture on the screen, wherever the HUD is drawn: a mod that draws
+     * the HUD less often than the world (Gnetum, 60 times a second) made the test show 58 FPS in a game that ran at 500.
+     */
+    public static void frame(Platform p) {
         if (SECONDS <= 0) return;
         long now = System.nanoTime();
         if (done) {
-            if (result != null && now - resultAt < 9_000_000_000L) banner(d, result, 1f);
+            shown = result != null && now - resultAt < 9_000_000_000L ? result : null;
+            progress = 1f;
             return;
         }
         if (worldSince == 0) {
@@ -82,12 +103,12 @@ public final class Benchmark {
         last = now;
         float inWorld = (now - worldSince) / 1e9f;
         if (inWorld < WARMUP) {
-            banner(d, Lang.t("benchmark.warmup"), inWorld / WARMUP);
+            say(Lang.t("benchmark.warmup"), inWorld / WARMUP);
             return;
         }
         if (!FRONT.counts(p.windowActive(), now, dt)) {
             if (startedAt != 0) startedAt += (long) (dt * 1e9f); // (the clock of the test stands still meanwhile)
-            banner(d, Lang.t(FRONT.away ? "benchmark.behind" : "benchmark.warmup"), FRONT.away ? 1f - FRONT.waited / WAIT : 1f);
+            say(Lang.t(FRONT.away ? "benchmark.behind" : "benchmark.warmup"), FRONT.away ? 1f - FRONT.waited / WAIT : 1f);
             return;
         }
         if (startedAt == 0) {
@@ -97,12 +118,44 @@ public final class Benchmark {
         if (dt > 0) {
             if (count == times.length) times = Arrays.copyOf(times, count * 2);
             times[count++] = dt;
+            if (dt * 1000f > SLOW) {
+                java.time.Instant t = java.time.Instant.now();
+                Log.info("Test FPS: wolna klatka " + Math.round(dt * 10_000f) / 10f + " ms, koniec " + t.getEpochSecond() + "." + String.format("%06d", t.getNano() / 1000));
+            }
         }
-        if (p.game().singleplayer()) p.turnPlayer(dt * 360f / SECONDS);
+        if (p.game().singleplayer() && !STILL) p.turnPlayer(dt * 360f / (PLAN != null ? 12 : SECONDS));
         float elapsed = (now - startedAt) / 1e9f;
-        banner(d, Lang.t("benchmark.running", (int) Math.ceil(Math.max(0, SECONDS - elapsed))), elapsed / SECONDS);
+        if (PLAN != null) {
+            say(Lang.t("benchmark.running", (int) Math.ceil(Math.max(0, PLAN.seconds() - elapsed))), elapsed / PLAN.seconds());
+            if (PLAN.frame(p, dt)) {
+                for (String line : PLAN.lines()) Log.info("Test FPS – " + line);
+                finish(p, elapsed);
+            }
+            return;
+        }
+        say(Lang.t("benchmark.running", (int) Math.ceil(Math.max(0, SECONDS - elapsed))), elapsed / SECONDS);
         if (elapsed >= SECONDS) finish(p, elapsed);
     }
+
+    private static void say(String text, float share) {
+        shown = text;
+        progress = share;
+    }
+
+    /** With the HUD: how far the test is, then its result for a few seconds. */
+    public static void render(Draw d) {
+        if (Tuner.running()) {
+            float[] at = Tuner.progress();
+            banner(d, Lang.t("tuner.running", (int) Math.ceil(at[1])), at[0]);
+            return;
+        }
+        if (SECONDS <= 0) return;
+        if (startedAt != 0 && !done) huds++;
+        if (shown != null) banner(d, shown, progress);
+    }
+
+    /** How many times the HUD was drawn while the frames were counted. */
+    private static int huds;
 
     /** Is the game in front, so that this frame counts? */
     static final class Front {
@@ -147,6 +200,7 @@ public final class Benchmark {
         done = true;
         p.testing(false);
         double[] s = summary(times, count);
+        if (elapsed > 0) Log.info("Test FPS: HUD rysowany " + Math.round(huds / elapsed) + " razy na sekundę");
         JsonObject o = new JsonObject();
         o.addProperty("version", Hammer.version());
         o.addProperty("mc", p.minecraftVersion());
@@ -173,7 +227,29 @@ public final class Benchmark {
         if (QUIT) p.quit();
     }
 
+    private static final pl.hammershop.client.ui.Sketch SKETCH = new pl.hammershop.client.ui.Sketch();
+    private static final pl.hammershop.client.ui.SketchBook BOOK = new pl.hammershop.client.ui.SketchBook();
+    private static String painted;
+    private static long paintedAt;
+
+    /** Drawn anew four times a second only: the line that says how fast the game is must not make it slower. */
     private static void banner(Draw d, String text, float progress) {
+        if (!Hammer.platform().keepsHud()) {
+            paint(d, text, progress);
+            return;
+        }
+        long now = System.nanoTime();
+        String as = text + d.g.width() + "x" + d.g.height() + "@" + d.g.guiScale() + d.g.glass();
+        if (!as.equals(painted) || now - paintedAt > 250_000_000L) {
+            painted = as;
+            paintedAt = now;
+            paint(new Draw(SKETCH.begin(d.g)), text, progress);
+            BOOK.compose(java.util.List.of(SKETCH));
+        }
+        BOOK.draw(d.g);
+    }
+
+    private static void paint(Draw d, String text, float progress) {
         float s = Ui.uiScale(d.g);
         d.push();
         d.scale(s);

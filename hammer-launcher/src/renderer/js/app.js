@@ -457,7 +457,8 @@
   /* ── play / stop ── */
   /**
    * `server` ("host:port") joins that server, `world` (a folder in saves/) opens that world, `join` the launcher's own server.
-   * `benchmark` ({ seconds }) makes this start an FPS test in `world`: the game measures and closes by itself.
+   * `benchmark` ({ seconds }) makes this start an FPS test in `world`: the game measures and closes by itself; { tune: goal } –
+   * „Dostrój do mojego komputera”: it tries its settings there (views/tuning.js).
    */
   async function play(instanceId, { join = false, server = null, world = null, worldName = null, benchmark = null } = {}) {
     if (!state.account) {
@@ -487,9 +488,10 @@
         state.benchmarks.delete(instanceId);
         return;
       }
-      const res = benchmark ? await api.benchmark.start(instanceId, { world, worldName, seconds: benchmark.seconds }) : await api.game.launch(instanceId, { join, server, world });
+      const res = benchmark ? await api.benchmark.start(instanceId, { world, worldName, seconds: benchmark.seconds, tune: benchmark.tune }) : await api.game.launch(instanceId, { join, server, world });
       if (state.running.get(instanceId) === 'preparing') state.running.set(instanceId, 'starting');
-      if (benchmark) toast('info', `Uruchamiam test FPS (${benchmark.seconds} s). Nie zamykaj gry – po pomiarze zamknie się sama.`, 7000);
+      if (benchmark?.tune != null) toast('info', 'Uruchamiam grę i dostrajam ją do tego komputera. Nie ruszaj jej – po około dwóch minutach zamknie się sama.', 9000);
+      else if (benchmark) toast('info', `Uruchamiam test FPS (${benchmark.seconds} s). Nie zamykaj gry – po pomiarze zamknie się sama.`, 7000);
       else if (res?.memoryMb) toast('ok', `${server ? `Uruchamiam grę i łączę z ${server}` : 'Uruchamiam grę'} (${HS.fmt.mb(res.memoryMb)} RAM).`, 3000);
       // Minecraft older than 1.20 cannot open a world from the launcher.
       if (world && res && res.worldOpened === false) toast('info', `Ta wersja Minecrafta nie otwiera świata sama – wybierz „${worldName ?? world}” w grze: Tryb jednoosobowy.`, 9000);
@@ -568,6 +570,14 @@
   /* ── Test FPS: the game of a test closed – the result (or why there is none) goes to the card in Optymalizacja ── */
   api.on('benchmark:done', (res) => {
     state.benchmarks.delete(res.instanceId);
+    // „Dostrój do mojego komputera”: its result is a window of its own (views/tuning.js)
+    if (res.tuning || res.tuned) {
+      bus.emit('game');
+      bus.emit('tuned', res);
+      const i = state.instances.find((x) => x.id === res.instanceId);
+      if (i) HS.tuneUi.done(i, res);
+      return;
+    }
     state.benchResults.set(res.instanceId, res);
     bus.emit('benchmark', res);
     bus.emit('game');

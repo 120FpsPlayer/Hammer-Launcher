@@ -297,8 +297,8 @@ class PreviewTest {
         }
         // 101 + 9 effects and moods + the 13 of the „Wydajność” tab and the new HUDs + Graffiti and „Wejście z efektem” + „Tytuły nad nickiem”
         // + „Co teraz gra” and „Tekst piosenki” + „Wiadomości znajomych” + „Kuźnia stylów” + „Chód i poza” + „Licznik TNT”
-        // + „Pingi” + „Nasycenie kolorów” + „Klipy” + „Powtórki”, „Hologram budowli”, „Miarka”, „Pomocnik kowadła” and „Znajomi na kolorowo”
-        assertEquals(123 + 2 + 1 + 2 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 5, Modules.ALL.size());
+        // + „Pingi” + „Nasycenie kolorów” + „Klipy” + „Powtórki”, „Hologram budowli”, „Miarka”, „Pomocnik kowadła” and „Znajomi na kolorowo” + „Strażnik FPS”
+        assertEquals(123 + 2 + 1 + 2 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 5 + 1, Modules.ALL.size());
     }
 
     @Test

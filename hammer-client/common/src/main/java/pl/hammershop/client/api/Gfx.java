@@ -58,6 +58,35 @@ public interface Gfx {
     void mesh(String texture, float[] xy, float[] uv, int[] argb, int corners);
 
     /**
+     * A finished mesh, drawn as it is – no transform of this moment applies, its own clip does. Nothing else may lie between two
+     * calls that the order of drawing would not put there anyway: it is drawn now, over everything before it.
+     */
+    default void kept(KeptMesh m) {
+        if (m.clip != null) clip(m.clip[0], m.clip[1], m.clip[2], m.clip[3]);
+        mesh(m.texture, m.xy, m.uv, m.argb, m.corners);
+        if (m.clip != null) unclip();
+    }
+
+    /**
+     * true: pictures in one tint are drawn in another way than quads with a colour per corner here (the shader for those drops what
+     * is nearly clear up to 1.21.1), so the two must not be joined into one {@link KeptMesh}.
+     */
+    default boolean tintsApart() {
+        return false;
+    }
+
+    /**
+     * For {@link pl.hammershop.client.ui.Sketch}, which puts a whole HUD into a few draws: a plate of glass begins here (its
+     * rectangle in the current space), then {@link #layer} says what each part of it is. Drawing straight away needs neither.
+     */
+    default void plate(float x0, float y0, float x1, float y1) {
+    }
+
+    /** 0 the plate's shadow, 1 the blurred picture in it, 2 its film and rim, 3 whatever stands on it (the usual state). */
+    default void layer(int layer) {
+    }
+
+    /**
      * The blurred picture of what lies behind our glass, as a texture for {@link #mesh} that covers the whole screen –
      * u to the right, v downwards when {@link #glassFlipped} is false. null when there is none (this game version cannot
      * make one, it failed, or this is the first frame): glass is then only tinted.
