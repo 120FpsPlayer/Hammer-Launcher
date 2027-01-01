@@ -35,10 +35,10 @@ function fakeRegistry(start = {}) {
 }
 
 function fakePs(start = {}) {
-  const s = { nic: [{ key: '*EEE', value: '1' }, { key: 'EnableGreenEthernet', value: '1' }, { key: 'ULPMode', value: '0' }], qos: [], live: [], dns: {}, other: {}, defender: { low: false, load: 50, full: true }, cap: { there: false, bps: 0, games: 0 }, plan: 2, ...start };
+  const s = { nic: [{ key: '*EEE', value: '1' }, { key: 'EnableGreenEthernet', value: '1' }, { key: 'ULPMode', value: '0' }], qos: [], live: [], dns: {}, other: {}, defender: { low: false, load: 50, full: true }, cap: { there: false, bps: 0, games: [] }, plan: 2, ...start };
   const ps = async (name, input) => {
     if (name === 'cap') {
-      if (input.do !== 'read') s.cap = input.do === 'set' ? { there: true, bps: input.bps, games: input.exes.length } : { there: false, bps: 0, games: 0 };
+      if (input.do !== 'read') s.cap = input.do === 'set' ? { there: true, bps: input.bps, games: [...input.exes] } : { there: false, bps: 0, games: [] };
       return { ...s.cap };
     }
     if (name === 'plan') {

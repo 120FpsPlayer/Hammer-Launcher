@@ -110,7 +110,7 @@ module.exports = (data) => {
       return only ? { calm: { ms: 12 }, up } : { calm: { ms: 12 }, full: { ms: 74 }, more: 62, mbps: 284, grade: 'C', up };
     },
     checked: ({ id }) => copy((s.findings = s.findings.filter((f) => f.id !== id))),
-    cap: () => ({ mbps: own.cap ?? null }),
+    cap: () => ({ mbps: own.cap ?? null, missing: 0 }),
     capSet: ({ mbps }) => ({ mbps: (own.cap = mbps === null ? null : Math.round(mbps * 9) / 10) }),
     dnsTest: async () => (await wait(200), [{ id: 'cloudflare', name: 'Cloudflare', servers: ['1.1.1.1'], note: 'Szybki, nie zapisuje historii', ms: 11 }, { id: 'google', name: 'Google', servers: ['8.8.8.8'], note: 'Szybki i niezawodny', ms: 15 }, { id: 'current', name: 'Twój obecny', servers: ['192.168.1.1'], note: 'Od dostawcy lub routera', ms: 29 }, { id: 'quad9', name: 'Quad9', servers: ['9.9.9.9'], note: 'Blokuje znane strony z wirusami', ms: 33 }]),
     dnsSet: ({ id }) => ((s.facts.nic.dns = [id === 'cloudflare' ? '1.1.1.1' : '192.168.1.1']), (s.facts.nic.dnsFixed = s.facts.nic.dnsOurs = id !== null), { facts: copy(s.facts) }),

@@ -254,9 +254,10 @@ const part = async (name, fn) => {
     const want = Math.min(40, Math.max(2, before.up.mbps / 3)); // (far under what the line can do, so the limit must be seen)
     const c = await app.api.capSet({ mbps: want / 0.9 });
     const there = await sys.ps('cap', { do: 'read' });
-    ok('zasada zapisana', there.there && there.games >= 1, JSON.stringify({ want, c, there }));
+    ok('zasada zapisana, gry i rozmowy osobno', there.there && ['zolty-woz.exe', 'discord.exe', 'curl.exe'].every((e) => there.games.includes(e)) && c.missing === 0, JSON.stringify({ want, c, there }));
     await sleep(3000);
     const after = await net.load(() => {}, { only: 'up' });
+    ok('gra z osobną zasadą nie czeka w kolejce', after.up.full.ms < after.calm.ms + 30, `spokojnie ${after.calm.ms} ms, przy wysyłaniu do limitu ${after.up.full.ms} ms`);
     ok('komputer wysyła nie więcej niż limit', after.up.mbps < want * 1.35 && after.up.mbps > want * 0.3, `${before.up.mbps} → ${after.up.mbps} Mb/s (limit ${want})  ${JSON.stringify(up(after))}`);
     await app.api.capSet({ mbps: null });
     ok('zasada zdjęta', !(await sys.ps('cap', { do: 'read' })).there);

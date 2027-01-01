@@ -26,7 +26,7 @@ const { createCalm } = require('./calm');
 const { createGameConfig } = require('./gameconfig');
 const { createMeasure } = require('./fpstest');
 const { brakes } = require('./brakes');
-const { weak } = require('./tweaks');
+const { weak, firstOnLine } = require('./tweaks');
 const { createAccess } = require('./access');
 
 const DEFAULTS = { session: true, power: true, priority: true, calm: true, wifi: true, closeApps: [], tray: true, trayTold: false, login: false, sounds: true, motion: true, welcome: false, own: [], hidden: [], servers: {}, checked: [], last: null };
@@ -158,8 +158,12 @@ function createApp({ dir, emit = () => {}, battery, exe = process.execPath, args
     dnsOurs();
     return facts;
   }
-  /** The limit for sending that we set: { mbps } or { mbps: null }. */
-  const capNow = () => ({ mbps: engine.history().ours.some((t) => t.id === 'upcap') ? settings.cap ?? null : null });
+  /** The limit for sending that we set: { mbps (null = none), missing: games found since, which have no rule of their own yet }. */
+  async function capNow() {
+    if (!engine.history().ours.some((t) => t.id === 'upcap')) return { mbps: null, missing: 0 };
+    const have = [(await ps('cap', { do: 'read' }).catch(() => null))?.games ?? []].flat();
+    return { mbps: settings.cap ?? null, missing: have.length ? firstOnLine(facts).filter((e) => !have.includes(e)).length : 0 };
+  }
   const dnsOurs = () => facts.nic && (facts.nic.dnsOurs = engine.history().ours.some((t) => t.id === 'dns'));
 
   /** Games whose graphics we have set. */

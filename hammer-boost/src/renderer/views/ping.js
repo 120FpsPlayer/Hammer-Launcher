@@ -74,9 +74,13 @@ HB.pages.ping = (root, input) => {
   const room = el('div');
   /** The limit for sending: on, off, and what it did. was: the measurement from before it. */
   async function drawRoom(was = null, now = null) {
-    const { mbps } = await call('cap');
+    const { mbps, missing } = await call('cap');
     clear(room, was && now && el('div.vs.small', el('div', el('div.huge', num(was.full.ms), el('small', 'ms')), el('p', 'Ping przy wysyłaniu, przed')), el(`div.plus${now.full.ms > was.full.ms ? '.down' : ''}`, `${now.full.ms > was.full.ms ? '+' : '−'}${num(Math.abs(Math.round(was.full.ms - now.full.ms)))} ms`), el('div', el('div.huge', num(now.full.ms), el('small', 'ms')), el('p', 'Po'))),
-      mbps && el('div.row', el('div', el('b', 'Miejsce na łączu dla gry: włączone'), el('p', `Ten komputer wysyła najwyżej ${num(mbps)} Mb/s, a gry mają osobną zasadę. Przy wymianie internetu zmierz jeszcze raz.`)), HB.button('.sm.quiet', 'Wyłącz', async () => {
+      mbps && el('div.row', el('div', el('b', 'Miejsce na łączu dla gry: włączone'), el('p', `Ten komputer wysyła najwyżej ${num(mbps)} Mb/s, a gry, Discord i TeamSpeak idą przed resztą. Po zmianie internetu zmierz jeszcze raz.`)), missing > 0 && HB.button('.sm', `Dodaj nowe gry (${missing})`, async () => {
+        await call('capSet', { mbps: mbps / 0.9 });
+        HB.sound('done');
+        drawRoom();
+      }), HB.button('.sm.quiet', 'Wyłącz', async () => {
         await call('capSet', { mbps: null });
         HB.toast('Limit zdjęty', 'Wysyłanie znów leci pełną parą.', 'good');
         drawRoom();
@@ -87,7 +91,7 @@ HB.pages.ping = (root, input) => {
     const r = await measured(full);
     const bad = (x) => x && ['C', 'D', 'F'].includes(x.grade);
     clear(full, el('div.grades', grade(r, r.calm, DOWN, 'Pobieranie', 'przy pobieraniu'), r.up && grade(r.up, r.calm, UP, 'Wysyłanie', 'przy wysyłaniu')),
-      r.up && r.up.mbps && !['A+', 'A'].includes(r.up.grade) && el('div.verdict', el('b', 'To naprawimy od razu'), el('p', 'Zostawimy grze 10% łącza: wszystko inne na tym komputerze będzie wysyłać odrobinę wolniej, a ping przestanie skakać. W pomiarze z sieci ping spadł tak ze 160 do 24 ms.'), el('div.acts', HB.button('.hot', 'Zostaw miejsce dla gry', async () => {
+      r.up && r.up.mbps && !['A+', 'A'].includes(r.up.grade) && el('div.verdict', el('b', 'To naprawimy od razu'), el('p', 'Zostawimy grze 10% łącza, a gry i rozmowy pójdą przed resztą. Gdy coś się wysyła, wolniejsze będą strony w przeglądarce, nie mecz. W pomiarze z sieci ping spadł tak ze 160 do 24 ms.'), el('div.acts', HB.button('.hot', 'Zostaw miejsce dla gry', async () => {
         await call('capSet', { mbps: r.up.mbps });
         const again = await measured(full, { only: 'up' });
         clear(full, el('div.grades', grade(again.up, again.calm, UP, 'Wysyłanie po zmianie', 'przy wysyłaniu')));

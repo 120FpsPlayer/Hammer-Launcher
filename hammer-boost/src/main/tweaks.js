@@ -34,6 +34,9 @@ const ACCESS = 'HKCU\\Control Panel\\Accessibility';
 const GUID = /^\{[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}\}$/i;
 
 const WIN11 = 22000;
+/** Who goes before everybody else when this computer sends: the games, Minecraft's Java, what one talks with – and Windows' curl, with which Ping looks how a game fares. */
+const TALK = ['discord.exe', 'discordptb.exe', 'discordcanary.exe', 'ts3client_win64.exe', 'teamspeak.exe', 'mumble.exe', 'zoom.exe', 'ms-teams.exe', 'javaw.exe', 'java.exe', 'curl.exe'];
+const firstOnLine = (f) => [...new Set([...gameExes(f), ...TALK])];
 const gameExes = (f) => [...new Set((f.gameExes ?? []).map((e) => e.split('\\').pop().toLowerCase()))].filter((e) => EXE.test(e)).slice(0, 60);
 const weak = (f) => Boolean(f && ((f.ramGb && f.ramGb <= 8.5) || f.onlyIntegrated));
 
@@ -219,9 +222,9 @@ const TWEAKS = [
   {
     id: 'upcap', cat: 'net', level: 'adv', scope: 'machine', gain: 'big', restart: 'none', hidden: true,
     title: 'Miejsce na łączu dla gry',
-    what: 'Wszystko, co ten komputer wysyła, dostaje razem najwyżej 90% łącza, a gry mają osobną zasadę. Dzięki temu ping nie rośnie, gdy w tle idzie kopia, film albo stream.',
+    what: 'Wszystko, co ten komputer wysyła, dostaje razem najwyżej 90% łącza, a gry i rozmowy idą przed resztą. Dzięki temu ping nie rośnie, gdy w tle idzie kopia, film albo stream.',
     fits: (f) => (f.cap ? true : 'Zmierzysz i włączysz to w zakładce Ping.'),
-    ops: (f) => (f.cap ? [{ k: 'cap', bps: f.cap, exes: gameExes(f) }] : []),
+    ops: (f) => (f.cap ? [{ k: 'cap', bps: f.cap, exes: firstOnLine(f) }] : []),
   },
 ];
 
@@ -233,4 +236,4 @@ const fits = (t, facts) => (t.fits ? t.fits(facts) : true);
 /** Part of BOOST on this computer? */
 const advised = (t, facts) => fits(t, facts) === true && (t.advised ? Boolean(t.advised(facts)) : t.level === 'base');
 
-module.exports = { TWEAKS, byId, fits, advised, weak, GUID, EXE, GPUPREF, WIN11 };
+module.exports = { TWEAKS, firstOnLine, byId, fits, advised, weak, GUID, EXE, GPUPREF, WIN11 };

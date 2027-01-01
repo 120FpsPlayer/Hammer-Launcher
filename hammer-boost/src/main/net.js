@@ -271,23 +271,35 @@ function createNet({ exec = run, fetchFn = (...a) => fetch(...a), connect = conn
     return { bytes: () => bytes, began: () => began, stop: async () => ((over = true), [...open].forEach((r) => r.destroy()), jobs.catch(() => null)) };
   }
   const rate = (f) => (f.began() ? round((f.bytes() * 8) / ((performance.now() - f.began()) / 1000) / 1e6) : null);
-  async function quiet(onStep) {
+  /**
+   * How a game fares while this very program fills the line: asked by another program (Windows' own curl), because the limit for sending counts per program –
+   * games and curl have a rule of their own, this one has not. Where there is no curl, this program asks itself.
+   */
+  async function prober() {
+    const curl = async () => {
+      const r = await exec('curl.exe', ['-4', '-s', '-o', 'NUL', '--connect-timeout', '2.5', '--max-time', '4', '-w', '%{time_connect}', `http://${NEAR}/`], { timeout: 6000 });
+      const t = Number(String(r.out).trim().replace(',', '.'));
+      return t > 0 ? t * 1000 : null;
+    };
+    return win && (await curl()) !== null ? curl : () => connect(NEAR, 443, 2500);
+  }
+  async function quiet(onStep, ask) {
     const calm = [];
     for (let i = 0; i < 12; i += 1) {
-      calm.push(await connect(NEAR, 443));
+      calm.push(await ask());
       onStep({ phase: 'calm', ms: round(calm.at(-1)), i });
       await sleep(130);
     }
     return sum(calm);
   }
   /** Ping while the line is full in one direction. → { full, more, mbps, grade } or null when nothing could be sent. */
-  async function under(fill, phase, calm, onStep, ms) {
+  async function under(fill, phase, calm, onStep, ms, ask) {
     const f = fill();
     const full = [];
     const t0 = performance.now();
     await sleep(Math.min(1500, ms / 5));
     while (performance.now() - t0 < ms) {
-      full.push(await connect(NEAR, 443, 2500));
+      full.push(await ask());
       onStep({ phase, ms: round(full.at(-1)), mbps: rate(f), i: full.length });
       await sleep(160);
     }
@@ -301,12 +313,13 @@ function createNet({ exec = run, fetchFn = (...a) => fetch(...a), connect = conn
   }
   /** The line full both ways, one after the other. only: 'up' – just sending, for „and now?” after the limit was set. */
   async function load(onStep = () => {}, { only = null } = {}) {
-    const calm = await quiet(onStep);
+    const ask = await prober();
+    const calm = await quiet(onStep, ask);
     if (calm.ms === null) throw new Error('Internet nie odpowiada.');
-    const down = only === 'up' ? null : await under(fillDown, 'full', calm, onStep, loadMs);
+    const down = only === 'up' ? null : await under(fillDown, 'full', calm, onStep, loadMs, ask);
     if (!only && !down) throw new Error('Nie udało się pobrać pliku do testu. Sprawdź internet i spróbuj ponownie.');
     if (!only) await sleep(loadMs / 6);
-    const up = await under(fillUp, 'up', calm, onStep, loadMs);
+    const up = await under(fillUp, 'up', calm, onStep, loadMs, ask);
     if (only && !up) throw new Error('Nie udało się nic wysłać. Sprawdź internet i spróbuj ponownie.');
     return { calm, ...(down ?? {}), up };
   }
