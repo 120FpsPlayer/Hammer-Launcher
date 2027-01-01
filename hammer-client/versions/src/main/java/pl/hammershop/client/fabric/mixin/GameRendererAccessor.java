@@ -10,4 +10,8 @@ public interface GameRendererAccessor {
     @Accessor("resourcePool")
     com.mojang.blaze3d.resource.CrossFrameResourcePool hammer$resourcePool();
     //#endif
+    //#if MC >= 26.3
+    @Accessor("hud3DTarget")
+    com.mojang.blaze3d.pipeline.RenderTarget hammer$hud3DTarget();
+    //#endif
 }

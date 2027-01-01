@@ -21,14 +21,22 @@ function line(s) {
   return `**${truncate(s.name, 40)}** — \`${s.address}\`\n${truncate(s.description, 120)}${more ? `\n-# ${more}` : ''}`;
 }
 
-function listEmbed(guildId) {
+/** A card of Discord holds about this many of them with their descriptions – the rest is on the next page. */
+const ON_A_PAGE = 15;
+
+function listEmbed(guildId, wanted = 1) {
   const servers = featured.list(guildId);
+  const pages = Math.max(1, Math.ceil(servers.length / ON_A_PAGE));
+  const page = Math.min(Math.max(1, wanted), pages);
+  const shown = servers.slice((page - 1) * ON_A_PAGE, page * ON_A_PAGE);
   // The servers take turns at the top of the launcher's list (featured.bump) – who is there now, and until when.
   const top = featured.bump(guildId);
   const head = top ? `⬆️ Teraz na górze w launcherze: **${truncate(top.server.name, 40)}** – do <t:${Math.floor(top.next / 1000)}:t>. Kolejność zmienia się sama ${featured.BUMP_EVERY}.\n\n` : '';
-  return embed(COLORS.brand)
+  const card = embed(COLORS.brand)
     .setTitle(`🌍 Polecane serwery (${servers.length}/${featured.MAX_SERVERS})`)
-    .setDescription(truncate(servers.length ? head + servers.map(line).join('\n\n') : `Lista jest pusta – dodaj pierwszy serwer przez \`${slash('featured add')}\`.`, 4000));
+    .setDescription(truncate(servers.length ? head + shown.map(line).join('\n\n') : `Lista jest pusta – dodaj pierwszy serwer przez \`${slash('featured add')}\`.`, 4000));
+  if (pages > 1) card.setFooter({ text: `Strona ${page} z ${pages} – inną wybierzesz w polu „strona” tej komendy` });
+  return card;
 }
 
 function detailFields(s) {
@@ -66,7 +74,7 @@ module.exports = {
         .setDescription('Remove a server from the featured list')
         .addStringOption((o) => o.setName('server').setDescription('The server').setRequired(true).setAutocomplete(true)),
     )
-    .addSubcommand((s) => s.setName('list').setDescription('The featured servers')),
+    .addSubcommand((s) => s.setName('list').setDescription('The featured servers').addIntegerOption((o) => o.setName('page').setDescription('Page of the list (15 servers each)').setMinValue(1).setMaxValue(Math.ceil(featured.MAX_SERVERS / ON_A_PAGE)))),
 
   autocomplete(interaction) {
     if (!isShopManager(interaction.member)) return interaction.respond([]);
@@ -86,7 +94,7 @@ module.exports = {
     const sub = o.getSubcommand();
     const guild = interaction.guild;
 
-    if (sub === 'list') return reply(interaction, { embeds: [listEmbed(guild.id)] });
+    if (sub === 'list') return reply(interaction, { embeds: [listEmbed(guild.id, o.getInteger('page') ?? 1)] });
 
     if (sub === 'add') {
       const server = featured.add(guild.id, {

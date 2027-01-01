@@ -32,7 +32,7 @@ const TURN_MAX = 24 * 60 * 60 * 1000; // a turn at the top longer than a day is 
 const AFTER_BUMP = 5 * 1000; // the list is asked again this long after the next bump…
 const SPREAD = 25 * 1000; // …plus up to this much, so the launchers do not all ask in the same second
 const SOONEST = 30 * 1000; // and never more often than this (a clock a little ahead of the website's)
-const MAX_SERVERS = 25;
+const MAX_SERVERS = 100; // the website's own limit (hammershop-bot src/features/featured.js)
 const MAX_TAGS = 6;
 const LIMITS = { name: 40, description: 200, tag: 20 };
 
@@ -68,7 +68,7 @@ function cleanServer(raw, index = 0) {
   };
 }
 
-/** The whole answer, checked: at most 25 servers, each address and each id once. */
+/** The whole answer, checked: at most MAX_SERVERS, each address and each id once. */
 function cleanList(servers) {
   const out = [];
   const addresses = new Set();

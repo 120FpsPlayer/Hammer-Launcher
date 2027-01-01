@@ -28,7 +28,7 @@ const db = require('../lib/db');
 const { UserError } = require('../lib/utils');
 
 const LOADERS = ['fabric', 'quilt', 'forge', 'neoforge', 'vanilla'];
-const MAX_SERVERS = 25;
+const MAX_SERVERS = 100; // (the owner, 1 January – it was 25; the launcher's own limit is the same, launcher-contracts.test.js)
 const MAX_TAGS = 6;
 const LIMITS = { name: 40, description: 200, tag: 20, icon: 300, pack: 200 };
 const LABEL = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;

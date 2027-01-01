@@ -42,8 +42,9 @@
 
   // Each preset in one plain sentence.
   const JVM = [
-    { value: 'recommended', icon: 'gauge', title: 'Zalecane (G1GC)', text: 'Dostrojone sprzątanie pamięci – krótkie przerwy, czyli gra bez przycięć. Najlepszy wybór dla większości.' },
-    { value: 'zgc', icon: 'bolt', title: 'ZGC', text: 'Sprząta pamięć w tle, prawie bez przerw – dla mocnych PC (16 GB+, 6+ wątków) i dużych paczek modów.' },
+    { value: 'recommended', icon: 'gauge', title: 'Zalecane', text: 'Launcher sam wybiera sposób sprzątania pamięci pod Twój komputer i wersję gry. Najlepszy wybór dla każdego.' },
+    { value: 'zgc', icon: 'bolt', title: 'ZGC', text: 'Sprząta pamięć w tle, a gra rysuje dalej – bez przycięć przy locie i wczytywaniu terenu. Od 6 wątków procesora.' },
+    { value: 'g1', icon: 'clock', title: 'G1GC', text: 'Sprząta pamięć w krótkich przerwach. Lżejszy dla słabszego procesora i małej pamięci.' },
     { value: 'vanilla', icon: 'cube', title: 'Domyślne Mojang', text: 'Tylko ustawienie pamięci, jak w oficjalnym launcherze – do porównań.' },
     { value: 'custom', icon: 'terminal', title: 'Własne', text: 'Twoje argumenty z ustawień instancji – dla zaawansowanych.' },
   ];
@@ -72,7 +73,7 @@
   ];
   const jvmTitle = (v) => JVM.find((j) => j.value === v)?.title ?? v;
   /** The same in one word, for „Stan tej instancji”. */
-  const JVM_SHORT = { recommended: 'Zalecane', zgc: 'ZGC', vanilla: 'Mojang', custom: 'Własne' };
+  const JVM_SHORT = { recommended: 'Zalecane', zgc: 'ZGC', g1: 'G1GC', vanilla: 'Mojang', custom: 'Własne' };
   const gfxTitle = (v) => GFX.find((g) => g.value === v)?.title ?? v;
   /** A preset's frame limit in words: „VSync”, „bez limitu FPS” or „limit 144 FPS”. */
   const limitText = (fps, vsync) => (vsync ? 'VSync' : fps >= 260 ? 'bez limitu FPS' : `limit ${fps} FPS`);
@@ -658,19 +659,19 @@
       const i = inst();
       const current = i.jvmPreset ?? state.settings.jvmPreset ?? 'recommended';
       const java = info.java;
-      const rec = info.recommendation.jvmPreset;
       // ZGC needs room to work in: under 4 GB of memory for the game the launcher starts the tuned G1 instead.
-      const small = java.zgc && info.jvm.zgcRuns === 'recommended';
+      const small = java.zgc && info.jvm.zgcRuns !== 'zgc';
       // ZGC without generational mode (before Java 21) would stutter – there the launcher starts the tuned G1 instead.
       const list = JVM.map((p) => {
-        if (p.value === 'zgc' && !java.zgc) return { ...p, off: true, tag: `Wymaga Javy 21`, text: `Dostępne od Minecrafta 1.20.5. W tej instancji (Java ${java.major}) launcher użyje flag zalecanych.` };
-        if (p.value === 'zgc' && small) return { ...p, off: true, tag: `Od ${fmt.mb(info.jvm.zgcMinMb)} pamięci`, text: `ZGC potrzebuje zapasu pamięci. Ta instancja ma ${fmt.mb(info.jvm.memoryMb)}, więc launcher użyje flag zalecanych – z nimi gra będzie płynniejsza.` };
-        return { ...p, tag: p.value === rec ? 'Zalecane' : null };
+        if (p.value === 'recommended') return { ...p, tag: 'Zalecane', text: info.jvm.runs === 'zgc' ? 'Tu launcher wybrał ZGC: sprząta pamięć w tle, a gra rysuje dalej – bez przycięć przy locie i wczytywaniu terenu.' : 'Tu launcher wybrał G1GC: sprząta pamięć w krótkich przerwach, lekko dla procesora.' };
+        if (p.value === 'zgc' && !java.zgc) return { ...p, off: true, tag: `Wymaga Javy 21`, text: `Dostępne od Minecrafta 1.20.5. W tej instancji (Java ${java.major}) launcher użyje G1GC.` };
+        if (p.value === 'zgc' && small) return { ...p, off: true, tag: `Od ${fmt.mb(info.jvm.zgcMinMb)} pamięci`, text: `ZGC potrzebuje zapasu pamięci. Ta instancja ma ${fmt.mb(info.jvm.memoryMb)}, więc launcher użyje G1GC – z nim gra będzie płynniejsza.` };
+        return p;
       });
       const shown = current === 'custom' ? null : current;
       clear(
         jvmCard,
-        h('div.card-head', icon('java'), h('h2.grow', 'Flagi Javy'), HS.chip(`Java ${java.major}`, 'accent'), shown ? h('button.btn.sm', { onclick: () => flagsDialog(info, shown === 'zgc' && (!java.zgc || small) ? 'recommended' : shown) }, icon('list'), 'Pokaż flagi') : null),
+        h('div.card-head', icon('java'), h('h2.grow', 'Flagi Javy'), HS.chip(`Java ${java.major}`, 'accent'), shown ? h('button.btn.sm', { onclick: () => flagsDialog(info, shown === 'zgc' && (!java.zgc || small) ? 'g1' : shown) }, icon('list'), 'Pokaż flagi') : null),
         presetGrid(list, current, async (v) => {
           await attempt(() => api.instances.update(i.id, { jvmPreset: v }));
           await state.refreshInstances();

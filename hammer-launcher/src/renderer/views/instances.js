@@ -276,8 +276,9 @@
                 HS.select(
                   [
                     { value: '', label: 'Jak w ustawieniach' },
-                    { value: 'recommended', label: 'Zalecane (G1GC)' },
+                    { value: 'recommended', label: 'Zalecane – dobiera launcher' },
                     { value: 'zgc', label: 'ZGC – mniej przycięć (Java 21+)' },
+                    { value: 'g1', label: 'G1GC – lżejszy dla procesora' },
                     { value: 'vanilla', label: 'Domyślne Mojang' },
                     { value: 'custom', label: 'Własne' },
                   ],

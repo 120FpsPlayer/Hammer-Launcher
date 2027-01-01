@@ -79,7 +79,7 @@ const PAGES = [
     id: 'start', slug: '', file: 'start.html', head: HEAD_SCRIPT,
     title: profile.launcher ? 'Hammer Launcher – nasz własny launcher Minecrafta' : 'Hammer Launcher – launcher Minecrafta od HammerShop',
     ogTitle: 'Hammer Launcher – nasz własny launcher Minecrafta',
-    description: 'Hammer Launcher (beta) – nasz własny launcher Minecrafta: instancje, ponad tysiąc modów z Modrinth, FPS boost jednym kliknięciem i własny klient w grze. Pobierz za darmo na Windows.',
+    description: 'Hammer Launcher – nasz własny launcher Minecrafta: instancje, ponad tysiąc modów z Modrinth, FPS boost jednym kliknięciem i własny klient w grze. Pobierz za darmo na Windows.',
   },
   {
     id: 'funkcje', slug: 'funkcje', file: 'funkcje.html', head: HEAD_SCRIPT,
@@ -267,6 +267,14 @@ function blocks(html, on) {
     html = keep ? html.replace(new RegExp(`<!--/?${name}-->`, 'g'), '') : html.replace(new RegExp(`<!--${name}-->[\\s\\S]*?<!--/${name}-->`, 'g'), '');
   }
   return html;
+}
+
+/**
+ * <!--since 3.0.1-->…<!--/since-->: what came with that launcher is on the page once it is PUBLISHED (shop.js waiting) – so the bot can
+ * be deployed before it. Without any published launcher (a fresh copy of the site) everything is shown.
+ */
+function published(html) {
+  return html.replace(/<!--since (\d+\.\d+\.\d+)-->([\s\S]*?)<!--\/since-->/g, (all, version, text) => (require('./shop').waiting(version) ? '' : text));
 }
 
 /** What is only for one of the two sites (see the top of this file) – also used for the admin panel's page. */
@@ -480,7 +488,7 @@ function render(page, origin = '', { now = Date.now(), partners = [], season = s
   if (page.id === 'start' && profile.launcher) values.guides_top = guides.topHtml().replaceAll('{{base}}', BASE);
   if (page.id === 'poradniki') Object.assign(values, { guides: guides.listHtml().replaceAll('{{base}}', BASE), guide_groups: guides.GROUPS.map((g) => `<a href="#${g.id}">${esc(g.name)}</a>`).join('') });
   let html = read('layout.html').replace('{{main}}', () => (page.guide ? guides.pageHtml(page.guide) : read(page.file)));
-  html = blocks(forProfile(html), { contact: Boolean(contact), 'partner-discord': Boolean(values.partner_discord), tiktok: Boolean(values.tiktok) });
+  html = blocks(forProfile(published(html)), { contact: Boolean(contact), 'partner-discord': Boolean(values.partner_discord), tiktok: Boolean(values.tiktok) });
   html = html.replace(/\{\{([a-z_]+)\}\}/g, (token, name) => (name in values ? values[name] : token));
   html = html.replace(/ data-nav="([a-z0-9-]+)"/g, (attr, id) => (id === page.id ? ' aria-current="page"' : id === page.nav ? ' aria-current="true"' : ''));
   html = html.replace(ASSET_REF, (url) => stampAssets(url));

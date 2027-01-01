@@ -15,6 +15,9 @@ import pl.hammershop.client.api.Platform.Feature;
  * <p>One switch, two doors to it – here and in the launcher's settings; what was picked last counts:
  * game → launcher config/hammerclient-window.json { at, on }, launcher → game "borderless" { at, on } in its file.
  * How a window loses its frame is the platform's thing ({@link Platform#borderless(boolean, boolean)}).
+ *
+ * <p>Whoever goes live and has never touched the switch has it on for that game: the launcher saw a program such as TikTok LIVE Studio or
+ * OBS and says so ("live" in its file) – the window with the viewers' chat would vanish behind an ordinary full screen.
  */
 public final class WindowFrame {
     public static final String FILE = "hammerclient-window.json";
@@ -30,7 +33,7 @@ public final class WindowFrame {
     /** What full screen is to be: without a frame (true), or as the game does it. */
     public static boolean on() {
         Config c = Hammer.config();
-        return c != null && c.borderless;
+        return c != null && (c.borderless || c.live() && c.borderlessAt == 0);
     }
 
     /** What the switch shows: newer games have such a full screen of their own, and there the game's option is the truth. */

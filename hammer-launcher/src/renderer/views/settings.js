@@ -565,7 +565,7 @@
       menus.el,
       row('Rozdzielczość okna', 'Rozmiar okna gry przy starcie.', h('div.row', w, h('span.dim', '×'), hh)),
       row('Pełny ekran', 'Uruchamiaj grę od razu na pełnym ekranie.', HS.saved(full, (v) => set({ resolution: { ...s().resolution, fullscreen: v } }))),
-      row('Pełny ekran bez ramki', 'Gra dalej zajmuje cały ekran, ale okienka „zawsze na wierzchu” – na przykład czat z live’a – zostają nad nią, a Alt+Tab działa od razu. Działa z Hammer Client, to samo zmienisz w grze.', HS.saved(bare, (v) => set({ borderless: { on: v }, ...(v && { resolution: { ...s().resolution, fullscreen: true } }) }))),
+      row('Pełny ekran bez ramki', 'Gra dalej zajmuje cały ekran, ale okienka „zawsze na wierzchu” – na przykład czat z live’a – zostają nad nią, a Alt+Tab działa od razu. Działa z Hammer Client, to samo zmienisz w grze. Gdy włączysz TikTok LIVE Studio albo OBS, launcher zrobi to sam – dopóki niczego tu nie wybierzesz.', HS.saved(bare, (v) => set({ borderless: { on: v }, ...(v && { resolution: { ...s().resolution, fullscreen: true } }) }))),
       row('Po uruchomieniu gry', 'Ukryty launcher czeka w zasobniku obok zegara i wraca po wyjściu z gry.', HS.saved(HS.select([{ value: 'hide', label: 'Ukryj do zasobnika' }, { value: 'minimize', label: 'Zminimalizuj' }, { value: 'keep', label: 'Zostaw otwarty' }], s().afterLaunch), (v) => set({ afterLaunch: v }))),
       row('Zamknij launcher po wyjściu z gry', 'Gdy wyjdziesz z gry, launcher zamknie się sam – nie zostanie w tle.', HS.saved(HS.toggle(s().closeOnExit), (v) => set({ closeOnExit: v }))),
       row('Wersje snapshot', 'Pokazuj testowe wersje Minecrafta przy tworzeniu instancji.', HS.saved(HS.toggle(s().showSnapshots), (v) => set({ showSnapshots: v }))),
@@ -590,7 +590,7 @@
           ramVal,
         ),
       ),
-      row('Domyślne flagi Javy', 'Launcher dopasowuje je do Javy każdej instancji (8, 17, 21 albo 25).', HS.saved(HS.select([{ value: 'recommended', label: 'Zalecane (G1GC)' }, { value: 'zgc', label: 'ZGC – mniej przycięć (Java 21+)' }, { value: 'vanilla', label: 'Domyślne Mojang' }, { value: 'custom', label: 'Własne' }], s().jvmPreset), (v) => set({ jvmPreset: v }))),
+      row('Domyślne flagi Javy', 'Launcher dopasowuje je do Javy każdej instancji (8, 17, 21 albo 25).', HS.saved(HS.select([{ value: 'recommended', label: 'Zalecane – dobiera launcher' }, { value: 'zgc', label: 'ZGC – mniej przycięć (Java 21+)' }, { value: 'g1', label: 'G1GC – lżejszy dla procesora' }, { value: 'vanilla', label: 'Domyślne Mojang' }, { value: 'custom', label: 'Własne' }], s().jvmPreset), (v) => set({ jvmPreset: v }))),
       row('Własne argumenty Javy', 'Używane przy flagach „Własne”.', jvmArgs),
       row('Własna Java', 'Zostaw puste – launcher pobierze właściwą Javę dla każdej wersji.', javaInput),
     );

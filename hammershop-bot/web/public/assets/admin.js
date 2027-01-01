@@ -1307,32 +1307,37 @@
   // ── Polecane serwery ──
   loaders.serwery = function () {
     addressPager.load().catch(oops);
-    return api('GET', 'featured').then(function (r) {
-      var list = $('servers-list');
-      list.textContent = '';
-      r.servers.forEach(function (s) {
-        list.appendChild(el('div', { class: 'item' }, [
-          el('div', { class: 'row' }, [el('span', { class: 'title grow', text: s.name }), el('span', { class: 'mono small soft', text: s.address })]),
-          el('div', { class: 'body', text: s.description }),
-          el('div', { class: 'row' }, [].concat(
-            [s.special ? el('span', { class: 'pill gold', title: 'Ustawiasz to w „Partnerstwa” → „Edytuj”', text: '👑 specjalny – zawsze na górze' }) : null, s.mc ? el('span', { class: 'pill', text: s.mc }) : null, s.loader ? el('span', { class: 'pill', text: s.loader }) : null],
-            (s.tags || []).map(function (t) { return el('span', { class: 'pill', text: t }); }),
-            [el('button', { class: 'btn small danger right', type: 'button', text: 'Usuń', onclick: function () {
-              confirmBox('Usunąć serwer z polecanych?', s.name + ' (' + s.address + ') zniknie z launchera.').then(function (yes) { if (yes) api('DELETE', 'featured/' + encodeURIComponent(s.id)).then(loaders.serwery).catch(oops); });
-            } })]
-          )),
-        ]));
-      });
-      if (!r.servers.length) list.appendChild(el('p', { class: 'empty', text: 'Lista jest pusta – w launcherze nie ma karty „Polecane serwery”.' }));
-      // The servers take turns at the top of the launcher's list (src/features/featured.js – bump): who is there now.
-      var bump = r.bump;
-      var note = $('servers-bump');
-      note.hidden = !bump;
-      if (bump) {
-        note.textContent = 'Kolejność zmienia się ' + bump.every + (r.servers.some(function (s) { return s.special; }) ? ' – teraz pierwszy pod specjalnymi: ' : ' – teraz na górze: ') + bump.name + ' (do ' + new Date(bump.next).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Warsaw' }) + ')';
-      }
-    });
+    return serverPager.load();
   };
+  var serverPager = pager({
+    box: $('servers-list'), size: 20, newest: false, searchFrom: 8, placeholder: 'Szukaj po nazwie, adresie albo tagu…', empty: 'Lista jest pusta – w launcherze nie ma karty „Polecane serwery”.',
+    fetch: function (q, page, size) {
+      return served('featured')(q, page, size).then(function (r) { serversState(r); return r; });
+    },
+    row: function (s) {
+      return el('div', { class: 'item' }, [
+        el('div', { class: 'row' }, [el('span', { class: 'title grow', text: s.name }), el('span', { class: 'mono small soft', text: s.address })]),
+        el('div', { class: 'body', text: s.description }),
+        el('div', { class: 'row' }, [].concat(
+          [s.special ? el('span', { class: 'pill gold', title: 'Ustawiasz to w „Partnerstwa” → „Edytuj”', text: '👑 specjalny – zawsze na górze' }) : null, s.mc ? el('span', { class: 'pill', text: s.mc }) : null, s.loader ? el('span', { class: 'pill', text: s.loader }) : null],
+          (s.tags || []).map(function (t) { return el('span', { class: 'pill', text: t }); }),
+          [el('button', { class: 'btn small danger right', type: 'button', text: 'Usuń', onclick: function () {
+            confirmBox('Usunąć serwer z polecanych?', s.name + ' (' + s.address + ') zniknie z launchera.').then(function (yes) { if (yes) api('DELETE', 'featured/' + encodeURIComponent(s.id)).then(loaders.serwery).catch(oops); });
+          } })]
+        )),
+      ]);
+    },
+  });
+  /** Above the list: how many there are, and who stands on top now – the servers take turns (src/features/featured.js – bump). */
+  function serversState(r) {
+    $('servers-count').textContent = r.count ? r.count + ' z ' + r.max : '';
+    var bump = r.bump;
+    var note = $('servers-bump');
+    note.hidden = !bump;
+    if (bump) {
+      note.textContent = 'Kolejność zmienia się ' + bump.every + (r.special ? ' – teraz pierwszy pod specjalnymi: ' : ' – teraz na górze: ') + bump.name + ' (do ' + new Date(bump.next).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Warsaw' }) + ')';
+    }
+  }
   $('server-form').addEventListener('submit', function (event) {
     event.preventDefault();
     var v = function (id) { return $(id).value.trim(); };

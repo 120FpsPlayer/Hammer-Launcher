@@ -150,6 +150,46 @@ public final class Perf {
     }
 
     /**
+     * „Rozdzielczość świata”: the world in fewer pixels than the screen has, brought back to its size with sharp edges, and the HUD in
+     * full – the greatest relief there is for a graphics card that is slow at filling pixels, at every field of view. Above a hundred
+     * it is the other way round: more pixels than the screen has, so no edge is jagged – for a strong card.
+     */
+    public static final class WorldSize extends Module {
+        private final Setting.Slider size = slider("world_size", 75f, 50f, 200f, 5f, "%");
+        private final Setting.Slider sharp = slider("world_sharp", 100f, 0f, 100f, 25f, "%");
+        /** Only for measuring: this size in per cent (0: as it should be). */
+        public static int forced;
+
+        public WorldSize() {
+            super("worldsize", "display", Category.PERFORMANCE, false);
+        }
+
+        /** What the player has set: 1 = as large as the screen. */
+        public float scale() {
+            return forced > 0 ? forced / 100f : enabled() ? size.value() / 100f : 1f;
+        }
+
+        /** How sharp the edges are made, 0–1. */
+        public float sharpness() {
+            return enabled() ? sharp.value() / 100f : 1f;
+        }
+
+        /** In per cent, for the tuner: 100 = switched off. */
+        public int percent() {
+            return enabled() ? Math.round(size.value()) : 100;
+        }
+
+        public void set(int percent) {
+            if (percent == 100) {
+                setEnabled(false);
+                return;
+            }
+            size.set((float) percent);
+            setEnabled(true);
+        }
+    }
+
+    /**
      * „Strażnik FPS” ({@link pl.hammershop.client.core.FpsGuard}): the game stays at the FPS the player asked for. Nothing
      * happens while it is fast enough; when it is not, particles, far items, far mobs and chests go first, then the fog comes
      * nearer – and everything comes back when there is room again. Players are always drawn.
@@ -160,6 +200,7 @@ public final class Perf {
         private final Setting.Bool particles = bool("guard_particles", true);
         private final Setting.Bool distances = bool("guard_distances", true);
         private final Setting.Bool effects = bool("guard_effects", true);
+        private final Setting.Bool size = bool("guard_size", true);
         private final Setting.Bool fog = bool("guard_fog", true);
         private final Setting.Slider nearest = slider("guard_nearest", 6f, 4f, 16f, 1f, " ch");
         private final pl.hammershop.client.core.FpsGuard guard = new pl.hammershop.client.core.FpsGuard();
@@ -172,6 +213,7 @@ public final class Perf {
         public Guard() {
             super("fpsguard", "shield", Category.PERFORMANCE, false);
             nearest.shown = fog::on;
+            size.shown = () -> Modules.worldSize != null;
         }
 
         /** On from the start where the launcher has set the game up for FPS, until the player says something else. */
@@ -278,9 +320,14 @@ public final class Perf {
             return on() && effects.on() && shape.light();
         }
 
+        /** What the size of the world's picture is multiplied with. */
+        public float worldScale() {
+            return on() && size.on() ? shape.size() : 1f;
+        }
+
         /** What the fog's distance is multiplied with, for a view of so many blocks. */
         public float fogScale(float view) {
-            float to = on() && fog.on() ? shape.fog() : 1f;
+            float to = on() && fog.on() ? shape.fog(size.on() && Hammer.scalesWorld()) : 1f;
             if (forced >= 0) return to; // (measured: at once)
             if (to < 1f && view > 0) to = Math.min(1f, Math.max(to, nearest.value() * 16f / view));
             return guard.fogTowards(to, System.nanoTime());

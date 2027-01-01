@@ -17,7 +17,8 @@ import java.util.Map;
  * from each other; two turns in one game by a percent or two.
  *
  * A plan is text: {@code "teraz; bez-hud: hud=0; fov110: fov=110; widok8: renderDistance=8"}. What a turn does not name is as
- * the player has it. Keys: {@code hud} (0 / 1), {@code guard} (the step „Strażnik FPS” stands at), {@code glass} (the blur behind our glass, 0–100), {@code f5} (the camera: 0 from the
+ * the player has it. Keys: {@code hud} (0 / 1), {@code guard} (the step „Strażnik FPS” stands at), {@code glass} (the blur behind our glass, 0–100), {@code world} (the size of the
+ * world's picture in per cent), {@code f5} (the camera: 0 from the
  * eyes, 1 from behind, 2 from the front), {@code m.<id>} (a module of ours, 0 / 1), {@code x.<name>} (a switch of {@link #flag}, for
  * measuring our own code) and every key of {@link Platform#tryOptions}.
  */
@@ -119,6 +120,11 @@ public final class BenchPlan {
         return turns.size() * rounds * (slice + settle);
     }
 
+    /** Where in the whole row turn t of round r stands: every second round goes backwards. */
+    static int slot(int r, int t, int turns) {
+        return r * turns + ((r & 1) == 0 ? t : turns - 1 - t);
+    }
+
     /** One frame that took `dt` seconds. true = the plan is through (everything is as it was before it). */
     boolean frame(Platform p, float dt) {
         clock += dt;
@@ -135,7 +141,7 @@ public final class BenchPlan {
             }
         }
         // (there and back: what one turn leaves to the next – a fog on its way, chunks still coming in – falls on each of them)
-        at = (round & 1) == 0 ? step : turns.size() - 1 - step;
+        at = slot(round, step, turns.size()) - round * turns.size();
         turns.get(at).open();
         apply(p, turns.get(at));
         return false;
@@ -163,6 +169,8 @@ public final class BenchPlan {
             } else if (key.equals("glass")) {
                 glass = Hammer.config().glassBlur;
                 Hammer.config().glassBlur = Integer.parseInt(value);
+            } else if (key.equals("world")) {
+                pl.hammershop.client.module.feature.Perf.WorldSize.forced = Integer.parseInt(value);
             } else if (key.equals("f5")) {
                 camera = p.cameraMode();
                 p.setCameraMode(Integer.parseInt(value));
@@ -180,6 +188,7 @@ public final class BenchPlan {
 
     private void undo(Platform p) {
         pl.hammershop.client.module.feature.Perf.Guard.forced = -1;
+        pl.hammershop.client.module.feature.Perf.WorldSize.forced = 0;
         if (hud != null) Hammer.config().hudVisible = hud;
         hud = null;
         if (glass != null) Hammer.config().glassBlur = glass;

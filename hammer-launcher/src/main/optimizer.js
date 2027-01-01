@@ -16,7 +16,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { execFile } = require('node:child_process');
 const { pickVersion, loadersFor } = require('./modrinth');
-const { recommendMemory, zgcSupported } = require('./jvm');
+const { recommendMemory, zgcSupported, smoothFits } = require('./jvm');
 const { refreshRate } = require('./system');
 const { GAME_EXTRAS, EXTRA_GROUPS, COMPANIONS } = require('./extras');
 const { fit } = require('./modfit');
@@ -745,8 +745,7 @@ function recommend({ totalMem, cpuCores = 4, javaMajor = 21, gpu = null, refresh
   const ramText = `${Math.round(ram)} GB`;
   const gpuClass = classifyGpu(gpu);
   const modded = instance.loader !== 'vanilla';
-  // A "16 GB" computer reports a little less than 16 GB – hence 15.
-  const zgc = zgcSupported(javaMajor) && ram >= 15 && cpuCores >= 6 && modCount >= 100;
+  const zgc = smoothFits({ javaMajor, memoryMb, cpuCores });
 
   let optionsPreset = 'balanced';
   let optionsWhy = 'Twój komputer spokojnie uciągnie ładną grafikę przy wysokim FPS.';
@@ -780,10 +779,12 @@ function recommend({ totalMem, cpuCores = 4, javaMajor = 21, gpu = null, refresh
     },
     {
       key: 'jvm',
-      title: zgc ? 'Flagi Javy: ZGC' : 'Flagi Javy: zalecane (G1GC)',
+      title: zgc ? 'Flagi Javy: zalecane (ZGC)' : 'Flagi Javy: zalecane (G1GC)',
       text: zgc
-        ? `Dużo pamięci, ${cpuCores} wątków procesora i ${modCount} modów – ZGC sprząta pamięć w tle, prawie bez przycięć. Ta instancja działa na Javie ${javaMajor}.`
-        : `Dostrojony G1GC to najlepszy wybór dla większości komputerów. Flagi są dobrane do Javy ${javaMajor}, na której działa ta instancja.`,
+        ? `Twój procesor ma ${cpuCores} wątków, a gra dostaje ${gbText(memoryMb)} pamięci – ZGC sprząta ją w tle, więc gra się przy tym nie zatrzymuje. Ta instancja działa na Javie ${javaMajor}.`
+        : zgcSupported(javaMajor)
+          ? 'Dostrojony G1GC: krótkie przerwy na sprzątanie pamięci. Na tym komputerze to lepsze niż ZGC, które potrzebuje co najmniej 6 wątków procesora i 4 GB pamięci dla gry.'
+          : `Dostrojony G1GC: krótkie przerwy na sprzątanie pamięci. Flagi są dobrane do Javy ${javaMajor}, na której działa ta instancja.`,
     },
     { key: 'options', title: `Grafika: ${OPTION_PRESETS[optionsPreset].label}`, text: `${optionsWhy} ${frameLimitText(optionsPreset, refreshHz)}` },
   ];
@@ -796,7 +797,7 @@ function recommend({ totalMem, cpuCores = 4, javaMajor = 21, gpu = null, refresh
         : 'Sprawdzone mody, bezpieczne dla każdego komputera. Dodatki Turbo polecam dopiero od 6 wątków procesora i 8 GB pamięci.',
     });
   }
-  return { memoryMb, jvmPreset: zgc ? 'zgc' : 'recommended', optionsPreset, turbo, gpuClass, reasons };
+  return { memoryMb, jvmPreset: 'recommended', optionsPreset, turbo, gpuClass, reasons };
 }
 
 module.exports = { createOptimizer, resolveMods, disableCrashing, retireMods, RETIRED_MODS, isOurs, visibleMods, installPlanned, performanceModsIn, mergeOptions, writeOptionsPreset, readGraphics, presetOfOptions, untouchedGraphics, autoPreset, GAME_VIDEO_DEFAULTS, presetValues, forVersion, gameEra, maxFpsFor, refreshLimit, setGpuPreference, recommend, classifyGpu, hybridGpu, onlyCardInside, weakComputer, PERFORMANCE_MODS, OPTION_PRESETS, TIERS, LIVE_STARTS, startedLive };

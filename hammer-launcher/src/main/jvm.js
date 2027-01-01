@@ -3,11 +3,18 @@
 /**
  * Memory and JVM flags – the "make Minecraft run better" part of a launch. The flags follow the Java the game
  * really runs on (Minecraft uses Java 8, 16/17, 21 and – from 26.1 – Java 25):
- *   recommended – G1GC tuned for the game client (short pauses = fewer stutters), string deduplication
- * Both tuned presets also let the JIT compile the game's biggest methods and start with the whole heap when the
- * computer has memory to spare (see JIT and initialMemory).
- *   zgc         – generational ZGC (Java 21+, a heap of 4 GB or more): the smoothest frame times with lots of RAM and
- *                 big modpacks; on an older Java or a smaller heap the tuned G1 runs instead (effectivePreset)
+ *   recommended – the launcher picks for this computer and this Java (smoothFits): generational ZGC, which cleans up while the
+ *                 game goes on drawing, or the tuned G1
+ *   g1          – G1GC tuned for the game client (short pauses), string deduplication
+ *   zgc         – generational ZGC (Java 21+, a heap of 4 GB or more); on an older Java or a smaller heap the tuned G1 runs
+ *                 instead (effectivePreset)
+ * The tuned presets also let the JIT compile the game's biggest methods and start with the whole heap when the computer has
+ * memory to spare (see JIT and initialMemory).
+ *
+ * Measured on 1 January 2027 (the real game with the Turbo set, a flight over new land at 20 blocks a second, 40 seconds, four
+ * processor threads): with G1 12–14 frames took longer than 33 ms on 26.4.1 and 1.21.4 and 3–6 longer than 50 ms – every one of
+ * them the cleaner's pause; with ZGC not one, for a few per cent of frames nobody sees. Shenandoah did nearly as well on Java 25,
+ * but cost half of the frames on Java 17 (one generation only), so the older games keep G1.
  *   vanilla     – only the memory settings, like the official launcher
  *   custom      – your own flags (memory still set by the launcher unless you add -Xmx yourself)
  * Unknown flags never stop the game: -XX:+IgnoreUnrecognizedVMOptions goes first. Flags a Java version would only
@@ -16,7 +23,12 @@
  * IgnoreUnrecognizedVMOptions: exit code 0 and not one warning – a new flag goes in only after the same check.
  */
 
+const os = require('node:os');
+
 const MB = 1024 * 1024;
+
+/** What can be chosen: for every instance, for all of them in the settings. */
+const PRESETS = ['recommended', 'g1', 'zgc', 'vanilla', 'custom'];
 
 /**
  * RAM for the game in MB. Vanilla needs little; mods need more. Never more than half of the computer's RAM
@@ -85,14 +97,28 @@ const zgcSupported = (javaMajor) => javaMajor >= 21;
  */
 const ZGC_MIN_MB = 4096;
 
+/** ZGC works beside the game on threads of its own: with fewer than this it would take them from the game. */
+const ZGC_MIN_THREADS = 6;
+
+/** Before Windows 10 1803 (build 17134) ZGC cannot get its memory and Java would not start at all. */
+function windowsTooOld(platform, release) {
+  const build = /^10\.0\.(\d+)/.exec(String(release ?? ''));
+  return platform === 'win32' && (!build || Number(build[1]) < 17134);
+}
+
+/** Does „Zalecane” clean up with ZGC here? cpuCores null: a computer nobody knows – the tuned G1. */
+function smoothFits({ javaMajor = 21, memoryMb = null, cpuCores = null, platform = process.platform, release = os.release() } = {}) {
+  return zgcSupported(javaMajor) && memoryMb != null && memoryMb >= ZGC_MIN_MB && cpuCores != null && cpuCores >= ZGC_MIN_THREADS && !windowsTooOld(platform, release);
+}
+
 /**
- * The preset that really runs: ZGC on a Java without generational ZGC – or, when the heap is known, on one smaller
- * than ZGC_MIN_MB – falls back to the tuned G1.
+ * The cleaner that really runs: 'zgc', 'g1', 'vanilla' or 'custom'. „Zalecane” is whatever suits the computer; ZGC on a Java without
+ * generational ZGC – or, when the heap is known, on one smaller than ZGC_MIN_MB – falls back to the tuned G1.
  */
-function effectivePreset(preset, javaMajor = 21, memoryMb = null) {
-  if (!['recommended', 'zgc', 'vanilla', 'custom'].includes(preset)) return 'recommended';
-  if (preset === 'zgc' && (!zgcSupported(javaMajor) || (memoryMb != null && memoryMb < ZGC_MIN_MB))) return 'recommended';
-  return preset;
+function effectivePreset(preset, javaMajor = 21, memoryMb = null, computer = {}) {
+  if (preset === 'vanilla' || preset === 'custom' || preset === 'g1') return preset;
+  if (preset === 'zgc') return !zgcSupported(javaMajor) || (memoryMb != null && memoryMb < ZGC_MIN_MB) || windowsTooOld(computer.platform ?? process.platform, computer.release ?? os.release()) ? 'g1' : 'zgc';
+  return smoothFits({ javaMajor, memoryMb, ...computer }) ? 'zgc' : 'g1';
 }
 
 /** G1 flags for one Java version and heap size. */
@@ -115,9 +141,12 @@ function zgcFlags({ javaMajor = 21 } = {}) {
  */
 const JIT = ['-XX:-DontCompileHugeMethods', '-XX:MaxNodeLimit=240000', '-XX:NodeLimitFudgeFactor=8000'];
 
-/** Flags that help with any garbage collector. */
+/**
+ * Flags that help with any garbage collector. MetaspaceSize: Java begins with 20 MB for the classes it has loaded and cleans the
+ * whole memory every time that is full – the game with mods loads 150 MB of them, which was a dozen pauses while it starts.
+ */
 function commonFlags({ javaMajor = 21, modCount = 0 } = {}) {
-  const out = [...JIT];
+  const out = [...JIT, '-XX:MetaspaceSize=256M'];
   // Java 25: object headers shrink from 12 to 8 bytes – less memory for the game's millions of small objects.
   if (javaMajor >= 25) out.push('-XX:+UseCompactObjectHeaders');
   // Many mods = a lot of compiled code. When the code cache (240 MB by default) fills up, Java stops compiling
@@ -134,11 +163,11 @@ function commonFlags({ javaMajor = 21, modCount = 0 } = {}) {
  * hands the pages over as the game fills them. On computers with less than 12 GB (and with own flags) half, so the
  * game takes no more than it needs; „Domyślne Mojang” sets none, like the official launcher.
  */
-function initialMemory({ preset = 'recommended', maxMemory, totalMem }) {
+function initialMemory({ preset = 'g1', maxMemory, totalMem }) {
   if (preset === 'vanilla') return undefined;
   const half = Math.max(512, Math.floor(maxMemory / 2 / 256) * 256);
   // A "12 GB" or "16 GB" computer reports a little less – hence 11.5.
-  return (preset === 'recommended' || preset === 'zgc') && totalMem / 1024 ** 3 >= 11.5 ? maxMemory : Math.min(half, maxMemory);
+  return ['recommended', 'g1', 'zgc'].includes(preset) && totalMem / 1024 ** 3 >= 11.5 ? maxMemory : Math.min(half, maxMemory);
 }
 
 /** Splits a flags string the way a shell would (quotes keep spaces). */
@@ -152,10 +181,11 @@ function splitArgs(text) {
 
 /**
  * The extra JVM arguments for a launch (memory goes through minMemory / maxMemory of the launch options).
- * javaMajor: the Java the game starts with; memoryMb: the heap; modCount: enabled mods (for the code cache).
+ * javaMajor: the Java the game starts with; memoryMb: the heap; modCount: enabled mods (for the code cache); cpuCores: the
+ * processor's threads (left out: a computer nobody knows, „Zalecane” is the tuned G1).
  */
-function jvmArgs({ preset = 'recommended', custom = '', javaMajor = 21, memoryMb = 4096, modCount = 0 } = {}) {
-  const real = effectivePreset(preset, javaMajor, memoryMb);
+function jvmArgs({ preset = 'recommended', custom = '', javaMajor = 21, memoryMb = 4096, modCount = 0, cpuCores = null, platform = process.platform, release = os.release() } = {}) {
+  const real = effectivePreset(preset, javaMajor, memoryMb, { cpuCores, platform, release });
   if (real === 'vanilla') return [...BASE];
   if (real === 'custom') return [...BASE, ...splitArgs(custom).filter((a) => !/^-Xm[sx]/i.test(a))];
   return [...BASE, ...(real === 'zgc' ? zgcFlags({ javaMajor }) : g1Flags({ javaMajor, memoryMb })), ...commonFlags({ javaMajor, modCount })];
@@ -168,4 +198,4 @@ function memoryFromCustom(custom) {
   return m[2].toLowerCase() === 'g' ? Number(m[1]) * 1024 : Number(m[1]);
 }
 
-module.exports = { recommendMemory, weakMemory, initialMemory, jvmArgs, effectivePreset, zgcSupported, splitArgs, memoryFromCustom, RECOMMENDED, ZGC, ZGC_MIN_MB, JIT };
+module.exports = { recommendMemory, weakMemory, initialMemory, jvmArgs, effectivePreset, smoothFits, zgcSupported, splitArgs, memoryFromCustom, PRESETS, RECOMMENDED, ZGC, ZGC_MIN_MB, ZGC_MIN_THREADS, JIT };

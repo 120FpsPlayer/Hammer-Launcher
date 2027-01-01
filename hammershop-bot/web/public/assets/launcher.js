@@ -119,7 +119,7 @@
       return;
     } else if (!release) {
       downloads.forEach(function (b) { b.textContent = 'Już wkrótce'; b.setAttribute('aria-disabled', 'true'); });
-      if (meta) meta.textContent = 'Launcher jest w przygotowaniu – wersja beta pojawi się tutaj. Zajrzyj na naszego Discorda, damy znać.';
+      if (meta) meta.textContent = 'Launcher jest w przygotowaniu – pojawi się tutaj. Zajrzyj na naszego Discorda, damy znać.';
       return;
     } else if (premiere && premiere.locked && session.premiereTeam) {
       // The team (owner, admins – signed in) tests the real installer before the premiere; everybody else sees the hour.
@@ -135,12 +135,12 @@
     } else {
       var label = signedKnown && !session.user && site.authReady ? 'Zaloguj przez Discord i pobierz' : 'Pobierz na Windows';
       downloads.forEach(function (b) { b.removeAttribute('aria-disabled'); b.textContent = label; });
-      if (meta) meta.textContent = 'Wersja ' + release.version + ' (beta) · ' + megabytes(release.size) + ' · ' + new Date(release.date).toLocaleDateString('pl-PL');
+      if (meta) meta.textContent = 'Wersja ' + release.version + ' · ' + megabytes(release.size) + ' · ' + new Date(release.date).toLocaleDateString('pl-PL');
     }
     // The version in the hero's badge and in the facts strip – both stay hidden while there is no release.
     if ($('hero-version')) { $('hero-version').textContent = 'wersja ' + release.version; $('hero-version').hidden = false; }
     if ($('fact-version')) { $('fact-version-v').textContent = release.version; $('fact-version').hidden = false; }
-    if ($('go-news')) $('go-news').textContent = 'Wersja ' + release.version + ' (beta) – zobacz, co nowego.';
+    if ($('go-news')) $('go-news').textContent = 'Wersja ' + release.version + ' – zobacz, co nowego.';
   }
   var downloadsNow = function () { return Boolean(release && (!(premiere && premiere.locked) || session.premiereTeam) && signedKnown && (session.user || !site.authReady)); };
   /** A phone: the address goes to the share sheet (or the clipboard), so it can be opened on the computer. */
@@ -296,7 +296,7 @@
     if (!box) return;
     var card = $('release-card');
     if (feed.release) {
-      $('release-title').textContent = 'Hammer Launcher ' + feed.release.version + ' (beta)';
+      $('release-title').textContent = 'Hammer Launcher ' + feed.release.version;
       $('release-date').textContent = new Date(feed.release.date).toLocaleDateString('pl-PL') + ' · ' + megabytes(feed.release.size);
       $('release-notes').textContent = feed.release.notes || '';
       $('release-notes').hidden = !feed.release.notes;

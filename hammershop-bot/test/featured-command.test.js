@@ -71,7 +71,7 @@ test('/featured add: sellers and admins add a server – the launcher gets exact
   assert.equal(featured.list(guild.id)[2].id, 'zolw-los');
 
   const list = out(await run(guild, seller, 'list'));
-  assert.match(list, /Polecane serwery \(3\/25\)/);
+  assert.match(list, /Polecane serwery \(3\/100\)/);
   assert.match(list, /⬆️ Teraz na górze w launcherze: \*\*(Hammer SMP|Żółw & Łoś ⚒)\*\* – do <t:\d+:t>\. Kolejność zmienia się sama co 2 godziny\./, 'the servers take turns at the top of the launcher');
   assert.match(list, /\*\*Hammer SMP\*\* — `mc\.hammershop\.pl:25566`\nSurvival z ekonomią i działkami\.\n-# Minecraft 1\.21\.4 · Fabric · paczka: hammer-smp-pack · survival, pvp, ekonomia · 🖼️ ikona/);
 });
@@ -103,21 +103,29 @@ test('/featured add checks the address (host or host:port) and that the icon is 
   assert.equal(featured.parseIcon('https://cdn.example.pl/icon.png?v=2'), 'https://cdn.example.pl/icon.png?v=2');
   assert.equal(featured.parseIcon(''), null);
 
-  // One entry per address, and at most 25 servers.
+  // One entry per address, and at most 100 servers.
   await run(guild, owner, 'add', BASE);
   assert.match(out(await run(guild, owner, 'add', { ...BASE, name: 'Kopia', address: 'MC.hammershop.pl' })), /Serwer \*\*mc\.hammershop\.pl\*\* jest już na liście polecanych jako \*\*Hammer SMP\*\*/);
   for (let k = 2; k <= featured.MAX_SERVERS; k += 1) featured.add(guild.id, { ...BASE, address: `s${k}.example.pl` });
-  assert.match(out(await run(guild, owner, 'add', { ...BASE, address: 'jeszcze-jeden.example.pl' })), /najwyżej 25 serwerów/);
-  assert.equal(featured.list(guild.id).length, 25);
-  assert.equal(new Set(featured.list(guild.id).map((s) => s.id)).size, 25, 'every entry has its own ID');
+  assert.match(out(await run(guild, owner, 'add', { ...BASE, address: 'jeszcze-jeden.example.pl' })), /najwyżej 100 serwerów/);
+  assert.equal(featured.list(guild.id).length, 100);
+  assert.equal(new Set(featured.list(guild.id).map((s) => s.id)).size, 100, 'every entry has its own ID');
   const full = await run(guild, owner, 'list');
-  assert.match(out(full), /Polecane serwery \(25\/25\)/, 'the full list fits in one card');
+  assert.match(out(full), /Polecane serwery \(100\/100\)/);
+  // fifteen on a card, the rest on the next pages (past the last one: the last one)
+  const cards = await Promise.all(
+    [null, 1, 2, 7, 50].map(async (page) => {
+      const embed = lastResponse(await run(guild, owner, 'list', page ? { page } : {})).embeds[0].toJSON();
+      return [embed.footer.text.split(' –')[0], embed.description.match(/— `/g).length, embed.description.includes('`s100.example.pl`')];
+    }),
+  );
+  assert.deepEqual(cards, [['Strona 1 z 7', 15, false], ['Strona 1 z 7', 15, false], ['Strona 2 z 7', 15, false], ['Strona 7 z 7', 10, true], ['Strona 7 z 7', 10, true]]);
 });
 
 test('/featured remove and its suggestions; an empty list says how to add the first server', async () => {
   const guild = await builtGuild();
   const seller = member(guild, ['member', 'seller']);
-  assert.match(out(await run(guild, seller, 'list')), /Polecane serwery \(0\/25\)[\s\S]*Lista jest pusta – dodaj pierwszy serwer przez `\/polecane dodaj`/);
+  assert.match(out(await run(guild, seller, 'list')), /Polecane serwery \(0\/100\)[\s\S]*Lista jest pusta – dodaj pierwszy serwer przez `\/polecane dodaj`/);
   assert.doesNotMatch(out(await run(guild, seller, 'list')), /Teraz na górze/);
   await run(guild, seller, 'add', BASE);
   await run(guild, seller, 'add', { name: 'SkyBlock', address: 'sky.example.pl', description: 'Wyspy.' });

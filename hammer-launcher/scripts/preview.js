@@ -1031,7 +1031,7 @@ function mock() {
     },
     i18n: { ...languageNow(), load: async () => languageNow() },
     pathForFile: (file) => (/\.hammerpack$/i.test(file?.name ?? '') ? `C:\\Users\\Gracz\\Downloads\\${file.name}` : null),
-    app: { info: async () => ({ plus: plusStatus(), version: '2.6.0', platform: 'win32', config: { name: 'Hammer Launcher', brand: 'HammerShop', channel: window.__stable ? '' : 'beta', website: 'https://hammerclient.com', shopUrl: 'https://hammershop.pl', discordInvite: '', server: { name: '', address: '' } }, root: 'C:\\Users\\Gracz\\AppData\\Roaming\\.hammer-launcher', secureStorage: true, hammerClient: { versions: ['1.21', '1.21.1', '1.21.2', '1.21.3', '1.21.4', '1.21.5', '1.21.6', '1.21.7', '1.21.8', '1.21.9', '1.21.10', '1.21.11', '26.1', '26.1.1', '26.1.2', '26.2', '26.3'], version: '2.2.1', available: true }, background: { tray: true, startWithSystem: true } }), openExternal: async () => true, openFolder: async () => '', gpuSettings: async () => true },
+    app: { info: async () => ({ plus: plusStatus(), version: '2.6.0', platform: 'win32', config: { name: 'Hammer Launcher', brand: 'HammerShop', channel: 'stable', website: 'https://hammerclient.com', shopUrl: 'https://hammershop.pl', discordInvite: '', server: { name: '', address: '' } }, root: 'C:\\Users\\Gracz\\AppData\\Roaming\\.hammer-launcher', secureStorage: true, hammerClient: { versions: ['1.21', '1.21.1', '1.21.2', '1.21.3', '1.21.4', '1.21.5', '1.21.6', '1.21.7', '1.21.8', '1.21.9', '1.21.10', '1.21.11', '26.1', '26.1.1', '26.1.2', '26.2', '26.3'], version: '2.2.1', available: true }, background: { tray: true, startWithSystem: true } }), openExternal: async () => true, openFolder: async () => '', gpuSettings: async () => true },
     window: { minimize: async () => {}, maximize: async () => {}, close: async () => {} },
     settings: {
       get: async () => ({ ...settings }),
@@ -1250,6 +1250,7 @@ function mock() {
         const i = instances.find((x) => x.id === id) ?? instances[0];
         const major = /^26/.test(i.mcVersion) ? 25 : /^1\.(21|20\.[5-9])/.test(i.mcVersion) ? 21 : /^1\.(1[89]|20)/.test(i.mcVersion) ? 17 : 8;
         const g1 = ['-XX:+IgnoreUnrecognizedVMOptions', '-Dfile.encoding=UTF-8', '-Dstdout.encoding=UTF-8', '-XX:+UseG1GC', '-XX:+ParallelRefProcEnabled', '-XX:MaxGCPauseMillis=37', '-XX:+UnlockExperimentalVMOptions', '-XX:+UnlockDiagnosticVMOptions', '-XX:+DisableExplicitGC', '-XX:G1NewSizePercent=23', '-XX:G1MaxNewSizePercent=40', '-XX:G1HeapRegionSize=16M', '-XX:G1ReservePercent=20', '-XX:G1HeapWastePercent=5', '-XX:G1MixedGCCountTarget=3', '-XX:InitiatingHeapOccupancyPercent=20', '-XX:G1MixedGCLiveThresholdPercent=90', '-XX:SurvivorRatio=32', '-XX:MaxTenuringThreshold=1', '-XX:+PerfDisableSharedMem', '-XX:+UseStringDeduplication', '-XX:+UseFastUnorderedTimeStamps', '-XX:+OmitStackTraceInFastThrow', '-XX:-DontCompileHugeMethods', '-XX:MaxNodeLimit=240000', '-XX:NodeLimitFudgeFactor=8000'];
+        const zgc = ['-XX:+IgnoreUnrecognizedVMOptions', '-Dfile.encoding=UTF-8', '-Dstdout.encoding=UTF-8', '-XX:+UseZGC', '-XX:+ZGenerational', '-XX:+DisableExplicitGC', '-XX:+PerfDisableSharedMem', '-XX:+OmitStackTraceInFastThrow'];
         return {
           system: { platform: 'win32', totalMem: 16 * GB, freeMem: 7.4 * GB, cpuModel: 'AMD Ryzen 5 5600X 6-Core Processor', cpuCores: 12, gpu: 'ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 Direct3D11 vs_5_0 ps_5_0, D3D11)', gpus: ['NVIDIA GeForce RTX 3060'], refreshHz: 144 },
           modCount: 14 + optExtrasOn(i.id).length,
@@ -1261,7 +1262,9 @@ function mock() {
             memoryMb: 4096, jvmPreset: 'recommended', optionsPreset: 'balanced', turbo: true, gpuClass: 'highend',
             reasons: [
               { key: 'memory', title: 'Pamięć: 4 GB', text: 'Masz 16 GB pamięci i 14 modów w instancji. Gra dostanie 4 GB – nigdy więcej niż połowę, bo system, Discord i przeglądarka też jej potrzebują, a zbyt duża pamięć spowalnia Javę.' },
-              { key: 'jvm', title: 'Flagi Javy: zalecane (G1GC)', text: `Dostrojony G1GC to najlepszy wybór dla większości komputerów. Flagi są dobrane do Javy ${major}, na której działa ta instancja.` },
+              major >= 21
+                ? { key: 'jvm', title: 'Flagi Javy: zalecane (ZGC)', text: `Twój procesor ma 12 wątków, a gra dostaje 4 GB pamięci – ZGC sprząta ją w tle, więc gra się przy tym nie zatrzymuje. Ta instancja działa na Javie ${major}.` }
+                : { key: 'jvm', title: 'Flagi Javy: zalecane (G1GC)', text: `Dostrojony G1GC: krótkie przerwy na sprzątanie pamięci. Flagi są dobrane do Javy ${major}, na której działa ta instancja.` },
               { key: 'options', title: 'Grafika: Zrównoważony', text: 'Twój komputer spokojnie uciągnie ładną grafikę przy wysokim FPS. Limit klatek: 144 FPS – tyle pokazuje Twój monitor (144 Hz), więcej tylko grzałoby komputer.' },
               { key: 'mods', title: 'Mody: zestaw podstawowy', text: 'Sprawdzone mody, bezpieczne dla każdego komputera. Twój procesor ma 12 wątków, więc możesz też włączyć dodatki Turbo (przełącznik przy liście modów) – szybciej wczytują świat.' },
             ],
@@ -1270,7 +1273,7 @@ function mock() {
           presets: { low: 'Słaby komputer', fps: 'Maks. FPS', balanced: 'Zrównoważony', quality: 'Jakość' },
           maxFps: { low: 120, fps: 260, balanced: 144, quality: 260 },
           java: { major, known: true, own: false, zgc: major >= 21 },
-          jvm: { memoryMb: optBoost(i.id).weak.on ? 3072 : 4096, zgcMinMb: 4096, zgcRuns: major >= 21 ? 'zgc' : 'recommended', flags: { recommended: major >= 25 ? [...g1, '-XX:+UseCompactObjectHeaders'] : g1, zgc: ['-XX:+IgnoreUnrecognizedVMOptions', '-Dfile.encoding=UTF-8', '-Dstdout.encoding=UTF-8', '-XX:+UseZGC', '-XX:+ZGenerational', '-XX:+DisableExplicitGC', '-XX:+PerfDisableSharedMem', '-XX:+OmitStackTraceInFastThrow'], vanilla: g1.slice(0, 3) }, initialMb: { recommended: 4096, zgc: 4096, vanilla: null } },
+          jvm: { memoryMb: optBoost(i.id).weak.on ? 3072 : 4096, zgcMinMb: 4096, zgcRuns: major >= 21 ? 'zgc' : 'g1', runs: major >= 21 ? 'zgc' : 'g1', flags: { recommended: major >= 21 ? zgc : g1, g1: major >= 25 ? [...g1, '-XX:+UseCompactObjectHeaders'] : g1, zgc, vanilla: g1.slice(0, 3) }, initialMb: { recommended: 4096, g1: 4096, zgc: 4096, vanilla: null } },
         };
       },
       plan: async (id, opts) => (await wait(), opts?.extras ? optExtrasPlan(id) : { supported: true, mods: [
@@ -4712,23 +4715,20 @@ async function main() {
   await count('.set-row:has-text("Pytaj przed udostępnieniem zrzutu ekranu")', 0);
   await page.evaluate(() => (window.__noShare = false));
 
-  /* ── „BETA”, the shop's news and message bar, the launcher's own updates, „Kup Hammer+” ── */
+  /* ── the name without „BETA”, the shop's news and message bar, the launcher's own updates, „Kup Hammer+” ── */
   await noToasts();
   // (as at the start of the launcher: two news items came since the start screen was last seen)
   await nav('Instancje');
   await page.evaluate(() => window.hs.settings.set({ newsSeenAt: Date.now() - 30 * 3600e3 }).then((saved) => (HS.state.settings = saved)));
   await nav('Graj');
   await page.waitForTimeout(300);
-  // „BETA” right after the name: title bar, the account's window – and in the window's title.
-  await count('.tb-brand .beta-pill', 1);
+  // (no „BETA” any more – from 3.0.1 on the name stands alone)
+  await count('.beta-pill', 0);
   await page.locator('.account-chip').click();
-  await count('.version-tag .beta-pill', 1);
+  await count('.beta-pill', 0);
   await shot('100b-konto');
   await page.keyboard.press('Escape');
-  if ((await page.title()) !== 'Hammer Launcher (beta)') errors.push(`BETA: tytuł okna to „${await page.title()}”`);
-  const nameBox = await page.locator('.tb-brand span').first().boundingBox();
-  const pillBox = await page.locator('.tb-brand .beta-pill').boundingBox();
-  if (!(pillBox.x >= nameBox.x + nameBox.width && pillBox.x - (nameBox.x + nameBox.width) < 16)) errors.push('BETA: znaczek nie stoi tuż za nazwą na pasku tytułu');
+  if ((await page.title()) !== 'Hammer Launcher') errors.push(`tytuł okna to „${await page.title()}”`);
   // Aktualności from the shop: a pinned item, tags, dates, the „nowe” mark on what came since the last visit.
   await count('.news-item', 4);
   await count('.news-item.pinned .news-pin', 1);
@@ -4920,13 +4920,12 @@ async function main() {
   await page.waitForTimeout(200);
   if (!(await updateState()).includes(T('Wersja deweloperska nie aktualizuje się sama.'))) errors.push('Ustawienia: nie widać, że wersja deweloperska się nie aktualizuje');
 
-  // „O launcherze”: the BETA mark after the name and the line with the way to Discord.
+  // „O launcherze”: the name and the version, no BETA mark and no line about it.
   await bottom();
-  await count('.card:has-text("O launcherze") h3 .beta-pill', 1);
-  await count('.beta-note button:has-text("Dołącz do Discorda")', 1);
-  await shot('166-o-launcherze-beta');
-  await fits('O launcherze – beta');
-  await small('166b-o-launcherze-beta-male-okno', async () => {
+  await count('.beta-pill, .beta-note', 0);
+  await shot('166-o-launcherze');
+  await fits('O launcherze');
+  await small('166b-o-launcherze-male-okno', async () => {
     await bottom();
     await fits('O launcherze – beta, małe okno');
   });

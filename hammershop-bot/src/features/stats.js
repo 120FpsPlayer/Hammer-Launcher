@@ -23,7 +23,7 @@ const STAT_NAMES = {
   statMembers: (n) => channelName(`👥 Członkowie: ${n.toLocaleString('en-US')}`),
   statVouches: (n) => channelName(`⭐ Opinie: ${n.toLocaleString('en-US')}`),
   // The Hammer Launcher server: the newest published launcher and how often its installer was downloaded.
-  statVersion: (v) => channelName(`🚀 Wersja: ${v ?? 'beta'}`),
+  statVersion: (v) => channelName(`🚀 Wersja: ${v ?? '–'}`),
   statDownloads: (n) => channelName(`📥 Pobrania: ${n.toLocaleString('en-US')}`),
 };
 

@@ -78,6 +78,8 @@ test('featured servers take turns: the launcher reads the bot\'s answer as it is
   assert.equal(servers[0].bumpedUntil, Date.parse(answer.nextBumpAt));
   assert.deepEqual(servers.map((s) => s.address), answer.servers.map((s) => s.address), 'the launcher keeps the bot\'s order');
   assert.ok(servers.slice(1).every((s) => !s.bumped));
+  // (both sides know the same limit, or a part of the list would never be shown)
+  assert.equal(require(launcherFeatured).MAX_SERVERS, featured.MAX_SERVERS);
   // The launcher's own line about the turns names the bot's interval.
   const text = fs.readFileSync(launcherInvite, 'utf8');
   assert.ok(text.includes(featured.BUMP_EVERY), `launcher says „${featured.BUMP_EVERY}”`);

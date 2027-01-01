@@ -144,7 +144,7 @@ test('RAM: more with mods, never more than half the computer or 12 GB', () => {
 test('JVM flags follow the Java version: 8, 17, 21 and 25', () => {
   const flags = (preset, javaMajor, extra = {}) => jvmArgs({ preset, javaMajor, ...extra });
   for (const major of [8, 16, 17, 21, 25]) {
-    for (const preset of ['recommended', 'zgc', 'vanilla', 'custom']) {
+    for (const preset of ['recommended', 'g1', 'zgc', 'vanilla', 'custom']) {
       const list = flags(preset, major);
       assert.equal(list[0], '-XX:+IgnoreUnrecognizedVMOptions', 'unknown flags never stop the game');
       assert.ok(list.includes('-Dfile.encoding=UTF-8'));
@@ -166,7 +166,7 @@ test('JVM flags follow the Java version: 8, 17, 21 and 25', () => {
   assert.ok(flags('zgc', 25).includes('-XX:+UseZGC') && !flags('zgc', 25).includes('-XX:+ZGenerational'), 'Java 25: generational is the only mode');
   assert.ok(!flags('zgc', 23).includes('-XX:+ZGenerational'));
   assert.ok(!flags('zgc', 25).includes('-XX:+UseG1GC'));
-  assert.deepEqual([effectivePreset('zgc', 17), effectivePreset('zgc', 21), effectivePreset('custom', 8), effectivePreset('dziwny', 21), effectivePreset(undefined)], ['recommended', 'zgc', 'custom', 'recommended', 'recommended']);
+  assert.deepEqual([effectivePreset('zgc', 17), effectivePreset('zgc', 21), effectivePreset('custom', 8), effectivePreset('dziwny', 21), effectivePreset(undefined)], ['g1', 'zgc', 'custom', 'g1', 'g1']);
   // Compact object headers: a product flag since Java 25, not before.
   for (const preset of ['recommended', 'zgc']) {
     assert.ok(flags(preset, 25).includes('-XX:+UseCompactObjectHeaders'), preset);
@@ -175,8 +175,8 @@ test('JVM flags follow the Java version: 8, 17, 21 and 25', () => {
   assert.ok(!flags('vanilla', 25).includes('-XX:+UseCompactObjectHeaders'));
   // The JIT may compile the game's biggest methods – with both tuned presets on every Java, never with Mojang's defaults.
   for (const major of [8, 17, 21, 25]) {
-    for (const preset of ['recommended', 'zgc']) assert.ok(JIT.every((f) => flags(preset, major).includes(f)), `${preset} ${major}`);
-    assert.ok(!JIT.some((f) => flags('vanilla', major).includes(f)));
+    for (const preset of ['recommended', 'g1', 'zgc']) assert.ok([...JIT, '-XX:MetaspaceSize=256M'].every((f) => flags(preset, major).includes(f)), `${preset} ${major}`);
+    assert.ok(![...JIT, '-XX:MetaspaceSize=256M'].some((f) => flags('vanilla', major).includes(f)));
   }
   assert.deepEqual(JIT, ['-XX:-DontCompileHugeMethods', '-XX:MaxNodeLimit=240000', '-XX:NodeLimitFudgeFactor=8000']);
   // Experimental G1 options come after the switch that unlocks them.
@@ -265,10 +265,13 @@ test('graphics cards: none, integrated, dedicated, high-end – the best one of 
 test('recommendation: a preset for every kind of computer, each choice explained in Polish', () => {
   const fabric = { loader: 'fabric' };
   const rec = (pc, mods = 20, instance = fabric) => recommend({ javaMajor: 21, ...pc }, instance, mods);
-  assert.equal(rec({ totalMem: 32 * GB, cpuCores: 12 }, 150).jvmPreset, 'zgc');
-  assert.equal(rec({ totalMem: 15.9 * GB, cpuCores: 12 }, 150).jvmPreset, 'zgc', 'a 16 GB computer reports a little less');
-  assert.equal(rec({ totalMem: 32 * GB, cpuCores: 12, javaMajor: 17 }, 150).jvmPreset, 'recommended', 'no generational ZGC before Java 21');
-  assert.equal(rec({ totalMem: 32 * GB, cpuCores: 12 }, 30).jvmPreset, 'recommended', 'few mods → G1');
+  // Java's flags: always „Zalecane” – which cleaner that is here stands in the reason.
+  const cleaner = (...args) => (assert.equal(rec(...args).jvmPreset, 'recommended'), /\((\w+)\)/.exec(rec(...args).reasons.find((r) => r.key === 'jvm').title)[1]);
+  assert.equal(cleaner({ totalMem: 32 * GB, cpuCores: 12 }, 150), 'ZGC');
+  assert.equal(cleaner({ totalMem: 15.9 * GB, cpuCores: 12 }, 20), 'ZGC', 'a 16 GB computer reports a little less');
+  assert.equal(cleaner({ totalMem: 32 * GB, cpuCores: 12, javaMajor: 17 }, 150), 'G1GC', 'no generational ZGC before Java 21');
+  assert.equal(cleaner({ totalMem: 8 * GB, cpuCores: 12 }, 30), 'G1GC', 'too little memory for the game');
+  assert.equal(cleaner({ totalMem: 16 * GB, cpuCores: 4 }, 30), 'G1GC', 'no threads to spare');
   // Graphics.
   assert.equal(rec({ totalMem: 4 * GB, cpuCores: 4 }).optionsPreset, 'low');
   assert.equal(rec({ totalMem: 16 * GB, cpuCores: 2 }).optionsPreset, 'low');
@@ -293,14 +296,14 @@ test('recommendation: a preset for every kind of computer, each choice explained
   // Dlaczego?
   const full = rec({ totalMem: 16 * GB, cpuCores: 12, gpu: 'NVIDIA GeForce RTX 3060' }, 14);
   assert.deepEqual(full.reasons.map((r) => r.key), ['memory', 'jvm', 'options', 'mods']);
-  assert.deepEqual(full.reasons.map((r) => r.title), ['Pamięć: 4 GB', 'Flagi Javy: zalecane (G1GC)', 'Grafika: Jakość', 'Mody: zestaw podstawowy']);
+  assert.deepEqual(full.reasons.map((r) => r.title), ['Pamięć: 4 GB', 'Flagi Javy: zalecane (ZGC)', 'Grafika: Jakość', 'Mody: zestaw podstawowy']);
   assert.match(full.reasons[0].text, /Masz 16 GB pamięci i 14 modów/);
-  assert.match(full.reasons[1].text, /Javy 21/);
+  assert.match(full.reasons[1].text, /12 wątków.*4 GB.*Javie 21/);
   assert.match(full.reasons[3].text, /12 wątków.*Turbo/);
   assert.ok(full.reasons.every((r) => r.text.length > 40 && r.text.endsWith('.')));
   assert.deepEqual(rec({ totalMem: 8 * GB, cpuCores: 4 }, 0, { loader: 'vanilla' }).reasons.map((r) => r.key), ['memory', 'jvm', 'options'], 'no mods without a loader');
   assert.match(rec({ totalMem: 16 * GB, cpuCores: 8, gpu: 'Intel(R) UHD Graphics 620' }).reasons[2].text, /zintegrowaną kartę graficzną/);
-  assert.match(rec({ totalMem: 32 * GB, cpuCores: 12 }, 150).reasons[1].text, /ZGC sprząta pamięć w tle/);
+  assert.match(rec({ totalMem: 32 * GB, cpuCores: 12 }, 150).reasons[1].text, /9 GB pamięci – ZGC sprząta ją w tle/);
   assert.equal(rec({ totalMem: 3 * GB, cpuCores: 4 }).reasons[0].title, 'Pamięć: 1,5 GB');
 });
 
@@ -405,7 +408,9 @@ test('services: the Optymalizacja tab gets the Java of the instance, the exact f
   const { services, instance } = setup({ mcVersion: '26.3' });
   const info = await services.optimizerInfo(instance.id);
   assert.deepEqual(info.java, { major: 25, known: false, own: false, zgc: true }, 'not installed yet → from the game version');
-  assert.ok(info.jvm.flags.recommended.includes('-XX:+UseCompactObjectHeaders') && info.jvm.flags.recommended.includes('-XX:+UseG1GC'));
+  assert.ok(info.jvm.flags.g1.includes('-XX:+UseCompactObjectHeaders') && info.jvm.flags.g1.includes('-XX:+UseG1GC'));
+  assert.ok(['g1', 'zgc'].includes(info.jvm.runs));
+  assert.deepEqual(info.jvm.flags.recommended, info.jvm.flags[info.jvm.runs], '„Zalecane” shows what it really starts with (which one depends on the computer running the tests)');
   assert.ok(info.jvm.flags.zgc.includes('-XX:+UseZGC') && !info.jvm.flags.zgc.includes('-XX:+ZGenerational'));
   assert.equal(info.jvm.flags.vanilla.length, 3);
   assert.equal(info.jvm.memoryMb, info.recommendation.memoryMb);
@@ -445,7 +450,7 @@ test('services: the monitor\'s refresh rate reaches the tab, the presets and the
   const dir = services.instances.get(instance.id).dir;
   assert.match(fs.readFileSync(path.join(dir, 'options.txt'), 'utf8'), /^maxFps:165$/m);
   // The -Xms each preset starts with is shown next to its flags.
-  assert.deepEqual(Object.keys(info.jvm.initialMb), ['recommended', 'zgc', 'vanilla']);
+  assert.deepEqual(Object.keys(info.jvm.initialMb), ['recommended', 'g1', 'zgc', 'vanilla']);
   assert.equal(info.jvm.initialMb.vanilla, null);
   // A monitor that cannot be read (or an answer nobody would believe): the presets' own limits.
   hz = 'nie wiem';
@@ -467,7 +472,7 @@ test('services: "Zoptymalizuj wszystko" does the work and says what it did', asy
   assert.deepEqual(s.mods.installed, res.installed);
   assert.ok(s.mods.installed.includes('sodium'));
   // (ZGC really runs from 4 GB of game memory – on a small computer the summary names the flags used instead)
-  assert.deepEqual([s.memoryAuto, s.jvmPreset, s.javaMajor, s.optionsPreset, s.priority, s.turbo, s.shaders], [true, s.memoryMb >= 4096 ? 'zgc' : 'recommended', 21, { key: 'balanced', label: 'Zrównoważony', later: false, maxFps: 144, vsync: false, refreshHz: null }, 'above_normal', false, false]);
+  assert.deepEqual([s.memoryAuto, s.jvmPreset, s.javaMajor, s.optionsPreset, s.priority, s.turbo, s.shaders], [true, s.memoryMb >= 4096 ? 'zgc' : 'g1', 21, { key: 'balanced', label: 'Zrównoważony', later: false, maxFps: 144, vsync: false, refreshHz: null }, 'above_normal', false, false]);
   assert.ok(s.memoryMb >= 1024 && s.memoryMb < 8192, 'memory back on automatic');
   const saved = services.instances.get(instance.id);
   assert.deepEqual([saved.memoryMb, saved.jvmPreset, saved.optimized, saved.optimizedFor], [null, 'zgc', true, '1.21.1|fabric']);
@@ -485,6 +490,6 @@ test('services: "Zoptymalizuj wszystko" does the work and says what it did', asy
   const vanilla = services.instances.create({ name: 'V', mcVersion: '1.16.5', loader: 'vanilla' });
   services.instances.update(vanilla.id, { processPriority: 'high', jvmPreset: 'zgc' });
   const v = await services.applyOptimization(vanilla.id, { mods: true, turbo: true });
-  assert.deepEqual([v.summary.mods, v.summary.turbo, v.summary.priority, v.summary.javaMajor, v.summary.jvmPreset], [null, false, 'high', 8, 'recommended']);
+  assert.deepEqual([v.summary.mods, v.summary.turbo, v.summary.priority, v.summary.javaMajor, v.summary.jvmPreset], [null, false, 'high', 8, 'g1']);
   await assert.rejects(services.applyOptimization(instance.id, { mods: false, optionsPreset: 'kosmos' }), /Nieznany preset/);
 });

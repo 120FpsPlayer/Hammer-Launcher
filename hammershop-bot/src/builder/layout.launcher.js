@@ -66,7 +66,7 @@ const CATEGORIES = [
     profile: 'stats',
     channels: [
       voice('statMembers', '👥 Członkowie: 0', { profile: 'stats' }),
-      voice('statVersion', '🚀 Wersja: beta', { profile: 'stats' }), // the newest published launcher – src/features/stats.js
+      voice('statVersion', '🚀 Wersja: –', { profile: 'stats' }), // the newest published launcher – src/features/stats.js
       voice('statDownloads', '📥 Pobrania: 0', { profile: 'stats' }),
       // „Gra teraz” was here until its number proved unreliable – src/features/stats.js deletes the old channel.
     ],

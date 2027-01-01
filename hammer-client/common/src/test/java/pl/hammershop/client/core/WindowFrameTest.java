@@ -59,4 +59,34 @@ class WindowFrameTest {
         assertTrue(WindowFrame.read(c, order(200, false)), "switched off is an order too");
         assertFalse(c.borderless);
     }
+
+    private void launcherSays(String json) throws Exception {
+        Path file = Hammer.config().directory().resolve("hammerclient-launcher.json");
+        Files.write(file, json.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        Files.setLastModifiedTime(file, java.nio.file.attribute.FileTime.fromMillis(stamp += 2000));
+        assertTrue(Hammer.config().reloadLook());
+    }
+
+    private long stamp = 1_800_000_000_000L;
+
+    /** The launcher sees TikTok LIVE Studio or OBS: no frame for this game – until the player says what they want. */
+    @Test
+    void goingLiveTakesTheFrameOff() throws Exception {
+        Config c = Hammer.config();
+        launcherSays("{\"live\":true}");
+        assertTrue(c.takeLive(), "told once …");
+        assertFalse(c.takeLive());
+        assertFalse(c.takeWindow(), "… and not as a pick of the player's");
+        assertTrue(WindowFrame.on() && WindowFrame.shown());
+        assertFalse(c.borderless, "nothing is kept of it");
+        launcherSays("{\"live\":true,\"cape\":\"gold\"}");
+        assertFalse(c.takeLive(), "the same once more is no news");
+        launcherSays("{}");
+        assertTrue(c.takeLive());
+        assertFalse(WindowFrame.on());
+        // switched off by hand, here or in the launcher: going live changes nothing any more
+        WindowFrame.pick(false);
+        launcherSays("{\"live\":true}");
+        assertFalse(WindowFrame.on());
+    }
 }

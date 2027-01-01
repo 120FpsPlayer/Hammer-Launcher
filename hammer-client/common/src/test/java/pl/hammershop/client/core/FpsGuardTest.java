@@ -116,7 +116,7 @@ class FpsGuardTest {
     void theFogMovesSlowly() {
         FpsGuard g = new FpsGuard();
         long now = 1;
-        float last = g.fogTowards(1f, now), biggest = 0, to = FpsGuard.at(FpsGuard.STEPS).fog();
+        float last = g.fogTowards(1f, now), biggest = 0, to = FpsGuard.at(FpsGuard.STEPS).fog(false);
         for (int i = 0; i < 1000; i++) {
             float f = g.fogTowards(to, now += 10_000_000);
             biggest = Math.max(biggest, Math.abs(f - last));
@@ -129,10 +129,11 @@ class FpsGuardTest {
     @Test
     void everyStepTakesMoreThanTheOneBefore() {
         FpsGuard.Shape before = FpsGuard.at(0);
-        assertEquals(new FpsGuard.Shape(1, 0, 0, 0, 1, false), before, "nothing at all");
+        assertEquals(new FpsGuard.Shape(1, 0, 0, 0, 1, 1, 1, false), before, "nothing at all");
         for (int i = 1; i <= FpsGuard.STEPS; i++) {
             FpsGuard.Shape s = FpsGuard.at(i);
-            assertTrue(s.particles() < before.particles() && s.fog() <= before.fog(), "step " + i);
+            assertTrue(s.particles() < before.particles() && s.fog(false) <= before.fog(false) && s.fog(true) <= before.fog(true) && s.size() <= before.size(), "step " + i);
+            assertTrue(s.fog(true) >= s.fog(false), "where the world's picture shrinks as well the fog comes less near: step " + i);
             assertTrue(s.smallThings() > 0 && (before.smallThings() == 0 || s.smallThings() <= before.smallThings()));
             assertTrue(before.mobs() == 0 || s.mobs() > 0 && s.mobs() <= before.mobs());
             assertTrue(before.blocks() == 0 || s.blocks() > 0 && s.blocks() <= before.blocks());
@@ -140,5 +141,11 @@ class FpsGuardTest {
             before = s;
         }
         assertTrue(before.mobs() >= 32, "mobs near the player are always there");
+    }
+
+    @Test
+    void theWorldNeverGetsSoSmallThatOneSeesIt() {
+        assertEquals(1f, FpsGuard.at(1).size());
+        assertTrue(FpsGuard.at(FpsGuard.STEPS).size() >= 0.6f);
     }
 }

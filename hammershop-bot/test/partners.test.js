@@ -319,7 +319,7 @@ test('a Discord partnership: the invite is checked, a read-only channel under PA
   // The panel's list.
   const list = await api('GET', 'partners');
   assert.deepEqual(list.body.partners.map((x) => [x.name, x.kindLabel, x.discord.channel.id, x.image]), [['Kraina Craftu', 'Discord', ch.id, 'https://cdn.discordapp.com/icons/9/kraina.png']]);
-  assert.deepEqual([list.body.info.category.id, list.body.info.max, list.body.info.featured.max], [category().id, partners.MAX_PARTNERS, 25]);
+  assert.deepEqual([list.body.info.category.id, list.body.info.max, list.body.info.featured.max], [category().id, partners.MAX_PARTNERS, 100]);
   // The same server twice, or the same name: refused.
   const again = await add(discordPartner({ name: 'Inna nazwa', invite: `https://discord.com/invite/${p.discord.code}` }));
   assert.deepEqual([again.status, again.body.error], [400, 'Serwer Discord z tego zaproszenia jest już partnerem jako „Kraina Craftu”.']);
@@ -487,7 +487,7 @@ test('„Discord + Minecraft”: both – the card shows the address too; the fe
   for (let i = featured.list(guild.id).length; i < featured.MAX_SERVERS; i += 1) featured.add(guild.id, { name: `Serwer ${i}`, address: `mc${i}.example.pl`, description: 'x' });
   const channels = guild.channels.cache.size;
   const full = await add({ ...discordPartner({ name: 'Za dużo' }), ...mcPartner({ name: 'Za dużo', kind: 'both', address: 'mc.zaduzo.pl' }) });
-  assert.deepEqual([full.status, full.body.error], [400, 'Lista polecanych serwerów w launcherze jest pełna (25 z 25) – usuń któryś w zakładce „Polecane serwery” albo wybierz współpracę „Discord”.']);
+  assert.deepEqual([full.status, full.body.error], [400, 'Lista polecanych serwerów w launcherze jest pełna (100 z 100) – usuń któryś w zakładce „Polecane serwery” albo wybierz współpracę „Discord”.']);
   assert.equal(guild.channels.cache.size, channels);
   // …but an existing partner's own entry still changes.
   const edit = await api('PUT', `partners/${p.id}`, { body: { ...discordPartner({ name: 'Duet' }), ...mcPartner({ name: 'Duet', kind: 'both', description: 'Nowy opis.', mc: '1.21.5' }), invite: p.discord.invite } });

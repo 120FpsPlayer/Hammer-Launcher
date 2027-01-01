@@ -11,7 +11,7 @@ const path = require('node:path');
 const { EventEmitter } = require('node:events');
 const { createOptimizer, PERFORMANCE_MODS, LIVE_STARTS, startedLive, gameEra } = require('../src/main/optimizer');
 const { GAME_EXTRAS, EXTRA_GROUPS, COMPANIONS } = require('../src/main/extras');
-const { jvmArgs, effectivePreset, ZGC_MIN_MB } = require('../src/main/jvm');
+const { jvmArgs, effectivePreset, smoothFits, ZGC_MIN_MB } = require('../src/main/jvm');
 const { createServices } = require('../src/main/services');
 const { tmpDir, mockFetch } = require('./helpers');
 
@@ -213,15 +213,24 @@ test('a switch of „Ulepszenia gry”: on installs the mod with its helper, off
 
 test('Java flags: ZGC only on Java 21+ and from 4 GB of game memory – below that the tuned G1 runs', () => {
   assert.equal(ZGC_MIN_MB, 4096);
-  assert.deepEqual([effectivePreset('zgc', 21, 8192), effectivePreset('zgc', 21, 4096), effectivePreset('zgc', 21, 4095), effectivePreset('zgc', 25, 2048), effectivePreset('zgc', 17, 8192), effectivePreset('zgc', 21), effectivePreset('zgc', 21, null)], ['zgc', 'zgc', 'recommended', 'recommended', 'recommended', 'zgc', 'zgc']);
-  for (const p of ['recommended', 'vanilla', 'custom']) assert.equal(effectivePreset(p, 21, 1024), p);
+  assert.deepEqual([effectivePreset('zgc', 21, 8192), effectivePreset('zgc', 21, 4096), effectivePreset('zgc', 21, 4095), effectivePreset('zgc', 25, 2048), effectivePreset('zgc', 17, 8192), effectivePreset('zgc', 21), effectivePreset('zgc', 21, null)], ['zgc', 'zgc', 'g1', 'g1', 'g1', 'zgc', 'zgc']);
+  for (const p of ['g1', 'vanilla', 'custom']) assert.equal(effectivePreset(p, 21, 1024), p);
   const big = jvmArgs({ preset: 'zgc', javaMajor: 21, memoryMb: 8192, modCount: 0 });
   assert.ok(big.includes('-XX:+UseZGC') && big.includes('-XX:+UseStringDeduplication') && !big.includes('-XX:+UseG1GC'));
   const small = jvmArgs({ preset: 'zgc', javaMajor: 21, memoryMb: 3072, modCount: 0 });
   assert.ok(small.includes('-XX:+UseG1GC') && !small.includes('-XX:+UseZGC'));
   assert.deepEqual(small, jvmArgs({ preset: 'recommended', javaMajor: 21, memoryMb: 3072, modCount: 0 }), 'exactly the recommended set');
+  // „Zalecane”: ZGC where it has a new Java, room and threads of its own – and a Windows that can run it; the tuned G1 everywhere else
+  const pc = { javaMajor: 21, memoryMb: 4096, cpuCores: 6, platform: 'linux' };
+  assert.equal(smoothFits(pc), true);
+  for (const [less, why] of [[{ javaMajor: 17 }, 'the older games'], [{ memoryMb: 3840 }, 'little memory for the game'], [{ cpuCores: 4 }, 'a processor with four threads'], [{ cpuCores: null }, 'nobody knows the processor'], [{ memoryMb: null }, 'nobody knows the memory'], [{ platform: 'win32', release: '10.0.16299' }, 'Windows 10 before 1803: Java would not start'], [{ platform: 'win32', release: '6.1.7601' }, 'Windows 7']]) assert.equal(smoothFits({ ...pc, ...less }), false, why);
+  for (const release of ['10.0.17134', '10.0.19045', '10.0.26100']) assert.equal(smoothFits({ ...pc, platform: 'win32', release }), true, release);
+  const auto = jvmArgs({ preset: 'recommended', modCount: 0, ...pc });
+  assert.deepEqual(auto, jvmArgs({ preset: 'zgc', javaMajor: 21, memoryMb: 4096, modCount: 0 }), 'exactly the set of „ZGC”');
+  assert.equal(effectivePreset('zgc', 21, 8192, { platform: 'win32', release: '10.0.16299' }), 'g1', 'picked by hand it does not stop the game on an old Windows either');
+  assert.ok(jvmArgs({ ...pc, preset: 'g1' }).includes('-XX:+UseG1GC'), 'G1 stays a choice of one\'s own');
   // the same flag never twice, and unknown ones never stop the game
-  for (const args of [big, small]) {
+  for (const args of [big, small, auto]) {
     assert.equal(new Set(args).size, args.length);
     assert.equal(args[0], '-XX:+IgnoreUnrecognizedVMOptions');
   }

@@ -93,3 +93,19 @@ test('2.0.6 published: everybody gets everything, the picked deal counts', () =>
   publish('2.1.2');
   assert.equal(keysOf('2.0.5').length, shop.FOR_SALE.length);
 });
+
+test('the site: what a new launcher brings is on the pages once that launcher is published, never before', () => {
+  const pages = require('../src/web/pages');
+  const html = (id) => pages.render(pages.PAGES.find((p) => p.id === id), 'https://example.test');
+  publish('2.1.2');
+  const before = [html('pomoc'), html('funkcje')];
+  assert.doesNotMatch(before[0], /id="dostroj"|id="straznik-fps"|launcher włącza to sam/);
+  assert.match(before[0], /id="bez-ramki"[\s\S]*id="fps-na-live"/, 'the rest of an answer stands');
+  assert.doesNotMatch(before[1], /Strażnik FPS/);
+  publish('3.0.1');
+  const after = [html('pomoc'), html('funkcje')];
+  assert.match(after[0], /id="dostroj"[\s\S]*id="straznik-fps"/);
+  assert.match(after[0], /launcher włącza to sam/);
+  assert.match(after[1], /Strażnik FPS/);
+  for (const page of [...before, ...after]) assert.doesNotMatch(page, /<!--\/?since/, 'no marker is left');
+});

@@ -257,7 +257,7 @@ function advice(run, ctx = {}) {
   if (run.avg >= 30 && run.low1 < run.avg * 0.35) {
     if (!ctx.memoryAuto && run.memoryMb && ctx.memoryMb && run.memoryMb < ctx.memoryMb - 256) out.push({ kind: 'tip', text: `Dużo przycięć (1% low daleko od średniej), a gra miała tylko ${mbText(run.memoryMb)} pamięci – zalecane jest ${mbText(ctx.memoryMb)}. Włącz „automatycznie” w karcie Pamięć RAM.` });
     else if (ctx.turbo && !run.optimization?.some((n) => TURBO_NAMES.includes(n)) && run.optimization?.length) out.push({ kind: 'tip', text: 'Dużo przycięć (1% low daleko od średniej) – zwykle to wczytywanie terenu. Dodatki Turbo (C2ME, ScalableLux) robią to na wielu rdzeniach: włącz je przy liście modów i zainstaluj.' });
-    else if (ctx.zgc && ctx.jvmPreset !== 'zgc') out.push({ kind: 'tip', text: 'Dużo przycięć mimo dobrej średniej. Przy tylu modach i tej ilości pamięci spróbuj flag ZGC – sprzątają pamięć w tle, bez zatrzymywania gry.' });
+    else if (ctx.zgc && ctx.jvmPreset !== 'zgc') out.push({ kind: 'tip', text: 'Dużo przycięć mimo dobrej średniej. Ustaw flagi Javy na „Zalecane”: na tym komputerze to ZGC, które sprząta pamięć w tle, bez zatrzymywania gry.' });
     else out.push({ kind: 'info', text: 'Dużo przycięć (1% low daleko od średniej) – w pierwszych sekundach gra często jeszcze wczytuje teren. Test 30 s da pewniejszy wynik.' });
   }
 

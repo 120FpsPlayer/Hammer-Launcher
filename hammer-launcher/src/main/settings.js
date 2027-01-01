@@ -3,6 +3,7 @@
 /** Launcher settings (settings.json). Every setting has a default, so new versions add settings safely. */
 
 const { lookJson, writeJson } = require('./store');
+const { PRESETS } = require('./jvm');
 const { freeCapes } = require('./capes');
 const capeDesign = require('../renderer/js/capedesign2').any;
 /** Capes everybody may wear – picking one of them needs no Hammer+ (capes.json → free). */
@@ -30,7 +31,7 @@ const ITEM_SKINS = {
 
 const DEFAULT_SETTINGS = Object.freeze({
   memoryMb: null, // null = picked automatically from the computer's RAM and the number of mods
-  jvmPreset: 'recommended', // recommended | zgc | vanilla | custom
+  jvmPreset: 'recommended', // recommended (the launcher picks) | g1 | zgc | vanilla | custom
   customJvmArgs: '',
   javaPath: '', // empty = Java downloaded from Mojang for each game version
   afterLaunch: 'hide', // hide | minimize | keep – what the launcher window does while the game runs
@@ -42,7 +43,8 @@ const DEFAULT_SETTINGS = Object.freeze({
   clips: CLIP_DEFAULTS, // „Klipy z gry”: { on, seconds, quality, sound } – off until the player switches it on (clips.js)
   specialServers: true, // „Serwer specjalny na liście”: a partner's special server is added once to the game's server list (specialservers.js)
   medalTipShown: false, // Medal's own Discord status: where to turn it off was said once (medal.js)
-  fpsGuard: true, // „Strażnik FPS”: Hammer Client keeps the game from falling below 60 FPS (Hammer Client 3.0.7, module `fpsguard`; the game's own switch wins)
+  liveTold: false, // the player goes live, so the game has a full screen without a frame: said once (onair.js)
+  fpsGuard: true, // „Strażnik FPS”: Hammer Client keeps the game from falling below 60 FPS (Hammer Client 4.0.1, module `fpsguard`; the game's own switch wins)
   gpuPreference: true, // Windows: ask for the faster graphics card for Java (laptops with two GPUs)
   concurrentDownloads: 16,
   selectedInstance: null,
@@ -148,7 +150,6 @@ const DEFAULT_SETTINGS = Object.freeze({
   recentServers: [],
 });
 
-const PRESETS = ['recommended', 'zgc', 'vanilla', 'custom'];
 const AFTER = ['hide', 'minimize', 'keep'];
 const PRIORITY = ['normal', 'above_normal', 'high'];
 const ACCENTS = ['orange', 'gold', 'red', 'blue', 'green', 'purple'];
@@ -240,7 +241,7 @@ function sanitize(patch, base = DEFAULT_SETTINGS) {
   if (patch.gameLookAt && typeof patch.gameLookAt === 'object') out.gameLookAt = cleanLookAt(patch.gameLookAt);
   if ('cosmeticHalo' in patch) out.cosmeticHalo = Boolean(patch.cosmeticHalo);
   if (typeof patch.cosmeticHaloStyle === 'string' && (!patch.cosmeticHaloStyle || HALOS.has(patch.cosmeticHaloStyle))) out.cosmeticHaloStyle = patch.cosmeticHaloStyle;
-  for (const key of ['showSnapshots', 'discordRpc', 'musicInGame', 'specialServers', 'medalTipShown', 'gpuPreference', 'closeOnExit', 'autoBackup', 'cloudAuto', 'playSummary', 'modUpdateCheck', 'screenshotShareAsk', 'autoUpdate', 'startWithSystem', 'closeToTray', 'capeOn']) if (key in patch) out[key] = Boolean(patch[key]);
+  for (const key of ['showSnapshots', 'discordRpc', 'musicInGame', 'specialServers', 'medalTipShown', 'liveTold', 'gpuPreference', 'closeOnExit', 'autoBackup', 'cloudAuto', 'playSummary', 'modUpdateCheck', 'screenshotShareAsk', 'autoUpdate', 'startWithSystem', 'closeToTray', 'capeOn']) if (key in patch) out[key] = Boolean(patch[key]);
   if (typeof patch.seenVersion === 'string' && /^(\d{1,9}\.\d{1,9}\.\d{1,9}(-[0-9A-Za-z.-]{1,40})?)?$/.test(patch.seenVersion)) out.seenVersion = patch.seenVersion;
   if ('updateNotes' in patch) {
     const n = patch.updateNotes;

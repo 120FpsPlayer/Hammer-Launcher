@@ -188,7 +188,9 @@ public final class Hammer {
         if (config != null && ++lookTicks % 40 == 0 && config.reloadLook()) {
             Capes.lookAgain();
             pl.hammershop.client.core.EffectSync.apply(config.takeEffects());
-            if (config.takeWindow() && platform.supports(Platform.Feature.BORDERLESS)) platform.borderless(config.borderless, false);
+            boolean live = config.takeLive(), window = config.takeWindow();
+            // (going live changes a full screen that is there; it never makes one out of a window)
+            if ((window || live && platform.fullscreen()) && platform.supports(Platform.Feature.BORDERLESS)) platform.borderless(pl.hammershop.client.core.WindowFrame.on(), false);
         }
         // an effect changed in the module panel: the launcher hears about it
         if (config != null && lookTicks % 10 == 0) pl.hammershop.client.core.EffectSync.watch();
@@ -1027,6 +1029,25 @@ public final class Hammer {
     /** „Strażnik FPS”: what the fog's distance is multiplied with, for a view of so many blocks (1 = as it is). */
     public static float guardFog(float view) {
         return config == null || Modules.fpsGuard == null ? 1f : Modules.fpsGuard.fogScale(view);
+    }
+
+    /** Can the world be drawn in another size than the window's right now (a shader pack has pictures of its own)? */
+    public static boolean scalesWorld() {
+        return Modules.worldSize != null && platform != null && platform.scalesWorld();
+    }
+
+    /** How large the world is drawn, 1 = pixel for pixel (asked with every frame): „Rozdzielczość świata” and what the FPS guard takes of it. */
+    public static float worldScale() {
+        if (config == null || Modules.worldSize == null) return 1f;
+        float scale = Modules.worldSize.scale();
+        if (photo().active()) return Math.max(1f, scale); // (a photo is never made of fewer pixels)
+        if (Modules.fpsGuard != null) scale *= Modules.fpsGuard.worldScale();
+        return Math.max(0.5f, Math.min(2f, Math.round(scale * 50) / 50f));
+    }
+
+    /** How sharp the world's edges are made when it is drawn smaller, 0–1. */
+    public static float worldSharpness() {
+        return Modules.worldSize == null ? 1f : Modules.worldSize.sharpness();
     }
 
     /**

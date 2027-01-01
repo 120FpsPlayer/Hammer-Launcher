@@ -137,6 +137,11 @@ public interface Platform {
         return false;
     }
 
+    /** {@link Feature#WORLD_SCALE}, and nothing is in its way at this moment: no shader pack, no failure. */
+    default boolean scalesWorld() {
+        return false;
+    }
+
     /** How many pictures a second the screen shows that the game's window is on. */
     default int screenHz() {
         return 60;
@@ -542,9 +547,14 @@ public interface Platform {
         return null;
     }
 
+    /** Does the game fill the whole screen now (with a frame or without)? */
+    default boolean fullscreen() {
+        return false;
+    }
+
     /** Full screen has no frame ({@link pl.hammershop.client.core.WindowFrame}) – where the game has an option for it: what that says. */
     default boolean borderless() {
-        return pl.hammershop.client.Hammer.config().borderless;
+        return pl.hammershop.client.core.WindowFrame.on();
     }
 
     /**
@@ -740,6 +750,8 @@ public interface Platform {
         PHOTO_FILTERS,
         /** „Nasycenie kolorów”: the picture of the world can be drawn with stronger or paler colours. */
         SATURATION,
+        /** „Rozdzielczość świata”: the world can be drawn in fewer pixels than the window has ({@code Hammer.worldScale}), the HUD in all of them. */
+        WORLD_SCALE,
         /** The game's scoreboard, boss bar, title and action bar can be moved in the HUD editor. */
         VANILLA_HUD,
         /** Titles: a picture can be drawn over a player's name tag in the world. */

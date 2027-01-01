@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * „Dostrój do mojego komputera”. The work is done by Hammer Client (core/Tuner.java, 3.0.7 and newer): started with
+ * „Dostrój do mojego komputera”. The work is done by Hammer Client (core/Tuner.java, 4.0.1 and newer): started with
  *
  *   -Dhammerclient.tune=<goal>   (frames per second to reach; 0 = as many as there are)
  *
@@ -17,7 +17,7 @@ const { readJson, writeJson } = require('./store');
 const { compareVersions } = require('./hammerclient');
 const { optionValues, readOptionsFile, writeOptionsFile } = require('./gameoptions');
 
-const MIN_CLIENT = '3.0.7';
+const MIN_CLIENT = '4.0.1';
 const MAX_BYTES = 32 * 1024;
 const MOST = 0;
 
@@ -48,7 +48,7 @@ const gains = (v) => (Array.isArray(v) ? v.filter((g) => g && ID.test(g.id) && t
 function values(v) {
   const out = {};
   if (!v || typeof v !== 'object' || Array.isArray(v)) return out;
-  for (const [k, x] of Object.entries(v)) if ((k in LINES || k === 'glass' || /^m\.[a-z][a-z0-9_]{0,31}$/.test(k)) && typeof x === 'string' && /^[a-z0-9.]{1,12}$/.test(x)) out[k] = x;
+  for (const [k, x] of Object.entries(v)) if ((k in LINES || k === 'glass' || k === 'world' || /^m\.[a-z][a-z0-9_]{0,31}$/.test(k)) && typeof x === 'string' && /^[a-z0-9.]{1,12}$/.test(x)) out[k] = x;
   return out;
 }
 
@@ -126,7 +126,7 @@ function undo(instance, result = last(instance)) {
     back.push(key);
   }
   if (Object.keys(write).length) writeOptionsFile(instance.dir, write);
-  const ours = Object.keys(result.old).filter((k) => k === 'glass' || k.startsWith('m.'));
+  const ours = Object.keys(result.old).filter((k) => k === 'glass' || k === 'world' || k.startsWith('m.'));
   if (ours.length) {
     const before = readJson(path.join(folder(instance), 'hammerclient.json'), null);
     const mod = readJson(modFile(instance), null);
@@ -135,6 +135,11 @@ function undo(instance, result = last(instance)) {
         if (key === 'glass') {
           if (Number.isInteger(before?.glassBlur)) mod.glassBlur = before.glassBlur;
           else delete mod.glassBlur; // (as the mod comes)
+        } else if (key === 'world') {
+          // „Rozdzielczość świata”: the module as it was, its size too – it had never been touched: off
+          const modules = mod.profiles?.[mod.profile]?.modules;
+          const was = before?.profiles?.[mod.profile]?.modules?.worldsize;
+          if (modules?.worldsize) modules.worldsize = was ?? { ...modules.worldsize, enabled: false };
         } else {
           const module = mod.profiles?.[mod.profile]?.modules?.[key.slice(2)];
           if (module) module.enabled = true; // (a tuning only ever switches ours off)

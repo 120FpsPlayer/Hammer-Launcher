@@ -12,6 +12,7 @@ const crypto = require('node:crypto');
 const { readJson, writeJson } = require('./store');
 const { fileReason, walk } = require('./fsutil');
 const { langFor } = require('./gameoptions');
+const { PRESETS } = require('./jvm');
 
 const LOADERS = ['vanilla', 'fabric', 'quilt', 'forge', 'neoforge'];
 const ICONS = ['hammer', 'grass', 'diamond', 'sword', 'pickaxe', 'creeper', 'nether', 'end', 'rocket', 'star'];
@@ -48,7 +49,7 @@ function clean(data, base = {}) {
   if (ICONS.includes(data.icon)) out.icon = data.icon;
   if ('isle' in data) out.isle = ISLES.includes(data.isle) ? data.isle : null;
   if ('memoryMb' in data) out.memoryMb = data.memoryMb == null || data.memoryMb === '' ? null : Math.min(65536, Math.max(1024, Math.round(Number(data.memoryMb)) || 1024));
-  if ('jvmPreset' in data) out.jvmPreset = ['recommended', 'zgc', 'vanilla', 'custom'].includes(data.jvmPreset) ? data.jvmPreset : null;
+  if ('jvmPreset' in data) out.jvmPreset = PRESETS.includes(data.jvmPreset) ? data.jvmPreset : null;
   if (typeof data.customJvmArgs === 'string') out.customJvmArgs = data.customJvmArgs.slice(0, 2000);
   if (typeof data.javaPath === 'string') out.javaPath = data.javaPath.trim();
   if ('optimized' in data) out.optimized = Boolean(data.optimized);

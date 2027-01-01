@@ -30,7 +30,7 @@ const { createSelfUpdate, updatesBase, isNewer } = require('./selfupdate');
 const { APP_VERSION, userAgent } = require('./net');
 const { systemInfo, refreshRate } = require('./system');
 const { majorOf, javaMajorFor, detectJavaMajor } = require('./java');
-const { jvmArgs, effectivePreset, zgcSupported, initialMemory, weakMemory, ZGC_MIN_MB } = require('./jvm');
+const { jvmArgs, effectivePreset, smoothFits, zgcSupported, initialMemory, weakMemory, ZGC_MIN_MB } = require('./jvm');
 const { LOADER_NAMES } = require('./installer');
 const { createCommunity } = require('./community');
 const { listScreenshots, removeScreenshot, screenshotPath, readScreenshot, saveEdited } = require('./gallery');
@@ -132,7 +132,7 @@ const { createDispatcher } = require('./installer');
  * recorder (recorder.js – a hidden window) + clipsDir(): „Klipy z gry”; without them nothing is recorded.
  * `hostParts` replaces pieces of „Mój serwer” in the tests (host.js, playit.js).
  */
-function createServices({ root, config, accounts, emit = () => {}, fetchFn = (...a) => fetch(...a), presence = null, gpuInfo = () => null, display = () => null, launchFn, clientDir = null, clientJar = null, trash = null, versionsApi = versions, officialDir = null, pickFile = null, saveFile = null, convertImage = null, copyImage = null, capes = loadCapes(), now = () => Date.now(), prepareFn = prepareInstance, t = (text) => text, gameLanguage = () => 'pl_pl', appVersion = APP_VERSION, updater = null, updateSupport = { supported: false, reason: 'dev' }, updateLog = () => {}, downloadKey = () => null, medalRunning = async () => false, onBattery = () => false, importPlaces = null, openUrl = null, powerRun = null, powerPlatform = process.platform, pingFn = ping, mediaSource = null, squarePicture = null, recorder = null, clipsDir = null, windowOpen = () => true, hostParts = {}, giftsSpread = 30_000 }) {
+function createServices({ root, config, accounts, emit = () => {}, fetchFn = (...a) => fetch(...a), presence = null, gpuInfo = () => null, display = () => null, launchFn, clientDir = null, clientJar = null, trash = null, versionsApi = versions, officialDir = null, pickFile = null, saveFile = null, convertImage = null, copyImage = null, capes = loadCapes(), now = () => Date.now(), prepareFn = prepareInstance, t = (text) => text, gameLanguage = () => 'pl_pl', appVersion = APP_VERSION, updater = null, updateSupport = { supported: false, reason: 'dev' }, updateLog = () => {}, downloadKey = () => null, medalRunning = async () => false, onAir = async () => null, onBattery = () => false, importPlaces = null, openUrl = null, powerRun = null, powerPlatform = process.platform, pingFn = ping, mediaSource = null, squarePicture = null, recorder = null, clipsDir = null, windowOpen = () => true, hostParts = {}, giftsSpread = 30_000 }) {
   const paths = createPaths(root);
   fs.mkdirSync(paths.instances, { recursive: true });
   // A launcher that has been used before (it has its settings) – told apart from a fresh install for „Co nowego”.
@@ -886,6 +886,36 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       .catch(() => null);
   }
 
+  /* ── going live (onair.js): the program the player does it with, while a game runs and nobody has touched „Pełny ekran bez ramki” ── */
+  let air = null;
+  let airTimer = null;
+  /** Looks once; → true when that was news. A slow computer does not hold the start back. Never throws. */
+  async function lookOnAir(ms = 1500) {
+    if (air || settings.get().borderless) return false;
+    const found = await Promise.race([Promise.resolve().then(onAir).catch(() => null), new Promise((r) => setTimeout(() => r(null), ms).unref?.())]);
+    if (!found || settings.get().borderless) return false;
+    air = found;
+    if (!settings.get().liveTold) {
+      settings.set({ liveTold: true });
+      emit('toast', { kind: 'info', text: `Działa ${found}, więc gra będzie na pełnym ekranie bez ramki – okno czatu z live’a zostanie nad nią. Zmienisz to w Ustawienia → Gra.`, ms: 15_000 });
+    }
+    return true;
+  }
+  /** While a game runs: the program may be started after it. */
+  function watchOnAir() {
+    if (airTimer) return;
+    airTimer = setInterval(async () => {
+      if (!effectWatchers.size) {
+        clearInterval(airTimer);
+        airTimer = null;
+        air = null;
+        return;
+      }
+      if (await lookOnAir(5000)) lookToGames();
+    }, 60_000);
+    airTimer.unref?.();
+  }
+
   /* ── „Plan zasilania na czas gry” (powerplan.js, Windows) ── */
   const powerPlan = createPowerPlan({ file: path.join(root, 'powerplan.json'), run: powerRun, platform: powerPlatform, now });
   /** A game runs on mains power and the switch is on: Windows' „Wysoka wydajność” plan. Never in the way of anything. */
@@ -1331,7 +1361,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       javaUsed.set(instance.id, prepared.javaPath);
       progress.stage('launch');
       const modCount = countMods(instance.dir);
-      let options = buildLaunchOptions({ paths, instance, settings: s, account, versionId: prepared.versionId, javaPath: prepared.javaPath, javaMajor: prepared.javaMajor, totalMem: os.totalmem(), modCount, config, join: join ? true : undefined, server: joinAddress, world: openWorld });
+      let options = buildLaunchOptions({ paths, instance, settings: s, account, versionId: prepared.versionId, javaPath: prepared.javaPath, javaMajor: prepared.javaMajor, totalMem: os.totalmem(), cpuCores: os.cpus().length, modCount, config, join: join ? true : undefined, server: joinAddress, world: openWorld });
       // Optymalizacja: mods that fight each other and what would spoil this start, said once (startNotes).
       if (!benchmark) startNotes(instance, options.maxMemory, modCount);
       if (benchmark) {
@@ -1370,6 +1400,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       if (benchmark) return { ok: true, memoryMb: options.maxMemory, versionId: prepared.versionId, worldOpened: true, benchmark: true };
       if (clientActive) startShare(instance);
       if (clientActive) watchEffects(instance);
+      if (clientActive) watchOnAir();
       if (clientActive) music?.started(instance.id, instance.dir);
       if (clientActive) clipper?.started(instance.id, instance.dir, instance.mcVersion);
       if (joinAddress) {
@@ -1418,6 +1449,8 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     const invite = await community.inviteSoon().catch(() => null); // never holds the start back for a slow site
     // what the account holds through codes, asked again – a slow site does not hold the start back (the copy from before counts)
     if (as === playerId()) await Promise.race([Promise.all([codeItems.refresh().catch(() => null), reforge.refresh().catch(() => null)]), new Promise((r) => setTimeout(r, 1500).unref?.())]);
+    if (!effectWatchers.size) air = null; // (no game runs: looked at anew)
+    await lookOnAir();
     // a game started while an update waits hears about it in its chat; after the update the old note goes
     const update = updateNotice(selfUpdate.status());
     writeGameNotice(instance.dir, update);
@@ -1462,6 +1495,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       const sys = systemInfo(gpuInfo(), display());
       const java = javaOf(instance, s);
       const rec = recommend({ totalMem: sys.totalMem, cpuCores: sys.cpuCores, javaMajor: java.major, gpu: sys.gpus.length ? sys.gpus : sys.gpu, refreshHz: sys.refreshHz }, instance, countMods(instance.dir));
+      const heap = memoryFor({ instance, settings: s, totalMem: sys.totalMem, modCount: countMods(instance.dir) });
       return fpsTest.advice(run, {
         graphics: readGraphics(instance.dir),
         refreshHz: sys.refreshHz,
@@ -1469,8 +1503,8 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
         memoryMb: rec.memoryMb,
         memoryAuto: instance.memoryMb == null && s.memoryMb == null,
         turbo: rec.turbo,
-        zgc: rec.jvmPreset === 'zgc',
-        jvmPreset: effectivePreset(instance.jvmPreset || s.jvmPreset || 'recommended', java.major),
+        zgc: smoothFits({ javaMajor: java.major, memoryMb: heap, cpuCores: sys.cpuCores }),
+        jvmPreset: effectivePreset(instance.jvmPreset || s.jvmPreset || 'recommended', java.major, heap, { cpuCores: sys.cpuCores }),
       });
     } catch {
       return []; // tips are a nicety – the result is shown all the same
@@ -1659,7 +1693,8 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     const java = javaOf(instance, s);
     const modCount = countMods(instance.dir);
     const memoryMb = memoryFor({ instance, settings: s, totalMem: sys.totalMem, modCount });
-    const flags = (preset) => jvmArgs({ preset, javaMajor: java.major, memoryMb, modCount });
+    const flags = (preset) => jvmArgs({ preset, javaMajor: java.major, memoryMb, modCount, cpuCores: sys.cpuCores });
+    const runs = (preset) => effectivePreset(preset, java.major, memoryMb, { cpuCores: sys.cpuCores });
     // The card the game drew on last time (gamegpu.js) – judged against the computer as it is now.
     const seen = instance.gameGpu?.renderer ? { ...gameGpu.judge(instance.gameGpu.renderer, sys.gpus.length ? sys.gpus : sys.gpu), at: instance.gameGpu.at ?? null, java: instance.gameGpu.java ?? null } : null;
     const recommendation = recommend({ totalMem: sys.totalMem, cpuCores: sys.cpuCores, javaMajor: java.major, gpu: sys.gpus.length ? sys.gpus : sys.gpu, refreshHz: sys.refreshHz }, instance, modCount);
@@ -1694,8 +1729,8 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       maxFps: Object.fromEntries(Object.keys(OPTION_PRESETS).map((k) => [k, maxFpsFor(k, sys.refreshHz)])),
       java: { major: java.major, known: java.known, own: java.own, zgc: zgcSupported(java.major) },
       // The heap the game starts with (-Xms) under each preset – the whole heap with the tuned flags on a computer with memory to spare.
-      // (zgcMinMb: below this heap ZGC is not used – the tuned G1 runs instead; zgcRuns: what „ZGC” would really start with)
-      jvm: { memoryMb, zgcMinMb: ZGC_MIN_MB, zgcRuns: effectivePreset('zgc', java.major, memoryMb), flags: { recommended: flags('recommended'), zgc: flags('zgc'), vanilla: flags('vanilla') }, initialMb: Object.fromEntries(['recommended', 'zgc', 'vanilla'].map((p) => [p, initialMemory({ preset: effectivePreset(p, java.major, memoryMb), maxMemory: memoryMb, totalMem: sys.totalMem }) ?? null])) },
+      // (zgcMinMb: below this heap ZGC is not used – the tuned G1 runs instead; zgcRuns, runs: what „ZGC” and „Zalecane” really start with)
+      jvm: { memoryMb, zgcMinMb: ZGC_MIN_MB, zgcRuns: runs('zgc'), runs: runs('recommended'), flags: Object.fromEntries(['recommended', 'g1', 'zgc', 'vanilla'].map((p) => [p, flags(p)])), initialMb: Object.fromEntries(['recommended', 'g1', 'zgc', 'vanilla'].map((p) => [p, initialMemory({ preset: runs(p), maxMemory: memoryMb, totalMem: sys.totalMem }) ?? null])) },
     };
   }
 
@@ -1775,7 +1810,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       memoryMb: heapMb,
       memoryAuto: instance.memoryMb == null && s.memoryMb == null,
       modCount,
-      jvmPreset: effectivePreset(preset, java.major, heapMb),
+      jvmPreset: effectivePreset(preset, java.major, heapMb, { cpuCores: os.cpus().length }),
       // What is still wrong after the work (mods that fight each other, things that would spoil a start).
       health: healthNow(instance, heapMb, modCount),
       javaMajor: java.major,
@@ -2738,7 +2773,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
   function lookForGame() {
     const st = plus.status();
     const cape = wornCape();
-    return { plus: { active: st.active, until: st.until }, cape, capeDesign: cape === DESIGN_CAPE ? savedDesign() : '', cosmetics: wornCosmetics(), unlocked: codeItems.unlocked(), plusSet: codeItems.plusSet(), effects: settings.get().gameEffects, friends: settings.get().friendsOn, forge: wornForge(cape), itemsAt: settings.get().gameLookAt, menus: settings.get().gameMenus, borderless: settings.get().borderless };
+    return { plus: { active: st.active, until: st.until }, cape, capeDesign: cape === DESIGN_CAPE ? savedDesign() : '', cosmetics: wornCosmetics(), unlocked: codeItems.unlocked(), plusSet: codeItems.plusSet(), effects: settings.get().gameEffects, friends: settings.get().friendsOn, forge: wornForge(cape), itemsAt: settings.get().gameLookAt, menus: settings.get().gameMenus, borderless: settings.get().borderless, live: Boolean(air) };
   }
 
   /**

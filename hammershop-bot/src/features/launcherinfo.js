@@ -53,7 +53,7 @@ function card(guild, { live = false } = {}) {
   const release = live ? currentRelease() : null;
   if (release) {
     c.addSeparatorComponents(divider());
-    c.addTextDisplayComponents(text(`${E('download')} **Aktualna wersja: ${release.version}** (beta) · ${ts(Date.parse(release.date), 'D')}${release.notes ? `\n${truncate(release.notes, 600)}` : ''}`));
+    c.addTextDisplayComponents(text(`${E('download')} **Aktualna wersja: ${release.version}** · ${ts(Date.parse(release.date), 'D')}${release.notes ? `\n${truncate(release.notes, 600)}` : ''}`));
   }
   c.addSeparatorComponents(divider());
   c.addTextDisplayComponents(

@@ -11,6 +11,7 @@ import pl.hammershop.client.fabric.FabricPlatform;
 public abstract class MotionBlurMixin {
     @Inject(method = "renderLevel", at = @At("TAIL"))
     private void hammer$motionBlur(CallbackInfo ci) {
+        pl.hammershop.client.fabric.WorldScale.end(); // the world in the window's size, whatever size it was drawn in
         FabricPlatform.motionBlur();
         FabricPlatform.photoFilterPass(); // photo mode's colour filter, over the same picture
         pl.hammershop.client.fabric.GlassBlur.world(); // … and what our glass shows of it

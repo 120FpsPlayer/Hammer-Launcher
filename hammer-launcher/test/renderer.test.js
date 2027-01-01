@@ -1643,6 +1643,51 @@ ui('Polecane serwery: two and more golden ones stand in one row over the others;
   });
 });
 
+ui('Polecane serwery: a hundred of them – only what is in sight is asked, a few at a time, and never more than nine dots', async () => {
+  const hundred = () => {
+    window.__featured = Array.from({ length: 100 }, (_, i) => ({ id: `s${i}`, name: `Serwer numer ${i + 1}`, address: `mc.numer${i}.pl`, description: 'Kolejny na liście.', tags: [i === 90 ? 'skyblock' : 'survival'], icon: null, mc: null, loader: null, pack: null }));
+    window.__asks = { all: [], now: 0, most: 0 };
+    const was = window.hs.server.ping;
+    window.hs.server.ping = async (address) => {
+      if (!address.startsWith('mc.numer')) return was(address);
+      const a = window.__asks;
+      a.all.push(address);
+      a.most = Math.max(a.most, ++a.now);
+      await new Promise((r) => setTimeout(r, 60));
+      a.now--;
+      return { online: true, players: { online: 7, max: 50 }, latency: 20, version: '1.21.4' };
+    };
+  };
+  await withLauncher({ patch: hundred, width: 1366, height: 768 }, async ({ page, nav, until }) => {
+    await page.locator('.home').waitFor();
+    await page.waitForTimeout(300);
+    await page.evaluate(() => (window.__asks.all = [])); // (Graj asks three of them for its own strip)
+    await nav('Serwery');
+    await page.locator('.featured .feat-track .feat', { hasText: '7' }).first().waitFor();
+    await page.waitForTimeout(500);
+    const first = await page.evaluate(() => window.__asks);
+    assert.ok(first.all.length >= 3 && first.all.length <= 14, `asked at once: ${first.all.length}`);
+    assert.ok(first.most <= 8, `${first.most} at one time`);
+    const dots = page.locator('.featured .feat-dots .sb-dot');
+    assert.equal(await dots.count(), 9);
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.featured .feat-dots .sb-dot')].map((d) => d.className)), ['sb-dot on', ...Array(7).fill('sb-dot'), 'sb-dot more']);
+    // the last dot leads on: the ones after it come up, the servers there are asked only now
+    await dots.nth(8).click();
+    await until(() => document.querySelector('.featured .feat-dots .sb-dot.on')?.getAttribute('aria-label').includes('strona 9 z') && document.querySelectorAll('.featured .feat-dots .sb-dot.more').length === 2);
+    await until((n) => window.__asks.all.length > n, first.all.length);
+    // every one of them in a window of its own: found by a tag; the open window fills as one scrolls
+    await page.locator('.srv-top button', { hasText: 'Wszystkie' }).click();
+    assert.equal(await page.locator('.modal .feat').count(), 100);
+    await page.waitForTimeout(500);
+    assert.ok((await page.evaluate(() => window.__asks.all.length)) < 75, 'the ones further down wait');
+    await page.locator('.modal input[type=search]').fill('skyblock');
+    await until(() => document.querySelectorAll('.modal .feat').length === 1 && /7/.test(document.querySelector('.modal .feat .feat-status').textContent));
+    const all = await page.evaluate(() => window.__asks);
+    assert.equal(new Set(all.all).size, all.all.length, 'nobody is asked twice');
+    assert.ok(all.most <= 8);
+  });
+});
+
 ui('Polecane serwery in English: the dots under both rows are named in English too', async () => {
   const patch = () => {
     const make = (n, special) => ({ id: `s${n}`, name: `Serwer ${n}`, address: `s${n}.example.com`, version: '1.21.1', description: 'Opis', tags: [], ...(special && { special: true }) });

@@ -512,6 +512,7 @@
    * dots turn them. every: turns by itself after so many ms – not while the mouse or the keyboard is on it, not when nothing
    * may move.
    */
+  const DOTS = 9;
   function pager(name, { least, most, every = 0 }) {
     const track = h('div.feat-track');
     const dots = h('div.feat-dots');
@@ -524,12 +525,24 @@
       track.scrollTo({ left: page * stepOf(), behavior: smooth ? 'smooth' : 'instant' });
       drawDots();
     }
+    /** A dot per page – of many pages the ones around this one; a small dot at an end says that there are more. */
     function drawDots() {
       const n = pages();
       const held = dots.contains(document.activeElement);
+      const from = n <= DOTS ? 0 : Math.max(0, Math.min(n - DOTS, page - Math.floor(DOTS / 2)));
+      const to = Math.min(n, from + DOTS);
       dots.hidden = n < 2;
-      clear(dots, n < 2 ? null : Array.from({ length: n }, (_, i) => h(`button.sb-dot${i === page ? '.on' : ''}`, { type: 'button', 'aria-label': `${name} – strona ${i + 1} z ${n}`, 'aria-current': i === page ? 'true' : null, onclick: () => turn(i) })));
-      if (held) dots.children[page]?.focus();
+      clear(
+        dots,
+        n < 2
+          ? null
+          : Array.from({ length: to - from }, (_, k) => {
+              const i = from + k;
+              const more = (i === from && from > 0) || (i === to - 1 && to < n);
+              return h(`button.sb-dot${i === page ? '.on' : ''}${more ? '.more' : ''}`, { type: 'button', 'aria-label': `${name} – strona ${i + 1} z ${n}`, 'aria-current': i === page ? 'true' : null, onclick: () => turn(i) });
+            }),
+      );
+      if (held) dots.children[page - from]?.focus();
     }
     dots.addEventListener('keydown', (e) => ['ArrowLeft', 'ArrowRight'].includes(e.key) && (e.preventDefault(), turn(page + (e.key === 'ArrowRight' ? 1 : -1))));
     track.addEventListener('scroll', HS.debounce(() => {
@@ -575,10 +588,60 @@
   function featuredCard({ has, onAdded }) {
     const el = h('div.srv-top');
     let servers = [];
-    const status = new Map();
+    const status = new Map(); // address → its answer
+    const asked = new Set(); // addresses asked already, or waiting for it
+    const waiting = [];
+    let asking = 0;
     const joining = new Set(); // servers whose „Graj” is working
     let alive = true;
     const opened = new Set(); // the open windows of ours: they follow the answers of the servers too
+
+    /*
+     * A hundred servers are never asked at once: a server is asked who plays there when its tile comes into sight (here or in
+     * the window with all of them), at most AT_ONCE at a time.
+     */
+    const AT_ONCE = 8;
+    function ask(s) {
+      if (!s || asked.has(s.address)) return;
+      asked.add(s.address);
+      waiting.push(s);
+      next();
+    }
+    function next() {
+      while (alive && asking < AT_ONCE && waiting.length) {
+        const s = waiting.shift();
+        asking++;
+        api.server.ping(s.address).then((answer) => answer, () => ({ online: false })).then((answer) => {
+          asking--;
+          if (!alive) return;
+          status.set(s.address, answer);
+          repaint(s);
+          next();
+        });
+      }
+    }
+    const sight = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) if (e.isIntersecting) (sight.unobserve(e.target), ask(servers.find((s) => s.id === e.target.dataset.server)));
+      },
+      { rootMargin: '60px 260px' }, // (the next page of the row is asked before it is turned to)
+    );
+    const seen = (el, s) => {
+      if (!asked.has(s.address)) sight.observe(el);
+      return el;
+    };
+    /** The answer of one server: its tiles are drawn anew, wherever they stand – nothing else moves. */
+    function repaint(s) {
+      for (const old of document.querySelectorAll(`.feat[data-server="${s.id}"]`)) {
+        const make = old.closest('.feat-gold') ? special : old.closest('.srv-top, .feat-all') ? tile : null;
+        if (!make) continue; // (Graj has tiles of its own)
+        const held = old.contains(document.activeElement) ? [...old.querySelectorAll('button')].indexOf(document.activeElement) : null;
+        const fresh = make(s);
+        old.replaceWith(fresh);
+        if (held !== null) (fresh.querySelectorAll('button')[held] ?? fresh).focus({ preventScroll: true });
+      }
+      for (const paint of opened) paint(s);
+    }
 
     const listedOn = (s) => Boolean(state.instance) && has(s.address);
     function addBtn(s, cls = '') {
@@ -602,7 +665,7 @@
         h('span', listed ? 'Na liście' : 'Dodaj'),
       );
     }
-    // (the tiles are redrawn with every ping answer: the button of a server being joined stays off across that)
+    // (a tile is drawn anew with its answer: the button of a server being joined stays off across that)
     const playBtn = (s, small = false) =>
       h(
         `button.btn.sm.primary${small ? '.icon' : ''}`,
@@ -631,7 +694,8 @@
       const body = h('div.feat-more');
       const acts = h('div.row', { style: { gap: '8px' } });
       const m = HS.modal({ title: s.name, icon: 'server', body, foot: [h('button.btn.ghost', { type: 'button', onclick: () => m.close() }, 'Zamknij'), acts], onClose: () => opened.delete(paint) });
-      const paint = () => {
+      const paint = (only) => {
+        if (only && only.id !== s.id) return;
         const answer = status.get(s.address);
         clear(
           body,
@@ -643,6 +707,7 @@
       };
       opened.add(paint);
       paint();
+      ask(s);
     }
     const open = (s) => ({
       tabIndex: 0,
@@ -656,25 +721,31 @@
     });
     /** One of the servers that take turns: small – its picture, name and who plays there. */
     const tile = (s) =>
-      h(
-        `div.feat.compact.clickable${look(s)}`,
-        { 'data-server': s.id, ...open(s) },
-        remotePic(s.icon, 'server', status.get(s.address)?.favicon),
-        h('div.grow', h('div.feat-line', HS.raw(h('b.ellipsis', s.name)), bumpMark(s)), online(status.get(s.address))),
-        playBtn(s, true),
+      seen(
+        h(
+          `div.feat.compact.clickable${look(s)}`,
+          { 'data-server': s.id, ...open(s) },
+          remotePic(s.icon, 'server', status.get(s.address)?.favicon),
+          h('div.grow', h('div.feat-line', HS.raw(h('b.ellipsis', s.name)), bumpMark(s)), online(status.get(s.address))),
+          playBtn(s, true),
+        ),
+        s,
       );
     const special = (s) =>
-      h(
-        `div.feat${look(s)}.clickable`,
-        { 'data-server': s.id, ...open(s) },
-        goldFrame(s, 12),
-        remotePic(s.icon, 'server', status.get(s.address)?.favicon),
+      seen(
         h(
-          'div.grow',
-          h('div.feat-line', HS.raw(h('b.ellipsis', s.name)), specialMark(s), bumpMark(s)),
-          s.description ? HS.raw(h('p', s.description)) : null,
-          h('div.feat-acts', online(status.get(s.address)), addBtn(s), playBtn(s)),
+          `div.feat${look(s)}.clickable`,
+          { 'data-server': s.id, ...open(s) },
+          goldFrame(s, 12),
+          remotePic(s.icon, 'server', status.get(s.address)?.favicon),
+          h(
+            'div.grow',
+            h('div.feat-line', HS.raw(h('b.ellipsis', s.name)), specialMark(s), bumpMark(s)),
+            s.description ? HS.raw(h('p', s.description)) : null,
+            h('div.feat-acts', online(status.get(s.address)), addBtn(s), playBtn(s)),
+          ),
         ),
+        s,
       );
 
     /** Every recommended server at once, with a field to look one up. */
@@ -683,7 +754,8 @@
       const field = h('input.input', { type: 'search', placeholder: 'Szukaj po nazwie albo tagu…', 'aria-label': 'Szukaj polecanego serwera', spellcheck: false, autocomplete: 'off' });
       const list = h('div.feat-all');
       const m = HS.modal({ title: 'Polecane serwery', icon: 'star', wide: true, body: h('div.form', field, list), foot: [h('button.btn.ghost', { type: 'button', onclick: () => m.close() }, 'Zamknij')], onClose: () => opened.delete(paint) });
-      const paint = () => {
+      const paint = (only) => {
+        if (only) return; // (one server's answer: its tile here was drawn anew already)
         const find = HS.plain(words);
         const shown = servers.filter((s) => !find || HS.plain(`${s.name} ${s.tags.join(' ')} ${s.address}`).includes(find));
         clear(list, shown.length ? shown.map(tile) : h('p.dim', 'Nie ma takiego serwera na liście polecanych.'));
@@ -730,13 +802,6 @@
       if (!alive) return;
       servers = list;
       draw();
-      for (const s of servers) {
-        if (status.has(s.address)) continue; // (asked anew after a bump: only a server that is new on the list is pinged)
-        api.server.ping(s.address).then(
-          (answer) => alive && (status.set(s.address, answer), draw()),
-          () => alive && (status.set(s.address, { online: false }), draw()),
-        );
-      }
       unbump();
       unbump = afterBump(list, show);
     }
@@ -746,6 +811,7 @@
       draw,
       stop: () => {
         alive = false;
+        sight.disconnect();
         row.stop();
         goldRow.stop();
         unbump();

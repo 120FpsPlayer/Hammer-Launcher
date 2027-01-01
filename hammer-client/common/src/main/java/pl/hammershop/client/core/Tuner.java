@@ -267,6 +267,8 @@ public final class Tuner {
             if (e.getKey().startsWith("m.")) {
                 Module m = Modules.byId(e.getKey().substring(2));
                 if (m != null) m.setEnabled("1".equals(e.getValue()));
+            } else if (e.getKey().equals("world")) {
+                if (Modules.worldSize != null) Modules.worldSize.set(number(e.getValue(), 100));
             } else if (e.getKey().equals("glass")) {
                 Hammer.config().glassBlur = number(e.getValue(), Hammer.config().glassBlur);
                 Hammer.config().markDirty();
@@ -301,6 +303,11 @@ public final class Tuner {
         if (entities > 0.8) out.add(new Lever("entities_near", 2, Map.of("entityDistance", "0.75")));
         if (entities > 0.55) out.add(new Lever("entities_nearest", 4, Map.of("entityDistance", "0.5")));
         if (solo && number(was.get("simulationDistance"), 0) > 6) out.add(new Lever("simulation", 1, Map.of("simulationDistance", "6")));
+        // (the world in fewer pixels and made sharp again, the HUD in all of them: what a slow graphics card feels most)
+        int world = number(was.get("world"), 0);
+        if (world > 85) out.add(new Lever("world_85", 2, Map.of("world", "85")));
+        if (world > 75) out.add(new Lever("world_75", 4, Map.of("world", "75")));
+        if (world > 65) out.add(new Lever("world_65", 6, Map.of("world", "65")));
         if (number(was.get("glass"), 0) > 0) out.add(new Lever("glass", 2, Map.of("glass", "0")));
         for (int i = 0; i < Math.min(4, ours.size()); i++) out.add(new Lever("m." + ours.get(i), 4, Map.of("m." + ours.get(i), "0")));
         return out;
@@ -312,14 +319,24 @@ public final class Tuner {
     static List<Found> measured(BenchPlan plan, List<Lever> levers) {
         List<Found> out = new ArrayList<>();
         float[] base = plan.turns.get(0).slices();
+        int all = plan.turns.size();
         for (int i = 0; i < levers.size(); i++) {
             float[] turn = plan.turns.get(i + 1).slices();
             int n = Math.min(base.length, turn.length);
             double[] gains = new double[n];
             for (int r = 0; r < n; r++) {
-                // the base of this round and of the next one lie on both sides of this turn: what drifts is evened out
-                double where = (i + 1.0) / plan.turns.size();
-                double b = r + 1 < base.length ? base[r] * (1 - where) + base[r + 1] * where : base[r];
+                // the base lies on both sides of this turn, nearer or further: what drifts is evened out
+                int at = BenchPlan.slot(r, i + 1, all), before = -1, after = -1;
+                for (int k = 0; k < base.length; k++) {
+                    if (BenchPlan.slot(k, 0, all) < at) before = k;
+                    else if (after < 0) after = k;
+                }
+                double b;
+                if (before < 0 || after < 0) b = base[before < 0 ? after : before];
+                else {
+                    int from = BenchPlan.slot(before, 0, all), to = BenchPlan.slot(after, 0, all);
+                    b = base[before] + (base[after] - base[before]) * (at - from) / (double) (to - from);
+                }
                 gains[r] = b > 0 ? 1 - turn[r] / b : 0;
             }
             double mean = Arrays.stream(gains).average().orElse(0), spread = 0;

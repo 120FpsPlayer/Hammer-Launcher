@@ -16,6 +16,9 @@
     entities_near: 'Dalekie postacie i moby: bliżej',
     entities_nearest: 'Dalekie postacie i moby: dużo bliżej',
     simulation: 'Świat liczony na 6 chunków',
+    world_85: 'Świat w 85% rozdzielczości, wyostrzony',
+    world_75: 'Świat w 75% rozdzielczości, wyostrzony',
+    world_65: 'Świat w 65% rozdzielczości, wyostrzony',
     glass: 'Rozmycie szkła Hammer w grze: wyłączone',
   };
   const leverName = (id) => LEVERS[id] ?? (id.startsWith('m.') ? 'Ciężki efekt Hammer w grze: wyłączony' : id);

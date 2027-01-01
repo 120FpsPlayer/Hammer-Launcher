@@ -381,6 +381,7 @@ public final class Config {
             effectsWaiting = o.get("effects") instanceof JsonObject e ? e : null;
             MenuStyle.read(this, o.get("menus"));
             WindowFrame.read(this, o.get("borderless")); // (before the game's window is there: it is made that way)
+            live = truth(o.get("live"));
         } catch (Exception e) {
             Log.warn("Nieprawidłowy plik od launchera", e);
         }
@@ -425,11 +426,32 @@ public final class Config {
             effectsWaiting = o.get("effects") instanceof JsonObject e ? e : null;
             MenuStyle.read(this, o.get("menus"));
             windowWaiting |= WindowFrame.read(this, o.get("borderless"));
+            boolean now = truth(o.get("live"));
+            liveWaiting |= now != live;
+            live = now;
             launcherStamp = stamp;
             return true;
         } catch (Exception e) {
             return false; // half-written or held by the launcher this very moment: the next round reads it
         }
+    }
+
+    private static boolean truth(JsonElement e) {
+        return e instanceof JsonPrimitive p && p.isBoolean() && p.getAsBoolean();
+    }
+
+    /** The launcher sees a program the player goes live with ({@link WindowFrame}). */
+    private transient boolean live, liveWaiting;
+
+    public boolean live() {
+        return live;
+    }
+
+    /** {@link #live} has changed while the game runs – told once. */
+    public boolean takeLive() {
+        boolean l = liveWaiting;
+        liveWaiting = false;
+        return l;
     }
 
     private transient boolean windowWaiting;

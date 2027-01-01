@@ -109,7 +109,7 @@ function memoryFor({ instance, settings, totalMem = os.totalmem(), modCount = 0 
  * Where the game starts: `server` ("host:port" from the Serwery tab) joins that server, `world` (a folder in saves/)
  * opens that singleplayer world, otherwise `join` / the instance's autoJoinServer joins the configured server.
  */
-function buildLaunchOptions({ paths, instance, settings, account, versionId, javaPath, javaMajor = 21, totalMem, modCount = 0, config = {}, join, server: joinAddress, world } = {}) {
+function buildLaunchOptions({ paths, instance, settings, account, versionId, javaPath, javaMajor = 21, totalMem, cpuCores = null, modCount = 0, config = {}, join, server: joinAddress, world } = {}) {
   const preset = instance.jvmPreset || settings.jvmPreset || 'recommended';
   const custom = preset === 'custom' ? instance.customJvmArgs || settings.customJvmArgs : '';
   const maxMemory = memoryFor({ instance, settings, totalMem, modCount });
@@ -126,8 +126,8 @@ function buildLaunchOptions({ paths, instance, settings, account, versionId, jav
     launcherBrand: 'Hammer Launcher',
     gameName: config.brand ? `${config.brand} · ${instance.name}` : instance.name,
     maxMemory,
-    minMemory: initialMemory({ preset: effectivePreset(preset, javaMajor, maxMemory), maxMemory, totalMem: totalMem ?? os.totalmem() }),
-    extraJVMArgs: jvmArgs({ preset, custom, javaMajor, memoryMb: maxMemory, modCount }),
+    minMemory: initialMemory({ preset: effectivePreset(preset, javaMajor, maxMemory, { cpuCores }), maxMemory, totalMem: totalMem ?? os.totalmem() }),
+    extraJVMArgs: jvmArgs({ preset, custom, javaMajor, memoryMb: maxMemory, modCount, cpuCores }),
     // Never `fullscreen` here: with --fullscreen the game makes its first window 854 × 480 large on the whole monitor – the
     // monitor changes its resolution for a moment, and Windows squeezes the windows of every other program to that size
     // (the owner, 29 December). „Pełny ekran” goes into the game's options instead (services.js fullScreen): the game

@@ -13,7 +13,7 @@ const DEFAULTS = {
   brand: 'HammerShop',
   // 'beta' puts a small „BETA” mark next to the launcher's name; '' or 'stable' = no mark. Only a label – the
   // product, the installer and the folders keep their names.
-  channel: 'beta',
+  channel: 'stable',
   website: 'https://hammershop.pl',
   shopUrl: 'https://hammershop.pl',
   // The bot's website (GET /api/shop/store) – Discord invite and store products. Empty = the website above.

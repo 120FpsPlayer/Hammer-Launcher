@@ -268,9 +268,9 @@ Te cztery rzeczy działają przez stronę Hammer Launchera (bot, `BOT_PROFILE=la
 - Strona: `hammershop-bot/src/web/community.js` – `POST /api/launcher/session`; z nagłówkiem `X-Hammer-Session`: `GET|PUT|POST /api/launcher/friends`, `POST|DELETE /api/launcher/ranking`, `GET /api/launcher/ranking?gpu=…` (porównanie), `POST /api/launcher/report`, `GET|POST|DELETE /api/launcher/gallery`; publicznie `GET /api/community/ranking`, `GET /api/community/gallery` i obrazy `/galeria/img/<plik>`.
 - Ustawienia: `friendsOn`, `friendsVisible`, `friendsShareServer`, `reportDiscord` (zapamiętana nazwa na Discordzie).
 
-## Wersja beta
+## Znaczek BETA
 
-Launcher jest w wersji **beta**: obok nazwy „Hammer Launcher” (pasek tytułu, ekran główny, *Ustawienia → O launcherze*, tytuł okna) widać znaczek **BETA**. To tylko oznaczenie – nazwa programu, instalatora i folderów się nie zmienia. Znaczek znika po ustawieniu `"channel": ""` (albo `"stable"`) w `launcher.config.json`.
+Od 3.0.1 launcher nie jest już wersją beta i nie ma znaczka. Gdyby kiedyś był potrzebny: `"channel": "beta"` w `launcher.config.json` stawia **BETA** obok nazwy (pasek tytułu, okno konta, *Ustawienia → O launcherze*, tytuł okna). To tylko oznaczenie – nazwa programu, instalatora i folderów się nie zmienia.
 
 ## Aktualności i komunikaty ze strony
 

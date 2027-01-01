@@ -2444,6 +2444,7 @@ public final class FabricPlatform implements Platform, Game {
         //#else
         if (feature == Feature.REALMS_SCREEN) return false;
         //#endif
+        if (feature == Feature.WORLD_SCALE) return WorldScale.possible();
         // the block outline's thickness is a setting of the game's own drawing only from 1.21.11 on (OutlineMixin)
         // motion blur needs post effects whose targets live from frame to frame (1.21.6 on)
         //#if MC < 1.21.8
@@ -2468,7 +2469,16 @@ public final class FabricPlatform implements Platform, Game {
         //#if MC >= 26.3
         return !mc().options.exclusiveFullscreen().get(); // the game's full screen is one without a frame unless this is on
         //#else
-        return Hammer.config().borderless;
+        return pl.hammershop.client.core.WindowFrame.on();
+        //#endif
+    }
+
+    @Override
+    public boolean fullscreen() {
+        //#if MC >= 1.19
+        return mc().getWindow() != null && mc().options != null && mc().options.fullscreen().get();
+        //#else
+        return mc().getWindow() != null && mc().getWindow().isFullscreen();
         //#endif
     }
 
@@ -3242,6 +3252,7 @@ public final class FabricPlatform implements Platform, Game {
     public java.util.Map<String, String> videoNow() {
         java.util.Map<String, String> out = mc().options == null ? new java.util.LinkedHashMap<>() : Opts.now(mc(), mc().options);
         if (!out.isEmpty()) out.put("glass", String.valueOf(Hammer.config().glassBlur));
+        if (!out.isEmpty() && Hammer.scalesWorld()) out.put("world", String.valueOf(pl.hammershop.client.module.Modules.worldSize.percent()));
         return out;
     }
 
@@ -3328,6 +3339,11 @@ public final class FabricPlatform implements Platform, Game {
     @Override
     public boolean keepsHud() {
         return true;
+    }
+
+    @Override
+    public boolean scalesWorld() {
+        return WorldScale.works();
     }
 
     @Override

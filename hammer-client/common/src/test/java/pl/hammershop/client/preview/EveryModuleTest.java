@@ -317,6 +317,7 @@ class EveryModuleTest {
             return Hammer.hideEntity(pl.hammershop.client.module.feature.Perf.ITEM, 250_000, 2) && Hammer.guardFog(192) < 1f;
         });
         e.put("turbo", Glass::saving);
+        e.put("worldsize", () -> Hammer.worldScale() < 1f);
         e.put("entitylimit", () -> Hammer.limitsEntities() && Hammer.hideEntity(pl.hammershop.client.module.feature.Perf.ITEM, 250_000, 1));
         e.put("blocklimit", () -> Hammer.limitsBlocks() && Hammer.hideBlockEntity(pl.hammershop.client.module.feature.Perf.CHEST, 9000, 60, 9000));
         e.put("namelimit", () -> Hammer.hideName(true, 250_000));

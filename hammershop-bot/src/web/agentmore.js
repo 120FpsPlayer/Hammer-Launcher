@@ -174,7 +174,8 @@ function state(ctx, { full = false, now = Date.now() } = {}) {
         ile: servers.length,
         limit: featured.MAX_SERVERS,
         ...(top && { na_gorze: `${top.name} – do ${until}`, kolejnosc: `zmienia się sama ${featured.BUMP_EVERY}: na górę trafia kolejny serwer, po kolei według dodania${servers.some((s) => s.special) ? '; serwery specjalne (Partnerstwa → „Serwer specjalny”) stoją zawsze nad nimi' : ''}` }),
-        lista: servers.slice(0, full ? featured.MAX_SERVERS : 10).map((s) => ({ nazwa: s.name, adres: s.address, ...(s.tags?.length && { tagi: s.tags }), ...(full && { opis: s.description, wersja: s.mc, loader: s.loader }) })),
+        // (a long list in full: name and address only – with every description it would not fit into one answer)
+        lista: full && servers.length > 20 ? servers.map((s) => `${s.name} – ${s.address}`) : servers.slice(0, full ? featured.MAX_SERVERS : 10).map((s) => ({ nazwa: s.name, adres: s.address, ...(s.tags?.length && { tagi: s.tags }), ...(full && { opis: s.description, wersja: s.mc, loader: s.loader }) })),
       };
     });
   }

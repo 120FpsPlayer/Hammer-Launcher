@@ -109,6 +109,54 @@ class TunerTest {
         assertTrue(r.after()[0] > r.before()[0] * 1.3, r.before()[0] + " → " + r.after()[0]);
     }
 
+    /** A card that is slow at filling pixels: the world in fewer of them is what helps – and it is what is kept, in our own switch. */
+    @Test
+    void theWorldInFewerPixels() {
+        Map<String, String> now = new LinkedHashMap<>(RICH);
+        now.put("world", "100");
+        platform.video = now;
+        var size = pl.hammershop.client.module.Modules.worldSize;
+        size.setEnabled(false);
+        assertTrue(Tuner.start(platform, 60));
+        Tuner t = tuner();
+        boolean end = false;
+        int asked = 0;
+        for (int i = 0; i < 400_000 && !end; i++) {
+            double s = Hammer.worldScale();
+            if (s < 1) asked++;
+            end = step(t, (float) ((3 + 16 * s * s) / 1000));
+        }
+        assertTrue(end && asked > 100);
+        Tuner.Result r = result(t);
+        Tuner.cancel(platform);
+        platform.video = null;
+        assertTrue(r.reached(), r.toString());
+        assertEquals("85", r.now().get("world"), "no more than is needed: " + r.now());
+        assertEquals("100", r.old().get("world"));
+        assertEquals(0.85f, size.scale(), 1e-6, "the module holds it from now on");
+        assertEquals(0.86f, Hammer.worldScale(), 1e-6, "in steps of two per cent, so the picture is not made anew for nothing");
+        size.set(100);
+        assertFalse(size.enabled(), "taken back: the module is off again");
+        assertEquals(1f, Hammer.worldScale());
+    }
+
+    /** The game itself gets slower the whole time (chunks come in, the sun sets): no setting is praised or blamed for that. */
+    @Test
+    void whatDriftsIsNotTakenForAGain() {
+        for (double drift : new double[] {0.3, -0.2}) {
+            int[] n = {0};
+            Tuner.Result r = tune(s -> 10 * (1 + drift * Math.min(1, n[0]++ / 5000.0)), Tuner.MOST, 0.03);
+            assertFalse(r.changed(), drift + ": " + r.now());
+        }
+    }
+
+    @Test
+    void theTurnsGoThereAndBack() {
+        List<Integer> row = new ArrayList<>();
+        for (int at = 0; at < 9; at++) for (int r = 0; r < 3; r++) for (int t = 0; t < 3; t++) if (BenchPlan.slot(r, t, 3) == at) row.add(t);
+        assertEquals(List.of(0, 1, 2, 2, 1, 0, 0, 1, 2), row);
+    }
+
     @Test
     void aComputerThatIsFastEnoughStaysAsItIs() {
         Tuner.Result r = tune(s -> 4, 144, 0.1);

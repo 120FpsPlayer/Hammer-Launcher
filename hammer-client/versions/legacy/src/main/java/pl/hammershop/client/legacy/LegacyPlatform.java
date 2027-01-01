@@ -602,6 +602,11 @@ public final class LegacyPlatform implements Platform, Game {
     }
 
     @Override
+    public boolean fullscreen() {
+        return MinecraftClient.getInstance().isFullscreen();
+    }
+
+    @Override
     public void borderless(boolean on, boolean byHand) {
         MinecraftClient mc = MinecraftClient.getInstance();
         if (!mc.isFullscreen()) {

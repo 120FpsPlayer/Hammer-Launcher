@@ -47,7 +47,7 @@
  *                                things; POST offers · PUT offers/<id> · DELETE offers/<id> · PUT offers/picture?kind=
  *                                icon|banner (raw body) · POST subscriptions/<id>/cancel { now? } · POST subscriptions/<id>/
  *                                resume – owner only (src/web/offersadmin.js)
- *   GET    featured              POST featured        DELETE featured/<id>
+ *   GET    featured[?q=&page=&limit=]  POST featured        DELETE featured/<id>
  *   GET    server-addresses      DELETE server-addresses/<name>   POST server-addresses/unblock { name } – names of players'
  *                                servers on this domain (src/web/serveraddress.js)
  *   GET    orders                → the newest website orders ({ orders } – the newest 100; with ?q / ?page / ?limit a
@@ -841,7 +841,13 @@ async function api(req, res, url, h) {
       return h.send(res, 200, { offset: releases.resumeAt(url.searchParams.get('name') ?? '', Number(url.searchParams.get('total')), url.searchParams.get('key')) });
     }
     if (route === 'plus') return h.send(res, 200, { ready: plusLib.ready(), publicKey: plusLib.ready() ? plusLib.publicKey() : null, plans: store.plusPlans(), grants: h.plus.recent(), currency: h.currency(), canEdit: owner });
-    if (route === 'featured') return h.send(res, 200, { servers: h.featured.list(), bump: h.featured.bump?.() ?? null });
+    if (route === 'featured') {
+      const servers = h.featured.list();
+      const bump = h.featured.bump?.() ?? null;
+      if (!paging.asked(url)) return h.send(res, 200, { servers, bump });
+      const { MAX_SERVERS } = require('../features/featured');
+      return h.send(res, 200, { ...paging.pageOf(servers, paging.params(url, { limit: 20 }), { text: (s) => [s.name, s.address, s.description, s.tags, s.mc] }), bump, special: servers.some((s) => s.special), count: servers.length, max: MAX_SERVERS });
+    }
     // „Mój serwer” under its own name (src/web/serveraddress.js): the players' names on this domain, the taken-away ones
     if (route === 'server-addresses' && profile.launcher) return h.send(res, 200, { ...serveraddress.state(), ...paging.pageOf(serveraddress.list(), paging.params(url, { limit: 15 }), { text: (a) => [a.name, a.nick, a.target] }) }, { 'cache-control': 'no-store' });
     if (route === 'orders') return h.send(res, 200, ordersJson(url));

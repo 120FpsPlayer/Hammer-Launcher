@@ -1,7 +1,7 @@
 {
   "name": "Hammer Launcher",
   "brand": "HammerShop",
-  "channel": "beta",
+  "channel": "stable",
   "website": "https://hammerclient.com",
   "shopUrl": "https://hammershop.pl",
   "shopApi": "",

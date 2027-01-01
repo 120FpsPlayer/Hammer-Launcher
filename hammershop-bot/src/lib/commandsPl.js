@@ -113,7 +113,7 @@ const MAP = {
       pack: C('paczka', 'Paczka modów, którą launcher ma zainstalować dla tego serwera (opcjonalnie)'),
     }),
     remove: C('usun', 'Usuń serwer z polecanych', { server: C('serwer', 'Serwer') }),
-    list: C('lista', 'Lista polecanych serwerów'),
+    list: C('lista', 'Lista polecanych serwerów', { page: C('strona', 'Strona listy (po 15 serwerów)') }),
   }),
   giveaway: C('giveaway', 'Giveawaye (CEO i Co-CEO)', {
     start: C('start', 'Rozpocznij giveaway', {

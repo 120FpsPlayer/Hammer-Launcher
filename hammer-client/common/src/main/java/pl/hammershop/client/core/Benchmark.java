@@ -113,6 +113,7 @@ public final class Benchmark {
         }
         if (startedAt == 0) {
             startedAt = now;
+            Log.info("Test FPS: mierzę");
             return;
         }
         if (dt > 0) {

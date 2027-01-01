@@ -11,7 +11,7 @@ const { tmpDir, mockFetch } = require('./helpers');
 
 const OPTIONS = 'version:4440\nlang:pl_pl\nrenderDistance:12\nmaxFps:120\nenableVsync:true\nrenderClouds:"fancy"\nentityShadows:true\nentityDistanceScaling:1.0\nkey_key.jump:key.keyboard.space\n';
 const RESULT = {
-  v: 1, mc: '1.21.4', version: '3.0.7', goal: 144, before: [82.4, 51.2], after: [151.3, 96.1],
+  v: 1, mc: '1.21.4', version: '4.0.1', goal: 144, before: [82.4, 51.2], after: [151.3, 96.1],
   taken: [{ id: 'clouds_off', gain: 0.21 }, { id: 'shadows', gain: 0.04 }, { id: 'glass', gain: 0.06 }], useless: [{ id: 'particles_fewer', gain: 0.001 }],
   old: { clouds: 'fancy', entityShadows: 'true', renderDistance: '12', glass: '70' }, now: { clouds: 'off', entityShadows: 'false', renderDistance: '8', glass: '0' },
 };
@@ -30,7 +30,7 @@ test('„Dostrój”: one argument, and nothing but a number in it', () => {
   assert.deepEqual(tuning.withTuning({ extraJVMArgs: ['-Xa'] }, '60 -Dx=y').extraJVMArgs, ['-Xa', '-Dhammerclient.tune=0']);
   assert.deepEqual(tuning.withTuning({}, 144).extraJVMArgs, ['-Dhammerclient.tune=144']);
   assert.equal(tuning.clientTunes({ available: true, version: '3.0.6' }), false);
-  assert.equal(tuning.clientTunes({ available: true, version: '3.0.7' }), true);
+  assert.equal(tuning.clientTunes({ available: true, version: '4.0.1' }), true);
 });
 
 test('„Dostrój”: only a real, fresh result counts', () => {
@@ -67,6 +67,25 @@ test('„Cofnij”: every changed setting is spelled as the game had it, the res
   assert.deepEqual(tuning.undo(i), [], 'once');
 });
 
+test('„Cofnij”: the world\u2019s own resolution – the module as it was before; never touched before = off', () => {
+  const tuned = (was) => {
+    const i = instanceDir();
+    const file = path.join(i.dir, 'config', 'hammerclient.json');
+    const save = (modules) => fs.writeFileSync(file, JSON.stringify({ profile: 'default', profiles: { default: { modules } } }));
+    save(was ? { worldsize: was } : {});
+    tuning.before(i);
+    write(i, { ...RESULT, finishedAt: 3000, old: { world: '100' }, now: { world: '75' }, taken: [{ id: 'world_75', gain: 0.3 }] });
+    save({ worldsize: { enabled: true, settings: { world_size: 75 } }, sky: { enabled: true } });
+    assert.deepEqual(tuning.take(i, { since: 1 }).result.now, { world: '75' });
+    assert.deepEqual(tuning.undo(i), ['world']);
+    const modules = JSON.parse(fs.readFileSync(file, 'utf8')).profiles.default.modules;
+    assert.equal(modules.sky.enabled, true);
+    return modules.worldsize;
+  };
+  assert.deepEqual(tuned({ enabled: false, settings: { world_size: 90 } }), { enabled: false, settings: { world_size: 90 } });
+  assert.deepEqual(tuned(null), { enabled: false, settings: { world_size: 75 } });
+});
+
 function fakeChild() {
   const child = new EventEmitter();
   child.kill = () => child.emit('exit', null, 'SIGTERM');
@@ -78,7 +97,7 @@ test('services: „Dostrój” starts the game into the world, takes the result,
   const launched = [];
   let child = null;
   const clientDir = tmpDir('hc');
-  fs.writeFileSync(path.join(clientDir, 'versions.json'), JSON.stringify({ version: '3.0.7', jars: [{ file: 'hammer-client-1.21.1.jar', minecraft: ['1.21.1'] }] }));
+  fs.writeFileSync(path.join(clientDir, 'versions.json'), JSON.stringify({ version: '4.0.1', jars: [{ file: 'hammer-client-1.21.1.jar', minecraft: ['1.21.1'] }] }));
   fs.writeFileSync(path.join(clientDir, 'hammer-client-1.21.1.jar'), 'jar');
   const me = { id: '0123456789abcdef0123456789abcdef', name: 'HammerGracz' };
   const s = createServices({

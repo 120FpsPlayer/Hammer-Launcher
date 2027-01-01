@@ -3,8 +3,8 @@ package pl.hammershop.client.core;
 /**
  * „Strażnik FPS”: keeps the game at the frames per second the player asked for. As long as it is fast enough nothing happens.
  * When it falls below – a fight, a crowd, an explosion, a wide field of view, a big base – things are taken away step by step,
- * those nobody misses first: some particles, dropped items far away, chests and mobs far away, then the fog comes nearer (what
- * lies behind it is not drawn at all). When there is room again they come back, one by one.
+ * those nobody misses first: some particles, dropped items far away, chests and mobs far away, a little of the world's resolution
+ * (the HUD keeps all of it), then the fog comes nearer (what lies behind it is not drawn at all). When there is room again they come back, one by one.
  *
  * Only what the player sees on their own screen changes, other players are always drawn, and nothing it does needs the world to
  * be built again – so a step costs nothing by itself.
@@ -173,17 +173,25 @@ public final class FpsGuard {
     private static final float[] BLOCKS = {0, 0, 48, 40, 36, 32, 32, 28, 24, 24, 24};
     /** The fog ends at this share of what the player has set. */
     private static final float[] FOG = {1f, 1f, 1f, 0.90f, 0.80f, 0.72f, 0.64f, 0.57f, 0.50f, 0.44f, 0.38f};
+    /** The world's picture shrinks to this share of the screen (each way) – made sharp again, it is missed less than the far land. */
+    private static final float[] SIZE = {1f, 1f, 0.94f, 0.90f, 0.86f, 0.82f, 0.78f, 0.74f, 0.70f, 0.65f, 0.60f};
+    /** … and the fog where that helps along: it has to come less near. */
+    private static final float[] FOG_TOO = {1f, 1f, 1f, 1f, 0.93f, 0.86f, 0.78f, 0.70f, 0.62f, 0.54f, 0.46f};
     /** From this step on the sky, the cosmetics of others and our effects are drawn in their light form. */
     private static final int LIGHT = 3;
 
     /** What is taken at one step; 0 blocks = no limit. */
-    public record Shape(float particles, float smallThings, float mobs, float blocks, float fog, boolean light) {
+    public record Shape(float particles, float smallThings, float mobs, float blocks, float fogAlone, float fogToo, float size, boolean light) {
+        /** too: the world's picture shrinks as well. */
+        public float fog(boolean too) {
+            return too ? fogToo : fogAlone;
+        }
     }
 
     private static final Shape[] SHAPES = new Shape[STEPS + 1];
 
     static {
-        for (int i = 0; i <= STEPS; i++) SHAPES[i] = new Shape(PARTICLES[i], SMALL_THINGS[i], MOBS[i], BLOCKS[i], FOG[i], i >= LIGHT);
+        for (int i = 0; i <= STEPS; i++) SHAPES[i] = new Shape(PARTICLES[i], SMALL_THINGS[i], MOBS[i], BLOCKS[i], FOG[i], FOG_TOO[i], SIZE[i], i >= LIGHT);
     }
 
     public static Shape at(int level) {

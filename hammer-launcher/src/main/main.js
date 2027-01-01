@@ -13,6 +13,7 @@ const { loadConfig } = require('./config');
 const { defaultRoot } = require('./paths');
 const { findDownloadKey } = require('./referral');
 const { medalRunning } = require('./medal');
+const { onAir } = require('./onair');
 const { createMediaSource } = require('./mediasource');
 const { squarePicture } = require('./nowplaying');
 const { createAccounts, createCrypt } = require('./accounts');
@@ -742,6 +743,7 @@ if (!app.requestSingleInstanceLock()) {
       // What friends see in Discord follows the launcher's language as well.
       presence: { set: (a, opts) => (services?.settings.get().discordRpc ? presence.set({ ...a, state: T(a.state), ...(a.buttons ? { buttons: a.buttons.map((b) => ({ ...b, label: T(b.label).slice(0, 32) })) } : {}) }, opts) : null), clear: () => presence.clear(), whoami: () => presence.whoami() },
       medalRunning: () => medalRunning(),
+      onAir: () => onAir(),
       gpuInfo: () => gpu,
       // The main monitor (the game opens there): the graphics presets' frame limit follows its refresh rate.
       display: () => {

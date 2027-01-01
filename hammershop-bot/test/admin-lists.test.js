@@ -90,7 +90,7 @@ async function panel(t) {
   webStore.load();
   const site = createWebServer({
     catalog: website.catalog, info: () => ({}), onLogin: website.onLogin, isMember: website.isMember, currency: () => 'pln',
-    level: website.panelLevel, log: website.panelLog, giveaways: website.panelGiveaways, plus: website.panelPlus,
+    level: website.panelLevel, log: website.panelLog, giveaways: website.panelGiveaways, plus: website.panelPlus, featuredAdmin: website.panelFeatured,
   });
   await new Promise((r) => site.listen(0, '127.0.0.1', r));
   site.unref();
@@ -122,6 +122,7 @@ async function panel(t) {
 
 /** N of everything a list of the panel shows – the newest is always Gracz60. */
 function seed(guild) {
+  for (let i = 1; i <= 45; i += 1) require('../src/features/featured').add(guild.id, { name: `Kraina ${i}`, address: `k${i}.example.pl`, description: 'Serwer z listy.', tags: i % 15 === 0 ? 'skyblock' : 'survival' });
   const now = Date.now();
   const at = (i) => now - (N - i + 1) * 3_600_000; // Gracz1 the oldest
   const SOURCES = ['website', 'launcher', 'giveaway', 'contest', 'referral', null];
@@ -285,6 +286,14 @@ test('every list that grows with time: pages and a search by nick over HTTP – 
   assert.deepEqual((await get('subscriptions?q=gracz8')).body.items.map((s) => s.nick), [nick(8)]);
   const offersTab = (await get('offers')).body;
   assert.equal(offersTab.subs.length, N, 'GET offers still lists them (100 at most)');
+
+  // „Polecane serwery” (up to a hundred): found by name, address or tag; whole as before without parameters
+  const first = (await get('featured?page=1&limit=20', 'dev')).body;
+  assert.deepEqual([...page(first), first.count, first.max, first.special], [20, 45, 1, 3, 45, 100, false]);
+  assert.match(first.bump.name, /^Kraina \d+$/);
+  assert.deepEqual((await get('featured?q=skyblock&limit=100')).body.items.map((s) => s.name), ['Kraina 15', 'Kraina 30', 'Kraina 45']);
+  assert.deepEqual((await get('featured?q=k17.example')).body.items.map((s) => s.name), ['Kraina 17']);
+  assert.equal((await get('featured')).body.servers.length, 45);
 });
 
 test('the pager in a real browser at 1366 and 390 px: a page, „Starsze →”, a search by nick, nothing wider than the screen', { skip: !pw && 'Playwright is not installed' }, async (t) => {
@@ -325,6 +334,14 @@ test('the pager in a real browser at 1366 and 390 px: a page, „Starsze →”,
     await gw.locator('.pager-q').fill('McGracz17');
     await page.locator('#gw-list .item .title', { hasText: 'Nagroda nr 17' }).waitFor();
     assert.equal(await page.locator('#gw-list > .item').count(), 1);
+    // „Polecane serwery”: twenty at a time, a search by tag, how many of how many
+    await page.goto(`${base}/admin#serwery`);
+    const srv = page.locator('.card', { has: page.locator('#servers-list') });
+    await srv.locator('.pager-info', { hasText: 'Strona 1 z 3 · 45 wpisów' }).waitFor();
+    assert.equal(await page.locator('#servers-count').textContent(), '45 z 100');
+    assert.match(await page.locator('#servers-bump').textContent(), /Kolejność zmienia się co 2 godziny – teraz na górze: Kraina \d+/);
+    await srv.locator('.pager-q').fill('skyblock');
+    await page.waitForFunction(() => document.querySelectorAll('#servers-list > .item').length === 3);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true, `${w}: no sideways scrolling`);
     assert.deepEqual(problems, [], `${w}: the panel`);
     await context.close();

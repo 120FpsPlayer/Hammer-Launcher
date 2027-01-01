@@ -136,12 +136,12 @@ test('featured: everything in the answer is untrusted – checked, cut to length
   assert.deepEqual(Object.keys(server({ addedBy: '123', html: '<script>', __proto__: { x: 1 } })), ['id', 'name', 'address', 'description', 'tags', 'icon', 'mc', 'loader', 'pack']);
 });
 
-test('featured: the list itself – at most 25 servers, each address and id once', () => {
+test('featured: the list itself – at most 100 servers, each address and id once', () => {
   assert.deepEqual(cleanList(null), []);
   assert.deepEqual(cleanList({ 0: SMP }), []);
   assert.deepEqual(cleanList([SMP, null, 'x', { ...SKY, address: 'MC.HammerShop.pl' }, SKY]), [SMP, SKY], 'the same address twice is one server');
-  const many = Array.from({ length: 80 }, (_, i) => ({ id: `s${i}`, name: `Serwer ${i}`, address: `s${i}.example.pl`, description: '' }));
-  assert.equal(cleanList(many).length, 25);
+  const many = Array.from({ length: 180 }, (_, i) => ({ id: `s${i}`, name: `Serwer ${i}`, address: `s${i}.example.pl`, description: '' }));
+  assert.equal(cleanList(many).length, 100);
   assert.deepEqual(cleanList([{ ...SMP }, { ...SKY, id: 'hammer-smp' }, { ...SKY, id: 'hammer-smp', address: 'trzeci.example.pl' }]).map((s) => s.id), ['hammer-smp', 'hammer-smp-2', 'hammer-smp-3']);
   const longId = 'x'.repeat(64);
   assert.equal(new Set(cleanList([{ ...SMP, id: longId }, { ...SKY, id: longId }, { ...SKY, id: longId, address: 'c.example.pl' }]).map((s) => s.id)).size, 3);

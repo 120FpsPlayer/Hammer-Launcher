@@ -298,7 +298,7 @@ test('FPS test: „Co dalej?” – tips only from what the numbers show, a pres
   const stutter = run({ avg: 120, low1: 30, memoryMb: 2048 });
   assert.match(bench.advice(stutter, { graphics: G(12, 260), memoryMb: 4096 })[0].text, /tylko 2 GB pamięci – zalecane jest 4 GB/);
   assert.match(bench.advice(stutter, { graphics: G(12, 260), memoryMb: 4096, memoryAuto: true, turbo: true })[0].text, /Dodatki Turbo/, 'memory already automatic: not that');
-  assert.match(bench.advice(run({ avg: 120, low1: 30, optimization: ['Sodium', 'C2ME'] }), { graphics: G(12, 260), turbo: true, zgc: true, jvmPreset: 'recommended' })[0].text, /flag ZGC/);
+  assert.match(bench.advice(run({ avg: 120, low1: 30, optimization: ['Sodium', 'C2ME'] }), { graphics: G(12, 260), turbo: true, zgc: true, jvmPreset: 'g1' })[0].text, /na tym komputerze to ZGC/);
   assert.match(bench.advice(run({ avg: 120, low1: 30 }), { graphics: G(12, 260) })[0].text, /Test 30 s da pewniejszy wynik/);
   // Smooth: said so – with room for nicer graphics when it is that fast at a short render distance.
   assert.deepEqual(kinds(bench.advice(run({ avg: 200, low1: 150 }), { graphics: G(12, 260), refreshHz: 144 })), [['ok', null]]);

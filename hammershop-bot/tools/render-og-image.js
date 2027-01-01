@@ -47,7 +47,7 @@ p{margin-top:26px;font-size:22px;font-weight:600;color:#dcc7b4;line-height:1.45}
 .shot{position:absolute;left:640px;top:120px;width:700px;border-radius:14px;padding:1px;background:linear-gradient(180deg,rgba(255,214,170,.5),rgba(255,170,90,.1));box-shadow:0 40px 100px -20px #000,0 0 80px -20px rgba(255,140,40,.5);transform:perspective(1600px) rotateY(-16deg) rotateX(4deg);transform-origin:0 50%}
 .shot img{display:block;width:100%;border-radius:13px}
 </style></head><body><div class="glow"></div><div class="grid"></div>
-<div class="copy"><div class="brand"><img src="${file('launcher/logo-mark-big.webp')}"><span>Hammer<b>Launcher</b></span><span class="beta">BETA</span></div>
+<div class="copy"><div class="brand"><img src="${file('launcher/logo-mark-big.webp')}"><span>Hammer<b>Launcher</b></span></div>
 <h1>Graj więcej.<br><span>Kombinuj mniej.</span></h1><p>Instancje, 1000+ modów z Modrinth, FPS&nbsp;boost i&nbsp;Hammer Client w&nbsp;grze.<br>Za darmo na Windows.</p></div>
 <div class="shot"><img src="${file('launcher/hero-1400.webp')}"></div></body></html>`;
 
