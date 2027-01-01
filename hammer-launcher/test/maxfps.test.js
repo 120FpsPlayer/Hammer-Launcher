@@ -301,13 +301,21 @@ test('a launcher closed right after the record was written: the player’s setti
 const GRACZ = { id: '0123456789abcdef0123456789abcdef', name: 'HammerGracz' };
 const NEEDS = { renderscale: 'modmenu', moreculling: 'cloth-config', rsls: 'fabric-api' };
 const version = (slug, loaders, mc) => ({ id: `${slug}-v`, project_id: `${slug}-id`, version_number: '1', version_type: 'release', loaders, game_versions: [mc] });
-function launcher({ mcVersion = '1.21.1', loader = 'fabric', settings = {}, battery = false, optimized = false } = {}) {
+function launcher({ mcVersion = '1.21.1', loader = 'fabric', settings = {}, battery = false, optimized = false, client = null } = {}) {
   const events = [];
   const files = [];
   let onBattery = battery;
   let child = null;
+  let clientDir = null;
+  const ship = (v) => {
+    clientDir ??= tmpDir('hammer-client');
+    fs.writeFileSync(path.join(clientDir, 'versions.json'), JSON.stringify({ version: v, jars: [{ file: 'x.jar', minecraft: [mcVersion], java: 17 }] }));
+    fs.writeFileSync(path.join(clientDir, 'x.jar'), 'jar');
+  };
+  if (client) ship(client);
   const s = createServices({
     root: tmpDir(),
+    clientDir,
     config: { brand: 'HammerShop', server: { address: '' } },
     accounts: { list: () => [GRACZ], launchAuth: async () => ({ ...GRACZ, accessToken: 'token' }) },
     emit: (channel, payload) => events.push({ channel, payload }),
@@ -346,6 +354,34 @@ function launcher({ mcVersion = '1.21.1', loader = 'fabric', settings = {}, batt
   const jars = () => fs.readdirSync(path.join(instance.dir, 'mods')).sort();
   return { s, instance, play, jars, files, toasts: () => events.filter((e) => e.channel === 'toast').map((e) => e.payload.text), setBattery: (v) => (onBattery = v), get: () => s.instances.get(instance.id) };
 }
+
+test('services: a game with Hammer Client 4.0.1 draws the world smaller by itself – no RenderScale, and the one from before rests', async () => {
+  const ours = launcher({ client: '4.0.1' });
+  const res = await ours.s.boost(ours.instance.id, { weak: true });
+  assert.equal(res.summary.renderScale, RENDER_SCALE, 'the world is drawn in three quarters all the same');
+  assert.ok(!res.summary.mods.added.some((m) => m.slug === 'renderscale'));
+  assert.ok(ours.jars().includes('sodium-1.jar') && !ours.jars().some((f) => /renderscale/.test(f)), ours.jars().join());
+  // an older client, and 1.8.9: as before
+  for (const over of [{ client: '3.0.6' }, { client: '4.0.1', mcVersion: '1.8.9' }]) {
+    const old = launcher(over);
+    await old.s.boost(old.instance.id, { weak: true });
+    assert.equal(old.jars().includes('renderscale-1.jar'), over.mcVersion !== '1.8.9', JSON.stringify(over));
+  }
+  // the mode was switched on with an older launcher: its RenderScale rests from the next start on, a RenderScale of the player's own stays
+  for (const own of [false, true]) {
+    const l = launcher({ client: '4.0.1' });
+    await l.s.boost(l.instance.id, { weak: true });
+    await l.s.content.install(l.get(), { projectId: 'renderscale-id' });
+    if (!own) {
+      const file = path.join(l.instance.dir, '.hammer', 'maxfps.json');
+      const record = JSON.parse(fs.readFileSync(file, 'utf8'));
+      record.weak.added.push('renderscale-id');
+      fs.writeFileSync(file, JSON.stringify(record));
+    }
+    await l.play();
+    assert.equal(l.jars().includes('renderscale-1.jar'), own, l.jars().join());
+  }
+});
 
 test('services: the mode installs the whole set, sets everything – and one click gives it all back', async () => {
   const { s, instance, jars, get } = launcher();

@@ -613,14 +613,14 @@ function createOptimizer({ modrinth, content }) {
    * What optimisation would do for an instance: { supported, mods: [{ slug, name, why, tier, available, installed,
    * version }] }. "Podstawowe" always; `turbo` adds the extras, `weak` what only „Słaby komp / laptop” has, `shaders`
    * adds Iris (Oculus on Forge). threads: how many the processor has – mods that need more are left out (the mode
-   * asks for it: on two cores there is nowhere to move the work to).
+   * asks for it: on two cores there is nowhere to move the work to); without: slugs something else does the work of.
    */
-  async function plan(instance, { turbo = false, weak = false, shaders = false, threads = null, extras: wantExtras = false, only = null } = {}) {
+  async function plan(instance, { turbo = false, weak = false, shaders = false, threads = null, extras: wantExtras = false, only = null, without = [] } = {}) {
     // The page's „Ulepszenia gry” asks through the same call: { extras: true } → { supported, mods: [], groups } –
     // never mixed with the performance mods, so „Zoptymalizuj wszystko” cannot install one of them.
     if (wantExtras) return { mods: [], ...(await extras(instance)) };
     if (instance.loader === 'vanilla') return { supported: false, mods: [] };
-    const wanted = PERFORMANCE_MODS.filter((m) => m.tier === 'core' || (turbo && m.tier === 'turbo') || (weak && m.tier === 'weak') || (shaders && m.tier === 'shaders')).filter((m) => threads == null || !m.threads || threads >= m.threads);
+    const wanted = PERFORMANCE_MODS.filter((m) => m.tier === 'core' || (turbo && m.tier === 'turbo') || (weak && m.tier === 'weak') || (shaders && m.tier === 'shaders')).filter((m) => (threads == null || !m.threads || threads >= m.threads) && !without.includes(m.slug));
     if (only) wanted.splice(0, wanted.length, ...PERFORMANCE_MODS.filter((m) => only.includes(m.slug))); // (what had no build for this game last time)
     // Mods that came with a modpack or were copied in by hand are not in the launcher's list yet: they are matched with
     // Modrinth first, so a second copy of a mod the pack already has is not put next to it. Best effort.

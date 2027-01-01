@@ -164,6 +164,18 @@ public final class Perf {
             super("worldsize", "display", Category.PERFORMANCE, false);
         }
 
+        /** On by itself (75 %) while the launcher's „Słaby komp / laptop” is on – until the player says something else here. */
+        @Override
+        public boolean enabled() {
+            Boolean e = data().enabled;
+            return e != null ? e : Hammer.config().turbo;
+        }
+
+        @Override
+        public boolean onByDefault() {
+            return Hammer.config() != null && Hammer.config().turbo;
+        }
+
         /** What the player has set: 1 = as large as the screen. */
         public float scale() {
             return forced > 0 ? forced / 100f : enabled() ? size.value() / 100f : 1f;

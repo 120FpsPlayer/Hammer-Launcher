@@ -34,7 +34,8 @@ const { jvmArgs, effectivePreset, smoothFits, zgcSupported, initialMemory, weakM
 const { LOADER_NAMES } = require('./installer');
 const { createCommunity } = require('./community');
 const { listScreenshots, removeScreenshot, screenshotPath, readScreenshot, saveEdited } = require('./gallery');
-const { loadHammerClient, syncHammerClient, rewriteLauncherFile, plusPage, javaNeed, supports } = require('./hammerclient');
+const { loadHammerClient, syncHammerClient, rewriteLauncherFile, plusPage, javaNeed, supports, compareVersions } = require('./hammerclient');
+const { isLegacy } = require('./legacyfabric');
 const { updateNotice, writeGameNotice, told: updateTold } = require('./updatenotice');
 const { createReleaseWatch } = require('./releasewatch');
 const gameShare = require('./gameshare');
@@ -1278,7 +1279,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
         progress.stage('mods', 'Instalacja modów wydajnościowych');
         try {
           const weakOn = maxFps.status(instance).weak.on; // („Słaby komp / laptop” keeps its whole set on another game version too)
-          const planned = await optimizer.plan(instance, { turbo: weakOn, weak: weakOn, threads: weakOn ? os.cpus().length : null });
+          const planned = await optimizer.plan(instance, { turbo: weakOn, weak: weakOn, threads: weakOn ? os.cpus().length : null, without: clientScales(instance) ? ['renderscale'] : [] });
           const before = weakOn ? content.list(instance, 'mod') : [];
           const done = await optimizer.installMods(instance, planned, { onProgress: (p) => progress.update('mods', p.done, p.total, p.label) });
           // Something could not be downloaded this time (a blink of the network, Modrinth busy): the game starts
@@ -1300,6 +1301,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       // A mod the launcher gives no more, because the game did not close with it: off once, the player may switch it on
       // again. (Not for an FPS test: it measures the instance as it is.)
       const gone = benchmark ? null : retireMods(instance);
+      if (!benchmark && maxFps.status(instance).weak.on) scaleOurselves(instance);
       if (gone && gone.retired.length !== (instance.retired ?? []).length) instance = instances.patchInternal(instance.id, { retired: gone.retired });
       if (gone?.off.length) emit('toast', { kind: 'info', text: `Wyłączono ${gone.off.join(', ')} – przez niego Minecraft mógł zostać w tle po wyjściu z gry.` });
       // A performance mod (or Iris) that wants another Sodium than the one here stops the whole game: another version of it,
@@ -1879,7 +1881,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     if (modded) {
       let planned = null;
       try {
-        planned = await optimizer.plan(instance, { turbo: true, weak: true, threads: os.cpus().length });
+        planned = await optimizer.plan(instance, { turbo: true, weak: true, threads: os.cpus().length, without: clientScales(instance) ? ['renderscale'] : [] });
       } catch (err) {
         out.warnings.push(`Mody nie zostały pobrane – brak połączenia z Modrinth (${err.message}). Reszta jest ustawiona; kliknij „Dobierz jeszcze raz”, gdy internet wróci.`);
       }
@@ -1902,6 +1904,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       maxFps.weakOn(instance, changes());
       for (const m of mods.switchedOn) content.setEnabled(instance, 'mod', m.file, true);
       for (const m of off) content.setEnabled(instance, 'mod', m.file, false);
+      scaleOurselves(instance);
       if (planned) {
         const res = await optimizer.installMods(instance, planned, { onProgress: (p) => emit('task:progress', { instanceId: instance.id, ...p }) });
         out.warnings.push(...res.warnings);
@@ -1935,7 +1938,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       shaders,
       memoryMb: instance.memoryMb ?? want.memoryMb, // (on „Dobierz jeszcze raz” the player's own number may stand here)
       memoryWas: fields.memoryMb.was,
-      renderScale: scaled ? RENDER_SCALE : null,
+      renderScale: scaled || clientScales(instance) ? RENDER_SCALE : null,
       turboMode: clientInGame(instance),
       health: healthNow(instance, instance.memoryMb ?? want.memoryMb, countMods(instance.dir)),
     };
@@ -2027,6 +2030,24 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       }
     }
     return woken;
+  }
+  /**
+   * Hammer Client 4.0.1 draws the world smaller by itself („Rozdzielczość świata”: sharpened, on 1.16.5 and newer) – its module goes on
+   * with the mode. RenderScale, which draws it in squares and needs two more mods, is for games without our client.
+   */
+  const clientScales = (instance) => clientInGame(instance) && compareVersions(hammerClient().version ?? '0', '4.0.1') >= 0 && !isLegacy(instance.mcVersion);
+  /** RenderScale the mode put into the instance before that rests from now on: two that do the same would do it twice. */
+  function scaleOurselves(instance) {
+    if (!clientScales(instance)) return;
+    const mine = maxFps.record(instance)?.weak?.added ?? [];
+    for (const m of content.list(instance, 'mod')) {
+      if (!m.enabled || m.slug !== 'renderscale' || !mine.includes(m.projectId)) continue;
+      try {
+        content.setEnabled(instance, 'mod', m.file, false);
+      } catch {
+        // (held by a running game: with it there our own rests – RenderScale goes on doing it)
+      }
+    }
   }
   const clientInGame = (instance) => instance.hammerClient !== false && ['fabric', 'quilt'].includes(instance.loader) && hammerClient().versions.includes(instance.mcVersion);
 

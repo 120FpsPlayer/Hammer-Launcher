@@ -140,6 +140,27 @@ class TunerTest {
         assertEquals(1f, Hammer.worldScale());
     }
 
+    /** The launcher's „Słaby komp / laptop”: three quarters by itself – until the player says something else here. */
+    @Test
+    void theWeakModeDrawsTheWorldSmaller() {
+        var size = pl.hammershop.client.module.Modules.worldSize;
+        Boolean was = size.data().enabled;
+        try {
+            size.data().enabled = null;
+            size.resetSettings();
+            size.data().enabled = null;
+            assertEquals(1f, Hammer.worldScale());
+            Hammer.config().turbo = true;
+            assertTrue(size.enabled());
+            assertEquals(0.76f, Hammer.worldScale(), 1e-6);
+            size.set(100);
+            assertEquals(1f, Hammer.worldScale(), "switched off by hand it stays off");
+        } finally {
+            Hammer.config().turbo = false;
+            size.data().enabled = was;
+        }
+    }
+
     /** The game itself gets slower the whole time (chunks come in, the sun sets): no setting is praised or blamed for that. */
     @Test
     void whatDriftsIsNotTakenForAGain() {
