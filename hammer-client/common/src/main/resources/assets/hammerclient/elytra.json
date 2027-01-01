@@ -49,6 +49,26 @@
    "id": "elytra_sakura",
    "frames": 12,
    "fps": 8
+  },
+  {
+   "id": "elytra_demon",
+   "frames": 12,
+   "fps": 9
+  },
+  {
+   "id": "elytra_isis",
+   "frames": 12,
+   "fps": 8
+  },
+  {
+   "id": "elytra_canvas",
+   "frames": 12,
+   "fps": 7
+  },
+  {
+   "id": "elytra_glass",
+   "frames": 16,
+   "fps": 8
   }
  ]
 }

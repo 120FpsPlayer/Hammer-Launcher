@@ -844,7 +844,7 @@ for _iid, _style in gen_wardrobe.WING_STYLES.items():
 # every kind together, in the order the launcher shows the kinds
 SLOT_ORDER = ('wings', 'halo', 'hat', 'pet', 'shirt', 'pants', 'shoes', 'hands', 'neck', 'face', 'back', 'aura', 'boat', 'horse')
 # (and the wings as they always stood on their shelf – most of them come from gen_wings.py now)
-WINGS_ORDER = ('angel', 'dragon', 'butterfly', 'phoenix', 'icewings', 'batwings', 'fairy', 'mech', 'galaxy', 'dragonfly', 'leafwings', 'crystalwings', 'bonewings', 'pixelwings', 'cloudwings', 'blackwings')
+WINGS_ORDER = ('angel', 'dragon', 'butterfly', 'phoenix', 'icewings', 'batwings', 'fairy', 'mech', 'galaxy', 'dragonfly', 'leafwings', 'crystalwings', 'bonewings', 'pixelwings', 'cloudwings', 'blackwings', 'demonwings', 'seraphwings', 'isiswings', 'steamwings')
 ITEMS = dict(sorted(ITEMS.items(), key=lambda kv: SLOT_ORDER.index(kv[1]['slot'])))
 import gen_season as SEASON  # noqa: E402 – the things of the seasons (after all others; loaded in main, painted there too)
 

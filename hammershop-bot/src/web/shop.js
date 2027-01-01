@@ -294,8 +294,24 @@ const NEW_IN_212 = Object.freeze({
   emote: ['teamwave', 'teamdance', 'teamband', 'teamcamp', 'trumpet', 'drums'],
 });
 const NEW_KINDS_IN_212 = Object.freeze(['rod', 'elytra', 'boat', 'horse']);
+/** What came with launcher 3.0.1 (1 January 2027): things that belong together – a demon's, a hero's of light, an inventor's, a pharaoh's, a storm's – and a few to hug. */
+const NEW_IN_301 = Object.freeze({
+  wings: ['demonwings', 'seraphwings', 'isiswings', 'steamwings'],
+  halo: ['halosun', 'haloblackhole', 'halosakura', 'halopixel'],
+  hat: ['aviator', 'wolfhood', 'spartan', 'ramhorns'],
+  pet: ['cerberus', 'clockowl', 'scarab', 'astrocat', 'mimic', 'mushroomling'],
+  shoes: ['rollerskates', 'pawslippers', 'demonhooves'],
+  hands: ['demonfists', 'steamglove', 'rabands', 'catpaws', 'stormgauntlets', 'lightgauntlets'],
+  neck: ['spikedcollar', 'pharaohcollar', 'wolfpelt', 'pocketwatch', 'monkbeads'],
+  face: ['anubis', 'pixelshades', 'plaguemask'],
+  back: ['stormhammer', 'parasol', 'steamengine', 'arcade'],
+  aura: ['hellgate', 'gears', 'koipond', 'runestones'],
+  elytra: ['elytra_demon', 'elytra_isis', 'elytra_canvas', 'elytra_glass'],
+  boat: ['boat_bathtub', 'boat_steamer'],
+  horse: ['horse_hell', 'horse_steam'],
+});
 /** The launcher a thing came with, when an older one cannot draw it – null: every launcher of the shop has it. */
-const sinceOf = (e) => (e.season ? seasonThings.LAUNCHER : NEW_KINDS_IN_212.includes(e.kind) || NEW_IN_212[e.kind]?.includes(e.id) ? '2.1.2' : NEW_KINDS_IN_211.includes(e.kind) || NEW_IN_211[e.kind]?.includes(e.id) ? '2.1.1' : codes.WARDROBE_SLOTS.includes(e.kind) || NEW_KINDS_IN_206.includes(e.kind) || NEW_IN_206[e.kind]?.includes(e.id) ? WAITS_FOR : null);
+const sinceOf = (e) => (e.season ? seasonThings.LAUNCHER : NEW_IN_301[e.kind]?.includes(e.id) ? '3.0.1' : NEW_KINDS_IN_212.includes(e.kind) || NEW_IN_212[e.kind]?.includes(e.id) ? '2.1.2' : NEW_KINDS_IN_211.includes(e.kind) || NEW_IN_211[e.kind]?.includes(e.id) ? '2.1.1' : codes.WARDROBE_SLOTS.includes(e.kind) || NEW_KINDS_IN_206.includes(e.kind) || NEW_IN_206[e.kind]?.includes(e.id) ? WAITS_FOR : null);
 /** Is version a older than version b ('2.0.5' < '2.0.6' < '2.0.10')? An unreadable one counts as older. */
 function olderThan(a, b) {
   const parts = (v) => (/^\d{1,4}\.\d{1,4}\.\d{1,4}/.test(String(v ?? '')) ? String(v).split('.').slice(0, 3).map((n) => parseInt(n, 10)) : [0, 0, 0]);
@@ -1209,7 +1225,7 @@ function adminJson(currency = 'pln', now = Date.now()) {
 
 module.exports = {
   BY_KEY, GONE, discounted, waiting, seasonOf, shelfOf, windowOf, move, setShelf, titleOf, sinceOf,
-  HAMMER, KINDS, SKIES, MOVING_CAPES, CAPE_MAKERS, DEFAULT_PACKS, BUILT_IN, FOR_SALE, NEW_IN_206, NEW_KINDS_IN_206, NEW_IN_211, NEW_KINDS_IN_211, NEW_IN_212, NEW_KINDS_IN_212, onShelf, waitsFor, needsLauncher, shelfPrice, olderThan, DAILY, DEAL, MAX_PACKS, MAX_PRIZE, SUPPORT_PERCENT, SUPPORT_DAYS,
+  HAMMER, KINDS, SKIES, MOVING_CAPES, CAPE_MAKERS, DEFAULT_PACKS, BUILT_IN, FOR_SALE, NEW_IN_206, NEW_KINDS_IN_206, NEW_IN_211, NEW_KINDS_IN_211, NEW_IN_212, NEW_KINDS_IN_212, NEW_IN_301, onShelf, waitsFor, needsLauncher, shelfPrice, olderThan, DAILY, DEAL, MAX_PACKS, MAX_PRIZE, SUPPORT_PERCENT, SUPPORT_DAYS,
   support, stopSupport, supportJson, supportReward, supportersOf, supportTerms,
   dayOf, untilMidnight, dealOf, priceOf, priceFor, withPlus, plusUnlocked, plusPercent, basePrice, packs, packsJson, catalogue, dailyOf, stateFor, balanceOf, walletOf, walletRow,
   buy, spend, brings, claim, packOrder, promoFor, rewardCreator, creditOrder, grant, told, toldAt, prize, prizeThing, giveThing, giveHammers, takeThing, prizePaid, heldKeys, codeKeys, setPacks, setSettings, settingsJson, setLimited, limitedRows, limitedNow, ownersOf, ownerCounts, ownerRows, editionsFor, editionOf, adminJson, walletRows, moveRows, virtualId, labelOf,

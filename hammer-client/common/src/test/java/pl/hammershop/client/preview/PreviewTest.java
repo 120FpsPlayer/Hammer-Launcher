@@ -765,24 +765,24 @@ class PreviewTest {
         // every cosmetic of the file: quads with texture coordinates inside its texture, on the head, the body or (a pet) the root
         var items = pl.hammershop.client.core.Cosmetics.items();
         assertEquals(java.util.List.of("angel", "dragon", "butterfly", "phoenix", "icewings", "batwings", "fairy", "mech", "galaxy", "dragonfly", "leafwings", "crystalwings",
-                "bonewings", "pixelwings", "cloudwings", "blackwings", "halo", "halofrost", "halofire", "halorainbow", "halovoid", "haloneon", "halonature", "halostar", "halocandy",
-                "haloroyal", "halocyber", "haloheart", "halodragon", "haloclock", "crown", "tophat", "santa", "wizard", "viking", "headphones", "catears", "devilhorns", "partyhat",
+                "bonewings", "pixelwings", "cloudwings", "blackwings", "demonwings", "seraphwings", "isiswings", "steamwings", "halo", "halofrost", "halofire", "halorainbow", "halovoid", "haloneon", "halonature", "halostar", "halocandy",
+                "haloroyal", "halocyber", "haloheart", "halodragon", "haloclock", "halosun", "haloblackhole", "halosakura", "halopixel", "crown", "tophat", "santa", "wizard", "viking", "headphones", "catears", "devilhorns", "partyhat",
                 "cap", "flowercrown", "strawhat", "astronaut", "bunnyears", "pirate", "chef", "cowboy", "beanie", "propeller", "mushroom", "knighthelm",
-                "kabuto", "beret", "unicornhorn", "dinohood", "froghat", "cakehat", "antlers", "ushanka", "hardhat", "tvhead", "sombrero", "dragonskull", "ravencrown", "crystalcrown", "jester", "cyberhood", "octohat", "volcano", "pharaoh", "fox",
+                "kabuto", "beret", "unicornhorn", "dinohood", "froghat", "cakehat", "antlers", "ushanka", "hardhat", "tvhead", "sombrero", "dragonskull", "ravencrown", "crystalcrown", "jester", "cyberhood", "octohat", "volcano", "pharaoh", "aviator", "wolfhood", "spartan", "ramhorns", "fox",
                 "babydragon", "ghost", "bee", "minihammer", "cat", "dog", "panda", "penguin", "owl", "axolotl", "slime", "robot",
-                "turtle", "bat", "bunny", "duck", "hedgehog", "parrot", "unicorn", "ufo", "snowman", "frog", "capybara", "jellyfish", "redpanda", "griffin", "golem", "octopus", "gloomling", "bluephoenix",
+                "turtle", "bat", "bunny", "duck", "hedgehog", "parrot", "unicorn", "ufo", "snowman", "frog", "capybara", "jellyfish", "redpanda", "griffin", "golem", "octopus", "gloomling", "bluephoenix", "cerberus", "clockowl", "scarab", "astrocat", "mimic", "mushroomling",
                 "hoodie", "suit", "leather", "tracksuit", "kimono", "spacesuit", "xmassweater", "tshirt", "jersey", "neonvest", "flannel", "puffer",
                 "knightarmor", "samuraiarmor", "piratecoat", "varsity", "basketball", "cybersuit", "labcoat", "hawaiian", "wizardrobe", "racing", "skeletonhoodie", "candysweater", "ninjagarb", "dragonmail", "royalcoat", "streetjacket",
                 "jeans", "joggers", "camo", "shorts", "suitpants", "trackpants", "rippedjeans", "spacepants", "hakama", "neonpants", "knightlegs", "samurailegs",
                 "piratepants", "basketshorts", "cyberpants", "racingpants", "plaidpants", "wizardpants", "ninjapants", "dragonlegs", "streetcargo", "sneakers", "boots", "goldshoes", "neonkicks", "bunnyslippers", "wingedshoes",
-                "knightboots", "samuraisandals", "pirateboots", "basketshoes", "cyberboots", "cowboyboots", "flipflops", "rocketboots", "tabi", "dragonboots", "highkicks", "mittens", "boxinggloves", "goldbracelets", "cybergauntlets",
-                "knightgauntlets", "studbands", "fingerless", "watch", "ninjabracers", "dragonclaws", "scarf", "goldchain", "tie", "bowtie", "kerchief", "medal", "neckphones", "lei", "eyeamulet", "snake",
+                "knightboots", "samuraisandals", "pirateboots", "basketshoes", "cyberboots", "cowboyboots", "flipflops", "rocketboots", "tabi", "dragonboots", "highkicks", "rollerskates", "pawslippers", "demonhooves", "mittens", "boxinggloves", "goldbracelets", "cybergauntlets",
+                "knightgauntlets", "studbands", "fingerless", "watch", "ninjabracers", "dragonclaws", "demonfists", "steamglove", "rabands", "catpaws", "stormgauntlets", "lightgauntlets", "scarf", "goldchain", "tie", "bowtie", "kerchief", "medal", "neckphones", "lei", "eyeamulet", "snake", "spikedcollar", "pharaohcollar", "wolfpelt", "pocketwatch", "monkbeads",
                 "glasses", "sunglasses", "ninjamask", "bandana", "eyepatch", "cybervisor", "respirator", "monocle", "skigoggles", "glasses3d", "heartglasses", "onimask",
-                "beard", "vrheadset", "kitsune", "skullmask", "ledmask", "backpack", "katana", "jetpack", "backguitar", "quiver", "backshield", "turtleshell", "balloons", "skateboard", "teddy",
-                "banner", "anchor", "boombox", "battleaxe", "twinblades", "soulscythe", "dragonegg", "aquarium", "magiccircle", "stars", "planets", "bubble", "lanterns", "firering", "energyrings", "stormcloud",
-                "heartaura", "blizzard", "butterflies", "musicaura", "spiritdragon", "swordstorm", "lotus",
-                "boat_drakkar", "boat_duck", "boat_flamingo", "boat_shark", "boat_gondola", "boat_pirate", "boat_rocket", "boat_icedragon",
-                "horse_knight", "horse_dragon", "horse_pegasus", "horse_royal", "horse_neon", "horse_travel", "horse_winter", "horse_sakura",
+                "beard", "vrheadset", "kitsune", "skullmask", "ledmask", "anubis", "pixelshades", "plaguemask", "backpack", "katana", "jetpack", "backguitar", "quiver", "backshield", "turtleshell", "balloons", "skateboard", "teddy",
+                "banner", "anchor", "boombox", "battleaxe", "twinblades", "soulscythe", "dragonegg", "aquarium", "stormhammer", "parasol", "steamengine", "arcade", "magiccircle", "stars", "planets", "bubble", "lanterns", "firering", "energyrings", "stormcloud",
+                "heartaura", "blizzard", "butterflies", "musicaura", "spiritdragon", "swordstorm", "lotus", "hellgate", "gears", "koipond", "runestones",
+                "boat_drakkar", "boat_duck", "boat_flamingo", "boat_shark", "boat_gondola", "boat_pirate", "boat_rocket", "boat_icedragon", "boat_bathtub", "boat_steamer",
+                "horse_knight", "horse_dragon", "horse_pegasus", "horse_royal", "horse_neon", "horse_travel", "horse_winter", "horse_sakura", "horse_hell", "horse_steam",
                 "gloves", "djdesk", "purse", "goldcup", "shades", "magichat",
                 "guitar", "drumkit", "trumpet", "keytar", "micstand", "campguitar", "marshmallow", "tambourine", "discoball", "blaster", "pompoms", "glowsticks"), items.stream().filter(i -> i.season == 0).map(i -> i.id).toList());
         // … and what the seasons give, twelve things to wear a month (and the anvil of „Kucie”), under the names of their files: an id belongs to its slot
@@ -796,9 +796,10 @@ class PreviewTest {
         for (var item : items) {
             for (int f = 0; f < item.frames; f++) assertTrue(getClass().getResource("/assets/hammerclient/" + item.texture(f)) != null, item.texture(f) + " is there");
             assertSame(item, pl.hammershop.client.core.Cosmetics.item(item.slot, item.id), item.file);
+            assertTrue(item.parts.stream().mapToInt(pl.hammershop.client.core.Cosmetics.Part::vertices).sum() >= 16, item.id + " is there to be seen");
             for (var part : item.parts) {
-                // (a joint that only carries other parts has no boxes of its own)
-                assertTrue(part.vertices() % 4 == 0 && (part.vertices() > 0 || item.parts.stream().anyMatch(p -> p.parent >= 0 && item.parts.get(p.parent) == part)), item.id);
+                // (a joint that only carries other parts has no boxes of its own – and a side nothing is painted on is left out: tools/faces.py)
+                assertEquals(0, part.vertices() % 4, item.id);
                 for (int i = 0; i < part.quads.length; i += pl.hammershop.client.core.Cosmetics.STRIDE) {
                     float u = part.quads[i + 3];
                     float v = part.quads[i + 4];
@@ -852,6 +853,20 @@ class PreviewTest {
             }
         }
         assertEquals(0f, pl.hammershop.client.core.Cosmetics.haloLift(null), "without a hat the halo stays where it is");
+        // … and one that stands behind the head like a sun never leaves it, whatever is worn (the ears of a jackal's mask)
+        for (var worn : items) if (worn.slot.equals("hat") || worn.slot.equals("face")) {
+            assertEquals(0f, pl.hammershop.client.core.Cosmetics.haloLift(pl.hammershop.client.core.Cosmetics.item("halosun"), worn), worn.id);
+        }
+        // the wheels of wings, gloves and skates turn round their own axle (they used to spin like a coin), a carp beats its tail
+        float[] move = new float[pl.hammershop.client.core.Cosmetics.MOVE];
+        var still = new pl.hammershop.client.core.Cosmetics.Motion();
+        still.ticks = 20;
+        for (String[] wheel : new String[][] {{"mech", "TURN", "5"}, {"steamwings", "TURN", "5"}, {"steamglove", "ROLL", "3"}, {"rollerskates", "ROLL", "3"}, {"koipond", "SWAY", "4"}}) {
+            var item = pl.hammershop.client.core.Cosmetics.item(wheel[0]);
+            var part = item.parts.stream().filter(p -> p.anim.name().equals(wheel[1])).findFirst().orElseThrow();
+            pl.hammershop.client.core.Cosmetics.animate(item, part, still, move);
+            for (int i = 0; i < 6; i++) assertEquals(i == Integer.parseInt(wheel[2]), move[i] != 0, wheel[0] + " " + i);
+        }
         // the title over a player starts over whatever stands on their head (the owner, 29 December: it stood in a cowboy hat)
         assertEquals(0f, pl.hammershop.client.core.Cosmetics.peak(null, null));
         assertEquals(0f, pl.hammershop.client.core.Cosmetics.nameLift(0), "nothing on the head: the name stays where the game has it");

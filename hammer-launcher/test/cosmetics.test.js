@@ -661,8 +661,8 @@ test('the models: no sheet without thickness (it flickers), no hat over the eyes
 test('„Nowe”: the tiles marked in the Szafa and the Sklep are what the website says came with this launcher', () => {
   const window = {};
   require('node:vm').runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'js', 'freshthings.js'), 'utf8'), { window });
-  const { FOR_SALE, NEW_IN_212, NEW_KINDS_IN_212 } = require('../../hammershop-bot/src/web/shop');
-  const site = FOR_SALE.filter((e) => NEW_IN_212[e.kind]?.includes(e.id) || NEW_KINDS_IN_212.includes(e.kind)).map((e) => e.key);
+  const { FOR_SALE, NEW_IN_301 } = require('../../hammershop-bot/src/web/shop');
+  const site = FOR_SALE.filter((e) => NEW_IN_301[e.kind]?.includes(e.id)).map((e) => e.key);
   assert.deepEqual([...window.HS.fresh.KEYS], site);
   assert.deepEqual([...window.HS.fresh.first(['cape/gold', site[3], 'pet/fox', site[0]], (k) => k)], [site[3], site[0], 'cape/gold', 'pet/fox'], 'first, the rest in its order');
 });

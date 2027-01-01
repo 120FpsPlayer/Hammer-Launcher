@@ -3,7 +3,7 @@
 the launcher look for it. Every one carries "season": <n> in the lists.
 
     python3 tools/gen_cosmetics.py      all cosmetics, these too (clothes, wings, halos, hats, pets, trails, auras, capes)
-    python3 tools/gen_season.py --sheet out.png [ids…] [--yaw 0,180] [--slim] [--armour] [--flight 1]     only look at some of them
+    python3 tools/gen_season.py --sheet out.png [ids…] [--yaw 0,180] [--slim] [--armour] [--flight 1] [--y -10 --tall 30: the head, near]     only look at some of them
     python3 tools/gen_season.py --pictures      the big pictures of the season page (../hammer-launcher/…/assets/season)
 
 A season's file gives items() → { id: item } in the shape of gen_cosmetics.ITEMS and PAINT { id: fn(sheet, t) }; `sheet` (Sheet)
@@ -24,7 +24,7 @@ import season_look as look  # noqa: E402
 
 ITEMS, PROPS, TRAILS, PAINT = {}, {}, {}, {}
 BIG = {}  # things of the Sklep made the same way, of no season – new ones, and old ones made anew under their old ids (they take the old ones' place)
-BIG_FILES = ('gen_wings', 'gen_big_hats', 'gen_big_clothes', 'gen_big_extras', 'gen_big_pets', 'gen_big_boats', 'gen_big_horses')
+BIG_FILES = ('gen_wings', 'gen_big_hats', 'gen_big_clothes', 'gen_big_extras', 'gen_big_pets', 'gen_big_boats', 'gen_big_horses', 'gen_sets', 'gen_sets_pets', 'gen_sets_rides')
 # what a season has beside these: titles (tools/titleicons.py, titles.json), entrances and emotes (the client's own code moves them)
 TITLES = {'title_s1phoenix': 1, 'title_s1smith': 1, 'title_s2winter': 2, 'title_s2heart': 2, 'title_s3abyss': 3, 'title_s3diver': 3}
 ENTRANCES = {'entrance_s1rebirth': ('Odrodzenie', 'Rebirth', 1), 'entrance_s2blizzard': ('Zamieć', 'Blizzard', 2), 'entrance_s3wave': ('Wielka fala', 'Big wave', 3)}
@@ -121,6 +121,8 @@ class Wing:
                 i = piece if piece is not None else max(j for j in range(self.n) if self.edges[j] <= x + 1e-6)
                 bs = [b if side > 0 else {**b, 'origin': [-(b['origin'][0] + b['size'][0]), *b['origin'][1:]], 'mirror': not b['mirror']} for b in boxes]
                 p = {'bone': 'body', 'pivot': [round(side * (self.root[0] + x), 4), round(self.root[1] + y, 4), round(self.root[2] + z, 4)], 'parent': first + i, 'boxes': bs, **more}
+                if more.get('anim') == 'turn' and side < 0:
+                    p['rate'] = -more.get('rate', 1)  # (the other wing's works run the other way: its mirror)
                 if 'phase' in more and side < 0:
                     p['phase'] = round(more['phase'] + 1.3, 3)
                 if any(rot):
@@ -361,7 +363,7 @@ def scene(ids, slim=False, t=6.0, flight=0.0, figure=True, armour=False, frame=0
         if e['slot'] == 'pet':
             at = pet_at or PICTURE_AT[e['move']]
         if e['slot'] == 'halo' and hat and figure:
-            lift = min(0, extent(hat)[0] - 1.5 - extent(e)[1])
+            lift = min(0, extent(hat)[0] - 1.5 - extent(e)[1]) if extent(e)[1] <= -4 else 0  # (one behind the head stays there)
         quads += look.quads_of(e, tex[frame % len(tex)], slim, t, flight, covered, lift, pose, at, skip)
     return quads
 
@@ -386,7 +388,7 @@ def main():
         return
     if '--sheet' in args:
         out = opt('--sheet', None)
-        used = {args.index(k) + 1 for k in ('--sheet', '--yaw', '--flight', '--size', '--pitch', '--t') if k in args}
+        used = {args.index(k) + 1 for k in ('--sheet', '--yaw', '--flight', '--size', '--pitch', '--t', '--y', '--tall') if k in args}
         ids = [a for i, a in enumerate(args) if not a.startswith('--') and i not in used]
         yaws = [float(v) for v in opt('--yaw', '20,200').split(',')]
         w, h = (int(v) for v in opt('--size', '560x640').split('x'))
@@ -394,9 +396,9 @@ def main():
         groups = [[i] for i in ids] if solo else [ids]
         sheet = Image.new('RGB', (w * len(yaws), h * len(groups)), (58, 62, 74))
         for j, group in enumerate(groups):
-            q = me.scene(group, '--slim' in args, float(opt('--t', 6)), float(opt('--flight', 0)), figure='--bare' not in args, armour='--armour' in args)
+            q = me.scene(group, '--slim' in args, float(opt('--t', 6)), float(opt('--flight', 0)), figure='--bare' not in args, armour='--armour' in args, pet_at=(0, 0, 0) if '--bare' in args else None)
             for i, yaw in enumerate(yaws):
-                im = look.render(q, (w, h), yaw, float(opt('--pitch', 8)), centre=(0, 7, 0), scale=h / 46)
+                im = look.render(q, (w, h), yaw, float(opt('--pitch', 8)), centre=(0, float(opt('--y', 7)), 0), scale=h / float(opt('--tall', 46)))
                 sheet.paste(im, (i * w, j * h), im)
         sheet.save(out)
 

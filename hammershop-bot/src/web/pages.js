@@ -272,9 +272,13 @@ function blocks(html, on) {
 /**
  * <!--since 3.0.1-->…<!--/since-->: what came with that launcher is on the page once it is PUBLISHED (shop.js waiting) – so the bot can
  * be deployed before it. Without any published launcher (a fresh copy of the site) everything is shown.
+ * <!--count hat-->40<!--/count-->: how many things of that kind the Sklep has for everybody right now (what waits for its launcher is not counted).
  */
 function published(html) {
-  return html.replace(/<!--since (\d+\.\d+\.\d+)-->([\s\S]*?)<!--\/since-->/g, (all, version, text) => (require('./shop').waiting(version) ? '' : text));
+  const shop = require('./shop');
+  return html
+    .replace(/<!--since (\d+\.\d+\.\d+)-->([\s\S]*?)<!--\/since-->/g, (all, version, text) => (shop.waiting(version) ? '' : text))
+    .replace(/<!--count (\w+)-->(\d*)<!--\/count-->/g, (all, kind, written) => String(shop.FOR_SALE.filter((e) => e.kind === kind && shop.onShelf(e)).length || written));
 }
 
 /** What is only for one of the two sites (see the top of this file) – also used for the admin panel's page. */

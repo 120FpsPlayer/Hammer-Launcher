@@ -128,7 +128,7 @@ test('the start page: the strip right above the download button, drawn for today
   const cta = start.html.indexOf('class="cta"');
   assert.ok(lead < strip && strip < cta, 'between the lead and the download button');
   assert.doesNotMatch(start.html, /\{\{launch\}\}/);
-  assert.match(start.html, /<span class="pill beta">Beta<\/span>/, 'the beta wording stays');
+  assert.doesNotMatch(start.html, /class="[^"]*\bbeta\b|>\s*beta\s*</i, 'no BETA on the page any more (the owner, 1 January 2027)');
   for (const other of ['/funkcje', '/hammer-plus', '/pomoc', '/nie-ma-takiej']) {
     const { html } = await page(other);
     assert.doesNotMatch(html, /class="launch|\{\{launch\}\}/, other);

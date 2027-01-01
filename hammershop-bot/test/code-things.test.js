@@ -91,14 +91,18 @@ test('while the launcher that brings a thing is not published, the pickers say w
     assert.equal(now.find((t) => t.key === 'title/title_legend').waits, '2.0.6');
     assert.equal(now.find((t) => t.key === 'cape/gold').waits, undefined);
     store.currentRelease = () => ({ version: '2.0.6' });
+    const in301 = (t) => Boolean(shop.NEW_IN_301[t.group]?.includes(t.key.split('/')[1]));
     const in212 = (t) => shop.NEW_KINDS_IN_212.includes(t.group) || Boolean(shop.NEW_IN_212[t.group]?.includes(t.key.split('/')[1]));
     const in211 = (t) => shop.NEW_KINDS_IN_211.includes(t.group) || Boolean(shop.NEW_IN_211[t.group]?.includes(t.key.split('/')[1]));
-    assert.deepEqual(rewards.looks().filter((t) => t.waits).map((t) => `${t.key} ${t.waits}`), rewards.looks().filter((t) => in212(t) || in211(t)).map((t) => `${t.key} ${in212(t) ? '2.1.2' : '2.1.1'}`));
+    assert.deepEqual(rewards.looks().filter((t) => t.waits).map((t) => `${t.key} ${t.waits}`), rewards.looks().filter((t) => in301(t) || in212(t) || in211(t)).map((t) => `${t.key} ${in301(t) ? '3.0.1' : in212(t) ? '2.1.2' : '2.1.1'}`));
     assert.equal(rewards.looks().find((t) => t.key === 'pet/redpanda').waits, '2.1.1');
     store.currentRelease = () => ({ version: '2.1.1' });
-    assert.deepEqual(rewards.looks().filter((t) => t.waits).map((t) => t.key), rewards.looks().filter(in212).map((t) => t.key));
+    assert.deepEqual(rewards.looks().filter((t) => t.waits).map((t) => t.key), rewards.looks().filter((t) => in301(t) || in212(t)).map((t) => t.key));
     assert.equal(rewards.looks().find((t) => t.key === 'boat/boat_duck').waits, '2.1.2');
     store.currentRelease = () => ({ version: '2.1.2' });
+    assert.deepEqual(rewards.looks().filter((t) => t.waits).map((t) => t.key), rewards.looks().filter(in301).map((t) => t.key));
+    assert.equal(rewards.looks().find((t) => t.key === 'back/stormhammer').waits, '3.0.1');
+    store.currentRelease = () => ({ version: '3.0.1' });
     assert.ok(rewards.looks().every((t) => !t.waits));
   } finally {
     store.currentRelease = real;

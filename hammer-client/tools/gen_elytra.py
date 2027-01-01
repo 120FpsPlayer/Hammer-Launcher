@@ -698,6 +698,215 @@ def sakura(p, inside, t):
         p._over(p.edge(m), PETAL[2], 0.6)
 
 
+# ───────────────────────────── Demoniczna: black bones, and a skin that is burning away ─────────────────────────────
+CHAR = ramp('#060305', '#10080a', '#1e0e10', '#331518', '#4f1d1e', '#742a26', '#a04234')
+JETBONE = ramp('#06070b', '#0e1017', '#191d27', '#282f3d', '#3b4558', '#56647c', '#8492aa')
+
+
+def webbed(p, wrist, root, ends, paint, deep=0.34):
+    """Skin or cloth between the fingers of a wing: each panel hangs in a bow between two ends. paint(mask, i, f: across it, far: from the wrist)."""
+    whole = np.zeros((p.H, p.W), bool)
+    for i, (a, b) in enumerate(zip(ends, ends[1:])):
+        mx, my = (a[0] + b[0]) / 2, (a[1] + b[1]) / 2
+        hem = bez(a, (mx + (wrist[0] - mx) * deep, my + (wrist[1] - my) * deep), b, n=18)
+        m = p.poly([wrist] + hem + ([root] if i == len(ends) - 2 else []))
+        da, db = math.atan2(a[1] - wrist[1], a[0] - wrist[0]), math.atan2(b[1] - wrist[1], b[0] - wrist[0])
+        way = (db - da + math.pi) % TAU - math.pi
+        f = np.clip(((np.arctan2(p.y - wrist[1], p.x - wrist[0]) - da + math.pi) % TAU - math.pi) / way, 0, 1)
+        paint(m, i, f, np.hypot(p.x - wrist[0], p.y - wrist[1]))
+        whole |= m
+    return whole
+
+
+def demon(p, inside, t):
+    wrist, root = (0.95, 6.4), (1.6, 0.4)
+    tips = [(1.7, 19.7), (4.6, 19.6), (7.6, 18.0), (9.8, 13.8), (9.9, 7.6)]
+
+    def skin(m, i, f, far):
+        folds = 0.13 * np.sin(f * TAU * 2.5 + far * 0.35 + i) * np.clip(far / 5, 0, 1)
+        p.fill(m, CHAR, (0.60 if inside else 0.46) + 0.15 * np.cos(f * TAU) + folds + 0.2 * (lumps(p.x / 1.1, p.y / 1.6, 23 + i, 3) - 0.5), 0.35)
+    whole = webbed(p, wrist, root, tips + [(6.6, 1.8)], skin, 0.38)
+    bones = np.zeros(whole.shape, bool)
+    for b in tips:
+        bones |= p.line([wrist, b], 1.1, 0.6)
+    bones |= p.line([root, wrist], 2.0, 1.6)
+    # holes with glowing rims, more of them towards the hem (the same on both sides: one sees through)
+    far = np.hypot(p.x - wrist[0], p.y - wrist[1])
+    n = lumps(p.x / 2.1, p.y / 2.5, 41, 3) + 0.018 * far - 0.10
+    hole = whole & ~bones & (n > 0.70)
+    f = np.clip((n - 0.57) / 0.13, 0, 1)
+    run = wave(lumps(p.x / 3, p.y / 3, 6) * 2 + far / 9, t)
+    p.light(whole & ~hole & ~bones & (n > 0.57), LAVA, np.clip(0.06 + 0.66 * f ** 1.4 + 0.24 * run * f, 0, 0.98), alpha=np.clip(f * 1.6, 0, 1), halo=0.35)
+    p.cut(hole)
+    hem = whole & ~hole & ~bones & (p.inside(whole) < 0.36) & (far > 4)
+    p.light(hem, LAVA, 0.30 + 0.58 * run, halo=0.5)
+    for i, b in enumerate(tips):
+        ln = math.hypot(b[0] - wrist[0], b[1] - wrist[1])
+        nx, ny = -(b[1] - wrist[1]) / ln, (b[0] - wrist[0]) / ln
+        way = bez(wrist, ((wrist[0] + b[0]) / 2 + nx * 0.32, (wrist[1] + b[1]) / 2 + ny * 0.32), b, n=20)
+        s_ = (np.hypot(p.x - wrist[0], p.y - wrist[1]) * 0.8) % 1
+        rod(p, way, 0.92 - 0.06 * i, 0.30, JETBONE, 0.56 if inside else 0.64, tex=np.where(s_ < 0.16, -0.14, 0.03))
+        for k_ in (0.36, 0.68):
+            ball(p, *way[int(k_ * 20)], 0.52 - 0.2 * k_, JETBONE, 0.72)
+    arm = spline([root, (1.15, 2.2), (0.85, 4.4), wrist], n=10)
+    rod(p, arm, 1.8, 1.35, JETBONE, 0.50 if inside else 0.56, tex=(lumps(p.x / 0.5, p.y / 0.5, 9) - 0.5) * 0.4)
+    ball(p, *wrist, 1.02, JETBONE, 0.62)
+    if not inside:
+        for x, y, tx, ty, w in ((0.95, 6.2, 0.3, 9.4, 0.9), (1.25, 2.9, 0.45, 0.6, 0.6), (1.0, 4.7, 0.3, 2.6, 0.55)):
+            p.relief(p.poly([(x - w / 2, y), (tx, ty), (x + w / 2, y + 0.2)]), JETBONE, 0.86, 0.3, amp=0.5, line=0.6, drop=0.45)
+        p.light(p.ell(*wrist, 0.42), LAVA, 0.66 + 0.28 * math.sin(TAU * t), halo=0.7)
+        crack = p.line(spline([(1.5, 0.9), (1.0, 2.0), (1.35, 3.2), (0.8, 4.4), (1.1, 5.4)], n=6), 0.18)
+        p.light(crack, LAVA, 0.5 + 0.3 * math.sin(TAU * t), halo=0.4)
+    K.embers(p, whole & ~hole & (p.inside(whole) > 0.8), 18, 5, LAVA, t, 0.5)
+
+
+# ───────────────────────────── Izydy: rows of inlaid stone set in gold ─────────────────────────────
+LAPIS = ramp('#050b34', '#0a1a66', '#14349c', '#2a5ad0', '#5a8cf0', '#a8c8ff', '#eaf3ff')
+TURQ = ramp('#02343a', '#06606a', '#0f949c', '#35c6c4', '#84ecdf', '#dcfff6')
+CARNEL = ramp('#3c0a04', '#7a1a0a', '#bb3412', '#e85e2a', '#ff9a62', '#ffd8b4')
+
+
+def isis(p, inside, t):
+    from gen_sets import quill
+    dim = (lambda m: [c * 0.78 for c in m]) if inside else (lambda m: m)
+    lapis, turq, carnel = (np.array(dim(m)) for m in (LAPIS, TURQ, CARNEL))
+    f = lambda i, n: i / max(1, n - 1)  # noqa: E731
+    n = 8
+    for i in range(n):
+        g = f(i, n)
+        quill(p, (1.0 + 0.7 * g, 9.0 - 1.2 * g), (1.5 + 7.7 * g ** 1.05, 19.7 - 0.4 * g - 4.0 * g ** 2.3), 2.15, (lapis, turq)[i % 2], carnel, t, i * 0.12, None if inside else TURQ)
+    for i in range(n):
+        g = f(i, n)
+        quill(p, (1.5, 7.9 - 6.4 * g), (9.8 - 0.5 * (i == n - 1), 14.2 - 9.4 * g), 2.2, (turq, lapis)[i % 2], carnel, t, i * 0.12 + 0.4, None if inside else TURQ)
+    if not inside:
+        n = 9
+        for i in range(n):
+            g = f(i, n)
+            quill(p, (1.1, 11.0 - 9.9 * g), (3.0 + 3.0 * math.sin(math.pi * (0.22 + 0.62 * g)), 15.6 - 11.2 * g), 1.6, (carnel, lapis)[i % 2], turq, t, 0)
+        n = 11
+        for i in range(n):
+            g = f(i, n)
+            quill(p, (0.8, 11.6 - 10.9 * g), (2.0 + 1.3 * math.sin(math.pi * (0.2 + 0.6 * g)), 13.8 - 11.2 * g), 1.2, (turq, carnel)[i % 2], GOLD, t, 0)
+    arm = spline([(1.5, 0.35), (0.95, 3.2), (0.72, 6.0), (0.95, 9.0), (1.35, 12.0)], n=10)
+    rod(p, arm, 1.35, 0.6, GOLD, 0.52 if inside else 0.62)
+    if not inside:
+        for k_ in (0.06, 0.24, 0.42, 0.62, 0.82):
+            x, y = arm[int(k_ * (len(arm) - 1))]
+            p.relief(p.rect(x - 0.72 + 0.2 * k_, y - 0.28, x + 0.72 - 0.2 * k_, y + 0.28), lapis if int(k_ * 50) % 2 else carnel, 0.58, 0.2, amp=0.5, line=0.6)
+        # the sun at the wrist
+        ball(p, 1.3, 7.4, 1.15, GOLD, 0.66)
+        p.light(p.ell(1.3, 7.4, 0.72), CARNEL, 0.56 + 0.18 * math.sin(TAU * t), halo=0.6)
+        for x, y, r, ph in ((3.2, 17.0, 0.8, 0.1), (7.0, 12.4, 0.9, 0.45), (8.6, 7.8, 0.7, 0.8)):
+            spark(p, x, y, r, ramp('#ffe9a0', '#fff8dc', '#ffffff'), t, ph)
+
+
+# ───────────────────────────── Wynalazcy: canvas on laths, patched and drawn upon by the man who built it ─────────────────────────────
+CANVAS = ramp('#4a3824', '#76603e', '#a48a5e', '#cbb284', '#e6d3a8', '#f6e9c8', '#fffaea')
+TIMBER = ramp('#1c0e06', '#3a1e0c', '#5c3314', '#824d20', '#aa6c34', '#cf9454', '#edc088')
+MESSING = ramp('#241206', '#472809', '#754a12', '#a8751f', '#d2a13a', '#f0cd6c', '#fff0bc')
+
+
+def canvas(p, inside, t):
+    wrist, root = (1.0, 5.6), (1.7, 0.5)
+    tips = [(1.9, 19.6), (5.0, 19.2), (7.9, 16.6), (9.8, 11.8), (9.8, 6.0)]
+    weave = np.where((np.floor(p.x * D).astype(int) + np.floor(p.y * D).astype(int)) % 2 == 0, 0.03, -0.03)
+
+    def cloth(m, i, f, far):
+        billow = 0.14 * np.sin(f * math.pi) + 0.05 * np.sin(f * TAU * 2 + far * 0.5 + TAU * t) * np.clip(far / 8, 0, 1)
+        p.fill(m, CANVAS, (0.48 if inside else 0.56) + billow + weave + 0.14 * (lumps(p.x / 1.8, p.y / 1.8, 31 + i, 3) - 0.5), 0.25)
+    whole = webbed(p, wrist, root, tips + [(6.4, 1.6)], cloth, 0.24)
+    p._over(p.edge(whole), CANVAS[1], 0.9)
+    for a in tips:       # seams beside every lath
+        ln = math.hypot(a[0] - wrist[0], a[1] - wrist[1])
+        nx, ny = -(a[1] - wrist[1]) / ln, (a[0] - wrist[0]) / ln
+        for q in (-0.62, 0.62):
+            for k_ in np.arange(0.14, 0.97, 0.045):
+                x, y = wrist[0] + (a[0] - wrist[0]) * k_ + nx * q, wrist[1] + (a[1] - wrist[1]) * k_ + ny * q
+                p._over(p.line([(x, y), (x + (a[0] - wrist[0]) / ln * 0.3, y + (a[1] - wrist[1]) / ln * 0.3)], 0.13) & whole, CANVAS[0], 0.75)
+    if not inside:
+        # brown ink: a compass rose, circles, a bird's wing and the lines that measure it
+        ink = np.zeros(whole.shape, bool)
+        cx, cy = 4.9, 11.2
+        d = np.hypot(p.x - cx, p.y - cy)
+        ink |= (np.abs(d - 2.1) < 0.07) | (np.abs(d - 1.35) < 0.06)
+        for i in range(4):
+            a = i * math.pi / 4 + TAU * t / 8
+            ink |= p.line([(cx - 2.5 * math.cos(a), cy - 2.5 * math.sin(a)), (cx + 2.5 * math.cos(a), cy + 2.5 * math.sin(a))], 0.12)
+        for a, b in (((6.6, 4.2), (9.0, 7.6)), ((6.4, 5.4), (8.4, 8.6)), ((2.6, 15.0), (4.4, 18.0))):
+            ink |= p.line([a, b], 0.1)
+            for k_ in np.linspace(0, 1, 6):
+                x, y = a[0] + (b[0] - a[0]) * k_, a[1] + (b[1] - a[1]) * k_
+                ink |= p.line([(x - 0.18, y + 0.12), (x + 0.18, y - 0.12)], 0.1)
+        ink |= p.line(spline([(3.4, 7.6), (4.6, 6.2), (6.2, 6.4), (7.4, 7.6)], n=8), 0.11)
+        p._over(ink & whole, np.array([106, 68, 32.]), 0.6)
+        for x, y, w_, h_, mat, deg in ((2.6, 13.4, 1.5, 1.7, ramp('#1c0e07', '#35200f', '#54341a', '#784d28', '#9c6a3a', '#c18d56'), 6), (7.0, 9.4, 1.4, 1.3, ramp('#3a2a1a', '#6e5436', '#a07c4e', '#c9a46c', '#e6c894'), -9)):
+            q = p.poly(K.turn([(x, y), (x + w_, y), (x + w_, y + h_), (x, y + h_)], deg, x + w_ / 2, y + h_ / 2)) & whole
+            p.relief(q, mat, 0.60, 0.16, amp=0.35, line=0.6, drop=0.45, tex=(lumps(p.x / 0.5, p.y / 0.5, 8) - 0.5) * 0.2)
+            rim_ = q & ~p.shrink(q, 2) & ((np.floor((p.x + p.y) * 3.2) % 2) == 0)
+            p._over(rim_, CANVAS[5], 0.7)
+    for i, b in enumerate(tips):
+        rod(p, [wrist, b], 0.66, 0.42, TIMBER, 0.52 if inside else 0.60, tex=(lumps(p.x / 0.3, p.y / 1.8, 5) - 0.5) * 0.3)
+        ball(p, *b, 0.42, MESSING, 0.72)
+        x, y = wrist[0] + (b[0] - wrist[0]) * 0.16, wrist[1] + (b[1] - wrist[1]) * 0.16
+        ball(p, x, y, 0.34, MESSING, 0.76)
+    arm = spline([root, (1.25, 2.0), (1.0, 3.8), wrist], n=10)
+    rod(p, arm, 1.5, 1.2, TIMBER, 0.56, tex=(lumps(p.x / 0.3, p.y / 2.2, 6) - 0.5) * 0.3)
+    for y in (1.0, 2.6, 4.2):
+        p.relief(p.rect(0.3, y - 0.2, 2.0, y + 0.2) & p.line(arm, 1.9, 1.6), MESSING, 0.64, 0.2, amp=0.5, line=0.6)
+    if not inside:
+        a = TAU * t
+        cog(p, 1.15, 5.7, 1.5, 10, a / 5, MESSING, 0.64)
+        cog(p, 2.9, 4.1, 0.95, 6, -a / 3 + 0.2, ramp('#2a0c06', '#4c170a', '#7c2a10', '#ad451a', '#d66a2a', '#f29a4c', '#ffcf8e'), 0.62)
+    else:
+        rod(p, spline([(3.0, 3.4), (5.0, 7.6), (4.2, 13.6)], n=8), 0.16, 0.16, CANVAS, 0.7)
+
+
+# ───────────────────────────── Witrażowa: coloured glass in lead, the sun goes round behind it ─────────────────────────────
+LEAD = ramp('#050608', '#101318', '#1f242c', '#353c48', '#555f70', '#8390a4', '#c0cad8')
+PANES = (ramp('#5a2a02', '#b06408', '#f0a020', '#ffcc50', '#ffeaa0', '#fffbe0'), ramp('#4a0410', '#960a1c', '#dc2030', '#ff5a50', '#ffa48c', '#ffe4d8'), ramp('#3a0a4a', '#701a94', '#ae3ad8', '#dc74ff', '#f4b8ff', '#fdecff'), ramp('#060f5a', '#1030b0', '#2468ee', '#5aa4ff', '#a8d8ff', '#ecf8ff'), ramp('#02403c', '#06807a', '#12c0ac', '#58ecd0', '#b4fff0', '#f0fffc'), ramp('#0c3a0a', '#1e7a1c', '#44b834', '#88e860', '#ccffa0', '#f4ffe4'))
+
+
+def glass(p, inside, t):
+    shape = spline([(1.5, 0.35), (0.55, 4.0), (0.4, 9.0), (0.9, 15.0), (1.9, 19.6), (4.4, 19.7), (5.2, 17.7), (7.2, 18.2), (7.9, 15.4), (9.4, 15.2), (9.2, 12.0), (9.9, 10.0), (9.1, 6.9), (9.6, 4.4), (7.6, 1.9), (4.6, 0.6)], n=6)
+    m = p.poly(shape)
+    cx, cy, R = 4.0, 5.8, 2.9
+    x, y = p.x - cx, p.y - cy
+    d, a = np.hypot(x, y), np.arctan2(y, x)
+    sun = (0.5 + 0.5 * np.cos(a - TAU * t)) * np.clip(d / 9, 0, 1) + 0.4 * np.clip(1 - d / 3, 0, 1)
+    ripple = 0.10 * (lumps(p.x / 0.5, p.y / 0.9, 51, 2) - 0.5)
+    ids, e, own = p.cells(44, 7, 1.0, 1.35)
+    lead = (e < 0.15) | (p.inside(m) < 0.24)
+    # gold by the shoulder, red, violet, blue and green towards the tip – a piece here and there from its neighbour's colour
+    place = np.clip((p.y * 0.8 + p.x * 0.35) / 19, 0, 0.999)
+    mean = np.zeros(ids.max() + 1)
+    for i in np.unique(ids):
+        q = ids == i
+        mean[i] = place[q].mean()
+    col = np.clip(np.floor(mean[ids] * 6 + (own - 0.5) * 1.3), 0, 5).astype(int)
+    rose = d < R
+    seg_ = np.floor((a + math.pi) / TAU * 12).astype(int)
+    ring = np.digitize(d, (0.7, 1.75, R))
+    k_ = np.where(ring == 0, 0, np.where(ring == 1, 1 + seg_ // 2 % 2 * 2, np.where(seg_ % 2 == 0, 4, 0)))
+    col = np.where(rose, k_, col)
+    u = ((a + math.pi) / TAU * 12) % 1
+    spoke = np.where(ring == 1, np.minimum(u + seg_ % 2, 2 - u - seg_ % 2), np.minimum(u, 1 - u)) * d * TAU / 12 < 0.08
+    lead = np.where(rose, (np.abs(d - 0.7) < 0.10) | (np.abs(d - 1.75) < 0.10) | (spoke & (ring > 0)), lead) | (np.abs(d - R) < 0.16)
+    lead &= m
+    for c in range(6):
+        q = m & ~lead & (col == c)
+        v = (0.36 if inside else 0.44) + 0.16 * (own - 0.5) + 0.40 * sun + ripple - 0.10 * np.clip(0.4 - e, 0, 0.4) * 2
+        p.light(q, PANES[c], np.clip(v, 0.08, 0.97))
+    p.relief(lead, LEAD, 0.46 if inside else 0.58, 0.16, amp=0.6, line=0.3, drop=0)
+    gl = m & ~lead & (np.abs((p.x * 0.8 + p.y * 0.5) - 20 * ((t + 0.1) % 1)) < 0.35)
+    p.light(gl, ramp('#ffffff', '#ffffff'), 0.5, alpha=0.5)
+    rod(p, spline([(1.6, 0.4), (0.78, 4.0), (0.62, 9.0), (1.1, 15.0), (2.0, 19.2)], n=8), 0.85, 0.45, LEAD, 0.62)
+    if not inside:
+        for x_, y_ in ((0.95, 2.4), (0.66, 6.6), (0.78, 11.0), (1.35, 15.8)):
+            ball(p, x_, y_, 0.34, GOLD, 0.72)
+        for x_, y_, r, ph in ((4.0, 5.8, 1.0, 0.0), (6.6, 12.6, 0.8, 0.3), (3.0, 16.4, 0.8, 0.6), (8.4, 8.4, 0.7, 0.8)):
+            spark(p, x_, y_, r, ramp('#fff4c8', '#ffffff'), t, ph)
+
+
 LOOKS = {
     # id → (painter, Polish, English, frames, pictures a second)
     'elytra_dragon': (dragon, 'Smocza elytra', 'Dragon elytra', 12, 8),
@@ -710,6 +919,11 @@ LOOKS = {
     'elytra_neon': (neon, 'Neonowa elytra', 'Neon elytra', 12, 10),
     'elytra_mech': (mech, 'Mechaniczna elytra', 'Clockwork elytra', 12, 8),
     'elytra_sakura': (sakura, 'Elytra Sakura', 'Sakura elytra', 12, 8),
+    # with launcher 3.0.1
+    'elytra_demon': (demon, 'Demoniczna elytra', 'Demonic elytra', 12, 9),
+    'elytra_isis': (isis, 'Elytra Izydy', 'Elytra of Isis', 12, 8),
+    'elytra_canvas': (canvas, 'Elytra wynalazcy', 'Inventor’s elytra', 12, 7),
+    'elytra_glass': (glass, 'Witrażowa elytra', 'Stained glass elytra', 16, 8),
 }
 
 

@@ -162,8 +162,9 @@ public final class Cosmetics {
         // hats: a pom-pom that swings behind the head's moves, a gem that glints, an ear that twitches, a light that beats
         DANGLE, GLINT, TWITCH, PULSE,
         // the wardrobe: turning round forever (a magic circle, a planet), floating up and down by itself (a lantern),
-        // a see-through shell that breathes (a shield), a rotor
-        SPIN, FLOAT, SHIMMER, ROTOR,
+        // a see-through shell that breathes (a shield), a rotor, a wheel one sees the face of, a wheel at one's side, a
+        // tail that beats from side to side
+        SPIN, FLOAT, SHIMMER, ROTOR, TURN, ROLL, SWAY,
         // a pet's parts
         BODY, HEAD, TAIL, LEG_FL, LEG_FR, LEG_BL, LEG_BR, BEAT_LEFT, BEAT_RIGHT, BUZZ_LEFT, BUZZ_RIGHT, BLINK, EAR, WISP
     }
@@ -669,9 +670,12 @@ public final class Cosmetics {
         return haloLift(item(HALO), hat);
     }
 
-    /** How far a halo goes up (blocks, negative = up) to float a pixel and a half above this hat; 0 = it is high enough. */
+    /**
+     * How far a halo goes up (blocks, negative = up) to float a pixel and a half above this hat; 0 = it is high enough – or it is one
+     * that stands behind the head like a sun (it reaches down past the middle of it) and stays there.
+     */
     public static float haloLift(Item halo, Item hat) {
-        if (hat == null || halo == null) return 0;
+        if (hat == null || halo == null || halo.bottom > -4f / 16) return 0;
         return Math.min(0, hat.top - 1.5f / 16 - halo.bottom);
     }
 
@@ -812,7 +816,9 @@ public final class Cosmetics {
     /**
      * What a part does by itself, worn or on a pet: SPIN – round and round its own upright axis (a round in 11 s at
      * rate 1; below 0 the other way); FLOAT – up and down by itself and tipping a little (rate: how far); SHIMMER – a
-     * see-through shell that breathes; ROTOR – a propeller. False: not one of these.
+     * see-through shell that breathes; ROTOR – a propeller (upright axis, like SPIN); TURN – a wheel that looks forwards or
+     * backwards, round the axis that runs through its face; ROLL – one at the side of an arm or a boot (both: a round in
+     * 5.5 s at rate 1); SWAY – a fish's tail, from side to side. False: not one of these.
      */
     private static boolean shared(Part p, float t, float[] out) {
         switch (p.anim) {
@@ -829,6 +835,9 @@ public final class Cosmetics {
                 out[4] = (float) (t * TAU / 400 * p.rate);
             }
             case ROTOR -> out[4] = (float) (t * 1.9 * p.rate + p.phase);
+            case TURN -> out[5] = (float) (t * TAU / 110 * p.rate + p.phase);
+            case ROLL -> out[3] = (float) (t * TAU / 110 * p.rate + p.phase);
+            case SWAY -> out[4] = (float) (Math.sin(t * TAU / 24 * p.rate + p.phase) * 0.45);
             case FLICKER -> {
                 double n = Math.sin(t * 0.9 + p.phase) * 0.5 + Math.sin(t * 1.63 + p.phase * 1.7) * 0.3 + Math.sin(t * 2.71 + p.phase * 0.6) * 0.2;
                 out[6] = (float) (0.85 + 0.3 * n);
@@ -1462,6 +1471,9 @@ public final class Cosmetics {
             case "float" -> Anim.FLOAT;
             case "shimmer" -> Anim.SHIMMER;
             case "rotor" -> Anim.ROTOR;
+            case "turn" -> Anim.TURN;
+            case "roll" -> Anim.ROLL;
+            case "sway" -> Anim.SWAY;
             default -> Anim.NONE;
         };
         List<float[]> quads = new ArrayList<>();

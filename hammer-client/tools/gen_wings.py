@@ -459,7 +459,7 @@ def mech():
         w.on(x, y, z, box((-1.3, -1.3, -1.0), (2.6, 2.6, 2.0), 'hinge'), rot=(0, 0, 45))
     # gears that turn at the elbow and the wrist
     for x, y, k_, r in ((8.0, -5.0, 1.0, 1.0), (16.0, -8.4, 1.15, -0.7), (23.4, -9.0, 0.8, 1.2)):
-        w.on(x, y, 0, box((-3, -3, -1.75), (6, 6, 3.5), 'gear'), scale=k_, anim='rotor', rate=0.16 * r)
+        w.on(x, y, 0, box((-3, -3, -1.75), (6, 6, 3.5), 'gear'), scale=k_, anim='turn', rate=1.6 * r)
         w.on(x, y, 0, box((-0.9, -0.9, -2.05), (1.8, 1.8, 4.1), 'lamp'), scale=k_, glow=True, anim='pulse')
     # the engines, over the arm: a can, a hot ring, a flame that shoots down
     for i, (x, y, k_) in enumerate(((12.0, -10.2, 1.0), (19.8, -11.6, 0.8))):

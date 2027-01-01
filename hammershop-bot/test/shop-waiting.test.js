@@ -24,19 +24,22 @@ const keysOf = (launcher) => shop.catalogue(STEVE, { launcher }).map((x) => x.ke
 const in211 = (e) => shop.NEW_KINDS_IN_211.includes(e.kind) || Boolean(shop.NEW_IN_211[e.kind]?.includes(e.id));
 /** … and with 2.1.2 (31 December): emotes for a crew, the looks of new places. */
 const in212 = (e) => shop.NEW_KINDS_IN_212.includes(e.kind) || Boolean(shop.NEW_IN_212[e.kind]?.includes(e.id));
-const NEWEST = shop.FOR_SALE.filter(in212).map((e) => e.key);
-const LATER = shop.FOR_SALE.filter((e) => in211(e) || in212(e)).map((e) => e.key);
-const NEW = shop.FOR_SALE.filter((e) => !in211(e) && !in212(e)).filter((e) => !shop.onShelf(e) || codes.WARDROBE_SLOTS.includes(e.kind) || shop.NEW_KINDS_IN_206.includes(e.kind) || shop.NEW_IN_206[e.kind]?.includes(e.id)).map((e) => e.key);
+/** … and with 3.0.1 (1 January 2027): sets of a demon, a hero of light, an inventor, a pharaoh, a storm … */
+const in301 = (e) => Boolean(shop.NEW_IN_301[e.kind]?.includes(e.id));
+const LAST = shop.FOR_SALE.filter(in301).map((e) => e.key);
+const NEWEST = shop.FOR_SALE.filter((e) => in212(e) || in301(e)).map((e) => e.key);
+const LATER = shop.FOR_SALE.filter((e) => in211(e) || in212(e) || in301(e)).map((e) => e.key);
+const NEW = shop.FOR_SALE.filter((e) => !in211(e) && !in212(e) && !in301(e)).filter((e) => !shop.onShelf(e) || codes.WARDROBE_SLOTS.includes(e.kind) || shop.NEW_KINDS_IN_206.includes(e.kind) || shop.NEW_IN_206[e.kind]?.includes(e.id)).map((e) => e.key);
 test.before(() => webStore.load());
 
 test('the list of what waits is what the catalogue really has: the whole wardrobe and the named new things', () => {
   for (const [kind, ids] of Object.entries(shop.NEW_IN_206)) {
     for (const id of ids) assert.ok(codes.UNLOCKS[kind].includes(id), `${kind}/${id} exists`);
     // what launchers before 2.0.6 know stays first in each list, in its old order
-    const known = plain(kind, codes.UNLOCKS[kind]).filter((id) => !shop.NEW_IN_211[kind]?.includes(id) && !shop.NEW_IN_212[kind]?.includes(id)); // (the seasons' things stand after them and wait for 2.1.1 – they are not sold at all)
+    const known = plain(kind, codes.UNLOCKS[kind]).filter((id) => !shop.NEW_IN_211[kind]?.includes(id) && !shop.NEW_IN_212[kind]?.includes(id) && !shop.NEW_IN_301[kind]?.includes(id)); // (the seasons' things stand after them and wait for 2.1.1 – they are not sold at all)
     assert.deepEqual(known.filter((id) => !ids.includes(id)), known.slice(0, known.length - ids.length));
   }
-  for (const [kind, ids] of [...Object.entries(shop.NEW_IN_211), ...Object.entries(shop.NEW_IN_212)]) {
+  for (const [kind, ids] of [...Object.entries(shop.NEW_IN_211), ...Object.entries(shop.NEW_IN_212), ...Object.entries(shop.NEW_IN_301)]) {
     for (const id of ids) assert.ok(shop.FOR_SALE.some((e) => e.key === `${kind}/${id}`), `${kind}/${id} is sold`);
   }
   assert.equal(NEW.length, 288); // 181 of the wardrobe and its kinds + 35 capes + Kreator peleryny and an own cape picture for młotki + 70 of the new kinds (20 titles, 12 entrances, 20 graffiti, 18 item skins)
@@ -59,7 +62,8 @@ test('2.0.5 is the published launcher: an older launcher, the deal and the Disco
   assert.equal(keysOf(null).length, old.length, 'a launcher that does not say its version is treated as old');
   assert.equal(keysOf('2.0.6').length, shop.FOR_SALE.length - LATER.length, 'the owner’s 2.0.6 build before publishing');
   assert.equal(keysOf('2.1.1').length, shop.FOR_SALE.length - NEWEST.length, '… and his 2.1.1 build');
-  assert.equal(keysOf('2.1.2').length, shop.FOR_SALE.length, '… and his 2.1.2 build');
+  assert.equal(keysOf('2.1.2').length, shop.FOR_SALE.length - LAST.length, '… and his 2.1.2 build');
+  assert.equal(keysOf('3.0.1').length, shop.FOR_SALE.length, '… and his 3.0.1 build');
   assert.equal(shop.stateFor(STEVE, { launcher: '2.0.5' }).catalogue.length, old.length);
 
   // the deal of the day: never a waiting thing, on any day – and not one the owner picked
@@ -91,6 +95,9 @@ test('2.0.6 published: everybody gets everything, the picked deal counts', () =>
   publish('2.1.1');
   assert.equal(keysOf('2.0.5').length, shop.FOR_SALE.length - NEWEST.length);
   publish('2.1.2');
+  assert.equal(LAST.length, 51);
+  assert.equal(keysOf('2.0.5').length, shop.FOR_SALE.length - LAST.length);
+  publish('3.0.1');
   assert.equal(keysOf('2.0.5').length, shop.FOR_SALE.length);
 });
 
@@ -102,10 +109,14 @@ test('the site: what a new launcher brings is on the pages once that launcher is
   assert.doesNotMatch(before[0], /id="dostroj"|id="straznik-fps"|launcher włącza to sam/);
   assert.match(before[0], /id="bez-ramki"[\s\S]*id="fps-na-live"/, 'the rest of an answer stands');
   assert.doesNotMatch(before[1], /Strażnik FPS/);
+  const hats = (page) => Number(page.match(/<b>(\d+)<\/b><span>czapek/)[1]);
+  const sold = shop.FOR_SALE.filter((e) => e.kind === 'hat');
+  assert.equal(hats(before[1]), sold.filter((e) => !in301(e)).length, 'the page counts what the Sklep has for everybody');
   publish('3.0.1');
   const after = [html('pomoc'), html('funkcje')];
   assert.match(after[0], /id="dostroj"[\s\S]*id="straznik-fps"/);
   assert.match(after[0], /launcher włącza to sam/);
   assert.match(after[1], /Strażnik FPS/);
+  assert.equal(hats(after[1]), sold.length);
   for (const page of [...before, ...after]) assert.doesNotMatch(page, /<!--\/?since/, 'no marker is left');
 });

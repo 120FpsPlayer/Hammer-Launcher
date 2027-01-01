@@ -297,6 +297,8 @@
 
   const WING = { rest: 24, spread: 8, idle: 5, beat: 26, tempo: 1, lag: 0.55, curl: 1.2, lift: 0.5, shape: 0, shiver: 0, tuck: 26 };
   const builtItems = new Map();
+  /** How far a halo goes up over a hat (Cosmetics.haloLift) – one that stands behind the head like a sun stays where it is. */
+  const haloLift = (hat, halo) => (hat && halo && halo.bottom <= -4 ? Math.min(0, hat.top - 1.5 - halo.bottom) : 0);
   /** A cosmetic ready to be moved and drawn: { id, slot, file, frames, fps, parts, walks, hover, gait, wing, top, bottom } – null when unknown. */
   function itemOf(slot, id) {
     const key = `${slot}/${id}`;
@@ -435,6 +437,15 @@
       }
       case 'rotor':
         out[4] = t * 1.9 * p.rate + p.phase;
+        return true;
+      case 'turn':
+        out[5] = ((t * TAU) / 110) * p.rate + p.phase;
+        return true;
+      case 'roll':
+        out[3] = ((t * TAU) / 110) * p.rate + p.phase;
+        return true;
+      case 'sway':
+        out[4] = Math.sin(((t * TAU) / 24) * p.rate + p.phase) * 0.45;
         return true;
       case 'flicker': {
         const n = Math.sin(t * 0.9 + p.phase) * 0.5 + Math.sin(t * 1.63 + p.phase * 1.7) * 0.3 + Math.sin(t * 2.71 + p.phase * 0.6) * 0.2;
@@ -1290,7 +1301,7 @@
       });
       if (f?.specks) spots.push({ slot: one.slot, from, to: out.count, forge: f, n: 14 });
     };
-    for (const one of fig.pieces) piece(one, (bone) => bones[bone] ?? bones.body, one.slot === 'halo' && hat ? Math.min(0, hat.top - 1.5 - one.item.bottom) : 0);
+    for (const one of fig.pieces) piece(one, (bone) => bones[bone] ?? bones.body, one.slot === 'halo' ? haloLift(hat, one.item) : 0);
 
     // the pet, beside its player
     if (fig.pet) {
@@ -2127,7 +2138,7 @@ void main() {
     // over the head: the hat and the halo (the title stands above them)
     const hat = tallest(st.fig);
     const halo = st.fig.pieces.find((p) => p.slot === 'halo')?.item;
-    const lift = hat && halo ? Math.min(0, hat.top - 1.5 - halo.bottom) : 0;
+    const lift = haloLift(hat, halo);
     st.crown = Math.min(-8.5, hat ? hat.top : 0, halo ? halo.top + lift : 0);
   }
   /** A pet with a name of its own („Przekuwanie”): the letters over it – a word on the page, so it is as sharp as any other. */

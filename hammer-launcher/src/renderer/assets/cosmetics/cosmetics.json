@@ -304,6 +304,82 @@
     }
   },
   {
+    "id": "demonwings",
+    "slot": "wings",
+    "name": "Demoniczne",
+    "nameEn": "Demonic",
+    "front": {
+      "x": -7.0,
+      "y": -1.839,
+      "w": 30.0,
+      "h": 24.315,
+      "under": true
+    },
+    "back": {
+      "x": -7.0,
+      "y": -1.839,
+      "w": 30.0,
+      "h": 24.315
+    }
+  },
+  {
+    "id": "seraphwings",
+    "slot": "wings",
+    "name": "Serafina",
+    "nameEn": "Seraph",
+    "front": {
+      "x": -7.0,
+      "y": -2.411,
+      "w": 30.0,
+      "h": 25.38,
+      "under": true
+    },
+    "back": {
+      "x": -7.0,
+      "y": -2.411,
+      "w": 30.0,
+      "h": 25.38
+    }
+  },
+  {
+    "id": "isiswings",
+    "slot": "wings",
+    "name": "Izydy",
+    "nameEn": "Isis",
+    "front": {
+      "x": -7.0,
+      "y": 4.754,
+      "w": 30.0,
+      "h": 15.06,
+      "under": true
+    },
+    "back": {
+      "x": -7.0,
+      "y": 4.754,
+      "w": 30.0,
+      "h": 15.06
+    }
+  },
+  {
+    "id": "steamwings",
+    "slot": "wings",
+    "name": "Wynalazcy",
+    "nameEn": "Inventor’s",
+    "front": {
+      "x": -7.0,
+      "y": 1.73,
+      "w": 30.0,
+      "h": 18.629,
+      "under": true
+    },
+    "back": {
+      "x": -7.0,
+      "y": 1.73,
+      "w": 30.0,
+      "h": 18.629
+    }
+  },
+  {
     "id": "halo",
     "slot": "halo",
     "name": "Złota",
@@ -553,6 +629,78 @@
       "y": -11.125,
       "w": 14.75,
       "h": 10.25
+    }
+  },
+  {
+    "id": "halosun",
+    "slot": "halo",
+    "name": "Słoneczna",
+    "nameEn": "Sun",
+    "front": {
+      "x": -3.875,
+      "y": -11.75,
+      "w": 23.75,
+      "h": 23.0
+    },
+    "back": {
+      "x": -3.875,
+      "y": -8.625,
+      "w": 23.75,
+      "h": 23.0
+    }
+  },
+  {
+    "id": "haloblackhole",
+    "slot": "halo",
+    "name": "Czarna dziura",
+    "nameEn": "Black hole",
+    "front": {
+      "x": -1.125,
+      "y": -10.625,
+      "w": 17.625,
+      "h": 9.125
+    },
+    "back": {
+      "x": -0.25,
+      "y": -10.0,
+      "w": 17.375,
+      "h": 9.0
+    }
+  },
+  {
+    "id": "halosakura",
+    "slot": "halo",
+    "name": "Kwiaty wiśni",
+    "nameEn": "Cherry blossom",
+    "front": {
+      "x": 0.5,
+      "y": -11.625,
+      "w": 16.0,
+      "h": 13.625
+    },
+    "back": {
+      "x": -0.5,
+      "y": -11.75,
+      "w": 16.0,
+      "h": 12.375
+    }
+  },
+  {
+    "id": "halopixel",
+    "slot": "halo",
+    "name": "Pikselowa",
+    "nameEn": "Pixel",
+    "front": {
+      "x": -0.875,
+      "y": -10.375,
+      "w": 16.25,
+      "h": 10.25
+    },
+    "back": {
+      "x": 0.625,
+      "y": -10.375,
+      "w": 16.25,
+      "h": 11.5
     }
   },
   {
@@ -1276,6 +1424,78 @@
     }
   },
   {
+    "id": "aviator",
+    "slot": "hat",
+    "name": "Pilotka",
+    "nameEn": "Aviator cap",
+    "front": {
+      "x": 2.0,
+      "y": -4.125,
+      "w": 12.0,
+      "h": 16.5
+    },
+    "back": {
+      "x": 2.0,
+      "y": -4.125,
+      "w": 12.0,
+      "h": 16.5
+    }
+  },
+  {
+    "id": "wolfhood",
+    "slot": "hat",
+    "name": "Kaptur wilka",
+    "nameEn": "Wolf hood",
+    "front": {
+      "x": 1.0,
+      "y": -8.5,
+      "w": 14.0,
+      "h": 23.125
+    },
+    "back": {
+      "x": 1.0,
+      "y": -8.5,
+      "w": 14.0,
+      "h": 23.125
+    }
+  },
+  {
+    "id": "spartan",
+    "slot": "hat",
+    "name": "Hełm Spartanina",
+    "nameEn": "Spartan helmet",
+    "front": {
+      "x": 2.125,
+      "y": -8.25,
+      "w": 11.75,
+      "h": 17.875
+    },
+    "back": {
+      "x": 2.125,
+      "y": -8.25,
+      "w": 11.75,
+      "h": 17.875
+    }
+  },
+  {
+    "id": "ramhorns",
+    "slot": "hat",
+    "name": "Rogi władcy ognia",
+    "nameEn": "Horns of the fire lord",
+    "front": {
+      "x": -1.125,
+      "y": -5.375,
+      "w": 18.25,
+      "h": 11.875
+    },
+    "back": {
+      "x": -1.125,
+      "y": -5.375,
+      "w": 18.25,
+      "h": 11.875
+    }
+  },
+  {
     "id": "fox",
     "slot": "pet",
     "name": "Lisek",
@@ -1831,6 +2051,114 @@
       "y": -3.5,
       "w": 12.75,
       "h": 10.875
+    }
+  },
+  {
+    "id": "cerberus",
+    "slot": "pet",
+    "name": "Mały cerber",
+    "nameEn": "Little Cerberus",
+    "front": {
+      "x": -10.125,
+      "y": 21.625,
+      "w": 10.25,
+      "h": 10.375
+    },
+    "back": {
+      "x": 15.875,
+      "y": 21.75,
+      "w": 10.25,
+      "h": 10.75
+    }
+  },
+  {
+    "id": "clockowl",
+    "slot": "pet",
+    "name": "Mechaniczna sowa",
+    "nameEn": "Clockwork owl",
+    "front": {
+      "x": -11.25,
+      "y": -3.0,
+      "w": 13.5,
+      "h": 9.875
+    },
+    "back": {
+      "x": 13.75,
+      "y": -2.75,
+      "w": 13.5,
+      "h": 9.875
+    }
+  },
+  {
+    "id": "scarab",
+    "slot": "pet",
+    "name": "Złoty skarabeusz",
+    "nameEn": "Golden scarab",
+    "front": {
+      "x": -8.75,
+      "y": -2.625,
+      "w": 8.5,
+      "h": 8.5
+    },
+    "back": {
+      "x": 16.375,
+      "y": -2.75,
+      "w": 8.25,
+      "h": 9.0
+    }
+  },
+  {
+    "id": "astrocat",
+    "slot": "pet",
+    "name": "Kot astronauta",
+    "nameEn": "Astronaut cat",
+    "front": {
+      "x": -8.0,
+      "y": -3.125,
+      "w": 6.875,
+      "h": 9.625
+    },
+    "back": {
+      "x": 17.125,
+      "y": -2.75,
+      "w": 6.875,
+      "h": 9.875
+    }
+  },
+  {
+    "id": "mimic",
+    "slot": "pet",
+    "name": "Mimik",
+    "nameEn": "Mimic",
+    "front": {
+      "x": -8.125,
+      "y": 23.875,
+      "w": 6.25,
+      "h": 8.0
+    },
+    "back": {
+      "x": 17.875,
+      "y": 24.375,
+      "w": 6.25,
+      "h": 8.0
+    }
+  },
+  {
+    "id": "mushroomling",
+    "slot": "pet",
+    "name": "Grzybek",
+    "nameEn": "Little mushroom",
+    "front": {
+      "x": -9.0,
+      "y": 22.25,
+      "w": 8.0,
+      "h": 9.625
+    },
+    "back": {
+      "x": 17.0,
+      "y": 22.75,
+      "w": 8.0,
+      "h": 9.625
     }
   },
   {
@@ -3154,6 +3482,66 @@
     }
   },
   {
+    "id": "rollerskates",
+    "slot": "shoes",
+    "name": "Wrotki",
+    "nameEn": "Roller skates",
+    "front": {
+      "x": 2.25,
+      "y": 22.875,
+      "w": 11.5,
+      "h": 10.0,
+      "skin": true
+    },
+    "back": {
+      "x": 2.25,
+      "y": 22.875,
+      "w": 11.5,
+      "h": 10.0,
+      "skin": true
+    }
+  },
+  {
+    "id": "pawslippers",
+    "slot": "shoes",
+    "name": "Kapcie łapki",
+    "nameEn": "Paw slippers",
+    "front": {
+      "x": 2.75,
+      "y": 26.5,
+      "w": 10.625,
+      "h": 6.125,
+      "skin": true
+    },
+    "back": {
+      "x": 2.625,
+      "y": 26.5,
+      "w": 10.625,
+      "h": 6.125,
+      "skin": true
+    }
+  },
+  {
+    "id": "demonhooves",
+    "slot": "shoes",
+    "name": "Płonące kopyta",
+    "nameEn": "Burning hooves",
+    "front": {
+      "x": 2.875,
+      "y": 23.0,
+      "w": 10.25,
+      "h": 9.75,
+      "skin": true
+    },
+    "back": {
+      "x": 2.125,
+      "y": 22.625,
+      "w": 11.75,
+      "h": 10.125,
+      "skin": true
+    }
+  },
+  {
     "id": "mittens",
     "slot": "hands",
     "name": "Zimowe rękawiczki",
@@ -3334,6 +3722,114 @@
     }
   },
   {
+    "id": "demonfists",
+    "slot": "hands",
+    "name": "Płonące pięści",
+    "nameEn": "Burning fists",
+    "front": {
+      "x": -3.75,
+      "y": 9.25,
+      "w": 23.5,
+      "h": 12.625
+    },
+    "back": {
+      "x": -3.75,
+      "y": 9.25,
+      "w": 23.5,
+      "h": 11.625
+    }
+  },
+  {
+    "id": "steamglove",
+    "slot": "hands",
+    "name": "Rękawica wynalazcy",
+    "nameEn": "Inventor’s gauntlet",
+    "front": {
+      "x": -2.0,
+      "y": 9.75,
+      "w": 20.0,
+      "h": 10.625
+    },
+    "back": {
+      "x": -2.0,
+      "y": 6.75,
+      "w": 20.0,
+      "h": 13.5
+    }
+  },
+  {
+    "id": "rabands",
+    "slot": "hands",
+    "name": "Bransolety Ra",
+    "nameEn": "Bracers of Ra",
+    "front": {
+      "x": -2.5,
+      "y": 12.25,
+      "w": 21.0,
+      "h": 7.375
+    },
+    "back": {
+      "x": -1.5,
+      "y": 12.25,
+      "w": 19.0,
+      "h": 7.375
+    }
+  },
+  {
+    "id": "catpaws",
+    "slot": "hands",
+    "name": "Kocie łapki",
+    "nameEn": "Cat paws",
+    "front": {
+      "x": -1.375,
+      "y": 12.875,
+      "w": 18.75,
+      "h": 9.0
+    },
+    "back": {
+      "x": -1.375,
+      "y": 12.875,
+      "w": 18.75,
+      "h": 7.875
+    }
+  },
+  {
+    "id": "stormgauntlets",
+    "slot": "hands",
+    "name": "Rękawice burzy",
+    "nameEn": "Storm gauntlets",
+    "front": {
+      "x": -2.25,
+      "y": 12.25,
+      "w": 20.5,
+      "h": 10.125
+    },
+    "back": {
+      "x": -2.25,
+      "y": 12.25,
+      "w": 20.5,
+      "h": 10.125
+    }
+  },
+  {
+    "id": "lightgauntlets",
+    "slot": "hands",
+    "name": "Rękawice światła",
+    "nameEn": "Gauntlets of light",
+    "front": {
+      "x": -3.125,
+      "y": 8.5,
+      "w": 22.125,
+      "h": 11.875
+    },
+    "back": {
+      "x": -3.875,
+      "y": 8.5,
+      "w": 23.875,
+      "h": 11.875
+    }
+  },
+  {
     "id": "scarf",
     "slot": "neck",
     "name": "Szalik",
@@ -3511,6 +4007,96 @@
       "y": 4.0,
       "w": 14.75,
       "h": 6.0
+    }
+  },
+  {
+    "id": "spikedcollar",
+    "slot": "neck",
+    "name": "Kolczasta obroża",
+    "nameEn": "Spiked collar",
+    "front": {
+      "x": 0.625,
+      "y": 7.625,
+      "w": 14.75,
+      "h": 10.125
+    },
+    "back": {
+      "x": 0.625,
+      "y": 7.625,
+      "w": 14.75,
+      "h": 2.125
+    }
+  },
+  {
+    "id": "pharaohcollar",
+    "slot": "neck",
+    "name": "Kołnierz faraona",
+    "nameEn": "Pharaoh’s collar",
+    "front": {
+      "x": 1.125,
+      "y": 7.0,
+      "w": 14.0,
+      "h": 9.625
+    },
+    "back": {
+      "x": 0.875,
+      "y": 7.0,
+      "w": 14.0,
+      "h": 5.875
+    }
+  },
+  {
+    "id": "wolfpelt",
+    "slot": "neck",
+    "name": "Wilcza skóra",
+    "nameEn": "Wolf pelt",
+    "front": {
+      "x": 0.0,
+      "y": 0.375,
+      "w": 17.25,
+      "h": 16.375
+    },
+    "back": {
+      "x": -0.5,
+      "y": 2.25,
+      "w": 16.5,
+      "h": 21.125
+    }
+  },
+  {
+    "id": "pocketwatch",
+    "slot": "neck",
+    "name": "Zegarek na łańcuchu",
+    "nameEn": "Pocket watch",
+    "front": {
+      "x": 4.0,
+      "y": 7.375,
+      "w": 8.375,
+      "h": 12.875
+    },
+    "back": {
+      "x": 4.0,
+      "y": 7.375,
+      "w": 8.0,
+      "h": 1.5
+    }
+  },
+  {
+    "id": "monkbeads",
+    "slot": "neck",
+    "name": "Korale mnicha",
+    "nameEn": "Monk’s beads",
+    "front": {
+      "x": 2.125,
+      "y": 5.875,
+      "w": 11.75,
+      "h": 16.0
+    },
+    "back": {
+      "x": 2.25,
+      "y": 5.875,
+      "w": 11.5,
+      "h": 2.75
     }
   },
   {
@@ -3817,6 +4403,60 @@
       "y": 1.375,
       "w": 12.5,
       "h": 4.0
+    }
+  },
+  {
+    "id": "anubis",
+    "slot": "face",
+    "name": "Maska Anubisa",
+    "nameEn": "Mask of Anubis",
+    "front": {
+      "x": 1.625,
+      "y": -8.75,
+      "w": 12.75,
+      "h": 18.75
+    },
+    "back": {
+      "x": 3.375,
+      "y": 1.125,
+      "w": 9.25,
+      "h": 11.375
+    }
+  },
+  {
+    "id": "pixelshades",
+    "slot": "face",
+    "name": "Pikselowe okulary",
+    "nameEn": "Pixel shades",
+    "front": {
+      "x": 1.0,
+      "y": -1.75,
+      "w": 14.25,
+      "h": 8.0
+    },
+    "back": {
+      "x": 2.75,
+      "y": 3.125,
+      "w": 10.5,
+      "h": 2.25
+    }
+  },
+  {
+    "id": "plaguemask",
+    "slot": "face",
+    "name": "Maska doktora plagi",
+    "nameEn": "Plague doctor’s mask",
+    "front": {
+      "x": 2.625,
+      "y": -1.25,
+      "w": 10.75,
+      "h": 10.625
+    },
+    "back": {
+      "x": 2.625,
+      "y": 1.5,
+      "w": 10.75,
+      "h": 5.0
     }
   },
   {
@@ -4162,6 +4802,82 @@
     }
   },
   {
+    "id": "stormhammer",
+    "slot": "back",
+    "name": "Młot burzy",
+    "nameEn": "Storm hammer",
+    "front": {
+      "x": -6.25,
+      "y": -0.375,
+      "w": 24.75,
+      "h": 32.125,
+      "under": true
+    },
+    "back": {
+      "x": -2.5,
+      "y": -0.375,
+      "w": 24.75,
+      "h": 32.125
+    }
+  },
+  {
+    "id": "parasol",
+    "slot": "back",
+    "name": "Parasolka z papieru",
+    "nameEn": "Paper parasol",
+    "front": {
+      "x": -4.25,
+      "y": -4.75,
+      "w": 25.875,
+      "h": 23.375,
+      "under": true
+    },
+    "back": {
+      "x": -5.625,
+      "y": -4.75,
+      "w": 25.875,
+      "h": 23.375
+    }
+  },
+  {
+    "id": "steamengine",
+    "slot": "back",
+    "name": "Kocioł parowy",
+    "nameEn": "Steam boiler",
+    "front": {
+      "x": 1.75,
+      "y": -12.375,
+      "w": 12.5,
+      "h": 34.0,
+      "under": true
+    },
+    "back": {
+      "x": 1.75,
+      "y": -12.375,
+      "w": 12.5,
+      "h": 34.0
+    }
+  },
+  {
+    "id": "arcade",
+    "slot": "back",
+    "name": "Automat na plecach",
+    "nameEn": "Arcade machine",
+    "front": {
+      "x": 2.875,
+      "y": 1.625,
+      "w": 10.25,
+      "h": 19.0,
+      "under": true
+    },
+    "back": {
+      "x": 2.875,
+      "y": 1.625,
+      "w": 10.25,
+      "h": 19.0
+    }
+  },
+  {
     "id": "magiccircle",
     "slot": "aura",
     "name": "Magiczny krąg",
@@ -4460,6 +5176,86 @@
     }
   },
   {
+    "id": "hellgate",
+    "slot": "aura",
+    "name": "Brama piekieł",
+    "nameEn": "Hell gate",
+    "front": {
+      "x": -7.0,
+      "y": -0.073,
+      "w": 30.0,
+      "h": 33.673,
+      "under": true
+    },
+    "back": {
+      "x": -7.0,
+      "y": -2.741,
+      "w": 30.0,
+      "h": 36.341,
+      "under": true
+    }
+  },
+  {
+    "id": "gears",
+    "slot": "aura",
+    "name": "Wirujące zębatki",
+    "nameEn": "Whirling gears",
+    "front": {
+      "x": -7.0,
+      "y": -2.332,
+      "w": 30.0,
+      "h": 35.932,
+      "under": true
+    },
+    "back": {
+      "x": -7.0,
+      "y": -0.849,
+      "w": 30.0,
+      "h": 34.449,
+      "under": true
+    }
+  },
+  {
+    "id": "koipond",
+    "slot": "aura",
+    "name": "Karpie koi",
+    "nameEn": "Koi carps",
+    "front": {
+      "x": -6.438,
+      "y": 2.225,
+      "w": 28.875,
+      "h": 31.375,
+      "under": true
+    },
+    "back": {
+      "x": -6.438,
+      "y": -1.4,
+      "w": 28.875,
+      "h": 35.0,
+      "under": true
+    }
+  },
+  {
+    "id": "runestones",
+    "slot": "aura",
+    "name": "Kamienie runiczne",
+    "nameEn": "Runestones",
+    "front": {
+      "x": -6.438,
+      "y": -0.275,
+      "w": 28.875,
+      "h": 33.875,
+      "under": true
+    },
+    "back": {
+      "x": -6.312,
+      "y": -3.65,
+      "w": 28.625,
+      "h": 37.25,
+      "under": true
+    }
+  },
+  {
     "id": "elytra_dragon",
     "slot": "elytra",
     "name": "Smocza elytra",
@@ -4540,6 +5336,38 @@
     "frameMs": 125
   },
   {
+    "id": "elytra_demon",
+    "slot": "elytra",
+    "name": "Demoniczna elytra",
+    "nameEn": "Demonic elytra",
+    "frames": 12,
+    "frameMs": 111
+  },
+  {
+    "id": "elytra_isis",
+    "slot": "elytra",
+    "name": "Elytra Izydy",
+    "nameEn": "Elytra of Isis",
+    "frames": 12,
+    "frameMs": 125
+  },
+  {
+    "id": "elytra_canvas",
+    "slot": "elytra",
+    "name": "Elytra wynalazcy",
+    "nameEn": "Inventor’s elytra",
+    "frames": 12,
+    "frameMs": 143
+  },
+  {
+    "id": "elytra_glass",
+    "slot": "elytra",
+    "name": "Witrażowa elytra",
+    "nameEn": "Stained glass elytra",
+    "frames": 16,
+    "frameMs": 125
+  },
+  {
     "id": "boat_drakkar",
     "slot": "boat",
     "name": "Drakkar",
@@ -4588,6 +5416,18 @@
     "nameEn": "Ice dragon"
   },
   {
+    "id": "boat_bathtub",
+    "slot": "boat",
+    "name": "Wanna z pianą",
+    "nameEn": "Bubble bath"
+  },
+  {
+    "id": "boat_steamer",
+    "slot": "boat",
+    "name": "Parowiec",
+    "nameEn": "Paddle steamer"
+  },
+  {
     "id": "horse_knight",
     "slot": "horse",
     "name": "Rycerski kropierz",
@@ -4634,6 +5474,18 @@
     "slot": "horse",
     "name": "Gałęzie wiśni",
     "nameEn": "Cherry boughs"
+  },
+  {
+    "id": "horse_hell",
+    "slot": "horse",
+    "name": "Koń z piekieł",
+    "nameEn": "Horse out of hell"
+  },
+  {
+    "id": "horse_steam",
+    "slot": "horse",
+    "name": "Mechaniczny rumak",
+    "nameEn": "Clockwork steed"
   },
   {
     "id": "sparkle",

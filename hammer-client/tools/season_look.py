@@ -104,6 +104,10 @@ def move(entry, part, t, flight):
         o[5] = 0.3
     elif a in ('spin', 'rotor'):
         o[4] = t * TAU / 220 * rate + ph
+    elif a in ('turn', 'roll'):
+        o[5 if a == 'turn' else 3] = t * TAU / 110 * rate + ph
+    elif a == 'sway':
+        o[4] = math.sin(t * TAU / 24 * rate + ph) * 0.45
     elif a == 'float':
         o[1] = math.sin(t * TAU / 71 + ph) * 1.3 * rate
     elif a == 'shimmer':

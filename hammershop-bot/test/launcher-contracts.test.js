@@ -91,7 +91,7 @@ test('the website describes the wardrobe, the Hammer+ set and the moods as the s
   const page = (name) => fs.readFileSync(path.join(__dirname, '..', 'web', 'pages', `${name}.html`), 'utf8').replace(/&nbsp;/g, ' ');
   const funkcje = page('funkcje');
   const things = shop.FOR_SALE;
-  const count = (kind) => things.filter((t) => t.kind === kind).length;
+  const count = (kind) => things.filter((t) => t.kind === kind && shop.onShelf(t)).length;
   // (the seasons' things are none of what the page sells – they stand at the end of the launcher's lists)
   const capes = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'hammer-launcher', 'src', 'renderer', 'assets', 'capes', 'capes.json'), 'utf8')).filter((c) => !isSeason('cape', c.id));
   // the cape wall: the numbers of its heading, real names, a picture of each – and moving where the cape moves
@@ -106,7 +106,9 @@ test('the website describes the wardrobe, the Hammer+ set and the moods as the s
   // every cape has its picture on the site (the wall, and the panel's list of prizes)
   for (const c of capes) assert.ok(fs.existsSync(path.join(__dirname, '..', 'web', 'public', 'assets', 'launcher', `cape-${c.id}.png`)), `cape-${c.id}.png – python3 tools/render-capes.py`);
   // „12 koszulek i bluz, 10 par spodni…”: the numbers of the wardrobe strip are the catalogue's own
-  const strip = Object.fromEntries([...funkcje.match(/<ul class="kinds[^>]*>([\s\S]*?)<\/ul>/)[1].matchAll(/<li><b>(\d+)<\/b><span>([^<]+)<\/span><\/li>/g)].map((m) => [m[2], Number(m[1])]));
+  const pages = require('../src/web/pages');
+  const shown_ = pages.render(pages.PAGES.find((p) => p.id === 'funkcje'), 'https://example.test').replace(/&nbsp;/g, ' ');   // (the page counts by itself: <!--count hat-->)
+  const strip = Object.fromEntries([...shown_.match(/<ul class="kinds[^>]*>([\s\S]*?)<\/ul>/)[1].matchAll(/<li><b>(\d+)<\/b><span>([^<]+)<\/span><\/li>/g)].map((m) => [m[2], Number(m[1])]));
   assert.deepEqual(strip, {
     'koszulek i bluz': count('shirt'), 'par spodni': count('pants'), 'par butów': count('shoes'), 'rzeczy na dłonie': count('hands'), 'rzeczy na szyję': count('neck'), 'rzeczy na twarz': count('face'), 'rzeczy na plecy': count('back'), aur: count('aura'),
     czapek: count('hat'), zwierzaków: count('pet'), peleryn: capes.length, skrzydeł: count('wings'), aureol: count('halo'), smug: count('trail'),

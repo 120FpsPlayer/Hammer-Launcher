@@ -270,9 +270,15 @@
     const own = ownName(e);
     return own ? h(tag, own) : HS.raw(h(tag, { title: e.name }, e.name));
   }
+  /** Wings and halos named by whose or what they are – „Skrzydła wróżki”, not „Wróżki skrzydła”. */
+  const WHOLE = {
+    batwings: 'Skrzydła nietoperza', fairy: 'Skrzydła wróżki', dragonfly: 'Skrzydła ważki', seraphwings: 'Skrzydła serafina', isiswings: 'Skrzydła Izydy', steamwings: 'Skrzydła wynalazcy',
+    haloblackhole: 'Aureola z czarną dziurą', halosakura: 'Aureola z kwiatów wiśni',
+  };
   /** A thing's whole name: „Anielskie skrzydła”, „Smuga: Ogień”, „Peleryna Mróz” – a season's thing already has it („Skrzydła Feniksa”). */
   function fullName(kind, c) {
     if (c.season) return c.full ?? c.name;
+    if (WHOLE[c.id] && (kind === 'wings' || kind === 'halo')) return WHOLE[c.id];
     return kind === 'cape' ? `Peleryna ${c.name}` : kind === 'wings' ? `${c.name} skrzydła` : kind === 'halo' ? `${c.name} aureola` : kind === 'trail' ? `Smuga: ${c.name}` : (c.full ?? c.name);
   }
   function ownName(e) {

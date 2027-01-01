@@ -19,6 +19,7 @@ public final class PetEffects {
     private static final int[] TROPIC = {0xFF4B4B, 0xFFD43B, 0x3BA8FF, 0x5CE07A};
     private static final int[] CRYSTAL = {0x8FE9FF, 0x5AB8FF, 0xDDFBFF, 0xA89CFF};
     private static final int[] GLOOM = {0xFF6AD5, 0xB06BFF, 0x7A45E0, 0xFFC2F2};
+    private static final int[] SPORES = {0xFFF3E0, 0xF2694F, 0xFFB59E, 0xF7E3C8};
 
     private static final int[] FIRE = {0xFFE08A, 0xFFA52E, 0xFF6A14, 0xFFD15A};
     private static final int[] FROST = {0xE8FBFF, 0x9FDCFF, 0xFFFFFF, 0xFFB3D4};
@@ -159,9 +160,9 @@ public final class PetEffects {
     /** One spark of this pet's own kind. */
     private static void spark(Pets.Pet p, double x, double y, double z, double vx, double vy, double vz, Random rnd, Trails.Spawner out) {
         switch (p.id) {
-            case "babydragon", "s1phoenix" -> out.spawn("small_flame", x, y, z, 0, 1f, vx * 0.4, vy, vz * 0.4);
+            case "babydragon", "s1phoenix", "cerberus" -> out.spawn("small_flame", x, y, z, 0, 1f, vx * 0.4, vy, vz * 0.4);
             case "penguin", "snowman", "s2wolf" -> out.spawn("snowflake", x, y, z, 0, 1f, vx, vy, vz);
-            case "ghost" -> out.spawn("end_rod", x, y, z, 0, 1f, vx * 0.6, vy, vz * 0.6);
+            case "ghost", "astrocat" -> out.spawn("end_rod", x, y, z, 0, 1f, vx * 0.6, vy, vz * 0.6);
             case "robot", "minihammer" -> out.spawn("electric_spark", x, y, z, 0, 1f, vx * 2, vy, vz * 2);
             case "bunny" -> out.spawn("cherry", x, y, z, 0, 1f, vx, vy, vz);
             default -> {
@@ -174,6 +175,7 @@ public final class PetEffects {
                     case "turtle", "hedgehog", "panda", "redpanda" -> LEAVES;
                     case "bluephoenix", "golem" -> CRYSTAL;
                     case "gloomling" -> GLOOM;
+                    case "mushroomling" -> SPORES;
                     case "parrot" -> TROPIC;
                     default -> GOLD;
                 };
