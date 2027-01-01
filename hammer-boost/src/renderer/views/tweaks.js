@@ -33,7 +33,7 @@ HB.pages.tweaks = (root, input) => {
     const todo = HB.todo();
     clear(more, todo.length > 0 && el('button.btn.hot', { onclick: () => HB.boost().catch(HB.oops) }, `Włącz polecane (${todo.length})`));
     if (cat === 'myths') {
-      clear(body, el('p.lead', 'Te porady krążą w filmikach i płatnych „optimizerach”. Nic nie dają albo szkodzą, dlatego ich tu nie ma.'), el('div.myths', state.catalog.myths.map((m) => el('section.panel', el('h2', m.title), el('p', m.text)))));
+      clear(body, el('p.lead', 'Te porady krążą w filmikach i w innych „optimizerach”. Nic nie dają albo szkodzą, dlatego ich tu nie ma.'), el('div.myths', state.catalog.myths.map((m) => el('section.panel', el('h2', m.title), el('p', m.text)))));
       return;
     }
     const list = HB.tweaks().filter(CATS.find((c) => c[0] === cat)[2]);

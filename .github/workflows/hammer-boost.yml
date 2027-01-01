@@ -72,10 +72,10 @@ jobs:
         shell: powershell
         run: |
           $out = 'C:\Users\Public\hb-gracz.json'
-          Copy-Item -Recurse src,package.json,scripts C:\Users\Public\hb-app\ -Force -ErrorAction SilentlyContinue
-          if (-not (Test-Path C:\Users\Public\hb-app\src)) { New-Item -ItemType Directory C:\Users\Public\hb-app -Force | Out-Null; Copy-Item -Recurse src,package.json,scripts C:\Users\Public\hb-app -Force }
-          $word = 'Hb-' + [guid]::NewGuid().ToString('N').Substring(0, 16) + '!'
-          net user hbgracz $word /add | Out-Null
+          New-Item -ItemType Directory C:\Users\Public\hb-app -Force | Out-Null
+          Copy-Item -Recurse src,package.json,scripts C:\Users\Public\hb-app -Force
+          $word = 'Hb-' + [guid]::NewGuid().ToString('N').Substring(0, 9) + 'a!' # (14 letters at most: a longer one makes „net user” ask a question)
+          net user hbgracz $word /add /y | Out-Null
           $who = New-Object System.Management.Automation.PSCredential("$env:COMPUTERNAME\hbgracz", (ConvertTo-SecureString $word -AsPlainText -Force))
           $node = (Get-Command node).Source
           Start-Process -FilePath $node -ArgumentList 'C:\Users\Public\hb-app\scripts\check-player.js', $out -Credential $who -LoadUserProfile -WorkingDirectory 'C:\Users\Public\hb-app' -Wait
