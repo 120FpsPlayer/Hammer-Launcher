@@ -32,7 +32,7 @@ function createCalm({ file, ps }) {
   /** → how many programs stepped back in all. Called again during a game for what was opened meanwhile. */
   async function on({ pid, exes = [] }) {
     const before = kept();
-    const r = await ps('calm', { do: 'on', game: pid, leave: [...LEAVE, ...exes], soft: SOFT, skip: before.map((x) => x.pid) }, { timeout: 45_000, urgent: true });
+    const r = await ps('calm', { do: 'on', game: pid, leave: [...LEAVE, ...exes], soft: SOFT, skip: before.map((x) => x.pid), slow: before.length > 0 }, { timeout: 45_000, urgent: !before.length }); // (looked at again in the middle of a game: then the game goes first)
     const list = [...before, ...[r?.list ?? []].flat()];
     writeJson(file, { list });
     return { programs: new Set(list.map((x) => x.name)).size, processes: list.length };

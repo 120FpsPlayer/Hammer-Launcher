@@ -50,9 +50,10 @@ module.exports = (data) => {
       for (const t of s.tweaks) if (list.includes(t.id)) Object.assign(t, { on: false, ours: null });
       for (const id of list) ours.splice(ours.findIndex((t) => t.id === id), 1);
       log.unshift({ at: Date.now(), what: 'off', ids: list });
+      if (!ids) for (const g of Object.values(s.graphics ?? {})) Object.assign(g, { copy: false, active: null });
       return { done: list, failed: [], theirs: 0, tweaks: copy(s.tweaks), history: api.history() };
     },
-    history: () => ({ log: copy(log), ours: ours.map((t) => ({ id: t.id, title: t.title, at: t.ours, admin: t.scope === 'machine', changes: t.changes.map((c) => ({ ...c, before: 'brak wpisu' })) })), plan: false }),
+    history: () => ({ log: copy(log), ours: ours.map((t) => ({ id: t.id, title: t.title, at: t.ours, admin: t.scope === 'machine', changes: t.changes.map((c) => ({ ...c, before: 'brak wpisu' })) })), plan: false, graphics: Object.values(s.graphics ?? {}).filter((g) => g.copy).map((g) => ({ id: g.game, name: s.games.find((x) => x.id === g.game)?.name })) }),
     set: ({ key, value }) => ((s.settings[key] = value), copy(s.settings)),
     closeApps: ({ list }) => ((s.settings.closeApps = list), copy(s.settings)),
     games: () => copy(s.games),

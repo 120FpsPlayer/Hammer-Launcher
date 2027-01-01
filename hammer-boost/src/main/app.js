@@ -162,6 +162,9 @@ function createApp({ dir, emit = () => {}, battery, exe = process.execPath, args
   const capNow = () => ({ mbps: engine.history().ours.some((t) => t.id === 'upcap') ? settings.cap ?? null : null });
   const dnsOurs = () => facts.nic && (facts.nic.dnsOurs = engine.history().ours.some((t) => t.id === 'dns'));
 
+  /** Games whose graphics we have set. */
+  const pictures = () => config.changed().map((id) => ({ id, name: catalog.games.find((g) => g.id === id)?.name ?? id }));
+
   let watching = null;
   const stopWatch = () => {
     watching?.stop();
@@ -194,10 +197,19 @@ function createApp({ dir, emit = () => {}, battery, exe = process.execPath, args
     },
     async revert({ ids = null }) {
       const r = await engine.revert(ids?.map(String) ?? null, (s) => emit('step', s));
-      if (ids === null) await power.remove();
-      return { ...r, tweaks: await engine.state(), history: engine.history() };
+      if (ids === null) {
+        await power.remove();
+        for (const g of pictures()) {
+          try {
+            await config.restore({ game: g.id });
+          } catch (err) {
+            r.failed.push({ id: `gfx:${g.id}`, why: err.message }); // (the game runs: it would write its file over ours)
+          }
+        }
+      }
+      return { ...r, tweaks: await engine.state(), history: await api.history() };
     },
-    history: async () => ({ ...engine.history(), plan: power.exists() }),
+    history: async () => ({ ...engine.history(), plan: power.exists(), graphics: pictures() }),
     set({ key, value }) {
       if (!SWITCHES.includes(key) || typeof value !== 'boolean') fail('Nieznane ustawienie.');
       const s = saveSettings({ [key]: value });

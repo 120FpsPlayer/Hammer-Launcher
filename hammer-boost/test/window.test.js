@@ -74,6 +74,18 @@ screen('grafika gry: zestaw, rozdzielczość 3D i powrót do swoich', undefined,
   assert.deepEqual(await calls(page, 'configRestore'), [{ game: 'fortnite' }]);
 });
 
+screen('Cofnij: grafika w grze stoi na liście i wraca razem z resztą', undefined, async (page) => {
+  await page.evaluate(() => window.boost.call('configApply', { game: 'fortnite', preset: 'fps', scale: null }));
+  await page.evaluate(() => window.boost.call('apply', { ids: ['gamedvr'] }));
+  await page.evaluate(() => window.HB.go('history'));
+  await page.waitForSelector('.thing:has-text("Grafika w Fortnite")');
+  assert.match(await text(page, '.two h2'), /Boost: 2/);
+  await page.click('.right .btn');
+  await page.click('.sheet .foot .hot');
+  await page.waitForFunction(() => /Nic nie jest zmienione/.test(document.querySelector('.two h2').innerText));
+  assert.deepEqual(await calls(page, 'revert'), [{ ids: null }]);
+});
+
 screen('zajęte łącze: pomiar, naprawa jednym kliknięciem, przed i po, i z powrotem', undefined, async (page) => {
   await page.evaluate(() => window.HB.go('ping'));
   await page.click('.line .right .btn');

@@ -13,16 +13,18 @@
     state.tweaks = r.tweaks;
     bus.emit('tweaks');
   };
-  const report = (HB.report = (r, on) => {
+  const needs = (r, when) => r.done.some((id) => state.tweaks.find((t) => t.id === id)?.restart === when);
+  /** brief: the summary after BOOST says itself what waits for a restart. */
+  const report = (HB.report = (r, on, brief = false) => {
     if (r.failed.length) {
       const t = state.tweaks.find((x) => x.id === r.failed[0].id);
       if (r.cancelled) toast('Windows nie dostał zgody', `${count(r.failed.length, 'ustawienie czeka', 'ustawienia czekają', 'ustawień czeka')} na Twoje „Tak” w oknie Windowsa.`, 'bad');
       else toast(`Nie udało się: ${t?.title ?? r.failed[0].id}`, r.failed[0].why, 'bad');
     }
     if (r.theirs) toast('Część została po Twojemu', 'Ktoś zmienił te ustawienia po nas, więc zostawiliśmy nowszą wartość.');
-    const needs = (when) => r.done.some((id) => state.tweaks.find((t) => t.id === id)?.restart === when);
-    if (needs('pc')) toast('Uruchom komputer ponownie', on ? 'Część zmian zadziała dopiero po restarcie.' : 'Część ustawień wróci dopiero po restarcie.');
-    else if (on && state.session && needs('game')) toast('Uruchom grę ponownie', 'Część zmian gra zobaczy dopiero od następnego startu.');
+    if (brief) return;
+    if (needs(r, 'pc')) toast('Uruchom komputer ponownie', on ? 'Część zmian zadziała dopiero po restarcie.' : 'Część ustawień wróci dopiero po restarcie.');
+    else if (on && state.session && needs(r, 'game')) toast('Uruchom grę ponownie', 'Część zmian gra zobaczy dopiero od następnego startu.');
     if (r.later?.length) toast('Zadziała po ponownym zalogowaniu', r.later.map((id) => state.tweaks.find((t) => t.id === id)?.title ?? id).join(', '));
   });
 
@@ -115,7 +117,7 @@
       const r = chosen.size ? await call('apply', { ids: [...chosen] }) : { done: [], failed: [], later: [], tweaks: state.tweaks };
       take(r);
       if (r.done.length || set) sound('done');
-      report(r, true);
+      report(r, true, true);
       if (r.done.length || set) await after(r, set && g, set);
       return { ...r, graphics: set };
     } finally {
@@ -132,7 +134,7 @@
       s.session !== false && el('li', el('b', 'W każdej grze, samo'), el('p', [s.calm !== false && 'programy w tle ustępują grze procesora', s.power !== false && 'procesor ma pełną moc', s.priority !== false && 'gra ma pierwszeństwo'].filter(Boolean).join(', ').replace(/^./, (c) => c.toUpperCase()).concat('.')))),
     more.length > 0 && el('section.more', el('h3', 'To da jeszcze więcej, ale musisz zrobić to sam'), el('ul', more.map((f) => el(`li.find.soft${f.level === 'big' ? '.big' : ''}`, el('b', f.title), HB.proof(f.proof), el('div.acts', HB.fixButton(f), HB.doneButton(f))))))), {
       wide: more.length > 0,
-      foot: (close) => [el('button.btn.quiet', { onclick: () => (close(), HB.go('fps', { game: g?.id })) }, 'Zmierz FPS'), el('button.btn.hot', { onclick: () => close() }, 'Super')],
+      foot: (close) => [needs(r, 'pc') && el('span.left', 'Uruchom komputer ponownie, żeby zadziałało wszystko.'), el('button.btn.quiet', { onclick: () => (close(), HB.go('fps', { game: g?.id })) }, 'Zmierz FPS'), el('button.btn.hot', { onclick: () => close() }, 'Super')],
     });
   };
   /** Who measured it: a tag with the number, and behind it what was tested and where to read it. */

@@ -125,12 +125,12 @@ HB.pages.enter = (root, input) => {
     const r = await call('revert', { ids: null });
     state.tweaks = r.tweaks;
     bus.emit('tweaks');
-    ours = r.history.ours.length;
+    ours = r.history.ours.length + (r.history.graphics?.length ?? 0);
     if (r.failed.length) HB.toast('Nie wszystko wróciło', r.failed[0].why, 'bad');
     else HB.toast('Cofnięte', 'Windows jest taki, jaki był.', 'good');
     draw();
   }
   draw();
-  if (a().state === 'over') call('history').then((h) => ((ours = h.ours.length), ours && draw()), () => null);
+  if (a().state === 'over') call('history').then((h) => ((ours = h.ours.length + (h.graphics?.length ?? 0)), ours && draw()), () => null);
   return bus.on('access', () => document.querySelector('.over') || (document.activeElement?.classList.contains('field') && code ? null : draw()));
 };
