@@ -66,6 +66,24 @@ jobs:
       - name: Tweaki, plan zasilania, gry, sieć, porządki
         if: always()
         run: node scripts/check-windows.js
+      # the same questions from an account without administrator rights – that is how players sit at their computers
+      - name: Konto gracza bez praw administratora
+        if: always()
+        shell: powershell
+        run: |
+          $out = 'C:\Users\Public\hb-gracz.json'
+          Copy-Item -Recurse src,package.json,scripts C:\Users\Public\hb-app\ -Force -ErrorAction SilentlyContinue
+          if (-not (Test-Path C:\Users\Public\hb-app\src)) { New-Item -ItemType Directory C:\Users\Public\hb-app -Force | Out-Null; Copy-Item -Recurse src,package.json,scripts C:\Users\Public\hb-app -Force }
+          $word = 'Hb-' + [guid]::NewGuid().ToString('N').Substring(0, 16) + '!'
+          net user hbgracz $word /add | Out-Null
+          $who = New-Object System.Management.Automation.PSCredential("$env:COMPUTERNAME\hbgracz", (ConvertTo-SecureString $word -AsPlainText -Force))
+          $node = (Get-Command node).Source
+          Start-Process -FilePath $node -ArgumentList 'C:\Users\Public\hb-app\scripts\check-player.js', $out -Credential $who -LoadUserProfile -WorkingDirectory 'C:\Users\Public\hb-app' -Wait
+          net user hbgracz /delete | Out-Null
+          if (-not (Test-Path $out)) { Write-Output 'NIE RUSZYŁO na koncie gracza'; exit 1 }
+          $r = [IO.File]::ReadAllText($out) | ConvertFrom-Json
+          $r.said | ForEach-Object { Write-Output "  $_" }; $r.ok | ForEach-Object { Write-Output "  OK $_" }; $r.bad | ForEach-Object { Write-Output "  NIE $_" }
+          if ($r.bad.Count) { exit 1 } else { Write-Output 'KONTO GRACZA DZIAŁA' }
 
   installer:
     name: Instalator dla Windows
@@ -85,6 +103,10 @@ jobs:
         shell: bash
         run: node scripts/get-presentmon.js
       - run: npm run dist:win
+      # (the real website is not asked from here: every build would be one more „new computer” there – the app then starts the free days by itself)
+      - name: Strona niedostępna podczas testu
+        shell: powershell
+        run: Add-Content -Path "$env:SystemRoot\System32\drivers\etc\hosts" -Value "`n127.0.0.1 hammerclient.com"
       - name: Zainstalowana aplikacja naprawdę działa
         run: node scripts/check-app.js
       - uses: actions/upload-artifact@v4

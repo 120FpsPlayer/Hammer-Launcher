@@ -34,7 +34,15 @@ function createRegistry({ exec = run } = {}) {
     if (!SAFE_KEY.test(k)) throw new Error(`Zły klucz rejestru: ${k}`);
     // (cmd takes the whole line between the outer quotes as it is; Node must not put a \ before the inner ones)
     const r = await exec('cmd.exe', ['/d', '/s', '/c', `"chcp 65001>nul & reg.exe query "${k}""`], { timeout: 15_000, verbatim: true });
+    // (1: there is no such key – anything else means that nobody answered, and „there was nothing here” would be a lie in the journal)
+    if (r.timedOut || r.missing || ![0, 1].includes(r.code)) throw Object.assign(new Error('Windows nie odpowiedział na pytanie o ustawienia. Spróbuj ponownie.'), { code: 'REG' });
     return parse(r.out);
+  }
+  /** A key with everything under it → [{ key: the last part of its name, values: Map }] (the list of installed programs). Empty when there is no such key. */
+  async function tree(k) {
+    if (!SAFE_KEY.test(k)) throw new Error(`Zły klucz rejestru: ${k}`);
+    const r = await exec('cmd.exe', ['/d', '/s', '/c', `"chcp 65001>nul & reg.exe query "${k}" /s"`], { timeout: 30_000, verbatim: true });
+    return String(r.out).split(/\r?\n(?=HKEY_)/).map((part) => ({ key: /^\s*(HKEY_[^\r\n]*)/.exec(part)?.[1]?.split('\\').pop() ?? '', values: parse(part) })).filter((x) => x.key && x.values.size);
   }
   async function get(k, name) {
     const v = (await key(k)).get(name.toLowerCase());
@@ -53,7 +61,7 @@ function createRegistry({ exec = run } = {}) {
   }
   /** Puts a value back the way it was, also „there was none”. */
   const restore = (k, name, value) => (value ? set(k, name, value) : remove(k, name));
-  return { key, get, set, remove, restore };
+  return { key, tree, get, set, remove, restore };
 }
 
 const same = (a, b) => (!a && !b) || Boolean(a && b && a.data === b.data && (a.type === b.type || (/SZ$/.test(a.type) && /SZ$/.test(b.type))));

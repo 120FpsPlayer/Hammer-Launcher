@@ -45,8 +45,15 @@ const ok = (name, cond, more = '') => {
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
-  await page.waitForSelector('.say h1', { timeout: 20_000 });
+  await page.waitForSelector('.enter h1', { timeout: 20_000 });
   ok('okno', true, `${Date.now() - t0} ms od kliknięcia`);
+  await sleep(2500);
+  await page.screenshot({ path: path.join(OUT, '0-wejscie.png') });
+  ok('bez dostępu nic się nie włączy', await page.evaluate(() => window.boost.call('apply', { ids: ['gamedvr'] }).then(() => false, (e) => /dostęp/.test(e.message))));
+  console.log(`OBRAZ wejscie ${(await page.screenshot({ type: 'jpeg', quality: 45, scale: 'css' })).toString('base64')}`);
+  await page.click('.start .btn');
+  await page.waitForSelector('.say h1', { timeout: 30_000 });
+  ok('3 dni za darmo otwierają aplikację', await page.evaluate(() => window.HB.state.access.state === 'trial' && !document.getElementById('pass').hidden), await page.evaluate(() => document.getElementById('pass').innerText));
   await page.waitForFunction(() => window.HB.state.known && window.HB.state.tweaks && !window.HB.state.looking, null, { timeout: 60_000 });
   ok('komputer sprawdzony', true, `${Date.now() - t0} ms · ${await page.evaluate(() => JSON.stringify({ todo: window.HB.todo().map((t) => t.id), findings: window.HB.state.findings.map((f) => f.id), gl: Boolean(document.createElement('canvas').getContext('webgl')) }))}`);
   await sleep(2500);
@@ -106,6 +113,19 @@ const ok = (name, cond, more = '') => {
   const gone = await Promise.race([new Promise((r) => child.once('exit', () => r(true))), sleep(12_000).then(() => child.exitCode !== null)]);
   ok('zamyka się do końca', gone);
   if (!gone) child.kill();
+  // what the access part wrote down is sealed (Windows' own encryption for this user), and it is there after a start
+  const sealed = path.join(process.env.APPDATA, 'Hammer Boost', 'boost', 'access.bin');
+  ok('dostęp zapisany i zaszyfrowany', fs.existsSync(sealed) && !/trial|device/.test(fs.readFileSync(sealed, 'latin1')));
+
+  // gone as quietly as it came
+  const un = fs.readdirSync(path.dirname(exe)).find((f) => /^Uninstall .*\.exe$/.test(f));
+  await sys.run(path.join(path.dirname(exe), un), ['/S'], { full: true, timeout: 60_000 });
+  let left = true;
+  for (let i = 0; i < 60 && left; i += 1) {
+    await sleep(500);
+    left = fs.existsSync(exe);
+  }
+  ok('odinstalowanie', !left);
   console.log(bad.length ? `\nNIE DZIAŁA: ${bad.join(', ')}` : '\nZAINSTALOWANA APLIKACJA DZIAŁA');
   process.exit(bad.length ? 1 : 0);
 })().catch((err) => {

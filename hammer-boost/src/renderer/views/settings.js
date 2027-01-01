@@ -10,7 +10,7 @@ HB.pages.settings = (root) => {
     return state.settings[key];
   }));
   const apps = el('p');
-  const names = () => clear(apps, state.settings.closeApps.length ? `Teraz: ${state.settings.closeApps.map((x) => state.names?.[x] ?? x.replace(/\.exe$/, '')).join(', ')}.` : 'Na razie nic nie zamykamy.');
+  const names = () => clear(apps, state.settings.closeApps.length ? `Teraz: ${state.settings.closeApps.map((x) => state.names?.[x] ?? x.replace(/\.exe$/, '')).join(', ')}. OneDrive i Dropbox włączymy po grze z powrotem, resztę otworzysz sam.` : 'Na razie nic nie zamykamy.');
   names();
   // „Dostęp”: until when, the code, the subscription, this computer's place on the code
   const door = el('section.panel.door');
@@ -36,9 +36,9 @@ HB.pages.settings = (root) => {
   if (state.access) access();
   root.append(HB.head('settings', 'Ustawienia'), door,
     el('section.panel', el('div.phead', HB.icon('games'), el('h2', 'Gdy uruchomisz grę')),
-      sw('session', 'Pilnuj gier', 'Boost sam zauważy grę i włączy to, co niżej. Po grze wszystko wraca.'),
-      sw('power', 'Pełna moc procesora', 'Własny plan zasilania tylko na czas gry. Twój zwykły plan zostaje nietknięty.'),
-      sw('priority', 'Gra przed innymi programami', 'Wysoki priorytet dla gry. Gry z mocnym anti-cheatem mogą na to nie pozwolić.'),
+      sw('session', 'Pilnuj gier', 'Boost sam zauważy grę i włączy to, co niżej. Po grze zasilanie wraca do tego, co było.'),
+      sw('power', 'Pełna moc procesora', state.facts?.laptop ? 'Na czas gry laptop przechodzi w tryb „Najlepsza wydajność”. Tylko na ładowarce.' : 'Własny plan zasilania tylko na czas gry. Twój zwykły plan zostaje nietknięty.'),
+      sw('priority', 'Gra przed innymi programami', 'Wyższy priorytet niż programy w tle. Gry z mocnym anti-cheatem mogą na to nie pozwolić.'),
       el('div.row', el('div', el('b', 'Zamykaj programy'), apps), el('button.btn.sm', { onclick: () => HB.go('clean', { tab: 'programs' }) }, 'Wybierz'))),
     el('section.panel', el('div.phead', HB.icon('settings'), el('h2', 'Aplikacja')),
       sw('login', 'Startuj razem z Windowsem', 'Cicho, tylko ikona przy zegarze. Zajmuje niewiele pamięci.'),

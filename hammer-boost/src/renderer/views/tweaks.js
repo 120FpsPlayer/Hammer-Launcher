@@ -15,7 +15,7 @@ HB.pages.tweaks = (root, input) => {
 
   function detail(t) {
     return el('aside.panel.detail', { 'aria-live': 'polite' }, el('h2', t.title), el('p', t.what), HB.gain(t.gain), t.fit ? el('p.why', t.fit) : null, t.note && el('div.note', t.note),
-      el('div.tags', t.scope === 'machine' && el('span.tag', 'Windows zapyta o zgodę'), t.restart === 'pc' && el('span.tag', 'Działa po restarcie'), t.on && el('span.tag.good', t.ours ? `Włączone przez Boost, ${HB.when(t.ours)}` : 'Było już włączone')),
+      el('div.tags', t.scope === 'machine' && el('span.tag', 'Windows zapyta o zgodę'), t.restart === 'pc' && el('span.tag', 'Działa po restarcie'), t.restart === 'game' && el('span.tag', 'Działa od następnego startu gry'), t.on && el('span.tag.good', t.ours ? `Włączone przez Boost, ${HB.when(t.ours)}` : 'Było już włączone')),
       t.changes.length > 0 && el('details', el('summary', 'Co dokładnie zmienia?'), el('ul.keys', t.changes.map((c) => el('li', el('b', `${c.name} = ${c.to}`), c.where)))));
   }
   function row(t) {

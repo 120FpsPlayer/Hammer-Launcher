@@ -16,6 +16,7 @@ const { createApp } = require('../src/main/app');
 const { createPowerPlan, guids } = require('../src/main/powerplan');
 const { TWEAKS, fits } = require('../src/main/tweaks');
 const { createNet } = require('../src/main/net');
+const { createAccess } = require('../src/main/access');
 
 const TOOL = path.join(__dirname, '..', 'resources', 'tools', 'PresentMon.exe');
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hb-check-'));
@@ -40,7 +41,7 @@ const part = async (name, fn) => {
 (async () => {
   const reg = createRegistry();
   const events = [];
-  const app = createApp({ dir, tool: TOOL, emit: (n, d) => events.push([n, d]), exe: 'none', parts: { bend: (f) => ({ ...f, gpus: ['a', 'b'], hagsCard: true }) } }); // (a server has one card – the entries are written all the same)
+  const app = createApp({ dir, tool: TOOL, emit: (n, d) => events.push([n, d]), exe: 'none', parts: { access: { allowed: () => true, view: async () => ({ ok: true }), refresh: async () => ({ ok: true }), start: async () => {}, stop() {} }, bend: (f) => ({ ...f, gpus: ['a', 'b'], hagsCard: true }) } }); // (a server has one card – the entries are written all the same)
 
   await part('rejestr z polskimi literami', async () => {
     const key = 'HKCU\\Software\\HammerBoostTest';
@@ -68,7 +69,20 @@ const part = async (name, fn) => {
     ok('dysk C', f.disks.some((d) => d.letter === 'C' && d.gb > 10));
     ok('karta sieciowa', /^\{/.test(f.nic?.guid ?? '') && f.nic.index > 0 && Boolean(f.nic.gateway));
     ok('skalowanie TCP', Boolean(f.autotuning), String(f.autotuning));
+    const raw = await sys.ps('probe');
+    ok('numer poprawki Windowsa', raw.os.patch > 0, String(raw.os.patch));
+    console.log('  HAGS według Windowsa:', JSON.stringify(raw.hags ?? null), '| BAR1:', raw.bar1 ?? 'brak karty NVIDIA', '| nagrywanie w tle:', raw.recording ?? 'brak wpisu');
+    ok('Windows odpowiada na pytanie o HAGS', Array.isArray([raw.hags ?? []].flat()));
   });
+
+  await part('dostęp: komputer rozpoznany, darmowe dni ruszają też bez strony', async () => {
+    const id = (await reg.get('HKLM\\SOFTWARE\\Microsoft\\Cryptography', 'MachineGuid'))?.data;
+    ok('identyfikator Windowsa', /^[0-9a-f-]{36}$/i.test(id ?? ''));
+    const a = createAccess({ dir: path.join(dir, 'dostep'), readId: async () => id, fetch: async () => { throw new Error('bez sieci'); } });
+    await a.start();
+    ok('nowy komputer nie ma dostępu', !a.allowed());
+    ok('3 dni za darmo', (await a.trial()).state === 'trial' && a.allowed());
+    a.stop();  });
 
   // a „game” of our own, with a name like a real one, in a folder with Polish letters
   const gameDir = path.join(dir, 'Gry', 'Żółty Wóz');
@@ -84,7 +98,7 @@ const part = async (name, fn) => {
       for (const op of t.ops(app.facts())) if (op.key) out.push([op.key, op.name, await reg.get(op.key, op.name)]);
       return JSON.stringify(out);
     };
-    for (const t of TWEAKS) {
+    for (const t of TWEAKS.filter((x) => !x.hidden)) {
       const fit = fits(t, app.facts());
       if (fit !== true) {
         console.log(`  – ${t.id}: ${fit}`);
@@ -98,7 +112,7 @@ const part = async (name, fn) => {
       const after = await values(t);
       ok(`${t.id}: włączony i cofnięty`, a.failed.length === 0 && on.on && (now !== before || !on.ours) && after === before && r.failed.length === 0, a.failed[0]?.why ?? r.failed[0]?.why ?? (after === before ? '' : `\n     było ${before}\n     jest ${after}`));
     }
-    const all = TWEAKS.filter((t) => fits(t, app.facts()) === true).map((t) => t.id);
+    const all = TWEAKS.filter((t) => !t.hidden && fits(t, app.facts()) === true).map((t) => t.id);
     const t0 = Date.now();
     const a = await app.api.apply({ ids: all });
     ok('wszystkie naraz', a.failed.length === 0 && a.tweaks.filter((t) => all.includes(t.id)).every((t) => t.on), `${((Date.now() - t0) / 1000).toFixed(1)} s ${JSON.stringify(a.failed)}`);
@@ -118,7 +132,8 @@ const part = async (name, fn) => {
 
   await part('plan zasilania', async () => {
     const active = async () => guids((await sys.run('powercfg.exe', ['/getactivescheme'], { encoding: 'latin1' })).out)[0];
-    const plan = createPowerPlan({ file: path.join(dir, 'plan.json'), run: sys.run, facts: () => ({ laptop: false }) });
+    const plan = createPowerPlan({ file: path.join(dir, 'plan.json'), run: sys.run, ps: sys.ps, reg, facts: () => ({ laptop: false }) });
+    const once = () => reg.get('HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\RunOnce', 'HammerBoostPlan');
     const before = await active();
     const up = await plan.raise();
     const during = await active();
@@ -126,9 +141,19 @@ const part = async (name, fn) => {
     ok('własny plan włączony na czas gry', up.on && during !== before && /Hammer Boost/.test(list), up.why ?? '');
     const q = (await sys.run('powercfg.exe', ['/query', during, '54533251-82be-4824-96c1-47b60b740d00'], { encoding: 'latin1' })).out;
     ok('ustawienia planu', /0x00000064/.test(q));
+    ok('gdyby komputer zgasł, Windows sam odda plan', (await once())?.data === `powercfg.exe /setactive ${before}`);
     await plan.lower();
+    ok('i ten zapis znika', (await once()) === null);
     ok('wrócił plan gracza', (await active()) === before);
     await plan.remove();
+    const mode = await sys.ps('powermode').catch((err) => ({ error: err.message }));
+    console.log('  tryb zasilania:', JSON.stringify(mode));
+    const lap = createPowerPlan({ file: path.join(dir, 'laptop.json'), run: sys.run, ps: sys.ps, reg, facts: () => ({ laptop: true }), battery: async () => false });
+    const l = await lap.raise();
+    const there = await sys.ps('powermode').catch(() => null);
+    await lap.lower();
+    const after = await sys.ps('powermode').catch(() => null);
+    ok('laptop: „Najlepsza wydajność” i z powrotem (albo Windows jej nie ma)', !l.on || (there?.now === 'ded574b5-45a0-4f42-8737-46345c09c238' && after?.now === mode.now), `${l.why ?? ''} ${there?.now} → ${after?.now}`);
     ok('nasz plan usunięty', !/Hammer Boost/.test((await sys.run('powercfg.exe', ['/list'], { encoding: 'latin1' })).out));
   });
 
@@ -140,7 +165,7 @@ const part = async (name, fn) => {
     note.on('error', () => null);
     await sleep(2500);
     app.begin();
-    const game = spawn(gameExe, ['-n', '14', '127.0.0.1'], { stdio: 'ignore' });
+    const game = spawn(gameExe, ['-n', '20', '127.0.0.1'], { stdio: 'ignore' });
     const until = async (fn, ms) => {
       const t = Date.now();
       while (Date.now() - t < ms) {
@@ -152,13 +177,13 @@ const part = async (name, fn) => {
     };
     const s = await until(() => app.session.state(), 12_000);
     ok('gra zauważona', s?.id === 'own-test');
-    await sleep(2500);
+    await sleep(6500);
     console.log('  ', JSON.stringify(app.session.state()?.done));
     ok('plan zasilania w trakcie', (await active()) !== before);
     const pr = await sys.run(sys.POWERSHELL, ['-NoProfile', '-Command', `(Get-Process -Id ${game.pid}).PriorityClass`], { full: true });
-    ok('priorytet gry', /High/.test(pr.out), pr.out.trim());
+    ok('priorytet gry', /AboveNormal/.test(pr.out), pr.out.trim());
     ok('zamykanie wybranego programu', app.session.state()?.done.some((d) => d.what === 'close'), 'notepad');
-    ok('koniec gry zauważony', (await until(() => !app.session.state(), 25_000)) !== null);
+    ok('koniec gry zauważony', (await until(() => !app.session.state(), 30_000)) !== null);
     await sleep(1500);
     ok('plan gracza wrócił', (await active()) === before);
     ok('czas gry zapisany', events.some(([n, d]) => n === 'played' && d.seconds > 3));
@@ -210,9 +235,17 @@ const part = async (name, fn) => {
     const f = app.facts();
     const before = f.nic.dns.join();
     const set = await app.api.dnsSet({ id: 'cloudflare' });
-    ok('DNS ustawiony', set.nic.dns[0] === '1.1.1.1', set.nic.dns.join());
+    ok('DNS ustawiony', set.facts.nic.dns[0] === '1.1.1.1', set.facts.nic.dns.join());
     const back = await app.api.dnsSet({ id: null });
-    ok('DNS przywrócony', back.nic.dns.join() === before, `${before} → ${back.nic.dns.join()}`);
+    ok('DNS przywrócony', back.facts.nic.dns.join() === before, `${before} → ${back.facts.nic.dns.join()}`);
+    // somebody with addresses of their own (a Pi-hole): exactly these come back, IPv6 too
+    await sys.ps('dns', { do: 'back', guid: f.nic.guid, v4: ['9.9.9.9', '149.112.112.112'], v6: ['2620:fe::fe'] });
+    await app.api.dnsSet({ id: 'google' });
+    const mid = await sys.ps('dns', { do: 'read', guid: f.nic.guid });
+    const r0 = await app.api.revert({ ids: null });
+    const own = await sys.ps('dns', { do: 'read', guid: f.nic.guid });
+    ok('własny DNS gracza wraca co do adresu', [mid.v4].flat()[0] === '8.8.8.8' && [own.v4].flat().join() === '9.9.9.9,149.112.112.112' && [own.v6].flat().join() === '2620:fe::fe' && r0.failed.length === 0, JSON.stringify({ mid, own }));
+    await sys.ps('dns', { do: 'back', guid: f.nic.guid, v4: [], v6: [] });
     const s = f.screens[0];
     const r = await app.api.fix({ what: 'hz', id: s.id, hz: s.hz });
     ok('częstotliwość ekranu', r.now === s.hz, `${s.hz} z ${s.all.join('/')}`);

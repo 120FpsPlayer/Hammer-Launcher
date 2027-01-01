@@ -295,11 +295,16 @@
     "Call of Duty®"
    ],
    "exe": [
-    "cod.exe"
+    "cod.exe",
+    "cod22-cod.exe",
+    "cod23-cod.exe",
+    "cod24-cod.exe",
+    "cod25-cod.exe"
    ],
    "rel": [
     "cod.exe"
    ],
+   "battlenet": "AUKS",
    "steam": "1938090",
    "kind": "shooter",
    "net": "udp",
@@ -363,10 +368,7 @@
    ],
    "steam": "2357570",
    "uninstall": "Overwatch",
-   "shop": "battlenet",
-   "start": {
-    "url": "battlenet://Pro"
-   },
+   "battlenet": "Pro",
    "kind": "shooter",
    "net": "udp",
    "servers": [

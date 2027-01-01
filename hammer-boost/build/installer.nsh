@@ -12,11 +12,13 @@
   ${endIf}
 !macroend
 
+; (jumps by number go wrong silently – this one once closed the uninstaller for everybody without a journal)
 !macro customUnInit
   ${ifNot} ${isUpdated}
-    IfSilent +3
-    IfFileExists "$APPDATA\Hammer Boost\boost\journal.json" 0 +2
-      MessageBox MB_OKCANCEL|MB_ICONINFORMATION "Jeśli chcesz, żeby Windows wrócił do ustawień sprzed Boosta, kliknij Anuluj, otwórz Hammer Boost i wybierz Cofnij → Cofnij wszystko.$\r$\n$\r$\nOK odinstaluje aplikację, a włączone tweaki zostaną." IDOK +2
+  ${andIfNot} ${Silent}
+  ${andIf} ${FileExists} "$APPDATA\Hammer Boost\boost\journal.json"
+    MessageBox MB_OKCANCEL|MB_ICONINFORMATION "Jeśli chcesz, żeby Windows wrócił do ustawień sprzed Boosta, kliknij Anuluj, otwórz Hammer Boost i wybierz Cofnij → Cofnij wszystko.$\r$\n$\r$\nOK odinstaluje aplikację, a włączone tweaki zostaną." IDOK hbUninstall
       Abort
+    hbUninstall:
   ${endIf}
 !macroend

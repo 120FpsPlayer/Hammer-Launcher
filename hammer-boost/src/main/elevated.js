@@ -14,6 +14,7 @@ const path = require('node:path');
 const { createHash, randomBytes } = require('node:crypto');
 const { byId, GUID, EXE } = require('./tweaks');
 const { turnOn, turnOff, idOf } = require('./engine');
+const { addresses } = require('./ops');
 
 const FLAG = '--hb-admin=';
 const SUM = '--hb-sum=';
@@ -29,6 +30,8 @@ function cleanCtx(ctx) {
     nic: GUID.test(guid) ? { guid, list: [] } : null,
     gameExes: (Array.isArray(ctx?.gameExes) ? ctx.gameExes : []).map(String).filter((e) => EXE.test(e.split('\\').pop())).slice(0, 200),
     build: Number(ctx?.build) || 0,
+    ...(ctx?.hagsOn === true && { hagsOn: true }),
+    ...(Array.isArray(ctx?.dns) && addresses(ctx.dns).length > 0 && { dns: addresses(ctx.dns).slice(0, 4) }),
   };
 }
 const cleanValue = (v) => (v === null ? null : typeof v?.type === 'string' && /^REG_(DWORD|QWORD|SZ|EXPAND_SZ|BINARY|MULTI_SZ)$/.test(v.type) && typeof v.data === 'string' && v.data.length < 4000 ? { type: v.type, data: v.data } : undefined);
@@ -38,6 +41,7 @@ function cleanOps(tweak, ctx, list) {
   return (Array.isArray(list) ? list : []).map((x) => {
     const op = own.find((o) => x?.op && idOf(o) === idOf(x.op));
     if (!op) return null;
+    if (op.k === 'dns') return { op, before: { v4: addresses(x.before?.v4), v6: addresses(x.before?.v6) } };
     if (op.k !== 'reg') return { op, before: Array.isArray(x.before) ? x.before : null };
     const before = cleanValue(x.before);
     return before === undefined ? null : { op, before };
@@ -47,7 +51,6 @@ const machine = (id) => {
   const t = byId.get(id);
   return t?.scope === 'machine' ? t : fail('Nieznane ustawienie.');
 };
-const IP = /^(?:\d{1,3}\.){3}\d{1,3}$|^[0-9a-f:]{2,45}$/i;
 
 /**
  * The jobs themselves. ops, reg, ps, run: as in the app. startup, measure: from startup.js and fpstest.js.
@@ -69,12 +72,6 @@ async function doJobs(jobs, { ops, reg, ps, run, measure, onPlan = () => {} }) {
         case 'off': {
           const t = machine(job.id);
           out.push(await turnOff({ ops: cleanOps(t, cleanCtx(job.ctx), job.ops) }, ops));
-          break;
-        }
-        case 'dns': {
-          const servers = (Array.isArray(job.servers) ? job.servers : []).map(String).filter((s) => IP.test(s)).slice(0, 4);
-          if (!Number.isInteger(job.index) || job.index < 1) fail('Nie widzę karty sieciowej.');
-          out.push(await ps('dns', { index: job.index, servers }));
           break;
         }
         case 'autotuning': {
@@ -119,38 +116,75 @@ async function serve(argv, tools) {
 
 /**
  * The app's side: elevate(jobs) → [an answer per job] | { cancelled: true, why }.
- * dir: where the request lies · exe / args: how the app is started once more · admin(): already with these rights? then no second copy.
+ * dir: where the request lies · exe / args: how the app is started once more · admin(): already with these rights? then no second copy: direct(jobs,
+ * onPlan). What the helper has written down before a change is never thrown away unread: leftovers() finds it at the next start.
  */
 function createElevate({ dir, exe, args = [], ps, admin, direct }) {
-  return async function elevate(jobs, { timeout = 180_000 } = {}) {
-    if (await admin()) return direct(jobs);
+  const planOf = (answer, i) => {
+    try {
+      const plan = JSON.parse(fs.readFileSync(`${answer}.plan${i}`, 'utf8'));
+      return Array.isArray(plan) ? plan : null;
+    } catch {
+      return null; // not even begun
+    }
+  };
+  async function elevate(jobs, { timeout = 180_000, onPlan = () => {} } = {}) {
+    if (await admin()) return direct(jobs, onPlan);
     fs.mkdirSync(dir, { recursive: true });
     const base = path.join(dir, `z-${randomBytes(8).toString('hex')}`);
     const answer = `${base}-a`;
     const raw = Buffer.from(JSON.stringify({ jobs, answer }));
     fs.writeFileSync(`${base}.json`, raw, { flag: 'wx' });
     const quoted = [...args, `${FLAG}${base}.json`, `${SUM}${sha(raw)}`].map((a) => `"${a}"`).join(' ');
-    try {
-      const r = await ps('elevate', { exe, args: quoted }, { timeout });
-      if (r?.cancelled) return { cancelled: true, why: 'Bez zgody administratora ta zmiana się nie uda.' };
-      try {
-        return JSON.parse(fs.readFileSync(`${answer}.json`, 'utf8'));
-      } catch {
-        // it ended half-way: what it had written down is still good for taking back
-        return jobs.map((_, i) => {
-          let plan;
-          try {
-            plan = JSON.parse(fs.readFileSync(`${answer}.plan${i}`, 'utf8'));
-          } catch {
-            // not even begun
-          }
-          return { error: 'Zmiana została przerwana.', ...(plan ? { plan } : {}) };
-        });
-      }
-    } finally {
+    const tidy = () => {
       for (const f of fs.readdirSync(dir)) if (f.startsWith(path.basename(base))) fs.rmSync(path.join(dir, f), { force: true });
+    };
+    const half = (why) => jobs.map((_, i) => ({ error: why, ...(planOf(answer, i) && { plan: planOf(answer, i) }) })); // what it had written down is good for taking back
+    let r;
+    try {
+      r = await ps('elevate', { exe, args: quoted }, { timeout });
+    } catch (err) {
+      return half(err.code === 'TIMEOUT' ? 'Windows nie skończył na czas. Uruchom komputer ponownie i sprawdź jeszcze raz.' : `Windows nie pozwolił zrobić zmian (${err.message}). Czasem blokuje to antywirus.`); // (its files stay: it may still be at work)
     }
+    if (r?.cancelled) {
+      tidy();
+      return { cancelled: true, why: 'Bez zgody administratora ta zmiana się nie uda.' };
+    }
+    let out;
+    try {
+      out = JSON.parse(fs.readFileSync(`${answer}.json`, 'utf8'));
+    } catch {
+      out = half('Zmiana została przerwana.');
+    }
+    tidy();
+    return out;
+  }
+  /** At the start of the app: what a helper changed while nobody was listening any more → [{ id, ctx, plan, at }]. Its files go afterwards. */
+  elevate.leftovers = () => {
+    const out = [];
+    let names = [];
+    try {
+      names = fs.readdirSync(dir).filter((n) => n.startsWith('z-'));
+    } catch {
+      return out;
+    }
+    for (const n of names.filter((x) => /^z-[0-9a-f]{16}\.json$/.test(x))) {
+      try {
+        const file = path.join(dir, n);
+        const { jobs } = JSON.parse(fs.readFileSync(file, 'utf8'));
+        const answer = `${file.slice(0, -5)}-a`;
+        jobs.forEach((job, i) => {
+          const plan = job?.do === 'on' ? planOf(answer, i) : null;
+          if (plan?.length) out.push({ id: String(job.id), ctx: cleanCtx(job.ctx), plan, at: Math.round(fs.statSync(`${answer}.plan${i}`).mtimeMs) });
+        });
+      } catch {
+        // half a file: nothing was started with it
+      }
+    }
+    for (const n of names) fs.rmSync(path.join(dir, n), { force: true });
+    return out;
   };
+  return elevate;
 }
 
 module.exports = { createElevate, serve, doJobs, cleanOps, cleanCtx, FLAG, SUM, tmpdir: os.tmpdir };

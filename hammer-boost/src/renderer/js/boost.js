@@ -3,7 +3,7 @@
 /* What several pages do: switching settings of Windows on and off with everything the player should know about it. */
 (() => {
   const { el, state, call, sheet, sound, toast, count, bus, toggle } = HB;
-  const RESTART = { pc: 'po restarcie', login: 'po ponownym zalogowaniu' };
+  const RESTART = { pc: 'po restarcie', game: 'od następnego startu gry' };
 
   HB.reload = async () => {
     state.tweaks = await call('tweaks');
@@ -13,16 +13,18 @@
     state.tweaks = r.tweaks;
     bus.emit('tweaks');
   };
-  function report(r, on) {
+  const report = (HB.report = (r, on) => {
     if (r.failed.length) {
       const t = state.tweaks.find((x) => x.id === r.failed[0].id);
       if (r.cancelled) toast('Windows nie dostał zgody', `${count(r.failed.length, 'ustawienie czeka', 'ustawienia czekają', 'ustawień czeka')} na Twoje „Tak” w oknie Windowsa.`, 'bad');
       else toast(`Nie udało się: ${t?.title ?? r.failed[0].id}`, r.failed[0].why, 'bad');
     }
     if (r.theirs) toast('Część została po Twojemu', 'Ktoś zmienił te ustawienia po nas, więc zostawiliśmy nowszą wartość.');
-    const again = on ? r.done.filter((id) => state.tweaks.find((t) => t.id === id)?.restart === 'pc').length : 0;
-    if (again) toast('Uruchom komputer ponownie', 'Część zmian zadziała dopiero po restarcie.');
-  }
+    const needs = (when) => r.done.some((id) => state.tweaks.find((t) => t.id === id)?.restart === when);
+    if (needs('pc')) toast('Uruchom komputer ponownie', on ? 'Część zmian zadziała dopiero po restarcie.' : 'Część ustawień wróci dopiero po restarcie.');
+    else if (on && state.session && needs('game')) toast('Uruchom grę ponownie', 'Część zmian gra zobaczy dopiero od następnego startu.');
+    if (r.later?.length) toast('Zadziała po ponownym zalogowaniu', r.later.map((id) => state.tweaks.find((t) => t.id === id)?.title ?? id).join(', '));
+  });
 
   /** One switch in a list. */
   HB.tweakSwitch = (t) => {

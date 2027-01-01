@@ -9,13 +9,13 @@ const net = require('node:net');
 const os = require('node:os');
 const path = require('node:path');
 const { fakeRegistry } = require('./helpers');
-const { createGames, vdf, NOT_A_GAME } = require('../src/main/games');
+const { createGames, vdf, publisherId, appOf, NOT_A_GAME } = require('../src/main/games');
 const catalogs = require('../src/main/catalog');
 const raw = require('../src/catalog/catalog.json');
-const { createNet, pingTimes, blame, sum, gradeOf } = require('../src/main/net');
+const { createNet, pingTimes, blame, sum, sick, gradeOf } = require('../src/main/net');
 const { createClean, programs } = require('../src/main/clean');
 const { createStartup, isOn, mark, exeOf, APPROVED_HKCU } = require('../src/main/startup');
-const { createPowerPlan, HIGH, BALANCED } = require('../src/main/powerplan');
+const { createPowerPlan, HIGH, BALANCED, BEST, ONCE } = require('../src/main/powerplan');
 const { createSession, tasks } = require('../src/main/session');
 const { createGameConfig, change } = require('../src/main/gameconfig');
 const fps = require('../src/main/fpstest');
@@ -77,12 +77,56 @@ test('Steam, Epic i dodane ręcznie: gry znalezione, śmieci pominięte', async 
   assert.deepEqual(vdf('"a" { "b" "c\\\\d" "e" { "f" "1" } }'), { a: { b: 'c\\d', e: { f: '1' } } });
 });
 
+test('EA, Ubisoft, Battle.net i GOG z listy programów Windowsa; Game Pass i Roblox', async () => {
+  const d = tmp();
+  const U = 'HKLM\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall';
+  const entry = (name, publisher, dir, exe) => (exe && put(path.join(dir, exe), 'x'.repeat(400)), { DisplayName: SZ(name), Publisher: SZ(publisher), InstallLocation: SZ(`${dir}${path.sep}`) });
+  const at = (n) => path.join(d, n);
+  fs.mkdirSync(at('EA app'), { recursive: true });
+  const { reg } = fakeRegistry({
+    [`${U}\\{fc26}`]: entry('EA SPORTS FC™ 26', 'Electronic Arts', at('FC 26'), 'FC26.exe'),
+    [`${U}\\{ea}`]: entry('EA app', 'Electronic Arts', at('EA app'), 'EADesktop.exe'),
+    [`${U}\\Uplay Install 13504`]: entry('Anno 1800', 'Ubisoft', at('Anno 1800'), 'Bin/Win64/Anno1800.exe'),
+    [`${U}\\Battle.net`]: entry('Battle.net', 'Blizzard Entertainment', at('Battle.net'), 'Battle.net.exe'),
+    [`${U}\\Overwatch`]: entry('Overwatch', 'Blizzard Entertainment', at('Overwatch'), '_retail_/Overwatch.exe'),
+    [`${U}\\1207658924_is1`]: entry('Wiedźmin 3', 'GOG.com', at('W3'), 'bin/x64/witcher3.exe'),
+    [`${U}\\7-Zip`]: entry('7-Zip', 'Igor Pavlov', at('7-Zip'), '7zFM.exe'),
+    [`${U}\\pusty`]: { DisplayName: SZ('Bez folderu'), Publisher: SZ('Electronic Arts') },
+  });
+  const rb = (folder, age) => {
+    const f = put(path.join(d, 'L', folder, 'RobloxPlayerBeta.exe'), 'x');
+    fs.utimesSync(f, new Date(Date.now() - age), new Date(Date.now() - age));
+    return f;
+  };
+  rb('Roblox/Versions/version-stara', 9e8);
+  const newest = rb('Bloxstrap/Versions/version-nowa', 1e3);
+  const l = await createGames({ reg, catalog: () => catalogs.clean(raw).games, env: { ProgramData: at('PD'), LOCALAPPDATA: at('L'), APPDATA: at('R') } }).find();
+  const by = Object.fromEntries(l.map((g) => [g.name, g]));
+  assert.deepEqual(Object.keys(by).sort(), ['Anno 1800', 'EA SPORTS FC', 'Overwatch 2', 'Roblox', 'Wiedźmin 3']);
+  assert.deepEqual([by['EA SPORTS FC'].from, by['Anno 1800'].start.url, by['Wiedźmin 3'].from], ['ea', 'uplay://launch/13504/0', 'gog']);
+  assert.deepEqual([path.basename(by['Overwatch 2'].start.exe), by['Overwatch 2'].start.args], ['Battle.net.exe', ['--exec=launch Pro']]);
+  assert.equal(by.Roblox.exe, newest);
+  // how Windows names a Store package: the publisher everybody knows
+  assert.equal(publisherId('CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US'), '8wekyb3d8bbwe');
+  assert.equal(appOf('<?xml version="1.0"?><Package><!-- <Identity Name="zly"/> --><Identity Name="Microsoft.624F8B84B80" Version="1.0.0.0" Publisher="CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US"/><Applications><Application Id="Game" Executable="x.exe"/></Applications></Package>'), 'Microsoft.624F8B84B80_8wekyb3d8bbwe!Game');
+  assert.equal(appOf('<Identity Name="a b&amp;calc" Publisher="CN=x"/><Application Id="Game"/>'), null);
+  assert.equal(appOf(''), null);
+});
+
 test('ping Windowsa w kilku językach', () => {
   assert.deepEqual(pingTimes('Badanie 1.1.1.1 z 32 bajtami danych:\r\nOdpowiedź z 1.1.1.1: bajtów=32 czas=12ms TTL=57\r\nUpłynął limit czasu żądania.\r\nOdpowiedź z 1.1.1.1: bajtów=32 czas<1 ms TTL=57\r\n\r\nStatystyka', 3), [12, 0.5, null]);
   assert.deepEqual(pingTimes('Reply from 1.1.1.1: bytes=32 time=9ms TTL=57', 1), [9]);
   assert.deepEqual(pingTimes('Antwort von 1.1.1.1: Bytes=32 Zeit=8ms TTL=57', 1), [8]);
   assert.deepEqual(pingTimes('Odpowiedź z 192.168.1.5: Host docelowy jest nieosiągalny.', 2), [null, null]);
-  assert.deepEqual(sum([10, 14, null, 10]), { ms: 10, jitter: 4, worst: 14, best: 10, loss: 25, sent: 4 });
+  assert.deepEqual(pingTimes('Ответ от 1.1.1.1: число байт=32 время=14мс TTL=57\r\nВідповідь від 1.1.1.1: байтів=32 час<1мс TTL=57', 2), [14, 0.5]);
+  assert.deepEqual(pingTimes('1.1.1.1 \u306b\u3088\u308b\u5fdc\u7b54: \u30d0\u30a4\u30c8\u6570 =32 \u6642\u9593 =7ms TTL=57', 1), [7]);
+  assert.deepEqual(sum([10, 14, null, 10]), { ms: 10, jitter: 4, worst: 14, best: 10, spikes: 0, loss: 25, sent: 4 });
+  // one lost question or one spike in half a minute is nobody's fault; three are
+  const even = Array.from({ length: 30 }, (_, i) => 20 + (i % 2));
+  assert.equal(sick(sum([...even.slice(1), null])), false);
+  assert.equal(sick(sum([...even.slice(1), 70])), false);
+  assert.equal(sick(sum([...even.slice(3), 70, 80, 90])), true);
+  assert.equal(sick(sum([...even.slice(3), null, null, null])), true);
 });
 test('kto jest winny laga', () => {
   const good = (ms) => ({ ms, jitter: 1, worst: ms + 4, best: ms, loss: 0 });
@@ -113,7 +157,7 @@ test('serwery: prawdziwe połączenie, Valve z listy, zły adres nic nie urucham
 test('sprzątanie: tylko swoje foldery, stare pliki, nigdy przez skrót', async () => {
   const d = tmp();
   const L = path.join(d, 'Local');
-  const old = new Date(Date.now() - 3 * 86_400_000);
+  const old = new Date(Date.now() - 9 * 86_400_000);
   const aged = (f, n) => (put(f, 'x'.repeat(n)), fs.utimesSync(f, old, old), f);
   const a = aged(path.join(L, 'Temp', 'stary.tmp'), 100);
   const b = put(path.join(L, 'Temp', 'nowy.tmp'), 'x'.repeat(100));
@@ -121,16 +165,18 @@ test('sprzątanie: tylko swoje foldery, stare pliki, nigdy przez skrót', async 
   fs.symlinkSync(path.join(d, 'Dokumenty'), path.join(L, 'Temp', 'link'), 'junction');
   const dump = put(path.join(L, 'CrashDumps', 'x.dmp'), 'x'.repeat(30));
   const shader = put(path.join(L, 'NVIDIA', 'DXCache', 'a.bin'), 'x'.repeat(10));
-  const c = createClean({ env: { LOCALAPPDATA: L, TEMP: path.join(L, 'Temp') }, now: () => Date.now() });
+  const portable = aged(path.join(L, 'Temp', 'nsk3', 'PresentMon.exe'), 70); // a program that unpacked itself there and still runs
+  const running = async () => [path.join(L, 'Temp', 'nsk3', 'app', 'Gra.exe')];
+  const c = createClean({ env: { LOCALAPPDATA: L, TEMP: path.join(L, 'Temp') }, running, now: () => Date.now() });
   // (a file made just now is „born” now whatever its date says – so the clock is moved instead)
-  const later = createClean({ env: { LOCALAPPDATA: L, TEMP: path.join(L, 'Temp') }, now: () => Date.now() + 2 * 86_400_000 });
-  fs.utimesSync(b, new Date(Date.now() + 1.9 * 86_400_000), new Date(Date.now() + 1.9 * 86_400_000));
+  const later = createClean({ env: { LOCALAPPDATA: L, TEMP: path.join(L, 'Temp') }, running, now: () => Date.now() + 8 * 86_400_000 });
+  fs.utimesSync(b, new Date(Date.now() + 7.9 * 86_400_000), new Date(Date.now() + 7.9 * 86_400_000));
   assert.equal((await c.scan()).find((x) => x.id === 'dumps').bytes, 30);
   const s = Object.fromEntries((await later.scan()).map((x) => [x.id, x]));
   assert.deepEqual([s.temp.bytes, s.temp.count, s.shaders.base], [100, 1, false]);
   const r = await later.run(['temp', 'dumps', '../../zle']);
   assert.deepEqual([r.bytes, r.count, r.held], [130, 2, 0]);
-  assert.deepEqual([a, b, mine, dump, shader].map((f) => fs.existsSync(f)), [false, true, true, false, true]);
+  assert.deepEqual([a, b, mine, dump, shader, portable].map((f) => fs.existsSync(f)), [false, true, true, false, true, true]);
 });
 test('programy w tle: razem, bez systemu i bez gier', () => {
   const p = (name, pathName, mb, ms = 0) => ({ name, path: pathName, mb, ms, text: '' });
@@ -177,20 +223,47 @@ test('plan zasilania: nasz tylko na czas gry, plan gracza zawsze wraca', async (
   const p = powercfg();
   const file = path.join(tmp(), 'p.json');
   let facts = { laptop: false };
-  const make = () => createPowerPlan({ file, run: p.run, facts: () => facts, platform: 'win32' });
+  const { reg, dump } = fakeRegistry();
+  let battery = false;
+  const mode = { now: '00000000-0000-0000-0000-000000000000', asked: 0 };
+  const ps = async (name, input) => {
+    assert.equal(name, 'powermode');
+    const before = mode.now;
+    if (input?.to) [mode.now, mode.asked] = [input.to, mode.asked + 1];
+    return { ok: true, before, now: mode.now };
+  };
+  const make = () => createPowerPlan({ file, run: p.run, ps, reg, facts: () => facts, battery: async () => battery, platform: 'win32' });
   assert.equal((await make().raise()).on, true);
-  assert.deepEqual([p.s.active.slice(0, 4), p.s.list.length, p.s.values], ['1111', 3, 7]);
+  assert.deepEqual([p.s.active.slice(0, 4), p.s.list.length, p.s.values], ['1111', 3, 11]);
+  assert.equal(dump()[ONCE].HammerBoostPlan.data, `powercfg.exe /setactive ${BALANCED}`, 'komputer zgaśnie w trakcie: Windows sam odda plan gracza');
   await make().lower(); // (the app was closed and opened again in the middle)
   assert.equal(p.s.active, BALANCED);
+  assert.deepEqual(dump(), {});
   await make().raise();
   assert.equal(p.s.list.length, 3, 'drugi raz ten sam plan');
   p.s.active = HIGH; // the player picked another one while playing
   await make().lower();
   assert.equal(p.s.active, HIGH);
-  facts = { battery: { discharging: true } };
+  // the plan the player had is gone when the game ends
+  await make().raise();
+  p.run = ((was) => async (f, a) => (a[0] === '/setactive' && a[1] === HIGH ? { code: 1, out: '' } : was(f, a)))(p.run);
+  await make().lower();
+  assert.equal(p.s.active, BALANCED);
+  // a laptop: Windows' own power mode, on mains only
+  facts = { laptop: true };
+  battery = true;
   assert.match((await make().raise()).why, /baterii/);
-  facts = { x3dTwin: true };
-  assert.match((await make().raise()).why, /X3D/);
+  battery = false;
+  assert.equal((await make().raise()).on, true);
+  assert.deepEqual([mode.now, p.s.active], [BEST, BALANCED]);
+  await make().lower();
+  assert.equal(mode.now, '00000000-0000-0000-0000-000000000000');
+  mode.now = BEST;
+  await make().raise();
+  await make().lower();
+  assert.equal(mode.now, BEST, 'kto sam ma najlepszą wydajność, ma ją dalej');
+  facts = { twoHalves: true };
+  assert.match((await make().raise()).why, /Ryzen/);
   await make().remove();
   assert.equal(p.s.list.length, 2);
   const no = createPowerPlan({ file: path.join(tmp(), 'q.json'), run: powercfg({ dup: false }).run, facts: () => ({}), platform: 'win32' });
@@ -203,7 +276,13 @@ test('gra: zauważona, z pierwszeństwem, po niej wszystko wraca', async () => {
   let live = true;
   const ends = [];
   let clock = 1000;
-  const s = createSession({ games: () => [{ id: 'cs2', name: 'CS2', exes: ['cs2.exe'] }, { id: 'minecraft', name: 'Minecraft', exes: ['javaw.exe'] }], settings: () => ({ session: true, power: true, priority: true, closeApps: ['onedrive.exe', 'cs2.exe', 'x"&calc.exe'] }), run: async (f, a) => (ran.push([f, a.join(' ')]), { code: 0, out: list }), power, whois: async () => ({ path: 'C:\\IDE\\javaw.exe', title: 'IntelliJ' }), isAlive: () => live, raisePriority: () => { throw new Error('EACCES'); }, onEnd: (e) => ends.push(e), now: () => (clock += 60_000), every: 1e8, watch: 1e8 });
+  const started = [];
+  let drive = true;
+  const s = createSession({ startExe: (f, a) => started.push([f, a]), settle: 1, games: () => [{ id: 'cs2', name: 'CS2', exes: ['cs2.exe'] }, { id: 'minecraft', name: 'Minecraft', exes: ['javaw.exe'] }], settings: () => ({ session: true, power: true, priority: true, closeApps: ['onedrive.exe', 'cs2.exe', 'x"&calc.exe'] }), run: async (f, a) => {
+    ran.push([f, a.join(' ')]);
+    if (f === 'taskkill.exe') drive = false;
+    return { code: 0, out: `${list}${drive ? '"OneDrive.exe","9","Console","1","9 K"\r\n' : ''}` };
+  }, power, whois: async (pid) => (pid === 9 ? { path: 'C:\\OneDrive\\OneDrive.exe', title: '' } : { path: 'C:\\IDE\\javaw.exe', title: 'IntelliJ' }), isAlive: () => live, raisePriority: () => { throw new Error('EACCES'); }, onEnd: (e) => ends.push(e), now: () => (clock += 60_000), every: 1e8, watch: 1e8 });
   s.start();
   await s.tick();
   assert.equal(s.state().id, 'cs2');
@@ -215,11 +294,52 @@ test('gra: zauważona, z pierwszeństwem, po niej wszystko wraca', async () => {
   await s.tick();
   assert.equal(s.state(), null);
   assert.ok(ends[0].seconds >= 60 && power.downs >= 1);
+  assert.deepEqual(started, [['C:\\OneDrive\\OneDrive.exe', ['/background']]], 'kopia plików wraca po grze');
   list = '"javaw.exe","5","Console","1","9 K"\r\n';
   await s.tick();
   assert.equal(s.state(), null, 'program w Javie to nie Minecraft');
   await s.stop();
   assert.deepEqual(tasks('INFO: brak\r\n"A b.exe","12","x"'), [{ name: 'a b.exe', pid: 12 }]);
+});
+
+test('gra: prawdziwa przed narzędziem ze Steama, serwer w Javie to nie gra, kabel laptopa w trakcie', async () => {
+  let list = '"lossless.exe","3","c"\r\n"java.exe","4","c"\r\n';
+  const line = (n, pid) => `"${n}","${pid}","c"\r\n`;
+  let clock = 0;
+  const asked = [];
+  const ends = [];
+  const titles = { 4: '', 6: 'Minecraft 1.21.4', 8: 'Minecraft server' };
+  const power = { log: [], raise: async () => (power.log.push('up'), { on: true }), lower: async () => (power.log.push('down'), { on: false }) };
+  const s = createSession({ games: () => [{ id: 'steam-x', name: 'Coś', exes: ['lossless.exe'], known: false }, { id: 'cs2', name: 'CS2', exes: ['cs2.exe'], known: true }, { id: 'minecraft', name: 'Minecraft', exes: ['java.exe', 'javaw.exe'], known: true }], settings: () => ({ session: true, power: true, priority: true, closeApps: ['discord.exe'] }), run: async () => ({ code: 0, out: list }), power, whois: async (pid) => (asked.push(pid), { path: 'C:\\.hammer-launcher\\runtime\\java.exe', title: titles[pid] }), isAlive: (pid) => list.includes(`"${pid}"`), raisePriority: () => {}, onEnd: (e) => ends.push(e.id), now: () => clock, every: 1e8, watch: 1e8, settle: 1 });
+  s.start();
+  await s.tick();
+  assert.equal(s.state().id, 'steam-x');
+  list += line('cs2.exe', 5) + line('Discord.exe', 11);
+  await s.tick();
+  assert.equal(s.state().id, 'steam-x', 'lista jest oglądana co pół minuty, nie co chwilę');
+  clock += 31_000;
+  await s.tick();
+  assert.deepEqual([s.state().id, ends], ['cs2', ['steam-x']]);
+  assert.deepEqual(s.state().done.find((d) => d.what === 'close'), { what: 'close', ok: false, text: 'Discord działa dalej w tle' });
+  await s.cable(true);
+  assert.deepEqual([power.log.at(-1), s.state().done.find((d) => d.what === 'power').ok], ['down', false]);
+  await s.cable(false);
+  assert.deepEqual([power.log.at(-1), s.state().done.filter((d) => d.what === 'power').map((d) => d.ok)], ['up', [true]]);
+  // Windows gave the game's number to another program
+  list = line('notepad.exe', 5);
+  clock += 31_000;
+  await s.tick();
+  assert.equal(s.state(), null);
+  // servers at home, then the real Minecraft; PowerShell is not asked about the same one every time
+  list = line('java.exe', 4) + line('java.exe', 8);
+  asked.length = 0;
+  await s.tick();
+  await s.tick();
+  assert.deepEqual([s.state(), asked], [null, [4, 8]]);
+  list += line('javaw.exe', 6);
+  await s.tick();
+  assert.equal(s.state().id, 'minecraft');
+  await s.stop();
 });
 
 test('Fortnite: zmienia tylko linie, które gra już ma, i oddaje plik co do znaku', async () => {
@@ -246,8 +366,12 @@ test('klatki: PresentMon 1.x i 2.x, średnia, najgorszy 1%, co ogranicza', () =>
   assert.equal(v1.frames.length, 1000);
   const j = fps.judge(v1);
   assert.deepEqual([j.avg, j.low1, j.stutters, j.limit], [187, 25, 10, 'gpu']);
-  const v2 = fps.parse(`\uFEFFApplication,SwapChainAddress,FrameTime,GPUBusy\n${rows(200, () => 'g.exe,0x1,10,3')}`);
+  const v2 = fps.parse(`\uFEFFApplication,SwapChainAddress,FrameTime,GPUBusy\n${rows(200, (i) => `g.exe,0x1,${8 + (i % 5)},3`)}`);
   assert.deepEqual([fps.judge(v2).avg, fps.judge(v2).limit], [100, 'cpu']);
+  const with60 = fps.parse(`Application,SwapChainAddress,FrameTime,GPUBusy\n${rows(600, (i) => `g.exe,0x1,${16.67 + (i % 7) / 20},6`)}`);
+  assert.equal(fps.judge(with60).limit, 'cap', 'limit FPS to nie wina procesora');
+  const free = fps.parse(`Application,SwapChainAddress,FrameTime,GPUBusy\n${rows(600, (i) => `g.exe,0x1,${6 + (i % 13) / 2},4`)}`);
+  assert.equal(fps.judge(free).limit, 'cpu');
   assert.equal(fps.judge(fps.parse('')), null);
   assert.equal(fps.judge(fps.parse('a,b\n1,2')), null);
 });

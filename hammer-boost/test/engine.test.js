@@ -27,7 +27,7 @@ function make(start = {}, { facts = FACTS, ps: psStart } = {}) {
   return { ...r, p: p.s, ops, file, asked, engine: createEngine({ file, ops, facts: () => facts, elevate }), journal: () => JSON.parse(fs.readFileSync(file, 'utf8')) };
 }
 const DW = (n) => ({ type: 'REG_DWORD', data: String(n) });
-const SZ = (t) => ({ type: 'REG_SZ', data: t });
+const SZ = (t) => ({ type: 'REG_SZ', data: String(t) });
 
 test('reg.exe: liczby, teksty, spacje w nazwach i polskie litery', () => {
   const m = parse('\r\nHKEY_CURRENT_USER\\X\r\n    A B    REG_DWORD    0xffffffff\r\n    C:\\Gry\\Żółw\\gra.exe    REG_SZ    GpuPreference=2;\r\n    Pusty    REG_SZ    \r\n    Bin    REG_BINARY    0300ab\r\n\r\nHKEY_CURRENT_USER\\X\\Pod\r\n');
@@ -52,13 +52,17 @@ test('każdy tweak: włączenie działa, cofnięcie oddaje dokładnie to, co by�
       (other[op.key] ??= {})[op.name] = op.type === 'REG_DWORD' ? DW(7) : SZ('77');
       (done[op.key] ??= {})[op.name] = { type: op.type, data: op.data };
     }
+    if (op.k === 'bit') {
+      (other[op.key] ??= {})[op.name] = SZ(op.base | 1);
+      (done[op.key] ??= {})[op.name] = SZ(op.base & ~op.clear);
+    }
     if (op.k === 'pair') {
       (other[op.key] ??= {})[op.name] = SZ(`AutoHDREnable=1;${op.field}=0;`);
       (done[op.key] ??= {})[op.name] = SZ(`${op.field}=${op.data};`);
     }
   }
   for (const [name, start] of [['pusty', {}], ['inny', other], ['gotowy', done]]) {
-    for (const t of TWEAKS) {
+    for (const t of TWEAKS.filter((x) => !x.hidden)) {
       const c = make(start);
       const before = c.dump();
       const nic = JSON.stringify(c.p.nic);
@@ -158,18 +162,18 @@ test('pomocnik z prawami administratora robi tylko to, co zna', async () => {
   const r = fakeRegistry();
   const p = fakePs();
   const ran = [];
-  const tools = { ops: createOps({ reg: r.reg, ps: p.ps }), reg: r.reg, ps: async (n, i) => (n === 'dns' ? { dns: i.servers } : p.ps(n, i)), run: async (...a) => (ran.push(a), { code: 0 }), measure: async (x) => x };
+  const tools = { ops: createOps({ reg: r.reg, ps: async (n, i) => (n === 'dns' && !i.guid ? { gone: true } : p.ps(n, i)) }), reg: r.reg, ps: p.ps, run: async (...a) => (ran.push(a), { code: 0 }), measure: async (x) => x };
   const evil = { k: 'reg', key: 'HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run', name: 'zly', type: 'REG_SZ', data: 'x' };
   const out = await doJobs([
     { do: 'on', id: 'mouse' }, { do: 'on', id: '__proto__' }, { do: 'cmd', what: 'format' },
     { do: 'off', id: 'mmcss', ctx: {}, ops: [{ op: evil, before: SZ('C:\\zly.exe') }] },
-    { do: 'dns', index: 3, servers: ['1.1.1.1', '1.1.1.1; calc', '2606:4700:4700::1111'] }, { do: 'dns', index: '3; x', servers: [] },
+    { do: 'on', id: 'dns', ctx: { nic: { guid: '{12345678-90AB-CDEF-1234-567890ABCDEF}' }, dns: ['1.1.1.1', '1.1.1.1; calc', 'x'] } }, { do: 'on', id: 'dns', ctx: { dns: ['1.1.1.1'] } },
     { do: 'startup', where: 'run', name: 'Steam', value: { type: 'REG_SZ', data: 'calc' } }, { do: 'startup', where: 'zle', name: 'x', value: null },
     { do: 'on', id: 'nagle', ctx: { nic: { guid: '{x}\\..\\..\\Run' } } }, { do: 'measure', exe: 'a&b|c.exe' }, { do: 'measure', exe: 'cs2.exe', delay: 999, seconds: 1 },
   ], tools);
   assert.deepEqual(out.map((x) => Boolean(x.error)), [true, true, true, false, false, true, true, true, false, true, false]);
   assert.deepEqual(r.dump(), {});
-  assert.deepEqual(out[4].dns, ['1.1.1.1', '2606:4700:4700::1111']);
+  assert.deepEqual(p.s.dns['{12345678-90AB-CDEF-1234-567890ABCDEF}'].v4, ['1.1.1.1']);
   assert.deepEqual(out[10], { exe: 'cs2.exe', delay: 60, seconds: 5 });
 });
 
@@ -199,4 +203,112 @@ test('zadanie dla pomocnika idzie przez plik z sumą – zmienione po drodze nie
   const no = await createElevate({ dir: d, exe: 'x', ps: async () => ({ cancelled: true }), admin: async () => false })([{ do: 'on', id: 'mmcss' }]);
   assert.equal(no.cancelled, true);
   await assert.rejects(serve([`${FLAG}${__filename}`, `${SUM}${'0'.repeat(64)}`], tools), /nie zgadza/);
+});
+
+/* ── what the review of 1 January found ── */
+const CARD = (guid) => ({ ...FACTS, nic: { ...FACTS.nic, guid } });
+const A = '{AAAAAAAA-90AB-CDEF-1234-567890ABCDEF}';
+const B = '{BBBBBBBB-90AB-CDEF-1234-567890ABCDEF}';
+
+test('dwie karty sieciowe (kabel i Wi-Fi): każda dostaje z powrotem swoje', async () => {
+  const facts = { ...CARD(A) };
+  const key = (g) => `HKLM\\SYSTEM\\CurrentControlSet\\Services\\Tcpip\\Parameters\\Interfaces\\${g}`;
+  const c = make({ [key(A)]: { TcpAckFrequency: DW(2) } }, { facts, ps: { other: { [A]: [{ key: '*EEE', value: '1' }], [B]: [{ key: '*EEE', value: '2' }] } } });
+  const before = c.dump();
+  await c.engine.apply(['nagle', 'nicpower']);
+  Object.assign(facts, CARD(B));
+  await c.engine.apply(['nagle', 'nicpower']);
+  Object.assign(facts, CARD(A));
+  await c.engine.apply(['nagle', 'nicpower']); // back on the cable
+  assert.deepEqual([c.p.other[A][0].value, c.p.other[B][0].value], ['0', '0']);
+  assert.equal(c.engine.history().ours.find((t) => t.id === 'nagle').changes.length, 4);
+  Object.assign(facts, CARD(B));
+  const r = await c.engine.revert(null);
+  assert.deepEqual([r.failed, r.done.sort(), c.engine.history().ours], [[], ['nagle', 'nicpower'], []]);
+  assert.deepEqual(c.dump(), before);
+  assert.deepEqual([c.p.other[A][0].value, c.p.other[B][0].value], ['1', '2']);
+});
+
+test('karta, której już nie ma: cofanie się kończy, a nie prosi w kółko', async () => {
+  const c = make({}, { facts: CARD(A), ps: { other: { [A]: [{ key: '*EEE', value: '1' }] } } });
+  await c.engine.apply(['nicpower']);
+  c.p.gone = [A];
+  const r = await c.engine.revert(null);
+  assert.deepEqual([r.failed, c.engine.history().ours], [[], []]);
+});
+
+test('DNS: wraca dokładnie to, co ktoś miał wpisane, a nie „od routera”', async () => {
+  const g = FACTS.nic.guid;
+  const c = make({}, { ps: { dns: { [g]: { v4: ['192.168.1.5'], v6: ['fd00::5'] } } } });
+  assert.equal((await c.engine.state()).some((t) => t.id === 'dns'), false, 'nie ma go na liście tweaków');
+  await c.engine.apply(['dns'], () => {}, { dns: ['1.1.1.1', '1.0.0.1'] });
+  await c.engine.apply(['dns'], () => {}, { dns: ['8.8.8.8'] });
+  assert.deepEqual(c.p.dns[g].v4, ['8.8.8.8']);
+  assert.equal(c.engine.history().ours[0].changes[0].before, '192.168.1.5');
+  assert.equal((await c.engine.revert(null)).theirs, 0);
+  assert.deepEqual(c.p.dns[g], { v4: ['192.168.1.5'], v6: ['fd00::5'] });
+  await c.engine.apply(['dns'], () => {}, { dns: ['1.1.1.1'] });
+  c.p.dns[g].v4 = ['9.9.9.9']; // changed in Windows since
+  assert.equal((await c.engine.revert(['dns'])).theirs, 1);
+  assert.deepEqual(c.p.dns[g].v4, ['9.9.9.9']);
+});
+
+test('klawisze trwałe: wyłącza sam skrót; kto ich używa, ma je dalej', async () => {
+  const key = 'HKCU\\Control Panel\\Accessibility\\StickyKeys';
+  const c = make({ [key]: { Flags: SZ(511) } });
+  await c.engine.apply(['sticky']);
+  assert.equal(c.dump()[key].Flags.data, '507', 'bit „włączone” zostaje');
+  c.put(key, 'Flags', SZ(507 & ~128)); // something else there was changed meanwhile
+  await c.engine.revert(['sticky']);
+  assert.equal(c.dump()[key].Flags.data, String(511 & ~128));
+});
+
+test('Windows nie odpowiedział: nic nie zapisujemy jako „nie było” i nic nie zmieniamy', async () => {
+  const c = make({ 'HKCU\\System\\GameConfigStore': { GameDVR_Enabled: DW(1) } });
+  c.silence((k) => /GameConfigStore/.test(k));
+  const r = await c.engine.apply(['gamedvr']);
+  assert.match(r.failed[0].why, /nie odpowiedział/);
+  assert.equal(c.dump()['HKCU\\System\\GameConfigStore'].GameDVR_Enabled.data, '1');
+  assert.deepEqual(c.engine.history().ours, []);
+});
+
+test('miejsce, którego gracz nie może czytać: gdy administrator zobaczył, że jest dobrze, nie pytamy w kółko', async () => {
+  const key = TWEAKS.find((t) => t.id === 'p2p').ops({})[0].key;
+  const c = make({ [key]: { DownloadMode: DW(0) } });
+  const blind = fakeRegistry();
+  const engine = createEngine({ file: c.file, ops: createOps({ reg: blind.reg, ps: async () => null }), facts: () => FACTS, elevate: async (jobs) => doJobs(jobs, { ops: c.ops }) });
+  const on = async () => (await engine.state()).find((t) => t.id === 'p2p').on;
+  assert.equal(await on(), false);
+  assert.deepEqual((await engine.apply(['p2p'])).failed, []);
+  assert.equal(await on(), true);
+});
+
+test('pomocnik zablokowany przez antywirusa: reszta działa, a powód jest powiedziany', async () => {
+  const c = make();
+  const engine = createEngine({ file: c.file, ops: c.ops, facts: () => FACTS, elevate: async () => { throw new Error('Odmowa dostępu'); } });
+  const r = await engine.apply(['gamedvr', 'p2p']);
+  assert.deepEqual([r.done, r.failed.map((f) => [f.id, f.why])], [['gamedvr'], [['p2p', 'Odmowa dostępu']]]);
+  assert.equal(engine.history().log.length, 1);
+});
+
+test('komputer zgasł, gdy pomocnik pracował: przy następnym starcie dziennik o tym wie i wszystko da się cofnąć', async () => {
+  const d = path.join(dir(), 'admin');
+  const r = fakeRegistry({ 'HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile': { NetworkThrottlingIndex: DW(10) } });
+  const before = r.dump();
+  const ops = createOps({ reg: r.reg, ps: fakePs().ps });
+  const ps = async (_n, input) => {
+    await serve([...input.args.matchAll(/"([^"]+)"/g)].map((m) => m[1]), { ops: { ...ops, apply: async (op) => (await ops.apply(op), Promise.reject(new Error('koniec'))) } });
+    throw Object.assign(new Error('zgasł'), { code: 'TIMEOUT' });
+  };
+  const file = path.join(path.dirname(d), 'journal.json');
+  const elevate = createElevate({ dir: d, exe: 'x', ps, admin: async () => false });
+  const job = { do: 'on', id: 'throttle', ctx: {} };
+  await elevate([job]);
+  assert.equal(r.dump()[Object.keys(before)[0]].NetworkThrottlingIndex.data, '4294967295');
+  const next = createElevate({ dir: d, exe: 'x', ps, admin: async () => true, direct: (jobs) => doJobs(jobs, { ops }) });
+  const engine = createEngine({ file, ops, facts: () => FACTS, elevate: next, leftovers: next.leftovers });
+  assert.deepEqual(engine.history().ours.map((t) => t.id), ['throttle']);
+  assert.deepEqual(fs.readdirSync(d), []);
+  assert.deepEqual((await engine.revert(null)).failed, []);
+  assert.deepEqual(r.dump(), before);
 });

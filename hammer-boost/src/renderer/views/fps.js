@@ -3,7 +3,7 @@
 /* Test FPS: real frames before and after, and what holds the game back. */
 HB.pages.fps = (root, input) => {
   const { el, state, call, clear, bus, when } = HB;
-  const LIMIT = { gpu: ['Ogranicza Cię karta graficzna', 'Karta pracuje na pełnych obrotach. Pomogą niższe cienie i efekty albo DLSS / FSR. Szybszy procesor nic tu nie da.'], cpu: ['Ogranicza Cię procesor', 'Karta czeka na procesor. Pomoże XMP / EXPO, zamknięcie programów w tle i mniejszy zasięg widzenia. Niższa rozdzielczość nic nie da.'], both: ['Procesor i karta pracują po równo', 'Komputer jest dobrze dobrany do tej gry.'] };
+  const LIMIT = { cap: ['Trzyma Cię limit FPS', 'Gra albo sterownik nie pozwala na więcej klatek (limit lub V-Sync). Do porównania wyłącz go na czas testu, a do grania włącz z powrotem: równe FPS to zaleta.'], gpu: ['Ogranicza Cię karta graficzna', 'Karta pracuje na pełnych obrotach. Pomogą niższe cienie i efekty albo DLSS / FSR. Szybszy procesor nic tu nie da.'], cpu: ['Ogranicza Cię procesor', 'Karta czeka na procesor. Pomoże XMP / EXPO, zamknięcie programów w tle i mniejszy zasięg widzenia. Niższa rozdzielczość nic nie da.'], both: ['Procesor i karta pracują po równo', 'Komputer jest dobrze dobrany do tej gry.'] };
   let label = 'before';
   const games = () => state.games.filter((g) => g.exes.length);
   const pick = el('select.field', { 'aria-label': 'Gra' });
