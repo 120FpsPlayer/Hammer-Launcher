@@ -1162,4 +1162,7 @@ others' emotes away – `mock16/quiet` keeps it silent. A bot that died stays de
 playerdata is deleted (`foe()`), and its clothes come some seconds after it joins (`rival()`); whoever died at the end of a session gets up in `quiet`.
 A replay is taken with `replay from <seconds before the blow>`; a session that is stopped leaves its grabbing ffmpeg behind (`pkill -f x11grab`).
 `./make24.sh <n> "<title>"` = pictures, cover and film in one go; `render.js --draft` shows a story with the rough 3D pictures. On a tall phone only
-x 100 – 980 is seen and the buttons begin at y 800: the end card's address stands above them.
+x 100 – 980 is seen and the buttons begin at y 800: the end card's address stands above them. Words below y 1230 lie under TikTok's caption: what is said stands at the top in
+close-ups (never over the mouth) and at y 1130 else. Covers of the stories are single pictures in full size without the blur of movement
+(`shots24.py <shot> --scale=1 --spp=48 --from=N --to=N --still`, kept in `work/story/covers/<shot>.jpg`, `poster()` in kit24.js). Measure the true
+peak after the AAC encoder, not before it (#28 grew by 2 dB).

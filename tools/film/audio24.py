@@ -200,4 +200,4 @@ def t29():
     E = T['end']; s.hit(E, 1.); anthem(s, E, 1, 1., last=10); s.P(anvil(1.5), E + 12, .5); s.P(pop(88), E + 28, .6); return s.done()
 
 if __name__ == '__main__':
-    for n in sys.argv[1:]: out = f'{F}/work/audio/track{n}.wav'; os.makedirs(os.path.dirname(out), exist_ok=True); y = master(globals()[f't{n}'](), ceiling_db=-2.4); write_wav(out, y); print(f'{out}: {len(y) / SR:.3f} s', flush=True)
+    for n in sys.argv[1:]: out = f'{F}/work/audio/track{n}.wav'; os.makedirs(os.path.dirname(out), exist_ok=True); y = master(globals()[f't{n}'](), ceiling_db={'28': -4.4, '29': -3.6}.get(n, -2.4)); write_wav(out, y); print(f'{out}: {len(y) / SR:.3f} s', flush=True)

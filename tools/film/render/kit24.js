@@ -18,7 +18,9 @@ const GAME = 'contrast(1.07) saturate(1.2)';
 export const game = async (ctx, clip, i, o = {}) => put(ctx, await pic(clip, i), { y0: 34, cut: 110, look: GAME, ...o });
 /** A shot of the 3D room or world: n = its picture, 30 a second, from 1. */
 const rough = async (name, n) => { for (let k = 1 + 6 * Math.floor((Math.max(1, n) - 1) / 6); k > 0; k -= 6) { const im = await E.img(`/work/story/draft/${name}/${pad4(k)}.jpg`).catch(() => null); if (im) return im; } return null; };
-export const shot = async (ctx, name, n, o = {}) => put(ctx, window.DRAFT ? await rough(name, n) : await pic(`3d-${name}`, n - 1), { look: 'contrast(1.06) saturate(1.2) brightness(.92)', ...o });
+export const shot = async (ctx, name, n, o = {}) => put(ctx, window.DRAFT ? await rough(name, n) : await pic(`3d-${name}`, n - 1), { look: 'contrast(1.05) saturate(1.22) brightness(.89)', ...o });
+/** The picture of a cover: the same moment in full size and without the blur of movement (work/story/covers), else the film's own. */
+export const poster = async (ctx, name, n, o = {}) => { const im = await E.img(`/work/story/covers/${name}.jpg`).catch(() => null); return im ? put(ctx, im, { look: 'contrast(1.03) saturate(1.22) brightness(.87)', ...o }) : shot(ctx, name, n, o); };
 export const back = (t, s = 1.7) => 1 + (s + 1) * (t - 1) ** 3 + s * (t - 1) ** 2;
 export function solid(ctx) { ctx.save(); ctx.filter = 'saturate(1.75) contrast(1.12) brightness(.97) drop-shadow(0 18px 26px rgba(0,0,0,.65))'; E.draw3d(ctx); ctx.restore(); }
 export function shade(ctx, top = 0.6, bottom = 0.6, h1 = 700, h2 = 800, tint = '14,7,3') {
@@ -36,8 +38,8 @@ export function pill(ctx, str, x, y, size = 36, a = 1, { bg = 'rgba(20,10,4,.84)
 }
 export const FREE = { bg: 'rgba(12,40,18,.88)', fill: '#a9ffbb', line: '#6fe08a' };
 /** A name (one or two lines) and, when it is a thing of the Szafa, an honest tag under it. */
-export function title(ctx, a, b, f, f0, f1, { y = 380, size = 140, size2 = null, fill = F_GOLD, fill2 = F_WHITE, tag = null, tagLook, sub = null, glow } = {}) {
-  if (f < f0 || f >= f1) return; forged(ctx, a, y, f, f0, { size, out: f1, fill, glow }); let y1 = y; if (b) { y1 = y + (size2 ?? size) * 0.98; forged(ctx, b, y1, f, f0 + 7, { size: size2 ?? size * 0.94, out: f1, fill: fill2, glow }); }
+export function title(ctx, a, b, f, f0, f1, { y = 380, size = 140, size2 = null, fill = F_GOLD, fill2 = F_WHITE, tag = null, tagLook, sub = null, glow, max, x } = {}) {
+  if (f < f0 || f >= f1) return; forged(ctx, a, y, f, f0, { size, out: f1, fill, glow, max, x }); let y1 = y; if (b) { y1 = y + (size2 ?? size) * 0.98; forged(ctx, b, y1, f, f0 + 7, { size: size2 ?? size * 0.94, out: f1, fill: fill2, glow, max, x }); }
   const k = (d) => ease.outCubic(prog(f, f0 + d, f0 + d + 9)) * (1 - prog(f, f1 - 5, f1)); if (sub) { y1 += 74; E.type(ctx, sub, W / 2, y1, { size: 48, weight: 800, maxWidth: 760, alpha: k(8), lineWidth: 11 }); } if (tag) pill(ctx, tag, W / 2, y1 + 78, 36, k(11), tagLook);
 }
 /** What is said: a few words at a time, the word at work in gold. VOICE = { id: frame }, WORDS = { id: text }, WHO = { id: colours }. */
@@ -49,7 +51,7 @@ export function captions(ctx, f, { VOICE, WORDS, MOUTH, y = () => 1172, WHO = {}
     let cur = 0; at.forEach((a, i) => { if (f >= a) cur = i; });
     const groups = []; let g = []; words.forEach((x, i) => { g.push(i); const n = g.reduce((a, j) => a + words[j].length, 0); if (/[!?…]$/.test(x) || n > 13 || (words[i + 1] && n + words[i + 1].length > 17)) { groups.push(g); g = []; } }); if (g.length) groups.push(g);
     const G = groups.find((x) => x.includes(cur)), t0 = at[G[0]], pop = f < t0 + 7 ? back(prog(f, t0 - 1, t0 + 7), 2.2) : 1, out = 1 - prog(f, f0 + len + 4, f0 + len + 10), hot = WHO[k] ?? F_GOLD;
-    ctx.save(); ctx.globalAlpha = out; ctx.translate(W / 2, y(f, k)); ctx.scale(pop, pop); ctx.font = `900 ${size}px Montserrat`; ctx.textBaseline = 'alphabetic'; ctx.lineJoin = 'round'; const gap = 26, ws = G.map((i) => ctx.measureText(words[i].toUpperCase()).width), tw = ws.reduce((a, b) => a + b, 0) + gap * (G.length - 1); if (tw > 790) ctx.scale(790 / tw, 790 / tw); let x = -tw / 2;
+    ctx.save(); ctx.globalAlpha = out; ctx.translate(y(f, k) > 760 ? 505 : W / 2, y(f, k)); ctx.scale(pop, pop); ctx.font = `900 ${size}px Montserrat`; ctx.textBaseline = 'alphabetic'; ctx.lineJoin = 'round'; const gap = 26, ws = G.map((i) => ctx.measureText(words[i].toUpperCase()).width), tw = ws.reduce((a, b) => a + b, 0) + gap * (G.length - 1); const mw = y(f, k) > 760 ? 655 : 790; if (tw > mw) ctx.scale(mw / tw, mw / tw); let x = -tw / 2;
     G.forEach((i, n) => { const word = words[i].toUpperCase(), on = i === cur, k2 = on ? 1 + 0.07 * hit(f, at[i], 4) : 1; ctx.save(); ctx.translate(x + ws[n] / 2, 0); ctx.scale(k2, k2); ctx.textAlign = 'center'; ctx.lineWidth = 24; ctx.strokeStyle = 'rgba(0,0,0,.9)'; ctx.strokeText(word, 0, 0); const gr = ctx.createLinearGradient(0, -size * 0.72, 0, 4); const c = on ? hot : ['#ffffff', '#fff6ee']; c.forEach((q, j) => gr.addColorStop(j / Math.max(1, c.length - 1), q)); ctx.fillStyle = gr; ctx.fillText(word, 0, 0); ctx.restore(); x += ws[n] + gap; });
     ctx.restore();
   }
