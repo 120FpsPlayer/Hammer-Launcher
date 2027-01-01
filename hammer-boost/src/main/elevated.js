@@ -14,7 +14,7 @@ const path = require('node:path');
 const { createHash, randomBytes } = require('node:crypto');
 const { byId, GUID, EXE } = require('./tweaks');
 const { turnOn, turnOff, idOf } = require('./engine');
-const { addresses } = require('./ops');
+const { addresses, scan } = require('./ops');
 
 const FLAG = '--hb-admin=';
 const SUM = '--hb-sum=';
@@ -42,6 +42,7 @@ function cleanOps(tweak, ctx, list) {
     const op = own.find((o) => x?.op && idOf(o) === idOf(x.op));
     if (!op) return null;
     if (op.k === 'dns') return { op, before: { v4: addresses(x.before?.v4), v6: addresses(x.before?.v6) } };
+    if (op.k === 'defender') return { op, before: scan(x.before) };
     if (op.k !== 'reg') return { op, before: Array.isArray(x.before) ? x.before : null };
     const before = cleanValue(x.before);
     return before === undefined ? null : { op, before };

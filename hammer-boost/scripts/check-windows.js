@@ -75,6 +75,16 @@ const part = async (name, fn) => {
     ok('Windows odpowiada na pytanie o HAGS', Array.isArray([raw.hags ?? []].flat()));
   });
 
+  await part('co hamuje grę: liczniki Windowsa', async () => {
+    const { brakes } = require('../src/main/brakes');
+    const w = await sys.ps('watch', { seconds: 9, exe: 'cs2.exe' }, { timeout: 60_000 });
+    const l = [w?.list ?? []].flat();
+    console.log('  ', JSON.stringify(l.at(-1)));
+    ok('spojrzeń', l.length >= 2, String(l.length));
+    ok('procesor, pamięć i inne programy', l.length > 0 && l.every((s) => s.cpu?.busy >= 0 && s.freeMb > 0 && typeof s.othersAll === 'number'));
+    console.log('  ', JSON.stringify(brakes(l)));
+  });
+
   await part('dostęp: komputer rozpoznany, darmowe dni ruszają też bez strony', async () => {
     const id = (await reg.get('HKLM\\SOFTWARE\\Microsoft\\Cryptography', 'MachineGuid'))?.data;
     ok('identyfikator Windowsa', /^[0-9a-f-]{36}$/i.test(id ?? ''));

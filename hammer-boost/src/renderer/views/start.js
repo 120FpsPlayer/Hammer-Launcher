@@ -17,9 +17,9 @@ HB.pages.start = (root) => {
     if (busy || state.session) return;
     try {
       await HB.boost((s) => {
-        busy = { ...s, title: state.tweaks.find((t) => t.id === s.id)?.title };
+        busy = { ...s, title: s.title ?? state.tweaks.find((t) => t.id === s.id)?.title };
         draw();
-      });
+      }, favourite());
     } catch (err) {
       HB.oops(err);
     }
@@ -45,6 +45,8 @@ HB.pages.start = (root) => {
     if (state.failed) return [el('span.overline', 'Twój komputer'), el('h1', 'Nie udało się go sprawdzić'), el('p', state.failed), el('div.acts', HB.button('.hot', 'Spróbuj ponownie', () => HB.look()))];
     if (!state.known || !state.tweaks) return [el('span.overline', 'Chwila'), el('h1', 'Sprawdzam Twój komputer'), el('p', 'Procesor, kartę, pamięć, monitor, internet i gry.')];
     if (todo) return [el('span.overline', 'Twój komputer'), el('h1', el('em', String(todo)), ` ${HB.forms(todo, 'ustawienie czeka', 'ustawienia czekają', 'ustawień czeka')} na włączenie`), el('p', 'Najpierw zobaczysz listę, a każdą zmianę możesz cofnąć.')];
+    const g = favourite();
+    if (HB.gfxTodo(g)) return [el('span.overline', 'Został jeden krok'), el('h1', 'Grafika w ', el('em', g.name)), el('p', 'Windows jest gotowy. Teraz najwięcej FPS zyskasz w ustawieniach samej gry.'), el('div.acts', HB.button('.hot', 'Ustaw grafikę', boost))];
     return [el('span.overline', 'Twój komputer'), el('h1', 'Gotowy do gry'), el('p', 'Wszystko, co mu pomaga, jest włączone.')];
   }
   const row = (k, v, low = false) => v && el(`div${low ? '.low' : ''}`, el('dt', k), el('dd', { title: v }, v));
@@ -58,7 +60,7 @@ HB.pages.start = (root) => {
       el('section.panel.specs', el('h2', f.laptop ? 'Twój laptop' : 'Twój komputer'), el('dl', row('Karta', f.gpu?.name), row('Procesor', f.cpu?.name),
         row('Pamięć', f.ramGb ? `${f.ramGb} GB${f.ram?.now ? ` · ${f.ram.now} MHz` : ''}` : null), row('Monitor', main ? `${main.w}×${main.h} · ${main.hz} Hz` : null),
         row('Internet', n ? `${{ wifi: 'Wi-Fi', cable: 'Kabel', other: 'Połączony' }[n.kind]}${n.mbps && n.kind !== 'other' ? ` · ${num(n.mbps)} Mb/s` : ''}` : 'Brak', true), row('System', f.os?.name, true))),
-      list.length > 0 && el('section.panel.finds', el('header', el('h2', 'Co go trzyma'), el('span.tag.warn', String(list.length))), el('ul', list.map((x) => el(`li.find.soft${x.level === 'big' ? '.big' : ''}`, el('b', x.title), el('p', x.text), HB.fixButton(x))))),
+      list.length > 0 && el('section.panel.finds', el('header', el('h2', 'Co go trzyma'), el('span.tag.warn', String(list.length))), el('ul', list.map((x) => el(`li.find.soft${x.level === 'big' ? '.big' : ''}`, el('b', x.title), HB.proof(x.proof), el('p', x.text), el('div.acts', HB.fixButton(x), HB.doneButton(x)))))),
     ];
   }
   function chooser(e) {
@@ -94,7 +96,7 @@ HB.pages.start = (root) => {
     if (ul) ul.scrollTop = list;
     HB.stage.show('start', Boolean(busy || state.session));
   }
-  const offs = ['facts', 'tweaks', 'games', 'session', 'played'].map((n) => bus.on(n, draw));
+  const offs = ['facts', 'tweaks', 'games', 'session', 'played', 'gfx'].map((n) => bus.on(n, draw));
   draw();
   return () => offs.forEach((f) => f());
 };

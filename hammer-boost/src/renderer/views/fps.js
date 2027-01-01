@@ -56,6 +56,9 @@ HB.pages.fps = (root, input) => {
     const lim = LIMIT[newest.limit];
     clear(out, a && b && el('section.panel.gapped', el('h2', newest.name), el('div.vs', el('div', el('div.huge', String(a.avg), el('small', 'FPS')), el('p', `Przed. Najgorsze chwile: ${a.low1} FPS`)), el(`div.plus${plus < 0 ? '.down' : ''}`, `${plus > 0 ? '+' : ''}${plus}%`), el('div', el('div.huge', String(b.avg), el('small', 'FPS')), el('p', `Po. Najgorsze chwile: ${b.low1} FPS`))), Math.abs(plus) < 4 && el('div.verdict', el('p', 'Różnica do 3% to zwykły rozrzut między meczami. Ten komputer był już dobrze ustawiony.'))),
       lim && el('div.verdict.bare.gapped', el('b', lim[0]), el('p', lim[1])),
+      newest.load && el('section.panel.gapped.seen', el('h2', newest.brakes.length ? 'Co hamowało grę w tym pomiarze' : 'Nic nie hamowało gry w tym pomiarze'),
+        el('ul.loads', [['Karta', newest.load.gpuTemp, '°C'], ['Zajęta karta', newest.load.gpuBusy, '%'], ['Pamięć karty', newest.load.vram, '%'], ['Procesor', newest.load.cpuBusy, '%'], ['Inne programy', newest.load.others, '%']].filter(([, v]) => v !== null && v !== undefined).map(([k, v, u]) => el('li', el('small', k), el('b', `${v}${u}`)))),
+        newest.brakes.length > 0 && el('ul.brakes', newest.brakes.map((x) => el(`li.find.soft${x.level === 'big' ? '.big' : ''}`, el('b', x.title), el('p', x.text), el('div.acts', HB.fixButton(x)))))),
       el('section.tests.gapped', list.map((t) => {
         const c = el('canvas');
         line(c, t);

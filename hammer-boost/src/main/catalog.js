@@ -34,7 +34,6 @@ function cleanGame(g) {
     battlenet: /^\w{1,12}$/.test(g.battlenet ?? '') ? g.battlenet : undefined,
     start: /^(battlenet|uplay|origin2|link2ea|steam|com\.epicgames\.launcher):\/\/[\w/.?=&%:-]{1,120}$/.test(g.start?.url ?? '') ? { url: g.start.url } : undefined,
     kind: text(g.kind, 20), net: ['udp', 'tcp', 'none'].includes(g.net) ? g.net : 'udp',
-    config: g.config === 'fortnite' ? 'fortnite' : undefined,
     launch: /^[\w +\-.]{1,120}$/.test(g.launch ?? '') ? g.launch : undefined,
     hammer: g.hammer === true || undefined,
     servers: list(g.servers, 12).map(cleanServer).filter(Boolean),

@@ -50,6 +50,11 @@ screen('BOOST: lista, odznaczenie jednego, włączenie, gotowe', undefined, asyn
   await page.waitForFunction(() => window.HB.todo().length === 1);
   const [asked] = await calls(page, 'apply');
   assert.equal(asked.ids.length, n - 1);
+  // the graphics of the game one plays went along, and the summary says what happened and what only hands can do
+  assert.deepEqual(await calls(page, 'configApply'), [{ game: 'fortnite', preset: 'sharp', scale: null }]);
+  await page.waitForSelector('.doneList');
+  assert.match(await text(page, '.sheet'), /Grafika w Fortnite: Ostro i płynnie[\s\S]*ustawie[\s\S]*W każdej grze, samo[\s\S]*musisz zrobić to sam/);
+  await page.click('.sheet .foot .hot');
   await page.waitForFunction(() => /1\s+ustawienie czeka/.test(document.querySelector('.say h1').innerText));
   await page.click('.dock .go:not(:disabled)');
   await page.keyboard.press('Escape');

@@ -229,6 +229,7 @@ function describe(list, entries = null) {
     if (op.k === 'dns') return { where: 'Karta sieciowa', name: 'DNS', to: op.servers.join(', '), ...(entries ? { before: entries.find((e) => e.op === op)?.before?.v4?.join(', ') || 'od routera' } : {}) };
     if (op.k === 'reg') return { where: op.key, name: op.name, to: op.data, ...(entries ? { before } : {}) };
     if (op.k === 'pair') return { where: op.key, name: `${op.name} → ${op.field}`, to: op.data, ...(entries ? { before } : {}) };
+    if (op.k === 'defender') return { where: 'Microsoft Defender', name: 'zaplanowane skanowanie', to: `do ${op.want.load}% procesora, niski priorytet`, ...(entries ? { before: `do ${entries.find((e) => e.op === op)?.before?.load ?? 50}%` } : {}) };
     if (op.k === 'nic') return { where: 'Karta sieciowa', name: 'Oszczędzanie energii', to: 'wyłączone' };
     return { where: 'Zasady QoS Windowsa', name: (op.exes ?? []).join(', ') || 'gry', to: 'DSCP 46' };
   });

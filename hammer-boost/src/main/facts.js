@@ -5,6 +5,7 @@
  * tests give it computers. A finding: { id, level: 'big' | 'mid' | 'info' | 'good', icon, title, text, fix?: { label, do, … }, steps?: [] }.
  */
 
+const PROOF = require('../catalog/proof');
 const INTEGRATED = /Intel.*(U?HD|Iris|Graphics(?!.*Arc\s*[AB]\d)|Arc\(TM\) Graphics)|Radeon(\(TM\))?\s*(Graphics|Vega\s*\d+|\d{3}M)|Vega \d+ (Mobile )?Graphics/i;
 const DEDICATED = /NVIDIA|GeForce|Quadro|RTX|GTX|Radeon(\(TM\))?\s*(RX|R[79]|HD|Pro)|Arc(\(TM\))?\s*[AB]\d/i;
 const isIntegrated = (n) => INTEGRATED.test(n) && !/Radeon(\(TM\))?\s*RX (?!Vega \d+ ?(M|Graphics))|Arc(\(TM\))?\s*[AB]\d/i.test(n);
@@ -69,6 +70,8 @@ function factsOf(probe, { gameExes = [], games = [], nicList = [] } = {}) {
     hagsCard: hags.length ? hags.some((g) => g.can) : cards.some((g) => HAGS.test(g.name)),
     hagsOn: hags.some((g) => g.can && g.on),
     recording: p.recording === true,
+    running: many(p.running).map((n) => String(n).toLowerCase()),
+    defender: p.defender ?? null,
     bar1: p.bar1 ?? null,
     frameGenCard: cards.some((g) => FRAMEGEN.test(g.name)),
     screens: many(p.screens).map((s) => ({ ...s, all: many(s.all) })),
@@ -87,10 +90,22 @@ const gpuName = (n) => String(n ?? '').replace(/\((R|TM)\)/gi, '').replace(/^NVI
 
 const DRIVERS = { nvidia: 'https://www.nvidia.com/pl-pl/drivers/', amd: 'https://www.amd.com/en/support/download/drivers.html', intel: 'https://www.intel.com/content/www/us/en/support/detect.html' };
 
-/** now: ms. */
-function judge(f, now = Date.now()) {
+/** Who made the laptop → how its own „performance” mode is switched on. */
+const MODES = [
+  [/lenovo/i, ['Naciśnij Fn + Q, aż dioda przycisku zasilania zrobi się czerwona (to tryb „Wydajność”).', 'Albo otwórz Lenovo Vantage / Legion Space → Tryb termiczny → „Wydajność”.']],
+  [/asus/i, ['Naciśnij Fn + F5 (albo klawisz z wiatrakiem), aż pokaże się „Turbo” lub „Performance”.', 'Albo otwórz Armoury Crate → Tryb pracy → „Turbo”.']],
+  [/micro-?star|msi/i, ['Otwórz MSI Center → User Scenario.', 'Wybierz „Extreme Performance”.']],
+  [/acer/i, ['Otwórz NitroSense albo PredatorSense (klawisz N lub logo Predatora).', 'Wybierz „Performance” albo „Turbo”.']],
+  [/hp|hewlett/i, ['Otwórz OMEN Gaming Hub → Sterowanie wydajnością.', 'Wybierz „Wydajność”.']],
+  [/dell|alienware/i, ['Otwórz Alienware Command Center → Termika.', 'Wybierz „Wydajność” albo „Overdrive”. W laptopach G Series to klawisz F9 (G-Mode).']],
+  [/gigabyte|aorus/i, ['Otwórz Gigabyte Control Center.', 'Wybierz tryb „Gaming” albo „Turbo”.']],
+  [/./, ['Otwórz program producenta laptopa.', 'Znajdź tryb pracy (zasilanie, termika albo wentylatory) i wybierz „Wydajność”.']],
+];
+
+/** now: ms. checked: what the player has looked after himself (a computer cannot see everything). Every entry may carry a proof: who measured it. */
+function judge(f, { now = Date.now(), checked = [] } = {}) {
   const out = [];
-  const add = (id, level, icon, title, text, more = {}) => out.push({ id, level, icon, title, text, ...more });
+  const add = (id, level, icon, title, text, more = {}) => (more.manual && checked.includes(id)) || out.push({ id, level, icon, title, text, proof: PROOF[more.proof ?? id] ?? null, ...more });
   const main = f.screens?.find((s) => s.main) ?? f.screens?.[0];
 
   if (main && main.maxHz - main.hz > 5) {
@@ -112,6 +127,9 @@ function judge(f, now = Date.now()) {
   if (f.laptop && f.dedicated?.length && main && isIntegrated(main.card)) add('mux', 'info', 'monitor', 'Obraz idzie przez słabszą kartę', `Gry liczy ${gpuName(f.dedicated[0])}, ale obraz przechodzi jeszcze przez kartę w procesorze i trochę na tym traci.`, { steps: ['W aplikacji producenta laptopa (np. Armoury Crate, Lenovo Vantage, MSI Center) poszukaj „Tryb GPU”, „MUX” albo „dGPU”.', 'Wybierz samą mocną kartę i uruchom laptopa ponownie.', 'Masz zewnętrzny monitor? Spróbuj innego gniazda: jedno z nich zwykle idzie prosto z mocnej karty.', 'Na baterii wróć do trybu automatycznego, bo inaczej szybko się rozładuje.'] });
   if (f.ramGb && f.ramGb <= 8.5) add('ram', 'mid', 'ram', `${f.ramGb} GB pamięci to mało na nowe gry`, 'Zamykaj przeglądarkę przed graniem. W „Porządkach” zobaczysz, co zajmuje najwięcej.', { fix: { label: 'Pokaż programy', do: 'go', page: 'clean' } });
   if (f.autotuning && !/normal/i.test(f.autotuning)) add('autotuning', 'big', 'net', 'Jakiś „tweaker” przydusił Ci internet', `Skalowanie okna TCP jest ustawione na „${f.autotuning}”. Pobieranie bywa przez to kilka razy wolniejsze.`, { fix: { label: 'Napraw', do: 'autotuning' } });
+  if (f.laptop && f.dedicated?.length) add('laptopmode', 'big', 'rocket', 'Sprawdź tryb „Wydajność” w laptopie', 'Każdy laptop do gier ma własny przełącznik mocy i Windows go nie widzi. To zwykle największy zysk, jaki można tu dostać. Graj na ładowarce.', { manual: true, steps: MODES.find(([re]) => re.test(f.pc?.maker ?? '') || re.source === '.')[1] });
+  if (f.running?.includes('nvidia overlay.exe')) add('nvfilters', 'mid', 'gpu', 'Nakładka NVIDIA App działa', 'Jej filtry gier potrafią zabierać FPS, nawet gdy ich nie używasz. Nagrywanie zostanie.', { manual: true, steps: ['Otwórz NVIDIA App → Ustawienia → Funkcje.', 'Przy „Nakładka NVIDIA” wyłącz „Filtry gier i tryb fotograficzny”.', 'Uruchom ponownie grę.'] });
+  if (/\barc\b/i.test(f.gpu?.name ?? '') && f.dedicated?.length) add('arcbar', 'big', 'gpu', 'Karta Arc potrzebuje Resizable BAR', 'Sprawdź, czy jest włączony. Bez niego ta karta traci bardzo dużo FPS.', { manual: true, steps: ['Otwórz Intel Graphics Software → System i znajdź „Resizable BAR”.', 'Jeśli jest wyłączony: wejdź do BIOS-u (Del albo F2).', 'Włącz „Above 4G Decoding” i „Re-Size BAR Support”, a CSM wyłącz. Zapisz i wyjdź.'] });
   if (f.pagefile === false) add('pagefile', 'mid', 'ram', 'Plik stronicowania jest wyłączony', 'Gry potrafią się przez to zamykać bez słowa, nawet przy dużej ilości RAM-u. Ustaw „Automatycznie”.', { fix: { label: 'Otwórz ustawienia', do: 'open', what: 'perf' } });
   for (const d of f.disks ?? []) {
     const games = f.gameDrives?.includes(d.letter);
@@ -123,7 +141,7 @@ function judge(f, now = Date.now()) {
   const days = f.gpu?.date ? Math.floor((now - Date.parse(f.gpu.date)) / 86_400_000) : 0;
   if (days > 240 && f.gpu.maker) add('driver', 'mid', 'gpu', `Sterownik karty ma ${Math.floor(days / 30)} mies.`, `${f.gpu.name}: nowe gry dostają poprawki w nowych sterownikach.`, { fix: { label: 'Strona ze sterownikiem', do: 'link', url: DRIVERS[f.gpu.maker] } });
   if (f.os?.upHours > 24 * 7) add('uptime', 'info', 'power', `Windows działa bez przerwy od ${Math.floor(f.os.upHours / 24)} dni`, 'Uruchom go ponownie. „Zamknij” tego nie robi, bo Windows tylko usypia.');
-  if (f.hvci) add('hvci', 'info', 'shield', 'Integralność pamięci jest włączona', 'Potrafi zabrać kilka procent FPS, ale chroni komputer, a część anti-cheatów jej wymaga. Nie ruszamy jej za Ciebie.', { fix: { label: 'Pokaż w Windowsie', do: 'open', what: 'coreisolation' } });
+  if (f.hvci) add('hvci', 'info', 'shield', 'Integralność pamięci jest włączona', 'Zabiera zwykle kilka procent FPS, ale chroni komputer. FACEIT, Valorant i Battlefield 6 coraz częściej jej wymagają, więc decyzja jest Twoja.', { fix: { label: 'Pokaż w Windowsie', do: 'open', what: 'coreisolation' } });
   const rank = { big: 0, mid: 1, info: 2 };
   return out.sort((a, b) => rank[a.level] - rank[b.level]);
 }

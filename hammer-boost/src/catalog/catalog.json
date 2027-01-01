@@ -14,7 +14,6 @@
    "epic": "Fortnite",
    "kind": "shooter",
    "net": "udp",
-   "config": "fortnite",
    "servers": [
     {
      "id": "eu",
@@ -1546,7 +1545,32 @@
   {
    "id": "priosep",
    "title": "Win32PrioritySeparation = 26",
-   "text": "Na zwykłym Windowsie to prawie dokładnie to samo, co ustawienie domyślne."
+   "text": "Na zwykłym Windowsie to dokładnie to samo, co ustawienie domyślne."
+  },
+  {
+   "id": "mmcss",
+   "title": "„GPU Priority 8” i SystemResponsiveness 0",
+   "text": "Microsoft sam pisze, że „GPU Priority” nie jest używane, a zero działa tak jak domyślne 20. To najczęściej kopiowany tweak, który nic nie robi."
+  },
+  {
+   "id": "msi",
+   "title": "Tryb MSI i przypinanie przerwań",
+   "text": "Windows od lat sam włącza MSI tam, gdzie się da. Nikt nie pokazał pomiaru z zyskiem, za to źle ustawione potrafi zatrzymać start komputera."
+  },
+  {
+   "id": "nvinspector",
+   "title": "NVIDIA Profile Inspector i tajne opcje",
+   "text": "Zmierzone różnice to około 2 FPS, a „maksymalna wydajność” dla wszystkiego grzeje kartę także na pulpicie. THE FINALS zakazuje używania tego programu."
+  },
+  {
+   "id": "sysmain",
+   "title": "Wyłączanie SysMain i indeksowania",
+   "text": "LTT Labs sprawdziło skrypty wyłączające dziesiątki usług: najwyżej 2 FPS w jedną albo drugą stronę. Programy za to otwierają się wolniej."
+  },
+  {
+   "id": "memcomp",
+   "title": "Wyłączanie kompresji pamięci",
+   "text": "W teście na laptopie dane 35 razy częściej lądowały potem na dysku. Gra wtedy przycina, zamiast przyspieszyć."
   },
   {
    "id": "timer",

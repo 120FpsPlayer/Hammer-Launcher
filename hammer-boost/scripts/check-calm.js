@@ -30,21 +30,27 @@ const say = (f) => {
   const game = spawn(copy('gra.exe'), ['-e', GAME], { stdio: ['ignore', 'inherit', 'inherit', 'ipc'] });
   await new Promise((r) => game.once('message', r));
   const round = () => new Promise((r) => (game.once('message', (f) => r(say(f))), game.send('go')));
+  // (GitHub starts everything in a low class, and children take that over: here they get the ordinary one, as on a player's desktop)
+  for (const p of [...burners, game]) os.setPriority(p.pid, os.constants.priority.PRIORITY_NORMAL);
   await round();
   const calm = createCalm({ file: path.join(dir, 'calm.json'), ps: sys.ps });
   const before = [await round(), await round()];
   const r = await calm.on({ pid: game.pid, exes: ['gra.exe', 'node.exe'] });
+  const only = [await round(), await round()];
   os.setPriority(game.pid, os.constants.priority.PRIORITY_ABOVE_NORMAL);
   const after = [await round(), await round()];
   const mine = JSON.parse(fs.readFileSync(path.join(dir, 'calm.json'), 'utf8')).list.filter((x) => x.name === 'tlo.exe');
   const stepped = burners.map((b) => os.getPriority(b.pid));
   const back = await calm.off();
   const again = burners.map((b) => os.getPriority(b.pid));
-  console.log('  bez Boosta:', JSON.stringify(before), '\n  z Boostem: ', JSON.stringify(after), '\n  ', JSON.stringify(r), 'wróciło', back.back);
-  ok('programy w tle ustąpiły', mine.length === burners.length && stepped.every((p) => p > 0), stepped.join());
-  ok('tryb wydajności Windowsa przyjęty', mine.every((x) => x.eco));
+  // the priority alone, without the background stepping back
+  const alone = [await round(), await round()];
+  console.log('  bez Boosta:        ', JSON.stringify(before), '\n  samo tło na bok:   ', JSON.stringify(only), '\n  sam priorytet gry: ', JSON.stringify(alone), '\n  z Boostem (oba):   ', JSON.stringify(after), '\n  ', JSON.stringify(r), 'wróciło', back.back);
+  ok('programy w tle ustąpiły', mine.length === burners.length && mine.length > 0 && stepped.every((p) => p > 0), stepped.join());
+  ok('tryb wydajności Windowsa przyjęty', mine.length > 0 && mine.every((x) => x.eco));
   ok('wszystkie wróciły do siebie', again.every((p) => p === 0), again.join());
   const sum = (l, k) => l.reduce((a, b) => a + b[k], 0) / l.length;
+  ok('samo odsunięcie tła też pomaga', sum(only, 'fps') > sum(before, 'fps') * 1.1, `${sum(before, 'fps')} → ${sum(only, 'fps')} FPS, najgorszy 1%: ${sum(before, 'low1')} → ${sum(only, 'low1')}`);
   ok('gra ma więcej klatek przy zajętym tle', sum(after, 'fps') > sum(before, 'fps') && sum(after, 'low1') >= sum(before, 'low1'), `${sum(before, 'fps')} → ${sum(after, 'fps')} FPS, najgorszy 1%: ${sum(before, 'low1')} → ${sum(after, 'low1')}`);
   for (const p of [...burners, game]) p.kill();
   console.log(bad.length ? `NIE DZIAŁA: ${bad.join(', ')}` : 'TŁO NA BOK DZIAŁA');

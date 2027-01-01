@@ -13,7 +13,7 @@
  *   { k:'reg', key, name, type, data, good:[…] }  one value; `good` = other values that are just as well (null = there is none)
  *   { k:'pair', key, name, field, data }          one „field=value;” inside a text (DirectX' settings)
  *   { k:'bit', key, name, clear, base }           one bit of a number kept as text, the others stay
- *   { k:'nic' | 'dns' | 'qos' | 'live', … }       done by src/ps/*.ps1 (handlers in ops.js)
+ *   { k:'nic' | 'dns' | 'qos' | 'live' | 'defender', … }  done by src/ps/*.ps1 (handlers in ops.js)
  * scope 'machine' needs administrator rights (one question of Windows for a whole batch), 'user' does not.
  * restart: when it counts – 'none' at once, 'game' from the next start of the game, 'pc' after a restart. hidden: not in the list (Ping has it).
  * guarded: a player's own account may not read it. level 'base' belongs to BOOST, 'more' is offered beside it, 'adv' only for who knows why.
@@ -101,7 +101,8 @@ const TWEAKS = [
     ops: () => ['SilentInstalledAppsEnabled', 'SystemPaneSuggestionsEnabled', 'SoftLandingEnabled', 'SubscribedContent-338388Enabled', 'SubscribedContent-338389Enabled', 'SubscribedContent-310093Enabled'].map((n) => dword(CDM, n, 0)),
   },
   {
-    id: 'mmcss', cat: 'fps', level: 'adv', scope: 'machine', gain: 'depends', restart: 'pc',
+    // (Microsoft's own page: „GPU Priority” is not used, values under 10 become 20, and no game was ever seen asking for the „Games” task. Not offered any more – only taken back.)
+    id: 'mmcss', cat: 'fps', level: 'adv', scope: 'machine', gain: 'depends', restart: 'pc', hidden: true,
     title: 'Więcej procesora dla gier (MMCSS)',
     what: 'Windows zostawia programom w tle 10% procesora zamiast 20%, gdy działa coś ważnego, np. dźwięk gry.',
     note: 'Znany tweak z internetu. Gry zgłaszają w ten sposób głównie dźwięk, więc FPS najczęściej się nie zmieni.',
@@ -111,6 +112,21 @@ const TWEAKS = [
       dword(`${MM}\\Tasks\\Games`, 'Priority', 6),
       text(`${MM}\\Tasks\\Games`, 'Scheduling Category', 'High'),
     ],
+  },
+  {
+    id: 'defender', cat: 'fps', level: 'base', scope: 'machine', gain: 'small', restart: 'none',
+    title: 'Defender nie przeszkadza w grze',
+    what: 'Ochrona działa cały czas, ale zaplanowane skanowanie dysku bierze najwyżej około 20% procesora zamiast 50% i ustępuje grze.',
+    fits: (f) => (f.defender ? true : 'Masz innego antywirusa. Włącz w nim „Tryb gry”.'),
+    ops: () => [{ k: 'defender', want: { low: true, load: 20, full: false } }],
+  },
+  {
+    id: 'widgets', cat: 'fps', level: 'more', scope: 'machine', gain: 'small', restart: 'pc',
+    title: 'Bez panelu Widżety',
+    what: 'Pogoda i wiadomości na pasku to osobna przeglądarka w pamięci. Na 8 GB RAM lepiej oddać to miejsce grze.',
+    fits: (f) => (f.build >= WIN11 ? true : 'To ma tylko Windows 11.'),
+    advised: weak,
+    ops: () => [dword('HKLM\\SOFTWARE\\Policies\\Microsoft\\Dsh', 'AllowNewsAndInterests', 0)],
   },
   /* ── mouse and keyboard ── */
   {

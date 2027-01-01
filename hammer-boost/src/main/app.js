@@ -25,19 +25,20 @@ const { createSession } = require('./session');
 const { createCalm } = require('./calm');
 const { createGameConfig } = require('./gameconfig');
 const { createMeasure } = require('./fpstest');
+const { brakes } = require('./brakes');
 const { weak } = require('./tweaks');
 const { createAccess } = require('./access');
 
-const DEFAULTS = { session: true, power: true, priority: true, calm: true, closeApps: [], tray: true, trayTold: false, login: false, sounds: true, motion: true, welcome: false, own: [], hidden: [], servers: {}, last: null };
+const DEFAULTS = { session: true, power: true, priority: true, calm: true, closeApps: [], tray: true, trayTold: false, login: false, sounds: true, motion: true, welcome: false, own: [], hidden: [], servers: {}, checked: [], last: null };
 const SWITCHES = ['session', 'power', 'priority', 'calm', 'tray', 'trayTold', 'login', 'sounds', 'motion', 'welcome'];
 /** What works also without access (access.js): getting in, looking, and above all taking back what was changed. */
-const OPEN_ALWAYS = new Set(['start', 'look', 'tweaks', 'history', 'revert', 'set', 'openDir', 'icon', 'games', 'unwatch', 'configState', 'configRestore', 'access', 'accessTrial', 'accessCode', 'accessBuy', 'accessAgain', 'accessGiveUp', 'accessLeave', 'accessSubscription']);
+const OPEN_ALWAYS = new Set(['start', 'look', 'tweaks', 'history', 'revert', 'set', 'openDir', 'icon', 'games', 'unwatch', 'graphics', 'configState', 'configRestore', 'access', 'accessTrial', 'accessCode', 'accessBuy', 'accessAgain', 'accessGiveUp', 'accessLeave', 'accessSubscription']);
 const EXE_NAME = /^[\p{L}\p{N} ._()+&'!-]{1,80}\.exe$/iu;
 
 /** The tools the elevated helper works with (the very same code, only with more rights). */
 function helperTools({ tool }) {
   const reg = createRegistry();
-  return { reg, ps: sys.ps, run: sys.run, ops: createOps({ reg, ps: sys.ps }), measure: createMeasure({ tool, run: sys.run }) };
+  return { reg, ps: sys.ps, run: sys.run, ops: createOps({ reg, ps: sys.ps }), measure: createMeasure({ tool, run: sys.run, ps: sys.ps }) };
 }
 
 /**
@@ -76,6 +77,7 @@ function createApp({ dir, emit = () => {}, battery, exe = process.execPath, args
   const isJava = (e) => /javaw?\.exe$/i.test(e);
   const refresh = () => (facts = bend(factsOf(probe, { gameExes: list.map((g) => g.exe).filter((e) => e && !isJava(e)), games: list, nicList })));
   const finder = createGames({ reg, catalog: () => catalog.games, own: () => settings.own });
+  const findings = () => judge(facts, { checked: settings.checked });
   let looking = null;
   const findGames = () => (looking ??= finder.find().then((l) => {
     list = l.filter((g) => !settings.hidden.includes(g.id));
@@ -100,7 +102,13 @@ function createApp({ dir, emit = () => {}, battery, exe = process.execPath, args
   const clean = createClean({ running: async () => [(await ps('procs', null, { timeout: 30_000 }))?.list ?? []].flat().map((p) => p.path).filter(Boolean) });
   const net = parts.net ?? createNet();
   const isRunning = async (name) => (await run('tasklist.exe', ['/fi', `imagename eq ${name}`, '/fo', 'csv', '/nh'], { codepage: true })).out.toLowerCase().includes(`"${name}"`);
-  const config = createGameConfig({ dir: file('gry'), running: isRunning });
+  /** Folders games keep their settings in. „Dokumenty” may have been moved (OneDrive does that), so Windows is asked. */
+  const folders = async (id) => {
+    const env = process.env;
+    const docs = (await reg.get('HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\User Shell Folders', 'Personal').catch(() => null))?.data?.replace(/%([^%]+)%/g, (_, n) => env[n] ?? env[n.toUpperCase()] ?? '');
+    return { local: env.LOCALAPPDATA, roaming: env.APPDATA, user: env.USERPROFILE, docs: docs || path.join(env.USERPROFILE ?? '', 'Documents'), steam: await finder.steamRoot().catch(() => null), dir: list.find((g) => g.id === id)?.dir };
+  };
+  const config = parts.config ?? createGameConfig({ dir: file('gry'), running: isRunning, places: folders, exesOf: (id) => catalog.games.find((g) => g.id === id)?.exe ?? [] });
 
   /* games being played */
   const calm = createCalm({ file: file('calm.json'), ps });
@@ -119,7 +127,7 @@ function createApp({ dir, emit = () => {}, battery, exe = process.execPath, args
 
   const publicGame = (g) => {
     const k = catalog.games.find((x) => x.id === g.id);
-    return { id: g.id, name: g.name, from: g.from, exe: g.exe, exes: g.exes, dir: g.dir, art: g.art ? `hb://art/${encodeURIComponent(g.id)}` : null, hammer: Boolean(g.hammer), canStart: Boolean(g.start?.url || g.start?.app || g.start?.exe || g.exe || g.start?.link), color: k?.color ?? '#ff9a2e', tips: k?.tips ?? [], net: k?.net ?? 'udp', launch: k?.launch ?? null, config: k?.config ?? null, servers: [...(k?.servers ?? []), ...(settings.servers[g.id] ?? []).map((s) => ({ ...s, own: true }))] };
+    return { id: g.id, name: g.name, from: g.from, exe: g.exe, exes: g.exes, dir: g.dir, art: g.art ? `hb://art/${encodeURIComponent(g.id)}` : null, hammer: Boolean(g.hammer), canStart: Boolean(g.start?.url || g.start?.app || g.start?.exe || g.exe || g.start?.link), color: k?.color ?? '#ff9a2e', tips: k?.tips ?? [], net: k?.net ?? 'udp', launch: k?.launch ?? null, config: config.ids().includes(g.id), servers: [...(k?.servers ?? []), ...(settings.servers[g.id] ?? []).map((s) => ({ ...s, own: true }))] };
   };
   const gameOf = (id) => list.find((g) => g.id === id) ?? fail('Nie widzę już tej gry. Odśwież listę.');
   const fail = (why) => {
@@ -154,12 +162,12 @@ function createApp({ dir, emit = () => {}, battery, exe = process.execPath, args
   const api = {
     /** All that is known at once (from the last time, so the window is there immediately). */
     async start() {
-      return { version: require('../../package.json').version, facts, findings: probe ? judge(facts) : [], known: Boolean(probe), games: list.map(publicGame), catalog: { myths: catalog.myths, hidden: catalog.hiddenTweaks, games: catalog.games.map((g) => ({ id: g.id, name: g.name, color: g.color, servers: g.servers })), dns: RESOLVERS }, settings, session: session.state(), played: played(), fps: fpsTests(), hasTool: Boolean(tool && fs.existsSync(tool)), weak: weak(facts), names: NAMES, admin: await sys.isAdmin(), platform: process.platform, access: await access.view() };
+      return { version: require('../../package.json').version, facts, findings: probe ? findings() : [], known: Boolean(probe), games: list.map(publicGame), catalog: { myths: catalog.myths, hidden: catalog.hiddenTweaks, games: catalog.games.map((g) => ({ id: g.id, name: g.name, color: g.color, servers: g.servers })), dns: RESOLVERS }, settings, session: session.state(), played: played(), fps: fpsTests(), hasTool: Boolean(tool && fs.existsSync(tool)), weak: weak(facts), names: NAMES, admin: await sys.isAdmin(), platform: process.platform, access: await access.view() };
     },
     async look() {
       await lookAtComputer();
       dnsOurs();
-      return { facts, findings: judge(facts), games: list.map(publicGame), weak: weak(facts) };
+      return { facts, findings: findings(), games: list.map(publicGame), weak: weak(facts) };
     },
     tweaks: () => engine.state(),
     async apply({ ids }) {
@@ -235,9 +243,15 @@ function createApp({ dir, emit = () => {}, battery, exe = process.execPath, args
       saveSettings({ servers: { ...settings.servers, [game]: (settings.servers[game] ?? []).filter((s) => s.id !== id) } });
       return list.map(publicGame);
     },
-    configState: async () => config.state(),
-    configApply: ({ preset }) => config.apply(preset),
-    configRestore: () => config.restore(),
+    /** Every game here whose graphics can be set in one click → how it is set now. */
+    async graphics() {
+      const out = {};
+      for (const g of list) if (config.ids().includes(g.id)) out[g.id] = await config.state(g.id).catch(() => null);
+      return out;
+    },
+    configState: ({ game }) => config.state(String(game)),
+    configApply: ({ game, preset = null, scale = null }) => config.apply({ game: String(game), preset: preset === null ? null : String(preset), scale: scale === null ? null : Number(scale) }),
+    configRestore: ({ game }) => config.restore({ game: String(game) }),
 
     /* internet */
     pings({ game }) {
@@ -269,6 +283,11 @@ function createApp({ dir, emit = () => {}, battery, exe = process.execPath, args
       if (a.failed.length) fail(a.failed[0].why);
       return { facts: await dnsNow() };
     },
+    /** „Zrobione”: something only the player can see. */
+    checked({ id }) {
+      saveSettings({ checked: [...new Set([...settings.checked, String(id)])].slice(-40) });
+      return findings();
+    },
     async fix({ what, id, hz }) {
       if (what === 'autotuning') {
         const a = await elevate([{ do: 'autotuning' }]);
@@ -284,7 +303,7 @@ function createApp({ dir, emit = () => {}, battery, exe = process.execPath, args
         if (r.code !== 0) fail('Monitor nie przyjął tej częstotliwości.');
         const before = s.hz;
         s.hz = r.hz;
-        return { facts, findings: judge(facts), before, now: r.hz };
+        return { facts, findings: findings(), before, now: r.hz };
       }
       return fail('Nieznana naprawa.');
     },
@@ -317,7 +336,7 @@ function createApp({ dir, emit = () => {}, battery, exe = process.execPath, args
       if (a.cancelled) fail(a.why);
       if (a[0]?.error) fail(a[0].error);
       const on = (await engine.state()).filter((t) => t.on && t.ours).length;
-      const t = { id: randomUUID(), game: g.id, name: g.name, at: Date.now(), label: ['before', 'after'].includes(label) ? label : null, tweaks: on, ...a[0].result };
+      const t = { id: randomUUID(), game: g.id, name: g.name, at: Date.now(), label: ['before', 'after'].includes(label) ? label : null, tweaks: on, preset: (await config.state(g.id).catch(() => null))?.active ?? null, ...a[0].result, ...brakes(a[0].seen, a[0].result, facts) };
       tests = [t, ...fpsTests()].slice(0, 60);
       writeJson(file('fps.json'), { list: tests });
       return tests;

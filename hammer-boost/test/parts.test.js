@@ -18,7 +18,8 @@ const { createStartup, isOn, mark, exeOf, APPROVED_HKCU } = require('../src/main
 const { createPowerPlan, HIGH, BALANCED, BEST, ONCE } = require('../src/main/powerplan');
 const { createSession, tasks } = require('../src/main/session');
 const { createCalm, LEAVE, SOFT } = require('../src/main/calm');
-const { createGameConfig, change } = require('../src/main/gameconfig');
+const { createGameConfig, find } = require('../src/main/gameconfig');
+const gamefile = require('../src/main/gamefile');
 const fps = require('../src/main/fpstest');
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'hb-'));
@@ -382,17 +383,53 @@ test('Fortnite: zmienia tylko linie, które gra już ma, i oddaje plik co do zna
   const ini = '[ScalabilityGroups]\r\nsg.ResolutionQuality=100.000000\r\nsg.ShadowQuality=3\r\nsg.TextureQuality=3\r\n\r\n[/Script/FortniteGame.FortGameUserSettings]\r\nbMotionBlur=True\r\nbShowGrass=False\r\nFrameRateLimit=240.000000\r\n; sg.EffectsQuality=3\r\n';
   const file = put(path.join(d, 'FortniteGame', 'Saved', 'Config', 'WindowsClient', 'GameUserSettings.ini'), ini);
   let on = false;
-  const c = createGameConfig({ dir: path.join(d, 'kopie'), env: { LOCALAPPDATA: d }, running: async () => on });
-  const r = await c.apply('fps');
-  assert.equal(r.changed, 3);
-  assert.equal(fs.readFileSync(file, 'utf8'), ini.replace('sg.ShadowQuality=3', 'sg.ShadowQuality=0').replace('sg.TextureQuality=3', 'sg.TextureQuality=0').replace('bMotionBlur=True', 'bMotionBlur=False'));
-  await c.apply('sharp');
+  const c = createGameConfig({ dir: path.join(d, 'kopie'), places: async () => ({ local: d }), running: async (exe) => on && exe === 'f.exe', exesOf: () => ['f.exe'] });
+  const r = await c.apply({ game: 'fortnite', preset: 'fps' });
+  assert.deepEqual([r.changed, r.active, r.scale.now, r.copy], [3, 'fps', 100, true]);
+  const fast = ini.replace('sg.ShadowQuality=3', 'sg.ShadowQuality=0').replace('sg.TextureQuality=3', 'sg.TextureQuality=0').replace('bMotionBlur=True', 'bMotionBlur=False');
+  assert.equal(fs.readFileSync(file, 'utf8'), fast);
+  // another set and a lower 3D resolution: counted from what the player had, not from our first try
+  const two = await c.apply({ game: 'fortnite', preset: 'sharp', scale: 80 });
+  assert.deepEqual([two.active, two.scale.now, two.scale.set], ['sharp', 80, 80]);
+  assert.match(fs.readFileSync(file, 'utf8'), /ResolutionQuality=80\.000000\r\n.*ShadowQuality=0\r\nsg\.TextureQuality=2/);
+  // the game has written its file anew since, with a key the player changed
+  fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('FrameRateLimit=240.000000', 'FrameRateLimit=120.000000'));
   on = true;
-  await assert.rejects(c.restore(), /zamknij Fortnite/);
+  await assert.rejects(c.restore({ game: 'fortnite' }), /zamknij Fortnite/);
+  await assert.rejects(c.apply({ game: 'fortnite', preset: 'fps' }), /zamknij Fortnite/);
   on = false;
-  await c.restore();
-  assert.equal(fs.readFileSync(file, 'utf8'), ini);
-  assert.deepEqual(change('a=1\nb=2', { b: 3, c: 4 }), { text: 'a=1\nb=3', changed: [{ key: 'b', from: '2', to: '3' }] });
+  const back = await c.restore({ game: 'fortnite' });
+  assert.equal(fs.readFileSync(file, 'utf8'), ini.replace('FrameRateLimit=240.000000', 'FrameRateLimit=120.000000'), 'wraca to, co my zmieniliśmy; nowy limit gracza zostaje');
+  assert.deepEqual([back.copy, back.active, fs.readdirSync(path.join(d, 'kopie'))], [false, null, []]);
+  await assert.rejects(c.restore({ game: 'fortnite' }), /Nie ma czego/);
+  for (const bad of [{ game: 'nie ma', preset: 'fps' }, { game: 'fortnite', preset: 'zly' }, { game: 'fortnite', preset: 'fps', scale: 33 }]) await assert.rejects(c.apply(bad), /Nie ma takiego/);
+  // the newest of several accounts, and letters of any kind stay as they are
+  put(path.join(d, 'konta', '111', 'x.cfg'), 'a');
+  fs.utimesSync(path.join(d, 'konta', '111', 'x.cfg'), new Date(1e12), new Date(1e12));
+  put(path.join(d, 'konta', '222', 'x.cfg'), 'b');
+  assert.deepEqual(find(`${d}\\konta\\*\\x.cfg`).map((f) => path.basename(path.dirname(f))), ['222', '111']);
+  assert.deepEqual(find(`${d}\\nie\\ma\\*.cfg`), []);
+});
+
+test('pliki ustawień gier: każdy format, nic poza wskazanymi liniami', () => {
+  const go = (format, text, want) => gamefile.change(text, format, want).text;
+  assert.equal(go('ini', '[A]\r\nX=1\r\n[B]\r\nX = 2.000000 \r\n;X=3', { 'b/x': 5 }), '[A]\r\nX=1\r\n[B]\r\nX = 5.000000 \r\n;X=3');
+  assert.equal(go('kv', '\t"setting.mat_vsync"\t\t"1"\n}', { 'setting.mat_vsync': 0 }), '\t"setting.mat_vsync"\t\t"0"\n}');
+  assert.equal(go('colon', 'maxFps:120\ngraphicsMode:"fancy"\n', { maxFps: 260, graphicsMode: 'fast' }), 'maxFps:260\ngraphicsMode:"fast"\n');
+  assert.equal(go('space', 'graphics.quality "3"\neffects.ao True', { 'graphics.quality': 0, 'effects.ao': 'False' }), 'graphics.quality "0"\neffects.ao False');
+  assert.equal(go('cod', 'VSync@0;1;2 = 1 // 0 to 1\nRes = 100', { VSync: 0 }), 'VSync@0;1;2 = 0 // 0 to 1\nRes = 100');
+  assert.equal(go('xmlval', '<ShadowQuality value="3" /><Fov value="1"/>', { shadowquality: 0 }), '<ShadowQuality value="0" /><Fov value="1"/>');
+  assert.equal(go('xmlname', '<int name="FramerateCap">60</int>', { FramerateCap: 240 }), '<int name="FramerateCap">240</int>');
+  assert.equal(go('xmltag', '<S> 1 </S><T>2</T>', { S: 4 }), '<S> 4 </S><T>2</T>');
+  assert.equal(go('json', '{"a":{"Shadow":"high","n":1.5},"v":true}', { shadow: 'low', v: false }), '{"a":{"Shadow":"low","n":1.5},"v":false}');
+  assert.deepEqual(gamefile.change('a=1\nb=2', 'ini', { b: 3, c: 4 }), { text: 'a=1\nb=3', changed: [{ key: 'b', from: '2', to: '3' }], seen: 1 });
+  assert.equal(gamefile.change('a=True', 'ini', { a: 'true' }).changed.length, 0);
+  // bytes that are no text at all come through untouched
+  const f = path.join(tmp(), 'x.ini');
+  fs.writeFileSync(f, Buffer.from([0x61, 0x3d, 0x31, 0x0a, 0xb9, 0xff, 0x00, 0x0a]));
+  const r = gamefile.read(f);
+  gamefile.write(f, gamefile.change(r.text, 'ini', { a: 2 }).text, r.enc);
+  assert.deepEqual([...fs.readFileSync(f)], [0x61, 0x3d, 0x32, 0x0a, 0xb9, 0xff, 0x00, 0x0a]);
 });
 
 test('klatki: PresentMon 1.x i 2.x, średnia, najgorszy 1%, co ogranicza', () => {
@@ -409,6 +446,29 @@ test('klatki: PresentMon 1.x i 2.x, średnia, najgorszy 1%, co ogranicza', () =>
   assert.equal(fps.judge(free).limit, 'cpu');
   assert.equal(fps.judge(fps.parse('')), null);
   assert.equal(fps.judge(fps.parse('a,b\n1,2')), null);
+});
+
+test('co hamowało grę: liczy się tylko to, co trwa; każda karta mówi po swojemu', () => {
+  const { brakes, card } = require('../src/main/brakes');
+  const line = ({ temp = 70, busy = 97, why = '0x0000000000000004', gen = 4, width = 16, free = 2000 } = {}) => `${temp}, ${busy}, 1900, 2100, 160.5, 170.00, ${why}, ${gen}, 4, ${width}, 16, 8192, ${8192 - free}, ${free}`;
+  const look = (list, result, facts) => brakes(list, result, facts).brakes.map((b) => b.id);
+  const five = (x) => Array.from({ length: 5 }, () => x);
+  assert.deepEqual(look(five({ nv: line() })), [], 'limit mocy przy pełnym obciążeniu to nic złego');
+  assert.deepEqual(look(five({ nv: line({ temp: 88, why: '0x0000000000000020' }) })), ['gpuheat']);
+  assert.deepEqual(look([{ nv: line({ why: '0x0000000000000040' }) }, ...five({ nv: line() })]), [], 'jedna gorąca chwila się nie liczy');
+  assert.deepEqual(look(five({ nv: line({ width: 4 }) })), ['slot']);
+  assert.deepEqual(look(five({ nv: line({ width: 8 }) })), [], 'osiem linii to zwykła rzecz');
+  assert.deepEqual(look(five({ nv: line({ width: 1, gen: 1, busy: 3 }) })), [], 'na pulpicie każda karta zwalnia łącze');
+  assert.deepEqual(look(five({ nv: line({ free: 90 }) })), ['vram']);
+  assert.deepEqual(look(five({ card: { own: 7900, lent: 2400 } }), null, { gpu: { vramGb: 8 } }), ['vram'], 'AMD i Intel: gra pożycza zwykły RAM');
+  assert.deepEqual(look(five({ card: { own: 3000, lent: 200 } }), null, { gpu: { vramGb: 8 } }), []);
+  assert.deepEqual(look(five({ heat: { cap: 70, why: 1 }, cpu: { busy: 90, speed: 60, cap: 100 } })), ['cpuheat']);
+  assert.deepEqual(look(five({ heat: { cap: 100, why: 0 }, cpu: { busy: 90, speed: 120, cap: 100 }, freeMb: 8000, others: [{ name: 'chrome', cpu: 3 }], othersAll: 5 })), []);
+  const b = brakes(five({ others: [{ name: 'chrome', cpu: 11 }, { name: 'updater', cpu: 3 }, { name: 'x', cpu: 1 }], othersAll: 16 }), { limit: 'cpu' });
+  assert.deepEqual([b.brakes[0].level, b.brakes[0].text, b.load.others], ['big', 'Najwięcej: Google Chrome 11%, updater 3%.', 16]);
+  assert.deepEqual(look(five({ freeMb: 300 })), ['ramfull']);
+  assert.deepEqual([card('[N/A], 1'), card('[N/A], 5, [N/A], 1, [N/A], 2, 0x1, 1, 1, 1, 1, 8192, 1, 2').temp], [null, null]);
+  for (const nothing of [null, [], [{}], [{ nv: 'No devices were found' }]]) assert.deepEqual(look(nothing), []);
 });
 
 test('pomiar: sprawdzona kopia programu, prosty pomiar ratuje pełny, po sobie sprząta', async () => {

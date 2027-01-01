@@ -69,7 +69,7 @@ function judge({ frames, gpu }) {
 }
 
 /** Runs in the elevated helper: a copy in Windows' own folder (nobody else can change it there), checked, started, deleted. */
-function createMeasure({ tool, run, tmp = path.join(process.env.SystemRoot || 'C:\\Windows', 'Temp') }) {
+function createMeasure({ tool, run, ps = async () => null, tmp = path.join(process.env.SystemRoot || 'C:\\Windows', 'Temp') }) {
   return async function measure({ exe, delay, seconds }) {
     const dir = path.join(tmp, `hammer-boost-${randomBytes(8).toString('hex')}`);
     fs.mkdirSync(dir);
@@ -80,10 +80,12 @@ function createMeasure({ tool, run, tmp = path.join(process.env.SystemRoot || 'C
       // Two at the same time: the full one also follows the graphics card and the screen (what limits the game?) – and says nothing at all where a
       // driver or a virtual screen keeps quiet about them. The plain one only counts the pictures and always knows.
       const one = (name, more) => run(file, ['--process_name', exe, '--output_file', path.join(dir, `${name}.csv`), '--delay', String(delay), '--timed', String(seconds), '--terminate_after_timed', '--no_console_stats', '--stop_existing_session', '--session_name', `HammerBoost-${name}`, ...more], { full: true, timeout: (delay + seconds + 30) * 1000 });
+      // …and what the computer does meanwhile (brakes.js): heat, a full memory, other programs
+      const seen = new Promise((r) => setTimeout(r, delay * 1000)).then(() => ps('watch', { seconds: seconds - 2, exe }, { timeout: (seconds + 30) * 1000 })).catch(() => null);
       const answers = await Promise.all([one('full', ['--no_track_input']), one('plain', ['--no_track_gpu', '--no_track_display', '--no_track_input'])]);
       const data = ['full', 'plain'].map((n) => (fs.existsSync(path.join(dir, `${n}.csv`)) ? parse(fs.readFileSync(path.join(dir, `${n}.csv`), 'utf8')) : { frames: [], gpu: [] }));
       const result = judge(data[0].frames.length >= data[1].frames.length * 0.8 ? data[0] : data[1]) ?? judge(data[1]);
-      if (result) return { result };
+      if (result) return { result, seen: [(await seen)?.list ?? []].flat() };
       const bad = answers.find((r) => r.code !== 0);
       if (bad && !data[1].frames.length) throw new Error(`Pomiar się nie udał (${(bad.err || bad.out).trim().split(/\r?\n/)[0]?.slice(0, 160) || bad.code}).`);
       throw new Error(data[1].frames.length ? 'Za mało klatek. Wróć do gry w ciągu 10 sekund i nie minimalizuj jej podczas pomiaru.' : 'Gra nie narysowała ani jednej klatki.');

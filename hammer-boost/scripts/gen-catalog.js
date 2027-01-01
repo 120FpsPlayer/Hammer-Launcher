@@ -33,7 +33,7 @@ const FULL = 'Graj na pełnym ekranie, nie w oknie.';
 const EACOK = 'Anti-cheat nie ma nic do tych ustawień: zmieniamy tylko Windowsa, nigdy samą grę.';
 
 const games = [
-  { id: 'fortnite', name: 'Fortnite', color: '#7b5cff', exe: ['FortniteClient-Win64-Shipping.exe'], rel: ['FortniteGame/Binaries/Win64/FortniteClient-Win64-Shipping.exe'], epic: 'Fortnite', kind: 'shooter', net: 'udp', config: 'fortnite',
+  { id: 'fortnite', name: 'Fortnite', color: '#7b5cff', exe: ['FortniteClient-Win64-Shipping.exe'], rel: ['FortniteGame/Binaries/Win64/FortniteClient-Win64-Shipping.exe'], epic: 'Fortnite', kind: 'shooter', net: 'udp',
     servers: [epic('eu', 'Europa', 'eu'), epic('nae', 'USA Wschód', 'nae'), epic('nac', 'USA Środek', 'nac'), epic('naw', 'USA Zachód', 'naw'), epic('me', 'Bliski Wschód', 'me')],
     tips: ['Tryb renderowania „Wydajność” daje najwięcej FPS. Zmienisz go w grze: Ustawienia → Grafika.', 'Region gry ustaw na „Europa”, nie „Automatycznie”.', REFLEX, 'Pierwsze mecze po aktualizacji przycinają, bo gra układa shadery. To mija samo.', EACOK] },
   { id: 'cs2', name: 'Counter-Strike 2', color: '#f2a33a', also: ['Counter-Strike: Global Offensive', 'CSGO'], exe: ['cs2.exe', 'csgo.exe'], rel: ['game/bin/win64/cs2.exe', 'csgo.exe'], steam: '730', kind: 'shooter', net: 'udp', servers: VALVE,
@@ -72,7 +72,12 @@ const myths = [
   { id: 'ram', title: 'Czyściciele pamięci RAM', text: 'Wolny RAM niczego nie przyspiesza. „Czyszczenie” wyrzuca dane, które Windows zaraz wczytuje od nowa, i to w trakcie gry. Pomaga tylko zamknięcie programów.' },
   { id: 'defender', title: 'Wyłączanie Defendera', text: 'Tryb gry i tak odkłada skanowanie. Bez ochrony najłatwiej stracić konto z grami, a FPS się nie zmieni.' },
   { id: 'dns', title: '„Gamingowy DNS obniża ping”', text: 'DNS to książka telefoniczna. Pyta się ją raz, przed połączeniem. Szybszy DNS szybciej otwiera strony, ale pingu w meczu nie zmieni.' },
-  { id: 'priosep', title: 'Win32PrioritySeparation = 26', text: 'Na zwykłym Windowsie to prawie dokładnie to samo, co ustawienie domyślne.' },
+  { id: 'priosep', title: 'Win32PrioritySeparation = 26', text: 'Na zwykłym Windowsie to dokładnie to samo, co ustawienie domyślne.' },
+  { id: 'mmcss', title: '„GPU Priority 8” i SystemResponsiveness 0', text: 'Microsoft sam pisze, że „GPU Priority” nie jest używane, a zero działa tak jak domyślne 20. To najczęściej kopiowany tweak, który nic nie robi.' },
+  { id: 'msi', title: 'Tryb MSI i przypinanie przerwań', text: 'Windows od lat sam włącza MSI tam, gdzie się da. Nikt nie pokazał pomiaru z zyskiem, za to źle ustawione potrafi zatrzymać start komputera.' },
+  { id: 'nvinspector', title: 'NVIDIA Profile Inspector i tajne opcje', text: 'Zmierzone różnice to około 2 FPS, a „maksymalna wydajność” dla wszystkiego grzeje kartę także na pulpicie. THE FINALS zakazuje używania tego programu.' },
+  { id: 'sysmain', title: 'Wyłączanie SysMain i indeksowania', text: 'LTT Labs sprawdziło skrypty wyłączające dziesiątki usług: najwyżej 2 FPS w jedną albo drugą stronę. Programy za to otwierają się wolniej.' },
+  { id: 'memcomp', title: 'Wyłączanie kompresji pamięci', text: 'W teście na laptopie dane 35 razy częściej lądowały potem na dysku. Gra wtedy przycina, zamiast przyspieszyć.' },
   { id: 'timer', title: 'Timer 0,5 ms i bcdedit', text: 'Gry same proszą Windowsa o szybki zegar, a od 2020 roku robią to tylko dla siebie. Grzebanie w bcdedit potrafi za to pogorszyć działanie.' },
   { id: 'debloat', title: 'Skrypty „debloat” z internetu', text: 'Usuwają na ślepo dziesiątki części Windowsa. Potem nie działa Sklep, Xbox albo aktualizacje, a cofnąć się tego nie da.' },
   { id: 'vpn', title: 'VPN na niższy ping', text: 'VPN wydłuża drogę. Pomaga tylko wtedy, gdy dostawca źle kieruje ruch. Sprawdzisz to w „Gdzie jest lag?”.' },

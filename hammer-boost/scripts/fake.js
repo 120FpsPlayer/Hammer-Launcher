@@ -67,9 +67,15 @@ module.exports = (data) => {
       g.servers = g.servers.filter((x) => x.id !== id);
       return copy(s.games);
     },
-    configState: () => ({ there: true, copy: Boolean(own.fn), presets: s.presets }),
-    configApply: () => ((own.fn = true), { changed: 11, ...api.configState() }),
-    configRestore: () => ((own.fn = false), api.configState()),
+    graphics: () => copy(s.graphics),
+    configState: ({ game }) => copy(s.graphics[game]),
+    configApply: ({ game, preset, scale }) => {
+      const g = s.graphics[game];
+      Object.assign(g, { copy: true, active: preset });
+      if (g.scale && scale) Object.assign(g.scale, { now: scale, set: scale });
+      return { changed: 11, ...copy(g) };
+    },
+    configRestore: ({ game }) => copy(Object.assign(s.graphics[game], { copy: false, active: null })),
     pings: async ({ game }) => {
       const list = s.games.find((g) => g.id === game).servers;
       const out = [];
@@ -121,7 +127,7 @@ module.exports = (data) => {
     closeProgram: ({ id }) => ((s.programs = s.programs.filter((p) => p.id !== id)), copy(s.programs)),
     measure: ({ id, label }) => {
       const g = Array.from({ length: 120 }, (_, i) => Math.round(182 + Math.sin(i / 7) * 14 - (i % 37 === 9 ? 70 : 0)));
-      tests = [{ id: `t${tests.length + 1}`, game: id, name: s.games.find((x) => x.id === id).name, at: Date.now(), label, avg: 184, low1: 121, low01: 88, frames: 5520, seconds: 30, stutters: 3, gpuShare: 71, limit: 'cpu', graph: g }, ...tests];
+      tests = [{ id: `t${tests.length + 1}`, game: id, name: s.games.find((x) => x.id === id).name, at: Date.now(), label, avg: 184, low1: 121, low01: 88, frames: 5520, seconds: 30, stutters: 3, gpuShare: 71, limit: 'cpu', graph: g, brakes: [], load: { gpuTemp: 71, gpuBusy: 71, vram: 63, cpuBusy: 84, others: 4 } }, ...tests];
       return copy(tests);
     },
     fpsRemove: ({ id }) => ((tests = tests.filter((t) => t.id !== id)), copy(tests)),

@@ -21,6 +21,7 @@ function withField(text, field, value) {
 }
 
 const number = (v, op) => (/^\d{1,9}$/.test(v?.data ?? '') ? Number(v.data) : op.base);
+const scan = (v) => (v && Number.isInteger(v.load) && v.load >= 5 && v.load <= 100 ? { low: v.low === true, load: v.load, full: v.full === true } : null);
 const IP = /^(?:\d{1,3}\.){3}\d{1,3}$|^[0-9a-f:]{2,45}(?:%\w+)?$/i;
 const addresses = (list) => [list ?? []].flat().map(String).filter((a) => IP.test(a)).slice(0, 8);
 
@@ -113,6 +114,23 @@ function createOps({ reg, ps }) {
       revert: () => ps('qos', { do: 'set', exes: [] }).then(() => 'done'),
     },
   };
+  /** How Windows' antivirus scans on its own: gently. Whether it protects is never asked about and never changed. */
+  kinds.defender = {
+    async read(op) {
+      const before = scan(await ps('defender', { do: 'read' }));
+      if (!before) throw new Error('Defender nie odpowiada – pewnie masz innego antywirusa.');
+      return { good: before.low === op.want.low && before.load <= op.want.load && before.full === op.want.full, before };
+    },
+    apply: (op) => ps('defender', { do: 'set', ...op.want }),
+    async revert(op, before) {
+      const now = scan(await ps('defender', { do: 'read' }).catch(() => null));
+      if (!now) return 'done'; // another antivirus has taken over since
+      if (now.load !== op.want.load) return now.load === before?.load ? 'done' : 'theirs';
+      const old = scan(before);
+      if (old) await ps('defender', { do: 'set', ...old });
+      return 'done';
+    },
+  };
   /** Names of pages → addresses: which servers this network card asks. `before`: the addresses that stood there by hand (none: from the router). */
   kinds.dns = {
     async read(op) {
@@ -136,4 +154,4 @@ function createOps({ reg, ps }) {
   };
 }
 
-module.exports = { createOps, addresses, pairs, fieldOf, withField };
+module.exports = { createOps, addresses, scan, pairs, fieldOf, withField };
