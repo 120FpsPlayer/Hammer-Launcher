@@ -1814,8 +1814,11 @@ def capes_only(only=None):
     print('→ mod and launcher')
 
 
-def dump_models(data, f):
+def dump_models(data, f, marked=False):
     """cosmetics.json: a line for every thing – with thousands of boxes a number a line made it six megabytes, which the game reads at its start."""
+    if not marked:
+        import faces  # which sides of the boxes can be seen at all (the pictures are painted by now)
+        faces.mark(data['items'])
     line = lambda v: json.dumps(v, ensure_ascii=False, separators=(',', ':'))  # noqa: E731
     f.write('{"version":' + str(data['version']))
     for name in ('capes', 'items', 'trails'):

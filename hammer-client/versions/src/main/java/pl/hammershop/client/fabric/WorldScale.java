@@ -332,4 +332,9 @@ public final class WorldScale {
         }
     }
     //#endif
+
+    /** Between the two the world is drawn from the camera ({@link CosmeticsLayer#inWorld}) – unless a shader pack has its own ideas of from where. */
+    public static void looksFromHere(boolean on) {
+        CosmeticsLayer.inWorld = on && !SkyRenderer.shaderPack();
+    }
 }

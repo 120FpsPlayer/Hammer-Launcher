@@ -61,6 +61,41 @@ final class Bulk {
         done(w, p + (long) n * size - size, n);
     }
 
+    // ── corners of what players wear ──
+
+    /** One corner of an entity: its place, colour, place in the texture, overlay, light, normal – the same since 1.15. */
+    static final int ENTITY = 36;
+    private static long desk;
+    private static int deskRoom;
+
+    /** Does this buffer take entity corners as plain memory? (A shader pack has corners of its own kind, a glowing player's go to two places.) */
+    static boolean takesEntities(VertexConsumer to) {
+        //#if MC >= 26.1
+        return LITTLE && to instanceof BufferBuilder && to instanceof BufferBuilderAccessor w && w.getHammerVertexSize() == ENTITY && w.getHammerFormat() == DefaultVertexFormat.ENTITY && w.getHammerVertices() >= 0 && w.getHammerElementsToFill() == 0;
+        //#else
+        return LITTLE && to instanceof BufferBuilder && to instanceof BufferBuilderAccessor w && w.getHammerVertexSize() == ENTITY && w.getHammerFormat() == DefaultVertexFormat.NEW_ENTITY && w.getHammerVertices() >= 0 && w.getHammerElementsToFill() == 0;
+        //#endif
+    }
+
+    /** Memory to write up to n corners into, before it is known how many there will be. */
+    static long desk(int n) {
+        if (deskRoom < n * ENTITY) {
+            if (desk != 0) MemoryUtil.nmemFree(desk);
+            deskRoom = n * ENTITY * 3 / 2;
+            desk = MemoryUtil.nmemAllocChecked(deskRoom);
+        }
+        return desk;
+    }
+
+    /** The first n corners from the {@link #desk} go into the buffer. */
+    static void entities(VertexConsumer to, int n) {
+        if (n == 0) return;
+        BufferBuilderAccessor w = (BufferBuilderAccessor) to;
+        long p = w.getHammerBuffer().reserve(n * ENTITY);
+        MemoryUtil.memCopy(desk, p, (long) n * ENTITY);
+        done(w, p + (long) n * ENTITY - ENTITY, n);
+    }
+
     private static void done(BufferBuilderAccessor w, long last, int n) {
         w.setHammerVertexPointer(last);
         w.setHammerVertices(w.getHammerVertices() + n);

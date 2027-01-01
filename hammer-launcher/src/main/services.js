@@ -897,7 +897,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     air = found;
     if (!settings.get().liveTold) {
       settings.set({ liveTold: true });
-      emit('toast', { kind: 'info', text: `Działa ${found}, więc gra będzie na pełnym ekranie bez ramki – okno czatu z live’a zostanie nad nią. Zmienisz to w Ustawienia → Gra.`, ms: 15_000 });
+      emit('toast', { kind: 'info', text: `Działa ${found}, więc gra będzie na pełnym ekranie bez ramki – okno czatu z live’a zostanie nad nią. Nie widać go? Odepnij czat jeszcze raz („Pop-out”). Zmienisz to w Ustawienia → Gra.`, ms: 18_000 });
     }
     return true;
   }

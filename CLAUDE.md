@@ -11,7 +11,7 @@ AI panel („Jarvis”) begins with nothing else.
   390 px wide for UI), do not just describe it.
 
 ## What is in this repository (PUBLIC on GitHub – view only, see the licence note below)
-- `hammer-launcher/` – the Electron launcher for Windows (the branch is on **2.1.3** with **Hammer Client 3.0.6**; **2.1.2 is published** – 1 January 2027, 04:10 UTC, the 24e2324 build, see „2.1.2 – published” below; **2.1.1 was published** – 30 December,
+- `hammer-launcher/` – the Electron launcher for Windows (the branch is on **3.0.1** with **Hammer Client 4.0.1**, **no BETA any more** – the owner, 1 January 2027, see „3.0.1” below; **2.1.2 is published** – 1 January 2027, 04:10 UTC, the 24e2324 build, see „2.1.2 – published” below; **2.1.1 was published** – 30 December,
   22:06 UTC, the 48a8773 build with **Hammer Client 3.0.5** (it was numbered 2.0.8 until 29 December and **2.0.8 was never published**): the new
   launcher over 3D scenes, Sezon, Przekuwanie, the glass client, gifts to friends, pet names, ways of walking: see „2.1.1 – published” below; **2.0.7 was published** – 27 December, 15:55 UTC, the 1a277f3 build with **Hammer Client 3.0.4**, the chat with friends, see „2.0.7 – published”
   below, the bot deployed the same day; **2.0.6 was published** – 26 December, 17:50 UTC, the 33d12d2 build with
@@ -70,7 +70,7 @@ AI panel („Jarvis”) begins with nothing else.
   `%APPDATA%\.hammer-launcher`, install again; the owner reports each new version at microsoft.com/wdsi/filesubmission
   as „Incorrectly detected as malware” until there is a paid code-signing certificate). The live version is in
   `https://hammerclient.com/updates/latest.yml`, check it before saying what is published – its sha512 is printed in
-  the CI log of the build it came from. The owner publishes himself; once 2.1.3 is published move the branch to 2.1.4,
+  the CI log of the build it came from. The owner publishes himself; once 3.0.1 is published move the branch to 3.0.2,
   and bump Hammer Client only when the mod itself changed). **In 1.0.7** (the owner, 12 December: „nie działa smuga”
   on every version): Hammer+ trails show whatever the game's „Cząsteczki” setting is – „Minimalne” (the launcher's
   „Maks. FPS” and „Słaby komputer” presets) dropped every trail particle and „Zmniejszone” a third, so the trail now
@@ -121,8 +121,8 @@ AI panel („Jarvis”) begins with nothing else.
   1.7 animations, item physics, motion blur, a break reminder (map, volumes, 1.7 animations and item physics are
   switches in the settings), the Hammer+ glint colour and the Hammer+ trails (Iskierki, Ogień, Serduszka, Śnieżynki,
   Tęcza – other players see them after „Wdróż” for the bot). Windows-only parts (.lnk, Jump List, battery) were not
-  run on Windows yet. The BETA badge comes
-  from `launcher.config.json` `channel: beta`, the version number itself stays plain. He wants new launcher versions
+  run on Windows yet. The BETA badge is gone since
+  3.0.1 (`launcher.config.json` `channel: stable`; `beta` would bring it back). He wants new launcher versions
   rarely (about once a week, not every day): launcher fixes wait on the branch for the next version. A version number
   that is already published cannot be published again (Hammer AI then says „Na serwerze nie czeka żaden nowy
   instalator”) – after each publication move the branch to the next number. Published **1.0.3 BETA** (10 December,
@@ -1914,6 +1914,22 @@ AI panel („Jarvis”) begins with nothing else.
     (Discord on the second monitor, a stream's chat) – now Hammer Client's own „Mniej FPS w tle” decides (`FramerateMixin` answers first, at HEAD with a low priority: Mixin finds every injection point before it applies any, so what comes after another mod's early return is never asked; 30; without the client Dynamic FPS stops at 30 itself) and the sound stays whole (`config/dynamic_fps.json`). The **FPS test** ran into both: it now counts only while the game is in front (`Benchmark.Front`; „kliknij w okno gry”, after 45 s it measures anyway and the result says `behind`),
     never opens the pause menu and keeps the game awake. A mod with no build for this game (Krypton on 26.4.1; ThreadTweak and FastQuit with Turbo) is remembered (`lateMods`) and goes in by itself once it is out – asked once a day before a start, 4 s at most.
     „Silnik grafiki” in Więcej FPS → Grafika (26.2+): Automatycznie / Vulkan / OpenGL (`drawapi.choose`). To measure fairly use one world, one place, one set of options – another spot in the same world changed the result by half. Under Xvfb focus is lost only when the mouse leaves the window as well.
+- **On the branch: 3.0.1** (launcher 3.0.1 + **Hammer Client 4.0.1** – the owner, 1 January: „wersja nie ma byc juz beta, wersja wchodzi teraz w 3.0.1, a klient w 4.0.1 … dodaj jeszcze więcej kosmetyków później i dopracuj funkcje i bugi i glitche”;
+  before it „zrób jeszcze lepszą optymalizację na wszystkie fovy … popracuj naprawdę długo nad tym”). What a new version brings stands on the site between `<!--since 3.0.1-->…<!--/since-->` (`pages.js` `published`): shown once that launcher is published, so „Wdróż” may come first.
+  - **How FPS are measured here** (no real card in this container): the real game started by the launcher's services with a driver that skips drawing = the processor's side alone; llvmpipe = a slow card. Compare two settings **inside one game**, in turns there and back
+    (`core/BenchPlan`, `-Dhammerclient.benchmark.plan`), never two starts: another spot of the world changes the result by half. Never promise numbers in texts.
+  - **The HUD is kept, not drawn anew** (`ui/Sketch`, `SketchBook`, `fabric/KeptHud`, `KeptMesh`): every module draws into a sketch; while nothing of it changes its finished corners are handed to the game again. It costs 0.2 ms instead of 0.55. Everything a module's look depends on
+    must reach the sketch (a module that moves by itself says `lively()`), else it stands still on the screen. Gnetum (a mod of the Turbo set) spreads the HUD over several frames – our HUD is drawn in one of them.
+  - **Strażnik FPS** (`core/FpsGuard`, module `fpsguard`, on by default): under the wished FPS it takes, step by step, particles, small far things, mobs, chests, the world's picture, then fog – and gives all back; players never vanish, a step that brings nothing is taken back.
+  - **„Dostrój do mojego komputera”** (`core/Tuner`, launcher `src/main/tuning.js`, `views/tuning.js`): the game tries settings in turns for two minutes on this very computer, keeps only what helps, shows two measured numbers, „Cofnij” gives all back.
+  - **Rozdzielczość świata** (`fabric/WorldScale`, module `worldsize`, 50–200 %, 1.16.5+): while `GameRenderer.renderLevel` runs, the game's main RenderTarget holds the textures of a smaller (larger) one, afterwards one pass brings the picture to the window and sharpens it; HUD, hand and menus keep every pixel.
+    Everything as large as the window has to change with it (outline, transparency targets – `fit()` after the exchange). Off with a shader pack and beside RenderScale / Resolution Control. Seen live on 1.16.5 – 26.4.1 except 1.8.9 (not there).
+  - **Java memory** (`src/main/jvm.js`): „Zalecane” is generational ZGC where it can be (Java 21+, 4 GB, 6 threads, Windows 10 1803+) – no frame over 33 ms in a fast flight where G1 had 6–14 – else G1. Shenandoah was worse on Java 17.
+  - **Cosmetics cost a third less** (`tools/faces.py` → the key `faces` in cosmetics.json, written by every `dump_models`; `Part.shut` / `firm`, `CosmeticsLayer.inWorld`): faces pressed against another box are not drawn close by, faces of closed boxes that look away never in the world – only there is the
+    eye known, never in a window's figure or with a shader pack. `FacesTest` draws every part twice and compares.
+  - **Going live** (`src/main/onair.js`, `core/WindowFrame` `live`): while TikTok LIVE Studio, OBS … runs and the player has never touched the switch, the game's full screen has no frame, so the chat stays over it. `.github/quit/check-live.js` (`zamykanie-gry.yml`, `only: live`) plays such an evening on Windows:
+    the ordinary full screen hides the chat on 1.13 – 26.2, without a frame it stays – also with the client of 2.1.2. TikTok's own help says to pop the chat out once more after the change („Pop-out”). The game's log says which kind of window it is („Okno gry: …”).
+  - **Polecane serwery up to 100** (`MAX_SERVERS` in both `featured.js`, tied by a test): the launcher asks only the servers in sight, eight at a time, a page's dots are nine at most; the panel has pages and a search. With a hundred servers each comes to the top about once in eight days (a turn is two hours).
 - **Battle pass za młotki** (the owner, 31 December: „jeżeli ktoś nie ma Hammer+, a chce battle pass, to może go kupić za młotki … w admin panelu … edytować cenę … rabaty, np. promocja 30%, i żeby się to pokazywało … w
   ofertach i subskrypcjach … młotki + battle pass”; launcher 2.1.2, the bot side after „Wdróż”). `hammershop-bot/src/web/battlepass.js` holds every rule: a pass = the **golden path of ONE season** on one Minecraft account – also the levels reached
   before it, what is left at the end comes by itself – and nothing else of Hammer+ (no XP bonus, no wardrobe).

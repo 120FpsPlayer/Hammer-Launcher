@@ -41,6 +41,8 @@ class Live {
   [DllImport("user32.dll")] static extern IntPtr GetTopWindow(IntPtr w);
   [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr w, uint how);
   [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
+  [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr w);
+  [DllImport("user32.dll")] static extern void keybd_event(byte key, byte scan, uint what, UIntPtr more);
   [DllImport("user32.dll")] static extern void mouse_event(uint what, uint x, uint y, uint data, UIntPtr more);
   [DllImport("user32.dll")] static extern bool PostMessage(IntPtr w, uint m, IntPtr a, IntPtr b);
   [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
@@ -70,7 +72,8 @@ class Live {
     switch (a[0]) {
       case "pid": pid = int.Parse(a[1]); return "{}";
       case "pop": Pop(); return "{}";
-      case "other": other.Show(); other.WindowState = FormWindowState.Normal; Click(other.Left + 250, other.Top + 300, false); return "{}";
+      // (on one monitor the other program lies under the game: brought up as Alt+Tab does it – with a key of ours held, Windows lets us)
+      case "other": other.Show(); other.WindowState = FormWindowState.Normal; keybd_event(0x12, 0, 0, UIntPtr.Zero); SetForegroundWindow(other.Handle); keybd_event(0x12, 0, 2, UIntPtr.Zero); Thread.Sleep(300); Click(other.Left + 250, other.Top + 300, false); return "{}";
       case "game": { var s = Screen.PrimaryScreen.Bounds; Click(s.Width / 2, 8, true); return "{}"; }
       case "f11": { var w = Game(); PostMessage(w, 0x100, (IntPtr) 0x7A, (IntPtr) 0x00570001); Thread.Sleep(120); PostMessage(w, 0x101, (IntPtr) 0x7A, unchecked((IntPtr) (int) 0xC0570001)); return "{}"; }
       case "shot": return Shot(a[1]);
@@ -131,10 +134,11 @@ const services = createServices({
   const ask = (line) => Promise.race([new Promise((r) => (waiting.push(r), helper.stdin.write(`${line}\n`))), sleep(20_000).then(() => ({ failed: 'no answer' }))]);
   const steps = [];
   const step = async (name, must, ...what) => {
+    const front = name === 'inny-program' ? 'other' : 'game';
     for (const w of what) (await ask(w), await sleep(w === 'f11' ? 3500 : 1800));
     const s = await ask(`shot ${MC}-${String(steps.length + 1)}-${name}`);
-    steps.push({ name, must, ...s });
-    console.log(`${s.chat ? 'seen    ' : 'NOT SEEN'} ${name}: ${JSON.stringify(s)}`);
+    steps.push({ name, must, front_ok: s.front === front, ...s });
+    console.log(`${s.chat ? 'seen    ' : 'NOT SEEN'} ${name}${s.front === front ? '' : ` (THE TEST did not get there: in front is ${s.front})`}: ${JSON.stringify(s)}`);
   };
 
   await services.launch(inst.id, {});
@@ -153,7 +157,7 @@ const services = createServices({
   await step('czat-odpiety-jeszcze-raz', true, 'pop', 'game');
   helper.stdin.end();
   child.kill('SIGKILL');
-  const bad = steps.filter((s) => s.must && !s.chat);
+  const bad = steps.filter((s) => s.must && (!s.chat || !s.front_ok));
   if (!ready) console.log(lines.slice(-60).join('\n'));
   console.log(lines.filter((l) => /\[Hammer|hammerclient|okn[oa] gry|bez ramki/i.test(l)).slice(-25).join('\n'));
   const text = `${ready && !bad.length ? '✅' : '❌'} ${MC} ${SET}: ${ready ? (bad.length ? `the chat is not seen after: ${bad.map((s) => s.name).join(', ')}` : 'the chat is seen over the game after every step') : 'the menu did not open'}`;

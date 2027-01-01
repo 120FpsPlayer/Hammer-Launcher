@@ -151,26 +151,29 @@ public final class RideRenderer {
         pose.pushPose();
         pose.translate(dx, dy, dz);
         mul(pose, FRAME);
+        Cosmetics.begin(item, motion);
         for (int i = 0; i < item.parts.size(); i++) {
             Cosmetics.Part part = item.parts.get(i);
             if (FarLook.gone(part, look)) continue;
             float[] quads = FarLook.quads(part, look);
+            boolean[] shut = FarLook.shut(part, look);
             if (quads.length == 0 || !Cosmetics.wornMatrix(item, i, motion, 0, PART, SCRATCH)) continue;
             pose.pushPose();
             // what stands up in front of the driver's own eyes
             if (first && (part.hide & Cosmetics.HIDE_EYES) != 0) pose.translate(0.0, item.low, 0.0);
             mul(pose, PART);
-            int draw = part.draw(), way = frame * Cosmetics.DRAWS + draw;
-            RenderType type = types[way] != null ? types[way] : (types[way] = CosmeticsLayer.renderType(item, draw, frame));
-            boolean lit = draw == Cosmetics.LIT;
+            boolean lit = part.draw() == Cosmetics.LIT;
             int l = part.glow ? FULL_BRIGHT : light, color = part.glow || part.clear ? Math.round(Math.min(1, SCRATCH[7]) * 255) << 24 | 0xFFFFFF : -1;
+            int draw = part.drawn(part.draw(), color), way = frame * Cosmetics.DRAWS + draw;
+            RenderType type = types[way] != null ? types[way] : (types[way] = CosmeticsLayer.renderType(item, draw, frame));
             //#if MC >= 1.21.9
-            out.submitCustomGeometry(pose, type, (p, vc) -> CosmeticsLayer.vertices(p, vc, quads, l, color, lit));
+            out.submitCustomGeometry(pose, type, (p, vc) -> CosmeticsLayer.vertices(p, vc, quads, shut, l, color, lit));
             //#else
-            CosmeticsLayer.vertices(pose.last(), out.getBuffer(type), quads, l, color, lit);
+            CosmeticsLayer.vertices(pose.last(), out.getBuffer(type), quads, shut, l, color, lit);
             //#endif
             pose.popPose();
         }
+        Cosmetics.end();
         pose.popPose();
     }
 

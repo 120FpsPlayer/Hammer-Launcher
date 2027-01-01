@@ -83,7 +83,7 @@ public final class WingWords {
             // where each piece begins, counted outwards from the middle of the back
             float[] from = new float[pieces.size()];
             for (int n = 0; n < from.length; n++) from[n] = Math.abs(at(item.parts.get(pieces.get(n))));
-            boolean small = item.parts.size() <= SMALL;
+            boolean small = item.pieces <= SMALL;
             float aside = Math.min(ASIDE_MOST * size, ASIDE * a.width(text) * k / text.length()), behind = small ? aside : Math.max(ASIDE_BEHIND * size, aside);
             for (int n = 0; n < from.length; n++) {
                 out[pieces.get(n)] = bit(a, text, k, side, from[0] + where[0] * size, where[1] * size, from, n, behind, aside, item.parts.get(pieces.get(n)), small ? FLAT : OVER);

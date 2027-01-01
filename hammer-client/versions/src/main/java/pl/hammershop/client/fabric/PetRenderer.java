@@ -117,11 +117,13 @@ public final class PetRenderer {
                 Poses.rotateY(pose, (float) Math.toRadians(180 - v.yaw));
                 //#endif
                 pose.scale(-1, -1, 1);
+                Cosmetics.begin(item, v);
                 for (int i = 0; i < item.parts.size(); i++) {
                     // (eyelids are only there while the pet blinks)
                     Cosmetics.Part part = item.parts.get(i);
                     if (FarLook.gone(part, look)) continue;
                     float[] quads = FarLook.quads(part, look);
+                    boolean[] shut = FarLook.shut(part, look);
                     if (quads.length == 0) continue;
                     if (!Cosmetics.petMatrix(item, i, v, PART, SCRATCH)) continue;
                     pose.pushPose();
@@ -130,22 +132,23 @@ public final class PetRenderer {
                     //#else
                     Poses.mul(pose, PART);
                     //#endif
-                    int draw = part.draw();
-                    int way = frame * Cosmetics.DRAWS + draw;
-                    RenderType type = made != null ? ForgeTextures.type(made, Math.min(frame, made.frames.length - 1), draw) : types[way] != null ? types[way] : (types[way] = CosmeticsLayer.renderType(item, draw, frame));
-                    boolean lit = draw == Cosmetics.LIT;
+                    boolean lit = part.draw() == Cosmetics.LIT;
                     // a part that glows by itself on a pet that does not (a robot's eyes, a flame): full brightness, and
                     // as solid as its animation says at this moment
                     int l = part.glow ? FULL_BRIGHT : shine;
                     int color = part.glow && !item.glow || part.clear ? (Math.round(Math.min(1, SCRATCH[7]) * 255) << 24) | 0xFFFFFF : -1;
+                    int draw = part.drawn(part.draw(), color);
+                    int way = frame * Cosmetics.DRAWS + draw;
+                    RenderType type = made != null ? ForgeTextures.type(made, Math.min(frame, made.frames.length - 1), draw) : types[way] != null ? types[way] : (types[way] = CosmeticsLayer.renderType(item, draw, frame));
                     //#if MC >= 1.21.9
-                    out.submitCustomGeometry(pose, type, (p, vc) -> CosmeticsLayer.vertices(p, vc, quads, l, color, lit));
+                    out.submitCustomGeometry(pose, type, (p, vc) -> CosmeticsLayer.vertices(p, vc, quads, shut, l, color, lit));
                     //#else
-                    CosmeticsLayer.vertices(pose.last(), out.getBuffer(type), quads, l, color, lit);
+                    CosmeticsLayer.vertices(pose.last(), out.getBuffer(type), quads, shut, l, color, lit);
                     //#endif
                     if (glow != null && !part.clear) CosmeticsLayer.shells(pose, out, part, look, glow, mark, Math.min(1, SCRATCH[7]) * Math.max(0.3f, Math.min(1, 24f / item.parts.size())));
                     pose.popPose();
                 }
+                Cosmetics.end();
                 pose.popPose();
                 if (away < PetNames.RANGE * PetNames.RANGE && mark != null && mark.name() != null) name(pose, out, mark, pet.owner, item, dx, dy, dz, Math.sqrt(away));
             }

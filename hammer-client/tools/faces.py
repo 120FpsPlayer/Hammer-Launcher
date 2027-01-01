@@ -5,13 +5,15 @@ face pressed against another box is never seen at all, and some are not painted.
 for a player in a whole season set, with every frame.
 
 For every box that has something to say a part gets "faces": one number a box –
-  bits 0–5  the face is drawn (the order of Cosmetics.box: down, up, x−, z−, x+, z+),
-  bit 6     a closed box: all six are painted whole, in every frame of a moving picture – the sides that look away from the camera
-            can be left out while drawing, nobody can look into it.
+  bits 0–5  the face is painted (the order of Cosmetics.box: down, up, x−, z−, x+, z+),
+  bit 6     a closed box: all six are painted whole, in every picture of a moving one – the sides that look away from the camera
+            can be left out while drawing, nobody can look into it;
+  bit 7     every pixel is either there or not (no soft ones): a glowing part of such boxes needs no sorting;
+  bits 8–13 the face is pressed against a closed box of the same part: only drawn when that one is too far away to be.
 A part without the key is drawn as ever. The look does not change: what is left out could not be seen from anywhere
-(tools/check_faces.py draws things from many sides with and without it and compares).
+(FacesTest draws things from many sides with and without it and compares).
 
-  python3 tools/faces.py            over cosmetics.json as it is; gen_cosmetics.py calls it at its end
+  python3 tools/faces.py            over cosmetics.json as it is; gen_cosmetics.dump_models does it with every writing
   python3 tools/faces.py --count    only says what it would do
 """
 import json
@@ -24,7 +26,9 @@ from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__))
 ASSETS = os.path.join(HERE, '..', 'common', 'src', 'main', 'resources', 'assets', 'hammerclient')
 CLOSED = 64
+FIRM = 128
 ALL = 63
+PRESSED = 8  # (so many bits to the left)
 # a pixel the game's cut-out drawing keeps, and one that is there without a doubt
 EMPTY, WHOLE = 1, 250
 # a point this far off a face (the model's pixels) has to lie in another box: then the face is pressed against it
@@ -51,17 +55,18 @@ def rectangles(b):
 
 
 def alpha(frames, rect, density):
-    """(the faintest, the strongest) pixel of this face over all frames."""
+    """(the faintest, the strongest pixel of this face over all frames, is there one in between)."""
     x0, y0, x1, y1 = [c * density for c in rect]
     # (a face may begin inside a pixel: whatever it touches counts)
     a, b, c, e = int(np.floor(x0 + 1e-4)), int(np.floor(y0 + 1e-4)), int(np.ceil(x1 - 1e-4)), int(np.ceil(y1 - 1e-4))
-    low, high = 255, 0
+    low, high, soft = 255, 0, False
     for f in frames:
         part = f[max(0, b):max(b + 1, e), max(0, a):max(a + 1, c)]
         if part.size == 0 or a < 0 or b < 0 or c > f.shape[1] or e > f.shape[0]:
-            return 0, 255  # (outside the picture: who knows)
+            return 0, 255, True  # (outside the picture: who knows)
         low, high = min(low, int(part.min())), max(high, int(part.max()))
-    return low, high
+        soft = soft or bool(((part >= EMPTY) & (part < WHOLE)).any())
+    return low, high, soft
 
 
 def bounds(b):
@@ -97,26 +102,32 @@ def pressed(lo, hi, side, others):
 def faces(part, frames, density, itemglow):
     boxes = part['boxes']
     see_through = part.get('glow', itemglow) or part.get('clear', False)
-    masks, closed = [], []
+    masks, closed, firm = [], [], []
     for b in boxes:
-        mask, whole = 0, min(b['size']) > 0
+        mask, whole, hard = 0, min(b['size']) > 0, True
         for i, rect in enumerate(rectangles(b)):
             if rect is None:
                 continue
-            low, high = alpha(frames, rect, density)
+            low, high, soft = alpha(frames, rect, density)
             if high >= EMPTY:
                 mask |= 1 << i
             whole &= low >= WHOLE
+            hard &= not soft
         masks.append(mask)
-        closed.append(whole and not see_through)
+        closed.append(whole)
+        firm.append(hard)
     solid = [(i, *bounds(b)) for i, b in enumerate(boxes) if closed[i]]
     for n, b in enumerate(boxes):
+        if see_through:
+            break
         lo, hi = bounds(b)
         others = [(a, c) for i, a, c in solid if i != n]
         for i in range(6):
-            if masks[n] >> i & 1 and not see_through and pressed(lo, hi, i, others):
-                masks[n] &= ~(1 << i)
-    return [m | (CLOSED if c else 0) for m, c in zip(masks, closed)]
+            # (a mirrored box has its left and right changed round: Cosmetics.box)
+            side = {2: 4, 4: 2}.get(i, i) if b.get('mirror') else i
+            if masks[n] >> i & 1 and pressed(lo, hi, side, others):
+                masks[n] |= 1 << i + PRESSED
+    return [m | (CLOSED if c else 0) | (FIRM if f else 0) for m, c, f in zip(masks, closed, firm)]
 
 
 def plain(box):
@@ -135,10 +146,11 @@ def mark(items, say=None):
             if not part['boxes']:
                 continue
             f = faces(part, frames, item['density'], item.get('glow', False))
-            if any(x != plain(box) for x, box in zip(f, part['boxes'])):
+            glows = part.get('glow', item.get('glow', False))
+            if any(x & ~FIRM != plain(box) for x, box in zip(f, part['boxes'])) or glows and all(x & FIRM for x in f):
                 part['faces'] = f
             for x, box in zip(f, part['boxes']):
-                n = bin(x & ALL).count('1')
+                n = bin(x & ALL & ~(x >> PRESSED)).count('1')
                 a += bin(plain(box)).count('1')
                 b += n
                 c += min(3, n) if x & CLOSED else n
@@ -153,6 +165,9 @@ if __name__ == '__main__':
     root = json.load(open(path, encoding='utf8'))
     total = mark(root['items'], print if '-v' in sys.argv else None)
     print('ścianki: %d, rysowane %d, z jednej strony najwyżej %d' % total)
+    glowing = [p for i in root['items'] for p in i['parts'] if p.get('glow', i.get('glow', False))]
+    print('świecące części: %d, w tym bez miękkich pikseli %d' % (len(glowing), sum(1 for p in glowing if 'faces' in p and all(x & FIRM for x in p['faces']))))
     if '--count' not in sys.argv:
         import gen_cosmetics
-        gen_cosmetics.dump_models(root, path)
+        with open(path, 'w', encoding='utf8') as f:
+            gen_cosmetics.dump_models(root, f, marked=True)

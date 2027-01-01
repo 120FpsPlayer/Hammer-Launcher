@@ -114,7 +114,15 @@ public final class FarLook {
         int step = look & 15;
         if (step == 0) return part.quads;
         float[] q = part.far[step];
-        return q != null ? q : (part.far[step] = shorter(part.quads, STEPS[step]));
+        return q != null ? q : (part.far[step] = shorter(part.all, part.traits, STEPS[step]));
+    }
+
+    /** {@link Cosmetics.Part#shut} for the faces {@link #quads} gives from there. */
+    public static boolean[] shut(Cosmetics.Part part, int look) {
+        int step = look & 15;
+        if (step == 0 || part.traits == null) return part.shut;
+        boolean[] b = part.farShut[step];
+        return b != null ? b : (part.farShut[step] = shut(part.all, part.traits, STEPS[step]));
     }
 
     /** The side of a square as big as this face, in blocks – 0 for one that is only a line at this size. */
@@ -134,14 +142,32 @@ public final class FarLook {
         return most;
     }
 
-    static float[] shorter(float[] quads, float smallest) {
+    /**
+     * The faces at least this big. Close by (0) one that another box lies on is not needed; from further away it is – the box
+     * on it may be too small to be drawn there, and one would look through a hole.
+     */
+    static float[] shorter(float[] quads, byte[] traits, float smallest) {
         int face = 4 * Cosmetics.STRIDE, n = 0;
         float[] out = new float[quads.length];
         for (int i = 0; i + face <= quads.length; i += face) {
-            if (size(quads, i, smallest) < smallest) continue;
+            if (left(quads, traits, i, smallest)) continue;
             System.arraycopy(quads, i, out, n, face);
             n += face;
         }
         return n == quads.length ? quads : n == 0 ? NOTHING : Arrays.copyOf(out, n);
+    }
+
+    static boolean[] shut(float[] quads, byte[] traits, float smallest) {
+        if (traits == null) return null;
+        int face = 4 * Cosmetics.STRIDE, n = 0;
+        boolean any = false;
+        boolean[] out = new boolean[traits.length];
+        for (int i = 0; i + face <= quads.length; i += face) if (!left(quads, traits, i, smallest)) any |= out[n++] = (traits[i / face] & Cosmetics.SHUT) != 0;
+        return any ? Arrays.copyOf(out, n) : null;
+    }
+
+    private static boolean left(float[] quads, byte[] traits, int i, float smallest) {
+        if (smallest > 0) return size(quads, i, smallest) < smallest;
+        return traits != null && (traits[i / (4 * Cosmetics.STRIDE)] & Cosmetics.PRESSED) != 0;
     }
 }

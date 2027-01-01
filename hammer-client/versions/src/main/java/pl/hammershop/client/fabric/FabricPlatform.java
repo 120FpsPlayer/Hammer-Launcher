@@ -430,6 +430,7 @@ public final class FabricPlatform implements Platform, Game {
         }
         OwnScreens.tick();
         firstFrame();
+        windowNote();
         if (!ok()) return;
         ticks++;
         ClassWarmup.tick(mc().level != null);
@@ -2507,6 +2508,28 @@ public final class FabricPlatform implements Platform, Game {
         BorderlessWindow window = (BorderlessWindow) (Object) mc.getWindow();
         if (window.hammer$bare() != BorderlessWindow.wanted()) window.hammer$again();
         //#endif
+    }
+
+    private static String windowSaid = "";
+
+    /** One line in the log whenever the game's window becomes another kind of one: whether a live chat can be seen over it at all. */
+    private static void windowNote() {
+        Minecraft mc = mc();
+        if (mc.getWindow() == null || mc.options == null) return;
+        //#if MC >= 1.19
+        boolean full = mc.options.fullscreen().get();
+        //#else
+        boolean full = mc.getWindow().isFullscreen();
+        //#endif
+        //#if MC >= 26.3
+        boolean bare = !mc.options.exclusiveFullscreen().get();
+        //#else
+        boolean bare = ((BorderlessWindow) (Object) mc.getWindow()).hammer$bare();
+        //#endif
+        String now = !full ? "okno" : bare ? "pełny ekran bez ramki (inne okna mogą być nad grą)" : "zwykły pełny ekran (zasłania inne okna)";
+        if (now.equals(windowSaid)) return;
+        windowSaid = now;
+        Log.info("Okno gry: " + now + (Hammer.config() != null && Hammer.config().live() ? ", działa program do live’ów" : ""));
     }
 
     /** Once, when the game runs: a window made before our settings were read. */

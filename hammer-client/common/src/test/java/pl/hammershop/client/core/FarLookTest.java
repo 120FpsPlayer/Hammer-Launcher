@@ -41,13 +41,15 @@ class FarLookTest {
         for (int season = 1; season <= 3; season++) {
             List<Cosmetics.Part> parts = dressed(season);
             assertTrue(parts.size() > 30, "season " + season);
-            int all = faces(parts, 0), before = all;
+            // (close by a face another box lies on is left out – further away it is needed again: that box may be too small to be drawn there)
+            int all = faces(parts, 0), before = parts.stream().mapToInt(p -> p.all.length / (4 * Cosmetics.STRIDE)).sum();
+            assertTrue(all <= before);
             StringBuilder line = new StringBuilder("sezon " + season + ": " + all + " ścianek");
             for (double d = 1; d <= 90; d += 0.5) {
                 int look = FarLook.level(d), n = faces(parts, look);
                 assertTrue(n <= before, "never more from further away");
                 if (d <= FarLook.NEAR) assertEquals(all, n, "whole at " + d);
-                before = n;
+                else before = n;
                 if (d == 16 || d == 24 || d == 32 || d == 40 || d == 60) line.append(" · ").append((int) d).append(" m: ").append(n);
             }
             System.out.println(line);
@@ -63,7 +65,7 @@ class FarLookTest {
             for (Cosmetics.Part p : item.parts) {
                 Set<String> own = new HashSet<>();
                 int face = 4 * Cosmetics.STRIDE;
-                for (int i = 0; i < p.quads.length; i += face) own.add(java.util.Arrays.toString(java.util.Arrays.copyOfRange(p.quads, i, i + face)));
+                for (int i = 0; i < p.all.length; i += face) own.add(java.util.Arrays.toString(java.util.Arrays.copyOfRange(p.all, i, i + face)));
                 for (double d : new double[] {5, 13, 20, 31, 33, 50, 63, 70}) {
                     int look = FarLook.level(d);
                     float[] q = FarLook.quads(p, look);

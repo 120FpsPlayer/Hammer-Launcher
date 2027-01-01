@@ -12,6 +12,9 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.Items;
 //#if MC >= 1.20.5
+//#if MC >= 1.21.5
+import org.lwjgl.system.MemoryUtil;
+//#endif
 import org.joml.Matrix4f;
 //#endif
 import pl.hammershop.client.core.Cosmetics;
@@ -177,25 +180,27 @@ public final class CosmeticsLayer extends RenderLayer<AbstractClientPlayer, Play
     private void item(PoseStack pose, MultiBufferSource out, int light, HumanoidModel<?> model, Cosmetics.Item item, Cosmetics.Motion motion, float lift, Forge.Mark mark) {
     //#endif
         if (item == null) return;
-        float nearer = Cosmetics.nearer(item.slot); // (two things worn together never fight for one place)
+        float nearer = item.nearer; // (two things worn together never fight for one place)
         RenderType[] types = this.types.computeIfAbsent(item.file, file -> new RenderType[Cosmetics.DRAWS * item.frames]);
         int look = CosmeticsLayer.look, frame = FarLook.plain(look) ? 0 : item.frameAt(System.currentTimeMillis());
         // reforged: the same picture in the player's colour, bright in the dark and with a soft light round it
         ForgeTextures.Made made = mark != null && mark.colored() ? ForgeTextures.cosmetic(item, mark.color()) : null, glow = mark != null && mark.glows() && !FarLook.plain(look) ? ForgeTextures.glow(item) : null;
         if (mark != null && mark.glows()) light = FULL_BRIGHT;
         // (a thing of many parts: the lights round each lie over one another – fainter then, or all one sees is a fog of the colour)
-        boolean big = item.parts.size() > 12;
-        float soft = big ? Math.max(0.3f, 12f / item.parts.size()) : 1;
+        boolean big = item.pieces > 12;
+        float soft = big ? Math.max(0.3f, 12f / item.pieces) : 1;
         // a word on the wings: cut into the pieces it moves with
         java.util.List<Forge.Word> said = mark == null || FarLook.plain(look) ? java.util.List.of() : mark.words();
         ItemMesh.Letters[][] words = said.isEmpty() ? null : new ItemMesh.Letters[said.size()][];
         for (int i = 0; i < said.size(); i++) words[i] = WingWords.of(item, said.get(i), mark.font());
+        Cosmetics.begin(item, motion);
         for (int i = 0; i < item.parts.size(); i++) {
             Cosmetics.Part part = item.parts.get(i);
             boolean letters = false;
             if (words != null) for (ItemMesh.Letters[] word : words) letters |= word != null && word[i] != null;
             if (!part.fits(slim) || (part.hide & covered) != 0 || !letters && FarLook.gone(part, look)) continue;
             float[] quads = FarLook.quads(part, look);
+            boolean[] shut = FarLook.shut(part, look);
             if (quads.length == 0 && !letters) continue;
             if (!Cosmetics.wornMatrix(item, i, motion, lift, PART, MOVE)) continue;
             if (groundTurn != 0 && part.bone == Cosmetics.Bone.ROOT) Cosmetics.turned(PART, groundTurn);
@@ -219,19 +224,20 @@ public final class CosmeticsLayer extends RenderLayer<AbstractClientPlayer, Play
             //#endif
             int l = part.glow ? FULL_BRIGHT : light;
             int color = part.glow || part.clear ? (Math.round(Math.min(1, MOVE[7]) * 255) << 24) | 0xFFFFFF : -1;
-            int draw = part.draw();
+            boolean lit = part.draw() == Cosmetics.LIT;
+            int draw = part.drawn(part.draw(), color);
             int way = frame * Cosmetics.DRAWS + draw;
             RenderType t = made != null ? ForgeTextures.type(made, Math.min(frame, made.frames.length - 1), draw) : types[way] != null ? types[way] : (types[way] = renderType(item, draw, frame));
-            boolean lit = draw == Cosmetics.LIT;
             //#if MC >= 1.21.9
-            if (quads.length > 0) out.submitCustomGeometry(pose, t, (p, vc) -> vertices(p, vc, quads, l, color, lit));
+            if (quads.length > 0) out.submitCustomGeometry(pose, t, (p, vc) -> vertices(p, vc, quads, shut, l, color, lit));
             //#else
-            if (quads.length > 0) vertices(pose.last(), out.getBuffer(t), quads, l, color, lit);
+            if (quads.length > 0) vertices(pose.last(), out.getBuffer(t), quads, shut, l, color, lit);
             //#endif
             if (letters) for (ItemMesh.Letters[] word : words) if (word != null && word[i] != null) write(pose, out, word[i], mark, light);
             if (glow != null && !part.clear && quads.length > 0 && !(big && part.glow)) shells(pose, out, part, look, glow, mark, Math.min(1, MOVE[7]) * soft);
             pose.popPose();
         }
+        Cosmetics.end();
     }
 
     private static final Map<String, RenderType[]> LETTERS = new HashMap<>();
@@ -298,16 +304,33 @@ public final class CosmeticsLayer extends RenderLayer<AbstractClientPlayer, Play
         vertices(pose, vc, q, light, color, lit, -1);
     }
 
+    /** shut: which of the faces belong to closed boxes ({@link Cosmetics.Part#shut}) – the ones that look away from the camera are left out then. */
+    static void vertices(PoseStack.Pose pose, VertexConsumer vc, float[] q, boolean[] shut, int light, int color, boolean lit) {
+        vertices(pose, vc, q, color >>> 24 == 255 ? shut : null, light, color, lit, -1, 0);
+    }
+
     /**
      * up: which way „up” is for a lit part – -1 in a body's space (it hangs upside down, y grows downwards), 1 in an item's: the
      * letters engraved on a sword were lit from below there, and grey.
      */
     static void vertices(PoseStack.Pose pose, VertexConsumer vc, float[] q, int light, int color, boolean lit, int up) {
-        vertices(pose, vc, q, light, color, lit, up, 0);
+        vertices(pose, vc, q, null, light, color, lit, up, 0);
     }
 
     /** side: only the faces that look towards z (1) or away from it (-1); 0: all of them. */
     static void vertices(PoseStack.Pose pose, VertexConsumer vc, float[] q, int light, int color, boolean lit, int up, int side) {
+        vertices(pose, vc, q, null, light, color, lit, up, side);
+    }
+
+    /**
+     * The world is being drawn, from a camera that stands in the middle of its space – there, and only there, it is known which way a face looks.
+     * (A figure in a window is drawn without an eye, a shader pack draws everything once more as the sun sees it.)
+     */
+    static boolean inWorld;
+    /** Walking rocks the picture by up to a tenth of a block, and the eye with it. */
+    private static final float ROCKS = 0.25f;
+
+    private static void vertices(PoseStack.Pose pose, VertexConsumer vc, float[] q, boolean[] shut, int light, int color, boolean lit, int up, int side) {
         //#if MC >= 1.19.3
         // the game's own way for its models: the four corners turned by hand (no object is made for any of them), the normal
         // once a face, and every vertex handed over whole
@@ -318,8 +341,54 @@ public final class CosmeticsLayer extends RenderLayer<AbstractClientPlayer, Play
         //#if MC < 1.21
         float alpha = (color >>> 24) / 255f, red = (color >> 16 & 255) / 255f, green = (color >> 8 & 255) / 255f, blue = (color & 255) / 255f;
         //#endif
+        // where the camera is among the faces: what becomes the middle of the world's space
+        boolean eye = shut != null && inWorld;
+        float ex = 0, ey = 0, ez = 0, margin = 0;
+        if (eye) {
+            float a = m11 * m22 - m21 * m12, b = m20 * m12 - m10 * m22, c = m10 * m21 - m20 * m11, det = m00 * a + m01 * b + m02 * c;
+            if (Math.abs(det) < 1e-9f) eye = false;
+            else {
+                ex = -(a * m30 + b * m31 + c * m32) / det;
+                ey = -((m21 * m02 - m01 * m22) * m30 + (m00 * m22 - m20 * m02) * m31 + (m20 * m01 - m00 * m21) * m32) / det;
+                ez = -((m01 * m12 - m11 * m02) * m30 + (m10 * m02 - m00 * m12) * m31 + (m00 * m11 - m10 * m01) * m32) / det;
+                margin = ROCKS / (float) Math.cbrt(Math.abs(det));
+            }
+        }
+        //#if MC >= 1.21.5
+        if (Bulk.takesEntities(vc)) {
+            // straight into memory: what is the same for the whole part is worked out once, a corner is seven stores
+            long from = Bulk.desk(q.length / Cosmetics.STRIDE), p = from, rest = (long) light << 32 | OverlayTexture.NO_OVERLAY & 0xFFFFFFFFL;
+            int abgr = color & 0xFF00FF00 | color >> 16 & 0xFF | (color & 0xFF) << 16, normal = 0;
+            float la = Float.NaN, lb = 0, lc = 0;
+            for (int f = 0; f + 4 * Cosmetics.STRIDE <= q.length; f += 4 * Cosmetics.STRIDE) {
+                if (side * q[f + 7] < 0 || eye && shut[f / (4 * Cosmetics.STRIDE)] && Cosmetics.away(q, f, ex, ey, ez, margin)) continue;
+                float a = lit ? 0 : q[f + 5], b = lit ? up : q[f + 6], c = lit ? 0 : q[f + 7];
+                if (a != la || b != lb || c != lc) {
+                    la = a;
+                    lb = b;
+                    lc = c;
+                    float nx = n00 * a + n10 * b + n20 * c, ny = n01 * a + n11 * b + n21 * c, nz = n02 * a + n12 * b + n22 * c, length = (float) Math.sqrt(nx * nx + ny * ny + nz * nz);
+                    float k = lit && up > 0 || length <= 1e-6f ? 0 : 127 / length;
+                    normal = lit && up > 0 ? 127 << 8 : (int) (nx * k) & 255 | ((int) (ny * k) & 255) << 8 | ((int) (nz * k) & 255) << 16;
+                }
+                for (int i = f; i < f + 4 * Cosmetics.STRIDE; i += Cosmetics.STRIDE, p += Bulk.ENTITY) {
+                    float x = q[i], y = q[i + 1], z = q[i + 2];
+                    MemoryUtil.memPutFloat(p, m00 * x + m10 * y + m20 * z + m30);
+                    MemoryUtil.memPutFloat(p + 4, m01 * x + m11 * y + m21 * z + m31);
+                    MemoryUtil.memPutFloat(p + 8, m02 * x + m12 * y + m22 * z + m32);
+                    MemoryUtil.memPutInt(p + 12, abgr);
+                    MemoryUtil.memPutFloat(p + 16, q[i + 3]);
+                    MemoryUtil.memPutFloat(p + 20, q[i + 4]);
+                    MemoryUtil.memPutLong(p + 24, rest);
+                    MemoryUtil.memPutInt(p + 32, normal);
+                }
+            }
+            Bulk.entities(vc, (int) ((p - from) / Bulk.ENTITY));
+            return;
+        }
+        //#endif
         for (int f = 0; f + 4 * Cosmetics.STRIDE <= q.length; f += 4 * Cosmetics.STRIDE) {
-            if (side * q[f + 7] < 0) continue;
+            if (side * q[f + 7] < 0 || eye && shut[f / (4 * Cosmetics.STRIDE)] && Cosmetics.away(q, f, ex, ey, ez, margin)) continue;
             float a = lit ? 0 : q[f + 5], b = lit ? up : q[f + 6], c = lit ? 0 : q[f + 7];
             float nx = n00 * a + n10 * b + n20 * c, ny = n01 * a + n11 * b + n21 * c, nz = n02 * a + n12 * b + n22 * c;
             float length = (float) Math.sqrt(nx * nx + ny * ny + nz * nz);

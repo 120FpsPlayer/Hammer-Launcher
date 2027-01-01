@@ -142,6 +142,17 @@ public final class Cosmetics {
     public static final int CLEAR = 3;
     public static final int DRAWS = 4;
 
+    /** What is known of a face ({@link Part#traits}): it belongs to a closed box; another box of the same part lies right on it. */
+    static final byte SHUT = 1, PRESSED = 2;
+
+    /**
+     * Does the face that begins at q[f] look away from an eye at (x, y, z) in the same space – by more than `margin`? Of a closed box
+     * such a face is never seen. The eye is not known to a hair (walking rocks the picture), so a face right on the edge counts as seen.
+     */
+    public static boolean away(float[] q, int f, float x, float y, float z, float margin) {
+        return q[f + 5] * (x - q[f]) + q[f + 6] * (y - q[f + 1]) + q[f + 7] * (z - q[f + 2]) < -margin;
+    }
+
     public enum Anim {
         NONE,
         // wings: the inner piece at the back, and the outer pieces that hang on it and trail behind its beat
@@ -183,9 +194,20 @@ public final class Cosmetics {
          * clothes – a hood, a collar, the toe of a shoe – would poke through the armour over it.
          */
         public final int hide;
+        /**
+         * For every face of {@link #quads}: it belongs to a closed box, nobody can look into it – seen from behind it need not be drawn
+         * ({@link Cosmetics#away}). Null: nothing is known about any of them (tools/faces.py).
+         */
+        public final boolean[] shut;
+        /** A glowing part without one soft pixel: as long as it is whole it is drawn cut out, which needs no sorting. */
+        public final boolean firm;
+        /** Every painted face, also the ones pressed against another box – seen once that one is too small to be drawn – and what is known of each. */
+        final float[] all;
+        final byte[] traits;
         /** How big its biggest face is (the side of a square like it, blocks), and the lists of faces that are left from further away ({@link FarLook}). */
         final float biggest;
         final float[][] far = new float[FarLook.STEPS.length][];
+        final boolean[][] farShut = new boolean[FarLook.STEPS.length][];
 
         Part(Bone bone, float px, float py, float pz, Anim anim, int parent, float[] quads) {
             this(bone, px, py, pz, anim, parent, quads, 0, 1, false);
@@ -200,6 +222,13 @@ public final class Cosmetics {
         }
 
         Part(Bone bone, float px, float py, float pz, Anim anim, int parent, float[] quads, float phase, float rate, boolean glow, boolean clear, int arms, int hide) {
+            this(bone, px, py, pz, anim, parent, quads, null, false, phase, rate, glow, clear, arms, hide);
+        }
+
+        Part(Bone bone, float px, float py, float pz, Anim anim, int parent, float[] all, byte[] traits, boolean firm, float phase, float rate, boolean glow, boolean clear, int arms, int hide) {
+            this.all = all;
+            this.traits = traits;
+            this.firm = firm && glow;
             this.clear = clear;
             this.arms = arms;
             this.hide = hide;
@@ -209,8 +238,9 @@ public final class Cosmetics {
             this.pz = pz;
             this.anim = anim;
             this.parent = parent;
-            this.quads = quads;
-            this.biggest = FarLook.biggest(quads);
+            this.quads = FarLook.shorter(all, traits, 0);
+            this.shut = FarLook.shut(all, traits, 0);
+            this.biggest = FarLook.biggest(all);
             this.phase = phase;
             this.rate = rate;
             this.glow = glow;
@@ -218,6 +248,21 @@ public final class Cosmetics {
 
         public int vertices() {
             return quads.length / STRIDE;
+        }
+
+        /** It never moves on its bone, and its corners are counted from there. */
+        boolean still() {
+            return bone != Bone.PET && anim == Anim.NONE && parent < 0 && px == 0 && py == 0 && pz == 0;
+        }
+
+        /** Drawn in the same way, at the same times, on the same bone. */
+        boolean like(Part o) {
+            return bone == o.bone && glow == o.glow && clear == o.clear && arms == o.arms && hide == o.hide;
+        }
+
+        /** Hangs at the same place, moves the same way: the two can be one. */
+        boolean beside(Part o) {
+            return like(o) && bone != Bone.PET && parent < 0 && o.parent < 0 && anim == o.anim && px == o.px && py == o.py && pz == o.pz && phase == o.phase && rate == o.rate;
         }
 
         /**
@@ -229,6 +274,11 @@ public final class Cosmetics {
         public int draw() {
             if (clear) return CLEAR;
             return !glow ? SOLID : anim == Anim.GLOW || anim == Anim.GLINT || anim == Anim.PULSE ? SOFT : LIT;
+        }
+
+        /** {@link #draw} as it is set up: a glowing part with no soft pixel that is not fading just now (its colour) is cut out like a solid one. */
+        public int drawn(int draw, int color) {
+            return draw == LIT && firm && color >>> 24 == 255 ? SOLID : draw;
         }
 
         /** Is this part for a model with such arms (slim: 3 pixels wide)? */
@@ -262,6 +312,10 @@ public final class Cosmetics {
         /** How much lower its driver sees what stands in front of their eyes ({@link #HIDE_EYES}; blocks). */
         public final float low;
 
+        /** How many pieces that hang at places of their own it was built of (what never moves is joined into one part: {@link #parts} is shorter). */
+        public int pieces;
+        /** {@link Cosmetics#nearer} of its slot. */
+        public final float nearer;
         /** The highest and the lowest point (blocks on its bone, y grows downwards) – of what always shows. */
         public final float top;
         public final float bottom;
@@ -280,6 +334,8 @@ public final class Cosmetics {
 
         Item(String id, String slot, boolean glow, List<Part> parts, boolean walks, float hover, WingStyle wing, String gait, String file, int season, int frames, int fps, float low) {
             this.low = low;
+            this.nearer = Cosmetics.nearer(slot);
+            this.pieces = parts.size();
             this.file = file;
             this.season = season;
             this.frames = frames;
@@ -829,7 +885,9 @@ public final class Cosmetics {
         float py = p.py + lift;
         float pz = p.pz;
         if (p.parent >= 0 && p.parent < index) {
-            if (!wornMatrix(item, p.parent, m, lift, out, scratch)) return false;
+            int known = Joints.known(item, m, p.parent, out);
+            if (known == Joints.GONE) return false;
+            if (known == Joints.UNKNOWN && !Joints.keep(item, m, p.parent, wornMatrix(item, p.parent, m, lift, out, scratch), out)) return false;
             Part q = item.parts.get(p.parent);
             px -= q.px;
             py -= q.py + lift;
@@ -841,6 +899,48 @@ public final class Cosmetics {
         rotate(out, scratch[3], scratch[4], scratch[5]);
         if (scratch[6] != 1) scale(out, scratch[6]);
         return true;
+    }
+
+    /**
+     * Where the parts are that others hang on, while one thing is drawn ({@link #begin} … {@link #end}): a wing of six pieces worked out its first
+     * one six times, its second five times – with every frame. Only on the render thread, as all drawing.
+     */
+    private static final class Joints {
+        static final int UNKNOWN = 0, THERE = 1, GONE = 2;
+        private static Item item;
+        private static Object moment;
+        private static float[][] at = new float[0][];
+        private static byte[] state = new byte[0];
+
+        static int known(Item i, Object m, int part, float[] out) {
+            if (item != i || moment != m) return UNKNOWN;
+            if (state[part] == THERE) System.arraycopy(at[part], 0, out, 0, 16);
+            return state[part];
+        }
+
+        static boolean keep(Item i, Object m, int part, boolean there, float[] matrix) {
+            if (item == i && moment == m) {
+                state[part] = (byte) (there ? THERE : GONE);
+                if (there) System.arraycopy(matrix, 0, at[part], 0, 16);
+            }
+            return there;
+        }
+    }
+
+    /** This thing is drawn now, as it stands at this moment (a {@link Motion} or a {@link Pets.View} that does not change until {@link #end}). */
+    public static void begin(Item item, Object moment) {
+        int n = item.parts.size();
+        if (Joints.state.length < n) {
+            Joints.state = new byte[n + 16];
+            Joints.at = new float[n + 16][16];
+        } else java.util.Arrays.fill(Joints.state, 0, n, (byte) 0);
+        Joints.item = item;
+        Joints.moment = moment;
+    }
+
+    public static void end() {
+        Joints.item = null;
+        Joints.moment = null;
     }
 
     /** Turns a finished matrix round the figure's own middle by `angle` (radians): what stands on the ground in an emote played together. */
@@ -1142,7 +1242,9 @@ public final class Cosmetics {
         float py = p.py;
         float pz = p.pz;
         if (p.parent >= 0 && p.parent < index) {
-            if (!petMatrix(item, p.parent, v, out, scratch)) return false;
+            int known = Joints.known(item, v, p.parent, out);
+            if (known == Joints.GONE) return false;
+            if (known == Joints.UNKNOWN && !Joints.keep(item, v, p.parent, petMatrix(item, p.parent, v, out, scratch), out)) return false;
             Part q = item.parts.get(p.parent);
             px -= q.px;
             py -= q.py;
@@ -1241,23 +1343,31 @@ public final class Cosmetics {
             boolean glow = o.has("glow") && o.get("glow").getAsBoolean();
             List<Part> parts = new ArrayList<>();
             JsonArray list = o.getAsJsonArray("parts");
-            // (a boat's and a horse's: what never moves is one draw however many joints it was built of)
-            boolean ride = BOAT.equals(text(o, "slot")) || HORSE.equals(text(o, "slot"));
             // where each part of the file ended up: parents are counted by place in the file
             int[] placed = new int[list.size()];
+            int pieces = 0;
+            Part before = null;
             for (int n = 0; n < list.size(); n++) {
                 Part part = part(list.get(n).getAsJsonObject(), density, tw, th, glow, placed, n);
-                if (ride && part.anim == Anim.NONE && part.parent < 0) part = at0(part);
+                // what never moves on its bone is one draw, however many joints it was built of – half of all parts are like that
+                // (not a pet's: those move with what the pet does)
+                boolean still = part.bone != Bone.PET && part.anim == Anim.NONE && (part.parent < 0 || parts.get(part.parent).still());
+                if (before == null || !before.beside(part)) pieces++;
+                before = part;
+                if (still) part = at0(part);
                 int same = parts.size() - 1;
-                if (ride && part.anim == Anim.NONE && part.parent < 0) while (same >= 0 && !(parts.get(same).anim == Anim.NONE && parts.get(same).parent < 0 && parts.get(same).glow == part.glow && parts.get(same).clear == part.clear && parts.get(same).hide == part.hide)) same--;
+                if (still) while (same >= 0 && !(parts.get(same).still() && parts.get(same).like(part) && parts.get(same).firm == part.firm)) same--;
                 Part last = same < 0 ? null : parts.get(same);
                 // parts that hang at the same place and move together become one (the halo's ring is one draw, not
                 // twelve) – not a pet's, and not one that hangs on another part
-                if (last != null && part.bone != Bone.PET && part.parent < 0 && last.parent < 0 && last.bone == part.bone && last.anim == part.anim && last.px == part.px && last.py == part.py
-                        && last.pz == part.pz && last.phase == part.phase && last.rate == part.rate && last.glow == part.glow && last.clear == part.clear && last.arms == part.arms && last.hide == part.hide) {
-                    float[] both = java.util.Arrays.copyOf(last.quads, last.quads.length + part.quads.length);
-                    System.arraycopy(part.quads, 0, both, last.quads.length, part.quads.length);
-                    parts.set(same, new Part(part.bone, part.px, part.py, part.pz, part.anim, -1, both, part.phase, part.rate, part.glow, part.clear, part.arms, part.hide));
+                if (last != null && last.beside(part) && last.firm == part.firm) {
+                    float[] both = java.util.Arrays.copyOf(last.all, last.all.length + part.all.length);
+                    System.arraycopy(part.all, 0, both, last.all.length, part.all.length);
+                    int face = 4 * STRIDE;
+                    byte[] traits = last.traits == null && part.traits == null ? null : new byte[both.length / face];
+                    if (last.traits != null) System.arraycopy(last.traits, 0, traits, 0, last.traits.length);
+                    if (part.traits != null) System.arraycopy(part.traits, 0, traits, last.all.length / face, part.traits.length);
+                    parts.set(same, new Part(part.bone, part.px, part.py, part.pz, part.anim, -1, both, traits, last.firm && part.firm, part.phase, part.rate, part.glow, part.clear, part.arms, part.hide));
                 } else {
                     parts.add(part);
                     same = parts.size() - 1;
@@ -1270,6 +1380,7 @@ public final class Cosmetics {
             String file = text(o, "file");
             Item item = new Item(id, o.get("slot").getAsString(), glow, Collections.unmodifiableList(parts), walks, hover, wingStyle(o.get("wing")), text(o, "gait"),
                     file == null ? id : file, (int) number(o, "season", 0), Math.max(1, Math.min(32, (int) number(o, "frames", 1))), Math.max(1, Math.min(30, (int) number(o, "fps", 8))), number(o, "low", 0) / 16);
+            item.pieces = pieces;
             items.put(item.slot + '/' + id, item);
             byId.putIfAbsent(id, item);
         }
@@ -1295,13 +1406,13 @@ public final class Cosmetics {
 
     /** A part that never moves, its corners counted from the thing's middle instead of its own joint. */
     private static Part at0(Part p) {
-        float[] q = p.quads.clone();
+        float[] q = p.all.clone();
         for (int i = 0; i < q.length; i += STRIDE) {
             q[i] += p.px;
             q[i + 1] += p.py;
             q[i + 2] += p.pz;
         }
-        return new Part(p.bone, 0, 0, 0, p.anim, -1, q, 0, 1, p.glow, p.clear, p.arms, p.hide);
+        return new Part(p.bone, 0, 0, 0, p.anim, -1, q, p.traits, p.firm, 0, 1, p.glow, p.clear, p.arms, p.hide);
     }
 
     private static WingStyle wingStyle(JsonElement e) {
@@ -1354,11 +1465,34 @@ public final class Cosmetics {
             default -> Anim.NONE;
         };
         List<float[]> quads = new ArrayList<>();
+        // what is known of the sides of each box (tools/faces.py)
+        JsonArray known = o.get("faces") instanceof JsonArray f && f.size() == o.getAsJsonArray("boxes").size() ? f : null;
+        List<Byte> traits = new ArrayList<>();
+        boolean firm = known != null;
+        int nth = 0;
         for (JsonElement be : o.getAsJsonArray("boxes")) {
             JsonObject b = be.getAsJsonObject();
-            box(quads, floats(b.getAsJsonArray("origin")), floats(b.getAsJsonArray("size")), floats(b.getAsJsonArray("uv")), b.has("inflate") ? b.get("inflate").getAsFloat() : 0f,
+            int first = quads.size();
+            float[] size = floats(b.getAsJsonArray("size"));
+            box(quads, floats(b.getAsJsonArray("origin")), size, floats(b.getAsJsonArray("uv")), b.has("inflate") ? b.get("inflate").getAsFloat() : 0f,
                     b.has("mirror") && b.get("mirror").getAsBoolean(), density, tw, th);
+            if (known == null) continue;
+            int sides = known.get(nth++).getAsInt();
+            firm &= (sides & 128) != 0;
+            boolean flat = size[0] * size[2] > 0, side = size[2] * size[1] > 0, face = size[0] * size[1] > 0;
+            boolean[] there = {flat, flat, side, face, side, face};
+            for (int i = 0, at = first; i < 6; i++) {
+                if (!there[i]) continue;
+                if ((sides >> i & 1) == 0) {
+                    quads.remove(at); // (nothing is painted on it)
+                    continue;
+                }
+                traits.add((byte) ((sides & 64) != 0 ? (sides >> 8 + i & 1) != 0 ? SHUT | PRESSED : SHUT : (sides >> 8 + i & 1) != 0 ? PRESSED : 0));
+                at++;
+            }
         }
+        byte[] what = known == null ? null : new byte[traits.size()];
+        if (what != null) for (int i = 0; i < what.length; i++) what[i] = traits.get(i);
         float[] data = new float[quads.size() * 4 * STRIDE];
         double rx = Math.toRadians(rot[0]);
         double ry = Math.toRadians(rot[1]);
@@ -1397,7 +1531,7 @@ public final class Cosmetics {
         int arms = "wide".equals(armsFor) ? ARMS_WIDE : "slim".equals(armsFor) ? ARMS_SLIM : ARMS_ANY;
         String under = text(o, "hide");
         int hide = "head".equals(under) ? HIDE_HEAD : "chest".equals(under) ? HIDE_CHEST : "legs".equals(under) ? HIDE_LEGS : "feet".equals(under) ? HIDE_FEET : "eyes".equals(under) ? HIDE_EYES : 0;
-        return new Part(bone, pivot[0] / 16f, pivot[1] / 16f, pivot[2] / 16f, anim, parent, data, number(o, "phase", 0), number(o, "rate", 1), glow, clear, arms, hide);
+        return new Part(bone, pivot[0] / 16f, pivot[1] / 16f, pivot[2] / 16f, anim, parent, data, what, firm, number(o, "phase", 0), number(o, "rate", 1), glow, clear, arms, hide);
     }
 
     /** Rotates like Minecraft's model parts: x first, then y, then z (R = Rz·Ry·Rx). */
