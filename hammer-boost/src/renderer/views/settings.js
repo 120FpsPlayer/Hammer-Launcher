@@ -3,7 +3,7 @@
 HB.pages.settings = (root) => {
   const { el, state, call, clear, bus, count } = HB;
   root.classList.add('narrow');
-  const sw = (key, title, text) => el('div.row', el('div', el('b', title), el('p', text)), HB.toggle(state.settings[key], title, async (v) => {
+  const sw = (key, title, text) => el('div.row', el('div', el('b', title), el('p', text), HB.proof(state.proofs?.[key])), HB.toggle(state.settings[key], title, async (v) => {
     state.settings = await call('set', { key, value: v });
     bus.emit('settings');
     if (key === 'motion') HB.motion();

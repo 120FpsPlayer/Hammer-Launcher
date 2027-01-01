@@ -131,7 +131,7 @@
     return sheet('Gotowe', null, (body) => body.append(el('ul.doneList',
       set && el('li', el('b', `Grafika w ${g.name}: ${set.presets.find((p) => p.id === set.active)?.name ?? 'ustawiona'}`), el('p', 'Zobaczysz ją przy następnym uruchomieniu gry.')),
       r.done.length > 0 && el('li', el('b', `Windows: ${count(r.done.length, 'ustawienie włączone', 'ustawienia włączone', 'ustawień włączonych')}`), el('p', r.done.map((id) => state.tweaks.find((t) => t.id === id)?.title).filter(Boolean).join(' · '))),
-      s.session !== false && el('li', el('b', 'W każdej grze, samo'), el('p', [s.calm !== false && 'programy w tle ustępują grze procesora', s.power !== false && 'procesor ma pełną moc', s.priority !== false && 'gra ma pierwszeństwo'].filter(Boolean).join(', ').replace(/^./, (c) => c.toUpperCase()).concat('.')))),
+      s.session !== false && el('li', el('b', 'W każdej grze, samo'), el('p', [s.calm !== false && 'programy w tle ustępują grze procesora', s.power !== false && 'procesor ma pełną moc', s.priority !== false && 'gra ma pierwszeństwo'].filter(Boolean).join(', ').replace(/^./, (c) => c.toUpperCase()).concat('.')), s.calm !== false && HB.proof(state.proofs?.calm))),
     more.length > 0 && el('section.more', el('h3', 'To da jeszcze więcej, ale musisz zrobić to sam'), el('ul', more.map((f) => el(`li.find.soft${f.level === 'big' ? '.big' : ''}`, el('b', f.title), HB.proof(f.proof), el('div.acts', HB.fixButton(f), HB.doneButton(f))))))), {
       wide: more.length > 0,
       foot: (close) => [needs(r, 'pc') && el('span.left', 'Uruchom komputer ponownie, żeby zadziałało wszystko.'), el('button.btn.quiet', { onclick: () => (close(), HB.go('fps', { game: g?.id })) }, 'Zmierz FPS'), el('button.btn.hot', { onclick: () => close() }, 'Super')],

@@ -28,6 +28,7 @@ const { createMeasure } = require('./fpstest');
 const { brakes } = require('./brakes');
 const { weak, firstOnLine } = require('./tweaks');
 const { createAccess } = require('./access');
+const PROOF = require('../catalog/proof');
 
 const DEFAULTS = { session: true, power: true, priority: true, calm: true, wifi: true, closeApps: [], tray: true, trayTold: false, login: false, sounds: true, motion: true, welcome: false, own: [], hidden: [], servers: {}, checked: [], last: null };
 const SWITCHES = ['session', 'power', 'priority', 'calm', 'wifi', 'tray', 'trayTold', 'login', 'sounds', 'motion', 'welcome'];
@@ -185,7 +186,7 @@ function createApp({ dir, emit = () => {}, battery, exe = process.execPath, args
   const api = {
     /** All that is known at once (from the last time, so the window is there immediately). */
     async start() {
-      return { version: require('../../package.json').version, facts, findings: probe ? findings() : [], known: Boolean(probe), games: list.map(publicGame), catalog: { myths: catalog.myths, hidden: catalog.hiddenTweaks, games: catalog.games.map((g) => ({ id: g.id, name: g.name, color: g.color, servers: g.servers })), dns: RESOLVERS }, settings, session: session.state(), played: played(), fps: fpsTests(), hasTool: Boolean(tool && fs.existsSync(tool)), weak: weak(facts), names: NAMES, admin: await sys.isAdmin(), platform: process.platform, access: await access.view() };
+      return { version: require('../../package.json').version, facts, findings: probe ? findings() : [], known: Boolean(probe), games: list.map(publicGame), proofs: PROOF, catalog: { myths: catalog.myths, hidden: catalog.hiddenTweaks, games: catalog.games.map((g) => ({ id: g.id, name: g.name, color: g.color, servers: g.servers })), dns: RESOLVERS }, settings, session: session.state(), played: played(), fps: fpsTests(), hasTool: Boolean(tool && fs.existsSync(tool)), weak: weak(facts), names: NAMES, admin: await sys.isAdmin(), platform: process.platform, access: await access.view() };
     },
     async look() {
       await lookAtComputer();

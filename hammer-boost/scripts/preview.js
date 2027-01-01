@@ -63,7 +63,7 @@ function made(change = () => {}) {
     places: places({ LOCALAPPDATA: '/x/Local' }).map((p, i) => ({ id: p.id, name: p.name, what: p.what, base: p.base, bytes: [3_420_000_000, 512_000_000, 88_000_000, 640_000_000, 5_100_000_000][i], count: [4210, 6, 48, 902, 3100][i] })),
     startup: [app('Discord', 'C:\\Users\\Gracz\\AppData\\Local\\Discord\\Update.exe', true), app('EpicGamesLauncher', 'C:\\Epic\\EpicGamesLauncher.exe', true), app('OneDrive', 'C:\\OneDrive.exe', true), app('RiotClient', 'C:\\Riot Games\\RiotClientServices.exe', true), app('SecurityHealth', 'C:\\Windows\\SecurityHealthSystray.exe', true, true), app('Steam', 'C:\\Steam\\steam.exe', false), app('Spotify', 'C:\\Spotify.exe', true)],
     programs: [['chrome.exe', 'Google Chrome', 'Każda karta to osobny kawałek pamięci.', 2140, 3.4], ['discord.exe', 'Discord', 'Zostaw, jeśli gadasz z ekipą. Nakładkę w grze możesz wyłączyć w ustawieniach Discorda.', 612, 0.8], ['wallpaper64.exe', 'Wallpaper Engine', 'Ruchoma tapeta korzysta z karty graficznej.', 388, 2.1], ['epicgameslauncher.exe', 'Epic Games Launcher', 'Po uruchomieniu gry nie jest już potrzebny.', 341, 0.2], ['onedrive.exe', 'OneDrive', 'Wysyła pliki do chmury, także w środku meczu.', 126, 0]].map(([id, name, note, mb, cpu]) => ({ id, name, note, path: 'C:\\x', mb, cpu, count: 1, advice: true })),
-    fps: [], speed: 1,
+    fps: [], speed: 1, proofs: require('../src/catalog/proof'),
     access: { state: 'active', until: Date.now() + 200 * DAY, kind: 'year', code: 'HB-7K2M-9QXR-4TWZ', devices: 1, maxDevices: 2, trial: { days: 3, used: true }, sub: null, plans: PLANS, ready: true, there: true, waiting: null },
   };
   change(d);
