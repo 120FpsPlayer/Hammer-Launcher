@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       only:
-        description: 'screen = tylko „Pełny ekran a inne okna”'
+        description: 'screen = tylko „Pełny ekran a inne okna”, live = tylko „Czat z live’a nad grą”'
         default: ''
       build:
         description: 'Numer budowania instalatora, z którego wziąć Hammer Client (puste = ostatnie udane)'
@@ -28,7 +28,7 @@ concurrency:
 jobs:
   versions:
     name: Wersje gry
-    if: inputs.only != 'screen'
+    if: (inputs.only || '') == ''
     runs-on: ubuntu-latest
     outputs:
       list: ${{ steps.list.outputs.list }}
@@ -83,6 +83,7 @@ jobs:
   # „Pełny ekran” must not touch the monitor's resolution, and without a frame a chat stays over it: Windows would squeeze every other program's window (.github/quit/check-screen.js)
   screen:
     name: Pełny ekran a inne okna (${{ matrix.mc }})
+    if: (inputs.only || 'screen') == 'screen'
     runs-on: windows-latest
     timeout-minutes: 25
     strategy:
@@ -127,4 +128,54 @@ jobs:
         with:
           name: okno-${{ matrix.mc }}
           path: okno
+          if-no-files-found: ignore
+
+  # … and a streamer's chat stays over the game, whatever is clicked (.github/quit/check-live.js)
+  live:
+    name: Czat z live’a nad grą (${{ matrix.mc }})
+    if: (inputs.only || 'live') == 'live'
+    runs-on: windows-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        mc: ['1.8.9', '1.20.1', '1.21.4', '1.21.11', '26.2', '26.4.1']
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      GH_TOKEN: ${{ github.token }}
+      BUILD: ${{ inputs.build }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: hammer-launcher/package-lock.json
+      - run: npm ci
+        working-directory: hammer-launcher
+      - name: Hammer Client (ostatnia udana budowa)
+        shell: bash
+        run: |
+          RUN="$BUILD"
+          [ -n "$RUN" ] || RUN=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/hammer-launcher.yml/runs?branch=$GITHUB_REF_NAME&status=success&per_page=1" --jq '.workflow_runs[0].id')
+          gh run download "$RUN" -n hammer-client -D hammer-launcher/resources/hammer-client
+          ls hammer-launcher/resources/hammer-client | head -3
+      - name: Mesa (OpenGL bez karty graficznej)
+        shell: bash
+        run: |
+          gh release download -R pal1000/mesa-dist-win -p '*-release-msvc.7z' -D mesa-dl
+          7z x mesa-dl/*.7z -omesa x64/ -y > /dev/null
+          ls mesa/x64 | head -40
+      - name: Czat zostaje nad grą
+        shell: bash
+        run: MESA="$(cygpath -w "$PWD/mesa/x64")" node .github/quit/check-live.js
+        env:
+          MC: ${{ matrix.mc }}
+          GALLIUM_DRIVER: llvmpipe
+          SHOTS: ${{ github.workspace }}/live
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: live-${{ matrix.mc }}
+          path: live
           if-no-files-found: ignore
