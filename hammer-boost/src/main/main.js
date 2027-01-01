@@ -8,7 +8,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { spawn } = require('node:child_process');
-const { app, BrowserWindow, Menu, Tray, dialog, ipcMain, nativeImage, net, protocol, safeStorage, session: sessions, shell } = require('electron');
+const { app, BrowserWindow, Menu, Tray, dialog, ipcMain, nativeImage, net, powerMonitor, protocol, safeStorage, session: sessions, shell } = require('electron');
 const { FLAG, serve } = require('./elevated');
 const { createApp, helperTools } = require('./app');
 
@@ -69,6 +69,7 @@ function start() {
         tray?.displayBalloon?.({ title: 'Hammer Boost działa dalej', content: 'Pilnuje gier z ikony przy zegarze. Wyłączysz to w Ustawieniach.', icon: nativeImage.createFromPath(ICON) });
       }
     });
+    win.on('session-end', () => boost.end()); // (Windows is switched off: the player's plan goes back if there is still time)
     win.on('closed', () => {
       win = null;
       boost.stopWatch();
@@ -103,12 +104,14 @@ function start() {
         if (name === 'session') tray?.setToolTip(data ? `Hammer Boost – ${data.name}` : 'Hammer Boost');
       },
       exe: process.execPath, args: app.isPackaged ? [] : [app.getAppPath()], tool: TOOL, open,
+      battery: async () => powerMonitor.isOnBatteryPower(),
       startExe: (exe, args) => spawn(exe, args, { cwd: path.dirname(exe), detached: true, stdio: 'ignore' }).on('error', () => shell.openPath(exe)).unref(),
       pickExe: async () => (await dialog.showOpenDialog(win, { title: 'Wskaż plik gry', filters: [{ name: 'Program gry', extensions: ['exe'] }], properties: ['openFile'] })).filePaths?.[0] ?? null,
       iconOf: async (exe) => (await app.getFileIcon(exe, { size: 'large' })).toDataURL(),
       // what the website said about the access is sealed by Windows for this user (DPAPI)
       seal: safeStorage.isEncryptionAvailable() ? { seal: (text) => safeStorage.encryptString(text), open: (data) => safeStorage.decryptString(data) } : undefined,
-      onSettings: (s) => app.isPackaged && app.setLoginItemSettings({ openAtLogin: s.login, args: ['--background'] }),
+      // (the portable file unpacks itself into a folder that is gone afterwards: Windows has to start the file the player has)
+      onSettings: (s) => app.isPackaged && app.setLoginItemSettings({ openAtLogin: s.login, args: ['--background'], ...(process.env.PORTABLE_EXECUTABLE_FILE && { path: process.env.PORTABLE_EXECUTABLE_FILE }) }),
     });
     // hb://app/… = the window's own files · hb://art/<game> = the cover of a game that was found, from the player's own disk. Nothing else.
     const fileOf = (f) => net.fetch(pathToFileURL(f).href);
@@ -151,8 +154,10 @@ function start() {
       tray.on('click', show);
     }
     boost.begin();
+    powerMonitor.on('on-battery', () => boost.cable(true).catch(() => null));
+    powerMonitor.on('on-ac', () => boost.cable(false).catch(() => null));
     if (background && boost.settings().tray && tray) {
-      boost.api.games().catch(() => null); // (without the window nobody else asks which games there are)
+      setTimeout(() => boost.api.look().catch(() => null), 20_000); // (without the window nobody else looks at the computer and its games)
     } else createWindow();
   });
 }

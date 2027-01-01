@@ -1,7 +1,7 @@
 # The network card's own energy saving. read: what it has · off: all of it to 0 (only where the driver knows a 0) · set: back to a list.
 $names = '*EEE', 'EEE', 'EEELinkAdvertisement', 'AdvancedEEE', 'EnableGreenEthernet', 'GreenEthernet', 'PowerSavingMode', 'AutoPowerSaveModeEnabled', 'ULPMode', '*SelectiveSuspend', 'EnableSavePowerNow', 'SavePowerNowEnabled', 'PowerSaveMode'
 $a = Get-NetAdapter -IncludeHidden | Where-Object { "$($_.InterfaceGuid)" -eq $in.guid } | Select-Object -First 1
-if (-not $a) { throw 'Nie widzę tej karty sieciowej.' }
+if (-not $a) { if ($in.do -eq 'set') { [Console]::Out.Write('{"gone":true}'); return }; throw 'Nie widzę tej karty sieciowej.' } # (given back to a card that is gone: nothing to give)
 $have = @(Get-NetAdapterAdvancedProperty -InterfaceDescription $a.InterfaceDescription -AllProperties -ErrorAction SilentlyContinue | Where-Object { $names -contains $_.RegistryKeyword -and @($_.ValidRegistryValues) -contains '0' })
 function Now { ,@($have | ForEach-Object { [ordered]@{ key = $_.RegistryKeyword; value = "$(@($_.RegistryValue)[0])"; name = $_.DisplayName } }) }
 $changed = 0

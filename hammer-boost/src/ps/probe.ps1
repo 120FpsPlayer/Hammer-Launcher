@@ -3,16 +3,51 @@ $o = [ordered]@{}
 function Part($name, [scriptblock]$do) { try { $v = & $do; if ($null -ne $v) { $script:o[$name] = $v } } catch { } }
 function Cim($class) { Get-CimInstance -ClassName $class -OperationTimeoutSec 10 -ErrorAction Stop }
 
-Part 'os' { $x = Cim Win32_OperatingSystem; [ordered]@{ name = $x.Caption; build = [int]$x.BuildNumber; upHours = [math]::Round(((Get-Date) - $x.LastBootUpTime).TotalHours, 1); totalMb = [math]::Round($x.TotalVisibleMemorySize / 1024); freeMb = [math]::Round($x.FreePhysicalMemory / 1024) } }
+Part 'os' { $x = Cim Win32_OperatingSystem; [ordered]@{ name = $x.Caption; build = [int]$x.BuildNumber; patch = [int](Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' -ErrorAction SilentlyContinue).UBR; upHours = [math]::Round(((Get-Date) - $x.LastBootUpTime).TotalHours, 1); totalMb = [math]::Round($x.TotalVisibleMemorySize / 1024); freeMb = [math]::Round($x.FreePhysicalMemory / 1024) } }
 Part 'cpu' { $x = @(Cim Win32_Processor)[0]; [ordered]@{ name = ($x.Name -replace '\s+', ' ').Trim(); cores = $x.NumberOfCores; threads = $x.NumberOfLogicalProcessors; mhz = $x.MaxClockSpeed; load = $x.LoadPercentage } }
 Part 'board' { $x = @(Cim Win32_BaseBoard)[0]; $c = @(Cim Win32_ComputerSystem)[0]; [ordered]@{ maker = $x.Manufacturer; model = $x.Product; pc = $c.Model; domain = [bool]$c.PartOfDomain } }
 Part 'laptop' { $t = @((Cim Win32_SystemEnclosure).ChassisTypes); [bool]($t | Where-Object { $_ -in 8, 9, 10, 11, 12, 14, 18, 21, 30, 31, 32 }) }
+Part 'desktop' { $t = @((Cim Win32_SystemEnclosure).ChassisTypes); [bool]($t | Where-Object { $_ -in 3, 4, 5, 6, 7, 13, 15, 16, 23, 24, 35, 36 }) }
+Part 'recording' { (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\GameDVR' -ErrorAction Stop).HistoricalCaptureEnabled -eq 1 }
 Part 'battery' { $b = @(Cim Win32_Battery); if ($b.Count) { [ordered]@{ percent = $b[0].EstimatedChargeRemaining; discharging = ($b[0].BatteryStatus -in 1, 4, 5) } } }
 Part 'ram' { ,@(Cim Win32_PhysicalMemory | ForEach-Object { [ordered]@{ gb = [math]::Round($_.Capacity / 1GB, 1); speed = $_.Speed; now = $_.ConfiguredClockSpeed; type = $_.SMBIOSMemoryType; part = "$($_.PartNumber)".Trim(); maker = "$($_.Manufacturer)".Trim(); slot = $_.DeviceLocator; bank = $_.BankLabel } }) }
 Part 'gpus' {
   $mem = @{}
   Get-ChildItem 'HKLM:\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}' -ErrorAction SilentlyContinue | ForEach-Object { try { $p = Get-ItemProperty $_.PSPath -ErrorAction Stop; if ($p.DriverDesc -and $p.'HardwareInformation.qwMemorySize') { $mem[$p.DriverDesc] = [math]::Round([double]$p.'HardwareInformation.qwMemorySize' / 1MB) } } catch { } }
   ,@(Cim Win32_VideoController | ForEach-Object { [ordered]@{ name = $_.Name; driver = $_.DriverVersion; date = $(if ($_.DriverDate) { $_.DriverDate.ToString('yyyy-MM-dd') } else { $null }); vramMb = $mem[$_.Name]; pnp = "$($_.PNPDeviceID)".Split('\')[0] } })
+}
+# How much of the card's memory the processor reaches at once (Resizable BAR) – NVIDIA's own tool says it.
+Part 'bar1' { $n = "$env:SystemRoot\System32\nvidia-smi.exe"; if (Test-Path $n) { $t = (& $n -q -d MEMORY) -join "`n"; if ($t -match 'BAR1[^\n]*\n\s*Total\s*:\s*(\d+)\s*MiB') { [int]$Matches[1] } } }
+# Does each card schedule its own work (HAGS)? Windows is asked itself: can it, is it on, is it the driver's choice.
+Part 'hags' {
+  Add-Type -TypeDefinition @'
+using System; using System.Collections.Generic; using System.Runtime.InteropServices;
+public static class HbGpu {
+  [StructLayout(LayoutKind.Sequential)] struct One { public uint h; public uint low; public int high; public uint sources; public int precise; }
+  [StructLayout(LayoutKind.Sequential)] struct Many { public uint n; public IntPtr list; }
+  [StructLayout(LayoutKind.Sequential)] struct Ask { public uint h; public int type; public IntPtr data; public uint size; }
+  [DllImport("gdi32.dll")] static extern int D3DKMTEnumAdapters2(ref Many e);
+  [DllImport("gdi32.dll")] static extern int D3DKMTQueryAdapterInfo(ref Ask q);
+  [DllImport("gdi32.dll")] static extern int D3DKMTCloseAdapter(ref uint h);
+  public static List<object[]> All() {
+    var l = new List<object[]>(); var m = new Many(); int size = Marshal.SizeOf(typeof(One));
+    if (D3DKMTEnumAdapters2(ref m) < 0 || m.n == 0 || m.n > 64) return l;
+    m.list = Marshal.AllocHGlobal(size * (int)m.n); IntPtr b = Marshal.AllocHGlobal(4096);
+    try {
+      if (D3DKMTEnumAdapters2(ref m) < 0) return l;
+      for (int i = 0; i < m.n; i++) {
+        var a = (One)Marshal.PtrToStructure(new IntPtr(m.list.ToInt64() + i * size), typeof(One)); uint h = a.h;
+        for (int k = 0; k < 4096; k++) Marshal.WriteByte(b, k, 0);
+        var q = new Ask(); q.h = h; q.type = 8; q.data = b; q.size = 2080; string name = D3DKMTQueryAdapterInfo(ref q) >= 0 ? Marshal.PtrToStringUni(b) : "";
+        Marshal.WriteInt32(b, 0); q.type = 70; q.size = 4; int bits = D3DKMTQueryAdapterInfo(ref q) >= 0 ? Marshal.ReadInt32(b) : -1;
+        D3DKMTCloseAdapter(ref h); l.Add(new object[] { name, bits });
+      }
+    } finally { Marshal.FreeHGlobal(m.list); Marshal.FreeHGlobal(b); }
+    return l;
+  }
+}
+'@
+  ,@([HbGpu]::All() | Where-Object { $_[1] -ge 0 } | ForEach-Object { [ordered]@{ name = $_[0]; can = [bool]($_[1] -band 1); on = [bool]($_[1] -band 2) } })
 }
 Part 'disks' {
   $kinds = @{}

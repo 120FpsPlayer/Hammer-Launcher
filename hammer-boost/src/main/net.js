@@ -4,7 +4,7 @@
  * Everything about ping. Nothing is sent anywhere but the questions themselves.
  *   servers(list)     how far each server of a game is (a few questions each)
  *   watch(target)     one question a second to one server – the live graph
- *   where(target)     „Gdzie jest lag?”: router, provider, internet and server asked at the same time for ~20 s → who is to blame
+ *   where(target)     „Gdzie jest lag?”: router, provider, internet and server asked at the same time for ~30 s → who is to blame
  *   load()            ping while the line is full (bufferbloat): what somebody's film or a download does to a game
  *   dns()             which phone book of the internet answers fastest
  * What Windows' ping prints is read without knowing its language: an answer has „TTL=” and milliseconds.
@@ -35,12 +35,13 @@ const round = (v) => (v === null || v === undefined ? null : Math.round(v * 10) 
 function sum(times) {
   const got = times.filter((t) => t !== null);
   const steps = got.slice(1).map((t, i) => Math.abs(t - got[i]));
-  return { ms: round(median(got)), jitter: round(steps.length ? steps.reduce((a, b) => a + b, 0) / steps.length : 0), worst: got.length ? round(Math.max(...got)) : null, best: got.length ? round(Math.min(...got)) : null, loss: times.length ? Math.round(((times.length - got.length) / times.length) * 100) : 0, sent: times.length };
+  return { ms: round(median(got)), jitter: round(steps.length ? steps.reduce((a, b) => a + b, 0) / steps.length : 0), worst: got.length ? round(Math.max(...got)) : null, best: got.length ? round(Math.min(...got)) : null, spikes: got.filter((t) => t - median(got) > 30).length, loss: times.length ? Math.round(((times.length - got.length) / times.length) * 100) : 0, sent: times.length };
 }
 /** One line of ping: a number of ms, null = this one was lost, undefined = not an answer at all (a header, a summary). */
 function pingLine(line) {
   if (/ttl[=: ]\s*\d+/i.test(line)) {
-    const m = /([=<])\s*(\d+(?:[.,]\d+)?)\s*ms/i.exec(line);
+    // (the unit is „ms” in most languages, „мс” in some: the number that stands right before the TTL)
+    const m = /([=<])\s*(\d+(?:[.,]\d+)?)\s*[^\s\d]{0,4}\s+ttl/i.exec(line) ?? /([=<])\s*(\d+(?:[.,]\d+)?)\s*ms/i.exec(line);
     return m ? (m[1] === '<' ? 0.5 : Number(m[2].replace(',', '.'))) : undefined;
   }
   return undefined;
@@ -185,7 +186,7 @@ function createNet({ exec = run, fetchFn = (...a) => fetch(...a), connect = conn
   async function where(target, onStep = () => {}) {
     const w = await way();
     onStep('way', { router: Boolean(w.gateway), provider: Boolean(w.provider) });
-    const N = 20;
+    const N = 30;
     const t = target ? await resolve(target) : null;
     const ask = async (id, job) => {
       const r = job ? sum(await job()) : null;
@@ -281,14 +282,14 @@ function createNet({ exec = run, fetchFn = (...a) => fetch(...a), connect = conn
 
 const gradeOf = (more) => (more <= 5 ? 'A+' : more <= 15 ? 'A' : more <= 35 ? 'B' : more <= 80 ? 'C' : more <= 200 ? 'D' : 'F');
 
-/** Is it bad there? Spikes and losses count, not the distance. */
-const sick = (r) => Boolean(r && (r.loss >= 5 || r.jitter > 8 || (r.worst - r.ms > 40 && r.jitter > 3)));
+/** Is it bad there? Spikes and losses count, not the distance – and one lost question or one spike in half a minute is nothing. */
+const sick = (r) => Boolean(r && (r.loss >= 7 || r.jitter > 8 || (r.spikes ?? 0) >= 3));
 /** Who is to blame: the first place on the way where it goes wrong – and everything behind it is wrong too. */
 function blame({ router, provider, internet, server }) {
   if (!internet && !server && !router) return { who: 'nobody', level: 'bad', title: 'Brak internetu', text: 'Żaden serwer nie odpowiedział. Sprawdź kabel albo Wi-Fi i uruchom router ponownie.' };
   const beyond = sick(internet) || sick(server) || sick(provider);
   if (router && (sick(router) || router.ms > 12)) {
-    return beyond || router.ms > 12 || router.loss >= 5
+    return beyond || router.ms > 12 || router.loss >= 7
       ? { who: 'router', level: 'bad', title: 'Lag robi się w domu', text: 'Już droga do routera skacze albo gubi pakiety. Podłącz kabel, a jeśli musisz grać przez Wi-Fi: sieć 5 GHz, bliżej routera i bez ściany po drodze.' }
       : { who: 'router', level: 'ok', title: 'Wygląda dobrze', text: 'Router czasem odpowiada wolniej, ale dalej wszystko idzie równo. To normalne, na ping w grze nie wpływa.' };
   }

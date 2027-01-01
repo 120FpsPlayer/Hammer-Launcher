@@ -7,6 +7,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { createHash } = require('node:crypto');
 
 const read = (file, max = 4 * 1024 * 1024) => {
   try {
@@ -52,6 +53,12 @@ function vdf(text) {
 }
 
 const NOT_A_GAME = /redist|directx|dotnet|vc_?redist|crash(handler|report|pad|sender|dump|client)|reporter|setup|unins|install|helper|launcher|updater|(^|_)cef|webhelper|easyanticheat|battleye|beservice|(^|_)eac|anticheat|touchup|cleanup|activation|benchmark|editor|server|console|prereq|epicwebhelper|7z|ffmpeg|steamerrorreporter|config|settings/i;
+/** In Steam's library, but no games: overlays, recorders, tools (full power and a place before other programs all day long would only hurt). */
+const TOOLS = new Set(['431960', '993090', '629520', '1366800', '1905180', '250820', '388080', '365670', '431730', '223850', '908520', '1325860', '1812620', '404790', '382110', '1068820', '1787090', '3301060', '620980', '570770', '1009850', '228980', '1391110', '1493710', '1628350', '1826330']);
+const TOOL_NAME = /proton|steam linux runtime|steamworks|steamvr|soundtrack|dedicated server|wallpaper engine|lossless scaling|soundpad|crosshair|obs studio|benchmark|3dmark|borderless gaming|\bsdk\b|\beditor\b|blender|aseprite|krita|voicemod|vtube studio|desktop mate|fpsvr/i;
+/** Makers and shops whose programs are games – anything else in the list of installed programs has to be in the catalogue. */
+const SHOPS = [[/electronic arts/i, 'ea'], [/ubisoft/i, 'ubisoft'], [/gog\.com/i, 'gog'], [/blizzard|activision/i, 'battlenet'], [/rockstar games|wargaming|gaijin|cognosphere|mihoyo|hoyoverse|kuro games|krafton|bethesda|cd projekt/i, 'inne']];
+const NOT_A_PRODUCT = /launcher|^ea app|^origin$|battle\.net$|ubisoft connect|uplay$|galaxy|social club|anti-?cheat|redistributable|game center|updater|support|runtime/i;
 const NOT_A_FOLDER = /^(_?commonredist|redist|directx|easyanticheat|battleye|support|installers?|__installer|dotnet|mono|engine|logs?|screenshots|soundtrack|docs?)$/i;
 
 /** The biggest program of a game's folder that is not a helper – good for games nobody told us about. */
@@ -79,6 +86,23 @@ function mainExe(dir, depth = 4, budget = { files: 4000 }) {
   return best?.full ?? null;
 }
 
+/** The tail of a Store package's name, made from its publisher (that is how Windows does it). */
+function publisherId(publisher) {
+  const bits = [...createHash('sha256').update(Buffer.from(publisher, 'utf16le')).digest().subarray(0, 8)].map((b) => b.toString(2).padStart(8, '0')).join('').padEnd(65, '0');
+  return Array.from({ length: 13 }, (_, i) => '0123456789abcdefghjkmnpqrstvwxyz'[parseInt(bits.slice(i * 5, i * 5 + 5), 2)]).join('');
+}
+/** appxmanifest.xml or MicrosoftGame.config → „Name_publisher!App”, what shell:AppsFolder starts. */
+function appOf(xml) {
+  const text = String(xml).replace(/<!--[\s\S]*?-->/g, '');
+  const at = (tag, name) => new RegExp(`<${tag}\\b[^>]*\\b${name}\\s*=\\s*"([^"]+)"`, 'i').exec(text)?.[1]?.replace(/&quot;/g, '"').replace(/&amp;/g, '&') ?? null;
+  const name = at('Identity', 'Name');
+  const publisher = at('Identity', 'Publisher');
+  const id = at('Application', 'Id') ?? at('Executable', 'Id');
+  const app = name && publisher && id ? `${name}_${publisherId(publisher)}!${id}` : null;
+  return app && APP.test(app) ? app : null;
+}
+const APP = /^[\w.-]{3,120}_[0-9a-z]{13}![\w.-]{1,64}$/;
+
 /** catalog: [{ id, name, exe: ['cs2.exe'], rel: ['game/bin/win64/cs2.exe'], steam: '730', epic: 'Fortnite', … }] */
 function createGames({ reg, catalog, env = process.env, own = () => [], exists = there }) {
   const byName = (name) => {
@@ -103,9 +127,9 @@ function createGames({ reg, catalog, env = process.env, own = () => [], exists =
     for (const lib of libs) {
       for (const f of dirs(path.join(lib, 'steamapps'))) {
         const id = /^appmanifest_(\d+)\.acf$/.exec(f.name)?.[1];
-        if (!id || seen.has(id) || id === '228980') continue;
+        if (!id || seen.has(id) || TOOLS.has(id)) continue;
         const a = vdf(read(path.join(lib, 'steamapps', f.name))).AppState;
-        if (!a?.installdir || /proton|steam linux runtime|steamworks|steamvr|soundtrack|dedicated server|wallpaper engine/i.test(a.name)) continue;
+        if (!a?.installdir || (TOOL_NAME.test(a.name) && !catalog().some((g) => g.steam === id))) continue;
         const dir = path.join(lib, 'steamapps', 'common', a.installdir);
         if (!exists(dir)) continue;
         seen.add(id);
@@ -145,37 +169,67 @@ function createGames({ reg, catalog, env = process.env, own = () => [], exists =
       return dir && known && exists(dir) ? game({ name: known.name, dir: path.normalize(dir), from: 'riot', known, start: client ? { exe: client, args: [`--launch-product=${product}`, '--launch-patchline=live'] } : {} }) : null;
     });
   }
-  /** Programs that write their folder into the list of installed programs. */
+  /** EA, Ubisoft, Battle.net, GOG and everything else that writes itself into Windows' list of installed programs. */
   async function installed() {
+    const roots = ['HKLM\\SOFTWARE\\WOW6432Node', 'HKLM\\SOFTWARE', 'HKCU\\Software'].map((r) => `${r}\\Microsoft\\Windows\\CurrentVersion\\Uninstall`);
+    const all = (await Promise.all(roots.map((r) => reg.tree(r).catch(() => [])))).flat();
+    const val = (x, n) => x.values.get(n)?.data?.trim() ?? '';
+    const client = all.filter((x) => /^battle\.net$/i.test(x.key)).map((x) => path.join(val(x, 'installlocation'), 'Battle.net.exe')).find(exists) ?? null;
     const out = [];
-    for (const g of catalog().filter((x) => x.uninstall)) {
-      for (const root of ['HKLM\\SOFTWARE\\WOW6432Node', 'HKLM\\SOFTWARE', 'HKCU\\Software']) {
-        const v = await reg.key(`${root}\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\${g.uninstall}`);
-        const dir = v.get('installlocation')?.data;
-        if (dir && exists(dir)) {
-          out.push(game({ name: g.name, dir: path.normalize(dir), from: g.shop ?? 'inne', known: g, start: g.start ?? {} }));
-          break;
-        }
-      }
+    for (const x of all) {
+      const name = val(x, 'displayname').replace(/[®™]/g, '').trim();
+      const dir = val(x, 'installlocation').replace(/^"|"$/g, '').replace(/[\\/]+$/, '');
+      if (!name || !dir || /^[A-Z]:$/i.test(dir) || !exists(dir)) continue;
+      const known = catalog().find((g) => g.uninstall && g.uninstall.toLowerCase() === x.key.toLowerCase()) ?? byName(name);
+      const shop = /^uplay install \d+$/i.test(x.key) ? 'ubisoft' : SHOPS.find(([re]) => re.test(val(x, 'publisher')))?.[1] ?? null;
+      if (!known && (!shop || NOT_A_PRODUCT.test(name))) continue;
+      const uplay = /^uplay install (\d+)$/i.exec(x.key)?.[1];
+      const start = uplay ? { url: `uplay://launch/${uplay}/0` } : shop === 'battlenet' && known?.battlenet && client ? { exe: client, args: [`--exec=launch ${known.battlenet}`] } : {};
+      const g = game({ name, dir: path.normalize(dir), from: shop ?? 'inne', known, start });
+      if (g?.exe || known) out.push(g);
     }
     return out;
   }
+  /** Game Pass: every drive says itself where its games are (.GamingRoot), every game what Windows calls it – so it can be started the way the Start menu does. */
   async function xbox() {
     const out = [];
-    for (const letter of 'CDEFGH') {
-      for (const d of dirs(`${letter}:\\XboxGames`)) {
-        if (!d.isDirectory() || d.name === 'GameSave') continue;
-        const dir = path.join(`${letter}:\\XboxGames`, d.name, 'Content');
-        if (exists(dir)) out.push(game({ name: d.name, dir, from: 'xbox', known: byName(d.name), start: {} }));
+    for (const letter of 'CDEFGHIJKLMNOPQRSTUVWXYZ') {
+      const root = `${letter}:\\`;
+      if (!exists(root)) continue;
+      const names = new Set(['XboxGames']);
+      try {
+        const raw = fs.readFileSync(`${root}.GamingRoot`);
+        if (raw.subarray(0, 4).toString('latin1') === 'RGBX') raw.subarray(8).toString('utf16le').split('\0').filter((n) => n && !/[<>:"|?*]/.test(n) && n.length < 200).forEach((n) => names.add(n));
+      } catch {
+        // no games of the Xbox app on this drive
+      }
+      for (const folder of names) {
+        for (const d of dirs(path.join(root, folder))) {
+          if (!d.isDirectory() || d.name === 'GameSave') continue;
+          const dir = path.join(root, folder, d.name, 'Content');
+          if (!exists(dir)) continue;
+          const app = appOf(read(path.join(dir, 'appxmanifest.xml')) || read(path.join(dir, 'MicrosoftGame.config')));
+          out.push(game({ name: d.name, dir, from: 'xbox', known: byName(d.name), start: app ? { app } : {} }));
+        }
       }
     }
     return out;
   }
   async function roblox() {
     const known = catalog().find((g) => g.id === 'roblox');
-    const base = path.join(env.LOCALAPPDATA ?? '', 'Roblox', 'Versions');
-    const dir = dirs(base).filter((d) => d.isDirectory()).map((d) => path.join(base, d.name)).find((d) => exists(path.join(d, 'RobloxPlayerBeta.exe')));
-    return dir && known ? [{ ...game({ name: known.name, dir, from: 'roblox', known, exe: path.join(dir, 'RobloxPlayerBeta.exe') }), start: { url: 'roblox://' } }] : [];
+    const found = ['Roblox', 'Bloxstrap', 'Fishstrap'].flatMap((name) => {
+      const base = path.join(env.LOCALAPPDATA ?? '', name, 'Versions');
+      return dirs(base).filter((d) => d.isDirectory()).map((d) => path.join(base, d.name, 'RobloxPlayerBeta.exe')).filter(exists);
+    });
+    const when = (f) => {
+      try {
+        return fs.statSync(f).mtimeMs;
+      } catch {
+        return 0;
+      }
+    };
+    const exe = found.sort((a, b) => when(b) - when(a))[0]; // (every update leaves its own folder: the newest is played)
+    return exe && known ? [{ ...game({ name: known.name, dir: path.dirname(exe), from: 'roblox', known, exe }), exe, start: { url: 'roblox://' } }] : [];
   }
   async function hammer() {
     const known = catalog().find((g) => g.id === 'minecraft');
@@ -196,4 +250,4 @@ function createGames({ reg, catalog, env = process.env, own = () => [], exists =
   return { find };
 }
 
-module.exports = { createGames, vdf, mainExe, NOT_A_GAME };
+module.exports = { createGames, vdf, mainExe, publisherId, appOf, NOT_A_GAME, APP };

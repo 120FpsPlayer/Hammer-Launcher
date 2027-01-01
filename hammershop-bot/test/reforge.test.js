@@ -55,7 +55,12 @@ async function call(method, route, { nick, body, headers = {} } = {}) {
   });
   return { status: res.status, body: await res.json() };
 }
-const ok = (res) => (assert.equal(res.status, 200, JSON.stringify(res.body)), res.body);
+/** An answer that went well – without the XP of the season, which is there only while one runs (so the day of the test does not matter). */
+const ok = (res) => {
+  assert.equal(res.status, 200, JSON.stringify(res.body));
+  const { season: _xp, ...told } = res.body;
+  return told;
+};
 const refused = (res, status, pattern) => (assert.equal(res.status, status, JSON.stringify(res.body)), assert.match(res.body.error, pattern));
 const forge = (nick, body) => call('POST', 'reforge', { nick, body });
 /** An answer without the list of styles (that has tests of its own). */

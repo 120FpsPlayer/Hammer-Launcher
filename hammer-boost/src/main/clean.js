@@ -2,20 +2,22 @@
 
 /**
  * „Porządki”: files Windows and games leave behind. Only the folders listed here, only what lies inside them, never through a link to
- * somewhere else, and temporary files only when nobody has touched them for a day. What is in use stays (Windows does not let go of it).
+ * somewhere else, and temporary files only when nobody has touched them for a week (as Windows' own cleaning does). What is in use stays, and so does
+ * every folder in there that a program runs from (portable programs unpack themselves into it – this app's portable build too).
  */
 
 const fs = require('node:fs');
 const path = require('node:path');
 
 const DAY = 86_400_000;
+const WEEK = 7 * DAY;
 
 function places(env = process.env) {
   const local = env.LOCALAPPDATA;
   if (!local) return [];
   const low = path.join(path.dirname(local), 'LocalLow');
   return [
-    { id: 'temp', name: 'Pliki tymczasowe', what: 'Resztki po instalatorach i programach, starsze niż doba.', dirs: [env.TEMP && /\\temp$/i.test(env.TEMP.replace(/\\+$/, '')) ? env.TEMP : path.join(local, 'Temp')], age: DAY, base: true },
+    { id: 'temp', name: 'Pliki tymczasowe', what: 'Resztki po instalatorach i programach, starsze niż tydzień.', dirs: [env.TEMP && /\\temp$/i.test(env.TEMP.replace(/\\+$/, '')) ? env.TEMP : path.join(local, 'Temp')], age: WEEK, base: true, programs: true },
     { id: 'dumps', name: 'Zapisy awarii', what: 'Kopie pamięci programów, które się zamknęły. Dla Ciebie bezużyteczne.', dirs: [path.join(local, 'CrashDumps')], age: 0, base: true },
     { id: 'logs', name: 'Dzienniki gier', what: 'Stare zapisy Fortnite, Valoranta i launchera Epic.', dirs: [path.join(local, 'FortniteGame', 'Saved', 'Logs'), path.join(local, 'VALORANT', 'Saved', 'Logs'), path.join(local, 'EpicGamesLauncher', 'Saved', 'Logs')], age: DAY, base: true },
     { id: 'web', name: 'Pamięć przeglądarki w Epic Games', what: 'Launcher Epic zapisuje tu obrazki sklepu. Zrobi je sobie od nowa.', dirs: [path.join(local, 'EpicGamesLauncher', 'Saved', 'webcache'), path.join(local, 'EpicGamesLauncher', 'Saved', 'webcache_4430')], age: 0, base: true },
@@ -24,7 +26,7 @@ function places(env = process.env) {
 }
 
 /** Every plain file under a folder; links (also Windows' junctions) are never followed. */
-async function* files(dir, left = 12) {
+async function* files(dir, left = 12, skip = null) {
   let list;
   try {
     list = await fs.promises.readdir(dir, { withFileTypes: true });
@@ -35,12 +37,19 @@ async function* files(dir, left = 12) {
     const full = path.join(dir, e.name);
     if (e.isSymbolicLink()) continue;
     if (e.isDirectory()) {
-      if (left > 0) yield* files(full, left - 1);
+      if (left > 0 && !skip?.(full)) yield* files(full, left - 1);
     } else if (e.isFile()) yield full;
   }
 }
 
-function createClean({ env = process.env, now = Date.now } = {}) {
+/** running() → the full paths of programs that run now. */
+function createClean({ env = process.env, now = Date.now, running = async () => [], own = [process.execPath, process.env.PORTABLE_EXECUTABLE_DIR].filter(Boolean) } = {}) {
+  /** A folder a running program lives in is not rubbish, whatever its age. */
+  const inUse = async (p) => {
+    if (!p.programs) return null;
+    const list = [...(await running().catch(() => [])), ...own].map((x) => x.toLowerCase());
+    return (dir) => list.some((x) => x.startsWith(`${dir.toLowerCase()}${path.sep}`));
+  };
   const old = async (file, age) => {
     try {
       const s = await fs.promises.lstat(file);
@@ -53,7 +62,8 @@ function createClean({ env = process.env, now = Date.now } = {}) {
     return Promise.all(places(env).map(async (p) => {
       let bytes = 0;
       let count = 0;
-      for (const d of p.dirs) for await (const f of files(d)) {
+      const skip = await inUse(p);
+      for (const d of p.dirs) for await (const f of files(d, 12, skip)) {
         const size = await old(f, p.age);
         if (size !== null) {
           bytes += size;
@@ -81,8 +91,9 @@ function createClean({ env = process.env, now = Date.now } = {}) {
     const out = { bytes: 0, count: 0, held: 0 };
     for (const p of places(env).filter((x) => ids.includes(x.id))) {
       onStep(p.id);
+      const skip = await inUse(p);
       for (const d of p.dirs) {
-        for await (const f of files(d)) {
+        for await (const f of files(d, 12, skip)) {
           const size = await old(f, p.age);
           if (size === null) continue;
           try {

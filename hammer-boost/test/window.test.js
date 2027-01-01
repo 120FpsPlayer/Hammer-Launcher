@@ -186,8 +186,8 @@ screen('tło płynie; stoi podczas gry, z wyłączonym ruchem i schowane', (d) =
   await stands(page);
   const n = await painted(page);
   await page.evaluate(() => window.HB.go('ping'));
-  await stands(page);
-  assert.ok((await painted(page)) > n, 'inna strona ma swój obraz, tylko nieruchomy');
+  await page.waitForFunction((m) => window.painted > m, n); // another page has a picture of its own …
+  await stands(page); // … only a still one
 }, { width: 1040, height: 660, before: counting('ANGLE (NVIDIA, GeForce RTX 4060)') });
 
 screen('komputer, który rysuje procesorem: jeden obraz na stronę', (d) => (d.settings.motion = true), async (page) => {

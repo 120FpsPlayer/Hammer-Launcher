@@ -12,13 +12,16 @@
  * An operation (`ops`):
  *   { k:'reg', key, name, type, data, good:[…] }  one value; `good` = other values that are just as well (null = there is none)
  *   { k:'pair', key, name, field, data }          one „field=value;” inside a text (DirectX' settings)
- *   { k:'nic' | 'qos' | 'live', … }               done by src/ps/*.ps1 (handlers in ops.js)
+ *   { k:'bit', key, name, clear, base }           one bit of a number kept as text, the others stay
+ *   { k:'nic' | 'dns' | 'qos' | 'live', … }       done by src/ps/*.ps1 (handlers in ops.js)
  * scope 'machine' needs administrator rights (one question of Windows for a whole batch), 'user' does not.
- * level 'base' belongs to BOOST, 'more' is offered beside it, 'adv' only for who knows why.
+ * restart: when it counts – 'none' at once, 'game' from the next start of the game, 'pc' after a restart. hidden: not in the list (Ping has it).
+ * guarded: a player's own account may not read it. level 'base' belongs to BOOST, 'more' is offered beside it, 'adv' only for who knows why.
  * fits(f) → true or the reason why it is not for this computer · advised(f) → a part of BOOST here?   (f = facts, see facts.js)
  */
 
 const dword = (key, name, data, good = []) => ({ k: 'reg', key, name, type: 'REG_DWORD', data: String(data), good });
+const bit = (key, name, clear, base) => ({ k: 'bit', key, name, clear, base });
 const text = (key, name, data, good = []) => ({ k: 'reg', key, name, type: 'REG_SZ', data: String(data), good });
 
 const GAMEBAR = 'HKCU\\Software\\Microsoft\\GameBar';
@@ -36,27 +39,28 @@ const weak = (f) => Boolean(f && ((f.ramGb && f.ramGb <= 8.5) || f.onlyIntegrate
 const TWEAKS = [
   /* ── FPS ── */
   {
-    id: 'gamemode', cat: 'fps', level: 'base', scope: 'user', gain: 'mid', restart: 'none',
+    id: 'gamemode', cat: 'fps', level: 'base', scope: 'user', gain: 'small', restart: 'none',
     title: 'Tryb gry Windowsa',
-    what: 'Gra dostaje procesor i kartę przed resztą programów, a Windows nie instaluje w tym czasie aktualizacji.',
+    what: 'Gra ma pierwszeństwo przed programami w tle, a Windows nie instaluje w tym czasie sterowników i nie prosi o restart.',
     ops: () => [dword(GAMEBAR, 'AutoGameModeEnabled', 1, [null]), dword(GAMEBAR, 'AllowAutoGameMode', 1, [null])],
   },
   {
-    id: 'gamedvr', cat: 'fps', level: 'base', scope: 'user', gain: 'mid', restart: 'none',
+    id: 'gamedvr', cat: 'fps', level: 'base', scope: 'user', gain: (f) => (f.recording ? 'mid' : 'small'), restart: 'game',
     title: 'Bez nagrywania w tle',
-    what: 'Wyłącza ciągłe nagrywanie rozgrywki przez Xbox Game Bar. Na słabszym komputerze to kilka klatek więcej i mniej przycięć.',
+    what: 'Xbox Game Bar przestaje czuwać nad grą, żeby móc ją nagrać. Gdy miał włączone nagrywanie w tle, zyskasz kilka klatek i mniej przycięć.',
     note: 'Klipy z Win + Alt + G przestaną działać. Medal, ShadowPlay i klipy Hammera działają dalej.',
+    advised: (f) => !f.twoHalves, // (two-part Ryzens park one half through the Game Bar – hands off)
     ops: () => [dword(CONFIG, 'GameDVR_Enabled', 0), dword(DVR, 'AppCaptureEnabled', 0)],
   },
   {
-    id: 'gpupref', cat: 'fps', level: 'base', scope: 'user', gain: (f) => (f.laptop ? 'big' : 'small'), restart: 'none',
+    id: 'gpupref', cat: 'fps', level: 'base', scope: 'user', gain: (f) => (f.laptop ? 'big' : 'small'), restart: 'game',
     title: 'Gry na mocnej karcie',
     what: 'Każda znaleziona gra dostaje w Windowsie „Wysoka wydajność”, więc laptop nie odpali jej na słabej karcie w procesorze.',
     fits: (f) => (f.gpus?.length > 1 ? (f.gameExes?.length ? true : 'Najpierw dodaj jakąś grę.') : 'Masz jedną kartę graficzną, więc nie ma czego wybierać.'),
     ops: (f) => (f.gameExes ?? []).map((exe) => ({ k: 'pair', key: GPUPREF, name: exe, field: 'GpuPreference', data: '2' })),
   },
   {
-    id: 'windowed', cat: 'fps', level: 'base', scope: 'user', gain: 'mid', restart: 'none',
+    id: 'windowed', cat: 'fps', level: 'base', scope: 'user', gain: 'mid', restart: 'game',
     title: 'Szybsze gry w oknie bez ramki',
     what: 'Gry DirectX 10 i 11 w oknie lub bez ramki rysują się tak szybko jak na pełnym ekranie, z mniejszym opóźnieniem.',
     fits: (f) => (f.build >= WIN11 ? true : 'To ustawienie ma tylko Windows 11.'),
@@ -69,7 +73,7 @@ const TWEAKS = [
     note: 'Gdyby po włączeniu jakaś gra zaczęła przycinać, cofnij to jednym kliknięciem.',
     fits: (f) => (f.build < 19041 ? 'Potrzebny jest nowszy Windows.' : f.hagsCard ? true : 'Twoja karta tego nie obsługuje albo nic na tym nie zyska.'),
     advised: (f) => Boolean(f.frameGenCard),
-    ops: () => [dword('HKLM\\SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers', 'HwSchMode', 2)],
+    ops: (f) => [dword('HKLM\\SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers', 'HwSchMode', 2, f.hagsOn ? [null] : [])], // (no entry: the driver decides, and Windows told us what it decided)
   },
   {
     id: 'visuals', cat: 'fps', level: 'more', scope: 'user', gain: 'small', restart: 'none',
@@ -99,8 +103,8 @@ const TWEAKS = [
   {
     id: 'mmcss', cat: 'fps', level: 'adv', scope: 'machine', gain: 'depends', restart: 'pc',
     title: 'Więcej procesora dla gier (MMCSS)',
-    what: 'Windows zostawia programom w tle 10% procesora zamiast 20%, kiedy gra odtwarza dźwięk i obraz.',
-    note: 'Znany tweak z internetu. Na mocnym procesorze najczęściej nie widać różnicy.',
+    what: 'Windows zostawia programom w tle 10% procesora zamiast 20%, gdy działa coś ważnego, np. dźwięk gry.',
+    note: 'Znany tweak z internetu. Gry zgłaszają w ten sposób głównie dźwięk, więc FPS najczęściej się nie zmieni.',
     ops: () => [
       dword(MM, 'SystemResponsiveness', 10),
       dword(`${MM}\\Tasks\\Games`, 'GPU Priority', 8),
@@ -110,10 +114,10 @@ const TWEAKS = [
   },
   /* ── mouse and keyboard ── */
   {
-    id: 'mouse', cat: 'input', level: 'base', scope: 'user', gain: 'mid', restart: 'none',
+    id: 'mouse', cat: 'input', level: 'base', scope: 'user', gain: 'depends', restart: 'none',
     title: 'Mysz bez przyspieszenia',
-    what: 'Ten sam ruch ręki to zawsze ten sam ruch celownika. Aim robi się powtarzalny.',
-    note: 'Kursor na pulpicie może się przez chwilę wydawać inny – to normalne.',
+    what: 'Ten sam ruch ręki to zawsze ten sam ruch kursora: na pulpicie i w grach, które biorą mysz z Windowsa.',
+    note: 'CS2, Valorant i Fortnite czytają mysz prosto ze sprzętu, więc w nich celownik się nie zmieni.',
     ops: () => [
       text('HKCU\\Control Panel\\Mouse', 'MouseSpeed', 0), text('HKCU\\Control Panel\\Mouse', 'MouseThreshold1', 0), text('HKCU\\Control Panel\\Mouse', 'MouseThreshold2', 0),
       { k: 'live', what: 'mouse' },
@@ -122,33 +126,34 @@ const TWEAKS = [
   {
     id: 'sticky', cat: 'input', level: 'base', scope: 'user', gain: 'small', restart: 'none',
     title: 'Bez okna „Klawisze trwałe”',
-    what: 'Pięć szybkich Shiftów nie wyrzuci Cię z gry na pulpit.',
+    what: 'Pięć szybkich Shiftów nie wyrzuci Cię z gry na pulpit. Wyłączamy sam skrót, nie klawisze trwałe.',
     ops: () => [
-      text(`${ACCESS}\\StickyKeys`, 'Flags', 506, ['58', '26']), text(`${ACCESS}\\ToggleKeys`, 'Flags', 58), text(`${ACCESS}\\Keyboard Response`, 'Flags', 122),
+      // (bit 4 = „the shortcut is on”; whoever really uses these keys keeps them)
+      bit(`${ACCESS}\\StickyKeys`, 'Flags', 4, 510), bit(`${ACCESS}\\ToggleKeys`, 'Flags', 4, 62), bit(`${ACCESS}\\Keyboard Response`, 'Flags', 4, 126),
       { k: 'live', what: 'keys' },
     ],
   },
   /* ── internet ── */
   {
-    id: 'p2p', cat: 'net', level: 'base', scope: 'machine', gain: 'mid', restart: 'none',
+    id: 'p2p', cat: 'net', level: 'base', scope: 'machine', gain: 'small', restart: 'none', guarded: true,
     title: 'Windows nie wysyła aktualizacji innym',
-    what: 'Twój komputer nie rozsyła aktualizacji obcym przez Twoje łącze. Mniej skoków pingu, gdy upload jest mały.',
+    what: 'Twój komputer nie rozsyła aktualizacji innym komputerom przez Twoje łącze. Czuć to, gdy masz mały upload.',
     ops: () => [dword('HKU\\S-1-5-20\\Software\\Microsoft\\Windows\\CurrentVersion\\DeliveryOptimization\\Settings', 'DownloadMode', 0)],
   },
   {
-    id: 'nicpower', cat: 'net', level: 'base', scope: 'machine', gain: 'mid', restart: 'none',
+    id: 'nicpower', cat: 'net', level: 'base', scope: 'machine', gain: 'depends', restart: 'none',
     title: 'Karta sieciowa nie zasypia',
-    what: 'Wyłącza oszczędzanie energii karty sieciowej (Energy Efficient Ethernet i podobne), które budzi ją z opóźnieniem.',
+    what: 'Wyłącza oszczędzanie energii karty sieciowej (Energy Efficient Ethernet i podobne), które budzi ją z opóźnieniem. Pomaga, gdy ping skacze mimo kabla.',
     flag: 'internet mrugnie',
     note: 'Internet zniknie na kilka sekund, bo karta musi się uruchomić od nowa. Nie rób tego w trakcie meczu.',
     fits: (f) => (f.nic?.saving?.length ? true : f.nic?.savingOff ? true : 'Sterownik Twojej karty nie ma takich ustawień.'),
     ops: (f) => [{ k: 'nic', guid: f.nic?.guid ?? '' }],
   },
   {
-    id: 'qos', cat: 'net', level: 'more', scope: 'machine', gain: 'depends', restart: 'none',
+    id: 'qos', cat: 'net', level: 'more', scope: 'machine', gain: 'depends', restart: 'pc',
     title: 'Pakiety gier przed resztą (QoS)',
-    what: 'Oznacza pakiety Twoich gier jako pilne. Wi-Fi i routery, które to rozumieją, puszczają je przed filmami i pobieraniem.',
-    note: 'Dużo zależy od routera: część z nich ignoruje te oznaczenia.',
+    what: 'Oznacza to, co gra wysyła, jako pilne. Wi-Fi i routery, które to rozumieją, puszczają to przed resztą.',
+    note: 'Działa tylko w jedną stronę: od Ciebie do serwera. Część routerów ignoruje te oznaczenia.',
     fits: (f) => (f.gameExes?.length ? true : 'Najpierw dodaj jakąś grę.'),
     advised: (f) => f.nic?.kind === 'wifi',
     ops: (f) => [text('HKLM\\SYSTEM\\CurrentControlSet\\Services\\Tcpip\\QoS', 'Do not use NLA', 1), { k: 'qos', exes: [...new Set((f.gameExes ?? []).map((e) => e.split('\\').pop().toLowerCase()))].filter((e) => EXE.test(e)).slice(0, 60) }],
@@ -170,6 +175,14 @@ const TWEAKS = [
     what: 'Windows zwalnia sieć, kiedy gra dźwięk lub film. To zdejmuje ten limit.',
     note: 'Limit czuć dopiero przy bardzo szybkim pobieraniu. Na sam ping w grze zwykle nie ma wpływu.',
     ops: () => [dword(MM, 'NetworkThrottlingIndex', 4294967295)],
+  },
+  /* ── chosen in Ping, here only so that it is written down and taken back like everything else ── */
+  {
+    id: 'dns', cat: 'net', level: 'adv', scope: 'machine', gain: 'depends', restart: 'none', hidden: true,
+    title: 'DNS',
+    what: 'Które serwery tłumaczą nazwy stron na adresy.',
+    fits: (f) => (f.dns?.length && GUID.test(f.nic?.guid ?? '') ? true : 'DNS wybierzesz w zakładce Ping.'),
+    ops: (f) => (f.dns?.length ? [{ k: 'dns', guid: f.nic?.guid ?? '', servers: f.dns }] : []),
   },
 ];
 

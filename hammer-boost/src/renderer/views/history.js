@@ -8,12 +8,14 @@ HB.pages.history = (root) => {
   const top = HB.head('history', 'Cofnij', 'Zanim coś zmienimy, zapisujemy, jak było. Wraca dokładnie to, co miałeś.');
   top.append(right);
   root.append(top, body);
-  const title = (id) => state.tweaks?.find((t) => t.id === id)?.title ?? id;
+  const title = (id) => state.tweaks?.find((t) => t.id === id)?.title ?? ({ dns: 'DNS' }[id] ?? id);
   function after(r) {
     state.tweaks = r.tweaks;
     bus.emit('tweaks');
     if (r.failed.length) HB.toast('Nie wszystko wróciło', r.failed.map((f) => `${title(f.id)}: ${f.why}`).join(' '), 'bad');
     else HB.toast('Cofnięte', r.theirs ? 'Część ustawień ktoś zmienił po nas, więc zostały nowsze.' : '', 'good');
+    if (r.done.some((id) => state.tweaks?.find((t) => t.id === id)?.restart === 'pc')) HB.toast('Uruchom komputer ponownie', 'Część ustawień wróci dopiero po restarcie.');
+    if (r.done.includes('dns') && state.facts.nic) state.facts.nic.dnsOurs = false;
     draw(r.history);
   }
   function draw(h) {

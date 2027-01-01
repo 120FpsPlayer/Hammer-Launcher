@@ -11,10 +11,15 @@ function fakeRegistry(start = {}) {
   for (const [k, vals] of Object.entries(start)) for (const [n, v] of Object.entries(vals)) put(k, n, v);
   const calls = [];
   let refuse = () => false;
+  let silent = () => false;
   const exec = async (file, args) => {
     calls.push([file, args]);
     if (file === 'cmd.exe') {
+      const all = /query "(.+)" \/s"$/.exec(args[3])?.[1];
+      const show = (k, m) => `\r\n${k.replace(/^HKLM/, 'HKEY_LOCAL_MACHINE').replace(/^HKCU/, 'HKEY_CURRENT_USER')}\r\n${[...m].map(([n, v]) => `    ${n}    ${v.type}    ${v.data}`).join('\r\n')}\r\n`;
+      if (all) return { code: 0, out: [...keys].filter(([k]) => k.startsWith(`${all}\\`)).map(([k, m]) => show(k, m)).join('') };
       const key = /query "(.+)""$/.exec(args[3])[1];
+      if (silent(key)) return { code: -1, out: '', timedOut: true };
       const m = keys.get(key);
       if (!m) return { code: 1, out: '' };
       return { code: 0, out: `\r\n${key}\r\n${[...m].map(([n, v]) => `    ${n}    ${v.type}    ${/DWORD|QWORD/.test(v.type) ? `0x${BigInt(v.data).toString(16)}` : v.data}`).join('\r\n')}\r\n\r\n` };
@@ -26,13 +31,25 @@ function fakeRegistry(start = {}) {
     return { code: 0, out: '' };
   };
   const dump = () => Object.fromEntries([...keys].map(([k, m]) => [k, Object.fromEntries(m)]).filter(([, v]) => Object.keys(v).length));
-  return { reg: createRegistry({ exec }), exec, dump, calls, put, refuse: (fn) => (refuse = fn) };
+  return { reg: createRegistry({ exec }), exec, dump, calls, put, refuse: (fn) => (refuse = fn), silence: (fn) => (silent = fn) };
 }
 
 function fakePs(start = {}) {
-  const s = { nic: [{ key: '*EEE', value: '1' }, { key: 'EnableGreenEthernet', value: '1' }, { key: 'ULPMode', value: '0' }], qos: [], live: [], ...start };
+  const s = { nic: [{ key: '*EEE', value: '1' }, { key: 'EnableGreenEthernet', value: '1' }, { key: 'ULPMode', value: '0' }], qos: [], live: [], dns: {}, other: {}, ...start };
   const ps = async (name, input) => {
     if (name === 'live') return s.live.push(input.what), { ok: true };
+    if (name === 'dns') {
+      const c = (s.dns[input.guid] ??= { v4: [], v6: [] });
+      if (s.gone?.includes(input.guid)) return { gone: true };
+      if (input.do === 'set') c.v4 = [...input.v4];
+      if (input.do === 'back') Object.assign(c, { v4: [...input.v4], v6: [...input.v6] });
+      return { v4: [...c.v4], v6: [...c.v6], now: c.v4.length ? [...c.v4] : ['192.168.1.1'] };
+    }
+    if (name === 'nic' && s.other[input.guid]) { // another card of the same computer
+      if (s.gone?.includes(input.guid)) return { gone: true };
+      if (input.do !== 'read') s.other[input.guid] = s.other[input.guid].map((p) => ({ ...p, value: input.do === 'off' ? '0' : input.list.find((x) => x.key === p.key)?.value ?? p.value }));
+      return { list: s.other[input.guid].map((p) => ({ ...p })) };
+    }
     if (name === 'nic') {
       if (input.do === 'off') s.nic = s.nic.map((p) => ({ ...p, value: '0' }));
       if (input.do === 'set') s.nic = s.nic.map((p) => ({ ...p, value: input.list.find((x) => x.key === p.key)?.value ?? p.value }));

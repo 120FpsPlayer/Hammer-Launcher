@@ -344,7 +344,8 @@ test('a limited edition that is over is given to nobody new, and what the form l
 
 test('titles to earn: the owner moves the date of OG and the hours, who has a title keeps it unless told otherwise', async (t) => {
   const now = Date.now();
-  seed(now);
+  const year = Math.min(now, Date.UTC(2026, 11, 28)); // (OG is for who came before 2027 – whatever day the test runs on)
+  seed(year);
   const real = profiles.playtimeOf;
   t.after(() => {
     profiles.playtimeOf = real;
@@ -356,7 +357,7 @@ test('titles to earn: the owner moves the date of OG and the hours, who has a ti
   assert.deepEqual([(await row('title_og')).earned, (await row('title_veteran')).earned, (await row('title_og')).changed], [3, 1, false]);
 
   // OG only for who came before a day 30 days ago: said first what happens, everybody keeps it
-  const before = now - 30 * DAY;
+  const before = year - 30 * DAY;
   const look = await admin('POST', 'things/titles/title_og/preview', { before, keep: false });
   assert.deepEqual([look.body.had, look.body.after, look.body.lost], [3, 2, 1]);
   assert.equal((await row('title_og')).earned, 3, 'only a preview');
@@ -378,7 +379,7 @@ test('titles to earn: the owner moves the date of OG and the hours, who has a ti
   assert.match(await funkcje(), /data-earn="title_og">zaloguj się w Hammer Launcherze przed: /);
   // as it was
   assert.equal((await admin('PUT', 'things/titles/title_og', { reset: true })).body.titles[0].changed, false);
-  assert.ok(has('Alex', 'title_og') && has('Jeb', 'title_og'));
+  assert.deepEqual([has('Alex', 'title_og'), has('Jeb', 'title_og')], [true, now < Date.UTC(2026, 11, 31, 23)], 'Jeb came just now');
   assert.equal(webStore.shop().titleRules.title_og, undefined, 'nothing is kept that is as in the code');
 
   assert.match(await funkcje(), /data-earn="title_og">zaloguj się w&nbsp;launcherze przed 2027 rokiem</);

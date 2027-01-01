@@ -43,7 +43,7 @@ function helperTools({ tool }) {
  * dir: where the app keeps its files · emit(name, data): to the window · exe / args: how to start the app again for the helper
  * tool: PresentMon.exe · open(url), openFile(path), openApp(exe, args), pickExe(): from Electron
  */
-function createApp({ dir, emit = () => {}, exe = process.execPath, args = [], tool, open = () => {}, startExe = () => {}, pickExe = async () => null, iconOf = async () => null, onSettings = () => {}, onNote = () => {}, seal, parts = {} }) {
+function createApp({ dir, emit = () => {}, battery, exe = process.execPath, args = [], tool, open = () => {}, startExe = () => {}, pickExe = async () => null, iconOf = async () => null, onSettings = () => {}, onNote = () => {}, seal, parts = {} }) {
   const file = (n) => path.join(dir, n);
   const run = parts.run ?? sys.run;
   const ps = parts.ps ?? sys.ps;
@@ -92,19 +92,19 @@ function createApp({ dir, emit = () => {}, exe = process.execPath, args = [], to
   })().finally(() => (probing = null)));
 
   /* changes of Windows */
-  const elevate = parts.elevate ?? createElevate({ dir: file('admin'), exe, args, ps, admin: sys.isAdmin, direct: (jobs) => doJobs(jobs, helperTools({ tool })) });
-  const engine = createEngine({ file: file('journal.json'), ops, facts: () => facts, elevate });
-  const power = createPowerPlan({ file: file('powerplan.json'), run, facts: () => facts });
+  const elevate = parts.elevate ?? createElevate({ dir: file('admin'), exe, args, ps, admin: sys.isAdmin, direct: (jobs, onPlan) => doJobs(jobs, { ...helperTools({ tool }), onPlan }) });
+  const engine = createEngine({ file: file('journal.json'), ops, facts: () => facts, elevate, leftovers: () => elevate.leftovers?.() ?? [] });
+  const power = createPowerPlan({ file: file('powerplan.json'), run, ps, reg, facts: () => facts, battery });
   const startup = createStartup({ reg, elevate });
-  const clean = createClean();
+  const clean = createClean({ running: async () => [(await ps('procs', null, { timeout: 30_000 }))?.list ?? []].flat().map((p) => p.path).filter(Boolean) });
   const net = parts.net ?? createNet();
-  const isRunning = async (name) => (await run('tasklist.exe', ['/fi', `imagename eq ${name}`, '/fo', 'csv', '/nh'], { encoding: 'latin1' })).out.toLowerCase().includes(`"${name}"`);
+  const isRunning = async (name) => (await run('tasklist.exe', ['/fi', `imagename eq ${name}`, '/fo', 'csv', '/nh'], { codepage: true })).out.toLowerCase().includes(`"${name}"`);
   const config = createGameConfig({ dir: file('gry'), running: isRunning });
 
   /* games being played */
   const played = () => readJson(file('played.json'), {});
   const session = createSession({
-    games: () => list.filter((g) => g.exes.length), settings: () => (access.allowed() ? settings : { ...settings, session: false }), run, power, whois: (pid) => ps('whois', { pid }),
+    games: () => list.filter((g) => g.exes.length).map((g) => ({ ...g, known: g.known || g.from === 'own' })), settings: () => (access.allowed() ? settings : { ...settings, session: false }), run, power, startExe, whois: (pid) => ps('whois', { pid }),
     onChange: (s) => emit('session', s),
     onEnd: (e) => {
       const p = played();
@@ -117,12 +117,24 @@ function createApp({ dir, emit = () => {}, exe = process.execPath, args = [], to
 
   const publicGame = (g) => {
     const k = catalog.games.find((x) => x.id === g.id);
-    return { id: g.id, name: g.name, from: g.from, exe: g.exe, exes: g.exes, dir: g.dir, art: g.art ? `hb://art/${encodeURIComponent(g.id)}` : null, hammer: Boolean(g.hammer), canStart: Boolean(g.start?.url || g.start?.exe || g.exe || g.start?.link), color: k?.color ?? '#ff9a2e', tips: k?.tips ?? [], net: k?.net ?? 'udp', launch: k?.launch ?? null, config: k?.config ?? null, servers: [...(k?.servers ?? []), ...(settings.servers[g.id] ?? []).map((s) => ({ ...s, own: true }))] };
+    return { id: g.id, name: g.name, from: g.from, exe: g.exe, exes: g.exes, dir: g.dir, art: g.art ? `hb://art/${encodeURIComponent(g.id)}` : null, hammer: Boolean(g.hammer), canStart: Boolean(g.start?.url || g.start?.app || g.start?.exe || g.exe || g.start?.link), color: k?.color ?? '#ff9a2e', tips: k?.tips ?? [], net: k?.net ?? 'udp', launch: k?.launch ?? null, config: k?.config ?? null, servers: [...(k?.servers ?? []), ...(settings.servers[g.id] ?? []).map((s) => ({ ...s, own: true }))] };
   };
   const gameOf = (id) => list.find((g) => g.id === id) ?? fail('Nie widzę już tej gry. Odśwież listę.');
   const fail = (why) => {
     throw new Error(why);
   };
+  /** Which addresses the card asks now, and whether „Przywróć” has something to give back. */
+  async function dnsNow() {
+    const r = facts.nic?.guid ? await ps('dns', { do: 'read', guid: facts.nic.guid }).catch(() => null) : null;
+    if (r?.now) {
+      facts.nic.dns = [r.now].flat().filter(Boolean);
+      facts.nic.dnsFixed = [r.v4 ?? []].flat().length > 0;
+      if (probe?.nic) Object.assign(probe.nic, { dns: facts.nic.dns, dnsFixed: facts.nic.dnsFixed });
+    }
+    dnsOurs();
+    return facts;
+  }
+  const dnsOurs = () => facts.nic && (facts.nic.dnsOurs = engine.history().ours.some((t) => t.id === 'dns'));
 
   let watching = null;
   const stopWatch = () => {
@@ -144,6 +156,7 @@ function createApp({ dir, emit = () => {}, exe = process.execPath, args = [], to
     },
     async look() {
       await lookAtComputer();
+      dnsOurs();
       return { facts, findings: judge(facts), games: list.map(publicGame), weak: weak(facts) };
     },
     tweaks: () => engine.state(),
@@ -197,6 +210,7 @@ function createApp({ dir, emit = () => {}, exe = process.execPath, args = [], to
       const g = gameOf(id);
       saveSettings({ last: g.id });
       if (g.start?.exe && fs.existsSync(g.start.exe)) startExe(g.start.exe, g.start.args ?? []);
+      else if (g.start?.app) startExe(path.join(sys.ROOT, 'explorer.exe'), [`shell:AppsFolder\\${g.start.app}`]);
       else if (g.start?.url || g.start?.link) await open(g.start.url ?? g.start.link);
       else if (g.exe) startExe(g.exe, []);
       else fail('Nie wiem, jak uruchomić tę grę.');
@@ -240,16 +254,18 @@ function createApp({ dir, emit = () => {}, exe = process.execPath, args = [], to
     where: ({ target }) => net.where(targetOf(target), (id, r) => emit('where', { id, r })),
     load: () => net.load((s) => emit('load', s)),
     dnsTest: () => net.dns(facts.nic?.dns ?? [], (r) => emit('dns', r)),
+    /** id: one of RESOLVERS, null = back to exactly what stood there before. */
     async dnsSet({ id }) {
-      const r = id === null ? null : RESOLVERS.find((x) => x.id === id) ?? fail('Nie znam tego DNS.');
-      if (!facts.nic?.index) fail('Nie widzę połączenia z internetem.');
-      const a = await elevate([{ do: 'dns', index: facts.nic.index, servers: r?.servers ?? [] }]);
-      if (a.cancelled) fail(a.why);
-      if (a[0]?.error) fail(a[0].error);
-      facts.nic.dns = [a[0]?.dns].flat().filter(Boolean);
-      facts.nic.dnsFixed = Boolean(r);
-      if (probe?.nic) Object.assign(probe.nic, { dns: facts.nic.dns, dnsFixed: facts.nic.dnsFixed });
-      return facts;
+      if (id === null) {
+        const r = await engine.revert(['dns'], (s) => emit('step', s));
+        if (r.failed.length) fail(r.failed[0].why);
+        return { facts: await dnsNow(), theirs: r.theirs };
+      }
+      const r = RESOLVERS.find((x) => x.id === id) ?? fail('Nie znam tego DNS.');
+      if (!facts.nic?.guid) fail('Nie widzę połączenia z internetem.');
+      const a = await engine.apply(['dns'], (s) => emit('step', s), { dns: r.servers });
+      if (a.failed.length) fail(a.failed[0].why);
+      return { facts: await dnsNow() };
     },
     async fix({ what, id, hz }) {
       if (what === 'autotuning') {
@@ -285,7 +301,7 @@ function createApp({ dir, emit = () => {}, exe = process.execPath, args = [], to
     async closeProgram({ id }) {
       const name = String(id);
       if (!EXE_NAME.test(name) || !(await api.programs()).some((p) => p.id === name)) fail('Tego programu nie zamkniemy.');
-      await run('taskkill.exe', ['/im', name], { encoding: 'latin1' });
+      await run('taskkill.exe', ['/im', name], { codepage: true });
       await new Promise((r) => setTimeout(r, 1500));
       return api.programs();
     },
@@ -293,7 +309,7 @@ function createApp({ dir, emit = () => {}, exe = process.execPath, args = [], to
     /* frames */
     async measure({ id, label }) {
       const g = gameOf(id);
-      const now = await run('tasklist.exe', ['/fo', 'csv', '/nh'], { encoding: 'latin1' });
+      const now = await run('tasklist.exe', ['/fo', 'csv', '/nh'], { codepage: true });
       const exeName = [...now.out.matchAll(/^"([^"]+)"/gm)].map((m) => m[1]).find((n) => g.exes.includes(n.toLowerCase())) ?? fail(`Najpierw uruchom grę: ${g.name}.`);
       const a = await elevate([{ do: 'measure', exe: exeName, delay: 10, seconds: 30 }], { timeout: 180_000 });
       if (a.cancelled) fail(a.why);
@@ -334,14 +350,23 @@ function createApp({ dir, emit = () => {}, exe = process.execPath, args = [], to
     api[name] = (input) => (access.allowed() ? fn(input ?? {}) : fail('Twój dostęp się skończył. Otwórz Start i wybierz, jak chcesz grać dalej.'));
   }
 
+  /* Without the window nobody else asks: what this computer is, and which games came since. */
+  let rounds = null;
+  const round = () => session.state() || findGames().catch(() => null);
+
   return {
+    /** The laptop's cable (Electron tells): at once, also in the middle of a game. */
+    cable: (onBattery) => session.cable(onBattery),
     api, session, facts: () => facts, settings: () => settings, saveSettings, stopWatch, artOf: (id) => list.find((g) => g.id === id)?.art ?? null,
     begin() {
       session.start();
       access.start().catch(() => null);
+      rounds = setInterval(round, 3 * 3600_000);
+      rounds.unref?.();
     },
     async end() {
       stopWatch();
+      clearInterval(rounds);
       access.stop();
       await session.stop();
     },

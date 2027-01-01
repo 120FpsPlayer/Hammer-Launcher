@@ -3,7 +3,7 @@
 /* Gry: what is on this computer, and a page for each – start, ping to its servers, graphics, what to set in the game. */
 HB.pages.games = (root, input) => {
   const { el, state, call, clear, count, bus, time, num, pingClass } = HB;
-  const SHOPS = { steam: 'Steam', epic: 'Epic Games', riot: 'Riot', battlenet: 'Battle.net', ubisoft: 'Ubisoft', xbox: 'Xbox', roblox: 'Roblox', hammer: 'Hammer Launcher', own: 'Dodana przez Ciebie', inne: 'Na tym komputerze' };
+  const SHOPS = { steam: 'Steam', epic: 'Epic Games', riot: 'Riot', battlenet: 'Battle.net', ubisoft: 'Ubisoft', ea: 'EA', gog: 'GOG', xbox: 'Xbox', roblox: 'Roblox', hammer: 'Hammer Launcher', own: 'Dodana przez Ciebie', inne: 'Na tym komputerze' };
   let open = input?.id ?? null;
   const best = (HB.best ??= new Map());
 

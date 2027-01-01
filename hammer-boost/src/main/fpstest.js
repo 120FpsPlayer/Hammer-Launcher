@@ -36,6 +36,8 @@ function parse(csv) {
   return [...by.values()].sort((a, b) => b.frames.length - a.frames.length)[0] ?? { frames: [], gpu: [] };
 }
 
+/** What players and games set as a limit: round numbers, screens, and a little under a screen's (G-SYNC). */
+const CAPS = [30, 40, 45, 50, 60, 72, 75, 90, 100, 117, 120, 138, 141, 144, 158, 160, 162, 165, 170, 180, 200, 224, 237, 240, 280, 300, 360, 400, 500];
 const avg = (l) => l.reduce((a, b) => a + b, 0) / l.length;
 /** What one feels: the average, the worst 1 % and 0.1 %, and what holds the game back. graph: 120 points for the picture. */
 function judge({ frames, gpu }) {
@@ -46,6 +48,10 @@ function judge({ frames, gpu }) {
   const known = gpu.map((g, i) => [g, frames[i]]).filter(([g]) => g !== null && g > 0);
   const share = known.length > frames.length / 2 ? avg(known.map(([g, f]) => Math.min(1, g / f))) : null;
   const mid = [...frames].sort((a, b) => a - b)[frames.length >> 1];
+  // a limit (in the game, in the driver, V-Sync) makes almost every picture take the same time – then neither the card nor the processor is to blame
+  const near = (part) => frames.filter((f) => Math.abs(f - mid) <= mid * part).length / frames.length;
+  const rate = 1000 / mid;
+  const capped = (share ?? 0) < 0.9 && (near(0.03) > 0.9 || (near(0.06) > 0.75 && CAPS.some((c) => Math.abs(rate - c) <= c * 0.015)));
   const step = total / 120;
   const graph = [];
   let sum = 0;
@@ -59,7 +65,7 @@ function judge({ frames, gpu }) {
       n = 0;
     }
   }
-  return { avg: Math.round(1000 / avg(frames)), low1: Math.round(low(0.01)), low01: Math.round(low(0.001)), frames: frames.length, seconds: Math.round(total / 1000), stutters: frames.filter((f) => f > mid * 2.5 && f > 20).length, gpuShare: share === null ? null : Math.round(share * 100), limit: share === null ? null : share > 0.9 ? 'gpu' : share < 0.75 ? 'cpu' : 'both', graph: graph.slice(0, 160) };
+  return { avg: Math.round(1000 / avg(frames)), low1: Math.round(low(0.01)), low01: Math.round(low(0.001)), frames: frames.length, seconds: Math.round(total / 1000), stutters: frames.filter((f) => f > mid * 2.5 && f > 20).length, gpuShare: share === null ? null : Math.round(share * 100), limit: capped ? 'cap' : share === null ? null : share > 0.9 ? 'gpu' : share < 0.75 ? 'cpu' : 'both', graph: graph.slice(0, 160) };
 }
 
 /** Runs in the elevated helper: a copy in Windows' own folder (nobody else can change it there), checked, started, deleted. */

@@ -22,13 +22,23 @@ test('co trzyma komputer, od najważniejszego', () => {
   assert.deepEqual(found({ screens: [{ ...base.screens[0], hz: 60, maxHz: 165 }] }), ['hz']);
   assert.deepEqual(found({ screens: [{ ...base.screens[0], hz: 60, maxHz: 61 }] }), []);
   assert.deepEqual(found({ gpus: [gpu('NVIDIA GeForce RTX 3060'), gpu('Intel(R) UHD Graphics 730')], screens: [{ ...base.screens[0], card: 'Intel(R) UHD Graphics 730' }] }), ['cable']);
-  assert.deepEqual(found({ laptop: true, gpus: [gpu('NVIDIA GeForce RTX 3060 Laptop GPU'), gpu('Intel(R) UHD Graphics')], screens: [{ ...base.screens[0], card: 'Intel(R) UHD Graphics' }], battery: { percent: 60, discharging: true } }), ['battery']);
+  assert.deepEqual(found({ laptop: true, gpus: [gpu('NVIDIA GeForce RTX 3060 Laptop GPU'), gpu('Intel(R) UHD Graphics')], screens: [{ ...base.screens[0], card: 'Intel(R) UHD Graphics' }], battery: { percent: 60, discharging: true } }), ['battery', 'mux']);
   assert.deepEqual(found({ autotuning: 'Disabled', nic: { ...base.nic, mbps: 100 } }), ['autotuning', 'slowcable']);
   assert.deepEqual(found({ nic: { ...base.nic, kind: 'wifi', mbps: 433 } }), ['wifi']);
   assert.deepEqual(found({ gpus: [gpu('NVIDIA GeForce RTX 3060', { date: '2025-12-01' })] }), ['driver']);
   assert.deepEqual(found({ disks: [{ letter: 'C', gb: 500, freeGb: 9 }, { letter: 'D', gb: 900, freeGb: 400, media: 'HDD' }] }, { games: [{ dir: 'D:\\Gry\\X' }] }), ['disk-C', 'hdd-D']);
   assert.deepEqual(found({ pagefile: false, vbs: { hvci: true }, os: { ...base.os, upHours: 400 } }), ['pagefile', 'uptime', 'hvci']);
   assert.deepEqual(found({ ram: [stick('', 2666, 2666, { gb: 8, type: 30, slot: 'Onboard' })] }), ['ram'], 'wlutowana pamięć: ani XMP, ani druga kość');
+  // no false alarms
+  assert.deepEqual(found({ ram: [stick('F4-3200C16-8GVKB', 1600), stick('F4-3200C16-8GVKB', 1600)] }), [], 'płyta podaje zegar, czyli połowę');
+  assert.deepEqual(found({ laptop: true, ram: [stick('KF556S40IB-16', 5200), stick('KF556S40IB-16', 5200)] }), [], 'laptop nie ma XMP');
+  assert.equal(factsOf({ ...base, laptop: false, desktop: true, battery: { discharging: false } }).laptop, false, 'komputer z UPS-em to nie laptop');
+  // and what is new
+  assert.deepEqual(found({ bar1: 256 }), ['rebar']);
+  assert.deepEqual(found({ bar1: 16384 }), []);
+  assert.deepEqual(found({ cpu: { name: 'AMD Ryzen 7 7800X3D 8-Core Processor' }, os: { ...base.os, build: 22631, patch: 3880 } }), ['ryzenwin']);
+  assert.deepEqual(found({ cpu: { name: 'AMD Ryzen 7 7800X3D 8-Core Processor' }, os: { ...base.os, build: 22631, patch: 4460 } }), []);
+  assert.deepEqual(found({ os: { ...base.os, build: 22631, patch: 3880 } }), [], 'Intela to nie dotyczy');
 });
 
 test('karty: w procesorze czy osobna', () => {
@@ -36,10 +46,17 @@ test('karty: w procesorze czy osobna', () => {
   for (const n of ['NVIDIA GeForce GTX 1650', 'AMD Radeon RX 6600', 'AMD Radeon RX 580 Series', 'Intel(R) Arc(TM) A750 Graphics', 'Intel(R) Arc(TM) B580 Graphics', 'NVIDIA GeForce RTX 5070 Laptop GPU']) assert.deepEqual([isIntegrated(n), isDedicated(n)], [false, true], n);
   const f = factsOf({ ...base, gpus: [gpu('Parsec Virtual Display Adapter', { pnp: 'ROOT' }), gpu('AMD Radeon(TM) Graphics'), gpu('NVIDIA GeForce RTX 4070')] });
   assert.deepEqual([f.gpus.length, f.gpu.name, f.frameGenCard, f.hagsCard, f.onlyIntegrated], [2, 'GeForce RTX 4070', true, true, false]);
-  assert.equal(factsOf({ ...base, cpu: { name: 'AMD Ryzen 9 7950X3D 16-Core Processor' } }).x3dTwin, true);
-  assert.equal(factsOf({ ...base, cpu: { name: 'AMD Ryzen 7 7800X3D 8-Core Processor' } }).x3dTwin, false);
+  assert.equal(factsOf({ ...base, cpu: { name: 'AMD Ryzen 9 7950X3D 16-Core Processor' } }).twoHalves, true);
+  for (const n of ['AMD Ryzen 9 9955HX3D 16-Core Processor', 'AMD Ryzen 9 7945HX3D', 'AMD Ryzen 9 9950X 16-Core Processor']) assert.equal(factsOf({ ...base, cpu: { name: n } }).twoHalves, true, n);
+  for (const n of ['AMD Ryzen 9 7950X 16-Core Processor', 'AMD Ryzen 7 9700X', 'AMD Ryzen 9 9955HX']) assert.equal(factsOf({ ...base, cpu: { name: n } }).twoHalves, false, n);
+  assert.equal(factsOf({ ...base, cpu: { name: 'AMD Ryzen 7 7800X3D 8-Core Processor' } }).twoHalves, false);
 });
 
+test('HAGS: mówi sam Windows; domysł z nazwy tylko, gdy milczy', () => {
+  const on = (hags, name = 'NVIDIA GeForce RTX 3060') => factsOf({ ...base, gpus: [gpu(name)], hags });
+  assert.deepEqual([on([{ name: 'NVIDIA GeForce RTX 3060', can: true, on: true }]).hagsOn, on([{ name: 'NVIDIA GeForce RTX 3060', can: false, on: false }]).hagsCard], [true, false]);
+  assert.deepEqual([on([], 'AMD Radeon RX 6700 XT').hagsCard, on([], 'AMD Radeon RX 7800 XT').hagsCard, on([], 'AMD Radeon RX 9070 XT').hagsCard], [false, true, true]);
+});
 test('nazwy po ludzku', () => {
   assert.equal(cpuName('13th Gen Intel(R) Core(TM) i7-13700K'), 'Intel Core i7-13700K');
   assert.equal(cpuName('AMD Ryzen 5 5600X 6-Core Processor             '), 'AMD Ryzen 5 5600X');

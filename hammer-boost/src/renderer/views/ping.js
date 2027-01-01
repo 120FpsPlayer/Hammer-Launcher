@@ -36,12 +36,12 @@ HB.pages.ping = (root, input) => {
   function drawPath(running = false) {
     clear(path, STOPS.map(([ic, name, id]) => {
       const r = seen[id];
-      const bad = r && (r.loss >= 5 || r.jitter > 8);
+      const bad = r && (r.loss >= 7 || r.jitter > 8 || r.spikes >= 3);
       return el(`li${id === null ? '' : r === undefined ? (running ? '.run' : '') : r === null ? '' : bad ? '.bad' : '.ok'}`, el('span.at.soft', icon(ic)), name, el('b', id === null ? '' : r === undefined ? (running ? '…' : '') : r === null ? 'milczy' : `${num(r.ms)} ms`), r && (r.loss > 0 || r.jitter > 3) && el('small', r.loss > 0 ? `zgubione ${r.loss}%` : `skoki ${num(r.jitter)} ms`));
     }));
   }
   drawPath();
-  const where = el('section.panel.full', el('div.phead', icon('route'), el('div', el('h2', 'Gdzie jest lag?'), el('p', 'Przez 20 sekund pytamy naraz router, dostawcę, internet i serwer wybrany wyżej.')), el('div.right', HB.button('', 'Sprawdź', async () => {
+  const where = el('section.panel.full', el('div.phead', icon('route'), el('div', el('h2', 'Gdzie jest lag?'), el('p', 'Przez 30 sekund pytamy naraz router, dostawcę, internet i serwer wybrany wyżej.')), el('div.right', HB.button('', 'Sprawdź', async () => {
     for (const k of Object.keys(seen)) delete seen[k];
     clear(verdict);
     drawPath(true);
@@ -54,7 +54,7 @@ HB.pages.ping = (root, input) => {
   /* the line full */
   const full = el('div');
   const GRADE = { 'A+': 'Idealnie. Pobieranie nie psuje Ci pingu.', A: 'Bardzo dobrze. Ledwo to poczujesz.', B: 'W porządku, ale przy dużym pobieraniu ping lekko rośnie.', C: 'Gdy ktoś w domu coś pobiera albo ogląda, poczujesz to w meczu.', D: 'Jeden film w domu potrafi zepsuć Ci mecz.', F: 'Każde pobieranie kładzie grę.' };
-  const loadTest = el('section.panel', el('div.phead', icon('fps'), el('div', el('h2', 'Ping, gdy ktoś pobiera'), el('p', 'Na 10 sekund zapychamy łącze i patrzymy, co się stanie z pingiem.')), el('div.right', HB.button('', 'Sprawdź', async () => {
+  const loadTest = el('section.panel', el('div.phead', icon('fps'), el('div', el('h2', 'Ping, gdy ktoś pobiera'), el('p', 'Na 10 sekund zapychamy łącze i patrzymy, co się stanie z pingiem. Przy szybkim łączu pobierze to nawet 1 GB.')), el('div.right', HB.button('', 'Sprawdź', async () => {
     const line = el('p', 'Najpierw spokojne łącze…');
     clear(full, line);
     const off = bus.on('load', (s) => (line.textContent = s.phase === 'calm' ? `Spokojne łącze: ${num(s.ms)} ms` : `Pełne łącze: ${num(s.ms)} ms${s.mbps ? ` · ${num(s.mbps)} Mb/s` : ''}`));
@@ -83,13 +83,15 @@ HB.pages.ping = (root, input) => {
     clear(dns, r.map((d, i) => {
       const mine = d.servers.includes(now);
       return el('li', el('div', el('b', d.name), el('small', d.note)), el('span.num', d.ms === null ? 'brak' : `${num(d.ms)} ms`), mine ? el('span.tag.good', 'Używasz') : d.id === 'current' ? el('span') : HB.button(i === 0 ? '.sm' : '.sm.quiet', 'Ustaw', async () => {
-        state.facts = await call('dnsSet', { id: d.id });
-        HB.toast(`DNS: ${d.name}`, 'Możesz to cofnąć w każdej chwili.', 'good');
+        state.facts = (await call('dnsSet', { id: d.id })).facts;
+        HB.toast(`DNS: ${d.name}`, 'Poprzednie ustawienie zapisaliśmy. Przywrócisz je tutaj albo w „Cofnij”.', 'good');
         showDns(last);
       }));
-    }), state.facts?.nic?.dnsFixed && el('li', el('div', el('small', 'Wróć do adresów od dostawcy lub routera.')), el('span'), HB.button('.sm.quiet', 'Przywróć', async () => {
-      state.facts = await call('dnsSet', { id: null });
-      HB.toast('Wrócił DNS od dostawcy', '', 'good');
+    }), state.facts?.nic?.dnsOurs && el('li', el('div', el('small', 'Wróć do tego, co było, zanim zmieniliśmy DNS.')), el('span'), HB.button('.sm.quiet', 'Przywróć', async () => {
+      const r = await call('dnsSet', { id: null });
+      state.facts = r.facts;
+      if (r.theirs) HB.toast('Zostawiliśmy nowszy DNS', 'Ktoś zmienił go po nas.');
+      else HB.toast('Poprzedni DNS wrócił', '', 'good');
       showDns(last);
     })));
   }

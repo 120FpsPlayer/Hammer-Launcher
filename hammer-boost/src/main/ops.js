@@ -20,6 +20,10 @@ function withField(text, field, value) {
   return joined(list);
 }
 
+const number = (v, op) => (/^\d{1,9}$/.test(v?.data ?? '') ? Number(v.data) : op.base);
+const IP = /^(?:\d{1,3}\.){3}\d{1,3}$|^[0-9a-f:]{2,45}(?:%\w+)?$/i;
+const addresses = (list) => [list ?? []].flat().map(String).filter((a) => IP.test(a)).slice(0, 8);
+
 /**
  * reg: createRegistry(). ps(name, input): sys.ps. Reading many tweaks at once asks for each key only once (`cache`, a Map from the caller).
  */
@@ -68,10 +72,28 @@ function createOps({ reg, ps }) {
         return 'done';
       },
     },
+    /** One bit of a number kept as text (the keys' „Flags”): only that bit is cleared, what the player uses there stays. base: what Windows takes when there is none. */
+    bit: {
+      async read(op, cache) {
+        const before = await valueOf(op, cache);
+        return { good: (number(before, op) & op.clear) === 0, before };
+      },
+      async apply(op) {
+        await reg.set(op.key, op.name, { type: 'REG_SZ', data: String(number(await valueOf(op), op) & ~op.clear) });
+      },
+      async revert(op, before) {
+        const now = await valueOf(op);
+        const had = number(before, op);
+        if ((number(now, op) & op.clear) !== 0) return same(now, before) ? 'done' : 'theirs';
+        if (number(now, op) === (had & ~op.clear)) await reg.restore(op.key, op.name, before);
+        else await reg.set(op.key, op.name, { type: 'REG_SZ', data: String(number(now, op) | (had & op.clear)) }); // (something else there was changed since: that stays)
+        return 'done';
+      },
+    },
     /** Tells the running Windows what the registry says already, so nobody has to sign in again. Always the last of a tweak's operations. */
     live: {
       read: async () => ({ good: true, before: null }),
-      apply: (op) => ps('live', { what: op.what }).catch(() => null), // (it counts from the next sign-in then)
+      apply: (op) => ps('live', { what: op.what }).then((r) => (r?.ok === false ? 'later' : null), () => 'later'), // (it counts from the next sign-in then)
       revert: (op) => ps('live', { what: op.what }).then(() => 'done', () => 'done'),
     },
     nic: {
@@ -91,6 +113,22 @@ function createOps({ reg, ps }) {
       revert: () => ps('qos', { do: 'set', exes: [] }).then(() => 'done'),
     },
   };
+  /** Names of pages → addresses: which servers this network card asks. `before`: the addresses that stood there by hand (none: from the router). */
+  kinds.dns = {
+    async read(op) {
+      const r = await ps('dns', { do: 'read', guid: op.guid });
+      if (r?.gone) throw new Error('Nie widzę tej karty sieciowej.');
+      return { good: (r?.v4 ?? []).join() === op.servers.join(), before: { v4: addresses(r?.v4), v6: addresses(r?.v6) } };
+    },
+    apply: (op) => ps('dns', { do: 'set', guid: op.guid, v4: op.servers }),
+    async revert(op, before) {
+      const r = await ps('dns', { do: 'read', guid: op.guid });
+      if (r?.gone) return 'done'; // the card is not in this computer any more
+      if (addresses(r?.v4).join() !== op.servers.join()) return 'theirs';
+      await ps('dns', { do: 'back', guid: op.guid, v4: addresses(before?.v4), v6: addresses(before?.v6) });
+      return 'done';
+    },
+  };
   return {
     read: (op, cache) => kinds[op.k].read(op, cache),
     apply: (op) => kinds[op.k].apply(op),
@@ -98,4 +136,4 @@ function createOps({ reg, ps }) {
   };
 }
 
-module.exports = { createOps, pairs, fieldOf, withField };
+module.exports = { createOps, addresses, pairs, fieldOf, withField };
