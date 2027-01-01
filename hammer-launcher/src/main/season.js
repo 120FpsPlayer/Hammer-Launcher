@@ -2,15 +2,16 @@
 
 /**
  * „Sezon” – the launcher's part (the website's: hammershop-bot/src/web/seasons.js, where the whole API is described). A
- * season is a month (or as long as the owner sets it): 30 levels won with XP, a free path and a golden one (Hammer+), what is
- * taken stays for good.
+ * season is a month (or as long as the owner sets it): 30 levels won with XP, a free path and a golden one (Hammer+, or this
+ * season's battle pass bought for młotki), what is taken stays for good.
  *
- *   state = { now, season { n, name, line, theme, colors [a, b], from, until, xp: Rules,
+ *   state = { now, season { n, name, line, theme, colors [a, b], from, until, xp: Rules, pass { price, full?, percent?, until? } | null (what the battle pass costs now;
+ *             full: the price without the promotion that runs; null: it is not sold),
  *             levels [{ level, free [Reward], plus [Reward] }] (up to three rewards in a place) } | null, next { n, name, from } | null,
  *             me { level, xp, need (XP of this level, XP to the next), total, today (XP won today), minutes (played today),
  *                  daily [{ minutes, xp, done }] (once a day), every { minutes, xp, left (minutes) | null }, shop { got, max },
  *                  gains [{ at, xp, why: 'daily' | 'every' | 'hammers' | 'money' | 'event', minutes? }] (the last ones), bonus (% of Hammer+ now),
- *                  plus, claimed { free [], plus [] }, waiting, locked } | null,
+ *                  plus (the golden path is open), hammerPlus, pass (by this season's battle pass), claimed { free [], plus [] }, waiting, locked } | null,
  *             last { n, name, level, got [Reward] } | null, skew, at, account }
  *   Rules = { level, daily [{ minutes, xp }], every { minutes, xp }, dayMinutes, hammers (XP for 100 młotków spent), zloty (for 1 zł), shopMax, plus (%) }
  *   Reward = { type: 'hammers', amount } | { type: 'thing', key, kind, id, name } | { type: 'item', key, kind: 'item', id, name, picture?,
@@ -46,6 +47,14 @@ const cleanRules = (raw) => ({
   level: int(raw?.level, 1e6) || 1000, daily: cleanDaily(raw?.daily).map((d) => ({ minutes: d.minutes, xp: d.xp })), every: cleanEvery(raw?.every), dayMinutes: int(raw?.dayMinutes, 1440) || 480,
   hammers: int(raw?.hammers, 1e5) ?? 0, zloty: int(raw?.zloty, 1e5) ?? 0, shopMax: int(raw?.shopMax, 1e7) ?? 0, plus: int(raw?.plus, 1000) ?? 0,
 });
+/** The price of the battle pass – null when it is not sold. */
+function cleanPass(raw) {
+  const price = int(raw?.price, 1e7);
+  if (!price) return null;
+  const full = int(raw.full, 1e7);
+  const percent = int(raw.percent, 99);
+  return { price, ...(full > price && percent && { full, percent, ...(int(raw.until) && { until: raw.until }) }) };
+}
 /** XP a purchase brought (the answers of the Sklep, a present, the forge) → { xp, level, up } | null */
 const cleanGain = (raw) => (int(raw?.xp, 1e6) ? { xp: raw.xp, level: int(raw.level, LEVELS) ?? 0, up: raw.up === true } : null);
 
@@ -73,7 +82,7 @@ function cleanSeason(raw) {
   const colors = Array.isArray(raw.colors) && raw.colors.length === 2 && raw.colors.every((c) => /^#[0-9a-f]{6}$/i.test(c)) ? [...raw.colors] : ['#ffb45e', '#ff6a2b'];
   return {
     n, name: text(raw.name, 40) || `Sezon ${n}`, line: text(raw.line, 120), theme: THEMES.includes(raw.theme) ? raw.theme : 'plain', colors, from, until,
-    xp: cleanRules(raw.xp),
+    xp: cleanRules(raw.xp), pass: cleanPass(raw.pass),
     levels: Array.from({ length: LEVELS }, (_, i) => ({ level: i + 1, free: cleanPlace(by.get(i + 1)?.free), plus: cleanPlace(by.get(i + 1)?.plus) })),
   };
 }
@@ -86,7 +95,7 @@ function cleanMe(raw) {
     daily: cleanDaily(raw.daily).map((d) => ({ minutes: d.minutes, xp: d.xp, done: d.done === true })), every: { ...cleanEvery(raw.every), left: int(raw.every?.left, 1440) },
     shop: { got: int(raw.shop?.got, 1e7) ?? 0, max: int(raw.shop?.max, 1e7) ?? 0 },
     gains: (Array.isArray(raw.gains) ? raw.gains : []).slice(0, 12).filter((g) => int(g?.at) && int(g.xp, 1e6) && WHY.includes(g.why)).map((g) => ({ at: g.at, xp: g.xp, why: g.why, ...(int(g.minutes, 1440) && { minutes: g.minutes }) })),
-    bonus: int(raw.bonus, 1000) ?? 0, plus: raw.plus === true, claimed: { free: list(raw.claimed?.free), plus: list(raw.claimed?.plus) }, waiting: int(raw.waiting, 2 * LEVELS) ?? 0, locked: int(raw.locked, LEVELS) ?? 0,
+    bonus: int(raw.bonus, 1000) ?? 0, plus: raw.plus === true, hammerPlus: raw.hammerPlus === true || (raw.hammerPlus === undefined && raw.plus === true), pass: raw.pass === true, claimed: { free: list(raw.claimed?.free), plus: list(raw.claimed?.plus) }, waiting: int(raw.waiting, 2 * LEVELS) ?? 0, locked: int(raw.locked, LEVELS) ?? 0,
   };
 }
 
@@ -102,9 +111,9 @@ function cleanState(raw) {
  * call(method, pathname, json, { as }): one call with the community session (social.js) – `as`: of that account, else the
  * selected one's. account(): the selected account. accountOf(instanceId): the one a game was started with. games: the
  * running games ('state' events, isRunning). onGot(rewards): something was taken – the wardrobe, the wallet and the
- * running game follow. pictureOf(path): the bytes of an item's picture. emit('season:update', state).
+ * running game follow. onSpent(): młotki were paid (the battle pass) – the wallet follows. pictureOf(path): the bytes of an item's picture. emit('season:update', state).
  */
-function createSeason({ call, account, accountOf = () => account()?.id ?? '', games = null, emit = () => {}, onGot = async () => {}, onPlayed = () => {}, pictureOf = async () => null, now = () => Date.now(), timers = { setTimeout, clearTimeout } }) {
+function createSeason({ call, account, accountOf = () => account()?.id ?? '', games = null, emit = () => {}, onGot = async () => {}, onSpent = async () => {}, onPlayed = () => {}, pictureOf = async () => null, now = () => Date.now(), timers = { setTimeout, clearTimeout } }) {
   const known = new Map(); // account id ('' = none) → state
   const pictures = new Map(); // path → data URL
   const idOf = () => account()?.id ?? '';
@@ -165,6 +174,30 @@ function createSeason({ call, account, accountOf = () => account()?.id ?? '', ga
     if (got.length) await Promise.resolve(onGot(got)).catch(() => null);
     const failed = (Array.isArray(res?.failed) ? res.failed : []).slice(0, 60).map((f) => ({ name: text(f?.name, 60), reason: text(f?.reason, 200) })).filter((f) => f.name);
     return { got, failed, state: st, hammers: int(res?.hammers, 1e9) };
+  }
+
+  /** „Kup battle pass”: price – the one on the button; never more is taken. → { bought { name, price, support?, season? }, state, hammers } */
+  async function buyPass(price) {
+    const id = idOf();
+    if (!id) throw new Error(NO_ACCOUNT);
+    if (!int(price, 1e7)) throw new Error('Nie udało się odczytać ceny battle passa – odśwież Sezon.');
+    let res;
+    try {
+      res = await call('POST', '/season/pass', { price });
+    } catch (err) {
+      // (another price now, bought on another computer, no season any more: the page shows how it is)
+      if (err?.status >= 400 && err.status < 500) await refresh().catch(() => null);
+      throw err;
+    }
+    const st = keepMe(id, res?.me) ?? state();
+    await Promise.resolve(onSpent()).catch(() => null);
+    const b = res?.bought ?? {};
+    const given = int(b.support?.amount, 1e7);
+    const season = cleanGain(b.season);
+    return {
+      bought: { name: text(b.name, 80) || 'Battle pass', price: int(b.price, 1e7) || price, ...(given && { support: { amount: given, creator: text(b.support.creator, 40) || text(b.support.code, 24) } }), ...(season && { season }) },
+      state: st, hammers: int(res?.hammers, 1e9),
+    };
   }
 
   /* ── playing ── */
@@ -245,7 +278,7 @@ function createSeason({ call, account, accountOf = () => account()?.id ?? '', ga
   const settled = () => Promise.allSettled([...onTheWay]);
   const stop = () => [...clocks.keys()].forEach((id) => halt(id));
 
-  return { state, refresh, claim, settled, playing: () => playing.size > 0, stop };
+  return { state, refresh, claim, buyPass, settled, playing: () => playing.size > 0, stop };
 }
 
-module.exports = { createSeason, cleanState, cleanSeason, cleanMe, cleanReward, cleanGain, PER_PLACE, REPORT_MS };
+module.exports = { createSeason, cleanState, cleanSeason, cleanMe, cleanPass, cleanReward, cleanGain, PER_PLACE, REPORT_MS };

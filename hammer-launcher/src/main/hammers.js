@@ -189,7 +189,7 @@ function cleanOffer(o) {
     .filter(Boolean);
   return {
     id: o.id, name, line: text(o.line, 120), price, text: text(o.text, 24) || (price / 100).toFixed(2), billing: o.billing,
-    plus: cleanOfferPlus(o.plus), hammers: int(o.hammers, 1e7) ?? 0, things, gives: text(o.gives, 240),
+    plus: cleanOfferPlus(o.plus), hammers: int(o.hammers, 1e7) ?? 0, ...(o.pass === true && { pass: true, passFor: int(o.passFor?.n, 1000) ? { n: o.passFor.n, name: text(o.passFor.name, 40) || `Sezon ${o.passFor.n}`, first: o.passFor.first === true } : null }), things, gives: text(o.gives, 240),
     icon: text(o.icon, 16), iconPicture: typeof o.iconPicture === 'string' && OFFER_PICTURE.test(o.iconPicture) ? o.iconPicture : null,
     iconBg: o.iconBg !== false, // false: the owner drew the icon bare (a see-through picture); an older bot sends nothing – a tile
     banner: typeof o.banner === 'string' && OFFER_PICTURE.test(o.banner) ? o.banner : null,

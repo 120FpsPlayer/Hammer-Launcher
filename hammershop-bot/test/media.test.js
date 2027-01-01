@@ -46,6 +46,8 @@ function post(authorId, content, when = at('2026-11-10T12:00:00Z')) {
 const marks = (m) => [...m.reactions.cache.keys()];
 
 test.before(async () => {
+  // (a fixed day: what a season, a month or a year changes must not depend on when the tests run)
+  test.mock.timers.enable({ apis: ['Date'], now: at('2026-12-10T12:00:00Z') });
   store.load();
   guild = new FakeGuild({ ownerId: '1' });
   await buildServer({ guild, mode: 'add', invokerId: guild.ownerId });

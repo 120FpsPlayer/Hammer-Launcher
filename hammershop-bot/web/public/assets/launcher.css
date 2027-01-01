@@ -1986,6 +1986,14 @@ button.vote-option:hover { border-color: var(--line-3); transform: translateY(-2
 .ss-tag.free { border: 1px solid rgba(255, 255, 255, .22); background: rgba(255, 255, 255, .07); color: var(--text); }
 .ss-legend { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px 10px; margin: 26px 0 16px; color: var(--muted); font-size: 13px; }
 .ss-legend .ss-tag:not(:first-child) { margin-left: 14px; }
+.ss-pass { display: flex; align-items: center; gap: 16px; max-width: 720px; margin: 0 auto 22px; padding: 16px 20px; border-radius: var(--r3); border: 1px solid color-mix(in srgb, #ffc26b 42%, transparent); background: radial-gradient(ellipse 60% 120% at 0% 50%, rgba(255, 170, 70, .17), transparent 70%), linear-gradient(180deg, #1b130c, #120c08); }
+.ss-pass p { margin: 0; font-size: 14.5px; line-height: 1.55; }
+.ss-pass .muted { font-size: 13px; }
+.ss-pass-price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; font-variant-numeric: tabular-nums; }
+.ss-pass-price s { color: var(--muted); }
+.ss-pass-price b { color: #ffd08a; font-size: 21px; font-weight: 900; }
+.ss-pass-price small { color: var(--muted); }
+.ss-off { padding: 2px 9px; border-radius: 999px; background: var(--gold-grad); color: #2b1c00; font-size: 12.5px; font-weight: 900; }
 
 /* the 30 levels */
 .ss-track { list-style: none; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }

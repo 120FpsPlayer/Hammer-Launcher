@@ -27,6 +27,7 @@ const codes = require('./codes');
 const shop = require('./shop');
 const offers = require('./offers');
 const consent = require('./consent');
+const battlepass = require('./battlepass');
 
 const problem = (status, message) => Object.assign(new Error(message), { status });
 const PROMO_LABEL = 16; // what the launcher keeps of a code's label (hammer-launcher/src/main/hammers.js cleanPromo)
@@ -127,7 +128,9 @@ function create(deps) {
     if (monthly && offers.subsOf(who.mc).some((s) => s.offer === offer.id && offers.live(s))) throw problem(409, 'Masz już tę subskrypcję – znajdziesz ją niżej, w „Twoja subskrypcja”. Nic nie zostało pobrane.');
     const running = until(who.mc);
     const gives = offers.givesOf(offer);
-    if (running === 0 && gives.plus && !gives.hammers && !gives.things.length) throw problem(409, `Konto ${who.name} ma już Hammer+ na zawsze – ta oferta nic by mu nie dała. Nic nie zostało pobrane.`);
+    if (running === 0 && (gives.plus || gives.pass) && !gives.hammers && !gives.things.length) throw problem(409, `Konto ${who.name} ma już Hammer+ na zawsze – ta oferta nic by mu nie dała. Nic nie zostało pobrane.`);
+    // (a subscription gives one with every paid month, whatever the account holds)
+    if (gives.pass && !monthly && battlepass.nextFor(who.mc).full) throw problem(409, `Masz już battle passy na ${battlepass.AHEAD} sezony – kup tę ofertę, gdy ruszy następny sezon. Nic nie zostało pobrane.`);
     const userId = `mc:${who.mc}`;
     const { requestId, open } = again(userId, body);
     if (open) return open;
@@ -167,6 +170,7 @@ function create(deps) {
     if (out.hammers) bits.push(`${out.hammers.toLocaleString('pl-PL')} 🔨`);
     if (out.plus?.covered) bits.push(out.plus.until === 0 ? 'Hammer+ (konto ma go już na zawsze)' : 'Hammer+ (już działa dłużej)');
     else if (out.plus?.record) bits.push(`Hammer+ ${out.plus.record.exp === 0 ? 'na zawsze' : `do ${plDate(out.plus.record.exp * 1000)}`}`);
+    if (out.pass) bits.push(out.pass.name);
     for (const t of out.things ?? []) bits.push(t.had ? `${t.name} (już miał)` : t.name);
     const problems = out.problems?.length ? ` · ⚠️ nie wydano: ${out.problems.join('; ')} – wydaj ręcznie` : '';
     return `${bits.length ? ` · dostał: ${bits.join(', ')}` : ''}${problems}`;

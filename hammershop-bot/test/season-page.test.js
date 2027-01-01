@@ -43,6 +43,7 @@ const fresh = () => {
   webStore.load();
   const d = webStore.shop(true);
   delete d.seasons;
+  delete d.battlePass;
 };
 
 test('before Sezon 1: its name everywhere, the countdown and its rewards ahead', () => {
@@ -191,6 +192,7 @@ test('in a real browser at 1366 and 390 px: before it starts, while it runs, wit
     if (shots) await shot('sezon-przed');
 
     test.mock.timers.setTime(JAN);
+    require('../src/web/battlepass').setSettings({ percent: 30, until: JAN + 3 * 86_400_000 }, { now: JAN });
     seasons.current();
     for (let i = 0; i < 40; i += 1) seasons.play({ mc, name: 'Ola' }, 30, { now: JAN - (40 - i) * 40 * 60_000 });
     webStore.communityPart('links', () => ({}));
@@ -213,6 +215,8 @@ test('in a real browser at 1366 and 390 px: before it starts, while it runs, wit
     assert.ok(level > 2, String(level));
     assert.match(await tab.locator('.ss-me-row').innerText(), new RegExp(`${level}[\\s\\S]*Ola[\\s\\S]*Twój poziom: ${level} z 30`));
     assert.equal(await tab.locator('.ss-level.got').count(), level);
+    assert.match((await tab.locator('.ss-pass').innerText()).replace(/\s+/g, ' '), /Battle pass – cała złota ścieżka tego sezonu bez Hammer\+ 600 420 🔨 −30% promocja do 16 stycznia 2027, 18:00/);
+    if (shots) await tab.locator('.ss-pass').screenshot({ path: path.join(shots, `battlepass-${w}.png`) });
     assert.match(await tab.locator('#season-left').innerText(), /zostało 19 dni/);
     await fits('running');
     if (shots) await shot('sezon-trwa');

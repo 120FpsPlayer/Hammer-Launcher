@@ -9,7 +9,8 @@
  *     billing ('once' – one payment | 'month' – a subscription, paid every month until cancelled),
  *     plus: null | { days: 1–3650 } | { forever: true } (one payment) | { monthly: true } (a subscription: Hammer+ for
  *       every paid month),
- *     hammers (0–100 000 młotki – with a subscription: with every paid month), things ['<kind>/<id>' | 'item/<id>']
+ *     hammers (0–100 000 młotki – with a subscription: with every paid month), pass (true: the battle pass – the golden path of the
+ *       season that runs, or of the next one the account has none for; a subscription: one with every paid month – battlepass.js), things ['<kind>/<id>' | 'item/<id>']
  *       (at most MAX_THINGS things of the Sklep's catalogue – given once, for good),
  *     icon (an emoji, '' for none), iconPic ('<16 hex>.png') | null, iconBg (true: the icon stands on its own tile –
  *       the default; false: drawn bare, for a picture with a see-through background – the owner, 19 December),
@@ -19,7 +20,7 @@
  *     createdAt, updatedAt, by (Discord id) }
  *
  *   sub = { id (Stripe's sub_…), order (the first order), offer, name, mc, nick, amount (each month), currency,
- *     gives { plus, hammers, things } (what the buyer saw when subscribing – a later change of the offer does not touch a
+ *     gives { plus, hammers, pass, things } (what the buyer saw when subscribing – a later change of the offer does not touch a
  *     running subscription, its price is fixed at Stripe too), status (Stripe's: 'active' | 'past_due' | 'canceled' …),
  *     cancelAt (true: it ends with the paid month), periodEnd (ms – the end of the paid month), lastTarget (ms – the end of
  *     the last paid month + GRACE_MS: how far this subscription's own Hammer+ reaches), lastExp (ms – the account's
@@ -37,6 +38,7 @@ const store = require('./store');
 const codes = require('./codes');
 const shop = require('./shop');
 const limited = require('./limited');
+const battlepass = require('./battlepass');
 const db = require('../lib/db');
 
 const problem = (status, message) => Object.assign(new Error(message), { status });
@@ -96,12 +98,15 @@ function plusText(plus) {
   if (plus.monthly) return 'Hammer+ na każdy opłacony miesiąc';
   return `Hammer+ na ${plus.days} ${plus.days === 1 ? 'dzień' : 'dni'}`;
 }
-/** What an offer (or a subscription's snapshot) gives, in words: „Hammer+ na 30 dni + 1000 🔨 + Peleryna: Ognista”. */
+/**
+ * What an offer (or a subscription's snapshot) gives, in words: „Hammer+ na 30 dni + 1000 🔨 + Battle pass + Peleryna: Ognista”.
+ * monthly: it is a subscription (its own snapshot says so by Hammer+ alone).
+ */
 function givesText(gives) {
-  const parts = [plusText(gives.plus), gives.hammers ? `${gives.hammers.toLocaleString('pl-PL')} 🔨${gives.plus?.monthly || gives.monthly ? ' co miesiąc' : ''}` : '', ...(gives.things ?? []).map((k) => thingName(k) ?? k)].filter(Boolean);
+  const parts = [plusText(gives.plus), gives.hammers ? `${gives.hammers.toLocaleString('pl-PL')} 🔨${gives.plus?.monthly || gives.monthly ? ' co miesiąc' : ''}` : '', gives.pass ? `Battle pass${gives.plus?.monthly || gives.monthly ? ' co miesiąc' : ''}` : '', ...(gives.things ?? []).map((k) => thingName(k) ?? k)].filter(Boolean);
   return parts.join(' + ');
 }
-const givesOf = (o) => ({ plus: o.plus ?? null, hammers: o.hammers ?? 0, things: [...(o.things ?? [])] });
+const givesOf = (o) => ({ plus: o.plus ?? null, hammers: o.hammers ?? 0, ...(o.pass && { pass: true }), things: [...(o.things ?? [])], ...(o.billing === 'month' && { monthly: true }) });
 
 /**
  * The panel's fields (or Hammer AI's) → a clean offer, checked; Polish sentences for what is wrong. price: grosze.
@@ -135,6 +140,7 @@ function offerFields(body, { existing = null, currency = 'pln' } = {}) {
   if (billing === 'once' && plus?.monthly) throw problem(400, 'Hammer+ „co miesiąc” jest tylko w subskrypcji – przy jednej płatności wybierz liczbę dni albo „na zawsze”.');
   const hammers = Number(pick('hammers') ?? 0);
   if (!Number.isInteger(hammers) || hammers < 0 || hammers > MAX_HAMMERS) throw problem(400, `Młotki w ofercie: liczba od 0 do ${MAX_HAMMERS.toLocaleString('pl-PL')}.`);
+  const pass = b.pass === undefined ? Boolean(existing?.pass) : b.pass === true || b.pass === 'true' || b.pass === 'on';
   const rawThings = pick('things') ?? [];
   if (!Array.isArray(rawThings)) throw problem(400, 'Rzeczy ze Sklepu: wyślij listę.');
   const things = [...new Set(rawThings.map((k) => String(k)))];
@@ -142,7 +148,7 @@ function offerFields(body, { existing = null, currency = 'pln' } = {}) {
   for (const k of things) if (!forSale(k)) throw problem(400, `W Sklepie nie ma już rzeczy „${line(k, 40)}” – odśwież panel i wybierz ponownie.`);
   // a limited edition that is over cannot be given any more (one still to come may: the offer waits for its start)
   for (const k of things) if (limited.stateOf(shop.editionOf(k)) === 'over') throw problem(400, limited.refusal(shop.editionOf(k), thingName(k), { after: 'Wyjmij ją z oferty.' }));
-  if (!plus && !hammers && !things.length) throw problem(400, 'Oferta musi coś dawać: Hammer+, młotki albo rzeczy ze Sklepu.');
+  if (!plus && !hammers && !pass && !things.length) throw problem(400, 'Oferta musi coś dawać: Hammer+, młotki, battle pass albo rzeczy ze Sklepu.');
   const icon = line(pick('icon'), 8).replace(/[<>&"'`]/g, '');
   const picture = (key, what) => {
     const v = pick(key);
@@ -161,7 +167,7 @@ function offerFields(body, { existing = null, currency = 'pln' } = {}) {
   // the icon's tile: on unless switched off (an offer saved before the switch has none – it keeps its tile)
   const iconBg = b.iconBg === undefined ? existing?.iconBg !== false : !(b.iconBg === false || b.iconBg === 'false' || b.iconBg === 'none');
   return {
-    name, line: line(pick('line'), 90), price, billing, plus, hammers, things, icon, iconPic, iconBg, bannerPic, colors, badge, order,
+    name, line: line(pick('line'), 90), price, billing, plus, hammers, pass, things, icon, iconPic, iconBg, bannerPic, colors, badge, order,
     active: flag('active', true), featured: flag('featured', false),
   };
 }
@@ -268,11 +274,14 @@ function prunePictures(now = Date.now()) {
 }
 
 // ───────────── What the launcher and the panel see ─────────────
-/** One offer for the launcher's Sklep. subscribed: this account has a running subscription of it. */
-function publicOffer(o, currency, { subscribed = false } = {}) {
+/**
+ * One offer for the launcher's Sklep. subscribed: this account has a running subscription of it. passFor: the season its battle pass
+ * would be for on this account ({ n, name, first: it is the one that runs (or starts next) } – battlepass.nextFor).
+ */
+function publicOffer(o, currency, { subscribed = false, passFor = null } = {}) {
   return {
     id: o.id, name: o.name, line: o.line, price: o.price, text: money(o.price, currency), billing: o.billing,
-    plus: o.plus ?? null, hammers: o.hammers ?? 0,
+    plus: o.plus ?? null, hammers: o.hammers ?? 0, ...(o.pass && { pass: true, ...(passFor && { passFor: { n: passFor.n, name: passFor.name, first: passFor.first } }) }),
     things: (o.things ?? []).map((key) => ({ key, name: thingName(key) ?? key })),
     gives: givesText(givesOf(o)),
     icon: o.icon || '', iconPicture: pictureUrl(o.iconPic), iconBg: o.iconBg !== false, banner: pictureUrl(o.bannerPic), colors: o.colors ?? [...DEFAULT_COLORS],
@@ -283,7 +292,8 @@ function publicOffer(o, currency, { subscribed = false } = {}) {
 /** The offers on sale for one account (mc may be null). */
 function publicList(currency, mc = null) {
   const mine = new Set(mc ? subsOf(mc).filter(live).map((s) => s.offer) : []);
-  return onSale().map((o) => publicOffer(o, currency, { subscribed: mine.has(o.id) }));
+  const passFor = mc ? battlepass.nextFor(mc) : null;
+  return onSale().map((o) => publicOffer(o, currency, { subscribed: mine.has(o.id), passFor }));
 }
 
 /** The panel's row of an offer. */
@@ -316,7 +326,7 @@ function subState(s, now = Date.now()) {
 function publicSub(s, now = Date.now()) {
   return {
     id: s.id, offer: s.offer, name: s.name, price: s.amount, text: money(s.amount, s.currency), state: subState(s, now), periodEnd: s.periodEnd || null,
-    since: s.startedAt, payments: s.payments ?? 0, gives: givesText(s.gives ?? {}), plus: Boolean(s.gives?.plus?.monthly), hammers: s.gives?.hammers ?? 0,
+    since: s.startedAt, payments: s.payments ?? 0, gives: givesText(s.gives ?? {}), plus: Boolean(s.gives?.plus?.monthly), hammers: s.gives?.hammers ?? 0, ...(s.gives?.pass && { pass: true }),
   };
 }
 /** The account's subscriptions the launcher lists: running ones and those that ended in the last week. */
@@ -391,15 +401,23 @@ function markCredited(key, record) {
  * Hands out one payment's worth: młotki into the wallet, things for good (only on the first payment), Hammer+ through
  * `give` (src/features/website.js panelPlus.give – a code for the account, picked up by the launcher by itself). Each
  * part is written under the payment's key, so nothing is ever given twice. wonAt: when the payment page was opened – a
- * limited thing whose edition ended while the buyer was paying is still theirs. → { hammers?, things, plus?, problems [] }
+ * limited thing whose edition ended while the buyer was paying is still theirs. pass: { via, of } – how the battle pass is written
+ * down. → { hammers?, pass? { n, name }, things, plus?, problems [] }
  */
-function handOut(key, gives, account, { first, note, give, plusUntil = null, plusDays = null, thingsKey, wonAt = null }) {
+function handOut(key, gives, account, { first, note, give, plusUntil = null, plusDays = null, thingsKey, wonAt = null, pass = null }) {
   const out = { things: [], problems: [] };
   if (gives.hammers > 0) {
     try {
       out.hammers = shop.prize(`offer:${key}`, account, gives.hammers, { note }).amount;
     } catch (err) {
       out.problems.push(`młotki: ${err.message}`);
+    }
+  }
+  if (gives.pass) {
+    try {
+      out.pass = battlepass.grant(account, pass ?? {});
+    } catch (err) {
+      out.problems.push(`battle pass: ${err.message}`);
     }
   }
   if (first) {
@@ -435,7 +453,7 @@ function creditOrder(order, { give, now = Date.now() } = {}) {
   const gives = o.gives ?? {};
   const account = { mc: o.mc, name: o.nick };
   const plus = gives.plus;
-  const out = handOut(key, gives, account, { first: true, note: `Oferta: ${o.name}`, give, plusDays: plus ? (plus.forever ? 0 : plus.days) : null, thingsKey: key, wonAt: order.created * 1000 || null });
+  const out = handOut(key, gives, account, { first: true, note: `Oferta: ${o.name}`, give, plusDays: plus ? (plus.forever ? 0 : plus.days) : null, thingsKey: key, wonAt: order.created * 1000 || null, pass: { via: 'offer', of: o.name, now } });
   markCredited(key, { at: now, order: order.id, mc: o.mc });
   const offer = find(o.id);
   if (offer) {
@@ -476,7 +494,7 @@ function creditInvoice(sub, inv, { give, until, now = Date.now() } = {}) {
   }
   const account = { mc: sub.mc, name: sub.nick };
   const month = new Date(periodEnd - DAY_MS).toLocaleDateString('pl-PL', { month: 'long', year: 'numeric', timeZone: 'Europe/Warsaw' });
-  const out = handOut(key, gives, account, { first, note: `Subskrypcja ${sub.name} – ${month}`, give, plusUntil: plusUntil != null && plusUntil > now ? plusUntil : null, thingsKey: `sub:${sub.id}`, wonAt: store.getOrder(sub.order)?.created * 1000 || sub.startedAt || null });
+  const out = handOut(key, gives, account, { first, note: `Subskrypcja ${sub.name} – ${month}`, give, plusUntil: plusUntil != null && plusUntil > now ? plusUntil : null, thingsKey: `sub:${sub.id}`, wonAt: store.getOrder(sub.order)?.created * 1000 || sub.startedAt || null, pass: { via: 'sub', of: sub.name, now } });
   if (gives.plus?.monthly) {
     sub.lastTarget = Math.max(sub.lastTarget || 0, periodEnd + GRACE_MS); // the subscription's own end
     if (out.plus?.until != null) {

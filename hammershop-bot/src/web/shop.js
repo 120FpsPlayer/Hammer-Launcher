@@ -1208,7 +1208,7 @@ function adminJson(currency = 'pln', now = Date.now()) {
 }
 
 module.exports = {
-  BY_KEY, GONE, seasonOf, shelfOf, windowOf, move, setShelf, titleOf, sinceOf,
+  BY_KEY, GONE, discounted, waiting, seasonOf, shelfOf, windowOf, move, setShelf, titleOf, sinceOf,
   HAMMER, KINDS, SKIES, MOVING_CAPES, CAPE_MAKERS, DEFAULT_PACKS, BUILT_IN, FOR_SALE, NEW_IN_206, NEW_KINDS_IN_206, NEW_IN_211, NEW_KINDS_IN_211, NEW_IN_212, NEW_KINDS_IN_212, onShelf, waitsFor, needsLauncher, shelfPrice, olderThan, DAILY, DEAL, MAX_PACKS, MAX_PRIZE, SUPPORT_PERCENT, SUPPORT_DAYS,
   support, stopSupport, supportJson, supportReward, supportersOf, supportTerms,
   dayOf, untilMidnight, dealOf, priceOf, priceFor, withPlus, plusUnlocked, plusPercent, basePrice, packs, packsJson, catalogue, dailyOf, stateFor, balanceOf, walletOf, walletRow,

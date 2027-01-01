@@ -465,13 +465,15 @@ function mock() {
     { id: 'o0000000004', name: 'Paczka startowa', line: '1500 młotków i 7 dni Hammer+ na dobry początek.', price: 1499, text: '14,99 zł', billing: 'once', plus: { days: 7 }, hammers: 1500, things: [], gives: 'Hammer+ na 7 dni + 1500 🔨', icon: '🎁', colors: ['#ff6fae', '#3a0b22'], badge: '−20%', featured: false },
   ];
   const SHOP_EXTRA = { id: 'o0000000005', name: 'Zimowy zestaw', line: 'Peleryna Mróz, Lodowe skrzydła i 1000 młotków na ferie.', price: 2499, text: '24,99 zł', billing: 'once', plus: null, hammers: 1000, things: [{ key: 'wings/ice', name: 'Lodowe skrzydła' }], gives: 'Lodowe skrzydła + 1000 🔨', icon: '❄️', colors: ['#9fe6ff', '#0b2a44'], badge: 'Ferie', featured: false };
+  // window.__passOffer: an offer with a battle pass – for the season that runs, or the next one when the account has it
+  const passOffer = () => ({ id: 'o0000000006', name: 'Pakiet sezonu', line: '1000 młotków i battle pass na start sezonu.', price: 1499, text: '14,99 zł', billing: 'once', plus: null, hammers: 1000, pass: true, passFor: se.hasPass ? { n: 2, name: 'Lodowe Serce', first: false } : { n: 1, name: 'Kuźnia Feniksa', first: true }, things: [], gives: '1000 🔨 + Battle pass', icon: '🔥', colors: ['#ff9a3c', '#7c2d12'], badge: '', featured: false });
   const subs = [];
   window.__subscriptions = (list) => (subs.splice(0, subs.length, ...list), shopTell());
   const shopOffers = () => {
     const n = window.__featuredOffers ?? 1;
     const live = new Set(subs.filter((x) => x.state !== 'ended').map((x) => x.offer));
     // More than three asked for (a screenshot of a full carousel): every offer is featured, plus a fifth one for 5.
-    const all = n > 3 ? [...SHOP_OFFERS, ...(n > 4 ? [SHOP_EXTRA] : [])] : SHOP_OFFERS;
+    const all = [...(n > 3 ? [...SHOP_OFFERS, ...(n > 4 ? [SHOP_EXTRA] : [])] : SHOP_OFFERS), ...(window.__passOffer ? [passOffer()] : [])];
     return (window.__noOffers ? [] : all).map((o, i) => ({ ...o, featured: (o.featured || n > 3) && i < n, ...(live.has(o.id) && { subscribed: true }) }));
   };
   const plusUntil = () => (plus.active ? Math.max(UNTIL * 1000, Date.now() + 25 * 864e5) : null);
@@ -588,9 +590,10 @@ function mock() {
       return { level, free: place(free, 'free'), plus: place(gold, 'plus') };
     });
     const days = se.days ?? 18;
-    return { n, name: s?.name ?? `Sezon ${n}`, line: s?.line ?? 'Graj i wbijaj poziomy – na każdym czekają młotki.', theme: s?.theme ?? 'plain', colors: s?.colors ?? ['#ffb45e', '#ff6a2b'], from: Date.now() - (31 - days) * 864e5, until: Date.now() + days * 864e5 - 5 * 3600e3, xp: XP, levels };
+    return { n, name: s?.name ?? `Sezon ${n}`, line: s?.line ?? 'Graj i wbijaj poziomy – na każdym czekają młotki.', theme: s?.theme ?? 'plain', colors: s?.colors ?? ['#ffb45e', '#ff6a2b'], from: Date.now() - (31 - days) * 864e5, until: Date.now() + days * 864e5 - 5 * 3600e3, xp: XP, pass: se.pass, levels };
   };
-  const se = { mode: 'run', n: 1, level: 12, xp: 640, minutes: 42, shop: 150, claimed: { free: [1, 3, 5, 8, 10], plus: [] }, last: null };
+  // pass { price, full?, percent?, until? }: the battle pass for młotki (null: not sold); hasPass: this account has it
+  const se = { pass: { price: 600 }, hasPass: false, mode: 'run', n: 1, level: 12, xp: 640, minutes: 42, shop: 150, claimed: { free: [1, 3, 5, 8, 10], plus: [] }, last: null };
   const seasonMe = () => {
     const s = seasonAt(se.n);
     const open = (path) => s.levels.filter((l) => l.level <= se.level && l[path].length && !se.claimed[path].includes(l.level)).length;
@@ -601,7 +604,7 @@ function mock() {
     return {
       level: se.level, xp: top ? 0 : se.xp, need: top ? 0 : 1000 - se.xp, total: top ? 30_000 : se.level * 1000 + se.xp, today: daily.reduce((n, d) => n + (d.done ? d.xp : 0), 0) + Math.floor(se.minutes / 30) * gives(400), minutes: se.minutes,
       daily, every: { minutes: 30, xp: gives(400), left: se.minutes >= 480 ? null : 30 - (se.minutes % 30) }, shop: { got: se.shop, max: 5000 }, bonus: plus.active ? 10 : 0,
-      gains: [...gains, ...(se.shop ? [{ at: Date.now() - 26 * 3600e3, xp: se.shop, why: 'hammers' }] : [])], plus: plus.active, claimed: structuredClone(se.claimed), waiting: open('free') + (plus.active ? open('plus') : 0), locked: plus.active ? 0 : open('plus'),
+      gains: [...gains, ...(se.shop ? [{ at: Date.now() - 26 * 3600e3, xp: se.shop, why: 'hammers' }] : [])], plus: plus.active || se.hasPass, hammerPlus: plus.active, pass: se.hasPass, claimed: structuredClone(se.claimed), waiting: open('free') + (plus.active || se.hasPass ? open('plus') : 0), locked: plus.active || se.hasPass ? 0 : open('plus'),
     };
   };
   /** What a purchase with młotki gives in the season that runs. */
@@ -628,7 +631,7 @@ function mock() {
   window.__season = (what) => (Object.assign(se, typeof what === 'string' ? { mode: what } : what), seasonTell());
   const seasonTake = (level, path, got) => {
     const list = seasonAt(se.mode === 'plain' ? 7 : se.n).levels[level - 1]?.[path] ?? [];
-    if (!list.length || level > se.level || se.claimed[path].includes(level) || (path === 'plus' && !plus.active)) return;
+    if (!list.length || level > se.level || se.claimed[path].includes(level) || (path === 'plus' && !plus.active && !se.hasPass)) return;
     se.claimed[path].push(level);
     for (const r of list) {
       got.push(r);
@@ -1918,6 +1921,17 @@ function mock() {
         shopTell();
         return { got, failed: [], state: seasonTell(), hammers: wallet.hammers };
       },
+      buyPass: async (price) => {
+        await new Promise((r) => setTimeout(r, 300));
+        if (price < se.pass.price) throw new Error(`Cena się zmieniła – teraz to ${se.pass.price} młotków. Sprawdź i kup jeszcze raz.`);
+        const name = `Battle pass – Sezon ${se.n} „${seasonAt(se.n).name}”`;
+        wallet.hammers -= se.pass.price;
+        wallet.history.unshift({ d: -se.pass.price, why: 'buy', text: name, at: Date.now() });
+        const season = seasonBuy(se.pass.price);
+        se.hasPass = true;
+        shopTell();
+        return { bought: { name, price: se.pass.price, ...(season && { season }) }, state: seasonTell(), hammers: wallet.hammers };
+      },
     },
     reforge: {
       state: async () => forgeState(),
@@ -2098,7 +2112,7 @@ function mock() {
           return { opened: true, order: 'o-preview' };
         }
         if (want.offer) {
-          const offer = SHOP_OFFERS.find((o) => o.id === want.offer);
+          const offer = [...SHOP_OFFERS, passOffer()].find((o) => o.id === want.offer);
           if (!offer) throw new Error('Tej oferty nie ma już w Sklepie – odśwież Sklep.');
           wallet.pending = { offer, looks: 0 };
           return { opened: true, order: 'o-preview' };
@@ -3117,6 +3131,15 @@ async function main() {
   await page.locator('.sn-slot[data-reward="15:plus"]').click();
   await page.waitForTimeout(900);
   await shot('48s3-sezon-nagroda');
+  await closeModal();
+  // the battle pass with a promotion: on the card, in its window, on „Hammer+ i młotki” (further down)
+  await page.evaluate(() => window.__season({ pass: { price: 420, full: 600, percent: 30, until: Date.now() + 2 * 864e5 + 4 * 3600e3 } }));
+  await page.waitForTimeout(300);
+  await shot('48s3b-battle-pass-promocja');
+  await small('48s3c-battle-pass-male-okno', () => fits('Battle pass, małe okno'));
+  await page.locator('.sn-pass .shop-plus-go').click();
+  await page.waitForTimeout(700);
+  await shot('48s3d-battle-pass-okno');
   await closeModal();
   for (const [name, what] of [['48s4-sezon-2', { n: 2, level: 21 }], ['48s5-sezon-3', { n: 3, level: 5 }], ['48s6-sezon-przed-startem', 'before']]) {
     await page.evaluate((w) => window.__season(w), what);

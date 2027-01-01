@@ -1,6 +1,6 @@
 /* /admin → „Sezony” (src/web/seasonsadmin.js): the season that runs with its 30 levels and how many reached each, the coming
    ones (a click on a level changes its reward; a new month from scratch), „Daty” (from when to when each battle pass runs) and
-   „Młotki” (every młotki reward of a season in one window) on each that is not over, and the archive of every season that is over –
+   „Młotki” (every młotki reward of a season in one window) on each that is not over, „Battle pass za młotki” (its price and promotion), and the archive of every season that is over –
    with „Dodaj do Sklepu” on the things nobody can win any more. Everybody on the panel sees it, only the owner changes
    anything – the server checks it too. Uses the helpers admin.js gives (window.HSAdmin) and the calendar (window.HSDates). */
 (function () {
@@ -229,6 +229,84 @@
     }).catch(function (err) { fail(err.message); });
   });
 
+  // ───────────── Battle pass za młotki ─────────────
+  var pass = { typed: false }; // typed: something in the form is not saved yet – a refreshed list leaves it alone
+  var priceTag = function (q) { return q.full ? [el('s', { text: pl(q.full) }), el('b', { text: pl(q.price) + ' 🔨' }), el('span', { class: 'sz-pass-off', text: '−' + q.percent + '%' })] : [el('b', { text: pl(q.price) + ' 🔨' })]; };
+  /** What the form says now. */
+  function passForm() {
+    var num = function (id) { var v = $(id).value.trim(); return v === '' ? null : Number(v); };
+    return { on: $('pass-on').checked, price: num('pass-price'), percent: num('pass-percent') || 0, from: field('pass-from').get() || null, until: field('pass-until').get() || null };
+  }
+  /** The same rounding as the shop's (src/web/shop.js discounted). */
+  var cheaper = function (price, percent) { return Math.min(price, Math.max(5, Math.round(price * (100 - percent) / 100 / 5) * 5)); };
+  function sayPass() {
+    var p = data.pass;
+    var f = passForm();
+    var full = f.price || p.standard;
+    var now = f.percent ? cheaper(full, f.percent) : full;
+    var said = $('pass-said');
+    said.textContent = '';
+    $('pass-when').hidden = !f.percent;
+    [].forEach.call($('pass-quick').children, function (b) { b.setAttribute('aria-pressed', String(Number(b.dataset.percent) === f.percent)); });
+    if (!f.on) said.appendChild(el('span', { text: 'Wyłączone: złotą ścieżkę otwiera tylko Hammer+ (i battle pass z oferty).' }));
+    else {
+      said.appendChild(el('span', { text: 'Gracz zobaczy w launcherze: ' }));
+      said.appendChild(el('span', { class: 'sz-pass-price' }, priceTag(f.percent && now < full ? { full: full, price: now, percent: f.percent } : { price: full })));
+      if (f.percent) said.appendChild(el('span', { text: (f.from ? ' od ' + at(f.from) : '') + (f.until ? ' do ' + at(f.until) : ' – aż wyłączysz promocję') + ', potem znów ' + pl(full) + ' 🔨.' }));
+    }
+    var back = p.season.back;
+    var warn = f.on && back > now ? 'Uwaga: złota ścieżka sezonu „' + p.season.name + '” oddaje ' + pl(back) + ' 🔨, a battle pass kosztowałby ' + pl(now) + ' 🔨 – kto wbije wszystkie poziomy, wyjdzie na plus.' : '';
+    if (!warn && f.on) {
+      var other = p.cheap.find(function (x) { return x.n !== p.season.n; });
+      if (other && f.price === p.price && f.percent === ((p.promo && p.promo.percent) || 0)) warn = 'Uwaga: Sezon ' + other.n + ' „' + other.name + '” oddaje ' + pl(other.back) + ' 🔨 – więcej, niż kosztuje battle pass (' + pl(other.price) + ' 🔨).';
+    }
+    $('pass-warn').textContent = warn;
+    $('pass-warn').hidden = !warn;
+  }
+  function drawPass() {
+    var p = data.pass;
+    var form = $('pass-form');
+    form.hidden = !p;
+    if (!p) return;
+    var promo = p.promo && p.promo.state !== 'over' ? p.promo : null;
+    $('pass-state').className = 'pill ' + (p.on ? 'ok' : '');
+    $('pass-state').textContent = p.on ? 'W sprzedaży' : 'Wyłączony';
+    var tag = $('pass-price-now');
+    tag.textContent = '';
+    if (p.now) priceTag(p.now).forEach(function (x) { tag.appendChild(x); });
+    $('pass-sold').textContent = (p.season.running ? 'W tym sezonie' : 'Na sezon ' + p.season.n) + ': za młotki ' + pl(p.sold.hammers) + ' · z ofert ' + pl(p.sold.offer);
+    $('pass-price-hint').textContent = 'Puste = cena standardowa (' + pl(p.standard) + ' 🔨). 100 🔨 ≈ 1 zł. Złota ścieżka oddaje graczowi ' + pl(p.season.back) + ' 🔨.';
+    $('pass-price').placeholder = String(p.standard);
+    $('pass-stop').hidden = !promo || !canEdit();
+    [].forEach.call(form.querySelectorAll('input, button'), function (x) { x.disabled = !canEdit(); });
+    ['pass-from', 'pass-until'].forEach(function (id) { field(id).disabled(!canEdit()); });
+    if (!pass.typed) {
+      $('pass-on').checked = p.on;
+      $('pass-price').value = p.price || '';
+      $('pass-percent').value = promo ? promo.percent : '';
+      field('pass-from').set(promo && promo.from ? promo.from : null);
+      field('pass-until').set(promo && promo.until ? promo.until : null);
+    }
+    sayPass();
+  }
+  [10, 20, 30, 40, 50].forEach(function (n) {
+    $('pass-quick').appendChild(el('button', { class: 'btn small', type: 'button', 'data-percent': String(n), 'aria-pressed': 'false', text: '−' + n + '%', onclick: function () { $('pass-percent').value = passForm().percent === n ? '' : n; pass.typed = true; sayPass(); } }));
+  });
+  ['input', 'change'].forEach(function (e) { $('pass-form').addEventListener(e, function () { if (!data) return; pass.typed = true; $('pass-error').hidden = true; sayPass(); }); });
+  function sendPass(body, text) {
+    $('pass-error').hidden = true;
+    return A.busy($('pass-form'), A.api('PUT', 'seasons/pass', body)).then(function (r) { pass.typed = false; A.toast(text); took(r); })
+      .catch(function (err) { $('pass-error').textContent = err.message; $('pass-error').hidden = false; });
+  }
+  $('pass-stop').addEventListener('click', function () { pass.typed = false; sendPass({ percent: 0 }, 'Promocja zakończona – battle pass kosztuje znów tyle, co zwykle.'); });
+  $('pass-form').addEventListener('submit', function (event) {
+    event.preventDefault();
+    var f = passForm();
+    // (a start that has passed already is simply „from now on”)
+    if (!f.percent) { f.from = null; f.until = null; }
+    sendPass(f, f.on ? 'Zapisane – launcher pokaże nową cenę w Sezonie.' : 'Zapisane – battle passa nie można teraz kupić za młotki.');
+  });
+
   // ───────────── What runs now ─────────────
   function stat(value, text) { return el('div', { class: 'stat' }, [el('b', { text: String(value) }), el('span', { text: text })]); }
   function drawNow() {
@@ -259,7 +337,7 @@
       when(s),
       bar,
       el('div', { class: 'stats' }, [stat(pl(s.people), word(s.people, 'gracz w tym sezonie', 'graczy w tym sezonie', 'graczy w tym sezonie')), stat(pl(s.finished), 'ma już poziom 30'), stat(pl(s.taken), 'odebranych nagród'), stat(pl(s.xp.level) + ' XP', 'na poziom; przy 90 min dziennie cały sezon w ' + s.takes + ' ' + word(s.takes, 'dzień', 'dni', 'dni'))]),
-      el('div', { class: 'sz-legend small muted' }, [el('span', { class: 'free', text: 'góra: za darmo' }), el('span', { class: 'gold', text: 'dół: z Hammer+' }), el('span', { text: '👥 ilu graczy ma ten poziom' })]),
+      el('div', { class: 'sz-legend small muted' }, [el('span', { class: 'free', text: 'góra: za darmo' }), el('span', { class: 'gold', text: 'dół: z Hammer+ albo battle passem' }), el('span', { text: '👥 ilu graczy ma ten poziom' })]),
       levels,
       el('p', { class: 'muted small', text: 'Rzeczy zmienisz tylko na poziomach, których nikt jeszcze nie wbił; dołożyć młotki albo następną nagrodę możesz na każdym. Na koniec sezonu wszystko, co gracze wbili, a nie odebrali, rozda się samo.' }),
     ]), s.colors));
@@ -511,7 +589,7 @@
       box.appendChild(paint(el('div', { class: 'sz-card past', 'data-season': String(s.n) }, [
         head(s, [s.shelf ? el('span', { class: 'pill gold', text: 'w Sklepie: ' + s.shelf }) : null]),
         el('div', { class: 'row' }, [
-          el('span', { class: 'small muted', text: 'grało ' + players(s.people) + ' · poziom 30: ' + people(s.finished) + ' · odebranych nagród: ' + pl(s.taken) }),
+          el('span', { class: 'small muted', text: 'grało ' + players(s.people) + ' · poziom 30: ' + people(s.finished) + ' · odebranych nagród: ' + pl(s.taken) + (s.passes && s.passes.all ? ' · battle passy: ' + pl(s.passes.all) : '') }),
           btn(whole ? 'Zwiń' : 'Pokaż 30 poziomów', function () {
             if (whole) { delete openPast[s.n]; return drawArchive(); }
             return A.api('GET', 'seasons/' + s.n).then(function (r) { openPast[s.n] = r.season; drawArchive(); }).catch(A.oops);
@@ -570,7 +648,7 @@
     }).catch(function (err) { error.textContent = err.message; error.hidden = false; });
   });
 
-  function draw() { drawNow(); drawComing(); drawArchive(); }
+  function draw() { drawPass(); drawNow(); drawComing(); drawArchive(); }
   function took(r) { data = r; draw(); return r; }
   A.tab('sezony', function () {
     return A.api('GET', 'seasons').then(function (r) {

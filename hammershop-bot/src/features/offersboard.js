@@ -63,6 +63,14 @@ const bannerFile = (kind) => new AttachmentBuilder(bannerPath(kind), { name: ban
 const shopLib = () => require('../web/shop');
 const offersLib = () => require('../web/offers');
 const webStore = () => require('../web/store');
+/** What the battle pass of the season that runs costs now → { n, name, until, price, full?, percent?, ends? } | null (src/web/battlepass.js). */
+function passNow(now = Date.now()) {
+  const n = require('../web/seasons').numberAt(now);
+  if (n < 1 || require('../web/seasons').stateAt(n, now) !== 'running') return null;
+  const s = require('../web/seasons').season(n);
+  const cost = require('../web/battlepass').announced(s, now);
+  return cost && { n, name: s.name, until: s.until, price: cost.price, ...(cost.full && { full: cost.full, percent: cost.percent, ends: cost.until ?? null }) };
+}
 const currency = () => currencyCode() ?? 'pln';
 const money = (units) => require('../web/codes').money(units, currency());
 /** 2500 → „2 500” (a no-break space, as Polish writes thousands). */
@@ -193,6 +201,14 @@ function drawBoard(guild, now, room) {
     );
   }
 
+  // the battle pass of the season that runs – its promotion as big as the deal's
+  const pass = passNow(now);
+  if (pass) {
+    c.addSeparatorComponents(divider());
+    const price = pass.full ? `~~${num(pass.full)}~~ ➜ **${num(pass.price)} 🔨** · **−${pass.percent}%**${pass.ends ? ` do <t:${Math.floor(pass.ends / 1000)}:f>` : ''}` : `**${num(pass.price)} 🔨**`;
+    c.addTextDisplayComponents(T(`### ${E('trophy')} Battle pass – Sezon ${pass.n} · ${clean(pass.name, 40)}\n> ${price} – cała złota ścieżka sezonu, także bez Hammer+ (**Sklep → „Sezon”**)`));
+  }
+
   // the packs of młotki
   const packs = shop.packsJson(currency());
   // the pack with the most młotki gratis wears „najlepsza cena” (only when there is a choice and a bonus)
@@ -263,7 +279,7 @@ const boardItem = (guild) => ({ payload: boardPayload(guild) });
 /**
  * What the shop sells now, in prices only – the base the news cards compare: { offers { id: price } (on sale), packs
  * { hammers: price }, plans { id: price }, things { '<kind>/<id>': price } (on the shelf – the deal of the day aside),
- * limited { key: which edition (when it was set) }, plusPercent, daily }.
+ * limited { key: which edition (when it was set) }, plusPercent, daily, pass { season: price } (the battle pass) }.
  */
 function snapshot(now = Date.now()) {
   const shop = shopLib();
@@ -276,6 +292,7 @@ function snapshot(now = Date.now()) {
     limited: Object.fromEntries(shop.limitedNow(now).map((x) => [x.key, x.at])), // the editions that run: key → which edition
     plusPercent: shop.plusPercent(),
     daily: shop.settingsJson(now).daily,
+    ...(passNow(now) && { pass: { [passNow(now).n]: passNow(now).price } }), // (told only when the same season's gets cheaper)
   };
 }
 
@@ -299,6 +316,7 @@ function changes(before, after, announced = [], limitedTold = []) {
       else if (price < before[list][id]) out.cheaper.push({ kind, id, was: before[list][id], price });
     }
   }
+  for (const [n, price] of Object.entries(after.pass ?? {})) if (price < (before.pass?.[n] ?? 0)) out.cheaper.push({ kind: 'pass', id: n, was: before.pass[n], price });
   if (before.limited) {
     const known = new Set(limitedTold);
     out.limited = Object.entries(after.limited ?? {}).filter(([key, at]) => before.limited[key] !== at && !known.has(editionId({ key, at }))).map(([key]) => key);
@@ -361,6 +379,7 @@ function newsPayload(guild, found, now = Date.now()) {
         return o && `> ${o.icon || '🎁'} **${clean(o.name, 40)}**: ~~${money(d.was)}~~ → **${money(d.price)}**${o.billing === 'month' ? ' co miesiąc' : ''}`;
       }
       if (d.kind === 'pack') return `> Paczka **${num(d.id)} 🔨**: ~~${money(d.was)}~~ → **${money(d.price)}**`;
+      if (d.kind === 'pass') return `> 🎟️ **Battle pass – Sezon ${d.id}**: ~~${num(d.was)} 🔨~~ → **${num(d.price)} 🔨**`;
       if (d.kind === 'plan') {
         const p = plans.find((x) => x.id === d.id);
         return p && `> Hammer+ **${clean(p.name, 40)}**: ~~${money(d.was)}~~ → **${money(d.price)}**`;

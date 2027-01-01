@@ -28,9 +28,13 @@ function make({ site = {}, account = { id: 'a1' }, accountOf } = {}) {
     if (site.fail) throw Object.assign(new Error('offline'), { status: site.fail === true ? 0 : site.fail });
     if (path === '/season') return { now: t.now + 3000, season: SEASON, next: { n: 2, name: 'Lodowe Serce', from: SEASON.until }, me: { ...ME } };
     if (path === '/season/play') return { me: { ...ME, ...site.me } };
+    if (path === '/season/pass') {
+      if (site.dearer) throw Object.assign(new Error('Cena się zmieniła – teraz to 700 młotków. Sprawdź i kup jeszcze raz.'), { status: 409 });
+      return { bought: { n: 1, name: 'Battle pass – Sezon 1 „Kuźnia Feniksa”', price: body.price, season: { xp: 210, level: 4, up: false } }, me: { ...ME, plus: true, hammerPlus: false, pass: true, waiting: 5, locked: 0 }, hammers: 580 };
+    }
     return { got: site.got ?? levels[3].free, me: { ...ME, claimed: { free: [1, 4], plus: [] }, waiting: 0 }, hammers: 1670 };
   };
-  const season = createSeason({ call, account: () => who.account, accountOf, games, emit: (channel, payload) => t.events.push([channel, payload]), onGot: async (got) => t.got.push(got), pictureOf: async () => Buffer.from('png'), now: () => t.now, timers: { setTimeout: (fn, ms) => (t.timers.push([fn, ms, t.now + ms]), t.timers.at(-1)), clearTimeout: (timer) => t.timers.includes(timer) && t.timers.splice(t.timers.indexOf(timer), 1) } });
+  const season = createSeason({ call, account: () => who.account, accountOf, games, emit: (channel, payload) => t.events.push([channel, payload]), onSpent: async () => t.events.push(['spent']), onGot: async (got) => t.got.push(got), pictureOf: async () => Buffer.from('png'), now: () => t.now, timers: { setTimeout: (fn, ms) => (t.timers.push([fn, ms, t.now + ms]), t.timers.at(-1)), clearTimeout: (timer) => t.timers.includes(timer) && t.timers.splice(t.timers.indexOf(timer), 1) } });
   /** The clock goes on and the next beat comes. */
   const beat = async (ms) => {
     t.now += ms;
@@ -164,4 +168,25 @@ test('a level reached while playing is told; taking a reward goes to the wardrob
   assert.deepEqual(t.calls.at(-1)[2], { all: true });
   await assert.rejects(season.claim({ level: 31, path: 'free' }), /Nie ma takiej nagrody/);
   await assert.rejects(season.claim({ level: 3, path: 'x' }), /Nie ma takiej nagrody/);
+});
+
+test('the battle pass: its price is checked, bought for the price the player saw, the golden path opens – a refusal shows the page anew', async () => {
+  const pass = (raw) => cleanState({ now: 5, season: { ...SEASON, pass: raw }, me: ME }).season.pass;
+  assert.deepEqual([pass({ price: 600 }), pass({ price: 420, full: 600, percent: 30, until: FROM + 5 }), pass({ price: 420, full: 400, percent: 30 }), pass(null), pass({ price: 'x' }), pass(undefined)], [{ price: 600 }, { price: 420, full: 600, percent: 30, until: FROM + 5 }, { price: 420 }, null, null, null]);
+  // a website from before the pass: `plus` alone is Hammer+
+  const old = cleanState({ now: 5, season: SEASON, me: { ...ME, plus: true } }).me;
+  assert.deepEqual([old.plus, old.hammerPlus, old.pass], [true, true, false]);
+  const site = {};
+  const { t, season } = make({ site });
+  await season.refresh();
+  await assert.rejects(season.buyPass('600'), /Nie udało się odczytać ceny/);
+  const res = await season.buyPass(420);
+  assert.deepEqual(t.calls.at(-1), ['POST', '/season/pass', { price: 420 }]);
+  assert.deepEqual(res.bought, { name: 'Battle pass – Sezon 1 „Kuźnia Feniksa”', price: 420, season: { xp: 210, level: 4, up: false } });
+  assert.deepEqual([res.state.me.plus, res.state.me.hammerPlus, res.state.me.pass, res.hammers, season.state().me.pass], [true, false, true, 580, true]);
+  assert.ok(t.events.some(([e]) => e === 'spent'), 'the wallet is asked again');
+  site.dearer = true;
+  const asked = t.calls.length;
+  await assert.rejects(season.buyPass(420), /Cena się zmieniła/);
+  assert.deepEqual(t.calls.slice(asked).map((c) => c[1]), ['/season/pass', '/season']);
 });

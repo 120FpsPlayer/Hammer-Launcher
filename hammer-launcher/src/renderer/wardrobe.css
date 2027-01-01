@@ -422,9 +422,68 @@ button.shop-wallet{display:inline-flex;cursor:pointer;color:var(--text)}
 .sn-gold-note{display:flex;align-items:center;gap:7px;margin:8px 0 0;font-size:12.3px;font-weight:700;color:var(--accent-hi)}
 .sn-gold-note svg.i{width:12px;height:12px}
 .sn-gold .shop-plus-go{height:38px;margin-top:10px}
-.sn-xp-more{display:flex;align-items:center;gap:6px;margin-top:8px;padding:0;font-size:12px;font-weight:700;color:var(--s1);cursor:pointer}
-.sn-xp-more:hover{text-decoration:underline}
-.sn-xp-more svg.i{width:9px;height:9px}
+/* the battle pass (views/battlepass.js): its price – with a promotion the old one crossed out – the same everywhere */
+.bp-price{display:inline-flex;align-items:center;gap:6px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.bp-price s{font-size:.86em;font-weight:700;opacity:.72}
+.bp-off{flex:none;padding:2px 7px;border-radius:999px;font-size:10.5px;font-style:normal;font-weight:800;line-height:1.35;color:#fff;background:linear-gradient(180deg,#ff5d3b,#d42c17);box-shadow:0 1px 5px rgba(212,44,23,.45)}
+.bp-price.big{gap:10px;font-size:25px;font-weight:800;letter-spacing:-.02em}
+.bp-price.big s{font-size:17px}
+.bp-price.big .hm-amt{gap:7px}
+.bp-price.big .bp-off{font-size:13px;padding:3px 10px;letter-spacing:0}
+.bp-left{display:flex;align-items:center;gap:6px;font-size:11.8px;font-weight:700;color:var(--accent-hi)}
+.bp-left svg.i{width:12px;height:12px}
+.sn-pass .sn-pass-ico{flex:none;width:30px;height:30px;border-radius:10px;display:grid;place-items:center;color:#2b1503;background:linear-gradient(160deg,var(--s1),var(--s2))}
+.sn-pass .sn-pass-ico svg.i{width:16px;height:16px}
+.sn-pass .sn-gold-head>div{flex:1;min-width:0}
+.sn-pass .shop-plus-go{display:flex;align-items:center;justify-content:center;gap:9px;padding:0 10px;font-size:13.5px;white-space:nowrap}
+.sn-pass .shop-plus-go .bp-off{display:none}
+.sn-pass .bp-left{margin-top:8px;font-size:11.2px}
+.sn-pass-plus{white-space:nowrap}
+.sn-pass .sn-gold-head small.hot{font-weight:700;color:var(--accent-hi)}
+@media (max-height:840px){.sn-pass .bp-left{display:none}.sn-page:has(.sn-pass) .sn-prize.right .sn-prize-pic{scale:.7;transform-origin:50% 100%}}
+.bp-buy{display:inline-flex;align-items:center;gap:8px}
+.bp{display:grid;gap:14px}
+.bp-top{position:relative;display:flex;align-items:center;justify-content:space-between;gap:18px;min-height:148px;padding:18px 20px;border-radius:18px;overflow:hidden;border:1px solid color-mix(in srgb,var(--s1) 46%,transparent);background:radial-gradient(90% 150% at 82% 40%,color-mix(in srgb,var(--s2) 46%,transparent),transparent 70%),linear-gradient(120deg,rgba(20,11,7,.92),rgba(40,18,9,.86))}
+.bp-rays{position:absolute;inset:-70% -10% -70% 45%;background:repeating-conic-gradient(from 0deg at 50% 50%,color-mix(in srgb,var(--s1) 17%,transparent) 0 7deg,transparent 7deg 20deg);-webkit-mask:radial-gradient(closest-side,#000,transparent);mask:radial-gradient(closest-side,#000,transparent)}
+.bp-name{position:relative;display:grid;gap:5px;min-width:0;color:#fff6ea}
+.bp-name small{font-size:11.5px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--s1)}
+.bp-name>b{font-size:22px;line-height:1.12;letter-spacing:-.02em}
+.bp-prizes{position:relative;display:flex;align-items:center;justify-content:flex-end;gap:8px}
+.bp-prize{flex:none;display:grid;place-items:center;width:64px;height:64px}
+.bp-prize.first{width:104px;height:104px}
+.bp-prize{overflow:hidden}
+.bp-prize :is(img,canvas){max-width:88%;max-height:88%;object-fit:contain}
+.bp-prize .sn-flat{display:grid;place-items:center;width:100%;height:100%}
+.bp-more{font-size:15px;font-weight:800;color:var(--s1)}
+.bp-list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:10px 16px}
+.bp-list li{display:flex;align-items:flex-start;gap:10px;min-width:0}
+.bp-list .bp-ico{flex:none;width:30px;height:30px;border-radius:10px;display:grid;place-items:center;color:var(--accent-hi);background:rgba(var(--g-light),.12);border:1px solid rgba(var(--g-edge),.24)}
+.bp-list .bp-ico svg.i{width:14px;height:14px}
+.bp-list b{display:block;font-size:13.2px;line-height:1.3}
+.bp-list small{display:block;margin-top:1px;font-size:11.8px;line-height:1.4;color:var(--muted)}
+.bp-note{display:flex;align-items:flex-start;gap:8px;margin:0;font-size:12.2px;line-height:1.45;color:var(--muted)}
+.bp-note svg.i{flex:none;width:13px;height:13px;margin-top:2px}
+.bp-wallet{display:flex;align-items:center;flex-wrap:wrap;gap:4px 6px;margin:0;padding:9px 13px;border-radius:12px;font-size:12.8px;background:rgba(var(--g-light),.09);border:1px solid rgba(var(--g-edge),.2)}
+.bp-wallet.short{border-color:rgba(255,110,80,.5)}
+.bp-card{position:relative;display:flex;align-items:center;gap:16px;overflow:hidden}
+.bp-card-glow{position:absolute;inset:0;pointer-events:none;background:radial-gradient(55% 150% at 12% 50%,color-mix(in srgb,var(--s2) 30%,transparent),transparent 72%)}
+.bp-card>*{position:relative}
+.bp-card>.bp-card-glow,.bp-card>.fx-ring{position:absolute}
+.bp-card-prizes{flex:none;display:flex;align-items:center;gap:7px}
+.bp-card-prizes .bp-prize{width:50px;height:50px}
+.bp-card-prizes .bp-prize.first{width:72px;height:72px}
+.bp-card-text{flex:1;min-width:0;display:grid;gap:3px}
+.bp-card-text h2{margin:0;font-size:17px}
+.bp-card-text p{margin:0;font-size:12.6px;font-weight:700;color:var(--s1)}
+.bp-card-text small{font-size:12px;color:var(--muted)}
+.bp-card-buy{flex:none;display:grid;justify-items:end;gap:8px;font-size:16px;font-weight:800}
+.sn-mini-off{position:absolute;top:-10px;right:14px;padding:3px 9px;box-shadow:0 2px 8px rgba(0,0,0,.4);border-radius:999px;font-size:10.5px;font-weight:800;white-space:nowrap;color:#fff;background:linear-gradient(180deg,#ff5d3b,#d42c17)}
+.sn-mini{position:relative}
+@media (max-width:900px){.bp-top{flex-direction:column;align-items:flex-start}.bp-list{grid-template-columns:1fr}}
+@media (max-width:1180px){.bp-card-prizes .bp-prize:not(.first){display:none}}
+.sn-xp-more,.sn-pass-plus{display:flex;align-items:center;gap:6px;margin-top:8px;padding:0;font-size:12px;font-weight:700;color:var(--s1);cursor:pointer}
+.sn-xp-more:hover,.sn-pass-plus:hover{text-decoration:underline}
+.sn-xp-more svg.i,.sn-pass-plus svg.i{width:9px;height:9px}
 .sn-xp-all{--s1:#ffb45e;--s2:#ff6a2b}
 .sn-xp-all h4{margin:16px 0 8px;font-size:12.5px;color:var(--s1)}
 .sn-xp-all .hint{margin:8px 0 0}

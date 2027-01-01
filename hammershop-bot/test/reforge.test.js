@@ -28,6 +28,8 @@ let base;
 let ip = 0;
 
 test.before(async () => {
+  // (a fixed day before the first season: what a season or a year changes must not depend on when the tests run)
+  test.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-20T12:00:00+01:00') });
   env.plusPrivateKey = crypto.generateKeyPairSync('ed25519').privateKey.export({ format: 'der', type: 'pkcs8' }).toString('base64');
   const guild = new FakeGuild({ ownerId: '1' });
   db.guild(guild.id);
@@ -40,6 +42,7 @@ test.before(async () => {
   base = `http://127.0.0.1:${site.address().port}`;
 });
 test.after(() => {
+  test.mock.timers.reset();
   site?.close();
   launcher.setProfileFetch(null);
 });
@@ -154,7 +157,7 @@ test('a thing out of a code is not for the forge – not even with Hammer+ forev
   for (const key of ['hat/tophat', 'pet/ghost']) ok(await forge('Iga', { key, buy: ['color'], set: { color: 'ff0000' } }));
   // taken away and bought later: an ordinary thing again
   shop.takeThing(mc, 'halo/halofire');
-  await new Promise((r) => setTimeout(r, 3));
+  test.mock.timers.setTime(Date.now() + 3);
   shop.buy(who('Iga'), 'halo/halofire', { plus: true });
   assert.deepEqual(ok(await call('GET', 'reforge', { nick: 'Iga' })).locked, ['wings/dragon']);
   codes.removeItem(item.id);

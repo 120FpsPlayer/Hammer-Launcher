@@ -658,6 +658,30 @@
     ]) : null;
     return el('fieldset', { class: 'things-takes' }, [el('legend', { text: 'Zabierz' }), plus, hammers]);
   }
+  /** Battle passes of one player: what they hold and where from; one for free, or one taken back. */
+  function passes(p) {
+    var who = p.account.nick;
+    var VIA = { hammers: 'kupiony', offer: 'z oferty', sub: 'z subskrypcji', gift: 'od nas' };
+    var send = function (route, body, text) { return A.api('POST', route, Object.assign({ mc: p.account.mc, nick: who }, body)).then(function () { A.toast(text); return check(who); }); };
+    var rows = p.passes.map(function (x) {
+      return el('div', { class: 'row' }, [
+        el('span', { class: 'small', text: 'Sezon ' + x.n + ' „' + x.name + '” – ' + (VIA[x.via] || '') + (x.price ? ' za ' + pl(x.price) + ' 🔨' : x.of ? ' „' + x.of + '”' : '') + ', ' + A.when(x.at) }),
+        canEdit() ? btn('Zabierz', function () {
+          A.confirmBox('Zabrać battle pass Sezonu ' + x.n + ' graczowi ' + who + '?', 'Złota ścieżka tego sezonu się zamknie. Nagrody, które już odebrał, zostają, a młotki i pieniądze nie wracają same.', 'Zabierz').then(function (yes) {
+            return yes ? send('things/take', { pass: x.n }, 'Zabrane.') : null;
+          }).catch(A.oops);
+        }, 'danger') : null,
+      ]);
+    });
+    if (!rows.length) rows.push(el('span', { class: 'muted small', text: 'Nie ma żadnego.' }));
+    var next = p.passNext;
+    if (canEdit() && next && !next.full) rows.push(el('div', { class: 'row' }, [btn('🎟️ Daj za darmo: Sezon ' + next.n, function () {
+      A.confirmBox('Dać battle pass graczowi ' + who + '?', 'Dostanie złotą ścieżkę Sezonu ' + next.n + ' „' + next.name + '” – bez płacenia.', 'Daj').then(function (yes) {
+        return yes ? send('things/pass', {}, who + ' ma battle pass Sezonu ' + next.n + '.') : null;
+      }).catch(A.oops);
+    })]));
+    return el('fieldset', { class: 'things-takes things-passes' }, [el('legend', { text: 'Battle pass' })].concat(rows));
+  }
   function drawPlayer(p) {
     var box = $('things-player');
     box.textContent = '';
@@ -671,6 +695,7 @@
       canEdit() ? btn('🎁 Daj coś temu graczowi', function () { fill([], p.account.nick); }, 'primary') : null,
     ]));
     if (canEdit() && (p.hammers > 0 || p.plus !== null)) box.appendChild(takeMoney(p));
+    if (p.passes) box.appendChild(passes(p));
     var list = el('div', { class: 'things-owned' });
     p.things.forEach(function (t) {
       var VIA = { earned: 'zdobyty', item: 'z kodu', wallet: '' };
