@@ -12,7 +12,7 @@ STAR = dict(shirt='hoodie', pants='jeans', shoes='highkicks', hat='headphones', 
 def tk(f): T[f.__name__] = f; return f
 def clean(): mc.cmd('kill @e[type=oak_boat]', 'kill @e[type=horse]', 'kill @e[type=item]')
 # ── #26: the boat ──
-BOATS = dict(duck=(1.7, 205, 9, -12), shark=(1.5, 30, 2, 14), pirate=(1.5, 215, 8, 10), flamingo=(1.3, 150, 10, -10), rocket=(1.4, 190, 6, 16), icedragon=(1.5, 40, 4, -14), drakkar=(1.2, 210, 9, 10))
+BOATS = dict(duck=(1.7, 205, 9, -12), shark=(1.5, 213, 4, -12), pirate=(1.5, 215, 8, 10), flamingo=(1.3, 150, 10, -10), rocket=(1.4, 190, 6, 16), icedragon=(1.5, 40, 4, -14), drakkar=(1.2, 210, 9, 10))
 @tk
 def boats():
     x, y, z, yaw = WATER; hud(0); hold(None); dist(6); mc.remote('off sky', wait=.3); mc.cmd('time set 1500')
@@ -56,7 +56,8 @@ EMOTES = dict(guitar=(3.4, 'sky_retro', 78, 4.4, 5), trumpet=(3.2, 'sky_moonrise
 @tk
 def quiet():
     """The game's notice about the chat leaves the corner (five of its seconds)."""
-    time.sleep(0 if SCOUT else 130)
+    for _ in range(3): mc.glide(540, 1022, .04); mc.click(); time.sleep(2 if SCOUT else 6)   # (whoever died at the end of the session before gets up)
+    mc.cmd(f'gamemode creative {NICK}'); time.sleep(0 if SCOUT else 110); chk('quiet')
 @tk
 def emotes():
     hub(14200); wear(**STAR); hold(None); hud(0); mc.remote('on sky', wait=.5)
@@ -74,28 +75,44 @@ def crews():
     def ring(r, face=True):
         for n, g in zip([NICK] + [n for n, _ in CREW], (180, 128, 232, 78, 282)): a = math.radians(g); x, z = X + r * math.cos(a), Z + r * math.sin(a); mc.cmd(f'tp {n} {x:.2f} {Y} {z:.2f} facing {X} {Y + 1.6} {Z}')
     time.sleep(2.6 * G if G > 1 else 6)
-    for n, r, d, sky, y, far in (('teamband', 2.3, 5.4, 'sky_retro', 88, 9), ('teamcamp', 2.0, 3.6, 'sky_galaxy', 86, 7.6)):
-        ring(r); dist(far); mc.remote(f'set sky sky {sky}', f'cam {y} 9', wait=1.5); mc.remote(f'crew {n} ' + ' '.join(n_ for n_, _ in CREW), wait=.3 * G if G > 1 else 2.2); take(f'g_{n}', d, yaw_rate=lambda t: 9); time.sleep(.4 * G); mc.tap('space', .05); time.sleep(.6 * G)
+    for n, r, d, sky, y, far in (('teamband', 2.3, 5.4, 'sky_retro', 79, 8.4), ('teamcamp', 2.0, 3.6, 'sky_galaxy', 81, 7.2)):
+        ring(r); dist(far); mc.remote(f'set sky sky {sky}', f'cam {y} 9', wait=1.5); mc.remote(f'crew {n} ' + ' '.join(n_ for n_, _ in CREW), wait=.3 * G if G > 1 else 2.2); take(f'g_{n}', d, yaw_rate=lambda t: 4.2); time.sleep(.4 * G); mc.tap('space', .05); time.sleep(.6 * G)
     p.kill(); mc.remote('off sky'); os.remove(os.path.join(FILM, 'mock16', 'quiet'))
 # ── #25: the replay ──
 FOE = dict(wings='blackwings', shirt='puffer', pants='joggers', hat='knight')
 def foe():
+    # (whoever died in the fight before would join dead: the server forgets him)
+    import hashlib, uuid, glob
+    u = str(uuid.UUID(bytes=hashlib.md5(b'OfflinePlayer:Rywal').digest(), version=3)); [os.remove(f) for f in glob.glob(os.path.join(FILM, 'live', 'server', '*', 'playerdata', u + '*'))]
     subprocess.run(['python3', os.path.join(FILM, 'st.py'), 'Rywal', *[f'{k}={v}' for k, v in FOE.items()]], check=True)
     return subprocess.Popen(['python3', os.path.join(FILM, 'bots.py'), '1.21.11', '25607', 'Rywal'], stdout=open(os.path.join(FILM, 'work', 'bots.log'), 'w'), stderr=subprocess.STDOUT)
+RIVAL = [None]
+def rival(x):
+    """The rival joins early: his clothes come from the website some seconds after he does."""
+    if RIVAL[0] is not None: return RIVAL[0]
+    RIVAL[0] = foe(); hub(13000); X, Y, Z = HUB[0] + .5, HUB[1], HUB[2] + .5; time.sleep(3 if SCOUT else 20); mc.cmd('gamemode creative Rywal', f'tp Rywal {X + x} {Y} {Z} 90 0', f'tp {NICK} {X - 1.2} {Y} {Z} -90 4'); time.sleep(12 if SCOUT else 150); return RIVAL[0]
 @tk
 def duel():
     """A fight to the last blow – and then the same seconds again, from every side."""
-    p = foe(); hub(13000); X, Y, Z = HUB[0] + .5, HUB[1], HUB[2] + .5; wear(**{**HERO, 'wings': 'dragon'}); hold('netherite_sword'); hud(1); mc.remote('on replay', 'on killfx', 'set killfx style lightning', 'on hitfx', 'on swordtrail', 'on sky', 'set sky sky sky_retro', 'eyes', wait=1); time.sleep(6)
+    p = rival(2.6); X, Y, Z = HUB[0] + .5, HUB[1], HUB[2] + .5; wear(**{**HERO, 'wings': 'dragon'}); hold('netherite_sword'); hud(1); mc.remote('on replay', 'on killfx', 'set killfx style lightning', 'on hitfx', 'on swordtrail', 'on sky', 'set sky sky sky_retro', 'eyes', wait=1); time.sleep(6)
     mc.cmd('gamemode survival Rywal', f'gamemode survival {NICK}', f'effect give {NICK} minecraft:resistance infinite 4 true', f'item replace entity Rywal weapon.mainhand with minecraft:iron_sword', f'tp Rywal {X + 2.6} {Y} {Z} 90 0', f'tp {NICK} {X - 1.2} {Y} {Z} -90 4', 'effect give Rywal minecraft:regeneration 2 1 true'); time.sleep(2.2 * G if G > 1 else 5)
     if SCOUT: chk('duel'); mc.tap('f9'); time.sleep(2); chk('replay0'); mc.remote('replay seek 0.95', 'replay speed 0.25', wait=1); chk('replay1'); mc.remote('replay turn 90 0', wait=1); chk('replay2'); mc.tap('esc'); p.kill(); return
     hit = lambda: mc.click(); mc.down('w')
     take('duel', 2.6, events=[(.18, lambda: mc.tap('space', .05)), (.42, hit), (.5, lambda: mc.up('w')), (1.05, lambda: mc.tap('space', .05)), (1.32, hit), (1.36, lambda: mc.cmd('damage Rywal 9 minecraft:generic', wait=0)), (1.80, hit), (1.84, lambda: mc.cmd('damage Rywal 40 minecraft:player_attack by ' + NICK, wait=0))]); time.sleep(.6 * G)
-    mc.tap('f9', .1); time.sleep(.5 * G); take('replay_open', .8); mc.remote('replay speed 0.5', 'replay again', wait=.2); take('replay', 4.2, events=[(.05 * i, lambda: mc.remote('replay turn 5 0', wait=0)) for i in range(1, 80)]); mc.tap('h', .06); mc.remote('replay speed 0.25', 'replay closer 1.5', 'replay again', wait=.2); take('replay_near', 3.2, events=[(.05 * i, lambda: mc.remote('replay turn -4 0', wait=0)) for i in range(1, 60)])
-    mc.tap('esc', .1); p.kill(); time.sleep(.5 * G)
+    mc.tap('f9', .1); time.sleep(.5 * G); mc.tap('h', .06); mc.remote('replay speed 0.5', 'replay turn -150 0', 'replay from 1.75', wait=.2); take('replay', 4.7, events=[(.05 * i, lambda: mc.remote('replay turn 3.4 0', wait=0)) for i in range(1, 90)])
+    mc.remote('replay speed 0.25', 'replay closer 1.5', 'replay from 0.6', wait=.2); take('replay_near', 3.8, events=[(.05 * i, lambda: mc.remote('replay turn -2.6 0', wait=0)) for i in range(1, 72)])
+    mc.tap('esc', .1); p.kill(); RIVAL[0] = None; time.sleep(.5 * G)
 @tk
 def death():
     """One's own end: the screen has „Obejrzyj powtórkę”."""
     hub(13000); hud(1); mc.remote('eyes', wait=1); mc.cmd('gamerule keep_inventory true', f'gamemode survival {NICK}', f'effect clear {NICK}', f'damage {NICK} 100 minecraft:generic'); time.sleep(1.4 * G if G > 1 else 2); take('death', 1.8, events=[(.3, lambda: mc.glide(540, 1180, .6))]); mc.tap('esc', .05)
+@tk
+def lost():
+    """One's own end as a replay: the rival has the last word."""
+    p = rival(1.6); X, Y, Z = HUB[0] + .5, HUB[1], HUB[2] + .5; wear(**{**HERO, 'wings': 'dragon'}); hold('netherite_sword'); hud(1); mc.remote('on replay', 'set killfx style lightning', 'set sky sky sky_retro', 'eyes', wait=1); time.sleep(6)
+    mc.cmd('gamerule keep_inventory true', f'gamemode survival {NICK}', f'effect clear {NICK}', 'item replace entity Rywal weapon.mainhand with minecraft:iron_sword', f'tp Rywal {X + 1.6} {Y} {Z} 90 0', f'tp {NICK} {X - 1.2} {Y} {Z} -90 4'); time.sleep(2.4 * G if G > 1 else 5)
+    mc.click(); time.sleep(.35 * G); mc.cmd(f'damage {NICK} 11 minecraft:player_attack by Rywal', wait=0); time.sleep(.55 * G); mc.click(); time.sleep(.2 * G); mc.cmd(f'damage {NICK} 60 minecraft:player_attack by Rywal', wait=0); time.sleep(1.9 * G)
+    mc.glide(540, 1154, .15); mc.click(); time.sleep(.7 * G); mc.tap('h', .06); mc.remote('replay speed 0.4', 'replay turn 60 0', 'replay from 1.1', wait=.2); take('lost', 3.2, events=[(.05 * i, lambda: mc.remote('replay turn -2 0', wait=0)) for i in range(1, 60)]); mc.tap('esc', .1); time.sleep(.3 * G); mc.tap('esc', .05); p.kill(); RIVAL[0] = None; time.sleep(.5 * G)
 @tk
 def find():
     """Scouting: where there is water and a field."""

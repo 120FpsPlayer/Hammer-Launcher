@@ -69,6 +69,7 @@ async function worker(port, frames, outDir, id) {
   page.on('pageerror', (e) => console.error(`[${id}] page error: ${e.message}`));
   page.on('console', (m) => (m.type() === 'error' || m.type() === 'warning') && !/GPU stall/.test(m.text()) && console.error(`[${id}] ${m.text()}`));
   await page.addInitScript((counts) => (window.CLIP_COUNTS = counts), clipCounts());
+  if (process.argv.includes('--draft')) await page.addInitScript(() => (window.DRAFT = true)); // the 3D shots from work/story/draft (every 6th picture)
   await page.goto(`http://127.0.0.1:${port}${PAGE}`);
   await page.waitForFunction(() => window.ready);
   await page.evaluate(() => window.ready);
@@ -90,6 +91,7 @@ async function cover(port) {
   const page = await browser.newPage({ viewport: { width: 1080, height: 1920 }, deviceScaleFactor: 1 });
   page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
   await page.addInitScript((counts) => (window.CLIP_COUNTS = counts), clipCounts());
+  if (process.argv.includes('--draft')) await page.addInitScript(() => (window.DRAFT = true)); // the 3D shots from work/story/draft (every 6th picture)
   await page.goto(`http://127.0.0.1:${port}${PAGE}`);
   await page.waitForFunction(() => window.ready);
   await page.evaluate(() => window.ready);

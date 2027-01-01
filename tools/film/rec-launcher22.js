@@ -21,12 +21,19 @@ const TAKES = {
     async run(page, r) { for (const k of ['wings/angel', 'wings/phoenix', 'wings/galaxy', 'wings/dragon']) { await r.click(thing(k), { seconds: 0.18 }); await r.wait(0.24); } } },
   /** The same in a lying window (--side), where the whole width of the wings is seen beside the panel. */
   spread: { page: 'skin', wears: HERO, async before(page, r) { await TAKES.wings.before(page, r); await r.place(W * 0.7, H * 0.5); }, run: (page, r) => TAKES.wings.run(page, r) },
+  /** Szafa: a boat, another one, then a horse (TikTok #26). */
+  ride: { page: 'skin', wears: HERO, async before(page, r) { await page.locator('.wd-tab[data-tab="extras"]').click(); await page.locator('.wd-place[data-slot="boat"]').click(); await r.settle(600); await r.place(W * 0.62, H * 0.3); },
+    async run(page, r) { const marks = [], pick = async (sel, wait) => { await r.click(page.locator(sel).first(), { seconds: 0.18 }); marks.push(r.frame); await r.wait(wait); }, one = (slot, k) => `.wd-panel [data-thing^="${slot}/"][data-thing*="${k}"]`;
+      await r.wait(0.1); await pick(one('boat', 'duck'), 0.35); await pick(one('boat', 'pirate'), 0.35); await pick('.wd-place[data-slot="horse"]', 0.1); await pick(one('horse', 'pegasus'), 0.6); console.log('picked at', marks.join(' ')); } },
   /** Kreator peleryny: ready designs, a shape dragged across the cape. */
   cape: { page: 'skin', wears: HERO, async before(page, r) { await page.locator('.wd-tab[data-tab="capes"]').click(); await r.settle(400); await page.locator('.wd-panel', { hasText: 'Kreator' }).locator('text=Kreator').first().click(); await r.settle(900); await page.locator('.cdz-tab[data-tab="ready"]').click(); await r.settle(500); await r.place(W * 0.6, H * 0.55); },
     async run(page, r) { const t = page.locator('[data-ready]'); for (const n of [3, 7, 1]) { await r.click(t.nth(n), { seconds: 0.2 }); await r.wait(0.3); } await r.wait(0.3); } },
   /** Sezon 1. */
   season: { page: 'season', wears: S1, async before(page, r) { await page.evaluate(() => window.__season({ n: 1, level: 12, claimed: { free: [1, 3, 5, 8, 10], plus: [1, 2, 3, 4, 5, 6, 7, 8, 9] } })); await r.settle(900); },
     async run(page, r) { await r.wait(1.2); await r.click('.sn-all', { seconds: 0.4 }); await r.wait(2.4); } },
+  /** Sezon 1, the last level: 29 → 30, and the reward (TikTok #28). */
+  level: { page: 'season', wears: S1, async before(page, r) { const all = Array.from({ length: 29 }, (_, i) => i + 1); await page.evaluate((c) => window.__season({ n: 1, level: 29, xp: 960, claimed: { free: [...c], plus: [...c] } }), all); await r.settle(1600); },
+    async run(page, r) { await r.wait(0.7); await page.evaluate(() => window.__season({ n: 1, level: 30, xp: 0 })); await r.wait(0.5); await r.click('.sn-all', { seconds: 0.3 }); console.log('claimed at', r.frame); await r.wait(1.2); } },
   /** Przekuwanie: a colour, a glow, specks – at once on the wings. */
   forge: { page: 'reforge', wears: HERO, async before(page, r) { await page.evaluate(() => { window.__plus(true, null); window.__wallet({ hammers: 1500 }); }); await r.settle(900); },
     async run(page, r) { await r.wait(0.25); await r.click('.rf-extra.x-color .swatch:nth-child(6)', { seconds: 0.25 }); await r.wait(0.35); await r.click('.rf-extra.x-glow .swatch:nth-child(5)', { seconds: 0.25 }); await r.wait(0.35); await r.click('.rf-speck[data-speck]:nth-child(3)', { seconds: 0.25 }); await r.wait(0.7); } },

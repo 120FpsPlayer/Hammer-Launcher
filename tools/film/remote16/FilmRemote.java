@@ -94,6 +94,27 @@ public final class FilmRemote implements ClientModInitializer {
                         case "orbit" -> r.setOrbit(a[2].equals("1"));
                         case "again" -> r.again();
                         case "seek" -> r.seek(Float.parseFloat(a[2]));
+                        case "from" -> {
+                            // plays from so many seconds before the kill (or the death) of the moment that is open
+                            Object m = r.moment();
+                            java.util.function.Function<String, Object> get = (name) -> {
+                                try {
+                                    var f = m.getClass().getDeclaredField(name);
+                                    f.setAccessible(true);
+                                    return f.get(m);
+                                } catch (ReflectiveOperationException e) {
+                                    throw new IllegalStateException(e);
+                                }
+                            };
+                            int from = (Integer) get.apply("from"), to = (Integer) get.apply("to"), when = to;
+                            for (Object o : (Iterable<?>) get.apply("events")) {
+                                var e = (pl.hammershop.client.core.Replay.Event) o;
+                                if (e.what() == get.apply("what")) when = e.tick();
+                            }
+                            r.again();
+                            r.seek((when - from - Float.parseFloat(a[2]) * 20) / (to - from));
+                            System.out.println("[film] replay of " + get.apply("what") + ", " + (to - from) + " ticks, the blow at " + (when - from));
+                        }
                         default -> System.out.println("[film] ? " + line);
                     }
                 }

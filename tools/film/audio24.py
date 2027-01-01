@@ -50,7 +50,7 @@ class Song:
     def mute(s, f0, f1): s.mutes.append((f0, f1))
     def done(s, wet=.2, loop=False):
         B = s.b; d = s.duck[:, None]; v = s.say_[:, None]; ha = int(.013 * SR); mus = B['mus'].copy(); mus[ha:, 1] = B['mus'][:-ha, 0] * .94; lead = B['lead']; echo = np.zeros_like(lead); q = int(3 * S16 * SR); echo[q:, 0] += lead[:-q, 1] * .3; echo[2 * q:, 1] += lead[:-2 * q, 0] * .18
-        m = (reverb(B['drums'], IR_ROOM, wet=.1) * (.35 + .65 * v) + B['low'] * (.25 + .75 * d) * .68 * (.5 + .5 * v) + reverb(wide(mus, 1.5), IR_HALL, wet=wet) * (.25 + .75 * d) * 2.1 * v + reverb(lead + wide(echo, 1.6), IR_HALL, wet=.24) * 2.2 * v + reverb(B['fx'], IR_HALL, wet=.1) * (.55 + .45 * v))[:s.N]
+        m = (reverb(B['drums'], IR_ROOM, wet=.1) * (.35 + .65 * v) + B['low'] * (.25 + .75 * d) * .68 * (.5 + .5 * v) + reverb(wide(mus, 1.5), IR_HALL, wet=wet) * (.25 + .75 * d) * 2.1 * v + reverb(lead + wide(echo, 1.6), IR_HALL, wet=.24) * 2.2 * v + reverb(B['fx'], IR_HALL, wet=.1) * (.3 + .7 * v))[:s.N]
         n = int(.006 * SR)
         for f0, f1 in s.mutes: a, b = int(fr(f0) * SR), min(s.N, int(fr(f1) * SR)); m[max(0, a - n):a] *= np.linspace(1, 0, a - max(0, a - n))[:, None]; m[a:b] = 0
         m = m + B['vox'] * 1.15; m[-300:] *= np.linspace(1, .5, 300)[:, None]; return m
@@ -77,7 +77,7 @@ def t24():
     s.P(crash(1.6), 624, .3); s.roll(744, 767)
     for b in range(8, 11): s.drums(b, kicks=(0, 3, 6, 8, 11, 14), hats=2); guitar(b, .9); s.chords(b, CH[b % 4][1], g=.8); s.tune(b, MEL[b % 4], g=.9); s.bass(b, CH[b % 4][0])
     for i in range(6): s.cut(768 + 48 * i, i, 1.1)
-    s.P(glock(91, 1.), 770, .5); s.P(boom(1.6, 70, 28, .5), 818, 1.); s.P(smash(.9), 818, .5); s.P(anvil(1.4), 866, .7); [s.P(glock(88 + 3 * i, .7), 914 + 5 * i, .35, (-.4, .4)[i % 2]) for i in range(6)]; s.P(crash(1.5), 962, .3); [s.P(pop(84 + 2 * i), 962 + 7 * i, .4) for i in range(4)]; s.P(scratch(.35), 1012, .5)
+    s.P(glock(91, 1.), 770, .5); s.P(boom(1.6, 70, 28, .5), 818, 1.); s.P(smash(.9), 818, .5); s.P(whoosh(.35, 300, 4000), 868, .5); s.P(boom(1.2, 80, 32, .3), 888, .9); s.P(anvil(1.4), 888, .6); [s.P(glock(88 + 3 * i, .7), 914 + 5 * i, .35, (-.4, .4)[i % 2]) for i in range(6)]; s.P(crash(1.5), 962, .3); [s.P(pop(84 + 2 * i), 962 + 7 * i, .4) for i in range(4)]; s.P(scratch(.35), 1012, .5)
     # the camp fire: one wooden guitar, the fire, the night
     s.P(whoosh(.7, 3000, 300), 1050, .3); s.P(crackle(3.4, .8), 1056, .5)
     for b in (11, 12):
@@ -91,19 +91,20 @@ def t25():
     """The fight – the key – the tape runs back – the same blow slowly, from every side – clip – end."""
     s = Song(15 * 96); CH = [(30, [54, 57, 61, 64]), (38, [50, 57, 62, 66]), (33, [57, 61, 64, 69]), (40, [52, 56, 59, 64])]; COW = [(0, 78), (3, 78), (6, 81), (8, 76), (11, 78), (14, 73)]
     def ph(b, g=1., cows=True, **k): s.drums(b, kicks=(0, 3, 6, 8, 11, 14), hats=2, g=g, **k); s.bass(b, CH[b % 4][0], g=1.1 * g, dist=6, pat=((0, 2.6), (3, 2.6), (6, 2.), (8, 2.6), (11, 2.6), (14, 1.8))); cows and [s.put('lead', cowbell(m - 12 * (b % 2) + (0, -3, 3, 0)[b % 4]), s.at(b, q), .3 * g, (-.2, .2)[q % 2]) for q, m in COW]; s.chords(b, CH[b % 4][1], g=.5 * g, cut=2600)
-    s.P(crash(1.6), 0, .3); ph(0, 1.); ph(1, 1., s1=10); [s.P(anvil(.5), f, .5) or s.P(whoosh(.18, 1200, 8000), f - 7, .4) or s.P(thunk(95), f, .7) for f in (22, 76, 104)]
-    s.P(thunder(2.4), 108, .75); s.P(boom(2., 84, 28, .6), 108, 1.2); s.P(smash(.9), 108, .5); s.P(crash(2.), 108, .3); s.mute(168, 190)
+    s.P(crash(1.6), 0, .3); ph(0, 1.); ph(1, 1., s1=10); [s.P(anvil(.5), f, .5) or s.P(whoosh(.18, 1200, 8000), f - 7, .4) or s.P(thunk(95), f, .7) for f in (84, 106)]; s.P(whoosh(.3, 900, 8000), 20, .6)
+    s.P(thunder(1.5), 145, .9); s.P(boom(2., 84, 28, .6), 108, 1.2); s.P(smash(.9), 108, .5); s.P(crash(2.), 108, .3); s.mute(168, 190)
     s.P(click(), 192, 1.4); s.P(thunk(80), 192, 1.); s.P(boom(.8, 74, 36, .2), 192, .7); s.P(tape(1.2, True), 200, .34); s.P(reverse(crash(1.3)), 206, .4); [s.P(blip(1800 - 120 * i, 600, .04), 204 + 8 * i, .26, (-.5, .5)[i % 2]) for i in range(9)]; s.P(scratch(.7, 5), 222, .4); s.P(riser(fr(40), 9000, 300), 244, .2)
     # slow: half the speed, a heart, air
     s.hit(288, .8)
     for b in range(3, 9):
         r, ch = CH[(b - 3) % 4]; s.put('mus', fd(strings([r + 12, *ch], fr(104), 300, 1500 + 350 * (b - 3)), .1, .25), s.at(b, 0), .42); s.bass(b, r, pat=((0, 7.), (8, 7.)), g=.9); [s.put('drums', s.k, s.at(b, q), .42 * (1 if q == 0 else .7)) for q in (0, 1.5)]; s.put('drums', s.sn, s.at(b, 8), .34); s.put('drums', s.cl, s.at(b, 8), .3); [s.put('drums', hat(), s.at(b, q), .05) for q in (4, 12)]; s.push(s.at(b, 0)); [s.put('lead', glock(m, 1.4), s.at(b, q), .22, (-.4, .4)[i % 2]) for i, (q, m) in enumerate(((0, 85), (6, 81), (12, 78)))]
-    [s.P(whoosh(1.1, 200, 2600), f, .34, (-.5, .5)[i % 2]) for i, f in enumerate((300, 400, 500, 620, 720))]; s.P(anvil(2.2), 470, .5); s.P(boom(2., 70, 27, .7), 470, .8); s.cut(576, 0, 1.2); s.P(anvil(2.2), 700, .5); s.P(boom(2., 70, 27, .7), 700, .8); s.P(riser(fr(50), 300, 9500), 812, .3); s.roll(828, 863)
+    [s.P(whoosh(1.1, 200, 2600), f, .34, (-.5, .5)[i % 2]) for i, f in enumerate((300, 400, 500, 620, 720))]; s.P(whoosh(.5, 600, 6000), 524, .5); s.P(anvil(2.2), 546, .6); s.P(boom(2., 70, 27, .7), 546, .9); s.cut(576, 0, 1.2); s.P(anvil(1.6), 650, .45); s.P(boom(1.4, 70, 30, .5), 650, .6); s.P(whoosh(.5, 600, 6000), 776, .5); s.P(anvil(2.2), 798, .6); s.P(boom(2., 70, 27, .7), 798, .9); s.P(riser(fr(50), 300, 9500), 812, .3); s.roll(828, 863)
     # one's own end, too
     s.hit(864, .9); ph(9, .9); s.P(filt(noise(.5), 'lp', 500) * expdec(.5, .1), 864, .8); s.P(click(), 930, 1.2); ph(10, 1., s1=12); s.P(riser(fr(36), 300, 9500), 1012, .28); s.roll(1020, 1055)
     s.hit(1056, 1.05)
     for b in (11, 12, 13): ph(b, 1.05); s.tune(b, [(q, m + 12) for q, m in COW[::2]], g=.5, saw=False)
-    for i, f in enumerate((1056, 1104, 1152, 1200, 1248, 1296)): s.cut(f, i)
+    for i, f in enumerate((1056, 1104, 1152, 1184, 1248, 1288)): s.cut(f, i)
+    [s.P(click(), 1194 + 4 * i, .7, (-.2, .2)[i % 2]) for i in range(10)]
     s.P(click(), 1076, 1.3); s.P(blip(700, 1600, .1), 1078, .5); s.P(click(), 1128, 1.); s.P(click(), 1176, 1.); s.P(pop(84), 1224, .6)
     s.hit(1344, 1.); ph(14, .9, s1=6); s.P(anvil(1.5), 1356, .5); s.P(pop(88), 1372, .6); return s.done()
 
@@ -122,7 +123,7 @@ def t26():
     s.hit(672, 1.1); s.P(whoosh(1.6, 250, 5200), 668, .55)
     for b in range(7, 11): go(b, 1.05, up=5)
     for i, f in enumerate((768, 816, 864, 912, 960)): s.cut(f, i); s.P(whoosh(.7, 300, 5000), f - 4, .3, (-.5, .5)[i % 2])
-    s.P(crackle(.8, 1.), 816, .6); s.P(splash(.7), 1000, .6); s.P(blip(500, 1500, .2), 984, .4)
+    s.P(crackle(.8, 1.), 816, .6); s.P(fans(.6, 200, 700), 960, .3); s.cut(1008, 1); s.P(whoosh(.3, 900, 5000), 1010, .4); s.P(splash(.7), 1026, .7)
     s.hit(1056, .8); go(11, .8, up=5, lead=False); go(12, .9, up=5); s.P(click(), 1100, 1.2); s.P(click(), 1150, 1.2); s.P(click(), 1200, 1.2); s.P(riser(fr(44), 300, 10000), 1204, .3); s.roll(1216, 1247)
     go(13, 1.1, up=7); [s.cut(1248 + 24 * i, i, 1.2) for i in range(4)]; s.P(crash(1.6), 1248, .3); s.P(crash(1.4), 1320, .25)
     s.hit(1344, 1.); go(14, 1., s1=8, up=7); s.P(anvil(1.5), 1356, .5); s.P(pop(88), 1372, .6); s.P(splash(1.), 1432 - 12, .3); return s.done()
@@ -142,20 +143,20 @@ def wah(s, f, g=1.):
     for i, (m, d) in enumerate(((62, .22), (61, .22), (60, .22), (59, .75))): x = horn([m - 12, m], d); n = len(x); t = np.arange(n) / SR; x = x * ((1 + .25 * np.sin(2 * np.pi * 5.5 * t)) if i == 3 else 1)[:, None] if x.ndim == 2 else x; s.put('lead', fd(x, .01, .05), fr(f + 14 * i), .42 * g)
 
 def t27():
-    X = tl(27); T, V = X['T'], X['VOICE']; s = Song(X['total']); s.voice('wciaga', V['wciaga0'], 1.1, wet=.1, duck=.65)
+    X = tl(27); T, V = X['T'], X['VOICE']; s = Song(X['total']); s.voice('wciaga', V['wciaga0'], 1.35, wet=.05, duck=.42)
     s.P(fans(1.25, 120, 620), 0, .5); s.P(whoosh(1.1, 200, 5200), 2, .5); [s.put('drums', drive(s.k, 1.5), fr(24 * i), .5) or s.put('drums', s.cl, fr(24 * i + 12), .2) for i in range(3)]; s.put('mus', fd(strings([45, 57, 58, 64], 1.2, 600, 5200), .02, .05), 0, .5); s.P(riser(1.15, 400, 9000), 2, .3); s.P(crash(.9), 0, .2)
     s.mute(T['card'] - 2, T['card'] + 1); s.P(tape(.34), T['card'] + 1, .55); s.P(scratch(.3, 2), T['card'] + 2, .6); s.P(thunk(100), T['card'] + 20, .8); s.P(pop(70), T['card'] + 34, .5)
     muzak(s, T['calm'], T['glow'], 1.1); s.voice('wgra', V['wgra'], 1.05); s.P(click(), T['play'] + 26, 1.4); s.P(blip(700, 1600, .1), T['play'] + 26, .5); s.P(whoosh(.5, 300, 5000), T['play'] + 22, .4)
     # the glow
     G = T['glow']; s.P(fans(3.6, 50, 560), G, .55); s.put('mus', fd(strings([45, 51, 57, 60], fr(210), 250, 4200), .4, .1), fr(G), .5); [s.put('drums', s.k, fr(G + f), .4 + .002 * f) for f in (0, 24, 48, 66, 84, 96)]; s.voice('wcojest', V['wcojest'], 1.1); s.P(blip(300, 1200, .2), G + 10, .3); s.P(riser(fr(196), 200, 11000), G + 10, .34)
-    D = T['drag']; [s.put('drums', drive(s.k, 1.6), fr(D + 12 * i), .46 + .02 * i) for i in range(9)]; [s.put('drums', s.sn, fr(D + 12 * i + 6), .10 + .03 * i) for i in range(9)]; s.voice('wciaga', V['wciaga'], 1.15, wet=.1, duck=.7); [s.P(whoosh(.3, 500, 6000), D + f, .36, (-.5, .5)[i % 2]) for i, f in enumerate((6, 30, 54, 74))]; s.P(pop(60), D + 108, 1.); s.P(tape(.25, True), D + 92, .4)
+    D = T['drag']; [s.put('drums', drive(s.k, 1.6), fr(D + 12 * i), .46 + .02 * i) for i in range(9)]; [s.put('drums', s.sn, fr(D + 12 * i + 6), .10 + .03 * i) for i in range(9)]; s.voice('wciaga', V['wciaga'], 1.4, wet=.05, duck=.42); [s.P(whoosh(.3, 500, 6000), D + f, .36, (-.5, .5)[i % 2]) for i, f in enumerate((6, 30, 54, 74))]; s.P(pop(60), D + 108, 1.); s.P(tape(.25, True), D + 92, .4)
     U = T['tunnel']; s.hit(U, 1.); s.P(whoosh(.9, 6000, 300), U, .6); [s.P(whoosh(.2, 900, 8000), U + 8 * i, .3, (-.6, .6)[i % 2]) for i in range(6)]; s.put('mus', fd(growl(33, .8, 300, 2600), .01, .1), fr(U), .3); [s.P(glock(81 + 3 * i, .5), U + 6 * i, .26, (-.5, .5)[i % 2]) for i in range(8)]
     # our world
     L = T['land']; s.P(whoosh(.36, 5000, 300), L, .5); s.P(boom(1.6, 76, 30, .4), L + 22, 1.1); s.P(thunk(70), L + 22, 1.); s.P(filt(noise(.6), 'lp', 900) * expdec(.6, .14), L + 22, .8); [s.P(thunk(150 + 30 * i), L + 34 + 9 * i, .3) for i in range(4)]
     for i, ch in enumerate(([57, 64, 69, 72], [53, 60, 65, 69])): s.put('mus', fd(strings(ch, 1.7, 300, 1700), .3, .5), fr(L + 40 + 72 * i), .42)
     [s.put('lead', glock(m, 1.3), fr(L + 44 + 12 * i), .26, (-.4, .4)[i % 2]) for i, m in enumerate((88, 84, 81, 88, 91, 84, 89, 86, 84, 81))]; [s.P(blip(2600 + 300 * (i % 3), 3300, .05), L + 60 + 17 * i, .07, (.6, -.6)[i % 2]) for i in range(6)]; s.P(whoosh(.3, 400, 2600), L + 64, .4); s.voice('wgdzie', V['wgdzie'], 1.05)
     W = T['wings']; s.P(reverse(crash(.4)), W - 6, .3); s.hit(W + 18, 1.); s.P(whoosh(.5, 300, 6000), W + 12, .7); s.put('lead', horn([57, 64, 69], .9), fr(W + 20), .34); s.voice('wskrzydla', V['wskrzydla'], 1.1); [s.P(whoosh(.35, 250, 2200), W + 50 + 20 * i, .3, (-.4, .4)[i % 2]) for i in range(4)]; s.roll(W + 84, W + 119); s.P(riser(fr(50), 300, 10000), W + 70, .3)
-    P = T['leap']; anthem(s, P, 4, 1.05); s.hit(P, .9); [s.P(thunk(120), P + 5 * i, .26, (-.2, .2)[i % 2]) for i in range(8)]; s.P(whoosh(1.2, 250, 5600), P + 38, .6); s.voice('wjazda', V['wjazda'], 1.25, duck=.75); s.P(whoosh(.6, 700, 7000), P + 92, .5)
+    P = T['leap']; anthem(s, P, 4, 1.05); s.hit(P, .9); [s.P(thunk(120), P + 5 * i, .26, (-.2, .2)[i % 2]) for i in range(8)]; s.P(whoosh(1.2, 250, 5600), P + 38, .6); s.voice('wjazda', V['wjazda'], 1.6, duck=.42); s.P(whoosh(.6, 700, 7000), P + 92, .5)
     R = T['real']; [s.cut(R + f, i) for i, f in enumerate((0, 48, 72, 96, 120, 168, 216))]; s.P(crash(1.6), R, .28)
     H = T['home']; s.mute(H - 3, H + 2); s.P(tape(.3), H + 2, .3); muzak(s, H + 8, T['end'], 1.); s.voice('wmamo', V['wmamo'], 1.1, low=3600, wet=.12); s.P(thunk(90), H + 130, .5)
     E = T['end']; s.hit(E, 1.); anthem(s, E, 1, .9, last=8); s.P(anvil(1.5), E + 12, .5); s.P(pop(88), E + 28, .6); return s.done()
@@ -173,7 +174,7 @@ def t28():
     K = T['fake']; s.P(whoosh(.25, 700, 5000), K - 4, .5); s.P(thunk(85), K + 8, 1.); s.P(thunk(130), K + 12, .5); s.voice('pspie', V['pspie'], 1.15)
     sn = lambda d: (lambda t: fd(filt(np.tanh(3 * np.sin(2 * np.pi * np.cumsum(62 + 10 * np.sin(2 * np.pi * 22 * t)) / SR)) + .5 * noise(d)[:len(t)], 'bp', 420, q=1.1) * np.sin(np.pi * t / d) ** .7, .05, .1))(np.arange(int(d * SR)) / SR); s.P(sn(.5), K + 52, .55); s.voice('mnapewno', V['mnapewno'], 1.1, pan=.2, wet=.3, low=5200); s.P(sn(.42), K + 92, .6); s.P(thunk(75), K + 112, .9, .4); s.P(click(), K + 114, .8, .4); s.P(pop(82), K + 118, .6); s.P(pop(86), K + 134, .7); [pz(m, K + 126 + 8 * i, .4) for i, m in enumerate((62, 65, 69))]
     C = T['claim']; s.P(riser(fr(66), 250, 10500), C + 4, .34); [s.P(blip(600 + 60 * i, 660 + 60 * i, .03), C + 4 + 2 * i, .2, (-.3, .3)[i % 2]) for i in range(16)]; s.roll(C + 24, C + 71); s.P(click(), C + 20, 1.2); [s.put('drums', s.k, fr(C + 12 * i), .3 + .05 * i) for i in range(6)]
-    B = T['boom']; s.hit(B + 12, 1.2); anthem(s, B + 12, 1, 1.15, last=16); s.P(whoosh(.6, 300, 7000), B + 6, .7); s.put('lead', horn([57, 64, 69, 76], 1.1), fr(B + 14), .36); s.voice('pjest', V['pjest'], 1.3, duck=.75); [s.P(glock(84 + (0, 4, 7, 12)[i % 4], .7), B + 16 + 7 * i, .24, (-.5, .5)[i % 2]) for i in range(10)]
+    B = T['boom']; s.hit(B + 12, 1.2); anthem(s, B + 12, 1, 1.15, last=16); s.P(whoosh(.6, 300, 7000), B + 6, .7); s.put('lead', horn([57, 64, 69, 76], 1.1), fr(B + 14), .36); s.voice('pjest', V['pjest'], 1.6, duck=.45); [s.P(glock(84 + (0, 4, 7, 12)[i % 4], .7), B + 16 + 7 * i, .24, (-.5, .5)[i % 2]) for i in range(10)]
     M = V['mslysze']; s.mute(M - 8, M - 2); s.voice('mslysze', M, 1.5, pan=.1, wet=.34, low=5600, duck=.15); s.P(boom(1.2, 62, 30, .3), M, .9); [s.P(blip(1900, 1500, .02), M + 48 + 10 * i, .3, (-.4, .4)[i % 2]) for i in range(3)]; s.voice('pups', V['pups'], 1.15)
     R = T['real']; s.P(reverse(crash(.5)), R - 30, .3); s.hit(R, 1.1); anthem(s, R, 2, 1.1, up=3); [s.cut(R + f, i) for i, f in enumerate((48, 96, 144))]
     E = T['end']; s.hit(E, 1.); anthem(s, E, 1, .95, up=3, last=10); s.P(anvil(1.5), E + 12, .5); s.P(pop(88), E + 28, .6); return s.done()
@@ -184,18 +185,18 @@ def t29():
     # everything stutters
     L = T['lag']; seg = np.zeros((int(fr(8) * SR), 2)); 
     for i in range(12): f = L + 8 * i; (i % 3 != 2) and s.put('drums', drive(s.k, 1.6)[:int(.07 * SR)], fr(f), .5); s.put('mus', supersaw([52, 55, 59], .05, detune=14, decay=.1, cut=3000, hp=250), fr(f), .34 if i % 3 else .5)
-    s.P(fans(2.4, 260, 380), L, .36); s.voice('krusz', V['krusz'], 1.15); [s.P(click(), L + f, .9) for f in (6, 18, 24, 30, 66, 70, 74, 78)]
+    s.P(fans(2.4, 260, 380), L, .36); s.voice('krusz', V['krusz'], 1.35, duck=.35); [s.P(click(), L + f, .9) for f in (6, 18, 24, 30, 66, 70, 74, 78)]
     Q = T['slides']; [s.P(thunk(120), Q + 12 * i, .7) or s.put('mus', supersaw([50 - i, 53 - i, 57 - i], .12, detune=12, decay=.2, cut=2000, hp=200), fr(Q + 12 * i), .4) for i in range(4)]; s.P(tape(.5), Q + 18, .3)
     # lift-off
-    R = T['rocket']; s.P(fans(3.3, 300, 1150), R - 6, .62); s.P(filt(noise(3.1), 'lp', 420) * np.linspace(.3, 1, int(3.1 * SR))[:len(noise(3.1))], R, .6); [s.put('drums', drive(s.k, 1.7), fr(R + 12 * i), .42) for i in range(15)]; [s.put('drums', s.sn, fr(R + 24 * i + 12), .3) for i in range(7)]; s.put('mus', fd(strings([40, 52, 53, 59], 3.1, 400, 5600), .1, .1), fr(R), .5); s.put('lead', horn([52, 58], .7), fr(R + 24), .3); s.voice('konie', V['konie'], 1.25, duck=.75); s.P(whoosh(.6, 300, 4000), R + 40, .5); s.P(thunk(90), R + 66, .8); s.voice('kwracaj', V['kwracaj'], 1.3, duck=.75); s.P(riser(3., 200, 9000), R + 4, .3)
+    R = T['rocket']; s.P(fans(3.3, 300, 1150), R - 6, .62); s.P(filt(noise(3.1), 'lp', 420) * np.linspace(.3, 1, int(3.1 * SR))[:len(noise(3.1))], R, .6); [s.put('drums', drive(s.k, 1.7), fr(R + 12 * i), .42) for i in range(15)]; [s.put('drums', s.sn, fr(R + 24 * i + 12), .3) for i in range(7)]; s.put('mus', fd(strings([40, 52, 53, 59], 3.1, 400, 5600), .1, .1), fr(R), .5); s.put('lead', horn([52, 58], .7), fr(R + 24), .3); s.voice('konie', V['konie'], 1.4, duck=.5); s.P(whoosh(.6, 300, 4000), R + 40, .5); s.P(thunk(90), R + 66, .8); s.voice('kwracaj', V['kwracaj'], 1.7, duck=.35); s.P(riser(3., 200, 9000), R + 4, .3)
     # one click
     P = T['page']; s.mute(P - 3, P); s.P(fans(2.4, 1000, 1000), P, .16); s.voice('kklik', V['kklik'], 1.1); [s.P(boom(.3, 60, 40, .07), P + f, .6) for f in (0, 24, 48)]
     C = T['foot']; s.P(fans(.55, 1000, 1000), C, .2); s.P(whoosh(.35, 400, 2500), C + 4, .4); s.mute(C + 29, C + 32); s.P(click(), C + 32, 1.7); s.P(thunk(110), C + 32, .7); s.P(glock(88, 1.2), C + 34, .5); s.P(glock(93, 1.2), C + 40, .5); s.P(fans(.9, 1000, 160), C + 36, .4)
     D = T['down']; s.P(whoosh(.35, 3500, 300), D, .5); s.P(boom(1.1, 74, 32, .3), D + 22, 1.); s.P(thunk(75), D + 22, 1.); s.P(thunk(110), D + 36, .5); s.P(fans(1.3, 240, 60), D + 20, .3); s.P(fd(filt(noise(.8), 'bp', 900, q=.6), .06, .5), D + 46, .5)
     for i, ch in enumerate(([57, 64, 69, 72], [53, 60, 65, 69])): s.put('mus', fd(strings(ch, 1.2, 400, 2200), .15, .4), fr(D + 30 + 48 * i), .4)
     [s.put('lead', glock(m, 1.), fr(D + 36 + 8 * i), .26, (-.4, .4)[i % 2]) for i, m in enumerate((81, 84, 88, 93, 91, 88, 96))]; s.roll(D + 90, D + 119, .8)
-    W = T['wow']; anthem(s, W, 5, .8); s.hit(W, .7); s.voice('kplynnie', V['kplynnie'], 1.2); G = T['real']; s.hit(G, .9); [s.cut(G + 48 * i, i) for i in range(4)]; [s.P(whoosh(.8, 300, 4800), G + 48 * i, .3, (-.5, .5)[i % 2]) for i in range(4)]
-    U = T['turn']; s.P(whoosh(.5, 300, 5000), U + 2, .45); muz = T['end']; anthem(s, U + 24, 2, .5, lead=False, last=16); s.voice('klink', V['klink'], 1.2, duck=.55); [s.P(pop(84 + 4 * i), U + 160 + 16 * i, .5) for i in range(3)]; s.P(riser(fr(44), 300, 9500), muz - 46, .26); s.roll(muz - 30, muz - 1)
+    W = T['wow']; anthem(s, W, 5, .8); s.hit(W, .7); s.voice('kplynnie', V['kplynnie'], 1.55, duck=.38); G = T['real']; s.hit(G, .9); [s.cut(G + 48 * i, i) for i in range(4)]; [s.P(whoosh(.8, 300, 4800), G + 48 * i, .3, (-.5, .5)[i % 2]) for i in range(4)]
+    U = T['turn']; s.P(whoosh(.5, 300, 5000), U + 2, .45); muz = T['end']; anthem(s, U + 24, 2, .5, lead=False, last=16); s.voice('klink', V['klink'], 1.3, duck=.5); [s.P(pop(84 + 4 * i), U + 160 + 16 * i, .5) for i in range(3)]; s.P(riser(fr(44), 300, 9500), muz - 46, .26); s.roll(muz - 30, muz - 1)
     E = T['end']; s.hit(E, 1.); anthem(s, E, 1, 1., last=10); s.P(anvil(1.5), E + 12, .5); s.P(pop(88), E + 28, .6); return s.done()
 
 if __name__ == '__main__':

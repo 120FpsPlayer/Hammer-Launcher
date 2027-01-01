@@ -1158,4 +1158,8 @@ story/lines24.py         the lines (boy: voice 5, mum: voice 3), then speak.py
 Learned: 10 samples with the denoiser are enough at 670×1190 (11 – 15 s a picture on two threads, two at once); the `BEVEL` node of the block
 materials doubles the time – taken out; what is far gets its haze in the material (`haze`), else islands look cut out; glowing textures go pink in AgX –
 keep their emission under .1; stop Blender (`pkill -STOP -f shots24.py`) while the game is recorded; in a crew emote the website's answer takes the
-others' emotes away – `mock16/quiet` keeps it silent.
+others' emotes away – `mock16/quiet` keeps it silent. A bot that died stays dead on the server until its
+playerdata is deleted (`foe()`), and its clothes come some seconds after it joins (`rival()`); whoever died at the end of a session gets up in `quiet`.
+A replay is taken with `replay from <seconds before the blow>`; a session that is stopped leaves its grabbing ffmpeg behind (`pkill -f x11grab`).
+`./make24.sh <n> "<title>"` = pictures, cover and film in one go; `render.js --draft` shows a story with the rough 3D pictures. On a tall phone only
+x 100 – 980 is seen and the buttons begin at y 800: the end card's address stands above them.
