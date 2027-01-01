@@ -527,12 +527,13 @@
       const shop = ui().current();
       if (!shop) return null;
       const cost = HS.passUi.offer();
+      const digits = cost ? `${cost.full ?? ''}${cost.price}`.length : 0; // (the card is narrow: a long price gets smaller letters, a very long one fewer words)
       if (cost)
         return h(
           'section.glass.shop-plus-card.sn-gold.sn-pass',
           { 'data-pass': '' },
           h('div.sn-gold-head', h('span.sn-pass-ico', icon('crown')), h('div', h('b', 'Złota ścieżka'), me.locked ? h('small.hot', fmt.count(me.locked, 'nagroda już czeka', 'nagrody już czekają', 'nagród już czeka')) : h('small', 'Nagroda na każdym poziomie')), cost.full ? HS.raw(h('i.bp-off', `−${cost.percent}%`)) : null),
-          h('button.go.shop-plus-go', { type: 'button', onclick: () => HS.passUi.dialog(draw) }, h('span', 'Battle pass'), HS.passUi.price(cost)),
+          h(`button.go.shop-plus-go${digits > 6 ? '.long' : ''}`, { type: 'button', onclick: () => HS.passUi.dialog(draw) }, h('span', digits > 8 ? 'Kup' : 'Battle pass'), HS.passUi.price(cost)),
           HS.passUi.promoLeft(cost),
           h('button.sn-pass-plus', { type: 'button', onclick: () => ui().openPacks() }, h('span', 'Albo Hammer+ i cały Sklep'), icon('chevron-right')),
         );

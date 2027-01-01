@@ -972,9 +972,20 @@ ui('Battle pass: bought for młotki on the season\'s page – its price, a promo
     const card = page.locator('.sn-pass');
     await card.waitFor();
     assert.match(await card.innerText(), /Złota ścieżka\s*12 nagród już czeka\s*−30%\s*Battle pass\s*600\s*420/);
-    for (const size of [{ width: 1040, height: 660 }, { width: 1506, height: 809 }]) {
-      await page.setViewportSize(size);
-      await until(() => { const a = document.querySelector('.sn-pass').getBoundingClientRect(); const b = document.querySelector('.sn-dock').getBoundingClientRect(); return a.bottom <= b.top && document.querySelector('.sn-pass .shop-plus-go').scrollWidth <= document.querySelector('.sn-pass .shop-plus-go').clientWidth; });
+    // the card stands clear of the levels and the words stay inside the button – a long price too (the light that runs over the button is not measured: it may rest beyond its edge)
+    const inside = () => {
+      const [card, dock, button] = ['.sn-pass', '.sn-dock', '.sn-pass .shop-plus-go'].map((q) => document.querySelector(q)?.getBoundingClientRect());
+      const words = [...document.querySelectorAll('.sn-pass .shop-plus-go > *')].map((x) => x.getBoundingClientRect());
+      return card && words.length === 2 && card.bottom <= dock.top && words[0].left >= button.left + 4 && words[1].right <= button.right - 4;
+    };
+    for (const [price, full] of [[14_000, 20_000], [980, 1400], [420, 600]]) {
+      await page.evaluate(([a, b]) => window.__season({ pass: { price: a, full: b, percent: 30, until: Date.now() + 2 * 864e5 + 3600e3 } }), [price, full]);
+      await page.evaluate(() => HS.go('season'));
+      await until((text) => document.querySelector('.sn-pass .bp-price')?.textContent.replace(/\D/g, '') === text, `${full}${price}30`); // (30: the percent)
+      for (const size of [{ width: 1040, height: 660 }, { width: 1506, height: 809 }]) {
+        await page.setViewportSize(size);
+        await until(inside);
+      }
     }
     await page.setViewportSize({ width: 1366, height: 768 });
     // a locked reward leads to it too; too few młotki: the window says how many are missing and nothing can be bought
