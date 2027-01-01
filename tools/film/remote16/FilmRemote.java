@@ -71,6 +71,32 @@ public final class FilmRemote implements ClientModInitializer {
                 case "mods" -> Hammer.open(new pl.hammershop.client.screens.ModMenuScreen());
                 case "ping" -> pl.hammershop.client.core.Pings.ping(a[1]);
                 case "emote" -> pl.hammershop.client.core.Emotes.play(a[1]);
+                case "crew" -> {
+                    // an emote of a crew, as the website would start it for everybody: crew <emote> <name> <name> …
+                    String[] n = line.split(" ");
+                    List<String> ids = new java.util.ArrayList<>();
+                    ids.add(Hammer.game().playerUuid().replace("-", ""));
+                    for (int i = 2; i < n.length; i++) for (var q : Hammer.game().playersAround(64)) if (q.name().equals(n[i])) ids.add(q.uuid());
+                    long at = System.currentTimeMillis() + 400;
+                    var of = pl.hammershop.client.core.Emotes.class.getDeclaredField("OTHERS");
+                    of.setAccessible(true);
+                    for (int i = 1; i < ids.size(); i++) ((java.util.Map) of.get(null)).put(ids.get(i), new pl.hammershop.client.core.Emotes.Playing(n[1], at, null, i, List.copyOf(ids)));
+                    var b = pl.hammershop.client.core.Emotes.class.getDeclaredMethod("begin", pl.hammershop.client.core.Emotes.Playing.class);
+                    b.setAccessible(true);
+                    b.invoke(null, new pl.hammershop.client.core.Emotes.Playing(n[1], at, null, 0, List.copyOf(ids)));
+                }
+                case "replay" -> {
+                    var r = Hammer.replay();
+                    switch (a[1]) {
+                        case "turn" -> r.turnBy(Float.parseFloat(a[2]), Float.parseFloat(a[3]));
+                        case "closer" -> r.closer(Float.parseFloat(a[2]));
+                        case "speed" -> r.setSpeed(Float.parseFloat(a[2]));
+                        case "orbit" -> r.setOrbit(a[2].equals("1"));
+                        case "again" -> r.again();
+                        case "seek" -> r.seek(Float.parseFloat(a[2]));
+                        default -> System.out.println("[film] ? " + line);
+                    }
+                }
                 case "spray" -> pl.hammershop.client.core.Sprays.fromWheel(a[1]);
                 case "look" -> Hammer.config().reloadLook();
                 case "other" -> {

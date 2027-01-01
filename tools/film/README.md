@@ -1142,3 +1142,20 @@ Learned: an upright window (1080×2040) shows the player and the sky best – th
 a chunk that is not there yet hides the player too, so wait 45 s after a far teleport on the slowed clock; creative clicks break blocks (`block_drops
 false`, `kill @e[type=item]`); the game's notice about chat stands in the corner for five game seconds (`quiet`).
 Never committed: models, voices, frames, takes, films.
+
+# TikToks #24 – #29 (1 January: three from the game, three stories in 3D)
+Brief and the captions: `briefs/tiktok-24-29.md`. All 150 BPM (BEAT = 24). Frames: #24 – #26 1440, #27 1440, #28 1080, #29 1344.
+```
+render/kit24.js          what the six share: footage (game / shot / pic), letters (title, forged), captions of a voice, the key, the end card, the loop
+render/film24.js … 29    the timelines; #27 – #29 read render/timeline<n>.json (the cuts and the start of every line – audio24.py reads the same file)
+audio24.py <n>           the six soundtracks: a small `Song` (buses, duck, drums / bass / chords / tune, voice()) and t24() … t29()
+takes24.py               the game: CFGPY=cfg22.py CLOCK=0.05 ./session16.sh takes24.py emotes crews duel death | boats horses wingsuits rods run
+                         (SCOUT=1 CLOCK=1 … = one picture of each; `field` builds the riding track once; new orders of the remote: crew, replay)
+rec-montage25.js         the launcher's „Montaż” on the clip of the duel, one picture per state
+story/shots24.py         the 3D shots w_… (#27), p_… (#28), k_… (#29); story/wear.py hangs the mod's own cosmetics on the boy; story/r24.sh renders
+story/lines24.py         the lines (boy: voice 5, mum: voice 3), then speak.py
+```
+Learned: 10 samples with the denoiser are enough at 670×1190 (11 – 15 s a picture on two threads, two at once); the `BEVEL` node of the block
+materials doubles the time – taken out; what is far gets its haze in the material (`haze`), else islands look cut out; glowing textures go pink in AgX –
+keep their emission under .1; stop Blender (`pkill -STOP -f shots24.py`) while the game is recorded; in a crew emote the website's answer takes the
+others' emotes away – `mock16/quiet` keeps it silent.

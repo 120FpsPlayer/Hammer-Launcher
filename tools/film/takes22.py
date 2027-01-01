@@ -114,7 +114,7 @@ def look():
     mc.remote('eyes'); hud(0); mc.cmd('time set 2000')
     for n, p in dict(E1=E1, W2=(900.5, 151, -499.5), ST2=ST2, STAGE=(433.5, 102, 372.5)).items():
         for i, y in enumerate((-90, 0, 90, 180)): place(p, y, 10); take(f'{n}{y}', .1)
-names = [a for a in sys.argv[1:] if a in T] or list(T); time.sleep(12 if G > 1 else 6)
+names = [a for a in sys.argv[1:] if a in T] or ([] if sys.argv[1:] == ['-'] else list(T)); time.sleep(12 if G > 1 else 6)
 mc.cmd('gamerule advance_time false', 'gamerule advance_weather false', 'gamerule spawn_mobs false', 'gamerule mob_drops false', 'gamerule fall_damage false', 'weather clear', 'difficulty easy', f'gamemode creative {NICK}', 'time set 2000', f'advancement grant {NICK} everything', f'clear {NICK}', f'effect clear {NICK}', 'gamerule block_drops false', 'kill @e[type=item]'); time.sleep(6)
 for n in names:
     try: T[n]()

@@ -1,0 +1,22 @@
+{
+ "total": 1080,
+ "T": {
+  "whisper": 0,
+  "level": 120,
+  "door": 192,
+  "fake": 288,
+  "claim": 444,
+  "boom": 516,
+  "real": 744,
+  "end": 936
+ },
+ "VOICE": {
+  "pjeden": 28,
+  "mspisz": 216,
+  "pspie": 310,
+  "mnapewno": 366,
+  "pjest": 530,
+  "mslysze": 638,
+  "pups": 704
+ }
+}

@@ -11,7 +11,7 @@ AI panel („Jarvis”) begins with nothing else.
   390 px wide for UI), do not just describe it.
 
 ## What is in this repository (PUBLIC on GitHub – view only, see the licence note below)
-- `hammer-launcher/` – the Electron launcher for Windows (the branch is on **2.1.2** with **Hammer Client 3.0.6**, see „2.1.2 – built on 31 December” below; **2.1.1 is published** – 30 December,
+- `hammer-launcher/` – the Electron launcher for Windows (the branch is on **2.1.3** with **Hammer Client 3.0.6**; **2.1.2 is published** – 1 January 2027, 04:10 UTC, the 24e2324 build, see „2.1.2 – published” below; **2.1.1 was published** – 30 December,
   22:06 UTC, the 48a8773 build with **Hammer Client 3.0.5** (it was numbered 2.0.8 until 29 December and **2.0.8 was never published**): the new
   launcher over 3D scenes, Sezon, Przekuwanie, the glass client, gifts to friends, pet names, ways of walking: see „2.1.1 – published” below; **2.0.7 was published** – 27 December, 15:55 UTC, the 1a277f3 build with **Hammer Client 3.0.4**, the chat with friends, see „2.0.7 – published”
   below, the bot deployed the same day; **2.0.6 was published** – 26 December, 17:50 UTC, the 33d12d2 build with
@@ -70,7 +70,7 @@ AI panel („Jarvis”) begins with nothing else.
   `%APPDATA%\.hammer-launcher`, install again; the owner reports each new version at microsoft.com/wdsi/filesubmission
   as „Incorrectly detected as malware” until there is a paid code-signing certificate). The live version is in
   `https://hammerclient.com/updates/latest.yml`, check it before saying what is published – its sha512 is printed in
-  the CI log of the build it came from. The owner publishes himself; once 2.1.2 is published move the branch to 2.1.3,
+  the CI log of the build it came from. The owner publishes himself; once 2.1.3 is published move the branch to 2.1.4,
   and bump Hammer Client only when the mod itself changed). **In 1.0.7** (the owner, 12 December: „nie działa smuga”
   on every version): Hammer+ trails show whatever the game's „Cząsteczki” setting is – „Minimalne” (the launcher's
   „Maks. FPS” and „Słaby komputer” presets) dropped every trail particle and „Zmniejszone” a third, so the trail now
@@ -1874,10 +1874,10 @@ AI panel („Jarvis”) begins with nothing else.
   - **Films with a story and a voice** (31 December: „taki animowany … że chłop odpala kompa … dodaj też głos”): TikTok #22 is the pattern – a room and a boy of our own in Blender (`tools/film/story`: `room.py`, `shots.py`; about
     40 s a picture on this machine, so 2–4 hours for a film – start that first), a Polish voice from a free program with its own ready voice (Supertonic 3, `lines.py` / `speak.py`; nobody is imitated, every line checked by a
     speech recogniser) and a mouth that follows its loudness; captions never over the mouth. #23 „Sezon 1” is an ordinary trailer. Both show things of 2.1.1: to be posted after it is published. Order of work: `README.md` there, `briefs/tiktok-22-23.md`.
-- **2.1.2 – built on 31 December** (launcher 2.1.2 + **Hammer Client 3.0.6**; the owner picked it from a list of ideas: „z launchera dodaj: 1, 2, 3, 9, 10 … z clienta: 2, 4, 5, 6, 7, 8, 9, 10 … strona: 6 … discord: 2, 5, 9”). Publish it **together with „Wdróż”**: the new things of the
+- **2.1.2 – published** (1 January 2027, 04:10 UTC; built on 31 December; launcher 2.1.2 + **Hammer Client 3.0.6**; the owner picked it from a list of ideas: „z launchera dodaj: 1, 2, 3, 9, 10 … z clienta: 2, 4, 5, 6, 7, 8, 9, 10 … strona: 6 … discord: 2, 5, 9”). Publish it **together with „Wdróż”**: the new things of the
   Sklep wait by themselves (`shop.js` `NEW_IN_212`, `NEW_KINDS_IN_212`), the rest of the bot side works for 2.1.1 too.
-  **The installer to publish is of 24e2324** (1 January, run 53064898037, green – with the battle pass for młotki, the frameless full screen and the FPS repairs; the mod is the one of 9df3509, tested there on every version in
-  run 53053088646 and by the closing test on Windows, run 53052484639). Never one from before it. What is measured with `scrollWidth` on a `.go` button counts the light that runs over it too – measure the words. A test that compares a generated file with its generator reads
+  **The published installer is of 24e2324** (1 January, run 53064898037, green – with the battle pass for młotki, the frameless full screen and the FPS repairs; the mod is the one of 9df3509, tested there on every version in
+  run 53053088646 and by the closing test on Windows, run 53052484639). What is measured with `scrollWidth` on a `.go` button counts the light that runs over it too – measure the words. A test that compares a generated file with its generator reads
   both without `\r` (Git on Windows writes its own line ends – that alone stopped a build).
   - **A new version is known within a minute** („odrazu … opóźniony max do 1–2 min”): the bot says `release` in every answer of the chat's waiting question and wakes all of them when one is published or taken back (`chat.releaseOut`, `releases.makeCurrentRelease`), and
     `GET /api/launcher/release` answers whoever asks once a minute (`src/main/releasewatch.js`). The launcher shows the note above everything (`overlaynote.js` kind `update`) and tells the running game: `core/UpdateNotice` – a card on top of the screen and one chat line per version.

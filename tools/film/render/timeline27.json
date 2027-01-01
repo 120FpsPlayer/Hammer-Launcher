@@ -1,0 +1,28 @@
+{
+ "total": 1440,
+ "T": {
+  "hook": 0,
+  "card": 72,
+  "calm": 120,
+  "play": 192,
+  "glow": 240,
+  "drag": 336,
+  "tunnel": 456,
+  "land": 504,
+  "wings": 672,
+  "leap": 792,
+  "real": 936,
+  "home": 1176,
+  "end": 1320
+ },
+ "VOICE": {
+  "wciaga0": 4,
+  "wgra": 130,
+  "wcojest": 256,
+  "wciaga": 366,
+  "wgdzie": 596,
+  "wskrzydla": 702,
+  "wjazda": 836,
+  "wmamo": 1192
+ }
+}

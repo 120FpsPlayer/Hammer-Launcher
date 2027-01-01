@@ -1,0 +1,24 @@
+{
+ "total": 1344,
+ "T": {
+  "howl": 0,
+  "lag": 120,
+  "slides": 216,
+  "rocket": 264,
+  "page": 456,
+  "foot": 528,
+  "down": 600,
+  "wow": 720,
+  "real": 792,
+  "turn": 984,
+  "end": 1224
+ },
+ "VOICE": {
+  "krusz": 134,
+  "konie": 270,
+  "kwracaj": 368,
+  "kklik": 462,
+  "kplynnie": 730,
+  "klink": 1020
+ }
+}

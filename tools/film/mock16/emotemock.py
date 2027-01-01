@@ -76,6 +76,7 @@ class H(BaseHTTPRequestHandler):
             names = json.load(open('state.json')) if os.path.exists('state.json') else {}
             return self.answer(200, {'accounts': {n: acc(n) for n in q.get('names', [''])[0].split(',') if n in names}})
         if self.path.startswith('/api/launcher/emotes'):
+            if os.path.exists('quiet'): return self.answer(503, {'error': 'busy'})      # (the film remote plays the crew itself: nothing may take its emotes away)
             return self.answer(200, {'emotes': {u: going(P[u], 'emote') for u in of if P[u].get('emote')}, 'tricks': {u: going(P[u], 'trick') for u in of if P[u].get('trick')},
                                      'reactions': {u: going(P[u], 'reaction') for u in of if P[u].get('reaction')}})
         if self.path.startswith('/api/launcher/presence'):

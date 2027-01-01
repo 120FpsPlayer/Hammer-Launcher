@@ -23,7 +23,7 @@ GRAB_FPS = int(os.environ.get('GRAB_FPS', '15'))
 NICK = os.environ.get('PLAYER_NAME', 'NowyGracz')
 PX_PER_DEG = 1 / (0.2 ** 3 * 8 * 0.15)  # 104.17 px per degree at sensitivity 0 %
 KEYS = {'w': 'w', 'a': 'a', 's': 's', 'd': 'd', 'space': 'space', 'shift': 'Shift_L', 'ctrl': 'Control_L', 'rshift': 'Shift_R', 'esc': 'Escape',
-        'f1': 'F1', 'f3': 'F3', 'f5': 'F5', 'enter': 'Return'}
+        'f1': 'F1', 'f3': 'F3', 'f5': 'F5', 'f8': 'F8', 'f9': 'F9', 'enter': 'Return'}
 ENV = {**os.environ, 'DISPLAY': DISPLAY}
 
 

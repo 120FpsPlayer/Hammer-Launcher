@@ -4,9 +4,9 @@ import sys, os, json
 import numpy as np
 from scipy.io import wavfile
 from scipy.signal import resample_poly, butter, sosfilt
-HERE = os.path.dirname(os.path.abspath(__file__)); OUT = os.path.join(HERE, '..', 'work', 'story', 'voice'); os.makedirs(OUT, exist_ok=True); SR = 48000; src = sys.argv[1]; J = json.load(open(f'{src}/lines.json')); M = {}
+HERE = os.path.dirname(os.path.abspath(__file__)); OUT = os.path.join(HERE, '..', 'work', 'story', 'voice'); os.makedirs(OUT, exist_ok=True); SR = 48000; src = sys.argv[1]; J = json.load(open(f'{src}/lines.json')); M = json.load(open(f'{OUT}/mouth.json')) if os.path.exists(f'{OUT}/mouth.json') else {}
 for k in J:
-    sr, x = wavfile.read(f'{src}/{k}.wav'); x = x.astype(float) / (32768 if x.dtype == np.int16 else 1); x = x if x.ndim == 1 else x.mean(1); assert sr == 44100; x = resample_poly(x, 8000, 7791)     # 44.1 → 48 kHz and 6 % higher
+    sr, x = wavfile.read(f'{src}/{k}.wav'); x = x.astype(float) / (32768 if x.dtype == np.int16 else 1); x = x if x.ndim == 1 else x.mean(1); assert sr == 44100; x = resample_poly(x, 160, 147) if J[k].get('who') == 'mum' else resample_poly(x, 8000, 7791)     # 44.1 → 48 kHz, the boy 4 – 6 % higher
     x = sosfilt(butter(2, 85, 'high', fs=SR, output='sos'), x); e = np.sqrt(np.convolve(x ** 2, np.ones(960) / 960, 'same')); on = np.where(e > e.max() * .035)[0]; x = x[max(0, on[0] - 700):on[-1] + 1800]; x = x * .9 / np.abs(x).max()
     # a gentle press: quiet syllables come up, loud ones stay
     e = np.sqrt(np.convolve(x ** 2, np.ones(1440) / 1440, 'same')) + 1e-4; g = np.minimum((.22 / e) ** .45, 2.6); x = x * np.convolve(g, np.ones(960) / 960, 'same'); x = np.tanh(x * 1.15) ; x = x * .92 / np.abs(x).max(); wavfile.write(f'{OUT}/{k}.wav', SR, (x * 32767).astype(np.int16))
