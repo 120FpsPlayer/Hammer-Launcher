@@ -156,6 +156,41 @@ test('serwery: prawdziwe połączenie, Valve z listy, zły adres nic nie urucham
   assert.deepEqual(ran.map((x) => x[1].at(-1)), ['155.133.230.98', '10.1.1.1']);
 });
 
+test('ping przy zajętym łączu: osobno pobieranie i wysyłanie; limit zostawia miejsce grze', async () => {
+  const http = require('node:http');
+  let got = 0;
+  const srv = http.createServer((q, a) => {
+    q.on('data', (d) => (got += d.length));
+    q.on('end', () => a.end('ok'));
+  }).listen(0, '127.0.0.1');
+  await new Promise((r) => srv.once('listening', r));
+  let phase = 'calm';
+  const seen = [];
+  const n = createNet({
+    connect: async () => ({ calm: 10, full: 45, up: 170 })[phase],
+    fetchFn: async (_u, { signal }) => ((phase = 'full'), { ok: true, body: (async function* () {
+      while (!signal.aborted) {
+        await new Promise((r) => setTimeout(r, 5));
+        yield Buffer.alloc(50_000);
+      }
+    })() }),
+    upFn: (_u, o) => ((phase = 'up'), http.request({ host: '127.0.0.1', port: srv.address().port, ...o })), loadMs: 400,
+  });
+  const r = await n.load((s) => seen.push(s.phase));
+  assert.deepEqual([r.calm.ms, r.full.ms, r.more, r.grade, r.up.full.ms, r.up.more, r.up.grade], [10, 45, 35, 'B', 170, 160, 'D']);
+  assert.ok(r.mbps > 1 && r.up.mbps > 1 && got > 1e5 && ['calm', 'full', 'up'].every((p) => seen.includes(p)));
+  phase = 'calm';
+  const again = n.load(() => {}, { only: 'up' });
+  const only = await again;
+  assert.equal(only.full, undefined);
+  assert.equal(only.up.grade, 'D');
+  srv.close();
+  srv.closeAllConnections();
+  // the limit itself: numbers from outside are checked before anybody with administrator rights sees them
+  const { cleanCtx } = require('../src/main/elevated');
+  assert.deepEqual([cleanCtx({ cap: 33_000_000 }).cap, cleanCtx({ cap: '33; calc' }).cap, cleanCtx({ cap: 5 }).cap], [33_000_000, undefined, undefined]);
+});
+
 test('sprzątanie: tylko swoje foldery, stare pliki, nigdy przez skrót', async () => {
   const d = tmp();
   const L = path.join(d, 'Local');
@@ -422,7 +457,7 @@ test('pliki ustawień gier: każdy format, nic poza wskazanymi liniami', () => {
   assert.equal(go('xmlname', '<int name="FramerateCap">60</int>', { FramerateCap: 240 }), '<int name="FramerateCap">240</int>');
   assert.equal(go('xmltag', '<S> 1 </S><T>2</T>', { S: 4 }), '<S> 4 </S><T>2</T>');
   assert.equal(go('json', '{"a":{"Shadow":"high","n":1.5},"v":true}', { shadow: 'low', v: false }), '{"a":{"Shadow":"low","n":1.5},"v":false}');
-  assert.deepEqual(gamefile.change('a=1\nb=2', 'ini', { b: 3, c: 4 }), { text: 'a=1\nb=3', changed: [{ key: 'b', from: '2', to: '3' }], seen: 1 });
+  assert.deepEqual(gamefile.change('a=1\nb=2', 'ini', { b: 3, c: 4 }), { text: 'a=1\nb=3', changed: [{ section: '', key: 'b', n: 0, from: '2', to: '3' }], seen: 1 });
   assert.equal(gamefile.change('a=True', 'ini', { a: 'true' }).changed.length, 0);
   // bytes that are no text at all come through untouched
   const f = path.join(tmp(), 'x.ini');

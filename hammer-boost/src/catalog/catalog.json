@@ -22,6 +22,24 @@
      "host": "ping-eu.ds.on.epicgames.com"
     },
     {
+     "id": "de",
+     "name": "Frankfurt",
+     "how": "icmp",
+     "host": "ping-de.ds.on.epicgames.com"
+    },
+    {
+     "id": "fr",
+     "name": "Paryż",
+     "how": "icmp",
+     "host": "ping-fr.ds.on.epicgames.com"
+    },
+    {
+     "id": "gb",
+     "name": "Londyn",
+     "how": "icmp",
+     "host": "ping-gb.ds.on.epicgames.com"
+    },
+    {
      "id": "nae",
      "name": "USA Wschód",
      "how": "icmp",
@@ -140,6 +158,13 @@
    "kind": "shooter",
    "net": "udp",
    "servers": [
+    {
+     "id": "waw",
+     "name": "Warszawa",
+     "how": "tcp",
+     "host": "storage.europe-central2.rep.googleapis.com",
+     "near": true
+    },
     {
      "id": "fra",
      "name": "Frankfurt",
@@ -498,38 +523,31 @@
    "net": "udp",
    "servers": [
     {
-     "id": "fra",
-     "name": "Frankfurt",
+     "id": "weu",
+     "name": "Holandia",
      "how": "tcp",
-     "host": "dynamodb.eu-central-1.amazonaws.com",
+     "host": "westeurope.api.cognitive.microsoft.com",
      "near": true
     },
     {
-     "id": "par",
-     "name": "Paryż",
+     "id": "neu",
+     "name": "Irlandia",
      "how": "tcp",
-     "host": "dynamodb.eu-west-3.amazonaws.com",
+     "host": "northeurope.api.cognitive.microsoft.com",
      "near": true
     },
     {
-     "id": "lon",
-     "name": "Londyn",
+     "id": "uks",
+     "name": "Anglia",
      "how": "tcp",
-     "host": "dynamodb.eu-west-2.amazonaws.com",
+     "host": "uksouth.api.cognitive.microsoft.com",
      "near": true
     },
     {
-     "id": "sto",
-     "name": "Sztokholm",
-     "how": "tcp",
-     "host": "dynamodb.eu-north-1.amazonaws.com",
-     "near": true
-    },
-    {
-     "id": "vir",
+     "id": "eus",
      "name": "USA Wschód",
      "how": "tcp",
-     "host": "dynamodb.us-east-1.amazonaws.com",
+     "host": "eastus.api.cognitive.microsoft.com",
      "near": true
     }
    ],

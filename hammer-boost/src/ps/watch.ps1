@@ -1,7 +1,7 @@
 # What the computer does while a game is being measured: a look every few seconds – the card (NVIDIA's own tool, else Windows' counters), the processor,
 # memory and who else is busy. Windows' counters are asked by their class names: those are the same in every language.
 $end = (Get-Date).AddSeconds([math]::Max(6, [math]::Min(120, [int]$in.seconds)))
-try { (Get-Process -Id $PID).PriorityClass = 'BelowNormal' } catch { }
+try { (Get-Process -Id $PID).PriorityClass = 'AboveNormal' } catch { } # (it sleeps most of the time, but has to get its turn)
 $smi = "$env:SystemRoot\System32\nvidia-smi.exe"; $nv = Test-Path $smi
 $game = "$($in.exe)".ToLower() -replace '\.exe$', ''
 $cores = [Environment]::ProcessorCount

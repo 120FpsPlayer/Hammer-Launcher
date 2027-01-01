@@ -24,7 +24,7 @@ test('co trzyma komputer, od najważniejszego', () => {
   assert.deepEqual(found({ gpus: [gpu('NVIDIA GeForce RTX 3060'), gpu('Intel(R) UHD Graphics 730')], screens: [{ ...base.screens[0], card: 'Intel(R) UHD Graphics 730' }] }), ['cable']);
   assert.deepEqual(found({ laptop: true, gpus: [gpu('NVIDIA GeForce RTX 3060 Laptop GPU'), gpu('Intel(R) UHD Graphics')], screens: [{ ...base.screens[0], card: 'Intel(R) UHD Graphics' }], battery: { percent: 60, discharging: true } }), ['battery', 'laptopmode', 'mux']);
   assert.deepEqual(found({ autotuning: 'Disabled', nic: { ...base.nic, mbps: 100 } }), ['autotuning', 'slowcable']);
-  assert.deepEqual(found({ nic: { ...base.nic, kind: 'wifi', mbps: 433 } }), ['wifi']);
+  assert.deepEqual(found({ nic: { ...base.nic, kind: 'wifi', mbps: 433 } }), ['wifi', 'location']);
   assert.deepEqual(found({ gpus: [gpu('NVIDIA GeForce RTX 3060', { date: '2025-12-01' })] }), ['driver']);
   assert.deepEqual(found({ disks: [{ letter: 'C', gb: 500, freeGb: 9 }, { letter: 'D', gb: 900, freeGb: 400, media: 'HDD' }] }, { games: [{ dir: 'D:\\Gry\\X' }] }), ['disk-C', 'hdd-D']);
   assert.deepEqual(found({ pagefile: false, vbs: { hvci: true }, os: { ...base.os, upHours: 400 } }), ['pagefile', 'uptime', 'hvci']);

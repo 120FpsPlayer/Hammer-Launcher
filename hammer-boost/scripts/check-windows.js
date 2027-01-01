@@ -105,7 +105,10 @@ const part = async (name, fn) => {
     await app.api.games();
     const values = async (t) => {
       const out = [];
-      for (const op of t.ops(app.facts())) if (op.key) out.push([op.key, op.name, await reg.get(op.key, op.name)]);
+      for (const op of t.ops(app.facts())) {
+        if (op.key) out.push([op.key, op.name, await reg.get(op.key, op.name)]);
+        if (op.k === 'defender') out.push(await sys.ps('defender', { do: 'read' }));
+      }
       return JSON.stringify(out);
     };
     for (const t of TWEAKS.filter((x) => !x.hidden)) {
@@ -238,7 +241,35 @@ const part = async (name, fn) => {
     const where = await net.where({ how: 'tcp', host: 'dynamodb.us-east-1.amazonaws.com' });
     ok('gdzie jest lag', Boolean(where.verdict?.title), JSON.stringify(where));
     const load = await net.load();
-    ok('ping przy pełnym łączu', load.mbps > 1 && Boolean(load.grade), JSON.stringify({ g: load.grade, mbps: load.mbps, calm: load.calm.ms, full: load.full.ms }));
+    ok('ping przy pełnym łączu', load.mbps > 1 && Boolean(load.grade), JSON.stringify({ g: load.grade, mbps: load.mbps, calm: load.calm.ms, full: load.full.ms, up: load.up && { g: load.up.grade, mbps: load.up.mbps, full: load.up.full.ms } }));
+  });
+
+  await part('miejsce na łączu dla gry: limit wysyłania naprawdę trzyma', async () => {
+    const net = createNet();
+    const up = (r) => ({ mbps: r.up.mbps, calm: r.calm.ms, full: r.up.full.ms, worst: r.up.full.worst });
+    const before = await net.load(() => {}, { only: 'up' });
+    ok('wysyłanie zmierzone', before.up.mbps > 5, JSON.stringify(up(before)));
+    const want = Math.min(40, Math.max(2, before.up.mbps / 3)); // (far under what the line can do, so the limit must be seen)
+    const c = await app.api.capSet({ mbps: want / 0.9 });
+    const there = await sys.ps('cap', { do: 'read' });
+    ok('zasada zapisana', there.there && there.games >= 1, JSON.stringify({ want, c, there }));
+    await sleep(3000);
+    const after = await net.load(() => {}, { only: 'up' });
+    ok('komputer wysyła nie więcej niż limit', after.up.mbps < want * 1.35 && after.up.mbps > want * 0.3, `${before.up.mbps} → ${after.up.mbps} Mb/s (limit ${want})  ${JSON.stringify(up(after))}`);
+    await app.api.capSet({ mbps: null });
+    ok('zasada zdjęta', !(await sys.ps('cap', { do: 'read' })).there);
+    await sleep(3000);
+    const again = await net.load(() => {}, { only: 'up' });
+    ok('pełna prędkość wróciła', again.up.mbps > want * 1.5, JSON.stringify(up(again)));
+  });
+
+  await part('Wi-Fi na czas gry', async () => {
+    const w = sys.keep('wifi', { guid: '{12345678-90AB-CDEF-1234-567890ABCDEF}' });
+    const r = await w.first;
+    w.stop();
+    console.log('  ', JSON.stringify(r), '(GitHub nie ma karty Wi-Fi)');
+    const wifiPower = await sys.ps('plan', { do: 'read', group: '19cbb8fa-5279-450e-9fac-8a3d5fedd0c1', what: '12bbebe6-58d6-4636-95bb-3217ef867c1a' });
+    ok('ustawienie planu czytane bez znajomości języka', wifiPower.ac === null || wifiPower.ac >= 0, JSON.stringify(wifiPower));
   });
 
   await part('DNS i ekran', async () => {

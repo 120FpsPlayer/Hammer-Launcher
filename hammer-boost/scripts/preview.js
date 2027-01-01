@@ -58,7 +58,7 @@ function made(change = () => {}) {
   const d = {
     facts, findings: judge(facts, { now: Date.parse('2026-12-31') }), games, tweaks,
     catalog: { myths: catalog.myths, hidden: [], games: catalog.games.map((g) => ({ id: g.id, name: g.name, color: g.color, servers: g.servers })), dns: RESOLVERS },
-    settings: { session: true, power: true, priority: true, closeApps: ['onedrive.exe'], tray: true, login: false, sounds: false, motion: true, own: [], hidden: [], servers: {}, last: 'fortnite' },
+    settings: { session: true, power: true, priority: true, calm: true, wifi: true, closeApps: ['onedrive.exe'], tray: true, login: false, sounds: false, motion: true, own: [], hidden: [], servers: {}, last: 'fortnite' },
     played: { fortnite: { seconds: 48_000, last: 1, times: 20 }, cs2: { seconds: 9400, last: 1, times: 5 } }, graphics: Object.fromEntries(GAMES.filter((g) => has.includes(g.game)).map((g) => [g.game, { game: g.game, there: true, copy: false, active: null, presets: Object.entries(g.presets).map(([id, p]) => ({ id, name: p.name, what: p.what })), scale: g.scale ? { now: 100, set: null, name: g.scale.name ?? 'Rozdzielczość 3D', list: [100, 90, 80, 70, 60, 50] } : null, note: g.note ?? null, gives: g.gives ?? null }])), pingNow: true,
     places: places({ LOCALAPPDATA: '/x/Local' }).map((p, i) => ({ id: p.id, name: p.name, what: p.what, base: p.base, bytes: [3_420_000_000, 512_000_000, 88_000_000, 640_000_000, 5_100_000_000][i], count: [4210, 6, 48, 902, 3100][i] })),
     startup: [app('Discord', 'C:\\Users\\Gracz\\AppData\\Local\\Discord\\Update.exe', true), app('EpicGamesLauncher', 'C:\\Epic\\EpicGamesLauncher.exe', true), app('OneDrive', 'C:\\OneDrive.exe', true), app('RiotClient', 'C:\\Riot Games\\RiotClientServices.exe', true), app('SecurityHealth', 'C:\\Windows\\SecurityHealthSystray.exe', true, true), app('Steam', 'C:\\Steam\\steam.exe', false), app('Spotify', 'C:\\Spotify.exe', true)],
@@ -146,6 +146,16 @@ if (require.main === module) {
       await go('ping')(p);
       for (const b of await p.$$('.tools .right .btn')) await b.click();
     }, 2600);
+    for (const [name, mend] of [['ping-lacze', false], ['ping-naprawione', true]]) await shot(name, made(), async (p) => {
+      await go('ping')(p);
+      await p.click('.line .right .btn');
+      await p.waitForSelector('.grades');
+      if (mend) {
+        await p.click('.line .verdict .hot');
+        await p.waitForSelector('.vs.small', { timeout: 15_000 });
+      }
+      await p.evaluate(() => document.querySelector('.line').scrollIntoView({ block: 'center' }));
+    });
     await shot('porzadki', made(), go('clean'));
     await shot('porzadki-teraz', made(), go('clean', { tab: 'programs' }));
     await shot('porzadki-pliki', made(), go('clean', { tab: 'files' }));

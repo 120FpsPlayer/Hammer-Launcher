@@ -72,6 +72,7 @@ function factsOf(probe, { gameExes = [], games = [], nicList = [] } = {}) {
     recording: p.recording === true,
     running: many(p.running).map((n) => String(n).toLowerCase()),
     defender: p.defender ?? null,
+    wifiPower: Number.isInteger(p.wifiPower) ? p.wifiPower : null,
     bar1: p.bar1 ?? null,
     frameGenCard: cards.some((g) => FRAMEGEN.test(g.name)),
     screens: many(p.screens).map((s) => ({ ...s, all: many(s.all) })),
@@ -137,7 +138,8 @@ function judge(f, { now = Date.now(), checked = [] } = {}) {
     if (games && /HDD/i.test(d.media ?? '')) add(`hdd-${d.letter}`, 'mid', 'disk', `Gry na dysku ${d.letter} leżą na wolnym HDD`, 'Długie wczytywanie i doczytujące się tekstury. Przenieś najważniejszą grę na SSD.');
   }
   if (f.nic?.kind === 'cable' && f.nic.mbps > 0 && f.nic.mbps <= 100) add('slowcable', 'mid', 'net', 'Kabel sieciowy działa na 100 Mb/s', 'Prawie zawsze winny jest stary lub uszkodzony kabel. Wymień go na Cat 5e lub nowszy.');
-  if (f.nic?.kind === 'wifi') add('wifi', 'mid', 'wifi', 'Grasz przez Wi-Fi', 'Kabel daje równiejszy ping niż jakikolwiek tweak. Gdy się nie da: sieć 5 GHz i jak najbliżej routera.', { fix: { label: 'Sprawdź ping', do: 'go', page: 'ping' } });
+  if (f.nic?.kind === 'wifi') add('wifi', 'mid', 'wifi', 'Grasz przez Wi-Fi', 'Kabel daje równiejszy ping niż jakikolwiek tweak. Gdy się nie da: wybierz sieć 5 GHz zamiast 2,4 i stań bliżej routera.', { fix: { label: 'Sprawdź ping', do: 'go', page: 'ping' } });
+  if (f.nic?.kind === 'wifi') add('location', 'mid', 'wifi', 'Lokalizacja Windowsa budzi Twoje Wi-Fi', 'Windows szuka po sieciach, gdzie jesteś. Każde takie szukanie to skok pingu. Mapy i pogoda poradzą sobie bez tego.', { manual: true, steps: ['Otwórz Ustawienia Windowsa → Prywatność i zabezpieczenia → Lokalizacja.', 'Wyłącz „Usługi lokalizacji”.', 'Sprawdź ping jeszcze raz w „Gdzie jest lag?”.'] });
   const days = f.gpu?.date ? Math.floor((now - Date.parse(f.gpu.date)) / 86_400_000) : 0;
   if (days > 240 && f.gpu.maker) add('driver', 'mid', 'gpu', `Sterownik karty ma ${Math.floor(days / 30)} mies.`, `${f.gpu.name}: nowe gry dostają poprawki w nowych sterownikach.`, { fix: { label: 'Strona ze sterownikiem', do: 'link', url: DRIVERS[f.gpu.maker] } });
   if (f.os?.upHours > 24 * 7) add('uptime', 'info', 'power', `Windows działa bez przerwy od ${Math.floor(f.os.upHours / 24)} dni`, 'Uruchom go ponownie. „Zamknij” tego nie robi, bo Windows tylko usypia.');

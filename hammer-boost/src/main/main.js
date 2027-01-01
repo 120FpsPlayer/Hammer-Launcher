@@ -28,7 +28,7 @@ if (process.argv.some((a) => a.startsWith(FLAG))) {
 
 /** What the window may open outside: these pages of Windows and https addresses of these places. */
 const WINDOWS = { perf: ['SystemPropertiesPerformance.exe'], coreisolation: 'windowsdefender://coreisolation/', graphics: 'ms-settings:display-advancedgraphics', display: 'ms-settings:display', power: 'ms-settings:powersleep', taskmgr: ['Taskmgr.exe'], update: 'ms-settings:windowsupdate' };
-const LINKS = /^https:\/\/(www\.|devblogs\.)?(techspot\.com|tomshardware\.com|notebookcheck\.net|digitaltrends\.com|microsoft\.com|hammerclient\.com|checkout\.stripe\.com|nvidia\.com|amd\.com|intel\.com|epicgames\.com|discord\.gg)(\/|$)/;
+const LINKS = /^https:\/\/(www\.|devblogs\.|learn\.)?(zmy\.io|techspot\.com|tomshardware\.com|notebookcheck\.net|digitaltrends\.com|microsoft\.com|hammerclient\.com|checkout\.stripe\.com|nvidia\.com|amd\.com|intel\.com|epicgames\.com|discord\.gg)(\/|$)/;
 const GAMES = /^(steam|com\.epicgames\.launcher|battlenet|uplay|origin2|link2ea|roblox):\/\//;
 
 function start() {

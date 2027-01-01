@@ -2,6 +2,7 @@
 # behind the game. Nothing is closed, nothing of the game is touched, and it is gone by itself when such a program is started again.
 # on: game (its pid), leave (names never touched), soft (names that only step back, without the slower clock – what plays music or films), skip (pids done already)
 # off: list (what „on” gave back) – each one exactly as it was, and only if it is still the same program.
+try { (Get-Process -Id $PID).PriorityClass = 'High' } catch { } # (one short second: where the background takes the whole processor, this would otherwise wait in the queue behind it)
 Add-Type -TypeDefinition @'
 using System; using System.Runtime.InteropServices;
 public static class HbCalm {
@@ -36,7 +37,6 @@ public static class HbCalm {
 }
 '@
 $me = Get-Process -Id $PID
-try { $me.PriorityClass = 'BelowNormal' } catch { }
 $out = New-Object System.Collections.ArrayList
 if ($in.do -eq 'on') {
   $leave = @{}; @($in.leave) | ForEach-Object { $leave["$_".ToLower()] = 1 }

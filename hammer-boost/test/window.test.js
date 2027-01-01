@@ -62,6 +62,41 @@ screen('BOOST: lista, odznaczenie jednego, włączenie, gotowe', undefined, asyn
   assert.equal((await calls(page, 'apply')).length, 1, 'Esc niczego nie włącza');
 });
 
+screen('grafika gry: zestaw, rozdzielczość 3D i powrót do swoich', undefined, async (page) => {
+  await page.evaluate(() => window.HB.go('games', { id: 'fortnite' }));
+  await page.click('.gfx .row:has-text("Maks. FPS") .btn');
+  await page.waitForSelector('.gfx .row.on:has-text("Maks. FPS")');
+  await page.click('.gfx .scale button:has-text("80%")');
+  await page.waitForSelector('.gfx .scale .on:has-text("80%")');
+  assert.deepEqual(await calls(page, 'configApply'), [{ game: 'fortnite', preset: 'fps', scale: null }, { game: 'fortnite', preset: 'fps', scale: 80 }]);
+  await page.click('.gfx .btn:has-text("Przywróć moje")');
+  await page.waitForFunction(() => !document.querySelector('.gfx .row.on'));
+  assert.deepEqual(await calls(page, 'configRestore'), [{ game: 'fortnite' }]);
+});
+
+screen('zajęte łącze: pomiar, naprawa jednym kliknięciem, przed i po, i z powrotem', undefined, async (page) => {
+  await page.evaluate(() => window.HB.go('ping'));
+  await page.click('.line .right .btn');
+  await page.click('.line .verdict .hot');
+  await page.waitForSelector('.vs.small');
+  assert.deepEqual([await calls(page, 'load'), await calls(page, 'capSet')], [[undefined, { only: 'up' }], [{ mbps: 37 }]]);
+  assert.match(await text(page, '.line'), /164[\s\S]*−145 ms[\s\S]*19[\s\S]*włączone/);
+  await page.click('.line .btn:has-text("Wyłącz")');
+  await page.waitForFunction(() => !/włączone/.test(document.querySelector('.line').innerText));
+  assert.deepEqual((await calls(page, 'capSet')).at(-1), { mbps: null });
+});
+
+screen('co hamuje: dowód ze źródłem, „Zrobione” chowa to, czego komputer nie widzi', (d) => {
+  d.findings = [{ id: 'laptopmode', level: 'big', icon: 'rocket', title: 'Sprawdź tryb', text: 'x', manual: true, steps: ['a'], proof: { gives: '+2–20% FPS', text: 'Ten sam laptop', name: 'Notebookcheck', url: 'https://www.notebookcheck.net/x' } }];
+}, async (page) => {
+  await page.click('.find .proof');
+  assert.match(await text(page, '.sheet'), /\+2–20% FPS[\s\S]*Źródło: Notebookcheck/);
+  await page.keyboard.press('Escape');
+  await page.click('.find .btn:has-text("Zrobione")');
+  await page.waitForFunction(() => !document.querySelector('.find'));
+  assert.deepEqual(await calls(page, 'checked'), [{ id: 'laptopmode' }]);
+});
+
 const door = (o) => (d) => {
   d.settings.motion = false;
   Object.assign(d.access, { until: null, kind: null, code: null, devices: null, trial: { days: 3, used: o.state !== 'new' } }, o);

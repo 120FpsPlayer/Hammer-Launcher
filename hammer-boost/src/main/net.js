@@ -5,7 +5,7 @@
  *   servers(list)     how far each server of a game is (a few questions each)
  *   watch(target)     one question a second to one server – the live graph
  *   where(target)     „Gdzie jest lag?”: router, provider, internet and server asked at the same time for ~30 s → who is to blame
- *   load()            ping while the line is full (bufferbloat): what somebody's film or a download does to a game
+ *   load()            ping while the line is full (bufferbloat), first downloading, then sending: what somebody's film or a backup does to a game
  *   dns()             which phone book of the internet answers fastest
  * What Windows' ping prints is read without knowing its language: an answer has „TTL=” and milliseconds.
  */
@@ -13,11 +13,14 @@
 const net = require('node:net');
 const dns = require('node:dns');
 const path = require('node:path');
+const https = require('node:https');
+const { randomBytes } = require('node:crypto');
 const { spawn } = require('node:child_process');
 const { run, system, WIN, pool } = require('./sys');
 
 const NEAR = '1.1.1.1';
 const LOAD_URLS = ['https://speed.cloudflare.com/__down?bytes=80000000', 'https://proof.ovh.net/files/100Mb.dat'];
+const UP_URL = 'https://speed.cloudflare.com/__up';
 const RESOLVERS = [
   { id: 'cloudflare', name: 'Cloudflare', servers: ['1.1.1.1', '1.0.0.1'], note: 'Szybki, nie zapisuje historii' },
   { id: 'google', name: 'Google', servers: ['8.8.8.8', '8.8.4.4'], note: 'Szybki i niezawodny' },
@@ -69,7 +72,7 @@ function connectTime(host, port = 443, ms = 1500) {
 }
 const lookup = (host) => (net.isIP(host) ? Promise.resolve(host) : dns.promises.lookup(host, { family: 4 }).then((r) => r.address, () => null));
 
-function createNet({ exec = run, fetchFn = (...a) => fetch(...a), connect = connectTime, find = lookup, start = spawn, platform = process.platform } = {}) {
+function createNet({ exec = run, fetchFn = (...a) => fetch(...a), connect = connectTime, find = lookup, start = spawn, platform = process.platform, upFn = https.request, loadMs = 9000 } = {}) {
   const win = platform === 'win32';
   const icmp = async (host, n = 4, every = 1) => {
     if (!SAFE.test(host)) return Array(n).fill(null);
@@ -205,13 +208,8 @@ function createNet({ exec = run, fetchFn = (...a) => fetch(...a), connect = conn
   }
 
   /** Ping with the line empty and with it full. onStep({ phase, ms, mbps }) */
-  async function load(onStep = () => {}) {
-    const calm = [];
-    for (let i = 0; i < 12; i += 1) {
-      calm.push(await connect(NEAR, 443));
-      onStep({ phase: 'calm', ms: round(calm.at(-1)), i });
-      await sleep(130);
-    }
+  /** Fills the line in one direction until told to stop: { bytes(), began(), stop() }. */
+  function fillDown() {
     const stop = new AbortController();
     let bytes = 0;
     let began = null;
@@ -238,23 +236,79 @@ function createNet({ exec = run, fetchFn = (...a) => fetch(...a), connect = conn
         if (!ok) return;
       }
     }));
+    return { bytes: () => bytes, began: () => began, stop: async () => (stop.abort(), jobs.catch(() => null)) };
+  }
+  function fillUp() {
+    let bytes = 0;
+    let began = null;
+    let over = false;
+    const open = new Set();
+    const junk = randomBytes(64 * 1024); // (random, so nothing on the way can squeeze it)
+    const push = (size) => new Promise((done) => {
+      const r = upFn(UP_URL, { method: 'POST', headers: { 'content-type': 'application/octet-stream', 'content-length': size } });
+      open.add(r);
+      const end = (ok) => (open.delete(r), done(ok));
+      let sent = 0;
+      const more = () => {
+        if (over) return r.destroy();
+        if (sent >= size) return r.end();
+        sent += junk.length;
+        return r.write(junk, (err) => {
+          if (err) return;
+          began ??= performance.now();
+          bytes += junk.length;
+          setImmediate(more); // (on a very fast line the next piece would otherwise go before anything else here gets its turn)
+        });
+      };
+      r.on('response', (x) => (x.resume(), x.on('end', () => end(x.statusCode < 400)), x.on('error', () => end(false))));
+      r.on('error', () => end(false));
+      r.on('close', () => end(false));
+      more();
+    });
+    const jobs = Promise.all([0, 1, 2, 3].map(async () => {
+      for (let bad = 0; !over && bad < 2;) if (!(await push(384 * junk.length))) bad += 1; // (24 MB at a time)
+    }));
+    return { bytes: () => bytes, began: () => began, stop: async () => ((over = true), [...open].forEach((r) => r.destroy()), jobs.catch(() => null)) };
+  }
+  const rate = (f) => (f.began() ? round((f.bytes() * 8) / ((performance.now() - f.began()) / 1000) / 1e6) : null);
+  async function quiet(onStep) {
+    const calm = [];
+    for (let i = 0; i < 12; i += 1) {
+      calm.push(await connect(NEAR, 443));
+      onStep({ phase: 'calm', ms: round(calm.at(-1)), i });
+      await sleep(130);
+    }
+    return sum(calm);
+  }
+  /** Ping while the line is full in one direction. → { full, more, mbps, grade } or null when nothing could be sent. */
+  async function under(fill, phase, calm, onStep, ms) {
+    const f = fill();
     const full = [];
     const t0 = performance.now();
-    await sleep(900);
-    while (performance.now() - t0 < 9000) {
+    await sleep(Math.min(1500, ms / 5));
+    while (performance.now() - t0 < ms) {
       full.push(await connect(NEAR, 443, 2500));
-      onStep({ phase: 'full', ms: round(full.at(-1)), mbps: began ? round((bytes * 8) / ((performance.now() - began) / 1000) / 1e6) : null, i: full.length });
+      onStep({ phase, ms: round(full.at(-1)), mbps: rate(f), i: full.length });
       await sleep(160);
     }
-    const mbps = began ? round((bytes * 8) / ((performance.now() - began) / 1000) / 1e6) : null;
-    stop.abort();
-    await jobs.catch(() => null);
-    if (!bytes) throw new Error('Nie udało się pobrać pliku do testu. Sprawdź internet i spróbuj ponownie.');
-    const a = sum(calm);
+    const mbps = rate(f);
+    await f.stop();
+    if (!f.bytes()) return null;
     const b = sum(full);
-    if (a.ms === null || b.ms === null) throw new Error('Internet nie odpowiada.');
-    const more = round(Math.max(0, b.ms - a.ms));
-    return { calm: a, full: b, more, mbps, grade: gradeOf(more) };
+    if (b.ms === null) return { full: b, more: null, mbps, grade: 'F' };
+    const more = round(Math.max(0, b.ms - calm.ms));
+    return { full: b, more, mbps, grade: gradeOf(more) };
+  }
+  /** The line full both ways, one after the other. only: 'up' – just sending, for „and now?” after the limit was set. */
+  async function load(onStep = () => {}, { only = null } = {}) {
+    const calm = await quiet(onStep);
+    if (calm.ms === null) throw new Error('Internet nie odpowiada.');
+    const down = only === 'up' ? null : await under(fillDown, 'full', calm, onStep, loadMs);
+    if (!only && !down) throw new Error('Nie udało się pobrać pliku do testu. Sprawdź internet i spróbuj ponownie.');
+    if (!only) await sleep(loadMs / 6);
+    const up = await under(fillUp, 'up', calm, onStep, loadMs);
+    if (only && !up) throw new Error('Nie udało się nic wysłać. Sprawdź internet i spróbuj ponownie.');
+    return { calm, ...(down ?? {}), up };
   }
 
   async function dnsTest(current = [], onOne = () => {}) {

@@ -31,10 +31,11 @@ const isMinecraft = (w) => /minecraft|hammer|lunar client|badlion|labymod|feathe
 
 /**
  * games() → [{ id, name, exes, known }] · settings() → { session, power, priority, calm, closeApps: ['onedrive.exe'] } · whois(pid) → { path, title }
+ * wifi: on() → true (the card stopped looking for other networks), false (it does not let us), null (no Wi-Fi here) · off()
  * calm: createCalm() – programs opened in the middle of a game step back too (looked at after a minute, then every ten: each look costs a moment of the processor)
  * startExe(path, args) · onChange(state | null), onEnd({ id, name, seconds })
  */
-function createSession({ games, settings, run, power, calm = { on: async () => null, off: async () => {} }, whois, startExe = () => {}, onChange = () => {}, onEnd = () => {}, now = Date.now, isAlive = alive, raisePriority = (pid) => os.setPriority(pid, os.constants.priority.PRIORITY_ABOVE_NORMAL), every = 6000, watch = 2500, settle = 4000, again = 30_000, calmAgain = [60_000, 600_000] }) {
+function createSession({ games, settings, run, power, calm = { on: async () => null, off: async () => {} }, wifi = { on: async () => null, off() {} }, whois, startExe = () => {}, onChange = () => {}, onEnd = () => {}, now = Date.now, isAlive = alive, raisePriority = (pid) => os.setPriority(pid, os.constants.priority.PRIORITY_ABOVE_NORMAL), every = 6000, watch = 2500, settle = 4000, again = 30_000, calmAgain = [60_000, 600_000] }) {
   let state = null;
   let timer = null;
   let busy = false;
@@ -92,6 +93,11 @@ function createSession({ games, settings, run, power, calm = { on: async () => n
         step(at, 'priority', false, 'Anti-cheat pilnuje tej gry i nie pozwala zmienić jej priorytetu. To normalne.');
       }
     }
+    if (s.wifi) {
+      const w = await wifi.on().catch(() => false);
+      if (w !== null) step(at, 'wifi', w, w ? 'Wi-Fi nie szuka innych sieci, więc ping nie skacze' : 'Ta karta Wi-Fi nie pozwala wyłączyć szukania sieci');
+      if (state?.at !== at) wifi.off();
+    }
     await closeApps(s.closeApps ?? [], game, at);
     calmTimes = 0;
     await quiet(game.exes, at);
@@ -141,6 +147,7 @@ function createSession({ games, settings, run, power, calm = { on: async () => n
   async function end() {
     const was = state;
     state = null;
+    wifi.off();
     await Promise.all([power.lower(), calm.off().catch(() => null)]);
     bringBack();
     say();
@@ -180,6 +187,7 @@ function createSession({ games, settings, run, power, calm = { on: async () => n
     async stop() {
       stopped = true;
       clearTimeout(timer);
+      wifi.off();
       if (state) {
         await Promise.all([power.lower(), calm.off().catch(() => null)]);
         bringBack();

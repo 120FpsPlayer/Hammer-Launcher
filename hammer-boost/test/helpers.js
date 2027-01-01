@@ -35,8 +35,16 @@ function fakeRegistry(start = {}) {
 }
 
 function fakePs(start = {}) {
-  const s = { nic: [{ key: '*EEE', value: '1' }, { key: 'EnableGreenEthernet', value: '1' }, { key: 'ULPMode', value: '0' }], qos: [], live: [], dns: {}, other: {}, defender: { low: false, load: 50, full: true }, ...start };
+  const s = { nic: [{ key: '*EEE', value: '1' }, { key: 'EnableGreenEthernet', value: '1' }, { key: 'ULPMode', value: '0' }], qos: [], live: [], dns: {}, other: {}, defender: { low: false, load: 50, full: true }, cap: { there: false, bps: 0, games: 0 }, plan: 2, ...start };
   const ps = async (name, input) => {
+    if (name === 'cap') {
+      if (input.do !== 'read') s.cap = input.do === 'set' ? { there: true, bps: input.bps, games: input.exes.length } : { there: false, bps: 0, games: 0 };
+      return { ...s.cap };
+    }
+    if (name === 'plan') {
+      if (input.do === 'set') s.plan = input.value;
+      return { ac: s.plan };
+    }
     if (name === 'defender') {
       if (input.do === 'set') s.defender = { low: input.low, load: input.load, full: input.full };
       return { ...s.defender };
@@ -68,6 +76,6 @@ function fakePs(start = {}) {
   return { ps, s };
 }
 
-const FACTS = { build: 26200, defender: { low: false, load: 50, full: true }, laptop: true, ramGb: 8, gpus: ['Intel(R) UHD Graphics', 'NVIDIA GeForce RTX 4060 Laptop GPU'], hagsCard: true, frameGenCard: true, nic: { guid: '{12345678-90AB-CDEF-1234-567890ABCDEF}', index: 5, kind: 'wifi', list: [{ key: '*EEE', value: '1' }], saving: [{ key: '*EEE', value: '1' }] }, gameExes: ['C:\\Gry\\Żółty Wóz\\gra.exe', 'D:\\Steam\\cs2.exe'] };
+const FACTS = { build: 26200, wifiPower: 2, defender: { low: false, load: 50, full: true }, laptop: true, ramGb: 8, gpus: ['Intel(R) UHD Graphics', 'NVIDIA GeForce RTX 4060 Laptop GPU'], hagsCard: true, frameGenCard: true, nic: { guid: '{12345678-90AB-CDEF-1234-567890ABCDEF}', index: 5, kind: 'wifi', list: [{ key: '*EEE', value: '1' }], saving: [{ key: '*EEE', value: '1' }] }, gameExes: ['C:\\Gry\\Żółty Wóz\\gra.exe', 'D:\\Steam\\cs2.exe'] };
 
 module.exports = { fakeRegistry, fakePs, createOps, FACTS };

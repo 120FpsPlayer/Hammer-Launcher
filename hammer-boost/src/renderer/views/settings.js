@@ -39,6 +39,7 @@ HB.pages.settings = (root) => {
       sw('session', 'Pilnuj gier', 'Boost sam zauważy grę i włączy to, co niżej. Po grze zasilanie wraca do tego, co było.'),
       sw('power', 'Pełna moc procesora', state.facts?.laptop ? 'Na czas gry laptop przechodzi w tryb „Najlepsza wydajność”. Tylko na ładowarce.' : 'Własny plan zasilania tylko na czas gry. Twój zwykły plan zostaje nietknięty.'),
       sw('calm', 'Programy w tle na bok', 'Na czas gry przeglądarka, launchery i aktualizatory oddają jej procesor. Nic się nie zamyka, a po grze wszystko wraca. Discord, mysz i nagrywanie działają jak zwykle.'),
+        state.facts?.nic?.kind === 'wifi' && sw('wifi', 'Spokojne Wi-Fi', 'Na czas gry karta Wi-Fi przestaje szukać innych sieci. To szukanie co minutę potrafi podnieść ping o kilkaset milisekund.'),
         sw('priority', 'Gra przed innymi programami', 'Wyższy priorytet niż programy w tle. Gry z mocnym anti-cheatem mogą na to nie pozwolić.'),
       el('div.row', el('div', el('b', 'Zamykaj programy'), apps), el('button.btn.sm', { onclick: () => HB.go('clean', { tab: 'programs' }) }, 'Wybierz'))),
     el('section.panel', el('div.phead', HB.icon('settings'), el('h2', 'Aplikacja')),

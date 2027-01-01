@@ -29,8 +29,8 @@ const { brakes } = require('./brakes');
 const { weak } = require('./tweaks');
 const { createAccess } = require('./access');
 
-const DEFAULTS = { session: true, power: true, priority: true, calm: true, closeApps: [], tray: true, trayTold: false, login: false, sounds: true, motion: true, welcome: false, own: [], hidden: [], servers: {}, checked: [], last: null };
-const SWITCHES = ['session', 'power', 'priority', 'calm', 'tray', 'trayTold', 'login', 'sounds', 'motion', 'welcome'];
+const DEFAULTS = { session: true, power: true, priority: true, calm: true, wifi: true, closeApps: [], tray: true, trayTold: false, login: false, sounds: true, motion: true, welcome: false, own: [], hidden: [], servers: {}, checked: [], last: null };
+const SWITCHES = ['session', 'power', 'priority', 'calm', 'wifi', 'tray', 'trayTold', 'login', 'sounds', 'motion', 'welcome'];
 /** What works also without access (access.js): getting in, looking, and above all taking back what was changed. */
 const OPEN_ALWAYS = new Set(['start', 'look', 'tweaks', 'history', 'revert', 'set', 'openDir', 'icon', 'games', 'unwatch', 'graphics', 'configState', 'configRestore', 'access', 'accessTrial', 'accessCode', 'accessBuy', 'accessAgain', 'accessGiveUp', 'accessLeave', 'accessSubscription']);
 const EXE_NAME = /^[\p{L}\p{N} ._()+&'!-]{1,80}\.exe$/iu;
@@ -112,9 +112,23 @@ function createApp({ dir, emit = () => {}, battery, exe = process.execPath, args
 
   /* games being played */
   const calm = createCalm({ file: file('calm.json'), ps });
+  let held = null; // (the script that keeps the Wi-Fi card from looking around – it lives exactly as long as the game)
+  const wifi = {
+    async on() {
+      wifi.off();
+      if (facts.nic?.kind !== 'wifi' || !facts.nic.guid) return null;
+      const mine = (held = (parts.keep ?? sys.keep)('wifi', { guid: facts.nic.guid }));
+      const r = await mine.first;
+      return Boolean(r && r.open === 0 && (r.scan === 0 || r.stream === 0));
+    },
+    off() {
+      held?.stop();
+      held = null;
+    },
+  };
   const played = () => readJson(file('played.json'), {});
   const session = createSession({
-    games: () => list.filter((g) => g.exes.length).map((g) => ({ ...g, known: g.known || g.from === 'own' })), settings: () => (access.allowed() ? settings : { ...settings, session: false }), run, power, calm, startExe, whois: (pid) => ps('whois', { pid }),
+    games: () => list.filter((g) => g.exes.length).map((g) => ({ ...g, known: g.known || g.from === 'own' })), settings: () => (access.allowed() ? settings : { ...settings, session: false }), run, power, calm, wifi, startExe, whois: (pid) => ps('whois', { pid }),
     onChange: (s) => emit('session', s),
     onEnd: (e) => {
       const p = played();
@@ -144,6 +158,8 @@ function createApp({ dir, emit = () => {}, battery, exe = process.execPath, args
     dnsOurs();
     return facts;
   }
+  /** The limit for sending that we set: { mbps } or { mbps: null }. */
+  const capNow = () => ({ mbps: engine.history().ours.some((t) => t.id === 'upcap') ? settings.cap ?? null : null });
   const dnsOurs = () => facts.nic && (facts.nic.dnsOurs = engine.history().ours.some((t) => t.id === 'dns'));
 
   let watching = null;
@@ -268,7 +284,22 @@ function createApp({ dir, emit = () => {}, battery, exe = process.execPath, args
     },
     unwatch: () => (stopWatch(), { ok: true }),
     where: ({ target }) => net.where(targetOf(target), (id, r) => emit('where', { id, r })),
-    load: () => net.load((s) => emit('load', s)),
+    load: ({ only = null } = {}) => net.load((s) => emit('load', s), { only: only === 'up' ? 'up' : null }),
+    /** A place on the line for the game: 90 % of what was measured while sending. mbps: that number, null = take the limit off. */
+    async capSet({ mbps }) {
+      if (mbps === null) {
+        const r = await engine.revert(['upcap'], (s) => emit('step', s));
+        if (r.failed.length) fail(r.failed[0].why);
+        return capNow();
+      }
+      const bps = Math.round(Number(mbps) * 0.9e6);
+      if (!(bps >= 5e5 && bps <= 1e10)) fail('Najpierw zmierz wysyłanie.');
+      const a = await engine.apply(['upcap'], (s) => emit('step', s), { cap: bps });
+      if (a.failed.length) fail(a.failed[0].why);
+      saveSettings({ cap: Math.round(bps / 1e5) / 10 });
+      return capNow();
+    },
+    cap: () => capNow(),
     dnsTest: () => net.dns(facts.nic?.dns ?? [], (r) => emit('dns', r)),
     /** id: one of RESOLVERS, null = back to exactly what stood there before. */
     async dnsSet({ id }) {

@@ -249,7 +249,7 @@ body[data-page=start] #toasts{bottom:calc(var(--edge) + 116px)}
 .gfx .gives{margin:0 0 4px;color:var(--accent-hi);font-weight:700}
 .gfx .row.on b{color:var(--accent-hi)}
 .gfx .scale{flex-wrap:wrap}
-.gfx .scale .tabs{margin:0}
+.gfx .scale .tabs{margin:0;flex:none}
 .dock{position:absolute;left:0;right:0;bottom:0;height:104px;display:flex;align-items:center;gap:16px;padding:0 18px}
 .pickgame{flex:0 1 auto;min-width:0;max-width:300px;display:flex;align-items:center;gap:14px;padding:6px 14px 6px 6px;border-radius:20px;text-align:left;transition:background .15s}
 .pickgame:hover{background:rgba(var(--g-light),.1)}
@@ -368,6 +368,12 @@ summary{cursor:pointer;color:var(--accent2);font-weight:700;font-size:12.5px}
 .bare.verdict{background:var(--card-bg);backdrop-filter:blur(14px);border-color:var(--glass-line)}
 .grade{display:flex;align-items:center;gap:17px}
 .grade>b{flex:none;min-width:76px;height:76px;padding:0 12px;border-radius:22px;display:grid;place-items:center;font-size:38px;font-weight:900;letter-spacing:-.04em;color:var(--accent-ink);text-shadow:none;background:var(--gold);box-shadow:inset 0 2px 0 rgba(255,255,255,.7),0 8px 26px rgba(var(--glow),.42)}
+.grades{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px 22px}
+.grade h3{font-size:14px;font-weight:800;margin-bottom:2px}
+.vs.small{margin:18px 0 12px}
+.vs.small .huge{font-size:38px}
+.grades{margin-top:4px}
+.verdict .acts{margin-top:11px}
 .grade p+p{color:var(--muted);font-size:12.5px;margin-top:3px}
 .dns{display:grid;gap:3px}
 .dns li{display:grid;grid-template-columns:minmax(0,1fr) 64px auto;gap:12px;align-items:center;min-height:46px}

@@ -103,7 +103,14 @@ module.exports = (data) => {
       }
       return { ...r, verdict: { who: 'provider', level: 'bad', title: 'Lag robi się u dostawcy', text: 'Do routera jest równo, a tuż za nim ping skacze. Zrób test pod obciążeniem obok. Jeśli nikt nic nie pobiera, zgłoś to dostawcy i pokaż mu ten wynik.' } };
     },
-    load: async () => (await wait(300), { calm: { ms: 12 }, full: { ms: 74 }, more: 62, mbps: 284, grade: 'C' }),
+    load: async ({ only } = {}) => {
+      await wait(300);
+      const up = { full: { ms: own.cap ? 19 : 164 }, more: own.cap ? 7 : 152, mbps: own.cap ? 33 : 37, grade: own.cap ? 'A' : 'D' };
+      return only ? { calm: { ms: 12 }, up } : { calm: { ms: 12 }, full: { ms: 74 }, more: 62, mbps: 284, grade: 'C', up };
+    },
+    checked: ({ id }) => copy((s.findings = s.findings.filter((f) => f.id !== id))),
+    cap: () => ({ mbps: own.cap ?? null }),
+    capSet: ({ mbps }) => ({ mbps: (own.cap = mbps === null ? null : Math.round(mbps * 9) / 10) }),
     dnsTest: async () => (await wait(200), [{ id: 'cloudflare', name: 'Cloudflare', servers: ['1.1.1.1'], note: 'Szybki, nie zapisuje historii', ms: 11 }, { id: 'google', name: 'Google', servers: ['8.8.8.8'], note: 'Szybki i niezawodny', ms: 15 }, { id: 'current', name: 'Twój obecny', servers: ['192.168.1.1'], note: 'Od dostawcy lub routera', ms: 29 }, { id: 'quad9', name: 'Quad9', servers: ['9.9.9.9'], note: 'Blokuje znane strony z wirusami', ms: 33 }]),
     dnsSet: ({ id }) => ((s.facts.nic.dns = [id === 'cloudflare' ? '1.1.1.1' : '192.168.1.1']), (s.facts.nic.dnsFixed = s.facts.nic.dnsOurs = id !== null), { facts: copy(s.facts) }),
     fix: ({ what, hz }) => {

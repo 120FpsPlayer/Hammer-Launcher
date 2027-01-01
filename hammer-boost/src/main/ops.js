@@ -121,13 +121,41 @@ function createOps({ reg, ps }) {
       if (!before) throw new Error('Defender nie odpowiada – pewnie masz innego antywirusa.');
       return { good: before.low === op.want.low && before.load <= op.want.load && before.full === op.want.full, before };
     },
-    apply: (op) => ps('defender', { do: 'set', ...op.want }),
+    async apply(op) {
+      const now = scan(await ps('defender', { do: 'read' }));
+      return ps('defender', { do: 'set', ...op.want, load: Math.min(op.want.load, now?.load ?? op.want.load) }); // (never more than it took before)
+    },
     async revert(op, before) {
       const now = scan(await ps('defender', { do: 'read' }).catch(() => null));
       if (!now) return 'done'; // another antivirus has taken over since
-      if (now.load !== op.want.load) return now.load === before?.load ? 'done' : 'theirs';
+      if (now.load !== Math.min(op.want.load, before?.load ?? op.want.load)) return now.load === before?.load ? 'done' : 'theirs';
       const old = scan(before);
       if (old) await ps('defender', { do: 'set', ...old });
+      return 'done';
+    },
+  };
+  /** What this computer may send at most, all together (games have a rule of their own). bps: bits a second. */
+  kinds.cap = {
+    async read(op) {
+      const r = await ps('cap', { do: 'read' });
+      return { good: r?.there === true && Math.abs(r.bps - op.bps) < op.bps * 0.05, before: null };
+    },
+    apply: (op) => ps('cap', { do: 'set', bps: op.bps, exes: op.exes }),
+    revert: () => ps('cap', { do: 'off' }).then(() => 'done'),
+  };
+  /** One number of the power plan in use, on mains (Wi-Fi at full strength on a laptop, whose plan is its maker's and stays). */
+  const index = (v) => (Number.isInteger(v) && v >= 0 && v < 1000 ? v : null);
+  kinds.plan = {
+    async read(op) {
+      const now = index((await ps('plan', { do: 'read', group: op.group, what: op.what }))?.ac);
+      if (now === null) throw new Error('Ten komputer nie ma takiego ustawienia.');
+      return { good: now === op.value, before: now };
+    },
+    apply: (op) => ps('plan', { do: 'set', group: op.group, what: op.what, value: op.value }),
+    async revert(op, before) {
+      const now = index((await ps('plan', { do: 'read', group: op.group, what: op.what }).catch(() => null))?.ac);
+      if (now === null || now !== op.value) return now === null || now === before ? 'done' : 'theirs';
+      if (index(before) !== null) await ps('plan', { do: 'set', group: op.group, what: op.what, value: before });
       return 'done';
     },
   };
