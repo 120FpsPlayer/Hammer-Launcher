@@ -339,6 +339,7 @@ test('in a browser: the tab „Hammer Boost” and the page after Stripe, 1366 a
       await page.waitForSelector(`#hb-gifts .item:has-text("${code}")`);
       const wide = await page.evaluate(() => document.scrollingElement.scrollWidth - document.documentElement.clientWidth);
       assert.ok(wide <= 0, `panel wider than the screen by ${wide} px at ${width}`);
+      if (shots) await page.evaluate(() => window.scrollTo(0, 0));
       if (shots) await page.screenshot({ path: `${shots}/panel-${width}.png`, fullPage: true });
       const session = webStore.allOrders().find((o) => o.kind === 'boost' && o.status === 'paid').stripe_id;
       await page.goto(`${base}/boost?payment=return&session_id=${session}`);
