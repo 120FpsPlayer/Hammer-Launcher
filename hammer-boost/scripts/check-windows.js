@@ -30,7 +30,9 @@ const part = async (name, fn) => {
   const t = Date.now();
   console.log(`\n── ${name}`);
   try {
-    await fn();
+    let timer;
+    const late = new Promise((_, no) => (timer = setTimeout(() => no(new Error('nie skończyło się w 3 minuty')), 180_000)));
+    await Promise.race([fn(), late]).finally(() => clearTimeout(timer));
   } catch (err) {
     console.log(`  ✗ ${err.stack}`);
     bad.push(`${name}: ${err.message}`);
