@@ -193,6 +193,7 @@ test('titles to earn: what the website knows about the account gives them, they 
   reset();
   titles.forget();
   const me = player();
+  require('../src/web/store').communityPart('players', () => ({}))[me.mc].first = Date.UTC(2026, 11, 20); // (the title OG: here before 2027, whatever day the test runs on)
   const done = () => titles.progress(me.mc).filter((x) => x.done).map((x) => x.id);
   assert.deepEqual(titles.EARNED.map((x) => x.id), codes.EARNED_TITLES);
   assert.deepEqual(done(), ['title_og'], 'signed in before 2027');

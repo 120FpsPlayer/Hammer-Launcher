@@ -233,7 +233,7 @@ test('/admin → „Media”: the overview, approve in the panel (the card follo
   assert.equal(a.registered, true);
   assert.equal(a.hasRole, true);
   assert.equal(a.mc, 'GraczA');
-  assert.equal(a.previous.ok, 1, 'November is the month before (the panel shows this month and the one before)');
+  assert.equal((await media.overview(guild, { now: at('2026-12-10T12:00:00Z') })).creators.find((c) => c.id === A).previous.ok, 1, 'November is the month before (the panel shows this month and the one before)');
   assert.deepEqual(media.tally(guild.id, '2026-11', A), { ok: 1, pending: 2, no: 1 });
   assert.deepEqual((await media.overview(guild, { now: at('2026-11-20T12:00:00Z') })).creators.find((c) => c.id === A).month, { ok: 1, pending: 2, no: 1 });
   const b = view.creators.find((c) => c.id === B);

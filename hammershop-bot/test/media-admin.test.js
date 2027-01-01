@@ -59,7 +59,7 @@ async function seed(guild) {
   const post = async (author, content) => {
     const m = new FakeMessage(channel, { content }, author);
     m.member = guild.members.cache.get(author);
-    m.createdTimestamp = Date.now() - (20 - (n += 1)) * 3_600_000;
+    m.createdTimestamp = Date.now() - (20 - (n += 1)) * 60_000; // (minutes: twenty hours would reach into the month before on the 1st)
     channel.messageList.push(m);
     await media.onMessage(m);
   };

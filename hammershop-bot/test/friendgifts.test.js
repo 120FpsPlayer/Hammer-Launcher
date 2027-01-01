@@ -156,7 +156,8 @@ test('a thing for a friend: paid by the giver at the full price, on the friend\'
     const waiting = call('GET', '/api/launcher/chat?since=0&wait=0', { headers: sessionOf('Alex') });
     assert.equal(ok(await waiting).gifts, null);
     const { given, shop: after } = ok(await gift('Steve', 'Alex', hat, { text: '  Wszystkiego   najlepszego! ', price: 350 }));
-    assert.deepEqual({ ...given, id: 0 }, { id: 0, key: hat, name, to: { mc: MC.Alex, name: 'Alex' }, price: 350, hammers: 650 });
+    const { season: _xp, ...told } = given; // (XP of the season that runs – only when one does)
+    assert.deepEqual({ ...told, id: 0 }, { id: 0, key: hat, name, to: { mc: MC.Alex, name: 'Alex' }, price: 350, hammers: 650 });
     assert.equal(after.hammers, 650);
     assert.equal(logs.at(-1), `bought Steve ${hat} dla Alex`, 'the team\'s log says for whom');
     assert.equal(entry(after, hat).owned, false, 'the giver has not got it');

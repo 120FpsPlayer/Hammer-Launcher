@@ -109,6 +109,7 @@ async function signIn(user) {
 }
 const ok = (res) => {
   assert.equal(res.status, 200, JSON.stringify(res.body));
+  if (res.body?.bought) delete res.body.bought.season; // (the XP of a purchase: there only while a season runs)
   return res.body;
 };
 const refused = (res, status, pattern) => {
