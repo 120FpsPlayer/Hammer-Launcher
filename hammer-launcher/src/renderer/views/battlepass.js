@@ -61,7 +61,7 @@
           h('span.bp-rays', { 'aria-hidden': 'true' }),
           ui().fx.embers(16, `pass-${s.n}`, 260),
           h('div.bp-name', h('small', `Sezon ${s.n}`), h('b', s.name), price(cost, '.big'), promoLeft(cost)),
-          h('div.bp-prizes', shown.map((x, i) => h(`span.slot.gold.bp-prize${i === 0 ? '.first' : ''}`, { title: `${seasonUi().nameOf(x.r)} – poziom ${x.level}` }, seasonUi().pic(x.r, i === 0 ? 76 : 44))), all > shown.length ? h('span.bp-more', `+${all - shown.length}`) : null),
+          h('div.bp-prizes', shown.map((x, i) => h(`span.slot.gold.bp-prize${i === 0 ? '.first' : ''}`, { title: seasonUi().nameOf(x.r) }, seasonUi().pic(x.r, i === 0 ? 76 : 44))), all > shown.length ? h('span.bp-more', `+${all - shown.length}`) : null),
         ),
         h(
           'ul.bp-list',
