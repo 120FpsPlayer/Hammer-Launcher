@@ -429,6 +429,7 @@ async function onPaid(order) {
       if (!launcherBuyer(current)) await require('./referrals').onPurchase(webStore.getOrder(order.id) ?? current); // „Zaproś znajomego”: the friend's first Hammer+, for the panel's numbers
     } else if (current.kind === 'hammers') await deliverHammers(current);
     else if (current.kind === 'offer') deliverOffer(current);
+    else if (current.kind === 'boost') deliverBoost(current);
     else await handOver(current);
   } finally {
     // Whatever happened above: the buyer gets the confirmation, then the owner hears about the money. Not awaited – the
@@ -477,6 +478,16 @@ function deliverOffer(order) {
   });
 }
 
+/** Access to Hammer Boost (src/web/boostpay.js made it and wrote the team's line): the order gets its line for the buyer's e-mail – with the code. */
+function deliverBoost(order) {
+  if (order.kind !== 'boost' || order.status !== 'paid' || order.delivered) return;
+  const code = order.boost?.code;
+  setDelivery(order, {
+    delivered: true,
+    delivery: `Hammer Boost odblokował się na Twoim komputerze sam. ${code ? `Twój kod dostępu: ${code} – zachowaj go. Wpiszesz go w Hammer Boost („Mam kod”) po zmianie systemu albo na drugim komputerze.` : 'Kod dostępu znajdziesz w aplikacji: Ustawienia → Dostęp.'}${order.boost?.monthly ? ' Subskrypcja odnawia się co miesiąc – anulujesz ją w aplikacji w każdej chwili.' : ''}`,
+  });
+}
+
 /** Something bought with młotki in the launcher's shop: a line for the team's log channel (no money moved – no e-mail). */
 async function shopBought(who, bought) {
   const guild = guildOf();
@@ -497,6 +508,7 @@ const amountText = (order) => {
 const launcherBuyer = (order) => String(order?.userId ?? '').startsWith('mc:');
 /** "Kuba (@kuba123) · Discord ID 123…" – the account that signed in on the site. */
 function accountText(userId) {
+  if (String(userId).startsWith('boost:')) return 'komputer z Hammer Boost (bez logowania)';
   if (String(userId).startsWith('mc:')) return 'konto Minecraft z Hammer Launchera (bez logowania przez Discord)'; // bought in the launcher's Sklep
   const user = webStore._state().users[userId];
   return `${user?.name ?? user?.username ?? 'nieznane konto'}${user?.username ? ` (@${user.username})` : ''} · Discord ID ${userId}`;
@@ -670,6 +682,21 @@ function purchaseMail(order) {
           ...who,
           o.monthly ? 'Odnawia się co miesiąc, dopóki kupujący jej nie anuluje (w launcherze albo w panelu admina → Hammer+).' : null,
           ...panelLink('plus'),
+        ].filter((l) => l !== null).join('\n'),
+      });
+    }
+    if (order.kind === 'boost') {
+      return sendOnce(order, 'owner', {
+        subject: `[Zakup] ${order.items?.[0]?.name ?? 'Hammer Boost'} – ${amountText(order)}`,
+        text: [
+          'Nowy zakup w aplikacji Hammer Boost.',
+          '',
+          `Zamówienie: ${order.id}`,
+          `Co: ${order.items?.[0]?.name ?? 'Hammer Boost'}`,
+          `Kod dostępu: ${order.boost?.code ?? 'NIE POWSTAŁ – zrób go ręcznie: panel admina → Hammer+ i płatności → Hammer Boost'}`,
+          ...who,
+          order.boost?.monthly ? 'Odnawia się co miesiąc, dopóki kupujący jej nie anuluje (w aplikacji).' : null,
+          ...panelLink('boost'),
         ].filter((l) => l !== null).join('\n'),
       });
     }

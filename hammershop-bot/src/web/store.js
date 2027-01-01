@@ -29,7 +29,8 @@
  *                       ones) – they stay in the „📥 Pobrania” total (downloadsTotal)
  * plusPlans[]       = { id, name, days (0 = forever), price (smallest currency unit) } – Hammer+ as sold on the website
  * offers            = { list, subs, credited } – „Oferty i subskrypcje” (src/web/offers.js); orders of an offer have
- *                       kind 'offer' and offer { id, name, monthly, gives, mc, nick }
+ *                       kind 'offer' and offer { id, name, monthly, gives, mc, nick }; access to Hammer Boost: kind 'boost'
+ *                       and boost { plan, device, monthly, code } (src/web/boost.js)
  * stats             = { downloads { 'YYYY-MM-DD': n }, launches { 'YYYY-MM-DD': { total, unique, versions { v: n } } } }
  *                       – total: how often launchers asked for news, unique: how many different launchers (addresses)
  *                       were seen that day, versions: which version each of them ran. No addresses, no accounts: only
@@ -269,8 +270,8 @@ const orderId = () => `HS-${crypto.randomBytes(5).toString('hex').toUpperCase()}
  * consentAt: when the buyer ticked „Chcę dostać zakup od razu…” (ms – src/web/consent.js); left out for an order
  * without that box (the HammerShop basket, a pack from a launcher older than 2.0.1).
  */
-function createOrder({ userId, kind, items, amount, currency, requestId, plus = null, promo = null, hammers = null, offer = null, consentAt = null }) {
-  const order = { id: orderId(), userId, kind, items, amount, currency, status: 'pending', stripe_id: null, requestId, created: Math.floor(Date.now() / 1000), paidAt: null, ...(plus && { plus }), ...(promo && { promo }), ...(hammers && { hammers }), ...(offer && { offer }), ...(Number.isInteger(consentAt) && consentAt > 0 && { consentAt }) };
+function createOrder({ userId, kind, items, amount, currency, requestId, plus = null, promo = null, hammers = null, offer = null, boost: access = null, consentAt = null }) {
+  const order = { id: orderId(), userId, kind, items, amount, currency, status: 'pending', stripe_id: null, requestId, created: Math.floor(Date.now() / 1000), paidAt: null, ...(plus && { plus }), ...(promo && { promo }), ...(hammers && { hammers }), ...(offer && { offer }), ...(access && { boost: access }), ...(Number.isInteger(consentAt) && consentAt > 0 && { consentAt }) };
   state.orders[order.id] = order;
   save();
   return order;
@@ -1014,6 +1015,15 @@ Object.assign(module.exports, { shop, saveShop: () => save(), saveShopLater: () 
  */
 const offers = (create = false) => state.offers ?? (create ? (state.offers = { list: [], subs: {}, credited: {} }) : { list: [], subs: {}, credited: {} });
 Object.assign(module.exports, { offers, saveOffers: () => save() });
+
+// ── Hammer Boost: who may use the app – the rules live in src/web/boost.js ──
+/*
+ * boost = { settings { on, trialDays, prices { month, sub, year } }, keys { <code>: key }, devices { <device>: { at, seen,
+ * trialAt, trialUntil } }, credited { <order / invoice>: at } } – the key is there once anybody used Hammer Boost or the owner
+ * made a code: reading never adds it (create). „Start od zera” keeps it: people pay for these.
+ */
+const boost = (create = false) => state.boost ?? (create ? (state.boost = { keys: {}, devices: {}, credited: {} }) : { keys: {}, devices: {}, credited: {} });
+Object.assign(module.exports, { boost, saveBoost: () => save(), saveBoostLater: () => saveLater() });
 
 // ── „Mój serwer”: names of players' servers on this site's domain – the rules live in src/web/serveraddress.js ──
 /*

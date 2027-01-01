@@ -18,6 +18,7 @@ const { PRESETS } = require('../src/main/gameconfig');
 const { RESOLVERS } = require('../src/main/net');
 const { places } = require('../src/main/clean');
 const { adviceFor } = require('../src/main/startup');
+const { PLANS, DAY } = require('../src/main/access');
 
 const ROOT = path.join(__dirname, '..', 'src', 'renderer');
 const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.webp': 'image/webp', '.png': 'image/png', '.woff2': 'font/woff2' };
@@ -63,6 +64,7 @@ function made(change = () => {}) {
     startup: [app('Discord', 'C:\\Users\\Gracz\\AppData\\Local\\Discord\\Update.exe', true), app('EpicGamesLauncher', 'C:\\Epic\\EpicGamesLauncher.exe', true), app('OneDrive', 'C:\\OneDrive.exe', true), app('RiotClient', 'C:\\Riot Games\\RiotClientServices.exe', true), app('SecurityHealth', 'C:\\Windows\\SecurityHealthSystray.exe', true, true), app('Steam', 'C:\\Steam\\steam.exe', false), app('Spotify', 'C:\\Spotify.exe', true)],
     programs: [['chrome.exe', 'Google Chrome', 'Każda karta to osobny kawałek pamięci.', 2140, 3.4], ['discord.exe', 'Discord', 'Zostaw, jeśli gadasz z ekipą. Nakładkę w grze możesz wyłączyć w ustawieniach Discorda.', 612, 0.8], ['wallpaper64.exe', 'Wallpaper Engine', 'Ruchoma tapeta korzysta z karty graficznej.', 388, 2.1], ['epicgameslauncher.exe', 'Epic Games Launcher', 'Po uruchomieniu gry nie jest już potrzebny.', 341, 0.2], ['onedrive.exe', 'OneDrive', 'Wysyła pliki do chmury, także w środku meczu.', 126, 0]].map(([id, name, note, mb, cpu]) => ({ id, name, note, path: 'C:\\x', mb, cpu, count: 1, advice: true })),
     fps: [], speed: 1,
+    access: { state: 'active', until: Date.now() + 200 * DAY, kind: 'year', code: 'HB-7K2M-9QXR-4TWZ', devices: 1, maxDevices: 2, trial: { days: 3, used: true }, sub: null, plans: PLANS, ready: true, there: true, waiting: null },
   };
   change(d);
   return d;
@@ -109,6 +111,22 @@ if (require.main === module) {
     };
     const go = (id, input) => (page) => page.evaluate(([a, b]) => window.HB.go(a, b), [id, input]);
     const ready = (d) => d.tweaks.forEach((t) => t.advised && (t.on = true));
+    const door = (o) => made((d) => Object.assign(d.access, { until: null, kind: null, code: null, devices: null, trial: { days: 3, used: o.state !== 'new' } }, o));
+    const pick = async (p) => {
+      await p.click('.plan.best .btn');
+      await p.waitForTimeout(250);
+    };
+    const agree = async (p) => {
+      await pick(p);
+      await p.click('.agree .tick');
+      await p.click('.sheet .foot .hot');
+    };
+    await shot('wejscie', door({ state: 'new' }), null, 1200);
+    await shot('wejscie-koniec', door({ state: 'over', kind: 'trial', until: Date.now() - 1000 }), null, 1200);
+    await shot('wejscie-zakup', door({ state: 'new' }), pick, 300);
+    await shot('wejscie-czekam', door({ state: 'new' }), agree, 500);
+    await shot('wejscie-zaplacone', { ...door({ state: 'new' }), pays: 200 }, agree, 900);
+    await shot('start-proba', door({ state: 'trial', kind: 'trial', until: Date.now() + 2.4 * DAY }), null, 2000);
     await shot('start', made(), null, 2500);
     await shot('start-gotowe', made((d) => (ready(d), (d.findings = d.findings.filter((f) => f.id === 'xmp')))), null, 2600);
     await shot('start-gra', made((d) => (ready(d), (d.session = { id: 'fortnite', name: 'Fortnite', at: Date.now() - 2_460_000, done: [{ ok: true, text: 'Pełna moc procesora' }, { ok: false, text: 'Anti-cheat pilnuje tej gry i nie pozwala zmienić jej priorytetu. To normalne.' }, { ok: true, text: 'Zamknięto: onedrive' }] }))), null, 2600);

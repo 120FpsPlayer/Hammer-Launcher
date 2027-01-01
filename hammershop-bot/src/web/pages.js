@@ -181,6 +181,8 @@ const NOT_FOUND = { id: 'nie-ma', slug: null, file: '404.html', title: `Nie ma t
 const PERSONAL = profile.launcher
   ? [
       { id: 'profil', slug: 'profil', file: 'profil.html', personal: true, title: `Mój profil – ${BRAND}`, description: 'Twój profil gracza w Hammer Launcherze: połączone konta Minecraft, czas gry, wyniki FPS, zrzuty ekranu i Hammer+.' },
+      // where Stripe sends whoever paid in the app Hammer Boost (src/web/boostpay.js) – not a page to find, the app is not on the site yet
+      { id: 'boost', slug: 'boost', file: 'boost.html', personal: true, title: 'Hammer Boost – dostęp', description: 'Płatność za dostęp do Hammer Boost.' },
       { id: 'polacz', slug: 'profil/polacz', file: 'polacz.html', personal: true, title: `Połącz konto Minecraft – ${BRAND}`, description: 'Połącz swoje konto Minecraft z Discordem – link z Hammer Launchera działa 10 minut.' },
     ]
   : [];

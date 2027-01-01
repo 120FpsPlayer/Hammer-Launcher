@@ -426,7 +426,7 @@
   // shows up here within seconds: a short note, the list on the Pulpit, and the open tab it touched loads again ──
   function hereOr(tab, other) { return tabOf(tab) ? tab : other; }
   var SOURCE_LABEL = { panel: 'Panel', agent: 'Hammer AI', claude: 'Claude Code', bot: 'Bot' };
-  var AREA_TAB = { things: hereOr('daj', 'przedmioty'), seasons: 'sezony', events: 'wydarzenia', codes: 'kody', shop: 'sklep', offers: hereOr('oferty', 'plus'), orders: 'zamowienia', discord: 'pulpit', news: 'aktualnosci', alert: 'komunikat', season: 'motyw', releases: 'wersje', plus: 'plus', announcements: 'ogloszenia', messages: 'wiadomosci', partners: 'partnerstwa', media: 'media', featured: 'serwery', community: 'spolecznosc', contests: 'konkursy', votes: 'glosowanie', stats: 'pulpit', premiere: 'pulpit', bot: 'pulpit', tasks: 'pulpit' };
+  var AREA_TAB = { things: hereOr('daj', 'przedmioty'), seasons: 'sezony', events: 'wydarzenia', codes: 'kody', shop: 'sklep', offers: hereOr('oferty', 'plus'), boost: hereOr('boost', 'plus'), orders: 'zamowienia', discord: 'pulpit', news: 'aktualnosci', alert: 'komunikat', season: 'motyw', releases: 'wersje', plus: 'plus', announcements: 'ogloszenia', messages: 'wiadomosci', partners: 'partnerstwa', media: 'media', featured: 'serwery', community: 'spolecznosc', contests: 'konkursy', votes: 'glosowanie', stats: 'pulpit', premiere: 'pulpit', bot: 'pulpit', tasks: 'pulpit' };
   // Where a line that lives in Hammer AI leads (the owner's page, Hammer Launcher's site): its part of /agent.
   var AREA_AGENT = { tasks: 'claude', bot: 'bot', pings: 'panel' };
   /** Hammer AI is there for this person: the owner, on Hammer Launcher's site. */

@@ -25,9 +25,12 @@ const { createSession } = require('./session');
 const { createGameConfig } = require('./gameconfig');
 const { createMeasure } = require('./fpstest');
 const { weak } = require('./tweaks');
+const { createAccess } = require('./access');
 
 const DEFAULTS = { session: true, power: true, priority: true, closeApps: [], tray: true, trayTold: false, login: false, sounds: true, motion: true, welcome: false, own: [], hidden: [], servers: {}, last: null };
 const SWITCHES = ['session', 'power', 'priority', 'tray', 'trayTold', 'login', 'sounds', 'motion', 'welcome'];
+/** What works also without access (access.js): getting in, looking, and above all taking back what was changed. */
+const OPEN_ALWAYS = new Set(['start', 'look', 'tweaks', 'history', 'revert', 'set', 'openDir', 'icon', 'games', 'unwatch', 'configState', 'configRestore', 'access', 'accessTrial', 'accessCode', 'accessBuy', 'accessAgain', 'accessGiveUp', 'accessLeave', 'accessSubscription']);
 const EXE_NAME = /^[\p{L}\p{N} ._()+&'!-]{1,80}\.exe$/iu;
 
 /** The tools the elevated helper works with (the very same code, only with more rights). */
@@ -40,7 +43,7 @@ function helperTools({ tool }) {
  * dir: where the app keeps its files · emit(name, data): to the window · exe / args: how to start the app again for the helper
  * tool: PresentMon.exe · open(url), openFile(path), openApp(exe, args), pickExe(): from Electron
  */
-function createApp({ dir, emit = () => {}, exe = process.execPath, args = [], tool, open = () => {}, startExe = () => {}, pickExe = async () => null, iconOf = async () => null, onSettings = () => {}, onNote = () => {}, parts = {} }) {
+function createApp({ dir, emit = () => {}, exe = process.execPath, args = [], tool, open = () => {}, startExe = () => {}, pickExe = async () => null, iconOf = async () => null, onSettings = () => {}, onNote = () => {}, seal, parts = {} }) {
   const file = (n) => path.join(dir, n);
   const run = parts.run ?? sys.run;
   const ps = parts.ps ?? sys.ps;
@@ -56,6 +59,12 @@ function createApp({ dir, emit = () => {}, exe = process.execPath, args = [], to
     onSettings(settings);
     return settings;
   };
+
+  /* who may use it */
+  const access = parts.access ?? createAccess({
+    dir, seal, version: require('../../package.json').version, openUrl: (url) => open(url), onChange: (v) => emit('access', v),
+    readId: async () => (await reg.get('HKLM\\SOFTWARE\\Microsoft\\Cryptography', 'MachineGuid'))?.data ?? null,
+  });
 
   /* the computer and the games */
   let probe = readJson(file('probe.json'), null);
@@ -95,7 +104,7 @@ function createApp({ dir, emit = () => {}, exe = process.execPath, args = [], to
   /* games being played */
   const played = () => readJson(file('played.json'), {});
   const session = createSession({
-    games: () => list.filter((g) => g.exes.length), settings: () => settings, run, power, whois: (pid) => ps('whois', { pid }),
+    games: () => list.filter((g) => g.exes.length), settings: () => (access.allowed() ? settings : { ...settings, session: false }), run, power, whois: (pid) => ps('whois', { pid }),
     onChange: (s) => emit('session', s),
     onEnd: (e) => {
       const p = played();
@@ -131,7 +140,7 @@ function createApp({ dir, emit = () => {}, exe = process.execPath, args = [], to
   const api = {
     /** All that is known at once (from the last time, so the window is there immediately). */
     async start() {
-      return { version: require('../../package.json').version, facts, findings: probe ? judge(facts) : [], known: Boolean(probe), games: list.map(publicGame), catalog: { myths: catalog.myths, hidden: catalog.hiddenTweaks, games: catalog.games.map((g) => ({ id: g.id, name: g.name, color: g.color, servers: g.servers })), dns: RESOLVERS }, settings, session: session.state(), played: played(), fps: fpsTests(), hasTool: Boolean(tool && fs.existsSync(tool)), weak: weak(facts), names: NAMES, admin: await sys.isAdmin(), platform: process.platform };
+      return { version: require('../../package.json').version, facts, findings: probe ? judge(facts) : [], known: Boolean(probe), games: list.map(publicGame), catalog: { myths: catalog.myths, hidden: catalog.hiddenTweaks, games: catalog.games.map((g) => ({ id: g.id, name: g.name, color: g.color, servers: g.servers })), dns: RESOLVERS }, settings, session: session.state(), played: played(), fps: fpsTests(), hasTool: Boolean(tool && fs.existsSync(tool)), weak: weak(facts), names: NAMES, admin: await sys.isAdmin(), platform: process.platform, access: await access.view() };
     },
     async look() {
       await lookAtComputer();
@@ -301,19 +310,43 @@ function createApp({ dir, emit = () => {}, exe = process.execPath, args = [], to
       return tests;
     },
     openDir: () => open(dir, true),
+
+    /* getting in */
+    access: ({ check = false } = {}) => access.refresh({ check: check === true }),
+    async accessTrial() {
+      const v = await access.trial();
+      session.soon();
+      return v;
+    },
+    async accessCode({ code }) {
+      const v = await access.enter(code);
+      session.soon();
+      return v;
+    },
+    accessBuy: ({ plan, consent }) => access.buy({ plan, consent }),
+    accessAgain: () => access.again(),
+    accessGiveUp: () => access.giveUp(),
+    accessLeave: () => access.leave(),
+    accessSubscription: ({ action }) => access.subscription(action),
   };
+  for (const [name, fn] of Object.entries(api)) {
+    if (OPEN_ALWAYS.has(name)) continue;
+    api[name] = (input) => (access.allowed() ? fn(input ?? {}) : fail('Twój dostęp się skończył. Otwórz Start i wybierz, jak chcesz grać dalej.'));
+  }
 
   return {
     api, session, facts: () => facts, settings: () => settings, saveSettings, stopWatch, artOf: (id) => list.find((g) => g.id === id)?.art ?? null,
     begin() {
       session.start();
+      access.start().catch(() => null);
     },
     async end() {
       stopWatch();
+      access.stop();
       await session.stop();
     },
     note: onNote,
   };
 }
 
-module.exports = { createApp, helperTools, DEFAULTS };
+module.exports = { createApp, helperTools, DEFAULTS, OPEN_ALWAYS };

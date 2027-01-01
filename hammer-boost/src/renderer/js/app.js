@@ -18,6 +18,7 @@
   }
   HB.go = (name, input) => {
     if (!pages[name]) return;
+    if (!state.access?.ok) [name, input] = ['enter', {}]; // (nobody is further in than the door without access)
     if (typeof leave === 'function') leave();
     leave = null;
     page = name;
@@ -27,7 +28,7 @@
       if (b.dataset.page === name) b.setAttribute('aria-current', 'page');
       else b.removeAttribute('aria-current');
     }
-    HB.stage.show(name, name === 'start' && Boolean(state.session));
+    HB.stage.show(name === 'enter' ? 'start' : name, name === 'start' && Boolean(state.session));
     view.classList.toggle('flat', name === 'start');
     const root = el('div.page');
     clear(view, root);
@@ -35,6 +36,30 @@
     leave = pages[name](root, input) ?? null;
   };
   HB.page = () => page;
+
+  /* what the website says about the access: the door opens and shuts, and the last days stand in the title bar */
+  const pass = document.getElementById('pass');
+  function days() {
+    const a = state.access;
+    const left = a?.ok && a.left !== null && a.until !== 0 ? Math.ceil(a.left / 86_400_000) : null;
+    const soon = left !== null && (a.state === 'trial' || (left <= 5 && !['active', 'past_due'].includes(a.sub?.state)));
+    pass.hidden = !soon;
+    if (soon) clear(pass, line('bolt'), el('b', a.state === 'trial' ? (left > 1 ? `Próba: ${HB.count(left, 'dzień', 'dni', 'dni')}` : 'Próba: ostatni dzień') : left > 1 ? `Dostęp: ${HB.count(left, 'dzień', 'dni', 'dni')}` : 'Dostęp: ostatni dzień'));
+  }
+  pass.addEventListener('click', () => HB.go('enter', { more: true }));
+  setInterval(() => state.access?.left && ((state.access.left = Math.max(0, state.access.left - 60_000)), days()), 60_000);
+  HB.took = (v) => {
+    if (!v) return v;
+    const was = state.access?.ok;
+    state.access = v;
+    days();
+    bus.emit('access', v);
+    if (was && !v.ok && page !== 'enter') {
+      HB.go('enter');
+      HB.toast(v.kind === 'trial' ? 'Darmowe dni się skończyły' : 'Twój dostęp się skończył', 'Ustawienia, które włączyłeś, zostały na komputerze.');
+    }
+    return v;
+  };
 
   /* the line in the title bar: is a game running? */
   const status = document.getElementById('status');
@@ -89,6 +114,7 @@
   };
 
   HB.api.on((name, data) => {
+    if (name === 'access') return void HB.took(data);
     if (name === 'session') {
       state.session = data;
       say();
@@ -126,6 +152,7 @@
     }
     HB.motion();
     say();
+    days();
     HB.go('start');
     await HB.look().catch(HB.oops);
   })();

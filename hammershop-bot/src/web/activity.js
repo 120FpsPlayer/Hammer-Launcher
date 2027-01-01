@@ -20,6 +20,7 @@ const store = require('./store');
  * A third entry is a finer look inside the same area (a streamer is handled in the „Partnerstwa” tab, but reads as its own kind).
  */
 const AREAS = [
+  [/^(?:🚀|⚠️) Hammer Boost:/, 'boost'], // /admin → „Hammer Boost” (src/web/boostadmin.js), and what is paid there
   [/^🚀 \*\*Premiera|^🔒 Premiera|^📢 Ogłoszenie premiery/, 'premiere'],
   [/^📰/, 'news'],
   [/^🔔 (?:Lista „Powiadomienia”|Zatrzymano wysyłkę|Przycisk „Wybierz powiadomienia”)/, 'pings'],
@@ -67,6 +68,7 @@ const LOOKS = {
   shop: ['🔨', 'Sklep i młotki', 'sklep'],
   plus: ['💎', 'Hammer+', 'plus'],
   offers: ['🎁', 'Oferty i subskrypcje', 'plus'],
+  boost: ['🚀', 'Hammer Boost', 'boost'],
   announcements: ['📢', 'Ogłoszenia', 'ogloszenia'],
   messages: ['✉️', 'Wiadomości', 'wiadomosci'],
   partners: ['🤝', 'Partnerstwa', 'partnerstwa'],

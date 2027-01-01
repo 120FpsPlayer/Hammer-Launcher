@@ -55,7 +55,7 @@
       </div>
       <div class="nav-sub" role="tablist" aria-label="Pulpit" data-of="start"><button role="tab" type="button" data-tab="pulpit">Przegląd</button><button role="tab" type="button" data-tab="statystyki" data-in="pulpit">Statystyki</button></div>
       <div class="nav-sub" role="tablist" aria-label="Launcher" data-of="launcher" hidden><button role="tab" type="button" data-tab="wersje">Wersje launchera</button><button role="tab" type="button" data-tab="aktualnosci">Aktualności</button><button role="tab" type="button" data-tab="komunikat">Komunikat</button><button role="tab" type="button" data-tab="motyw" data-in="komunikat">Motyw sezonowy</button><button role="tab" type="button" data-tab="serwery">Polecane serwery</button><!--launcher--><button role="tab" type="button" data-tab="adresy" data-in="serwery">Adresy serwerów graczy</button><!--/launcher--></div>
-      <div class="nav-sub" role="tablist" aria-label="Hammer+ i płatności" data-of="plus" hidden><button role="tab" type="button" data-tab="plus">Kody Hammer+</button><button role="tab" type="button" data-tab="cennik" data-in="plus">Cennik w złotych</button><!--launcher--><button role="tab" type="button" data-tab="oferty" data-in="plus">Oferty i subskrypcje</button><!--/launcher--><!--shop--><button role="tab" type="button" data-tab="polecenia" data-in="plus">Zaproś znajomego</button><!--/shop--><button role="tab" type="button" data-tab="zamowienia">Zamówienia</button></div>
+      <div class="nav-sub" role="tablist" aria-label="Hammer+ i płatności" data-of="plus" hidden><button role="tab" type="button" data-tab="plus">Kody Hammer+</button><button role="tab" type="button" data-tab="cennik" data-in="plus">Cennik w złotych</button><!--launcher--><button role="tab" type="button" data-tab="oferty" data-in="plus">Oferty i subskrypcje</button><button role="tab" type="button" data-tab="boost">Hammer Boost</button><!--/launcher--><!--shop--><button role="tab" type="button" data-tab="polecenia" data-in="plus">Zaproś znajomego</button><!--/shop--><button role="tab" type="button" data-tab="zamowienia">Zamówienia</button></div>
       <!--launcher--><div class="nav-sub" role="tablist" aria-label="Sklep" data-of="sklep" hidden><button role="tab" type="button" data-tab="ceny" data-in="sklep">Ceny rzeczy</button><button role="tab" type="button" data-tab="sklep">Zniżki, prezent i okazja dnia</button><button role="tab" type="button" data-tab="limitowane" data-in="sklep">Edycje limitowane</button><button role="tab" type="button" data-tab="przekuwanie" data-in="sklep">Przekuwanie</button><button role="tab" type="button" data-tab="sezony">Sezony</button><button role="tab" type="button" data-tab="przedmioty">Rzeczy i kto je ma</button><button role="tab" type="button" data-tab="tytuly" data-in="przedmioty">Tytuły do zdobycia</button></div>
       <div class="nav-sub" role="tablist" aria-label="Kody" data-of="kody" hidden><button role="tab" type="button" data-tab="kody">Rabaty i twórcy</button><button role="tab" type="button" data-tab="kody-przedmioty" data-in="kody">Przedmioty na kod</button><button role="tab" type="button" data-tab="kody-prezenty" data-in="kody">Kody-prezenty</button></div>
       <div class="nav-sub" role="tablist" aria-label="Gracze" data-of="gracze" hidden><button role="tab" type="button" data-tab="gracz" data-in="przedmioty">Sprawdź gracza</button><button role="tab" type="button" data-tab="daj" data-in="przedmioty">Daj graczom</button><button role="tab" type="button" data-tab="nastart" data-in="przedmioty">Prezent na start</button><button role="tab" type="button" data-tab="mlotki" data-in="sklep">Młotki graczy</button><button role="tab" type="button" data-tab="polecenia" data-in="plus">Zaproś znajomego</button></div><!--/launcher-->
@@ -361,6 +361,50 @@
     </section>
 
     <!--launcher-->
+    <!-- 🚀 Hammer Boost: the prices, the free days, the codes the owner hands out, who bought (web/public/assets/admin-boost.js) -->
+    <section class="tab" id="tab-boost" role="tabpanel" hidden>
+      <p class="notice small" id="hb-readonly" hidden>Ceny i kody ustawia tylko właściciel. Tutaj zobaczysz, kto ma dostęp.</p>
+      <p class="notice warn small" id="hb-pay" hidden></p>
+      <div class="stats" id="hb-stats"></div>
+      <div class="grid-2">
+        <form class="card fields" id="hb-settings" novalidate>
+          <div><h2>Ceny i darmowe dni</h2><p class="muted small">To widzi każdy na ekranie wejścia do Hammer Boost. Nowa cena działa od razu. Kto ma już subskrypcję, płaci dalej tyle, ile przy zakupie.</p></div>
+          <div class="fields three">
+            <label>1 miesiąc (zł)<input type="text" inputmode="decimal" id="hb-month" maxlength="8" autocomplete="off"></label>
+            <label>Subskrypcja (zł / mies.)<input type="text" inputmode="decimal" id="hb-sub" maxlength="8" autocomplete="off"></label>
+            <label>1 rok (zł)<input type="text" inputmode="decimal" id="hb-year" maxlength="8" autocomplete="off"></label>
+          </div>
+          <label>Darmowe dni dla każdego nowego<input type="number" id="hb-trial" min="0" max="30" step="1" inputmode="numeric"><span class="hint">Raz na komputer. 0 = bez darmowej próby.</span></label>
+          <label class="check"><input type="checkbox" id="hb-on"> <b>Sprzedaż jest włączona</b></label>
+          <p class="notice bad small" id="hb-settings-error" role="alert" hidden></p>
+          <div class="row"><button class="btn primary" type="submit" id="hb-settings-save">Zapisz</button></div>
+        </form>
+        <form class="card fields" id="hb-form" novalidate>
+          <div><h2>Nowy kod dostępu</h2><p class="muted small">Dajesz kod, ktoś wpisuje go w Hammer Boost w polu „Mam kod” i ma dostęp. Dni liczą się od wpisania.</p></div>
+          <div class="fields two">
+            <label>Na ile<select id="hb-days"><option value="7">7 dni</option><option value="31" selected>1 miesiąc</option><option value="93">3 miesiące</option><option value="366">1 rok</option><option value="0">Na zawsze</option><option value="own">Inna liczba dni…</option></select></label>
+            <label id="hb-own-box" hidden>Ile dni<input type="number" id="hb-own" min="1" max="3650" step="1" value="14" inputmode="numeric"></label>
+            <label>Dla ilu osób<input type="number" id="hb-people" min="1" max="100000" step="1" value="1" inputmode="numeric"></label>
+          </div>
+          <label>Własny kod (opcjonalnie)<input type="text" class="code-input" id="hb-code" maxlength="24" placeholder="puste = wylosuję" autocomplete="off" spellcheck="false"></label>
+          <label>Można go wpisać do (opcjonalnie)<input type="datetime-local" id="hb-until" data-dt-future data-dt-quick></label>
+          <label>Notatka dla Ciebie (opcjonalnie)<input type="text" id="hb-note" maxlength="80" placeholder="np. dla Kuby z Discorda" autocomplete="off"></label>
+          <label>Ile różnych kodów naraz<input type="number" id="hb-count" min="1" max="50" step="1" value="1" inputmode="numeric"><span class="hint">Więcej niż 1: każdy kod jest inny i działa dla jednej osoby.</span></label>
+          <p class="notice bad small" id="hb-error" role="alert" hidden></p>
+          <div class="row"><button class="btn primary" type="submit" id="hb-make">Utwórz kod</button></div>
+          <div class="stack" id="hb-made" hidden></div>
+        </form>
+      </div>
+      <div class="card stack">
+        <div><h2>Twoje kody</h2><p class="muted small">Kod dla jednej osoby działa na 2 komputerach (np. PC i laptop).</p></div>
+        <div class="list" id="hb-gifts"></div>
+      </div>
+      <div class="card stack">
+        <div><h2>Kupione</h2><p class="muted small">Każdy zakup robi kod. Kupujący widzi go w aplikacji i w e-mailu – gdy go zgubi, znajdziesz go tu po numerze zamówienia z potwierdzenia.</p></div>
+        <div class="list" id="hb-bought"></div>
+      </div>
+    </section>
+
     <!-- Kody: promo / creator codes for Hammer+ on the website, items a player gets with a code in the launcher (src/web/codes.js) -->
     <section class="tab" id="tab-kody" role="tabpanel" hidden>
       <div class="grid-2 wide-left" data-view="kody">
@@ -1311,6 +1355,6 @@
 <div class="toast" id="toast" role="status" hidden></div>
 <script src="/assets/admin-dates.js"></script>
 <script src="/assets/admin.js"></script>
-<!--launcher--><script src="/assets/admin-offers.js"></script><script src="/assets/admin-media.js"></script><script src="/assets/admin-votes.js"></script><script src="/assets/admin-seasons.js"></script><script src="/assets/admin-events.js"></script><script src="/assets/admin-limited.js"></script><script src="/assets/admin-things.js"></script><!--/launcher-->
+<!--launcher--><script src="/assets/admin-offers.js"></script><script src="/assets/admin-media.js"></script><script src="/assets/admin-votes.js"></script><script src="/assets/admin-seasons.js"></script><script src="/assets/admin-events.js"></script><script src="/assets/admin-limited.js"></script><script src="/assets/admin-things.js"></script><script src="/assets/admin-boost.js"></script><!--/launcher-->
 </body>
 </html>

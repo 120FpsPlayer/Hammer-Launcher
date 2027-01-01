@@ -2073,3 +2073,6 @@ button.vote-option:hover { border-color: var(--line-3); transform: translateY(-2
   .ss-embers { display: none; }
   .ss-star, .ss-level { transition: none; }
 }
+
+/* /boost – the access code after paying in Hammer Boost */
+.boost-code { padding: 12px 18px; border: 2px dashed var(--accent, #ffa94d); border-radius: 12px; font: 800 20px/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: .06em; user-select: all; }
