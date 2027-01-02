@@ -994,7 +994,7 @@
   /**
    * How well `query` fits `text` (both through plain()): 0 = not at all. Every word of the query must be found –
    * best at the start of the text, then at the start of a word, then anywhere, last as letters in order ("optm" →
-   * "optymalizacja").
+   * "optymalizacja"). A whole word is worth more than the beginning of one: "ram" means the memory, not "ramki".
    */
   function fuzzy(query, text) {
     const words = plain(query).split(/\s+/).filter(Boolean);
@@ -1002,11 +1002,13 @@
     if (!words.length) return 1;
     let total = 0;
     for (const w of words) {
-      const at = hay.indexOf(w);
       let score = 0;
-      if (at === 0) score = 100;
-      else if (at > 0) score = /[\s\-–·:/(„"]/.test(hay[at - 1]) ? 80 : 55;
-      else {
+      for (let at = hay.indexOf(w); at >= 0; at = hay.indexOf(w, at + 1)) {
+        const begins = !at || /[\s\-–·:/(„"]/.test(hay[at - 1]);
+        const whole = begins && !/[\p{L}\p{N}]/u.test(hay[at + w.length] ?? ' ');
+        score = Math.max(score, !begins ? 55 : (at ? 80 : 100) + (whole ? 12 : 0));
+      }
+      if (!score) {
         // letters in order, the closer together the better
         let from = 0;
         let gaps = 0;

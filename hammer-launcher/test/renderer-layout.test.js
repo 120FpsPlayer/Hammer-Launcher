@@ -390,6 +390,10 @@ ui('Szukaj: Ctrl+K and the field in the title bar open it; typing finds pages wi
       await page.locator('.pal-input').fill(typed);
       await until((want) => document.querySelector('.pal-row.on .pal-txt b')?.textContent === want, found);
     }
+    // a whole word before the beginning of another one: „ram” is the memory, not „bez ramki”
+    await page.locator('.pal-input').fill('ram');
+    await until(() => /RAM$/.test(document.querySelector('.pal-row.on .pal-txt b')?.textContent ?? ''));
+    assert.ok((await rows()).some((t) => t === 'Pełny ekran bez ramki'), 'it is still there, further down');
     // ↓ ↑ walk the results, the chosen one is marked for a screen reader too
     await page.locator('.pal-input').fill('mody');
     await until(() => document.querySelectorAll('.pal-row').length > 2);
