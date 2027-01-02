@@ -188,6 +188,37 @@ screen('wszystko włączone: Graj uruchamia ostatnią grę', (d) => d.tweaks.for
   assert.deepEqual(await calls(page, 'play'), [{ id: 'fortnite' }]);
 });
 
+screen('bez żadnego boosta: GRAJ stoi obok BOOST i uruchamia grę', undefined, async (page) => {
+  assert.match(await text(page, '.dock .go'), /BOOST/);
+  await page.click('.dock .free:has-text("GRAJ")');
+  assert.deepEqual(await calls(page, 'play'), [{ id: 'fortnite' }]);
+  assert.equal((await calls(page, 'apply')).length, 0, 'nic się przy tym nie włącza');
+  for (const width of [1040, 1320]) {
+    await page.setViewportSize({ width, height: 660 });
+    const over = await page.evaluate(() => {
+      const d = document.querySelector('.dock').getBoundingClientRect();
+      const all = [...document.querySelector('.dock').children].map((x) => x.getBoundingClientRect());
+      return all.some((r, i) => r.right > d.right || (i > 0 && r.left < all[i - 1].right - 1));
+    });
+    assert.equal(over, false, `dok mieści się przy ${width} px`);
+  }
+});
+
+test('komputer jeszcze się sprawdza, a w grę można już grać', async (t) => {
+  if (!browser) return t.skip('brak Chromium');
+  const { page } = await open(browser, server.url, quick((d) => Object.assign(d, { fresh: true })));
+  await page.waitForSelector('.dock .go:has-text("Sprawdzam")');
+  await page.evaluate(() => window.fakeSay('games', [{ id: 'cs2', name: 'Counter-Strike 2', from: 'steam', canStart: true, color: '#de9b35', tips: [], servers: [] }]));
+  await page.click('.dock .free:has-text("GRAJ")');
+  assert.deepEqual(await calls(page, 'play'), [{ id: 'cs2' }]);
+  await page.close();
+  return undefined;
+});
+
+screen('gra, której nie umiemy uruchomić: bez martwego przycisku', (d) => d.games.forEach((g) => (g.canStart = false)), async (page) => {
+  assert.equal(await page.locator('.dock .free').count(), 0);
+});
+
 screen('gra działa: napis, a potem tło stoi', undefined, async (page) => {
   await page.evaluate(() => window.fakeSay('session', { id: 'cs2', name: 'Counter-Strike 2', at: Date.now(), done: [{ ok: true, text: 'Pełna moc procesora' }] }));
   assert.match(await text(page, '.say h1'), /Counter-Strike 2/);

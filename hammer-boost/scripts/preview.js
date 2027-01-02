@@ -127,6 +127,7 @@ if (require.main === module) {
     await shot('wejscie-czekam', door({ state: 'new' }), agree, 500);
     await shot('wejscie-zaplacone', { ...door({ state: 'new' }), pays: 200 }, agree, 900);
     await shot('start-proba', door({ state: 'trial', kind: 'trial', until: Date.now() + 2.4 * DAY }), null, 2000);
+    await shot('start-sprawdzam', made((d) => Object.assign(d, { fresh: true })), (p) => p.evaluate((g) => window.fakeSay('games', g), made().games), 900);
     await shot('start', made(), null, 2500);
     await shot('start-gotowe', made((d) => (ready(d), (d.findings = d.findings.filter((f) => f.id === 'xmp')))), null, 2600);
     await shot('start-gra', made((d) => (ready(d), (d.session = { id: 'fortnite', name: 'Fortnite', at: Date.now() - 2_460_000, done: [{ ok: true, text: 'Pełna moc procesora' }, { ok: false, text: 'Anti-cheat pilnuje tej gry i nie pozwala zmienić jej priorytetu. To normalne.' }, { ok: true, text: 'Zamknięto: onedrive' }] }))), null, 2600);

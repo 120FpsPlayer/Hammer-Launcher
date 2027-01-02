@@ -48,6 +48,18 @@
     return null;
   }
 
+  /** Starts a game – always, whatever is switched on or still waits. → did it start? */
+  HB.play = async (g) => {
+    try {
+      await call('play', { id: g.id });
+    } catch (err) {
+      HB.oops(err);
+      return false;
+    }
+    state.settings.last = g.id;
+    toast(`Uruchamiam: ${g.name}`, state.settings.session === false || state.settings.calm === false ? '' : 'Gdy gra się pokaże, programy w tle same jej ustąpią.');
+    return true;
+  };
   /** Can this game's graphics be set here, and has nobody done it yet? */
   HB.gfxTodo = (g) => {
     const x = g && state.gfx?.[g.id];

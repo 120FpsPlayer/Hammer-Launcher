@@ -3,7 +3,7 @@
 /* Start, laid out like „Graj” in Hammer Launcher: the waves (they race while BOOST works or a game starts), one sentence on how this
    computer stands, glass on the right – the computer and what holds it back – and the dock: the game, how much is done, the big button. */
 HB.pages.start = (root) => {
-  const { el, state, icon, line, clear, bus, call, num, time } = HB;
+  const { el, state, icon, line, clear, bus, num, time } = HB;
   root.className = 'page start';
   const say = el('section.say');
   const side = el('aside.side');
@@ -25,17 +25,7 @@ HB.pages.start = (root) => {
     }
     if (busy) setTimeout(() => ((busy = null), draw()), 1200);
   }
-  async function play() {
-    const g = favourite();
-    if (!g) return HB.go('games');
-    try {
-      await call('play', { id: g.id });
-      HB.toast(`Uruchamiam: ${g.name}`, 'Boost włączy się sam, kiedy gra się pokaże.');
-    } catch (err) {
-      HB.oops(err);
-    }
-    return undefined;
-  }
+  const play = () => HB.play(favourite());
 
   function words() {
     const todo = HB.todo().length;
@@ -44,7 +34,7 @@ HB.pages.start = (root) => {
     if (busy) return [el('span.overline', 'Start'), el('h1', 'Rozpędzam komputer'), el('p', busy.admin ? 'Windows pyta o zgodę. Kliknij „Tak” w jego oknie.' : `${busy.title}…`)];
     if (state.failed) return [el('span.overline', 'Twój komputer'), el('h1', 'Nie udało się go sprawdzić'), el('p', state.failed), el('div.acts', HB.button('.hot', 'Spróbuj ponownie', () => HB.look()))];
     if (!state.known || !state.tweaks) return [el('span.overline', 'Chwila'), el('h1', 'Sprawdzam Twój komputer'), el('p', 'Procesor, kartę, pamięć, monitor, internet i gry.')];
-    if (todo) return [el('span.overline', 'Twój komputer'), el('h1', el('em', String(todo)), ` ${HB.forms(todo, 'ustawienie czeka', 'ustawienia czekają', 'ustawień czeka')} na włączenie`), el('p', 'Najpierw zobaczysz listę, a każdą zmianę możesz cofnąć.')];
+    if (todo) return [el('span.overline', 'Twój komputer'), el('h1', el('em', String(todo)), ` ${HB.forms(todo, 'ustawienie czeka', 'ustawienia czekają', 'ustawień czeka')} na włączenie`), el('p', 'Najpierw zobaczysz listę, a każdą zmianę możesz cofnąć. Grać możesz też bez nich.')];
     const g = favourite();
     if (HB.gfxTodo(g)) return [el('span.overline', 'Został jeden krok'), el('h1', 'Grafika w ', el('em', g.name)), el('p', 'Windows jest gotowy. Teraz najwięcej FPS zyskasz w ustawieniach samej gry.'), el('div.acts', HB.button('.hot', 'Ustaw grafikę', boost))];
     return [el('span.overline', 'Twój komputer'), el('h1', 'Gotowy do gry'), el('p', 'Wszystko, co mu pomaga, jest włączone.')];
@@ -77,13 +67,17 @@ HB.pages.start = (root) => {
     const go = state.session ? el('button.btn.running.big.go', { onclick: () => HB.go('games', { id: state.session.id }) }, icon('games'), 'W grze')
       : busy || (loading && !state.failed) ? el('button.btn.hot.big.go', { disabled: true }, el('i.spin'), busy ? 'Startuję' : 'Sprawdzam')
         : left > 0 ? el('button.btn.hot.big.go', { onclick: boost }, line('bolt'), 'BOOST')
-          : g ? el('button.btn.hot.big.go', { onclick: play }, line('play'), 'GRAJ')
+          : g?.canStart ? el('button.btn.hot.big.go', { onclick: play }, line('play'), 'GRAJ')
+            : g ? el('button.btn.hot.big.go', { onclick: () => HB.go('games', { id: g.id }) }, icon('games'), 'Pokaż grę')
             : el('button.btn.hot.big.go', { onclick: () => HB.go('games') }, icon('plus'), 'Dodaj grę');
+    // Nobody has to BOOST first: while something still waits (or the computer is being looked at) the game can be started right beside it.
+    const free = g?.canStart && !state.session && (busy || left > 0 || (loading && !state.failed)) && el('button.btn.big.free', { onclick: play, disabled: Boolean(busy), title: `Uruchom ${g.name} bez włączania ustawień` }, line('play'), 'GRAJ');
     return [
       g ? el('button.pickgame', { onclick: chooser, 'aria-label': `Gra: ${g.name}. Wybierz inną` }, HB.tile(g), el('span', el('b', el('span', g.name), icon('down')), el('small', played ? `Zagrane: ${time(played.seconds)}` : 'Jeszcze bez Boosta')))
         : el('button.pickgame', { onclick: () => HB.go('games') }, el('span.tile', icon('plus')), el('span', el('b', el('span', 'Dodaj grę')), el('small', loading ? 'Szukam gier…' : 'Nie znalazłem żadnej'))),
       el('i.sep'),
       el('div.done.soft', el('div.n', el('small', 'Włączone'), el('b', String(Math.min(done, list.length)), el('i', ` / ${list.length}`))), el('div.m', el('div', el('b', busy ? busy.title ?? '' : left && !loading ? 'Ustawienia dla Ciebie' : loading ? 'Sprawdzam…' : 'Komplet'), el('span', left && !loading ? `czeka ${left}` : '')), el('span.meter', { css: { '--w': `${list.length ? Math.round((done / list.length) * 100) : 0}%` } }, el('i'))), el('button.btn.sm', { onclick: () => HB.go('tweaks'), 'aria-label': 'Wybierz ustawienia' }, icon('tweaks'))),
+      free,
       go,
     ];
   }

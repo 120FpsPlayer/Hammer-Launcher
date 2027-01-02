@@ -80,11 +80,7 @@ HB.pages.games = (root, input) => {
     clear(root, el('header.head', el('button.btn', { 'aria-label': 'Wszystkie gry', onclick: () => ((open = null), draw()) }, HB.icon('back')), el('div', el('h1', g.name), el('p', SHOPS[g.from] ?? ''))),
       el('div.one',
         el('div.cover', el('div.game', cover(g, true)),
-          g.canStart && HB.button('.hot.big', 'Graj', async () => {
-            await call('play', { id: g.id });
-            state.settings.last = g.id;
-            HB.toast(`Uruchamiam: ${g.name}`, 'Boost włączy się sam, kiedy gra się pokaże.');
-          }),
+          g.canStart && HB.button('.hot.big', 'Graj', () => HB.play(g)),
           el('button.btn.quiet', { onclick: () => HB.go('fps', { game: g.id }) }, 'Zmierz FPS w tej grze'),
           p && el('p.tag', `Zagrane z Boostem: ${time(p.seconds)}`),
           HB.button('.quiet.sm', own ? 'Usuń z listy' : 'Ukryj tę grę', async () => {

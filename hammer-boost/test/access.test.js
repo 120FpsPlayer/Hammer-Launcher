@@ -173,3 +173,22 @@ test('without access the app changes nothing – but takes everything back', asy
   ok = true;
   assert.deepEqual(app.api.closeApps({ list: ['x.exe'] }).closeApps, ['x.exe']);
 });
+
+test('the games of the last time can be started at once, before anything is looked at or switched on', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hb-games-'));
+  const [here, gone] = ['jest', 'usunieta'].map((n) => path.join(dir, n));
+  [here, gone].forEach((d) => fs.mkdirSync(d));
+  const g = (id, d) => ({ id, name: id, dir: d, exe: null, exes: [`${id}.exe`], from: 'steam', start: { url: `steam://rungameid/${id.length}` }, art: null, known: false });
+  const opened = [];
+  const said = [];
+  const app = (finder) => createApp({ dir, tool: null, open: async (u) => opened.push(u), emit: (n, v) => said.push([n, v]), parts: { run: async () => ({ code: 0, out: '' }), ps: async () => null, reg: { get: async () => null, key: async () => new Map() }, elevate: async () => [], finder, access: { allowed: () => true, view: async () => ({ ok: true }), start: async () => {}, stop() {}, refresh: async () => ({ ok: true }) } } });
+  const first = app({ find: async () => [g('woz', here), g('gra', gone)] });
+  await first.api.games();
+  await first.api.games();
+  assert.deepEqual(said.filter(([n]) => n === 'games').map(([, v]) => v.map((x) => x.id)), [['woz', 'gra']], 'told once, not at every round');
+  fs.rmdirSync(gone);
+  const next = app({ find: () => new Promise(() => {}) });
+  assert.deepEqual((await next.api.start()).games.map((x) => [x.id, x.canStart]), [['woz', true]]);
+  await next.api.play({ id: 'woz' });
+  assert.deepEqual(opened, ['steam://rungameid/3']);
+});

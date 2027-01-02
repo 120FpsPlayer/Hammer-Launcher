@@ -127,6 +127,7 @@
       state.settings.last = data.id;
       HB.toast(`${data.name}: ${time(data.seconds)}`, 'Twój zwykły plan zasilania już wrócił.', 'good');
     }
+    if (name === 'games') state.games = data;
     if (name === 'seen') {
       seen = data;
       rest();

@@ -72,17 +72,21 @@ function createApp({ dir, emit = () => {}, battery, exe = process.execPath, args
   /* the computer and the games */
   let probe = readJson(file('probe.json'), null);
   let nicList = [];
-  let list = [];
+  // The games of the last time: they can be started the moment the window opens, while the computer is still being looked at.
+  let list = [readJson(file('games.json'), [])].flat().filter((g) => g?.id && g.dir && !settings.hidden.includes(g.id) && fs.existsSync(g.dir));
   const bend = parts.bend ?? ((f) => f); // (the check on Windows says „as if there were two graphics cards”)
   let facts = bend(factsOf(probe));
   const isJava = (e) => /javaw?\.exe$/i.test(e);
   const refresh = () => (facts = bend(factsOf(probe, { gameExes: list.map((g) => g.exe).filter((e) => e && !isJava(e)), games: list, nicList })));
-  const finder = createGames({ reg, catalog: () => catalog.games, own: () => settings.own });
+  const finder = parts.finder ?? createGames({ reg, catalog: () => catalog.games, own: () => settings.own });
   const findings = () => judge(facts, { checked: settings.checked });
   let looking = null;
   const findGames = () => (looking ??= finder.find().then((l) => {
+    const before = list.map((g) => g.id).join();
     list = l.filter((g) => !settings.hidden.includes(g.id));
+    writeJson(file('games.json'), list);
     refresh();
+    if (list.map((g) => g.id).join() !== before) emit('games', list.map(publicGame)); // (the look at the computer takes longer than finding them)
     return list;
   }).finally(() => (looking = null)));
   let probing = null;
