@@ -6,8 +6,11 @@
    The evening of somebody who goes live, step by step, with real clicks: the chat is popped out first (a see-through window that stays on top, as TikTok LIVE
    Studio's is – and our program here is called like it, so the launcher has to find it among everything that runs), then the game starts in full screen with
    the whole FPS set in it. Nothing is switched on by hand: the switch of 2.1.2 was tried the day before and put back (2 January: that is what that friend had
-   done). A click on the game, over to another program and back, F11 twice. Then „Nigdy” – the ordinary full screen, for comparison –, then „Zawsze”.
-   After every step the screen is looked at: is the chat seen over the game? And the game must not hide itself when another program is clicked.
+   done). A click on the game, over to another program and back, F11 twice. Then „Nigdy” – the ordinary full screen, for comparison: it hides the chat, and
+   itself as soon as another program is clicked. „Zawsze” is picked right then, while the game is hidden: that is how it always is for somebody who leaves the
+   game to change it in the launcher. Back through the taskbar, a click on the game, another program, back.
+   After every step the screen is looked at: is the chat seen over the game? The game must not hide itself, and without a frame its window has to be one
+   pixel wider than the monitor (exactly as large, a graphics driver takes it for a real full screen – and this machine has no driver to show that).
 
    Windows only; MC=1.21.4 SET=turbo|plain SHOTS=<folder for the pictures> node check-live.js */
 
@@ -48,6 +51,7 @@ class Live {
   [DllImport("user32.dll")] static extern void keybd_event(byte key, byte scan, uint what, UIntPtr more);
   [DllImport("user32.dll")] static extern void mouse_event(uint what, uint x, uint y, uint data, UIntPtr more);
   [DllImport("user32.dll")] static extern bool PostMessage(IntPtr w, uint m, IntPtr a, IntPtr b);
+  [DllImport("user32.dll")] static extern bool ShowWindowAsync(IntPtr w, int how);
   [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
   static Form chat, other; static int pid; static string shots;
   static IntPtr Game() { try { return pid == 0 ? IntPtr.Zero : System.Diagnostics.Process.GetProcessById(pid).MainWindowHandle; } catch { return IntPtr.Zero; } }
@@ -78,6 +82,8 @@ class Live {
       // (on one monitor the other program lies under the game: brought up as Alt+Tab does it – with a key of ours held, Windows lets us)
       case "other": other.Show(); other.WindowState = FormWindowState.Normal; keybd_event(0x12, 0, 0, UIntPtr.Zero); SetForegroundWindow(other.Handle); keybd_event(0x12, 0, 2, UIntPtr.Zero); Thread.Sleep(300); Click(other.Left + 250, other.Top + 300, false); return "{}";
       case "game": { var s = Screen.PrimaryScreen.Bounds; Click(s.Width / 2, 8, true); return "{}"; }
+      // (its button on the taskbar: a hidden game comes back)
+      case "bar": { var w = Game(); if (IsIconic(w)) ShowWindowAsync(w, 9); Thread.Sleep(300); keybd_event(0x12, 0, 0, UIntPtr.Zero); SetForegroundWindow(w); keybd_event(0x12, 0, 2, UIntPtr.Zero); return "{}"; }
       case "f11": { var w = Game(); PostMessage(w, 0x100, (IntPtr) 0x7A, (IntPtr) 0x00570001); Thread.Sleep(120); PostMessage(w, 0x101, (IntPtr) 0x7A, unchecked((IntPtr) (int) 0xC0570001)); return "{}"; }
       case "shot": return Shot(a[1]);
       default: return "{\"failed\":\"" + a[0] + "\"}";
@@ -147,8 +153,10 @@ const services = createServices({
     const front = /inny-program$/.test(name) ? 'other' : 'game';
     for (const w of what) (await ask(w), await sleep(w === 'f11' ? 3500 : 1800));
     const s = await ask(`shot ${MC}-${String(steps.length + 1)}-${name}`);
-    steps.push({ name, must, front_ok: s.front === front, ...s });
-    console.log(`${s.chat ? 'seen    ' : 'NOT SEEN'} ${name}${s.game?.hidden ? ' (the game hid itself)' : ''}${s.front === front ? '' : ` (THE TEST did not get there: in front is ${s.front})`}: ${JSON.stringify(s)}`);
+    const [wide, high] = s.screen ?? [];
+    const place = must !== 'bare' || JSON.stringify(s.game?.box) === JSON.stringify([0, 0, wide + 1, high]);
+    steps.push({ name, good: !must || Boolean(s.chat && s.front === front && !s.game?.hidden && place), ...s });
+    console.log(`${s.chat ? 'seen    ' : 'NOT SEEN'} ${name}${s.game?.hidden ? ' (the game hid itself)' : ''}${place ? '' : ' (WRONG PLACE OR SIZE)'}${s.front === front ? '' : ` (THE TEST did not get there: in front is ${s.front})`}: ${JSON.stringify(s)}`);
   };
   const pick = async (borderless) => (services.settings.set({ borderless }), await sleep(6000)); // in the launcher, while the game runs
 
@@ -157,28 +165,29 @@ const services = createServices({
   await sleep(5000);
   await ask(`pid ${child.pid}`);
   // „Tylko na live”, nothing picked by hand
-  await step('live-samo', true);
-  await step('klik-w-gre', true, 'game');
-  await step('inny-program', true, 'other');
-  await step('powrot-do-gry', true, 'game');
-  await step('f11-okno', true, 'f11');
-  await step('f11-pelny-ekran', true, 'f11', 'game');
-  await step('czat-odpiety-jeszcze-raz', true, 'pop', 'game');
+  await step('live-samo', 'bare');
+  await step('klik-w-gre', 'bare', 'game');
+  await step('inny-program', 'bare', 'other');
+  await step('powrot-do-gry', 'bare', 'game');
+  await step('f11-okno', 'window', 'f11');
+  await step('f11-pelny-ekran', 'bare', 'f11', 'game');
+  await step('czat-odpiety-jeszcze-raz', 'bare', 'pop', 'game');
   // „Nigdy”: the ordinary full screen – what it looked like to that friend
   await pick({ on: false, never: true });
-  await step('nigdy', false, 'game');
-  await step('nigdy-inny-program', false, 'other');
-  // „Zawsze”
+  await step('nigdy', null, 'game');
+  await step('nigdy-inny-program', null, 'other');
+  // „Zawsze”, picked in the launcher – the game has hidden itself
   await pick({ on: true });
-  await step('zawsze', true, 'game');
-  await step('zawsze-inny-program', true, 'other');
-  await step('zawsze-powrot', true, 'game');
+  await step('zawsze-z-paska', 'bare', 'bar');
+  await step('zawsze-klik', 'bare', 'game');
+  await step('zawsze-inny-program', 'bare', 'other');
+  await step('zawsze-powrot', 'bare', 'game');
   helper.stdin.end();
   child.kill('SIGKILL');
-  const bad = steps.filter((s) => s.must && (!s.chat || !s.front_ok || s.game?.hidden));
+  const bad = steps.filter((s) => !s.good);
   if (!ready) console.log(lines.slice(-60).join('\n'));
   console.log(lines.filter((l) => /\[Hammer|hammerclient|okn[oa] gry|bez ramki/i.test(l)).slice(-25).join('\n'));
-  const text = `${ready && !bad.length ? '✅' : '❌'} ${MC} ${SET}: ${ready ? (bad.length ? `the chat is not seen after: ${bad.map((s) => s.name).join(', ')}` : 'the chat is seen over the game after every step') : 'the menu did not open'}`;
+  const text = `${ready && !bad.length ? '✅' : '❌'} ${MC} ${SET}: ${ready ? (bad.length ? `wrong after: ${bad.map((s) => s.name).join(', ')}` : 'the chat is seen over the game after every step') : 'the menu did not open'}`;
   console.log(text);
   if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${text}\n\n\`\`\`\n${steps.map((s) => JSON.stringify(s)).join('\n')}\n\`\`\`\n`);
   process.exit(ready && !bad.length ? 0 : 1);
