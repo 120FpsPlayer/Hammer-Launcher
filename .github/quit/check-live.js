@@ -4,8 +4,10 @@
    na dc, to mi się [czat] usuwa z MC … tak, próbowałem [pełnego ekranu bez ramki], no nie działa”.
 
    The evening of somebody who goes live, step by step, with real clicks: the chat is popped out first (a see-through window that stays on top, as TikTok LIVE
-   Studio's is), then the game starts in an ordinary full screen with the whole FPS set in it; „Pełny ekran bez ramki” is switched on in the launcher while
-   the game runs; a click on the game, over to another program and back, F11 twice. After every step the screen is looked at: is the chat seen over the game?
+   Studio's is – and our program here is called like it, so the launcher has to find it among everything that runs), then the game starts in full screen with
+   the whole FPS set in it. Nothing is switched on by hand: the switch of 2.1.2 was tried the day before and put back (2 January: that is what that friend had
+   done). A click on the game, over to another program and back, F11 twice. Then „Nigdy” – the ordinary full screen, for comparison –, then „Zawsze”.
+   After every step the screen is looked at: is the chat seen over the game? And the game must not hide itself when another program is clicked.
 
    Windows only; MC=1.21.4 SET=turbo|plain SHOTS=<folder for the pictures> node check-live.js */
 
@@ -17,6 +19,7 @@ const path = require('node:path');
 const L = path.join(__dirname, '..', '..', 'hammer-launcher');
 const { createServices } = require(path.join(L, 'src/main/services'));
 const { loadConfig } = require(path.join(L, 'src/main/config'));
+const { onAir } = require(path.join(L, 'src/main/onair'));
 const { launch } = require(path.join(L, 'node_modules/@xmcl/core'));
 
 const MC = process.env.MC || '1.21.4';
@@ -98,7 +101,9 @@ const services = createServices({
   root,
   config: { ...loadConfig(path.join(L, 'launcher.config.json')), server: { address: '' } },
   accounts: { launchAuth: async () => ({ id: '0123456789abcdef0123456789abcdef', name: 'HammerGracz', accessToken: '0' }) },
+  onAir: () => onAir(),
   emit: (ch, p) => {
+    if (ch === 'toast') console.log(`   the launcher says: ${p.text}`);
     if (ch !== 'game:log') return;
     lines.push(p.line);
     if (/Menu główne Hammer otwarte/.test(p.line)) ready = true;
@@ -113,7 +118,7 @@ const services = createServices({
 
 (async () => {
   const src = path.join(root, 'live.cs');
-  const exe = path.join(root, 'live.exe');
+  const exe = path.join(root, 'TikTok LIVE Studio.exe');
   fs.mkdirSync(SHOTS, { recursive: true });
   fs.writeFileSync(src, SOURCE);
   const csc = path.join(process.env.WINDIR, 'Microsoft.NET', 'Framework64', 'v4.0.30319', 'csc.exe');
@@ -121,6 +126,11 @@ const services = createServices({
   if (!fs.existsSync(exe)) throw new Error(made.stdout);
   services.settings.set({ gpuPreference: false, processPriority: 'normal', memoryMb: 2560, concurrentDownloads: 24, resolution: { width: 1280, height: 720, fullscreen: true } });
   const inst = services.instances.create({ name: 'Live', mcVersion: MC, loader: 'fabric', optimized: false, hammerClient: true });
+  // the switch of 2.1.2, tried yesterday and put back – in the launcher and in the game
+  const yesterday = Date.now() - 86_400_000;
+  services.settings.set({ borderless: { at: yesterday, on: false } });
+  fs.mkdirSync(path.join(inst.dir, 'config'), { recursive: true });
+  fs.writeFileSync(path.join(inst.dir, 'config', 'hammerclient.json'), JSON.stringify({ borderless: false, borderlessAt: yesterday }));
   if (SET === 'turbo') await services.boost(inst.id, { weak: true }).catch((e) => console.log(' ! the set:', e.message));
 
   // the chat is popped out before the game starts
@@ -134,30 +144,38 @@ const services = createServices({
   const ask = (line) => Promise.race([new Promise((r) => (waiting.push(r), helper.stdin.write(`${line}\n`))), sleep(20_000).then(() => ({ failed: 'no answer' }))]);
   const steps = [];
   const step = async (name, must, ...what) => {
-    const front = name === 'inny-program' ? 'other' : 'game';
+    const front = /inny-program$/.test(name) ? 'other' : 'game';
     for (const w of what) (await ask(w), await sleep(w === 'f11' ? 3500 : 1800));
     const s = await ask(`shot ${MC}-${String(steps.length + 1)}-${name}`);
     steps.push({ name, must, front_ok: s.front === front, ...s });
-    console.log(`${s.chat ? 'seen    ' : 'NOT SEEN'} ${name}${s.front === front ? '' : ` (THE TEST did not get there: in front is ${s.front})`}: ${JSON.stringify(s)}`);
+    console.log(`${s.chat ? 'seen    ' : 'NOT SEEN'} ${name}${s.game?.hidden ? ' (the game hid itself)' : ''}${s.front === front ? '' : ` (THE TEST did not get there: in front is ${s.front})`}: ${JSON.stringify(s)}`);
   };
+  const pick = async (borderless) => (services.settings.set({ borderless }), await sleep(6000)); // in the launcher, while the game runs
 
   await services.launch(inst.id, {});
   for (let i = 0; i < 900 && !ready && child.exitCode === null; i += 1) await sleep(300);
   await sleep(5000);
   await ask(`pid ${child.pid}`);
-  await step('zwykly-pelny-ekran', false, 'game');
-  services.settings.set({ borderless: { on: true } }); // the switch in the launcher, while the game runs
-  await sleep(6000);
-  await step('wlaczone-bez-ramki', true);
+  // „Tylko na live”, nothing picked by hand
+  await step('live-samo', true);
   await step('klik-w-gre', true, 'game');
   await step('inny-program', true, 'other');
   await step('powrot-do-gry', true, 'game');
   await step('f11-okno', true, 'f11');
   await step('f11-pelny-ekran', true, 'f11', 'game');
   await step('czat-odpiety-jeszcze-raz', true, 'pop', 'game');
+  // „Nigdy”: the ordinary full screen – what it looked like to that friend
+  await pick({ on: false, never: true });
+  await step('nigdy', false, 'game');
+  await step('nigdy-inny-program', false, 'other');
+  // „Zawsze”
+  await pick({ on: true });
+  await step('zawsze', true, 'game');
+  await step('zawsze-inny-program', true, 'other');
+  await step('zawsze-powrot', true, 'game');
   helper.stdin.end();
   child.kill('SIGKILL');
-  const bad = steps.filter((s) => s.must && (!s.chat || !s.front_ok));
+  const bad = steps.filter((s) => s.must && (!s.chat || !s.front_ok || s.game?.hidden));
   if (!ready) console.log(lines.slice(-60).join('\n'));
   console.log(lines.filter((l) => /\[Hammer|hammerclient|okn[oa] gry|bez ramki/i.test(l)).slice(-25).join('\n'));
   const text = `${ready && !bad.length ? '✅' : '❌'} ${MC} ${SET}: ${ready ? (bad.length ? `the chat is not seen after: ${bad.map((s) => s.name).join(', ')}` : 'the chat is seen over the game after every step') : 'the menu did not open'}`;
