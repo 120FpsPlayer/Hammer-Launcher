@@ -430,6 +430,7 @@ public final class FabricPlatform implements Platform, Game {
         }
         OwnScreens.tick();
         firstFrame();
+        if (++looks % 5 == 0) settle();
         windowNote();
         if (!ok()) return;
         ticks++;
@@ -2516,6 +2517,15 @@ public final class FabricPlatform implements Platform, Game {
         //#else
         BorderlessWindow window = (BorderlessWindow) (Object) mc.getWindow();
         if (window.hammer$bare() != BorderlessWindow.wanted()) window.hammer$again();
+        //#endif
+    }
+
+    private static int looks;
+
+    /** Four times a second: a window without a frame stands where it should ({@link BorderlessWindow#hammer$settle}; newer games see to it themselves). */
+    private static void settle() {
+        //#if MC < 26.3
+        if (mc().getWindow() != null) ((BorderlessWindow) (Object) mc().getWindow()).hammer$settle();
         //#endif
     }
 
