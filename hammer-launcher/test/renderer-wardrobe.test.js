@@ -579,7 +579,20 @@ ui('Szafa → Efekty: every effect with its tiles and options, picked, set, swit
     assert.equal(await page.locator('.wd-tile.fxt.on[data-effect="killfx:none"]').count(), 1);
     assert.equal(await page.locator('.fxo').count(), 0, 'nothing to set while it is off');
     // every picture is there and moves (a transform by whole frames)
-    assert.deepEqual(await page.evaluate(() => Promise.all([...document.querySelectorAll('.fxp>i')].map((e) => new Promise((r) => { const i = new Image(); i.onload = () => r(i.naturalWidth === i.naturalHeight * Number(e.parentElement.style.getPropertyValue('--frames')) && getComputedStyle(e).animationName === 'fxp-play'); i.onerror = () => r(false); i.src = getComputedStyle(e).backgroundImage.slice(5, -2); }))).then((all) => all.every(Boolean))), true);
+    // (what the page says of them is read at one go: it may draw itself anew while the pictures still load)
+    const strips = await page.evaluate(() => {
+      const said = [...document.querySelectorAll('.fxp>i')].map((e) => [getComputedStyle(e).backgroundImage.slice(5, -2), Number(e.parentElement.style.getPropertyValue('--frames')), getComputedStyle(e).animationName]);
+      const measured = ([src, frames, moves]) =>
+        new Promise((done) => {
+          const i = new Image();
+          i.onload = () => done(i.naturalWidth === i.naturalHeight * frames && moves === 'fxp-play' ? 'ok' : `${src}: ${i.naturalWidth}×${i.naturalHeight}, ${frames} frames, ${moves}`);
+          i.onerror = () => done(`${src}: no picture`);
+          i.src = src;
+        });
+      return Promise.all(said.map(measured));
+    });
+    assert.ok(strips.length >= 9, `${strips.length} moving pictures`);
+    assert.deepEqual(strips.filter((s) => s !== 'ok'), []);
     await page.locator('[data-effect="kill_cards"]').click();
     await page.locator('.wd-tile.fxt.on[data-effect="kill_cards"]').waitFor();
     assert.deepEqual((({ on, set }) => ({ on, set }))(await picked('killfx')), { on: true, set: { kill_style: 'kill_cards' } });
