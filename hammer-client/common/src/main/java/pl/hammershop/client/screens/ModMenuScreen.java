@@ -954,8 +954,13 @@ public class ModMenuScreen extends UiScreen {
         }
         if (pl.hammershop.client.core.WindowFrame.offered()) {
             y = section(d, Hammer.t("settings.window"), x, y);
-            y = toggleRow(ui, "borderless", Hammer.t("settings.borderless"), pl.hammershop.client.core.WindowFrame.shown(), x, y, w, rowH, pl.hammershop.client.core.WindowFrame::pick);
-            for (String line : d.wrap(Hammer.t("settings.borderless.sub"), w - 8, 8, Font.MEDIUM, 3)) {
+            row(ui, Hammer.t("settings.borderless"), x, y, w, rowH - 4);
+            pl.hammershop.client.core.WindowFrame.Mode[] modes = pl.hammershop.client.core.WindowFrame.Mode.values();
+            int mode = pl.hammershop.client.core.WindowFrame.mode().ordinal(), cw = 130;
+            int next = ui.choice("cs.borderless", pl.hammershop.client.core.WindowFrame.labels(), mode, x + w - 8 - cw, y + (rowH - 4 - 20) / 2f, cw, 20);
+            if (next != mode) pl.hammershop.client.core.WindowFrame.pick(modes[next]);
+            y += rowH;
+            for (String line : d.wrap(Hammer.t("settings.borderless.sub"), w - 8, 8, Font.MEDIUM, 4)) {
                 d.text(line, x + 4, y, 8, Theme.MUTED, Font.MEDIUM);
                 y += 11;
             }

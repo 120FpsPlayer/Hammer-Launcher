@@ -553,10 +553,12 @@
 
     const menus = gameMenus();
     // (switched on, the second one brings the first along – and both follow a change made in the game)
-    const [full, bare] = [HS.toggle(res.fullscreen), HS.toggle(s().borderless?.on)];
+    const frameOf = (b) => (b?.on ? 'always' : b?.never ? 'never' : 'live'); // (the same three as in src/main/gamewindow.js)
+    const full = HS.toggle(res.fullscreen);
+    const bare = HS.select([{ value: 'live', label: 'Tylko na live (samo)' }, { value: 'always', label: 'Zawsze' }, { value: 'never', label: 'Nigdy' }], frameOf(s().borderless));
     const drawWindow = () => {
       full.querySelector('input').checked = Boolean(s().resolution?.fullscreen);
-      bare.querySelector('input').checked = Boolean(s().borderless?.on);
+      bare.value = frameOf(s().borderless);
     };
     const clips = HS.clipsUi.card(row);
     const gameCard = h(
@@ -565,7 +567,7 @@
       menus.el,
       row('Rozdzielczość okna', 'Rozmiar okna gry przy starcie.', h('div.row', w, h('span.dim', '×'), hh)),
       row('Pełny ekran', 'Uruchamiaj grę od razu na pełnym ekranie.', HS.saved(full, (v) => set({ resolution: { ...s().resolution, fullscreen: v } }))),
-      row('Pełny ekran bez ramki', 'Gra dalej zajmuje cały ekran, ale okienka „zawsze na wierzchu” – na przykład czat z live’a – zostają nad nią, a Alt+Tab działa od razu. Działa z Hammer Client, to samo zmienisz w grze. Gdy włączysz TikTok LIVE Studio albo OBS, launcher zrobi to sam – dopóki niczego tu nie wybierzesz. Czatu dalej nie widać? Odepnij go w programie do live’a jeszcze raz.', HS.saved(bare, (v) => set({ borderless: { on: v }, ...(v && { resolution: { ...s().resolution, fullscreen: true } }) }))),
+      row('Pełny ekran bez ramki', 'Gra dalej zajmuje cały ekran, ale okienka „zawsze na wierzchu” – na przykład czat z live’a – zostają nad nią, a gra nie chowa się, gdy klikniesz Discorda. „Tylko na live” włącza się samo, gdy działa TikTok LIVE Studio, OBS albo podobny program. Działa z Hammer Client, to samo zmienisz w grze. Czatu dalej nie widać? Odepnij go w programie do live’a jeszcze raz.', HS.saved(bare, (v) => set({ borderless: { on: v === 'always', never: v === 'never' }, ...(v === 'always' && { resolution: { ...s().resolution, fullscreen: true } }) }))),
       row('Po uruchomieniu gry', 'Ukryty launcher czeka w zasobniku obok zegara i wraca po wyjściu z gry.', HS.saved(HS.select([{ value: 'hide', label: 'Ukryj do zasobnika' }, { value: 'minimize', label: 'Zminimalizuj' }, { value: 'keep', label: 'Zostaw otwarty' }], s().afterLaunch), (v) => set({ afterLaunch: v }))),
       row('Zamknij launcher po wyjściu z gry', 'Gdy wyjdziesz z gry, launcher zamknie się sam – nie zostanie w tle.', HS.saved(HS.toggle(s().closeOnExit), (v) => set({ closeOnExit: v }))),
       row('Wersje snapshot', 'Pokazuj testowe wersje Minecrafta przy tworzeniu instancji.', HS.saved(HS.toggle(s().showSnapshots), (v) => set({ showSnapshots: v }))),

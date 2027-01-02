@@ -552,14 +552,14 @@ public interface Platform {
         return false;
     }
 
-    /** Full screen has no frame ({@link pl.hammershop.client.core.WindowFrame}) – where the game has an option for it: what that says. */
-    default boolean borderless() {
-        return pl.hammershop.client.core.WindowFrame.on();
+    /** A newer game has full screen without a frame itself: what its own option says. Null: this game has none, and ours makes it ({@link pl.hammershop.client.core.WindowFrame}). */
+    default Boolean ownBorderless() {
+        return null;
     }
 
     /**
-     * „Pełny ekran bez ramki” was switched: a game that fills the screen changes at once, and switched on it fills the screen. `byHand`: here, by
-     * the player (not by the launcher).
+     * „Pełny ekran bez ramki” is to be so from now on: a game that fills the screen changes at once, and picked as „Zawsze” it fills the screen. `byHand`:
+     * picked here, by the player (not by the launcher).
      */
     default void borderless(boolean on, boolean byHand) {
     }

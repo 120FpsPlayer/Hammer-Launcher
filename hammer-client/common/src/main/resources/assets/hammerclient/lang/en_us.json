@@ -3102,6 +3102,9 @@
   "hammerclient.setting.moves.jump": "Jump animation (one for everybody)",
   "hammerclient.settings.window": "Game window",
   "hammerclient.settings.borderless": "Borderless full screen",
-  "hammerclient.settings.borderless.sub": "The game still fills the screen, but windows that stay on top – a live chat, for example – are seen over it. F11 turns full screen on and off.",
+  "hammerclient.settings.borderless.sub": "The game still fills the screen, but windows that stay on top – a live chat, for example – are seen over it, and the game does not hide when you click something else. “Only when live”: by itself while TikTok LIVE Studio or OBS runs. F11 turns full screen on and off.",
+  "hammerclient.settings.borderless.live": "Only when live",
+  "hammerclient.settings.borderless.always": "Always",
+  "hammerclient.settings.borderless.never": "Never",
   "hammerclient.benchmark.behind": "FPS test is waiting – click the game's window (behind others it slows down by itself)"
 }

@@ -610,7 +610,7 @@ public final class LegacyPlatform implements Platform, Game {
     public void borderless(boolean on, boolean byHand) {
         MinecraftClient mc = MinecraftClient.getInstance();
         if (!mc.isFullscreen()) {
-            if (on) mc.toggleFullscreen();
+            if (on && Hammer.config().borderless) mc.toggleFullscreen(); // („Zawsze” fills the screen; going live never makes a full screen out of a window)
         } else if (LegacyWindow.bare() != LegacyWindow.wanted()) {
             try {
                 LegacyWindow.fullscreen(true);

@@ -767,19 +767,27 @@ ui('Ustawienia keeps every setting under the name it is stored by: the switches 
     const saved = await until(() => window.__saved.length >= 4 && window.__saved);
     // (the keys of the version before the categories: „Pełny ekran” lives inside `resolution`)
     assert.deepEqual([...new Set(saved)].sort(), ['closeOnExit', 'modUpdateCheck', 'resolution', 'uiSounds']);
-    // „Pełny ekran bez ramki” brings „Pełny ekran” along; off again it leaves that one as it is
-    const both = () => page.evaluate(() => ['Pełny ekran', 'Pełny ekran bez ramki'].map((t) => [...document.querySelectorAll('.set-row')].find((r) => r.querySelector('b')?.textContent === t).querySelector('input').checked));
+    // „Pełny ekran bez ramki”: three choices; „Zawsze” brings „Pełny ekran” along, the others leave that one as it is
+    const both = () =>
+      page.evaluate(() => {
+        const at = (t) => [...document.querySelectorAll('.set-row')].find((r) => r.querySelector('b')?.textContent === t);
+        return [at('Pełny ekran').querySelector('input').checked, at('Pełny ekran bez ramki').querySelector('select').value];
+      });
+    const frame = (v) => page.locator('.settings > .card:not([hidden]) .set-row').filter({ has: page.getByText('Pełny ekran bez ramki', { exact: true }) }).locator('select').selectOption(v);
     await flip('Gra', 'Pełny ekran');
     await until(() => window.__saved.length >= 5);
-    assert.deepEqual(await both(), [false, false]);
-    await flip('Gra', 'Pełny ekran bez ramki');
-    await until(() => window.__saved.includes('borderless'));
+    assert.deepEqual(await both(), [false, 'live']);
+    await frame('always');
+    await until(async () => (await window.hs.settings.get()).borderless?.on === true);
     await until(() => [...document.querySelectorAll('.set-row')].find((r) => r.querySelector('b')?.textContent === 'Pełny ekran').querySelector('input').checked);
-    assert.deepEqual(await both(), [true, true]);
+    assert.deepEqual(await both(), [true, 'always']);
     if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/bez-ramki.png` });
-    await flip('Gra', 'Pełny ekran bez ramki');
-    await until(async () => (await window.hs.settings.get()).borderless?.on === false);
-    assert.deepEqual(await both(), [true, false]);
+    await frame('never');
+    await until(async () => (await window.hs.settings.get()).borderless?.never === true);
+    assert.deepEqual(await both(), [true, 'never']);
+    await frame('live');
+    await until(async () => ((b) => b?.on === false && !b.never)((await window.hs.settings.get()).borderless));
+    assert.deepEqual(await both(), [true, 'live']);
   });
 });
 

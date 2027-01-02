@@ -106,7 +106,7 @@ test('the site: what a new launcher brings is on the pages once that launcher is
   const html = (id) => pages.render(pages.PAGES.find((p) => p.id === id), 'https://example.test');
   publish('2.1.2');
   const before = [html('pomoc'), html('funkcje')];
-  assert.doesNotMatch(before[0], /id="dostroj"|id="straznik-fps"|launcher włącza to sam/);
+  assert.doesNotMatch(before[0], /id="dostroj"|id="straznik-fps"|zostaw „Tylko na live”/);
   assert.match(before[0], /id="bez-ramki"[\s\S]*id="fps-na-live"/, 'the rest of an answer stands');
   assert.doesNotMatch(before[1], /Strażnik FPS/);
   const hats = (page) => Number(page.match(/<b>(\d+)<\/b><span>czapek/)[1]);
@@ -115,7 +115,7 @@ test('the site: what a new launcher brings is on the pages once that launcher is
   publish('3.0.1');
   const after = [html('pomoc'), html('funkcje')];
   assert.match(after[0], /id="dostroj"[\s\S]*id="straznik-fps"/);
-  assert.match(after[0], /launcher włącza to sam/);
+  assert.match(after[0], /zostaw „Tylko na live”/);
   assert.match(after[1], /Strażnik FPS/);
   assert.equal(hats(after[1]), sold.length);
   for (const page of [...before, ...after]) assert.doesNotMatch(page, /<!--\/?since/, 'no marker is left');

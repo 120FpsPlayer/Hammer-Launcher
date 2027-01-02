@@ -118,7 +118,7 @@ const DEFAULT_SETTINGS = Object.freeze({
   cosmeticHorse: '', // … and on the horse one rides
   // ── end of the wardrobe ──
   gameLookAt: {}, // { sword: ms, … } – up to which pick of an item skin made in the game (Kuźnia stylów) the launcher knows (gamelook.js)
-  borderless: null, // „Pełny ekran bez ramki”: { at, on } – the same switch as in the game's panel (gamewindow.js)
+  borderless: null, // „Pełny ekran bez ramki”: { at, on, never } – the same choice as in the game's panel; null = only while the player goes live (gamewindow.js)
   gameMenus: null, // „Menu w grze”: { at, style: 'hammer' | 'classic' | 'own' } – the look of the game's menus, the same in its panel (gamemenus.js); null = never picked
   gameEffects: {}, // Efekty (Hammer Client 3.0.3): { killfx: { at, on, set }, … } – what one sees on one's own screen, the same in the game's panel (gameeffects.js)
   cloudAuto: false, // cloud copy: fetch at start, send after each game session

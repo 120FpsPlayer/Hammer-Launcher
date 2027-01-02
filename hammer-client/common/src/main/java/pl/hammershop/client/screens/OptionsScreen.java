@@ -6,6 +6,7 @@ import pl.hammershop.client.api.Platform.GameOption;
 import pl.hammershop.client.api.Platform.GameScreen;
 import pl.hammershop.client.core.Config;
 import pl.hammershop.client.core.ServerText;
+import pl.hammershop.client.core.WindowFrame;
 import pl.hammershop.client.ui.Aura;
 import pl.hammershop.client.ui.Draw;
 import pl.hammershop.client.ui.Font;
@@ -21,6 +22,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import java.util.function.IntConsumer;
+import java.util.function.IntSupplier;
 
 /**
  * „Ustawienia gry” – the Hammer screen for the game's own options: categories on the left, the options of one as
@@ -85,10 +88,10 @@ public class OptionsScreen extends UiScreen {
 
     /** What a row of the page is. */
     private enum Kind {
-        HEAD, OPTION, LINK, FLAG
+        HEAD, OPTION, LINK, FLAG, PICK
     }
 
-    /** One thing on the page: a heading, a game option, a card that opens a screen, or a Hammer switch. */
+    /** One thing on the page: a heading, a game option, a card that opens a screen, a Hammer switch or one with several choices. */
     private static final class Item {
         final Kind kind;
         final String id;
@@ -99,6 +102,9 @@ public class OptionsScreen extends UiScreen {
         Runnable action;
         BooleanSupplier get;
         Consumer<Boolean> set;
+        String[] choices;
+        IntSupplier picked;
+        IntConsumer pick;
 
         Item(Kind kind, String id) {
             this.kind = kind;
@@ -197,8 +203,8 @@ public class OptionsScreen extends UiScreen {
                 GameOption o = all.get(key);
                 if (o != null) rows.add(option(o));
                 // (newer games have this option themselves: „exclusiveFullscreen”)
-                if (key.equals("fullscreen") && !all.containsKey("exclusiveFullscreen") && pl.hammershop.client.core.WindowFrame.offered())
-                    rows.add(flag("borderless", pl.hammershop.client.core.WindowFrame::shown, pl.hammershop.client.core.WindowFrame::pick));
+                if (key.equals("fullscreen") && !all.containsKey("exclusiveFullscreen") && WindowFrame.offered())
+                    rows.add(pick("borderless", WindowFrame.labels(), () -> WindowFrame.mode().ordinal(), i -> WindowFrame.pick(WindowFrame.Mode.values()[i])));
             }
             section(s.title(), rows, out);
         }
@@ -246,6 +252,15 @@ public class OptionsScreen extends UiScreen {
         i.label = Hammer.t("settings." + key);
         i.get = get;
         i.set = set;
+        return i;
+    }
+
+    private static Item pick(String key, String[] choices, IntSupplier picked, IntConsumer pick) {
+        Item i = new Item(Kind.PICK, "hammer." + key);
+        i.label = Hammer.t("settings." + key);
+        i.choices = choices;
+        i.picked = picked;
+        i.pick = pick;
         return i;
     }
 
@@ -304,7 +319,7 @@ public class OptionsScreen extends UiScreen {
         List<Item> page = new ArrayList<>();
         page(c, all, page);
         int n = 0;
-        for (Item i : page) if (i.kind == Kind.OPTION || i.kind == Kind.FLAG) n++;
+        for (Item i : page) if (i.kind == Kind.OPTION || i.kind == Kind.FLAG || i.kind == Kind.PICK) n++;
         return n;
     }
 
@@ -429,7 +444,7 @@ public class OptionsScreen extends UiScreen {
         Kind run = null;
         for (int i = 0; i < items.size(); i++) {
             Item it = items.get(i);
-            Kind grid = it.kind == Kind.FLAG ? Kind.OPTION : it.kind;
+            Kind grid = it.kind == Kind.FLAG || it.kind == Kind.PICK ? Kind.OPTION : it.kind;
             if (grid != run && col > 0) { // a half-filled line of another kind ends
                 cy += (run == Kind.LINK ? linkH : rowH) + gap;
                 col = 0;
@@ -465,6 +480,7 @@ public class OptionsScreen extends UiScreen {
                 case HEAD -> head(ui, it, xs[i], iy, ws[i]);
                 case LINK -> link(ui, it, xs[i], iy, ws[i], linkH);
                 case FLAG -> flag(ui, it, xs[i], iy, ws[i], rowH);
+                case PICK -> pick(ui, it, xs[i], iy, ws[i], rowH);
                 case OPTION -> option(ui, it.option, xs[i], iy, ws[i], rowH);
             }
             if (left) break; // a card opened another screen: this frame is over
@@ -523,6 +539,16 @@ public class OptionsScreen extends UiScreen {
             it.set.accept(next);
             Hammer.config().markDirty();
         }
+    }
+
+    private void pick(Ui ui, Item it, float x, float y, float w, float h) {
+        Draw d = ui.d;
+        String id = "gameopts." + it.id;
+        plate(ui, id + ".row", x, y, w, h, ui.hover(x, y, w, h));
+        float cw = Math.min(140, w * 0.46f), cx = x + w - 8 - cw;
+        d.textIn(d.ellipsis(it.label, cx - x - 18, 8.5f, Font.MEDIUM), x + 10, y, h, 8.5f, Theme.TEXT, Font.MEDIUM);
+        int now = it.picked.getAsInt(), next = ui.choice(id, it.choices, now, cx, y + (h - 22) / 2f, cw, 22);
+        if (next != now) it.pick.accept(next);
     }
 
     /** One option of the game: its own name on the left, a switch, a slider or a list on the right. */

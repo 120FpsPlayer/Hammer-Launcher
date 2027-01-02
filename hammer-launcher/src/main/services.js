@@ -445,6 +445,8 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       // „Klipy z gry”: on, off, longer, better – a game that runs is recorded so from now on.
       if (JSON.stringify(saved.clips) !== JSON.stringify(before.clips)) clipper?.changed();
       if (JSON.stringify([saved.gameMenus, saved.borderless]) !== JSON.stringify([before.gameMenus, before.borderless])) lookToGames();
+      // „Pełny ekran bez ramki” back on „Tylko na live” while a game runs: is the player live right now?
+      if (gameWindow.modeOf(saved.borderless) === 'live' && gameWindow.modeOf(before.borderless) !== 'live' && effectWatchers.size) lookOnAir(5000).then((news) => news && liveFound());
       return saved;
     },
   };
@@ -887,20 +889,45 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       .catch(() => null);
   }
 
-  /* ── going live (onair.js): the program the player does it with, while a game runs and nobody has touched „Pełny ekran bez ramki” ── */
+  /* ── going live (onair.js): the program the player does it with, while a game runs – unless „Pełny ekran bez ramki” is „Zawsze” or „Nigdy” ── */
   let air = null;
   let airTimer = null;
+  const asksAir = () => gameWindow.modeOf(settings.get().borderless) === 'live';
   /** Looks once; → true when that was news. A slow computer does not hold the start back. Never throws. */
   async function lookOnAir(ms = 1500) {
-    if (air || settings.get().borderless) return false;
+    if (air || !asksAir()) return false;
     const found = await Promise.race([Promise.resolve().then(onAir).catch(() => null), new Promise((r) => setTimeout(() => r(null), ms).unref?.())]);
-    if (!found || settings.get().borderless) return false;
+    if (!found || !asksAir()) return false;
     air = found;
-    if (!settings.get().liveTold) {
-      settings.set({ liveTold: true });
-      emit('toast', { kind: 'info', text: `Działa ${found}, więc pełny ekran gry będzie bez ramki – okno czatu z live’a zostanie nad nim. Nie widać go? Odepnij czat jeszcze raz („Pop-out”). Zmienisz to w Ustawienia → Gra.`, ms: 18_000 });
-    }
     return true;
+  }
+  /** Said once, and only when a game with Hammer Client really gets such a full screen. */
+  function tellOnAir() {
+    if (!air || !asksAir() || settings.get().liveTold) return;
+    settings.set({ liveTold: true });
+    emit('toast', { kind: 'info', text: `Działa ${air}, więc pełny ekran gry będzie bez ramki – okno czatu z live’a zostanie nad nim. Nie widać go? Odepnij czat jeszcze raz („Pop-out”). Zmienisz to w Ustawienia → Gra.`, ms: 18_000 });
+  }
+  /** Found while a game runs: the game hears about it, and so does the player. */
+  function liveFound() {
+    lookToGames();
+    tellOnAir();
+  }
+  /**
+   * A game without Hammer Client keeps its ordinary full screen (up to 26.2): whoever goes live hears why the chat will be gone – once per instance
+   * while the launcher runs. Never in the way of the start, never throws.
+   */
+  const bareTold = new Set();
+  async function liveWithoutClient(instance) {
+    try {
+      if (bareTold.has(instance.id) || gameWindow.modeOf(settings.get().borderless) === 'never' || compareVersions(instance.mcVersion, '26.3') >= 0) return;
+      if (String(gameOptions.optionValues(gameOptions.readOptionsFile(instance.dir)).get('fullscreen') ?? '').trim() !== 'true') return;
+      const found = await onAir();
+      if (!found || bareTold.has(instance.id)) return;
+      bareTold.add(instance.id);
+      emit('toast', { kind: 'warning', text: `Działa ${found}, a w tej instancji nie ma Hammer Client – na pełnym ekranie gra zasłoni okno czatu z live’a. Zagraj w oknie (F11) albo w instancji z Hammer Client.`, ms: 18_000 });
+    } catch {
+      // not told
+    }
   }
   /** While a game runs: the program may be started after it. */
   function watchOnAir() {
@@ -912,7 +939,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
         air = null;
         return;
       }
-      if (await lookOnAir(5000)) lookToGames();
+      if (await lookOnAir(5000)) liveFound();
     }, 60_000);
     airTimer.unref?.();
   }
@@ -1357,6 +1384,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       } catch (err) {
         emit('toast', { kind: 'warning', text: `Nie udało się przygotować Hammer Client: ${err.message}` });
       }
+      if (!benchmark && !clientActive) liveWithoutClient(instance);
       // The FPS test is measured by the mod – without it the game would start and never close by itself.
       if (benchmark && !clientActive) throw new Error('Nie udało się przygotować Hammer Client w tej instancji, a to on mierzy FPS. Spróbuj ponownie.');
       if (s.gpuPreference || maxFps.status(instance).weak.on) await setGpuPreference(prepared.javaPath);
@@ -1464,6 +1492,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     const args = { links: { discordUrl: invite ? `https://discord.gg/${invite}` : '', shopUrl: config.shopUrl, plusUrl: plusPage(config), brand: config.brand }, ...asAccount(as, lookForGame), api: shop.base(), season: seasonForGame(), graphics: graphicsPreset(instance), turbo: maxFps.status(instance).weak.on, guard: settings.get().fpsGuard !== false, cardInside: drawsInside(instance) };
     const { cape, plus: st } = args;
     const res = await syncHammerClient({ instance, client: hammerClient(), content, ...args });
+    if (res.active) tellOnAir();
     if (res.active) launchedWith.set(instance.id, { args, account: as });
     else launchedWith.delete(instance.id);
     try {
@@ -2795,7 +2824,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
   function lookForGame() {
     const st = plus.status();
     const cape = wornCape();
-    return { plus: { active: st.active, until: st.until }, cape, capeDesign: cape === DESIGN_CAPE ? savedDesign() : '', cosmetics: wornCosmetics(), unlocked: codeItems.unlocked(), plusSet: codeItems.plusSet(), effects: settings.get().gameEffects, friends: settings.get().friendsOn, forge: wornForge(cape), itemsAt: settings.get().gameLookAt, menus: settings.get().gameMenus, borderless: settings.get().borderless, live: Boolean(air) };
+    return { plus: { active: st.active, until: st.until }, cape, capeDesign: cape === DESIGN_CAPE ? savedDesign() : '', cosmetics: wornCosmetics(), unlocked: codeItems.unlocked(), plusSet: codeItems.plusSet(), effects: settings.get().gameEffects, friends: settings.get().friendsOn, forge: wornForge(cape), itemsAt: settings.get().gameLookAt, menus: settings.get().gameMenus, borderless: settings.get().borderless, live: Boolean(air) && asksAir() };
   }
 
   /**

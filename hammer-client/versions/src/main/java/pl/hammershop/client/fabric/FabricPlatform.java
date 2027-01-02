@@ -2466,11 +2466,11 @@ public final class FabricPlatform implements Platform, Game {
     private static boolean windowSeen;
 
     @Override
-    public boolean borderless() {
+    public Boolean ownBorderless() {
         //#if MC >= 26.3
         return !mc().options.exclusiveFullscreen().get(); // the game's full screen is one without a frame unless this is on
         //#else
-        return pl.hammershop.client.core.WindowFrame.on();
+        return null;
         //#endif
     }
 
@@ -2488,10 +2488,11 @@ public final class FabricPlatform implements Platform, Game {
         Minecraft mc = mc();
         if (mc.getWindow() == null || mc.options == null) return;
         frame(on, byHand);
+        boolean fill = on && Hammer.config().borderless; // („Zawsze” fills the screen; going live never makes a full screen out of a window)
         //#if MC >= 1.19
-        if (on && !mc.options.fullscreen().get()) mc.options.fullscreen().set(true);
+        if (fill && !mc.options.fullscreen().get()) mc.options.fullscreen().set(true);
         //#else
-        if (on && !mc.getWindow().isFullscreen()) {
+        if (fill && !mc.getWindow().isFullscreen()) {
             mc.getWindow().toggleFullScreen();
             mc.options.fullscreen = mc.getWindow().isFullscreen();
         }
@@ -2502,8 +2503,16 @@ public final class FabricPlatform implements Platform, Game {
     private static void frame(boolean on, boolean byHand) {
         Minecraft mc = mc();
         //#if MC >= 26.3
-        // switched off in the launcher the game's own option stays as the player has it
-        if ((on || byHand) && mc.options.exclusiveFullscreen().get() == on) mc.options.exclusiveFullscreen().set(!on);
+        // not „Zawsze” any more in the launcher: the game's own option stays as the player has it – but what a live took goes back
+        pl.hammershop.client.core.Config c = Hammer.config();
+        boolean now = mc.options.exclusiveFullscreen().get();
+        boolean exclusive = !on && (now || byHand || c.borderlessNever || c.borderlessLent);
+        boolean lent = on && !c.borderless && (now || byHand || c.borderlessLent);
+        if (lent != c.borderlessLent) {
+            c.borderlessLent = lent;
+            c.markDirty();
+        }
+        if (exclusive != now) mc.options.exclusiveFullscreen().set(exclusive);
         //#else
         BorderlessWindow window = (BorderlessWindow) (Object) mc.getWindow();
         if (window.hammer$bare() != BorderlessWindow.wanted()) window.hammer$again();
@@ -2532,11 +2541,11 @@ public final class FabricPlatform implements Platform, Game {
         Log.info("Okno gry: " + now + (Hammer.config() != null && Hammer.config().live() ? ", działa program do live’ów" : ""));
     }
 
-    /** Once, when the game runs: a window made before our settings were read. */
+    /** Once, when the game runs: a window made before our settings were read, and what the last game left behind. */
     private static void firstFrame() {
         if (windowSeen || Hammer.config() == null || mc().getWindow() == null) return;
         windowSeen = true;
-        if (Hammer.config().borderless) frame(true, false);
+        frame(pl.hammershop.client.core.WindowFrame.on(), false);
     }
 
     @Override

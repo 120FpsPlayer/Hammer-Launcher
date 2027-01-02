@@ -26,6 +26,9 @@ public final class FakePlatform implements Platform, Game {
 
     public String minecraftVersion() { return "26.3"; }
     public Path configDir() { return dir; }
+    /** What a newer game's own option for a full screen without a frame says; null: this game has none. */
+    public Boolean bareByGame;
+    public Boolean ownBorderless() { return bareByGame; }
     public String language() { return language; }
     public Game game() { return this; }
     public void show(UiScreen screen) { shown = screen; }

@@ -85,9 +85,12 @@ public final class Config {
     public boolean gameScreens = true;
     /** When „Wygląd menu gry” was last picked, here or in the launcher (ms) – see {@link MenuStyle}. */
     public long menusAt;
-    /** „Pełny ekran bez ramki” and when it was last picked, here or in the launcher (ms) – see {@link WindowFrame}. */
+    /** „Pełny ekran bez ramki”: always, never (neither: while the player goes live), and when it was last picked, here or in the launcher (ms) – see {@link WindowFrame}. */
     public boolean borderless;
+    public boolean borderlessNever;
     public long borderlessAt;
+    /** A newer game's own option for it stands on „without a frame” only for a live: afterwards it goes back to what the player had. */
+    public boolean borderlessLent;
     /** When each effect of the launcher's „Efekty” tab was last picked, here or in the launcher (ms) – see {@link EffectSync}. */
     public Map<String, Long> effectsAt = new LinkedHashMap<>();
     /** Graffiti was moved off a key another mod uses (once: afterwards the key is the player's own business). */
