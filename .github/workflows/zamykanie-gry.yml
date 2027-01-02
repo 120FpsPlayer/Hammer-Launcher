@@ -132,7 +132,7 @@ jobs:
 
   # … and a streamer's chat stays over the game, whatever is clicked (.github/quit/check-live.js)
   live:
-    name: Czat z live’a nad grą (${{ matrix.mc }})
+    name: Czat z live’a nad grą (${{ matrix.mc }}, ${{ matrix.first == 'game' && 'najpierw gra' || 'najpierw live' }})
     if: (inputs.only || 'live') == 'live'
     runs-on: windows-latest
     timeout-minutes: 25
@@ -140,6 +140,7 @@ jobs:
       fail-fast: false
       matrix:
         mc: ['1.8.9', '1.20.1', '1.21.4', '1.21.11', '26.2', '26.4.1']
+        first: [live, game] # what is opened first: the live program, or Minecraft
     env:
       ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
       GH_TOKEN: ${{ github.token }}
@@ -171,11 +172,12 @@ jobs:
         run: MESA="$(cygpath -w "$PWD/mesa/x64")" node .github/quit/check-live.js
         env:
           MC: ${{ matrix.mc }}
+          FIRST: ${{ matrix.first }}
           GALLIUM_DRIVER: llvmpipe
           SHOTS: ${{ github.workspace }}/live
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: live-${{ matrix.mc }}
+          name: live-${{ matrix.mc }}-${{ matrix.first }}
           path: live
           if-no-files-found: ignore

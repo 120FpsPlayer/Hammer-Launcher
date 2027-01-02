@@ -9,10 +9,12 @@
    done). A click on the game, over to another program and back, F11 twice. Then „Nigdy” – the ordinary full screen, for comparison: it hides the chat, and
    itself as soon as another program is clicked. „Zawsze” is picked right then, while the game is hidden: that is how it always is for somebody who leaves the
    game to change it in the launcher. Back through the taskbar, a click on the game, another program, back.
+   FIRST=game: the other order („mam Minecrafta 1 odpalonego”) – the game runs in its ordinary full screen, the live program is opened afterwards, and the
+   player is back in the game before the launcher has noticed; it has to put that right by itself within half a minute.
    After every step the screen is looked at: is the chat seen over the game? The game must not hide itself, and without a frame its window has to be one
    pixel wider than the monitor (exactly as large, a graphics driver takes it for a real full screen – and this machine has no driver to show that).
 
-   Windows only; MC=1.21.4 SET=turbo|plain SHOTS=<folder for the pictures> node check-live.js */
+   Windows only; MC=1.21.4 FIRST=live|game SET=turbo|plain SHOTS=<folder for the pictures> node check-live.js */
 
 const { spawn, spawnSync } = require('node:child_process');
 const fs = require('node:fs');
@@ -27,11 +29,14 @@ const { launch } = require(path.join(L, 'node_modules/@xmcl/core'));
 
 const MC = process.env.MC || '1.21.4';
 const SET = process.env.SET || 'turbo';
+const FIRST = process.env.FIRST || 'live'; // what is opened first
 const SHOTS = process.env.SHOTS || path.join(os.tmpdir(), 'live-shots');
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'live-'));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let child = null;
 let ready = false;
+let told = 0; // when the player heard that somebody goes live
+const looks = []; // how long each look at the running programs took
 const lines = [];
 
 const SOURCE = String.raw`
@@ -107,9 +112,15 @@ const services = createServices({
   root,
   config: { ...loadConfig(path.join(L, 'launcher.config.json')), server: { address: '' } },
   accounts: { launchAuth: async () => ({ id: '0123456789abcdef0123456789abcdef', name: 'HammerGracz', accessToken: '0' }) },
-  onAir: () => onAir(),
+  onAir: async () => {
+    const since = Date.now();
+    const found = await onAir();
+    looks.push(Date.now() - since);
+    return found;
+  },
   emit: (ch, p) => {
     if (ch === 'toast') console.log(`   the launcher says: ${p.text}`);
+    if (ch === 'game:live') told = Date.now();
     if (ch !== 'game:log') return;
     lines.push(p.line);
     if (/Menu główne Hammer otwarte/.test(p.line)) ready = true;
@@ -139,15 +150,20 @@ const services = createServices({
   fs.writeFileSync(path.join(inst.dir, 'config', 'hammerclient.json'), JSON.stringify({ borderless: false, borderlessAt: yesterday }));
   if (SET === 'turbo') await services.boost(inst.id, { weak: true }).catch((e) => console.log(' ! the set:', e.message));
 
-  // the chat is popped out before the game starts
-  const helper = spawn(exe, [SHOTS], { stdio: ['pipe', 'pipe', 'inherit'] });
-  const waiting = [];
-  let rest = '';
-  helper.stdout.on('data', (d) => {
-    rest += d;
-    for (let at; (at = rest.indexOf('\n')) >= 0; rest = rest.slice(at + 1)) waiting.shift()?.(JSON.parse(rest.slice(0, at)));
-  });
-  const ask = (line) => Promise.race([new Promise((r) => (waiting.push(r), helper.stdin.write(`${line}\n`))), sleep(20_000).then(() => ({ failed: 'no answer' }))]);
+  // the live program with its chat popped out – and the eyes and hands of this test
+  let ask;
+  const goLive = () => {
+    const helper = spawn(exe, [SHOTS], { stdio: ['pipe', 'pipe', 'inherit'] });
+    const waiting = [];
+    let rest = '';
+    helper.stdout.on('data', (d) => {
+      rest += d;
+      for (let at; (at = rest.indexOf('\n')) >= 0; rest = rest.slice(at + 1)) waiting.shift()?.(JSON.parse(rest.slice(0, at)));
+    });
+    ask = (line) => Promise.race([new Promise((r) => (waiting.push(r), helper.stdin.write(`${line}\n`))), sleep(20_000).then(() => ({ failed: 'no answer' }))]);
+    return helper;
+  };
+  let helper = FIRST === 'live' ? goLive() : null;
   const steps = [];
   const step = async (name, must, ...what) => {
     const front = /inny-program$/.test(name) ? 'other' : 'game';
@@ -163,8 +179,20 @@ const services = createServices({
   await services.launch(inst.id, {});
   for (let i = 0; i < 900 && !ready && child.exitCode === null; i += 1) await sleep(300);
   await sleep(5000);
-  await ask(`pid ${child.pid}`);
-  // „Tylko na live”, nothing picked by hand
+  if (FIRST === 'game') {
+    // Minecraft runs in its ordinary full screen; the live program is opened now (the game hides itself), and the player is back before anybody noticed
+    const since = Date.now();
+    helper = goLive();
+    await ask(`pid ${child.pid}`);
+    await step('program-do-live-otwarty', null, 'other');
+    await step('powrot-za-wczesnie', null, 'bar');
+    while (!told && Date.now() - since < 70_000) await sleep(200);
+    const took = Math.round(((told || Date.now()) - since) / 1000);
+    steps.push({ name: 'launcher-zauwazyl', good: Boolean(told) && took <= 30, seconds: took });
+    console.log(`the launcher ${told ? `noticed after ${took} s` : 'DID NOT NOTICE'}; a look takes ${looks.join(', ')} ms`);
+    await sleep(5000);
+  } else await ask(`pid ${child.pid}`);
+  // „Tylko na live”, nothing picked by hand – and nothing clicked either: the chat is over the game by itself
   await step('live-samo', 'bare');
   await step('klik-w-gre', 'bare', 'game');
   await step('inny-program', 'bare', 'other');
@@ -187,7 +215,7 @@ const services = createServices({
   const bad = steps.filter((s) => !s.good);
   if (!ready) console.log(lines.slice(-60).join('\n'));
   console.log(lines.filter((l) => /\[Hammer|hammerclient|okn[oa] gry|bez ramki/i.test(l)).slice(-25).join('\n'));
-  const text = `${ready && !bad.length ? '✅' : '❌'} ${MC} ${SET}: ${ready ? (bad.length ? `wrong after: ${bad.map((s) => s.name).join(', ')}` : 'the chat is seen over the game after every step') : 'the menu did not open'}`;
+  const text = `${ready && !bad.length ? '✅' : '❌'} ${MC} ${SET}, ${FIRST === 'game' ? 'Minecraft first' : 'the live program first'}: ${ready ? (bad.length ? `wrong after: ${bad.map((s) => s.name).join(', ')}` : 'the chat is seen over the game after every step') : 'the menu did not open'}`;
   console.log(text);
   if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${text}\n\n\`\`\`\n${steps.map((s) => JSON.stringify(s)).join('\n')}\n\`\`\`\n`);
   process.exit(ready && !bad.length ? 0 : 1);
