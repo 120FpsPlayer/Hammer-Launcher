@@ -441,6 +441,20 @@ test('the real pages in a browser: the menu, old #links, „Twoje kody” withou
         assert.equal(where(), to, old);
         await tab.locator('h1').waitFor();
       }
+      // Pomoc: a link to one answer opens it, in sight; a question that is opened writes its own address.
+      await tab.goto(`${base}/pomoc#bez-ramki`);
+      const open = () => tab.evaluate(() => [...document.querySelectorAll('.faq-list details[open]')].map((d) => d.id));
+      await tab.locator('#bez-ramki[open]').waitFor();
+      assert.deepEqual(await open(), ['bez-ramki']);
+      await tab.waitForFunction(() => ((r) => r.top >= 0 && r.top < innerHeight / 2)(document.getElementById('bez-ramki').getBoundingClientRect()));
+      if (shots) await tab.screenshot({ path: `${shots}/pomoc-bez-ramki-${w}.png` });
+      await tab.locator('#fps-na-live summary').click();
+      assert.equal(where(), '/pomoc#fps-na-live');
+      await tab.locator('#fps-na-live summary').click();
+      assert.deepEqual([where(), await open()], ['/pomoc#fps-na-live', ['bez-ramki']], 'closing one changes nothing else');
+      await tab.evaluate(() => (location.hash = '#moj-serwer'));
+      await tab.locator('#moj-serwer[open]').waitFor();
+
       // A # that is not an old section stays on the start page.
       await tab.goto(`${base}/#tresc`);
       await tab.locator('#download').waitFor();

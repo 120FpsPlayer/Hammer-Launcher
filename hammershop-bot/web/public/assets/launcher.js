@@ -1478,6 +1478,26 @@
     if (startId && $(startId) && $(startId) !== startPart && startPart !== parts[0]) jumpTo($(startId));
   }
 
+  // ── Pomoc: an address that names an answer (/pomoc#bez-ramki, sent to somebody who asks) opens it; and a question that is
+  //    opened writes its own address, ready to be copied ──
+  var answers = all('.faq-list details[id]');
+  if (answers.length) {
+    var openAnswer = function () {
+      var id = location.hash.slice(1);
+      var answer = answers.filter(function (d) { return d.id === id; })[0];
+      if (!answer) return;
+      answer.open = true;
+      answer.scrollIntoView();
+    };
+    answers.forEach(function (d) {
+      d.querySelector('summary').addEventListener('click', function () {
+        if (!d.open) history.replaceState(null, '', location.pathname + location.search + '#' + d.id); // (the click opens it a moment later)
+      });
+    });
+    window.addEventListener('hashchange', openAnswer);
+    openAnswer();
+  }
+
   // ── 3D: the app in the hero follows the mouse and lifts with the scroll; cards tilt toward the mouse ──
   var stage = $('stage-3d');
   var hero = stage && stage.closest('.hero');
