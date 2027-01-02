@@ -25,7 +25,7 @@ class ConfigTest {
         assertEquals("pvp", c.profile, "the profile that is left");
         assertEquals(1, c.profiles.size());
         Config.Profile p = c.profiles.get("pvp");
-        assertEquals("", p.name);
+        assertEquals("Domyślny", p.name, "a profile always has a name to show");
         assertEquals(1, p.modules.size());
         assertNotNull(p.modules.get("cps").values);
         assertEquals(0.5f, p.modules.get("cps").x);

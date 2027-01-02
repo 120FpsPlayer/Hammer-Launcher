@@ -120,10 +120,12 @@ ui('„Gotowe zestawy”: one click puts the whole outfit on and one takes it of
     await nav('Szafa');
     await page.locator('.wd-sets').click();
     await until(() => document.querySelectorAll('[data-ready]').length > 10);
-    const tile = page.locator('[data-ready="hell"]');
-    assert.match(await tile.innerText(), /Lord of hell/);
-    assert.equal(await tile.locator('button').getAttribute('title'), 'Put on the ready outfit “Lord of hell”');
-    await tile.locator('button').click();
+    // (the layer that translates comes right after the page: it is waited for, not read at once)
+    await until(() => {
+      const tile = document.querySelector('[data-ready="hell"]');
+      return /Lord of hell/.test(tile?.innerText ?? '') && tile.querySelector('button')?.title === 'Put on the ready outfit “Lord of hell”';
+    });
+    await page.locator('[data-ready="hell"] button').click();
     await page.locator('.toast', { hasText: 'You are wearing the outfit “Lord of hell”.' }).waitFor();
     assert.equal(await page.evaluate(() => HS.t('Założono „Władca piekieł” – bez: Mały cerber, Rogi władcy ognia.')), 'Put on “Lord of hell” – without: Little Cerberus, Horns of the fire lord.');
   });

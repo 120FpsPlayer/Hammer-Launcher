@@ -327,7 +327,7 @@ public final class Config {
             c.profile = c.profiles.keySet().iterator().next();
         }
         for (Profile p : c.profiles.values()) {
-            if (p.name == null) p.name = "";
+            if (p.name == null || p.name.isBlank()) p.name = "Domyślny"; // (a file written by hand: the panel showed an empty field)
             if (p.modules == null) p.modules = new LinkedHashMap<>();
             p.hudMine = whole(p.hudMine);
             if (p.hudCode == null) p.hudCode = "";
