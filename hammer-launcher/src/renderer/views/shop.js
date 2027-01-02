@@ -578,6 +578,22 @@
     });
     return box;
   }
+  /** A whole outfit on the player's own figure, live and turned with the mouse („Gotowe zestawy”) – the flat figure without WebGL. */
+  function outfitStage(look, yaw = 0.35) {
+    const glow = [h('span.shop-stage-glow', { 'aria-hidden': 'true' }), h('span.shop-stage-ring', { 'aria-hidden': 'true' })];
+    if (!HS.figure3d?.works()) {
+      const box = h('div.shop-stage', glow);
+      skinForPreview().then((skin) => box.append(flatFigure({ src: skin.src, slim: skin.slim }, look, 210)));
+      return box;
+    }
+    const box = h('div.shop-stage.live3d.k-outfit', glow, h('p.shop-stage-hint', icon('refresh'), 'Obróć myszką'));
+    skinForPreview().then((skin) => {
+      if (!box.isConnected) return;
+      const view = HS.figure3d.mount(box, { skin: { src: skin.src, slim: skin.slim, fallback: mannequin() }, look, yaw, pose: 'show', drag: true, at: [0.5, 0.88], fill: 0.56, open: 0.7, fallback: () => (box.classList.remove('live3d'), flatFigure({ src: skin.src, slim: skin.slim }, look, 210)) });
+      leaves(box, view.stop);
+    });
+    return box;
+  }
   /** Calls fn once `el` has left the page (a window was closed, a card drawn anew). */
   function leaves(el, fn) {
     const t = setInterval(() => {
@@ -1387,5 +1403,6 @@
     query = words;
     HS.go('catalog');
   }
-  HS.shopUi = { elytraPic, ridePic, TRAVEL_KINDS, CREW_EMOTES, emoteKind, KINDS, ORDER, shelfOf, fullName, coin, coins, load, current, entryOf, editionOf, onShelf, hasIt, itemDialog, openPacks, openCatalog, plusCard, pic, cosPic, aboutOf, seasonOf, kindOf, figureOf, flatFigure, leaves, loadLists, skinForPreview, figureSkin, drawPill, nameText, kindLabel, EMOTES, SKIES, SPRAYS, FREE_SPRAYS, ITEM_KINDS, WORN_KINDS, KINDS_OF_STYLE, stylePic, titlePic, nameTag, entrancePic, sprayPic, styleStage, SPRAY_HOW, BACK_PICS, itemSkinPic, itemMark, MOVE_KINDS, DUO_EMOTES, duoMark, fx, supportDialog, supportButton, supportEnded, supportOf, emoteStage, emoteAbout, mannequin };
+  HS.shopUi = {
+    outfitStage, elytraPic, ridePic, TRAVEL_KINDS, CREW_EMOTES, emoteKind, KINDS, ORDER, shelfOf, fullName, coin, coins, load, current, entryOf, editionOf, onShelf, hasIt, itemDialog, openPacks, openCatalog, plusCard, pic, cosPic, aboutOf, seasonOf, kindOf, figureOf, flatFigure, leaves, loadLists, skinForPreview, figureSkin, drawPill, nameText, kindLabel, EMOTES, SKIES, SPRAYS, FREE_SPRAYS, ITEM_KINDS, WORN_KINDS, KINDS_OF_STYLE, stylePic, titlePic, nameTag, entrancePic, sprayPic, styleStage, SPRAY_HOW, BACK_PICS, itemSkinPic, itemMark, MOVE_KINDS, DUO_EMOTES, duoMark, fx, supportDialog, supportButton, supportEnded, supportOf, emoteStage, emoteAbout, mannequin };
 })();

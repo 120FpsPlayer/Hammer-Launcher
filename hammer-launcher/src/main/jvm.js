@@ -97,6 +97,9 @@ const zgcSupported = (javaMajor) => javaMajor >= 21;
  */
 const ZGC_MIN_MB = 4096;
 
+/** … and with many mods that much more for every forty of them (MB): what they load stays in the memory for good, and ZGC needs its room beside it. */
+const ZGC_PER_40_MODS = 512;
+
 /** ZGC works beside the game on threads of its own: with fewer than this it would take them from the game. */
 const ZGC_MIN_THREADS = 6;
 
@@ -107,8 +110,8 @@ function windowsTooOld(platform, release) {
 }
 
 /** Does „Zalecane” clean up with ZGC here? cpuCores null: a computer nobody knows – the tuned G1. */
-function smoothFits({ javaMajor = 21, memoryMb = null, cpuCores = null, platform = process.platform, release = os.release() } = {}) {
-  return zgcSupported(javaMajor) && memoryMb != null && memoryMb >= ZGC_MIN_MB && cpuCores != null && cpuCores >= ZGC_MIN_THREADS && !windowsTooOld(platform, release);
+function smoothFits({ javaMajor = 21, memoryMb = null, cpuCores = null, modCount = 0, platform = process.platform, release = os.release() } = {}) {
+  return zgcSupported(javaMajor) && memoryMb != null && memoryMb >= ZGC_MIN_MB + Math.floor(modCount / 40) * ZGC_PER_40_MODS && cpuCores != null && cpuCores >= ZGC_MIN_THREADS && !windowsTooOld(platform, release);
 }
 
 /**
@@ -185,7 +188,7 @@ function splitArgs(text) {
  * processor's threads (left out: a computer nobody knows, „Zalecane” is the tuned G1).
  */
 function jvmArgs({ preset = 'recommended', custom = '', javaMajor = 21, memoryMb = 4096, modCount = 0, cpuCores = null, platform = process.platform, release = os.release() } = {}) {
-  const real = effectivePreset(preset, javaMajor, memoryMb, { cpuCores, platform, release });
+  const real = effectivePreset(preset, javaMajor, memoryMb, { cpuCores, modCount, platform, release });
   if (real === 'vanilla') return [...BASE];
   if (real === 'custom') return [...BASE, ...splitArgs(custom).filter((a) => !/^-Xm[sx]/i.test(a))];
   return [...BASE, ...(real === 'zgc' ? zgcFlags({ javaMajor }) : g1Flags({ javaMajor, memoryMb })), ...commonFlags({ javaMajor, modCount })];

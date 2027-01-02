@@ -28,7 +28,7 @@
 
 /* ── Szafa ── */
 .wd-page{--dock-h:104px;--panel-w:clamp(560px,48.6vw,880px)}
-.wd-panel,.shop-panel{position:absolute;right:var(--stage-r);top:10px;bottom:calc(var(--edge) + var(--dock-h) + 18px);width:var(--panel-w);display:flex;flex-direction:column;gap:0;padding:18px 0 0}
+.wd-panel,.shop-panel{--g-dim:.62;position:absolute;right:var(--stage-r);top:10px;bottom:calc(var(--edge) + var(--dock-h) + 18px);width:var(--panel-w);display:flex;flex-direction:column;gap:0;padding:18px 0 0}
 .wd-head{display:flex;align-items:center;gap:12px;padding:0 20px}
 .wd-head h1{margin:0;font-size:21px;font-weight:800;letter-spacing:-.02em;text-shadow:0 2px 10px rgba(0,0,0,.5)}
 .wd-status{display:inline-flex;align-items:center;gap:7px;min-width:0;margin-right:auto;font-size:11.9px;font-weight:600;color:var(--muted);white-space:nowrap}
@@ -162,6 +162,25 @@ button.wd-status:hover{background:rgba(var(--glow),.26)}
 .wd-grid.outfits{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
 .wd-tile.k-outfit{height:236px;cursor:default}
 .wd-tile.k-outfit>.row{gap:6px;margin-top:6px}
+.wd-tile.k-outfit.ready{cursor:pointer}
+.wd-sub{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 10px;margin:2px 2px 9px;font-size:14px;font-weight:800}
+.wd-grid+.wd-sub{margin-top:18px}
+.wd-sub small{font-size:12px;font-weight:600;color:var(--muted)}
+/* the window of a ready outfit: what is in it, whose it is or what it costs */
+.set-things{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.set-thing{display:flex;align-items:center;gap:9px;min-width:0;padding:6px 9px;border-radius:12px;border:1px solid var(--line);background:rgba(var(--g-light),.05)}
+.set-thing .grow{min-width:0;display:grid}
+.set-thing b{font-size:12.5px;line-height:1.3;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.set-thing small{font-size:11px;color:var(--muted)}
+.set-mark{flex:none;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;color:var(--gold2);background:rgba(255,206,110,.16)}
+.set-mark.own{color:var(--ok);background:rgba(94,224,141,.16)}
+.set-mark svg.i{width:11px;height:11px}
+.set-thing-pic{flex:none;display:grid;place-items:center;width:38px;height:38px;overflow:hidden}
+.set-thing-pic>*{max-width:38px;max-height:38px}
+.set-thing-pic img{max-width:38px;max-height:38px;object-fit:contain;image-rendering:pixelated}
+.set-thing.locked .set-thing-pic{opacity:.72}
+.set-sum{padding:9px 12px;border-radius:12px;background:rgba(var(--g-light),.06)}
+@media (max-width:900px){.set-things{grid-template-columns:minmax(0,1fr)}}
 .wd-mini{position:relative;display:block;width:100%;height:100%}
 .wd-note{display:flex;gap:9px;margin:14px 2px 0;font-size:11.8px;line-height:1.5;color:var(--muted)}
 .wd-note svg.i{flex:none;width:13px;height:13px;margin-top:2px;color:var(--accent-hi)}
@@ -258,6 +277,7 @@ button.wd-worn.add{color:var(--muted)}
 .shop-plate small{margin:0;font-size:11px}
 .shop-plate small b{display:inline;font-size:11px;color:var(--accent-hi)}
 .shop-plate .overline{display:flex;align-items:center;gap:8px;font-size:9.5px;letter-spacing:.16em}
+.shop-plate .overline>span{color:color-mix(in srgb,var(--accent2) 38%,#fff)} /* (the plate is as warm as the usual gold of these lines) */
 .shop-plate .overline>b{display:inline;letter-spacing:0;font-size:11px;font-weight:700;color:var(--muted);text-transform:none}
 .shop-plate .overline em{font-style:normal;letter-spacing:0;font-size:11px;padding:1px 7px;border-radius:7px;color:var(--accent-ink);background:linear-gradient(180deg,var(--accent-hi),var(--accent3));text-shadow:none}
 .shop-plate:hover{border-color:rgba(var(--g-edge),.75)}

@@ -691,6 +691,12 @@ details[open]>summary .fold{transform:rotate(180deg)}
 .auto{display:flex;flex-direction:column;gap:10px}
 .auto h2{font-size:23px;letter-spacing:-.02em;line-height:1.2;margin-top:5px}
 .auto p{font-size:13px;line-height:1.5}
+.auto-sets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:2px}
+.auto-set{display:flex;align-items:center;gap:11px;min-width:0;padding:8px 13px;border-radius:14px;border:1px solid var(--soft-line);background:linear-gradient(160deg,rgba(var(--g-light),.11),rgba(var(--g-foot),.36))}
+.auto-set>svg.i{flex:none;width:15px;height:15px;color:var(--accent-hi)}
+.auto-set span{display:grid;gap:1px;min-width:0}
+.auto-set small{font-size:10.5px;color:var(--muted)}
+.auto-set b{font-size:12.5px;line-height:1.25}
 .auto-acts{display:flex;align-items:center;gap:10px;margin-top:auto;padding-top:8px}
 .auto-acts .go{flex:1 1 auto;height:60px;font-size:19px;padding:0 20px}
 .auto-acts .glass-btn{height:60px;border-radius:18px}
@@ -729,7 +735,7 @@ details[open]>summary .fold{transform:rotate(180deg)}
 .opt-tab.on{color:var(--accent-ink);font-weight:800;text-shadow:none;border-color:transparent;background:linear-gradient(180deg,var(--accent-hi),var(--accent) 60%,var(--accent3));box-shadow:0 8px 24px rgba(var(--glow),.42),inset 0 1px 0 rgba(255,255,255,.7)}
 /* (side by side in a small window: each has half the width the query above asks about) */
 @media (max-width:1180px){.opt-boost:has(.opt-boost-acts>:nth-child(2)){grid-template-columns:auto minmax(0,1fr)}.opt-boost:has(.opt-boost-acts>:nth-child(2))>.opt-boost-acts{grid-column:1/-1;flex-wrap:wrap}.opt-boost-acts:has(>:nth-child(2))>*{flex:1 1 auto;justify-content:center}}
-@media (max-width:1180px){.opt-top{grid-template-columns:minmax(0,1fr)}.opt-boosts{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:none}.opt-tab{padding:0 12px;font-size:12.5px}.auto-acts .go{flex:0 1 320px;height:54px;font-size:18px}.auto-acts .glass-btn{height:54px}}
+@media (max-width:1180px){.auto-sets{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}.opt-top{grid-template-columns:minmax(0,1fr)}.opt-boosts{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:none}.opt-tab{padding:0 12px;font-size:12.5px}.auto-acts .go{flex:0 1 320px;height:54px;font-size:18px}.auto-acts .glass-btn{height:54px}}
 /* „Dostrój do mojego komputera” (views/tuning.js) */
 @media (max-width:1180px){.opt-boost.tune{grid-column:1/-1}}
 .tune{display:grid;gap:14px}

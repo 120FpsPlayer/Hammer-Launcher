@@ -745,7 +745,7 @@ function recommend({ totalMem, cpuCores = 4, javaMajor = 21, gpu = null, refresh
   const ramText = `${Math.round(ram)} GB`;
   const gpuClass = classifyGpu(gpu);
   const modded = instance.loader !== 'vanilla';
-  const zgc = smoothFits({ javaMajor, memoryMb, cpuCores });
+  const zgc = smoothFits({ javaMajor, memoryMb, cpuCores, modCount });
 
   let optionsPreset = 'balanced';
   let optionsWhy = 'Twój komputer spokojnie uciągnie ładną grafikę przy wysokim FPS.';
@@ -783,7 +783,7 @@ function recommend({ totalMem, cpuCores = 4, javaMajor = 21, gpu = null, refresh
       text: zgc
         ? `Twój procesor ma ${cpuCores} wątków, a gra dostaje ${gbText(memoryMb)} pamięci – ZGC sprząta ją w tle, więc gra się przy tym nie zatrzymuje. Ta instancja działa na Javie ${javaMajor}.`
         : zgcSupported(javaMajor)
-          ? 'Dostrojony G1GC: krótkie przerwy na sprzątanie pamięci. Na tym komputerze to lepsze niż ZGC, które potrzebuje co najmniej 6 wątków procesora i 4 GB pamięci dla gry.'
+          ? 'Dostrojony G1GC: krótkie przerwy na sprzątanie pamięci. Na tym komputerze to lepsze niż ZGC, które potrzebuje co najmniej 6 wątków procesora i 4 GB pamięci dla gry, a z wieloma modami jeszcze więcej.'
           : `Dostrojony G1GC: krótkie przerwy na sprzątanie pamięci. Flagi są dobrane do Javy ${javaMajor}, na której działa ta instancja.`,
     },
     { key: 'options', title: `Grafika: ${OPTION_PRESETS[optionsPreset].label}`, text: `${optionsWhy} ${frameLimitText(optionsPreset, refreshHz)}` },

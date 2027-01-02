@@ -77,7 +77,7 @@
     return h(
       'div.tune-result',
       h('div.tune-numbers', changed ? [h('span.was', fmt.fps(before)), icon('arrow-right')] : null, h('b', fmt.fps(after)), h('small', 'FPS'), changed && before > 0 ? HS.chip(`+${Math.round((100 * after) / before - 100)}%`, 'ok', 'arrow-up') : null),
-      h('p.muted', t.worldName ? `Najwolniejsze chwile: ${fmt.fps(t.before[1])} → ${fmt.fps(t.after[1])} FPS. Obie liczby są zmierzone na tym komputerze, w świecie „${t.worldName}”.` : `Najwolniejsze chwile: ${fmt.fps(t.before[1])} → ${fmt.fps(t.after[1])} FPS. Obie liczby są zmierzone na tym komputerze.`),
+      h('p.muted', t.worldName ? `Najwolniejsze chwile: ${fmt.fps(Math.round(t.before[1]))} → ${fmt.fps(Math.round(t.after[1]))} FPS. Obie liczby są zmierzone na tym komputerze, w świecie „${t.worldName}”.` : `Najwolniejsze chwile: ${fmt.fps(Math.round(t.before[1]))} → ${fmt.fps(Math.round(t.after[1]))} FPS. Obie liczby są zmierzone na tym komputerze.`),
       rows.length ? h('ul.tune-rows', rows.map(([what, gain]) => h('li', icon('check'), h('span.grow', what), gain ? h('b', gain) : null))) : null,
       h('p.hint', short ? `Do ${t.goal} FPS zabrakło: resztę trzyma procesor, a nie grafika. Zobacz „Mody FPS” – szczególnie dodatki Turbo.` : changed ? 'Reszta ustawień została, jak była – na tym komputerze nic nie dają.' : 'Nic nie trzeba było zmieniać – na tym komputerze te ustawienia niczego nie hamują.'),
     );

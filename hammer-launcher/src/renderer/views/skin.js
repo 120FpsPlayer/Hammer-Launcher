@@ -11,7 +11,7 @@
                 is picked there is seen on the figure or beside it: „Energia” runs round it on every tab (js/figurefx.js),
    and behind the key beside the search „Mam kod” – Przedmioty na kod: what the owner hands out with a code (codeitems.js), worn without Hammer+.
    A thing under the mouse is on the figure at once (nothing is saved); a click puts it on. The dock at the foot of the
-   window: „Na sobie” – everything worn, a click opens its place, the cross takes it off –, „Moje zestawy” and „Zapisz
+   window: „Na sobie” – everything worn, a click opens its place, the cross takes it off –, „Zestawy” (one's own and the ready ones) and „Zapisz
    zestaw” (Hammer+: a skin with everything worn under one name). Szukaj goes over every kind; „Tylko moje” hides the rest.
 
    An active Hammer+ wears everything but titles, limited things and what a season gives (`inPlus` / `plusSet` from the main
@@ -460,6 +460,7 @@
       const t = shown;
       const slot = t?.kind ?? (tab === 'capes' ? 'cape' : tab === 'effects' ? null : (place[tab] ?? null));
       if (t && t.kind === 'cape') look.cape = t.look !== undefined ? t.look : t.id || null;
+      else if (t && t.kind === 'outfit') for (const s of BODY) look[s] = t.wears[s] ?? null;
       else if (t && t.kind !== 'emote' && t.kind !== 'spray' && t.kind !== 'title' && t.kind !== 'entrance') look[t.kind] = t.id || null;
       // (a thing one looks at is seen best on a figure with its arms down – but for a walk and the poses themselves)
       if (t && !['pose', 'walk', 'emote', 'spray', 'title', 'entrance'].includes(t.kind)) look.pose = null;
@@ -479,7 +480,7 @@
       const walks = t?.kind === 'walk' && t.id ? t.id : null;
       figure.emote(t?.kind === 'emote' ? t.id : walks);
       // (a cape and what is on the back are seen from behind)
-      const behind = slot === 'cape' || FROM_BEHIND.includes(slot);
+      const behind = slot === 'cape' || FROM_BEHIND.includes(slot) || Boolean(t?.wears?.back);
       // (a walk from the side)
       figure.turn(behind ? Math.PI - 0.4 : (spot?.yaw ?? 0.2) + (walks || Date.now() < walksTill ? 0.55 : 0));
       return undefined;
@@ -697,7 +698,7 @@
         dock,
         h('b.wd-dock-title', 'Na sobie'),
         h('div.wd-worn-list', list.map(slotEl), effects.ready && effects.names.length ? h('div.wd-worn.slot', { 'data-worn': 'effects', title: `Efekty · ${effects.names.join(', ')}` }, h('button.wd-worn-pic', { type: 'button', 'aria-label': 'Efekty', onclick: () => open('effects', HS.effectsUi.first()) }, icon('fire'))) : null, h('button.wd-worn.slot.add', { type: 'button', title: list.length ? 'Dodaj coś jeszcze' : 'Nic na sobie – wybierz coś', 'aria-label': 'Dodaj coś jeszcze', onclick: () => open(...emptyPlace()) }, HS.line('plus'))),
-        h('button.glass-btn.wd-sets', { type: 'button', 'aria-pressed': String(tab === 'outfits'), onclick: () => open(tab === 'outfits' ? 'extras' : 'outfits') }, icon('outfit'), h('span', 'Moje zestawy'), data.outfits.length ? h('i', String(data.outfits.length)) : null),
+        h('button.glass-btn.wd-sets', { type: 'button', 'aria-pressed': String(tab === 'outfits'), onclick: () => open(tab === 'outfits' ? 'extras' : 'outfits') }, icon('outfit'), h('span', 'Zestawy'), data.outfits.length ? h('i', String(data.outfits.length)) : null),
         HS.plusOn() ? save : HS.plusUi.locked(save),
       );
     }
@@ -708,9 +709,9 @@
       return s ? [s[4], s[0]] : ['items', ITEM_SLOTS.find(([slot]) => !looks[slot])?.[0] ?? 'sword'];
     }
     /** A small standing figure in a box (a saved outfit) – the skin alone on a computer without WebGL. */
-    function miniFigure(box, look, skin = flatSkin()) {
+    function miniFigure(box, look, skin = flatSkin(), yaw = 0.3) {
       if (!HS.figure3d.works()) return void clear(box, HS.skinView(skin.src, { slim: skin.slim, height: 120 }));
-      HS.figure3d.mount(box, { skin, look, pose: 'show', still: true, yaw: 0.3, fill: 0.7, at: [0.5, 0.9], shadow: 0.6, fallback: () => HS.skinView(skin.src, { slim: skin.slim, height: 120 }) });
+      HS.figure3d.mount(box, { skin, look, pose: 'show', still: true, yaw, fill: 0.7, at: [0.5, 0.9], shadow: 0.6, fallback: () => HS.skinView(skin.src, { slim: skin.slim, height: 120 }) });
     }
 
     /* ───────────── the panel ───────────── */
@@ -926,7 +927,89 @@
       };
     }
 
-    /** Moje zestawy (Hammer+): the skin with everything worn, under a name – put on with one click. */
+    /* ── „Gotowe zestawy” (js/readysets.js): outfits put together by us. Everybody may look at them; one wears what one has of it, the rest says what it costs ── */
+    const { SETS: READY, BODY } = window.HS_SETS;
+    const partsOf = (s) => Object.entries(s.wears).map(([slot, id]) => looks.items.find((c) => c.slot === slot && c.id === id)).filter(Boolean).map(cosmeticThing);
+    const wearsAll = (s) => BODY.every((slot) => (looks[slot] || '') === (s.wears[slot] ?? ''));
+    /** From behind where the biggest thing of it stands on the back. */
+    const yawOf = (s) => (s.wears.back ? Math.PI - 0.5 : 0.3);
+    /** Puts it on – what one has of it; the message has the way back to what was worn before. */
+    function wearReady(el, s) {
+      const go = (wanted, say) => async () => {
+        const before = Object.fromEntries(BODY.map((slot) => [slot, looks[slot] || '']));
+        const res = await attempt(() => api.plus.wearMany(wanted));
+        if (!res) return;
+        looks = { ...looks, ...res };
+        note = res.note ?? null;
+        say(before, res.missing ?? []);
+        dressed();
+      };
+      const all = Object.fromEntries(BODY.map((slot) => [slot, s.wears[slot] ?? '']));
+      return HS.busy(el, go(all, (before, missing) => HS.toast('ok', missing.length ? `Założono „${s.name}” – bez: ${missing.join(', ')}.` : `Założono zestaw „${s.name}”.`, 9000, { label: 'Cofnij', onClick: go(before, () => HS.toast('ok', 'Masz na sobie to, co wcześniej.')) })));
+    }
+    /** The window of an outfit: the own figure in it, every thing with whose it is or what it costs, and „Załóż”. */
+    function readyDialog(s) {
+      preview(null);
+      const parts = partsOf(s);
+      const have = parts.filter((t) => !t.locked);
+      const lack = parts.filter((t) => t.locked);
+      const prices = lack.map((t) => shopEntry(t.key)?.price ?? null);
+      const wear = h('button.btn.primary', { type: 'button', disabled: !have.length || wearsAll(s) }, icon('check'), wearsAll(s) ? 'Masz go na sobie' : lack.length ? `Załóż to, co masz (${have.length} z ${parts.length})` : 'Załóż cały zestaw');
+      const row = (t) =>
+        h(
+          `div.set-thing${t.locked ? '.locked' : ''}`,
+          { 'data-part': t.key },
+          h('span.set-thing-pic', picOf(t)),
+          h('div.grow', h('b.ellipsis', t.full), h('small', t.kindName)),
+          t.locked
+            ? shopEntry(t.key)
+              ? h('button.btn.sm', { type: 'button', title: 'Zobacz w Sklepie', onclick: () => (m.close(), HS.shopUi.itemDialog(t.key, { onDone: async () => (await afterShop(), readyDialog(s)) })) }, HS.shopUi.coins(shopEntry(t.key).price))
+              : lockedSub(t.key)
+            : h(`span.set-mark${t.own ? '.own' : ''}`, { title: t.own ? 'Jest Twoje na zawsze' : 'Masz to, dopóki działa Hammer+' }, icon(t.own ? 'check' : 'crown')),
+        );
+      const m = HS.modal({
+        title: s.name,
+        icon: 'outfit',
+        wide: true,
+        body: h(
+          'div.shop-buy.set-view',
+          HS.shopUi.outfitStage(s.wears, yawOf(s)),
+          h(
+            'div.shop-buy-info',
+            h('p.shop-buy-desc', 'Te rzeczy pasują do siebie. Skórka, peleryna, smuga i przedmioty zostają Twoje.'),
+            h('div.set-things', parts.map(row)),
+            lack.length && prices.every((p) => p != null) ? h('div.shop-buy-line.set-sum', h('span', `Brakuje: ${fmt.count(lack.length, 'rzecz', 'rzeczy', 'rzeczy')}`), HS.shopUi.coins(prices.reduce((a, b) => a + b, 0))) : null,
+            lack.length && !looks.plus ? h('p.hint', 'Z aktywnym Hammer+ nosisz wszystkie te rzeczy od razu.') : null,
+          ),
+        ),
+        foot: h('div.shop-buy-foot', h('button.btn.ghost', { type: 'button', onclick: () => m.close() }, 'Zamknij'), wear),
+      });
+      wear.onclick = async () => {
+        await wearReady(wear, s);
+        m.close();
+      };
+    }
+    function readyTile(s) {
+      const parts = partsOf(s);
+      const have = parts.filter((t) => !t.locked).length;
+      const isOn = wearsAll(s);
+      const box = h('span.wd-mini');
+      const btn = isOn ? HS.chip('Na sobie', 'ok', 'check') : h('button.btn.sm.primary', { type: 'button', title: have === parts.length ? `Załóż zestaw „${s.name}”` : `Zobacz zestaw „${s.name}”` }, have === parts.length ? 'Załóż' : 'Zobacz');
+      if (!isOn) btn.onclick = (e) => (e.stopPropagation(), have === parts.length ? wearReady(btn, s) : readyDialog(s));
+      const t = { key: `outfit/${s.id}`, kind: 'outfit', id: s.id, wears: s.wears };
+      const el = h(
+        `div.wd-tile.slot.k-outfit.ready${isOn ? '.on.gold' : ''}`,
+        { 'data-ready': s.id, title: 'Kliknij, żeby zobaczyć, co w nim jest', onclick: () => readyDialog(s), onmouseenter: () => preview(t), onmouseleave: () => preview(null) },
+        h('span.wd-pic', box),
+        h('b.ellipsis', s.name),
+        h('small.ellipsis', have === parts.length ? fmt.count(parts.length, 'rzecz', 'rzeczy', 'rzeczy') : `Masz ${have} z ${parts.length}`),
+        h('div.row', btn),
+      );
+      setTimeout(() => box.isConnected && miniFigure(box, s.wears, flatSkin(), yawOf(s)), 0);
+      return el;
+    }
+
+    /** Zestawy: one's own (Hammer+ – the skin with everything worn, under a name, put on with one click) and the ready ones. */
     function outfitsPane() {
       const on = HS.plusOn();
       const list = data.outfits;
@@ -971,10 +1054,13 @@
         return el;
       };
       return {
-        places: h('div.wd-places', h('span.wd-now', 'Moje zestawy'), list.length ? h('span.dim', fmt.count(list.length, 'zestaw', 'zestawy', 'zestawów')) : null, on ? null : HS.plusUi.lockChip()),
+        places: h('div.wd-places', h('span.wd-now', 'Zestawy'), list.length ? h('span.dim', fmt.count(list.length, 'zestaw', 'zestawy', 'zestawów')) : null, on ? null : HS.plusUi.lockChip()),
         body: [
+          list.length ? [h('h3.wd-sub', 'Twoje'), grid(list.map(one), '.outfits')] : null,
+          h('h3.wd-sub', 'Gotowe zestawy', h('small', 'Rzeczy, które do siebie pasują – jednym kliknięciem')),
+          grid(READY.map(readyTile), '.outfits'),
           list.length
-            ? grid(list.map(one), '.outfits')
+            ? null
             : h('div.wd-empty', HS.empty('outfit', 'Nie masz jeszcze zestawów', on ? 'Zestaw to skórka ze wszystkim, co masz na sobie, pod jedną nazwą – np. „Na PvP”. Ubierz się i kliknij „Zapisz zestaw”.' : 'Zestaw to skórka ze wszystkim, co masz na sobie, pod jedną nazwą – zakładasz całość jednym kliknięciem. Zestawy są częścią Hammer+.')),
         ],
         now: null,

@@ -1862,7 +1862,28 @@ def big_only(only=None):
     print(len(only or SEASON.BIG), 'big things → mod and launcher')
 
 
+def season_only(keys):
+    """--season <slot>_<id>,…: only these things of the seasons, painted anew where they stand in both lists."""
+    SEASON.load(sys.modules[__name__])
+    mod_file, ui_file = os.path.join(MOD, 'cosmetics.json'), os.path.join(LAUNCHER, 'cosmetics', 'cosmetics.json')
+    mod, ui = json.load(open(mod_file, encoding='utf-8')), json.load(open(ui_file, encoding='utf-8'))
+    for key in keys:
+        m, u = [], []
+        painted_like_a_season(key, SEASON.ITEMS[key], key, os.path.join(MOD, 'textures', 'cosmetics'), os.path.join(LAUNCHER, 'cosmetics'), m, u)
+        for items, entry in ((mod['items'], m), (ui, u)):
+            if entry:
+                items[next(i for i, e in enumerate(items) if e.get('file') == key)] = entry[0]
+    with open(mod_file, 'w', encoding='utf-8') as f:
+        dump_models(mod, f)
+    with open(ui_file, 'w', encoding='utf-8') as f:
+        json.dump(ui, f, ensure_ascii=False, indent=2)
+        f.write('\n')
+    print(len(keys), 'things of the seasons → mod and launcher')
+
+
 def main():
+    if '--season' in sys.argv:
+        return season_only(sys.argv[sys.argv.index('--season') + 1].split(','))
     if '--capes' in sys.argv:
         at = sys.argv.index('--capes') + 1
         return capes_only(sys.argv[at].split(',') if at < len(sys.argv) and not sys.argv[at].startswith('-') else None)

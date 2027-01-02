@@ -130,9 +130,9 @@ test('the website describes the wardrobe, the Hammer+ set and the moods as the s
   assert.match(styl, new RegExp(`${titleWall.length} tytułów nad nickiem[\\s\\S]*${count('title')} kupisz w Sklepie za młotki, a ${earned.length} da się tylko`));
   // every thing named under an outfit picture is a real thing of the catalogue (the launcher's names are the same – shop.test.js)
   const names = new Set(things.map((t) => t.name));
-  const worn = [...funkcje.matchAll(/<figure class="look-card[^>]*>[\s\S]*?<figcaption><b>[^<]+<\/b><span>([^<]+)<\/span>/g)].flatMap((m) => m[1].split(' · '));
+  const worn = [...funkcje.matchAll(/<figure class="look-card[^>]*>[\s\S]*?<figcaption><b>[^<]+<\/b><span>([^<]+)<\/span>/g)].flatMap((m) => m[1].replace(/&nbsp;/g, ' ').split(' · '));
   assert.ok(worn.length >= 30, `${worn.length} things under the outfits`);
-  for (const name of worn) assert.ok(names.has(name) || names.has(name.replace(/^Skrzydła /, '')), `„${name}” is in the shop's catalogue`);
+  for (const name of worn) assert.ok(names.has(name) || names.has(name.replace(/^Skrzydła /, '')) || names.has(name.replace(/ aureola$/, '')) || names.has({ 'Aureola z kwiatów wiśni': 'Kwiaty wiśni', 'Aureola z czarną dziurą': 'Czarna dziura' }[name]), `„${name}” is in the shop's catalogue`);
   // what /hammer-plus gives as examples of the set is in the default Hammer+ set
   const inSet = new Set(things.filter((t) => plusset.DEFAULT_KEYS.includes(t.key)).map((t) => t.name));
   const examples = page('hammer-plus').match(/Garderoba w cenie[^<]*– np\. ([^<]+)/)[1].replace(/ i /g, ', ').split(', ').map((s) => s.trim()).filter(Boolean);

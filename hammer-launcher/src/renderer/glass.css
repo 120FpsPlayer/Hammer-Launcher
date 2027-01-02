@@ -48,7 +48,8 @@
 option,optgroup{background:var(--solid);color:var(--text)}
 
 /* ── the classes ── */
-.glass{background:var(--glass-bg);-webkit-backdrop-filter:blur(var(--g-blur)) saturate(1.4);backdrop-filter:blur(var(--g-blur)) saturate(1.4);border:1px solid var(--glass-line);box-shadow:var(--glass-shadow);border-radius:var(--g-r);text-shadow:0 1px 3px rgba(0,0,0,.45)}
+/* --g-dim: how bright what shines through may be – a pane with small words on it takes less, or they drown where the sun stands behind it */
+.glass{background:var(--glass-bg);-webkit-backdrop-filter:blur(var(--g-blur)) saturate(1.4) brightness(var(--g-dim,1));backdrop-filter:blur(var(--g-blur)) saturate(1.4) brightness(var(--g-dim,1));border:1px solid var(--glass-line);box-shadow:var(--glass-shadow);border-radius:var(--g-r);text-shadow:0 1px 3px rgba(0,0,0,.45)}
 .glass-soft{background:var(--soft-bg);border:1px solid var(--soft-line);box-shadow:var(--soft-shadow);border-radius:var(--r)}
 .glass-btn{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:10px;min-width:0;height:44px;padding:0 17px;border-radius:15px;font-size:13px;font-weight:700;color:var(--text);
   background:linear-gradient(160deg,rgba(var(--g-light),.17),rgba(var(--g-foot),.36));border:1px solid rgba(var(--g-edge),.26);box-shadow:inset 0 1px 0 rgba(var(--g-light),.4),0 6px 18px rgba(10,3,0,.22);text-shadow:0 1px 3px rgba(0,0,0,.45);transition:transform .12s,background .15s,border-color .15s,box-shadow .15s,color .15s}

@@ -414,7 +414,7 @@ ui('Optymalizacja: „Słaby komp / laptop” and „Potato graphics” – what
   };
   await withLauncher({ patch }, async ({ page, nav, until }) => {
     await nav('Optymalizacja');
-    await until(() => document.querySelectorAll('.opt-boost').length === 2);
+    await until(() => document.querySelectorAll('.opt-boost').length === 3);
     const texts = await page.evaluate(() => [...document.querySelectorAll('.opt-boost p')].map((p) => p.textContent));
     assert.match(texts[0], /Tracisz ładny obraz i daleki widok/, 'the price is said before the click');
     for (const t of texts) assert.doesNotMatch(t, /\+?\d+ ?(%|FPS)/, 'no numbers nobody measured on this computer');
@@ -452,9 +452,55 @@ ui('Optymalizacja: „Słaby komp / laptop” and „Potato graphics” – what
   });
 });
 
+ui('„Dostrój do mojego komputera”: how fast and where, two measured numbers at the end, and everything back with one click', async () => {
+  const patch = () => {
+    const start = window.hs.benchmark.start;
+    window.__starts = [];
+    window.hs.benchmark.start = (id, opts) => (window.__starts.push({ id, ...opts }), start(id, opts));
+  };
+  await withLauncher({ patch }, async ({ page, nav, until }) => {
+    await nav('Optymalizacja');
+    await page.locator('.opt-boost.tune button', { hasText: 'Dostrój' }).click();
+    await until(() => document.querySelectorAll('.tune-goal').length === 3);
+    assert.match(await page.locator('.tune-goal').nth(1).innerText(), /144 FPS/, 'what this screen shows');
+    assert.match(await page.locator('.modal').innerText(), /około dwie minuty[\s\S]*Wszystko da się cofnąć/, 'how long, and that it can be taken back, before the click');
+    // (the page under the window and the window itself never stand wider than the screen)
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+    await page.locator('.tune-goal').nth(1).click();
+    await until(() => window.__starts.length === 1);
+    const [asked] = await page.evaluate(() => window.__starts);
+    assert.deepEqual([asked.id, asked.tune, typeof asked.world], ['hammershop', 144, 'string']);
+    await page.locator('.toast', { hasText: 'Nie ruszaj jej' }).waitFor();
+    // the game has closed: what was, what is, what was changed for it – and not one promise
+    await page.evaluate(() => window.__tuneDone('better'));
+    await page.locator('.tune-rows li').first().waitFor();
+    const words = await page.locator('.modal').innerText();
+    assert.match(words, /47[\s\S]*88[\s\S]*FPS/);
+    assert.match(words, /Chmury: wyłączone[\s\S]*Świat w 75% rozdzielczości[\s\S]*Widok: 12 → 9 chunków/);
+    assert.match(words, /Do 144 FPS zabrakło/, 'the goal was not reached: it says so');
+    await page.locator('.modal button', { hasText: 'Zostaw tak' }).click();
+    await until(() => document.querySelector('.opt-boost.tune.on'));
+    assert.match(await page.locator('.opt-boost.tune').innerText(), /47 → 88 FPS/);
+    await page.locator('.opt-boost.tune button', { hasText: 'Cofnij' }).click();
+    await page.locator('.toast', { hasText: 'Wróciły ustawienia sprzed dostrajania' }).waitFor();
+    await until(() => document.querySelector('.opt-boost.tune') && !document.querySelector('.opt-boost.tune.on'));
+    // nothing to change, and a game that was closed too early
+    for (const [how, said] of [['same', /nie ma co poprawiać[\s\S]*Nic nie trzeba było zmieniać/], [false, /nie zostało ukończone[\s\S]*Twoje ustawienia są takie, jak były/]]) {
+      await page.locator('.opt-boost.tune button.primary').click();
+      await page.locator('.tune-goal').first().click();
+      await until((n) => window.__starts.length === n && HS.state.running.get('hammershop') === 'starting' && document.querySelector('#toasts')?.textContent.includes('Nie ruszaj jej'), how === 'same' ? 2 : 3);
+      await page.evaluate((x) => window.__tuneDone(x), how);
+      await page.locator('.modal').waitFor();
+      assert.match(await page.locator('.modal').innerText(), said);
+      await page.locator('.modal .modal-foot button, .modal footer button, .modal button').last().click();
+      await until(() => !document.querySelector('.modal'));
+    }
+  });
+});
+
 ui('Szukaj finds the cards of Optymalizacja in whatever section they are', async () => {
   await withLauncher({}, async ({ page, nav, until }) => {
-    for (const [words, mark] of [['potato', '.opt-boost.potato.spotlit'], ['slaby komp', '.opt-boost.weak.spotlit'], ['flagi javy', '.opt-section[data-section="java"] .card.spotlit']]) {
+    for (const [words, mark] of [['potato', '.opt-boost.potato.spotlit'], ['slaby komp', '.opt-boost.weak.spotlit'], ['dostroj', '.opt-boost.tune.spotlit'], ['straznik fps', '[data-tour="guard"].spotlit'], ['flagi javy', '.opt-section[data-section="java"] .card.spotlit']]) {
       await nav('Graj');
       await page.keyboard.press('Control+k');
       await page.keyboard.type(words);
@@ -1047,9 +1093,9 @@ ui('Samouczek after the update: once more, what changed on the first card – �
       ['Mody wydajnościowe', 'Ulepszenia gry', 'Ustawienia grafiki', 'Shadery', 'Pamięć RAM', 'Flagi Javy', 'Priorytet i karta graficzna', 'Tryb laptopa', 'Po uruchomieniu gry', 'Test FPS'].map((t) => where[t]),
       ['mods', 'extras', 'gfx', 'gfx', 'java', 'java', 'system', 'system', 'system', 'fps'],
     );
-    assert.deepEqual(seen.slice(0, 5), ['Więcej FPS – najprościej', 'Słaby komp i Potato graphics', 'Stan tej instancji', 'Twój komputer', 'Sekcje']);
+    assert.deepEqual(seen.slice(0, 6), ['Więcej FPS – najprościej', 'Słaby komp i Potato graphics', 'Dostrój do mojego komputera', 'Stan tej instancji', 'Twój komputer', 'Sekcje']);
     assert.equal(seen.at(-1), 'Test FPS', 'the chapter ends with the measurement');
-    assert.equal(seen.length, 17);
+    assert.equal(seen.length, 18);
     for (const t of ['Twój komputer', 'Test FPS', 'Pamięć RAM', 'Flagi Javy', 'Ustawienia grafiki', 'Mody wydajnościowe', 'Shadery', 'Priorytet i karta graficzna', 'Tryb laptopa', 'Moc trybu laptopa', 'Plan zasilania na czas gry', 'Po uruchomieniu gry']) assert.ok(seen.includes(t), `${t} in ${seen.join(', ')}`);
     // back to „Tryb laptopa”: the ring stands around the switch's row, a tip under the text
     while ((await page.locator('.tour-title').textContent()) !== 'Tryb laptopa') {

@@ -49,7 +49,7 @@
     const names = [title, ...window.HS_I18N.readings(title)];
     let tries = 0;
     const look = () => {
-      const card = [...document.querySelectorAll('#view .card-head h2, #view .opt-boost-txt > b')].find((el) => names.some((n) => el.textContent.trim().startsWith(n)))?.closest('.opt-boost, .card');
+      const card = [...document.querySelectorAll('#view .card-head h2, #view .opt-boost-txt > b, #view .card .set-row .txt > b')].find((el) => names.some((n) => el.textContent.trim().startsWith(n)))?.closest('.opt-boost, .set-row, .card');
       if (card) return flash(card);
       if ((tries += 1) < 16 && HS.nav.current() === view) setTimeout(look, 120);
     };
@@ -85,7 +85,7 @@
     inside('skin-glow', 'skin', 'sparkles', 'Poświata', 'aureola aura smuga', () => HS.skinUi.open('extras', 'halo'));
     inside('skin-items', 'skin', 'hammer', 'Przedmioty', 'miecz kilof luk skorki przedmiotow', () => HS.skinUi.open('items'));
     inside('skin-effects', 'skin', 'fire', 'Efekty', 'efekty zabojstwa trafienia slad miecza energia krag skoku rozpad polysk kill hit atak', () => HS.skinUi.open('effects'));
-    inside('skin-outfits', 'skin', 'outfit', 'Moje zestawy', 'zestaw stroj outfit zapisz', () => HS.skinUi.open('outfits'));
+    inside('skin-outfits', 'skin', 'outfit', 'Zestawy', 'moje gotowe zestaw stroj outfit zapisz komplet demon serafin', () => HS.skinUi.open('outfits'));
     // (two places of „Efekty”, four of „Styl”)
     inside('skin-titles', 'skin', 'medal', 'Tytuły', 'tytul nad nickiem ranga title do zdobycia', () => HS.skinUi.open('effects', 'title'));
     inside('skin-entrances', 'skin', 'bolt', 'Wejścia', 'wejscie z efektem na serwer entrance piorun portal', () => HS.skinUi.open('effects', 'entrance'));
@@ -185,9 +185,11 @@
     const fps = (title, ic, words, section) => list.push({ kind: 'setting', id: `setting:optimize:${title}`, icon: ic, title, sub: HS.views.optimize.title, words, run: () => showCard('optimize', title, section ? () => HS.optimizeUi.open(section) : null) });
     fps('Słaby komp / laptop', 'laptop', 'slaby komputer laptop max fps najwiecej fps tryb');
     fps('Potato graphics', 'image', 'potato ziemniak tekstury piksele fps');
+    fps('Dostrój do mojego komputera', 'gauge', 'dostroj dostrajanie automatycznie sprawdz klatki fps ustawienia');
     fps('Pamięć RAM', 'memory', 'ram pamiec gry', 'java');
     fps('Flagi Javy', 'java', 'java g1gc zgc flagi', 'java');
     fps('Ustawienia grafiki', 'palette', 'grafika presety slaby komputer maks fps jakosc', 'gfx');
+    fps('Strażnik FPS', 'shield', 'straznik fps pilnuje klatek mgla 60', 'gfx');
     fps('Silnik grafiki', 'cpu', 'vulkan opengl api sterownik render', 'gfx');
     fps('Mody wydajnościowe', 'bolt', 'sodium lithium mody fps', 'mods');
     fps('Shadery dopasowane do komputera', 'sun', 'shadery iris', 'gfx');

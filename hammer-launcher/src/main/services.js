@@ -898,7 +898,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     air = found;
     if (!settings.get().liveTold) {
       settings.set({ liveTold: true });
-      emit('toast', { kind: 'info', text: `Działa ${found}, więc gra będzie na pełnym ekranie bez ramki – okno czatu z live’a zostanie nad nią. Nie widać go? Odepnij czat jeszcze raz („Pop-out”). Zmienisz to w Ustawienia → Gra.`, ms: 18_000 });
+      emit('toast', { kind: 'info', text: `Działa ${found}, więc pełny ekran gry będzie bez ramki – okno czatu z live’a zostanie nad nim. Nie widać go? Odepnij czat jeszcze raz („Pop-out”). Zmienisz to w Ustawienia → Gra.`, ms: 18_000 });
     }
     return true;
   }
@@ -1496,8 +1496,9 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       const s = settings.get();
       const sys = systemInfo(gpuInfo(), display());
       const java = javaOf(instance, s);
-      const rec = recommend({ totalMem: sys.totalMem, cpuCores: sys.cpuCores, javaMajor: java.major, gpu: sys.gpus.length ? sys.gpus : sys.gpu, refreshHz: sys.refreshHz }, instance, countMods(instance.dir));
-      const heap = memoryFor({ instance, settings: s, totalMem: sys.totalMem, modCount: countMods(instance.dir) });
+      const modCount = countMods(instance.dir);
+      const rec = recommend({ totalMem: sys.totalMem, cpuCores: sys.cpuCores, javaMajor: java.major, gpu: sys.gpus.length ? sys.gpus : sys.gpu, refreshHz: sys.refreshHz }, instance, modCount);
+      const heap = memoryFor({ instance, settings: s, totalMem: sys.totalMem, modCount });
       return fpsTest.advice(run, {
         graphics: readGraphics(instance.dir),
         refreshHz: sys.refreshHz,
@@ -1505,8 +1506,8 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
         memoryMb: rec.memoryMb,
         memoryAuto: instance.memoryMb == null && s.memoryMb == null,
         turbo: rec.turbo,
-        zgc: smoothFits({ javaMajor: java.major, memoryMb: heap, cpuCores: sys.cpuCores }),
-        jvmPreset: effectivePreset(instance.jvmPreset || s.jvmPreset || 'recommended', java.major, heap, { cpuCores: sys.cpuCores }),
+        zgc: smoothFits({ javaMajor: java.major, memoryMb: heap, cpuCores: sys.cpuCores, modCount }),
+        jvmPreset: effectivePreset(instance.jvmPreset || s.jvmPreset || 'recommended', java.major, heap, { cpuCores: sys.cpuCores, modCount }),
       });
     } catch {
       return []; // tips are a nicety – the result is shown all the same
@@ -1696,7 +1697,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     const modCount = countMods(instance.dir);
     const memoryMb = memoryFor({ instance, settings: s, totalMem: sys.totalMem, modCount });
     const flags = (preset) => jvmArgs({ preset, javaMajor: java.major, memoryMb, modCount, cpuCores: sys.cpuCores });
-    const runs = (preset) => effectivePreset(preset, java.major, memoryMb, { cpuCores: sys.cpuCores });
+    const runs = (preset) => effectivePreset(preset, java.major, memoryMb, { cpuCores: sys.cpuCores, modCount });
     // The card the game drew on last time (gamegpu.js) – judged against the computer as it is now.
     const seen = instance.gameGpu?.renderer ? { ...gameGpu.judge(instance.gameGpu.renderer, sys.gpus.length ? sys.gpus : sys.gpu), at: instance.gameGpu.at ?? null, java: instance.gameGpu.java ?? null } : null;
     const recommendation = recommend({ totalMem: sys.totalMem, cpuCores: sys.cpuCores, javaMajor: java.major, gpu: sys.gpus.length ? sys.gpus : sys.gpu, refreshHz: sys.refreshHz }, instance, modCount);
@@ -1812,7 +1813,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       memoryMb: heapMb,
       memoryAuto: instance.memoryMb == null && s.memoryMb == null,
       modCount,
-      jvmPreset: effectivePreset(preset, java.major, heapMb, { cpuCores: os.cpus().length }),
+      jvmPreset: effectivePreset(preset, java.major, heapMb, { cpuCores: os.cpus().length, modCount }),
       // What is still wrong after the work (mods that fight each other, things that would spoil a start).
       health: healthNow(instance, heapMb, modCount),
       javaMajor: java.major,
@@ -2988,19 +2989,12 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     const cosmetics = Object.fromEntries(Object.entries(wornCosmetics()).filter(([, id]) => id));
     return { cape, ...(cape === DESIGN_CAPE && { design: savedDesign() }), cosmetics };
   }
-  /**
-   * The rest of an outfit goes on after its skin: what it names and the account may wear now; places it leaves empty are
-   * emptied. What Hammer+ no longer gives, or the account no longer has, is left out – `warning` names it.
-   */
-  async function wearOutfit(id, res) {
-    const look = skinStore.outfits().find((o) => o.id === id)?.look;
-    if (!look) return res;
+  /** The settings that put these on, place by place. What the account may not wear now is named in `missing` – its place stays empty. */
+  function patchOf(wanted, slots, missing) {
     const open = codeItems.unlocked();
     const set = plus.status().active ? codeItems.plusSet() : null;
-    const wanted = cleanLook(look.cosmetics, cosmeticList);
-    const missing = [];
     const patch = {};
-    for (const slot of COSMETIC_SLOTS) {
+    for (const slot of slots) {
       let next = wanted[slot];
       if (next && !plusCovers(set, slot, next) && !(open[slot] ?? []).includes(next)) {
         missing.push(nameOfLook(slot, next));
@@ -3009,6 +3003,24 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       if (slot === 'halo') Object.assign(patch, { cosmeticHalo: Boolean(next), ...(next && { cosmeticHaloStyle: next }) });
       else patch[COSMETIC_KEYS[slot]] = next;
     }
+    return patch;
+  }
+  /** Several places at once – „Gotowe zestawy” (renderer/js/readysets.js) and the way back from one: { slot: id | '' } → the state as of setCosmetic + missing: [names]. */
+  async function wearMany(looks) {
+    const slots = COSMETIC_SLOTS.filter((slot) => looks && typeof looks === 'object' && Object.hasOwn(looks, slot));
+    const missing = [];
+    settings.set(patchOf(cleanLook(looks, cosmeticList), slots, missing));
+    return { ...cosmeticState(), ...(await shareCape()), missing };
+  }
+  /**
+   * The rest of an outfit goes on after its skin: what it names and the account may wear now; places it leaves empty are
+   * emptied. What Hammer+ no longer gives, or the account no longer has, is left out – `warning` names it.
+   */
+  async function wearOutfit(id, res) {
+    const look = skinStore.outfits().find((o) => o.id === id)?.look;
+    if (!look) return res;
+    const missing = [];
+    const patch = patchOf(cleanLook(look.cosmetics, cosmeticList), COSMETIC_SLOTS, missing);
     const design = look.cape === DESIGN_CAPE ? capeDesigns.clean(look.design) : '';
     if (design && mayMake(DESIGN_CAPE)) patch.capeDesign = design;
     const cape = typeof look.cape === 'string' ? look.cape : '';
@@ -3999,6 +4011,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       /** Dodatki na postać: { items: [{ id, slot, name }], wings, halo, hat, plus } – setCosmetic answers the same (+ shared, note). */
       cosmetics: () => cosmeticState(),
       setCosmetic: (slot, value) => setCosmetic(slot, value),
+      wearMany: (looks) => wearMany(looks),
     },
     /** „Efekty” (Skórka): { effects, pictures, picked, plus } – set answers the same. */
     effects: {

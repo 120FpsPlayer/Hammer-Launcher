@@ -247,6 +247,7 @@ const api = {
     saveDesign: (code) => call('plus:cape-design', code),
     cosmetics: () => call('plus:cosmetics'),
     setCosmetic: (slot, value) => call('plus:cosmetic', slot, value),
+    wearMany: (looks) => call('plus:wear-many', looks),
   },
   // „Efekty” on the Skórka page: kill and hit effects, the sword trail … – the same options as in the game's panel
   effects: { state: () => call('effects:state'), set: (id, patch) => call('effects:set', id, patch) },

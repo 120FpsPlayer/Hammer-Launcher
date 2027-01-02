@@ -11,7 +11,7 @@ const path = require('node:path');
 const { EventEmitter } = require('node:events');
 const { createOptimizer, PERFORMANCE_MODS, LIVE_STARTS, startedLive, gameEra } = require('../src/main/optimizer');
 const { GAME_EXTRAS, EXTRA_GROUPS, COMPANIONS } = require('../src/main/extras');
-const { jvmArgs, effectivePreset, smoothFits, ZGC_MIN_MB } = require('../src/main/jvm');
+const { jvmArgs, effectivePreset, smoothFits, recommendMemory, ZGC_MIN_MB } = require('../src/main/jvm');
 const { createServices } = require('../src/main/services');
 const { tmpDir, mockFetch } = require('./helpers');
 
@@ -225,6 +225,9 @@ test('Java flags: ZGC only on Java 21+ and from 4 GB of game memory – below th
   assert.equal(smoothFits(pc), true);
   for (const [less, why] of [[{ javaMajor: 17 }, 'the older games'], [{ memoryMb: 3840 }, 'little memory for the game'], [{ cpuCores: 4 }, 'a processor with four threads'], [{ cpuCores: null }, 'nobody knows the processor'], [{ memoryMb: null }, 'nobody knows the memory'], [{ platform: 'win32', release: '10.0.16299' }, 'Windows 10 before 1803: Java would not start'], [{ platform: 'win32', release: '6.1.7601' }, 'Windows 7']]) assert.equal(smoothFits({ ...pc, ...less }), false, why);
   for (const release of ['10.0.17134', '10.0.19045', '10.0.26100']) assert.equal(smoothFits({ ...pc, platform: 'win32', release }), true, release);
+  // many mods fill the memory for good: ZGC needs its room beside them (the launcher's own advice for that many mods is always enough)
+  for (const [modCount, memoryMb, fits] of [[39, 4096, true], [80, 4096, false], [80, 5120, true], [200, 6144, false], [200, 6656, true]]) assert.equal(smoothFits({ ...pc, modCount, memoryMb }), fits, `${modCount} mods in ${memoryMb} MB`);
+  for (const modCount of [0, 45, 90, 160, 300]) assert.equal(smoothFits({ ...pc, modCount, memoryMb: recommendMemory(32 * 1024 ** 3, { modCount, loader: 'fabric' }) }), true, `${modCount} mods, memory picked by the launcher`);
   const auto = jvmArgs({ preset: 'recommended', modCount: 0, ...pc });
   assert.deepEqual(auto, jvmArgs({ preset: 'zgc', javaMajor: 21, memoryMb: 4096, modCount: 0 }), 'exactly the set of „ZGC”');
   assert.equal(effectivePreset('zgc', 21, 8192, { platform: 'win32', release: '10.0.16299' }), 'g1', 'picked by hand it does not stop the game on an old Windows either');

@@ -1190,6 +1190,7 @@ if (!app.requestSingleInstanceLock()) {
     handle('plus:cape-remove', () => s().plus.removeCape());
     handle('plus:cape-design', (code) => s().plus.saveDesign(typeof code === 'string' ? code.slice(0, 400) : ''));
     handle('plus:cosmetics', () => s().plus.cosmetics());
+    handle('plus:wear-many', (looks) => s().plus.wearMany(looks && typeof looks === 'object' ? looks : {}));
     handle('plus:cosmetic', (slot, value) => s().plus.setCosmetic(typeof slot === 'string' ? slot : '', typeof value === 'string' || typeof value === 'boolean' ? value : null));
     handle('effects:state', () => s().effects.state());
     handle('effects:set', (id, patch) => s().effects.set(typeof id === 'string' ? id : '', patch && typeof patch === 'object' ? { ...(typeof patch.on === 'boolean' && { on: patch.on }), ...(patch.set && typeof patch.set === 'object' && { set: patch.set }) } : {}));

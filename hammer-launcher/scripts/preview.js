@@ -801,14 +801,31 @@ function mock() {
         : [{ kind: 'tip', text: 'Ten test był bez modów wydajnościowych. „Zoptymalizuj wszystko” doda Sodium, Lithium i resztę zestawu – zwykle to największa różnica.', action: { type: 'optimize' } }, { kind: 'info', text: 'Dużo przycięć (1% low daleko od średniej) – w pierwszych sekundach gra często jeszcze wczytuje teren. Test 30 s da pewniejszy wynik.' }];
   const benchInfo = (id) => {
     const i = instances.find((x) => x.id === id) ?? instances[0];
-    const base = { lengths: [10, 20, 30], seconds: 20, worlds: [], running: false, history: [], comparison: null, advice: [] };
+    const base = { lengths: [10, 20, 30], seconds: 20, worlds: [], running: false, history: [], comparison: null, advice: [], tunes: false, screenHz: 144, tuned: null };
     if (!['fabric', 'quilt'].includes(i.loader)) return { ...base, available: false, reason: 'loader', note: 'Test FPS mierzy Hammer Client, a on działa tylko w instancjach Fabric i Quilt.' };
     if (i.hammerClient === false) return { ...base, available: false, reason: 'off', note: 'W tej instancji Hammer Client jest wyłączony – włącz go w edycji instancji, żeby zmierzyć FPS.' };
     const mine = id === 'hammershop';
     const history = mine ? benchRuns.map((r) => ({ ...r })) : [];
-    return { ...base, available: true, reason: null, note: null, worlds: mine ? worlds.filter((w) => !w.broken).map((w) => ({ folder: w.folder, name: w.name, lastPlayed: w.lastPlayed, iconUrl: w.iconUrl })) : [], history, comparison: benchCompare(history[1], history[0]), advice: benchAdvice(history[0]) };
+    return { ...base, available: true, reason: null, note: null, tunes: true, tuned: tunedOf.get(id) ?? null, worlds: mine ? worlds.filter((w) => !w.broken).map((w) => ({ folder: w.folder, name: w.name, lastPlayed: w.lastPlayed, iconUrl: w.iconUrl })) : [], history, comparison: benchCompare(history[1], history[0]), advice: benchAdvice(history[0]) };
   };
-  let benchNow = null; // the test that "runs": { id, world, worldName, seconds }
+  let benchNow = null; // the test that "runs": { id, world, worldName, seconds, tune }
+  // „Dostrój do mojego komputera”: what the last one of an instance brought; window.__tuneDone('better' | 'same' | 'short' | false) – the game that tuned itself closes
+  const tunedOf = new Map();
+  window.__tuneDone = (how = 'better') => {
+    const t = benchNow;
+    benchNow = null;
+    window.__emit('game:state', { instanceId: t.id, state: 'exited', code: 0, playedMs: 128000, benchmark: true });
+    if (!how) return window.__emit('benchmark:done', { instanceId: t.id, ok: false, tuning: null, tuned: true, reason: 'missing', reasons: ['Gra została zamknięta, zanim skończyła – nie zamykaj jej, zamknie się sama. Twoje ustawienia są takie, jak były.', 'Świat się nie wczytał (albo bardzo długo) – otwórz go raz zwykłym „Graj” i spróbuj ponownie.'] });
+    const same = how === 'same';
+    const tuning = {
+      goal: t.tune, before: same ? [212.4, 131] : [47.2, 22.6], after: same ? [212.4, 131] : how === 'short' ? [52.1, 24.2] : [88.3, 51.4],
+      taken: same ? [] : [{ id: 'clouds_off', gain: 0.12 }, { id: 'world_75', gain: 0.21 }, { id: 'glass', gain: 0.06 }], useless: [{ id: 'shadows', gain: 0.002 }],
+      old: same ? {} : { clouds: 'fancy', world: '100', glass: '70', renderDistance: '12' }, now: same ? {} : { clouds: 'off', world: '75', glass: '0', renderDistance: '9' },
+      mc: '1.21.1', version: '4.0.1', finishedAt: Date.now(), world: t.world, worldName: t.worldName, undone: false,
+    };
+    tunedOf.set(t.id, tuning);
+    return window.__emit('benchmark:done', { instanceId: t.id, ok: true, tuning });
+  };
   /** The game of the running test closed: with a result (ok) or without one. */
   window.__benchDone = (ok) => {
     const t = benchNow;
@@ -1126,12 +1143,13 @@ function mock() {
     benchmark: {
       info: async (id) => (await wait(120), { ...benchInfo(id), running: benchNow?.id === id }),
       start: async (id, opts) => {
+        benchNow = { id, world: opts.world, worldName: opts.worldName, seconds: opts.seconds, tune: opts.tune ?? null };
         await wait(200);
-        benchNow = { id, world: opts.world, worldName: opts.worldName, seconds: opts.seconds };
         window.__emit('game:state', { instanceId: id, state: 'starting', benchmark: true });
         return { ok: true, memoryMb: 4096, benchmark: true };
       },
       running: async () => (benchNow ? [benchNow.id] : []),
+      undoTuning: async (id) => (await wait(120), tunedOf.set(id, { ...tunedOf.get(id), undone: true }), { back: 4 }),
     },
     play: { summary: async () => summary, dismiss: async () => ((summary = null), true) },
     updates: {
@@ -1256,7 +1274,9 @@ function mock() {
           modCount: 14 + optExtrasOn(i.id).length,
           // „Stan tej instancji” and „Do sprawdzenia” (a step sets window.__optHealth to show problems)
           current: { graphics: window.__optGraphics ?? null, untouched: !window.__optGraphics },
-          boost: { ...optBoost(i.id), advised: Boolean(window.__optWeakPc), memoryMb: 3072 },
+          boost: { ...optBoost(i.id), tunes: benchInfo(i.id).tunes, advised: Boolean(window.__optWeakPc), memoryMb: 3072 },
+          guard: benchInfo(i.id).tunes,
+          tuned: benchInfo(i.id).tuned,
           health: i.loader === 'vanilla' ? { conflicts: [], warnings: [] } : (window.__optHealth ?? { conflicts: [], warnings: [] }),
           recommendation: {
             memoryMb: 4096, jvmPreset: 'recommended', optionsPreset: 'balanced', turbo: true, gpuClass: 'highend',
@@ -1888,6 +1908,16 @@ function mock() {
         }
         plus.look[slot] = slot === 'halo' && typeof value === 'boolean' ? (value ? 'halo' : '') : value || '';
         return { ...cosmeticState(), shared: true, note: null };
+      },
+      wearMany: async (looks) => {
+        await wait(160);
+        const missing = [];
+        for (const [slot, id] of Object.entries(looks)) {
+          const may = !id || (codeUnlocked()[slot] ?? []).includes(id) || viaPlus(slot, id);
+          if (!may) missing.push([...(window.__cosmetics ?? []), ...HELD].find((c) => c.slot === slot && c.id === id)?.name ?? id);
+          plus.look[slot] = may ? id : '';
+        }
+        return { ...cosmeticState(), shared: true, note: null, missing };
       },
     },
     theme: {
@@ -2952,7 +2982,7 @@ async function main() {
   await nav('Szafa');
   await page.waitForTimeout(600);
   await wardrobe('outfits');
-  await count('.k-outfit', 3);
+  await count('.k-outfit[data-outfit]', 3);
   await count('.k-outfit .plus-locked', 3);
   await shot('47-szafa-zestawy-bez-hammerplus');
   // The two free Hammer capes can be worn, the others and one's own picture are dark with a lock and their price in młotki
@@ -3827,17 +3857,17 @@ async function main() {
   await small('65b-nowy-zestaw-male-okno');
   await confirm();
   await page.waitForTimeout(600);
-  await count('.k-outfit', 4);
-  await count('.k-outfit.on', 1);
+  await count('.k-outfit[data-outfit]', 4);
+  await count('.k-outfit[data-outfit].on', 1);
   await noToasts();
   await page.waitForTimeout(600);
   await shot('64-szafa-zestawy');
-  await page.locator('.k-outfit', { hasText: 'Na PvP' }).locator('.btn.primary').click();
+  await page.locator('.k-outfit[data-outfit]', { hasText: 'Na PvP' }).locator('.btn.primary').click();
   await page.waitForTimeout(700);
   await noToasts();
   await page.locator('.k-outfit button[title="Usuń zestaw"]').last().click();
   await confirm();
-  await count('.k-outfit', 3);
+  await count('.k-outfit[data-outfit]', 3);
   // everything off again, one by one, from „Na sobie”
   for (let n = await page.locator('.wd-worn[data-worn]:not([data-worn="cape"])').count(); n > 0; n -= 1) {
     const one = page.locator('.wd-worn[data-worn]:not([data-worn="cape"])').last();
@@ -4392,6 +4422,31 @@ async function main() {
     if (!(await page.locator(`.opt-section[data-section="${key}"]`).locator(mark).count())) errors.push(`Optymalizacja: sekcja „${key}” jest pusta`);
     await fits(`Optymalizacja – sekcja ${key}`);
   }
+
+  // „Dostrój do mojego komputera”: the question, the game at work, what came of it, back again.
+  await nav('Optymalizacja');
+  await count('.opt-boost.tune', 1);
+  await shot('99-dostroj');
+  await small('99b-dostroj-male-okno', () => fits('Więcej FPS z „Dostrój”, małe okno'));
+  await page.locator('.opt-boost.tune button', { hasText: 'Dostrój' }).click();
+  await count('.tune-goal', 3);
+  await page.waitForTimeout(400);
+  await shot('99c-dostroj-pytanie');
+  await page.locator('.tune-goal').nth(0).click();
+  await page.waitForTimeout(400);
+  await count('.modal .tune', 0);
+  await noToasts();
+  await page.evaluate(() => window.__tuneDone('better'));
+  await count('.tune-rows li', 4);
+  await page.waitForTimeout(400);
+  await shot('99d-dostroj-wynik');
+  await page.locator('.modal button', { hasText: 'Zostaw tak' }).click();
+  await count('.opt-boost.tune.on', 1);
+  await page.waitForTimeout(400);
+  await shot('99e-dostroj-dostrojone');
+  await page.locator('.opt-boost.tune button', { hasText: 'Cofnij' }).click();
+  await count('.opt-boost.tune.on', 0);
+  await noToasts();
 
   // Optymalizacja → Test FPS: the form, the last result next to the one before, the history.
   await nav('Optymalizacja');

@@ -83,6 +83,8 @@ class Wing:
     """A pair of wings built from pieces that hang on one another. Everything is given for the left wing (x outwards from the
     root, y down from the wing's pivot); the right one is its mirror."""
 
+    SEAM = 0.5
+
     def __init__(self, width, height, top, cuts, root=(1.0, 2.5, 3.2)):
         self.w, self.h, self.top, self.edges, self.root = width, height, top, [0, *cuts, width], root
         self.n = len(self.edges) - 1
@@ -113,6 +115,11 @@ class Wing:
                 for i in range(frm, to):
                     a, b = self.edges[i], self.edges[i + 1]
                     piece = box((0 if side > 0 else -(b - a), top, z - depth / 2), (b - a, height, depth), f'{tex}{i}', inflate, side < 0)
+                    # a thick layer stands off the hinge: where the wing bends its plates part, and what is light behind them shone through as a thin
+                    # line – a strip of the same picture lies just under both of them
+                    if depth > 0.8 and not glow and i < to - 1:
+                        o = b - a - self.SEAM
+                        out[first + i]['boxes'].append(box((o if side > 0 else -o - 2 * self.SEAM, top, z - depth / 2 + 0.14), (2 * self.SEAM, height, depth - 0.28), f'{tex}{i}in', 0, side < 0))
                     if not glow and not more:
                         out[first + i]['boxes'].append(piece)
                     else:
@@ -204,6 +211,8 @@ class Sheet:
         for i in range(len(edges) - 1):
             if f'{tex}{i}' in self.areas or f'{tex}{i}_g' in self.areas:
                 self.pane(f'{tex}{i}', pic.crop(edges[i], edges[i + 1]))
+            if f'{tex}{i}in' in self.areas:
+                self.pane(f'{tex}{i}in', pic.crop(edges[i + 1] - Wing.SEAM, edges[i + 1] + Wing.SEAM))
         return self
 
 

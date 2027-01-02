@@ -70,6 +70,52 @@ const fits = async (page, where) => assert.deepEqual(await page.evaluate(() => [
 const thing = (key) => `.wd-tile[data-thing="${key}"]`;
 
 /* ── Kreator peleryny ── */
+ui('„Gotowe zestawy”: one click puts the whole outfit on and one takes it off again; without Hammer+ the window says what is missing and what it costs', async () => {
+  const body = () => window.hs.plus.cosmetics().then((c) => ({ wings: c.wings || '', hat: c.hat || '', pet: c.pet || '', aura: c.aura || '', back: c.back || '', trail: c.trail || '' }));
+  await withLauncher({ patch: () => window.hs.plus }, async ({ page, nav, until }) => {
+    await page.evaluate(() => window.__plus(true));
+    await nav('Szafa');
+    await page.evaluate(() => window.hs.plus.setCosmetic('hat', 'crown'));
+    await nav('Graj');
+    await nav('Szafa');
+    await page.locator('.wd-sets').click();
+    const ids = await page.evaluate(() => HS_SETS.SETS.map((s) => s.id));
+    await until((n) => document.querySelectorAll('[data-ready]').length === n, ids.length);
+    // on: everything of it, and what it does not name there comes off
+    await page.locator('[data-ready="hell"] button', { hasText: 'Załóż' }).click();
+    await until(() => document.querySelector('[data-ready="hell"].on'));
+    assert.deepEqual(await page.evaluate(body), { wings: 'demonwings', hat: 'ramhorns', pet: 'cerberus', aura: 'hellgate', back: '', trail: '' });
+    // … and the way back
+    await page.locator('.toast', { hasText: 'Założono zestaw „Władca piekieł”' }).locator('button', { hasText: 'Cofnij' }).click();
+    await until(() => !document.querySelector('[data-ready].on'));
+    assert.deepEqual(await page.evaluate(body), { wings: '', hat: 'crown', pet: '', aura: '', back: '', trail: '' });
+    // the window: every thing by name, and the same button
+    await page.locator('[data-ready="arcade"] .wd-pic').click();
+    await until(() => document.querySelectorAll('.set-thing').length === 7);
+    assert.match(await page.locator('.set-things').innerText(), /Automat na plecach[\s\S]*Mimik/);
+    assert.equal(await page.locator('.set-thing.locked').count(), 0);
+    await page.locator('.modal button', { hasText: 'Załóż cały zestaw' }).click();
+    await until(() => !document.querySelector('.modal') && document.querySelector('[data-ready="arcade"].on'));
+    assert.equal((await page.evaluate(body)).back, 'arcade');
+  });
+  await withLauncher({}, async ({ page, nav, until }) => {
+    await nav('Szafa');
+    await page.locator('.wd-sets').click();
+    await until(() => document.querySelectorAll('[data-ready]').length > 10);
+    assert.match(await page.locator('[data-ready="hell"]').innerText(), /Masz 0 z 9[\s\S]*Zobacz/);
+    await page.locator('[data-ready="hell"] button', { hasText: 'Zobacz' }).click();
+    await until(() => document.querySelectorAll('.set-thing.locked').length === 9);
+    const words = await page.locator('.modal').innerText();
+    assert.match(words, /Brakuje: 9 rzeczy/);
+    assert.match(words, /Z aktywnym Hammer\+ nosisz wszystkie te rzeczy od razu/);
+    assert.equal(await page.locator('.modal button.primary').isDisabled(), true, 'nothing of it to put on');
+    // the price leads to the thing's own window in the Sklep
+    await page.locator('.set-thing[data-part="pet/cerberus"] button').click();
+    await page.locator('.modal', { hasText: 'Mały cerber' }).waitFor();
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+  });
+});
+
 ui('Kreator peleryny: a shape is added, dragged, stretched, turned and layered right on the cape; undone, kept when the window closes, saved', async () => {
   await withLauncher({}, async ({ page, until }) => {
     await page.evaluate(() => window.__plus(true));
@@ -441,7 +487,7 @@ ui('Szafa → Styl: a walk and a pose are seen on the own figure – under the m
       await until((s) => !document.querySelector(`.wd-worn[data-worn="${s}"]`), slot);
     }
     await until(() => HS.figure3d.debug().stages[0].moves === 'show');
-    await page.locator('.k-outfit', { hasText: 'Król' }).locator('.btn.primary').click();
+    await page.locator('.k-outfit[data-outfit]', { hasText: 'Król' }).locator('.btn.primary').click();
     await until(() => document.querySelector('.wd-worn[data-worn="walk"]') && document.querySelector('.wd-worn[data-worn="pose"]'));
     // the own figure on Graj stands like that too
     await nav('Graj');

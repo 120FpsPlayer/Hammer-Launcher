@@ -404,12 +404,21 @@
         if (info.boost?.weak.on && !(await HS.confirmDialog({ title: 'Wyłączyć tryb „Słaby komp / laptop”?', text: 'Launcher dobierze zwykłe ustawienia dla Twojego komputera, a ten tryb się wyłączy.', confirm: 'Dobierz zwykłe' }))) return;
         go();
       };
+      /** One thing the button will set, as it is for this computer. */
+      const sets = (ic, what, value) => h('div.auto-set', icon(ic), h('span', h('small', what), h('b', value)));
       clear(
         autoBox,
         h(
           'div.auto',
           h('div.auto-head', h('span.overline', 'Jeden przycisk robi wszystko'), h('h2', 'Jedno kliknięcie – więcej FPS')),
-          h('p.muted', `Dla Twojego komputera: ${fmt.mb(r.memoryMb)} RAM, flagi „${jvmTitle(r.jvmPreset)}”, grafika „${gfxTitle(r.optionsPreset)}”${modded ? ` i mody wydajnościowe${turbo ? ' z dodatkami Turbo' : ''}` : ''}.`),
+          h('p.muted', 'Dobrane do Twojego komputera i do tej instancji:'),
+          h(
+            'div.auto-sets',
+            sets('memory', 'Pamięć dla gry', fmt.mb(r.memoryMb)),
+            sets('java', 'Flagi Javy', jvmTitle(r.jvmPreset)),
+            sets('palette', 'Grafika', gfxTitle(r.optionsPreset)),
+            modded ? sets('bolt', 'Mody FPS', turbo ? 'z dodatkami Turbo' : 'sprawdzony zestaw') : null,
+          ),
           h('div.auto-acts', btn, h('button.glass-btn', { type: 'button', onclick: () => whyDialog(info) }, icon('info'), 'Dlaczego?')),
         ),
       );
@@ -498,7 +507,7 @@
         h('span.opt-boost-icon', icon('gauge')),
         h(
           'div.opt-boost-txt',
-          h('b', 'Dostrój do mojego komputera', on ? HS.chip(`${fmt.fps(t.before[0])} → ${fmt.fps(t.after[0])} FPS`, 'ok') : null),
+          h('b', 'Dostrój do mojego komputera', on ? HS.chip(`${fmt.fps(Math.round(t.before[0]))} → ${fmt.fps(Math.round(t.after[0]))} FPS`, 'ok') : null),
           h('p', on && t.worldName ? `Sprawdzone na tym komputerze w świecie „${t.worldName}”. Zmienione jest tylko to, co naprawdę dało klatki.` : on ? 'Sprawdzone na tym komputerze. Zmienione jest tylko to, co naprawdę dało klatki.' : 'Gra sama sprawdza po kolei, co na tym komputerze naprawdę daje klatki, i zmienia tylko to. Na koniec widzisz, ile było i ile jest.'),
         ),
         h('div.opt-boost-acts', back, go),

@@ -914,7 +914,7 @@ AI panel („Jarvis”) begins with nothing else.
   - **`ui.png` is drawn smoothed, so a sprite's edge takes half of what lies beside it**: the fade strip right under the disc
     left a thin line at the lower corners of every rounded Hammer panel (since the first versions; seen on 24 December).
     In `tools/gen_assets.py` `ui_sheet` the disc, the fades and the hues stand alone now; `UiSheetTest` watches it.
-  - **Samouczek**: 41 steps (Start 4, Granie 8, Więcej FPS 17, Wygląd i Sklep 4, Na koniec 8); a step may have an
+  - **Samouczek**: 42 steps (Start 4, Granie 8, Więcej FPS 18, Wygląd i Sklep 4, Na koniec 8); a step may have an
     async `open` that opens its section / category / tab first. It is not shown again by itself for 2.0.6.
   - Hammer Client's „Co nowego” lists Klimaty, the effects and filters, the wardrobe, the HUD editor, „Wydajność”
     and the new game screens.
@@ -1934,6 +1934,12 @@ AI panel („Jarvis”) begins with nothing else.
     `gen_elytra.py`. Look at them near: `python3 tools/gen_season.py --sheet out.png id … --solo --yaw 0,180,35 [--y -10 --tall 32] [--bare]` (pets with `--bare`), rides: `python3 tools/gen_sets_rides.py out.png`. Fewest choices still: hands, neck, boats, horses.
   - **A wheel turns round its own axle**: part animations `turn` (it looks forwards / backwards), `roll` (at one's side), `sway` (a fish's tail) – `Cosmetics.shared`, `figure3d.js`, `season_look.py`. `rotor` and `spin` go round the upright axis: the gears of „Mechaniczne” spun like a coin until now. A halo that
     reaches past the middle of the head stands behind it and is never lifted over a hat (`Cosmetics.haloLift`, `haloLift` in `figure3d.js`).
+  - **„Gotowe zestawy”** (Szafa → „Zestawy”, `renderer/js/readysets.js`, `views/skin.js` `readyTile` / `readyDialog`, main `services.js` `wearMany`): 16 outfits of things that belong together; a tile shows the player's own
+    figure in it, one click puts on what one has (places on the body it does not name are emptied, skin, cape, trail, items, title stay), the message has „Cofnij”, the window says what is missing and what it costs. New things belong in an
+    outfit (`test/readysets.test.js`). Funkcje `#zestawy` shows eight of them – pictures from the real game's photo mode (`gra/zestaw-*.webp`).
+  - Where a big wing bends, a thick layer of feathers parted and the light ones behind shone through as a line: `Wing.parts` lays a strip under each joint (`SEAM`). One thing of a season alone: `gen_cosmetics.py --season wings_s1phoenix,…`.
+  - **`node scripts/check-look.js words|fit`** (launcher) goes over every page: words that do not stand out from what is behind them, words cut off, buttons over one another – a minute a round; run it after a change to a page or a scene.
+    A pane with small words takes less light from behind (`--g-dim` in `glass.css`).
   - The numbers of the wardrobe on Funkcje are counted by the server (`<!--count hat-->…<!--/count-->`, `pages.js`): nothing to write there any more.
   - **Polecane serwery up to 100** (`MAX_SERVERS` in both `featured.js`, tied by a test): the launcher asks only the servers in sight, eight at a time, a page's dots are nine at most; the panel has pages and a search. With a hundred servers each comes to the top about once in eight days (a turn is two hours).
 - **Battle pass za młotki** (the owner, 31 December: „jeżeli ktoś nie ma Hammer+, a chce battle pass, to może go kupić za młotki … w admin panelu … edytować cenę … rabaty, np. promocja 30%, i żeby się to pokazywało … w
