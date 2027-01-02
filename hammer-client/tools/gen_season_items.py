@@ -762,6 +762,8 @@ def skins(slots):
     import gen_itemskins as G
     out = []
     for slot in slots:
+        if slot['id'] == 'rod': # (the seasons' things are older than the fishing rod's place)
+            continue
         for theme, th in THEMES.items():
             sid = f"{slot['id']}_{theme}"
             made = None

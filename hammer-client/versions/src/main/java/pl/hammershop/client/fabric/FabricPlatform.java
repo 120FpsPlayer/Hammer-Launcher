@@ -2988,10 +2988,16 @@ public final class FabricPlatform implements Platform, Game {
         return m != null && !m.isUnbound();
     }
 
+    /** What is written on the key. (Old games say a letter as it is typed: „w”, newer ones and every keyboard „W”.) */
+    private static String written(KeyMapping key) {
+        String name = key.getTranslatedKeyMessage().getString();
+        return name.length() == 1 ? name.toUpperCase(java.util.Locale.ROOT) : name;
+    }
+
     @Override
     public String keyName(String id) {
         KeyMapping m = KEYS.get(id);
-        return m == null ? "?" : m.getTranslatedKeyMessage().getString();
+        return m == null ? "?" : written(m);
     }
 
     // ───────────── changing keys in our panel ─────────────
@@ -3020,7 +3026,7 @@ public final class FabricPlatform implements Platform, Game {
                     }
                 }
             }
-            list.add(new KeyBind(m.getName(), Component.translatable(m.getName()).getString(), categoryName(m), m.getTranslatedKeyMessage().getString(),
+            list.add(new KeyBind(m.getName(), Component.translatable(m.getName()).getString(), categoryName(m), written(m),
                 m.isUnbound(), m.isDefault(), conflict));
         }
         return list;
@@ -3195,7 +3201,7 @@ public final class FabricPlatform implements Platform, Game {
 
     @Override
     public String moveKeyName(Move key) {
-        return move(key).getTranslatedKeyMessage().getString();
+        return written(move(key));
     }
 
     @Override

@@ -288,7 +288,7 @@ def main():
     import gen_itemskins2  # the looks of the Sklep, drawn anew on 30 December (the letter pictures of itemskins.json are no longer used)
     skins = gen_itemskins2.skins(data['slots'])
     import gen_season_items  # the same six kinds in the look of every season
-    skins += gen_season_items.skins([slot for slot in data['slots'] if slot['id'] != 'rod'])
+    skins += gen_season_items.skins(data['slots'])
     ids = [s['id'] for s in skins]
     if len(set(ids)) != len(ids) or max(map(len, ids)) > 32:
         raise ValueError('a bad or repeated id')
