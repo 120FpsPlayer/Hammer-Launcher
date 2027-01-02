@@ -233,8 +233,9 @@
         adviceBox(),
         rankingBox(i, last),
         info.history.length > 1
-          ? h(
+          ? HS.fold(
               'details.bench-history',
+              'bench.history',
               h('summary', `Historia testów (${info.history.length})`),
               h(
                 'div.bench-rows',

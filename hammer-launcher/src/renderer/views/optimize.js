@@ -248,7 +248,7 @@
     // „Stan tej instancji” and the computer: one line with six small lights – a click unfolds all of it
     const lights = h('span.opt-lights', { 'aria-hidden': 'true' });
     const stateText = h('span.opt-more-text');
-    const more = h('details.opt-more.glass-soft', { open: HS.remember('optimize.more') === true, ontoggle: () => HS.remember('optimize.more', more.open) }, h('summary', icon('check-circle'), h('b', 'Stan tej instancji i komputer'), lights, stateText, icon('chevron-down')), stateBox, sysBox);
+    const more = HS.fold('details.opt-more.glass-soft', 'optimize.more', h('summary', icon('check-circle'), h('b', 'Stan tej instancji i komputer'), lights, stateText, icon('chevron-down')), stateBox, sysBox);
     showState = () => (more.open = true);
     const notesBox = h('div.opt-notes-host');
     const failBox = h('div.opt-fail'); // what stands here alone when the computer could not be looked at (.opt-page.failed)

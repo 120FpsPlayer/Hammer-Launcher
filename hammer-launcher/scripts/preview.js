@@ -4303,7 +4303,7 @@ async function main() {
   await page.waitForTimeout(500);
   await top();
   await count('.opt-quick button[data-install="all"]', 1);
-  await count('.opt-boost', 2);
+  await count('.opt-boost', 3);
   await count('.opt-boost.on', 0);
   await count('.opt-stat', 6);
   await count('.opt-tab', 6);

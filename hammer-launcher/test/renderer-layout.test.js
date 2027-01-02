@@ -944,6 +944,40 @@ ui('Graj: the dock with GRAJ, „Wróć do gry”, friends in a game and one car
 });
 
 /* ── the keyboard ── */
+ui('a part that folds stays open when its page is drawn anew in the very moment of the click – and folds again when asked', async () => {
+  await withLauncher({}, async ({ page, nav }) => {
+    await nav('Znajomi');
+    await page.locator('details.privacy > summary').waitFor();
+    await page.waitForTimeout(600); // (the page asks the website at once and draws itself a second time)
+    const click = async () => {
+      const box = await page.evaluate(() => {
+        const head = document.querySelector('details.privacy > summary');
+        head.scrollIntoView({ block: 'center' });
+        const r = head.getBoundingClientRect();
+        return { x: r.x, y: r.y, width: r.width, height: r.height };
+      });
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.mouse.down();
+      // news of the friends between the press and the release: the page waits for the click and is drawn anew right after it
+      await page.evaluate(async () => {
+        const list = await window.hs.social.friends();
+        window.__oldBox = document.querySelector('details.privacy');
+        HS.bus.emit('friends', list);
+      });
+      await page.mouse.up();
+      await page.waitForFunction(() => document.querySelector('details.privacy') && document.querySelector('details.privacy') !== window.__oldBox);
+      await page.waitForTimeout(150); // (the browser's own word about the old one comes late)
+      return page.evaluate(() => document.querySelector('details.privacy').open);
+    };
+    assert.equal(await click(), true, 'opened, and open after the page was drawn again');
+    assert.equal(await click(), false, 'folded, and folded after it');
+    assert.equal(await click(), true);
+    await nav('Graj');
+    await nav('Znajomi');
+    await page.locator('details.privacy[open]').waitFor(); // as it was left
+  });
+});
+
 ui('menus work from the keyboard: opened with Enter the first item has the focus, ↑ ↓ walk, Esc closes and gives the focus back', async () => {
   await withLauncher({}, async ({ page, until }) => {
     await page.locator('.instance-pick').first().focus();

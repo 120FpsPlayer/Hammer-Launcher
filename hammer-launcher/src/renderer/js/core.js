@@ -975,6 +975,15 @@
   /** What a page showed last (its sub-tab, its category) – kept while the launcher runs, so coming back lands there. */
   const remembered = new Map();
   const remember = (key, value) => (value === undefined ? remembered.get(key) : (remembered.set(key, value), value));
+  /**
+   * A part that folds, and stays as one left it when its page is drawn anew (news from outside). The click is what counts: the
+   * browser says `toggle` only some time after it, and a page drawn in between folded the part again right under the mouse.
+   */
+  function fold(sel, key, summary, ...inside) {
+    const box = h(sel, { open: remember(key) === true, ontoggle: () => box.isConnected && remember(key, box.open) }, summary, ...inside);
+    summary.addEventListener('click', (e) => e.defaultPrevented || remember(key, !box.open));
+    return box;
+  }
   /** Lower case without Polish marks – "Światy" and "swiaty" are the same word to a search field. */
   const plain = (text) =>
     String(text ?? '')
@@ -1225,6 +1234,6 @@
     sync();
   })();
 
-  window.HS = { views: {}, api, t: i18n.t, locale, h, append, clear, raw, icon, line, fmt, LOADERS, TILES, tile, head, bus, state, toast, copyText, taskBar, attempt, busy, afterPress, keepTyping, modal, confirmDialog, menu, toggle, saved, select, seg, range, field, empty, pageMark, pageHead, remember, plain, fuzzy, chip, debounce, open, instancePicker, community, money, discordCard, embers, hammerClientOn, hammerClientFits, hammerClientRange, hammerClientVersions, pendingHint, skinView, lookRoom, capeView, paintSkin, looksSlim, ACCENTS, applyAccent, FX, plusOn, fxLayer, applyTheme, isBeta, betaPill };
+  window.HS = { views: {}, api, t: i18n.t, locale, h, append, clear, raw, icon, line, fmt, LOADERS, TILES, tile, head, bus, state, toast, copyText, taskBar, attempt, busy, afterPress, keepTyping, modal, confirmDialog, menu, toggle, saved, select, seg, range, field, empty, pageMark, pageHead, remember, fold, plain, fuzzy, chip, debounce, open, instancePicker, community, money, discordCard, embers, hammerClientOn, hammerClientFits, hammerClientRange, hammerClientVersions, pendingHint, skinView, lookRoom, capeView, paintSkin, looksSlim, ACCENTS, applyAccent, FX, plusOn, fxLayer, applyTheme, isBeta, betaPill };
   Object.assign(window.HS, { themeNow, themeChosen, seasonNow }); // Motywy launchera and the seasonal look
 })();

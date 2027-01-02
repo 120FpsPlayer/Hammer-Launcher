@@ -239,9 +239,9 @@
       const seen = () => (status.visible ? 'widoczny' : 'niewidoczny');
       const says = h('span.dim', seen()); // the line on the folded card
       // folded to one line that says who sees you – four switches are set once and left alone
-      const box = h(
+      return HS.fold(
         'details.card.privacy',
-        { open: HS.remember('friends.privacy') === true, ontoggle: () => HS.remember('friends.privacy', box.open) },
+        'friends.privacy',
         h('summary.card-head', icon('eye'), h('h2.grow', 'Prywatność'), says, icon('chevron-down', 'fold')),
         row('Widoczny dla znajomych', 'Wyłącz, a znajomi zobaczą Cię jako offline. Zespół Hammer Launchera dalej widzi, kto jest online.', HS.saved(HS.toggle(status.visible), (v) => set({ visible: v }))),
         row('Pokazuj serwer, na którym grasz', 'Znajomi zobaczą adres serwera i dołączą jednym kliknięciem. Wyłączone: widzą tylko „W grze” i wersję Minecrafta.', HS.saved(HS.toggle(status.shareServer), (v) => set({ shareServer: v }))),
@@ -249,7 +249,6 @@
         // „Znajomy wszedł do gry” – the same switch as in Ustawienia → Dźwięk i powiadomienia
         row('Powiadamiaj, gdy znajomy zacznie grać', 'Okienko w rogu ekranu – także nad inną grą na pełnym ekranie (np. CS). Kliknij je, żeby dołączyć. Najwyżej raz na kilka minut o tej samej osobie.', HS.saved(HS.toggle(state.settings.friendNotify !== false), (v) => attempt(() => state.setSettings({ friendNotify: v })))),
       );
-      return box;
     }
 
     function intro() {

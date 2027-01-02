@@ -253,6 +253,8 @@ button.wd-worn.add{color:var(--muted)}
 /* ── Sklep: the words over a stage ── */
 .shop-hero-text{position:absolute;left:4px;top:12px;max-width:min(430px,40%);z-index:1;pointer-events:none}
 .shop-hero-text>*{pointer-events:auto}
+/* a soft shade behind the words: the halls of ice and of the deep have light stones right there */
+.shop-hero-text::before{content:"";position:absolute;z-index:-1;inset:-30px -84px -40px -52px;background:radial-gradient(closest-side at 42% 50%,rgba(7,4,8,.66),rgba(7,4,8,.42) 52%,transparent);pointer-events:none}
 .shop-hero-text h1{margin:4px 0 0;font-size:35px;font-weight:800;letter-spacing:-.03em;line-height:1.08;text-shadow:0 3px 18px rgba(0,0,0,.7)}
 .shop-hero-text p{max-width:350px;margin:7px 0 0;line-height:1.45;font-size:13.5px;color:var(--muted);text-shadow:0 1px 6px rgba(0,0,0,.75)}
 .shop-hero-acts{display:flex;gap:8px;margin-top:13px}
@@ -831,6 +833,8 @@ button.sn-slot{cursor:pointer}
 .rf-slide output{color:var(--accent-hi);font-variant-numeric:tabular-nums}
 .rf-place footer{display:flex;justify-content:flex-end;gap:9px}
 .rf-page.placing .rf-plate{visibility:hidden!important}
+/* (the burning opening of the hall stands right behind these two) */
+.rf-list,.rf-place{--g-dim:.56}
 .rf-list{position:absolute;left:0;top:10px;bottom:var(--edge);width:min(640px,64%);z-index:4;display:flex;flex-direction:column;padding:18px 0 0}
 .rf-list[hidden]{display:none}
 .rf-list .wd-head h1{margin-right:auto}
