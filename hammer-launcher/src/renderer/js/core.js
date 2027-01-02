@@ -628,7 +628,15 @@
       setTimeout(() => el.remove(), 200);
     };
     el.addEventListener('click', close);
-    setTimeout(close, ms);
+    let timer = setTimeout(close, ms);
+    if (!action) return;
+    // (a button never goes away from under the mouse, or from under the keyboard)
+    const stay = () => clearTimeout(timer);
+    const go = () => {
+      clearTimeout(timer);
+      if (!el.matches(':hover, :focus-within')) timer = setTimeout(close, 2500);
+    };
+    for (const [on, off] of [['pointerenter', 'pointerleave'], ['focusin', 'focusout']]) (el.addEventListener(on, stay), el.addEventListener(off, go));
   }
 
   /** Puts text on the clipboard (through the launcher – it works without the window being asked for permission). */

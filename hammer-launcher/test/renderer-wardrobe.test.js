@@ -86,7 +86,10 @@ ui('„Gotowe zestawy”: one click puts the whole outfit on and one takes it of
     await until(() => document.querySelector('[data-ready="hell"].on'));
     assert.deepEqual(await page.evaluate(body), { wings: 'demonwings', hat: 'ramhorns', pet: 'cerberus', aura: 'hellgate', back: '', trail: '' });
     // … and the way back
-    await page.locator('.toast', { hasText: 'Masz na sobie zestaw „Władca piekieł”' }).locator('button', { hasText: 'Cofnij' }).click();
+    const back = page.locator('.toast', { hasText: 'Masz na sobie zestaw „Władca piekieł”' }).locator('button', { hasText: 'Cofnij' });
+    await back.evaluate((b) => b.focus()); // (it stays as long as somebody is at it – a slow machine needs longer than the message lasts)
+    await page.waitForTimeout(9500);
+    await back.evaluate((b) => b.click());
     await until(() => !document.querySelector('[data-ready].on'));
     assert.deepEqual(await page.evaluate(body), { wings: '', hat: 'crown', pet: '', aura: '', back: '', trail: '' });
     // the window: every thing by name, and the same button
