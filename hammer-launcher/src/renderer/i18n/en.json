@@ -5729,7 +5729,9 @@
   },
   "patterns": [
     { "re": "^Załóż to, co masz \\((\\d+) z (\\d+)\\)$", "en": "Put on what you have ($1 of $2)" },
-    { "re": "^Założono „(.+)” – bez: (.+)\\.$", "en": "Put on “$1” – without: $2.", "as": {"1": "t"} },
+    { "re": "^Założono „(.+)” – bez: (.+)\\.$", "en": "Put on “$1” – without: $2.", "as": {"1": "t", "2": "list"} },
+    { "re": "^Masz na sobie zestaw „(.+)”\\.$", "en": "You are wearing the outfit “$1”.", "as": {"1": "t"} },
+    { "re": "^Załóż gotowy zestaw „(.+)”$", "en": "Put on the ready outfit “$1”", "as": {"1": "t"} },
     { "re": "^Zobacz zestaw „(.+)”$", "en": "See the outfit “$1”", "as": {"1": "t"} },
     { "re": "^Masz (\\d+) z (\\d+)$", "en": "You have $1 of $2" },
     { "re": "^Brakuje: (.+)$", "en": "Missing: $1", "as": {"1": "t"} },

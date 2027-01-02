@@ -945,7 +945,7 @@
         dressed();
       };
       const all = Object.fromEntries(BODY.map((slot) => [slot, s.wears[slot] ?? '']));
-      return HS.busy(el, go(all, (before, missing) => HS.toast('ok', missing.length ? `Założono „${s.name}” – bez: ${missing.join(', ')}.` : `Założono zestaw „${s.name}”.`, 9000, { label: 'Cofnij', onClick: go(before, () => HS.toast('ok', 'Masz na sobie to, co wcześniej.')) })));
+      return HS.busy(el, go(all, (before, missing) => HS.toast('ok', missing.length ? `Założono „${s.name}” – bez: ${missing.join(', ')}.` : `Masz na sobie zestaw „${s.name}”.`, 9000, { label: 'Cofnij', onClick: go(before, () => HS.toast('ok', 'Masz na sobie to, co wcześniej.')) })));
     }
     /** The window of an outfit: the own figure in it, every thing with whose it is or what it costs, and „Załóż”. */
     function readyDialog(s) {
@@ -994,7 +994,7 @@
       const have = parts.filter((t) => !t.locked).length;
       const isOn = wearsAll(s);
       const box = h('span.wd-mini');
-      const btn = isOn ? HS.chip('Na sobie', 'ok', 'check') : h('button.btn.sm.primary', { type: 'button', title: have === parts.length ? `Załóż zestaw „${s.name}”` : `Zobacz zestaw „${s.name}”` }, have === parts.length ? 'Załóż' : 'Zobacz');
+      const btn = isOn ? HS.chip('Na sobie', 'ok', 'check') : h('button.btn.sm.primary', { type: 'button', title: have === parts.length ? `Załóż gotowy zestaw „${s.name}”` : `Zobacz zestaw „${s.name}”` }, have === parts.length ? 'Załóż' : 'Zobacz');
       if (!isOn) btn.onclick = (e) => (e.stopPropagation(), have === parts.length ? wearReady(btn, s) : readyDialog(s));
       const t = { key: `outfit/${s.id}`, kind: 'outfit', id: s.id, wears: s.wears };
       const el = h(

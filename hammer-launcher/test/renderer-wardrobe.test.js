@@ -86,7 +86,7 @@ ui('„Gotowe zestawy”: one click puts the whole outfit on and one takes it of
     await until(() => document.querySelector('[data-ready="hell"].on'));
     assert.deepEqual(await page.evaluate(body), { wings: 'demonwings', hat: 'ramhorns', pet: 'cerberus', aura: 'hellgate', back: '', trail: '' });
     // … and the way back
-    await page.locator('.toast', { hasText: 'Założono zestaw „Władca piekieł”' }).locator('button', { hasText: 'Cofnij' }).click();
+    await page.locator('.toast', { hasText: 'Masz na sobie zestaw „Władca piekieł”' }).locator('button', { hasText: 'Cofnij' }).click();
     await until(() => !document.querySelector('[data-ready].on'));
     assert.deepEqual(await page.evaluate(body), { wings: '', hat: 'crown', pet: '', aura: '', back: '', trail: '' });
     // the window: every thing by name, and the same button
@@ -113,6 +113,19 @@ ui('„Gotowe zestawy”: one click puts the whole outfit on and one takes it of
     await page.locator('.set-thing[data-part="pet/cerberus"] button').click();
     await page.locator('.modal', { hasText: 'Mały cerber' }).waitFor();
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+  });
+  // in English: the names of the outfits and of what is missing too – in the tiles, the tips and what is said
+  await withLauncher({ lang: 'en' }, async ({ page, nav, until }) => {
+    await page.evaluate(() => window.__plus(true));
+    await nav('Szafa');
+    await page.locator('.wd-sets').click();
+    await until(() => document.querySelectorAll('[data-ready]').length > 10);
+    const tile = page.locator('[data-ready="hell"]');
+    assert.match(await tile.innerText(), /Lord of hell/);
+    assert.equal(await tile.locator('button').getAttribute('title'), 'Put on the ready outfit “Lord of hell”');
+    await tile.locator('button').click();
+    await page.locator('.toast', { hasText: 'You are wearing the outfit “Lord of hell”.' }).waitFor();
+    assert.equal(await page.evaluate(() => HS.t('Założono „Władca piekieł” – bez: Mały cerber, Rogi władcy ognia.')), 'Put on “Lord of hell” – without: Little Cerberus, Horns of the fire lord.');
   });
 });
 
