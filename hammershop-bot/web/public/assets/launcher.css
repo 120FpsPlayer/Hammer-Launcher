@@ -1637,6 +1637,7 @@ button.vote-option:hover { border-color: var(--line-3); transform: translateY(-2
 .look-card figcaption span { display: block; }
 .looks-more { margin-top: clamp(26px, 3vw, 40px); font-size: clamp(19px, 2vw, 24px); text-align: center; }
 .looks-more + .looks { margin-top: 14px; }
+.looks-note + .looks { margin-top: 14px; }
 .looks-note { margin-top: 12px; text-align: center; font-size: 12.5px; color: var(--muted); }
 .kinds { list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 18px; }
 .kinds li { display: inline-flex; align-items: baseline; gap: 6px; padding: 7px 13px; border-radius: 999px; border: 1px solid var(--line-2); background: rgba(22, 16, 12, .8); font-size: 13px; font-weight: 600; color: var(--soft); }

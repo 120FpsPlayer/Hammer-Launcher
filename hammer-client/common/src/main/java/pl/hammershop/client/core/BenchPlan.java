@@ -76,6 +76,11 @@ public final class BenchPlan {
         return FLAGS.isEmpty() || FLAGS.getOrDefault(name, true);
     }
 
+    /** A turn runs: what is set now is only being tried. */
+    public static boolean running() {
+        return !FLAGS.isEmpty();
+    }
+
     public final List<Turn> turns;
     private final float slice;
     private final float settle;

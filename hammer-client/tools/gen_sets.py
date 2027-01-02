@@ -764,12 +764,10 @@ def haloblackhole():
     b = H.Build()
     y = -15.0
     b.at((0, y, 0), *E.ball((0, 0, 0), 4.4, 'hole'), anim='bob')
-    # the ring of light bent round it, standing upright both ways; the disc of glowing gas
-    for rot in ((0, 0, 0), (0, 90, 0), (0, 45, 0), (0, 135, 0)):
-        b.at((0, y, 0), box((-3.4, -3.4, 0), (6.8, 6.8, 0), 'photon'), rot=rot, anim='bob', glow=True)
-    for tilt, size, tex in ((11, 17, 'gas'), (11, 17, 'gas')):
-        b.at((0, y + (0.1 if tex == 'gas' else 0), 0), box((-size / 2, 0, -size / 2), (size, 0, size), tex), rot=(tilt, 0, 0), anim='bob', glow=True)
-        break
+    # the ring of light bent round it, and the disc of glowing gas. One ring only, for who stands before or behind: each further one that
+    # stands across it is seen from its edge, a light line over the black – four of them made a cage of it
+    b.at((0, y, 0), box((-3.4, -3.4, 0), (6.8, 6.8, 0), 'photon'), anim='bob', glow=True)
+    b.at((0, y + 0.1, 0), box((-8.5, 0, -8.5), (17, 0, 17), 'gas'), rot=(11, 0, 0), anim='bob', glow=True)
     # stars that fall in
     H.orbit(b, 6, 7.4, y - 0.6, (1.4, 1.1, -1.2), 'star', 5, (0.5, 0.34, 0.42), 1.4)
     for i, (r, k) in enumerate(((9.4, 0.9), (10.4, 0.6), (8.6, 0.7))):

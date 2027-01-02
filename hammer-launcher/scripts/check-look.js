@@ -37,22 +37,41 @@ async function open(browser, width, height, settings) {
 
 /** Every word one can see: where it is (only what is not cut off), its colour and size. */
 const WORDS = () => {
-  const out = [], walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-  const vis = (el) => { for (let e = el; e; e = e.parentElement) { const s = getComputedStyle(e); if (s.visibility === 'hidden' || s.display === 'none' || +s.opacity < 0.35) return false; } return true; };
+  const out = [];
+  const visible = (el) => {
+    if (!el.checkVisibility()) return false; // (a folded <details> has its places too)
+    for (let e = el; e; e = e.parentElement) {
+      const s = getComputedStyle(e);
+      if (s.visibility === 'hidden' || +s.opacity < 0.35) return false;
+    }
+    return true;
+  };
+  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   for (let n; (n = walk.nextNode()); ) {
-    const t = n.data.trim(); if (!t || !n.parentElement || /^(SCRIPT|STYLE|TITLE)$/.test(n.parentElement.tagName)) continue;
-    const r = document.createRange(); r.selectNodeContents(n); const q = r.getBoundingClientRect(); let L = q.left, T = q.top, Ri = q.right, B = q.bottom;
+    const t = n.data.trim();
+    const el = n.parentElement;
+    if (!t || !el || /^(SCRIPT|STYLE|TITLE)$/.test(el.tagName)) continue;
+    const range = document.createRange();
+    range.selectNodeContents(n);
+    const r = range.getBoundingClientRect();
+    let [left, top, right, bottom] = [r.left, r.top, r.right, r.bottom];
     // (only what one can see of it: an ellipsis, a scrolled row, a folded box cut it off)
-    for (let e = n.parentElement; e && e !== document.body; e = e.parentElement) { const st = getComputedStyle(e); if (st.overflowX !== 'visible' || st.overflowY !== 'visible') { const k = e.getBoundingClientRect(); L = Math.max(L, k.left); T = Math.max(T, k.top); Ri = Math.min(Ri, k.right); B = Math.min(B, k.bottom); } }
-    const b = { left: L, top: T, right: Ri, bottom: B, width: Ri - L, height: B - T };
-    if (b.width < 6 || b.height < Math.min(8, q.height * 0.7) || b.bottom < 0 || b.top > innerHeight || b.left > innerWidth || b.right < 0) continue;
-    const el = n.parentElement, s = getComputedStyle(el); if (!vis(el)) continue;
-    const mid = document.elementFromPoint(Math.min(innerWidth - 1, Math.max(0, b.left + b.width / 2)), Math.min(innerHeight - 1, Math.max(0, b.top + b.height / 2)));
-    if (!mid || !(el.contains(mid) || mid.contains(el) && !mid.matches('body,html,#app') || mid.closest('button,a,label')?.contains(el))) continue;
-    let o = 1; for (let e = el; e; e = e.parentElement) o *= +getComputedStyle(e).opacity;
-    const clip = s.webkitBackgroundClip === 'text' || s.backgroundClip === 'text';
-    if (clip) continue;
-    out.push({ t: t.slice(0, 60), x: b.left, y: b.top, w: b.width, h: b.height, c: s.color, o, size: parseFloat(s.fontSize), weight: +s.fontWeight, cls: `${el.tagName.toLowerCase()}.${String(el.className?.baseVal ?? el.className).split(' ').slice(0, 2).join('.')}`, shadow: s.textShadow !== 'none' });
+    for (let e = el; e && e !== document.body; e = e.parentElement) {
+      const s = getComputedStyle(e);
+      if (s.overflowX === 'visible' && s.overflowY === 'visible') continue;
+      const k = e.getBoundingClientRect();
+      [left, top, right, bottom] = [Math.max(left, k.left), Math.max(top, k.top), Math.min(right, k.right), Math.min(bottom, k.bottom)];
+    }
+    const [w, h] = [right - left, bottom - top];
+    if (w < 6 || h < Math.min(8, r.height * 0.7) || bottom < 0 || top > innerHeight || left > innerWidth || right < 0 || !visible(el)) continue;
+    const s = getComputedStyle(el);
+    if (s.webkitBackgroundClip === 'text' || s.backgroundClip === 'text') continue; // (letters filled with a picture)
+    const mid = document.elementFromPoint(Math.min(innerWidth - 1, Math.max(0, left + w / 2)), Math.min(innerHeight - 1, Math.max(0, top + h / 2)));
+    if (!mid || !(el.contains(mid) || (mid.contains(el) && !mid.matches('body,html,#app')) || mid.closest('button,a,label')?.contains(el))) continue;
+    let o = 1;
+    for (let e = el; e; e = e.parentElement) o *= +getComputedStyle(e).opacity;
+    const cls = `${el.tagName.toLowerCase()}.${String(el.className?.baseVal ?? el.className).split(' ').slice(0, 2).join('.')}`;
+    out.push({ t: t.slice(0, 60), x: left, y: top, w, h, c: s.color, o, size: parseFloat(s.fontSize), weight: +s.fontWeight, cls });
   }
   return out;
 };
@@ -74,30 +93,60 @@ const RATIOS = async ([png, words]) => {
 
 /** What is cut off, sticks out or lies under something else. */
 const FITS = () => {
-  const out = [], seen = new Set();
-  const vis = (el) => { for (let e = el; e; e = e.parentElement) { const s = getComputedStyle(e); if (s.visibility === 'hidden' || s.display === 'none' || +s.opacity < 0.1) return false; } return true; };
+  const out = [];
+  const seen = new Set();
+  const parents = function* (el, end = null) {
+    for (let e = el; e && e !== end; e = e.parentElement) yield e;
+  };
+  const shown = (el) => el.checkVisibility({ visibilityProperty: true }) && [...parents(el)].every((e) => +getComputedStyle(e).opacity >= 0.1);
   const name = (el) => `${el.tagName.toLowerCase()}.${String(el.className?.baseVal ?? el.className).split(' ').slice(0, 3).join('.')}`;
-  const say = (what, el, t) => { const k = what + name(el) + t; if (!seen.has(k)) { seen.add(k); const r = el.getBoundingClientRect(); out.push(`${what}  ${name(el)} @${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.width)}×${Math.round(r.height)} „${t.slice(0, 50)}”`); } };
+  const say = (what, el, t) => {
+    const key = what + name(el) + t;
+    if (seen.has(key)) return;
+    seen.add(key);
+    const r = el.getBoundingClientRect();
+    out.push(`${what}  ${name(el)} @${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.width)}×${Math.round(r.height)} „${t.slice(0, 50)}”`);
+  };
   const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   for (let n; (n = walk.nextNode()); ) {
-    const t = n.data.trim(); const el = n.parentElement; if (!t || !el || /^(SCRIPT|STYLE|TITLE|OPTION)$/.test(el.tagName) || !vis(el)) continue;
-    const r = document.createRange(); r.selectNodeContents(n); const q = r.getBoundingClientRect(); if (q.width < 2 || q.height < 4) continue;
-    if (q.bottom < 0 || q.top > innerHeight) continue;
-    if (q.right > innerWidth + 1 && ![...function* () { for (let e = el; e; e = e.parentElement) yield e; }()].some((e) => getComputedStyle(e).overflowX !== 'visible')) say('OUT OF THE WINDOW', el, t);
-    // cut off by a box that does not scroll and does not say so with „…”
-    for (let e = el; e && e !== document.body; e = e.parentElement) {
-      const s = getComputedStyle(e); if (s.overflowX === 'visible' && s.overflowY === 'visible') continue;
+    const t = n.data.trim();
+    const el = n.parentElement;
+    if (!t || !el || /^(SCRIPT|STYLE|TITLE|OPTION)$/.test(el.tagName) || !shown(el)) continue;
+    if (el.offsetWidth === 1 && el.offsetHeight === 1) continue; // (a heading for screen readers only)
+    const range = document.createRange();
+    range.selectNodeContents(n);
+    const q = range.getBoundingClientRect();
+    if (q.width < 2 || q.height < 4 || q.bottom < 0 || q.top > innerHeight) continue;
+    if (q.right > innerWidth + 1 && [...parents(el)].every((e) => getComputedStyle(e).overflowX === 'visible')) say('OUT OF THE WINDOW', el, t);
+    // cut off by the nearest box that hides what is too much and does not say so with „…”
+    for (const e of parents(el, document.body)) {
+      const s = getComputedStyle(e);
+      if (s.overflowX === 'visible' && s.overflowY === 'visible') continue;
       const k = e.getBoundingClientRect();
-      if (s.overflowX === 'hidden' || s.overflowX === 'clip') { if (q.right > k.right + 2 && q.left < k.right && s.textOverflow !== 'ellipsis' && !s.webkitMaskImage?.includes('gradient') && !e.closest('[class*=track]')) say('CUT ON THE RIGHT', el, t); }
-      if ((s.overflowY === 'hidden' || s.overflowY === 'clip') && !+s.webkitLineClamp) { if (q.bottom > k.bottom + 3 && q.top < k.bottom) say('CUT BELOW', el, t); }
+      const told = s.textOverflow === 'ellipsis' || s.webkitMaskImage?.includes('gradient') || e.closest('[class*=track]');
+      if (['hidden', 'clip'].includes(s.overflowX) && q.right > k.right + 2 && q.left < k.right && !told) say('CUT ON THE RIGHT', el, t);
+      if (['hidden', 'clip'].includes(s.overflowY) && !+s.webkitLineClamp && q.bottom > k.bottom + 3 && q.top < k.bottom) say('CUT BELOW', el, t);
       break;
     }
-    // sticks out of its own button / tile
-    const box = el.closest('button,.btn,.chip,.pill,.wd-tile,.card,.auto-set,.opt-stat'); if (box && box !== document.body) { const k = box.getBoundingClientRect(); if (q.right > k.right + 2 || q.left < k.left - 2) { const s = getComputedStyle(el); if (s.textOverflow !== 'ellipsis' && ![...function* () { for (let e = el; e && e !== box; e = e.parentElement) yield e; }()].some((e) => getComputedStyle(e).overflowX !== 'visible')) say('STICKS OUT', el, t); } }
+    // sticks out of its own button or tile
+    const box = el.closest('button,.btn,.chip,.pill,.wd-tile,.card,.auto-set,.opt-stat');
+    const k = box?.getBoundingClientRect();
+    if (k && (q.right > k.right + 2 || q.left < k.left - 2) && getComputedStyle(el).textOverflow !== 'ellipsis' && [...parents(el, box)].every((e) => getComputedStyle(e).overflowX === 'visible')) say('STICKS OUT', el, t);
   }
   // two things one can press that lie over one another
-  const hot = [...document.querySelectorAll('button,a[href],input,select,label.switch')].filter((e) => vis(e)).map((e) => [e, e.getBoundingClientRect()]).filter(([, r]) => r.width > 4 && r.height > 4 && r.top < innerHeight && r.bottom > 0 && r.left < innerWidth && r.right > 0);
-  for (const [e, r] of hot) { const x = r.left + r.width / 2, y = r.top + r.height / 2; if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) continue; const top = document.elementFromPoint(x, y); if (!top || e.contains(top) || top.contains(e) || top.closest('label')?.contains(e) || e.closest('label')?.contains(top)) continue; let clipped = false; for (let p = e.parentElement; p; p = p.parentElement) { const s = getComputedStyle(p); if (s.overflowY !== 'visible' || s.overflowX !== 'visible') { const k = p.getBoundingClientRect(); if (y > k.bottom || y < k.top || x > k.right || x < k.left) clipped = true; } } if (!clipped && e.tagName !== 'INPUT') say(`UNDER ${name(top)}`, e, e.textContent.trim() || e.title || e.getAttribute('aria-label') || ''); }
+  for (const e of document.querySelectorAll('button,a[href],select,label.switch')) {
+    const r = e.getBoundingClientRect();
+    const [x, y] = [r.left + r.width / 2, r.top + r.height / 2];
+    if (r.width <= 4 || r.height <= 4 || x < 0 || y < 0 || x >= innerWidth || y >= innerHeight || !shown(e)) continue;
+    const top = document.elementFromPoint(x, y);
+    if (!top || e.contains(top) || top.contains(e) || top.closest('label')?.contains(e) || e.closest('label')?.contains(top)) continue;
+    const scrolledAway = [...parents(e.parentElement)].some((p) => {
+      const s = getComputedStyle(p);
+      const k = p.getBoundingClientRect();
+      return (s.overflowY !== 'visible' || s.overflowX !== 'visible') && (y > k.bottom || y < k.top || x > k.right || x < k.left);
+    });
+    if (!scrolledAway) say(`UNDER ${name(top)}`, e, e.textContent.trim() || e.title || e.getAttribute('aria-label') || '');
+  }
   if (document.documentElement.scrollWidth > innerWidth) out.push(`THE PAGE IS ${document.documentElement.scrollWidth} WIDE`);
   return out;
 };

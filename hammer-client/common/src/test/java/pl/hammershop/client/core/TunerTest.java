@@ -195,6 +195,36 @@ class TunerTest {
         assertEquals(r.before()[0], r.after()[0], 1e-6);
     }
 
+    /** The game may be closed in the middle of it, or killed: what it was only trying out must never be what is kept. */
+    @Test
+    void nothingIsWrittenWhileSettingsAreOnlyTried() throws Exception {
+        platform.video = new LinkedHashMap<>(RICH);
+        Hammer.config().glassBlur = 70;
+        Hammer.config().save();
+        java.nio.file.Path file;
+        try (var all = Files.walk(platform.configDir())) {
+            file = all.filter(f -> f.getFileName().toString().equals("hammerclient.json")).findFirst().orElseThrow();
+        }
+        String before = Files.readString(file);
+        assertTrue(Tuner.start(platform, 0));
+        Tuner t = tuner();
+        boolean tried = false;
+        for (int i = 0; i < 20_000 && !tried; i++) {
+            step(t, 0.01f);
+            tried = Hammer.config().glassBlur == 0;
+        }
+        assertTrue(tried, "the glass is switched off for a moment");
+        Hammer.config().save();
+        assertEquals(before, Files.readString(file), "the file is as it was");
+        Tuner.cancel(platform);
+        platform.video = null;
+        Hammer.config().glassBlur = 65;
+        Hammer.config().save();
+        assertTrue(Files.readString(file).contains("65"), "and afterwards it is written again");
+        Hammer.config().glassBlur = 70;
+        Hammer.config().save();
+    }
+
     @Test
     void stoppedInTheMiddleAllIsAsItWas() {
         Map<String, String> now = new LinkedHashMap<>(RICH);

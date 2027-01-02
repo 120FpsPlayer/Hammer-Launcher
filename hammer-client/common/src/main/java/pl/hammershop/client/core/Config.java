@@ -801,6 +801,10 @@ public final class Config {
     }
 
     public void save() {
+        if (BenchPlan.running()) { // (the settings of a moment: a game that is closed while it tries them must not keep them)
+            dirty = true;
+            return;
+        }
         dirty = false;
         if (dir == null) return;
         try {
