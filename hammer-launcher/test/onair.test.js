@@ -119,3 +119,83 @@ test('a game without Hammer Client: a streamer hears once that the full screen w
   s.settings.set({ borderless: { on: false } });
   assert.equal(await play(c), 2);
 });
+
+/** A launcher with a game that starts at once; `live` is the program that runs, `asked` how often anybody looked. */
+function streamer({ clientDir = null, every = 25 } = {}) {
+  const gracz = { id: '0123456789abcdef0123456789abcdef', name: 'HammerGracz' };
+  const now = { live: null, asked: 0, child: null, toasts: [], notes: [] };
+  const services = createServices({
+    root: tmpDir(),
+    config: { brand: 'HammerShop', server: { address: '' } },
+    accounts: { list: () => [gracz], launchAuth: async () => ({ ...gracz, accessToken: 'token' }) },
+    emit: (ch, p) => (ch === 'toast' && /LIVE Studio|OBS/.test(p.text) && now.toasts.push(p.text), ch === 'game:live' && now.notes.push(p)),
+    fetchFn: mockFetch([]),
+    clientDir,
+    prepareFn: async () => ({ versionId: '1.21.4', javaPath: '/java/bin/java', javaMajor: 21 }),
+    onAir: async () => ((now.asked += 1), now.live),
+    airEvery: every,
+    launchFn: async () => {
+      now.child = new EventEmitter();
+      now.child.stdout = new EventEmitter();
+      now.child.kill = () => now.child.emit('exit', null, 'SIGTERM');
+      return now.child;
+    },
+  });
+  services.settings.set({ resolution: { width: 1280, height: 720, fullscreen: true } });
+  return { services, now };
+}
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+async function until(what, ms = 4000) {
+  for (const end = Date.now() + ms; Date.now() < end; await wait(15)) if (what()) return true;
+  return what();
+}
+
+test('Minecraft first, the live program afterwards: found while the game runs, told to the game and above every window – once', async () => {
+  const clientDir = tmpDir('hammer-client');
+  fs.writeFileSync(path.join(clientDir, 'versions.json'), JSON.stringify({ version: '4.0.1', jars: [{ file: 'x.jar', minecraft: ['1.21.4'], java: 21 }] }));
+  fs.writeFileSync(path.join(clientDir, 'x.jar'), 'jar');
+  const { services: s, now } = streamer({ clientDir });
+  s.settings.set({ borderless: { on: false } }); // the switch of 2.1.2, tried and put back
+  const i = s.instances.create({ name: 'A', mcVersion: '1.21.4', loader: 'fabric' });
+  fs.writeFileSync(path.join(i.dir, 'mods', 'fabric-api-0.119.0+1.21.4.jar'), 'api');
+  const live = () => JSON.parse(fs.readFileSync(path.join(i.dir, 'config', 'hammerclient-launcher.json'), 'utf8')).live === true;
+  await s.launch(i.id);
+  await until(() => now.asked > 3);
+  assert.deepEqual([live(), now.toasts.length, now.notes.length], [false, 0, 0], 'nobody goes live yet');
+  now.live = 'TikTok LIVE Studio';
+  assert.equal(await until(live), true, 'the running game hears about it');
+  assert.equal(now.toasts.length, 1);
+  assert.match(now.toasts[0], /^Działa TikTok LIVE Studio, więc pełny ekran gry będzie bez ramki/);
+  assert.deepEqual(now.notes, [{ hides: false }]);
+  const { asked } = now;
+  await wait(150);
+  assert.equal(now.asked, asked, 'known: nobody looks any more');
+  now.child.emit('exit', 0, null);
+});
+
+test('… and a game without Hammer Client: why the chat will be gone is said above it, once; after the game nobody looks', async () => {
+  const { services: s, now } = streamer();
+  const i = s.instances.create({ name: 'A', mcVersion: '1.21.4', loader: 'vanilla' });
+  await s.launch(i.id);
+  await until(() => now.asked > 3);
+  assert.deepEqual([now.toasts.length, now.notes.length], [0, 0]);
+  now.live = 'OBS Studio';
+  assert.equal(await until(() => now.notes.length > 0), true);
+  await wait(150);
+  assert.deepEqual([now.toasts.length, now.notes], [1, [{ hides: true }]]);
+  assert.match(now.toasts[0], /^Działa OBS Studio, a w tej instancji nie ma Hammer Client/);
+  now.child.emit('exit', 0, null);
+  await wait(60);
+  const { asked } = now;
+  await wait(150);
+  assert.equal(now.asked, asked);
+});
+
+test('how often it is looked for: the player is hardly back in the game before it is known', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'main', 'services.js'), 'utf8');
+  assert.match(src, /airEvery = 20_000/);
+  // said above the game too, and without a sound: it would be heard on the live
+  const main = fs.readFileSync(path.join(__dirname, '..', 'src', 'main', 'main.js'), 'utf8');
+  assert.match(main, /channel === 'game:live'\) liveNote\(payload\)/);
+  assert.match(main, /kind: 'live', sound: false/);
+});

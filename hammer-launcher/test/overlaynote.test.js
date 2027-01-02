@@ -80,6 +80,17 @@ test('a present has a look of its own and stays longer; an unknown kind is a pla
   assert.match(read('note.css'), /\.note\.gift \.note-gift\{display:block/);
 });
 
+test('going live: a red dot, three lines, long enough to be read between two other things', () => {
+  const e = fakeElectron();
+  const notes = createOverlayNotes({ BrowserWindow: e.BrowserWindow, screen: e.screen, page: PAGE, setTimer: e.setTimer, clearTimer: e.clearTimer });
+  assert.equal(notes.show({ title: 'Czat z live’a zostanie nad grą', body: 'Pełny ekran gry będzie bez ramki.', kind: 'live', sound: false }), true);
+  const q = new URL(e.made[0].url).searchParams;
+  assert.deepEqual([q.get('kind'), q.get('ms'), q.get('sound'), e.made[0].opts.height], ['live', '12000', '0', 126]);
+  const read = (f) => fs.readFileSync(path.join(path.dirname(PAGE), f), 'utf8');
+  assert.match(read('js/note.js'), /q\.get\('kind'\) === 'live'/);
+  assert.match(read('note.css'), /\.note\.live \.note-dot\{background:#ff4b42/);
+});
+
 test('the note sits in the bottom right corner of the work area, above the taskbar', () => {
   assert.deepEqual(notePlace({ x: 0, y: 0, width: 1920, height: 1040 }), { x: 1920 - WIDTH - MARGIN, y: 1040 - HEIGHT - MARGIN, width: WIDTH, height: HEIGHT });
   assert.deepEqual(notePlace({ x: 1920, y: 0, width: 2560, height: 1400 }).x, 1920 + 2560 - WIDTH - MARGIN, 'a second monitor to the right');

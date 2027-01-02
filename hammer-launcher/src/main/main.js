@@ -341,6 +341,22 @@ if (!app.requestSingleInstanceLock()) {
     else pendingGpu = { instanceId };
   }
 
+  /* ── going live (onair.js): the launcher's window waits in the tray while a game runs, so what it says there is said above everything too.
+     Without the chime: it would be heard on the live. ── */
+  function liveNote({ hides } = {}) {
+    if (win && !win.isDestroyed() && win.isFocused()) return; // the window says it itself
+    const title = hides ? T('Gra zasłoni czat z live’a') : T('Czat z live’a zostanie nad grą');
+    const body = hides
+      ? T('Ta instancja nie ma Hammer Client. Zagraj w oknie (F11) albo w instancji z Hammer Client.')
+      : T('Pełny ekran gry będzie bez ramki. Nie widać czatu? Odepnij go jeszcze raz („Pop-out”).');
+    if (overlayNotes.show({ title, body, kind: 'live', sound: false, onClick: showWindow })) return;
+    try {
+      if (tray && process.platform === 'win32') balloon({ title, content: body }, showWindow);
+    } catch {
+      // no note on this system
+    }
+  }
+
   /* ── „Mój serwer” (host.js) ── */
   let awake = null; // the computer does not go to sleep while friends can be on the server
   let hostSeen = false;
@@ -713,6 +729,7 @@ if (!app.requestSingleInstanceLock()) {
         if (channel === 'gifts:new') giftNotify(payload);
         if (channel === 'wish:cheaper') wishNotify(payload);
         if (channel === 'game:gpu') gpuNote(payload);
+        if (channel === 'game:live') liveNote(payload);
         if (channel === 'instances:changed' || (channel === 'game:state' && payload?.state === 'running')) refreshJumpList();
       },
       // „Tryb laptopa”: a game started on battery gets lighter graphics for that session.

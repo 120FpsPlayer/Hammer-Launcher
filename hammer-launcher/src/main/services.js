@@ -133,7 +133,7 @@ const { createDispatcher } = require('./installer');
  * recorder (recorder.js – a hidden window) + clipsDir(): „Klipy z gry”; without them nothing is recorded.
  * `hostParts` replaces pieces of „Mój serwer” in the tests (host.js, playit.js).
  */
-function createServices({ root, config, accounts, emit = () => {}, fetchFn = (...a) => fetch(...a), presence = null, gpuInfo = () => null, display = () => null, launchFn, clientDir = null, clientJar = null, trash = null, versionsApi = versions, officialDir = null, pickFile = null, saveFile = null, convertImage = null, copyImage = null, capes = loadCapes(), now = () => Date.now(), prepareFn = prepareInstance, t = (text) => text, gameLanguage = () => 'pl_pl', appVersion = APP_VERSION, updater = null, updateSupport = { supported: false, reason: 'dev' }, updateLog = () => {}, downloadKey = () => null, medalRunning = async () => false, onAir = async () => null, onBattery = () => false, importPlaces = null, openUrl = null, powerRun = null, powerPlatform = process.platform, pingFn = ping, mediaSource = null, squarePicture = null, recorder = null, clipsDir = null, windowOpen = () => true, hostParts = {}, giftsSpread = 30_000 }) {
+function createServices({ root, config, accounts, emit = () => {}, fetchFn = (...a) => fetch(...a), presence = null, gpuInfo = () => null, display = () => null, launchFn, clientDir = null, clientJar = null, trash = null, versionsApi = versions, officialDir = null, pickFile = null, saveFile = null, convertImage = null, copyImage = null, capes = loadCapes(), now = () => Date.now(), prepareFn = prepareInstance, t = (text) => text, gameLanguage = () => 'pl_pl', appVersion = APP_VERSION, updater = null, updateSupport = { supported: false, reason: 'dev' }, updateLog = () => {}, downloadKey = () => null, medalRunning = async () => false, onAir = async () => null, airEvery = 20_000, onBattery = () => false, importPlaces = null, openUrl = null, powerRun = null, powerPlatform = process.platform, pingFn = ping, mediaSource = null, squarePicture = null, recorder = null, clipsDir = null, windowOpen = () => true, hostParts = {}, giftsSpread = 30_000 }) {
   const paths = createPaths(root);
   fs.mkdirSync(paths.instances, { recursive: true });
   // A launcher that has been used before (it has its settings) – told apart from a fresh install for „Co nowego”.
@@ -906,6 +906,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
     if (!air || !asksAir() || settings.get().liveTold) return;
     settings.set({ liveTold: true });
     emit('toast', { kind: 'info', text: `Działa ${air}, więc pełny ekran gry będzie bez ramki – okno czatu z live’a zostanie nad nim. Nie widać go? Odepnij czat jeszcze raz („Pop-out”). Zmienisz to w Ustawienia → Gra.`, ms: 18_000 });
+    emit('game:live', { hides: false }); // (the launcher's window waits in the tray by now: main.js says it above the game)
   }
   /** Found while a game runs: the game hears about it, and so does the player. */
   function liveFound() {
@@ -914,7 +915,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
   }
   /**
    * A game without Hammer Client keeps its ordinary full screen (up to 26.2): whoever goes live hears why the chat will be gone – once per instance
-   * while the launcher runs. Never in the way of the start, never throws.
+   * while the launcher runs, at the start of the game or whenever the program is started later. Never in the way of the start, never throws.
    */
   const bareTold = new Set();
   async function liveWithoutClient(instance) {
@@ -925,22 +926,27 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       if (!found || bareTold.has(instance.id)) return;
       bareTold.add(instance.id);
       emit('toast', { kind: 'warning', text: `Działa ${found}, a w tej instancji nie ma Hammer Client – na pełnym ekranie gra zasłoni okno czatu z live’a. Zagraj w oknie (F11) albo w instancji z Hammer Client.`, ms: 18_000 });
+      emit('game:live', { hides: true });
     } catch {
       // not told
     }
   }
-  /** While a game runs: the program may be started after it. */
+  /**
+   * While a game runs: the program is mostly started after it (2 January, that streamer: „mam Minecrafta 1 odpalonego”), and it has to be found before
+   * the player is back in the game – every 20 seconds, until it is known.
+   */
   function watchOnAir() {
     if (airTimer) return;
     airTimer = setInterval(async () => {
-      if (!effectWatchers.size) {
+      if (!games.running.size) {
         clearInterval(airTimer);
         airTimer = null;
         air = null;
         return;
       }
-      if (await lookOnAir(5000)) liveFound();
-    }, 60_000);
+      if (effectWatchers.size && (await lookOnAir(5000))) liveFound();
+      for (const id of [...games.running.keys()]) if (!effectWatchers.has(id) && instances.get(id)) await liveWithoutClient(instances.get(id));
+    }, airEvery);
     airTimer.unref?.();
   }
 
@@ -1430,7 +1436,7 @@ function createServices({ root, config, accounts, emit = () => {}, fetchFn = (..
       if (benchmark) return { ok: true, memoryMb: options.maxMemory, versionId: prepared.versionId, worldOpened: true, benchmark: true };
       if (clientActive) startShare(instance);
       if (clientActive) watchEffects(instance);
-      if (clientActive) watchOnAir();
+      watchOnAir();
       if (clientActive) music?.started(instance.id, instance.dir);
       if (clientActive) clipper?.started(instance.id, instance.dir, instance.mcVersion);
       if (joinAddress) {
